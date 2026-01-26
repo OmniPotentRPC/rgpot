@@ -1,10 +1,10 @@
 * About
-This is a set of standard potentials in C++ or Fortran. The goal is to provide
-minimal, binding friendly interfaces for ease of usage from Python or even R.
-The core library is header-only, though adapter functions are provided for
-interfacing to ~Eigen~ and ~xtensor~.
+:PROPERTIES:
+:CUSTOM_ID: about
+:END:
+[[https://raw.githubusercontent.com/Theochemui/rgpot/refs/heads/main/branding/logo/rgpot_logo.webp]]
 
-This was originally designed for interfacing easily to potentials implemented [[http://theory.cm.utexas.edu/eon/][in
+Originally designed for interfacing easily to potentials implemented [[http://theory.cm.utexas.edu/eon/][in
 eOn]], but has grown to be more flexible.
 ** Usage
 Setting up and running tests:
@@ -16,7 +16,7 @@ meson test -C bbdir
 
 ~cmake~ works as well.
 #+begin_src bash
-cmake -B build -DPOTLIB_BUILD_TESTS=ON -DPOTLIB_BUILD_EXAMPLES=ON
+cmake -B build -DRGPOT_BUILD_TESTS=ON -DRGPOT_BUILD_EXAMPLES=ON
 cmake --build build
 ctest --test-dir build
 #+end_src
@@ -24,8 +24,8 @@ ctest --test-dir build
 For building only the client, with CXX17 and CapnProto only:
 #+begin_src bash
 cmake -B build_client\
-    -DPOTLIB_RPC_CLIENT_ONLY=ON\
-    -DPOTLIB_BUILD_TESTS=ON
+    -DRGPOT_RPC_CLIENT_ONLY=ON\
+    -DRGPOT_BUILD_TESTS=ON
 cmake --build build_client
 # needs a server instance, so in another terminal
 # say from the meson.build
