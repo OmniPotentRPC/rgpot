@@ -2,6 +2,7 @@
 lennard_jones = static_library(
     'lennard_jones',
     'LJPot.cc',
+    'LJClusterPot.cc',
     dependencies: _deps,
     cpp_args: _args,
     include_directories: ['../../'],
