@@ -1216,6 +1216,15 @@ TEST_CASE("classical engine dense Hessian matches a finite difference of forces"
     std::vector<double> dense(dim * dim, 0.0);
     REQUIRE(e.hessian(pot, n, kCluster.data(), kZ.data(), dense.data(),
                       kBox.data()) == RGPOT_ENGINE_OK);
+    for (std::size_t row = 0; row < dim; ++row) {
+      for (std::size_t col = row + 1; col < dim; ++col) {
+        const double a = dense[row * dim + col];
+        const double b = dense[col * dim + row];
+        const double tol = 64.0 * std::numeric_limits<double>::epsilon() *
+                           std::max({1.0, std::abs(a), std::abs(b)});
+        REQUIRE(std::abs(a - b) <= tol);
+      }
+    }
 
     // H[i,j] = -(F_i(x + h e_j) - F_i(x - h e_j)) / (2 h)
     const double h = 1.0e-6;
@@ -1242,14 +1251,15 @@ TEST_CASE("classical engine dense Hessian matches a finite difference of forces"
     INFO("largest deviation " << largest << " at scale " << scale);
     REQUIRE(largest < 1.0e-6 * scale);
 
-    // The matrix is the column-by-column analytic product.
+    // The dense hook and the product hook are separate code paths, so each
+    // unit-direction product must agree with its column to rounding.
     for (std::size_t j = 0; j < dim; ++j) {
       std::vector<double> direction(dim, 0.0), column(dim, 0.0);
       direction[j] = 1.0;
       REQUIRE(e.hvp(pot, n, kCluster.data(), kZ.data(), direction.data(),
                     column.data(), kBox.data()) == RGPOT_ENGINE_OK);
       for (std::size_t i = 0; i < dim; ++i) {
-        REQUIRE(dense[i * dim + j] == column[i]);
+        REQUIRE(std::abs(dense[i * dim + j] - column[i]) <= 1.0e-12 * scale);
       }
     }
 
