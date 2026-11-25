@@ -503,7 +503,7 @@ fn configured_external_engine_passes_the_abi_check() {
         RgpotEngineAbiStamp::HOST,
         RgpotEngineAbiStamp {
             abi_major: 1,
-            abi_minor: 12,
+            abi_minor: 13,
             layout_revision: 1,
         }
     );
@@ -2024,8 +2024,8 @@ fn a_missing_abi_stamp_symbol_is_served_as_minor_zero() {
 }
 
 #[test]
-fn minor_4_lacks_components_minor_5_lacks_the_jet_and_a_newer_minor_is_rejected() {
-    assert_eq!(ENGINE_ABI_MINOR, 12);
+fn older_minors_lack_later_capabilities_and_a_newer_minor_is_rejected() {
+    assert_eq!(ENGINE_ABI_MINOR, 13);
 
     // A minor-4 plugin omits rgpot_engine_last_components and
     // rgpot_engine_component_name; the host serves it, resolves those symbols
@@ -2133,6 +2133,15 @@ fn minor_4_lacks_components_minor_5_lacks_the_jet_and_a_newer_minor_is_rejected(
         }
     );
     minor11.force(&req).expect("force after an absent setting");
+    assert!(!minor11.caps().expect("caps").analytic_hessian);
+
+    // A minor-12 plugin can leave an axis open and predates the Hessian.
+    let minor12_path = build("harmonic_stamp_minor12", &["FIXTURE_ABI_MINOR=12"]);
+    let mut minor12 = load(&minor12_path);
+    assert_eq!(minor12.abi_stamp().abi_minor, 12);
+    minor12.set_periodic([true; 3]).expect("set_periodic");
+    assert!(minor12.symbols().hessian.is_none());
+    assert!(!minor12.caps().expect("caps").analytic_hessian);
 
     // A plugin whose minor is newer than the host's is rejected.
     let newer_define = format!("FIXTURE_ABI_MINOR={}", ENGINE_ABI_MINOR + 1);
@@ -5938,7 +5947,9 @@ fn caps_carry_every_field_and_ignore_bytes_past_the_reported_size() {
         ],
     );
     let mut engine = load(&dirty);
-    assert_eq!(engine.caps().expect("caps").jet_order, 0);
+    let dirty_caps = engine.caps().expect("caps");
+    assert_eq!(dirty_caps.jet_order, 0);
+    assert!(!dirty_caps.analytic_hessian);
     assert!(matches!(
         jet_call(&mut engine, &[0.0; 3], &[1], &[1.0, 0.0, 0.0], 1),
         Err(EngineError::Unsupported {

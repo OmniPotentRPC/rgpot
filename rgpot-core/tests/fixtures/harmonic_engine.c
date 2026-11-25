@@ -547,7 +547,7 @@ int rgpot_engine_caps(const RgpotEnginePot *pot, RgpotEngineCaps *out) {
   filled.periodic = 1;
 #if !defined(NO_HVP) && !defined(NO_HVP_CAP)
   filled.analytic_hvp = 1;
-#ifndef SHORT_CAPS
+#if !defined(SHORT_CAPS) && (FIXTURE_ABI_MINOR >= 13)
   filled.analytic_hessian = 1;
 #endif
 #endif
@@ -558,6 +558,11 @@ int rgpot_engine_caps(const RgpotEnginePot *pot, RgpotEngineCaps *out) {
 #endif
 #endif
   room = out->size < sizeof filled ? out->size : sizeof filled;
+#if FIXTURE_ABI_MINOR < 13
+  if (room > offsetof(RgpotEngineCaps, analytic_hessian)) {
+    room = (unsigned)offsetof(RgpotEngineCaps, analytic_hessian);
+  }
+#endif
 #ifdef FIXTURE_CAPS_MINOR4
   /* A minor-4 engine's caps struct ends before jet_order. */
   if (room > offsetof(RgpotEngineCaps, jet_order)) {
@@ -568,6 +573,7 @@ int rgpot_engine_caps(const RgpotEnginePot *pot, RgpotEngineCaps *out) {
 #ifdef FIXTURE_CAPS_DIRTY_TAIL
   /* Bytes past the size the engine reports are not part of the answer. */
   out->jet_order = FIXTURE_JET_ORDER;
+  out->analytic_hessian = 1;
 #endif
   out->size = room;
   return 0;
@@ -663,7 +669,7 @@ int rgpot_engine_hvp(RgpotEnginePot *pot, long n, const double *positions,
 }
 #endif
 
-#ifndef NO_HESSIAN
+#if !defined(NO_HESSIAN) && (FIXTURE_ABI_MINOR >= 13)
 int rgpot_engine_hessian(RgpotEnginePot *pot, long n, const double *positions,
                          const int *atomic_nrs, double *hessian_out,
                          const double *box) {
