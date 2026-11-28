@@ -78,28 +78,51 @@ double seconds(const rgpot::MEAMPot &pot, const Geom &g, int repeats) {
 
 } // namespace
 
+int repeats_of(const char *text) {
+  const std::string raw(text == nullptr ? "" : text);
+  std::size_t used = 0;
+  int repeats = 0;
+  try {
+    repeats = std::stoi(raw, &used);
+  } catch (const std::exception &) {
+    throw std::runtime_error("repeats is not an integer");
+  }
+  if (used != raw.size()) {
+    throw std::runtime_error("repeats is not an integer");
+  }
+  if (repeats < 1) {
+    throw std::runtime_error("repeats must be at least 1");
+  }
+  return repeats;
+}
+
 int main(int argc, char **argv) {
   if (argc != 6) {
     std::cerr
         << "usage: meam_stress_bench library parameters element ref repeats\n";
     return 2;
   }
-  const int repeats = std::stoi(argv[5]);
-  const Geom g = load_ref(argv[4]);
-  rgpot::MEAMConfig off;
-  off.library = argv[1];
-  off.parameters = argv[2];
-  off.elements = {argv[3]};
-  off.periodic = true;
-  off.stress = false;
-  rgpot::MEAMConfig on = off;
-  on.stress = true;
-  const rgpot::MEAMPot pot_off(off);
-  const rgpot::MEAMPot pot_on(on);
-  const double t_off = seconds(pot_off, g, repeats);
-  const double t_on = seconds(pot_on, g, repeats);
-  std::cout << "atoms " << g.z.size() << " repeats " << repeats << "\n";
-  std::cout << "stress_off_s " << t_off << "\n";
-  std::cout << "stress_on_s " << t_on << "\n";
+  try {
+    const int repeats = repeats_of(argv[5]);
+    const Geom g = load_ref(argv[4]);
+    rgpot::MEAMConfig off;
+    off.library = argv[1];
+    off.parameters = argv[2];
+    off.elements = {argv[3]};
+    off.periodic = true;
+    off.stress = false;
+    rgpot::MEAMConfig on = off;
+    on.stress = true;
+    const rgpot::MEAMPot pot_off(off);
+    const rgpot::MEAMPot pot_on(on);
+    const double t_off = seconds(pot_off, g, repeats);
+    const double t_on = seconds(pot_on, g, repeats);
+    std::cout << "atoms " << g.z.size() << " repeats " << repeats << "\n";
+    std::cout << "stress_off_s " << t_off << "\n";
+    std::cout << "stress_on_s " << t_on << "\n";
+  } catch (const std::exception &err) {
+    std::cerr << err.what() << "\n";
+    return 2;
+  }
   return 0;
 }
