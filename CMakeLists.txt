@@ -403,13 +403,13 @@ if(NOT RGPOT_RPC_CLIENT_ONLY)
   endif()
   set_target_properties(rgpot_nlist PROPERTIES POSITION_INDEPENDENT_CODE ON)
 
-  file(STRINGS "${CMAKE_CURRENT_SOURCE_DIR}/third_party/vesin/VERSION"
+  file(STRINGS "${CMAKE_CURRENT_SOURCE_DIR}/third_party/vesin/VESIN_VERSION"
        _rgpot_vesin_versions REGEX "^[0-9]+\\.[0-9]+\\.[0-9]+$")
   list(LENGTH _rgpot_vesin_versions _rgpot_vesin_version_count)
   if(NOT _rgpot_vesin_version_count EQUAL 1)
     message(
       FATAL_ERROR
-        "third_party/vesin/VERSION must contain exactly one version")
+        "third_party/vesin/VESIN_VERSION must contain exactly one version")
   endif()
   list(GET _rgpot_vesin_versions 0 RGPOT_VESIN_VERSION)
   file(STRINGS

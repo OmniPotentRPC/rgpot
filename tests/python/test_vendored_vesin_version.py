@@ -10,7 +10,7 @@ from repo_data import source_file, source_root
 
 
 _ROOT = source_root()
-VESIN = source_file(_ROOT, "third_party/vesin/VERSION").parent
+VESIN = source_file(_ROOT, "third_party/vesin/VESIN_VERSION").parent
 POTCTL_CI = source_file(_ROOT, "potctl/src/ci.rs")
 source_file(_ROOT, "third_party/vesin/vesin-single-build.cpp")
 
@@ -23,7 +23,7 @@ pytestmark = pytest.mark.skipif(
 def _read_vendored_version() -> str:
     versions = [
         line.strip()
-        for line in (VESIN / "VERSION").read_text().splitlines()
+        for line in (VESIN / "VESIN_VERSION").read_text().splitlines()
         if line.strip() and not line.lstrip().startswith("#")
     ]
     assert len(versions) == 1
