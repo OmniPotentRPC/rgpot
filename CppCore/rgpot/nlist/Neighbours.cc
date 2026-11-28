@@ -188,12 +188,16 @@ std::int64_t Neighbours::gridRows(std::int64_t begin, std::int64_t end, bool hal
     block.off.push_back(static_cast<std::int32_t>(block.nbr.size()));
   };
   lc_row rows[kReadRows];
-  lc_row_cursor cursor{static_cast<std::size_t>(begin), 0};
+  lc_row_cursor cursor{};
+  if (grid.ops->cursor(grid.handle, static_cast<std::uint64_t>(begin), half ? 1 : 0, &cursor) !=
+      LC_STATUS_OK) {
+    throw std::runtime_error(std::string("linkcell: ") + detail::linkcellError(*grid.ops));
+  }
   const auto last = static_cast<std::size_t>(end);
   auto open = static_cast<std::size_t>(begin);
   while (cursor.point < last && (block.nbr.size() < kBlockPartners || cursor.entry != 0)) {
-    std::size_t count = 0;
-    if (grid.ops->fill(grid.handle, &cursor, last, half ? 1 : 0, rows, kReadRows, &count) != 0) {
+    std::uint64_t count = 0;
+    if (grid.ops->fill(grid.handle, &cursor, last, rows, kReadRows, &count) != LC_STATUS_OK) {
       throw std::runtime_error(std::string("linkcell: ") + detail::linkcellError(*grid.ops));
     }
     for (std::size_t k = 0; k < count; ++k) {
@@ -399,10 +403,14 @@ void Neighbours::update(const double *xyz, std::size_t n, const double *box9,
     }
     if (next_grid) {
       const lc_row_ops &ops = *next_grid->ops;
-      if (ops.bound(next_grid->handle, &bound) != 0) {
+      lc_row_info info;
+      std::memset(&info, 0, sizeof info);
+      info.size = static_cast<std::uint32_t>(sizeof info);
+      if (ops.bound(next_grid->handle, &bound) != LC_STATUS_OK ||
+          ops.info(next_grid->handle, &info) != LC_STATUS_OK) {
         throw std::invalid_argument(std::string("linkcell: ") + detail::linkcellError(ops));
       }
-      next_bins = std::max<std::size_t>(1, ops.bins(next_grid->handle));
+      next_bins = std::max<std::size_t>(1, static_cast<std::size_t>(info.bins));
     }
   }
   const std::uint64_t next_gen = nextGeneration();
