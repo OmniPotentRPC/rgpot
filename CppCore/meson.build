@@ -406,8 +406,8 @@ linkcell_headers_dep = declare_dependency(
     include_directories: include_directories('../third_party/linkcell'),
 )
 # The minimum-image wraps (rgpot/nlist/Minimage.hpp) take minimage the
-# same way: its include/minimage.h and include/minimage_abi.hpp at the
-# commit third_party/minimage/PIN names, and the library at run time.
+# same way: its include/minimage.h at the commit third_party/minimage/PIN
+# names, and the library at run time.
 minimage_headers_dep = declare_dependency(
     include_directories: include_directories('../third_party/minimage'),
 )
@@ -418,6 +418,7 @@ rgpot_halfshell = static_library(
         'rgpot/nlist/HalfShellWalk.cc',
         'rgpot/nlist/LinkcellClient.cc',
         'rgpot/nlist/MinimageClient.cc',
+        'rgpot/nlist/MinimageWrap.cc',
         'rgpot/nlist/NeighbourList.cc',
         'rgpot/nlist/Neighbours.cc',
     ),

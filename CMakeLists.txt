@@ -385,6 +385,7 @@ if(NOT RGPOT_RPC_CLIENT_ONLY)
       CppCore/rgpot/Slices.cc
       CppCore/rgpot/nlist/LinkcellClient.cc
       CppCore/rgpot/nlist/MinimageClient.cc
+      CppCore/rgpot/nlist/MinimageWrap.cc
       CppCore/rgpot/nlist/NeighbourList.cc
       CppCore/rgpot/nlist/Neighbours.cc
       CppCore/rgpot/nlist/MinimumImage.cpp
