@@ -10,6 +10,7 @@
 
 #include <algorithm>
 #include <array>
+#include <cerrno>
 #include <cmath>
 #include <cstdint>
 #include <fstream>
@@ -655,8 +656,6 @@ TEST_CASE("MEAMPot rejects bad input and keys its parameters", "[meam]") {
 }
 
 TEST_CASE("the MEAM C entry matches MEAMPot", "[meam]") {
-  REQUIRE(rgpot_meam_energy_forces(nullptr, 0, nullptr, nullptr, nullptr, nullptr, nullptr,
-                                   nullptr, nullptr) == 1);
   const LammpsRef ref = load_ref("ni_cubic");
   const std::string library = kData + "library.meam";
   const std::string parameters = kData + "Ni.meam";
@@ -704,10 +703,12 @@ TEST_CASE("the MEAM C entry matches MEAMPot", "[meam]") {
   double singular_stress[9];
   std::fill(singular_stress, singular_stress + 9, 3.0);
   int32_t singular_has = 9;
+  errno = 0;
   REQUIRE(rgpot_meam_energy_forces(&cfg, static_cast<int32_t>(ref.z.size()), z.data(),
                                    ref.pos.data(), singular, &singular_energy,
                                    singular_forces.data(), singular_stress,
                                    &singular_has) == 1);
+  REQUIRE(errno == 0);
   REQUIRE(singular_energy == 4.0);
   REQUIRE(singular_has == 9);
   for (double f : singular_forces) {
@@ -730,4 +731,267 @@ TEST_CASE("the MEAM C entry matches MEAMPot", "[meam]") {
   for (int i = 0; i < 9; ++i) {
     REQUIRE(stress[i] == 0.0);
   }
+}
+
+namespace {
+
+const char *kAbsentLibrary = "CppCore/tests/data/meam/no-such-library.meam";
+const char *kOneElement = "/tmp/rgpot-meam-ni-only.meam";
+const std::string kLibrary = kData + "library.meam";
+const std::string kParameters = kData + "Ni.meam";
+const char *kNiNames[1] = {"Ni"};
+const int32_t kZ[2] = {28, 28};
+const double kPos[6] = {0, 0, 0, 2.5, 0, 0};
+
+// One readable nickel row. Loading every entry of library.meam fails
+// on Vac, so a species check that falls through to that load would
+// still return 1. This file has a single valid row.
+const char *one_element_library() {
+  std::ofstream out(kOneElement);
+  out << "'Ni'        'fcc'   12.     28           58.71\n"
+         "4.99        2.64    1.50    4.50         1.50  3.52    4.45    1.10\n"
+         "1.0         1.692           4.987        3.683          1.0    1\n";
+  return kOneElement;
+}
+
+struct Reject {
+  rgpot_meam_config cfg{};
+  int32_t natoms = 0;
+  const int32_t *numbers = nullptr;
+  const double *pos = nullptr;
+  const double *box = nullptr;
+  double *energy = nullptr;
+  double *forces = nullptr;
+  double *stress = nullptr;
+  int32_t *has_stress = nullptr;
+  double energy_store = 4.0;
+  double force_store[6] = {7, 7, 7, 7, 7, 7};
+  double stress_store[9] = {3, 3, 3, 3, 3, 3, 3, 3, 3};
+  int32_t has_store = 9;
+  int status = -1;
+  int err = -1;
+
+  Reject() {
+    // A readable library and a nickel selection. A call that clears
+    // every guard returns 0, so a rejection is that guard.
+    cfg.library = kLibrary.c_str();
+    cfg.parameters = kParameters.c_str();
+    cfg.elements = kNiNames;
+    cfg.nelements = 1;
+    energy = &energy_store;
+    forces = force_store;
+    stress = &stress_store[0];
+    has_stress = &has_store;
+  }
+
+  void invoke(const rgpot_meam_config *block) {
+    errno = 0;
+    status = rgpot_meam_energy_forces(block, natoms, numbers, pos, box, energy, forces,
+                                       stress, has_stress);
+    err = errno;
+  }
+
+  void invoke() { invoke(&cfg); }
+};
+
+void expect_rejected(const Reject &r) {
+  REQUIRE(r.status == 1);
+  REQUIRE(r.err == 0);
+  if (r.energy == &r.energy_store) {
+    REQUIRE(r.energy_store == 4.0);
+  }
+  if (r.has_stress == &r.has_store) {
+    REQUIRE(r.has_store == 9);
+  }
+  if (r.forces == r.force_store) {
+    for (double v : r.force_store) {
+      REQUIRE(v == 7.0);
+    }
+  }
+  if (r.stress == r.stress_store) {
+    for (double v : r.stress_store) {
+      REQUIRE(v == 3.0);
+    }
+  }
+}
+
+} // namespace
+
+TEST_CASE("a null MEAM config is rejected", "[meam][guard]") {
+  Reject r;
+  r.invoke(nullptr);
+  expect_rejected(r);
+}
+
+TEST_CASE("a null MEAM library is rejected", "[meam][guard]") {
+  Reject r;
+  r.cfg.library = nullptr;
+  r.invoke();
+  expect_rejected(r);
+}
+
+TEST_CASE("an empty MEAM library is rejected", "[meam][guard]") {
+  Reject r;
+  r.cfg.library = "";
+  r.invoke();
+  expect_rejected(r);
+}
+
+TEST_CASE("a negative MEAM atom count is rejected", "[meam][guard]") {
+  Reject r;
+  r.natoms = -1;
+  r.invoke();
+  expect_rejected(r);
+}
+
+TEST_CASE("a null MEAM energy pointer is rejected", "[meam][guard]") {
+  Reject r;
+  r.energy = nullptr;
+  r.invoke();
+  expect_rejected(r);
+}
+
+TEST_CASE("null MEAM atomic numbers are rejected", "[meam][guard]") {
+  Reject r;
+  r.natoms = 2;
+  r.numbers = nullptr;
+  r.pos = kPos;
+  r.invoke();
+  expect_rejected(r);
+}
+
+TEST_CASE("null MEAM positions are rejected", "[meam][guard]") {
+  Reject r;
+  r.natoms = 2;
+  r.numbers = kZ;
+  r.pos = nullptr;
+  r.invoke();
+  expect_rejected(r);
+}
+
+TEST_CASE("null MEAM forces are rejected", "[meam][guard]") {
+  Reject r;
+  r.natoms = 2;
+  r.numbers = kZ;
+  r.pos = kPos;
+  r.forces = nullptr;
+  r.invoke();
+  expect_rejected(r);
+}
+
+TEST_CASE("a negative MEAM element count is rejected", "[meam][guard]") {
+  // One valid row. Without the check the call loads that row and
+  // returns 0.
+  Reject r;
+  r.cfg.library = one_element_library();
+  r.cfg.parameters = nullptr;
+  r.cfg.elements = nullptr;
+  r.cfg.nelements = -1;
+  r.invoke();
+  expect_rejected(r);
+}
+
+TEST_CASE("MEAM element numbers with a zero count are rejected", "[meam][guard]") {
+  const int32_t numbers[1] = {28};
+  Reject r;
+  r.cfg.library = one_element_library();
+  r.cfg.parameters = nullptr;
+  r.cfg.elements = nullptr;
+  r.cfg.nelements = 0;
+  r.cfg.element_numbers = numbers;
+  r.invoke();
+  expect_rejected(r);
+}
+
+TEST_CASE("a MEAM element count with neither names nor numbers is rejected", "[meam][guard]") {
+  Reject r;
+  r.cfg.library = one_element_library();
+  r.cfg.parameters = nullptr;
+  r.cfg.nelements = 1;
+  r.cfg.elements = nullptr;
+  r.cfg.element_numbers = nullptr;
+  r.invoke();
+  expect_rejected(r);
+}
+
+TEST_CASE("MEAM names and numbers together are rejected", "[meam][guard]") {
+  const char *names[1] = {"Ni"};
+  const int32_t numbers[1] = {28};
+  Reject r;
+  r.cfg.library = one_element_library();
+  r.cfg.parameters = nullptr;
+  r.cfg.nelements = 1;
+  r.cfg.elements = names;
+  r.cfg.element_numbers = numbers;
+  r.invoke();
+  expect_rejected(r);
+}
+
+TEST_CASE("a missing MEAM library leaves errno 2", "[meam][guard]") {
+  Reject r;
+  r.cfg.library = kAbsentLibrary;
+  r.cfg.parameters = nullptr;
+  r.invoke();
+  REQUIRE(r.status == 1);
+  REQUIRE(r.err == 2);
+  REQUIRE(r.energy_store == 4.0);
+  REQUIRE(r.has_store == 9);
+  for (double v : r.force_store) {
+    REQUIRE(v == 7.0);
+  }
+  for (double v : r.stress_store) {
+    REQUIRE(v == 3.0);
+  }
+}
+
+TEST_CASE("a null MEAM element name is rejected", "[meam][guard]") {
+  const char *names[1] = {nullptr};
+  Reject r;
+  r.cfg.nelements = 1;
+  r.cfg.elements = names;
+  r.invoke();
+  expect_rejected(r);
+}
+
+TEST_CASE("MEAM stress with a null stress pointer is rejected", "[meam][guard]") {
+  Reject r;
+  r.cfg.stress = 1;
+  r.stress = nullptr;
+  r.invoke();
+  expect_rejected(r);
+}
+
+TEST_CASE("a null MEAM box is rejected when the cell is required", "[meam][guard]") {
+  Reject periodic;
+  periodic.cfg.periodic = 1;
+  periodic.natoms = 2;
+  periodic.numbers = kZ;
+  periodic.pos = kPos;
+  periodic.box = nullptr;
+  periodic.invoke();
+  expect_rejected(periodic);
+
+  Reject stressed;
+  stressed.cfg.stress = 1;
+  stressed.natoms = 2;
+  stressed.numbers = kZ;
+  stressed.pos = kPos;
+  stressed.box = nullptr;
+  stressed.invoke();
+  expect_rejected(stressed);
+
+  const std::string library = kData + "library.meam";
+  const std::string parameters = kData + "Ni.meam";
+  const char *names[1] = {"Ni"};
+  Reject empty;
+  empty.cfg.library = library.c_str();
+  empty.cfg.parameters = parameters.c_str();
+  empty.cfg.elements = names;
+  empty.cfg.nelements = 1;
+  empty.cfg.periodic = 1;
+  empty.natoms = 0;
+  empty.box = nullptr;
+  empty.invoke();
+  REQUIRE(empty.status == 0);
+  REQUIRE(empty.energy_store == 0.0);
 }
