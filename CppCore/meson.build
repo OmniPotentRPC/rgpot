@@ -691,6 +691,10 @@ if not get_option('with_rpc_client_only')
     if has_fortran
         _rgpot_link_args += _fortran_hide_args
     endif
+    # The Rust archive's public object (meson.build). The archive stays on
+    # the link line for the other targets; rgpot_so_exports fails if the
+    # umbrella still pulls a member from it.
+    _rgpot_core_obj = rgpot_core_public_obj
     _rgpot_srcs = []
     _rgpot_cpp_args = _args
     if host_system == 'windows'
@@ -702,7 +706,7 @@ if not get_option('with_rpc_client_only')
     endif
     rgpot = library(
         'rgpot',
-        _rgpot_srcs,
+        _rgpot_srcs + _rgpot_core_obj,
         dependencies: rgpot_deps,
         cpp_args: _rgpot_cpp_args,
         link_args: _rgpot_link_args,
@@ -714,23 +718,36 @@ if not get_option('with_rpc_client_only')
         install: not meson.is_subproject(),
     )
 
-    # 75 rgpot_* exports with the rust archive linked: the archive's C ABI
-    # is not referenced, so none of it is kept. Two of the umbrella exports
-    # are the Muller-Brown entry points, 22 are the MD session entry points
-    # and one is rgpot_minimage_wrap.
+    # The rgpot_* exports of the umbrella: 75 from the C++ side (two
+    # Muller-Brown entry points, 22 MD session entry points,
+    # rgpot_lammpc_potential and rgpot_minimage_wrap among them), plus the
+    # public C ABI of rgpot-core when the public object above is linked:
+    # 125 in all, 132 with rpc. No other name of the Rust archive is
+    # exported.
     if get_option('with_rust_core') and host_machine.system() == 'linux'
         # scripts/ lives at the repository root. This file is in
-        # CppCore, so a bare scripts/ path would miss both files.
+        # CppCore, so a bare scripts/ path would miss the files.
+        _so_export_args = [
+            meson.project_source_root() / 'scripts' / 'check_rgpot_exports.py',
+            rgpot.full_path(),
+            rgpot_rust_target[0].full_path(),
+        ]
+        if _rgpot_core_obj.length() > 0
+            _so_export_args += ['--public']
+        endif
+        _so_export_args += [
+            meson.project_source_root() / 'scripts' / 'abi_core_baseline.txt',
+        ]
+        if rpc_enabled
+            _so_export_args += [
+                meson.project_source_root() / 'scripts' / 'abi_core_rpc_baseline.txt',
+            ]
+        endif
         rgpot_registers_so_exports = true
         test(
             'rgpot_so_exports',
             find_program('python3'),
-            args: [
-                meson.project_source_root() / 'scripts' / 'check_rgpot_exports.py',
-                rgpot.full_path(),
-                rgpot_rust_target[0].full_path(),
-                meson.project_source_root() / 'scripts' / 'abi_core_baseline.txt',
-            ],
+            args: _so_export_args,
             depends: [rgpot, rgpot_rust_target],
             timeout: 30,
         )
