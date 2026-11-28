@@ -1,0 +1,3 @@
+# The two macros from src/version.h at LAMMPS tag stable_30Sep2026_update1.
+#define LAMMPS_VERSION "30 Sep 2026"
+#define LAMMPS_UPDATE "Update 1"

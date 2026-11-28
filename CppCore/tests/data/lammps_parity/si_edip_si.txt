@@ -1,0 +1,20 @@
+# Si Si Si entry of potentials/Si.edip at LAMMPS tag stable_30Sep2026_update1.
+# The order pair_edip.cpp reads is A, B, cutoffA, cutoffC, alpha, beta, eta,
+# gamma, lambda, mu, rho, sigma, Q0, u1, u2, u3, u4.
+A 7.9821730
+B 1.5075463
+cutoffA 3.1213820
+cutoffC 2.5609104
+alpha 3.1083847
+beta 0.0070975
+eta 0.2523244
+gamma 1.1247945
+lambda 1.4533108
+mu 0.6966326
+rho 1.2085196
+sigma 0.5774108
+Q0 312.1341346
+u1 -0.165799
+u2 32.557
+u3 0.286198
+u4 0.66
