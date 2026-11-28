@@ -142,6 +142,7 @@ meson compile -C bbdir && meson test -C bbdir
    reference/quantum_abi
    reference/capnp_schema
    reference/gromacs_dropin
+   reference/lammps_parity
    reference/plugin_abi
    reference/external_abi
    reference/simd_exp

@@ -357,3 +357,12 @@ tag =stable_22Jul2025_update4= and are GPL-2.0 (LAMMPS).
 Their copyright notice is in =CppCore/tests/data/eam_table/NOTICE=,
 and the GPL-2.0 text is in =CppCore/tests/data/eam_table/COPYING=.
 The reader sources stay MIT.
+=CppCore/tests/data/lammps_parity/si_edip_si.txt= holds the silicon
+numbers of LAMMPS =potentials/Si.edip= at tag
+=stable_30Sep2026_update1=, and =lammps_version.txt= holds the two
+macros from =src/version.h= at that tag.
+Both files are GPL-2.0 (LAMMPS).
+Their copyright notice is in
+=CppCore/tests/data/lammps_parity/NOTICE=, and the GPL-2.0 text is in
+=CppCore/tests/data/lammps_parity/COPYING=.
+The reader sources stay MIT.
