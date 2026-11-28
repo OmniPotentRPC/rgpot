@@ -100,7 +100,7 @@ jobs:
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
-      - name: Build the linkcell runtime
+      - name: Build the linkcell and minimage runtimes
         uses: ./.github/actions/linkcell
       - name: Fortran toolchain and test packages
         run: |
