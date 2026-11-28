@@ -99,3 +99,22 @@ def test_nm_listing_keeps_defined_rgpot_names():
         ]
     )
     assert exports.rgpot_names(text) == {"rgpot_version", "rgpot_abi_stamp"}
+
+
+def test_macho_names_drop_the_leading_underscore(monkeypatch, tmp_path):
+    listing = "\n".join(
+        [
+            "0000000000001000 T _rgpot_version",
+            "0000000000002000 T __ZN5rgpot6LJPotC1Ev",
+            "                 U _malloc",
+        ]
+    )
+
+    class Done:
+        returncode = 0
+        stdout = listing
+        stderr = ""
+
+    monkeypatch.setattr(exports.subprocess, "run", lambda *a, **k: Done())
+    names = exports.nm_names(tmp_path / "librgpot.dylib", macho=True)
+    assert names == {"rgpot_version", "_ZN5rgpot6LJPotC1Ev"}

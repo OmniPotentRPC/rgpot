@@ -724,7 +724,10 @@ if not get_option('with_rpc_client_only')
     # public C ABI of rgpot-core when the public object above is linked:
     # 125 in all, 132 with rpc. No other name of the Rust archive is
     # exported.
-    if get_option('with_rust_core') and host_machine.system() == 'linux'
+    if (
+        get_option('with_rust_core')
+        and host_machine.system() in ['linux', 'darwin']
+    )
         # scripts/ lives at the repository root. This file is in
         # CppCore, so a bare scripts/ path would miss the files.
         _so_export_args = [

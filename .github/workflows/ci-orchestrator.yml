@@ -323,6 +323,9 @@ jobs:
         env:
           # ubuntu: -Dwith_mpi=enabled via POTCTL_WITH_MPI. Other OS values stay off.
           POTCTL_WITH_MPI: ${{ matrix.os == 'ubuntu-latest' && 'enabled' || 'disabled' }}
+          # macOS without the cache builds rgpot-core too, so rgpot_so_exports
+          # checks the Mach-O export set: 125 rgpot_* without rpc, 132 with.
+          POTCTL_MESON_ARGS: ${{ matrix.os == 'macos-latest' && matrix.cache == 'false' && '-Dwith_rust_core=true' || '' }}
         run: |
           set -euo pipefail
           if [ "${POTCTL_WITH_MPI}" = "enabled" ]; then
