@@ -3,6 +3,7 @@
 
 #include "rgpot/nlist/LinkcellClient.hpp"
 
+#include "rgpot/nlist/ImageRows.hpp"
 #include "rgpot/plugin/DynLib.hpp"
 
 #include <algorithm>
@@ -390,5 +391,90 @@ BuiltGrid buildGrid(const double *xyz, std::size_t n, const double *box9, const 
 }
 
 } // namespace detail
+
+struct HalfImageWalk::State {
+  detail::BuiltGrid built;
+  lc_row_cursor cursor{0, 0};
+  std::size_t n = 0;
+
+  ~State() {
+    if (built.handle != nullptr) {
+      built.ops->free(built.handle);
+    }
+  }
+};
+
+HalfImageWalk::HalfImageWalk(const double *pos, std::size_t n, const double *box,
+                             const std::array<bool, 3> &periodic, double cutoff)
+    : state_(std::make_unique<State>()) {
+  const bool axes[3] = {periodic[0], periodic[1], periodic[2]};
+  state_->n = n;
+  state_->built = detail::buildGrid(pos, n, box, axes, cutoff, false);
+  if (state_->built.cannot_bin) {
+    throw std::invalid_argument(
+        "image walk: the cell is too long for its bins, or the atoms too far apart");
+  }
+}
+
+HalfImageWalk::~HalfImageWalk() = default;
+
+bool HalfImageWalk::next(std::vector<ImageRow> &rows) {
+  rows.clear();
+  State &state = *state_;
+  if (state.cursor.point >= state.n) {
+    return false;
+  }
+  const lc_row_ops &ops = *state.built.ops;
+  constexpr std::size_t kRead = 256;
+  constexpr std::size_t kBlock = 4096;
+  lc_row read[kRead];
+  std::size_t row_begin = 0;
+  auto open = static_cast<std::int32_t>(state.cursor.point);
+  // A row is closed once every image of it has been read, and is then put
+  // in the order of a scan over j and over the shift.
+  auto close = [&]() {
+    std::sort(rows.begin() + static_cast<std::ptrdiff_t>(row_begin), rows.end(),
+              [](const ImageRow &a, const ImageRow &b) {
+                return std::array<int, 4>{a.j, a.h, a.k, a.l} <
+                       std::array<int, 4>{b.j, b.h, b.k, b.l};
+              });
+    row_begin = rows.size();
+  };
+  while (state.cursor.point < state.n && (rows.size() < kBlock || state.cursor.entry != 0)) {
+    std::size_t count = 0;
+    if (ops.fill(state.built.handle, &state.cursor, state.n, 1, read, kRead, &count) != 0) {
+      throw std::runtime_error("linkcell: " + detail::linkcellError(ops));
+    }
+    for (std::size_t k = 0; k < count; ++k) {
+      if (read[k].i != open) {
+        close();
+        open = read[k].i;
+      }
+      ImageRow row{read[k].i, read[k].j, read[k].shift[0], read[k].shift[1], read[k].shift[2]};
+      // A shift along a vector handed over by its length has the other
+      // sign in the cell as given.
+      if (state.built.flipped[0]) {
+        row.h = -row.h;
+      }
+      if (state.built.flipped[1]) {
+        row.k = -row.k;
+      }
+      if (state.built.flipped[2]) {
+        row.l = -row.l;
+      }
+      // The half list keeps a self image by its negative shift. The scan
+      // this replaces kept the positive one, which is the same image seen
+      // from the other side.
+      if (row.i == row.j) {
+        row.h = -row.h;
+        row.k = -row.k;
+        row.l = -row.l;
+      }
+      rows.push_back(row);
+    }
+  }
+  close();
+  return true;
+}
 
 } // namespace rgpot::nlist
