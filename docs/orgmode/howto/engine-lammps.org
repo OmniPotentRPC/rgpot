@@ -461,7 +461,9 @@ The numbers below are from one run; the tests assert looser bounds.
 - The engine form with =liblj_engine.so= uses the finite-difference virial.
   Its pressure is within 3e-7 bar of the named LJ and its analytic stress.
 - EMT Cu advertises stress, so the plugin requests it and the pressure is
-  \(-\sigma\) as =rgpot-eval= prints it, within 2e-10 bar on a compressed cell.
+  \(-\sigma\) as =rgpot-eval= prints it.
+  =test_global_virial_comes_from_the_requested_stress= asserts
+  =dp < 1e-9 * max(1.0, max(abs(p) for p in virial_p))= on a compressed cell.
   With =virial fd= the pressure is within 7e-6 bar of an independent difference
   from =rgpot-eval=.
 - A =NULL= type under =hybrid/overlay= with =lj/cut= matches =lj/cut= alone, on

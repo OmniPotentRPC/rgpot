@@ -1797,13 +1797,17 @@ The cost of a step does not depend on the masses.
 
 The style fills the global virial in the LAMMPS order `xx yy zz xy xz yz`, in
 eV, as \(W = -V\sigma\).
+The plugin asks for the stress only on a step where LAMMPS wants the global
+virial, and only from a potential whose `caps().stress` is set; every other
+evaluation is force-only and pays nothing for a stress.
 When the potential returns a stress, that stress is used.
 Otherwise, and always with `pair_style rgpot cutoff virial fd`, each component
 is a central difference of the energy under a strain of \(10^{-5}\) applied to
 the cell and the positions.
 That costs twelve extra evaluations of the box on every step that needs the
 virial, which under NPT or `box/relax` is every step.
-The engine form, EMT and the other potentials without a stress take this path.
+The engine form and the potentials that report no stress, such as XTB, take this
+path.
 `compute pressure`, `thermo_style` pressure columns, `fix npt` and
 `fix box/relax` then work unchanged.
 
@@ -1916,8 +1920,12 @@ The numbers below are from one run; the tests assert looser bounds.
   It finds \(a = 5.26865164\) Å, as `lj/cut` and the analytic lattice sum do.
 - The engine form with `liblj_engine.so` uses the finite-difference virial.
   Its pressure is within 3e-7 bar of the named LJ and its analytic stress.
-- EMT Cu also uses the finite-difference virial.
-  It is within 7e-6 bar of an independent difference from `rgpot-eval`.
+- EMT Cu advertises stress, so the plugin requests it and the pressure is
+  \(-\sigma\) as `rgpot-eval` prints it.
+  `test_global_virial_comes_from_the_requested_stress` asserts
+  `dp < 1e-9 * max(1.0, max(abs(p) for p in virial_p))` on a compressed cell.
+  With `virial fd` the pressure is within 7e-6 bar of an independent difference
+  from `rgpot-eval`.
 - A `NULL` type under `hybrid/overlay` with `lj/cut` matches `lj/cut` alone, on
   two ranks, on both paths and with `newton on` and `off`.
 - `compute pe/atom` and `compute stress/atom` against `lj/cut` and `eam/alloy`.
@@ -2853,7 +2861,8 @@ Without PLUMED the tests are not defined and meson prints why.
 - `plumed_debug_forces`: `--debug-forces` finite differences of the forces for
   LJ, Sutton-Chen, Stillinger-Weber and EMT, on clusters and triclinic cells,
   and for `EAMTable` with `-Dwith_eam_table=true`.
-  EMT on a periodic cell has to stop with the stress error.
+  `EAMCell` on a tilted cell stops with the stress error.
+  That kernel publishes stress only for an orthorhombic cell.
 - `plumed_box_derivatives`: the nine box derivatives on triclinic cells.
 - `plumed_units`: one cell in nm and kJ/mol, and in Angstrom and eV.
 - `plumed_api`: energy, forces and virial against rgpot itself.
@@ -2901,7 +2910,7 @@ Angstrom.
 A metatomic or UMA engine takes a Cap'n Proto message instead
 (`MetatomicParams`, `UmaParams`).
 The meson test `lj_engine` dlopens `liblj_engine.so` and compares the energy and
-the forces, bit for bit, with `rgpot_lj_eval`.
+the forces, bit for bit, with `rgpot_lj_eval2`.
 A metatomic engine is selected by which library is opened, not by a different
 host call.
 
@@ -3557,7 +3566,7 @@ pot = rgpot.SumPot([
     {"kind": "lj", "name": "host"},
     {"kind": "d2", "name": "dispersion", "functional": "b-lyp"},
 ])
-out = pot.evaluate(positions, numbers, box)
+out = pot.evaluate(positions, numbers, box, compute_stress=True)
 host, dispersion = pot.components()
 assert dispersion["name"] == "dispersion" and dispersion["energy"] < 0.0
 assert abs(out["energy"] - host["energy"] - dispersion["energy"]) < 1e-12
@@ -3579,7 +3588,7 @@ pot = rgpot.SumPot([
     {"kind": "lj", "name": "host"},
     {"kind": "d4", "name": "d4", "functional": "blyp", "periodic": True},
 ])
-out = pot.evaluate(positions, numbers, box)
+out = pot.evaluate(positions, numbers, box, compute_stress=True)
 assert pot.components()[1]["stress"] is not None
 ```
 
@@ -5442,7 +5451,7 @@ computes, for every pair with `r` up to the cutoff:
 
 Pairs beyond the cutoff contribute nothing.
 The cell must be given, since every pair uses its minimum image.
-The call writes the stress.
+The call writes the stress only when `ForceInput::compute_stress` is set.
 Atomic numbers are not read.
 
 #### Parameters
@@ -5730,7 +5739,7 @@ From `CppCore/rgpot/Morse/MorsePot.hpp` and `MorsePot.cc`, for every pair with
   pair.
 
 The minimum image is used in every direction on an orthogonal or sheared cell.
-The call writes the stress.
+The call writes the stress only when `ForceInput::compute_stress` is set.
 Atomic numbers are not read.
 
 #### Parameters
@@ -5882,7 +5891,7 @@ From `CppCore/rgpot/ZBL/ZBLPot.cc`, for a pair of atomic numbers `Zi` and `Zj`
 - pairs beyond `cut_global` contribute nothing.
 
 Boundaries are free: no minimum image is applied and `caps().periodic` is false.
-The call writes the stress when the cell volume is positive.
+The call writes the stress only when `ForceInput::compute_stress` is set and the cell volume is positive.
 The source comments that its screening exponents are those carried by the LAMMPS
 source and differ from the published values in the last digits.
 
@@ -6180,7 +6189,7 @@ alone when it is set; otherwise `RGPOT_LAMMPS_ENGINE`,
 `LAMMPS_ENGINE`, `liblammps_engine.so` and `liblj_engine.so` (with the
 platform's suffix).
 The in-tree `liblj_engine.so` (`engines/lj_engine.cpp`) passes the three
-parameters to `rgpot_lj_eval`
+parameters to `rgpot_lj_eval2`
 (`engines/lj_eval.cpp`), which builds an `LJ` kernel with `switch_width` 0.
 So the energy is that of `LJ` with the shift: for every pair with `r` up to the
 cutoff, `4 u0 [(psi/r)^12 - (psi/r)^6]` minus the same at the cutoff, with the
@@ -6283,7 +6292,7 @@ GROMACS drop-in reference]].
 The constructor multiplies `u0` by `rgpot_md_kj_per_ev()` (96.48533212331
 kJ/mol per eV) and the two lengths by 0.1 nm per Angstrom (`CppCore/rgpot/ExternalPot/md_units.hpp`). With an empty `engine_path`
 the call runs an `LJ` kernel with
-`switch_width` 0 in Angstrom and eV, so the energy is the shifted `4 u0 [(psi/r)^12 - (psi/r)^6]` minus its value at the cutoff, with the minimum image, and the call writes the stress. With an `engine_path`
+`switch_width` 0 in Angstrom and eV, so the energy is the shifted `4 u0 [(psi/r)^12 - (psi/r)^6]` minus its value at the cutoff, with the minimum image, and the call writes the stress when `ForceInput::compute_stress` is set. With an `engine_path`
 the library must export `rgpot_engine_create`, `rgpot_engine_destroy` and
 `rgpot_md_native_force`; every call converts positions and cell to nanometres, passes them on, and converts the energy and forces back to eV and eV/Angstrom, and the stress is not written. The in-tree `engines/native_lj_engine.cpp`
 is such a library.
@@ -6327,6 +6336,7 @@ int main() {
   const double box[9] = {20.0, 0.0, 0.0, 0.0, 20.0, 0.0, 0.0, 0.0, 20.0};
   double forces[6] = {};
   rgpot::ForceInput in{2, pos, z, box};
+  in.compute_stress = true;
   rgpot::ForceOut out{};
   out.F = forces;
   pot->forceImpl(in, &out);
@@ -6529,8 +6539,11 @@ in [Python API](https://rgpot.rgoswami.me/reference/python_api.html).
 Lengths are Angstrom, energies are eV and forces are eV/Angstrom.
 All seven read the cell as periodic in every direction (by default for
 `EAMTable` and `MEAM`, which also support open boundaries).
-None of the kernels writes a stress except `EAMTable` and `MEAM`, and only when
-asked.
+`EMT` and the cell-list `EAM` publish the Cauchy stress when
+`ForceInput::compute_stress` is set.
+`EAMTable` and `MEAM` publish when that request is set, and also when their
+config stress flag is set.
+`CuH2`, `EAMAl` and `FeHe` do not write a stress.
 
 | Name       | C++ class                      | Python           |
 |------------|--------------------------------|------------------|
@@ -7265,7 +7278,11 @@ does not derive from `std::exception`.
 A periodic cell must be taller than twice the neighbour-list cutoff in every
 direction, or the kernel throws the same class.
 For copper in a cubic box the call throws at 10.85 Angstrom and runs at 11.0.
-There is no stress.
+A call with `ForceInput::compute_stress` set publishes the Cauchy stress from
+the cached Asap calculator.
+That calculator has already divided the strain derivative by the cell volume,
+and `EMTPot` converts it back before publishing.
+A call that does not set the request leaves `has_stress` clear.
 
 #### Functional form
 
@@ -7494,7 +7511,12 @@ throws `std::invalid_argument`.
 An atomic number outside the table throws the same.
 The minimum image is one half-box correction, so the box should be longer than
 twice the cutoff in every direction.
-There is no stress.
+A call with `ForceInput::compute_stress` set publishes the strain derivative
+when the cell is orthorhombic, every off-diagonal entry of the box zero, and
+then `has_stress` is 1.
+Any other cell leaves `has_stress` at 0, because the kernel does not model the
+tilt.
+A call that does not set the request leaves `has_stress` clear.
 
 #### Functional form
 
@@ -7946,7 +7968,8 @@ atomic numbers, except `TersoffSi`, which also accepts carbon.
 
 The examples share one geometry: the conventional eight-atom diamond cell of
 silicon with lattice constant 5.431 Angstrom, the usual value for silicon.
-The 1985 Stillinger-Weber potential has a pressure of only -0.0028 GPa there.
+When a call sets `compute_stress`, the 1985 Stillinger-Weber potential has a
+pressure of only -0.0028 GPa there.
 The positions are the face-centred-cubic sites and the same sites shifted by a
 quarter of the cell along each axis.
 Each program prints the energy per atom of the perfect crystal, whether
@@ -7955,15 +7978,18 @@ analytic force on that atom next to a central difference of the energy with step
 1e-4 Angstrom.
 
 Energy per atom of the perfect crystal at 5.431 Angstrom, as the examples below
-print it:
+print it.
+The stress column says whether a call that sets `compute_stress` publishes a
+tensor.
+The examples themselves leave that request unset.
 
-| Name        | Class               | eV/atom   | Stress |
-|-------------|---------------------|-----------|--------|
-| `SWSi1985`  | `StillingerWeberSi` | -4.334478 | yes    |
-| `SWSi`      | `SWPot`             | -4.629989 | yes    |
-| `EDIP`      | `EDIPPot`           | -4.649953 | no     |
-| `LenoskySi` | `LenoskyPot`        | -4.612422 | yes    |
-| `TersoffSi` | `TersoffSiC`        | -4.629593 | yes    |
+| Name        | Class               | eV/atom   | Stress     |
+|-------------|---------------------|-----------|------------|
+| `SWSi1985`  | `StillingerWeberSi` | -4.334478 | on request |
+| `SWSi`      | `SWPot`             | -4.629989 | on request |
+| `EDIP`      | `EDIPPot`           | -4.649953 | no         |
+| `LenoskySi` | `LenoskyPot`        | -4.612422 | on request |
+| `TersoffSi` | `TersoffSiC`        | -4.629593 | on request |
 
 ### `SWSi` Stillinger-Weber silicon with eOn's epsilon
 
@@ -8001,9 +8027,10 @@ With `rho = r / sigma` and `alpha` the reduced cutoff:
   `r <` s0=.
   The default `a0` is 0, so the term is not used.
 
-The class writes the Cauchy stress (`has_stress` 1) from the folded bond vectors
-of its neighbour table.
-`forceBatch` skips the virial.
+The class writes the Cauchy stress from the folded bond vectors of its
+neighbour table when `ForceInput::compute_stress` is set.
+`forceBatch` publishes that stress for each system whose input asks for it.
+A force-only call leaves `has_stress` at 0.
 Because both SW kernels are linear in `epsilon`, this class gives the energy,
 forces and stress of `SWSi1985` multiplied by 1.068176741337.
 
@@ -8094,15 +8121,15 @@ int main() {
 
 ```
 diamond, a = 5.431: -4.629989 eV/atom, forces vanish: yes
-has_stress 1, pressure -0.0030 GPa
+has_stress 0
 atom 0 moved 0.1 A: Fx -1.886477, -dE/dx -1.886477 eV/A
 ```
 
 The energy per atom is close to minus twice epsilon, 2 * 2.3149945 = 4.629989
 eV, as the reference page derives for the diamond lattice.
-The pressure is near zero because 5.431 Angstrom is close to the minimum of the
-energy.
-`has_stress` is 1, and the analytic force agrees with the difference.
+The program does not set `compute_stress`, so `has_stress` is 0.
+The analytic force agrees with the difference.
+A call that sets `compute_stress` publishes a pressure of -0.0030 GPa.
 
 #### Literature
 
@@ -8236,14 +8263,15 @@ int main() {
 
 ```
 diamond, a = 5.431: -4.334478 eV/atom, forces vanish: yes
-has_stress 1, pressure -0.0028 GPa
+has_stress 0
 atom 0 moved 0.1 A: Fx -1.766072, -dE/dx -1.766072 eV/A
 ```
 
 The energy per atom is -2 epsilon, 2 * 2.16723920 = 4.334478 eV.
 The ratio to the `SWSi` energy of the previous section is 1.068177.
-The pressure is -0.0028 GPa, so 5.431 Angstrom is within a few thousandths of a
-GPa of the minimum of this potential.
+The program does not set `compute_stress`, so `has_stress` is 0.
+A call that sets it publishes a pressure of -0.0028 GPa, so 5.431 Angstrom is
+within a few thousandths of a GPa of the minimum of this potential.
 
 #### Literature
 
@@ -8434,8 +8462,9 @@ All five functions are cubic splines fitted by force matching.
 The paper reports phonons, elastic constants, point defects, dislocation core
 reconstructions and interstitial clusters.
 The class writes the Cauchy stress from the folded bond vectors of its
-neighbour table.
-`forceBatch` skips the virial.
+neighbour table when `ForceInput::compute_stress` is set.
+`forceBatch` publishes that stress for each system whose input asks for it.
+A force-only call leaves `has_stress` at 0.
 
 - C++: `rgpot::fortranpots::LenoskyPot` in
   `CppCore/rgpot/fortran/FortranPots.hpp`, built with
@@ -8459,8 +8488,10 @@ For each atom `i`:
 - The neighbour cutoff is `lenosky_params_t%cutoff`, 4.5 Angstrom.
   `rho` and `f` end at 3.5 Angstrom with a last knot value of 0.0, and `phi`
   ends at 4.5 Angstrom with a last knot value of 0.0.
-- The force call writes the Cauchy stress in eV/Angstrom^3.
-  `forceBatch` skips the virial.
+- The force call writes the Cauchy stress in eV/Angstrom^3 when
+  `ForceInput::compute_stress` is set, and so does `forceBatch` for each system
+  that asks.
+  A force-only call leaves `has_stress` at 0.
 
 #### Parameters
 
@@ -8554,11 +8585,12 @@ int main() {
 
 ```
 diamond, a = 5.431: -4.612422 eV/atom, forces vanish: yes
-has_stress 1, pressure -0.0276 GPa
+has_stress 0
 atom 0 moved 0.1 A: Fx -1.363769, -dE/dx -1.363769 eV/A
 ```
 
-`has_stress` is 1, and the pressure at 5.431 Angstrom is -0.0276 GPa.
+The program does not set `compute_stress`, so `has_stress` is 0.
+A call that sets `compute_stress` publishes a pressure of -0.0276 GPa.
 The analytic force, which comes from a three-pass gather over the density
 derivatives, matches the central difference of the energy.
 
@@ -8591,9 +8623,14 @@ other neighbours of an atom, so it describes the diamond crystal, and the
 The all-silicon constants of both kernels are the same, and the energies agree
 in the example.
 
-- C++: `rgpot::TersoffSiC` in
-  `CppCore/rgpot/Tersoff/TersoffSiC.hpp`, which always evaluates the 1989 form and writes the stress; `rgpot::fortranpots::TersoffPot` in `CppCore/rgpot/fortran/FortranPots.hpp`,
-  which runs a Fortran gather for an all-silicon call and writes no stress.
+- C++: `rgpot::TersoffSiC` in `CppCore/rgpot/Tersoff/TersoffSiC.hpp` always
+  evaluates the 1989 form.
+  `rgpot::fortranpots::TersoffPot` in `CppCore/rgpot/fortran/FortranPots.hpp`
+  uses a Fortran gather when every atomic number is 14, and the 1989 kernel
+  otherwise.
+  Both publish the Cauchy stress when `ForceInput::compute_stress` is set and
+  the cell volume is positive.
+  A force-only call leaves `has_stress` at 0.
 - Python: `rgpot.TersoffSiC` and `rgpot.TersoffPot`.
 - `rgpot-eval`, LAMMPS
   `pair_coeff` and PLUMED name: `TersoffSi`, which builds `TersoffSiC`, as in `pair_coeff * * TersoffSi Si`.
@@ -8629,8 +8666,9 @@ For silicon alone:
   `chi` is 1 for one species and, in the C++ kernel, `gamma` (a factor on `g`)
   is 1.
 
-`TersoffSiC` writes the Cauchy stress; `TersoffPot` does not, and sets
-`has_stress` to 0 on every call.
+Both kernels publish the Cauchy stress when `ForceInput::compute_stress` is set
+and the cell volume is positive.
+A force-only call leaves `has_stress` at 0.
 
 #### Parameters
 
@@ -8733,15 +8771,16 @@ int main() {
 
 ```
 diamond, a = 5.431: -4.629593 eV/atom, forces vanish: yes
-has_stress 1, pressure 0.0543 GPa
+has_stress 0
 Fortran gather: -4.629593 eV/atom, has_stress 0
 atom 0 moved 0.1 A: Fx -1.573481, -dE/dx -1.573481 eV/A
 ```
 
-`rgpot::TersoffSiC` sets `has_stress` and the Fortran gather does not.
+The program does not set `compute_stress`, so both calls leave `has_stress` at 0.
 The two energies agree to the digits printed.
-The pressure of 0.0543 GPa is at 5.431 Angstrom; the reference page gives the
-energy at its own lattice constant, 5.432 Angstrom.
+A call that sets `compute_stress` publishes a pressure of 0.0543 GPa from both
+kernels at 5.431 Angstrom.
+The reference page gives the energy at its own lattice constant, 5.432 Angstrom.
 
 #### Literature
 
@@ -11011,9 +11050,10 @@ These are the steps the source takes in `CppCore/rgpot/XTBPot/XTBPot.cc`:
   not enter the energy.
 - Energy in eV is the Hartree energy times `HARTREE_TO_EV`.
 - Forces are the gradient times `NEG_GRAD_TO_FORCE`.
-- When the cell volume is positive, the stress is the xtb virial in Hartree
-  times `HARTREE_TO_EV` divided by the volume, in eV/Angstrom^3.
-  Otherwise `has_stress` is 0.
+- A call with `ForceInput::compute_stress` set throws `std::invalid_argument`.
+  The molecule is built with every periodicity flag false, and xtb returns a
+  zero virial for it, so the kernel does not publish a stress.
+  A force-only call leaves `has_stress` at 0.
 - The first force builds the molecule and loads the parametrization.
   A later force with the same atomic numbers only updates the geometry.
   A change of composition builds the molecule again.
@@ -11176,9 +11216,12 @@ The source in `CppCore/rgpot/TBLitePot/TBLitePot.cc` does this:
   `electronic_temperature` times `KB_HARTREE`.
 - Energy in eV is the Hartree energy times `HARTREE_TO_EV`.
   Forces are the gradient times `NEG_GRAD_TO_FORCE`.
-- With a positive cell volume, the stress is the tblite virial in Hartree times
-  `HARTREE_TO_EV` divided by the volume, in eV/Angstrom^3.
-  Otherwise `has_stress` is 0.
+- GFN1 publishes the Cauchy stress only when `ForceInput::compute_stress` is
+  set and the cell volume is positive.
+  The tensor is a central difference of the energy, with step 5e-4, because
+  the tblite virial disagrees with that derivative.
+  GFN2 and IPEA1 throw `std::invalid_argument` when the call asks for stress.
+  A force-only call leaves `has_stress` at 0.
 - The first force builds the structure and the calculator from that call's
   atoms, including `charge` and `uhf`.
   Later forces only update the geometry, and do not check the composition, so
@@ -13166,10 +13209,14 @@ The code is in `CppCore/rgpot/LongRange/Electro.cc`.
   double-precision mesh.
   With `stress` false that pair strain is skipped and the `SPME` mesh runs in
   single precision.
-  `Ewald` and `SPME` do not support stress.
-  `ewald_reciprocal` and `spme_reciprocal` set `has_stress` whether or not
-  `stress` is set, so the flag is not a switch for a Cauchy stress.
-  `DSF` has no cell, and the force call writes no stress.
+  `CoulombPot` writes the Cauchy stress only when
+  `ForceInput::compute_stress` is set.
+  The config flag selects the mesh and the real-space strain path.
+  The request does not change the mesh, the energy or the forces.
+  `DSF` sums no periodic images.
+  When `ForceInput::compute_stress` is set and the cell volume is positive, the
+  force call publishes the Cauchy stress from the pair strain.
+  A null or singular cell leaves `has_stress` clear.
 - The header also has the free function `so3lr_erf_pair`, which is not a
   `PotType`.
   It gives the SO3LR real-space pair term
@@ -13965,15 +14012,17 @@ The terms it combines are cited under `LrCoulomb`, `LrDispersion` and `LrNlh`.
 Source: docs/orgmode/howto/sutton-chen-stress.org
 URL: https://rgpot.rgoswami.me/howto/sutton-chen-stress.html
 
-`SuttonChenPot` writes the Cauchy stress only when `SuttonChenConfig::stress` is
-set.
-This guide turns it on for a platinum crystal and reads the pressure.
+`SuttonChenPot` writes the Cauchy stress when the call sets
+`ForceInput::compute_stress`, and also when `SuttonChenConfig::stress` is set.
+The kernel passes that flag as the third argument of `StressAccumulator`, so a
+force-only call still publishes when the flag is true.
+This guide asks for the stress on a platinum crystal and reads the pressure.
 The convention and the checks are in the
 [Sutton-Chen reference](https://rgpot.rgoswami.me/reference/sutton_chen.html).
 
 ### Set up the potential
 
-Start from a parameter row, make it periodic, and set the flag.
+Start from a parameter row and make it periodic.
 Keep the cutoff under half the smallest face spacing of the cell, since periodic
 evaluation keeps one image of each partner.
 A periodic configuration with a cutoff that is not positive makes the
@@ -13986,7 +14035,6 @@ constructor throw `std::invalid_argument`.
 rgpot::SuttonChenConfig cfg = rgpot::sutton_chen_platinum();
 cfg.periodic = true;
 cfg.cutoff = 7.5;
-cfg.stress = true;
 const rgpot::SuttonChenPot pot(cfg);
 ```
 
@@ -14018,7 +14066,7 @@ The cell edge is 15.52 Angstrom, more than twice the cutoff.
 ### Call forceImpl and read the tensor
 
 A potential's call operator returns energy, forces and variance only.
-Call `forceImpl` with a `ForceOut` to get the stress as well.
+Call `forceImpl` with a `ForceOut` and a `ForceInput` that requests the stress.
 A periodic call whose box has a non-positive diagonal entry throws
 `std::invalid_argument`.
 
@@ -14026,7 +14074,8 @@ A periodic call whose box has a non-positive diagonal entry throws
 std::vector<double> forces(pos.size());
 rgpot::ForceOut out{};
 out.F = forces.data();
-const rgpot::ForceInput in{pos.size() / 3, pos.data(), nullptr, box};
+rgpot::ForceInput in{pos.size() / 3, pos.data(), nullptr, box};
+in.compute_stress = true;
 pot.forceImpl(in, &out);
 
 const double gpa = 160.2176634; // eV/Angstrom^3 to GPa
@@ -14037,10 +14086,10 @@ std::printf("pressure %.4f GPa\n",
 ```
 
 After the call, `out.has_stress` is 1 when the stress tensor was written.
-With the flag set and a cell of zero volume (or a null box on a non-periodic
+With a request and a cell of zero volume (or a null box on a non-periodic
 call), the call sets it to 0 and zeroes the tensor.
-With the flag clear, the call leaves `has_stress` and `stress` as the caller set
-them, which is 0 here because `out` is value-initialised.
+The request is `ForceInput::compute_stress` or `SuttonChenConfig::stress`.
+With both false, the call sets `has_stress` to 0 and zeroes the tensor.
 
 ### What to expect
 
@@ -14426,6 +14475,15 @@ one Cap'n Proto schema (`Potentials.capnp`).
   evaluation.
   Optional fields, such as a Hessian, a dipole or a stress tensor, are filled in
   by the backends that compute them.
+  A stress is sent only when the request set `wantStress`.
+  A force-only request never receives one, and the Rust client drops a stress
+  that arrives unasked.
+  The `calculateStress` method is the same request.
+  A request to a server whose backend reports no stress fails with a message
+  instead of returning zeros.
+  So does a request the backend accepts but answers without a stress, such as a
+  singular cell or a cell the kernel cannot differentiate.
+  The C++ and Rust servers fail it with the same message.
 - `PotentialConfig` carries backend setup, and only setup.
   A client sends it once through `configure`, then sends a new `ForceInput` for
   every geometry.
@@ -14540,8 +14598,8 @@ Windows DLL keeps its export mechanism and links the archive as it is.
 The build partial-links every member of
 `librgpot_core.a` into one object and makes every global of it local except the names in `scripts/abi_core_baseline.txt`, and those in `scripts/abi_core_rpc_baseline.txt`
 when rpc is on (`scripts/rust_core_public_object.py`).
-`librgpot` links that object, so it exports 129 `rgpot_*` symbols, or 136 with
-rpc: the 79 of the C++ side and the 50 (or 57) of the core.
+`librgpot` links that object, so it exports 133 `rgpot_*` symbols, or 140 with
+rpc: the 79 of the C++ side and the 54 (or 61) of the core.
 Two of the C++ side's are `rgpot_builtin_muller_brown_new` and
 `rgpot_muller_brown_config_default`, three are
 `rgpot_leps_collinear_config_historical`, `rgpot_builtin_leps_collinear_new`
@@ -14673,13 +14731,14 @@ is not the hash.
 
 ### History
 
-| Release | `rgpot.h` stamp | `librgpot` soversion |
-|---------|-----------------|----------------------|
-| 3.5.0   | 1, 0, 1         | 3                    |
-| 3.5.1   | 1, 0, 1         | 4                    |
-| 3.6.0   | 1, 1, 1         | 6                    |
-| 3.7.0   | 1, 2, 1         | 6                    |
-| 3.8.0   | 1, 10, 1        | 9                    |
+| Release    | `rgpot.h` stamp | `librgpot` soversion |
+|------------|-----------------|----------------------|
+| 3.5.0      | 1, 0, 1         | 3                    |
+| 3.5.1      | 1, 0, 1         | 4                    |
+| 3.6.0      | 1, 1, 1         | 6                    |
+| 3.7.0      | 1, 2, 1         | 6                    |
+| 3.8.0      | 1, 10, 1        | 9                    |
+| unreleased | 1, 11, 1        | 10                   |
 
 3.6.0 raised the minor for `rgpot_eindir_abi_compatible`; a caller built against
 minor 0 still matches it.
@@ -14719,14 +14778,14 @@ It raises the minor to 10 for `rgpot_rpc_client_select_orbitals`, which is an
 additive export behind `RGPOT_HAS_RPC`, so the layout revision stays at 1.
 The molecular-dynamics session entry points and their optional neighbour-query
 and neighbour-setter slots are symbols of the C++ library, not of the core C
-ABI, so this minor stays at 10.
+ABI, so they did not move the minor.
 The session operation table carries its byte size and the new slots follow
 `destroy`, so an older table still loads.
 `rgpot_md_session_get_source_indices` is one of those slots, after `set_neighbors`.
 An engine that leaves it null, or whose table ends before it, does not report a
 separate source index.
-The C++ layout revision stays 2 and `kCxxSoversion` stays 9, because the session
-vtable is not one of the covered potential types.
+The C++ layout revision stays 2. The session vtable is not one of the covered
+potential types, so it did not move the soversion.
 
 The ledger notes that soversion 3 was the 3.4.0 layout, which 3.5.0 reused after
 the layout changed, and that 4 is the 3.5.0 layout, shipped from 3.5.1.
@@ -14754,6 +14813,14 @@ It also stamps `nlist::Builder` and `nlist::Walk`, which move their state behind
 a pointer so each is one pointer wide.
 It also adds a process-unique generation id on `Neighbours`.
 A program linked against soversion 8 does not load `librgpot.so.9`.
+
+Soversion 10 stamps `ForceInput::compute_stress`.
+The field grows `ForceInput`, so a program linked against soversion 9 does not
+load `librgpot.so.10`.
+The unreleased C ABI minor is 11 for `rgpot_potential_calculate_stress`,
+`rgpot_potential_set_stress_callback`, `rgpot_potential_supports_stress` and
+`rgpot_stress_out_create`.
+They are additions, no old call changes, and the layout revision stays at 1.
 
 ---
 
@@ -15675,7 +15742,8 @@ of the main library.
 (default `pbe`), and an `atm` flag for the Axilrod-Teller-Muto E(3) term
 (default on).
 It is an in-process `Potential` summand: it takes a `ForceInput` and returns
-energy and forces.
+energy and forces, plus the Cauchy stress when `ForceInput::compute_stress`
+is set and the cell volume is positive.
 It is not an XC kernel term.
 The schema has `PotentialConfig.d3` @12, and its `D3Params` mirror `D3Config`.
 Nothing applies that arm yet.
@@ -15687,9 +15755,11 @@ The `potserv` `D3` backend runs the default `D3Config`.
 `D4Config` selects the functional key (default `pbe`), the total charge
 forwarded to `dftd4_new_structure` (default 0), an `atm` flag for the many-body
 (`mdb`) term (default on), and a `periodic` flag (default off) that passes the
-box to dftd4 as a 3D lattice and returns the stress from its virial.
+box to dftd4 as a 3D lattice.
+It returns the stress from that virial only when `periodic` is set and
+`ForceInput::compute_stress` is set.
 It is an in-process `Potential` summand: it takes a `ForceInput` and returns
-energy and forces, plus stress when `periodic` is set.
+energy and forces, plus stress when both of those are set.
 It is not an XC kernel term.
 The schema has `PotentialConfig.d4` @13, and its `D4Params` (with `periodic`
 from `d4-periodic.diff`) mirror `D4Config`.
@@ -15859,6 +15929,23 @@ They refuse the backend with a message that names the first mismatch.
 
 Metadata that a backend leaves unset is not a declaration and is not checked, so
 backends that predate the fields keep loading.
+The protocol minor counts additive wire changes.
+Minor 1 introduced the capability handshake.
+Minor 2's schema includes `ForceInput.wantStress`, the opt-in request for the
+Cauchy stress.
+The Rust crate
+(`PROTOCOL_MINOR`), the C++ host (`rgpot::abi::kProtocolMinor`) and the `PROTOCOL_MINOR`
+macro of `rgpot.h` all state 2.
+
+A peer at minor 1 never sets `wantStress` and never reads it, so for such a
+peer the stress is not requested.
+It keeps interoperating for energy and forces, because the default expectation
+accepts any minor.
+A client that asks for stress requires minor 2 (`STRESS_PROTOCOL_MINOR`) and the
+`stress` operation.
+It refuses a minor-1 server with `protocol minor 1 is below the required 2`
+before any `calculate`, instead of receiving a stress it did not request.
+
 An empty family skips the three protocol checks, an empty schema identity skips
 the schema check, and a zero bridge or DLPack major skips that group.
 `buildVersion` and `buildRevision` report the version and source revision of the
@@ -15996,7 +16083,7 @@ positions = np.array([[0.0, 0.0, 0.0], [1.1, 0.0, 0.0]])
 box = np.eye(3) * 20.0
 energy, forces, variance = pot(positions, [1, 1], box)
 print(f"{energy:.10f}", forces.shape, forces.dtype, variance)
-result = pot.evaluate(positions, [1, 1], box)
+result = pot.evaluate(positions, [1, 1], box, compute_stress=True)
 print(sorted(result), result["stress"].shape)
 ```
 
@@ -16438,7 +16525,7 @@ rgpot.LJPot(u0=1.0, cutoff=15.0, psi=1.0, switch_width=0.0)
   species.
 - Units :: `u0` eV; `cutoff`, `psi` and `switch_width` Angstrom.
 - Outputs :: a periodic Lennard-Jones potential.
-  `evaluate` returns the stress.
+  `evaluate` returns the stress only when `compute_stress` is true.
   It has an analytic Hessian-vector product: `has_analytic_hvp()` is true.
 - Errors :: a nonzero `switch_width` outside `0 < switch_width <` cutoff= raises
   `ValueError` `QuinticSwitch: switch width must satisfy 0 < width <` cutoff=.
@@ -16474,7 +16561,7 @@ rgpot.MorsePot(De=0.7102, a=1.6047, re=2.897, cutoff=9.5, switch_width=0.0)
 - Outputs :: a periodic shifted Morse pair potential on an orthogonal or sheared
   cell (on a diagonal cell only axes with a positive diagonal entry wrap, and
   each distinct atom pair contributes at most one minimum image).
-  `evaluate` returns the stress.
+  `evaluate` returns the stress only when `compute_stress` is true.
   It has an analytic Hessian-vector product: `has_analytic_hvp()` is true.
 - Errors :: as `rgpot.LJPot`; on a sheared cell a singular or non-finite `box`
   raises `ValueError`.
@@ -16494,7 +16581,8 @@ rgpot.D2Pot(s6=1.2, d=20.0, sr=1.1, cutoff=150.0, functional=None)
 - Units :: `cutoff` Angstrom; the others none.
 - Outputs :: Grimme's DFT-D2 dispersion as a lattice sum over every image within
   `cutoff`, as `rgpot::D2Pot`.
-  `evaluate` returns the stress.
+  `evaluate` returns the stress only when `compute_stress` is true and the cell
+  is periodic.
 - Errors :: `ValueError` for an unknown `functional`, a `cutoff` that is not
   positive and finite, or `sr` not positive and finite; a call raises
   `ValueError` for an atomic number outside 1 to 86, a singular non-zero cell or
@@ -16517,7 +16605,8 @@ rgpot.D2CpmdPot(s6=1.2, alpha=20.0, vdweps=0.01, functional=None, symmetry=-1)
 - Units :: none.
 - Outputs :: OpenCPMD's empirical D2 with its minimum image, as
   `rgpot::D2CpmdPot`, for subtracting it from a CPMD run.
-  `evaluate` returns the stress when the box is not all zero.
+  `evaluate` returns the stress only when `compute_stress` is true and the box
+  is not all zero.
 - Errors :: `ValueError` for an unknown `functional`, a `vdweps` that is not
   positive or a `symmetry` that is not -1, 1 to 8, 12 or 14; a call raises
   `ValueError` for an atomic number outside 1 to 99, a singular non-zero cell or
@@ -16625,7 +16714,8 @@ rgpot.EMTPot(rasmussen=False)
   the widest element present: 10.97 Angstrom for copper and 13.71 Angstrom for
   magnesium.
   `RgpotCalculator` tiles a narrower cell, and the kernel refuses it.
-  `evaluate` returns `stress` `None`, and `caps()["stress"]` is false.
+  `caps()["stress"]` is true.
+  `evaluate` returns the stress only when `compute_stress` is true.
   The kernel keeps its neighbour list for one cell and one list of atomic
   numbers, reuses it while atoms only move, and builds a new one when either
   changes.
@@ -16657,7 +16747,9 @@ rgpot.SWPot()
   Epsilon is eOn's 2.3149945 eV, not the published 2.16723920 eV of
   `rgpot.StillingerWeberSi`.
 - Outputs :: the Fortran Stillinger-Weber silicon kernel.
-  `evaluate` returns the stress; `evaluate_batch` does not.
+  `evaluate` returns the stress only when `compute_stress` is true.
+  `evaluate_batch` has no `compute_stress` argument, so the request stays false
+  and that call returns no stress.
 - Errors :: a kernel failure raises `RuntimeError`
   `SW potential failed (status K): ...` with the kernel's message.
   A box that is not finite or has zero volume is such a failure.
@@ -16689,8 +16781,9 @@ rgpot.LenoskyPot()
 - Units :: energy eV, lengths Angstrom.
 - Outputs :: the Fortran Lenosky silicon kernel.
   `caps()["stress"]` is true.
-  `evaluate` returns the stress.
-  `evaluate_batch` does not.
+  `evaluate` returns the stress only when `compute_stress` is true.
+  `evaluate_batch` has no `compute_stress` argument, so the request stays false
+  and that call returns no stress.
 - Errors :: `RuntimeError` `Lenosky potential failed (status K): ...`, for
   example for a zero-volume box.
 
@@ -16707,8 +16800,8 @@ rgpot.TersoffPot()
 - Units :: energy eV, lengths Angstrom.
 - Outputs :: a Tersoff potential.
   `caps()["stress"]` is true.
-  A call with a positive cell volume returns stress from the gather path or the
-  silicon-carbon path.
+  `evaluate` returns the stress only when `compute_stress` is true and the cell
+  volume is positive, from the gather path or the silicon-carbon path.
   A mixed-species call with a zero-volume orthorhombic cell returns `stress`
   `None`.
 - Errors :: an atomic number other than 6 or 14 raises `ValueError`
@@ -16801,7 +16894,8 @@ rgpot.StillingerWeberSi()
   Epsilon is the published 2.16723920 eV of Stillinger and Weber, Phys.
   Rev. B 31, 5262 (1985).
 - Outputs :: the C++ Stillinger-Weber silicon kernel.
-  It has `__call__`, `caps`, `evaluate` (with stress) and `energy_gradient`, and
+  It has `__call__`, `caps`, `evaluate` (the stress only when `compute_stress`
+  is true) and `energy_gradient`, and
   no `evaluate_batch` or `hvp`.
   See the [Stillinger-Weber reference](https://rgpot.rgoswami.me/reference/sw_si.html).
 - Errors :: as the conventions list.
@@ -16818,7 +16912,8 @@ rgpot.TersoffSiC()
 - Units :: energy eV, lengths Angstrom.
 - Outputs :: the 1989 Tersoff silicon-carbon kernel, Phys.
   Rev. B 39, 5566 (1989), with the 1990 erratum.
-  `caps` reports analytic stress and `evaluate` returns it.
+  `caps` reports analytic stress, and `evaluate` returns it only when
+  `compute_stress` is true.
   It has no `evaluate_batch` or `hvp`.
   See the [Tersoff SiC reference](https://rgpot.rgoswami.me/reference/tersoff_sic.html).
 - Errors :: another atomic number raises `ValueError`
@@ -16840,7 +16935,7 @@ rgpot.D3Pot(damping='bj', functional='pbe', atm=True)
 - Outputs :: Grimme DFT-D3 dispersion.
   The structure is passed to s-dftd3 as non-periodic in all three directions, so
   the cell does not add periodic images.
-  No stress.
+  `evaluate` returns the stress only when `compute_stress` is true.
   `None` when `rgpot.has_dftd3` is false.
 - Errors :: an empty `functional` raises `ValueError`; a key s-dftd3 rejects
   raises `RuntimeError` from the constructor.
@@ -16861,8 +16956,9 @@ rgpot.D4Pot(functional='pbe', charge=0.0, atm=True, periodic=False)
 - Units :: `charge` in elementary charges; positions in Angstrom, converted to
   bohr; energy eV; forces eV/Angstrom; stress eV/Angstrom^3.
 - Outputs :: Grimme DFT-D4 dispersion.
-  Without `periodic` the box is ignored, as for `rgpot.D3Pot`, and there is no
-  stress; with it `evaluate` returns the stress from dftd4's virial.
+  Without `periodic` the box is ignored and there is no stress.
+  With `periodic`, `evaluate` returns the stress from dftd4's virial only when
+  `compute_stress` is true.
   `None` when `rgpot.has_dftd4` is false.
 - Errors :: an empty `functional` raises `ValueError`; dftd4 errors raise
   `RuntimeError`.
@@ -17212,7 +17308,8 @@ caps()
   `"per_instance"` or `"process_serial"`),
   `per_image`, `batched`, `periodic`, `group_collective` and `stress`
   (booleans).
-  `stress` true means `evaluate` returns a stress tensor.
+  `stress` true means `evaluate(..., compute_stress=True)` returns a stress
+  tensor.
 - Errors :: none.
 
 #### `.config`
@@ -17244,7 +17341,7 @@ config()
 #### `.evaluate`
 
 ```python
-evaluate(positions, atom_types, box)
+evaluate(positions, atom_types, box, compute_stress=False)
 ```
 
 - Applies to :: rgpot.LJPot, rgpot.LJClusterPot, rgpot.MorsePot,
@@ -17254,13 +17351,20 @@ evaluate(positions, atom_types, box)
   rgpot.D4Pot, rgpot.ExprPot, rgpot.SumPot, rgpot.StillingerWeberSi,
   rgpot.TersoffSiC, rgpot.LammpsPot, rgpot.GromacsPot, rgpot.OpenMMPot,
   rgpot.EMTPot, rgpot.MEAMPot
-- Inputs :: `positions`, `atom_types` and `box` as in the conventions.
+- Inputs :: `positions`,
+  `atom_types` and `box` as in the conventions; `compute_stress`, true to
+  request the Cauchy stress.
 - Units :: energy eV; forces eV/Angstrom; variance eV^2; stress eV/Angstrom^3,
   the Cauchy stress (1/V) dE/dε.
 - Outputs :: a dict with `energy` (float), `forces` (`(N, 3)` float64),
   `variance` (float), `stress` and `energies`.
-  `stress` is a `(3, 3)` float64 array when the kernel wrote one and `None`
-  otherwise; `caps()["stress"]` says which.
+  `stress` is a `(3, 3)` float64 array when the kernel published one, and
+  `None` otherwise.
+  `compute_stress` true requests it.
+  `EAMTablePot` also publishes when its constructor `stress` flag is true,
+  with `compute_stress` left false.
+  `caps()["stress"]` says whether the kernel can.
+  A force-only call returns the same energy and forces.
   `energies` is always `None`.
   The kernel runs with the interpreter released.
 - Errors :: the conventions list; a non-finite energy raises
@@ -17284,19 +17388,20 @@ cutoff
 #### `.evaluate_per_atom`
 
 ```python
-evaluate_per_atom(positions, atom_types, box)
+evaluate_per_atom(positions, atom_types, box, compute_stress=False)
 ```
 
 - Applies to :: rgpot.LJPot, rgpot.LJClusterPot, rgpot.MorsePot,
   rgpot.EAMTablePot
-- Inputs :: `positions`, `atom_types` and `box` as in the conventions.
+- Inputs :: as `evaluate`.
 - Units :: as `evaluate`; `energies` and `virials` eV.
-- Outputs :: the dict of `evaluate`, with `energies` a `(N,)` float64 array,
-  plus `virials`, a `(N, 6)` float64 array in the Voigt order
-  `xx yy zz yz xz xy`.
+- Outputs :: the dict of `evaluate`, with `energies` a `(N,)` float64 array.
+  `virials` is `None` unless `compute_stress` is true.
+  When `compute_stress` is true, `virials` is a `(N, 6)` float64 array in the
+  Voigt order `xx yy zz yz xz xy`, and its rows sum to -dE/dε, which is
+  `-V` times the stress, with `V` the cell volume, for a kernel that returns
+  a stress.
   `energies` sums to `energy`, up to rounding.
-  The rows of `virials` sum to -dE/dε, which is `-V` times the stress, with `V`
-  the cell volume, for a kernel that returns a stress.
   A pair term goes half to each atom.
   The kernel runs with the interpreter released.
 - Errors :: as `evaluate`.
@@ -17308,7 +17413,7 @@ import rgpot
 pot = rgpot.LJPot(u0=0.0104, cutoff=8.5, psi=3.4)
 positions = np.array([[0.0, 0.0, 0.0], [3.8, 0.0, 0.0], [0.0, 3.8, 0.4]])
 box = np.eye(3) * 20.0
-out = pot.evaluate_per_atom(positions, [18, 18, 18], box)
+out = pot.evaluate_per_atom(positions, [18, 18, 18], box, compute_stress=True)
 s = out["stress"]
 voigt = np.array([s[0, 0], s[1, 1], s[2, 2], s[1, 2], s[0, 2], s[0, 1]])
 volume = np.linalg.det(box)
@@ -18513,6 +18618,29 @@ size_t n_atoms() const;
 - Outputs :: the atom count given at construction.
 - Errors :: none.
 
+#### `rgpot::InputSpec::with_stress`
+
+```cpp
+InputSpec &with_stress(bool compute = true) noexcept;
+```
+
+- Inputs :: `compute`, true to request Cauchy stress; false to keep the
+  force-only path.
+- Units :: none.
+- Outputs :: a reference to the input object for setter chaining.
+- Errors :: none.
+
+#### `rgpot::InputSpec::computes_stress`
+
+```cpp
+bool computes_stress() const noexcept;
+```
+
+- Inputs :: none.
+- Units :: none.
+- Outputs :: true when this input requests Cauchy stress.
+- Errors :: none.
+
 #### `rgpot::CalcResult`
 
 ```cpp
@@ -18598,6 +18726,43 @@ bool has_forces() const;
 - Inputs :: none.
 - Units :: none.
 - Outputs :: `true` when a forces tensor is set.
+- Errors :: none.
+
+#### `rgpot::CalcResult::has_stress`
+
+```cpp
+bool has_stress() const noexcept;
+```
+
+- Inputs :: none.
+- Units :: none.
+- Outputs :: true only when all nine stress components were computed.
+- Errors :: none.
+
+#### `rgpot::CalcResult::stress_struct`
+
+```cpp
+rgpot_stress_out_t &stress_struct();
+```
+
+- Inputs :: none.
+- Units :: none.
+- Outputs :: the stress block that the stress entry points of the C API write.
+  It is created with
+  `struct_size` set, and it is the only place a stress is stored; `rgpot_force_out_t`
+  carries none.
+- Errors :: none.
+
+#### `rgpot::CalcResult::stress_data`
+
+```cpp
+const double *stress_data() const noexcept;
+```
+
+- Inputs :: none.
+- Units :: eV/Angstrom^3 for built-in potentials.
+- Outputs :: a pointer to nine row-major Cauchy-stress components.
+  Inspect `has_stress()` before using them.
 - Errors :: none.
 
 ### include/rgpot/potential.hpp
@@ -18706,9 +18871,39 @@ CalcResult calculate(const InputSpec &input);
 - Units :: those of the wrapped potential.
 - Outputs :: a `CalcResult` with energy, variance and the `[n, 3]` forces tensor
   set by the callback.
+  An `InputSpec` that did not call
+  `with_stress` takes the force-only entry point and never sees a stress; one that did takes `rgpot_potential_calculate_stress`,
+  and `has_stress()` tells whether the potential produced all nine components.
 - Errors :: throws `rgpot::Error` when `rgpot_potential_calculate` returns a
   non-success status: a NULL handle gives "invalid parameter", and a failing
   callback gives the category of its status.
+
+#### `rgpot::PotentialHandle::supports_stress`
+
+```cpp
+[[nodiscard]] bool supports_stress() const;
+```
+
+- Inputs :: none.
+- Units :: none.
+- Outputs :: true when a stress callback is registered on the handle.
+- Errors :: none.
+
+#### `rgpot::PotentialHandle::set_stress_callback`
+
+```cpp
+void set_stress_callback(rgpot_status_t (*callback)(
+    void *, const rgpot_force_input_t *, rgpot_force_out_t *,
+    rgpot_stress_out_t *)) const;
+```
+
+- Inputs :: `callback`, a function that fills the force output and the stress
+  block, or `nullptr` to clear it.
+- Units :: none.
+- Outputs :: the callback is stored on the handle.
+  `PotentialHandle::calculate` uses it only for an `InputSpec` that asked for
+  stress; a potential whose `caps().stress` is false registers none.
+- Errors :: throws `rgpot::Error` for a NULL handle.
 
 #### `rgpot::PotentialHandle::hvp`
 
@@ -19249,11 +19444,11 @@ Declared only when `RGPOT_HAS_CACHE` is defined.
 
 #### `rgpot::ForceInput`
 
-- Inputs :: four fields, all `const`, so the struct is filled by aggregate
-  initialisation: `nAtoms` (`size_t`), the atom count n; `pos`
-  (`const double *`), 3*n positions, row-major xyz per atom; `atmnrs`
-  (`const int *`), n atomic numbers; `box` (`const double *`), 9 doubles, the
-  three cell vectors as rows (ax ay az bx by bz cx cy cz).
+- Inputs :: filled by aggregate initialisation. `nAtoms` (`size_t`), the atom
+  count n; `pos` (`const double *`), 3*n positions, row-major xyz per atom;
+  `atmnrs` (`const int *`), n atomic numbers; `box` (`const double *`), 9
+  doubles, the three cell vectors as rows (ax ay az bx by bz cx cy cz);
+  `compute_stress` (`bool`, default false), true asks for the Cauchy stress.
 - Units :: `pos` and `box` in the length unit of the potential (Angstrom for the
   built-in potentials); `nAtoms` and `atmnrs` have none.
 - Outputs :: none; the struct borrows the caller's arrays and owns nothing.
@@ -19284,6 +19479,24 @@ Potentials that write stress set `caps().stress`.
 - Errors :: none; the struct is plain data.
 
 The systems are independent: each has its own atom count, cell and species.
+
+### CppCore/rgpot/stress.hpp
+
+#### `rgpot::StressAccumulator`
+
+- Inputs :: `in`, the force call; `out`, the result slot the call will fill;
+  `compatible_request` (`bool`, default false), the legacy config switch of
+  Sutton-Chen, tabulated EAM and MEAM.
+- Units :: the published tensor is eV/Angstrom^3 when the potential uses those
+  units. The six Voigt slots are xx, yy, zz, yz, xz, xy.
+- Outputs :: nothing until `publish`. A disabled accumulator leaves
+  `out->has_stress` at 0 and the nine stress slots at 0. `data` is null unless
+  `in.compute_stress` or `compatible_request` is set. `publish` writes
+  sigma = (1/V) dE/dε when the cell volume is positive.
+- Errors :: none. A null or singular cell leaves `has_stress` clear.
+
+Kernel authors accumulate with `pair`, `bond` or `cartesian`, then call
+`publish`. A force-only call does none of that work.
 
 ### CppCore/rgpot/pot_caps.hpp
 
@@ -19973,9 +20186,62 @@ A force call takes a `rgpot::ForceInput`: `nAtoms`, `pos` (3 * nAtoms doubles, x
 y z per atom, Angstrom), `atmnrs` (one atomic number per atom) and `box` (nine
 doubles, one cell vector per row, Angstrom).
 It writes a `rgpot::ForceOut`: `F` (3 * nAtoms doubles, same layout as `pos`,
-eV/Angstrom), `energy` (eV), `variance`, and `stress` with `has_stress`. `stress` is the Cauchy stress in eV/Angstrom^3,
-nine entries row-major. A potential that writes it sets `has_stress` to 1, and
-to 0 when the cell volume is not positive.
+eV/Angstrom), `energy` (eV), `variance`, and optional `stress` with
+`has_stress`.
+
+### Opt-in stress
+
+Set `ForceInput::compute_stress` to true to request the row-major 3 by 3 Cauchy
+stress.
+The default is false.
+The C struct `rgpot_force_input_t` keeps its minor-6 layout and carries no
+request.
+A C caller requests the stress with
+`rgpot_potential_calculate_stress` or `rgpot_rpc_calculate_stress`, which write
+it to an `rgpot_stress_out_t`.
+The C++ wrapper does the same for an `InputSpec` after `with_stress()`.
+In Rust, `rpc::RpcClient::calculate_stress` asks a server for it.
+The Python `evaluate(..., compute_stress=True)` keyword makes the same request.
+On the RPC wire, `ForceInput.wantStress` requests the same tensor in
+`PotentialResult.stress`.
+The ASE calculator requests it for a `stress` or `stresses` property when the
+kernel advertises analytic stress.
+
+The convention is
+
+```
+sigma = (1 / abs(det(box))) dE / d epsilon
+```
+
+for the homogeneous right strain that maps both Cartesian positions and the cell
+rows as `r -> r (I + epsilon)`.
+Energy is in eV, lengths and cell volume are in Angstrom and Angstrom^3, and
+stress is in eV/Angstrom^3.
+Positive diagonal stress is tension; static pressure is `-trace(sigma)/3`.
+The reported tensor contains no kinetic contribution.
+
+When requested and computed, `ForceOut::has_stress` is 1 and all nine tensor
+entries are filled.
+Otherwise it is 0 and the tensor is zero.
+In particular, a missing or singular cell and an enabled term that cannot
+provide stress leave `has_stress` at 0.
+Turning the request on does not change the energy or forces.
+
+Native support is available for periodic Lennard-Jones, Morse,
+ZBL, EAM, tabulated
+EAM/Finnis--Sinclair, MEAM, EMT, Sutton--Chen, Stillinger--Weber,
+Lenosky silicon, Tersoff Si/C, D2, CPMD's D2, D3, periodic D4, QDO and NLH
+dispersion, and DSF, Ewald and SPME electrostatics.
+A sum reports stress only when every summand does.
+TBLite reports it for GFN1 only, from the strain derivative of its energy.
+XTB does not: a request throws, because its molecule is not periodic and the
+library returns no virial.
+CPMD and i-PI report it only when their backend returned a complete virial.
+MBD, other external, plugin, water and analytic-coordinate potentials currently
+leave `has_stress` at 0.
+Coulomb and dispersion terms with a geometry-dependent charge or ratio response
+also leave it at 0 until that response supplies its chain-rule strain
+derivative.
 
 The program below evaluates a Lennard-Jones dimer with the default parameters.
 It links against `librgpot`.
@@ -19992,6 +20258,7 @@ int main() {
   const double box[9] = {40.0, 0.0, 0.0, 0.0, 40.0, 0.0, 0.0, 0.0, 40.0};
   double forces[6] = {};
   rgpot::ForceInput in{2, pos, z, box};
+  in.compute_stress = true;
   rgpot::ForceOut out{};
   out.F = forces;
   pot.forceImpl(in, &out);
@@ -20056,7 +20323,8 @@ class.
 - Inputs :: `epsilon` (default 1.0), `c` (default 34.408), `a` (default 1.0),
   `n` (repulsive exponent, default 10), `m` (density exponent, default 8),
   `cutoff` (default 40.0; 0 or less keeps every pair), `periodic` (minimum
-  image, default false), `stress` (write the stress, default false).
+  image, default false), `stress` (legacy compatibility request, default false;
+  new callers use `ForceInput::compute_stress`).
   The defaults are the reduced platinum and gold 10-8 potential.
 - Units :: `epsilon` sets the energy unit and `a` the length unit; `cutoff` is
   in the coordinate unit; `c`, `n` and `m` are dimensionless.
@@ -20077,9 +20345,10 @@ class.
 
 - Inputs :: `path` (the table file, no default), `format`
   (`EAMTableFormat::Funcfl`, `Setfl` or `FinnisSinclair`, default `Setfl`),
-  `periodic` (sum over periodic images, default true), `stress` (write the
-  stress, default false), `skin` (Verlet skin of the potential's own pair list,
-  default 1.0).
+  `periodic` (sum over periodic images, default true), `stress` (legacy
+  compatibility request, default false; new callers use
+  `ForceInput::compute_stress`), `skin` (Verlet skin of the potential's own pair
+  list, default 1.0).
 - Units :: none; the table carries its own units, eV and Angstrom for the LAMMPS
   metal files.
   `skin` is in the length unit of the table.
@@ -20099,7 +20368,8 @@ class.
   symbol of the entry name, and from the ielement column when the name
   has none; a zero entry uses that column),
   `periodic` (count every image within reach, default true),
-  `stress` (write the stress, default false).
+  `stress` (legacy compatibility request, default false; new callers use
+  `ForceInput::compute_stress`).
 - Units :: eV and Angstrom, as the files.
 - Outputs :: the parameters of `rgpot::MEAMPot`.
   See [Modified embedded-atom method](https://rgpot.rgoswami.me/reference/meam.html).
@@ -20201,8 +20471,14 @@ class.
 - Units :: `cutoff`, `short_cutoff` and `skin` in Angstrom; `alpha` in
   1/Angstrom; the others are counts or flags.
 - Outputs :: the parameters of `rgpot::lr::CoulombPot`.
-  `stress` false skips the strain and lets the SPME mesh run in single
-  precision.
+  `stress` true selects the double-precision SPME mesh and the real-space
+  pair strain, and a direct `evaluate_electrostatics` call then computes the
+  strain.
+  With `stress` false the mesh runs in single precision and that pair strain
+  is skipped.
+  `CoulombPot` writes the Cauchy stress only when
+  `ForceInput::compute_stress` is set, and that request does not select the
+  mesh.
 - Errors :: the constructor checks no field.
   The force call throws
   `std::invalid_argument` when `cutoff` or `alpha` is not positive, when `kmax` is below 1 with `Ewald`, and when `spline_order`
@@ -20605,7 +20881,7 @@ explicit LJPot(const LJConfig &c);
   Pairs use the minimum image in every direction, so the call needs a cell.
   Atomic numbers are not read.
   A cutoff of 0 or less gives zero energy and forces.
-  The force call writes the stress.
+  A call writes the stress when `ForceInput::compute_stress` is true.
 - Errors :: the errors of `rgpot::LJConfig`.
   The force call does not check its pointers.
 
@@ -20694,7 +20970,7 @@ explicit MorsePot(const MorseConfig &c);
   A narrower cell lists every image through `nlist::build`.
   A cutoff of 0 or less gives zero energy and forces.
   Atomic numbers are not read.
-  The force call writes the stress.
+  A call writes the stress when `ForceInput::compute_stress` is true.
 - Errors :: the errors of `rgpot::MorseConfig`.
   On a sheared cell `nlist::MinimumImage` throws
   `std::invalid_argument` when the cell is singular or not finite and `std::overflow_error`
@@ -20761,7 +21037,8 @@ explicit ZBLPot(const ZBLConfig &c);
   accepted.
   Boundaries are free: `caps().periodic` is false and the cell is not used to
   fold pairs.
-  The force call writes the stress when the cell volume is positive.
+  A call writes the stress when `ForceInput::compute_stress` is true and the
+  cell volume is positive.
 - Errors :: the errors of `rgpot::ZBLConfig`.
 
 Parameter source: Ziegler, Biersack and Littmark, The Stopping and Range of Ions
@@ -20800,7 +21077,12 @@ explicit EAMPot(const EAMCellConfig &);
   The cell is periodic in every direction and only its diagonal (`box[0]`,
   `box[4]`, `box[8]`) is used.
   A stored list adds a skin of one fifth of the widest cutoff.
-  The force call does not write a stress.
+  A force-only call gives the same bits as before stress existed, on every cell.
+  A stress request is answered for an orthorhombic cell (every off-diagonal
+  entry of the box zero): the stress is the strain derivative of that model, and
+  `has_stress` is 1.
+  For any other cell the kernel does not model the tilt, so `has_stress` stays 0
+  and the tensor is zero.
 - Errors :: the force call throws `std::invalid_argument` when a diagonal entry
   of the box is not positive.
   An atomic number outside the table throws `std::invalid_argument`.
@@ -20874,7 +21156,8 @@ EAMTablePot(const EAMTable &table, bool periodic, bool stress,
   Each atom picks its element by its atomic number, matched against the first
   field of each element line.
   A pair counts when r is below the cutoff on the grid line of the table.
-  With `stress` set the force call writes the stress.
+  A call writes the stress when `ForceInput::compute_stress` is true or the
+  legacy `stress` flag is set.
   The force calls keep a list of the pairs within the cutoff plus `skin` while
   every atom stays within half of it, so `caps().reentrancy` is
   `Reentrancy::PerInstance`.
@@ -20935,8 +21218,8 @@ MEAMPot(MEAMModel model, bool periodic, bool stress,
   Stress in eV/Angstrom^3.
 - Outputs :: the MEAM or 2NN MEAM energy and its exact analytic forces.
   Each atom picks its element by its atomic number.
-  With `stress` set and a cell of positive volume the force call writes the
-  Cauchy stress.
+  With `ForceInput::compute_stress` true or the legacy `stress` flag set and a
+  cell of positive volume the force call writes the Cauchy stress.
   The instance keeps nothing between calls, so one instance serves concurrent
   callers.
   See [Modified embedded-atom method](https://rgpot.rgoswami.me/reference/meam.html).
@@ -21000,7 +21283,8 @@ explicit SuttonChenPot(const SuttonChenConfig &c);
   the cutoff.
   Atomic numbers are not read.
   With `periodic` false the cell is not used to fold pairs.
-  With `stress` set the force call writes the stress.
+  A call writes the stress when `ForceInput::compute_stress` is true or the
+  legacy `stress` flag is set.
   See [Sutton-Chen](https://rgpot.rgoswami.me/reference/sutton_chen.html).
 - Errors :: the errors of `rgpot::SuttonChenConfig`.
   The force call throws `std::invalid_argument` when `periodic` is set and the
@@ -21076,7 +21360,9 @@ explicit EMTPot(const EMTConfig &config);
   From `rgpot::kTeamMinAtoms` up it uses OpenMP with per-atom row ownership and
   a second incoming-partner reduction pass, so energies and forces match the
   one-thread bits at 1, 2, 4 and 8 threads.
-  The force call does not write a stress.
+  `caps().stress` is true, and a request writes the Cauchy stress from the
+  cached `EMT` calculator.
+  A call without `ForceInput::compute_stress` leaves `has_stress` clear.
 - Errors :: an element the provider does not cover, and a cell too thin for the
   kernel, throw `std::invalid_argument` with a message that starts `EMTPot:` and
   drop the cached kernel.
@@ -21087,9 +21373,12 @@ explicit EMTPot(const EMTConfig &config);
   runs, and keep a kernel cached by an earlier successful call.
   Zero atoms throw `std::invalid_argument`
   (`invalid parameter: nAtoms must be positive`) and keep that kernel too.
-  An energy or a force that is not finite, which two atoms at one point cause,
-  throws `std::domain_error` and keeps the cached kernel.
+  An energy, a force or a stress that is not finite, which two atoms at one
+  point cause, throws `std::domain_error` and keeps the cached kernel.
   Any other exception from the kernel drops the cached kernel and propagates.
+  A stress request follows the same rules as a force-only call.
+  A call that threw leaves `has_stress` clear and the stress tensor zero, and
+  writes no energy or forces.
 
 Parameter source: Jacobsen, Stoltze and Norskov, Surf.
 Sci. 366, 394 (1996), doi:10.1016/0039-6028(96)00816-3.
@@ -21125,7 +21414,7 @@ StillingerWeberSi();
   The cutoff is `kCut * kSigma`.
   Atomic numbers are not read.
   The cell is periodic in every direction.
-  The force call writes the stress.
+  A call writes the stress when `ForceInput::compute_stress` is true.
   `locality`, `densityStage` and `forceStage` evaluate one host's owned atoms on
   a full neighbour list; see those entries.
   This is not the kernel behind `PotType::SWSi`; see `rgpot::fortranpots::SWPot`
@@ -21193,7 +21482,7 @@ TersoffSiC();
   The taper runs from 2.7 to 3.0 Angstrom for silicon and from 1.8 to 2.1
   Angstrom for carbon; a mixed pair takes the geometric mean of each.
   The cell is periodic in every direction.
-  The force call writes the stress.
+  A call writes the stress when `ForceInput::compute_stress` is true.
   `locality`, `densityStage` and `forceStage` evaluate one host's owned atoms on
   a full neighbour list; see those entries.
   See [Tersoff Si-C](https://rgpot.rgoswami.me/reference/tersoff_sic.html).
@@ -21346,8 +21635,8 @@ In a cell, \(\mathbf T\) runs over every lattice vector that brings a pair
 within `cutoff`, including the images of an atom with itself at weight one half,
 so the sum is the periodic energy of any cell, sheared or not.
 An all-zero box sums the pairs of the molecule.
-The force call writes the stress, \(\sigma = V^{-1}\,\partial
-E/\partial \varepsilon\) in eV/Angstrom^3.
+When `ForceInput::compute_stress` is true the force call writes the stress,
+\(\sigma = V^{-1}\,\partial E/\partial \varepsilon\) in eV/Angstrom^3.
 
 The pair energy falls as \(r^{-6}\), so the lattice sum beyond \(r_c\) falls as
 \(r_c^{-3}\).
@@ -21481,12 +21770,18 @@ gives one of the seven names above, in any case, and throws
 `-Dwith_dftd3=true` and `rgpot::D4Pot` needs `-Dwith_dftd4=true`.
 Both convert positions to bohr for the library and convert the result back to eV
 and eV/Angstrom.
-`D3Pot` needs a non-null cell and evaluates the molecule without periodicity and
-writes no stress.
+`D3Pot` needs a non-null cell and evaluates the molecule without periodicity.
+It publishes the Cauchy stress when `ForceInput::compute_stress` is set and the
+cell volume is positive.
 `D4Pot` reads the box only when `D4Config::periodic` is set, so a molecule may
-come with a null box; then dftd4 gets the box as a 3D lattice and returns its
-virial, which `D4Pot` divides by the cell volume for the stress, and a null box
-throws `std::invalid_argument`. dftd4 cuts the pair, three-body and coordination
+come with a null box and dftd4 then receives no lattice.
+A periodic config passes that box to dftd4 as a 3D lattice.
+A null box, or a box whose volume is not positive, throws
+`std::invalid_argument`.
+`D4Pot` publishes the Cauchy stress from the dftd4 virial only when `periodic`
+is set and `ForceInput::compute_stress` is set, and divides that virial by the
+cell volume.
+dftd4 cuts the pair, three-body and coordination
 sums off at 60, 40 and 30 bohr without smoothing, so a periodic energy steps
 when a strain carries an image pair across one of them.
 The structure is built on the first call and rebuilt when the atom count or any
@@ -21532,8 +21827,10 @@ explicit D4Pot(const D4Config &config);
 - Inputs :: a `rgpot::D4Config`; the damping is always rational, with the
   parameters dftd4 tabulates for the functional.
 - Units :: energy in eV, forces in eV/Angstrom, stress in eV/Angstrom^3.
-- Outputs :: Grimme DFT-D4 dispersion through the dftd4 C API, and the stress
-  when `periodic` is set; `caps()` then reports `periodic` and `stress`.
+- Outputs :: Grimme DFT-D4 dispersion through the dftd4 C API.
+  `caps()` reports `periodic` and `stress` when `periodic` is set.
+  The call publishes the stress only when `periodic` is set and
+  `ForceInput::compute_stress` is set.
   Parameter source: Caldeweyher et al., J. Chem.
   Phys. 150, 154122 (2019), doi:10.1063/1.5090222.
   The default is rational damping, the `pbe` parameters, charge 0, the many-body
@@ -21673,6 +21970,8 @@ SumPot();
   A disabled term is not evaluated.
   The stress is the weighted sum when every evaluated term reports one, and
   `has_stress` is 0 otherwise or when no term ran.
+  A term that publishes because its own config stress flag is set counts,
+  including when the sum's call left `compute_stress` false.
   An empty sum, or one whose terms are all disabled, gives zero energy and
   forces.
   `caps()` intersects the enabled terms: periodic only when every one has it,
@@ -21834,9 +22133,11 @@ CoulombPot(CoulombConfig cfg, std::shared_ptr<ChargeSource> charges,
   eV/Angstrom, stress in eV/Angstrom^3.
 - Outputs :: electrostatics: Ewald with a conducting boundary, smooth
   particle-mesh Ewald, or the damped shifted force in the gas phase.
-  `DSF` always runs without a cell and writes no stress.
-  With `Ewald` or `SPME` the force call writes the stress when the cell volume
-  is positive.
+  `DSF` sums the pairs inside the cutoff without periodic images.
+  A call writes the stress when `ForceInput::compute_stress` is true and the
+  cell volume is positive.
+  The legacy `stress` flag selects the mesh and the real-space strain path.
+  It does not publish the tensor by itself.
 - Errors :: the constructor throws `std::invalid_argument` for a null `charges`.
   The force call throws `std::invalid_argument` in the cases of
   `rgpot::lr::CoulombConfig`, when a charge, the net charge or a position is not
@@ -21873,8 +22174,8 @@ explicit DispersionPot(DispersionConfig cfg, std::shared_ptr<RatioSource> ratios
   `D3BJ` and `D4` need s-dftd3 and dftd4 linked into the build.
   `MBD` accepts atomic numbers 1 to 102.
   `QDO` accepts 1 to 86, or 1 to 102 with `qdo_legacy`.
-  The force call writes the stress when the model reports one and the cell
-  volume is positive.
+  A call writes the stress when `ForceInput::compute_stress` is true, the model
+  reports one and the cell volume is positive.
 - Errors :: the force call throws `std::invalid_argument` for null atomic
   numbers, for an atomic number outside the model's table, and for MBD
   parameters that are not positive.
@@ -22003,7 +22304,9 @@ Sixteen iron atoms in a 20 Angstrom cube give -43.959774 eV within a relative
 - Outputs :: the Lenosky silicon potential from eOn, with a cutoff of 4.5
   Angstrom.
   Atomic numbers are not read.
-  `forceImpl` writes the Cauchy stress; the batch call does not.
+  `forceImpl` and `forceBatch` write the Cauchy stress when
+  `ForceInput::compute_stress` is set.
+  A force-only call leaves `has_stress` at 0.
 - Errors :: `std::runtime_error` when the neighbour table reports a failure.
 
 The potential is Lenosky and coauthors, Modelling and Simulation in Materials
@@ -22020,7 +22323,8 @@ Eight silicon atoms in a 20 Angstrom cube give -17.284558 eV within a relative
   This is `PotType::SWSi`; `rgpot::StillingerWeberSi` carries the published
   epsilon.
   Atomic numbers are not read.
-  `forceImpl` writes the stress; the batch call does not.
+  `forceImpl` and the batch call write the stress when
+  `ForceInput::compute_stress` is set.
 - Errors :: `std::runtime_error` when the kernel or the neighbour table reports
   a failure.
 
@@ -22038,7 +22342,8 @@ Eight silicon atoms in a 20 Angstrom cube give -16.204955 eV within a relative
   A call where every atomic number is 14, or the atomic numbers are null, uses
   the Fortran gather with a cutoff of 3.0 Angstrom.
   Any other atomic number sends the call to `rgpot::TersoffSiC`.
-  Calls with a positive cell volume write the Cauchy stress.
+  A call writes the Cauchy stress only when `ForceInput::compute_stress` is set
+  and the cell volume is positive.
   A zero-atom call with a null box succeeds without stress.
   `has_stress` stays 0 and the nine entries are zero.
   A call with no atoms does the same for any box.
@@ -23008,9 +23313,16 @@ explicit TBLitePot(const TBLiteConfig &config);
 - Units :: positions in Angstrom, energy in eV, forces in
   eV/Angstrom, stress in eV/Angstrom^3.
   The class sends positions and cell in bohr and the electronic temperature in
-  Hartree (times `KB_HARTREE`), and converts the Hartree energy, the
-  Hartree/bohr gradient and the Hartree virial divided by the cell volume.
+  Hartree (times `KB_HARTREE`), and converts the Hartree energy and the
+  Hartree/bohr gradient.
+  A stress request is answered for GFN1 only, as the central difference of the
+  energy under each of the six strains (a step of 5e-4), divided by the cell
+  volume; it costs twelve extra single points and only when requested.
+  The virial of tblite 0.4 is not used: for a periodic cell it disagrees with
+  the derivative of its own energy.
   Stress is set only when the cell volume is positive.
+  `caps().stress` is false for GFN2 and IPEA1, whose energies are not smooth
+  under strain, and a request for either throws `std::invalid_argument`.
 - Outputs :: a potential that calls the linked tblite C API.
 - Errors :: `std::runtime_error` from the constructor when the tblite context or
   result cannot be created.
@@ -23074,10 +23386,12 @@ explicit XTBPot(const XTBConfig &config);
   there is one, uses its defaults.
 - Units :: positions in Angstrom, energy in eV, forces in
   eV/Angstrom, stress in eV/Angstrom^3.
-  The class sends positions and cell in bohr and converts the Hartree energy,
-  the Hartree/bohr gradient and the Hartree virial divided by the cell volume.
-  The molecule is created non-periodic in all three directions; stress is set
-  when the cell volume is positive.
+  The class sends positions and cell in bohr and converts the Hartree energy and
+  the Hartree/bohr gradient.
+  The molecule is created non-periodic in all three directions, so libxtb
+  returns a zero virial.
+  `caps().stress` is false, and a force call that requests stress throws
+  `std::invalid_argument` instead of reporting that zero.
 - Outputs :: a potential that calls the linked libxtb C API.
 - Errors :: `std::runtime_error` from the constructor when the xtb environment,
   calculator or results cannot be created.
@@ -26205,6 +26519,7 @@ That is the tensor `IPIPot` reads.
   `unix_prefix` (default `/tmp/ipi_`).
   `connect_timeout_s` (default 30.0) and `timeout_s` (default 0.0).
   `cutoff` (default 0.0) and `stress_step` (default 0.0).
+  `request_stress` (default false).
   `preserve_open_cell` (default false).
   `extras_json` (default true).
   `address` is `unix:/absolute/path`, `unix:<name>`, `tcp:<host>:<port>` or
@@ -26218,6 +26533,12 @@ That is the tensor `IPIPot` reads.
   It is the range used to tile a thin periodic cell and to pad an open box.
   `stress_step` is a dimensionless strain.
   Above 0 it turns on the central-difference virial for a stress-free kernel.
+  `request_stress` asks the main evaluation for the Cauchy stress.
+  The default leaves that call force-only, so a potential that refuses
+  stress can still return energy and the stress_step fallback can run.
+  The central-difference probes stay force-only either way.
+  The rgpot-ipi-driver program sets the flag from the potential's stress
+  capability.
 - Outputs :: a plain struct read by `IPIDriver`.
 - Errors :: `IPIDriver` throws `std::invalid_argument` for these values.
   An empty species list or an atomic number outside 1 to 118.
@@ -26475,6 +26796,7 @@ rgpot-ipi-driver -m EAMCell --species-from start.xyz -a localhost -p 31415
 
 The species list is needed because the protocol carries no species.
 It has one entry per atom, in the server's atom order.
+The program sets `request_stress` from the potential's stress capability.
 The tiling and open-box range is the potential's own cutoff when it has one.
 `LJ`, `Morse` and `SuttonChen` have one.
 For a kernel with a fixed range, `--cutoff` sets it.
@@ -27326,8 +27648,10 @@ Its skin is the same default.
 
 ### Stress
 
-`forceImpl` writes the Cauchy stress, sets `has_stress`, and `caps().stress` is
-true.
+`ForceInput::compute_stress` asks `forceImpl` for the Cauchy stress.
+It then sets `has_stress` to 1.
+`caps().stress` is true.
+A force-only call leaves `has_stress` at 0 and the nine entries at zero.
 The convention is the one of `LJPot`, `MorsePot` and `ZBLPot`, set in
 `stress.hpp`.
 The stress is sigma = dE/dε / V for the strain that sends every position and
@@ -27355,13 +27679,14 @@ Both kernels are linear in epsilon, so the `SWPot` stress is the
 `StillingerWeberSi` stress times 1.068176741337.
 `FortranPotsTest` checks that ratio to 1e-14 eV/Angstrom^3, and the strain
 difference to 5e-10, on a compressed cubic cell and a sheared, rattled cell.
-`SWPot::forceBatch`, the call eOn's engine makes, skips the virial, and its
-outputs have `has_stress` 0 and a zero tensor.
+`SWPot::forceBatch`, the call eOn's engine makes, follows the same request: an
+input without `compute_stress` skips the virial and its output has `has_stress`
+0 and a zero tensor.
 `FortranPotsTest` checks that its energies and forces equal those of
 `forceImpl`.
 
-In Python, `evaluate` on `StillingerWeberSi` or `SWPot` returns the stress as a
-3 × 3 array, and `caps()` reports it.
+In Python, `evaluate(..., compute_stress=True)` on `StillingerWeberSi` or
+`SWPot` returns the stress as a 3 × 3 array, and `caps()` reports it.
 `RgpotCalculator` then gives the ASE stress for either potential.
 
 ### Domain decomposition
@@ -27497,8 +27822,10 @@ atom of a rebuild, a held list, and the Fortran gather.
 
 ### Stress
 
-`TersoffSiC::forceImpl` writes the Cauchy stress, sets `has_stress`, and
+`ForceInput::compute_stress` asks `TersoffSiC::forceImpl` for the Cauchy stress.
+It then sets `has_stress` to 1.
 `caps().stress` is true, with or without a held list.
+A force-only call leaves `has_stress` at 0 and the nine entries at zero.
 The convention is the one of `LJPot`, `MorsePot` and `ZBLPot`, set in
 `stress.hpp`.
 The stress is sigma = dE/dε / V for the strain that sends every position and
@@ -27523,9 +27850,17 @@ rattled silicon carbide cell whose Si-Si pairs sit inside the cutoff taper.
 The tolerance is 5e-10 eV/Angstrom^3.
 
 `TersoffPot` keeps `caps().stress` true.
-All-silicon calls run the Fortran gather and publish its Cauchy stress; mixed
-silicon-carbon calls dispatch to `TersoffSiC` and publish the same stress and
-forces as that kernel.
+When `ForceInput::compute_stress` is true, all-silicon calls run the Fortran
+gather and publish its Cauchy stress.
+Mixed silicon-carbon calls dispatch to `TersoffSiC` and publish the same stress
+and forces as that kernel.
+A force-only call skips the virial and leaves `has_stress` at 0 and the nine
+entries at zero.
+A null species pointer is the all-silicon gather, including when stress is
+requested.
+It does not throw.
+`PotentialHandle` rejects a null species tensor before the kernel, with status
+`RGPOT_INVALID_PARAMETER`.
 A zero-atom call with a null box succeeds without stress.
 `has_stress` stays 0 and the nine entries are zero.
 A call with no atoms does the same for any box.
@@ -28376,6 +28711,83 @@ enum rgpot_status_t rgpot_potential_calculate(const struct rgpot_potential_t *po
   A successful call does not clear `rgpot_last_error`.
   The pointer stays the message of the last failure until a later call stores a
   new one.
+
+#### `rgpot_stress_out_t`
+
+- Inputs :: none; a struct.
+- Units :: stress in energy per volume of the potential.
+- Outputs :: `struct_size`, `has_stress` and `stress[9]`.
+  `struct_size` is the version field: the caller sets it to `sizeof(rgpot_stress_out_t)`
+  of the header it was built with, and the library refuses a smaller value
+  instead of writing past the storage.
+  `stress` is the row-major Cauchy stress of the cell `h`.
+  It is \(\sigma = \lvert\det h\rvert^{-1}\,\partial E/\partial\epsilon\).
+  `has_stress` is nonzero only when all nine components were computed.
+- Errors :: none.
+
+#### `rgpot_stress_out_create`
+
+```c
+struct rgpot_stress_out_t rgpot_stress_out_create(void);
+```
+
+- Inputs :: none.
+- Units :: none.
+- Outputs :: a zeroed block with `struct_size` set for this build.
+- Errors :: none.
+
+#### `rgpot_potential_set_stress_callback`
+
+```c
+enum rgpot_status_t rgpot_potential_set_stress_callback(
+    const struct rgpot_potential_t *pot,
+    enum rgpot_status_t (*callback)(void *user_data,
+                                    const struct rgpot_force_input_t *input,
+                                    struct rgpot_force_out_t *output,
+                                    struct rgpot_stress_out_t *stress));
+```
+
+- Inputs :: `pot` a live handle; `callback` NULL or a function that fills
+  `output` and `stress` for one geometry and is called with the handle's
+  `user_data`.
+- Units :: none.
+- Outputs :: the callback is stored; NULL clears it.
+  A potential that computes no stress registers none.
+- Errors :: `RGPOT_INVALID_PARAMETER` for a NULL `pot`.
+
+#### `rgpot_potential_supports_stress`
+
+```c
+int32_t rgpot_potential_supports_stress(const struct rgpot_potential_t *pot);
+```
+
+- Inputs :: `pot` NULL or a live handle.
+- Units :: none.
+- Outputs :: nonzero when a stress callback is registered, else 0.
+- Errors :: none.
+  A NULL `pot` returns 0.
+
+#### `rgpot_potential_calculate_stress`
+
+```c
+enum rgpot_status_t rgpot_potential_calculate_stress(
+    const struct rgpot_potential_t *pot, const struct rgpot_force_input_t *input,
+    struct rgpot_force_out_t *output, struct rgpot_stress_out_t *stress);
+```
+
+- Inputs :: as for `rgpot_potential_calculate`, plus `stress` writable storage
+  whose `struct_size` is at least `sizeof(rgpot_stress_out_t)`.
+- Units :: those of the potential; the stress is in energy per volume.
+- Outputs :: the outputs of `rgpot_potential_calculate`, and the stress block.
+  `stress->has_stress` stays 0 when a component could not be computed, for
+  example for a singular cell or a cell the potential does not support.
+  `rgpot_potential_calculate` never computes stress.
+- Errors :: `RGPOT_INVALID_PARAMETER` for a NULL argument, a `struct_size` that
+  is too small (the block is not touched), or a potential with no stress
+  callback, with a message that names the missing capability.
+  A refusal after the size check leaves `has_stress` 0 and `stress` zeroed.
+  Otherwise the callback's status, unchanged.
+  `RGPOT_INTERNAL_ERROR` for a caught panic.
 
 #### `rgpot_potential_free`
 
@@ -29419,6 +29831,28 @@ enum rgpot_status_t rgpot_rpc_calculate(rgpot_rpc_client_t *client,
   `3 * n_atoms` forces.
   `RGPOT_INTERNAL_ERROR` for a caught panic.
 
+#### `rgpot_rpc_calculate_stress`
+
+```c
+enum rgpot_status_t rgpot_rpc_calculate_stress(
+    rgpot_rpc_client_t *client, const struct rgpot_force_input_t *input,
+    struct rgpot_force_out_t *output, struct rgpot_stress_out_t *stress);
+```
+
+- Inputs :: as for `rgpot_rpc_calculate`, plus `stress` writable storage whose
+  `struct_size` is at least `sizeof(rgpot_stress_out_t)`.
+- Units :: those of the remote potential; the stress is in energy per volume.
+- Outputs :: the outputs of `rgpot_rpc_calculate`, and the nine components of
+  the Cauchy stress, row-major, in `stress->stress`.
+  `stress->has_stress` is nonzero only when the reply carried all nine.
+  `rgpot_rpc_calculate` never asks the server for stress, and a stress that
+  arrives anyway is discarded.
+- Errors :: those of `rgpot_rpc_calculate`.
+  `RGPOT_INVALID_PARAMETER` when `stress` is NULL or its `struct_size` is too
+  small.
+  `RGPOT_RPC_ERROR` when the server does not advertise the stress operation or
+  its potential cannot compute stress.
+
 #### `rgpot_rpc_calculate_hvp`
 
 ```c
@@ -29538,7 +29972,7 @@ enum rgpot_status_t rgpot_mdi_server_start(
 
 The macros `RGPOT_ABI_VERSION_MAJOR`, `RGPOT_ABI_VERSION_MINOR` and
 `RGPOT_ABI_LAYOUT_REVISION` hold the stamp of the header the caller compiled
-against: 1, 10 and 1.
+against: 1, 11 and 1.
 Minor 9 added `rgpot_mdi_server_start`.
 Minor 10 added `rgpot_rpc_client_select_orbitals`.
 The molecular-dynamics session entry points, including the neighbour-query and
@@ -30908,6 +31342,9 @@ Optional symbol.
 - Outputs :: `double weight`, `double energy`, `double stress[9]`, `int enabled`
   (0 for a term switched off), `int evaluated` (0 for a disabled term and before
   the first call) and `int has_stress`.
+  `rgpot_engine_force` requests no stress, so a term that computes stress only
+  on request, as the built-in potentials do, reports `has_stress` 0 and a zero
+  `stress`.
 - Errors :: none.
 
 #### `rgpot_engine_last_components`
@@ -37691,10 +38128,12 @@ off, so a search sees the same rounding as that expression.
 
 ## Stress
 
-`SuttonChenConfig::stress` is off by default.
-When it is set, `forceImpl` writes the Cauchy stress `sigma = (1/V) dE/dstrain`
-into `ForceOut::stress` in row-major order.
-It also sets `has_stress` to 1, and `caps().stress` is true.
+`caps().stress` is true.
+`ForceInput::compute_stress` asks `forceImpl` for the Cauchy stress.
+It writes `ForceOut::stress` row-major and sets `has_stress` to 1.
+The stress is `sigma = (1/V) dE/dstrain`.
+`SuttonChenConfig::stress`, off by default, is the older request and makes every
+call compute the stress.
 The units are energy over length cubed, eV/Angstrom^3 for the
 `sutton_chen_platinum` and `sutton_chen_gold` rows.
 The sign is that of `stress.hpp`: a compressed crystal has negative diagonal
@@ -37702,8 +38141,8 @@ entries, and the pressure is minus a third of the trace.
 A cell with no positive volume, such as a cluster with a null box, leaves
 `has_stress` at 0.
 
-The force pass writes the stress as well, because the energy depends on
-positions only through pair distances.
+A stress request adds the stress to the force pass, because the energy depends
+on positions only through pair distances.
 With `d = r_i - r_j` and a force `fscale * d` on atom i, each pair adds
 `-fscale * d d^T` to dE/dstrain.
 That fscale already includes the embedding term, so the stress needs no third
@@ -37712,10 +38151,8 @@ Thompson, Plimpton and Mattson give the many-body virial under periodic
 boundaries.
 Their paper is in the Journal of Chemical Physics 131, 154107 (2009).
 
-With the flag clear, `forceImpl` leaves the stress slots and `has_stress` as the
-caller set them.
-`caps()`, `paramsKey()`, the energy and the forces are then the same bits as
-before the flag existed.
+Without either request, `forceImpl` sets `has_stress` to 0 and the stress slots
+to zero, and the energy and the forces are the same bits as with a request.
 Setting the flag changes `paramsKey()`, so a cached result without stress is not
 served to a caller that asked for one.
 The C entry point `rgpot_sutton_chen_energy_forces` and `rgpot_sc_config` do not
@@ -38318,8 +38755,10 @@ must work in a build that has none.
 `EamTablePotential::force` returns the energy and the forces.
 It repeats the steps of the previous section, so the two implementations are
 checked against the same LAMMPS data rather than against each other.
-It differs from `EAMTablePot` in what it leaves out: no stress, no pair list and
+It differs from `EAMTablePot` in what it leaves out: no pair list and
 no per-atom terms.
+The stress callback writes the Cauchy stress of a periodic cell when the
+caller asks.
 It visits every pair and takes the nearest image of the partner from rounded
 fractional coordinates, so a periodic call needs every face spacing above twice
 the cutoff, and the call fails with `RGPOT_INVALID_PARAMETER` for a smaller
@@ -38377,13 +38816,16 @@ fit in an `int` lattice index.
 
 ## Stress
 
-`EAMTableConfig::stress` is off by default.
-When it is set, `forceImpl` writes the Cauchy stress `sigma = (1/V) dE/dstrain`
-of `stress.hpp` and sets `has_stress`.
+`caps().stress` is true.
+`ForceInput::compute_stress` asks `forceImpl` for the stress of `stress.hpp`.
+It then sets `has_stress` to 1.
+The stress is `sigma = (1/V) dE/dstrain`.
+`EAMTableConfig::stress`, off by default, is the older request and makes every
+call compute the stress.
 The force pass adds `-fscale * d d^T` for each pair, as `SuttonChenPot` does,
 because the embedding term enters fscale through F'.
-With the flag clear, the stress slots and `has_stress` are left as the caller
-set them, and the energy and forces are the same bits.
+Without either request, `has_stress` is 0, the stress slots are zero, and the
+energy and forces are the same bits.
 Setting the flag changes `paramsKey()`.
 
 ## Pair list
@@ -38587,8 +39029,9 @@ not positive throw `std::invalid_argument` with the file and line number.
 
 ### Calls
 
-`MEAMPot::forceImpl` writes the energy, the forces and, when `stress` is set and
-the cell volume is positive, the Cauchy stress of `stress.hpp`.
+`MEAMPot::forceImpl` writes the energy, the forces and, when
+`ForceInput::compute_stress` is true or the legacy `stress` flag is set and the
+cell volume is positive, the Cauchy stress of `stress.hpp`.
 The convention is that of `LJPot`: the stress is dE/d(epsilon) / V for the
 strain that sends every position and every cell row r to r (I + epsilon), in
 eV/Angstrom^3.
@@ -38609,7 +39052,7 @@ looser below 2, and diverges at `Cmax` = 1.
 With `periodic` false the box is ignored and the atoms are a cluster.
 
 The potential keeps nothing between calls.
-`caps()` reports the periodic and stress flags and one instance serves
+`caps()` reports the periodic flag and `stress` as true, and one instance serves
 concurrent callers.
 The cutoff is `MEAMPot::cutoff()`, which is rc.
 `paramsKey()` hashes every number that decides the model, so two instances with
@@ -38943,7 +39386,9 @@ Without `format`, the suffix decides: `.eam.alloy` or `.setfl` is `setfl`,
 `.eam.fs` is `fs`, and `.eam` is `funcfl`.
 `skin` is the Verlet skin of its own pair list in Angstrom, 1 by default (see
 `eam_table`); it changes how often the list is rebuilt, not the result.
-`SuttonChen`, `EAMTable` and `MEAM` are built periodic and with the stress on.
+`SuttonChen` and `EAMTable` are built periodic, and their config stress
+flag stays off so the call asks.
+`MEAM` is built periodic and with stress on.
 `MEAM` needs `library`, a LAMMPS meam library file.
 `parameters` is the optional parameter file.
 `elements` is a comma-separated list of library entries.
@@ -38997,10 +39442,20 @@ towncrier marker.
 
 ## Unreleased
 
+The C ABI minor of `rgpot-core` is now 11, in `RGPOT_ABI_VERSION_MINOR`, for the
+opt-in stress entry points (`rgpot_potential_calculate_stress`,
+`rgpot_potential_set_stress_callback`, `rgpot_potential_supports_stress`, and
+`rgpot_stress_out_create`). A caller built against an earlier minor still
+matches; a caller built against minor 11 is refused by an older library.
+
 RgpotCalculator returns kernel stress for in-process GROMACS and OpenMM.
 
+Potential evaluations can now request Cauchy stress, in eV/Angstrom^3, through the C++, C, Rust and Python interfaces, and over RPC. Stress is opt-in, through `ForceInput::compute_stress` in C++, the separate `rgpot_potential_calculate_stress` and `rgpot_rpc_calculate_stress` entry points in C, and `compute_stress=True` in Python, and a request does not change the energy or forces. `EAMPot` answers for orthorhombic cells, `TBLitePot` for GFN1 (from the strain derivative of its energy), and `EMTPot` from the strain derivative of its Asap energy. `XTBPot` does not compute stress and refuses a request, because its molecule is not periodic. `pair_style rgpot` requests stress when LAMMPS asks for the virial and the potential advertises it. `rgpot-eval` requests it from a potential that advertises it.
+
 `LenoskyPot` writes the Cauchy stress of the periodic Lenosky silicon
-potential, in eV/Angstrom^3.
+potential, in eV/Angstrom^3, when the call sets `compute_stress`.
+The batch call uses the same request for each system.
+A force-only call leaves the stress unset.
 
 A successful rgpot_builtin_leps_collinear_eval leaves errno at 0,
 including after a large finite separation whose exponential underflows.
@@ -39011,7 +39466,7 @@ the historical preset in eV and Angstrom. evaluateCollinear returns the
 energy and the two bond gradients. The C model API adds the matching
 constructor, preset filler and two-distance evaluator. The H + H2, H + Cl2
 and F + H2 presets are unchanged. A shared librgpot built with
-with_rust_core exports 129 rgpot_* symbols, or 136 with rpc: 79 from the
+with_rust_core exports 133 rgpot_* symbols, or 140 with rpc: 79 from the
 C++ side, including the three collinear entry points, and the public core
 names.
 
@@ -39024,11 +39479,12 @@ RGPOT_LINKCELL_LIBRARY is unset.
 Hosts can build the modified embedded-atom potential by the name MEAM,
 from Python as rgpot.MEAMPot, and from C as rgpot_meam_energy_forces.
 The class defaults are unchanged.
-The name MEAM builds it periodic and with the stress on, as SuttonChen
-and EAMTable do.
-A shared librgpot built with with_rust_core exports 129 rgpot_*
-symbols, or 136 with rpc. The same link without this potential
-exports 128, or 135 with rpc.
+The name MEAM builds it periodic and with stress on unless stress is 0.
+A shared librgpot built with with_rust_core exports 133 rgpot_*
+symbols, or 140 with rpc. The same link without this potential
+exports 132, or 139 with rpc.
+
+The Rust RPC server now fails a stress request that its potential answers without a stress, with the message the C++ server uses, instead of replying with energy and forces and no stress. It also serves the `calculateStress` method. A non-finite cell returns an error from the Rust EAM table, and a non-positive or non-finite volume does too, before any stress is published. C++ `EAMTablePot::compute` throws when a periodic cell volume is not positive.
 
 GROMACS and OpenMM reject a skew cell whose entries are finite and
 whose row sum overflows. The message is periodic cell must be
@@ -39046,6 +39502,11 @@ still bins at 470 and the mesh is too fine at 471, through 1e20.
 The row-shear cell still bins at 2313 and the mesh is too fine at
 2314, through 1e20.
 An orthorhombic cell of edge 1e8 returns that energy the same way.
+
+`ForceOut::stress` and `has_stress` are now written only when `ForceInput::compute_stress` asks for them. `LJPot`, `MorsePot`, `ZBLPot`, `StillingerWeberSi` and `TersoffSiC` used to fill the stress on every call. The Fortran `SWPot` force call did too; its batch call passed a null virial and did not. A force-only call now clears `has_stress` and the tensor, with the same energy and forces. The `stress` fields of `SuttonChenConfig`, `EAMTableConfig` and `MEAMConfig` still select the stress when they are set, and each defaults to false. In Python, `evaluate` returns a stress when `compute_stress` is true, and also when `EAMTablePot` was built with `stress=True`. `evaluate_per_atom` returns `virials` only when `compute_stress` is true, and `None` on the default call.
+
+The RPC client and server, and the C++ trampoline of `PotentialHandle`, no longer pass an unrequested stress through: a force-only request never carries one, and a stress request to a potential that cannot compute it fails with a clear message.
+A `rgpot_potential_calculate_stress` block whose `struct_size` is below the size this library writes is left untouched, and the call returns invalid parameter. After that check the block is zeroed, so a missing stress callback, a fused-cache refusal and a rejected input return that zeroed block, and a callback that does not succeed zeroes it again. `XTBPot` and `CPMDPot` zero the stress of a reused `ForceOut` on a force-only call, and the CPMD session request carries the stress flag.
 
 ---
 

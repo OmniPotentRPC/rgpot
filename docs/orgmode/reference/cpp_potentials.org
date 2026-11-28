@@ -329,7 +329,8 @@ In Rust, =rpc::RpcClient::calculate_stress= asks a server for it.
 The Python =evaluate(..., compute_stress=True)= keyword makes the same request.
 On the RPC wire, =ForceInput.wantStress= requests the same tensor in
 =PotentialResult.stress=.
-The ASE calculator requests it only for a =stress= property.
+The ASE calculator requests it for a =stress= or =stresses= property when the
+kernel advertises analytic stress.
 
 The convention is
 
@@ -352,11 +353,11 @@ In particular, a missing or singular cell and an enabled term that cannot
 provide stress leave =has_stress= at 0.
 Turning the request on does not change the energy or forces.
 
-Native support is available for Lennard-Jones (periodic and cluster), Morse,
+Native support is available for periodic Lennard-Jones, Morse,
 ZBL, EAM, tabulated
-EAM/Finnis--Sinclair, EMT, Sutton--Chen, Stillinger--Weber, Tersoff Si/C, D2,
-CPMD's D2, D3, periodic D4, QDO and NLH dispersion, and DSF, Ewald and SPME
-electrostatics.
+EAM/Finnis--Sinclair, MEAM, EMT, Sutton--Chen, Stillinger--Weber,
+Lenosky silicon, Tersoff Si/C, D2, CPMD's D2, D3, periodic D4, QDO and NLH
+dispersion, and DSF, Ewald and SPME electrostatics.
 A sum reports stress only when every summand does.
 TBLite reports it for GFN1 only, from the strain derivative of its energy.
 XTB does not: a request throws, because its molecule is not periodic and the
@@ -593,14 +594,18 @@ class.
   (SPME mesh, default 32 32 32),
   =spline_order= (SPME B-spline order, default 6), =short_cutoff= (short list,
   default 4.0), =skin= (default 1.0), =periodic= (default true), =stress=
-  (legacy compatibility request, default false; new callers use
-  =ForceInput::compute_stress=).
+  (default true).
 - Units :: =cutoff=, =short_cutoff= and =skin= in Angstrom; =alpha= in
   1/Angstrom; the others are counts or flags.
 - Outputs :: the parameters of =rgpot::lr::CoulombPot=.
-  =stress= true makes a direct =evaluate_electrostatics= call compute the
+  =stress= true selects the double-precision SPME mesh and the real-space
+  pair strain, and a direct =evaluate_electrostatics= call then computes the
   strain.
-  The SPME mesh runs in double precision either way.
+  With =stress= false the mesh runs in single precision and that pair strain
+  is skipped.
+  =CoulombPot= writes the Cauchy stress only when
+  =ForceInput::compute_stress= is set, and that request does not select the
+  mesh.
 - Errors :: the constructor checks no field.
   The force call throws
   =std::invalid_argument= when =cutoff= or =alpha= is not positive, when =kmax= is below 1 with =Ewald=, and when =spline_order=
@@ -1948,12 +1953,18 @@ gives one of the seven names above, in any case, and throws
 =-Dwith_dftd3=true= and =rgpot::D4Pot= needs =-Dwith_dftd4=true=.
 Both convert positions to bohr for the library and convert the result back to eV
 and eV/Angstrom.
-=D3Pot= needs a non-null cell and evaluates the molecule without periodicity and
-writes no stress.
+=D3Pot= needs a non-null cell and evaluates the molecule without periodicity.
+It publishes the Cauchy stress when =ForceInput::compute_stress= is set and the
+cell volume is positive.
 =D4Pot= reads the box only when =D4Config::periodic= is set, so a molecule may
-come with a null box; then dftd4 gets the box as a 3D lattice and returns its
-virial, which =D4Pot= divides by the cell volume for the stress, and a null box
-throws =std::invalid_argument=. dftd4 cuts the pair, three-body and coordination
+come with a null box and dftd4 then receives no lattice.
+A periodic config passes that box to dftd4 as a 3D lattice.
+A null box, or a box whose volume is not positive, throws
+=std::invalid_argument=.
+=D4Pot= publishes the Cauchy stress from the dftd4 virial only when =periodic=
+is set and =ForceInput::compute_stress= is set, and divides that virial by the
+cell volume.
+dftd4 cuts the pair, three-body and coordination
 sums off at 60, 40 and 30 bohr without smoothing, so a periodic energy steps
 when a strain carries an image pair across one of them.
 The structure is built on the first call and rebuilt when the atom count or any
@@ -2002,8 +2013,10 @@ explicit D4Pot(const D4Config &config);
 - Inputs :: a =rgpot::D4Config=; the damping is always rational, with the
   parameters dftd4 tabulates for the functional.
 - Units :: energy in eV, forces in eV/Angstrom, stress in eV/Angstrom^3.
-- Outputs :: Grimme DFT-D4 dispersion through the dftd4 C API, and the stress
-  when =periodic= is set; =caps()= then reports =periodic= and =stress=.
+- Outputs :: Grimme DFT-D4 dispersion through the dftd4 C API.
+  =caps()= reports =periodic= and =stress= when =periodic= is set.
+  The call publishes the stress only when =periodic= is set and
+  =ForceInput::compute_stress= is set.
   Parameter source: Caldeweyher et al., J. Chem.
   Phys. 150, 154122 (2019), doi:10.1063/1.5090222.
   The default is rational damping, the =pbe= parameters, charge 0, the many-body
@@ -2149,6 +2162,8 @@ SumPot();
   A disabled term is not evaluated.
   The stress is the weighted sum when every evaluated term reports one, and
   =has_stress= is 0 otherwise or when no term ran.
+  A term that publishes because its own config stress flag is set counts,
+  including when the sum's call left =compute_stress= false.
   An empty sum, or one whose terms are all disabled, gives zero energy and
   forces.
   =caps()= intersects the enabled terms: periodic only when every one has it,
@@ -2321,8 +2336,10 @@ CoulombPot(CoulombConfig cfg, std::shared_ptr<ChargeSource> charges,
 - Outputs :: electrostatics: Ewald with a conducting boundary, smooth
   particle-mesh Ewald, or the damped shifted force in the gas phase.
   =DSF= sums the pairs inside the cutoff without periodic images.
-  A call writes the stress when =ForceInput::compute_stress= is true, or the
-  legacy =stress= flag is set, and the cell volume is positive.
+  A call writes the stress when =ForceInput::compute_stress= is true and the
+  cell volume is positive.
+  The legacy =stress= flag selects the mesh and the real-space strain path.
+  It does not publish the tensor by itself.
 - Errors :: the constructor throws =std::invalid_argument= for a null =charges=.
   The force call throws =std::invalid_argument= in the cases of
   =rgpot::lr::CoulombConfig=, when a charge, the net charge or a position is not
@@ -2511,8 +2528,8 @@ Eight silicon atoms in a 20 Angstrom cube give -17.284558 eV within a relative
   This is =PotType::SWSi=; =rgpot::StillingerWeberSi= carries the published
   epsilon.
   Atomic numbers are not read.
-  =forceImpl= writes the stress when =ForceInput::compute_stress= is true; the
-  batch call does not.
+  =forceImpl= and the batch call write the stress when
+  =ForceInput::compute_stress= is set.
 - Errors :: =std::runtime_error= when the kernel or the neighbour table reports
   a failure.
 
@@ -2530,7 +2547,8 @@ Eight silicon atoms in a 20 Angstrom cube give -16.204955 eV within a relative
   A call where every atomic number is 14, or the atomic numbers are null, uses
   the Fortran gather with a cutoff of 3.0 Angstrom.
   Any other atomic number sends the call to =rgpot::TersoffSiC=.
-  Calls with a positive cell volume write the Cauchy stress.
+  A call writes the Cauchy stress only when =ForceInput::compute_stress= is set
+  and the cell volume is positive.
   A zero-atom call with a null box succeeds without stress.
   =has_stress= stays 0 and the nine entries are zero.
   A call with no atoms does the same for any box.

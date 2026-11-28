@@ -58,7 +58,7 @@ computes, for every pair with =r= up to the cutoff:
 
 Pairs beyond the cutoff contribute nothing.
 The cell must be given, since every pair uses its minimum image.
-The call writes the stress.
+The call writes the stress only when =ForceInput::compute_stress= is set.
 Atomic numbers are not read.
 
 *** Parameters
@@ -350,7 +350,7 @@ From =CppCore/rgpot/Morse/MorsePot.hpp= and =MorsePot.cc=, for every pair with
   pair.
 
 The minimum image is used in every direction on an orthogonal or sheared cell.
-The call writes the stress.
+The call writes the stress only when =ForceInput::compute_stress= is set.
 Atomic numbers are not read.
 
 *** Parameters
@@ -504,7 +504,7 @@ From =CppCore/rgpot/ZBL/ZBLPot.cc=, for a pair of atomic numbers =Zi= and =Zj=
 - pairs beyond =cut_global= contribute nothing.
 
 Boundaries are free: no minimum image is applied and =caps().periodic= is false.
-The call writes the stress when the cell volume is positive.
+The call writes the stress only when =ForceInput::compute_stress= is set and the cell volume is positive.
 The source comments that its screening exponents are those carried by the LAMMPS
 source and differ from the published values in the last digits.
 
@@ -911,7 +911,7 @@ GROMACS drop-in reference]].
 The constructor multiplies =u0= by =rgpot_md_kj_per_ev()= (96.48533212331
 kJ/mol per eV) and the two lengths by 0.1 nm per Angstrom (=CppCore/rgpot/ExternalPot/md_units.hpp=). With an empty =engine_path=
 the call runs an =LJ= kernel with
-=switch_width= 0 in Angstrom and eV, so the energy is the shifted =4 u0 [(psi/r)^12 - (psi/r)^6]= minus its value at the cutoff, with the minimum image, and the call writes the stress. With an =engine_path=
+=switch_width= 0 in Angstrom and eV, so the energy is the shifted =4 u0 [(psi/r)^12 - (psi/r)^6]= minus its value at the cutoff, with the minimum image, and the call writes the stress when =ForceInput::compute_stress= is set. With an =engine_path=
 the library must export =rgpot_engine_create=, =rgpot_engine_destroy= and
 =rgpot_md_native_force=; every call converts positions and cell to nanometres, passes them on, and converts the energy and forces back to eV and eV/Angstrom, and the stress is not written. The in-tree =engines/native_lj_engine.cpp=
 is such a library.
@@ -956,6 +956,7 @@ int main() {
   const double box[9] = {20.0, 0.0, 0.0, 0.0, 20.0, 0.0, 0.0, 0.0, 20.0};
   double forces[6] = {};
   rgpot::ForceInput in{2, pos, z, box};
+  in.compute_stress = true;
   rgpot::ForceOut out{};
   out.F = forces;
   pot->forceImpl(in, &out);

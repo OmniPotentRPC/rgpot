@@ -746,7 +746,8 @@ rgpot.EMTPot(rasmussen=False)
   the widest element present: 10.97 Angstrom for copper and 13.71 Angstrom for
   magnesium.
   =RgpotCalculator= tiles a narrower cell, and the kernel refuses it.
-  =evaluate= returns =stress= =None=, and =caps()["stress"]= is false.
+  =caps()["stress"]= is true.
+  =evaluate= returns the stress only when =compute_stress= is true.
   The kernel keeps its neighbour list for one cell and one list of atomic
   numbers, reuses it while atoms only move, and builds a new one when either
   changes.
