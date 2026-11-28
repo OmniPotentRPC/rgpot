@@ -200,6 +200,8 @@ ExternalPotFactoryFailureTest | tests core | unit external_pot_factory_failure_t
 # The coverage build takes about seventy seconds alone and can exceed two
 # minutes while the rest of the instrumented suite runs in parallel.
 NeighbourListTest | tests core | unit neighbour_list_test NeighbourListTest.cc timeout=120 |
+LinkcellLoaderTest | tests core | unit linkcell_loader_test LinkcellLoaderTest.cc [loaded] |
+LinkcellLoaderMissing | tests core | rerun LinkcellLoaderTest [missing] env=RGPOT_LINKCELL_LIBRARY=/nonexistent/liblinkcell.so |
 TriclinicNlistTest | tests core | unit triclinic_nlist_test TriclinicNlistTest.cc timeout=180 |
 VesinEmptyResetTest | tests core | unit vesin_empty_reset_test VesinEmptyResetTest.cc |
 EAMCellVerletTest | tests core | unit eam_cell_verlet_test EAMCellVerletTest.cc fp_contract=off |
