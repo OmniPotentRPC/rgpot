@@ -27,7 +27,6 @@ setup=(
   -Dwith_eigen=false
   -Dwith_rpc=false
   -Dwith_cache=false
-  -Dwith_fast_nlist=disabled
   -Dwith_fortran_pots=disabled
   -Dwith_highway=disabled
   -Dwith_ipi=disabled

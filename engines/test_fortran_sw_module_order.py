@@ -62,7 +62,6 @@ def main() -> int:
                 "-Dwith_tests=false",
                 "-Dwith_eigen=false",
                 "-Dwith_rpc=false",
-                "-Dwith_fast_nlist=disabled",
                 "-Dwith_metatomic=false",
                 "-Dwith_fortran_pots=enabled",
             ],

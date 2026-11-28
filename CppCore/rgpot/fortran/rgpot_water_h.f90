@@ -49,26 +49,28 @@ module rgpot_water_h
 
    public :: water_h_params_t, water_h_energy_forces, water_h_classify
 
-#ifdef RGPOT_HAS_FAST_NLIST
    interface
-      !> Minimum-image wrap from the minimage static library.
+      !> Minimum-image wrap from the minimage library, which librgpot
+      !! loads at run time (rgpot/nlist/Minimage.hpp).
       !!
       !! Fractional rounding. Exact for an orthorhombic cell, and for a
       !! skewed cell when the wrapped length sits strictly inside half
       !! the smallest face altitude (Smith, CCP5, 1989). Outside that
-      !! bound the 26-image scan below is the nearest image.
-      function rgpot_fast_wrap(cell, diffs, n, out) bind(c, name="rgpot_fast_wrap") &
-         result(status)
+      !! bound the 26-image scan below is the nearest image. A nonzero
+      !! status, a cell minimage refuses or no library to load, leaves
+      !! ``out`` unwritten, and the caller takes the scan.
+      function rgpot_minimage_wrap(cell, periodic, diffs, n, out) &
+         bind(c, name="rgpot_minimage_wrap") result(status)
          import :: c_double, c_int, c_size_t
          implicit none
          real(c_double), intent(in) :: cell(*)
+         integer(c_int), intent(in) :: periodic(3)
          real(c_double), intent(in) :: diffs(*)
          integer(c_size_t), value :: n
-         real(c_double), intent(out) :: out(*)
+         real(c_double), intent(inout) :: out(*)
          integer(c_int) :: status
-      end function rgpot_fast_wrap
+      end function rgpot_minimage_wrap
    end interface
-#endif
 
    !> Atomic numbers this potential accepts.
    integer(ip), parameter, public :: z_hydrogen = 1_ip
@@ -270,7 +272,6 @@ contains
       call rgpot_water_h_image(cell, d, shortest)
    end function nearest_image
 
-#ifdef RGPOT_HAS_FAST_NLIST
    !> Perpendicular face altitudes, and whether the cell is orthorhombic.
    pure subroutine face_widths(cell, widths, ortho)
       real(wp), intent(in) :: cell(3, 3)
@@ -309,7 +310,7 @@ contains
    end subroutine face_widths
 
    !> Batch wrap. Orthorhombic cells, and skewed legs inside the Smith
-   !! bound, take ``rgpot_fast_wrap``. Every other leg takes the 26-image
+   !! bound, take ``rgpot_minimage_wrap``. Every other leg takes the 26-image
    !! scan, which is also the path when the batch wrap fails.
    subroutine wrap_legs(cell, inv_cell, n, raw, wrapped)
       real(wp), intent(in) :: cell(3, 3), inv_cell(3, 3)
@@ -318,18 +319,19 @@ contains
       real(wp), intent(out) :: wrapped(:, :)
 
       integer(c_int) :: wstatus
+      integer(c_int), parameter :: every_axis(3) = 1_c_int
       integer(ip) :: i
       real(wp) :: widths(3), room, span
       logical :: ortho
 
       call face_widths(cell, widths, ortho)
       if (ortho) then
-         wstatus = rgpot_fast_wrap(cell, raw, int(n, c_size_t), wrapped)
+         wstatus = rgpot_minimage_wrap(cell, every_axis, raw, int(n, c_size_t), wrapped)
          if (wstatus == 0_c_int) return
       else
          room = 0.5_wp*minval(widths) - 1.0e-12_wp
          if (room > 0.0_wp) then
-            wstatus = rgpot_fast_wrap(cell, raw, int(n, c_size_t), wrapped)
+            wstatus = rgpot_minimage_wrap(cell, every_axis, raw, int(n, c_size_t), wrapped)
             if (wstatus == 0_c_int) then
                do i = 1_ip, n
                   span = dot_product(wrapped(:, i), wrapped(:, i))
@@ -345,7 +347,6 @@ contains
          wrapped(:, i) = nearest_image(cell, inv_cell, raw(:, i))
       end do
    end subroutine wrap_legs
-#endif
 
    !> One leg: the energy it contributes and the force it puts on the site.
    !!
@@ -518,13 +519,7 @@ contains
          raw(:, slot) = positions(:, i) - positions(:, lone_h)
       end do
       if (periodic) then
-#ifdef RGPOT_HAS_FAST_NLIST
          call wrap_legs(cell, inv_cell, slot, raw, wrapped)
-#else
-         do i = 1_ip, slot
-            wrapped(:, i) = nearest_image(cell, inv_cell, raw(:, i))
-         end do
-#endif
       else
          wrapped = raw
       end if

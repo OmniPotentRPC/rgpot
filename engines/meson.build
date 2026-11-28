@@ -28,7 +28,7 @@ if host_system == 'windows'
     engines_cxx_args = ['-DRGPOT_STATIC']
     engines_rgpot_cxx = declare_dependency(
         link_with: [rgpot_core] + _linkto,
-        dependencies: _deps_sans_core + [vesin_dep, fastnlist_dep] + fortran_rt_deps,
+        dependencies: _deps_sans_core + [vesin_dep] + fortran_rt_deps,
         compile_args: engines_cxx_args,
     )
 endif
@@ -789,22 +789,6 @@ endif
 abi_python = find_program('python3', 'python')
 abi_script = files('../scripts/abi_symbols.py')
 abi_baselines = files('../scripts/abi_baseline.txt')
-if has_fast_nlist and fastnlist_beside_lib.length() == 0
-    abi_baselines += files('../scripts/abi_baseline_fast.txt')
-endif
-# A static MinGW librgpot keeps the fast list in its own archive.
-if fastnlist_beside_lib.length() > 0
-    test(
-        'abi_symbols_fast',
-        abi_python,
-        args: [
-            abi_script,
-            fastnlist_beside_lib[0],
-            files('../scripts/abi_baseline_fast.txt'),
-        ],
-        timeout: 30,
-    )
-endif
 test(
     'abi_symbols',
     abi_python,

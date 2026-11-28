@@ -2,8 +2,8 @@
 """Toolchain and archiver choice of scripts/build_rust_core.py.
 
 A fake rustc on PATH reports the workspace rust-version, 1.88, and a fake
-rustup has no 1.89.0 toolchain. rgpot-core on its own must build with the
-cargo it is given, and only the bundle asks for 1.89.
+rustup has no 1.89.0 toolchain. rgpot-core must build with the cargo it
+is given.
 """
 
 from __future__ import annotations
@@ -83,12 +83,6 @@ def test_core_only_builds_on_188(rust_188, monkeypatch):
     assert (tmp_path / "librgpot_core.a").read_bytes() == b"!<arch>\n"
     assert (tmp_path / "rgpot_rust_built.h").is_file()
     assert "--locked" in log["argv"]
-
-
-def test_fast_toolchain_needs_189(rust_188, monkeypatch):
-    tmp_path, cargo = rust_188
-    with pytest.raises(SystemExit, match="rustc >= 1.89"):
-        _run(tmp_path, cargo, "--fast-toolchain", monkeypatch=monkeypatch)
 
 
 @pytest.mark.skipif(

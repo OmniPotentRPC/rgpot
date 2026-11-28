@@ -39,7 +39,6 @@ rgpot_proj = subproject(
         'with_tests=false',
         'with_rpc=false',
         'with_fortran_pots=disabled',
-        'with_fast_nlist=disabled',
     ],
 )
 executable(

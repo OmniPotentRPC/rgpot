@@ -4,19 +4,12 @@
 """Build a Rust staticlib with cargo and copy it to the meson output.
 
 Meson links the C++ library against a file this script writes, so ninja
-runs cargo first. The archive is the library that rgpot-core builds on its
-own, or ``rgpot-bundle`` when the fast pair list is linked as well: both
-are Rust staticlibs that embed a copy of std, and linking the two archives
-defines those symbols twice, so the bundle carries both in one.
+runs cargo first. The archive is the staticlib rgpot-core builds, with the
+cargo on the command line and the workspace rust-version.
 
-The bundle needs the same rustc as the pair list (1.89), so
-``--fast-toolchain`` reuses the toolchain choice of ``build_fastnlist.py``.
-rgpot-core on its own builds with the workspace rust-version (1.88) and
-takes the cargo on the command line. Both builds use the Darwin archiver
-override of ``build_fastnlist.py``: rustc writes every staticlib with the
-``AR`` it finds, and Apple ld rejects one written by the conda archiver.
-When the output is a ``.o`` the archive is partial-linked to one
-relocatable object, as for the pair list.
+On Darwin the cargo subprocess uses ``/usr/bin/ar`` and
+``/usr/bin/ranlib``: rustc writes a staticlib with the ``AR`` it finds,
+pixi exports the conda archiver there, and Apple ld rejects the result.
 
 The second output is a header with no declarations. A meson dependency
 lists it as a source, so each target that uses the library waits for this
@@ -33,13 +26,26 @@ import shutil
 import subprocess
 import sys
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-
-import build_fastnlist as fast
-
 STAMP = """/* Copyright 2023--present rgpot developers */
 /* Written by build_rust_core.py once the Rust library is built. */
 """
+
+
+def cargo_env() -> dict[str, str] | None:
+    """Environment for the cargo subprocess: ``None`` inherits it, and
+    Darwin overrides only the archiver rustc uses for the staticlib."""
+    if sys.platform != "darwin":
+        return None
+    ar = "/usr/bin/ar"
+    ranlib = "/usr/bin/ranlib"
+    if not (os.path.isfile(ar) and os.access(ar, os.X_OK)):
+        return None
+    if not (os.path.isfile(ranlib) and os.access(ranlib, os.X_OK)):
+        return None
+    env = os.environ.copy()
+    env["AR"] = ar
+    env["RANLIB"] = ranlib
+    return env
 
 
 def find_built(target_dir: str, profile: str, name: str) -> str:
@@ -70,15 +76,13 @@ def main() -> None:
     ap.add_argument("--profile", choices=["debug", "release"], required=True)
     ap.add_argument("--artifact", required=True, help="file name cargo writes")
     ap.add_argument("--features", default="")
-    ap.add_argument("--fast-toolchain", action="store_true")
     ap.add_argument("out")
     ap.add_argument(
         "stamp", help="header meson uses to order consumers after the build"
     )
     args = ap.parse_args()
 
-    base = fast.cargo_argv(args.cargo) if args.fast_toolchain else [args.cargo]
-    cmd = base + [
+    cmd = [args.cargo,
         "build",
         "--locked",
         "--manifest-path",
@@ -90,17 +94,14 @@ def main() -> None:
         cmd.append("--release")
     if args.features:
         cmd += ["--features", args.features]
-    env = fast.cargo_env()
+    env = cargo_env()
     proc = subprocess.run(cmd, check=False, env=env)
     if proc.returncode != 0:
         sys.exit(proc.returncode)
 
     built = find_built(args.target_dir, args.profile, args.artifact)
     staged = args.out + ".new"
-    if args.out.endswith(".o"):
-        fast.relocatable_object(built, staged)
-    else:
-        shutil.copyfile(built, staged)
+    shutil.copyfile(built, staged)
     replace_if_changed(staged, args.out)
 
     with open(args.stamp + ".new", "w") as handle:

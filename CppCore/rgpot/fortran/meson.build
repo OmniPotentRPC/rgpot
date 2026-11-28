@@ -21,14 +21,12 @@ _fpot_args = fc.get_supported_arguments(
         '-frecursive',
     ],
 )
-# rgpot_water_h.f90 selects the minimage wrap with the preprocessor.
+
+# The kernels go through the preprocessor.
 if fc.get_id() == 'intel' or fc.get_id() == 'intel-cl'
     _fpot_args += ['-fpp']
 else
     _fpot_args += ['-cpp']
-endif
-if has_fast_nlist
-    _fpot_args += ['-DRGPOT_HAS_FAST_NLIST']
 endif
 
 fortran_pots_sources = files(
@@ -165,7 +163,7 @@ fortran_kernels_dep = declare_dependency(
         rgpot_minimage,
         rgpot_exact_fma,
     ],
-    dependencies: [fastnlist_dep] + _fortran_nlist_omp_link,
+    dependencies: _fortran_nlist_omp_link,
 )
 
 # Plugin anneal dlopens as RGPOT_CUH2_LIBRARY. The umbrella librgpot hides
