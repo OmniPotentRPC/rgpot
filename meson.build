@@ -1060,27 +1060,28 @@ if get_option('with_rust_core')
     )
     _rust_target_dir = meson.current_build_dir() / 'cargo-target' / _cargo_profile_dir
 
-    # A shared ELF librgpot exports rgpot-core's public C ABI and nothing
-    # else of the archive: the archive's members are partial-linked into
-    # one object whose only globals are the baseline names. The object is
-    # a source of librgpot (CppCore/meson.build). Other links keep the
+    # A shared librgpot exports rgpot-core's public C ABI and nothing else
+    # of the archive: the archive's members are partial-linked into one
+    # object whose only exported globals are the baseline names (ELF:
+    # objcopy; Mach-O: ld64's -exported_symbols_list under -r). The object
+    # is a source of librgpot (CppCore/meson.build). Other links keep the
     # archive, and a static librgpot leaves it to the consumer.
     rgpot_core_public_names = [files('scripts/abi_core_baseline.txt')]
     if rpc_enabled
         rgpot_core_public_names += [files('scripts/abi_core_rpc_baseline.txt')]
     endif
-    if (
-        get_option('default_library') == 'shared'
-        and host_system != 'windows'
-        and host_system != 'darwin'
-    )
+    if get_option('default_library') == 'shared' and host_system != 'windows'
+        if host_system == 'darwin'
+            _public_tool = ['--macho']
+        else
+            _public_tool = ['--objcopy', find_program('objcopy')]
+        endif
         rgpot_core_public_obj = [custom_target(
             'rgpot_core_public',
             command: [
                 find_program('python3'),
                 files('scripts/rust_core_public_object.py'),
-                '--objcopy',
-                find_program('objcopy'),
+                _public_tool,
                 '--cc',
                 cppc.cmd_array(),
                 '--',

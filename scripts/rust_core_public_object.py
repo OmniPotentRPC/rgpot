@@ -18,8 +18,12 @@ the link (the personality routine, compiler builtins) has to be pulled
 from it a second time. librgpot links the object, so it defines and
 exports the listed names and nothing else from the archive.
 
-Usage: rust_core_public_object.py --objcopy OBJCOPY --cc CC [ARG...] --
-       ARCHIVE OUT BASELINE [BASELINE...]
+On Mach-O (``--macho``) ld64 does both steps: ``-r`` with
+``-exported_symbols_list`` makes every global not in the list a private
+external, which the object still resolves and a dylib does not export.
+
+Usage: rust_core_public_object.py (--objcopy OBJCOPY | --macho) --cc CC
+       [ARG...] -- ARCHIVE OUT BASELINE [BASELINE...]
 """
 
 from __future__ import annotations
@@ -58,17 +62,60 @@ def defined_globals(obj: str) -> dict[str, str]:
     return out
 
 
+def macho_external(obj: str) -> set[str]:
+    """Defined external (not private external) symbols of a Mach-O
+    object, without the leading underscore."""
+    proc = subprocess.run(["nm", "-m", "-U", obj], capture_output=True, text=True, check=False)
+    if proc.returncode != 0:
+        sys.stderr.write(proc.stderr)
+        sys.exit(f"nm failed on {obj}")
+    out: set[str] = set()
+    for line in proc.stdout.splitlines():
+        if " external " not in line or "private external" in line or "non-external" in line:
+            continue
+        name = line.split()[-1]
+        out.add(name[1:] if name.startswith("_") else name)
+    return out
+
+
+def macho(cc: list[str], archive: str, out: str, keep: list[str]) -> None:
+    keep_file = out + ".keep"
+    with open(keep_file, "w", encoding="utf-8") as handle:
+        handle.write("\n".join("_" + name for name in keep) + "\n")
+    subprocess.run(
+        cc
+        + [
+            "-r",
+            "-nostdlib",
+            "-Wl,-force_load," + os.path.abspath(archive),
+            "-Wl,-exported_symbols_list," + keep_file,
+            "-o",
+            out + ".new",
+        ],
+        check=True,
+    )
+    left = macho_external(out + ".new")
+    if left != set(keep):
+        missing = ", ".join(sorted(set(keep) - left)[:10]) or "-"
+        extra = ", ".join(sorted(left - set(keep))[:10]) or "-"
+        sys.exit(f"the object's external symbols are not the list (missing: {missing}; extra: {extra})")
+    os.replace(out + ".new", out)
+
+
 def main() -> None:
     argv = sys.argv[1:]
-    if "--objcopy" not in argv or "--cc" not in argv or "--" not in argv:
-        sys.exit(__doc__.splitlines()[-2])
-    objcopy = argv[argv.index("--objcopy") + 1]
+    if "--cc" not in argv or "--" not in argv or ("--objcopy" not in argv and "--macho" not in argv):
+        sys.exit("usage: " + " ".join(__doc__.split("Usage:")[1].split()))
     cc = argv[argv.index("--cc") + 1 : argv.index("--")]
     rest = argv[argv.index("--") + 1 :]
     if len(rest) < 3:
         sys.exit("need ARCHIVE OUT BASELINE...")
     archive, out, baselines = rest[0], rest[1], rest[2:]
     keep = names(baselines)
+    if "--macho" in argv[: argv.index("--cc")]:
+        macho(cc, archive, out, keep)
+        return
+    objcopy = argv[argv.index("--objcopy") + 1]
     partial = out + ".partial.o"
     subprocess.run(
         cc

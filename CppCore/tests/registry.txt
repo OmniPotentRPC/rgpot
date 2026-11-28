@@ -42,7 +42,7 @@
 #   mdi           with_mdi / RGPOT_WITH_MDI
 #   pymdi         mdi is on and python can import mdi, the MDI driver
 #   rust_core     meson-only features (meson options of the same name)
-#   so_exports    rgpot_so_exports is registered: Linux, the Rust core, and
+#   so_exports    rgpot_so_exports is registered: Linux or macOS, the Rust core, and
 #                 the full library
 #   probe         an optional program or module the build looks for: the
 #                 test may be absent even when the rest of the gate holds
