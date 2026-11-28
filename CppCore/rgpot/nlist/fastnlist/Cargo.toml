@@ -6,7 +6,7 @@ version = "0.1.0"
 edition = "2021"
 publish = false
 license = "MIT"
-description = "linkcell pair lists and minimage wraps for rgpot classical pots"
+description = "minimage wraps for the rgpot classical pots"
 # AVX-512 target features and intrinsics are stable from rustc 1.89.
 # The crate requires that compiler so those kernels are in the archive.
 rust-version = "1.89"
@@ -16,7 +16,6 @@ name = "rgpot_fastnlist"
 crate-type = ["staticlib", "rlib"]
 
 [dependencies]
-linkcell = { version = "=0.4.2", default-features = false }
 minimage = { version = "=0.2.3", default-features = false }
 
 [profile.release]
