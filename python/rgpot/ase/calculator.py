@@ -105,16 +105,19 @@ _FACTORY_DEFAULTS = {
     },
 }
 
-# Cutoffs, in Angstrom, of the bound kernels whose binding publishes none
-# through ``cutoff``, ``native_cutoff`` or ``config()["cutoff"]``. A cell
-# narrower than twice the value is tiled for a minimum-image kernel. A 0.0
-# entry is a statement that no wider cell is needed: the kernel sums every
-# image itself (D2Pot, D4Pot, MEAMPot), is not periodic (D3Pot,
-# MullerBrownPot), has no cutoff (WaterHPot), is defined by a single
-# minimum image (D2CpmdPot), or hands the geometry to an engine that
-# owns the neighbour search (IPIPot, LammpsPot). A
-# class that is in neither this table nor one of the three published forms
-# has no known cutoff, and :func:`_kernel_cutoff` raises for it.
+# Cutoffs, in Angstrom, that the calculator uses for the open box and for
+# tiling. The table is read before a published ``cutoff``,
+# ``native_cutoff`` or ``config()["cutoff"]``, so a listed class keeps this
+# entry even when the binding publishes a cutoff. ``MEAMPot`` publishes
+# ``cutoff`` (the radial rc) and is listed at 0.0: the kernel sums every
+# image itself, and a short cell is not tiled. A cell narrower than twice
+# a positive value is tiled for a minimum-image kernel. A 0.0 entry means
+# no wider cell is needed: the kernel sums every image itself (D2Pot,
+# D4Pot, MEAMPot), is not periodic (D3Pot, MullerBrownPot), has no cutoff
+# (WaterHPot), is defined by a single minimum image (D2CpmdPot), or hands
+# the geometry to an engine that owns the neighbour search (IPIPot,
+# LammpsPot). A class in neither this table nor one of the three published
+# forms has no known cutoff, and ``_kernel_cutoff`` raises for it.
 _KERNEL_CUTOFF_ANGSTROM = {
     "SWPot": 1.8 * 2.0951,
     "StillingerWeberSi": 1.8 * 2.0951,
@@ -274,12 +277,14 @@ def _checked_cutoff(name: str, value: Any) -> float:
 def _kernel_cutoff(potential: Any) -> float:
     """Cutoff the open box and the supercell have to clear, in Angstrom.
 
-    The potential publishes it as ``native_cutoff()`` (nanometres), a
-    ``cutoff`` property (``EAMTablePot``, ``ExprPot``, ``SumPot``) or
-    ``config()["cutoff"]``. A kernel that has none of these is looked up in
-    ``_KERNEL_CUTOFF_ANGSTROM``. A kernel in no source raises ``ValueError``:
-    a cutoff of 0 would skip the tiling a minimum-image kernel needs and
-    return the wrong energy in a short cell, without a message.
+    A class listed in ``_KERNEL_CUTOFF_ANGSTROM`` uses that entry.
+    ``MEAMPot`` publishes ``cutoff`` and is still listed at 0.0, so a short
+    cell is not tiled. Otherwise the cutoff is ``native_cutoff()`` in
+    nanometres, a ``cutoff`` property (``EAMTablePot``, ``ExprPot``,
+    ``SumPot``) or ``config()["cutoff"]``. A kernel with none of these
+    raises ``ValueError``: a cutoff of 0 would skip the tiling a
+    minimum-image kernel needs and return the wrong energy in a short
+    cell, without a message.
     """
     name = type(potential).__name__
     if name in _KERNEL_CUTOFF_ANGSTROM:
