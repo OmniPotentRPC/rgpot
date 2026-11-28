@@ -6,11 +6,16 @@
 // stable_30Sep2026_update1 (package version 2026.9.30.1). The commands
 // that produced them are in that file. This test does not link LAMMPS.
 
+#include <charconv>
+#include <clocale>
+#include <cmath>
+#include <cstddef>
 #include <fstream>
 #include <iomanip>
 #include <sstream>
 #include <stdexcept>
 #include <string>
+#include <system_error>
 #include <vector>
 
 #include <catch2/catch_all.hpp>
@@ -33,8 +38,43 @@ struct Ref {
   std::vector<double> forces;
 };
 
-void need_double(std::istream &ls, double &dest, const char *what) {
-  if (!(ls >> dest)) {
+// A token has to be the whole number. A prefix such as -0.719junk
+// leaves an unparsed tail, and from_chars does not follow LC_NUMERIC.
+std::string take_token(std::istream &in, const char *what) {
+  std::string token;
+  if (!(in >> token)) {
+    throw std::runtime_error(std::string("failed to read ") + what);
+  }
+  return token;
+}
+
+double full_double(std::istream &in, const char *what) {
+  const std::string token = take_token(in, what);
+  double value = 0.0;
+  const char *first = token.data();
+  const char *last = first + token.size();
+  const std::from_chars_result result = std::from_chars(first, last, value);
+  if (result.ec != std::errc() || result.ptr != last || !std::isfinite(value)) {
+    throw std::runtime_error(std::string("failed to read ") + what);
+  }
+  return value;
+}
+
+int full_int(std::istream &in, const char *what) {
+  const std::string token = take_token(in, what);
+  int value = 0;
+  const char *first = token.data();
+  const char *last = first + token.size();
+  const std::from_chars_result result = std::from_chars(first, last, value);
+  if (result.ec != std::errc() || result.ptr != last) {
+    throw std::runtime_error(std::string("failed to read ") + what);
+  }
+  return value;
+}
+
+void require_done(std::istream &in, const char *what) {
+  std::string extra;
+  if (in >> extra) {
     throw std::runtime_error(std::string("failed to read ") + what);
   }
 }
@@ -64,11 +104,14 @@ Ref load_lj_bulk(std::istream &in) {
     }
     if (atoms) {
       std::istringstream row(line);
-      int z = 0;
-      double x = 0, y = 0, zc = 0, fx = 0, fy = 0, fz = 0;
-      if (!(row >> z >> x >> y >> zc >> fx >> fy >> fz)) {
-        throw std::runtime_error("failed to read a force row");
-      }
+      const int z = full_int(row, "a force row");
+      const double x = full_double(row, "a force row");
+      const double y = full_double(row, "a force row");
+      const double zc = full_double(row, "a force row");
+      const double fx = full_double(row, "a force row");
+      const double fy = full_double(row, "a force row");
+      const double fz = full_double(row, "a force row");
+      require_done(row, "a force row");
       ref.z.push_back(z);
       ref.pos.insert(ref.pos.end(), {x, y, zc});
       ref.forces.insert(ref.forces.end(), {fx, fy, fz});
@@ -81,33 +124,39 @@ Ref load_lj_bulk(std::istream &in) {
       if (!(ls >> ref.lammps) || ref.lammps.empty()) {
         throw std::runtime_error("failed to read lammps");
       }
+      require_done(ls, "lammps");
       got_lammps = true;
     } else if (key == "natoms") {
-      if (!(ls >> ref.natoms)) {
-        throw std::runtime_error("failed to read natoms");
-      }
+      ref.natoms = full_int(ls, "natoms");
+      require_done(ls, "natoms");
       got_natoms = true;
     } else if (key == "u0") {
-      need_double(ls, ref.u0, "u0");
+      ref.u0 = full_double(ls, "u0");
+      require_done(ls, "u0");
       got_u0 = true;
     } else if (key == "psi") {
-      need_double(ls, ref.psi, "psi");
+      ref.psi = full_double(ls, "psi");
+      require_done(ls, "psi");
       got_psi = true;
     } else if (key == "cutoff") {
-      need_double(ls, ref.cutoff, "cutoff");
+      ref.cutoff = full_double(ls, "cutoff");
+      require_done(ls, "cutoff");
       got_cutoff = true;
     } else if (key == "energy") {
-      need_double(ls, ref.energy, "energy");
+      ref.energy = full_double(ls, "energy");
+      require_done(ls, "energy");
       got_energy = true;
     } else if (key == "box") {
       for (double &v : ref.box) {
-        need_double(ls, v, "box");
+        v = full_double(ls, "box");
       }
+      require_done(ls, "box");
       got_box = true;
     } else if (key == "stress") {
       for (double &v : ref.stress) {
-        need_double(ls, v, "stress");
+        v = full_double(ls, "stress");
       }
+      require_done(ls, "stress");
       got_stress = true;
     }
   }
@@ -129,11 +178,49 @@ Ref load_lj_bulk() {
   return load_lj_bulk(in);
 }
 
+std::string minimal_ref(const std::string &energy = "-0.71913131448994616",
+                        const std::string &natoms = "1",
+                        const std::string &row = "1 0 0 0 0 0 0") {
+  return "lammps 2026.9.30.1\n"
+         "natoms " +
+         natoms +
+         "\n"
+         "u0 0.0104\n"
+         "psi 3.40\n"
+         "cutoff 4.5\n"
+         "energy " +
+         energy +
+         "\n"
+         "box 1 0 0 0 1 0 0 0 1\n"
+         "stress 0 0 0 0 0 0 0 0 0\n"
+         "atoms\n" +
+         row + "\n";
+}
+
 void require_abs(const std::string &label, double got, double expected,
                  double tol) {
   INFO(std::setprecision(17) << label << " got " << got << " ref " << expected);
   REQUIRE_THAT(got, Catch::Matchers::WithinAbs(expected, tol));
 }
+
+class CLocaleGuard {
+public:
+  CLocaleGuard() {
+    if (const char *cur = std::setlocale(LC_ALL, nullptr)) {
+      m_saved = cur;
+    }
+  }
+  ~CLocaleGuard() {
+    if (!m_saved.empty()) {
+      std::setlocale(LC_ALL, m_saved.c_str());
+    }
+  }
+  CLocaleGuard(const CLocaleGuard &) = delete;
+  CLocaleGuard &operator=(const CLocaleGuard &) = delete;
+
+private:
+  std::string m_saved;
+};
 
 } // namespace
 
@@ -189,4 +276,59 @@ TEST_CASE("a truncated or garbled LJ reference throws", "[LJPot][lammps]") {
     std::istringstream in("u0 not-a-number\n");
     REQUIRE_THROWS_AS(load_lj_bulk(in), std::runtime_error);
   }
+  SECTION("energy trailing junk") {
+    std::istringstream in(minimal_ref("-0.719junk"));
+    REQUIRE_THROWS_AS(load_lj_bulk(in), std::runtime_error);
+  }
+  SECTION("natoms trailing junk") {
+    std::istringstream in(minimal_ref("-0.71913131448994616", "1junk"));
+    REQUIRE_THROWS_AS(load_lj_bulk(in), std::runtime_error);
+  }
+  SECTION("force trailing junk") {
+    std::istringstream in(minimal_ref("-0.71913131448994616", "1", "1 -0.719junk 0 0 0 0 0"));
+    REQUIRE_THROWS_AS(load_lj_bulk(in), std::runtime_error);
+  }
+}
+
+TEST_CASE("dotted LJ numbers still parse under a comma-decimal locale",
+          "[LJPot][lammps]") {
+  CLocaleGuard guard;
+  bool found = false;
+  for (const char *cand :
+       {"de_DE.UTF-8", "de_DE.utf8", "fr_FR.UTF-8", "fr_FR.utf8",
+        "es_ES.UTF-8", "es_ES.utf8", "it_IT.UTF-8", "pt_BR.UTF-8"}) {
+    if (std::setlocale(LC_ALL, cand) == nullptr) {
+      continue;
+    }
+    const std::lconv *conv = std::localeconv();
+    if (conv != nullptr && conv->decimal_point != nullptr &&
+        conv->decimal_point[0] == ',' && conv->decimal_point[1] == '\0') {
+      found = true;
+      break;
+    }
+  }
+  if (!found) {
+    SKIP("no comma-decimal C locale is installed");
+  }
+
+  std::istringstream row_in(minimal_ref());
+  const Ref row = load_lj_bulk(row_in);
+  REQUIRE(row.natoms == 1);
+  REQUIRE(row.cutoff == 4.5);
+  REQUIRE(row.z.size() == 1);
+
+  const Ref file = load_lj_bulk();
+  REQUIRE(file.natoms == 32);
+  REQUIRE(file.lammps == "2026.9.30.1");
+  const std::string energy = "-0.71913131448994616";
+  double expected = 0.0;
+  const char *first = energy.data();
+  const char *last = first + energy.size();
+  const std::from_chars_result parsed = std::from_chars(first, last, expected);
+  REQUIRE(parsed.ec == std::errc());
+  REQUIRE(parsed.ptr == last);
+  REQUIRE(file.energy == expected);
+
+  std::istringstream comma(minimal_ref("0,719"));
+  REQUIRE_THROWS_AS(load_lj_bulk(comma), std::runtime_error);
 }
