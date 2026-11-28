@@ -3,7 +3,7 @@
 
 79 rgpot_* symbols from the C++ side, three of them the collinear LEPS
 entry points, and rgpot_meam_energy_forces. With rgpot-core's public
-object, the core C ABI too: 133, or 140 with rpc. No other name
+object, the core C ABI too: 133, or 141 with rpc. No other name
 of the Rust archive.
 """
 
@@ -31,10 +31,10 @@ CXX = {f"rgpot_cxx_{index}" for index in range(exports.CXX_EXPORTS)}
 def test_pinned_counts():
     assert exports.CXX_EXPORTS == 79
     assert len(CORE) == 54
-    assert len(RPC) == 7
+    assert len(RPC) == 8
     assert CORE.isdisjoint(RPC)
     assert exports.CXX_EXPORTS + len(CORE) == 133
-    assert exports.CXX_EXPORTS + len(CORE | RPC) == 140
+    assert exports.CXX_EXPORTS + len(CORE | RPC) == 141
 
 
 def test_abi_baseline_tracks_external_potential_exports():
