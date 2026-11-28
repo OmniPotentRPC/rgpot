@@ -30,8 +30,11 @@ The layout revision moves when an exported struct changes size, field order or
 field type; callers and libraries with different layout revisions never match.
 
 The stamp is not an ELF soversion.
-In a Meson build with =with_rust_core=, a shared ELF =librgpot= exports the
-public C ABI of =rgpot-core= and nothing else of its archive.
+In a Meson build with =with_rust_core=, a shared =librgpot= on Linux or macOS
+exports the public C ABI of =rgpot-core= and nothing else of its archive.
+On macOS ld64 makes the object (=-r=, =-force_load= and an
+=-exported_symbols_list= from the same baselines); a Windows DLL keeps its
+export mechanism and links the archive as it is.
 The build partial-links every member of =librgpot_core.a= into one object
 and makes every global of it local except the names in
 =scripts/abi_core_baseline.txt=, and those in
