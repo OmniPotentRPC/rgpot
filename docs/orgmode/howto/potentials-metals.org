@@ -33,7 +33,7 @@ asked.
 | =EMT=      | =rgpot::EMTPot=                | none             |
 | =EAMCell=  | =rgpot::EAMPot=                | none             |
 | =EAMTable= | =rgpot::EAMTablePot=           | none             |
-| =MEAM=     | =rgpot::MEAMPot=               | none             |
+| =MEAM=     | =rgpot::MEAMPot=               | =rgpot.MEAMPot=  |
 
 =CuH2=, =EAMAl= and =FeHe= need a build with =-Dwith_fortran_pots=enabled=, and
 =EAMTable= needs =-Dwith_eam_table=true=.
@@ -1413,6 +1413,11 @@ It reports =PotType::MEAM= and reads the library and parameter files accepted by
 the LAMMPS =pair_style meam= implementation.
 The configuration names the files, selects and orders their element records, and
 optionally assigns an atomic number to each record.
+A host builds the same potential by the name =MEAM= (see
+[[file:../reference/potential_names.org][Potential names and options]]).
+Python calls it as =rgpot.MEAMPot=, and C calls =rgpot_meam_energy_forces=.
+The class defaults match =rgpot::MEAMConfig=.
+The name =MEAM= turns periodic boundaries and the stress on.
 
 *** Functional form, parameters and example
 

@@ -38,11 +38,13 @@ Windows DLL keeps its export mechanism and links the archive as it is.
 The build partial-links every member of
 =librgpot_core.a= into one object and makes every global of it local except the names in =scripts/abi_core_baseline.txt=, and those in =scripts/abi_core_rpc_baseline.txt=
 when rpc is on (=scripts/rust_core_public_object.py=).
-=librgpot= links that object, so it exports 125 =rgpot_*= symbols, or 132 with
-rpc: the 75 of the C++ side and the 50 (or 57) of the core.
+=librgpot= links that object, so it exports 126 =rgpot_*= symbols, or 133 with
+rpc: the 76 of the C++ side and the 50 (or 57) of the core.
 Two of the C++ side's are =rgpot_builtin_muller_brown_new= and
 =rgpot_muller_brown_config_default=, 22 are the
-=rgpot_md_session_*= entry points, and two more are =rgpot_lammpc_potential= and =rgpot_minimage_wrap=.
+=rgpot_md_session_*= entry points. =rgpot_lammpc_potential=,
+=rgpot_minimage_wrap= and =rgpot_meam_energy_forces= are among
+the rest.
 No other name of the archive is exported: not the Rust standard library, and not
 the C ABI of =eindir-core=, which a Rust consumer links through its own
 dependency.

@@ -34,6 +34,7 @@ rgpot_md_session_set_positions
 rgpot_md_session_set_velocities
 rgpot_md_session_step_langevin
 rgpot_md_session_step_nve
+rgpot_meam_energy_forces
 rgpot_minimage_wrap
 rgpot_morse_gradient
 rgpot_morse_pair
