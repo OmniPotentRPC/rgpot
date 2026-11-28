@@ -61,12 +61,31 @@ private:
   }
 
 RGPOT_FORTRAN_POT_CLASS(EDIPPot, EDIP);
-RGPOT_FORTRAN_POT_CLASS(LenoskyPot, LenoskySi);
 RGPOT_FORTRAN_POT_CLASS(EAMAlPot, EAMAl);
 RGPOT_FORTRAN_POT_CLASS(FeHePot, FeHe);
 RGPOT_FORTRAN_POT_CLASS(WaterHPot, WaterH);
 
 #undef RGPOT_FORTRAN_POT_CLASS
+
+/// Lenosky silicon (PotType::LenoskySi). Periodic calls write the Cauchy
+/// stress sigma = (1/V) dE/dε in eV/Angstrom^3, the convention of
+/// stress.hpp.
+class LenoskyPot : public Potential<LenoskyPot> {
+public:
+  LenoskyPot() : Potential(PotType::LenoskySi) {}
+  void forceImpl(const ForceInput &in, ForceOut *out) const override;
+  /// Forces and energy only. eOn's engine calls arrive here and discard
+  /// the stress, so the kernel skips the virial and has_stress stays 0.
+  void forceBatchImpl(const ForceBatch &batch) const override;
+  [[nodiscard]] PotCaps caps() const noexcept override {
+    return {.reentrancy = Reentrancy::PerInstance,
+            .perImageInstances = true,
+            .stress = true};
+  }
+
+private:
+  FortranWorkspace m_ws;
+};
 
 /// Copper-hydrogen EAM (PotType::CuH2), with the analytic Hessian-vector
 /// product of rgpot_cuh2.f90.
