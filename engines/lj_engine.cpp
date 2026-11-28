@@ -93,8 +93,8 @@ int rgpot_engine_force(RgpotEnginePot *pot, long nAtoms, const double *positions
   }
   int has_stress = 0;
   double stress[9];
-  const int code = rgpot_lj_eval(pos, atomicNrs, static_cast<size_t>(nAtoms), cell, lj->u0,
-                                 lj->cutoff, lj->psi, forces, energy, &has_stress, stress);
+  const int code = rgpot_lj_eval2(pos, atomicNrs, static_cast<size_t>(nAtoms), cell, lj->u0,
+                                 lj->cutoff, lj->psi, forces, energy, &has_stress, stress, 0);
   if (variance != nullptr) {
     *variance = 0.0;
   }

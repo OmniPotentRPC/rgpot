@@ -905,7 +905,7 @@ TEST_CASE("Tersoff stress path from many threads matches one thread",
   REQUIRE(failures.load() == 0);
 }
 
-TEST_CASE("Tersoff refuses a stress request without atomic numbers",
+TEST_CASE("Tersoff stress with null atomic numbers is the silicon gather",
           "[fortran][tersoff][stress]") {
   const double pos[6] = {0.0, 0.0, 0.0, 2.0, 0.0, 0.0};
   const double box[9] = {20, 0, 0, 0, 20, 0, 0, 0, 20};
@@ -920,21 +920,22 @@ TEST_CASE("Tersoff refuses a stress request without atomic numbers",
                                      .atmnrs = nullptr,
                                      .box = box,
                                      .compute_stress = true};
-  REQUIRE_THROWS_MATCHES(
-      pot.forceImpl(no_species, &out), std::invalid_argument,
-      Catch::Matchers::MessageMatches(
-          Catch::Matchers::ContainsSubstring("needs atomic numbers")));
-  REQUIRE(out.has_stress == 0);
+  pot.forceImpl(no_species, &out);
+  const double e_null = out.energy;
+  REQUIRE(out.has_stress == 1);
+  double stress_null[9];
+  std::copy(out.stress, out.stress + 9, stress_null);
 
-  // Force-only, a null species pointer is still the silicon gather.
   const rgpot::ForceInput gather{
       .nAtoms = 2, .pos = pos, .atmnrs = nullptr, .box = box};
   pot.forceImpl(gather, &out);
-  const double e_gather = out.energy;
+  REQUIRE(out.energy == e_null);
+  REQUIRE(out.has_stress == 0);
+
   const rgpot::ForceInput named{
       .nAtoms = 2, .pos = pos, .atmnrs = si, .box = box};
   pot.forceImpl(named, &out);
-  REQUIRE(e_gather == out.energy);
+  REQUIRE(e_null == out.energy);
   REQUIRE(out.has_stress == 0);
 
   const rgpot::ForceInput stressed{.nAtoms = 2,
@@ -944,6 +945,8 @@ TEST_CASE("Tersoff refuses a stress request without atomic numbers",
                                    .compute_stress = true};
   pot.forceImpl(stressed, &out);
   REQUIRE(out.has_stress == 1);
+  REQUIRE(out.energy == e_null);
+  REQUIRE(std::equal(stress_null, stress_null + 9, out.stress));
 }
 
 TEST_CASE("EDIP silicon matches the eOn reference", "[fortran][edip]") {

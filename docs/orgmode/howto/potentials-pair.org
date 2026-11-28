@@ -806,7 +806,7 @@ alone when it is set; otherwise =RGPOT_LAMMPS_ENGINE=,
 =LAMMPS_ENGINE=, =liblammps_engine.so= and =liblj_engine.so= (with the
 platform's suffix).
 The in-tree =liblj_engine.so= (=engines/lj_engine.cpp=) passes the three
-parameters to =rgpot_lj_eval=
+parameters to =rgpot_lj_eval2=
 (=engines/lj_eval.cpp=), which builds an =LJ= kernel with =switch_width= 0.
 So the energy is that of =LJ= with the shift: for every pair with =r= up to the
 cutoff, =4 u0 [(psi/r)^12 - (psi/r)^6]= minus the same at the cutoff, with the

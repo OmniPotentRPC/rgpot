@@ -33,7 +33,6 @@ TEST_CASE("Ewald stress is the always-on tensor only on request",
   cfg.cutoff = 6.0;
   cfg.kmax = 5;
   cfg.grid[0] = cfg.grid[1] = cfg.grid[2] = 16;
-  cfg.stress = false;
   auto charges = std::make_shared<rgpot::lr::FixedCharges>(
       std::vector<double>{1.0, -1.0}, 0.0);
   rgpot::lr::CoulombPot pot(cfg, charges);

@@ -234,6 +234,46 @@ int main(void) {
         "an undersized block was written");
   CHECK(stress_calls == 1, "the stress callback ran for an undersized block");
 
+  /* A null species tensor is rejected by the stress entry with the same
+     status and message as the force entry, before either callback. */
+  {
+    double species_pos[6] = {0.0, 0.0, 0.0, 1.0, 0.0, 0.0};
+    int species_z[2] = {1, 1};
+    double species_box[9] = {10.0, 0.0, 0.0, 0.0, 10.0, 0.0, 0.0, 0.0, 10.0};
+    rgpot_force_input_t species =
+        rgpot_force_input_create(2, species_pos, species_z, species_box);
+    rgpot_tensor_free(species.atomic_numbers);
+    species.atomic_numbers = NULL;
+    rgpot_force_out_t force_out = rgpot_force_out_create();
+    rgpot_status_t force_status =
+        rgpot_potential_calculate(capable, &species, &force_out);
+    char saved[256];
+    const char *force_message = rgpot_last_error();
+    snprintf(saved, sizeof saved, "%s",
+             force_message != NULL ? force_message : "");
+    if (force_out.forces != NULL) {
+      rgpot_tensor_free(force_out.forces);
+    }
+    rgpot_force_out_t stress_out = rgpot_force_out_create();
+    rgpot_stress_out_t species_block = rgpot_stress_out_create();
+    rgpot_status_t stress_status = rgpot_potential_calculate_stress(
+        capable, &species, &stress_out, &species_block);
+    const char *stress_message = rgpot_last_error();
+    CHECK(force_status == RGPOT_INVALID_PARAMETER,
+          "null species force status %d", (int)force_status);
+    CHECK(stress_status == RGPOT_INVALID_PARAMETER,
+          "null species stress status %d", (int)stress_status);
+    CHECK(strcmp(saved, "invalid parameter: atomic numbers are null") == 0,
+          "force message is %s", saved);
+    CHECK(strcmp(saved, stress_message != NULL ? stress_message : "") == 0,
+          "stress message is %s", stress_message != NULL ? stress_message : "");
+    CHECK(stress_calls == 1, "the stress callback ran for null species");
+    if (stress_out.forces != NULL) {
+      rgpot_tensor_free(stress_out.forces);
+    }
+    rgpot_force_input_free(&species);
+  }
+
   rgpot_potential_free(plain);
   rgpot_potential_free(capable);
   rgpot_force_input_free(&built);
