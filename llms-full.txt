@@ -14386,28 +14386,26 @@ field type; callers and libraries with different layout revisions never match.
 The stamp is not an ELF soversion.
 In a Meson build with `with_rust_core`, a shared `librgpot` on Linux or macOS
 exports the public C ABI of `rgpot-core` and nothing else of its archive.
-On macOS ld64 makes the object (`-r`, `-force_load` and an
-`-exported_symbols_list` from the same baselines); a Windows DLL keeps its
-export mechanism and links the archive as it is.
-The build partial-links every member of `librgpot_core.a` into one object
-and makes every global of it local except the names in
-`scripts/abi_core_baseline.txt`, and those in
-`scripts/abi_core_rpc_baseline.txt` when rpc is on
-(`scripts/rust_core_public_object.py`).
-`librgpot` links that object, so it exports 125 `rgpot_*` symbols, or 132
-with rpc: the 75 of the C++ side and the 50 (or 57) of the core.
+On macOS ld64 makes the object (`-r`,
+`-force_load` and an `-exported_symbols_list` from the same baselines); a
+Windows DLL keeps its export mechanism and links the archive as it is.
+The build partial-links every member of
+`librgpot_core.a` into one object and makes every global of it local except the names in `scripts/abi_core_baseline.txt`, and those in `scripts/abi_core_rpc_baseline.txt`
+when rpc is on (`scripts/rust_core_public_object.py`).
+`librgpot` links that object, so it exports 125 `rgpot_*` symbols, or 132 with
+rpc: the 75 of the C++ side and the 50 (or 57) of the core.
 Two of the C++ side's are `rgpot_builtin_muller_brown_new` and
-`rgpot_muller_brown_config_default`, 22 are the `rgpot_md_session_*` entry
-points, and two more are `rgpot_lammpc_potential` and `rgpot_minimage_wrap`.
-No other name of the archive is exported: not the Rust standard library, and
-not the C ABI of `eindir-core`, which a Rust consumer links through its own
+`rgpot_muller_brown_config_default`, 22 are the
+`rgpot_md_session_*` entry points, and two more are `rgpot_lammpc_potential` and `rgpot_minimage_wrap`.
+No other name of the archive is exported: not the Rust standard library, and not
+the C ABI of `eindir-core`, which a Rust consumer links through its own
 dependency.
 A static `librgpot` leaves the archive to the consumer, which links it from
 `rgpot_dep`.
 The Meson test `abi_core_symbols` checks the archive itself, and
-`rgpot_so_exports` checks the exported set of the shared library: the
-baseline names, the count, and no Rust-mangled, `eindir_*`, `lc_*`,
-`minimage_*` or `rgpot_fast_*` name.
+`rgpot_so_exports` checks the exported set of the shared library: the baseline
+names, the count, and no Rust-mangled, `eindir_*`, `lc_*`, `minimage_*` or
+`rgpot_fast_*` name.
 
 ### Scope
 
@@ -15138,13 +15136,14 @@ The C ABIs are in [Neighbour-list C ABI](https://rgpot.rgoswami.me/reference/nli
 ### Where the candidate pairs come from
 
 The classical potentials do not bin atoms themselves.
-`rgpot::nlist::Neighbours` asks [linkcell](https://github.com/d-SEAMS/linkcell) for a row grid: the bins of one
-search, kept so the partners of a run of atoms can be read on demand.
+`rgpot::nlist::Neighbours` asks
+[linkcell](https://github.com/d-SEAMS/linkcell) for a row grid: the bins of
+one search, kept so the partners of a run of atoms can be read on demand.
 The grid is built for a closed search radius, the cutoff plus the skin, widened
-by a few units in the last place of the coordinates.
-linkcell measures a pair from coordinates it folded into the cell, and the
-walks measure it from the coordinates as given, so the two distances can differ
-in their last bits; the wider radius keeps every pair the walks would keep.
+by a few units in the last place of the coordinates. linkcell measures a pair
+from coordinates it folded into the cell, and the walks measure it from the
+coordinates as given, so the two distances can differ in their last bits; the
+wider radius keeps every pair the walks would keep.
 
 What a potential computes stays in rgpot.
 A row is reduced to its distinct partners and sorted by index.
@@ -15153,31 +15152,29 @@ keeps a pair when that image is inside the search radius.
 A stored list keeps the rows and releases the grid.
 A stream keeps the grid, which holds the bins and no pair, and reads rows from
 it a few thousand partners at a time.
-Both walk a row the same way, so a stream and a stored list give a potential
-the same pairs in the same order.
+Both walk a row the same way, so a stream and a stored list give a potential the
+same pairs in the same order.
 
-Three cases read no grid, because every pair is a candidate:
-an unbounded search; a fully periodic cell whose search radius reaches half the
-sum of its edge lengths; and a geometry linkcell cannot bin, a periodic cell far
-longer than its other widths or atoms too far apart for a bin index.
-The walks then take the pairs straight from the coordinates.
-linkcell reports the last case by status code, `LC_STATUS_TOO_MANY_CELLS` or
+Three cases read no grid, because every pair is a candidate: an unbounded
+search; a fully periodic cell whose search radius reaches half the sum of its
+edge lengths; and a geometry linkcell cannot bin, a periodic cell far longer
+than its other widths or atoms too far apart for a bin index.
+The walks then take the pairs straight from the coordinates. linkcell reports
+the last case by status code, `LC_STATUS_TOO_MANY_CELLS` or
 `LC_STATUS_OVERFLOW`, and rgpot reads the code, not the message.
 
 The search is declared to linkcell as a serialized `NeighborRequest` of the
-shared potential schema (`CppCore/rgpot/rpc/Potentials.capnp`): the radius as
-a loose cut with no skin, which is a closed boundary; a full shell; the
-periodic axes; one system with its atom count and lattice; and
-`excludeSelfImages`.
-The coordinates cross as a buffer of doubles and the rows come back in a
-buffer of `lc_row`.
-rgpot writes the request itself, word by word, so a build without Cap'n Proto
-declares its search the same way.
-The request has no field for the two things rgpot does to the geometry first,
-so they stay in the adapter: lengths far from one are scaled by a power of
-two, because linkcell accepts a cell determinant no smaller than `1e-18` in
-its own unit, and a diagonal cell is handed over by its edge lengths, because
-linkcell refuses a negative periodic edge.
+shared potential schema (`CppCore/rgpot/rpc/Potentials.capnp`): the radius as a
+loose cut with no skin, which is a closed boundary; a full shell; the periodic
+axes; one system with its atom count and lattice; and `excludeSelfImages`.
+The coordinates cross as a buffer of doubles and the rows come back in a buffer
+of `lc_row`. rgpot writes the request itself, word by word, so a build without
+Cap'n Proto declares its search the same way.
+The request has no field for the two things rgpot does to the geometry first, so
+they stay in the adapter: lengths far from one are scaled by a power of two,
+because linkcell accepts a cell determinant no smaller than `1e-18` in its own
+unit, and a diagonal cell is handed over by its edge lengths, because linkcell
+refuses a negative periodic edge.
 
 `rgpot::nlist::visitHalfImages` (`rgpot/nlist/MultiImage.hpp`), which the
 tabulated EAM potentials use on a cell thinner than twice the cutoff, reads the
@@ -15191,9 +15188,9 @@ generation as they were.
 ### The linkcell library
 
 `librgpot` compiles against one linkcell header and links nothing.
-The header is `third_party/linkcell/linkcell.h`, linkcell's C header at the
-commit `third_party/linkcell/PIN` names, so a build from a source archive
-downloads nothing for it.
+The header is
+`third_party/linkcell/linkcell.h`, linkcell's C header at the commit `third_party/linkcell/PIN`
+names, so a build from a source archive downloads nothing for it.
 Neither build system needs a Rust toolchain for the neighbour search.
 
 The first search loads the shared library.
@@ -15204,12 +15201,11 @@ The loader tries, in order:
 3. `liblinkcell` in the directory that holds `librgpot`.
 
 A candidate is used when it loads, its `lc_abi_stamp` serves the header rgpot
-was compiled against (the same major and layout revision; the minor is
-reported and not compared), its `lc_row_ops_get` table has the row-grid
-operations rgpot calls, and its capabilities report open axes, a closed
-boundary on periodic cells, and every `NeighborRequest` field rgpot sets.
-rgpot resolves those three symbols by name and calls nothing else of linkcell
-except through the table.
+was compiled against (the same major and layout revision; the minor is reported
+and not compared), its `lc_row_ops_get` table has the row-grid operations rgpot
+calls, and its capabilities report open axes, a closed boundary on periodic
+cells, and every `NeighborRequest` field rgpot sets. rgpot resolves those three
+symbols by name and calls nothing else of linkcell except through the table.
 The first such candidate serves the rest of the process.
 When none does, the search throws `std::runtime_error`; the message names each
 candidate and why it was not used.
@@ -15217,7 +15213,8 @@ There is no second search to fall back on.
 
 `rgpot::nlist::linkcellStatus()` loads the library if it is not loaded and
 returns one line,
-`abi library=linkcell header=1.2.2 loaded=1.2.2 version=0.6.0 path`... status=verified=.
+`abi library=linkcell header=1.2.2 loaded=1.2.2 version=0.6.0 path`...
+status=verified=.
 Setting `RGPOT_LINKCELL_REPORT` prints that line to standard error when the
 library is loaded.
 The declarations are in `rgpot/nlist/Linkcell.hpp`.
@@ -25358,8 +25355,9 @@ The C ABI of these types is in [Neighbour-list C ABI](https://rgpot.rgoswami.me/
   They are candidates read from the linkcell row grid at a radius a little wider
   than the cutoff, so the reader keeps a row by the distance it computes.
   `visitHalfImages` in `rgpot/nlist/MultiImage.hpp` does that.
-- Errors :: `std::runtime_error` when no linkcell library can be loaded, and
-  `std::invalid_argument` when the geometry is refused.
+- Errors ::
+  `std::runtime_error` when no linkcell library can be loaded, and `std::invalid_argument`
+  when the geometry is refused.
 
 #### `rgpot::nlist::NeighborList`
 
@@ -29593,13 +29591,14 @@ URL: https://rgpot.rgoswami.me/reference/minimage_wrap.html
 `CppCore/rgpot/nlist/rgpot_minimage.h` declares one function, which `librgpot`
 exports.
 It calls the minimage library, which `librgpot` loads at run time the way it
-loads linkcell ([Neighbour list design](https://rgpot.rgoswami.me/explanation/neighbour-lists.html)):
-the build needs the headers alone, `third_party/minimage/minimage.h` and
-`third_party/minimage/minimage_abi.hpp`, minimage's own headers at the commit
-`third_party/minimage/PIN` names, and neither cargo nor a minimage library.
-The loader tries, in order, the path given to `rgpot::nlist::setMinimageLibrary`,
-the path in `RGPOT_MINIMAGE_LIBRARY`, and `libminimage` in the directory that
-holds `librgpot`.
+loads linkcell
+([Neighbour list design](https://rgpot.rgoswami.me/explanation/neighbour-lists.html)): the build
+needs the headers alone,
+`third_party/minimage/minimage.h` and `third_party/minimage/minimage_abi.hpp`, minimage's own headers at the commit `third_party/minimage/PIN`
+names, and neither cargo nor a minimage library.
+The loader tries, in order, the path given to
+`rgpot::nlist::setMinimageLibrary`, the path in `RGPOT_MINIMAGE_LIBRARY`, and
+`libminimage` in the directory that holds `librgpot`.
 The first candidate that loads, serves the ABI of those headers (the same major
 and layout revision), and has lattices, open axes, the wrap and the nearest
 image serves the rest of the process.
@@ -29621,8 +29620,8 @@ The Fortran water-H kernel, `CppCore/rgpot/fortran/rgpot_water_h.f90`, wraps its
 legs with `rgpot_minimage_wrap`.
 On a sheared cell it keeps that result only when it is shorter than half the
 smallest face width, and otherwise uses its 26-image scan.
-A nonzero return, a cell minimage refuses or no library to load, sends every
-leg to that scan, so the kernel needs no minimage library to run.
+A nonzero return, a cell minimage refuses or no library to load, sends every leg
+to that scan, so the kernel needs no minimage library to run.
 `CppCore/tests/MinimageLoaderTest.cc` checks the loader and the wraps.
 
 ### Functions
@@ -29648,10 +29647,11 @@ int32_t rgpot_minimage_wrap(const double *cell9, const int32_t *periodic,
   minimum image; a longer one may not be.
   A sheared cell with an open axis has no wrap, and the call takes minimage's
   nearest image instead.
-- Errors :: `out` is not written. A positive `MINIMAGE_STATUS_*` code for a
-  cell minimage refuses, `MINIMAGE_STATUS_BAD_CELL` (2) for a singular one; -1
-  when no minimage library can be loaded; another negative code for a null
-  `cell9` or `periodic`, or a null `diffs` or `out` with `n > 0`.
+- Errors :: `out` is not written.
+  A positive `MINIMAGE_STATUS_*` code for a cell minimage refuses,
+  `MINIMAGE_STATUS_BAD_CELL` (2) for a singular one; -1 when no minimage library
+  can be loaded; another negative code for a null `cell9` or `periodic`, or a
+  null `diffs` or `out` with `n > 0`.
 
 ### Wrapping a difference vector
 
