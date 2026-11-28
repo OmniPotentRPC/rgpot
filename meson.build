@@ -333,14 +333,14 @@ endif
 # local patches maintained as vesin upstream candidates.
 fs = import('fs')
 vesin_version_lines = []
-foreach line : fs.read('third_party/vesin/VERSION').strip().split('\n')
+foreach line : fs.read('third_party/vesin/VESIN_VERSION').strip().split('\n')
     line = line.strip()
     if line != '' and not line.startswith('#')
         vesin_version_lines += line
     endif
 endforeach
 if vesin_version_lines.length() != 1
-    error('third_party/vesin/VERSION must contain exactly one version')
+    error('third_party/vesin/VESIN_VERSION must contain exactly one version')
 endif
 vesin_version = vesin_version_lines[0]
 vesin_version_marker = '// vesin version: ' + vesin_version
