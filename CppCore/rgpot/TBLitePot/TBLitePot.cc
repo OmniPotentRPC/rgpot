@@ -253,14 +253,20 @@ void TBLitePot::forceImpl(const ForceInput &in, ForceOut *out) const {
     throw std::runtime_error(std::string("tblite SCF error: ") + err_msg);
   }
 
-  tblite_error err = tblite_new_error();
+  struct TbliteErrorGuard {
+    tblite_error err;
+    TbliteErrorGuard() : err(tblite_new_error()) {}
+    ~TbliteErrorGuard() { tblite_delete_error(&err); }
+    TbliteErrorGuard(const TbliteErrorGuard &) = delete;
+    TbliteErrorGuard &operator=(const TbliteErrorGuard &) = delete;
+  } guard;
 
   double energy_hartree;
-  tblite_get_result_energy(err, m_res, &energy_hartree);
+  tblite_get_result_energy(guard.err, m_res, &energy_hartree);
   out->energy = energy_hartree * HARTREE_TO_EV;
 
   // Write gradient directly into output, convert in-place
-  tblite_get_result_gradient(err, m_res, out->F);
+  tblite_get_result_gradient(guard.err, m_res, out->F);
   for (size_t i = 0; i < n3; ++i) {
     out->F[i] *= NEG_GRAD_TO_FORCE;
   }
@@ -271,7 +277,6 @@ void TBLitePot::forceImpl(const ForceInput &in, ForceOut *out) const {
   }
 
   out->variance = 0.0;
-  tblite_delete_error(&err);
 }
 
 } // namespace rgpot

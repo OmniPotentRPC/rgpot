@@ -139,10 +139,10 @@ void run(const char *engine) {
   double rgpot_energy = 0.0;
   int has_stress = 0;
   std::array<double, 9> stress{};
-  require(rgpot_lj_eval(positions.data(), atomic_numbers.data(),
+  require(rgpot_lj_eval2(positions.data(), atomic_numbers.data(),
                         atomic_numbers.size(), box.data(), kEpsilonEv, 8.0,
                         kSigmaAngstrom, rgpot_force.data(), &rgpot_energy,
-                        &has_stress, stress.data()) == 0,
+                        &has_stress, stress.data(), 0) == 0,
           "rgpot LJ evaluation failed");
   for (size_t component = 0; component < nblib_force.size(); ++component) {
     require_near(nblib_force[component], rgpot_force[component],

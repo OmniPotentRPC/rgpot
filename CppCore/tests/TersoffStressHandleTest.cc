@@ -1,9 +1,10 @@
 // MIT License
 // Copyright 2023--present rgpot developers
 //
-// TersoffPot behind PotentialHandle::from_impl: a stress request without
-// atomic numbers comes back as RGPOT_INVALID_PARAMETER with a message that
-// names them, and the same handle still answers a request that has them.
+// TersoffPot behind PotentialHandle::from_impl. A null species tensor is
+// rejected before the kernel, with the same message as the force entry.
+// The C++ kernel treats a null pointer as all-silicon; this handle does
+// not. A request that carries silicon numbers still returns the stress.
 
 #include <array>
 #include <string>
@@ -16,7 +17,7 @@
 
 using rgpot::PotentialHandle;
 
-TEST_CASE("a Tersoff stress request without species is an invalid parameter",
+TEST_CASE("a Tersoff handle rejects a null species tensor",
           "[PotentialHandle][stress][tersoff]") {
   rgpot::fortranpots::TersoffPot pot;
   auto handle = PotentialHandle::from_impl(pot);
@@ -32,7 +33,7 @@ TEST_CASE("a Tersoff stress request without species is an invalid parameter",
     FAIL("the request was served");
   } catch (const rgpot::Error &e) {
     CHECK(e.status() == RGPOT_INVALID_PARAMETER);
-    CHECK(std::string(e.what()).find("needs atomic numbers") !=
+    CHECK(std::string(e.what()).find("atomic numbers are null") !=
           std::string::npos);
   }
 

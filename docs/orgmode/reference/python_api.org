@@ -549,7 +549,7 @@ rgpot.LJPot(u0=1.0, cutoff=15.0, psi=1.0, switch_width=0.0)
   species.
 - Units :: =u0= eV; =cutoff=, =psi= and =switch_width= Angstrom.
 - Outputs :: a periodic Lennard-Jones potential.
-  =evaluate= returns the stress.
+  =evaluate= returns the stress only when =compute_stress= is true.
   It has an analytic Hessian-vector product: =has_analytic_hvp()= is true.
 - Errors :: a nonzero =switch_width= outside =0 < switch_width <= cutoff= raises
   =ValueError= =QuinticSwitch: switch width must satisfy 0 < width <= cutoff=.
@@ -587,7 +587,7 @@ rgpot.MorsePot(De=0.7102, a=1.6047, re=2.897, cutoff=9.5, switch_width=0.0)
 - Outputs :: a periodic shifted Morse pair potential on an orthogonal or sheared
   cell (on a diagonal cell only axes with a positive diagonal entry wrap, and
   each distinct atom pair contributes at most one minimum image).
-  =evaluate= returns the stress.
+  =evaluate= returns the stress only when =compute_stress= is true.
   It has an analytic Hessian-vector product: =has_analytic_hvp()= is true.
 - Errors :: as =rgpot.LJPot=; on a sheared cell a singular or non-finite =box=
   raises =ValueError=.
@@ -608,7 +608,8 @@ rgpot.D2Pot(s6=1.2, d=20.0, sr=1.1, cutoff=150.0, functional=None)
 - Units :: =cutoff= Angstrom; the others none.
 - Outputs :: Grimme's DFT-D2 dispersion as a lattice sum over every image within
   =cutoff=, as =rgpot::D2Pot=.
-  =evaluate= returns the stress.
+  =evaluate= returns the stress only when =compute_stress= is true and the cell
+  is periodic.
 - Errors :: =ValueError= for an unknown =functional=, a =cutoff= that is not
   positive and finite, or =sr= not positive and finite; a call raises
   =ValueError= for an atomic number outside 1 to 86, a singular non-zero cell or
@@ -632,7 +633,8 @@ rgpot.D2CpmdPot(s6=1.2, alpha=20.0, vdweps=0.01, functional=None, symmetry=-1)
 - Units :: none.
 - Outputs :: OpenCPMD's empirical D2 with its minimum image, as
   =rgpot::D2CpmdPot=, for subtracting it from a CPMD run.
-  =evaluate= returns the stress when the box is not all zero.
+  =evaluate= returns the stress only when =compute_stress= is true and the box
+  is not all zero.
 - Errors :: =ValueError= for an unknown =functional=, a =vdweps= that is not
   positive or a =symmetry= that is not -1, 1 to 8, 12 or 14; a call raises
   =ValueError= for an atomic number outside 1 to 99, a singular non-zero cell or
@@ -777,7 +779,9 @@ rgpot.SWPot()
   Epsilon is eOn's 2.3149945 eV, not the published 2.16723920 eV of
   =rgpot.StillingerWeberSi=.
 - Outputs :: the Fortran Stillinger-Weber silicon kernel.
-  =evaluate= returns the stress; =evaluate_batch= does not.
+  =evaluate= returns the stress only when =compute_stress= is true.
+  =evaluate_batch= has no =compute_stress= argument, so the request stays false
+  and that call returns no stress.
 - Errors :: a kernel failure raises =RuntimeError=
   =SW potential failed (status K): ...= with the kernel's message.
   A box that is not finite or has zero volume is such a failure.
@@ -831,8 +835,8 @@ rgpot.TersoffPot()
 - Units :: energy eV, lengths Angstrom.
 - Outputs :: a Tersoff potential.
   =caps()["stress"]= is true.
-  A call with a positive cell volume returns stress from the gather path or the
-  silicon-carbon path.
+  =evaluate= returns the stress only when =compute_stress= is true and the cell
+  volume is positive, from the gather path or the silicon-carbon path.
   A mixed-species call with a zero-volume orthorhombic cell returns =stress=
   =None=.
 - Errors :: an atomic number other than 6 or 14 raises =ValueError=
@@ -930,7 +934,8 @@ rgpot.StillingerWeberSi()
   Epsilon is the published 2.16723920 eV of Stillinger and Weber, Phys.
   Rev. B 31, 5262 (1985).
 - Outputs :: the C++ Stillinger-Weber silicon kernel.
-  It has =__call__=, =caps=, =evaluate= (with stress) and =energy_gradient=, and
+  It has =__call__=, =caps=, =evaluate= (the stress only when =compute_stress=
+  is true) and =energy_gradient=, and
   no =evaluate_batch= or =hvp=.
   See the [[file:sw_si.org][Stillinger-Weber reference]].
 - Errors :: as the conventions list.
@@ -948,7 +953,8 @@ rgpot.TersoffSiC()
 - Units :: energy eV, lengths Angstrom.
 - Outputs :: the 1989 Tersoff silicon-carbon kernel, Phys.
   Rev. B 39, 5566 (1989), with the 1990 erratum.
-  =caps= reports analytic stress and =evaluate= returns it.
+  =caps= reports analytic stress, and =evaluate= returns it only when
+  =compute_stress= is true.
   It has no =evaluate_batch= or =hvp=.
   See the [[file:tersoff_sic.org][Tersoff SiC reference]].
 - Errors :: another atomic number raises =ValueError=
@@ -971,7 +977,7 @@ rgpot.D3Pot(damping='bj', functional='pbe', atm=True)
 - Outputs :: Grimme DFT-D3 dispersion.
   The structure is passed to s-dftd3 as non-periodic in all three directions, so
   the cell does not add periodic images.
-  No stress.
+  =evaluate= returns the stress only when =compute_stress= is true.
   =None= when =rgpot.has_dftd3= is false.
 - Errors :: an empty =functional= raises =ValueError=; a key s-dftd3 rejects
   raises =RuntimeError= from the constructor.
@@ -993,8 +999,9 @@ rgpot.D4Pot(functional='pbe', charge=0.0, atm=True, periodic=False)
 - Units :: =charge= in elementary charges; positions in Angstrom, converted to
   bohr; energy eV; forces eV/Angstrom; stress eV/Angstrom^3.
 - Outputs :: Grimme DFT-D4 dispersion.
-  Without =periodic= the box is ignored, as for =rgpot.D3Pot=, and there is no
-  stress; with it =evaluate= returns the stress from dftd4's virial.
+  Without =periodic= the box is ignored and there is no stress.
+  With =periodic=, =evaluate= returns the stress from dftd4's virial only when
+  =compute_stress= is true.
   =None= when =rgpot.has_dftd4= is false.
 - Errors :: an empty =functional= raises =ValueError=; dftd4 errors raise
   =RuntimeError=.
@@ -1444,12 +1451,13 @@ evaluate_per_atom(positions, atom_types, box, compute_stress=False)
   rgpot.EAMTablePot
 - Inputs :: as =evaluate=.
 - Units :: as =evaluate=; =energies= and =virials= eV.
-- Outputs :: the dict of =evaluate=, with =energies= a =(N,)= float64 array,
-  plus =virials=, a =(N, 6)= float64 array in the Voigt order
-  =xx yy zz yz xz xy=.
+- Outputs :: the dict of =evaluate=, with =energies= a =(N,)= float64 array.
+  =virials= is =None= unless =compute_stress= is true.
+  When =compute_stress= is true, =virials= is a =(N, 6)= float64 array in the
+  Voigt order =xx yy zz yz xz xy=, and its rows sum to -dE/dε, which is
+  =-V= times the stress, with =V= the cell volume, for a kernel that returns
+  a stress.
   =energies= sums to =energy=, up to rounding.
-  The rows of =virials= sum to -dE/dε, which is =-V= times the stress, with =V=
-  the cell volume, for a kernel that returns a stress.
   A pair term goes half to each atom.
   The kernel runs with the interpreter released.
 - Errors :: as =evaluate=.

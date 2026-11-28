@@ -91,10 +91,10 @@ struct SuttonChenConfig {
   double cutoff = 40.0;
   /// Minimum image convention. Cluster references leave this false.
   bool periodic = false;
-  /// Write the Cauchy stress sigma = (1/V) dE/dstrain of stress.hpp when the
-  /// cell volume is positive.
-  /// Off by default: has_stress and the tensor are left as the caller set
-  /// them, and energy and forces are the same bits either way.
+  /// Write the Cauchy stress of stress.hpp when the cell volume is positive.
+  /// Off by default. StressAccumulator clears has_stress and the tensor
+  /// unless this flag or ForceInput::compute_stress asks for the stress.
+  /// Energy and forces are the same bits either way.
   bool stress = false;
 };
 

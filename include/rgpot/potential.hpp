@@ -574,17 +574,28 @@ private:
                     rgpot_force_out_t *output, rgpot_stress_out_t *stress) {
     try {
       auto *self = static_cast<Impl *>(user_data);
-      if (!input->positions) {
+      if (input == nullptr || output == nullptr || stress == nullptr ||
+          input->positions == nullptr ||
+          input->positions->dl_tensor.shape == nullptr) {
+        rgpot_set_last_error("invalid parameter: positions is null");
         return RGPOT_INVALID_PARAMETER;
       }
       const ::rgpot::ForceInput fi = legacy_input(input, true);
       const size_t n_atoms = fi.nAtoms;
-      std::vector<double> forces(n_atoms * 3, 0.0);
+      std::vector<double> forces;
+      if (n_atoms > 0) {
+        forces.assign(n_atoms * 3, 0.0);
+      }
       ::rgpot::ForceOut fo{.F = forces.data(),
                            .energy = 0.0,
                            .variance = 0.0,
                            .stress = {},
                            .has_stress = 0};
+      if (::rgpot::rejectForceCall(fi, &fo, ::rgpot::kernelNeedsCell(*self)) !=
+          0) {
+        rgpot_set_last_error(::rgpot::forceLastError());
+        return RGPOT_INVALID_PARAMETER;
+      }
 
       self->forceImpl(fi, &fo);
 

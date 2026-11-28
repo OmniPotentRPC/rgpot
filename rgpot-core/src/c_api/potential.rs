@@ -246,12 +246,13 @@ pub unsafe extern "C" fn rgpot_potential_calculate_stress(
     }))
 }
 
-/// Missing positions buffer in a stress request, or `None` when the
-/// callback may run.
+/// Missing positions or species buffer in a stress request, or `None` when
+/// the callback may run.
 ///
-/// Species and cell buffers are left to the callback because potentials such
-/// as Lennard-Jones ignore atomic numbers and potentials such as Tersoff
-/// report their own `RGPOT_INVALID_PARAMETER` naming them.
+/// A null species tensor is rejected here with the same message as the force
+/// entry, before the callback. The cell is left to the callback: the handle
+/// does not know whether that callback is periodic, and a molecular potential
+/// takes no cell.
 ///
 /// # Safety
 ///
@@ -271,6 +272,13 @@ unsafe fn stress_input_defect(input: *const rgpot_force_input_t) -> Option<&'sta
     }
     if positions.data.is_null() {
         return Some("invalid parameter: positions is null");
+    }
+    if input.atomic_numbers.is_null() {
+        return Some("invalid parameter: atomic numbers are null");
+    }
+    let species = unsafe { &(*input.atomic_numbers).dl_tensor };
+    if species.data.is_null() {
+        return Some("invalid parameter: atomic numbers are null");
     }
     None
 }

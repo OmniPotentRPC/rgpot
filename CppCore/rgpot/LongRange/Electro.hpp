@@ -29,9 +29,11 @@ struct CoulombConfig {
   double short_cutoff = 4.0;
   double skin = 1.0;
   bool periodic = true;
-  // Compatibility switch for direct evaluate_electrostatics callers.
-  // CoulombPot also honors the shared ForceInput::compute_stress request.
-  bool stress = false;
+  /// Double-precision SPME mesh and the real-space pair strain.
+  /// CoulombPot publishes the Cauchy stress only when
+  /// ForceInput::compute_stress is set. That request does not change
+  /// this flag, so the mesh stays the one selected here.
+  bool stress = true;
 };
 
 class ChargeSource {

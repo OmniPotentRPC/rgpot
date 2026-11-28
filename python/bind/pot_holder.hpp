@@ -276,7 +276,9 @@ PerAtomResult run_force_per_atom(Pot &pot, const Geom &g,
   const auto n = static_cast<size_t>(g.pos.rows());
   PerAtomResult result;
   result.energies.assign(n, 0.0);
-  result.virials.assign(6 * n, 0.0);
+  if (compute_stress) {
+    result.virials.assign(6 * n, 0.0);
+  }
   AtomMatrix forces = AtomMatrix::Zero(g.pos.rows(), 3);
   const std::array<double, 9> flat = flat_box(g);
   ForceOut fo{.F = forces.data(),
@@ -289,8 +291,10 @@ PerAtomResult run_force_per_atom(Pot &pot, const Geom &g,
                 .atmnrs = g.types.data(),
                 .box = flat.data(),
                 .compute_stress = compute_stress};
-  invokeForcePerAtom(pot, in, &fo,
-                     PerAtomOut{result.energies.data(), result.virials.data()});
+  invokeForcePerAtom(
+      pot, in, &fo,
+      PerAtomOut{result.energies.data(),
+                 compute_stress ? result.virials.data() : nullptr});
   if (!std::isfinite(fo.energy)) {
     throw rgbind::NumericalError("energy is not finite");
   }
@@ -585,15 +589,20 @@ void bind_calls(nb::class_<PotHolder<Pot>> &cls) {
           const auto n = static_cast<size_t>(geom.pos.rows());
           nb::dict out = result_dict(result.total);
           out["energies"] = vector_to_numpy(result.energies, {n});
-          out["virials"] = vector_to_numpy(result.virials, {n, 6});
+          if (compute_stress) {
+            out["virials"] = vector_to_numpy(result.virials, {n, 6});
+          } else {
+            out["virials"] = nb::none();
+          }
           return out;
         },
         nb::arg("positions").noconvert(), nb::arg("atom_types"),
         nb::arg("box").noconvert(), nb::arg("compute_stress") = false,
-        "evaluate() plus energies, shape (N,), eV, summing to energy, and "
-        "virials, shape (N, 6), eV, Voigt xx yy zz yz xz xy, summing to "
-        "-volume * stress. A pair term goes half to each atom. The kernel "
-        "runs with the interpreter released.");
+        "evaluate() plus energies, shape (N,), eV, summing to energy. "
+        "virials is None unless compute_stress is true. When compute_stress "
+        "is true, virials has shape (N, 6), eV, Voigt xx yy zz yz xz xy, "
+        "and its rows sum to -volume * stress. A pair term goes half to "
+        "each atom. The kernel runs with the interpreter released.");
   }
   cls.def(
       "evaluate_batch",

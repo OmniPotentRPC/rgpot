@@ -77,6 +77,10 @@ class _LegacyStressPotential:
     """Custom potential without a compute_stress keyword on evaluate()."""
 
     cutoff = 0.0
+    _cauchy = np.array(
+        [[1.25, 0.125, 0.0], [0.125, -0.5, 0.0], [0.0, 0.0, 0.75]],
+        dtype=np.float64,
+    )
 
     def caps(self):
         return {"periodic": True, "stress": True}
@@ -87,7 +91,7 @@ class _LegacyStressPotential:
         return {
             "energy": 0.0,
             "forces": zeros,
-            "stress": np.zeros((3, 3), dtype=np.float64),
+            "stress": self._cauchy.copy(),
         }
 
 
@@ -400,7 +404,11 @@ def test_custom_potential_without_compute_stress_keyword() -> None:
     atoms = _argon_bulk(repeat=1)
     atoms.calc = RgpotCalculator(_LegacyStressPotential())
     stress = atoms.get_stress()
-    np.testing.assert_allclose(stress, 0.0, atol=EXACT_MATCH_ATOL)
+    np.testing.assert_allclose(
+        stress,
+        np.array([1.25, -0.5, 0.75, 0.0, 0.0, 0.125]),
+        atol=EXACT_MATCH_ATOL,
+    )
 
 
 def test_property_not_implemented_error() -> None:

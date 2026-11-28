@@ -71,8 +71,8 @@ int main(int argc, char **argv) {
   double direct_e = 0;
   int has_stress = 0;
   double stress[9];
-  if (rgpot_lj_eval(xyz, z, 2, box, 1.0, 8.0, 1.0, direct_f, &direct_e,
-                    &has_stress, stress) != 0) {
+  if (rgpot_lj_eval2(xyz, z, 2, box, 1.0, 8.0, 1.0, direct_f, &direct_e,
+                    &has_stress, stress, 0) != 0) {
     return fail("rgpot_lj_eval rejected the dimer");
   }
   char printed[64];

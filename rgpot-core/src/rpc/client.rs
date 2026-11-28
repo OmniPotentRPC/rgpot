@@ -82,9 +82,7 @@ impl RpcClient {
         let local = tokio::task::LocalSet::new();
         let answer = local.block_on(&self.runtime, self.calculate_async(input, output, true))?;
         let Some(values) = answer else {
-            stress.stress = [0.0; 9];
-            stress.has_stress = 0;
-            return Ok(());
+            return Err("stress was requested and the reply has none".to_string());
         };
         stress.stress = values;
         stress.has_stress = 1;
@@ -196,8 +194,6 @@ impl RpcClient {
             .get_result()
             .map_err(|e| format!("failed to get result: {e}"))?;
 
-        output.energy = result.get_energy();
-
         let forces = result
             .get_forces()
             .map_err(|e| format!("failed to read forces: {e}"))?;
@@ -210,16 +206,18 @@ impl RpcClient {
             ));
         }
 
-        let stress = result
+        let stress_list = result
             .get_stress()
             .map_err(|e| format!("failed to read stress: {e}"))?;
-        let stress = match (want_stress, stress.len()) {
-            (_, 0) => None,
+        let stress = match (want_stress, stress_list.len()) {
+            (true, 0) => {
+                return Err("stress was requested and the reply has none".to_string());
+            }
             (false, _) => None,
             (true, 9) => {
                 let mut values = [0.0; 9];
                 for (i, value) in values.iter_mut().enumerate() {
-                    *value = stress.get(i as u32);
+                    *value = stress_list.get(i as u32);
                 }
                 Some(values)
             }
@@ -230,6 +228,7 @@ impl RpcClient {
             }
         };
 
+        output.energy = result.get_energy();
         // Create an owning DLPack tensor for the forces
         let forces_vec: Vec<f64> = (0..forces.len()).map(|i| forces.get(i)).collect();
         output.forces = create_owned_f64_tensor(forces_vec, vec![n as i64, 3]);

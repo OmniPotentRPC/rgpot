@@ -2038,9 +2038,7 @@ void CoulombPot::forceImpl(const ForceInput &in, ForceOut *out) const {
   std::fill(out->F, out->F + 3 * in.nAtoms, 0.0);
   out->energy = 0.0;
   out->variance = 0.0;
-  StressAccumulator stress(in, out, cfg_.stress);
-  CoulombConfig cfg = cfg_;
-  cfg.stress = stress.enabled();
+  StressAccumulator stress(in, out);
   std::vector<double> q;
   double total = 0.0;
   charges_->load(in, &q, &total);
@@ -2050,7 +2048,7 @@ void CoulombPot::forceImpl(const ForceInput &in, ForceOut *out) const {
   const auto t_eval = std::chrono::steady_clock::now();
   std::vector<double> dedq(in.nAtoms, 0.0);
   ElecOut er;
-  evaluate_electrostatics(cfg.method, cfg, in.pos, q.data(), in.nAtoms, total,
+  evaluate_electrostatics(cfg_.method, cfg_, in.pos, q.data(), in.nAtoms, total,
                           periodic ? in.box : nullptr, lists_->long_pairs(), out->F,
                           response_ ? dedq.data() : nullptr, &er);
   out->energy = er.energy;

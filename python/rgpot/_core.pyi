@@ -64,7 +64,7 @@ class LJPot:
 
     def evaluate_per_atom(self, positions: Annotated[NDArray[numpy.float64], dict(order='C', device='cpu', writable=False)], atom_types: object, box: Annotated[NDArray[numpy.float64], dict(order='C', device='cpu', writable=False)], compute_stress: bool = False) -> dict:
         """
-        evaluate() plus energies, shape (N,), eV, summing to energy, and virials, shape (N, 6), eV, Voigt xx yy zz yz xz xy, summing to -volume * stress. A pair term goes half to each atom. The kernel runs with the interpreter released.
+        evaluate() plus energies, shape (N,), eV, summing to energy. virials is None unless compute_stress is true. When compute_stress is true, virials has shape (N, 6), eV, Voigt xx yy zz yz xz xy, and its rows sum to -volume * stress. A pair term goes half to each atom. The kernel runs with the interpreter released.
         """
 
     def evaluate_batch(self, positions: list, atom_types: list, box: list, n_threads: int = 0) -> list:
@@ -135,7 +135,7 @@ class LJClusterPot:
 
     def evaluate_per_atom(self, positions: Annotated[NDArray[numpy.float64], dict(order='C', device='cpu', writable=False)], atom_types: object, box: Annotated[NDArray[numpy.float64], dict(order='C', device='cpu', writable=False)], compute_stress: bool = False) -> dict:
         """
-        evaluate() plus energies, shape (N,), eV, summing to energy, and virials, shape (N, 6), eV, Voigt xx yy zz yz xz xy, summing to -volume * stress. A pair term goes half to each atom. The kernel runs with the interpreter released.
+        evaluate() plus energies, shape (N,), eV, summing to energy. virials is None unless compute_stress is true. When compute_stress is true, virials has shape (N, 6), eV, Voigt xx yy zz yz xz xy, and its rows sum to -volume * stress. A pair term goes half to each atom. The kernel runs with the interpreter released.
         """
 
     def evaluate_batch(self, positions: list, atom_types: list, box: list, n_threads: int = 0) -> list:
@@ -206,7 +206,7 @@ class MorsePot:
 
     def evaluate_per_atom(self, positions: Annotated[NDArray[numpy.float64], dict(order='C', device='cpu', writable=False)], atom_types: object, box: Annotated[NDArray[numpy.float64], dict(order='C', device='cpu', writable=False)], compute_stress: bool = False) -> dict:
         """
-        evaluate() plus energies, shape (N,), eV, summing to energy, and virials, shape (N, 6), eV, Voigt xx yy zz yz xz xy, summing to -volume * stress. A pair term goes half to each atom. The kernel runs with the interpreter released.
+        evaluate() plus energies, shape (N,), eV, summing to energy. virials is None unless compute_stress is true. When compute_stress is true, virials has shape (N, 6), eV, Voigt xx yy zz yz xz xy, and its rows sum to -volume * stress. A pair term goes half to each atom. The kernel runs with the interpreter released.
         """
 
     def evaluate_batch(self, positions: list, atom_types: list, box: list, n_threads: int = 0) -> list:
@@ -411,7 +411,7 @@ class EAMTablePot:
 
     def evaluate_per_atom(self, positions: Annotated[NDArray[numpy.float64], dict(order='C', device='cpu', writable=False)], atom_types: object, box: Annotated[NDArray[numpy.float64], dict(order='C', device='cpu', writable=False)], compute_stress: bool = False) -> dict:
         """
-        evaluate() plus energies, shape (N,), eV, summing to energy, and virials, shape (N, 6), eV, Voigt xx yy zz yz xz xy, summing to -volume * stress. A pair term goes half to each atom. The kernel runs with the interpreter released.
+        evaluate() plus energies, shape (N,), eV, summing to energy. virials is None unless compute_stress is true. When compute_stress is true, virials has shape (N, 6), eV, Voigt xx yy zz yz xz xy, and its rows sum to -volume * stress. A pair term goes half to each atom. The kernel runs with the interpreter released.
         """
 
     def evaluate_batch(self, positions: list, atom_types: list, box: list, n_threads: int = 0) -> list:
@@ -1263,7 +1263,7 @@ class D3Pot:
 class D4Pot:
     def __init__(self, functional: str = 'pbe', charge: float = 0.0, atm: bool = True, periodic: bool = False) -> None:
         """
-        Grimme D4 through dftd4, in eV. functional is a dftd4 method key whose rational damping parameters dftd4 supplies. periodic passes the box as a 3D lattice and returns the stress; off, the box is ignored.
+        Grimme D4 through dftd4, in eV. functional is a dftd4 method key whose rational damping parameters dftd4 supplies. periodic passes the box as a 3D lattice. The Cauchy stress is returned only when periodic is set and compute_stress is true. Off, the box is ignored.
         """
 
     def config(self) -> dict: ...
