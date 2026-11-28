@@ -14598,8 +14598,8 @@ Windows DLL keeps its export mechanism and links the archive as it is.
 The build partial-links every member of
 `librgpot_core.a` into one object and makes every global of it local except the names in `scripts/abi_core_baseline.txt`, and those in `scripts/abi_core_rpc_baseline.txt`
 when rpc is on (`scripts/rust_core_public_object.py`).
-`librgpot` links that object, so it exports 133 `rgpot_*` symbols, or 140 with
-rpc: the 79 of the C++ side and the 54 (or 61) of the core.
+`librgpot` links that object, so it exports 133 `rgpot_*` symbols, or 141 with
+rpc: the 79 of the C++ side and the 54 (or 62) of the core.
 Two of the C++ side's are `rgpot_builtin_muller_brown_new` and
 `rgpot_muller_brown_config_default`, three are
 `rgpot_leps_collinear_config_historical`, `rgpot_builtin_leps_collinear_new`
@@ -39466,7 +39466,7 @@ the historical preset in eV and Angstrom. evaluateCollinear returns the
 energy and the two bond gradients. The C model API adds the matching
 constructor, preset filler and two-distance evaluator. The H + H2, H + Cl2
 and F + H2 presets are unchanged. A shared librgpot built with
-with_rust_core exports 133 rgpot_* symbols, or 140 with rpc: 79 from the
+with_rust_core exports 133 rgpot_* symbols, or 141 with rpc: 79 from the
 C++ side, including the three collinear entry points, and the public core
 names.
 
@@ -39481,8 +39481,8 @@ from Python as rgpot.MEAMPot, and from C as rgpot_meam_energy_forces.
 The class defaults are unchanged.
 The name MEAM builds it periodic and with stress on unless stress is 0.
 A shared librgpot built with with_rust_core exports 133 rgpot_*
-symbols, or 140 with rpc. The same link without this potential
-exports 132, or 139 with rpc.
+symbols, or 141 with rpc. The same link without this potential
+exports 132, or 140 with rpc.
 
 The Rust RPC server now fails a stress request that its potential answers without a stress, with the message the C++ server uses, instead of replying with energy and forces and no stress. It also serves the `calculateStress` method. A non-finite cell returns an error from the Rust EAM table, and a non-positive or non-finite volume does too, before any stress is published. C++ `EAMTablePot::compute` throws when a periodic cell volume is not positive.
 
