@@ -277,6 +277,17 @@ test(
     ),
     timeout: 60,
 )
+test(
+    'meam_pot_spec',
+    executable(
+        'test_meam_pot_spec',
+        files('test_meam_pot_spec.cpp'),
+        dependencies: [pot_spec_dep, engines_rgpot_cxx],
+        cpp_args: rgpot_consumer_args,
+    ),
+    workdir: meson.project_source_root(),
+    timeout: 120,
+)
 
 lj_engine = shared_library(
     'lj_engine',

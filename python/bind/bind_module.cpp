@@ -36,6 +36,7 @@
 #include "rgpot/ExternalPot/ExternalPot.hpp"
 #include "rgpot/LennardJones/LJClusterPot.hpp"
 #include "rgpot/LennardJones/LJPot.hpp"
+#include "rgpot/MEAM/MEAMPot.hpp"
 #include "rgpot/Models/ModelPots.hpp"
 #include "rgpot/Morse/MorsePot.hpp"
 #include "rgpot/StillingerWeber/SWSi.hpp"
@@ -1042,6 +1043,48 @@ NB_MODULE(_core, m) {
     return out;
   });
   rgpot::pybind::bind_calls(emt_cls);
+
+  auto meam_cls = nb::class_<PotHolder<rgpot::MEAMPot>>(m, "MEAMPot");
+  meam_cls.def(
+      "__init__",
+      [](PotHolder<rgpot::MEAMPot> *self, const std::string &library,
+         const std::string &parameters, const std::vector<std::string> &elements,
+         const std::vector<int> &atomic_numbers, bool periodic, bool stress) {
+        auto cfg = std::make_shared<rgpot::MEAMConfig>();
+        cfg->library = library;
+        cfg->parameters = parameters;
+        cfg->elements = elements;
+        cfg->atomic_numbers = atomic_numbers;
+        cfg->periodic = periodic;
+        cfg->stress = stress;
+        new (self) PotHolder<rgpot::MEAMPot>(
+            [cfg] { return std::make_unique<rgpot::MEAMPot>(*cfg); });
+      },
+      nb::arg("library"), nb::arg("parameters") = "",
+      nb::arg("elements") = std::vector<std::string>{},
+      nb::arg("atomic_numbers") = std::vector<int>{}, nb::arg("periodic") = true,
+      nb::arg("stress") = false,
+      "Modified embedded-atom potential. library is a LAMMPS meam library "
+      "file and parameters the optional parameter file. elements selects "
+      "and orders the library entries; an empty list takes the whole "
+      "library. atomic_numbers overrides the number read from each name. "
+      "periodic counts every image inside the screening reach, and stress "
+      "writes the Cauchy stress.");
+  meam_cls.def("config", [](const PotHolder<rgpot::MEAMPot> &self) {
+    const rgpot::MEAMConfig &cfg = self.primary().config();
+    nb::dict out;
+    out["library"] = cfg.library;
+    out["parameters"] = cfg.parameters;
+    out["elements"] = cfg.elements;
+    out["atomic_numbers"] = cfg.atomic_numbers;
+    out["periodic"] = cfg.periodic;
+    out["stress"] = cfg.stress;
+    return out;
+  });
+  meam_cls.def_prop_ro("cutoff", [](const PotHolder<rgpot::MEAMPot> &self) {
+    return self.primary().cutoff();
+  }, "Radial cutoff rc of the model, in Angstrom.");
+  rgpot::pybind::bind_calls(meam_cls);
 
 #ifdef RGPOT_HAS_FORTRAN_POTS
   bind_default_pot<rgpot::fortranpots::SWPot>(m, "SWPot");

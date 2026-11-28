@@ -109,10 +109,10 @@ _FACTORY_DEFAULTS = {
 # through ``cutoff``, ``native_cutoff`` or ``config()["cutoff"]``. A cell
 # narrower than twice the value is tiled for a minimum-image kernel. A 0.0
 # entry is a statement that no wider cell is needed: the kernel sums every
-# image itself (D2Pot, D4Pot), is not periodic (D3Pot, MullerBrownPot), has no
-# cutoff (WaterHPot), is defined by a single minimum image (D2CpmdPot), or
-# hands the geometry to an engine that owns the neighbour search (IPIPot,
-# LammpsPot). A
+# image itself (D2Pot, D4Pot, MEAMPot), is not periodic (D3Pot,
+# MullerBrownPot), has no cutoff (WaterHPot), is defined by a single
+# minimum image (D2CpmdPot), or hands the geometry to an engine that
+# owns the neighbour search (IPIPot, LammpsPot). A
 # class that is in neither this table nor one of the three published forms
 # has no known cutoff, and :func:`_kernel_cutoff` raises for it.
 _KERNEL_CUTOFF_ANGSTROM = {
@@ -130,6 +130,7 @@ _KERNEL_CUTOFF_ANGSTROM = {
     # is the bound for every element, with either provider.
     "EMTPot": 6.855,
     "WaterHPot": 0.0,
+    "MEAMPot": 0.0,
     "D2Pot": 0.0,
     "D2CpmdPot": 0.0,
     "D3Pot": 0.0,

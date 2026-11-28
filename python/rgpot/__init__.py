@@ -28,6 +28,7 @@ if typing.TYPE_CHECKING:
 __version__: str = str(getattr(_core, "__version__", "0"))
 LJPot = _core.LJPot
 EMTPot = _core.EMTPot
+MEAMPot = _core.MEAMPot
 rgpot_lammps_potential = _core.rgpot_lammps_potential
 rgpot_gromacs_potential = _core.rgpot_gromacs_potential
 rgpot_openmm_potential = _core.rgpot_openmm_potential
@@ -202,6 +203,7 @@ def evaluate_metatomic(
 __all__ = [
     "LJPot",
     "EMTPot",
+    "MEAMPot",
     "LJClusterPot",
     "MorsePot",
     "D2Pot",

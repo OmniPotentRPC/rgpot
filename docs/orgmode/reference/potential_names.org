@@ -18,6 +18,7 @@ Options come as =key value= pairs separated by spaces.
 | =LJ=         | =u0=, =psi=, =cutoff=, =switch_width=                                    | yes    |
 | =Morse=      | =de=, =a=, =re=, =cutoff=, =switch_width=                                | yes    |
 | =SuttonChen= | =preset= (=platinum= or =gold=), =epsilon=, =c=, =a=, =n=, =m=, =cutoff= | yes    |
+| =MEAM=       | =library=, =parameters=, =elements=, =periodic=, =stress=                | yes    |
 | =EAMTable=   | =file=, =format= (=funcfl=, =setfl= or =fs=), =skin=                     | yes    |
 | =SWSi1985=   | none                                                                     | yes    |
 | =TersoffSi=  | none                                                                     | yes    |
@@ -39,7 +40,16 @@ Without =format=, the suffix decides: =.eam.alloy= or =.setfl= is =setfl=,
 =.eam.fs= is =fs=, and =.eam= is =funcfl=.
 =skin= is the Verlet skin of its own pair list in Angstrom, 1 by default (see
 :doc:`eam_table`); it changes how often the list is rebuilt, not the result.
-=SuttonChen= and =EAMTable= are built periodic and with the stress on.
+=SuttonChen=, =EAMTable= and =MEAM= are built periodic and with the stress on.
+=MEAM= needs =library=, a LAMMPS meam library file.
+=parameters= is the optional parameter file.
+=elements= is a comma-separated list of library entries; empty takes the
+whole library in file order.
+Clearing =periodic= makes a cluster and clearing =stress= leaves the stress
+unwritten.
+The cutoff a host reads from =MEAM= is the screening reach, which is at
+least the radial cutoff.
+See :doc:`meam`.
 
 =cutoff= defaults to the host's cutoff: the =pair_style= cutoff in LAMMPS.
 PLUMED and =rgpot-eval= have none, so there the potential's own default is used
