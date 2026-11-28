@@ -723,12 +723,12 @@ if not get_option('with_rpc_client_only')
         install: not meson.is_subproject(),
     )
 
-    # The rgpot_* exports of the umbrella: 75 from the C++ side (two
+    # The rgpot_* exports of the umbrella: 76 from the C++ side (two
     # Muller-Brown entry points, 22 MD session entry points,
-    # rgpot_lammpc_potential and rgpot_minimage_wrap among them), plus the
-    # public C ABI of rgpot-core when the public object above is linked:
-    # 125 in all, 132 with rpc. No other name of the Rust archive is
-    # exported.
+    # rgpot_lammpc_potential, rgpot_minimage_wrap and
+    # rgpot_meam_energy_forces among them), plus the public C ABI of
+    # rgpot-core when the public object above is linked: 126 in all,
+    # 133 with rpc. No other name of the Rust archive is exported.
     if (
         get_option('with_rust_core')
         and host_machine.system() in ['linux', 'darwin']
@@ -3492,6 +3492,23 @@ if get_option('with_tests')
         benchmark(
             'sc_call_bench',
             sc_call_bench,
+            workdir: meson.source_root(),
+            timeout: 0,
+        )
+        meam_stress_bench = executable(
+            'meam_stress_bench',
+            sources: ['tests/meam_stress_bench.cc'],
+            dependencies: test_deps,
+            include_directories: _incdirs + ['.'],
+            cpp_args: test_args,
+            link_with: _linkto,
+            link_language: 'cpp',
+            build_rpath: _metatomic_build_rpath,
+            install: false,
+        )
+        benchmark(
+            'meam_stress_bench',
+            meam_stress_bench,
             workdir: meson.source_root(),
             timeout: 0,
         )

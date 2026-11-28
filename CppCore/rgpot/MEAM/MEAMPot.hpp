@@ -20,6 +20,37 @@
 // clang-format on
 #include "rgpot/MEAM/MEAMModel.hpp"
 #include "rgpot/Potential.hpp"
+#include "rgpot/rgpot_api.h"
+
+extern "C" {
+
+/// File and species selection for rgpot_meam_energy_forces.
+/// A zeroed block is not a usable call: library is required, and periodic
+/// and stress are read as written (zero means off).
+struct rgpot_meam_config {
+  const char *library;
+  const char *parameters;
+  const char *const *elements;
+  int32_t nelements;
+  const int32_t *element_numbers;
+  int32_t periodic;
+  int32_t stress;
+};
+
+/// Energy, forces and optional stress of one MEAM configuration.
+/// Returns 0 on success and 1 on a bad argument or a rejected model.
+/// On failure the energy, stress and has_stress pointers are left as the
+/// caller set them. Positions are Angstrom, energy eV, forces eV/Angstrom
+/// and stress eV/Angstrom^3, row major.
+RGPOT_API int rgpot_meam_energy_forces(const rgpot_meam_config *cfg,
+                                       int32_t natoms,
+                                       const int32_t *atomic_numbers,
+                                       const double *positions,
+                                       const double *box, double *energy,
+                                       double *forces, double *stress,
+                                       int32_t *has_stress);
+
+}
 
 namespace rgpot {
 
@@ -72,6 +103,11 @@ public:
   /// Radial cutoff rc of the model, in Angstrom.
   [[nodiscard]] double cutoff() const noexcept { return m_model.rc(); }
 
+  /// The MEAMConfig this instance was built from. The model constructor
+  /// leaves the file names empty and records the flags and atomic numbers
+  /// it received.
+  [[nodiscard]] const MEAMConfig &config() const noexcept { return m_config; }
+
   [[nodiscard]] const MEAMModel &model() const noexcept { return m_model; }
 
   void forceImpl(const ForceInput &in, ForceOut *out) const override;
@@ -85,6 +121,7 @@ private:
   uint64_t m_paramsKey{0};
   /// Element index of each atomic number, -1 for one the model lacks.
   std::vector<int> m_element;
+  MEAMConfig m_config;
 };
 
 } // namespace rgpot

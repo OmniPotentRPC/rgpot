@@ -6539,7 +6539,7 @@ asked.
 | `EMT`      | `rgpot::EMTPot`                | none             |
 | `EAMCell`  | `rgpot::EAMPot`                | none             |
 | `EAMTable` | `rgpot::EAMTablePot`           | none             |
-| `MEAM`     | `rgpot::MEAMPot`               | none             |
+| `MEAM`     | `rgpot::MEAMPot`               | `rgpot.MEAMPot`  |
 
 `CuH2`, `EAMAl` and `FeHe` need a build with `-Dwith_fortran_pots=enabled`, and
 `EAMTable` needs `-Dwith_eam_table=true`.
@@ -7896,6 +7896,11 @@ It reports `PotType::MEAM` and reads the library and parameter files accepted by
 the LAMMPS `pair_style meam` implementation.
 The configuration names the files, selects and orders their element records, and
 optionally assigns an atomic number to each record.
+A host builds the same potential by the name `MEAM` (see
+[Potential names and options](https://rgpot.rgoswami.me/reference/potential_names.html)).
+Python calls it as `rgpot.MEAMPot`, and C calls `rgpot_meam_energy_forces`.
+The class defaults match `rgpot::MEAMConfig`.
+The name `MEAM` turns periodic boundaries and the stress on.
 
 #### Functional form, parameters and example
 
@@ -14398,11 +14403,13 @@ Windows DLL keeps its export mechanism and links the archive as it is.
 The build partial-links every member of
 `librgpot_core.a` into one object and makes every global of it local except the names in `scripts/abi_core_baseline.txt`, and those in `scripts/abi_core_rpc_baseline.txt`
 when rpc is on (`scripts/rust_core_public_object.py`).
-`librgpot` links that object, so it exports 125 `rgpot_*` symbols, or 132 with
-rpc: the 75 of the C++ side and the 50 (or 57) of the core.
+`librgpot` links that object, so it exports 126 `rgpot_*` symbols, or 133 with
+rpc: the 76 of the C++ side and the 50 (or 57) of the core.
 Two of the C++ side's are `rgpot_builtin_muller_brown_new` and
 `rgpot_muller_brown_config_default`, 22 are the
-`rgpot_md_session_*` entry points, and two more are `rgpot_lammpc_potential` and `rgpot_minimage_wrap`.
+`rgpot_md_session_*` entry points. `rgpot_lammpc_potential`,
+`rgpot_minimage_wrap` and `rgpot_meam_energy_forces` are among
+the rest.
 No other name of the archive is exported: not the Rust standard library, and not
 the C ABI of `eindir-core`, which a Rust consumer links through its own
 dependency.
@@ -16264,14 +16271,15 @@ OpenMMPot -0.3203213355 96.48533212331002 0.8 0.1
 Each class entry gives the constructor.
 The methods are in the shared-method entries further down, and each lists the
 classes that have it.
-Only the twenty classes `LJPot`, `LJClusterPot`, `MorsePot`, `MullerBrownPot`,
-`D2Pot`, `D2CpmdPot`, `SWPot`, `EDIPPot`, `LenoskyPot`, `TersoffPot`,
-`EAMAlPot`, `EAMTablePot`, `FeHePot`, `CuH2Pot`, `WaterHPot`, `D3Pot`, `D4Pot`,
-`ExprPot`, `SumPot` and `EMTPot` have `hvp` and `evaluate_batch`.
+Only the twenty-one classes `LJPot`, `LJClusterPot`, `MorsePot`,
+`MullerBrownPot`, `D2Pot`, `D2CpmdPot`, `SWPot`, `EDIPPot`, `LenoskyPot`,
+`TersoffPot`, `EAMAlPot`, `EAMTablePot`, `FeHePot`, `CuH2Pot`, `WaterHPot`,
+`D3Pot`, `D4Pot`, `ExprPot`, `SumPot`, `EMTPot` and `MEAMPot` have `hvp` and
+`evaluate_batch`.
 `StillingerWeberSi`, `TersoffSiC`, `IPIPot`, `LammpsPot`, `GromacsPot` and
 `OpenMMPot` do not have `evaluate_batch` or `hvp`.
 
-The twenty classes build their kernel in the constructor.
+The twenty-one classes build their kernel in the constructor.
 A constructor argument the kernel rejects raises there, not at the first call.
 They keep one kernel instance per calling thread, except for kernels that share
 one instance.
@@ -16403,6 +16411,35 @@ rgpot.EAMTablePot(file, format, periodic=True, stress=False, skin=1.0)
   spacing not above twice the cutoff, or an atomic number that is in no element
   line.
   A non-finite energy raises `rgpot.NumericalError`.
+
+#### `rgpot.MEAMPot`
+
+```python
+rgpot.MEAMPot(library, parameters="", elements=[], atomic_numbers=[], periodic=True, stress=False)
+```
+
+- Inputs :: `library` is a LAMMPS meam library file.
+  `parameters` is the parameter file, empty for none.
+  `elements` selects and orders the library entries; an empty list takes the
+  whole library in file order.
+  `atomic_numbers` gives one atomic number per entry; an empty list reads
+  each from the leading symbol of the name.
+  `periodic` counts every image inside the screening reach.
+  `stress` makes `evaluate` return the Cauchy stress.
+  The defaults are the class defaults.
+- Units :: energy eV, lengths Angstrom, forces eV/Angstrom, stress
+  eV/Angstrom^3.
+- Outputs :: the modified embedded-atom potential of
+  [Modified embedded-atom method](https://rgpot.rgoswami.me/reference/meam.html).
+  `config` returns `library`, `parameters`, `elements`, `atomic_numbers`,
+  `periodic` and `stress`.
+  The `cutoff` property is the radial cutoff rc.
+  The kernel sums every image itself, so `RgpotCalculator` does not tile a
+  short cell.
+- Errors :: `ValueError` for a file that cannot be opened or parsed, for an
+  element the library lacks, for `atomic_numbers` of the wrong length, and
+  for an atom whose number no element has.
+  A singular periodic cell raises `ValueError`.
 
 #### `rgpot.MullerBrownPot`
 
@@ -16851,7 +16888,7 @@ __call__(positions, atom_types, box)
   rgpot.EAMTablePot, rgpot.FeHePot, rgpot.CuH2Pot, rgpot.WaterHPot, rgpot.D3Pot,
   rgpot.D4Pot, rgpot.ExprPot, rgpot.SumPot, rgpot.StillingerWeberSi,
   rgpot.TersoffSiC, rgpot.IPIPot, rgpot.LammpsPot, rgpot.GromacsPot,
-  rgpot.OpenMMPot, rgpot.EMTPot
+  rgpot.OpenMMPot, rgpot.EMTPot, rgpot.MEAMPot
 - Inputs :: `positions` `(N, 3)`, `atom_types` (`N` integers) and `box`
   `(3, 3)`, as in the conventions.
 - Units :: positions and box in Angstrom; energy eV; forces eV/Angstrom;
@@ -16873,7 +16910,7 @@ caps()
   rgpot.EDIPPot, rgpot.LenoskyPot, rgpot.TersoffPot, rgpot.EAMAlPot,
   rgpot.EAMTablePot, rgpot.FeHePot, rgpot.CuH2Pot, rgpot.WaterHPot, rgpot.D3Pot,
   rgpot.D4Pot, rgpot.ExprPot, rgpot.SumPot, rgpot.StillingerWeberSi,
-  rgpot.TersoffSiC, rgpot.EMTPot
+  rgpot.TersoffSiC, rgpot.EMTPot, rgpot.MEAMPot
 - Inputs :: none.
 - Units :: none.
 - Outputs :: a dict with the keys `reentrancy` (`"shared"`,
@@ -16890,7 +16927,8 @@ config()
 ```
 
 - Applies to :: rgpot.LJPot, rgpot.LJClusterPot, rgpot.MorsePot,
-  rgpot.MullerBrownPot, rgpot.D2Pot, rgpot.D2CpmdPot, rgpot.D4Pot, rgpot.EMTPot
+  rgpot.MullerBrownPot, rgpot.D2Pot, rgpot.D2CpmdPot, rgpot.D4Pot,
+  rgpot.EMTPot, rgpot.MEAMPot
 - Inputs :: none.
 - Units :: as the constructor: eV for `u0` and `De`, 1/Angstrom for `a`,
   Angstrom for the lengths.
@@ -16902,6 +16940,8 @@ config()
   `functional`, `charge`, `atm`, `periodic`.
   `MullerBrownPot` gives `amplitude`, `a`, `b`, `c`, `x0` and `y0`.
   `EMTPot` gives `rasmussen`.
+  `MEAMPot` gives `library`, `parameters`, `elements`, `atomic_numbers`,
+  `periodic` and `stress`.
 - Errors :: none.
 
 #### `.evaluate`
@@ -16915,7 +16955,7 @@ evaluate(positions, atom_types, box)
   rgpot.EDIPPot, rgpot.LenoskyPot, rgpot.TersoffPot, rgpot.EAMAlPot,
   rgpot.EAMTablePot, rgpot.FeHePot, rgpot.CuH2Pot, rgpot.WaterHPot, rgpot.D3Pot,
   rgpot.D4Pot, rgpot.ExprPot, rgpot.SumPot, rgpot.StillingerWeberSi,
-  rgpot.TersoffSiC, rgpot.EMTPot
+  rgpot.TersoffSiC, rgpot.EMTPot, rgpot.MEAMPot
 - Inputs :: `positions`, `atom_types` and `box` as in the conventions.
 - Units :: energy eV; forces eV/Angstrom; variance eV^2; stress eV/Angstrom^3,
   the Cauchy stress (1/V) dE/dε.
@@ -16934,10 +16974,13 @@ evaluate(positions, atom_types, box)
 cutoff
 ```
 
-- Applies to :: rgpot.EAMTablePot
+- Applies to :: rgpot.EAMTablePot, rgpot.MEAMPot
 - Inputs :: none; a read-only property.
-- Units :: the length unit of the table, Angstrom for the tables of LAMMPS.
-- Outputs :: the radial cutoff of the table as a float.
+- Units :: Angstrom for `rgpot.MEAMPot`.
+  For `rgpot.EAMTablePot`, the length unit of the table, Angstrom for the
+  tables of LAMMPS.
+- Outputs :: the radial cutoff rc of the model, or the radial cutoff of the
+  table, as a float.
 - Errors :: none.
 
 #### `.evaluate_per_atom`
@@ -16993,7 +17036,7 @@ evaluate_batch(positions, atom_types, box, n_threads=0)
   rgpot.MullerBrownPot, rgpot.D2Pot, rgpot.D2CpmdPot, rgpot.SWPot,
   rgpot.EDIPPot, rgpot.LenoskyPot, rgpot.TersoffPot, rgpot.EAMAlPot,
   rgpot.EAMTablePot, rgpot.FeHePot, rgpot.CuH2Pot, rgpot.WaterHPot, rgpot.D3Pot,
-  rgpot.D4Pot, rgpot.ExprPot, rgpot.SumPot, rgpot.EMTPot
+  rgpot.D4Pot, rgpot.ExprPot, rgpot.SumPot, rgpot.EMTPot, rgpot.MEAMPot
 - Inputs :: three lists of equal length: `positions` arrays, `atom_types`
   sequences and `box` arrays, one entry per configuration, each as in the
   conventions.
@@ -17041,7 +17084,7 @@ hvp(positions, atom_types, box, direction, step=0.0, scheme='auto')
   rgpot.MullerBrownPot, rgpot.D2Pot, rgpot.D2CpmdPot, rgpot.SWPot,
   rgpot.EDIPPot, rgpot.LenoskyPot, rgpot.TersoffPot, rgpot.EAMAlPot,
   rgpot.EAMTablePot, rgpot.FeHePot, rgpot.CuH2Pot, rgpot.WaterHPot, rgpot.D3Pot,
-  rgpot.D4Pot, rgpot.ExprPot, rgpot.SumPot, rgpot.EMTPot
+  rgpot.D4Pot, rgpot.ExprPot, rgpot.SumPot, rgpot.EMTPot, rgpot.MEAMPot
 - Inputs :: `positions`, `atom_types` and `box` as in the conventions;
   `direction` is a float64 C-contiguous `(N, 3)` array.
   `step` is the length of the displacement along the unit direction; 0 means
@@ -17117,7 +17160,7 @@ hvp_resolved(positions, atom_types, box, direction, step=0.0, scheme='auto')
   rgpot.MullerBrownPot, rgpot.D2Pot, rgpot.D2CpmdPot, rgpot.SWPot,
   rgpot.EDIPPot, rgpot.LenoskyPot, rgpot.TersoffPot, rgpot.EAMAlPot,
   rgpot.EAMTablePot, rgpot.FeHePot, rgpot.CuH2Pot, rgpot.WaterHPot, rgpot.D3Pot,
-  rgpot.D4Pot, rgpot.ExprPot, rgpot.SumPot, rgpot.EMTPot
+  rgpot.D4Pot, rgpot.ExprPot, rgpot.SumPot, rgpot.EMTPot, rgpot.MEAMPot
 - Inputs :: those of `hvp`.
 - Units :: those of `hvp`.
 - Outputs :: a tuple `(product, scheme)`: the product of `hvp`, and the name of
@@ -17137,7 +17180,7 @@ hessian(positions, atom_types, box, scheme, step=0.0)
   rgpot.MullerBrownPot, rgpot.D2Pot, rgpot.D2CpmdPot, rgpot.SWPot,
   rgpot.EDIPPot, rgpot.LenoskyPot, rgpot.TersoffPot, rgpot.EAMAlPot,
   rgpot.EAMTablePot, rgpot.FeHePot, rgpot.CuH2Pot, rgpot.WaterHPot, rgpot.D3Pot,
-  rgpot.D4Pot, rgpot.ExprPot, rgpot.SumPot, rgpot.EMTPot
+  rgpot.D4Pot, rgpot.ExprPot, rgpot.SumPot, rgpot.EMTPot, rgpot.MEAMPot
 - Inputs :: `positions`, `atom_types` and `box` as in the conventions.
   `scheme` has no default: `"analytic"` uses the kernel's closed-form Hessian,
   available for `LJPot` and `MorsePot`; `"ad"` its dual-number Hessian,
@@ -17170,7 +17213,7 @@ hvp_centre(positions, atom_types, box)
   rgpot.MullerBrownPot, rgpot.D2Pot, rgpot.D2CpmdPot, rgpot.SWPot,
   rgpot.EDIPPot, rgpot.LenoskyPot, rgpot.TersoffPot, rgpot.EAMAlPot,
   rgpot.EAMTablePot, rgpot.FeHePot, rgpot.CuH2Pot, rgpot.WaterHPot, rgpot.D3Pot,
-  rgpot.D4Pot, rgpot.ExprPot, rgpot.SumPot, rgpot.EMTPot
+  rgpot.D4Pot, rgpot.ExprPot, rgpot.SumPot, rgpot.EMTPot, rgpot.MEAMPot
 - Inputs :: `positions`, `atom_types` and `box` as in the conventions.
 - Units :: energy eV; forces eV/Angstrom; variance eV^2.
 - Outputs :: a tuple `(energy, forces, variance)` at the geometry.
@@ -17192,7 +17235,7 @@ invalidate_hvp()
   rgpot.MullerBrownPot, rgpot.D2Pot, rgpot.D2CpmdPot, rgpot.SWPot,
   rgpot.EDIPPot, rgpot.LenoskyPot, rgpot.TersoffPot, rgpot.EAMAlPot,
   rgpot.EAMTablePot, rgpot.FeHePot, rgpot.CuH2Pot, rgpot.WaterHPot, rgpot.D3Pot,
-  rgpot.D4Pot, rgpot.ExprPot, rgpot.SumPot, rgpot.EMTPot
+  rgpot.D4Pot, rgpot.ExprPot, rgpot.SumPot, rgpot.EMTPot, rgpot.MEAMPot
 - Inputs :: none.
 - Units :: none.
 - Outputs :: `None`; the next `hvp` or `hvp_centre` call computes a new centre.
@@ -17209,7 +17252,7 @@ hvp_counts()
   rgpot.MullerBrownPot, rgpot.D2Pot, rgpot.D2CpmdPot, rgpot.SWPot,
   rgpot.EDIPPot, rgpot.LenoskyPot, rgpot.TersoffPot, rgpot.EAMAlPot,
   rgpot.EAMTablePot, rgpot.FeHePot, rgpot.CuH2Pot, rgpot.WaterHPot, rgpot.D3Pot,
-  rgpot.D4Pot, rgpot.ExprPot, rgpot.SumPot, rgpot.EMTPot
+  rgpot.D4Pot, rgpot.ExprPot, rgpot.SumPot, rgpot.EMTPot, rgpot.MEAMPot
 - Inputs :: none.
 - Units :: none; the values are counts.
 - Outputs :: a dict with `products` (products answered),
@@ -17228,7 +17271,7 @@ reset_hvp_counts()
   rgpot.MullerBrownPot, rgpot.D2Pot, rgpot.D2CpmdPot, rgpot.SWPot,
   rgpot.EDIPPot, rgpot.LenoskyPot, rgpot.TersoffPot, rgpot.EAMAlPot,
   rgpot.EAMTablePot, rgpot.FeHePot, rgpot.CuH2Pot, rgpot.WaterHPot, rgpot.D3Pot,
-  rgpot.D4Pot, rgpot.ExprPot, rgpot.SumPot, rgpot.EMTPot
+  rgpot.D4Pot, rgpot.ExprPot, rgpot.SumPot, rgpot.EMTPot, rgpot.MEAMPot
 - Inputs :: none.
 - Units :: none.
 - Outputs :: `None`; every `hvp_counts()` and `derivative_counts()` value
@@ -17246,7 +17289,7 @@ has_analytic_hvp()
   rgpot.MullerBrownPot, rgpot.D2Pot, rgpot.D2CpmdPot, rgpot.SWPot,
   rgpot.EDIPPot, rgpot.LenoskyPot, rgpot.TersoffPot, rgpot.EAMAlPot,
   rgpot.EAMTablePot, rgpot.FeHePot, rgpot.CuH2Pot, rgpot.WaterHPot, rgpot.D3Pot,
-  rgpot.D4Pot, rgpot.ExprPot, rgpot.SumPot, rgpot.EMTPot
+  rgpot.D4Pot, rgpot.ExprPot, rgpot.SumPot, rgpot.EMTPot, rgpot.MEAMPot
 - Inputs :: none.
 - Units :: none.
 - Outputs :: `True` when the kernel has its own Hessian-vector product, so
@@ -17266,7 +17309,7 @@ derivative_caps()
   rgpot.MullerBrownPot, rgpot.D2Pot, rgpot.D2CpmdPot, rgpot.SWPot,
   rgpot.EDIPPot, rgpot.LenoskyPot, rgpot.TersoffPot, rgpot.EAMAlPot,
   rgpot.EAMTablePot, rgpot.FeHePot, rgpot.CuH2Pot, rgpot.WaterHPot, rgpot.D3Pot,
-  rgpot.D4Pot, rgpot.ExprPot, rgpot.SumPot, rgpot.EMTPot
+  rgpot.D4Pot, rgpot.ExprPot, rgpot.SumPot, rgpot.EMTPot, rgpot.MEAMPot
 - Inputs :: none.
 - Units :: none; flags and counts of force calls.
 - Outputs :: a dict with the flags `hvp_analytic`, `hvp_ad`,
@@ -17289,7 +17332,7 @@ derivative_counts()
   rgpot.MullerBrownPot, rgpot.D2Pot, rgpot.D2CpmdPot, rgpot.SWPot,
   rgpot.EDIPPot, rgpot.LenoskyPot, rgpot.TersoffPot, rgpot.EAMAlPot,
   rgpot.EAMTablePot, rgpot.FeHePot, rgpot.CuH2Pot, rgpot.WaterHPot, rgpot.D3Pot,
-  rgpot.D4Pot, rgpot.ExprPot, rgpot.SumPot, rgpot.EMTPot
+  rgpot.D4Pot, rgpot.ExprPot, rgpot.SumPot, rgpot.EMTPot, rgpot.MEAMPot
 - Inputs :: none.
 - Units :: none; the values are counts.
 - Outputs :: a dict with `hvp_forward`, `hvp_central`,
@@ -20512,6 +20555,19 @@ MEAMPot(MEAMModel model, bool periodic, bool stress,
 - Outputs :: the radial cutoff rc of the model.
   Screening atoms reach further, to rc times the root of the largest ellipse
   bound.
+- Errors :: none.
+
+#### `rgpot::MEAMPot::config`
+
+```cpp
+[[nodiscard]] const MEAMConfig &config() const noexcept;
+```
+
+- Inputs :: none.
+- Units :: as in `rgpot::MEAMConfig`.
+- Outputs :: the `rgpot::MEAMConfig` the file constructor received.
+  The model constructor leaves `library`, `parameters` and `elements` empty
+  and records `periodic`, `stress` and `atomic_numbers`.
 - Errors :: none.
 
 #### `rgpot::MEAMPot::model`
@@ -38088,9 +38144,92 @@ the same files and options share a key, and a changed parameter changes it.
 
 The forces are the exact gradient of the energy, including the derivative of
 every screening factor with respect to the three distances of a triple.
-The kernel does not use the half-list or the staged interface of the
-domain-decomposed kernels, and there is no `pot_spec` name, Python binding or C
-ABI entry for it yet.
+The kernel evaluates the whole cell itself.
+It does not use the half-list or the staged interface of the
+domain-decomposed kernels.
+Hosts reach it by the name `MEAM`, the class `rgpot.MEAMPot` and
+`rgpot_meam_energy_forces`.
+
+### Hosts
+
+`engines/pot_spec.hpp` accepts the name `MEAM`.
+`library` is the LAMMPS meam library file and is required.
+`parameters` is the optional parameter file.
+`elements` is a comma-separated list of library entries, and an empty value
+takes the whole library in file order.
+`periodic` and `stress` are integers.
+A host that omits them builds the potential with both set, as `SuttonChen`
+and `EAMTable` do.
+Clearing `periodic` makes the atoms a cluster, and clearing `stress` leaves
+the stress unwritten.
+The cutoff the host reads is the screening reach,
+`MEAMModel::screening_radius()`, which is at least `MEAMPot::cutoff()`.
+LAMMPS still gathers the cell, because the kernel declares no locality.
+
+`rgpot.MEAMPot` takes the same files and lists.
+Its defaults are the class defaults: periodic boundaries, and no stress.
+`RgpotCalculator` does not tile a short cell for it, because the kernel sums
+every image itself.
+
+`meam_stress_bench` (`meson test --benchmark meam_stress_bench`) times one
+kept `MEAMPot` with the stress off and with it on.
+The geometry is a `.ref` file from `CppCore/tests/data/meam/`.
+Pin the process, as with `taskset -c 0`.
+
+### C entry points
+
+`rgpot_meam_energy_forces` builds a fresh potential for the call.
+The block is not the class default when it is zeroed: `library` is required,
+and a zero `periodic` or `stress` means off.
+A caller who wants the class default sets `periodic` and leaves `stress`
+clear.
+
+#### `rgpot_meam_config`
+
+- Inputs :: `library` (required path), `parameters` (optional path; a null
+  pointer is an empty file name), `elements` and `nelements` (library entry
+  names; `nelements` zero takes the whole library), `element_numbers` (one
+  atomic number per entry, used instead of `elements`), `periodic` and
+  `stress`.
+  Field order is part of the ABI.
+  `elements` and `element_numbers` together are refused, and so is a null
+  name in `elements`.
+- Units :: none in the block.
+  The files are eV and Angstrom.
+- Outputs :: the parameter block of `rgpot_meam_energy_forces`.
+- Errors :: none.
+  The call that reads the block reports a bad value.
+
+#### `rgpot_meam_energy_forces`
+
+```c
+int rgpot_meam_energy_forces(const rgpot_meam_config *cfg,
+                             int32_t natoms,
+                             const int32_t *atomic_numbers,
+                             const double *positions, const double *box,
+                             double *energy, double *forces, double *stress,
+                             int32_t *has_stress);
+```
+
+- Inputs :: `cfg`, `natoms`, atomic numbers, positions (3 `natoms` doubles),
+  `box` (nine doubles, one cell vector per row), and the energy, force,
+  stress and `has_stress` pointers.
+  `stress` and `has_stress` may be null when `stress` in the block is clear.
+  `box` may be null when `natoms` is zero or both `periodic` and `stress` are
+  clear.
+- Units :: positions and `box` in Angstrom.
+  Energy in eV, forces in eV/Angstrom, stress in eV/Angstrom^3.
+- Outputs :: one energy, 3 `natoms` forces, and when the stress pointer is
+  not null the nine row-major components.
+  `has_stress` is set when its pointer is not null.
+  Returns 0 on success.
+- Errors :: returns 1 when `cfg` or `library` is null or empty, `natoms` is
+  negative, `energy` is null, `natoms` is positive and an input or the force
+  pointer is null, the species block is inconsistent, `stress` is set and the
+  stress pointer is null, a periodic or stress call with atoms has a null
+  box, or the model or the geometry is rejected.
+  A rejected call leaves the energy, the stress buffer and `has_stress` as
+  the caller set them.
 
 ### Validation
 
@@ -38285,6 +38424,7 @@ Options come as `key value` pairs separated by spaces.
 | `LJ`         | `u0`, `psi`, `cutoff`, `switch_width`                                    | yes    |
 | `Morse`      | `de`, `a`, `re`, `cutoff`, `switch_width`                                | yes    |
 | `SuttonChen` | `preset` (`platinum` or `gold`), `epsilon`, `c`, `a`, `n`, `m`, `cutoff` | yes    |
+| `MEAM`       | `library`, `parameters`, `elements`, `periodic`, `stress`                | yes    |
 | `EAMTable`   | `file`, `format` (`funcfl`, `setfl` or `fs`), `skin`                     | yes    |
 | `SWSi1985`   | none                                                                     | yes    |
 | `TersoffSi`  | none                                                                     | yes    |
@@ -38306,7 +38446,16 @@ Without `format`, the suffix decides: `.eam.alloy` or `.setfl` is `setfl`,
 `.eam.fs` is `fs`, and `.eam` is `funcfl`.
 `skin` is the Verlet skin of its own pair list in Angstrom, 1 by default (see
 `eam_table`); it changes how often the list is rebuilt, not the result.
-`SuttonChen` and `EAMTable` are built periodic and with the stress on.
+`SuttonChen`, `EAMTable` and `MEAM` are built periodic and with the stress on.
+`MEAM` needs `library`, a LAMMPS meam library file.
+`parameters` is the optional parameter file.
+`elements` is a comma-separated list of library entries; empty takes the
+whole library in file order.
+Clearing `periodic` makes a cluster and clearing `stress` leaves the stress
+unwritten.
+The cutoff a host reads from `MEAM` is the screening reach, which is at
+least the radial cutoff.
+See `meam`.
 
 `cutoff` defaults to the host's cutoff: the `pair_style` cutoff in LAMMPS.
 PLUMED and `rgpot-eval` have none, so there the potential's own default is used
@@ -38346,6 +38495,15 @@ towncrier marker.
 
 `LenoskyPot` writes the Cauchy stress of the periodic Lenosky silicon
 potential, in eV/Angstrom^3.
+
+Hosts can build the modified embedded-atom potential by the name MEAM,
+from Python as rgpot.MEAMPot, and from C as rgpot_meam_energy_forces.
+The class defaults are unchanged.
+The name MEAM builds it periodic and with the stress on, as SuttonChen
+and EAMTable do.
+A shared librgpot built with with_rust_core exports 126 rgpot_*
+symbols, or 133 with rpc. The same link without this potential
+exports 125, or 132 with rpc.
 
 ---
 

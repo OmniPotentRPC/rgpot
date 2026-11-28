@@ -1289,6 +1289,20 @@ MEAMPot(MEAMModel model, bool periodic, bool stress,
   bound.
 - Errors :: none.
 
+*** =rgpot::MEAMPot::config=
+
+#+attr_rgpot: signature
+#+begin_src cpp
+[[nodiscard]] const MEAMConfig &config() const noexcept;
+#+end_src
+
+- Inputs :: none.
+- Units :: as in =rgpot::MEAMConfig=.
+- Outputs :: the =rgpot::MEAMConfig= the file constructor received.
+  The model constructor leaves =library=, =parameters= and =elements= empty
+  and records =periodic=, =stress= and =atomic_numbers=.
+- Errors :: none.
+
 *** =rgpot::MEAMPot::model=
 
 #+attr_rgpot: signature

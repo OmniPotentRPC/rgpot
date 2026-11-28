@@ -542,8 +542,11 @@ TEST_CASE("MEAM reader", "[meam][reader]") {
     REQUIRE_THROWS_AS(rgpot::read_meam_parameters(rho0, p), std::invalid_argument);
   }
   SECTION("a missing file is an error") {
-    REQUIRE_THROWS_AS(rgpot::load_meam_model(kData + "absent.meam", "", {}),
-                      std::invalid_argument);
+    // An empty stream would say the library holds no element. The
+    // open check has to name the file instead, or this fails.
+    REQUIRE_THROWS_WITH(rgpot::load_meam_model(kData + "absent.meam", "", {}),
+                        Catch::Matchers::ContainsSubstring(
+                            "cannot open library file"));
   }
   SECTION("atomic numbers come from the leading symbol") {
     REQUIRE(rgpot::meam_atomic_number("Fe") == 26);
@@ -580,4 +583,151 @@ TEST_CASE("MEAMPot rejects bad input and keys its parameters", "[meam]") {
   REQUIRE(none.energy == 0.0);
   REQUIRE_THROWS_AS(eval(ni, pos, bad_z, box), std::invalid_argument);
   REQUIRE_THROWS_AS(make_pot("library.meam", "", {"Ni", "Ni", "Xx"}), std::invalid_argument);
+  REQUIRE(ni.config().library == kData + "library.meam");
+  REQUIRE(ni.config().parameters == kData + "Ni.meam");
+  REQUIRE(ni.config().elements == std::vector<std::string>{"Ni"});
+  REQUIRE(ni.config().periodic);
+  REQUIRE(ni.config().stress);
+  const rgpot::MEAMPot plain =
+      make_pot("library.meam", "Ni.meam", {"Ni"}, true, false);
+  REQUIRE(plain.config().periodic);
+  REQUIRE_FALSE(plain.config().stress);
+
+  double forces[6] = {7, 7, 7, 7, 7, 7};
+  rgpot::ForceOut kept{};
+  kept.F = forces;
+  kept.energy = 4.0;
+  kept.variance = 5.0;
+  kept.has_stress = 9;
+  std::fill(kept.stress, kept.stress + 9, 3.0);
+  const double pos_s[6] = {0, 0, 0, 1.7, 0, 0};
+  const int z_s[2] = {28, 28};
+  const double singular[9] = {};
+  REQUIRE_THROWS_WITH(
+      ni.forceImpl(rgpot::ForceInput{2, pos_s, z_s, singular}, &kept),
+      Catch::Matchers::ContainsSubstring("periodic cell is singular"));
+  REQUIRE(kept.energy == 4.0);
+  REQUIRE(kept.has_stress == 9);
+  for (double s : kept.stress) {
+    REQUIRE(s == 3.0);
+  }
+  for (double f : forces) {
+    REQUIRE(f == 7.0);
+  }
+  REQUIRE_THROWS_WITH(
+      ni.forceImpl(rgpot::ForceInput{2, nullptr, z_s, box}, &kept),
+      Catch::Matchers::ContainsSubstring("null input buffer"));
+  REQUIRE(kept.energy == 4.0);
+  REQUIRE(kept.variance == 5.0);
+  REQUIRE(kept.has_stress == 9);
+  for (double s : kept.stress) {
+    REQUIRE(s == 3.0);
+  }
+  for (double f : forces) {
+    REQUIRE(f == 7.0);
+  }
+  const int missing_z[2] = {28, 79};
+  REQUIRE_THROWS_WITH(
+      ni.forceImpl(rgpot::ForceInput{2, pos_s, missing_z, box}, &kept),
+      Catch::Matchers::ContainsSubstring("is not in the library"));
+  REQUIRE(kept.energy == 4.0);
+  REQUIRE(kept.variance == 5.0);
+  REQUIRE(kept.has_stress == 9);
+  for (double s : kept.stress) {
+    REQUIRE(s == 3.0);
+  }
+  for (double f : forces) {
+    REQUIRE(f == 7.0);
+  }
+  const double thin[9] = {0.01, 0, 0, 0, 0.01, 0, 0, 0, 0.01};
+  REQUIRE_THROWS_WITH(
+      ni.forceImpl(rgpot::ForceInput{2, pos_s, z_s, thin}, &kept),
+      Catch::Matchers::ContainsSubstring("image count is too large"));
+  REQUIRE(kept.energy == 4.0);
+  REQUIRE(kept.variance == 5.0);
+  REQUIRE(kept.has_stress == 9);
+  for (double s : kept.stress) {
+    REQUIRE(s == 3.0);
+  }
+  for (double f : forces) {
+    REQUIRE(f == 7.0);
+  }
+}
+
+TEST_CASE("the MEAM C entry matches MEAMPot", "[meam]") {
+  REQUIRE(rgpot_meam_energy_forces(nullptr, 0, nullptr, nullptr, nullptr, nullptr, nullptr,
+                                   nullptr, nullptr) == 1);
+  const LammpsRef ref = load_ref("ni_cubic");
+  const std::string library = kData + "library.meam";
+  const std::string parameters = kData + "Ni.meam";
+  const rgpot::MEAMPot pot = make_pot("library.meam", "Ni.meam", {"Ni"});
+  const Eval cpp = eval(pot, ref.pos, ref.z, ref.box);
+  std::vector<int32_t> z(ref.z.begin(), ref.z.end());
+  const char *elements[] = {"Ni"};
+  rgpot_meam_config cfg{};
+  cfg.library = library.c_str();
+  cfg.parameters = parameters.c_str();
+  cfg.elements = elements;
+  cfg.nelements = 1;
+  cfg.periodic = 1;
+  cfg.stress = 1;
+  double energy = 4.0;
+  std::vector<double> forces(ref.forces.size(), 7.0);
+  double stress[9];
+  std::fill(stress, stress + 9, 3.0);
+  int32_t has = 9;
+  const int status = rgpot_meam_energy_forces(
+      &cfg, static_cast<int32_t>(ref.z.size()), z.data(), ref.pos.data(), ref.box, &energy,
+      forces.data(), stress, &has);
+  REQUIRE(status == 0);
+  REQUIRE(energy == cpp.energy);
+  REQUIRE(has == cpp.has_stress);
+  REQUIRE(has == 1);
+  for (std::size_t i = 0; i < forces.size(); ++i) {
+    REQUIRE(forces[i] == cpp.forces[i]);
+  }
+  for (int i = 0; i < 9; ++i) {
+    REQUIRE(stress[i] == cpp.stress[i]);
+  }
+
+  double kept = 5.0;
+  std::vector<int32_t> bad = z;
+  bad[0] = 79;
+  REQUIRE(rgpot_meam_energy_forces(&cfg, static_cast<int32_t>(bad.size()), bad.data(),
+                                   ref.pos.data(), ref.box, &kept, forces.data(), stress,
+                                   &has) == 1);
+  REQUIRE(kept == 5.0);
+
+  const double singular[9] = {};
+  double singular_energy = 4.0;
+  std::vector<double> singular_forces(ref.forces.size(), 7.0);
+  double singular_stress[9];
+  std::fill(singular_stress, singular_stress + 9, 3.0);
+  int32_t singular_has = 9;
+  REQUIRE(rgpot_meam_energy_forces(&cfg, static_cast<int32_t>(ref.z.size()), z.data(),
+                                   ref.pos.data(), singular, &singular_energy,
+                                   singular_forces.data(), singular_stress,
+                                   &singular_has) == 1);
+  REQUIRE(singular_energy == 4.0);
+  REQUIRE(singular_has == 9);
+  for (double f : singular_forces) {
+    REQUIRE(f == 7.0);
+  }
+  for (double s : singular_stress) {
+    REQUIRE(s == 3.0);
+  }
+
+  cfg.stress = 0;
+  const rgpot::MEAMPot quiet = make_pot("library.meam", "Ni.meam", {"Ni"}, true, false);
+  const Eval off = eval(quiet, ref.pos, ref.z, ref.box);
+  std::fill(stress, stress + 9, 3.0);
+  has = 9;
+  REQUIRE(rgpot_meam_energy_forces(&cfg, static_cast<int32_t>(ref.z.size()), z.data(),
+                                   ref.pos.data(), ref.box, &energy, forces.data(), stress,
+                                   &has) == 0);
+  REQUIRE(energy == off.energy);
+  REQUIRE(has == 0);
+  for (int i = 0; i < 9; ++i) {
+    REQUIRE(stress[i] == 0.0);
+  }
 }

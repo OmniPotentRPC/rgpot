@@ -520,14 +520,15 @@ OpenMMPot -0.3203213355 96.48533212331002 0.8 0.1
 Each class entry gives the constructor.
 The methods are in the shared-method entries further down, and each lists the
 classes that have it.
-Only the twenty classes =LJPot=, =LJClusterPot=, =MorsePot=, =MullerBrownPot=,
-=D2Pot=, =D2CpmdPot=, =SWPot=, =EDIPPot=, =LenoskyPot=, =TersoffPot=,
-=EAMAlPot=, =EAMTablePot=, =FeHePot=, =CuH2Pot=, =WaterHPot=, =D3Pot=, =D4Pot=,
-=ExprPot=, =SumPot= and =EMTPot= have =hvp= and =evaluate_batch=.
+Only the twenty-one classes =LJPot=, =LJClusterPot=, =MorsePot=,
+=MullerBrownPot=, =D2Pot=, =D2CpmdPot=, =SWPot=, =EDIPPot=, =LenoskyPot=,
+=TersoffPot=, =EAMAlPot=, =EAMTablePot=, =FeHePot=, =CuH2Pot=, =WaterHPot=,
+=D3Pot=, =D4Pot=, =ExprPot=, =SumPot=, =EMTPot= and =MEAMPot= have =hvp= and
+=evaluate_batch=.
 =StillingerWeberSi=, =TersoffSiC=, =IPIPot=, =LammpsPot=, =GromacsPot= and
 =OpenMMPot= do not have =evaluate_batch= or =hvp=.
 
-The twenty classes build their kernel in the constructor.
+The twenty-one classes build their kernel in the constructor.
 A constructor argument the kernel rejects raises there, not at the first call.
 They keep one kernel instance per calling thread, except for kernels that share
 one instance.
@@ -665,6 +666,36 @@ rgpot.EAMTablePot(file, format, periodic=True, stress=False, skin=1.0)
   spacing not above twice the cutoff, or an atomic number that is in no element
   line.
   A non-finite energy raises =rgpot.NumericalError=.
+
+*** =rgpot.MEAMPot=
+
+#+attr_rgpot: signature
+#+begin_src python
+rgpot.MEAMPot(library, parameters="", elements=[], atomic_numbers=[], periodic=True, stress=False)
+#+end_src
+
+- Inputs :: =library= is a LAMMPS meam library file.
+  =parameters= is the parameter file, empty for none.
+  =elements= selects and orders the library entries; an empty list takes the
+  whole library in file order.
+  =atomic_numbers= gives one atomic number per entry; an empty list reads
+  each from the leading symbol of the name.
+  =periodic= counts every image inside the screening reach.
+  =stress= makes =evaluate= return the Cauchy stress.
+  The defaults are the class defaults.
+- Units :: energy eV, lengths Angstrom, forces eV/Angstrom, stress
+  eV/Angstrom^3.
+- Outputs :: the modified embedded-atom potential of
+  [[file:meam.org][Modified embedded-atom method]].
+  =config= returns =library=, =parameters=, =elements=, =atomic_numbers=,
+  =periodic= and =stress=.
+  The =cutoff= property is the radial cutoff rc.
+  The kernel sums every image itself, so =RgpotCalculator= does not tile a
+  short cell.
+- Errors :: =ValueError= for a file that cannot be opened or parsed, for an
+  element the library lacks, for =atomic_numbers= of the wrong length, and
+  for an atom whose number no element has.
+  A singular periodic cell raises =ValueError=.
 
 *** =rgpot.MullerBrownPot=
 
@@ -1135,7 +1166,7 @@ __call__(positions, atom_types, box)
   rgpot.EAMTablePot, rgpot.FeHePot, rgpot.CuH2Pot, rgpot.WaterHPot, rgpot.D3Pot,
   rgpot.D4Pot, rgpot.ExprPot, rgpot.SumPot, rgpot.StillingerWeberSi,
   rgpot.TersoffSiC, rgpot.IPIPot, rgpot.LammpsPot, rgpot.GromacsPot,
-  rgpot.OpenMMPot, rgpot.EMTPot
+  rgpot.OpenMMPot, rgpot.EMTPot, rgpot.MEAMPot
 - Inputs :: =positions= =(N, 3)=, =atom_types= (=N= integers) and =box=
   =(3, 3)=, as in the conventions.
 - Units :: positions and box in Angstrom; energy eV; forces eV/Angstrom;
@@ -1158,7 +1189,7 @@ caps()
   rgpot.EDIPPot, rgpot.LenoskyPot, rgpot.TersoffPot, rgpot.EAMAlPot,
   rgpot.EAMTablePot, rgpot.FeHePot, rgpot.CuH2Pot, rgpot.WaterHPot, rgpot.D3Pot,
   rgpot.D4Pot, rgpot.ExprPot, rgpot.SumPot, rgpot.StillingerWeberSi,
-  rgpot.TersoffSiC, rgpot.EMTPot
+  rgpot.TersoffSiC, rgpot.EMTPot, rgpot.MEAMPot
 - Inputs :: none.
 - Units :: none.
 - Outputs :: a dict with the keys =reentrancy= (="shared"=,
@@ -1176,7 +1207,8 @@ config()
 #+end_src
 
 - Applies to :: rgpot.LJPot, rgpot.LJClusterPot, rgpot.MorsePot,
-  rgpot.MullerBrownPot, rgpot.D2Pot, rgpot.D2CpmdPot, rgpot.D4Pot, rgpot.EMTPot
+  rgpot.MullerBrownPot, rgpot.D2Pot, rgpot.D2CpmdPot, rgpot.D4Pot,
+  rgpot.EMTPot, rgpot.MEAMPot
 - Inputs :: none.
 - Units :: as the constructor: eV for =u0= and =De=, 1/Angstrom for =a=,
   Angstrom for the lengths.
@@ -1188,6 +1220,8 @@ config()
   =functional=, =charge=, =atm=, =periodic=.
   =MullerBrownPot= gives =amplitude=, =a=, =b=, =c=, =x0= and =y0=.
   =EMTPot= gives =rasmussen=.
+  =MEAMPot= gives =library=, =parameters=, =elements=, =atomic_numbers=,
+  =periodic= and =stress=.
 - Errors :: none.
 
 *** =.evaluate=
@@ -1202,7 +1236,7 @@ evaluate(positions, atom_types, box)
   rgpot.EDIPPot, rgpot.LenoskyPot, rgpot.TersoffPot, rgpot.EAMAlPot,
   rgpot.EAMTablePot, rgpot.FeHePot, rgpot.CuH2Pot, rgpot.WaterHPot, rgpot.D3Pot,
   rgpot.D4Pot, rgpot.ExprPot, rgpot.SumPot, rgpot.StillingerWeberSi,
-  rgpot.TersoffSiC, rgpot.EMTPot
+  rgpot.TersoffSiC, rgpot.EMTPot, rgpot.MEAMPot
 - Inputs :: =positions=, =atom_types= and =box= as in the conventions.
 - Units :: energy eV; forces eV/Angstrom; variance eV^2; stress eV/Angstrom^3,
   the Cauchy stress (1/V) dE/dε.
@@ -1222,10 +1256,13 @@ evaluate(positions, atom_types, box)
 cutoff
 #+end_src
 
-- Applies to :: rgpot.EAMTablePot
+- Applies to :: rgpot.EAMTablePot, rgpot.MEAMPot
 - Inputs :: none; a read-only property.
-- Units :: the length unit of the table, Angstrom for the tables of LAMMPS.
-- Outputs :: the radial cutoff of the table as a float.
+- Units :: Angstrom for =rgpot.MEAMPot=.
+  For =rgpot.EAMTablePot=, the length unit of the table, Angstrom for the
+  tables of LAMMPS.
+- Outputs :: the radial cutoff rc of the model, or the radial cutoff of the
+  table, as a float.
 - Errors :: none.
 
 *** =.evaluate_per_atom=
@@ -1285,7 +1322,7 @@ evaluate_batch(positions, atom_types, box, n_threads=0)
   rgpot.MullerBrownPot, rgpot.D2Pot, rgpot.D2CpmdPot, rgpot.SWPot,
   rgpot.EDIPPot, rgpot.LenoskyPot, rgpot.TersoffPot, rgpot.EAMAlPot,
   rgpot.EAMTablePot, rgpot.FeHePot, rgpot.CuH2Pot, rgpot.WaterHPot, rgpot.D3Pot,
-  rgpot.D4Pot, rgpot.ExprPot, rgpot.SumPot, rgpot.EMTPot
+  rgpot.D4Pot, rgpot.ExprPot, rgpot.SumPot, rgpot.EMTPot, rgpot.MEAMPot
 - Inputs :: three lists of equal length: =positions= arrays, =atom_types=
   sequences and =box= arrays, one entry per configuration, each as in the
   conventions.
@@ -1336,7 +1373,7 @@ hvp(positions, atom_types, box, direction, step=0.0, scheme='auto')
   rgpot.MullerBrownPot, rgpot.D2Pot, rgpot.D2CpmdPot, rgpot.SWPot,
   rgpot.EDIPPot, rgpot.LenoskyPot, rgpot.TersoffPot, rgpot.EAMAlPot,
   rgpot.EAMTablePot, rgpot.FeHePot, rgpot.CuH2Pot, rgpot.WaterHPot, rgpot.D3Pot,
-  rgpot.D4Pot, rgpot.ExprPot, rgpot.SumPot, rgpot.EMTPot
+  rgpot.D4Pot, rgpot.ExprPot, rgpot.SumPot, rgpot.EMTPot, rgpot.MEAMPot
 - Inputs :: =positions=, =atom_types= and =box= as in the conventions;
   =direction= is a float64 C-contiguous =(N, 3)= array.
   =step= is the length of the displacement along the unit direction; 0 means
@@ -1415,7 +1452,7 @@ hvp_resolved(positions, atom_types, box, direction, step=0.0, scheme='auto')
   rgpot.MullerBrownPot, rgpot.D2Pot, rgpot.D2CpmdPot, rgpot.SWPot,
   rgpot.EDIPPot, rgpot.LenoskyPot, rgpot.TersoffPot, rgpot.EAMAlPot,
   rgpot.EAMTablePot, rgpot.FeHePot, rgpot.CuH2Pot, rgpot.WaterHPot, rgpot.D3Pot,
-  rgpot.D4Pot, rgpot.ExprPot, rgpot.SumPot, rgpot.EMTPot
+  rgpot.D4Pot, rgpot.ExprPot, rgpot.SumPot, rgpot.EMTPot, rgpot.MEAMPot
 - Inputs :: those of =hvp=.
 - Units :: those of =hvp=.
 - Outputs :: a tuple =(product, scheme)=: the product of =hvp=, and the name of
@@ -1436,7 +1473,7 @@ hessian(positions, atom_types, box, scheme, step=0.0)
   rgpot.MullerBrownPot, rgpot.D2Pot, rgpot.D2CpmdPot, rgpot.SWPot,
   rgpot.EDIPPot, rgpot.LenoskyPot, rgpot.TersoffPot, rgpot.EAMAlPot,
   rgpot.EAMTablePot, rgpot.FeHePot, rgpot.CuH2Pot, rgpot.WaterHPot, rgpot.D3Pot,
-  rgpot.D4Pot, rgpot.ExprPot, rgpot.SumPot, rgpot.EMTPot
+  rgpot.D4Pot, rgpot.ExprPot, rgpot.SumPot, rgpot.EMTPot, rgpot.MEAMPot
 - Inputs :: =positions=, =atom_types= and =box= as in the conventions.
   =scheme= has no default: ="analytic"= uses the kernel's closed-form Hessian,
   available for =LJPot= and =MorsePot=; ="ad"= its dual-number Hessian,
@@ -1470,7 +1507,7 @@ hvp_centre(positions, atom_types, box)
   rgpot.MullerBrownPot, rgpot.D2Pot, rgpot.D2CpmdPot, rgpot.SWPot,
   rgpot.EDIPPot, rgpot.LenoskyPot, rgpot.TersoffPot, rgpot.EAMAlPot,
   rgpot.EAMTablePot, rgpot.FeHePot, rgpot.CuH2Pot, rgpot.WaterHPot, rgpot.D3Pot,
-  rgpot.D4Pot, rgpot.ExprPot, rgpot.SumPot, rgpot.EMTPot
+  rgpot.D4Pot, rgpot.ExprPot, rgpot.SumPot, rgpot.EMTPot, rgpot.MEAMPot
 - Inputs :: =positions=, =atom_types= and =box= as in the conventions.
 - Units :: energy eV; forces eV/Angstrom; variance eV^2.
 - Outputs :: a tuple =(energy, forces, variance)= at the geometry.
@@ -1493,7 +1530,7 @@ invalidate_hvp()
   rgpot.MullerBrownPot, rgpot.D2Pot, rgpot.D2CpmdPot, rgpot.SWPot,
   rgpot.EDIPPot, rgpot.LenoskyPot, rgpot.TersoffPot, rgpot.EAMAlPot,
   rgpot.EAMTablePot, rgpot.FeHePot, rgpot.CuH2Pot, rgpot.WaterHPot, rgpot.D3Pot,
-  rgpot.D4Pot, rgpot.ExprPot, rgpot.SumPot, rgpot.EMTPot
+  rgpot.D4Pot, rgpot.ExprPot, rgpot.SumPot, rgpot.EMTPot, rgpot.MEAMPot
 - Inputs :: none.
 - Units :: none.
 - Outputs :: =None=; the next =hvp= or =hvp_centre= call computes a new centre.
@@ -1511,7 +1548,7 @@ hvp_counts()
   rgpot.MullerBrownPot, rgpot.D2Pot, rgpot.D2CpmdPot, rgpot.SWPot,
   rgpot.EDIPPot, rgpot.LenoskyPot, rgpot.TersoffPot, rgpot.EAMAlPot,
   rgpot.EAMTablePot, rgpot.FeHePot, rgpot.CuH2Pot, rgpot.WaterHPot, rgpot.D3Pot,
-  rgpot.D4Pot, rgpot.ExprPot, rgpot.SumPot, rgpot.EMTPot
+  rgpot.D4Pot, rgpot.ExprPot, rgpot.SumPot, rgpot.EMTPot, rgpot.MEAMPot
 - Inputs :: none.
 - Units :: none; the values are counts.
 - Outputs :: a dict with =products= (products answered),
@@ -1531,7 +1568,7 @@ reset_hvp_counts()
   rgpot.MullerBrownPot, rgpot.D2Pot, rgpot.D2CpmdPot, rgpot.SWPot,
   rgpot.EDIPPot, rgpot.LenoskyPot, rgpot.TersoffPot, rgpot.EAMAlPot,
   rgpot.EAMTablePot, rgpot.FeHePot, rgpot.CuH2Pot, rgpot.WaterHPot, rgpot.D3Pot,
-  rgpot.D4Pot, rgpot.ExprPot, rgpot.SumPot, rgpot.EMTPot
+  rgpot.D4Pot, rgpot.ExprPot, rgpot.SumPot, rgpot.EMTPot, rgpot.MEAMPot
 - Inputs :: none.
 - Units :: none.
 - Outputs :: =None=; every =hvp_counts()= and =derivative_counts()= value
@@ -1550,7 +1587,7 @@ has_analytic_hvp()
   rgpot.MullerBrownPot, rgpot.D2Pot, rgpot.D2CpmdPot, rgpot.SWPot,
   rgpot.EDIPPot, rgpot.LenoskyPot, rgpot.TersoffPot, rgpot.EAMAlPot,
   rgpot.EAMTablePot, rgpot.FeHePot, rgpot.CuH2Pot, rgpot.WaterHPot, rgpot.D3Pot,
-  rgpot.D4Pot, rgpot.ExprPot, rgpot.SumPot, rgpot.EMTPot
+  rgpot.D4Pot, rgpot.ExprPot, rgpot.SumPot, rgpot.EMTPot, rgpot.MEAMPot
 - Inputs :: none.
 - Units :: none.
 - Outputs :: =True= when the kernel has its own Hessian-vector product, so
@@ -1571,7 +1608,7 @@ derivative_caps()
   rgpot.MullerBrownPot, rgpot.D2Pot, rgpot.D2CpmdPot, rgpot.SWPot,
   rgpot.EDIPPot, rgpot.LenoskyPot, rgpot.TersoffPot, rgpot.EAMAlPot,
   rgpot.EAMTablePot, rgpot.FeHePot, rgpot.CuH2Pot, rgpot.WaterHPot, rgpot.D3Pot,
-  rgpot.D4Pot, rgpot.ExprPot, rgpot.SumPot, rgpot.EMTPot
+  rgpot.D4Pot, rgpot.ExprPot, rgpot.SumPot, rgpot.EMTPot, rgpot.MEAMPot
 - Inputs :: none.
 - Units :: none; flags and counts of force calls.
 - Outputs :: a dict with the flags =hvp_analytic=, =hvp_ad=,
@@ -1595,7 +1632,7 @@ derivative_counts()
   rgpot.MullerBrownPot, rgpot.D2Pot, rgpot.D2CpmdPot, rgpot.SWPot,
   rgpot.EDIPPot, rgpot.LenoskyPot, rgpot.TersoffPot, rgpot.EAMAlPot,
   rgpot.EAMTablePot, rgpot.FeHePot, rgpot.CuH2Pot, rgpot.WaterHPot, rgpot.D3Pot,
-  rgpot.D4Pot, rgpot.ExprPot, rgpot.SumPot, rgpot.EMTPot
+  rgpot.D4Pot, rgpot.ExprPot, rgpot.SumPot, rgpot.EMTPot, rgpot.MEAMPot
 - Inputs :: none.
 - Units :: none; the values are counts.
 - Outputs :: a dict with =hvp_forward=, =hvp_central=,

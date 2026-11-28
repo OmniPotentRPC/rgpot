@@ -126,9 +126,93 @@ the same files and options share a key, and a changed parameter changes it.
 
 The forces are the exact gradient of the energy, including the derivative of
 every screening factor with respect to the three distances of a triple.
-The kernel does not use the half-list or the staged interface of the
-domain-decomposed kernels, and there is no =pot_spec= name, Python binding or C
-ABI entry for it yet.
+The kernel evaluates the whole cell itself.
+It does not use the half-list or the staged interface of the
+domain-decomposed kernels.
+Hosts reach it by the name =MEAM=, the class =rgpot.MEAMPot= and
+=rgpot_meam_energy_forces=.
+
+** Hosts
+
+=engines/pot_spec.hpp= accepts the name =MEAM=.
+=library= is the LAMMPS meam library file and is required.
+=parameters= is the optional parameter file.
+=elements= is a comma-separated list of library entries, and an empty value
+takes the whole library in file order.
+=periodic= and =stress= are integers.
+A host that omits them builds the potential with both set, as =SuttonChen=
+and =EAMTable= do.
+Clearing =periodic= makes the atoms a cluster, and clearing =stress= leaves
+the stress unwritten.
+The cutoff the host reads is the screening reach,
+=MEAMModel::screening_radius()=, which is at least =MEAMPot::cutoff()=.
+LAMMPS still gathers the cell, because the kernel declares no locality.
+
+=rgpot.MEAMPot= takes the same files and lists.
+Its defaults are the class defaults: periodic boundaries, and no stress.
+=RgpotCalculator= does not tile a short cell for it, because the kernel sums
+every image itself.
+
+=meam_stress_bench= (=meson test --benchmark meam_stress_bench=) times one
+kept =MEAMPot= with the stress off and with it on.
+The geometry is a =.ref= file from =CppCore/tests/data/meam/=.
+Pin the process, as with =taskset -c 0=.
+
+** C entry points
+
+=rgpot_meam_energy_forces= builds a fresh potential for the call.
+The block is not the class default when it is zeroed: =library= is required,
+and a zero =periodic= or =stress= means off.
+A caller who wants the class default sets =periodic= and leaves =stress=
+clear.
+
+*** =rgpot_meam_config=
+
+- Inputs :: =library= (required path), =parameters= (optional path; a null
+  pointer is an empty file name), =elements= and =nelements= (library entry
+  names; =nelements= zero takes the whole library), =element_numbers= (one
+  atomic number per entry, used instead of =elements=), =periodic= and
+  =stress=.
+  Field order is part of the ABI.
+  =elements= and =element_numbers= together are refused, and so is a null
+  name in =elements=.
+- Units :: none in the block.
+  The files are eV and Angstrom.
+- Outputs :: the parameter block of =rgpot_meam_energy_forces=.
+- Errors :: none.
+  The call that reads the block reports a bad value.
+
+*** =rgpot_meam_energy_forces=
+
+#+attr_rgpot: signature
+#+begin_src c
+int rgpot_meam_energy_forces(const rgpot_meam_config *cfg,
+                             int32_t natoms,
+                             const int32_t *atomic_numbers,
+                             const double *positions, const double *box,
+                             double *energy, double *forces, double *stress,
+                             int32_t *has_stress);
+#+end_src
+
+- Inputs :: =cfg=, =natoms=, atomic numbers, positions (3 =natoms= doubles),
+  =box= (nine doubles, one cell vector per row), and the energy, force,
+  stress and =has_stress= pointers.
+  =stress= and =has_stress= may be null when =stress= in the block is clear.
+  =box= may be null when =natoms= is zero or both =periodic= and =stress= are
+  clear.
+- Units :: positions and =box= in Angstrom.
+  Energy in eV, forces in eV/Angstrom, stress in eV/Angstrom^3.
+- Outputs :: one energy, 3 =natoms= forces, and when the stress pointer is
+  not null the nine row-major components.
+  =has_stress= is set when its pointer is not null.
+  Returns 0 on success.
+- Errors :: returns 1 when =cfg= or =library= is null or empty, =natoms= is
+  negative, =energy= is null, =natoms= is positive and an input or the force
+  pointer is null, the species block is inconsistent, =stress= is set and the
+  stress pointer is null, a periodic or stress call with atoms has a null
+  box, or the model or the geometry is rejected.
+  A rejected call leaves the energy, the stress buffer and =has_stress= as
+  the caller set them.
 
 ** Validation
 

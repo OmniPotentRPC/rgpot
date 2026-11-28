@@ -6,6 +6,7 @@
 #include "rgpot/EAM/EAMPot.hpp"
 #include "rgpot/EMT/EMTPot.hpp"
 #include "rgpot/LennardJones/LJPot.hpp"
+#include "rgpot/MEAM/MEAMPot.hpp"
 #include "rgpot/Morse/MorsePot.hpp"
 #include "rgpot/StillingerWeber/SWSi.hpp"
 #include "rgpot/SuttonChen/SuttonChenScales.hpp"
@@ -29,11 +30,41 @@
 #include <cstddef>
 #include <fstream>
 #include <stdexcept>
+#include <string>
 #include <utility>
+#include <vector>
 
 namespace rgpot::spec {
 
 namespace {
+
+std::vector<std::string> split_elements(const std::string &text) {
+  std::vector<std::string> out;
+  std::string cur;
+  auto flush = [&] {
+    std::size_t a = 0;
+    std::size_t b = cur.size();
+    while (a < b && (cur[a] == ' ' || cur[a] == '\t')) {
+      ++a;
+    }
+    while (b > a && (cur[b - 1] == ' ' || cur[b - 1] == '\t')) {
+      --b;
+    }
+    if (b > a) {
+      out.emplace_back(cur.substr(a, b - a));
+    }
+    cur.clear();
+  };
+  for (char ch : text) {
+    if (ch == ',') {
+      flush();
+    } else {
+      cur.push_back(ch);
+    }
+  }
+  flush();
+  return out;
+}
 
 std::string lower(std::string s) {
   std::transform(s.begin(), s.end(), s.begin(),
@@ -263,6 +294,22 @@ Built make(const std::string &key, Reader &r, double fallback) {
     c.stress = true;
     return ownCut<SuttonChenPot>(c);
   }
+  if (key == "meam") {
+    MEAMConfig c;
+    c.library = r.text("library", "");
+    if (c.library.empty()) {
+      throw std::invalid_argument("MEAM needs library <path>");
+    }
+    c.parameters = r.text("parameters", "");
+    c.elements = split_elements(r.text("elements", ""));
+    c.periodic = r.integer("periodic", 1) != 0;
+    c.stress = r.integer("stress", 1) != 0;
+    // Name an option this potential does not take before the library opens.
+    r.finish();
+    Built out = own<MEAMPot>(c);
+    out.cutoff = static_cast<const MEAMPot *>(out.pot.get())->model().screening_radius();
+    return out;
+  }
 #ifdef RGPOT_HAS_EAM_TABLE
   if (key == "eamtable") {
     EAMTableConfig c;
@@ -321,7 +368,7 @@ Built make(const std::string &key, Reader &r, double fallback) {
 } // namespace
 
 std::string names() {
-  std::string out = "LJ Morse SuttonChen";
+  std::string out = "LJ Morse SuttonChen MEAM";
 #ifdef RGPOT_POT_SPEC_HAS_CPMD
   out += " CPMD";
 #endif
