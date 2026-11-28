@@ -26,6 +26,7 @@ That is the tensor =IPIPot= reads.
   =unix_prefix= (default =/tmp/ipi_=).
   =connect_timeout_s= (default 30.0) and =timeout_s= (default 0.0).
   =cutoff= (default 0.0) and =stress_step= (default 0.0).
+  =request_stress= (default false).
   =preserve_open_cell= (default false).
   =extras_json= (default true).
   =address= is =unix:/absolute/path=, =unix:<name>=, =tcp:<host>:<port>= or
@@ -39,6 +40,12 @@ That is the tensor =IPIPot= reads.
   It is the range used to tile a thin periodic cell and to pad an open box.
   =stress_step= is a dimensionless strain.
   Above 0 it turns on the central-difference virial for a stress-free kernel.
+  =request_stress= asks the main evaluation for the Cauchy stress.
+  The default leaves that call force-only, so a potential that refuses
+  stress can still return energy and the stress_step fallback can run.
+  The central-difference probes stay force-only either way.
+  The rgpot-ipi-driver program sets the flag from the potential's stress
+  capability.
 - Outputs :: a plain struct read by =IPIDriver=.
 - Errors :: =IPIDriver= throws =std::invalid_argument= for these values.
   An empty species list or an atomic number outside 1 to 118.
@@ -309,6 +316,7 @@ rgpot-ipi-driver -m EAMCell --species-from start.xyz -a localhost -p 31415
 
 The species list is needed because the protocol carries no species.
 It has one entry per atom, in the server's atom order.
+The program sets =request_stress= from the potential's stress capability.
 The tiling and open-box range is the potential's own cutoff when it has one.
 =LJ=, =Morse= and =SuttonChen= have one.
 For a kernel with a fixed range, =--cutoff= sets it.

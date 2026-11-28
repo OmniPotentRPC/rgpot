@@ -1513,7 +1513,9 @@ void d4_evaluate(const double *pos, const int *z, std::size_t n, const double *b
       F[i] += grad[i] * units::NEG_GRAD_TO_FORCE;
     }
   }
-  std::fill(strain, strain + 6, 0.0);
+  if (strain != nullptr) {
+    std::fill(strain, strain + 6, 0.0);
+  }
 }
 
 } // namespace rgpot::lr

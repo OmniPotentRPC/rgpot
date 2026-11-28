@@ -40,7 +40,9 @@ Without =format=, the suffix decides: =.eam.alloy= or =.setfl= is =setfl=,
 =.eam.fs= is =fs=, and =.eam= is =funcfl=.
 =skin= is the Verlet skin of its own pair list in Angstrom, 1 by default (see
 :doc:`eam_table`); it changes how often the list is rebuilt, not the result.
-=SuttonChen=, =EAMTable= and =MEAM= are built periodic and with the stress on.
+=SuttonChen= and =EAMTable= are built periodic, and their config stress
+flag stays off so the call asks.
+=MEAM= is built periodic and with stress on.
 =MEAM= needs =library=, a LAMMPS meam library file.
 =parameters= is the optional parameter file.
 =elements= is a comma-separated list of library entries.

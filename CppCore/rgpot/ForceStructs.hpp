@@ -22,6 +22,11 @@ typedef struct {
   const double *pos;   //!< Pointer to the flat array of atomic positions.
   const int *atmnrs;   //!< Pointer to the array of atomic numbers.
   const double *box;   //!< Pointer to the 3x3 simulation cell matrix.
+  /// Opt in to Cauchy stress. False keeps the force-only path and leaves
+  /// ForceOut::has_stress at zero, except when SuttonChenConfig::stress,
+  /// EAMTableConfig::stress or MEAMConfig::stress is set. Those flags
+  /// publish through StressAccumulator even when this request is false.
+  bool compute_stress = false;
 } ForceInput;
 
 /**

@@ -183,6 +183,9 @@ void SumPot::forceImpl(const ForceInput &in, ForceOut *out) const {
     }
   }
   components_ = std::move(staged);
+  // Keep the sum when every evaluated child published, including a child
+  // whose own config flag filled the tensor on a force-only call. One
+  // child that published nothing clears the sum.
   if (evaluated > 0 && all_stress) {
     out->has_stress = 1;
   } else {

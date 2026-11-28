@@ -34,10 +34,12 @@ struct Eval {
 };
 
 Eval run(rgpot::PotentialBase &pot, const std::vector<double> &pos,
-         const std::vector<int> &z, const std::array<double, 9> &box) {
+         const std::vector<int> &z, const std::array<double, 9> &box,
+         bool compute_stress = true) {
   Eval e;
   e.f.assign(pos.size(), 0.0);
   rgpot::ForceInput in{z.size(), pos.data(), z.data(), box.data()};
+  in.compute_stress = compute_stress;
   rgpot::ForceOut out{};
   out.F = e.f.data();
   pot.forceBatch(rgpot::ForceBatch{.nSystems = 1, .in = &in, .out = &out});
@@ -213,6 +215,26 @@ TEST_CASE("SumPot variance follows the squared weights", "[SumPot]") {
   REQUIRE_THAT(es.f[1], WithinAbs(0.125, kTight));
 }
 
+TEST_CASE("SumPot reports no stress for a force-only call", "[SumPot]") {
+  rgpot::SumPot sum;
+  sum.add(std::make_unique<rgpot::LJPot>(lj()));
+  sum.add(std::make_unique<rgpot::MorsePot>(morse()));
+  REQUIRE(sum.caps().stress);
+  const Eval stressed = run(sum, kPos, kZ, kBox);
+  const Eval plain = run(sum, kPos, kZ, kBox, false);
+  REQUIRE(stressed.has_stress);
+  REQUIRE_FALSE(plain.has_stress);
+  for (double s : plain.stress) {
+    REQUIRE(s == 0.0);
+  }
+  REQUIRE(plain.energy == stressed.energy);
+  REQUIRE(plain.f == stressed.f);
+  for (const rgpot::SumComponent &c : sum.lastComponents()) {
+    REQUIRE(c.evaluated);
+    REQUIRE_FALSE(c.has_stress);
+  }
+}
+
 TEST_CASE("SumPot caps are the intersection of the enabled terms", "[SumPot]") {
   auto calls = std::make_shared<std::atomic<int>>(0);
   rgpot::SumPot sum;
@@ -322,4 +344,27 @@ TEST_CASE("SumPot rejects bad terms and indices", "[SumPot]") {
   const uint64_t k0 = sum.paramsKey();
   sum.setWeight(0, 0.5);
   REQUIRE(sum.paramsKey() != k0);
+}
+
+TEST_CASE("SumPot keeps a stress every child published without a request",
+          "[SumPot]") {
+  auto calls = std::make_shared<std::atomic<int>>(0);
+  rgpot::PotCaps caps;
+  caps.stress = true;
+  rgpot::SumPot sum;
+  sum.add({.name = "a", .weight = 2.0}, std::make_unique<Probe>(calls, caps));
+  sum.add({.name = "b", .weight = -1.0}, std::make_unique<Probe>(calls, caps));
+  const Eval kept = run(sum, kPos, kZ, kBox, false);
+  REQUIRE(kept.has_stress);
+  REQUIRE_THAT(kept.stress[0], WithinAbs((2.0 - 1.0) * 0.0625, kTight));
+  for (int k = 1; k < 9; ++k) {
+    REQUIRE(kept.stress[k] == 0.0);
+  }
+
+  sum.add(std::make_unique<rgpot::LJPot>(lj()));
+  const Eval mixed = run(sum, kPos, kZ, kBox, false);
+  REQUIRE_FALSE(mixed.has_stress);
+  for (double s : mixed.stress) {
+    REQUIRE(s == 0.0);
+  }
 }

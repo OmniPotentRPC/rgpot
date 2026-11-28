@@ -65,6 +65,12 @@ struct IPIDriverConfig {
   /// Strain step of the central-difference virial used when the
   /// evaluation reports no stress. 0 sends a zero virial instead.
   double stress_step = 0.0;
+  /// Request Cauchy stress from the evaluation. The default is false, so
+  /// a caller who leaves it does not ask. A potential that refuses stress
+  /// can still return energy, and the stress_step fallback can run. The
+  /// probes stay force-only even when this is true. The rgpot-ipi-driver
+  /// program sets it from PotCaps::stress.
+  bool request_stress = false;
   /// Send a small JSON object as the FORCEREADY extra string. False
   /// sends an empty string.
   bool extras_json = true;
