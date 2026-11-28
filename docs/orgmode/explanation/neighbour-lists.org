@@ -7,7 +7,7 @@
 This page says why the neighbour layers behave the way they do.
 The tutorial is [[file:../tutorials/neighbour-list.org][Neighbour lists]].
 The C ABIs are in [[file:../reference/nlist_abi.org][Neighbour-list C ABI]] and
-[[file:../reference/fast_nlist.org][Fast pair list C ABI]].
+[[file:../reference/fast_nlist.org][Minimum-image wrap C ABI]].
 
 ** Where the candidate pairs come from
 
@@ -35,6 +35,28 @@ an unbounded search; a fully periodic cell whose search radius reaches half the
 sum of its edge lengths; and a geometry linkcell cannot bin, a periodic cell far
 longer than its other widths or atoms too far apart for a bin index.
 The walks then take the pairs straight from the coordinates.
+linkcell reports the last case by status code, =LC_STATUS_TOO_MANY_CELLS= or
+=LC_STATUS_OVERFLOW=, and rgpot reads the code, not the message.
+
+The search is declared to linkcell as a serialized =NeighborRequest= of the
+shared potential schema (=CppCore/rgpot/rpc/Potentials.capnp=): the radius as
+a loose cut with no skin, which is a closed boundary; a full shell; the
+periodic axes; one system with its atom count and lattice; and
+=excludeSelfImages=.
+The coordinates cross as a buffer of doubles and the rows come back in a
+buffer of =lc_row=.
+rgpot writes the request itself, word by word, so a build without Cap'n Proto
+declares its search the same way.
+The request has no field for the two things rgpot does to the geometry first,
+so they stay in the adapter: lengths far from one are scaled by a power of
+two, because linkcell accepts a cell determinant no smaller than =1e-18= in
+its own unit, and a diagonal cell is handed over by its edge lengths, because
+linkcell refuses a negative periodic edge.
+
+=rgpot::nlist::visitHalfImages= (=rgpot/nlist/MultiImage.hpp=), which the
+tabulated EAM potentials use on a cell thinner than twice the cutoff, reads the
+same grid with an atom's own images kept: every image of every pair inside the
+radius, each one measured again from the coordinates as given.
 
 A coordinate that is not finite is refused on every cell with
 =std::invalid_argument=, and a failed update leaves the previous list and its
@@ -42,11 +64,11 @@ generation as they were.
 
 ** The linkcell library
 
-=librgpot= compiles against the linkcell headers and links nothing.
-The Meson build takes the headers from =subprojects/linkcell-headers.wrap=, and
-the CMake build from =LINKCELL_INCLUDE_DIR= or, when that is empty, from the
-pinned linkcell sources it fetches.
-Neither build needs a Rust toolchain for the neighbour search.
+=librgpot= compiles against one linkcell header and links nothing.
+The header is =third_party/linkcell/linkcell.h=, linkcell's C header at the
+commit =third_party/linkcell/PIN= names, so a build from a source archive
+downloads nothing for it.
+Neither build system needs a Rust toolchain for the neighbour search.
 
 The first search loads the shared library.
 The loader tries, in order:
@@ -57,8 +79,9 @@ The loader tries, in order:
 
 A candidate is used when it loads, its =lc_abi_stamp= serves the header rgpot
 was compiled against, its =lc_row_ops_get= table has the row-grid operations,
-and its =lc_capabilities= reports the buffered read, the occupancy bound, open
-axes and a closed cutoff on periodic cells.
+and its =lc_capabilities= reports the build from a request, the status codes,
+the buffered read, the occupancy bound, open axes and a closed cutoff on
+periodic cells.
 The first such candidate serves the rest of the process.
 When none does, the search throws =std::runtime_error=; the message names each
 candidate and why it was not used.
@@ -66,7 +89,7 @@ There is no second search to fall back on.
 
 =rgpot::nlist::linkcellStatus()= loads the library if it is not loaded and
 returns one line,
-=abi library=linkcell header=1.0.1 loaded=1.0.1 version=0.6.0 path=... status=verified=.
+=abi library=linkcell header=1.1.1 loaded=1.1.1 version=0.6.0 path=... status=verified=.
 Setting =RGPOT_LINKCELL_REPORT= prints that line to standard error when the
 library is loaded.
 The declarations are in =rgpot/nlist/Linkcell.hpp=.
