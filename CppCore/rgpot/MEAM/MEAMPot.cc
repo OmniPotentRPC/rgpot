@@ -8,6 +8,7 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <cstring>
 #include <stdexcept>
 #include <string>
 #include <utility>
@@ -940,10 +941,12 @@ extern "C" int rgpot_meam_energy_forces(const rgpot_meam_config *cfg, int32_t na
     } else if (named) {
       built.elements.reserve(static_cast<std::size_t>(cfg->nelements));
       for (int32_t i = 0; i < cfg->nelements; ++i) {
-        if (cfg->elements[i] == nullptr) {
+        const char *name = cfg->elements[i];
+        if (name == nullptr) {
           return 1;
         }
-        built.elements.emplace_back(cfg->elements[i]);
+        // The check above prevents a null dereference in strlen.
+        built.elements.emplace_back(name, std::strlen(name));
       }
     }
     built.periodic = periodic;
