@@ -3,6 +3,7 @@
 
 #define RGPOT_NLIST_BUILDING
 #include "rgpot/nlist/Neighbours.hpp"
+#include "rgpot/nlist/LinkcellClient.hpp"
 
 #include <algorithm>
 #include <atomic>
@@ -28,12 +29,6 @@
 
 namespace rgpot::nlist {
 
-#if defined(__ELF__) && (defined(__GNUC__) || defined(__clang__))
-#define RGPOT_SKEW_SECTION __attribute__((section(".text.rgpot_nlist_skew")))
-#else
-#define RGPOT_SKEW_SECTION
-#endif
-
 #if defined(__GNUC__) || defined(__clang__)
 __attribute__((visibility("hidden")))
 #endif
@@ -41,85 +36,17 @@ void invertCell(const double *cell, double inv[9], double dual_norm[3]);
 
 namespace {
 
-/// Largest grid whose cell ids, and the offsets past them, fit an int.
-constexpr std::uint64_t kMaxCells = 0x7ffffffe;
-
-/// Cells of edge at least `edge` along `length`. A count past kMaxCells
-/// is returned as kMaxCells + 1, which no grid accepts.
-std::uint64_t axisCount(double length, double edge) {
-  if (!(length > 0.0) || !(edge > 0.0)) {
-    return 1;
-  }
-  const double cells = std::floor(length / edge);
-  if (!(cells >= 1.0)) {
-    return 1;
-  }
-  if (!(cells <= static_cast<double>(kMaxCells))) {
-    return kMaxCells + 1;
-  }
-  auto n = static_cast<std::uint64_t>(cells);
-  while (n > 1 && length / static_cast<double>(n) < edge) {
-    --n;
-  }
-  return n;
-}
-
-/// Cells of the grid, or zero when there are more than kMaxCells.
-std::uint64_t gridCells(const std::uint64_t (&axes)[3]) {
-  std::uint64_t cells = 1;
-  for (const std::uint64_t axis : axes) {
-    if (axis > kMaxCells / cells) {
-      return 0;
-    }
-    cells *= axis;
-  }
-  return cells;
-}
-
-// A grid fits when an int names every cell and, when the OS reports
-// it, the offsets fit in the memory available.
-bool gridFits(const std::uint64_t (&grid)[3], std::uint64_t avail) {
-  const std::uint64_t cells = gridCells(grid);
-  return cells != 0 &&
-         (avail == 0 || cells <= avail / sizeof(std::int32_t));
-}
-
 bool orthorhombicCell(const double box[9]) {
   return box[1] == 0.0 && box[2] == 0.0 && box[3] == 0.0 && box[5] == 0.0 &&
          box[6] == 0.0 && box[7] == 0.0 && box[0] >= 0.0 && box[4] >= 0.0 &&
          box[8] >= 0.0;
 }
 
-struct FractionalPlan {
-  int axes[3]{1, 1, 1};
-  double origin[3]{0.0, 0.0, 0.0};
-  double span[3]{1.0, 1.0, 1.0};
-  bool prefix_ready = false;
-  bool cache_previous = false;
-};
+/// Pairs one read of the library copies out.
+constexpr std::size_t kReadRows = 256;
 
-struct FractionalWorkspace {
-  std::vector<double> coordinate;
-  std::vector<std::int32_t> cell;
-  std::vector<std::int32_t> start;
-  double box[9]{};
-  double inverse[9]{};
-  double dual_norm[3]{};
-  bool inverse_valid = false;
-  double cached_box[9]{};
-  bool cached_periodic[3]{};
-  double cached_edge = 0.0;
-  int cached_axes[3]{1, 1, 1};
-  bool cells_valid = false;
-};
-
-RGPOT_SKEW_SECTION FractionalWorkspace &fractionalWorkspace() {
-  // update() and its cell build are one synchronous operation. A workspace
-  // per calling thread is therefore reusable without changing Neighbours'
-  // public object layout or sharing mutable data between update threads.
-  thread_local FractionalWorkspace workspace;
-  return workspace;
-}
+/// Partners a block of rows aims for before it is handed to a walk.
+constexpr std::size_t kBlockPartners = 4096;
 
 std::atomic<std::uint64_t> &generationCounter() noexcept {
   static std::atomic<std::uint64_t> counter{0};
@@ -190,10 +117,24 @@ std::uint64_t availableBytes() {
 #endif
 }
 
+/// The grid of one search and the library it came from. The handle is
+/// released when the last list that reads it goes.
+struct Neighbours::Grid {
+  const lc_row_ops *ops = nullptr;
+  lc_row_grid *handle = nullptr;
+
+  Grid() = default;
+  Grid(const Grid &) = delete;
+  Grid &operator=(const Grid &) = delete;
+  ~Grid() {
+    if (handle != nullptr) {
+      ops->free(handle);
+    }
+  }
+};
+
 bool Neighbours::reusable(const double *xyz, std::size_t n, const Spec &spec,
-                          bool same_cell,
-                          bool &wrapped) const {
-  wrapped = false;
+                          bool same_cell) const {
   if (!built_ || n != n_) {
     return false;
   }
@@ -206,12 +147,12 @@ bool Neighbours::reusable(const double *xyz, std::size_t n, const Spec &spec,
   if (!(key == key_) || !same_cell) {
     return false;
   }
-  if (allPairs()) {
+  if (everyPair()) {
     return true;
   }
-  // A streaming walk trusts the bins. Atoms that have moved may sit in
-  // another cell, so the bins are reused only for an identical geometry.
-  // A stored list keeps its candidates out to the skin.
+  // A stream reads rows the grid found for the coordinates it was built
+  // from, so it is reused only for an identical geometry. A stored list
+  // keeps its candidates out to the skin.
   if (streaming_) {
     return std::memcmp(ref_.data(), xyz, n * 3 * sizeof(double)) == 0;
   }
@@ -227,636 +168,130 @@ bool Neighbours::reusable(const double *xyz, std::size_t n, const Spec &spec,
     if (!(dx * dx + dy * dy + dz * dz <= limit2)) {
       return false;
     }
-    wrapped = true;
   }
   return true;
 }
 
-void Neighbours::buildCells(const double *xyz, std::size_t n) {
-  const double edge = search_ > 0.0 ? search_ : 1.0;
-  // A grid that does not fit, because an int cannot name its cells or
-  // the OS reports too little memory for its offsets, is one cell. An
-  // open axis can instead be binned on the atom span, which is what a
-  // cluster in a huge box needs. A periodic axis keeps the cell length.
-  // One cell remains when the tight grid does not fit either. A grid
-  // that fits is unchanged, so subtracting a zero origin leaves those
-  // bins as they were.
-  double origin[3] = {0.0, 0.0, 0.0};
-  double span[3] = {len_[0], len_[1], len_[2]};
-  std::uint64_t axes[3] = {1, 1, 1};
-  auto set_axes = [&]() {
-    for (int k = 0; k < 3; ++k) {
-      axes[k] = axisCount(span[k], edge);
-    }
+std::int64_t Neighbours::gridRows(std::int64_t begin, std::int64_t end, bool half,
+                                  RowBlock &block) const {
+  block.off.clear();
+  block.nbr.clear();
+  block.off.push_back(0);
+  const Grid &grid = *grid_;
+  // A row is closed once every pair of it has been read: its partners
+  // are put in index order, and a partner met through several images is
+  // kept once.
+  auto close = [&]() {
+    const auto first = block.nbr.begin() + block.off.back();
+    std::sort(first, block.nbr.end());
+    block.nbr.erase(std::unique(first, block.nbr.end()), block.nbr.end());
+    block.off.push_back(static_cast<std::int32_t>(block.nbr.size()));
   };
-  set_axes();
-  const auto avail = availableBytes();
-  if (!gridFits(axes, avail)) {
-    bool any_open = false;
-    for (int k = 0; k < 3; ++k) {
-      if (periodic_[k] || n == 0) {
-        continue;
+  lc_row rows[kReadRows];
+  lc_row_cursor cursor{static_cast<std::size_t>(begin), 0};
+  const auto last = static_cast<std::size_t>(end);
+  auto open = static_cast<std::size_t>(begin);
+  while (cursor.point < last && (block.nbr.size() < kBlockPartners || cursor.entry != 0)) {
+    std::size_t count = 0;
+    if (grid.ops->fill(grid.handle, &cursor, last, half ? 1 : 0, rows, kReadRows, &count) != 0) {
+      throw std::runtime_error(std::string("linkcell: ") + detail::linkcellError(*grid.ops));
+    }
+    for (std::size_t k = 0; k < count; ++k) {
+      const auto i = static_cast<std::size_t>(rows[k].i);
+      for (; open < i; ++open) {
+        close();
       }
-      any_open = true;
-      double lo = xyz[static_cast<std::size_t>(k)];
-      double hi = lo;
-      for (std::size_t a = 1; a < n; ++a) {
-        const double v = xyz[3 * a + static_cast<std::size_t>(k)];
-        if (v < lo) {
-          lo = v;
-        }
-        if (v > hi) {
-          hi = v;
-        }
-      }
-      const double extent = hi - lo;
-      span[k] = extent > edge ? extent : edge;
-      origin[k] = lo;
+      block.nbr.push_back(rows[k].j);
     }
-    if (any_open) {
-      set_axes();
-    }
-    if (!gridFits(axes, avail)) {
-      axes[0] = axes[1] = axes[2] = 1;
+    // Rows before the cursor are complete, and so is the row at the
+    // cursor when it has no entry read yet.
+    for (; open < cursor.point; ++open) {
+      close();
     }
   }
-  nx_ = static_cast<int>(axes[0]);
-  ny_ = static_cast<int>(axes[1]);
-  nz_ = static_cast<int>(axes[2]);
-  const auto ncells = static_cast<std::size_t>(nx_) *
-                      static_cast<std::size_t>(ny_) *
-                      static_cast<std::size_t>(nz_);
-  cell_start_.assign(ncells + 1, 0);
-  cell_of_.resize(n);
-  auto bin = [](double x, double length, int naxis) {
-    if (!(length > 0.0) || naxis <= 1) {
-      return 0;
-    }
-    const double t = x / length * static_cast<double>(naxis);
-    if (!(t >= 0.0)) {
-      return 0;
-    }
-    if (t >= static_cast<double>(naxis)) {
-      return naxis - 1;
-    }
-    return static_cast<int>(t);
-  };
-  // A periodic axis is folded into the cell before the Cartesian bin. An
-  // atom several cells outside then shares a bin with its image inside,
-  // and the walk still takes the minimum image of the coordinates as given.
-  auto placed = [&](double x, int axis) {
-    if (periodic_[axis]) {
-      return foldedAxis(x, axis);
-    }
-    return x - origin[axis];
-  };
-  for (std::size_t a = 0; a < n; ++a) {
-    const int ix = bin(placed(xyz[3 * a], 0), span[0], nx_);
-    const int iy = bin(placed(xyz[3 * a + 1], 1), span[1], ny_);
-    const int iz = bin(placed(xyz[3 * a + 2], 2), span[2], nz_);
-    const int id = (ix * ny_ + iy) * nz_ + iz;
-    cell_of_[a] = id;
-    ++cell_start_[static_cast<std::size_t>(id) + 1];
-  }
-  for (std::size_t c = 0; c < ncells; ++c) {
-    cell_start_[c + 1] += cell_start_[c];
-  }
-  cell_atoms_.assign(n, 0);
-  for (std::size_t a = 0; a < n; ++a) {
-    const auto c = static_cast<std::size_t>(cell_of_[a]);
-    cell_atoms_[static_cast<std::size_t>(cell_start_[c]++)] =
-        static_cast<std::int32_t>(a);
-  }
-  for (std::size_t c = ncells; c > 0; --c) {
-    cell_start_[c] = cell_start_[c - 1];
-  }
-  cell_start_[0] = 0;
+  return static_cast<std::int64_t>(open);
 }
 
-RGPOT_SKEW_SECTION void
-prepareFractionalCells(const double *xyz, std::size_t n, const double *box9,
-                       const bool periodic[3], double edge,
-                       FractionalPlan &plan) {
-  auto &workspace = fractionalWorkspace();
-  if (workspace.cells_valid && workspace.cached_edge == edge &&
-      workspace.coordinate.size() == 3 * n &&
-      std::memcmp(workspace.cached_box, box9, sizeof(workspace.cached_box)) ==
-          0 &&
-      std::memcmp(workspace.cached_periodic, periodic,
-                  sizeof(workspace.cached_periodic)) == 0 &&
-      std::memcmp(workspace.coordinate.data(), xyz, 3 * n * sizeof(double)) ==
-          0) {
-    plan.axes[0] = workspace.cached_axes[0];
-    plan.axes[1] = workspace.cached_axes[1];
-    plan.axes[2] = workspace.cached_axes[2];
-    plan.prefix_ready = true;
-    plan.cache_previous = true;
-    return;
-  }
-  workspace.cells_valid = false;
-  double inv[9]{};
-  double dual_norm[3]{};
-  if (workspace.inverse_valid &&
-      std::memcmp(workspace.box, box9, sizeof(workspace.box)) == 0) {
-    std::memcpy(inv, workspace.inverse, sizeof(inv));
-    std::memcpy(dual_norm, workspace.dual_norm, sizeof(dual_norm));
-  } else {
-    invertCell(box9, inv, dual_norm);
-    std::memcpy(workspace.box, box9, sizeof(workspace.box));
-    std::memcpy(workspace.inverse, inv, sizeof(workspace.inverse));
-    std::memcpy(workspace.dual_norm, dual_norm, sizeof(workspace.dual_norm));
-    workspace.inverse_valid = true;
-  }
-  auto &fractional = workspace.coordinate;
-
-  double max_err[3] = {0.0, 0.0, 0.0};
-  double lo[3] = {0.0, 0.0, 0.0};
-  double hi[3] = {0.0, 0.0, 0.0};
-  const double ref[3] = {
-      n > 0 ? xyz[0] : 0.0,
-      n > 0 ? xyz[1] : 0.0,
-      n > 0 ? xyz[2] : 0.0,
-  };
-  constexpr double eps = std::numeric_limits<double>::epsilon();
-  constexpr double kFracEdgeSlack = 1.0 + 16.0 * eps;
-  const bool simple_upper =
-      inv[2] == 0.0 && inv[3] == 0.0 && inv[5] == 0.0 && inv[6] == 0.0 &&
-      inv[7] == 0.0;
-  const bool lower_triangular = inv[1] == 0.0 && inv[2] == 0.0 && inv[5] == 0.0;
-  auto project = [&](double px, double py, double pz, double s[3]) {
-    if (simple_upper) [[likely]] {
-      s[0] = px * inv[0];
-      s[1] = px * inv[1] + py * inv[4];
-      s[2] = pz * inv[8];
-      return;
-    }
-    if (lower_triangular) {
-      s[0] = (px * inv[0] + py * inv[3]) + pz * inv[6];
-      s[1] = py * inv[4] + pz * inv[7];
-      s[2] = pz * inv[8];
-      return;
-    }
-    s[0] = (px * inv[0] + py * inv[3]) + pz * inv[6];
-    s[1] = (px * inv[1] + py * inv[4]) + pz * inv[7];
-    s[2] = (px * inv[2] + py * inv[5]) + pz * inv[8];
-  };
-
-  if (periodic[0] && periodic[1] && periodic[2]) {
-    const double coordinate_bound[3] = {
-        2.0 * (std::abs(box9[0]) + std::abs(box9[3]) + std::abs(box9[6])),
-        2.0 * (std::abs(box9[1]) + std::abs(box9[4]) + std::abs(box9[7])),
-        2.0 * (std::abs(box9[2]) + std::abs(box9[5]) + std::abs(box9[8])),
-    };
-    std::uint64_t axes64[3] = {1, 1, 1};
-    for (int k = 0; k < 3; ++k) {
-      const double error = 2.0 * eps *
-                           (coordinate_bound[0] * std::abs(inv[k]) +
-                            coordinate_bound[1] * std::abs(inv[3 + k]) +
-                            coordinate_bound[2] * std::abs(inv[6 + k]));
-      const double frac_edge =
-          (edge * dual_norm[k]) * kFracEdgeSlack + 2.0 * error + 2.0 * eps;
-      axes64[k] = axisCount(1.0, frac_edge);
-    }
-    const auto avail = availableBytes();
-    if (!gridFits(axes64, avail)) {
-      axes64[0] = axes64[1] = axes64[2] = 1;
-    }
-    for (int k = 0; k < 3; ++k) {
-      plan.axes[k] = static_cast<int>(axes64[k]);
-    }
-    auto prepare_grid = [&]() {
-      const auto ncells = static_cast<std::size_t>(plan.axes[0]) *
-                          static_cast<std::size_t>(plan.axes[1]) *
-                          static_cast<std::size_t>(plan.axes[2]);
-      workspace.cell.resize(n);
-      workspace.start.assign(ncells + 1, 0);
-    };
-    prepare_grid();
-    bool within_bound = true;
-    for (std::size_t a = 0; a < n; ++a) {
-      const double px = xyz[3 * a] - ref[0];
-      const double py = xyz[3 * a + 1] - ref[1];
-      const double pz = xyz[3 * a + 2] - ref[2];
-      double s[3];
-      project(px, py, pz, s);
-      if (std::abs(px) > coordinate_bound[0] ||
-          std::abs(py) > coordinate_bound[1] ||
-          std::abs(pz) > coordinate_bound[2]) {
-        within_bound = false;
-      }
-      int axis[3]{};
-      for (int k = 0; k < 3; ++k) {
-        if (!std::isfinite(s[k])) {
-          throw std::invalid_argument("fractional coordinate must be finite");
-        }
-        const double wrapped = s[k] - std::floor(s[k]);
-        axis[k] = std::clamp(
-            static_cast<int>(wrapped * static_cast<double>(plan.axes[k])), 0,
-            plan.axes[k] - 1);
-      }
-      const int id =
-          (axis[0] * plan.axes[1] + axis[1]) * plan.axes[2] + axis[2];
-      workspace.cell[a] = id;
-      ++workspace.start[static_cast<std::size_t>(id) + 1];
-    }
-    if (!within_bound) {
-      const int provisional[3] = {
-          plan.axes[0],
-          plan.axes[1],
-          plan.axes[2],
-      };
-      double max_delta[3] = {0.0, 0.0, 0.0};
-      for (std::size_t a = 0; a < n; ++a) {
-        max_delta[0] = std::max(max_delta[0], std::abs(xyz[3 * a] - ref[0]));
-        max_delta[1] =
-            std::max(max_delta[1], std::abs(xyz[3 * a + 1] - ref[1]));
-        max_delta[2] =
-            std::max(max_delta[2], std::abs(xyz[3 * a + 2] - ref[2]));
-      }
-      for (int k = 0; k < 3; ++k) {
-        const double error = 2.0 * eps *
-                             (max_delta[0] * std::abs(inv[k]) +
-                              max_delta[1] * std::abs(inv[3 + k]) +
-                              max_delta[2] * std::abs(inv[6 + k]));
-        const double frac_edge =
-            (edge * dual_norm[k]) * kFracEdgeSlack + 2.0 * error + 2.0 * eps;
-        axes64[k] = axisCount(1.0, frac_edge);
-      }
-      if (!gridFits(axes64, avail)) {
-        axes64[0] = axes64[1] = axes64[2] = 1;
-      }
-      for (int k = 0; k < 3; ++k) {
-        plan.axes[k] = static_cast<int>(axes64[k]);
-      }
-      const bool changed = plan.axes[0] != provisional[0] ||
-                           plan.axes[1] != provisional[1] ||
-                           plan.axes[2] != provisional[2];
-      if (!changed) {
-        return;
-      }
-      prepare_grid();
-      for (std::size_t a = 0; a < n; ++a) {
-        const double px = xyz[3 * a] - ref[0];
-        const double py = xyz[3 * a + 1] - ref[1];
-        const double pz = xyz[3 * a + 2] - ref[2];
-        double s[3];
-        project(px, py, pz, s);
-        int axis[3]{};
-        for (int k = 0; k < 3; ++k) {
-          const double wrapped = s[k] - std::floor(s[k]);
-          axis[k] = std::clamp(
-              static_cast<int>(wrapped * static_cast<double>(plan.axes[k])), 0,
-              plan.axes[k] - 1);
-        }
-        const int id =
-            (axis[0] * plan.axes[1] + axis[1]) * plan.axes[2] + axis[2];
-        workspace.cell[a] = id;
-        ++workspace.start[static_cast<std::size_t>(id) + 1];
-      }
-    }
-    return;
-  }
-
-  fractional.resize(3 * n);
-  double max_delta[3] = {0.0, 0.0, 0.0};
-  double max_fraction[3] = {0.0, 0.0, 0.0};
-  bool finite = true;
-
-  for (std::size_t a = 0; a < n; ++a) {
-    const double px = xyz[3 * a] - ref[0];
-    const double py = xyz[3 * a + 1] - ref[1];
-    const double pz = xyz[3 * a + 2] - ref[2];
-    double s[3];
-    project(px, py, pz, s);
-    max_delta[0] = std::max(max_delta[0], std::abs(px));
-    max_delta[1] = std::max(max_delta[1], std::abs(py));
-    max_delta[2] = std::max(max_delta[2], std::abs(pz));
-    for (int k = 0; k < 3; ++k) {
-      fractional[3 * a + static_cast<std::size_t>(k)] = s[k];
-      finite = finite && std::isfinite(s[k]);
-      max_fraction[k] = std::max(max_fraction[k], std::abs(s[k]));
-      if (a == 0 || s[k] < lo[k]) {
-        lo[k] = s[k];
-      }
-      if (a == 0 || s[k] > hi[k]) {
-        hi[k] = s[k];
-      }
-    }
-  }
-  if (!finite) {
-    throw std::invalid_argument("fractional coordinate must be finite");
-  }
-
-  const bool needs_wrapping = (periodic[0] && max_fraction[0] > 2.0) ||
-                              (periodic[1] && max_fraction[1] > 2.0) ||
-                              (periodic[2] && max_fraction[2] > 2.0);
-  if (needs_wrapping) {
-    lo[0] = lo[1] = lo[2] = 0.0;
-    hi[0] = hi[1] = hi[2] = 0.0;
-    for (std::size_t a = 0; a < n; ++a) {
-      double px = xyz[3 * a] - ref[0];
-      double py = xyz[3 * a + 1] - ref[1];
-      double pz = xyz[3 * a + 2] - ref[2];
-      double s[3] = {
-          fractional[3 * a],
-          fractional[3 * a + 1],
-          fractional[3 * a + 2],
-      };
-      double err[3] = {
-          2.0 * eps *
-              (std::abs(px * inv[0]) + std::abs(py * inv[3]) +
-               std::abs(pz * inv[6])),
-          2.0 * eps *
-              (std::abs(px * inv[1]) + std::abs(py * inv[4]) +
-               std::abs(pz * inv[7])),
-          2.0 * eps *
-              (std::abs(px * inv[2]) + std::abs(py * inv[5]) +
-               std::abs(pz * inv[8])),
-      };
-      for (int pass = 0; pass < 3; ++pass) {
-        double m[3] = {0.0, 0.0, 0.0};
-        bool wrap = false;
-        for (int k = 0; k < 3; ++k) {
-          if (periodic[k] && std::abs(s[k]) > 2.0) {
-            m[k] = std::round(s[k]);
-            wrap = wrap || m[k] != 0.0;
-          }
-        }
-        if (!wrap) {
-          break;
-        }
-        const double before_abs[3] = {
-            std::abs(px * inv[0]) + std::abs(py * inv[3]) +
-                std::abs(pz * inv[6]),
-            std::abs(px * inv[1]) + std::abs(py * inv[4]) +
-                std::abs(pz * inv[7]),
-            std::abs(px * inv[2]) + std::abs(py * inv[5]) +
-                std::abs(pz * inv[8]),
-        };
-        const double mx = m[0] * box9[0] + m[1] * box9[3] + m[2] * box9[6];
-        const double my = m[0] * box9[1] + m[1] * box9[4] + m[2] * box9[7];
-        const double mz = m[0] * box9[2] + m[1] * box9[5] + m[2] * box9[8];
-        if (!std::isfinite(mx) || !std::isfinite(my) || !std::isfinite(mz)) {
-          throw std::invalid_argument("fractional coordinate must be finite");
-        }
-        const double image_xyz[3] = {
-            std::abs(m[0] * box9[0]) + std::abs(m[1] * box9[3]) +
-                std::abs(m[2] * box9[6]),
-            std::abs(m[0] * box9[1]) + std::abs(m[1] * box9[4]) +
-                std::abs(m[2] * box9[7]),
-            std::abs(m[0] * box9[2]) + std::abs(m[1] * box9[5]) +
-                std::abs(m[2] * box9[8]),
-        };
-        px -= mx;
-        py -= my;
-        pz -= mz;
-        project(px, py, pz, s);
-        for (int k = 0; k < 3; ++k) {
-          const double after_abs = std::abs(px * inv[k]) +
-                                   std::abs(py * inv[3 + k]) +
-                                   std::abs(pz * inv[6 + k]);
-          const double image_abs = image_xyz[0] * std::abs(inv[k]) +
-                                   image_xyz[1] * std::abs(inv[3 + k]) +
-                                   image_xyz[2] * std::abs(inv[6 + k]);
-          if (!std::isfinite(s[k]) || !std::isfinite(image_abs) ||
-              !std::isfinite(after_abs)) {
-            throw std::invalid_argument("fractional coordinate must be finite");
-          }
-          err[k] += 2.0 * eps * (before_abs[k] + image_abs + after_abs);
-        }
-      }
-      for (int k = 0; k < 3; ++k) {
-        fractional[3 * a + static_cast<std::size_t>(k)] = s[k];
-        max_err[k] = std::max(max_err[k], err[k]);
-        if (!periodic[k]) {
-          if (a == 0 || s[k] < lo[k]) {
-            lo[k] = s[k];
-          }
-          if (a == 0 || s[k] > hi[k]) {
-            hi[k] = s[k];
-          }
-        }
-      }
-    }
-  }
-  for (int k = 0; k < 3; ++k) {
-    const double unwrapped_error =
-        2.0 * eps *
-        (max_delta[0] * std::abs(inv[k]) + max_delta[1] * std::abs(inv[3 + k]) +
-         max_delta[2] * std::abs(inv[6 + k]));
-    max_err[k] = std::max(max_err[k], unwrapped_error);
-  }
-
-  std::uint64_t axes64[3] = {1, 1, 1};
-  for (int k = 0; k < 3; ++k) {
-    const double base_edge =
-        (edge * dual_norm[k]) * kFracEdgeSlack + 2.0 * max_err[k] + 2.0 * eps;
-    if (periodic[k]) {
-      axes64[k] = axisCount(1.0, base_edge);
-      continue;
-    }
-    if (n > 0) {
-      const double extent = hi[k] - lo[k];
-      if (!std::isfinite(extent)) {
-        throw std::invalid_argument("fractional coordinate must be finite");
-      }
-      const double frac_edge = base_edge + 2.0 * eps * extent;
-      plan.origin[k] = lo[k];
-      plan.span[k] = extent > frac_edge ? extent : frac_edge;
-      axes64[k] = axisCount(plan.span[k], frac_edge);
-    }
-  }
-  const auto avail = availableBytes();
-  if (!gridFits(axes64, avail)) {
-    axes64[0] = axes64[1] = axes64[2] = 1;
-  }
-  for (int k = 0; k < 3; ++k) {
-    plan.axes[k] = static_cast<int>(axes64[k]);
-  }
-  const auto ncells = static_cast<std::size_t>(plan.axes[0]) *
-                      static_cast<std::size_t>(plan.axes[1]) *
-                      static_cast<std::size_t>(plan.axes[2]);
-  workspace.cell.resize(n);
-  workspace.start.assign(ncells + 1, 0);
-  auto bin = [](double x, double length, int naxis) {
-    if (!(length > 0.0) || naxis <= 1) {
-      return 0;
-    }
-    double t = x / length * static_cast<double>(naxis);
-    if (!(t >= 0.0)) {
-      t = 0.0;
-    }
-    return std::clamp(static_cast<int>(t), 0, naxis - 1);
-  };
-  for (std::size_t a = 0; a < n; ++a) {
-    int axis[3]{};
-    for (int k = 0; k < 3; ++k) {
-      const double s = fractional[3 * a + static_cast<std::size_t>(k)];
-      if (periodic[k]) {
-        const double wrapped = s - std::floor(s);
-        axis[k] = std::clamp(
-            static_cast<int>(wrapped * static_cast<double>(plan.axes[k])), 0,
-            plan.axes[k] - 1);
-      } else {
-        axis[k] = bin(s - plan.origin[k], plan.span[k], plan.axes[k]);
-      }
-    }
-    const int id = (axis[0] * plan.axes[1] + axis[1]) * plan.axes[2] + axis[2];
-    workspace.cell[a] = id;
-    ++workspace.start[static_cast<std::size_t>(id) + 1];
-  }
-}
-
-std::uint64_t Neighbours::candidateBound() const {
-  // Integer adds over the stencil. A dilute system above kTeamMinAtoms
-  // has almost none, and a region would cost more than the count, so
-  // this stays on the calling thread. The gather below is the build.
-  std::uint64_t bound = 0;
-  const auto n = n_;
-  for (std::size_t a = 0; a < n; ++a) {
-    const int cell = cell_of_[a];
-    int iz = cell % nz_;
-    int iy = (cell / nz_) % ny_;
-    int ix = cell / (nz_ * ny_);
-    int seen[27];
-    int nseen = 0;
-    std::uint64_t here = 0;
-    for (int ox = -1; ox <= 1; ++ox) {
-      for (int oy = -1; oy <= 1; ++oy) {
-        for (int oz = -1; oz <= 1; ++oz) {
-          const int id = cellId(ix + ox, iy + oy, iz + oz);
-          if (id < 0) {
-            continue;
-          }
-          bool dup = false;
-          for (int s = 0; s < nseen; ++s) {
-            if (seen[s] == id) {
-              dup = true;
-              break;
-            }
-          }
-          if (dup) {
-            continue;
-          }
-          seen[nseen++] = id;
-          const auto c = static_cast<std::size_t>(id);
-          here +=
-              static_cast<std::uint64_t>(cell_start_[c + 1] - cell_start_[c]);
-        }
-      }
-    }
-    if (here > 0) {
-      bound += here - 1;
-    }
-  }
-  return bound;
-}
-
-void Neighbours::buildStored(const double *xyz, std::size_t n,
-                             std::uint64_t bound) {
-  (void)xyz;
+void Neighbours::buildStored(std::uint64_t bound) {
   const double search2 = search_ * search_;
-  // Partners of one atom, unsorted. The caller sorts and appends them.
-  auto gather = [&](std::size_t a, std::vector<std::int32_t> &out) {
-    const int cell = cell_of_[a];
-    int iz = cell % nz_;
-    int iy = (cell / nz_) % ny_;
-    int ix = cell / (nz_ * ny_);
-    int seen[27];
-    int nseen = 0;
-    for (int ox = -1; ox <= 1; ++ox) {
-      for (int oy = -1; oy <= 1; ++oy) {
-        for (int oz = -1; oz <= 1; ++oz) {
-          const int id = cellId(ix + ox, iy + oy, iz + oz);
-          if (id < 0) {
-            continue;
-          }
-          bool dup = false;
-          for (int s = 0; s < nseen; ++s) {
-            if (seen[s] == id) {
-              dup = true;
-              break;
-            }
-          }
-          if (dup) {
-            continue;
-          }
-          seen[nseen++] = id;
-          const auto c = static_cast<std::size_t>(id);
-          for (std::int32_t q = cell_start_[c]; q < cell_start_[c + 1]; ++q) {
-            const auto j = cell_atoms_[static_cast<std::size_t>(q)];
-            if (j == static_cast<std::int32_t>(a)) {
-              continue;
-            }
-            double dx = 0;
-            double dy = 0;
-            double dz = 0;
-            if (!foldPairWithin(static_cast<std::int32_t>(a), j, search2, dx,
-                                dy, dz)) {
-              continue;
-            }
-            const double r2 = dx * dx + dy * dy + dz * dz;
-            if (r2 <= search2) {
-              out.push_back(j);
-            }
+  const auto n = static_cast<std::int64_t>(n_);
+  // The partners of atom `a` that the selected image puts inside the
+  // search radius, appended to `out` in the order given.
+  auto keep = [&](std::int64_t a, std::int32_t j, std::vector<std::int32_t> &out) {
+    double dx = 0;
+    double dy = 0;
+    double dz = 0;
+    if (!foldPairWithin(static_cast<std::int32_t>(a), j, search2, dx, dy, dz)) {
+      return;
+    }
+    if (dx * dx + dy * dy + dz * dz <= search2) {
+      out.push_back(j);
+    }
+  };
+  // Rows of the atoms in `[begin, end)`: their kept partners in `nbr`,
+  // row after row, and each row's length in `count`.
+  auto gather = [&](std::int64_t begin, std::int64_t end, std::vector<std::int32_t> &nbr,
+                    std::vector<std::int32_t> &count) {
+    count.assign(static_cast<std::size_t>(end - begin), 0);
+    if (!grid_) {
+      for (std::int64_t a = begin; a < end; ++a) {
+        const std::size_t before = nbr.size();
+        for (std::int64_t j = 0; j < n; ++j) {
+          if (j != a) {
+            keep(a, static_cast<std::int32_t>(j), nbr);
           }
         }
+        count[static_cast<std::size_t>(a - begin)] =
+            static_cast<std::int32_t>(nbr.size() - before);
       }
+      return;
+    }
+    RowBlock block;
+    for (std::int64_t i = begin; i < end;) {
+      const std::int64_t next = gridRows(i, end, false, block);
+      for (std::int64_t a = i; a < next; ++a) {
+        const auto k = static_cast<std::size_t>(a - i);
+        const std::size_t before = nbr.size();
+        for (std::int32_t p = block.off[k]; p < block.off[k + 1]; ++p) {
+          keep(a, block.nbr[static_cast<std::size_t>(p)], nbr);
+        }
+        count[static_cast<std::size_t>(a - begin)] =
+            static_cast<std::int32_t>(nbr.size() - before);
+      }
+      i = next;
     }
   };
   // A region costs more than a short gather. The pair kernels use 4096
-  // before they thread a half list. A dilute system can still report
-  // about one stencil candidate per atom, which is the same cheap pass,
-  // so the gather also stays serial unless the stencil holds more
-  // candidates than atoms.
+  // before they thread a half list, and a dilute system reports about one
+  // candidate per atom, so the gather stays serial unless the bound holds
+  // more candidates than atoms.
   constexpr std::uint64_t kMinParallelCandidates = 4096;
-  const bool worth = bound >= kMinParallelCandidates && bound > n;
-  const int nt = worth ? teamSize(n, kTeamMinAtoms) : 1;
-  if (nt <= 1) {
-    off_.assign(n + 1, 0);
-    nbr_.clear();
-    std::vector<std::int32_t> row;
-    for (std::size_t a = 0; a < n; ++a) {
-      off_[a] = static_cast<std::int32_t>(nbr_.size());
-      row.clear();
-      gather(a, row);
-      std::sort(row.begin(), row.end());
-      nbr_.insert(nbr_.end(), row.begin(), row.end());
-    }
-    off_[n] = static_cast<std::int32_t>(nbr_.size());
-    return;
-  }
-  // One buffer per slice, reserved once, written only by the slice that
-  // owns it. Joining in slice order is the atom order of one thread.
+  const bool worth = bound >= kMinParallelCandidates && bound > n_;
+  const int nt = worth ? teamSize(n_, kTeamMinAtoms) : 1;
+  // One buffer per slice, written only by the slice that owns it. Joining
+  // in slice order is the atom order of one thread, and each row is in
+  // index order, so the list does not depend on the slice count.
   struct Part {
     std::vector<std::int32_t> nbr;
     std::vector<std::int32_t> count;
   };
-  std::vector<Part> parts(static_cast<std::size_t>(nt));
-  forEachSlice(nt, [&](int t) {
-    const auto range = partition(static_cast<std::int64_t>(n), t, nt);
-    auto &part = parts[static_cast<std::size_t>(t)];
-    const auto len = static_cast<std::size_t>(range.end - range.begin);
-    part.count.assign(len, 0);
-    part.nbr.reserve(len * 64);
-    std::vector<std::int32_t> row;
-    row.reserve(64);
-    std::size_t k = 0;
-    for (std::int64_t i = range.begin; i < range.end; ++i, ++k) {
-      row.clear();
-      gather(static_cast<std::size_t>(i), row);
-      std::sort(row.begin(), row.end());
-      part.count[k] = static_cast<std::int32_t>(row.size());
-      part.nbr.insert(part.nbr.end(), row.begin(), row.end());
-    }
-  });
+  std::vector<Part> parts(static_cast<std::size_t>(nt < 1 ? 1 : nt));
+  if (nt <= 1) {
+    gather(0, n, parts[0].nbr, parts[0].count);
+  } else {
+    forEachSlice(nt, [&](int t) {
+      const auto range = partition(n, t, nt);
+      auto &part = parts[static_cast<std::size_t>(t)];
+      gather(range.begin, range.end, part.nbr, part.count);
+    });
+  }
   std::size_t total = 0;
   for (const Part &part : parts) {
     total += part.nbr.size();
   }
   nbr_.clear();
   nbr_.reserve(total);
-  off_.assign(n + 1, 0);
+  off_.assign(n_ + 1, 0);
   std::size_t cursor = 0;
   std::size_t atom = 0;
   for (const Part &part : parts) {
@@ -867,224 +302,156 @@ void Neighbours::buildStored(const double *xyz, std::size_t n,
       ++atom;
     }
   }
-  off_[n] = static_cast<std::int32_t>(nbr_.size());
+  off_[n_] = static_cast<std::int32_t>(nbr_.size());
 }
 
-void Neighbours::updateOrthorhombic(const double *xyz, std::size_t n,
-                                    const double *box9, const Spec &spec,
-                                    bool same_cell) {
-  bool wrapped = false;
-  if (reusable(xyz, n, spec, same_cell, wrapped)) {
+void Neighbours::update(const double *xyz, std::size_t n, const double *box9,
+                        const Spec &spec) {
+  const bool same_cell = built_ && std::memcmp(box_, box9, sizeof(box_)) == 0;
+  if (reusable(xyz, n, spec, same_cell)) {
     (void)generation();
-    if (wrapped) {
-      try {
-        buildCells(xyz, n);
-      } catch (...) {
-        discard();
-        throw;
-      }
-    }
-    xyz_ = xyz;
-    reused_ = true;
-    return;
-  }
-  const bool next_use_general = spec.image == Image::General;
-  MinimumImage next_general =
-      next_use_general ? MinimumImage(box9, spec.periodic) : MinimumImage{};
-  const std::uint64_t next_gen = nextGeneration();
-
-  // Nothing has changed up to here. From here only an allocation can
-  // throw, and the generation is stored once the rebuild is complete.
-  auto rebuild = [&]() {
-    built_ = false;
-    xyz_ = xyz;
-    reused_ = false;
-    n_ = n;
-    std::memcpy(box_, box9, sizeof(box_));
-    len_[0] = box9[0];
-    len_[1] = box9[4];
-    len_[2] = box9[8];
-    for (int k = 0; k < 3; ++k) {
-      periodic_[k] =
-          spec.periodic[static_cast<std::size_t>(k)] && len_[k] > 0.0;
-      inv_[k] = periodic_[k] && len_[k] > 0.0 ? 1.0 / len_[k] : 0.0;
-    }
-    image_ = spec.image;
-    use_general_ = next_use_general;
-    if (use_general_) {
-      general_ = next_general;
-    }
-    search_ = spec.cutoff + spec.skin;
-    if (!(search_ > 0.0)) {
-      search_ = 0.0;
-    }
-    key_.cutoff = spec.cutoff;
-    key_.skin = spec.skin;
-    key_.image = spec.image;
-    key_.mode = spec.mode;
-    key_.periodic = spec.periodic;
-    off_.clear();
-    nbr_.clear();
-    streaming_ = true;
-    if (n < 2 || !(search_ > 0.0)) {
-      streaming_ = false;
-      mode_ = Mode::Stored;
-      off_.assign(n + 1, 0);
-      nbr_.clear();
-      built_ = true;
-      ref_.assign(xyz, xyz + 3 * n);
-      return;
-    }
-    if (std::isinf(search_)) {
-      mode_ = Mode::Stream;
-      built_ = true;
-      return;
-    }
-    buildCells(xyz, n);
-    if (spec.mode == Mode::Stream) {
-      streaming_ = true;
-      mode_ = Mode::Stream;
-      built_ = true;
-      ref_.assign(xyz, xyz + 3 * n);
-      return;
-    }
-    const std::uint64_t bound = candidateBound();
-    const auto avail = availableBytes();
-    const auto index_bytes = static_cast<std::uint64_t>(sizeof(std::int32_t));
-    const bool bounded = bound <= static_cast<std::uint64_t>(0x7fffffff);
-    const bool over_budget = avail > 0 && bound > avail / index_bytes;
-    const bool fits = bounded && !over_budget;
-    const bool want_store =
-        spec.mode == Mode::Stored ? fits : spec.mode == Mode::Auto && fits;
-    if (want_store) {
-      buildStored(xyz, n, bound);
-      streaming_ = false;
-      mode_ = Mode::Stored;
-      ++builds_;
-    } else {
-      streaming_ = true;
-      mode_ = Mode::Stream;
-    }
-    built_ = true;
-    ref_.assign(xyz, xyz + 3 * n);
-  };
-  try {
-    rebuild();
-  } catch (...) {
-    discard();
-    throw;
-  }
-  generation_.store(next_gen, std::memory_order_release);
-}
-
-RGPOT_SKEW_SECTION void Neighbours::update(const double *xyz, std::size_t n,
-                                           const double *box9,
-                                           const Spec &spec) {
-  const bool same_cell =
-      built_ && std::memcmp(box_, box9, sizeof(box_)) == 0;
-  const bool skewed =
-      same_cell ? std::signbit(inv_[0]) : !orthorhombicCell(box9);
-  if (!skewed) {
-    updateOrthorhombic(xyz, n, box9, spec, same_cell);
-    return;
-  }
-
-  // The bins held now were built for this cell and search. A rebuild
-  // replaces both before it hands those bins to the workspace.
-  double previous_box[9];
-  std::memcpy(previous_box, box_, sizeof(previous_box));
-  const bool previous_periodic[3] = {periodic_[0], periodic_[1], periodic_[2]};
-  const double previous_search = search_;
-
-  auto build_fractional_cells =
-      [&](const FractionalPlan &plan) RGPOT_SKEW_SECTION {
-    auto &workspace = fractionalWorkspace();
-    const int previous_axes[3] = {nx_, ny_, nz_};
-    nx_ = plan.axes[0];
-    ny_ = plan.axes[1];
-    nz_ = plan.axes[2];
-    const auto ncells = static_cast<std::size_t>(nx_) *
-                        static_cast<std::size_t>(ny_) *
-                        static_cast<std::size_t>(nz_);
-    cell_of_.swap(workspace.cell);
-    cell_start_.swap(workspace.start);
-    // The workspace now holds the previous bins. It is marked valid only
-    // once they are recorded below, after the last allocation here.
-    workspace.cells_valid = false;
-    if (!plan.prefix_ready) {
-      for (std::size_t c = 0; c < ncells; ++c) {
-        cell_start_[c + 1] += cell_start_[c];
-      }
-    }
-    cell_atoms_.assign(n, 0);
-    for (std::size_t a = 0; a < n; ++a) {
-      const auto c = static_cast<std::size_t>(cell_of_[a]);
-      cell_atoms_[static_cast<std::size_t>(cell_start_[c]++)] =
-          static_cast<std::int32_t>(a);
-    }
-    for (std::size_t c = ncells; c > 0; --c) {
-      cell_start_[c] = cell_start_[c - 1];
-    }
-    cell_start_[0] = 0;
-    if (plan.cache_previous && ref_.size() == 3 * n) {
-      workspace.coordinate.assign(ref_.begin(), ref_.end());
-      std::memcpy(workspace.cached_box, previous_box,
-                  sizeof(workspace.cached_box));
-      std::memcpy(workspace.cached_periodic, previous_periodic,
-                  sizeof(workspace.cached_periodic));
-      workspace.cached_edge = previous_search;
-      workspace.cached_axes[0] = previous_axes[0];
-      workspace.cached_axes[1] = previous_axes[1];
-      workspace.cached_axes[2] = previous_axes[2];
-      workspace.cells_valid = true;
-    } else {
-      workspace.cells_valid = false;
-    }
-  };
-
-  bool wrapped = false;
-  if (reusable(xyz, n, spec, same_cell, wrapped)) {
-    (void)generation();
-    if (wrapped) {
-      FractionalPlan plan;
-      prepareFractionalCells(xyz, n, box_, periodic_, search_, plan);
-      try {
-        build_fractional_cells(plan);
-      } catch (...) {
-        discard();
-        throw;
-      }
-    }
     xyz_ = xyz;
     reused_ = true;
     return;
   }
 
-  const bool same_general = built_ && use_general_ &&
-                            key_.periodic == spec.periodic &&
-                            std::memcmp(box_, box9, sizeof(box_)) == 0;
-  MinimumImage next_general =
-      same_general ? general_ : MinimumImage(box9, spec.periodic);
+  // Everything that can refuse the geometry runs before any member
+  // changes, so a throw leaves the previous list and its generation.
+  const bool skewed = same_cell ? skewed_ : !orthorhombicCell(box9);
+  const bool next_use_general = skewed || spec.image == Image::General;
+  const bool same_general = same_cell && use_general_ && key_.periodic == spec.periodic;
+  MinimumImage next_general = !next_use_general ? MinimumImage{}
+                              : same_general    ? general_
+                                                : MinimumImage(box9, spec.periodic);
   bool next_periodic[3]{};
   for (int k = 0; k < 3; ++k) {
-    next_periodic[k] = spec.periodic[static_cast<std::size_t>(k)];
+    // A periodic axis of an orthorhombic cell needs a length to fold by.
+    next_periodic[k] =
+        spec.periodic[static_cast<std::size_t>(k)] && (skewed || box9[4 * k] > 0.0);
   }
   double next_search = spec.cutoff + spec.skin;
   if (!(next_search > 0.0)) {
     next_search = 0.0;
   }
-  const bool fractional_path =
-      next_periodic[0] || next_periodic[1] || next_periodic[2];
-  FractionalPlan plan;
-  plan.cache_previous = same_general;
-  if (fractional_path && n >= 2 && next_search > 0.0 &&
-      !std::isinf(next_search)) {
-    prepareFractionalCells(xyz, n, box9, next_periodic, next_search, plan);
+  const bool searched = n >= 2 && next_search > 0.0 && !std::isinf(next_search);
+  bool next_every = false;
+  std::size_t next_bins = 1;
+  std::uint64_t bound = 0;
+  std::shared_ptr<Grid> next_grid;
+  if (searched) {
+    for (std::size_t k = 0; k < 3 * n; ++k) {
+      if (!std::isfinite(xyz[k])) {
+        throw std::invalid_argument("fractional coordinate must be finite");
+      }
+    }
+    const bool any_periodic = next_periodic[0] || next_periodic[1] || next_periodic[2];
+    if (skewed && any_periodic) {
+      // A sheared cell that cannot be inverted cannot be searched, and a
+      // coordinate whose fractional image overflows has no bin.
+      double inv[9]{};
+      double dual_norm[3]{};
+      invertCell(box9, inv, dual_norm);
+      for (std::size_t a = 0; a < n; ++a) {
+        const double px = xyz[3 * a] - xyz[0];
+        const double py = xyz[3 * a + 1] - xyz[1];
+        const double pz = xyz[3 * a + 2] - xyz[2];
+        for (int k = 0; k < 3; ++k) {
+          const double s = (px * inv[k] + py * inv[3 + k]) + pz * inv[6 + k];
+          if (!std::isfinite(s)) {
+            throw std::invalid_argument("fractional coordinate must be finite");
+          }
+        }
+      }
+    }
+    double edges = 0.0;
+    for (int a = 0; a < 3; ++a) {
+      edges += std::sqrt(box9[3 * a] * box9[3 * a] + box9[3 * a + 1] * box9[3 * a + 1] +
+                         box9[3 * a + 2] * box9[3 * a + 2]);
+    }
+    // The nearest image of a pair in a fully periodic cell is at most half
+    // the sum of the edge lengths away. A radius that reaches that far
+    // takes every pair, and there is nothing to search.
+    next_every = next_periodic[0] && next_periodic[1] && next_periodic[2] &&
+                 next_search >= 0.5 * edges;
+    if (next_every) {
+      const auto pairs = static_cast<std::uint64_t>(n);
+      bound = pairs > 0xffffffffULL ? std::numeric_limits<std::uint64_t>::max()
+                                    : pairs * (pairs - 1);
+    } else {
+      const lc_row_ops &ops = detail::linkcellOps();
+      // linkcell takes lengths near one. A search radius far from that is
+      // brought there by a power of two, which changes no rounding.
+      int exponent = 0;
+      (void)std::frexp(next_search, &exponent);
+      const double scale = exponent > 9 || exponent < -9 ? std::ldexp(1.0, -exponent) : 1.0;
+      double lattice[9];
+      for (int k = 0; k < 9; ++k) {
+        lattice[k] = box9[k] * scale;
+      }
+      if (lattice[1] == 0.0 && lattice[2] == 0.0 && lattice[3] == 0.0 && lattice[5] == 0.0 &&
+          lattice[6] == 0.0 && lattice[7] == 0.0) {
+        // An edge and its negative span the same lattice.
+        lattice[0] = std::abs(lattice[0]);
+        lattice[4] = std::abs(lattice[4]);
+        lattice[8] = std::abs(lattice[8]);
+      }
+      std::vector<double> scaled;
+      const double *points = xyz;
+      double reach = 0.0;
+      if (scale != 1.0) {
+        scaled.resize(3 * n);
+        for (std::size_t k = 0; k < 3 * n; ++k) {
+          scaled[k] = xyz[k] * scale;
+        }
+        points = scaled.data();
+      }
+      for (std::size_t k = 0; k < 3 * n; ++k) {
+        reach = std::max(reach, std::abs(points[k]));
+      }
+      // The grid measures a pair from coordinates it folded into the
+      // cell, and the walks measure it from the coordinates as given. The
+      // two can differ in the last bits, more for an atom far outside the
+      // cell. The radius is widened by more than that difference, and
+      // every walk then keeps a pair by its own distance.
+      double radius = next_search * scale;
+      radius += 64.0 * std::numeric_limits<double>::epsilon() * (reach + edges * scale + radius);
+      const lc_cell cell{lattice[0], lattice[1], lattice[2], lattice[3], lattice[4], lattice[5],
+                         lattice[6], lattice[7], lattice[8], 0.0,        0.0,        0.0};
+      const int pbc[3] = {next_periodic[0] ? 1 : 0, next_periodic[1] ? 1 : 0,
+                          next_periodic[2] ? 1 : 0};
+      next_grid = std::make_shared<Grid>();
+      next_grid->ops = &ops;
+      // A closed radius, and an atom's own images are never a pair here.
+      if (ops.build(points, n, &cell, pbc, radius, nullptr, 0.0, 1, 1, &next_grid->handle) != 0) {
+        const std::string why = detail::linkcellError(ops);
+        next_grid.reset();
+        // A cell too long for its bins, or atoms too far apart for a bin
+        // index, is walked as one bin: every pair is a candidate, as in a
+        // cell the radius covers. linkcell names those two refusals
+        // "linked-cell mesh is too fine" and "n * k overflows".
+        if (why.find("mesh is too fine") == std::string::npos &&
+            why.find("overflows") == std::string::npos) {
+          throw std::invalid_argument("linkcell: " + why);
+        }
+        next_every = true;
+        const auto pairs = static_cast<std::uint64_t>(n);
+        bound = pairs > 0xffffffffULL ? std::numeric_limits<std::uint64_t>::max()
+                                      : pairs * (pairs - 1);
+      }
+    }
+    if (next_grid) {
+      const lc_row_ops &ops = *next_grid->ops;
+      if (ops.bound(next_grid->handle, &bound) != 0) {
+        throw std::invalid_argument(std::string("linkcell: ") + detail::linkcellError(ops));
+      }
+      next_bins = std::max<std::size_t>(1, ops.bins(next_grid->handle));
+    }
   }
   const std::uint64_t next_gen = nextGeneration();
 
-  // As in updateOrthorhombic, only an allocation can throw from here, and
-  // the generation is stored once the rebuild is complete.
+  // Nothing has changed up to here. From here only an allocation, or a
+  // read of the grid, can throw, and the generation is stored once the
+  // rebuild is complete.
   auto rebuild = [&]() {
     built_ = false;
     xyz_ = xyz;
@@ -1096,15 +463,11 @@ RGPOT_SKEW_SECTION void Neighbours::update(const double *xyz, std::size_t n,
     len_[2] = box9[8];
     for (int k = 0; k < 3; ++k) {
       periodic_[k] = next_periodic[k];
-      inv_[k] = 0.0;
+      inv_[k] = !skewed && periodic_[k] && len_[k] > 0.0 ? 1.0 / len_[k] : 0.0;
     }
-    // General minimum image owns every skewed fold, leaving the Cartesian
-    // inverse unused. Avoid forming diagonal reciprocals: a valid skewed basis
-    // may have a zero diagonal entry. The sign bit caches the cell
-    // classification without changing the public class layout.
-    inv_[0] = -0.0;
+    skewed_ = skewed;
     image_ = spec.image;
-    use_general_ = true;
+    use_general_ = next_use_general;
     general_ = std::move(next_general);
     search_ = next_search;
     key_.cutoff = spec.cutoff;
@@ -1114,6 +477,9 @@ RGPOT_SKEW_SECTION void Neighbours::update(const double *xyz, std::size_t n,
     key_.periodic = spec.periodic;
     off_.clear();
     nbr_.clear();
+    grid_ = std::move(next_grid);
+    bins_ = next_bins;
+    every_ = next_every;
     streaming_ = true;
     if (n < 2 || !(search_ > 0.0)) {
       streaming_ = false;
@@ -1128,33 +494,20 @@ RGPOT_SKEW_SECTION void Neighbours::update(const double *xyz, std::size_t n,
       built_ = true;
       return;
     }
-    if (fractional_path) {
-      build_fractional_cells(plan);
-    } else {
-      buildCells(xyz, n);
-    }
-    if (spec.mode == Mode::Stream) {
-      streaming_ = true;
-      mode_ = Mode::Stream;
-      built_ = true;
-      ref_.assign(xyz, xyz + 3 * n);
-      return;
-    }
-    const std::uint64_t bound = candidateBound();
     const auto avail = availableBytes();
     const auto index_bytes = static_cast<std::uint64_t>(sizeof(std::int32_t));
     const bool bounded = bound <= static_cast<std::uint64_t>(0x7fffffff);
     const bool over_budget = avail > 0 && bound > avail / index_bytes;
     const bool fits = bounded && !over_budget;
-    const bool want_store =
-        spec.mode == Mode::Stored ? fits : spec.mode == Mode::Auto && fits;
+    const bool want_store = spec.mode != Mode::Stream && fits;
     if (want_store) {
-      buildStored(xyz, n, bound);
       streaming_ = false;
+      buildStored(bound);
+      // A stored list is walked from its own rows.
+      grid_.reset();
       mode_ = Mode::Stored;
       ++builds_;
     } else {
-      streaming_ = true;
       mode_ = Mode::Stream;
     }
     built_ = true;
@@ -1168,7 +521,5 @@ RGPOT_SKEW_SECTION void Neighbours::update(const double *xyz, std::size_t n,
   }
   generation_.store(next_gen, std::memory_order_release);
 }
-
-#undef RGPOT_SKEW_SECTION
 
 } // namespace rgpot::nlist

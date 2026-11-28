@@ -1,0 +1,10 @@
+[wrap-git]
+directory = linkcell-headers
+url = https://github.com/d-SEAMS/linkcell.git
+# The row grid, its operations table and the ABI stamp.
+revision = ff8d1b04dcca03fa235f9ac6ac0521525ec3e275
+depth = 1
+patch_directory = linkcell-headers
+
+[provide]
+dependency_names = linkcell-headers
