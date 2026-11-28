@@ -25,6 +25,13 @@ fi
 # The header librgpot was compiled against is the one of this commit.
 cmp "$src/$header" "$root/third_party/linkcell/linkcell.h"
 
+# The row grid needs no OpenMP. linkcell otherwise compiles its OpenMP
+# k-nearest region, which on macOS needs libomp, and a runner has none
+# before the pixi environment is set up.
+case "${target:-$(uname -s)}" in
+  *darwin* | Darwin) export LINKCELL_OPENMP=0 ;;
+esac
+
 if [ -n "$target" ]; then
   cargo build --manifest-path "$src/Cargo.toml" --release --locked --lib --target "$target"
   out="$src/target/$target/release"
