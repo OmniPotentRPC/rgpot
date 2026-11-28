@@ -14384,17 +14384,27 @@ The layout revision moves when an exported struct changes size, field order or
 field type; callers and libraries with different layout revisions never match.
 
 The stamp is not an ELF soversion.
-In a Meson build with `with_rust_core`, `librgpot` links the static archive
-`librgpot_core.a` and keeps only the archive members it references.
-The umbrella references none of that archive's C ABI, so the shared library
-exports 75 `rgpot_*` symbols, all of them from the rest of the umbrella.
-Two of those are `rgpot_builtin_muller_brown_new` and
-`rgpot_muller_brown_config_default`, and 22 are the `rgpot_md_session_*` entry
-points.
-Two more are `rgpot_lammpc_potential` and `rgpot_minimage_wrap`.
-The archive still holds the whole C ABI, and the Meson test `abi_core_symbols`
-checks the archive rather than the shared library.
-The Meson test `rgpot_so_exports` pins the export count.
+In a Meson build with `with_rust_core`, a shared ELF `librgpot` exports the
+public C ABI of `rgpot-core` and nothing else of its archive.
+The build partial-links every member of `librgpot_core.a` into one object
+and makes every global of it local except the names in
+`scripts/abi_core_baseline.txt`, and those in
+`scripts/abi_core_rpc_baseline.txt` when rpc is on
+(`scripts/rust_core_public_object.py`).
+`librgpot` links that object, so it exports 125 `rgpot_*` symbols, or 132
+with rpc: the 75 of the C++ side and the 50 (or 57) of the core.
+Two of the C++ side's are `rgpot_builtin_muller_brown_new` and
+`rgpot_muller_brown_config_default`, 22 are the `rgpot_md_session_*` entry
+points, and two more are `rgpot_lammpc_potential` and `rgpot_minimage_wrap`.
+No other name of the archive is exported: not the Rust standard library, and
+not the C ABI of `eindir-core`, which a Rust consumer links through its own
+dependency.
+A static `librgpot` leaves the archive to the consumer, which links it from
+`rgpot_dep`.
+The Meson test `abi_core_symbols` checks the archive itself, and
+`rgpot_so_exports` checks the exported set of the shared library: the
+baseline names, the count, and no Rust-mangled, `eindir_*`, `lc_*`,
+`minimage_*` or `rgpot_fast_*` name.
 
 ### Scope
 
@@ -38319,7 +38329,7 @@ towncrier marker.
 
 ## Unreleased
 
-The Rust fast-list library is gone, and with it `rgpot/nlist/fastnlist.h`, `rgpot_fast_pairs`, `rgpot_fast_wrap`, `rgpot_fast_wrap_axes`, `rgpot_fast_last_error`, the meson option `with_fast_nlist`, and the `rgpot-bundle` crate. The pair search is the linkcell library `librgpot` loads at run time, and the minimum-image wrap is now `rgpot_minimage_wrap` (`rgpot/nlist/rgpot_minimage.h`), which calls the minimage library `librgpot` loads the same way: from the path given to `rgpot::nlist::setMinimageLibrary`, `RGPOT_MINIMAGE_LIBRARY`, or beside `librgpot`. Building `librgpot` needs neither cargo nor a minimage library. The Fortran water-H kernel takes the wrap when minimage loads and its 26-image scan otherwise. A sheared cell with an open axis, which minimage's wrap does not serve, takes minimage's nearest image. A shared `librgpot` built with `with_rust_core` exports 75 `rgpot_*` symbols: the core archive is no longer whole-archived through the bundle, so its C ABI is not re-exported.
+The Rust fast-list library is gone, and with it `rgpot/nlist/fastnlist.h`, `rgpot_fast_pairs`, `rgpot_fast_wrap`, `rgpot_fast_wrap_axes`, `rgpot_fast_last_error`, the meson option `with_fast_nlist`, and the `rgpot-bundle` crate. The pair search is the linkcell library `librgpot` loads at run time, and the minimum-image wrap is now `rgpot_minimage_wrap` (`rgpot/nlist/rgpot_minimage.h`), which calls the minimage library `librgpot` loads the same way: from the path given to `rgpot::nlist::setMinimageLibrary`, `RGPOT_MINIMAGE_LIBRARY`, or beside `librgpot`. Building `librgpot` needs neither cargo nor a minimage library. The Fortran water-H kernel takes the wrap when minimage loads and its 26-image scan otherwise. A sheared cell with an open axis, which minimage's wrap does not serve, takes minimage's nearest image. A shared `librgpot` built with `with_rust_core` still exports rgpot-core's public C ABI, 125 `rgpot_*` symbols, or 132 with rpc, and no longer exports the rest of the Rust archive: the standard library's symbols and eindir's C ABI, which the bundle leaked.
 
 A MinGW link of the shared library follows static libgfortran with
 libquadmath, so quadmath_snprintf is resolved. The MSYS2 CI job
