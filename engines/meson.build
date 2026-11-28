@@ -67,23 +67,26 @@ if not meson.is_subproject()
         subdir: 'rgpot',
     )
 endif
-test(
-    'coupled_well_engine',
-    executable(
-        'test_coupled_well_engine',
-        files('test_coupled_well_engine.c'),
-        link_with: coupled_well_engine,
-        dependencies: thread_dep,
-        include_directories: [engines_inc, rgpot_inc],
-        c_args: [
-            '-DRGPOT_ENGINE_PROJECT_VERSION="@0@"'.format(
-                meson.project_version(),
-            ),
-        ],
-        link_language: 'cpp',
-    ),
-    timeout: 60,
-)
+# The threaded checks use POSIX threads, which MSVC does not have.
+if meson.get_compiler('c').has_header('pthread.h')
+    test(
+        'coupled_well_engine',
+        executable(
+            'test_coupled_well_engine',
+            files('test_coupled_well_engine.c'),
+            link_with: coupled_well_engine,
+            dependencies: thread_dep,
+            include_directories: [engines_inc, rgpot_inc],
+            c_args: [
+                '-DRGPOT_ENGINE_PROJECT_VERSION="@0@"'.format(
+                    meson.project_version(),
+                ),
+            ],
+            link_language: 'cpp',
+        ),
+        timeout: 60,
+    )
+endif
 test(
     'coupled_well_engine_exports',
     python3_runner,
