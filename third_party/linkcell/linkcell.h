@@ -80,8 +80,7 @@
 
 /**
  * The cell is singular, has a determinant outside the accepted range,
- * a zero or non-finite periodic face width, or a negative periodic
- * edge on a diagonal cell.
+ * or has a zero or non-finite periodic face width.
  */
 #define LC_STATUS_BAD_CELL 6
 
