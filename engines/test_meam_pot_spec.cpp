@@ -45,8 +45,9 @@ int main() {
     return fail(lower.error);
   }
   const rgpot::spec::Built missing = rgpot::spec::build("MEAM", {}, 0.0);
-  if (missing.pot || missing.error.find("library") == std::string::npos) {
-    return fail("a missing library was accepted");
+  if (missing.pot || missing.error != "MEAM needs library <path>") {
+    return fail(missing.pot ? std::string("a missing library was accepted")
+                            : missing.error);
   }
 
   rgpot::MEAMConfig cfg;
