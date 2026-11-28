@@ -862,6 +862,150 @@ TEST_CASE("Lenosky silicon matches the eOn reference", "[fortran][lenosky]") {
   requireNoNetForce(forces);
 }
 
+namespace {
+
+struct LenoskyStress {
+  double energy = 0.0;
+  std::array<double, 9> stress{};
+};
+
+LenoskyStress lenoskyStress(const std::vector<double> &R,
+                           const std::array<double, 9> &box) {
+  std::vector<double> F(R.size(), 0.0);
+  const std::vector<int> types(R.size() / 3, 14);
+  rgpot::ForceInput in{.nAtoms = R.size() / 3,
+                       .pos = R.data(),
+                       .atmnrs = types.data(),
+                       .box = box.data()};
+  rgpot::ForceOut fo{.F = F.data(),
+                     .energy = 0.0,
+                     .variance = 0.0,
+                     .stress = {},
+                     .has_stress = 0};
+  const rgpot::fortranpots::LenoskyPot pot;
+  pot.forceImpl(in, &fo);
+  REQUIRE(fo.has_stress == 1);
+  LenoskyStress out{fo.energy, {}};
+  std::copy(fo.stress, fo.stress + 9, out.stress.begin());
+  return out;
+}
+
+/// (1/V) dE/d(eps_row,col) by the fourth-order central difference, step
+/// 2e-5. The strain maps every position and cell row r to r (I + eps).
+/// The spline is only C2, so the larger step used for the analytic
+/// kernels sits on the jump in the third derivative.
+double lenoskyStrainDifference(const std::vector<double> &R,
+                               const std::array<double, 9> &box, int row,
+                               int col) {
+  constexpr double h = 2e-5;
+  auto energyAt = [&](double eps) {
+    std::vector<double> p = R;
+    std::array<double, 9> cell = box;
+    for (std::size_t a = 0; a < R.size() / 3; ++a) {
+      p[3 * a + col] += eps * R[3 * a + row];
+    }
+    for (int k = 0; k < 3; ++k) {
+      cell[3 * k + col] += eps * box[3 * k + row];
+    }
+    return lenoskyStress(p, cell).energy;
+  };
+  return (8.0 * (energyAt(h) - energyAt(-h)) -
+          (energyAt(2 * h) - energyAt(-2 * h))) /
+         (12.0 * h * rgpot::cellVolume(box.data()));
+}
+
+} // namespace
+
+TEST_CASE("Lenosky silicon stress matches a strain difference",
+          "[fortran][lenosky][stress]") {
+  rgpot::fortranpots::LenoskyPot pot;
+  REQUIRE(pot.caps().stress);
+  const double a = 5.431;
+  std::vector<double> diamond;
+  rgpot::test_fixtures::appendDiamond(diamond, 2, a);
+
+  SECTION("periodic diamond") {
+    const std::array<double, 9> box{2 * a, 0, 0, 0, 2 * a, 0, 0, 0, 2 * a};
+    const LenoskyStress got = lenoskyStress(diamond, box);
+    REQUIRE(got.stress[1] == got.stress[3]);
+    REQUIRE(got.stress[2] == got.stress[6]);
+    REQUIRE(got.stress[5] == got.stress[7]);
+    for (int k = 0; k < 9; ++k) {
+      CAPTURE(k, got.stress[k]);
+      REQUIRE_THAT(got.stress[k],
+                   WithinAbs(lenoskyStrainDifference(diamond, box, k / 3, k % 3),
+                             5e-10));
+    }
+  }
+
+  SECTION("strained rattled silicon cell") {
+    const std::array<double, 9> box{2 * a, 0,         0,        0.12 * a, 2 * a,
+                                    0,      0.05 * a, -0.08 * a, 2 * a};
+    std::vector<double> rattled = diamond;
+    for (std::size_t i = 0; i < rattled.size(); i += 3) {
+      const double k = static_cast<double>(i / 3);
+      rattled[i] += 0.08 * std::sin(1.3 * k);
+      rattled[i + 1] += 0.08 * std::sin(1.7 * k + 0.4);
+      rattled[i + 2] += 0.08 * std::sin(2.1 * k + 0.8);
+    }
+    const LenoskyStress got = lenoskyStress(rattled, box);
+    REQUIRE(got.stress[1] == got.stress[3]);
+    REQUIRE(got.stress[2] == got.stress[6]);
+    REQUIRE(got.stress[5] == got.stress[7]);
+    for (int k = 0; k < 9; ++k) {
+      CAPTURE(k, got.stress[k]);
+      REQUIRE_THAT(got.stress[k],
+                   WithinAbs(lenoskyStrainDifference(rattled, box, k / 3, k % 3),
+                             5e-10));
+    }
+  }
+}
+
+TEST_CASE(
+    "Lenosky batch returns the forceImpl energies and forces without stress",
+    "[fortran][lenosky][stress]") {
+  rgpot::fortranpots::LenoskyPot pot;
+  const double l = 3 * 5.431;
+  const std::array<double, 9> compressed{0.98 * l, 0, 0, 0, 0.98 * l,
+                                         0,        0, 0, 0.98 * l};
+  const std::array<double, 9> sheared{l, 0,        0,         0.10 * l, l,
+                                      0, 0.05 * l, -0.07 * l, l};
+  const std::array<std::array<double, 9>, 2> boxes{compressed, sheared};
+  const std::array<std::vector<double>, 2> R{siBlock(compressed, 0.0),
+                                             siBlock(sheared, 0.1)};
+  const std::vector<int> types(R[0].size() / 3, 14);
+
+  std::array<std::vector<double>, 2> refF, gotF;
+  std::vector<rgpot::ForceInput> in;
+  std::array<rgpot::ForceOut, 2> ref{}, got{};
+  for (std::size_t s = 0; s < 2; ++s) {
+    refF[s].assign(R[s].size(), 0.0);
+    gotF[s].assign(R[s].size(), 0.0);
+    in.push_back({.nAtoms = R[s].size() / 3,
+                  .pos = R[s].data(),
+                  .atmnrs = types.data(),
+                  .box = boxes[s].data()});
+    ref[s].F = refF[s].data();
+    got[s].F = gotF[s].data();
+    std::fill(got[s].stress, got[s].stress + 9, 1.0);
+    got[s].has_stress = 1;
+    pot.forceImpl(in[s], &ref[s]);
+    REQUIRE(ref[s].has_stress == 1);
+  }
+
+  pot.forceBatch({.nSystems = 2, .in = in.data(), .out = got.data()});
+  for (std::size_t s = 0; s < 2; ++s) {
+    CAPTURE(s);
+    REQUIRE(got[s].energy == ref[s].energy);
+    REQUIRE(gotF[s] == refF[s]);
+    REQUIRE(got[s].variance == 0.0);
+    REQUIRE(got[s].has_stress == 0);
+    for (const double v : got[s].stress) {
+      REQUIRE(v == 0.0);
+    }
+  }
+}
+
 TEST_CASE("EAM aluminium matches the EON r2549 Fortran energy",
           "[fortran][eamal]") {
   rgpot::fortranpots::EAMAlPot pot;
