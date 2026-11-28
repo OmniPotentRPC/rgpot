@@ -61,6 +61,21 @@ let P = import "pins.ncl" in
       },
     },
 
+  # Builds the linkcell library the neighbour search loads at run time, at
+  # the commit third_party/linkcell/PIN names, and exports
+  # RGPOT_LINKCELL_LIBRARY (ci/gha/build-linkcell.sh).
+  linkcell_runtime = {
+    name = "Build the linkcell runtime",
+    uses = "./.github/actions/linkcell",
+  },
+
+  linkcell_runtime_for = fun triple =>
+    {
+      name = "Build the linkcell runtime",
+      uses = "./.github/actions/linkcell",
+      with = { target = triple },
+    },
+
   ensure_potctl = {
     name = "Ensure potctl (OS-matched portable/fat artifact)",
     uses = P.ensure_potctl,

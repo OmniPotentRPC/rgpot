@@ -256,7 +256,7 @@ in
         },
       },
       steps =
-        [S.checkout_full, S.ensure_potctl, S.setup_pixi "devbld rpctest" "devbld", S.ccache_step_matrix_sys]
+        [S.checkout_full, S.linkcell_runtime, S.ensure_potctl, S.setup_pixi "devbld rpctest" "devbld", S.ccache_step_matrix_sys]
         @ [meson_build_test, cmake_build_test, rpc_integration],
     },
     # Single explicit Windows leg, deliberately NOT folded into the
@@ -269,6 +269,7 @@ in
       "timeout-minutes" = 25,
       steps = [
         S.checkout_minimal,
+        S.linkcell_runtime,
         # No activate-environment: vs2022_win-64/vswhere rewrite PATH and
         # setup-pixi refuses non-append activation. Use `pixi run -e devbld`.
         # environments is space-separated (comma forms one invalid name).
@@ -283,7 +284,7 @@ in
     build_mingw_wine = {
       name = "meson / ubuntu-24.04 mingw-w64 cross [tests under wine]",
       "runs-on" = P.ubuntu_mingw,
-      steps = [S.checkout_minimal, mingw_wine_install, mingw_wine_build_test],
+      steps = [S.checkout_minimal, mingw_wine_install, S.linkcell_runtime_for "x86_64-pc-windows-gnu", mingw_wine_build_test],
     },
     build_msys2_mingw64 = {
       name = "meson / windows-latest MSYS2 MINGW64",
@@ -296,6 +297,7 @@ in
           run = "git config --global core.autocrlf false",
         },
         S.checkout_minimal,
+        S.linkcell_runtime,
         {
           uses = P.setup_msys2,
           with = {
@@ -328,6 +330,7 @@ in
       "timeout-minutes" = 25,
       steps = [
         S.checkout_minimal,
+        S.linkcell_runtime,
         S.setup_pixi_default "default",
         nodownload_export,
         nodownload_build_test,
@@ -344,6 +347,7 @@ in
       "timeout-minutes" = 25,
       steps = [
         S.checkout_minimal,
+        S.linkcell_runtime,
         S.setup_pixi "devbld" "devbld",
         fast_nlist_off_build_test,
       ],
@@ -358,6 +362,7 @@ in
       "timeout-minutes" = 30,
       steps = [
         S.checkout_minimal,
+        S.linkcell_runtime,
         S.setup_pixi "devbld" "devbld",
         thread_limit_build,
         thread_limit_test "1",
@@ -421,6 +426,7 @@ in
       },
       steps = [
         S.checkout_full,
+        S.linkcell_runtime,
         S.ensure_potctl,
         S.setup_pixi "devbld rpctest" "devbld",
         S.ccache_step_matrix_sys,
