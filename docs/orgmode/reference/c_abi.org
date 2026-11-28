@@ -12,9 +12,9 @@ A C caller includes
 =rgpot/eindir_abi.hpp= first, which declares both; a C++ caller includes =rgpot/c_api.hpp=.
 The RPC names are declared only when =RGPOT_HAS_RPC= is defined before the
 header.
-The neighbour-list, fast-list and plugin symbols of =librgpot= have their own
-pages: [[file:nlist_abi.org][Neighbour-list C ABI]],
-[[file:fast_nlist.org][Fast neighbour list]] and
+The neighbour-list, minimum-image and plugin symbols of =librgpot= have their
+own pages: [[file:nlist_abi.org][Neighbour-list C ABI]],
+[[file:minimage_wrap.org][Minimum-image wrap C ABI]] and
 [[file:plugin_abi.org][Plugin ABI]].
 Why the ABI stamp exists is in
 [[file:../explanation/abi-stamps.org][ABI stamps]], and how to bump it is in

@@ -16,10 +16,6 @@
 #include <string>
 #include <vector>
 
-#ifdef RGPOT_HAS_FAST_NLIST
-#include "rgpot/nlist/fastnlist.h"
-#endif
-
 #include <catch2/catch_all.hpp>
 
 #include "rgpot/LennardJones/LJClusterPot.hpp"
@@ -396,33 +392,6 @@ TEST_CASE("A wide cell matches the fused scan", "[fastnlist][linkcell]") {
   require_close(out.energy, forces, moved_ref);
 }
 
-#ifdef RGPOT_HAS_FAST_NLIST
-TEST_CASE("Fast wraps separations spanning several periodic images",
-          "[fastnlist][minimage]") {
-  const double ortho[9] = {10, 0, 0, 0, 10, 0, 0, 0, 10};
-  const double diffs[6] = {25, 0, 0, 35, 0, 0};
-  double wrapped[6]{};
-  REQUIRE(rgpot_fast_wrap(ortho, diffs, 2, wrapped) == 0);
-  REQUIRE(std::abs(wrapped[0]) == 5);
-  REQUIRE(std::abs(wrapped[3]) == 5);
-  REQUIRE(wrapped[1] == 0);
-  REQUIRE(wrapped[2] == 0);
-  REQUIRE(wrapped[4] == 0);
-  REQUIRE(wrapped[5] == 0);
-
-  // 2.6 a + 3.4 b in a cell with b tilted by 2 A. The wrapped
-  // fractional vector is -0.4 a + 0.4 b.
-  const double triclinic[9] = {10, 0, 0, 2, 10, 0, 0, 0, 10};
-  const double triclinic_diff[3] = {32.8, 34, 0};
-  double triclinic_wrapped[3]{};
-  REQUIRE(rgpot_fast_wrap(triclinic, triclinic_diff, 1, triclinic_wrapped) == 0);
-  REQUIRE_THAT(triclinic_wrapped[0], WithinAbs(-3.2, 1e-12));
-  REQUIRE_THAT(triclinic_wrapped[1], WithinAbs(4.0, 1e-12));
-  REQUIRE(triclinic_wrapped[2] == 0);
-}
-
-#endif
-
 TEST_CASE("A narrow cell past the old pair cap is every unordered pair", "[fastnlist]") {
   // The client bridge places 10k atoms in a 10 A box under the default
   // Lennard-Jones cutoff of 15 A. A count just above the old 4096 guard
@@ -521,7 +490,7 @@ TEST_CASE("Optbench LJ clusters and the Pt island match the fused scan", "[fastn
 }
 
 #ifdef RGPOT_HAS_FORTRAN_POTS
-TEST_CASE("Water plus H wraps every leg with minimage", "[fastnlist][water]") {
+TEST_CASE("Water plus H wraps every leg", "[fastnlist][water]") {
   constexpr int nmol = 2;
   constexpr int nat = 3 * nmol + 1;
   std::vector<double> pos(3 * nat, 0.0);

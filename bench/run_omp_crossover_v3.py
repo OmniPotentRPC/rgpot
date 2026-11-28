@@ -171,7 +171,6 @@ def configure_arm(worktree: Path, build: Path) -> None:
         "-Dwith_skala=false",
         "-Dwith_long_range=false",
         "-Dwith_highway=disabled",
-        "-Dwith_fast_nlist=disabled",
     ]
     run(command)
     run(meson_prefix() + ["compile", "-C", str(build)])

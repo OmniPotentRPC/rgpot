@@ -136,7 +136,7 @@ meson compile -C bbdir && meson test -C bbdir
    reference/mpi
    reference/c_abi
    reference/nlist_abi
-   reference/fast_nlist
+   reference/minimage_wrap
    reference/engine_abi
    reference/quantum_abi
    reference/capnp_schema

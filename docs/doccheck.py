@@ -423,7 +423,7 @@ def pixi_manifest(root: Path = ROOT) -> tuple[set[str], set[str]]:
 C_HEADERS = (
     "rgpot-core/include/rgpot.h",
     "CppCore/rgpot/nlist/rgpot_nlist.h",
-    "CppCore/rgpot/nlist/fastnlist.h",
+    "CppCore/rgpot/nlist/rgpot_minimage.h",
     "CppCore/rgpot/Gupta/gupta.h",
     "CppCore/rgpot/Morse/cambridge_morse.h",
     "CppCore/rgpot/ReducedPair/ReducedPair.hpp",
