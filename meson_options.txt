@@ -31,7 +31,7 @@ option(
     'with_fast_nlist',
     type: 'feature',
     value: 'auto',
-    description: 'linkcell/minimage pair list. Auto when cargo and rustc 1.89 or newer are found; otherwise the C++ pair scan is used.',
+    description: 'The rgpot_fast_* pair list and minimum-image wraps, built with cargo. Auto when cargo and rustc 1.89 or newer are found. The neighbour search of the potentials does not depend on it: it reads linkcell, loaded at run time.',
 )
 option(
     'with_cp2k',
