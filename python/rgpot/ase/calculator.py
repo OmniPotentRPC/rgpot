@@ -785,7 +785,9 @@ class RgpotCalculator(Calculator):
         as in ASE's Lennard-Jones calculator. ``stress`` and ``stresses``
         are added only when the cell rank is 3. ``get_property`` still
         passes only the name it was asked for, so an energy request does
-        not add per-atom or numerical stress work.
+        not add per-atom or numerical stress work. A request for
+        ``stresses`` asks for the virial the same way a request for
+        ``stress`` does.
 
         Results are replaced on every call. An empty ``system_changes``
         list must not keep a key this call did not produce.
@@ -814,7 +816,9 @@ class RgpotCalculator(Calculator):
             self.atoms.cell.array,
             self.atoms.pbc,
             per_atom=per_atom,
-            compute_stress="stress" in wanted and self._analytic_stress,
+            compute_stress=(
+                bool({"stress", "stresses"} & wanted) and self._analytic_stress
+            ),
         )
         if int(self.atoms.cell.rank) != 3:
             # ASE reports stress only for a three-vector cell. A padded
@@ -850,13 +854,15 @@ class RgpotCalculator(Calculator):
         Returns energy (eV), free_energy (equal to energy), forces
         (eV/Angstrom, shape (N, 3)), and stress in ASE Voigt order when
         the potential reports it. ``per_atom=True`` on a potential with
-        ``evaluate_per_atom`` adds ``energies`` (N,) and ``stresses``
-        (N, 6).
+        ``evaluate_per_atom`` adds ``energies`` (N,) and, when the call
+        asks for the virial, ``stresses`` (N, 6). A call that can skip
+        the virial does not return a zero ``stresses`` array.
         """
         geom = self._geometry(positions, numbers, cell, pbc)
         if per_atom and self._per_atom:
             evaluate_per_atom = self._potential.evaluate_per_atom
-            if compute_stress and _supports_compute_stress(evaluate_per_atom):
+            asked = compute_stress and _supports_compute_stress(evaluate_per_atom)
+            if asked:
                 raw = self._potential.evaluate_per_atom(
                     geom.positions,
                     geom.numbers,
@@ -867,14 +873,17 @@ class RgpotCalculator(Calculator):
                 raw = self._potential.evaluate_per_atom(
                     geom.positions, geom.numbers, geom.box
                 )
-        else:
-            raw = _call(
-                self._potential,
-                geom.positions,
-                geom.numbers,
-                geom.box,
-                compute_stress=compute_stress,
-            )
+            out = geom.finish(raw)
+            if not asked and _supports_compute_stress(evaluate_per_atom):
+                out.pop("stresses", None)
+            return out
+        raw = _call(
+            self._potential,
+            geom.positions,
+            geom.numbers,
+            geom.box,
+            compute_stress=compute_stress,
+        )
         return geom.finish(raw)
 
     def _geometry(self, positions: Any, numbers: Any, cell: Any, pbc: Any) -> _Geometry:
