@@ -378,61 +378,19 @@ void Neighbours::update(const double *xyz, std::size_t n, const double *box9,
       bound = pairs > 0xffffffffULL ? std::numeric_limits<std::uint64_t>::max()
                                     : pairs * (pairs - 1);
     } else {
-      const lc_row_ops &ops = detail::linkcellOps();
-      // linkcell takes lengths near one. A search radius far from that is
-      // brought there by a power of two, which changes no rounding.
-      int exponent = 0;
-      (void)std::frexp(next_search, &exponent);
-      const double scale = exponent > 9 || exponent < -9 ? std::ldexp(1.0, -exponent) : 1.0;
-      double lattice[9];
-      for (int k = 0; k < 9; ++k) {
-        lattice[k] = box9[k] * scale;
-      }
-      if (lattice[1] == 0.0 && lattice[2] == 0.0 && lattice[3] == 0.0 && lattice[5] == 0.0 &&
-          lattice[6] == 0.0 && lattice[7] == 0.0) {
-        // An edge and its negative span the same lattice.
-        lattice[0] = std::abs(lattice[0]);
-        lattice[4] = std::abs(lattice[4]);
-        lattice[8] = std::abs(lattice[8]);
-      }
-      std::vector<double> scaled;
-      const double *points = xyz;
-      double reach = 0.0;
-      if (scale != 1.0) {
-        scaled.resize(3 * n);
-        for (std::size_t k = 0; k < 3 * n; ++k) {
-          scaled[k] = xyz[k] * scale;
-        }
-        points = scaled.data();
-      }
-      for (std::size_t k = 0; k < 3 * n; ++k) {
-        reach = std::max(reach, std::abs(points[k]));
-      }
-      // The grid measures a pair from coordinates it folded into the
-      // cell, and the walks measure it from the coordinates as given. The
-      // two can differ in the last bits, more for an atom far outside the
-      // cell. The radius is widened by more than that difference, and
-      // every walk then keeps a pair by its own distance.
-      double radius = next_search * scale;
-      radius += 64.0 * std::numeric_limits<double>::epsilon() * (reach + edges * scale + radius);
-      const lc_cell cell{lattice[0], lattice[1], lattice[2], lattice[3], lattice[4], lattice[5],
-                         lattice[6], lattice[7], lattice[8], 0.0,        0.0,        0.0};
-      const int pbc[3] = {next_periodic[0] ? 1 : 0, next_periodic[1] ? 1 : 0,
-                          next_periodic[2] ? 1 : 0};
-      next_grid = std::make_shared<Grid>();
-      next_grid->ops = &ops;
       // A closed radius, and an atom's own images are never a pair here.
-      if (ops.build(points, n, &cell, pbc, radius, nullptr, 0.0, 1, 1, &next_grid->handle) != 0) {
-        const std::string why = detail::linkcellError(ops);
-        next_grid.reset();
+      // buildGrid widens the radius by rounding slack, and every walk
+      // keeps a pair by its own distance against search_.
+      next_grid = std::make_shared<Grid>();
+      const detail::BuiltGrid built =
+          detail::buildGrid(xyz, n, box9, next_periodic, next_search, true);
+      next_grid->ops = built.ops;
+      next_grid->handle = built.handle;
+      if (built.cannot_bin) {
         // A cell too long for its bins, or atoms too far apart for a bin
         // index, is walked as one bin: every pair is a candidate, as in a
-        // cell the radius covers. linkcell names those two refusals
-        // "linked-cell mesh is too fine" and "n * k overflows".
-        if (why.find("mesh is too fine") == std::string::npos &&
-            why.find("overflows") == std::string::npos) {
-          throw std::invalid_argument("linkcell: " + why);
-        }
+        // cell the radius covers.
+        next_grid.reset();
         next_every = true;
         const auto pairs = static_cast<std::uint64_t>(n);
         bound = pairs > 0xffffffffULL ? std::numeric_limits<std::uint64_t>::max()

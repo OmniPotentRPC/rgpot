@@ -5,8 +5,14 @@
 
 #include "rgpot/plugin/DynLib.hpp"
 
+#include <algorithm>
+#include <array>
+#include <bit>
+#include <cmath>
 #include <cstdint>
 #include <cstdio>
+#include <limits>
+#include <memory>
 #include <cstdlib>
 #include <cstring>
 #include <mutex>
@@ -146,7 +152,7 @@ std::string tryLoad(const std::string &path, Loaded &out) {
     return refuse("lc_row_ops_get failed");
   }
   // A null member is an operation the library does not have.
-  const char *missing = ops.build == nullptr          ? "build"
+  const char *missing = ops.build_request == nullptr  ? "build_request"
                         : ops.free == nullptr         ? "free"
                         : ops.fill == nullptr         ? "fill"
                         : ops.bins == nullptr         ? "bins"
@@ -164,6 +170,8 @@ std::string tryLoad(const std::string &path, Loaded &out) {
     return refuse("lc_capabilities failed");
   }
   const char *absent = caps.row_grid != 1          ? "row_grid"
+                       : caps.row_request != 1     ? "row_request"
+                       : caps.row_status != 1      ? "row_status"
                        : caps.row_fill != 1        ? "row_fill"
                        : caps.row_bound != 1       ? "row_bound"
                        : caps.open_axes != 1       ? "open_axes"
@@ -255,6 +263,130 @@ const lc_row_ops &linkcellOps() {
 std::string linkcellError(const lc_row_ops &ops) {
   const char *message = ops.last_error();
   return message != nullptr ? std::string(message) : std::string("the call failed");
+}
+
+namespace {
+
+/// One `NeighborRequest` message of the shared potential schema, in the
+/// standard stream framing, as 64-bit words.
+///
+/// The struct has six data words and three pointers: `cutoff` and `skin`
+/// in words 0 and 1; `format`, `cut`, the four booleans and `mode` in
+/// bytes 16 to 19, `limit` in bytes 20 to 23; `cursor` in word 3; `shell`
+/// in bytes 32 and 33; `binEdge` in word 5; then the pointers `periodic`,
+/// `systems` and `origin`. A boolean or `mode` is stored as its value
+/// XOR its default, so zero bits mean the defaults. One `NeighborSystem`
+/// has a data word, `count`, and one pointer, `box`.
+std::array<std::uint64_t, 24> neighborRequest(double radius, const bool periodic[3],
+                                              const double lattice[9], std::size_t n,
+                                              bool exclude_self_images) {
+  static_assert(std::endian::native == std::endian::little,
+                "the request is written word by word, which is the wire order on a "
+                "little-endian host only");
+  constexpr std::uint64_t kCutLoose = 1;  // neighborCutLoose
+  constexpr std::uint64_t kShellFull = 1; // NeighborShell.full
+  auto list = [](std::uint64_t offset, std::uint64_t size_code, std::uint64_t count) {
+    return (offset << 2) | 1u | (((count << 3) | size_code) << 32);
+  };
+  std::array<std::uint64_t, 24> w{};
+  // Segment table: one segment of 23 words.
+  w[0] = std::uint64_t{23} << 32;
+  std::uint64_t *m = w.data() + 1;
+  // Root pointer: a struct right after it, six data words, three pointers.
+  m[0] = (std::uint64_t{6} << 32) | (std::uint64_t{3} << 48);
+  // cutoff: the radius. A loose cut with no skin keeps dist2 <= cutoff^2.
+  m[1] = std::bit_cast<std::uint64_t>(radius);
+  m[2] = 0; // skin
+  m[3] = (kCutLoose << 8) | (std::uint64_t{exclude_self_images ? 1u : 0u} << (16 + 3));
+  m[4] = 0; // cursor
+  m[5] = kShellFull;
+  m[6] = 0; // binEdge: the builder's
+  // periodic: three bits, in word 10.
+  m[7] = list(2, 1, 3);
+  // systems: one struct of two words behind a tag, in words 11 to 13.
+  m[8] = list(2, 7, 2);
+  m[9] = 0; // origin: the cell starts at zero
+  m[10] = (periodic[0] ? 1u : 0u) | (periodic[1] ? 2u : 0u) | (periodic[2] ? 4u : 0u);
+  m[11] = (std::uint64_t{1} << 2) | (std::uint64_t{1} << 32) | (std::uint64_t{1} << 48);
+  m[12] = static_cast<std::uint32_t>(n);
+  // box: nine doubles right after this pointer.
+  m[13] = list(0, 5, 9);
+  for (int k = 0; k < 9; ++k) {
+    m[14 + k] = std::bit_cast<std::uint64_t>(lattice[k]);
+  }
+  return w;
+}
+
+} // namespace
+
+BuiltGrid buildGrid(const double *xyz, std::size_t n, const double *box9, const bool periodic[3],
+                    double search, bool exclude_self_images) {
+  BuiltGrid built;
+  built.ops = &linkcellOps();
+  const lc_row_ops &ops = *built.ops;
+  if (n > static_cast<std::size_t>(std::numeric_limits<std::int32_t>::max())) {
+    built.cannot_bin = true;
+    return built;
+  }
+  // linkcell accepts a cell whose determinant is between 1e-18 and the
+  // largest double, in the cube of its unit. A search radius far from
+  // one is brought there by a power of two, which changes no rounding.
+  int exponent = 0;
+  (void)std::frexp(search, &exponent);
+  const double scale = exponent > 9 || exponent < -9 ? std::ldexp(1.0, -exponent) : 1.0;
+  double lattice[9];
+  double edges = 0.0;
+  for (int a = 0; a < 3; ++a) {
+    double length2 = 0.0;
+    for (int c = 0; c < 3; ++c) {
+      lattice[3 * a + c] = box9[3 * a + c] * scale;
+      length2 += lattice[3 * a + c] * lattice[3 * a + c];
+    }
+    edges += std::sqrt(length2);
+  }
+  if (lattice[1] == 0.0 && lattice[2] == 0.0 && lattice[3] == 0.0 && lattice[5] == 0.0 &&
+      lattice[6] == 0.0 && lattice[7] == 0.0) {
+    // linkcell takes the edges of a diagonal cell as positive lengths. An
+    // edge and its negative span the same lattice.
+    for (int a = 0; a < 3; ++a) {
+      built.flipped[a] = lattice[4 * a] < 0.0;
+      lattice[4 * a] = std::abs(lattice[4 * a]);
+    }
+  }
+  std::vector<double> scaled;
+  const double *points = xyz;
+  if (scale != 1.0) {
+    scaled.resize(3 * n);
+    for (std::size_t k = 0; k < 3 * n; ++k) {
+      scaled[k] = xyz[k] * scale;
+    }
+    points = scaled.data();
+  }
+  double reach = 0.0;
+  for (std::size_t k = 0; k < 3 * n; ++k) {
+    reach = std::max(reach, std::abs(points[k]));
+  }
+  // The grid measures a pair from coordinates it folded into the cell,
+  // and the caller measures it from the coordinates as given. The two can
+  // differ in the last bits, more for an atom far outside the cell, and a
+  // lattice can have a whole shell of pairs exactly at the radius. The
+  // radius is widened by more than that difference. This decides nothing:
+  // the caller keeps a pair by its own distance against its own radius.
+  double radius = search * scale;
+  radius += 64.0 * std::numeric_limits<double>::epsilon() * (reach + edges + radius);
+  const auto request = neighborRequest(radius, periodic, lattice, n, exclude_self_images);
+  const int status =
+      ops.build_request(points, n, nullptr, reinterpret_cast<const std::uint8_t *>(request.data()),
+                        request.size() * sizeof(std::uint64_t), nullptr, &built.handle);
+  if (status == LC_STATUS_OK) {
+    return built;
+  }
+  built.handle = nullptr;
+  if (status == LC_STATUS_TOO_MANY_CELLS || status == LC_STATUS_OVERFLOW) {
+    built.cannot_bin = true;
+    return built;
+  }
+  throw std::invalid_argument("linkcell: " + linkcellError(ops));
 }
 
 } // namespace detail
