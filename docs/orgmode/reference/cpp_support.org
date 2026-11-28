@@ -1112,8 +1112,9 @@ The C ABI of these types is in [[file:nlist_abi.org][Neighbour-list C ABI]].
   They are candidates read from the linkcell row grid at a radius a little wider
   than the cutoff, so the reader keeps a row by the distance it computes.
   =visitHalfImages= in =rgpot/nlist/MultiImage.hpp= does that.
-- Errors :: =std::runtime_error= when no linkcell library can be loaded, and
-  =std::invalid_argument= when the geometry is refused.
+- Errors ::
+  =std::runtime_error= when no linkcell library can be loaded, and =std::invalid_argument=
+  when the geometry is refused.
 
 *** =rgpot::nlist::NeighborList=
 

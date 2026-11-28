@@ -1076,22 +1076,24 @@ if get_option('with_rust_core')
         else
             _public_tool = ['--objcopy', find_program('objcopy')]
         endif
-        rgpot_core_public_obj = [custom_target(
-            'rgpot_core_public',
-            command: [
-                find_program('python3'),
-                files('scripts/rust_core_public_object.py'),
-                _public_tool,
-                '--cc',
-                cppc.cmd_array(),
-                '--',
-                rgpot_rust_target[0],
-                '@OUTPUT@',
-                rgpot_core_public_names,
-            ],
-            depends: rgpot_rust_target,
-            output: 'rgpot_core_public.o',
-        )]
+        rgpot_core_public_obj = [
+            custom_target(
+                'rgpot_core_public',
+                command: [
+                    find_program('python3'),
+                    files('scripts/rust_core_public_object.py'),
+                    _public_tool,
+                    '--cc',
+                    cppc.cmd_array(),
+                    '--',
+                    rgpot_rust_target[0],
+                    '@OUTPUT@',
+                    rgpot_core_public_names,
+                ],
+                depends: rgpot_rust_target,
+                output: 'rgpot_core_public.o',
+            ),
+        ]
     endif
 
     # Thread and dl libraries needed by the Rust runtime
