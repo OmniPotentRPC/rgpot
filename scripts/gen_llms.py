@@ -440,8 +440,8 @@ def render_llms(pages: list[Page], root: Path = ROOT) -> str:
         "The pages below are the documentation of the repository at "
         "https://github.com/OmniPotentRPC/rgpot.",
         "`llms-full.txt` holds the text of every page in one file.",
-        "`AGENTS.md` in the repository root says how to build, test and "
-        "contribute.",
+        "The contributor guide in the repository root says how to build, test "
+        "and contribute.",
     ]
     captions: list[str] = []
     for page in pages:
@@ -471,7 +471,8 @@ def render_full(pages: list[Page], root: Path = ROOT) -> str:
         "# rgpot documentation",
         "",
         "> The text of every documentation page of rgpot, in the order of its table of "
-        "contents. See llms.txt for the index and AGENTS.md for the contributor rules.",
+        "contents. See llms.txt for the index and the contributor guide in the "
+        "repository root for the contributor rules.",
     ]
     for page in pages:
         out += ["", "---", "", f"# {page.title}", "", f"Source: {page.path.relative_to(root).as_posix()}", f"URL: {page.url}", ""]
