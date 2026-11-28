@@ -1269,7 +1269,7 @@ else
     fastnlist_umbrella_kwargs = {}
     fastnlist_pc_libs = []
     fastnlist_beside_lib = []
-    message('fast pair list: disabled, classical pots use the C++ scan')
+    message('fast pair list: disabled')
 endif
 
 # --------------------- Rust Core (rgpot-core), continued
