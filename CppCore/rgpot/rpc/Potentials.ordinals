@@ -2140,3 +2140,10 @@ PotentialPatch @2 field commonPatch :CommonMethodPatch upstream
 PotentialPatch @3 field neighborList :Common.NeighborListPatch upstream
 PotentialPatch @4 field logPotentialCalls :Common.OptBool upstream
 PotentialPatch @5 field emtRasmussenParameters :Common.OptBool upstream
+Capabilities.Operation @11 enumerant neighbors - upstream
+NeighborShell @0 enumerant half - upstream
+NeighborShell @1 enumerant full - upstream
+NeighborRequest @12 field shell :NeighborShell upstream
+NeighborRequest @13 field binEdge :Float64 upstream
+NeighborRequest @14 field origin :List(Float64) upstream
+NeighborRequest @15 field excludeSelfImages :Bool upstream
