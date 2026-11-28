@@ -112,7 +112,8 @@ std::string stamp(const lc_abi &abi) {
          std::to_string(abi.layout_revision);
 }
 
-constexpr lc_abi kHeaderAbi{LC_ABI_MAJOR, LC_ABI_MINOR, LC_ABI_LAYOUT_REVISION};
+constexpr lc_abi kHeaderAbi{static_cast<std::uint32_t>(sizeof(lc_abi)), LC_ABI_MAJOR, LC_ABI_MINOR,
+                             LC_ABI_LAYOUT_REVISION, 0};
 
 /// Loads one candidate. Returns an empty string and fills `out`, or the
 /// reason the candidate cannot be used; the library is then closed.
@@ -128,16 +129,24 @@ std::string tryLoad(const std::string &path, Loaded &out) {
   };
   // The stamp first: nothing else is taken from a library that does not
   // serve the header this file was compiled against.
-  using StampFn = lc_abi (*)(void);
-  using CompatibleFn = int (*)(const lc_abi *);
-  using OpsFn = int (*)(lc_row_ops *);
+  using StampFn = std::int32_t (*)(lc_abi *);
+  using CompatibleFn = std::int32_t (*)(const lc_abi *);
+  using OpsFn = std::int32_t (*)(lc_row_ops *);
   using VersionFn = const char *(*)(void);
   const auto abi_stamp = dynlib::loadSym<StampFn>(handle, "lc_abi_stamp");
   const auto abi_compatible = dynlib::loadSym<CompatibleFn>(handle, "lc_abi_compatible");
   if (abi_stamp == nullptr || abi_compatible == nullptr) {
     return refuse("has no lc_abi_stamp or lc_abi_compatible (a linkcell without an ABI stamp)");
   }
-  const lc_abi abi = abi_stamp();
+  // Compatibility is the same major and the same layout revision. The
+  // minor is reported and not compared: what the library has is read
+  // from the table and the capabilities below.
+  lc_abi abi;
+  std::memset(&abi, 0, sizeof abi);
+  abi.size = static_cast<std::uint32_t>(sizeof abi);
+  if (abi_stamp(&abi) != LC_STATUS_OK) {
+    return refuse("wrote no ABI stamp");
+  }
   if (abi_compatible(&kHeaderAbi) != 1) {
     return refuse("serves ABI " + stamp(abi) + ", and rgpot was compiled against " +
                   stamp(kHeaderAbi));
@@ -149,14 +158,15 @@ std::string tryLoad(const std::string &path, Loaded &out) {
   lc_row_ops ops;
   std::memset(&ops, 0, sizeof ops);
   ops.size = static_cast<std::uint32_t>(sizeof ops);
-  if (ops_get(&ops) != 0) {
+  if (ops_get(&ops) != LC_STATUS_OK) {
     return refuse("lc_row_ops_get failed");
   }
   // A null member is an operation the library does not have.
   const char *missing = ops.build_request == nullptr  ? "build_request"
                         : ops.free == nullptr         ? "free"
+                        : ops.cursor == nullptr       ? "cursor"
                         : ops.fill == nullptr         ? "fill"
-                        : ops.bins == nullptr         ? "bins"
+                        : ops.info == nullptr         ? "info"
                         : ops.bound == nullptr        ? "bound"
                         : ops.last_error == nullptr   ? "last_error"
                         : ops.capabilities == nullptr ? "capabilities"
@@ -167,16 +177,14 @@ std::string tryLoad(const std::string &path, Loaded &out) {
   lc_caps caps;
   std::memset(&caps, 0, sizeof caps);
   caps.size = static_cast<std::uint32_t>(sizeof caps);
-  if (ops.capabilities(&caps) != 0) {
-    return refuse("lc_capabilities failed");
+  if (ops.capabilities(&caps) != LC_STATUS_OK) {
+    return refuse("the capabilities operation failed");
   }
-  const char *absent = caps.row_grid != 1          ? "row_grid"
-                       : caps.row_request != 1     ? "row_request"
-                       : caps.row_status != 1      ? "row_status"
-                       : caps.row_fill != 1        ? "row_fill"
-                       : caps.row_bound != 1       ? "row_bound"
-                       : caps.open_axes != 1       ? "open_axes"
+  // The request rgpot writes sets fields up to excludeSelfImages, the
+  // sixteenth; a library that knows fewer would ignore some of them.
+  const char *absent = caps.open_axes != 1         ? "open_axes"
                        : caps.closed_periodic != 1 ? "closed_periodic"
+                       : caps.request_fields < 16  ? "request_fields >= 16"
                                                    : nullptr;
   if (absent != nullptr) {
     return refuse(std::string("lacks the capability ") + absent);
@@ -376,9 +384,15 @@ BuiltGrid buildGrid(const double *xyz, std::size_t n, const double *box9, const 
   double radius = search * scale;
   radius += 64.0 * std::numeric_limits<double>::epsilon() * (reach + edges + radius);
   const auto request = neighborRequest(radius, periodic, lattice, n, exclude_self_images);
-  const int status =
-      ops.build_request(points, n, nullptr, reinterpret_cast<const std::uint8_t *>(request.data()),
-                        request.size() * sizeof(std::uint64_t), nullptr, &built.handle);
+  lc_row_request args;
+  std::memset(&args, 0, sizeof args);
+  args.size = static_cast<std::uint32_t>(sizeof args);
+  args.xyz = points;
+  args.n = n;
+  args.request = reinterpret_cast<const std::uint8_t *>(request.data());
+  args.request_len = request.size() * sizeof(std::uint64_t);
+  // The status decides. The message is only what a person reads.
+  const std::int32_t status = ops.build_request(&args, nullptr, &built.handle);
   if (status == LC_STATUS_OK) {
     return built;
   }
@@ -394,7 +408,7 @@ BuiltGrid buildGrid(const double *xyz, std::size_t n, const double *box9, const 
 
 struct HalfImageWalk::State {
   detail::BuiltGrid built;
-  lc_row_cursor cursor{0, 0};
+  lc_row_cursor cursor{};
   std::size_t n = 0;
 
   ~State() {
@@ -413,6 +427,10 @@ HalfImageWalk::HalfImageWalk(const double *pos, std::size_t n, const double *box
   if (state_->built.cannot_bin) {
     throw std::invalid_argument(
         "image walk: the cell is too long for its bins, or the atoms too far apart");
+  }
+  // The half list, from the first atom.
+  if (state_->built.ops->cursor(state_->built.handle, 0, 1, &state_->cursor) != LC_STATUS_OK) {
+    throw std::runtime_error("linkcell: " + detail::linkcellError(*state_->built.ops));
   }
 }
 
@@ -441,11 +459,12 @@ bool HalfImageWalk::next(std::vector<ImageRow> &rows) {
     row_begin = rows.size();
   };
   while (state.cursor.point < state.n && (rows.size() < kBlock || state.cursor.entry != 0)) {
-    std::size_t count = 0;
-    if (ops.fill(state.built.handle, &state.cursor, state.n, 1, read, kRead, &count) != 0) {
+    std::uint64_t count = 0;
+    if (ops.fill(state.built.handle, &state.cursor, state.n, read, kRead, &count) !=
+        LC_STATUS_OK) {
       throw std::runtime_error("linkcell: " + detail::linkcellError(ops));
     }
-    for (std::size_t k = 0; k < count; ++k) {
+    for (std::uint64_t k = 0; k < count; ++k) {
       if (read[k].i != open) {
         close();
         open = read[k].i;
