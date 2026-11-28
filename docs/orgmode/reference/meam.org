@@ -153,9 +153,12 @@ Its defaults are the class defaults: periodic boundaries, and no stress.
 =RgpotCalculator= does not tile a short cell for it, because the kernel sums
 every image itself.
 
-=meam_stress_bench= (=meson test --benchmark meam_stress_bench=) times one
-kept =MEAMPot= with the stress off and with it on.
-The geometry is a =.ref= file from =CppCore/tests/data/meam/=.
+=meam_stress_bench= (=meson test --benchmark meam_stress_bench=) runs
+=CppCore/tests/data/meam/library.meam=, =CppCore/tests/data/meam/Ni.meam=,
+the element Ni, =CppCore/tests/data/meam/ni_cubic.ref= and 2 repeats.
+It builds one =MEAMPot= with the stress off and one with the stress on.
+Each is kept for one untimed call and then for those 2 timed calls.
+The command prints both energies and both wall times.
 Pin the process, as with =taskset -c 0=.
 
 ** C entry points
