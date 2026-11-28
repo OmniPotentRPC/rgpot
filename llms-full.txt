@@ -16420,10 +16420,17 @@ rgpot.MEAMPot(library, parameters="", elements=[], atomic_numbers=[], periodic=T
 
 - Inputs :: `library` is a LAMMPS meam library file.
   `parameters` is the parameter file, empty for none.
-  `elements` selects and orders the library entries; an empty list takes the
-  whole library in file order.
-  `atomic_numbers` gives one atomic number per entry; an empty list reads
-  each from the leading symbol of the name.
+  `elements` selects and orders the library entries.
+  An empty list loads every library entry and validates each one,
+  including a later row that repeats a name.
+  The first entry is kept when that row passes.
+  The shipped library.meam then fails on the Vac row, whose t0 is 0.
+  `atomic_numbers` overrides the atomic number of each loaded entry.
+  It does not select a subset: with an empty `elements` the whole file is
+  still loaded, and the list must hold one number per loaded entry.
+  An empty `atomic_numbers` reads each number from the leading symbol of
+  the name, and from the ielement column when the name has none.
+  A zero entry uses the `ielement` column of that library row.
   `periodic` counts every image inside the screening reach.
   `stress` makes `evaluate` return the Cauchy stress.
   The defaults are the class defaults.
@@ -16930,8 +16937,10 @@ config()
   rgpot.MullerBrownPot, rgpot.D2Pot, rgpot.D2CpmdPot, rgpot.D4Pot,
   rgpot.EMTPot, rgpot.MEAMPot
 - Inputs :: none.
-- Units :: as the constructor: eV for `u0` and `De`, 1/Angstrom for `a`,
-  Angstrom for the lengths.
+- Units :: eV for `u0` and `De`, 1/Angstrom for `a`, and Angstrom for the
+  lengths, for a class whose constructor takes those fields.
+  `MEAMPot` returns `library`, `parameters`, `elements`, `atomic_numbers`,
+  `periodic` and `stress`.
 - Outputs :: a dict of the constructor parameters.
   `LJPot` and `LJClusterPot` give `u0`, `cutoff`, `psi`,
   `switch_width`; `MorsePot` gives `De`, `a`, `re`, `cutoff`, `switch_width`;
@@ -19693,9 +19702,13 @@ class.
 
 - Inputs :: `library` (the LAMMPS meam library file, no default), `parameters`
   (the parameter file, empty for none), `elements` (the library entries to use,
-  in the order the parameter file indexes them; empty takes the whole library),
-  `atomic_numbers` (one per entry; empty reads each from the leading symbol of
-  the entry name), `periodic` (count every image within reach, default true),
+  in the order the parameter file indexes them; an empty list loads every
+  entry in file order and validates each one, including a later row that
+  repeats a name),
+  `atomic_numbers` (one per entry; empty reads each from the leading
+  symbol of the entry name, and from the ielement column when the name
+  has none; a zero entry uses that column),
+  `periodic` (count every image within reach, default true),
   `stress` (write the stress, default false).
 - Units :: eV and Angstrom, as the files.
 - Outputs :: the parameters of `rgpot::MEAMPot`.
@@ -19706,7 +19719,8 @@ class.
   `atomic_numbers` without one entry per element, and for a parameter set the
   model cannot build (`ibar` 2, or `nn2` on a C11 pair).
   `forceImpl` throws it for an atom whose number no element has and for a
-  singular cell.
+  singular cell. The singular cell is rejected before the energy, the
+  stress or the forces are written.
 
 #### `rgpot::EMTConfig`
 
@@ -20525,8 +20539,8 @@ MEAMPot(MEAMModel model, bool periodic, bool stress,
 
 - Inputs :: a `rgpot::MEAMConfig`, or a built `rgpot::MEAMModel` with the
   `periodic` and `stress` flags and one atomic number per element of the model.
-  An empty `atomic_numbers` reads each from the leading symbol of the library
-  name.
+  An empty `atomic_numbers` reads each from the leading symbol of the
+  library name, and from the ielement column when the name has none.
 - Units :: eV and Angstrom.
   Stress in eV/Angstrom^3.
 - Outputs :: the MEAM or 2NN MEAM energy and its exact analytic forces.
@@ -38090,8 +38104,10 @@ L12 uses the weights -3/4 and -1/4 for the two like-atom terms.
 
 `MEAMConfig` names a library file (`library`), an optional parameter file
 (`parameters`, empty for none) and the library entries to use (`elements`).
-The entries keep the order of `elements`, and an empty list takes the whole
-library in file order.
+The entries keep the order of `elements`.
+An empty list loads every entry in file order and validates each one,
+including a later row that repeats a name.
+The first entry is kept when that row passes.
 The parameter file indexes elements from 1 in that order, as the element list of
 `pair_coeff` does.
 A parameter line separates its words with an equals sign, parentheses, commas,
@@ -38103,8 +38119,8 @@ An atom takes the element whose atomic number it has.
 `atomic_numbers` gives one number per entry.
 Without it each number is read from the leading chemical symbol of the entry
 name, so `AlS` is aluminium and `FeS` is iron.
-The `ielement` column of the library is not used, since the shipped 2NN library
-sets it to 1 for every element.
+A zero entry uses the `ielement` column of that library row.
+An empty list uses that column when the name has none.
 An atom whose number no element has makes `forceImpl` throw
 `std::invalid_argument`.
 
@@ -38155,13 +38171,20 @@ Hosts reach it by the name `MEAM`, the class `rgpot.MEAMPot` and
 `engines/pot_spec.hpp` accepts the name `MEAM`.
 `library` is the LAMMPS meam library file and is required.
 `parameters` is the optional parameter file.
-`elements` is a comma-separated list of library entries, and an empty value
-takes the whole library in file order.
+`elements` is a comma-separated list of library entries.
+An empty value loads every entry in file order and validates each one,
+including a later row that repeats a name.
+The first entry is kept when that row passes.
+The shipped `library.meam` then fails on the Vac row, whose t0 is 0, with
+"MEAM: library line 172: unsupported parameter t0 != 1".
+Naming a row, such as Ni, loads that row.
 `periodic` and `stress` are integers.
 A host that omits them builds the potential with both set, as `SuttonChen`
 and `EAMTable` do.
-Clearing `periodic` makes the atoms a cluster, and clearing `stress` leaves
-the stress unwritten.
+Clearing `periodic` makes the atoms a cluster.
+Clearing `stress` overwrites a non-null stress buffer with zeros and sets
+`has_stress` to 0.
+Python `evaluate` returns `stress` None when that flag is off.
 The cutoff the host reads is the screening reach,
 `MEAMModel::screening_radius()`, which is at least `MEAMPot::cutoff()`.
 LAMMPS still gathers the cell, because the kernel declares no locality.
@@ -38177,11 +38200,16 @@ the element Ni, `CppCore/tests/data/meam/ni_cubic.ref` and 2 repeats.
 It builds one `MEAMPot` with the stress off and one with the stress on.
 Each is kept for one untimed call and then for those 2 timed calls.
 The command prints both energies and both wall times.
+A missing reference file, a repeat count that is not an integer, or
+a repeat count below 1 returns 2 and prints the reason.
+Any other argument count returns 2.
 Pin the process, as with `taskset -c 0`.
 
 ### C entry points
 
-`rgpot_meam_energy_forces` builds a fresh potential for the call.
+`rgpot_meam_energy_forces` is declared in `rgpot/MEAM/rgpot_meam.h`,
+which a C file can include.
+It builds a fresh potential for the call.
 The block is not the class default when it is zeroed: `library` is required,
 and a zero `periodic` or `stress` means off.
 A caller who wants the class default sets `periodic` and leaves `stress`
@@ -38191,10 +38219,14 @@ clear.
 
 - Inputs :: `library` (required path), `parameters` (optional path; a null
   pointer is an empty file name), `elements` and `nelements` (library entry
-  names; `nelements` zero takes the whole library), `element_numbers` (one
-  atomic number per entry, used instead of `elements`), `periodic` and
-  `stress`.
-  Field order is part of the ABI.
+  names; `nelements` zero loads every library entry and validates each
+  one, including a later row that repeats a name), `element_numbers` (one
+  atomic number per loaded entry; a Z override of that whole file, not a
+  subset selector; a zero entry uses the ielement column, and an empty
+  list uses that column when the name has none), `periodic`
+  and `stress`.
+  The call reads the fields in the order written above.
+  That order is not an input of the layout hash.
   `elements` and `element_numbers` together are refused, and so is a null
   name in `elements`.
 - Units :: none in the block.
@@ -38224,6 +38256,7 @@ int rgpot_meam_energy_forces(const rgpot_meam_config *cfg,
   Energy in eV, forces in eV/Angstrom, stress in eV/Angstrom^3.
 - Outputs :: one energy, 3 `natoms` forces, and when the stress pointer is
   not null the nine row-major components.
+  With the flag off those nine values are 0 and `has_stress` is 0.
   `has_stress` is set when its pointer is not null.
   Returns 0 on success.
 - Errors :: returns 1 when `cfg` or `library` is null or empty, `natoms` is
@@ -38231,8 +38264,12 @@ int rgpot_meam_energy_forces(const rgpot_meam_config *cfg,
   pointer is null, the species block is inconsistent, `stress` is set and the
   stress pointer is null, a periodic or stress call with atoms has a null
   box, or the model or the geometry is rejected.
-  A rejected call leaves the energy, the stress buffer and `has_stress` as
-  the caller set them.
+  That status carries no message.
+  A missing library file leaves errno at 2.
+  A singular cell does not change errno, so a caller who cleared
+  it still sees 0.
+  A rejected call leaves the energy, the forces, the stress buffer and
+  `has_stress` as the caller set them.
 
 ### Validation
 
@@ -38452,10 +38489,15 @@ Without `format`, the suffix decides: `.eam.alloy` or `.setfl` is `setfl`,
 `SuttonChen`, `EAMTable` and `MEAM` are built periodic and with the stress on.
 `MEAM` needs `library`, a LAMMPS meam library file.
 `parameters` is the optional parameter file.
-`elements` is a comma-separated list of library entries; empty takes the
-whole library in file order.
-Clearing `periodic` makes a cluster and clearing `stress` leaves the stress
-unwritten.
+`elements` is a comma-separated list of library entries.
+An empty value loads every entry and validates each one, including a
+later row that repeats a name, so the shipped library.meam fails on the
+Vac row, whose t0 is 0.
+The first entry is kept when that later row passes.
+Clearing `periodic` makes a cluster.
+Clearing `stress` overwrites a non-null stress buffer with zeros and sets
+`has_stress` to 0.
+Python returns stress None when the flag is off.
 The cutoff a host reads from `MEAM` is the screening reach, which is at
 least the radial cutoff.
 See `meam`.
@@ -38465,8 +38507,10 @@ PLUMED and `rgpot-eval` have none, so there the potential's own default is used
 (15 Angstrom for `LJ`, 9.5 for `Morse`, 40 for `SuttonChen`).
 An unknown name stops with a message that lists the names this build accepts.
 An option the potential does not take, an option given twice, or a value that is
-not a number (or not an integer, for `n` and `m`) stops with a message that
-names the option.
+not a number (or not an integer, for `n` and `m`, and for MEAM `periodic`
+and `stress`) stops with a message that names the option.
+MEAM names such an option before it opens the library file.
+`periodic=1.5` for MEAM is rejected with "MEAM: periodic must be an integer".
 
 The stress column is what a periodic cell needs for the virial.
 LAMMPS takes a strain difference for a potential without one.

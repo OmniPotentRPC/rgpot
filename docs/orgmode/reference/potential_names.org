@@ -43,10 +43,15 @@ Without =format=, the suffix decides: =.eam.alloy= or =.setfl= is =setfl=,
 =SuttonChen=, =EAMTable= and =MEAM= are built periodic and with the stress on.
 =MEAM= needs =library=, a LAMMPS meam library file.
 =parameters= is the optional parameter file.
-=elements= is a comma-separated list of library entries; empty takes the
-whole library in file order.
-Clearing =periodic= makes a cluster and clearing =stress= leaves the stress
-unwritten.
+=elements= is a comma-separated list of library entries.
+An empty value loads every entry and validates each one, including a
+later row that repeats a name, so the shipped library.meam fails on the
+Vac row, whose t0 is 0.
+The first entry is kept when that later row passes.
+Clearing =periodic= makes a cluster.
+Clearing =stress= overwrites a non-null stress buffer with zeros and sets
+=has_stress= to 0.
+Python returns stress None when the flag is off.
 The cutoff a host reads from =MEAM= is the screening reach, which is at
 least the radial cutoff.
 See :doc:`meam`.
@@ -56,8 +61,10 @@ PLUMED and =rgpot-eval= have none, so there the potential's own default is used
 (15 Angstrom for =LJ=, 9.5 for =Morse=, 40 for =SuttonChen=).
 An unknown name stops with a message that lists the names this build accepts.
 An option the potential does not take, an option given twice, or a value that is
-not a number (or not an integer, for =n= and =m=) stops with a message that
-names the option.
+not a number (or not an integer, for =n= and =m=, and for MEAM =periodic=
+and =stress=) stops with a message that names the option.
+MEAM names such an option before it opens the library file.
+=periodic=1.5= for MEAM is rejected with "MEAM: periodic must be an integer".
 
 The stress column is what a periodic cell needs for the virial.
 LAMMPS takes a strain difference for a potential without one.

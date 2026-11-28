@@ -598,7 +598,7 @@ class EMTPot:
 class MEAMPot:
     def __init__(self, library: str, parameters: str = '', elements: Sequence[str] = [], atomic_numbers: Sequence[int] = [], periodic: bool = True, stress: bool = False) -> None:
         """
-        Modified embedded-atom potential. library is a LAMMPS meam library file and parameters the optional parameter file. elements selects and orders the library entries; an empty list loads every entry in file order and validates each one, including a later row that repeats a name. atomic_numbers overrides the number read from each name. periodic counts every image inside the screening reach, and stress writes the Cauchy stress.
+        Modified embedded-atom potential. library is a LAMMPS meam library file and parameters the optional parameter file. elements selects and orders the library entries; an empty list loads every entry in file order and validates each one, including a later row that repeats a name. atomic_numbers overrides the number read from each name. An empty list uses the ielement column when the name has none. A zero entry uses that column. periodic counts every image inside the screening reach, and stress writes the Cauchy stress.
         """
 
     def config(self) -> dict: ...
