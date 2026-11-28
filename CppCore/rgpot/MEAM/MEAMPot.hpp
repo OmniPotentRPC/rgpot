@@ -19,38 +19,8 @@
 #include <vector>
 // clang-format on
 #include "rgpot/MEAM/MEAMModel.hpp"
+#include "rgpot/MEAM/rgpot_meam.h"
 #include "rgpot/Potential.hpp"
-#include "rgpot/rgpot_api.h"
-
-extern "C" {
-
-/// File and species selection for rgpot_meam_energy_forces.
-/// A zeroed block is not a usable call: library is required, and periodic
-/// and stress are read as written (zero means off).
-struct rgpot_meam_config {
-  const char *library;
-  const char *parameters;
-  const char *const *elements;
-  int32_t nelements;
-  const int32_t *element_numbers;
-  int32_t periodic;
-  int32_t stress;
-};
-
-/// Energy, forces and optional stress of one MEAM configuration.
-/// Returns 0 on success and 1 on a bad argument or a rejected model.
-/// On failure the energy, stress and has_stress pointers are left as the
-/// caller set them. Positions are Angstrom, energy eV, forces eV/Angstrom
-/// and stress eV/Angstrom^3, row major.
-RGPOT_API int rgpot_meam_energy_forces(const rgpot_meam_config *cfg,
-                                       int32_t natoms,
-                                       const int32_t *atomic_numbers,
-                                       const double *positions,
-                                       const double *box, double *energy,
-                                       double *forces, double *stress,
-                                       int32_t *has_stress);
-
-}
 
 namespace rgpot {
 
@@ -60,14 +30,18 @@ namespace rgpot {
  * @c library is a LAMMPS meam library file and @c parameters the optional
  * parameter file of pair_style meam. @c elements picks and orders the
  * library entries, as the element list of pair_coeff does. An empty list
- * takes every entry of the library in file order.
+ * loads every entry in file order and validates each one, including a
+ * later row that repeats a name. The first entry is kept when that row
+ * passes.
  */
 struct MEAMConfig {
   std::string library;               //!< Library file.
   std::string parameters;            //!< Parameter file, empty for none.
   std::vector<std::string> elements; //!< Library entries to use.
-  /// Atomic number of each entry of `elements`. Empty takes it from the
-  /// leading chemical symbol of the name.
+  /// Atomic number of each loaded entry. An empty list reads each
+  /// number from the leading symbol of the name, and from the library
+  /// column when the name has none. A zero entry uses that column
+  /// too. The list does not select a subset of the file.
   std::vector<int> atomic_numbers;
   /// Periodic boundaries. Every image inside the cutoff is counted, also
   /// when the cutoff exceeds half the cell.

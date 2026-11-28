@@ -1066,8 +1066,10 @@ NB_MODULE(_core, m) {
       nb::arg("stress") = false,
       "Modified embedded-atom potential. library is a LAMMPS meam library "
       "file and parameters the optional parameter file. elements selects "
-      "and orders the library entries; an empty list takes the whole "
-      "library. atomic_numbers overrides the number read from each name. "
+      "and orders the library entries; an empty list loads every entry in "
+      "file order and validates each one, including a later row that "
+      "repeats a name. atomic_numbers overrides the number read from each "
+      "name. "
       "periodic counts every image inside the screening reach, and stress "
       "writes the Cauchy stress.");
   meam_cls.def("config", [](const PotHolder<rgpot::MEAMPot> &self) {

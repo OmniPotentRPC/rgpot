@@ -556,6 +556,73 @@ TEST_CASE("MEAM reader", "[meam][reader]") {
     REQUIRE(rgpot::meam_atomic_number("C") == 6);
     REQUIRE(rgpot::meam_atomic_number("") == 0);
   }
+  SECTION("a duplicated element name is rejected") {
+    // The second row repeats Ni and fails t0. Both the empty list and the
+    // named list have to run that check, not keep the first row and return.
+    const char *text =
+        "'Ni' 'fcc' 12. 28 58.71 4.99 2.45 2.7 3.0 1.5 3.52 4.45 0.94 "
+        "1.0 3.0 1.5 -1.0 1.0 1\n"
+        "'Ni' 'fcc' 12. 28 58.71 4.99 2.45 2.7 3.0 1.5 3.52 4.45 0.94 "
+        "0.0 3.0 1.5 -1.0 1.0 1\n";
+    std::istringstream empty(text);
+    REQUIRE_THROWS_WITH(rgpot::read_meam_library(empty, {}),
+                        Catch::Matchers::ContainsSubstring("t0 != 1"));
+    std::istringstream named(text);
+    REQUIRE_THROWS_WITH(rgpot::read_meam_library(named, {"Ni"}),
+                        Catch::Matchers::ContainsSubstring("t0 != 1"));
+  }
+  SECTION("a repeated valid element keeps the first row") {
+    const char *text =
+        "'Ni' 'fcc' 12. 28 58.71 4.99 2.45 2.7 3.0 1.5 3.52 4.45 0.94 "
+        "1.0 3.0 1.5 -1.0 1.0 1\n"
+        "'Ni' 'fcc' 12. 28 58.71 4.99 2.45 2.7 3.0 1.5 3.52 4.45 0.94 "
+        "1.0 9.0 1.5 -1.0 1.0 1\n";
+    std::istringstream empty(text);
+    const std::vector<rgpot::MEAMElement> e = rgpot::read_meam_library(empty, {});
+    REQUIRE(e.size() == 1);
+    REQUIRE(e[0].name == "Ni");
+    REQUIRE_THAT(e[0].t[1], WithinAbs(3.0, 1e-15));
+    std::istringstream named(text);
+    const std::vector<rgpot::MEAMElement> one = rgpot::read_meam_library(named, {"Ni"});
+    REQUIRE(one.size() == 1);
+    REQUIRE_THAT(one[0].t[1], WithinAbs(3.0, 1e-15));
+  }
+}
+
+TEST_CASE("a short MEAM library row is rejected", "[meam][guard]") {
+  SECTION("a lone quote row") {
+    // Each quote counts as a word and is then dropped as a separator,
+    // so a full row of quotes has no field tokens.
+    std::string text;
+    for (int i = 0; i < 19; ++i) {
+      if (i != 0) {
+        text += ' ';
+      }
+      text += '\'';
+    }
+    text += '\n';
+    std::istringstream in(text);
+    REQUIRE_THROWS_WITH(rgpot::read_meam_library(in, {}),
+                        Catch::Matchers::ContainsSubstring(
+                            "MEAM: library line 1: entry has 0 fields, expected 19"));
+  }
+  SECTION("a short row") {
+    // The second row puts a quote where the last field belongs. The
+    // line count still reaches a full entry and the field split is short.
+    const char *text =
+        "'Ni' 'fcc' 12. 28 58.71 4.99 2.45 2.7 3.0 1.5 3.52 4.45 0.94 "
+        "1.0 3.0 1.5 -1.0 1.0 1\n"
+        "Ni fcc 12 28 58.71 4.99 2.45 2.7 3.0 1.5 3.52 4.45 0.94 "
+        "1.0 3.0 1.5 -1.0 1.0 '\n";
+    std::istringstream empty(text);
+    REQUIRE_THROWS_WITH(rgpot::read_meam_library(empty, {}),
+                        Catch::Matchers::ContainsSubstring(
+                            "MEAM: library line 2: entry has 18 fields, expected 19"));
+    std::istringstream named(text);
+    REQUIRE_THROWS_WITH(rgpot::read_meam_library(named, {"Ni"}),
+                        Catch::Matchers::ContainsSubstring(
+                            "MEAM: library line 2: entry has 18 fields, expected 19"));
+  }
 }
 
 TEST_CASE("MEAMPot rejects bad input and keys its parameters", "[meam]") {
@@ -653,6 +720,66 @@ TEST_CASE("MEAMPot rejects bad input and keys its parameters", "[meam]") {
   for (double f : forces) {
     REQUIRE(f == 7.0);
   }
+}
+
+TEST_CASE("a zero atomic number uses the library column", "[meam]") {
+  // The 2NN nickel row stores 1 in the ielement column. A zero
+  // override uses that column. An empty list uses the symbol.
+  rgpot::MEAMConfig column;
+  column.library = kData + "library_2nn.meam";
+  column.elements = {"Ni"};
+  column.atomic_numbers = {0};
+  column.periodic = false;
+  column.stress = false;
+  rgpot::MEAMConfig as_column = column;
+  as_column.atomic_numbers = {1};
+  rgpot::MEAMConfig symbol = column;
+  symbol.atomic_numbers.clear();
+  rgpot::MEAMConfig as_symbol = column;
+  as_symbol.atomic_numbers = {28};
+  const rgpot::MEAMPot from_zero(column);
+  REQUIRE(from_zero.paramsKey() == rgpot::MEAMPot(as_column).paramsKey());
+  REQUIRE(from_zero.paramsKey() != rgpot::MEAMPot(symbol).paramsKey());
+  REQUIRE(from_zero.paramsKey() != rgpot::MEAMPot(as_symbol).paramsKey());
+  REQUIRE(rgpot::MEAMPot(symbol).paramsKey() == rgpot::MEAMPot(as_symbol).paramsKey());
+  const std::vector<double> pos = {0.0, 0.0, 0.0};
+  const double box[9] = {};
+  REQUIRE_NOTHROW(eval(from_zero, pos, std::vector<int>{1}, box));
+  REQUIRE_THROWS_WITH(eval(from_zero, pos, std::vector<int>{28}, box),
+                      Catch::Matchers::ContainsSubstring(
+                          "atomic number 28 is not in the library"));
+  const rgpot::MEAMPot from_symbol(symbol);
+  REQUIRE_NOTHROW(eval(from_symbol, pos, std::vector<int>{28}, box));
+  REQUIRE_THROWS_WITH(eval(from_symbol, pos, std::vector<int>{1}, box),
+                      Catch::Matchers::ContainsSubstring(
+                          "atomic number 1 is not in the library"));
+}
+
+TEST_CASE("an empty list uses the column when the name has no symbol", "[meam]") {
+  // Zz is not a chemical symbol, so the empty list takes ielement.
+  const char *text =
+      "'Zz' 'fcc' 12. 5 58.71 4.99 2.45 2.7 3.0 1.5 3.52 4.45 0.94 "
+      "1.0 3.0 1.5 -1.0 1.0 1\n";
+  REQUIRE(rgpot::meam_atomic_number("Zz") == 0);
+  std::istringstream in(text);
+  const rgpot::MEAMModel model(
+      rgpot::MEAMParameters(rgpot::read_meam_library(in, {})));
+  REQUIRE(model.elements().at(0).z == 5);
+  const rgpot::MEAMPot from_name(model, false, false, {});
+  std::istringstream again(text);
+  const rgpot::MEAMPot from_column(
+      rgpot::MEAMModel(rgpot::MEAMParameters(rgpot::read_meam_library(again, {}))),
+      false, false, std::vector<int>{5});
+  REQUIRE(from_name.paramsKey() == from_column.paramsKey());
+  const std::vector<double> pos = {0.0, 0.0, 0.0};
+  const double box[9] = {};
+  REQUIRE_NOTHROW(eval(from_name, pos, std::vector<int>{5}, box));
+  REQUIRE_THROWS_WITH(eval(from_name, pos, std::vector<int>{1}, box),
+                      Catch::Matchers::ContainsSubstring(
+                          "atomic number 1 is not in the library"));
+  REQUIRE_THROWS_WITH(eval(from_name, pos, std::vector<int>{0}, box),
+                      Catch::Matchers::ContainsSubstring(
+                          "atomic number 0 is not in the library"));
 }
 
 TEST_CASE("the MEAM C entry matches MEAMPot", "[meam]") {

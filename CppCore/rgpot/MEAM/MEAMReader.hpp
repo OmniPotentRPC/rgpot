@@ -33,10 +33,12 @@ namespace rgpot {
  * @brief Read library entries.
  * @param elements Names to take, in the order that sets the element
  *        indices. Empty takes every entry of the file in file order. A
- *        name that occurs twice in the file keeps its first entry.
+ *        later row that repeats a name is checked the same way as the
+ *        first. The first entry is kept when that row passes.
  * @throws std::invalid_argument for a missing name, a short or malformed
  *         entry, an unknown lattice, t0 other than 1, a non positive rho0
- *         or a coordination number that does not match the lattice.
+ *         or a coordination number that does not match the lattice,
+ *         including on a later row that repeats a name.
  */
 std::vector<MEAMElement> read_meam_library(std::istream &in,
                                            const std::vector<std::string> &elements);

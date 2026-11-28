@@ -120,12 +120,20 @@ std::vector<MEAMElement> read_meam_library(std::istream &in,
     const std::vector<std::string> w = split(entry, "' \t\n\r\f");
     entry.clear();
     nwords = 0;
+    // A quote counts in the line total and is a separator here, so the
+    // token vector can be shorter than the field indexes below.
+    if (w.size() < kFieldsPerElement) {
+      bad(where + ": entry has " + std::to_string(w.size()) + " fields, expected " +
+          std::to_string(kFieldsPerElement));
+    }
     const std::string &name = w[0];
     std::size_t index = elements.size();
+    bool repeat = false;
     if (all) {
-      for (const MEAMElement &e : every) {
-        if (e.name == name) {
-          return;
+      for (const MEAMElement &have : every) {
+        if (have.name == name) {
+          repeat = true;
+          break;
         }
       }
     } else {
@@ -135,9 +143,11 @@ std::vector<MEAMElement> read_meam_library(std::istream &in,
           break;
         }
       }
-      if (index == elements.size() || found[index]) {
+      // A name the caller did not ask for is not part of this load.
+      if (index == elements.size()) {
         return;
       }
+      repeat = found[index];
     }
     MEAMElement e;
     e.name = name;
@@ -167,6 +177,11 @@ std::vector<MEAMElement> read_meam_library(std::istream &in,
     }
     if (z != static_cast<double>(meam_coordination(e.lattice))) {
       bad(where + ": z does not match the lattice " + w[1]);
+    }
+    // A repeated name is checked with the same rules as the first row.
+    // The first entry stays when the later row passes.
+    if (repeat) {
+      return;
     }
     if (all) {
       every.push_back(e);

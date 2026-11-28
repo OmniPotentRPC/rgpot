@@ -428,7 +428,7 @@ C_HEADERS = (
     "CppCore/rgpot/Morse/cambridge_morse.h",
     "CppCore/rgpot/ReducedPair/ReducedPair.hpp",
     "CppCore/rgpot/SuttonChen/SuttonChenPot.hpp",
-    "CppCore/rgpot/MEAM/MEAMPot.hpp",
+    "CppCore/rgpot/MEAM/rgpot_meam.h",
     "CppCore/rgpot/SuttonChen/SuttonChenScales.hpp",
     "include/rgpot/plugin.h",
     "include/rgpot/potlibc_engine.h",

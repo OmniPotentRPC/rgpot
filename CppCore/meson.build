@@ -3519,6 +3519,21 @@ if get_option('with_tests')
             workdir: meson.source_root(),
             timeout: 120,
         )
+        # Links the static archives even when the umbrella is shared.
+        # On _WIN32, RGPOT_STATIC makes RGPOT_API empty, so the call
+        # names the plain symbol those archives define. Elsewhere
+        # RGPOT_API is the visibility attribute.
+        meam_c_entry = executable(
+            'meam_c_entry',
+            sources: ['tests/meam_c_entry.c'],
+            include_directories: _incdirs + ['.'],
+            c_args: ['-DRGPOT_STATIC'],
+            link_with: _linkto,
+            link_language: 'cpp',
+            build_rpath: _metatomic_build_rpath,
+            install: false,
+        )
+        test('meam_c_entry', meam_c_entry)
         hessian_bench = executable(
             'hessian_bench',
             sources: ['tests/hessian_bench.cc'],
