@@ -1,8 +1,9 @@
 # Copyright 2023--present rgpot developers
-name: linkcell runtime
+name: linkcell and minimage runtimes
 description: >-
-  Build the linkcell library the neighbour search loads at run time, at the
-  commit third_party/linkcell/PIN names, and export RGPOT_LINKCELL_LIBRARY.
+  Build the libraries librgpot loads at run time, linkcell and minimage, at
+  the commits third_party/linkcell/PIN and third_party/minimage/PIN name,
+  and export RGPOT_LINKCELL_LIBRARY and RGPOT_MINIMAGE_LIBRARY.
 inputs:
   target:
     description: Rust target triple; empty builds for the host.
@@ -14,3 +15,6 @@ runs:
     - name: Build linkcell at the pinned commit
       shell: bash
       run: bash ci/gha/build-linkcell.sh ${{ inputs.target }}
+    - name: Build minimage at the pinned commit
+      shell: bash
+      run: bash ci/gha/build-minimage.sh ${{ inputs.target }}

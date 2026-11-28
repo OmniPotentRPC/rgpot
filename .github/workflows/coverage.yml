@@ -115,7 +115,7 @@ jobs:
         with:
           fetch-depth: 0
           submodules: recursive
-      - name: Build the linkcell runtime
+      - name: Build the linkcell and minimage runtimes
         uses: ./.github/actions/linkcell
 
       - name: Install lcov + gfortran
@@ -155,7 +155,7 @@ jobs:
     name: python coverage
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: Build the linkcell runtime
+      - name: Build the linkcell and minimage runtimes
         uses: ./.github/actions/linkcell
 
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
@@ -193,7 +193,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
-      - name: Build the linkcell runtime
+      - name: Build the linkcell and minimage runtimes
         uses: ./.github/actions/linkcell
 
       - name: Install gfortran + lcov
