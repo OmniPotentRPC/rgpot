@@ -90,6 +90,33 @@ fi
 
 "${BIN}/meson" install -C "${BUILD}" --skip-subprojects
 
+# The neighbour search and the minimum-image wrap load linkcell and
+# minimage at run time, at the commits third_party/*/PIN name. A caller
+# that already set both paths keeps them. The build scripts append the
+# paths to GITHUB_ENV for later steps; they are exported here as well for
+# a caller that runs the tests in this shell.
+if [ -z "${RGPOT_LINKCELL_LIBRARY:-}" ] || [ -z "${RGPOT_MINIMAGE_LIBRARY:-}" ]; then
+  if ! command -v cargo >/dev/null 2>&1; then
+    if [ -x "${HOME}/.cargo/bin/cargo" ]; then
+      export PATH="${HOME}/.cargo/bin:${PATH}"
+    else
+      curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs \
+        | sh -s -- -y --default-toolchain stable --profile minimal
+      export PATH="${HOME}/.cargo/bin:${PATH}"
+    fi
+  fi
+  for lib in linkcell minimage; do
+    built=$(env -u CFLAGS -u CXXFLAGS -u FFLAGS -u FCFLAGS -u LDFLAGS \
+      bash "${ROOT}/ci/gha/build-${lib}.sh" | tail -n 1)
+    path="${built#*: }"
+    test -f "${path}"
+    case "${lib}" in
+      linkcell) export RGPOT_LINKCELL_LIBRARY="${path}" ;;
+      minimage) export RGPOT_MINIMAGE_LIBRARY="${path}" ;;
+    esac
+  done
+fi
+
 export PYTHONPATH="${ROOT}/tests/python:${SITE}${PYTHONPATH:+:${PYTHONPATH}}"
 if [ -n "${GITHUB_ENV:-}" ]; then
   echo "PYTHONPATH=${PYTHONPATH}" >> "${GITHUB_ENV}"
