@@ -97,9 +97,10 @@ These are the steps the source takes in =CppCore/rgpot/XTBPot/XTBPot.cc=:
   not enter the energy.
 - Energy in eV is the Hartree energy times =HARTREE_TO_EV=.
 - Forces are the gradient times =NEG_GRAD_TO_FORCE=.
-- When the cell volume is positive, the stress is the xtb virial in Hartree
-  times =HARTREE_TO_EV= divided by the volume, in eV/Angstrom^3.
-  Otherwise =has_stress= is 0.
+- A call with =ForceInput::compute_stress= set throws =std::invalid_argument=.
+  The molecule is built with every periodicity flag false, and xtb returns a
+  zero virial for it, so the kernel does not publish a stress.
+  A force-only call leaves =has_stress= at 0.
 - The first force builds the molecule and loads the parametrization.
   A later force with the same atomic numbers only updates the geometry.
   A change of composition builds the molecule again.
@@ -266,9 +267,12 @@ The source in =CppCore/rgpot/TBLitePot/TBLitePot.cc= does this:
   =electronic_temperature= times =KB_HARTREE=.
 - Energy in eV is the Hartree energy times =HARTREE_TO_EV=.
   Forces are the gradient times =NEG_GRAD_TO_FORCE=.
-- With a positive cell volume, the stress is the tblite virial in Hartree times
-  =HARTREE_TO_EV= divided by the volume, in eV/Angstrom^3.
-  Otherwise =has_stress= is 0.
+- GFN1 publishes the Cauchy stress only when =ForceInput::compute_stress= is
+  set and the cell volume is positive.
+  The tensor is a central difference of the energy, with step 5e-4, because
+  the tblite virial disagrees with that derivative.
+  GFN2 and IPEA1 throw =std::invalid_argument= when the call asks for stress.
+  A force-only call leaves =has_stress= at 0.
 - The first force builds the structure and the calculator from that call's
   atoms, including =charge= and =uhf=.
   Later forces only update the geometry, and do not check the composition, so
