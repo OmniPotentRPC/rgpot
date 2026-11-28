@@ -25,14 +25,6 @@ set(_rgpot_kernel_sources
     rgpot_water_h.f90 rgpot_water_h_capi.f90
     water_h_image.cc)
 
-# rgpot_water_h.f90 selects the minimage wrap with the preprocessor.
-# RGPOT_HAS_FAST_NLIST stays unset: this target does not link the Rust list.
-if(CMAKE_Fortran_COMPILER_ID STREQUAL "Intel" OR
-   CMAKE_Fortran_COMPILER_ID STREQUAL "IntelLLVM")
-  set(_rgpot_fortran_pp "-fpp")
-else()
-  set(_rgpot_fortran_pp "-cpp")
-endif()
 if(MSVC)
   set_source_files_properties(water_h_image.cc PROPERTIES COMPILE_OPTIONS "/fp:precise")
 else()
@@ -60,6 +52,14 @@ function(rgpot_fortran_target target module_directory hide_symbols)
       "$<$<COMPILE_LANGUAGE:Fortran>:${flag}>")
   endforeach()
 endfunction()
+
+# The kernels are preprocessed, as in the meson build.
+if(CMAKE_Fortran_COMPILER_ID STREQUAL "Intel" OR
+   CMAKE_Fortran_COMPILER_ID STREQUAL "IntelLLVM")
+  set(_rgpot_fortran_pp "-fpp")
+else()
+  set(_rgpot_fortran_pp "-cpp")
+endif()
 
 # Keeping the kernels in an archive lets librgpot hide their module and
 # bind(c) symbols while leaving the C++ potential classes visible.

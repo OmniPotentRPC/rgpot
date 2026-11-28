@@ -28,12 +28,6 @@ option(
     description: 'Minimum atom count for opening an OpenMP team',
 )
 option(
-    'with_fast_nlist',
-    type: 'feature',
-    value: 'auto',
-    description: 'The rgpot_fast_* pair list and minimum-image wraps, built with cargo. Auto when cargo and rustc 1.89 or newer are found. The neighbour search of the potentials does not depend on it: it reads linkcell, loaded at run time.',
-)
-option(
     'with_cp2k',
     type: 'feature',
     value: 'disabled',

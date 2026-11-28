@@ -4602,13 +4602,6 @@ The `rpc` cargo feature is enabled when `with_rpc` or `with_rpc_client_only` is
 on.
 The `cache` cargo feature is enabled when `with_cache` is on.
 
-When the fast pair list is on as well, the archive is `librgpot_bundle.a`.
-It is built from `rgpot-bundle`, a crate that links `rgpot-core` and the pair
-list once.
-Each of those is a Rust static library with its own copy of the Rust runtime,
-and linking both defines that runtime twice.
-The bundle exports the same C symbols as the two archives.
-
 #### Standalone Rust
 
 The crate also builds and tests on its own:
@@ -14391,28 +14384,17 @@ The layout revision moves when an exported struct changes size, field order or
 field type; callers and libraries with different layout revisions never match.
 
 The stamp is not an ELF soversion.
-In a Meson build with `with_rust_core` and the fast pair list off, `librgpot`
-links the static archive `librgpot_core.a` and keeps only the archive members it
-references.
+In a Meson build with `with_rust_core`, `librgpot` links the static archive
+`librgpot_core.a` and keeps only the archive members it references.
 The umbrella references none of that archive's C ABI, so the shared library
-exports 74 `rgpot_*` symbols, all of them from the rest of the umbrella.
+exports 75 `rgpot_*` symbols, all of them from the rest of the umbrella.
 Two of those are `rgpot_builtin_muller_brown_new` and
 `rgpot_muller_brown_config_default`, and 22 are the `rgpot_md_session_*` entry
 points.
-One more is `rgpot_lammpc_potential`.
+Two more are `rgpot_lammpc_potential` and `rgpot_minimage_wrap`.
 The archive still holds the whole C ABI, and the Meson test `abi_core_symbols`
 checks the archive rather than the shared library.
-With the fast pair list on, the archive is `librgpot_bundle.a`.
-It defines 53 `rgpot_*` symbols: the same C ABI, plus the three fast-list entry
-points.
-Every one of those names is public
-(`scripts/abi_core_baseline.txt` and `scripts/abi_baseline_fast.txt`).
-The umbrella links this archive with `--whole-archive`, or with
-`-force_load` on Darwin, so those 53 symbols are exported as well and the shared library exports 127 `rgpot_*`
-symbols.
-A process that also loads a separate rgpot-core shared library then has two
-definitions of those names.
-The Meson test `rgpot_so_exports` pins both export counts.
+The Meson test `rgpot_so_exports` pins the export count.
 
 ### Scope
 
@@ -15138,7 +15120,7 @@ URL: https://rgpot.rgoswami.me/explanation/neighbour-lists.html
 This page says why the neighbour layers behave the way they do.
 The tutorial is [Neighbour lists](https://rgpot.rgoswami.me/tutorials/neighbour-list.html).
 The C ABIs are in [Neighbour-list C ABI](https://rgpot.rgoswami.me/reference/nlist_abi.html) and
-[Minimum-image wrap C ABI](https://rgpot.rgoswami.me/reference/fast_nlist.html).
+[Minimum-image wrap C ABI](https://rgpot.rgoswami.me/reference/minimage_wrap.html).
 
 ### Where the candidate pairs come from
 
@@ -26497,9 +26479,8 @@ A `feature` option takes `enabled`, `disabled` or `auto`.
 | `with_cache` | boolean | `false` | Link RocksDB and xxhash and build `PotentialCache`. |
 | `pure_lib` | boolean | `true` | When false, link fmt and define `NOT_PURE_LIB`. |
 | `use_openmp` | boolean | `true` | Compile the OpenMP regions of the cell walk and the potentials. Off builds every target serially, with no OpenMP flag or runtime on `librgpot` or its consumers. |
-| `with_rust_core` | boolean | `false` | Build `rgpot-core` with cargo and link `librgpot_core.a`, or `librgpot_bundle.a` when the fast pair list is on too. The cargo features `rpc`, `mdi` and `cache` follow `with_rpc`, `with_mdi` and `with_cache`. The C header is the checked-in `rgpot-core/include/rgpot.h`; cbindgen does not run. |
+| `with_rust_core` | boolean | `false` | Build `rgpot-core` with cargo and link `librgpot_core.a`. The cargo features `rpc`, `mdi` and `cache` follow `with_rpc`, `with_mdi` and `with_cache`. The C header is the checked-in `rgpot-core/include/rgpot.h`; cbindgen does not run. |
 | `team_min_atoms` | integer | `8192` | Minimum atom count for opening an OpenMP team in a call without a threshold of its own, such as a neighbour-list build or `EMTPot`. Each classical potential keeps its own counts as `kTeamFrom`. |
-| `with_fast_nlist` | feature | `auto` | The rgpot_fast_* pair list and minimum-image wraps, built with cargo. Auto when cargo and rustc 1.89 or newer are found. The neighbour search of the potentials does not depend on it: it reads linkcell, loaded at run time. |
 | `with_cp2k` | feature | `disabled` | CP2KPot, the potserv CP2K backend and libcp2kc_rgpot.so against libcp2k (pkg-config libcp2k); needs with_rpc |
 | `with_potlibc` | feature | `disabled` | Build `libpotlibc_engine.so` against the potlibc C API. |
 | `with_mpi` | feature | `disabled` | Build `librgpot_mpi`, which `librgpot` loads with `dlopen` so calculator groups can split and share across ranks. `librgpot` itself never links MPI. |
@@ -27356,9 +27337,9 @@ A C caller includes
 `rgpot/eindir_abi.hpp` first, which declares both; a C++ caller includes `rgpot/c_api.hpp`.
 The RPC names are declared only when `RGPOT_HAS_RPC` is defined before the
 header.
-The neighbour-list, fast-list and plugin symbols of `librgpot` have their own
-pages: [Neighbour-list C ABI](https://rgpot.rgoswami.me/reference/nlist_abi.html),
-[Fast neighbour list](https://rgpot.rgoswami.me/reference/fast_nlist.html) and
+The neighbour-list, minimum-image and plugin symbols of `librgpot` have their
+own pages: [Neighbour-list C ABI](https://rgpot.rgoswami.me/reference/nlist_abi.html),
+[Minimum-image wrap C ABI](https://rgpot.rgoswami.me/reference/minimage_wrap.html) and
 [Plugin ABI](https://rgpot.rgoswami.me/reference/plugin_abi.html).
 Why the ABI stamp exists is in
 [ABI stamps](https://rgpot.rgoswami.me/explanation/abi-stamps.html), and how to bump it is in
@@ -29593,112 +29574,86 @@ int main(void) {
 
 # Minimum-image wrap C ABI
 
-Source: docs/orgmode/reference/fast_nlist.org
-URL: https://rgpot.rgoswami.me/reference/fast_nlist.html
+Source: docs/orgmode/reference/minimage_wrap.org
+URL: https://rgpot.rgoswami.me/reference/minimage_wrap.html
 
-`CppCore/rgpot/nlist/fastnlist.h` is the C ABI of a Rust static library, `CppCore/rgpot/nlist/fastnlist/src/lib.rs`.
-The library is built on the `minimage` crate.
-It has no pair search: the potentials read their pairs from `rgpot::nlist::Neighbours`, which loads the linkcell library at run time
-([Neighbour list design](https://rgpot.rgoswami.me/explanation/neighbour-lists.html)).
-Meson builds it when it finds cargo and rustc 1.89 or newer, the `rust-version`
-in its `Cargo.toml`.
-That is the default, `-Dwith_fast_nlist=auto`.
-The build then defines `RGPOT_HAS_FAST_NLIST` and links the archive into
-`librgpot`.
-A shared `librgpot` exports the three functions whether or not a potential inside
-it calls them.
-`scripts/abi_baseline_fast.txt` lists them. rustc writes no export directive
-into a static library, so on Windows the DLL exports them through a module
-definition file generated from that list.
-A static MinGW build installs the Rust archive as `librgpot_fastnlist.a` beside
-`librgpot.a`, and `rgpot.pc` names it before the system libraries it needs.
-Other static builds fold it into `librgpot.a`.
-CMake does not build it.
+`CppCore/rgpot/nlist/rgpot_minimage.h` declares one function, which `librgpot`
+exports.
+It calls the minimage library, which `librgpot` loads at run time the way it
+loads linkcell ([Neighbour list design](https://rgpot.rgoswami.me/explanation/neighbour-lists.html)):
+the build needs the headers alone, `third_party/minimage/minimage.h` and
+`third_party/minimage/minimage_abi.hpp`, minimage's own headers at the commit
+`third_party/minimage/PIN` names, and neither cargo nor a minimage library.
+The loader tries, in order, the path given to `rgpot::nlist::setMinimageLibrary`,
+the path in `RGPOT_MINIMAGE_LIBRARY`, and `libminimage` in the directory that
+holds `librgpot`.
+The first candidate that loads, serves the ABI of those headers (the same major
+and layout revision), and has lattices, open axes, the wrap and the nearest
+image serves the rest of the process.
+`rgpot::nlist::minimageStatus()` returns
+`abi library=minimage header=M.m.r loaded=M.m.r version=V path=P status=verified`,
+or throws `std::runtime_error` naming each candidate and why it was not used.
+Setting `RGPOT_MINIMAGE_REPORT` prints that line to standard error when the
+library is loaded.
+The declarations are in `rgpot/nlist/Minimage.hpp`.
 
-The library does not convert units.
+The function does not convert units.
 Cells and difference vectors share the caller's length unit.
 `cell9` is nine doubles, the lattice vectors as rows:
 `ax ay az bx by bz cx cy cz`.
-A hard failure returns -1 and stores a message for `rgpot_fast_last_error` on
-the calling thread.
 
 ### Callers
 
 The Fortran water-H kernel, `CppCore/rgpot/fortran/rgpot_water_h.f90`, wraps its
-legs with `rgpot_fast_wrap`.
+legs with `rgpot_minimage_wrap`.
 On a sheared cell it keeps that result only when it is shorter than half the
 smallest face width, and otherwise uses its 26-image scan.
-`rgpot_fast_wrap_axes` has no caller inside the potentials.
-`CppCore/tests/FastNlistTest.cc` checks `rgpot_fast_wrap` and checks the
-potentials against a direct scan.
+A nonzero return, a cell minimage refuses or no library to load, sends every
+leg to that scan, so the kernel needs no minimage library to run.
+`CppCore/tests/MinimageLoaderTest.cc` checks the loader and the wraps.
 
 ### Functions
 
-#### `rgpot_fast_wrap`
+#### `rgpot_minimage_wrap`
 
 ```c
-int rgpot_fast_wrap(const double *cell9, const double *diffs, size_t n,
-                    double *out);
+int32_t rgpot_minimage_wrap(const double *cell9, const int32_t *periodic,
+                            const double *diffs, size_t n, double *out);
 ```
 
-- Inputs :: `cell9`, any non-singular cell, and `diffs`, `n` difference vectors
-  as `3 * n` doubles.
-  `out` holds `3 * n` doubles.
+- Inputs :: `cell9`, the lattice; `periodic`, three ints, nonzero for an axis
+  that folds; and `diffs`, `n` difference vectors as `3 * n` doubles.
+  `out` holds `3 * n` doubles and may be `diffs`.
 - Units :: `cell9`, `diffs` and `out` share the caller's length unit.
-- Outputs :: `out` receives each vector wrapped on every axis, and the call
-  returns 0.
-  The wrap rounds the fractional coordinates `H^-1 d` to the nearest image and
-  returns `H` times the remainder.
-  On an orthorhombic cell that is the minimum image.
+- Outputs :: `out` receives each vector with its periodic components folded and
+  its open components unchanged, and the call returns 0.
+  On a diagonal cell, and on a sheared cell periodic on every axis, the fold is
+  minimage's wrap: it rounds the fractional coordinates `H^-1 d` to the nearest
+  image and returns `H` times the remainder.
+  On a diagonal cell that is the minimum image; a negative edge is its length.
   On a sheared cell a result shorter than half the smallest face width is the
   minimum image; a longer one may not be.
-- Errors :: -1 for a null `cell9`, a null `diffs` or `out` with `n > 0`, or a
-  singular cell ("singular or non-positive cell").
-
-#### `rgpot_fast_wrap_axes`
-
-```c
-int rgpot_fast_wrap_axes(const double *cell9, const int32_t *periodic,
-                         const double *diffs, size_t n, double *out);
-```
-
-- Inputs :: as `rgpot_fast_wrap`, plus `periodic`, three ints, nonzero for a
-  periodic axis.
-- Units :: `cell9`, `diffs` and `out` share the caller's length unit.
-- Outputs :: `out` receives each vector with its periodic components folded to
-  the minimum image and its open components unchanged, and the call returns 0.
-  An open axis is given a width of 1e16, so a component folds only once its
-  magnitude reaches 5e15.
-- Errors :: -1 for a null `cell9` or `periodic`, a null `diffs` or `out` with
-  `n > 0`, a cell with a nonzero off-diagonal element ("axis wrap requires an
-  orthorhombic cell"), or a periodic axis whose width is not positive.
-
-#### `rgpot_fast_last_error`
-
-```c
-const char *rgpot_fast_last_error(void);
-```
-
-- Inputs :: none.
-- Units :: none.
-- Outputs :: the message of the most recent -1 return on this thread, or null
-  when the most recent call on this thread succeeded or no call has failed.
-  The pointer is owned by the library and stays valid until the next call of
-  this library on the same thread.
-- Errors :: none; the call cannot fail.
+  A sheared cell with an open axis has no wrap, and the call takes minimage's
+  nearest image instead.
+- Errors :: `out` is not written. A positive `MINIMAGE_STATUS_*` code for a
+  cell minimage refuses, `MINIMAGE_STATUS_BAD_CELL` (2) for a singular one; -1
+  when no minimage library can be loaded; another negative code for a null
+  `cell9` or `periodic`, or a null `diffs` or `out` with `n > 0`.
 
 ### Wrapping a difference vector
 
 ```c
 #include <stdio.h>
-#include "rgpot/nlist/fastnlist.h"
+#include "rgpot/nlist/rgpot_minimage.h"
 
 int main(void) {
   const double cell9[9] = {10.0, 0.0, 0.0, 0.0, 10.0, 0.0, 0.0, 0.0, 10.0};
+  const int32_t periodic[3] = {1, 1, 1};
   const double diffs[3] = {26.0, -4.0, 7.0};
   double wrapped[3];
-  if (rgpot_fast_wrap(cell9, diffs, 1, wrapped) != 0) {
-    fprintf(stderr, "%s\n", rgpot_fast_last_error());
+  const int32_t status = rgpot_minimage_wrap(cell9, periodic, diffs, 1, wrapped);
+  if (status != 0) {
+    fprintf(stderr, "rgpot_minimage_wrap returned %d\n", (int)status);
     return 1;
   }
   printf("%g %g %g\n", wrapped[0], wrapped[1], wrapped[2]);
@@ -38364,7 +38319,7 @@ towncrier marker.
 
 ## Unreleased
 
-`rgpot_fast_pairs` is gone from `rgpot/nlist/fastnlist.h` and from the exports of `librgpot`: no potential called it, and the pair search is the linkcell library `librgpot` loads at run time. `rgpot_fast_wrap`, `rgpot_fast_wrap_axes` and `rgpot_fast_last_error` stay, and the Rust library behind them depends on `minimage` only. A shared `librgpot` built with the fast list and `with_rust_core` exports 127 `rgpot_*` symbols, one fewer.
+The Rust fast-list library is gone, and with it `rgpot/nlist/fastnlist.h`, `rgpot_fast_pairs`, `rgpot_fast_wrap`, `rgpot_fast_wrap_axes`, `rgpot_fast_last_error`, the meson option `with_fast_nlist`, and the `rgpot-bundle` crate. The pair search is the linkcell library `librgpot` loads at run time, and the minimum-image wrap is now `rgpot_minimage_wrap` (`rgpot/nlist/rgpot_minimage.h`), which calls the minimage library `librgpot` loads the same way: from the path given to `rgpot::nlist::setMinimageLibrary`, `RGPOT_MINIMAGE_LIBRARY`, or beside `librgpot`. Building `librgpot` needs neither cargo nor a minimage library. The Fortran water-H kernel takes the wrap when minimage loads and its 26-image scan otherwise. A sheared cell with an open axis, which minimage's wrap does not serve, takes minimage's nearest image. A shared `librgpot` built with `with_rust_core` exports 75 `rgpot_*` symbols: the core archive is no longer whole-archived through the bundle, so its C ABI is not re-exported.
 
 A MinGW link of the shared library follows static libgfortran with
 libquadmath, so quadmath_snprintf is resolved. The MSYS2 CI job
@@ -39226,9 +39181,8 @@ Then:
 
 In a Meson build with `with_rust_core` on Linux, the test `abi_core_symbols`
 fails when the Rust archive no longer exports a baseline name.
-`scripts/abi_baseline.txt` and `scripts/abi_baseline_fast.txt` are the same
-check for the
-`RGPOT_API` and fast-list exports of `librgpot` (Meson test `abi_symbols`).
+`scripts/abi_baseline.txt` is the same check for the `RGPOT_API` exports of
+`librgpot` (Meson test `abi_symbols`).
 Every public C function of `librgpot` is declared with
 `RGPOT_API` from `rgpot/rgpot_api.h`, and a new one is appended to
 `scripts/abi_baseline.txt`.

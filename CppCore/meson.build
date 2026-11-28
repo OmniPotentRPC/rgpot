@@ -59,8 +59,7 @@ _rt_atoms = {
     'pymdi': has_pymdi,
 }
 # Flipped only in the block that registers rgpot_so_exports. The registry
-# feature of the same name is this value, so a static fast-list object,
-# which does not register the pin, does not have to list it.
+# feature of the same name is this value.
 rgpot_registers_so_exports = false
 _rt_tests = []
 _rt_kw = {}
@@ -406,18 +405,25 @@ rgpot_slices = static_library(
 linkcell_headers_dep = declare_dependency(
     include_directories: include_directories('../third_party/linkcell'),
 )
+# The minimum-image wraps (rgpot/nlist/Minimage.hpp) take minimage the
+# same way: its include/minimage.h and include/minimage_abi.hpp at the
+# commit third_party/minimage/PIN names, and the library at run time.
+minimage_headers_dep = declare_dependency(
+    include_directories: include_directories('../third_party/minimage'),
+)
 rgpot_halfshell = static_library(
     'rgpot_halfshell',
     files(
         'rgpot/nlist/HalfShell.cc',
         'rgpot/nlist/HalfShellWalk.cc',
         'rgpot/nlist/LinkcellClient.cc',
+        'rgpot/nlist/MinimageClient.cc',
         'rgpot/nlist/NeighbourList.cc',
         'rgpot/nlist/Neighbours.cc',
     ),
     include_directories: _incdirs,
     cpp_args: _args,
-    dependencies: rgpot_openmp_deps + [linkcell_headers_dep, _dl_dep],
+    dependencies: rgpot_openmp_deps + [linkcell_headers_dep, minimage_headers_dep, _dl_dep],
     link_whole: [rgpot_slices],
     link_with: [rgpot_minimage, rgpot_exact_fma],
     pic: true,
@@ -673,7 +679,7 @@ if not get_option('with_rpc_client_only')
     # librgpot itself references them (consumers do).
     # vesin objects and the Fortran runtime enter here, once, rather than
     # through the convenience archives (see the vesin_hdr_dep note).
-    rgpot_deps = _deps_sans_core + [vesin_dep, fastnlist_dep] + fortran_rt_deps
+    rgpot_deps = _deps_sans_core + [vesin_dep] + fortran_rt_deps
     _rpc_whole = []
     if _rpc_stack
         # link_whole, not link_with: the RPC entry points are called by
@@ -681,22 +687,9 @@ if not get_option('with_rpc_client_only')
         rgpot_deps += [ptlrpc_hdr_dep]
         _rpc_whole += [ptlrpc]
     endif
-    _rgpot_link_args = fastnlist_export_args
+    _rgpot_link_args = []
     if has_fortran
         _rgpot_link_args += _fortran_hide_args
-    endif
-    if has_fast_nlist and not _fast_as_object and host_system != 'windows'
-        if host_system == 'darwin'
-            _rgpot_link_args += [
-                '-Wl,-force_load,' + _fastnlist_tgt[0].full_path(),
-            ]
-        else
-            _rgpot_link_args += [
-                '-Wl,--whole-archive',
-                _fastnlist_tgt[0].full_path(),
-                '-Wl,--no-whole-archive',
-            ]
-        endif
     endif
     _rgpot_srcs = []
     _rgpot_cpp_args = _args
@@ -719,49 +712,28 @@ if not get_option('with_rpc_client_only')
         version: meson.project_version(),
         soversion: rgpot_cxx_soversion,
         install: not meson.is_subproject(),
-        kwargs: fastnlist_umbrella_kwargs,
     )
 
-    # 74 rgpot_* exports when the rust archive is linked normally, 127 when
-    # the bundle is whole-archived. The extra 53 are the public C ABI.
-    # Two of the umbrella exports are the Muller-Brown entry points and 22 are
-    # the MD session entry points.
+    # 75 rgpot_* exports with the rust archive linked: the archive's C ABI
+    # is not referenced, so none of it is kept. Two of the umbrella exports
+    # are the Muller-Brown entry points, 22 are the MD session entry points
+    # and one is rgpot_minimage_wrap.
     if get_option('with_rust_core') and host_machine.system() == 'linux'
-        _so_export_whole = false
-        if has_fast_nlist
-            _so_export_whole = not _fast_as_object
-        endif
-        if _so_export_whole or not has_fast_nlist
-            if _so_export_whole
-                _so_export_archive = _fastnlist_tgt[0].full_path()
-            else
-                _so_export_archive = rgpot_rust_target[0].full_path()
-            endif
-            # scripts/ lives at the repository root. This file is in
-            # CppCore, so a bare scripts/ path would miss both files.
-            _so_export_args = [
+        # scripts/ lives at the repository root. This file is in
+        # CppCore, so a bare scripts/ path would miss both files.
+        rgpot_registers_so_exports = true
+        test(
+            'rgpot_so_exports',
+            find_program('python3'),
+            args: [
                 meson.project_source_root() / 'scripts' / 'check_rgpot_exports.py',
                 rgpot.full_path(),
-                _so_export_archive,
+                rgpot_rust_target[0].full_path(),
                 meson.project_source_root() / 'scripts' / 'abi_core_baseline.txt',
-            ]
-            if _so_export_whole
-                # The flag ends the positional baseline list, so the fast
-                # baseline has to come before it.
-                _so_export_args += [
-                    meson.project_source_root() / 'scripts' / 'abi_baseline_fast.txt',
-                ]
-                _so_export_args += ['--whole-archive']
-            endif
-            rgpot_registers_so_exports = true
-            test(
-                'rgpot_so_exports',
-                find_program('python3'),
-                args: _so_export_args,
-                depends: [rgpot, rgpot_rust_target],
-                timeout: 30,
-            )
-        endif
+            ],
+            depends: [rgpot, rgpot_rust_target],
+            timeout: 30,
+        )
     endif
 
     if has_fortran
@@ -798,11 +770,9 @@ if not get_option('with_rpc_client_only')
                 meson.project_version(),
             ),
         ]
-        # Fortran water-H calls rgpot_fast_wrap when the fast list is on.
-        # The umbrella links that archive; this plugin has to as well.
+        # Fortran water-H calls rgpot_minimage_wrap, which librgpot exports.
         _engine_deps = _deps_sans_core + [
             vesin_dep,
-            fastnlist_dep,
             capnp_rpc_dep,
             ptlrpc_dep,
         ] + fortran_rt_deps
@@ -910,10 +880,7 @@ if not get_option('with_rpc_client_only')
     # Subproject consumers (eOn's wrap fallback) take the umbrella through
     # this variable; pkg-config consumers get the same surface from
     # rgpot.pc.
-    # The static umbrella already contains the relocatable fast-list
-    # object. Repeating that object through rgpot_dep defines it twice.
-    # Shared builds keep the archive on the consumer link line.
-    _rgpot_consumer_deps = _deps_sans_core + [vesin_dep, fastnlist_native_dep] + fortran_rt_deps
+    _rgpot_consumer_deps = _deps_sans_core + [vesin_dep] + fortran_rt_deps
     if _rpc_stack
         _rgpot_consumer_deps += [ptlrpc_hdr_dep]
     endif
@@ -935,7 +902,6 @@ if not get_option('with_rpc_client_only')
     # librgpot still needs the runtime library on the consumer's link line.
     _rgpot_consumer_deps_no_openmp = _deps_sans_openmp + [
         vesin_dep,
-        fastnlist_native_dep,
     ] + fortran_rt_deps + rgpot_openmp_runtime_deps
     if _rpc_stack
         _rgpot_consumer_deps_no_openmp += [ptlrpc_hdr_dep]
@@ -1008,7 +974,6 @@ if rpc_enabled and not get_option('with_rpc_client_only')
             capnp_rpc_dep,
             ptlrpc_hdr_dep,
             vesin_dep,
-            fastnlist_dep,
         ] + _mta_engine_deps + fortran_rt_deps,
         cpp_args: _args,
         build_rpath: _metatomic_build_rpath,
@@ -1025,8 +990,7 @@ if rpc_enabled and not get_option('with_rpc_client_only')
                 capnp_rpc_dep,
                 ptlrpc_hdr_dep,
                 vesin_dep,
-                fastnlist_dep,
-                _mpi_dep,
+                    _mpi_dep,
             ] + _mta_engine_deps + fortran_rt_deps,
             cpp_args: _args + ['-DRGPOT_POTSERV_MPI'],
             build_rpath: _metatomic_build_rpath,
@@ -1079,7 +1043,7 @@ if get_option('with_examples') and not get_option('with_rpc_client_only')
     executable(
         'time_lj_force',
         sources: ['examples/time_lj_force.cc'],
-        dependencies: _deps + [vesin_dep, fastnlist_dep] + fortran_rt_deps,
+        dependencies: _deps + [vesin_dep] + fortran_rt_deps,
         link_with: _linkto,
         cpp_args: _args,
     )
@@ -1087,7 +1051,7 @@ if get_option('with_examples') and not get_option('with_rpc_client_only')
     executable(
         'time_pair_scaling',
         sources: ['examples/time_pair_scaling.cc'],
-        dependencies: _deps + [vesin_dep, fastnlist_dep] + fortran_rt_deps,
+        dependencies: _deps + [vesin_dep] + fortran_rt_deps,
         link_with: _linkto,
         cpp_args: _args,
     )
@@ -1138,7 +1102,7 @@ if get_option('with_examples') and not get_option('with_rpc_client_only')
             executable(
                 example.get(1),
                 sources: ['examples/' + example.get(2)],
-                dependencies: _deps + [vesin_dep, fastnlist_dep] + fortran_rt_deps,
+                dependencies: _deps + [vesin_dep] + fortran_rt_deps,
                 link_with: _linkto,
                 cpp_args: _args,
                 build_rpath: _metatomic_build_rpath,
@@ -1181,7 +1145,7 @@ if get_option('with_tests')
             override_options: ['cpp_std=c++20'],
         ),
     )
-    test_deps = _deps + [vesin_dep, fastnlist_dep] + fortran_rt_deps
+    test_deps = _deps + [vesin_dep] + fortran_rt_deps
     if has_metatomic
         test_deps += _mta_engine_deps
     endif
@@ -3748,8 +3712,6 @@ if not meson.is_subproject()
     )
         _pc_cflags += ['-DRGPOT_STATIC']
     endif
-
-    _pc_libs += fastnlist_pc_libs
 
     pkg = import('pkgconfig')
     pkg.generate(

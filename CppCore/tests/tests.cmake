@@ -123,7 +123,7 @@ rgpot_test_set_feature(tsan RGPOT_TEST_TSAN)
 rgpot_test_set_feature(isa_variants RGPOT_ISA_SPECS AND NOT RGPOT_RPC_CLIENT_ONLY)
 rgpot_test_set_feature(toplevel RGPOT_IS_TOP_LEVEL)
 foreach(feature water xtb tblite dftd3 dftd4 xckernel long_range expr
-                metatomic skala rust_core so_exports fast_beside probe)
+                metatomic skala rust_core so_exports probe)
   set(RGPOT_TEST_FEATURE_${feature} FALSE)
 endforeach()
 
@@ -195,10 +195,12 @@ add_library(rgpot_halfshell STATIC
   CppCore/rgpot/nlist/HalfShell.cc
   CppCore/rgpot/nlist/HalfShellWalk.cc
   CppCore/rgpot/nlist/LinkcellClient.cc
+  CppCore/rgpot/nlist/MinimageClient.cc
   CppCore/rgpot/nlist/NeighbourList.cc
   CppCore/rgpot/nlist/Neighbours.cc)
 target_include_directories(rgpot_halfshell PRIVATE
-  "${CMAKE_CURRENT_SOURCE_DIR}/third_party/linkcell")
+  "${CMAKE_CURRENT_SOURCE_DIR}/third_party/linkcell"
+  "${CMAKE_CURRENT_SOURCE_DIR}/third_party/minimage")
 target_link_libraries(rgpot_halfshell PUBLIC ${CMAKE_DL_LIBS})
 set_source_files_properties(CppCore/rgpot/Slices.cc
   PROPERTIES COMPILE_OPTIONS ${_rgpot_fp_contract_off})
@@ -469,8 +471,7 @@ if(_on)
       "${RGPOT_TEST_ROOT}/scripts/abi_symbols.py")
   # The neighbour C ABI is in rgpot_nlist, which a shared librgpot links
   # and a static one leaves beside it, so a static build checks the union
-  # of the two archives. CMake builds no fast list, so the fast-list
-  # baseline does not apply.
+  # of the two archives.
   if(_rgpot_kind STREQUAL "STATIC_LIBRARY")
     set(_rgpot_abi_lib -l $<TARGET_FILE:rgpot_nlist> $<TARGET_FILE:rgpot>)
   else()

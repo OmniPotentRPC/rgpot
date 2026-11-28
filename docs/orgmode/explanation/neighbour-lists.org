@@ -7,7 +7,7 @@
 This page says why the neighbour layers behave the way they do.
 The tutorial is [[file:../tutorials/neighbour-list.org][Neighbour lists]].
 The C ABIs are in [[file:../reference/nlist_abi.org][Neighbour-list C ABI]] and
-[[file:../reference/fast_nlist.org][Minimum-image wrap C ABI]].
+[[file:../reference/minimage_wrap.org][Minimum-image wrap C ABI]].
 
 ** Where the candidate pairs come from
 

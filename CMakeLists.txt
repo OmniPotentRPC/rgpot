@@ -378,10 +378,13 @@ if(NOT RGPOT_RPC_CLIENT_ONLY)
   # The neighbour search reads its candidate pairs from linkcell, which
   # librgpot loads at run time (CppCore/rgpot/nlist/Linkcell.hpp). The
   # build needs the declarations only: linkcell's include/linkcell.h at
-  # the commit third_party/linkcell/PIN names.
+  # the commit third_party/linkcell/PIN names. The minimum-image wraps
+  # load minimage the same way (CppCore/rgpot/nlist/Minimage.hpp), from
+  # the headers at the commit third_party/minimage/PIN names.
   add_library(rgpot_nlist STATIC
       CppCore/rgpot/Slices.cc
       CppCore/rgpot/nlist/LinkcellClient.cc
+      CppCore/rgpot/nlist/MinimageClient.cc
       CppCore/rgpot/nlist/NeighbourList.cc
       CppCore/rgpot/nlist/Neighbours.cc
       CppCore/rgpot/nlist/MinimumImage.cpp
@@ -390,7 +393,8 @@ if(NOT RGPOT_RPC_CLIENT_ONLY)
   target_include_directories(rgpot_nlist PUBLIC
       $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/CppCore>)
   target_include_directories(rgpot_nlist PRIVATE
-      "${CMAKE_CURRENT_SOURCE_DIR}/third_party/linkcell")
+      "${CMAKE_CURRENT_SOURCE_DIR}/third_party/linkcell"
+      "${CMAKE_CURRENT_SOURCE_DIR}/third_party/minimage")
   target_link_libraries(rgpot_nlist PUBLIC Threads::Threads ${CMAKE_DL_LIBS})
   find_package(OpenMP)
   if(OpenMP_CXX_FOUND)
