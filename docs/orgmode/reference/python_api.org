@@ -676,10 +676,17 @@ rgpot.MEAMPot(library, parameters="", elements=[], atomic_numbers=[], periodic=T
 
 - Inputs :: =library= is a LAMMPS meam library file.
   =parameters= is the parameter file, empty for none.
-  =elements= selects and orders the library entries; an empty list takes the
-  whole library in file order.
-  =atomic_numbers= gives one atomic number per entry; an empty list reads
-  each from the leading symbol of the name.
+  =elements= selects and orders the library entries.
+  An empty list loads every library entry and validates each one,
+  including a later row that repeats a name.
+  The first entry is kept when that row passes.
+  The shipped library.meam then fails on the Vac row, whose t0 is 0.
+  =atomic_numbers= overrides the atomic number of each loaded entry.
+  It does not select a subset: with an empty =elements= the whole file is
+  still loaded, and the list must hold one number per loaded entry.
+  An empty =atomic_numbers= reads each number from the leading symbol of
+  the name, and from the ielement column when the name has none.
+  A zero entry uses the =ielement= column of that library row.
   =periodic= counts every image inside the screening reach.
   =stress= makes =evaluate= return the Cauchy stress.
   The defaults are the class defaults.
@@ -1210,8 +1217,10 @@ config()
   rgpot.MullerBrownPot, rgpot.D2Pot, rgpot.D2CpmdPot, rgpot.D4Pot,
   rgpot.EMTPot, rgpot.MEAMPot
 - Inputs :: none.
-- Units :: as the constructor: eV for =u0= and =De=, 1/Angstrom for =a=,
-  Angstrom for the lengths.
+- Units :: eV for =u0= and =De=, 1/Angstrom for =a=, and Angstrom for the
+  lengths, for a class whose constructor takes those fields.
+  =MEAMPot= returns =library=, =parameters=, =elements=, =atomic_numbers=,
+  =periodic= and =stress=.
 - Outputs :: a dict of the constructor parameters.
   =LJPot= and =LJClusterPot= give =u0=, =cutoff=, =psi=,
   =switch_width=; =MorsePot= gives =De=, =a=, =re=, =cutoff=, =switch_width=;

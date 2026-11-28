@@ -390,9 +390,13 @@ class.
 
 - Inputs :: =library= (the LAMMPS meam library file, no default), =parameters=
   (the parameter file, empty for none), =elements= (the library entries to use,
-  in the order the parameter file indexes them; empty takes the whole library),
-  =atomic_numbers= (one per entry; empty reads each from the leading symbol of
-  the entry name), =periodic= (count every image within reach, default true),
+  in the order the parameter file indexes them; an empty list loads every
+  entry in file order and validates each one, including a later row that
+  repeats a name),
+  =atomic_numbers= (one per entry; empty reads each from the leading
+  symbol of the entry name, and from the ielement column when the name
+  has none; a zero entry uses that column),
+  =periodic= (count every image within reach, default true),
   =stress= (write the stress, default false).
 - Units :: eV and Angstrom, as the files.
 - Outputs :: the parameters of =rgpot::MEAMPot=.
@@ -403,7 +407,8 @@ class.
   =atomic_numbers= without one entry per element, and for a parameter set the
   model cannot build (=ibar= 2, or =nn2= on a C11 pair).
   =forceImpl= throws it for an atom whose number no element has and for a
-  singular cell.
+  singular cell. The singular cell is rejected before the energy, the
+  stress or the forces are written.
 
 *** =rgpot::EMTConfig=
 
@@ -1256,8 +1261,8 @@ MEAMPot(MEAMModel model, bool periodic, bool stress,
 
 - Inputs :: a =rgpot::MEAMConfig=, or a built =rgpot::MEAMModel= with the
   =periodic= and =stress= flags and one atomic number per element of the model.
-  An empty =atomic_numbers= reads each from the leading symbol of the library
-  name.
+  An empty =atomic_numbers= reads each from the leading symbol of the
+  library name, and from the ielement column when the name has none.
 - Units :: eV and Angstrom.
   Stress in eV/Angstrom^3.
 - Outputs :: the MEAM or 2NN MEAM energy and its exact analytic forces.

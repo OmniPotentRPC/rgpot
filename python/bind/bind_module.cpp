@@ -1069,7 +1069,8 @@ NB_MODULE(_core, m) {
       "and orders the library entries; an empty list loads every entry in "
       "file order and validates each one, including a later row that "
       "repeats a name. atomic_numbers overrides the number read from each "
-      "name. "
+      "name. An empty list uses the ielement column when the name has "
+      "none. A zero entry uses that column. "
       "periodic counts every image inside the screening reach, and stress "
       "writes the Cauchy stress.");
   meam_cls.def("config", [](const PotHolder<rgpot::MEAMPot> &self) {
