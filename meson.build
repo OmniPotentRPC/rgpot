@@ -1011,6 +1011,7 @@ endif
 # --------------------- Rust Core (rgpot-core), continued
 #
 # The crate's static library, linked into librgpot.
+rgpot_core_public_obj = []
 if get_option('with_rust_core')
     # The header is a stamp. A dependency that lists it as a source makes
     # every target that uses the dependency wait for cargo, and meson does
@@ -1059,17 +1060,47 @@ if get_option('with_rust_core')
     )
     _rust_target_dir = meson.current_build_dir() / 'cargo-target' / _cargo_profile_dir
 
+    # A shared ELF librgpot exports rgpot-core's public C ABI and nothing
+    # else of the archive: the archive's members are partial-linked into
+    # one object whose only globals are the baseline names. The object is
+    # a source of librgpot (CppCore/meson.build). Other links keep the
+    # archive, and a static librgpot leaves it to the consumer.
+    rgpot_core_public_names = [files('scripts/abi_core_baseline.txt')]
+    if rpc_enabled
+        rgpot_core_public_names += [files('scripts/abi_core_rpc_baseline.txt')]
+    endif
+    if (
+        get_option('default_library') == 'shared'
+        and host_system != 'windows'
+        and host_system != 'darwin'
+    )
+        rgpot_core_public_obj = [custom_target(
+            'rgpot_core_public',
+            command: [
+                find_program('python3'),
+                files('scripts/rust_core_public_object.py'),
+                '--objcopy',
+                find_program('objcopy'),
+                '--cc',
+                cppc.cmd_array(),
+                '--',
+                rgpot_rust_target[0],
+                '@OUTPUT@',
+                rgpot_core_public_names,
+            ],
+            depends: rgpot_rust_target,
+            output: 'rgpot_core_public.o',
+        )]
+    endif
+
     # Thread and dl libraries needed by the Rust runtime
     thread_dep = dependency('threads')
     dl_dep = cppc.find_library('dl', required: false)
 
     _deps += [rgpot_rust_lib, thread_dep, dl_dep]
 
-    # The C ABI is checked on the archive cargo writes. A normal link keeps
-    # only members librgpot references, and it references none of these
-    # names. The bundle layout whole-archives that archive, so the shared
-    # library exports the names; rgpot_so_exports pins the count. The bundle
-    # re-exports rgpot-core, so one baseline covers both archives.
+    # The C ABI is checked on the archive cargo writes. The exports of the
+    # shared library are rgpot_so_exports (CppCore/meson.build).
     if host_machine.system() == 'linux'
         test(
             'abi_core_symbols',
