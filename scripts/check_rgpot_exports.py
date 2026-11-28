@@ -11,8 +11,8 @@ rgpot_meam_energy_forces among them.
 
 With ``--public`` the umbrella also links rgpot-core's public object
 (scripts/rust_core_public_object.py) and exports exactly the baseline
-names of the archive: the 54 of scripts/abi_core_baseline.txt, and the 7
-of scripts/abi_core_rpc_baseline.txt with rpc, so 133 or 140 rgpot_*
+names of the archive: the 54 of scripts/abi_core_baseline.txt, and the 8
+of scripts/abi_core_rpc_baseline.txt with rpc, so 133 or 141 rgpot_*
 symbols in all. Without it the archive is linked normally and none of
 its names is exported, so 79.
 

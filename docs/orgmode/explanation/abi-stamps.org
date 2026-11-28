@@ -38,8 +38,8 @@ Windows DLL keeps its export mechanism and links the archive as it is.
 The build partial-links every member of
 =librgpot_core.a= into one object and makes every global of it local except the names in =scripts/abi_core_baseline.txt=, and those in =scripts/abi_core_rpc_baseline.txt=
 when rpc is on (=scripts/rust_core_public_object.py=).
-=librgpot= links that object, so it exports 133 =rgpot_*= symbols, or 140 with
-rpc: the 79 of the C++ side and the 54 (or 61) of the core.
+=librgpot= links that object, so it exports 133 =rgpot_*= symbols, or 141 with
+rpc: the 79 of the C++ side and the 54 (or 62) of the core.
 Two of the C++ side's are =rgpot_builtin_muller_brown_new= and
 =rgpot_muller_brown_config_default=, three are
 =rgpot_leps_collinear_config_historical=, =rgpot_builtin_leps_collinear_new=
