@@ -1092,6 +1092,29 @@ The C ABI of these types is in [[file:nlist_abi.org][Neighbour-list C ABI]].
   Candidates lie inside the cutoff plus the skin; the caller drops the rest.
 - Errors :: see =MinimumImage= for a rejected cell.
 
+*** =rgpot::nlist::ImageRow=
+
+- Inputs :: none; a struct.
+- Units :: none.
+- Outputs :: one image of a pair: atom =j= displaced by =h a + k b + l c= is a
+  candidate partner of atom =i=.
+- Errors :: none.
+
+*** =rgpot::nlist::HalfImageWalk=
+
+- Inputs :: =HalfImageWalk(pos, n, box, periodic, cutoff)=, with =pos= as =n=
+  packed triples and =box= a row-major cell of nine values.
+- Units :: Angstrom.
+- Outputs :: =next(rows)= replaces =rows= with the next block of whole rows and
+  returns false once every atom has been read.
+  The rows are every image of every pair =j > i= and an atom's own images in the
+  positive half space of the shift, in ascending =i=, then =j=, then shift.
+  They are candidates read from the linkcell row grid at a radius a little wider
+  than the cutoff, so the reader keeps a row by the distance it computes.
+  =visitHalfImages= in =rgpot/nlist/MultiImage.hpp= does that.
+- Errors :: =std::runtime_error= when no linkcell library can be loaded, and
+  =std::invalid_argument= when the geometry is refused.
+
 *** =rgpot::nlist::NeighborList=
 
 - Inputs :: =skin=, the extra search distance in Angstrom.
