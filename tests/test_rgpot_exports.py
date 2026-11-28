@@ -3,7 +3,7 @@
 
 79 rgpot_* symbols from the C++ side, three of them the collinear LEPS
 entry points, and rgpot_meam_energy_forces. With rgpot-core's public
-object, the core C ABI too: 129, or 136 with rpc. No other name
+object, the core C ABI too: 133, or 140 with rpc. No other name
 of the Rust archive.
 """
 
@@ -30,11 +30,11 @@ CXX = {f"rgpot_cxx_{index}" for index in range(exports.CXX_EXPORTS)}
 
 def test_pinned_counts():
     assert exports.CXX_EXPORTS == 79
-    assert len(CORE) == 50
+    assert len(CORE) == 54
     assert len(RPC) == 7
     assert CORE.isdisjoint(RPC)
-    assert exports.CXX_EXPORTS + len(CORE) == 129
-    assert exports.CXX_EXPORTS + len(CORE | RPC) == 136
+    assert exports.CXX_EXPORTS + len(CORE) == 133
+    assert exports.CXX_EXPORTS + len(CORE | RPC) == 140
 
 
 def test_abi_baseline_tracks_external_potential_exports():
@@ -88,7 +88,7 @@ def test_core_only_rejects_an_archive_symbol():
 
 
 def test_count_mismatch_names_the_pin():
-    with pytest.raises(SystemExit, match="expected 129"):
+    with pytest.raises(SystemExit, match="expected 133"):
         exports.evaluate(CXX | CORE | {"rgpot_extra"}, CORE, CORE, public=True)
 
 

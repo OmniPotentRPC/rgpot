@@ -25,7 +25,8 @@ atomic numbers, except =TersoffSi=, which also accepts carbon.
 
 The examples share one geometry: the conventional eight-atom diamond cell of
 silicon with lattice constant 5.431 Angstrom, the usual value for silicon.
-The 1985 Stillinger-Weber potential has a pressure of only -0.0028 GPa there.
+When a call sets =compute_stress=, the 1985 Stillinger-Weber potential has a
+pressure of only -0.0028 GPa there.
 The positions are the face-centred-cubic sites and the same sites shifted by a
 quarter of the cell along each axis.
 Each program prints the energy per atom of the perfect crystal, whether
@@ -34,15 +35,18 @@ analytic force on that atom next to a central difference of the energy with step
 1e-4 Angstrom.
 
 Energy per atom of the perfect crystal at 5.431 Angstrom, as the examples below
-print it:
+print it.
+The stress column says whether a call that sets =compute_stress= publishes a
+tensor.
+The examples themselves leave that request unset.
 
-| Name        | Class               | eV/atom   | Stress |
-|-------------+---------------------+-----------+--------|
-| =SWSi1985=  | =StillingerWeberSi= | -4.334478 | yes    |
-| =SWSi=      | =SWPot=             | -4.629989 | yes    |
-| =EDIP=      | =EDIPPot=           | -4.649953 | no     |
-| =LenoskySi= | =LenoskyPot=        | -4.612422 | yes    |
-| =TersoffSi= | =TersoffSiC=        | -4.629593 | yes    |
+| Name        | Class               | eV/atom   | Stress     |
+|-------------+---------------------+-----------+------------|
+| =SWSi1985=  | =StillingerWeberSi= | -4.334478 | on request |
+| =SWSi=      | =SWPot=             | -4.629989 | on request |
+| =EDIP=      | =EDIPPot=           | -4.649953 | no         |
+| =LenoskySi= | =LenoskyPot=        | -4.612422 | on request |
+| =TersoffSi= | =TersoffSiC=        | -4.629593 | on request |
 
 ** =SWSi= Stillinger-Weber silicon with eOn's epsilon
 
@@ -80,9 +84,10 @@ With =rho = r / sigma= and =alpha= the reduced cutoff:
   =r <= s0=.
   The default =a0= is 0, so the term is not used.
 
-The class writes the Cauchy stress (=has_stress= 1) from the folded bond vectors
-of its neighbour table.
-=forceBatch= skips the virial.
+The class writes the Cauchy stress from the folded bond vectors of its
+neighbour table when =ForceInput::compute_stress= is set.
+=forceBatch= publishes that stress for each system whose input asks for it.
+A force-only call leaves =has_stress= at 0.
 Because both SW kernels are linear in =epsilon=, this class gives the energy,
 forces and stress of =SWSi1985= multiplied by 1.068176741337.
 
@@ -175,15 +180,15 @@ int main() {
 #+attr_rgpot: output printed by the block above
 #+begin_example
 diamond, a = 5.431: -4.629989 eV/atom, forces vanish: yes
-has_stress 1, pressure -0.0030 GPa
+has_stress 0
 atom 0 moved 0.1 A: Fx -1.886477, -dE/dx -1.886477 eV/A
 #+end_example
 
 The energy per atom is close to minus twice epsilon, 2 * 2.3149945 = 4.629989
 eV, as the reference page derives for the diamond lattice.
-The pressure is near zero because 5.431 Angstrom is close to the minimum of the
-energy.
-=has_stress= is 1, and the analytic force agrees with the difference.
+The program does not set =compute_stress=, so =has_stress= is 0.
+The analytic force agrees with the difference.
+A call that sets =compute_stress= publishes a pressure of -0.0030 GPa.
 
 *** Literature
 
@@ -319,14 +324,15 @@ int main() {
 #+attr_rgpot: output printed by the block above
 #+begin_example
 diamond, a = 5.431: -4.334478 eV/atom, forces vanish: yes
-has_stress 1, pressure -0.0028 GPa
+has_stress 0
 atom 0 moved 0.1 A: Fx -1.766072, -dE/dx -1.766072 eV/A
 #+end_example
 
 The energy per atom is -2 epsilon, 2 * 2.16723920 = 4.334478 eV.
 The ratio to the =SWSi= energy of the previous section is 1.068177.
-The pressure is -0.0028 GPa, so 5.431 Angstrom is within a few thousandths of a
-GPa of the minimum of this potential.
+The program does not set =compute_stress=, so =has_stress= is 0.
+A call that sets it publishes a pressure of -0.0028 GPa, so 5.431 Angstrom is
+within a few thousandths of a GPa of the minimum of this potential.
 
 *** Literature
 
@@ -519,8 +525,9 @@ All five functions are cubic splines fitted by force matching.
 The paper reports phonons, elastic constants, point defects, dislocation core
 reconstructions and interstitial clusters.
 The class writes the Cauchy stress from the folded bond vectors of its
-neighbour table.
-=forceBatch= skips the virial.
+neighbour table when =ForceInput::compute_stress= is set.
+=forceBatch= publishes that stress for each system whose input asks for it.
+A force-only call leaves =has_stress= at 0.
 
 - C++: =rgpot::fortranpots::LenoskyPot= in
   =CppCore/rgpot/fortran/FortranPots.hpp=, built with
@@ -544,8 +551,10 @@ For each atom =i=:
 - The neighbour cutoff is =lenosky_params_t%cutoff=, 4.5 Angstrom.
   =rho= and =f= end at 3.5 Angstrom with a last knot value of 0.0, and =phi=
   ends at 4.5 Angstrom with a last knot value of 0.0.
-- The force call writes the Cauchy stress in eV/Angstrom^3.
-  =forceBatch= skips the virial.
+- The force call writes the Cauchy stress in eV/Angstrom^3 when
+  =ForceInput::compute_stress= is set, and so does =forceBatch= for each system
+  that asks.
+  A force-only call leaves =has_stress= at 0.
 
 *** Parameters
 
@@ -641,11 +650,12 @@ int main() {
 #+attr_rgpot: output printed by the block above
 #+begin_example
 diamond, a = 5.431: -4.612422 eV/atom, forces vanish: yes
-has_stress 1, pressure -0.0276 GPa
+has_stress 0
 atom 0 moved 0.1 A: Fx -1.363769, -dE/dx -1.363769 eV/A
 #+end_example
 
-=has_stress= is 1, and the pressure at 5.431 Angstrom is -0.0276 GPa.
+The program does not set =compute_stress=, so =has_stress= is 0.
+A call that sets =compute_stress= publishes a pressure of -0.0276 GPa.
 The analytic force, which comes from a three-pass gather over the density
 derivatives, matches the central difference of the energy.
 
@@ -678,9 +688,14 @@ other neighbours of an atom, so it describes the diamond crystal, and the
 The all-silicon constants of both kernels are the same, and the energies agree
 in the example.
 
-- C++: =rgpot::TersoffSiC= in
-  =CppCore/rgpot/Tersoff/TersoffSiC.hpp=, which always evaluates the 1989 form and writes the stress; =rgpot::fortranpots::TersoffPot= in =CppCore/rgpot/fortran/FortranPots.hpp=,
-  which runs a Fortran gather for an all-silicon call and writes no stress.
+- C++: =rgpot::TersoffSiC= in =CppCore/rgpot/Tersoff/TersoffSiC.hpp= always
+  evaluates the 1989 form.
+  =rgpot::fortranpots::TersoffPot= in =CppCore/rgpot/fortran/FortranPots.hpp=
+  uses a Fortran gather when every atomic number is 14, and the 1989 kernel
+  otherwise.
+  Both publish the Cauchy stress when =ForceInput::compute_stress= is set and
+  the cell volume is positive.
+  A force-only call leaves =has_stress= at 0.
 - Python: =rgpot.TersoffSiC= and =rgpot.TersoffPot=.
 - =rgpot-eval=, LAMMPS
   =pair_coeff= and PLUMED name: =TersoffSi=, which builds =TersoffSiC=, as in =pair_coeff * * TersoffSi Si=.
@@ -716,8 +731,9 @@ For silicon alone:
   =chi= is 1 for one species and, in the C++ kernel, =gamma= (a factor on =g=)
   is 1.
 
-=TersoffSiC= writes the Cauchy stress; =TersoffPot= does not, and sets
-=has_stress= to 0 on every call.
+Both kernels publish the Cauchy stress when =ForceInput::compute_stress= is set
+and the cell volume is positive.
+A force-only call leaves =has_stress= at 0.
 
 *** Parameters
 
@@ -822,15 +838,16 @@ int main() {
 #+attr_rgpot: output printed by the block above
 #+begin_example
 diamond, a = 5.431: -4.629593 eV/atom, forces vanish: yes
-has_stress 1, pressure 0.0543 GPa
+has_stress 0
 Fortran gather: -4.629593 eV/atom, has_stress 0
 atom 0 moved 0.1 A: Fx -1.573481, -dE/dx -1.573481 eV/A
 #+end_example
 
-=rgpot::TersoffSiC= sets =has_stress= and the Fortran gather does not.
+The program does not set =compute_stress=, so both calls leave =has_stress= at 0.
 The two energies agree to the digits printed.
-The pressure of 0.0543 GPa is at 5.431 Angstrom; the reference page gives the
-energy at its own lattice constant, 5.432 Angstrom.
+A call that sets =compute_stress= publishes a pressure of 0.0543 GPa from both
+kernels at 5.431 Angstrom.
+The reference page gives the energy at its own lattice constant, 5.432 Angstrom.
 
 *** Literature
 

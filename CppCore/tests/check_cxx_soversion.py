@@ -13,8 +13,9 @@ A live stamp is checked only when its tag is in the table and features
 is 0. An unlisted platform prints the stamp and passes. Cache builds
 (features != 0) are not compared to the no-cache table.
 
-The C ABI stamp (RGPOT_ABI_*) is not this number. It did not change, and
-the C API is exported from librgpot, so it has no soversion of its own.
+The C ABI stamp (RGPOT_ABI_*) is not this number. RGPOT_ABI_VERSION_MINOR
+is 11. The C API is exported from librgpot, so it has no soversion of its
+own.
 librgpot_mpi stays at soversion 3 (RGPOT_MPI_ABI_VERSION 1).
 
 Usage:

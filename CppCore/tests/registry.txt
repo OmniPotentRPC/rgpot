@@ -166,6 +166,10 @@ SuttonChenPotTest | tests core | unit sutton_chen_pot_test SuttonChenPotTest.cc 
 KeptPotentialTest | tests core | unit kept_potential_test KeptPotentialTest.cc |
 ReducedPairTest | tests core | unit reduced_pair_test ReducedPairTest.cc fp_contract=off |
 EMTPotTest | tests core | unit emt_pot_test EMTPotTest.cc |
+StressOnRequestTest | tests core | unit stress_on_request_test StressOnRequestTest.cc |
+StressOnRequestLongRangeTest | tests core long_range | unit stress_on_request_lr_test StressOnRequestLongRangeTest.cc |
+StressOnRequestEamTableTest | tests core eam_table | unit stress_on_request_eam_table_test StressOnRequestEamTableTest.cc |
+StressOnRequestFortranTest | tests core fortran | unit stress_on_request_fortran_test StressOnRequestFortranTest.cc |
 EAMCellPotTest | tests core | unit eam_cell_pot_test EAMCellPotTest.cc |
 NeighbourLayerTest | tests core | unit neighbour_layer_test NeighbourLayerTest.cc fp_contract=off timeout=360 |
 # Eight potentials on 1, 2, 3 and 8 threads, on up to 10648 atoms. Meson
@@ -423,7 +427,10 @@ PotentialHessianTest | tests core rust_core | unit potential_hessian_test Potent
 abi_core_symbols | rust_core linux | custom | @rust_core
 rgpot_so_exports | so_exports | custom | @rust_core
 EAMTableCAbiTest | tests rust_core | custom | @rust_core
+StressCAbiTest | tests rust_core | custom | @rust_core
 EAMTableHandleTest | tests core rust_core | unit eam_table_handle_test EAMTableHandleTest.cc | @rust_core
+PotentialStressHandleTest | tests core rust_core | unit potential_stress_handle_test PotentialStressHandleTest.cc | @rust_core
+TersoffStressHandleTest | tests core fortran rust_core | unit tersoff_stress_handle_test TersoffStressHandleTest.cc | @rust_core
 EngineTableTest | tests core rpc posix | custom workdir=. | @engine_plugins
 PotentialFactoryTest | tests core rpc posix | custom suite=factory workdir=. | @engine_plugins
 OrcacFakeExports | tests core rpc posix python | custom suite=factory | @engine_plugins

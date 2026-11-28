@@ -22,8 +22,11 @@ in [[file:../reference/python_api.org][Python API]].
 Lengths are Angstrom, energies are eV and forces are eV/Angstrom.
 All seven read the cell as periodic in every direction (by default for
 =EAMTable= and =MEAM=, which also support open boundaries).
-None of the kernels writes a stress except =EAMTable= and =MEAM=, and only when
-asked.
+=EMT= and the cell-list =EAM= publish the Cauchy stress when
+=ForceInput::compute_stress= is set.
+=EAMTable= and =MEAM= publish when that request is set, and also when their
+config stress flag is set.
+=CuH2=, =EAMAl= and =FeHe= do not write a stress.
 
 | Name       | C++ class                      | Python           |
 |------------+--------------------------------+------------------|
@@ -768,7 +771,11 @@ does not derive from =std::exception=.
 A periodic cell must be taller than twice the neighbour-list cutoff in every
 direction, or the kernel throws the same class.
 For copper in a cubic box the call throws at 10.85 Angstrom and runs at 11.0.
-There is no stress.
+A call with =ForceInput::compute_stress= set publishes the Cauchy stress from
+the cached Asap calculator.
+That calculator has already divided the strain derivative by the cell volume,
+and =EMTPot= converts it back before publishing.
+A call that does not set the request leaves =has_stress= clear.
 
 *** Functional form
 
@@ -1000,7 +1007,12 @@ throws =std::invalid_argument=.
 An atomic number outside the table throws the same.
 The minimum image is one half-box correction, so the box should be longer than
 twice the cutoff in every direction.
-There is no stress.
+A call with =ForceInput::compute_stress= set publishes the strain derivative
+when the cell is orthorhombic, every off-diagonal entry of the box zero, and
+then =has_stress= is 1.
+Any other cell leaves =has_stress= at 0, because the kernel does not model the
+tilt.
+A call that does not set the request leaves =has_stress= clear.
 
 *** Functional form
 

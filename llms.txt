@@ -49,7 +49,7 @@ The contributor guide in the repository root says how to build, test and contrib
 - [Analytic model surfaces](https://rgpot.rgoswami.me/howto/potentials-model.html): The ten surfaces on this page are the analytic test potentials of rgpot.
 - [Quantum and machine-learned potentials](https://rgpot.rgoswami.me/howto/potentials-quantum.html): The potentials on this page do not evaluate a formula that rgpot owns.
 - [Dispersion, long-range and composite potentials](https://rgpot.rgoswami.me/howto/potentials-composite.html): This page covers eight PotType enumerators that add a term to another potential, build one potential out of others, or hand the evaluation to another program.
-- [Read the stress of a periodic Sutton-Chen cell](https://rgpot.rgoswami.me/howto/sutton-chen-stress.html): SuttonChenPot writes the Cauchy stress only when SuttonChenConfig::stress is set.
+- [Read the stress of a periodic Sutton-Chen cell](https://rgpot.rgoswami.me/howto/sutton-chen-stress.html): SuttonChenPot writes the Cauchy stress only when the call asks for it through ForceInput::compute_stress.
 - [Measure CPU scaling of batch evaluation](https://rgpot.rgoswami.me/howto/cpu-scaling.html): scripts/cpu_scaling.py times evaluate_batch at each thread count.
 
 ## Explanation

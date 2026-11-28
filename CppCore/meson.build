@@ -781,8 +781,8 @@ if not get_option('with_rpc_client_only')
     # Muller-Brown entry points, three collinear LEPS entry points, 22 MD
     # session entry points, rgpot_lammpc_potential, rgpot_minimage_wrap and
     # rgpot_meam_energy_forces among them), plus the public C ABI of
-    # rgpot-core when the public object above is linked: 129 in all,
-    # 136 with rpc. No other name of the Rust archive is exported.
+    # rgpot-core when the public object above is linked: 133 in all,
+    # 140 with rpc. No other name of the Rust archive is exported.
     if (
         get_option('with_rust_core')
         and host_machine.system() in ['linux', 'darwin']
