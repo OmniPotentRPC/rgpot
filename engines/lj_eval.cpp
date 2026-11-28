@@ -27,6 +27,14 @@ int rgpot_lj_eval(const double *xyz, const int *atomic_numbers, size_t n,
                   const double *box9, double u0, double cutoff, double psi,
                   double *forces, double *energy, int *has_stress,
                   double stress[9]) {
+  return rgpot_lj_eval2(xyz, atomic_numbers, n, box9, u0, cutoff, psi, forces,
+                        energy, has_stress, stress, 1);
+}
+
+int rgpot_lj_eval2(const double *xyz, const int *atomic_numbers, size_t n,
+                   const double *box9, double u0, double cutoff, double psi,
+                   double *forces, double *energy, int *has_stress,
+                   double stress[9], int compute_stress) {
   if (energy == nullptr || has_stress == nullptr || stress == nullptr) {
     return 1;
   }
@@ -54,7 +62,7 @@ int rgpot_lj_eval(const double *xyz, const int *atomic_numbers, size_t n,
         [&](const rgpot::LJPot &pot) {
           rgpot::ForceOut out{forces, 0.0, 0.0, {}, 0};
           rgpot::ForceInput in{n, xyz, atomic_numbers, box9};
-          in.compute_stress = true;
+          in.compute_stress = compute_stress != 0;
           pot.forceImpl(in, &out);
           *energy = out.energy;
           *has_stress = out.has_stress;

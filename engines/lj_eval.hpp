@@ -15,11 +15,20 @@ extern "C" {
 /* forces holds 3 * n doubles. stress holds 9 doubles when has_stress
  * is set. Returns 0, or 1 when an argument is unusable. Each thread keeps
  * the potential of its last call, whose pair list serves the next call
- * with the same parameters, atom count and atomic numbers. */
+ * with the same parameters, atom count and atomic numbers.
+ * This is the signature an existing caller was built against. It requests
+ * the Cauchy stress, which is what this entry returned before the opt-in. */
 int rgpot_lj_eval(const double *xyz, const int *atomic_numbers, size_t n,
                   const double *box9, double u0, double cutoff, double psi,
                   double *forces, double *energy, int *has_stress,
                   double stress[9]);
+
+/* Same evaluation. compute_stress is nonzero to write the Cauchy stress.
+ * A zero request leaves has_stress at 0 and the tensor at zero. */
+int rgpot_lj_eval2(const double *xyz, const int *atomic_numbers, size_t n,
+                   const double *box9, double u0, double cutoff, double psi,
+                   double *forces, double *energy, int *has_stress,
+                   double stress[9], int compute_stress);
 
 /* Load an rgpot_engine_* plugin and evaluate one frame. config may be
  * null. The library is kept open for the process. Returns 0, or 1 and

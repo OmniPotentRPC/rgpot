@@ -777,6 +777,23 @@ if not get_option('with_rpc_client_only')
         endif
     endforeach
 
+    if get_option('with_tests') and get_option('with_rust_core')
+        stress_reject_c_test = executable(
+            'stress_reject_c_test',
+            meson.project_source_root() / 'rgpot-core/tests/c/stress_reject.c',
+            meson.project_source_root() / 'rgpot-core/tests/c/stress_reject_lj.cc',
+            include_directories: _incdirs,
+            link_with: rgpot,
+            dependencies: rgpot_deps,
+        )
+        test(
+            'StressRejectCTest',
+            stress_reject_c_test,
+            suite: 'stress',
+            timeout: 30,
+        )
+    endif
+
     # The rgpot_* exports of the umbrella: 79 from the C++ side (two
     # Muller-Brown entry points, three collinear LEPS entry points, 22 MD
     # session entry points, rgpot_lammpc_potential, rgpot_minimage_wrap and

@@ -93,8 +93,8 @@ rgpot_md_native_force(void *pot, long nAtoms, const double *positions,
   const double cutoff = lj->cutoff_nm * rgpot::md::kAngstromPerNm;
   const double psi = lj->psi_nm * rgpot::md::kAngstromPerNm;
   const int code =
-      rgpot_lj_eval(host_pos.data(), atomicNrs, n, host_box, u0, cutoff, psi,
-                    host_forces.data(), &host_energy, &has_stress, stress);
+      rgpot_lj_eval2(host_pos.data(), atomicNrs, n, host_box, u0, cutoff, psi,
+                    host_forces.data(), &host_energy, &has_stress, stress, 0);
   if (code != 0) {
     lj->last_error = "native Lennard-Jones rejected the geometry";
     return 2;

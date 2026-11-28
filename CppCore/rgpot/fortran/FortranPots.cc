@@ -217,11 +217,8 @@ void TersoffPot::forceImpl(const ForceInput &in, ForceOut *out) const {
   // was given one. On periodic cells of 512 and 4096 atoms a rebuild is
   // slower than the warm Fortran gather, so all-silicon stays
   // there. Any other Z needs the 1989 silicon-carbon parameters, which the
-  // gather does not have.
-  if (in.compute_stress && in.atmnrs == nullptr) {
-    throw std::invalid_argument(
-        "TersoffPot: a stress request needs atomic numbers");
-  }
+  // gather does not have. A null species pointer is the historical
+  // all-silicon call, including when the caller asks for stress.
   if (siliconOnly(in)) {
     ensure_fortran_params();
     StressAccumulator stress(in, out);

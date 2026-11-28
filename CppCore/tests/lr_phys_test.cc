@@ -883,13 +883,10 @@ void test_forces_and_stress() {
   const Eval spme_force_only = run(spme, pos, z, box);
   const Eval es = run(spme, pos, z, box, true);
   check(!spme_force_only.has_stress, "SPME force-only path leaves stress unset");
-  // A force-only call runs the single-precision mesh and a stress request the
-  // double one, so the two agree to the float mesh, not bit for bit.
-  check_close(spme_force_only.energy, es.energy, 1e-6,
-              "SPME stress opt-in preserves energy");
+  check(spme_force_only.energy == es.energy, "SPME stress opt-in preserves energy");
+  check(spme_force_only.f.size() == es.f.size(), "SPME force counts match");
   for (std::size_t i = 0; i < spme_force_only.f.size(); ++i) {
-    check_close(spme_force_only.f[i], es.f[i], 5e-6,
-                "SPME stress opt-in preserves forces");
+    check(spme_force_only.f[i] == es.f[i], "SPME stress opt-in preserves forces");
   }
   std::cout << "CASE ewald_cluster " << e0.energy << '\n';
   std::cout << "CASE spme_cluster " << es.energy << '\n';
@@ -2553,7 +2550,7 @@ void test_edge_paths() {
     check(std::isfinite(a.energy) && std::isfinite(b.energy), "lower-order PME stays finite");
     alt.stress = true;
     CoulombPot stress_pot(alt, std::make_shared<FixedCharges>(q, 0.0));
-    const Eval c = run(stress_pot, pos, z, box);
+    const Eval c = run(stress_pot, pos, z, box, true);
     check(c.has_stress && std::isfinite(c.energy), "stress PME publishes a stress");
   }
 
