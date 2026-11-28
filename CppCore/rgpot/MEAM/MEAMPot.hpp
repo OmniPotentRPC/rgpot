@@ -121,6 +121,10 @@ private:
   uint64_t m_paramsKey{0};
   /// Element index of each atomic number, -1 for one the model lacks.
   std::vector<int> m_element;
+  // This member changes sizeof(MEAMPot). detail::compute_hash() does not
+  // fold MEAMPot or rgpot_meam_config, so this size is not an input of the
+  // layout hash and the hash does not move. A host that builds the name
+  // MEAM stores PotentialBase.
   MEAMConfig m_config;
 };
 
