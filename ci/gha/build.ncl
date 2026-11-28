@@ -124,7 +124,6 @@ in
 let mingw_wine_build_test =
   S.run_bash m%"
   ci/gha/mingw_wine_build.sh build-mingw \
-    -Dwith_fast_nlist=enabled \
     %{mingw_options}
 "%
   & { name = "Build and test (tests under wine)" }
@@ -167,7 +166,6 @@ let nodownload_build_test =
     -Dwith_eigen=false \
     -Dwith_rpc=false \
     -Dwith_cache=false \
-    -Dwith_fast_nlist=disabled \
     -Dpure_lib=true
   meson compile -C bb
   meson test -C bb --print-errorlogs
@@ -175,7 +173,7 @@ let nodownload_build_test =
   & { name = "Configure + build + test with --wrap-mode=nodownload" }
 in
 
-let fast_nlist_off_build_test =
+let rust_core_msrv_build_test =
   S.run_pixi m%"
   msrv=$(sed -n 's/^rust-version = "\(.*\)"$/\1/p' Cargo.toml)
   export PATH="${CARGO_HOME:-$HOME/.cargo}/bin:${PATH}"
@@ -194,12 +192,11 @@ let fast_nlist_off_build_test =
     -Dwith_rpc=false \
     -Dwith_cache=false \
     -Dwith_long_range=true \
-    -Dwith_fast_nlist=disabled \
     -Dpure_lib=true
   meson compile -C bbdir
   meson test -C bbdir --print-errorlogs
 "%
-  & { name = "Build and test without the fast pair list" }
+  & { name = "Build and test rgpot-core at the workspace rust-version" }
 in
 
 let thread_limit_build =
@@ -336,26 +333,23 @@ in
         nodownload_build_test,
       ],
     },
-    # Cargo is present on this runner. The option still has to build and
-    # test the C++ pair scan, which is what wheels and conda get.
-    # with_rust_core is on, so the plain rgpot-core archive is built and
-    # linked, and the rust core tests run. The build uses rustup's
-    # toolchain for the workspace rust-version, not pixi's newer rust.
-    build_fast_nlist_off = {
-      name = "meson / ubuntu [fast nlist off]",
+    # with_rust_core is on, so the rgpot-core archive is built and linked,
+    # and the rust core tests run. The build uses rustup's toolchain for the
+    # workspace rust-version, not pixi's newer rust.
+    build_rust_core_msrv = {
+      name = "meson / ubuntu [rust core at MSRV]",
       "runs-on" = P.ubuntu,
       "timeout-minutes" = 25,
       steps = [
         S.checkout_minimal,
         S.linkcell_runtime,
         S.setup_pixi "devbld" "devbld",
-        fast_nlist_off_build_test,
+        rust_core_msrv_build_test,
       ],
     },
     # Under OMP_THREAD_LIMIT every region gets fewer threads than it asks
     # for. One build, then the suite at a limit of one and of two.
-    # with_rust_core is on next to the fast pair list, so rgpot-bundle, the
-    # one archive that carries both, is what links.
+    # with_rust_core is on, so the rgpot-core archive links too.
     thread_limit = {
       name = "meson / ubuntu [OMP_THREAD_LIMIT 1, 2]",
       "runs-on" = P.ubuntu,
