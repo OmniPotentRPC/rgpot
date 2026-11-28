@@ -8,6 +8,7 @@ let meson_build_test =
   %{S.darwin_env_prelude}
   meson setup bbdir \
     ${POTCTL_MESON_EXTRA:-} \
+    ${POTCTL_MESON_ARGS:-} \
     -Dwith_tests=True \
     -Dwith_examples=False \
     -Dwith_xtensor=False \
@@ -242,7 +243,11 @@ in
       name = "${{ matrix.sys }} / ${{ matrix.os }} [RPC:${{ matrix.rpc }} CACHE:${{ matrix.cache }}]",
       "runs-on" = "${{ matrix.os }}",
       "timeout-minutes" = 30,
-      env = S.ccache_env,
+      # macOS without the cache builds rgpot-core too, so rgpot_so_exports
+      # checks the Mach-O export set.
+      env = S.ccache_env & {
+        POTCTL_MESON_ARGS = "${{ matrix.os == 'macos-latest' && matrix.cache == 'false' && '-Dwith_rust_core=true' || '' }}",
+      },
       strategy = {
         "fail-fast" = false,
         matrix = {

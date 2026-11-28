@@ -1,6 +1,9 @@
 #!/usr/bin/env python3
 """Pin the dynamic symbols librgpot exports when it is built with rgpot-core.
 
+On Linux the names are read with ``nm -D``, on macOS with ``nm -gU`` and
+the platform's leading underscore removed; the expected sets are the same.
+
 The C++ side of the umbrella exports 75 rgpot_* symbols: two Muller-Brown
 entry points, 22 MD session entry points, rgpot_lammpc_potential and
 rgpot_minimage_wrap among them.
@@ -61,8 +64,14 @@ def read_baseline(path: Path) -> set[str]:
     return names
 
 
-def nm_names(lib: Path) -> set[str]:
-    if lib.name.endswith((".a", ".lib")):
+def nm_names(lib: Path, macho: bool | None = None) -> set[str]:
+    """Defined global names of an archive, or the exported names of a
+    shared library. Mach-O names lose the leading underscore the platform
+    adds, so the two formats compare alike."""
+    macho = sys.platform == "darwin" if macho is None else macho
+    if macho:
+        cmd = ["nm", "-g", "-U", str(lib)]
+    elif lib.name.endswith((".a", ".lib")):
         cmd = ["nm", "-g", "--defined-only", str(lib)]
     else:
         cmd = ["nm", "-D", "--defined-only", str(lib)]
@@ -70,7 +79,10 @@ def nm_names(lib: Path) -> set[str]:
     if proc.returncode != 0:
         sys.stderr.write(proc.stderr)
         raise SystemExit(f"nm failed on {lib}")
-    return defined(proc.stdout)
+    names = defined(proc.stdout)
+    if macho:
+        names = {name[1:] if name.startswith("_") else name for name in names}
+    return names
 
 
 def leaked(exported: set[str]) -> list[str]:
