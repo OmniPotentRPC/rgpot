@@ -197,7 +197,8 @@ add_library(rgpot_halfshell STATIC
   CppCore/rgpot/nlist/LinkcellClient.cc
   CppCore/rgpot/nlist/NeighbourList.cc
   CppCore/rgpot/nlist/Neighbours.cc)
-target_include_directories(rgpot_halfshell PRIVATE "${LINKCELL_INCLUDE_DIR}")
+target_include_directories(rgpot_halfshell PRIVATE
+  "${CMAKE_CURRENT_SOURCE_DIR}/third_party/linkcell")
 target_link_libraries(rgpot_halfshell PUBLIC ${CMAKE_DL_LIBS})
 set_source_files_properties(CppCore/rgpot/Slices.cc
   PROPERTIES COMPILE_OPTIONS ${_rgpot_fp_contract_off})

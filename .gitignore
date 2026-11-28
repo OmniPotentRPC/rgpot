@@ -326,6 +326,7 @@ third_party/*
 !third_party/vesin/
 !third_party/libxckernel/
 !third_party/lepton/
+!third_party/linkcell/
 
 # NWChem embed/CLI runtime scratch written to the repo root (CWD) by the
 # nwchem smoke/embed tests. Root-anchored so they never shadow real sources.
