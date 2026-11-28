@@ -435,6 +435,9 @@ constexpr std::uint64_t compute_hash() {
 
   // Polymorphic classes: size, alignment and the virtual-function counts.
   // offsetof is not defined for them.
+  // MEAMPot is not folded. m_config changes sizeof(MEAMPot), and
+  // rgpot_meam_config is not folded either, so neither size moves
+  // this hash.
   f.type<PotentialBase>();
   f.add(kPotentialBaseVirtuals +
         (kFeatures != 0 ? kPotentialBaseCacheVirtuals : 0u));
