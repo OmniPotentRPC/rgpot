@@ -295,6 +295,8 @@ jobs:
         with:
           fetch-depth: 0
           submodules: recursive
+      - name: Build the linkcell runtime
+        uses: ./.github/actions/linkcell
       - name: Ensure potctl
         uses: ./.github/actions/ensure-potctl
         with:
@@ -357,6 +359,8 @@ jobs:
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Build the linkcell runtime
+        uses: ./.github/actions/linkcell
       # No activate-environment here: the default env carries
       # vs2022_win-64 and vswhere, whose activation rewrites PATH instead of
       # appending, and setup-pixi refuses that ("Unable to handle environment
@@ -402,7 +406,7 @@ jobs:
           pixi run -e devbld meson compile -C bbdir
           pixi run -e devbld meson test -C bbdir --print-errorlogs
 
-  # --- Stage 2a': MinGW-w64 (GNU toolchain) Windows builds ---
+  # --- Stage 2a': mingw-w64 (GNU toolchain) Windows builds ---
   # Cross build from Ubuntu with the tests under wine, then a native MSYS2
   # MINGW64 build. Both use mingw-w64's C runtime, whose fma is not fused,
   # and GNU ld for librgpot.dll.
@@ -423,6 +427,10 @@ jobs:
           pipx install 'meson>=1.5.2,<2'
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
           rustup target add x86_64-pc-windows-gnu
+      - name: Build the linkcell runtime
+        uses: ./.github/actions/linkcell
+        with:
+          target: x86_64-pc-windows-gnu
       - name: Build and test (tests under wine)
         run: |
           ci/gha/mingw_wine_build.sh build-mingw \
@@ -451,6 +459,8 @@ jobs:
         shell: pwsh
         run: git config --global core.autocrlf false
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Build the linkcell runtime
+        uses: ./.github/actions/linkcell
       - uses: msys2/setup-msys2@ec48f7c5447b3140e2b088413ae3a55687bccb6e # v2.33.0
         with:
           msystem: MINGW64
@@ -487,7 +497,10 @@ jobs:
   #
   # Scope: the Fortran pot kernels are in-tree (CppCore/rgpot/fortran, vesin
   # vendored under third_party), so this job builds them from the archived tree
-  # with no wrap involved. The other wraps stay unexercised by construction:
+  # with no wrap involved. The linkcell header is in-tree too
+  # (third_party/linkcell); the library the tests load is built before the
+  # archive is exported and is not part of the offline build. The other
+  # wraps stay unexercised by construction:
   # eigen (with_eigen), xxhash (with_cache), potentials-schema (with_rpc),
   # fmt (pure_lib).
   nodownload_rehearsal:
@@ -498,6 +511,8 @@ jobs:
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Build the linkcell runtime
+        uses: ./.github/actions/linkcell
       - uses: prefix-dev/setup-pixi@ad1da6449d9e506fd127fd67ab2d054a769f6a94 # v0.11.2
         with:
           pixi-version: v0.70.2
@@ -529,12 +544,14 @@ jobs:
           meson compile -C bb
           meson test -C bb --print-errorlogs
 
-  # --- Stage 2a''': classical pair scan, no cargo ---
+  # --- Stage 2a''': no fast list ---
   # manylinux wheels, conda and the eOn subproject configure without cargo.
-  # This leg forces that fallback on a runner that does have cargo, so the
-  # C++ scan is what the tests exercise. with_rust_core is on here, so the
-  # plain rgpot-core archive (no pair list to share a runtime with) is built
-  # and linked, and the rust core tests run. Pixi's rust is newer than the
+  # This leg configures that way on a runner that does have cargo: the
+  # minimum-image wrap library is off and the Fortran water potential folds
+  # with its own scan. The neighbour search is the same in every leg, the
+  # linkcell library built in the set-up step and loaded at run time.
+  # with_rust_core is on here, so the plain rgpot-core archive is built and
+  # linked, and the rust core tests run. Pixi's rust is newer than the
   # workspace rust-version, so this leg puts rustup's toolchain for that
   # version first on PATH: rgpot-core alone must build on it.
   build_fast_nlist_off:
@@ -547,6 +564,8 @@ jobs:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           fetch-depth: 0
+      - name: Build the linkcell runtime
+        uses: ./.github/actions/linkcell
       - uses: prefix-dev/setup-pixi@a0af7a228712d6121d37aba47adf55c1332c9c2e # v0.9.4
         with:
           pixi-version: v0.70.2
@@ -579,6 +598,7 @@ jobs:
           meson test -C bbdir --print-errorlogs
 
   # Address+UBSan must still compile the soversion static asserts.
+  # These tests run no neighbour search, so the leg builds no linkcell.
   cxx_layout_ubsan:
     name: meson / ubuntu [ASan+UBSan layout]
     needs: [prepare]
@@ -618,6 +638,8 @@ jobs:
       CXX: /usr/bin/clang++-18
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      - name: Build the linkcell runtime
+        uses: ./.github/actions/linkcell
       - uses: prefix-dev/setup-pixi@a0af7a228712d6121d37aba47adf55c1332c9c2e # v0.9.4
         with:
           pixi-version: v0.70.2
@@ -672,6 +694,8 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Build the linkcell runtime
+        uses: ./.github/actions/linkcell
       - uses: prefix-dev/setup-pixi@ad1da6449d9e506fd127fd67ab2d054a769f6a94 # v0.11.2
         with:
           pixi-version: v0.70.2
@@ -729,6 +753,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
+      - name: Build the linkcell runtime
+        uses: ./.github/actions/linkcell
       - uses: prefix-dev/setup-pixi@ad1da6449d9e506fd127fd67ab2d054a769f6a94 # v0.11.2
         with:
           pixi-version: v0.70.2
@@ -774,6 +800,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
+      - name: Build the linkcell runtime
+        uses: ./.github/actions/linkcell
       - uses: prefix-dev/setup-pixi@ad1da6449d9e506fd127fd67ab2d054a769f6a94 # v0.11.2
         with:
           pixi-version: v0.70.2
@@ -883,6 +911,8 @@ jobs:
         with:
           fetch-depth: 0
           submodules: recursive
+      - name: Build the linkcell runtime
+        uses: ./.github/actions/linkcell
       - name: Ensure potctl
         uses: ./.github/actions/ensure-potctl
         with:
@@ -921,6 +951,8 @@ jobs:
         with:
           fetch-depth: 0
           submodules: recursive
+      - name: Build the linkcell runtime
+        uses: ./.github/actions/linkcell
       - name: Ensure potctl
         uses: ./.github/actions/ensure-potctl
         with:
@@ -965,6 +997,8 @@ jobs:
         with:
           fetch-depth: 0
           submodules: recursive
+      - name: Build the linkcell runtime
+        uses: ./.github/actions/linkcell
       - name: Ensure potctl
         uses: ./.github/actions/ensure-potctl
         with:
@@ -1007,6 +1041,8 @@ jobs:
         with:
           fetch-depth: 0
           submodules: recursive
+      - name: Build the linkcell runtime
+        uses: ./.github/actions/linkcell
       - name: Ensure potctl
         uses: ./.github/actions/ensure-potctl
         with:
@@ -1123,6 +1159,8 @@ jobs:
         with:
           fetch-depth: 0
           submodules: recursive
+      - name: Build the linkcell runtime
+        uses: ./.github/actions/linkcell
       - name: Ensure potctl
         uses: ./.github/actions/ensure-potctl
         with:
@@ -1168,6 +1206,8 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      - name: Build the linkcell runtime
+        uses: ./.github/actions/linkcell
       - uses: prefix-dev/setup-pixi@a0af7a228712d6121d37aba47adf55c1332c9c2e # v0.9.4
         with:
           pixi-version: v0.70.2
