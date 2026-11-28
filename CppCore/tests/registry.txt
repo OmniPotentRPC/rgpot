@@ -221,6 +221,7 @@ Cxx20StringTest | tests core | unit cxx20_string_test Cxx20StringTest.cc |
 CalculatorAbortFlagTest | tests core | unit calculator_abort_flag_test CalculatorAbortFlagTest.cc |
 LJClusterPotTest | tests core | unit ljcluster_pot_test LJClusterPotTest.cc |
 LJPotThreadsTest | tests core | unit lj_pot_threads_test LJPotThreadsTest.cc timeout=300 |
+LammpsParityTest | tests core | unit lammps_parity_test LammpsParityTest.cc |
 ZBLPotTest | tests core | unit zbl_pot_test ZBLPotTest.cc |
 BuckinghamPotTest | tests core | unit buckingham_pot_test BuckinghamPotTest.cc |
 PotservBuckinghamTest | tests core rpc posix | unit potserv_buckingham_test PotservBuckinghamTest.cc |

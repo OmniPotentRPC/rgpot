@@ -16,6 +16,8 @@ It works under =fix nve=, =fix npt= and =fix box/relax= like a native style.
 EAMTable.
 It can use Lennard-Jones through its own coefficients, a library that exports
 =rgpot_engine_force=, or any potential in :doc:`../reference/potential_names`.
+Native pair styles that evaluate the same kernels are listed in
+:doc:`../reference/lammps_parity`.
 
 ** Build the plugin
 
