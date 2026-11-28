@@ -132,8 +132,8 @@
 // The string is the row's tag. check_cxx_soversion.py requires the two
 // sets to be equal. No branch means every platform is unlisted.
 // aarch64, macOS and Windows stay unlisted until a no-cache CI stamp
-// line for soversion 5 is copied in. Their soversion-4 hashes are the
-// layouts from before LJPot and MorsePot grew their neighbour members.
+// line is copied in for the layout in which `Neighbours` holds a linkcell
+// grid in place of its bins.
 #if defined(RGPOT_OS_LINUX) && defined(RGPOT_ARCH_X86_64) &&                    \
     defined(RGPOT_STDLIB_LIBSTDCXX) && defined(RGPOT_MODEL_LP64)
 #define RGPOT_CXX_PLATFORM_LISTED 1
@@ -218,6 +218,9 @@ inline constexpr std::uint32_t kCxxLayoutRevision = 2;
 /// It also stamps `nlist::Builder` and `nlist::Walk`. Each holds only a
 /// pointer to its state, so a change to that state is not a layout change.
 /// It also adds a process-unique generation id to `Neighbours`.
+/// `Neighbours` holds a shared linkcell grid where it held three bin
+/// arrays and the bin counts, which changes its size and the size of
+/// every potential that has one.
 inline constexpr std::uint32_t kCxxSoversion = 9;
 
 /// One recorded no-cache layout hash. `tag` is `kCxxPlatformTag`.
@@ -231,7 +234,7 @@ struct CxxSoversionEntry {
 /// platform still compiles. How to update the table:
 /// docs/orgmode/contributing/developer/abi-bump.org.
 inline constexpr std::array<CxxSoversionEntry, 1> kCxxSoversionTable{{
-    {"linux-x86_64-libstdc++-lp64", 0xae154cf52b093341ull},
+    {"linux-x86_64-libstdc++-lp64", 0x24c7bfb3f02aae19ull},
 }};
 
 /// This translation unit's platform tag (`os-arch-stdlib-datamodel`).

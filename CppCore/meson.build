@@ -398,17 +398,22 @@ rgpot_slices = static_library(
     pic: true,
     install: false,
 )
+# The neighbour search reads its candidate pairs from linkcell, which
+# librgpot loads at run time (rgpot/nlist/Linkcell.hpp). The build needs
+# the declarations only: no linkcell library and no Rust toolchain.
+linkcell_headers_dep = dependency('linkcell-headers')
 rgpot_halfshell = static_library(
     'rgpot_halfshell',
     files(
         'rgpot/nlist/HalfShell.cc',
         'rgpot/nlist/HalfShellWalk.cc',
+        'rgpot/nlist/LinkcellClient.cc',
         'rgpot/nlist/NeighbourList.cc',
         'rgpot/nlist/Neighbours.cc',
     ),
     include_directories: _incdirs,
     cpp_args: _args,
-    dependencies: rgpot_openmp_deps,
+    dependencies: rgpot_openmp_deps + [linkcell_headers_dep, _dl_dep],
     link_whole: [rgpot_slices],
     link_with: [rgpot_minimage, rgpot_exact_fma],
     pic: true,
