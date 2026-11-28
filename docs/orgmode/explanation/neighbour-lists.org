@@ -78,10 +78,12 @@ The loader tries, in order:
 3. =liblinkcell= in the directory that holds =librgpot=.
 
 A candidate is used when it loads, its =lc_abi_stamp= serves the header rgpot
-was compiled against, its =lc_row_ops_get= table has the row-grid operations,
-and its =lc_capabilities= reports the build from a request, the status codes,
-the buffered read, the occupancy bound, open axes and a closed cutoff on
-periodic cells.
+was compiled against (the same major and layout revision; the minor is
+reported and not compared), its =lc_row_ops_get= table has the row-grid
+operations rgpot calls, and its capabilities report open axes, a closed
+boundary on periodic cells, and every =NeighborRequest= field rgpot sets.
+rgpot resolves those three symbols by name and calls nothing else of linkcell
+except through the table.
 The first such candidate serves the rest of the process.
 When none does, the search throws =std::runtime_error=; the message names each
 candidate and why it was not used.
@@ -89,7 +91,7 @@ There is no second search to fall back on.
 
 =rgpot::nlist::linkcellStatus()= loads the library if it is not loaded and
 returns one line,
-=abi library=linkcell header=1.1.1 loaded=1.1.1 version=0.6.0 path=... status=verified=.
+=abi library=linkcell header=1.2.2 loaded=1.2.2 version=0.6.0 path=... status=verified=.
 Setting =RGPOT_LINKCELL_REPORT= prints that line to standard error when the
 library is loaded.
 The declarations are in =rgpot/nlist/Linkcell.hpp=.
