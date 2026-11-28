@@ -131,6 +131,7 @@ Backends fill it from their compiled feature inventory, so a stub build reports 
 | =Capabilities.Operation.optimize= | 8 | The operation that =Potential.calculateOptimize= serves. |
 | =Capabilities.Operation.frequencies= | 9 | The operation that =Potential.calculateFrequencies= serves. |
 | =Capabilities.Operation.hessianVector= | 10 | The operation that =Potential.calculateHvp= serves. |
+| =Capabilities.Operation.neighbors= | 11 | The =neighbors= value of =enum Operation=. |
 
 *** interface Potential
 
@@ -3075,7 +3076,21 @@ Keywords that start with =!= or =%=, or span several lines, are copied verbatim 
 | =SkalaParams.enginePath= | 4 | =Text= |  | No comment in the schema. |
 | =SkalaParams.nwchemRoot= | 5 | =Text= |  | No comment in the schema. |
 
+*** enum NeighborShell
+
+Which side of each pair a list holds. half: one row per pair, (i, j, S) or (j, i, -S). full: both.
+
+| Enumerant | Ordinal | Description |
+|-
+| =NeighborShell.half= | 0 | The =half= value of =enum NeighborShell=. |
+| =NeighborShell.full= | 1 | The =full= value of =enum NeighborShell=. |
+
 *** struct NeighborRequest
+
+The neighbour list a consumer declares. the corner the lattice vectors start from. image of itself.
+A pair of an atom with itself at shift zero is never returned.
+A per-atom mask is not part of the declaration.
+It travels with the positions, as a typed buffer.
 
 | Member | Ordinal | Type | Default | Description |
 |-
@@ -3091,6 +3106,10 @@ Keywords that start with =!= or =%=, or span several lines, are copied verbatim 
 | =NeighborRequest.cursor= | 9 | =UInt64= | =0= | No comment in the schema. |
 | =NeighborRequest.limit= | 10 | =UInt32= | =0= | No comment in the schema. |
 | =NeighborRequest.systems= | 11 | =List(NeighborSystem)= |  | No comment in the schema. |
+| =NeighborRequest.shell= | 12 | =NeighborShell= | =half= | No comment in the schema. |
+| =NeighborRequest.binEdge= | 13 | =Float64= | =0= | No comment in the schema. |
+| =NeighborRequest.origin= | 14 | =List(Float64)= |  | No comment in the schema. |
+| =NeighborRequest.excludeSelfImages= | 15 | =Bool= | =false= | No comment in the schema. |
 
 *** struct NeighborSystem
 
