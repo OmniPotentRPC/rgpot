@@ -90,7 +90,9 @@ def test_numerical_stress_parameters_round_trip_through_set_and_todict() -> None
     assert plain.parameters.stress_step == pytest.approx(3e-6)
     assert "stress" in plain.implemented_properties
     plain.set(numerical_stress=False)
-    assert "stress" not in plain.implemented_properties
+    # EMT advertises analytic stress, so the property stays without the
+    # numerical flag.
+    assert "stress" in plain.implemented_properties
 
 
 def test_omitted_properties_match_ase_lj_and_energy_stays_cheap() -> None:
@@ -187,3 +189,18 @@ def test_default_calculate_on_a_periodic_cell_includes_stress() -> None:
     calc = RgpotCalculator("lj", **LJ)
     calc.calculate(atoms)
     assert "stress" in calc.results
+
+
+def test_energies_then_stresses_is_not_a_cached_zero() -> None:
+    """An energies-only per-atom call must not cache a zero virial."""
+    atoms = _argon()
+    atoms.calc = RgpotCalculator("lj", **LJ)
+    energies = atoms.get_potential_energies()
+    assert energies.shape == (len(atoms),)
+    assert "stresses" not in atoms.calc.results
+    stresses = atoms.get_stresses()
+    assert stresses.shape == (len(atoms), 6)
+    assert not np.all(stresses == 0.0)
+    fresh = atoms.copy()
+    fresh.calc = RgpotCalculator("lj", **LJ)
+    np.testing.assert_array_equal(stresses, fresh.get_stresses())
