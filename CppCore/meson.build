@@ -3509,8 +3509,15 @@ if get_option('with_tests')
         benchmark(
             'meam_stress_bench',
             meam_stress_bench,
+            args: [
+                'CppCore/tests/data/meam/library.meam',
+                'CppCore/tests/data/meam/Ni.meam',
+                'Ni',
+                'CppCore/tests/data/meam/ni_cubic.ref',
+                '2',
+            ],
             workdir: meson.source_root(),
-            timeout: 0,
+            timeout: 120,
         )
         hessian_bench = executable(
             'hessian_bench',
