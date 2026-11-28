@@ -377,25 +377,8 @@ if(NOT RGPOT_RPC_CLIENT_ONLY)
   find_package(Threads REQUIRED)
   # The neighbour search reads its candidate pairs from linkcell, which
   # librgpot loads at run time (CppCore/rgpot/nlist/Linkcell.hpp). The
-  # build needs the declarations only. LINKCELL_INCLUDE_DIR names a
-  # directory that holds linkcell.h; without it the pinned sources are
-  # fetched and nothing in them is configured or built.
-  set(LINKCELL_INCLUDE_DIR "" CACHE PATH
-      "Directory holding linkcell.h; empty fetches the pinned linkcell sources")
-  if(NOT LINKCELL_INCLUDE_DIR)
-    FetchContent_Declare(
-      linkcell_headers
-      GIT_REPOSITORY https://github.com/d-SEAMS/linkcell.git
-      GIT_TAG ff8d1b04dcca03fa235f9ac6ac0521525ec3e275
-      SOURCE_SUBDIR no-such-directory)
-    FetchContent_MakeAvailable(linkcell_headers)
-    set(LINKCELL_INCLUDE_DIR "${linkcell_headers_SOURCE_DIR}/include"
-        CACHE PATH "Directory holding linkcell.h" FORCE)
-  endif()
-  if(NOT EXISTS "${LINKCELL_INCLUDE_DIR}/linkcell.h")
-    message(FATAL_ERROR
-      "LINKCELL_INCLUDE_DIR=${LINKCELL_INCLUDE_DIR} holds no linkcell.h")
-  endif()
+  # build needs the declarations only: linkcell's include/linkcell.h at
+  # the commit third_party/linkcell/PIN names.
   add_library(rgpot_nlist STATIC
       CppCore/rgpot/Slices.cc
       CppCore/rgpot/nlist/LinkcellClient.cc
@@ -406,7 +389,8 @@ if(NOT RGPOT_RPC_CLIENT_ONLY)
       CppCore/rgpot/simd/exp.cc)
   target_include_directories(rgpot_nlist PUBLIC
       $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/CppCore>)
-  target_include_directories(rgpot_nlist PRIVATE "${LINKCELL_INCLUDE_DIR}")
+  target_include_directories(rgpot_nlist PRIVATE
+      "${CMAKE_CURRENT_SOURCE_DIR}/third_party/linkcell")
   target_link_libraries(rgpot_nlist PUBLIC Threads::Threads ${CMAKE_DL_LIBS})
   find_package(OpenMP)
   if(OpenMP_CXX_FOUND)
