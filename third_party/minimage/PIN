@@ -1,3 +1,3 @@
 minimage c9085f0c403c5b5f38ef8d6a15aa0f66f9d15460
-path include/minimage.h include/minimage_abi.hpp
+path include/minimage.h
 url https://github.com/lode-org/minimage

@@ -9,9 +9,13 @@ exports.
 It calls the minimage library, which =librgpot= loads at run time the way it
 loads linkcell
 ([[file:../explanation/neighbour-lists.org][Neighbour list design]]): the build
-needs the headers alone,
-=third_party/minimage/minimage.h= and =third_party/minimage/minimage_abi.hpp=, minimage's own headers at the commit =third_party/minimage/PIN=
+needs the header alone,
+=third_party/minimage/minimage.h=, minimage's own header at the commit =third_party/minimage/PIN=
 names, and neither cargo nor a minimage library.
+The calls go through the operations table of that header.
+The loader uses no =std::string=, so the Fortran kernels, which reach it through
+=rgpot_minimage_wrap=, link it into a static program on MinGW, where the C++20
+members of =std::string= would otherwise be defined twice.
 The loader tries, in order, the path given to
 =rgpot::nlist::setMinimageLibrary=, the path in =RGPOT_MINIMAGE_LIBRARY=, and
 =libminimage= in the directory that holds =librgpot=.

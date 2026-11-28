@@ -196,6 +196,7 @@ add_library(rgpot_halfshell STATIC
   CppCore/rgpot/nlist/HalfShellWalk.cc
   CppCore/rgpot/nlist/LinkcellClient.cc
   CppCore/rgpot/nlist/MinimageClient.cc
+  CppCore/rgpot/nlist/MinimageWrap.cc
   CppCore/rgpot/nlist/NeighbourList.cc
   CppCore/rgpot/nlist/Neighbours.cc)
 target_include_directories(rgpot_halfshell PRIVATE
