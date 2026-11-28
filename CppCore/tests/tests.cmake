@@ -547,6 +547,15 @@ if(_on)
   endif()
 endif()
 
+rgpot_test_enabled(meam_c_entry _on)
+if(_on)
+  add_executable(meam_c_entry CppCore/tests/meam_c_entry.c)
+  target_include_directories(meam_c_entry PRIVATE CppCore include)
+  target_link_libraries(meam_c_entry PRIVATE rgpot::rgpot)
+  set_target_properties(meam_c_entry PROPERTIES LINKER_LANGUAGE CXX)
+  rgpot_add_test(meam_c_entry COMMAND meam_c_entry)
+endif()
+
 # The XTB dlopen frontend without an engine: the bare-soname checks skip.
 rgpot_test_executable(xtb_dlopen_test CppCore/tests/XTBDlopenTest.cc)
 rgpot_add_test(XTBDlopenTest COMMAND xtb_dlopen_test)
