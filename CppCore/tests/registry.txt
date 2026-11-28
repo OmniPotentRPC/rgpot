@@ -91,6 +91,7 @@
 @metatomic CMake has no option for libtorch, metatomic or UMA.
 @skala CMake has no option for Skala.
 @rust_core CMake builds rgpot-core only for RGPOT_WITH_MDI, and none of these tests uses that build.
+@bench CMake does not build the MEAM stress benchmark, so this test of its error exits is meson-only.
 
 # Header-only and role-independent tests.
 AotiPublicationTest | tests | custom |
@@ -235,6 +236,7 @@ IPIDriverTest | tests core ipi | unit ipi_driver_test IPIDriverTest.cc |
 EAMTablePotTest | tests core eam_table | unit eam_table_pot_test EAMTablePotTest.cc |
 MEAMPotTest | tests core | unit meam_pot_test MEAMPotTest.cc |
 meam_c_entry | tests core | custom |
+meam_stress_bench_errors | tests core python | custom workdir=. | @bench
 ORCAPotTest | tests core orca | unit orca_pot_test ORCAPotTest.cc |
 EAMMultiImageTest | tests core eam_table | unit eam_multi_image_test EAMMultiImageTest.cc |
 CuH2 Utils Test | tests core xtensor | unit cuh2_util_test cuh2UtilsTest.cc |

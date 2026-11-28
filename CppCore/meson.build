@@ -3519,6 +3519,17 @@ if get_option('with_tests')
             workdir: meson.source_root(),
             timeout: 120,
         )
+        if find_program('python3', required: false).found()
+            test(
+                'meam_stress_bench_errors',
+                find_program('python3'),
+                args: [
+                    meson.current_source_dir() / 'tests/check_meam_stress_bench.py',
+                    meam_stress_bench.full_path(),
+                ],
+                kwargs: _rt_kw['meam_stress_bench_errors'],
+            )
+        endif
         # Links the static archives even when the umbrella is shared.
         # On _WIN32, RGPOT_STATIC makes RGPOT_API empty, so the call
         # names the plain symbol those archives define. Elsewhere
