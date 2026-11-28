@@ -12,13 +12,14 @@ The C ABIs are in [[file:../reference/nlist_abi.org][Neighbour-list C ABI]] and
 ** Where the candidate pairs come from
 
 The classical potentials do not bin atoms themselves.
-=rgpot::nlist::Neighbours= asks [[https://github.com/d-SEAMS/linkcell][linkcell]] for a row grid: the bins of one
-search, kept so the partners of a run of atoms can be read on demand.
+=rgpot::nlist::Neighbours= asks
+[[https://github.com/d-SEAMS/linkcell][linkcell]] for a row grid: the bins of
+one search, kept so the partners of a run of atoms can be read on demand.
 The grid is built for a closed search radius, the cutoff plus the skin, widened
-by a few units in the last place of the coordinates.
-linkcell measures a pair from coordinates it folded into the cell, and the
-walks measure it from the coordinates as given, so the two distances can differ
-in their last bits; the wider radius keeps every pair the walks would keep.
+by a few units in the last place of the coordinates. linkcell measures a pair
+from coordinates it folded into the cell, and the walks measure it from the
+coordinates as given, so the two distances can differ in their last bits; the
+wider radius keeps every pair the walks would keep.
 
 What a potential computes stays in rgpot.
 A row is reduced to its distinct partners and sorted by index.
@@ -27,31 +28,29 @@ keeps a pair when that image is inside the search radius.
 A stored list keeps the rows and releases the grid.
 A stream keeps the grid, which holds the bins and no pair, and reads rows from
 it a few thousand partners at a time.
-Both walk a row the same way, so a stream and a stored list give a potential
-the same pairs in the same order.
+Both walk a row the same way, so a stream and a stored list give a potential the
+same pairs in the same order.
 
-Three cases read no grid, because every pair is a candidate:
-an unbounded search; a fully periodic cell whose search radius reaches half the
-sum of its edge lengths; and a geometry linkcell cannot bin, a periodic cell far
-longer than its other widths or atoms too far apart for a bin index.
-The walks then take the pairs straight from the coordinates.
-linkcell reports the last case by status code, =LC_STATUS_TOO_MANY_CELLS= or
+Three cases read no grid, because every pair is a candidate: an unbounded
+search; a fully periodic cell whose search radius reaches half the sum of its
+edge lengths; and a geometry linkcell cannot bin, a periodic cell far longer
+than its other widths or atoms too far apart for a bin index.
+The walks then take the pairs straight from the coordinates. linkcell reports
+the last case by status code, =LC_STATUS_TOO_MANY_CELLS= or
 =LC_STATUS_OVERFLOW=, and rgpot reads the code, not the message.
 
 The search is declared to linkcell as a serialized =NeighborRequest= of the
-shared potential schema (=CppCore/rgpot/rpc/Potentials.capnp=): the radius as
-a loose cut with no skin, which is a closed boundary; a full shell; the
-periodic axes; one system with its atom count and lattice; and
-=excludeSelfImages=.
-The coordinates cross as a buffer of doubles and the rows come back in a
-buffer of =lc_row=.
-rgpot writes the request itself, word by word, so a build without Cap'n Proto
-declares its search the same way.
-The request has no field for the two things rgpot does to the geometry first,
-so they stay in the adapter: lengths far from one are scaled by a power of
-two, because linkcell accepts a cell determinant no smaller than =1e-18= in
-its own unit, and a diagonal cell is handed over by its edge lengths, because
-linkcell refuses a negative periodic edge.
+shared potential schema (=CppCore/rgpot/rpc/Potentials.capnp=): the radius as a
+loose cut with no skin, which is a closed boundary; a full shell; the periodic
+axes; one system with its atom count and lattice; and =excludeSelfImages=.
+The coordinates cross as a buffer of doubles and the rows come back in a buffer
+of =lc_row=. rgpot writes the request itself, word by word, so a build without
+Cap'n Proto declares its search the same way.
+The request has no field for the two things rgpot does to the geometry first, so
+they stay in the adapter: lengths far from one are scaled by a power of two,
+because linkcell accepts a cell determinant no smaller than =1e-18= in its own
+unit, and a diagonal cell is handed over by its edge lengths, because linkcell
+refuses a negative periodic edge.
 
 =rgpot::nlist::visitHalfImages= (=rgpot/nlist/MultiImage.hpp=), which the
 tabulated EAM potentials use on a cell thinner than twice the cutoff, reads the
@@ -65,9 +64,9 @@ generation as they were.
 ** The linkcell library
 
 =librgpot= compiles against one linkcell header and links nothing.
-The header is =third_party/linkcell/linkcell.h=, linkcell's C header at the
-commit =third_party/linkcell/PIN= names, so a build from a source archive
-downloads nothing for it.
+The header is
+=third_party/linkcell/linkcell.h=, linkcell's C header at the commit =third_party/linkcell/PIN=
+names, so a build from a source archive downloads nothing for it.
 Neither build system needs a Rust toolchain for the neighbour search.
 
 The first search loads the shared library.
@@ -78,12 +77,11 @@ The loader tries, in order:
 3. =liblinkcell= in the directory that holds =librgpot=.
 
 A candidate is used when it loads, its =lc_abi_stamp= serves the header rgpot
-was compiled against (the same major and layout revision; the minor is
-reported and not compared), its =lc_row_ops_get= table has the row-grid
-operations rgpot calls, and its capabilities report open axes, a closed
-boundary on periodic cells, and every =NeighborRequest= field rgpot sets.
-rgpot resolves those three symbols by name and calls nothing else of linkcell
-except through the table.
+was compiled against (the same major and layout revision; the minor is reported
+and not compared), its =lc_row_ops_get= table has the row-grid operations rgpot
+calls, and its capabilities report open axes, a closed boundary on periodic
+cells, and every =NeighborRequest= field rgpot sets. rgpot resolves those three
+symbols by name and calls nothing else of linkcell except through the table.
 The first such candidate serves the rest of the process.
 When none does, the search throws =std::runtime_error=; the message names each
 candidate and why it was not used.
@@ -91,7 +89,8 @@ There is no second search to fall back on.
 
 =rgpot::nlist::linkcellStatus()= loads the library if it is not loaded and
 returns one line,
-=abi library=linkcell header=1.2.2 loaded=1.2.2 version=0.6.0 path=... status=verified=.
+=abi library=linkcell header=1.2.2 loaded=1.2.2 version=0.6.0 path=...
+status=verified=.
 Setting =RGPOT_LINKCELL_REPORT= prints that line to standard error when the
 library is loaded.
 The declarations are in =rgpot/nlist/Linkcell.hpp=.

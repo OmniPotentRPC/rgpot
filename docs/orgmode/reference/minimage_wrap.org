@@ -7,13 +7,14 @@
 =CppCore/rgpot/nlist/rgpot_minimage.h= declares one function, which =librgpot=
 exports.
 It calls the minimage library, which =librgpot= loads at run time the way it
-loads linkcell ([[file:../explanation/neighbour-lists.org][Neighbour list design]]):
-the build needs the headers alone, =third_party/minimage/minimage.h= and
-=third_party/minimage/minimage_abi.hpp=, minimage's own headers at the commit
-=third_party/minimage/PIN= names, and neither cargo nor a minimage library.
-The loader tries, in order, the path given to =rgpot::nlist::setMinimageLibrary=,
-the path in =RGPOT_MINIMAGE_LIBRARY=, and =libminimage= in the directory that
-holds =librgpot=.
+loads linkcell
+([[file:../explanation/neighbour-lists.org][Neighbour list design]]): the build
+needs the headers alone,
+=third_party/minimage/minimage.h= and =third_party/minimage/minimage_abi.hpp=, minimage's own headers at the commit =third_party/minimage/PIN=
+names, and neither cargo nor a minimage library.
+The loader tries, in order, the path given to
+=rgpot::nlist::setMinimageLibrary=, the path in =RGPOT_MINIMAGE_LIBRARY=, and
+=libminimage= in the directory that holds =librgpot=.
 The first candidate that loads, serves the ABI of those headers (the same major
 and layout revision), and has lattices, open axes, the wrap and the nearest
 image serves the rest of the process.
@@ -35,8 +36,8 @@ The Fortran water-H kernel, =CppCore/rgpot/fortran/rgpot_water_h.f90=, wraps its
 legs with =rgpot_minimage_wrap=.
 On a sheared cell it keeps that result only when it is shorter than half the
 smallest face width, and otherwise uses its 26-image scan.
-A nonzero return, a cell minimage refuses or no library to load, sends every
-leg to that scan, so the kernel needs no minimage library to run.
+A nonzero return, a cell minimage refuses or no library to load, sends every leg
+to that scan, so the kernel needs no minimage library to run.
 =CppCore/tests/MinimageLoaderTest.cc= checks the loader and the wraps.
 
 ** Functions
@@ -63,10 +64,11 @@ int32_t rgpot_minimage_wrap(const double *cell9, const int32_t *periodic,
   minimum image; a longer one may not be.
   A sheared cell with an open axis has no wrap, and the call takes minimage's
   nearest image instead.
-- Errors :: =out= is not written. A positive =MINIMAGE_STATUS_*= code for a
-  cell minimage refuses, =MINIMAGE_STATUS_BAD_CELL= (2) for a singular one; -1
-  when no minimage library can be loaded; another negative code for a null
-  =cell9= or =periodic=, or a null =diffs= or =out= with =n > 0=.
+- Errors :: =out= is not written.
+  A positive =MINIMAGE_STATUS_*= code for a cell minimage refuses,
+  =MINIMAGE_STATUS_BAD_CELL= (2) for a singular one; -1 when no minimage library
+  can be loaded; another negative code for a null =cell9= or =periodic=, or a
+  null =diffs= or =out= with =n > 0=.
 
 ** Wrapping a difference vector
 
