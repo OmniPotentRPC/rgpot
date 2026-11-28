@@ -233,6 +233,9 @@ struct CxxSoversionEntry {
 /// Rows are copied from `RGPOT_CXX_LAYOUT_STAMP` lines. An unlisted
 /// platform still compiles. How to update the table:
 /// docs/orgmode/contributing/developer/abi-bump.org.
+/// The linux row is the stamp of a GCC build outside CI. The
+/// cxx-layout-stamp workflow prints the stamp of the CI toolchain, which
+/// replaces this value if the two differ.
 inline constexpr std::array<CxxSoversionEntry, 1> kCxxSoversionTable{{
     {"linux-x86_64-libstdc++-lp64", 0x24c7bfb3f02aae19ull},
 }};
