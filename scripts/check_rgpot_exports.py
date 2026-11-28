@@ -1,34 +1,52 @@
 #!/usr/bin/env python3
-"""Pin how many rgpot_* symbols librgpot exports.
+"""Pin the dynamic symbols librgpot exports when it is built with rgpot-core.
 
-A normal link of librgpot_core.a keeps only members the umbrella
-references. It references none of the archive's C ABI, so the shared
-library exports 75 rgpot_* symbols, all from the C++ side.
-Two of those are the Muller-Brown entry points, 22 are the MD session
-entry points, one is rgpot_lammpc_potential and one is
-rgpot_minimage_wrap.
+The C++ side of the umbrella exports 75 rgpot_* symbols: two Muller-Brown
+entry points, 22 MD session entry points, rgpot_lammpc_potential and
+rgpot_minimage_wrap among them.
+
+With ``--public`` the umbrella also links rgpot-core's public object
+(scripts/rust_core_public_object.py) and exports exactly the baseline
+names of the archive: the 50 of scripts/abi_core_baseline.txt, and the 7
+of scripts/abi_core_rpc_baseline.txt with rpc, so 125 or 132 rgpot_*
+symbols in all. Without it the archive is linked normally and none of its
+names is exported, so 75.
+
+Either way no other name of the Rust archive leaks: no symbol in the Rust
+mangling (a legacy ``_ZN...17h<hash>E`` or a v0 ``_R`` name), no
+``__rustc`` section symbol, and no C ABI of the libraries rgpot-core is
+built from (eindir_*, lc_*, minimage_*, rgpot_fast_*).
 """
 
 from __future__ import annotations
 
 import argparse
+import re
 import subprocess
 import sys
 from pathlib import Path
 
 # Measured with `nm -D --defined-only` on the default umbrella.
-CORE_ONLY_EXPORTS = 75
+CXX_EXPORTS = 75
+
+_RUST_LEGACY = re.compile(r"^_ZN.*17h[0-9a-f]{16}E$")
+_FOREIGN = ("eindir_", "lc_", "minimage_", "rgpot_fast_", "__rustc")
 
 
 def rgpot_names(nm_text: str) -> set[str]:
     """Defined rgpot_* names from an `nm --defined-only` listing."""
+    return {name for name in defined(nm_text) if name.startswith("rgpot_")}
+
+
+def defined(nm_text: str) -> set[str]:
+    """Every defined name of an `nm --defined-only` listing."""
     names: set[str] = set()
     for line in nm_text.splitlines():
         parts = line.split()
         if len(parts) < 3:
             continue
         kind, name = parts[-2], parts[-1]
-        if kind == "U" or not name.startswith("rgpot_"):
+        if kind == "U":
             continue
         names.add(name)
     return names
@@ -43,7 +61,7 @@ def read_baseline(path: Path) -> set[str]:
     return names
 
 
-def defined_names(lib: Path) -> set[str]:
+def nm_names(lib: Path) -> set[str]:
     if lib.name.endswith((".a", ".lib")):
         cmd = ["nm", "-g", "--defined-only", str(lib)]
     else:
@@ -52,10 +70,21 @@ def defined_names(lib: Path) -> set[str]:
     if proc.returncode != 0:
         sys.stderr.write(proc.stderr)
         raise SystemExit(f"nm failed on {lib}")
-    return rgpot_names(proc.stdout)
+    return defined(proc.stdout)
 
 
-def evaluate(exported: set[str], archived: set[str], wanted: set[str]) -> None:
+def leaked(exported: set[str]) -> list[str]:
+    """Names of the Rust archive that a librgpot must not export."""
+    return sorted(
+        name
+        for name in exported
+        if name.startswith(_FOREIGN) or _RUST_LEGACY.match(name) or name.startswith("_R")
+    )
+
+
+def evaluate(exported: set[str], archived: set[str], wanted: set[str], public: bool) -> None:
+    """`exported` is every dynamic symbol of librgpot, `archived` the
+    rgpot_* globals of the Rust archive, `wanted` the baseline names."""
     if archived != wanted:
         missing = ", ".join(sorted(wanted - archived)) or "-"
         extra = ", ".join(sorted(archived - wanted)) or "-"
@@ -63,32 +92,38 @@ def evaluate(exported: set[str], archived: set[str], wanted: set[str]) -> None:
             "rust archive rgpot_* symbols do not match the baseline "
             f"(missing: {missing}; extra: {extra})"
         )
-    leaked = sorted(wanted & exported)
-    if leaked:
-        raise SystemExit(
-            "core-only link exported rust archive symbols: " + ", ".join(leaked)
-        )
-    if len(exported) != CORE_ONLY_EXPORTS:
-        raise SystemExit(
-            f"librgpot exports {len(exported)} rgpot_* symbols, "
-            f"expected {CORE_ONLY_EXPORTS}"
-        )
+    bad = leaked(exported)
+    if bad:
+        shown = ", ".join(bad[:8])
+        raise SystemExit(f"librgpot exports {len(bad)} names of the Rust archive: {shown}")
+    ours = {name for name in exported if name.startswith("rgpot_")}
+    if public:
+        dropped = sorted(wanted - ours)
+        if dropped:
+            raise SystemExit("librgpot does not export: " + ", ".join(dropped))
+    else:
+        extra = sorted(wanted & ours)
+        if extra:
+            raise SystemExit(
+                "core-only link exported rust archive symbols: " + ", ".join(extra)
+            )
+    expected = CXX_EXPORTS + (len(wanted) if public else 0)
+    if len(ours) != expected:
+        raise SystemExit(f"librgpot exports {len(ours)} rgpot_* symbols, expected {expected}")
 
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("shared", type=Path)
     parser.add_argument("archive", type=Path)
+    parser.add_argument("--public", action="store_true")
     parser.add_argument("baselines", type=Path, nargs="+")
     args = parser.parse_args()
     wanted: set[str] = set()
     for path in args.baselines:
         wanted.update(read_baseline(path))
-    evaluate(
-        defined_names(args.shared),
-        defined_names(args.archive),
-        wanted,
-    )
+    archived = {name for name in nm_names(args.archive) if name.startswith("rgpot_")}
+    evaluate(nm_names(args.shared), archived, wanted, args.public)
 
 
 if __name__ == "__main__":

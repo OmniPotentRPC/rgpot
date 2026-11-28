@@ -1,9 +1,8 @@
 # Copyright 2023--present rgpot developers
-"""The shared library's rgpot_* export count stays at the measured pin.
+"""The shared library's dynamic symbols stay at the measured pin.
 
-75 for a normal link of librgpot_core.a. Two of the umbrella exports are
-the Muller-Brown entry points, 22 are the MD session entry points, one is
-rgpot_lammpc_potential and one is rgpot_minimage_wrap.
+75 rgpot_* symbols from the C++ side; with rgpot-core's public object, the
+core C ABI too: 125, or 132 with rpc. No other name of the Rust archive.
 """
 
 from __future__ import annotations
@@ -22,12 +21,18 @@ def _baseline(name: str) -> set[str]:
     return exports.read_baseline(ROOT / "scripts" / name)
 
 
-def test_pinned_count():
-    assert exports.CORE_ONLY_EXPORTS == 75
+CORE = _baseline("abi_core_baseline.txt")
+RPC = _baseline("abi_core_rpc_baseline.txt")
+CXX = {f"rgpot_cxx_{index}" for index in range(exports.CXX_EXPORTS)}
 
 
-def test_core_baseline_is_the_public_archive_set():
-    assert len(_baseline("abi_core_baseline.txt")) == 50
+def test_pinned_counts():
+    assert exports.CXX_EXPORTS == 75
+    assert len(CORE) == 50
+    assert len(RPC) == 7
+    assert CORE.isdisjoint(RPC)
+    assert exports.CXX_EXPORTS + len(CORE) == 125
+    assert exports.CXX_EXPORTS + len(CORE | RPC) == 132
 
 
 def test_abi_baseline_tracks_external_potential_exports():
@@ -41,25 +46,47 @@ def test_abi_baseline_tracks_external_potential_exports():
     } <= baseline
 
 
+@pytest.mark.parametrize("wanted", [CORE, CORE | RPC])
+def test_public_exports_the_core_abi(wanted):
+    cxx_runtime = {"_ZN5rgpot6LJPotC1Ev", "_ZTVN5rgpot6LJPotE", "_init"}
+    exports.evaluate(CXX | wanted | cxx_runtime, wanted, wanted, public=True)
+
+
+def test_public_rejects_a_dropped_name():
+    exported = CXX | (CORE - {"rgpot_potential_new"})
+    with pytest.raises(SystemExit, match="does not export: rgpot_potential_new"):
+        exports.evaluate(exported, CORE, CORE, public=True)
+
+
+@pytest.mark.parametrize(
+    "name",
+    [
+        "_ZN4core3fmt5write17h0123456789abcdefE",
+        "_RNvCs1234_7mycrate3foo",
+        "eindir_objective_eval",
+        "lc_row_ops_get",
+        "minimage_ops_get",
+        "rgpot_fast_wrap",
+        "__rustc_debug_gdb_scripts_section__",
+    ],
+)
+def test_public_rejects_a_leaked_name(name):
+    with pytest.raises(SystemExit, match="names of the Rust archive"):
+        exports.evaluate(CXX | CORE | {name}, CORE, CORE, public=True)
+
+
 def test_core_only_exports_none_of_the_archive():
-    wanted = {f"rgpot_abi_{index}" for index in range(42)}
-    umbrella = {f"rgpot_cxx_{index}" for index in range(exports.CORE_ONLY_EXPORTS)}
-    exports.evaluate(umbrella, wanted, wanted)
+    exports.evaluate(set(CXX), CORE, CORE, public=False)
 
 
 def test_core_only_rejects_an_archive_symbol():
-    wanted = {f"rgpot_abi_{index}" for index in range(42)}
-    umbrella = {f"rgpot_cxx_{index}" for index in range(exports.CORE_ONLY_EXPORTS)}
-    umbrella.add("rgpot_abi_0")
     with pytest.raises(SystemExit, match="exported rust archive symbols"):
-        exports.evaluate(umbrella, wanted, wanted)
+        exports.evaluate(CXX | {"rgpot_version"}, CORE, CORE, public=False)
 
 
 def test_count_mismatch_names_the_pin():
-    wanted = {f"rgpot_abi_{index}" for index in range(42)}
-    exported = {f"rgpot_cxx_{index}" for index in range(exports.CORE_ONLY_EXPORTS + 1)}
-    with pytest.raises(SystemExit, match="expected 75"):
-        exports.evaluate(exported, wanted, wanted)
+    with pytest.raises(SystemExit, match="expected 125"):
+        exports.evaluate(CXX | CORE | {"rgpot_extra"}, CORE, CORE, public=True)
 
 
 def test_nm_listing_keeps_defined_rgpot_names():
