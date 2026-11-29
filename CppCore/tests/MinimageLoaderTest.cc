@@ -4,7 +4,9 @@
 // The loader of the minimage library and the wrap librgpot exports.
 // [loaded] runs where a library can be found and checks the report and
 // the wraps. [missing] runs with RGPOT_MINIMAGE_LIBRARY naming a file
-// that does not exist and checks the one error the loader raises then.
+// that does not exist. The platform's minimage library beside this
+// executable is held aside for that case. The test checks the one
+// error the loader raises then.
 
 #include <cmath>
 #include <cstdint>
@@ -15,6 +17,7 @@
 
 #include <catch2/catch_all.hpp>
 
+#include "hide_beside.hpp"
 #include "rgpot/nlist/Minimage.hpp"
 
 using Catch::Matchers::WithinAbs;
@@ -106,6 +109,11 @@ TEST_CASE("a cell minimage refuses is a positive status", "[loaded]") {
 }
 
 TEST_CASE("a wrap without a minimage library names what was tried", "[missing]") {
+  // A build may have copied the library beside the loaded librgpot.
+  // This case is the wrap that has no library, so that copy is held
+  // aside until the case returns. The name is the one the loader opens.
+  const std::string beside = rgpot::test::besideLibraryName("minimage");
+  [[maybe_unused]] const rgpot::test::HideBeside hidden(beside.c_str());
   const char *env = std::getenv(rgpot::nlist::kMinimageLibraryEnv);
   REQUIRE(env != nullptr);
   const std::string named(env);

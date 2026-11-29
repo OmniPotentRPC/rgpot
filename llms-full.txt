@@ -39015,6 +39015,12 @@ with_rust_core exports 129 rgpot_* symbols, or 136 with rpc: 79 from the
 C++ side, including the three collinear entry points, and the public core
 names.
 
+A build that is given the linkcell and minimage libraries copies
+them beside librgpot in the build tree. The same files are
+installed beside the librgpot a Python package loads. A neighbour
+search opens linkcell from that directory when
+RGPOT_LINKCELL_LIBRARY is unset.
+
 Hosts can build the modified embedded-atom potential by the name MEAM,
 from Python as rgpot.MEAMPot, and from C as rgpot_meam_energy_forces.
 The class defaults are unchanged.

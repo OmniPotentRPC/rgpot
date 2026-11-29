@@ -460,6 +460,9 @@ endif
 
 # ------------------------ Main library
 if not get_option('with_rpc_client_only')
+    # Filled when the build is given the runtime paths. The loader
+    # tests depend on the copies, so a test rebuild creates them.
+    _beside_copies = []
     # RGPOT_WITH_HIGHWAY stays on this archive. The installed dependency
     # does not pass it on, so a consumer's own Highway headers are untouched.
     # Product-sums in the simd sources are explicit. Contraction stays off
@@ -722,6 +725,57 @@ if not get_option('with_rpc_client_only')
         soversion: rgpot_cxx_soversion,
         install: not meson.is_subproject(),
     )
+
+    # The loaders open liblinkcell and libminimage from the directory of
+    # the librgpot that was loaded. This output is that file. A custom
+    # target in python/ cannot name it: an output must not contain a path
+    # segment. Removing the file rebuilds this command. The source library
+    # is an input, so a change to that file rebuilds it too.
+    _beside_py = find_program('python3', required: true)
+    _beside_libs = [
+        ['RGPOT_LINKCELL_LIBRARY', 'linkcell'],
+        ['RGPOT_MINIMAGE_LIBRARY', 'minimage'],
+    ]
+    foreach _beside : _beside_libs
+        _beside_env = _beside[0]
+        _beside_stem = _beside[1]
+        if host_system == 'windows'
+            _beside_name = _beside_stem + '.dll'
+        elif host_system == 'darwin'
+            _beside_name = 'lib' + _beside_stem + '.dylib'
+        else
+            _beside_name = 'lib' + _beside_stem + '.so'
+        endif
+        _beside_probe = run_command(
+            _beside_py,
+            '-c',
+            'import os, sys; print(os.environ.get(sys.argv[1], ""), end="")',
+            _beside_env,
+            check: false,
+        )
+        if _beside_probe.returncode() != 0
+            error(
+                'reading ' + _beside_env + ' failed: ' + _beside_probe.stderr(),
+            )
+        endif
+        _beside_path = _beside_probe.stdout().strip()
+        if _beside_path != ''
+            _beside_copies += [custom_target(
+                'rgpot_beside_' + _beside_stem,
+                input: files(_beside_path),
+                output: _beside_name,
+                command: [
+                    _beside_py,
+                    '-c',
+                    'import shutil, sys; shutil.copyfile(sys.argv[1], sys.argv[2])',
+                    '@INPUT@',
+                    '@OUTPUT@',
+                ],
+                depends: rgpot,
+                build_by_default: true,
+            )]
+        endif
+    endforeach
 
     # The rgpot_* exports of the umbrella: 79 from the C++ side (two
     # Muller-Brown entry points, three collinear LEPS entry points, 22 MD
@@ -2511,12 +2565,19 @@ if get_option('with_tests')
             build_rpath: _metatomic_build_rpath,
             export_dynamic: _export_dynamic,
         )
+        _case_depends = []
         if _rt[0] == 'CalculatorGroupTest'
+            _case_depends += [rgpot]
+        endif
+        if _rt[0] == 'LinkcellLoaderTest' or _rt[0] == 'MinimageLoaderTest'
+            _case_depends += _beside_copies
+        endif
+        if _case_depends.length() > 0
             test(
                 _rt[0],
                 _test_exe,
                 args: _rt[2].slice(2, _rt[2].length()),
-                depends: [rgpot],
+                depends: _case_depends,
                 kwargs: _rt_kw[_rt[0]],
             )
         else
@@ -2534,12 +2595,25 @@ if get_option('with_tests')
     endforeach
     foreach _rt : _rt_tests
         if _rt[1] == 'rerun'
-            test(
-                _rt[0],
-                _rt_exes[_rt[2][0]],
-                args: _rt[2].slice(1, _rt[2].length()),
-                kwargs: _rt_kw[_rt[0]],
+            if (
+                _rt[0] == 'LinkcellLoaderMissing'
+                or _rt[0] == 'MinimageLoaderMissing'
             )
+                test(
+                    _rt[0],
+                    _rt_exes[_rt[2][0]],
+                    args: _rt[2].slice(1, _rt[2].length()),
+                    depends: _beside_copies,
+                    kwargs: _rt_kw[_rt[0]],
+                )
+            else
+                test(
+                    _rt[0],
+                    _rt_exes[_rt[2][0]],
+                    args: _rt[2].slice(1, _rt[2].length()),
+                    kwargs: _rt_kw[_rt[0]],
+                )
+            endif
         endif
     endforeach
     _nlist_link = [rgpot_halfshell, rgpot_minimage, rgpot_exact_fma]

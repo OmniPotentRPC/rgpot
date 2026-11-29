@@ -85,6 +85,12 @@ jobs:
       package-dir: .
       import-names: rgpot._core
       test-path: tests/python
+      # The wheel meson args do not pass RGPOT_LINKCELL_LIBRARY, so
+      # liblinkcell is not installed beside librgpot. The wheel RECORD
+      # does not list it. The neighbour-search test skips only when
+      # RGPOT_LINKCELL_LIBRARY is unset, every named path is absent,
+      # and the RECORD has that omission. A set variable means the
+      # build was told where the library is, so a missing copy fails.
       # tests/python/test_cpu_scaling.py runs scripts/cpu_scaling.py from the
       # copied tree. The EAM table and vendored vesin tests read the checkout
       # named by RGPOT_PROJECT, which is the project directory beside the
