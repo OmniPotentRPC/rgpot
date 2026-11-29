@@ -217,6 +217,7 @@ MinImageIsaHash | tests core | unit minimage_isa_hash MinImageIsaHash.cc |
 BatchEvaluatorTest | tests core | unit batch_evaluator_test BatchEvaluatorTest.cc |
 BatchSpreadTest | tests core | unit batch_spread_test BatchSpreadTest.cc fp_contract=off timeout=120 |
 CalculatorGroupTest | tests core | unit calculator_group_test CalculatorGroupTest.cc |
+Cxx20StringTest | tests core | unit cxx20_string_test Cxx20StringTest.cc |
 CalculatorAbortFlagTest | tests core | unit calculator_abort_flag_test CalculatorAbortFlagTest.cc |
 LJClusterPotTest | tests core | unit ljcluster_pot_test LJClusterPotTest.cc |
 LJPotThreadsTest | tests core | unit lj_pot_threads_test LJPotThreadsTest.cc timeout=300 |
