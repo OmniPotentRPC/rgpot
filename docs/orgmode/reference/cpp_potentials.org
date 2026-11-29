@@ -2356,11 +2356,11 @@ Sixteen iron atoms in a 20 Angstrom cube give -43.959774 eV within a relative
 *** =rgpot::fortranpots::LenoskyPot=
 
 - Inputs :: none.
-- Units :: energy in eV, forces in eV/Angstrom.
+- Units :: energy in eV, forces in eV/Angstrom, stress in eV/Angstrom^3.
 - Outputs :: the Lenosky silicon potential from eOn, with a cutoff of 4.5
   Angstrom.
   Atomic numbers are not read.
-  The force call does not write a stress.
+  =forceImpl= writes the Cauchy stress; the batch call does not.
 - Errors :: =std::runtime_error= when the neighbour table reports a failure.
 
 The potential is Lenosky and coauthors, Modelling and Simulation in Materials

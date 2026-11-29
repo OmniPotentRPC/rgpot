@@ -772,7 +772,9 @@ rgpot.LenoskyPot()
   The kernel ignores =atom_types= and treats every atom as silicon.
 - Units :: energy eV, lengths Angstrom.
 - Outputs :: the Fortran Lenosky silicon kernel.
-  No stress.
+  =caps()["stress"]= is true.
+  =evaluate= returns the stress.
+  =evaluate_batch= does not.
 - Errors :: =RuntimeError= =Lenosky potential failed (status K): ...=, for
   example for a zero-volume box.
 

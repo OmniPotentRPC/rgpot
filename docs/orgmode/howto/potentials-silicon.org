@@ -41,7 +41,7 @@ print it:
 | =SWSi1985=  | =StillingerWeberSi= | -4.334478 | yes    |
 | =SWSi=      | =SWPot=             | -4.629989 | yes    |
 | =EDIP=      | =EDIPPot=           | -4.649953 | no     |
-| =LenoskySi= | =LenoskyPot=        | -4.612422 | no     |
+| =LenoskySi= | =LenoskyPot=        | -4.612422 | yes    |
 | =TersoffSi= | =TersoffSiC=        | -4.629593 | yes    |
 
 ** =SWSi= Stillinger-Weber silicon with eOn's epsilon
@@ -518,7 +518,9 @@ embedding energy of a local density that sums two-body and three-body pieces.
 All five functions are cubic splines fitted by force matching.
 The paper reports phonons, elastic constants, point defects, dislocation core
 reconstructions and interstitial clusters.
-The class does not write a stress.
+The class writes the Cauchy stress from the folded bond vectors of its
+neighbour table.
+=forceBatch= skips the virial.
 
 - C++: =rgpot::fortranpots::LenoskyPot= in
   =CppCore/rgpot/fortran/FortranPots.hpp=, built with
@@ -542,7 +544,8 @@ For each atom =i=:
 - The neighbour cutoff is =lenosky_params_t%cutoff=, 4.5 Angstrom.
   =rho= and =f= end at 3.5 Angstrom with a last knot value of 0.0, and =phi=
   ends at 4.5 Angstrom with a last knot value of 0.0.
-- The force call does not write a stress and leaves =has_stress= as set.
+- The force call writes the Cauchy stress in eV/Angstrom^3.
+  =forceBatch= skips the virial.
 
 *** Parameters
 
@@ -638,11 +641,11 @@ int main() {
 #+attr_rgpot: output printed by the block above
 #+begin_example
 diamond, a = 5.431: -4.612422 eV/atom, forces vanish: yes
-has_stress 0
+has_stress 1, pressure -0.0276 GPa
 atom 0 moved 0.1 A: Fx -1.363769, -dE/dx -1.363769 eV/A
 #+end_example
 
-=has_stress= stays 0.
+=has_stress= is 1, and the pressure at 5.431 Angstrom is -0.0276 GPa.
 The analytic force, which comes from a three-pass gather over the density
 derivatives, matches the central difference of the energy.
 
@@ -659,6 +662,9 @@ derivatives, matches the central difference of the energy.
   The functional form and the fitted splines.
   The abstract describes the MEAM form with five cubic splines fitted to a large
   database by force matching.
+- Thompson, Plimpton and Mattson, J. Chem.
+  Phys. 131, 154107 (2009), doi:10.1063/1.3245303.
+  The many-body virial behind the stress.
 
 ** =TersoffSi= Tersoff silicon, with the 1989 silicon-carbon kernel
 
