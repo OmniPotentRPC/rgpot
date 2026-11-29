@@ -1416,8 +1416,8 @@ evaluate(positions, atom_types, box, compute_stress=False)
   =stress= is a =(3, 3)= float64 array when the kernel published one, and
   =None= otherwise.
   =compute_stress= true requests it.
-  =EAMTablePot= also publishes when its constructor =stress= flag is true,
-  with =compute_stress= left false.
+  =EAMTablePot= and =MEAMPot= also publish when their constructor =stress=
+  flag is true, with =compute_stress= left false.
   =caps()["stress"]= says whether the kernel can.
   A force-only call returns the same energy and forces.
   =energies= is always =None=.
