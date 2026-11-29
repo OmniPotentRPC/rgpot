@@ -440,7 +440,7 @@ std::unique_ptr<PotentialBase> makePotential(const ::PotentialConfig::Reader &cf
     return std::make_unique<QMCPot>(rgpot::rpc::qmcConfigFrom(cfg.getQmcpack()));
 #else
     throw std::invalid_argument(
-        "makePotential: the qmcpack arm runs QMCPACK through fork and exec, "
+        "makePotential: the qmcpack arm opens the POSIX qmcpackc engine, "
         "which this host does not have");
 #endif
   case ::PotentialConfig::PLUGIN: {

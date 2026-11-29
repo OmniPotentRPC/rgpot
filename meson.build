@@ -117,13 +117,6 @@ if has_orca
     _args += ['-DRGPOT_HAS_ORCA=TRUE']
 endif
 
-# QMCPot runs a QMCPACK command as a child process, so it is built wherever
-# fork and exec exist. The command is given at run time.
-has_qmc = host_system != 'windows'
-if has_qmc
-    _args += ['-DRGPOT_HAS_QMC=TRUE']
-endif
-
 potlibc_dep = dependency('potlibc', required: get_option('with_cbe'))
 has_cbe = potlibc_dep.found()
 if has_cbe
@@ -131,6 +124,18 @@ if has_cbe
 endif
 
 rpc_enabled = get_option('with_rpc') or get_option('with_rpc_client_only')
+
+# QMCPot hands QmcpackParams to the split qmcpackc engine as Cap'n Proto
+# messages, so it comes with the RPC stack of the full library. The engine
+# is a POSIX library and is opened at run time.
+has_qmc = (
+    host_system != 'windows'
+    and get_option('with_rpc')
+    and not get_option('with_rpc_client_only')
+)
+if has_qmc
+    _args += ['-DRGPOT_HAS_QMC=TRUE']
+endif
 mdi_enabled = get_option('with_mdi')
 
 if mdi_enabled and not get_option('with_rust_core')

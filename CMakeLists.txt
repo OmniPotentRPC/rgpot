@@ -371,10 +371,9 @@ if(NOT RGPOT_RPC_CLIENT_ONLY)
          CppCore/rgpot/ORCAPot/ORCAPot.cc)
   endif()
 
-  # QMCPot runs a QMCPACK command through fork and exec.
-  if(NOT WIN32)
-    list(APPEND RGPOT_SOURCES CppCore/rgpot/QMCPot/QMCFiles.cc
-         CppCore/rgpot/QMCPot/QMCPot.cc)
+  # QMCPot opens the split qmcpackc engine and speaks Cap'n Proto to it.
+  if(RGPOT_WITH_RPC AND NOT WIN32)
+    list(APPEND RGPOT_SOURCES CppCore/rgpot/QMCPot/QMCPot.cc)
   endif()
 
   if(RGPOT_BUILD_TESTS)
@@ -638,7 +637,7 @@ if(NOT RGPOT_RPC_CLIENT_ONLY)
     target_compile_definitions(rgpot PUBLIC RGPOT_HAS_ORCA)
   endif()
 
-  if(NOT WIN32)
+  if(RGPOT_WITH_RPC AND NOT WIN32)
     target_compile_definitions(rgpot PUBLIC RGPOT_HAS_QMC)
   endif()
 

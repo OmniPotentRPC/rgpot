@@ -21,7 +21,8 @@ qmcConfigFrom(const ::QmcpackParams::Reader &params) {
   for (const auto argument : params.getCommand()) {
     config.command.emplace_back(argument.cStr());
   }
-  config.deck_template_path = params.getSystemTemplatePath().cStr();
+  config.system_template_path = params.getSystemTemplatePath().cStr();
+  config.section_template_path = params.getSectionTemplatePath().cStr();
   config.method = params.getMethod().cStr();
   config.walkers = params.getWalkers();
   config.time_step = params.getTimeStep();
@@ -31,6 +32,8 @@ qmcConfigFrom(const ::QmcpackParams::Reader &params) {
   config.energy_unit = params.getEnergyUnit().cStr();
   config.work_dir = params.getWorkDir().cStr();
   config.orbital_file_template = params.getOrbitalFileTemplate().cStr();
+  config.blocks_per_section = params.getBlocksPerSection();
+  config.steps_per_block = params.getStepsPerBlock();
   return config;
 }
 
