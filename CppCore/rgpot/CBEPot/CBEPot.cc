@@ -2,6 +2,7 @@
 // Copyright 2023--present rgpot developers
 
 #include "rgpot/CBEPot/CBEPot.hpp"
+#include "rgpot/stress.hpp"
 #include "rgpot/units.hpp"
 
 #include <potlibc.h>
@@ -61,6 +62,7 @@ void CBEPot::forceImpl(const ForceInput &in, ForceOut *out) const {
   out->energy = energy * units::HARTREE_TO_EV;
   for (std::size_t i = 0; i < force.size(); ++i)
     out->F[i] = toForce(force[i]);
+  clearStress(out);
 }
 
 void CBEPot::forceBatchImpl(const ForceBatch &batch) const {
@@ -82,6 +84,7 @@ void CBEPot::forceBatchImpl(const ForceBatch &batch) const {
     batch.out[s].energy = energy[s] * units::HARTREE_TO_EV;
     for (std::size_t i = 0; i < kCoordinates; ++i)
       batch.out[s].F[i] = toForce(force[s * kCoordinates + i]);
+    clearStress(&batch.out[s]);
   }
 }
 
