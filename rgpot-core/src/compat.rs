@@ -190,6 +190,41 @@ pub fn check_capabilities(caps: Reader<'_>, want: &Expectation) -> Result<(), St
     Ok(())
 }
 
+/// An energy and its statistical error, as a `PotentialResult` carries them.
+///
+/// `uncertainty` is one standard error of `energy` in the unit of `energy`,
+/// and `samples` the effective independent samples behind it. A result
+/// written by a server that predates these fields decodes to zero
+/// uncertainty, zero samples and valid forces.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct EnergyEstimate {
+    pub energy: f64,
+    /// One standard error of `energy`; zero when the energy is not sampled.
+    pub uncertainty: f64,
+    /// Effective independent samples; zero when the energy is not sampled.
+    pub samples: u64,
+    /// False when the backend returned no forces and `forces` is empty.
+    pub forces_valid: bool,
+}
+
+impl EnergyEstimate {
+    /// Read the energy fields of `result`.
+    pub fn from_result(result: crate::Potentials_capnp::potential_result::Reader<'_>) -> Self {
+        Self {
+            energy: result.get_energy(),
+            uncertainty: result.get_energy_uncertainty(),
+            samples: result.get_energy_samples(),
+            forces_valid: result.get_forces_valid(),
+        }
+    }
+}
+
+/// Whether a backend declares its energy a statistical estimate. A
+/// `Capabilities` message that predates the field reads as false.
+pub fn energy_is_stochastic(caps: Reader<'_>) -> bool {
+    caps.get_energy_stochastic()
+}
+
 /// Decode a flat `Capabilities` message held as aligned words and check it.
 pub fn check_capabilities_words(words: &[u64], want: &Expectation) -> Result<(), String> {
     let bytes = unsafe { std::slice::from_raw_parts(words.as_ptr().cast::<u8>(), words.len() * 8) };
