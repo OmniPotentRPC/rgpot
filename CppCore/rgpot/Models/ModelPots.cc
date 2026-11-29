@@ -196,10 +196,12 @@ std::array<Curve, 3> curves(LepsSystem system) {
 // singlet and the triplet by opposite overlap weights. radial() does
 // not: the singlet stays De (t^2 - 2 t) and only the triplet is
 // multiplied by (1 - S) / (1 + S). The shared divisor is not that
-// weight. With the shared divisor an isolated diatom sits at -D/(1+S),
-// not -D. For the AB constants D = 4.746
-// and S = 0.05 that value is -4.52 eV. The historical constants are the
-// Model I set chosen in that appendix, stored here in eV and Angstrom.
+// weight. With the shared divisor an isolated diatom sits at -D/(1+S)
+// when D is positive and at 1.5 D/(1+S) when D is negative, not at -D.
+// For the AB constants D = 4.746 and S = 0.05 the positive value is
+// -4.52 eV. D = -4.746 on that bond sits at -6.78 eV. The historical
+// constants are the Model I set chosen in that appendix, stored here
+// in eV and Angstrom.
 // Polanyi and Wong, J. Chem. Phys. 51, 1439-1450 (1969),
 // doi:10.1063/1.1672194, are cited there only for the LEPS form.
 // Henkelman, Johannesson and Jonsson, Methods for finding saddle points

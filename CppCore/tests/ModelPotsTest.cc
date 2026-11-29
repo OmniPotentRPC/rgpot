@@ -885,6 +885,7 @@ TEST_CASE("collinear LEPS C API reports status and errno") {
   REQUIRE(-forces[6] == gradient[1]);
 
   rgpot_leps_collinear_config config{};
+  errno = 0;
   rgpot_leps_collinear_config_historical(&config);
   REQUIRE(errno == 0);
   REQUIRE(config.ab.d == 4.746);
@@ -934,6 +935,7 @@ TEST_CASE("collinear LEPS C API reports status and errno") {
   REQUIRE(rgpot_builtin_leps_collinear_eval(nullptr, 1.0, 1.0, &energy,
                                             gradient) == 1);
   REQUIRE(errno == EINVAL);
+  errno = 0;
   rgpot_leps_collinear_config_historical(nullptr);
   REQUIRE(errno == EINVAL);
 
@@ -960,4 +962,51 @@ TEST_CASE("collinear LEPS C API reports status and errno") {
   rgpot_builtin_model_free(muller);
   rgpot_builtin_model_free(fromConfig);
   rgpot_builtin_model_free(model);
+}
+
+TEST_CASE("collinear LEPS C API leaves errno clear at a large separation") {
+  errno = 0;
+  rgpot_builtin_model *model = rgpot_builtin_leps_collinear_new(nullptr);
+  REQUIRE(model != nullptr);
+  double energy = 0.0;
+  double gradient[2] = {};
+  REQUIRE(rgpot_builtin_leps_collinear_eval(model, 200.0, 0.742, &energy,
+                                            gradient) == 0);
+  REQUIRE(errno == 0);
+  const auto historical =
+      rgpot::LepsPot(rgpot::LepsCollinearPreset::Historical)
+          .evaluateCollinear(200.0, 0.742);
+  REQUIRE(energy == historical.energy);
+  REQUIRE(gradient[0] == historical.dEdrAB);
+  REQUIRE(gradient[1] == historical.dEdrBC);
+
+  rgpot_builtin_model *hh2 = rgpot_builtin_model_new(RGPOT_BUILTIN_LEPS_HH2);
+  REQUIRE(hh2 != nullptr);
+  errno = 0;
+  REQUIRE(rgpot_builtin_leps_collinear_eval(hh2, 400.0, 0.742, &energy,
+                                            gradient) == 0);
+  REQUIRE(errno == 0);
+  const auto hh2Row =
+      rgpot::LepsPot(rgpot::LepsSystem::HH2).evaluateCollinear(400.0, 0.742);
+  REQUIRE(energy == hh2Row.energy);
+  REQUIRE(gradient[0] == hh2Row.dEdrAB);
+  REQUIRE(gradient[1] == hh2Row.dEdrBC);
+
+  rgpot_builtin_model_free(hh2);
+  rgpot_builtin_model_free(model);
+}
+
+TEST_CASE("a negative collinear well depth uses the other isolated diatom") {
+  auto params = rgpot::LepsCollinearParams::preset(
+      rgpot::LepsCollinearPreset::Historical);
+  const double denom = 1.0 + params.ab.s;
+  const rgpot::LepsPot positive(params);
+  const auto pos = positive.evaluateCollinear(0.742, 200.0);
+  close(pos.energy, -params.ab.d / denom, std::abs(params.ab.d));
+
+  params.ab.d = -4.746;
+  const rgpot::LepsPot negative(params);
+  const auto neg = negative.evaluateCollinear(0.742, 200.0);
+  close(neg.energy, 1.5 * params.ab.d / denom, std::abs(params.ab.d));
+  close(neg.energy, -6.78, 1.0);
 }

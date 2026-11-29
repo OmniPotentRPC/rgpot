@@ -1512,8 +1512,9 @@ int rgpot_builtin_leps_collinear_eval(
 - Units :: distances in Angstrom, energy in eV, gradient in eV/Angstrom.
   =r_AC= is =r_ab + r_bc=. =gradient[0]= is dE/dr_AB and =gradient[1]= is
   dE/dr_BC.
-- Outputs :: 0, with the energy and the two bond derivatives of the collinear
-  geometry.
+- Outputs :: 0 and errno 0, with the energy and the two bond derivatives of
+  the collinear geometry. A large finite separation underflows the
+  exponential and still leaves errno at 0.
 - Errors :: 1 when =model= is NULL, is not a LEPS surface, an output pointer is
   NULL, a distance is not finite or not positive, or the exchange radicand
   vanishes. The call returns 1 and =errno= is =EINVAL=.
