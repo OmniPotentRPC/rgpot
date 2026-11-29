@@ -329,6 +329,36 @@ TEST_CASE("LammpsPot lammpc reports no stress when the engine declares none",
   require_dimer_forces(forces.data());
 }
 
+TEST_CASE("LammpsPot lammpc refuses a stress request before it writes",
+          "[external][lammpc]") {
+  const auto config = lammps_config();
+  rgpot::LammpsPot pot(config.data(), config.size(),
+                       env_path("RGPOT_LAMMPC_NOSTRESS_ENGINE"));
+  Dimer d;
+  std::array<double, 6> forces{1, 2, 3, 4, 5, 6};
+  rgpot::ForceOut out{};
+  out.F = forces.data();
+  out.energy = 11.0;
+  out.variance = 12.0;
+  out.has_stress = 7;
+  for (int i = 0; i < 9; ++i) {
+    out.stress[i] = static_cast<double>(i + 1);
+  }
+  rgpot::ForceInput in{.nAtoms = 2,
+                       .pos = d.pos.data(),
+                       .atmnrs = d.atmnrs.data(),
+                       .box = d.box.data(),
+                       .compute_stress = true};
+  REQUIRE_THROWS_WITH(pot.forceImpl(in, &out), "lammpc does not provide stress");
+  REQUIRE(out.energy == 11.0);
+  REQUIRE(out.variance == 12.0);
+  REQUIRE(out.has_stress == 7);
+  for (int i = 0; i < 9; ++i) {
+    REQUIRE(out.stress[i] == static_cast<double>(i + 1));
+  }
+  REQUIRE(forces == std::array<double, 6>{1, 2, 3, 4, 5, 6});
+}
+
 TEST_CASE("LammpsPot lammpc refuses an engine with an incompatible ABI",
           "[external][lammpc][compat]") {
   REQUIRE(!fake_engine_path().empty());

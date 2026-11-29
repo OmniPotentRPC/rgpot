@@ -10,6 +10,8 @@ object reports more than one rank.
 from __future__ import annotations
 
 import importlib
+import inspect
+import re
 from typing import Any, Callable, Mapping, Sequence, cast
 
 import numpy as np
@@ -34,6 +36,29 @@ UNIT_STYLES: dict[str, tuple[float, float]] = {
         unit_conversion_factor("eV", "hartree"),
     ),
 }
+
+
+def _accepts_compute_stress(callable_obj: Any) -> bool:
+    """True when evaluate takes compute_stress, as the ASE calculator checks."""
+    nb_sig = getattr(callable_obj, "__nb_signature__", None)
+    if nb_sig is not None:
+        return any(
+            isinstance(entry, tuple)
+            and entry
+            and re.search(r"\bcompute_stress\b", entry[0]) is not None
+            for entry in nb_sig
+        )
+    try:
+        signature = inspect.signature(callable_obj)
+    except (TypeError, ValueError):
+        return False
+    parameter = signature.parameters.get("compute_stress")
+    if parameter is None:
+        return False
+    return parameter.kind in (
+        inspect.Parameter.POSITIONAL_OR_KEYWORD,
+        inspect.Parameter.KEYWORD_ONLY,
+    )
 
 
 def unit_factors(style: str) -> tuple[float, float]:
@@ -288,7 +313,7 @@ class FixExternal:
                 Callable[..., Mapping[str, Any]],
                 evaluate,
             )
-            if want_stress:
+            if want_stress and _accepts_compute_stress(eval_fn):
                 result = eval_fn(positions, numbers, rows, compute_stress=True)
             else:
                 result = eval_fn(positions, numbers, rows)
