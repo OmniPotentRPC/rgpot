@@ -76,8 +76,8 @@ int main() {
   const rgpot::ForceInput in{2, pos, z, box};
   built.eval(in, &host);
   pot.forceImpl(in, &direct);
-  if (!same(host.energy, direct.energy) || host.has_stress != direct.has_stress ||
-      host.has_stress != 1) {
+  if (!same(host.energy, direct.energy) ||
+      host.has_stress != direct.has_stress || host.has_stress != 1) {
     return fail("host energy does not match the class");
   }
   for (int i = 0; i < 6; ++i) {
@@ -100,7 +100,8 @@ int main() {
       {"elements", "Ni"},
       {"stress", "0"},
   };
-  const rgpot::spec::Built built_off = rgpot::spec::build("MEAM", no_stress, 0.0);
+  const rgpot::spec::Built built_off =
+      rgpot::spec::build("MEAM", no_stress, 0.0);
   if (!built_off.pot) {
     return fail(built_off.error);
   }
@@ -120,6 +121,55 @@ int main() {
       return fail("stress 0 forces do not match the class");
     }
   }
+  if (!built_off.pot->caps().stress) {
+    return fail("stress 0 cleared the advertisement");
+  }
+  if (!built.pot->caps().stress) {
+    return fail("the default name does not advertise stress");
+  }
+  double stained_f[6] = {};
+  rgpot::ForceOut stained{};
+  stained.F = stained_f;
+  stained.has_stress = 7;
+  for (int i = 0; i < 9; ++i) {
+    stained.stress[i] = 3.0;
+  }
+  built_off.eval(in, &stained);
+  if (stained.has_stress != 0) {
+    return fail("stress 0 left has_stress set");
+  }
+  for (int i = 0; i < 9; ++i) {
+    if (stained.stress[i] != 0.0) {
+      return fail("stress 0 left a stress component");
+    }
+  }
+  rgpot::ForceInput asked = in;
+  asked.compute_stress = true;
+  double asked_f[6] = {};
+  rgpot::ForceOut published{};
+  published.F = asked_f;
+  off.forceImpl(asked, &published);
+  if (published.has_stress != 1) {
+    return fail("compute_stress did not publish when the flag is off");
+  }
+  for (int i = 0; i < 9; ++i) {
+    if (!same(published.stress[i], direct.stress[i])) {
+      return fail("compute_stress tensor does not match the flag-on call");
+    }
+  }
+  double host_asked_f[6] = {};
+  rgpot::ForceOut host_published{};
+  host_published.F = host_asked_f;
+  asked.compute_stress = built_off.pot->caps().stress;
+  built_off.eval(asked, &host_published);
+  if (host_published.has_stress != 1) {
+    return fail("the name host did not publish a compute_stress request");
+  }
+  for (int i = 0; i < 9; ++i) {
+    if (!same(host_published.stress[i], direct.stress[i])) {
+      return fail("the name host tensor does not match the flag-on call");
+    }
+  }
 
   const rgpot::spec::Options fractional_periodic = {
       {"library", kLibrary},
@@ -127,9 +177,11 @@ int main() {
       {"elements", "Ni"},
       {"periodic", "1.5"},
   };
-  const rgpot::spec::Built periodic = rgpot::spec::build("MEAM", fractional_periodic, 0.0);
+  const rgpot::spec::Built periodic =
+      rgpot::spec::build("MEAM", fractional_periodic, 0.0);
   if (periodic.pot || periodic.error != "MEAM: periodic must be an integer") {
-    return fail(periodic.pot ? std::string("periodic 1.5 was accepted") : periodic.error);
+    return fail(periodic.pot ? std::string("periodic 1.5 was accepted")
+                             : periodic.error);
   }
   const rgpot::spec::Options fractional_stress = {
       {"library", kLibrary},
@@ -137,9 +189,11 @@ int main() {
       {"elements", "Ni"},
       {"stress", "1.5"},
   };
-  const rgpot::spec::Built stress = rgpot::spec::build("MEAM", fractional_stress, 0.0);
+  const rgpot::spec::Built stress =
+      rgpot::spec::build("MEAM", fractional_stress, 0.0);
   if (stress.pot || stress.error != "MEAM: stress must be an integer") {
-    return fail(stress.pot ? std::string("stress 1.5 was accepted") : stress.error);
+    return fail(stress.pot ? std::string("stress 1.5 was accepted")
+                           : stress.error);
   }
   const rgpot::spec::Options unknown = {
       {"library", kLibrary},
@@ -147,7 +201,8 @@ int main() {
   };
   const rgpot::spec::Built nope = rgpot::spec::build("MEAM", unknown, 0.0);
   if (nope.pot || nope.error != "MEAM takes no option nope") {
-    return fail(nope.pot ? std::string("an unknown option was accepted") : nope.error);
+    return fail(nope.pot ? std::string("an unknown option was accepted")
+                         : nope.error);
   }
 
   double sentinel_f[6] = {7, 7, 7, 7, 7, 7};
@@ -165,7 +220,8 @@ int main() {
     built.eval(bad_cell, &kept);
   } catch (const std::invalid_argument &err) {
     threw = true;
-    if (std::string(err.what()).find("periodic cell is singular") == std::string::npos) {
+    if (std::string(err.what()).find("periodic cell is singular") ==
+        std::string::npos) {
       return fail(err.what());
     }
   }

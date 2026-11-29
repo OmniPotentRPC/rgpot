@@ -277,6 +277,16 @@ STRESS_CASES = [
         marks=needs_dftd4,
         id="d4",
     ),
+    ("emt", copper, {}, True, False),
+    pytest.param(
+        "d3",
+        cluster,
+        {},
+        True,
+        False,
+        marks=needs_dftd3,
+        id="d3",
+    ),
 ]
 
 FORTRAN_STRESS = [
@@ -286,7 +296,6 @@ FORTRAN_STRESS = [
 ]
 
 NO_STRESS = [
-    ("emt", copper, {}, False),
     ("ljcluster", cluster, {"u0": 0.0104, "psi": 3.40, "cutoff": 8.5}, True),
     (
         "mullerbrown",
@@ -299,7 +308,6 @@ NO_STRESS = [
         {},
         False,
     ),
-    pytest.param("d3", cluster, {}, False, marks=needs_dftd3, id="d3"),
     pytest.param(
         "expr",
         argon,
@@ -373,11 +381,21 @@ def test_fortran_stress_matches_symmetric_strain(
 def test_eam_table_stress_flag_and_energies() -> None:
     plain = copper()
     plain.calc = RgpotCalculator("eam_table", file=str(CU_FUNCFL), format="funcfl")
-    assert plain.calc._caps.get("stress") is False
-    assert "stress" not in plain.calc.implemented_properties
-    with pytest.raises(PropertyNotImplementedError):
-        plain.get_stress()
+    assert plain.calc._caps.get("stress") is True
+    assert "stress" in plain.calc.implemented_properties
+    assert "stresses" in plain.calc.implemented_properties
+    _assert_stress_matches_fd(plain)
     _assert_energies(plain, True)
+    np.testing.assert_allclose(
+        plain.get_stresses().sum(axis=0),
+        plain.get_stress(),
+        rtol=0.0,
+        atol=ENERGY_SUM_ATOL,
+    )
+    force_only = plain.calc.potential.evaluate(
+        plain.positions, plain.numbers, plain.cell.array
+    )
+    assert force_only["stress"] is None
 
     stressed = copper()
     stressed.calc = RgpotCalculator(
