@@ -58,6 +58,10 @@ TEST_CASE("CPMDPot gradient fallback keeps nine stress components",
   std::array<double, 3> plain_forces{};
   rgpot::ForceOut plain{};
   plain.F = plain_forces.data();
+  plain.has_stress = 7;
+  for (int i = 0; i < 9; ++i) {
+    plain.stress[i] = static_cast<double>(i + 1);
+  }
   const rgpot::ForceInput force_only{
       .nAtoms = 1, .pos = pos, .atmnrs = &atm, .box = box};
   pot.forceImpl(force_only, &plain);

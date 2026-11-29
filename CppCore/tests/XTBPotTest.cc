@@ -127,10 +127,21 @@ TEST_CASE("XTBPot does not advertise stress and refuses a request for it",
   rgpot::ForceOut plain{};
   std::array<double, 9> plain_forces{};
   plain.F = plain_forces.data();
+  plain.has_stress = 7;
+  for (int i = 0; i < 9; ++i) {
+    plain.stress[i] = static_cast<double>(i + 1);
+  }
   pot.forceImpl(in, &plain);
   CHECK(plain.has_stress == 0);
+  for (double component : plain.stress) {
+    CHECK(component == 0.0);
+  }
 
   in.compute_stress = true;
+  out.has_stress = 7;
+  for (int i = 0; i < 9; ++i) {
+    out.stress[i] = static_cast<double>(i + 1);
+  }
   CHECK_THROWS_AS(pot.forceImpl(in, &out), std::invalid_argument);
   CHECK(out.has_stress == 0);
   for (double component : out.stress) {
@@ -281,6 +292,28 @@ TEST_CASE("XTBDlopen matches linked GFN2 water", "[xtb][dlopen][capi]") {
     FAIL("XTBDlopen construct failed: " << ex.what());
   }
   REQUIRE(dl->available());
+
+  std::array<double, 9> flat{};
+  std::array<double, 9> boxflat{};
+  for (size_t i = 0; i < 3; ++i) {
+    for (size_t j = 0; j < 3; ++j) {
+      flat[3 * i + j] = positions(i, j);
+      boxflat[3 * i + j] = box[i][j];
+    }
+  }
+  std::array<double, 9> direct_forces{};
+  rgpot::ForceOut direct{};
+  direct.F = direct_forces.data();
+  direct.has_stress = 7;
+  for (int i = 0; i < 9; ++i) {
+    direct.stress[i] = static_cast<double>(i + 1);
+  }
+  const rgpot::ForceInput direct_in{3, flat.data(), atmtypes.data(), boxflat.data()};
+  dl->forceImpl(direct_in, &direct);
+  CHECK(direct.has_stress == 0);
+  for (double component : direct.stress) {
+    CHECK(component == 0.0);
+  }
 
   auto [e_d, f_d, v_d] = (*dl)(positions, atmtypes, box);
   (void)v_d;
