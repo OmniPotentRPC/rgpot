@@ -677,7 +677,8 @@ The two rows are the functions =sutton_chen_platinum()= and =sutton_chen_gold()=
 in =CppCore/rgpot/SuttonChen/SuttonChenScales.cc=, which set =c=, =n= and =m= to
 the table values and take only =epsilon= and =a= from the row.
 The
-=pair_coeff= and =rgpot-eval= route sets =periodic= and =stress= true (=engines/pot_spec.cpp=).
+=pair_coeff= and =rgpot-eval= route sets =periodic= true and leaves
+=stress= false (=engines/pot_spec.cpp=).
 
 The numbers agree with the literature.
 Table I of Çağın, Dereli, Uludoğan and Tomak (arXiv:cond-mat/9709114) lists, as
