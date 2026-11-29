@@ -1193,7 +1193,7 @@ Voigt order (xx, yy, zz, yz, xz, xy) with the ASE sign, \(\sigma = V^{-1}
 | Property                 | Kernels                                                    |
 |--------------------------|------------------------------------------------------------|
 | `energy`, `free_energy`, `forces` | every kernel                                      |
-| `stress`                 | kernels whose `caps()` report it: LJ, Morse, both Stillinger-Weber classes, TersoffSiC; IPIPot when its driver sends a virial |
+| `stress`                 | kernels whose `caps()` report it: LJ, Morse, both Stillinger-Weber classes, TersoffSiC, LenoskyPot; IPIPot when its driver sends a virial |
 | `energies`               | kernels with `evaluate_per_atom`: LJ, LJ cluster, Morse    |
 | `stresses`               | kernels with both: LJ, Morse                               |
 
@@ -1207,7 +1207,7 @@ Per-atom values are computed only when asked for, so the first
 `get_potential_energies()` after `get_potential_energy()` costs one more kernel
 call.
 
-`numerical_stress=True` adds `stress` for any kernel that writes none, including EAM-Al, EDIP, Lenosky, FeHe, CuH2, WaterH, D3, D4, Expr and the engine factories, from a central difference over six cell strains of `stress_step`
+`numerical_stress=True` adds `stress` for any kernel that writes none, including EAM-Al, EDIP, FeHe, CuH2, WaterH, D3, D4, Expr and the engine factories, from a central difference over six cell strains of `stress_step`
 (default 1e-6).
 That is twelve energy calls a stress.
 `get_hessian` raises `NotImplementedError`: no bound potential has an analytic
@@ -7956,7 +7956,7 @@ print it:
 | `SWSi1985`  | `StillingerWeberSi` | -4.334478 | yes    |
 | `SWSi`      | `SWPot`             | -4.629989 | yes    |
 | `EDIP`      | `EDIPPot`           | -4.649953 | no     |
-| `LenoskySi` | `LenoskyPot`        | -4.612422 | no     |
+| `LenoskySi` | `LenoskyPot`        | -4.612422 | yes    |
 | `TersoffSi` | `TersoffSiC`        | -4.629593 | yes    |
 
 ### `SWSi` Stillinger-Weber silicon with eOn's epsilon
@@ -8427,7 +8427,9 @@ embedding energy of a local density that sums two-body and three-body pieces.
 All five functions are cubic splines fitted by force matching.
 The paper reports phonons, elastic constants, point defects, dislocation core
 reconstructions and interstitial clusters.
-The class does not write a stress.
+The class writes the Cauchy stress from the folded bond vectors of its
+neighbour table.
+`forceBatch` skips the virial.
 
 - C++: `rgpot::fortranpots::LenoskyPot` in
   `CppCore/rgpot/fortran/FortranPots.hpp`, built with
@@ -8451,7 +8453,8 @@ For each atom `i`:
 - The neighbour cutoff is `lenosky_params_t%cutoff`, 4.5 Angstrom.
   `rho` and `f` end at 3.5 Angstrom with a last knot value of 0.0, and `phi`
   ends at 4.5 Angstrom with a last knot value of 0.0.
-- The force call does not write a stress and leaves `has_stress` as set.
+- The force call writes the Cauchy stress in eV/Angstrom^3.
+  `forceBatch` skips the virial.
 
 #### Parameters
 
@@ -8545,11 +8548,11 @@ int main() {
 
 ```
 diamond, a = 5.431: -4.612422 eV/atom, forces vanish: yes
-has_stress 0
+has_stress 1, pressure -0.0276 GPa
 atom 0 moved 0.1 A: Fx -1.363769, -dE/dx -1.363769 eV/A
 ```
 
-`has_stress` stays 0.
+`has_stress` is 1, and the pressure at 5.431 Angstrom is -0.0276 GPa.
 The analytic force, which comes from a three-pass gather over the density
 derivatives, matches the central difference of the energy.
 
@@ -8566,6 +8569,9 @@ derivatives, matches the central difference of the energy.
   The functional form and the fitted splines.
   The abstract describes the MEAM form with five cubic splines fitted to a large
   database by force matching.
+- Thompson, Plimpton and Mattson, J. Chem.
+  Phys. 131, 154107 (2009), doi:10.1063/1.3245303.
+  The many-body virial behind the stress.
 
 ### `TersoffSi` Tersoff silicon, with the 1989 silicon-carbon kernel
 
@@ -16499,7 +16505,9 @@ rgpot.LenoskyPot()
   The kernel ignores `atom_types` and treats every atom as silicon.
 - Units :: energy eV, lengths Angstrom.
 - Outputs :: the Fortran Lenosky silicon kernel.
-  No stress.
+  `caps()["stress"]` is true.
+  `evaluate` returns the stress.
+  `evaluate_batch` does not.
 - Errors :: `RuntimeError` `Lenosky potential failed (status K): ...`, for
   example for a zero-volume box.
 
@@ -21531,11 +21539,11 @@ Sixteen iron atoms in a 20 Angstrom cube give -43.959774 eV within a relative
 #### `rgpot::fortranpots::LenoskyPot`
 
 - Inputs :: none.
-- Units :: energy in eV, forces in eV/Angstrom.
+- Units :: energy in eV, forces in eV/Angstrom, stress in eV/Angstrom^3.
 - Outputs :: the Lenosky silicon potential from eOn, with a cutoff of 4.5
   Angstrom.
   Atomic numbers are not read.
-  The force call does not write a stress.
+  `forceImpl` writes the Cauchy stress; the batch call does not.
 - Errors :: `std::runtime_error` when the neighbour table reports a failure.
 
 The potential is Lenosky and coauthors, Modelling and Simulation in Materials
@@ -38333,6 +38341,11 @@ This org file is a Sphinx/docs entry point only: it includes `CHANGELOG.md` and
 must not diverge as a second source of truth.
 Edit `docs/newsfragments/`, never hand-write `## [X.Y.Z]` sections above the
 towncrier marker.
+
+## Unreleased
+
+`LenoskyPot` writes the Cauchy stress of the periodic Lenosky silicon
+potential, in eV/Angstrom^3.
 
 ---
 
