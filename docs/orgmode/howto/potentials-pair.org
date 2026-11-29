@@ -630,7 +630,9 @@ There is also a C entry point, =rgpot_sutton_chen_energy_forces=.
 Python has no class for it and =potserv= has no type for it.
 =pair_coeff * * SuttonChen=, the PLUMED action and =rgpot-eval SuttonChen= take
 =preset= (=platinum= or =gold=), =epsilon=, =c=, =a=, =n=, =m= and =cutoff=, and
-build it periodic, and the config stress flag stays off so the call asks.
+build it periodic. The host asks for the stress because =caps().stress=
+is true. The config stress flag stays off, so a force-only call skips
+the virial.
 The convention, the stress, the thread rules and the checks are in the
 [[file:../reference/sutton_chen.org][Sutton-Chen reference]] and are not
 repeated here.
