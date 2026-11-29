@@ -371,6 +371,11 @@ if(NOT RGPOT_RPC_CLIENT_ONLY)
          CppCore/rgpot/ORCAPot/ORCAPot.cc)
   endif()
 
+  # QMCPot runs a QMCPACK command through fork and exec.
+  if(NOT WIN32)
+    list(APPEND RGPOT_SOURCES CppCore/rgpot/QMCPot/QMCFiles.cc)
+  endif()
+
   if(RGPOT_BUILD_TESTS)
     enable_testing()
   endif()
@@ -630,6 +635,10 @@ if(NOT RGPOT_RPC_CLIENT_ONLY)
 
   if(RGPOT_WITH_ORCA)
     target_compile_definitions(rgpot PUBLIC RGPOT_HAS_ORCA)
+  endif()
+
+  if(NOT WIN32)
+    target_compile_definitions(rgpot PUBLIC RGPOT_HAS_QMC)
   endif()
 
   if(RGPOT_WITH_RPC)

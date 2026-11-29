@@ -117,6 +117,13 @@ if has_orca
     _args += ['-DRGPOT_HAS_ORCA=TRUE']
 endif
 
+# QMCPot runs a QMCPACK command as a child process, so it is built wherever
+# fork and exec exist. The command is given at run time.
+has_qmc = host_system != 'windows'
+if has_qmc
+    _args += ['-DRGPOT_HAS_QMC=TRUE']
+endif
+
 potlibc_dep = dependency('potlibc', required: get_option('with_cbe'))
 has_cbe = potlibc_dep.found()
 if has_cbe

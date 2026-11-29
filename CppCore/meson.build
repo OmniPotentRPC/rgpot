@@ -46,6 +46,7 @@ _rt_atoms = {
     'orca': has_orca,
     'eigen': has_eigen,
     'xtensor': has_xtensor,
+    'posix': host_system != 'windows',
     'python': find_program('python3', required: false).found(),
     'water': has_water,
     'tblite': has_tblite,
@@ -530,6 +531,11 @@ if not get_option('with_rpc_client_only')
     if has_orca
         subdir('rgpot/ORCAPot')  # 'orca_pot': child-process ORCA frontend
         rgpotentials += [orca_pot]
+    endif
+
+    if has_qmc
+        subdir('rgpot/QMCPot')  # 'qmc_pot': child-process QMCPACK frontend
+        rgpotentials += [qmc_pot]
     endif
 
     subdir('rgpot/EMT')  # 'asap_emt'
@@ -3855,6 +3861,9 @@ if not meson.is_subproject()
         endif
         if has_orca
             _pc_cflags += ['-DRGPOT_HAS_ORCA=TRUE']
+        endif
+        if has_qmc
+            _pc_cflags += ['-DRGPOT_HAS_QMC=TRUE']
         endif
         if has_metatomic
             _pc_cflags += ['-DRGPOT_HAS_METATOMIC_POT=TRUE']
