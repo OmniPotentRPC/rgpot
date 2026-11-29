@@ -99,6 +99,7 @@ AotiPublicationStressTest | tests | custom timeout=600 |
 MolecularFrameTest | tests | custom |
 AotiUnpackTest | tests | custom |
 UnitsTest | tests | unit units_test UnitsTest.cc |
+PairStyleVirialTest | tests | unit pair_style_virial_test PairStyleVirialTest.cc |
 # Sampling runs about a minute on an idle machine, past the default
 # half minute, and longer while other tests share the cores.
 MdProjectedLangevinTest | tests | unit md_projected_langevin_test MdProjectedLangevinTest.cc timeout=240 |
