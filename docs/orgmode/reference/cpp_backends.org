@@ -1037,8 +1037,9 @@ explicit XTBPot(const XTBConfig &config);
   the Hartree/bohr gradient.
   The molecule is created non-periodic in all three directions, so libxtb
   returns a zero virial.
-  =caps().stress= is false, and a force call that requests stress throws
-  =std::invalid_argument= instead of reporting that zero.
+  =caps().stress= is false. A force call clears =has_stress= and the tensor
+  before it runs. A request then throws =std::invalid_argument= instead of
+  reporting that zero, and a later failure leaves both clear.
 - Outputs :: a potential that calls the linked libxtb C API.
 - Errors :: =std::runtime_error= from the constructor when the xtb environment,
   calculator or results cannot be created.

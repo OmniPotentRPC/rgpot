@@ -118,6 +118,10 @@ private:
 };
 } // namespace
 
+void evaluate_direct(PotentialBase &pot, const ForceInput &in, ForceOut *out) {
+  dynamic_cast<PluginPot &>(pot).forceImpl(in, out);
+}
+
 std::unique_ptr<PotentialBase> create_from_plugin(
     const rgpot_plugin_descriptor_t *source, const std::string &config) {
   const auto descriptor = detail::checkedDescriptor(source);
