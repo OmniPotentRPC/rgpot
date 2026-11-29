@@ -25,11 +25,33 @@ fi
 # The header librgpot was compiled against is the one of this commit.
 cmp "$src/$header" "$root/third_party/linkcell/linkcell.h"
 
-# The row grid needs no OpenMP. linkcell otherwise compiles its OpenMP
-# k-nearest region, which on macOS needs libomp, and a runner has none
-# before the pixi environment is set up.
+# linkcell's build script looks for libomp under LIBOMP_PREFIX, the
+# active prefix, Homebrew, and the two usual opt paths. This step runs
+# before that prefix exists. The neighbour loader does not need the
+# OpenMP region, so a Darwin target without libomp builds the rest.
+# The target decides, including a cross build whose host is not Darwin.
+have_libomp() {
+  local prefix
+  local brew_prefix=""
+  if command -v brew >/dev/null 2>&1; then
+    brew_prefix="$(brew --prefix libomp 2>/dev/null || true)"
+  fi
+  for prefix in "${LIBOMP_PREFIX:-}" "${CONDA_PREFIX:-}" "$brew_prefix" \
+      /opt/homebrew/opt/libomp /usr/local/opt/libomp; do
+    if [ -n "$prefix" ] && [ -f "$prefix/include/omp.h" ] &&
+      [ -f "$prefix/lib/libomp.dylib" ]; then
+      return 0
+    fi
+  done
+  return 1
+}
+
 case "${target:-$(uname -s)}" in
-  *darwin* | Darwin) export LINKCELL_OPENMP=0 ;;
+  *darwin* | *Darwin* | *apple*)
+    if ! have_libomp; then
+      export LINKCELL_OPENMP=0
+    fi
+    ;;
 esac
 
 if [ -n "$target" ]; then
