@@ -341,6 +341,7 @@ schema-ordinal-ledger | rpc probe | custom suite=schema | @meson
 # RPC, NWChem and CPMD frontends over fake engines.
 RPCSchemaSync | tests core rpc | custom suite=rpc |
 CapabilitiesWire | tests core rpc | py CppCore/tests/test_capabilities_wire.py @root@ @capnp@ suite=rpc |
+StochasticEnergyWire | tests core rpc | py CppCore/tests/test_stochastic_energy_wire.py @root@ @capnp@ suite=rpc |
 MorseConfigureTest | tests core rpc | unit morse_configure_test MorseConfigureTest.cc |
 CompositeConfigureTest | tests core rpc | unit composite_configure_test CompositeConfigureTest.cc |
 ProfileLoaderTest | tests core rpc | custom suite=abi workdir=. |

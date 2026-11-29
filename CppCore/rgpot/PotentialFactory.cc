@@ -49,6 +49,9 @@
 #ifdef RGPOT_HAS_EXPR
 #include "rgpot/ExprPot/ExprPot.hpp"
 #endif
+#ifdef RGPOT_HAS_QMC
+#include "rgpot/rpc/QmcpackConfigure.hpp"
+#endif
 
 namespace rgpot {
 namespace {
@@ -432,6 +435,14 @@ std::unique_ptr<PotentialBase> makePotential(const ::PotentialConfig::Reader &cf
                      flatMessage(cfg.getUma()), "uma");
   case ::PotentialConfig::ORCA:
     return std::make_unique<ORCACPot>(orcacFrom(cfg.getOrca()));
+  case ::PotentialConfig::QMCPACK:
+#ifdef RGPOT_HAS_QMC
+    return std::make_unique<QMCPot>(rgpot::rpc::qmcConfigFrom(cfg.getQmcpack()));
+#else
+    throw std::invalid_argument(
+        "makePotential: the qmcpack arm runs QMCPACK through fork and exec, "
+        "which this host does not have");
+#endif
   case ::PotentialConfig::PLUGIN: {
     const auto p = cfg.getPlugin();
     const std::string name = p.getPluginName().cStr();

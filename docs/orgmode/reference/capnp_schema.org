@@ -86,6 +86,9 @@ Results returned from a potential energy evaluation.
 | =PotentialResult.perAtomEnergies= | 30 | =List(Float64)= |  | No comment in the schema. |
 | =PotentialResult.perAtomUncertainties= | 31 | =List(Float64)= |  | No comment in the schema. |
 | =PotentialResult.forceEvalCount= | 32 | =UInt64= | =1= | No comment in the schema. |
+| =PotentialResult.energyUncertainty= | 33 | =Float64= | =0= | One standard error of energy, in the unit of energy; 0 for a deterministic backend. |
+| =PotentialResult.energySamples= | 34 | =UInt64= | =0= | Effective independent samples behind energyUncertainty; 0 when the energy is not sampled. |
+| =PotentialResult.forcesValid= | 35 | =Bool= | =true= | False when the backend returns no forces; forces is then empty. |
 
 *** struct Capabilities
 
@@ -115,6 +118,7 @@ Backends fill it from their compiled feature inventory, so a stub build reports 
 | =Capabilities.bridgeFeatures= | 17 | =UInt64= |  | eindir bridge feature bitset. |
 | =Capabilities.buildVersion= | 18 | =Text= |  | Version of the build that produced this message; empty when unknown. |
 | =Capabilities.buildRevision= | 19 | =Text= |  | Source revision of that build (e.g. a git commit); empty when unknown. |
+| =Capabilities.energyStochastic= | 20 | =Bool= | =false= | Protocol minor 5: energy is a statistical estimate and every result carries energyUncertainty. |
 
 *** enum Capabilities.Operation
 
@@ -276,6 +280,7 @@ Add new arms as new potentials gain runtime knobs (e.g. metatomic @2 :MetatomicP
 | =PotentialConfig.external= | 29 | =arm ExternalPotParams= |  | Selects this arm of the union, which carries a =ExternalPotParams=. |
 | =PotentialConfig.plugin= | 30 | =arm PluginPotentialParams= |  | Selects this arm of the union, which carries a =PluginPotentialParams=. |
 | =PotentialConfig.orca= | 31 | =arm ORCAParams= |  | orcac engine shim (ORCA through a child process) |
+| =PotentialConfig.qmcpack= | 32 | =arm QmcpackParams= |  | QMCPot (QMCPACK through a child process, energy with an error bar) |
 | =PotentialConfig.common= | 3 | =CommonMethodSpec= |  | Normalized overlay applied BEFORE the native arm; native settings win. |
 | =PotentialConfig.commonPatch= | 22 | =CommonMethodPatch= |  | No comment in the schema. |
 | =PotentialConfig.neighborList= | 23 | =Common.NeighborListConfig= |  | No comment in the schema. |
@@ -3049,6 +3054,31 @@ Keywords that start with =!= or =%=, or span several lines, are copied verbatim 
 | =ORCAParams.scratchDir= | 9 | =Text= |  | Parent of the per-instance working directory; empty uses the temporary directory. |
 | =ORCAParams.keepFiles= | 10 | =Bool= | =false= | Keep the working directory after the instance ends. |
 | =ORCAParams.timeoutS= | 11 | =Float64= | =3600.0= | Seconds for one orca run; 0 waits without a limit. |
+
+*** struct QmcpackParams
+
+QMCPACK backend arm (QMCPACK through a child process, energy only).
+The server writes a deck from the file deckTemplatePath names, runs command in a run directory of its own and reads the scalar.dat of the last series QMCPACK writes.
+The reply carries PotentialResult.energy, energyUncertainty and energySamples with forcesValid = false: no forces are returned. command is an argument vector, not a shell line.
+In each argument @RGPOT_INPUT@ is replaced by the deck file name and @RGPOT_WORKDIR@ by the run directory, which is also the working directory of the process.
+The deck template must contain @RGPOT_POSITIONS@ (one row of three coordinates per atom, in bohr, in the order of ForceInput.pos).
+The other tokens are optional: @RGPOT_IONIDS@ (element symbols in that order), @RGPOT_NATOMS@, @RGPOT_LATTICE@ (three rows, bohr), @RGPOT_METHOD@, @RGPOT_WALKERS@, @RGPOT_TIMESTEP@, @RGPOT_BLOCKS@, @RGPOT_TARGET_UNCERTAINTY@, @RGPOT_ORBITAL_KEY@ and @RGPOT_ORBITAL_FILE@.
+The orbitals of a geometry are the caller's: ForceInput.orbitalKey selects a prepared orbital file through orbitalFileTemplate, in which @RGPOT_ORBITAL_KEY@ is replaced by the key.
+The server never generates orbitals.
+
+| Member | Ordinal | Type | Default | Description |
+|-
+| =QmcpackParams.command= | 0 | =List(Text)= |  | Argument vector with @RGPOT_INPUT@ and @RGPOT_WORKDIR@. Required. |
+| =QmcpackParams.deckTemplatePath= | 1 | =Text= |  | File holding the deck template. Required. |
+| =QmcpackParams.method= | 2 | =Text= | ="dmc"= | vmc or dmc; fills @RGPOT_METHOD@. |
+| =QmcpackParams.walkers= | 3 | =UInt32= | =0= | Fills @RGPOT_WALKERS@; 0 leaves the count to the deck. |
+| =QmcpackParams.timeStep= | 4 | =Float64= | =0= | Fills @RGPOT_TIMESTEP@, in QMCPACK's unit (1/hartree); 0 leaves it to the deck. |
+| =QmcpackParams.targetEnergyUncertainty= | 5 | =Float64= | =0= | Standard error asked for, in energyUnit; fills @RGPOT_TARGET_UNCERTAINTY@. 0 sets no target. |
+| =QmcpackParams.maxBlocks= | 6 | =UInt32= | =0= | Fills @RGPOT_BLOCKS@, the length of the run; 0 leaves it to the deck. |
+| =QmcpackParams.equilibrationBlocks= | 7 | =UInt32= | =0= | Leading blocks discarded before the estimate; 0 chooses the count from the series. |
+| =QmcpackParams.energyUnit= | 8 | =Text= | ="hartree"= | Unit of LocalEnergy in the scalar.dat; QMCPACK reports hartree. |
+| =QmcpackParams.workDir= | 9 | =Text= | =""= | Parent of the run directory; empty uses the temporary directory. |
+| =QmcpackParams.orbitalFileTemplate= | 10 | =Text= | =""= | Path with @RGPOT_ORBITAL_KEY@; fills @RGPOT_ORBITAL_FILE@ from ForceInput.orbitalKey. |
 
 *** struct MOPACParams
 
