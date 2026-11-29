@@ -864,6 +864,7 @@ if(RGPOT_IS_TOP_LEVEL)
       PATTERN "ExternalPot/detail" EXCLUDE
       PATTERN "Morse/detail" EXCLUDE
       PATTERN "SuttonChen/detail" EXCLUDE
+      PATTERN "nlist/detail" EXCLUDE
       PATTERN "*.hpp"
       PATTERN "*.h")
   endif()

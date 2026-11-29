@@ -319,7 +319,7 @@ def _caps(potential: Any) -> dict[str, Any]:
     if isinstance(result, dict):
         return dict(result)
     # IPIPot publishes the stress of its last socket exchange through a
-    # separate method. Other call-only bindings have no stress surface.
+    # separate method. A binding with neither caps() nor stress() has none.
     return {"stress": callable(getattr(potential, "stress", None))}
 
 
@@ -424,12 +424,17 @@ def _kernel_box(
     return _mixed_box(positions, cell, flags, cutoff)
 
 
+# A minimum-image tile above this many images is not allocated.
+_MAX_TILE_COPIES = 1048576
+
+
 def _replicas(box: np.ndarray, flags: np.ndarray, cutoff: float) -> tuple[int, int, int]:
     """Copies along each periodic axis so every width exceeds twice the cutoff.
 
     A minimum-image kernel sees every neighbour within the cutoff exactly
     once when the perpendicular width of the cell along each axis is more
-    than twice the cutoff.
+    than twice the cutoff. A tile larger than ``_MAX_TILE_COPIES`` raises
+    ``ValueError`` instead of allocating it.
     """
     if cutoff <= 0.0 or not bool(flags.any()):
         return (1, 1, 1)
@@ -443,7 +448,15 @@ def _replicas(box: np.ndarray, flags: np.ndarray, cutoff: float) -> tuple[int, i
         j, k = (i + 1) % 3, (i + 2) % 3
         width = volume / float(np.linalg.norm(np.cross(box[j], box[k])))
         if width <= 2.0 * cutoff:
-            reps[i] = int(np.floor(2.0 * cutoff / width)) + 1
+            span = 2.0 * cutoff / width
+            if not np.isfinite(span):
+                raise ValueError(
+                    "periodic cell is too small to tile for this cutoff"
+                )
+            reps[i] = int(np.floor(span)) + 1
+    copies = reps[0] * reps[1] * reps[2]
+    if copies > _MAX_TILE_COPIES:
+        raise ValueError("periodic cell is too small to tile for this cutoff")
     return (reps[0], reps[1], reps[2])
 
 

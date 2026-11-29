@@ -22,6 +22,10 @@ on:
       - "CppCore/rgpot/PotentialCache.hpp"
       - "CppCore/rgpot/PotentialCache.cc"
       - "CppCore/rgpot/BatchEvaluator.hpp"
+      - "CppCore/rgpot/ExternalPot/**"
+      - "CppCore/rgpot/nlist/Neighbours.cc"
+      - "CppCore/rgpot/nlist/Neighbours.hpp"
+      - "CppCore/rgpot/nlist/detail/OrthorhombicCell.hpp"
       - "bind/**"
       - "ci/python-template/**"
   pull_request:
@@ -40,6 +44,10 @@ on:
       - "CppCore/rgpot/PotentialCache.hpp"
       - "CppCore/rgpot/PotentialCache.cc"
       - "CppCore/rgpot/BatchEvaluator.hpp"
+      - "CppCore/rgpot/ExternalPot/**"
+      - "CppCore/rgpot/nlist/Neighbours.cc"
+      - "CppCore/rgpot/nlist/Neighbours.hpp"
+      - "CppCore/rgpot/nlist/detail/OrthorhombicCell.hpp"
       - "bind/**"
       - "ci/python-template/**"
   workflow_dispatch:

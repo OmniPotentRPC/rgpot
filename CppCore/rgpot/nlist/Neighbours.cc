@@ -4,6 +4,7 @@
 #define RGPOT_NLIST_BUILDING
 #include "rgpot/nlist/Neighbours.hpp"
 #include "rgpot/nlist/LinkcellClient.hpp"
+#include "rgpot/nlist/detail/OrthorhombicCell.hpp"
 
 #include <algorithm>
 #include <atomic>
@@ -35,12 +36,6 @@ __attribute__((visibility("hidden")))
 void invertCell(const double *cell, double inv[9], double dual_norm[3]);
 
 namespace {
-
-bool orthorhombicCell(const double box[9]) {
-  return box[1] == 0.0 && box[2] == 0.0 && box[3] == 0.0 && box[5] == 0.0 &&
-         box[6] == 0.0 && box[7] == 0.0 && box[0] >= 0.0 && box[4] >= 0.0 &&
-         box[8] >= 0.0;
-}
 
 /// Pairs one read of the library copies out.
 constexpr std::size_t kReadRows = 256;
@@ -321,7 +316,7 @@ void Neighbours::update(const double *xyz, std::size_t n, const double *box9,
 
   // Everything that can refuse the geometry runs before any member
   // changes, so a throw leaves the previous list and its generation.
-  const bool skewed = same_cell ? skewed_ : !orthorhombicCell(box9);
+  const bool skewed = same_cell ? skewed_ : !detail::orthorhombicCell(box9);
   const bool next_use_general = skewed || spec.image == Image::General;
   const bool same_general = same_cell && use_general_ && key_.periodic == spec.periodic;
   MinimumImage next_general = !next_use_general ? MinimumImage{}
