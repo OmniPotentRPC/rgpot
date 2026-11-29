@@ -2,6 +2,7 @@
 // Copyright 2023--present rgpot developers
 
 #include "rgpot/EnginePot/EnginePot.hpp"
+#include "rgpot/stress.hpp"
 
 #include "rgpot/ParamHash.hpp"
 #include "rgpot/abi/DynLib.hpp"
@@ -132,6 +133,7 @@ void EnginePot::forceImpl(const ForceInput &in, ForceOut *out) const {
   }
   out->energy = energy;
   out->variance = variance;
+  clearStress(out);
 }
 
 PotCaps EnginePot::caps() const noexcept {

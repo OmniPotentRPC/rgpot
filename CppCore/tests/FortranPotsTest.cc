@@ -1174,6 +1174,116 @@ TEST_CASE("A force-only Lenosky call clears a stale stress",
   }
 }
 
+namespace {
+
+/// forceImpl is the kernel entry. The public call zeros ForceOut first, so
+/// it cannot see a body that leaves a stale tensor in place.
+template <typename Pot>
+void requireStaleStressCleared(const Pot &pot, rgpot::ForceInput in,
+                               double *forces) {
+  auto once = [&](bool ask) {
+    in.compute_stress = ask;
+    rgpot::ForceOut out{.F = forces,
+                        .energy = 0.0,
+                        .variance = 0.0,
+                        .stress = {1, 2, 3, 4, 5, 6, 7, 8, 9},
+                        .has_stress = 7};
+    pot.forceImpl(in, &out);
+    REQUIRE(out.has_stress == 0);
+    for (const double v : out.stress) {
+      REQUIRE(v == 0.0);
+    }
+    REQUIRE(std::isfinite(out.energy));
+  };
+  once(false);
+  once(true);
+}
+
+} // namespace
+
+TEST_CASE("Geometry Fortran kernels clear a stale stress",
+          "[fortran][stress]") {
+  const double box[9] = {20, 0, 0, 0, 20, 0, 0, 0, 20};
+  const AtomMatrix silicon = siDiamond();
+  const AtomMatrix aluminium = alFcc();
+  const std::vector<int> si(static_cast<std::size_t>(silicon.rows()), 14);
+  const std::vector<int> al(static_cast<std::size_t>(aluminium.rows()), 13);
+  std::vector<double> fsi(static_cast<std::size_t>(silicon.size()), 0.0);
+  std::vector<double> fal(static_cast<std::size_t>(aluminium.size()), 0.0);
+  const rgpot::ForceInput inSi{.nAtoms = silicon.rows(),
+                               .pos = silicon.data(),
+                               .atmnrs = si.data(),
+                               .box = box};
+  const rgpot::ForceInput inAl{.nAtoms = aluminium.rows(),
+                               .pos = aluminium.data(),
+                               .atmnrs = al.data(),
+                               .box = box};
+  requireStaleStressCleared(rgpot::fortranpots::EDIPPot{}, inSi, fsi.data());
+  requireStaleStressCleared(rgpot::fortranpots::EAMAlPot{}, inAl, fal.data());
+}
+
+TEST_CASE("Species Fortran kernels clear a stale stress",
+          "[fortran][stress]") {
+  const double box[9] = {20, 0, 0, 0, 20, 0, 0, 0, 20};
+  const AtomMatrix iron = feBcc();
+  const std::vector<int> fe(static_cast<std::size_t>(iron.rows()), 26);
+  std::vector<double> ffe(static_cast<std::size_t>(iron.size()), 0.0);
+  const rgpot::ForceInput inFe{.nAtoms = iron.rows(),
+                               .pos = iron.data(),
+                               .atmnrs = fe.data(),
+                               .box = box};
+  requireStaleStressCleared(rgpot::fortranpots::FeHePot{}, inFe, ffe.data());
+
+  const double cuPos[12] = {
+      0.63940268750835, 0.90484742551374, 6.97516498544584,
+      3.19652040936288, 0.90417430354811, 6.97547796369474,
+      8.98363230369760, 9.94703496017833, 7.83556854923689,
+      7.64080177576300, 9.94703114803832, 7.83556986121272};
+  const int cuZ[4] = {29, 29, 1, 1};
+  const double cuBox[9] = {15.345599999999999, 0, 0, 0, 21.702000000000002,
+                           0, 0, 0, 100.0};
+  double fcu[12] = {};
+  const rgpot::ForceInput inCu{.nAtoms = 4,
+                               .pos = cuPos,
+                               .atmnrs = cuZ,
+                               .box = cuBox};
+  requireStaleStressCleared(rgpot::fortranpots::CuH2Pot{}, inCu, fcu);
+
+  constexpr int nmol = 2;
+  constexpr int nat = 3 * nmol + 1;
+  std::vector<double> water(static_cast<std::size_t>(3 * nat), 0.0);
+  std::vector<int> wz(static_cast<std::size_t>(nat), 1);
+  const double roh = 0.9572;
+  const double half = 0.5 * 104.52 * std::acos(-1.0) / 180.0;
+  const double armx = roh * std::sin(half);
+  const double army = roh * std::cos(half);
+  for (int m = 0; m < nmol; ++m) {
+    const double ox = 3.0 + m * 3.2;
+    const int h1 = 2 * m;
+    const int h2 = 2 * m + 1;
+    const int o = 2 * nmol + m;
+    water[static_cast<std::size_t>(3 * h1)] = ox + armx;
+    water[static_cast<std::size_t>(3 * h1 + 1)] = 3.0 + army;
+    water[static_cast<std::size_t>(3 * h1 + 2)] = 3.0;
+    water[static_cast<std::size_t>(3 * h2)] = ox - armx;
+    water[static_cast<std::size_t>(3 * h2 + 1)] = 3.0 + army;
+    water[static_cast<std::size_t>(3 * h2 + 2)] = 3.0;
+    water[static_cast<std::size_t>(3 * o)] = ox;
+    water[static_cast<std::size_t>(3 * o + 1)] = 3.0;
+    water[static_cast<std::size_t>(3 * o + 2)] = 3.0;
+    wz[static_cast<std::size_t>(o)] = 8;
+  }
+  water[static_cast<std::size_t>(3 * (nat - 1))] = 8.0;
+  water[static_cast<std::size_t>(3 * (nat - 1) + 1)] = 4.0;
+  water[static_cast<std::size_t>(3 * (nat - 1) + 2)] = 3.2;
+  std::vector<double> fw(water.size(), 0.0);
+  const rgpot::ForceInput inW{.nAtoms = nat,
+                              .pos = water.data(),
+                              .atmnrs = wz.data(),
+                              .box = box};
+  requireStaleStressCleared(rgpot::fortranpots::WaterHPot{}, inW, fw.data());
+}
+
 TEST_CASE("EAM aluminium matches the EON r2549 Fortran energy",
           "[fortran][eamal]") {
   rgpot::fortranpots::EAMAlPot pot;

@@ -109,6 +109,16 @@ inline void publishCauchyStress(ForceOut *out, const double acc[6],
   out->has_stress = 1;
 }
 
+/// A kernel that does not publish stress leaves both fields clear, so a
+/// reused ForceOut cannot report a tensor from an earlier call.
+inline void clearStress(ForceOut *out) noexcept {
+  if (out == nullptr) {
+    return;
+  }
+  out->has_stress = 0;
+  std::fill(out->stress, out->stress + 9, 0.0);
+}
+
 /**
  * Shared opt-in virial accumulator.
  *
