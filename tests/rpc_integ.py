@@ -866,35 +866,40 @@ async def run_model_surface_smoke(port, name):
     return True
 
 
-QMC_DECK = """<simulation>
+QMC_SYSTEM = """<simulation>
   <project id="stub" series="0"/>
   <particleset name="ion0" size="@RGPOT_NATOMS@">
     <attrib name="ionid" datatype="stringArray">@RGPOT_IONIDS@</attrib>
     <attrib name="position" datatype="posArray" condition="0">
-<!-- positions -->
 @RGPOT_POSITIONS@
-<!-- /positions -->
     </attrib>
   </particleset>
   <sposet_collection type="bspline" href="@RGPOT_ORBITAL_FILE@"/>
-  <qmc method="@RGPOT_METHOD@" blocks="@RGPOT_BLOCKS@"/>
 </simulation>
 """
 
-# The reference series of CppCore/tests/data/qmcpack after one equilibration
-# block, in hartree (README.md beside it), and the CODATA 2018 hartree in eV
-# that rgpot/units.hpp carries.
+QMC_SECTION = """<!-- rgpot-section @RGPOT_SECTION@ -->
+<qmc method="@RGPOT_METHOD@">
+  <parameter name="blocks">@RGPOT_BLOCKS@</parameter>
+</qmc>
+"""
+
+# The reference series of the qmcpackc tests (tests/data in that repository)
+# after one equilibration block, in hartree, the offset its stand-in adds per
+# section, and the CODATA 2018 hartree in eV that rgpot/units.hpp carries.
 QMC_MEAN_HARTREE = -1.1103968078553303
 QMC_ERROR_HARTREE = 2.3140567996479366e-4
 QMC_SAMPLES = 31
+QMC_SECTION_OFFSET_HARTREE = 1.0e-5
 HARTREE_TO_EV = 27.211386245988
 
 
-async def run_qmcpack_noisy_oracle(port, workdir):
-    """The qmcpack arm end to end over a stand-in executable.
+async def run_qmcpack_noisy_oracle(port, workdir, engine_tree):
+    """The qmcpack arm end to end over libqmcpackc and a stand-in executable.
 
-    potserv writes the deck, runs tests/qmcpack_stub.py in place of QMCPACK
-    and returns the blocked mean of the series the stub wrote, with its
+    potserv hands the arm to the qmcpackc engine it opened, the engine runs
+    tests/data/qmcpack_stub.py of its own tree in place of QMCPACK, and the
+    reply is the pooled blocked mean of the series the stub wrote, with its
     standard error and sample count and without forces.
     """
     for _ in range(10):
@@ -934,16 +939,21 @@ async def run_qmcpack_noisy_oracle(port, workdir):
     else:
         raise AssertionError("QMCPACK calculate succeeded without a configuration")
 
-    deck = Path(workdir) / "template.xml"
-    deck.write_text(QMC_DECK, encoding="utf-8")
-    stub = str(Path(SCRIPT_DIR) / "qmcpack_stub.py")
+    system = Path(workdir) / "system.xml"
+    system.write_text(QMC_SYSTEM, encoding="utf-8")
+    section = Path(workdir) / "section.xml"
+    section.write_text(QMC_SECTION, encoding="utf-8")
+    data = Path(engine_tree) / "tests" / "data"
+    stub = str(data / "qmcpack_stub.py")
+    series = str(data / "heg_SJ_dmc.s001.scalar.dat")
 
     def config(mode):
         cfg = pot_capnp.PotentialConfig.new_message()
         qmc = cfg.init("qmcpack")
-        qmc.command = [sys.executable, stub, "@RGPOT_INPUT@", mode]
-        qmc.deckTemplatePath = str(deck)
-        qmc.maxBlocks = 32
+        qmc.command = [sys.executable, stub, series, mode, "@RGPOT_INPUT@"]
+        qmc.systemTemplatePath = str(system)
+        qmc.sectionTemplatePath = str(section)
+        qmc.blocksPerSection = 32
         qmc.workDir = str(Path(workdir) / "run")
         qmc.orbitalFileTemplate = str(Path(workdir) / "image-@RGPOT_ORBITAL_KEY@.h5")
         return cfg
@@ -951,7 +961,7 @@ async def run_qmcpack_noisy_oracle(port, workdir):
     bad = config("ok")
     bad.qmcpack.method = "afqmc"
     reply = await pot.configure(bad)
-    assert not reply.ok and "not one of vmc, dmc" in reply.message, reply.message
+    assert not reply.ok and "not vmc or dmc" in reply.message, reply.message
 
     reply = await pot.configure(config("ok"))
     assert reply.ok, f"QMCPACK configure: {reply.message}"
@@ -967,16 +977,21 @@ async def run_qmcpack_noisy_oracle(port, workdir):
     assert result.forcesValid is False, "QMCPACK result claims forces"
     assert len(result.forces) == 0, f"QMCPACK returned {len(result.forces)} force entries"
 
-    # The caller's units apply to the error bar as they do to the energy.
+    # The same geometry again: the engine runs a second section, whose
+    # energies sit one offset higher at the same weights, and pools it. The
+    # caller's units apply to the error bar as they do to the energy.
     fip.energyUnit = "hartree"
     result = (await pot.calculate(fip)).result
-    assert math.isclose(result.energy, QMC_MEAN_HARTREE, rel_tol=1e-12), result.energy
-    assert math.isclose(
-        result.energyUncertainty, QMC_ERROR_HARTREE, rel_tol=1e-9
-    ), result.energyUncertainty
+    pooled = QMC_MEAN_HARTREE + 0.5 * QMC_SECTION_OFFSET_HARTREE
+    assert math.isclose(result.energy, pooled, rel_tol=1e-10), result.energy
+    assert 0.0 < result.energyUncertainty < QMC_ERROR_HARTREE, (
+        result.energyUncertainty
+    )
+    assert result.energySamples > QMC_SAMPLES, result.energySamples
     fip.energyUnit = "eV"
 
-    # The deck asks for an orbital file, so a request without a key fails.
+    # The system template asks for an orbital file, so a request without a key
+    # fails.
     fip.hasOrbitalKey = False
     try:
         await pot.calculate(fip)
@@ -989,7 +1004,7 @@ async def run_qmcpack_noisy_oracle(port, workdir):
     # A run that fails or writes nothing is an error with the stderr tail.
     for mode, expected in (
         ("fail", "QMCPACK-STUB-STDERR-MARKER"),
-        ("silent", "without writing a scalar.dat"),
+        ("silent", "wrote no scalar.dat"),
     ):
         reply = await pot.configure(config(mode))
         assert reply.ok, f"QMCPACK configure({mode}): {reply.message}"
@@ -1292,7 +1307,21 @@ def main():
     else:
         print("D4 configure skipped: potserv built without dftd4.")
 
-    if server_lists(args.server_bin, "QMCPACK"):
+    # The QMCPACK backend opens libqmcpackc, which is built from the qmcpackc
+    # repository. QMCPACKC_LIBRARY or RGPOT_QMCPACKC_ENGINE names the library
+    # for potserv and RGPOT_QMCPACKC_TREE the source tree with its stand-in.
+    qmc_tree = os.environ.get("RGPOT_QMCPACKC_TREE", "")
+    qmc_engine = os.environ.get("QMCPACKC_LIBRARY") or os.environ.get(
+        "RGPOT_QMCPACKC_ENGINE"
+    )
+    if not server_lists(args.server_bin, "QMCPACK"):
+        print("QMCPACK noisy oracle skipped: potserv built without QMCPot.")
+    elif not (qmc_tree and qmc_engine):
+        print(
+            "QMCPACK noisy oracle skipped: set RGPOT_QMCPACKC_ENGINE and "
+            "RGPOT_QMCPACKC_TREE to run it."
+        )
+    else:
         import tempfile
 
         qmc_port = args.port + 13
@@ -1305,7 +1334,7 @@ def main():
         try:
             with tempfile.TemporaryDirectory(prefix="rgpot-qmc-integ-") as workdir:
                 qmc_ok = asyncio.run(
-                    capnp.run(run_qmcpack_noisy_oracle(qmc_port, workdir))
+                    capnp.run(run_qmcpack_noisy_oracle(qmc_port, workdir, qmc_tree))
                 )
         except BaseException as e:
             print(f"QMCPACK exception: {type(e).__name__}: {e}")
@@ -1321,8 +1350,6 @@ def main():
         if not qmc_ok:
             sys.exit(1)
         print("QMCPACK noisy oracle passed.")
-    else:
-        print("QMCPACK noisy oracle skipped: potserv built without QMCPot.")
 
     if args.nwchem_smoke:
         nw_port = args.port + 1
