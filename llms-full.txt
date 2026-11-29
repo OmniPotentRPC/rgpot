@@ -4138,6 +4138,266 @@ PATH", when `ORCAPot::probeAvailable()` is false.
 
 ---
 
+# QMCPACK energies with an error bar
+
+Source: docs/orgmode/howto/qmcpack.org
+URL: https://rgpot.rgoswami.me/howto/qmcpack.html
+
+# Copyright 2023--present rgpot developers
+
+## QMCPACK energies with an error bar
+
+`QMCPot` runs QMCPACK for one geometry and returns the energy with its
+statistical error.
+A variational or diffusion Monte Carlo energy is a sample mean, so the reply
+carries three numbers: the energy, one standard error of it, and the effective
+number of independent samples behind that error.
+A surrogate model such as a Gaussian process takes the squared standard error
+as the noise of the observation.
+
+Two limits apply to every call.
+
+- Forces are not returned.
+  Over RPC the reply has `forcesValid = false` and an empty `forces` list.
+  In process every entry of `ForceOut::F` is a NaN.
+- The caller owns the mapping from a geometry to its orbital file.
+  rgpot does not run the density functional step that produces the orbitals.
+  The caller prepares one file per geometry and names it with an integer key.
+
+The class is in `CppCore/rgpot/QMCPot/` and reports `PotType::QMC`.
+It starts the command you give as a child process, so rgpot links no QMCPACK
+library and carries no QMCPACK code.
+QMCPACK is described in Kim et al., J. Phys.: Condens. Matter 30, 195901
+(2018),
+doi:10.1088/1361-648X/aab9c3, and in Kent et al., J. Chem. Phys. 152, 174105 (2020), doi:10.1063/5.0004860.
+[The backend reference](https://rgpot.rgoswami.me/reference/cpp_backends.html) lists the class
+members, and [PotentialConfig arms](https://rgpot.rgoswami.me/reference/potential_config.html)
+lists the wire fields.
+
+### Build
+
+`QMCPot` is built on every host that has `fork` and `exec`, which is every
+host except Windows.
+There is no build option, and the build does not look for QMCPACK.
+The command is found when a `QMCPot` is configured, so a build made on a
+machine without QMCPACK runs wherever QMCPACK is installed.
+
+```bash
+meson setup bbdir -Dwith_rpc=true -Dwith_tests=true
+meson test -C bbdir QMCFilesTest QMCPotTest StochasticEnergyWire
+```
+
+### Write the deck template
+
+The deck is yours.
+rgpot substitutes tokens in a template file and writes the result into the run
+directory as `rgpot_qmc.in.xml`.
+The template must hold `@RGPOT_POSITIONS@`; every other token is optional.
+
+| Token                         | Replaced by                                            |
+|-------------------------------|--------------------------------------------------------|
+| `@RGPOT_POSITIONS@`           | one row of three coordinates per atom, in bohr         |
+| `@RGPOT_IONIDS@`              | the element symbols, in the order of the positions     |
+| `@RGPOT_NATOMS@`              | the number of atoms                                    |
+| `@RGPOT_LATTICE@`             | the three cell vectors, one per row, in bohr           |
+| `@RGPOT_METHOD@`              | `method`, which is `vmc` or `dmc`                      |
+| `@RGPOT_WALKERS@`             | `walkers`                                              |
+| `@RGPOT_TIMESTEP@`            | `timeStep`, in 1/hartree                               |
+| `@RGPOT_BLOCKS@`              | `maxBlocks`                                            |
+| `@RGPOT_TARGET_UNCERTAINTY@`  | `targetEnergyUncertainty`                              |
+| `@RGPOT_ORBITAL_KEY@`         | the orbital key of the request                         |
+| `@RGPOT_ORBITAL_FILE@`        | `orbitalFileTemplate` with the key substituted         |
+
+Positions arrive in Angstrom and are written in bohr, the length unit of
+QMCPACK, in the order of the request.
+A token whose value is not set is an error, and so is a token that starts with
+`@RGPOT_` and is not in the table.
+A deck that uses none of the optional tokens fixes those choices itself.
+
+```xml
+<simulation>
+  <project id="h2" series="0"/>
+  <particleset name="ion0" size="@RGPOT_NATOMS@">
+    <attrib name="ionid" datatype="stringArray">@RGPOT_IONIDS@</attrib>
+    <attrib name="position" datatype="posArray" condition="0">
+@RGPOT_POSITIONS@
+    </attrib>
+  </particleset>
+  <sposet_collection type="bspline" href="@RGPOT_ORBITAL_FILE@"/>
+  <qmc method="vmc" move="pbyp">
+    <parameter name="blocks">40</parameter>
+    <parameter name="timestep">0.3</parameter>
+  </qmc>
+  <qmc method="@RGPOT_METHOD@" move="pbyp">
+    <parameter name="walkers_per_rank">@RGPOT_WALKERS@</parameter>
+    <parameter name="blocks">@RGPOT_BLOCKS@</parameter>
+    <parameter name="timestep">@RGPOT_TIMESTEP@</parameter>
+  </qmc>
+</simulation>
+```
+
+### Configure the arm
+
+The `qmcpack` arm of `PotentialConfig` carries a `QmcpackParams`.
+`QMCConfig` holds the same fields in process.
+
+| Field                     | Default   | Meaning                                                      |
+|---------------------------|-----------|--------------------------------------------------------------|
+| `command`                 | none      | Argument vector of the run; required                         |
+| `deckTemplatePath`        | none      | File holding the deck template; required                     |
+| `method`                  | `dmc`     | `vmc` or `dmc`; fills `@RGPOT_METHOD@`                       |
+| `walkers`                 | 0         | Fills `@RGPOT_WALKERS@`; 0 leaves the count to the deck      |
+| `timeStep`                | 0         | Fills `@RGPOT_TIMESTEP@`; 0 leaves it to the deck            |
+| `targetEnergyUncertainty` | 0         | Standard error asked for; 0 sets no target                   |
+| `maxBlocks`               | 0         | Fills `@RGPOT_BLOCKS@`; 0 leaves the run length to the deck  |
+| `equilibrationBlocks`     | 0         | Leading blocks discarded; 0 chooses the count from the series |
+| `energyUnit`              | `hartree` | Unit of `LocalEnergy` in the `scalar.dat`                    |
+| `workDir`                 | empty     | Parent of the run directory; empty uses the temp directory   |
+| `orbitalFileTemplate`     | empty     | Path with `@RGPOT_ORBITAL_KEY@`                              |
+
+`command` is an argument vector, not a shell line, so no quoting applies.
+In each argument after the first, `@RGPOT_INPUT@` becomes the deck file name
+and `@RGPOT_WORKDIR@` the run directory, which is also the working directory of
+the process.
+The first argument is a path, or a bare name looked up on `PATH`.
+A parallel launch is spelled out in full, for example `mpirun`, `-np`, `32`,
+`qmcpack`, `@RGPOT_INPUT@`.
+
+`targetEnergyUncertainty` is a number rgpot passes on and does not act on.
+rgpot neither stops a run early nor extends one, so the length of the run is
+what the deck and `maxBlocks` say.
+The reply reports the standard error the run reached, and the caller compares
+it with the target.
+
+```python
+config = schema.PotentialConfig.new_message()
+qmc = config.init("qmcpack")
+qmc.command = ["mpirun", "-np", "32", "qmcpack", "@RGPOT_INPUT@"]
+qmc.deckTemplatePath = "/work/h2/dmc.in.xml"
+qmc.method = "dmc"
+qmc.walkers = 64
+qmc.timeStep = 0.005
+qmc.maxBlocks = 400
+qmc.workDir = "/scratch/h2"
+qmc.orbitalFileTemplate = "/work/h2/orbitals/image-@RGPOT_ORBITAL_KEY@.h5"
+reply = await potential.configure(config)
+assert reply.ok, reply.message
+```
+
+`potserv <port> QMCPACK` starts a server with no configuration.
+A `calculate` before `configure` fails with a message that says so.
+Each `configure` with the `qmcpack` arm replaces the configuration, and a
+rejected one leaves the previous configuration in place.
+
+### Name the orbital file
+
+Every request names its orbitals with `ForceInput.hasOrbitalKey` and
+`ForceInput.orbitalKey`, the fields the CPMD and CP2K backends use for images
+and beads.
+`orbitalFileTemplate` turns the key into a path: with the template above, key 7
+selects `/work/h2/orbitals/image-7.h5`.
+The key belongs to one request.
+A request without a key, sent to a deck that holds `@RGPOT_ORBITAL_FILE@` or
+`@RGPOT_ORBITAL_KEY@`, fails before anything runs.
+rgpot does not check that the file exists or that it belongs to the geometry;
+QMCPACK reports a missing file, and the wrong orbitals for a geometry give a
+wrong energy without any error.
+
+### Read the result
+
+| Field                               | Meaning                                              |
+|-------------------------------------|------------------------------------------------------|
+| `PotentialResult.energy`            | weighted mean of `LocalEnergy`, in the caller's unit |
+| `PotentialResult.energyUncertainty` | one standard error of `energy`, in the same unit     |
+| `PotentialResult.energySamples`     | effective independent samples behind that error      |
+| `PotentialResult.forcesValid`       | false                                                |
+| `PotentialResult.forces`            | empty                                                |
+
+`Capabilities.energyStochastic` is true for this backend and its operations
+list holds `energy` only, so a client can learn both before the first call.
+
+```python
+request = schema.ForceInput.new_message()
+request.pos = [0.0, 0.0, 0.0, 0.0, 0.0, 0.74]
+request.atmnrs = [1, 1]
+request.box = [10.0, 0.0, 0.0, 0.0, 10.0, 0.0, 0.0, 0.0, 10.0]
+request.hasOrbitalKey = True
+request.orbitalKey = 7
+result = (await potential.calculate(request)).result
+noise_variance = result.energyUncertainty**2
+assert not result.forcesValid
+```
+
+The ASE calculator `rgpot.ase.RgpotRpcCalculator` reads the same fields.
+Against this backend it implements `energy` and `free_energy` only, puts
+`energy_uncertainty` and `energy_samples` in `results`, and raises
+`PropertyNotImplementedError` for forces.
+The Rust client call is `RpcClient::calculate_energy`, which returns an
+`EnergyEstimate`.
+
+### How the error bar is computed
+
+QMCPACK writes one `scalar.dat` per series, with one row per block and a header
+line that names the columns.
+rgpot reads the last series of the run, which is the last `qmc` section of the
+deck, and takes `LocalEnergy`, `LocalEnergy_sq` and `BlockWeight` by name.
+
+1. The leading `equilibrationBlocks` rows are dropped.
+   When that field is 0 the count is chosen by the marginal standard error
+   rule of White, Simulation 69, 323 (1997), doi:10.1177/003754979706900601.
+   The rule takes the truncation point, at most half the series, that minimises
+   the squared standard error of the mean of the rows that remain.
+2. The energy is the mean of `LocalEnergy` weighted by `BlockWeight`.
+3. The standard error follows Flyvbjerg and Petersen, J. Chem. Phys. 91, 461
+   (1989), doi:10.1063/1.457480.
+   Neighbouring blocks are merged in pairs, again and again, and the standard
+   error of the mean is computed at every level.
+   Correlation between blocks makes the estimate grow with the level until the
+   merged blocks are independent.
+   rgpot reports the first level that no later level exceeds by more than that
+   later level's own uncertainty.
+4. The effective sample count is the number of rows kept times the squared
+   ratio of the standard error at level 0 to the one reported.
+
+A series that is too short for this fails instead of returning a number.
+The call is an error when fewer than 16 rows remain after equilibration, and
+when the level reported holds fewer than 16 merged blocks, which means the
+estimate was still growing.
+Plan the deck for at least 64 blocks in the last series.
+
+### Failures
+
+A run that fails is an error, never an energy of zero.
+The message names the deck and ends with the last 2048 bytes of the standard
+error and of the standard output of the process.
+Over RPC it is the error of the `calculate` call.
+The cases are:
+
+- a command that cannot be started, exits with a non-zero status or is ended by
+  a signal;
+- no `scalar.dat` in the run directory;
+- more than one `scalar.dat` for the last series, which is a run with several
+  twists or groups;
+- a malformed `scalar.dat`;
+- a series that is too short.
+
+The run directory is emptied before each call, so a file of an earlier call
+never passes for the current one.
+It is removed when the configuration is replaced; a server that is killed
+leaves its last run directory behind.
+There is no time limit on the process; the queue or the launcher bounds it.
+
+### Units
+
+QMCPACK reports hartree, the default of `energyUnit`.
+rgpot converts the mean and the standard error to eV with the factor of
+`CppCore/rgpot/units.hpp`, and `potserv` then converts both to
+`ForceInput.energyUnit`.
+The sample count has no unit.
+In process `ForceOut::variance` is the squared standard error in eV^2.
+
+---
+
 # External Integration Guide
 
 Source: docs/orgmode/howto/integration.org
@@ -10993,8 +11253,8 @@ names and options]].
 None of the potentials below has such a name, so none is reachable from those
 three tools.
 
-None of xtb, tblite, libtorch, NWChem, CPMD, CP2K, MOPAC or ORCA is installed on
-the machine that builds this page.
+None of xtb, tblite, libtorch, NWChem, CPMD, CP2K, MOPAC, ORCA or QMCPACK is
+installed on the machine that builds this page.
 Most examples therefore compile against the rgpot headers but do not run, and
 each section says what to install to run them.
 The blocks that do run print the error a missing engine gives.
@@ -11024,6 +11284,7 @@ A force is minus the gradient, so a gradient in Hartree/bohr is multiplied by
 | `CP2K`        | `CP2KPot`     | `libcp2kc_rgpot`, libcp2k  | `-Dwith_cp2k=enabled` |
 | `MOPAC`       | `MOPACPot`    | `libmopacc`                | none                  |
 | `ORCA`        | `ORCAPot`     | the `orca` executable      | `-Dwith_orca=true`    |
+| `QMC`         | `QMCPot`      | a QMCPACK command          | none                  |
 
 The defaults in `meson_options.txt` are false for `with_xtb`,
 `with_tblite`, `with_metatomic`, `with_uma`, `with_skala`,
@@ -12460,6 +12721,134 @@ There is no output here, because this machine has no ORCA.
 
 No Goswami paper listed for this page uses ORCA, so none is cited.
 The method and basis parameters belong to ORCA, so rgpot has no table to cite.
+
+### `QMC` QMCPACK energy with an error bar
+
+#### What it is
+
+`QMCPot` (`CppCore/rgpot/QMCPot/QMCPot.hpp`) runs one QMCPACK calculation per
+call and returns the energy with its statistical error.
+Use it as an energy oracle for a surrogate that takes a noise level per
+observation.
+It returns no forces: every entry of `ForceOut::F` is a NaN, and over RPC the
+reply has `forcesValid = false` and an empty `forces` list.
+The orbitals of a geometry are the caller's, named by an integer key, and rgpot
+never generates them.
+The class starts the configured command as a child process and reads the
+`scalar.dat` QMCPACK writes, so rgpot links no QMCPACK library and carries no
+QMCPACK code.
+It is built on every host with `fork` and `exec`, so not on Windows, and has no
+build option.
+The `potserv` type name is `QMCPACK`, `rgpot::makePotential` builds it for the
+`qmcpack` arm of a `PotentialConfig`, and there is no Python class and no
+`rgpot-eval` or `pair_coeff` name.
+The class entries are under "QMCPACK" in
+[C++ engine-backed potentials](https://rgpot.rgoswami.me/reference/cpp_backends.html), and the
+walk-through is [QMCPACK energies with an error bar](https://rgpot.rgoswami.me/howto/qmcpack.html).
+
+#### Functional form
+
+The energy is the one QMCPACK samples for the deck the caller wrote.
+In `CppCore/rgpot/QMCPot/QMCFiles.cc` and `CppCore/rgpot/QMCPot/QMCPot.cc`:
+
+- The deck is the caller's template with the tokens replaced.
+  Positions and cell vectors go to QMCPACK in bohr, the Angstrom values times
+  `ANGSTROM_TO_BOHR`.
+- The `scalar.dat` of the last series is read by column name: `LocalEnergy`,
+  `LocalEnergy_sq` and `BlockWeight`.
+- The leading rows are dropped: `equilibration_blocks` of them, or the count
+  the marginal standard error rule chooses when that field is 0.
+- The energy is the mean of `LocalEnergy` weighted by `BlockWeight`.
+- The standard error is the plateau of the Flyvbjerg-Petersen blocking
+  estimate, and the effective sample count is the number of rows kept times the
+  squared ratio of the level 0 standard error to the plateau value.
+- Energy and standard error in eV are the file values times the factor from
+  `energy_unit` to eV, which is `HARTREE_TO_EV` for the default.
+  `ForceOut::variance` is the squared standard error.
+- No stress is written, and the deck decides the boundary conditions.
+- A failed run, a missing `scalar.dat` and a series too short to reach a
+  plateau throw `rgpot::QMCError`, whose message ends with the tail of the
+  standard error and standard output of the process.
+
+#### Parameters
+
+Every row is a field of `QMCConfig` in `CppCore/rgpot/QMCPot/QMCPot.hpp`.
+
+| Parameter                   | Value     | Unit        | Set in                                 |
+|-----------------------------|-----------|-------------|----------------------------------------|
+| `command`                   | empty     | none        | `QMCConfig::command`                   |
+| `deck_template_path`        | empty     | path        | `QMCConfig::deck_template_path`        |
+| `method`                    | `dmc`     | none        | `QMCConfig::method`                    |
+| `walkers`                   | 0         | walkers     | `QMCConfig::walkers`                   |
+| `time_step`                 | 0         | 1/hartree   | `QMCConfig::time_step`                 |
+| `target_energy_uncertainty` | 0         | energy unit | `QMCConfig::target_energy_uncertainty` |
+| `max_blocks`                | 0         | blocks      | `QMCConfig::max_blocks`                |
+| `equilibration_blocks`      | 0         | blocks      | `QMCConfig::equilibration_blocks`      |
+| `energy_unit`               | `hartree` | none        | `QMCConfig::energy_unit`               |
+| `work_dir`                  | empty     | path        | `QMCConfig::work_dir`                  |
+| `orbital_file_template`     | empty     | path        | `QMCConfig::orbital_file_template`     |
+
+`command` and `deck_template_path` are required, and the constructor throws
+`std::invalid_argument` when either is empty.
+A zero in `walkers`, `time_step`, `max_blocks` or `target_energy_uncertainty`
+means the value is not set, and a deck that asks for it through its token is
+refused.
+A zero in `equilibration_blocks` lets the series choose the count.
+The wavefunction, the pseudopotentials and every other QMCPACK setting belong to
+the deck, and rgpot holds no copy.
+
+#### Example
+
+QMCPACK is installed separately under its own license; this repository does not
+build or fetch it.
+The fragment configures a diffusion Monte Carlo run and reads the energy and
+its standard error for the orbitals of key 7.
+
+```cpp
+#include <cmath>
+#include <cstdio>
+
+#include "rgpot/QMCPot/QMCPot.hpp"
+
+rgpot::QMCConfig cfg;
+cfg.command = {"mpirun", "-np", "32", "qmcpack", "@RGPOT_INPUT@"};
+cfg.deck_template_path = "/work/h2/dmc.in.xml";
+cfg.walkers = 64;
+cfg.time_step = 0.005;
+cfg.max_blocks = 400;
+cfg.orbital_file_template = "/work/h2/orbitals/image-@RGPOT_ORBITAL_KEY@.h5";
+rgpot::QMCPot pot(cfg);
+
+const double pos[6] = {0.0, 0.0, 0.0, 0.0, 0.0, 0.74};
+const int z[2] = {1, 1};
+const double box[9] = {10.0, 0.0, 0.0, 0.0, 10.0, 0.0, 0.0, 0.0, 10.0};
+double forces[6] = {};
+rgpot::ForceInput in{2, pos, z, box};
+rgpot::ForceOut out{};
+out.F = forces;
+pot.selectOrbitals(7);
+pot.forceImpl(in, &out);
+std::printf("energy %.6f +/- %.6f eV from %llu samples\n", out.energy,
+            std::sqrt(out.variance),
+            static_cast<unsigned long long>(pot.lastSamples()));
+```
+
+There is no output here, because this machine has no QMCPACK.
+
+#### Literature
+
+- Kim et al., J. Phys.: Condens. Matter 30, 195901 (2018),
+  doi:10.1088/1361-648X/aab9c3: the QMCPACK program.
+- Kent et al., J. Chem. Phys. 152, 174105 (2020), doi:10.1063/5.0004860: the
+  later QMCPACK developments.
+- Flyvbjerg and Petersen, J. Chem. Phys. 91, 461 (1989),
+  doi:10.1063/1.457480: the blocking estimate of the error of a correlated
+  mean.
+- White, Simulation 69, 323 (1997), doi:10.1177/003754979706900601: the
+  marginal standard error rule for the equilibration length.
+
+No Goswami paper listed for this page uses QMCPACK, so none is cited.
+The method parameters belong to the QMCPACK deck, so rgpot has no table to cite.
 
 ### `ORCAC` ORCA through liborcac
 
@@ -15686,6 +16075,11 @@ copper set.
   Frontend that runs the `orca` executable as a child process for each energy
   and gradient and reads the `.engrad` file.
   See `docs/orgmode/howto/orca.org`.
+- `QMCPot` (`PotType::QMC`, `CppCore/rgpot/QMCPot/`) ::
+  Frontend that runs a QMCPACK command as a child process for each energy and
+  reads the `scalar.dat`.
+  It returns the energy with its standard error and no forces.
+  See `docs/orgmode/howto/qmcpack.org`.
 - `LammpsPot`, `GromacsPot`, `OpenMMPot` :: Shifted Lennard-Jones in
   `CppCore/rgpot/ExternalPot/`, as `PotType::Lammps`, `PotType::Gromacs` and `PotType::OpenMM`; `GromacsPot` and `OpenMMPot` store nm and kJ/mol
   parameters.
@@ -18268,6 +18662,52 @@ select_orbitals(key)
 - Errors :: conversion of a value that is not integer-like raises `TypeError` or
   `ValueError`.
 
+#### `rgpot.ase.RgpotRpcCalculator.energy_stochastic`
+
+```python
+energy_stochastic
+```
+
+- Inputs :: none; a read-only property.
+- Units :: none.
+- Outputs :: `True` when the server declares its energy a statistical estimate
+  (`Capabilities.energyStochastic`), as the QMCPACK backend does.
+  The calculator then implements `energy` and `free_energy` only, because such
+  a server returns no forces.
+  A server that predates the field reads as `False`.
+- Errors :: none.
+
+#### `rgpot.ase.RgpotRpcCalculator.get_energy_uncertainty`
+
+```python
+get_energy_uncertainty(atoms=None)
+```
+
+- Inputs :: `atoms`, the frame to evaluate; `None` uses the calculator's own.
+- Units :: eV.
+- Outputs :: one standard error of the energy
+  (`PotentialResult.energyUncertainty`), evaluating the energy first when
+  there is no current result.
+  It is 0.0 for a server whose energy is not sampled.
+  The same number is `results["energy_uncertainty"]` after a calculation
+  against a stochastic server.
+- Errors :: as `calculate`.
+
+#### `rgpot.ase.RgpotRpcCalculator.get_energy_samples`
+
+```python
+get_energy_samples(atoms=None)
+```
+
+- Inputs :: `atoms`, the frame to evaluate; `None` uses the calculator's own.
+- Units :: none.
+- Outputs :: the effective independent samples behind the energy
+  (`PotentialResult.energySamples`), or 0 for a server whose energy is not
+  sampled.
+  The same number is `results["energy_samples"]` after a calculation against
+  a stochastic server.
+- Errors :: as `calculate`.
+
 #### `rgpot.ase.RgpotRpcCalculator.calculate`
 
 ```python
@@ -19561,8 +20001,8 @@ Kernel authors accumulate with `pair`, `bond` or `cartesian`, then call
   `LrDispersion`, `LrNlh`, `LrSum`, `Eckart`, `MullerBrown`,
   `ModifiedMullerBrown`, `LepsHH2`, `LepsHCl2`, `LepsFH2`, `DoubleWell`,
   `CoupledProtonWell`, `CBE`, `D2`, `D2Cpmd`, numbered in that order.
-  `MEAM`, `ORCA`, `Engine` and `ORCAC` follow `D2Cpmd`, and `LepsCollinear`
-  follows `ORCAC`.
+  `MEAM`, `ORCA`, `Engine` and `ORCAC` follow `D2Cpmd`, `LepsCollinear`
+  follows `ORCAC`, and `QMC` follows `LepsCollinear`.
 - Errors :: none.
 
 Every enumerator is declared in every build; whether the potential behind it is
@@ -23046,6 +23486,287 @@ void reset();
 - Errors :: none on the struct.
   `renderInput` throws `std::invalid_argument` when `method`, `basis`,
   `keywords` or `moinp` holds a line break, or an atomic number is outside 1 to 118.
+
+### QMCPACK
+
+`QMCPot` runs a QMCPACK command as a child process and reads the energy and its
+statistical error from the `scalar.dat` of the last series of the run.
+QMCPACK is not linked or loaded.
+It returns no forces, and the caller supplies the orbital file of each geometry.
+QMCPACK is described in Kim et al., J. Phys.: Condens. Matter 30, 195901 (2018),
+doi:10.1088/1361-648X/aab9c3, and in Kent et al., J. Chem. Phys. 152, 174105 (2020), doi:10.1063/5.0004860.
+The standard error follows Flyvbjerg and Petersen, J. Chem. Phys. 91, 461
+(1989),
+doi:10.1063/1.457480, and the automatic equilibration length follows White, Simulation 69, 323 (1997), doi:10.1177/003754979706900601.
+The how-to is [QMCPACK energies with an error bar](https://rgpot.rgoswami.me/howto/qmcpack.html).
+The tests use `tests/qmcpack_stub.py` in place of QMCPACK.
+It writes the first 32 blocks of a diffusion Monte Carlo series from the
+QMCPACK test suite (`CppCore/tests/data/qmcpack/README.md` names the source),
+and the tests require the mean and standard error computed independently from
+those rows.
+A synthetic AR(1) series with a known variance and correlation time checks the
+blocking estimate.
+No test runs QMCPACK itself.
+
+#### `rgpot::QMCConfig`
+
+- Inputs :: `command` (the argument vector of the run, required; the first
+  entry is a path or a bare name looked up on PATH, and in the others
+  `@RGPOT_INPUT@` becomes the deck file name and `@RGPOT_WORKDIR@` the run
+  directory), `deck_template_path` (the deck template file, required),
+  `method` (`vmc` or `dmc`, default `dmc`), `walkers` (default 0),
+  `time_step` (default 0), `target_energy_uncertainty` (default 0),
+  `max_blocks` (default 0), `equilibration_blocks` (default 0), `energy_unit`
+  (default `hartree`), `work_dir` (empty for the system temporary directory)
+  and `orbital_file_template` (a path with `@RGPOT_ORBITAL_KEY@`, default
+  empty).
+- Units :: `time_step` in 1/hartree; `target_energy_uncertainty` in
+  `energy_unit`; `walkers`, `max_blocks` and `equilibration_blocks` are counts;
+  the other fields have no unit.
+- Outputs :: a plain struct read by `rgpot::QMCPot`, with the fields of
+  `QmcpackParams`.
+  `method`, `walkers`, `time_step`, `max_blocks` and
+  `target_energy_uncertainty` fill the deck tokens `@RGPOT_METHOD@`,
+  `@RGPOT_WALKERS@`, `@RGPOT_TIMESTEP@`, `@RGPOT_BLOCKS@` and
+  `@RGPOT_TARGET_UNCERTAINTY@`.
+  A zero in one of the four numbers means it is not set.
+  `target_energy_uncertainty` is passed on and not acted on: `rgpot::QMCPot`
+  neither stops nor extends a run to meet it.
+  `equilibration_blocks` is the number of leading blocks discarded; zero
+  chooses the count from the series.
+  `energy_unit` is the unit of `LocalEnergy` in the `scalar.dat`.
+- Errors :: `rgpot::QMCPot` throws `std::invalid_argument` for an empty
+  `command` or `deck_template_path`, a `method` that is neither `vmc` nor
+  `dmc`, a `time_step` or `target_energy_uncertainty` that is negative or not
+  finite, an `energy_unit` that is not an energy, and a template without
+  `@RGPOT_POSITIONS@`.
+
+#### `rgpot::QMCPot`
+
+```cpp
+QMCPot();
+explicit QMCPot(const QMCConfig &config);
+```
+
+- Inputs :: `config`, an `rgpot::QMCConfig`.
+  The default constructor makes an instance without a configuration, the state
+  of `potserv <port> QMCPACK` before `configure`.
+- Units :: positions and box in Angstrom, energy in eV.
+  The deck receives positions and cell vectors in bohr.
+- Outputs :: a potential of type `PotType::QMC`.
+  The constructor reads the deck template, resolves the executable and creates
+  a run directory under `work_dir`, which the destructor removes.
+  `forceImpl` empties the run directory, writes the deck as
+  `rgpot_qmc.in.xml`, runs the command there with its standard streams on
+  `rgpot_qmc.out` and `rgpot_qmc.err`, and waits for it without a time limit.
+  It reads the `scalar.dat` with the highest series number and writes the
+  weighted mean of `LocalEnergy` to `ForceOut::energy` and the squared standard
+  error to `ForceOut::variance`, in eV and eV^2.
+  No forces are returned: every entry of `ForceOut::F` is a quiet NaN.
+  `caps()` reports `Reentrancy::PerInstance`, `periodic = true` (the deck
+  decides the boundary conditions) and `stress = false`.
+- Errors :: the constructor throws `std::invalid_argument` as listed under
+  `rgpot::QMCConfig`, and `rgpot::QMCError` when the template cannot be read,
+  no executable is found or the run directory cannot be made.
+  `forceImpl` throws `std::invalid_argument` for a deck token whose value is
+  not set, including an orbital token in a call without an orbital key, and
+  `rgpot::QMCError` for every failure of the run; it then leaves `ForceOut`
+  untouched.
+
+#### `rgpot::QMCPot::selectOrbitals`
+
+```cpp
+void selectOrbitals(std::optional<std::int64_t> key);
+```
+
+- Inputs :: `key`, the orbital key of the calls that follow, or `std::nullopt`
+  for none.
+- Units :: none.
+- Outputs :: nothing.
+  The key fills `@RGPOT_ORBITAL_KEY@` in the deck and in
+  `orbital_file_template`, whose result fills `@RGPOT_ORBITAL_FILE@`.
+  `potserv` sets it from `ForceInput.orbitalKey` for every request and clears it
+  for a request without one.
+  The caller owns the mapping from a geometry to a prepared orbital file;
+  nothing checks that the file exists or belongs to the geometry.
+- Errors :: none.
+
+#### `rgpot::QMCPot::lastEstimate`
+
+```cpp
+[[nodiscard]] const qmc::EnergyEstimate &lastEstimate() const noexcept;
+```
+
+- Inputs :: none.
+- Units :: `QMCConfig::energy_unit`.
+- Outputs :: the `rgpot::qmc::EnergyEstimate` of the last successful call; a
+  default-constructed one before any.
+- Errors :: none.
+
+#### `rgpot::QMCPot::lastUncertainty`
+
+```cpp
+[[nodiscard]] double lastUncertainty() const noexcept;
+```
+
+- Inputs :: none.
+- Units :: eV.
+- Outputs :: one standard error of the energy of the last successful call.
+  `potserv` sends it as `PotentialResult.energyUncertainty`.
+- Errors :: none.
+
+#### `rgpot::QMCPot::lastSamples`
+
+```cpp
+[[nodiscard]] std::uint64_t lastSamples() const noexcept;
+```
+
+- Inputs :: none.
+- Units :: none.
+- Outputs :: the effective independent samples behind `lastUncertainty`.
+  `potserv` sends it as `PotentialResult.energySamples`.
+- Errors :: none.
+
+#### `rgpot::QMCPot::configured`
+
+```cpp
+[[nodiscard]] bool configured() const noexcept;
+```
+
+- Inputs :: none.
+- Units :: none.
+- Outputs :: false for a default-constructed instance, whose `forceImpl`
+  throws `rgpot::QMCError`.
+- Errors :: none.
+
+#### `rgpot::QMCPot::config`
+
+```cpp
+[[nodiscard]] const QMCConfig &config() const noexcept;
+```
+
+- Inputs :: none.
+- Units :: as `rgpot::QMCConfig`.
+- Outputs :: the configuration the instance was built with.
+- Errors :: none.
+
+#### `rgpot::QMCPot::runDirectory`
+
+```cpp
+[[nodiscard]] const std::string &runDirectory() const noexcept;
+```
+
+- Inputs :: none.
+- Units :: none.
+- Outputs :: the directory holding the deck and the files of the last run;
+  empty for a default-constructed instance.
+- Errors :: none.
+
+#### `rgpot::QMCPot::paramsKey`
+
+```cpp
+[[nodiscard]] uint64_t paramsKey() const noexcept override;
+```
+
+- Inputs :: none.
+- Units :: none.
+- Outputs :: a 64-bit FNV-1a hash of `command`, the text of the deck template,
+  `method`, `walkers`, `time_step`, `target_energy_uncertainty`, `max_blocks`,
+  `equilibration_blocks`, `energy_unit`, `orbital_file_template` and a kernel
+  version.
+  `work_dir` is left out, because it does not change the energy.
+- Errors :: none.
+
+#### `rgpot::QMCError`
+
+- Inputs :: a message; the class inherits the constructors of
+  `std::runtime_error`.
+- Units :: none.
+- Outputs :: the exception `rgpot::QMCPot` throws when a run fails: no
+  configuration, no executable, a run directory that cannot be made or
+  emptied, a deck that cannot be written, a process that cannot start, is
+  ended by a signal or exits with a non-zero status, no `scalar.dat`, more
+  than one `scalar.dat` for the last series, a malformed `scalar.dat`, fewer
+  than 16 blocks after equilibration, and a blocking estimate that reaches no
+  plateau.
+  The message of a failed run names the deck and ends with the last 2048 bytes
+  of the standard error and of the standard output of the process.
+  Input the caller got wrong throws `std::invalid_argument` instead.
+- Errors :: none.
+
+#### `rgpot::qmc::ScalarSeries`
+
+- Inputs :: none; a struct that `rgpot::qmc::parseScalarDat` fills from the
+  text of a `scalar.dat` (`CppCore/rgpot/QMCPot/QMCFiles.hpp`).
+- Units :: the unit QMCPACK wrote, hartree unless the deck says otherwise.
+- Outputs :: `energy` (`LocalEnergy`), `energy_sq` (`LocalEnergy_sq`) and
+  `weight` (`BlockWeight`), one entry per block.
+  The columns are found by name in the first line that starts with `#`, and
+  the other columns are skipped.
+- Errors :: none on the struct.
+  `parseScalarDat` throws `std::runtime_error` for a file without a header,
+  a missing column, a row with another number of fields, a field that is not a
+  finite number, a weight that is not positive, and a file without rows.
+
+#### `rgpot::qmc::BlockingLevel`
+
+- Inputs :: none; one level of the blocking transformation, filled by
+  `rgpot::qmc::blockingEstimate`.
+- Units :: `standard_error` and `error_of_error` in the unit of the series.
+- Outputs :: `blocks` (the number of blocks at the level), `standard_error`
+  (the standard error of the weighted mean with those blocks taken as
+  independent) and `error_of_error` (`standard_error` over the square root of
+  twice `blocks` minus one).
+- Errors :: none.
+
+#### `rgpot::qmc::EnergyEstimate`
+
+- Inputs :: none; the result of `rgpot::qmc::blockingEstimate` and
+  `rgpot::qmc::estimateEnergy`.
+- Units :: `mean`, `standard_error` and `naive_standard_error` in the unit of
+  the series, `local_energy_variance` in its square.
+- Outputs :: `mean` (the mean of `LocalEnergy` weighted by `BlockWeight`),
+  `standard_error` (the value at `plateau_level`), `naive_standard_error`
+  (level 0), `local_energy_variance` (the weighted mean of `LocalEnergy_sq`
+  minus `mean` squared), `effective_samples` (`blocks` times the squared ratio
+  of `naive_standard_error` to `standard_error`, at least 1), `equilibration`
+  (leading blocks discarded), `blocks` (blocks kept), `plateau_level`,
+  `plateau` and `levels` (one `rgpot::qmc::BlockingLevel` per level, level 0
+  first).
+  Each level merges neighbouring blocks in pairs, adding their weights and
+  dropping an odd last block.
+  `plateau_level` is the first level that no later level exceeds by more than
+  that later level's `error_of_error`.
+  `plateau` is false when that level holds fewer than
+  `rgpot::qmc::kMinPlateauBlocks` (16) blocks.
+  `rgpot::qmc::equilibrationLength` gives the automatic `equilibration`: the
+  truncation point, at most half the series, that minimises the squared
+  standard error of the mean of the blocks that remain.
+- Errors :: none on the struct.
+  `blockingEstimate` throws `std::runtime_error` when fewer than
+  `rgpot::qmc::kMinBlocks` (16) blocks remain after the discard, or the kept
+  energies are all equal.
+
+#### `rgpot::qmc::DeckValues`
+
+- Inputs :: none; a struct that `rgpot::QMCPot` fills from its
+  `rgpot::QMCConfig` and the selected orbital key for
+  `rgpot::qmc::renderDeck`.
+- Units :: `time_step` in 1/hartree and `target_uncertainty` in the unit of
+  the series; the other fields have no unit.
+- Outputs :: what a deck template can ask for besides the geometry: `method`,
+  `walkers`, `time_step`, `target_uncertainty`, `blocks`, `orbital_key` and
+  `orbital_file_template`.
+  `renderDeck` replaces `@RGPOT_POSITIONS@` (one row per atom, bohr),
+  `@RGPOT_IONIDS@`, `@RGPOT_NATOMS@`, `@RGPOT_LATTICE@` (three rows, bohr),
+  `@RGPOT_METHOD@`, `@RGPOT_WALKERS@`, `@RGPOT_TIMESTEP@`, `@RGPOT_BLOCKS@`,
+  `@RGPOT_TARGET_UNCERTAINTY@`, `@RGPOT_ORBITAL_KEY@` and
+  `@RGPOT_ORBITAL_FILE@`.
+- Errors :: none on the struct.
+  `renderDeck` throws `std::invalid_argument` for a template without
+  `@RGPOT_POSITIONS@`, a token whose value is zero or absent, a token that
+  starts with `@RGPOT_` and is not in the list, and an atomic number outside 1
+  to 118.
 
 ### ORCA through liborcac
 
@@ -26865,6 +27586,8 @@ potserv <port> <PotentialType>
   `ModifiedMullerBrown`, `LEPS-HH2`, `LEPS-HCl2`, `LEPS-FH2`, `DoubleWell`,
   `CoupledProtonWell`, `Composite`, `D2`, `D2Cpmd`,
   `NWChem[:basis[:theory[:xc]]]` and `CPMD` are always offered.
+  `QMCPACK` is offered on every host except Windows; it starts without a
+  configuration and takes the `qmcpack` arm through `configure`.
   The rest depend on the build: `CuH2` and `EAMAl` (the Fortran potentials),
   `CBE`, `IPI:unix:<path>`, `IPI:tcp:<host>:<port>`, `XTB`, `GFNFF`, `GFN0xTB`,
   `GFN1xTB`, `TBLite`, `TBLiteGFN2`, `TBLiteGFN1`, `TBLiteIPEA1`, `D3`, `D4`,
@@ -27386,10 +28109,10 @@ It is a union whose arms and ordinals are `none` @0, `nwchem` @1, `cpmd` @2,
 `metatomic` @4, `lammps` @5, `xtb` @6, `tblite` @7, `uma` @8, `lj` @9, `morse`
 @10, `zbl` @11, `d3` @12, `d4` @13, `mopac` @14, `skala` @15, `expr` @16, `cp2k`
 @17, `composite` @18, `d2` @19, `d2cpmd` @20, `mullerBrown` @21, `gpr` @27,
-`potlib` @28, `external` @29, `plugin` @30 and `orca` @31. rgpot added
+`potlib` @28, `external` @29, `plugin` @30, `orca` @31 and `qmcpack` @32. rgpot added
 `composite`, `d2`, `d2cpmd` and `mullerBrown`, `D4Params.periodic` and
 `D2CpmdParams.symmetry` before rgconf adopted them at the same ordinals; `gpr`,
-`potlib`, `external`, `plugin` and `orca` are rgconf's.
+`potlib`, `external`, `plugin`, `orca` and `qmcpack` are rgconf's.
 Outside the union, `common` @3 is a `CommonMethodSpec` overlay, and rgconf's
 `commonPatch` @22, `neighborList` @23, `rpcEndpoint` @24, `logPotentialCalls`
 @25 and `emtRasmussenParameters` @26 follow it.
@@ -27400,10 +28123,74 @@ setup only.
 `potserv` applies `nwchem`, `cpmd`, `morse`, `composite`, `d2`, `d2cpmd` and
 `mullerBrown` on the matching backend.
 It applies `cp2k` on a build with CP2K and `d4` on a build with dftd4.
+It applies `qmcpack` on the `QMCPACK` backend, which every build except a
+Windows one has.
 `none` is a no-op on every backend.
 Every other arm gets `ok=false` with a message that names the arm.
 An arm from a newer schema is named by its discriminant.
 `D3Pot` stays an in-process `Potential` summand; `potserv` refuses the `d3` arm.
+
+### QMCPACK arm (`PotentialConfig.qmcpack` / `QmcpackParams`)
+
+With `potserv <port> QMCPACK`, pass `configure` with the `qmcpack` arm set
+before the first `calculate`.
+Each accepted `configure` builds a new `QMCPot` from the arm and replaces the
+previous one; a rejected one returns `ok=false` with the reason and changes
+nothing.
+The server then writes a deck from the template for every request, runs the
+command and returns the energy with its standard error.
+Forces are not returned, and the caller owns the mapping from a geometry to
+its orbital file.
+The how-to is [QMCPACK energies with an error bar](https://rgpot.rgoswami.me/howto/qmcpack.html).
+
+| Field                     | Ordinal | Type         | Default   | Meaning                                                    |
+|---------------------------|---------|--------------|-----------|------------------------------------------------------------|
+| `command`                 |       0 | `List(Text)` | empty     | Argument vector with `@RGPOT_INPUT@` and `@RGPOT_WORKDIR@` |
+| `deckTemplatePath`        |       1 | `Text`       | empty     | File holding the deck template                             |
+| `method`                  |       2 | `Text`       | `dmc`     | `vmc` or `dmc`; fills `@RGPOT_METHOD@`                     |
+| `walkers`                 |       3 | `UInt32`     | 0         | Fills `@RGPOT_WALKERS@`; 0 is not set                      |
+| `timeStep`                |       4 | `Float64`    | 0         | Fills `@RGPOT_TIMESTEP@`, 1/hartree; 0 is not set          |
+| `targetEnergyUncertainty` |       5 | `Float64`    | 0         | Standard error asked for, in `energyUnit`; 0 is no target  |
+| `maxBlocks`               |       6 | `UInt32`     | 0         | Fills `@RGPOT_BLOCKS@`; 0 is not set                       |
+| `equilibrationBlocks`     |       7 | `UInt32`     | 0         | Leading blocks discarded; 0 is chosen from the series      |
+| `energyUnit`              |       8 | `Text`       | `hartree` | Unit of `LocalEnergy` in the `scalar.dat`                  |
+| `workDir`                 |       9 | `Text`       | empty     | Parent of the run directory                                |
+| `orbitalFileTemplate`     |      10 | `Text`       | empty     | Path with `@RGPOT_ORBITAL_KEY@`                            |
+
+`command` and `deckTemplatePath` are required.
+`ForceInput.hasOrbitalKey` and `ForceInput.orbitalKey` select the orbital file
+of one request through `orbitalFileTemplate`.
+The server does not act on `targetEnergyUncertainty`: it passes the number to
+the deck as `@RGPOT_TARGET_UNCERTAINTY@` and reports the standard error the
+run reached.
+
+### Stochastic energies (`PotentialResult` and `Capabilities`)
+
+Schema protocol minor 5 adds the members a sampled energy needs.
+They follow the members of minor 4, so a message from an older peer decodes
+with the defaults in the table, and an older peer reading a newer message sees
+the fields it knows unchanged.
+
+| Member                              | Ordinal | Type      | Default | Meaning                                                   |
+|-------------------------------------|---------|-----------|---------|-----------------------------------------------------------|
+| `PotentialResult.energyUncertainty` |      33 | `Float64` | 0       | One standard error of `energy`, in the unit of `energy`   |
+| `PotentialResult.energySamples`     |      34 | `UInt64`  | 0       | Effective independent samples behind `energyUncertainty`  |
+| `PotentialResult.forcesValid`       |      35 | `Bool`    | true    | False when the backend returns no forces; `forces` is empty |
+| `Capabilities.energyStochastic`     |      20 | `Bool`    | false   | The energy is a statistical estimate                      |
+
+`potserv` sets them for the `QMCPACK` backend only: `energyUncertainty` and
+`energySamples` from the blocking estimate, `forcesValid = false` with an
+empty `forces` list, `energyStochastic = true`, and an operations list that
+holds `energy` without `forces`.
+`energyUncertainty` is converted to `ForceInput.energyUnit` with the energy.
+Every other backend leaves the four members at their defaults.
+A client that requires the `forces` operation, as the force calls of the C and
+Rust clients do, refuses such a server before the first `calculate`; the Rust
+call for it is `RpcClient::calculate_energy`, and the ASE calculator drops
+`forces` from its implemented properties.
+The handshake constants `kProtocolMinor`, `PROTOCOL_MINOR` (Rust) and
+`PROTOCOL_MINOR` (Python) stay at 2: no request field was added, so no request
+needs a newer server.
 
 ### NWChem arm (`PotentialConfig.nwchem` / `NWChemParams`)
 
@@ -33408,6 +34195,9 @@ Results returned from a potential energy evaluation.
 | `PotentialResult.perAtomEnergies` | 30 | `List(Float64)` |  | No comment in the schema. |
 | `PotentialResult.perAtomUncertainties` | 31 | `List(Float64)` |  | No comment in the schema. |
 | `PotentialResult.forceEvalCount` | 32 | `UInt64` | `1` | No comment in the schema. |
+| `PotentialResult.energyUncertainty` | 33 | `Float64` | `0` | One standard error of energy, in the unit of energy; 0 for a deterministic backend. |
+| `PotentialResult.energySamples` | 34 | `UInt64` | `0` | Effective independent samples behind energyUncertainty; 0 when the energy is not sampled. |
+| `PotentialResult.forcesValid` | 35 | `Bool` | `true` | False when the backend returns no forces; forces is then empty. |
 
 #### struct Capabilities
 
@@ -33437,6 +34227,7 @@ Backends fill it from their compiled feature inventory, so a stub build reports 
 | `Capabilities.bridgeFeatures` | 17 | `UInt64` |  | eindir bridge feature bitset. |
 | `Capabilities.buildVersion` | 18 | `Text` |  | Version of the build that produced this message; empty when unknown. |
 | `Capabilities.buildRevision` | 19 | `Text` |  | Source revision of that build (e.g. a git commit); empty when unknown. |
+| `Capabilities.energyStochastic` | 20 | `Bool` | `false` | Protocol minor 5: energy is a statistical estimate and every result carries energyUncertainty. |
 
 #### enum Capabilities.Operation
 
@@ -33598,6 +34389,7 @@ Add new arms as new potentials gain runtime knobs (e.g. metatomic @2 :MetatomicP
 | `PotentialConfig.external` | 29 | `arm ExternalPotParams` |  | Selects this arm of the union, which carries a `ExternalPotParams`. |
 | `PotentialConfig.plugin` | 30 | `arm PluginPotentialParams` |  | Selects this arm of the union, which carries a `PluginPotentialParams`. |
 | `PotentialConfig.orca` | 31 | `arm ORCAParams` |  | orcac engine shim (ORCA through a child process) |
+| `PotentialConfig.qmcpack` | 32 | `arm QmcpackParams` |  | QMCPot (QMCPACK through a child process, energy with an error bar) |
 | `PotentialConfig.common` | 3 | `CommonMethodSpec` |  | Normalized overlay applied BEFORE the native arm; native settings win. |
 | `PotentialConfig.commonPatch` | 22 | `CommonMethodPatch` |  | No comment in the schema. |
 | `PotentialConfig.neighborList` | 23 | `Common.NeighborListConfig` |  | No comment in the schema. |
@@ -36371,6 +37163,31 @@ Keywords that start with `!` or `%`, or span several lines, are copied verbatim 
 | `ORCAParams.scratchDir` | 9 | `Text` |  | Parent of the per-instance working directory; empty uses the temporary directory. |
 | `ORCAParams.keepFiles` | 10 | `Bool` | `false` | Keep the working directory after the instance ends. |
 | `ORCAParams.timeoutS` | 11 | `Float64` | `3600.0` | Seconds for one orca run; 0 waits without a limit. |
+
+#### struct QmcpackParams
+
+QMCPACK backend arm (QMCPACK through a child process, energy only).
+The server writes a deck from the file deckTemplatePath names, runs command in a run directory of its own and reads the scalar.dat of the last series QMCPACK writes.
+The reply carries PotentialResult.energy, energyUncertainty and energySamples with forcesValid = false: no forces are returned. command is an argument vector, not a shell line.
+In each argument @RGPOT_INPUT@ is replaced by the deck file name and @RGPOT_WORKDIR@ by the run directory, which is also the working directory of the process.
+The deck template must contain @RGPOT_POSITIONS@ (one row of three coordinates per atom, in bohr, in the order of ForceInput.pos).
+The other tokens are optional: @RGPOT_IONIDS@ (element symbols in that order), @RGPOT_NATOMS@, @RGPOT_LATTICE@ (three rows, bohr), @RGPOT_METHOD@, @RGPOT_WALKERS@, @RGPOT_TIMESTEP@, @RGPOT_BLOCKS@, @RGPOT_TARGET_UNCERTAINTY@, @RGPOT_ORBITAL_KEY@ and @RGPOT_ORBITAL_FILE@.
+The orbitals of a geometry are the caller's: ForceInput.orbitalKey selects a prepared orbital file through orbitalFileTemplate, in which @RGPOT_ORBITAL_KEY@ is replaced by the key.
+The server never generates orbitals.
+
+| Member | Ordinal | Type | Default | Description |
+|-
+| `QmcpackParams.command` | 0 | `List(Text)` |  | Argument vector with @RGPOT_INPUT@ and @RGPOT_WORKDIR@. Required. |
+| `QmcpackParams.deckTemplatePath` | 1 | `Text` |  | File holding the deck template. Required. |
+| `QmcpackParams.method` | 2 | `Text` | `"dmc"` | vmc or dmc; fills @RGPOT_METHOD@. |
+| `QmcpackParams.walkers` | 3 | `UInt32` | `0` | Fills @RGPOT_WALKERS@; 0 leaves the count to the deck. |
+| `QmcpackParams.timeStep` | 4 | `Float64` | `0` | Fills @RGPOT_TIMESTEP@, in QMCPACK's unit (1/hartree); 0 leaves it to the deck. |
+| `QmcpackParams.targetEnergyUncertainty` | 5 | `Float64` | `0` | Standard error asked for, in energyUnit; fills @RGPOT_TARGET_UNCERTAINTY@. 0 sets no target. |
+| `QmcpackParams.maxBlocks` | 6 | `UInt32` | `0` | Fills @RGPOT_BLOCKS@, the length of the run; 0 leaves it to the deck. |
+| `QmcpackParams.equilibrationBlocks` | 7 | `UInt32` | `0` | Leading blocks discarded before the estimate; 0 chooses the count from the series. |
+| `QmcpackParams.energyUnit` | 8 | `Text` | `"hartree"` | Unit of LocalEnergy in the scalar.dat; QMCPACK reports hartree. |
+| `QmcpackParams.workDir` | 9 | `Text` | `""` | Parent of the run directory; empty uses the temporary directory. |
+| `QmcpackParams.orbitalFileTemplate` | 10 | `Text` | `""` | Path with @RGPOT_ORBITAL_KEY@; fills @RGPOT_ORBITAL_FILE@ from ForceInput.orbitalKey. |
 
 #### struct MOPACParams
 
@@ -39524,6 +40341,8 @@ The name MEAM builds it periodic and with stress on unless stress is 0.
 A shared librgpot built with with_rust_core exports 133 rgpot_*
 symbols, or 141 with rpc. The same link without this potential
 exports 132, or 140 with rpc.
+
+A QMCPACK energy can now be used as an oracle with an error bar. `potserv <port> QMCPACK` takes the new `qmcpack` arm of `PotentialConfig` (`QmcpackParams`: an argument vector, a deck template, the method, walker count, time step, run length, equilibration blocks, energy unit, working directory and an orbital file template), writes the deck with the geometry substituted, runs the command and reads the `scalar.dat` of the last series. The reply carries the weighted mean of `LocalEnergy` in `PotentialResult.energy`, one standard error from Flyvbjerg-Petersen blocking in the new `energyUncertainty`, the effective sample count in `energySamples`, and `forcesValid = false` with an empty `forces` list: forces are not returned. `Capabilities.energyStochastic` marks such a server, whose operations list holds `energy` only. The caller owns the mapping from a geometry to its orbital file and names it with `ForceInput.orbitalKey`. A failed or missing run, and a series too short for the estimate to reach a plateau, are errors with the tail of the process's stderr. In C++ the backend is `rgpot::QMCPot` with `rgpot::QMCConfig`, built on every host except Windows; `rgpot::makePotential` builds it for the arm. The ASE calculator `RgpotRpcCalculator` exposes `energy_stochastic`, `get_energy_uncertainty` and `get_energy_samples` and drops `forces` for such a server, and the Rust client gains `RpcClient::calculate_energy` returning `compat::EnergyEstimate`. The members follow those of the previous schema, so older peers interoperate: a message without them decodes as a deterministic energy with valid forces. The schema protocol minor is 5.
 
 The Rust RPC server now fails a stress request that its potential answers without a stress, with the message the C++ server uses, instead of replying with energy and forces and no stress. It also serves the `calculateStress` method. A non-finite cell returns an error from the Rust EAM table, and a non-positive or non-finite volume does too, before any stress is published. C++ `EAMTablePot::compute` throws when a periodic cell volume is not positive.
 
