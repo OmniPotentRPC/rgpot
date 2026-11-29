@@ -2,6 +2,7 @@
 // Copyright 2023--present rgpot developers
 
 #include "rgpot/NWChemPot/NWChemPot.hpp"
+#include "rgpot/stress.hpp"
 
 #include <capnp/message.h>
 #include <capnp/serialize.h>
@@ -367,6 +368,7 @@ void NWChemPot::forceImpl(const ForceInput &in, ForceOut *out) const {
   for (int i = 0; i < n * 3; ++i)
     out->F[static_cast<size_t>(i)] =
         grad[static_cast<size_t>(i)] * NEG_GRAD_TO_FORCE;
+  clearStress(out);
 }
 
 } // namespace rgpot

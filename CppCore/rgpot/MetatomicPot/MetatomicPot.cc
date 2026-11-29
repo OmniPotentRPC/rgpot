@@ -2,6 +2,7 @@
 // Copyright 2023--present rgpot developers
 
 #include "rgpot/MetatomicPot/MetatomicPot.hpp"
+#include "rgpot/stress.hpp"
 #include "rgpot/MetatomicPot/ForceVariance.hpp"
 #include "rgpot/MetatomicPot/vesin_compat.hpp"
 #include "rgpot/ParamHash.hpp"
@@ -578,6 +579,7 @@ void MetatomicPot::forceImpl(const ForceInput &in, ForceOut *out) const {
   } else {
     out->variance = 0.0;
   }
+  clearStress(out);
 }
 
 
@@ -681,7 +683,7 @@ void MetatomicPot::forceBatchImpl(const ForceBatch &batch) const {
       std::memcpy(batch.out[s].F, forces_tensor.contiguous().data_ptr<double>(),
                   n * sizeof(double));
       batch.out[s].variance = 0.0;
-      batch.out[s].has_stress = 0;
+      clearStress(&batch.out[s]);
     }
   } catch (const std::exception &) {
     sequential();

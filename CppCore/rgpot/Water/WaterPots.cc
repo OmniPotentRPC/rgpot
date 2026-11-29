@@ -1,4 +1,5 @@
 #include "rgpot/Water/WaterPots.hpp"
+#include "rgpot/stress.hpp"
 
 #include "rgpot/Water/spce_ccl.hpp"
 #include "rgpot/Water/tip4p_ccl.hpp"
@@ -27,7 +28,7 @@ void prepare(const ForceInput &in, ForceOut *out) {
   }
   out->energy = 0.0;
   out->variance = 0.0;
-  out->has_stress = 0;
+  clearStress(out);
 }
 
 void diagonalBox(const double *box, double diag[3]) {

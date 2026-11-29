@@ -2,6 +2,7 @@
 // Copyright 2023--present rgpot developers
 
 #include "rgpot/Models/ModelPots.hpp"
+#include "rgpot/stress.hpp"
 #include "rgpot/ParamHash.hpp"
 #include "rgpot/units.hpp"
 
@@ -368,6 +369,7 @@ void AnalyticModelPot::forceImpl(const ForceInput &in, ForceOut *out) const {
   std::fill_n(out->F, carrier, 0.0);
   for (std::size_t i = 0; i < dimensions(); ++i)
     out->F[i] = -got.gradient[i];
+  clearStress(out);
 }
 
 void AnalyticModelPot::hessianVectorImpl(const ForceInput &in, const double *v,

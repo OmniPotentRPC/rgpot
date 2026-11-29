@@ -9,6 +9,7 @@
 #include "rgpot/ExternalPot/md_units.hpp"
 #include "rgpot/LennardJones/LJPot.hpp"
 #include "rgpot/nlist/detail/OrthorhombicCell.hpp"
+#include "rgpot/stress.hpp"
 #include "rgpot/MDSession/ProjectedLangevin.hpp"
 #include "rgpot/engine_c_abi.h"
 #include "rgpot/plugin/DynLib.hpp"
@@ -935,7 +936,7 @@ void LammpsPot::forceImpl(const ForceInput &in, ForceOut *out) const {
     if (status != 0)
       throw std::runtime_error("rgpot_engine_force failed");
     out->variance = variance;
-    out->has_stress = 0;
+    clearStress(out);
     return;
   }
 
@@ -975,7 +976,7 @@ void LammpsPot::forceImpl(const ForceInput &in, ForceOut *out) const {
   out->variance = 0.0;
   for (unsigned int i = 0; i < forces.size(); ++i)
     out->F[i] = forces[i];
-  out->has_stress = 0;
+  clearStress(out);
   const auto stress = potential_result.getStress();
   if (stress.size() != 0 && stress.size() != 9)
     throw std::runtime_error("lammpc returned " +
@@ -1044,7 +1045,7 @@ void eval_native(NativeState &state, const ForceInput &in, ForceOut *out,
   for (size_t i = 0; i < n3; ++i) {
     out->F[i] = state.forces[i] * md::kEvAPerKjNm;
   }
-  out->has_stress = 0;
+  clearStress(out);
 }
 
 struct GromacsPot::Impl {
