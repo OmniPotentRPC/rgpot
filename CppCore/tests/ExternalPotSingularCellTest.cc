@@ -107,11 +107,12 @@ bool row_is_zero(const std::array<double, 9> &box) {
 template <typename Pot>
 rgpot::ForceOut evaluate(Pot &pot, std::size_t n,
                          const std::array<double, 9> &box,
-                         std::vector<double> &forces) {
+                         std::vector<double> &forces,
+                         bool compute_stress = false) {
   const double pos[] = {0.0, 0.0, 0.0, 2.7, 0.0, 0.0};
   const int types[] = {18, 18};
   forces.assign(3 * n, 0.0);
-  rgpot::ForceInput in{n, pos, types, box.data()};
+  rgpot::ForceInput in{n, pos, types, box.data(), compute_stress};
   rgpot::ForceOut out{};
   out.F = forces.data();
   pot.forceImpl(in, &out);
@@ -220,7 +221,7 @@ template <typename Pot> void require_rejection(Pot &pot) {
   const auto zero = evaluate(pot, 2, diagonal(0.0, 0.0, 0.0), forces);
   REQUIRE(zero.has_stress == 0);
   const auto edge = evaluate(pot, 2, diagonal(0.0, 5.0, 5.0), forces);
-  const auto good = evaluate(pot, 2, diagonal(10.0, 11.0, 12.0), forces);
+  const auto good = evaluate(pot, 2, diagonal(10.0, 11.0, 12.0), forces, true);
   // An orthorhombic zero row is not singular. The kernel runs and
   // returns the ordinary energy, and the volume is not positive so
   // there is no stress.
@@ -235,13 +236,13 @@ template <typename Pot> void require_rejection(Pot &pot) {
   // is too fine at 471. It still bins at 100 and is too fine at 500,
   // and through 1e20. The row-shear cell still bins at 2313 and the
   // mesh is too fine at 2314. It still bins at 2000 and is too fine at
-  // 3000, and through 1e20. The volume is finite, so the in-process
-  // call reports stress.
+  // 3000, and through 1e20. The volume is finite, so a call that
+  // sets compute_stress reports stress.
   const auto tri_large = scaled_unit_tri(1e20);
   REQUIRE(std::isfinite(stored_det(tri_large)));
   REQUIRE(std::abs(normalized_det(tri_large)) > bound);
   REQUIRE(std::isfinite(inf_norm(tri_large)));
-  const auto large_scale = evaluate(pot, 2, tri_large, forces);
+  const auto large_scale = evaluate(pot, 2, tri_large, forces, true);
   REQUIRE(large_scale.energy == good.energy);
   REQUIRE(std::isfinite(large_scale.energy));
   REQUIRE(large_scale.has_stress == 1);
@@ -250,11 +251,11 @@ template <typename Pot> void require_rejection(Pot &pot) {
   for (int k = 0; k < 9; ++k) {
     row_large[static_cast<std::size_t>(k)] = row_unit[k] * 1e20;
   }
-  const auto row_out = evaluate(pot, 2, row_large, forces);
+  const auto row_out = evaluate(pot, 2, row_large, forces, true);
   REQUIRE(row_out.energy == good.energy);
   REQUIRE(row_out.has_stress == 1);
   const auto wide = diagonal(1e8, 1e8, 1e8);
-  const auto wide_out = evaluate(pot, 2, wide, forces);
+  const auto wide_out = evaluate(pot, 2, wide, forces, true);
   REQUIRE(wide_out.energy == good.energy);
   REQUIRE(std::isfinite(wide_out.energy));
   REQUIRE(wide_out.has_stress == 1);
@@ -506,7 +507,7 @@ TEST_CASE("Gromacs and OpenMM reject a non-finite or singular skew cell",
 
   std::vector<double> forces;
   const auto reference =
-      evaluate(gromacs, 2, diagonal(10.0, 11.0, 12.0), forces);
+      evaluate(gromacs, 2, diagonal(10.0, 11.0, 12.0), forces, true);
   REQUIRE(std::isfinite(reference.energy));
   REQUIRE(reference.has_stress == 1);
   const auto openmm_reference =
