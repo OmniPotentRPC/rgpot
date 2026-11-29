@@ -17,8 +17,10 @@ The energies are in hartree. QMCPACK is distributed under the University of
 Illinois/NCSA Open Source License, Copyright (c) 2003 University of Illinois
 Board of Trustees; the file is redistributed under that license.
 
-`QMCFilesTest.cc` checks the parser and the blocking estimate against numbers
-computed independently from the same rows.
+The tests read it twice: `QMCFilesTest.cc` checks the parser and the blocking
+estimate against numbers computed independently from the same rows, and
+`tests/qmcpack_stub.py` copies it into a run directory in place of a QMCPACK
+run.
 
 Reference values, from the 32 rows:
 

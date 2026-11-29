@@ -245,6 +245,7 @@ meam_c_entry | tests core | custom |
 meam_stress_bench_errors | tests core python | custom workdir=. | @bench
 ORCAPotTest | tests core orca | unit orca_pot_test ORCAPotTest.cc |
 QMCFilesTest | tests core posix | unit qmc_files_test QMCFilesTest.cc |
+QMCPotTest | tests core posix python | unit qmc_pot_test QMCPotTest.cc |
 EAMMultiImageTest | tests core eam_table | unit eam_multi_image_test EAMMultiImageTest.cc |
 CuH2 Utils Test | tests core xtensor | unit cuh2_util_test cuh2UtilsTest.cc |
 TestTempDirTest | tests core | unit test_temp_dir_test TestTempDirTest.cc |
