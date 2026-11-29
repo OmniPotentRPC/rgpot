@@ -15,6 +15,7 @@
 #include "rgpot/abi/EngineDlopen.hpp"
 #include "rgpot/abi/ProfileLoader.hpp"
 #include "rgpot/rpc/PotentialConfigArm.hpp"
+#include "rgpot/stress.hpp"
 #include "rgpot/units.hpp"
 
 #include <algorithm>
@@ -96,7 +97,8 @@ bool try_load_engine(EngineBundle &b, const std::string &engine_path) {
   }
 
   auto &lib = b.profile.lib();
-  b.energy_gradient = lib.sym_optional<EnergyGradientFn>("cpmdc_energy_gradient");
+  b.energy_gradient =
+      lib.sym_optional<EnergyGradientFn>("cpmdc_energy_gradient");
   b.adopt_comm = lib.sym_optional<AdoptCommFn>("cpmdc_adopt_calculator_comm");
   b.set_params = lib.sym_optional<SetParamsFn>("cpmdc_set_params");
   b.session_create = lib.sym_optional<SessionCreateFn>("cpmdc_session_create");
@@ -538,6 +540,9 @@ void CPMDPot::forceImpl(const ForceInput &in, ForceOut *out) const {
 }
 
 void CPMDPot::forceImplOrThrow(const ForceInput &in, ForceOut *out) const {
+  // An engine failure throws before the success path stores the tensor.
+  // Clear first so that throw leaves a zero tensor.
+  clearStress(out);
   // A configured instance can outlive a refused calculator binding.
   if (thisCalculator().index < 0)
     fail_force("CPMDPot: calculator binding was refused");

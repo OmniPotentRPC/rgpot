@@ -44,6 +44,12 @@ CPMDCResult cpmdc_energy_gradient(int n_atoms, const double *positions_ang,
   (void)params_capnp;
   (void)params_capnp_size_bytes;
   CPMDCResult result{};
+  if (atomic_numbers != nullptr && atomic_numbers[0] == 0) {
+    result.ok = 0;
+    std::strncpy(result.message, "gradient refused",
+                 sizeof(result.message) - 1);
+    return result;
+  }
   if (n_atoms <= 0 || grad_h_bohr == nullptr) {
     result.ok = 0;
     std::strncpy(result.message, "gradient engine needs atoms",

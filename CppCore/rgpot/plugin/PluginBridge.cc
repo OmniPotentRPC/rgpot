@@ -64,6 +64,12 @@ public:
   uint64_t paramsKey() const noexcept override { return m_key; }
 
   void forceImpl(const ForceInput &input, ForceOut *output) const override {
+    // A bad buffer throws before calculate. Clear first so that throw
+    // cannot leave the caller's previous tensor.
+    if (output) {
+      output->has_stress = 0;
+      std::fill(std::begin(output->stress), std::end(output->stress), 0.0);
+    }
     if (!output || !input.box || input.nAtoms > std::numeric_limits<size_t>::max() / 3 ||
         (input.nAtoms && (!input.pos || !input.atmnrs || !output->F)))
       throw std::invalid_argument("invalid plugin force buffers");
