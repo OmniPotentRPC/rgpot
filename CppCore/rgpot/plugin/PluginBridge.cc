@@ -82,6 +82,9 @@ public:
         input.nAtoms, m_positions.data(), input.atmnrs, cell};
     rgpot_plugin_output_t response{
         std::numeric_limits<double>::quiet_NaN(), 0.0, m_forces.data()};
+    // A failed calculate must not leave the caller's previous tensor.
+    output->has_stress = 0;
+    std::fill(std::begin(output->stress), std::end(output->stress), 0.0);
     if (m_descriptor.calculate(m_instance.get(), &request, &response) != RGPOT_PLUGIN_OK)
       throw std::runtime_error(pluginError(m_descriptor, m_instance.get(),
                                           "plugin calculate failed"));

@@ -1284,6 +1284,84 @@ TEST_CASE("Species Fortran kernels clear a stale stress",
   requireStaleStressCleared(rgpot::fortranpots::WaterHPot{}, inW, fw.data());
 }
 
+TEST_CASE("A failing Fortran call clears a stale stress", "[fortran][stress]") {
+  auto expect_cleared = [](const auto &call) {
+    double forces[12];
+    std::fill(forces, forces + 12, 3.0);
+    rgpot::ForceOut out{};
+    out.F = forces;
+    out.has_stress = 7;
+    for (int i = 0; i < 9; ++i) {
+      out.stress[i] = static_cast<double>(i + 1);
+    }
+    REQUIRE_THROWS(call(out));
+    REQUIRE(out.has_stress == 0);
+    for (const double v : out.stress) {
+      REQUIRE(v == 0.0);
+    }
+  };
+
+  const double thin[9] = {1, 0, 0, 0, 1, 0, 0, 0, 1};
+  const double pair[6] = {0, 0, 0, 0.2, 0, 0};
+  const int silicon[2] = {14, 14};
+  const rgpot::fortranpots::EDIPPot edip;
+  expect_cleared([&](rgpot::ForceOut &out) {
+    rgpot::ForceInput in{.nAtoms = 2,
+                         .pos = pair,
+                         .atmnrs = silicon,
+                         .box = thin,
+                         .compute_stress = true};
+    edip.forceImpl(in, &out);
+  });
+
+  const double zero_box[9] = {};
+  const int aluminium[2] = {13, 13};
+  const rgpot::fortranpots::EAMAlPot eamal;
+  expect_cleared([&](rgpot::ForceOut &out) {
+    rgpot::ForceInput in{.nAtoms = 2,
+                         .pos = pair,
+                         .atmnrs = aluminium,
+                         .box = zero_box,
+                         .compute_stress = true};
+    eamal.forceImpl(in, &out);
+  });
+
+  const double one[3] = {0, 0, 0};
+  const double box[9] = {20, 0, 0, 0, 20, 0, 0, 0, 20};
+  const int not_iron = 1;
+  const rgpot::fortranpots::FeHePot fehe;
+  expect_cleared([&](rgpot::ForceOut &out) {
+    rgpot::ForceInput in{.nAtoms = 1,
+                         .pos = one,
+                         .atmnrs = &not_iron,
+                         .box = box,
+                         .compute_stress = true};
+    fehe.forceImpl(in, &out);
+  });
+
+  const int not_copper = 2;
+  const rgpot::fortranpots::CuH2Pot cuh2;
+  expect_cleared([&](rgpot::ForceOut &out) {
+    rgpot::ForceInput in{.nAtoms = 1,
+                         .pos = one,
+                         .atmnrs = &not_copper,
+                         .box = box,
+                         .compute_stress = true};
+    cuh2.forceImpl(in, &out);
+  });
+
+  const int hydrogen = 1;
+  const rgpot::fortranpots::WaterHPot water;
+  expect_cleared([&](rgpot::ForceOut &out) {
+    rgpot::ForceInput in{.nAtoms = 1,
+                         .pos = one,
+                         .atmnrs = &hydrogen,
+                         .box = box,
+                         .compute_stress = true};
+    water.forceImpl(in, &out);
+  });
+}
+
 TEST_CASE("EAM aluminium matches the EON r2549 Fortran energy",
           "[fortran][eamal]") {
   rgpot::fortranpots::EAMAlPot pot;

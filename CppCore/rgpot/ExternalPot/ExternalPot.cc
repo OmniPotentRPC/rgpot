@@ -944,6 +944,8 @@ void LammpsPot::forceImpl(const ForceInput &in, ForceOut *out) const {
   throw std::runtime_error(
       "lammpc profile mode needs an RPC-capable build (Potentials.capnp.h)");
 #else
+  if (in.compute_stress && !impl_->profile_stress)
+    throw std::runtime_error("lammpc does not provide stress");
   const auto force_input_words = serialize_force_input(in);
   const void *step_ptr = force_input_words.data();
   const size_t step_bytes = force_input_words.size() * sizeof(::capnp::word);
@@ -983,9 +985,6 @@ void LammpsPot::forceImpl(const ForceInput &in, ForceOut *out) const {
                              std::to_string(stress.size()) +
                              " stress values, not 9");
   if (in.compute_stress) {
-    if (!impl_->profile_stress) {
-      throw std::runtime_error("lammpc does not provide stress");
-    }
     if (stress.size() != 9)
       throw std::runtime_error(
           "lammpc declared the stress operation but returned no stress");

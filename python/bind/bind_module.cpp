@@ -1112,7 +1112,11 @@ NB_MODULE(_core, m) {
   meam_cls.def_prop_ro("cutoff", [](const PotHolder<rgpot::MEAMPot> &self) {
     return self.primary().cutoff();
   }, "Radial cutoff rc of the model, in Angstrom.");
-  rgpot::pybind::bind_calls(meam_cls);
+  rgpot::pybind::bind_calls(
+      meam_cls,
+      "Energy, forces, variance, and the Cauchy stress when this potential "
+      "was built with stress true, or when compute_stress is true. The "
+      "kernel runs with the interpreter released.");
 
 #ifdef RGPOT_HAS_FORTRAN_POTS
   bind_default_pot<rgpot::fortranpots::SWPot>(m, "SWPot");
