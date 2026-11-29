@@ -13,7 +13,7 @@
 using Common = import "common.capnp";
 
 # Additive protocol revision implemented by this schema.
-const protocolMinor :UInt16 = 4;
+const protocolMinor :UInt16 = 5;
 
 # @struct ForceInput
 # @brief Input configuration for a potential energy evaluation.
@@ -78,6 +78,10 @@ struct PotentialResult {
   perAtomEnergies @30 :List(Float64);
   perAtomUncertainties @31 :List(Float64);
   forceEvalCount @32 :UInt64 = 1;
+  # --- Protocol minor 5: stochastic energies (append-only) ---
+  energyUncertainty @33 :Float64 = 0; # One standard error of energy, in the unit of energy; 0 for a deterministic backend.
+  energySamples @34 :UInt64 = 0; # Effective independent samples behind energyUncertainty; 0 when the energy is not sampled.
+  forcesValid @35 :Bool = true; # False when the backend returns no forces; forces is then empty.
 }
 
 # @struct Capabilities
@@ -109,6 +113,7 @@ struct Capabilities {
   bridgeFeatures @17 :UInt64; # eindir bridge feature bitset.
   buildVersion   @18 :Text; # Version of the build that produced this message; empty when unknown.
   buildRevision  @19 :Text; # Source revision of that build (e.g. a git commit); empty when unknown.
+  energyStochastic @20 :Bool = false; # Protocol minor 5: energy is a statistical estimate and every result carries energyUncertainty.
 
   enum Operation {
     energy         @0;
@@ -2700,6 +2705,43 @@ struct ORCAParams {
   timeoutS     @11 :Float64 = 3600.0; # Seconds for one orca run; 0 waits without a limit.
 }
 
+# @struct QmcpackParams
+# @brief QMCPACK backend arm (QMCPACK through a child process, energy only).
+#
+# The server writes a deck from the file deckTemplatePath names, runs command
+# in a run directory of its own and reads the scalar.dat of the last series
+# QMCPACK writes. The reply carries PotentialResult.energy, energyUncertainty
+# and energySamples with forcesValid = false: no forces are returned.
+#
+# command is an argument vector, not a shell line. In each argument
+# @RGPOT_INPUT@ is replaced by the deck file name and @RGPOT_WORKDIR@ by the
+# run directory, which is also the working directory of the process.
+#
+# The deck template must contain @RGPOT_POSITIONS@ (one row of three
+# coordinates per atom, in bohr, in the order of ForceInput.pos). The other
+# tokens are optional: @RGPOT_IONIDS@ (element symbols in that order),
+# @RGPOT_NATOMS@, @RGPOT_LATTICE@ (three rows, bohr), @RGPOT_METHOD@,
+# @RGPOT_WALKERS@, @RGPOT_TIMESTEP@, @RGPOT_BLOCKS@,
+# @RGPOT_TARGET_UNCERTAINTY@, @RGPOT_ORBITAL_KEY@ and @RGPOT_ORBITAL_FILE@.
+#
+# The orbitals of a geometry are the caller's: ForceInput.orbitalKey selects
+# a prepared orbital file through orbitalFileTemplate, in which
+# @RGPOT_ORBITAL_KEY@ is replaced by the key. The server never generates
+# orbitals.
+struct QmcpackParams {
+  command          @0 :List(Text);     # Argument vector with @RGPOT_INPUT@ and @RGPOT_WORKDIR@. Required.
+  deckTemplatePath @1 :Text;           # File holding the deck template. Required.
+  method           @2 :Text = "dmc";   # vmc or dmc; fills @RGPOT_METHOD@.
+  walkers          @3 :UInt32 = 0;     # Fills @RGPOT_WALKERS@; 0 leaves the count to the deck.
+  timeStep         @4 :Float64 = 0;    # Fills @RGPOT_TIMESTEP@, in QMCPACK's unit (1/hartree); 0 leaves it to the deck.
+  targetEnergyUncertainty @5 :Float64 = 0; # Standard error asked for, in energyUnit; fills @RGPOT_TARGET_UNCERTAINTY@. 0 sets no target.
+  maxBlocks        @6 :UInt32 = 0;     # Fills @RGPOT_BLOCKS@, the length of the run; 0 leaves it to the deck.
+  equilibrationBlocks @7 :UInt32 = 0;  # Leading blocks discarded before the estimate; 0 chooses the count from the series.
+  energyUnit       @8 :Text = "hartree"; # Unit of LocalEnergy in the scalar.dat; QMCPACK reports hartree.
+  workDir          @9 :Text = "";      # Parent of the run directory; empty uses the temporary directory.
+  orbitalFileTemplate @10 :Text = "";  # Path with @RGPOT_ORBITAL_KEY@; fills @RGPOT_ORBITAL_FILE@ from ForceInput.orbitalKey.
+}
+
 struct MOPACParams {
   charge @0 :Int32 = 0;
   spin @1 :Int32 = 0; # Spin excitations, not multiplicity.
@@ -2782,6 +2824,7 @@ struct PotentialConfig {
     external  @29 :ExternalPotParams;
     plugin    @30 :PluginPotentialParams;
     orca      @31 :ORCAParams;      # orcac engine shim (ORCA through a child process)
+    qmcpack   @32 :QmcpackParams;   # QMCPot (QMCPACK through a child process, energy with an error bar)
   }
   # Normalized overlay applied BEFORE the native arm; native settings win.
   common @3 :CommonMethodSpec;

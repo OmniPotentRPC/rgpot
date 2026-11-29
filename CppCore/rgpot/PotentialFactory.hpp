@@ -19,7 +19,9 @@
  * mopac (MOPACPot), orca (ORCACPot over liborcac C ABI 1, ORCAParams
  * lowered onto its OrcaCConfig; keepFiles is refused; library from
  * ORCAC_LIBRARY, RGPOT_ORCAC_ENGINE, liborcac.so.1, liborcac.so),
- * lammps (the lammpc profile of LammpsPot), and, when the
+ * qmcpack (QMCPot, which runs the QmcpackParams command as a child process
+ * on a POSIX host and returns an energy with a standard error and no
+ * forces), lammps (the lammpc profile of LammpsPot), and, when the
  * build has them, d3 (-Dwith_dftd3), d4 (-Dwith_dftd4), xtb (-Dwith_xtb),
  * tblite (-Dwith_tblite), skala (-Dwith_skala), cp2k (-Dwith_cp2k) and expr
  * (-Dwith_expr).
