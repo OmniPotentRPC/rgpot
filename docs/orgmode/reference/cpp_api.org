@@ -1089,8 +1089,8 @@ Kernel authors accumulate with =pair=, =bond= or =cartesian=, then call
   =LrDispersion=, =LrNlh=, =LrSum=, =Eckart=, =MullerBrown=,
   =ModifiedMullerBrown=, =LepsHH2=, =LepsHCl2=, =LepsFH2=, =DoubleWell=,
   =CoupledProtonWell=, =CBE=, =D2=, =D2Cpmd=, numbered in that order.
-  =MEAM=, =ORCA=, =Engine= and =ORCAC= follow =D2Cpmd=, and =LepsCollinear=
-  follows =ORCAC=.
+  =MEAM=, =ORCA=, =Engine= and =ORCAC= follow =D2Cpmd=, =LepsCollinear=
+  follows =ORCAC=, and =QMC= follows =LepsCollinear=.
 - Errors :: none.
 
 Every enumerator is declared in every build; whether the potential behind it is

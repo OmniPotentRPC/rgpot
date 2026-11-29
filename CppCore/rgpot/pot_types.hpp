@@ -80,7 +80,8 @@ enum class PotType {
   ORCA,         //!< ORCA energy and gradient through a child process.
   Engine,       //!< An engine library over the generic engine C ABI (EnginePot).
   ORCAC,          //!< ORCA through the split liborcac shim (ORCACPot).
-  LepsCollinear   //!< Collinear LEPS with one parameter set per bond.
+  LepsCollinear,  //!< Collinear LEPS with one parameter set per bond.
+  QMC             //!< QMCPACK energy with an error bar through a child process.
 };
 
 } // namespace rgpot
