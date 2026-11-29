@@ -2160,8 +2160,8 @@ rgpot.ase.RgpotCalculator(potential, *, numerical_stress=False, stress_step=1e-6
   | =TersoffPot= | yes | no |
   | =IPIPot= | yes | no |
   | =SumPot= | when at least one term is enabled and every enabled term reports it | no |
-  | =EAMTablePot= | only with =stress= true (default false) | yes |
-  | =MEAMPot= | only with =stress= true (default false) | no |
+  | =EAMTablePot= | yes | yes |
+  | =MEAMPot= | yes | no |
   | =D4Pot= | only with =periodic= true (default false) | no |
   | =EMTPot= | yes | no |
   | =EDIPPot= | no | no |
@@ -2171,14 +2171,15 @@ rgpot.ase.RgpotCalculator(potential, *, numerical_stress=False, stress_step=1e-6
   | =CuH2Pot= | no | no |
   | =WaterHPot= | no | no |
   | =MullerBrownPot= | no | no |
-  | =D3Pot= | no | no |
+  | =D3Pot= | yes | no |
   | =ExprPot= | no | no |
   | =GromacsPot= | yes in process, no through a native engine | no |
   | =OpenMMPot= | yes in process, no through a native engine | no |
   | =LammpsPot= | only when a lammpc profile declares it | no |
 
-=stresses= is listed for =LJPot=, =MorsePot= and an =EAMTablePot= built with
-=stress= true.
+=stresses= is listed for =LJPot=, =MorsePot= and a default =EAMTablePot=.
+That kernel has =evaluate_per_atom= and advertises stress with the
+constructor flag left false.
 =SumPot= reports stress only when at least one term is enabled and every enabled
 term reports it.
 =IPIPot= has no =caps()=.
@@ -2190,8 +2191,11 @@ zero virial, so =get_stress= returns zeros.
 engine library evaluates the call.
 =LammpsPot= reports stress only when a lammpc profile declares it.
 None of the three splits the energy per atom.
-=MEAMPot= reports stress only when =stress= is true, and it has no
-per-atom energies.
+=MEAMPot= publishes stress when its constructor =stress= flag is true or
+when =compute_stress= is true.
+ASE sets =compute_stress= because =caps().stress= is true, so a default
+=MEAMPot= lists =stress=.
+It has no per-atom energies.
 The table lists every kernel.
 A kernel absent from a build is =None= in the module.
 =PotentialCache= is =None= when =has_cache= is false, =D3Pot= when

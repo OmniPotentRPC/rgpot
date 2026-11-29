@@ -81,7 +81,12 @@ def test_meam_matches_the_lammps_reference_and_reports_its_config() -> None:
     for value, (i, j) in zip(stress, _VOIGT, strict=True):
         assert out["stress"][i, j] == pytest.approx(value, abs=1e-9)
     quiet = rgpot.MEAMPot(str(LIBRARY), str(PARAMETERS), ["Ni"])
+    assert quiet.caps()["stress"] is True
+    assert quiet.config()["stress"] is False
     assert quiet.evaluate(positions, numbers, box)["stress"] is None
+    asked = quiet.evaluate(positions, numbers, box, compute_stress=True)
+    for value, (i, j) in zip(stress, _VOIGT, strict=True):
+        assert asked["stress"][i, j] == pytest.approx(value, abs=1e-9)
     missing = LIBRARY.parent / "absent.meam"
     with pytest.raises(
         ValueError,

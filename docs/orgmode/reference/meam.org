@@ -154,9 +154,11 @@ call asks.
 Clearing =periodic= makes the atoms a cluster.
 Clearing =stress= overwrites a non-null stress buffer with zeros and sets
 =has_stress= to 0 when the call does not set =ForceInput::compute_stress=.
-Python =evaluate= returns =stress= None when that flag is off and
-=compute_stress= is left false.
-=evaluate= also returns the stress when =compute_stress= is true.
+A =compute_stress= request publishes even when that flag is off, which is
+what =pair_style rgpot= sets for =MEAM=.
+Python =evaluate= returns =stress= None on a force-only call.
+The same =compute_stress= request returns the tensor even when the flag
+is off.
 The cutoff the host reads is the screening reach,
 =MEAMModel::screening_radius()=, which is at least =MEAMPot::cutoff()=.
 LAMMPS still gathers the cell, because the kernel declares no locality.
