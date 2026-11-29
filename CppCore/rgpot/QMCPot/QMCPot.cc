@@ -317,17 +317,21 @@ void QMCPot::forceImpl(const ForceInput &in, ForceOut *out) const {
 
   // A file of an earlier call must never pass for this one.
   std::error_code ec;
+  std::vector<fs::path> stale;
   for (const fs::directory_entry &entry : fs::directory_iterator(run_dir, ec)) {
-    std::error_code remove_ec;
-    fs::remove_all(entry.path(), remove_ec);
-    if (remove_ec) {
-      throw QMCError("QMCPot: could not remove stale " +
-                     entry.path().string() + ": " + remove_ec.message());
-    }
+    stale.push_back(entry.path());
   }
   if (ec) {
     throw QMCError("QMCPot: could not list " + m_run_dir + ": " +
                    ec.message());
+  }
+  for (const fs::path &path : stale) {
+    std::error_code remove_ec;
+    fs::remove_all(path, remove_ec);
+    if (remove_ec) {
+      throw QMCError("QMCPot: could not remove stale " + path.string() +
+                     ": " + remove_ec.message());
+    }
   }
   {
     std::ofstream file(deck_path, std::ios::binary | std::ios::trunc);
