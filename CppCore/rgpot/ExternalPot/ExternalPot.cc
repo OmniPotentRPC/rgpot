@@ -8,6 +8,7 @@
 #include "rgpot/abi/ProfileLoader.hpp"
 #include "rgpot/ExternalPot/md_units.hpp"
 #include "rgpot/LennardJones/LJPot.hpp"
+#include "rgpot/nlist/detail/OrthorhombicCell.hpp"
 #include "rgpot/MDSession/ProjectedLangevin.hpp"
 #include "rgpot/engine_c_abi.h"
 #include "rgpot/plugin/DynLib.hpp"
@@ -512,6 +513,188 @@ void check_geometry(const ForceInput &in, const ForceOut *out) {
   }
 }
 
+double cell_determinant(const double box[9]) {
+  return box[0] * (box[4] * box[8] - box[5] * box[7]) -
+         box[1] * (box[3] * box[8] - box[5] * box[6]) +
+         box[2] * (box[3] * box[7] - box[4] * box[6]);
+}
+
+// Bound on |det| after each row is scaled to unit Euclidean length.
+//
+// The unnormalized expansion is bounded by 32 * eps * n0 * n1 * n2, where
+// n0, n1, n2 are the Euclidean row norms and eps is
+// numeric_limits<double>::epsilon(). Each of the six triple products is at
+// most that product N, so their absolute sum is at most 6N. One product is
+// rounded five times. With unit roundoff u = eps/2 the forward error is at
+// most gamma_5 * 6N, and gamma_5 * 6 is less than 16 * eps. A rank-1 row
+// stored as a rounded scalar multiple, or a rank-2 row stored as a rounded
+// combination of the other two, perturbs at most nine entries. One entry
+// moves the determinant by at most 2*u*N, and nine entries are 9 * eps * N.
+// The expansion and the perturbations together are under 25 * eps * N. The
+// factor 32 leaves margin over that sum. Dividing each row by its norm
+// makes N equal to 1, so the bound on the normalized determinant is
+// 32 * eps. The same residual that the unnormalized test meant to catch is
+// then independent of a uniform scale.
+//
+// Each row is divided by its largest absolute entry before the hypotenuse,
+// so a finite row of size 1e200 does not overflow the norm. A zero row, or
+// a scale that is not finite, returns a quiet NaN.
+constexpr double k_normalized_bound =
+    32.0 * std::numeric_limits<double>::epsilon();
+
+double row_normalized_det(const double box[9]) {
+  double rows[9];
+  for (int row = 0; row < 3; ++row) {
+    const int b = 3 * row;
+    const double maxabs =
+        std::max(std::abs(box[b]),
+                 std::max(std::abs(box[b + 1]), std::abs(box[b + 2])));
+    if (!(maxabs > 0.0) || !std::isfinite(maxabs)) {
+      return std::numeric_limits<double>::quiet_NaN();
+    }
+    const double x = box[b] / maxabs;
+    const double y = box[b + 1] / maxabs;
+    const double z = box[b + 2] / maxabs;
+    const double norm = std::hypot(x, y, z);
+    if (!(norm > 0.0) || !std::isfinite(norm)) {
+      return std::numeric_limits<double>::quiet_NaN();
+    }
+    rows[b] = x / norm;
+    rows[b + 1] = y / norm;
+    rows[b + 2] = z / norm;
+  }
+  return cell_determinant(rows);
+}
+
+// Largest sum of absolute values in a row. An overflowing sum is infinite.
+double cell_inf_norm(const double box[9]) {
+  double norm = 0.0;
+  for (int row = 0; row < 3; ++row) {
+    const int b = 3 * row;
+    const double sum =
+        (std::abs(box[b]) + std::abs(box[b + 1])) + std::abs(box[b + 2]);
+    if (sum > norm) {
+      norm = sum;
+    }
+  }
+  return norm;
+}
+
+bool zero_row(const double box[9]) {
+  for (int row = 0; row < 3; ++row) {
+    const int b = 3 * row;
+    if (std::hypot(box[b], box[b + 1], box[b + 2]) == 0.0) {
+      return true;
+    }
+  }
+  return false;
+}
+
+// Two or more atoms are checked here, before the neighbour list and before
+// a native engine. Fewer than two atoms returns before any of the throws.
+// The function throws in four places.
+//
+// An entry that is not finite is rejected first. That finite-entry
+// check is what rejects a diagonal of positive infinity. The cell is
+// orthorhombic, so the later skew checks do not see it. Without the
+// finite-entry throw the call raises linkcell: singular or
+// non-positive cell. An orthorhombic cell whose entries are finite,
+// including a zero row, is left for the kernel. In process, a volume
+// that is not positive records no stress. A native engine is still
+// called for that orthorhombic cell and also records no stress.
+//
+// A skew cell is singular in three cases. The three throws below are
+// those cases. The stored cofactor determinant is not one of them. An
+// infinite value, or a value that is not a number, does not make this
+// function reject a cell whose row sums are finite and whose
+// row-normalized determinant is finite and larger than the bound.
+// The cell with rows (1e-200, 0, 0), (0, 0, 1e200) and (0, 1e200, 0)
+// meets that test, so this function accepts it. MinimumImage then
+// rejects it. Scaling that cell by its infinity norm underflows the
+// first row to zero. In process the message is periodic cell must be
+// nonsingular. A native engine reports that rgpot_md_native_force
+// failed.
+//
+// A zero row is singular. Its row-normalized determinant is not finite, so
+// the comparison does not see it, and its infinity norm is finite. The
+// message is periodic cell must be nonsingular. MinimumImage throws
+// that message for the same rows. With this check removed, the in-process
+// call still throws that message from MinimumImage, and a native engine
+// reports that rgpot_md_native_force failed. The native assertion is the
+// one that discriminates this check.
+//
+// A row sum that is not finite is singular, even when every entry is
+// finite and the row-normalized determinant is larger than the bound.
+// The comparison does not reject that cell. The message is periodic cell
+// must be nonsingular, in process and when a native engine is loaded.
+// The extreme cell, rows (1e-170, 0, 0), (0, 1e-170, 0) and
+// (1e308, 1e308, 1e308), is constructed by MinimumImage. invertCell
+// throws the message. A finite row sum that overflows, the row-shear
+// shape times 1.7e308, is rejected by the MinimumImage constructor with
+// the same message. With this check removed, the in-process call still
+// throws that message, and a native engine reports that
+// rgpot_md_native_force failed. The native assertion is the one that
+// discriminates this check.
+// This function accepts the cell while every row sum is finite. That
+// covers the scales the tests use: 1e103, 1e106, 1e120 and 1e200. The
+// row-normalized determinant does not change with the scale. It stays
+// near one for the row-shear shape. For the off-diagonal cell the tests
+// scale, it is one half. Neither value depends on whether the stored
+// determinant is infinite or not a number. The neighbour list does not
+// accept those scales. In process it raises linkcell: singular or
+// non-positive cell, and the call does not return an energy. A loaded
+// native engine reports that rgpot_md_native_force failed.
+// With cutoff 8 and skin 1, atoms at 0 and 2.7, a scale such as 1e20
+// returns the ordinary-cell energy through the all-pairs walk.
+// linkcell returns linked-cell mesh is too fine. The unit triangle
+// still bins at 470 and the mesh is too fine at 471. It still bins at
+// 100 and is too fine at 500, and through 1e20. The row-shear cell
+// still bins at 2313 and the mesh is too fine at 2314. It still bins
+// at 2000 and is too fine at 3000, and through 1e20. In process the
+// call returns a stress. A native engine returns that energy and no
+// stress. An orthorhombic cell of edge 1e8 does the same. The mesh is
+// too fine, the walk is every pair, and the call does not raise
+// periodic cell is too ill conditioned to bin.
+//
+// The comparison rejects a row-normalized determinant whose absolute value
+// is at most the bound. Rows are normalized before that determinant is
+// formed, so the decision does not depend on a uniform scale. It covers a
+// rank-1 cell, a rank-2 residual, and equal rows. Equal rows of size 1e200
+// have a stored determinant that is not a number and a row-normalized
+// determinant of zero, so this comparison rejects them. Without this
+// comparison the cell raises linkcell: singular or non-positive cell and
+// LJPot, GromacsPot and OpenMMPot return no energy. LJPot does not apply
+// the comparison, so it raises that linkcell message on the path that is
+// built. A rank-2 residual that this comparison rejects is reported by
+// the neighbour list, which LJPot reaches, as periodic cell is too ill
+// conditioned to bin. The cell with rows (1, 0, 0), (1, 1e-10, 0) and
+// (0, 0, 1) is a different case: the comparison accepts it. In process
+// the call raises that ill-conditioned message. A native engine reports
+// that rgpot_md_native_force failed.
+void reject_singular_skew_cell(const ForceInput &in) {
+  if (in.nAtoms < 2 || in.box == nullptr) {
+    return;
+  }
+  for (int i = 0; i < 9; ++i) {
+    if (!std::isfinite(in.box[i])) {
+      throw std::invalid_argument("periodic cell must be finite");
+    }
+  }
+  if (nlist::detail::orthorhombicCell(in.box)) {
+    return;
+  }
+  if (zero_row(in.box)) {
+    throw std::invalid_argument("periodic cell must be nonsingular");
+  }
+  if (!std::isfinite(cell_inf_norm(in.box))) {
+    throw std::invalid_argument("periodic cell must be nonsingular");
+  }
+  const double scaled = row_normalized_det(in.box);
+  if (std::isfinite(scaled) && std::abs(scaled) <= k_normalized_bound) {
+    throw std::invalid_argument("periodic cell must be nonsingular");
+  }
+}
+
 constexpr size_t kCapnpWordBytes = 8;
 
 #if RGPOT_HAS_LAMMPC_PROFILE
@@ -888,6 +1071,7 @@ PotCaps GromacsPot::caps() const noexcept {
 
 void GromacsPot::forceImpl(const ForceInput &in, ForceOut *out) const {
   check_geometry(in, out);
+  reject_singular_skew_cell(in);
   std::lock_guard<std::mutex> lock(impl_->state.mutex);
   if (impl_->state.use_native) {
     eval_native(impl_->state, in, out, config_.u0);
@@ -924,6 +1108,7 @@ PotCaps OpenMMPot::caps() const noexcept {
 
 void OpenMMPot::forceImpl(const ForceInput &in, ForceOut *out) const {
   check_geometry(in, out);
+  reject_singular_skew_cell(in);
   std::lock_guard<std::mutex> lock(impl_->state.mutex);
   if (impl_->state.use_native) {
     eval_native(impl_->state, in, out, config_.u0);

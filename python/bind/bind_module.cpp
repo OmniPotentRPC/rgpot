@@ -651,6 +651,28 @@ auto bind_lj_like(nb::module_ &m, const char *name, const char *init_doc) {
   return cls;
 }
 
+/// caps() and evaluate(), so a kernel that writes stress is visible to
+/// the ASE calculator. __call__ stays the energy, forces and variance tuple.
+template <typename Pot>
+void bind_force_surface(nb::class_<Pot> &cls) {
+  cls.def("caps", [](const Pot &self) {
+    return rgpot::pybind::caps_dict(self.caps());
+  });
+  cls.def(
+      "evaluate",
+      [](Pot &self, const F64 &positions, nb::handle atom_types,
+         const F64 &box) {
+        auto geom = rgpot::pybind::read_geom(positions, atom_types, box);
+        auto result = rgpot::pybind::run_detached(
+            [&] { return rgpot::pybind::run_force(self, geom); });
+        return rgpot::pybind::result_dict(result);
+      },
+      nb::arg("positions").noconvert(), nb::arg("atom_types"),
+      nb::arg("box").noconvert(),
+      "Energy, forces, variance, and stress when the kernel writes it. "
+      "The kernel runs with the interpreter released.");
+}
+
 template <typename Pot>
 void bind_md_native_pot(nb::module_ &m, const char *name,
                         const char *unit_label) {
@@ -675,6 +697,7 @@ void bind_md_native_pot(nb::module_ &m, const char *name,
           (std::string("Zero crossing stored for ") + unit_label +
            ", nanometres.")
               .c_str());
+  bind_force_surface(cls);
 }
 
 } // namespace
@@ -1580,6 +1603,7 @@ NB_MODULE(_core, m) {
       nb::arg("positions").noconvert(), nb::arg("atom_types"),
       nb::arg("box").noconvert(),
       "Energy, forces and variance. Positions are Angstrom, energy is eV.");
+  bind_force_surface(lammps);
   bind_md_native_pot<rgpot::GromacsPot>(m, "GromacsPot", "GROMACS");
   bind_md_native_pot<rgpot::OpenMMPot>(m, "OpenMMPot", "OpenMM");
 

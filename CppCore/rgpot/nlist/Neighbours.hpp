@@ -267,6 +267,11 @@ public:
   /// Such an update also reports streaming(). One atom has no pairs and
   /// keeps the empty stored list.
   [[nodiscard]] bool allPairs() const noexcept { return streaming_ && std::isinf(search_); }
+  /// True when the last update took every pair as a candidate and read
+  /// no grid. The radius covers the periodic cell, or the mesh could
+  /// not be built. A stored list built from that walk still reports
+  /// this. allPairs() is only an unbounded search.
+  [[nodiscard]] bool tookEveryPair() const noexcept { return every_; }
   /// True when the last update kept the previous list. The displacement
   /// test is `withinSkin` on the nearest image of each reference position.
   [[nodiscard]] bool reused() const noexcept { return reused_; }

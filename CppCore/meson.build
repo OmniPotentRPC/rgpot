@@ -3708,6 +3708,7 @@ if not meson.is_subproject()
             '__pycache__',
             'rpc/local',
             'ExternalPot/detail',
+            'nlist/detail',
             'Morse/detail',
             'SuttonChen/detail',
         ],
