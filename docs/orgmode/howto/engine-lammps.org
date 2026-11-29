@@ -346,16 +346,18 @@ With =virial fd= the global virial is the strain difference and the per-atom
 virial stays analytic.
 On the domain path =StageTally::stress= is set for a global or per-atom virial
 when the potential advertises stress.
-Domain mode is not used for the strain difference, and it is not used when the
-potential does not advertise stress, so those steps use the gather path.
+The strain difference is not a domain step.
+When the potential does not advertise stress, =mode domain= errors at =init=,
+as it does for any potential that cannot use that path.
+Only =mode auto= falls back to the gather path.
 When the potential returns a stress, that stress is the global virial.
 Otherwise, and always with =pair_style rgpot cutoff virial fd=, each component
 is a central difference of the energy under a strain of \(10^{-5}\) applied to
 the cell and the positions.
 That costs twelve extra evaluations of the box on every step that needs the
 virial, which under NPT or =box/relax= is every step.
-The engine form and the potentials that do not advertise stress, such as XTB,
-take the strain-difference path.
+On the gather path, the engine form and the potentials that do not advertise
+stress, such as XTB, take the strain-difference path.
 =compute pressure=, =thermo_style= pressure columns, =fix npt= and
 =fix box/relax= then work unchanged.
 
