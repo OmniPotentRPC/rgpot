@@ -2348,6 +2348,55 @@ select_orbitals(key)
 - Errors :: conversion of a value that is not integer-like raises =TypeError= or
   =ValueError=.
 
+*** =rgpot.ase.RgpotRpcCalculator.energy_stochastic=
+
+#+attr_rgpot: signature
+#+begin_src python
+energy_stochastic
+#+end_src
+
+- Inputs :: none; a read-only property.
+- Units :: none.
+- Outputs :: =True= when the server declares its energy a statistical estimate
+  (=Capabilities.energyStochastic=), as the QMCPACK backend does.
+  The calculator then implements =energy= and =free_energy= only, because such
+  a server returns no forces.
+  A server that predates the field reads as =False=.
+- Errors :: none.
+
+*** =rgpot.ase.RgpotRpcCalculator.get_energy_uncertainty=
+
+#+attr_rgpot: signature
+#+begin_src python
+get_energy_uncertainty(atoms=None)
+#+end_src
+
+- Inputs :: =atoms=, the frame to evaluate; =None= uses the calculator's own.
+- Units :: eV.
+- Outputs :: one standard error of the energy
+  (=PotentialResult.energyUncertainty=), evaluating the energy first when
+  there is no current result.
+  It is 0.0 for a server whose energy is not sampled.
+  The same number is =results["energy_uncertainty"]= after a calculation
+  against a stochastic server.
+- Errors :: as =calculate=.
+
+*** =rgpot.ase.RgpotRpcCalculator.get_energy_samples=
+
+#+attr_rgpot: signature
+#+begin_src python
+get_energy_samples(atoms=None)
+#+end_src
+
+- Inputs :: =atoms=, the frame to evaluate; =None= uses the calculator's own.
+- Units :: none.
+- Outputs :: the effective independent samples behind the energy
+  (=PotentialResult.energySamples=), or 0 for a server whose energy is not
+  sampled.
+  The same number is =results["energy_samples"]= after a calculation against
+  a stochastic server.
+- Errors :: as =calculate=.
+
 *** =rgpot.ase.RgpotRpcCalculator.calculate=
 
 #+attr_rgpot: signature
