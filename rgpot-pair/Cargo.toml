@@ -12,6 +12,6 @@ categories = ["science"]
 include = ["build.rs", "src/**/*.rs", "csrc/**/*", "README.md", "Cargo.toml"]
 
 [build-dependencies]
-cc = "=1.4.2"
+cc = "1.4.2"
 
 [dependencies]
