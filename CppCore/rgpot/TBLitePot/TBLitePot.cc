@@ -156,6 +156,7 @@ void TBLitePot::strainDerivative(const std::vector<double> &pos_bohr,
     } error;
     struct MolGuard {
       tblite_structure mol = nullptr;
+      MolGuard() = default;
       ~MolGuard() {
         if (mol)
           tblite_delete_structure(&mol);
@@ -165,6 +166,7 @@ void TBLitePot::strainDerivative(const std::vector<double> &pos_bohr,
     } molecule;
     struct CalcGuard {
       tblite_calculator calc = nullptr;
+      CalcGuard() = default;
       ~CalcGuard() {
         if (calc)
           tblite_delete_calculator(&calc);
@@ -174,6 +176,7 @@ void TBLitePot::strainDerivative(const std::vector<double> &pos_bohr,
     } calculator;
     struct ResultGuard {
       tblite_result result = nullptr;
+      ResultGuard() = default;
       ~ResultGuard() {
         if (result)
           tblite_delete_result(&result);
