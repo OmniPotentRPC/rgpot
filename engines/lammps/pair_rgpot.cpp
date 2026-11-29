@@ -76,7 +76,8 @@
 // potential advertises stress, and the force stage tallies the per-atom
 // arrays with the same split. The strain difference is not a domain
 // step. When the potential does not advertise stress, mode domain
-// errors at init. Only mode auto stays on the gather path.
+// errors at init. Mode gather also gathers. Only mode auto falls back
+// to the gather path.
 
 #include "pair.h"
 
