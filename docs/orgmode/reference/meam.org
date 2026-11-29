@@ -148,12 +148,15 @@ The shipped =library.meam= then fails on the Vac row, whose t0 is 0, with
 "MEAM: library line 172: unsupported parameter t0 != 1".
 Naming a row, such as Ni, loads that row.
 =periodic= and =stress= are integers.
-A host that omits them builds the potential with both set, as =SuttonChen=
-and =EAMTable= do.
+A host that omits them builds MEAM periodic and with the stress on.
+=SuttonChen= and =EAMTable= do not: their names leave the stress off, so the
+call asks.
 Clearing =periodic= makes the atoms a cluster.
 Clearing =stress= overwrites a non-null stress buffer with zeros and sets
-=has_stress= to 0.
-Python =evaluate= returns =stress= None when that flag is off.
+=has_stress= to 0 when the call does not set =ForceInput::compute_stress=.
+Python =evaluate= returns =stress= None when that flag is off and
+=compute_stress= is left false.
+=evaluate= also returns the stress when =compute_stress= is true.
 The cutoff the host reads is the screening reach,
 =MEAMModel::screening_radius()=, which is at least =MEAMPot::cutoff()=.
 LAMMPS still gathers the cell, because the kernel declares no locality.

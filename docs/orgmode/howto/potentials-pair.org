@@ -630,7 +630,7 @@ There is also a C entry point, =rgpot_sutton_chen_energy_forces=.
 Python has no class for it and =potserv= has no type for it.
 =pair_coeff * * SuttonChen=, the PLUMED action and =rgpot-eval SuttonChen= take
 =preset= (=platinum= or =gold=), =epsilon=, =c=, =a=, =n=, =m= and =cutoff=, and
-build it periodic with the stress on.
+build it periodic, and the config stress flag stays off so the call asks.
 The convention, the stress, the thread rules and the checks are in the
 [[file:../reference/sutton_chen.org][Sutton-Chen reference]] and are not
 repeated here.
@@ -913,7 +913,7 @@ kJ/mol per eV) and the two lengths by 0.1 nm per Angstrom (=CppCore/rgpot/Extern
 the call runs an =LJ= kernel with
 =switch_width= 0 in Angstrom and eV, so the energy is the shifted =4 u0 [(psi/r)^12 - (psi/r)^6]= minus its value at the cutoff, with the minimum image, and the call writes the stress when =ForceInput::compute_stress= is set. With an =engine_path=
 the library must export =rgpot_engine_create=, =rgpot_engine_destroy= and
-=rgpot_md_native_force=; every call converts positions and cell to nanometres, passes them on, and converts the energy and forces back to eV and eV/Angstrom, and the stress is not written. The in-tree =engines/native_lj_engine.cpp=
+=rgpot_md_native_force=; every call converts positions and cell to nanometres, passes them on, and converts the energy and forces back to eV and eV/Angstrom, and the native call clears =has_stress= and the tensor. The in-tree =engines/native_lj_engine.cpp=
 is such a library.
 
 *** Parameters
