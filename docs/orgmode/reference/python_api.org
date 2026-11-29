@@ -2163,7 +2163,7 @@ rgpot.ase.RgpotCalculator(potential, *, numerical_stress=False, stress_step=1e-6
   | =EAMTablePot= | only with =stress= true (default false) | yes |
   | =MEAMPot= | only with =stress= true (default false) | no |
   | =D4Pot= | only with =periodic= true (default false) | no |
-  | =EMTPot= | no | no |
+  | =EMTPot= | yes | no |
   | =EDIPPot= | no | no |
   | =LenoskyPot= | yes | no |
   | =EAMAlPot= | no | no |
