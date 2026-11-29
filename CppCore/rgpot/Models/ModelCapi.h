@@ -29,6 +29,19 @@ typedef struct rgpot_muller_brown_config {
   double y0[4];
 } rgpot_muller_brown_config;
 
+typedef struct rgpot_leps_collinear_bond {
+  double d;
+  double alpha;
+  double re;
+  double s;
+} rgpot_leps_collinear_bond;
+
+typedef struct rgpot_leps_collinear_config {
+  rgpot_leps_collinear_bond ab;
+  rgpot_leps_collinear_bond bc;
+  rgpot_leps_collinear_bond ac;
+} rgpot_leps_collinear_config;
+
 typedef enum rgpot_builtin_kind {
   RGPOT_BUILTIN_ECKART = 1,
   RGPOT_BUILTIN_MULLER_BROWN = 2,
@@ -70,6 +83,21 @@ RGPOT_MODEL_API rgpot_builtin_model *rgpot_builtin_double_well_new(
  */
 RGPOT_MODEL_API rgpot_builtin_model *rgpot_builtin_coupled_proton_well_new(
     double v0, double x0, double spring);
+
+/*
+ * Collinear LEPS in eV and Angstrom. A NULL config selects the historical
+ * preset. On failure the constructor returns NULL, the evaluator returns 1,
+ * errno is EINVAL, and rgpot_builtin_model_last_error() has the reason.
+ */
+RGPOT_MODEL_API void rgpot_leps_collinear_config_historical(
+    rgpot_leps_collinear_config *config);
+
+RGPOT_MODEL_API rgpot_builtin_model *rgpot_builtin_leps_collinear_new(
+    const rgpot_leps_collinear_config *config);
+
+RGPOT_MODEL_API int rgpot_builtin_leps_collinear_eval(
+    rgpot_builtin_model *model, double r_ab, double r_bc, double *energy,
+    double gradient[2]);
 
 RGPOT_MODEL_API void
 rgpot_builtin_model_free(rgpot_builtin_model *model);

@@ -723,12 +723,12 @@ if not get_option('with_rpc_client_only')
         install: not meson.is_subproject(),
     )
 
-    # The rgpot_* exports of the umbrella: 76 from the C++ side (two
-    # Muller-Brown entry points, 22 MD session entry points,
-    # rgpot_lammpc_potential, rgpot_minimage_wrap and
+    # The rgpot_* exports of the umbrella: 79 from the C++ side (two
+    # Muller-Brown entry points, three collinear LEPS entry points, 22 MD
+    # session entry points, rgpot_lammpc_potential, rgpot_minimage_wrap and
     # rgpot_meam_energy_forces among them), plus the public C ABI of
-    # rgpot-core when the public object above is linked: 126 in all,
-    # 133 with rpc. No other name of the Rust archive is exported.
+    # rgpot-core when the public object above is linked: 129 in all,
+    # 136 with rpc. No other name of the Rust archive is exported.
     if (
         get_option('with_rust_core')
         and host_machine.system() in ['linux', 'darwin']

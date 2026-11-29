@@ -13,13 +13,21 @@ The shipped analytic families are:
 - Eckart
 - Muller-Brown
 - Modified Muller-Brown
-- LEPS (H + H2, H + Cl2, F + H2)
+- LEPS (H + H2, H + Cl2, F + H2, and a collinear surface with one
+  parameter set per bond)
 - N-dimensional quartic double well
 - Coupled proton well
 
 The non-LEPS models use eV for energy and angstrom for coordinates.
-LEPS evaluates its published equations in hartree and bohr, then converts
-energy, force, and Hessian-vector products to rgpot units.
+The H + H2, H + Cl2 and F + H2 LEPS presets evaluate their published
+equations in hartree and bohr, then convert energy, force, and
+Hessian-vector products to rgpot units.
+The collinear LEPS is already in eV and angstrom: each of AB, BC and AC
+has a well depth D, a range alpha, an equilibrium distance r_e and a Sato
+parameter S. The historical preset is alpha 1.942 per angstrom, r_e 0.742
+angstrom, D 4.746 eV on AB and BC, D 3.445 eV on AC, and Sato parameters
+0.05, 0.30 and 0.05. `evaluateCollinear` returns the energy and the two
+bond gradients for r_AC = r_AB + r_BC.
 
 Muller-Brown uses the first atom's x and y coordinates. Its z force and every
 force on later atoms are zero. `MullerBrownConfig` exposes all six four-value
@@ -51,6 +59,10 @@ Lifecycle:
    - `rgpot_builtin_muller_brown_new(...)` for configurable Muller-Brown
    - `rgpot_builtin_double_well_new(...)` for a parameterized quartic well
    - `rgpot_builtin_coupled_proton_well_new(...)` for a parameterized coupled well
+   - `rgpot_builtin_leps_collinear_new(...)` for the collinear LEPS.
+     `NULL` selects the historical preset.
+     `rgpot_leps_collinear_config_historical` fills a config, and
+     `rgpot_builtin_leps_collinear_eval` evaluates `(r_AB, r_BC)`.
 2. Read dimensions with `rgpot_builtin_model_dimensions(model)`.
 3. Evaluate energies and forces with `rgpot_builtin_model_calculate(...)`.
 4. Evaluate exact Hessian-vector products with `rgpot_builtin_model_hvp(...)`.
@@ -58,6 +70,7 @@ Lifecycle:
 
 Every function reports failure through its status code and
 `rgpot_builtin_model_last_error()`.
+The three collinear entry points also set `errno` to `EINVAL` on failure.
 
 ## External CBE frontend
 
