@@ -282,6 +282,24 @@ foreach(test IN LISTS _rgpot_units)
   endif()
   rgpot_add_test("${test}" COMMAND ${_exe} ${_args})
 endforeach()
+# The guard is a second unit, compiled without the force-included string
+# header. It references starts_with and ends_with. The test unit's
+# header emits them. Dropping the header, or the instantiations, leaves
+# the guard undefined.
+if(MINGW AND TARGET cxx20_string_test)
+  target_compile_options(cxx20_string_test PRIVATE -O2)
+  set(_rgpot_cxx20_guard "${CMAKE_CURRENT_BINARY_DIR}/cxx20_string_guard.o")
+  add_custom_command(
+    OUTPUT "${_rgpot_cxx20_guard}"
+    COMMAND ${CMAKE_CXX_COMPILER} -std=c++20 -O0 -fno-inline -c
+            "${CMAKE_CURRENT_SOURCE_DIR}/CppCore/tests/Cxx20StringGuard.cc" -o
+            "${_rgpot_cxx20_guard}"
+    DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/CppCore/tests/Cxx20StringGuard.cc"
+    VERBATIM)
+  set_source_files_properties(
+    "${_rgpot_cxx20_guard}" PROPERTIES EXTERNAL_OBJECT TRUE GENERATED TRUE)
+  target_sources(cxx20_string_test PRIVATE "${_rgpot_cxx20_guard}")
+endif()
 # FastNlistTest calls rgpot_water_h_force and rgpot_water_h_image directly, and
 # a shared librgpot hides the Fortran kernel archive behind --exclude-libs.
 if(TARGET fast_nlist_test AND TARGET rgpot_fortran_kernels)
