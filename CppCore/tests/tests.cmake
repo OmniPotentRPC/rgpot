@@ -560,6 +560,14 @@ endif()
 rgpot_test_executable(xtb_dlopen_test CppCore/tests/XTBDlopenTest.cc)
 rgpot_add_test(XTBDlopenTest COMMAND xtb_dlopen_test)
 
+# A stand-in engine whose force call fails. The frontend must clear stress.
+add_library(xtb_fail_engine SHARED CppCore/tests/xtb_fail_engine.cc)
+target_compile_definitions(xtb_fail_engine PRIVATE RGPOT_XTB_ENGINE_BUILD)
+target_include_directories(xtb_fail_engine PRIVATE CppCore include)
+rgpot_test_executable(xtb_dlopen_fail_test CppCore/tests/XTBDlopenFailTest.cc)
+rgpot_add_test(XTBDlopenFailTest COMMAND xtb_dlopen_fail_test
+  ENVIRONMENT "RGPOT_XTB_FAIL_ENGINE=$<TARGET_FILE:xtb_fail_engine>")
+
 # Exact arithmetic and instruction-set dispatch.
 rgpot_test_enabled(MinImageIsaVariants _on)
 if(_on)

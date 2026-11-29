@@ -3474,6 +3474,33 @@ if get_option('with_tests')
         endif
     endif
 
+    if has_xtb or not get_option('with_rpc_client_only')
+        xtb_fail_engine = shared_library(
+            'xtb_fail_engine',
+            sources: ['tests/xtb_fail_engine.cc'],
+            include_directories: _incdirs + ['.'],
+            cpp_args: test_args + ['-DRGPOT_XTB_ENGINE_BUILD'],
+        )
+        xtb_fail_env = environment()
+        xtb_fail_env.set('RGPOT_XTB_FAIL_ENGINE', xtb_fail_engine.full_path())
+        test(
+            'XTBDlopenFailTest',
+            executable(
+                'xtb_dlopen_fail_test',
+                sources: ['tests/XTBDlopenFailTest.cc'],
+                dependencies: test_deps,
+                include_directories: _incdirs + ['.'],
+                cpp_args: test_args,
+                link_with: _linkto,
+                link_language: 'cpp',
+                build_rpath: _metatomic_build_rpath,
+            ),
+            env: xtb_fail_env,
+            depends: xtb_fail_engine,
+            suite: 'xtb',
+        )
+    endif
+
     # Pot microbenchmarks. Own binary, outside the default suite: the cases
     # carry the hidden Catch2 tag pair "[.][benchmark]" and only run when the
     # tag is requested, which `meson test --benchmark` does through args.

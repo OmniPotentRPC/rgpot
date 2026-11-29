@@ -276,11 +276,18 @@ TEST_CASE("TBLitePot refuses stress for the methods whose energy is not "
     rgpot::ForceOut out{};
     forces.assign(cell.pos.size(), 0.0);
     out.F = forces.data();
+    out.has_stress = 7;
+    for (int i = 0; i < 9; ++i) {
+      out.stress[i] = static_cast<double>(i + 1);
+    }
     rgpot::ForceInput in{cell.numbers.size(), cell.pos.data(),
                          cell.numbers.data(), cell.box.data()};
     in.compute_stress = true;
     CHECK_THROWS_AS(pot.forceImpl(in, &out), std::invalid_argument);
     CHECK(out.has_stress == 0);
+    for (int i = 0; i < 9; ++i) {
+      CHECK(out.stress[i] == 0.0);
+    }
   }
 }
 

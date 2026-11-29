@@ -233,6 +233,8 @@ void TBLitePot::strainDerivative(const std::vector<double> &pos_bohr,
 
 void TBLitePot::forceImpl(const ForceInput &in, ForceOut *out) const {
   if (in.compute_stress && !caps().stress) {
+    // Before the refusal, so a reused tensor cannot survive it.
+    clearStress(out);
     throw std::invalid_argument(
         "TBLitePot computes stress for GFN1 only: the GFN2 and IPEA1 "
         "energies of tblite are not smooth under strain");
