@@ -76,6 +76,16 @@ hooks = [
     files = '^(ci/gha/.*\.ncl|\.github/workflows/.*\.yml)$',
     args = ["r", "-e", "cigen", "gha-drift"],
   },
+  # rgpot-pair compiles copies of the CppCore kernels; keep them identical.
+  {
+    id = "pair-kernel-drift",
+    name = "rgpot-pair kernel copies match CppCore",
+    entry = "bash",
+    language = "system",
+    pass_filenames = false,
+    files = '^(CppCore/rgpot/(Morse|Gupta)/|CppCore/rgpot/cpu_features\.h|rgpot-pair/csrc/)',
+    args = ["ci/check-pair-kernels.sh"],
+  },
   {
     id = "snapper",
     name = "snapper semantic line breaks (org docs)",

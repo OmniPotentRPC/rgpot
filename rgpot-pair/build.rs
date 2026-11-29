@@ -1,6 +1,7 @@
 fn main() {
-    let root = std::path::PathBuf::from(std::env::var("CARGO_MANIFEST_DIR").unwrap())
-        .join("../CppCore/rgpot");
+    // csrc holds copies of the CppCore/rgpot kernels so the packaged crate
+    // builds on its own; ci/check-pair-kernels.sh keeps them identical.
+    let root = std::path::PathBuf::from(std::env::var("CARGO_MANIFEST_DIR").unwrap()).join("csrc");
     let morse = root.join("Morse");
     let gupta = root.join("Gupta");
     let mut build = cc::Build::new();
