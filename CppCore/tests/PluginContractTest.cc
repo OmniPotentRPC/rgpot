@@ -135,6 +135,26 @@ TEST_CASE("Plugin forceImpl clears a stale stress", "[plugin][contract]") {
     for (double component : out.stress)
       CHECK(component==0.0);
   }
+  SECTION("bad buffer") {
+    auto desc=descriptor();
+    auto pot=rgpot::plugin::create_from_plugin(&desc,"{}");
+    std::array<double,3> forces{{9.0,9.0,9.0}};
+    rgpot::ForceOut out{};
+    out.F=forces.data();
+    stamp(out);
+    rgpot::ForceInput bad=in;
+    bad.pos=nullptr;
+    REQUIRE_THROWS_WITH(rgpot::plugin::evaluate_direct(*pot,bad,&out),
+                        "invalid plugin force buffers");
+    CHECK(out.has_stress==0);
+    CHECK(out.energy==4.0);
+    CHECK(out.variance==5.0);
+    CHECK(forces[0]==9.0);
+    CHECK(forces[1]==9.0);
+    CHECK(forces[2]==9.0);
+    for (double component : out.stress)
+      CHECK(component==0.0);
+  }
   SECTION("success") {
     auto desc=descriptor();
     auto pot=rgpot::plugin::create_from_plugin(&desc);

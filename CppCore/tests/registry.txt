@@ -250,6 +250,7 @@ TestTempDirTest | tests core | unit test_temp_dir_test TestTempDirTest.cc |
 CacheTest | tests cache | unit cache_test CacheTest.cc |
 InvarianceTest | tests cache | unit invariance_test InvarianceTest.cc |
 XTBDlopenTest | tests core,xtb | custom suite=xtb workdir=. |
+XTBDlopenFailTest | tests core,xtb | custom suite=xtb |
 # Under a thread limit every region gets fewer threads than it asks for.
 # The same tags as above, so each limit still runs the whole file.
 ThreadTeamTest_limit1_slices | tests core | rerun ThreadTeamTest_slices [slices] env=OMP_THREAD_LIMIT=1 suite=threadteam timeout=480 coverage_serial |
