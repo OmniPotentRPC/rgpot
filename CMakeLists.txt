@@ -540,21 +540,25 @@ if(NOT RGPOT_RPC_CLIENT_ONLY)
                                         SOVERSION ${RGPOT_CXX_SOVERSION})
   target_link_libraries(rgpot PRIVATE rgpot_fortran_kernels rgpot_nlist Threads::Threads)
   if(TARGET rgpot_cuh2)
-    # A static umbrella would otherwise pull rgpot_nlist into this plugin
-    # and define a second Neighbours generation counter. Link the built
-    # file: a shared umbrella records a dependency on librgpot, and a
-    # static umbrella leaves the neighbour symbols undefined so they bind
-    # to the process that dlopens the plugin.
+    # Link the built file, not rgpot_nlist. Linking that archive into
+    # the plugin would define a second Neighbours generation counter.
+    # A shared umbrella records a dependency on librgpot. A static
+    # macOS umbrella already contains the neighbour objects. A static
+    # Linux umbrella leaves the symbols undefined so they bind to the
+    # process that dlopens the plugin.
     add_dependencies(rgpot_cuh2 rgpot)
     target_link_libraries(rgpot_cuh2 PRIVATE "$<TARGET_FILE:rgpot>")
   endif()
-  # A static librgpot does not absorb rgpot_nlist, so the ABI check reads
-  # that archive too. A shared librgpot names every neighbour export as
-  # undefined, so a link that drops unreferenced sections still keeps
-  # that C ABI. The CuH2 plugin links the built umbrella and not the
-  # static neighbour archive, so those symbols have to be in the shared
-  # library. libSystem does not provide them. Linux passes --undefined.
-  # macOS passes -u and the Mach-O name has a leading underscore.
+  # A static Linux librgpot does not absorb rgpot_nlist, so the ABI
+  # check reads that archive too. A shared librgpot names every
+  # neighbour export as undefined, so a link that drops unreferenced
+  # sections still keeps that C ABI. The CuH2 plugin links the built
+  # umbrella and not the static neighbour archive. libSystem does not
+  # provide the neighbour Fortran symbols. Linux passes --undefined.
+  # macOS passes -u and the Mach-O name has a leading underscore. A
+  # static archive ignores -u, so a static macOS umbrella copies the
+  # neighbour objects into itself. The plugin still does not link
+  # rgpot_nlist, which would be a second Neighbours generation counter.
   get_target_property(_rgpot_library_type rgpot TYPE)
   if(_rgpot_library_type STREQUAL "SHARED_LIBRARY"
      AND (CMAKE_SYSTEM_NAME STREQUAL "Linux" OR APPLE))
@@ -572,6 +576,15 @@ if(NOT RGPOT_RPC_CLIENT_ONLY)
         target_link_options(rgpot PRIVATE "LINKER:--undefined=${_rgpot_nlist_sym}")
       endif()
     endforeach()
+  elseif(APPLE AND _rgpot_library_type STREQUAL "STATIC_LIBRARY")
+    add_custom_command(
+      TARGET rgpot POST_BUILD
+      COMMAND ${CMAKE_COMMAND} -E rm -f "$<TARGET_FILE:rgpot>.nlist"
+      COMMAND libtool -static -o "$<TARGET_FILE:rgpot>.nlist"
+              "$<TARGET_FILE:rgpot>" "$<TARGET_FILE:rgpot_nlist>"
+      COMMAND ${CMAKE_COMMAND} -E rename "$<TARGET_FILE:rgpot>.nlist"
+              "$<TARGET_FILE:rgpot>"
+      VERBATIM)
   endif()
   if(RGPOT_WITH_CBE)
     target_include_directories(rgpot PRIVATE ${POTLIBC_HEADER_DIR})
