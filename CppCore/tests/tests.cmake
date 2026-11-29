@@ -825,6 +825,16 @@ rgpot_test_executable(cpmd_pot_message_abi_test
                       CppCore/tests/CPMDPotMessageAbiTest.cc)
 rgpot_add_test(CPMDPotMessageAbiTest COMMAND cpmd_pot_message_abi_test
                ENVIRONMENT ${_rgpot_cpmdc_env})
+if(NOT WIN32)
+  add_library(qmcpackc_fake_engine SHARED CppCore/tests/qmcpackc_fake_engine.cc)
+  target_compile_definitions(qmcpackc_fake_engine
+                             PRIVATE ${_rgpot_build_identity})
+  target_link_libraries(qmcpackc_fake_engine PRIVATE ptlrpc)
+  target_include_directories(qmcpackc_fake_engine PRIVATE CppCore include)
+  rgpot_test_executable(qmc_pot_test CppCore/tests/QMCPotTest.cc)
+  rgpot_add_test(QMCPotTest COMMAND qmc_pot_test
+    ENVIRONMENT "RGPOT_QMCPACKC_ENGINE=$<TARGET_FILE:qmcpackc_fake_engine>")
+endif()
 rgpot_test_executable(profile_loader_test CppCore/tests/ProfileLoaderTest.cc)
 rgpot_add_test(ProfileLoaderTest COMMAND profile_loader_test
                ENVIRONMENT ${_rgpot_cpmdc_env})

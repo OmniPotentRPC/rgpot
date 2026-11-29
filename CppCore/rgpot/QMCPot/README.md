@@ -1,31 +1,37 @@
 <!-- Copyright 2023--present rgpot developers -->
-# QMCPot: QMCPACK through a child process
+# QMCPot: QMCPACK through the qmcpackc engine
 
-`QMCPot` writes a QMCPACK deck from the caller's template with the geometry
-substituted, runs the configured command in a run directory of its own and
-reads the `scalar.dat` of the last series. It returns the weighted mean of
-`LocalEnergy`, its standard error from Flyvbjerg-Petersen blocking and the
-effective sample count. QMCPACK is neither linked nor loaded, and no install
-path is built in: the command is `QMCConfig::command`, an argument vector
-whose first entry is a path or a bare name on `PATH`.
+`QMCPot` is the frontend of the split qmcpackc engine
+(https://github.com/OmniPotentRPC/qmcpackc). It opens `libqmcpackc` through
+the minimum potential ABI profile (`abi::ProfileLoader`, prefix `qmcpackc`),
+hands it `QmcpackParams` as a `PotentialConfig` message and keeps one engine
+session. The engine renders the two deck templates, runs QMCPACK, reads the
+`scalar.dat` and returns the weighted mean of `LocalEnergy`, its standard
+error from Flyvbjerg-Petersen blocking and the effective sample count.
+Nothing in rgpot links, loads or parses QMCPACK.
+
+The energy of a geometry is cumulative: a call for the geometry of the call
+before it adds sampling to the engine's pool, so the error bar shrinks.
 
 No forces are returned: every entry of `ForceOut::F` is a NaN, and over RPC
 the reply has `forcesValid = false`. The caller owns the mapping from a
 geometry to its orbital file and names it with an orbital key.
 
-The run directory is emptied before each call. The standard streams of the
-process go to files there, and an error message carries their tails. The wait
-has no time limit. A run that fails, writes no `scalar.dat`, or writes a
-series too short for the blocking estimate to reach a plateau throws
-`QMCError`.
+A failed run throws `QMCError` with the engine's message, which ends with the
+tail of what QMCPACK wrote. A configuration the engine refuses throws
+`std::invalid_argument`.
 
 | File | Role |
 | --- | --- |
-| `QMCPot.hpp`, `QMCPot.cc` | the `Potential`, the child process and the run directory |
-| `QMCFiles.hpp`, `QMCFiles.cc` | deck text, `scalar.dat` parsing, equilibration and blocking, no processes |
+| `QMCPot.hpp`, `QMCPot.cc` | the `Potential`: library loading, the messages, units |
 
-Units: the deck receives positions and cell vectors in bohr. QMCPACK reports
-hartree; the frontend returns eV using `units.hpp`.
+The library is found through `QMCConfig::engine_path`, `QMCPACKC_LIBRARY`,
+`RGPOT_QMCPACKC_ENGINE` or the default names of `libqmcpackc`. The frontend
+sends Angstrom and asks for eV.
+
+`CppCore/tests/QMCPotTest.cc` runs it over a stand-in engine;
+`-Dqmcpackc_main=enabled` builds the engine pinned in
+`subprojects/qmcpackc.wrap` and runs `QMCPotEngineTest` over it.
 
 See `docs/orgmode/howto/qmcpack.org` and the QMCPACK section of
 `docs/orgmode/reference/cpp_backends.org`.
