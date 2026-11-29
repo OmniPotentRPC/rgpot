@@ -377,6 +377,13 @@
     "year": 1983,
     "container": "The Journal of Chemical Physics"
   },
+  "10.1063/1.457480": {
+    "registry": "crossref",
+    "title": "Error estimates on averages of correlated data",
+    "first_author": "Flyvbjerg",
+    "year": 1989,
+    "container": "The Journal of Chemical Physics"
+  },
   "10.1063/1.467012": {
     "registry": "crossref",
     "title": "Interaction of water with metal surfaces",
@@ -430,6 +437,13 @@
     "registry": "crossref",
     "title": "The ORCA quantum chemistry program package",
     "first_author": "Neese",
+    "year": 2020,
+    "container": "The Journal of Chemical Physics"
+  },
+  "10.1063/5.0004860": {
+    "registry": "crossref",
+    "title": "QMCPACK: Advances in the development, efficiency, and application of auxiliary field and real-space variational and diffusion quantum Monte Carlo",
+    "first_author": "Kent",
     "year": 2020,
     "container": "The Journal of Chemical Physics"
   },
@@ -515,6 +529,13 @@
     "title": "The atomic simulation environment—a Python library for working with atoms",
     "first_author": "Hjorth Larsen",
     "year": 2017,
+    "container": "Journal of Physics: Condensed Matter"
+  },
+  "10.1088/1361-648X/aab9c3": {
+    "registry": "crossref",
+    "title": "QMCPACK : an open source ab initio quantum Monte Carlo package for the electronic structure of atoms, molecules and solids",
+    "first_author": "Kim",
+    "year": 2018,
     "container": "Journal of Physics: Condensed Matter"
   },
   "10.1098/rspa.1924.0082": {
@@ -677,6 +698,13 @@
     "first_author": "Perdew",
     "year": 1996,
     "container": "Physical Review Letters"
+  },
+  "10.1177/003754979706900601": {
+    "registry": "crossref",
+    "title": "An Effective Truncation Heuristic for Bias Reduction in Simulation Output",
+    "first_author": "White",
+    "year": 1997,
+    "container": "SIMULATION"
   },
   "10.1371/journal.pcbi.1005659": {
     "registry": "crossref",

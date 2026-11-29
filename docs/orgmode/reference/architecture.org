@@ -107,6 +107,11 @@ copper set.
   Frontend that runs the =orca= executable as a child process for each energy
   and gradient and reads the =.engrad= file.
   See =docs/orgmode/howto/orca.org=.
+- =QMCPot= (=PotType::QMC=, =CppCore/rgpot/QMCPot/=) ::
+  Frontend that runs a QMCPACK command as a child process for each energy and
+  reads the =scalar.dat=.
+  It returns the energy with its standard error and no forces.
+  See =docs/orgmode/howto/qmcpack.org=.
 - =LammpsPot=, =GromacsPot=, =OpenMMPot= :: Shifted Lennard-Jones in
   =CppCore/rgpot/ExternalPot/=, as =PotType::Lammps=, =PotType::Gromacs= and =PotType::OpenMM=; =GromacsPot= and =OpenMMPot= store nm and kJ/mol
   parameters.

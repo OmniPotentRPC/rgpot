@@ -373,7 +373,8 @@ if(NOT RGPOT_RPC_CLIENT_ONLY)
 
   # QMCPot runs a QMCPACK command through fork and exec.
   if(NOT WIN32)
-    list(APPEND RGPOT_SOURCES CppCore/rgpot/QMCPot/QMCFiles.cc)
+    list(APPEND RGPOT_SOURCES CppCore/rgpot/QMCPot/QMCFiles.cc
+         CppCore/rgpot/QMCPot/QMCPot.cc)
   endif()
 
   if(RGPOT_BUILD_TESTS)
