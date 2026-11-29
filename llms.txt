@@ -35,6 +35,7 @@ The contributor guide in the repository root says how to build, test and contrib
 - [Add dispersion to a DFT engine](https://rgpot.rgoswami.me/howto/dft-plus-dispersion.html): A DFT engine run without its own dispersion correction, such as cpmdc with BLYP, can take a dispersion term from rgpot instead.
 - [i-PI socket server and driver](https://rgpot.rgoswami.me/howto/ipi.html): rgpot speaks the i-PI socket protocol in both directions.
 - [ORCA single points](https://rgpot.rgoswami.me/howto/orca.html): ORCAPot gives ORCA the normal rgpot Potential interface.
+- [QMCPACK energies with an error bar](https://rgpot.rgoswami.me/howto/qmcpack.html): QMCPot runs QMCPACK for one geometry and returns the energy with its statistical error.
 - [External Integration Guide](https://rgpot.rgoswami.me/howto/integration.html): This guide describes how to integrate rgpot into external codebases, particularly legacy projects with their own type systems.
 - [Add a potential to the Rust core](https://rgpot.rgoswami.me/howto/add-potential.html): This page shows how to put a C++ potential behind the C ABI of the Rust core (rgpot-core).
 - [Open, build and test engine plugins](https://rgpot.rgoswami.me/howto/engine-plugins.html): An engine plugin is a shared library that exports the rgpot_engine_* functions of CppCore/rgpot/engine_c_abi.h.
