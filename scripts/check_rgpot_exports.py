@@ -4,17 +4,17 @@
 On Linux the names are read with ``nm -D``, on macOS with ``nm -gU`` and
 the platform's leading underscore removed; the expected sets are the same.
 
-The C++ side of the umbrella exports 76 rgpot_* symbols: two
-Muller-Brown entry points, 22 MD session entry points,
-rgpot_lammpc_potential, rgpot_minimage_wrap and
+The C++ side of the umbrella exports 79 rgpot_* symbols: two
+Muller-Brown entry points, three collinear LEPS entry points, 22 MD
+session entry points, rgpot_lammpc_potential, rgpot_minimage_wrap and
 rgpot_meam_energy_forces among them.
 
 With ``--public`` the umbrella also links rgpot-core's public object
 (scripts/rust_core_public_object.py) and exports exactly the baseline
 names of the archive: the 50 of scripts/abi_core_baseline.txt, and the 7
-of scripts/abi_core_rpc_baseline.txt with rpc, so 126 or 133 rgpot_*
+of scripts/abi_core_rpc_baseline.txt with rpc, so 129 or 136 rgpot_*
 symbols in all. Without it the archive is linked normally and none of
-its names is exported, so 76.
+its names is exported, so 79.
 
 Either way no other name of the Rust archive leaks: no symbol in the
 Rust mangling (a legacy ``_ZN...17h<hash>E`` or a v0 ``_R`` name), no
@@ -31,7 +31,7 @@ import sys
 from pathlib import Path
 
 # Measured with `nm -D --defined-only` on the default umbrella.
-CXX_EXPORTS = 76
+CXX_EXPORTS = 79
 
 _RUST_LEGACY = re.compile(r"^_ZN.*17h[0-9a-f]{16}E$")
 _FOREIGN = ("eindir_", "lc_", "minimage_", "rgpot_fast_", "__rustc")

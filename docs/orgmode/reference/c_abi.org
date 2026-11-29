@@ -1452,6 +1452,75 @@ rgpot_builtin_model *rgpot_builtin_muller_brown_new(
 - Errors :: NULL for non-finite parameters or allocation failure; read
   =rgpot_builtin_model_last_error=.
 
+*** =rgpot_leps_collinear_bond=
+
+- Inputs :: =d=, =alpha=, =re= and =s= for one bond.
+- Units :: eV, per Angstrom, Angstrom, and a dimensionless Sato parameter.
+- Outputs :: one bond of =rgpot_leps_collinear_config=.
+- Errors :: none.
+
+*** =rgpot_leps_collinear_config=
+
+- Inputs :: =ab=, =bc= and =ac=, each an =rgpot_leps_collinear_bond=.
+- Units :: eV and Angstrom, the units of the historical constants.
+- Outputs :: constructor parameters for =rgpot_builtin_leps_collinear_new=.
+- Errors :: none.
+
+*** =rgpot_leps_collinear_config_historical=
+
+#+attr_rgpot: signature
+#+begin_src c
+void rgpot_leps_collinear_config_historical(
+    rgpot_leps_collinear_config *config);
+#+end_src
+
+- Inputs :: writable =config=.
+- Units :: eV and Angstrom.
+- Outputs :: fills =ab=, =bc= and =ac= with the historical collinear constants:
+  =alpha= 1.942, =re= 0.742, =d= 4.746 on =ab= and =bc=, =d= 3.445 on =ac=,
+  and Sato parameters 0.05, 0.30 and 0.05.
+- Errors :: a NULL pointer stores an error for =rgpot_builtin_model_last_error=
+  and sets =errno= to =EINVAL=.
+
+*** =rgpot_builtin_leps_collinear_new=
+
+#+attr_rgpot: signature
+#+begin_src c
+rgpot_builtin_model *rgpot_builtin_leps_collinear_new(
+    const rgpot_leps_collinear_config *config);
+#+end_src
+
+- Inputs :: =config=, or NULL for the historical preset.
+- Units :: eV and Angstrom. The nine coordinates are atom positions.
+- Outputs :: a nine-coordinate model handle. =rgpot_builtin_model_calculate=
+  and =rgpot_builtin_model_hvp= evaluate that surface.
+- Errors :: NULL when a parameter is not finite, =alpha= or =re= is not
+  positive, 1 + S is not positive, or allocation fails. =errno= is =EINVAL=
+  and =rgpot_builtin_model_last_error= has the reason.
+
+*** =rgpot_builtin_leps_collinear_eval=
+
+#+attr_rgpot: signature
+#+begin_src c
+int rgpot_builtin_leps_collinear_eval(
+    rgpot_builtin_model *model, double r_ab, double r_bc, double *energy,
+    double gradient[2]);
+#+end_src
+
+- Inputs :: =model= from a LEPS constructor, including the three Morse presets;
+  =r_ab= and =r_bc=; writable =energy= and =gradient= of two doubles.
+- Units :: distances in Angstrom, energy in eV, gradient in eV/Angstrom.
+  =r_AC= is =r_ab + r_bc=. =gradient[0]= is dE/dr_AB and =gradient[1]= is
+  dE/dr_BC.
+- Outputs :: 0, with the energy and the two bond derivatives of the collinear
+  geometry.
+- Errors :: 1 when =model= is NULL, is not a LEPS surface, an output pointer is
+  NULL, a distance is not finite or not positive, or the exchange radicand
+  vanishes. The call returns 1 and =errno= is =EINVAL=.
+  =rgpot_builtin_model_last_error= stores the exception text.
+  For a vanishing radicand that text is
+  =LEPS exchange root is not differentiable=.
+
 *** =rgpot_builtin_double_well_new=
 
 #+attr_rgpot: signature

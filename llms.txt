@@ -46,7 +46,7 @@ The contributor guide in the repository root says how to build, test and contrib
 - [Metal and embedded-atom potentials](https://rgpot.rgoswami.me/howto/potentials-metals.html): Seven PotType enumerators evaluate metals with an embedded-atom or an effective-medium energy:
 - [Silicon potentials](https://rgpot.rgoswami.me/howto/potentials-silicon.html): Five PotType enumerators evaluate crystalline silicon in a periodic cell: the Stillinger-Weber potential in two variants (SWSi and SWSi1985), the environment-dependent interatomic potential (EDIP), the Lenosky...
 - [Water potentials](https://rgpot.rgoswami.me/howto/potentials-water.html): This page covers four water surfaces:
-- [Analytic model surfaces](https://rgpot.rgoswami.me/howto/potentials-model.html): The nine surfaces on this page are the analytic test potentials of rgpot.
+- [Analytic model surfaces](https://rgpot.rgoswami.me/howto/potentials-model.html): The ten surfaces on this page are the analytic test potentials of rgpot.
 - [Quantum and machine-learned potentials](https://rgpot.rgoswami.me/howto/potentials-quantum.html): The potentials on this page do not evaluate a formula that rgpot owns.
 - [Dispersion, long-range and composite potentials](https://rgpot.rgoswami.me/howto/potentials-composite.html): This page covers eight PotType enumerators that add a term to another potential, build one potential out of others, or hand the evaluation to another program.
 - [Read the stress of a periodic Sutton-Chen cell](https://rgpot.rgoswami.me/howto/sutton-chen-stress.html): SuttonChenPot writes the Cauchy stress only when SuttonChenConfig::stress is set.

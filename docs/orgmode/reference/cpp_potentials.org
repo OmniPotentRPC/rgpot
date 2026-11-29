@@ -153,29 +153,69 @@ explicit ModifiedMullerBrownPot(double amplitude = 9.0, double waveNumber = 5.0)
   =LepsPot=.
 - Errors :: none.
 
+*** =rgpot::LepsCollinearPreset=
+
+- Inputs :: none; an enum.
+- Units :: none.
+- Outputs :: =Historical=, the collinear constants in =LepsCollinearParams::preset=.
+- Errors :: none.
+
+*** =rgpot::LepsCollinearParams=
+
+- Inputs :: =ab=, =bc= and =ac=, one bond each. A bond holds =d= (well depth),
+  =alpha= (range), =re= (equilibrium distance) and =s= (Sato parameter).
+- Units :: eV, per Angstrom, Angstrom and a dimensionless Sato parameter.
+  These are the units of the historical constants, not Hartree or Bohr.
+- Outputs :: =preset= returns the =Historical= set: every bond has =alpha=
+  1.942 and =re= 0.742, =ab= and =bc= have =d= 4.746, =ac= has =d= 3.445,
+  and the Sato parameters are 0.05, 0.30 and 0.05 on =ab=, =bc= and =ac=.
+- Errors :: =preset= throws =std::invalid_argument= for a value that is not
+  =Historical=. The parameter check itself is in the =LepsPot= constructor.
+
 *** =rgpot::LepsPot=
 
 #+attr_rgpot: signature
 #+begin_src cpp
 explicit LepsPot(LepsSystem system);
+explicit LepsPot(const LepsCollinearParams &params);
+explicit LepsPot(LepsCollinearPreset preset);
 #+end_src
 
-- Inputs :: =system=.
-- Units :: the potential evaluates the published formulas in Hartree and Bohr
-  and converts coordinates, energy, gradient and product at the rgpot boundary,
-  so the caller uses Angstrom and eV.
+- Inputs :: =system= for a Morse preset, or =params= / =preset= for the
+  collinear surface. =evaluateCollinear= takes =rAB= and =rBC=.
+- Units :: the Morse presets evaluate their published formulas in Hartree and
+  Bohr and convert coordinates, energy, gradient and product at the rgpot
+  boundary, so the caller uses Angstrom and eV. The collinear surface is
+  already in eV and Angstrom and is not converted.
 - Outputs :: the London-Eyring-Polanyi-Sato surface of three atoms, nine
   coordinates ordered atom by atom, with E = sum_p Q_p - sqrt(sum_p J_p^2 -
   J_1 J_2 - J_2 J_3 - J_3 J_1) over the pairs (0, 1), (1, 2) and (0, 2).
-  Each pair has a Morse curve (De, re, exponent, Sato parameter S): Q = (De / 2)
-  [(t^2 - 2t) / (1 + S) + (t^2 + 2t) / (1 - S)] and J the half difference of the
-  same two terms, with t = exp(-exponent (r - re)).
+  For a Morse preset each pair has a curve (De, re, exponent,
+  Sato parameter S) and t = exp(-exponent (r - re)). The singlet is
+  De (t^2 - 2 t) and the triplet is (De / 2) (1 - S) / (1 + S)
+  (t^2 + 2 t). Q is half their sum and J is half their difference.
   The potential types are =PotType::LepsHH2=, =LepsHCl2= and =LepsFH2=.
   Atom 0 is the single atom of H + H2, H + Cl2 and F + H2 for =HH2=, =HCl2= and
   =FH2=: atom 0 is the first H, a hydrogen and a fluorine respectively, and the
   pair (1, 2) is the diatom.
+  For =LepsCollinearParams=, v = alpha (r - re) and t = exp(-v).
+  This kernel is not the Morse kernel above. Both Q and J carry the
+  shared divisor (1 + S): Q = 0.5 D (1.5 t^2 - t) / (1 + S) and
+  J = 0.25 D (t^2 - 6 t) / (1 + S). An isolated diatom sits at
+  -D / (1 + S). The Morse kernel leaves the singlet unscaled and
+  multiplies only the triplet by (1 - S) / (1 + S). The potential type is
+  =PotType::LepsCollinear=. =paramsKey= is 0 for a Morse preset and a hash of
+  the twelve collinear parameters otherwise.
+  =evaluateCollinear= places atoms at (0, 0, 0), (r_AB, 0, 0) and
+  (r_AB + r_BC, 0, 0) and returns =energy=, =dEdrAB= and =dEdrBC=, with
+  dE/dr_AB = gradient_x of atom 1 plus gradient_x of atom 2 and
+  dE/dr_BC = gradient_x of atom 2. It is defined for every =LepsPot=.
 - Errors :: a coordinate count other than 9 throws
   =std::invalid_argument=; a zero bond length or a vanishing exchange root throws =std::domain_error=.
+  A collinear parameter that is not finite, an =alpha= or =re= that is not
+  positive, or a Sato parameter with 1 + S <= 0 throws =std::invalid_argument=.
+  =evaluateCollinear= throws =std::invalid_argument= when a distance is not
+  finite and =std::domain_error= when a distance is not positive.
 
 *** =rgpot::DoubleWellPot=
 
