@@ -16,7 +16,7 @@ url: "https://rgpot.rgoswami.me"
 version: "3.8.0"
 # [[[end]]]
 # [[[cog import rgpot_version as v; cog.outl(f'date-released: "{v.release_date()}"')]]]
-date-released: "2026-11-26"
+date-released: "2026-11-29"
 # [[[end]]]
 keywords:
   - potential-energy
