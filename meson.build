@@ -269,15 +269,20 @@ if _probe_libcpp
     endif
 endif
 
-# libstdc++ withholds extern template class basic_string from C++20.
-# MinGW's import library still defines those members, so a C++20 copy
-# in one of our objects is a multiple definition. The header selects
-# the import library's copy. MSVC has no import library of this shape.
+# libstdc++ withholds extern template class basic_string from C++20
+# because that instantiation has no starts_with or ends_with. The
+# header declares the class extern template, parses <string> without
+# inlining, and emits those two members. MSVC has no import library
+# of this shape. The same include is applied to vendored vesin,
+# asv_fastpath and the lepton library. Without it, asv_fastpath.cc
+# and lepton Parser.cpp define ~basic_string and _M_create.
+_mingw_string_args = []
 if host_system == 'windows' and cppc.get_id() == 'gcc'
-    _args += [
+    _mingw_string_args = [
         '-include',
         meson.current_source_dir() / 'CppCore/rgpot/mingw_cxx20_string.hpp',
     ]
+    _args += _mingw_string_args
 endif
 
 # Match the active C++ standard library (libc++ or libstdc++) on Unix hosts.
@@ -374,7 +379,9 @@ if not vesin_dep.found()
         dependencies: [vesin_threads_dep],
         # Consumers link statically; hidden symbols stay out of the
         # enclosing shared objects' dynamic tables.
-        cpp_args: cppc.get_supported_arguments(['-fvisibility=hidden']),
+        cpp_args: cppc.get_supported_arguments(
+            ['-fvisibility=hidden'],
+        ) + _mingw_string_args,
         pic: true,
     )
     vesin_hdr_dep = declare_dependency(

@@ -1,31 +1,37 @@
 #pragma once
 
 // libstdc++ declares extern template class basic_string only through
-// C++17. A C++20 translation unit therefore emits its own copy of
-// members such as reserve and _M_assign, and a whole-archive link of
-// the import library defines those members again. The class declaration
-// below selects the import library's ordinary members.
+// C++17, so a C++20 unit can emit ~basic_string and _M_create. A
+// default link of that unit succeeds. Linking it with
+// -Wl,--whole-archive -lstdc++ reports multiple definitions of those
+// members, because the import library defines them too. Declaring the
+// class extern template again selects the import library. <string> is
+// parsed with inlining disabled, so the destructor and the allocating
+// members are calls into that copy and are not emitted here.
 //
-// That class declaration must not be the whole story. The library's
-// C++20 note says its explicit instantiation has no starts_with or
-// ends_with, so it omits extern template class in C++20. Putting the
-// class declaration back leaves those calls undefined. The
-// definitions below emit the missing members in this unit. A second
-// unit can emit them too.
+// The import library's C++17 instantiation has no starts_with or
+// ends_with. The definitions below emit those members in this unit.
+// Cxx20StringGuard.cc is compiled without this header and declares the
+// same members extern template, so the link needs these definitions.
+// RGPOT_MINGW_CXX20_STRING is defined only when they are emitted.
 //
-// extern template class does not cover member templates, so
-// _M_construct from a pointer or a normal iterator is still emitted,
-// and the same whole-archive link defines it again. Those
-// specializations are declared as well.
+// extern template class does not cover a member template. A translation
+// unit that builds a string from two char pointers can still emit
+// basic_string(char const*, char const*, allocator const&).
 //
 // _args is shared with C targets, so this header has to be valid C.
 
 #ifdef __cplusplus
+#if defined(__MINGW32__) && __cplusplus > 201703L
+#pragma GCC push_options
+#pragma GCC optimize("no-inline")
+#endif
 #include <string>
 #if defined(__MINGW32__) && __cplusplus > 201703L
+#pragma GCC pop_options
 extern template class std::basic_string<char>;
 extern template class std::basic_string<wchar_t>;
-
+#define RGPOT_MINGW_CXX20_STRING 1
 template bool std::basic_string<char>::starts_with(
     std::basic_string_view<char>) const;
 template bool std::basic_string<char>::starts_with(char) const;
@@ -43,30 +49,5 @@ template bool std::basic_string<wchar_t>::ends_with(
     std::basic_string_view<wchar_t>) const;
 template bool std::basic_string<wchar_t>::ends_with(wchar_t) const;
 template bool std::basic_string<wchar_t>::ends_with(wchar_t const *) const;
-
-extern template void std::basic_string<char>::_M_construct(
-    char const *, char const *, std::forward_iterator_tag);
-extern template void std::basic_string<char>::_M_construct(
-    char *, char *, std::forward_iterator_tag);
-extern template void std::basic_string<wchar_t>::_M_construct(
-    wchar_t const *, wchar_t const *, std::forward_iterator_tag);
-extern template void std::basic_string<wchar_t>::_M_construct(
-    wchar_t *, wchar_t *, std::forward_iterator_tag);
-extern template void std::basic_string<char>::_M_construct(
-    __gnu_cxx::__normal_iterator<char const *, std::basic_string<char>>,
-    __gnu_cxx::__normal_iterator<char const *, std::basic_string<char>>,
-    std::forward_iterator_tag);
-extern template void std::basic_string<char>::_M_construct(
-    __gnu_cxx::__normal_iterator<char *, std::basic_string<char>>,
-    __gnu_cxx::__normal_iterator<char *, std::basic_string<char>>,
-    std::forward_iterator_tag);
-extern template void std::basic_string<wchar_t>::_M_construct(
-    __gnu_cxx::__normal_iterator<wchar_t const *, std::basic_string<wchar_t>>,
-    __gnu_cxx::__normal_iterator<wchar_t const *, std::basic_string<wchar_t>>,
-    std::forward_iterator_tag);
-extern template void std::basic_string<wchar_t>::_M_construct(
-    __gnu_cxx::__normal_iterator<wchar_t *, std::basic_string<wchar_t>>,
-    __gnu_cxx::__normal_iterator<wchar_t *, std::basic_string<wchar_t>>,
-    std::forward_iterator_tag);
 #endif
 #endif
