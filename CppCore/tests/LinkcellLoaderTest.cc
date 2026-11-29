@@ -3,8 +3,9 @@
 //
 // The loader of the linkcell library. [loaded] runs where a library can
 // be found and checks the report and a search. [missing] runs with
-// RGPOT_LINKCELL_LIBRARY naming a file that does not exist and checks
-// the one error a search raises then.
+// RGPOT_LINKCELL_LIBRARY naming a file that does not exist. The
+// platform's linkcell library beside this executable is held aside for
+// that case. The test checks the one error a search raises then.
 
 #include <array>
 #include <cstdlib>
@@ -16,6 +17,7 @@
 
 #include <catch2/catch_all.hpp>
 
+#include "hide_beside.hpp"
 #include "rgpot/nlist/Linkcell.hpp"
 #include "rgpot/nlist/NeighbourList.hpp"
 
@@ -79,6 +81,11 @@ TEST_CASE("the loaded linkcell library reports a verified ABI stamp", "[loaded]"
 }
 
 TEST_CASE("a search without a linkcell library names what was tried", "[missing]") {
+  // A build may have copied the library beside the loaded librgpot.
+  // This case is the search that has no library, so that copy is held
+  // aside until the case returns. The name is the one the loader opens.
+  const std::string beside = rgpot::test::besideLibraryName("linkcell");
+  [[maybe_unused]] const rgpot::test::HideBeside hidden(beside.c_str());
   const char *env = std::getenv(rgpot::nlist::kLinkcellLibraryEnv);
   REQUIRE(env != nullptr);
   const std::string named(env);

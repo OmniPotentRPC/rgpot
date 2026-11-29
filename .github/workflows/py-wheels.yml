@@ -151,6 +151,11 @@ jobs:
           CIBW_TEST_SOURCES: ${{ inputs.package-dir }}/${{ inputs.test-path }} ${{ inputs.package-dir }}/_ci ${{ inputs.extra-test-sources }}
           # {project} is expanded by cibuildwheel. project-root-env names the
           # checkout for tests whose data is not inside the temp test tree.
+          # RGPOT_LINKCELL_LIBRARY is not exported. The wheel RECORD
+          # does not list liblinkcell. The neighbour-search test skips
+          # only when that variable is unset, every named path is
+          # absent, and the RECORD has that omission. If the variable
+          # is set, a missing copy fails instead of skipping.
           CIBW_TEST_COMMAND: ${{ inputs.project-root-env != '' && format('export {0}="{{project}}" && ', inputs.project-root-env) || '' }}python ${{ inputs.package-dir }}/_ci/check_f1.py && python -m pytest -q ${{ inputs.package-dir }}/${{ inputs.test-path }} ${{ inputs.pytest-args }} --timeout=180 -o faulthandler_timeout=120
 
       - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
