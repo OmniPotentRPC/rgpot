@@ -41,35 +41,40 @@ An arm from a newer schema is named by its discriminant.
 
 With =potserv <port> QMCPACK=, pass =configure= with the =qmcpack= arm set
 before the first =calculate=.
-Each accepted =configure= builds a new =QMCPot= from the arm and replaces the
-previous one; a rejected one returns =ok=false= with the reason and changes
-nothing.
-The server then writes a deck from the template for every request, runs the
-command and returns the energy with its standard error.
+Each accepted =configure= builds a new =QMCPot= from the arm, which creates a
+new session of the qmcpackc engine, and replaces the previous one; a rejected
+one returns =ok=false= with the engine's reason and changes nothing.
+The engine renders the system template for a request, runs sampling sections
+from the section template and returns the energy with its standard error.
+A request for the geometry of the request before it adds sections to the same
+pool, so the reply is cumulative.
 Forces are not returned, and the caller owns the mapping from a geometry to
 its orbital file.
 The how-to is [[file:../howto/qmcpack.org][QMCPACK energies with an error bar]].
 
-| Field                     | Ordinal | Type         | Default   | Meaning                                                    |
-|---------------------------+---------+--------------+-----------+------------------------------------------------------------|
-| =command=                 |       0 | =List(Text)= | empty     | Argument vector with =@RGPOT_INPUT@= and =@RGPOT_WORKDIR@= |
-| =deckTemplatePath=        |       1 | =Text=       | empty     | File holding the deck template                             |
-| =method=                  |       2 | =Text=       | =dmc=     | =vmc= or =dmc=; fills =@RGPOT_METHOD@=                     |
-| =walkers=                 |       3 | =UInt32=     | 0         | Fills =@RGPOT_WALKERS@=; 0 is not set                      |
-| =timeStep=                |       4 | =Float64=    | 0         | Fills =@RGPOT_TIMESTEP@=, 1/hartree; 0 is not set          |
-| =targetEnergyUncertainty= |       5 | =Float64=    | 0         | Standard error asked for, in =energyUnit=; 0 is no target  |
-| =maxBlocks=               |       6 | =UInt32=     | 0         | Fills =@RGPOT_BLOCKS@=; 0 is not set                       |
-| =equilibrationBlocks=     |       7 | =UInt32=     | 0         | Leading blocks discarded; 0 is chosen from the series      |
-| =energyUnit=              |       8 | =Text=       | =hartree= | Unit of =LocalEnergy= in the =scalar.dat=                  |
-| =workDir=                 |       9 | =Text=       | empty     | Parent of the run directory                                |
-| =orbitalFileTemplate=     |      10 | =Text=       | empty     | Path with =@RGPOT_ORBITAL_KEY@=                            |
+| Field                     | Ordinal | Type         | Default   | Meaning                                                              |
+|---------------------------+---------+--------------+-----------+----------------------------------------------------------------------|
+| =command=                 |       0 | =List(Text)= | empty     | Argument vector with =@RGPOT_INPUT@= and =@RGPOT_WORKDIR@=; empty runs QMCPACK inside the engine |
+| =systemTemplatePath=      |       1 | =Text=       | empty     | File holding the system part of the input, with no =qmc= section     |
+| =method=                  |       2 | =Text=       | =dmc=     | =vmc= or =dmc=; fills =@RGPOT_METHOD@=                               |
+| =walkers=                 |       3 | =UInt32=     | 0         | Fills =@RGPOT_WALKERS@=; 0 is not set                                |
+| =timeStep=                |       4 | =Float64=    | 0         | Fills =@RGPOT_TIMESTEP@=, 1/hartree; 0 is not set                    |
+| =targetEnergyUncertainty= |       5 | =Float64=    | 0         | Pooled standard error to reach, in =energyUnit=; 0 is no target      |
+| =maxBlocks=               |       6 | =UInt32=     | 0         | Most pooled blocks of one geometry; required with a target           |
+| =equilibrationBlocks=     |       7 | =UInt32=     | 0         | Leading blocks discarded from a section that starts new walkers; 0 is chosen from the series |
+| =energyUnit=              |       8 | =Text=       | =hartree= | Unit of =LocalEnergy= in the =scalar.dat=                            |
+| =workDir=                 |       9 | =Text=       | empty     | Parent of the run directory                                          |
+| =orbitalFileTemplate=     |      10 | =Text=       | empty     | Path with =@RGPOT_ORBITAL_KEY@=                                      |
+| =sectionTemplatePath=     |      11 | =Text=       | empty     | File holding one =qmc= element, the sampling section                 |
+| =blocksPerSection=        |      12 | =UInt32=     | 0         | Fills =@RGPOT_BLOCKS@=; 0 is not set                                 |
+| =stepsPerBlock=           |      13 | =UInt32=     | 0         | Fills =@RGPOT_STEPS@=; 0 is not set                                  |
 
-=command= and =deckTemplatePath= are required.
+=systemTemplatePath= and =sectionTemplatePath= are required.
 =ForceInput.hasOrbitalKey= and =ForceInput.orbitalKey= select the orbital file
 of one request through =orbitalFileTemplate=.
-The server does not act on =targetEnergyUncertainty=: it passes the number to
-the deck as =@RGPOT_TARGET_UNCERTAINTY@= and reports the standard error the
-run reached.
+With =targetEnergyUncertainty= set, one request runs sections until the pooled
+standard error is at or below it or =maxBlocks= blocks are pooled; with it
+zero each request adds one section.
 
 ** Stochastic energies (=PotentialResult= and =Capabilities=)
 
@@ -86,7 +91,7 @@ the fields it knows unchanged.
 | =Capabilities.energyStochastic=     |      20 | =Bool=    | false   | The energy is a statistical estimate                      |
 
 =potserv= sets them for the =QMCPACK= backend only: =energyUncertainty= and
-=energySamples= from the blocking estimate, =forcesValid = false= with an
+=energySamples= from the engine's blocking estimate, =forcesValid = false= with an
 empty =forces= list, =energyStochastic = true=, and an operations list that
 holds =energy= without =forces=.
 =energyUncertainty= is converted to =ForceInput.energyUnit= with the energy.

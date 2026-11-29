@@ -661,57 +661,63 @@ void reset();
 
 ** QMCPACK
 
-=QMCPot= runs a QMCPACK command as a child process and reads the energy and its
-statistical error from the =scalar.dat= of the last series of the run.
-QMCPACK is not linked or loaded.
-It returns no forces, and the caller supplies the orbital file of each geometry.
+=QMCPot= (=CppCore/rgpot/QMCPot/=) is the frontend of the split qmcpackc engine
+(=libqmcpackc=), on the pattern of =CPMDPot=: it opens the library through the
+minimum potential ABI profile (=abi::ProfileLoader=, prefix =qmcpackc=), hands
+it =QmcpackParams= as a =PotentialConfig= message and keeps one engine session.
+The engine renders the two deck templates, runs QMCPACK, reads the
+=scalar.dat= and estimates the error; see the documentation in the qmcpackc
+repository.
+rgpot links no QMCPACK and carries no parser, estimator or launcher for it.
+The frontend returns no forces, and the caller supplies the orbital file of
+each geometry.
 QMCPACK is described in Kim et al., J. Phys.: Condens. Matter 30, 195901 (2018),
 doi:10.1088/1361-648X/aab9c3, and in Kent et al., J. Chem. Phys. 152, 174105 (2020), doi:10.1063/5.0004860.
-The standard error follows Flyvbjerg and Petersen, J. Chem. Phys. 91, 461
+The standard error the engine reports follows Flyvbjerg and Petersen, J. Chem. Phys. 91, 461
 (1989),
-doi:10.1063/1.457480, and the automatic equilibration length follows White, Simulation 69, 323 (1997), doi:10.1177/003754979706900601.
+doi:10.1063/1.457480, and its automatic equilibration length follows White, Simulation 69, 323 (1997), doi:10.1177/003754979706900601.
 The how-to is [[file:../howto/qmcpack.org][QMCPACK energies with an error bar]].
-The tests use =tests/qmcpack_stub.py= in place of QMCPACK.
-It writes the first 32 blocks of a diffusion Monte Carlo series from the
-QMCPACK test suite (=CppCore/tests/data/qmcpack/README.md= names the source),
-and the tests require the mean and standard error computed independently from
-those rows.
-A synthetic AR(1) series with a known variance and correlation time checks the
-blocking estimate.
+=QMCPotTest= runs the frontend over =CppCore/tests/qmcpackc_fake_engine.cc=, a
+stand-in that exports the thirteen profile symbols and samples nothing.
+With =-Dqmcpackc_main=enabled= the test build also compiles =libqmcpackc= at the
+commit of =subprojects/qmcpackc.wrap=, and =QMCPotEngineTest= runs the frontend
+over it with the engine's stand-in for the =qmcpack= executable.
 No test runs QMCPACK itself.
 
 *** =rgpot::QMCConfig=
 
-- Inputs :: =command= (the argument vector of the run, required; the first
-  entry is a path or a bare name looked up on PATH, and in the others
-  =@RGPOT_INPUT@= becomes the deck file name and =@RGPOT_WORKDIR@= the run
-  directory), =deck_template_path= (the deck template file, required),
-  =method= (=vmc= or =dmc=, default =dmc=), =walkers= (default 0),
-  =time_step= (default 0), =target_energy_uncertainty= (default 0),
-  =max_blocks= (default 0), =equilibration_blocks= (default 0), =energy_unit=
-  (default =hartree=), =work_dir= (empty for the system temporary directory)
-  and =orbital_file_template= (a path with =@RGPOT_ORBITAL_KEY@=, default
-  empty).
+- Inputs :: =command= (the argument vector of the engine's process arm, in
+  which =@RGPOT_INPUT@= becomes the input file name and =@RGPOT_WORKDIR@= the
+  run directory; empty selects the arm that runs QMCPACK inside the engine),
+  =system_template_path= (the system part of the input, required),
+  =section_template_path= (one =qmc= element, required), =method= (=vmc= or
+  =dmc=, default =dmc=), =walkers= (default 0), =time_step= (default 0),
+  =target_energy_uncertainty= (default 0), =max_blocks= (default 0),
+  =equilibration_blocks= (default 0), =energy_unit= (default =hartree=),
+  =work_dir= (empty for the system temporary directory),
+  =orbital_file_template= (a path with =@RGPOT_ORBITAL_KEY@=, default empty),
+  =blocks_per_section= (default 0), =steps_per_block= (default 0) and
+  =engine_path= (the library to open; empty searches =QMCPACKC_LIBRARY=,
+  =RGPOT_QMCPACKC_ENGINE= and the default names of =libqmcpackc=).
 - Units :: =time_step= in 1/hartree; =target_energy_uncertainty= in
-  =energy_unit=; =walkers=, =max_blocks= and =equilibration_blocks= are counts;
-  the other fields have no unit.
-- Outputs :: a plain struct read by =rgpot::QMCPot=, with the fields of
-  =QmcpackParams=.
-  =method=, =walkers=, =time_step=, =max_blocks= and
-  =target_energy_uncertainty= fill the deck tokens =@RGPOT_METHOD@=,
-  =@RGPOT_WALKERS@=, =@RGPOT_TIMESTEP@=, =@RGPOT_BLOCKS@= and
+  =energy_unit=; =walkers=, =max_blocks=, =equilibration_blocks=,
+  =blocks_per_section= and =steps_per_block= are counts; the other fields have
+  no unit.
+- Outputs :: a plain struct read by =rgpot::QMCPot=: the fields of
+  =QmcpackParams= and =engine_path=, which is not on the wire.
+  =method=, =walkers=, =time_step=, =blocks_per_section=, =steps_per_block=
+  and =target_energy_uncertainty= fill the section tokens =@RGPOT_METHOD@=,
+  =@RGPOT_WALKERS@=, =@RGPOT_TIMESTEP@=, =@RGPOT_BLOCKS@=, =@RGPOT_STEPS@= and
   =@RGPOT_TARGET_UNCERTAINTY@=.
-  A zero in one of the four numbers means it is not set.
-  =target_energy_uncertainty= is passed on and not acted on: =rgpot::QMCPot=
-  neither stops nor extends a run to meet it.
-  =equilibration_blocks= is the number of leading blocks discarded; zero
-  chooses the count from the series.
+  A zero in one of the five numbers means it is not set.
+  With =target_energy_uncertainty= set, one call runs sections until the
+  pooled standard error is at or below it or =max_blocks= blocks are pooled;
+  with it zero each call adds one section.
+  =equilibration_blocks= is the number of leading blocks discarded from a
+  section that starts new walkers; zero chooses the count from the series.
   =energy_unit= is the unit of =LocalEnergy= in the =scalar.dat=.
-- Errors :: =rgpot::QMCPot= throws =std::invalid_argument= for an empty
-  =command= or =deck_template_path=, a =method= that is neither =vmc= nor
-  =dmc=, a =time_step= or =target_energy_uncertainty= that is negative or not
-  finite, an =energy_unit= that is not an energy, and a template without
-  =@RGPOT_POSITIONS@=.
+- Errors :: none on the struct.
+  The engine checks the fields when =rgpot::QMCPot= is built.
 
 *** =rgpot::QMCPot=
 
@@ -725,25 +731,27 @@ explicit QMCPot(const QMCConfig &config);
   The default constructor makes an instance without a configuration, the state
   of =potserv <port> QMCPACK= before =configure=.
 - Units :: positions and box in Angstrom, energy in eV.
-  The deck receives positions and cell vectors in bohr.
+  The engine writes positions and cell vectors to QMCPACK in bohr.
 - Outputs :: a potential of type =PotType::QMC=.
-  The constructor reads the deck template, resolves the executable and creates
-  a run directory under =work_dir=, which the destructor removes.
-  =forceImpl= empties the run directory, writes the deck as
-  =rgpot_qmc.in.xml=, runs the command there with its standard streams on
-  =rgpot_qmc.out= and =rgpot_qmc.err=, and waits for it without a time limit.
-  It reads the =scalar.dat= with the highest series number and writes the
-  weighted mean of =LocalEnergy= to =ForceOut::energy= and the squared standard
-  error to =ForceOut::variance=, in eV and eV^2.
+  The constructor loads =libqmcpackc=, requires its =Capabilities= to carry
+  the =energy= operation at schema protocol minor 5 or later, and creates one
+  engine session, which the destructor destroys.
+  =forceImpl= sends the geometry as a =ForceInput= and reads the
+  =PotentialResult=: the energy goes to =ForceOut::energy= and the squared
+  standard error to =ForceOut::variance=, in eV and eV^2.
+  The energy of a geometry is cumulative: a call for the geometry of the call
+  before it adds sampling to the engine's pool, so the standard error shrinks.
   No forces are returned: every entry of =ForceOut::F= is a quiet NaN.
-  =caps()= reports =Reentrancy::PerInstance=, =periodic = true= (the deck
-  decides the boundary conditions) and =stress = false=.
-- Errors :: the constructor throws =std::invalid_argument= as listed under
-  =rgpot::QMCConfig=, and =rgpot::QMCError= when the template cannot be read,
-  no executable is found or the run directory cannot be made.
-  =forceImpl= throws =std::invalid_argument= for a deck token whose value is
-  not set, including an orbital token in a call without an orbital key, and
-  =rgpot::QMCError= for every failure of the run; it then leaves =ForceOut=
+  =caps()= reports =Reentrancy::PerInstance=, =periodic = true= (the system
+  template decides the boundary conditions) and =stress = false=.
+- Errors :: the constructor throws =rgpot::QMCError= when the library cannot be
+  loaded, lacks a profile symbol or reports capabilities this frontend cannot
+  use, and =std::invalid_argument= with the engine's reason when the engine
+  refuses the configuration: a template that cannot be read, a =method= that is
+  neither =vmc= nor =dmc=, a target without =max_blocks=, or an empty =command=
+  in an engine without the embedded arm.
+  =forceImpl= throws =rgpot::QMCError= for every failure of the run, including
+  an orbital token in a call without an orbital key; it then leaves =ForceOut=
   untouched.
 
 *** =rgpot::QMCPot::selectOrbitals=
@@ -757,25 +765,15 @@ void selectOrbitals(std::optional<std::int64_t> key);
   for none.
 - Units :: none.
 - Outputs :: nothing.
-  The key fills =@RGPOT_ORBITAL_KEY@= in the deck and in
+  The key travels to the engine as =ForceInput.orbitalKey=, where it fills
+  =@RGPOT_ORBITAL_KEY@= in the system template and in
   =orbital_file_template=, whose result fills =@RGPOT_ORBITAL_FILE@=.
+  A call with another key is another geometry to the engine and starts a new
+  pool.
   =potserv= sets it from =ForceInput.orbitalKey= for every request and clears it
   for a request without one.
   The caller owns the mapping from a geometry to a prepared orbital file;
   nothing checks that the file exists or belongs to the geometry.
-- Errors :: none.
-
-*** =rgpot::QMCPot::lastEstimate=
-
-#+attr_rgpot: signature
-#+begin_src cpp
-[[nodiscard]] const qmc::EnergyEstimate &lastEstimate() const noexcept;
-#+end_src
-
-- Inputs :: none.
-- Units :: =QMCConfig::energy_unit=.
-- Outputs :: the =rgpot::qmc::EnergyEstimate= of the last successful call; a
-  default-constructed one before any.
 - Errors :: none.
 
 *** =rgpot::QMCPot::lastUncertainty=
@@ -787,7 +785,8 @@ void selectOrbitals(std::optional<std::int64_t> key);
 
 - Inputs :: none.
 - Units :: eV.
-- Outputs :: one standard error of the energy of the last successful call.
+- Outputs :: one standard error of the energy of the last successful call,
+  over every block the engine has pooled for the geometry.
   =potserv= sends it as =PotentialResult.energyUncertainty=.
 - Errors :: none.
 
@@ -829,16 +828,29 @@ void selectOrbitals(std::optional<std::int64_t> key);
 - Outputs :: the configuration the instance was built with.
 - Errors :: none.
 
-*** =rgpot::QMCPot::runDirectory=
+*** =rgpot::QMCPot::libraryPath=
 
 #+attr_rgpot: signature
 #+begin_src cpp
-[[nodiscard]] const std::string &runDirectory() const noexcept;
+[[nodiscard]] const std::string &libraryPath() const noexcept;
 #+end_src
 
 - Inputs :: none.
 - Units :: none.
-- Outputs :: the directory holding the deck and the files of the last run;
+- Outputs :: the candidate =libqmcpackc= was opened from; empty for a
+  default-constructed instance.
+- Errors :: none.
+
+*** =rgpot::QMCPot::engineVersion=
+
+#+attr_rgpot: signature
+#+begin_src cpp
+[[nodiscard]] std::string engineVersion() const;
+#+end_src
+
+- Inputs :: none.
+- Units :: none.
+- Outputs :: =qmcpackc_version()= of the loaded library, =qmcpackc/<semver>=;
   empty for a default-constructed instance.
 - Errors :: none.
 
@@ -851,11 +863,13 @@ void selectOrbitals(std::optional<std::int64_t> key);
 
 - Inputs :: none.
 - Units :: none.
-- Outputs :: a 64-bit FNV-1a hash of =command=, the text of the deck template,
-  =method=, =walkers=, =time_step=, =target_energy_uncertainty=, =max_blocks=,
-  =equilibration_blocks=, =energy_unit=, =orbital_file_template= and a kernel
-  version.
+- Outputs :: a 64-bit FNV-1a hash of the library path, =command=, the two
+  template paths, =method=, =walkers=, =time_step=,
+  =target_energy_uncertainty=, =max_blocks=, =equilibration_blocks=,
+  =energy_unit=, =orbital_file_template=, =blocks_per_section=,
+  =steps_per_block= and a kernel version.
   =work_dir= is left out, because it does not change the energy.
+  The templates enter by path: the engine reads them, not the frontend.
 - Errors :: none.
 
 *** =rgpot::QMCError=
@@ -863,91 +877,14 @@ void selectOrbitals(std::optional<std::int64_t> key);
 - Inputs :: a message; the class inherits the constructors of
   =std::runtime_error=.
 - Units :: none.
-- Outputs :: the exception =rgpot::QMCPot= throws when a run fails: no
-  configuration, no executable, a run directory that cannot be made or
-  emptied, a deck that cannot be written, a process that cannot start, is
-  ended by a signal or exits with a non-zero status, no =scalar.dat=, more
-  than one =scalar.dat= for the last series, a malformed =scalar.dat=, fewer
-  than 16 blocks after equilibration, and a blocking estimate that reaches no
-  plateau.
-  The message of a failed run names the deck and ends with the last 2048 bytes
-  of the standard error and of the standard output of the process.
-  Input the caller got wrong throws =std::invalid_argument= instead.
+- Outputs :: the exception =rgpot::QMCPot= throws at run time: no
+  configuration, a =libqmcpackc= that cannot be loaded or is not a profile
+  engine, a request the engine refuses, a failed run, and a reply without a
+  standard error or with forces.
+  The message of a failed run is the engine's own text, which ends with the
+  tail of what QMCPACK wrote.
+  A configuration the engine refuses throws =std::invalid_argument= instead.
 - Errors :: none.
-
-*** =rgpot::qmc::ScalarSeries=
-
-- Inputs :: none; a struct that =rgpot::qmc::parseScalarDat= fills from the
-  text of a =scalar.dat= (=CppCore/rgpot/QMCPot/QMCFiles.hpp=).
-- Units :: the unit QMCPACK wrote, hartree unless the deck says otherwise.
-- Outputs :: =energy= (=LocalEnergy=), =energy_sq= (=LocalEnergy_sq=) and
-  =weight= (=BlockWeight=), one entry per block.
-  The columns are found by name in the first line that starts with =#=, and
-  the other columns are skipped.
-- Errors :: none on the struct.
-  =parseScalarDat= throws =std::runtime_error= for a file without a header,
-  a missing column, a row with another number of fields, a field that is not a
-  finite number, a weight that is not positive, and a file without rows.
-
-*** =rgpot::qmc::BlockingLevel=
-
-- Inputs :: none; one level of the blocking transformation, filled by
-  =rgpot::qmc::blockingEstimate=.
-- Units :: =standard_error= and =error_of_error= in the unit of the series.
-- Outputs :: =blocks= (the number of blocks at the level), =standard_error=
-  (the standard error of the weighted mean with those blocks taken as
-  independent) and =error_of_error= (=standard_error= over the square root of
-  twice =blocks= minus one).
-- Errors :: none.
-
-*** =rgpot::qmc::EnergyEstimate=
-
-- Inputs :: none; the result of =rgpot::qmc::blockingEstimate= and
-  =rgpot::qmc::estimateEnergy=.
-- Units :: =mean=, =standard_error= and =naive_standard_error= in the unit of
-  the series, =local_energy_variance= in its square.
-- Outputs :: =mean= (the mean of =LocalEnergy= weighted by =BlockWeight=),
-  =standard_error= (the value at =plateau_level=), =naive_standard_error=
-  (level 0), =local_energy_variance= (the weighted mean of =LocalEnergy_sq=
-  minus =mean= squared), =effective_samples= (=blocks= times the squared ratio
-  of =naive_standard_error= to =standard_error=, at least 1), =equilibration=
-  (leading blocks discarded), =blocks= (blocks kept), =plateau_level=,
-  =plateau= and =levels= (one =rgpot::qmc::BlockingLevel= per level, level 0
-  first).
-  Each level merges neighbouring blocks in pairs, adding their weights and
-  dropping an odd last block.
-  =plateau_level= is the first level that no later level exceeds by more than
-  that later level's =error_of_error=.
-  =plateau= is false when that level holds fewer than
-  =rgpot::qmc::kMinPlateauBlocks= (16) blocks.
-  =rgpot::qmc::equilibrationLength= gives the automatic =equilibration=: the
-  truncation point, at most half the series, that minimises the squared
-  standard error of the mean of the blocks that remain.
-- Errors :: none on the struct.
-  =blockingEstimate= throws =std::runtime_error= when fewer than
-  =rgpot::qmc::kMinBlocks= (16) blocks remain after the discard, or the kept
-  energies are all equal.
-
-*** =rgpot::qmc::DeckValues=
-
-- Inputs :: none; a struct that =rgpot::QMCPot= fills from its
-  =rgpot::QMCConfig= and the selected orbital key for
-  =rgpot::qmc::renderDeck=.
-- Units :: =time_step= in 1/hartree and =target_uncertainty= in the unit of
-  the series; the other fields have no unit.
-- Outputs :: what a deck template can ask for besides the geometry: =method=,
-  =walkers=, =time_step=, =target_uncertainty=, =blocks=, =orbital_key= and
-  =orbital_file_template=.
-  =renderDeck= replaces =@RGPOT_POSITIONS@= (one row per atom, bohr),
-  =@RGPOT_IONIDS@=, =@RGPOT_NATOMS@=, =@RGPOT_LATTICE@= (three rows, bohr),
-  =@RGPOT_METHOD@=, =@RGPOT_WALKERS@=, =@RGPOT_TIMESTEP@=, =@RGPOT_BLOCKS@=,
-  =@RGPOT_TARGET_UNCERTAINTY@=, =@RGPOT_ORBITAL_KEY@= and
-  =@RGPOT_ORBITAL_FILE@=.
-- Errors :: none on the struct.
-  =renderDeck= throws =std::invalid_argument= for a template without
-  =@RGPOT_POSITIONS@=, a token whose value is zero or absent, a token that
-  starts with =@RGPOT_= and is not in the list, and an atomic number outside 1
-  to 118.
 
 ** ORCA through liborcac
 
