@@ -1193,9 +1193,9 @@ Voigt order (xx, yy, zz, yz, xz, xy) with the ASE sign, \(\sigma = V^{-1}
 | Property                 | Kernels                                                    |
 |--------------------------|------------------------------------------------------------|
 | `energy`, `free_energy`, `forces` | every kernel                                      |
-| `stress`                 | kernels whose `caps()` report it: LJ, Morse, both Stillinger-Weber classes, TersoffSiC, LenoskyPot; IPIPot when its driver sends a virial |
-| `energies`               | kernels with `evaluate_per_atom`: LJ, LJ cluster, Morse    |
-| `stresses`               | kernels with both: LJ, Morse                               |
+| `stress` | `LJPot`, `MorsePot`, `D2Pot`, `D2CpmdPot`, `StillingerWeberSi`, `TersoffSiC`, Fortran `SWPot`, `TersoffPot` and `LenoskyPot`, `IPIPot`, `SumPot` when at least one term is enabled and every enabled term reports it, `EAMTablePot` with `stress` true, `MEAMPot` with `stress` true, `D4Pot` with `periodic` true, in-process `GromacsPot` and `OpenMMPot`, `LammpsPot` when a lammpc profile declares it |
+| `energies` | `LJPot`, `LJClusterPot`, `MorsePot`, `EAMTablePot` |
+| `stresses` | `LJPot`, `MorsePot`, and `EAMTablePot` with `stress` true |
 
 `free_energy` equals `energy`: these potentials have no electronic entropy term.
 A pair term goes half to each atom in `energies`.
@@ -1207,7 +1207,7 @@ Per-atom values are computed only when asked for, so the first
 `get_potential_energies()` after `get_potential_energy()` costs one more kernel
 call.
 
-`numerical_stress=True` adds `stress` for any kernel that writes none, including EAM-Al, EDIP, FeHe, CuH2, WaterH, D3, D4, Expr and the engine factories, from a central difference over six cell strains of `stress_step`
+`numerical_stress=True` adds `stress` for any kernel that writes none, including EAM-Al, EDIP, FeHe, CuH2, WaterH, D3, D4 with `periodic` left false, Expr, `MEAMPot` with `stress` left false, a GROMACS or OpenMM potential loaded from a native engine, and the shifted 12-6 LAMMPS engine, from a central difference over six cell strains of `stress_step`
 (default 1e-6).
 That is twelve energy calls a stress.
 `get_hessian` raises `NotImplementedError`: no bound potential has an analytic
@@ -6161,8 +6161,9 @@ Use it to exercise the engine ABI with a known, cheap potential and to compare a
 host with the in-tree kernel.
 In C++ it is `rgpot::LammpsPot`, made by `rgpot::rgpot_lammps_potential` from an
 `rgpot::ExternalLjConfig` (header `CppCore/rgpot/ExternalPot/ExternalPot.hpp`).
-In Python it is `rgpot.rgpot_lammps_potential(u0, cutoff, psi, engine_path)`
-returning `rgpot.LammpsPot`.
+In Python it is
+`rgpot.rgpot_lammps_potential(u0, cutoff, psi, engine_path)` returning `rgpot.LammpsPot`, which has `__call__`,
+`caps` and `evaluate`.
 The C ABI is `rgpot_lammps_potential` in
 `CppCore/rgpot/ExternalPot/external_potentials.h`.
 It has no `pair_coeff`, `rgpot-eval` or `potserv` name.
@@ -6272,7 +6273,7 @@ stored once in GROMACS units.
 Use it to check a GROMACS-side evaluation in nanometres and
 kJ/mol against the eV and Angstrom kernel. In C++ it is `rgpot::GromacsPot`, made by `rgpot::rgpot_gromacs_potential` from an `rgpot::ExternalLjConfig` (header `CppCore/rgpot/ExternalPot/ExternalPot.hpp`).
 In Python it is
-`rgpot.rgpot_gromacs_potential(u0, cutoff, psi, engine_path)` returning `rgpot.GromacsPot`, which also has `native_u0`,
+`rgpot.rgpot_gromacs_potential(u0, cutoff, psi, engine_path)` returning `rgpot.GromacsPot`, which also has `caps`, `evaluate`, `native_u0`,
 `native_cutoff` and `native_psi`. The C ABI is `rgpot_gromacs_potential` in
 `CppCore/rgpot/ExternalPot/external_potentials.h`. It has no `pair_coeff`, `rgpot-eval` or `potserv` name. The constructor, the units and the test with GROMACS itself are in [GROMACS](https://rgpot.rgoswami.me/howto/engine-gromacs.html); the drop-in library is in [[file:../reference/gromacs_dropin.org][the
 GROMACS drop-in reference]].
@@ -6369,7 +6370,7 @@ Use it to compare an OpenMM context with the eV and Angstrom kernel.
 In C++ it is `rgpot::OpenMMPot`, made by `rgpot::rgpot_openmm_potential` from an
 `rgpot::ExternalLjConfig` (header `CppCore/rgpot/ExternalPot/ExternalPot.hpp`).
 In Python it is
-`rgpot.rgpot_openmm_potential(u0, cutoff, psi, engine_path)` returning `rgpot.OpenMMPot`, which also has `native_u0`,
+`rgpot.rgpot_openmm_potential(u0, cutoff, psi, engine_path)` returning `rgpot.OpenMMPot`, which also has `caps`, `evaluate`, `native_u0`,
 `native_cutoff` and `native_psi`.
 The C ABI is `rgpot_openmm_potential` in
 `CppCore/rgpot/ExternalPot/external_potentials.h`.
@@ -16854,7 +16855,12 @@ rgpot.IPIPot(address, timeout_s=30.0)
   The lammpc overload evaluates the `pair_style` of its `PotentialConfig` in one
   lammpc session.
   Dropping the last instance on a lammpc backend calls its `lammpc_finalize`.
-  It has only `__call__`, which returns no stress.
+  It has `__call__`, `caps` and `evaluate`.
+  `__call__` returns energy, forces and variance.
+  `caps()["stress"]` is true only when a lammpc profile declares the stress
+  operation.
+  The shifted 12-6 engine reports none, and `evaluate` then returns `stress`
+  `None`.
 - Errors :: `TypeError` on direct construction; calls raise as the conventions
   list, and an engine or lammpc failure raises `RuntimeError`.
 
@@ -16867,9 +16873,110 @@ rgpot.IPIPot(address, timeout_s=30.0)
   eV/Angstrom; the stored parameters are kJ/mol and nanometres.
 - Outputs :: a shifted 12-6 Lennard-Jones potential, in process or through a
   native-unit library.
-  It has `__call__`, `native_u0`, `native_cutoff` and `native_psi`.
+  It has `__call__`, `caps`, `evaluate`, `native_u0`,
+  `native_cutoff` and `native_psi`.
+  `caps()["stress"]` is true for the in-process kernel and false when a native
+  engine library is loaded.
+  The in-process `evaluate` returns the Cauchy stress when the cell volume is
+  positive and the call reaches the kernel.
+  In process, a skew cell that is too ill conditioned to bin raises
+  `ValueError` `periodic cell is too ill conditioned to bin`,
+  including when that volume is positive.
+  The rows (1, 0, 0), (1, 1e-10, 0) and (0, 0, 1) are that cell.
+  A native engine raises `RuntimeError` `rgpot_md_native_force failed`
+  for that cell.
+  An orthorhombic cell of edge 1e8 still returns a finite energy equal
+  to an ordinary cell that holds the same pair. In process the call
+  returns a stress. A native engine returns that energy and `stress`
+  `None`.
+  In process, when more than one atom is passed and the atoms do not coincide, a
+  zero-volume orthorhombic cell, including an all-zero box, returns `stress`
+  `None`.
+  In process, coincident atoms raise `rgpot.NumericalError`
+  `LJPot force is undefined for coincident atoms` first, on that cell and on a
+  cell of positive volume.
+  An orthorhombic cell has zero off-diagonal entries and non-negative diagonal
+  entries.
+  When every entry is finite and more than one atom is passed, a skew
+  cell is singular in three cases. Each raises `ValueError`
+  `periodic cell must be nonsingular` from `evaluate` and `__call__`,
+  in process and when a native engine is loaded, before that engine
+  is called.
+  A zero row is singular. An orthorhombic cell with a zero row is not
+  this case: the kernel runs. In process a volume that is not positive
+  returns `stress` `None`. A native engine is still called and also
+  returns `stress` `None`.
+  The other decision is the determinant after each row is scaled to
+  unit length. An infinite stored determinant is not singular when
+  that determinant is finite and larger than the bound, and neither is
+  a stored determinant that is not a number. A uniform scale does not
+  change the row-normalized determinant. The gate accepts the cell
+  while every row's absolute sum is finite. That covers the scales
+  1e103, 1e106, 1e120 and 1e200, including a scale that makes the
+  stored determinant infinite and a scale that makes it not a number.
+  A cell whose row sum overflows is rejected as singular even when
+  every entry is finite and the row-normalized determinant is above
+  the bound.
+  The neighbour list does not accept every cell the gate accepts.
+  Those four scales raise `ValueError`
+  `linkcell: singular or non-positive cell` from `evaluate` and
+  `__call__`, and the call does not return an energy. A native engine
+  raises `RuntimeError` `rgpot_md_native_force failed`.
+  The cell with rows (1e-200, 0, 0), (0, 0, 1e200) and (0, 1e200, 0)
+  passes the gate. The MinimumImage constructor rejects it. In process
+  the call raises `ValueError` `periodic cell must be nonsingular`.
+  A native engine raises `RuntimeError` `rgpot_md_native_force failed`.
+  With cutoff 8 and skin 1, a scale such as 1e20 returns a finite
+  energy equal to an ordinary cell that holds the same pair. linkcell
+  returns `linked-cell mesh is too fine` and the energy is the
+  all-pairs walk. With atoms at 0 and 2.7, the unit triangle still
+  bins at 470 and the mesh is too fine at 471, through 1e20. The
+  row-shear cell still bins at 2313 and the mesh is too fine at 2314,
+  through 1e20. The in-process call returns a stress. A native
+  engine returns that energy and `stress` `None`.
+  A row sum that is not finite is singular, including when the
+  row-normalized determinant is finite and larger than the bound. The
+  check runs before the engine.
+  A well-conditioned skew cell scaled by 1e-110 has a stored
+  determinant of zero, a finite row sum and a normalized determinant
+  near one, so it is not singular. Atoms that lie inside that cell
+  reach the kernel, and a non-finite energy raises
+  `rgpot.NumericalError` `energy is not finite`.
+  The last case is a row-normalized determinant whose absolute value
+  is at most the bound, 32 times double epsilon. The stored
+  determinant is not read. A rank-1 cell built from one row times
+  scalars, a rank-2 cell whose third row is a rounded combination of
+  the other two, and equal rows are this case. The rank-2 cell has
+  stored determinant 2.220446049250313e-16. Equal rows of size
+  1e200 have a stored determinant that is not a number and a
+  row-normalized determinant of zero, so the comparison rejects them.
+  Without that comparison the cell raises
+  `linkcell: singular or non-positive cell`
+  and LJPot, GromacsPot and OpenMMPot return no energy.
+  A zero row whose other rows are size 1e200 is the zero-row case.
+  In process, when more than one atom is passed, an entry that is not finite
+  raises `ValueError` `periodic cell must be finite` from `evaluate` and
+  `__call__`.
+  That check runs before the orthorhombic branch,
+  so a diagonal of positive infinity raises the same `ValueError`.
+  The same entry raises that `ValueError` when a native engine is loaded,
+  and the engine is not called.
+  With one atom the singular-cell check returns without raising,
+  because it runs only when more than one atom is passed. A finite
+  positive volume returns energy 0 and a zero stress. A volume that
+  is not positive returns `stress` `None`.
+  A native engine returns `stress` `None` when the call reaches it.
+  When more than one atom is passed, the singular-cell check runs
+  before the engine. It raises `ValueError` from `evaluate` and
+  `__call__`, and the engine is not called, for an entry that is not
+  finite or for the non-orthorhombic gate. Otherwise the check returns
+  and the engine runs. A finite orthorhombic cell is that return.
 - Errors :: `TypeError` on direct construction; a native library that returns a
   non-zero status raises `RuntimeError` `rgpot_md_native_force failed`.
+  No atoms raises `ValueError` `invalid parameter: nAtoms must be positive`.
+  A call with more than one atom and a singular cell that is not orthorhombic
+  raises `ValueError` `periodic cell must be nonsingular` from `evaluate` and
+  `__call__` in process. A native engine raises it for the gate cases.
 
 #### `rgpot.OpenMMPot`
 
@@ -16877,7 +16984,49 @@ rgpot.IPIPot(address, timeout_s=30.0)
   raises `TypeError`.
   `rgpot.rgpot_openmm_potential` returns instances.
 - Units :: as `rgpot.GromacsPot`.
-- Outputs :: as `rgpot.GromacsPot`, with `__call__`, `native_u0`,
+- Outputs :: as `rgpot.GromacsPot` for the in-process cell rules and for
+  the check that runs before a native engine. That check raises for an
+  entry that is not finite or for the non-orthorhombic gate, and
+  otherwise the engine runs.
+  In process, when more than one atom is passed and the atoms do not coincide,
+  `evaluate` returns the Cauchy stress for a positive cell volume and `stress`
+  `None` for a zero-volume orthorhombic cell, including an all-zero box.
+  In process, a skew cell that is too ill conditioned to bin raises
+  `ValueError` `periodic cell is too ill conditioned to bin`,
+  including when that volume is positive.
+  The rows (1, 0, 0), (1, 1e-10, 0) and (0, 0, 1) are that cell.
+  A native engine raises `RuntimeError` `rgpot_md_native_force failed`
+  for that cell.
+  An orthorhombic cell of edge 1e8 still returns a finite energy equal
+  to an ordinary cell that holds the same pair. In process the call
+  returns a stress. A native engine returns that energy and `stress`
+  `None`.
+  In process, coincident atoms raise `rgpot.NumericalError`
+  `LJPot force is undefined for coincident atoms` first.
+  When more than one atom is passed, a singular skew cell raises
+  `ValueError` `periodic cell must be nonsingular` from `evaluate` and
+  `__call__` in process. A native engine raises it for the gate cases.
+  An orthorhombic cell with a zero row is not that case. In process and
+  when a native engine is loaded, `evaluate` returns `stress` `None` for
+  that cell, and the engine is called.
+  A skew cell raises that `ValueError` before the engine when it has a
+  zero row, when a row sum is not finite, or when the absolute
+  row-normalized determinant is at most the bound. An infinite stored
+  determinant does not make the gate reject a cell whose infinity norm
+  is finite and whose row-normalized determinant is finite and larger
+  than the bound. The cell with rows (1e-200, 0, 0), (0, 0, 1e200) and
+  (0, 1e200, 0) meets that test and is still rejected. MinimumImage
+  scales the whole cell by its infinity norm, that scale underflows
+  the first row to zero, and the scaled matrix is singular. In process
+  the call raises `ValueError` `periodic cell must be nonsingular`. A
+  native engine raises `RuntimeError` `rgpot_md_native_force failed`.
+  In process, when more than one atom is passed, an entry that is not finite
+  raises `ValueError` `periodic cell must be finite` from `evaluate` and
+  `__call__`, including a diagonal of positive infinity.
+  With one atom the singular-cell check returns without raising.
+  A finite positive volume returns energy 0 and a zero stress. A volume
+  that is not positive returns `stress` `None`.
+  It has `__call__`, `caps`, `evaluate`, `native_u0`,
   `native_cutoff` and `native_psi`.
 - Errors :: as `rgpot.GromacsPot`.
 
@@ -16917,7 +17066,8 @@ caps()
   rgpot.EDIPPot, rgpot.LenoskyPot, rgpot.TersoffPot, rgpot.EAMAlPot,
   rgpot.EAMTablePot, rgpot.FeHePot, rgpot.CuH2Pot, rgpot.WaterHPot, rgpot.D3Pot,
   rgpot.D4Pot, rgpot.ExprPot, rgpot.SumPot, rgpot.StillingerWeberSi,
-  rgpot.TersoffSiC, rgpot.EMTPot, rgpot.MEAMPot
+  rgpot.TersoffSiC, rgpot.LammpsPot, rgpot.GromacsPot, rgpot.OpenMMPot,
+  rgpot.EMTPot, rgpot.MEAMPot
 - Inputs :: none.
 - Units :: none.
 - Outputs :: a dict with the keys `reentrancy` (`"shared"`,
@@ -16964,7 +17114,8 @@ evaluate(positions, atom_types, box)
   rgpot.EDIPPot, rgpot.LenoskyPot, rgpot.TersoffPot, rgpot.EAMAlPot,
   rgpot.EAMTablePot, rgpot.FeHePot, rgpot.CuH2Pot, rgpot.WaterHPot, rgpot.D3Pot,
   rgpot.D4Pot, rgpot.ExprPot, rgpot.SumPot, rgpot.StillingerWeberSi,
-  rgpot.TersoffSiC, rgpot.EMTPot, rgpot.MEAMPot
+  rgpot.TersoffSiC, rgpot.LammpsPot, rgpot.GromacsPot, rgpot.OpenMMPot,
+  rgpot.EMTPot, rgpot.MEAMPot
 - Inputs :: `positions`, `atom_types` and `box` as in the conventions.
 - Units :: energy eV; forces eV/Angstrom; variance eV^2; stress eV/Angstrom^3,
   the Cauchy stress (1/V) dE/dε.
@@ -17661,11 +17812,69 @@ rgpot.ase.RgpotCalculator(potential, *, numerical_stress=False, stress_step=1e-6
   `stress` when the kernel reports one or
   `numerical_stress` is set, plus `energies` when the potential has `evaluate_per_atom`
   and `stresses` when it also reports stress.
-  The bound kernels are fully periodic, so the calculator tiles a cell narrower
-  than twice the kernel cutoff, pads an open cell to a cubic box of at least 100
-  Angstrom and orthogonalises a slab or wire cell.
-  The calculator pickles and copies when it was built from a kind string or a
-  bound rgpot potential.
+  With the constructor defaults, the kernels that supply each property are:
+
+  | Potential | `stress` | `energies` |
+  |-----------+----------+------------|
+  | `LJPot` | yes | yes |
+  | `MorsePot` | yes | yes |
+  | `LJClusterPot` | no | yes |
+  | `D2Pot` | yes | no |
+  | `D2CpmdPot` | yes | no |
+  | `StillingerWeberSi` | yes | no |
+  | `TersoffSiC` | yes | no |
+  | `SWPot` | yes | no |
+  | `TersoffPot` | yes | no |
+  | `IPIPot` | yes | no |
+  | `SumPot` | when at least one term is enabled and every enabled term reports it | no |
+  | `EAMTablePot` | only with `stress` true (default false) | yes |
+  | `MEAMPot` | only with `stress` true (default false) | no |
+  | `D4Pot` | only with `periodic` true (default false) | no |
+  | `EMTPot` | no | no |
+  | `EDIPPot` | no | no |
+  | `LenoskyPot` | yes | no |
+  | `EAMAlPot` | no | no |
+  | `FeHePot` | no | no |
+  | `CuH2Pot` | no | no |
+  | `WaterHPot` | no | no |
+  | `MullerBrownPot` | no | no |
+  | `D3Pot` | no | no |
+  | `ExprPot` | no | no |
+  | `GromacsPot` | yes in process, no through a native engine | no |
+  | `OpenMMPot` | yes in process, no through a native engine | no |
+  | `LammpsPot` | only when a lammpc profile declares it | no |
+
+`stresses` is listed for `LJPot`, `MorsePot` and an `EAMTablePot` built with
+`stress` true.
+`SumPot` reports stress only when at least one term is enabled and every enabled
+term reports it.
+`IPIPot` has no `caps()`.
+`RgpotCalculator` lists `stress` because `stress()` is callable.
+On a cell of positive volume the kernel records the driver virial
+as a stress. ASE `SocketClient.run` with `use_stress` false sends a
+zero virial, so `get_stress` returns zeros.
+`GromacsPot` and `OpenMMPot` report stress in process and none when a native
+engine library evaluates the call.
+`LammpsPot` reports stress only when a lammpc profile declares it.
+None of the three splits the energy per atom.
+`MEAMPot` reports stress only when `stress` is true, and it has no
+per-atom energies.
+The table lists every kernel.
+A kernel absent from a build is `None` in the module.
+`PotentialCache` is `None` when `has_cache` is false, `D3Pot` when
+`has_dftd3` is false, `D4Pot` when `has_dftd4` is false, `ExprPot` when
+`has_expr` is false, `XcKernel` when `has_xckernel` is false,
+`EAMTablePot` when `has_eam_table` is false, and `IPIPot` when
+`has_ipi` is false.
+`SWPot`, `EDIPPot`, `LenoskyPot`, `TersoffPot`, `EAMAlPot`, `FeHePot`,
+`CuH2Pot` and `WaterHPot` are `None` when `has_fortran_pots` is false.
+A kernel without `stress` raises `PropertyNotImplementedError` from
+`get_stress`; it does not return a zero tensor.
+A periodic kernel tiles a cell narrower than twice its cutoff.
+An open cell is padded to a cubic box of at least 100 Angstrom, and a slab or
+wire cell is orthogonalised.
+The calculator pickles and copies when it was built from a kind string or a
+bound rgpot potential.
 - Errors :: an unknown kind raises `ValueError` listing the kinds of the build;
   a constructor argument the class does not accept raises `ValueError` listing
   the accepted names; keyword arguments with a potential object raise
@@ -38540,6 +38749,8 @@ towncrier marker.
 
 ## Unreleased
 
+RgpotCalculator returns kernel stress for in-process GROMACS and OpenMM.
+
 `LenoskyPot` writes the Cauchy stress of the periodic Lenosky silicon
 potential, in eV/Angstrom^3.
 
@@ -38551,6 +38762,23 @@ and EAMTable do.
 A shared librgpot built with with_rust_core exports 126 rgpot_*
 symbols, or 133 with rpc. The same link without this potential
 exports 125, or 132 with rpc.
+
+GROMACS and OpenMM reject a skew cell whose entries are finite and
+whose row sum overflows. The message is periodic cell must be
+nonsingular, in process and when a native engine is loaded. The gate
+accepts scales 1e103, 1e106, 1e120 and 1e200. In process those scales
+raise linkcell: singular or non-positive cell and the call does not
+return an energy. A loaded native engine raises
+rgpot_md_native_force failed. The cell with rows (1e-200, 0, 0),
+(0, 0, 1e200) and (0, 1e200, 0) passes the gate. The MinimumImage
+constructor rejects it with periodic cell must be nonsingular.
+With cutoff 8 and skin 1, atoms at 0 and 2.7, a scale such as 1e20
+returns the ordinary-cell energy through the all-pairs walk.
+linkcell returns linked-cell mesh is too fine. The unit triangle
+still bins at 470 and the mesh is too fine at 471, through 1e20.
+The row-shear cell still bins at 2313 and the mesh is too fine at
+2314, through 1e20.
+An orthorhombic cell of edge 1e8 returns that energy the same way.
 
 ---
 

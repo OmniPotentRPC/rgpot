@@ -787,8 +787,9 @@ Use it to exercise the engine ABI with a known, cheap potential and to compare a
 host with the in-tree kernel.
 In C++ it is =rgpot::LammpsPot=, made by =rgpot::rgpot_lammps_potential= from an
 =rgpot::ExternalLjConfig= (header =CppCore/rgpot/ExternalPot/ExternalPot.hpp=).
-In Python it is =rgpot.rgpot_lammps_potential(u0, cutoff, psi, engine_path)=
-returning =rgpot.LammpsPot=.
+In Python it is
+=rgpot.rgpot_lammps_potential(u0, cutoff, psi, engine_path)= returning =rgpot.LammpsPot=, which has =__call__=,
+=caps= and =evaluate=.
 The C ABI is =rgpot_lammps_potential= in
 =CppCore/rgpot/ExternalPot/external_potentials.h=.
 It has no =pair_coeff=, =rgpot-eval= or =potserv= name.
@@ -900,7 +901,7 @@ stored once in GROMACS units.
 Use it to check a GROMACS-side evaluation in nanometres and
 kJ/mol against the eV and Angstrom kernel. In C++ it is =rgpot::GromacsPot=, made by =rgpot::rgpot_gromacs_potential= from an =rgpot::ExternalLjConfig= (header =CppCore/rgpot/ExternalPot/ExternalPot.hpp=).
 In Python it is
-=rgpot.rgpot_gromacs_potential(u0, cutoff, psi, engine_path)= returning =rgpot.GromacsPot=, which also has =native_u0=,
+=rgpot.rgpot_gromacs_potential(u0, cutoff, psi, engine_path)= returning =rgpot.GromacsPot=, which also has =caps=, =evaluate=, =native_u0=,
 =native_cutoff= and =native_psi=. The C ABI is =rgpot_gromacs_potential= in
 =CppCore/rgpot/ExternalPot/external_potentials.h=. It has no =pair_coeff=, =rgpot-eval= or =potserv= name. The constructor, the units and the test with GROMACS itself are in [[file:engine-gromacs.org][GROMACS]]; the drop-in library is in [[file:../reference/gromacs_dropin.org][the
 GROMACS drop-in reference]].
@@ -999,7 +1000,7 @@ Use it to compare an OpenMM context with the eV and Angstrom kernel.
 In C++ it is =rgpot::OpenMMPot=, made by =rgpot::rgpot_openmm_potential= from an
 =rgpot::ExternalLjConfig= (header =CppCore/rgpot/ExternalPot/ExternalPot.hpp=).
 In Python it is
-=rgpot.rgpot_openmm_potential(u0, cutoff, psi, engine_path)= returning =rgpot.OpenMMPot=, which also has =native_u0=,
+=rgpot.rgpot_openmm_potential(u0, cutoff, psi, engine_path)= returning =rgpot.OpenMMPot=, which also has =caps=, =evaluate=, =native_u0=,
 =native_cutoff= and =native_psi=.
 The C ABI is =rgpot_openmm_potential= in
 =CppCore/rgpot/ExternalPot/external_potentials.h=.
