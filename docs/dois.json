@@ -76,6 +76,13 @@
     "year": 2011,
     "container": "WIREs Computational Molecular Science"
   },
+  "10.1007/0-306-46949-9_10": {
+    "registry": "crossref",
+    "title": "Methods for Finding Saddle Points and Minimum Energy Paths",
+    "first_author": "Henkelman",
+    "year": null,
+    "container": "Progress in Theoretical Chemistry and Physics"
+  },
   "10.1007/bf00547608": {
     "registry": "crossref",
     "title": "Location of saddle points and minimum energy paths by a constrained simplex optimization procedure",
@@ -278,6 +285,13 @@
     "first_author": "Caldeweyher",
     "year": 2020,
     "container": "Physical Chemistry Chemical Physics"
+  },
+  "10.1063/1.1672194": {
+    "registry": "crossref",
+    "title": "Location of Energy Barriers. I. Effect on the Dynamics of Reactions A + BC",
+    "first_author": "Polanyi",
+    "year": 1969,
+    "container": "The Journal of Chemical Physics"
   },
   "10.1063/1.1723844": {
     "registry": "crossref",

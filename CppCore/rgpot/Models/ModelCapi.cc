@@ -10,6 +10,7 @@
 
 #include <algorithm>
 #include <array>
+#include <cerrno>
 #include <cmath>
 #include <exception>
 #include <limits>
@@ -112,6 +113,23 @@ std::size_t atomCount(std::size_t dimensions) {
   return (dimensions + 2) / 3;
 }
 
+rgpot::LepsCollinearParams
+collinearParams(const rgpot_leps_collinear_config &source) {
+  rgpot::LepsCollinearParams params;
+  params.ab = {source.ab.d, source.ab.alpha, source.ab.re, source.ab.s};
+  params.bc = {source.bc.d, source.bc.alpha, source.bc.re, source.bc.s};
+  params.ac = {source.ac.d, source.ac.alpha, source.ac.re, source.ac.s};
+  return params;
+}
+
+void writeBond(rgpot_leps_collinear_bond *out,
+               const rgpot::LepsCollinearParams::Bond &bond) {
+  out->d = bond.d;
+  out->alpha = bond.alpha;
+  out->re = bond.re;
+  out->s = bond.s;
+}
+
 rgpot::MullerBrownConfig
 mullerBrownConfig(const rgpot_muller_brown_config &source) {
   rgpot::MullerBrownConfig config;
@@ -181,6 +199,61 @@ extern "C" rgpot_builtin_model *rgpot_builtin_coupled_proton_well_new(
         v0, x0, spring);
     return new rgpot_builtin_model{std::move(potential), 2};
   });
+}
+
+extern "C" void rgpot_leps_collinear_config_historical(
+    rgpot_leps_collinear_config *config) {
+  if (config == nullptr) {
+    lastError = "LEPS collinear config is null";
+    errno = EINVAL;
+    return;
+  }
+  const rgpot::LepsCollinearParams params = rgpot::LepsCollinearParams::preset(
+      rgpot::LepsCollinearPreset::Historical);
+  writeBond(&config->ab, params.ab);
+  writeBond(&config->bc, params.bc);
+  writeBond(&config->ac, params.ac);
+  lastError.clear();
+  errno = 0;
+}
+
+extern "C" rgpot_builtin_model *rgpot_builtin_leps_collinear_new(
+    const rgpot_leps_collinear_config *config) {
+  errno = 0;
+  rgpot_builtin_model *model = guardedNew([=]() -> rgpot_builtin_model * {
+    const rgpot::LepsCollinearParams params =
+        config == nullptr ? rgpot::LepsCollinearParams::preset(
+                                rgpot::LepsCollinearPreset::Historical)
+                          : collinearParams(*config);
+    auto potential = std::make_unique<rgpot::LepsPot>(params);
+    return new rgpot_builtin_model{std::move(potential), 9};
+  });
+  if (model == nullptr)
+    errno = EINVAL;
+  return model;
+}
+
+extern "C" int rgpot_builtin_leps_collinear_eval(rgpot_builtin_model *model,
+                                                 double r_ab, double r_bc,
+                                                 double *energy,
+                                                 double gradient[2]) {
+  errno = 0;
+  const int status = guardedStatus([=]() {
+    if (model == nullptr)
+      throw std::invalid_argument("rgpot built-in model is null");
+    if (energy == nullptr || gradient == nullptr)
+      throw std::invalid_argument("LEPS collinear output is null");
+    auto *leps = dynamic_cast<rgpot::LepsPot *>(model->potential.get());
+    if (leps == nullptr)
+      throw std::invalid_argument("model is not a LEPS surface");
+    const rgpot::LepsPot::CollinearValue got = leps->evaluateCollinear(r_ab, r_bc);
+    *energy = got.energy;
+    gradient[0] = got.dEdrAB;
+    gradient[1] = got.dEdrBC;
+  });
+  if (status != 0)
+    errno = EINVAL;
+  return status;
 }
 
 extern "C" void rgpot_builtin_model_free(rgpot_builtin_model *model) {
