@@ -57,6 +57,64 @@ cat > /tmp/rgpot-native.ini << EOF
 python = '${EXE}'
 EOF
 
+# The loaders open liblinkcell and libminimage beside the librgpot they
+# loaded. Meson copies those files there when these paths are set at
+# configure time. Build a library only when the caller has not named one,
+# and drop the compiler flags and RUSTFLAGS so a sanitizer in the
+# environment is not linked into it. The build scripts append the paths
+# to GITHUB_ENV when that file is set.
+ensure_cargo() {
+  if command -v cargo >/dev/null 2>&1; then
+    return 0
+  fi
+  if [ -x "${HOME}/.cargo/bin/cargo" ]; then
+    export PATH="${HOME}/.cargo/bin:${PATH}"
+    return 0
+  fi
+  curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs \
+    | sh -s -- -y --default-toolchain stable --profile minimal
+  export PATH="${HOME}/.cargo/bin:${PATH}"
+}
+ensure_runtime_library() {
+  local label="$1"
+  local script="$2"
+  local var="$3"
+  local current out path status
+  current="${!var:-}"
+  # A caller-supplied path is kept. Do not rebuild or replace it.
+  if [ -n "${current}" ]; then
+    export "${var}=${current}"
+    printf '%s=%s\n' "${var}" "${current}"
+    return 0
+  fi
+  ensure_cargo
+  # A failing command substitution would trip set -e before the
+  # diagnostic below, and it would hide the builder's own output.
+  set +e
+  out="$(env -u CFLAGS -u CXXFLAGS -u FFLAGS -u FCFLAGS -u LDFLAGS \
+    -u RUSTFLAGS \
+    bash "${script}" 2>&1)"
+  status=$?
+  set -e
+  path="$(printf '%s\n' "${out}" | awk -v label="${label}" '
+    $1 == label {
+      path = substr($0, index($0, ": ") + 2)
+    }
+    END { print path }
+  ')"
+  if [ "${status}" -ne 0 ] || [ -z "${path}" ] || [ ! -f "${path}" ]; then
+    printf '%s\n' "${out}" >&2
+    echo "the ${label} build produced no library" >&2
+    exit 1
+  fi
+  export "${var}=${path}"
+  printf '%s=%s\n' "${var}" "${path}"
+}
+ensure_runtime_library linkcell \
+  "${ROOT}/ci/gha/build-linkcell.sh" RGPOT_LINKCELL_LIBRARY
+ensure_runtime_library minimage \
+  "${ROOT}/ci/gha/build-minimage.sh" RGPOT_MINIMAGE_LIBRARY
+
 BUILD=/tmp/rgpot-reduced-build
 PREFIX=/tmp/rgpot-reduced-prefix
 SANITIZE=()
@@ -89,33 +147,6 @@ fi
 "${BIN}/meson" compile -C "${BUILD}"
 
 "${BIN}/meson" install -C "${BUILD}" --skip-subprojects
-
-# The neighbour search and the minimum-image wrap load linkcell and
-# minimage at run time, at the commits third_party/*/PIN name. A caller
-# that already set both paths keeps them. The build scripts append the
-# paths to GITHUB_ENV for later steps; they are exported here as well for
-# a caller that runs the tests in this shell.
-if [ -z "${RGPOT_LINKCELL_LIBRARY:-}" ] || [ -z "${RGPOT_MINIMAGE_LIBRARY:-}" ]; then
-  if ! command -v cargo >/dev/null 2>&1; then
-    if [ -x "${HOME}/.cargo/bin/cargo" ]; then
-      export PATH="${HOME}/.cargo/bin:${PATH}"
-    else
-      curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs \
-        | sh -s -- -y --default-toolchain stable --profile minimal
-      export PATH="${HOME}/.cargo/bin:${PATH}"
-    fi
-  fi
-  for lib in linkcell minimage; do
-    built=$(env -u CFLAGS -u CXXFLAGS -u FFLAGS -u FCFLAGS -u LDFLAGS \
-      bash "${ROOT}/ci/gha/build-${lib}.sh" | tail -n 1)
-    path="${built#*: }"
-    test -f "${path}"
-    case "${lib}" in
-      linkcell) export RGPOT_LINKCELL_LIBRARY="${path}" ;;
-      minimage) export RGPOT_MINIMAGE_LIBRARY="${path}" ;;
-    esac
-  done
-fi
 
 export PYTHONPATH="${ROOT}/tests/python:${SITE}${PYTHONPATH:+:${PYTHONPATH}}"
 if [ -n "${GITHUB_ENV:-}" ]; then
