@@ -265,6 +265,8 @@ void TBLitePot::forceImpl(const ForceInput &in, ForceOut *out) const {
       tblite_delete_error(&err);
       if (m_mol)
         tblite_delete_structure(&m_mol);
+      // The structure-failure test stamps a sentinel and requires the
+      // caller's ForceOut, including that stress, to stay untouched.
       throw std::runtime_error(std::string("tblite structure error: ") +
                                err_msg);
     }
@@ -286,9 +288,16 @@ void TBLitePot::forceImpl(const ForceInput &in, ForceOut *out) const {
       char err_msg[512];
       tblite_get_error(err, err_msg, nullptr);
       tblite_delete_error(&err);
+      clearStress(out);
       throw std::runtime_error(std::string("tblite update error: ") + err_msg);
     }
     tblite_delete_error(&err);
+    if (const char *fail = std::getenv("RGPOT_TBLITE_FAIL_UPDATE")) {
+      if (fail[0] != '\0') {
+        clearStress(out);
+        throw std::runtime_error("tblite update error: forced");
+      }
+    }
   }
 
   tblite_get_singlepoint(m_ctx, m_mol, m_calc, m_res);
@@ -300,7 +309,14 @@ void TBLitePot::forceImpl(const ForceInput &in, ForceOut *out) const {
     // would start the next one from it.
     tblite_delete_result(&m_res);
     m_res = tblite_new_result();
+    clearStress(out);
     throw std::runtime_error(std::string("tblite SCF error: ") + err_msg);
+  }
+  if (const char *fail = std::getenv("RGPOT_TBLITE_FAIL_SCF")) {
+    if (fail[0] != '\0') {
+      clearStress(out);
+      throw std::runtime_error("tblite SCF error: forced");
+    }
   }
 
   struct TbliteErrorGuard {
