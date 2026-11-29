@@ -32,7 +32,7 @@ CU_FUNCFL = (
     / "Cu_u3.eam"
 )
 
-H = 1e-5
+H = 1e-6
 STRESS_RTOL = 1e-6
 STRESS_ATOL = 1e-9
 ENERGY_SUM_ATOL = 1e-9
@@ -238,11 +238,19 @@ class _CallCounter:
     def config(self):
         return self._inner.config()
 
-    def evaluate(self, positions, numbers, box):
+    def evaluate(self, positions, numbers, box, compute_stress=False):
         self.calls += 1
+        if compute_stress:
+            return self._inner.evaluate(
+                positions, numbers, box, compute_stress=True
+            )
         return self._inner.evaluate(positions, numbers, box)
 
-    def _per_atom(self, positions, numbers, box):
+    def _per_atom(self, positions, numbers, box, compute_stress=False):
+        if compute_stress:
+            return self._inner.evaluate_per_atom(
+                positions, numbers, box, compute_stress=True
+            )
         return self._inner.evaluate_per_atom(positions, numbers, box)
 
 
@@ -477,18 +485,24 @@ def test_compressed_cell_relaxes_outward_like_ase_lj_and_emt() -> None:
 
 
 def test_unchanged_atoms_do_not_recompute_and_changes_do() -> None:
+    """Repeated reads of a cached property do not call the kernel again.
+
+    Energy and forces share the first call. Stress is a separate
+    request, so the first get_stress evaluates once more. A second
+    get_stress is cached.
+    """
     counter = _CallCounter(rgpot.LJPot(u0=0.0104, psi=3.40, cutoff=8.5))
     calc = RgpotCalculator(counter)
     atoms = argon()
     atoms.calc = calc
 
     atoms.get_potential_energy()
+    atoms.get_forces()
     assert counter.calls == 1
     atoms.get_potential_energy()
-    atoms.get_forces()
     atoms.get_stress()
     atoms.get_stress(voigt=False)
-    assert counter.calls == 1
+    assert counter.calls == 2
     assert calc.check_state(atoms) == []
 
     def _touches(name: str, mutate) -> None:
@@ -747,8 +761,8 @@ def _roundoff_limit(cell: np.ndarray) -> float:
 def _assert_skew_singular(potential, cell: np.ndarray) -> None:
     """Two atoms raise. One atom returns energy 0.
 
-    A finite positive volume records a zero stress. A volume that is
-    not positive records no stress.
+    A finite positive volume records a zero stress when the call asks.
+    A volume that is not positive records no stress.
     """
     positions = np.array([[0.0, 0.0, 0.0], [1.2, 0.4, 0.3]], dtype=np.float64)
     types = np.array([18, 18], dtype=np.int32)
@@ -758,7 +772,7 @@ def _assert_skew_singular(potential, cell: np.ndarray) -> None:
         potential.evaluate(positions, types, cell)
     with pytest.raises(ValueError, match="periodic cell must be nonsingular"):
         potential(positions, types, cell)
-    alone = potential.evaluate(one, one_type, cell)
+    alone = potential.evaluate(one, one_type, cell, compute_stress=True)
     assert alone["energy"] == 0.0
     volume = abs(_stored_determinant(cell))
     if not np.isfinite(volume) or volume == 0.0:
@@ -1255,7 +1269,7 @@ def test_overflowing_well_conditioned_cells_are_rejected_by_the_list() -> None:
     for factory in (rgpot.rgpot_gromacs_potential, rgpot.rgpot_openmm_potential):
         host = factory()
         host_energy = host.evaluate(positions, types, ordinary)["energy"]
-        out = host.evaluate(positions, types, scaled)
+        out = host.evaluate(positions, types, scaled, compute_stress=True)
         assert out["energy"] == host_energy
         assert out["stress"] is not None
         if path:
@@ -1267,7 +1281,7 @@ def test_overflowing_well_conditioned_cells_are_rejected_by_the_list() -> None:
     for factory in (rgpot.rgpot_gromacs_potential, rgpot.rgpot_openmm_potential):
         host = factory()
         host_energy = host.evaluate(positions, types, ordinary)["energy"]
-        out = host.evaluate(positions, types, wide)
+        out = host.evaluate(positions, types, wide, compute_stress=True)
         assert out["energy"] == host_energy
         assert out["stress"] is not None
         if path:
