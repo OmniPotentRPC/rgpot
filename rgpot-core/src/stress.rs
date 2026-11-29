@@ -53,8 +53,10 @@ impl StressAccumulator {
         self.strain[5] += c * d[0] * d[1];
     }
 
-    /// Publish the Cauchy stress, or `None` when stress was not requested or
-    /// the cell has no positive finite volume.
+    /// Publish the Cauchy stress, or `None` when stress was not requested,
+    /// the cell has no positive finite volume, or a quotient is not finite.
+    /// The caller zeroed the block, so `None` leaves `has_stress` clear and
+    /// the tensor at zero.
     pub(crate) fn publish(self, cell: &[f64; 9]) -> Option<[f64; 9]> {
         if !self.enabled {
             return None;
@@ -65,6 +67,9 @@ impl StressAccumulator {
         }
         let inv = 1.0 / volume;
         let [xx, yy, zz, yz, xz, xy] = self.strain.map(|v| v * inv);
+        if ![xx, yy, zz, yz, xz, xy].into_iter().all(f64::is_finite) {
+            return None;
+        }
         Some([xx, xy, xz, xy, yy, yz, xz, yz, zz])
     }
 }
@@ -123,6 +128,16 @@ mod tests {
         let mut cell = UNIT;
         cell[8] = 0.0;
         assert!(accumulator().publish(&cell).is_none());
+    }
+
+    #[test]
+    fn a_tiny_volume_does_not_publish_a_non_finite_stress() {
+        let mut acc = StressAccumulator::new(true);
+        acc.pair_force(1.0, [1.0, -2.0, 3.0]);
+        let cell = [1e-320, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0];
+        let volume = cell_volume(&cell);
+        assert!(volume.is_finite() && volume > 0.0);
+        assert!(acc.publish(&cell).is_none());
     }
 
     #[test]
