@@ -51,9 +51,9 @@ inline double cellVolume(const double *box) {
   const double m20 = box[6];
   const double m21 = box[7];
   const double m22 = box[8];
-  const double volume = std::abs(m00 * (m11 * m22 - m12 * m21) -
-                                 m01 * (m10 * m22 - m12 * m20) +
-                                 m02 * (m10 * m21 - m11 * m20));
+  const double volume =
+      std::abs(m00 * (m11 * m22 - m12 * m21) - m01 * (m10 * m22 - m12 * m20) +
+               m02 * (m10 * m21 - m11 * m20));
   return std::isfinite(volume) ? volume : 0.0;
 }
 
@@ -82,7 +82,9 @@ inline void accumulateBondStrain(double acc[6], double dx, double dy, double dz,
 }
 
 /// Write acc/volume into the row-major ForceOut stress. A nonpositive
-/// volume leaves has_stress clear.
+/// volume leaves has_stress clear. A quotient that is not finite, which a
+/// tiny positive volume can produce, does the same and leaves the tensor
+/// zero.
 inline void publishCauchyStress(ForceOut *out, const double acc[6],
                                 double volume) {
   std::fill(out->stress, out->stress + 9, 0.0);
@@ -97,6 +99,11 @@ inline void publishCauchyStress(ForceOut *out, const double acc[6],
   const double yz = acc[3] * s;
   const double xz = acc[4] * s;
   const double xy = acc[5] * s;
+  if (!std::isfinite(xx) || !std::isfinite(yy) || !std::isfinite(zz) ||
+      !std::isfinite(yz) || !std::isfinite(xz) || !std::isfinite(xy)) {
+    out->has_stress = 0;
+    return;
+  }
   out->stress[0] = xx;
   out->stress[1] = xy;
   out->stress[2] = xz;
