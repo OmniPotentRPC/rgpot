@@ -244,8 +244,6 @@ MEAMPotTest | tests core | unit meam_pot_test MEAMPotTest.cc |
 meam_c_entry | tests core | custom |
 meam_stress_bench_errors | tests core python | custom workdir=. | @bench
 ORCAPotTest | tests core orca | unit orca_pot_test ORCAPotTest.cc |
-QMCFilesTest | tests core posix | unit qmc_files_test QMCFilesTest.cc |
-QMCPotTest | tests core posix python | unit qmc_pot_test QMCPotTest.cc |
 EAMMultiImageTest | tests core eam_table | unit eam_multi_image_test EAMMultiImageTest.cc |
 CuH2 Utils Test | tests core xtensor | unit cuh2_util_test cuh2UtilsTest.cc |
 TestTempDirTest | tests core | unit test_temp_dir_test TestTempDirTest.cc |
@@ -441,6 +439,8 @@ EngineTableTest | tests core rpc posix | custom workdir=. | @engine_plugins
 PotentialFactoryTest | tests core rpc posix | custom suite=factory workdir=. | @engine_plugins
 OrcacFakeExports | tests core rpc posix python | custom suite=factory | @engine_plugins
 OrcacMainExports | tests core rpc posix python probe | custom suite=factory | @meson
+QMCPotTest | tests core rpc posix | custom suite=qmc workdir=. |
+QMCPotEngineTest | tests core rpc posix python probe | custom suite=qmc timeout=120 | @meson
 lj_eval | core | custom timeout=60 | @engines
 meam_pot_spec | core | custom timeout=120 workdir=. | @engines
 lj_engine | core | custom timeout=60 | @engines

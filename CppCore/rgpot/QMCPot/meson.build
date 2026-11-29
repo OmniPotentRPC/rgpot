@@ -1,14 +1,13 @@
 # Copyright 2023--present rgpot developers
-# Static convenience lib; ships inside the librgpot umbrella (link_whole).
-# The QMCPACK command is found at run time: nothing here links or loads
-# QMCPACK.
+# QMCPot: pure consumer of the split qmcpackc engine (libqmcpackc), opened
+# with dlopen through the minimum potential ABI profile. Nothing here links,
+# loads or parses QMCPACK. Convenience archive inside the librgpot umbrella.
 qmc_pot = static_library(
     'qmc_pot',
-    'QMCFiles.cc',
     'QMCPot.cc',
-    dependencies: _deps,
+    dependencies: _deps + [cpmd_dl_dep, ptlrpc_hdr_dep],
     cpp_args: _args,
-    include_directories: ['../../'],
+    include_directories: _incdirs,
     pic: true,
     install: false,
 )

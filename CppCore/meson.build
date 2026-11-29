@@ -533,11 +533,6 @@ if not get_option('with_rpc_client_only')
         rgpotentials += [orca_pot]
     endif
 
-    if has_qmc
-        subdir('rgpot/QMCPot')  # 'qmc_pot': child-process QMCPACK frontend
-        rgpotentials += [qmc_pot]
-    endif
-
     subdir('rgpot/EMT')  # 'asap_emt'
     rgpotentials += [asap_emt]
 
@@ -661,6 +656,11 @@ if not get_option('with_rpc_client_only')
     if _rpc_stack
         rgpotentials += [nwchempot]
         rgpotentials += [cpmdpot]
+        if has_qmc
+            # Pure dlopen consumer of the split qmcpackc engine.
+            subdir('rgpot/QMCPot')  # 'qmc_pot'
+            rgpotentials += [qmc_pot]
+        endif
         if has_cp2k
             rgpotentials += [cp2kpot]
         endif
@@ -3218,6 +3218,87 @@ if get_option('with_tests')
                 depends: potential_factory_depends,
                 kwargs: _rt_kw['PotentialFactoryTest'],
             )
+            if has_qmc
+                # QMCPot over a stand-in libqmcpackc: the thirteen profile
+                # symbols with the engine's session semantics, no QMCPACK.
+                qmcpackc_fake_engine = shared_library(
+                    'qmcpackc_fake_engine',
+                    sources: ['tests/qmcpackc_fake_engine.cc'],
+                    cpp_args: _build_identity_args,
+                    dependencies: [ptlrpc_dep],
+                    include_directories: _incdirs + ['.'],
+                    install: false,
+                )
+                qmcpackc_fake_env = environment()
+                qmcpackc_fake_env.set(
+                    'RGPOT_QMCPACKC_ENGINE',
+                    qmcpackc_fake_engine.full_path(),
+                )
+                test(
+                    'QMCPotTest',
+                    executable(
+                        'qmc_pot_test',
+                        sources: ['tests/QMCPotTest.cc'],
+                        dependencies: test_deps + [ptlrpc_dep],
+                        include_directories: _incdirs + ['.'],
+                        cpp_args: test_args,
+                        link_with: _linkto,
+                        link_language: 'cpp',
+                        build_rpath: _metatomic_build_rpath,
+                    ),
+                    env: qmcpackc_fake_env,
+                    depends: qmcpackc_fake_engine,
+                    kwargs: _rt_kw['QMCPotTest'],
+                )
+                # -Dqmcpackc_main=enabled builds libqmcpackc from the commit
+                # of subprojects/qmcpackc.wrap and runs QMCPot over it, with
+                # the engine's own stand-in for the qmcpack executable and
+                # its helium templates.
+                _qmcpackc_main = subproject(
+                    'qmcpackc',
+                    required: get_option('qmcpackc_main'),
+                    default_options: [
+                        'with_tests=false',
+                        'with_examples=false',
+                        'schema_sync=disabled',
+                    ],
+                )
+                _qmcpackc_py = find_program('python3', required: false)
+                if _qmcpackc_main.found() and _qmcpackc_py.found()
+                    _qmcpackc_wrap = _fs.read('../subprojects/qmcpackc.wrap')
+                    _qmcpackc_tree = _qmcpackc_wrap.split('directory = ')[1].split('\n')[0].strip()
+                    _libqmcpackc_main = _qmcpackc_main.get_variable('libqmcpackc')
+                    qmcpackc_main_env = environment()
+                    qmcpackc_main_env.set(
+                        'RGPOT_QMCPACKC_REAL',
+                        _libqmcpackc_main.full_path(),
+                    )
+                    qmcpackc_main_env.set(
+                        'RGPOT_QMCPACKC_TREE',
+                        meson.global_source_root() / 'subprojects' / _qmcpackc_tree,
+                    )
+                    qmcpackc_main_env.set(
+                        'RGPOT_QMCPACKC_PYTHON',
+                        _qmcpackc_py.full_path(),
+                    )
+                    test(
+                        'QMCPotEngineTest',
+                        executable(
+                            'qmc_pot_engine_test',
+                            sources: ['tests/QMCPotEngineTest.cc'],
+                            dependencies: test_deps + [ptlrpc_dep],
+                            include_directories: _incdirs + ['.'],
+                            cpp_args: test_args,
+                            link_with: _linkto,
+                            link_language: 'cpp',
+                            build_rpath: _metatomic_build_rpath,
+                        ),
+                        env: qmcpackc_main_env,
+                        depends: _libqmcpackc_main,
+                        kwargs: _rt_kw['QMCPotEngineTest'],
+                    )
+                endif
+            endif
         endif
         python3_prog = find_program('python3', required: false)
         if python3_prog.found()
