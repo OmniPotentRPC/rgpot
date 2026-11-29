@@ -21,7 +21,7 @@ qmcConfigFrom(const ::QmcpackParams::Reader &params) {
   for (const auto argument : params.getCommand()) {
     config.command.emplace_back(argument.cStr());
   }
-  config.deck_template_path = params.getDeckTemplatePath().cStr();
+  config.deck_template_path = params.getSystemTemplatePath().cStr();
   config.method = params.getMethod().cStr();
   config.walkers = params.getWalkers();
   config.time_step = params.getTimeStep();
