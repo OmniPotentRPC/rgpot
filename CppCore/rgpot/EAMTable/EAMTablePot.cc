@@ -375,12 +375,24 @@ void EAMTablePot::forceImpl(const ForceInput &in, ForceOut *out) const {
 void EAMTablePot::forcePerAtom(const ForceInput &in, ForceOut *out,
                                const PerAtomOut &atoms) const {
   guardForceCall(in, out, kernelNeedsCell(*this));
+  if (m_periodic && !(cellVolume(in.box) > 0.0)) {
+    bad("periodic evaluation needs a cell");
+  }
   clearPerAtom(atoms, in.nAtoms);
   compute(in, out, &atoms);
 }
 
 void EAMTablePot::compute(const ForceInput &in, ForceOut *out,
                           const PerAtomOut *atoms) const {
+  const double *box = in.box;
+  double vol = 0.0;
+  if (m_periodic) {
+    vol = cellVolume(box);
+    if (!(vol > 0.0)) {
+      bad("periodic evaluation needs a cell");
+    }
+  }
+
   const auto n_size = in.nAtoms;
   double *F = out->F;
   std::fill(F, F + 3 * n_size, 0.0);
@@ -397,12 +409,7 @@ void EAMTablePot::compute(const ForceInput &in, ForceOut *out,
     el[i] = static_cast<std::size_t>(a);
   }
 
-  const double *box = in.box;
   if (m_periodic) {
-    const double vol = cellVolume(box);
-    if (!(vol > 0.0)) {
-      bad("periodic evaluation needs a cell");
-    }
     // The pair list folds to one image per partner.
     for (int k = 0; k < 3; ++k) {
       const double *u = box + 3 * ((k + 1) % 3);
