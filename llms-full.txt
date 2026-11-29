@@ -1806,16 +1806,18 @@ With `virial fd` the global virial is the strain difference and the per-atom
 virial stays analytic.
 On the domain path `StageTally::stress` is set for a global or per-atom virial
 when the potential advertises stress.
-Domain mode is not used for the strain difference, and it is not used when the
-potential does not advertise stress, so those steps use the gather path.
+The strain difference is not a domain step.
+When the potential does not advertise stress, `mode domain` errors at `init`,
+as it does for any potential that cannot use that path.
+Only `mode auto` falls back to the gather path.
 When the potential returns a stress, that stress is the global virial.
 Otherwise, and always with `pair_style rgpot cutoff virial fd`, each component
 is a central difference of the energy under a strain of \(10^{-5}\) applied to
 the cell and the positions.
 That costs twelve extra evaluations of the box on every step that needs the
 virial, which under NPT or `box/relax` is every step.
-The engine form and the potentials that do not advertise stress, such as XTB,
-take the strain-difference path.
+On the gather path, the engine form and the potentials that do not advertise
+stress, such as XTB, take the strain-difference path.
 `compute pressure`, `thermo_style` pressure columns, `fix npt` and
 `fix box/relax` then work unchanged.
 
@@ -6070,7 +6072,8 @@ The two rows are the functions `sutton_chen_platinum()` and `sutton_chen_gold()`
 in `CppCore/rgpot/SuttonChen/SuttonChenScales.cc`, which set `c`, `n` and `m` to
 the table values and take only `epsilon` and `a` from the row.
 The
-`pair_coeff` and `rgpot-eval` route sets `periodic` and `stress` true (`engines/pot_spec.cpp`).
+`pair_coeff` and `rgpot-eval` route sets `periodic` true and leaves
+`stress` false (`engines/pot_spec.cpp`).
 
 The numbers agree with the literature.
 Table I of Çağın, Dereli, Uludoğan and Tomak (arXiv:cond-mat/9709114) lists, as
@@ -39483,7 +39486,7 @@ RgpotCalculator returns kernel stress for in-process GROMACS and OpenMM.
 
 The C++ soversion of `librgpot` is 10. `ForceInput` carries `compute_stress`, so a program linked against soversion 9 does not load `librgpot.so.10`.
 
-Potential evaluations can now request Cauchy stress, in eV/Angstrom^3, through the C++, C, Rust and Python interfaces, and over RPC. Stress is opt-in, through `ForceInput::compute_stress` in C++, the separate `rgpot_potential_calculate_stress` and `rgpot_rpc_calculate_stress` entry points in C, and `compute_stress=True` in Python, and a request does not change the energy or forces. `EAMPot` answers for orthorhombic cells, `TBLitePot` for GFN1 (from the strain derivative of its energy), and `EMTPot` from the strain derivative of its Asap energy. `XTBPot` does not compute stress and refuses a request, because its molecule is not periodic. `pair_style rgpot` sets compute_stress only for the global virial, not in virial-fd mode, and only when the potential advertises it. A per-atom virial buffer is passed whenever a per-atom virial is requested, and that does not set compute_stress. On the domain path StageTally::stress is set for a global or per-atom virial when the potential advertises stress. Domain mode is not used for the strain difference or when the potential does not advertise stress. `rgpot-eval` requests it from a potential that advertises it.
+Potential evaluations can now request Cauchy stress, in eV/Angstrom^3, through the C++, C, Rust and Python interfaces, and over RPC. Stress is opt-in, through `ForceInput::compute_stress` in C++, the separate `rgpot_potential_calculate_stress` and `rgpot_rpc_calculate_stress` entry points in C, and `compute_stress=True` in Python, and a request does not change the energy or forces. `EAMPot` answers for orthorhombic cells, `TBLitePot` for GFN1 (from the strain derivative of its energy), and `EMTPot` from the strain derivative of its Asap energy. `XTBPot` does not compute stress and refuses a request, because its molecule is not periodic. `pair_style rgpot` sets compute_stress only for the global virial, not in virial-fd mode, and only when the potential advertises it. A per-atom virial buffer is passed whenever a per-atom virial is requested, and that does not set compute_stress. On the domain path StageTally::stress is set for a global or per-atom virial when the potential advertises stress. The strain difference is not a domain step. When the potential does not advertise stress, mode domain errors at init and only mode auto falls back to the gather path. `rgpot-eval` requests it from a potential that advertises it.
 
 `LenoskyPot` writes the Cauchy stress of the periodic Lenosky silicon
 potential, in eV/Angstrom^3, when the call sets `compute_stress`.

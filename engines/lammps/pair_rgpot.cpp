@@ -74,9 +74,9 @@
 // stops the run when they are requested. On the domain path
 // StageTally::stress is set for a global or per-atom virial when the
 // potential advertises stress, and the force stage tallies the per-atom
-// arrays with the same split. Domain mode is not used for the strain
-// difference, or when the potential does not advertise stress, so those
-// steps stay on the gather path.
+// arrays with the same split. The strain difference is not a domain
+// step. When the potential does not advertise stress, mode domain
+// errors at init. Only mode auto stays on the gather path.
 
 #include "pair.h"
 
