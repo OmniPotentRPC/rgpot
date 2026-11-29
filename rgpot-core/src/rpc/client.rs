@@ -89,6 +89,20 @@ impl RpcClient {
         Ok(())
     }
 
+    /// Ask the server for the energy and its statistical error.
+    ///
+    /// Only the energy operation is required of the server, so this is the
+    /// call for a backend that returns no forces, such as QMCPACK. Forces a
+    /// server does return are not read. The uncertainty and the sample count
+    /// are zero for a server whose energy is not sampled.
+    pub fn calculate_energy(
+        &mut self,
+        input: &rgpot_force_input_t,
+    ) -> Result<crate::compat::EnergyEstimate, String> {
+        let local = tokio::task::LocalSet::new();
+        local.block_on(&self.runtime, self.calculate_energy_async(input))
+    }
+
     /// Compute the server's analytic Cartesian energy-Hessian product.
     pub fn calculate_hvp(
         &mut self,
@@ -234,6 +248,68 @@ impl RpcClient {
         output.forces = create_owned_f64_tensor(forces_vec, vec![n as i64, 3]);
 
         Ok(stress)
+    }
+
+    async fn calculate_energy_async(
+        &self,
+        input: &rgpot_force_input_t,
+    ) -> Result<crate::compat::EnergyEstimate, String> {
+        let n = unsafe { input.n_atoms() }
+            .ok_or_else(|| "cannot determine n_atoms from input tensors".to_string())?;
+        let (positions, atmnrs, box_data) = unsafe { extract_cpu_input(input, n)? };
+        let stream = tokio::net::TcpStream::connect(&self.addr)
+            .await
+            .map_err(|e| format!("connection failed: {e}"))?;
+        stream
+            .set_nodelay(true)
+            .map_err(|e| format!("set_nodelay failed: {e}"))?;
+        let (reader, writer) = tokio_util::compat::TokioAsyncReadCompatExt::compat(stream).split();
+        let network = twoparty::VatNetwork::new(
+            futures::io::BufReader::new(reader),
+            futures::io::BufWriter::new(writer),
+            rpc_twoparty_capnp::Side::Client,
+            Default::default(),
+        );
+        let mut rpc_system = RpcSystem::new(Box::new(network), None);
+        let potential_client: potential::Client =
+            rpc_system.bootstrap(rpc_twoparty_capnp::Side::Server);
+        tokio::task::spawn_local(rpc_system);
+
+        let mut expectation = crate::compat::force_input_expectation(self.orbital_key.is_some());
+        expectation.required_operations = vec![Operation::Energy];
+        crate::compat::check_server(&potential_client, &expectation).await?;
+
+        let mut request = potential_client.calculate_request();
+        {
+            let mut fip = request.get().init_fip();
+            let mut pos_builder = fip.reborrow().init_pos(positions.len() as u32);
+            for (i, &value) in positions.iter().enumerate() {
+                pos_builder.set(i as u32, value);
+            }
+            let mut atom_builder = fip.reborrow().init_atmnrs(atmnrs.len() as u32);
+            for (i, &value) in atmnrs.iter().enumerate() {
+                atom_builder.set(i as u32, value);
+            }
+            let mut box_builder = fip.reborrow().init_box(9);
+            for (i, &value) in box_data.iter().enumerate() {
+                box_builder.set(i as u32, value);
+            }
+            if let Some(key) = self.orbital_key {
+                fip.set_has_orbital_key(true);
+                fip.set_orbital_key(key);
+            }
+        }
+        let response = request
+            .send()
+            .promise
+            .await
+            .map_err(|e: CapnpError| format!("RPC call failed: {e}"))?;
+        let result = response
+            .get()
+            .map_err(|e| format!("failed to read response: {e}"))?
+            .get_result()
+            .map_err(|e| format!("failed to get result: {e}"))?;
+        Ok(crate::compat::EnergyEstimate::from_result(result))
     }
 
     async fn calculate_hvp_async(
