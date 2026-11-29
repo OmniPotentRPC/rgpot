@@ -291,7 +291,8 @@ Built make(const std::string &key, Reader &r, double fallback) {
     c.m = r.integer("m", c.m);
     c.cutoff = r.real("cutoff", fallback > 0.0 ? fallback : c.cutoff);
     c.periodic = true;
-    // The call flag asks. This one would run the virial on every call.
+    // The host asks because caps().stress is set. This flag stays off
+    // so a force-only call skips the virial.
     c.stress = false;
     return ownCut<SuttonChenPot>(c);
   }
@@ -321,7 +322,8 @@ Built make(const std::string &key, Reader &r, double fallback) {
     c.format = tableFormat(r.text("format", ""), c.path);
     c.skin = r.real("skin", c.skin);
     c.periodic = true;
-    // The call flag asks. This one would run the virial on every call.
+    // The host asks because caps().stress is set. This flag stays off
+    // so a force-only call skips the virial.
     c.stress = false;
     return own<EAMTablePot>(c);
   }

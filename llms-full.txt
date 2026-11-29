@@ -1193,7 +1193,7 @@ Voigt order (xx, yy, zz, yz, xz, xy) with the ASE sign, \(\sigma = V^{-1}
 | Property                 | Kernels                                                    |
 |--------------------------|------------------------------------------------------------|
 | `energy`, `free_energy`, `forces` | every kernel                                      |
-| `stress` | `LJPot`, `MorsePot`, `D2Pot`, `D2CpmdPot`, `StillingerWeberSi`, `TersoffSiC`, Fortran `SWPot`, `TersoffPot` and `LenoskyPot`, `IPIPot`, `SumPot` when at least one term is enabled and every enabled term reports it, `EAMTablePot`, `MEAMPot`, `SuttonChenPot`, `EMTPot`, `D3Pot`, `D4Pot` with `periodic` true, in-process `GromacsPot` and `OpenMMPot`, `LammpsPot` when a lammpc profile declares it |
+| `stress` | `LJPot`, `MorsePot`, `D2Pot`, `D2CpmdPot`, `StillingerWeberSi`, `TersoffSiC`, Fortran `SWPot`, `TersoffPot` and `LenoskyPot`, `IPIPot`, `SumPot` when at least one term is enabled and every enabled term reports it, `EAMTablePot`, `MEAMPot`, `EMTPot`, `D3Pot`, `D4Pot` with `periodic` true, in-process `GromacsPot` and `OpenMMPot`, `LammpsPot` when a lammpc profile declares it |
 | `energies` | `LJPot`, `LJClusterPot`, `MorsePot`, `EAMTablePot` |
 | `stresses` | `LJPot`, `MorsePot`, and a default `EAMTablePot` |
 
@@ -6025,7 +6025,9 @@ There is also a C entry point, `rgpot_sutton_chen_energy_forces`.
 Python has no class for it and `potserv` has no type for it.
 `pair_coeff * * SuttonChen`, the PLUMED action and `rgpot-eval SuttonChen` take
 `preset` (`platinum` or `gold`), `epsilon`, `c`, `a`, `n`, `m` and `cutoff`, and
-build it periodic, and the config stress flag stays off so the call asks.
+build it periodic. The host asks for the stress because `caps().stress`
+is true. The config stress flag stays off, so a force-only call skips
+the virial.
 The convention, the stress, the thread rules and the checks are in the
 [Sutton-Chen reference](https://rgpot.rgoswami.me/reference/sutton_chen.html) and are not
 repeated here.
@@ -7706,7 +7708,9 @@ This section does not repeat them.
 - Python: no class.
 - `rgpot-eval`, LAMMPS
   `pair_coeff` and PLUMED name: `EAMTable` with the options `file`, `format` and `skin`, as in `pair_coeff * * EAMTable file Cu_u3.eam Cu`.
-  The host builds it periodic, and the config stress flag stays off so the call asks.
+  The host builds it periodic and asks for the stress because
+  `caps().stress` is true. The config stress flag stays off, so a
+  force-only call skips the virial.
 - `potserv`: no type name.
 - Reference: [the EAMTable reference](https://rgpot.rgoswami.me/reference/eam_table.html) and
   [Potential names](https://rgpot.rgoswami.me/reference/potential_names.html).
@@ -39397,7 +39401,7 @@ Options come as `key value` pairs separated by spaces.
 | `TersoffSi`  | none                                                                     | yes    |
 | `EMT`        | `parameters` (`asap` or `rasmussen`)                                     | yes    |
 | `EAMCell`    | none                                                                     | yes    |
-| `CPMD`       | `params`, a serialized `CPMDParams` file                                 | engine |
+| `CPMD`       | `params`, a serialized `CPMDParams` file                                 | no     |
 
 A build with the Fortran potentials also accepts `SWSi` and `LenoskySi`
 (with a stress), and `EDIP`, `EAMAl`, `FeHe` and `CuH2` (without one).
@@ -39413,8 +39417,9 @@ Without `format`, the suffix decides: `.eam.alloy` or `.setfl` is `setfl`,
 `.eam.fs` is `fs`, and `.eam` is `funcfl`.
 `skin` is the Verlet skin of its own pair list in Angstrom, 1 by default (see
 `eam_table`); it changes how often the list is rebuilt, not the result.
-`SuttonChen` and `EAMTable` are built periodic, and their config stress
-flag stays off so the call asks.
+`SuttonChen` and `EAMTable` are built periodic. The host asks for the
+stress because `caps().stress` is true. Their config stress flag stays
+off, so a force-only call skips the virial.
 `MEAM` is built periodic and with stress on.
 `MEAM` needs `library`, a LAMMPS meam library file.
 `parameters` is the optional parameter file.
@@ -39541,7 +39546,7 @@ An orthorhombic cell of edge 1e8 returns that energy the same way.
 
 A force-only call clears `has_stress` and the tensor, with the same energy and forces. `LJPot`, `MorsePot`, `ZBLPot`, `StillingerWeberSi` and `TersoffSiC` used to fill the stress on every call. The Fortran `SWPot` force call did too; its batch call passed a null virial and did not.
 
-The `stress` fields of `SuttonChenConfig`, `EAMTableConfig` and `MEAMConfig` still select the stress when they are set. Each class defaults that flag to false. The names `SuttonChen` and `EAMTable` keep the flag off, so the call asks. The name `MEAM` turns the flag on unless `stress` is 0.
+The `stress` fields of `SuttonChenConfig`, `EAMTableConfig` and `MEAMConfig` still select the stress when they are set. Each class defaults that flag to false. The names `SuttonChen` and `EAMTable` keep the flag off, so a force-only call skips the virial. The host asks because `caps().stress` is true. The name `MEAM` turns the flag on unless `stress` is 0.
 
 In Python, `evaluate` returns a stress when `compute_stress` is true, and also when `EAMTablePot` or `MEAMPot` was built with `stress` true. `evaluate_per_atom` returns `virials` only when `compute_stress` is true, and `None` on the default call.
 

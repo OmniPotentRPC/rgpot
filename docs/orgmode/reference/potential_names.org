@@ -24,7 +24,7 @@ Options come as =key value= pairs separated by spaces.
 | =TersoffSi=  | none                                                                     | yes    |
 | =EMT=        | =parameters= (=asap= or =rasmussen=)                                     | yes    |
 | =EAMCell=    | none                                                                     | yes    |
-| =CPMD=       | =params=, a serialized =CPMDParams= file                                 | engine |
+| =CPMD=       | =params=, a serialized =CPMDParams= file                                 | no     |
 
 A build with the Fortran potentials also accepts =SWSi= and =LenoskySi=
 (with a stress), and =EDIP=, =EAMAl=, =FeHe= and =CuH2= (without one).
@@ -40,8 +40,9 @@ Without =format=, the suffix decides: =.eam.alloy= or =.setfl= is =setfl=,
 =.eam.fs= is =fs=, and =.eam= is =funcfl=.
 =skin= is the Verlet skin of its own pair list in Angstrom, 1 by default (see
 :doc:`eam_table`); it changes how often the list is rebuilt, not the result.
-=SuttonChen= and =EAMTable= are built periodic, and their config stress
-flag stays off so the call asks.
+=SuttonChen= and =EAMTable= are built periodic. The host asks for the
+stress because =caps().stress= is true. Their config stress flag stays
+off, so a force-only call skips the virial.
 =MEAM= is built periodic and with stress on.
 =MEAM= needs =library=, a LAMMPS meam library file.
 =parameters= is the optional parameter file.

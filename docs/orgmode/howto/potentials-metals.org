@@ -1194,7 +1194,9 @@ This section does not repeat them.
 - Python: no class.
 - =rgpot-eval=, LAMMPS
   =pair_coeff= and PLUMED name: =EAMTable= with the options =file=, =format= and =skin=, as in =pair_coeff * * EAMTable file Cu_u3.eam Cu=.
-  The host builds it periodic, and the config stress flag stays off so the call asks.
+  The host builds it periodic and asks for the stress because
+  =caps().stress= is true. The config stress flag stays off, so a
+  force-only call skips the virial.
 - =potserv=: no type name.
 - Reference: [[file:../reference/eam_table.org][the EAMTable reference]] and
   [[file:../reference/potential_names.org][Potential names]].
