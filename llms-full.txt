@@ -1193,9 +1193,9 @@ Voigt order (xx, yy, zz, yz, xz, xy) with the ASE sign, \(\sigma = V^{-1}
 | Property                 | Kernels                                                    |
 |--------------------------|------------------------------------------------------------|
 | `energy`, `free_energy`, `forces` | every kernel                                      |
-| `stress` | `LJPot`, `MorsePot`, `D2Pot`, `D2CpmdPot`, `StillingerWeberSi`, `TersoffSiC`, Fortran `SWPot`, `TersoffPot` and `LenoskyPot`, `IPIPot`, `SumPot` when at least one term is enabled and every enabled term reports it, `EAMTablePot` with `stress` true, `MEAMPot` with `stress` true, `D4Pot` with `periodic` true, in-process `GromacsPot` and `OpenMMPot`, `LammpsPot` when a lammpc profile declares it |
+| `stress` | `LJPot`, `MorsePot`, `D2Pot`, `D2CpmdPot`, `StillingerWeberSi`, `TersoffSiC`, Fortran `SWPot`, `TersoffPot` and `LenoskyPot`, `IPIPot`, `SumPot` when at least one term is enabled and every enabled term reports it, `EAMTablePot`, `MEAMPot`, `SuttonChenPot`, `EMTPot`, `D3Pot`, `D4Pot` with `periodic` true, in-process `GromacsPot` and `OpenMMPot`, `LammpsPot` when a lammpc profile declares it |
 | `energies` | `LJPot`, `LJClusterPot`, `MorsePot`, `EAMTablePot` |
-| `stresses` | `LJPot`, `MorsePot`, and `EAMTablePot` with `stress` true |
+| `stresses` | `LJPot`, `MorsePot`, and a default `EAMTablePot` |
 
 `free_energy` equals `energy`: these potentials have no electronic entropy term.
 A pair term goes half to each atom in `energies`.
@@ -1207,7 +1207,7 @@ Per-atom values are computed only when asked for, so the first
 `get_potential_energies()` after `get_potential_energy()` costs one more kernel
 call.
 
-`numerical_stress=True` adds `stress` for any kernel that writes none, including EAM-Al, EDIP, FeHe, CuH2, WaterH, D3, D4 with `periodic` left false, Expr, `MEAMPot` with `stress` left false, a GROMACS or OpenMM potential loaded from a native engine, and the shifted 12-6 LAMMPS engine, from a central difference over six cell strains of `stress_step`
+`numerical_stress=True` adds `stress` for any kernel that writes none, including EAM-Al, EDIP, FeHe, CuH2, WaterH, D4 with `periodic` left false, Expr, a GROMACS or OpenMM potential loaded from a native engine, and the shifted 12-6 LAMMPS engine, from a central difference over six cell strains of `stress_step`
 (default 1e-6).
 That is twelve energy calls a stress.
 `get_hessian` raises `NotImplementedError`: no bound potential has an analytic
@@ -18080,8 +18080,8 @@ rgpot.ase.RgpotCalculator(potential, *, numerical_stress=False, stress_step=1e-6
   | `TersoffPot` | yes | no |
   | `IPIPot` | yes | no |
   | `SumPot` | when at least one term is enabled and every enabled term reports it | no |
-  | `EAMTablePot` | only with `stress` true (default false) | yes |
-  | `MEAMPot` | only with `stress` true (default false) | no |
+  | `EAMTablePot` | yes | yes |
+  | `MEAMPot` | yes | no |
   | `D4Pot` | only with `periodic` true (default false) | no |
   | `EMTPot` | yes | no |
   | `EDIPPot` | no | no |
@@ -18091,14 +18091,15 @@ rgpot.ase.RgpotCalculator(potential, *, numerical_stress=False, stress_step=1e-6
   | `CuH2Pot` | no | no |
   | `WaterHPot` | no | no |
   | `MullerBrownPot` | no | no |
-  | `D3Pot` | no | no |
+  | `D3Pot` | yes | no |
   | `ExprPot` | no | no |
   | `GromacsPot` | yes in process, no through a native engine | no |
   | `OpenMMPot` | yes in process, no through a native engine | no |
   | `LammpsPot` | only when a lammpc profile declares it | no |
 
-`stresses` is listed for `LJPot`, `MorsePot` and an `EAMTablePot` built with
-`stress` true.
+`stresses` is listed for `LJPot`, `MorsePot` and a default `EAMTablePot`.
+That kernel has `evaluate_per_atom` and advertises stress with the
+constructor flag left false.
 `SumPot` reports stress only when at least one term is enabled and every enabled
 term reports it.
 `IPIPot` has no `caps()`.
@@ -18110,8 +18111,11 @@ zero virial, so `get_stress` returns zeros.
 engine library evaluates the call.
 `LammpsPot` reports stress only when a lammpc profile declares it.
 None of the three splits the energy per atom.
-`MEAMPot` reports stress only when `stress` is true, and it has no
-per-atom energies.
+`MEAMPot` publishes stress when its constructor `stress` flag is true or
+when `compute_stress` is true.
+ASE sets `compute_stress` because `caps().stress` is true, so a default
+`MEAMPot` lists `stress`.
+It has no per-atom energies.
 The table lists every kernel.
 A kernel absent from a build is `None` in the module.
 `PotentialCache` is `None` when `has_cache` is false, `D3Pot` when
@@ -39100,9 +39104,11 @@ call asks.
 Clearing `periodic` makes the atoms a cluster.
 Clearing `stress` overwrites a non-null stress buffer with zeros and sets
 `has_stress` to 0 when the call does not set `ForceInput::compute_stress`.
-Python `evaluate` returns `stress` None when that flag is off and
-`compute_stress` is left false.
-`evaluate` also returns the stress when `compute_stress` is true.
+A `compute_stress` request publishes even when that flag is off, which is
+what `pair_style rgpot` sets for `MEAM`.
+Python `evaluate` returns `stress` None on a force-only call.
+The same `compute_stress` request returns the tensor even when the flag
+is off.
 The cutoff the host reads is the screening reach,
 `MEAMModel::screening_radius()`, which is at least `MEAMPot::cutoff()`.
 LAMMPS still gathers the cell, because the kernel declares no locality.
@@ -39415,9 +39421,14 @@ later row that repeats a name, so the shipped library.meam fails on the
 Vac row, whose t0 is 0.
 The first entry is kept when that later row passes.
 Clearing `periodic` makes a cluster.
-Clearing `stress` overwrites a non-null stress buffer with zeros and sets
+Clearing `stress` leaves the advertisement set.
+A force-only call overwrites a non-null stress buffer with zeros and sets
 `has_stress` to 0.
-Python returns stress None when the flag is off.
+A `compute_stress` request publishes even when that flag is off, which is
+what `pair_style rgpot` sets for `MEAM`.
+Python `evaluate` returns stress None on a force-only call.
+The same `compute_stress` request returns the tensor even when the flag
+is off.
 The cutoff a host reads from `MEAM` is the screening reach, which is at
 least the radial cutoff.
 See `meam`.

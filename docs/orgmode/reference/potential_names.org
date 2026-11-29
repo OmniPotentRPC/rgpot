@@ -51,9 +51,14 @@ later row that repeats a name, so the shipped library.meam fails on the
 Vac row, whose t0 is 0.
 The first entry is kept when that later row passes.
 Clearing =periodic= makes a cluster.
-Clearing =stress= overwrites a non-null stress buffer with zeros and sets
+Clearing =stress= leaves the advertisement set.
+A force-only call overwrites a non-null stress buffer with zeros and sets
 =has_stress= to 0.
-Python returns stress None when the flag is off.
+A =compute_stress= request publishes even when that flag is off, which is
+what =pair_style rgpot= sets for =MEAM=.
+Python =evaluate= returns stress None on a force-only call.
+The same =compute_stress= request returns the tensor even when the flag
+is off.
 The cutoff a host reads from =MEAM= is the screening reach, which is at
 least the radial cutoff.
 See :doc:`meam`.
