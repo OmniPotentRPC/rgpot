@@ -542,7 +542,14 @@ hvp_detached(PotHolder<Pot> &self, const F64 &positions, nb::handle atom_types,
 }
 
 template <typename Pot>
-void bind_calls(nb::class_<PotHolder<Pot>> &cls) {
+void bind_calls(nb::class_<PotHolder<Pot>> &cls,
+                const char *evaluate_doc = nullptr) {
+  if (evaluate_doc == nullptr) {
+    evaluate_doc =
+        "Energy, forces, variance, and the Cauchy stress when compute_stress "
+        "is true and the kernel computes one. The kernel runs with the "
+        "interpreter released.";
+  }
   cls.def("caps", [](const PotHolder<Pot> &self) {
     return caps_dict(self.primary().caps());
   });
@@ -573,9 +580,7 @@ void bind_calls(nb::class_<PotHolder<Pot>> &cls) {
       },
       nb::arg("positions").noconvert(), nb::arg("atom_types"),
       nb::arg("box").noconvert(), nb::arg("compute_stress") = false,
-      "Energy, forces, variance, and the Cauchy stress when compute_stress "
-      "is true and the kernel computes one. The kernel runs with the "
-      "interpreter released.");
+      evaluate_doc);
   if constexpr (PerAtomPotential<Pot>) {
     cls.def(
         "evaluate_per_atom",

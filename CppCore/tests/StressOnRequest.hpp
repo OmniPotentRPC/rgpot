@@ -59,11 +59,15 @@ inline StressSys copperCluster() {
   return s;
 }
 
-// `published` is the Cauchy stress of the kernel when stress is computed
-// on every call. Zero `has_published` means that build left has_stress at
-// zero, so the check only requires a request to be finite and a force-only
-// call to stay clear. `exact` compares the requested tensor to `published`
-// bit for bit, for a kernel whose stress arithmetic did not change.
+// `published` is the Cauchy stress of a build that computed stress on
+// every call, and `has_published` is that build's has_stress. Zero
+// `has_published` means there is no tensor to compare: a request must
+// set has_stress and store a finite tensor. A force-only call must
+// clear has_stress and the tensor either way. The output starts with a
+// sentinel tensor, so a call that skips the stress leaves that sentinel
+// and the check sees it. `exact` compares the requested tensor to
+// `published` bit for bit, for a kernel whose stress arithmetic did not
+// change.
 template <class Pot>
 void requireStressOnRequest(Pot &pot, const StressSys &s,
                             const std::array<double, 9> &published,
@@ -74,6 +78,10 @@ void requireStressOnRequest(Pot &pot, const StressSys &s,
                          s.box.data(), ask};
     rgpot::ForceOut out{};
     out.F = forces.data();
+    out.has_stress = 7;
+    for (int k = 0; k < 9; ++k) {
+      out.stress[k] = static_cast<double>(k + 1);
+    }
     pot.forceImpl(in, &out);
     std::array<double, 9> stress{};
     for (int k = 0; k < 9; ++k) {

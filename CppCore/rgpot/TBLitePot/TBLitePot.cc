@@ -6,6 +6,7 @@
 #include "rgpot/units.hpp"
 
 #include <cstddef>
+#include <cstdlib>
 #include <stdexcept>
 #include <string>
 #include <vector>
@@ -133,43 +134,81 @@ void TBLitePot::strainDerivative(const std::vector<double> &pos_bohr,
     }
     // A calculator is set up for one lattice, so each strained cell gets
     // its own structure and calculator, as a new potential would.
-    tblite_error err = tblite_new_error();
+    // The guards free those handles on the failure paths as well.
+    struct ErrorGuard {
+      tblite_error err;
+      ErrorGuard() : err(tblite_new_error()) {}
+      ~ErrorGuard() {
+        if (err)
+          tblite_delete_error(&err);
+      }
+      ErrorGuard(const ErrorGuard &) = delete;
+      ErrorGuard &operator=(const ErrorGuard &) = delete;
+    } error;
+    struct MolGuard {
+      tblite_structure mol = nullptr;
+      ~MolGuard() {
+        if (mol)
+          tblite_delete_structure(&mol);
+      }
+      MolGuard(const MolGuard &) = delete;
+      MolGuard &operator=(const MolGuard &) = delete;
+    } molecule;
+    struct CalcGuard {
+      tblite_calculator calc = nullptr;
+      ~CalcGuard() {
+        if (calc)
+          tblite_delete_calculator(&calc);
+      }
+      CalcGuard(const CalcGuard &) = delete;
+      CalcGuard &operator=(const CalcGuard &) = delete;
+    } calculator;
+    struct ResultGuard {
+      tblite_result result = nullptr;
+      ~ResultGuard() {
+        if (result)
+          tblite_delete_result(&result);
+      }
+      ResultGuard(const ResultGuard &) = delete;
+      ResultGuard &operator=(const ResultGuard &) = delete;
+    } held;
     double charge = m_config.charge;
     int uhf = m_config.uhf;
-    tblite_structure mol =
-        tblite_new_structure(err, static_cast<int>(n), numbers, moved.data(),
-                             &charge, &uhf, cell, nullptr);
-    const bool built = tblite_check_error(err) == 0;
-    tblite_delete_error(&err);
+    molecule.mol =
+        tblite_new_structure(error.err, static_cast<int>(n), numbers,
+                             moved.data(), &charge, &uhf, cell, nullptr);
+    const bool built =
+        molecule.mol != nullptr && tblite_check_error(error.err) == 0;
     if (!built) {
       throw std::runtime_error("tblite strained structure failed");
     }
-    tblite_calculator calc = newGfnCalculator(m_ctx, mol, m_config.method);
-    tblite_set_calculator_accuracy(m_ctx, calc, m_config.accuracy);
-    tblite_set_calculator_max_iter(m_ctx, calc, m_config.max_iterations);
+    // A test sets this so the next strained structure fails after it
+    // has been allocated. The guard above frees that structure.
+    if (const char *fail = std::getenv("RGPOT_TBLITE_FAIL_STRAINED")) {
+      if (fail[0] != '\0') {
+        throw std::runtime_error("tblite strained structure failed");
+      }
+    }
+    calculator.calc = newGfnCalculator(m_ctx, molecule.mol, m_config.method);
+    tblite_set_calculator_accuracy(m_ctx, calculator.calc, m_config.accuracy);
+    tblite_set_calculator_max_iter(m_ctx, calculator.calc,
+                                   m_config.max_iterations);
     tblite_set_calculator_temperature(
-        m_ctx, calc, m_config.electronic_temperature * KB_HARTREE);
-    tblite_result result = tblite_new_result();
-    tblite_get_singlepoint(m_ctx, mol, calc, result);
+        m_ctx, calculator.calc, m_config.electronic_temperature * KB_HARTREE);
+    held.result = tblite_new_result();
+    tblite_get_singlepoint(m_ctx, molecule.mol, calculator.calc, held.result);
     const bool failed = tblite_check_context(m_ctx) != 0;
     std::string message;
     if (failed) {
       char text[512];
       tblite_get_context_error(m_ctx, text, nullptr);
       message = text;
-    }
-    double energy = 0.0;
-    if (!failed) {
-      tblite_error read = tblite_new_error();
-      tblite_get_result_energy(read, result, &energy);
-      tblite_delete_error(&read);
-    }
-    tblite_delete_result(&result);
-    tblite_delete_calculator(&calc);
-    tblite_delete_structure(&mol);
-    if (failed) {
       throw std::runtime_error("tblite stress SCF error: " + message);
     }
+    double energy = 0.0;
+    tblite_error read = tblite_new_error();
+    tblite_get_result_energy(read, held.result, &energy);
+    tblite_delete_error(&read);
     return energy;
   };
 
@@ -198,7 +237,6 @@ void TBLitePot::forceImpl(const ForceInput &in, ForceOut *out) const {
         "TBLitePot computes stress for GFN1 only: the GFN2 and IPEA1 "
         "energies of tblite are not smooth under strain");
   }
-  StressAccumulator stress(in, out);
   int intN = static_cast<int>(in.nAtoms);
   const size_t n3 = 3 * in.nAtoms;
 
@@ -219,15 +257,25 @@ void TBLitePot::forceImpl(const ForceInput &in, ForceOut *out) const {
     int uhf = m_config.uhf;
     m_mol = tblite_new_structure(err, intN, in.atmnrs, m_pos_bohr.data(),
                                  &charge, &uhf, box_bohr, nullptr);
-    if (tblite_check_error(err) != 0) {
+    if (m_mol == nullptr || tblite_check_error(err) != 0) {
       char err_msg[512];
       tblite_get_error(err, err_msg, nullptr);
       tblite_delete_error(&err);
+      if (m_mol)
+        tblite_delete_structure(&m_mol);
       throw std::runtime_error(std::string("tblite structure error: ") +
                                err_msg);
     }
     tblite_delete_error(&err);
-    createCalculator();
+    try {
+      createCalculator();
+    } catch (...) {
+      if (m_calc)
+        tblite_delete_calculator(&m_calc);
+      if (m_mol)
+        tblite_delete_structure(&m_mol);
+      throw;
+    }
     m_initialized = true;
   } else {
     tblite_error err = tblite_new_error();
@@ -261,22 +309,32 @@ void TBLitePot::forceImpl(const ForceInput &in, ForceOut *out) const {
     TbliteErrorGuard &operator=(const TbliteErrorGuard &) = delete;
   } guard;
 
-  double energy_hartree;
+  double energy_hartree = 0.0;
   tblite_get_result_energy(guard.err, m_res, &energy_hartree);
-  out->energy = energy_hartree * HARTREE_TO_EV;
+  std::vector<double> gradient(n3);
+  tblite_get_result_gradient(guard.err, m_res, gradient.data());
 
-  // Write gradient directly into output, convert in-place
-  tblite_get_result_gradient(guard.err, m_res, out->F);
-  for (size_t i = 0; i < n3; ++i) {
-    out->F[i] *= NEG_GRAD_TO_FORCE;
-  }
-
-  if (double *strain = stress.data()) {
+  // Strain samples can throw. Publish only after they return, so a
+  // failure leaves the caller's ForceOut as it was.
+  double strain[6] = {};
+  if (in.compute_stress) {
     strainDerivative(m_pos_bohr, box_bohr, in.atmnrs, strain);
-    stress.publish(in.box);
   }
 
+  out->energy = energy_hartree * HARTREE_TO_EV;
+  for (size_t i = 0; i < n3; ++i) {
+    out->F[i] = gradient[i] * NEG_GRAD_TO_FORCE;
+  }
   out->variance = 0.0;
+  if (in.compute_stress) {
+    StressAccumulator stress(in, out);
+    for (int k = 0; k < 6; ++k) {
+      stress.data()[k] = strain[k];
+    }
+    stress.publish(in.box);
+  } else {
+    clearStress(out);
+  }
 }
 
 } // namespace rgpot

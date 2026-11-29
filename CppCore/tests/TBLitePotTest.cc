@@ -3,10 +3,12 @@
 
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/matchers/catch_matchers_floating_point.hpp>
+#include <catch2/matchers/catch_matchers_string.hpp>
 
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <cstdlib>
 #include <exception>
 #include <stdexcept>
 #include <iostream>
@@ -280,4 +282,73 @@ TEST_CASE("TBLitePot refuses stress for the methods whose energy is not "
     CHECK_THROWS_AS(pot.forceImpl(in, &out), std::invalid_argument);
     CHECK(out.has_stress == 0);
   }
+}
+
+TEST_CASE("TBLitePot leaves ForceOut untouched when the structure fails",
+          "[tblite]") {
+  rgpot::TBLiteConfig config;
+  config.method = rgpot::TBLiteMethod::GFN1;
+  const rgpot::TBLitePot pot(config);
+  const double pos[6] = {0, 0, 0, 0, 0, 0};
+  const int numbers[2] = {8, 1};
+  const double box[9] = {10, 0, 0, 0, 10, 0, 0, 0, 10};
+  double forces[6] = {1, 2, 3, 4, 5, 6};
+  rgpot::ForceOut out{};
+  out.F = forces;
+  out.energy = 9.0;
+  out.variance = 8.0;
+  out.has_stress = 7;
+  for (int i = 0; i < 9; ++i) {
+    out.stress[i] = static_cast<double>(i + 1);
+  }
+  rgpot::ForceInput in{.nAtoms = 2,
+                       .pos = pos,
+                       .atmnrs = numbers,
+                       .box = box,
+                       .compute_stress = true};
+  REQUIRE_THROWS_WITH(pot.forceImpl(in, &out),
+                      Catch::Matchers::ContainsSubstring("tblite structure error"));
+  REQUIRE(out.energy == 9.0);
+  REQUIRE(out.variance == 8.0);
+  REQUIRE(out.has_stress == 7);
+  for (int i = 0; i < 9; ++i) {
+    REQUIRE(out.stress[i] == static_cast<double>(i + 1));
+  }
+  REQUIRE(forces[0] == 1.0);
+}
+
+TEST_CASE("TBLitePot leaves ForceOut untouched when a strained structure fails",
+          "[tblite][stress]") {
+  struct FailNext {
+    FailNext() { setenv("RGPOT_TBLITE_FAIL_STRAINED", "1", 1); }
+    ~FailNext() { unsetenv("RGPOT_TBLITE_FAIL_STRAINED"); }
+  } fail_next;
+  rgpot::TBLiteConfig config;
+  config.method = rgpot::TBLiteMethod::GFN1;
+  const rgpot::TBLitePot pot(config);
+  double forces[9] = {1, 2, 3, 4, 5, 6, 7, 8, 9};
+  rgpot::ForceOut out{};
+  out.F = forces;
+  out.energy = 9.0;
+  out.variance = 8.0;
+  out.has_stress = 7;
+  for (int i = 0; i < 9; ++i) {
+    out.stress[i] = static_cast<double>(i + 1);
+  }
+  const double box[9] = {20, 0, 0, 0, 20, 0, 0, 0, 20};
+  const rgpot::ForceInput in{.nAtoms = 3,
+                             .pos = water_pos,
+                             .atmnrs = water_atmnrs,
+                             .box = box,
+                             .compute_stress = true};
+  REQUIRE_THROWS_WITH(
+      pot.forceImpl(in, &out),
+      Catch::Matchers::ContainsSubstring("tblite strained structure failed"));
+  REQUIRE(out.energy == 9.0);
+  REQUIRE(out.variance == 8.0);
+  REQUIRE(out.has_stress == 7);
+  for (int i = 0; i < 9; ++i) {
+    REQUIRE(out.stress[i] == static_cast<double>(i + 1));
+  }
+  REQUIRE(forces[0] == 1.0);
 }
