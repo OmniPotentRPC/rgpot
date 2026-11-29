@@ -352,7 +352,7 @@ depend on an effective coordination number, so one parameter set covers the
 diamond crystal, defects and disordered phases.
 Use it for silicon defects and disordered phases, the cases its parameterization
 paper targets.
-The class does not write a stress.
+The call stores =has_stress= 0 and a zero tensor.
 
 - C++: =rgpot::fortranpots::EDIPPot= in =CppCore/rgpot/fortran/FortranPots.hpp=,
   built with =-Dwith_fortran_pots=enabled=.
@@ -383,7 +383,8 @@ The energy is =E = sum_i E_i= with
   dropped, so the force is the exact gradient of the reported energy.
 - The call throws =std::runtime_error= when the smallest perpendicular width of
   the cell is below the cutoff.
-- The force call does not write a stress and leaves =has_stress= as set.
+- The force call stores =has_stress= 0 and a zero tensor.
+  A request is not answered.
 
 *** Parameters
 

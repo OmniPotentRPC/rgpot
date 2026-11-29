@@ -1260,7 +1260,9 @@ void forceImpl(const ForceInput &in, ForceOut *out) const;
   energy, forces and variance go.
 - Units :: as =XTBPot=.
 - Outputs :: =out->energy=, =out->F= and =out->variance= from =rgpot_xtb_force=.
-  =out->has_stress= and =out->stress= are not written.
+  A successful call sets =out->has_stress= to 0 and zeros =out->stress=.
+  The engine does not compute a stress.
+  A failed call throws before that write.
 - Errors :: =rgpot::SccNotConverged= when =rgpot_xtb_force= returns
   =RGPOT_XTB_RC_SCC_NOT_CONVERGED=, and =std::runtime_error= with the return
   code for any other nonzero value.
@@ -1549,7 +1551,9 @@ void forceImpl(const ForceInput &in, ForceOut *out) const;
   energy, forces and variance go.
 - Units :: as =MetatomicPot=.
 - Outputs :: =out->energy=, =out->F= and =out->variance= from =rgpot_mta_force=.
-  =out->has_stress= and =out->stress= are not written.
+  A successful call sets =out->has_stress= to 0 and zeros =out->stress=.
+  The engine does not compute a stress.
+  A failed call throws before that write.
 - Errors :: =std::runtime_error= with the return code when =rgpot_mta_force=
   returns nonzero; the engine prints the reason on stderr.
 
