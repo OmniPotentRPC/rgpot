@@ -1,0 +1,18 @@
+.. index:: pair: enum; FusedSource
+.. _doxid-namespacergpot_1a5205529162291f961df7d81cdae2cf64:
+
+enum rgpot::FusedSource
+=======================
+
+Whether an answer came from the engine or from the stored entry.
+
+.. ref-code-block:: cpp
+	:class: doxyrest-overview-code-block
+
+	#include <FusedCache.hpp>
+
+	enum FusedSource {
+	    :target:`Computed<doxid-namespacergpot_1a5205529162291f961df7d81cdae2cf64a2c0a7043a9e736eaf14b6614fff102c0>`,
+	    :target:`Stored<doxid-namespacergpot_1a5205529162291f961df7d81cdae2cf64a7bf2d26eab899c413218b729d4d914b7>`,
+	};
+

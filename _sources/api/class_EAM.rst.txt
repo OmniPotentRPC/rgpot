@@ -28,6 +28,11 @@ Embedded-atom aluminium, palladium and gold. :ref:`More...<details-class_e_a_m>`
 		struct :ref:`Delta<doxid-struct_e_a_m_1_1_delta>`;
 		struct :ref:`element_parameters<doxid-struct_e_a_m_1_1element__parameters>`;
 
+		// fields
+	
+		static std::size_t :ref:`kTeamMinAtoms<doxid-class_e_a_m_1a3a54efb333f6fdbbe64a9c2e6e1e95d0>` = 40;
+		static :ref:`rgpot::TeamFrom<doxid-structrgpot_1_1_team_from>` :ref:`kTeamFrom<doxid-class_e_a_m_1a40eae572d565d1de423355114b612d68>` {:ref:`rgpot::kNoTeam<doxid-namespacergpot_1af4b27bfed16a2e34d5bd8e5d37b52255>`, 384, :ref:`kTeamMinAtoms<doxid-class_e_a_m_1a3a54efb333f6fdbbe64a9c2e6e1e95d0>`};
+
 		// construction
 	
 		:target:`EAM<doxid-class_e_a_m_1ab3c567bbb4cc8c86f1b1abd8face6ee5>`(const eonc::Parameters& params);
@@ -41,7 +46,7 @@ Embedded-atom aluminium, palladium and gold. :ref:`More...<details-class_e_a_m>`
 		std::size_t :ref:`neighborSlots<doxid-class_e_a_m_1ad049a75c9461d8b199bf761bb4b5a387>`() const;
 		bool :ref:`listReused<doxid-class_e_a_m_1af4e2ca6b1a0caba0645651bd51649b0b>`() const;
 		std::size_t :ref:`streamPartners<doxid-class_e_a_m_1a57044a200aa4e964ce169a3c2e8ea84c>`() const;
-		void :ref:`setNeighbourMode<doxid-class_e_a_m_1af89dce5ffcded578cf55c9ea6563c238>`(rgpot::nlist::Mode mode);
+		void :ref:`setNeighbourMode<doxid-class_e_a_m_1af89dce5ffcded578cf55c9ea6563c238>`(:ref:`rgpot::nlist::Mode<doxid-namespacergpot_1_1nlist_1abbe419a29b7b27849823ce4768ab8c08>` mode);
 		int :ref:`threadsUsed<doxid-class_e_a_m_1ac7c0629a9acacc1abbcec423e72aaf52>`() const;
 		bool :ref:`isSharedInstanceThreadSafe<doxid-class_e_a_m_1abcf5da2c9e16e8367fb1a6ac99495030>`() const;
 	};
@@ -52,7 +57,30 @@ Detailed Documentation
 
 Embedded-atom aluminium, palladium and gold.
 
-The neighbour search is a linked-cell list with a Verlet skin. The force loop visits the same pairs, in the same atom order, as the direct double loop, and the arithmetic of each pair is unchanged. ``OMP_NUM_THREADS`` above 1 splits atoms across threads. The variable is read on each call. When it is unset the call stays on one thread.
+The neighbour search is a linked-cell list with a Verlet skin. Below kTeamMinAtoms atoms the call runs on one thread and matches the direct pair loop bit for bit: the same pairs in the same atom order, with unchanged arithmetic. From there up the energy of each atom's row is summed on its own and the rows are added in index order, and ``OMP_NUM_THREADS`` splits the atoms across threads from the atoms kTeamFrom asks of that many. A slice sums the force on each of its atoms in the order of the one-thread loop, so every thread count, and every team the runtime starts, gives the same bits. The variable is read on each call.
+
+Fields
+------
+
+.. index:: pair: variable; kTeamMinAtoms
+.. _doxid-class_e_a_m_1a3a54efb333f6fdbbe64a9c2e6e1e95d0:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	static std::size_t kTeamMinAtoms = 40
+
+:ref:`Atoms <doxid-class_atoms>` from which a call adds each row's energy on its own, on any thread count: the least in kTeamFrom.
+
+.. index:: pair: variable; kTeamFrom
+.. _doxid-class_e_a_m_1a40eae572d565d1de423355114b612d68:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	static :ref:`rgpot::TeamFrom<doxid-structrgpot_1_1_team_from>` kTeamFrom {:ref:`rgpot::kNoTeam<doxid-namespacergpot_1af4b27bfed16a2e34d5bd8e5d37b52255>`, 384, :ref:`kTeamMinAtoms<doxid-class_e_a_m_1a3a54efb333f6fdbbe64a9c2e6e1e95d0>`}
+
+:ref:`Atoms <doxid-class_atoms>` from which a team of two threads opens, of three, and of four or more: the smallest clusters from which each took at most nine tenths of the one-thread time in thread_count_bench. A team evaluates each pair twice in each pass, and no team of two did.
 
 Methods
 -------
@@ -103,7 +131,7 @@ Partner indices retained between the density pass and the force pass. A density-
 .. ref-code-block:: cpp
 	:class: doxyrest-title-code-block
 
-	void setNeighbourMode(rgpot::nlist::Mode mode)
+	void setNeighbourMode(:ref:`rgpot::nlist::Mode<doxid-namespacergpot_1_1nlist_1abbe419a29b7b27849823ce4768ab8c08>` mode)
 
 Ask for a stored list or a streaming walk. Auto stores when the candidate index array fits in the memory reported as available.
 
@@ -115,7 +143,7 @@ Ask for a stored list or a streaming walk. Auto stores when the candidate index 
 
 	int threadsUsed() const
 
-Threads used by the most recent force call. 1 when OpenMP is off or ``OMP_NUM_THREADS`` is unset.
+Threads used by the most recent force call. 1 when OpenMP is off, ``OMP_NUM_THREADS`` is unset, or the call had fewer atoms than kTeamFrom asks of that many threads.
 
 .. index:: pair: function; isSharedInstanceThreadSafe
 .. _doxid-class_e_a_m_1abcf5da2c9e16e8367fb1a6ac99495030:

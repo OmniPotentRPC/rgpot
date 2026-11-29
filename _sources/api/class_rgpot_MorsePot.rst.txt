@@ -21,6 +21,11 @@ D_e`, shifted so that :math:`V(r_\mathrm{cut}) = 0`. :ref:`More...<details-class
 	
 	class MorsePot: public rgpot::Potential< MorsePot > {
 	public:
+		// fields
+	
+		static std::size_t :ref:`kTeamMinAtoms<doxid-classrgpot_1_1_morse_pot_1ac3b46ff5a6271e98588f1768a904f09e>` = 24;
+		static :ref:`TeamFrom<doxid-structrgpot_1_1_team_from>` :ref:`kTeamFrom<doxid-classrgpot_1_1_morse_pot_1a327758ddd7f135ec179cb3a7c6b261ee>` {:ref:`kNoTeam<doxid-namespacergpot_1af4b27bfed16a2e34d5bd8e5d37b52255>`, 2048, :ref:`kTeamMinAtoms<doxid-classrgpot_1_1_morse_pot_1ac3b46ff5a6271e98588f1768a904f09e>`};
+
 		// construction
 	
 		:target:`MorsePot<doxid-classrgpot_1_1_morse_pot_1a8201d329380897297a5093baf3c19755>`();
@@ -34,11 +39,12 @@ D_e`, shifted so that :math:`V(r_\mathrm{cut}) = 0`. :ref:`More...<details-class
 		virtual uint64_t :ref:`paramsKey<doxid-classrgpot_1_1_morse_pot_1a3efdba266543f10b6b5c18ad0384e4ce>`() const;
 		:ref:`Locality<doxid-structrgpot_1_1_locality>` :ref:`locality<doxid-classrgpot_1_1_morse_pot_1af6f3b94c5f973065c9db72c4fa07556c>`() const;
 		void :ref:`forceImpl<doxid-classrgpot_1_1_morse_pot_1ad87ad7cbb6c64258f8471c594424e6c9>`(const :ref:`ForceInput<doxid-structrgpot_1_1_force_input>`& in, :ref:`ForceOut<doxid-structrgpot_1_1_force_out>`* out) const;
-		void :ref:`hessianVectorImpl<doxid-classrgpot_1_1_morse_pot_1af981e8faa7042fa48ee1749e406846f2>`(const :ref:`ForceInput<doxid-structrgpot_1_1_force_input>`& in, const double* v, double* hv) const;
+		virtual void :ref:`hessianVectorImpl<doxid-classrgpot_1_1_morse_pot_1aaa13fffd7dc798d5b1b6e7a73e04f373>`(const :ref:`ForceInput<doxid-structrgpot_1_1_force_input>`& in, const double* v, double* hv) const;
+		virtual void :ref:`hessianImpl<doxid-classrgpot_1_1_morse_pot_1aefa841db009b1925ff3cdbdfbe1f090e>`(const :ref:`ForceInput<doxid-structrgpot_1_1_force_input>`& in, double* h) const;
 		void :ref:`forcePerAtom<doxid-classrgpot_1_1_morse_pot_1af8ca1e0d9cdca3d5cd972a8b7a320cf7>`(const :ref:`ForceInput<doxid-structrgpot_1_1_force_input>`& in, :ref:`ForceOut<doxid-structrgpot_1_1_force_out>`* out, const :ref:`PerAtomOut<doxid-structrgpot_1_1_per_atom_out>`& atoms) const;
 		void :ref:`densityStage<doxid-classrgpot_1_1_morse_pot_1aee9b4199cf130282eb0c1b85d50ae806>`(const :ref:`HalfList<doxid-structrgpot_1_1_half_list>`&, double*) const;
 		void :ref:`forceStage<doxid-classrgpot_1_1_morse_pot_1abdb8177972679cc6874debb31aec404a>`(const :ref:`HalfList<doxid-structrgpot_1_1_half_list>`& list, const double* densities, double* forces, :ref:`StageTally<doxid-structrgpot_1_1_stage_tally>`* tally) const;
-		void :target:`setNeighbourMode<doxid-classrgpot_1_1_morse_pot_1ab11cd0ea227fa7d529c78837923357b3>`(nlist::Mode mode);
+		void :target:`setNeighbourMode<doxid-classrgpot_1_1_morse_pot_1ab11cd0ea227fa7d529c78837923357b3>`(:ref:`nlist::Mode<doxid-namespacergpot_1_1nlist_1abbe419a29b7b27849823ce4768ab8c08>` mode);
 		bool :ref:`listReused<doxid-classrgpot_1_1_morse_pot_1a34de0c682ea8a887ce72a57c1f200840>`() const;
 		std::size_t :ref:`retainedPairs<doxid-classrgpot_1_1_morse_pot_1a540d840616cf2c1b2fd2b6f72e734766>`() const;
 		static double :ref:`neighbourSkin<doxid-classrgpot_1_1_morse_pot_1a66ffe1a151210a302bd9c4aed1d880f5>`(double cutoff);
@@ -55,9 +61,32 @@ Pairwise interactions within the cutoff radius. The minimum image comes from the
 
 With ``:ref:`MorseConfig::switch_width <doxid-structrgpot_1_1_morse_config_1a7fe1ac125cf3568298a35231de30561c>``` set, each pair term is the unshifted Morse energy times the C^2 quintic switch of :ref:`PairSwitch.hpp <doxid-_pair_switch_8hpp_source>`; otherwise the energy is shifted to zero at the cutoff and the force jumps there. The pair term is ``simd::exp_fixed``, so a per-pair accumulation and this row return the same bits. Cauchy stress is the derivative of that energy.
 
-.. warning::
+.. note::
 
-	The box is assumed to be orthogonal.
+	Orthogonal and sheared cells are supported: a diagonal box wraps each axis with a positive diagonal entry (``box[0]``, ``box[4]``, ``box[8]``) via ``nlist::Image::Round`` and leaves non-positive axes free, while any non-zero off-diagonal entry switches ``:ref:`nlist::Neighbours <doxid-classrgpot_1_1nlist_1_1_neighbours>``` to ``:ref:`nlist::MinimumImage <doxid-classrgpot_1_1nlist_1_1_minimum_image>``` across the full 3x3 cell (which must be finite and non-singular). Each distinct atom pair contributes at most one minimum image, and cell binning divides Cartesian coordinates by the diagonal lengths.
+
+Fields
+------
+
+.. index:: pair: variable; kTeamMinAtoms
+.. _doxid-classrgpot_1_1_morse_pot_1ac3b46ff5a6271e98588f1768a904f09e:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	static std::size_t kTeamMinAtoms = 24
+
+:ref:`Atoms <doxid-class_atoms>` from which a call adds its terms atom by atom in index order, on any thread count: the least in kTeamFrom.
+
+.. index:: pair: variable; kTeamFrom
+.. _doxid-classrgpot_1_1_morse_pot_1a327758ddd7f135ec179cb3a7c6b261ee:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	static :ref:`TeamFrom<doxid-structrgpot_1_1_team_from>` kTeamFrom {:ref:`kNoTeam<doxid-namespacergpot_1af4b27bfed16a2e34d5bd8e5d37b52255>`, 2048, :ref:`kTeamMinAtoms<doxid-classrgpot_1_1_morse_pot_1ac3b46ff5a6271e98588f1768a904f09e>`}
+
+:ref:`Atoms <doxid-class_atoms>` from which a team of two threads opens, of three, and of four or more: the smallest clusters from which each took at most nine tenths of the one-thread time in thread_count_bench. A team evaluates each pair twice, and no team of two did.
 
 Methods
 -------
@@ -140,18 +169,32 @@ Computes the forces and energy for a given configuration.
 Void.
 
 .. index:: pair: function; hessianVectorImpl
-.. _doxid-classrgpot_1_1_morse_pot_1af981e8faa7042fa48ee1749e406846f2:
+.. _doxid-classrgpot_1_1_morse_pot_1aaa13fffd7dc798d5b1b6e7a73e04f373:
 
 .. ref-code-block:: cpp
 	:class: doxyrest-title-code-block
 
-	void hessianVectorImpl(const :ref:`ForceInput<doxid-structrgpot_1_1_force_input>`& in, const double* v, double* hv) const
+	virtual void hessianVectorImpl(const :ref:`ForceInput<doxid-structrgpot_1_1_force_input>`& in, const double* v, double* hv) const
 
 Analytic Hessian-vector product :math:`H v`.
 
 The pairs, minimum image, shift or switch of ``forceImpl``, each pair adding :math:`K (v_i - v_j)` to atom ``i`` and its negative to ``j``, with :math:`K = \phi'' \hat d \hat d^T + (\phi' / r)(I - \hat d \hat d^T)`. *v* and *hv* hold ``3*in``.nAtoms doubles. ``:ref:`HessianVectorCache <doxid-classrgpot_1_1_hessian_vector_cache>``` (``HessianVector.hpp``) uses it in place of finite differences.
 
 With :math:`e = \exp(-a(r - r_e))` the bare pair term has :math:`\phi' = 2 D_e a e (1 - e)` and :math:`\phi'' = 2 D_e a^2 e (2e - 1)`. The shift is a constant and drops out. The switch multiplies the bare term by :math:`S`, so :math:`\phi' = V' S + V S'` and :math:`\phi'' = V'' S + 2 V' S' + V S''`.
+
+.. index:: pair: function; hessianImpl
+.. _doxid-classrgpot_1_1_morse_pot_1aefa841db009b1925ff3cdbdfbe1f090e:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	virtual void hessianImpl(const :ref:`ForceInput<doxid-structrgpot_1_1_force_input>`& in, double* h) const
+
+Dense analytic Hessian.
+
+The pairs and pair derivatives of ``hessianVectorImpl``, each pair adding its block :math:`K` (``PairHessian.hpp``) to the diagonal blocks of its atoms and :math:`-K` to the two off-diagonal ones. *h* holds :math:`(3N)^2` doubles, row-major, and is written symmetric to the last bit. Like the product, it skips two atoms on one point, where Morse has no direction.
+
+The blocks are ``:ref:`pair_hessian::radial <doxid-_pair_hessian_8hpp_1a3e73a0c62254a1d61a58511e41fe729f>``` of the :math:`\phi'` and :math:`\phi''` that ``hessianVectorImpl`` contracts with the direction.
 
 .. index:: pair: function; forcePerAtom
 .. _doxid-classrgpot_1_1_morse_pot_1af8ca1e0d9cdca3d5cd972a8b7a320cf7:

@@ -1,0 +1,68 @@
+.. index:: pair: struct; rgpot::nlist::detail::BuiltGrid
+.. _doxid-structrgpot_1_1nlist_1_1detail_1_1_built_grid:
+
+struct rgpot::nlist::detail::BuiltGrid
+======================================
+
+.. toctree::
+	:hidden:
+
+Overview
+~~~~~~~~
+
+A row grid built for one geometry, or the reason there is none. :ref:`More...<details-structrgpot_1_1nlist_1_1detail_1_1_built_grid>`
+
+
+.. ref-code-block:: cpp
+	:class: doxyrest-overview-code-block
+
+	#include <LinkcellClient.hpp>
+	
+	struct BuiltGrid {
+		// fields
+	
+		const lc_row_ops* :target:`ops<doxid-structrgpot_1_1nlist_1_1detail_1_1_built_grid_1a3ad9bc2c796ca71e96e3d699ff766c41>` = nullptr;
+		lc_row_grid* :ref:`handle<doxid-structrgpot_1_1nlist_1_1detail_1_1_built_grid_1a2dc873f864237d852a4085f8684accb7>` = nullptr;
+		bool :ref:`cannot_bin<doxid-structrgpot_1_1nlist_1_1detail_1_1_built_grid_1a7e3bd4266a946fb6aff7a94bb4532b6f>` = false;
+		bool :ref:`flipped<doxid-structrgpot_1_1nlist_1_1detail_1_1_built_grid_1a2128fa116517f1035919575ad9fee4e9>`[3] {};
+	};
+.. _details-structrgpot_1_1nlist_1_1detail_1_1_built_grid:
+
+Detailed Documentation
+~~~~~~~~~~~~~~~~~~~~~~
+
+A row grid built for one geometry, or the reason there is none.
+
+Fields
+------
+
+.. index:: pair: variable; handle
+.. _doxid-structrgpot_1_1nlist_1_1detail_1_1_built_grid_1a2dc873f864237d852a4085f8684accb7:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	lc_row_grid* handle = nullptr
+
+The grid, which the caller frees with ``ops->free``. Null when ``cannot_bin`` is set.
+
+.. index:: pair: variable; cannot_bin
+.. _doxid-structrgpot_1_1nlist_1_1detail_1_1_built_grid_1a7e3bd4266a946fb6aff7a94bb4532b6f:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	bool cannot_bin = false
+
+linkcell cannot bin this geometry, which is valid: a periodic cell far longer than its shortest width, or atoms too far apart for a bin index. Every pair is then a candidate.
+
+.. index:: pair: variable; flipped
+.. _doxid-structrgpot_1_1nlist_1_1detail_1_1_built_grid_1a2128fa116517f1035919575ad9fee4e9:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	bool flipped[3] {}
+
+Lattice vectors handed over by their length where the cell gave the negative. A shift the grid reports along such a vector has the opposite sign in the cell as given.
+

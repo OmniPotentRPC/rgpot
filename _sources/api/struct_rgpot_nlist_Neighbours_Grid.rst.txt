@@ -1,0 +1,32 @@
+.. index:: pair: struct; rgpot::nlist::Neighbours::Grid
+.. _doxid-structrgpot_1_1nlist_1_1_neighbours_1_1_grid:
+
+struct rgpot::nlist::Neighbours::Grid
+=====================================
+
+.. toctree::
+	:hidden:
+
+The grid of one search and the library it came from. The handle is released when the last list that reads it goes.
+
+
+.. ref-code-block:: cpp
+	:class: doxyrest-overview-code-block
+
+	
+	struct Grid {
+		// fields
+	
+		const lc_row_ops* :target:`ops<doxid-structrgpot_1_1nlist_1_1_neighbours_1_1_grid_1afc7bd821dde01ea4821adfa4b9550f30>` = nullptr;
+		lc_row_grid* :target:`handle<doxid-structrgpot_1_1nlist_1_1_neighbours_1_1_grid_1a87d4ac6edf83ec8121df629bc1ec9d1c>` = nullptr;
+
+		// construction
+	
+		:target:`Grid<doxid-structrgpot_1_1nlist_1_1_neighbours_1_1_grid_1a2880fa299e5d22f1a931e459693d5ef2>`();
+		:target:`Grid<doxid-structrgpot_1_1nlist_1_1_neighbours_1_1_grid_1abd2f592061ef1b3365134e3231cb211b>`(const Grid&);
+		:target:`~Grid<doxid-structrgpot_1_1nlist_1_1_neighbours_1_1_grid_1aae311dcd06ba60f1c4b4cddb7c6f4408>`();
+
+		// methods
+	
+		Grid& :target:`operator=<doxid-structrgpot_1_1nlist_1_1_neighbours_1_1_grid_1a82e117e92a7ed7cf82aba5faf0cfdf0d>`(const Grid&);
+	};

@@ -1,5 +1,5 @@
 .. index:: pair: namespace; rgpot
-.. _doxid-namespacergpot_1_1_0d252367202301044274003202046112243001247045275064:
+.. _doxid-namespacergpot_1_1_0d117006220354111135317006001266146351236321010327:
 
 namespace rgpot
 ===============
@@ -7,5 +7,19 @@ namespace rgpot
 .. toctree::
 	:hidden:
 
+	enum_rgpot_WaitKind.rst
 
 
+
+
+.. ref-code-block:: cpp
+	:class: doxyrest-overview-code-block
+
+	
+	namespace rgpot {
+
+	// enums
+
+	enum :ref:`WaitKind<doxid-namespacergpot_1_1_0d117006220354111135317006001266146351236321010327_1a8b6442174391a7c567dd2427b01f4f7d>`;
+
+	} // namespace rgpot

@@ -32,16 +32,16 @@
       :used_name: crate
 
 
+   .. rust:use:: std::os::raw::c_char
+      :used_name: c_char
+
+
    .. rust:use:: std::os::raw::c_void
       :used_name: c_void
 
 
-   .. rust:use:: std::sync::atomic::AtomicU64
-      :used_name: AtomicU64
-
-
-   .. rust:use:: std::sync::atomic::Ordering
-      :used_name: Ordering
+   .. rust:use:: std::sync::Arc
+      :used_name: Arc
 
 
    .. rust:use:: std::sync::Mutex
@@ -52,12 +52,48 @@
       :used_name: DLManagedTensorVersioned
 
 
+   .. rust:use:: rgpot_core::fused::FusedCache
+      :used_name: FusedCache
+
+
+   .. rust:use:: rgpot_core::fused::FusedError
+      :used_name: FusedError
+
+
+   .. rust:use:: rgpot_core::fused::FusedSettings
+      :used_name: FusedSettings
+
+
+   .. rust:use:: rgpot_core::fused::FusedValue
+      :used_name: FusedValue
+
+
+   .. rust:use:: rgpot_core::fused::lock
+      :used_name: lock
+
+
+   .. rust:use:: rgpot_core::fused::rgpot_fused_error_kind_t
+      :used_name: rgpot_fused_error_kind_t
+
+
+   .. rust:use:: rgpot_core::hessian::HessianState
+      :used_name: HessianState
+
+
    .. rust:use:: rgpot_core::hvp::HvpState
       :used_name: HvpState
 
 
+   .. rust:use:: rgpot_core::jet::JetState
+      :used_name: JetState
+
+
    .. rust:use:: rgpot_core::potential::PotentialCallback
       :used_name: PotentialCallback
+
+
+   .. rust:use:: rgpot_core::status::last_error_message
+      :used_name: last_error_message
 
 
    .. rust:use:: rgpot_core::status::rgpot_status_t
@@ -188,6 +224,18 @@
       ``eindir_core_abi_compatible``, so a layout from a different eindir-core
       revision is refused instead of read as the wrong struct.
 
+   .. rust:function:: rgpot_core::eindir::rgpot_fused_settings_default
+      :index: 0
+      :vis: pub
+      :layout: [{"type":"keyword","value":"unsafe"},{"type":"space"},{"type":"keyword","value":"extern"},{"type":"space"},{"type":"literal","value":"C"},{"type":"space"},{"type":"keyword","value":"fn"},{"type":"space"},{"type":"name","value":"rgpot_fused_settings_default"},{"type":"punctuation","value":"("},{"type":"name","value":"out"},{"type":"punctuation","value":": "},{"type":"operator","value":"*"},{"type":"keyword","value":"mut"},{"type":"space"},{"type":"link","value":"rgpot_fused_settings_t","target":"rgpot_fused_settings_t"},{"type":"punctuation","value":")"}]
+
+      Fill ``out`` with the default settings and the size of this library's
+      struct.
+      
+      **Safety**
+      
+      ``out`` must be NULL or writable. NULL is ignored.
+
    .. rust:function:: rgpot_core::eindir::rgpot_potential_eval_counts
       :index: 0
       :vis: pub
@@ -218,6 +266,25 @@
       ``rgpot_potential_new_eindir`` that has not been freed yet. The pointer is
       invalid after the call.
 
+   .. rust:function:: rgpot_core::eindir::rgpot_potential_fused_error_kind
+      :index: 0
+      :vis: pub
+      :layout: [{"type":"keyword","value":"unsafe"},{"type":"space"},{"type":"keyword","value":"extern"},{"type":"space"},{"type":"literal","value":"C"},{"type":"space"},{"type":"keyword","value":"fn"},{"type":"space"},{"type":"name","value":"rgpot_potential_fused_error_kind"},{"type":"punctuation","value":"("},{"type":"name","value":"pot"},{"type":"punctuation","value":": "},{"type":"operator","value":"*"},{"type":"keyword","value":"const"},{"type":"space"},{"type":"link","value":"rgpot_potential_t","target":"rgpot_potential_t"},{"type":"punctuation","value":")"},{"type":"space"},{"type":"returns"},{"type":"space"},{"type":"link","value":"rgpot_fused_error_kind_t","target":"rgpot_fused_error_kind_t"}]
+
+      The kind of failure stored for the last geometry ``pot`` evaluated through
+      its fused cache: ``RGPOT_FUSED_SCC_NOT_CONVERGED`` for an SCC that did not
+      converge, ``RGPOT_FUSED_ENGINE_FAILED`` or ``RGPOT_FUSED_INVALID_RESULT`` for
+      another failure, and ``RGPOT_FUSED_OK`` for a success, an empty cache or a
+      NULL ``pot``.
+      
+      Both the energy and the gradient request that find the failure return the
+      same status, and ``rgpot_last_error`` carries the message of the first
+      failure. Query the kind after either to tell the failures apart.
+      
+      **Safety**
+      
+      ``pot`` must be NULL or a live handle.
+
    .. rust:function:: rgpot_core::eindir::rgpot_potential_new_eindir
       :index: 0
       :vis: pub
@@ -235,7 +302,7 @@
         (may be NULL; defaults to [-50, 50] per dimension).
       
       The caller must eventually pass the returned pointer to
-      ``rgpot_potential_free``.
+      [``rgpot_potential_free``](crate::c_api::potential::rgpot_potential_free).
       
       **Safety**
       
@@ -254,6 +321,25 @@
       **Safety**
       
       ``pot`` must be NULL or a live pointer from ``rgpot_potential_new_eindir``.
+
+   .. rust:function:: rgpot_core::eindir::rgpot_potential_set_fused_settings
+      :index: 0
+      :vis: pub
+      :layout: [{"type":"keyword","value":"unsafe"},{"type":"space"},{"type":"keyword","value":"extern"},{"type":"space"},{"type":"literal","value":"C"},{"type":"space"},{"type":"keyword","value":"fn"},{"type":"space"},{"type":"name","value":"rgpot_potential_set_fused_settings"},{"type":"punctuation","value":"("},{"type":"name","value":"pot"},{"type":"punctuation","value":": "},{"type":"operator","value":"*"},{"type":"keyword","value":"const"},{"type":"space"},{"type":"link","value":"rgpot_potential_t","target":"rgpot_potential_t"},{"type":"punctuation","value":", "},{"type":"name","value":"settings"},{"type":"punctuation","value":": "},{"type":"operator","value":"*"},{"type":"keyword","value":"const"},{"type":"space"},{"type":"link","value":"rgpot_fused_settings_t","target":"rgpot_fused_settings_t"},{"type":"punctuation","value":")"},{"type":"space"},{"type":"returns"},{"type":"space"},{"type":"link","value":"rgpot_status_t","target":"rgpot_status_t"}]
+
+      Install the engine settings that key the fused cache of ``pot``.
+      
+      The stored outcome stays, and a request made under other settings has
+      another key, so it runs the engine even at the stored positions. A request
+      under the same settings returns the stored outcome, a failure included.
+      
+      Returns ``RGPOT_INVALID_PARAMETER`` for a NULL argument, a ``struct_size``
+      smaller than this library's struct, or a string that is not UTF-8.
+      
+      **Safety**
+      
+      ``pot`` must be NULL or a live handle, ``settings`` NULL or readable, and its
+      strings NULL or NUL-terminated.
 
    .. rust:function:: rgpot_core::eindir::rgpot_potential_set_peer_capabilities
       :index: 0
@@ -290,9 +376,10 @@
 
       Evaluations a potential handle has answered, split by origin.
       
-      ``computed`` counts callback invocations; ``served`` counts gradients
-      answered from the fused energy-and-gradient result without invoking the
-      callback. A caller that charges evaluations chooses which field to bill.
+      ``computed`` counts callback invocations made through the fused cache;
+      ``served`` counts requests, energy or gradient, success or failure, answered
+      from the stored outcome without invoking the callback. A caller that
+      charges evaluations chooses which field to bill.
 
       .. rust:variable:: rgpot_core::eindir::rgpot_eval_counts_t::computed
          :index: 2
@@ -300,6 +387,7 @@
          :toc: computed
          :layout: [{"type":"name","value":"computed"},{"type":"punctuation","value":": "},{"type":"link","value":"u64","target":"u64"}]
 
+         Number of callback evaluations.
 
       .. rust:variable:: rgpot_core::eindir::rgpot_eval_counts_t::served
          :index: 2
@@ -307,6 +395,7 @@
          :toc: served
          :layout: [{"type":"name","value":"served"},{"type":"punctuation","value":": "},{"type":"link","value":"u64","target":"u64"}]
 
+         Number of results served from the fused cache.
 
    .. rust:struct:: rgpot_core::eindir::rgpot_fused_cache_t
       :index: 1
@@ -324,6 +413,174 @@
          :vis: pub
          :layout: [{"type":"keyword","value":"impl"},{"type":"space"},{"type":"link","value":"rgpot_fused_cache_t","target":"rgpot_fused_cache_t"}]
          :toc: impl rgpot_fused_cache_t
+
+
+   .. rust:struct:: rgpot_core::eindir::rgpot_fused_settings_t
+      :index: 1
+      :vis: pub
+      :toc: struct rgpot_fused_settings_t
+      :layout: [{"type":"keyword","value":"struct"},{"type":"space"},{"type":"name","value":"rgpot_fused_settings_t"}]
+
+      Engine settings that change the answer of a fused evaluation, for the C
+      ABI.
+      
+      Fill it with ``rgpot_fused_settings_default``, set the fields that
+      differ, and install it with ``rgpot_potential_set_fused_settings``. Two
+      requests at the same positions share an outcome only when these fields,
+      the species and the cell are equal, so changing one is how a failed
+      geometry is evaluated again. ``struct_size`` is the size of the caller's
+      struct; a library that grows the struct reads only the fields the caller's
+      size covers.
+
+      .. rust:variable:: rgpot_core::eindir::rgpot_fused_settings_t::struct_size
+         :index: 2
+         :vis: pub
+         :toc: struct_size
+         :layout: [{"type":"name","value":"struct_size"},{"type":"punctuation","value":": "},{"type":"link","value":"usize","target":"usize"}]
+
+         ``sizeof`` of the struct the caller compiled against.
+
+      .. rust:variable:: rgpot_core::eindir::rgpot_fused_settings_t::periodic
+         :index: 2
+         :vis: pub
+         :toc: periodic
+         :layout: [{"type":"name","value":"periodic"},{"type":"punctuation","value":": "},{"type":"link","value":"u32","target":"u32"}]
+
+         Bit ``i`` is set when the cell is periodic along vector ``i``.
+
+      .. rust:variable:: rgpot_core::eindir::rgpot_fused_settings_t::spin
+         :index: 2
+         :vis: pub
+         :toc: spin
+         :layout: [{"type":"name","value":"spin"},{"type":"punctuation","value":": "},{"type":"link","value":"i32","target":"i32"}]
+
+         Number of unpaired electrons.
+
+      .. rust:variable:: rgpot_core::eindir::rgpot_fused_settings_t::scc_max_iterations
+         :index: 2
+         :vis: pub
+         :toc: scc_max_iterations
+         :layout: [{"type":"name","value":"scc_max_iterations"},{"type":"punctuation","value":": "},{"type":"link","value":"u32","target":"u32"}]
+
+         SCC iteration budget.
+
+      .. rust:variable:: rgpot_core::eindir::rgpot_fused_settings_t::charge
+         :index: 2
+         :vis: pub
+         :toc: charge
+         :layout: [{"type":"name","value":"charge"},{"type":"punctuation","value":": "},{"type":"link","value":"f64","target":"f64"}]
+
+         Total charge, in elementary charges.
+
+      .. rust:variable:: rgpot_core::eindir::rgpot_fused_settings_t::accuracy
+         :index: 2
+         :vis: pub
+         :toc: accuracy
+         :layout: [{"type":"name","value":"accuracy"},{"type":"punctuation","value":": "},{"type":"link","value":"f64","target":"f64"}]
+
+         Numerical accuracy level of the engine.
+
+      .. rust:variable:: rgpot_core::eindir::rgpot_fused_settings_t::electronic_temperature
+         :index: 2
+         :vis: pub
+         :toc: electronic_temperature
+         :layout: [{"type":"name","value":"electronic_temperature"},{"type":"punctuation","value":": "},{"type":"link","value":"f64","target":"f64"}]
+
+         Electronic temperature, in kelvin.
+
+      .. rust:variable:: rgpot_core::eindir::rgpot_fused_settings_t::scc_mixer
+         :index: 2
+         :vis: pub
+         :toc: scc_mixer
+         :layout: [{"type":"name","value":"scc_mixer"},{"type":"punctuation","value":": "},{"type":"operator","value":"*"},{"type":"keyword","value":"const"},{"type":"space"},{"type":"link","value":"c_char","target":"c_char"}]
+
+         NUL-terminated name of the SCC mixer, or NULL.
+
+      .. rust:variable:: rgpot_core::eindir::rgpot_fused_settings_t::engine_build
+         :index: 2
+         :vis: pub
+         :toc: engine_build
+         :layout: [{"type":"name","value":"engine_build"},{"type":"punctuation","value":": "},{"type":"operator","value":"*"},{"type":"keyword","value":"const"},{"type":"space"},{"type":"link","value":"c_char","target":"c_char"}]
+
+         NUL-terminated build or version string of the engine, or NULL.
+
+      .. rubric:: Implementations
+
+
+      .. rust:impl:: rgpot_core::eindir::rgpot_fused_settings_t
+         :index: -1
+         :vis: pub
+         :layout: [{"type":"keyword","value":"impl"},{"type":"space"},{"type":"link","value":"rgpot_fused_settings_t","target":"rgpot_fused_settings_t"}]
+         :toc: impl rgpot_fused_settings_t
+
+
+         .. rubric:: Functions
+
+
+         .. rust:function:: rgpot_core::eindir::rgpot_fused_settings_t::with_accuracy
+            :index: -1
+            :vis: pub
+            :layout: [{"type":"keyword","value":"fn"},{"type":"space"},{"type":"name","value":"with_accuracy"},{"type":"punctuation","value":"("},{"type":"keyword","value":"mut"},{"type":"space"},{"type":"keyword","value":"self"},{"type":"punctuation","value":", "},{"type":"name","value":"accuracy"},{"type":"punctuation","value":": "},{"type":"link","value":"f64","target":"f64"},{"type":"punctuation","value":")"},{"type":"space"},{"type":"returns"},{"type":"space"},{"type":"link","value":"Self","target":"Self"}]
+
+            Sets the numerical accuracy level of the engine.
+
+         .. rust:function:: rgpot_core::eindir::rgpot_fused_settings_t::with_charge
+            :index: -1
+            :vis: pub
+            :layout: [{"type":"keyword","value":"fn"},{"type":"space"},{"type":"name","value":"with_charge"},{"type":"punctuation","value":"("},{"type":"keyword","value":"mut"},{"type":"space"},{"type":"keyword","value":"self"},{"type":"punctuation","value":", "},{"type":"name","value":"charge"},{"type":"punctuation","value":": "},{"type":"link","value":"f64","target":"f64"},{"type":"punctuation","value":")"},{"type":"space"},{"type":"returns"},{"type":"space"},{"type":"link","value":"Self","target":"Self"}]
+
+            Sets the total charge, in elementary charges.
+
+         .. rust:function:: rgpot_core::eindir::rgpot_fused_settings_t::with_electronic_temperature
+            :index: -1
+            :vis: pub
+            :layout: [{"type":"keyword","value":"fn"},{"type":"space"},{"type":"name","value":"with_electronic_temperature"},{"type":"punctuation","value":"("},{"type":"keyword","value":"mut"},{"type":"space"},{"type":"keyword","value":"self"},{"type":"punctuation","value":", "},{"type":"name","value":"kelvin"},{"type":"punctuation","value":": "},{"type":"link","value":"f64","target":"f64"},{"type":"punctuation","value":")"},{"type":"space"},{"type":"returns"},{"type":"space"},{"type":"link","value":"Self","target":"Self"}]
+
+            Sets the electronic temperature, in kelvin.
+
+         .. rust:function:: rgpot_core::eindir::rgpot_fused_settings_t::with_engine_build
+            :index: -1
+            :vis: pub
+            :layout: [{"type":"keyword","value":"fn"},{"type":"space"},{"type":"name","value":"with_engine_build"},{"type":"punctuation","value":"("},{"type":"keyword","value":"mut"},{"type":"space"},{"type":"keyword","value":"self"},{"type":"punctuation","value":", "},{"type":"name","value":"build"},{"type":"punctuation","value":": "},{"type":"operator","value":"*"},{"type":"keyword","value":"const"},{"type":"space"},{"type":"link","value":"c_char","target":"c_char"},{"type":"punctuation","value":")"},{"type":"space"},{"type":"returns"},{"type":"space"},{"type":"link","value":"Self","target":"Self"}]
+
+            Sets the build or version string of the engine.
+
+         .. rust:function:: rgpot_core::eindir::rgpot_fused_settings_t::with_periodic
+            :index: -1
+            :vis: pub
+            :layout: [{"type":"keyword","value":"fn"},{"type":"space"},{"type":"name","value":"with_periodic"},{"type":"punctuation","value":"("},{"type":"keyword","value":"mut"},{"type":"space"},{"type":"keyword","value":"self"},{"type":"punctuation","value":", "},{"type":"name","value":"bits"},{"type":"punctuation","value":": "},{"type":"link","value":"u32","target":"u32"},{"type":"punctuation","value":")"},{"type":"space"},{"type":"returns"},{"type":"space"},{"type":"link","value":"Self","target":"Self"}]
+
+            Sets the periodicity.
+
+         .. rust:function:: rgpot_core::eindir::rgpot_fused_settings_t::with_scc_max_iterations
+            :index: -1
+            :vis: pub
+            :layout: [{"type":"keyword","value":"fn"},{"type":"space"},{"type":"name","value":"with_scc_max_iterations"},{"type":"punctuation","value":"("},{"type":"keyword","value":"mut"},{"type":"space"},{"type":"keyword","value":"self"},{"type":"punctuation","value":", "},{"type":"name","value":"iterations"},{"type":"punctuation","value":": "},{"type":"link","value":"u32","target":"u32"},{"type":"punctuation","value":")"},{"type":"space"},{"type":"returns"},{"type":"space"},{"type":"link","value":"Self","target":"Self"}]
+
+            Sets the SCC iteration budget.
+
+         .. rust:function:: rgpot_core::eindir::rgpot_fused_settings_t::with_scc_mixer
+            :index: -1
+            :vis: pub
+            :layout: [{"type":"keyword","value":"fn"},{"type":"space"},{"type":"name","value":"with_scc_mixer"},{"type":"punctuation","value":"("},{"type":"keyword","value":"mut"},{"type":"space"},{"type":"keyword","value":"self"},{"type":"punctuation","value":", "},{"type":"name","value":"mixer"},{"type":"punctuation","value":": "},{"type":"operator","value":"*"},{"type":"keyword","value":"const"},{"type":"space"},{"type":"link","value":"c_char","target":"c_char"},{"type":"punctuation","value":")"},{"type":"space"},{"type":"returns"},{"type":"space"},{"type":"link","value":"Self","target":"Self"}]
+
+            Sets the name of the SCC mixer.
+
+         .. rust:function:: rgpot_core::eindir::rgpot_fused_settings_t::with_spin
+            :index: -1
+            :vis: pub
+            :layout: [{"type":"keyword","value":"fn"},{"type":"space"},{"type":"name","value":"with_spin"},{"type":"punctuation","value":"("},{"type":"keyword","value":"mut"},{"type":"space"},{"type":"keyword","value":"self"},{"type":"punctuation","value":", "},{"type":"name","value":"spin"},{"type":"punctuation","value":": "},{"type":"link","value":"i32","target":"i32"},{"type":"punctuation","value":")"},{"type":"space"},{"type":"returns"},{"type":"space"},{"type":"link","value":"Self","target":"Self"}]
+
+            Sets the number of unpaired electrons.
+
+      .. rubric:: Traits implemented
+
+
+      .. rust:impl:: rgpot_core::eindir::rgpot_fused_settings_t::Default
+         :index: -1
+         :vis: pub
+         :layout: [{"type":"keyword","value":"impl"},{"type":"space"},{"type":"link","value":"Default","target":"Default"},{"type":"space"},{"type":"keyword","value":"for"},{"type":"space"},{"type":"link","value":"rgpot_fused_settings_t","target":"rgpot_fused_settings_t"}]
+         :toc: impl Default for rgpot_fused_settings_t
 
 
    .. rust:struct:: rgpot_core::eindir::rgpot_potential_t
@@ -406,8 +663,85 @@
          :toc: impl rgpot_potential_t
 
 
+      .. rust:impl:: rgpot_core::eindir::rgpot_potential_t
+         :index: -1
+         :vis: pub
+         :layout: [{"type":"keyword","value":"impl"},{"type":"space"},{"type":"link","value":"rgpot_potential_t","target":"rgpot_potential_t"}]
+         :toc: impl rgpot_potential_t
+
+
          .. rubric:: Functions
 
+
+         .. rust:function:: rgpot_core::eindir::rgpot_potential_t::derivative_caps
+            :index: -1
+            :vis: pub
+            :layout: [{"type":"keyword","value":"fn"},{"type":"space"},{"type":"name","value":"derivative_caps"},{"type":"punctuation","value":"("},{"type":"operator","value":"&"},{"type":"keyword","value":"self"},{"type":"punctuation","value":")"},{"type":"space"},{"type":"returns"},{"type":"space"},{"type":"link","value":"rgpot_derivative_caps_t","target":"rgpot_derivative_caps_t"}]
+
+            Which derivative schemes this handle has, from the callbacks
+            registered now.
+
+         .. rust:function:: rgpot_core::eindir::rgpot_potential_t::derivative_counts
+            :index: -1
+            :vis: pub
+            :layout: [{"type":"keyword","value":"fn"},{"type":"space"},{"type":"name","value":"derivative_counts"},{"type":"punctuation","value":"("},{"type":"operator","value":"&"},{"type":"keyword","value":"self"},{"type":"punctuation","value":")"},{"type":"space"},{"type":"returns"},{"type":"space"},{"type":"link","value":"rgpot_derivative_counts_t","target":"rgpot_derivative_counts_t"}]
+
+            Requests answered by each derivative scheme so far.
+            ``Self::reset_hvp_counts`` zeros them.
+
+         .. rust:function:: rgpot_core::eindir::rgpot_potential_t::hessian
+            :index: -1
+            :vis: pub
+            :layout: [{"type":"keyword","value":"unsafe"},{"type":"space"},{"type":"keyword","value":"fn"},{"type":"space"},{"type":"name","value":"hessian"},{"type":"punctuation","value":"("},{"type":"operator","value":"&"},{"type":"keyword","value":"self"},{"type":"punctuation","value":", "},{"type":"name","value":"input"},{"type":"punctuation","value":": "},{"type":"punctuation","value":"&"},{"type":"link","value":"rgpot_force_input_t","target":"rgpot_force_input_t"},{"type":"punctuation","value":", "},{"type":"name","value":"step"},{"type":"punctuation","value":": "},{"type":"link","value":"f64","target":"f64"},{"type":"punctuation","value":", "},{"type":"name","value":"scheme"},{"type":"punctuation","value":": "},{"type":"link","value":"rgpot_hessian_scheme_t","target":"rgpot_hessian_scheme_t"},{"type":"punctuation","value":", "},{"type":"name","value":"hessian_out"},{"type":"punctuation","value":": "},{"type":"punctuation","value":"&"},{"type":"keyword","value":"mut"},{"type":"space"},{"type":"punctuation","value":"["},{"type":"link","value":"f64","target":"f64"},{"type":"punctuation","value":"]"},{"type":"punctuation","value":")"},{"type":"space"},{"type":"returns"},{"type":"space"},{"type":"link","value":"Result","target":"Result"},{"type":"punctuation","value":"<"},{"type":"link","value":"rgpot_hessian_scheme_t","target":"rgpot_hessian_scheme_t"},{"type":"punctuation","value":", "},{"type":"link","value":"HvpError","target":"HvpError"},{"type":"punctuation","value":">"}]
+
+            Write the dense Hessian at the geometry of ``input`` to ``hessian_out``
+            and return the scheme that computed it: ``EXACT`` resolves to
+            ``ANALYTIC`` or ``AD``, and any other scheme to itself.
+            
+            ``hessian_out`` holds ``(3 * n_atoms)^2`` doubles. ``step`` is the central
+            displacement, and 0 selects
+            [``RGPOT_HVP_DEFAULT_STEP``](crate::hvp::RGPOT_HVP_DEFAULT_STEP). A
+            refused scheme, or a ``hessian_out`` that overlaps a tensor of
+            ``input``, makes no call. A non-finite entry fails every scheme. On a
+            failure the content of ``hessian_out`` is unspecified.
+            
+            **Safety**
+            
+            The tensors of ``input`` must be valid for the call, and the handle's
+            callbacks safe to call with its ``user_data``.
+
+         .. rust:function:: rgpot_core::eindir::rgpot_potential_t::set_ad_hessian_callback
+            :index: -1
+            :vis: pub
+            :layout: [{"type":"keyword","value":"fn"},{"type":"space"},{"type":"name","value":"set_ad_hessian_callback"},{"type":"punctuation","value":"("},{"type":"operator","value":"&"},{"type":"keyword","value":"self"},{"type":"punctuation","value":", "},{"type":"name","value":"callback"},{"type":"punctuation","value":": "},{"type":"link","value":"Option","target":"Option"},{"type":"punctuation","value":"<"},{"type":"link","value":"HessianCallback","target":"HessianCallback"},{"type":"punctuation","value":">"},{"type":"punctuation","value":")"}]
+
+            Register ``callback`` as the dual-number Hessian of this handle, or
+            clear it with ``None``.
+
+         .. rust:function:: rgpot_core::eindir::rgpot_potential_t::set_hessian_callback
+            :index: -1
+            :vis: pub
+            :layout: [{"type":"keyword","value":"fn"},{"type":"space"},{"type":"name","value":"set_hessian_callback"},{"type":"punctuation","value":"("},{"type":"operator","value":"&"},{"type":"keyword","value":"self"},{"type":"punctuation","value":", "},{"type":"name","value":"callback"},{"type":"punctuation","value":": "},{"type":"link","value":"Option","target":"Option"},{"type":"punctuation","value":"<"},{"type":"link","value":"HessianCallback","target":"HessianCallback"},{"type":"punctuation","value":">"},{"type":"punctuation","value":")"}]
+
+            Register ``callback`` as the analytic Hessian of this handle, or clear
+            it with ``None``. It is called with the handle's ``user_data``.
+
+      .. rust:impl:: rgpot_core::eindir::rgpot_potential_t
+         :index: -1
+         :vis: pub
+         :layout: [{"type":"keyword","value":"impl"},{"type":"space"},{"type":"link","value":"rgpot_potential_t","target":"rgpot_potential_t"}]
+         :toc: impl rgpot_potential_t
+
+
+         .. rubric:: Functions
+
+
+         .. rust:function:: rgpot_core::eindir::rgpot_potential_t::has_ad_hessian_vector_callback
+            :index: -1
+            :vis: pub
+            :layout: [{"type":"keyword","value":"fn"},{"type":"space"},{"type":"name","value":"has_ad_hessian_vector_callback"},{"type":"punctuation","value":"("},{"type":"operator","value":"&"},{"type":"keyword","value":"self"},{"type":"punctuation","value":")"},{"type":"space"},{"type":"returns"},{"type":"space"},{"type":"link","value":"bool","target":"bool"}]
+
+            Whether a dual-number Hessian-vector callback is registered.
 
          .. rust:function:: rgpot_core::eindir::rgpot_potential_t::has_hessian_vector_callback
             :index: -1
@@ -423,16 +757,33 @@
 
             Write ``H direction`` to ``hv_out``; see the module documentation.
             
-            ``direction`` and ``hv_out`` hold ``3 * n_atoms`` doubles. ``step`` is the
-            displacement length, and 0 selects ``RGPOT_HVP_DEFAULT_STEP``. A zero
-            direction gives a zero product without any call. ``hv_out`` is only
-            written on success by the finite differences; the analytic callback
-            may leave it partly written when it fails.
+            ``Self::hessian_vector_resolved`` without the scheme that ran, which
+            is still counted.
             
             **Safety**
             
-            As for ``Self::hvp_centre``; a registered analytic callback must also
-            be safe to call with the handle's ``user_data``.
+            As for ``Self::hessian_vector_resolved``.
+
+         .. rust:function:: rgpot_core::eindir::rgpot_potential_t::hessian_vector_resolved
+            :index: -1
+            :vis: pub
+            :layout: [{"type":"keyword","value":"unsafe"},{"type":"space"},{"type":"keyword","value":"fn"},{"type":"space"},{"type":"name","value":"hessian_vector_resolved"},{"type":"punctuation","value":"("},{"type":"operator","value":"&"},{"type":"keyword","value":"self"},{"type":"punctuation","value":", "},{"type":"name","value":"input"},{"type":"punctuation","value":": "},{"type":"punctuation","value":"&"},{"type":"link","value":"rgpot_force_input_t","target":"rgpot_force_input_t"},{"type":"punctuation","value":", "},{"type":"name","value":"direction"},{"type":"punctuation","value":": "},{"type":"punctuation","value":"&"},{"type":"punctuation","value":"["},{"type":"link","value":"f64","target":"f64"},{"type":"punctuation","value":"]"},{"type":"punctuation","value":", "},{"type":"name","value":"step"},{"type":"punctuation","value":": "},{"type":"link","value":"f64","target":"f64"},{"type":"punctuation","value":", "},{"type":"name","value":"scheme"},{"type":"punctuation","value":": "},{"type":"link","value":"rgpot_hvp_scheme_t","target":"rgpot_hvp_scheme_t"},{"type":"punctuation","value":", "},{"type":"name","value":"hv_out"},{"type":"punctuation","value":": "},{"type":"punctuation","value":"&"},{"type":"keyword","value":"mut"},{"type":"space"},{"type":"punctuation","value":"["},{"type":"link","value":"f64","target":"f64"},{"type":"punctuation","value":"]"},{"type":"punctuation","value":")"},{"type":"space"},{"type":"returns"},{"type":"space"},{"type":"link","value":"Result","target":"Result"},{"type":"punctuation","value":"<"},{"type":"link","value":"rgpot_hvp_scheme_t","target":"rgpot_hvp_scheme_t"},{"type":"punctuation","value":", "},{"type":"link","value":"HvpError","target":"HvpError"},{"type":"punctuation","value":">"}]
+
+            Write ``H direction`` to ``hv_out`` and return the scheme that computed
+            it: ``AUTO`` resolves to ``ANALYTIC`` or ``FORWARD``, ``EXACT`` to
+            ``ANALYTIC`` or ``AD``, and any other scheme to itself.
+            
+            ``direction`` and ``hv_out`` hold ``3 * n_atoms`` doubles. ``step`` is the
+            displacement length, and 0 selects ``RGPOT_HVP_DEFAULT_STEP``. A zero
+            direction gives a zero product without any call, counted under the
+            scheme it resolved to. ``hv_out`` is only written on success by the
+            finite differences; a callback may leave it partly written when it
+            fails. A refused scheme makes no call.
+            
+            **Safety**
+            
+            As for ``Self::hvp_centre``; registered callbacks must also be safe
+            to call with the handle's ``user_data``.
 
          .. rust:function:: rgpot_core::eindir::rgpot_potential_t::hvp_centre
             :index: -1
@@ -471,7 +822,18 @@
             :vis: pub
             :layout: [{"type":"keyword","value":"fn"},{"type":"space"},{"type":"name","value":"reset_hvp_counts"},{"type":"punctuation","value":"("},{"type":"operator","value":"&"},{"type":"keyword","value":"self"},{"type":"punctuation","value":")"}]
 
-            Zero the counters. The cached centre stays.
+            Zero the counters, those of ``Self::derivative_counts`` included.
+            The cached centre stays.
+
+         .. rust:function:: rgpot_core::eindir::rgpot_potential_t::set_ad_hessian_vector_callback
+            :index: -1
+            :vis: pub
+            :layout: [{"type":"keyword","value":"fn"},{"type":"space"},{"type":"name","value":"set_ad_hessian_vector_callback"},{"type":"punctuation","value":"("},{"type":"operator","value":"&"},{"type":"keyword","value":"self"},{"type":"punctuation","value":", "},{"type":"name","value":"callback"},{"type":"punctuation","value":": "},{"type":"link","value":"Option","target":"Option"},{"type":"punctuation","value":"<"},{"type":"link","value":"HessianVectorCallback","target":"HessianVectorCallback"},{"type":"punctuation","value":">"},{"type":"punctuation","value":")"}]
+
+            Register ``callback`` as the dual-number Hessian-vector product of
+            this handle, or clear it with ``None``. ``RGPOT_HVP_AD`` calls it, and
+            ``RGPOT_HVP_EXACT`` when there is no analytic callback; ``AUTO`` never
+            does.
 
          .. rust:function:: rgpot_core::eindir::rgpot_potential_t::set_hessian_vector_callback
             :index: -1
@@ -488,6 +850,42 @@
          :layout: [{"type":"keyword","value":"impl"},{"type":"space"},{"type":"link","value":"rgpot_potential_t","target":"rgpot_potential_t"}]
          :toc: impl rgpot_potential_t
 
+
+         .. rubric:: Functions
+
+
+         .. rust:function:: rgpot_core::eindir::rgpot_potential_t::has_taylor_jet
+            :index: -1
+            :vis: pub
+            :layout: [{"type":"keyword","value":"fn"},{"type":"space"},{"type":"name","value":"has_taylor_jet"},{"type":"punctuation","value":"("},{"type":"operator","value":"&"},{"type":"keyword","value":"self"},{"type":"punctuation","value":")"},{"type":"space"},{"type":"returns"},{"type":"space"},{"type":"link","value":"bool","target":"bool"}]
+
+            Whether a Taylor jet callback is registered.
+
+         .. rust:function:: rgpot_core::eindir::rgpot_potential_t::set_taylor_jet
+            :index: -1
+            :vis: pub
+            :layout: [{"type":"keyword","value":"fn"},{"type":"space"},{"type":"name","value":"set_taylor_jet"},{"type":"punctuation","value":"("},{"type":"operator","value":"&"},{"type":"keyword","value":"self"},{"type":"punctuation","value":", "},{"type":"name","value":"jet"},{"type":"punctuation","value":": "},{"type":"link","value":"Option","target":"Option"},{"type":"punctuation","value":"<"},{"type":"link","value":"rgpot_taylor_jet_fn","target":"rgpot_taylor_jet_fn"},{"type":"punctuation","value":">"},{"type":"punctuation","value":")"}]
+
+            Register ``jet`` as the Taylor jet of this handle, or clear it with
+            ``None``. It is called with the handle's ``user_data``.
+
+         .. rust:function:: rgpot_core::eindir::rgpot_potential_t::taylor_jet
+            :index: -1
+            :vis: pub
+            :layout: [{"type":"keyword","value":"unsafe"},{"type":"space"},{"type":"keyword","value":"fn"},{"type":"space"},{"type":"name","value":"taylor_jet"},{"type":"punctuation","value":"("},{"type":"operator","value":"&"},{"type":"keyword","value":"self"},{"type":"punctuation","value":", "},{"type":"name","value":"input"},{"type":"punctuation","value":": "},{"type":"punctuation","value":"&"},{"type":"link","value":"rgpot_force_input_t","target":"rgpot_force_input_t"},{"type":"punctuation","value":", "},{"type":"name","value":"direction"},{"type":"punctuation","value":": "},{"type":"punctuation","value":"&"},{"type":"punctuation","value":"["},{"type":"link","value":"f64","target":"f64"},{"type":"punctuation","value":"]"},{"type":"punctuation","value":", "},{"type":"name","value":"order"},{"type":"punctuation","value":": "},{"type":"link","value":"usize","target":"usize"},{"type":"punctuation","value":")"},{"type":"space"},{"type":"returns"},{"type":"space"},{"type":"link","value":"Result","target":"Result"},{"type":"punctuation","value":"<"},{"type":"link","value":"Vec","target":"Vec"},{"type":"punctuation","value":"<"},{"type":"link","value":"rgpot_interval_t","target":"rgpot_interval_t"},{"type":"punctuation","value":">"},{"type":"punctuation","value":", "},{"type":"link","value":"JetFailure","target":"JetFailure"},{"type":"punctuation","value":">"}]
+
+            The jet of the potential at the geometry of ``input`` along ``direction``
+            through ``order``; see the module documentation.
+            
+            Without a registered callback the answer is ``RGPOT_NO_JET``. A
+            callback's failure is returned with its status and the message it
+            left in ``rgpot_last_error``. A success whose bounds are NaN or
+            reversed is refused as ``RGPOT_INVALID_PARAMETER``.
+            
+            **Safety**
+            
+            The tensors of ``input`` must be valid for the call, and a registered
+            callback safe to call with the handle's ``user_data``.
 
       .. rubric:: Traits implemented
 

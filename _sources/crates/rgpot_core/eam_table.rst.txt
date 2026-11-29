@@ -1,0 +1,443 @@
+=================
+``mod eam_table``
+=================
+
+
+.. rust:module:: rgpot_core::eam_table
+   :index: 0
+   :vis: pub
+
+   Tabulated embedded atom method (EAM) potentials read from DYNAMO tables.
+   
+   This is the evaluation of ``CppCore/rgpot/EAMTable/EAMTablePot.cc`` for a
+   host that links ``rgpot-core`` and nothing else: ``rgpot-core`` never links
+   the C++ kernels, so the table reader, the cubic tables and the pair sums
+   follow that file step by step, and both are checked against the same
+   LAMMPS runs in ``CppCore/tests/data/eam_table``.
+   
+   The three layouts are those of the ``pair_eam`` page of LAMMPS:
+   ``EamTableFormat::Funcfl`` is ``pair_style eam`` (one element),
+   ``EamTableFormat::Setfl`` is ``eam/alloy`` and
+   ``EamTableFormat::FinnisSinclair`` is ``eam/fs``. The energy is
+   
+   .. code-block:: text
+
+      E = sum_i F_a(rho_i) + sum_{i<j} phi_ab(r_ij)
+      rho_i = sum_{j != i} rho_ab(r_ij)
+
+   
+   with ``a`` the element of atom ``i`` and ``b`` that of atom ``j``. Lengths are in
+   Angstrom and energies in eV, the units of the LAMMPS ``metal`` files.
+   Forces are minus the gradient of the energy. An atom picks its element by
+   atomic number, matched against the first field of each element line of the
+   file.
+   
+   The tables go through the steps of ``PairEAM`` in LAMMPS: a funcfl array is
+   resampled by four-point Lagrange interpolation onto one point fewer than
+   the file lists, the pair term of a funcfl file is ``27.2 * 0.529 * Z(r)^2``,
+   each array becomes the seven-coefficient cubic of ``PairEAM::interpolate``,
+   and the embedding energy is extended linearly above ``rhomax``.
+   
+   A pair counts when ``r`` is below the cutoff of the file. A periodic
+   evaluation keeps the nearest image of each partner, so it needs the cutoff
+   under half of every face spacing of the cell, and refuses a smaller cell.
+   The pair search visits every pair, which costs the square of the atom
+   count and suits the cells of a few hundred atoms that a saddle search
+   evaluates.
+   
+   Failures are ``EamTableError``. Through the C ABI,
+   ``rgpot_potential_new_eam_table`` returns NULL with the message in
+   ``rgpot_last_error``, and an evaluation that fails returns a status.
+
+   .. rust:use:: rgpot_core::eam_table
+      :used_name: self
+
+
+   .. rust:use:: rgpot_core
+      :used_name: crate
+
+
+   .. rust:use:: std::ffi::c_void
+      :used_name: c_void
+
+
+   .. rust:use:: std::fmt
+      :used_name: fmt
+
+
+   .. rust:use:: std::fs
+      :used_name: fs
+
+
+   .. rust:use:: std::os::raw::c_int
+      :used_name: c_int
+
+
+   .. rust:use:: std::path::Path
+      :used_name: Path
+
+
+   .. rust:use:: rgpot_core::potential::PotentialImpl
+      :used_name: PotentialImpl
+
+
+   .. rust:use:: rgpot_core::status::rgpot_status_t
+      :used_name: rgpot_status_t
+
+
+   .. rust:use:: rgpot_core::tensor::create_owned_f64_tensor
+      :used_name: create_owned_f64_tensor
+
+
+   .. rubric:: Variables
+
+
+   .. rust:variable:: rgpot_core::eam_table::RGPOT_EAM_TABLE_AUTO
+      :index: 0
+      :vis: pub
+      :toc: const RGPOT_EAM_TABLE_AUTO
+      :layout: [{"type":"keyword","value":"const"},{"type":"space"},{"type":"name","value":"RGPOT_EAM_TABLE_AUTO"},{"type":"punctuation","value":": "},{"type":"link","value":"c_int","target":"c_int"}]
+
+      Format code of the C ABI: choose from the suffix of the file name.
+      ``.eam.alloy`` and ``.setfl`` are setfl, ``.eam.fs`` is Finnis-Sinclair and
+      ``.eam`` is funcfl.
+
+   .. rust:variable:: rgpot_core::eam_table::RGPOT_EAM_TABLE_FINNIS_SINCLAIR
+      :index: 0
+      :vis: pub
+      :toc: const RGPOT_EAM_TABLE_FINNIS_SINCLAIR
+      :layout: [{"type":"keyword","value":"const"},{"type":"space"},{"type":"name","value":"RGPOT_EAM_TABLE_FINNIS_SINCLAIR"},{"type":"punctuation","value":": "},{"type":"link","value":"c_int","target":"c_int"}]
+
+      Format code of the C ABI: Finnis-Sinclair, ``pair_style eam/fs``.
+
+   .. rust:variable:: rgpot_core::eam_table::RGPOT_EAM_TABLE_FUNCFL
+      :index: 0
+      :vis: pub
+      :toc: const RGPOT_EAM_TABLE_FUNCFL
+      :layout: [{"type":"keyword","value":"const"},{"type":"space"},{"type":"name","value":"RGPOT_EAM_TABLE_FUNCFL"},{"type":"punctuation","value":": "},{"type":"link","value":"c_int","target":"c_int"}]
+
+      Format code of the C ABI: funcfl, ``pair_style eam``, one element.
+
+   .. rust:variable:: rgpot_core::eam_table::RGPOT_EAM_TABLE_SETFL
+      :index: 0
+      :vis: pub
+      :toc: const RGPOT_EAM_TABLE_SETFL
+      :layout: [{"type":"keyword","value":"const"},{"type":"space"},{"type":"name","value":"RGPOT_EAM_TABLE_SETFL"},{"type":"punctuation","value":": "},{"type":"link","value":"c_int","target":"c_int"}]
+
+      Format code of the C ABI: setfl, ``pair_style eam/alloy``.
+
+   .. rubric:: Enums
+
+
+   .. rust:enum:: rgpot_core::eam_table::EamTableError
+      :index: 1
+      :vis: pub
+      :layout: [{"type":"keyword","value":"enum"},{"type":"space"},{"type":"name","value":"EamTableError"}]
+
+      Why a table or an evaluation was refused.
+
+      .. rust:struct:: rgpot_core::eam_table::EamTableError::Invalid
+         :index: 2
+         :vis: pub
+         :toc: Invalid
+         :layout: [{"type":"name","value":"Invalid"},{"type":"punctuation","value":"("},{"type":"link","value":"String","target":"String"},{"type":"punctuation","value":")"}]
+
+         An argument is not usable: a NULL or empty path, a format code that
+         is none of the constants, a format that cannot be chosen.
+
+      .. rust:struct:: rgpot_core::eam_table::EamTableError::Open
+         :index: 2
+         :vis: pub
+         :toc: Open
+         :layout: [{"type":"name","value":"Open"}]
+
+         The table file could not be read.
+
+         .. rust:variable:: rgpot_core::eam_table::EamTableError::Open::path
+            :index: -1
+            :vis: pub
+            :toc: path
+            :layout: [{"type":"name","value":"path"},{"type":"punctuation","value":": "},{"type":"link","value":"String","target":"String"}]
+
+            The path that was opened.
+
+         .. rust:variable:: rgpot_core::eam_table::EamTableError::Open::reason
+            :index: -1
+            :vis: pub
+            :toc: reason
+            :layout: [{"type":"name","value":"reason"},{"type":"punctuation","value":": "},{"type":"link","value":"String","target":"String"}]
+
+            The reason the operating system gave.
+
+      .. rust:struct:: rgpot_core::eam_table::EamTableError::Malformed
+         :index: 2
+         :vis: pub
+         :toc: Malformed
+         :layout: [{"type":"name","value":"Malformed"},{"type":"punctuation","value":"("},{"type":"link","value":"String","target":"String"},{"type":"punctuation","value":")"}]
+
+         The table file is not a table of the format asked for.
+
+      .. rust:struct:: rgpot_core::eam_table::EamTableError::Geometry
+         :index: 2
+         :vis: pub
+         :toc: Geometry
+         :layout: [{"type":"name","value":"Geometry"},{"type":"punctuation","value":"("},{"type":"link","value":"String","target":"String"},{"type":"punctuation","value":")"}]
+
+         The geometry cannot be evaluated: a wrong array length, a
+         non-finite coordinate, an atomic number the table lacks, or a cell
+         that is too small or has no volume.
+
+      .. rust:struct:: rgpot_core::eam_table::EamTableError::NonFinite
+         :index: 2
+         :vis: pub
+         :toc: NonFinite
+         :layout: [{"type":"name","value":"NonFinite"}]
+
+         The evaluation gave a non-finite energy or force.
+
+      .. rubric:: Implementations
+
+
+      .. rust:impl:: rgpot_core::eam_table::EamTableError
+         :index: -1
+         :vis: pub
+         :layout: [{"type":"keyword","value":"impl"},{"type":"space"},{"type":"link","value":"EamTableError","target":"EamTableError"}]
+         :toc: impl EamTableError
+
+
+         .. rubric:: Functions
+
+
+         .. rust:function:: rgpot_core::eam_table::EamTableError::status
+            :index: -1
+            :vis: pub
+            :layout: [{"type":"keyword","value":"fn"},{"type":"space"},{"type":"name","value":"status"},{"type":"punctuation","value":"("},{"type":"operator","value":"&"},{"type":"keyword","value":"self"},{"type":"punctuation","value":")"},{"type":"space"},{"type":"returns"},{"type":"space"},{"type":"link","value":"rgpot_status_t","target":"rgpot_status_t"}]
+
+            The status the C ABI returns for this failure.
+
+      .. rubric:: Traits implemented
+
+
+      .. rust:impl:: rgpot_core::eam_table::EamTableError::Display
+         :index: -1
+         :vis: pub
+         :layout: [{"type":"keyword","value":"impl"},{"type":"space"},{"type":"link","value":"fmt","target":"fmt"},{"type":"punctuation","value":"::"},{"type":"name","value":"Display"},{"type":"space"},{"type":"keyword","value":"for"},{"type":"space"},{"type":"link","value":"EamTableError","target":"EamTableError"}]
+         :toc: impl Display for EamTableError
+
+
+      .. rust:impl:: rgpot_core::eam_table::EamTableError::Error
+         :index: -1
+         :vis: pub
+         :layout: [{"type":"keyword","value":"impl"},{"type":"space"},{"type":"link","value":"std","target":"std"},{"type":"punctuation","value":"::"},{"type":"name","value":"error"},{"type":"punctuation","value":"::"},{"type":"name","value":"Error"},{"type":"space"},{"type":"keyword","value":"for"},{"type":"space"},{"type":"link","value":"EamTableError","target":"EamTableError"}]
+         :toc: impl Error for EamTableError
+
+
+   .. rust:enum:: rgpot_core::eam_table::EamTableFormat
+      :index: 1
+      :vis: pub
+      :layout: [{"type":"keyword","value":"enum"},{"type":"space"},{"type":"name","value":"EamTableFormat"}]
+
+      File layout of a table.
+
+      .. rust:struct:: rgpot_core::eam_table::EamTableFormat::Auto
+         :index: 2
+         :vis: pub
+         :toc: Auto
+         :layout: [{"type":"name","value":"Auto"}]
+
+         Choose from the suffix of the file name; see ``RGPOT_EAM_TABLE_AUTO``.
+
+      .. rust:struct:: rgpot_core::eam_table::EamTableFormat::Funcfl
+         :index: 2
+         :vis: pub
+         :toc: Funcfl
+         :layout: [{"type":"name","value":"Funcfl"}]
+
+         ``pair_style eam``: one element with F(rho), Z(r) and rho(r).
+
+      .. rust:struct:: rgpot_core::eam_table::EamTableFormat::Setfl
+         :index: 2
+         :vis: pub
+         :toc: Setfl
+         :layout: [{"type":"name","value":"Setfl"}]
+
+         ``pair_style eam/alloy``: F_a(rho), rho_b(r) and r phi_ab(r).
+
+      .. rust:struct:: rgpot_core::eam_table::EamTableFormat::FinnisSinclair
+         :index: 2
+         :vis: pub
+         :toc: FinnisSinclair
+         :layout: [{"type":"name","value":"FinnisSinclair"}]
+
+         ``pair_style eam/fs``: F_a(rho), rho_ab(r) and r phi_ab(r).
+
+      .. rubric:: Implementations
+
+
+      .. rust:impl:: rgpot_core::eam_table::EamTableFormat
+         :index: -1
+         :vis: pub
+         :layout: [{"type":"keyword","value":"impl"},{"type":"space"},{"type":"link","value":"EamTableFormat","target":"EamTableFormat"}]
+         :toc: impl EamTableFormat
+
+
+         .. rubric:: Functions
+
+
+         .. rust:function:: rgpot_core::eam_table::EamTableFormat::from_code
+            :index: -1
+            :vis: pub
+            :layout: [{"type":"keyword","value":"fn"},{"type":"space"},{"type":"name","value":"from_code"},{"type":"punctuation","value":"("},{"type":"name","value":"code"},{"type":"punctuation","value":": "},{"type":"link","value":"c_int","target":"c_int"},{"type":"punctuation","value":")"},{"type":"space"},{"type":"returns"},{"type":"space"},{"type":"link","value":"Result","target":"Result"},{"type":"punctuation","value":"<"},{"type":"link","value":"Self","target":"Self"},{"type":"punctuation","value":", "},{"type":"link","value":"EamTableError","target":"EamTableError"},{"type":"punctuation","value":">"}]
+
+            The format of a C ABI format code (``RGPOT_EAM_TABLE_*``).
+
+   .. rubric:: Structs and Unions
+
+
+   .. rust:struct:: rgpot_core::eam_table::EamEvaluation
+      :index: 1
+      :vis: pub
+      :toc: struct EamEvaluation
+      :layout: [{"type":"keyword","value":"struct"},{"type":"space"},{"type":"name","value":"EamEvaluation"}]
+
+      Energy in eV and forces in eV/Angstrom of one geometry.
+
+      .. rust:variable:: rgpot_core::eam_table::EamEvaluation::energy
+         :index: 2
+         :vis: pub
+         :toc: energy
+         :layout: [{"type":"name","value":"energy"},{"type":"punctuation","value":": "},{"type":"link","value":"f64","target":"f64"}]
+
+         Potential energy.
+
+      .. rust:variable:: rgpot_core::eam_table::EamEvaluation::forces
+         :index: 2
+         :vis: pub
+         :toc: forces
+         :layout: [{"type":"name","value":"forces"},{"type":"punctuation","value":": "},{"type":"link","value":"Vec","target":"Vec"},{"type":"punctuation","value":"<"},{"type":"link","value":"f64","target":"f64"},{"type":"punctuation","value":">"}]
+
+         Minus the gradient of the energy, ``3 * n_atoms`` values.
+
+   .. rust:struct:: rgpot_core::eam_table::EamTable
+      :index: 1
+      :vis: pub
+      :toc: struct EamTable
+      :layout: [{"type":"keyword","value":"struct"},{"type":"space"},{"type":"name","value":"EamTable"}]
+
+      Tabulated functions after the LAMMPS ``file2array`` step. Entry ``m`` of an
+      array sits at ``m * dr`` or ``m * drho``.
+
+      .. rubric:: Implementations
+
+
+      .. rust:impl:: rgpot_core::eam_table::EamTable
+         :index: -1
+         :vis: pub
+         :layout: [{"type":"keyword","value":"impl"},{"type":"space"},{"type":"link","value":"EamTable","target":"EamTable"}]
+         :toc: impl EamTable
+
+
+         .. rubric:: Functions
+
+
+         .. rust:function:: rgpot_core::eam_table::EamTable::atomic_numbers
+            :index: -1
+            :vis: pub
+            :layout: [{"type":"keyword","value":"fn"},{"type":"space"},{"type":"name","value":"atomic_numbers"},{"type":"punctuation","value":"("},{"type":"operator","value":"&"},{"type":"keyword","value":"self"},{"type":"punctuation","value":")"},{"type":"space"},{"type":"returns"},{"type":"space"},{"type":"punctuation","value":"&"},{"type":"punctuation","value":"["},{"type":"link","value":"i32","target":"i32"},{"type":"punctuation","value":"]"}]
+
+            Atomic number of each element of the table, in file order.
+
+         .. rust:function:: rgpot_core::eam_table::EamTable::cutoff
+            :index: -1
+            :vis: pub
+            :layout: [{"type":"keyword","value":"fn"},{"type":"space"},{"type":"name","value":"cutoff"},{"type":"punctuation","value":"("},{"type":"operator","value":"&"},{"type":"keyword","value":"self"},{"type":"punctuation","value":")"},{"type":"space"},{"type":"returns"},{"type":"space"},{"type":"link","value":"f64","target":"f64"}]
+
+            Radial cutoff of the table, in Angstrom.
+
+         .. rust:function:: rgpot_core::eam_table::EamTable::from_text
+            :index: -1
+            :vis: pub
+            :layout: [{"type":"keyword","value":"fn"},{"type":"space"},{"type":"name","value":"from_text"},{"type":"punctuation","value":"("},{"type":"name","value":"text"},{"type":"punctuation","value":": "},{"type":"punctuation","value":"&"},{"type":"link","value":"str","target":"str"},{"type":"punctuation","value":", "},{"type":"name","value":"format"},{"type":"punctuation","value":": "},{"type":"link","value":"EamTableFormat","target":"EamTableFormat"},{"type":"punctuation","value":")"},{"type":"space"},{"type":"returns"},{"type":"space"},{"type":"link","value":"Result","target":"Result"},{"type":"punctuation","value":"<"},{"type":"link","value":"Self","target":"Self"},{"type":"punctuation","value":", "},{"type":"link","value":"EamTableError","target":"EamTableError"},{"type":"punctuation","value":">"}]
+
+            Read a table from text in the given layout. ``EamTableFormat::Auto``
+            has no file name to read, so it is refused.
+
+         .. rust:function:: rgpot_core::eam_table::EamTable::open
+            :index: -1
+            :vis: pub
+            :layout: [{"type":"keyword","value":"fn"},{"type":"space"},{"type":"name","value":"open"},{"type":"punctuation","value":"("},{"type":"name","value":"path"},{"type":"punctuation","value":": "},{"type":"punctuation","value":"&"},{"type":"link","value":"Path","target":"Path"},{"type":"punctuation","value":", "},{"type":"name","value":"format"},{"type":"punctuation","value":": "},{"type":"link","value":"EamTableFormat","target":"EamTableFormat"},{"type":"punctuation","value":")"},{"type":"space"},{"type":"returns"},{"type":"space"},{"type":"link","value":"Result","target":"Result"},{"type":"punctuation","value":"<"},{"type":"link","value":"Self","target":"Self"},{"type":"punctuation","value":", "},{"type":"link","value":"EamTableError","target":"EamTableError"},{"type":"punctuation","value":">"}]
+
+            Read the table file at ``path``.
+
+   .. rust:struct:: rgpot_core::eam_table::EamTablePotential
+      :index: 1
+      :vis: pub
+      :toc: struct EamTablePotential
+      :layout: [{"type":"keyword","value":"struct"},{"type":"space"},{"type":"name","value":"EamTablePotential"}]
+
+      A table with its cubics, and the evaluation of a geometry.
+      
+      The potential is immutable once built, so one instance serves any number
+      of threads.
+
+      .. rubric:: Implementations
+
+
+      .. rust:impl:: rgpot_core::eam_table::EamTablePotential
+         :index: -1
+         :vis: pub
+         :layout: [{"type":"keyword","value":"impl"},{"type":"space"},{"type":"link","value":"EamTablePotential","target":"EamTablePotential"}]
+         :toc: impl EamTablePotential
+
+
+         .. rubric:: Functions
+
+
+         .. rust:function:: rgpot_core::eam_table::EamTablePotential::force
+            :index: -1
+            :vis: pub
+            :layout: [{"type":"keyword","value":"fn"},{"type":"space"},{"type":"name","value":"force"},{"type":"punctuation","value":"("},{"type":"operator","value":"&"},{"type":"keyword","value":"self"},{"type":"punctuation","value":", "},{"type":"name","value":"positions"},{"type":"punctuation","value":": "},{"type":"punctuation","value":"&"},{"type":"punctuation","value":"["},{"type":"link","value":"f64","target":"f64"},{"type":"punctuation","value":"]"},{"type":"punctuation","value":", "},{"type":"name","value":"atomic_numbers"},{"type":"punctuation","value":": "},{"type":"punctuation","value":"&"},{"type":"punctuation","value":"["},{"type":"link","value":"i32","target":"i32"},{"type":"punctuation","value":"]"},{"type":"punctuation","value":", "},{"type":"name","value":"cell"},{"type":"punctuation","value":": "},{"type":"punctuation","value":"&"},{"type":"punctuation","value":"["},{"type":"link","value":"f64","target":"f64"},{"type":"punctuation","value":"; "},{"type":"literal","value":"9"},{"type":"punctuation","value":"]"},{"type":"punctuation","value":")"},{"type":"space"},{"type":"returns"},{"type":"space"},{"type":"link","value":"Result","target":"Result"},{"type":"punctuation","value":"<"},{"type":"link","value":"EamEvaluation","target":"EamEvaluation"},{"type":"punctuation","value":", "},{"type":"link","value":"EamTableError","target":"EamTableError"},{"type":"punctuation","value":">"}]
+
+            Energy and forces of one geometry.
+            
+            ``positions`` holds ``3 * n`` Angstrom values, ``atomic_numbers`` holds ``n``
+            values and ``cell`` is the lattice vectors as rows. The cell is ignored
+            for a potential that is not periodic.
+
+         .. rust:function:: rgpot_core::eam_table::EamTablePotential::into_potential
+            :index: -1
+            :vis: pub
+            :layout: [{"type":"keyword","value":"fn"},{"type":"space"},{"type":"name","value":"into_potential"},{"type":"punctuation","value":"("},{"type":"keyword","value":"self"},{"type":"punctuation","value":")"},{"type":"space"},{"type":"returns"},{"type":"space"},{"type":"link","value":"PotentialImpl","target":"PotentialImpl"}]
+
+            The potential as a ``PotentialImpl``, the handle the rest of the crate
+            evaluates through. The handle owns the potential.
+
+         .. rust:function:: rgpot_core::eam_table::EamTablePotential::new
+            :index: -1
+            :vis: pub
+            :layout: [{"type":"keyword","value":"fn"},{"type":"space"},{"type":"name","value":"new"},{"type":"punctuation","value":"("},{"type":"name","value":"table"},{"type":"punctuation","value":": "},{"type":"link","value":"EamTable","target":"EamTable"},{"type":"punctuation","value":", "},{"type":"name","value":"periodic"},{"type":"punctuation","value":": "},{"type":"link","value":"bool","target":"bool"},{"type":"punctuation","value":")"},{"type":"space"},{"type":"returns"},{"type":"space"},{"type":"link","value":"Result","target":"Result"},{"type":"punctuation","value":"<"},{"type":"link","value":"Self","target":"Self"},{"type":"punctuation","value":", "},{"type":"link","value":"EamTableError","target":"EamTableError"},{"type":"punctuation","value":">"}]
+
+            Build the potential of a table already read.
+
+         .. rust:function:: rgpot_core::eam_table::EamTablePotential::open
+            :index: -1
+            :vis: pub
+            :layout: [{"type":"keyword","value":"fn"},{"type":"space"},{"type":"name","value":"open"},{"type":"punctuation","value":"("},{"type":"name","value":"path"},{"type":"punctuation","value":": "},{"type":"punctuation","value":"&"},{"type":"link","value":"Path","target":"Path"},{"type":"punctuation","value":", "},{"type":"name","value":"format"},{"type":"punctuation","value":": "},{"type":"link","value":"EamTableFormat","target":"EamTableFormat"},{"type":"punctuation","value":", "},{"type":"name","value":"periodic"},{"type":"punctuation","value":": "},{"type":"link","value":"bool","target":"bool"},{"type":"punctuation","value":")"},{"type":"space"},{"type":"returns"},{"type":"space"},{"type":"link","value":"Result","target":"Result"},{"type":"punctuation","value":"<"},{"type":"link","value":"Self","target":"Self"},{"type":"punctuation","value":", "},{"type":"link","value":"EamTableError","target":"EamTableError"},{"type":"punctuation","value":">"}]
+
+            Read the table at ``path`` and build the potential. With ``periodic``
+            set, an evaluation keeps the nearest image of each partner and needs
+            a cell; otherwise the cell is ignored.
+
+         .. rust:function:: rgpot_core::eam_table::EamTablePotential::periodic
+            :index: -1
+            :vis: pub
+            :layout: [{"type":"keyword","value":"fn"},{"type":"space"},{"type":"name","value":"periodic"},{"type":"punctuation","value":"("},{"type":"operator","value":"&"},{"type":"keyword","value":"self"},{"type":"punctuation","value":")"},{"type":"space"},{"type":"returns"},{"type":"space"},{"type":"link","value":"bool","target":"bool"}]
+
+            Whether an evaluation keeps the nearest image of each partner.
+
+         .. rust:function:: rgpot_core::eam_table::EamTablePotential::table
+            :index: -1
+            :vis: pub
+            :layout: [{"type":"keyword","value":"fn"},{"type":"space"},{"type":"name","value":"table"},{"type":"punctuation","value":"("},{"type":"operator","value":"&"},{"type":"keyword","value":"self"},{"type":"punctuation","value":")"},{"type":"space"},{"type":"returns"},{"type":"space"},{"type":"punctuation","value":"&"},{"type":"link","value":"EamTable","target":"EamTable"}]
+
+            The table this potential evaluates.

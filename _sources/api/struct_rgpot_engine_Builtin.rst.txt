@@ -22,6 +22,8 @@ Overview
 	
 		std::string :ref:`name<doxid-structrgpot_1_1engine_1_1_builtin_1a6cfb820d4f6722fd4775d51f4ae69a49>`;
 		std::string :ref:`library<doxid-structrgpot_1_1engine_1_1_builtin_1ada211a5058506b1429e3a4f305a64c69>`;
+		std::optional<:ref:`rgpot::XTBConfig<doxid-structrgpot_1_1_x_t_b_config>`> :ref:`xtb<doxid-structrgpot_1_1engine_1_1_builtin_1a5d39bcaf165d1f9512ae424eab86ea87>`;
+		std::optional<:ref:`rgpot::MullerBrownConfig<doxid-structrgpot_1_1_muller_brown_config>`> :ref:`mullerBrown<doxid-structrgpot_1_1engine_1_1_builtin_1a1fd06736654c994acdaf0bab76204c98>`;
 	};
 .. _details-structrgpot_1_1engine_1_1_builtin:
 
@@ -52,4 +54,24 @@ Lowercased.
 	std::string library
 
 Optional explicit engine library path.
+
+.. index:: pair: variable; xtb
+.. _doxid-structrgpot_1_1engine_1_1_builtin_1a5d39bcaf165d1f9512ae424eab86ea87:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	std::optional<:ref:`rgpot::XTBConfig<doxid-structrgpot_1_1_x_t_b_config>`> xtb
+
+Present for the XTB config arm.
+
+.. index:: pair: variable; mullerBrown
+.. _doxid-structrgpot_1_1engine_1_1_builtin_1a1fd06736654c994acdaf0bab76204c98:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	std::optional<:ref:`rgpot::MullerBrownConfig<doxid-structrgpot_1_1_muller_brown_config>`> mullerBrown
+
+Present for the Muller-Brown config arm. Empty lists keep the published defaults carried by :ref:`MullerBrownConfig <doxid-structrgpot_1_1_muller_brown_config>`.
 

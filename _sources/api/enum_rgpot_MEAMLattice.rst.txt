@@ -1,0 +1,31 @@
+.. index:: pair: enum; MEAMLattice
+.. _doxid-namespacergpot_1a9c586da1c8b72e70fa3f27a7c7d482b5:
+
+enum rgpot::MEAMLattice
+=======================
+
+Reference structures, in the order of the LAMMPS MEAM package.
+
+.. ref-code-block:: cpp
+	:class: doxyrest-overview-code-block
+
+	#include <MEAMModel.hpp>
+
+	enum MEAMLattice {
+	    :target:`FCC<doxid-namespacergpot_1a9c586da1c8b72e70fa3f27a7c7d482b5aa44b9f61b43631a04f181b6ab1259e51>`,
+	    :target:`BCC<doxid-namespacergpot_1a9c586da1c8b72e70fa3f27a7c7d482b5a1fc5efe020980df2413a97ce9f2f586f>`,
+	    :target:`HCP<doxid-namespacergpot_1a9c586da1c8b72e70fa3f27a7c7d482b5ac812dbb6683bbcfffddebd554aa15055>`,
+	    :target:`DIM<doxid-namespacergpot_1a9c586da1c8b72e70fa3f27a7c7d482b5ac03e84e2195c6b9c2fc36b548b5f1bc4>`,
+	    :target:`DIA<doxid-namespacergpot_1a9c586da1c8b72e70fa3f27a7c7d482b5a6c1585914e0cf5b9b97ddf821c43c9ab>`,
+	    :target:`DIA3<doxid-namespacergpot_1a9c586da1c8b72e70fa3f27a7c7d482b5a714e8c91ccc6f6a1b595a0fd1e34fba2>`,
+	    :target:`B1<doxid-namespacergpot_1a9c586da1c8b72e70fa3f27a7c7d482b5ac9512565ef6194ca664dc41ec0de7a53>`,
+	    :target:`C11<doxid-namespacergpot_1a9c586da1c8b72e70fa3f27a7c7d482b5aa42f23ef20764de07767b3a1558abf36>`,
+	    :target:`L12<doxid-namespacergpot_1a9c586da1c8b72e70fa3f27a7c7d482b5a7e5979f017da6896838d082f3a5f4592>`,
+	    :target:`B2<doxid-namespacergpot_1a9c586da1c8b72e70fa3f27a7c7d482b5abbd97b00c539801e32317ab550867ec4>`,
+	    :target:`CH4<doxid-namespacergpot_1a9c586da1c8b72e70fa3f27a7c7d482b5aec9eb60d9c94f6b9ca2ecd6db52e158c>`,
+	    :target:`LIN<doxid-namespacergpot_1a9c586da1c8b72e70fa3f27a7c7d482b5a90c3fd5ee0c6c471cac39b5f9a4ffae2>`,
+	    :target:`ZIG<doxid-namespacergpot_1a9c586da1c8b72e70fa3f27a7c7d482b5ac9e4b43d92c1df3f279d4d98cb8d0b9f>`,
+	    :target:`TRI<doxid-namespacergpot_1a9c586da1c8b72e70fa3f27a7c7d482b5a38b464161bf5019798797584babd0433>`,
+	    :target:`SC<doxid-namespacergpot_1a9c586da1c8b72e70fa3f27a7c7d482b5a6a65edb0cc17d66c677814115b1477f5>`,
+	};
+

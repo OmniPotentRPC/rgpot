@@ -1,0 +1,22 @@
+.. index:: pair: struct; rgpot::MEAMModel::Knot
+.. _doxid-structrgpot_1_1_m_e_a_m_model_1_1_knot:
+
+struct rgpot::MEAMModel::Knot
+=============================
+
+.. toctree::
+	:hidden:
+
+One interval of a pair table. c[0] to c[3] are the value and the coefficients of the cubic in the local coordinate p on [0, 1], and c[4] to c[6] those of its derivative in r (the LAMMPS phirar to phirar6 arrays).
+
+
+.. ref-code-block:: cpp
+	:class: doxyrest-overview-code-block
+
+	#include <MEAMModel.hpp>
+	
+	struct Knot {
+		// fields
+	
+		double :target:`c<doxid-structrgpot_1_1_m_e_a_m_model_1_1_knot_1af126d87411c4a6182a8664124e960063>`[7];
+	};

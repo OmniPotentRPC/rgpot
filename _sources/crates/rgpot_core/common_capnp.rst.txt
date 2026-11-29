@@ -1,0 +1,20 @@
+====================
+``mod common_capnp``
+====================
+
+
+.. rust:module:: rgpot_core::common_capnp
+   :index: 0
+   :vis: pub
+
+   Auto-generated bindings for ``common.capnp``, which ``Potentials.capnp``
+   imports for the shared rgconf types (neighbour-list configuration and
+   the presence wrappers of the patch structs).
+
+   .. rust:use:: rgpot_core::common_capnp
+      :used_name: self
+
+
+   .. rust:use:: rgpot_core
+      :used_name: crate
+

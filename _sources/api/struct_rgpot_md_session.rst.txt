@@ -1,0 +1,28 @@
+.. index:: pair: struct; rgpot_md_session
+.. _doxid-structrgpot__md__session:
+
+struct rgpot_md_session
+=======================
+
+.. toctree::
+	:hidden:
+
+
+
+
+.. ref-code-block:: cpp
+	:class: doxyrest-overview-code-block
+
+	
+	struct rgpot_md_session {
+		// fields
+	
+		rgpot::plugin::dynlib::Handle :target:`library<doxid-structrgpot__md__session_1af97cd3e8268bc355236232d4d1b504fe>` = nullptr;
+		void* :target:`ctx<doxid-structrgpot__md__session_1a6a32bdd011fd68850c3989a044344393>` = nullptr;
+		:ref:`rgpot_md_session_ops<doxid-structrgpot__md__session__ops>` :target:`ops<doxid-structrgpot__md__session_1a1913580bc71587edc7dc42b2e125deef>` {};
+		size_t :target:`n_atoms<doxid-structrgpot__md__session_1a9a5cd8bea4322769def21ffdd700d4c7>` = 0;
+
+		// construction
+	
+		:target:`~rgpot_md_session<doxid-structrgpot__md__session_1a05dd3d64efa8d80bab1891d4befb40c7>`();
+	};

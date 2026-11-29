@@ -7,6 +7,7 @@ namespace rgpot::plugin
 .. toctree::
 	:hidden:
 
+	namespace_rgpot_plugin_builtin.rst
 	namespace_rgpot_plugin_detail.rst
 	namespace_rgpot_plugin_dynlib.rst
 	struct_rgpot_plugin_LoadedPlugin.rst
@@ -26,6 +27,7 @@ Overview
 
 	// namespaces
 
+	namespace :ref:`rgpot::plugin::builtin<doxid-namespacergpot_1_1plugin_1_1builtin>`;
 	namespace :ref:`rgpot::plugin::detail<doxid-namespacergpot_1_1plugin_1_1detail>`;
 	namespace :ref:`rgpot::plugin::dynlib<doxid-namespacergpot_1_1plugin_1_1dynlib>`;
 
@@ -40,6 +42,8 @@ Overview
 	// global functions
 
 	const :ref:`rgpot_plugin_descriptor_t<doxid-structrgpot__plugin__descriptor__t>`* :target:`builtinLennardJones<doxid-lj__plugin_8cpp_1a2ddbd84cb398fd8a5218b221a6d1fb6c>`();
+	const :ref:`rgpot_plugin_descriptor_t<doxid-structrgpot__plugin__descriptor__t>`* :target:`builtinClassicalMorse<doxid-lj__plugin_8cpp_1a14b4fa1596cf3e836936db705f25f885>`();
+	const :ref:`rgpot_plugin_descriptor_t<doxid-structrgpot__plugin__descriptor__t>`* :target:`builtinSuttonChen<doxid-lj__plugin_8cpp_1a147584f4e5f5d89f427dbc66b93ea298>`();
 	std::unique_ptr<:ref:`PotentialBase<doxid-classrgpot_1_1_potential_base>`> :ref:`create_from_plugin<doxid-_plugin_bridge_8cc_1a6d9271414ee0e4553a17e36b766f3aae>`(const :ref:`rgpot_plugin_descriptor_t<doxid-structrgpot__plugin__descriptor__t>`* desc, const std::string& config = "{}");
 
 	} // namespace plugin

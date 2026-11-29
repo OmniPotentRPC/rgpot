@@ -29,6 +29,10 @@ Abstract base class for all potential energy surfaces. :ref:`More...<details-cla
 	
 		virtual std::tuple<double, :ref:`types::AtomMatrix<doxid-classrgpot_1_1types_1_1_atom_matrix>`, double> :ref:`operator()<doxid-classrgpot_1_1_potential_base_1afcb163c2c50b0b3a9a8fea8a90c6ab03>`(const :ref:`types::AtomMatrix<doxid-classrgpot_1_1types_1_1_atom_matrix>`& positions, const std::vector<int>& atmtypes, const std::array<std::array<double, 3>, 3>& box) = 0;
 		virtual :ref:`PotCaps<doxid-structrgpot_1_1_pot_caps>` :ref:`caps<doxid-classrgpot_1_1_potential_base_1a32efde0927ea88bf90e3d24fbb948899>`() const;
+		virtual void :ref:`hessianVectorImpl<doxid-classrgpot_1_1_potential_base_1a62de531afc19a027318eedbfea0f7659>`(const :ref:`ForceInput<doxid-structrgpot_1_1_force_input>`&, const double*, double*) const;
+		virtual void :ref:`hessianImpl<doxid-classrgpot_1_1_potential_base_1adfe8e46b4f647faf68ad6dd06d19c7b4>`(const :ref:`ForceInput<doxid-structrgpot_1_1_force_input>`&, double*) const;
+		virtual void :ref:`hessianAdImpl<doxid-classrgpot_1_1_potential_base_1a65dc65bfd4ccec1c77524f20a190627b>`(const :ref:`ForceInput<doxid-structrgpot_1_1_force_input>`&, double*) const;
+		virtual void :ref:`hessianVectorAdImpl<doxid-classrgpot_1_1_potential_base_1a6cfcdd88d5122bb9a4789bac813a2c08>`(const :ref:`ForceInput<doxid-structrgpot_1_1_force_input>`&, const double*, double*) const;
 		virtual void :ref:`forceBatch<doxid-classrgpot_1_1_potential_base_1a8087be94eea866e7ad37a54a229c184a>`(const :ref:`ForceBatch<doxid-structrgpot_1_1_force_batch>`&);
 		virtual uint64_t :ref:`paramsKey<doxid-classrgpot_1_1_potential_base_1af6ed01a80dc945fcc1f8a0735aa36621>`() const;
 		PotType :ref:`getType<doxid-classrgpot_1_1_potential_base_1a6b6680ed5344b3f71602a68e30a81ae1>`() const;
@@ -112,7 +116,7 @@ Main interface for potential and force calculation.
 
 .. rubric:: Returns:
 
-A pair containing the energy and the force matrix. Energy, forces, and optional uncertainty scale (eV). See derived Potential::operator() for variance semantics.
+A pair containing the energy and the force matrix. Energy, forces, and an optional variance in the square of the energy unit (eV^2) or of the force unit (eV^2/Angstrom^2); one square root gives a scale in eV or eV/Angstrom. See derived Potential::operator() for what each potential stores.
 
 .. index:: pair: function; caps
 .. _doxid-classrgpot_1_1_potential_base_1a32efde0927ea88bf90e3d24fbb948899:
@@ -125,6 +129,46 @@ A pair containing the energy and the force matrix. Energy, forces, and optional 
 Concurrency and evaluation capabilities of this potential.
 
 Multi-threaded callers (NEB images, dimer endpoints) derive their sharing and cloning policy from this instead of hard-coded lists.
+
+.. index:: pair: function; hessianVectorImpl
+.. _doxid-classrgpot_1_1_potential_base_1a62de531afc19a027318eedbfea0f7659:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	virtual void hessianVectorImpl(const :ref:`ForceInput<doxid-structrgpot_1_1_force_input>`&, const double*, double*) const
+
+Exact energy-Hessian product. Implementations advertising ``:ref:`caps() <doxid-classrgpot_1_1_potential_base_1a32efde0927ea88bf90e3d24fbb948899>`.analyticHvp`` override this hook; callers guarantee that the direction and output buffers (``3 * in.nAtoms`` doubles each) do not overlap.
+
+.. index:: pair: function; hessianImpl
+.. _doxid-classrgpot_1_1_potential_base_1adfe8e46b4f647faf68ad6dd06d19c7b4:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	virtual void hessianImpl(const :ref:`ForceInput<doxid-structrgpot_1_1_force_input>`&, double*) const
+
+Dense energy Hessian from closed-form derivatives. Implementations advertising ``:ref:`caps() <doxid-classrgpot_1_1_potential_base_1a32efde0927ea88bf90e3d24fbb948899>`.analyticHessian`` override this hook. The output holds ``3 * in.nAtoms`` squared doubles, row-major, coordinate ``3 * i + k`` for axis ``k`` of atom ``i``, and is written symmetric.
+
+.. index:: pair: function; hessianAdImpl
+.. _doxid-classrgpot_1_1_potential_base_1a65dc65bfd4ccec1c77524f20a190627b:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	virtual void hessianAdImpl(const :ref:`ForceInput<doxid-structrgpot_1_1_force_input>`&, double*) const
+
+Dense energy Hessian, laid out as for ``hessianImpl``, from dual-number evaluation of the energy kernel. Implementations advertising ``:ref:`caps() <doxid-classrgpot_1_1_potential_base_1a32efde0927ea88bf90e3d24fbb948899>`.adHessian`` override this hook.
+
+.. index:: pair: function; hessianVectorAdImpl
+.. _doxid-classrgpot_1_1_potential_base_1a6cfcdd88d5122bb9a4789bac813a2c08:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	virtual void hessianVectorAdImpl(const :ref:`ForceInput<doxid-structrgpot_1_1_force_input>`&, const double*, double*) const
+
+Energy-Hessian product from dual-number evaluation of the energy kernel. Implementations advertising ``:ref:`caps() <doxid-classrgpot_1_1_potential_base_1a32efde0927ea88bf90e3d24fbb948899>`.adHvp`` override this hook; the buffers follow ``hessianVectorImpl``.
 
 .. index:: pair: function; forceBatch
 .. _doxid-classrgpot_1_1_potential_base_1a8087be94eea866e7ad37a54a229c184a:

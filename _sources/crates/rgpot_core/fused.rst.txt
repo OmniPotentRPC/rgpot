@@ -1,0 +1,588 @@
+=============
+``mod fused``
+=============
+
+
+.. rust:module:: rgpot_core::fused
+   :index: 0
+   :vis: pub
+
+   One cache for every fused potential evaluation.
+   
+   A fused evaluation returns the energy and the gradient of one geometry
+   from a single engine call. Callers ask for the two halves separately: an
+   energy-only request, a gradient request, a value-and-gradient pair, the
+   centre of a Hessian-vector product. ``FusedCache`` makes those requests
+   cost one engine call per distinct ``FusedKey``, whether the engine
+   succeeded or failed.
+   
+   - The key is the position bits (``f64::to_bits``, never a tolerance) and a
+     ``FusedFingerprint`` of everything else that changes the answer: the
+     atomic numbers, the cell and periodicity, the charge, the spin, the
+     accuracy, the electronic temperature, the SCC iteration budget and
+     mixer, and the engine build.
+   - The value is the outcome of the call: the evaluation, or a typed
+     ``FusedError`` that tells an SCC that did not converge from any other
+     failure.
+   - A request with the stored key returns the stored outcome with no engine
+     call. A request with another key runs the engine and replaces the entry.
+   - A retry reruns the engine only through a changed setting, which is a
+     changed key. A plain retry of a failed geometry returns the stored
+     failure, so a warm-start retry of a failed energy needs a setting that
+     differs from the one that failed.
+   - The exception is a request the engine refused with
+     ``RGPOT_INVALID_PARAMETER``. That is a validation error, not an outcome
+     at the geometry, so it is never stored and the next request with the
+     same key runs the engine again.
+
+   .. rust:use:: rgpot_core::fused
+      :used_name: self
+
+
+   .. rust:use:: rgpot_core
+      :used_name: crate
+
+
+   .. rust:use:: std::sync::atomic::AtomicU64
+      :used_name: AtomicU64
+
+
+   .. rust:use:: std::sync::atomic::Ordering
+      :used_name: Ordering
+
+
+   .. rust:use:: std::sync::Mutex
+      :used_name: Mutex
+
+
+   .. rust:use:: std::sync::MutexGuard
+      :used_name: MutexGuard
+
+
+   .. rust:use:: rgpot_core::status::rgpot_status_t
+      :used_name: rgpot_status_t
+
+
+   .. rubric:: Enums
+
+
+   .. rust:enum:: rgpot_core::fused::FusedError
+      :index: 1
+      :vis: pub
+      :layout: [{"type":"keyword","value":"enum"},{"type":"space"},{"type":"name","value":"FusedError"}]
+
+      Why a fused evaluation failed. Cloneable, so the same value is returned
+      to every request that finds it stored.
+
+      .. rust:struct:: rgpot_core::fused::FusedError::SccNotConverged
+         :index: 2
+         :vis: pub
+         :toc: SccNotConverged
+         :layout: [{"type":"name","value":"SccNotConverged"}]
+
+         The engine's self-consistent field did not converge.
+
+         .. rust:variable:: rgpot_core::fused::FusedError::SccNotConverged::message
+            :index: -1
+            :vis: pub
+            :toc: message
+            :layout: [{"type":"name","value":"message"},{"type":"punctuation","value":": "},{"type":"link","value":"String","target":"String"}]
+
+
+      .. rust:struct:: rgpot_core::fused::FusedError::Engine
+         :index: 2
+         :vis: pub
+         :toc: Engine
+         :layout: [{"type":"name","value":"Engine"}]
+
+         The engine returned this status.
+
+         .. rust:variable:: rgpot_core::fused::FusedError::Engine::status
+            :index: -1
+            :vis: pub
+            :toc: status
+            :layout: [{"type":"name","value":"status"},{"type":"punctuation","value":": "},{"type":"link","value":"rgpot_status_t","target":"rgpot_status_t"}]
+
+
+         .. rust:variable:: rgpot_core::fused::FusedError::Engine::message
+            :index: -1
+            :vis: pub
+            :toc: message
+            :layout: [{"type":"name","value":"message"},{"type":"punctuation","value":": "},{"type":"link","value":"String","target":"String"}]
+
+
+      .. rust:struct:: rgpot_core::fused::FusedError::Invalid
+         :index: 2
+         :vis: pub
+         :toc: Invalid
+         :layout: [{"type":"name","value":"Invalid"}]
+
+         The engine reported success with a malformed or non-finite result.
+
+         .. rust:variable:: rgpot_core::fused::FusedError::Invalid::message
+            :index: -1
+            :vis: pub
+            :toc: message
+            :layout: [{"type":"name","value":"message"},{"type":"punctuation","value":": "},{"type":"link","value":"String","target":"String"}]
+
+
+      .. rubric:: Implementations
+
+
+      .. rust:impl:: rgpot_core::fused::FusedError
+         :index: -1
+         :vis: pub
+         :layout: [{"type":"keyword","value":"impl"},{"type":"space"},{"type":"link","value":"FusedError","target":"FusedError"}]
+         :toc: impl FusedError
+
+
+         .. rubric:: Functions
+
+
+         .. rust:function:: rgpot_core::fused::FusedError::from_status
+            :index: -1
+            :vis: pub
+            :layout: [{"type":"keyword","value":"fn"},{"type":"space"},{"type":"name","value":"from_status"},{"type":"punctuation","value":"("},{"type":"name","value":"status"},{"type":"punctuation","value":": "},{"type":"link","value":"rgpot_status_t","target":"rgpot_status_t"},{"type":"punctuation","value":", "},{"type":"name","value":"message"},{"type":"punctuation","value":": "},{"type":"keyword","value":"impl"},{"type":"space"},{"type":"link","value":"Into","target":"Into"},{"type":"punctuation","value":"<"},{"type":"link","value":"String","target":"String"},{"type":"punctuation","value":">"},{"type":"punctuation","value":")"},{"type":"space"},{"type":"returns"},{"type":"space"},{"type":"link","value":"Self","target":"Self"}]
+
+            Classify a status the engine returned on failure.
+
+         .. rust:function:: rgpot_core::fused::FusedError::is_validation
+            :index: -1
+            :vis: pub
+            :layout: [{"type":"keyword","value":"fn"},{"type":"space"},{"type":"name","value":"is_validation"},{"type":"punctuation","value":"("},{"type":"operator","value":"&"},{"type":"keyword","value":"self"},{"type":"punctuation","value":")"},{"type":"space"},{"type":"returns"},{"type":"space"},{"type":"link","value":"bool","target":"bool"}]
+
+            Whether the engine refused the request itself, with
+            ``RGPOT_INVALID_PARAMETER``, instead of failing at the geometry. Such a
+            failure says nothing about the energy there, so it is never stored.
+
+         .. rust:function:: rgpot_core::fused::FusedError::kind
+            :index: -1
+            :vis: pub
+            :layout: [{"type":"keyword","value":"fn"},{"type":"space"},{"type":"name","value":"kind"},{"type":"punctuation","value":"("},{"type":"operator","value":"&"},{"type":"keyword","value":"self"},{"type":"punctuation","value":")"},{"type":"space"},{"type":"returns"},{"type":"space"},{"type":"link","value":"rgpot_fused_error_kind_t","target":"rgpot_fused_error_kind_t"}]
+
+            The failure kind.
+
+         .. rust:function:: rgpot_core::fused::FusedError::message
+            :index: -1
+            :vis: pub
+            :layout: [{"type":"keyword","value":"fn"},{"type":"space"},{"type":"name","value":"message"},{"type":"punctuation","value":"("},{"type":"operator","value":"&"},{"type":"keyword","value":"self"},{"type":"punctuation","value":")"},{"type":"space"},{"type":"returns"},{"type":"space"},{"type":"punctuation","value":"&"},{"type":"link","value":"str","target":"str"}]
+
+            The message the first failure carried.
+
+         .. rust:function:: rgpot_core::fused::FusedError::status
+            :index: -1
+            :vis: pub
+            :layout: [{"type":"keyword","value":"fn"},{"type":"space"},{"type":"name","value":"status"},{"type":"punctuation","value":"("},{"type":"operator","value":"&"},{"type":"keyword","value":"self"},{"type":"punctuation","value":")"},{"type":"space"},{"type":"returns"},{"type":"space"},{"type":"link","value":"rgpot_status_t","target":"rgpot_status_t"}]
+
+            The status a C caller of the engine-level API receives.
+
+      .. rubric:: Traits implemented
+
+
+      .. rust:impl:: rgpot_core::fused::FusedError::Display
+         :index: -1
+         :vis: pub
+         :layout: [{"type":"keyword","value":"impl"},{"type":"space"},{"type":"link","value":"std","target":"std"},{"type":"punctuation","value":"::"},{"type":"name","value":"fmt"},{"type":"punctuation","value":"::"},{"type":"name","value":"Display"},{"type":"space"},{"type":"keyword","value":"for"},{"type":"space"},{"type":"link","value":"FusedError","target":"FusedError"}]
+         :toc: impl Display for FusedError
+
+
+      .. rust:impl:: rgpot_core::fused::FusedError::Error
+         :index: -1
+         :vis: pub
+         :layout: [{"type":"keyword","value":"impl"},{"type":"space"},{"type":"link","value":"std","target":"std"},{"type":"punctuation","value":"::"},{"type":"name","value":"error"},{"type":"punctuation","value":"::"},{"type":"name","value":"Error"},{"type":"space"},{"type":"keyword","value":"for"},{"type":"space"},{"type":"link","value":"FusedError","target":"FusedError"}]
+         :toc: impl Error for FusedError
+
+
+   .. rust:enum:: rgpot_core::fused::FusedSource
+      :index: 1
+      :vis: pub
+      :layout: [{"type":"keyword","value":"enum"},{"type":"space"},{"type":"name","value":"FusedSource"}]
+
+      Whether an answer came from the engine or from the stored entry.
+
+      .. rust:struct:: rgpot_core::fused::FusedSource::Computed
+         :index: 2
+         :vis: pub
+         :toc: Computed
+         :layout: [{"type":"name","value":"Computed"}]
+
+
+      .. rust:struct:: rgpot_core::fused::FusedSource::Stored
+         :index: 2
+         :vis: pub
+         :toc: Stored
+         :layout: [{"type":"name","value":"Stored"}]
+
+
+   .. rust:enum:: rgpot_core::fused::rgpot_fused_error_kind_t
+      :index: 1
+      :vis: pub
+      :layout: [{"type":"keyword","value":"enum"},{"type":"space"},{"type":"name","value":"rgpot_fused_error_kind_t"}]
+
+      Which kind of failure a fused evaluation ended in.
+
+      .. rust:struct:: rgpot_core::fused::rgpot_fused_error_kind_t::RGPOT_FUSED_OK
+         :index: 2
+         :vis: pub
+         :toc: RGPOT_FUSED_OK
+         :layout: [{"type":"name","value":"RGPOT_FUSED_OK"}]
+
+         The stored outcome is a success, or nothing is stored.
+
+      .. rust:struct:: rgpot_core::fused::rgpot_fused_error_kind_t::RGPOT_FUSED_SCC_NOT_CONVERGED
+         :index: 2
+         :vis: pub
+         :toc: RGPOT_FUSED_SCC_NOT_CONVERGED
+         :layout: [{"type":"name","value":"RGPOT_FUSED_SCC_NOT_CONVERGED"}]
+
+         The engine's self-consistent field did not converge.
+
+      .. rust:struct:: rgpot_core::fused::rgpot_fused_error_kind_t::RGPOT_FUSED_ENGINE_FAILED
+         :index: 2
+         :vis: pub
+         :toc: RGPOT_FUSED_ENGINE_FAILED
+         :layout: [{"type":"name","value":"RGPOT_FUSED_ENGINE_FAILED"}]
+
+         The engine reported another failure.
+
+      .. rust:struct:: rgpot_core::fused::rgpot_fused_error_kind_t::RGPOT_FUSED_INVALID_RESULT
+         :index: 2
+         :vis: pub
+         :toc: RGPOT_FUSED_INVALID_RESULT
+         :layout: [{"type":"name","value":"RGPOT_FUSED_INVALID_RESULT"}]
+
+         The engine reported success with a malformed or non-finite result.
+
+   .. rubric:: Structs and Unions
+
+
+   .. rust:struct:: rgpot_core::fused::FusedCache
+      :index: 1
+      :vis: pub
+      :toc: struct FusedCache
+      :layout: [{"type":"keyword","value":"struct"},{"type":"space"},{"type":"name","value":"FusedCache"},{"type":"punctuation","value":"<"},{"type":"name","value":"V"},{"type":"punctuation","value":">"}]
+
+      Single-entry cache of the outcome of a fused evaluation.
+
+      .. rubric:: Implementations
+
+
+      .. rust:impl:: rgpot_core::fused::FusedCache
+         :index: -1
+         :vis: pub
+         :layout: [{"type":"keyword","value":"impl"},{"type":"punctuation","value":"<"},{"type":"name","value":"V"},{"type":"punctuation","value":": "},{"type":"link","value":"Clone","target":"Clone"},{"type":"punctuation","value":">"},{"type":"space"},{"type":"link","value":"FusedCache","target":"FusedCache"},{"type":"punctuation","value":"<"},{"type":"link","value":"V","target":"V"},{"type":"punctuation","value":">"}]
+         :toc: impl FusedCache
+
+
+         .. rubric:: Functions
+
+
+         .. rust:function:: rgpot_core::fused::FusedCache::computed
+            :index: -1
+            :vis: pub
+            :layout: [{"type":"keyword","value":"fn"},{"type":"space"},{"type":"name","value":"computed"},{"type":"punctuation","value":"("},{"type":"operator","value":"&"},{"type":"keyword","value":"self"},{"type":"punctuation","value":")"},{"type":"space"},{"type":"returns"},{"type":"space"},{"type":"link","value":"u64","target":"u64"}]
+
+            Engine calls made through the cache.
+
+         .. rust:function:: rgpot_core::fused::FusedCache::evaluate
+            :index: -1
+            :vis: pub
+            :layout: [{"type":"keyword","value":"fn"},{"type":"space"},{"type":"name","value":"evaluate"},{"type":"punctuation","value":"<"},{"type":"name","value":"F"},{"type":"punctuation","value":">"},{"type":"punctuation","value":"("},{"type":"operator","value":"&"},{"type":"keyword","value":"self"},{"type":"punctuation","value":", "},{"type":"name","value":"key"},{"type":"punctuation","value":": "},{"type":"link","value":"FusedKey","target":"FusedKey"},{"type":"punctuation","value":", "},{"type":"name","value":"engine"},{"type":"punctuation","value":": "},{"type":"link","value":"F","target":"F"},{"type":"punctuation","value":")"},{"type":"space"},{"type":"returns"},{"type":"space"},{"type":"punctuation","value":"("},{"type":"link","value":"Result","target":"Result"},{"type":"punctuation","value":"<"},{"type":"link","value":"V","target":"V"},{"type":"punctuation","value":", "},{"type":"link","value":"FusedError","target":"FusedError"},{"type":"punctuation","value":">"},{"type":"punctuation","value":", "},{"type":"link","value":"FusedSource","target":"FusedSource"},{"type":"punctuation","value":")"},{"type":"newline"},{"type":"keyword","value":"where"},{"type":"newline"},{"type":"indent"},{"type":"link","value":"F","target":"F"},{"type":"punctuation","value":": "},{"type":"link","value":"FnOnce","target":"FnOnce"},{"type":"punctuation","value":")"},{"type":"space"},{"type":"returns"},{"type":"space"},{"type":"link","value":"Result","target":"Result"},{"type":"punctuation","value":"<"},{"type":"link","value":"V","target":"V"},{"type":"punctuation","value":", "},{"type":"link","value":"FusedError","target":"FusedError"},{"type":"punctuation","value":">"}]
+
+            Answer a request: the stored outcome when ``key`` matches the entry,
+            otherwise the outcome of ``engine``, which replaces the entry.
+            
+            A failure for which ``FusedError::is_validation`` holds is returned
+            without replacing the entry, so the next request with the same key
+            runs the engine again.
+            
+            The entry stays locked while ``engine`` runs, so concurrent requests
+            for one key run the engine once.
+
+         .. rust:function:: rgpot_core::fused::FusedCache::invalidate
+            :index: -1
+            :vis: pub
+            :layout: [{"type":"keyword","value":"fn"},{"type":"space"},{"type":"name","value":"invalidate"},{"type":"punctuation","value":"("},{"type":"operator","value":"&"},{"type":"keyword","value":"self"},{"type":"punctuation","value":")"}]
+
+            Declare that the potential changed in place. The next request has
+            another key, so it runs the engine even at the stored positions.
+
+         .. rust:function:: rgpot_core::fused::FusedCache::key
+            :index: -1
+            :vis: pub
+            :layout: [{"type":"keyword","value":"fn"},{"type":"space"},{"type":"name","value":"key"},{"type":"punctuation","value":"("},{"type":"operator","value":"&"},{"type":"keyword","value":"self"},{"type":"punctuation","value":", "},{"type":"name","value":"positions"},{"type":"punctuation","value":": "},{"type":"punctuation","value":"&"},{"type":"punctuation","value":"["},{"type":"link","value":"f64","target":"f64"},{"type":"punctuation","value":"]"},{"type":"punctuation","value":", "},{"type":"name","value":"atomic_numbers"},{"type":"punctuation","value":": "},{"type":"link","value":"Option","target":"Option"},{"type":"punctuation","value":"<"},{"type":"punctuation","value":"&"},{"type":"punctuation","value":"["},{"type":"link","value":"i32","target":"i32"},{"type":"punctuation","value":"]"},{"type":"punctuation","value":">"},{"type":"punctuation","value":", "},{"type":"name","value":"cell"},{"type":"punctuation","value":": "},{"type":"link","value":"Option","target":"Option"},{"type":"punctuation","value":"<"},{"type":"punctuation","value":"&"},{"type":"punctuation","value":"["},{"type":"link","value":"f64","target":"f64"},{"type":"punctuation","value":"]"},{"type":"punctuation","value":">"},{"type":"punctuation","value":")"},{"type":"space"},{"type":"returns"},{"type":"space"},{"type":"link","value":"FusedKey","target":"FusedKey"}]
+
+            The key of a request at ``positions`` under the current settings.
+
+         .. rust:function:: rgpot_core::fused::FusedCache::new
+            :index: -1
+            :vis: pub
+            :layout: [{"type":"keyword","value":"fn"},{"type":"space"},{"type":"name","value":"new"},{"type":"punctuation","value":"("},{"type":"punctuation","value":")"},{"type":"space"},{"type":"returns"},{"type":"space"},{"type":"link","value":"Self","target":"Self"}]
+
+            An empty cache with default settings and zeroed counters.
+
+         .. rust:function:: rgpot_core::fused::FusedCache::reset_counts
+            :index: -1
+            :vis: pub
+            :layout: [{"type":"keyword","value":"fn"},{"type":"space"},{"type":"name","value":"reset_counts"},{"type":"punctuation","value":"("},{"type":"operator","value":"&"},{"type":"keyword","value":"self"},{"type":"punctuation","value":")"}]
+
+            Zeroes the computed and served counters. Stored entries stay.
+
+         .. rust:function:: rgpot_core::fused::FusedCache::served
+            :index: -1
+            :vis: pub
+            :layout: [{"type":"keyword","value":"fn"},{"type":"space"},{"type":"name","value":"served"},{"type":"punctuation","value":"("},{"type":"operator","value":"&"},{"type":"keyword","value":"self"},{"type":"punctuation","value":")"},{"type":"space"},{"type":"returns"},{"type":"space"},{"type":"link","value":"u64","target":"u64"}]
+
+            Requests answered from the stored entry.
+
+         .. rust:function:: rgpot_core::fused::FusedCache::set_settings
+            :index: -1
+            :vis: pub
+            :layout: [{"type":"keyword","value":"fn"},{"type":"space"},{"type":"name","value":"set_settings"},{"type":"punctuation","value":"("},{"type":"operator","value":"&"},{"type":"keyword","value":"self"},{"type":"punctuation","value":", "},{"type":"name","value":"settings"},{"type":"punctuation","value":": "},{"type":"link","value":"FusedSettings","target":"FusedSettings"},{"type":"punctuation","value":")"}]
+
+            Replace the engine settings. The stored entry stays; a request made
+            under the new settings has another key and runs the engine.
+
+         .. rust:function:: rgpot_core::fused::FusedCache::settings
+            :index: -1
+            :vis: pub
+            :layout: [{"type":"keyword","value":"fn"},{"type":"space"},{"type":"name","value":"settings"},{"type":"punctuation","value":"("},{"type":"operator","value":"&"},{"type":"keyword","value":"self"},{"type":"punctuation","value":")"},{"type":"space"},{"type":"returns"},{"type":"space"},{"type":"link","value":"FusedSettings","target":"FusedSettings"}]
+
+            The engine settings requests are keyed on.
+
+         .. rust:function:: rgpot_core::fused::FusedCache::stored_error
+            :index: -1
+            :vis: pub
+            :layout: [{"type":"keyword","value":"fn"},{"type":"space"},{"type":"name","value":"stored_error"},{"type":"punctuation","value":"("},{"type":"operator","value":"&"},{"type":"keyword","value":"self"},{"type":"punctuation","value":")"},{"type":"space"},{"type":"returns"},{"type":"space"},{"type":"link","value":"Option","target":"Option"},{"type":"punctuation","value":"<"},{"type":"link","value":"FusedError","target":"FusedError"},{"type":"punctuation","value":">"}]
+
+            The failure stored for the last evaluated key, if it failed.
+
+      .. rubric:: Traits implemented
+
+
+      .. rust:impl:: rgpot_core::fused::FusedCache::Default
+         :index: -1
+         :vis: pub
+         :layout: [{"type":"keyword","value":"impl"},{"type":"punctuation","value":"<"},{"type":"name","value":"V"},{"type":"punctuation","value":">"},{"type":"space"},{"type":"link","value":"Default","target":"Default"},{"type":"space"},{"type":"keyword","value":"for"},{"type":"space"},{"type":"link","value":"FusedCache","target":"FusedCache"},{"type":"punctuation","value":"<"},{"type":"link","value":"V","target":"V"},{"type":"punctuation","value":">"}]
+         :toc: impl Default for FusedCache
+
+
+   .. rust:struct:: rgpot_core::fused::FusedFingerprint
+      :index: 1
+      :vis: pub
+      :toc: struct FusedFingerprint
+      :layout: [{"type":"keyword","value":"struct"},{"type":"space"},{"type":"name","value":"FusedFingerprint"}]
+
+      Everything but the positions that decides the answer of an engine call.
+
+   .. rust:struct:: rgpot_core::fused::FusedKey
+      :index: 1
+      :vis: pub
+      :toc: struct FusedKey
+      :layout: [{"type":"keyword","value":"struct"},{"type":"space"},{"type":"name","value":"FusedKey"}]
+
+      Positions by bit pattern, plus the fingerprint. Equality is exact.
+
+      .. rubric:: Implementations
+
+
+      .. rust:impl:: rgpot_core::fused::FusedKey
+         :index: -1
+         :vis: pub
+         :layout: [{"type":"keyword","value":"impl"},{"type":"space"},{"type":"link","value":"FusedKey","target":"FusedKey"}]
+         :toc: impl FusedKey
+
+
+         .. rubric:: Functions
+
+
+         .. rust:function:: rgpot_core::fused::FusedKey::new
+            :index: -1
+            :vis: pub
+            :layout: [{"type":"keyword","value":"fn"},{"type":"space"},{"type":"name","value":"new"},{"type":"punctuation","value":"("},{"type":"name","value":"positions"},{"type":"punctuation","value":": "},{"type":"punctuation","value":"&"},{"type":"punctuation","value":"["},{"type":"link","value":"f64","target":"f64"},{"type":"punctuation","value":"]"},{"type":"punctuation","value":", "},{"type":"name","value":"fingerprint"},{"type":"punctuation","value":": "},{"type":"link","value":"FusedFingerprint","target":"FusedFingerprint"},{"type":"punctuation","value":")"},{"type":"space"},{"type":"returns"},{"type":"space"},{"type":"link","value":"Self","target":"Self"}]
+
+            The key of a request at ``positions`` with the given fingerprint.
+            Positions are kept by bit pattern.
+
+   .. rust:struct:: rgpot_core::fused::FusedSettings
+      :index: 1
+      :vis: pub
+      :toc: struct FusedSettings
+      :layout: [{"type":"keyword","value":"struct"},{"type":"space"},{"type":"name","value":"FusedSettings"}]
+
+      Settings of the engine that change its answer at a fixed geometry.
+      
+      Two requests at the same positions share an outcome only when every field
+      here, and the species and cell, are equal. Floating-point fields are
+      compared by bit pattern.
+
+      .. rust:variable:: rgpot_core::fused::FusedSettings::periodic
+         :index: 2
+         :vis: pub
+         :toc: periodic
+         :layout: [{"type":"name","value":"periodic"},{"type":"punctuation","value":": "},{"type":"punctuation","value":"["},{"type":"link","value":"bool","target":"bool"},{"type":"punctuation","value":"; "},{"type":"literal","value":"3"},{"type":"punctuation","value":"]"}]
+
+         Periodicity along each cell vector.
+
+      .. rust:variable:: rgpot_core::fused::FusedSettings::charge
+         :index: 2
+         :vis: pub
+         :toc: charge
+         :layout: [{"type":"name","value":"charge"},{"type":"punctuation","value":": "},{"type":"link","value":"f64","target":"f64"}]
+
+         Total charge, in elementary charges.
+
+      .. rust:variable:: rgpot_core::fused::FusedSettings::spin
+         :index: 2
+         :vis: pub
+         :toc: spin
+         :layout: [{"type":"name","value":"spin"},{"type":"punctuation","value":": "},{"type":"link","value":"i32","target":"i32"}]
+
+         Number of unpaired electrons.
+
+      .. rust:variable:: rgpot_core::fused::FusedSettings::accuracy
+         :index: 2
+         :vis: pub
+         :toc: accuracy
+         :layout: [{"type":"name","value":"accuracy"},{"type":"punctuation","value":": "},{"type":"link","value":"f64","target":"f64"}]
+
+         Numerical accuracy level of the engine.
+
+      .. rust:variable:: rgpot_core::fused::FusedSettings::electronic_temperature
+         :index: 2
+         :vis: pub
+         :toc: electronic_temperature
+         :layout: [{"type":"name","value":"electronic_temperature"},{"type":"punctuation","value":": "},{"type":"link","value":"f64","target":"f64"}]
+
+         Electronic temperature, in kelvin.
+
+      .. rust:variable:: rgpot_core::fused::FusedSettings::scc_max_iterations
+         :index: 2
+         :vis: pub
+         :toc: scc_max_iterations
+         :layout: [{"type":"name","value":"scc_max_iterations"},{"type":"punctuation","value":": "},{"type":"link","value":"u32","target":"u32"}]
+
+         SCC iteration budget.
+
+      .. rust:variable:: rgpot_core::fused::FusedSettings::scc_mixer
+         :index: 2
+         :vis: pub
+         :toc: scc_mixer
+         :layout: [{"type":"name","value":"scc_mixer"},{"type":"punctuation","value":": "},{"type":"link","value":"String","target":"String"}]
+
+         Name of the SCC mixer.
+
+      .. rust:variable:: rgpot_core::fused::FusedSettings::engine_build
+         :index: 2
+         :vis: pub
+         :toc: engine_build
+         :layout: [{"type":"name","value":"engine_build"},{"type":"punctuation","value":": "},{"type":"link","value":"String","target":"String"}]
+
+         Build or version string of the engine.
+
+      .. rubric:: Implementations
+
+
+      .. rust:impl:: rgpot_core::fused::FusedSettings
+         :index: -1
+         :vis: pub
+         :layout: [{"type":"keyword","value":"impl"},{"type":"space"},{"type":"link","value":"FusedSettings","target":"FusedSettings"}]
+         :toc: impl FusedSettings
+
+
+         .. rubric:: Functions
+
+
+         .. rust:function:: rgpot_core::fused::FusedSettings::fingerprint
+            :index: -1
+            :vis: pub
+            :layout: [{"type":"keyword","value":"fn"},{"type":"space"},{"type":"name","value":"fingerprint"},{"type":"punctuation","value":"("},{"type":"operator","value":"&"},{"type":"keyword","value":"self"},{"type":"punctuation","value":", "},{"type":"name","value":"atomic_numbers"},{"type":"punctuation","value":": "},{"type":"link","value":"Option","target":"Option"},{"type":"punctuation","value":"<"},{"type":"punctuation","value":"&"},{"type":"punctuation","value":"["},{"type":"link","value":"i32","target":"i32"},{"type":"punctuation","value":"]"},{"type":"punctuation","value":">"},{"type":"punctuation","value":", "},{"type":"name","value":"cell"},{"type":"punctuation","value":": "},{"type":"link","value":"Option","target":"Option"},{"type":"punctuation","value":"<"},{"type":"punctuation","value":"&"},{"type":"punctuation","value":"["},{"type":"link","value":"f64","target":"f64"},{"type":"punctuation","value":"]"},{"type":"punctuation","value":">"},{"type":"punctuation","value":", "},{"type":"name","value":"epoch"},{"type":"punctuation","value":": "},{"type":"link","value":"u64","target":"u64"},{"type":"punctuation","value":")"},{"type":"space"},{"type":"returns"},{"type":"space"},{"type":"link","value":"FusedFingerprint","target":"FusedFingerprint"}]
+
+            The fingerprint of these settings for a geometry with the given
+            species and cell. ``epoch`` is the cache's invalidation counter.
+
+         .. rust:function:: rgpot_core::fused::FusedSettings::with_accuracy
+            :index: -1
+            :vis: pub
+            :layout: [{"type":"keyword","value":"fn"},{"type":"space"},{"type":"name","value":"with_accuracy"},{"type":"punctuation","value":"("},{"type":"keyword","value":"mut"},{"type":"space"},{"type":"keyword","value":"self"},{"type":"punctuation","value":", "},{"type":"name","value":"accuracy"},{"type":"punctuation","value":": "},{"type":"link","value":"f64","target":"f64"},{"type":"punctuation","value":")"},{"type":"space"},{"type":"returns"},{"type":"space"},{"type":"link","value":"Self","target":"Self"}]
+
+            Sets the numerical accuracy level of the engine.
+
+         .. rust:function:: rgpot_core::fused::FusedSettings::with_charge
+            :index: -1
+            :vis: pub
+            :layout: [{"type":"keyword","value":"fn"},{"type":"space"},{"type":"name","value":"with_charge"},{"type":"punctuation","value":"("},{"type":"keyword","value":"mut"},{"type":"space"},{"type":"keyword","value":"self"},{"type":"punctuation","value":", "},{"type":"name","value":"charge"},{"type":"punctuation","value":": "},{"type":"link","value":"f64","target":"f64"},{"type":"punctuation","value":")"},{"type":"space"},{"type":"returns"},{"type":"space"},{"type":"link","value":"Self","target":"Self"}]
+
+            Sets the total charge, in elementary charges.
+
+         .. rust:function:: rgpot_core::fused::FusedSettings::with_electronic_temperature
+            :index: -1
+            :vis: pub
+            :layout: [{"type":"keyword","value":"fn"},{"type":"space"},{"type":"name","value":"with_electronic_temperature"},{"type":"punctuation","value":"("},{"type":"keyword","value":"mut"},{"type":"space"},{"type":"keyword","value":"self"},{"type":"punctuation","value":", "},{"type":"name","value":"kelvin"},{"type":"punctuation","value":": "},{"type":"link","value":"f64","target":"f64"},{"type":"punctuation","value":")"},{"type":"space"},{"type":"returns"},{"type":"space"},{"type":"link","value":"Self","target":"Self"}]
+
+            Sets the electronic temperature, in kelvin.
+
+         .. rust:function:: rgpot_core::fused::FusedSettings::with_engine_build
+            :index: -1
+            :vis: pub
+            :layout: [{"type":"keyword","value":"fn"},{"type":"space"},{"type":"name","value":"with_engine_build"},{"type":"punctuation","value":"("},{"type":"keyword","value":"mut"},{"type":"space"},{"type":"keyword","value":"self"},{"type":"punctuation","value":", "},{"type":"name","value":"build"},{"type":"punctuation","value":": "},{"type":"keyword","value":"impl"},{"type":"space"},{"type":"link","value":"Into","target":"Into"},{"type":"punctuation","value":"<"},{"type":"link","value":"String","target":"String"},{"type":"punctuation","value":">"},{"type":"punctuation","value":")"},{"type":"space"},{"type":"returns"},{"type":"space"},{"type":"link","value":"Self","target":"Self"}]
+
+            Sets the build or version string of the engine.
+
+         .. rust:function:: rgpot_core::fused::FusedSettings::with_periodic
+            :index: -1
+            :vis: pub
+            :layout: [{"type":"keyword","value":"fn"},{"type":"space"},{"type":"name","value":"with_periodic"},{"type":"punctuation","value":"("},{"type":"keyword","value":"mut"},{"type":"space"},{"type":"keyword","value":"self"},{"type":"punctuation","value":", "},{"type":"name","value":"periodic"},{"type":"punctuation","value":": "},{"type":"punctuation","value":"["},{"type":"link","value":"bool","target":"bool"},{"type":"punctuation","value":"; "},{"type":"literal","value":"3"},{"type":"punctuation","value":"]"},{"type":"punctuation","value":")"},{"type":"space"},{"type":"returns"},{"type":"space"},{"type":"link","value":"Self","target":"Self"}]
+
+            Sets the periodicity.
+
+         .. rust:function:: rgpot_core::fused::FusedSettings::with_scc_max_iterations
+            :index: -1
+            :vis: pub
+            :layout: [{"type":"keyword","value":"fn"},{"type":"space"},{"type":"name","value":"with_scc_max_iterations"},{"type":"punctuation","value":"("},{"type":"keyword","value":"mut"},{"type":"space"},{"type":"keyword","value":"self"},{"type":"punctuation","value":", "},{"type":"name","value":"iterations"},{"type":"punctuation","value":": "},{"type":"link","value":"u32","target":"u32"},{"type":"punctuation","value":")"},{"type":"space"},{"type":"returns"},{"type":"space"},{"type":"link","value":"Self","target":"Self"}]
+
+            Sets the SCC iteration budget.
+
+         .. rust:function:: rgpot_core::fused::FusedSettings::with_scc_mixer
+            :index: -1
+            :vis: pub
+            :layout: [{"type":"keyword","value":"fn"},{"type":"space"},{"type":"name","value":"with_scc_mixer"},{"type":"punctuation","value":"("},{"type":"keyword","value":"mut"},{"type":"space"},{"type":"keyword","value":"self"},{"type":"punctuation","value":", "},{"type":"name","value":"mixer"},{"type":"punctuation","value":": "},{"type":"keyword","value":"impl"},{"type":"space"},{"type":"link","value":"Into","target":"Into"},{"type":"punctuation","value":"<"},{"type":"link","value":"String","target":"String"},{"type":"punctuation","value":">"},{"type":"punctuation","value":")"},{"type":"space"},{"type":"returns"},{"type":"space"},{"type":"link","value":"Self","target":"Self"}]
+
+            Sets the name of the SCC mixer.
+
+         .. rust:function:: rgpot_core::fused::FusedSettings::with_spin
+            :index: -1
+            :vis: pub
+            :layout: [{"type":"keyword","value":"fn"},{"type":"space"},{"type":"name","value":"with_spin"},{"type":"punctuation","value":"("},{"type":"keyword","value":"mut"},{"type":"space"},{"type":"keyword","value":"self"},{"type":"punctuation","value":", "},{"type":"name","value":"spin"},{"type":"punctuation","value":": "},{"type":"link","value":"i32","target":"i32"},{"type":"punctuation","value":")"},{"type":"space"},{"type":"returns"},{"type":"space"},{"type":"link","value":"Self","target":"Self"}]
+
+            Sets the number of unpaired electrons.
+
+   .. rust:struct:: rgpot_core::fused::FusedValue
+      :index: 1
+      :vis: pub
+      :toc: struct FusedValue
+      :layout: [{"type":"keyword","value":"struct"},{"type":"space"},{"type":"name","value":"FusedValue"}]
+
+      Energy, variance and forces (``3 * n_atoms``, row-major) of one fused
+      evaluation.
+
+      .. rust:variable:: rgpot_core::fused::FusedValue::energy
+         :index: 2
+         :vis: pub
+         :toc: energy
+         :layout: [{"type":"name","value":"energy"},{"type":"punctuation","value":": "},{"type":"link","value":"f64","target":"f64"}]
+
+
+      .. rust:variable:: rgpot_core::fused::FusedValue::variance
+         :index: 2
+         :vis: pub
+         :toc: variance
+         :layout: [{"type":"name","value":"variance"},{"type":"punctuation","value":": "},{"type":"link","value":"f64","target":"f64"}]
+
+
+      .. rust:variable:: rgpot_core::fused::FusedValue::forces
+         :index: 2
+         :vis: pub
+         :toc: forces
+         :layout: [{"type":"name","value":"forces"},{"type":"punctuation","value":": "},{"type":"link","value":"Vec","target":"Vec"},{"type":"punctuation","value":"<"},{"type":"link","value":"f64","target":"f64"},{"type":"punctuation","value":">"}]
+

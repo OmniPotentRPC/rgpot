@@ -1,0 +1,18 @@
+.. index:: pair: enum; Overlap
+.. _doxid-namespacergpot_1_1nlist_1a6fc9a6e5cc7bd4bdb94b10b09e397965:
+
+enum rgpot::nlist::Overlap
+==========================
+
+What a pair of atoms on one point does: nothing, or makes the energy NaN.
+
+.. ref-code-block:: cpp
+	:class: doxyrest-overview-code-block
+
+	#include <PairSum.hpp>
+
+	enum Overlap {
+	    :target:`Skip<doxid-namespacergpot_1_1nlist_1a6fc9a6e5cc7bd4bdb94b10b09e397965a72ef2b9b6965d078e3c7f95487a82d1c>`,
+	    :target:`Poison<doxid-namespacergpot_1_1nlist_1a6fc9a6e5cc7bd4bdb94b10b09e397965a3a9d1818d0d7f5646e63465baf7d366f>`,
+	};
+

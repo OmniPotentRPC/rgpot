@@ -119,6 +119,11 @@
       :layout: [{"type":"keyword","value":"fn"},{"type":"space"},{"type":"name","value":"library_candidates"},{"type":"punctuation","value":"("},{"type":"name","value":"prefix"},{"type":"punctuation","value":": "},{"type":"punctuation","value":"&"},{"type":"link","value":"str","target":"str"},{"type":"punctuation","value":", "},{"type":"name","value":"explicit_path"},{"type":"punctuation","value":": "},{"type":"link","value":"Option","target":"Option"},{"type":"punctuation","value":"<"},{"type":"punctuation","value":"&"},{"type":"link","value":"str","target":"str"},{"type":"punctuation","value":">"},{"type":"punctuation","value":")"},{"type":"space"},{"type":"returns"},{"type":"space"},{"type":"link","value":"Vec","target":"Vec"},{"type":"punctuation","value":"<"},{"type":"link","value":"String","target":"String"},{"type":"punctuation","value":">"}]
 
       Ordered shared-library candidates for a backend prefix.
+      
+      A non-empty explicit path is the only candidate. Otherwise the non-empty
+      values of the two hint variables (``CPMDC_LIBRARY`` and ``RGPOT_CPMDC_ENGINE``
+      for the prefix ``cpmdc``) are the only candidates when either is set, and
+      the platform default names are tried only when neither is.
 
    .. rubric:: Structs and Unions
 

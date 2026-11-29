@@ -1,0 +1,102 @@
+.. index:: pair: class; rgpot::MEAMPot
+.. _doxid-classrgpot_1_1_m_e_a_m_pot:
+
+class rgpot::MEAMPot
+====================
+
+.. toctree::
+	:hidden:
+
+Overview
+~~~~~~~~
+
+MEAM and 2NN MEAM potential. :ref:`More...<details-classrgpot_1_1_m_e_a_m_pot>`
+
+
+.. ref-code-block:: cpp
+	:class: doxyrest-overview-code-block
+
+	#include <MEAMPot.hpp>
+	
+	class MEAMPot: public rgpot::Potential< MEAMPot > {
+	public:
+		// construction
+	
+		:target:`MEAMPot<doxid-classrgpot_1_1_m_e_a_m_pot_1ac78cf1c4ce1f98b9adb8d9f1e9c66274>`(const :ref:`MEAMConfig<doxid-structrgpot_1_1_m_e_a_m_config>`& config);
+		:ref:`MEAMPot<doxid-classrgpot_1_1_m_e_a_m_pot_1a861fc4aecfd1852e87ed6a41321cad41>`(:ref:`MEAMModel<doxid-classrgpot_1_1_m_e_a_m_model>` model, bool periodic, bool stress, std::vector<int> atomic_numbers = {});
+
+		// methods
+	
+		virtual :ref:`PotCaps<doxid-structrgpot_1_1_pot_caps>` :ref:`caps<doxid-classrgpot_1_1_m_e_a_m_pot_1a5dafaa9b94dd70125970f60083f0c12e>`() const;
+		virtual uint64_t :ref:`paramsKey<doxid-classrgpot_1_1_m_e_a_m_pot_1a67f7d16bcab6c205af92c17231691300>`() const;
+		double :ref:`cutoff<doxid-classrgpot_1_1_m_e_a_m_pot_1a75e8f6d5ffc8a1a42852df3858803159>`() const;
+		const :ref:`MEAMModel<doxid-classrgpot_1_1_m_e_a_m_model>`& :target:`model<doxid-classrgpot_1_1_m_e_a_m_pot_1a6b8564c5fb2c3f7f09902f6768122537>`() const;
+		void :target:`forceImpl<doxid-classrgpot_1_1_m_e_a_m_pot_1ab97a16069be88d2bf0414103067fc995>`(const :ref:`ForceInput<doxid-structrgpot_1_1_force_input>`& in, :ref:`ForceOut<doxid-structrgpot_1_1_force_out>`* out) const;
+	};
+.. _details-classrgpot_1_1_m_e_a_m_pot:
+
+Detailed Documentation
+~~~~~~~~~~~~~~~~~~~~~~
+
+MEAM and 2NN MEAM potential.
+
+Construction
+------------
+
+.. index:: pair: function; MEAMPot
+.. _doxid-classrgpot_1_1_m_e_a_m_pot_1a861fc4aecfd1852e87ed6a41321cad41:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	MEAMPot(:ref:`MEAMModel<doxid-classrgpot_1_1_m_e_a_m_model>` model, bool periodic, bool stress, std::vector<int> atomic_numbers = {})
+
+
+
+.. rubric:: Parameters:
+
+.. list-table::
+	:widths: 20 80
+
+	*
+		- atomic_numbers
+
+		- One per element of the model, or empty to read each from the leading symbol of its library name (and from the library column when the name has none).
+
+Methods
+-------
+
+.. index:: pair: function; caps
+.. _doxid-classrgpot_1_1_m_e_a_m_pot_1a5dafaa9b94dd70125970f60083f0c12e:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	virtual :ref:`PotCaps<doxid-structrgpot_1_1_pot_caps>` caps() const
+
+Concurrency and evaluation capabilities of this potential.
+
+Multi-threaded callers (NEB images, dimer endpoints) derive their sharing and cloning policy from this instead of hard-coded lists.
+
+.. index:: pair: function; paramsKey
+.. _doxid-classrgpot_1_1_m_e_a_m_pot_1a67f7d16bcab6c205af92c17231691300:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	virtual uint64_t paramsKey() const
+
+Fingerprint of the potential's parameter set.
+
+Mixed into the result-cache key so results never cross parameter sets. Implementations hash their config field by field (see :ref:`ParamHash.hpp <doxid-_param_hash_8hpp_source>`) plus a kernel-version salt that changes whenever the numerics change. The default (0) suits parameter-free potentials whose numerics never changed.
+
+.. index:: pair: function; cutoff
+.. _doxid-classrgpot_1_1_m_e_a_m_pot_1a75e8f6d5ffc8a1a42852df3858803159:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	double cutoff() const
+
+Radial cutoff rc of the model, in Angstrom.
+

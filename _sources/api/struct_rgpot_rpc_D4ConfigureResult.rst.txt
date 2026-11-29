@@ -1,0 +1,46 @@
+.. index:: pair: struct; rgpot::rpc::D4ConfigureResult
+.. _doxid-structrgpot_1_1rpc_1_1_d4_configure_result:
+
+struct rgpot::rpc::D4ConfigureResult
+====================================
+
+.. toctree::
+	:hidden:
+
+Overview
+~~~~~~~~
+
+
+
+
+.. ref-code-block:: cpp
+	:class: doxyrest-overview-code-block
+
+	
+	struct D4ConfigureResult {
+		// fields
+	
+		bool :target:`ok<doxid-structrgpot_1_1rpc_1_1_d4_configure_result_1a72c4de120fe597fd5d3f7347138db9dd>` = false;
+		std::unique_ptr<:ref:`D4Pot<doxid-classrgpot_1_1_d4_pot>`> :ref:`replacement<doxid-structrgpot_1_1rpc_1_1_d4_configure_result_1af9f6d1b45648a583d9b4e9891ad9540d>`;
+		std::string :target:`message<doxid-structrgpot_1_1rpc_1_1_d4_configure_result_1abe38d67d34a461eecac56d40a627394d>`;
+	};
+.. _details-structrgpot_1_1rpc_1_1_d4_configure_result:
+
+Detailed Documentation
+~~~~~~~~~~~~~~~~~~~~~~
+
+
+
+Fields
+------
+
+.. index:: pair: variable; replacement
+.. _doxid-structrgpot_1_1rpc_1_1_d4_configure_result_1af9f6d1b45648a583d9b4e9891ad9540d:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	std::unique_ptr<:ref:`D4Pot<doxid-classrgpot_1_1_d4_pot>`> replacement
+
+Set when the arm was accepted; the caller swaps it in.
+

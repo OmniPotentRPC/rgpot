@@ -1,0 +1,220 @@
+===========
+``mod mdi``
+===========
+
+
+.. rust:module:: rgpot_core::mdi
+   :index: 0
+   :vis: pub
+
+   Optional MolSSI Driver Interface engine frontend.
+   
+   The frontend is deliberately only a protocol adapter. It dispatches every
+   evaluation through [``rgpot_potential_calculate``](crate::c_api::potential::rgpot_potential_calculate),
+   so no concrete potential is known here. MDI quantities are atomic units;
+   callbacks continue to receive rgpot's native Angstrom/eV units.
+
+   .. rust:use:: rgpot_core::mdi
+      :used_name: self
+
+
+   .. rust:use:: rgpot_core
+      :used_name: crate
+
+
+   .. rust:use:: std::ffi::CStr
+      :used_name: CStr
+
+
+   .. rust:use:: std::ffi::CString
+      :used_name: CString
+
+
+   .. rust:use:: std::ffi::c_char
+      :used_name: c_char
+
+
+   .. rust:use:: std::ffi::c_int
+      :used_name: c_int
+
+
+   .. rust:use:: std::ffi::c_void
+      :used_name: c_void
+
+
+   .. rust:use:: std::path::Path
+      :used_name: Path
+
+
+   .. rust:use:: std::path::PathBuf
+      :used_name: PathBuf
+
+
+   .. rust:use:: libloading::Library
+      :used_name: Library
+
+
+   .. rust:use:: rgpot_core::c_api::potential::rgpot_potential_calculate
+      :used_name: rgpot_potential_calculate
+
+
+   .. rust:use:: rgpot_core::eindir::rgpot_potential_t
+      :used_name: rgpot_potential_t
+
+
+   .. rust:use:: rgpot_core::status::rgpot_status_t
+      :used_name: rgpot_status_t
+
+
+   .. rust:use:: rgpot_core::tensor::copy_f64_tensor
+      :used_name: copy_f64_tensor
+
+
+   .. rust:use:: rgpot_core::tensor::rgpot_tensor_cpu_f64_2d
+      :used_name: rgpot_tensor_cpu_f64_2d
+
+
+   .. rust:use:: rgpot_core::tensor::rgpot_tensor_cpu_f64_matrix3
+      :used_name: rgpot_tensor_cpu_f64_matrix3
+
+
+   .. rust:use:: rgpot_core::tensor::rgpot_tensor_cpu_i32_1d
+      :used_name: rgpot_tensor_cpu_i32_1d
+
+
+   .. rust:use:: rgpot_core::tensor::rgpot_tensor_free
+      :used_name: rgpot_tensor_free
+
+
+   .. rust:use:: rgpot_core::tensor::validate_positions
+      :used_name: validate_positions
+
+
+   .. rust:use:: rgpot_core::types::rgpot_force_input_t
+      :used_name: rgpot_force_input_t
+
+
+   .. rust:use:: rgpot_core::types::rgpot_force_out_t
+      :used_name: rgpot_force_out_t
+
+
+   .. rust:use:: rgpot_core::units::bohr_to_angstrom
+      :used_name: bohr_to_angstrom
+
+
+   .. rust:use:: rgpot_core::units::ev_per_angstrom_to_hartree_per_bohr
+      :used_name: ev_per_angstrom_to_hartree_per_bohr
+
+
+   .. rust:use:: rgpot_core::units::ev_to_hartree
+      :used_name: ev_to_hartree
+
+
+   .. rubric:: Functions
+
+
+   .. rust:function:: rgpot_core::mdi::serve_mdi
+      :index: 0
+      :vis: pub
+      :layout: [{"type":"keyword","value":"unsafe"},{"type":"space"},{"type":"keyword","value":"fn"},{"type":"space"},{"type":"name","value":"serve_mdi"},{"type":"punctuation","value":"("},{"type":"name","value":"pot"},{"type":"punctuation","value":": "},{"type":"operator","value":"*"},{"type":"keyword","value":"const"},{"type":"space"},{"type":"link","value":"rgpot_potential_t","target":"rgpot_potential_t"},{"type":"punctuation","value":", "},{"type":"name","value":"config"},{"type":"punctuation","value":": "},{"type":"punctuation","value":"&"},{"type":"link","value":"MdiEngineConfig","target":"MdiEngineConfig"},{"type":"punctuation","value":")"},{"type":"space"},{"type":"returns"},{"type":"space"},{"type":"link","value":"Result","target":"Result"},{"type":"punctuation","value":"<"},{"type":"link","value":"usize","target":"usize"},{"type":"punctuation","value":">"}]
+
+      Serve one MDI communicator from any rgpot potential.
+      
+      The call blocks through ``EXIT``. The returned count is the number of
+      potential evaluations, which can be smaller than the number of result
+      commands because energy and forces share one coordinate-keyed cache entry.
+      
+      **Safety**
+      
+      ``pot`` must remain a valid ``rgpot_potential_t`` for the duration of the call.
+      
+      The TCP method is refused with an error on a platform without POSIX sockets.
+
+   .. rubric:: Structs and Unions
+
+
+   .. rust:struct:: rgpot_core::mdi::MdiEngineConfig
+      :index: 1
+      :vis: pub
+      :toc: struct MdiEngineConfig
+      :layout: [{"type":"keyword","value":"struct"},{"type":"space"},{"type":"name","value":"MdiEngineConfig"}]
+
+      Runtime configuration for the optional MDI engine.
+
+      .. rust:variable:: rgpot_core::mdi::MdiEngineConfig::options
+         :index: 2
+         :vis: pub
+         :toc: options
+         :layout: [{"type":"name","value":"options"},{"type":"punctuation","value":": "},{"type":"link","value":"String","target":"String"}]
+
+         Options passed verbatim to ``MDI_Init_with_options``.
+
+      .. rust:variable:: rgpot_core::mdi::MdiEngineConfig::library_path
+         :index: 2
+         :vis: pub
+         :toc: library_path
+         :layout: [{"type":"name","value":"library_path"},{"type":"punctuation","value":": "},{"type":"link","value":"Option","target":"Option"},{"type":"punctuation","value":"<"},{"type":"link","value":"PathBuf","target":"PathBuf"},{"type":"punctuation","value":">"}]
+
+         Explicit official MDI Library shared object.
+
+      .. rubric:: Implementations
+
+
+      .. rust:impl:: rgpot_core::mdi::MdiEngineConfig
+         :index: -1
+         :vis: pub
+         :layout: [{"type":"keyword","value":"impl"},{"type":"space"},{"type":"link","value":"MdiEngineConfig","target":"MdiEngineConfig"}]
+         :toc: impl MdiEngineConfig
+
+
+         .. rubric:: Functions
+
+
+         .. rust:function:: rgpot_core::mdi::MdiEngineConfig::with_library_path
+            :index: -1
+            :vis: pub
+            :layout: [{"type":"keyword","value":"fn"},{"type":"space"},{"type":"name","value":"with_library_path"},{"type":"punctuation","value":"("},{"type":"keyword","value":"mut"},{"type":"space"},{"type":"keyword","value":"self"},{"type":"punctuation","value":", "},{"type":"name","value":"path"},{"type":"punctuation","value":": "},{"type":"keyword","value":"impl"},{"type":"space"},{"type":"link","value":"Into","target":"Into"},{"type":"punctuation","value":"<"},{"type":"link","value":"PathBuf","target":"PathBuf"},{"type":"punctuation","value":">"},{"type":"punctuation","value":")"},{"type":"space"},{"type":"returns"},{"type":"space"},{"type":"link","value":"Self","target":"Self"}]
+
+            Set the path to the official MDI Library shared object.
+
+         .. rust:function:: rgpot_core::mdi::MdiEngineConfig::with_options
+            :index: -1
+            :vis: pub
+            :layout: [{"type":"keyword","value":"fn"},{"type":"space"},{"type":"name","value":"with_options"},{"type":"punctuation","value":"("},{"type":"keyword","value":"mut"},{"type":"space"},{"type":"keyword","value":"self"},{"type":"punctuation","value":", "},{"type":"name","value":"options"},{"type":"punctuation","value":": "},{"type":"keyword","value":"impl"},{"type":"space"},{"type":"link","value":"Into","target":"Into"},{"type":"punctuation","value":"<"},{"type":"link","value":"String","target":"String"},{"type":"punctuation","value":">"},{"type":"punctuation","value":")"},{"type":"space"},{"type":"returns"},{"type":"space"},{"type":"link","value":"Self","target":"Self"}]
+
+            Set the MDI Library option string.
+
+      .. rubric:: Traits implemented
+
+
+      .. rust:impl:: rgpot_core::mdi::MdiEngineConfig::Default
+         :index: -1
+         :vis: pub
+         :layout: [{"type":"keyword","value":"impl"},{"type":"space"},{"type":"link","value":"Default","target":"Default"},{"type":"space"},{"type":"keyword","value":"for"},{"type":"space"},{"type":"link","value":"MdiEngineConfig","target":"MdiEngineConfig"}]
+         :toc: impl Default for MdiEngineConfig
+
+
+   .. rust:struct:: rgpot_core::mdi::MdiError
+      :index: 1
+      :vis: pub
+      :toc: struct MdiError
+      :layout: [{"type":"keyword","value":"struct"},{"type":"space"},{"type":"name","value":"MdiError"},{"type":"punctuation","value":"("},{"type":"link","value":"String","target":"String"},{"type":"punctuation","value":")"}]
+
+      A failure while loading, configuring, or serving through the MDI library.
+
+      .. rubric:: Traits implemented
+
+
+      .. rust:impl:: rgpot_core::mdi::MdiError::Display
+         :index: -1
+         :vis: pub
+         :layout: [{"type":"keyword","value":"impl"},{"type":"space"},{"type":"link","value":"std","target":"std"},{"type":"punctuation","value":"::"},{"type":"name","value":"fmt"},{"type":"punctuation","value":"::"},{"type":"name","value":"Display"},{"type":"space"},{"type":"keyword","value":"for"},{"type":"space"},{"type":"link","value":"MdiError","target":"MdiError"}]
+         :toc: impl Display for MdiError
+
+
+      .. rust:impl:: rgpot_core::mdi::MdiError::Error
+         :index: -1
+         :vis: pub
+         :layout: [{"type":"keyword","value":"impl"},{"type":"space"},{"type":"link","value":"std","target":"std"},{"type":"punctuation","value":"::"},{"type":"name","value":"error"},{"type":"punctuation","value":"::"},{"type":"name","value":"Error"},{"type":"space"},{"type":"keyword","value":"for"},{"type":"space"},{"type":"link","value":"MdiError","target":"MdiError"}]
+         :toc: impl Error for MdiError
+

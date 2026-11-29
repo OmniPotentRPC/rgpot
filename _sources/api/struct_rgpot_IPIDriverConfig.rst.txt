@@ -27,6 +27,7 @@ Where the driver connects, the species it serves, and how the geometry is handed
 		double :ref:`connect_timeout_s<doxid-structrgpot_1_1_i_p_i_driver_config_1aede5c1f876a8bd8c6633ccfc4efb29ac>` = 30.0;
 		double :ref:`timeout_s<doxid-structrgpot_1_1_i_p_i_driver_config_1aaf5af85dbdf8e086aa6d27097496ec00>` = 0.0;
 		double :ref:`cutoff<doxid-structrgpot_1_1_i_p_i_driver_config_1aee7c120f211eb46013b1409f2d31b141>` = 0.0;
+		bool :ref:`preserve_open_cell<doxid-structrgpot_1_1_i_p_i_driver_config_1ade8ba7c4354b681c9249ada0690d6c25>` = false;
 		double :ref:`stress_step<doxid-structrgpot_1_1_i_p_i_driver_config_1a6377735394e4df4533bde8ccf90494c5>` = 0.0;
 		bool :ref:`extras_json<doxid-structrgpot_1_1_i_p_i_driver_config_1a99d21ca24ea5112a4ddcdf04c9c1d529>` = true;
 	};
@@ -81,6 +82,16 @@ Seconds one message may take to arrive or send. 0 waits forever.
 	double cutoff = 0.0
 
 Interaction range in Angstrom. A periodic cell narrower than twice this is tiled, and an open box (singular cell) is padded by it.
+
+.. index:: pair: variable; preserve_open_cell
+.. _doxid-structrgpot_1_1_i_p_i_driver_config_1ade8ba7c4354b681c9249ada0690d6c25:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	bool preserve_open_cell = false
+
+Pass a singular cell to the evaluator unchanged. The default false pads it for kernels that require a finite box.
 
 .. index:: pair: variable; stress_step
 .. _doxid-structrgpot_1_1_i_p_i_driver_config_1a6377735394e4df4533bde8ccf90494c5:

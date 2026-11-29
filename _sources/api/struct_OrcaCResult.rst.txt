@@ -1,0 +1,133 @@
+.. index:: pair: struct; OrcaCResult
+.. _doxid-struct_orca_c_result:
+
+struct OrcaCResult
+==================
+
+.. toctree::
+	:hidden:
+
+Overview
+~~~~~~~~
+
+Per-call report. :ref:`More...<details-struct_orca_c_result>`
+
+
+.. ref-code-block:: cpp
+	:class: doxyrest-overview-code-block
+
+	#include <orcac.h>
+	
+	struct OrcaCResult {
+		// fields
+	
+		size_t :ref:`struct_size<doxid-struct_orca_c_result_1a668e767d49456de43a37c0f5d7f8f69e>`;
+		int :ref:`status<doxid-struct_orca_c_result_1a3efd2e28a705cfcc42347dac1a43b31a>`;
+		int :ref:`used_guess<doxid-struct_orca_c_result_1a32d6b142ac845b2dd09990a4e0c2ec1d>`;
+		int :ref:`retried_fresh<doxid-struct_orca_c_result_1ae5d368b8fe0ea9849a7da5797c54026f>`;
+		int :ref:`orca_runs<doxid-struct_orca_c_result_1ac2e3547ba5b1fcb8ca2d35be88775c31>`;
+		int :ref:`exit_code<doxid-struct_orca_c_result_1a5e9a595dc20ae86089de6d432ff81b52>`;
+		int :ref:`term_signal<doxid-struct_orca_c_result_1a13d17c1c47987cd59820d63edb539a14>`;
+		double :ref:`wall_s<doxid-struct_orca_c_result_1a0dd779c5ad36d3d52aea3e79b6639f6f>`;
+		char :ref:`message<doxid-struct_orca_c_result_1a380392682c5fcabaaab0919665500775>`[1024];
+	};
+.. _details-struct_orca_c_result:
+
+Detailed Documentation
+~~~~~~~~~~~~~~~~~~~~~~
+
+Per-call report. Set struct_size to sizeof(OrcaCResult) before the call. The library never writes past struct_size: a shorter layout gets the fields it holds and as much of message, still terminated, as fits; a longer one keeps its extra bytes untouched. Sizes below ORCAC_RESULT_MIN_SIZE are rejected with ORCAC_E_INVALID and nothing is written. Written on every other status.
+
+Fields
+------
+
+.. index:: pair: variable; struct_size
+.. _doxid-struct_orca_c_result_1a668e767d49456de43a37c0f5d7f8f69e:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	size_t struct_size
+
+set by the caller
+
+.. index:: pair: variable; status
+.. _doxid-struct_orca_c_result_1a3efd2e28a705cfcc42347dac1a43b31a:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	int status
+
+same value the call returned
+
+.. index:: pair: variable; used_guess
+.. _doxid-struct_orca_c_result_1a32d6b142ac845b2dd09990a4e0c2ec1d:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	int used_guess
+
+1 when the accepted run read MORead orbitals
+
+.. index:: pair: variable; retried_fresh
+.. _doxid-struct_orca_c_result_1ae5d368b8fe0ea9849a7da5797c54026f:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	int retried_fresh
+
+1 when a MORead run failed and a fresh run ran
+
+.. index:: pair: variable; orca_runs
+.. _doxid-struct_orca_c_result_1ac2e3547ba5b1fcb8ca2d35be88775c31:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	int orca_runs
+
+ORCA processes started by this call
+
+.. index:: pair: variable; exit_code
+.. _doxid-struct_orca_c_result_1a5e9a595dc20ae86089de6d432ff81b52:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	int exit_code
+
+exit status of the last run; -1 when none
+
+.. index:: pair: variable; term_signal
+.. _doxid-struct_orca_c_result_1a13d17c1c47987cd59820d63edb539a14:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	int term_signal
+
+signal that ended the last run; 0 when none
+
+.. index:: pair: variable; wall_s
+.. _doxid-struct_orca_c_result_1a0dd779c5ad36d3d52aea3e79b6639f6f:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	double wall_s
+
+wall time of the call in seconds
+
+.. index:: pair: variable; message
+.. _doxid-struct_orca_c_result_1a380392682c5fcabaaab0919665500775:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	char message[1024]
+
+"" on success, else error start
+

@@ -1,0 +1,54 @@
+.. index:: pair: class; rgpot::md::SplitMix64
+.. _doxid-classrgpot_1_1md_1_1_split_mix64:
+
+class rgpot::md::SplitMix64
+===========================
+
+.. toctree::
+	:hidden:
+
+Overview
+~~~~~~~~
+
+:ref:`SplitMix64 <doxid-classrgpot_1_1md_1_1_split_mix64>` generator with Box-Muller normals. :ref:`More...<details-classrgpot_1_1md_1_1_split_mix64>`
+
+
+.. ref-code-block:: cpp
+	:class: doxyrest-overview-code-block
+
+	#include <ProjectedLangevin.hpp>
+	
+	class SplitMix64 {
+	public:
+		// construction
+	
+		:target:`SplitMix64<doxid-classrgpot_1_1md_1_1_split_mix64_1a486900eacf5505e8d7489c5c0f40d2a2>`(std::uint64_t seed);
+
+		// methods
+	
+		std::uint64_t :target:`nextU64<doxid-classrgpot_1_1md_1_1_split_mix64_1a3a89b2a00fb443c4a7c59008035f1ca0>`();
+		double :ref:`nextUniform<doxid-classrgpot_1_1md_1_1_split_mix64_1a194388278717a249b9cc10abfc84674f>`();
+		double :target:`nextNormal<doxid-classrgpot_1_1md_1_1_split_mix64_1a000f5bb4a442c88202c480e2a9bc3079>`();
+	};
+.. _details-classrgpot_1_1md_1_1_split_mix64:
+
+Detailed Documentation
+~~~~~~~~~~~~~~~~~~~~~~
+
+:ref:`SplitMix64 <doxid-classrgpot_1_1md_1_1_split_mix64>` generator with Box-Muller normals.
+
+The stream is a pure function of the seed on every platform, unlike the standard distributions, so a seeded run replays exactly. The spare normal of the Box-Muller pair is part of the state.
+
+Methods
+-------
+
+.. index:: pair: function; nextUniform
+.. _doxid-classrgpot_1_1md_1_1_split_mix64_1a194388278717a249b9cc10abfc84674f:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	double nextUniform()
+
+Uniform in the open interval (0, 1).
+

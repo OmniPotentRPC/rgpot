@@ -7,9 +7,6 @@ class rgpot::lr::SumPot
 .. toctree::
 	:hidden:
 
-Overview
-~~~~~~~~
-
 
 
 
@@ -17,39 +14,44 @@ Overview
 	:class: doxyrest-overview-code-block
 
 	
-	class SumPot: public rgpot::Potential< SumPot > {
+	class SumPot: public :ref:`rgpot::SumPot<doxid-classrgpot_1_1_sum_pot>` {
 	public:
 		// construction
 	
-		:target:`SumPot<doxid-classrgpot_1_1lr_1_1_sum_pot_1a27a61fee2d71fa7c7d304ce23675720c>`();
+		:target:`SumPot<doxid-classrgpot_1_1lr_1_1_sum_pot_1a4a59d9d6a9c8048072482d7598c81944>`();
 
 		// methods
 	
-		void :target:`add<doxid-classrgpot_1_1lr_1_1_sum_pot_1a8104d173c327d14efa93a248f6102a44>`(std::unique_ptr<:ref:`PotentialBase<doxid-classrgpot_1_1_potential_base>`> term);
 		void :target:`shareNeighbours<doxid-classrgpot_1_1lr_1_1_sum_pot_1abdb31f03c4a67ce730575fb747663e62>`(std::shared_ptr<:ref:`DualList<doxid-classrgpot_1_1lr_1_1_dual_list>`> lists);
-		void :target:`forceImpl<doxid-classrgpot_1_1lr_1_1_sum_pot_1ae8b6b52d2f2ca44ad0f1105f5b3fa427>`(const :ref:`ForceInput<doxid-structrgpot_1_1_force_input>`& in, :ref:`ForceOut<doxid-structrgpot_1_1_force_out>`* out) const;
-		virtual :ref:`PotCaps<doxid-structrgpot_1_1_pot_caps>` :ref:`caps<doxid-classrgpot_1_1lr_1_1_sum_pot_1ab3c654f0eda1418de3c6af6bc1b07500>`() const;
-		std::size_t :target:`size<doxid-classrgpot_1_1lr_1_1_sum_pot_1a6371c7a0c9180160e662ed679ff9fb37>`() const;
 	};
-.. _details-classrgpot_1_1lr_1_1_sum_pot:
 
-Detailed Documentation
-~~~~~~~~~~~~~~~~~~~~~~
-
-
-
-Methods
--------
-
-.. index:: pair: function; caps
-.. _doxid-classrgpot_1_1lr_1_1_sum_pot_1ab3c654f0eda1418de3c6af6bc1b07500:
+Inherited Members
+-----------------
 
 .. ref-code-block:: cpp
-	:class: doxyrest-title-code-block
+	:class: doxyrest-overview-inherited-code-block
 
-	virtual :ref:`PotCaps<doxid-structrgpot_1_1_pot_caps>` caps() const
+	public:
+		// typedefs
+	
+		typedef std::function<void(std::string_view)> :ref:`LogSink<doxid-classrgpot_1_1_sum_pot_1a00ff447b23157aed8548621b0774c5fb>`;
 
-Concurrency and evaluation capabilities of this potential.
+		// structs
+	
+		struct :ref:`Entry<doxid-structrgpot_1_1_sum_pot_1_1_entry>`;
 
-Multi-threaded callers (NEB images, dimer endpoints) derive their sharing and cloning policy from this instead of hard-coded lists.
+		// methods
+	
+		void :ref:`add<doxid-classrgpot_1_1_sum_pot_1aa5583446170a8fae2a3e23cf34f437ee>`(std::unique_ptr<:ref:`PotentialBase<doxid-classrgpot_1_1_potential_base>`> term);
+		void :ref:`add<doxid-classrgpot_1_1_sum_pot_1a38e08baaf2115e0482f6c2678170fdf0>`(:ref:`SumTerm<doxid-structrgpot_1_1_sum_term>` spec, std::unique_ptr<:ref:`PotentialBase<doxid-classrgpot_1_1_potential_base>`> term);
+		void :ref:`setEnabled<doxid-classrgpot_1_1_sum_pot_1a58753f48a7a7ce39ab4785fddb2744ca>`(std::size_t index, bool enabled);
+		void :ref:`setWeight<doxid-classrgpot_1_1_sum_pot_1ad6b931cc5cb0840691ab75a8c3b57ac3>`(std::size_t index, double weight);
+		std::size_t :ref:`size<doxid-classrgpot_1_1_sum_pot_1aea3522ae00287f726990b76fb0f8b5a8>`() const;
+		const :ref:`SumTerm<doxid-structrgpot_1_1_sum_term>`& :ref:`term<doxid-classrgpot_1_1_sum_pot_1ad789958f52a6e25efebdb45f2e92fcd8>`(std::size_t index) const;
+		:ref:`PotentialBase<doxid-classrgpot_1_1_potential_base>`* :ref:`child<doxid-classrgpot_1_1_sum_pot_1ae8a4879715fdd5f90a3557ce16c8502d>`(std::size_t index) const;
+		const std::vector<:ref:`SumComponent<doxid-structrgpot_1_1_sum_component>`>& :ref:`lastComponents<doxid-classrgpot_1_1_sum_pot_1a22f161a0d14e137b23908f979d908b10>`() const;
+		void :ref:`setLogSink<doxid-classrgpot_1_1_sum_pot_1a2d37e1b4d57f13af81a2460c6e8a274a>`(LogSink sink);
+		void :ref:`forceImpl<doxid-classrgpot_1_1_sum_pot_1a99690d9d343e0ea24ab9dbacbf7a48a5>`(const :ref:`ForceInput<doxid-structrgpot_1_1_force_input>`& in, :ref:`ForceOut<doxid-structrgpot_1_1_force_out>`* out) const;
+		virtual :ref:`PotCaps<doxid-structrgpot_1_1_pot_caps>` :ref:`caps<doxid-classrgpot_1_1_sum_pot_1a2774c9bc7256dfb0fce1a35f8e8acdff>`() const;
+		virtual uint64_t :ref:`paramsKey<doxid-classrgpot_1_1_sum_pot_1a986e405f0955da453bc269ec843de2fa>`() const;
 

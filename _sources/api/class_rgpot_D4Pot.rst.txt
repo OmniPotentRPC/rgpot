@@ -32,6 +32,7 @@ Grimme DFT-D4 dispersion via the dftd4 ISO C API (``dftd4.h``). :ref:`More...<de
 		D4Pot& :target:`operator=<doxid-classrgpot_1_1_d4_pot_1a656427aea5646474a8ae96d20a9674a0>`(const D4Pot&);
 		void :target:`forceImpl<doxid-classrgpot_1_1_d4_pot_1a6e5076ed3e24f9dd7f18f3411f20f2a5>`(const :ref:`ForceInput<doxid-structrgpot_1_1_force_input>`& in, :ref:`ForceOut<doxid-structrgpot_1_1_force_out>`* out) const;
 		virtual :ref:`PotCaps<doxid-structrgpot_1_1_pot_caps>` :ref:`caps<doxid-classrgpot_1_1_d4_pot_1a58c8b564c9b666d938baa687dfcbaf13>`() const;
+		virtual uint64_t :ref:`paramsKey<doxid-classrgpot_1_1_d4_pot_1a8a0fe367fede65326d456e49ecf188cd>`() const;
 		const :ref:`D4Config<doxid-structrgpot_1_1_d4_config>`& :target:`config<doxid-classrgpot_1_1_d4_pot_1a6bc4bb94fc876ffd92e3c16f7c33dca4>`() const;
 	};
 .. _details-classrgpot_1_1_d4_pot:
@@ -41,7 +42,7 @@ Detailed Documentation
 
 Grimme DFT-D4 dispersion via the dftd4 ISO C API (``dftd4.h``).
 
-In-process Potential summand: :ref:`ForceInput <doxid-structrgpot_1_1_force_input>` in, energy+forces out. Do not fold this into :ref:`XcKernel::contract <doxid-classrgpot_1_1_xc_kernel_1ac16dbc411a5d52f883cc7f8a5652228c>` or applyFxc. The schema carries PotentialConfig.d4 @13, whose D4Params mirror :ref:`D4Config <doxid-structrgpot_1_1_d4_config>`, but nothing applies it: potserv's D4 backend runs the default :ref:`D4Config <doxid-structrgpot_1_1_d4_config>`, and configure() refuses the d4 arm on every backend. Wiring it waits on a DFT host summing :ref:`XcKernel <doxid-classrgpot_1_1_xc_kernel>` + VV10 + D4 on the wire (rgpot-8mse; rgpot-uw9w / rgpot-eipa add this as Edisp from rgpot-2ftk).
+In-process Potential summand: :ref:`ForceInput <doxid-structrgpot_1_1_force_input>` in, energy and forces out, and the stress when ``periodic`` is set. Do not fold this into :ref:`XcKernel::contract <doxid-classrgpot_1_1_xc_kernel_1ac16dbc411a5d52f883cc7f8a5652228c>` or applyFxc. PotentialConfig.d4 @13, whose D4Params mirror :ref:`D4Config <doxid-structrgpot_1_1_d4_config>`, configures potserv's D4 backend and a ``d4`` composite term, so a DFT engine with its own dispersion off can carry D4 beside it.
 
 Each instance owns ``dftd4_error`` / ``dftd4_structure`` / ``dftd4_model`` / ``dftd4_param`` handles. First force builds the structure and model; later forces call ``dftd4_update_structure``. Do not share one instance across threads.
 
@@ -59,4 +60,16 @@ Methods
 Concurrency and evaluation capabilities of this potential.
 
 Multi-threaded callers (NEB images, dimer endpoints) derive their sharing and cloning policy from this instead of hard-coded lists.
+
+.. index:: pair: function; paramsKey
+.. _doxid-classrgpot_1_1_d4_pot_1a8a0fe367fede65326d456e49ecf188cd:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	virtual uint64_t paramsKey() const
+
+Fingerprint of the potential's parameter set.
+
+Mixed into the result-cache key so results never cross parameter sets. Implementations hash their config field by field (see :ref:`ParamHash.hpp <doxid-_param_hash_8hpp_source>`) plus a kernel-version salt that changes whenever the numerics change. The default (0) suits parameter-free potentials whose numerics never changed.
 

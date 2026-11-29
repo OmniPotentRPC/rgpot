@@ -20,22 +20,36 @@ Implementation of a shifted 12-6 Lennard-Jones potential. :ref:`More...<details-
 	
 	class LJPot: public rgpot::Potential< LJPot > {
 	public:
+		// fields
+	
+		static std::size_t :ref:`kTeamMinAtoms<doxid-classrgpot_1_1_l_j_pot_1a45d91e4d364305c6363250ae28a5121f>` = 40;
+		static :ref:`TeamFrom<doxid-structrgpot_1_1_team_from>` :ref:`kTeamFrom<doxid-classrgpot_1_1_l_j_pot_1ab15ada0b550e89a85668907c7baf3859>` {:ref:`kNoTeam<doxid-namespacergpot_1af4b27bfed16a2e34d5bd8e5d37b52255>`, 768, :ref:`kTeamMinAtoms<doxid-classrgpot_1_1_l_j_pot_1a45d91e4d364305c6363250ae28a5121f>`};
+
 		// construction
 	
 		:target:`LJPot<doxid-classrgpot_1_1_l_j_pot_1ac55b1c8585416be6c5a593c6815344d6>`();
 		:target:`LJPot<doxid-classrgpot_1_1_l_j_pot_1a55c8a204156d0f2934e0a3c03dbf19b4>`(const :ref:`LJConfig<doxid-structrgpot_1_1_l_j_config>`& c);
+		:target:`LJPot<doxid-classrgpot_1_1_l_j_pot_1a0d4423994122431f9e792f01efc7d564>`(const LJPot&);
+		:target:`LJPot<doxid-classrgpot_1_1_l_j_pot_1a4c88512aa2864b86672ec0166f18f58d>`(LJPot&&);
+		:target:`~LJPot<doxid-classrgpot_1_1_l_j_pot_1a0e7df08230d431f615bab19b7dcce1d5>`();
 
 		// methods
 	
+		LJPot& :target:`operator=<doxid-classrgpot_1_1_l_j_pot_1a6460307614058cd5599a545306b9b829>`(const LJPot&);
+		LJPot& :target:`operator=<doxid-classrgpot_1_1_l_j_pot_1a91d21cfd30f249efd6026710e4aa0ac7>`(LJPot&&);
 		const :ref:`LJConfig<doxid-structrgpot_1_1_l_j_config>`& :target:`config<doxid-classrgpot_1_1_l_j_pot_1a7b3c522e7a042feb87add918da912033>`() const;
 		virtual :ref:`PotCaps<doxid-structrgpot_1_1_pot_caps>` :ref:`caps<doxid-classrgpot_1_1_l_j_pot_1a2421f1854cc46c0c467a58c4ebda956a>`() const;
 		virtual uint64_t :ref:`paramsKey<doxid-classrgpot_1_1_l_j_pot_1a8c8f6af50485f38472d8f8b82e3b9be5>`() const;
 		:ref:`Locality<doxid-structrgpot_1_1_locality>` :ref:`locality<doxid-classrgpot_1_1_l_j_pot_1aa83631d98dea5e046cb7ef2fb780d3c6>`() const;
 		void :ref:`forceImpl<doxid-classrgpot_1_1_l_j_pot_1a74c9c2b391a010329a97b272ef1cc776>`(const :ref:`ForceInput<doxid-structrgpot_1_1_force_input>`& in, :ref:`ForceOut<doxid-structrgpot_1_1_force_out>`* out) const;
+		virtual void :ref:`hessianVectorImpl<doxid-classrgpot_1_1_l_j_pot_1a07b10347bfd0a4aa63f5c1b31f10bb41>`(const :ref:`ForceInput<doxid-structrgpot_1_1_force_input>`& in, const double* v, double* hv) const;
+		virtual void :ref:`hessianImpl<doxid-classrgpot_1_1_l_j_pot_1a7a707ba5c4c03d3ce663ebc8cee1ad3d>`(const :ref:`ForceInput<doxid-structrgpot_1_1_force_input>`& in, double* h) const;
+		virtual void :ref:`hessianAdImpl<doxid-classrgpot_1_1_l_j_pot_1aefc5af4010d39f23f818a6574679fb3a>`(const :ref:`ForceInput<doxid-structrgpot_1_1_force_input>`& in, double* h) const;
+		virtual void :ref:`hessianVectorAdImpl<doxid-classrgpot_1_1_l_j_pot_1a93f73710903febaedb5cd66d121e7f73>`(const :ref:`ForceInput<doxid-structrgpot_1_1_force_input>`& in, const double* v, double* hv) const;
 		void :ref:`forcePerAtom<doxid-classrgpot_1_1_l_j_pot_1a91287b144b01dd2687896c6cee08534f>`(const :ref:`ForceInput<doxid-structrgpot_1_1_force_input>`& in, :ref:`ForceOut<doxid-structrgpot_1_1_force_out>`* out, const :ref:`PerAtomOut<doxid-structrgpot_1_1_per_atom_out>`& atoms) const;
 		void :ref:`densityStage<doxid-classrgpot_1_1_l_j_pot_1a61bf8210cef612434f7080b09f705df6>`(const :ref:`HalfList<doxid-structrgpot_1_1_half_list>`&, double*) const;
 		void :ref:`forceStage<doxid-classrgpot_1_1_l_j_pot_1a3cf92cdcbc623def0776e4da3bc88fda>`(const :ref:`HalfList<doxid-structrgpot_1_1_half_list>`& list, const double* densities, double* forces, :ref:`StageTally<doxid-structrgpot_1_1_stage_tally>`* tally) const;
-		void :target:`setNeighbourMode<doxid-classrgpot_1_1_l_j_pot_1abd1f445188217b50399c18341e2b660b>`(nlist::Mode mode);
+		void :target:`setNeighbourMode<doxid-classrgpot_1_1_l_j_pot_1abd1f445188217b50399c18341e2b660b>`(:ref:`nlist::Mode<doxid-namespacergpot_1_1nlist_1abbe419a29b7b27849823ce4768ab8c08>` mode);
 		bool :ref:`listReused<doxid-classrgpot_1_1_l_j_pot_1a52c309bae656de6586bbf69594a0ee78>`() const;
 		std::size_t :ref:`retainedPairs<doxid-classrgpot_1_1_l_j_pot_1a4dfa3b74991a793011d318c9646b37eb>`() const;
 	};
@@ -46,11 +60,34 @@ Detailed Documentation
 
 Implementation of a shifted 12-6 Lennard-Jones potential.
 
-Pairwise interactions within the cutoff radius, minimum image convention on an orthogonal or sheared box. Pairs come from the shared neighbour layer: a cell list, a Verlet skin, and either a stored list or a streaming walk. The pair term runs during that walk. A streaming call does not copy a half-list. A stored call keeps candidates out to the cutoff plus the skin and drops the rest from the current distances, so a later call inside half the skin reuses the candidates. Several slices split the atoms, each with a private force buffer, and the buffers are added in slice order. A nonzero switch width uses the quintic switch. Cauchy stress is published from the kernel's strain accumulator.
+Pairwise interactions within the cutoff radius, minimum image convention on an orthogonal or sheared box. Pairs come from the shared neighbour layer: a cell list, a Verlet skin, and either a stored list or a streaming walk. The pair term runs during that walk. A streaming call does not copy a half-list. A stored call keeps candidates out to the cutoff plus the skin and drops the rest from the current distances, so a later call inside half the skin reuses the candidates. :ref:`nlist::sumPairs <doxid-namespacergpot_1_1nlist_1af863d8bc59f3361fe672a61be0050b3b>` adds the pairs, with the same bits on any number of threads. A nonzero switch width uses the quintic switch. Cauchy stress is published from the kernel's strain accumulator.
 
 .. warning::
 
 	The box is assumed to be orthogonal.
+
+Fields
+------
+
+.. index:: pair: variable; kTeamMinAtoms
+.. _doxid-classrgpot_1_1_l_j_pot_1a45d91e4d364305c6363250ae28a5121f:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	static std::size_t kTeamMinAtoms = 40
+
+:ref:`Atoms <doxid-class_atoms>` from which a call adds its terms atom by atom in index order, on any thread count: the least in kTeamFrom.
+
+.. index:: pair: variable; kTeamFrom
+.. _doxid-classrgpot_1_1_l_j_pot_1ab15ada0b550e89a85668907c7baf3859:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	static :ref:`TeamFrom<doxid-structrgpot_1_1_team_from>` kTeamFrom {:ref:`kNoTeam<doxid-namespacergpot_1af4b27bfed16a2e34d5bd8e5d37b52255>`, 768, :ref:`kTeamMinAtoms<doxid-classrgpot_1_1_l_j_pot_1a45d91e4d364305c6363250ae28a5121f>`}
+
+:ref:`Atoms <doxid-class_atoms>` from which a team of two threads opens, of three, and of four or more: the smallest clusters from which each took at most nine tenths of the one-thread time in thread_count_bench. A team evaluates each pair twice, and no team of two did.
 
 Methods
 -------
@@ -122,6 +159,56 @@ Computes the forces and energy for a given configuration.
 
 Void.
 
+.. index:: pair: function; hessianVectorImpl
+.. _doxid-classrgpot_1_1_l_j_pot_1a07b10347bfd0a4aa63f5c1b31f10bb41:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	virtual void hessianVectorImpl(const :ref:`ForceInput<doxid-structrgpot_1_1_force_input>`& in, const double* v, double* hv) const
+
+Analytic Hessian-vector product :math:`H v`.
+
+The pairs, minimum image, shift or switch of ``forceImpl``, each pair adding :math:`K (v_i - v_j)` to atom ``i`` and its negative to ``j``, with :math:`K = \phi'' \hat d \hat d^T + (\phi' / r)(I - \hat d \hat d^T)`. Two atoms on one point throw ``std::domain_error``, as the energy does. *v* and *hv* hold ``3*in``.nAtoms doubles. The pairs come from the calling thread's kept neighbour list, as in ``forceImpl``, so one instance may serve any number of threads.
+
+With :math:`a = (\psi/r)^6` the bare pair term :math:`V = 4 u_0 a (a - 1)` has :math:`V' = (4 u_0 / r)(6 a - 12 a^2)` and :math:`V'' = (4 u_0 / r^2)(156 a^2 - 42 a)`. The shift is a constant and drops out. The switch multiplies the bare term by :math:`S`, so :math:`\phi' = V' S + V S'` and :math:`\phi'' = V'' S + 2 V' S' + V S''`. *v* and *hv* must not overlap (``hv`` is zeroed up front).
+
+.. index:: pair: function; hessianImpl
+.. _doxid-classrgpot_1_1_l_j_pot_1a7a707ba5c4c03d3ce663ebc8cee1ad3d:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	virtual void hessianImpl(const :ref:`ForceInput<doxid-structrgpot_1_1_force_input>`& in, double* h) const
+
+Dense analytic Hessian.
+
+The pairs and pair derivatives of ``hessianVectorImpl``, each pair adding its block :math:`K` (``PairHessian.hpp``) to the diagonal blocks of its atoms and :math:`-K` to the two off-diagonal ones. *h* holds :math:`(3N)^2` doubles, row-major, and is written symmetric to the last bit. Coincident atoms throw ``std::domain_error``.
+
+The blocks are ``:ref:`pair_hessian::radial <doxid-_pair_hessian_8hpp_1a3e73a0c62254a1d61a58511e41fe729f>``` of the :math:`\phi'` and :math:`\phi''` that ``hessianVectorImpl`` contracts with the direction.
+
+.. index:: pair: function; hessianAdImpl
+.. _doxid-classrgpot_1_1_l_j_pot_1aefc5af4010d39f23f818a6574679fb3a:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	virtual void hessianAdImpl(const :ref:`ForceInput<doxid-structrgpot_1_1_force_input>`& in, double* h) const
+
+Dense Hessian from dual numbers.
+
+The pairs of ``hessianImpl``, with each block built from :math:`g_s` and :math:`g_{ss}` of ``lj::pairEnergy`` evaluated on ``:ref:`ad::Dual2 <doxid-_dual_8hpp_1a086f2ddf6b7175a1284df7431e191c5a>``` at :math:`s = r^2`, so the energy kernel is differentiated instead of its hand-written derivatives.
+
+.. index:: pair: function; hessianVectorAdImpl
+.. _doxid-classrgpot_1_1_l_j_pot_1a93f73710903febaedb5cd66d121e7f73:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	virtual void hessianVectorAdImpl(const :ref:`ForceInput<doxid-structrgpot_1_1_force_input>`& in, const double* v, double* hv) const
+
+:math:`H v` from the dual-number blocks of ``hessianAdImpl``.
+
 .. index:: pair: function; forcePerAtom
 .. _doxid-classrgpot_1_1_l_j_pot_1a91287b144b01dd2687896c6cee08534f:
 
@@ -160,7 +247,7 @@ forceImpl plus each pair energy and virial split half to each atom.
 
 	bool listReused() const
 
-True when the last force call kept the Verlet list. The test is half the skin, the same predicate as ``nlist::Builder::update``.
+True when the last force call on this thread kept the Verlet list. The test is half the skin, the same predicate as ``nlist::Builder::update``.
 
 .. index:: pair: function; retainedPairs
 .. _doxid-classrgpot_1_1_l_j_pot_1a4dfa3b74991a793011d318c9646b37eb:
@@ -170,5 +257,5 @@ True when the last force call kept the Verlet list. The test is half the skin, t
 
 	std::size_t retainedPairs() const
 
-Pair indices this potential kept. Zero in a streaming call: the pair term runs inside the cell walk and no half-list is copied out.
+Pair indices this potential kept on this thread. Zero in a streaming call: the pair term runs inside the cell walk and no half-list is copied out.
 

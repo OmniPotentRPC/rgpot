@@ -22,13 +22,14 @@ Nearest periodic image for row-major lattice vectors: d - n H. :ref:`More...<det
 	public:
 		// construction
 	
-		:target:`MinimumImage<doxid-classrgpot_1_1nlist_1_1_minimum_image_1a207112b80a53b43a35d9c6804dcd6aa7>`();
+		:target:`MinimumImage<doxid-classrgpot_1_1nlist_1_1_minimum_image_1a301a6b76dba8ac7b50ad520ccc579123>`();
 		:target:`MinimumImage<doxid-classrgpot_1_1nlist_1_1_minimum_image_1a91aa7e5a60d6283d79ee48dbacb319a4>`(const double* cell, const std::array<bool, 3>& periodic);
 
 		// methods
 	
 		void :target:`fold<doxid-classrgpot_1_1nlist_1_1_minimum_image_1a7cf94306de65dfd1ccb3fc91e51db9a7>`(double& dx, double& dy, double& dz) const;
 		bool :ref:`foldWithin<doxid-classrgpot_1_1nlist_1_1_minimum_image_1a164d905dc52ff1042c8ef065ce678595>`(double& dx, double& dy, double& dz, double within2) const;
+		const std::array<double, 9>& :ref:`inverse<doxid-classrgpot_1_1nlist_1_1_minimum_image_1aa96bb968a23b0939249b9655873fcf09>`() const;
 		static std::uint64_t :ref:`searches<doxid-classrgpot_1_1nlist_1_1_minimum_image_1a18bc3ad73fbde45caa6b8b478cfd447b>`();
 	};
 .. _details-classrgpot_1_1nlist_1_1_minimum_image:
@@ -54,6 +55,16 @@ Methods
 	bool foldWithin(double& dx, double& dy, double& dz, double within2) const
 
 fold for a caller that keeps only images of squared length at most ``within2``. False means every image is longer, and the displacement is left unspecified. True leaves the bits of fold, which may still be longer. A neighbour search uses this to skip far pairs without a search over images.
+
+.. index:: pair: function; inverse
+.. _doxid-classrgpot_1_1nlist_1_1_minimum_image_1aa96bb968a23b0939249b9655873fcf09:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	const std::array<double, 9>& inverse() const
+
+Inverse of the working cell basis, row-major.
 
 .. index:: pair: function; searches
 .. _doxid-classrgpot_1_1nlist_1_1_minimum_image_1a18bc3ad73fbde45caa6b8b478cfd447b:

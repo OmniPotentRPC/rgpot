@@ -1,0 +1,48 @@
+.. index:: pair: namespace; rgpot::rpc::detail
+.. _doxid-namespacergpot_1_1rpc_1_1detail:
+
+namespace rgpot::rpc::detail
+============================
+
+.. toctree::
+	:hidden:
+
+Overview
+~~~~~~~~
+
+
+
+
+.. ref-code-block:: cpp
+	:class: doxyrest-overview-code-block
+
+	
+	namespace detail {
+
+	// global functions
+
+	std::string :target:`lowered<doxid-_composite_configure_8hpp_1aa2459d0711cec9770d3a3ab7d5eef450>`(std::string s);
+	void :ref:`expectArm<doxid-_composite_configure_8hpp_1ad2aac9b064c06fbc1f81b3f103224ec8>`(const std::string& name, const ::PotentialConfig::Reader& cfg, ::PotentialConfig::Which arm);
+	std::unique_ptr<:ref:`PotentialBase<doxid-classrgpot_1_1_potential_base>`> :target:`builtinPotential<doxid-_composite_configure_8hpp_1aef67bda3ecd38e9892acf7425cf39b1c>`(const ::BuiltinParams::Reader& b);
+
+	} // namespace detail
+.. _details-namespacergpot_1_1rpc_1_1detail:
+
+Detailed Documentation
+~~~~~~~~~~~~~~~~~~~~~~
+
+
+
+Global Functions
+----------------
+
+.. index:: pair: function; expectArm
+.. _doxid-_composite_configure_8hpp_1ad2aac9b064c06fbc1f81b3f103224ec8:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	void expectArm(const std::string& name, const ::PotentialConfig::Reader& cfg, ::PotentialConfig::Which arm)
+
+Refuses a builtin config arm that does not belong to the named backend.
+

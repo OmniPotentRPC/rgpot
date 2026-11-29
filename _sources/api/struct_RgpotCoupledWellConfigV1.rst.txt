@@ -1,0 +1,134 @@
+.. index:: pair: struct; RgpotCoupledWellConfigV1
+.. _doxid-struct_rgpot_coupled_well_config_v1:
+
+struct RgpotCoupledWellConfigV1
+===============================
+
+.. toctree::
+	:hidden:
+
+Overview
+~~~~~~~~
+
+Version 1 create message for libcoupled_well_engine. :ref:`More...<details-struct_rgpot_coupled_well_config_v1>`
+
+
+.. ref-code-block:: cpp
+	:class: doxyrest-overview-code-block
+
+	#include <coupled_well_engine.h>
+	
+	struct RgpotCoupledWellConfigV1 {
+		// fields
+	
+		uint32_t :ref:`magic<doxid-struct_rgpot_coupled_well_config_v1_1afdad20d661d527964ac78b8fbb86cdcd>`;
+		uint32_t :ref:`version<doxid-struct_rgpot_coupled_well_config_v1_1ad6a8c735766c6abf63dcadb914dc8103>`;
+		int32_t :ref:`atomic_number<doxid-struct_rgpot_coupled_well_config_v1_1a744adb614f0ff2c7516886d0a6a4a2e4>`;
+		uint32_t :ref:`reserved<doxid-struct_rgpot_coupled_well_config_v1_1a19ab891ceac2877647d763127144fdbe>`;
+		double :ref:`barrier_energy<doxid-struct_rgpot_coupled_well_config_v1_1ad2c32fd462ace126e6316a0314689fb6>`;
+		double :ref:`well_position<doxid-struct_rgpot_coupled_well_config_v1_1ac6f1f30cade1a14f9607fcefa6ae2485>`;
+		double :ref:`transverse_spring<doxid-struct_rgpot_coupled_well_config_v1_1aca0c8a128ef5a601cf01ff5411deca2b>`;
+		double :ref:`coupling<doxid-struct_rgpot_coupled_well_config_v1_1ae05a1a01407d3189073255a8cf432198>`;
+	};
+.. _details-struct_rgpot_coupled_well_config_v1:
+
+Detailed Documentation
+~~~~~~~~~~~~~~~~~~~~~~
+
+Version 1 create message for libcoupled_well_engine.
+
+A version-1 message is exactly RGPOT_COUPLED_WELL_CONFIG_V1_SIZE bytes. magic is at offset 0, version (RGPOT_COUPLED_WELL_CONFIG_VERSION_V1) at offset 4, atomic_number at offset 8, reserved at offset 12, barrier_energy at offset 16, well_position at offset 24, transverse_spring at offset 32 and coupling at offset 40. RGPOT_COUPLED_WELL_CONFIG_VERSION is 2, so sources that recompile this V1 struct against current headers must use RGPOT_COUPLED_WELL_CONFIG_VERSION_V1.
+
+The engine models one atom and acts on its x and y coordinates:
+
+E(x, y) = V0 ((x / x0)^2 - 1)^2 + k / 2 (y - alpha x^2)^2
+
+with V0 = barrier_energy, x0 = well_position, k = transverse_spring and alpha = coupling. The energy does not depend on z, so the z force and the z row and column of the Hessian are zero. The cell is ignored: the model is not periodic.
+
+Units are the generic engine ABI units: positions in Angstrom, energy in eV, barrier_energy in eV, well_position in Angstrom, transverse_spring in eV/Angstrom^2 and coupling in 1/Angstrom.
+
+The engine accepts this message and :ref:`RgpotCoupledWellConfigV2 <doxid-struct_rgpot_coupled_well_config_v2>`. Any other version is refused with the plain error string "coupled-well config version is unknown". create also refuses a nonzero reserved field, a non-positive atomic_number, a barrier_energy, well_position or transverse_spring that is not finite and positive, and a coupling that is not finite.
+
+Fields
+------
+
+.. index:: pair: variable; magic
+.. _doxid-struct_rgpot_coupled_well_config_v1_1afdad20d661d527964ac78b8fbb86cdcd:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	uint32_t magic
+
+RGPOT_COUPLED_WELL_CONFIG_MAGIC
+
+.. index:: pair: variable; version
+.. _doxid-struct_rgpot_coupled_well_config_v1_1ad6a8c735766c6abf63dcadb914dc8103:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	uint32_t version
+
+RGPOT_COUPLED_WELL_CONFIG_VERSION_V1
+
+.. index:: pair: variable; atomic_number
+.. _doxid-struct_rgpot_coupled_well_config_v1_1a744adb614f0ff2c7516886d0a6a4a2e4:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	int32_t atomic_number
+
+the one species the engine accepts, positive
+
+.. index:: pair: variable; reserved
+.. _doxid-struct_rgpot_coupled_well_config_v1_1a19ab891ceac2877647d763127144fdbe:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	uint32_t reserved
+
+must be zero
+
+.. index:: pair: variable; barrier_energy
+.. _doxid-struct_rgpot_coupled_well_config_v1_1ad2c32fd462ace126e6316a0314689fb6:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	double barrier_energy
+
+V0, eV, finite and positive
+
+.. index:: pair: variable; well_position
+.. _doxid-struct_rgpot_coupled_well_config_v1_1ac6f1f30cade1a14f9607fcefa6ae2485:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	double well_position
+
+x0, Angstrom, finite and positive
+
+.. index:: pair: variable; transverse_spring
+.. _doxid-struct_rgpot_coupled_well_config_v1_1aca0c8a128ef5a601cf01ff5411deca2b:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	double transverse_spring
+
+k, eV/Angstrom^2, finite and positive
+
+.. index:: pair: variable; coupling
+.. _doxid-struct_rgpot_coupled_well_config_v1_1ae05a1a01407d3189073255a8cf432198:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	double coupling
+
+alpha, 1/Angstrom, finite
+

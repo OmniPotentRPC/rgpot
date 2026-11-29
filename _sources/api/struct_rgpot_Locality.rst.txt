@@ -23,11 +23,14 @@ Overview
 		double :ref:`cutoff<doxid-structrgpot_1_1_locality_1ab4158467404d2c4b39936496398814a0>` = 0.0;
 		bool :ref:`pairwise<doxid-structrgpot_1_1_locality_1ad1e791434b82dfb816a5458bad409781>` = false;
 		int :ref:`densities<doxid-structrgpot_1_1_locality_1a1ce3c32b2d6406d29a3f76260f8f7be0>` = 0;
+		bool :ref:`full<doxid-structrgpot_1_1_locality_1a96522d97023d8e38b6fd329201990577>` = false;
+		int :ref:`reach<doxid-structrgpot_1_1_locality_1a393ce17ab5e9022c1152130da39373b5>` = 1;
 
 		// methods
 	
 		bool :target:`finite<doxid-structrgpot_1_1_locality_1a497e1bca5542a3f69eb0beec627e0d02>`() const;
 		double :ref:`forceRange<doxid-structrgpot_1_1_locality_1a50fd1bccd98f35b81d45d59bb9813554>`() const;
+		double :ref:`ghostReach<doxid-structrgpot_1_1_locality_1ab043f8acce1a7863fb848335fc8bf631>`() const;
 	};
 .. _details-structrgpot_1_1_locality:
 
@@ -69,6 +72,26 @@ Every energy term is a function of one pair distance.
 
 Values per atom that the density stage of :ref:`Staged.hpp <doxid-_staged_8hpp_source>` sums over the neighbours and the force stage reads at both atoms of a pair. 0 for a potential without densities.
 
+.. index:: pair: variable; full
+.. _doxid-structrgpot_1_1_locality_1a96522d97023d8e38b6fd329201990577:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	bool full = false
+
+The staged neighbour list keeps every neighbour of a centre, as pair_sw and pair_tersoff request. False keeps the half list of a pair potential or a density potential.
+
+.. index:: pair: variable; reach
+.. _doxid-structrgpot_1_1_locality_1a393ce17ab5e9022c1152130da39373b5:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	int reach = 1
+
+Copies the staged host must hold, in units of cutoff. 1 when the density exchange carries the second shell. 2 when a three body term needs each neighbour's full list, a reach of 2 \* cutoff.
+
 Methods
 -------
 
@@ -81,4 +104,14 @@ Methods
 	double forceRange() const
 
 Distance within which the atoms set the force on one atom.
+
+.. index:: pair: function; ghostReach
+.. _doxid-structrgpot_1_1_locality_1ab043f8acce1a7863fb848335fc8bf631:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	double ghostReach() const
+
+Distance of the copies a staged host holds. 0 when there is no finite range.
 

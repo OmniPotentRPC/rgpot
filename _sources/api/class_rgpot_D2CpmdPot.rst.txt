@@ -1,0 +1,84 @@
+.. index:: pair: class; rgpot::D2CpmdPot
+.. _doxid-classrgpot_1_1_d2_cpmd_pot:
+
+class rgpot::D2CpmdPot
+======================
+
+.. toctree::
+	:hidden:
+
+Overview
+~~~~~~~~
+
+CPMD's minimum-image D2 energy, forces and stress. :ref:`More...<details-classrgpot_1_1_d2_cpmd_pot>`
+
+
+.. ref-code-block:: cpp
+	:class: doxyrest-overview-code-block
+
+	#include <D2CpmdPot.hpp>
+	
+	class D2CpmdPot: public rgpot::Potential< D2CpmdPot > {
+	public:
+		// fields
+	
+		static bool :ref:`kCellOptional<doxid-classrgpot_1_1_d2_cpmd_pot_1ab306bfde74f15b22269cb2be3bac053c>` = true;
+
+		// construction
+	
+		:target:`D2CpmdPot<doxid-classrgpot_1_1_d2_cpmd_pot_1a420f01fe4dd37b45cd40df95a7aee03a>`(:ref:`D2CpmdConfig<doxid-structrgpot_1_1_d2_cpmd_config>` cfg = {});
+
+		// methods
+	
+		void :target:`forceImpl<doxid-classrgpot_1_1_d2_cpmd_pot_1a24312c7ba5df12496189f5101f21bcc4>`(const :ref:`ForceInput<doxid-structrgpot_1_1_force_input>`& in, :ref:`ForceOut<doxid-structrgpot_1_1_force_out>`* out) const;
+		virtual :ref:`PotCaps<doxid-structrgpot_1_1_pot_caps>` :ref:`caps<doxid-classrgpot_1_1_d2_cpmd_pot_1ab6e89e228854b5dea79dc8f2dcf8434c>`() const;
+		virtual uint64_t :ref:`paramsKey<doxid-classrgpot_1_1_d2_cpmd_pot_1a17e8e292c26586c76f48be700bd9e26d>`() const;
+		const :ref:`D2CpmdConfig<doxid-structrgpot_1_1_d2_cpmd_config>`& :target:`config<doxid-classrgpot_1_1_d2_cpmd_pot_1abee8fcddfa5bc47d79a22844a5d4171d>`() const;
+	};
+.. _details-classrgpot_1_1_d2_cpmd_pot:
+
+Detailed Documentation
+~~~~~~~~~~~~~~~~~~~~~~
+
+CPMD's minimum-image D2 energy, forces and stress.
+
+Fields
+------
+
+.. index:: pair: variable; kCellOptional
+.. _doxid-classrgpot_1_1_d2_cpmd_pot_1ab306bfde74f15b22269cb2be3bac053c:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	static bool kCellOptional = true
+
+A call with no cell is an open molecule, not an error; see ``kernelCellOptional``.
+
+Methods
+-------
+
+.. index:: pair: function; caps
+.. _doxid-classrgpot_1_1_d2_cpmd_pot_1ab6e89e228854b5dea79dc8f2dcf8434c:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	virtual :ref:`PotCaps<doxid-structrgpot_1_1_pot_caps>` caps() const
+
+Concurrency and evaluation capabilities of this potential.
+
+Multi-threaded callers (NEB images, dimer endpoints) derive their sharing and cloning policy from this instead of hard-coded lists.
+
+.. index:: pair: function; paramsKey
+.. _doxid-classrgpot_1_1_d2_cpmd_pot_1a17e8e292c26586c76f48be700bd9e26d:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	virtual uint64_t paramsKey() const
+
+Fingerprint of the potential's parameter set.
+
+Mixed into the result-cache key so results never cross parameter sets. Implementations hash their config field by field (see :ref:`ParamHash.hpp <doxid-_param_hash_8hpp_source>`) plus a kernel-version salt that changes whenever the numerics change. The default (0) suits parameter-free potentials whose numerics never changed.
+

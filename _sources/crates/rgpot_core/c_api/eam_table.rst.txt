@@ -1,0 +1,123 @@
+=================
+``mod eam_table``
+=================
+
+
+.. rust:module:: rgpot_core::c_api::eam_table
+   :index: 0
+   :vis: pub
+
+   C API constructor of the tabulated EAM potential.
+   
+   .. code-block:: c
+
+      rgpot_potential_t *pot =
+          rgpot_potential_new_eam_table("Cu_u3.eam", RGPOT_EAM_TABLE_FUNCFL, true);
+      if (pot == NULL) {
+          fprintf(stderr, "rgpot error: %s\n", rgpot_last_error());
+      }
+      rgpot_status_t s = rgpot_potential_calculate(pot, &input, &output);
+      rgpot_potential_free(pot);
+
+
+   .. rust:use:: rgpot_core::c_api::eam_table
+      :used_name: self
+
+
+   .. rust:use:: rgpot_core
+      :used_name: crate
+
+
+   .. rust:use:: std::ffi::CStr
+      :used_name: CStr
+
+
+   .. rust:use:: std::os::raw::c_char
+      :used_name: c_char
+
+
+   .. rust:use:: std::os::raw::c_int
+      :used_name: c_int
+
+
+   .. rust:use:: std::path::PathBuf
+      :used_name: PathBuf
+
+
+   .. rust:use:: rgpot_core::eam_table::EamTableError
+      :used_name: EamTableError
+
+
+   .. rust:use:: rgpot_core::eam_table::EamTableFormat
+      :used_name: EamTableFormat
+
+
+   .. rust:use:: rgpot_core::eam_table::EamTablePotential
+      :used_name: EamTablePotential
+
+
+   .. rust:use:: rgpot_core::eam_table::drop_eam_table
+      :used_name: drop_eam_table
+
+
+   .. rust:use:: rgpot_core::eam_table::eam_table_callback
+      :used_name: eam_table_callback
+
+
+   .. rust:use:: rgpot_core::eindir::rgpot_potential_t
+      :used_name: rgpot_potential_t
+
+
+   .. rust:use:: rgpot_core::status::catch_unwind
+      :used_name: catch_unwind
+
+
+   .. rust:use:: rgpot_core::status::rgpot_status_t
+      :used_name: rgpot_status_t
+
+
+   .. rust:use:: rgpot_core::status::set_last_error
+      :used_name: set_last_error
+
+
+   .. rust:use:: super::potential::rgpot_potential_new
+      :used_name: rgpot_potential_new
+
+
+   .. rubric:: Functions
+
+
+   .. rust:function:: rgpot_core::c_api::eam_table::rgpot_potential_new_eam_table
+      :index: 0
+      :vis: pub
+      :layout: [{"type":"keyword","value":"unsafe"},{"type":"space"},{"type":"keyword","value":"extern"},{"type":"space"},{"type":"literal","value":"C"},{"type":"space"},{"type":"keyword","value":"fn"},{"type":"space"},{"type":"name","value":"rgpot_potential_new_eam_table"},{"type":"punctuation","value":"("},{"type":"name","value":"path"},{"type":"punctuation","value":": "},{"type":"operator","value":"*"},{"type":"keyword","value":"const"},{"type":"space"},{"type":"link","value":"c_char","target":"c_char"},{"type":"punctuation","value":", "},{"type":"name","value":"format"},{"type":"punctuation","value":": "},{"type":"link","value":"c_int","target":"c_int"},{"type":"punctuation","value":", "},{"type":"name","value":"periodic"},{"type":"punctuation","value":": "},{"type":"link","value":"bool","target":"bool"},{"type":"punctuation","value":")"},{"type":"space"},{"type":"returns"},{"type":"space"},{"type":"operator","value":"*"},{"type":"keyword","value":"mut"},{"type":"space"},{"type":"link","value":"rgpot_potential_t","target":"rgpot_potential_t"}]
+
+      Create a potential that evaluates a tabulated EAM table in process.
+      
+      Reads the DYNAMO table at ``path`` and returns a handle that evaluates its
+      energy in eV and its forces in eV/Angstrom through
+      ``rgpot_potential_calculate``. Positions and the box are in Angstrom, the
+      box is the lattice vectors as rows, and an atom takes its element from its
+      atomic number, matched against the first field of the element lines of the
+      file.
+      
+      - ``path``: NUL-terminated path of the table file.
+      - ``format``: ``RGPOT_EAM_TABLE_FUNCFL`` (``pair_style eam``),
+        ``RGPOT_EAM_TABLE_SETFL`` (``eam/alloy``), ``RGPOT_EAM_TABLE_FINNIS_SINCLAIR``
+        (``eam/fs``), or ``RGPOT_EAM_TABLE_AUTO`` to choose from the suffix of the
+        file name (``.eam``, ``.eam.alloy`` or ``.setfl``, ``.eam.fs``).
+      - ``periodic``: keep the nearest image of each partner. A calculation then
+        needs a box whose face spacings all exceed twice the cutoff of the file,
+        and is refused with ``RGPOT_INVALID_PARAMETER`` for a smaller one. With
+        ``false`` the box is ignored and the atoms are a free cluster.
+      
+      Returns a heap-allocated ``rgpot_potential_t*``, or ``NULL`` on failure with
+      the reason in ``rgpot_last_error``: a NULL or empty ``path``, an unknown
+      ``format``, a file that cannot be opened, or one that is not a table of that
+      format. The caller must eventually pass the returned pointer to
+      ``rgpot_potential_free``.
+      
+      **Safety**
+      
+      ``path`` must be NULL or point to a NUL-terminated string that stays valid
+      for the call.

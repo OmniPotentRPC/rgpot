@@ -1,0 +1,33 @@
+.. index:: pair: struct; RgpotPotlibcConfigV1
+.. _doxid-struct_rgpot_potlibc_config_v1:
+
+struct RgpotPotlibcConfigV1
+===========================
+
+.. toctree::
+	:hidden:
+
+Version 1 create message for libpotlibc_engine.
+
+A version-1 message is exactly RGPOT_POTLIBC_CONFIG_V1_SIZE bytes, with no size field and no reserved field. magic is at offset 0, version (RGPOT_POTLIBC_CONFIG_VERSION_V1) at offset 4, atom_count at offset 8 and surface_id at offset 16. RGPOT_POTLIBC_CONFIG_VERSION is 2, so sources that recompile this V1 struct against current headers must use RGPOT_POTLIBC_CONFIG_VERSION_V1.
+
+surface_id is a NUL-terminated canonical potlibc catalog id. atom_count is zero for a fixed-size surface and the exact requested count for a variable-size surface.
+
+The engine accepts this message and :ref:`RgpotPotlibcConfigV2 <doxid-struct_rgpot_potlibc_config_v2>`. Any other version is refused with the plain error string "potlibc config version is unknown".
+
+Evaluation and capability calls on an :ref:`RgpotEnginePot <doxid-struct_rgpot_engine_pot>` serialize per handle with an error-checking mutex; if acquiring that mutex fails, the call records a diagnostic for rgpot_engine_last_error and returns the fatal code RGPOT_ENGINE_ERR_LOCK from ``rgpot/engine_c_abi.h``. rgpot_engine_destroy must not race an active call on the same handle and still releases the surface and handle allocation if locking fails during teardown.
+
+
+.. ref-code-block:: cpp
+	:class: doxyrest-overview-code-block
+
+	#include <potlibc_engine.h>
+	
+	struct RgpotPotlibcConfigV1 {
+		// fields
+	
+		uint32_t :target:`magic<doxid-struct_rgpot_potlibc_config_v1_1a947f459d299723ccdf05493b7eb45e73>`;
+		uint32_t :target:`version<doxid-struct_rgpot_potlibc_config_v1_1aba27cbbb212118ba1108717c27d96b7f>`;
+		uint64_t :target:`atom_count<doxid-struct_rgpot_potlibc_config_v1_1a90f59862208030c97bf9fd7e471d0907>`;
+		char :target:`surface_id<doxid-struct_rgpot_potlibc_config_v1_1a275c93fb53d3377d8604ec517b889bf7>`[128];
+	};

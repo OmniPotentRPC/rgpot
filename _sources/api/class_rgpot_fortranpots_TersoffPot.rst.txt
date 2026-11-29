@@ -35,7 +35,7 @@ Tersoff silicon (PotType::TersoffSi). :ref:`More...<details-classrgpot_1_1fortra
 Detailed Documentation
 ~~~~~~~~~~~~~~~~~~~~~~
 
-Tersoff silicon (PotType::TersoffSi). All-silicon calls, and a null species pointer, use the Fortran gather. Any other atomic number uses the 1989 silicon-carbon kernel. There is no second PotType. No call writes a stress: has_stress is 0 and the tensor is zero on both paths until the gather computes one.
+Tersoff silicon (PotType::TersoffSi). All-silicon calls, and a null species pointer, use the Fortran gather. Any other atomic number uses the 1989 silicon-carbon kernel. There is no second PotType. Periodic calls write the Cauchy stress sigma = (1/V) dE/dε in eV/Angstrom^3, the convention of :ref:`stress.hpp <doxid-stress_8hpp_source>`.
 
 Methods
 -------

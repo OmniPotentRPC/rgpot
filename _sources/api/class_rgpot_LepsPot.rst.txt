@@ -1,0 +1,44 @@
+.. index:: pair: class; rgpot::LepsPot
+.. _doxid-classrgpot_1_1_leps_pot:
+
+class rgpot::LepsPot
+====================
+
+.. toctree::
+	:hidden:
+
+
+
+
+.. ref-code-block:: cpp
+	:class: doxyrest-overview-code-block
+
+	
+	class LepsPot: public :ref:`rgpot::AnalyticModelPot<doxid-classrgpot_1_1_analytic_model_pot>` {
+	public:
+		// construction
+	
+		:target:`LepsPot<doxid-classrgpot_1_1_leps_pot_1ae42df7195b56c9b9ddff7d1b9bf644d6>`(LepsSystem system);
+	};
+
+Inherited Members
+-----------------
+
+.. ref-code-block:: cpp
+	:class: doxyrest-overview-inherited-code-block
+
+	public:
+		// structs
+	
+		struct :ref:`Impl<doxid-structrgpot_1_1_analytic_model_pot_1_1_impl>`;
+
+		// methods
+	
+		:ref:`AnalyticModelPot<doxid-classrgpot_1_1_analytic_model_pot>`& :ref:`operator=<doxid-classrgpot_1_1_analytic_model_pot_1a1493901fe8f7088419bff18e470f3a64>`(:ref:`AnalyticModelPot<doxid-classrgpot_1_1_analytic_model_pot>`&&);
+		:ref:`AnalyticModelPot<doxid-classrgpot_1_1_analytic_model_pot>`& :ref:`operator=<doxid-classrgpot_1_1_analytic_model_pot_1a8bed6ee6d44a411bdc4b82d2e31d3e0b>`(const :ref:`AnalyticModelPot<doxid-classrgpot_1_1_analytic_model_pot>`&);
+		std::size_t :ref:`dimensions<doxid-classrgpot_1_1_analytic_model_pot_1a5aea4c03b400fd6e1a01f2f45fa34869>`() const;
+		:ref:`ModelEvaluation<doxid-structrgpot_1_1_model_evaluation>` :ref:`evaluateCoordinates<doxid-classrgpot_1_1_analytic_model_pot_1a0c155c12489ac40961003fdb65c40da5>`(std::span<const double> coordinates, std::span<const double> direction) const;
+		void :ref:`forceImpl<doxid-classrgpot_1_1_analytic_model_pot_1a8b07f1a1b41218fe7ed0f24d8694560b>`(const :ref:`ForceInput<doxid-structrgpot_1_1_force_input>`& in, :ref:`ForceOut<doxid-structrgpot_1_1_force_out>`* out) const;
+		virtual void :ref:`hessianVectorImpl<doxid-classrgpot_1_1_analytic_model_pot_1a44d5bd6c3e6ea46b909f4d9aa173407e>`(const :ref:`ForceInput<doxid-structrgpot_1_1_force_input>`&, const double*, double*) const;
+		virtual :ref:`PotCaps<doxid-structrgpot_1_1_pot_caps>` :ref:`caps<doxid-classrgpot_1_1_analytic_model_pot_1a23df672ee0d0b96ac4d99d9ded80de69>`() const;
+

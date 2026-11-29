@@ -28,6 +28,7 @@ Embedded-atom potential for Cu/H systems, in gather form. :ref:`More...<details-
 
 	pure real(wp) function :ref:`cuh2_cutoff<doxid-namespacergpot__cuh2_1a7bf6dec44e89830689665ae1a04fbc02>`(class(:ref:`cuh2_params_t<doxid-structrgpot__cuh2_1_1cuh2__params__t>`), intent(in) self);
 	subroutine, public :ref:`cuh2_energy_forces<doxid-namespacergpot__cuh2_1a2445679cc94871f81d7fc3f463985fe1>`(real(wp), dimension(:, :), intent(in), contiguous positions, integer(ip), dimension(:), intent(in), contiguous atomic_numbers, real(wp), dimension(3, 3), intent(in) cell, type(:ref:`cuh2_params_t<doxid-structrgpot__cuh2_1_1cuh2__params__t>`), intent(in) par, type(:ref:`neighbor_table_t<doxid-structrgpot__neighbors_1_1neighbor__table__t>`), intent(inout) table, real(wp), intent(out) energy, real(wp), dimension(:, :), intent(out), contiguous forces, integer, intent(out) status, character(len=:), intent(out), allocatable errmsg);
+	subroutine, public :ref:`cuh2_hessian_vector<doxid-namespacergpot__cuh2_1a64539c0e096c9c8b0844dd94c597f2e4>`(real(wp), dimension(:, :), intent(in), contiguous positions, integer(ip), dimension(:), intent(in), contiguous atomic_numbers, real(wp), dimension(3, 3), intent(in) cell, type(:ref:`cuh2_params_t<doxid-structrgpot__cuh2_1_1cuh2__params__t>`), intent(in) par, type(:ref:`neighbor_table_t<doxid-structrgpot__neighbors_1_1neighbor__table__t>`), intent(inout) table, real(wp), dimension(:, :), intent(in), contiguous direction, real(wp), dimension(:, :), intent(out), contiguous product, integer, intent(out) status, character(len=:), intent(out), allocatable errmsg);
 
 	} // namespace rgpot_cuh2
 .. _details-namespacergpot__cuh2:
@@ -86,4 +87,20 @@ Interaction cutoff.
 Energy and forces for ``positions`` (3 x natoms) in ``cell``.
 
 ``atomic_numbers`` selects the species per atom and must hold only ``cuh2_z_cu`` or ``cuh2_z_h``. Non-zero ``status`` leaves ``energy`` and ``forces`` zeroed and describes the fault in ``errmsg``.
+
+.. index:: pair: function; cuh2_hessian_vector
+.. _doxid-namespacergpot__cuh2_1a64539c0e096c9c8b0844dd94c597f2e4:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	subroutine, public cuh2_hessian_vector(real(wp), dimension(:, :), intent(in), contiguous positions, integer(ip), dimension(:), intent(in), contiguous atomic_numbers, real(wp), dimension(3, 3), intent(in) cell, type(:ref:`cuh2_params_t<doxid-structrgpot__cuh2_1_1cuh2__params__t>`), intent(in) par, type(:ref:`neighbor_table_t<doxid-structrgpot__neighbors_1_1neighbor__table__t>`), intent(inout) table, real(wp), dimension(:, :), intent(in), contiguous direction, real(wp), dimension(:, :), intent(out), contiguous product, integer, intent(out) status, character(len=:), intent(out), allocatable errmsg)
+
+Hessian-vector product ``H v`` for ``positions`` (3 x natoms) in ``cell``.
+
+The second derivatives of the energy of ``cuh2_energy_forces``, with the same species, cutoff shift, neighbour table and faults. With ``u_ij = (r_i - r_j)/r`` and K_f = f ' u u^T + (f'/r)(I - u u^T) ``for a radial function`` f ``, row`` i of the product is sum_j [K_phi + F&rsquo;<em>i K</em>{rho_Zj} + F'<em>j K</em>{rho_Zi}] (v_i - v_j)
++ sum_j u_ij [rho'_Zj F''_i drho_i + rho'_Zi F''_j drho_j],
+drho_i = sum_j rho'_Zj u_ij . (v_i - v_j),
+
+the second line being the embedding curvature along the density change ``drho = grad rho . v``. Like the force, each row closes over its own neighbours, after a pass for ``drho`` that needs every row.
 

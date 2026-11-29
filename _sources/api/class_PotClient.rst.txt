@@ -26,6 +26,8 @@ Implementation of the C API bridge for the RPC client. :ref:`More...<details-str
 		kj::WaitScope* :ref:`wait_scope<doxid-struct_pot_client_1aed1f25acec7c6d9302ac62dcf157a71c>`;
 		std::string :ref:`last_error<doxid-struct_pot_client_1a8fc470f19bafc3a6bdde6b2be9407091>`;
 		bool :ref:`server_checked<doxid-struct_pot_client_1ae6b76c2e31ea8fa4314c1d8d71c5bf3b>` = false;
+		bool :ref:`has_orbital_key<doxid-struct_pot_client_1a1a06a30f5f293de389112a50452fe662>` = false;
+		int64_t :ref:`orbital_key<doxid-struct_pot_client_1a15ab98b4fffb515e50e7ab0f3adbc4f5>` = 0;
 
 		// construction
 	
@@ -94,6 +96,26 @@ Buffer for the most recent error message.
 	bool server_checked = false
 
 True once the server passed the handshake.
+
+.. index:: pair: variable; has_orbital_key
+.. _doxid-struct_pot_client_1a1a06a30f5f293de389112a50452fe662:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	bool has_orbital_key = false
+
+Whether following requests name a key.
+
+.. index:: pair: variable; orbital_key
+.. _doxid-struct_pot_client_1a15ab98b4fffb515e50e7ab0f3adbc4f5:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	int64_t orbital_key = 0
+
+:ref:`Image <doxid-struct_image>` or bead key sent with each request.
 
 Construction
 ------------

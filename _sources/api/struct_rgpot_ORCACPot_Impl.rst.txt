@@ -1,0 +1,68 @@
+.. index:: pair: struct; rgpot::ORCACPot::Impl
+.. _doxid-structrgpot_1_1_o_r_c_a_c_pot_1_1_impl:
+
+struct rgpot::ORCACPot::Impl
+============================
+
+.. toctree::
+	:hidden:
+
+Overview
+~~~~~~~~
+
+
+
+
+.. ref-code-block:: cpp
+	:class: doxyrest-overview-code-block
+
+	
+	struct Impl {
+		// fields
+	
+		:ref:`ORCACConfig<doxid-structrgpot_1_1_o_r_c_a_c_config>` :target:`config<doxid-structrgpot_1_1_o_r_c_a_c_pot_1_1_impl_1a2a610cc9d7d92907ddedbd7b05179a93>`;
+		:ref:`DynLib<doxid-classrgpot_1_1_dyn_lib>` :target:`lib<doxid-structrgpot_1_1_o_r_c_a_c_pot_1_1_impl_1a78425bf67d6567cb08c56578cbf4da17>`;
+		std::string :target:`path<doxid-structrgpot_1_1_o_r_c_a_c_pot_1_1_impl_1ac219faff05ccb92b40894a2cbfa7b16d>`;
+		std::string :target:`load_error<doxid-structrgpot_1_1_o_r_c_a_c_pot_1_1_impl_1a379d2a1370f746dd952c55efe7420ce3>`;
+		orcac_config_init_fn :target:`config_init<doxid-structrgpot_1_1_o_r_c_a_c_pot_1_1_impl_1a798487edb9893be7b09b2ff6a442bf84>` = nullptr;
+		orcac_create_fn :target:`create<doxid-structrgpot_1_1_o_r_c_a_c_pot_1_1_impl_1aabaa9b16549be683d89a8c8acc558150>` = nullptr;
+		orcac_configure_fn :target:`configure<doxid-structrgpot_1_1_o_r_c_a_c_pot_1_1_impl_1a5b105c795151cb95863474df12901e73>` = nullptr;
+		orcac_energy_gradient_fn :target:`energy_gradient<doxid-structrgpot_1_1_o_r_c_a_c_pot_1_1_impl_1a946d6113069ee17b483d209ecbaf5da2>` = nullptr;
+		orcac_cancel_fn :target:`cancel<doxid-structrgpot_1_1_o_r_c_a_c_pot_1_1_impl_1a8c6c3c1c3901c83bd5122e2616903449>` = nullptr;
+		orcac_last_error_fn :target:`last_error<doxid-structrgpot_1_1_o_r_c_a_c_pot_1_1_impl_1abff47799cd6d67a48123a850b7e59669>` = nullptr;
+		orcac_destroy_fn :target:`destroy<doxid-structrgpot_1_1_o_r_c_a_c_pot_1_1_impl_1a7d7560b018d5f36b9fd03402467ea77b>` = nullptr;
+		orcac_status_name_fn :target:`status_name<doxid-structrgpot_1_1_o_r_c_a_c_pot_1_1_impl_1a193b3d341040eb6f2f287ff92154826b>` = nullptr;
+		orcac_version_fn :target:`version<doxid-structrgpot_1_1_o_r_c_a_c_pot_1_1_impl_1a2c593caa34445bd1304859a061d2a012>` = nullptr;
+		orcac_c_abi_version_fn :target:`c_abi_version<doxid-structrgpot_1_1_o_r_c_a_c_pot_1_1_impl_1ad49aa2c82368744ea3175cfefea5abf8>` = nullptr;
+		orcac_abi_version_fn :target:`abi_version<doxid-structrgpot_1_1_o_r_c_a_c_pot_1_1_impl_1a4ee0c67591eb14ab0cc5338c488f95f8>` = nullptr;
+		orcac_available_fn :target:`available<doxid-structrgpot_1_1_o_r_c_a_c_pot_1_1_impl_1ac666dfde81d1fac85cfcd360bcb30fc9>` = nullptr;
+		orcac_probe_executable_fn :target:`probe_executable<doxid-structrgpot_1_1_o_r_c_a_c_pot_1_1_impl_1ab26d4969f9c1207521bd4be4c88d36b2>` = nullptr;
+		:ref:`OrcaCSession<doxid-orcac_8h_1ac2fc17f79a584c373e766b3f6c1cf928>`* :target:`session<doxid-structrgpot_1_1_o_r_c_a_c_pot_1_1_impl_1aed4744565dd77993f6d129402bfb3702>` = nullptr;
+		std::mutex :target:`mutex<doxid-structrgpot_1_1_o_r_c_a_c_pot_1_1_impl_1aa21289f5a25c723def4833c80f998c91>`;
+		std::vector<double> :target:`gradient<doxid-structrgpot_1_1_o_r_c_a_c_pot_1_1_impl_1a7ad1a769aca66a3e7d0baaeb93291140>`;
+
+		// methods
+	
+		const char* :ref:`resolve<doxid-structrgpot_1_1_o_r_c_a_c_pot_1_1_impl_1a31112d298a38953bce6dd4b78c642bee>`();
+		std::string :target:`statusText<doxid-structrgpot_1_1_o_r_c_a_c_pot_1_1_impl_1a57fdc5a0fb4f991dc3d591f571b537e2>`(int st) const;
+	};
+.. _details-structrgpot_1_1_o_r_c_a_c_pot_1_1_impl:
+
+Detailed Documentation
+~~~~~~~~~~~~~~~~~~~~~~
+
+
+
+Methods
+-------
+
+.. index:: pair: function; resolve
+.. _doxid-structrgpot_1_1_o_r_c_a_c_pot_1_1_impl_1a31112d298a38953bce6dd4b78c642bee:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	const char* resolve()
+
+Resolves the thirteen ABI 1 functions; returns the first one missing.
+

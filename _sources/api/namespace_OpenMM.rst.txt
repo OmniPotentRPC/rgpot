@@ -1,0 +1,11 @@
+.. index:: pair: namespace; OpenMM
+.. _doxid-namespace_open_m_m:
+
+namespace OpenMM
+================
+
+.. toctree::
+	:hidden:
+
+
+

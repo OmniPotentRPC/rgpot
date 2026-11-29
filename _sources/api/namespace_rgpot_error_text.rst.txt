@@ -1,0 +1,48 @@
+.. index:: pair: namespace; rgpot_error_text
+.. _doxid-namespacergpot__error__text:
+
+namespace rgpot_error_text
+==========================
+
+.. toctree::
+	:hidden:
+
+Overview
+~~~~~~~~
+
+Fixed-storage construction of error messages. :ref:`More...<details-namespacergpot__error__text>`
+
+
+.. ref-code-block:: cpp
+	:class: doxyrest-overview-code-block
+
+	
+	namespace rgpot_error_text {
+
+	// global functions
+
+	subroutine :ref:`error_text_append<doxid-namespacergpot__error__text_1a4c1777b18f62656751a2ed919834b79c>`(class(:ref:`error_text_t<doxid-structrgpot__error__text_1_1error__text__t>`), intent(inout) self, character(len=*), intent(in) text);
+
+	} // namespace rgpot_error_text
+.. _details-namespacergpot__error__text:
+
+Detailed Documentation
+~~~~~~~~~~~~~~~~~~~~~~
+
+Fixed-storage construction of error messages.
+
+Appending into a caller-local buffer avoids deferred-length character concatenation temporaries on concurrent error paths.
+
+Global Functions
+----------------
+
+.. index:: pair: function; error_text_append
+.. _doxid-namespacergpot__error__text_1a4c1777b18f62656751a2ed919834b79c:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	subroutine error_text_append(class(:ref:`error_text_t<doxid-structrgpot__error__text_1_1error__text__t>`), intent(inout) self, character(len=*), intent(in) text)
+
+Append as much of ``text`` as fits.
+

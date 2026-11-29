@@ -10,7 +10,7 @@ namespace rgpot_lenosky
 Overview
 ~~~~~~~~
 
-Lenosky tight-binding-fit silicon in gather form. :ref:`More...<details-namespacergpot__lenosky>`
+Lenosky cubic-spline MEAM silicon, force-matched to LDA, in gather form. :ref:`More...<details-namespacergpot__lenosky>`
 
 
 .. ref-code-block:: cpp
@@ -34,7 +34,7 @@ Lenosky tight-binding-fit silicon in gather form. :ref:`More...<details-namespac
 Detailed Documentation
 ~~~~~~~~~~~~~~~~~~~~~~
 
-Lenosky tight-binding-fit silicon in gather form.
+Lenosky cubic-spline MEAM silicon, force-matched to LDA, in gather form.
 
 Atom ``i`` carries a pair sum and an embedding term evaluated at a local density built from two- and three-body pieces: dens_i = sum_j rho(r_ij) + sum\_{j<k} f(r_ij) f(r_ik) g(cos t_jik),
 E_i    = sum_j phi(r_ij)/2 + U(dens_i).

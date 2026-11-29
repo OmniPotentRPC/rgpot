@@ -1,0 +1,32 @@
+.. index:: pair: struct; rgpot::md::ProjectedLangevin::Gradients
+.. _doxid-structrgpot_1_1md_1_1_projected_langevin_1_1_gradients:
+
+struct rgpot::md::ProjectedLangevin::Gradients
+==============================================
+
+.. toctree::
+	:hidden:
+
+	struct_rgpot_md_ProjectedLangevin_Gradients_Pair.rst
+
+The constraint gradients at one position: the plane normal, then one row per distance constraint.
+
+
+.. ref-code-block:: cpp
+	:class: doxyrest-overview-code-block
+
+	
+	struct Gradients {
+		// structs
+	
+		struct :ref:`Pair<doxid-structrgpot_1_1md_1_1_projected_langevin_1_1_gradients_1_1_pair>`;
+
+		// fields
+	
+		const double* :target:`planeNormal<doxid-structrgpot_1_1md_1_1_projected_langevin_1_1_gradients_1abd13fcc9bbc2e3b1e5e17a638ae4cd29>` = nullptr;
+		std::vector<:ref:`Pair<doxid-structrgpot_1_1md_1_1_projected_langevin_1_1_gradients_1_1_pair>`> :target:`pairs<doxid-structrgpot_1_1md_1_1_projected_langevin_1_1_gradients_1a6c0f9d533333fe87f37d1c5fbda3ec96>`;
+
+		// methods
+	
+		std::size_t :target:`rows<doxid-structrgpot_1_1md_1_1_projected_langevin_1_1_gradients_1aa0cfea0ed6a3b867b4561688bcd7fb4e>`() const;
+	};

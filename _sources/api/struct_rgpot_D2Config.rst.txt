@@ -1,0 +1,80 @@
+.. index:: pair: struct; rgpot::D2Config
+.. _doxid-structrgpot_1_1_d2_config:
+
+struct rgpot::D2Config
+======================
+
+.. toctree::
+	:hidden:
+
+Overview
+~~~~~~~~
+
+Parameters of :ref:`rgpot::D2Pot <doxid-classrgpot_1_1_d2_pot>`. :ref:`More...<details-structrgpot_1_1_d2_config>`
+
+
+.. ref-code-block:: cpp
+	:class: doxyrest-overview-code-block
+
+	#include <D2Pot.hpp>
+	
+	struct D2Config {
+		// fields
+	
+		double :ref:`s6<doxid-structrgpot_1_1_d2_config_1ae8fa652da7ffa2412b1601aa1dfbe19d>` = 1.2;
+		double :ref:`d<doxid-structrgpot_1_1_d2_config_1ae6e9a22635bbdfc52756ed30b305521c>` = 20.0;
+		double :ref:`sr<doxid-structrgpot_1_1_d2_config_1a5ba8d9589db43c8fa14da03bd0baeca4>` = 1.1;
+		double :ref:`cutoff<doxid-structrgpot_1_1_d2_config_1a55e976614734736ba0fa2108ff90c9ca>` = 150.0;
+	};
+.. _details-structrgpot_1_1_d2_config:
+
+Detailed Documentation
+~~~~~~~~~~~~~~~~~~~~~~
+
+Parameters of :ref:`rgpot::D2Pot <doxid-classrgpot_1_1_d2_pot>`.
+
+The defaults are BLYP (s6 = 1.2, d = 20, sR = 1.1 on dftd3's radii, which gives the paper's van der Waals radii).
+
+Fields
+------
+
+.. index:: pair: variable; s6
+.. _doxid-structrgpot_1_1_d2_config_1ae8fa652da7ffa2412b1601aa1dfbe19d:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	double s6 = 1.2
+
+Global scaling; functional dependent.
+
+.. index:: pair: variable; d
+.. _doxid-structrgpot_1_1_d2_config_1ae6e9a22635bbdfc52756ed30b305521c:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	double d = 20.0
+
+Steepness of the damping function.
+
+.. index:: pair: variable; sr
+.. _doxid-structrgpot_1_1_d2_config_1a5ba8d9589db43c8fa14da03bd0baeca4:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	double sr = 1.1
+
+Scale on the tabulated R0 (dftd3's rs6).
+
+.. index:: pair: variable; cutoff
+.. _doxid-structrgpot_1_1_d2_config_1a55e976614734736ba0fa2108ff90c9ca:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	double cutoff = 150.0
+
+Pair cutoff in Angstrom, applied to every pair and image. At the default, doubling the cutoff moves the energy of liquid water by less than sqrt(eps) Hartree per atom (D2PotTest); the force tail is already below that at 50 Angstrom.
+

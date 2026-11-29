@@ -1,0 +1,24 @@
+.. index:: pair: namespace; rgpot::lj
+.. _doxid-namespacergpot_1_1lj:
+
+namespace rgpot::lj
+===================
+
+.. toctree::
+	:hidden:
+
+
+
+
+.. ref-code-block:: cpp
+	:class: doxyrest-overview-code-block
+
+	
+	namespace lj {
+
+	// global functions
+
+	template <typename S>
+	S :target:`pairEnergy<doxid-_l_j_pair_energy_8hpp_1a81d08fc3ebb9914ee1e4115dddf9d635>`(const S& r2, const :ref:`simd::LjParams<doxid-structrgpot_1_1simd_1_1_lj_params>`& p);
+
+	} // namespace lj

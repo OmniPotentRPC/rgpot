@@ -57,6 +57,10 @@
       :used_name: Runtime
 
 
+   .. rust:use:: rgpot_core::hvp::rgpot_hvp_scheme_t
+      :used_name: rgpot_hvp_scheme_t
+
+
    .. rust:use:: rgpot_core::potential::PotentialCallback
       :used_name: PotentialCallback
 

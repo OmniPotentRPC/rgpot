@@ -36,7 +36,12 @@ Linked GFN-xTB pot (NEEDED libxtb). :ref:`More...<details-classrgpot_1_1_x_t_b_p
 		void :ref:`setWarmMinGap<doxid-classrgpot_1_1_x_t_b_pot_1a5bd9f0915f5a1a6e93f9caf2afc378ae>`(double ev);
 		double :target:`warmMinGap<doxid-classrgpot_1_1_x_t_b_pot_1a5cdf230e6c10e9921db567c59c1a06ea>`() const;
 		bool :ref:`reusedWavefunction<doxid-classrgpot_1_1_x_t_b_pot_1a39f04647e68aa823a77f52fa086d5399>`() const;
-		void :target:`forceImpl<doxid-classrgpot_1_1_x_t_b_pot_1a7180249bbc61a142c0b35b886ed5da52>`(const :ref:`ForceInput<doxid-structrgpot_1_1_force_input>`& in, :ref:`ForceOut<doxid-structrgpot_1_1_force_out>`* out) const;
+		void :ref:`setAccuracy<doxid-classrgpot_1_1_x_t_b_pot_1a928099e9a1579aa6f838b2f1453dae36>`(double accuracy);
+		void :ref:`setElectronicTemperature<doxid-classrgpot_1_1_x_t_b_pot_1a377677b55d057a39c85befeeca8a18c3>`(double kelvin);
+		void :ref:`setMaxIterations<doxid-classrgpot_1_1_x_t_b_pot_1afa6da236ccd6995101d8d70ef7dfa987>`(int iterations);
+		const :ref:`XTBConfig<doxid-structrgpot_1_1_x_t_b_config>`& :target:`config<doxid-classrgpot_1_1_x_t_b_pot_1a6d73692d898acee84fccd447acd636f3>`() const;
+		:ref:`FusedSettingsSpec<doxid-structrgpot_1_1_fused_settings_spec>` :ref:`fusedSettings<doxid-classrgpot_1_1_x_t_b_pot_1a05a70c96e93e3e14ee82a255cf59654c>`() const;
+		void :ref:`forceImpl<doxid-classrgpot_1_1_x_t_b_pot_1a7180249bbc61a142c0b35b886ed5da52>`(const :ref:`ForceInput<doxid-structrgpot_1_1_force_input>`& in, :ref:`ForceOut<doxid-structrgpot_1_1_force_out>`* out) const;
 		virtual :ref:`PotCaps<doxid-structrgpot_1_1_pot_caps>` :ref:`caps<doxid-classrgpot_1_1_x_t_b_pot_1a45b3800a2be60758506f83414af94b0f>`() const;
 	};
 .. _details-classrgpot_1_1_x_t_b_pot:
@@ -92,6 +97,71 @@ Replace the frontier gap guard, in eV. Zero or a negative value reuses the wavef
 	bool reusedWavefunction() const
 
 True when the last successful force reused the previous wavefunction.
+
+.. index:: pair: function; setAccuracy
+.. _doxid-classrgpot_1_1_x_t_b_pot_1a928099e9a1579aa6f838b2f1453dae36:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	void setAccuracy(double accuracy)
+
+Replace the numerical accuracy level. Applied by the next force.
+
+.. index:: pair: function; setElectronicTemperature
+.. _doxid-classrgpot_1_1_x_t_b_pot_1a377677b55d057a39c85befeeca8a18c3:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	void setElectronicTemperature(double kelvin)
+
+Replace the electronic temperature, in kelvin. Applied by the next force.
+
+.. index:: pair: function; setMaxIterations
+.. _doxid-classrgpot_1_1_x_t_b_pot_1afa6da236ccd6995101d8d70ef7dfa987:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	void setMaxIterations(int iterations)
+
+Replace the SCC iteration budget. Applied by the next force.
+
+.. index:: pair: function; fusedSettings
+.. _doxid-classrgpot_1_1_x_t_b_pot_1a05a70c96e93e3e14ee82a255cf59654c:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	:ref:`FusedSettingsSpec<doxid-structrgpot_1_1_fused_settings_spec>` fusedSettings() const
+
+Settings that change the answer at a fixed geometry: charge, spin, accuracy, electronic temperature, SCC iteration budget, and the method and libxtb API version as the engine build. ``:ref:`PotentialHandle <doxid-classrgpot_1_1_potential_handle>``` installs them as the key of its fused cache. After a setter above, call ``:ref:`PotentialHandle::sync_fused_settings <doxid-classrgpot_1_1_potential_handle_1a4dedc966003c666017423288afdcecd7>``` so a failure stored at the current positions is evaluated again.
+
+.. index:: pair: function; forceImpl
+.. _doxid-classrgpot_1_1_x_t_b_pot_1a7180249bbc61a142c0b35b886ed5da52:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	void forceImpl(const :ref:`ForceInput<doxid-structrgpot_1_1_force_input>`& in, :ref:`ForceOut<doxid-structrgpot_1_1_force_out>`* out) const
+
+
+
+.. rubric:: Parameters:
+
+.. list-table::
+	:widths: 20 80
+
+	*
+		- :ref:`SccNotConverged <doxid-classrgpot_1_1_scc_not_converged>`
+
+		- when the SCC does not converge, the rescue included.
+
+	*
+		- std::runtime_error
+
+		- for every other failure.
 
 .. index:: pair: function; caps
 .. _doxid-classrgpot_1_1_x_t_b_pot_1a45b3800a2be60758506f83414af94b0f:

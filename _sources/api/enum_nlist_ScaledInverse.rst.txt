@@ -1,0 +1,18 @@
+.. index:: pair: enum; ScaledInverse
+.. _doxid-namespacergpot_1_1nlist_1_1_0d044361067343243250071164353064172043254036135104_1a65c9545aadd381f067c3f40e8b521a77:
+
+enum nlist::ScaledInverse
+=========================
+
+
+
+.. ref-code-block:: cpp
+	:class: doxyrest-overview-code-block
+
+	
+	enum ScaledInverse {
+	    :target:`Ok<doxid-namespacergpot_1_1nlist_1_1_0d044361067343243250071164353064172043254036135104_1a65c9545aadd381f067c3f40e8b521a77aa60852f204ed8028c1c58808b746d115>`,
+	    :target:`Singular<doxid-namespacergpot_1_1nlist_1_1_0d044361067343243250071164353064172043254036135104_1a65c9545aadd381f067c3f40e8b521a77ad8d948ef62e0cd4caec19ca9c0e29438>`,
+	    :target:`IllConditioned<doxid-namespacergpot_1_1nlist_1_1_0d044361067343243250071164353064172043254036135104_1a65c9545aadd381f067c3f40e8b521a77a6444dc224258c7d8175ff39c5979e9b3>`,
+	};
+

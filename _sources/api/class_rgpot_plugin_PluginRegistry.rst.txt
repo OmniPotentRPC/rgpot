@@ -67,7 +67,7 @@ Load descriptors from the directories named by RGPOT_PLUGIN_PATH.
 
 	bool load_plugin(const std::string& path)
 
-Return false for an invalid library or an existing plugin name.
+Return false for an invalid library or a name that is already registered. A collision keeps the existing plugin, including a built-in, and prints the reason on standard error.
 
 .. index:: pair: function; register_builtin
 .. _doxid-classrgpot_1_1plugin_1_1_plugin_registry_1aa35f6bb477d255d55603b2211b080ad5:

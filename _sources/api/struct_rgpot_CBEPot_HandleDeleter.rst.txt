@@ -1,0 +1,21 @@
+.. index:: pair: struct; rgpot::CBEPot::HandleDeleter
+.. _doxid-structrgpot_1_1_c_b_e_pot_1_1_handle_deleter:
+
+struct rgpot::CBEPot::HandleDeleter
+===================================
+
+.. toctree::
+	:hidden:
+
+
+
+
+.. ref-code-block:: cpp
+	:class: doxyrest-overview-code-block
+
+	
+	struct HandleDeleter {
+		// methods
+	
+		void :target:`operator()<doxid-structrgpot_1_1_c_b_e_pot_1_1_handle_deleter_1a174c4224b659b50fbb354f3d641b8a5b>`(potlibc_handle* handle) const;
+	};

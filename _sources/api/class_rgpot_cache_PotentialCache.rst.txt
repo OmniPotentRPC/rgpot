@@ -31,6 +31,7 @@ Caches potential energy and force calculations using RocksDB. :ref:`More...<deta
 		void :ref:`set_db<doxid-classrgpot_1_1cache_1_1_potential_cache_1ab1fb804b926b4c383105e17595658676>`(rocksdb::DB* db);
 		void :ref:`deserialize_hit<doxid-classrgpot_1_1cache_1_1_potential_cache_1ae414402d984323aba6aefe2f83a68018>`(const std::string& value, double& energy, :ref:`rgpot::types::AtomMatrix<doxid-classrgpot_1_1types_1_1_atom_matrix>`& forces);
 		void :ref:`add_serialized<doxid-classrgpot_1_1cache_1_1_potential_cache_1afa65792f6b6ba596dc4852ed802c5d2e>`(const :ref:`KeyHash<doxid-structrgpot_1_1cache_1_1_key_hash>`& key, double energy, const :ref:`rgpot::types::AtomMatrix<doxid-classrgpot_1_1types_1_1_atom_matrix>`& forces);
+		bool :ref:`is_open<doxid-classrgpot_1_1cache_1_1_potential_cache_1acf7f21453518e3396d793e4f2a17e39e>`() const;
 		void :target:`deserialize_hit<doxid-classrgpot_1_1cache_1_1_potential_cache_1a7d521450aec6d2fc59fe9510a7c7df3f>`(const std::string& value, :ref:`ForceOut<doxid-structrgpot_1_1_force_out>`& out, size_t n_atoms);
 		void :target:`add_serialized<doxid-classrgpot_1_1cache_1_1_potential_cache_1a07c03c78ada067a983e05e760ec004a1>`(const :ref:`KeyHash<doxid-structrgpot_1_1cache_1_1_key_hash>`& key, const :ref:`ForceOut<doxid-structrgpot_1_1_force_out>`& out, size_t n_atoms);
 		void :ref:`note_computed<doxid-classrgpot_1_1cache_1_1_potential_cache_1a8d569270ade624f30dbc3d997e3585a8>`(uint64_t n = 1);
@@ -221,6 +222,16 @@ Serializes the energy and forces into a contiguous binary buffer. The buffer siz
 .. rubric:: Returns:
 
 Void.
+
+.. index:: pair: function; is_open
+.. _doxid-classrgpot_1_1cache_1_1_potential_cache_1acf7f21453518e3396d793e4f2a17e39e:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	bool is_open() const
+
+Whether a database is attached.
 
 .. index:: pair: function; note_computed
 .. _doxid-classrgpot_1_1cache_1_1_potential_cache_1a8d569270ade624f30dbc3d997e3585a8:

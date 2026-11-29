@@ -25,6 +25,9 @@ What a backend hands the adapter at create. :ref:`More...<details-structrgpot_1_
 		std::string :ref:`model_path<doxid-structrgpot_1_1engine_1_1_backend_1a45bd4d47ac6d1539bdc4fcb09e32ba7b>`;
 		std::function<void(int charge, int spin)> :ref:`set_charge_spin<doxid-structrgpot_1_1engine_1_1_backend_1a0b32b5307bc0a365f14465a9866a405c>`;
 		std::function<void(int intra_op, int inter_op)> :ref:`set_num_threads<doxid-structrgpot_1_1engine_1_1_backend_1a08b2685a9ac8388350e9bfd120520db7>`;
+		std::function<void(long long key)> :ref:`select_orbitals<doxid-structrgpot_1_1engine_1_1_backend_1afcdd8babb2a1f6a80150851cbdfbf03d>`;
+		std::function<void(long long from_key, long long to_key)> :ref:`copy_orbitals<doxid-structrgpot_1_1engine_1_1_backend_1a1bc048b50256b1d3e4b654096c1aadab>`;
+		std::function<const std::vector<:ref:`SumComponent<doxid-structrgpot_1_1_sum_component>`>&()> :ref:`components<doxid-structrgpot_1_1engine_1_1_backend_1a33709a6388f47a8ec82422bc2df615a9>`;
 	};
 .. _details-structrgpot_1_1engine_1_1_backend:
 
@@ -65,4 +68,34 @@ Empty when the backend has no charge and spin to change. Throws :ref:`Unsupporte
 	std::function<void(int intra_op, int inter_op)> set_num_threads
 
 Empty when the backend has no tensor runtime.
+
+.. index:: pair: variable; select_orbitals
+.. _doxid-structrgpot_1_1engine_1_1_backend_1afcdd8babb2a1f6a80150851cbdfbf03d:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	std::function<void(long long key)> select_orbitals
+
+Empty when the backend keeps one wavefunction for every call. The argument is the caller's key: an image of a band, a bead of a ring.
+
+.. index:: pair: variable; copy_orbitals
+.. _doxid-structrgpot_1_1engine_1_1_backend_1a1bc048b50256b1d3e4b654096c1aadab:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	std::function<void(long long from_key, long long to_key)> copy_orbitals
+
+Empty when the backend cannot copy orbitals between keys.
+
+.. index:: pair: variable; components
+.. _doxid-structrgpot_1_1engine_1_1_backend_1a33709a6388f47a8ec82422bc2df615a9:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	std::function<const std::vector<:ref:`SumComponent<doxid-structrgpot_1_1_sum_component>`>&()> components
+
+Empty when the backend is not a sum; otherwise the per-term record of its last force call (:ref:`rgpot::SumPot::lastComponents <doxid-classrgpot_1_1_sum_pot_1a22f161a0d14e137b23908f979d908b10>`).
 

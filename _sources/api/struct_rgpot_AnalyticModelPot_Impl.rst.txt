@@ -1,0 +1,23 @@
+.. index:: pair: struct; rgpot::AnalyticModelPot::Impl
+.. _doxid-structrgpot_1_1_analytic_model_pot_1_1_impl:
+
+struct rgpot::AnalyticModelPot::Impl
+====================================
+
+.. toctree::
+	:hidden:
+
+
+
+
+.. ref-code-block:: cpp
+	:class: doxyrest-overview-code-block
+
+	
+	struct Impl {
+		// fields
+	
+		std::size_t :target:`dimensions<doxid-structrgpot_1_1_analytic_model_pot_1_1_impl_1a08f0ab0582960590e6b36374a5d42fe6>`;
+		Kernel :target:`kernel<doxid-structrgpot_1_1_analytic_model_pot_1_1_impl_1af9ebd3812e106c528bb16c6db144dbf4>`;
+		:ref:`MullerBrownConfig<doxid-structrgpot_1_1_muller_brown_config>` :target:`mullerConfig<doxid-structrgpot_1_1_analytic_model_pot_1_1_impl_1a7b352cc944ec05ad68d15b8362990790>` {};
+	};

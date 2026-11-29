@@ -18,5 +18,5 @@ One pair per interaction. ``shell`` chooses the direction.
 	struct Pairs {
 		// fields
 	
-		Shell :target:`shell<doxid-structrgpot_1_1nlist_1_1_pairs_1a08275c534ec5593be0dec28d912e3e8d>` = Shell::Half;
+		:ref:`Shell<doxid-namespacergpot_1_1nlist_1a29e158253efb3f84db86615e1da072c8>` :target:`shell<doxid-structrgpot_1_1nlist_1_1_pairs_1a08275c534ec5593be0dec28d912e3e8d>` = Shell::Half;
 	};

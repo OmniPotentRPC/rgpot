@@ -7,19 +7,105 @@ struct MopacCParams
 .. toctree::
 	:hidden:
 
+Overview
+~~~~~~~~
 
+Sticky method options. :ref:`More...<details-struct_mopac_c_params>`
 
 
 .. ref-code-block:: cpp
 	:class: doxyrest-overview-code-block
 
+	#include <mopac_c_abi.h>
 	
 	struct MopacCParams {
 		// fields
 	
-		int :target:`charge<doxid-struct_mopac_c_params_1af22d377dfc4280be5fa9c31fb1505279>`;
-		int :target:`spin<doxid-struct_mopac_c_params_1a4f697bb53342d5c99dd4087358837915>`;
-		int :target:`model<doxid-struct_mopac_c_params_1a83c22288b9705517fd27662d8b05ed01>`;
-		double :target:`tolerance<doxid-struct_mopac_c_params_1afe1e4f6c5c309052f256a2121076b591>`;
-		int :target:`max_time<doxid-struct_mopac_c_params_1a7683055603bbc133ba37b8fdfb37c3d7>`;
+		int :ref:`charge<doxid-struct_mopac_c_params_1af22d377dfc4280be5fa9c31fb1505279>`;
+		int :ref:`spin<doxid-struct_mopac_c_params_1a4f697bb53342d5c99dd4087358837915>`;
+		int :ref:`model<doxid-struct_mopac_c_params_1a83c22288b9705517fd27662d8b05ed01>`;
+		double :ref:`tolerance<doxid-struct_mopac_c_params_1afe1e4f6c5c309052f256a2121076b591>`;
+		int :ref:`max_time<doxid-struct_mopac_c_params_1a7683055603bbc133ba37b8fdfb37c3d7>`;
+		double :ref:`epsilon<doxid-struct_mopac_c_params_1ab732577a61b5a39f70d81f6d80db29ec>`;
+		int :ref:`solver<doxid-struct_mopac_c_params_1a74581557ae1e6bb74b97d997f8351c98>`;
 	};
+.. _details-struct_mopac_c_params:
+
+Detailed Documentation
+~~~~~~~~~~~~~~~~~~~~~~
+
+Sticky method options. Omit the buffer for charge 0, closed shell, vacuum, conventional solver, AM1.
+
+Fields
+------
+
+.. index:: pair: variable; charge
+.. _doxid-struct_mopac_c_params_1af22d377dfc4280be5fa9c31fb1505279:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	int charge
+
+net charge
+
+.. index:: pair: variable; spin
+.. _doxid-struct_mopac_c_params_1a4f697bb53342d5c99dd4087358837915:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	int spin
+
+OpenMOPAC spin excitations
+
+.. index:: pair: variable; model
+.. _doxid-struct_mopac_c_params_1a83c22288b9705517fd27662d8b05ed01:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	int model
+
+0 PM7 .. 5 RM1; omitted blob defaults to AM1
+
+.. index:: pair: variable; tolerance
+.. _doxid-struct_mopac_c_params_1afe1e4f6c5c309052f256a2121076b591:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	double tolerance
+
+GNORM/RELSCF scale; 1.0 is the OpenMOPAC default
+
+.. index:: pair: variable; max_time
+.. _doxid-struct_mopac_c_params_1a7683055603bbc133ba37b8fdfb37c3d7:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	int max_time
+
+seconds; 0 uses 3600
+
+.. index:: pair: variable; epsilon
+.. _doxid-struct_mopac_c_params_1ab732577a61b5a39f70d81f6d80db29ec:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	double epsilon
+
+COSMO dielectric; 1.0 is vacuum. Must be 1 if cell.
+
+.. index:: pair: variable; solver
+.. _doxid-struct_mopac_c_params_1a74581557ae1e6bb74b97d997f8351c98:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	int solver
+
+0 conventional, 1 MOZYME
+

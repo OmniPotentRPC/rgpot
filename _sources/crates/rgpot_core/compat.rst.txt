@@ -40,6 +40,15 @@
    .. rubric:: Variables
 
 
+   .. rust:variable:: rgpot_core::compat::ORBITAL_KEY_INTRODUCED_MINOR
+      :index: 0
+      :vis: pub
+      :toc: const ORBITAL_KEY_INTRODUCED_MINOR
+      :layout: [{"type":"keyword","value":"const"},{"type":"space"},{"type":"name","value":"ORBITAL_KEY_INTRODUCED_MINOR"},{"type":"punctuation","value":": "},{"type":"link","value":"u16","target":"u16"}]
+
+      Protocol minor that introduced the orbital-key ForceInput fields.
+      It is fixed and does not follow later bumps of ``PROTOCOL_MINOR``.
+
    .. rust:variable:: rgpot_core::compat::PROTOCOL_FAMILY
       :index: 0
       :vis: pub
@@ -101,7 +110,7 @@
    .. rust:function:: rgpot_core::compat::describe_server
       :index: 0
       :vis: pub
-      :layout: [{"type":"keyword","value":"fn"},{"type":"space"},{"type":"name","value":"describe_server"},{"type":"punctuation","value":"("},{"type":"keyword","value":"mut"},{"type":"space"},{"type":"name","value":"caps"},{"type":"punctuation","value":": "},{"type":"link","value":"Builder","target":"Builder"},{"type":"punctuation","value":"<"},{"type":"lifetime","value":"'_"},{"type":"punctuation","value":">"},{"type":"punctuation","value":")"}]
+      :layout: [{"type":"keyword","value":"fn"},{"type":"space"},{"type":"name","value":"describe_server"},{"type":"punctuation","value":"("},{"type":"keyword","value":"mut"},{"type":"space"},{"type":"name","value":"caps"},{"type":"punctuation","value":": "},{"type":"link","value":"Builder","target":"Builder"},{"type":"punctuation","value":"<"},{"type":"lifetime","value":"'_"},{"type":"punctuation","value":">"},{"type":"punctuation","value":", "},{"type":"name","value":"analytic_hvp"},{"type":"punctuation","value":": "},{"type":"link","value":"bool","target":"bool"},{"type":"punctuation","value":")"}]
 
       Fill ``caps`` as the self-description of an rgpot RPC server.
 
@@ -111,6 +120,13 @@
       :layout: [{"type":"keyword","value":"fn"},{"type":"space"},{"type":"name","value":"fill_compatibility"},{"type":"punctuation","value":"("},{"type":"keyword","value":"mut"},{"type":"space"},{"type":"name","value":"caps"},{"type":"punctuation","value":": "},{"type":"link","value":"Builder","target":"Builder"},{"type":"punctuation","value":"<"},{"type":"lifetime","value":"'_"},{"type":"punctuation","value":">"},{"type":"punctuation","value":")"}]
 
       Fill the compatibility fields of ``caps`` with what this build speaks.
+
+   .. rust:function:: rgpot_core::compat::force_input_expectation
+      :index: 0
+      :vis: pub
+      :layout: [{"type":"keyword","value":"fn"},{"type":"space"},{"type":"name","value":"force_input_expectation"},{"type":"punctuation","value":"("},{"type":"name","value":"uses_orbital_key"},{"type":"punctuation","value":": "},{"type":"link","value":"bool","target":"bool"},{"type":"punctuation","value":")"},{"type":"space"},{"type":"returns"},{"type":"space"},{"type":"link","value":"Expectation","target":"Expectation"}]
+
+      Expectation for a request that sets the orbital-key ``ForceInput`` fields.
 
    .. rubric:: Structs and Unions
 

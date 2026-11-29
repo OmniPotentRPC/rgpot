@@ -7,12 +7,17 @@ namespace rgpot::rpc
 .. toctree::
 	:hidden:
 
+	namespace_rgpot_rpc_detail.rst
+	struct_rgpot_rpc_CompositeConfigureResult.rst
+	struct_rgpot_rpc_D2ConfigureResult.rst
+	struct_rgpot_rpc_D4ConfigureResult.rst
 	struct_rgpot_rpc_MorseConfigureResult.rst
+	struct_rgpot_rpc_MullerBrownConfigureResult.rst
 
 Overview
 ~~~~~~~~
 
-PotentialConfig.morse for a :ref:`MorsePot <doxid-classrgpot_1_1_morse_pot>` backend. :ref:`More...<details-namespacergpot_1_1rpc>`
+Potentials built from PotentialSpec, and PotentialConfig.composite. :ref:`More...<details-namespacergpot_1_1rpc>`
 
 
 .. ref-code-block:: cpp
@@ -21,14 +26,36 @@ PotentialConfig.morse for a :ref:`MorsePot <doxid-classrgpot_1_1_morse_pot>` bac
 	
 	namespace rpc {
 
+	// namespaces
+
+	namespace :ref:`rgpot::rpc::detail<doxid-namespacergpot_1_1rpc_1_1detail>`;
+
 	// structs
 
+	struct :ref:`CompositeConfigureResult<doxid-structrgpot_1_1rpc_1_1_composite_configure_result>`;
+
+	template <typename Pot>
+	struct :ref:`D2ConfigureResult<doxid-structrgpot_1_1rpc_1_1_d2_configure_result>`;
+
+	struct :ref:`D4ConfigureResult<doxid-structrgpot_1_1rpc_1_1_d4_configure_result>`;
 	struct :ref:`MorseConfigureResult<doxid-structrgpot_1_1rpc_1_1_morse_configure_result>`;
+	struct :ref:`MullerBrownConfigureResult<doxid-structrgpot_1_1rpc_1_1_muller_brown_configure_result>`;
 
 	// global functions
 
+	std::unique_ptr<:ref:`SumPot<doxid-classrgpot_1_1_sum_pot>`> :ref:`compositeFromParams<doxid-namespacergpot_1_1rpc_1a803659cc59db106d2ab498879b21893d>`(const ::CompositeParams::Reader& params);
+	std::unique_ptr<:ref:`PotentialBase<doxid-classrgpot_1_1_potential_base>`> :ref:`potentialFromSpec<doxid-namespacergpot_1_1rpc_1a722f60a98b20cefa24b86d67b0b4d238>`(const ::PotentialSpec::Reader& spec);
+	:ref:`CompositeConfigureResult<doxid-structrgpot_1_1rpc_1_1_composite_configure_result>` :ref:`configureComposite<doxid-namespacergpot_1_1rpc_1aec9f888cb85661b241e437a12e8f9231>`(const ::PotentialConfig::Reader& cfg);
+	:ref:`D2Config<doxid-structrgpot_1_1_d2_config>` :ref:`d2ConfigFrom<doxid-namespacergpot_1_1rpc_1a36db0a38e3fc95bedac4a21774226677>`(const ::D2Params::Reader& params);
+	:ref:`D2CpmdConfig<doxid-structrgpot_1_1_d2_cpmd_config>` :ref:`d2CpmdConfigFrom<doxid-namespacergpot_1_1rpc_1a8fa385dd7f7a2b34022e5dc035ad3dcd>`(const ::D2CpmdParams::Reader& params);
+	:ref:`D2ConfigureResult<doxid-structrgpot_1_1rpc_1_1_d2_configure_result>`<:ref:`D2Pot<doxid-classrgpot_1_1_d2_pot>`> :ref:`configureD2<doxid-namespacergpot_1_1rpc_1aa99f039f16df037bed0e522affa961a7>`(const ::PotentialConfig::Reader& cfg);
+	:ref:`D2ConfigureResult<doxid-structrgpot_1_1rpc_1_1_d2_configure_result>`<:ref:`D2CpmdPot<doxid-classrgpot_1_1_d2_cpmd_pot>`> :ref:`configureD2Cpmd<doxid-namespacergpot_1_1rpc_1abccabff1851caafb486ceffecbf7dc30>`(const ::PotentialConfig::Reader& cfg);
+	:ref:`D4Config<doxid-structrgpot_1_1_d4_config>` :ref:`d4ConfigFrom<doxid-namespacergpot_1_1rpc_1a3b4e955d1fac9c17a9f5ab2cc2d9335a>`(const ::D4Params::Reader& params);
+	:ref:`D4ConfigureResult<doxid-structrgpot_1_1rpc_1_1_d4_configure_result>` :ref:`configureD4<doxid-namespacergpot_1_1rpc_1a76476d2339ca14507e81dd278fe76e57>`(const ::PotentialConfig::Reader& cfg);
 	:ref:`MorseConfig<doxid-structrgpot_1_1_morse_config>` :target:`morseConfigFrom<doxid-namespacergpot_1_1rpc_1a4751c890b98cbfa6cf37b5a3eab60398>`(const ::MorseParams::Reader& params, :ref:`MorseConfig<doxid-structrgpot_1_1_morse_config>` base = {});
 	:ref:`MorseConfigureResult<doxid-structrgpot_1_1rpc_1_1_morse_configure_result>` :ref:`configureMorse<doxid-namespacergpot_1_1rpc_1ab83faaef2555881901170c5cad5a8dd0>`(const ::PotentialConfig::Reader& cfg, const :ref:`MorsePot<doxid-classrgpot_1_1_morse_pot>`& current);
+	:ref:`MullerBrownConfig<doxid-structrgpot_1_1_muller_brown_config>` :ref:`mullerBrownConfigFrom<doxid-namespacergpot_1_1rpc_1a43e837439c6c53071edd0734cd06289b>`(const ::MullerBrownParams::Reader& params);
+	:ref:`MullerBrownConfigureResult<doxid-structrgpot_1_1rpc_1_1_muller_brown_configure_result>` :target:`configureMullerBrown<doxid-namespacergpot_1_1rpc_1abeb84aa16f1dd7fcdf99a46656d7e45b>`(const ::PotentialConfig::Reader& cfg);
 	std::string :target:`potentialConfigArm<doxid-namespacergpot_1_1rpc_1a71b92072123e54c3b049b6d25f24eade>`(const ::PotentialConfig::Reader& cfg);
 
 	} // namespace rpc
@@ -37,16 +64,118 @@ PotentialConfig.morse for a :ref:`MorsePot <doxid-classrgpot_1_1_morse_pot>` bac
 Detailed Documentation
 ~~~~~~~~~~~~~~~~~~~~~~
 
-PotentialConfig.morse for a :ref:`MorsePot <doxid-classrgpot_1_1_morse_pot>` backend.
+Potentials built from PotentialSpec, and PotentialConfig.composite.
 
 Name of the PotentialConfig arm a configure() call carries.
 
+PotentialConfig.morse for a :ref:`MorsePot <doxid-classrgpot_1_1_morse_pot>` backend.
+
+PotentialConfig.d4 for the D4 backend and composite terms.
+
+PotentialConfig.d2 and d2cpmd for the D2 backends and composite terms.
+
+A composite term names its child with a PotentialSpec: the builtin arm for the in-process potentials (its config carries their parameters) and the engine arms (cpmd) for the DFT frontends. A disabled term is recorded in the sum and never constructed, so switching off an engine term does not load the engine.
+
+:ref:`D2Pot <doxid-classrgpot_1_1_d2_pot>` and :ref:`D2CpmdPot <doxid-classrgpot_1_1_d2_cpmd_pot>` fix their parameters at construction, so applying an arm builds a replacement pot.
+
+:ref:`D4Pot <doxid-classrgpot_1_1_d4_pot>` loads its damping parameters at construction, so applying the arm builds a replacement pot. Include only when RGPOT_HAS_DFTD4 is defined.
+
 :ref:`MorsePot <doxid-classrgpot_1_1_morse_pot>` fixes its parameters at construction, so applying the morse arm builds a replacement pot. switch_width is not on the wire and carries over from the pot being replaced.
 
-A peer built against a newer potentials-schema can send an arm this build does not know. which() then returns the raw discriminant, so the name comes from the compiled schema and an unknown arm is reported by its discriminant instead of indexing past the known ones.
+A peer built against a newer schema can send an arm this build does not know. which() then returns the raw discriminant, so the name comes from the compiled schema and an unknown arm is reported by its discriminant instead of indexing past the known ones.
 
 Global Functions
 ----------------
+
+.. index:: pair: function; compositeFromParams
+.. _doxid-namespacergpot_1_1rpc_1a803659cc59db106d2ab498879b21893d:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	std::unique_ptr<:ref:`SumPot<doxid-classrgpot_1_1_sum_pot>`> compositeFromParams(const ::CompositeParams::Reader& params)
+
+The :ref:`SumPot <doxid-classrgpot_1_1_sum_pot>` ``params`` describe, in term order.
+
+.. index:: pair: function; potentialFromSpec
+.. _doxid-namespacergpot_1_1rpc_1a722f60a98b20cefa24b86d67b0b4d238:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	std::unique_ptr<:ref:`PotentialBase<doxid-classrgpot_1_1_potential_base>`> potentialFromSpec(const ::PotentialSpec::Reader& spec)
+
+Builds the potential ``spec`` names. Throws std::invalid_argument for a backend this build cannot construct in process.
+
+.. index:: pair: function; configureComposite
+.. _doxid-namespacergpot_1_1rpc_1aec9f888cb85661b241e437a12e8f9231:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	:ref:`CompositeConfigureResult<doxid-structrgpot_1_1rpc_1_1_composite_configure_result>` configureComposite(const ::PotentialConfig::Reader& cfg)
+
+none is a no-op, composite rebuilds the sum, every other arm is refused.
+
+.. index:: pair: function; d2ConfigFrom
+.. _doxid-namespacergpot_1_1rpc_1a36db0a38e3fc95bedac4a21774226677:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	:ref:`D2Config<doxid-structrgpot_1_1_d2_config>` d2ConfigFrom(const ::D2Params::Reader& params)
+
+The :ref:`D2Config <doxid-structrgpot_1_1_d2_config>` ``params`` names: s6, d and sr from the fields, or from dftd3's table when functional is set. Throws std::invalid_argument for an unknown functional.
+
+.. index:: pair: function; d2CpmdConfigFrom
+.. _doxid-namespacergpot_1_1rpc_1a8fa385dd7f7a2b34022e5dc035ad3dcd:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	:ref:`D2CpmdConfig<doxid-structrgpot_1_1_d2_cpmd_config>` d2CpmdConfigFrom(const ::D2CpmdParams::Reader& params)
+
+The :ref:`D2CpmdConfig <doxid-structrgpot_1_1_d2_cpmd_config>` ``params`` names, s6 from CPMD's set_s6 when functional is set. Throws std::invalid_argument for an unknown functional.
+
+.. index:: pair: function; configureD2
+.. _doxid-namespacergpot_1_1rpc_1aa99f039f16df037bed0e522affa961a7:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	:ref:`D2ConfigureResult<doxid-structrgpot_1_1rpc_1_1_d2_configure_result>`<:ref:`D2Pot<doxid-classrgpot_1_1_d2_pot>`> configureD2(const ::PotentialConfig::Reader& cfg)
+
+none is a no-op, d2 rebuilds the pot, every other arm is refused.
+
+.. index:: pair: function; configureD2Cpmd
+.. _doxid-namespacergpot_1_1rpc_1abccabff1851caafb486ceffecbf7dc30:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	:ref:`D2ConfigureResult<doxid-structrgpot_1_1rpc_1_1_d2_configure_result>`<:ref:`D2CpmdPot<doxid-classrgpot_1_1_d2_cpmd_pot>`> configureD2Cpmd(const ::PotentialConfig::Reader& cfg)
+
+none is a no-op, d2cpmd rebuilds the pot, every other arm is refused.
+
+.. index:: pair: function; d4ConfigFrom
+.. _doxid-namespacergpot_1_1rpc_1a3b4e955d1fac9c17a9f5ab2cc2d9335a:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	:ref:`D4Config<doxid-structrgpot_1_1_d4_config>` d4ConfigFrom(const ::D4Params::Reader& params)
+
+The :ref:`D4Config <doxid-structrgpot_1_1_d4_config>` ``params`` names. The functional is a dftd4 method key, whose rational damping parameters dftd4 loads from its own table.
+
+.. index:: pair: function; configureD4
+.. _doxid-namespacergpot_1_1rpc_1a76476d2339ca14507e81dd278fe76e57:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	:ref:`D4ConfigureResult<doxid-structrgpot_1_1rpc_1_1_d4_configure_result>` configureD4(const ::PotentialConfig::Reader& cfg)
+
+none is a no-op, d4 rebuilds the pot, every other arm is refused. A functional dftd4 has no parameters for is refused with dftd4's message.
 
 .. index:: pair: function; configureMorse
 .. _doxid-namespacergpot_1_1rpc_1ab83faaef2555881901170c5cad5a8dd0:
@@ -57,4 +186,14 @@ Global Functions
 	:ref:`MorseConfigureResult<doxid-structrgpot_1_1rpc_1_1_morse_configure_result>` configureMorse(const ::PotentialConfig::Reader& cfg, const :ref:`MorsePot<doxid-classrgpot_1_1_morse_pot>`& current)
 
 none is a no-op, morse rebuilds the pot, every other arm is refused.
+
+.. index:: pair: function; mullerBrownConfigFrom
+.. _doxid-namespacergpot_1_1rpc_1a43e837439c6c53071edd0734cd06289b:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	:ref:`MullerBrownConfig<doxid-structrgpot_1_1_muller_brown_config>` mullerBrownConfigFrom(const ::MullerBrownParams::Reader& params)
+
+Every field is on the wire, so the result never depends on the pot being replaced; the rule for empty lists is in mullerBrownConfigFromLists.
 

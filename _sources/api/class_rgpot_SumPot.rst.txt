@@ -1,0 +1,141 @@
+.. index:: pair: class; rgpot::SumPot
+.. _doxid-classrgpot_1_1_sum_pot:
+
+class rgpot::SumPot
+===================
+
+.. toctree::
+	:hidden:
+
+	struct_rgpot_SumPot_Entry.rst
+
+Overview
+~~~~~~~~
+
+:math:`E = \sum_i w_i E_i` over the enabled children. :ref:`More...<details-classrgpot_1_1_sum_pot>`
+
+
+.. ref-code-block:: cpp
+	:class: doxyrest-overview-code-block
+
+	#include <SumPot.hpp>
+	
+	class SumPot: public rgpot::Potential< SumPot > {
+	public:
+		// typedefs
+	
+		typedef std::function<void(std::string_view)> :target:`LogSink<doxid-classrgpot_1_1_sum_pot_1a00ff447b23157aed8548621b0774c5fb>`;
+
+		// structs
+	
+		struct :ref:`Entry<doxid-structrgpot_1_1_sum_pot_1_1_entry>`;
+
+		// construction
+	
+		:target:`SumPot<doxid-classrgpot_1_1_sum_pot_1a80b4427c39737246eb0a169d098006ff>`();
+
+		// methods
+	
+		void :ref:`add<doxid-classrgpot_1_1_sum_pot_1aa5583446170a8fae2a3e23cf34f437ee>`(std::unique_ptr<:ref:`PotentialBase<doxid-classrgpot_1_1_potential_base>`> term);
+		void :ref:`add<doxid-classrgpot_1_1_sum_pot_1a38e08baaf2115e0482f6c2678170fdf0>`(:ref:`SumTerm<doxid-structrgpot_1_1_sum_term>` spec, std::unique_ptr<:ref:`PotentialBase<doxid-classrgpot_1_1_potential_base>`> term);
+		void :target:`setEnabled<doxid-classrgpot_1_1_sum_pot_1a58753f48a7a7ce39ab4785fddb2744ca>`(std::size_t index, bool enabled);
+		void :target:`setWeight<doxid-classrgpot_1_1_sum_pot_1ad6b931cc5cb0840691ab75a8c3b57ac3>`(std::size_t index, double weight);
+		std::size_t :target:`size<doxid-classrgpot_1_1_sum_pot_1aea3522ae00287f726990b76fb0f8b5a8>`() const;
+		const :ref:`SumTerm<doxid-structrgpot_1_1_sum_term>`& :target:`term<doxid-classrgpot_1_1_sum_pot_1ad789958f52a6e25efebdb45f2e92fcd8>`(std::size_t index) const;
+		:ref:`PotentialBase<doxid-classrgpot_1_1_potential_base>`* :ref:`child<doxid-classrgpot_1_1_sum_pot_1ae8a4879715fdd5f90a3557ce16c8502d>`(std::size_t index) const;
+		const std::vector<:ref:`SumComponent<doxid-structrgpot_1_1_sum_component>`>& :ref:`lastComponents<doxid-classrgpot_1_1_sum_pot_1a22f161a0d14e137b23908f979d908b10>`() const;
+		void :ref:`setLogSink<doxid-classrgpot_1_1_sum_pot_1a2d37e1b4d57f13af81a2460c6e8a274a>`(LogSink sink);
+		void :target:`forceImpl<doxid-classrgpot_1_1_sum_pot_1a99690d9d343e0ea24ab9dbacbf7a48a5>`(const :ref:`ForceInput<doxid-structrgpot_1_1_force_input>`& in, :ref:`ForceOut<doxid-structrgpot_1_1_force_out>`* out) const;
+		virtual :ref:`PotCaps<doxid-structrgpot_1_1_pot_caps>` :ref:`caps<doxid-classrgpot_1_1_sum_pot_1a2774c9bc7256dfb0fce1a35f8e8acdff>`() const;
+		virtual uint64_t :ref:`paramsKey<doxid-classrgpot_1_1_sum_pot_1a986e405f0955da453bc269ec843de2fa>`() const;
+	};
+.. _details-classrgpot_1_1_sum_pot:
+
+Detailed Documentation
+~~~~~~~~~~~~~~~~~~~~~~
+
+:math:`E = \sum_i w_i E_i` over the enabled children.
+
+Forces and variances follow the same weights (variance with :math:`w_i^2`). The stress is summed when every evaluated child reports one; otherwise ``has_stress`` is 0. With no enabled child the sum reports no stress, and ``:ref:`caps() <doxid-classrgpot_1_1_sum_pot_1a2774c9bc7256dfb0fce1a35f8e8acdff>``` says so. ``:ref:`caps() <doxid-classrgpot_1_1_sum_pot_1a2774c9bc7256dfb0fce1a35f8e8acdff>``` is otherwise the intersection of the enabled children's capabilities, and its reentrancy is the weakest of theirs and ``PerInstance``, because the component record is per instance.
+
+A child that throws stops the call: the exception reaches the caller unchanged, after the failure is logged with the child's name.
+
+Setting ``RGPOT_SUM_LOG`` in the environment writes one line per child and call to stderr; ``setLogSink`` replaces that destination.
+
+Methods
+-------
+
+.. index:: pair: function; add
+.. _doxid-classrgpot_1_1_sum_pot_1aa5583446170a8fae2a3e23cf34f437ee:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	void add(std::unique_ptr<:ref:`PotentialBase<doxid-classrgpot_1_1_potential_base>`> term)
+
+Appends ``term`` as "term<i>" with weight 1, enabled.
+
+.. index:: pair: function; add
+.. _doxid-classrgpot_1_1_sum_pot_1a38e08baaf2115e0482f6c2678170fdf0:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	void add(:ref:`SumTerm<doxid-structrgpot_1_1_sum_term>` spec, std::unique_ptr<:ref:`PotentialBase<doxid-classrgpot_1_1_potential_base>`> term)
+
+Appends ``term`` under ``spec``. ``term`` may be null only for a disabled term, which is then recorded and never built.
+
+.. index:: pair: function; child
+.. _doxid-classrgpot_1_1_sum_pot_1ae8a4879715fdd5f90a3557ce16c8502d:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	:ref:`PotentialBase<doxid-classrgpot_1_1_potential_base>`* child(std::size_t index) const
+
+The potential of term ``index``; null for a term added disabled without one.
+
+.. index:: pair: function; lastComponents
+.. _doxid-classrgpot_1_1_sum_pot_1a22f161a0d14e137b23908f979d908b10:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	const std::vector<:ref:`SumComponent<doxid-structrgpot_1_1_sum_component>`>& lastComponents() const
+
+One entry per child, in the order they were added, from the last force call on this instance.
+
+.. index:: pair: function; setLogSink
+.. _doxid-classrgpot_1_1_sum_pot_1a2d37e1b4d57f13af81a2460c6e8a274a:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	void setLogSink(LogSink sink)
+
+Receives the log lines instead of stderr. An empty sink restores the environment-controlled default.
+
+.. index:: pair: function; caps
+.. _doxid-classrgpot_1_1_sum_pot_1a2774c9bc7256dfb0fce1a35f8e8acdff:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	virtual :ref:`PotCaps<doxid-structrgpot_1_1_pot_caps>` caps() const
+
+Concurrency and evaluation capabilities of this potential.
+
+Multi-threaded callers (NEB images, dimer endpoints) derive their sharing and cloning policy from this instead of hard-coded lists.
+
+.. index:: pair: function; paramsKey
+.. _doxid-classrgpot_1_1_sum_pot_1a986e405f0955da453bc269ec843de2fa:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	virtual uint64_t paramsKey() const
+
+Fingerprint of the potential's parameter set.
+
+Mixed into the result-cache key so results never cross parameter sets. Implementations hash their config field by field (see :ref:`ParamHash.hpp <doxid-_param_hash_8hpp_source>`) plus a kernel-version salt that changes whenever the numerics change. The default (0) suits parameter-free potentials whose numerics never changed.
+

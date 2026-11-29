@@ -7,7 +7,10 @@ class rgpot::nlist::Builder
 .. toctree::
 	:hidden:
 
-Stored list with a skin rebuild. A later update keeps the table while every atom has moved by at most half the skin and the cell and the query are unchanged. Skin 0 rebuilds unless the coordinates match. Throws :ref:`Error <doxid-classrgpot_1_1nlist_1_1_error>` and keeps the previous table when the geometry is rejected. The same builder is used by one thread. Two builders may update at the same time.
+Overview
+~~~~~~~~
+
+Stored list with a skin rebuild. :ref:`More...<details-classrgpot_1_1nlist_1_1_builder>`
 
 
 .. ref-code-block:: cpp
@@ -17,10 +20,51 @@ Stored list with a skin rebuild. A later update keeps the table while every atom
 	
 	class Builder {
 	public:
+		// construction
+	
+		:target:`Builder<doxid-classrgpot_1_1nlist_1_1_builder_1a63f6eacbb661114f814de50f2f61fee3>`();
+		:target:`Builder<doxid-classrgpot_1_1nlist_1_1_builder_1abc4e4e16f20c439232f2c245d5817d90>`(const Builder& other);
+		:target:`Builder<doxid-classrgpot_1_1nlist_1_1_builder_1a3c599c6219f714f8dfd6136478a5c390>`(Builder&& other);
+		:target:`~Builder<doxid-classrgpot_1_1nlist_1_1_builder_1ac12a8bc632867f2bd95f4b348c5b7c5d>`();
+
 		// methods
 	
+		Builder& :target:`operator=<doxid-classrgpot_1_1nlist_1_1_builder_1aeeb861849ebc22d275cfb0e5b88115f6>`(const Builder& other);
+		Builder& :target:`operator=<doxid-classrgpot_1_1nlist_1_1_builder_1a39d835b1dec4c83bbaa3e3f9255995f9>`(Builder&& other);
 		void :target:`update<doxid-classrgpot_1_1nlist_1_1_builder_1ad343f600b6a14f08fcbc829349e1f5fb>`(const double* positions, std::size_t n, const double* box9, const :ref:`Query<doxid-structrgpot_1_1nlist_1_1_query>`& query);
 		const :ref:`Table<doxid-structrgpot_1_1nlist_1_1_table>`& :target:`table<doxid-classrgpot_1_1nlist_1_1_builder_1a4c9f36bacb619e7cfa699ad91d08c425>`() const;
 		std::uint64_t :target:`builds<doxid-classrgpot_1_1nlist_1_1_builder_1a53c2f8a22f7e14329a86d49bce225e96>`() const;
+		std::uint64_t :ref:`frames<doxid-classrgpot_1_1nlist_1_1_builder_1a0fc5fb3040f1fef6b4d2ed1f65c536b1>`() const;
 		bool :target:`reused<doxid-classrgpot_1_1nlist_1_1_builder_1adb6fe2af3a6fbc4c005aa2a3c4c2dfbc>`() const;
+		bool :ref:`unchanged<doxid-classrgpot_1_1nlist_1_1_builder_1a085018449691b5ba7ebaa5a3f1f15dce>`() const;
 	};
+.. _details-classrgpot_1_1nlist_1_1_builder:
+
+Detailed Documentation
+~~~~~~~~~~~~~~~~~~~~~~
+
+Stored list with a skin rebuild. A later update keeps the table while atom moves and the image shifts, including both signs of the stored stencil, stay within the skin and the query is unchanged. Skin 0 rebuilds unless the folded coordinates and the cell match. Positions may lie any whole number of cells outside the box. Periodic coordinates are folded before the search, and the skin test measures each atom from the image of its reference nearest it, so whole-cell drift and a step across a face of the cell count as the step alone. The stored shifts follow the positions of the latest update: a pair list rewrites them in place. That is all a reused update rewrites. ``vector`` and ``distance`` are not refreshed, so they describe the geometry of the last search, and a caller that needs them for the new positions forms them from ``shift`` or forces a rebuild. A cluster list, whose four lanes share one shift, is searched again when an atom's coordinates as given move by whole cells, as when the caller wraps it. A negative or non-finite skin is rejected before that test. Throws :ref:`Error <doxid-classrgpot_1_1nlist_1_1_error>` and keeps the previous table when the geometry is rejected. The same builder is used by one thread. Two builders may update at the same time. The state is behind a pointer, so the size of a :ref:`Builder <doxid-classrgpot_1_1nlist_1_1_builder>` does not depend on it. A moved-from builder reports an empty table until its next update.
+
+Methods
+-------
+
+.. index:: pair: function; frames
+.. _doxid-classrgpot_1_1nlist_1_1_builder_1a0fc5fb3040f1fef6b4d2ed1f65c536b1:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	std::uint64_t frames() const
+
+Times an update folded the positions into the cell. Each accepted update folds once, whether it keeps the table or searches again, and a search runs on that fold.
+
+.. index:: pair: function; unchanged
+.. _doxid-classrgpot_1_1nlist_1_1_builder_1a085018449691b5ba7ebaa5a3f1f15dce:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	bool unchanged() const
+
+True when the latest update kept the table and the folded coordinates and the cell were bit-identical to the previous update.
+

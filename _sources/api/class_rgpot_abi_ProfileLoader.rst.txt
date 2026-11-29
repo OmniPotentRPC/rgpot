@@ -57,9 +57,16 @@ Overview
 
 		// methods
 	
+		void :target:`clear<doxid-classrgpot_1_1abi_1_1_profile_loader_1ab000304493d89a4c355b70e4224306c6>`();
+		bool :ref:`open_candidates<doxid-classrgpot_1_1abi_1_1_profile_loader_1ada9026e8568038e8bf05701130709390>`(const std::string& prefix, const std::vector<std::string>& cands, std::string* open_error = nullptr);
 		void :ref:`load<doxid-classrgpot_1_1abi_1_1_profile_loader_1a2de51b82457889ecfbc63183833c732d>`(const std::string& prefix, const std::string& explicit_path = "");
 		bool :target:`loaded<doxid-classrgpot_1_1abi_1_1_profile_loader_1a06a3c20d8f8c279dd1c9a1ff31082011>`() const;
+		bool :target:`has_library<doxid-classrgpot_1_1abi_1_1_profile_loader_1a238524316a06282ae9aa936b6fc842a8>`() const;
+		bool :target:`has_session_result_profile<doxid-classrgpot_1_1abi_1_1_profile_loader_1a3ed84e8f8e1a77941f5640775fdbd5b6>`() const;
 		const std::string& :target:`prefix<doxid-classrgpot_1_1abi_1_1_profile_loader_1a4879277de054298d634c8243252fb21c>`() const;
+		const std::string& :target:`loaded_path<doxid-classrgpot_1_1abi_1_1_profile_loader_1abe610c62b145088d83237ff9d4bc63e8>`() const;
+		:ref:`DynLib<doxid-classrgpot_1_1_dyn_lib>`& :target:`lib<doxid-classrgpot_1_1abi_1_1_profile_loader_1a8a8633d9f59f3d08446061ef4df2eee0>`();
+		const :ref:`DynLib<doxid-classrgpot_1_1_dyn_lib>`& :target:`lib<doxid-classrgpot_1_1abi_1_1_profile_loader_1ae00102f1438efd967e371fca97108297>`() const;
 		std::vector<unsigned char> :ref:`capabilities<doxid-classrgpot_1_1abi_1_1_profile_loader_1adf9b0d0c77d990e49de8f830f7938ae8>`() const;
 		static std::vector<std::string> :ref:`candidates<doxid-classrgpot_1_1abi_1_1_profile_loader_1a10613432e0cdd58b4a3e5d94b8cc7011>`(const std::string& prefix, const std::string& explicit_path);
 	};
@@ -72,6 +79,16 @@ Detailed Documentation
 
 Methods
 -------
+
+.. index:: pair: function; open_candidates
+.. _doxid-classrgpot_1_1abi_1_1_profile_loader_1ada9026e8568038e8bf05701130709390:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	bool open_candidates(const std::string& prefix, const std::vector<std::string>& cands, std::string* open_error = nullptr)
+
+Open the first loadable library in ``cands`` and resolve any available minimum-profile symbols without throwing on partial/legacy engines.
 
 .. index:: pair: function; load
 .. _doxid-classrgpot_1_1abi_1_1_profile_loader_1a2de51b82457889ecfbc63183833c732d:

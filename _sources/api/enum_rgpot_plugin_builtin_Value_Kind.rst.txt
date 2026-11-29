@@ -1,0 +1,18 @@
+.. index:: pair: enum; Kind
+.. _doxid-structrgpot_1_1plugin_1_1builtin_1_1_value_1a85d4f91ef1cdf58d75be0e72015eee0a:
+
+enum rgpot::plugin::builtin::Value::Kind
+========================================
+
+
+
+.. ref-code-block:: cpp
+	:class: doxyrest-overview-code-block
+
+	
+	enum Kind {
+	    :target:`Number<doxid-structrgpot_1_1plugin_1_1builtin_1_1_value_1a85d4f91ef1cdf58d75be0e72015eee0aab2ee912b91d69b435159c7c3f6df7f5f>`,
+	    :target:`Bool<doxid-structrgpot_1_1plugin_1_1builtin_1_1_value_1a85d4f91ef1cdf58d75be0e72015eee0aac26f15e86e3de4c398a8273272aba034>`,
+	    :target:`Text<doxid-structrgpot_1_1plugin_1_1builtin_1_1_value_1a85d4f91ef1cdf58d75be0e72015eee0aa9dffbf69ffba8bc38bc4e01abf4b1675>`,
+	};
+

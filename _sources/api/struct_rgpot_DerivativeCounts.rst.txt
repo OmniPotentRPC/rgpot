@@ -1,0 +1,122 @@
+.. index:: pair: struct; rgpot::DerivativeCounts
+.. _doxid-structrgpot_1_1_derivative_counts:
+
+struct rgpot::DerivativeCounts
+==============================
+
+.. toctree::
+	:hidden:
+
+Overview
+~~~~~~~~
+
+Products and Hessians by the scheme that computed them. :ref:`More...<details-structrgpot_1_1_derivative_counts>`
+
+
+.. ref-code-block:: cpp
+	:class: doxyrest-overview-code-block
+
+	#include <HessianVector.hpp>
+	
+	struct DerivativeCounts {
+		// fields
+	
+		std::uint64_t :ref:`hvpForward<doxid-structrgpot_1_1_derivative_counts_1a86bed1f9da21955290cd1d5cf9ff0dfc>` {0};
+		std::uint64_t :ref:`hvpCentral<doxid-structrgpot_1_1_derivative_counts_1a5b726ccb0a2249c16c3b105a29a0e2cb>` {0};
+		std::uint64_t :ref:`hvpAnalytic<doxid-structrgpot_1_1_derivative_counts_1aa768e28c33f724e4b9f8f7d2dfe6708c>` {0};
+		std::uint64_t :ref:`hvpAd<doxid-structrgpot_1_1_derivative_counts_1a58a6006ea1160e90cd3124ef9dcb5d89>` {0};
+		std::uint64_t :ref:`hessianCentral<doxid-structrgpot_1_1_derivative_counts_1a3e5f19dd0678275eb29228105415404b>` {0};
+		std::uint64_t :ref:`hessianAnalytic<doxid-structrgpot_1_1_derivative_counts_1aef81ebb165614385a963185e7daf5310>` {0};
+		std::uint64_t :ref:`hessianAd<doxid-structrgpot_1_1_derivative_counts_1a69c38a9e39fa0f9c12505756b3365571>` {0};
+		std::uint64_t :ref:`hessianForceCalls<doxid-structrgpot_1_1_derivative_counts_1a50cc5aedb7d669ec208ffdb79a3c0e93>` {0};
+	};
+.. _details-structrgpot_1_1_derivative_counts:
+
+Detailed Documentation
+~~~~~~~~~~~~~~~~~~~~~~
+
+Products and Hessians by the scheme that computed them. The fields match ``rgpot_derivative_counts_t``. A product of a zero direction counts under the scheme its request resolved to, so ``hvpAnalytic`` can exceed ``:ref:`HvpCounts::analytic <doxid-structrgpot_1_1_hvp_counts_1aed04901c0c457fa596ed2a81bb467a6e>```, which counts calls of hessianVectorImpl.
+
+Fields
+------
+
+.. index:: pair: variable; hvpForward
+.. _doxid-structrgpot_1_1_derivative_counts_1a86bed1f9da21955290cd1d5cf9ff0dfc:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	std::uint64_t hvpForward {0}
+
+Products by forward differences.
+
+.. index:: pair: variable; hvpCentral
+.. _doxid-structrgpot_1_1_derivative_counts_1a5b726ccb0a2249c16c3b105a29a0e2cb:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	std::uint64_t hvpCentral {0}
+
+Products by central differences.
+
+.. index:: pair: variable; hvpAnalytic
+.. _doxid-structrgpot_1_1_derivative_counts_1aa768e28c33f724e4b9f8f7d2dfe6708c:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	std::uint64_t hvpAnalytic {0}
+
+Products by hessianVectorImpl.
+
+.. index:: pair: variable; hvpAd
+.. _doxid-structrgpot_1_1_derivative_counts_1a58a6006ea1160e90cd3124ef9dcb5d89:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	std::uint64_t hvpAd {0}
+
+Products from hessianVectorAdImpl.
+
+.. index:: pair: variable; hessianCentral
+.. _doxid-structrgpot_1_1_derivative_counts_1a3e5f19dd0678275eb29228105415404b:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	std::uint64_t hessianCentral {0}
+
+Hessians by central differences.
+
+.. index:: pair: variable; hessianAnalytic
+.. _doxid-structrgpot_1_1_derivative_counts_1aef81ebb165614385a963185e7daf5310:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	std::uint64_t hessianAnalytic {0}
+
+Hessians from hessianImpl.
+
+.. index:: pair: variable; hessianAd
+.. _doxid-structrgpot_1_1_derivative_counts_1a69c38a9e39fa0f9c12505756b3365571:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	std::uint64_t hessianAd {0}
+
+Hessians from hessianAdImpl.
+
+.. index:: pair: variable; hessianForceCalls
+.. _doxid-structrgpot_1_1_derivative_counts_1a50cc5aedb7d669ec208ffdb79a3c0e93:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	std::uint64_t hessianForceCalls {0}
+
+Force calls of central Hessians.
+
