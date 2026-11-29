@@ -1,0 +1,1 @@
+`rgpot-pair` is published to crates.io with each release. Its build script compiles copies of the `CppCore/rgpot` Morse, Lennard-Jones and Gupta kernels kept in `rgpot-pair/csrc`, so the packaged crate builds on its own; `ci/check-pair-kernels.sh` (a prek hook) fails when a copy drifts from its source.
