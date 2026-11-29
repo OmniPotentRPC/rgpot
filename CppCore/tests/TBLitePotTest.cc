@@ -399,6 +399,38 @@ TEST_CASE("TBLitePot clears a stale stress when the SCF fails", "[tblite]") {
   REQUIRE(forces[0] == 9.0);
 }
 
+TEST_CASE("TBLitePot clears a stale stress when the calculator fails",
+          "[tblite]") {
+  struct FailCalculator {
+    FailCalculator() { setenv("RGPOT_TBLITE_FAIL_CALCULATOR", "1", 1); }
+    ~FailCalculator() { unsetenv("RGPOT_TBLITE_FAIL_CALCULATOR"); }
+  } fail_calculator;
+  rgpot::TBLiteConfig config;
+  config.method = rgpot::TBLiteMethod::GFN1;
+  const rgpot::TBLitePot pot(config);
+  double forces[9] = {1, 2, 3, 4, 5, 6, 7, 8, 9};
+  rgpot::ForceOut out{};
+  out.F = forces;
+  out.energy = 4.0;
+  out.variance = 5.0;
+  out.has_stress = 7;
+  for (int i = 0; i < 9; ++i) {
+    out.stress[i] = static_cast<double>(i + 1);
+  }
+  const double box[9] = {20, 0, 0, 0, 20, 0, 0, 0, 20};
+  const rgpot::ForceInput in{3, water_pos, water_atmnrs, box};
+  REQUIRE_THROWS_WITH(
+      pot.forceImpl(in, &out),
+      Catch::Matchers::ContainsSubstring("tblite calculator error"));
+  REQUIRE(out.has_stress == 0);
+  for (int i = 0; i < 9; ++i) {
+    REQUIRE(out.stress[i] == 0.0);
+  }
+  REQUIRE(out.energy == 4.0);
+  REQUIRE(out.variance == 5.0);
+  REQUIRE(forces[0] == 1.0);
+}
+
 TEST_CASE("TBLitePot leaves ForceOut untouched when a strained structure fails",
           "[tblite][stress]") {
   struct FailNext {
