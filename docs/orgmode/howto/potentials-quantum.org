@@ -100,7 +100,8 @@ These are the steps the source takes in =CppCore/rgpot/XTBPot/XTBPot.cc=:
 - A call with =ForceInput::compute_stress= set throws =std::invalid_argument=.
   The molecule is built with every periodicity flag false, and xtb returns a
   zero virial for it, so the kernel does not publish a stress.
-  A force-only call leaves =has_stress= at 0.
+  The call clears =has_stress= and the tensor first, so a force-only call, a
+  refused request and a later failure all leave both clear.
 - The first force builds the molecule and loads the parametrization.
   A later force with the same atomic numbers only updates the geometry.
   A change of composition builds the molecule again.

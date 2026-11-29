@@ -2,9 +2,9 @@
 // Copyright 2023--present rgpot developers
 
 #include "rgpot/XTBPot/XTBPot.hpp"
+#include "rgpot/stress.hpp"
 #include "rgpot/units.hpp"
 
-#include <algorithm>
 #include <cmath>
 #include <limits>
 #include <stdexcept>
@@ -288,6 +288,8 @@ FusedSettingsSpec XTBPot::fusedSettings() const {
 }
 
 void XTBPot::forceImpl(const ForceInput &in, ForceOut *out) const {
+  // Before any refusal or a later failure, so a reused tensor cannot survive.
+  clearStress(out);
   if (in.compute_stress) {
     throw std::invalid_argument(
         "XTBPot does not compute stress: the molecule is non-periodic and "
@@ -392,8 +394,7 @@ void XTBPot::forceImpl(const ForceInput &in, ForceOut *out) const {
   }
 
   out->variance = 0.0;
-  out->has_stress = 0;
-  std::fill(out->stress, out->stress + 9, 0.0);
+  clearStress(out);
 
   m_previous.assign(in.pos, in.pos + n3);
   if (in.nAtoms == 0 || !in.atmnrs)
