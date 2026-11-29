@@ -273,6 +273,37 @@ TEST_CASE("forcePerAtom validates its buffers before it writes",
   REQUIRE(eatom == std::vector<double>(2, 7.0));
 }
 
+TEST_CASE("a singular periodic cell writes no caller buffer", "[EAMTable]") {
+  const rgpot::EAMTablePot pot = cu_u3(true, true);
+  const double pos[6] = {0.0, 0.0, 0.0, 2.5, 0.0, 0.0};
+  const int z[2] = {29, 29};
+  const double box[9] = {};
+  double forces[6];
+  for (double &component : forces) {
+    component = 7.0;
+  }
+  rgpot::ForceOut out{};
+  out.F = forces;
+  out.energy = 4.0;
+  out.variance = 5.0;
+  out.has_stress = 9;
+  for (int i = 0; i < 9; ++i) {
+    out.stress[i] = 3.0;
+  }
+  const rgpot::ForceInput in{2, pos, z, box};
+  REQUIRE_THROWS_WITH(pot.forceImpl(in, &out),
+                      "EAM table: periodic evaluation needs a cell");
+  REQUIRE(out.energy == 4.0);
+  REQUIRE(out.variance == 5.0);
+  REQUIRE(out.has_stress == 9);
+  for (const double component : forces) {
+    REQUIRE(component == 7.0);
+  }
+  for (const double component : out.stress) {
+    REQUIRE(component == 3.0);
+  }
+}
+
 TEST_CASE("setfl CuNi matches LAMMPS pair_style eam/alloy", "[EAMTable]") {
   const rgpot::EAMTablePot pot(
       {.path = kData + "eam_table/CuNi.eam.alloy", .stress = true});
