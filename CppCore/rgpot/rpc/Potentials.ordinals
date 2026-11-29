@@ -2152,7 +2152,7 @@ PotentialResult @34 field energySamples :UInt64 upstream
 PotentialResult @35 field forcesValid :Bool upstream
 Capabilities @20 field energyStochastic :Bool upstream
 QmcpackParams @0 field command :List(Text) upstream
-QmcpackParams @1 field deckTemplatePath :Text upstream
+QmcpackParams @1 field systemTemplatePath :Text upstream
 QmcpackParams @2 field method :Text upstream
 QmcpackParams @3 field walkers :UInt32 upstream
 QmcpackParams @4 field timeStep :Float64 upstream
@@ -2163,3 +2163,6 @@ QmcpackParams @8 field energyUnit :Text upstream
 QmcpackParams @9 field workDir :Text upstream
 QmcpackParams @10 field orbitalFileTemplate :Text upstream
 PotentialConfig @32 arm qmcpack :QmcpackParams upstream
+QmcpackParams @11 field sectionTemplatePath :Text upstream
+QmcpackParams @12 field blocksPerSection :UInt32 upstream
+QmcpackParams @13 field stepsPerBlock :UInt32 upstream

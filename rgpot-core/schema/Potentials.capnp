@@ -2706,40 +2706,57 @@ struct ORCAParams {
 }
 
 # @struct QmcpackParams
-# @brief QMCPACK backend arm (QMCPACK through a child process, energy only).
+# @brief QMCPACK backend arm (the qmcpackc engine shim, energy only).
 #
-# The server writes a deck from the file deckTemplatePath names, runs command
-# in a run directory of its own and reads the scalar.dat of the last series
-# QMCPACK writes. The reply carries PotentialResult.energy, energyUncertainty
-# and energySamples with forcesValid = false: no forces are returned.
+# The engine builds the system of one geometry from the file
+# systemTemplatePath names and then runs sampling sections written from the
+# file sectionTemplatePath names, reading the scalar.dat each section
+# writes. The reply carries PotentialResult.energy, energyUncertainty and
+# energySamples with forcesValid = false: no forces are returned.
 #
-# command is an argument vector, not a shell line. In each argument
-# @RGPOT_INPUT@ is replaced by the deck file name and @RGPOT_WORKDIR@ by the
-# run directory, which is also the working directory of the process.
+# A request for the geometry a session already holds does not start over:
+# it runs further sections and pools their blocks with the earlier ones, so
+# the reply is cumulative. With targetEnergyUncertainty set, one request
+# runs sections until the pooled standard error is at or below it or the
+# pooled blocks reach maxBlocks; with it unset each request adds one section.
 #
-# The deck template must contain @RGPOT_POSITIONS@ (one row of three
-# coordinates per atom, in bohr, in the order of ForceInput.pos). The other
-# tokens are optional: @RGPOT_IONIDS@ (element symbols in that order),
-# @RGPOT_NATOMS@, @RGPOT_LATTICE@ (three rows, bohr), @RGPOT_METHOD@,
-# @RGPOT_WALKERS@, @RGPOT_TIMESTEP@, @RGPOT_BLOCKS@,
-# @RGPOT_TARGET_UNCERTAINTY@, @RGPOT_ORBITAL_KEY@ and @RGPOT_ORBITAL_FILE@.
+# command is the argument vector of the process arm, not a shell line. In
+# each argument @RGPOT_INPUT@ is replaced by the deck file name and
+# @RGPOT_WORKDIR@ by the run directory, which is also the working directory
+# of the process. An empty command selects the arm that runs QMCPACK inside
+# the engine, in a build that has it.
+#
+# The system template holds project, particle sets, wavefunction and
+# Hamiltonian and no qmc section. It must contain @RGPOT_POSITIONS@ (one row
+# of three coordinates per atom, in bohr, in the order of ForceInput.pos).
+# Optional tokens: @RGPOT_IONIDS@ (element symbols in that order),
+# @RGPOT_NATOMS@, @RGPOT_LATTICE@ (three rows, bohr), @RGPOT_ORBITAL_KEY@
+# and @RGPOT_ORBITAL_FILE@.
+#
+# The section template holds one qmc element. Optional tokens:
+# @RGPOT_METHOD@, @RGPOT_WALKERS@, @RGPOT_TIMESTEP@, @RGPOT_BLOCKS@,
+# @RGPOT_STEPS@, @RGPOT_TARGET_UNCERTAINTY@ and @RGPOT_SECTION@ (the index
+# of the section for this geometry, from 0).
 #
 # The orbitals of a geometry are the caller's: ForceInput.orbitalKey selects
 # a prepared orbital file through orbitalFileTemplate, in which
-# @RGPOT_ORBITAL_KEY@ is replaced by the key. The server never generates
+# @RGPOT_ORBITAL_KEY@ is replaced by the key. The engine never generates
 # orbitals.
 struct QmcpackParams {
-  command          @0 :List(Text);     # Argument vector with @RGPOT_INPUT@ and @RGPOT_WORKDIR@. Required.
-  deckTemplatePath @1 :Text;           # File holding the deck template. Required.
+  command          @0 :List(Text);     # Argument vector with @RGPOT_INPUT@ and @RGPOT_WORKDIR@; empty runs QMCPACK inside the engine.
+  systemTemplatePath @1 :Text;         # File holding the system part of the deck. Required.
   method           @2 :Text = "dmc";   # vmc or dmc; fills @RGPOT_METHOD@.
-  walkers          @3 :UInt32 = 0;     # Fills @RGPOT_WALKERS@; 0 leaves the count to the deck.
-  timeStep         @4 :Float64 = 0;    # Fills @RGPOT_TIMESTEP@, in QMCPACK's unit (1/hartree); 0 leaves it to the deck.
-  targetEnergyUncertainty @5 :Float64 = 0; # Standard error asked for, in energyUnit; fills @RGPOT_TARGET_UNCERTAINTY@. 0 sets no target.
-  maxBlocks        @6 :UInt32 = 0;     # Fills @RGPOT_BLOCKS@, the length of the run; 0 leaves it to the deck.
-  equilibrationBlocks @7 :UInt32 = 0;  # Leading blocks discarded before the estimate; 0 chooses the count from the series.
+  walkers          @3 :UInt32 = 0;     # Fills @RGPOT_WALKERS@; 0 leaves the count to the section template.
+  timeStep         @4 :Float64 = 0;    # Fills @RGPOT_TIMESTEP@, in QMCPACK's unit (1/hartree); 0 leaves it to the section template.
+  targetEnergyUncertainty @5 :Float64 = 0; # Pooled standard error to reach, in energyUnit; fills @RGPOT_TARGET_UNCERTAINTY@. 0 sets no target.
+  maxBlocks        @6 :UInt32 = 0;     # Most pooled blocks one geometry may accumulate; required with a target. 0 sets no limit.
+  equilibrationBlocks @7 :UInt32 = 0;  # Leading blocks discarded from a section that starts new walkers; 0 chooses the count from the series.
   energyUnit       @8 :Text = "hartree"; # Unit of LocalEnergy in the scalar.dat; QMCPACK reports hartree.
   workDir          @9 :Text = "";      # Parent of the run directory; empty uses the temporary directory.
   orbitalFileTemplate @10 :Text = "";  # Path with @RGPOT_ORBITAL_KEY@; fills @RGPOT_ORBITAL_FILE@ from ForceInput.orbitalKey.
+  sectionTemplatePath @11 :Text;       # File holding one qmc element, the sampling section. Required.
+  blocksPerSection @12 :UInt32 = 0;    # Fills @RGPOT_BLOCKS@; 0 leaves the count to the section template.
+  stepsPerBlock    @13 :UInt32 = 0;    # Fills @RGPOT_STEPS@; 0 leaves the count to the section template.
 }
 
 struct MOPACParams {
@@ -2824,7 +2841,7 @@ struct PotentialConfig {
     external  @29 :ExternalPotParams;
     plugin    @30 :PluginPotentialParams;
     orca      @31 :ORCAParams;      # orcac engine shim (ORCA through a child process)
-    qmcpack   @32 :QmcpackParams;   # QMCPot (QMCPACK through a child process, energy with an error bar)
+    qmcpack   @32 :QmcpackParams;   # qmcpackc engine shim (QMCPACK through a child process, energy with an error bar)
   }
   # Normalized overlay applied BEFORE the native arm; native settings win.
   common @3 :CommonMethodSpec;
