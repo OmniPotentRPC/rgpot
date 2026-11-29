@@ -269,6 +269,17 @@ if _probe_libcpp
     endif
 endif
 
+# libstdc++ withholds extern template class basic_string from C++20.
+# MinGW's import library still defines those members, so a C++20 copy
+# in one of our objects is a multiple definition. The header selects
+# the import library's copy. MSVC has no import library of this shape.
+if host_system == 'windows' and cppc.get_id() == 'gcc'
+    _args += [
+        '-include',
+        meson.current_source_dir() / 'CppCore/rgpot/mingw_cxx20_string.hpp',
+    ]
+endif
+
 # Match the active C++ standard library (libc++ or libstdc++) on Unix hosts.
 _cxx_rt_flag = ''
 if host_system != 'windows'

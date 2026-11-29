@@ -40,6 +40,14 @@ if(RGPOT_RPC_CLIENT_ONLY)
   set(RGPOT_BUILD_EXAMPLES OFF)
 else()
   set(CMAKE_CXX_STANDARD 20)
+  # See CppCore/rgpot/mingw_cxx20_string.hpp. C files are not affected.
+  # The path is its own list entry, so a space in it is not a separator.
+  if(MINGW)
+    add_compile_options(
+      "$<$<COMPILE_LANGUAGE:CXX>:-include>"
+      "$<$<COMPILE_LANGUAGE:CXX>:${CMAKE_CURRENT_SOURCE_DIR}/CppCore/rgpot/mingw_cxx20_string.hpp>"
+    )
+  endif()
   option(RGPOT_WITH_XTENSOR "Build with xtensor support" OFF)
   option(RGPOT_WITH_EIGEN "Build with Eigen3 support" OFF)
   option(RGPOT_PURE_LIB "Build as a pure library (no fmt dependency)" ON)
