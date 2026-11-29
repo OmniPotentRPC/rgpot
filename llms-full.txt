@@ -10485,9 +10485,11 @@ Morse singlet 1E = D (t^2 - 2 t) and the anti-Morse triplet
 The shared divisor (1 + S) is that appendix equation.
 Sato's overlap weight scales the singlet and the triplet with opposite
 signs, and it is not this shared divisor.
-With the shared divisor an isolated diatom sits at -D / (1 + S),
+With the shared divisor an isolated diatom sits at -D / (1 + S)
+when D is positive, and at 1.5 D / (1 + S) when D is negative,
 not at -D.
-For the AB bond of this preset that value is -4.52 eV.
+For the AB bond of this preset, D = 4.746 and S = 0.05, the positive
+value is -4.52 eV. The same bond with D = -4.746 sits at -6.78 eV.
 The Morse presets leave the singlet unscaled and multiply only
 the triplet by (1 - S) / (1 + S). That path is unchanged.
 `evaluateCollinear(r_AB, r_BC)` sets r_AC = r_AB + r_BC by placing the atoms
@@ -19866,7 +19868,8 @@ explicit LepsPot(LepsCollinearPreset preset);
   This kernel is not the Morse kernel above. Both Q and J carry the
   shared divisor (1 + S): Q = 0.5 D (1.5 t^2 - t) / (1 + S) and
   J = 0.25 D (t^2 - 6 t) / (1 + S). An isolated diatom sits at
-  -D / (1 + S). The Morse kernel leaves the singlet unscaled and
+  -D / (1 + S) when D is positive and at 1.5 D / (1 + S) when D is
+  negative. The Morse kernel leaves the singlet unscaled and
   multiplies only the triplet by (1 - S) / (1 + S). The potential type is
   `PotType::LepsCollinear`. `paramsKey` is 0 for a Morse preset and a hash of
   the twelve collinear parameters otherwise.
@@ -29253,8 +29256,9 @@ int rgpot_builtin_leps_collinear_eval(
 - Units :: distances in Angstrom, energy in eV, gradient in eV/Angstrom.
   `r_AC` is `r_ab + r_bc`. `gradient[0]` is dE/dr_AB and `gradient[1]` is
   dE/dr_BC.
-- Outputs :: 0, with the energy and the two bond derivatives of the collinear
-  geometry.
+- Outputs :: 0 and errno 0, with the energy and the two bond derivatives of
+  the collinear geometry. A large finite separation underflows the
+  exponential and still leaves errno at 0.
 - Errors :: 1 when `model` is NULL, is not a LEPS surface, an output pointer is
   NULL, a distance is not finite or not positive, or the exchange radicand
   vanishes. The call returns 1 and `errno` is `EINVAL`.
@@ -38997,6 +39001,9 @@ RgpotCalculator returns kernel stress for in-process GROMACS and OpenMM.
 
 `LenoskyPot` writes the Cauchy stress of the periodic Lenosky silicon
 potential, in eV/Angstrom^3.
+
+A successful rgpot_builtin_leps_collinear_eval leaves errno at 0,
+including after a large finite separation whose exponential underflows.
 
 LepsPot accepts a collinear LEPS with a well depth, range, equilibrium
 distance and Sato parameter on each of the AB, BC and AC bonds, including

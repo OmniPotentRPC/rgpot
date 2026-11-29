@@ -202,7 +202,8 @@ explicit LepsPot(LepsCollinearPreset preset);
   This kernel is not the Morse kernel above. Both Q and J carry the
   shared divisor (1 + S): Q = 0.5 D (1.5 t^2 - t) / (1 + S) and
   J = 0.25 D (t^2 - 6 t) / (1 + S). An isolated diatom sits at
-  -D / (1 + S). The Morse kernel leaves the singlet unscaled and
+  -D / (1 + S) when D is positive and at 1.5 D / (1 + S) when D is
+  negative. The Morse kernel leaves the singlet unscaled and
   multiplies only the triplet by (1 - S) / (1 + S). The potential type is
   =PotType::LepsCollinear=. =paramsKey= is 0 for a Morse preset and a hash of
   the twelve collinear parameters otherwise.
