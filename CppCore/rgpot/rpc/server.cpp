@@ -68,6 +68,10 @@ class MpiPefSession;
 #include "rgpot/Models/ModelPots.hpp"
 #include "rgpot/NWChemPot/NWChemPot.hpp"
 #include "rgpot/Potential.hpp"
+#ifdef RGPOT_HAS_QMC
+#include "rgpot/QMCPot/QMCPot.hpp"
+#include "rgpot/rpc/QmcpackConfigure.hpp"
+#endif
 #include "rgpot/StillingerWeber/SWSi.hpp"
 #include "rgpot/ZBL/ZBLPot.hpp"
 #ifdef RGPOT_HAS_CBE
@@ -144,6 +148,11 @@ private:
   /// Optional typed handle when backend is CP2K (for configure()).
   rgpot::CP2KPot *m_cp2k = nullptr;
 #endif
+#ifdef RGPOT_HAS_QMC
+  /// Set when the backend is QMCPACK; configure() replaces the pot, and
+  /// calculate reports the standard error and returns no forces.
+  rgpot::QMCPot *m_qmc = nullptr;
+#endif
   rgpot::tools::MpiPefSession *m_pef = nullptr;
 
 public:
@@ -165,6 +174,10 @@ public:
 #ifdef RGPOT_HAS_IPI
         ,
         m_ipi(dynamic_cast<rgpot::IPIPot *>(m_potential.get()))
+#endif
+#ifdef RGPOT_HAS_QMC
+        ,
+        m_qmc(dynamic_cast<rgpot::QMCPot *>(m_potential.get()))
 #endif
   {
   }
@@ -201,6 +214,16 @@ private:
     }
 #endif
     return m_potential->caps().stress;
+  }
+
+  /// A stochastic backend returns an energy with a standard error and no
+  /// forces.
+  bool energyOnly() const {
+#ifdef RGPOT_HAS_QMC
+    return m_qmc != nullptr;
+#else
+    return false;
+#endif
   }
 
   /// `requireStress` is set by calculateStress. A plain calculate call asks
@@ -280,6 +303,13 @@ private:
         }
       }
 #endif
+#ifdef RGPOT_HAS_QMC
+      if (m_qmc) {
+        // The key of this request only: a call without one must not reuse
+        // the orbital file of the call before it.
+        m_qmc->selectOrbitals(orbitalKey);
+      } else
+#endif
       if (orbitalKey) {
         if (m_cpmd) {
           m_cpmd->selectOrbitals(*orbitalKey);
@@ -302,14 +332,23 @@ private:
     auto pres = context.getResults().initResult();
     pres.setEnergy(out_native.energy * ev_to_caller);
 
-    auto forcesList = pres.initForces(numAtoms * 3);
-    if (force_to_caller != 1.0) {
-      for (size_t i = 0; i < numAtoms * 3; ++i) {
-        nativeForces[i] *= force_to_caller;
+    if (energyOnly()) {
+#ifdef RGPOT_HAS_QMC
+      pres.setEnergyUncertainty(m_qmc->lastUncertainty() * ev_to_caller);
+      pres.setEnergySamples(m_qmc->lastSamples());
+#endif
+      // forces stays empty.
+      pres.setForcesValid(false);
+    } else {
+      auto forcesList = pres.initForces(numAtoms * 3);
+      if (force_to_caller != 1.0) {
+        for (size_t i = 0; i < numAtoms * 3; ++i) {
+          nativeForces[i] *= force_to_caller;
+        }
       }
-    }
-    for (size_t i = 0; i < numAtoms * 3; ++i) {
-      forcesList.set(i, nativeForces[i]);
+      for (size_t i = 0; i < numAtoms * 3; ++i) {
+        forcesList.set(i, nativeForces[i]);
+      }
     }
 
     bool hasStress = wantStress && out_native.has_stress != 0;
@@ -350,16 +389,21 @@ public:
     caps.setAvailable(true);
     const bool hasHvp = m_potential->caps().analyticHvp;
     const bool hasStress = servesStress();
-    auto ops = caps.initOperations(2 + (hasHvp ? 1u : 0u) + (hasStress ? 1u : 0u));
+    const bool hasForces = !energyOnly();
+    auto ops = caps.initOperations(1 + (hasForces ? 1u : 0u) +
+                                   (hasHvp ? 1u : 0u) + (hasStress ? 1u : 0u));
     unsigned int opIdx = 0;
     ops.set(opIdx++, ::Capabilities::Operation::ENERGY);
-    ops.set(opIdx++, ::Capabilities::Operation::FORCES);
+    if (hasForces) {
+      ops.set(opIdx++, ::Capabilities::Operation::FORCES);
+    }
     if (hasHvp) {
       ops.set(opIdx++, ::Capabilities::Operation::HESSIAN_VECTOR);
     }
     if (hasStress) {
       ops.set(opIdx++, ::Capabilities::Operation::STRESS);
     }
+    caps.setEnergyStochastic(energyOnly());
     rgpot::abi::fill_compatibility(caps);
     return kj::READY_NOW;
   }
@@ -505,6 +549,18 @@ public:
       results.setMessage(applied.message);
       return kj::READY_NOW;
     }
+#ifdef RGPOT_HAS_QMC
+    if (m_qmc) {
+      auto applied = rgpot::rpc::configureQmcpack(cfg);
+      if (applied.replacement) {
+        m_qmc = applied.replacement.get();
+        m_potential = std::move(applied.replacement);
+      }
+      results.setOk(applied.ok);
+      results.setMessage(applied.message);
+      return kj::READY_NOW;
+    }
+#endif
     if (!appliesOwnArm()) {
       if (cfg.which() == ::PotentialConfig::NONE) {
         results.setOk(true);
@@ -599,6 +655,9 @@ int runServer(int argc, char *argv[]
 #endif
               << ", NWChem[:basis[:theory[:xc]]]"
               << ", CPMD"
+#ifdef RGPOT_HAS_QMC
+              << ", QMCPACK"
+#endif
 #ifdef RGPOT_HAS_CP2K
               << ", CP2K"
 #endif
@@ -690,6 +749,13 @@ int runServer(int argc, char *argv[]
   } else if (pot_type == "D2Cpmd") {
     std::cout << "Loading CPMD's empirical D2 (BLYP s6)..." << std::endl;
     potential_to_use = std::make_unique<rgpot::D2CpmdPot>();
+#ifdef RGPOT_HAS_QMC
+  } else if (pot_type == "QMCPACK") {
+    std::cout << "Loading QMCPACK potential (configure the qmcpack arm "
+                 "before calculate)..."
+              << std::endl;
+    potential_to_use = std::make_unique<rgpot::QMCPot>();
+#endif
 #ifdef RGPOT_HAS_IPI
   } else if (pot_type == "IPI" || pot_type.rfind("IPI:", 0) == 0) {
     if (pot_type.size() < 5) {

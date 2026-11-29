@@ -16,10 +16,10 @@ It is a union whose arms and ordinals are =none= @0, =nwchem= @1, =cpmd= @2,
 =metatomic= @4, =lammps= @5, =xtb= @6, =tblite= @7, =uma= @8, =lj= @9, =morse=
 @10, =zbl= @11, =d3= @12, =d4= @13, =mopac= @14, =skala= @15, =expr= @16, =cp2k=
 @17, =composite= @18, =d2= @19, =d2cpmd= @20, =mullerBrown= @21, =gpr= @27,
-=potlib= @28, =external= @29, =plugin= @30 and =orca= @31. rgpot added
+=potlib= @28, =external= @29, =plugin= @30, =orca= @31 and =qmcpack= @32. rgpot added
 =composite=, =d2=, =d2cpmd= and =mullerBrown=, =D4Params.periodic= and
 =D2CpmdParams.symmetry= before rgconf adopted them at the same ordinals; =gpr=,
-=potlib=, =external=, =plugin= and =orca= are rgconf's.
+=potlib=, =external=, =plugin=, =orca= and =qmcpack= are rgconf's.
 Outside the union, =common= @3 is a =CommonMethodSpec= overlay, and rgconf's
 =commonPatch= @22, =neighborList= @23, =rpcEndpoint= @24, =logPotentialCalls=
 @25 and =emtRasmussenParameters= @26 follow it.
@@ -30,10 +30,74 @@ setup only.
 =potserv= applies =nwchem=, =cpmd=, =morse=, =composite=, =d2=, =d2cpmd= and
 =mullerBrown= on the matching backend.
 It applies =cp2k= on a build with CP2K and =d4= on a build with dftd4.
+It applies =qmcpack= on the =QMCPACK= backend, which every build except a
+Windows one has.
 =none= is a no-op on every backend.
 Every other arm gets =ok=false= with a message that names the arm.
 An arm from a newer schema is named by its discriminant.
 =D3Pot= stays an in-process =Potential= summand; =potserv= refuses the =d3= arm.
+
+** QMCPACK arm (=PotentialConfig.qmcpack= / =QmcpackParams=)
+
+With =potserv <port> QMCPACK=, pass =configure= with the =qmcpack= arm set
+before the first =calculate=.
+Each accepted =configure= builds a new =QMCPot= from the arm and replaces the
+previous one; a rejected one returns =ok=false= with the reason and changes
+nothing.
+The server then writes a deck from the template for every request, runs the
+command and returns the energy with its standard error.
+Forces are not returned, and the caller owns the mapping from a geometry to
+its orbital file.
+The how-to is [[file:../howto/qmcpack.org][QMCPACK energies with an error bar]].
+
+| Field                     | Ordinal | Type         | Default   | Meaning                                                    |
+|---------------------------+---------+--------------+-----------+------------------------------------------------------------|
+| =command=                 |       0 | =List(Text)= | empty     | Argument vector with =@RGPOT_INPUT@= and =@RGPOT_WORKDIR@= |
+| =deckTemplatePath=        |       1 | =Text=       | empty     | File holding the deck template                             |
+| =method=                  |       2 | =Text=       | =dmc=     | =vmc= or =dmc=; fills =@RGPOT_METHOD@=                     |
+| =walkers=                 |       3 | =UInt32=     | 0         | Fills =@RGPOT_WALKERS@=; 0 is not set                      |
+| =timeStep=                |       4 | =Float64=    | 0         | Fills =@RGPOT_TIMESTEP@=, 1/hartree; 0 is not set          |
+| =targetEnergyUncertainty= |       5 | =Float64=    | 0         | Standard error asked for, in =energyUnit=; 0 is no target  |
+| =maxBlocks=               |       6 | =UInt32=     | 0         | Fills =@RGPOT_BLOCKS@=; 0 is not set                       |
+| =equilibrationBlocks=     |       7 | =UInt32=     | 0         | Leading blocks discarded; 0 is chosen from the series      |
+| =energyUnit=              |       8 | =Text=       | =hartree= | Unit of =LocalEnergy= in the =scalar.dat=                  |
+| =workDir=                 |       9 | =Text=       | empty     | Parent of the run directory                                |
+| =orbitalFileTemplate=     |      10 | =Text=       | empty     | Path with =@RGPOT_ORBITAL_KEY@=                            |
+
+=command= and =deckTemplatePath= are required.
+=ForceInput.hasOrbitalKey= and =ForceInput.orbitalKey= select the orbital file
+of one request through =orbitalFileTemplate=.
+The server does not act on =targetEnergyUncertainty=: it passes the number to
+the deck as =@RGPOT_TARGET_UNCERTAINTY@= and reports the standard error the
+run reached.
+
+** Stochastic energies (=PotentialResult= and =Capabilities=)
+
+Schema protocol minor 5 adds the members a sampled energy needs.
+They follow the members of minor 4, so a message from an older peer decodes
+with the defaults in the table, and an older peer reading a newer message sees
+the fields it knows unchanged.
+
+| Member                              | Ordinal | Type      | Default | Meaning                                                   |
+|-------------------------------------+---------+-----------+---------+-----------------------------------------------------------|
+| =PotentialResult.energyUncertainty= |      33 | =Float64= | 0       | One standard error of =energy=, in the unit of =energy=   |
+| =PotentialResult.energySamples=     |      34 | =UInt64=  | 0       | Effective independent samples behind =energyUncertainty=  |
+| =PotentialResult.forcesValid=       |      35 | =Bool=    | true    | False when the backend returns no forces; =forces= is empty |
+| =Capabilities.energyStochastic=     |      20 | =Bool=    | false   | The energy is a statistical estimate                      |
+
+=potserv= sets them for the =QMCPACK= backend only: =energyUncertainty= and
+=energySamples= from the blocking estimate, =forcesValid = false= with an
+empty =forces= list, =energyStochastic = true=, and an operations list that
+holds =energy= without =forces=.
+=energyUncertainty= is converted to =ForceInput.energyUnit= with the energy.
+Every other backend leaves the four members at their defaults.
+A client that requires the =forces= operation, as the force calls of the C and
+Rust clients do, refuses such a server before the first =calculate=; the Rust
+call for it is =RpcClient::calculate_energy=, and the ASE calculator drops
+=forces= from its implemented properties.
+The handshake constants =kProtocolMinor=, =PROTOCOL_MINOR= (Rust) and
+=PROTOCOL_MINOR= (Python) stay at 2: no request field was added, so no request
+needs a newer server.
 
 ** NWChem arm (=PotentialConfig.nwchem= / =NWChemParams=)
 
