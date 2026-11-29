@@ -86,6 +86,15 @@ void TBLitePot::createCalculator() const {
     throw std::runtime_error(std::string("tblite calculator error: ") +
                              err_msg);
   }
+#ifdef RGPOT_TBLITE_TEST_HOOKS
+  // The hook only forces the throw. The caller clears ForceOut, so the
+  // test fails if that clear is removed.
+  if (const char *fail = std::getenv("RGPOT_TBLITE_FAIL_CALCULATOR")) {
+    if (fail[0] != '\0') {
+      throw std::runtime_error("tblite calculator error: forced");
+    }
+  }
+#endif
 
   tblite_set_calculator_accuracy(m_ctx, m_calc, m_config.accuracy);
   tblite_set_calculator_max_iter(m_ctx, m_calc, m_config.max_iterations);
@@ -182,13 +191,16 @@ void TBLitePot::strainDerivative(const std::vector<double> &pos_bohr,
     if (!built) {
       throw std::runtime_error("tblite strained structure failed");
     }
+#ifdef RGPOT_TBLITE_TEST_HOOKS
     // A test sets this so the next strained structure fails after it
     // has been allocated. The guard above frees that structure.
+    // The hooks are absent unless the tests are compiled in.
     if (const char *fail = std::getenv("RGPOT_TBLITE_FAIL_STRAINED")) {
       if (fail[0] != '\0') {
         throw std::runtime_error("tblite strained structure failed");
       }
     }
+#endif
     calculator.calc = newGfnCalculator(m_ctx, molecule.mol, m_config.method);
     tblite_set_calculator_accuracy(m_ctx, calculator.calc, m_config.accuracy);
     tblite_set_calculator_max_iter(m_ctx, calculator.calc,
@@ -278,45 +290,63 @@ void TBLitePot::forceImpl(const ForceInput &in, ForceOut *out) const {
         tblite_delete_calculator(&m_calc);
       if (m_mol)
         tblite_delete_structure(&m_mol);
+      // createCalculator throws before it can see ForceOut.
+      clearStress(out);
       throw;
     }
     m_initialized = true;
   } else {
     tblite_error err = tblite_new_error();
     tblite_update_structure_geometry(err, m_mol, m_pos_bohr.data(), box_bohr);
-    if (tblite_check_error(err) != 0) {
-      char err_msg[512];
-      tblite_get_error(err, err_msg, nullptr);
-      tblite_delete_error(&err);
-      clearStress(out);
-      throw std::runtime_error(std::string("tblite update error: ") + err_msg);
-    }
-    tblite_delete_error(&err);
+    const bool reported = tblite_check_error(err) != 0;
+    bool failed = reported;
+#ifdef RGPOT_TBLITE_TEST_HOOKS
+    // Join the real failure. The hook does not clear the tensor itself.
     if (const char *fail = std::getenv("RGPOT_TBLITE_FAIL_UPDATE")) {
       if (fail[0] != '\0') {
-        clearStress(out);
-        throw std::runtime_error("tblite update error: forced");
+        failed = true;
       }
     }
+#endif
+    if (failed) {
+      std::string detail = "forced";
+      if (reported) {
+        char err_msg[512];
+        tblite_get_error(err, err_msg, nullptr);
+        detail = err_msg;
+      }
+      tblite_delete_error(&err);
+      clearStress(out);
+      throw std::runtime_error("tblite update error: " + detail);
+    }
+    tblite_delete_error(&err);
   }
 
   tblite_get_singlepoint(m_ctx, m_mol, m_calc, m_res);
 
-  if (tblite_check_context(m_ctx) != 0) {
-    char err_msg[512];
-    tblite_get_context_error(m_ctx, err_msg, nullptr);
+  const bool reported = tblite_check_context(m_ctx) != 0;
+  bool failed = reported;
+#ifdef RGPOT_TBLITE_TEST_HOOKS
+  // Join the real failure. The hook does not clear the tensor itself.
+  if (const char *fail = std::getenv("RGPOT_TBLITE_FAIL_SCF")) {
+    if (fail[0] != '\0') {
+      failed = true;
+    }
+  }
+#endif
+  if (failed) {
+    std::string detail = "forced";
+    if (reported) {
+      char err_msg[512];
+      tblite_get_context_error(m_ctx, err_msg, nullptr);
+      detail = err_msg;
+    }
     // The result keeps the wavefunction of the failed SCF, and tblite
     // would start the next one from it.
     tblite_delete_result(&m_res);
     m_res = tblite_new_result();
     clearStress(out);
-    throw std::runtime_error(std::string("tblite SCF error: ") + err_msg);
-  }
-  if (const char *fail = std::getenv("RGPOT_TBLITE_FAIL_SCF")) {
-    if (fail[0] != '\0') {
-      clearStress(out);
-      throw std::runtime_error("tblite SCF error: forced");
-    }
+    throw std::runtime_error("tblite SCF error: " + detail);
   }
 
   struct TbliteErrorGuard {
