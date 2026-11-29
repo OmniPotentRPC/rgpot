@@ -894,9 +894,11 @@ Morse singlet 1E = D (t^2 - 2 t) and the anti-Morse triplet
 The shared divisor (1 + S) is that appendix equation.
 Sato's overlap weight scales the singlet and the triplet with opposite
 signs, and it is not this shared divisor.
-With the shared divisor an isolated diatom sits at -D / (1 + S),
+With the shared divisor an isolated diatom sits at -D / (1 + S)
+when D is positive, and at 1.5 D / (1 + S) when D is negative,
 not at -D.
-For the AB bond of this preset that value is -4.52 eV.
+For the AB bond of this preset, D = 4.746 and S = 0.05, the positive
+value is -4.52 eV. The same bond with D = -4.746 sits at -6.78 eV.
 The Morse presets leave the singlet unscaled and multiply only
 the triplet by (1 - S) / (1 + S). That path is unchanged.
 =evaluateCollinear(r_AB, r_BC)= sets r_AC = r_AB + r_BC by placing the atoms

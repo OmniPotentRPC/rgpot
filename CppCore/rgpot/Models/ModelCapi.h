@@ -88,6 +88,7 @@ RGPOT_MODEL_API rgpot_builtin_model *rgpot_builtin_coupled_proton_well_new(
  * Collinear LEPS in eV and Angstrom. A NULL config selects the historical
  * preset. On failure the constructor returns NULL, the evaluator returns 1,
  * errno is EINVAL, and rgpot_builtin_model_last_error() has the reason.
+ * A successful evaluation leaves errno at 0.
  */
 RGPOT_MODEL_API void rgpot_leps_collinear_config_historical(
     rgpot_leps_collinear_config *config);
