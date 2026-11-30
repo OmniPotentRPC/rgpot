@@ -456,6 +456,23 @@ class.
   =rho= or =C= is not finite, when an atomic number in =pairs= is not positive,
   and when one unordered species pair is listed twice.
 
+*** =rgpot::BornConfig=
+
+- Inputs :: =cutoff= (default 10.0), =A= (default 6.08), =rho= (default 0.317),
+  =sigma= (default 2.340), =C= (default 24.18), =D= (default 11.51), =shift=
+  (default false) and =pairs= (default empty).
+  An empty =pairs= list applies the five uniform coefficients to every pair.
+  A non-empty list replaces them.
+  Each entry names one unordered species pair by atomic number.
+- Units :: =A= in eV, =rho= and =sigma= and =cutoff= in Angstrom, =C= in
+  eV Angstrom^6, =D= in eV Angstrom^8.
+- Outputs :: the parameters of =rgpot::BornPot=.
+- Errors :: the constructor throws =std::invalid_argument= when =cutoff= is not
+  positive, when a used =rho= is not positive or has no finite reciprocal,
+  when a coefficient is not finite, when the energy or the force at the
+  cutoff is not finite, when an atomic number is not positive, and when one
+  unordered species pair is listed twice.
+
 *** =rgpot::ZBLConfig=
 
 - Inputs :: =cut_inner= (where the switch starts, default 2.0), =cut_global=
@@ -676,7 +693,8 @@ A sentence after the fields names a class whose behaviour differs in detail.
 [[nodiscard]] uint64_t paramsKey() const noexcept override;
 #+end_src
 
-- Applies to :: rgpot::BuckinghamPot, rgpot::D2CpmdPot, rgpot::D2Pot, rgpot::EAMPot,
+- Applies to :: rgpot::BornPot, rgpot::BuckinghamPot, rgpot::D2CpmdPot,
+  rgpot::D2Pot, rgpot::EAMPot,
   rgpot::EAMTablePot, rgpot::EMTPot, rgpot::ExprPot, rgpot::LJClusterPot,
   rgpot::LJPot, rgpot::MEAMPot, rgpot::MorsePot, rgpot::SPCEPot,
   rgpot::StillingerWeberSi, rgpot::SuttonChenPot, rgpot::TIP4PPot,
@@ -692,6 +710,8 @@ A sentence after the fields names a class whose behaviour differs in detail.
 =rgpot::ExprPot= hashes the expression, each term name and each child's
 =paramsKey=.
 =rgpot::lr::CoulombPot= does not hash =stress= or =short_cutoff=.
+=rgpot::BornPot= hashes the cutoff, the shift flag, and either the five uniform
+coefficients or each unordered species pair.
 =rgpot::lr::DispersionPot= does not hash =functional=, =periodic=,
 =switch_width=, =lib_disp2=, =lib_disp3=, =lib_cn=, =mbd_gamma=, =qdo_damped=,
 =short_cutoff= or =skin=.
@@ -724,8 +744,9 @@ and =rgpot::BuckinghamPot= store below two million atoms.
 void forcePerAtom(const ForceInput &in, ForceOut *out, const PerAtomOut &atoms) const;
 #+end_src
 
-- Applies to :: rgpot::BuckinghamPot, rgpot::EAMTablePot, rgpot::LJClusterPot,
-  rgpot::LJPot, rgpot::MorsePot, rgpot::SuttonChenPot, rgpot::ZBLPot
+- Applies to :: rgpot::BornPot, rgpot::BuckinghamPot, rgpot::EAMTablePot,
+  rgpot::LJClusterPot, rgpot::LJPot, rgpot::MorsePot, rgpot::SuttonChenPot,
+  rgpot::ZBLPot
 - Inputs :: =in= and =out= as for =forceImpl=; =atoms.energy= (nAtoms doubles or
   null) and =atoms.virial= (6 * nAtoms doubles or null).
 - Units :: per-atom energy and per-atom virial in eV.
@@ -747,12 +768,12 @@ void forcePerAtom(const ForceInput &in, ForceOut *out, const PerAtomOut &atoms) 
 [[nodiscard]] Locality locality() const noexcept;
 #+end_src
 
-- Applies to :: rgpot::BuckinghamPot, rgpot::EAMTablePot, rgpot::LJPot,
-  rgpot::MorsePot, rgpot::StillingerWeberSi, rgpot::SuttonChenPot,
+- Applies to :: rgpot::BornPot, rgpot::BuckinghamPot, rgpot::EAMTablePot,
+  rgpot::LJPot, rgpot::MorsePot, rgpot::StillingerWeberSi, rgpot::SuttonChenPot,
   rgpot::TersoffSiC
 - Inputs :: none.
 - Units :: =cutoff= in the length unit of the potential: Angstrom for
-  =rgpot::BuckinghamPot=, =rgpot::LJPot=, =rgpot::MorsePot=,
+  =rgpot::BornPot=, =rgpot::BuckinghamPot=, =rgpot::LJPot=, =rgpot::MorsePot=,
   =rgpot::StillingerWeberSi= and =rgpot::TersoffSiC=, the unit of =a= for
   =rgpot::SuttonChenPot= and the unit of the table for =rgpot::EAMTablePot=.
 - Outputs :: a =rgpot::Locality= from =CppCore/rgpot/Locality.hpp=.
@@ -776,6 +797,7 @@ void forcePerAtom(const ForceInput &in, ForceOut *out, const PerAtomOut &atoms) 
   A =cutoff= of 0 declares no finite range.
 - Errors :: none.
 
+=rgpot::BornPot= returns its cutoff with =pairwise= set.
 =rgpot::BuckinghamPot= returns its cutoff with =pairwise= set.
 =rgpot::LJPot= and =rgpot::MorsePot= return their cutoff with =pairwise= set,
 and 0 when the cutoff is 0 or less.
@@ -1280,6 +1302,50 @@ that fits that bound.
 - Inputs :: none.
 - Units :: Angstrom.
 - Outputs :: the =rgpot::ZBLConfig= the instance was built with.
+- Errors :: none.
+
+*** =rgpot::BornPot=
+
+#+attr_rgpot: signature
+#+begin_src cpp
+BornPot();
+explicit BornPot(const BornConfig &c);
+#+end_src
+
+- Inputs :: a =rgpot::BornConfig=, or nothing for the default coefficients.
+- Units :: energy in eV, forces in eV/Angstrom, stress in eV/Angstrom^3.
+- Outputs :: the Born-Mayer-Huggins pair
+  =A exp((sigma - r) / rho) - C / r^6 + D / r^8= inside =cutoff=.
+  With =shift= set, the energy subtracts the pair energy at the cutoff.
+  The force is the derivative of the unshifted pair.
+  An empty species list uses the uniform coefficients and does not read atomic
+  numbers.
+  A non-empty list selects one coefficient set for each unordered species pair.
+  Pairs use the minimum image in every direction.
+  With fewer than two million atoms the neighbour list is stored, and its skin
+  is one fifth of the cutoff.
+  A call writes the stress when =ForceInput::compute_stress= is true and the
+  cell volume is positive.
+  Coulomb is not included.
+- Errors :: the errors of =rgpot::BornConfig=.
+  The force call throws =std::invalid_argument= when a species list is set and
+  an atomic number is absent from that list.
+  A pair with no coefficients throws only when that pair lies inside the
+  cutoff.
+  A pair outside the cutoff contributes nothing.
+  It throws =std::domain_error= when the energy, the force or the stress is
+  not finite, including a pair of coincident atoms.
+
+*** =rgpot::BornPot::config=
+
+#+attr_rgpot: signature
+#+begin_src cpp
+[[nodiscard]] const BornConfig &config() const noexcept;
+#+end_src
+
+- Inputs :: none.
+- Units :: as in =rgpot::BornConfig=.
+- Outputs :: the =rgpot::BornConfig= the instance was built with.
 - Errors :: none.
 
 ** Embedded-atom and many-body metals

@@ -18,6 +18,7 @@ Options come as =key value= pairs separated by spaces.
 | =LJ=         | =u0=, =psi=, =cutoff=, =switch_width=                                    | yes    |
 | =Morse=      | =de=, =a=, =re=, =cutoff=, =switch_width=                                | yes    |
 | =Buckingham= | =a=, =rho=, =c=, =cutoff=, =shift=, =table=                              | yes    |
+| =Born=       | =A=, =rho=, =sigma=, =C=, =D=, =cutoff=, =shift=, =table=                | yes    |
 | =SuttonChen= | =preset= (=platinum= or =gold=), =epsilon=, =c=, =a=, =n=, =m=, =cutoff= | yes    |
 | =MEAM=       | =library=, =parameters=, =elements=, =periodic=, =stress=                | yes    |
 | =EAMTable=   | =file=, =format= (=funcfl=, =setfl= or =fs=), =skin=                     | yes    |
@@ -67,7 +68,7 @@ See :doc:`meam`.
 
 =cutoff= defaults to the host's cutoff: the =pair_style= cutoff in LAMMPS.
 PLUMED and =rgpot-eval= have none, so there the potential's own default is used
-(15 Angstrom for =LJ=, 9.5 for =Morse=, 40 for =SuttonChen=, and the
+(15 Angstrom for =LJ=, 9.5 for =Morse=, 10 for =Born=, 40 for =SuttonChen=, and the
 default of =BuckinghamConfig= for =Buckingham=).
 =Buckingham= reads =a=, =rho= and =c= as the uniform exponential prefactor,
 range and attraction.
@@ -84,6 +85,11 @@ and =stress=, and for Buckingham =shift=) stops with a message that names the
 option.
 A Buckingham =shift= other than =0= or =1= is rejected.
 MEAM names such an option before it opens the library file.
+=Born= takes =shift= as 0 or 1.
+Its =table= is a comma-separated list of =Z1-Z2:A:rho:sigma:C:D=.
+Each side of the dash is an element symbol or an atomic number.
+A non-empty table replaces =A=, =rho=, =sigma=, =C= and =D=.
+An empty table does not read atomic numbers.
 =periodic=1.5= for MEAM is rejected with "MEAM: periodic must be an integer".
 
 The stress column is whether the named potential advertises a Cauchy stress
