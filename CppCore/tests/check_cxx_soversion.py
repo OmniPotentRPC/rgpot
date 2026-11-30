@@ -139,7 +139,13 @@ def extract_struct(path: Path, name: str) -> str:
     match = re.search(rf"\b(?:struct|class)\s+{name}\b", stripped)
     if match:
         brace = stripped.find("{", match.end())
-        return normalize(brace_body(stripped, brace))
+        body = brace_body(stripped, brace)
+        # `typedef struct Name { ... } Name;` declares the same layout as
+        # `typedef struct { ... } Name;`, so both give the text of the second.
+        tail = re.match(rf"\s*{name}\s*;", stripped[brace + len(body) :])
+        if tail:
+            return normalize(body + tail.group(0))
+        return normalize(body)
     # typedef struct { ... } Name;
     match = re.search(rf"\}}\s*{name}\s*;", stripped)
     if not match:
