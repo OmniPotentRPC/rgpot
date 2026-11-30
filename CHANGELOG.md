@@ -12,6 +12,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 The C ABI minor is 11 and the C++ soversion of `librgpot` is 10.
 `ForceInput` carries `compute_stress`, so a program linked against soversion 9 does not load `librgpot.so.10`.
 
+[Unreleased]: https://github.com/OmniPotentRPC/rgpot/compare/v3.8.0...develop
+
 ## [3.8.0] - 2026-11-29
 
 [3.8.0]: https://github.com/OmniPotentRPC/rgpot/tree/v3.8.0
