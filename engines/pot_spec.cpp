@@ -3,6 +3,7 @@
 
 #include "pot_spec.hpp"
 
+#include "rgpot/Born/BornPot.hpp"
 #include "rgpot/Buckingham/BuckinghamPot.hpp"
 #include "rgpot/EAM/EAMPot.hpp"
 #include "rgpot/EMT/EMTPot.hpp"
@@ -131,6 +132,91 @@ std::vector<BuckinghamConfig::Pair> buckinghamPairs(const std::string &table) {
   }
   if (out.empty()) {
     throw std::invalid_argument("Buckingham: table is empty");
+  }
+  return out;
+}
+
+int bornSpecies(const std::string &token) {
+  if (token.empty()) {
+    throw std::invalid_argument("Born: table item is Z1-Z2:A:rho:sigma:C:D");
+  }
+  const bool digits = std::all_of(token.begin(), token.end(), [](unsigned char c) {
+    return std::isdigit(c) != 0;
+  });
+  if (digits) {
+    int z = 0;
+    try {
+      z = std::stoi(token);
+    } catch (const std::exception &) {
+      z = 0;
+    }
+    if (z <= 0) {
+      throw std::invalid_argument("Born: atomic number is not positive: " + token);
+    }
+    return z;
+  }
+  const int z = rgpot::elements::atomicNumber(token);
+  if (z <= 0) {
+    throw std::invalid_argument("Born: unknown element " + token);
+  }
+  return z;
+}
+
+double bornNumber(const std::string &token) {
+  std::size_t end = 0;
+  double out = 0.0;
+  try {
+    out = std::stod(token, &end);
+  } catch (const std::exception &) {
+    end = 0;
+  }
+  if (end == 0 || end != token.size()) {
+    throw std::invalid_argument("Born: table item is Z1-Z2:A:rho:sigma:C:D");
+  }
+  return out;
+}
+
+std::vector<rgpot::BornConfig::Pair> bornPairs(const std::string &table) {
+  std::vector<rgpot::BornConfig::Pair> out;
+  if (table.empty()) {
+    return out;
+  }
+  std::size_t begin = 0;
+  while (begin <= table.size()) {
+    const std::size_t comma = table.find(',', begin);
+    const std::string item =
+        table.substr(begin, comma == std::string::npos ? std::string::npos : comma - begin);
+    std::vector<std::string> parts;
+    std::size_t at = 0;
+    while (true) {
+      const std::size_t colon = item.find(':', at);
+      parts.push_back(item.substr(at, colon == std::string::npos ? std::string::npos : colon - at));
+      if (colon == std::string::npos) {
+        break;
+      }
+      at = colon + 1;
+    }
+    if (parts.size() != 6) {
+      throw std::invalid_argument("Born: table item is Z1-Z2:A:rho:sigma:C:D");
+    }
+    const std::size_t dash = parts[0].find('-');
+    if (dash == std::string::npos || dash == 0 || dash + 1 >= parts[0].size() ||
+        parts[0].find('-', dash + 1) != std::string::npos) {
+      throw std::invalid_argument("Born: table item is Z1-Z2:A:rho:sigma:C:D");
+    }
+    rgpot::BornConfig::Pair row;
+    row.z1 = bornSpecies(parts[0].substr(0, dash));
+    row.z2 = bornSpecies(parts[0].substr(dash + 1));
+    row.A = bornNumber(parts[1]);
+    row.rho = bornNumber(parts[2]);
+    row.sigma = bornNumber(parts[3]);
+    row.C = bornNumber(parts[4]);
+    row.D = bornNumber(parts[5]);
+    out.push_back(row);
+    if (comma == std::string::npos) {
+      break;
+    }
+    begin = comma + 1;
   }
   return out;
 }
@@ -359,6 +445,22 @@ Built make(const std::string &key, Reader &r, double fallback) {
     }
     return ownCut<BuckinghamPot>(c);
   }
+  if (key == "born") {
+    rgpot::BornConfig c;
+    c.cutoff = r.real("cutoff", fallback > 0.0 ? fallback : c.cutoff);
+    c.A = r.real("a", c.A);
+    c.rho = r.real("rho", c.rho);
+    c.sigma = r.real("sigma", c.sigma);
+    c.C = r.real("c", c.C);
+    c.D = r.real("d", c.D);
+    const int shifted = r.integer("shift", c.shift ? 1 : 0);
+    if (shifted != 0 && shifted != 1) {
+      throw std::invalid_argument("Born: shift is 0 or 1");
+    }
+    c.shift = shifted == 1;
+    c.pairs = bornPairs(r.text("table", ""));
+    return ownCut<rgpot::BornPot>(c);
+  }
   if (key == "suttonchen") {
     const std::string preset = lower(r.text("preset", ""));
     SuttonChenConfig c;
@@ -458,7 +560,7 @@ Built make(const std::string &key, Reader &r, double fallback) {
 } // namespace
 
 std::string names() {
-  std::string out = "LJ Morse Buckingham SuttonChen MEAM";
+  std::string out = "LJ Morse Buckingham Born SuttonChen MEAM";
 #ifdef RGPOT_POT_SPEC_HAS_CPMD
   out += " CPMD";
 #endif

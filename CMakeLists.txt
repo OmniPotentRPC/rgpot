@@ -272,6 +272,7 @@ if(NOT RGPOT_RPC_CLIENT_ONLY)
       CppCore/rgpot/Models/ModelCapi.cc
       CppCore/rgpot/ZBL/ZBLPot.cc
       CppCore/rgpot/Buckingham/BuckinghamPot.cc
+      CppCore/rgpot/Born/BornPot.cc
       CppCore/rgpot/simd/dispatch.cc
       CppCore/rgpot/simd/scalar_kernels.cc
       CppCore/rgpot/CuH2/cuh2Utils.cc
@@ -448,7 +449,7 @@ if(NOT RGPOT_RPC_CLIENT_ONLY)
   target_link_libraries(rgpot_vesin PRIVATE Threads::Threads)
   # The sources meson compiles without contraction: rgpot_core,
   # rgpot_minimage, rgpot_exact_fma, and the lennard_jones, morse, zbl,
-  # buckingham, gupta, sutton_chen, tersoff_sic, reduced_pair and
+  # buckingham, born, gupta, sutton_chen, tersoff_sic, reduced_pair and
   # eam_cell libraries.
   # Tests compare their bits with unfused references, and arm64 contracts
   # a*b+c by default, so a source missing here fails there and nowhere else.
@@ -479,6 +480,7 @@ if(NOT RGPOT_RPC_CLIENT_ONLY)
       CppCore/rgpot/Morse/cambridge_morse.c
       CppCore/rgpot/ZBL/ZBLPot.cc
       CppCore/rgpot/Buckingham/BuckinghamPot.cc
+      CppCore/rgpot/Born/BornPot.cc
       CppCore/rgpot/Gupta/gupta.c
       CppCore/rgpot/SuttonChen/SuttonChenPot.cc
       CppCore/rgpot/SuttonChen/SuttonChenScales.cc

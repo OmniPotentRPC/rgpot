@@ -555,6 +555,9 @@ if not get_option('with_rpc_client_only')
     subdir('rgpot/Buckingham')  # 'buckingham'
     rgpotentials += [buckingham]
 
+    subdir('rgpot/Born')  # 'born'
+    rgpotentials += [born]
+
     if has_ipi
         subdir('rgpot/IPIPot')  # 'ipi'
         rgpotentials += [ipi]
