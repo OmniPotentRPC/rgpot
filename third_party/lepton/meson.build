@@ -12,7 +12,7 @@ lepton_lib = static_library(
         'src/Parser.cpp',
     ),
     include_directories: lepton_inc,
-    cpp_args: ['-DLEPTON_BUILDING_STATIC_LIBRARY'],
+    cpp_args: ['-DLEPTON_BUILDING_STATIC_LIBRARY'] + _mingw_string_args,
     pic: true,
     install: false,
 )
