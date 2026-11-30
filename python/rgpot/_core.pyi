@@ -546,6 +546,11 @@ class EMTPot:
         Energy, forces, variance, and the Cauchy stress when compute_stress is true and the kernel computes one. The kernel runs with the interpreter released.
         """
 
+    def evaluate_per_atom(self, positions: Annotated[NDArray[numpy.float64], dict(order='C', device='cpu', writable=False)], atom_types: object, box: Annotated[NDArray[numpy.float64], dict(order='C', device='cpu', writable=False)], compute_stress: bool = False) -> dict:
+        """
+        evaluate() plus energies, shape (N,), eV, summing to energy. virials is None unless compute_stress is true. When compute_stress is true, virials has shape (N, 6), eV, Voigt xx yy zz yz xz xy, and its rows sum to -volume * stress. The kernel runs with the interpreter released.
+        """
+
     def evaluate_batch(self, positions: list, atom_types: list, box: list, n_threads: int = 0) -> list:
         """
         One detached BatchEvaluator call. results[i] matches a serial call on inputs[i], bit for bit. n_threads 0 uses the hardware concurrency.

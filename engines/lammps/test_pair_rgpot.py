@@ -554,16 +554,26 @@ def test_refuses_other_units(tmp_path):
 
 @pytest.mark.parametrize("compute", ["pe/atom", "stress/atom NULL"])
 def test_refuses_per_atom_requests_without_them(tmp_path, compute):
-    """EMT has no per-atom split; the error names it."""
-    commands = fcc(3.61, False) + [
-        f"plugin load {PLUGIN}", "pair_style rgpot 6.0", "pair_coeff * * EMT Cu Cu",
+    """A potential without forcePerAtom refuses the request and names itself."""
+    commands = fcc(5.43, False) + [
+        f"plugin load {PLUGIN}", "pair_style rgpot 6.0", "pair_coeff * * TersoffSi Si Si",
         f"compute peratom all {compute}",
         "compute total all reduce sum c_peratom" + ("[1]" if "stress" in compute else ""),
         "thermo_style custom step pe c_total",
         "run 0",
     ]
     message = error_of(tmp_path, commands)
-    assert "the rgpot potential EMT has no per-atom energy or virial" in message
+    assert "the rgpot potential TersoffSi has no per-atom energy or virial" in message
+
+
+def test_emt_per_atom_sums(tmp_path):
+    """EMT fills pe/atom and stress/atom, and both sum to the totals."""
+    pair = [
+        f"plugin load {PLUGIN}",
+        "pair_style rgpot 6.0",
+        "pair_coeff * * EMT Cu Cu",
+    ]
+    check_per_atom_sums("EMT", per_atom_case(tmp_path, fcc(3.61, True), pair))
 
 
 @pytest.mark.skipif(not LJ_ENGINE, reason="needs RGPOT_LJ_ENGINE")
