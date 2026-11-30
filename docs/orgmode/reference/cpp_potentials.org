@@ -745,14 +745,25 @@ void forcePerAtom(const ForceInput &in, ForceOut *out, const PerAtomOut &atoms) 
 #+end_src
 
 - Applies to :: rgpot::BornPot, rgpot::BuckinghamPot, rgpot::EAMTablePot,
-  rgpot::LJClusterPot, rgpot::LJPot, rgpot::MorsePot, rgpot::SuttonChenPot,
-  rgpot::ZBLPot
+  rgpot::EMTPot, rgpot::LJClusterPot, rgpot::LJPot, rgpot::MorsePot,
+  rgpot::SuttonChenPot, rgpot::ZBLPot
 - Inputs :: =in= and =out= as for =forceImpl=; =atoms.energy= (nAtoms doubles or
   null) and =atoms.virial= (6 * nAtoms doubles or null).
 - Units :: per-atom energy and per-atom virial in eV.
 - Outputs :: fills =out= as =forceImpl= does, then writes the per-atom arrays.
-  Each pair term goes half to each atom, and an embedding term goes to its own
-  atom.
+  =rgpot::BornPot=, =rgpot::BuckinghamPot=, =rgpot::LJClusterPot=,
+  =rgpot::LJPot=, =rgpot::MorsePot= and =rgpot::ZBLPot= give half of each pair
+  term to each atom.
+  =rgpot::SuttonChenPot= and =rgpot::EAMTablePot= do the same for each pair
+  term, and an embedding term goes to its own atom.
+  =rgpot::EMTPot= writes each atom's own =Ec + Eas - E0=.
+  Its virial is that atom's share of the strain derivative, negated, in the
+  Voigt order of =stress.hpp=.
+  =EMTPot= copies the site energy from =EMT::GetPotentialEnergies=, which
+  forms =Ec + Eas - E0= while =subtractE0= is true.
+  It recovers the virial share by multiplying each component from
+  =EMT::GetStresses= by 4.1887902048 times the cube of that element's =seq=
+  and then negating the component.
   Per-atom energies sum to =out->energy=.
   The virial order per atom is xx, yy, zz, yz, xz, xy.
   A null array is skipped.
@@ -1667,6 +1678,13 @@ explicit EMTPot(const EMTConfig &config);
   =caps().stress= is true, and a request writes the Cauchy stress from the
   cached =EMT= calculator.
   A call without =ForceInput::compute_stress= leaves =has_stress= clear.
+  =forcePerAtom= writes each atom's =Ec + Eas - E0= and, when the virial
+  pointer is set, that atom's share of the strain derivative with the sign
+  in =PerAtom.hpp=.
+  The energies sum to the total energy and the virials sum to minus the
+  cell volume times the Cauchy stress.
+  A null pointer skips that array.
+  The energy, forces and stress match =forceImpl=.
 - Errors :: an element the provider does not cover, and a cell too thin for the
   kernel, throw =std::invalid_argument= with a message that starts =EMTPot:= and
   drop the cached kernel.
@@ -1677,12 +1695,18 @@ explicit EMTPot(const EMTConfig &config);
   runs, and keep a kernel cached by an earlier successful call.
   Zero atoms throw =std::invalid_argument=
   (=invalid parameter: nAtoms must be positive=) and keep that kernel too.
-  An energy, a force or a stress that is not finite, which two atoms at one
-  point cause, throws =std::domain_error= and keeps the cached kernel.
+  An energy, a force, a stress, a per-atom energy or a per-atom virial that
+  is not finite, which two atoms at one point cause, throws
+  =std::domain_error= and keeps the cached kernel.
   Any other exception from the kernel drops the cached kernel and propagates.
   A stress request follows the same rules as a force-only call.
-  A call that threw leaves =has_stress= clear and the stress tensor zero, and
-  writes no energy or forces.
+  =forcePerAtom= calls =guardForceCall= before the evaluation.
+  A call that =guardForceCall= rejects, including zero atoms and a null force
+  buffer, throws =std::invalid_argument= and leaves every output untouched.
+  A call that enters the evaluation clears =has_stress= and the stress tensor
+  when =ForceOut= is not null, and sets =variance= to 0, before the kernel runs.
+  A throw after that leaves those fields as cleared and writes no energy, no
+  forces and no per-atom array.
 
 Parameter source: Jacobsen, Stoltze and Norskov, Surf.
 Sci. 366, 394 (1996), doi:10.1016/0039-6028(96)00816-3.

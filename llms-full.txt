@@ -1194,11 +1194,13 @@ Voigt order (xx, yy, zz, yz, xz, xy) with the ASE sign, \(\sigma = V^{-1}
 |--------------------------|------------------------------------------------------------|
 | `energy`, `free_energy`, `forces` | every kernel                                      |
 | `stress` | `LJPot`, `MorsePot`, `D2Pot`, `D2CpmdPot`, `StillingerWeberSi`, `TersoffSiC`, Fortran `SWPot`, `TersoffPot` and `LenoskyPot`, `IPIPot`, `SumPot` when at least one term is enabled and every enabled term reports it, `EAMTablePot`, `MEAMPot`, `EMTPot`, `D3Pot`, `D4Pot` with `periodic` true, in-process `GromacsPot` and `OpenMMPot`, `LammpsPot` when a lammpc profile declares it |
-| `energies` | `LJPot`, `LJClusterPot`, `MorsePot`, `EAMTablePot` |
-| `stresses` | `LJPot`, `MorsePot`, and a default `EAMTablePot` |
+| `energies` | `LJPot`, `LJClusterPot`, `MorsePot`, `EAMTablePot`, `EMTPot` |
+| `stresses` | `LJPot`, `MorsePot`, `EMTPot`, and a default `EAMTablePot` |
 
 `free_energy` equals `energy`: these potentials have no electronic entropy term.
-A pair term goes half to each atom in `energies`.
+For `LJPot`, `LJClusterPot`, `MorsePot` and `EAMTablePot`, a pair term goes
+half to each atom in `energies`.
+An `EMTPot` entry is that atom's own `Ec + Eas - E0`.
 `stresses` is the per-atom virial over the cell volume, the convention of ASE's
 `LennardJones`; it sums to `stress`.
 Both exist only when the cell has three nonzero lattice vectors.
@@ -1471,15 +1473,15 @@ Source: docs/orgmode/howto/engine-lammps.org
 URL: https://rgpot.rgoswami.me/howto/engine-lammps.html
 
 `pair_style rgpot` is a LAMMPS plugin that evaluates an rgpot potential and
-returns the energy, the forces and the global virial, and for LJ, Morse,
-SuttonChen and EAMTable the per-atom energy and virial.
+returns the energy, the forces and the global virial, and for LJ, Morse, Born,
+Buckingham, SuttonChen, EAMTable and EMT the per-atom energy and virial.
 On several MPI ranks, a potential with a finite range and the staged evaluation
 of `rgpot/Staged.hpp` is evaluated by domain: each rank works on its own atoms,
 on the LAMMPS neighbour list.
 Other potentials see the whole periodic box on rank 0.
 It works under `fix nve`, `fix npt` and `fix box/relax` like a native style.
-`compute pe/atom` and `compute stress/atom` work with LJ, Morse, SuttonChen and
-EAMTable.
+`compute pe/atom` and `compute stress/atom` work with LJ, Morse, Born,
+Buckingham, SuttonChen, EAMTable and EMT.
 It can use Lennard-Jones through its own coefficients, a library that exports
 `rgpot_engine_force`, or any potential in `../reference/potential_names`.
 Native pair styles that evaluate the same kernels are listed in
@@ -1828,37 +1830,66 @@ stress, such as XTB, take the strain-difference path.
 `compute pe/atom`, `compute stress/atom` and `compute centroid/stress/atom` work
 with the potentials that split their energy and virial over the atoms:
 
-| Name                    | Per-atom energy                                           |
-|-------------------------|-----------------------------------------------------------|
-| `LJ`, `u0 psi`, `Morse` | half of each pair term                                    |
-| `SuttonChen`            | \(-\epsilon c \sqrt{\rho_i}\) plus half of each pair term |
-| `EAMTable`              | \(F_a(\rho_i)\) plus half of each \(\phi_{ab}\)           |
+| Name                                          | Per-atom energy                                           |
+|-----------------------------------------------|-----------------------------------------------------------|
+| `LJ`, `u0 psi`, `Morse`, `Born`, `Buckingham` | half of each pair term                                    |
+| `SuttonChen`                                  | \(-\epsilon c \sqrt{\rho_i}\) plus half of each pair term |
+| `EAMTable`                                    | \(F_a(\rho_i)\) plus half of each \(\phi_{ab}\)           |
+| `EMT`                                         | `Ec + Eas - E0` on that atom                              |
 
 The per-atom virial of every pair, with the force on atom \(i\) equal to
 \(f\,\mathbf{d}\) for \(\mathbf{d} = \mathbf{r}_i - \mathbf{r}_j\), is
 \(f\,\mathbf{d}\otimes\mathbf{d}/2\) on each atom.
 For EAM \(f\) includes the embedding derivatives, so the split is that of
 `pair_style eam`, `eam/alloy` and `eam/fs`.
-Every force is a central pair force, so the centroid stress is the same tensor.
+For `LJ`, `Morse`, `Born`, `Buckingham`, `SuttonChen` and `EAMTable` every
+force is a central pair force, so the centroid stress is the same tensor.
 
 On the gather path rank 0 fills the per-atom arrays on the gathered box and they
 are scattered by tag like the forces.
-On the domain path the force stage fills them with the same split, and under
-`newton on` LAMMPS adds the halves written to ghosts to their owners.
+On the domain path, `LJ`, `Morse`, `SuttonChen` and `EAMTable` fill them in the
+force stage with the same split, and under `newton on` LAMMPS adds the halves
+written to ghosts to their owners.
 Either way they do not depend on the number of ranks.
 They sum to the energy and to the global virial.
 With `virial fd` the global virial is the strain difference while the per-atom
 virial stays analytic, so the two agree only to the accuracy of the difference.
+`Born` and `Buckingham` have a finite range and no staged evaluation, so
+`mode domain` stops for them and `mode auto` gathers.
 
-The engine form and the other potentials (`SWSi1985`, `TersoffSi`, `EMT`,
-`EAMCell` and the Fortran potentials) have no per-atom split.
+`EMT` fills `pe/atom` and `stress/atom` from `EMTPot::forcePerAtom`.
+The energy of an atom is its own `Ec + Eas - E0`.
+`EMTPot` copies that value from `EMT::GetPotentialEnergies`, which returns
+`Ec + Eas - E0` because `subtractE0` stays true.
+The virial is the negation of that atom's share of the strain derivative.
+`EMTPot` recovers the share by multiplying each component from
+`EMT::GetStresses` by 4.1887902048 times the cube of that element's `seq`,
+which undoes the atomic-volume division in that function, and then negates
+the component.
+The per-atom virials sum to minus the cell volume times the stress.
+The plugin sets `centroidstressflag` to `CENTROID_SAME` for every potential
+that provides a per-atom virial, `EMT` included.
+`compute centroid/stress/atom` therefore returns the six components of
+`stress/atom` and then `yx`, `zx` and `zy` copied from `xy`, `xz` and `yz`.
+The copy is exact because the EMT contributions are central forces.
+Each contribution adds the scalar times the bond vector on one atom and the
+opposite vector on the other, and puts half of that scalar times the outer
+product of the bond vector on each atom.
+`CENTROID_SAME` is exact for EMT.
+The plugin does not accumulate a separate centroid stress.
+`EMT` declares no finite range, so `mode domain` stops for it and `mode auto`
+gathers.
+
+The engine form and the other potentials (`SWSi1985`, `TersoffSi`, `EAMCell`
+and the Fortran potentials) have no per-atom split.
 A per-atom request with them stops the run with an error that names the
 potential, for example
-`pair_style rgpot: the rgpot potential EMT has no per-atom energy or virial`.
+`pair_style rgpot: the rgpot potential TersoffSi has no per-atom energy or virial`.
 
 In C++ the split is the non-virtual member
-`forcePerAtom(const ForceInput &, ForceOut *, const PerAtomOut &)` of `LJPot`,
-`LJClusterPot`, `MorsePot`, `ZBLPot`, `SuttonChenPot` and `EAMTablePot`.
+`forcePerAtom(const ForceInput &, ForceOut *, const PerAtomOut &)` of
+`BornPot`, `BuckinghamPot`, `EAMTablePot`, `EMTPot`, `LJClusterPot`, `LJPot`,
+`MorsePot`, `SuttonChenPot` and `ZBLPot`.
 It fills the `ForceOut` as `forceImpl` does and writes `PerAtomOut::energy` (one
 per atom) and `PerAtomOut::virial` (six per atom, `xx yy zz yz xz xy`, summing
 to \(-V\sigma\)); either pointer may be null.
@@ -1954,8 +1985,12 @@ The numbers below are from one run; the tests assert looser bounds.
   The bound is 2e-11 eV for CuNi, `SuttonChen` and `Morse`.
   The per-atom stress sums to \(-PV\) within 1e-13 of its largest component.
   `centroid/stress/atom` equals `stress/atom`.
-- Other units, free boundaries, per-atom requests with `EMT` or an engine,
-  unknown names and unknown symbols each stop with an error.
+- EMT Cu on a jiggled triclinic cell.
+  `pe/atom` sums to the energy exactly.
+  `stress/atom` sums to \(-PV\) within 3e-8 bar Å^3 of a component of 7.4e7.
+  `centroid/stress/atom` equals `stress/atom`.
+- Other units, free boundaries, per-atom requests with `TersoffSi` or an
+  engine, unknown names and unknown symbols each stop with an error.
 - The domain path against the gather path and the native style, with `newton on`
   and `off`.
   Lennard-Jones against `lj/cut` and CuNi against `eam/alloy`, orthogonal and
@@ -2021,8 +2056,8 @@ The numbers below are from one run; the tests assert looser bounds.
   on rank 0 alone; see the MPI section.
 - On one rank `mode auto` gathers, although the domain path is faster there for
   the potentials that have it (see the timings); `mode domain` selects it.
-- Per-atom energy and virial only for `LJ`, `Morse`, `SuttonChen` and
-  `EAMTable`; see the per-atom section.
+- Per-atom energy and virial only for `LJ`, `Morse`, `Born`, `Buckingham`,
+  `SuttonChen`, `EAMTable` and `EMT`; see the per-atom section.
 - `units metal` and `boundary p p p` only.
 - On the gather path a new box rebuilds the potential's pair list, so under
   `fix npt`, `fix box/relax` or `fix deform` it is built on every step.
@@ -7867,23 +7902,43 @@ copper row of the first table below.
 
 - C++: `rgpot::EMTPot` in `CppCore/rgpot/EMT/EMTPot.hpp`, configured with
   `rgpot::EMTConfig{.rasmussen = true}` for the second table.
-- Python: no class.
+- Python: `rgpot.EMTPot`.
 - `rgpot-eval`, LAMMPS
   `pair_coeff` and PLUMED name: `EMT` with the option `parameters` set to `asap` (the default) or `rasmussen`, as in `pair_coeff * * EMT parameters rasmussen Cu`.
 - `potserv`: no type name.
 - Reference: [C++ potentials](https://rgpot.rgoswami.me/reference/cpp_potentials.html) and
   [Potential names](https://rgpot.rgoswami.me/reference/potential_names.html).
 
-An element the provider does not cover throws the Asap `Exception` class, which
-does not derive from `std::exception`.
+An element the provider does not cover throws `std::invalid_argument` with a
+message that starts `EMTPot:`.
+The Asap `Exception` class does not derive from `std::exception`.
+`EMTPot` catches that exception and reports it as this `std::invalid_argument`.
 A periodic cell must be taller than twice the neighbour-list cutoff in every
-direction, or the kernel throws the same class.
+direction, or the call throws the same `std::invalid_argument`.
 For copper in a cubic box the call throws at 10.85 Angstrom and runs at 11.0.
 A call with `ForceInput::compute_stress` set publishes the Cauchy stress from
 the cached Asap calculator.
 That calculator has already divided the strain derivative by the cell volume,
 and `EMTPot` converts it back before publishing.
 A call that does not set the request leaves `has_stress` clear.
+`forcePerAtom` is opt-in.
+It writes each atom's own `Ec + Eas - E0`, the value
+`EMT::GetPotentialEnergies` returns while `subtractE0` is true, and the
+per-atom virial.
+A null energy or virial pointer skips that array.
+The energies sum to the total energy.
+The virial of an atom is the negation of its share of the strain derivative.
+`EMTPot` recovers that share by multiplying each component from
+`EMT::GetStresses` by 4.1887902048 times the cube of that element's `seq`,
+which undoes the atomic-volume division in `GetStresses`, and then negates
+the component.
+The order is the Voigt order of `stress.hpp`.
+The atoms sum to minus the cell volume times the Cauchy stress.
+A call without `ForceInput::compute_stress` still fills a virial pointer
+that is not null, and leaves `has_stress` clear.
+Python `evaluate_per_atom` passes a null virial pointer unless
+`compute_stress` is true, so `virials` is `None` there.
+The total energy, forces and stress stay those of `forceImpl`.
 
 #### Functional form
 
@@ -17480,6 +17535,14 @@ rgpot.EMTPot(rasmussen=False)
   `RgpotCalculator` tiles a narrower cell, and the kernel refuses it.
   `caps()["stress"]` is true.
   `evaluate` returns the stress only when `compute_stress` is true.
+  `evaluate_per_atom` adds `energies`, one value per atom.
+  Each value is that atom's own `Ec + Eas - E0`, and the values sum to
+  `energy`.
+  With `compute_stress` true it also adds `virials`, shape `(N, 6)`, whose
+  rows sum to minus the cell volume times the stress.
+  Each virial is that atom's share of the strain derivative, negated.
+  Without that flag `virials` is `None` and the stress is absent.
+  The energy, forces and stress match `evaluate`.
   The kernel keeps its neighbour list for one cell and one list of atomic
   numbers, reuses it while atoms only move, and builds a new one when either
   changes.
@@ -18156,7 +18219,7 @@ evaluate_per_atom(positions, atom_types, box, compute_stress=False)
 ```
 
 - Applies to :: rgpot.LJPot, rgpot.LJClusterPot, rgpot.MorsePot,
-  rgpot.EAMTablePot
+  rgpot.EAMTablePot, rgpot.EMTPot
 - Inputs :: as `evaluate`.
 - Units :: as `evaluate`; `energies` and `virials` eV.
 - Outputs :: the dict of `evaluate`, with `energies` a `(N,)` float64 array.
@@ -18166,7 +18229,11 @@ evaluate_per_atom(positions, atom_types, box, compute_stress=False)
   `-V` times the stress, with `V` the cell volume, for a kernel that returns
   a stress.
   `energies` sums to `energy`, up to rounding.
-  A pair term goes half to each atom.
+  For `LJPot`, `LJClusterPot`, `MorsePot` and `EAMTablePot`, a pair term goes
+  half to each atom.
+  `EAMTablePot` also gives each atom its embedding term.
+  `EMTPot` writes each atom's own `Ec + Eas - E0`.
+  Its virial is that atom's share of the strain derivative, negated.
   The kernel runs with the interpreter released.
 - Errors :: as `evaluate`.
 
@@ -18837,7 +18904,7 @@ rgpot.ase.RgpotCalculator(potential, *, numerical_stress=False, stress_step=1e-6
   | `EAMTablePot` | yes | yes |
   | `MEAMPot` | yes | no |
   | `D4Pot` | only with `periodic` true (default false) | no |
-  | `EMTPot` | yes | no |
+  | `EMTPot` | yes | yes |
   | `EDIPPot` | no | no |
   | `LenoskyPot` | yes | no |
   | `EAMAlPot` | no | no |
@@ -18851,9 +18918,10 @@ rgpot.ase.RgpotCalculator(potential, *, numerical_stress=False, stress_step=1e-6
   | `OpenMMPot` | yes in process, no through a native engine | no |
   | `LammpsPot` | only when a lammpc profile declares it | no |
 
-`stresses` is listed for `LJPot`, `MorsePot` and a default `EAMTablePot`.
-That kernel has `evaluate_per_atom` and advertises stress with the
-constructor flag left false.
+`stresses` is listed for `LJPot`, `MorsePot`, `EMTPot` and a default `EAMTablePot`.
+That `EAMTablePot` kernel has `evaluate_per_atom` and advertises stress with
+the constructor flag left false.
+`EMTPot` has no such flag and always advertises stress.
 `SumPot` reports stress only when at least one term is enabled and every enabled
 term reports it.
 `IPIPot` has no `caps()`.
@@ -21430,14 +21498,25 @@ void forcePerAtom(const ForceInput &in, ForceOut *out, const PerAtomOut &atoms) 
 ```
 
 - Applies to :: rgpot::BornPot, rgpot::BuckinghamPot, rgpot::EAMTablePot,
-  rgpot::LJClusterPot, rgpot::LJPot, rgpot::MorsePot, rgpot::SuttonChenPot,
-  rgpot::ZBLPot
+  rgpot::EMTPot, rgpot::LJClusterPot, rgpot::LJPot, rgpot::MorsePot,
+  rgpot::SuttonChenPot, rgpot::ZBLPot
 - Inputs :: `in` and `out` as for `forceImpl`; `atoms.energy` (nAtoms doubles or
   null) and `atoms.virial` (6 * nAtoms doubles or null).
 - Units :: per-atom energy and per-atom virial in eV.
 - Outputs :: fills `out` as `forceImpl` does, then writes the per-atom arrays.
-  Each pair term goes half to each atom, and an embedding term goes to its own
-  atom.
+  `rgpot::BornPot`, `rgpot::BuckinghamPot`, `rgpot::LJClusterPot`,
+  `rgpot::LJPot`, `rgpot::MorsePot` and `rgpot::ZBLPot` give half of each pair
+  term to each atom.
+  `rgpot::SuttonChenPot` and `rgpot::EAMTablePot` do the same for each pair
+  term, and an embedding term goes to its own atom.
+  `rgpot::EMTPot` writes each atom's own `Ec + Eas - E0`.
+  Its virial is that atom's share of the strain derivative, negated, in the
+  Voigt order of `stress.hpp`.
+  `EMTPot` copies the site energy from `EMT::GetPotentialEnergies`, which
+  forms `Ec + Eas - E0` while `subtractE0` is true.
+  It recovers the virial share by multiplying each component from
+  `EMT::GetStresses` by 4.1887902048 times the cube of that element's `seq`
+  and then negating the component.
   Per-atom energies sum to `out->energy`.
   The virial order per atom is xx, yy, zz, yz, xz, xy.
   A null array is skipped.
@@ -22310,6 +22389,13 @@ explicit EMTPot(const EMTConfig &config);
   `caps().stress` is true, and a request writes the Cauchy stress from the
   cached `EMT` calculator.
   A call without `ForceInput::compute_stress` leaves `has_stress` clear.
+  `forcePerAtom` writes each atom's `Ec + Eas - E0` and, when the virial
+  pointer is set, that atom's share of the strain derivative with the sign
+  in `PerAtom.hpp`.
+  The energies sum to the total energy and the virials sum to minus the
+  cell volume times the Cauchy stress.
+  A null pointer skips that array.
+  The energy, forces and stress match `forceImpl`.
 - Errors :: an element the provider does not cover, and a cell too thin for the
   kernel, throw `std::invalid_argument` with a message that starts `EMTPot:` and
   drop the cached kernel.
@@ -22320,12 +22406,18 @@ explicit EMTPot(const EMTConfig &config);
   runs, and keep a kernel cached by an earlier successful call.
   Zero atoms throw `std::invalid_argument`
   (`invalid parameter: nAtoms must be positive`) and keep that kernel too.
-  An energy, a force or a stress that is not finite, which two atoms at one
-  point cause, throws `std::domain_error` and keeps the cached kernel.
+  An energy, a force, a stress, a per-atom energy or a per-atom virial that
+  is not finite, which two atoms at one point cause, throws
+  `std::domain_error` and keeps the cached kernel.
   Any other exception from the kernel drops the cached kernel and propagates.
   A stress request follows the same rules as a force-only call.
-  A call that threw leaves `has_stress` clear and the stress tensor zero, and
-  writes no energy or forces.
+  `forcePerAtom` calls `guardForceCall` before the evaluation.
+  A call that `guardForceCall` rejects, including zero atoms and a null force
+  buffer, throws `std::invalid_argument` and leaves every output untouched.
+  A call that enters the evaluation clears `has_stress` and the stress tensor
+  when `ForceOut` is not null, and sets `variance` to 0, before the kernel runs.
+  A throw after that leaves those fields as cleared and writes no energy, no
+  forces and no per-atom array.
 
 Parameter source: Jacobsen, Stoltze and Norskov, Surf.
 Sci. 366, 394 (1996), doi:10.1016/0039-6028(96)00816-3.
@@ -41059,6 +41151,14 @@ coupled-well engine test runs on MSVC through the Windows thread API.
 The Lennard-Jones thread test timeout rises to 300 seconds.
 
 The C++ soversion of `librgpot` is 10. `ForceInput` carries `compute_stress`, so a program linked against soversion 9 does not load `librgpot.so.10`.
+
+EMTPot reports a per-atom energy and virial when a caller asks for them.
+The site energy of each atom is its own Ec + Eas - E0, from its cohesive
+and atomic-sphere terms. The virial is the negated per-atom share of the
+strain derivative, so the per-atom virials sum to minus the cell volume
+times the stress. The default energy, forces and stress are unchanged.
+An in-process ASE calculator then implements energies and stresses, and
+pair_style rgpot can fill pe/atom and stress/atom.
 
 Potential evaluations can now request Cauchy stress, in eV/Angstrom^3, through the C++, C, Rust and Python interfaces, and over RPC. Stress is opt-in, through `ForceInput::compute_stress` in C++, the separate `rgpot_potential_calculate_stress` and `rgpot_rpc_calculate_stress` entry points in C, and `compute_stress=True` in Python, and a request does not change the energy or forces. `EAMPot` answers for orthorhombic cells, `TBLitePot` for GFN1 (from the strain derivative of its energy), and `EMTPot` from the strain derivative of its Asap energy. `XTBPot` does not compute stress and refuses a request, because its molecule is not periodic. `pair_style rgpot` sets compute_stress only for the global virial, not in virial-fd mode, and only when the potential advertises it. A per-atom virial buffer is passed whenever a per-atom virial is requested, and that does not set compute_stress. On the domain path StageTally::stress is set for a global or per-atom virial when the potential advertises stress. The strain difference is not a domain step. When the potential does not advertise stress, mode domain errors at init and only mode auto falls back to the gather path. `rgpot-eval` requests it from a potential that advertises it.
 

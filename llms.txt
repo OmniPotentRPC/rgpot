@@ -22,7 +22,7 @@ The contributor guide in the repository root says how to build, test and contrib
 - [Python package (PyPI)](https://rgpot.rgoswami.me/howto/pip-python.html): The rgpot package on PyPI ships manylinux (x86_64 and aarch64) and macOS wheels with:
 - [ASE calculators](https://rgpot.rgoswami.me/howto/ase.html): rgpot.ase is an optional extra (pip install 'rgpot[ase]', ASE 3.23 or newer). import rgpot does not import ASE.
 - [Run LAMMPS with a Python potential](https://rgpot.rgoswami.me/howto/lammps-fix-external.html): rgpot.lammps.FixExternal connects any Python rgpot potential to LAMMPS' fix external pf/callback.
-- [LAMMPS](https://rgpot.rgoswami.me/howto/engine-lammps.html): pair_style rgpot is a LAMMPS plugin that evaluates an rgpot potential and returns the energy, the forces and the global virial, and for LJ, Morse, SuttonChen and EAMTable the per-atom energy and virial.
+- [LAMMPS](https://rgpot.rgoswami.me/howto/engine-lammps.html): pair_style rgpot is a LAMMPS plugin that evaluates an rgpot potential and returns the energy, the forces and the global virial, and for LJ, Morse, Born, Buckingham, SuttonChen, EAMTable and EMT the per-atom energy...
 - [GROMACS](https://rgpot.rgoswami.me/howto/engine-gromacs.html): GROMACS 2026's NNPot module loads a TorchScript model.
 - [GROMACS QM/MM drop-in](https://rgpot.rgoswami.me/howto/engine-gromacs-qmmm.html): librgpot_gromacs puts any rgpot potential behind the C API of the CP2K library.
 - [OpenMM](https://rgpot.rgoswami.me/howto/engine-openmm.html): OpenMM has no callback that can call an arbitrary C++ potential.
