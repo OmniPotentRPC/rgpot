@@ -72,6 +72,7 @@ class MpiPefSession;
 #include "rgpot/QMCPot/QMCPot.hpp"
 #include "rgpot/rpc/QmcpackConfigure.hpp"
 #endif
+#include "rgpot/Buckingham/BuckinghamPot.hpp"
 #include "rgpot/StillingerWeber/SWSi.hpp"
 #include "rgpot/ZBL/ZBLPot.hpp"
 #ifdef RGPOT_HAS_CBE
@@ -606,10 +607,11 @@ public:
  * ./potserv <port> <PotentialType>
  * @endcode
  *
- * PotentialType is one of LJ, LJCluster, Morse, ZBL, Eckart, MullerBrown,
- * ModifiedMullerBrown, LEPS-HH2, LEPS-HCl2, LEPS-FH2, DoubleWell,
- * CoupledProtonWell, Composite, D2 and D2Cpmd, plus the backends this build
- * compiled in. The printed usage line is the same list.
+ * PotentialType is one of LJ, LJCluster, Morse, ZBL, Buckingham,
+ * Eckart, MullerBrown, ModifiedMullerBrown, LEPS-HH2, LEPS-HCl2,
+ * LEPS-FH2, DoubleWell, CoupledProtonWell, Composite, D2 and D2Cpmd,
+ * plus the backends this build compiled in. The printed usage line is
+ * the same list.
  *
  * @param argc Argument count.
  * @param argv Argument vector.
@@ -623,8 +625,9 @@ int runServer(int argc, char *argv[]
   if (argc < 3) {
     std::cerr << "Usage: " << argv[0] << " <port> <PotentialType>" << std::endl;
     std::cerr
-        << "  Available PotentialTypes: LJ, LJCluster, Morse, SWSi, ZBL, Eckart, "
-           "MullerBrown, ModifiedMullerBrown, LEPS-HH2, LEPS-HCl2, "
+        << "  Available PotentialTypes: LJ, LJCluster, Morse, "
+           "SWSi, ZBL, Buckingham, Eckart, MullerBrown, "
+           "ModifiedMullerBrown, LEPS-HH2, LEPS-HCl2, "
            "LEPS-FH2, Composite, D2, D2Cpmd"
 #ifdef RGPOT_HAS_FORTRAN_POTS
               << ", CuH2, EAMAl"
@@ -714,6 +717,9 @@ int runServer(int argc, char *argv[]
   } else if (pot_type == "ZBL") {
     std::cout << "Loading ZBL potential..." << std::endl;
     potential_to_use = std::make_unique<rgpot::ZBLPot>();
+  } else if (pot_type == "Buckingham") {
+    std::cout << "Loading Buckingham potential..." << std::endl;
+    potential_to_use = std::make_unique<rgpot::BuckinghamPot>();
   } else if (pot_type == "Eckart") {
     potential_to_use = std::make_unique<rgpot::EckartPot>();
   } else if (pot_type == "MullerBrown") {

@@ -3,6 +3,7 @@
 
 #include "pot_spec.hpp"
 
+#include "rgpot/Buckingham/BuckinghamPot.hpp"
 #include "rgpot/EAM/EAMPot.hpp"
 #include "rgpot/EMT/EMTPot.hpp"
 #include "rgpot/LennardJones/LJPot.hpp"
@@ -63,6 +64,74 @@ std::vector<std::string> split_elements(const std::string &text) {
     }
   }
   flush();
+  return out;
+}
+
+int buckinghamZ(const std::string &token) {
+  if (token.empty()) {
+    throw std::invalid_argument("Buckingham: table is missing an atomic number");
+  }
+  const bool digits = std::all_of(token.begin(), token.end(), [](unsigned char ch) {
+    return std::isdigit(static_cast<unsigned char>(ch)) != 0;
+  });
+  if (digits) {
+    const int z = std::stoi(token);
+    if (z <= 0) {
+      throw std::invalid_argument("Buckingham: atomic numbers must be positive");
+    }
+    return z;
+  }
+  const int z = elements::atomicNumber(token);
+  if (z == 0) {
+    throw std::invalid_argument("Buckingham: unknown element " + token);
+  }
+  return z;
+}
+
+std::vector<BuckinghamConfig::Pair> buckinghamPairs(const std::string &table) {
+  std::vector<BuckinghamConfig::Pair> out;
+  std::size_t cursor = 0;
+  while (cursor < table.size()) {
+    const std::size_t comma = table.find(',', cursor);
+    const std::string item = table.substr(cursor, comma == std::string::npos ? std::string::npos
+                                                                             : comma - cursor);
+    cursor = comma == std::string::npos ? table.size() : comma + 1;
+    if (item.empty()) {
+      throw std::invalid_argument("Buckingham: table item is Z1-Z2:A:rho:C");
+    }
+    const std::size_t dash = item.find('-');
+    const std::size_t c1 = item.find(':');
+    const std::size_t c2 = c1 == std::string::npos ? std::string::npos : item.find(':', c1 + 1);
+    const std::size_t c3 = c2 == std::string::npos ? std::string::npos : item.find(':', c2 + 1);
+    if (dash == std::string::npos || c1 == std::string::npos || c2 == std::string::npos ||
+        c3 == std::string::npos || !(dash < c1) || item.find(':', c3 + 1) != std::string::npos) {
+      throw std::invalid_argument("Buckingham: table item is Z1-Z2:A:rho:C");
+    }
+    auto number = [&](std::size_t begin, std::size_t end) {
+      const std::string text = item.substr(begin, end - begin);
+      std::size_t used = 0;
+      double value = 0.0;
+      try {
+        value = std::stod(text, &used);
+      } catch (const std::exception &) {
+        used = 0;
+      }
+      if (used == 0 || used != text.size()) {
+        throw std::invalid_argument("Buckingham: table coefficient is not a number");
+      }
+      return value;
+    };
+    BuckinghamConfig::Pair pair;
+    pair.z1 = buckinghamZ(item.substr(0, dash));
+    pair.z2 = buckinghamZ(item.substr(dash + 1, c1 - dash - 1));
+    pair.A = number(c1 + 1, c2);
+    pair.rho = number(c2 + 1, c3);
+    pair.C = number(c3 + 1, item.size());
+    out.push_back(pair);
+  }
+  if (out.empty()) {
+    throw std::invalid_argument("Buckingham: table is empty");
+  }
   return out;
 }
 
@@ -273,6 +342,23 @@ Built make(const std::string &key, Reader &r, double fallback) {
     c.switch_width = r.real("switch_width", c.switch_width);
     return ownCut<MorsePot>(c);
   }
+  if (key == "buckingham") {
+    BuckinghamConfig c;
+    c.cutoff = r.real("cutoff", fallback > 0.0 ? fallback : c.cutoff);
+    c.A = r.real("a", c.A);
+    c.rho = r.real("rho", c.rho);
+    c.C = r.real("c", c.C);
+    const int shift = r.integer("shift", 0);
+    if (shift != 0 && shift != 1) {
+      throw std::invalid_argument("Buckingham: shift is 0 or 1");
+    }
+    c.shift = shift == 1;
+    const std::string table = r.text("table", "");
+    if (!table.empty()) {
+      c.pairs = buckinghamPairs(table);
+    }
+    return ownCut<BuckinghamPot>(c);
+  }
   if (key == "suttonchen") {
     const std::string preset = lower(r.text("preset", ""));
     SuttonChenConfig c;
@@ -372,7 +458,7 @@ Built make(const std::string &key, Reader &r, double fallback) {
 } // namespace
 
 std::string names() {
-  std::string out = "LJ Morse SuttonChen MEAM";
+  std::string out = "LJ Morse Buckingham SuttonChen MEAM";
 #ifdef RGPOT_POT_SPEC_HAS_CPMD
   out += " CPMD";
 #endif

@@ -81,7 +81,8 @@ enum class PotType {
   Engine,       //!< An engine library over the generic engine C ABI (EnginePot).
   ORCAC,          //!< ORCA through the split liborcac shim (ORCACPot).
   LepsCollinear,  //!< Collinear LEPS with one parameter set per bond.
-  QMC             //!< QMCPACK energy with an error bar through libqmcpackc.
+  QMC,            //!< QMCPACK energy with an error bar through libqmcpackc.
+  Buckingham      //!< Exp-6 pair. Uniform coefficients, or one set per species pair.
 };
 
 } // namespace rgpot
