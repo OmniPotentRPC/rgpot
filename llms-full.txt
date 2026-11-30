@@ -5740,7 +5740,8 @@ URL: https://rgpot.rgoswami.me/howto/potentials-pair.html
 
 This page covers the classical pair potentials of rgpot and the three host
 wrappers around the shifted Lennard-Jones form.
-`LJ`, `LJCluster`, `Morse`, `Born`, `ZBL`, `Buckingham` and `SuttonChen` are C++ kernels in
+`LJ`, `LJCluster`, `Morse`, `Born`, `ZBL`, `Buckingham`, `Mie` and `SuttonChen`
+are C++ kernels in
 `CppCore/rgpot/`.
 `Lammps`, `Gromacs` and `OpenMM` are the shifted Lennard-Jones potential seen
 through a molecular dynamics engine, in that engine's units where it has any.
@@ -6632,6 +6633,162 @@ The cell side in the program is 40.0 Angstrom.
   The Gaussian-process saddle search, doi:10.1021/acs.jctc.5c00866, and the
   eOn release, doi:10.5281/zenodo.18529495, are his and are already separate
   parts of the library.
+
+### `Mie` Mie pair potential
+
+#### What it is and how to reach it
+
+`Mie` is the Mie pair of LAMMPS `pair_style mie/cut`.
+The pair energy inside the cutoff is
+C epsilon ((sigma/r)^n - (sigma/r)^m),
+and C is (n/(n-m)) (n/m)^(m/(n-m)).
+Energies are eV and lengths are Angstrom.
+In C++ it is `rgpot::MiePot`, built from `rgpot::MieConfig`
+(header `CppCore/rgpot/Mie/MiePot.hpp`).
+`pair_coeff * * Mie` takes `epsilon`, `sigma`, `n`, `m`, `cutoff`, `shift`
+and `table`.
+The PLUMED action and `rgpot-eval Mie` take those options.
+An empty `pairs` list uses `epsilon`, `sigma`, `n` and `m` for every pair.
+A filled list gives one coefficient set to each unordered species pair,
+and the call reads atomic numbers.
+
+#### Functional form
+
+Pairs beyond the cutoff contribute nothing.
+This differs from LAMMPS mie/cut, which uses r < rc.
+With `shift` set, the energy subtracts the unshifted pair energy evaluated
+at the cutoff.
+The force is the derivative of the unshifted pair, so the shift leaves it
+unchanged.
+The call writes the Cauchy stress when `ForceInput::compute_stress` is true
+and the cell volume is positive.
+A return from that request carries the tensor.
+Pairs use the minimum image in each periodic direction.
+Below 2000000 atoms the kernel requests a stored list and falls back
+to streaming when the pair-index bound or memory does not fit.
+The stored list keeps a skin of one fifth of the cutoff.
+`forceImpl`, `operator()` and `forcePerAtom` share one publish path.
+A guard throw is `std::invalid_argument`.
+A null output, a null force pointer, a null cell or a missing species row
+leaves the caller energy, variance, forces, per-atom arrays, `has_stress`
+and the stress tensor as they were.
+`operator()` takes the cell by reference.
+A separation of 0 throws `std::domain_error`.
+A result that is not finite throws the same error, which happens when a
+power of sigma/r or the force overflows as `r` goes to 0.
+The same error is thrown when a per-atom virial or the stress overflows
+and the energy and the force stay finite.
+That throw publishes nothing.
+The caller energy, variance, forces, per-atom arrays, `has_stress` and the
+stress tensor stay as they were.
+
+#### Parameters
+
+| Field    | Role                                      | Unit            |
+|----------|-------------------------------------------|-----------------|
+| cutoff   | truncation distance                       | Angstrom        |
+| epsilon  | well depth                                | eV              |
+| sigma    | finite diameter                           | Angstrom        |
+| n        | repulsive exponent                        | dimensionless   |
+| m        | attractive exponent                       | dimensionless   |
+| shift    | subtract the pair energy at the cutoff    | 0 or 1          |
+| pairs    | one row for each unordered species pair   | see below       |
+
+Each row carries `z1`, `z2`, `epsilon`, `sigma`, `n` and `m`.
+`z1` and `z2` are atomic numbers, and their order does not matter.
+The host `table` writes a row as `Z1-Z2:epsilon:sigma:n:m`.
+Rows are separated by commas.
+An element symbol may stand in for the atomic number.
+The symbol is the one in `CppCore/rgpot/elements.hpp`, with that case.
+A passed `cutoff` is the truncation distance.
+Otherwise a positive host cutoff is used.
+A host cutoff of 0 keeps the default printed below.
+`shift` is 0 or 1.
+
+#### A uniform pair
+
+```cpp
+#include "rgpot/Mie/MiePot.hpp"
+
+#include <cmath>
+#include <cstdio>
+
+int main() {
+  const rgpot::MiePot defaults;
+  const rgpot::MieConfig d = defaults.config();
+  std::printf("cutoff %.1f\n", d.cutoff);
+  std::printf("epsilon %.1f\n", d.epsilon);
+  std::printf("sigma %.1f\n", d.sigma);
+  std::printf("n %.1f\n", d.n);
+  std::printf("m %.1f\n", d.m);
+  std::printf("shift %d\n", static_cast<int>(d.shift));
+
+  const double n = 12.0;
+  const double m = 6.0;
+  const double gap = n - m;
+  const double prefactor = (n / gap) * std::pow(n / m, m / gap);
+  std::printf("prefactor %.1f\n", prefactor);
+
+  rgpot::MieConfig c;
+  c.epsilon = 0.72;
+  c.sigma = 3.40;
+  c.n = n;
+  c.m = m;
+  c.cutoff = 10.0;
+  c.shift = true;
+  const rgpot::MiePot pot(c);
+  const double pos[6] = {0.0, 0.0, 0.0, 3.5, 0.0, 0.0};
+  const int z[2] = {18, 18};
+  const double box[9] = {30.0, 0.0, 0.0, 0.0, 30.0, 0.0, 0.0, 0.0, 30.0};
+  double forces[6] = {};
+  rgpot::ForceInput in{2, pos, z, box, true};
+  rgpot::ForceOut out{};
+  out.F = forces;
+  pot.forceImpl(in, &out);
+  std::printf("pair epsilon %.2f sigma %.2f n %.0f m %.0f\n",
+              c.epsilon, c.sigma, c.n, c.m);
+  std::printf("pair cutoff %.1f shift %d r %.1f box %.1f z %d\n", c.cutoff,
+              static_cast<int>(c.shift), pos[3], box[0], z[0]);
+  std::printf("energy %.12f\n", out.energy);
+  std::printf("force_x %.12f\n", forces[3]);
+  std::printf("stress_xx %.12e\n", out.stress[0]);
+  std::printf("has_stress %d\n", out.has_stress);
+  return 0;
+}
+```
+
+```
+cutoff 10.0
+epsilon 0.0
+sigma 1.0
+n 12.0
+m 6.0
+shift 0
+prefactor 4.0
+pair epsilon 0.72 sigma 3.40 n 12 m 6
+pair cutoff 10.0 shift 1 r 3.5 box 30.0 z 18
+energy -0.381924955768
+force_x 2.824288802660
+stress_xx -3.661115114559e-04
+has_stress 1
+```
+
+The printed prefactor is the 12-6 value of C, so that pair is the shifted
+Lennard-Jones form.
+The energy line is eV and the force line is eV/Angstrom.
+The stress line is eV/Angstrom^3.
+
+#### Literature
+
+- Gustav Mie, Annalen der Physik (1903),
+  doi:10.1002/andp.19033160802,
+  Zur kinetischen Theorie der einatomigen Körper.
+- Carlos Avendaño and coauthors, The Journal of Physical Chemistry B (2011),
+  doi:10.1021/jp204908d,
+  the coarse-grained Mie site used for this pair form.
+- Thompson and coauthors, Computer Physics Communications (2022),
+  doi:10.1016/j.cpc.2021.108171,
+  LAMMPS, whose `pair_style mie/cut` this kernel evaluates.
 
 ### `SuttonChen` Sutton-Chen many-body potential
 
@@ -16461,6 +16618,9 @@ See [Tersoff silicon-carbon (1989)](https://rgpot.rgoswami.me/reference/tersoff_
 - `BornPot` (`PotType::Born`, `CppCore/rgpot/Born/`) :: Born-Mayer-Huggins pair
   inside a cutoff, in eV and Angstrom.
   Coulomb is not included.
+- `MiePot` (`PotType::Mie`, `CppCore/rgpot/Mie/`) :: Mie pair inside a cutoff.
+  Uniform coefficients apply to every pair, or one row names each unordered
+  species pair.
 - `ZBLPot` (`PotType::ZBL`) :: Screened nuclear repulsion
   (Ziegler-Biersack-Littmark) with the LAMMPS switching function, on free
   boundaries.
@@ -20424,7 +20584,7 @@ Kernel authors accumulate with `pair`, `bond` or `cartesian`, then call
   `CoupledProtonWell`, `CBE`, `D2`, `D2Cpmd`, numbered in that order.
   `MEAM`, `ORCA`, `Engine` and `ORCAC` follow `D2Cpmd`, `LepsCollinear`
   follows `ORCAC`, `QMC` follows `LepsCollinear`, `Buckingham`
-  follows `QMC`, and `Born` follows `Buckingham`.
+  follows `QMC`, `Born` follows `Buckingham`, and `Mie` follows `Born`.
 - Errors :: none.
 
 Every enumerator is declared in every build; whether the potential behind it is
@@ -21180,6 +21340,29 @@ class.
   the configured value, so a `cutoff` of 0 gives an infinite energy. Give a
   positive `cutoff`.
 
+#### `rgpot::MieConfig`
+
+- Inputs :: `cutoff` (truncation distance, default 10.0), `epsilon` (uniform
+  well depth, default 0.0), `sigma` (uniform finite diameter, default 1.0),
+  `n` (uniform repulsive exponent, default 12.0), `m` (uniform attractive
+  exponent, default 6.0), `shift` (subtract the pair energy at `cutoff`,
+  default false), `pairs` (species rows; empty selects the uniform fields).
+  Each row of `pairs` carries `z1`, `z2`, `epsilon`, `sigma`, `n` and `m`.
+- Units :: `epsilon` in eV.
+  `cutoff` and `sigma` are in Angstrom.
+  `n` and `m` are dimensionless.
+  `z1` and `z2` are atomic numbers.
+- Outputs :: the parameters of `rgpot::MiePot`.
+- Errors :: the constructor throws `std::invalid_argument` when `cutoff`
+  is not positive or not finite, when `epsilon`, `sigma`, `n` or `m` is
+  not finite, when `sigma` is not positive, when `m` is not positive,
+  when `n` does not exceed `m`, and when the pair prefactor is not finite.
+  A positive infinite cutoff is rejected because it is not finite.
+  A non-finite energy at the cutoff throws only when `shift` is on.
+  An atomic number that is not positive throws, and so does one unordered
+  species pair listed twice.
+  Uniform coefficients are checked even when a species table is set.
+
 #### `rgpot::MorseConfig`
 
 - Inputs :: `De` (well depth, default 0.7102), `a` (range, default 1.6047), `re`
@@ -21451,7 +21634,7 @@ A sentence after the fields names a class whose behaviour differs in detail.
 - Applies to :: rgpot::BornPot, rgpot::BuckinghamPot, rgpot::D2CpmdPot,
   rgpot::D2Pot, rgpot::EAMPot,
   rgpot::EAMTablePot, rgpot::EMTPot, rgpot::ExprPot, rgpot::LJClusterPot,
-  rgpot::LJPot, rgpot::MEAMPot, rgpot::MorsePot, rgpot::SPCEPot,
+  rgpot::LJPot, rgpot::MEAMPot, rgpot::MiePot, rgpot::MorsePot, rgpot::SPCEPot,
   rgpot::StillingerWeberSi, rgpot::SuttonChenPot, rgpot::TIP4PPot,
   rgpot::TIP4PPtPot, rgpot::TersoffSiC, rgpot::ZBLPot, rgpot::lr::CoulombPot,
   rgpot::lr::DispersionPot, rgpot::lr::NlhPot
@@ -21488,8 +21671,10 @@ void setNeighbourMode(nlist::Mode mode) noexcept;
 - Outputs :: sets the mode used by later force calls.
 - Errors :: none.
 
-In `Auto`, `rgpot::MorsePot` stores from 20000 atoms up and `rgpot::ZBLPot`
-and `rgpot::BuckinghamPot` store below two million atoms.
+In `Auto`, `rgpot::MorsePot` stores from 20000 atoms up.
+`rgpot::ZBLPot`, `rgpot::BuckinghamPot`, `rgpot::BornPot` and `rgpot::MiePot`
+request a stored list below two million atoms and fall back to streaming
+when the pair-index bound or memory does not fit.
 
 #### `.forcePerAtom`
 
@@ -21498,15 +21683,15 @@ void forcePerAtom(const ForceInput &in, ForceOut *out, const PerAtomOut &atoms) 
 ```
 
 - Applies to :: rgpot::BornPot, rgpot::BuckinghamPot, rgpot::EAMTablePot,
-  rgpot::EMTPot, rgpot::LJClusterPot, rgpot::LJPot, rgpot::MorsePot,
-  rgpot::SuttonChenPot, rgpot::ZBLPot
+  rgpot::EMTPot, rgpot::LJClusterPot, rgpot::LJPot, rgpot::MiePot,
+  rgpot::MorsePot, rgpot::SuttonChenPot, rgpot::ZBLPot
 - Inputs :: `in` and `out` as for `forceImpl`; `atoms.energy` (nAtoms doubles or
   null) and `atoms.virial` (6 * nAtoms doubles or null).
 - Units :: per-atom energy and per-atom virial in eV.
 - Outputs :: fills `out` as `forceImpl` does, then writes the per-atom arrays.
   `rgpot::BornPot`, `rgpot::BuckinghamPot`, `rgpot::LJClusterPot`,
-  `rgpot::LJPot`, `rgpot::MorsePot` and `rgpot::ZBLPot` give half of each pair
-  term to each atom.
+  `rgpot::LJPot`, `rgpot::MiePot`, `rgpot::MorsePot` and `rgpot::ZBLPot` give
+  half of each pair term to each atom.
   `rgpot::SuttonChenPot` and `rgpot::EAMTablePot` do the same for each pair
   term, and an embedding term goes to its own atom.
   `rgpot::EMTPot` writes each atom's own `Ec + Eas - E0`.
@@ -21532,13 +21717,14 @@ void forcePerAtom(const ForceInput &in, ForceOut *out, const PerAtomOut &atoms) 
 ```
 
 - Applies to :: rgpot::BornPot, rgpot::BuckinghamPot, rgpot::EAMTablePot,
-  rgpot::LJPot, rgpot::MorsePot, rgpot::StillingerWeberSi, rgpot::SuttonChenPot,
-  rgpot::TersoffSiC
+  rgpot::LJPot, rgpot::MiePot, rgpot::MorsePot, rgpot::StillingerWeberSi,
+  rgpot::SuttonChenPot, rgpot::TersoffSiC
 - Inputs :: none.
 - Units :: `cutoff` in the length unit of the potential: Angstrom for
-  `rgpot::BornPot`, `rgpot::BuckinghamPot`, `rgpot::LJPot`, `rgpot::MorsePot`,
-  `rgpot::StillingerWeberSi` and `rgpot::TersoffSiC`, the unit of `a` for
-  `rgpot::SuttonChenPot` and the unit of the table for `rgpot::EAMTablePot`.
+  `rgpot::BornPot`, `rgpot::BuckinghamPot`, `rgpot::LJPot`, `rgpot::MiePot`,
+  `rgpot::MorsePot`, `rgpot::StillingerWeberSi` and `rgpot::TersoffSiC`,
+  the unit of `a` for `rgpot::SuttonChenPot` and the unit of the table
+  for `rgpot::EAMTablePot`.
 - Outputs :: a `rgpot::Locality` from `CppCore/rgpot/Locality.hpp`.
   `cutoff` is the range of each site energy, `pairwise` is true when every
   energy term is a function of one pair distance, and `densities` is the number
@@ -21564,6 +21750,7 @@ void forcePerAtom(const ForceInput &in, ForceOut *out, const PerAtomOut &atoms) 
 `rgpot::BuckinghamPot` returns its cutoff with `pairwise` set.
 `rgpot::LJPot` and `rgpot::MorsePot` return their cutoff with `pairwise` set,
 and 0 when the cutoff is 0 or less.
+`rgpot::MiePot` returns its cutoff with `pairwise` set.
 `rgpot::SuttonChenPot` and `rgpot::EAMTablePot` return their cutoff as a
 many-body range with `densities` 1.
 `rgpot::SuttonChenPot` returns 0 when its cutoff is 0 or less, since it then
@@ -22084,6 +22271,54 @@ explicit BornPot(const BornConfig &c);
 - Inputs :: none.
 - Units :: as in `rgpot::BornConfig`.
 - Outputs :: the `rgpot::BornConfig` the instance was built with.
+- Errors :: none.
+
+#### `rgpot::MiePot`
+
+```cpp
+MiePot();
+explicit MiePot(const MieConfig &c);
+```
+
+- Inputs :: a `rgpot::MieConfig`, or none for the defaults of that struct.
+- Units :: energy in eV, forces in eV/Angstrom, stress in eV/Angstrom^3.
+- Outputs :: the Mie pair inside the cutoff.
+  An empty `pairs` list uses one coefficient set for every pair.
+  A filled list selects the row of each unordered species pair.
+  With `shift` set, the energy subtracts the unshifted pair energy at the
+  cutoff, and the force is the derivative of the unshifted pair.
+  `caps().periodic` is true and `caps().stress` is true.
+  The call writes the stress when `ForceInput::compute_stress` is true and
+  the cell volume is positive.
+  A return from that request carries the tensor.
+  Below 2000000 atoms the kernel requests a stored list and falls
+  back to streaming when the pair-index bound or memory does not fit.
+  A stored list keeps a skin of one fifth of the cutoff.
+- Errors :: the errors of `rgpot::MieConfig`.
+  `forceImpl`, `operator()` and `forcePerAtom` share one publish path.
+  A guard throw is `std::invalid_argument`.
+  A null output, a null force pointer, a null cell or a missing species
+  row leaves the caller energy, variance, forces, per-atom arrays,
+  `has_stress` and the stress tensor as they were.
+  `operator()` takes the cell by reference.
+  Coincident atoms throw `std::domain_error`.
+  A result that is not finite throws the same error, which happens when
+  a power of sigma/r or the force overflows as `r` goes to 0.
+  The same error is thrown when a per-atom virial or the stress overflows
+  and the energy and the force stay finite.
+  That throw publishes nothing.
+  The caller energy, variance, forces, per-atom arrays, `has_stress` and
+  the stress tensor stay as they were.
+
+#### `rgpot::MiePot::config`
+
+```cpp
+[[nodiscard]] const MieConfig &config() const noexcept;
+```
+
+- Inputs :: none.
+- Units :: as in `rgpot::MieConfig`.
+- Outputs :: the `rgpot::MieConfig` the instance was built with.
 - Errors :: none.
 
 ### Embedded-atom and many-body metals
@@ -41014,6 +41249,7 @@ Options come as `key value` pairs separated by spaces.
 | `Morse`      | `de`, `a`, `re`, `cutoff`, `switch_width`                                | yes    |
 | `Buckingham` | `a`, `rho`, `c`, `cutoff`, `shift`, `table`                              | yes    |
 | `Born`       | `A`, `rho`, `sigma`, `C`, `D`, `cutoff`, `shift`, `table`                | yes    |
+| `Mie`        | `epsilon`, `sigma`, `n`, `m`, `cutoff`, `shift`, `table`                 | yes    |
 | `SuttonChen` | `preset` (`platinum` or `gold`), `epsilon`, `c`, `a`, `n`, `m`, `cutoff` | yes    |
 | `MEAM`       | `library`, `parameters`, `elements`, `periodic`, `stress`                | yes    |
 | `EAMTable`   | `file`, `format` (`funcfl`, `setfl` or `fs`), `skin`                     | yes    |
@@ -41063,22 +41299,28 @@ See `meam`.
 
 `cutoff` defaults to the host's cutoff: the `pair_style` cutoff in LAMMPS.
 PLUMED and `rgpot-eval` have none, so there the potential's own default is used
-(15 Angstrom for `LJ`, 9.5 for `Morse`, 10 for `Born`, 40 for `SuttonChen`, and the
-default of `BuckinghamConfig` for `Buckingham`).
+(15 Angstrom for `LJ`, 9.5 for `Morse`, 10 for `Born`, 10 for `Mie`,
+40 for `SuttonChen`, and the default of `BuckinghamConfig`
+for `Buckingham`).
 `Buckingham` reads `a`, `rho` and `c` as the uniform exponential prefactor,
 range and attraction.
 `shift` is `0` or `1`.
 `1` subtracts the pair energy at the cutoff from the energy and leaves the
 force unchanged.
-`table` is a comma-separated list of `Z1-Z2:A:rho:C` with no spaces.
+A Buckingham `table` is a comma-separated list of
+`Z1-Z2:A:rho:C` with no spaces.
 `Z1` and `Z2` are element symbols or positive integers.
-A non-empty `table` replaces `a`, `rho` and `c`.
+A non-empty Buckingham `table` replaces `a`, `rho` and `c`.
+`Mie` reads `n` and `m` as real numbers, and `shift` as 0 or 1.
+A Mie `table` lists rows as `Z1-Z2:epsilon:sigma:n:m`, separated
+by commas.
+A Mie row may use an element symbol in place of an atomic number.
 An unknown name stops with a message that lists the names this build accepts.
-An option the potential does not take, an option given twice, or a value that is
-not a number (or not an integer, for `n` and `m`, for MEAM `periodic`
-and `stress`, and for Buckingham `shift`) stops with a message that names the
-option.
-A Buckingham `shift` other than `0` or `1` is rejected.
+An option the potential does not take, an option given twice, or a value
+that is not a number (or not an integer, for SuttonChen `n` and `m`, for
+MEAM `periodic` and `stress`, and for Buckingham, Born and Mie `shift`) stops
+with a message that names the option.
+A Buckingham, Born or Mie `shift` other than `0` or `1` is rejected.
 MEAM names such an option before it opens the library file.
 `Born` takes `shift` as 0 or 1.
 Its `table` is a comma-separated list of `Z1-Z2:A:rho:sigma:C:D`.
@@ -41199,6 +41441,12 @@ The name MEAM builds it periodic and with stress on unless stress is 0.
 A shared librgpot built with with_rust_core exports 133 rgpot_*
 symbols, or 141 with rpc. The same link without this potential
 exports 132, or 140 with rpc.
+
+MiePot evaluates a Mie pair inside a cutoff, in eV and Angstrom.
+One coefficient set applies to every pair, or a table gives one set for each unordered species pair.
+A shifted evaluation subtracts the pair energy at the cutoff from the energy.
+The force follows the derivative of the unshifted pair.
+The name Mie selects this potential.
 
 A QMCPACK energy can now be used as an oracle with an error bar. `potserv <port> QMCPACK` takes the new `qmcpack` arm of `PotentialConfig` (`QmcpackParams`: an argument vector, a system template and a section template, the method, walker count, time step, blocks and steps per section, a target uncertainty with a block limit, equilibration blocks, energy unit, working directory and an orbital file template) and serves it through the split qmcpackc engine: `rgpot::QMCPot` opens `libqmcpackc` through the profile loader (`QMCConfig::engine_path`, `QMCPACKC_LIBRARY`, `RGPOT_QMCPACKC_ENGINE`) and keeps one engine session, which renders the templates, runs QMCPACK and reads the `scalar.dat`. rgpot carries no QMCPACK parser, estimator or launcher. The reply carries the weighted mean of `LocalEnergy` in `PotentialResult.energy`, one standard error from Flyvbjerg-Petersen blocking in the new `energyUncertainty`, the effective sample count in `energySamples`, and `forcesValid = false` with an empty `forces` list: forces are not returned. The energy of a geometry is cumulative: a request for the geometry of the request before it pools further sampling, and with `targetEnergyUncertainty` one request runs sections until the pooled error is at or below it or `maxBlocks` blocks are pooled. An empty `command` selects the arm of the engine that runs QMCPACK in process. `Capabilities.energyStochastic` marks such a server, whose operations list holds `energy` only. The caller owns the mapping from a geometry to its orbital file and names it with `ForceInput.orbitalKey`. A failed run is an error with the tail of what QMCPACK wrote. `QMCPot` is built with the RPC stack on every host except Windows; `rgpot::makePotential` builds it for the arm, `subprojects/qmcpackc.wrap` pins the engine and `-Dqmcpackc_main=enabled` builds it for `QMCPotEngineTest`. The ASE calculator `RgpotRpcCalculator` exposes `energy_stochastic`, `get_energy_uncertainty` and `get_energy_samples` and drops `forces` for such a server, and the Rust client gains `RpcClient::calculate_energy` returning `compat::EnergyEstimate`. The members follow those of the previous schema, so older peers interoperate: a message without them decodes as a deterministic energy with valid forces. The schema protocol minor is 5 and the pin is rgconf `5c8618d`.
 
