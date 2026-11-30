@@ -2526,7 +2526,7 @@ if get_option('with_tests')
                 '-DRGPOT_ASV_DATA="@0@"'.format(
                     meson.project_source_root() / 'benchmarks' / 'data',
                 ),
-            ],
+            ] + _mingw_string_args,
             install: false,
         )
     endif
@@ -2566,6 +2566,33 @@ if get_option('with_tests')
         else
             _export_dynamic = false
         endif
+        # The guard is a second unit, compiled without the force-included
+        # string header. It references starts_with and ends_with. This
+        # unit's header emits them. Dropping the header, or the
+        # instantiations, leaves the guard undefined.
+        _test_objects = []
+        if (
+            _rt[0] == 'Cxx20StringTest'
+            and host_system == 'windows'
+            and cppc.get_id() == 'gcc'
+        )
+            case_args += ['-O2']
+            _test_objects += custom_target(
+                'cxx20_string_guard',
+                input: files('tests/Cxx20StringGuard.cc'),
+                output: 'cxx20_string_guard.o',
+                command: [
+                    cppc.cmd_array()[-1],
+                    '-std=c++20',
+                    '-O0',
+                    '-fno-inline',
+                    '-c',
+                    '@INPUT@',
+                    '-o',
+                    '@OUTPUT@',
+                ],
+            )
+        endif
         if _rt[0] == 'ModelPotsTest'
             # This test links the model C API archive directly. On Windows its
             # declarations must not name DLL import thunks.
@@ -2580,6 +2607,7 @@ if get_option('with_tests')
         _test_exe = executable(
             _rt[2][0],
             sources: ['tests/' + _rt[2][1]],
+            objects: _test_objects,
             dependencies: test_deps,
             include_directories: _incdirs + ['.'],
             cpp_args: case_args,

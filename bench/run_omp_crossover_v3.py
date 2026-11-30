@@ -872,8 +872,12 @@ def benchmark(args: argparse.Namespace) -> None:
     samples_payload = split_samples(payload, seed=args.seed)
     samples_path = args.output_samples or default_samples_path(args.output_json)
     write_samples_gzip(samples_path, samples_payload)
-    args.output_json.write_text(json.dumps(payload, indent=2, sort_keys=True) + "\n", encoding="utf-8")
-    args.output_report.write_text(render_report(payload), encoding="utf-8")
+    args.output_json.write_text(
+        json.dumps(payload, indent=2, sort_keys=True) + "\n",
+        encoding="utf-8",
+        newline="\n",
+    )
+    args.output_report.write_text(render_report(payload), encoding="utf-8", newline="\n")
 
 
 def main() -> None:
@@ -922,16 +926,17 @@ def main() -> None:
         args.output_json.write_text(
             json.dumps(payload, indent=2, sort_keys=True) + "\n",
             encoding="utf-8",
+            newline="\n",
         )
         return
     if args.command == "render":
         payload = json.loads(args.input_json.read_text(encoding="utf-8"))
-        args.output_report.write_text(render_report(payload), encoding="utf-8")
+        args.output_report.write_text(render_report(payload), encoding="utf-8", newline="\n")
         return
     if args.command == "analyze":
         payload = json.loads(args.input_json.read_text(encoding="utf-8"))
         corrected_analysis(payload)
-        args.output_report.write_text(render_report(payload), encoding="utf-8")
+        args.output_report.write_text(render_report(payload), encoding="utf-8", newline="\n")
         return
     if args.command == "analyze-v3e":
         payload = json.loads(args.input_json.read_text(encoding="utf-8"))
@@ -939,6 +944,7 @@ def main() -> None:
         args.output_report.write_text(
             render_report(payload, explain_team_one_activation=True),
             encoding="utf-8",
+            newline="\n",
         )
         return
     if args.command == "provenance":
@@ -947,6 +953,7 @@ def main() -> None:
         args.output_json.write_text(
             json.dumps(payload, indent=2, sort_keys=True) + "\n",
             encoding="utf-8",
+            newline="\n",
         )
         return
     if args.rounds < 12:
