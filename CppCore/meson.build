@@ -552,6 +552,9 @@ if not get_option('with_rpc_client_only')
     subdir('rgpot/ZBL')  # 'zbl'
     rgpotentials += [zbl]
 
+    subdir('rgpot/Buckingham')  # 'buckingham'
+    rgpotentials += [buckingham]
+
     if has_ipi
         subdir('rgpot/IPIPot')  # 'ipi'
         rgpotentials += [ipi]
@@ -2622,6 +2625,9 @@ if get_option('with_tests')
         endif
         if _rt[0] == 'LinkcellLoaderTest' or _rt[0] == 'MinimageLoaderTest'
             _case_depends += _beside_copies
+        endif
+        if _rt[0] == 'PotservBuckinghamTest'
+            _case_depends += [server]
         endif
         if _case_depends.length() > 0
             test(
