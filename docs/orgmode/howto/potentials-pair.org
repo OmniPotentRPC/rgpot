@@ -7,7 +7,7 @@
 
 This page covers the classical pair potentials of rgpot and the three host
 wrappers around the shifted Lennard-Jones form.
-=LJ=, =LJCluster=, =Morse=, =ZBL=, =Buckingham= and =SuttonChen= are C++ kernels in
+=LJ=, =LJCluster=, =Morse=, =Born=, =ZBL=, =Buckingham= and =SuttonChen= are C++ kernels in
 =CppCore/rgpot/=.
 =Lammps=, =Gromacs= and =OpenMM= are the shifted Lennard-Jones potential seen
 through a molecular dynamics engine, in that engine's units where it has any.
@@ -463,6 +463,149 @@ negative.
 - Bassett and Webber, Surf.
   Sci. 70, 520-531 (1978), doi:10.1016/0039-6028(78)90429-6, the paper that both
   of the above cite for the Pt parameters; it was not consulted.
+
+** =Born= Born-Mayer-Huggins pair
+
+*** What it is and how to reach it
+
+=Born= is the Born-Mayer-Huggins pair, the form LAMMPS calls =pair_style born=.
+Use it for a short-range ionic repulsion, an attraction in r to the minus 6
+and a term in r to the minus 8, inside a cutoff.
+Coulomb is not part of this pair.
+In C++ it is =rgpot::BornPot=, built from =rgpot::BornConfig= (header
+=CppCore/rgpot/Born/BornPot.hpp=).
+Python has no Born class.
+=pair_coeff * * Born=, the PLUMED action and =rgpot-eval Born= take =A=, =rho=,
+=sigma=, =C=, =D=, =cutoff=, =shift= and =table=.
+The constructors and their errors are in the
+[[file:../reference/cpp_potentials.org][C++ potentials]] reference, the option
+names in [[file:../reference/potential_names.org][Potential names]].
+
+*** Functional form
+
+From =CppCore/rgpot/Born/BornPot.cc=, for every pair with distance =r= up to
+the cutoff:
+
+- the unshifted pair energy is
+  =A exp((sigma - r) / rho) - C / r^6 + D / r^8=;
+- with =shift= set, the pair energy subtracts that expression at the cutoff,
+  and the force is still the derivative of the unshifted pair;
+- the force on atom =i= is =fscale * (r_i - r_j)=, with
+  =fscale = (A / rho) exp((sigma - r) / rho) / r - 6 C / r^8 + 8 D / r^10=;
+- a zero =C= or a zero =D= omits that term;
+- a pair beyond the cutoff contributes nothing.
+
+A used =rho= must be positive, and its reciprocal must be finite.
+=A=, =sigma=, =C= and =D= may be any finite value, so a positive =D= is a
+repulsion and a negative =D= is an attraction.
+The constructor rejects a cutoff at which the pair energy or the pair force
+is not finite, whether or not =shift= is set.
+A non-finite energy, force or stress throws.
+The minimum image is taken in every direction.
+With fewer than two million atoms the neighbour list is stored, and its skin
+is one fifth of the cutoff.
+An empty =pairs= list uses the five uniform coefficients and does not read
+atomic numbers.
+A non-empty list replaces those five fields: each entry is one unordered
+species pair, and a second entry for the same pair is an error.
+A call writes the stress only when =ForceInput::compute_stress= is set and the
+cell volume is positive.
+The stress is eV/Angstrom^3.
+
+*** Parameters
+
+| Parameter | Role                                      | Unit            |
+|-----------+-------------------------------------------+-----------------|
+| =A=       | exponential prefactor                     | eV              |
+| =rho=     | exponential softness                      | Angstrom        |
+| =sigma=   | length inside the exponential             | Angstrom        |
+| =C=       | coefficient of =r= to the minus 6         | eV Angstrom^6   |
+| =D=       | coefficient of =r= to the minus 8         | eV Angstrom^8   |
+| =cutoff=  | truncation distance                       | Angstrom        |
+| =shift=   | subtract the pair energy at the cutoff    | none            |
+| =table=   | =Z1-Z2:A:rho:sigma:C:D= rows, comma separated | none        |
+
+The uniform defaults are the example coefficients on the LAMMPS =pair_style born=
+page, with a cutoff of 10 Angstrom and no shift.
+The program below prints them.
+=table= accepts an element symbol or an atomic number on each side of the dash.
+A symbol must match the case of =rgpot::elements::symbols=.
+An empty table leaves the uniform coefficients in force.
+
+*** Example
+
+The program builds the default potential and evaluates one pair at 2.5 Angstrom
+in a cube of side 30 Angstrom.
+It then repeats the call with the energy shift on.
+
+#+attr_rgpot: run link=rgpot
+#+begin_src cpp
+#include <cstdio>
+
+#include "rgpot/Born/BornPot.hpp"
+
+int main() {
+  rgpot::BornPot pot;
+  const rgpot::BornConfig &cfg = pot.config();
+  std::printf("A %.2f eV, rho %.3f A, sigma %.3f A\n", cfg.A, cfg.rho, cfg.sigma);
+  std::printf("C %.2f, D %.2f, cutoff %.1f A, shift %d\n", cfg.C, cfg.D,
+              cfg.cutoff, cfg.shift ? 1 : 0);
+
+  const int z[2] = {11, 17};
+  const double pos[6] = {0.0, 0.0, 0.0, 2.5, 0.0, 0.0};
+  const double box[9] = {30.0, 0.0, 0.0, 0.0, 30.0, 0.0, 0.0, 0.0, 30.0};
+  double forces[6] = {};
+  rgpot::ForceInput in{2, pos, z, box, true};
+  rgpot::ForceOut out{};
+  out.F = forces;
+  pot.forceImpl(in, &out);
+  std::printf("energy %.10f eV\n", out.energy);
+  std::printf("force on atom 1 %.10f eV/A\n", forces[3]);
+  std::printf("stress_xx %.10e eV/A^3, has_stress %d\n", out.stress[0], out.has_stress);
+
+  rgpot::BornConfig shifted = cfg;
+  shifted.shift = true;
+  const rgpot::BornPot moved(shifted);
+  double shifted_f[6] = {};
+  rgpot::ForceOut shifted_out{};
+  shifted_out.F = shifted_f;
+  moved.forceImpl(in, &shifted_out);
+  std::printf("shifted energy %.10f eV\n", shifted_out.energy);
+  std::printf("shifted force on atom 1 %.10f eV/A\n", shifted_f[3]);
+  return 0;
+}
+#+end_src
+
+#+attr_rgpot: output printed by the block above
+#+begin_example
+A 6.08 eV, rho 0.317 A, sigma 2.340 A
+C 24.18, D 11.51, cutoff 10.0 A, shift 0
+energy 3.5787998295 eV
+force on atom 1 11.3646660117 eV/A
+stress_xx -1.0522838900e-03 eV/A^3, has_stress 1
+shifted energy 3.5788238943 eV
+shifted force on atom 1 11.3646660117 eV/A
+#+end_example
+
+*** Literature
+
+- Goswami, Masterov, Kamath, Peña-Torres and Jónsson, J. Chem.
+  Theory Comput. 21, 7935-7943 (2025), doi:10.1021/acs.jctc.5c00866:
+  Gaussian-process accelerated saddle searches.
+  The surfaces there are Hartree-Fock energies, not this pair.
+- Goswami and Jónsson, ChemPhysChem 27, e202500730 (2026),
+  doi:10.1002/cphc.202500730: adaptive pruning for the same searches.
+  It does not define this pair.
+- Fumi and Tosi, J. Phys.
+  Chem.
+  Solids 25, 31-43 (1964), doi:10.1016/0022-3697(64)90159-3, and Tosi and Fumi,
+  the same journal, 25, 45-52 (1964), doi:10.1016/0022-3697(64)90160-x:
+  ionic sizes and Born repulsive parameters for NaCl-type alkali halides.
+- Born and Mayer, Z. Phys.
+  75, 1-18 (1932), doi:10.1007/bf01340511: the lattice theory of ionic crystals.
+- The kernel follows the LAMMPS =pair_style born= energy, including the sign of
+  the =r= to the minus 8 term and the optional energy shift.
+  The Coulomb styles of that page are not this potential.
 
 ** =ZBL= Screened nuclear repulsion
 

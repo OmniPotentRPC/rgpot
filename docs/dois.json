@@ -97,6 +97,13 @@
     "year": 1979,
     "container": "Theoretica Chimica Acta"
   },
+  "10.1007/bf01340511": {
+    "registry": "crossref",
+    "title": "Zur Gittertheorie der Ionenkristalle",
+    "first_author": "Born",
+    "year": 1932,
+    "container": "Zeitschrift für Physik"
+  },
   "10.1007/s00214-005-0655-y": {
     "registry": "crossref",
     "title": "Pseudopotentials for H to Kr optimized for gradient-corrected exchange-correlation functionals",
@@ -124,6 +131,20 @@
     "first_author": "Carney",
     "year": 1976,
     "container": "Journal of Molecular Spectroscopy"
+  },
+  "10.1016/0022-3697(64)90159-3": {
+    "registry": "crossref",
+    "title": "Ionic sizes and born repulsive parameters in the NaCl-type alkali halides—I",
+    "first_author": "Fumi",
+    "year": 1964,
+    "container": "Journal of Physics and Chemistry of Solids"
+  },
+  "10.1016/0022-3697(64)90160-x": {
+    "registry": "crossref",
+    "title": "Ionic sizes and born repulsive parameters in the NaCl-type alkali halides—II",
+    "first_author": "Tosi",
+    "year": 1964,
+    "container": "Journal of Physics and Chemistry of Solids"
   },
   "10.1016/0039-6028(78)90429-6": {
     "registry": "crossref",
