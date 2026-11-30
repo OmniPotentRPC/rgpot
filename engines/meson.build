@@ -297,6 +297,16 @@ test(
     timeout: 60,
 )
 test(
+    'mie_pot_spec',
+    executable(
+        'test_mie_spec',
+        files('test_mie_spec.cpp'),
+        dependencies: [pot_spec_dep, engines_rgpot_cxx],
+        cpp_args: rgpot_consumer_args,
+    ),
+    timeout: 60,
+)
+test(
     'meam_pot_spec',
     executable(
         'test_meam_pot_spec',

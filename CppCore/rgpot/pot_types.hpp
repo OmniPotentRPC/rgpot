@@ -83,7 +83,8 @@ enum class PotType {
   LepsCollinear,  //!< Collinear LEPS with one parameter set per bond.
   QMC,            //!< QMCPACK energy with an error bar through libqmcpackc.
   Buckingham,     //!< Exp-6 pair. Uniform coefficients, or one set per species pair.
-  Born            //!< Born-Mayer-Huggins pair. Uniform coefficients, or one set per species pair.
+  Born,           //!< Born-Mayer-Huggins pair. Uniform coefficients, or one set per species pair.
+  Mie             //!< Mie pair. Uniform coefficients, or one set per species pair.
 };
 
 } // namespace rgpot
