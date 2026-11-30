@@ -424,6 +424,29 @@ class.
   the configured value, so a =cutoff= of 0 gives an infinite energy. Give a
   positive =cutoff=.
 
+*** =rgpot::MieConfig=
+
+- Inputs :: =cutoff= (truncation distance, default 10.0), =epsilon= (uniform
+  well depth, default 0.0), =sigma= (uniform finite diameter, default 1.0),
+  =n= (uniform repulsive exponent, default 12.0), =m= (uniform attractive
+  exponent, default 6.0), =shift= (subtract the pair energy at =cutoff=,
+  default false), =pairs= (species rows; empty selects the uniform fields).
+  Each row of =pairs= carries =z1=, =z2=, =epsilon=, =sigma=, =n= and =m=.
+- Units :: =epsilon= in eV.
+  =cutoff= and =sigma= are in Angstrom.
+  =n= and =m= are dimensionless.
+  =z1= and =z2= are atomic numbers.
+- Outputs :: the parameters of =rgpot::MiePot=.
+- Errors :: the constructor throws =std::invalid_argument= when =cutoff=
+  is not positive or not finite, when =epsilon=, =sigma=, =n= or =m= is
+  not finite, when =sigma= is not positive, when =m= is not positive,
+  when =n= does not exceed =m=, and when the pair prefactor is not finite.
+  A positive infinite cutoff is rejected because it is not finite.
+  A non-finite energy at the cutoff throws only when =shift= is on.
+  An atomic number that is not positive throws, and so does one unordered
+  species pair listed twice.
+  Uniform coefficients are checked even when a species table is set.
+
 *** =rgpot::MorseConfig=
 
 - Inputs :: =De= (well depth, default 0.7102), =a= (range, default 1.6047), =re=
@@ -696,7 +719,7 @@ A sentence after the fields names a class whose behaviour differs in detail.
 - Applies to :: rgpot::BornPot, rgpot::BuckinghamPot, rgpot::D2CpmdPot,
   rgpot::D2Pot, rgpot::EAMPot,
   rgpot::EAMTablePot, rgpot::EMTPot, rgpot::ExprPot, rgpot::LJClusterPot,
-  rgpot::LJPot, rgpot::MEAMPot, rgpot::MorsePot, rgpot::SPCEPot,
+  rgpot::LJPot, rgpot::MEAMPot, rgpot::MiePot, rgpot::MorsePot, rgpot::SPCEPot,
   rgpot::StillingerWeberSi, rgpot::SuttonChenPot, rgpot::TIP4PPot,
   rgpot::TIP4PPtPot, rgpot::TersoffSiC, rgpot::ZBLPot, rgpot::lr::CoulombPot,
   rgpot::lr::DispersionPot, rgpot::lr::NlhPot
@@ -734,8 +757,10 @@ void setNeighbourMode(nlist::Mode mode) noexcept;
 - Outputs :: sets the mode used by later force calls.
 - Errors :: none.
 
-In =Auto=, =rgpot::MorsePot= stores from 20000 atoms up and =rgpot::ZBLPot=
-and =rgpot::BuckinghamPot= store below two million atoms.
+In =Auto=, =rgpot::MorsePot= stores from 20000 atoms up.
+=rgpot::ZBLPot=, =rgpot::BuckinghamPot=, =rgpot::BornPot= and =rgpot::MiePot=
+request a stored list below two million atoms and fall back to streaming
+when the pair-index bound or memory does not fit.
 
 *** =.forcePerAtom=
 
@@ -745,15 +770,15 @@ void forcePerAtom(const ForceInput &in, ForceOut *out, const PerAtomOut &atoms) 
 #+end_src
 
 - Applies to :: rgpot::BornPot, rgpot::BuckinghamPot, rgpot::EAMTablePot,
-  rgpot::EMTPot, rgpot::LJClusterPot, rgpot::LJPot, rgpot::MorsePot,
-  rgpot::SuttonChenPot, rgpot::ZBLPot
+  rgpot::EMTPot, rgpot::LJClusterPot, rgpot::LJPot, rgpot::MiePot,
+  rgpot::MorsePot, rgpot::SuttonChenPot, rgpot::ZBLPot
 - Inputs :: =in= and =out= as for =forceImpl=; =atoms.energy= (nAtoms doubles or
   null) and =atoms.virial= (6 * nAtoms doubles or null).
 - Units :: per-atom energy and per-atom virial in eV.
 - Outputs :: fills =out= as =forceImpl= does, then writes the per-atom arrays.
   =rgpot::BornPot=, =rgpot::BuckinghamPot=, =rgpot::LJClusterPot=,
-  =rgpot::LJPot=, =rgpot::MorsePot= and =rgpot::ZBLPot= give half of each pair
-  term to each atom.
+  =rgpot::LJPot=, =rgpot::MiePot=, =rgpot::MorsePot= and =rgpot::ZBLPot= give
+  half of each pair term to each atom.
   =rgpot::SuttonChenPot= and =rgpot::EAMTablePot= do the same for each pair
   term, and an embedding term goes to its own atom.
   =rgpot::EMTPot= writes each atom's own =Ec + Eas - E0=.
@@ -780,13 +805,14 @@ void forcePerAtom(const ForceInput &in, ForceOut *out, const PerAtomOut &atoms) 
 #+end_src
 
 - Applies to :: rgpot::BornPot, rgpot::BuckinghamPot, rgpot::EAMTablePot,
-  rgpot::LJPot, rgpot::MorsePot, rgpot::StillingerWeberSi, rgpot::SuttonChenPot,
-  rgpot::TersoffSiC
+  rgpot::LJPot, rgpot::MiePot, rgpot::MorsePot, rgpot::StillingerWeberSi,
+  rgpot::SuttonChenPot, rgpot::TersoffSiC
 - Inputs :: none.
 - Units :: =cutoff= in the length unit of the potential: Angstrom for
-  =rgpot::BornPot=, =rgpot::BuckinghamPot=, =rgpot::LJPot=, =rgpot::MorsePot=,
-  =rgpot::StillingerWeberSi= and =rgpot::TersoffSiC=, the unit of =a= for
-  =rgpot::SuttonChenPot= and the unit of the table for =rgpot::EAMTablePot=.
+  =rgpot::BornPot=, =rgpot::BuckinghamPot=, =rgpot::LJPot=, =rgpot::MiePot=,
+  =rgpot::MorsePot=, =rgpot::StillingerWeberSi= and =rgpot::TersoffSiC=,
+  the unit of =a= for =rgpot::SuttonChenPot= and the unit of the table
+  for =rgpot::EAMTablePot=.
 - Outputs :: a =rgpot::Locality= from =CppCore/rgpot/Locality.hpp=.
   =cutoff= is the range of each site energy, =pairwise= is true when every
   energy term is a function of one pair distance, and =densities= is the number
@@ -812,6 +838,7 @@ void forcePerAtom(const ForceInput &in, ForceOut *out, const PerAtomOut &atoms) 
 =rgpot::BuckinghamPot= returns its cutoff with =pairwise= set.
 =rgpot::LJPot= and =rgpot::MorsePot= return their cutoff with =pairwise= set,
 and 0 when the cutoff is 0 or less.
+=rgpot::MiePot= returns its cutoff with =pairwise= set.
 =rgpot::SuttonChenPot= and =rgpot::EAMTablePot= return their cutoff as a
 many-body range with =densities= 1.
 =rgpot::SuttonChenPot= returns 0 when its cutoff is 0 or less, since it then
@@ -1357,6 +1384,56 @@ explicit BornPot(const BornConfig &c);
 - Inputs :: none.
 - Units :: as in =rgpot::BornConfig=.
 - Outputs :: the =rgpot::BornConfig= the instance was built with.
+- Errors :: none.
+
+*** =rgpot::MiePot=
+
+#+attr_rgpot: signature
+#+begin_src cpp
+MiePot();
+explicit MiePot(const MieConfig &c);
+#+end_src
+
+- Inputs :: a =rgpot::MieConfig=, or none for the defaults of that struct.
+- Units :: energy in eV, forces in eV/Angstrom, stress in eV/Angstrom^3.
+- Outputs :: the Mie pair inside the cutoff.
+  An empty =pairs= list uses one coefficient set for every pair.
+  A filled list selects the row of each unordered species pair.
+  With =shift= set, the energy subtracts the unshifted pair energy at the
+  cutoff, and the force is the derivative of the unshifted pair.
+  =caps().periodic= is true and =caps().stress= is true.
+  The call writes the stress when =ForceInput::compute_stress= is true and
+  the cell volume is positive.
+  A return from that request carries the tensor.
+  Below 2000000 atoms the kernel requests a stored list and falls
+  back to streaming when the pair-index bound or memory does not fit.
+  A stored list keeps a skin of one fifth of the cutoff.
+- Errors :: the errors of =rgpot::MieConfig=.
+  =forceImpl=, =operator()= and =forcePerAtom= share one publish path.
+  A guard throw is =std::invalid_argument=.
+  A null output, a null force pointer, a null cell or a missing species
+  row leaves the caller energy, variance, forces, per-atom arrays,
+  =has_stress= and the stress tensor as they were.
+  =operator()= takes the cell by reference.
+  Coincident atoms throw =std::domain_error=.
+  A result that is not finite throws the same error, which happens when
+  a power of sigma/r or the force overflows as =r= goes to 0.
+  The same error is thrown when a per-atom virial or the stress overflows
+  and the energy and the force stay finite.
+  That throw publishes nothing.
+  The caller energy, variance, forces, per-atom arrays, =has_stress= and
+  the stress tensor stay as they were.
+
+*** =rgpot::MiePot::config=
+
+#+attr_rgpot: signature
+#+begin_src cpp
+[[nodiscard]] const MieConfig &config() const noexcept;
+#+end_src
+
+- Inputs :: none.
+- Units :: as in =rgpot::MieConfig=.
+- Outputs :: the =rgpot::MieConfig= the instance was built with.
 - Errors :: none.
 
 ** Embedded-atom and many-body metals
