@@ -1,4 +1,11 @@
 {
+  "10.1002/andp.19033160802": {
+    "registry": "crossref",
+    "title": "Zur kinetischen Theorie der einatomigen Körper",
+    "first_author": "Mie",
+    "year": 1903,
+    "container": "Annalen der Physik"
+  },
   "10.1002/andp.19213690304": {
     "registry": "crossref",
     "title": "Die Berechnung optischer und elektrostatischer Gitterpotentiale",
@@ -271,6 +278,13 @@
     "first_author": "Kabylda",
     "year": 2025,
     "container": "Journal of the American Chemical Society"
+  },
+  "10.1021/jp204908d": {
+    "registry": "crossref",
+    "title": "SAFT-γ Force Field for the Simulation of Molecular Fluids. 1. A Single-Site Coarse Grained Model of Carbon Dioxide",
+    "first_author": "Avendaño",
+    "year": 2011,
+    "container": "The Journal of Physical Chemistry B"
   },
   "10.1021/jp970984n": {
     "registry": "crossref",

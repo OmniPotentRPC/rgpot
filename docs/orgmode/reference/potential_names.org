@@ -19,6 +19,7 @@ Options come as =key value= pairs separated by spaces.
 | =Morse=      | =de=, =a=, =re=, =cutoff=, =switch_width=                                | yes    |
 | =Buckingham= | =a=, =rho=, =c=, =cutoff=, =shift=, =table=                              | yes    |
 | =Born=       | =A=, =rho=, =sigma=, =C=, =D=, =cutoff=, =shift=, =table=                | yes    |
+| =Mie=        | =epsilon=, =sigma=, =n=, =m=, =cutoff=, =shift=, =table=                 | yes    |
 | =SuttonChen= | =preset= (=platinum= or =gold=), =epsilon=, =c=, =a=, =n=, =m=, =cutoff= | yes    |
 | =MEAM=       | =library=, =parameters=, =elements=, =periodic=, =stress=                | yes    |
 | =EAMTable=   | =file=, =format= (=funcfl=, =setfl= or =fs=), =skin=                     | yes    |
@@ -68,22 +69,28 @@ See :doc:`meam`.
 
 =cutoff= defaults to the host's cutoff: the =pair_style= cutoff in LAMMPS.
 PLUMED and =rgpot-eval= have none, so there the potential's own default is used
-(15 Angstrom for =LJ=, 9.5 for =Morse=, 10 for =Born=, 40 for =SuttonChen=, and the
-default of =BuckinghamConfig= for =Buckingham=).
+(15 Angstrom for =LJ=, 9.5 for =Morse=, 10 for =Born=, 10 for =Mie=,
+40 for =SuttonChen=, and the default of =BuckinghamConfig=
+for =Buckingham=).
 =Buckingham= reads =a=, =rho= and =c= as the uniform exponential prefactor,
 range and attraction.
 =shift= is =0= or =1=.
 =1= subtracts the pair energy at the cutoff from the energy and leaves the
 force unchanged.
-=table= is a comma-separated list of =Z1-Z2:A:rho:C= with no spaces.
+A Buckingham =table= is a comma-separated list of
+=Z1-Z2:A:rho:C= with no spaces.
 =Z1= and =Z2= are element symbols or positive integers.
-A non-empty =table= replaces =a=, =rho= and =c=.
+A non-empty Buckingham =table= replaces =a=, =rho= and =c=.
+=Mie= reads =n= and =m= as real numbers, and =shift= as 0 or 1.
+A Mie =table= lists rows as =Z1-Z2:epsilon:sigma:n:m=, separated
+by commas.
+A Mie row may use an element symbol in place of an atomic number.
 An unknown name stops with a message that lists the names this build accepts.
-An option the potential does not take, an option given twice, or a value that is
-not a number (or not an integer, for =n= and =m=, for MEAM =periodic=
-and =stress=, and for Buckingham =shift=) stops with a message that names the
-option.
-A Buckingham =shift= other than =0= or =1= is rejected.
+An option the potential does not take, an option given twice, or a value
+that is not a number (or not an integer, for SuttonChen =n= and =m=, for
+MEAM =periodic= and =stress=, and for Buckingham, Born and Mie =shift=) stops
+with a message that names the option.
+A Buckingham, Born or Mie =shift= other than =0= or =1= is rejected.
 MEAM names such an option before it opens the library file.
 =Born= takes =shift= as 0 or 1.
 Its =table= is a comma-separated list of =Z1-Z2:A:rho:sigma:C:D=.
