@@ -27,6 +27,9 @@
 
 // No dllimport: a static librgpot has no import library to resolve it,
 // and a shared one still links the call through its import library.
+// MinGW defines _WIN32, so the Windows branch is the one that matches
+// there. The other-hosts attribute is only for a build that does not
+// define _WIN32.
 #if defined(_WIN32) && defined(RGPOT_NLIST_BUILDING)
 #define RGPOT_NLIST_API __declspec(dllexport)
 #elif !defined(_WIN32)
