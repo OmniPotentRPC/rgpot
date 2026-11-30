@@ -82,7 +82,8 @@ enum class PotType {
   ORCAC,          //!< ORCA through the split liborcac shim (ORCACPot).
   LepsCollinear,  //!< Collinear LEPS with one parameter set per bond.
   QMC,            //!< QMCPACK energy with an error bar through libqmcpackc.
-  Buckingham      //!< Exp-6 pair. Uniform coefficients, or one set per species pair.
+  Buckingham,     //!< Exp-6 pair. Uniform coefficients, or one set per species pair.
+  Born            //!< Born-Mayer-Huggins pair. Uniform coefficients, or one set per species pair.
 };
 
 } // namespace rgpot
