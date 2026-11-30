@@ -9,6 +9,7 @@
 #include "rgpot/EMT/EMTPot.hpp"
 #include "rgpot/LennardJones/LJPot.hpp"
 #include "rgpot/MEAM/MEAMPot.hpp"
+#include "rgpot/Mie/MiePot.hpp"
 #include "rgpot/Morse/MorsePot.hpp"
 #include "rgpot/StillingerWeber/SWSi.hpp"
 #include "rgpot/SuttonChen/SuttonChenScales.hpp"
@@ -220,6 +221,94 @@ std::vector<rgpot::BornConfig::Pair> bornPairs(const std::string &table) {
   }
   return out;
 }
+
+
+int mieZ(const std::string &token) {
+  if (token.empty()) {
+    throw std::invalid_argument("Mie: table is missing an atomic number");
+  }
+  const bool digits = std::all_of(token.begin(), token.end(), [](unsigned char ch) {
+    return std::isdigit(static_cast<unsigned char>(ch)) != 0;
+  });
+  if (digits) {
+    int z = 0;
+    try {
+      z = std::stoi(token);
+    } catch (const std::out_of_range &) {
+      throw std::invalid_argument("Mie: atomic number is out of range: " + token);
+    }
+    if (z <= 0) {
+      throw std::invalid_argument("Mie: atomic numbers must be positive");
+    }
+    return z;
+  }
+  const int z = rgpot::elements::atomicNumber(token);
+  if (z == 0) {
+    throw std::invalid_argument("Mie: unknown element " + token);
+  }
+  return z;
+}
+
+std::vector<MieConfig::Pair> miePairs(const std::string &table) {
+  std::vector<MieConfig::Pair> out;
+  std::size_t cursor = 0;
+  bool after_comma = false;
+  while (cursor < table.size()) {
+    if (after_comma) {
+      while (cursor < table.size() && (table[cursor] == ' ' || table[cursor] == '\t')) {
+        ++cursor;
+      }
+    }
+    if (cursor >= table.size()) {
+      break;
+    }
+    const std::size_t comma = table.find(',', cursor);
+    const std::string item =
+        table.substr(cursor, comma == std::string::npos ? std::string::npos : comma - cursor);
+    after_comma = comma != std::string::npos;
+    cursor = comma == std::string::npos ? table.size() : comma + 1;
+    if (item.empty()) {
+      throw std::invalid_argument("Mie: table item is Z1-Z2:epsilon:sigma:n:m");
+    }
+    const std::size_t dash = item.find('-');
+    const std::size_t c1 = item.find(':');
+    const std::size_t c2 = c1 == std::string::npos ? std::string::npos : item.find(':', c1 + 1);
+    const std::size_t c3 = c2 == std::string::npos ? std::string::npos : item.find(':', c2 + 1);
+    const std::size_t c4 = c3 == std::string::npos ? std::string::npos : item.find(':', c3 + 1);
+    if (dash == std::string::npos || c1 == std::string::npos || c2 == std::string::npos ||
+        c3 == std::string::npos || c4 == std::string::npos || !(dash < c1) ||
+        item.find(':', c4 + 1) != std::string::npos) {
+      throw std::invalid_argument("Mie: table item is Z1-Z2:epsilon:sigma:n:m");
+    }
+    auto number = [&](std::size_t begin, std::size_t end) {
+      const std::string text = item.substr(begin, end - begin);
+      std::size_t used = 0;
+      double value = 0.0;
+      try {
+        value = std::stod(text, &used);
+      } catch (const std::exception &) {
+        used = 0;
+      }
+      if (used == 0 || used != text.size()) {
+        throw std::invalid_argument("Mie: table coefficient is not a number");
+      }
+      return value;
+    };
+    MieConfig::Pair pair;
+    pair.z1 = mieZ(item.substr(0, dash));
+    pair.z2 = mieZ(item.substr(dash + 1, c1 - dash - 1));
+    pair.epsilon = number(c1 + 1, c2);
+    pair.sigma = number(c2 + 1, c3);
+    pair.n = number(c3 + 1, c4);
+    pair.m = number(c4 + 1, item.size());
+    out.push_back(pair);
+  }
+  if (out.empty()) {
+    throw std::invalid_argument("Mie: table is empty");
+  }
+  return out;
+}
+
 
 std::string lower(std::string s) {
   std::transform(s.begin(), s.end(), s.begin(),
@@ -461,6 +550,24 @@ Built make(const std::string &key, Reader &r, double fallback) {
     c.pairs = bornPairs(r.text("table", ""));
     return ownCut<rgpot::BornPot>(c);
   }
+  if (key == "mie") {
+    MieConfig c;
+    c.cutoff = r.real("cutoff", fallback > 0.0 ? fallback : c.cutoff);
+    c.epsilon = r.real("epsilon", c.epsilon);
+    c.sigma = r.real("sigma", c.sigma);
+    c.n = r.real("n", c.n);
+    c.m = r.real("m", c.m);
+    const int shift = r.integer("shift", 0);
+    if (shift != 0 && shift != 1) {
+      throw std::invalid_argument("Mie: shift is 0 or 1");
+    }
+    c.shift = shift == 1;
+    const std::string table = r.text("table", "");
+    if (!table.empty()) {
+      c.pairs = miePairs(table);
+    }
+    return ownCut<MiePot>(c);
+  }
   if (key == "suttonchen") {
     const std::string preset = lower(r.text("preset", ""));
     SuttonChenConfig c;
@@ -560,7 +667,7 @@ Built make(const std::string &key, Reader &r, double fallback) {
 } // namespace
 
 std::string names() {
-  std::string out = "LJ Morse Buckingham Born SuttonChen MEAM";
+  std::string out = "LJ Morse Buckingham Born Mie SuttonChen MEAM";
 #ifdef RGPOT_POT_SPEC_HAS_CPMD
   out += " CPMD";
 #endif

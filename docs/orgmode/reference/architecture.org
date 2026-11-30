@@ -93,6 +93,9 @@ See [[file:tersoff_sic.org][Tersoff silicon-carbon (1989)]].
 - =BornPot= (=PotType::Born=, =CppCore/rgpot/Born/=) :: Born-Mayer-Huggins pair
   inside a cutoff, in eV and Angstrom.
   Coulomb is not included.
+- =MiePot= (=PotType::Mie=, =CppCore/rgpot/Mie/=) :: Mie pair inside a cutoff.
+  Uniform coefficients apply to every pair, or one row names each unordered
+  species pair.
 - =ZBLPot= (=PotType::ZBL=) :: Screened nuclear repulsion
   (Ziegler-Biersack-Littmark) with the LAMMPS switching function, on free
   boundaries.
