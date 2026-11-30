@@ -87,6 +87,9 @@ sum the forces on the copies.
 =StillingerWeberSi=, from =TersoffSiC::kTeamMinAtoms= and
 =TersoffSiC::kTeamFrom=.
 See [[file:tersoff_sic.org][Tersoff silicon-carbon (1989)]].
+- =BuckinghamPot= (=PotType::Buckingham=) :: Exp-6 pair potential.
+  Uniform coefficients, or one set per unordered species pair, on a periodic
+  cell, with an optional energy shift at the cutoff.
 - =ZBLPot= (=PotType::ZBL=) :: Screened nuclear repulsion
   (Ziegler-Biersack-Littmark) with the LAMMPS switching function, on free
   boundaries.

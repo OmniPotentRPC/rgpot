@@ -545,6 +545,13 @@
     "year": 1924,
     "container": "Proceedings of the Royal Society of London. Series A, Containing Papers of a Mathematical and Physical Character"
   },
+  "10.1098/rspa.1938.0173": {
+    "registry": "crossref",
+    "title": "The classical equation of state of gaseous helium, neon and argon",
+    "first_author": "Buckingham",
+    "year": 1938,
+    "container": "Proceedings of the Royal Society of London. Series A. Mathematical and Physical Sciences"
+  },
   "10.1103/PhysRev.34.57": {
     "registry": "crossref",
     "title": "Diatomic Molecules According to the Wave Mechanics. II. Vibrational Levels",

@@ -7,7 +7,7 @@
 
 This page covers the classical pair potentials of rgpot and the three host
 wrappers around the shifted Lennard-Jones form.
-=LJ=, =LJCluster=, =Morse=, =ZBL= and =SuttonChen= are C++ kernels in
+=LJ=, =LJCluster=, =Morse=, =ZBL=, =Buckingham= and =SuttonChen= are C++ kernels in
 =CppCore/rgpot/=.
 =Lammps=, =Gromacs= and =OpenMM= are the shifted Lennard-Jones potential seen
 through a molecular dynamics engine, in that engine's units where it has any.
@@ -614,6 +614,160 @@ eV in the rows above.
   Commun. 271, 108171 (2022), doi:10.1016/j.cpc.2021.108171, LAMMPS, whose
   =pair_zbl= the eOn kernel adapts and whose constants =ZBLPot.cc= carries.
 - The cutoffs 2.0 and 2.5 Angstrom have no paper: they are eOn defaults.
+
+** =Buckingham= Exp-6 pair potential
+
+*** What it is and how to reach it
+
+=Buckingham= is the Buckingham exp-6 pair potential: an exponential repulsion
+and an =r^-6= attraction, cut at a finite range, with the minimum image in all
+three directions.
+Use it where a host asks for =pair_style buck= and the coefficients are known
+for each species pair.
+In C++ it is =rgpot::BuckinghamPot=, built from =rgpot::BuckinghamConfig=
+(header =CppCore/rgpot/Buckingham/BuckinghamPot.hpp=).
+Python has no Buckingham class.
+=pair_coeff * * Buckingham=, the PLUMED action and =rgpot-eval Buckingham=
+take =a=, =rho=, =c=, =cutoff=, =shift= and =table=.
+=potserv <port> Buckingham= serves the default configuration.
+The constructors and their errors are in
+[[file:../reference/cpp_potentials.org][C++ potentials]], and the option names
+in [[file:../reference/potential_names.org][Potential names]].
+
+*** Functional form
+
+From =CppCore/rgpot/Buckingham/BuckinghamPot.cc=, for every pair with =r= up
+to the cutoff:
+
+- the bare pair energy is =A exp(-r/rho) - C/r^6=;
+- with =shift= false, that energy is the pair energy;
+- with =shift= true, the pair energy is the bare energy minus its value at
+  the cutoff, and the force is still the derivative of the bare energy;
+- the force on atom =i= along =d = r_i - r_j= is =fscale * d= with
+  =fscale = (A/rho) exp(-r/rho) / r - 6 C / r^8=.
+
+The attraction is evaluated from powers of =1/r^2=, and it is skipped
+when =C= is 0.
+As =r= goes to 0 that attraction and its force are undefined.
+A separation of 0, or any pair that makes the energy or a force
+component non-finite, throws =std::domain_error=.
+
+Pairs with =r= above the cutoff contribute nothing.
+A pair at exactly the cutoff is included.
+The cell is required.
+The neighbour layer folds an orthorhombic cell with round-to-nearest images
+and a cell that is not orthorhombic with the general minimum image.
+The call writes the stress only when =ForceInput::compute_stress= is set and
+the cell volume is positive.
+An empty species list does not read atomic numbers.
+A non-empty list selects =A=, =rho= and =C= by the unordered pair of atomic
+numbers and does not mix missing pairs.
+In the stored neighbour mode the skin is one fifth of the cutoff.
+Below two million atoms, =Auto= asks the neighbour layer for a stored
+list. At two million atoms and above it passes =Auto= through.
+The layer stores the pair index when that index fits in a 32-bit
+offset and in the memory reported as available, and it streams when
+the index does not fit.
+When available memory is not reported the layer still stores the index
+that fits the 32-bit bound.
+A stored request is held to the same fit test, so the atom count
+does not by itself switch the walk to a stream.
+
+*** Parameters
+
+| Parameter | Value | Unit           | Where it is set          |
+|-----------+-------+----------------+--------------------------|
+| =cutoff=  | 10.0  | Angstrom       | =BuckinghamConfig=       |
+| =A=       | 0.0   | eV             | =BuckinghamConfig=       |
+| =rho=     | 1.0   | Angstrom       | =BuckinghamConfig=       |
+| =C=       | 0.0   | eV Angstrom^6  | =BuckinghamConfig=       |
+| =shift=   | false | none           | =BuckinghamConfig=       |
+
+The values are the defaults of =BuckinghamConfig= in
+=CppCore/rgpot/Buckingham/BuckinghamPot.hpp=.
+They are a code convention, not a fit to a material: the uniform pair is zero.
+The example below prints these defaults as 10.0, 0.0, 1.0, 0.0 and shift 0.
+=pair_coeff= and =rgpot-eval= use the same names in lower case, and =cutoff=
+defaults to the host cutoff when that cutoff is positive.
+=table= replaces the uniform =A=, =rho= and =C=.
+The LAMMPS =pair_style buck= page gives one example coefficient set,
+=A= 100 eV, =rho= 1.5 Angstrom and =C= 200 eV Angstrom^6, with a style cutoff
+of 2.5 Angstrom.
+Those numbers are an example, not a default of this class.
+
+*** Example
+
+The program builds the LAMMPS example coefficients at a cutoff of 10 Angstrom,
+which holds the pair at 2 Angstrom, and prints the default cutoff beside the
+energy, the force and the xx stress.
+
+#+attr_rgpot: run link=rgpot
+#+begin_src cpp
+#include <cstdio>
+
+#include "rgpot/Buckingham/BuckinghamPot.hpp"
+
+int main() {
+  const rgpot::BuckinghamPot defaults;
+  const rgpot::BuckinghamConfig &d = defaults.config();
+  std::printf("default cutoff %.1f Angstrom  A %.1f eV  rho %.1f "
+              "Angstrom  C %.1f eV Angstrom^6  shift %d\n",
+              d.cutoff, d.A, d.rho, d.C, d.shift ? 1 : 0);
+
+  rgpot::BuckinghamConfig cfg;
+  cfg.A = 100.0;
+  cfg.rho = 1.5;
+  cfg.C = 200.0;
+  cfg.cutoff = 10.0;
+  const rgpot::BuckinghamPot pot(cfg);
+  const double box[9] = {40.0, 0.0, 0.0, 0.0, 40.0, 0.0, 0.0, 0.0, 40.0};
+  const int z[2] = {1, 1};
+  const double pos[6] = {0.0, 0.0, 0.0, 2.0, 0.0, 0.0};
+  double forces[6] = {};
+  rgpot::ForceInput in{2, pos, z, box, true};
+  rgpot::ForceOut out{};
+  out.F = forces;
+  pot.forceImpl(in, &out);
+  std::printf("energy %.12f eV\n", out.energy);
+  std::printf("force_x atom1 %.12f eV/Angstrom\n", forces[3]);
+  std::printf("stress_xx %.12e eV/Angstrom^3\n", out.stress[0]);
+  std::printf("has_stress %d\n", out.has_stress);
+  return 0;
+}
+#+end_src
+
+#+attr_rgpot: output printed by the block above
+#+begin_example
+default cutoff 10.0 Angstrom  A 0.0 eV  rho 1.0 Angstrom  C 0.0 eV Angstrom^6  shift 0
+energy 23.234713811573 eV
+force_x atom1 8.198142541048 eV/Angstrom
+stress_xx -2.561919544078e-04 eV/Angstrom^3
+has_stress 1
+#+end_example
+
+An independent evaluation of the formula, in double precision, prints the same
+energy 23.234713811573 eV, the same force on atom 1, 8.198142541048 eV/Angstrom,
+and the same =stress_xx=, -2.561919544078e-04 eV/Angstrom^3.
+The cell side in the program is 40.0 Angstrom.
+
+*** Literature
+
+- Buckingham, Proc. R. Soc. Lond. A 168, 264 (1938),
+  doi:10.1098/rspa.1938.0173, the exp-6 equation of state for helium, neon
+  and argon.
+  The kernel here is the pair term of that form, not a fit from the paper.
+- Thompson and coauthors, Comput. Phys. Commun. (2022),
+  doi:10.1016/j.cpc.2021.108171, LAMMPS.
+  =pair_style buck= is the form implemented in =BuckinghamPot.cc=, including
+  the optional energy shift.
+- Abraham and coauthors, SoftwareX (2015),
+  doi:10.1016/j.softx.2015.06.001, GROMACS.
+  The manual writes the same pair with =B = 1/rho= and states that =gmx mdrun=
+  no longer runs it.
+- No paper of Rohit Goswami read for this page defines this kernel.
+  The Gaussian-process saddle search, doi:10.1021/acs.jctc.5c00866, and the
+  eOn release, doi:10.5281/zenodo.18529495, are his and are already separate
+  parts of the library.
 
 ** =SuttonChen= Sutton-Chen many-body potential
 

@@ -436,6 +436,26 @@ class.
 - Errors :: the constructor throws =std::invalid_argument= when =switch_width=
   is non-zero and not in (0, cutoff]. No other field is checked.
 
+*** =rgpot::BuckinghamConfig=
+
+- Inputs :: =cutoff= (truncation distance), =A= (exponential prefactor),
+  =rho= (exponential range), =C= (attraction prefactor), =shift= (subtract the
+  pair energy at =cutoff= when true) and =pairs= (species coefficients).
+  An empty =pairs= list applies =A=, =rho= and =C= to every pair and does not
+  read atomic numbers.
+  A non-empty list replaces those three fields.
+  Each entry names atomic numbers =z1= and =z2=, in either order, and its own
+  =A=, =rho= and =C=.
+  The header defaults are a uniform zero pair.
+  A default instance prints =cutoff= 10.0 Angstrom, =A= 0.0, =rho= 1.0
+  Angstrom, =C= 0.0 and =shift= 0.
+- Units :: =A= in eV, =rho= and =cutoff= in Angstrom, =C= in eV Angstrom^6.
+- Outputs :: the parameters of =rgpot::BuckinghamPot=.
+- Errors :: the constructor throws =std::invalid_argument= when =cutoff= is not
+  positive and finite, when a used =rho= is not positive, when a used =A=,
+  =rho= or =C= is not finite, when an atomic number in =pairs= is not positive,
+  and when one unordered species pair is listed twice.
+
 *** =rgpot::ZBLConfig=
 
 - Inputs :: =cut_inner= (where the switch starts, default 2.0), =cut_global=
@@ -656,7 +676,7 @@ A sentence after the fields names a class whose behaviour differs in detail.
 [[nodiscard]] uint64_t paramsKey() const noexcept override;
 #+end_src
 
-- Applies to :: rgpot::D2CpmdPot, rgpot::D2Pot, rgpot::EAMPot,
+- Applies to :: rgpot::BuckinghamPot, rgpot::D2CpmdPot, rgpot::D2Pot, rgpot::EAMPot,
   rgpot::EAMTablePot, rgpot::EMTPot, rgpot::ExprPot, rgpot::LJClusterPot,
   rgpot::LJPot, rgpot::MEAMPot, rgpot::MorsePot, rgpot::SPCEPot,
   rgpot::StillingerWeberSi, rgpot::SuttonChenPot, rgpot::TIP4PPot,
@@ -695,7 +715,7 @@ void setNeighbourMode(nlist::Mode mode) noexcept;
 - Errors :: none.
 
 In =Auto=, =rgpot::MorsePot= stores from 20000 atoms up and =rgpot::ZBLPot=
-stores below two million atoms.
+and =rgpot::BuckinghamPot= store below two million atoms.
 
 *** =.forcePerAtom=
 
@@ -704,8 +724,8 @@ stores below two million atoms.
 void forcePerAtom(const ForceInput &in, ForceOut *out, const PerAtomOut &atoms) const;
 #+end_src
 
-- Applies to :: rgpot::EAMTablePot, rgpot::LJClusterPot, rgpot::LJPot,
-  rgpot::MorsePot, rgpot::SuttonChenPot, rgpot::ZBLPot
+- Applies to :: rgpot::BuckinghamPot, rgpot::EAMTablePot, rgpot::LJClusterPot,
+  rgpot::LJPot, rgpot::MorsePot, rgpot::SuttonChenPot, rgpot::ZBLPot
 - Inputs :: =in= and =out= as for =forceImpl=; =atoms.energy= (nAtoms doubles or
   null) and =atoms.virial= (6 * nAtoms doubles or null).
 - Units :: per-atom energy and per-atom virial in eV.
@@ -727,13 +747,14 @@ void forcePerAtom(const ForceInput &in, ForceOut *out, const PerAtomOut &atoms) 
 [[nodiscard]] Locality locality() const noexcept;
 #+end_src
 
-- Applies to :: rgpot::EAMTablePot, rgpot::LJPot, rgpot::MorsePot,
-  rgpot::StillingerWeberSi, rgpot::SuttonChenPot, rgpot::TersoffSiC
+- Applies to :: rgpot::BuckinghamPot, rgpot::EAMTablePot, rgpot::LJPot,
+  rgpot::MorsePot, rgpot::StillingerWeberSi, rgpot::SuttonChenPot,
+  rgpot::TersoffSiC
 - Inputs :: none.
 - Units :: =cutoff= in the length unit of the potential: Angstrom for
-  =rgpot::LJPot=, =rgpot::MorsePot=, =rgpot::StillingerWeberSi= and
-  =rgpot::TersoffSiC=, the unit of =a= for =rgpot::SuttonChenPot= and the unit
-  of the table for =rgpot::EAMTablePot=.
+  =rgpot::BuckinghamPot=, =rgpot::LJPot=, =rgpot::MorsePot=,
+  =rgpot::StillingerWeberSi= and =rgpot::TersoffSiC=, the unit of =a= for
+  =rgpot::SuttonChenPot= and the unit of the table for =rgpot::EAMTablePot=.
 - Outputs :: a =rgpot::Locality= from =CppCore/rgpot/Locality.hpp=.
   =cutoff= is the range of each site energy, =pairwise= is true when every
   energy term is a function of one pair distance, and =densities= is the number
@@ -755,6 +776,7 @@ void forcePerAtom(const ForceInput &in, ForceOut *out, const PerAtomOut &atoms) 
   A =cutoff= of 0 declares no finite range.
 - Errors :: none.
 
+=rgpot::BuckinghamPot= returns its cutoff with =pairwise= set.
 =rgpot::LJPot= and =rgpot::MorsePot= return their cutoff with =pairwise= set,
 and 0 when the cutoff is 0 or less.
 =rgpot::SuttonChenPot= and =rgpot::EAMTablePot= return their cutoff as a
@@ -1199,6 +1221,54 @@ in Matter, Pergamon (1985).
 Reference value: those four weights sum to 1, the universal function at zero
 argument.
 The cutoffs are eOn's defaults, 2.0 and 2.5 Angstrom.
+
+*** =rgpot::BuckinghamPot=
+
+#+attr_rgpot: signature
+#+begin_src cpp
+BuckinghamPot();
+explicit BuckinghamPot(const BuckinghamConfig &c);
+#+end_src
+
+- Inputs :: a =rgpot::BuckinghamConfig=.
+  The default constructor uses the header defaults.
+- Units :: energy in eV, forces in eV/Angstrom, stress in eV/Angstrom^3.
+- Outputs :: the exp-6 pair energy inside the cutoff.
+  With =shift=, the value at the cutoff is subtracted from the energy.
+  The force is the derivative of the unshifted energy.
+  A call writes the stress when =ForceInput::compute_stress= is true and the
+  cell volume is positive.
+  =caps().stress= is true and =caps().periodic= is true.
+- Errors :: the errors of =rgpot::BuckinghamConfig=.
+  =forceImpl= throws =std::invalid_argument= when a species list is set and an
+  atom, or a pair inside the cutoff, has no coefficients.
+  Coincident atoms throw =std::domain_error=.
+  A pair whose energy or force is not finite throws the same error,
+  which is the collapse of the attraction as =r= goes to 0.
+  =forcePerAtom= also throws =std::invalid_argument= when the cell is missing.
+
+The pair form is the one LAMMPS computes for =pair_style buck=.
+A non-empty species list does not mix coefficients: each unordered pair is
+given explicitly.
+Below two million atoms =Auto= is relabelled to =Stored=.
+At two million atoms and above =Auto= is passed through.
+The skin is one fifth of the cutoff.
+A pair index is stored only when it fits a signed 32-bit bound and the
+reported available memory.
+When available memory is not reported the layer still stores the index
+that fits that bound.
+
+*** =rgpot::BuckinghamPot::config=
+
+#+attr_rgpot: signature
+#+begin_src cpp
+[[nodiscard]] const BuckinghamConfig &config() const noexcept;
+#+end_src
+
+- Inputs :: none.
+- Units :: the units of =rgpot::BuckinghamConfig=.
+- Outputs :: the =rgpot::BuckinghamConfig= the instance was built with.
+- Errors :: none.
 
 *** =rgpot::ZBLPot::config=
 
