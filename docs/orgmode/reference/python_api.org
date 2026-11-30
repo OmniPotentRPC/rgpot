@@ -748,6 +748,14 @@ rgpot.EMTPot(rasmussen=False)
   =RgpotCalculator= tiles a narrower cell, and the kernel refuses it.
   =caps()["stress"]= is true.
   =evaluate= returns the stress only when =compute_stress= is true.
+  =evaluate_per_atom= adds =energies=, one value per atom.
+  Each value is that atom's own =Ec + Eas - E0=, and the values sum to
+  =energy=.
+  With =compute_stress= true it also adds =virials=, shape =(N, 6)=, whose
+  rows sum to minus the cell volume times the stress.
+  Each virial is that atom's share of the strain derivative, negated.
+  Without that flag =virials= is =None= and the stress is absent.
+  The energy, forces and stress match =evaluate=.
   The kernel keeps its neighbour list for one cell and one list of atomic
   numbers, reuses it while atoms only move, and builds a new one when either
   changes.
@@ -1449,7 +1457,7 @@ evaluate_per_atom(positions, atom_types, box, compute_stress=False)
 #+end_src
 
 - Applies to :: rgpot.LJPot, rgpot.LJClusterPot, rgpot.MorsePot,
-  rgpot.EAMTablePot
+  rgpot.EAMTablePot, rgpot.EMTPot
 - Inputs :: as =evaluate=.
 - Units :: as =evaluate=; =energies= and =virials= eV.
 - Outputs :: the dict of =evaluate=, with =energies= a =(N,)= float64 array.
@@ -1459,7 +1467,11 @@ evaluate_per_atom(positions, atom_types, box, compute_stress=False)
   =-V= times the stress, with =V= the cell volume, for a kernel that returns
   a stress.
   =energies= sums to =energy=, up to rounding.
-  A pair term goes half to each atom.
+  For =LJPot=, =LJClusterPot=, =MorsePot= and =EAMTablePot=, a pair term goes
+  half to each atom.
+  =EAMTablePot= also gives each atom its embedding term.
+  =EMTPot= writes each atom's own =Ec + Eas - E0=.
+  Its virial is that atom's share of the strain derivative, negated.
   The kernel runs with the interpreter released.
 - Errors :: as =evaluate=.
 
@@ -2163,7 +2175,7 @@ rgpot.ase.RgpotCalculator(potential, *, numerical_stress=False, stress_step=1e-6
   | =EAMTablePot= | yes | yes |
   | =MEAMPot= | yes | no |
   | =D4Pot= | only with =periodic= true (default false) | no |
-  | =EMTPot= | yes | no |
+  | =EMTPot= | yes | yes |
   | =EDIPPot= | no | no |
   | =LenoskyPot= | yes | no |
   | =EAMAlPot= | no | no |
@@ -2177,9 +2189,10 @@ rgpot.ase.RgpotCalculator(potential, *, numerical_stress=False, stress_step=1e-6
   | =OpenMMPot= | yes in process, no through a native engine | no |
   | =LammpsPot= | only when a lammpc profile declares it | no |
 
-=stresses= is listed for =LJPot=, =MorsePot= and a default =EAMTablePot=.
-That kernel has =evaluate_per_atom= and advertises stress with the
-constructor flag left false.
+=stresses= is listed for =LJPot=, =MorsePot=, =EMTPot= and a default =EAMTablePot=.
+That =EAMTablePot= kernel has =evaluate_per_atom= and advertises stress with
+the constructor flag left false.
+=EMTPot= has no such flag and always advertises stress.
 =SumPot= reports stress only when at least one term is enabled and every enabled
 term reports it.
 =IPIPot= has no =caps()=.
