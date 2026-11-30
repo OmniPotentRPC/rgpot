@@ -709,8 +709,11 @@ def make_shallow_repo(root: Path) -> tuple[Path, str, str]:
         capture_output=True,
         text=True,
     )
+    # --no-local with a filesystem path still uses the git protocol, so
+    # the clone is shallow. as_uri() is file:///D:/... on Windows, and
+    # that clone exits 128.
     subprocess.run(
-        ["git", "clone", "--depth", "1", "--no-local", seed.as_uri(), str(shallow)],
+        ["git", "clone", "--depth", "1", "--no-local", str(seed.resolve()), str(shallow)],
         check=True,
         capture_output=True,
         text=True,

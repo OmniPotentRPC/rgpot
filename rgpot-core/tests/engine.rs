@@ -70,6 +70,25 @@ impl From<EngineError> for CpmdFixtureError {
     }
 }
 
+fn link_shared_library(command: &mut std::process::Command) {
+    if cfg!(target_os = "macos") {
+        // Mode flag. libSystem is named after the object file.
+        command.arg("-dynamiclib");
+    } else {
+        command.args(["-shared", "-fPIC"]);
+    }
+}
+
+fn link_system_library(command: &mut std::process::Command) {
+    if cfg!(target_os = "macos") {
+        // pixi's clang passes -fstack-protector-strong. -dynamiclib does
+        // not pull in libSystem, so ___stack_chk_fail and the C library
+        // stay undefined on arm64. The flag follows the object, as -lm
+        // does for the MD session fixture.
+        command.arg("-lSystem");
+    }
+}
+
 fn build(name: &str, defines: &[&str]) -> PathBuf {
     let source = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/harmonic_engine.c");
     let include = Path::new(env!("CARGO_MANIFEST_DIR")).join("../CppCore");
@@ -92,11 +111,7 @@ fn build(name: &str, defines: &[&str]) -> PathBuf {
         ),
     };
     let mut command = compiler.to_command();
-    if cfg!(target_os = "macos") {
-        command.arg("-dynamiclib");
-    } else {
-        command.args(["-shared", "-fPIC"]);
-    }
+    link_shared_library(&mut command);
     command
         .arg("-I")
         .arg(include)
@@ -106,6 +121,7 @@ fn build(name: &str, defines: &[&str]) -> PathBuf {
     for define in defines {
         command.arg(format!("-D{define}"));
     }
+    link_system_library(&mut command);
     let status = match command.status() {
         Ok(status) => status,
         Err(why) if why.kind() == std::io::ErrorKind::NotFound => panic!(
@@ -149,19 +165,17 @@ fn build_coupled_well() -> &'static Path {
             ),
         };
         let mut command = compiler.to_command();
-        if cfg!(target_os = "macos") {
-            command.arg("-dynamiclib");
-        } else {
-            command.args(["-shared", "-fPIC"]);
-        }
-        let status = command
+        link_shared_library(&mut command);
+        command
             .arg("-I")
             .arg(root.join("CppCore"))
             .arg("-I")
             .arg(root.join("include"))
             .arg("-o")
             .arg(&out)
-            .arg(&source)
+            .arg(&source);
+        link_system_library(&mut command);
+        let status = command
             .status()
             .unwrap_or_else(|why| panic!("run the C++ compiler {:?}: {why}", compiler.path()));
         assert!(status.success(), "the coupled-well engine did not compile: {status}");
@@ -350,12 +364,8 @@ const char *potlibc_status_string(potlibc_status status) {
             ),
         };
         let mut command = compiler.to_command();
-        if cfg!(target_os = "macos") {
-            command.arg("-dynamiclib");
-        } else {
-            command.args(["-shared", "-fPIC"]);
-        }
-        let status = command
+        link_shared_library(&mut command);
+        command
             .arg("-I")
             .arg(&tmpdir)
             .arg("-I")
@@ -366,8 +376,9 @@ const char *potlibc_status_string(potlibc_status status) {
             .arg(&out)
             .arg(&source)
             .arg(&stub)
-            .arg("-lpthread")
-            .status()
+            .arg("-lpthread");
+        link_system_library(&mut command);
+        let status = command.status()
             .unwrap_or_else(|why| panic!("run the C compiler {:?}: {why}", compiler.path()));
         assert!(status.success(), "the potlibc engine did not compile: {status}");
         out
@@ -3746,11 +3757,7 @@ fn build_with_abs_zero(name: &str, defines: &[&str], zero_symbols: &[&str]) -> P
         ),
     };
     let mut command = compiler.to_command();
-    if cfg!(target_os = "macos") {
-        command.arg("-dynamiclib");
-    } else {
-        command.args(["-shared", "-fPIC"]);
-    }
+    link_shared_library(&mut command);
     command
         .arg("-I")
         .arg(include)
@@ -3761,6 +3768,7 @@ fn build_with_abs_zero(name: &str, defines: &[&str], zero_symbols: &[&str]) -> P
     for define in defines {
         command.arg(format!("-D{define}"));
     }
+    link_system_library(&mut command);
     let status = match command.status() {
         Ok(status) => status,
         Err(why) => panic!("spawn C compiler {:?}: {why}", compiler.path()),
@@ -3887,17 +3895,10 @@ fn abs_zero_symbols_are_none_when_optional_and_missing_when_required() {
         }
         std::fs::write(&asm, text).expect("write required ABS-zero asm");
         let mut cmd = compiler.to_command();
-        if cfg!(target_os = "macos") {
-            cmd.arg("-dynamiclib");
-        } else {
-            cmd.args(["-shared", "-fPIC"]);
-        }
-        let status = cmd
-            .arg("-o")
-            .arg(&out)
-            .arg(&asm)
-            .status()
-            .expect("link asm");
+        link_shared_library(&mut cmd);
+        cmd.arg("-o").arg(&out).arg(&asm);
+        link_system_library(&mut cmd);
+        let status = cmd.status().expect("link asm");
         assert!(status.success(), "link {missing_sym} fixture: {status}");
         let err = unsafe { EnginePotential::load(&out, &config()) }
             .err()

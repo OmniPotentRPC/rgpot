@@ -90,3 +90,9 @@ endforeach()
 add_library(rgpot_cuh2 SHARED ${_rgpot_common_sources}
   rgpot_cuh2.f90 rgpot_cuh2_capi.f90)
 rgpot_fortran_target(rgpot_cuh2 "${CMAKE_CURRENT_BINARY_DIR}/cuh2-modules" FALSE)
+# A macOS dylib link does not pull libSystem. malloc, free and memcpy
+# stay undefined without it. libSystem does not define
+# rgpot_nlist_fortran_*. Those symbols are kept in the shared umbrella.
+if(APPLE)
+  target_link_libraries(rgpot_cuh2 PRIVATE "-lSystem")
+endif()
