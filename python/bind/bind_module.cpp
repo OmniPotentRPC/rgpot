@@ -1067,7 +1067,15 @@ NB_MODULE(_core, m) {
     out["rasmussen"] = self.primary().config().rasmussen;
     return out;
   });
-  rgpot::pybind::bind_calls(emt_cls);
+  // EMT writes Ec + Eas - E0 on each atom. This docstring omits the
+  // shared pair half-split sentence.
+  rgpot::pybind::bind_calls(
+      emt_cls, nullptr,
+      "evaluate() plus energies, shape (N,), eV, summing to energy. "
+      "virials is None unless compute_stress is true. When compute_stress "
+      "is true, virials has shape (N, 6), eV, Voigt xx yy zz yz xz xy, "
+      "and its rows sum to -volume * stress. The kernel runs with the "
+      "interpreter released.");
 
   auto meam_cls = nb::class_<PotHolder<rgpot::MEAMPot>>(m, "MEAMPot");
   meam_cls.def(

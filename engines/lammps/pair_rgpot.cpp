@@ -337,7 +337,7 @@ void PairRgpot::use_potential(const char *name, const rgpot::spec::Options &opti
   backend = Backend::Potential;
   pot_name = std::string("the rgpot potential ") + name;
   per_atom = static_cast<bool>(built.perAtom);
-  // Every force is a central pair force, so the centroid stress is vatom.
+  // The centroid stress is vatom for every potential with forcePerAtom.
   centroidstressflag = per_atom ? CENTROID_SAME : CENTROID_NOTAVAIL;
 }
 

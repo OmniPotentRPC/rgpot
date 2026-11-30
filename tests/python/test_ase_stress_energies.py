@@ -285,7 +285,7 @@ STRESS_CASES = [
         marks=needs_dftd4,
         id="d4",
     ),
-    ("emt", copper, {}, True, False),
+    ("emt", copper, {}, True, True),
     pytest.param(
         "d3",
         cluster,

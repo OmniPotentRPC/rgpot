@@ -21,6 +21,29 @@ namespace rgpot {
 
 namespace {
 
+// The object EMTPot caches. No extra fields, so its address is the EMT
+// subobject. copyUnnormalizedStress undoes the atomic-volume scaling in
+// EMT::GetStresses and returns the summands of unnormalizedstress.
+class EmtAtoms final : public EMT {
+public:
+  using EMT::EMT;
+
+  void copyUnnormalizedStress(double *dest) const {
+    // The literal in EMT::GetStresses. A different value would not invert it.
+    constexpr double kFourPiThird = 4.1887902048;
+    for (int i = 0; i < nAtoms; ++i) {
+      const double s0 =
+          parameters[static_cast<std::size_t>(id[static_cast<std::size_t>(i)])]->seq;
+      const double volume = kFourPiThird * s0 * s0 * s0;
+      const double *src = stress.data() + static_cast<std::size_t>(6 * i);
+      double *out = dest + static_cast<std::size_t>(6 * i);
+      for (int component = 0; component < 6; ++component) {
+        out[component] = src[component] * volume;
+      }
+    }
+  }
+};
+
 // Released in reverse order of these members: the calculator first, the
 // provider it may borrow last. Addressed by EMTPot::m_cell so the class
 // keeps its installed members.
@@ -29,7 +52,7 @@ struct Kernel {
   std::unique_ptr<EMTRasmussenParameterProvider> provider;
   std::unique_ptr<Atoms> atoms;
   std::unique_ptr<SuperCell> cell;
-  std::unique_ptr<EMT> emt;
+  std::unique_ptr<EmtAtoms> emt;
 };
 
 [[noreturn]] void refuse(const std::string &what) {
@@ -85,6 +108,17 @@ void EMTPot::reset() const {
 EMTPot::~EMTPot() { reset(); }
 
 void EMTPot::forceImpl(const ForceInput &in, ForceOut *out) const {
+  evaluate(in, out, nullptr);
+}
+
+void EMTPot::forcePerAtom(const ForceInput &in, ForceOut *out,
+                          const PerAtomOut &atoms) const {
+  guardForceCall(in, out, kernelNeedsCell(*this));
+  evaluate(in, out, &atoms);
+}
+
+void EMTPot::evaluate(const ForceInput &in, ForceOut *out,
+                      const PerAtomOut *atoms) const {
   StressAccumulator stress(in, out);
   const long n = static_cast<long>(in.nAtoms);
   out->variance = 0.0;
@@ -118,9 +152,9 @@ void EMTPot::forceImpl(const ForceInput &in, ForceOut *out) const {
       next->atoms->SetAtomicNumbers(numbers.data());
       if (m_config.rasmussen) {
         next->provider = std::make_unique<EMTRasmussenParameterProvider>();
-        next->emt = std::make_unique<EMT>(next->provider.get());
+        next->emt = std::make_unique<EmtAtoms>(next->provider.get());
       } else {
-        next->emt = std::make_unique<EMT>(nullptr);
+        next->emt = std::make_unique<EmtAtoms>(nullptr);
       }
       next->atoms->SetCalculator(next->emt.get());
       Kernel *raw = next.release();
@@ -132,10 +166,10 @@ void EMTPot::forceImpl(const ForceInput &in, ForceOut *out) const {
       m_nAtoms = n;
       m_numbers = std::move(numbers);
     }
-    auto *atoms = static_cast<Atoms *>(m_atoms);
-    auto *emt = static_cast<EMT *>(m_emt);
-    atoms->SetCartesianPositions(reinterpret_cast<Vec *>(pos.data()));
-    atoms->SetUnitCell(basis, true);
+    auto *frame = static_cast<Atoms *>(m_atoms);
+    auto *emt = static_cast<EmtAtoms *>(m_emt);
+    frame->SetCartesianPositions(reinterpret_cast<Vec *>(pos.data()));
+    frame->SetUnitCell(basis, true);
     const double energy = emt->GetPotentialEnergy();
     const Vec *forces = emt->GetCartesianForces();
     if (!std::isfinite(energy)) {
@@ -159,8 +193,38 @@ void EMTPot::forceImpl(const ForceInput &in, ForceOut *out) const {
         }
       }
     }
+    std::vector<double> atomEnergy;
+    std::vector<double> atomVirial;
+    if (atoms != nullptr && atoms->energy != nullptr) {
+      const double *src = emt->GetPotentialEnergies();
+      atomEnergy.assign(src, src + n);
+      for (const double value : atomEnergy) {
+        if (!std::isfinite(value)) {
+          throw std::domain_error("EMTPot: an atom energy is not finite");
+        }
+      }
+    }
+    if (atoms != nullptr && atoms->virial != nullptr) {
+      if (!stress.enabled()) {
+        emt->GetStresses(nullptr);
+      }
+      atomVirial.resize(static_cast<std::size_t>(6 * n));
+      emt->copyUnnormalizedStress(atomVirial.data());
+      for (double &value : atomVirial) {
+        value = -value;
+        if (!std::isfinite(value)) {
+          throw std::domain_error("EMTPot: an atom virial is not finite");
+        }
+      }
+    }
     out->energy = energy;
     std::memcpy(out->F, forces, static_cast<size_t>(n) * sizeof(Vec));
+    if (!atomEnergy.empty()) {
+      std::copy(atomEnergy.begin(), atomEnergy.end(), atoms->energy);
+    }
+    if (!atomVirial.empty()) {
+      std::copy(atomVirial.begin(), atomVirial.end(), atoms->virial);
+    }
     if (stress.enabled()) {
       double *strain = stress.data();
       const double volume = cellVolume(in.box);
