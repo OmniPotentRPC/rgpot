@@ -775,20 +775,22 @@ if not get_option('with_rpc_client_only')
         endif
         _beside_path = _beside_probe.stdout().strip()
         if _beside_path != ''
-            _beside_copies += [custom_target(
-                'rgpot_beside_' + _beside_stem,
-                input: files(_beside_path),
-                output: _beside_name,
-                command: [
-                    _beside_py,
-                    '-c',
-                    'import shutil, sys; shutil.copyfile(sys.argv[1], sys.argv[2])',
-                    '@INPUT@',
-                    '@OUTPUT@',
-                ],
-                depends: rgpot,
-                build_by_default: true,
-            )]
+            _beside_copies += [
+                custom_target(
+                    'rgpot_beside_' + _beside_stem,
+                    input: files(_beside_path),
+                    output: _beside_name,
+                    command: [
+                        _beside_py,
+                        '-c',
+                        'import shutil, sys; shutil.copyfile(sys.argv[1], sys.argv[2])',
+                        '@INPUT@',
+                        '@OUTPUT@',
+                    ],
+                    depends: rgpot,
+                    build_by_default: true,
+                ),
+            ]
         endif
     endforeach
 
@@ -3306,8 +3308,12 @@ if get_option('with_tests')
                 _qmcpackc_py = find_program('python3', required: false)
                 if _qmcpackc_main.found() and _qmcpackc_py.found()
                     _qmcpackc_wrap = _fs.read('../subprojects/qmcpackc.wrap')
-                    _qmcpackc_tree = _qmcpackc_wrap.split('directory = ')[1].split('\n')[0].strip()
-                    _libqmcpackc_main = _qmcpackc_main.get_variable('libqmcpackc')
+                    _qmcpackc_tree = _qmcpackc_wrap.split('directory = ')[1].split(
+                        '\n',
+                    )[0].strip()
+                    _libqmcpackc_main = _qmcpackc_main.get_variable(
+                        'libqmcpackc',
+                    )
                     qmcpackc_main_env = environment()
                     qmcpackc_main_env.set(
                         'RGPOT_QMCPACKC_REAL',
