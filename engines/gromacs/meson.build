@@ -26,6 +26,18 @@ gmx_dropin_bench = executable(
     cpp_args: rgpot_consumer_args,
     install: false,
 )
+gmx_host_release = executable(
+    'rgpot-gromacs-host-release',
+    files('test_host_release.cpp'),
+    link_with: gmx_dropin,
+    include_directories: [engines_inc],
+    cpp_args: rgpot_consumer_args,
+    install: false,
+)
+test(
+    'gromacs_host_release_token',
+    gmx_host_release,
+)
 gmx_dropin_build_dir = meson.current_build_dir()
 gmx_dropin_source_dir = meson.current_source_dir()
 subdir('pkgconfig')
@@ -73,6 +85,15 @@ if gmx_dropin_pytest
         depends: gmx_dropin_depends,
         workdir: meson.current_build_dir(),
         timeout: 300,
+    )
+    test(
+        'gromacs_host_release',
+        python3_engines,
+        args: gmx_dropin_pytest_args + [files('test_host_release.py')],
+        env: gmx_dropin_env,
+        depends: gmx_dropin_depends,
+        workdir: meson.current_build_dir(),
+        timeout: 120,
     )
 
     gmx_dropin_gmx = get_option('gromacs_dropin_gmx')

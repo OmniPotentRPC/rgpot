@@ -133,7 +133,8 @@ def stub_config(path: Path, *, reentrancy: int = 0, no_hooks: int = 0, model: in
     return path
 
 
-def test_version():
+def test_version(monkeypatch):
+    monkeypatch.delenv("RGPOT_HOST_RELEASE", raising=False)
     lib = ctypes.CDLL(LIB)
     buf = ctypes.create_string_buffer(100)
     lib.cp2k_get_version(buf, 100)
