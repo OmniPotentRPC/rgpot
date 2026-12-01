@@ -41192,6 +41192,12 @@ installed beside the librgpot a Python package loads. A neighbour
 search opens linkcell from that directory when
 RGPOT_LINKCELL_LIBRARY is unset.
 
+The LJ7 ground-state tutorial now matches a current ASE run.
+A 500-step L-BFGS stop from the disordered start ends at -8.432741.
+Without a step limit, L-BFGS takes 29620 steps to reach -12.3029.
+Dual annealing still reaches -16.505377 and reports 16995
+evaluations.
+
 Hosts can build the modified embedded-atom potential by the name MEAM,
 from Python as rgpot.MEAMPot, and from C as rgpot_meam_energy_forces.
 The class defaults are unchanged.
