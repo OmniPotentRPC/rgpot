@@ -8,8 +8,7 @@
 This page covers the classical pair potentials of rgpot and the three host
 wrappers around the shifted Lennard-Jones form.
 =LJ=, =LJCluster=, =Morse=, =Born=, =ZBL=, =Buckingham=, =Mie= and =SuttonChen=
-are C++ kernels in
-=CppCore/rgpot/=.
+are C++ kernels in =CppCore/rgpot/=.
 =Lammps=, =Gromacs= and =OpenMM= are the shifted Lennard-Jones potential seen
 through a molecular dynamics engine, in that engine's units where it has any.
 Each section gives the functional form read from the kernel, every parameter
@@ -470,8 +469,8 @@ negative.
 *** What it is and how to reach it
 
 =Born= is the Born-Mayer-Huggins pair, the form LAMMPS calls =pair_style born=.
-Use it for a short-range ionic repulsion, an attraction in r to the minus 6
-and a term in r to the minus 8, inside a cutoff.
+Use it for a short-range ionic repulsion, an attraction in r to the minus 6 and
+a term in r to the minus 8, inside a cutoff.
 Coulomb is not part of this pair.
 In C++ it is =rgpot::BornPot=, built from =rgpot::BornConfig= (header
 =CppCore/rgpot/Born/BornPot.hpp=).
@@ -484,13 +483,12 @@ names in [[file:../reference/potential_names.org][Potential names]].
 
 *** Functional form
 
-From =CppCore/rgpot/Born/BornPot.cc=, for every pair with distance =r= up to
-the cutoff:
+From =CppCore/rgpot/Born/BornPot.cc=, for every pair with distance =r= up to the
+cutoff:
 
-- the unshifted pair energy is
-  =A exp((sigma - r) / rho) - C / r^6 + D / r^8=;
-- with =shift= set, the pair energy subtracts that expression at the cutoff,
-  and the force is still the derivative of the unshifted pair;
+- the unshifted pair energy is =A exp((sigma - r) / rho) - C / r^6 + D / r^8=;
+- with =shift= set, the pair energy subtracts that expression at the cutoff, and
+  the force is still the derivative of the unshifted pair;
 - the force on atom =i= is =fscale * (r_i - r_j)=, with
   =fscale = (A / rho) exp((sigma - r) / rho) / r - 6 C / r^8 + 8 D / r^10=;
 - a zero =C= or a zero =D= omits that term;
@@ -499,16 +497,16 @@ the cutoff:
 A used =rho= must be positive, and its reciprocal must be finite.
 =A=, =sigma=, =C= and =D= may be any finite value, so a positive =D= is a
 repulsion and a negative =D= is an attraction.
-The constructor rejects a cutoff at which the pair energy or the pair force
-is not finite, whether or not =shift= is set.
+The constructor rejects a cutoff at which the pair energy or the pair force is
+not finite, whether or not =shift= is set.
 A non-finite energy, force or stress throws.
 The minimum image is taken in every direction.
-With fewer than two million atoms the neighbour list is stored, and its skin
-is one fifth of the cutoff.
+With fewer than two million atoms the neighbour list is stored, and its skin is
+one fifth of the cutoff.
 An empty =pairs= list uses the five uniform coefficients and does not read
 atomic numbers.
-A non-empty list replaces those five fields: each entry is one unordered
-species pair, and a second entry for the same pair is an error.
+A non-empty list replaces those five fields: each entry is one unordered species
+pair, and a second entry for the same pair is an error.
 A call writes the stress only when =ForceInput::compute_stress= is set and the
 cell volume is positive.
 The stress is eV/Angstrom^3.
@@ -526,8 +524,8 @@ The stress is eV/Angstrom^3.
 | =shift=   | subtract the pair energy at the cutoff    | none            |
 | =table=   | =Z1-Z2:A:rho:sigma:C:D= rows, comma separated | none        |
 
-The uniform defaults are the example coefficients on the LAMMPS =pair_style born=
-page, with a cutoff of 10 Angstrom and no shift.
+The uniform defaults are the example coefficients on the LAMMPS
+=pair_style born= page, with a cutoff of 10 Angstrom and no shift.
 The program below prints them.
 =table= accepts an element symbol or an atomic number on each side of the dash.
 A symbol must match the case of =rgpot::elements::symbols=.
@@ -599,11 +597,11 @@ shifted force on atom 1 11.3646660117 eV/A
   It does not define this pair.
 - Fumi and Tosi, J. Phys.
   Chem.
-  Solids 25, 31-43 (1964), doi:10.1016/0022-3697(64)90159-3, and Tosi and Fumi,
-  the same journal, 25, 45-52 (1964), doi:10.1016/0022-3697(64)90160-x:
+  Solids 25, 31-43 (1964),
+  doi:10.1016/0022-3697(64)90159-3, and Tosi and Fumi, the same journal, 25, 45-52 (1964), doi:10.1016/0022-3697(64)90160-x:
   ionic sizes and Born repulsive parameters for NaCl-type alkali halides.
-- Born and Mayer, Z. Phys.
-  75, 1-18 (1932), doi:10.1007/bf01340511: the lattice theory of ionic crystals.
+- Born and Mayer, Z. Phys. 75, 1-18 (1932), doi:10.1007/bf01340511: the lattice
+  theory of ionic crystals.
 - The kernel follows the LAMMPS =pair_style born= energy, including the sign of
   the =r= to the minus 8 term and the optional energy shift.
   The Coulomb styles of that page are not this potential.
@@ -648,7 +646,8 @@ From =CppCore/rgpot/ZBL/ZBLPot.cc=, for a pair of atomic numbers =Zi= and =Zj=
 - pairs beyond =cut_global= contribute nothing.
 
 Boundaries are free: no minimum image is applied and =caps().periodic= is false.
-The call writes the stress only when =ForceInput::compute_stress= is set and the cell volume is positive.
+The call writes the stress only when =ForceInput::compute_stress= is set and the
+cell volume is positive.
 The source comments that its screening exponents are those carried by the LAMMPS
 source and differ from the published values in the last digits.
 
@@ -771,8 +770,8 @@ for each species pair.
 In C++ it is =rgpot::BuckinghamPot=, built from =rgpot::BuckinghamConfig=
 (header =CppCore/rgpot/Buckingham/BuckinghamPot.hpp=).
 Python has no Buckingham class.
-=pair_coeff * * Buckingham=, the PLUMED action and =rgpot-eval Buckingham=
-take =a=, =rho=, =c=, =cutoff=, =shift= and =table=.
+=pair_coeff * * Buckingham=, the PLUMED action and =rgpot-eval Buckingham= take
+=a=, =rho=, =c=, =cutoff=, =shift= and =table=.
 =potserv <port> Buckingham= serves the default configuration.
 The constructors and their errors are in
 [[file:../reference/cpp_potentials.org][C++ potentials]], and the option names
@@ -780,42 +779,41 @@ in [[file:../reference/potential_names.org][Potential names]].
 
 *** Functional form
 
-From =CppCore/rgpot/Buckingham/BuckinghamPot.cc=, for every pair with =r= up
-to the cutoff:
+From =CppCore/rgpot/Buckingham/BuckinghamPot.cc=, for every pair with =r= up to
+the cutoff:
 
 - the bare pair energy is =A exp(-r/rho) - C/r^6=;
 - with =shift= false, that energy is the pair energy;
-- with =shift= true, the pair energy is the bare energy minus its value at
-  the cutoff, and the force is still the derivative of the bare energy;
+- with =shift= true, the pair energy is the bare energy minus its value at the
+  cutoff, and the force is still the derivative of the bare energy;
 - the force on atom =i= along =d = r_i - r_j= is =fscale * d= with
   =fscale = (A/rho) exp(-r/rho) / r - 6 C / r^8=.
 
-The attraction is evaluated from powers of =1/r^2=, and it is skipped
-when =C= is 0.
+The attraction is evaluated from powers of =1/r^2=, and it is skipped when =C=
+is 0.
 As =r= goes to 0 that attraction and its force are undefined.
-A separation of 0, or any pair that makes the energy or a force
-component non-finite, throws =std::domain_error=.
+A separation of 0, or any pair that makes the energy or a force component
+non-finite, throws =std::domain_error=.
 
 Pairs with =r= above the cutoff contribute nothing.
 A pair at exactly the cutoff is included.
 The cell is required.
-The neighbour layer folds an orthorhombic cell with round-to-nearest images
-and a cell that is not orthorhombic with the general minimum image.
-The call writes the stress only when =ForceInput::compute_stress= is set and
-the cell volume is positive.
+The neighbour layer folds an orthorhombic cell with round-to-nearest images and
+a cell that is not orthorhombic with the general minimum image.
+The call writes the stress only when =ForceInput::compute_stress= is set and the
+cell volume is positive.
 An empty species list does not read atomic numbers.
 A non-empty list selects =A=, =rho= and =C= by the unordered pair of atomic
 numbers and does not mix missing pairs.
 In the stored neighbour mode the skin is one fifth of the cutoff.
-Below two million atoms, =Auto= asks the neighbour layer for a stored
-list. At two million atoms and above it passes =Auto= through.
-The layer stores the pair index when that index fits in a 32-bit
-offset and in the memory reported as available, and it streams when
-the index does not fit.
-When available memory is not reported the layer still stores the index
-that fits the 32-bit bound.
-A stored request is held to the same fit test, so the atom count
-does not by itself switch the walk to a stream.
+Below two million atoms, =Auto= asks the neighbour layer for a stored list.
+At two million atoms and above it passes =Auto= through.
+The layer stores the pair index when that index fits in a 32-bit offset and in
+the memory reported as available, and it streams when the index does not fit.
+When available memory is not reported the layer still stores the index that fits
+the 32-bit bound.
+A stored request is held to the same fit test, so the atom count does not by
+itself switch the walk to a stream.
 
 *** Parameters
 
@@ -834,9 +832,9 @@ The example below prints these defaults as 10.0, 0.0, 1.0, 0.0 and shift 0.
 =pair_coeff= and =rgpot-eval= use the same names in lower case, and =cutoff=
 defaults to the host cutoff when that cutoff is positive.
 =table= replaces the uniform =A=, =rho= and =C=.
-The LAMMPS =pair_style buck= page gives one example coefficient set,
-=A= 100 eV, =rho= 1.5 Angstrom and =C= 200 eV Angstrom^6, with a style cutoff
-of 2.5 Angstrom.
+The LAMMPS =pair_style buck= page gives one example coefficient set, =A= 100 eV,
+=rho= 1.5 Angstrom and =C= 200 eV Angstrom^6, with a style cutoff of 2.5
+Angstrom.
 Those numbers are an example, not a default of this class.
 
 *** Example
@@ -890,73 +888,57 @@ has_stress 1
 #+end_example
 
 An independent evaluation of the formula, in double precision, prints the same
-energy 23.234713811573 eV, the same force on atom 1, 8.198142541048 eV/Angstrom,
-and the same =stress_xx=, -2.561919544078e-04 eV/Angstrom^3.
+energy 23.234713811573 eV, the same force on atom 1, 8.198142541048
+eV/Angstrom, and the same =stress_xx=, -2.561919544078e-04 eV/Angstrom^3.
 The cell side in the program is 40.0 Angstrom.
 
 *** Literature
 
-- Buckingham, Proc. R. Soc. Lond. A 168, 264 (1938),
-  doi:10.1098/rspa.1938.0173, the exp-6 equation of state for helium, neon
-  and argon.
+- Buckingham, Proc.
+  R. Soc.
+  Lond.
+  A 168, 264 (1938), doi:10.1098/rspa.1938.0173, the exp-6 equation of state for
+  helium, neon and argon.
   The kernel here is the pair term of that form, not a fit from the paper.
-- Thompson and coauthors, Comput. Phys. Commun. (2022),
-  doi:10.1016/j.cpc.2021.108171, LAMMPS.
-  =pair_style buck= is the form implemented in =BuckinghamPot.cc=, including
-  the optional energy shift.
-- Abraham and coauthors, SoftwareX (2015),
-  doi:10.1016/j.softx.2015.06.001, GROMACS.
+- Thompson and coauthors, Comput.
+  Phys.
+  Commun. (2022), doi:10.1016/j.cpc.2021.108171, LAMMPS.
+  =pair_style buck= is the form implemented in =BuckinghamPot.cc=, including the
+  optional energy shift.
+- Abraham and coauthors, SoftwareX (2015), doi:10.1016/j.softx.2015.06.001,
+  GROMACS.
   The manual writes the same pair with =B = 1/rho= and states that =gmx mdrun=
   no longer runs it.
 - No paper of Rohit Goswami read for this page defines this kernel.
-  The Gaussian-process saddle search, doi:10.1021/acs.jctc.5c00866, and the
-  eOn release, doi:10.5281/zenodo.18529495, are his and are already separate
-  parts of the library.
+  The Gaussian-process saddle search,
+  doi:10.1021/acs.jctc.5c00866, and the eOn release, doi:10.5281/zenodo.18529495,
+  are his and are already separate parts of the library.
 
 ** =Mie= Mie pair potential
 
 *** What it is and how to reach it
 
 =Mie= is the Mie pair of LAMMPS =pair_style mie/cut=.
-The pair energy inside the cutoff is
-C epsilon ((sigma/r)^n - (sigma/r)^m),
-and C is (n/(n-m)) (n/m)^(m/(n-m)).
+The pair energy inside the cutoff is C epsilon ((sigma/r)^n - (sigma/r)^m), and
+C is (n/(n-m)) (n/m)^(m/(n-m)).
 Energies are eV and lengths are Angstrom.
-In C++ it is =rgpot::MiePot=, built from =rgpot::MieConfig=
-(header =CppCore/rgpot/Mie/MiePot.hpp=).
-=pair_coeff * * Mie= takes =epsilon=, =sigma=, =n=, =m=, =cutoff=, =shift=
-and =table=.
+In C++ it is =rgpot::MiePot=, built from =rgpot::MieConfig= (header
+=CppCore/rgpot/Mie/MiePot.hpp=).
+=pair_coeff * * Mie= takes =epsilon=, =sigma=, =n=, =m=, =cutoff=, =shift= and
+=table=.
 The PLUMED action and =rgpot-eval Mie= take those options.
 An empty =pairs= list uses =epsilon=, =sigma=, =n= and =m= for every pair.
-A filled list gives one coefficient set to each unordered species pair,
-and the call reads atomic numbers.
+A filled list gives one coefficient set to each unordered species pair, and the
+call reads atomic numbers.
 
 *** Functional form
 
 Pairs beyond the cutoff contribute nothing.
-This differs from LAMMPS mie/cut, which uses r < rc.
-With =shift= set, the energy subtracts the unshifted pair energy evaluated
-at the cutoff.
-The force is the derivative of the unshifted pair, so the shift leaves it
-unchanged.
-The call writes the Cauchy stress when =ForceInput::compute_stress= is true
-and the cell volume is positive.
-A return from that request carries the tensor.
-Pairs use the minimum image in each periodic direction.
-Below 2000000 atoms the kernel requests a stored list and falls back
-to streaming when the pair-index bound or memory does not fit.
-The stored list keeps a skin of one fifth of the cutoff.
-=forceImpl=, =operator()= and =forcePerAtom= share one publish path.
-A guard throw is =std::invalid_argument=.
-A null output, a null force pointer, a null cell or a missing species row
-leaves the caller energy, variance, forces, per-atom arrays, =has_stress=
-and the stress tensor as they were.
-=operator()= takes the cell by reference.
-A separation of 0 throws =std::domain_error=.
-A result that is not finite throws the same error, which happens when a
-power of sigma/r or the force overflows as =r= goes to 0.
-The same error is thrown when a per-atom virial or the stress overflows
-and the energy and the force stay finite.
+This differs from LAMMPS
+mie/cut, which uses r < rc. With =shift= set, the energy subtracts the unshifted pair energy evaluated at the cutoff. The force is the derivative of the unshifted pair, so the shift leaves it unchanged. The call writes the Cauchy stress when =ForceInput::compute_stress= is true and the cell volume is positive. A return from that request carries the tensor. Pairs use the minimum image in each periodic direction. Below 2000000 atoms the kernel requests a stored list and falls back to streaming when the pair-index bound or memory does not fit. The stored list keeps a skin of one fifth of the cutoff. =forceImpl=, =operator()= and =forcePerAtom= share one publish path. A guard throw is =std::invalid_argument=. A null output, a null force pointer, a null cell or a missing species row leaves the caller energy, variance, forces, per-atom arrays, =has_stress= and the stress tensor as they were. =operator()= takes the cell by reference. A separation of 0 throws =std::domain_error=. A result that is not finite throws the same error, which happens when a power of sigma/r
+or the force overflows as =r= goes to 0.
+The same error is thrown when a per-atom virial or the stress overflows and the
+energy and the force stay finite.
 That throw publishes nothing.
 The caller energy, variance, forces, per-atom arrays, =has_stress= and the
 stress tensor stay as they were.
@@ -1056,20 +1038,18 @@ has_stress 1
 
 The printed prefactor is the 12-6 value of C, so that pair is the shifted
 Lennard-Jones form.
-The energy line is eV and the force line is eV/Angstrom.
-The stress line is eV/Angstrom^3.
+The energy line is eV and the force line is
+eV/Angstrom. The stress line is eV/Angstrom^3.
 
 *** Literature
 
-- Gustav Mie, Annalen der Physik (1903),
-  doi:10.1002/andp.19033160802,
-  Zur kinetischen Theorie der einatomigen Körper.
+- Gustav Mie, Annalen der Physik (1903), doi:10.1002/andp.19033160802, Zur
+  kinetischen Theorie der einatomigen Körper.
 - Carlos Avendaño and coauthors, The Journal of Physical Chemistry B (2011),
-  doi:10.1021/jp204908d,
-  the coarse-grained Mie site used for this pair form.
+  doi:10.1021/jp204908d, the coarse-grained Mie site used for this pair form.
 - Thompson and coauthors, Computer Physics Communications (2022),
-  doi:10.1016/j.cpc.2021.108171,
-  LAMMPS, whose =pair_style mie/cut= this kernel evaluates.
+  doi:10.1016/j.cpc.2021.108171, LAMMPS, whose =pair_style mie/cut= this kernel
+  evaluates.
 
 
 ** =SuttonChen= Sutton-Chen many-body potential
@@ -1087,9 +1067,9 @@ There is also a C entry point, =rgpot_sutton_chen_energy_forces=.
 Python has no class for it and =potserv= has no type for it.
 =pair_coeff * * SuttonChen=, the PLUMED action and =rgpot-eval SuttonChen= take
 =preset= (=platinum= or =gold=), =epsilon=, =c=, =a=, =n=, =m= and =cutoff=, and
-build it periodic. The host asks for the stress because =caps().stress=
-is true. The config stress flag stays off, so a force-only call skips
-the virial.
+build it periodic.
+The host asks for the stress because =caps().stress= is true.
+The config stress flag stays off, so a force-only call skips the virial.
 The convention, the stress, the thread rules and the checks are in the
 [[file:../reference/sutton_chen.org][Sutton-Chen reference]] and are not
 repeated here.
@@ -1136,8 +1116,7 @@ The two rows are the functions =sutton_chen_platinum()= and =sutton_chen_gold()=
 in =CppCore/rgpot/SuttonChen/SuttonChenScales.cc=, which set =c=, =n= and =m= to
 the table values and take only =epsilon= and =a= from the row.
 The
-=pair_coeff= and =rgpot-eval= route sets =periodic= true and leaves
-=stress= false (=engines/pot_spec.cpp=).
+=pair_coeff= and =rgpot-eval= route sets =periodic= true and leaves =stress= false (=engines/pot_spec.cpp=).
 
 The numbers agree with the literature.
 Table I of Çağın, Dereli, Uludoğan and Tomak (arXiv:cond-mat/9709114) lists, as
@@ -1371,9 +1350,12 @@ GROMACS drop-in reference]].
 The constructor multiplies =u0= by =rgpot_md_kj_per_ev()= (96.48533212331
 kJ/mol per eV) and the two lengths by 0.1 nm per Angstrom (=CppCore/rgpot/ExternalPot/md_units.hpp=). With an empty =engine_path=
 the call runs an =LJ= kernel with
-=switch_width= 0 in Angstrom and eV, so the energy is the shifted =4 u0 [(psi/r)^12 - (psi/r)^6]= minus its value at the cutoff, with the minimum image, and the call writes the stress when =ForceInput::compute_stress= is set. With an =engine_path=
-the library must export =rgpot_engine_create=, =rgpot_engine_destroy= and
-=rgpot_md_native_force=; every call converts positions and cell to nanometres, passes them on, and converts the energy and forces back to eV and eV/Angstrom, and the native call clears =has_stress= and the tensor. The in-tree =engines/native_lj_engine.cpp=
+=switch_width= 0 in Angstrom and eV, so the energy is the shifted =4 u0 [(psi/r)^12 - (psi/r)^6]= minus its value at the cutoff, with the minimum image, and the call writes the stress when =ForceInput::compute_stress=
+is set. With an
+=engine_path= the library must export =rgpot_engine_create=, =rgpot_engine_destroy= and =rgpot_md_native_force=;
+every call converts positions and cell to nanometres, passes them on, and
+converts the energy and forces back to eV and
+eV/Angstrom, and the native call clears =has_stress= and the tensor. The in-tree =engines/native_lj_engine.cpp=
 is such a library.
 
 *** Parameters

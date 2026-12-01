@@ -118,8 +118,8 @@ Voigt order (xx, yy, zz, yz, xz, xy) with the ASE sign, \(\sigma = V^{-1}
 | =stresses= | =LJPot=, =MorsePot=, =EMTPot=, and a default =EAMTablePot= |
 
 =free_energy= equals =energy=: these potentials have no electronic entropy term.
-For =LJPot=, =LJClusterPot=, =MorsePot= and =EAMTablePot=, a pair term goes
-half to each atom in =energies=.
+For =LJPot=, =LJClusterPot=, =MorsePot= and =EAMTablePot=, a pair term goes half
+to each atom in =energies=.
 An =EMTPot= entry is that atom's own =Ec + Eas - E0=.
 =stresses= is the per-atom virial over the cell volume, the convention of ASE's
 =LennardJones=; it sums to =stress=.

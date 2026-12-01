@@ -22,8 +22,9 @@ A call takes the natural coordinates from the first =dimensions()= doubles of
 (eV/Angstrom) as the negative gradient into the same entries of =F=. =evaluateCoordinates= returns the energy, the gradient and the product =H v= for a direction =v= in one call, which is how the examples read the curvature. Only =MullerBrown= has a Python class (=rgpot.MullerBrownPot=); the other nine have none. None is a name of =rgpot-eval= or of =pair_coeff=, because the name list of =engines/pot_spec.cpp= does not contain them; see [[file:../reference/potential_names.org][Potential
 names and options]]. Each section names the C++ class and, where that path
 exists, the =potserv= name (see [[file:../reference/cli.org][command line]]),
-the classical engine name (see [[file:../reference/engine_abi.org][Engine plugin
-ABI]]) and the C model entry point (see [[file:../reference/c_abi.org][C ABI]]).
+the classical engine name (see
+[[file:../reference/engine_abi.org][Engine plugin ABI]]) and the C model entry
+point (see [[file:../reference/c_abi.org][C ABI]]).
 
 Among the papers by Goswami on saddle searches, only the tutorial review on
 Bayesian optimization names a surface listed here in its text: it runs the
@@ -441,8 +442,9 @@ A zero bond length throws =std::domain_error=, and so does a vanishing radicand,
 because the root is not differentiable there.
 There is no cutoff or switch, and the coordinate count must be 9.
 For =HH2= all three pairs use the same curve.
-An isolated diatom at its =re= has energy equal to the negative of De in
-this form. The triplet term does not change that limit.
+An isolated diatom at its =re= has energy equal to the negative of De in this
+form.
+The triplet term does not change that limit.
 For the curve below, De is 4.7473 eV.
 The isolated diatom is -4.7473 eV.
 
@@ -541,8 +543,8 @@ collinear Hessian eigenvalues -11.901 7.193 eV/A^2
 #+end_example
 
 
-The saddle point has equal bond lengths of 0.93197 Angstrom and one
-negative collinear eigenvalue.
+The saddle point has equal bond lengths of 0.93197 Angstrom and one negative
+collinear eigenvalue.
 It lies 0.4342 eV above the separated H + H2 energy in this form.
 Compare that value with the barrier of the system being modelled before using
 this preset as a quantitative H3 surface.
@@ -603,8 +605,8 @@ two files agree.
 
 With the conversion factors above these are De = 4.616 eV and re = 1.27455
 Angstrom for HCl, and De = 2.514 eV and re = 1.9879 Angstrom for Cl2.
-The source comment cites Connor, Jakubetz, Manz and Whitehead for the Morse curves and
-the Sato parameters.
+The source comment cites Connor, Jakubetz, Manz and Whitehead for the Morse
+curves and the Sato parameters.
 The registry record of that paper, J. Chem.
 Phys. 72, 6209 (1980), lists the authors Connor, Jakubetz, Manz and Whitehead.
 Its table could not be retrieved, so the constants are not compared with it.
@@ -695,8 +697,8 @@ collinear Hessian eigenvalues -0.287 33.558 eV/A^2
 
 
 The reaction energy of this surface is -2.1020 eV.
-The collinear saddle point has an H-Cl distance of 2.2488 Angstrom
-and a Cl-Cl distance of 2.0016 Angstrom.
+The collinear saddle point has an H-Cl distance of 2.2488 Angstrom and a Cl-Cl
+distance of 2.0016 Angstrom.
 It lies 0.0652 eV above the reactants and has one negative eigenvalue.
 Compare that value with the barrier of the system being modelled before using
 this preset as a quantitative H + Cl2 surface.
@@ -838,8 +840,8 @@ collinear Hessian eigenvalues -0.434 55.048 eV/A^2
 
 
 The reaction energy of this surface is -1.3774 eV.
-The collinear saddle point has an F-H distance of 1.5413 Angstrom and
-an H-H distance of 0.7618 Angstrom, 0.0462 eV above the reactants.
+The collinear saddle point has an F-H distance of 1.5413 Angstrom and an H-H
+distance of 0.7618 Angstrom, 0.0462 eV above the reactants.
 Compare that value with the barrier of the system being modelled before using
 this preset as a quantitative F + H2 surface.
 
@@ -856,9 +858,9 @@ this preset as a quantitative F + H2 surface.
 =LepsCollinear= is a collinear LEPS whose AB, BC and AC bonds each have a well
 depth, a range, an equilibrium distance and a Sato parameter.
 The historical preset is the Model I set chosen in Appendix A.1 of Jonsson,
-Mills and Jacobsen, Nudged elastic band method for finding minimum energy
-paths of transitions, in Classical and Quantum Dynamics in Condensed Phase
-Simulations (World Scientific, 1998).
+Mills and Jacobsen, Nudged elastic band method for finding minimum energy paths
+of transitions, in Classical and Quantum Dynamics in Condensed Phase Simulations
+(World Scientific, 1998).
 It takes the same nine Cartesian coordinates as the Morse presets, and
 =evaluateCollinear= reduces that path to the two bond lengths.
 
@@ -871,48 +873,42 @@ It takes the same nine Cartesian coordinates as the Morse presets, and
 - Classical engine :: none.
 - C model API :: =rgpot_builtin_leps_collinear_new=, with
   =rgpot_leps_collinear_config_historical= and
-  =rgpot_builtin_leps_collinear_eval=. A NULL config is the historical preset.
+  =rgpot_builtin_leps_collinear_eval=.
+  A NULL config is the historical preset.
 
 *** Functional form
 
 The source evaluates this surface directly in eV and Angstrom.
 There is no Hartree or Bohr conversion.
-For bond p, with distance r_p, v_p = alpha_p (r_p - re_p) and
-t_p = exp(-v_p):
+For bond p, with distance r_p, v_p = alpha_p (r_p - re_p) and t_p = exp(-v_p):
 
 - Coulomb term Q_p = 0.5 D_p (1.5 t_p^2 - t_p) / (1 + S_p).
 - Exchange term J_p = 0.25 D_p (t_p^2 - 6 t_p) / (1 + S_p).
 - Energy E = Q_AB + Q_BC + Q_AC - sqrt(J_AB^2 + J_BC^2 + J_AC^2 - J_AB J_BC
   - J_BC J_AC - J_AB J_AC).
 
-The pairs are the same as the Morse presets: AB is atoms (0, 1), BC is atoms
-(1, 2) and AC is atoms (0, 2).
+The pairs are the same as the Morse presets: AB is atoms (0, 1), BC is atoms (1, 2)
+and AC is atoms (0, 2).
 Q and J follow Appendix A.1 of Jonsson, Mills and Jacobsen (1998).
-They are (1E + 3E) / (2 (1 + S)) and (1E - 3E) / (2 (1 + S)), with the
-Morse singlet 1E = D (t^2 - 2 t) and the anti-Morse triplet
-3E = (D / 2) (t^2 + 2 t).
+They are (1E + 3E) / (2 (1 + S)) and (1E - 3E) / (2 (1 + S)), with the Morse
+singlet 1E = D (t^2 - 2 t) and the anti-Morse triplet 3E = (D / 2) (t^2 + 2 t).
 The shared divisor (1 + S) is that appendix equation.
-Sato's overlap weight scales the singlet and the triplet with opposite
-signs, and it is not this shared divisor.
-With the shared divisor an isolated diatom sits at -D / (1 + S)
-when D is positive, and at 1.5 D / (1 + S) when D is negative,
-not at -D.
-For the AB bond of this preset, D = 4.746 and S = 0.05, the positive
-value is -4.52 eV. The same bond with D = -4.746 sits at -6.78 eV.
-The Morse presets leave the singlet unscaled and multiply only
-the triplet by (1 - S) / (1 + S). That path is unchanged.
-=evaluateCollinear(r_AB, r_BC)= sets r_AC = r_AB + r_BC by placing the atoms
-at (0, 0, 0), (r_AB, 0, 0) and (r_AB + r_BC, 0, 0).
-It returns the energy and (dE/dr_AB, dE/dr_BC).
-dE/dr_AB is the x gradient of atom 1 plus the x gradient of atom 2, and
-dE/dr_BC is the x gradient of atom 2.
-The same call works on =HH2=, =HCl2= and =FH2=.
-A parameter that is not finite, an alpha or re that is not positive, or a
-Sato parameter with 1 + S <= 0 is rejected at construction.
-A distance that is not finite, or that is not positive, is rejected by
-=evaluateCollinear=.
-A zero bond length on the nine-coordinate path throws =std::domain_error=, and
-so does a vanishing radicand.
+Sato's overlap weight scales the singlet and the triplet with opposite signs,
+and it is not this shared divisor.
+With the shared divisor an isolated diatom sits at -D / (1 + S) when D is
+positive, and at 1.5 D / (1 + S) when D is negative, not at -D.
+For the AB bond of this preset, D = 4.746 and S = 0.05, the positive value is
+-4.52 eV.
+The same bond with D = -4.746 sits at -6.78 eV.
+The Morse presets leave the singlet unscaled and multiply only the triplet by (1 -
+S) / (1 + S).
+That path is unchanged.
+=evaluateCollinear(r_AB, r_BC)= sets r_AC = r_AB +
+r_BC by placing the atoms at (0, 0, 0), (r_AB, 0, 0) and (r_AB + r_BC, 0, 0).
+It returns the energy and (dE/dr_AB, dE/dr_BC). dE/dr_AB is the x gradient of
+atom 1 plus the x gradient of atom 2, and
+dE/dr_BC is the x gradient of atom 2. The same call works on =HH2=, =HCl2= and =FH2=. A parameter that is not finite, an alpha or re that is not positive, or a Sato parameter with 1 + S <= 0 is rejected at construction. A distance that is not finite, or that is not positive, is rejected by =evaluateCollinear=. A zero bond length on the nine-coordinate path throws =std::domain_error=,
+and so does a vanishing radicand.
 
 *** Parameters
 
@@ -929,8 +925,8 @@ The constants are stored as written, in eV and Angstrom.
 
 *** Example
 
-The program builds the historical preset and prints the reactant, the
-symmetric point and the product.
+The program builds the historical preset and prints the reactant, the symmetric
+point and the product.
 
 #+attr_rgpot: run link=rgpot
 #+begin_src cpp
@@ -959,32 +955,33 @@ product -3.648401 eV
 #+end_example
 
 The reactant energy is -4.518018 eV.
-The figure 1.195914 eV is the energy of the symmetric point (0.929, 0.929)
-above the reactant (0.742, 4.0).
+The figure 1.195914 eV is the energy of the symmetric point (0.929, 0.929) above
+the reactant (0.742, 4.0).
 That point is not stationary.
 The gradient there is not symmetric, because S_AB is 0.05 and S_BC is 0.30.
 The product energy is -3.648401 eV.
 
 *** Literature
 
-- Sato, J. Chem. Phys. 23, 592-593 (1955), doi:10.1063/1.1742043.
+- Sato, J. Chem.
+  Phys. 23, 592-593 (1955), doi:10.1063/1.1742043.
   Cited for the method name.
-  The overlap weight in that letter scales the singlet and the triplet
-  with opposite signs.
-- Jonsson, Mills and Jacobsen, Nudged elastic band method for finding
-  minimum energy paths of transitions, in Classical and Quantum Dynamics
-  in Condensed Phase Simulations (World Scientific, 1998), Appendix A.1.
-  The Model I constants in the table, and the Q and J equation with the
-  shared divisor (1 + S).
+  The overlap weight in that letter scales the singlet and the triplet with
+  opposite signs.
+- Jonsson, Mills and Jacobsen, Nudged elastic band method for finding minimum
+  energy paths of transitions, in Classical and Quantum Dynamics in Condensed
+  Phase Simulations (World Scientific, 1998), Appendix A.1.
+  The Model I constants in the table, and the Q and J equation with the shared
+  divisor (1 + S).
   The appendix cites Polanyi and Wong only for the LEPS form.
-- Polanyi and Wong, J. Chem. Phys. 51, 1439-1450 (1969),
-  doi:10.1063/1.1672194.
+- Polanyi and Wong, J. Chem.
+  Phys. 51, 1439-1450 (1969), doi:10.1063/1.1672194.
   The LEPS functional form.
-- Henkelman, Johannesson and Jonsson, Methods for finding saddle points
-  and minimum energy paths, in Theoretical Methods in Condensed Phase
-  Chemistry (2002), doi:10.1007/0-306-46949-9_10.
-  A related test surface that uses b = 0.80 with A and C fixed, plus a
-  harmonic term and a Gaussian.
+- Henkelman, Johannesson and Jonsson, Methods for finding saddle points and
+  minimum energy paths, in Theoretical Methods in Condensed Phase Chemistry
+  (2002), doi:10.1007/0-306-46949-9_10.
+  A related test surface that uses b = 0.80 with A and C fixed, plus a harmonic
+  term and a Gaussian.
   It is not the source of this preset.
 - No paper by Goswami is cited for this surface.
 

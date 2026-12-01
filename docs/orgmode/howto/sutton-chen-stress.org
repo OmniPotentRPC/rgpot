@@ -80,8 +80,8 @@ std::printf("pressure %.4f GPa\n",
 #+end_src
 
 After the call, =out.has_stress= is 1 when the stress tensor was written.
-With a request and a cell of zero volume (or a null box on a non-periodic
-call), the call sets it to 0 and zeroes the tensor.
+With a request and a cell of zero volume (or a null box on a non-periodic call),
+the call sets it to 0 and zeroes the tensor.
 The request is =ForceInput::compute_stress= or =SuttonChenConfig::stress=.
 With both false, the call sets =has_stress= to 0 and zeroes the tensor.
 

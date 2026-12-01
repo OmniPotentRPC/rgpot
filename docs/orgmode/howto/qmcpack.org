@@ -9,34 +9,34 @@
 A variational or diffusion Monte Carlo energy is a sample mean, so the reply
 carries three numbers: the energy, one standard error of it, and the effective
 number of independent samples behind that error.
-A surrogate model such as a Gaussian process takes the squared standard error
-as the noise of the observation.
+A surrogate model such as a Gaussian process takes the squared standard error as
+the noise of the observation.
 
 Two limits apply to every call.
 
 - Forces are not returned.
   Over RPC the reply has =forcesValid = false= and an empty =forces= list.
   In process every entry of =ForceOut::F= is a NaN.
-- The caller owns the mapping from a geometry to its orbital file.
-  rgpot does not run the density functional step that produces the orbitals.
+- The caller owns the mapping from a geometry to its orbital file. rgpot does
+  not run the density functional step that produces the orbitals.
   The caller prepares one file per geometry and names it with an integer key.
 
 The class is in =CppCore/rgpot/QMCPot/= and reports =PotType::QMC=.
 It is the frontend of the split qmcpackc engine: it opens =libqmcpackc= at run
 time and keeps one engine session.
-The engine renders the input, runs QMCPACK, reads the =scalar.dat= and
-estimates the error, so rgpot links no QMCPACK library and carries no QMCPACK
-code, parser or estimator.
+The engine renders the input, runs QMCPACK, reads the =scalar.dat= and estimates
+the error, so rgpot links no QMCPACK library and carries no QMCPACK code, parser
+or estimator.
 The energy of a geometry is cumulative.
 A call for the geometry of the call before it makes the engine sample further
 and pool the new blocks with the earlier ones, so the error bar shrinks from
 call to call.
-QMCPACK is described in Kim et al., J. Phys.: Condens. Matter 30, 195901
-(2018),
-doi:10.1088/1361-648X/aab9c3, and in Kent et al., J. Chem. Phys. 152, 174105 (2020), doi:10.1063/5.0004860.
-[[file:../reference/cpp_backends.org][The backend reference]] lists the class
-members, and [[file:../reference/potential_config.org][PotentialConfig arms]]
-lists the wire fields.
+QMCPACK is described in Kim et al., J. Phys.: Condens.
+Matter 30, 195901 (2018), doi:10.1088/1361-648X/aab9c3, and in Kent et al., J.
+Chem.
+Phys. 152, 174105 (2020),
+doi:10.1063/5.0004860. [[file:../reference/cpp_backends.org][The backend reference]] lists the class members, and [[file:../reference/potential_config.org][PotentialConfig
+arms]] lists the wire fields.
 
 ** Build
 
@@ -139,22 +139,22 @@ The =qmcpack= arm of =PotentialConfig= carries a =QmcpackParams=.
 | =orbitalFileTemplate=     | empty     | Path with =@RGPOT_ORBITAL_KEY@=                              |
 
 =command= is an argument vector, not a shell line, so no quoting applies.
-In each argument, =@RGPOT_INPUT@= becomes the input file name and
-=@RGPOT_WORKDIR@= the run directory, which is also the working directory of
-the process.
+In each argument,
+=@RGPOT_INPUT@= becomes the input file name and =@RGPOT_WORKDIR@= the run
+directory, which is also the working directory of the process.
 The first argument is a path, or a bare name looked up on =PATH=.
 A parallel launch is spelled out in full, for example =mpirun=, =-np=, =32=,
 =qmcpack=, =@RGPOT_INPUT@=.
 An empty =command= selects the arm of the engine that runs QMCPACK inside the
-process and keeps the wavefunction and the walkers in memory between calls;
-only a build of the engine linked to QMCPACK has it.
+process and keeps the wavefunction and the walkers in memory between calls; only
+a build of the engine linked to QMCPACK has it.
 
 Without =targetEnergyUncertainty= each request runs one section.
 With it, one request runs sections until the pooled standard error is at or
 below the target or the pool holds =maxBlocks= blocks, so =maxBlocks= is
 required with a target.
-A request that finds the target already met runs nothing and returns the
-pooled result.
+A request that finds the target already met runs nothing and returns the pooled
+result.
 
 #+attr_rgpot: fragment needs a potserv on port 12345 started as QMCPACK, pycapnp, libqmcpackc and QMCPACK
 #+begin_src python
@@ -178,8 +178,8 @@ assert reply.ok, reply.message
 
 =potserv <port> QMCPACK= starts a server with no configuration.
 A =calculate= before =configure= fails with a message that says so.
-Each =configure= with the =qmcpack= arm replaces the configuration and starts
-a new engine session, which drops the pooled blocks; a rejected one leaves the
+Each =configure= with the =qmcpack= arm replaces the configuration and starts a
+new engine session, which drops the pooled blocks; a rejected one leaves the
 previous configuration in place.
 
 ** Name the orbital file
@@ -193,9 +193,9 @@ The key belongs to one request, and a request with another key is another
 geometry to the engine: it starts a new pool.
 A request without a key, sent to a system template that holds
 =@RGPOT_ORBITAL_FILE@= or =@RGPOT_ORBITAL_KEY@=, fails before anything runs.
-Neither rgpot nor the engine checks that the file exists or that it belongs to the geometry;
-QMCPACK reports a missing file, and the wrong orbitals for a geometry give a
-wrong energy without any error.
+Neither rgpot nor the engine checks that the file exists or that it belongs to
+the geometry; QMCPACK reports a missing file, and the wrong orbitals for a
+geometry give a wrong energy without any error.
 
 ** Read the result
 
@@ -207,8 +207,8 @@ wrong energy without any error.
 | =PotentialResult.forcesValid=       | false                                                |
 | =PotentialResult.forces=            | empty                                                |
 
-=Capabilities.energyStochastic= is true for this backend and its operations
-list holds =energy= only, so a client can learn both before the first call.
+=Capabilities.energyStochastic= is true for this backend and its operations list
+holds =energy= only, so a client can learn both before the first call.
 
 #+attr_rgpot: fragment continues the block above
 #+begin_src python
@@ -224,31 +224,31 @@ assert not result.forcesValid
 #+end_src
 
 The ASE calculator =rgpot.ase.RgpotRpcCalculator= reads the same fields.
-Against this backend it implements =energy= and =free_energy= only, puts
-=energy_uncertainty= and =energy_samples= in =results=, and raises
-=PropertyNotImplementedError= for forces.
+Against this backend it implements =energy= and
+=free_energy= only, puts =energy_uncertainty= and =energy_samples= in =results=,
+and raises =PropertyNotImplementedError= for forces.
 The Rust client call is =RpcClient::calculate_energy=, which returns an
 =EnergyEstimate=.
 
 ** How the error bar is computed
 
 The engine computes it; its documentation has the full statement.
-QMCPACK writes one =scalar.dat= per section, with one row per block and a
-header line that names the columns, and the engine takes =LocalEnergy=,
+QMCPACK writes one =scalar.dat= per section, with one row per block and a header
+line that names the columns, and the engine takes =LocalEnergy=,
 =LocalEnergy_sq= and =BlockWeight= by name.
 
 1. A section that starts new walkers loses its leading =equilibrationBlocks=
    rows.
-   When that field is 0 the count is chosen by the marginal standard error
-   rule of White, Simulation 69, 323 (1997), doi:10.1177/003754979706900601.
+   When that field is 0 the count is chosen by the marginal standard error rule
+   of White, Simulation 69, 323 (1997), doi:10.1177/003754979706900601.
    A section that continues the walkers of the section before it keeps every
    row.
 2. The rows every section of the geometry keeps are pooled, in the order the
    sections ran.
 3. The energy is the mean of =LocalEnergy= weighted by =BlockWeight= over the
    pool.
-4. The standard error follows Flyvbjerg and Petersen, J. Chem. Phys. 91, 461
-   (1989), doi:10.1063/1.457480.
+4. The standard error follows Flyvbjerg and Petersen, J. Chem.
+   Phys. 91, 461 (1989), doi:10.1063/1.457480.
    Neighbouring blocks are merged in pairs, again and again, and the standard
    error of the mean is computed at every level.
    The engine reports the first level that no later level exceeds by more than
@@ -257,9 +257,9 @@ header line that names the columns, and the engine takes =LocalEnergy=,
    ratio of the standard error at level 0 to the one reported.
 
 The call is an error while fewer than 16 rows are pooled.
-When the level reported holds fewer than 16 merged blocks the estimate was
-still growing; the engine then reports the largest standard error of any level
-and does not count a target as met.
+When the level reported holds fewer than 16 merged blocks the estimate was still
+growing; the engine then reports the largest standard error of any level and
+does not count a target as met.
 Plan a section for at least 64 blocks.
 
 ** Failures

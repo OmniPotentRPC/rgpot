@@ -157,20 +157,23 @@ explicit ModifiedMullerBrownPot(double amplitude = 9.0, double waveNumber = 5.0)
 
 - Inputs :: none; an enum.
 - Units :: none.
-- Outputs :: =Historical=, the collinear constants in =LepsCollinearParams::preset=.
+- Outputs :: =Historical=, the collinear constants in
+  =LepsCollinearParams::preset=.
 - Errors :: none.
 
 *** =rgpot::LepsCollinearParams=
 
-- Inputs :: =ab=, =bc= and =ac=, one bond each. A bond holds =d= (well depth),
-  =alpha= (range), =re= (equilibrium distance) and =s= (Sato parameter).
+- Inputs :: =ab=, =bc= and =ac=, one bond each.
+  A bond holds =d= (well depth), =alpha= (range), =re= (equilibrium distance)
+  and =s= (Sato parameter).
 - Units :: eV, per Angstrom, Angstrom and a dimensionless Sato parameter.
   These are the units of the historical constants, not Hartree or Bohr.
-- Outputs :: =preset= returns the =Historical= set: every bond has =alpha=
-  1.942 and =re= 0.742, =ab= and =bc= have =d= 4.746, =ac= has =d= 3.445,
-  and the Sato parameters are 0.05, 0.30 and 0.05 on =ab=, =bc= and =ac=.
+- Outputs :: =preset= returns the =Historical= set: every bond has =alpha= 1.942
+  and =re= 0.742, =ab= and =bc= have =d= 4.746, =ac= has =d= 3.445, and the Sato
+  parameters are 0.05, 0.30 and 0.05 on =ab=, =bc= and =ac=.
 - Errors :: =preset= throws =std::invalid_argument= for a value that is not
-  =Historical=. The parameter check itself is in the =LepsPot= constructor.
+  =Historical=.
+  The parameter check itself is in the =LepsPot= constructor.
 
 *** =rgpot::LepsPot=
 
@@ -182,41 +185,46 @@ explicit LepsPot(LepsCollinearPreset preset);
 #+end_src
 
 - Inputs :: =system= for a Morse preset, or =params= / =preset= for the
-  collinear surface. =evaluateCollinear= takes =rAB= and =rBC=.
+  collinear surface.
+  =evaluateCollinear= takes =rAB= and =rBC=.
 - Units :: the Morse presets evaluate their published formulas in Hartree and
   Bohr and convert coordinates, energy, gradient and product at the rgpot
-  boundary, so the caller uses Angstrom and eV. The collinear surface is
-  already in eV and Angstrom and is not converted.
+  boundary, so the caller uses Angstrom and eV.
+  The collinear surface is already in eV and Angstrom and is not converted.
 - Outputs :: the London-Eyring-Polanyi-Sato surface of three atoms, nine
   coordinates ordered atom by atom, with E = sum_p Q_p - sqrt(sum_p J_p^2 -
   J_1 J_2 - J_2 J_3 - J_3 J_1) over the pairs (0, 1), (1, 2) and (0, 2).
-  For a Morse preset each pair has a curve (De, re, exponent,
-  Sato parameter S) and t = exp(-exponent (r - re)). The singlet is
-  De (t^2 - 2 t) and the triplet is (De / 2) (1 - S) / (1 + S)
-  (t^2 + 2 t). Q is half their sum and J is half their difference.
+  For a Morse preset each pair has a curve (De, re, exponent, Sato parameter S)
+  and t = exp(-exponent (r - re)).
+  The singlet is De (t^2 - 2 t) and the triplet is (De / 2) (1 - S) / (1 + S)
+  (t^2 + 2 t).
+  Q is half their sum and J is half their difference.
   The potential types are =PotType::LepsHH2=, =LepsHCl2= and =LepsFH2=.
   Atom 0 is the single atom of H + H2, H + Cl2 and F + H2 for =HH2=, =HCl2= and
   =FH2=: atom 0 is the first H, a hydrogen and a fluorine respectively, and the
   pair (1, 2) is the diatom.
   For =LepsCollinearParams=, v = alpha (r - re) and t = exp(-v).
-  This kernel is not the Morse kernel above. Both Q and J carry the
-  shared divisor (1 + S): Q = 0.5 D (1.5 t^2 - t) / (1 + S) and
-  J = 0.25 D (t^2 - 6 t) / (1 + S). An isolated diatom sits at
-  -D / (1 + S) when D is positive and at 1.5 D / (1 + S) when D is
-  negative. The Morse kernel leaves the singlet unscaled and
-  multiplies only the triplet by (1 - S) / (1 + S). The potential type is
-  =PotType::LepsCollinear=. =paramsKey= is 0 for a Morse preset and a hash of
-  the twelve collinear parameters otherwise.
-  =evaluateCollinear= places atoms at (0, 0, 0), (r_AB, 0, 0) and
-  (r_AB + r_BC, 0, 0) and returns =energy=, =dEdrAB= and =dEdrBC=, with
-  dE/dr_AB = gradient_x of atom 1 plus gradient_x of atom 2 and
-  dE/dr_BC = gradient_x of atom 2. It is defined for every =LepsPot=.
+  This kernel is not the Morse kernel above.
+  Both Q and J carry the shared divisor (1 + S): Q = 0.5 D (1.5 t^2 - t) / (1 +
+  S) and J = 0.25 D (t^2 - 6 t) / (1 + S).
+  An isolated diatom sits at -D / (1 + S) when D is positive and at 1.5 D / (1 +
+  S) when D is negative.
+  The Morse kernel leaves the singlet unscaled and multiplies only the triplet
+  by (1 - S) / (1 + S).
+  The potential type is =PotType::LepsCollinear=.
+  =paramsKey= is 0 for a Morse preset and a hash of the twelve collinear
+  parameters otherwise.
+  =evaluateCollinear= places atoms at (0, 0, 0), (r_AB, 0, 0) and (r_AB +
+  r_BC, 0, 0) and returns =energy=, =dEdrAB= and =dEdrBC=, with dE/dr_AB =
+  gradient_x of atom 1 plus gradient_x of atom 2 and dE/dr_BC = gradient_x of
+  atom 2. It is defined for every =LepsPot=.
 - Errors :: a coordinate count other than 9 throws
   =std::invalid_argument=; a zero bond length or a vanishing exchange root throws =std::domain_error=.
   A collinear parameter that is not finite, an =alpha= or =re= that is not
   positive, or a Sato parameter with 1 + S <= 0 throws =std::invalid_argument=.
-  =evaluateCollinear= throws =std::invalid_argument= when a distance is not
-  finite and =std::domain_error= when a distance is not positive.
+  =evaluateCollinear= throws
+  =std::invalid_argument= when a distance is not finite and =std::domain_error=
+  when a distance is not positive.
 
 *** =rgpot::DoubleWellPot=
 
@@ -353,11 +361,11 @@ In particular, a missing or singular cell and an enabled term that cannot
 provide stress leave =has_stress= at 0.
 Turning the request on does not change the energy or forces.
 
-Native support is available for periodic Lennard-Jones, Morse,
-ZBL, EAM, tabulated
-EAM/Finnis--Sinclair, MEAM, EMT, Sutton--Chen, Stillinger--Weber,
-Lenosky silicon, Tersoff Si/C, D2, CPMD's D2, D3, periodic D4, QDO and NLH
-dispersion, and DSF, Ewald and SPME electrostatics.
+Native support is available for periodic Lennard-Jones, Morse, ZBL, EAM,
+tabulated
+EAM/Finnis--Sinclair, MEAM, EMT, Sutton--Chen, Stillinger--Weber, Lenosky silicon, Tersoff Si/C,
+D2, CPMD's D2, D3, periodic D4, QDO and NLH dispersion, and DSF, Ewald and SPME
+electrostatics.
 A sum reports stress only when every summand does.
 TBLite reports it for GFN1 only, from the strain derivative of its energy.
 XTB does not: a request throws, because its molecule is not periodic and the
@@ -427,20 +435,20 @@ class.
 *** =rgpot::MieConfig=
 
 - Inputs :: =cutoff= (truncation distance, default 10.0), =epsilon= (uniform
-  well depth, default 0.0), =sigma= (uniform finite diameter, default 1.0),
-  =n= (uniform repulsive exponent, default 12.0), =m= (uniform attractive
-  exponent, default 6.0), =shift= (subtract the pair energy at =cutoff=,
-  default false), =pairs= (species rows; empty selects the uniform fields).
+  well depth, default 0.0), =sigma= (uniform finite diameter, default 1.0), =n=
+  (uniform repulsive exponent, default 12.0), =m= (uniform attractive exponent,
+  default 6.0), =shift= (subtract the pair energy at =cutoff=, default false),
+  =pairs= (species rows; empty selects the uniform fields).
   Each row of =pairs= carries =z1=, =z2=, =epsilon=, =sigma=, =n= and =m=.
 - Units :: =epsilon= in eV.
   =cutoff= and =sigma= are in Angstrom.
   =n= and =m= are dimensionless.
   =z1= and =z2= are atomic numbers.
 - Outputs :: the parameters of =rgpot::MiePot=.
-- Errors :: the constructor throws =std::invalid_argument= when =cutoff=
-  is not positive or not finite, when =epsilon=, =sigma=, =n= or =m= is
-  not finite, when =sigma= is not positive, when =m= is not positive,
-  when =n= does not exceed =m=, and when the pair prefactor is not finite.
+- Errors :: the constructor throws =std::invalid_argument= when =cutoff= is not
+  positive or not finite, when =epsilon=, =sigma=, =n= or =m= is not finite,
+  when =sigma= is not positive, when =m= is not positive, when =n= does not
+  exceed =m=, and when the pair prefactor is not finite.
   A positive infinite cutoff is rejected because it is not finite.
   A non-finite energy at the cutoff throws only when =shift= is on.
   An atomic number that is not positive throws, and so does one unordered
@@ -461,23 +469,23 @@ class.
 
 *** =rgpot::BuckinghamConfig=
 
-- Inputs :: =cutoff= (truncation distance), =A= (exponential prefactor),
-  =rho= (exponential range), =C= (attraction prefactor), =shift= (subtract the
-  pair energy at =cutoff= when true) and =pairs= (species coefficients).
+- Inputs :: =cutoff= (truncation distance), =A= (exponential prefactor), =rho=
+  (exponential range), =C= (attraction prefactor), =shift= (subtract the pair
+  energy at =cutoff= when true) and =pairs= (species coefficients).
   An empty =pairs= list applies =A=, =rho= and =C= to every pair and does not
   read atomic numbers.
   A non-empty list replaces those three fields.
   Each entry names atomic numbers =z1= and =z2=, in either order, and its own
   =A=, =rho= and =C=.
   The header defaults are a uniform zero pair.
-  A default instance prints =cutoff= 10.0 Angstrom, =A= 0.0, =rho= 1.0
-  Angstrom, =C= 0.0 and =shift= 0.
+  A default instance prints =cutoff= 10.0 Angstrom, =A= 0.0, =rho= 1.0 Angstrom,
+  =C= 0.0 and =shift= 0.
 - Units :: =A= in eV, =rho= and =cutoff= in Angstrom, =C= in eV Angstrom^6.
 - Outputs :: the parameters of =rgpot::BuckinghamPot=.
 - Errors :: the constructor throws =std::invalid_argument= when =cutoff= is not
-  positive and finite, when a used =rho= is not positive, when a used =A=,
-  =rho= or =C= is not finite, when an atomic number in =pairs= is not positive,
-  and when one unordered species pair is listed twice.
+  positive and finite, when a used =rho= is not positive, when a used =A=, =rho=
+  or =C= is not finite, when an atomic number in =pairs= is not positive, and
+  when one unordered species pair is listed twice.
 
 *** =rgpot::BornConfig=
 
@@ -487,14 +495,14 @@ class.
   An empty =pairs= list applies the five uniform coefficients to every pair.
   A non-empty list replaces them.
   Each entry names one unordered species pair by atomic number.
-- Units :: =A= in eV, =rho= and =sigma= and =cutoff= in Angstrom, =C= in
-  eV Angstrom^6, =D= in eV Angstrom^8.
+- Units :: =A= in eV, =rho= and =sigma= and =cutoff= in Angstrom, =C= in eV
+  Angstrom^6, =D= in eV Angstrom^8.
 - Outputs :: the parameters of =rgpot::BornPot=.
 - Errors :: the constructor throws =std::invalid_argument= when =cutoff= is not
-  positive, when a used =rho= is not positive or has no finite reciprocal,
-  when a coefficient is not finite, when the energy or the force at the
-  cutoff is not finite, when an atomic number is not positive, and when one
-  unordered species pair is listed twice.
+  positive, when a used =rho= is not positive or has no finite reciprocal, when
+  a coefficient is not finite, when the energy or the force at the cutoff is not
+  finite, when an atomic number is not positive, and when one unordered species
+  pair is listed twice.
 
 *** =rgpot::ZBLConfig=
 
@@ -548,15 +556,10 @@ class.
 
 - Inputs :: =library= (the LAMMPS meam library file, no default), =parameters=
   (the parameter file, empty for none), =elements= (the library entries to use,
-  in the order the parameter file indexes them; an empty list loads every
-  entry in file order and validates each one, including a later row that
-  repeats a name),
-  =atomic_numbers= (one per entry; empty reads each from the leading
-  symbol of the entry name, and from the ielement column when the name
-  has none; a zero entry uses that column),
-  =periodic= (count every image within reach, default true),
-  =stress= (legacy compatibility request, default false; new callers use
-  =ForceInput::compute_stress=).
+  in the order the parameter file indexes them; an empty list loads every entry
+  in file order and validates each one, including a later row that repeats a
+  name),
+  =atomic_numbers= (one per entry; empty reads each from the leading symbol of the entry name, and from the ielement column when the name has none; a zero entry uses that column), =periodic= (count every image within reach, default true), =stress= (legacy compatibility request, default false; new callers use =ForceInput::compute_stress=).
 - Units :: eV and Angstrom, as the files.
 - Outputs :: the parameters of =rgpot::MEAMPot=.
   See [[file:meam.org][Modified embedded-atom method]].
@@ -566,8 +569,9 @@ class.
   =atomic_numbers= without one entry per element, and for a parameter set the
   model cannot build (=ibar= 2, or =nn2= on a C11 pair).
   =forceImpl= throws it for an atom whose number no element has and for a
-  singular cell. The singular cell is rejected before the energy, the
-  stress or the forces are written.
+  singular cell.
+  The singular cell is rejected before the energy, the stress or the forces are
+  written.
 
 *** =rgpot::EMTConfig=
 
@@ -658,14 +662,12 @@ class.
 - Units :: =cutoff=, =short_cutoff= and =skin= in Angstrom; =alpha= in
   1/Angstrom; the others are counts or flags.
 - Outputs :: the parameters of =rgpot::lr::CoulombPot=.
-  =stress= true selects the double-precision SPME mesh and the real-space
-  pair strain, and a direct =evaluate_electrostatics= call then computes the
-  strain.
-  With =stress= false the mesh runs in single precision and that pair strain
-  is skipped.
-  =CoulombPot= writes the Cauchy stress only when
-  =ForceInput::compute_stress= is set, and that request does not select the
-  mesh.
+  =stress= true selects the double-precision SPME mesh and the real-space pair
+  strain, and a direct =evaluate_electrostatics= call then computes the strain.
+  With =stress= false the mesh runs in single precision and that pair strain is
+  skipped.
+  =CoulombPot= writes the Cauchy stress only when =ForceInput::compute_stress=
+  is set, and that request does not select the mesh.
 - Errors :: the constructor checks no field.
   The force call throws
   =std::invalid_argument= when =cutoff= or =alpha= is not positive, when =kmax= is below 1 with =Ewald=, and when =spline_order=
@@ -717,12 +719,12 @@ A sentence after the fields names a class whose behaviour differs in detail.
 #+end_src
 
 - Applies to :: rgpot::BornPot, rgpot::BuckinghamPot, rgpot::D2CpmdPot,
-  rgpot::D2Pot, rgpot::EAMPot,
-  rgpot::EAMTablePot, rgpot::EMTPot, rgpot::ExprPot, rgpot::LJClusterPot,
-  rgpot::LJPot, rgpot::MEAMPot, rgpot::MiePot, rgpot::MorsePot, rgpot::SPCEPot,
-  rgpot::StillingerWeberSi, rgpot::SuttonChenPot, rgpot::TIP4PPot,
-  rgpot::TIP4PPtPot, rgpot::TersoffSiC, rgpot::ZBLPot, rgpot::lr::CoulombPot,
-  rgpot::lr::DispersionPot, rgpot::lr::NlhPot
+  rgpot::D2Pot, rgpot::EAMPot, rgpot::EAMTablePot, rgpot::EMTPot,
+  rgpot::ExprPot, rgpot::LJClusterPot, rgpot::LJPot, rgpot::MEAMPot,
+  rgpot::MiePot, rgpot::MorsePot, rgpot::SPCEPot, rgpot::StillingerWeberSi,
+  rgpot::SuttonChenPot, rgpot::TIP4PPot, rgpot::TIP4PPtPot, rgpot::TersoffSiC,
+  rgpot::ZBLPot, rgpot::lr::CoulombPot, rgpot::lr::DispersionPot,
+  rgpot::lr::NlhPot
 - Inputs :: none.
 - Units :: none.
 - Outputs :: a 64-bit FNV-1a hash of the parameters and a kernel version,
@@ -759,8 +761,8 @@ void setNeighbourMode(nlist::Mode mode) noexcept;
 
 In =Auto=, =rgpot::MorsePot= stores from 20000 atoms up.
 =rgpot::ZBLPot=, =rgpot::BuckinghamPot=, =rgpot::BornPot= and =rgpot::MiePot=
-request a stored list below two million atoms and fall back to streaming
-when the pair-index bound or memory does not fit.
+request a stored list below two million atoms and fall back to streaming when
+the pair-index bound or memory does not fit.
 
 *** =.forcePerAtom=
 
@@ -784,11 +786,11 @@ void forcePerAtom(const ForceInput &in, ForceOut *out, const PerAtomOut &atoms) 
   =rgpot::EMTPot= writes each atom's own =Ec + Eas - E0=.
   Its virial is that atom's share of the strain derivative, negated, in the
   Voigt order of =stress.hpp=.
-  =EMTPot= copies the site energy from =EMT::GetPotentialEnergies=, which
-  forms =Ec + Eas - E0= while =subtractE0= is true.
+  =EMTPot= copies the site energy from =EMT::GetPotentialEnergies=, which forms
+  =Ec + Eas - E0= while =subtractE0= is true.
   It recovers the virial share by multiplying each component from
-  =EMT::GetStresses= by 4.1887902048 times the cube of that element's =seq=
-  and then negating the component.
+  =EMT::GetStresses= by 4.1887902048 times the cube of that element's =seq= and
+  then negating the component.
   Per-atom energies sum to =out->energy=.
   The virial order per atom is xx, yy, zz, yz, xz, xy.
   A null array is skipped.
@@ -810,9 +812,9 @@ void forcePerAtom(const ForceInput &in, ForceOut *out, const PerAtomOut &atoms) 
 - Inputs :: none.
 - Units :: =cutoff= in the length unit of the potential: Angstrom for
   =rgpot::BornPot=, =rgpot::BuckinghamPot=, =rgpot::LJPot=, =rgpot::MiePot=,
-  =rgpot::MorsePot=, =rgpot::StillingerWeberSi= and =rgpot::TersoffSiC=,
-  the unit of =a= for =rgpot::SuttonChenPot= and the unit of the table
-  for =rgpot::EAMTablePot=.
+  =rgpot::MorsePot=, =rgpot::StillingerWeberSi= and =rgpot::TersoffSiC=, the
+  unit of =a= for =rgpot::SuttonChenPot= and the unit of the table for
+  =rgpot::EAMTablePot=.
 - Outputs :: a =rgpot::Locality= from =CppCore/rgpot/Locality.hpp=.
   =cutoff= is the range of each site energy, =pairwise= is true when every
   energy term is a function of one pair distance, and =densities= is the number
@@ -1303,20 +1305,20 @@ explicit BuckinghamPot(const BuckinghamConfig &c);
   =forceImpl= throws =std::invalid_argument= when a species list is set and an
   atom, or a pair inside the cutoff, has no coefficients.
   Coincident atoms throw =std::domain_error=.
-  A pair whose energy or force is not finite throws the same error,
-  which is the collapse of the attraction as =r= goes to 0.
+  A pair whose energy or force is not finite throws the same error, which is the
+  collapse of the attraction as =r= goes to 0.
   =forcePerAtom= also throws =std::invalid_argument= when the cell is missing.
 
 The pair form is the one LAMMPS computes for =pair_style buck=.
-A non-empty species list does not mix coefficients: each unordered pair is
-given explicitly.
+A non-empty species list does not mix coefficients: each unordered pair is given
+explicitly.
 Below two million atoms =Auto= is relabelled to =Stored=.
 At two million atoms and above =Auto= is passed through.
 The skin is one fifth of the cutoff.
-A pair index is stored only when it fits a signed 32-bit bound and the
-reported available memory.
-When available memory is not reported the layer still stores the index
-that fits that bound.
+A pair index is stored only when it fits a signed 32-bit bound and the reported
+available memory.
+When available memory is not reported the layer still stores the index that fits
+that bound.
 
 *** =rgpot::BuckinghamPot::config=
 
@@ -1368,11 +1370,10 @@ explicit BornPot(const BornConfig &c);
 - Errors :: the errors of =rgpot::BornConfig=.
   The force call throws =std::invalid_argument= when a species list is set and
   an atomic number is absent from that list.
-  A pair with no coefficients throws only when that pair lies inside the
-  cutoff.
+  A pair with no coefficients throws only when that pair lies inside the cutoff.
   A pair outside the cutoff contributes nothing.
-  It throws =std::domain_error= when the energy, the force or the stress is
-  not finite, including a pair of coincident atoms.
+  It throws =std::domain_error= when the energy, the force or the stress is not
+  finite, including a pair of coincident atoms.
 
 *** =rgpot::BornPot::config=
 
@@ -1402,27 +1403,27 @@ explicit MiePot(const MieConfig &c);
   With =shift= set, the energy subtracts the unshifted pair energy at the
   cutoff, and the force is the derivative of the unshifted pair.
   =caps().periodic= is true and =caps().stress= is true.
-  The call writes the stress when =ForceInput::compute_stress= is true and
-  the cell volume is positive.
+  The call writes the stress when =ForceInput::compute_stress= is true and the
+  cell volume is positive.
   A return from that request carries the tensor.
-  Below 2000000 atoms the kernel requests a stored list and falls
-  back to streaming when the pair-index bound or memory does not fit.
+  Below 2000000 atoms the kernel requests a stored list and falls back to
+  streaming when the pair-index bound or memory does not fit.
   A stored list keeps a skin of one fifth of the cutoff.
 - Errors :: the errors of =rgpot::MieConfig=.
   =forceImpl=, =operator()= and =forcePerAtom= share one publish path.
   A guard throw is =std::invalid_argument=.
-  A null output, a null force pointer, a null cell or a missing species
-  row leaves the caller energy, variance, forces, per-atom arrays,
-  =has_stress= and the stress tensor as they were.
+  A null output, a null force pointer, a null cell or a missing species row
+  leaves the caller energy, variance, forces, per-atom arrays, =has_stress= and
+  the stress tensor as they were.
   =operator()= takes the cell by reference.
   Coincident atoms throw =std::domain_error=.
-  A result that is not finite throws the same error, which happens when
-  a power of sigma/r or the force overflows as =r= goes to 0.
-  The same error is thrown when a per-atom virial or the stress overflows
-  and the energy and the force stay finite.
+  A result that is not finite throws the same error, which happens when a power
+  of sigma/r or the force overflows as =r= goes to 0.
+  The same error is thrown when a per-atom virial or the stress overflows and
+  the energy and the force stay finite.
   That throw publishes nothing.
-  The caller energy, variance, forces, per-atom arrays, =has_stress= and
-  the stress tensor stay as they were.
+  The caller energy, variance, forces, per-atom arrays, =has_stress= and the
+  stress tensor stay as they were.
 
 *** =rgpot::MiePot::config=
 
@@ -1597,8 +1598,8 @@ MEAMPot(MEAMModel model, bool periodic, bool stress,
 
 - Inputs :: a =rgpot::MEAMConfig=, or a built =rgpot::MEAMModel= with the
   =periodic= and =stress= flags and one atomic number per element of the model.
-  An empty =atomic_numbers= reads each from the leading symbol of the
-  library name, and from the ielement column when the name has none.
+  An empty =atomic_numbers= reads each from the leading symbol of the library
+  name, and from the ielement column when the name has none.
 - Units :: eV and Angstrom.
   Stress in eV/Angstrom^3.
 - Outputs :: the MEAM or 2NN MEAM energy and its exact analytic forces.
@@ -1640,8 +1641,8 @@ MEAMPot(MEAMModel model, bool periodic, bool stress,
 - Inputs :: none.
 - Units :: as in =rgpot::MEAMConfig=.
 - Outputs :: the =rgpot::MEAMConfig= the file constructor received.
-  The model constructor leaves =library=, =parameters= and =elements= empty
-  and records =periodic=, =stress= and =atomic_numbers=.
+  The model constructor leaves =library=, =parameters= and =elements= empty and
+  records =periodic=, =stress= and =atomic_numbers=.
 - Errors :: none.
 
 *** =rgpot::MEAMPot::model=
@@ -1755,11 +1756,11 @@ explicit EMTPot(const EMTConfig &config);
   =caps().stress= is true, and a request writes the Cauchy stress from the
   cached =EMT= calculator.
   A call without =ForceInput::compute_stress= leaves =has_stress= clear.
-  =forcePerAtom= writes each atom's =Ec + Eas - E0= and, when the virial
-  pointer is set, that atom's share of the strain derivative with the sign
-  in =PerAtom.hpp=.
-  The energies sum to the total energy and the virials sum to minus the
-  cell volume times the Cauchy stress.
+  =forcePerAtom= writes each atom's =Ec + Eas - E0= and, when the virial pointer
+  is set, that atom's share of the strain derivative with the sign in
+  =PerAtom.hpp=.
+  The energies sum to the total energy and the virials sum to minus the cell
+  volume times the Cauchy stress.
   A null pointer skips that array.
   The energy, forces and stress match =forceImpl=.
 - Errors :: an element the provider does not cover, and a cell too thin for the
@@ -1772,9 +1773,9 @@ explicit EMTPot(const EMTConfig &config);
   runs, and keep a kernel cached by an earlier successful call.
   Zero atoms throw =std::invalid_argument=
   (=invalid parameter: nAtoms must be positive=) and keep that kernel too.
-  An energy, a force, a stress, a per-atom energy or a per-atom virial that
-  is not finite, which two atoms at one point cause, throws
-  =std::domain_error= and keeps the cached kernel.
+  An energy, a force, a stress, a per-atom energy or a per-atom virial that is
+  not finite, which two atoms at one point cause, throws =std::domain_error= and
+  keeps the cached kernel.
   Any other exception from the kernel drops the cached kernel and propagates.
   A stress request follows the same rules as a force-only call.
   =forcePerAtom= calls =guardForceCall= before the evaluation.
@@ -2200,10 +2201,9 @@ A null box, or a box whose volume is not positive, throws
 =std::invalid_argument=.
 =D4Pot= publishes the Cauchy stress from the dftd4 virial only when =periodic=
 is set and =ForceInput::compute_stress= is set, and divides that virial by the
-cell volume.
-dftd4 cuts the pair, three-body and coordination
-sums off at 60, 40 and 30 bohr without smoothing, so a periodic energy steps
-when a strain carries an image pair across one of them.
+cell volume. dftd4 cuts the pair, three-body and coordination sums off at 60, 40
+and 30 bohr without smoothing, so a periodic energy steps when a strain carries
+an image pair across one of them.
 The structure is built on the first call and rebuilt when the atom count or any
 atomic number changes; other calls only update the positions and the cell.
 

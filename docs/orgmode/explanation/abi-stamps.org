@@ -42,11 +42,11 @@ when rpc is on (=scripts/rust_core_public_object.py=).
 rpc: the 79 of the C++ side and the 54 (or 62) of the core.
 Two of the C++ side's are =rgpot_builtin_muller_brown_new= and
 =rgpot_muller_brown_config_default=, three are
-=rgpot_leps_collinear_config_historical=, =rgpot_builtin_leps_collinear_new=
-and =rgpot_builtin_leps_collinear_eval=, 22 are the
-=rgpot_md_session_*= entry points. =rgpot_lammpc_potential=,
-=rgpot_minimage_wrap= and =rgpot_meam_energy_forces= are among
-the rest.
+=rgpot_leps_collinear_config_historical=, =rgpot_builtin_leps_collinear_new= and
+=rgpot_builtin_leps_collinear_eval=, 22 are the =rgpot_md_session_*= entry
+points.
+=rgpot_lammpc_potential=, =rgpot_minimage_wrap= and =rgpot_meam_energy_forces=
+are among the rest.
 No other name of the archive is exported: not the Rust standard library, and not
 the C ABI of =eindir-core=, which a Rust consumer links through its own
 dependency.
@@ -225,8 +225,9 @@ The session operation table carries its byte size and the new slots follow
 =rgpot_md_session_get_source_indices= is one of those slots, after =set_neighbors=.
 An engine that leaves it null, or whose table ends before it, does not report a
 separate source index.
-The C++ layout revision stays 2. The session vtable is not one of the covered
-potential types, so it did not move the soversion.
+The C++ layout revision stays 2.
+The session vtable is not one of the covered potential types, so it did not move
+the soversion.
 
 The ledger notes that soversion 3 was the 3.4.0 layout, which 3.5.0 reused after
 the layout changed, and that 4 is the 3.5.0 layout, shipped from 3.5.1.
@@ -258,7 +259,7 @@ A program linked against soversion 8 does not load =librgpot.so.9=.
 Soversion 10 stamps =ForceInput::compute_stress=.
 The field grows =ForceInput=, so a program linked against soversion 9 does not
 load =librgpot.so.10=.
-The unreleased C ABI minor is 11 for =rgpot_potential_calculate_stress=,
-=rgpot_potential_set_stress_callback=, =rgpot_potential_supports_stress= and
-=rgpot_stress_out_create=.
+The unreleased C ABI minor is 11 for
+=rgpot_potential_calculate_stress=, =rgpot_potential_set_stress_callback=, =rgpot_potential_supports_stress=
+and =rgpot_stress_out_create=.
 They are additions, no old call changes, and the layout revision stays at 1.

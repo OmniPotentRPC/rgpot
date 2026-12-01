@@ -665,18 +665,19 @@ void reset();
 (=libqmcpackc=), on the pattern of =CPMDPot=: it opens the library through the
 minimum potential ABI profile (=abi::ProfileLoader=, prefix =qmcpackc=), hands
 it =QmcpackParams= as a =PotentialConfig= message and keeps one engine session.
-The engine renders the two deck templates, runs QMCPACK, reads the
-=scalar.dat= and estimates the error; see the documentation in the qmcpackc
-repository.
-rgpot links no QMCPACK and carries no parser, estimator or launcher for it.
-The frontend returns no forces, and the caller supplies the orbital file of
-each geometry.
-QMCPACK is described in Kim et al., J. Phys.: Condens. Matter 30, 195901 (2018),
-doi:10.1088/1361-648X/aab9c3, and in Kent et al., J. Chem. Phys. 152, 174105 (2020), doi:10.1063/5.0004860.
-The standard error the engine reports follows Flyvbjerg and Petersen, J. Chem. Phys. 91, 461
-(1989),
-doi:10.1063/1.457480, and its automatic equilibration length follows White, Simulation 69, 323 (1997), doi:10.1177/003754979706900601.
-The how-to is [[file:../howto/qmcpack.org][QMCPACK energies with an error bar]].
+The engine renders the two deck templates, runs QMCPACK, reads the =scalar.dat=
+and estimates the error; see the documentation in the qmcpackc repository. rgpot
+links no QMCPACK and carries no parser, estimator or launcher for it.
+The frontend returns no forces, and the caller supplies the orbital file of each
+geometry.
+QMCPACK is described in Kim et al., J. Phys.: Condens.
+Matter 30, 195901 (2018), doi:10.1088/1361-648X/aab9c3, and in Kent et al., J.
+Chem.
+Phys. 152, 174105 (2020),
+doi:10.1063/5.0004860. The standard error the engine reports follows Flyvbjerg and Petersen, J. Chem. Phys. 91, 461 (1989), doi:10.1063/1.457480,
+and its automatic equilibration length follows White, Simulation 69, 323 (1997),
+doi:10.1177/003754979706900601. The how-to is [[file:../howto/qmcpack.org][QMCPACK
+energies with an error bar]].
 =QMCPotTest= runs the frontend over =CppCore/tests/qmcpackc_fake_engine.cc=, a
 stand-in that exports the thirteen profile symbols and samples nothing.
 With =-Dqmcpackc_main=enabled= the test build also compiles =libqmcpackc= at the
@@ -686,33 +687,33 @@ No test runs QMCPACK itself.
 
 *** =rgpot::QMCConfig=
 
-- Inputs :: =command= (the argument vector of the engine's process arm, in
-  which =@RGPOT_INPUT@= becomes the input file name and =@RGPOT_WORKDIR@= the
-  run directory; empty selects the arm that runs QMCPACK inside the engine),
+- Inputs :: =command= (the argument vector of the engine's process arm, in which
+  =@RGPOT_INPUT@= becomes the input file name and =@RGPOT_WORKDIR@= the run
+  directory; empty selects the arm that runs QMCPACK inside the engine),
   =system_template_path= (the system part of the input, required),
   =section_template_path= (one =qmc= element, required), =method= (=vmc= or
-  =dmc=, default =dmc=), =walkers= (default 0), =time_step= (default 0),
-  =target_energy_uncertainty= (default 0), =max_blocks= (default 0),
-  =equilibration_blocks= (default 0), =energy_unit= (default =hartree=),
-  =work_dir= (empty for the system temporary directory),
-  =orbital_file_template= (a path with =@RGPOT_ORBITAL_KEY@=, default empty),
-  =blocks_per_section= (default 0), =steps_per_block= (default 0) and
-  =engine_path= (the library to open; empty searches =QMCPACKC_LIBRARY=,
-  =RGPOT_QMCPACKC_ENGINE= and the default names of =libqmcpackc=).
-- Units :: =time_step= in 1/hartree; =target_energy_uncertainty= in
-  =energy_unit=; =walkers=, =max_blocks=, =equilibration_blocks=,
-  =blocks_per_section= and =steps_per_block= are counts; the other fields have
-  no unit.
+  =dmc=, default =dmc=), =walkers= (default 0),
+  =time_step= (default 0), =target_energy_uncertainty= (default 0), =max_blocks=
+  (default 0), =equilibration_blocks= (default 0), =energy_unit= (default
+  =hartree=),
+  =work_dir= (empty for the system temporary directory), =orbital_file_template= (a path with =@RGPOT_ORBITAL_KEY@=, default empty), =blocks_per_section= (default 0), =steps_per_block= (default 0) and =engine_path=
+  (the library to open; empty searches
+  =QMCPACKC_LIBRARY=, =RGPOT_QMCPACKC_ENGINE= and the default names of
+  =libqmcpackc=).
+- Units ::
+  =time_step= in 1/hartree; =target_energy_uncertainty= in =energy_unit=;
+  =walkers=, =max_blocks=, =equilibration_blocks=, =blocks_per_section= and
+  =steps_per_block= are counts; the other fields have no unit.
 - Outputs :: a plain struct read by =rgpot::QMCPot=: the fields of
   =QmcpackParams= and =engine_path=, which is not on the wire.
-  =method=, =walkers=, =time_step=, =blocks_per_section=, =steps_per_block=
-  and =target_energy_uncertainty= fill the section tokens =@RGPOT_METHOD@=,
+  =method=, =walkers=,
+  =time_step=, =blocks_per_section=, =steps_per_block= and =target_energy_uncertainty= fill the section tokens =@RGPOT_METHOD@=,
   =@RGPOT_WALKERS@=, =@RGPOT_TIMESTEP@=, =@RGPOT_BLOCKS@=, =@RGPOT_STEPS@= and
   =@RGPOT_TARGET_UNCERTAINTY@=.
   A zero in one of the five numbers means it is not set.
-  With =target_energy_uncertainty= set, one call runs sections until the
-  pooled standard error is at or below it or =max_blocks= blocks are pooled;
-  with it zero each call adds one section.
+  With =target_energy_uncertainty= set, one call runs sections until the pooled
+  standard error is at or below it or =max_blocks= blocks are pooled; with it
+  zero each call adds one section.
   =equilibration_blocks= is the number of leading blocks discarded from a
   section that starts new walkers; zero chooses the count from the series.
   =energy_unit= is the unit of =LocalEnergy= in the =scalar.dat=.
@@ -733,9 +734,9 @@ explicit QMCPot(const QMCConfig &config);
 - Units :: positions and box in Angstrom, energy in eV.
   The engine writes positions and cell vectors to QMCPACK in bohr.
 - Outputs :: a potential of type =PotType::QMC=.
-  The constructor loads =libqmcpackc=, requires its =Capabilities= to carry
-  the =energy= operation at schema protocol minor 5 or later, and creates one
-  engine session, which the destructor destroys.
+  The constructor loads =libqmcpackc=, requires its =Capabilities= to carry the
+  =energy= operation at schema protocol minor 5 or later, and creates one engine
+  session, which the destructor destroys.
   =forceImpl= sends the geometry as a =ForceInput= and reads the
   =PotentialResult=: the energy goes to =ForceOut::energy= and the squared
   standard error to =ForceOut::variance=, in eV and eV^2.
@@ -746,10 +747,9 @@ explicit QMCPot(const QMCConfig &config);
   template decides the boundary conditions) and =stress = false=.
 - Errors :: the constructor throws =rgpot::QMCError= when the library cannot be
   loaded, lacks a profile symbol or reports capabilities this frontend cannot
-  use, and =std::invalid_argument= with the engine's reason when the engine
-  refuses the configuration: a template that cannot be read, a =method= that is
-  neither =vmc= nor =dmc=, a target without =max_blocks=, or an empty =command=
-  in an engine without the embedded arm.
+  use, and
+  =std::invalid_argument= with the engine's reason when the engine refuses the configuration: a template that cannot be read, a =method= that is neither =vmc= nor =dmc=, a target without =max_blocks=,
+  or an empty =command= in an engine without the embedded arm.
   =forceImpl= throws =rgpot::QMCError= for every failure of the run, including
   an orbital token in a call without an orbital key; it then leaves =ForceOut=
   untouched.
@@ -766,8 +766,8 @@ void selectOrbitals(std::optional<std::int64_t> key);
 - Units :: none.
 - Outputs :: nothing.
   The key travels to the engine as =ForceInput.orbitalKey=, where it fills
-  =@RGPOT_ORBITAL_KEY@= in the system template and in
-  =orbital_file_template=, whose result fills =@RGPOT_ORBITAL_FILE@=.
+  =@RGPOT_ORBITAL_KEY@= in the system template and in =orbital_file_template=,
+  whose result fills =@RGPOT_ORBITAL_FILE@=.
   A call with another key is another geometry to the engine and starts a new
   pool.
   =potserv= sets it from =ForceInput.orbitalKey= for every request and clears it
@@ -785,8 +785,8 @@ void selectOrbitals(std::optional<std::int64_t> key);
 
 - Inputs :: none.
 - Units :: eV.
-- Outputs :: one standard error of the energy of the last successful call,
-  over every block the engine has pooled for the geometry.
+- Outputs :: one standard error of the energy of the last successful call, over
+  every block the engine has pooled for the geometry.
   =potserv= sends it as =PotentialResult.energyUncertainty=.
 - Errors :: none.
 
@@ -812,8 +812,8 @@ void selectOrbitals(std::optional<std::int64_t> key);
 
 - Inputs :: none.
 - Units :: none.
-- Outputs :: false for a default-constructed instance, whose =forceImpl=
-  throws =rgpot::QMCError=.
+- Outputs :: false for a default-constructed instance, whose =forceImpl= throws
+  =rgpot::QMCError=.
 - Errors :: none.
 
 *** =rgpot::QMCPot::config=
@@ -864,10 +864,10 @@ void selectOrbitals(std::optional<std::int64_t> key);
 - Inputs :: none.
 - Units :: none.
 - Outputs :: a 64-bit FNV-1a hash of the library path, =command=, the two
-  template paths, =method=, =walkers=, =time_step=,
-  =target_energy_uncertainty=, =max_blocks=, =equilibration_blocks=,
-  =energy_unit=, =orbital_file_template=, =blocks_per_section=,
-  =steps_per_block= and a kernel version.
+  template paths, =method=, =walkers=,
+  =time_step=, =target_energy_uncertainty=, =max_blocks=,
+  =equilibration_blocks=, =energy_unit=, =orbital_file_template=,
+  =blocks_per_section=, =steps_per_block= and a kernel version.
   =work_dir= is left out, because it does not change the energy.
   The templates enter by path: the engine reads them, not the frontend.
 - Errors :: none.
@@ -877,12 +877,12 @@ void selectOrbitals(std::optional<std::int64_t> key);
 - Inputs :: a message; the class inherits the constructors of
   =std::runtime_error=.
 - Units :: none.
-- Outputs :: the exception =rgpot::QMCPot= throws at run time: no
-  configuration, a =libqmcpackc= that cannot be loaded or is not a profile
-  engine, a request the engine refuses, a failed run, and a reply without a
-  standard error or with forces.
-  The message of a failed run is the engine's own text, which ends with the
-  tail of what QMCPACK wrote.
+- Outputs :: the exception =rgpot::QMCPot= throws at run time: no configuration,
+  a =libqmcpackc= that cannot be loaded or is not a profile engine, a request
+  the engine refuses, a failed run, and a reply without a standard error or with
+  forces.
+  The message of a failed run is the engine's own text, which ends with the tail
+  of what QMCPACK wrote.
   A configuration the engine refuses throws =std::invalid_argument= instead.
 - Errors :: none.
 
@@ -1264,9 +1264,10 @@ explicit XTBPot(const XTBConfig &config);
   the Hartree/bohr gradient.
   The molecule is created non-periodic in all three directions, so libxtb
   returns a zero virial.
-  =caps().stress= is false. A force call clears =has_stress= and the tensor
-  before it runs. A request then throws =std::invalid_argument= instead of
-  reporting that zero, and a later failure leaves both clear.
+  =caps().stress= is false.
+  A force call clears =has_stress= and the tensor before it runs.
+  A request then throws =std::invalid_argument= instead of reporting that zero,
+  and a later failure leaves both clear.
 - Outputs :: a potential that calls the linked libxtb C API.
 - Errors :: =std::runtime_error= from the constructor when the xtb environment,
   calculator or results cannot be created.

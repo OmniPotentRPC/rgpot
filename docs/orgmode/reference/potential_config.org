@@ -16,8 +16,8 @@ It is a union whose arms and ordinals are =none= @0, =nwchem= @1, =cpmd= @2,
 =metatomic= @4, =lammps= @5, =xtb= @6, =tblite= @7, =uma= @8, =lj= @9, =morse=
 @10, =zbl= @11, =d3= @12, =d4= @13, =mopac= @14, =skala= @15, =expr= @16, =cp2k=
 @17, =composite= @18, =d2= @19, =d2cpmd= @20, =mullerBrown= @21, =gpr= @27,
-=potlib= @28, =external= @29, =plugin= @30, =orca= @31 and =qmcpack= @32. rgpot added
-=composite=, =d2=, =d2cpmd= and =mullerBrown=, =D4Params.periodic= and
+=potlib= @28, =external= @29, =plugin= @30, =orca= @31 and =qmcpack= @32. rgpot
+added =composite=, =d2=, =d2cpmd= and =mullerBrown=, =D4Params.periodic= and
 =D2CpmdParams.symmetry= before rgconf adopted them at the same ordinals; =gpr=,
 =potlib=, =external=, =plugin=, =orca= and =qmcpack= are rgconf's.
 Outside the union, =common= @3 is a =CommonMethodSpec= overlay, and rgconf's
@@ -48,8 +48,8 @@ The engine renders the system template for a request, runs sampling sections
 from the section template and returns the energy with its standard error.
 A request for the geometry of the request before it adds sections to the same
 pool, so the reply is cumulative.
-Forces are not returned, and the caller owns the mapping from a geometry to
-its orbital file.
+Forces are not returned, and the caller owns the mapping from a geometry to its
+orbital file.
 The how-to is [[file:../howto/qmcpack.org][QMCPACK energies with an error bar]].
 
 | Field                     | Ordinal | Type         | Default   | Meaning                                                              |
@@ -73,15 +73,15 @@ The how-to is [[file:../howto/qmcpack.org][QMCPACK energies with an error bar]].
 =ForceInput.hasOrbitalKey= and =ForceInput.orbitalKey= select the orbital file
 of one request through =orbitalFileTemplate=.
 With =targetEnergyUncertainty= set, one request runs sections until the pooled
-standard error is at or below it or =maxBlocks= blocks are pooled; with it
-zero each request adds one section.
+standard error is at or below it or =maxBlocks= blocks are pooled; with it zero
+each request adds one section.
 
 ** Stochastic energies (=PotentialResult= and =Capabilities=)
 
 Schema protocol minor 5 adds the members a sampled energy needs.
-They follow the members of minor 4, so a message from an older peer decodes
-with the defaults in the table, and an older peer reading a newer message sees
-the fields it knows unchanged.
+They follow the members of minor 4, so a message from an older peer decodes with
+the defaults in the table, and an older peer reading a newer message sees the
+fields it knows unchanged.
 
 | Member                              | Ordinal | Type      | Default | Meaning                                                   |
 |-------------------------------------+---------+-----------+---------+-----------------------------------------------------------|
@@ -91,8 +91,8 @@ the fields it knows unchanged.
 | =Capabilities.energyStochastic=     |      20 | =Bool=    | false   | The energy is a statistical estimate                      |
 
 =potserv= sets them for the =QMCPACK= backend only: =energyUncertainty= and
-=energySamples= from the engine's blocking estimate, =forcesValid = false= with an
-empty =forces= list, =energyStochastic = true=, and an operations list that
+=energySamples= from the engine's blocking estimate, =forcesValid = false= with
+an empty =forces= list, =energyStochastic = true=, and an operations list that
 holds =energy= without =forces=.
 =energyUncertainty= is converted to =ForceInput.energyUnit= with the energy.
 Every other backend leaves the four members at their defaults.
@@ -100,9 +100,9 @@ A client that requires the =forces= operation, as the force calls of the C and
 Rust clients do, refuses such a server before the first =calculate=; the Rust
 call for it is =RpcClient::calculate_energy=, and the ASE calculator drops
 =forces= from its implemented properties.
-The handshake constants =kProtocolMinor=, =PROTOCOL_MINOR= (Rust) and
-=PROTOCOL_MINOR= (Python) stay at 2: no request field was added, so no request
-needs a newer server.
+The handshake constants =kProtocolMinor=,
+=PROTOCOL_MINOR= (Rust) and =PROTOCOL_MINOR= (Python) stay at 2: no request
+field was added, so no request needs a newer server.
 
 ** NWChem arm (=PotentialConfig.nwchem= / =NWChemParams=)
 

@@ -84,8 +84,8 @@ With =rho = r / sigma= and =alpha= the reduced cutoff:
   =r <= s0=.
   The default =a0= is 0, so the term is not used.
 
-The class writes the Cauchy stress from the folded bond vectors of its
-neighbour table when =ForceInput::compute_stress= is set.
+The class writes the Cauchy stress from the folded bond vectors of its neighbour
+table when =ForceInput::compute_stress= is set.
 =forceBatch= publishes that stress for each system whose input asks for it.
 A force-only call leaves =has_stress= at 0.
 Because both SW kernels are linear in =epsilon=, this class gives the energy,
@@ -525,8 +525,8 @@ embedding energy of a local density that sums two-body and three-body pieces.
 All five functions are cubic splines fitted by force matching.
 The paper reports phonons, elastic constants, point defects, dislocation core
 reconstructions and interstitial clusters.
-The class writes the Cauchy stress from the folded bond vectors of its
-neighbour table when =ForceInput::compute_stress= is set.
+The class writes the Cauchy stress from the folded bond vectors of its neighbour
+table when =ForceInput::compute_stress= is set.
 =forceBatch= publishes that stress for each system whose input asks for it.
 A force-only call leaves =has_stress= at 0.
 
