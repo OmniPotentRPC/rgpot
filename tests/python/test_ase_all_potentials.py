@@ -103,6 +103,15 @@ def copper_hydrogen_cluster() -> Atoms:
     )
 
 
+def nickel_cluster() -> Atoms:
+    return Atoms(
+        "Ni2",
+        positions=[[5.0, 5.0, 5.0], [7.49, 5.0, 5.0]],
+        cell=[18.0, 19.0, 20.0],
+        pbc=False,
+    )
+
+
 def copper_cluster() -> Atoms:
     return Atoms(
         "Cu3",
@@ -126,6 +135,10 @@ def water_hydrogen_cluster() -> Atoms:
     )
 
 
+_MEAM = Path(__file__).resolve().parents[2] / "CppCore" / "tests" / "data" / "meam"
+MEAM_LIBRARY = _MEAM / "library.meam"
+MEAM_NI = _MEAM / "Ni.meam"
+
 CASES = [
     PotentialCase("lj", pair_cluster),
     PotentialCase("ljcluster", pair_cluster),
@@ -133,6 +146,16 @@ CASES = [
     PotentialCase("stillingerwebersi", silicon_cluster),
     PotentialCase("tersoffsic", silicon_cluster),
     PotentialCase("emt", copper_cluster),
+    PotentialCase(
+        "meam",
+        nickel_cluster,
+        {
+            "library": str(MEAM_LIBRARY),
+            "parameters": str(MEAM_NI),
+            "elements": ["Ni"],
+            "periodic": False,
+        },
+    ),
     PotentialCase("gromacs", pair_cluster),
     PotentialCase("openmm", pair_cluster),
 ]

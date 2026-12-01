@@ -129,14 +129,15 @@ prek ∥ docs_snapper ∥ docs_lychee ∥ towncrier(PR) ∥ ci-tools
 build_and_test ∥ rust_tests ∥ client_bridge_stress
   ∥ potentials_metatomic ∥ potentials_uma_engine ∥ potentials_tight_binding
   ∥ potentials_tblite_06 ∥ potentials_plugins (plugin-test) ∥ xckernel_goldens
-  ∥ build_windows_meson ∥ nodownload_rehearsal ∥ build_fast_nlist_off ∥ thread_limit
+  ∥ build_windows_meson ∥ nodownload_rehearsal ∥ build_rust_core_msrv ∥ thread_limit
   ∥ test_parity ∥ eonviz_pins   (need `prepare` only; no potctl)
   (build_windows_meson: MSVC meson leg, fortran suppressed via
    ci/gha/machines/no-fortran.ini so the flang/MSVC kernel pairing stays out.
    nodownload_rehearsal: `git archive` tree built with --wrap-mode=nodownload,
    the conda-forge source-build rehearsal; fortran kernels included, since
    they are in-tree and pull no wrap.
-   build_fast_nlist_off: meson with the linkcell/minimage pair list disabled.
+   build_rust_core_msrv: meson with rgpot-core built at the workspace
+   rust-version.
    thread_limit: one meson build, the suite under OMP_THREAD_LIMIT=1 and =2.
    test_parity: tools/check_test_parity.sh, meson and CMake configured, not
    built, and their tests compared with CppCore/tests/registry.txt.
@@ -172,7 +173,7 @@ jobs, matrix legs pooled: the last 100 completed orchestrator runs and the last
 | `potentials_uma_engine` | 10.9 | 1200 s, `doccheck_examples` | 35 |
 | `build_and_test`, `thread_limit`, `potentials_metatomic` | 7.2, 5.2, 8.4 | 1200 s | 30 |
 | `coverage-cpp`, `coverage-fortran` (`coverage.yml`) | 6.3, 6.1 | 3600 s, `StreamParityTest` at registry 900 s times the coverage multiplier of 4 (`D2PotTest` 2400 s, `NeighbourLayerTest` 1800 s with its extra multiple) | 70 |
-| `nodownload_rehearsal`, `build_fast_nlist_off`, `potentials_tight_binding` | 4.0, 3.9, 4.4 | 1200 s | 25 |
+| `nodownload_rehearsal`, `build_rust_core_msrv`, `potentials_tight_binding` | 4.0, 3.9, 4.4 | 1200 s | 25 |
 | `build_windows_meson` | 7.1 | 900 s, `StreamParityTest` | 25 |
 | `engines` | 5.4 | 600 s, the plumed tests | 20 |
 | `client_bridge_stress` | 2.9 | 600 s, `AotiPublicationStressTest` | 15 |

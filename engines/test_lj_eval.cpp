@@ -46,8 +46,8 @@ Eval entry(const std::vector<double> &xyz, const std::vector<int> &z, const doub
            const Params &p) {
   Eval e;
   e.forces.assign(xyz.size(), 0.0);
-  e.status = rgpot_lj_eval(xyz.data(), z.data(), z.size(), box, p.u0, p.cutoff, p.psi,
-                           e.forces.data(), &e.energy, &e.has_stress, e.stress);
+  e.status = rgpot_lj_eval2(xyz.data(), z.data(), z.size(), box, p.u0, p.cutoff, p.psi,
+                           e.forces.data(), &e.energy, &e.has_stress, e.stress, 1);
   return e;
 }
 
@@ -62,7 +62,9 @@ Eval fresh(const std::vector<double> &xyz, const std::vector<int> &z, const doub
   Eval e;
   e.forces.assign(xyz.size(), 0.0);
   rgpot::ForceOut out{e.forces.data(), 0.0, 0.0, {}, 0};
-  pot.forceImpl({z.size(), xyz.data(), z.data(), box}, &out);
+  rgpot::ForceInput in{z.size(), xyz.data(), z.data(), box};
+  in.compute_stress = true;
+  pot.forceImpl(in, &out);
   e.status = 0;
   e.energy = out.energy;
   e.has_stress = out.has_stress;
@@ -154,9 +156,9 @@ int kept_checks() {
   // A rejected call reaches no potential and leaves the kept one.
   Eval rejected;
   rejected.forces.assign(xyz.size(), 0.0);
-  if (rgpot_lj_eval(xyz.data(), z.data(), z.size(), nullptr, p.u0, p.cutoff, p.psi,
+  if (rgpot_lj_eval2(xyz.data(), z.data(), z.size(), nullptr, p.u0, p.cutoff, p.psi,
                     rejected.forces.data(), &rejected.energy, &rejected.has_stress,
-                    rejected.stress) == 0) {
+                    rejected.stress, 0) == 0) {
     return fail("a null cell was accepted");
   }
   if (!same(entry(xyz, z, box, p), fresh(xyz, z, box, p)) ||
@@ -180,8 +182,8 @@ int main() {
   double energy = 0.0;
   int has_stress = 0;
   double stress[9];
-  if (rgpot_lj_eval(xyz, z, 2, box, u0, cutoff, psi, forces, &energy, &has_stress,
-                    stress) != 0) {
+  if (rgpot_lj_eval2(xyz, z, 2, box, u0, cutoff, psi, forces, &energy, &has_stress,
+                    stress, 1) != 0) {
     return fail("rgpot_lj_eval rejected the dimer");
   }
   const double first_energy = energy;
@@ -201,28 +203,28 @@ int main() {
   double e_minus = 0.0;
   int ignored = 0;
   double ignored_stress[9];
-  rgpot_lj_eval(xyz_plus, z, 2, box, u0, cutoff, psi, unused, &e_plus, &ignored,
-                ignored_stress);
-  rgpot_lj_eval(xyz_minus, z, 2, box, u0, cutoff, psi, unused, &e_minus, &ignored,
-                ignored_stress);
+  rgpot_lj_eval2(xyz_plus, z, 2, box, u0, cutoff, psi, unused, &e_plus, &ignored,
+                ignored_stress, 0);
+  rgpot_lj_eval2(xyz_minus, z, 2, box, u0, cutoff, psi, unused, &e_minus, &ignored,
+                ignored_stress, 0);
   const double dEdr = (e_plus - e_minus) / (2.0 * eps);
   // Force on atom 1 is -dE/dr along x. Force on atom 0 is the opposite.
   if (std::abs(forces[3] + dEdr) > 1e-7 || std::abs(forces[0] - dEdr) > 1e-7) {
     std::fprintf(stderr, "force %g %g dEdr %g\n", forces[0], forces[3], dEdr);
     return 1;
   }
-  if (rgpot_lj_eval(nullptr, z, 2, box, u0, cutoff, psi, forces, &energy, &has_stress,
-                    stress) == 0) {
+  if (rgpot_lj_eval2(nullptr, z, 2, box, u0, cutoff, psi, forces, &energy, &has_stress,
+                    stress, 0) == 0) {
     return fail("a null coordinate pointer was accepted");
   }
   const double coincident[6] = {0.0, 0.0, 0.0, 0.0, 0.0, 0.0};
-  if (rgpot_lj_eval(coincident, z, 2, box, u0, cutoff, psi, forces, &energy, &has_stress,
-                    stress) != 1) {
+  if (rgpot_lj_eval2(coincident, z, 2, box, u0, cutoff, psi, forces, &energy, &has_stress,
+                    stress, 0) != 1) {
     return fail("coincident atoms were accepted by rgpot_lj_eval");
   }
   double recovered = 0.0;
-  if (rgpot_lj_eval(xyz, z, 2, box, u0, cutoff, psi, forces, &recovered, &has_stress,
-                    stress) != 0 ||
+  if (rgpot_lj_eval2(xyz, z, 2, box, u0, cutoff, psi, forces, &recovered, &has_stress,
+                    stress, 1) != 0 ||
       recovered != first_energy) {
     return fail("rgpot_lj_eval did not recover after coincident atoms");
   }

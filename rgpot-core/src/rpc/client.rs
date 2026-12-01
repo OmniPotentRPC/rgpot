@@ -22,7 +22,7 @@ use tokio::runtime::Runtime;
 use crate::rpc::schema::capabilities::Operation;
 use crate::rpc::schema::potential;
 use crate::tensor::{copy_f64_tensor, copy_i32_tensor, create_owned_f64_tensor};
-use crate::types::{rgpot_force_input_t, rgpot_force_out_t};
+use crate::types::{rgpot_force_input_t, rgpot_force_out_t, rgpot_stress_out_t};
 
 /// RPC client that connects to a remote rgpot server.
 pub struct RpcClient {
@@ -53,13 +53,54 @@ impl RpcClient {
     ///
     /// Internally this blocks on the tokio runtime with a `LocalSet`
     /// (required because `capnp_rpc::RpcSystem` is `!Send`).
+    ///
+    /// The request is force-only. A server that answers with a stress
+    /// anyway, as an older server may, is ignored: a stress nobody asked for
+    /// never reaches the caller.
     pub fn calculate(
         &mut self,
         input: &rgpot_force_input_t,
         output: &mut rgpot_force_out_t,
     ) -> Result<(), String> {
         let local = tokio::task::LocalSet::new();
-        local.block_on(&self.runtime, self.calculate_async(input, output))
+        local
+            .block_on(&self.runtime, self.calculate_async(input, output, false))
+            .map(|_| ())
+    }
+
+    /// Like [`calculate`](Self::calculate), but ask the server for the Cauchy
+    /// stress and write it to `stress`.
+    ///
+    /// `stress.has_stress` is set only when the server returned all nine
+    /// components. A server that cannot compute stress fails the call.
+    pub fn calculate_stress(
+        &mut self,
+        input: &rgpot_force_input_t,
+        output: &mut rgpot_force_out_t,
+        stress: &mut rgpot_stress_out_t,
+    ) -> Result<(), String> {
+        let local = tokio::task::LocalSet::new();
+        let answer = local.block_on(&self.runtime, self.calculate_async(input, output, true))?;
+        let Some(values) = answer else {
+            return Err("stress was requested and the reply has none".to_string());
+        };
+        stress.stress = values;
+        stress.has_stress = 1;
+        Ok(())
+    }
+
+    /// Ask the server for the energy and its statistical error.
+    ///
+    /// Only the energy operation is required of the server, so this is the
+    /// call for a backend that returns no forces, such as QMCPACK. Forces a
+    /// server does return are not read. The uncertainty and the sample count
+    /// are zero for a server whose energy is not sampled.
+    pub fn calculate_energy(
+        &mut self,
+        input: &rgpot_force_input_t,
+    ) -> Result<crate::compat::EnergyEstimate, String> {
+        let local = tokio::task::LocalSet::new();
+        local.block_on(&self.runtime, self.calculate_energy_async(input))
     }
 
     /// Compute the server's analytic Cartesian energy-Hessian product.
@@ -76,7 +117,8 @@ impl RpcClient {
         &self,
         input: &rgpot_force_input_t,
         output: &mut rgpot_force_out_t,
-    ) -> Result<(), String> {
+        want_stress: bool,
+    ) -> Result<Option<[f64; 9]>, String> {
         // --- Extract data from DLPack tensors (CPU only) ---
         let n = unsafe { input.n_atoms() }
             .ok_or_else(|| "cannot determine n_atoms from input tensors".to_string())?;
@@ -107,7 +149,13 @@ impl RpcClient {
         tokio::task::spawn_local(rpc_system);
 
         // --- Refuse an incompatible or outdated server before any work ---
-        let expectation = crate::compat::force_input_expectation(self.orbital_key.is_some());
+        let mut expectation = crate::compat::force_input_expectation(self.orbital_key.is_some());
+        if want_stress {
+            expectation.required_operations.push(Operation::Stress);
+            if expectation.protocol_minor_min < crate::compat::STRESS_PROTOCOL_MINOR {
+                expectation.protocol_minor_min = crate::compat::STRESS_PROTOCOL_MINOR;
+            }
+        }
         crate::compat::check_server(&potential_client, &expectation)
             .await
             .map_err(|why| {
@@ -136,6 +184,7 @@ impl RpcClient {
                 atm_builder.set(i as u32, val);
             }
 
+            fip.set_want_stress(want_stress);
             let mut box_builder = fip.reborrow().init_box(9);
             for (i, &val) in box_data.iter().enumerate() {
                 box_builder.set(i as u32, val);
@@ -159,8 +208,6 @@ impl RpcClient {
             .get_result()
             .map_err(|e| format!("failed to get result: {e}"))?;
 
-        output.energy = result.get_energy();
-
         let forces = result
             .get_forces()
             .map_err(|e| format!("failed to read forces: {e}"))?;
@@ -173,11 +220,96 @@ impl RpcClient {
             ));
         }
 
+        let stress_list = result
+            .get_stress()
+            .map_err(|e| format!("failed to read stress: {e}"))?;
+        let stress = match (want_stress, stress_list.len()) {
+            (true, 0) => {
+                return Err("stress was requested and the reply has none".to_string());
+            }
+            (false, _) => None,
+            (true, 9) => {
+                let mut values = [0.0; 9];
+                for (i, value) in values.iter_mut().enumerate() {
+                    *value = stress_list.get(i as u32);
+                }
+                Some(values)
+            }
+            (true, other) => {
+                return Err(format!(
+                    "stress array size mismatch: expected 9, got {other}"
+                ));
+            }
+        };
+
+        output.energy = result.get_energy();
         // Create an owning DLPack tensor for the forces
         let forces_vec: Vec<f64> = (0..forces.len()).map(|i| forces.get(i)).collect();
         output.forces = create_owned_f64_tensor(forces_vec, vec![n as i64, 3]);
 
-        Ok(())
+        Ok(stress)
+    }
+
+    async fn calculate_energy_async(
+        &self,
+        input: &rgpot_force_input_t,
+    ) -> Result<crate::compat::EnergyEstimate, String> {
+        let n = unsafe { input.n_atoms() }
+            .ok_or_else(|| "cannot determine n_atoms from input tensors".to_string())?;
+        let (positions, atmnrs, box_data) = unsafe { extract_cpu_input(input, n)? };
+        let stream = tokio::net::TcpStream::connect(&self.addr)
+            .await
+            .map_err(|e| format!("connection failed: {e}"))?;
+        stream
+            .set_nodelay(true)
+            .map_err(|e| format!("set_nodelay failed: {e}"))?;
+        let (reader, writer) = tokio_util::compat::TokioAsyncReadCompatExt::compat(stream).split();
+        let network = twoparty::VatNetwork::new(
+            futures::io::BufReader::new(reader),
+            futures::io::BufWriter::new(writer),
+            rpc_twoparty_capnp::Side::Client,
+            Default::default(),
+        );
+        let mut rpc_system = RpcSystem::new(Box::new(network), None);
+        let potential_client: potential::Client =
+            rpc_system.bootstrap(rpc_twoparty_capnp::Side::Server);
+        tokio::task::spawn_local(rpc_system);
+
+        let mut expectation = crate::compat::force_input_expectation(self.orbital_key.is_some());
+        expectation.required_operations = vec![Operation::Energy];
+        crate::compat::check_server(&potential_client, &expectation).await?;
+
+        let mut request = potential_client.calculate_request();
+        {
+            let mut fip = request.get().init_fip();
+            let mut pos_builder = fip.reborrow().init_pos(positions.len() as u32);
+            for (i, &value) in positions.iter().enumerate() {
+                pos_builder.set(i as u32, value);
+            }
+            let mut atom_builder = fip.reborrow().init_atmnrs(atmnrs.len() as u32);
+            for (i, &value) in atmnrs.iter().enumerate() {
+                atom_builder.set(i as u32, value);
+            }
+            let mut box_builder = fip.reborrow().init_box(9);
+            for (i, &value) in box_data.iter().enumerate() {
+                box_builder.set(i as u32, value);
+            }
+            if let Some(key) = self.orbital_key {
+                fip.set_has_orbital_key(true);
+                fip.set_orbital_key(key);
+            }
+        }
+        let response = request
+            .send()
+            .promise
+            .await
+            .map_err(|e: CapnpError| format!("RPC call failed: {e}"))?;
+        let result = response
+            .get()
+            .map_err(|e| format!("failed to read response: {e}"))?
+            .get_result()
+            .map_err(|e| format!("failed to get result: {e}"))?;
+        Ok(crate::compat::EnergyEstimate::from_result(result))
     }
 
     async fn calculate_hvp_async(

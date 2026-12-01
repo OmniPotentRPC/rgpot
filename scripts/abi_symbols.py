@@ -13,8 +13,7 @@ librgpot leaves the neighbour list in its own archive, and a consumer
 links both, so the build passes that archive with -l and checks the
 union against one baseline.
 
-Each baseline lists names the library must export. The build passes the
-fast-list baseline only when it links the fast list. Engine and RPC
+Each baseline lists names the library must export. Engine and RPC
 names appear only in the builds that include them. A missing baseline
 name fails. An extra name does not: it is an addition.
 

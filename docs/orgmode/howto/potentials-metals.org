@@ -22,8 +22,11 @@ in [[file:../reference/python_api.org][Python API]].
 Lengths are Angstrom, energies are eV and forces are eV/Angstrom.
 All seven read the cell as periodic in every direction (by default for
 =EAMTable= and =MEAM=, which also support open boundaries).
-None of the kernels writes a stress except =EAMTable= and =MEAM=, and only when
-asked.
+=EMT= and the cell-list =EAM= publish the Cauchy stress when
+=ForceInput::compute_stress= is set.
+=EAMTable= and =MEAM= publish when that request is set, and also when their
+config stress flag is set.
+=CuH2=, =EAMAl= and =FeHe= store =has_stress= 0 and a zero tensor.
 
 | Name       | C++ class                      | Python           |
 |------------+--------------------------------+------------------|
@@ -33,7 +36,7 @@ asked.
 | =EMT=      | =rgpot::EMTPot=                | none             |
 | =EAMCell=  | =rgpot::EAMPot=                | none             |
 | =EAMTable= | =rgpot::EAMTablePot=           | none             |
-| =MEAM=     | =rgpot::MEAMPot=               | none             |
+| =MEAM=     | =rgpot::MEAMPot=               | =rgpot.MEAMPot=  |
 
 =CuH2=, =EAMAl= and =FeHe= need a build with =-Dwith_fortran_pots=enabled=, and
 =EAMTable= needs =-Dwith_eam_table=true=.
@@ -756,19 +759,43 @@ copper row of the first table below.
 
 - C++: =rgpot::EMTPot= in =CppCore/rgpot/EMT/EMTPot.hpp=, configured with
   =rgpot::EMTConfig{.rasmussen = true}= for the second table.
-- Python: no class.
+- Python: =rgpot.EMTPot=.
 - =rgpot-eval=, LAMMPS
   =pair_coeff= and PLUMED name: =EMT= with the option =parameters= set to =asap= (the default) or =rasmussen=, as in =pair_coeff * * EMT parameters rasmussen Cu=.
 - =potserv=: no type name.
 - Reference: [[file:../reference/cpp_potentials.org][C++ potentials]] and
   [[file:../reference/potential_names.org][Potential names]].
 
-An element the provider does not cover throws the Asap =Exception= class, which
-does not derive from =std::exception=.
+An element the provider does not cover throws =std::invalid_argument= with a
+message that starts =EMTPot:=.
+The Asap =Exception= class does not derive from =std::exception=.
+=EMTPot= catches that exception and reports it as this =std::invalid_argument=.
 A periodic cell must be taller than twice the neighbour-list cutoff in every
-direction, or the kernel throws the same class.
+direction, or the call throws the same =std::invalid_argument=.
 For copper in a cubic box the call throws at 10.85 Angstrom and runs at 11.0.
-There is no stress.
+A call with =ForceInput::compute_stress= set publishes the Cauchy stress from
+the cached Asap calculator.
+That calculator has already divided the strain derivative by the cell volume,
+and =EMTPot= converts it back before publishing.
+A call that does not set the request leaves =has_stress= clear.
+=forcePerAtom= is opt-in.
+It writes each atom's own =Ec + Eas - E0=, the value
+=EMT::GetPotentialEnergies= returns while =subtractE0= is true, and the
+per-atom virial.
+A null energy or virial pointer skips that array.
+The energies sum to the total energy.
+The virial of an atom is the negation of its share of the strain derivative.
+=EMTPot= recovers that share by multiplying each component from
+=EMT::GetStresses= by 4.1887902048 times the cube of that element's =seq=,
+which undoes the atomic-volume division in =GetStresses=, and then negates
+the component.
+The order is the Voigt order of =stress.hpp=.
+The atoms sum to minus the cell volume times the Cauchy stress.
+A call without =ForceInput::compute_stress= still fills a virial pointer
+that is not null, and leaves =has_stress= clear.
+Python =evaluate_per_atom= passes a null virial pointer unless
+=compute_stress= is true, so =virials= is =None= there.
+The total energy, forces and stress stay those of =forceImpl=.
 
 *** Functional form
 
@@ -1000,7 +1027,12 @@ throws =std::invalid_argument=.
 An atomic number outside the table throws the same.
 The minimum image is one half-box correction, so the box should be longer than
 twice the cutoff in every direction.
-There is no stress.
+A call with =ForceInput::compute_stress= set publishes the strain derivative
+when the cell is orthorhombic, every off-diagonal entry of the box zero, and
+then =has_stress= is 1.
+Any other cell leaves =has_stress= at 0, because the kernel does not model the
+tilt.
+A call that does not set the request leaves =has_stress= clear.
 
 *** Functional form
 
@@ -1182,7 +1214,9 @@ This section does not repeat them.
 - Python: no class.
 - =rgpot-eval=, LAMMPS
   =pair_coeff= and PLUMED name: =EAMTable= with the options =file=, =format= and =skin=, as in =pair_coeff * * EAMTable file Cu_u3.eam Cu=.
-  The host builds it periodic and with the stress on.
+  The host builds it periodic and asks for the stress because
+  =caps().stress= is true. The config stress flag stays off, so a
+  force-only call skips the virial.
 - =potserv=: no type name.
 - Reference: [[file:../reference/eam_table.org][the EAMTable reference]] and
   [[file:../reference/potential_names.org][Potential names]].
@@ -1413,6 +1447,11 @@ It reports =PotType::MEAM= and reads the library and parameter files accepted by
 the LAMMPS =pair_style meam= implementation.
 The configuration names the files, selects and orders their element records, and
 optionally assigns an atomic number to each record.
+A host builds the same potential by the name =MEAM= (see
+[[file:../reference/potential_names.org][Potential names and options]]).
+Python calls it as =rgpot.MEAMPot=, and C calls =rgpot_meam_energy_forces=.
+The class defaults match =rgpot::MEAMConfig=.
+The name =MEAM= turns periodic boundaries and the stress on.
 
 *** Functional form, parameters and example
 

@@ -2962,7 +2962,7 @@ TEST_CASE("an allocation failure in an update leaves no list to reuse",
   const auto pos = fcc(4, a);
   const std::size_t n = pos.size() / 3;
   // Atom 0 moves by a small step and is wrapped back through the x face,
-  // which a stored list keeps after rebinning.
+  // which a stored list keeps.
   auto wrapped = pos;
   wrapped[0] += side + 0.05;
 
@@ -2974,15 +2974,15 @@ TEST_CASE("an allocation failure in an update leaves no list to reuse",
     const std::vector<double> *after;
   };
   const std::vector<Step> steps = {
-      // A spec change on unchanged coordinates: the rebuild of
-      // updateOrthorhombic, through its generation and its cell build.
+      // A spec change on unchanged coordinates: a rebuild, through its
+      // generation, its grid and its rows.
       {"orthorhombic stored rebuild", ortho, rgpot::nlist::Mode::Stored, 5.0, &pos},
       {"orthorhombic stream rebuild", ortho, rgpot::nlist::Mode::Stream, 5.0, &pos},
-      // The same on a sheared cell: the fractional rebuild and its
-      // generation.
+      // The same on a sheared cell.
       {"skewed stored rebuild", skewed, rgpot::nlist::Mode::Stored, 5.0, &pos},
       {"skewed stream rebuild", skewed, rgpot::nlist::Mode::Stream, 5.0, &pos},
-      // A reuse that rebins.
+      // A reuse of a stored list after a wrap. It keeps the rows and has no
+      // bins to redo, so it allocates nothing.
       {"orthorhombic wrapped reuse", ortho, rgpot::nlist::Mode::Stored, 4.0, &wrapped},
       {"skewed wrapped reuse", skewed, rgpot::nlist::Mode::Stored, 4.0, &wrapped},
   };
@@ -3041,9 +3041,13 @@ TEST_CASE("an allocation failure in an update leaves no list to reuse",
       }
     }
 #if defined(__linux__)
-    // A stream that keeps its capacity allocates only to read MemAvailable,
-    // which happens inside the cell build.
-    CHECK(injected > 0);
+    // The harness fails the allocations librgpot makes. Those of the
+    // linkcell library are made by its own allocator and are not reached.
+    if (step.after == &wrapped) {
+      CHECK(injected == 0);
+    } else {
+      CHECK(injected > 0);
+    }
 #endif
     total_injected += injected;
   }
@@ -3622,10 +3626,10 @@ std::vector<Visits> forHalfRows(const rgpot::nlist::Neighbours &cells, std::size
 
 TEST_CASE("a row walk keeps the order of forRowHalf on shuffled atoms that cross cells",
           "[nlist][stream][rows]") {
-  // A lattice in index order puts the atoms of a cell next to each other,
-  // so the order of the cells and that of the indices agree. Shuffled, and
-  // moved across the faces of their cells, they do not, and only then does
-  // the order of forHalf on the tiles part from that of the rows.
+  // A lattice in index order puts the atoms of a bin next to each other,
+  // so the order of the bins and that of the indices agree. Shuffled, and
+  // moved across the faces of their cells, they do not. A row is in index
+  // order whatever the bins hold.
   setThreads("1");
   const double a = 4.05;
   const double six = 6 * a;
@@ -3646,8 +3650,8 @@ TEST_CASE("a row walk keeps the order of forRowHalf on shuffled atoms that cross
             Mode::Stream);
   checkRows("shuffled stored list", block6, six_box, 4.0, true, Image::Round, Mode::Stored);
 
-  // The case tells the two walks apart: forHalf on the same tiles gives
-  // some atom its partners in another order than its row.
+  // forHalf reaches each atom from its partners in index order, which is
+  // the order of its row, so the two walks agree on a stream as well.
   rgpot::nlist::Spec spec;
   spec.cutoff = 4.0;
   spec.skin = 0.0;
@@ -3658,5 +3662,5 @@ TEST_CASE("a row walk keeps the order of forRowHalf on shuffled atoms that cross
   const std::size_t n = block6.size() / 3;
   cells.update(block6.data(), n, six_box, spec);
   REQUIRE(cells.streaming());
-  CHECK(forHalfRows(cells, n) != teamRows(cells, n, 3));
+  CHECK(forHalfRows(cells, n) == teamRows(cells, n, 3));
 }
