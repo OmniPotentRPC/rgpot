@@ -34,6 +34,7 @@
 // "rgpot-gromacs: ..." to stderr and to the output file GROMACS names, and
 // exits with status 1.
 
+#include "host_version.hpp"
 #include "libcp2k.h"
 #include "pot_spec.hpp"
 #include "qmmm_units.hpp"
@@ -854,10 +855,10 @@ void checkCount(Env *env, int n_el, const char *call) {
 // --- the libcp2k API ----------------------------------------------------
 
 RGPOT_GMX_API void cp2k_get_version(char *version_str, int str_length) {
-  if (version_str != nullptr && str_length > 0) {
-    std::snprintf(version_str, static_cast<std::size_t>(str_length), "rgpot %s",
-                  RGPOT_GROMACS_VERSION);
-  }
+  // Read on each call. The energy path does not call this.
+  rgpot::gromacs::write_reported_version(version_str, str_length,
+                                         std::getenv(rgpot::gromacs::kHostReleaseEnv),
+                                         RGPOT_GROMACS_VERSION);
 }
 
 RGPOT_GMX_API void cp2k_init(void) {}
