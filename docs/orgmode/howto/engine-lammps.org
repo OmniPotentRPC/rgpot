@@ -6,14 +6,17 @@
 
 =pair_style rgpot= is a LAMMPS plugin that evaluates an rgpot potential and
 returns the energy, the forces and the global virial, and for LJ, Morse, Born,
-Buckingham, SuttonChen, EAMTable and EMT the per-atom energy and virial.
+Buckingham, SuttonChen, EAMTable, EMT and StillingerWeber the per-atom energy
+and virial.
 On several MPI ranks, a potential with a finite range and the staged evaluation
 of =rgpot/Staged.hpp= is evaluated by domain: each rank works on its own atoms,
 on the LAMMPS neighbour list.
 Other potentials see the whole periodic box on rank 0.
 It works under =fix nve=, =fix npt= and =fix box/relax= like a native style.
 =compute pe/atom= and =compute stress/atom= work with LJ, Morse, Born,
-Buckingham, SuttonChen, EAMTable and EMT.
+Buckingham, SuttonChen, EAMTable, EMT and StillingerWeber.
+=compute centroid/stress/atom= works for those potentials, except
+StillingerWeber with the angle term.
 It can use Lennard-Jones through its own coefficients, a library that exports
 =rgpot_engine_force=, or any potential in :doc:`../reference/potential_names`.
 Native pair styles that evaluate the same kernels are listed in
@@ -365,12 +368,15 @@ stress, such as XTB, take the strain-difference path.
 
 ** Per-atom energy and virial
 
-=compute pe/atom=, =compute stress/atom= and =compute centroid/stress/atom= work
-with the potentials that split their energy and virial over the atoms:
+=compute pe/atom= and =compute stress/atom= work with the potentials that split
+their energy and virial over the atoms.
+=compute centroid/stress/atom= works for the same potentials, except one with an
+angle term:
 
 | Name                                          | Per-atom energy                                           |
 |-----------------------------------------------+-----------------------------------------------------------|
 | =LJ=, =u0 psi=, =Morse=, =Born=, =Buckingham= | half of each pair term                                    |
+| =StillingerWeber=                             | half of each pair term and a third of each angle term     |
 | =SuttonChen=                                  | \(-\epsilon c \sqrt{\rho_i}\) plus half of each pair term |
 | =EAMTable=                                    | \(F_a(\rho_i)\) plus half of each \(\phi_{ab}\)           |
 | =EMT=                                         | =Ec + Eas - E0= on that atom                              |
@@ -382,6 +388,9 @@ For EAM \(f\) includes the embedding derivatives, so the split is that of
 =pair_style eam=, =eam/alloy= and =eam/fs=.
 For =LJ=, =Morse=, =Born=, =Buckingham=, =SuttonChen= and =EAMTable= every force
 is a central pair force, so the centroid stress is the same tensor.
+With the angle term, =StillingerWeber= leaves =compute centroid/stress/atom=
+unavailable.
+=threebody 0= keeps the centroid stress, and it is then the virial.
 
 On the gather path rank 0 fills the per-atom arrays on the gathered box and they
 are scattered by tag like the forces.
@@ -405,8 +414,8 @@ The virial is the negation of that atom's share of the strain derivative.
 undoes the atomic-volume division in that function, and then negates the
 component.
 The per-atom virials sum to minus the cell volume times the stress.
-The plugin sets =centroidstressflag= to =CENTROID_SAME= for every potential that
-provides a per-atom virial, =EMT= included.
+The plugin sets =centroidstressflag= to =CENTROID_SAME= for a potential with a
+per-atom virial and no angle term, =EMT= included.
 =compute centroid/stress/atom= therefore returns the six components of
 =stress/atom= and then =yx=, =zx= and =zy= copied from =xy=, =xz= and =yz=.
 The copy is exact because the EMT contributions are central forces.
@@ -427,7 +436,7 @@ potential, for example
 In C++ the split is the non-virtual member
 =forcePerAtom(const ForceInput &, ForceOut *, const PerAtomOut &)= of =BornPot=,
 =BuckinghamPot=, =EAMTablePot=, =EMTPot=, =LJClusterPot=, =LJPot=, =MorsePot=,
-=SuttonChenPot= and =ZBLPot=.
+=StillingerWeberPot=, =SuttonChenPot= and =ZBLPot=.
 It fills the =ForceOut= as =forceImpl= does and writes =PerAtomOut::energy= (one
 per atom) and =PerAtomOut::virial= (six per atom, =xx yy zz yz xz xy=, summing
 to \(-V\sigma\)); either pointer may be null.
@@ -435,8 +444,9 @@ The concept =rgpot::PerAtomPotential= in =rgpot/PerAtom.hpp= tells whether a
 potential type has it.
 
 The range is the non-virtual member =Locality locality() const noexcept= of
-=LJPot=, =MorsePot=, =SuttonChenPot=, =EAMTablePot=, =StillingerWeberSi= and
-=TersoffSiC=, in =rgpot/Locality.hpp=.
+=LJPot=, =MorsePot=, =BornPot=, =BuckinghamPot=, =SuttonChenPot=, =EAMTablePot=,
+=StillingerWeberPot=, =StillingerWeberSi= and =TersoffSiC=, in
+=rgpot/Locality.hpp=.
 =Locality::cutoff= is the range of a site energy in the potential's length unit,
 0 when there is none, and =Locality::pairwise= is set when every energy term is
 a function of one pair distance.
@@ -523,6 +533,8 @@ The numbers below are from one run; the tests assert looser bounds.
   The bound is 2e-11 eV for CuNi, =SuttonChen= and =Morse=.
   The per-atom stress sums to \(-PV\) within 1e-13 of its largest component.
   =centroid/stress/atom= equals =stress/atom=.
+  With the angle term, =StillingerWeber= leaves that compute unavailable.
+  =threebody 0= keeps it.
 - EMT Cu on a jiggled triclinic cell.
   =pe/atom= sums to the energy exactly.
   =stress/atom= sums to \(-PV\) within 3e-8 bar Å^3 of a component of 7.4e7.
@@ -595,7 +607,8 @@ The numbers below are from one run; the tests assert looser bounds.
 - On one rank =mode auto= gathers, although the domain path is faster there for
   the potentials that have it (see the timings); =mode domain= selects it.
 - Per-atom energy and virial only for =LJ=, =Morse=, =Born=, =Buckingham=,
-  =SuttonChen=, =EAMTable= and =EMT=; see the per-atom section.
+  =SuttonChen=, =EAMTable=, =EMT= and =StillingerWeber=; see the per-atom
+  section.
 - =units metal= and =boundary p p p= only.
 - On the gather path a new box rebuilds the potential's pair list, so under
   =fix npt=, =fix box/relax= or =fix deform= it is built on every step.

@@ -133,6 +133,7 @@ meson compile -C bbdir && meson test -C bbdir
    reference/build_options
    reference/potential_config
    reference/sw_si
+   reference/stillinger_weber
    reference/tersoff_sic
    reference/mpi
    reference/c_abi
