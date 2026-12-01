@@ -105,6 +105,72 @@ TEST_CASE("Plugin unit conversion preserves the Cartesian energy derivative", "[
   REQUIRE(positions(0,2)==0.1);
 }
 
+TEST_CASE("Plugin forceImpl clears a stale stress", "[plugin][contract]") {
+  const double cell[9]={4,0,0,0,4,0,0,0,4};
+  const double pos[3]={0.1,0.2,0.3};
+  const int z=1;
+  const rgpot::ForceInput in{1,pos,&z,cell};
+  const auto stamp=[](rgpot::ForceOut &out) {
+    out.energy=4.0;
+    out.variance=5.0;
+    out.has_stress=7;
+    for (int i=0;i<9;++i)
+      out.stress[i]=static_cast<double>(i+1);
+  };
+  SECTION("failed calculate") {
+    auto desc=descriptor();
+    auto pot=rgpot::plugin::create_from_plugin(&desc,"{\"fail\":true}");
+    std::array<double,3> forces{{9.0,9.0,9.0}};
+    rgpot::ForceOut out{};
+    out.F=forces.data();
+    stamp(out);
+    REQUIRE_THROWS_WITH(rgpot::plugin::evaluate_direct(*pot,in,&out),
+                        "plugin calculate failed");
+    CHECK(out.has_stress==0);
+    CHECK(out.energy==4.0);
+    CHECK(out.variance==5.0);
+    CHECK(forces[0]==9.0);
+    CHECK(forces[1]==9.0);
+    CHECK(forces[2]==9.0);
+    for (double component : out.stress)
+      CHECK(component==0.0);
+  }
+  SECTION("bad buffer") {
+    auto desc=descriptor();
+    auto pot=rgpot::plugin::create_from_plugin(&desc,"{}");
+    std::array<double,3> forces{{9.0,9.0,9.0}};
+    rgpot::ForceOut out{};
+    out.F=forces.data();
+    stamp(out);
+    rgpot::ForceInput bad=in;
+    bad.pos=nullptr;
+    REQUIRE_THROWS_WITH(rgpot::plugin::evaluate_direct(*pot,bad,&out),
+                        "invalid plugin force buffers");
+    CHECK(out.has_stress==0);
+    CHECK(out.energy==4.0);
+    CHECK(out.variance==5.0);
+    CHECK(forces[0]==9.0);
+    CHECK(forces[1]==9.0);
+    CHECK(forces[2]==9.0);
+    for (double component : out.stress)
+      CHECK(component==0.0);
+  }
+  SECTION("success") {
+    auto desc=descriptor();
+    auto pot=rgpot::plugin::create_from_plugin(&desc);
+    std::array<double,3> forces{{9.0,9.0,9.0}};
+    rgpot::ForceOut out{};
+    out.F=forces.data();
+    stamp(out);
+    rgpot::plugin::evaluate_direct(*pot,in,&out);
+    CHECK(out.has_stress==0);
+    for (double component : out.stress)
+      CHECK(component==0.0);
+    CHECK(out.energy!=4.0);
+    CHECK(forces[0]!=9.0);
+  }
+}
+
 TEST_CASE("Plugin short descriptors omit optional callbacks", "[plugin][contract]") {
   auto desc=descriptor();
   desc.descriptor_size=offsetof(rgpot_plugin_descriptor_t,capabilities);
@@ -121,7 +187,8 @@ TEST_CASE("Plugin forceBatch failures leave no earlier results in a reused buffe
   const std::vector<double> pos={0,0,0,1.1,0,0};
   const std::vector<int> types={18,18};
   std::vector<double> forces(6,0.0);
-  const rgpot::ForceInput periodic{.nAtoms=2,.pos=pos.data(),.atmnrs=types.data(),.box=cell};
+  const rgpot::ForceInput periodic{.nAtoms=2,.pos=pos.data(),.atmnrs=types.data(),.box=cell,
+                                   .compute_stress=true};
   rgpot::ForceOut out{.F=forces.data(),.energy=0.0,.variance=0.0,.stress={},.has_stress=0};
   const auto nonzero=[](double value) { return value!=0.0; };
   rgpot::LJPot lj;

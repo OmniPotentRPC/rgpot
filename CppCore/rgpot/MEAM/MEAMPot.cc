@@ -8,6 +8,7 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <cstring>
 #include <stdexcept>
 #include <string>
 #include <utility>
@@ -144,6 +145,20 @@ void matvec_fractional(const double inv[9], const double *x, double *f) {
   }
 }
 
+/// A periodic cell that cannot be inverted, or whose face spacing is not
+/// positive, is singular. Called before any caller buffer is written.
+void reject_singular_cell(const double *box) {
+  double inv[9];
+  if (!nlist::detail::invertColumns(box, inv)) {
+    bad("periodic cell is singular");
+  }
+  for (int k = 0; k < 3; ++k) {
+    if (!(nlist::faceSpacing(box, k) > 0.0)) {
+      bad("periodic cell is singular");
+    }
+  }
+}
+
 /// Neighbour list with a cell grid over the atoms and their periodic
 /// images. The images are copies of each owned atom shifted by lattice
 /// vectors, kept when they lie within one radius of the cell.
@@ -152,17 +167,13 @@ void build_list(const double *pos, std::size_t n, const double *box,
   std::vector<Point> pts;
   pts.reserve(n);
   if (periodic) {
+    reject_singular_cell(box);
     double inv[9];
-    if (!nlist::detail::invertColumns(box, inv)) {
-      bad("periodic cell is singular");
-    }
+    static_cast<void>(nlist::detail::invertColumns(box, inv));
     double pad[3];
     int extent[3];
     for (int k = 0; k < 3; ++k) {
       const double h = nlist::faceSpacing(box, k);
-      if (!(h > 0.0)) {
-        bad("periodic cell is singular");
-      }
       pad[k] = radius / h;
       const double e = std::ceil(pad[k]);
       if (!(e <= 64.0)) {
@@ -321,12 +332,17 @@ void build_list(const double *pos, std::size_t n, const double *box,
 
 MEAMPot::MEAMPot(const MEAMConfig &config)
     : MEAMPot(load_meam_model(config.library, config.parameters, config.elements),
-              config.periodic, config.stress, config.atomic_numbers) {}
+              config.periodic, config.stress, config.atomic_numbers) {
+  m_config = config;
+}
 
 MEAMPot::MEAMPot(MEAMModel model, bool periodic, bool stress,
                  std::vector<int> atomic_numbers)
     : Potential(PotType::MEAM), m_model{std::move(model)}, m_periodic{periodic},
       m_stress{stress} {
+  m_config.periodic = periodic;
+  m_config.stress = stress;
+  m_config.atomic_numbers = atomic_numbers;
   const std::size_t n = m_model.size();
   if (!atomic_numbers.empty() && atomic_numbers.size() != n) {
     bad("atomic_numbers needs one entry per element");
@@ -366,21 +382,23 @@ void MEAMPot::forceImpl(const ForceInput &in, ForceOut *out) const {
   if (in.nAtoms > 0 && out->F == nullptr) {
     bad("null force buffer");
   }
-  out->energy = 0.0;
-  out->variance = 0.0;
-  out->has_stress = 0;
-  for (double &s : out->stress) {
-    s = 0.0;
+  if (in.nAtoms > 0 && m_periodic && in.box != nullptr) {
+    reject_singular_cell(in.box);
   }
   const std::size_t n = in.nAtoms;
   if (n == 0) {
+    out->energy = 0.0;
+    out->variance = 0.0;
+    out->has_stress = 0;
+    for (double &s : out->stress) {
+      s = 0.0;
+    }
     return;
   }
   if (in.pos == nullptr || in.atmnrs == nullptr ||
       (in.box == nullptr && (m_periodic || m_stress))) {
     bad("null input buffer");
   }
-  std::fill(out->F, out->F + 3 * n, 0.0);
 
   const MEAMModel &m = m_model;
   const int ne = static_cast<int>(m.size());
@@ -686,8 +704,14 @@ void MEAMPot::forceImpl(const ForceInput &in, ForceOut *out) const {
     }
   }
 
+  // Every check that can throw has passed. Write the caller buffers
+  // only now, so a rejection leaves them as they were.
+  out->energy = 0.0;
+  out->variance = 0.0;
+  StressAccumulator stress(in, out, m_stress);
+  std::fill(out->F, out->F + 3 * n, 0.0);
+
   // Forces and the strain derivative.
-  double strain[6] = {0, 0, 0, 0, 0, 0};
   double *F = out->F;
   auto side = [&](const Adjoint &ad, int tb, const double *u, double r,
                   const double rr[4], const double drr[4], double s, double grad[3],
@@ -840,8 +864,8 @@ void MEAMPot::forceImpl(const ForceInput &in, ForceOut *out) const {
           F[3 * j + 0] += gjk[0];
           F[3 * j + 1] += gjk[1];
           F[3 * j + 2] += gjk[2];
-          accumulateBondStrain(strain, dk[0], dk[1], dk[2], gik[0], gik[1], gik[2]);
-          accumulateBondStrain(strain, djk[0], djk[1], djk[2], gjk[0], gjk[1], gjk[2]);
+          stress.bond(dk[0], dk[1], dk[2], gik[0], gik[1], gik[2]);
+          stress.bond(djk[0], djk[1], djk[2], gjk[0], gjk[1], gjk[2]);
         }
       }
     }
@@ -849,13 +873,110 @@ void MEAMPot::forceImpl(const ForceInput &in, ForceOut *out) const {
       F[3 * i + p] += gij[p];
       F[3 * j + p] -= gij[p];
     }
-    accumulateBondStrain(strain, b.d[0], b.d[1], b.d[2], gij[0], gij[1], gij[2]);
+    stress.bond(b.d[0], b.d[1], b.d[2], gij[0], gij[1], gij[2]);
   }
 
   out->energy = energy;
-  if (m_stress) {
-    publishCauchyStress(out, strain, in.box != nullptr ? cellVolume(in.box) : 0.0);
-  }
+  stress.publish(in.box);
 }
 
 } // namespace rgpot
+
+namespace {
+
+const char *text_or_empty(const char *text) { return text == nullptr ? "" : text; }
+
+} // namespace
+
+extern "C" int rgpot_meam_energy_forces(const rgpot_meam_config *cfg, int32_t natoms,
+                                        const int32_t *atomic_numbers,
+                                        const double *positions, const double *box,
+                                        double *energy, double *forces, double *stress,
+                                        int32_t *has_stress) {
+  if (cfg == nullptr || cfg->library == nullptr || cfg->library[0] == '\0' ||
+      natoms < 0 || energy == nullptr) {
+    return 1;
+  }
+  if (natoms > 0 &&
+      (atomic_numbers == nullptr || positions == nullptr || forces == nullptr)) {
+    return 1;
+  }
+  if (cfg->nelements < 0) {
+    return 1;
+  }
+  const bool numbered = cfg->element_numbers != nullptr;
+  const bool named = cfg->nelements > 0 && cfg->elements != nullptr;
+  if (cfg->nelements == 0 && numbered) {
+    return 1;
+  }
+  if (cfg->nelements > 0 && !named && !numbered) {
+    return 1;
+  }
+  if (named && numbered) {
+    return 1;
+  }
+  const bool periodic = cfg->periodic != 0;
+  const bool stress_on = cfg->stress != 0;
+  if (stress_on && stress == nullptr) {
+    return 1;
+  }
+  if ((periodic || stress_on) && natoms > 0 && box == nullptr) {
+    return 1;
+  }
+  try {
+    rgpot::MEAMConfig built;
+    built.library = cfg->library;
+    built.parameters = text_or_empty(cfg->parameters);
+    if (numbered) {
+      built.atomic_numbers.reserve(static_cast<std::size_t>(cfg->nelements));
+      for (int32_t i = 0; i < cfg->nelements; ++i) {
+        built.atomic_numbers.push_back(cfg->element_numbers[i]);
+      }
+    } else if (named) {
+      built.elements.reserve(static_cast<std::size_t>(cfg->nelements));
+      for (int32_t i = 0; i < cfg->nelements; ++i) {
+        const char *name = cfg->elements[i];
+        if (name == nullptr) {
+          return 1;
+        }
+        // The check above prevents a null dereference in strlen.
+        built.elements.emplace_back(name, std::strlen(name));
+      }
+    }
+    built.periodic = periodic;
+    built.stress = stress_on;
+    const rgpot::MEAMPot pot(built);
+    std::vector<int> numbers;
+    std::vector<double> held;
+    if (natoms > 0) {
+      numbers.resize(static_cast<std::size_t>(natoms));
+      for (int32_t i = 0; i < natoms; ++i) {
+        numbers[static_cast<std::size_t>(i)] = atomic_numbers[i];
+      }
+      held.assign(static_cast<std::size_t>(natoms) * 3, 0.0);
+    }
+    rgpot::ForceOut out{};
+    out.F = held.empty() ? nullptr : held.data();
+    const rgpot::ForceInput in{static_cast<std::size_t>(natoms), positions,
+                               numbers.empty() ? nullptr : numbers.data(), box};
+    pot.forceImpl(in, &out);
+    *energy = out.energy;
+    if (!held.empty()) {
+      std::copy(held.begin(), held.end(), forces);
+    }
+    if (stress != nullptr) {
+      for (int i = 0; i < 9; ++i) {
+        stress[i] = out.stress[i];
+      }
+    }
+    if (has_stress != nullptr) {
+      *has_stress = out.has_stress;
+    }
+    return 0;
+  } catch (const std::exception &) {
+    // Status 1 and no message. A missing file leaves errno at 2.
+    // A singular cell does not change errno, so a cleared errno
+    // stays 0. Caller buffers stay unchanged.
+    return 1;
+  }
+}

@@ -1,6 +1,7 @@
 // MIT License — UmaPot: neighbour query + AOTInductor .pt2
 
 #include "rgpot/UmaPot/UmaPot.hpp"
+#include "rgpot/stress.hpp"
 #include "rgpot/UmaPot/MolecularFrame.hpp"
 
 #include "rgpot/nlist/NeighbourList.hpp"
@@ -508,6 +509,7 @@ void UmaPot::forceImpl(const ForceInput &in, ForceOut *out) const {
     out->F[i] = fp[i];
   out->energy = energy;
   out->variance = 0.0;
+  clearStress(out);
 }
 
 void UmaPot::forceBatchImpl(const ForceBatch &batch) const {
@@ -687,6 +689,7 @@ void UmaPot::forceBatchImpl(const ForceBatch &batch) const {
       ForceOut &o = batch.out[start + static_cast<size_t>(b)];
       o.energy = ep[b];
       o.variance = 0.0;
+      clearStress(&o);
       for (int64_t i = 0; i < n * 3; ++i)
         o.F[i] = fp[b * n * 3 + i];
     }

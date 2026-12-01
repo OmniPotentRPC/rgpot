@@ -2,6 +2,7 @@
 // Copyright 2023--present rgpot developers
 
 #include "rgpot/MOPACPot/MOPACPot.hpp"
+#include "rgpot/stress.hpp"
 
 #include "rgpot/MOPACPot/mopac_c_abi.h"
 #include "rgpot/abi/DynLib.hpp"
@@ -256,6 +257,7 @@ void MOPACPot::forceImpl(const ForceInput &in, ForceOut *out) const {
   for (int i = 0; i < n * 3; ++i)
     out->F[static_cast<size_t>(i)] =
         grad[static_cast<size_t>(i)] * NEG_GRAD_TO_FORCE;
+  clearStress(out);
 }
 
 } // namespace rgpot

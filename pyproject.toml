@@ -77,6 +77,13 @@ limited-api = true
 
 # Wheel keeps dlopen Metatomic path: engine plugin + thin frontend (not LJ-only).
 [tool.meson-python.args]
+# RGPOT_LINKCELL_LIBRARY and RGPOT_MINIMAGE_LIBRARY are not passed.
+# Meson therefore does not copy liblinkcell beside the librgpot this
+# wheel loads. The wheel RECORD does not list that library. The
+# neighbour-search test skips only when RGPOT_LINKCELL_LIBRARY is
+# unset, every path the loader names is absent, and the RECORD has
+# that omission. A set variable means the build was told where the
+# library is, so a missing copy fails.
 setup = [
   "-Dwith_python=true",
   "-Dwith_rpc=false",

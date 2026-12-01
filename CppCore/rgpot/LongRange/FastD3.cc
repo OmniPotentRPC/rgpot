@@ -250,15 +250,17 @@ void d3bj_evaluate(const double *pos, const int *z, std::size_t n, const double 
   }
 
   const int nt = nt_build;
+  const bool want_stress = strain != nullptr;
   std::vector<double> ene_th(static_cast<std::size_t>(nt), 0.0);
   std::vector<std::vector<double>> dedcn_th(static_cast<std::size_t>(nt), std::vector<double>(n, 0.0));
   std::vector<std::vector<double>> f_th(static_cast<std::size_t>(nt), std::vector<double>(3 * n, 0.0));
-  std::vector<std::vector<double>> sig_th(static_cast<std::size_t>(nt), std::vector<double>(9, 0.0));
+  std::vector<std::vector<double>> sig_th(
+      want_stress ? static_cast<std::size_t>(nt) : 0, std::vector<double>(9, 0.0));
 
   forEachSlice(nt, [&](int slice) {
     auto &dedcn = dedcn_th[static_cast<std::size_t>(slice)];
     auto &floc = f_th[static_cast<std::size_t>(slice)];
-    auto &sig = sig_th[static_cast<std::size_t>(slice)];
+    double *sig = want_stress ? sig_th[static_cast<std::size_t>(slice)].data() : nullptr;
     double ene = 0.0;
     for (std::size_t i = static_cast<std::size_t>(slice); i < n; i += static_cast<std::size_t>(nt)) {
       for (const Nb &a : neigh(i)) {
@@ -303,16 +305,18 @@ void d3bj_evaluate(const double *pos, const int *z, std::size_t n, const double 
           floc[3 * a.j + 1] -= gy;
           floc[3 * a.j + 2] -= gz;
         }
-        const double virial_scale = a.j == static_cast<int>(i) ? 0.5 : 1.0;
-        sig[0] += virial_scale * gx * (-a.x);
-        sig[4] += virial_scale * gy * (-a.y);
-        sig[8] += virial_scale * gz * (-a.z);
-        sig[1] += virial_scale * gy * (-a.x);
-        sig[3] += virial_scale * gx * (-a.y);
-        sig[2] += virial_scale * gz * (-a.x);
-        sig[6] += virial_scale * gx * (-a.z);
-        sig[5] += virial_scale * gz * (-a.y);
-        sig[7] += virial_scale * gy * (-a.z);
+        if (sig != nullptr) {
+          const double virial_scale = a.j == static_cast<int>(i) ? 0.5 : 1.0;
+          sig[0] += virial_scale * gx * (-a.x);
+          sig[4] += virial_scale * gy * (-a.y);
+          sig[8] += virial_scale * gz * (-a.z);
+          sig[1] += virial_scale * gy * (-a.x);
+          sig[3] += virial_scale * gx * (-a.y);
+          sig[2] += virial_scale * gz * (-a.x);
+          sig[6] += virial_scale * gx * (-a.z);
+          sig[5] += virial_scale * gz * (-a.y);
+          sig[7] += virial_scale * gy * (-a.z);
+        }
       }
     }
     for (std::size_t i = static_cast<std::size_t>(slice); i < n; i += static_cast<std::size_t>(nt)) {
@@ -472,24 +476,27 @@ void d3bj_evaluate(const double *pos, const int *z, std::size_t n, const double 
       }
     }
   }
-  std::vector<double> sig(9, 0.0);
-  for (int t = 0; t < nt; ++t) {
-    for (int c = 0; c < 9; ++c) {
-      sig[static_cast<std::size_t>(c)] += sig_th[static_cast<std::size_t>(t)][static_cast<std::size_t>(c)];
-    }
-  }
   *energy = ene * kHartree;
   if (F != nullptr) {
     for (std::size_t i = 0; i < grad.size(); ++i) {
       F[i] += grad[i] * units::NEG_GRAD_TO_FORCE;
     }
   }
-  strain[0] = sig[0] * kHartree;
-  strain[1] = sig[4] * kHartree;
-  strain[2] = sig[8] * kHartree;
-  strain[3] = sig[5] * kHartree;
-  strain[4] = sig[2] * kHartree;
-  strain[5] = sig[1] * kHartree;
+  if (want_stress) {
+    std::vector<double> sig(9, 0.0);
+    for (int t = 0; t < nt; ++t) {
+      for (int c = 0; c < 9; ++c) {
+        sig[static_cast<std::size_t>(c)] +=
+            sig_th[static_cast<std::size_t>(t)][static_cast<std::size_t>(c)];
+      }
+    }
+    strain[0] = sig[0] * kHartree;
+    strain[1] = sig[4] * kHartree;
+    strain[2] = sig[8] * kHartree;
+    strain[3] = sig[5] * kHartree;
+    strain[4] = sig[2] * kHartree;
+    strain[5] = sig[1] * kHartree;
+  }
 }
 
 } // namespace rgpot::lr

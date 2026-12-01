@@ -2,6 +2,7 @@
 // Copyright 2023--present rgpot developers
 
 #include "rgpot/CP2KPot/CP2KPot.hpp"
+#include "rgpot/stress.hpp"
 #include "rgpot/CalculatorGroup.hpp"
 
 #include <capnp/message.h>
@@ -471,7 +472,7 @@ void CP2KPot::forceImplOrThrow(const ForceInput &in, ForceOut *out) const {
   // libcp2k returns forces, not gradients: no sign change.
   out->energy = energy_ha * HARTREE_TO_EV;
   out->variance = 0.0;
-  out->has_stress = 0;
+  clearStress(out);
   for (std::size_t i = 0; i < nc; ++i)
     out->F[i] = impl_->forces[i] * HARTREE_BOHR_TO_EV_ANGSTROM;
 }
