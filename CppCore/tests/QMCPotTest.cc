@@ -66,6 +66,8 @@ TEST_CASE("QMCPot returns the engine's energy with its error and no forces",
   REQUIRE(pot.getType() == rgpot::PotType::QMC);
   REQUIRE_FALSE(pot.caps().stress);
   REQUIRE(pot.caps().reentrancy == rgpot::Reentrancy::PerInstance);
+  REQUIRE(pot.caps().energyOnly);
+  REQUIRE(pot.caps().stochasticEnergy);
   REQUIRE(pot.libraryPath() == std::getenv("RGPOT_QMCPACKC_ENGINE"));
   REQUIRE(pot.engineVersion() == "qmcpackc/fake");
 

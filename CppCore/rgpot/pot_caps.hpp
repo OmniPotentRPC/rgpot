@@ -61,6 +61,14 @@ struct PotCaps {
   /// hessianVectorAdImpl writes the Hessian-vector product from dual-number
   /// evaluation of the energy kernel.
   bool adHvp = false;
+  /// forceImpl returns an energy and no forces: every entry of ForceOut::F
+  /// is a quiet NaN. A force-based method (minimization, NEB, dimer) cannot
+  /// use the potential as it stands.
+  bool energyOnly = false;
+  /// The energy is a statistical estimate (a Monte Carlo average) and
+  /// ForceOut::variance holds its variance. Two calls at one geometry give
+  /// different values unless the caller fixes the seed.
+  bool stochasticEnergy = false;
 };
 
 } // namespace rgpot

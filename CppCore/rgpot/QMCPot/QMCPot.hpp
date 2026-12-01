@@ -128,11 +128,13 @@ public:
 
   /// One instance owns one engine session, so concurrent callers need one
   /// instance each. The system template decides the boundary conditions.
-  /// No stress.
+  /// No stress. The energy is a DMC or VMC estimate with no forces.
   [[nodiscard]] PotCaps caps() const noexcept override {
     return {.reentrancy = Reentrancy::PerInstance,
             .periodic = true,
-            .stress = false};
+            .stress = false,
+            .energyOnly = true,
+            .stochasticEnergy = true};
   }
 
   [[nodiscard]] uint64_t paramsKey() const noexcept override;
