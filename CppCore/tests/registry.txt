@@ -159,6 +159,7 @@ HessianTest | tests core | unit hessian_test HessianTest.cc |
 DerivativeSchemeTest | tests core | unit derivative_scheme_test DerivativeSchemeTest.cc |
 ModelPotsTest | tests core | unit model_pots_test ModelPotsTest.cc |
 SWSiTest | tests core | unit sw_si_test SWSiTest.cc |
+StillingerWeberPotTest | tests core | unit stillinger_weber_pot_test StillingerWeberPotTest.cc |
 TersoffSiCTest | tests core | unit tersoff_sic_test TersoffSiCTest.cc fp_contract=off |
 HalfShellScanTest | tests core | unit half_shell_scan_test HalfShellScanTest.cc |
 HalfShellTest | tests core | unit half_shell_test HalfShellTest.cc |
@@ -454,6 +455,7 @@ meam_pot_spec | core | custom timeout=120 workdir=. | @engines
 buckingham_pot_spec | core | custom timeout=60 | @engines
 born_pot_spec | core | custom timeout=60 | @engines
 mie_pot_spec | core | custom timeout=60 | @engines
+stillinger_weber_pot_spec | core | custom timeout=60 | @engines
 lj_engine | core | custom timeout=60 | @engines
 mdi_concrete_potentials | tests core posix python mdi pymdi | custom timeout=120 |
 coupled_well_engine | core | custom timeout=60 | @engines

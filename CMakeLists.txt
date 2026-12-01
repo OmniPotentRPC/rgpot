@@ -284,6 +284,7 @@ if(NOT RGPOT_RPC_CLIENT_ONLY)
       CppCore/rgpot/nlist/HalfShellWalk.cc
       CppCore/rgpot/nlist/HalfShell.cc
       CppCore/rgpot/StillingerWeber/SWSi.cc
+      CppCore/rgpot/StillingerWeber/SWPot.cc
       CppCore/rgpot/Tersoff/TersoffSiC.cc
       CppCore/rgpot/MEAM/MEAMModel.cc
       CppCore/rgpot/MEAM/MEAMReader.cc
