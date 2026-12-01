@@ -41160,6 +41160,12 @@ times the stress. The default energy, forces and stress are unchanged.
 An in-process ASE calculator then implements energies and stresses, and
 pair_style rgpot can fill pe/atom and stress/atom.
 
+The comment in `scripts/run_coverage_fortran.sh` now describes what the Fortran
+capture does with each lcov version: lcov 2 gets the `inconsistent`,
+`mismatch` and `negative` ignore-errors classes for toolchain header noise and
+OpenMP arc-counter underflow, and lcov 1.15 gets only the branch coverage rc
+setting, whose name differs by major version.
+
 Potential evaluations can now request Cauchy stress, in eV/Angstrom^3, through the C++, C, Rust and Python interfaces, and over RPC. Stress is opt-in, through `ForceInput::compute_stress` in C++, the separate `rgpot_potential_calculate_stress` and `rgpot_rpc_calculate_stress` entry points in C, and `compute_stress=True` in Python, and a request does not change the energy or forces. `EAMPot` answers for orthorhombic cells, `TBLitePot` for GFN1 (from the strain derivative of its energy), and `EMTPot` from the strain derivative of its Asap energy. `XTBPot` does not compute stress and refuses a request, because its molecule is not periodic. `pair_style rgpot` sets compute_stress only for the global virial, not in virial-fd mode, and only when the potential advertises it. A per-atom virial buffer is passed whenever a per-atom virial is requested, and that does not set compute_stress. On the domain path StageTally::stress is set for a global or per-atom virial when the potential advertises stress. The strain difference is not a domain step. When the potential does not advertise stress, mode domain errors at init and only mode auto falls back to the gather path. `rgpot-eval` requests it from a potential that advertises it.
 
 The reference pages name the LAMMPS pair style that matches each
