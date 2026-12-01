@@ -761,10 +761,12 @@ if not get_option('with_rpc_client_only')
         else
             _beside_name = 'lib' + _beside_stem + '.so'
         endif
+        # A Linux cross build exports a Wine Z: path so wine can open
+        # the DLL. files() looks the path up on the host, where that
+        # drive is the Unix root. A native Windows path is left alone.
         _beside_probe = run_command(
             _beside_py,
-            '-c',
-            'import os, sys; print(os.environ.get(sys.argv[1], ""), end="")',
+            meson.project_source_root() / 'scripts' / 'host_library_path.py',
             _beside_env,
             check: false,
         )
