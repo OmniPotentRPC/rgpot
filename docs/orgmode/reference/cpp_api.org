@@ -1094,7 +1094,8 @@ A force-only call does none of that work.
   =CoupledProtonWell=, =CBE=, =D2=, =D2Cpmd=, numbered in that order.
   =MEAM=, =ORCA=, =Engine= and =ORCAC= follow =D2Cpmd=, =LepsCollinear= follows
   =ORCAC=, =QMC= follows =LepsCollinear=, =Buckingham= follows =QMC=, =Born=
-  follows =Buckingham=, and =Mie= follows =Born=.
+  follows =Buckingham=, =Mie= follows =Born=, and =StillingerWeber= follows
+  =Mie=.
 - Errors :: none.
 
 Every enumerator is declared in every build; whether the potential behind it is

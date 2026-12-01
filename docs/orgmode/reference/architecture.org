@@ -96,6 +96,9 @@ See [[file:tersoff_sic.org][Tersoff silicon-carbon (1989)]].
 - =MiePot= (=PotType::Mie=, =CppCore/rgpot/Mie/=) :: Mie pair inside a cutoff.
   Uniform coefficients apply to every pair, or one row names each unordered
   species pair.
+- =StillingerWeberPot= (=PotType::StillingerWeber=) :: Stillinger-Weber pair and
+  angle terms from a triplet table.
+  See [[file:stillinger_weber.org][Stillinger-Weber parameter table]].
 - =ZBLPot= (=PotType::ZBL=) :: Screened nuclear repulsion
   (Ziegler-Biersack-Littmark) with the LAMMPS switching function, on free
   boundaries.

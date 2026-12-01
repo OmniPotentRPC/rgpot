@@ -13,21 +13,22 @@ Names are matched without case.
 Option values are Angstrom and eV, whatever units the host uses.
 Options come as =key value= pairs separated by spaces.
 
-| Name         | Options                                                                  | Stress |
-|--------------+--------------------------------------------------------------------------+--------|
-| =LJ=         | =u0=, =psi=, =cutoff=, =switch_width=                                    | yes    |
-| =Morse=      | =de=, =a=, =re=, =cutoff=, =switch_width=                                | yes    |
-| =Buckingham= | =a=, =rho=, =c=, =cutoff=, =shift=, =table=                              | yes    |
-| =Born=       | =A=, =rho=, =sigma=, =C=, =D=, =cutoff=, =shift=, =table=                | yes    |
-| =Mie=        | =epsilon=, =sigma=, =n=, =m=, =cutoff=, =shift=, =table=                 | yes    |
-| =SuttonChen= | =preset= (=platinum= or =gold=), =epsilon=, =c=, =a=, =n=, =m=, =cutoff= | yes    |
-| =MEAM=       | =library=, =parameters=, =elements=, =periodic=, =stress=                | yes    |
-| =EAMTable=   | =file=, =format= (=funcfl=, =setfl= or =fs=), =skin=                     | yes    |
-| =SWSi1985=   | none                                                                     | yes    |
-| =TersoffSi=  | none                                                                     | yes    |
-| =EMT=        | =parameters= (=asap= or =rasmussen=)                                     | yes    |
-| =EAMCell=    | none                                                                     | yes    |
-| =CPMD=       | =params=, a serialized =CPMDParams= file                                 | no     |
+| Name              | Options                                                                  | Stress |
+|-------------------+--------------------------------------------------------------------------+--------|
+| =LJ=              | =u0=, =psi=, =cutoff=, =switch_width=                                    | yes    |
+| =Morse=           | =de=, =a=, =re=, =cutoff=, =switch_width=                                | yes    |
+| =Buckingham=      | =a=, =rho=, =c=, =cutoff=, =shift=, =table=                              | yes    |
+| =Born=            | =A=, =rho=, =sigma=, =C=, =D=, =cutoff=, =shift=, =table=                | yes    |
+| =Mie=             | =epsilon=, =sigma=, =n=, =m=, =cutoff=, =shift=, =table=                 | yes    |
+| =SuttonChen=      | =preset= (=platinum= or =gold=), =epsilon=, =c=, =a=, =n=, =m=, =cutoff= | yes    |
+| =MEAM=            | =library=, =parameters=, =elements=, =periodic=, =stress=                | yes    |
+| =EAMTable=        | =file=, =format= (=funcfl=, =setfl= or =fs=), =skin=                     | yes    |
+| =SWSi1985=        | none                                                                     | yes    |
+| =StillingerWeber= | =file=, =threebody= (=0= or =1=)                                         | yes    |
+| =TersoffSi=       | none                                                                     | yes    |
+| =EMT=             | =parameters= (=asap= or =rasmussen=)                                     | yes    |
+| =EAMCell=         | none                                                                     | yes    |
+| =CPMD=            | =params=, a serialized =CPMDParams= file                                 | no     |
 
 A build with the Fortran potentials also accepts =SWSi= and =LenoskySi= (with a
 stress), and =EDIP=, =EAMAl=, =FeHe= and =CuH2= (without one).
@@ -83,12 +84,19 @@ A non-empty Buckingham =table= replaces =a=, =rho= and =c=.
 =Mie= reads =n= and =m= as real numbers, and =shift= as 0 or 1.
 A Mie =table= lists rows as =Z1-Z2:epsilon:sigma:n:m=, separated by commas.
 A Mie row may use an element symbol in place of an atomic number.
+=StillingerWeber= reads =file=, a triplet table, and =threebody=.
+=threebody= defaults to =1=.
+=0= drops the angle term and reports a pairwise range.
+The cutoff a host reads is the largest pair cutoff in the file.
+A host cutoff is not an option.
 An unknown name stops with a message that lists the names this build accepts.
 An option the potential does not take, an option given twice, or a value that is
 not a number (or not an integer, for SuttonChen =n= and =m=, for MEAM =periodic=
-and =stress=, and for Buckingham, Born and Mie =shift=) stops with a message
-that names the option.
+and =stress=, for Buckingham, Born and Mie =shift=, and for StillingerWeber
+=threebody=) stops with a message that names the option.
 A Buckingham, Born or Mie =shift= other than =0= or =1= is rejected.
+A StillingerWeber =threebody= other than =0= or =1= throws "StillingerWeber:
+threebody is 0 or 1".
 MEAM names such an option before it opens the library file.
 =Born= takes =shift= as 0 or 1.
 Its =table= is a comma-separated list of =Z1-Z2:A:rho:sigma:C:D=.
