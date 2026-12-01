@@ -1,0 +1,247 @@
+# Publish documentation as Markdown on the orphan branch context7-docs.
+# Context7 reads Markdown and RST, not Org.
+#
+# The job installs the linux-64 Emacs package recorded in pixi.lock
+# (Emacs 30.2 with Org 9.7.11). scripts/org_to_md.sh exports a tracked
+# .org file when its Markdown path is not already tracked. readme_src.org
+# maps to README.md and every other X.org maps to X.md in the same
+# directory. The Org Markdown exporter drops #+begin_export rst blocks.
+# An export with no non-whitespace text is left out. On this Org,
+# docs/orgmode/code_of_conduct.org sets toc:nil and its body is an rst
+# include, so the export is a single newline and that page is left out.
+# CODE_OF_CONDUCT.md is still copied. An rst-only page that leaves the
+# table of contents enabled exports a contents heading; that heading is
+# not blank, so the page is published. This tree has no such page. A
+# blank export is removed from the worktree before the copy, and the copy
+# reads blobs from the commit, so a blank export is not published over a
+# tracked file. Keeping that tracked file preserves the MDI paragraph in
+# README.md and the mdi row in rgpot-core/README.md, which the Org
+# sources do not carry.
+#
+# Tracked Markdown and RST are copied except docs/newsfragments (every
+# towncrier fragment, including issue-numbered names such as 42.added.md,
+# and README.md, the fragment guide), ci/release-notes.md, third_party and
+# subprojects.
+#
+# context7.json is read from the checked out develop tree. The published
+# file sets branch to context7-docs and keeps every other key the source
+# carries, including folders, excludeFolders, excludeFiles,
+# includeExtensions and rules.
+#
+# The publish tree is one parentless commit. When that tree is already on
+# context7-docs the job does not commit or push. Otherwise it force-pushes
+# the commit. A run whose ref is not develop fails, including
+# workflow_dispatch from any other branch.
+
+name: Context7 docs
+
+on:
+  push:
+    branches: [develop]
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: true
+
+permissions:
+  contents: write
+
+jobs:
+  context7-docs:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    name: Publish context7-docs
+    steps:
+      - name: Require develop
+        run: |
+          set -euo pipefail
+          if [ "${GITHUB_REF:-}" != "refs/heads/develop" ]; then
+            echo "::error::Context7 docs publishes only from develop, got ${GITHUB_REF:-unset}."
+            exit 1
+          fi
+
+      # The publish step pushes with the credentials this checkout persists.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: prefix-dev/setup-pixi@ad1da6449d9e506fd127fd67ab2d054a769f6a94 # v0.11.2
+        with:
+          pixi-version: v0.70.2
+          run-install: false
+          cache: false
+
+      - name: Install the Emacs build locked in pixi.lock
+        run: |
+          set -euo pipefail
+          spec=$(python3 - <<'PY'
+          from pathlib import Path
+          import re
+          import sys
+          text = Path("pixi.lock").read_text(encoding="utf-8")
+          names = sorted(set(re.findall(
+              r"/linux-64/(emacs-[^/\s\"']+)\.(?:conda|tar\.bz2)", text)))
+          if len(names) != 1:
+              sys.exit(
+                  "pixi.lock should name one linux-64 emacs package, found %s"
+                  % (names,))
+          pkg, version, build = names[0].split("-", 2)
+          if not version or not build:
+              sys.exit("could not parse the locked emacs package %s" % names[0])
+          sys.stdout.write("%s=%s=%s\n" % (pkg, version, build))
+          PY
+          )
+          echo "locked Emacs spec ${spec}"
+          pixi global install --channel conda-forge "$spec"
+          version=${spec#*=}
+          version=${version%%=*}
+          build=${spec##*=}
+          found=$(find "${HOME}/.pixi" -name "emacs-*-${build}.json" -print -quit || true)
+          if [ -z "$found" ]; then
+            echo "::error::locked Emacs build ${build} is not installed"
+            exit 1
+          fi
+          got=$(emacs --batch --eval '(princ emacs-version)')
+          if [ "$got" != "$version" ]; then
+            echo "::error::installed Emacs ${got}, pixi.lock has ${version}"
+            exit 1
+          fi
+          emacs --batch --eval '(princ (format "Emacs %s, Org %s\n" emacs-version (org-version)))'
+
+      - name: Export the docs
+        run: |
+          set -euo pipefail
+          out="$RUNNER_TEMP/context7-docs"
+          rm -rf "$out"
+          mkdir -p "$out"
+          # Org names heading anchors with random. A fixed seed keeps them,
+          # and so the published tree, the same from run to run.
+          mkdir -p "$RUNNER_TEMP/emacs-site"
+          printf '%s\n' '(random "context7-docs")' > "$RUNNER_TEMP/emacs-site/site-start.el"
+          export EMACSLOADPATH="$RUNNER_TEMP/emacs-site:"
+          org_list=$(mktemp)
+          if ! git ls-files -z -- '*.org' > "$org_list"; then
+            echo "::error::git ls-files failed while listing Org files"
+            exit 1
+          fi
+          mapfile -d '' -t orgs < "$org_list"
+          rm -f "$org_list"
+          for org in "${orgs[@]}"; do
+            if [ "$org" = readme_src.org ]; then
+              md=README.md
+            else
+              md="${org%.org}.md"
+            fi
+            # A tracked file keeps prose the Org export does not carry.
+            if git ls-files --error-unmatch -- "$md" >/dev/null 2>&1; then
+              echo "keeping tracked ${md}"
+              continue
+            fi
+            # Export beside the Org file so a relative include still resolves.
+            rm -f "$md"
+            bash scripts/org_to_md.sh "$org" "$md"
+            if [ ! -f "$md" ]; then
+              echo "::error file=${org}::export wrote no ${md}"
+              exit 1
+            fi
+            if ! grep -q '[^[:space:]]' "$md"; then
+              # Remove the blank file before continuing. Leaving it in the
+              # worktree let a later copy publish it over a tracked path.
+              rm -f "$md"
+              echo "::warning file=${org}::no Markdown content, ${md} left out"
+              continue
+            fi
+            install -D -m 0644 "$md" "$out/$md"
+            rm -f "$md"
+          done
+          authored_list=$(mktemp)
+          if ! git ls-files -z -- '*.md' '*.rst' \
+            ':(exclude)docs/newsfragments/**' \
+            ':(exclude)ci/release-notes.md' \
+            ':(exclude)third_party/**' \
+            ':(exclude)subprojects/**' > "$authored_list"; then
+            echo "::error::git ls-files failed while listing Markdown and RST"
+            exit 1
+          fi
+          mapfile -d '' -t authored < "$authored_list"
+          rm -f "$authored_list"
+          blob=$(mktemp)
+          for f in "${authored[@]}"; do
+            if [ -e "$out/$f" ]; then
+              continue
+            fi
+            if ! git cat-file blob "HEAD:${f}" > "$blob"; then
+              echo "::error file=${f}::cannot read ${f} from the commit"
+              exit 1
+            fi
+            install -D -m 0644 "$blob" "$out/$f"
+          done
+          rm -f "$blob"
+          echo "${#orgs[@]} Org files, $(find "$out" -type f | wc -l) files in the tree"
+
+      - name: Write context7.json
+        env:
+          REPO_NAME: ${{ github.event.repository.name }}
+          REPO_DESCRIPTION: ${{ github.event.repository.description }}
+        run: |
+          set -euo pipefail
+          out="$RUNNER_TEMP/context7-docs"
+          # The checkout is the develop commit this job publishes. Keys in
+          # that tree's context7.json are kept. branch is always the
+          # orphan branch this job updates.
+          if [ -f context7.json ]; then
+            prev=$(cat context7.json)
+          else
+            prev='{}'
+          fi
+          jq -n \
+            --argjson prev "$prev" \
+            --arg title "$REPO_NAME" \
+            --arg description "$REPO_DESCRIPTION" \
+            --arg branch "context7-docs" '
+              if ($prev | type) != "object" then
+                error("context7.json must be a JSON object")
+              else
+                $prev
+                + {
+                    projectTitle:
+                      (if ($prev.projectTitle | type) == "string"
+                          and ($prev.projectTitle | length) > 0
+                       then $prev.projectTitle else $title end),
+                    description:
+                      (if ($prev.description | type) == "string"
+                          and ($prev.description | length) > 0
+                       then $prev.description else $description end),
+                    branch: $branch
+                  }
+              end
+              | if (.description | type) != "string"
+                  or (.description | length) < 10 then
+                  error("context7.json needs a description of at least 10 characters")
+                else . end
+            ' > "$out/context7.json"
+          jq -e '.branch == "context7-docs" and (.description | length) >= 10' \
+            "$out/context7.json" >/dev/null
+          cat "$out/context7.json"
+
+      - name: Publish the context7-docs branch
+        env:
+          GIT_AUTHOR_NAME: github-actions[bot]
+          GIT_AUTHOR_EMAIL: 41898282+github-actions[bot]@users.noreply.github.com
+          GIT_COMMITTER_NAME: github-actions[bot]
+          GIT_COMMITTER_EMAIL: 41898282+github-actions[bot]@users.noreply.github.com
+        run: |
+          set -euo pipefail
+          export GIT_INDEX_FILE="$RUNNER_TEMP/context7-docs.index"
+          rm -f "$GIT_INDEX_FILE"
+          git --work-tree="$RUNNER_TEMP/context7-docs" add -A -- "$RUNNER_TEMP/context7-docs"
+          tree=$(git write-tree)
+          if git ls-remote --exit-code --heads origin context7-docs >/dev/null; then
+            git fetch --no-tags --depth=1 origin refs/heads/context7-docs
+            if [ "$(git rev-parse 'FETCH_HEAD^{tree}')" = "$tree" ]; then
+              echo "context7-docs already holds tree $tree"
+              exit 0
+            fi
+          fi
+          commit=$(git commit-tree "$tree" -m "docs: export the docs of ${GITHUB_SHA}")
+          git push --force origin "${commit}:refs/heads/context7-docs"
+          git ls-tree -r --name-only "$commit"
