@@ -19,16 +19,32 @@ The nearest minimum is often not the one you want.
 This tutorial runs a local minimizer and two global minimizers, scipy's
 =dual_annealing= and =anneal='s portfolio, from one disordered start on a 7-atom
 Lennard-Jones cluster (reduced units, global minimum =-16.505384=).
-With anneal 0.11.1 from PyPI, =tests/ase_vs_anneal.py= gives:
+ASE 3.30 sets the L-BFGS step scale to the reciprocal of a curvature product,
+~rho0 = 1.0 / np.dot(y0, s0)~ in ~ase/_4/optimize/lbfgs.py~.
+NumPy evaluates that product with OpenBLAS, and the kernel changes the walk from
+this start.
+OpenBLAS picks a kernel for the processor, so the walk depends on the machine.
+On one machine the kernel OpenBLAS picks takes the long walk below.
+Forcing ~OPENBLAS_CORETYPE=Haswell~ takes the short one, which a CI runner also
+took on its own.
+Setting ~OPENBLAS_NUM_THREADS=1~ and leaving the kernel choice alone still takes
+the long walk.
+On the long walk the smallest absolute curvature product is 4.609906e-29.
+On the Haswell walk it is 7.504703e-08.
+Printed in .12e form, the recorded energies first disagree at the 58th sample,
+-3.045728399560e+00 against -3.045728399559e+00.
+With anneal 0.11.1 from PyPI, =tests/ase_vs_anneal.py= gives the anneal row.
+That row was not remeasured on the two kernels.
 
-| Minimizer                       | Final energy | Evaluations                       |
-|---------------------------------+--------------+-----------------------------------|
-| ASE L-BFGS (local), 500 steps   |    -8.432741 | 500 force steps                   |
-| scipy ~dual_annealing~ (global) |   -16.505377 | 16995                             |
-| ~anneal~ portfolio (global)     |   -15.593204 | 10911 evaluations, 2222 gradients |
+| Minimizer                            | Final energy | Evaluations                       |
+|--------------------------------------+--------------+-----------------------------------|
+| ASE L-BFGS, 500 steps, selected      |    -8.432741 | 500 force steps                   |
+| ASE L-BFGS, 500 steps, Haswell       |    -5.207084 | 500 force steps                   |
+| scipy ~dual_annealing~ (global)      |   -16.505377 | 16995 selected, 17014 Haswell     |
+| ~anneal~ portfolio (global)          |   -15.593204 | 10911 evaluations, 2222 gradients |
 
 L-BFGS stops at its step limit in a basin above the global minimum. scipy's
-=dual_annealing= reaches the global minimum.
+=dual_annealing= reaches the global minimum on both kernels.
 The =anneal= 0.11.1 portfolio ends below the local result and above the global
 minimum, so the script prints =RESULT: FAIL=.
 The script checks that =anneal= reaches the global minimum within 0.05 and does
@@ -97,11 +113,13 @@ to stop the managed server on exit.
 from ase.optimize import LBFGS
 
 LBFGS(atoms).run(fmax=1e-3)
-print("local L-BFGS energy:", atoms.get_potential_energy())   # -12.3029
+print("local L-BFGS energy:", atoms.get_potential_energy())
 #+end_src
 
-Without a step limit, L-BFGS converges in 29620 steps to a minimum at -12.3029,
-not the global one.
+Without a step limit, L-BFGS converges in 29620 steps to a minimum at -12.3029
+on the long walk.
+L-BFGS converges in 639 steps to a minimum at -15.5331 on the Haswell kernel.
+Neither minimum is the global one.
 The LJ7 global minimum, the pentagonal bipyramid at =-16.505384=, sits in a
 different basin; from this start a local minimizer does not cross into it.
 
@@ -126,8 +144,10 @@ print("anneal energy:", opt.get_potential_energy())   # -15.5331 with anneal 0.1
 print("evaluations:", opt.nevals)                     # 13249 with anneal 0.11.1
 #+end_src
 
-With anneal 0.11.1 this run ends at -15.5331, below the local result and above
-the global minimum.
+With anneal 0.11.1 this run ends at -15.5331.
+It matches the Haswell local minimum at 4 decimals and is below the long walk's
+minimum at -12.3029.
+It is above the global minimum.
 =scipy.optimize.dual_annealing= reaches -16.505377 from the same start in =tests/ase_vs_anneal.py=.
 =tests/ase_vs_anneal.py= runs all three side by side.
 When to pick a local or a global minimizer is in
