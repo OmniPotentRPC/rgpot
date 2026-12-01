@@ -116,12 +116,11 @@ copper set.
   Frontend that runs the =orca= executable as a child process for each energy
   and gradient and reads the =.engrad= file.
   See =docs/orgmode/howto/orca.org=.
-- =QMCPot= (=PotType::QMC=, =CppCore/rgpot/QMCPot/=) ::
-  Frontend of the split qmcpackc engine: it opens =libqmcpackc= through the
-  profile loader and keeps one engine session, which runs QMCPACK and reads the
-  =scalar.dat=.
-  It returns the energy with its standard error and no forces, and is built
-  with the RPC stack.
+- =QMCPot= (=PotType::QMC=, =CppCore/rgpot/QMCPot/=) :: Frontend of the split
+  qmcpackc engine: it opens =libqmcpackc= through the profile loader and keeps
+  one engine session, which runs QMCPACK and reads the =scalar.dat=.
+  It returns the energy with its standard error and no forces, and is built with
+  the RPC stack.
   See =docs/orgmode/howto/qmcpack.org=.
 - =LammpsPot=, =GromacsPot=, =OpenMMPot= :: Shifted Lennard-Jones in
   =CppCore/rgpot/ExternalPot/=, as =PotType::Lammps=, =PotType::Gromacs= and =PotType::OpenMM=; =GromacsPot= and =OpenMMPot= store nm and kJ/mol
@@ -196,8 +195,8 @@ of the main library.
 (default =pbe=), and an =atm= flag for the Axilrod-Teller-Muto E(3) term
 (default on).
 It is an in-process =Potential= summand: it takes a =ForceInput= and returns
-energy and forces, plus the Cauchy stress when =ForceInput::compute_stress=
-is set and the cell volume is positive.
+energy and forces, plus the Cauchy stress when =ForceInput::compute_stress= is
+set and the cell volume is positive.
 It is not an XC kernel term.
 The schema has =PotentialConfig.d3= @12, and its =D3Params= mirror =D3Config=.
 Nothing applies that arm yet.
@@ -395,8 +394,8 @@ The Rust crate
 (=PROTOCOL_MINOR=), the C++ host (=rgpot::abi::kProtocolMinor=) and the =PROTOCOL_MINOR=
 macro of =rgpot.h= all state 2.
 
-A peer at minor 1 never sets =wantStress= and never reads it, so for such a
-peer the stress is not requested.
+A peer at minor 1 never sets =wantStress= and never reads it, so for such a peer
+the stress is not requested.
 It keeps interoperating for energy and forces, because the default expectation
 accepts any minor.
 A client that asks for stress requires minor 2 (=STRESS_PROTOCOL_MINOR=) and the

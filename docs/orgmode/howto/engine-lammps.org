@@ -349,8 +349,8 @@ virial stays analytic.
 On the domain path =StageTally::stress= is set for a global or per-atom virial
 when the potential advertises stress.
 The strain difference is not a domain step.
-When the potential does not advertise stress, =mode domain= errors at =init=,
-as it does for any potential that cannot use that path.
+When the potential does not advertise stress, =mode domain= errors at =init=, as
+it does for any potential that cannot use that path.
 Only =mode auto= falls back to the gather path.
 When the potential returns a stress, that stress is the global virial.
 Otherwise, and always with =pair_style rgpot cutoff virial fd=, each component
@@ -380,8 +380,8 @@ The per-atom virial of every pair, with the force on atom \(i\) equal to
 \(f\,\mathbf{d}\otimes\mathbf{d}/2\) on each atom.
 For EAM \(f\) includes the embedding derivatives, so the split is that of
 =pair_style eam=, =eam/alloy= and =eam/fs=.
-For =LJ=, =Morse=, =Born=, =Buckingham=, =SuttonChen= and =EAMTable= every
-force is a central pair force, so the centroid stress is the same tensor.
+For =LJ=, =Morse=, =Born=, =Buckingham=, =SuttonChen= and =EAMTable= every force
+is a central pair force, so the centroid stress is the same tensor.
 
 On the gather path rank 0 fills the per-atom arrays on the gathered box and they
 are scattered by tag like the forces.
@@ -401,12 +401,12 @@ The energy of an atom is its own =Ec + Eas - E0=.
 =Ec + Eas - E0= because =subtractE0= stays true.
 The virial is the negation of that atom's share of the strain derivative.
 =EMTPot= recovers the share by multiplying each component from
-=EMT::GetStresses= by 4.1887902048 times the cube of that element's =seq=,
-which undoes the atomic-volume division in that function, and then negates
-the component.
+=EMT::GetStresses= by 4.1887902048 times the cube of that element's =seq=, which
+undoes the atomic-volume division in that function, and then negates the
+component.
 The per-atom virials sum to minus the cell volume times the stress.
-The plugin sets =centroidstressflag= to =CENTROID_SAME= for every potential
-that provides a per-atom virial, =EMT= included.
+The plugin sets =centroidstressflag= to =CENTROID_SAME= for every potential that
+provides a per-atom virial, =EMT= included.
 =compute centroid/stress/atom= therefore returns the six components of
 =stress/atom= and then =yx=, =zx= and =zy= copied from =xy=, =xz= and =yz=.
 The copy is exact because the EMT contributions are central forces.
@@ -418,16 +418,16 @@ The plugin does not accumulate a separate centroid stress.
 =EMT= declares no finite range, so =mode domain= stops for it and =mode auto=
 gathers.
 
-The engine form and the other potentials (=SWSi1985=, =TersoffSi=, =EAMCell=
-and the Fortran potentials) have no per-atom split.
+The engine form and the other potentials (=SWSi1985=, =TersoffSi=, =EAMCell= and
+the Fortran potentials) have no per-atom split.
 A per-atom request with them stops the run with an error that names the
 potential, for example
 =pair_style rgpot: the rgpot potential TersoffSi has no per-atom energy or virial=.
 
 In C++ the split is the non-virtual member
-=forcePerAtom(const ForceInput &, ForceOut *, const PerAtomOut &)= of
-=BornPot=, =BuckinghamPot=, =EAMTablePot=, =EMTPot=, =LJClusterPot=, =LJPot=,
-=MorsePot=, =SuttonChenPot= and =ZBLPot=.
+=forcePerAtom(const ForceInput &, ForceOut *, const PerAtomOut &)= of =BornPot=,
+=BuckinghamPot=, =EAMTablePot=, =EMTPot=, =LJClusterPot=, =LJPot=, =MorsePot=,
+=SuttonChenPot= and =ZBLPot=.
 It fills the =ForceOut= as =forceImpl= does and writes =PerAtomOut::energy= (one
 per atom) and =PerAtomOut::virial= (six per atom, =xx yy zz yz xz xy=, summing
 to \(-V\sigma\)); either pointer may be null.
@@ -503,8 +503,8 @@ The numbers below are from one run; the tests assert looser bounds.
   Its pressure is within 3e-7 bar of the named LJ and its analytic stress.
 - EMT Cu advertises stress, so the plugin requests it and the pressure is
   \(-\sigma\) as =rgpot-eval= prints it.
-  =test_global_virial_comes_from_the_requested_stress= asserts
-  =dp < 1e-9 * max(1.0, max(abs(p) for p in virial_p))= on a compressed cell.
+  =test_global_virial_comes_from_the_requested_stress= asserts =dp < 1e-9 * max(1.0, max(abs(p) for p in virial_p))=
+  on a compressed cell.
   With =virial fd= the pressure is within 7e-6 bar of an independent difference
   from =rgpot-eval=.
 - A =NULL= type under =hybrid/overlay= with =lj/cut= matches =lj/cut= alone, on
@@ -527,8 +527,8 @@ The numbers below are from one run; the tests assert looser bounds.
   =pe/atom= sums to the energy exactly.
   =stress/atom= sums to \(-PV\) within 3e-8 bar Å^3 of a component of 7.4e7.
   =centroid/stress/atom= equals =stress/atom=.
-- Other units, free boundaries, per-atom requests with =TersoffSi= or an
-  engine, unknown names and unknown symbols each stop with an error.
+- Other units, free boundaries, per-atom requests with =TersoffSi= or an engine,
+  unknown names and unknown symbols each stop with an error.
 - The domain path against the gather path and the native style, with =newton on=
   and =off=.
   Lennard-Jones against =lj/cut= and CuNi against =eam/alloy=, orthogonal and

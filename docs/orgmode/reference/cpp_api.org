@@ -993,11 +993,10 @@ Declared only when =RGPOT_HAS_CACHE= is defined.
 
 *** =rgpot::ForceInput=
 
-- Inputs :: filled by aggregate initialisation. =nAtoms= (=size_t=), the atom
-  count n; =pos= (=const double *=), 3*n positions, row-major xyz per atom;
-  =atmnrs= (=const int *=), n atomic numbers; =box= (=const double *=), 9
-  doubles, the three cell vectors as rows (ax ay az bx by bz cx cy cz);
-  =compute_stress= (=bool=, default false), true asks for the Cauchy stress.
+- Inputs :: filled by aggregate initialisation.
+  =nAtoms=
+  (=size_t=), the atom count n; =pos= (=const double *=), 3*n positions, row-major xyz per atom; =atmnrs= (=const int *=), n atomic numbers; =box= (=const double *=), 9 doubles, the three cell vectors as rows (ax ay az bx by bz cx cy cz); =compute_stress=
+  (=bool=, default false), true asks for the Cauchy stress.
 - Units :: =pos= and =box= in the length unit of the potential (Angstrom for the
   built-in potentials); =nAtoms= and =atmnrs= have none.
 - Outputs :: none; the struct borrows the caller's arrays and owns nothing.
@@ -1037,15 +1036,19 @@ The systems are independent: each has its own atom count, cell and species.
   =compatible_request= (=bool=, default false), the legacy config switch of
   Sutton-Chen, tabulated EAM and MEAM.
 - Units :: the published tensor is eV/Angstrom^3 when the potential uses those
-  units. The six Voigt slots are xx, yy, zz, yz, xz, xy.
-- Outputs :: nothing until =publish=. A disabled accumulator leaves
-  =out->has_stress= at 0 and the nine stress slots at 0. =data= is null unless
-  =in.compute_stress= or =compatible_request= is set. =publish= writes
-  sigma = (1/V) dE/dε when the cell volume is positive.
-- Errors :: none. A null or singular cell leaves =has_stress= clear.
+  units.
+  The six Voigt slots are xx, yy, zz, yz, xz, xy.
+- Outputs :: nothing until =publish=.
+  A disabled accumulator leaves =out->has_stress= at 0 and the nine stress slots
+  at 0.
+  =data= is null unless =in.compute_stress= or =compatible_request= is set.
+  =publish= writes sigma = (1/V) dE/dε when the cell volume is positive.
+- Errors :: none.
+  A null or singular cell leaves =has_stress= clear.
 
 Kernel authors accumulate with =pair=, =bond= or =cartesian=, then call
-=publish=. A force-only call does none of that work.
+=publish=.
+A force-only call does none of that work.
 
 ** CppCore/rgpot/pot_caps.hpp
 
@@ -1089,9 +1092,9 @@ Kernel authors accumulate with =pair=, =bond= or =cartesian=, then call
   =LrDispersion=, =LrNlh=, =LrSum=, =Eckart=, =MullerBrown=,
   =ModifiedMullerBrown=, =LepsHH2=, =LepsHCl2=, =LepsFH2=, =DoubleWell=,
   =CoupledProtonWell=, =CBE=, =D2=, =D2Cpmd=, numbered in that order.
-  =MEAM=, =ORCA=, =Engine= and =ORCAC= follow =D2Cpmd=, =LepsCollinear=
-  follows =ORCAC=, =QMC= follows =LepsCollinear=, =Buckingham=
-  follows =QMC=, =Born= follows =Buckingham=, and =Mie= follows =Born=.
+  =MEAM=, =ORCA=, =Engine= and =ORCAC= follow =D2Cpmd=, =LepsCollinear= follows
+  =ORCAC=, =QMC= follows =LepsCollinear=, =Buckingham= follows =QMC=, =Born=
+  follows =Buckingham=, and =Mie= follows =Born=.
 - Errors :: none.
 
 Every enumerator is declared in every build; whether the potential behind it is

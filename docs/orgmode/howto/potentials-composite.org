@@ -688,8 +688,8 @@ The code is in =CppCore/rgpot/LongRange/Electro.cc=.
   double-precision mesh.
   With =stress= false that pair strain is skipped and the =SPME= mesh runs in
   single precision.
-  =CoulombPot= writes the Cauchy stress only when
-  =ForceInput::compute_stress= is set.
+  =CoulombPot= writes the Cauchy stress only when =ForceInput::compute_stress=
+  is set.
   The config flag selects the mesh and the real-space strain path.
   The request does not change the mesh, the energy or the forces.
   =DSF= sums no periodic images.

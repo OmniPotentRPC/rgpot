@@ -1558,8 +1558,8 @@ void rgpot_leps_collinear_config_historical(
 - Inputs :: writable =config=.
 - Units :: eV and Angstrom.
 - Outputs :: fills =ab=, =bc= and =ac= with the historical collinear constants:
-  =alpha= 1.942, =re= 0.742, =d= 4.746 on =ab= and =bc=, =d= 3.445 on =ac=,
-  and Sato parameters 0.05, 0.30 and 0.05.
+  =alpha= 1.942, =re= 0.742, =d= 4.746 on =ab= and =bc=, =d= 3.445 on =ac=, and
+  Sato parameters 0.05, 0.30 and 0.05.
 - Errors :: a NULL pointer stores an error for =rgpot_builtin_model_last_error=
   and sets =errno= to =EINVAL=.
 
@@ -1572,12 +1572,14 @@ rgpot_builtin_model *rgpot_builtin_leps_collinear_new(
 #+end_src
 
 - Inputs :: =config=, or NULL for the historical preset.
-- Units :: eV and Angstrom. The nine coordinates are atom positions.
-- Outputs :: a nine-coordinate model handle. =rgpot_builtin_model_calculate=
-  and =rgpot_builtin_model_hvp= evaluate that surface.
+- Units :: eV and Angstrom.
+  The nine coordinates are atom positions.
+- Outputs :: a nine-coordinate model handle.
+  =rgpot_builtin_model_calculate= and =rgpot_builtin_model_hvp= evaluate that
+  surface.
 - Errors :: NULL when a parameter is not finite, =alpha= or =re= is not
-  positive, 1 + S is not positive, or allocation fails. =errno= is =EINVAL=
-  and =rgpot_builtin_model_last_error= has the reason.
+  positive, 1 + S is not positive, or allocation fails.
+  =errno= is =EINVAL= and =rgpot_builtin_model_last_error= has the reason.
 
 *** =rgpot_builtin_leps_collinear_eval=
 
@@ -1590,15 +1592,15 @@ int rgpot_builtin_leps_collinear_eval(
 
 - Inputs :: =model= from a LEPS constructor, including the three Morse presets;
   =r_ab= and =r_bc=; writable =energy= and =gradient= of two doubles.
-- Units :: distances in Angstrom, energy in eV, gradient in eV/Angstrom.
-  =r_AC= is =r_ab + r_bc=. =gradient[0]= is dE/dr_AB and =gradient[1]= is
-  dE/dr_BC.
-- Outputs :: 0 and errno 0, with the energy and the two bond derivatives of
-  the collinear geometry. A large finite separation underflows the
-  exponential and still leaves errno at 0.
+- Units :: distances in Angstrom, energy in eV, gradient in
+  eV/Angstrom. =r_AC= is =r_ab + r_bc=. =gradient[0]= is dE/dr_AB and =gradient[1]= is dE/dr_BC.
+- Outputs :: 0 and errno 0, with the energy and the two bond derivatives of the
+  collinear geometry.
+  A large finite separation underflows the exponential and still leaves errno at 0.
 - Errors :: 1 when =model= is NULL, is not a LEPS surface, an output pointer is
   NULL, a distance is not finite or not positive, or the exchange radicand
-  vanishes. The call returns 1 and =errno= is =EINVAL=.
+  vanishes.
+  The call returns 1 and =errno= is =EINVAL=.
   =rgpot_builtin_model_last_error= stores the exception text.
   For a vanishing radicand that text is
   =LEPS exchange root is not differentiable=.

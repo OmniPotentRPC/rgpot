@@ -269,10 +269,10 @@ The source in =CppCore/rgpot/TBLitePot/TBLitePot.cc= does this:
   =electronic_temperature= times =KB_HARTREE=.
 - Energy in eV is the Hartree energy times =HARTREE_TO_EV=.
   Forces are the gradient times =NEG_GRAD_TO_FORCE=.
-- GFN1 publishes the Cauchy stress only when =ForceInput::compute_stress= is
-  set and the cell volume is positive.
-  The tensor is a central difference of the energy, with step 5e-4, because
-  the tblite virial disagrees with that derivative.
+- GFN1 publishes the Cauchy stress only when =ForceInput::compute_stress= is set
+  and the cell volume is positive.
+  The tensor is a central difference of the energy, with step 5e-4, because the
+  tblite virial disagrees with that derivative.
   GFN2 and IPEA1 throw =std::invalid_argument= when the call asks for stress.
   A force-only call leaves =has_stress= at 0.
 - The first force builds the structure and the calculator from that call's
@@ -1531,11 +1531,10 @@ It returns no forces: every entry of =ForceOut::F= is a NaN, and over RPC the
 reply has =forcesValid = false= and an empty =forces= list.
 The orbitals of a geometry are the caller's, named by an integer key, and rgpot
 never generates them.
-The class is the frontend of the split qmcpackc engine: it opens
-=libqmcpackc= at run time and keeps one engine session, and the engine renders
-the input, runs QMCPACK and reads the =scalar.dat=.
-rgpot links no QMCPACK library and carries no QMCPACK code, parser or
-estimator.
+The class is the frontend of the split qmcpackc engine: it opens =libqmcpackc=
+at run time and keeps one engine session, and the engine renders the input, runs
+QMCPACK and reads the =scalar.dat=. rgpot links no QMCPACK library and carries
+no QMCPACK code, parser or estimator.
 It is built with the RPC stack on every host except Windows and has no build
 option; the engine is installed separately.
 The =potserv= type name is =QMCPACK=, =rgpot::makePotential= builds it for the
@@ -1548,31 +1547,30 @@ walk-through is [[file:qmcpack.org][QMCPACK energies with an error bar]].
 *** Functional form
 
 The energy is the one QMCPACK samples for the two templates the caller wrote.
-The engine does the work; in =CppCore/rgpot/QMCPot/QMCPot.cc= the frontend
-sends the request and reads the reply:
+The engine does the work; in =CppCore/rgpot/QMCPot/QMCPot.cc= the frontend sends
+the request and reads the reply:
 
 - The request is a =ForceInput= in Angstrom that asks for eV.
   The engine writes positions and cell vectors to QMCPACK in bohr.
 - The engine renders the system template for the geometry and runs sampling
-  sections from the section template, reading the =scalar.dat= of each by
-  column name: =LocalEnergy=, =LocalEnergy_sq= and =BlockWeight=.
+  sections from the section template, reading the =scalar.dat= of each by column
+  name: =LocalEnergy=, =LocalEnergy_sq= and =BlockWeight=.
 - A section that starts new walkers loses its leading rows:
   =equilibration_blocks= of them, or the count the marginal standard error rule
   chooses when that field is 0.
 - The blocks of every section run for one geometry are pooled.
   The energy is the mean of =LocalEnergy= weighted by =BlockWeight= over the
-  pool, and the standard error is the plateau of the Flyvbjerg-Petersen
-  blocking estimate of the pool.
-- A call for the geometry of the call before it adds a section to the pool,
-  so the energy is cumulative and its error shrinks.
+  pool, and the standard error is the plateau of the Flyvbjerg-Petersen blocking
+  estimate of the pool.
+- A call for the geometry of the call before it adds a section to the pool, so
+  the energy is cumulative and its error shrinks.
   With =target_energy_uncertainty= set, one call adds sections until the error
   is at or below it or =max_blocks= blocks are pooled.
 - =ForceOut::energy= is the reply's energy in eV and =ForceOut::variance= the
   squared standard error.
-- No stress is written, and the system template decides the boundary
-  conditions.
-- A failed run and a missing =scalar.dat= throw =rgpot::QMCError=, whose
-  message ends with the tail of what QMCPACK wrote.
+- No stress is written, and the system template decides the boundary conditions.
+- A failed run and a missing =scalar.dat= throw =rgpot::QMCError=, whose message
+  ends with the tail of what QMCPACK wrote.
 
 *** Parameters
 
@@ -1600,9 +1598,10 @@ The two template paths are required, and the constructor throws
 =std::invalid_argument= with the engine's reason when either is empty.
 An empty =command= selects the arm that runs QMCPACK inside the engine, which
 only a build of the engine linked to QMCPACK has.
-A zero in =walkers=, =time_step=, =blocks_per_section=, =steps_per_block= or
-=target_energy_uncertainty= means the value is not set, and a section template
-that asks for it through its token is refused.
+A zero in =walkers=,
+=time_step=, =blocks_per_section=, =steps_per_block= or =target_energy_uncertainty=
+means the value is not set, and a section template that asks for it through its
+token is refused.
 A zero in =equilibration_blocks= lets the series choose the count.
 An empty =engine_path= searches =QMCPACKC_LIBRARY=, =RGPOT_QMCPACKC_ENGINE= and
 the default names of =libqmcpackc=.
@@ -1614,8 +1613,8 @@ the templates, and rgpot holds no copy.
 QMCPACK is installed separately under its own license; this repository does not
 build or fetch it.
 =libqmcpackc= comes from the qmcpackc repository.
-The fragment configures a diffusion Monte Carlo run and reads the energy and
-its standard error for the orbitals of key 7.
+The fragment configures a diffusion Monte Carlo run and reads the energy and its
+standard error for the orbitals of key 7.
 
 #+attr_rgpot: fragment needs QMCPACK, libqmcpackc, the two templates and the orbital file
 #+begin_src cpp
@@ -1652,18 +1651,20 @@ There is no output here, because this machine has no QMCPACK.
 
 *** Literature
 
-- Kim et al., J. Phys.: Condens. Matter 30, 195901 (2018),
-  doi:10.1088/1361-648X/aab9c3: the QMCPACK program.
-- Kent et al., J. Chem. Phys. 152, 174105 (2020), doi:10.1063/5.0004860: the
-  later QMCPACK developments.
-- Flyvbjerg and Petersen, J. Chem. Phys. 91, 461 (1989),
-  doi:10.1063/1.457480: the blocking estimate of the error of a correlated
-  mean.
-- White, Simulation 69, 323 (1997), doi:10.1177/003754979706900601: the
-  marginal standard error rule for the equilibration length.
+- Kim et al., J. Phys.: Condens.
+  Matter 30, 195901 (2018), doi:10.1088/1361-648X/aab9c3: the QMCPACK program.
+- Kent et al., J. Chem.
+  Phys. 152, 174105 (2020), doi:10.1063/5.0004860: the later QMCPACK
+  developments.
+- Flyvbjerg and Petersen, J. Chem.
+  Phys. 91, 461 (1989), doi:10.1063/1.457480: the blocking estimate of the error
+  of a correlated mean.
+- White, Simulation 69, 323 (1997), doi:10.1177/003754979706900601: the marginal
+  standard error rule for the equilibration length.
 
 No Goswami paper listed for this page uses QMCPACK, so none is cited.
-The method parameters belong to the QMCPACK templates, so rgpot has no table to cite.
+The method parameters belong to the QMCPACK templates, so rgpot has no table to
+cite.
 
 ** =ORCAC= ORCA through liborcac
 

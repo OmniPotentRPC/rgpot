@@ -41,8 +41,8 @@ That is the tensor =IPIPot= reads.
   =stress_step= is a dimensionless strain.
   Above 0 it turns on the central-difference virial for a stress-free kernel.
   =request_stress= asks the main evaluation for the Cauchy stress.
-  The default leaves that call force-only, so a potential that refuses
-  stress can still return energy and the stress_step fallback can run.
+  The default leaves that call force-only, so a potential that refuses stress
+  can still return energy and the stress_step fallback can run.
   The central-difference probes stay force-only either way.
   The rgpot-ipi-driver program sets the flag from the potential's stress
   capability.
