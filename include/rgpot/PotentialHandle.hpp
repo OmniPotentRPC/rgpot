@@ -3,7 +3,7 @@
 // Copyright 2023--present rgpot developers
 
 /**
- * @file potential.hpp
+ * @file PotentialHandle.hpp
  * @author rgpot Developers
  * @date 2026-02-15
  * @brief Move-only RAII handle for callback-backed potential calculations.

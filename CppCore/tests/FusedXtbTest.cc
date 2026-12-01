@@ -17,7 +17,7 @@
 
 #include "rgpot/HessianVector.hpp"
 #include "rgpot/XTBPot/XTBPot.hpp"
-#include "rgpot/potential.hpp"
+#include "rgpot/PotentialHandle.hpp"
 
 using rgpot::ForceInput;
 using rgpot::ForceOut;

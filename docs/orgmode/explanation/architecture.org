@@ -135,7 +135,7 @@ place of status codes.
   returns.
   The names differ from =rgpot::ForceInput= and =rgpot::ForceOut= in
   =ForceStructs.hpp=, so both sets can appear in one translation unit.
-- =potential.hpp= :: =rgpot::PotentialHandle=, a move-only owner of one
+- =PotentialHandle.hpp= :: =rgpot::PotentialHandle=, a move-only owner of one
   =rgpot_potential_t=.
   =from_impl= wraps any object with a =forceImpl(const ForceInput&, ForceOut*)=
   method through a template trampoline.

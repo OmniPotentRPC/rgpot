@@ -20,7 +20,7 @@
 #include "rgpot/LennardJones/LJPot.hpp"
 #include "rgpot/Models/ModelPots.hpp"
 #include "rgpot/Morse/MorsePot.hpp"
-#include "rgpot/potential.hpp"
+#include "rgpot/PotentialHandle.hpp"
 
 using rgpot::ForceInput;
 using rgpot::ForceOut;

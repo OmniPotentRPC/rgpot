@@ -15,7 +15,7 @@
 #include <catch2/catch_all.hpp>
 
 #include "rgpot/LennardJones/LJPot.hpp"
-#include "rgpot/potential.hpp"
+#include "rgpot/PotentialHandle.hpp"
 
 using rgpot::PotentialHandle;
 
