@@ -123,7 +123,7 @@ rgpot_test_set_feature(tsan RGPOT_TEST_TSAN)
 rgpot_test_set_feature(isa_variants RGPOT_ISA_SPECS AND NOT RGPOT_RPC_CLIENT_ONLY)
 rgpot_test_set_feature(toplevel RGPOT_IS_TOP_LEVEL)
 foreach(feature water xtb tblite dftd3 dftd4 xckernel long_range expr
-                metatomic skala rust_core so_exports fast_beside probe)
+                metatomic skala rust_core so_exports probe)
   set(RGPOT_TEST_FEATURE_${feature} FALSE)
 endforeach()
 
@@ -194,8 +194,15 @@ add_library(rgpot_halfshell STATIC
   CppCore/rgpot/Slices.cc
   CppCore/rgpot/nlist/HalfShell.cc
   CppCore/rgpot/nlist/HalfShellWalk.cc
+  CppCore/rgpot/nlist/LinkcellClient.cc
+  CppCore/rgpot/nlist/MinimageClient.cc
+  CppCore/rgpot/nlist/MinimageWrap.cc
   CppCore/rgpot/nlist/NeighbourList.cc
   CppCore/rgpot/nlist/Neighbours.cc)
+target_include_directories(rgpot_halfshell PRIVATE
+  "${CMAKE_CURRENT_SOURCE_DIR}/third_party/linkcell"
+  "${CMAKE_CURRENT_SOURCE_DIR}/third_party/minimage")
+target_link_libraries(rgpot_halfshell PUBLIC ${CMAKE_DL_LIBS})
 set_source_files_properties(CppCore/rgpot/Slices.cc
   PROPERTIES COMPILE_OPTIONS ${_rgpot_fp_contract_off})
 target_link_libraries(rgpot_halfshell PUBLIC Threads::Threads)
@@ -275,6 +282,27 @@ foreach(test IN LISTS _rgpot_units)
   endif()
   rgpot_add_test("${test}" COMMAND ${_exe} ${_args})
 endforeach()
+# The guard is a second unit, compiled without the force-included string
+# header. It references starts_with and ends_with. The test unit's
+# header emits them. Dropping the header, or the instantiations, leaves
+# the guard undefined.
+if(MINGW AND TARGET cxx20_string_test)
+  target_compile_options(cxx20_string_test PRIVATE -O2)
+  set(_rgpot_cxx20_guard "${CMAKE_CURRENT_BINARY_DIR}/cxx20_string_guard.o")
+  add_custom_command(
+    OUTPUT "${_rgpot_cxx20_guard}"
+    COMMAND ${CMAKE_CXX_COMPILER} -std=c++20 -O0 -fno-inline -c
+            "${CMAKE_CURRENT_SOURCE_DIR}/CppCore/tests/Cxx20StringGuard.cc" -o
+            "${_rgpot_cxx20_guard}"
+    DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/CppCore/tests/Cxx20StringGuard.cc"
+    VERBATIM)
+  set_source_files_properties(
+    "${_rgpot_cxx20_guard}" PROPERTIES EXTERNAL_OBJECT TRUE GENERATED TRUE)
+  target_sources(cxx20_string_test PRIVATE "${_rgpot_cxx20_guard}")
+endif()
+if(TARGET potserv_buckingham_test AND TARGET potserv)
+  add_dependencies(potserv_buckingham_test potserv)
+endif()
 # FastNlistTest calls rgpot_water_h_force and rgpot_water_h_image directly, and
 # a shared librgpot hides the Fortran kernel archive behind --exclude-libs.
 if(TARGET fast_nlist_test AND TARGET rgpot_fortran_kernels)
@@ -330,21 +358,21 @@ foreach(test IN LISTS _rgpot_py)
     COMMAND Python3::Interpreter "${RGPOT_TEST_ROOT}/${_script}" ${_args})
 endforeach()
 
-# The neighbour C ABI over Cap'n Proto and from Rust. The neighbour
-# structs exist only in the effective schema, which CMakeLists.txt writes.
+# The neighbour C ABI over Cap'n Proto and from Rust, against the vendored
+# schema.
 rgpot_test_enabled(nlist_stream _on)
 if(_on)
   add_executable(nlist_stream CppCore/examples/nlist_stream.cc)
   target_link_libraries(nlist_stream PRIVATE ${_rgpot_nlist_link}
                                              CapnProto::capnp CapnProto::capnpc)
-  rgpot_add_test(nlist_stream COMMAND nlist_stream "${RGPOT_EFFECTIVE_SCHEMA}")
+  rgpot_add_test(nlist_stream COMMAND nlist_stream "${RGPOT_POTENTIALS_SCHEMA}")
 endif()
 rgpot_test_enabled(nlist_capnp_roundtrip _on)
 if(_on)
   rgpot_add_test(nlist_capnp_roundtrip
     COMMAND Python3::Interpreter
             "${RGPOT_TEST_ROOT}/CppCore/tests/test_nlist_capnp.py"
-            "${RGPOT_TEST_ROOT}" "${RGPOT_CAPNP_TOOL}" "${RGPOT_EFFECTIVE_SCHEMA}")
+            "${RGPOT_TEST_ROOT}" "${RGPOT_CAPNP_TOOL}" "${RGPOT_POTENTIALS_SCHEMA}")
 endif()
 rgpot_test_enabled(nlist_rust _on)
 if(_on)
@@ -465,8 +493,7 @@ if(_on)
       "${RGPOT_TEST_ROOT}/scripts/abi_symbols.py")
   # The neighbour C ABI is in rgpot_nlist, which a shared librgpot links
   # and a static one leaves beside it, so a static build checks the union
-  # of the two archives. CMake builds no fast list, so the fast-list
-  # baseline does not apply.
+  # of the two archives.
   if(_rgpot_kind STREQUAL "STATIC_LIBRARY")
     set(_rgpot_abi_lib -l $<TARGET_FILE:rgpot_nlist> $<TARGET_FILE:rgpot>)
   else()
@@ -541,9 +568,26 @@ if(_on)
   endif()
 endif()
 
+rgpot_test_enabled(meam_c_entry _on)
+if(_on)
+  add_executable(meam_c_entry CppCore/tests/meam_c_entry.c)
+  target_include_directories(meam_c_entry PRIVATE CppCore include)
+  target_link_libraries(meam_c_entry PRIVATE rgpot::rgpot)
+  set_target_properties(meam_c_entry PROPERTIES LINKER_LANGUAGE CXX)
+  rgpot_add_test(meam_c_entry COMMAND meam_c_entry)
+endif()
+
 # The XTB dlopen frontend without an engine: the bare-soname checks skip.
 rgpot_test_executable(xtb_dlopen_test CppCore/tests/XTBDlopenTest.cc)
 rgpot_add_test(XTBDlopenTest COMMAND xtb_dlopen_test)
+
+# A stand-in engine whose force call fails. The frontend must clear stress.
+add_library(xtb_fail_engine SHARED CppCore/tests/xtb_fail_engine.cc)
+target_compile_definitions(xtb_fail_engine PRIVATE RGPOT_XTB_ENGINE_BUILD)
+target_include_directories(xtb_fail_engine PRIVATE CppCore include)
+rgpot_test_executable(xtb_dlopen_fail_test CppCore/tests/XTBDlopenFailTest.cc)
+rgpot_add_test(XTBDlopenFailTest COMMAND xtb_dlopen_fail_test
+  ENVIRONMENT "RGPOT_XTB_FAIL_ENGINE=$<TARGET_FILE:xtb_fail_engine>")
 
 # Exact arithmetic and instruction-set dispatch.
 rgpot_test_enabled(MinImageIsaVariants _on)
@@ -684,6 +728,54 @@ rgpot_add_test(MOPACPotTest COMMAND mopac_pot_test
 rgpot_add_test(MOPACPotEmptyVariable COMMAND mopac_pot_test "[empty-variable]"
                ENVIRONMENT ${_rgpot_mopacc_env} "MOPACC_LIBRARY=")
 
+add_library(mopacc_upstream_stub SHARED CppCore/tests/mopacc_upstream_stub.c)
+rgpot_test_executable(mopac_upstream_abi_test
+                      CppCore/tests/MOPACUpstreamAbiTest.cc)
+set(_rgpot_mopacc_upstream_env
+    "RGPOT_MOPACC_ENGINE=$<TARGET_FILE:mopacc_upstream_stub>")
+rgpot_add_test(MOPACUpstreamAbiTest COMMAND mopac_upstream_abi_test
+               ENVIRONMENT ${_rgpot_mopacc_upstream_env})
+
+set(_rgpot_mopacc_gate_env)
+# name:c abi:lib abi:new layout:result size:params size:set_params status;
+# see CppCore/tests/mopacc_abi_gate_engine.c.
+foreach(_gate IN ITEMS
+        ABI1:1:1:0:0:0:0
+        NO_C_ABI:0:2:1:1:1:0
+        C_ABI1:1:2:1:1:1:0
+        ABI3:3:3:1:1:1:0
+        ABI2_NO_LIB_ABI:2:0:1:1:1:0
+        ABI2_LIB_ABI1:2:1:1:1:1:0
+        ABI2_LIB_ABI3:2:3:1:1:1:0
+        ABI2_OLD_LAYOUT:2:2:0:1:1:0
+        ABI2_NO_RESULT_SIZE:2:2:1:0:1:0
+        ABI2_BAD_RESULT_SIZE:2:2:1:2:1:0
+        ABI2_NO_PARAMS_SIZE:2:2:1:1:0:0
+        ABI2_BAD_PARAMS_SIZE:2:2:1:1:2:0
+        ABI2_SET_PARAMS_FAILS:2:2:1:1:1:7
+        ABI2_OK:2:2:1:1:1:0)
+  string(REPLACE ":" ";" _gate "${_gate}")
+  list(GET _gate 0 _gate_name)
+  list(GET _gate 1 _gate_abi)
+  list(GET _gate 2 _gate_lib_abi)
+  list(GET _gate 3 _gate_layout)
+  list(GET _gate 4 _gate_result_size)
+  list(GET _gate 5 _gate_params_size)
+  list(GET _gate 6 _gate_set_params)
+  string(TOLOWER "mopacc_gate_${_gate_name}" _gate_target)
+  add_library(${_gate_target} SHARED CppCore/tests/mopacc_abi_gate_engine.c)
+  target_compile_definitions(${_gate_target} PRIVATE
+    GATE_C_ABI=${_gate_abi} GATE_LIB_ABI=${_gate_lib_abi}
+    GATE_NEW_LAYOUT=${_gate_layout} GATE_RESULT_SIZE=${_gate_result_size}
+    GATE_PARAMS_SIZE=${_gate_params_size}
+    GATE_SET_PARAMS_STATUS=${_gate_set_params})
+  list(APPEND _rgpot_mopacc_gate_env
+       "RGPOT_MOPACC_GATE_${_gate_name}=$<TARGET_FILE:${_gate_target}>")
+endforeach()
+rgpot_test_executable(mopac_abi_gate_test CppCore/tests/MOPACAbiGateTest.cc)
+rgpot_add_test(MOPACAbiGateTest COMMAND mopac_abi_gate_test
+               ENVIRONMENT ${_rgpot_mopacc_gate_env})
+
 # Each frontend's C ABI against its no-op stub.
 set(_rgpot_abi_stubs mopac:MOPACPot)
 if(RGPOT_WITH_RPC)
@@ -754,6 +846,16 @@ rgpot_test_executable(cpmd_pot_message_abi_test
                       CppCore/tests/CPMDPotMessageAbiTest.cc)
 rgpot_add_test(CPMDPotMessageAbiTest COMMAND cpmd_pot_message_abi_test
                ENVIRONMENT ${_rgpot_cpmdc_env})
+if(NOT WIN32)
+  add_library(qmcpackc_fake_engine SHARED CppCore/tests/qmcpackc_fake_engine.cc)
+  target_compile_definitions(qmcpackc_fake_engine
+                             PRIVATE ${_rgpot_build_identity})
+  target_link_libraries(qmcpackc_fake_engine PRIVATE ptlrpc)
+  target_include_directories(qmcpackc_fake_engine PRIVATE CppCore include)
+  rgpot_test_executable(qmc_pot_test CppCore/tests/QMCPotTest.cc)
+  rgpot_add_test(QMCPotTest COMMAND qmc_pot_test
+    ENVIRONMENT "RGPOT_QMCPACKC_ENGINE=$<TARGET_FILE:qmcpackc_fake_engine>")
+endif()
 rgpot_test_executable(profile_loader_test CppCore/tests/ProfileLoaderTest.cc)
 rgpot_add_test(ProfileLoaderTest COMMAND profile_loader_test
                ENVIRONMENT ${_rgpot_cpmdc_env})

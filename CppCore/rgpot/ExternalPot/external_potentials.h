@@ -111,6 +111,13 @@ RGPOT_API int rgpot_external_potential_energy_forces(
  * written, *needed is the full count the caller must provide, and the error
  * text names that required count. The OpenMM session and the in-tree mock
  * follow this rule.
+ *
+ * get_source_indices writes one 0-based source atom index per packed site,
+ * in the same order as the positions and the masses. For a TPR the index is
+ * the topology atom index, and the first atom in the file is 0. A selected
+ * index that is not among the values written is a virtual site and has no
+ * packed slot. A backend with no separate index space leaves the callback
+ * null.
  */
 typedef struct rgpot_md_session rgpot_md_session;
 
@@ -161,7 +168,7 @@ typedef struct rgpot_md_langevin_request {
  * set. Entry k is the Lagrange multiplier lambda of step k in eV/Angstrom: the
  * constraint force on the system is lambda n for the unit normal n, and
  * lambda = -(n . M^-1 F) / (n . M^-1 n) averaged over the two force kicks of
- * the step. Its mean over the constrained ensemble is dF/dc for the plane
+ * the step, or its counterpart with the distance constraints of the engine. Its mean over the constrained ensemble is dF/dc for the plane
  * offset c = n . p. Nothing is written without a plane.
  */
 typedef struct rgpot_md_langevin_result {
@@ -169,7 +176,20 @@ typedef struct rgpot_md_langevin_result {
   uint64_t wall_hits;
   double *constraint_force;
   size_t constraint_force_len;
+  /* Since a caller whose struct_size reaches it: null or constraint_metric_len
+   * doubles, at least the number of steps when the plane is set. Entry k is
+   * Z = 1 / [(J M^-1 J^T)^-1]_plane at the end of step k in 1/amu, with J the
+   * gradients of the plane normal and of the engine's distance constraints.
+   * The plane ensemble carries Z^(1/2): the free energy along the plane offset
+   * is the integral of the mean multiplier minus kT ln <Z^(-1/2)>. Written
+   * only together with constraint_force. An engine that predates it leaves it
+   * untouched. */
+  double *constraint_metric;
+  size_t constraint_metric_len;
 } rgpot_md_langevin_result;
+
+/* True when result carries the metric buffer and asks for it. */
+#define RGPOT_MD_RESULT_HAS_METRIC(result) ((result)->struct_size >= offsetof(rgpot_md_langevin_result, constraint_metric_len) + sizeof(size_t) && (result)->constraint_metric != NULL)
 
 typedef struct rgpot_md_session_ops {
   size_t struct_size;
@@ -207,6 +227,11 @@ typedef struct rgpot_md_session_ops {
   int (*set_neighbors)(void *ctx, const rgpot_nlist_request *request,
                        const rgpot_nlist_soa *pairs, size_t count, char *err,
                        size_t err_len);
+  /* Optional. 0-based source atom index of each packed site, n_atoms ints,
+   * same order as get_masses. For a TPR this is the topology index. An
+   * index that does not appear is a virtual site. */
+  int (*get_source_indices)(void *ctx, int *indices, size_t n_atoms, char *err,
+                            size_t err_len);
 } rgpot_md_session_ops;
 
 enum {
@@ -238,6 +263,17 @@ RGPOT_API size_t rgpot_md_session_n_atoms(const rgpot_md_session *session);
 RGPOT_API int rgpot_md_session_get_masses(rgpot_md_session *session,
                                           double *masses, size_t n_atoms,
                                           char *err, size_t err_len);
+/*
+ * Source atom index of each packed site, same order as the positions and
+ * the masses. indices holds n_atoms ints. A TPR session writes the 0-based
+ * topology index: the first atom in the TPR is 0. A selected index that is
+ * not among the values written is a virtual site and has no packed slot.
+ * A backend with no separate index space leaves the callback null, and this
+ * call returns 1.
+ */
+RGPOT_API int rgpot_md_session_get_source_indices(rgpot_md_session *session,
+                                                  int *indices, size_t n_atoms,
+                                                  char *err, size_t err_len);
 RGPOT_API int rgpot_md_session_set_periodic_box(rgpot_md_session *session,
                                                 const double *box9, char *err,
                                                 size_t err_len);

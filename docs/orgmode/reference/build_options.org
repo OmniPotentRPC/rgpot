@@ -27,9 +27,8 @@ A =feature= option takes =enabled=, =disabled= or =auto=.
 | =with_cache= | boolean | =false= | Link RocksDB and xxhash and build =PotentialCache=. |
 | =pure_lib= | boolean | =true= | When false, link fmt and define =NOT_PURE_LIB=. |
 | =use_openmp= | boolean | =true= | Compile the OpenMP regions of the cell walk and the potentials. Off builds every target serially, with no OpenMP flag or runtime on =librgpot= or its consumers. |
-| =with_rust_core= | boolean | =false= | Build =rgpot-core= with cargo and link =librgpot_core.a=, or =librgpot_bundle.a= when the fast pair list is on too. The cargo features =rpc=, =mdi= and =cache= follow =with_rpc=, =with_mdi= and =with_cache=. The C header is the checked-in =rgpot-core/include/rgpot.h=; cbindgen does not run. |
+| =with_rust_core= | boolean | =false= | Build =rgpot-core= with cargo and link =librgpot_core.a=. The cargo features =rpc=, =mdi= and =cache= follow =with_rpc=, =with_mdi= and =with_cache=. The C header is the checked-in =rgpot-core/include/rgpot.h=; cbindgen does not run. |
 | =team_min_atoms= | integer | =8192= | Minimum atom count for opening an OpenMP team in a call without a threshold of its own, such as a neighbour-list build or =EMTPot=. Each classical potential keeps its own counts as =kTeamFrom=. |
-| =with_fast_nlist= | feature | =auto= | linkcell/minimage pair list. Auto when cargo and rustc 1.89 or newer are found; otherwise the C++ pair scan is used. |
 | =with_cp2k= | feature | =disabled= | CP2KPot, the potserv CP2K backend and libcp2kc_rgpot.so against libcp2k (pkg-config libcp2k); needs with_rpc |
 | =with_potlibc= | feature | =disabled= | Build =libpotlibc_engine.so= against the potlibc C API. |
 | =with_mpi= | feature | =disabled= | Build =librgpot_mpi=, which =librgpot= loads with =dlopen= so calculator groups can split and share across ranks. =librgpot= itself never links MPI. |
@@ -50,6 +49,8 @@ A =feature= option takes =enabled=, =disabled= or =auto=.
 | =with_water= | boolean | =false= | Flexible TIP4P, SPC/E and TIP4P-Pt kernels. Defaults false, matching the eOn with_water option. |
 | =with_eam_table= | boolean | =false= | EAM and Finnis-Sinclair potentials read from LAMMPS funcfl, setfl and eam/fs tables. |
 | =with_orca= | boolean | =false= | ORCAPot: ORCA energy and gradient through the orca executable run as a child process (POSIX). The executable is found at run time. |
+| =orcac_main= | feature | =disabled= | Tests: build liborcac from the orcac commit pinned in =subprojects/orcac.wrap= and run the orca arm of =makePotential= against it (=PotentialFactoryTest=, =OrcacMainExports=). |
+| =qmcpackc_main= | feature | =disabled= | Tests: build libqmcpackc from the qmcpackc commit pinned in =subprojects/qmcpackc.wrap= and run =QMCPot= against it and the stand-in qmcpack executable of the engine (=QMCPotEngineTest=). |
 | =with_cbe= | feature | =disabled= | Link =potlibc= and build the CBE (CH5 2008) H + CH4 frontend. potlibc must provide =potlibc_gradient_jet=. |
 | =with_lammps= | feature | =auto= | LAMMPS pair_style rgpot and the lj/cut comparison. Needs the lammps Python module. pair_style rgpot also needs lammps_src. |
 | =lammps_src= | string | =(empty)= | LAMMPS src directory that contains pair.h, matching the liblammps that will load the plugin. |
@@ -58,6 +59,10 @@ A =feature= option takes =enabled=, =disabled= or =auto=.
 | =with_gromacs_dropin= | feature | =disabled= | librgpot_gromacs, the libcp2k API that GROMACS built with =-DGMX_CP2K=ON= links, so mdrun takes QM/MM energies and forces from any rgpot potential. |
 | =gromacs_dropin_gmx= | string | =(empty)= | gmx of a double-precision GROMACS linked against librgpot_gromacs. Empty looks for gmx_d on PATH and skips the mdrun tests without it. |
 | =with_openmm= | feature | =auto= | OpenMM shifted Lennard-Jones comparison. |
+| =with_nblib= | feature | =auto= | GROMACS nblib MD session engine. |
+| =nblib_prefix= | string | =(empty)= | Prefix of GROMACS built with the installed nblib API. |
+| =nblib_source= | string | =(empty)= | GROMACS source tree of nblib_prefix, for the TPR session. |
+| =nblib_build= | string | =(empty)= | GROMACS build tree of nblib_prefix, for the TPR session. |
 | =with_plumed= | feature | =auto= | PLUMED RGPOT collective variable. |
 | =with_long_range= | boolean | =false= | Build the Ewald, PME, dispersion and NLH summands (=CppCore/rgpot/LongRange=). |
 | =with_cuda= | boolean | =false= | Compile the long-range CUDA path with nvcc and link cudart. Used only with =with_long_range=. |

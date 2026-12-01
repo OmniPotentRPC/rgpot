@@ -19,6 +19,7 @@
 #include <vector>
 // clang-format on
 #include "rgpot/MEAM/MEAMModel.hpp"
+#include "rgpot/MEAM/rgpot_meam.h"
 #include "rgpot/Potential.hpp"
 
 namespace rgpot {
@@ -29,14 +30,18 @@ namespace rgpot {
  * @c library is a LAMMPS meam library file and @c parameters the optional
  * parameter file of pair_style meam. @c elements picks and orders the
  * library entries, as the element list of pair_coeff does. An empty list
- * takes every entry of the library in file order.
+ * loads every entry in file order and validates each one, including a
+ * later row that repeats a name. The first entry is kept when that row
+ * passes.
  */
 struct MEAMConfig {
   std::string library;               //!< Library file.
   std::string parameters;            //!< Parameter file, empty for none.
   std::vector<std::string> elements; //!< Library entries to use.
-  /// Atomic number of each entry of `elements`. Empty takes it from the
-  /// leading chemical symbol of the name.
+  /// Atomic number of each loaded entry. An empty list reads each
+  /// number from the leading symbol of the name, and from the library
+  /// column when the name has none. A zero entry uses that column
+  /// too. The list does not select a subset of the file.
   std::vector<int> atomic_numbers;
   /// Periodic boundaries. Every image inside the cutoff is counted, also
   /// when the cutoff exceeds half the cell.
@@ -62,7 +67,7 @@ public:
   [[nodiscard]] PotCaps caps() const noexcept override {
     // forceImpl keeps nothing between calls, so one instance may serve
     // concurrent callers.
-    return {.periodic = m_periodic, .stress = m_stress};
+    return {.periodic = m_periodic, .stress = true};
   }
 
   [[nodiscard]] uint64_t paramsKey() const noexcept override {
@@ -71,6 +76,11 @@ public:
 
   /// Radial cutoff rc of the model, in Angstrom.
   [[nodiscard]] double cutoff() const noexcept { return m_model.rc(); }
+
+  /// The MEAMConfig this instance was built from. The model constructor
+  /// leaves the file names empty and records the flags and atomic numbers
+  /// it received.
+  [[nodiscard]] const MEAMConfig &config() const noexcept { return m_config; }
 
   [[nodiscard]] const MEAMModel &model() const noexcept { return m_model; }
 
@@ -85,6 +95,11 @@ private:
   uint64_t m_paramsKey{0};
   /// Element index of each atomic number, -1 for one the model lacks.
   std::vector<int> m_element;
+  // This member changes sizeof(MEAMPot). detail::compute_hash() does not
+  // fold MEAMPot or rgpot_meam_config, so this size is not an input of the
+  // layout hash and the hash does not move. A host that builds the name
+  // MEAM stores PotentialBase.
+  MEAMConfig m_config;
 };
 
 } // namespace rgpot

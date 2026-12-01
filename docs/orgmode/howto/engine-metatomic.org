@@ -32,7 +32,7 @@ Angstrom.
 A metatomic or UMA engine takes a Cap'n Proto message instead
 (=MetatomicParams=, =UmaParams=).
 The meson test =lj_engine= dlopens =liblj_engine.so= and compares the energy and
-the forces, bit for bit, with =rgpot_lj_eval=.
+the forces, bit for bit, with =rgpot_lj_eval2=.
 A metatomic engine is selected by which library is opened, not by a different
 host call.
 

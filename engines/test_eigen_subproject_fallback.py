@@ -25,7 +25,6 @@ subproject(
         'with_eigen=true',
         'with_rpc=false',
         'with_fortran_pots=disabled',
-        'with_fast_nlist=disabled',
         'with_metatomic=false',
     ],
 )

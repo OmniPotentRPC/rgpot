@@ -368,6 +368,22 @@ TEST_CASE("a cell without a volume publishes no stress", "[null-force]") {
   }
 }
 
+TEST_CASE("a tiny volume does not publish a non-finite stress",
+          "[null-force]") {
+  const double strain[6] = {1.0, -2.0, 3.0, 0.5, -0.25, 0.125};
+  rgpot::ForceOut out{};
+  out.has_stress = 7;
+  for (int i = 0; i < 9; ++i) {
+    out.stress[i] = 4.0;
+  }
+  rgpot::publishCauchyStress(&out, strain, 1.0e-320);
+  REQUIRE(out.has_stress == 0);
+  for (const double component : out.stress) {
+    REQUIRE(component == 0.0);
+    REQUIRE(std::isfinite(component));
+  }
+}
+
 TEST_CASE("a Hessian product rejects a missing species buffer",
           "[null-force]") {
   rgpot::HessianVectorCache cache;

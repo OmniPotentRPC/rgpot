@@ -1,0 +1,5 @@
+# Copyright 2023--present rgpot developers
+[wrap-git]
+directory = qmcpackc-ef133f52273c
+url = https://github.com/OmniPotentRPC/qmcpackc.git
+revision = ef133f52273c790d46d4b64575ad690b50e65ddc
