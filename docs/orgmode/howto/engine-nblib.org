@@ -101,6 +101,7 @@ the generic engine environment-variable lookup before its default library name.
 | =rgpot_md_session_step_nve= | plain NVE steps, nblib's leap-frog |
 | =rgpot_md_session_run_langevin= | Langevin steps on a hyperplane, reflecting or rejecting walls, and the constraint force of every step |
 | =rgpot_md_session_reseed_velocities= | Maxwell-Boltzmann velocities, drawn in rgpot from the masses |
+| =rgpot_md_session_get_source_indices= | 0-based source index of each packed site |
 
 The units at the boundary are Angstrom, eV, ps and amu.
 =get_state= reports the force of the potential at the positions.
@@ -172,10 +173,52 @@ mean constraint force.
 
 A spec of one line, =tpr PATH=, opens a TPR instead of a topology text.
 The session evaluates the forces of the file in process: nbnxm, PME, listed
-terms and position restraints, in its triclinic cell.
+terms, position restraints and the dispersion correction, in its triclinic cell.
+The correction is an energy of the density.
+It has no per-atom force, so =DispCorr= =Ener= or =EnerPres= does not change the
+forces the session returns.
+Both settings add that energy to the potential.
+The same calculation produces a scalar virial and a pressure.
+=Ener= leaves those two at zero.
+=EnerPres= computes both. mdrun adds the virial to the diagonal of the virial
+tensor and records the pressure apart from the potential.
+The session returns neither a virial nor a pressure, and does not apply them.
 Virtual sites are built from the atoms that carry mass and their forces are
 spread back, so the session exposes the massive atoms in TPR order.
+=rgpot_md_session_get_source_indices= writes one 0-based TPR atom index per
+packed site, in the same order as the positions and the masses.
+The first atom in the file is 0.
+A caller that selected atoms in that order detects a virtual site when the
+selected index is not among the values written.
+That site has no packed position and no mass.
+A text topology drops no sites, so its indices are 0, 1, 2, and so on.
+An engine with no separate index space leaves the callback null.
 The SETTLE and LINCS distances of the file hold in every run.
+
+The session builds the pair list itself.
+The buffer is =rlist= minus the cutoffs: =rlist= is the larger of =rcoulomb= and
+=rvdw=, plus a skin of 0.1 nm.
+=kSkin= is that skin, =engines/nblib/TprEngine.cc= line 63, and the assignment
+is line 144.
+=verletbuf_tol= is -1 at line 143, so the buffer does not depend on an estimate
+of how far atoms diffuse.
+The nonbonded kernel still cuts at =rcoulomb= and =rvdw=.
+
+The list is rebuilt when any atom has moved more than half the skin from the
+search that built the list.
+Half of 0.1 nm is 0.05 nm.
+=moved()= uses =limit2 = 0.25 * kSkin * kSkin= at line 378, which is that 0.05
+nm squared, and returns at line 388.
+Lines 217 to 221 drop the list when =moved()= is true and call =rebuild()=,
+which starts at line 391.
+
+The rule misses a pair of atoms that each move just under 0.05 nm toward each
+other.
+Each one stays inside the trigger, so the list is kept.
+The gap between them can close by almost the whole 0.1 nm skin.
+A pair that was just outside =rlist= can then lie just outside the cutoff, and
+the next motion toward each other puts inside the cutoff a pair the list does
+not hold.
 
 The option string =threads=N= sets the OpenMP threads.
 The thermostat, the time step and the integrator come from each call and not

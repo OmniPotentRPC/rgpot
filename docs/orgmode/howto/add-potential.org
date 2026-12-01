@@ -134,13 +134,6 @@ The =rpc= cargo feature is enabled when =with_rpc= or =with_rpc_client_only= is
 on.
 The =cache= cargo feature is enabled when =with_cache= is on.
 
-When the fast pair list is on as well, the archive is =librgpot_bundle.a=.
-It is built from =rgpot-bundle=, a crate that links =rgpot-core= and the pair
-list once.
-Each of those is a Rust static library with its own copy of the Rust runtime,
-and linking both defines that runtime twice.
-The bundle exports the same C symbols as the two archives.
-
 *** Standalone Rust
 
 The crate also builds and tests on its own:

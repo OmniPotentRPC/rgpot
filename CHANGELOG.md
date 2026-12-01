@@ -7,7 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- towncrier release notes start -->
 
-## [3.8.0] - 2026-11-26
+## [Unreleased]
+
+The C ABI minor is 11 and the C++ soversion of `librgpot` is 10.
+`ForceInput` carries `compute_stress`, so a program linked against soversion 9 does not load `librgpot.so.10`.
+
+[Unreleased]: https://github.com/OmniPotentRPC/rgpot/compare/v3.8.0...develop
+
+## [3.8.0] - 2026-11-29
 
 [3.8.0]: https://github.com/OmniPotentRPC/rgpot/tree/v3.8.0
 
@@ -17,6 +24,10 @@ C++ soversion is 9.
 ### Breaking
 
 - `Potentials.capnp` is now rgconf's `potential.capnp`, vendored byte for byte at the commit `CppCore/rgpot/rpc/schema.pin` names, with the `common.capnp` it imports beside it in both `CppCore/rgpot/rpc` and `rgpot-core/schema`. The `potentials-schema` wrap and the local diff series are gone: rgconf declares every member rgpot compiled from them at the same ordinal, so rgpot's own ordinals are unchanged and a message an earlier rgpot wrote decodes the same. The generated `Potentials.capnp.h` now includes `common.capnp.h`, which meson and CMake generate and install next to it in `include/rgpot/rpc`; a consumer that compiles the schema itself needs `common.capnp` beside `Potentials.capnp`, and `rgpot-core` gains a `common_capnp` module. The schema adds rgconf's `gpr` (27), `potlib` (28), `external` (29), `plugin` (30) and `orca` (31) arms, `PotentialSpec.orca` (7), `ORCAParams`, and the shared `PotentialConfig` fields `commonPatch` to `emtRasmussenParameters` (22 to 26). rgconf renumbered its own members to make room: its `gpr`, `potlib`, `external` and `plugin` arms moved from 18 to 21 to 27 to 30, and its `ForceInput` `hessianDisplacement`, `wantStress` and `wantHessianVector` from 10 to 12 to 12 to 14. A peer built against rgconf 0.1.0's numbering does not interoperate with this schema for those members; peers built against earlier rgpot or potentials-schema numbering do.
+
+### Removed
+
+- The Rust fast-list library is gone, and with it `rgpot/nlist/fastnlist.h`, `rgpot_fast_pairs`, `rgpot_fast_wrap`, `rgpot_fast_wrap_axes`, `rgpot_fast_last_error`, the meson option `with_fast_nlist`, and the `rgpot-bundle` crate. The pair search is the linkcell library `librgpot` loads at run time, and the minimum-image wrap is now `rgpot_minimage_wrap` (`rgpot/nlist/rgpot_minimage.h`), which calls the minimage library `librgpot` loads the same way: from the path given to `rgpot::nlist::setMinimageLibrary`, `RGPOT_MINIMAGE_LIBRARY`, or beside `librgpot`. Building `librgpot` needs neither cargo nor a minimage library. The Fortran water-H kernel takes the wrap when minimage loads and its 26-image scan otherwise. A sheared cell with an open axis, which minimage's wrap does not serve, takes minimage's nearest image. A shared `librgpot` built with `with_rust_core` still exports rgpot-core's public C ABI, 125 `rgpot_*` symbols, or 132 with rpc, and no longer exports the rest of the Rust archive: the standard library's symbols and eindir's C ABI, which the bundle leaked.
 
 ### Added
 
@@ -286,6 +297,10 @@ C++ soversion is 9.
   every step, and `MdLangevinOutcome::constraint_metric` returns it. Callers and
   engines built against the shorter struct keep working.
 - librgpot now exports unmangled C calculator-group entry points rgpot_mpi_host_abi_version, rgpot_mpi_bind_calculators, and rgpot_mpi_share_bytes for hosts that dlopen symbols.
+- A TPR session reports the 0-based topology atom index of each packed
+  site, in the same order as the positions and the masses. An index that
+  is not in that list is a virtual site and has no packed slot. ([#526](https://github.com/OmniPotentRPC/rgpot/issues/526))
+- `rgpot-pair` is published to crates.io with each release. Its build script compiles copies of the `CppCore/rgpot` Morse, Lennard-Jones and Gupta kernels kept in `rgpot-pair/csrc`, so the packaged crate builds on its own; `ci/check-pair-kernels.sh` (a prek hook) fails when a copy drifts from its source.
 
 ### Developer
 
@@ -407,6 +422,16 @@ C++ soversion is 9.
   characters around them match org rules, and it leaves \( \) and $$
   math unchanged. llms-full.txt is checked for a backtick inside inline
   math and for an unbalanced backtick on a line.
+- The MSVC build compiles the legacy LAMMPS engine test plugin. Its
+  load and unload hooks are registered from the DLL entry, because
+  cl.exe rejects GNU constructor attributes.
+- The TPR session is compared with `gmx_d mdrun -rerun` on two TIP4P waters
+  in a triclinic cell, with PME, force-switch and dispersion correction.
+- The native MSYS2 build installs GCC's OpenMP runtime, so the shared
+  library links with OpenMP.
+- The nblib how-to states the TPR session pair-list buffer, the
+  displacement that rebuilds the list, and the two-atom limit of that
+  rule.
 
 ### Changed
 
@@ -474,6 +499,7 @@ C++ soversion is 9.
   `rgpot_lammps_potential(config_bytes, engine_path)` overload inherit this.
   The lammpc constructor also refuses truncated bytes and a `PotentialConfig`
   without the `lammps` arm with `std::invalid_argument` (`ValueError` in Python).
+- The classical potentials take their candidate pairs from the linkcell library, which `librgpot` loads at run time, and no longer bin atoms themselves. `librgpot` builds against the linkcell header only, vendored in `third_party/linkcell` at the commit its `PIN` names, and links nothing. The search is declared to linkcell as a `NeighborRequest` of the shared potential schema. The loader tries the path given to `rgpot::nlist::setLinkcellLibrary`, then the environment variable `RGPOT_LINKCELL_LIBRARY`, then `liblinkcell` beside `librgpot`; it checks the ABI stamp and the capabilities, and a neighbour search throws `std::runtime_error` naming what was tried when no library can be used. `rgpot::nlist::linkcellStatus()` returns the `abi library=linkcell ... status=verified` line. Which image a pair takes, when a stored list is reused and the order of a row are unchanged, so a stored list gives the same energies and forces bit for bit; a stream now walks its rows in partner-index order, which moves its sums in the last bits. A coordinate that is not finite is refused on orthorhombic cells too. The tabulated EAM potentials read the periodic images of a thin cell from the same grid, through `rgpot::nlist::visitHalfImages`, and no longer scan every pair. The layout of `rgpot::nlist::Neighbours` changed.
 
 ### Fixed
 
@@ -825,11 +851,24 @@ C++ soversion is 9.
   present, now gets a new engine session and a cold SCF instead of an
   error. The same atom count and element counts still reuse the
   converged wavefunction.
+- A MinGW link of the shared library follows static libgfortran with
+  libquadmath, so quadmath_snprintf is resolved. The MSYS2 CI job
+  installs the gcc-libs package that depends on that runtime.
+- A TPR with dispersion correction (`DispCorr` of `Ener` or `EnerPres`)
+  includes that energy in the potential the session returns. The correction
+  has no per-atom force. Its virial and its pressure are not applied: the
+  session does not return either.
+- A Windows build with MSVC can construct a potential from a flat
+  Cap'n Proto message again. The message words are copied as bytes into
+  an aligned buffer, and the message itself is unchanged.
+- The TPR session sets the CPU flag the nonbonded kernel reads. An
+  allocation that is not zeroed no longer selects a kernel that does not
+  exist.
+- The vendored brute-force neighbour list no longer hangs when asked for a full list. An empty list grew to one row on every attempt, and a full list writes two rows per pair, so the first pair never fitted. The metatomic potential is the caller that can request a full list from it.
 
 ### Miscellaneous
 
 - Restored the develop CI checks across Meson formatting, link validation, LeakSanitizer libomp symbolization, lcov 2 coverage capture, isolated readcon golden environments, optional `mpi4py` typing, wheel EAM table fixtures, ThreadSanitizer container execution, benchmark analysis timeout headroom, and synchronized `MPI_Abort` error flushing across calculator ranks.
-
 
 ## [3.7.0] - 2026-11-17
 

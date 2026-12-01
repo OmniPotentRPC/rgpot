@@ -30,8 +30,9 @@ struct Built {
   /// The kernel's forcePerAtom (PerAtom.hpp), which also fills the per-atom
   /// energies and virials. Empty when the potential cannot split them.
   std::function<void(const ForceInput &, ForceOut *, const PerAtomOut &)> perAtom;
-  /// Cutoff of a potential that takes one (LJ, Morse, SuttonChen), in
-  /// Angstrom. 0 for a kernel with a fixed range.
+  /// Cutoff a host should honour, in Angstrom. LJ, Morse and SuttonChen
+  /// publish their pair cutoff. MEAM publishes the screening reach, which
+  /// is at least the radial cutoff. 0 when this build does not publish one.
   double cutoff = 0.0;
   /// The kernel's locality() (Locality.hpp). Zero cutoff when the kernel
   /// declares no finite range.

@@ -10,14 +10,17 @@
  * periodic face spacing. Past that, a pair can have multiple periodic images
  * inside the cutoff, and an atom can see translations of itself.
  *
- * This header walks those images directly. The walk is a plain O(N^2) pair
- * scan and, for each pair, a cube of lattice shifts O((2e + 1)^3), where e is
- * the per-axis image extent. For short-face slabs this is intentionally slow;
- * a cell-list acceleration for this path is left out of scope. The product of
- * the per-axis shift counts is bounded, so three thin faces are refused. A
- * fractional separation that is not finite, or whose nearest integer plus the
- * extent does not fit in an `int` index, is refused the same way.
+ * This header walks those images. The candidates are the rows of
+ * HalfImageWalk, which reads them from the linkcell row grid: every image
+ * of every pair within a radius a little wider than the cutoff. Each image
+ * is then measured here from the positions as given and kept by that
+ * distance. The product of the per-axis shift counts is bounded, so three
+ * thin faces are refused. A fractional coordinate that is not finite, or
+ * whose nearest integer plus the extent does not fit in an `int` index, is
+ * refused the same way.
  */
+
+#include "rgpot/nlist/ImageRows.hpp"
 
 #include <array>
 #include <cmath>
@@ -26,6 +29,7 @@
 #include <limits>
 #include <stdexcept>
 #include <string>
+#include <vector>
 
 namespace rgpot::nlist {
 
@@ -83,10 +87,6 @@ inline bool invertColumns(const double m[9], double inv[9]) noexcept {
   inv[7] = (m[1] * m[6] - m[0] * m[7]) * id;
   inv[8] = (m[0] * m[4] - m[1] * m[3]) * id;
   return true;
-}
-
-inline bool positiveHalfSpace(long long h, long long k, long long l) noexcept {
-  return h > 0 || (h == 0 && (k > 0 || (k == 0 && l > 0)));
 }
 
 constexpr int kMaxImageExtent = 1024;
@@ -156,10 +156,15 @@ inline int extentForAxis(double cutoff, double spacing, int axis) {
 } // namespace detail
 
 /// Unordered pairs `(i, j)` with `j >= i`, one call per image inside the
-/// cutoff. `fn` is `fn(i, j, dx, dy, dz, r2)`.
+/// cutoff. `fn` is `fn(i, j, dx, dy, dz, r2)`, with `dx = r_i - r_j` less
+/// the lattice shift of the image. The calls come in ascending `i`, then
+/// ascending `j`, then ascending shift, and an atom meets its own images
+/// in the positive half space of the shift.
 /// Throws `std::invalid_argument` for a singular cell, an image extent or
-/// image count past the cap, a non-finite fractional separation, or a
-/// separation whose nearest integer plus the extent does not fit in `int`.
+/// image count past the cap, a non-finite fractional coordinate, or one
+/// whose nearest integer plus the extent does not fit in `int`, and for a
+/// geometry the row grid refuses. Throws `std::runtime_error` when the
+/// linkcell library cannot be loaded.
 template <typename Fn>
 void visitHalfImages(const double *pos, std::size_t n, const double *box,
                      const std::array<bool, 3> &periodic, double cutoff,
@@ -194,64 +199,41 @@ void visitHalfImages(const double *pos, std::size_t n, const double *box,
     }
     image_count *= span;
   }
+  // The coordinates are checked as the pair scan checked its separations:
+  // each atom's fractional offset from the first must be finite and leave
+  // room for the image window in an `int`.
+  for (std::size_t a = 0; a < n; ++a) {
+    const double dx0 = pos[3 * a] - pos[0];
+    const double dy0 = pos[3 * a + 1] - pos[1];
+    const double dz0 = pos[3 * a + 2] - pos[2];
+    (void)detail::imageCenter(inverse[0] * dx0 + inverse[3] * dy0 + inverse[6] * dz0, extent[0]);
+    (void)detail::imageCenter(inverse[1] * dx0 + inverse[4] * dy0 + inverse[7] * dz0, extent[1]);
+    (void)detail::imageCenter(inverse[2] * dx0 + inverse[5] * dy0 + inverse[8] * dz0, extent[2]);
+  }
   const double cut2 = cutoff * cutoff;
-  for (std::size_t i = 0; i < n; ++i) {
-    const double xi = pos[3 * i];
-    const double yi = pos[3 * i + 1];
-    const double zi = pos[3 * i + 2];
-    for (std::size_t j = i; j < n; ++j) {
-      const double dx0 = xi - pos[3 * j];
-      const double dy0 = yi - pos[3 * j + 1];
-      const double dz0 = zi - pos[3 * j + 2];
-      const double f0 = inverse[0] * dx0 + inverse[3] * dy0 + inverse[6] * dz0;
-      const double f1 = inverse[1] * dx0 + inverse[4] * dy0 + inverse[7] * dz0;
-      const double f2 = inverse[2] * dx0 + inverse[5] * dy0 + inverse[8] * dz0;
-      const int c0 = detail::imageCenter(f0, extent[0]);
-      const int c1 = detail::imageCenter(f1, extent[1]);
-      const int c2 = detail::imageCenter(f2, extent[2]);
-      // The sums fit in int. The counters are wide so the increment after
-      // the maximum int, which ends a window on that limit, is defined.
-      const int h_lo = c0 - extent[0];
-      const int h_hi = c0 + extent[0];
-      const int k_lo = c1 - extent[1];
-      const int k_hi = c1 + extent[1];
-      const int l_lo = c2 - extent[2];
-      const int l_hi = c2 + extent[2];
-      for (long long h = h_lo; h <= h_hi; ++h) {
-        for (long long k = k_lo; k <= k_hi; ++k) {
-          for (long long l = l_lo; l <= l_hi; ++l) {
-            if (!periodic[0] && h != 0) {
-              continue;
-            }
-            if (!periodic[1] && k != 0) {
-              continue;
-            }
-            if (!periodic[2] && l != 0) {
-              continue;
-            }
-            if (i == j) {
-              if (h == 0 && k == 0 && l == 0) {
-                continue;
-              }
-              if (!detail::positiveHalfSpace(h, k, l)) {
-                continue;
-              }
-            }
-            const double sx = h * box[0] + k * box[3] + l * box[6];
-            const double sy = h * box[1] + k * box[4] + l * box[7];
-            const double sz = h * box[2] + k * box[5] + l * box[8];
-            const double dx = dx0 - sx;
-            const double dy = dy0 - sy;
-            const double dz = dz0 - sz;
-            const double r2 = dx * dx + dy * dy + dz * dz;
-            if (!(r2 > 0.0) || !(r2 < cut2)) {
-              continue;
-            }
-            fn(static_cast<std::int32_t>(i), static_cast<std::int32_t>(j), dx,
-               dy, dz, r2);
-          }
-        }
+  HalfImageWalk walk(pos, n, box, periodic, cutoff);
+  std::vector<ImageRow> rows;
+  while (walk.next(rows)) {
+    for (const ImageRow &row : rows) {
+      const auto i = static_cast<std::size_t>(row.i);
+      const auto j = static_cast<std::size_t>(row.j);
+      const double dx0 = pos[3 * i] - pos[3 * j];
+      const double dy0 = pos[3 * i + 1] - pos[3 * j + 1];
+      const double dz0 = pos[3 * i + 2] - pos[3 * j + 2];
+      const long long h = row.h;
+      const long long k = row.k;
+      const long long l = row.l;
+      const double sx = h * box[0] + k * box[3] + l * box[6];
+      const double sy = h * box[1] + k * box[4] + l * box[7];
+      const double sz = h * box[2] + k * box[5] + l * box[8];
+      const double dx = dx0 - sx;
+      const double dy = dy0 - sy;
+      const double dz = dz0 - sz;
+      const double r2 = dx * dx + dy * dy + dz * dz;
+      if (!(r2 > 0.0) || !(r2 < cut2)) {
+        continue;
       }
+      fn(row.i, row.j, dx, dy, dz, r2);
     }
   }
 }

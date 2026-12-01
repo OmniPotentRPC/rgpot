@@ -1,4 +1,11 @@
 {
+  "10.1002/andp.19033160802": {
+    "registry": "crossref",
+    "title": "Zur kinetischen Theorie der einatomigen Körper",
+    "first_author": "Mie",
+    "year": 1903,
+    "container": "Annalen der Physik"
+  },
   "10.1002/andp.19213690304": {
     "registry": "crossref",
     "title": "Die Berechnung optischer und elektrostatischer Gitterpotentiale",
@@ -76,6 +83,13 @@
     "year": 2011,
     "container": "WIREs Computational Molecular Science"
   },
+  "10.1007/0-306-46949-9_10": {
+    "registry": "crossref",
+    "title": "Methods for Finding Saddle Points and Minimum Energy Paths",
+    "first_author": "Henkelman",
+    "year": null,
+    "container": "Progress in Theoretical Chemistry and Physics"
+  },
   "10.1007/bf00547608": {
     "registry": "crossref",
     "title": "Location of saddle points and minimum energy paths by a constrained simplex optimization procedure",
@@ -89,6 +103,13 @@
     "first_author": "M�ller",
     "year": 1979,
     "container": "Theoretica Chimica Acta"
+  },
+  "10.1007/bf01340511": {
+    "registry": "crossref",
+    "title": "Zur Gittertheorie der Ionenkristalle",
+    "first_author": "Born",
+    "year": 1932,
+    "container": "Zeitschrift für Physik"
   },
   "10.1007/s00214-005-0655-y": {
     "registry": "crossref",
@@ -117,6 +138,20 @@
     "first_author": "Carney",
     "year": 1976,
     "container": "Journal of Molecular Spectroscopy"
+  },
+  "10.1016/0022-3697(64)90159-3": {
+    "registry": "crossref",
+    "title": "Ionic sizes and born repulsive parameters in the NaCl-type alkali halides—I",
+    "first_author": "Fumi",
+    "year": 1964,
+    "container": "Journal of Physics and Chemistry of Solids"
+  },
+  "10.1016/0022-3697(64)90160-x": {
+    "registry": "crossref",
+    "title": "Ionic sizes and born repulsive parameters in the NaCl-type alkali halides—II",
+    "first_author": "Tosi",
+    "year": 1964,
+    "container": "Journal of Physics and Chemistry of Solids"
   },
   "10.1016/0039-6028(78)90429-6": {
     "registry": "crossref",
@@ -244,6 +279,13 @@
     "year": 2025,
     "container": "Journal of the American Chemical Society"
   },
+  "10.1021/jp204908d": {
+    "registry": "crossref",
+    "title": "SAFT-γ Force Field for the Simulation of Molecular Fluids. 1. A Single-Site Coarse Grained Model of Carbon Dioxide",
+    "first_author": "Avendaño",
+    "year": 2011,
+    "container": "The Journal of Physical Chemistry B"
+  },
   "10.1021/jp970984n": {
     "registry": "crossref",
     "title": "Global Optimization by Basin-Hopping and the Lowest Energy Structures of Lennard-Jones Clusters Containing up to 110 Atoms",
@@ -278,6 +320,13 @@
     "first_author": "Caldeweyher",
     "year": 2020,
     "container": "Physical Chemistry Chemical Physics"
+  },
+  "10.1063/1.1672194": {
+    "registry": "crossref",
+    "title": "Location of Energy Barriers. I. Effect on the Dynamics of Reactions A + BC",
+    "first_author": "Polanyi",
+    "year": 1969,
+    "container": "The Journal of Chemical Physics"
   },
   "10.1063/1.1723844": {
     "registry": "crossref",
@@ -363,6 +412,13 @@
     "year": 1983,
     "container": "The Journal of Chemical Physics"
   },
+  "10.1063/1.457480": {
+    "registry": "crossref",
+    "title": "Error estimates on averages of correlated data",
+    "first_author": "Flyvbjerg",
+    "year": 1989,
+    "container": "The Journal of Chemical Physics"
+  },
   "10.1063/1.467012": {
     "registry": "crossref",
     "title": "Interaction of water with metal surfaces",
@@ -416,6 +472,13 @@
     "registry": "crossref",
     "title": "The ORCA quantum chemistry program package",
     "first_author": "Neese",
+    "year": 2020,
+    "container": "The Journal of Chemical Physics"
+  },
+  "10.1063/5.0004860": {
+    "registry": "crossref",
+    "title": "QMCPACK: Advances in the development, efficiency, and application of auxiliary field and real-space variational and diffusion quantum Monte Carlo",
+    "first_author": "Kent",
     "year": 2020,
     "container": "The Journal of Chemical Physics"
   },
@@ -503,12 +566,26 @@
     "year": 2017,
     "container": "Journal of Physics: Condensed Matter"
   },
+  "10.1088/1361-648X/aab9c3": {
+    "registry": "crossref",
+    "title": "QMCPACK : an open source ab initio quantum Monte Carlo package for the electronic structure of atoms, molecules and solids",
+    "first_author": "Kim",
+    "year": 2018,
+    "container": "Journal of Physics: Condensed Matter"
+  },
   "10.1098/rspa.1924.0082": {
     "registry": "crossref",
     "title": "On the determination of molecular fields. —II. From the equation of state of a gas",
     "first_author": "Jones",
     "year": 1924,
     "container": "Proceedings of the Royal Society of London. Series A, Containing Papers of a Mathematical and Physical Character"
+  },
+  "10.1098/rspa.1938.0173": {
+    "registry": "crossref",
+    "title": "The classical equation of state of gaseous helium, neon and argon",
+    "first_author": "Buckingham",
+    "year": 1938,
+    "container": "Proceedings of the Royal Society of London. Series A. Mathematical and Physical Sciences"
   },
   "10.1103/PhysRev.34.57": {
     "registry": "crossref",
@@ -663,6 +740,13 @@
     "first_author": "Perdew",
     "year": 1996,
     "container": "Physical Review Letters"
+  },
+  "10.1177/003754979706900601": {
+    "registry": "crossref",
+    "title": "An Effective Truncation Heuristic for Bias Reduction in Simulation Output",
+    "first_author": "White",
+    "year": 1997,
+    "container": "SIMULATION"
   },
   "10.1371/journal.pcbi.1005659": {
     "registry": "crossref",

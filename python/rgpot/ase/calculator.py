@@ -47,6 +47,7 @@ ASE's Lennard-Jones and EMT calculators.
 from __future__ import annotations
 
 import itertools
+import inspect
 import math
 import re
 from typing import Any, Iterable, Sequence, SupportsFloat, SupportsIndex
@@ -105,16 +106,19 @@ _FACTORY_DEFAULTS = {
     },
 }
 
-# Cutoffs, in Angstrom, of the bound kernels whose binding publishes none
-# through ``cutoff``, ``native_cutoff`` or ``config()["cutoff"]``. A cell
-# narrower than twice the value is tiled for a minimum-image kernel. A 0.0
-# entry is a statement that no wider cell is needed: the kernel sums every
-# image itself (D2Pot, D4Pot), is not periodic (D3Pot, MullerBrownPot), has no
-# cutoff (WaterHPot), is defined by a single minimum image (D2CpmdPot), or
-# hands the geometry to an engine that owns the neighbour search (IPIPot,
-# LammpsPot). A
-# class that is in neither this table nor one of the three published forms
-# has no known cutoff, and :func:`_kernel_cutoff` raises for it.
+# Cutoffs, in Angstrom, that the calculator uses for the open box and for
+# tiling. The table is read before a published ``cutoff``,
+# ``native_cutoff`` or ``config()["cutoff"]``, so a listed class keeps this
+# entry even when the binding publishes a cutoff. ``MEAMPot`` publishes
+# ``cutoff`` (the radial rc) and is listed at 0.0: the kernel sums every
+# image itself, and a short cell is not tiled. A cell narrower than twice
+# a positive value is tiled for a minimum-image kernel. A 0.0 entry means
+# no wider cell is needed: the kernel sums every image itself (D2Pot,
+# D4Pot, MEAMPot), is not periodic (D3Pot, MullerBrownPot), has no cutoff
+# (WaterHPot), is defined by a single minimum image (D2CpmdPot), or hands
+# the geometry to an engine that owns the neighbour search (IPIPot,
+# LammpsPot). A class in neither this table nor one of the three published
+# forms has no known cutoff, and ``_kernel_cutoff`` raises for it.
 _KERNEL_CUTOFF_ANGSTROM = {
     "SWPot": 1.8 * 2.0951,
     "StillingerWeberSi": 1.8 * 2.0951,
@@ -130,6 +134,7 @@ _KERNEL_CUTOFF_ANGSTROM = {
     # is the bound for every element, with either provider.
     "EMTPot": 6.855,
     "WaterHPot": 0.0,
+    "MEAMPot": 0.0,
     "D2Pot": 0.0,
     "D2CpmdPot": 0.0,
     "D3Pot": 0.0,
@@ -273,12 +278,14 @@ def _checked_cutoff(name: str, value: Any) -> float:
 def _kernel_cutoff(potential: Any) -> float:
     """Cutoff the open box and the supercell have to clear, in Angstrom.
 
-    The potential publishes it as ``native_cutoff()`` (nanometres), a
-    ``cutoff`` property (``EAMTablePot``, ``ExprPot``, ``SumPot``) or
-    ``config()["cutoff"]``. A kernel that has none of these is looked up in
-    ``_KERNEL_CUTOFF_ANGSTROM``. A kernel in no source raises ``ValueError``:
-    a cutoff of 0 would skip the tiling a minimum-image kernel needs and
-    return the wrong energy in a short cell, without a message.
+    A class listed in ``_KERNEL_CUTOFF_ANGSTROM`` uses that entry.
+    ``MEAMPot`` publishes ``cutoff`` and is still listed at 0.0, so a short
+    cell is not tiled. Otherwise the cutoff is ``native_cutoff()`` in
+    nanometres, a ``cutoff`` property (``EAMTablePot``, ``ExprPot``,
+    ``SumPot``) or ``config()["cutoff"]``. A kernel with none of these
+    raises ``ValueError``: a cutoff of 0 would skip the tiling a
+    minimum-image kernel needs and return the wrong energy in a short
+    cell, without a message.
     """
     name = type(potential).__name__
     if name in _KERNEL_CUTOFF_ANGSTROM:
@@ -313,7 +320,7 @@ def _caps(potential: Any) -> dict[str, Any]:
     if isinstance(result, dict):
         return dict(result)
     # IPIPot publishes the stress of its last socket exchange through a
-    # separate method. Other call-only bindings have no stress surface.
+    # separate method. A binding with neither caps() nor stress() has none.
     return {"stress": callable(getattr(potential, "stress", None))}
 
 
@@ -418,12 +425,17 @@ def _kernel_box(
     return _mixed_box(positions, cell, flags, cutoff)
 
 
+# A minimum-image tile above this many images is not allocated.
+_MAX_TILE_COPIES = 1048576
+
+
 def _replicas(box: np.ndarray, flags: np.ndarray, cutoff: float) -> tuple[int, int, int]:
     """Copies along each periodic axis so every width exceeds twice the cutoff.
 
     A minimum-image kernel sees every neighbour within the cutoff exactly
     once when the perpendicular width of the cell along each axis is more
-    than twice the cutoff.
+    than twice the cutoff. A tile larger than ``_MAX_TILE_COPIES`` raises
+    ``ValueError`` instead of allocating it.
     """
     if cutoff <= 0.0 or not bool(flags.any()):
         return (1, 1, 1)
@@ -437,7 +449,15 @@ def _replicas(box: np.ndarray, flags: np.ndarray, cutoff: float) -> tuple[int, i
         j, k = (i + 1) % 3, (i + 2) % 3
         width = volume / float(np.linalg.norm(np.cross(box[j], box[k])))
         if width <= 2.0 * cutoff:
-            reps[i] = int(np.floor(2.0 * cutoff / width)) + 1
+            span = 2.0 * cutoff / width
+            if not np.isfinite(span):
+                raise ValueError(
+                    "periodic cell is too small to tile for this cutoff"
+                )
+            reps[i] = int(np.floor(span)) + 1
+    copies = reps[0] * reps[1] * reps[2]
+    if copies > _MAX_TILE_COPIES:
+        raise ValueError("periodic cell is too small to tile for this cutoff")
     return (reps[0], reps[1], reps[2])
 
 
@@ -561,9 +581,18 @@ class _Geometry:
         return out
 
 
-def _call(potential: Any, positions: np.ndarray, numbers: np.ndarray, box: np.ndarray) -> dict[str, Any]:
+def _call(
+    potential: Any,
+    positions: np.ndarray,
+    numbers: np.ndarray,
+    box: np.ndarray,
+    *,
+    compute_stress: bool = False,
+) -> dict[str, Any]:
     evaluate = getattr(potential, "evaluate", None)
     if evaluate is not None:
+        if compute_stress and _supports_compute_stress(evaluate):
+            return evaluate(positions, numbers, box, compute_stress=True)
         return evaluate(positions, numbers, box)
     energy, forces, _variance = potential(positions, numbers, box)
     stress = getattr(potential, "stress", None)
@@ -572,6 +601,28 @@ def _call(potential: Any, positions: np.ndarray, numbers: np.ndarray, box: np.nd
         "forces": forces,
         "stress": stress() if callable(stress) else None,
     }
+
+
+def _supports_compute_stress(callable_obj: Any) -> bool:
+    nb_sig = getattr(callable_obj, "__nb_signature__", None)
+    if nb_sig is not None:
+        return any(
+            isinstance(entry, tuple)
+            and entry
+            and re.search(r"\bcompute_stress\b", entry[0]) is not None
+            for entry in nb_sig
+        )
+    try:
+        signature = inspect.signature(callable_obj)
+    except (TypeError, ValueError):
+        return False
+    parameter = signature.parameters.get("compute_stress")
+    if parameter is None:
+        return False
+    return parameter.kind in (
+        inspect.Parameter.POSITIONAL_OR_KEYWORD,
+        inspect.Parameter.KEYWORD_ONLY,
+    )
 
 
 class RgpotCalculator(Calculator):
@@ -734,7 +785,9 @@ class RgpotCalculator(Calculator):
         as in ASE's Lennard-Jones calculator. ``stress`` and ``stresses``
         are added only when the cell rank is 3. ``get_property`` still
         passes only the name it was asked for, so an energy request does
-        not add per-atom or numerical stress work.
+        not add per-atom or numerical stress work. A request for
+        ``stresses`` asks for the virial the same way a request for
+        ``stress`` does.
 
         Results are replaced on every call. An empty ``system_changes``
         list must not keep a key this call did not produce.
@@ -763,6 +816,9 @@ class RgpotCalculator(Calculator):
             self.atoms.cell.array,
             self.atoms.pbc,
             per_atom=per_atom,
+            compute_stress=(
+                bool({"stress", "stresses"} & wanted) and self._analytic_stress
+            ),
         )
         if int(self.atoms.cell.rank) != 3:
             # ASE reports stress only for a three-vector cell. A padded
@@ -791,20 +847,43 @@ class RgpotCalculator(Calculator):
         pbc: Any,
         *,
         per_atom: bool = False,
+        compute_stress: bool = False,
     ) -> dict[str, Any]:
         """Pure evaluation. Does not read or write ``self`` state (F5).
 
         Returns energy (eV), free_energy (equal to energy), forces
         (eV/Angstrom, shape (N, 3)), and stress in ASE Voigt order when
         the potential reports it. ``per_atom=True`` on a potential with
-        ``evaluate_per_atom`` adds ``energies`` (N,) and ``stresses``
-        (N, 6).
+        ``evaluate_per_atom`` adds ``energies`` (N,) and, when the call
+        asks for the virial, ``stresses`` (N, 6). A call that can skip
+        the virial does not return a zero ``stresses`` array.
         """
         geom = self._geometry(positions, numbers, cell, pbc)
         if per_atom and self._per_atom:
-            raw = self._potential.evaluate_per_atom(geom.positions, geom.numbers, geom.box)
-        else:
-            raw = _call(self._potential, geom.positions, geom.numbers, geom.box)
+            evaluate_per_atom = self._potential.evaluate_per_atom
+            asked = compute_stress and _supports_compute_stress(evaluate_per_atom)
+            if asked:
+                raw = self._potential.evaluate_per_atom(
+                    geom.positions,
+                    geom.numbers,
+                    geom.box,
+                    compute_stress=True,
+                )
+            else:
+                raw = self._potential.evaluate_per_atom(
+                    geom.positions, geom.numbers, geom.box
+                )
+            out = geom.finish(raw)
+            if not asked and _supports_compute_stress(evaluate_per_atom):
+                out.pop("stresses", None)
+            return out
+        raw = _call(
+            self._potential,
+            geom.positions,
+            geom.numbers,
+            geom.box,
+            compute_stress=compute_stress,
+        )
         return geom.finish(raw)
 
     def _geometry(self, positions: Any, numbers: Any, cell: Any, pbc: Any) -> _Geometry:
@@ -921,7 +1000,13 @@ class RgpotCalculator(Calculator):
             elif "stress" in wanted and self._analytic_stress:
                 # BatchEvaluator returns energy and forces. Stress comes
                 # from the same kernel on the copied geometry.
-                stress_eval = _call(self._potential, geom.positions, geom.numbers, geom.box)
+                stress_eval = _call(
+                    self._potential,
+                    geom.positions,
+                    geom.numbers,
+                    geom.box,
+                    compute_stress=True,
+                )
                 stressed = geom.finish(stress_eval)
                 if "stress" in stressed:
                     row["stress"] = stressed["stress"]

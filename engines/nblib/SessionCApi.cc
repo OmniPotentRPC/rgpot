@@ -209,6 +209,17 @@ int get_masses(void *context, double *masses, size_t n_atoms, char *buffer,
   });
 }
 
+int get_source_indices(void *context, int *indices, size_t n_atoms,
+                       char *buffer, size_t length) {
+  return guarded(buffer, length, [&] {
+    const auto &values = static_cast<Session *>(context)->sourceIndices();
+    if (indices == nullptr || values.size() != n_atoms) {
+      throw std::invalid_argument("MD source index output has wrong length");
+    }
+    std::copy(values.begin(), values.end(), indices);
+  });
+}
+
 int initialize(void *context, char *buffer, size_t length) {
   return guarded(buffer, length,
                  [&] { static_cast<Session *>(context)->initialize(); });
@@ -239,6 +250,28 @@ int threadCount(const char *options) {
 #endif
 
 void destroy(void *context) { delete static_cast<Session *>(context); }
+
+#ifdef RGPOT_NBLIB_HAS_TPR
+// kJ/mol of the last evaluation, for the dispersion comparison:
+// LJ (SR), Coulomb (SR), Coul. recip., Disper. corr., Potential.
+extern "C" int rgpot_nblib_tpr_terms(void *context, double *out, size_t count) {
+  if (context == nullptr || out == nullptr || count < 5) {
+    return 1;
+  }
+  auto *session = dynamic_cast<rgpot::nblibpot::TprSession *>(
+      static_cast<rgpot::nblibpot::SessionBase *>(context));
+  if (session == nullptr) {
+    return 1;
+  }
+  const auto terms = session->terms();
+  out[0] = terms.ljSr;
+  out[1] = terms.coulombSr;
+  out[2] = terms.coulombReciprocal;
+  out[3] = terms.dispersionCorrection;
+  out[4] = terms.potential;
+  return 0;
+}
+#endif
 
 } // namespace
 
@@ -287,6 +320,7 @@ extern "C" int rgpot_md_session_engine_create(
     ops->get_periodic_box = get_periodic_box;
     ops->initialize = initialize;
     ops->run_langevin = run_langevin;
+    ops->get_source_indices = get_source_indices;
     *context = session.release();
   });
 }

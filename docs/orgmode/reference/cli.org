@@ -29,10 +29,13 @@ potserv <port> <PotentialType>
 
 - Inputs :: =port=, the TCP port to listen on, and =PotentialType=, the backend
   name.
-  =LJ=, =LJCluster=, =Morse=, =SWSi=, =ZBL=, =Eckart=, =MullerBrown=,
-  =ModifiedMullerBrown=, =LEPS-HH2=, =LEPS-HCl2=, =LEPS-FH2=, =DoubleWell=,
+  =LJ=, =LJCluster=, =Morse=, =SWSi=, =ZBL=, =Buckingham=, =Eckart=,
+  =MullerBrown=, =ModifiedMullerBrown=, =LEPS-HH2=, =LEPS-HCl2=,
+  =LEPS-FH2=, =DoubleWell=,
   =CoupledProtonWell=, =Composite=, =D2=, =D2Cpmd=,
   =NWChem[:basis[:theory[:xc]]]= and =CPMD= are always offered.
+  =QMCPACK= is offered on every host except Windows; it starts without a
+  configuration and takes the =qmcpack= arm through =configure=.
   The rest depend on the build: =CuH2= and =EAMAl= (the Fortran potentials),
   =CBE=, =IPI:unix:<path>=, =IPI:tcp:<host>:<port>=, =XTB=, =GFNFF=, =GFN0xTB=,
   =GFN1xTB=, =TBLite=, =TBLiteGFN2=, =TBLiteGFN1=, =TBLiteIPEA1=, =D3=, =D4=,

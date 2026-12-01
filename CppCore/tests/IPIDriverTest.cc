@@ -810,6 +810,36 @@ TEST_CASE("IPIDriver takes a central-difference virial when asked",
     }
     CHECK_THAT(res.extra, ContainsSubstring("finite_difference"));
   }
+  SECTION("a potential that refuses stress stays force-only") {
+    auto server = FakeServer::unix_at(temp_socket("refuse"));
+    int stress_requests = 0;
+    rgpot::IPIEvaluator refuses = [&](const rgpot::ForceInput &in,
+                                      rgpot::ForceOut *out) {
+      if (in.compute_stress) {
+        ++stress_requests;
+        throw std::invalid_argument("this potential does not compute stress");
+      }
+      out->energy = c * wire::cellVolume(in.box);
+    };
+    auto cfg = config_for(server.address(), {29});
+    cfg.request_stress = false;
+    cfg.stress_step = 1e-5;
+    rgpot::IPIDriver driver(cfg, refuses);
+    DriverThread thread(driver);
+    server.accept();
+    server.posdata(h, {0.1, 0.2, 0.3}, 1);
+    const auto res = server.getforce();
+    server.header("EXIT");
+    REQUIRE(thread.join().empty());
+    CHECK(stress_requests == 0);
+    for (int i = 0; i < 3; ++i) {
+      for (int j = 0; j < 3; ++j) {
+        const double want = i == j ? -c * volume * units::EV_TO_HARTREE : 0.0;
+        CHECK_THAT(res.virial[3 * i + j], WithinAbs(want, 1e-10));
+      }
+    }
+    CHECK_THAT(res.extra, ContainsSubstring("finite_difference"));
+  }
   SECTION("no stress and no step") {
     auto server = FakeServer::unix_at(temp_socket("none"));
     auto cfg = config_for(server.address(), {29});
@@ -853,6 +883,7 @@ Direct direct(const Pot &pot, const std::vector<double> &pos,
   Direct d;
   d.forces.assign(pos.size(), 0.0);
   rgpot::ForceInput in{z.size(), pos.data(), z.data(), rows};
+  in.compute_stress = true;
   rgpot::ForceOut out{d.forces.data(), 0.0, 0.0, {}, 0};
   pot.forceImpl(in, &out);
   REQUIRE(out.has_stress == 1);
@@ -908,6 +939,7 @@ void round_trip(const Pot &pot, const std::string &address, double a, int reps,
   auto server = std::make_unique<rgpot::IPIPot>(
       rgpot::IPIConfig{.address = address, .timeout_s = 30.0});
   auto cfg = config_for(server->endpoint(), species);
+  cfg.request_stress = pot.caps().stress;
   rgpot::IPIDriver driver(
       cfg, [&pot](const rgpot::ForceInput &in, rgpot::ForceOut *out) {
         pot.forceImpl(in, out);

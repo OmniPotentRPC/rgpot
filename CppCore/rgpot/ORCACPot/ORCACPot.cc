@@ -2,6 +2,7 @@
 // Copyright 2023--present rgpot developers
 
 #include "rgpot/ORCACPot/ORCACPot.hpp"
+#include "rgpot/stress.hpp"
 
 #include "rgpot/ORCACPot/orcac_c_abi.h"
 #include "rgpot/ParamHash.hpp"
@@ -232,6 +233,7 @@ void ORCACPot::forceImpl(const ForceInput &in, ForceOut *out) const {
   for (std::size_t i = 0; i < g.size(); ++i) {
     out->F[i] = -g[i] * HARTREE_BOHR_TO_EV_ANGSTROM;
   }
+  clearStress(out);
 }
 
 } // namespace rgpot

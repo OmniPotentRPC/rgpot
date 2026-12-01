@@ -295,6 +295,8 @@ jobs:
         with:
           fetch-depth: 0
           submodules: recursive
+      - name: Build the linkcell and minimage runtimes
+        uses: ./.github/actions/linkcell
       - name: Ensure potctl
         uses: ./.github/actions/ensure-potctl
         with:
@@ -321,6 +323,9 @@ jobs:
         env:
           # ubuntu: -Dwith_mpi=enabled via POTCTL_WITH_MPI. Other OS values stay off.
           POTCTL_WITH_MPI: ${{ matrix.os == 'ubuntu-latest' && 'enabled' || 'disabled' }}
+          # macOS without the cache builds rgpot-core too, so rgpot_so_exports
+          # checks the Mach-O export set: 133 rgpot_* without rpc, 141 with.
+          POTCTL_MESON_ARGS: ${{ matrix.os == 'macos-latest' && matrix.cache == 'false' && '-Dwith_rust_core=true' || '' }}
         run: |
           set -euo pipefail
           if [ "${POTCTL_WITH_MPI}" = "enabled" ]; then
@@ -357,6 +362,8 @@ jobs:
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Build the linkcell and minimage runtimes
+        uses: ./.github/actions/linkcell
       # No activate-environment here: the default env carries
       # vs2022_win-64 and vswhere, whose activation rewrites PATH instead of
       # appending, and setup-pixi refuses that ("Unable to handle environment
@@ -402,7 +409,7 @@ jobs:
           pixi run -e devbld meson compile -C bbdir
           pixi run -e devbld meson test -C bbdir --print-errorlogs
 
-  # --- Stage 2a': MinGW-w64 (GNU toolchain) Windows builds ---
+  # --- Stage 2a': mingw-w64 (GNU toolchain) Windows builds ---
   # Cross build from Ubuntu with the tests under wine, then a native MSYS2
   # MINGW64 build. Both use mingw-w64's C runtime, whose fma is not fused,
   # and GNU ld for librgpot.dll.
@@ -423,6 +430,10 @@ jobs:
           pipx install 'meson>=1.5.2,<2'
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
           rustup target add x86_64-pc-windows-gnu
+      - name: Build the linkcell and minimage runtimes
+        uses: ./.github/actions/linkcell
+        with:
+          target: x86_64-pc-windows-gnu
       - name: Build and test (tests under wine)
         run: |
           ci/gha/mingw_wine_build.sh build-mingw \
@@ -432,7 +443,6 @@ jobs:
             -Dwith_eigen=true \
             -Dwith_rpc=false \
             -Dwith_fortran_pots=enabled \
-            -Dwith_fast_nlist=enabled \
             -Dwith_cache=false \
             -Dpure_lib=false
 
@@ -451,14 +461,22 @@ jobs:
         shell: pwsh
         run: git config --global core.autocrlf false
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Build the linkcell and minimage runtimes
+        uses: ./.github/actions/linkcell
       - uses: msys2/setup-msys2@ec48f7c5447b3140e2b088413ae3a55687bccb6e # v2.33.0
         with:
           msystem: MINGW64
           update: true
           install: git
+          # gcc lists libgomp as optional. -fopenmp still asks ld for
+          # -lgomp. The openmp package is LLVM's runtime and does not
+          # provide that library.
+          # gcc also lists libquadmath as optional. gcc-libs depends on
+          # that runtime, and gcc-fortran is already requested here.
+          # The static archive itself ships in the gcc package.
           pacboy: >-
-            gcc:p gcc-fortran:p meson:p ninja:p cmake:p pkgconf:p
-            catch:p eigen3:p rust:p python:p
+            gcc:p gcc-fortran:p gcc-libs:p libgomp:p meson:p ninja:p
+            cmake:p pkgconf:p catch:p eigen3:p rust:p python:p
       - name: Build and test
         run: |
           set -euo pipefail
@@ -481,7 +499,11 @@ jobs:
   #
   # Scope: the Fortran pot kernels are in-tree (CppCore/rgpot/fortran, vesin
   # vendored under third_party), so this job builds them from the archived tree
-  # with no wrap involved. The other wraps stay unexercised by construction:
+  # with no wrap involved. The linkcell and minimage headers are in-tree too
+  # (third_party/linkcell, third_party/minimage); the libraries the tests
+  # load are built before the archive is exported and are not part of the
+  # offline build. The other
+  # wraps stay unexercised by construction:
   # eigen (with_eigen), xxhash (with_cache), potentials-schema (with_rpc),
   # fmt (pure_lib).
   nodownload_rehearsal:
@@ -492,6 +514,8 @@ jobs:
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Build the linkcell and minimage runtimes
+        uses: ./.github/actions/linkcell
       - uses: prefix-dev/setup-pixi@ad1da6449d9e506fd127fd67ab2d054a769f6a94 # v0.11.2
         with:
           pixi-version: v0.70.2
@@ -518,21 +542,20 @@ jobs:
             -Dwith_eigen=false \
             -Dwith_rpc=false \
             -Dwith_cache=false \
-            -Dwith_fast_nlist=disabled \
             -Dpure_lib=true
           meson compile -C bb
           meson test -C bb --print-errorlogs
 
-  # --- Stage 2a''': classical pair scan, no cargo ---
-  # manylinux wheels, conda and the eOn subproject configure without cargo.
-  # This leg forces that fallback on a runner that does have cargo, so the
-  # C++ scan is what the tests exercise. with_rust_core is on here, so the
-  # plain rgpot-core archive (no pair list to share a runtime with) is built
-  # and linked, and the rust core tests run. Pixi's rust is newer than the
+  # --- Stage 2a''': rgpot-core at the workspace rust-version ---
+  # with_rust_core is on here, so the rgpot-core archive is built and
+  # linked, and the rust core tests run. Pixi's rust is newer than the
   # workspace rust-version, so this leg puts rustup's toolchain for that
-  # version first on PATH: rgpot-core alone must build on it.
-  build_fast_nlist_off:
-    name: meson / ubuntu [fast nlist off]
+  # version first on PATH: rgpot-core must build on it. The neighbour
+  # search and the minimum-image wrap are the same in every leg: the
+  # linkcell and minimage libraries built in the set-up step and loaded at
+  # run time.
+  build_rust_core_msrv:
+    name: meson / ubuntu [rust core at MSRV]
     needs: [prepare]
     if: github.event_name != 'schedule'
     runs-on: ubuntu-latest
@@ -541,13 +564,15 @@ jobs:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           fetch-depth: 0
+      - name: Build the linkcell and minimage runtimes
+        uses: ./.github/actions/linkcell
       - uses: prefix-dev/setup-pixi@a0af7a228712d6121d37aba47adf55c1332c9c2e # v0.9.4
         with:
           pixi-version: v0.70.2
           cache: true
           environments: devbld
           activate-environment: true
-      - name: Build and test without the fast pair list
+      - name: Build and test rgpot-core at the workspace rust-version
         shell: pixi run bash -e {0}
         run: |
           msrv=$(sed -n 's/^rust-version = "\(.*\)"$/\1/p' Cargo.toml)
@@ -567,12 +592,12 @@ jobs:
             -Dwith_rpc=false \
             -Dwith_cache=false \
             -Dwith_long_range=true \
-            -Dwith_fast_nlist=disabled \
             -Dpure_lib=true
           meson compile -C bbdir
           meson test -C bbdir --print-errorlogs
 
   # Address+UBSan must still compile the soversion static asserts.
+  # These tests run no neighbour search, so the leg builds no linkcell.
   cxx_layout_ubsan:
     name: meson / ubuntu [ASan+UBSan layout]
     needs: [prepare]
@@ -612,6 +637,8 @@ jobs:
       CXX: /usr/bin/clang++-18
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      - name: Build the linkcell and minimage runtimes
+        uses: ./.github/actions/linkcell
       - uses: prefix-dev/setup-pixi@a0af7a228712d6121d37aba47adf55c1332c9c2e # v0.9.4
         with:
           pixi-version: v0.70.2
@@ -644,8 +671,7 @@ jobs:
             -Dwith_examples=false \
             -Dwith_fortran_pots=disabled \
             -Dwith_rpc=false \
-            -Dwith_cache=false \
-            -Dwith_fast_nlist=disabled
+            -Dwith_cache=false
           meson compile -C bbdir-lsan
           # MorsePotTest, then every ThreadTeamTest shard. The shards share
           # suite threadteam. The wildcard is applied after the suite, so a
@@ -666,6 +692,8 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Build the linkcell and minimage runtimes
+        uses: ./.github/actions/linkcell
       - uses: prefix-dev/setup-pixi@ad1da6449d9e506fd127fd67ab2d054a769f6a94 # v0.11.2
         with:
           pixi-version: v0.70.2
@@ -711,8 +739,7 @@ jobs:
   # fewer threads than it asks for, and results must keep the bits of their
   # slice count. One build, two test runs. Linux only: the macOS legs build
   # without OpenMP, and MSVC's OpenMP 2.0 runtime has no thread limit.
-  # with_rust_core is on next to the fast pair list, so rgpot-bundle, the one
-  # archive that carries both, is what links.
+  # with_rust_core is on, so the rgpot-core archive links too.
   thread_limit:
     name: meson / ubuntu [OMP_THREAD_LIMIT 1, 2]
     needs: [prepare]
@@ -723,6 +750,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
+      - name: Build the linkcell and minimage runtimes
+        uses: ./.github/actions/linkcell
       - uses: prefix-dev/setup-pixi@ad1da6449d9e506fd127fd67ab2d054a769f6a94 # v0.11.2
         with:
           pixi-version: v0.70.2
@@ -768,6 +797,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
+      - name: Build the linkcell and minimage runtimes
+        uses: ./.github/actions/linkcell
       - uses: prefix-dev/setup-pixi@ad1da6449d9e506fd127fd67ab2d054a769f6a94 # v0.11.2
         with:
           pixi-version: v0.70.2
@@ -877,6 +908,8 @@ jobs:
         with:
           fetch-depth: 0
           submodules: recursive
+      - name: Build the linkcell and minimage runtimes
+        uses: ./.github/actions/linkcell
       - name: Ensure potctl
         uses: ./.github/actions/ensure-potctl
         with:
@@ -915,6 +948,8 @@ jobs:
         with:
           fetch-depth: 0
           submodules: recursive
+      - name: Build the linkcell and minimage runtimes
+        uses: ./.github/actions/linkcell
       - name: Ensure potctl
         uses: ./.github/actions/ensure-potctl
         with:
@@ -959,6 +994,8 @@ jobs:
         with:
           fetch-depth: 0
           submodules: recursive
+      - name: Build the linkcell and minimage runtimes
+        uses: ./.github/actions/linkcell
       - name: Ensure potctl
         uses: ./.github/actions/ensure-potctl
         with:
@@ -1001,6 +1038,8 @@ jobs:
         with:
           fetch-depth: 0
           submodules: recursive
+      - name: Build the linkcell and minimage runtimes
+        uses: ./.github/actions/linkcell
       - name: Ensure potctl
         uses: ./.github/actions/ensure-potctl
         with:
@@ -1117,6 +1156,8 @@ jobs:
         with:
           fetch-depth: 0
           submodules: recursive
+      - name: Build the linkcell and minimage runtimes
+        uses: ./.github/actions/linkcell
       - name: Ensure potctl
         uses: ./.github/actions/ensure-potctl
         with:
@@ -1162,6 +1203,8 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      - name: Build the linkcell and minimage runtimes
+        uses: ./.github/actions/linkcell
       - uses: prefix-dev/setup-pixi@a0af7a228712d6121d37aba47adf55c1332c9c2e # v0.9.4
         with:
           pixi-version: v0.70.2
@@ -1224,7 +1267,7 @@ jobs:
       - build_windows_meson
       - build_mingw_wine
       - nodownload_rehearsal
-      - build_fast_nlist_off
+      - build_rust_core_msrv
       - cxx_layout_ubsan
       - lsan_libomp_18
       - release_gcc13_cache
@@ -1267,7 +1310,7 @@ jobs:
             "build_windows_meson:${{ needs.build_windows_meson.result }}" \
             "build_mingw_wine:${{ needs.build_mingw_wine.result }}" \
             "nodownload_rehearsal:${{ needs.nodownload_rehearsal.result }}" \
-            "build_fast_nlist_off:${{ needs.build_fast_nlist_off.result }}" \
+            "build_rust_core_msrv:${{ needs.build_rust_core_msrv.result }}" \
             "cxx_layout_ubsan:${{ needs.cxx_layout_ubsan.result }}" \
             "lsan_libomp_18:${{ needs.lsan_libomp_18.result }}" \
             "release_gcc13_cache:${{ needs.release_gcc13_cache.result }}" \

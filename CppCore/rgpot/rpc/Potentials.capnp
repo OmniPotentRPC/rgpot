@@ -13,7 +13,7 @@
 using Common = import "common.capnp";
 
 # Additive protocol revision implemented by this schema.
-const protocolMinor :UInt16 = 2;
+const protocolMinor :UInt16 = 5;
 
 # @struct ForceInput
 # @brief Input configuration for a potential energy evaluation.
@@ -78,6 +78,10 @@ struct PotentialResult {
   perAtomEnergies @30 :List(Float64);
   perAtomUncertainties @31 :List(Float64);
   forceEvalCount @32 :UInt64 = 1;
+  # --- Protocol minor 5: stochastic energies (append-only) ---
+  energyUncertainty @33 :Float64 = 0; # One standard error of energy, in the unit of energy; 0 for a deterministic backend.
+  energySamples @34 :UInt64 = 0; # Effective independent samples behind energyUncertainty; 0 when the energy is not sampled.
+  forcesValid @35 :Bool = true; # False when the backend returns no forces; forces is then empty.
 }
 
 # @struct Capabilities
@@ -109,6 +113,7 @@ struct Capabilities {
   bridgeFeatures @17 :UInt64; # eindir bridge feature bitset.
   buildVersion   @18 :Text; # Version of the build that produced this message; empty when unknown.
   buildRevision  @19 :Text; # Source revision of that build (e.g. a git commit); empty when unknown.
+  energyStochastic @20 :Bool = false; # Protocol minor 5: energy is a statistical estimate and every result carries energyUncertainty.
 
   enum Operation {
     energy         @0;
@@ -122,6 +127,7 @@ struct Capabilities {
     optimize       @8;
     frequencies    @9;
     hessianVector  @10;
+    neighbors      @11;
   }
 }
 
@@ -2699,6 +2705,60 @@ struct ORCAParams {
   timeoutS     @11 :Float64 = 3600.0; # Seconds for one orca run; 0 waits without a limit.
 }
 
+# @struct QmcpackParams
+# @brief QMCPACK backend arm (the qmcpackc engine shim, energy only).
+#
+# The engine builds the system of one geometry from the file
+# systemTemplatePath names and then runs sampling sections written from the
+# file sectionTemplatePath names, reading the scalar.dat each section
+# writes. The reply carries PotentialResult.energy, energyUncertainty and
+# energySamples with forcesValid = false: no forces are returned.
+#
+# A request for the geometry a session already holds does not start over:
+# it runs further sections and pools their blocks with the earlier ones, so
+# the reply is cumulative. With targetEnergyUncertainty set, one request
+# runs sections until the pooled standard error is at or below it or the
+# pooled blocks reach maxBlocks; with it unset each request adds one section.
+#
+# command is the argument vector of the process arm, not a shell line. In
+# each argument @RGPOT_INPUT@ is replaced by the deck file name and
+# @RGPOT_WORKDIR@ by the run directory, which is also the working directory
+# of the process. An empty command selects the arm that runs QMCPACK inside
+# the engine, in a build that has it.
+#
+# The system template holds project, particle sets, wavefunction and
+# Hamiltonian and no qmc section. It must contain @RGPOT_POSITIONS@ (one row
+# of three coordinates per atom, in bohr, in the order of ForceInput.pos).
+# Optional tokens: @RGPOT_IONIDS@ (element symbols in that order),
+# @RGPOT_NATOMS@, @RGPOT_LATTICE@ (three rows, bohr), @RGPOT_ORBITAL_KEY@
+# and @RGPOT_ORBITAL_FILE@.
+#
+# The section template holds one qmc element. Optional tokens:
+# @RGPOT_METHOD@, @RGPOT_WALKERS@, @RGPOT_TIMESTEP@, @RGPOT_BLOCKS@,
+# @RGPOT_STEPS@, @RGPOT_TARGET_UNCERTAINTY@ and @RGPOT_SECTION@ (the index
+# of the section for this geometry, from 0).
+#
+# The orbitals of a geometry are the caller's: ForceInput.orbitalKey selects
+# a prepared orbital file through orbitalFileTemplate, in which
+# @RGPOT_ORBITAL_KEY@ is replaced by the key. The engine never generates
+# orbitals.
+struct QmcpackParams {
+  command          @0 :List(Text);     # Argument vector with @RGPOT_INPUT@ and @RGPOT_WORKDIR@; empty runs QMCPACK inside the engine.
+  systemTemplatePath @1 :Text;         # File holding the system part of the deck. Required.
+  method           @2 :Text = "dmc";   # vmc or dmc; fills @RGPOT_METHOD@.
+  walkers          @3 :UInt32 = 0;     # Fills @RGPOT_WALKERS@; 0 leaves the count to the section template.
+  timeStep         @4 :Float64 = 0;    # Fills @RGPOT_TIMESTEP@, in QMCPACK's unit (1/hartree); 0 leaves it to the section template.
+  targetEnergyUncertainty @5 :Float64 = 0; # Pooled standard error to reach, in energyUnit; fills @RGPOT_TARGET_UNCERTAINTY@. 0 sets no target.
+  maxBlocks        @6 :UInt32 = 0;     # Most pooled blocks one geometry may accumulate; required with a target. 0 sets no limit.
+  equilibrationBlocks @7 :UInt32 = 0;  # Leading blocks discarded from a section that starts new walkers; 0 chooses the count from the series.
+  energyUnit       @8 :Text = "hartree"; # Unit of LocalEnergy in the scalar.dat; QMCPACK reports hartree.
+  workDir          @9 :Text = "";      # Parent of the run directory; empty uses the temporary directory.
+  orbitalFileTemplate @10 :Text = "";  # Path with @RGPOT_ORBITAL_KEY@; fills @RGPOT_ORBITAL_FILE@ from ForceInput.orbitalKey.
+  sectionTemplatePath @11 :Text;       # File holding one qmc element, the sampling section. Required.
+  blocksPerSection @12 :UInt32 = 0;    # Fills @RGPOT_BLOCKS@; 0 leaves the count to the section template.
+  stepsPerBlock    @13 :UInt32 = 0;    # Fills @RGPOT_STEPS@; 0 leaves the count to the section template.
+}
+
 struct MOPACParams {
   charge @0 :Int32 = 0;
   spin @1 :Int32 = 0; # Spin excitations, not multiplicity.
@@ -2781,6 +2841,7 @@ struct PotentialConfig {
     external  @29 :ExternalPotParams;
     plugin    @30 :PluginPotentialParams;
     orca      @31 :ORCAParams;      # orcac engine shim (ORCA through a child process)
+    qmcpack   @32 :QmcpackParams;   # qmcpackc engine shim (QMCPACK through a child process, energy with an error bar)
   }
   # Normalized overlay applied BEFORE the native arm; native settings win.
   common @3 :CommonMethodSpec;
@@ -2855,6 +2916,58 @@ interface Potential {
   calculateHvp @14 (fip :ForceInput, direction :List(Float64)) -> (product :List(Float64));
 }
 
+# Values of NeighborRequest.format, which stays a UInt8 on the wire.
+# They are the values of rgpot_nlist_request.shape.
+# pairs: one row per pair. cluster4: four consecutive central atoms and
+# one partner per row, with NeighborList.mask naming the lanes; a cluster
+# list is a full shell.
+const neighborFormatPairs :UInt8 = 0;
+const neighborFormatCluster4 :UInt8 = 1;
+
+# Values of NeighborRequest.cut, which stays a UInt8 on the wire.
+# They are the values of rgpot_nlist_request.cut.
+# strict: distance < cutoff, and skin is 0.
+# loose: distance < cutoff + skin, or distance <= cutoff when skin is 0.
+const neighborCutStrict :UInt8 = 0;
+const neighborCutLoose :UInt8 = 1;
+
+# NeighborRequest.mode is reserved. 0 is not a neighbour mode and is
+# refused. No server gives the other values a meaning: a request is
+# served the same way for every nonzero value. New requests send the
+# default, 1.
+const neighborModeInvalid :UInt8 = 0;
+const neighborModeDefault :UInt8 = 1;
+
+# Which side of each pair a list holds.
+# half: one row per pair, (i, j, S) or (j, i, -S). full: both.
+enum NeighborShell {
+  half @0;
+  full @1;
+}
+
+# @struct NeighborRequest
+# @brief The neighbour list a consumer declares.
+# @field cutoff Pair cutoff, in the length unit of the positions.
+# @field skin Buffer added to the cutoff under a loose cut.
+# @field format One of the neighborFormat constants.
+# @field cut One of the neighborCut constants.
+# @field periodic Empty for a fully periodic cell, or one flag per lattice axis.
+# @field shifts Whether a stored reply carries the integer cell shifts.
+# @field vectors Whether a stored reply carries the pair vectors.
+# @field distances Whether a stored reply carries the pair distances.
+# @field mode Reserved; see the neighborMode constants.
+# @field cursor First row of the chunk a stored reply returns.
+# @field limit Most rows in that chunk; 0 leaves the choice to the server.
+# @field systems The systems, which do not interact with each other.
+# @field shell Half or full list. A cluster format is a full shell.
+# @field binEdge Edge of the search bins; 0 or less leaves it to the builder.
+# @field origin Empty for a cell at the origin, or the three coordinates of
+#   the corner the lattice vectors start from.
+# @field excludeSelfImages Drop the rows that pair an atom with a periodic
+#   image of itself. A pair of an atom with itself at shift zero is never
+#   returned.
+# A per-atom mask is not part of the declaration. It travels with the
+# positions, as a typed buffer.
 struct NeighborRequest {
   cutoff @0 :Float64;
   skin @1 :Float64 = 0;
@@ -2868,8 +2981,15 @@ struct NeighborRequest {
   cursor @9 :UInt64 = 0;
   limit @10 :UInt32 = 0;
   systems @11 :List(NeighborSystem);
+  shell @12 :NeighborShell = half;
+  binEdge @13 :Float64 = 0;
+  origin @14 :List(Float64);
+  excludeSelfImages @15 :Bool = false;
 }
 
+# @struct NeighborSystem
+# @field count Number of atoms of this system in the concatenated positions.
+# @field box Nine lattice entries, vectors as rows: ax ay az bx by bz cx cy cz.
 struct NeighborSystem {
   count @0 :UInt32;
   box @1 :List(Float64);
