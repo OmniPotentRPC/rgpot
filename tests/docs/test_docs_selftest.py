@@ -168,12 +168,15 @@ class PlantedReferenceMistakes(unittest.TestCase):
         )
 
     def test_local_schema_field_that_no_page_names(self):
-        members = [m for m, _ in doccheck.local_schema_fields(ROOT)]
+        members = doccheck.local_schema_fields(ROOT)
         self.assertIn("UmaParams.cacheDir", members)
         named = "\n".join(f"| ={m}= | x |" for m in members if m != "UmaParams.cacheDir")
         errors = doccheck.local_schema_errors(ROOT, [_page(f"* Page\n\n{named}\n")])
         self.assertEqual(len(errors), 1, errors)
-        self.assertIn("adds UmaParams.cacheDir, which no reference page names", errors[0])
+        self.assertIn(
+            f"{doccheck.SCHEMA_LEDGER}: rgpot added UmaParams.cacheDir, which no reference page names",
+            errors[0],
+        )
 
 
 class PlantedFactMistakes(unittest.TestCase):
@@ -191,6 +194,15 @@ class PlantedFactMistakes(unittest.TestCase):
 
     def test_missing_path(self):
         self.assertIn("path CppCore/rgpot/NoSuch.hpp does not exist", self._facts("See =CppCore/rgpot/NoSuch.hpp=.\n"))
+
+    def test_unknown_c_struct_field(self):
+        self.assertIn(
+            "rgpot_force_input_t has no field compute_stress",
+            self._facts("Set =rgpot_force_input_t.compute_stress=.\n"),
+        )
+
+    def test_known_c_struct_field_passes(self):
+        self.assertEqual(self._facts("Read =rgpot_stress_out_t.has_stress=.\n"), "")
 
     def test_unknown_pixi_task(self):
         self.assertIn("pixi task no-such-task does not exist", self._facts("Run =pixi r no-such-task=.\n"))
@@ -306,6 +318,20 @@ class PlantedBrokenExamples(unittest.TestCase):
         text = "#+attr_rgpot: run requires=has_expr link=rgpot\n#+begin_src cpp\nint main() { return 1; }\n#+end_src\n"
         [block] = self._blocks(text)
         self.assertEqual(doccheck.run_block(block, info, ROOT), ("skip", "build lacks has_expr"))
+
+    def test_meson_options_supply_features_without_defines(self):
+        with tempfile.TemporaryDirectory(prefix="doccheck-build-") as tmp:
+            build = Path(tmp)
+            info = build / "meson-info"
+            info.mkdir()
+            options = [
+                {"name": "with_rpc", "value": False},
+                {"name": "with_rpc_client_only", "value": True},
+                {"name": "with_long_range", "value": True},
+            ]
+            (info / "intro-buildoptions.json").write_text(json.dumps(options), encoding="utf-8")
+            features = doccheck._option_features(build)
+        self.assertEqual(features, {"has_rpc": True, "has_long_range": True})
 
     def test_cpp_flags_come_from_a_test(self):
         with tempfile.TemporaryDirectory(prefix="doccheck-build-") as tmp:
@@ -456,6 +482,229 @@ class Coverage(unittest.TestCase):
         with mock.patch.object(doccheck, "COVERAGE_MARKERS", planted):
             errors = "\n".join(doccheck.coverage_errors(ROOT))
         self.assertIn("not-a-real-marker", errors)
+
+
+def _load(name: str, relpath: str):
+    return doccheck._load_module(name, relpath, ROOT)
+
+
+class Inventory(unittest.TestCase):
+    def test_every_public_item_is_documented(self):
+        self.assertEqual(doccheck.inventory_errors(ROOT), [])
+
+    def test_potential_without_a_how_to_is_reported(self):
+        inventory = _load("rgpot_inventory_test", "docs/inventory.py")
+        planted = "docs/orgmode/howto/potentials-silicon.org"
+        with mock.patch.object(inventory, "POTENTIAL_PAGES", planted):
+            errors = "\n".join(inventory.errors(ROOT))
+        self.assertIn("potential LJ ", errors)
+        self.assertNotIn("potential EDIP ", errors)
+
+    def test_program_without_a_heading_is_reported(self):
+        inventory = _load("rgpot_inventory_test", "docs/inventory.py")
+        planted = {"potserv": "docs/orgmode/reference/mpi.org"}
+        with mock.patch.object(inventory, "TOOLS", planted):
+            errors = "\n".join(inventory.errors(ROOT))
+        self.assertIn("tool potserv ", errors)
+
+
+class GeneratedFiles(unittest.TestCase):
+    def _tree(self) -> Path:
+        tmp = Path(tempfile.mkdtemp(prefix="doccheck-gen-"))
+        org = tmp / "docs" / "orgmode"
+        org.mkdir(parents=True)
+        (org / "index.org").write_text(
+            textwrap.dedent(
+                """\
+                #+TITLE: Index
+
+                * Overview
+                A summary line.
+
+                #+begin_export rst
+                .. toctree::
+                   :caption: Guides
+
+                   guide
+                #+end_export
+                """
+            ),
+            encoding="utf-8",
+        )
+        (org / "guide.org").write_text(
+            "#+TITLE: Guide\n\n* Guide\nUse =rgpot= like this.\n", encoding="utf-8"
+        )
+        return tmp
+
+    def test_the_tree_is_current(self):
+        self.assertEqual(doccheck.generated_errors(ROOT), [])
+
+    def test_llms_files_follow_the_pages(self):
+        gen = _load("rgpot_gen_llms_test", "scripts/gen_llms.py")
+        tree = self._tree()
+        self.assertEqual(len(gen.stale(tree)), 2)
+        for name, text in gen.generate(tree).items():
+            (tree / name).write_text(text, encoding="utf-8")
+        self.assertEqual(gen.stale(tree), [])
+        self.assertIn("[Guide](https://rgpot.rgoswami.me/guide.html)", (tree / "llms.txt").read_text())
+        self.assertIn("Use `rgpot` like this.", (tree / "llms-full.txt").read_text())
+        page = tree / "docs" / "orgmode" / "guide.org"
+        page.write_text(page.read_text() + "More text.\n", encoding="utf-8")
+        self.assertEqual(len(gen.stale(tree)), 1)
+
+    def test_unreleased_notes_are_copied(self):
+        gen = _load("rgpot_gen_llms_notes", "scripts/gen_llms.py")
+        tree = self._tree()
+        org = tree / "docs" / "orgmode"
+        index = org / "index.org"
+        index.write_text(
+            index.read_text(encoding="utf-8")
+            + "\n".join(
+                [
+                    "",
+                    "#+begin_export rst",
+                    ".. toctree::",
+                    "   :caption: Notes",
+                    "",
+                    "   changelog",
+                    "#+end_export",
+                    "",
+                ]
+            ),
+            encoding="utf-8",
+        )
+        (org / "changelog.org").write_text(
+            "#+TITLE: Changelog\n\nThe notes live with the fragments.\n",
+            encoding="utf-8",
+        )
+        fragments = tree / "docs" / "newsfragments"
+        fragments.mkdir()
+        (fragments / "+note.fixed.md").write_text(
+            "The metatomic potential is the caller.\n",
+            encoding="utf-8",
+        )
+        (fragments / "README.md").write_text(
+            "Towncrier news fragments\n",
+            encoding="utf-8",
+        )
+        full = gen.generate(tree)["llms-full.txt"]
+        self.assertIn("The metatomic potential is the caller.", full)
+        self.assertNotIn("Towncrier news fragments", full)
+
+    def test_verbatim_keeps_math_and_follows_org_rules(self):
+        gen = _load("rgpot_gen_llms_markup", "scripts/gen_llms.py")
+        exact = r"\(\epsilon_{rf}=1\). =grompp= warns that \(\epsilon_{rf}=\epsilon_r\);"
+        self.assertEqual(
+            gen._inline(exact, "howto/engine-nblib"),
+            r"\(\epsilon_{rf}=1\). `grompp` warns that \(\epsilon_{rf}=\epsilon_r\);",
+        )
+        self.assertEqual(gen._inline(r"\(=x=\)", "k"), r"\(=x=\)")
+        self.assertEqual(gen._inline(r"$$=x=$$", "k"), r"$$=x=$$")
+        self.assertEqual(gen._inline("a=b in prose", "k"), "a=b in prose")
+        self.assertEqual(gen._inline("(=rgpot=)", "k"), "(`rgpot`)")
+        self.assertEqual(gen._inline("(~code~)", "k"), "(`code`)")
+        spanned = "See \\(a =x= b\n+ c\\) and =grompp=.\n"
+        rendered = gen.org_to_markdown(spanned, "k")
+        self.assertIn(r"\(a =x= b", rendered)
+        self.assertIn("`grompp`", rendered)
+        self.assertNotIn("`x`", rendered)
+
+    def test_delimiters_inside_code_stay_in_the_span(self):
+        gen = _load("rgpot_gen_llms_code_span", "scripts/gen_llms.py")
+        self.assertEqual(
+            gen._inline("=rgpot_engine_abi_version() == ENGINE_ABI_VERSION=", "k"),
+            "`rgpot_engine_abi_version() == ENGINE_ABI_VERSION`",
+        )
+        self.assertEqual(gen._inline("and =err=/=err_len=.", "k"), "and `err`/`err_len`.")
+        self.assertEqual(
+            gen._inline("*Kinds from ~rgpot_kinds~* (~wp~, ~ip~, ~lp~).", "k"),
+            "*Kinds from `rgpot_kinds`* (`wp`, `ip`, `lp`).",
+        )
+        self.assertEqual(gen._inline("=potctl=+=cog=", "k"), "`potctl`+`cog`")
+        self.assertEqual(gen._inline("a name containing =/=.", "k"), "a name containing `/`.")
+        self.assertEqual(gen._inline("writes =*energy= here", "k"), "writes `*energy` here")
+        self.assertEqual(gen._inline("=+INFINITY=", "k"), "`+INFINITY`")
+        self.assertEqual(
+            gen._inline("`a == b` and =c= and ``fmt>=12``", "k"),
+            "`a == b` and `c` and ``fmt>=12``",
+        )
+        self.assertEqual(
+            gen._inline("=Commit type `merge` not allowed=", "k"),
+            "`Commit type `merge` not allowed`",
+        )
+        self.assertEqual(gen._inline("=De=, =a=, =re=", "k"), "`De`, `a`, `re`")
+        kept = '=RgpotCalculator("morse", switch_width=(c2-c1)*r0)='
+        self.assertEqual(
+            gen._inline(kept, "k"),
+            '`RgpotCalculator("morse", switch_width=(c2-c1)*r0)`',
+        )
+
+    def test_inline_code_round_trip(self):
+        gen = _load("rgpot_gen_llms_round_trip", "scripts/gen_llms.py")
+        tree = self._tree()
+        page = tree / "docs" / "orgmode" / "guide.org"
+        page.write_text(
+            "\n".join(
+                [
+                    "#+TITLE: Guide",
+                    "",
+                    "* Guide",
+                    "Use `a == b` and =rgpot_engine_abi_version() == ENGINE_ABI_VERSION=.",
+                    "",
+                ]
+            ),
+            encoding="utf-8",
+        )
+        full = gen.generate(tree)["llms-full.txt"]
+        self.assertIn("`a == b`", full)
+        self.assertIn("`rgpot_engine_abi_version() == ENGINE_ABI_VERSION`", full)
+        self.assertEqual(gen.inline_code_errors(tree, full), [])
+        broken = full.replace("`a == b`", "a == b")
+        errors = gen.inline_code_errors(tree, broken)
+        self.assertTrue(any("`a == b`" in error for error in errors), errors)
+        self.assertEqual(gen.inline_code_errors(ROOT), [])
+
+    def test_full_text_backticks_are_balanced_outside_math(self):
+        gen = _load("rgpot_gen_llms_markup_lint", "scripts/gen_llms.py")
+        broken = r"\(\epsilon_{rf}`1\). =grompp`"
+        errors = gen.markup_errors(broken)
+        self.assertTrue(any("inline math" in error for error in errors), errors)
+        self.assertTrue(gen.markup_errors("a lone ` backtick"))
+        self.assertEqual(gen.markup_errors(r"\(\epsilon_{rf}=1\). `grompp`"), [])
+        self.assertEqual(gen.markup_errors("```\nodd ` inside\n```\n"), [])
+        tree = self._tree()
+        for name, text in gen.generate(tree).items():
+            (tree / name).write_text(text, encoding="utf-8")
+        full = tree / "llms-full.txt"
+        full.write_text(
+            full.read_text(encoding="utf-8").replace("Use `rgpot`", broken),
+            encoding="utf-8",
+        )
+        stale = gen.stale(tree)
+        self.assertTrue(any("inline math" in error for error in stale), stale)
+        self.assertEqual(gen.markup_errors((ROOT / "llms-full.txt").read_text(encoding="utf-8")), [])
+
+    def test_doi_missing_from_the_manifest_is_reported(self):
+        dois = _load("rgpot_verify_dois_test", "scripts/verify_dois.py")
+        tree = self._tree()
+        page = tree / "docs" / "orgmode" / "guide.org"
+        page.write_text(page.read_text() + "See doi:10.1000/182.\n", encoding="utf-8")
+        self.assertEqual(dois.cited_dois(tree), {"10.1000/182": ["docs/orgmode/guide.org"]})
+        self.assertIn("10.1000/182 is not in docs/dois.json", "\n".join(dois.check(tree)))
+        (tree / "docs" / "dois.json").write_text("{}", encoding="utf-8")
+        self.assertIn("10.1000/182", "\n".join(dois.check(tree)))
+        (tree / "docs" / "dois.json").write_text(json.dumps({"10.1000/182": {}}), encoding="utf-8")
+        self.assertEqual(dois.check(tree), [])
+        (tree / "docs" / "dois.json").write_text(json.dumps({"10.1000/999": {}}), encoding="utf-8")
+        self.assertEqual(len(dois.check(tree)), 2)
+
+    def test_doi_extraction_drops_sentence_punctuation(self):
+        dois = _load("rgpot_verify_dois_test", "scripts/verify_dois.py")
+        text = "(doi:10.1016/0010-4655(90)90007-N). Also doi:10.1063/1.2841941: and 10.1000/182."
+        self.assertEqual(
+            dois.dois_in(text),
+            {"10.1016/0010-4655(90)90007-N", "10.1063/1.2841941", "10.1000/182"},
+        )
 
 
 if __name__ == "__main__":

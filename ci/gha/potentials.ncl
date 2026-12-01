@@ -142,6 +142,7 @@ in
       env = S.ccache_env,
       steps = [
         S.checkout_full,
+        S.linkcell_runtime,
         S.ensure_potctl,
         S.setup_pixi "tbbld" "tbbld",
         S.ccache_step "ccache-pot-tb",
@@ -210,6 +211,7 @@ in
       },
       steps = [
         S.checkout_full,
+        S.linkcell_runtime,
         S.ensure_potctl,
         S.setup_pixi "metatomicbld" "metatomicbld",
         S.ccache_step "ccache-pot-mta",

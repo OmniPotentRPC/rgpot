@@ -1,5 +1,6 @@
 // MIT License — dlopen frontend for libxtb_engine.so
 #include "rgpot/XTBPot/XTBDlopen.hpp"
+#include "rgpot/stress.hpp"
 #include "rgpot/abi/DynLib.hpp"
 #include "rgpot/abi/EngineDlopen.hpp"
 
@@ -167,6 +168,9 @@ FusedSettingsSpec XTBDlopen::fusedSettings() const {
 }
 
 void XTBDlopen::forceImpl(const ForceInput &in, ForceOut *out) const {
+  // Before a missing engine or a failed call, so a reused tensor cannot
+  // survive either throw.
+  clearStress(out);
   if (!m_force || !m_pot)
     throw std::runtime_error("XTBDlopen: engine not available");
   double var = 0.0;
@@ -179,6 +183,7 @@ void XTBDlopen::forceImpl(const ForceInput &in, ForceOut *out) const {
     throw std::runtime_error(
         "XTBDlopen: force evaluation failed (rc=" + std::to_string(rc) + ")");
   out->variance = var;
+  clearStress(out);
 }
 
 std::tuple<double, types::AtomMatrix, double>

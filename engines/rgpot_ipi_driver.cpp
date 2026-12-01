@@ -374,6 +374,7 @@ int main(int argc, char **argv) {
     return 2;
   }
   cfg.cutoff = built.cutoff > 0.0 ? built.cutoff : cutoff;
+  cfg.request_stress = built.pot->caps().stress;
 
   // IPIDriver's socket writes already avoid SIGPIPE. This covers the other
   // writes (stderr piped to a launcher that has gone, a potential's own

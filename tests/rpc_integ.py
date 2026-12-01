@@ -415,6 +415,13 @@ async def run_rpc_stress_parity(d2_port, composite_port, schema):
     d2 = capnp.TwoPartyClient(await connect(d2_port)).bootstrap().cast_as(schema.Potential)
     comp = capnp.TwoPartyClient(await connect(composite_port)).bootstrap().cast_as(schema.Potential)
 
+    for server in (d2, comp):
+        caps = (await server.getCapabilities()).capabilities
+        assert caps.protocolMajor == 1 and caps.protocolMinor == 2, (
+            "ForceInput.wantStress needs protocol minor 2, "
+            f"got {caps.protocolMajor}.{caps.protocolMinor}"
+        )
+
     cfg = schema.PotentialConfig.new_message()
     terms = cfg.init("composite").init("terms", 1)
     terms[0].name = "d2"
@@ -436,6 +443,12 @@ async def run_rpc_stress_parity(d2_port, composite_port, schema):
     for i, b in enumerate([9.0, 0.0, 0.0, 1.0, 9.5, 0.0, 0.0, 0.5, 10.0]):
         fip.box[i] = b
 
+    plain_direct = (await d2.calculate(fip)).result
+    plain_summed = (await comp.calculate(fip)).result
+    assert len(plain_direct.stress) == 0, "a default request must not return stress"
+    assert len(plain_summed.stress) == 0, "a default request must not return stress"
+
+    fip.wantStress = True
     direct = (await d2.calculate(fip)).result
     summed = (await comp.calculate(fip)).result
     assert len(direct.stress) == 9
@@ -853,6 +866,168 @@ async def run_model_surface_smoke(port, name):
     return True
 
 
+QMC_SYSTEM = """<simulation>
+  <project id="stub" series="0"/>
+  <particleset name="ion0" size="@RGPOT_NATOMS@">
+    <attrib name="ionid" datatype="stringArray">@RGPOT_IONIDS@</attrib>
+    <attrib name="position" datatype="posArray" condition="0">
+@RGPOT_POSITIONS@
+    </attrib>
+  </particleset>
+  <sposet_collection type="bspline" href="@RGPOT_ORBITAL_FILE@"/>
+</simulation>
+"""
+
+QMC_SECTION = """<!-- rgpot-section @RGPOT_SECTION@ -->
+<qmc method="@RGPOT_METHOD@">
+  <parameter name="blocks">@RGPOT_BLOCKS@</parameter>
+</qmc>
+"""
+
+# The reference series of the qmcpackc tests (tests/data in that repository)
+# after one equilibration block, in hartree, the offset its stand-in adds per
+# section, and the CODATA 2018 hartree in eV that rgpot/units.hpp carries.
+QMC_MEAN_HARTREE = -1.1103968078553303
+QMC_ERROR_HARTREE = 2.3140567996479366e-4
+QMC_SAMPLES = 31
+QMC_SECTION_OFFSET_HARTREE = 1.0e-5
+HARTREE_TO_EV = 27.211386245988
+
+
+async def run_qmcpack_noisy_oracle(port, workdir, engine_tree):
+    """The qmcpack arm end to end over libqmcpackc and a stand-in executable.
+
+    potserv hands the arm to the qmcpackc engine it opened, the engine runs
+    tests/data/qmcpack_stub.py of its own tree in place of QMCPACK, and the
+    reply is the pooled blocked mean of the series the stub wrote, with its
+    standard error and sample count and without forces.
+    """
+    for _ in range(10):
+        try:
+            connection = await capnp.AsyncIoStream.create_connection(
+                host="localhost", port=port
+            )
+            break
+        except OSError:
+            await asyncio.sleep(0.5)
+    else:
+        print("QMCPACK: failed to connect to server.")
+        return False
+    client = capnp.TwoPartyClient(connection)
+    pot = client.bootstrap().cast_as(pot_capnp.Potential)
+
+    caps = (await pot.getCapabilities()).capabilities
+    operations = [
+        str(getattr(op, "name", op)).rsplit(".", 1)[-1].lower()
+        for op in caps.operations
+    ]
+    assert caps.energyStochastic, "QMCPACK capabilities: energyStochastic is false"
+    assert operations == ["energy"], f"QMCPACK operations: {operations}"
+
+    fip = pot_capnp.ForceInput.new_message()
+    fip.pos = [0.0, 0.0, 0.0, 0.0, 0.0, 0.74]
+    fip.atmnrs = [1, 1]
+    fip.box = [10.0, 0.0, 0.0, 0.0, 10.0, 0.0, 0.0, 0.0, 10.0]
+    fip.hasOrbitalKey = True
+    fip.orbitalKey = 3
+
+    # Before configure there is nothing to run, and the call says so.
+    try:
+        await pot.calculate(fip)
+    except capnp.KjException as error:
+        assert "no configuration" in str(error), str(error)
+    else:
+        raise AssertionError("QMCPACK calculate succeeded without a configuration")
+
+    system = Path(workdir) / "system.xml"
+    system.write_text(QMC_SYSTEM, encoding="utf-8")
+    section = Path(workdir) / "section.xml"
+    section.write_text(QMC_SECTION, encoding="utf-8")
+    data = Path(engine_tree) / "tests" / "data"
+    stub = str(data / "qmcpack_stub.py")
+    series = str(data / "heg_SJ_dmc.s001.scalar.dat")
+
+    def config(mode):
+        cfg = pot_capnp.PotentialConfig.new_message()
+        qmc = cfg.init("qmcpack")
+        qmc.command = [sys.executable, stub, series, mode, "@RGPOT_INPUT@"]
+        qmc.systemTemplatePath = str(system)
+        qmc.sectionTemplatePath = str(section)
+        qmc.blocksPerSection = 32
+        qmc.workDir = str(Path(workdir) / "run")
+        qmc.orbitalFileTemplate = str(Path(workdir) / "image-@RGPOT_ORBITAL_KEY@.h5")
+        return cfg
+
+    bad = config("ok")
+    bad.qmcpack.method = "afqmc"
+    reply = await pot.configure(bad)
+    assert not reply.ok and "not vmc or dmc" in reply.message, reply.message
+
+    reply = await pot.configure(config("ok"))
+    assert reply.ok, f"QMCPACK configure: {reply.message}"
+
+    result = (await pot.calculate(fip)).result
+    energy = QMC_MEAN_HARTREE * HARTREE_TO_EV
+    error = QMC_ERROR_HARTREE * HARTREE_TO_EV
+    assert math.isclose(result.energy, energy, rel_tol=1e-12), result.energy
+    assert math.isclose(result.energyUncertainty, error, rel_tol=1e-9), (
+        result.energyUncertainty
+    )
+    assert result.energySamples == QMC_SAMPLES, result.energySamples
+    assert result.forcesValid is False, "QMCPACK result claims forces"
+    assert len(result.forces) == 0, f"QMCPACK returned {len(result.forces)} force entries"
+
+    # The same geometry again: the engine runs a second section, whose
+    # energies sit one offset higher at the same weights, and pools it. The
+    # caller's units apply to the error bar as they do to the energy.
+    fip.energyUnit = "hartree"
+    result = (await pot.calculate(fip)).result
+    pooled = QMC_MEAN_HARTREE + 0.5 * QMC_SECTION_OFFSET_HARTREE
+    assert math.isclose(result.energy, pooled, rel_tol=1e-10), result.energy
+    assert 0.0 < result.energyUncertainty < QMC_ERROR_HARTREE, (
+        result.energyUncertainty
+    )
+    assert result.energySamples > QMC_SAMPLES, result.energySamples
+    fip.energyUnit = "eV"
+
+    # The system template asks for an orbital file, so a request without a key
+    # fails.
+    fip.hasOrbitalKey = False
+    try:
+        await pot.calculate(fip)
+    except capnp.KjException as error:
+        assert "carries no orbital key" in str(error), str(error)
+    else:
+        raise AssertionError("QMCPACK calculate ran without an orbital key")
+    fip.hasOrbitalKey = True
+
+    # A run that fails or writes nothing is an error with the stderr tail.
+    for mode, expected in (
+        ("fail", "QMCPACK-STUB-STDERR-MARKER"),
+        ("silent", "wrote no scalar.dat"),
+    ):
+        reply = await pot.configure(config(mode))
+        assert reply.ok, f"QMCPACK configure({mode}): {reply.message}"
+        try:
+            await pot.calculate(fip)
+        except capnp.KjException as error:
+            assert expected in str(error), str(error)
+        else:
+            raise AssertionError(f"QMCPACK calculate succeeded in mode {mode}")
+
+    # Stress is not served.
+    try:
+        await pot.calculateStress(fip)
+    except capnp.KjException as error:
+        assert "does not provide stress" in str(error), str(error)
+    else:
+        raise AssertionError("QMCPACK served a stress")
+
+    await refuse_every_arm(pot, "QMCPACK", applied=("qmcpack",))
+    print("QMCPACK noisy oracle: energy, error bar and failures as expected.")
+    return True
+
+
 def main():
     global pot_capnp
     parser = argparse.ArgumentParser()
@@ -1131,6 +1306,50 @@ def main():
         print("D4 configure passed.")
     else:
         print("D4 configure skipped: potserv built without dftd4.")
+
+    # The QMCPACK backend opens libqmcpackc, which is built from the qmcpackc
+    # repository. QMCPACKC_LIBRARY or RGPOT_QMCPACKC_ENGINE names the library
+    # for potserv and RGPOT_QMCPACKC_TREE the source tree with its stand-in.
+    qmc_tree = os.environ.get("RGPOT_QMCPACKC_TREE", "")
+    qmc_engine = os.environ.get("QMCPACKC_LIBRARY") or os.environ.get(
+        "RGPOT_QMCPACKC_ENGINE"
+    )
+    if not server_lists(args.server_bin, "QMCPACK"):
+        print("QMCPACK noisy oracle skipped: potserv built without QMCPot.")
+    elif not (qmc_tree and qmc_engine):
+        print(
+            "QMCPACK noisy oracle skipped: set RGPOT_QMCPACKC_ENGINE and "
+            "RGPOT_QMCPACKC_TREE to run it."
+        )
+    else:
+        import tempfile
+
+        qmc_port = args.port + 13
+        print(f"Starting QMCPACK server: {args.server_bin} {qmc_port} QMCPACK")
+        qmc_proc = subprocess.Popen(
+            [args.server_bin, str(qmc_port), "QMCPACK"],
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+        )
+        try:
+            with tempfile.TemporaryDirectory(prefix="rgpot-qmc-integ-") as workdir:
+                qmc_ok = asyncio.run(
+                    capnp.run(run_qmcpack_noisy_oracle(qmc_port, workdir, qmc_tree))
+                )
+        except BaseException as e:
+            print(f"QMCPACK exception: {type(e).__name__}: {e}")
+            traceback.print_exc()
+            qmc_proc.kill()
+            out, err = qmc_proc.communicate(timeout=30)
+            print("Server stdout:", out.decode(errors="replace")[-4000:])
+            print("Server stderr:", err.decode(errors="replace")[-4000:])
+            qmc_ok = False
+        finally:
+            qmc_proc.kill()
+            qmc_proc.wait()
+        if not qmc_ok:
+            sys.exit(1)
+        print("QMCPACK noisy oracle passed.")
 
     if args.nwchem_smoke:
         nw_port = args.port + 1
