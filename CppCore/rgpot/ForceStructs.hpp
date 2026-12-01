@@ -17,11 +17,19 @@ namespace rgpot {
  * @brief Data structure containing input configuration for force calls.
  * @ingroup rgpot
  */
-typedef struct {
+// Named after its typedef: MSVC refuses a default member initializer in a
+// struct whose only name is a typedef (C7626). The typedef name was already
+// the name for linkage, so the layout and the mangled names are the same.
+typedef struct ForceInput {
   const size_t nAtoms; //!< Total number of atoms in the system.
   const double *pos;   //!< Pointer to the flat array of atomic positions.
   const int *atmnrs;   //!< Pointer to the array of atomic numbers.
   const double *box;   //!< Pointer to the 3x3 simulation cell matrix.
+  /// Opt in to Cauchy stress. False keeps the force-only path and leaves
+  /// ForceOut::has_stress at zero, except when SuttonChenConfig::stress,
+  /// EAMTableConfig::stress or MEAMConfig::stress is set. Those flags
+  /// publish through StressAccumulator even when this request is false.
+  bool compute_stress = false;
 } ForceInput;
 
 /**

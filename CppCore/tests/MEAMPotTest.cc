@@ -10,6 +10,7 @@
 
 #include <algorithm>
 #include <array>
+#include <cerrno>
 #include <cmath>
 #include <cstdint>
 #include <fstream>
@@ -542,8 +543,11 @@ TEST_CASE("MEAM reader", "[meam][reader]") {
     REQUIRE_THROWS_AS(rgpot::read_meam_parameters(rho0, p), std::invalid_argument);
   }
   SECTION("a missing file is an error") {
-    REQUIRE_THROWS_AS(rgpot::load_meam_model(kData + "absent.meam", "", {}),
-                      std::invalid_argument);
+    // An empty stream would say the library holds no element. The
+    // open check has to name the file instead, or this fails.
+    REQUIRE_THROWS_WITH(rgpot::load_meam_model(kData + "absent.meam", "", {}),
+                        Catch::Matchers::ContainsSubstring(
+                            "cannot open library file"));
   }
   SECTION("atomic numbers come from the leading symbol") {
     REQUIRE(rgpot::meam_atomic_number("Fe") == 26);
@@ -551,6 +555,73 @@ TEST_CASE("MEAM reader", "[meam][reader]") {
     REQUIRE(rgpot::meam_atomic_number("Co") == 27);
     REQUIRE(rgpot::meam_atomic_number("C") == 6);
     REQUIRE(rgpot::meam_atomic_number("") == 0);
+  }
+  SECTION("a duplicated element name is rejected") {
+    // The second row repeats Ni and fails t0. Both the empty list and the
+    // named list have to run that check, not keep the first row and return.
+    const char *text =
+        "'Ni' 'fcc' 12. 28 58.71 4.99 2.45 2.7 3.0 1.5 3.52 4.45 0.94 "
+        "1.0 3.0 1.5 -1.0 1.0 1\n"
+        "'Ni' 'fcc' 12. 28 58.71 4.99 2.45 2.7 3.0 1.5 3.52 4.45 0.94 "
+        "0.0 3.0 1.5 -1.0 1.0 1\n";
+    std::istringstream empty(text);
+    REQUIRE_THROWS_WITH(rgpot::read_meam_library(empty, {}),
+                        Catch::Matchers::ContainsSubstring("t0 != 1"));
+    std::istringstream named(text);
+    REQUIRE_THROWS_WITH(rgpot::read_meam_library(named, {"Ni"}),
+                        Catch::Matchers::ContainsSubstring("t0 != 1"));
+  }
+  SECTION("a repeated valid element keeps the first row") {
+    const char *text =
+        "'Ni' 'fcc' 12. 28 58.71 4.99 2.45 2.7 3.0 1.5 3.52 4.45 0.94 "
+        "1.0 3.0 1.5 -1.0 1.0 1\n"
+        "'Ni' 'fcc' 12. 28 58.71 4.99 2.45 2.7 3.0 1.5 3.52 4.45 0.94 "
+        "1.0 9.0 1.5 -1.0 1.0 1\n";
+    std::istringstream empty(text);
+    const std::vector<rgpot::MEAMElement> e = rgpot::read_meam_library(empty, {});
+    REQUIRE(e.size() == 1);
+    REQUIRE(e[0].name == "Ni");
+    REQUIRE_THAT(e[0].t[1], WithinAbs(3.0, 1e-15));
+    std::istringstream named(text);
+    const std::vector<rgpot::MEAMElement> one = rgpot::read_meam_library(named, {"Ni"});
+    REQUIRE(one.size() == 1);
+    REQUIRE_THAT(one[0].t[1], WithinAbs(3.0, 1e-15));
+  }
+}
+
+TEST_CASE("a short MEAM library row is rejected", "[meam][guard]") {
+  SECTION("a lone quote row") {
+    // Each quote counts as a word and is then dropped as a separator,
+    // so a full row of quotes has no field tokens.
+    std::string text;
+    for (int i = 0; i < 19; ++i) {
+      if (i != 0) {
+        text += ' ';
+      }
+      text += '\'';
+    }
+    text += '\n';
+    std::istringstream in(text);
+    REQUIRE_THROWS_WITH(rgpot::read_meam_library(in, {}),
+                        Catch::Matchers::ContainsSubstring(
+                            "MEAM: library line 1: entry has 0 fields, expected 19"));
+  }
+  SECTION("a short row") {
+    // The second row puts a quote where the last field belongs. The
+    // line count still reaches a full entry and the field split is short.
+    const char *text =
+        "'Ni' 'fcc' 12. 28 58.71 4.99 2.45 2.7 3.0 1.5 3.52 4.45 0.94 "
+        "1.0 3.0 1.5 -1.0 1.0 1\n"
+        "Ni fcc 12 28 58.71 4.99 2.45 2.7 3.0 1.5 3.52 4.45 0.94 "
+        "1.0 3.0 1.5 -1.0 1.0 '\n";
+    std::istringstream empty(text);
+    REQUIRE_THROWS_WITH(rgpot::read_meam_library(empty, {}),
+                        Catch::Matchers::ContainsSubstring(
+                            "MEAM: library line 2: entry has 18 fields, expected 19"));
+    std::istringstream named(text);
+    REQUIRE_THROWS_WITH(rgpot::read_meam_library(named, {"Ni"}),
+                        Catch::Matchers::ContainsSubstring(
+                            "MEAM: library line 2: entry has 18 fields, expected 19"));
   }
 }
 
@@ -580,4 +651,507 @@ TEST_CASE("MEAMPot rejects bad input and keys its parameters", "[meam]") {
   REQUIRE(none.energy == 0.0);
   REQUIRE_THROWS_AS(eval(ni, pos, bad_z, box), std::invalid_argument);
   REQUIRE_THROWS_AS(make_pot("library.meam", "", {"Ni", "Ni", "Xx"}), std::invalid_argument);
+  REQUIRE(ni.config().library == kData + "library.meam");
+  REQUIRE(ni.config().parameters == kData + "Ni.meam");
+  REQUIRE(ni.config().elements == std::vector<std::string>{"Ni"});
+  REQUIRE(ni.config().periodic);
+  REQUIRE(ni.config().stress);
+  const rgpot::MEAMPot plain =
+      make_pot("library.meam", "Ni.meam", {"Ni"}, true, false);
+  REQUIRE(plain.config().periodic);
+  REQUIRE_FALSE(plain.config().stress);
+
+  double forces[6] = {7, 7, 7, 7, 7, 7};
+  rgpot::ForceOut kept{};
+  kept.F = forces;
+  kept.energy = 4.0;
+  kept.variance = 5.0;
+  kept.has_stress = 9;
+  std::fill(kept.stress, kept.stress + 9, 3.0);
+  const double pos_s[6] = {0, 0, 0, 1.7, 0, 0};
+  const int z_s[2] = {28, 28};
+  const double singular[9] = {};
+  REQUIRE_THROWS_WITH(
+      ni.forceImpl(rgpot::ForceInput{2, pos_s, z_s, singular}, &kept),
+      Catch::Matchers::ContainsSubstring("periodic cell is singular"));
+  REQUIRE(kept.energy == 4.0);
+  REQUIRE(kept.has_stress == 9);
+  for (double s : kept.stress) {
+    REQUIRE(s == 3.0);
+  }
+  for (double f : forces) {
+    REQUIRE(f == 7.0);
+  }
+  REQUIRE_THROWS_WITH(
+      ni.forceImpl(rgpot::ForceInput{2, nullptr, z_s, box}, &kept),
+      Catch::Matchers::ContainsSubstring("null input buffer"));
+  REQUIRE(kept.energy == 4.0);
+  REQUIRE(kept.variance == 5.0);
+  REQUIRE(kept.has_stress == 9);
+  for (double s : kept.stress) {
+    REQUIRE(s == 3.0);
+  }
+  for (double f : forces) {
+    REQUIRE(f == 7.0);
+  }
+  const int missing_z[2] = {28, 79};
+  REQUIRE_THROWS_WITH(
+      ni.forceImpl(rgpot::ForceInput{2, pos_s, missing_z, box}, &kept),
+      Catch::Matchers::ContainsSubstring("is not in the library"));
+  REQUIRE(kept.energy == 4.0);
+  REQUIRE(kept.variance == 5.0);
+  REQUIRE(kept.has_stress == 9);
+  for (double s : kept.stress) {
+    REQUIRE(s == 3.0);
+  }
+  for (double f : forces) {
+    REQUIRE(f == 7.0);
+  }
+  const double thin[9] = {0.01, 0, 0, 0, 0.01, 0, 0, 0, 0.01};
+  REQUIRE_THROWS_WITH(
+      ni.forceImpl(rgpot::ForceInput{2, pos_s, z_s, thin}, &kept),
+      Catch::Matchers::ContainsSubstring("image count is too large"));
+  REQUIRE(kept.energy == 4.0);
+  REQUIRE(kept.variance == 5.0);
+  REQUIRE(kept.has_stress == 9);
+  for (double s : kept.stress) {
+    REQUIRE(s == 3.0);
+  }
+  for (double f : forces) {
+    REQUIRE(f == 7.0);
+  }
+}
+
+TEST_CASE("a zero atomic number uses the library column", "[meam]") {
+  // The 2NN nickel row stores 1 in the ielement column. A zero
+  // override uses that column. An empty list uses the symbol.
+  rgpot::MEAMConfig column;
+  column.library = kData + "library_2nn.meam";
+  column.elements = {"Ni"};
+  column.atomic_numbers = {0};
+  column.periodic = false;
+  column.stress = false;
+  rgpot::MEAMConfig as_column = column;
+  as_column.atomic_numbers = {1};
+  rgpot::MEAMConfig symbol = column;
+  symbol.atomic_numbers.clear();
+  rgpot::MEAMConfig as_symbol = column;
+  as_symbol.atomic_numbers = {28};
+  const rgpot::MEAMPot from_zero(column);
+  REQUIRE(from_zero.paramsKey() == rgpot::MEAMPot(as_column).paramsKey());
+  REQUIRE(from_zero.paramsKey() != rgpot::MEAMPot(symbol).paramsKey());
+  REQUIRE(from_zero.paramsKey() != rgpot::MEAMPot(as_symbol).paramsKey());
+  REQUIRE(rgpot::MEAMPot(symbol).paramsKey() == rgpot::MEAMPot(as_symbol).paramsKey());
+  const std::vector<double> pos = {0.0, 0.0, 0.0};
+  const double box[9] = {};
+  REQUIRE_NOTHROW(eval(from_zero, pos, std::vector<int>{1}, box));
+  REQUIRE_THROWS_WITH(eval(from_zero, pos, std::vector<int>{28}, box),
+                      Catch::Matchers::ContainsSubstring(
+                          "atomic number 28 is not in the library"));
+  const rgpot::MEAMPot from_symbol(symbol);
+  REQUIRE_NOTHROW(eval(from_symbol, pos, std::vector<int>{28}, box));
+  REQUIRE_THROWS_WITH(eval(from_symbol, pos, std::vector<int>{1}, box),
+                      Catch::Matchers::ContainsSubstring(
+                          "atomic number 1 is not in the library"));
+}
+
+TEST_CASE("an empty list uses the column when the name has no symbol", "[meam]") {
+  // Zz is not a chemical symbol, so the empty list takes ielement.
+  const char *text =
+      "'Zz' 'fcc' 12. 5 58.71 4.99 2.45 2.7 3.0 1.5 3.52 4.45 0.94 "
+      "1.0 3.0 1.5 -1.0 1.0 1\n";
+  REQUIRE(rgpot::meam_atomic_number("Zz") == 0);
+  std::istringstream in(text);
+  const rgpot::MEAMModel model(
+      rgpot::MEAMParameters(rgpot::read_meam_library(in, {})));
+  REQUIRE(model.elements().at(0).z == 5);
+  const rgpot::MEAMPot from_name(model, false, false, {});
+  std::istringstream again(text);
+  const rgpot::MEAMPot from_column(
+      rgpot::MEAMModel(rgpot::MEAMParameters(rgpot::read_meam_library(again, {}))),
+      false, false, std::vector<int>{5});
+  REQUIRE(from_name.paramsKey() == from_column.paramsKey());
+  const std::vector<double> pos = {0.0, 0.0, 0.0};
+  const double box[9] = {};
+  REQUIRE_NOTHROW(eval(from_name, pos, std::vector<int>{5}, box));
+  REQUIRE_THROWS_WITH(eval(from_name, pos, std::vector<int>{1}, box),
+                      Catch::Matchers::ContainsSubstring(
+                          "atomic number 1 is not in the library"));
+  REQUIRE_THROWS_WITH(eval(from_name, pos, std::vector<int>{0}, box),
+                      Catch::Matchers::ContainsSubstring(
+                          "atomic number 0 is not in the library"));
+}
+
+TEST_CASE("the MEAM C entry matches MEAMPot", "[meam]") {
+  const LammpsRef ref = load_ref("ni_cubic");
+  const std::string library = kData + "library.meam";
+  const std::string parameters = kData + "Ni.meam";
+  const rgpot::MEAMPot pot = make_pot("library.meam", "Ni.meam", {"Ni"});
+  const Eval cpp = eval(pot, ref.pos, ref.z, ref.box);
+  std::vector<int32_t> z(ref.z.begin(), ref.z.end());
+  const char *elements[] = {"Ni"};
+  rgpot_meam_config cfg{};
+  cfg.library = library.c_str();
+  cfg.parameters = parameters.c_str();
+  cfg.elements = elements;
+  cfg.nelements = 1;
+  cfg.periodic = 1;
+  cfg.stress = 1;
+  double energy = 4.0;
+  std::vector<double> forces(ref.forces.size(), 7.0);
+  double stress[9];
+  std::fill(stress, stress + 9, 3.0);
+  int32_t has = 9;
+  const int status = rgpot_meam_energy_forces(
+      &cfg, static_cast<int32_t>(ref.z.size()), z.data(), ref.pos.data(), ref.box, &energy,
+      forces.data(), stress, &has);
+  REQUIRE(status == 0);
+  REQUIRE(energy == cpp.energy);
+  REQUIRE(has == cpp.has_stress);
+  REQUIRE(has == 1);
+  for (std::size_t i = 0; i < forces.size(); ++i) {
+    REQUIRE(forces[i] == cpp.forces[i]);
+  }
+  for (int i = 0; i < 9; ++i) {
+    REQUIRE(stress[i] == cpp.stress[i]);
+  }
+
+  double kept = 5.0;
+  std::vector<int32_t> bad = z;
+  bad[0] = 79;
+  REQUIRE(rgpot_meam_energy_forces(&cfg, static_cast<int32_t>(bad.size()), bad.data(),
+                                   ref.pos.data(), ref.box, &kept, forces.data(), stress,
+                                   &has) == 1);
+  REQUIRE(kept == 5.0);
+
+  const double singular[9] = {};
+  double singular_energy = 4.0;
+  std::vector<double> singular_forces(ref.forces.size(), 7.0);
+  double singular_stress[9];
+  std::fill(singular_stress, singular_stress + 9, 3.0);
+  int32_t singular_has = 9;
+  errno = 0;
+  REQUIRE(rgpot_meam_energy_forces(&cfg, static_cast<int32_t>(ref.z.size()), z.data(),
+                                   ref.pos.data(), singular, &singular_energy,
+                                   singular_forces.data(), singular_stress,
+                                   &singular_has) == 1);
+  REQUIRE(errno == 0);
+  REQUIRE(singular_energy == 4.0);
+  REQUIRE(singular_has == 9);
+  for (double f : singular_forces) {
+    REQUIRE(f == 7.0);
+  }
+  for (double s : singular_stress) {
+    REQUIRE(s == 3.0);
+  }
+
+  cfg.stress = 0;
+  const rgpot::MEAMPot quiet = make_pot("library.meam", "Ni.meam", {"Ni"}, true, false);
+  const Eval off = eval(quiet, ref.pos, ref.z, ref.box);
+  std::fill(stress, stress + 9, 3.0);
+  has = 9;
+  REQUIRE(rgpot_meam_energy_forces(&cfg, static_cast<int32_t>(ref.z.size()), z.data(),
+                                   ref.pos.data(), ref.box, &energy, forces.data(), stress,
+                                   &has) == 0);
+  REQUIRE(energy == off.energy);
+  REQUIRE(has == 0);
+  for (int i = 0; i < 9; ++i) {
+    REQUIRE(stress[i] == 0.0);
+  }
+}
+
+namespace {
+
+const char *kAbsentLibrary = "CppCore/tests/data/meam/no-such-library.meam";
+const char *kOneElement = "/tmp/rgpot-meam-ni-only.meam";
+const std::string kLibrary = kData + "library.meam";
+const std::string kParameters = kData + "Ni.meam";
+const char *kNiNames[1] = {"Ni"};
+const int32_t kZ[2] = {28, 28};
+const double kPos[6] = {0, 0, 0, 2.5, 0, 0};
+
+// One readable nickel row. Loading every entry of library.meam fails
+// on Vac, so a species check that falls through to that load would
+// still return 1. This file has a single valid row.
+const char *one_element_library() {
+  std::ofstream out(kOneElement);
+  out << "'Ni'        'fcc'   12.     28           58.71\n"
+         "4.99        2.64    1.50    4.50         1.50  3.52    4.45    1.10\n"
+         "1.0         1.692           4.987        3.683          1.0    1\n";
+  return kOneElement;
+}
+
+struct Reject {
+  rgpot_meam_config cfg{};
+  int32_t natoms = 0;
+  const int32_t *numbers = nullptr;
+  const double *pos = nullptr;
+  const double *box = nullptr;
+  double *energy = nullptr;
+  double *forces = nullptr;
+  double *stress = nullptr;
+  int32_t *has_stress = nullptr;
+  double energy_store = 4.0;
+  double force_store[6] = {7, 7, 7, 7, 7, 7};
+  double stress_store[9] = {3, 3, 3, 3, 3, 3, 3, 3, 3};
+  int32_t has_store = 9;
+  int status = -1;
+  int err = -1;
+
+  Reject() {
+    // A readable library and a nickel selection. A call that clears
+    // every guard returns 0, so a rejection is that guard.
+    cfg.library = kLibrary.c_str();
+    cfg.parameters = kParameters.c_str();
+    cfg.elements = kNiNames;
+    cfg.nelements = 1;
+    energy = &energy_store;
+    forces = force_store;
+    stress = &stress_store[0];
+    has_stress = &has_store;
+  }
+
+  void invoke(const rgpot_meam_config *block) {
+    errno = 0;
+    status = rgpot_meam_energy_forces(block, natoms, numbers, pos, box, energy, forces,
+                                       stress, has_stress);
+    err = errno;
+  }
+
+  void invoke() { invoke(&cfg); }
+};
+
+void expect_rejected(const Reject &r) {
+  REQUIRE(r.status == 1);
+  REQUIRE(r.err == 0);
+  if (r.energy == &r.energy_store) {
+    REQUIRE(r.energy_store == 4.0);
+  }
+  if (r.has_stress == &r.has_store) {
+    REQUIRE(r.has_store == 9);
+  }
+  if (r.forces == r.force_store) {
+    for (double v : r.force_store) {
+      REQUIRE(v == 7.0);
+    }
+  }
+  if (r.stress == r.stress_store) {
+    for (double v : r.stress_store) {
+      REQUIRE(v == 3.0);
+    }
+  }
+}
+
+} // namespace
+
+TEST_CASE("a null MEAM config is rejected", "[meam][guard]") {
+  Reject r;
+  r.invoke(nullptr);
+  expect_rejected(r);
+}
+
+TEST_CASE("a null MEAM library is rejected", "[meam][guard]") {
+  Reject r;
+  r.cfg.library = nullptr;
+  r.invoke();
+  expect_rejected(r);
+}
+
+TEST_CASE("an empty MEAM library is rejected", "[meam][guard]") {
+  Reject r;
+  r.cfg.library = "";
+  r.invoke();
+  expect_rejected(r);
+}
+
+TEST_CASE("a negative MEAM atom count is rejected", "[meam][guard]") {
+  Reject r;
+  r.natoms = -1;
+  r.invoke();
+  expect_rejected(r);
+}
+
+TEST_CASE("a null MEAM energy pointer is rejected", "[meam][guard]") {
+  Reject r;
+  r.energy = nullptr;
+  r.invoke();
+  expect_rejected(r);
+}
+
+TEST_CASE("null MEAM atomic numbers are rejected", "[meam][guard]") {
+  Reject r;
+  r.natoms = 2;
+  r.numbers = nullptr;
+  r.pos = kPos;
+  r.invoke();
+  expect_rejected(r);
+}
+
+TEST_CASE("null MEAM positions are rejected", "[meam][guard]") {
+  Reject r;
+  r.natoms = 2;
+  r.numbers = kZ;
+  r.pos = nullptr;
+  r.invoke();
+  expect_rejected(r);
+}
+
+TEST_CASE("null MEAM forces are rejected", "[meam][guard]") {
+  Reject r;
+  r.natoms = 2;
+  r.numbers = kZ;
+  r.pos = kPos;
+  r.forces = nullptr;
+  r.invoke();
+  expect_rejected(r);
+}
+
+TEST_CASE("a negative MEAM element count is rejected", "[meam][guard]") {
+  // One valid row. Without the check the call loads that row and
+  // returns 0.
+  Reject r;
+  r.cfg.library = one_element_library();
+  r.cfg.parameters = nullptr;
+  r.cfg.elements = nullptr;
+  r.cfg.nelements = -1;
+  r.invoke();
+  expect_rejected(r);
+}
+
+TEST_CASE("MEAM element numbers with a zero count are rejected", "[meam][guard]") {
+  const int32_t numbers[1] = {28};
+  Reject r;
+  r.cfg.library = one_element_library();
+  r.cfg.parameters = nullptr;
+  r.cfg.elements = nullptr;
+  r.cfg.nelements = 0;
+  r.cfg.element_numbers = numbers;
+  r.invoke();
+  expect_rejected(r);
+}
+
+TEST_CASE("a MEAM element count with neither names nor numbers is rejected", "[meam][guard]") {
+  Reject r;
+  r.cfg.library = one_element_library();
+  r.cfg.parameters = nullptr;
+  r.cfg.nelements = 1;
+  r.cfg.elements = nullptr;
+  r.cfg.element_numbers = nullptr;
+  r.invoke();
+  expect_rejected(r);
+}
+
+TEST_CASE("MEAM names and numbers together are rejected", "[meam][guard]") {
+  const char *names[1] = {"Ni"};
+  const int32_t numbers[1] = {28};
+  Reject r;
+  r.cfg.library = one_element_library();
+  r.cfg.parameters = nullptr;
+  r.cfg.nelements = 1;
+  r.cfg.elements = names;
+  r.cfg.element_numbers = numbers;
+  r.invoke();
+  expect_rejected(r);
+}
+
+TEST_CASE("a missing MEAM library leaves errno 2", "[meam][guard]") {
+  Reject r;
+  r.cfg.library = kAbsentLibrary;
+  r.cfg.parameters = nullptr;
+  r.invoke();
+  REQUIRE(r.status == 1);
+  REQUIRE(r.err == 2);
+  REQUIRE(r.energy_store == 4.0);
+  REQUIRE(r.has_store == 9);
+  for (double v : r.force_store) {
+    REQUIRE(v == 7.0);
+  }
+  for (double v : r.stress_store) {
+    REQUIRE(v == 3.0);
+  }
+}
+
+TEST_CASE("a null MEAM element name is rejected", "[meam][guard]") {
+  const char *names[1] = {nullptr};
+  Reject r;
+  r.cfg.nelements = 1;
+  r.cfg.elements = names;
+  r.invoke();
+  expect_rejected(r);
+}
+
+TEST_CASE("MEAM stress with a null stress pointer is rejected", "[meam][guard]") {
+  Reject r;
+  r.cfg.stress = 1;
+  r.stress = nullptr;
+  r.invoke();
+  expect_rejected(r);
+}
+
+TEST_CASE("a null MEAM box is rejected when the cell is required", "[meam][guard]") {
+  Reject periodic;
+  periodic.cfg.periodic = 1;
+  periodic.natoms = 2;
+  periodic.numbers = kZ;
+  periodic.pos = kPos;
+  periodic.box = nullptr;
+  periodic.invoke();
+  expect_rejected(periodic);
+
+  Reject stressed;
+  stressed.cfg.stress = 1;
+  stressed.natoms = 2;
+  stressed.numbers = kZ;
+  stressed.pos = kPos;
+  stressed.box = nullptr;
+  stressed.invoke();
+  expect_rejected(stressed);
+
+  const std::string library = kData + "library.meam";
+  const std::string parameters = kData + "Ni.meam";
+  const char *names[1] = {"Ni"};
+  Reject empty;
+  empty.cfg.library = library.c_str();
+  empty.cfg.parameters = parameters.c_str();
+  empty.cfg.elements = names;
+  empty.cfg.nelements = 1;
+  empty.cfg.periodic = 1;
+  empty.natoms = 0;
+  empty.box = nullptr;
+  empty.invoke();
+  REQUIRE(empty.status == 0);
+  REQUIRE(empty.energy_store == 0.0);
+}
+
+TEST_CASE("MEAMPot computes stress on request via ForceInput::compute_stress",
+          "[meam][stress]") {
+  const LammpsRef ref = load_ref("ni_sheared_small");
+  const rgpot::MEAMPot opt_in =
+      make_pot("library.meam", "Ni.meam", {"Ni"}, true, false);
+  REQUIRE(opt_in.caps().stress);
+
+  std::vector<double> plain_forces(ref.pos.size(), 0.0);
+  rgpot::ForceOut plain_out{};
+  plain_out.F = plain_forces.data();
+  std::fill(plain_out.stress, plain_out.stress + 9, 7.0);
+  rgpot::ForceInput plain_in{ref.z.size(), ref.pos.data(), ref.z.data(), ref.box};
+  opt_in.forceImpl(plain_in, &plain_out);
+  REQUIRE(plain_out.has_stress == 0);
+  for (double s : plain_out.stress) {
+    REQUIRE(s == 0.0);
+  }
+
+  std::vector<double> stress_forces(ref.pos.size(), 0.0);
+  rgpot::ForceOut stress_out{};
+  stress_out.F = stress_forces.data();
+  rgpot::ForceInput stress_in{ref.z.size(), ref.pos.data(), ref.z.data(), ref.box};
+  stress_in.compute_stress = true;
+  opt_in.forceImpl(stress_in, &stress_out);
+  REQUIRE(stress_out.has_stress == 1);
+  REQUIRE(stress_out.energy == plain_out.energy);
+  REQUIRE(stress_forces == plain_forces);
+  for (int v = 0; v < 6; ++v) {
+    const double got = stress_out.stress[3 * kVoigt[v][0] + kVoigt[v][1]];
+    REQUIRE_THAT(got, WithinAbs(ref.stress[v], 1e-9));
+  }
 }

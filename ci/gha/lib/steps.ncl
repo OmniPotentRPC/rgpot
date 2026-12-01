@@ -61,6 +61,22 @@ let P = import "pins.ncl" in
       },
     },
 
+  # Builds the linkcell and minimage libraries librgpot loads at run time,
+  # at the commits third_party/linkcell/PIN and third_party/minimage/PIN
+  # name, and exports RGPOT_LINKCELL_LIBRARY and RGPOT_MINIMAGE_LIBRARY
+  # (ci/gha/build-linkcell.sh, ci/gha/build-minimage.sh).
+  linkcell_runtime = {
+    name = "Build the linkcell and minimage runtimes",
+    uses = "./.github/actions/linkcell",
+  },
+
+  linkcell_runtime_for = fun triple =>
+    {
+      name = "Build the linkcell and minimage runtimes",
+      uses = "./.github/actions/linkcell",
+      with = { target = triple },
+    },
+
   ensure_potctl = {
     name = "Ensure potctl (OS-matched portable/fat artifact)",
     uses = P.ensure_potctl,

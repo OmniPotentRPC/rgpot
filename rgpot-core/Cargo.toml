@@ -56,6 +56,16 @@ path = "tests/engine.rs"
 required-features = ["engine"]
 
 [[test]]
+name = "rpc_stress"
+path = "tests/rpc_stress.rs"
+required-features = ["rpc"]
+
+[[test]]
+name = "rpc_stress_eam"
+path = "tests/rpc_stress_eam.rs"
+required-features = ["rpc"]
+
+[[test]]
 name = "profile"
 path = "tests/profile.rs"
 required-features = ["profile"]
@@ -69,6 +79,11 @@ required-features = ["profile"]
 name = "potential_config"
 path = "tests/potential_config.rs"
 required-features = ["schema"]
+
+[[test]]
+name = "stochastic_energy"
+path = "tests/stochastic_energy.rs"
+required-features = ["rpc"]
 
 [build-dependencies]
 cbindgen = { version = "0.27", optional = true }
