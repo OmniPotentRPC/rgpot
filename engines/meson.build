@@ -277,6 +277,16 @@ test(
     timeout: 60,
 )
 test(
+    'stillinger_weber_pot_spec',
+    executable(
+        'test_stillinger_weber_spec',
+        files('test_stillinger_weber_spec.cpp'),
+        dependencies: [pot_spec_dep, engines_rgpot_cxx],
+        cpp_args: rgpot_consumer_args,
+    ),
+    timeout: 60,
+)
+test(
     'buckingham_pot_spec',
     executable(
         'test_buckingham_spec',
