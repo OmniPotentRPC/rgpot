@@ -80,12 +80,87 @@ fn link_shared_library(command: &mut std::process::Command) {
 }
 
 fn link_system_library(command: &mut std::process::Command) {
-    if cfg!(target_os = "macos") {
-        // pixi's clang passes -fstack-protector-strong. -dynamiclib does
-        // not pull in libSystem, so ___stack_chk_fail and the C library
-        // stay undefined on arm64. The flag follows the object, as -lm
-        // does for the MD session fixture.
+    #[cfg(target_os = "macos")]
+    link_macos_system_library(command);
+    #[cfg(not(target_os = "macos"))]
+    let _ = command;
+}
+
+/// pixi's clang passes `-fstack-protector-strong`. `-dynamiclib` does not
+/// pull in libSystem, and `-lSystem` then binds a prefix stub that does not
+/// define `___stack_chk_fail` or the C library. The Apple SDK does. Name
+/// that libSystem after the object. A C++ fixture also needs the SDK libc++.
+/// The SDK is the one the environment exports, else `xcrun`, else the
+/// command line tools SDK.
+#[cfg(target_os = "macos")]
+fn link_macos_system_library(command: &mut std::process::Command) {
+    let Some(sdk) = macos_sdk_root() else {
         command.arg("-lSystem");
+        return;
+    };
+    command.arg("-isysroot").arg(&sdk);
+    command.arg(format!("-Wl,-syslibroot,{}", sdk.display()));
+    link_sdk_library(command, &sdk, "System");
+    let program = command.get_program().to_string_lossy();
+    if program.contains("++") {
+        link_sdk_library(command, &sdk, "c++");
+    }
+}
+
+#[cfg(target_os = "macos")]
+fn link_sdk_library(command: &mut std::process::Command, sdk: &Path, name: &str) {
+    let tbd = sdk.join(format!("usr/lib/lib{name}.tbd"));
+    if tbd.is_file() {
+        command.arg(tbd);
+        return;
+    }
+    let dylib = sdk.join(format!("usr/lib/lib{name}.dylib"));
+    if dylib.is_file() {
+        command.arg(dylib);
+        return;
+    }
+    command.arg(format!("-l{name}"));
+}
+
+#[cfg(target_os = "macos")]
+fn macos_sdk_root() -> Option<PathBuf> {
+    fn holds_libsystem(path: &Path) -> bool {
+        path.join("usr/lib/libSystem.tbd").is_file()
+            || path.join("usr/lib/libSystem.dylib").is_file()
+    }
+
+    static SDK: OnceLock<Option<PathBuf>> = OnceLock::new();
+    SDK.get_or_init(|| {
+        let mut candidates = Vec::new();
+        if let Some(sdk) = std::env::var_os("SDKROOT") {
+            candidates.push(PathBuf::from(sdk));
+        }
+        if let Some(sdk) = xcrun_sdk_path() {
+            candidates.push(sdk);
+        }
+        candidates.push(PathBuf::from(
+            "/Library/Developer/CommandLineTools/SDKs/MacOSX.sdk",
+        ));
+        candidates.into_iter().find(|path| holds_libsystem(path))
+    })
+    .clone()
+}
+
+#[cfg(target_os = "macos")]
+fn xcrun_sdk_path() -> Option<PathBuf> {
+    let output = std::process::Command::new("xcrun")
+        .args(["--show-sdk-path"])
+        .output()
+        .ok()?;
+    if !output.status.success() {
+        return None;
+    }
+    let text = String::from_utf8(output.stdout).ok()?;
+    let path = PathBuf::from(text.trim());
+    if path.as_os_str().is_empty() {
+        None
+    } else {
+        Some(path)
     }
 }
 
