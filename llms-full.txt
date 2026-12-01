@@ -1474,14 +1474,17 @@ URL: https://rgpot.rgoswami.me/howto/engine-lammps.html
 
 `pair_style rgpot` is a LAMMPS plugin that evaluates an rgpot potential and
 returns the energy, the forces and the global virial, and for LJ, Morse, Born,
-Buckingham, SuttonChen, EAMTable and EMT the per-atom energy and virial.
+Buckingham, SuttonChen, EAMTable, EMT and StillingerWeber the per-atom energy
+and virial.
 On several MPI ranks, a potential with a finite range and the staged evaluation
 of `rgpot/Staged.hpp` is evaluated by domain: each rank works on its own atoms,
 on the LAMMPS neighbour list.
 Other potentials see the whole periodic box on rank 0.
 It works under `fix nve`, `fix npt` and `fix box/relax` like a native style.
 `compute pe/atom` and `compute stress/atom` work with LJ, Morse, Born,
-Buckingham, SuttonChen, EAMTable and EMT.
+Buckingham, SuttonChen, EAMTable, EMT and StillingerWeber.
+`compute centroid/stress/atom` works for those potentials, except
+StillingerWeber with the angle term.
 It can use Lennard-Jones through its own coefficients, a library that exports
 `rgpot_engine_force`, or any potential in `../reference/potential_names`.
 Native pair styles that evaluate the same kernels are listed in
@@ -1827,12 +1830,15 @@ stress, such as XTB, take the strain-difference path.
 
 ### Per-atom energy and virial
 
-`compute pe/atom`, `compute stress/atom` and `compute centroid/stress/atom` work
-with the potentials that split their energy and virial over the atoms:
+`compute pe/atom` and `compute stress/atom` work with the potentials that split
+their energy and virial over the atoms.
+`compute centroid/stress/atom` works for the same potentials, except one with an
+angle term:
 
 | Name                                          | Per-atom energy                                           |
 |-----------------------------------------------|-----------------------------------------------------------|
 | `LJ`, `u0 psi`, `Morse`, `Born`, `Buckingham` | half of each pair term                                    |
+| `StillingerWeber`                             | half of each pair term and a third of each angle term     |
 | `SuttonChen`                                  | \(-\epsilon c \sqrt{\rho_i}\) plus half of each pair term |
 | `EAMTable`                                    | \(F_a(\rho_i)\) plus half of each \(\phi_{ab}\)           |
 | `EMT`                                         | `Ec + Eas - E0` on that atom                              |
@@ -1844,6 +1850,9 @@ For EAM \(f\) includes the embedding derivatives, so the split is that of
 `pair_style eam`, `eam/alloy` and `eam/fs`.
 For `LJ`, `Morse`, `Born`, `Buckingham`, `SuttonChen` and `EAMTable` every force
 is a central pair force, so the centroid stress is the same tensor.
+With the angle term, `StillingerWeber` leaves `compute centroid/stress/atom`
+unavailable.
+`threebody 0` keeps the centroid stress, and it is then the virial.
 
 On the gather path rank 0 fills the per-atom arrays on the gathered box and they
 are scattered by tag like the forces.
@@ -1867,8 +1876,8 @@ The virial is the negation of that atom's share of the strain derivative.
 undoes the atomic-volume division in that function, and then negates the
 component.
 The per-atom virials sum to minus the cell volume times the stress.
-The plugin sets `centroidstressflag` to `CENTROID_SAME` for every potential that
-provides a per-atom virial, `EMT` included.
+The plugin sets `centroidstressflag` to `CENTROID_SAME` for a potential with a
+per-atom virial and no angle term, `EMT` included.
 `compute centroid/stress/atom` therefore returns the six components of
 `stress/atom` and then `yx`, `zx` and `zy` copied from `xy`, `xz` and `yz`.
 The copy is exact because the EMT contributions are central forces.
@@ -1889,7 +1898,7 @@ potential, for example
 In C++ the split is the non-virtual member
 `forcePerAtom(const ForceInput &, ForceOut *, const PerAtomOut &)` of `BornPot`,
 `BuckinghamPot`, `EAMTablePot`, `EMTPot`, `LJClusterPot`, `LJPot`, `MorsePot`,
-`SuttonChenPot` and `ZBLPot`.
+`StillingerWeberPot`, `SuttonChenPot` and `ZBLPot`.
 It fills the `ForceOut` as `forceImpl` does and writes `PerAtomOut::energy` (one
 per atom) and `PerAtomOut::virial` (six per atom, `xx yy zz yz xz xy`, summing
 to \(-V\sigma\)); either pointer may be null.
@@ -1897,8 +1906,9 @@ The concept `rgpot::PerAtomPotential` in `rgpot/PerAtom.hpp` tells whether a
 potential type has it.
 
 The range is the non-virtual member `Locality locality() const noexcept` of
-`LJPot`, `MorsePot`, `SuttonChenPot`, `EAMTablePot`, `StillingerWeberSi` and
-`TersoffSiC`, in `rgpot/Locality.hpp`.
+`LJPot`, `MorsePot`, `BornPot`, `BuckinghamPot`, `SuttonChenPot`, `EAMTablePot`,
+`StillingerWeberPot`, `StillingerWeberSi` and `TersoffSiC`, in
+`rgpot/Locality.hpp`.
 `Locality::cutoff` is the range of a site energy in the potential's length unit,
 0 when there is none, and `Locality::pairwise` is set when every energy term is
 a function of one pair distance.
@@ -1985,6 +1995,8 @@ The numbers below are from one run; the tests assert looser bounds.
   The bound is 2e-11 eV for CuNi, `SuttonChen` and `Morse`.
   The per-atom stress sums to \(-PV\) within 1e-13 of its largest component.
   `centroid/stress/atom` equals `stress/atom`.
+  With the angle term, `StillingerWeber` leaves that compute unavailable.
+  `threebody 0` keeps it.
 - EMT Cu on a jiggled triclinic cell.
   `pe/atom` sums to the energy exactly.
   `stress/atom` sums to \(-PV\) within 3e-8 bar Å^3 of a component of 7.4e7.
@@ -2057,7 +2069,8 @@ The numbers below are from one run; the tests assert looser bounds.
 - On one rank `mode auto` gathers, although the domain path is faster there for
   the potentials that have it (see the timings); `mode domain` selects it.
 - Per-atom energy and virial only for `LJ`, `Morse`, `Born`, `Buckingham`,
-  `SuttonChen`, `EAMTable` and `EMT`; see the per-atom section.
+  `SuttonChen`, `EAMTable`, `EMT` and `StillingerWeber`; see the per-atom
+  section.
 - `units metal` and `boundary p p p` only.
 - On the gather path a new box rebuilds the potential's pair list, so under
   `fix npt`, `fix box/relax` or `fix deform` it is built on every step.
@@ -8746,10 +8759,11 @@ concurrent potential instances.
 Source: docs/orgmode/howto/potentials-silicon.org
 URL: https://rgpot.rgoswami.me/howto/potentials-silicon.html
 
-Five `PotType` enumerators evaluate crystalline silicon in a periodic cell: the
-Stillinger-Weber potential in two variants (`SWSi` and `SWSi1985`), the
-environment-dependent interatomic potential (`EDIP`), the Lenosky potential
-(`LenoskySi`) and the Tersoff potential (`TersoffSi`).
+The sections below evaluate crystalline silicon in a periodic cell: the
+Stillinger-Weber potential in two variants (`SWSi` and `SWSi1985`), the same
+form with a parameter file (`StillingerWeber`), the environment-dependent
+interatomic potential (`EDIP`), the Lenosky potential (`LenoskySi`) and the
+Tersoff potential (`TersoffSi`).
 Each section below says how to reach the potential, gives its functional form as
 the kernel evaluates it, lists the parameters with their source, runs a program,
 and cites the literature.
@@ -8761,8 +8775,10 @@ The class contracts are in
 
 Lengths are Angstrom, energies are eV, forces are
 eV/Angstrom and the stress is eV/Angstrom^3.
-All five potentials read the cell as periodic in every direction and ignore the
-atomic numbers, except `TersoffSi`, which also accepts carbon.
+Each potential reads the cell as periodic in every direction.
+`SWSi`, `SWSi1985`, `EDIP` and `LenoskySi` ignore the atomic numbers.
+`TersoffSi` also accepts carbon.
+`StillingerWeber` reads atomic numbers when its table names more than one.
 
 The examples share one geometry: the conventional eight-atom diamond cell of
 silicon with lattice constant 5.431 Angstrom, the usual value for silicon.
@@ -8779,15 +8795,17 @@ Energy per atom of the perfect crystal at 5.431 Angstrom, as the examples below
 print it.
 The stress column says whether a call that sets `compute_stress` publishes a
 tensor.
-The examples themselves leave that request unset.
+The examples leave that request unset, except `StillingerWeber`, which sets it
+and prints the stress beside the fixed silicon kernel.
 
-| Name        | Class               | eV/atom   | Stress     |
-|-------------|---------------------|-----------|------------|
-| `SWSi1985`  | `StillingerWeberSi` | -4.334478 | on request |
-| `SWSi`      | `SWPot`             | -4.629989 | on request |
-| `EDIP`      | `EDIPPot`           | -4.649953 | no         |
-| `LenoskySi` | `LenoskyPot`        | -4.612422 | on request |
-| `TersoffSi` | `TersoffSiC`        | -4.629593 | on request |
+| Name              | Class                | eV/atom   | Stress     |
+|-------------------|----------------------|-----------|------------|
+| `SWSi1985`        | `StillingerWeberSi`  | -4.334478 | on request |
+| `StillingerWeber` | `StillingerWeberPot` | -4.334478 | on request |
+| `SWSi`            | `SWPot`              | -4.629989 | on request |
+| `EDIP`            | `EDIPPot`            | -4.649953 | no         |
+| `LenoskySi`       | `LenoskyPot`         | -4.612422 | on request |
+| `TersoffSi`       | `TersoffSiC`         | -4.629593 | on request |
 
 ### `SWSi` Stillinger-Weber silicon with eOn's epsilon
 
@@ -9079,6 +9097,161 @@ within a few thousandths of a GPa of the minimum of this potential.
 - Thompson, Plimpton and Mattson, J. Chem.
   Phys. 131, 154107 (2009), doi:10.1063/1.3245303.
   The many-body virial behind the stress.
+
+### `StillingerWeber` Stillinger-Weber with a parameter file
+
+#### What it is and how to reach it
+
+This is the Stillinger-Weber form with one row per ordered triplet, so a silicon
+row reproduces `SWSi1985` and any other species list uses its own rows.
+Use it when the fixed silicon kernel is not the parameter set you need.
+
+- C++: `rgpot::StillingerWeberPot` in `CppCore/rgpot/StillingerWeber/SWPot.hpp`.
+- Python: no class.
+- `rgpot-eval`, LAMMPS
+  `pair_coeff` and PLUMED name: `StillingerWeber`, as in `pair_coeff * * StillingerWeber file Si.sw threebody 1 Si`.
+- `potserv`: no type name.
+- Reference:
+  [Stillinger-Weber parameter table](https://rgpot.rgoswami.me/reference/stillinger_weber.html).
+
+#### Functional form
+
+The kernel is `CppCore/rgpot/StillingerWeber/SWPot.cc`.
+For a pair inside `a * sigma`:
+
+`epsilon * A * (B * (sigma/r)^p - (sigma/r)^q) * exp(sigma / (r - a*sigma))`.
+
+For an angle at one centre:
+
+`lambda * epsilon * g_ij * g_ik * (cos(theta) - cos(theta0))^2`,
+
+with `g_ij = exp(gamma * sigma / (r - a*sigma))` taken from the pair row of that
+bond.
+The neighbour cutoff is the largest pair cutoff.
+A positive `tol` is not applied.
+The reduced-gap guard is the one `StillingerWeberSi` uses.
+Lengths are Angstrom, energies are eV, forces are
+eV/Angstrom and the stress is eV/Angstrom^3.
+On the eight-atom cell at 5.431 Angstrom the silicon rows return
+-4.3344783868922141 eV per atom, and the test requires agreement with
+`StillingerWeberSi` within 1e-9.
+
+#### Parameters
+
+The columns are
+`center j k epsilon sigma a lambda gamma cos(theta0) A B p q tol`.
+`center`, `j` and `k` are element symbols or positive integers.
+Silicon uses one row, the constants of `StillingerWeberSi`, with
+`cos(theta0) = -1/3` and `q = 0`.
+Every ordered triplet of the atomic numbers that appear is required, and at most
+32 atomic numbers are accepted.
+`threebody 0` leaves the angle term out.
+
+#### Example
+
+This program has no build requirement beyond `librgpot`.
+It writes one silicon row from the `StillingerWeberSi` constants, in the
+14-column layout above, and reads that row with `fromStream`.
+Both kernels evaluate the same eight-atom cell with `compute_stress` set.
+
+```cpp
+#include <algorithm>
+#include <cmath>
+#include <cstdio>
+#include <sstream>
+#include <vector>
+
+#include "rgpot/StillingerWeber/SWPot.hpp"
+#include "rgpot/StillingerWeber/SWSi.hpp"
+
+int main() {
+  using S = rgpot::StillingerWeberSi;
+  const double a = 5.431;
+  const double fcc[4][3] = {
+      {0.0, 0.0, 0.0}, {0.0, 0.5, 0.5}, {0.5, 0.0, 0.5}, {0.5, 0.5, 0.0}};
+  std::vector<double> pos;
+  for (const auto &b : fcc)
+    for (double shift : {0.0, 0.25})
+      for (int k = 0; k < 3; ++k)
+        pos.push_back((b[k] + shift) * a);
+  const int z[8] = {14, 14, 14, 14, 14, 14, 14, 14};
+  const double box[9] = {a, 0.0, 0.0, 0.0, a, 0.0, 0.0, 0.0, a};
+  std::vector<double> forces(pos.size());
+  std::vector<double> fixed_forces(pos.size());
+
+  char line[512];
+  std::snprintf(line, sizeof line,
+                "Si Si Si %.17g %.17g %.17g %.17g %.17g %.17g %.17g %.17g "
+                "%.17g %.17g %.17g",
+                S::kEpsilon, S::kSigma, S::kCut, S::kLambda, S::kGamma,
+                -1.0 / 3.0, S::kA, S::kB, S::kP, 0.0, 0.0);
+  std::istringstream table(line);
+  const rgpot::StillingerWeberConfig cfg =
+      rgpot::StillingerWeberConfig::fromStream(table);
+  rgpot::StillingerWeberPot pot(cfg);
+  rgpot::StillingerWeberSi fixed;
+
+  rgpot::ForceInput in{8, pos.data(), z, box, true};
+  rgpot::ForceOut out{};
+  out.F = forces.data();
+  rgpot::ForceOut fixed_out{};
+  fixed_out.F = fixed_forces.data();
+  auto energy = [&] {
+    pot.forceImpl(in, &out);
+    return out.energy;
+  };
+  fixed.forceImpl(in, &fixed_out);
+
+  const double e0 = energy();
+  double fmax = 0.0;
+  for (double f : forces) fmax = std::max(fmax, std::fabs(f));
+  std::printf("diamond, a = %.3f: %.6f eV/atom, forces vanish: %s\n", a,
+              e0 / 8.0, fmax < 1e-9 ? "yes" : "no");
+  std::printf("has_stress %d", out.has_stress);
+  if (out.has_stress) {
+    const double trace = out.stress[0] + out.stress[4] + out.stress[8];
+    std::printf(", pressure %.4f GPa", -trace / 3.0 * 160.2176634);
+  }
+  std::printf("\n");
+  std::printf("fixed kernel: %.6f eV/atom", fixed_out.energy / 8.0);
+  if (fixed_out.has_stress) {
+    const double trace =
+        fixed_out.stress[0] + fixed_out.stress[4] + fixed_out.stress[8];
+    std::printf(", pressure %.4f GPa", -trace / 3.0 * 160.2176634);
+  }
+  std::printf("\n");
+
+  pos[0] += 0.1;
+  energy();
+  const double fx = forces[0];
+  const double h = 1e-4;
+  pos[0] += h;
+  const double e_plus = energy();
+  pos[0] -= 2.0 * h;
+  const double e_minus = energy();
+  std::printf("atom 0 moved 0.1 A: Fx %.6f, -dE/dx %.6f eV/A\n", fx,
+              -(e_plus - e_minus) / (2.0 * h));
+  return 0;
+}
+```
+
+```
+diamond, a = 5.431: -4.334478 eV/atom, forces vanish: yes
+has_stress 1, pressure -0.0028 GPa
+fixed kernel: -4.334478 eV/atom, pressure -0.0028 GPa
+atom 0 moved 0.1 A: Fx -1.766072, -dE/dx -1.766072 eV/A
+```
+
+The two kernels print the same energy per atom and the same pressure.
+The pressure is -0.0028 GPa, so 5.431 Angstrom is within a few thousandths of a
+GPa of the minimum, as it is for `SWSi1985`.
+
+#### Literature
+
+- Stillinger and Weber, Phys.
+  Rev. B 31, 5262 (1985), doi:10.1103/PhysRevB.31.5262.
+  The functional form.
+- The column order is the one LAMMPS reads for `pair_style sw`.
 
 ### `EDIP` Environment-dependent interatomic potential for silicon
 
@@ -16620,6 +16793,9 @@ See [Tersoff silicon-carbon (1989)](https://rgpot.rgoswami.me/reference/tersoff_
 - `MiePot` (`PotType::Mie`, `CppCore/rgpot/Mie/`) :: Mie pair inside a cutoff.
   Uniform coefficients apply to every pair, or one row names each unordered
   species pair.
+- `StillingerWeberPot` (`PotType::StillingerWeber`) :: Stillinger-Weber pair and
+  angle terms from a triplet table.
+  See [Stillinger-Weber parameter table](https://rgpot.rgoswami.me/reference/stillinger_weber.html).
 - `ZBLPot` (`PotType::ZBL`) :: Screened nuclear repulsion
   (Ziegler-Biersack-Littmark) with the LAMMPS switching function, on free
   boundaries.
@@ -20587,7 +20763,8 @@ A force-only call does none of that work.
   `CoupledProtonWell`, `CBE`, `D2`, `D2Cpmd`, numbered in that order.
   `MEAM`, `ORCA`, `Engine` and `ORCAC` follow `D2Cpmd`, `LepsCollinear` follows
   `ORCAC`, `QMC` follows `LepsCollinear`, `Buckingham` follows `QMC`, `Born`
-  follows `Buckingham`, and `Mie` follows `Born`.
+  follows `Buckingham`, `Mie` follows `Born`, and `StillingerWeber` follows
+  `Mie`.
 - Errors :: none.
 
 Every enumerator is declared in every build; whether the potential behind it is
@@ -21639,10 +21816,10 @@ A sentence after the fields names a class whose behaviour differs in detail.
 - Applies to :: rgpot::BornPot, rgpot::BuckinghamPot, rgpot::D2CpmdPot,
   rgpot::D2Pot, rgpot::EAMPot, rgpot::EAMTablePot, rgpot::EMTPot,
   rgpot::ExprPot, rgpot::LJClusterPot, rgpot::LJPot, rgpot::MEAMPot,
-  rgpot::MiePot, rgpot::MorsePot, rgpot::SPCEPot, rgpot::StillingerWeberSi,
-  rgpot::SuttonChenPot, rgpot::TIP4PPot, rgpot::TIP4PPtPot, rgpot::TersoffSiC,
-  rgpot::ZBLPot, rgpot::lr::CoulombPot, rgpot::lr::DispersionPot,
-  rgpot::lr::NlhPot
+  rgpot::MiePot, rgpot::MorsePot, rgpot::SPCEPot, rgpot::StillingerWeberPot,
+  rgpot::StillingerWeberSi, rgpot::SuttonChenPot, rgpot::TIP4PPot,
+  rgpot::TIP4PPtPot, rgpot::TersoffSiC, rgpot::ZBLPot, rgpot::lr::CoulombPot,
+  rgpot::lr::DispersionPot, rgpot::lr::NlhPot
 - Inputs :: none.
 - Units :: none.
 - Outputs :: a 64-bit FNV-1a hash of the parameters and a kernel version,
@@ -21666,8 +21843,9 @@ void setNeighbourMode(nlist::Mode mode) noexcept;
 ```
 
 - Applies to :: rgpot::EAMPot, rgpot::EAMTablePot, rgpot::LJClusterPot,
-  rgpot::LJPot, rgpot::MorsePot, rgpot::StillingerWeberSi, rgpot::SuttonChenPot,
-  rgpot::TersoffSiC, rgpot::ZBLPot
+  rgpot::LJPot, rgpot::MorsePot, rgpot::StillingerWeberPot,
+  rgpot::StillingerWeberSi, rgpot::SuttonChenPot, rgpot::TersoffSiC,
+  rgpot::ZBLPot
 - Inputs :: `mode`: `nlist::Mode::Stored` keeps a Verlet list of candidate
   pairs, `nlist::Mode::Stream` walks the cells and stores no pairs,
   `nlist::Mode::Auto` (the default) stores when the index fits in the memory the
@@ -21689,7 +21867,8 @@ void forcePerAtom(const ForceInput &in, ForceOut *out, const PerAtomOut &atoms) 
 
 - Applies to :: rgpot::BornPot, rgpot::BuckinghamPot, rgpot::EAMTablePot,
   rgpot::EMTPot, rgpot::LJClusterPot, rgpot::LJPot, rgpot::MiePot,
-  rgpot::MorsePot, rgpot::SuttonChenPot, rgpot::ZBLPot
+  rgpot::MorsePot, rgpot::StillingerWeberPot, rgpot::SuttonChenPot,
+  rgpot::ZBLPot
 - Inputs :: `in` and `out` as for `forceImpl`; `atoms.energy` (nAtoms doubles or
   null) and `atoms.virial` (6 * nAtoms doubles or null).
 - Units :: per-atom energy and per-atom virial in eV.
@@ -21714,6 +21893,8 @@ void forcePerAtom(const ForceInput &in, ForceOut *out, const PerAtomOut &atoms) 
 
 `rgpot::LJClusterPot` always walks the cells here, so its energy can differ from
 `forceImpl` in the last bits.
+`rgpot::StillingerWeberPot` splits a pair term in half and an angle term in
+thirds.
 
 #### `.locality`
 
@@ -21722,14 +21903,14 @@ void forcePerAtom(const ForceInput &in, ForceOut *out, const PerAtomOut &atoms) 
 ```
 
 - Applies to :: rgpot::BornPot, rgpot::BuckinghamPot, rgpot::EAMTablePot,
-  rgpot::LJPot, rgpot::MiePot, rgpot::MorsePot, rgpot::StillingerWeberSi,
-  rgpot::SuttonChenPot, rgpot::TersoffSiC
+  rgpot::LJPot, rgpot::MiePot, rgpot::MorsePot, rgpot::StillingerWeberPot,
+  rgpot::StillingerWeberSi, rgpot::SuttonChenPot, rgpot::TersoffSiC
 - Inputs :: none.
 - Units :: `cutoff` in the length unit of the potential: Angstrom for
   `rgpot::BornPot`, `rgpot::BuckinghamPot`, `rgpot::LJPot`, `rgpot::MiePot`,
-  `rgpot::MorsePot`, `rgpot::StillingerWeberSi` and `rgpot::TersoffSiC`, the
-  unit of `a` for `rgpot::SuttonChenPot` and the unit of the table for
-  `rgpot::EAMTablePot`.
+  `rgpot::MorsePot`, `rgpot::StillingerWeberPot`, `rgpot::StillingerWeberSi` and
+  `rgpot::TersoffSiC`, the unit of `a` for `rgpot::SuttonChenPot` and the unit
+  of the table for `rgpot::EAMTablePot`.
 - Outputs :: a `rgpot::Locality` from `CppCore/rgpot/Locality.hpp`.
   `cutoff` is the range of each site energy, `pairwise` is true when every
   energy term is a function of one pair distance, and `densities` is the number
@@ -21761,9 +21942,17 @@ many-body range with `densities` 1.
 `rgpot::SuttonChenPot` returns 0 when its cutoff is 0 or less, since it then
 keeps every pair.
 `rgpot::StillingerWeberSi` returns `kCut * kSigma` with `full` set and `reach` 2.
+`rgpot::StillingerWeberPot` returns the largest pair cutoff.
+With the angle term it sets `full` and `reach` 2.
+Without that term it sets `pairwise`.
 `rgpot::TersoffSiC` returns the silicon outer cutoff, 3 Angstrom, with `full`
 set and `reach` 2.
-Both have `densities` 0, and `ghostReach()` is twice the cutoff.
+`rgpot::StillingerWeberSi` and `rgpot::TersoffSiC` have `densities` 0, and
+`ghostReach()` is twice the cutoff.
+`rgpot::StillingerWeberPot` has `densities` 0 in both modes.
+With the angle term, `reach` is 2 and `ghostReach()` is twice the cutoff.
+With `three_body` false, `pairwise` is set, `reach` stays 1 and `ghostReach()`
+equals the cutoff.
 
 #### `.densityStage`
 
@@ -29287,6 +29476,167 @@ Equation (2.8) prints -1.999993 epsilon for the lattice sum at the density
 quoted there.
 `SWSiTest` checks both figures, and checks the analytic gradient against a
 finite difference.
+
+---
+
+# Stillinger-Weber parameter table
+
+Source: docs/orgmode/reference/stillinger_weber.org
+URL: https://rgpot.rgoswami.me/reference/stillinger_weber.html
+
+`StillingerWeberPot` (`PotType::StillingerWeber`) evaluates the two-body and
+three-body potential of Stillinger and Weber, Phys.
+Rev. B 31, 5262 (1985),
+doi:10.1103/PhysRevB.31.5262, with one row per ordered triplet of atomic numbers. `StillingerWeberSi` remains the fixed 1985 silicon kernel and is not changed by this class. Lengths are Angstrom, energies are eV, forces are eV/Angstrom
+and the stress is eV/Angstrom^3.
+The per-atom virial is in eV.
+
+A row is `center j k epsilon sigma a lambda gamma cos(theta0) A B p q tol`.
+`center`, `j` and `k` are atomic numbers.
+The pair between species `i` and `j` uses the row whose second and third atomic
+numbers are both `j` and whose centre is `i`.
+Its energy, for a distance `r` inside `a * sigma`, is
+
+`epsilon * A * (B * (sigma/r)^p - (sigma/r)^q) * exp(sigma / (r - a*sigma))`.
+
+The angle at a centre, for one unordered pair of neighbours, is
+
+`lambda * epsilon * g_ij * g_ik * (cos(theta) - cos(theta0))^2`,
+
+where `g_ij = exp(gamma_ij * sigma_ij / (r_ij - a_ij * sigma_ij))` and the
+screening coefficients are those of the pair row of that bond.
+`lambda` and `epsilon` and `cos(theta0)` are those of the triplet row.
+A pair whose reduced gap is not below zero, or is inside the reduced-gap guard
+of `StillingerWeberSi`, is omitted, as that kernel omits it.
+A positive `tol` is stored and is not applied, so the pair ends at `a * sigma`
+rather than at a shorter neighbour cutoff.
+The neighbour cutoff of the potential is the largest of those pair cutoffs.
+
+Every ordered triplet of the atomic numbers that appear is required.
+The two pair rows of one species pair must carry the same `epsilon`, `sigma`,
+`a`, `gamma`, `A`, `B`, `p` and `q`, so the energy does not depend on which atom
+is stored first.
+The two triplet rows that differ only by the order of the neighbours must carry
+the same `lambda`, `epsilon` and `cos(theta0)`.
+At most 32 atomic numbers may appear.
+A pair is added while visiting the atom with the lower index.
+Each pair uses only its minimum image, and an atom never interacts with its own
+images, matching `StillingerWeberSi`.
+A cell of one atom has energy 0 and stress 0.
+The energy and the stress match a full periodic sum only when the largest
+`a * sigma` is below half the shortest cell height.
+Two atoms on one point contribute no term.
+A call with one atomic number in the table may pass a null species pointer.
+Any other call must pass atomic numbers, and an atomic number with no row
+throws.
+
+With `three_body` the angle term is evaluated, `locality().full` is set and
+`locality().reach` is 2.
+With `three_body` false the angle coefficients are treated as zero, the stored
+rows are left as given, and `locality().pairwise` is set.
+The table kernel offers no staged evaluation, so a staged host keeps using
+`StillingerWeberSi` for silicon.
+A multi-rank `pair_style rgpot` gathers the cell.
+A call writes the Cauchy stress when `ForceInput::compute_stress` is true and
+the cell volume is positive.
+`sigma = (1/V) dE/dstrain`.
+`forcePerAtom` splits each pair energy in half and each angle energy in thirds.
+The per-atom virials sum to `-V sigma`.
+The neighbour list is cached on the instance, so `caps().reentrancy` is
+`PerInstance` and `caps().stress` is true.
+
+The host name is `StillingerWeber`.
+It takes `file`, the path of a table in the column order above, and `threebody`,
+which is `0` or `1`.
+`1` is the default.
+Blank lines and lines whose first non-space character is `#` are dropped.
+An element token is a symbol in the printed case, or a positive integer.
+There is no Python class and no `potserv` type name.
+
+On the eight-atom diamond cell of silicon at 5.431 Angstrom, a table built from
+the `StillingerWeberSi` constants returns the same energy per atom as that
+kernel, -4.3344783868922141 eV.
+The test requires the energy, the forces and the stress of the two kernels to
+agree within 1e-9, including the cell with atom 0 moved by 0.1 Angstrom.
+The untouched silicon kernel returns the same energy it returned before this
+class existed.
+
+#### `rgpot::StillingerWeberConfig`
+
+- Inputs :: `triplets` (one `Triplet` per ordered triplet of atomic numbers) and
+  `three_body` (evaluate the angle term, default true).
+  A `Triplet` names `center`, `j` and `k`, then `epsilon`, `sigma`, `a`,
+  `lambda`, `gamma`, `cos_theta0`, `A`, `B`, `p`, `q` and `tol`.
+  `fromFile` reads those columns from a text file and sets `three_body` from its
+  argument, which defaults to true.
+- Units :: `epsilon` in eV, `sigma` in Angstrom, `a`, `lambda`, `gamma`, `A`,
+  `B`, `p`, `q` and `tol` dimensionless, `cos_theta0` a cosine.
+- Outputs :: the parameters of `rgpot::StillingerWeberPot`.
+- Errors :: `fromFile` throws `std::invalid_argument` when the file cannot be
+  read, a line is not a triplet, or the file has no rows.
+  A file that cannot be opened or read throws "StillingerWeber: cannot read "
+  followed by the path.
+  The end of the file is not a read failure.
+  A failure before that end throws the same message, so a short read does not
+  return a partial table.
+  `fromStream` reads the same columns from a stream.
+  A stream that cannot be read throws "StillingerWeber: cannot read the table".
+  The constructor throws `std::invalid_argument` for the errors of
+  `rgpot::StillingerWeberPot`.
+
+#### `rgpot::StillingerWeberPot`
+
+```cpp
+explicit StillingerWeberPot(const StillingerWeberConfig &c);
+```
+
+- Inputs :: a `rgpot::StillingerWeberConfig`.
+- Units :: energy in eV, forces in eV/Angstrom, stress in eV/Angstrom^3,
+  per-atom energy and per-atom virial in eV.
+- Outputs :: the Stillinger-Weber pair and angle energy.
+  A call writes the stress when `ForceInput::compute_stress` is true and the
+  cell volume is positive.
+  `caps().stress` is true and `caps().periodic` is true.
+  `caps().reentrancy` is `PerInstance`.
+- Errors :: the constructor throws `std::invalid_argument` when the table is
+  empty, a coefficient is not finite, a coefficient that must be non-negative is
+  negative, a cosine is outside [-1, 1], a pair row has a sigma or an a that is
+  not positive, an atomic number is not positive, a triplet is repeated, an
+  ordered triplet is missing, the two pair rows of one species pair differ, the
+  two angle rows of one neighbour pair differ, or more than 32 atomic numbers
+  appear.
+  `forceImpl` and `forcePerAtom` throw in this order, and `compute` is the
+  function that checks.
+  A null `ForceOut` throws `std::invalid_argument` "StillingerWeber: null
+  ForceOut".
+  With one or more atoms, a null cell throws "StillingerWeber: null cell".
+  With one or more atoms, a null position pointer or a null force buffer throws
+  "StillingerWeber: null force buffer".
+  More atoms than an `int` can count throws "StillingerWeber: too many atoms".
+  A null species pointer, when the table names more than one atomic number,
+  throws "StillingerWeber: species are required".
+  That species check runs before the position check.
+  An atomic number with no row throws "StillingerWeber: no parameters for atomic
+  number " followed by the number.
+  A non-finite coordinate throws "StillingerWeber: non-finite position".
+  A non-finite image displacement during the neighbour walk throws the same
+  message, after the walk and before the energy check.
+  A non-finite position is refused before any caller buffer is written.
+  A non-finite energy, force, per-atom value or stress component throws
+  `std::domain_error` "StillingerWeber: non-finite energy or force".
+  That throw also leaves every caller buffer as it was passed in.
+
+#### `rgpot::StillingerWeberPot::config`
+
+```cpp
+[[nodiscard]] const StillingerWeberConfig &config() const noexcept;
+```
+
+- Inputs :: none.
+- Units :: the units of `rgpot::StillingerWeberConfig`.
+- Outputs :: the `rgpot::StillingerWeberConfig` the instance was built with,
+  including the `three_body` flag and the rows as supplied.
+- Errors :: none.
 
 ---
 
@@ -41276,21 +41626,22 @@ Names are matched without case.
 Option values are Angstrom and eV, whatever units the host uses.
 Options come as `key value` pairs separated by spaces.
 
-| Name         | Options                                                                  | Stress |
-|--------------|--------------------------------------------------------------------------|--------|
-| `LJ`         | `u0`, `psi`, `cutoff`, `switch_width`                                    | yes    |
-| `Morse`      | `de`, `a`, `re`, `cutoff`, `switch_width`                                | yes    |
-| `Buckingham` | `a`, `rho`, `c`, `cutoff`, `shift`, `table`                              | yes    |
-| `Born`       | `A`, `rho`, `sigma`, `C`, `D`, `cutoff`, `shift`, `table`                | yes    |
-| `Mie`        | `epsilon`, `sigma`, `n`, `m`, `cutoff`, `shift`, `table`                 | yes    |
-| `SuttonChen` | `preset` (`platinum` or `gold`), `epsilon`, `c`, `a`, `n`, `m`, `cutoff` | yes    |
-| `MEAM`       | `library`, `parameters`, `elements`, `periodic`, `stress`                | yes    |
-| `EAMTable`   | `file`, `format` (`funcfl`, `setfl` or `fs`), `skin`                     | yes    |
-| `SWSi1985`   | none                                                                     | yes    |
-| `TersoffSi`  | none                                                                     | yes    |
-| `EMT`        | `parameters` (`asap` or `rasmussen`)                                     | yes    |
-| `EAMCell`    | none                                                                     | yes    |
-| `CPMD`       | `params`, a serialized `CPMDParams` file                                 | no     |
+| Name              | Options                                                                  | Stress |
+|-------------------|--------------------------------------------------------------------------|--------|
+| `LJ`              | `u0`, `psi`, `cutoff`, `switch_width`                                    | yes    |
+| `Morse`           | `de`, `a`, `re`, `cutoff`, `switch_width`                                | yes    |
+| `Buckingham`      | `a`, `rho`, `c`, `cutoff`, `shift`, `table`                              | yes    |
+| `Born`            | `A`, `rho`, `sigma`, `C`, `D`, `cutoff`, `shift`, `table`                | yes    |
+| `Mie`             | `epsilon`, `sigma`, `n`, `m`, `cutoff`, `shift`, `table`                 | yes    |
+| `SuttonChen`      | `preset` (`platinum` or `gold`), `epsilon`, `c`, `a`, `n`, `m`, `cutoff` | yes    |
+| `MEAM`            | `library`, `parameters`, `elements`, `periodic`, `stress`                | yes    |
+| `EAMTable`        | `file`, `format` (`funcfl`, `setfl` or `fs`), `skin`                     | yes    |
+| `SWSi1985`        | none                                                                     | yes    |
+| `StillingerWeber` | `file`, `threebody` (`0` or `1`)                                         | yes    |
+| `TersoffSi`       | none                                                                     | yes    |
+| `EMT`             | `parameters` (`asap` or `rasmussen`)                                     | yes    |
+| `EAMCell`         | none                                                                     | yes    |
+| `CPMD`            | `params`, a serialized `CPMDParams` file                                 | no     |
 
 A build with the Fortran potentials also accepts `SWSi` and `LenoskySi` (with a
 stress), and `EDIP`, `EAMAl`, `FeHe` and `CuH2` (without one).
@@ -41346,12 +41697,19 @@ A non-empty Buckingham `table` replaces `a`, `rho` and `c`.
 `Mie` reads `n` and `m` as real numbers, and `shift` as 0 or 1.
 A Mie `table` lists rows as `Z1-Z2:epsilon:sigma:n:m`, separated by commas.
 A Mie row may use an element symbol in place of an atomic number.
+`StillingerWeber` reads `file`, a triplet table, and `threebody`.
+`threebody` defaults to `1`.
+`0` drops the angle term and reports a pairwise range.
+The cutoff a host reads is the largest pair cutoff in the file.
+A host cutoff is not an option.
 An unknown name stops with a message that lists the names this build accepts.
 An option the potential does not take, an option given twice, or a value that is
 not a number (or not an integer, for SuttonChen `n` and `m`, for MEAM `periodic`
-and `stress`, and for Buckingham, Born and Mie `shift`) stops with a message
-that names the option.
+and `stress`, for Buckingham, Born and Mie `shift`, and for StillingerWeber
+`threebody`) stops with a message that names the option.
 A Buckingham, Born or Mie `shift` other than `0` or `1` is rejected.
+A StillingerWeber `threebody` other than `0` or `1` throws "StillingerWeber:
+threebody is 0 or 1".
 MEAM names such an option before it opens the library file.
 `Born` takes `shift` as 0 or 1.
 Its `table` is a comma-separated list of `Z1-Z2:A:rho:sigma:C:D`.
@@ -41518,6 +41876,11 @@ still bins at 470 and the mesh is too fine at 471, through 1e20.
 The row-shear cell still bins at 2313 and the mesh is too fine at
 2314, through 1e20.
 An orthorhombic cell of edge 1e8 returns that energy the same way.
+
+StillingerWeberPot evaluates Stillinger-Weber pair and angle terms from a
+triplet table. The host name StillingerWeber reads that table from a file.
+Per-atom energies, per-atom virials and the Cauchy stress are available.
+The fixed silicon kernel is unchanged.
 
 A force-only call clears `has_stress` and the tensor, with the same energy and forces. `LJPot`, `MorsePot`, `ZBLPot`, `StillingerWeberSi` and `TersoffSiC` used to fill the stress on every call. The Fortran `SWPot` force call did too; its batch call passed a null virial and did not.
 

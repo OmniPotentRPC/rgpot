@@ -552,6 +552,40 @@ def test_refuses_other_units(tmp_path):
     assert "needs units metal" in error_of(tmp_path, commands)
 
 
+def test_stillinger_weber_angle_refuses_centroid(tmp_path):
+    """The angle term leaves the centroid stress unavailable. With
+    threebody 0 the centroid stress equals the per-atom virial."""
+    table = tmp_path / "si.sw"
+    table.write_text(
+        "Si Si Si 2.1683 2.0951 1.8 21 1.2 -0.333333333333 7.049556277 "
+        "0.6022245584 4 0 0\n"
+    )
+    base = [
+        "units metal",
+        "atom_style atomic",
+        "atom_modify map array",
+        "boundary p p p",
+        "region box block 0 10 0 10 0 10",
+        "create_box 1 box",
+        "create_atoms 1 single 1 1 1 units box",
+        "create_atoms 1 single 2.5 1 1 units box",
+        "create_atoms 1 single 1 2.5 1 units box",
+        "mass * 28.085",
+        f"plugin load {PLUGIN}",
+        "pair_style rgpot 10",
+    ]
+
+    def coeff(threebody: int) -> list[str]:
+        return [f"pair_coeff * * StillingerWeber file {table} threebody {threebody} Si"]
+
+    refused = base + coeff(1) + [
+        "compute cvatom all centroid/stress/atom NULL virial",
+        "run 0",
+    ]
+    assert "centroid/stress/atom" in error_of(tmp_path, refused)
+    check_per_atom_sums("StillingerWeber threebody 0", per_atom_case(tmp_path, base, coeff(0)))
+
+
 @pytest.mark.parametrize("compute", ["pe/atom", "stress/atom NULL"])
 def test_refuses_per_atom_requests_without_them(tmp_path, compute):
     """A potential without forcePerAtom refuses the request and names itself."""
