@@ -91,9 +91,9 @@ TEST_CASE("an open axis is left as it is", "[loaded]") {
   // A sheared cell with an open axis has no wrap; the nearest image
   // serves it, and the open component stays.
   const double sheared[9] = {10, 0, 0, 2, 10, 0, 0, 0, 10};
-  const double near[3] = {12.5, 10.5, 25};
+  const double sheared_diff[3] = {12.5, 10.5, 25};
   double sheared_out[3]{};
-  REQUIRE(rgpot_minimage_wrap(sheared, slab, near, 1, sheared_out) == 0);
+  REQUIRE(rgpot_minimage_wrap(sheared, slab, sheared_diff, 1, sheared_out) == 0);
   CHECK(sheared_out[2] == 25);
   const double len2 = sheared_out[0] * sheared_out[0] + sheared_out[1] * sheared_out[1];
   CHECK(len2 < 12.5 * 12.5 + 10.5 * 10.5);
