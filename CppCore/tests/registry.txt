@@ -479,6 +479,8 @@ gromacs_mdrun | core posix probe | custom timeout=300 | @engines
 gromacs_unit_reference | core posix probe | custom | @engines
 gromacs_dropin_api | core posix probe | custom timeout=300 | @engines
 gromacs_dropin_mdrun | core posix probe | custom timeout=1800 | @engines
+gromacs_host_release_token | core posix probe | custom | @engines
+gromacs_host_release | core posix probe | custom timeout=120 | @engines
 openmm_lj | core posix probe | custom timeout=120 | @engines
 openmm_session | core posix probe | custom timeout=120 | @engines
 openmm_analytic | core posix probe | custom timeout=300 | @engines
