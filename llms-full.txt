@@ -41139,6 +41139,12 @@ The energy can be shifted by its value at the cutoff. The force is the
 derivative of the unshifted pair. pair_coeff, PLUMED, rgpot-eval and
 potserv accept the name Buckingham.
 
+The `Context7 docs` workflow runs on each push to `develop`. It exports
+every Org document to Markdown with `scripts/org_to_md.sh`, adds the
+authored Markdown and a `context7.json`, and force-pushes that tree as one
+parentless commit to the orphan branch `context7-docs`, which Context7 can
+index because it does not read Org.
+
 Core builds on MinGW and macOS link again. MinGW builds emit the
 C++20 `starts_with` and `ends_with` string members that the
 toolchain's import library lacks. macOS shared builds keep the
