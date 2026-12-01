@@ -70,10 +70,10 @@ must work in a build that has none.
 =EamTablePotential::force= returns the energy and the forces.
 It repeats the steps of the previous section, so the two implementations are
 checked against the same LAMMPS data rather than against each other.
-It differs from =EAMTablePot= in what it leaves out: no pair list and
-no per-atom terms.
-The stress callback writes the Cauchy stress of a periodic cell when the
-caller asks.
+It differs from =EAMTablePot= in what it leaves out: no pair list and no
+per-atom terms.
+The stress callback writes the Cauchy stress of a periodic cell when the caller
+asks.
 It visits every pair and takes the nearest image of the partner from rounded
 fractional coordinates, so a periodic call needs every face spacing above twice
 the cutoff, and the call fails with =RGPOT_INVALID_PARAMETER= for a smaller

@@ -1198,8 +1198,8 @@ Voigt order (xx, yy, zz, yz, xz, xy) with the ASE sign, \(\sigma = V^{-1}
 | `stresses` | `LJPot`, `MorsePot`, `EMTPot`, and a default `EAMTablePot` |
 
 `free_energy` equals `energy`: these potentials have no electronic entropy term.
-For `LJPot`, `LJClusterPot`, `MorsePot` and `EAMTablePot`, a pair term goes
-half to each atom in `energies`.
+For `LJPot`, `LJClusterPot`, `MorsePot` and `EAMTablePot`, a pair term goes half
+to each atom in `energies`.
 An `EMTPot` entry is that atom's own `Ec + Eas - E0`.
 `stresses` is the per-atom virial over the cell volume, the convention of ASE's
 `LennardJones`; it sums to `stress`.
@@ -1811,8 +1811,8 @@ virial stays analytic.
 On the domain path `StageTally::stress` is set for a global or per-atom virial
 when the potential advertises stress.
 The strain difference is not a domain step.
-When the potential does not advertise stress, `mode domain` errors at `init`,
-as it does for any potential that cannot use that path.
+When the potential does not advertise stress, `mode domain` errors at `init`, as
+it does for any potential that cannot use that path.
 Only `mode auto` falls back to the gather path.
 When the potential returns a stress, that stress is the global virial.
 Otherwise, and always with `pair_style rgpot cutoff virial fd`, each component
@@ -1842,8 +1842,8 @@ The per-atom virial of every pair, with the force on atom \(i\) equal to
 \(f\,\mathbf{d}\otimes\mathbf{d}/2\) on each atom.
 For EAM \(f\) includes the embedding derivatives, so the split is that of
 `pair_style eam`, `eam/alloy` and `eam/fs`.
-For `LJ`, `Morse`, `Born`, `Buckingham`, `SuttonChen` and `EAMTable` every
-force is a central pair force, so the centroid stress is the same tensor.
+For `LJ`, `Morse`, `Born`, `Buckingham`, `SuttonChen` and `EAMTable` every force
+is a central pair force, so the centroid stress is the same tensor.
 
 On the gather path rank 0 fills the per-atom arrays on the gathered box and they
 are scattered by tag like the forces.
@@ -1863,12 +1863,12 @@ The energy of an atom is its own `Ec + Eas - E0`.
 `Ec + Eas - E0` because `subtractE0` stays true.
 The virial is the negation of that atom's share of the strain derivative.
 `EMTPot` recovers the share by multiplying each component from
-`EMT::GetStresses` by 4.1887902048 times the cube of that element's `seq`,
-which undoes the atomic-volume division in that function, and then negates
-the component.
+`EMT::GetStresses` by 4.1887902048 times the cube of that element's `seq`, which
+undoes the atomic-volume division in that function, and then negates the
+component.
 The per-atom virials sum to minus the cell volume times the stress.
-The plugin sets `centroidstressflag` to `CENTROID_SAME` for every potential
-that provides a per-atom virial, `EMT` included.
+The plugin sets `centroidstressflag` to `CENTROID_SAME` for every potential that
+provides a per-atom virial, `EMT` included.
 `compute centroid/stress/atom` therefore returns the six components of
 `stress/atom` and then `yx`, `zx` and `zy` copied from `xy`, `xz` and `yz`.
 The copy is exact because the EMT contributions are central forces.
@@ -1880,16 +1880,16 @@ The plugin does not accumulate a separate centroid stress.
 `EMT` declares no finite range, so `mode domain` stops for it and `mode auto`
 gathers.
 
-The engine form and the other potentials (`SWSi1985`, `TersoffSi`, `EAMCell`
-and the Fortran potentials) have no per-atom split.
+The engine form and the other potentials (`SWSi1985`, `TersoffSi`, `EAMCell` and
+the Fortran potentials) have no per-atom split.
 A per-atom request with them stops the run with an error that names the
 potential, for example
 `pair_style rgpot: the rgpot potential TersoffSi has no per-atom energy or virial`.
 
 In C++ the split is the non-virtual member
-`forcePerAtom(const ForceInput &, ForceOut *, const PerAtomOut &)` of
-`BornPot`, `BuckinghamPot`, `EAMTablePot`, `EMTPot`, `LJClusterPot`, `LJPot`,
-`MorsePot`, `SuttonChenPot` and `ZBLPot`.
+`forcePerAtom(const ForceInput &, ForceOut *, const PerAtomOut &)` of `BornPot`,
+`BuckinghamPot`, `EAMTablePot`, `EMTPot`, `LJClusterPot`, `LJPot`, `MorsePot`,
+`SuttonChenPot` and `ZBLPot`.
 It fills the `ForceOut` as `forceImpl` does and writes `PerAtomOut::energy` (one
 per atom) and `PerAtomOut::virial` (six per atom, `xx yy zz yz xz xy`, summing
 to \(-V\sigma\)); either pointer may be null.
@@ -1965,8 +1965,8 @@ The numbers below are from one run; the tests assert looser bounds.
   Its pressure is within 3e-7 bar of the named LJ and its analytic stress.
 - EMT Cu advertises stress, so the plugin requests it and the pressure is
   \(-\sigma\) as `rgpot-eval` prints it.
-  `test_global_virial_comes_from_the_requested_stress` asserts
-  `dp < 1e-9 * max(1.0, max(abs(p) for p in virial_p))` on a compressed cell.
+  `test_global_virial_comes_from_the_requested_stress` asserts `dp < 1e-9 * max(1.0, max(abs(p) for p in virial_p))`
+  on a compressed cell.
   With `virial fd` the pressure is within 7e-6 bar of an independent difference
   from `rgpot-eval`.
 - A `NULL` type under `hybrid/overlay` with `lj/cut` matches `lj/cut` alone, on
@@ -1989,8 +1989,8 @@ The numbers below are from one run; the tests assert looser bounds.
   `pe/atom` sums to the energy exactly.
   `stress/atom` sums to \(-PV\) within 3e-8 bar Å^3 of a component of 7.4e7.
   `centroid/stress/atom` equals `stress/atom`.
-- Other units, free boundaries, per-atom requests with `TersoffSi` or an
-  engine, unknown names and unknown symbols each stop with an error.
+- Other units, free boundaries, per-atom requests with `TersoffSi` or an engine,
+  unknown names and unknown symbols each stop with an error.
 - The domain path against the gather path and the native style, with `newton on`
   and `off`.
   Lennard-Jones against `lj/cut` and CuNi against `eam/alloy`, orthogonal and
@@ -4188,34 +4188,34 @@ URL: https://rgpot.rgoswami.me/howto/qmcpack.html
 A variational or diffusion Monte Carlo energy is a sample mean, so the reply
 carries three numbers: the energy, one standard error of it, and the effective
 number of independent samples behind that error.
-A surrogate model such as a Gaussian process takes the squared standard error
-as the noise of the observation.
+A surrogate model such as a Gaussian process takes the squared standard error as
+the noise of the observation.
 
 Two limits apply to every call.
 
 - Forces are not returned.
   Over RPC the reply has `forcesValid = false` and an empty `forces` list.
   In process every entry of `ForceOut::F` is a NaN.
-- The caller owns the mapping from a geometry to its orbital file.
-  rgpot does not run the density functional step that produces the orbitals.
+- The caller owns the mapping from a geometry to its orbital file. rgpot does
+  not run the density functional step that produces the orbitals.
   The caller prepares one file per geometry and names it with an integer key.
 
 The class is in `CppCore/rgpot/QMCPot/` and reports `PotType::QMC`.
 It is the frontend of the split qmcpackc engine: it opens `libqmcpackc` at run
 time and keeps one engine session.
-The engine renders the input, runs QMCPACK, reads the `scalar.dat` and
-estimates the error, so rgpot links no QMCPACK library and carries no QMCPACK
-code, parser or estimator.
+The engine renders the input, runs QMCPACK, reads the `scalar.dat` and estimates
+the error, so rgpot links no QMCPACK library and carries no QMCPACK code, parser
+or estimator.
 The energy of a geometry is cumulative.
 A call for the geometry of the call before it makes the engine sample further
 and pool the new blocks with the earlier ones, so the error bar shrinks from
 call to call.
-QMCPACK is described in Kim et al., J. Phys.: Condens. Matter 30, 195901
-(2018),
-doi:10.1088/1361-648X/aab9c3, and in Kent et al., J. Chem. Phys. 152, 174105 (2020), doi:10.1063/5.0004860.
-[The backend reference](https://rgpot.rgoswami.me/reference/cpp_backends.html) lists the class
-members, and [PotentialConfig arms](https://rgpot.rgoswami.me/reference/potential_config.html)
-lists the wire fields.
+QMCPACK is described in Kim et al., J. Phys.: Condens.
+Matter 30, 195901 (2018), doi:10.1088/1361-648X/aab9c3, and in Kent et al., J.
+Chem.
+Phys. 152, 174105 (2020),
+doi:10.1063/5.0004860. [The backend reference](https://rgpot.rgoswami.me/reference/cpp_backends.html) lists the class members, and [[file:../reference/potential_config.org][PotentialConfig
+arms]] lists the wire fields.
 
 ### Build
 
@@ -4315,22 +4315,22 @@ The `qmcpack` arm of `PotentialConfig` carries a `QmcpackParams`.
 | `orbitalFileTemplate`     | empty     | Path with `@RGPOT_ORBITAL_KEY@`                              |
 
 `command` is an argument vector, not a shell line, so no quoting applies.
-In each argument, `@RGPOT_INPUT@` becomes the input file name and
-`@RGPOT_WORKDIR@` the run directory, which is also the working directory of
-the process.
+In each argument,
+`@RGPOT_INPUT@` becomes the input file name and `@RGPOT_WORKDIR@` the run
+directory, which is also the working directory of the process.
 The first argument is a path, or a bare name looked up on `PATH`.
 A parallel launch is spelled out in full, for example `mpirun`, `-np`, `32`,
 `qmcpack`, `@RGPOT_INPUT@`.
 An empty `command` selects the arm of the engine that runs QMCPACK inside the
-process and keeps the wavefunction and the walkers in memory between calls;
-only a build of the engine linked to QMCPACK has it.
+process and keeps the wavefunction and the walkers in memory between calls; only
+a build of the engine linked to QMCPACK has it.
 
 Without `targetEnergyUncertainty` each request runs one section.
 With it, one request runs sections until the pooled standard error is at or
 below the target or the pool holds `maxBlocks` blocks, so `maxBlocks` is
 required with a target.
-A request that finds the target already met runs nothing and returns the
-pooled result.
+A request that finds the target already met runs nothing and returns the pooled
+result.
 
 ```python
 config = schema.PotentialConfig.new_message()
@@ -4353,8 +4353,8 @@ assert reply.ok, reply.message
 
 `potserv <port> QMCPACK` starts a server with no configuration.
 A `calculate` before `configure` fails with a message that says so.
-Each `configure` with the `qmcpack` arm replaces the configuration and starts
-a new engine session, which drops the pooled blocks; a rejected one leaves the
+Each `configure` with the `qmcpack` arm replaces the configuration and starts a
+new engine session, which drops the pooled blocks; a rejected one leaves the
 previous configuration in place.
 
 ### Name the orbital file
@@ -4368,9 +4368,9 @@ The key belongs to one request, and a request with another key is another
 geometry to the engine: it starts a new pool.
 A request without a key, sent to a system template that holds
 `@RGPOT_ORBITAL_FILE@` or `@RGPOT_ORBITAL_KEY@`, fails before anything runs.
-Neither rgpot nor the engine checks that the file exists or that it belongs to the geometry;
-QMCPACK reports a missing file, and the wrong orbitals for a geometry give a
-wrong energy without any error.
+Neither rgpot nor the engine checks that the file exists or that it belongs to
+the geometry; QMCPACK reports a missing file, and the wrong orbitals for a
+geometry give a wrong energy without any error.
 
 ### Read the result
 
@@ -4382,8 +4382,8 @@ wrong energy without any error.
 | `PotentialResult.forcesValid`       | false                                                |
 | `PotentialResult.forces`            | empty                                                |
 
-`Capabilities.energyStochastic` is true for this backend and its operations
-list holds `energy` only, so a client can learn both before the first call.
+`Capabilities.energyStochastic` is true for this backend and its operations list
+holds `energy` only, so a client can learn both before the first call.
 
 ```python
 request = schema.ForceInput.new_message()
@@ -4398,31 +4398,31 @@ assert not result.forcesValid
 ```
 
 The ASE calculator `rgpot.ase.RgpotRpcCalculator` reads the same fields.
-Against this backend it implements `energy` and `free_energy` only, puts
-`energy_uncertainty` and `energy_samples` in `results`, and raises
-`PropertyNotImplementedError` for forces.
+Against this backend it implements `energy` and
+`free_energy` only, puts `energy_uncertainty` and `energy_samples` in `results`,
+and raises `PropertyNotImplementedError` for forces.
 The Rust client call is `RpcClient::calculate_energy`, which returns an
 `EnergyEstimate`.
 
 ### How the error bar is computed
 
 The engine computes it; its documentation has the full statement.
-QMCPACK writes one `scalar.dat` per section, with one row per block and a
-header line that names the columns, and the engine takes `LocalEnergy`,
+QMCPACK writes one `scalar.dat` per section, with one row per block and a header
+line that names the columns, and the engine takes `LocalEnergy`,
 `LocalEnergy_sq` and `BlockWeight` by name.
 
 1. A section that starts new walkers loses its leading `equilibrationBlocks`
    rows.
-   When that field is 0 the count is chosen by the marginal standard error
-   rule of White, Simulation 69, 323 (1997), doi:10.1177/003754979706900601.
+   When that field is 0 the count is chosen by the marginal standard error rule
+   of White, Simulation 69, 323 (1997), doi:10.1177/003754979706900601.
    A section that continues the walkers of the section before it keeps every
    row.
 2. The rows every section of the geometry keeps are pooled, in the order the
    sections ran.
 3. The energy is the mean of `LocalEnergy` weighted by `BlockWeight` over the
    pool.
-4. The standard error follows Flyvbjerg and Petersen, J. Chem. Phys. 91, 461
-   (1989), doi:10.1063/1.457480.
+4. The standard error follows Flyvbjerg and Petersen, J. Chem.
+   Phys. 91, 461 (1989), doi:10.1063/1.457480.
    Neighbouring blocks are merged in pairs, again and again, and the standard
    error of the mean is computed at every level.
    The engine reports the first level that no later level exceeds by more than
@@ -4431,9 +4431,9 @@ header line that names the columns, and the engine takes `LocalEnergy`,
    ratio of the standard error at level 0 to the one reported.
 
 The call is an error while fewer than 16 rows are pooled.
-When the level reported holds fewer than 16 merged blocks the estimate was
-still growing; the engine then reports the largest standard error of any level
-and does not count a target as met.
+When the level reported holds fewer than 16 merged blocks the estimate was still
+growing; the engine then reports the largest standard error of any level and
+does not count a target as met.
 Plan a section for at least 64 blocks.
 
 ### Failures
@@ -5741,8 +5741,7 @@ URL: https://rgpot.rgoswami.me/howto/potentials-pair.html
 This page covers the classical pair potentials of rgpot and the three host
 wrappers around the shifted Lennard-Jones form.
 `LJ`, `LJCluster`, `Morse`, `Born`, `ZBL`, `Buckingham`, `Mie` and `SuttonChen`
-are C++ kernels in
-`CppCore/rgpot/`.
+are C++ kernels in `CppCore/rgpot/`.
 `Lammps`, `Gromacs` and `OpenMM` are the shifted Lennard-Jones potential seen
 through a molecular dynamics engine, in that engine's units where it has any.
 Each section gives the functional form read from the kernel, every parameter
@@ -6197,8 +6196,8 @@ negative.
 #### What it is and how to reach it
 
 `Born` is the Born-Mayer-Huggins pair, the form LAMMPS calls `pair_style born`.
-Use it for a short-range ionic repulsion, an attraction in r to the minus 6
-and a term in r to the minus 8, inside a cutoff.
+Use it for a short-range ionic repulsion, an attraction in r to the minus 6 and
+a term in r to the minus 8, inside a cutoff.
 Coulomb is not part of this pair.
 In C++ it is `rgpot::BornPot`, built from `rgpot::BornConfig` (header
 `CppCore/rgpot/Born/BornPot.hpp`).
@@ -6211,13 +6210,12 @@ names in [Potential names](https://rgpot.rgoswami.me/reference/potential_names.h
 
 #### Functional form
 
-From `CppCore/rgpot/Born/BornPot.cc`, for every pair with distance `r` up to
-the cutoff:
+From `CppCore/rgpot/Born/BornPot.cc`, for every pair with distance `r` up to the
+cutoff:
 
-- the unshifted pair energy is
-  `A exp((sigma - r) / rho) - C / r^6 + D / r^8`;
-- with `shift` set, the pair energy subtracts that expression at the cutoff,
-  and the force is still the derivative of the unshifted pair;
+- the unshifted pair energy is `A exp((sigma - r) / rho) - C / r^6 + D / r^8`;
+- with `shift` set, the pair energy subtracts that expression at the cutoff, and
+  the force is still the derivative of the unshifted pair;
 - the force on atom `i` is `fscale * (r_i - r_j)`, with
   `fscale = (A / rho) exp((sigma - r) / rho) / r - 6 C / r^8 + 8 D / r^10`;
 - a zero `C` or a zero `D` omits that term;
@@ -6226,16 +6224,16 @@ the cutoff:
 A used `rho` must be positive, and its reciprocal must be finite.
 `A`, `sigma`, `C` and `D` may be any finite value, so a positive `D` is a
 repulsion and a negative `D` is an attraction.
-The constructor rejects a cutoff at which the pair energy or the pair force
-is not finite, whether or not `shift` is set.
+The constructor rejects a cutoff at which the pair energy or the pair force is
+not finite, whether or not `shift` is set.
 A non-finite energy, force or stress throws.
 The minimum image is taken in every direction.
-With fewer than two million atoms the neighbour list is stored, and its skin
-is one fifth of the cutoff.
+With fewer than two million atoms the neighbour list is stored, and its skin is
+one fifth of the cutoff.
 An empty `pairs` list uses the five uniform coefficients and does not read
 atomic numbers.
-A non-empty list replaces those five fields: each entry is one unordered
-species pair, and a second entry for the same pair is an error.
+A non-empty list replaces those five fields: each entry is one unordered species
+pair, and a second entry for the same pair is an error.
 A call writes the stress only when `ForceInput::compute_stress` is set and the
 cell volume is positive.
 The stress is eV/Angstrom^3.
@@ -6253,8 +6251,8 @@ The stress is eV/Angstrom^3.
 | `shift`   | subtract the pair energy at the cutoff    | none            |
 | `table`   | `Z1-Z2:A:rho:sigma:C:D` rows, comma separated | none        |
 
-The uniform defaults are the example coefficients on the LAMMPS `pair_style born`
-page, with a cutoff of 10 Angstrom and no shift.
+The uniform defaults are the example coefficients on the LAMMPS
+`pair_style born` page, with a cutoff of 10 Angstrom and no shift.
 The program below prints them.
 `table` accepts an element symbol or an atomic number on each side of the dash.
 A symbol must match the case of `rgpot::elements::symbols`.
@@ -6324,11 +6322,11 @@ shifted force on atom 1 11.3646660117 eV/A
   It does not define this pair.
 - Fumi and Tosi, J. Phys.
   Chem.
-  Solids 25, 31-43 (1964), doi:10.1016/0022-3697(64)90159-3, and Tosi and Fumi,
-  the same journal, 25, 45-52 (1964), doi:10.1016/0022-3697(64)90160-x:
+  Solids 25, 31-43 (1964),
+  doi:10.1016/0022-3697(64)90159-3, and Tosi and Fumi, the same journal, 25, 45-52 (1964), doi:10.1016/0022-3697(64)90160-x:
   ionic sizes and Born repulsive parameters for NaCl-type alkali halides.
-- Born and Mayer, Z. Phys.
-  75, 1-18 (1932), doi:10.1007/bf01340511: the lattice theory of ionic crystals.
+- Born and Mayer, Z. Phys. 75, 1-18 (1932), doi:10.1007/bf01340511: the lattice
+  theory of ionic crystals.
 - The kernel follows the LAMMPS `pair_style born` energy, including the sign of
   the `r` to the minus 8 term and the optional energy shift.
   The Coulomb styles of that page are not this potential.
@@ -6373,7 +6371,8 @@ From `CppCore/rgpot/ZBL/ZBLPot.cc`, for a pair of atomic numbers `Zi` and `Zj`
 - pairs beyond `cut_global` contribute nothing.
 
 Boundaries are free: no minimum image is applied and `caps().periodic` is false.
-The call writes the stress only when `ForceInput::compute_stress` is set and the cell volume is positive.
+The call writes the stress only when `ForceInput::compute_stress` is set and the
+cell volume is positive.
 The source comments that its screening exponents are those carried by the LAMMPS
 source and differ from the published values in the last digits.
 
@@ -6494,8 +6493,8 @@ for each species pair.
 In C++ it is `rgpot::BuckinghamPot`, built from `rgpot::BuckinghamConfig`
 (header `CppCore/rgpot/Buckingham/BuckinghamPot.hpp`).
 Python has no Buckingham class.
-`pair_coeff * * Buckingham`, the PLUMED action and `rgpot-eval Buckingham`
-take `a`, `rho`, `c`, `cutoff`, `shift` and `table`.
+`pair_coeff * * Buckingham`, the PLUMED action and `rgpot-eval Buckingham` take
+`a`, `rho`, `c`, `cutoff`, `shift` and `table`.
 `potserv <port> Buckingham` serves the default configuration.
 The constructors and their errors are in
 [C++ potentials](https://rgpot.rgoswami.me/reference/cpp_potentials.html), and the option names
@@ -6503,42 +6502,41 @@ in [Potential names](https://rgpot.rgoswami.me/reference/potential_names.html).
 
 #### Functional form
 
-From `CppCore/rgpot/Buckingham/BuckinghamPot.cc`, for every pair with `r` up
-to the cutoff:
+From `CppCore/rgpot/Buckingham/BuckinghamPot.cc`, for every pair with `r` up to
+the cutoff:
 
 - the bare pair energy is `A exp(-r/rho) - C/r^6`;
 - with `shift` false, that energy is the pair energy;
-- with `shift` true, the pair energy is the bare energy minus its value at
-  the cutoff, and the force is still the derivative of the bare energy;
+- with `shift` true, the pair energy is the bare energy minus its value at the
+  cutoff, and the force is still the derivative of the bare energy;
 - the force on atom `i` along `d = r_i - r_j` is `fscale * d` with
   `fscale = (A/rho) exp(-r/rho) / r - 6 C / r^8`.
 
-The attraction is evaluated from powers of `1/r^2`, and it is skipped
-when `C` is 0.
+The attraction is evaluated from powers of `1/r^2`, and it is skipped when `C`
+is 0.
 As `r` goes to 0 that attraction and its force are undefined.
-A separation of 0, or any pair that makes the energy or a force
-component non-finite, throws `std::domain_error`.
+A separation of 0, or any pair that makes the energy or a force component
+non-finite, throws `std::domain_error`.
 
 Pairs with `r` above the cutoff contribute nothing.
 A pair at exactly the cutoff is included.
 The cell is required.
-The neighbour layer folds an orthorhombic cell with round-to-nearest images
-and a cell that is not orthorhombic with the general minimum image.
-The call writes the stress only when `ForceInput::compute_stress` is set and
-the cell volume is positive.
+The neighbour layer folds an orthorhombic cell with round-to-nearest images and
+a cell that is not orthorhombic with the general minimum image.
+The call writes the stress only when `ForceInput::compute_stress` is set and the
+cell volume is positive.
 An empty species list does not read atomic numbers.
 A non-empty list selects `A`, `rho` and `C` by the unordered pair of atomic
 numbers and does not mix missing pairs.
 In the stored neighbour mode the skin is one fifth of the cutoff.
-Below two million atoms, `Auto` asks the neighbour layer for a stored
-list. At two million atoms and above it passes `Auto` through.
-The layer stores the pair index when that index fits in a 32-bit
-offset and in the memory reported as available, and it streams when
-the index does not fit.
-When available memory is not reported the layer still stores the index
-that fits the 32-bit bound.
-A stored request is held to the same fit test, so the atom count
-does not by itself switch the walk to a stream.
+Below two million atoms, `Auto` asks the neighbour layer for a stored list.
+At two million atoms and above it passes `Auto` through.
+The layer stores the pair index when that index fits in a 32-bit offset and in
+the memory reported as available, and it streams when the index does not fit.
+When available memory is not reported the layer still stores the index that fits
+the 32-bit bound.
+A stored request is held to the same fit test, so the atom count does not by
+itself switch the walk to a stream.
 
 #### Parameters
 
@@ -6557,9 +6555,9 @@ The example below prints these defaults as 10.0, 0.0, 1.0, 0.0 and shift 0.
 `pair_coeff` and `rgpot-eval` use the same names in lower case, and `cutoff`
 defaults to the host cutoff when that cutoff is positive.
 `table` replaces the uniform `A`, `rho` and `C`.
-The LAMMPS `pair_style buck` page gives one example coefficient set,
-`A` 100 eV, `rho` 1.5 Angstrom and `C` 200 eV Angstrom^6, with a style cutoff
-of 2.5 Angstrom.
+The LAMMPS `pair_style buck` page gives one example coefficient set, `A` 100 eV,
+`rho` 1.5 Angstrom and `C` 200 eV Angstrom^6, with a style cutoff of 2.5
+Angstrom.
 Those numbers are an example, not a default of this class.
 
 #### Example
@@ -6611,73 +6609,57 @@ has_stress 1
 ```
 
 An independent evaluation of the formula, in double precision, prints the same
-energy 23.234713811573 eV, the same force on atom 1, 8.198142541048 eV/Angstrom,
-and the same `stress_xx`, -2.561919544078e-04 eV/Angstrom^3.
+energy 23.234713811573 eV, the same force on atom 1, 8.198142541048
+eV/Angstrom, and the same `stress_xx`, -2.561919544078e-04 eV/Angstrom^3.
 The cell side in the program is 40.0 Angstrom.
 
 #### Literature
 
-- Buckingham, Proc. R. Soc. Lond. A 168, 264 (1938),
-  doi:10.1098/rspa.1938.0173, the exp-6 equation of state for helium, neon
-  and argon.
+- Buckingham, Proc.
+  R. Soc.
+  Lond.
+  A 168, 264 (1938), doi:10.1098/rspa.1938.0173, the exp-6 equation of state for
+  helium, neon and argon.
   The kernel here is the pair term of that form, not a fit from the paper.
-- Thompson and coauthors, Comput. Phys. Commun. (2022),
-  doi:10.1016/j.cpc.2021.108171, LAMMPS.
-  `pair_style buck` is the form implemented in `BuckinghamPot.cc`, including
-  the optional energy shift.
-- Abraham and coauthors, SoftwareX (2015),
-  doi:10.1016/j.softx.2015.06.001, GROMACS.
+- Thompson and coauthors, Comput.
+  Phys.
+  Commun. (2022), doi:10.1016/j.cpc.2021.108171, LAMMPS.
+  `pair_style buck` is the form implemented in `BuckinghamPot.cc`, including the
+  optional energy shift.
+- Abraham and coauthors, SoftwareX (2015), doi:10.1016/j.softx.2015.06.001,
+  GROMACS.
   The manual writes the same pair with `B = 1/rho` and states that `gmx mdrun`
   no longer runs it.
 - No paper of Rohit Goswami read for this page defines this kernel.
-  The Gaussian-process saddle search, doi:10.1021/acs.jctc.5c00866, and the
-  eOn release, doi:10.5281/zenodo.18529495, are his and are already separate
-  parts of the library.
+  The Gaussian-process saddle search,
+  doi:10.1021/acs.jctc.5c00866, and the eOn release, doi:10.5281/zenodo.18529495,
+  are his and are already separate parts of the library.
 
 ### `Mie` Mie pair potential
 
 #### What it is and how to reach it
 
 `Mie` is the Mie pair of LAMMPS `pair_style mie/cut`.
-The pair energy inside the cutoff is
-C epsilon ((sigma/r)^n - (sigma/r)^m),
-and C is (n/(n-m)) (n/m)^(m/(n-m)).
+The pair energy inside the cutoff is C epsilon ((sigma/r)^n - (sigma/r)^m), and
+C is (n/(n-m)) (n/m)^(m/(n-m)).
 Energies are eV and lengths are Angstrom.
-In C++ it is `rgpot::MiePot`, built from `rgpot::MieConfig`
-(header `CppCore/rgpot/Mie/MiePot.hpp`).
-`pair_coeff * * Mie` takes `epsilon`, `sigma`, `n`, `m`, `cutoff`, `shift`
-and `table`.
+In C++ it is `rgpot::MiePot`, built from `rgpot::MieConfig` (header
+`CppCore/rgpot/Mie/MiePot.hpp`).
+`pair_coeff * * Mie` takes `epsilon`, `sigma`, `n`, `m`, `cutoff`, `shift` and
+`table`.
 The PLUMED action and `rgpot-eval Mie` take those options.
 An empty `pairs` list uses `epsilon`, `sigma`, `n` and `m` for every pair.
-A filled list gives one coefficient set to each unordered species pair,
-and the call reads atomic numbers.
+A filled list gives one coefficient set to each unordered species pair, and the
+call reads atomic numbers.
 
 #### Functional form
 
 Pairs beyond the cutoff contribute nothing.
-This differs from LAMMPS mie/cut, which uses r < rc.
-With `shift` set, the energy subtracts the unshifted pair energy evaluated
-at the cutoff.
-The force is the derivative of the unshifted pair, so the shift leaves it
-unchanged.
-The call writes the Cauchy stress when `ForceInput::compute_stress` is true
-and the cell volume is positive.
-A return from that request carries the tensor.
-Pairs use the minimum image in each periodic direction.
-Below 2000000 atoms the kernel requests a stored list and falls back
-to streaming when the pair-index bound or memory does not fit.
-The stored list keeps a skin of one fifth of the cutoff.
-`forceImpl`, `operator()` and `forcePerAtom` share one publish path.
-A guard throw is `std::invalid_argument`.
-A null output, a null force pointer, a null cell or a missing species row
-leaves the caller energy, variance, forces, per-atom arrays, `has_stress`
-and the stress tensor as they were.
-`operator()` takes the cell by reference.
-A separation of 0 throws `std::domain_error`.
-A result that is not finite throws the same error, which happens when a
-power of sigma/r or the force overflows as `r` goes to 0.
-The same error is thrown when a per-atom virial or the stress overflows
-and the energy and the force stay finite.
+This differs from LAMMPS
+mie/cut, which uses r < rc. With `shift` set, the energy subtracts the unshifted pair energy evaluated at the cutoff. The force is the derivative of the unshifted pair, so the shift leaves it unchanged. The call writes the Cauchy stress when `ForceInput::compute_stress` is true and the cell volume is positive. A return from that request carries the tensor. Pairs use the minimum image in each periodic direction. Below 2000000 atoms the kernel requests a stored list and falls back to streaming when the pair-index bound or memory does not fit. The stored list keeps a skin of one fifth of the cutoff. `forceImpl`, `operator()` and `forcePerAtom` share one publish path. A guard throw is `std::invalid_argument`. A null output, a null force pointer, a null cell or a missing species row leaves the caller energy, variance, forces, per-atom arrays, `has_stress` and the stress tensor as they were. `operator()` takes the cell by reference. A separation of 0 throws `std::domain_error`. A result that is not finite throws the same error, which happens when a power of sigma/r
+or the force overflows as `r` goes to 0.
+The same error is thrown when a per-atom virial or the stress overflows and the
+energy and the force stay finite.
 That throw publishes nothing.
 The caller energy, variance, forces, per-atom arrays, `has_stress` and the
 stress tensor stay as they were.
@@ -6775,20 +6757,18 @@ has_stress 1
 
 The printed prefactor is the 12-6 value of C, so that pair is the shifted
 Lennard-Jones form.
-The energy line is eV and the force line is eV/Angstrom.
-The stress line is eV/Angstrom^3.
+The energy line is eV and the force line is
+eV/Angstrom. The stress line is eV/Angstrom^3.
 
 #### Literature
 
-- Gustav Mie, Annalen der Physik (1903),
-  doi:10.1002/andp.19033160802,
-  Zur kinetischen Theorie der einatomigen Körper.
+- Gustav Mie, Annalen der Physik (1903), doi:10.1002/andp.19033160802, Zur
+  kinetischen Theorie der einatomigen Körper.
 - Carlos Avendaño and coauthors, The Journal of Physical Chemistry B (2011),
-  doi:10.1021/jp204908d,
-  the coarse-grained Mie site used for this pair form.
+  doi:10.1021/jp204908d, the coarse-grained Mie site used for this pair form.
 - Thompson and coauthors, Computer Physics Communications (2022),
-  doi:10.1016/j.cpc.2021.108171,
-  LAMMPS, whose `pair_style mie/cut` this kernel evaluates.
+  doi:10.1016/j.cpc.2021.108171, LAMMPS, whose `pair_style mie/cut` this kernel
+  evaluates.
 
 ### `SuttonChen` Sutton-Chen many-body potential
 
@@ -6805,9 +6785,9 @@ There is also a C entry point, `rgpot_sutton_chen_energy_forces`.
 Python has no class for it and `potserv` has no type for it.
 `pair_coeff * * SuttonChen`, the PLUMED action and `rgpot-eval SuttonChen` take
 `preset` (`platinum` or `gold`), `epsilon`, `c`, `a`, `n`, `m` and `cutoff`, and
-build it periodic. The host asks for the stress because `caps().stress`
-is true. The config stress flag stays off, so a force-only call skips
-the virial.
+build it periodic.
+The host asks for the stress because `caps().stress` is true.
+The config stress flag stays off, so a force-only call skips the virial.
 The convention, the stress, the thread rules and the checks are in the
 [Sutton-Chen reference](https://rgpot.rgoswami.me/reference/sutton_chen.html) and are not
 repeated here.
@@ -6854,8 +6834,7 @@ The two rows are the functions `sutton_chen_platinum()` and `sutton_chen_gold()`
 in `CppCore/rgpot/SuttonChen/SuttonChenScales.cc`, which set `c`, `n` and `m` to
 the table values and take only `epsilon` and `a` from the row.
 The
-`pair_coeff` and `rgpot-eval` route sets `periodic` true and leaves
-`stress` false (`engines/pot_spec.cpp`).
+`pair_coeff` and `rgpot-eval` route sets `periodic` true and leaves `stress` false (`engines/pot_spec.cpp`).
 
 The numbers agree with the literature.
 Table I of Çağın, Dereli, Uludoğan and Tomak (arXiv:cond-mat/9709114) lists, as
@@ -7085,9 +7064,12 @@ GROMACS drop-in reference]].
 The constructor multiplies `u0` by `rgpot_md_kj_per_ev()` (96.48533212331
 kJ/mol per eV) and the two lengths by 0.1 nm per Angstrom (`CppCore/rgpot/ExternalPot/md_units.hpp`). With an empty `engine_path`
 the call runs an `LJ` kernel with
-`switch_width` 0 in Angstrom and eV, so the energy is the shifted `4 u0 [(psi/r)^12 - (psi/r)^6]` minus its value at the cutoff, with the minimum image, and the call writes the stress when `ForceInput::compute_stress` is set. With an `engine_path`
-the library must export `rgpot_engine_create`, `rgpot_engine_destroy` and
-`rgpot_md_native_force`; every call converts positions and cell to nanometres, passes them on, and converts the energy and forces back to eV and eV/Angstrom, and the native call clears `has_stress` and the tensor. The in-tree `engines/native_lj_engine.cpp`
+`switch_width` 0 in Angstrom and eV, so the energy is the shifted `4 u0 [(psi/r)^12 - (psi/r)^6]` minus its value at the cutoff, with the minimum image, and the call writes the stress when `ForceInput::compute_stress`
+is set. With an
+`engine_path` the library must export `rgpot_engine_create`, `rgpot_engine_destroy` and `rgpot_md_native_force`;
+every call converts positions and cell to nanometres, passes them on, and
+converts the energy and forces back to eV and
+eV/Angstrom, and the native call clears `has_stress` and the tensor. The in-tree `engines/native_lj_engine.cpp`
 is such a library.
 
 #### Parameters
@@ -8079,22 +8061,22 @@ That calculator has already divided the strain derivative by the cell volume,
 and `EMTPot` converts it back before publishing.
 A call that does not set the request leaves `has_stress` clear.
 `forcePerAtom` is opt-in.
-It writes each atom's own `Ec + Eas - E0`, the value
-`EMT::GetPotentialEnergies` returns while `subtractE0` is true, and the
-per-atom virial.
+It writes each atom's own `Ec + Eas - E0`, the value `EMT::GetPotentialEnergies`
+returns while `subtractE0` is true, and the per-atom virial.
 A null energy or virial pointer skips that array.
 The energies sum to the total energy.
 The virial of an atom is the negation of its share of the strain derivative.
 `EMTPot` recovers that share by multiplying each component from
-`EMT::GetStresses` by 4.1887902048 times the cube of that element's `seq`,
-which undoes the atomic-volume division in `GetStresses`, and then negates
-the component.
+`EMT::GetStresses` by 4.1887902048 times the cube of that element's `seq`, which
+undoes the atomic-volume division in `GetStresses`, and then negates the
+component.
 The order is the Voigt order of `stress.hpp`.
 The atoms sum to minus the cell volume times the Cauchy stress.
-A call without `ForceInput::compute_stress` still fills a virial pointer
-that is not null, and leaves `has_stress` clear.
-Python `evaluate_per_atom` passes a null virial pointer unless
-`compute_stress` is true, so `virials` is `None` there.
+A call without
+`ForceInput::compute_stress` still fills a virial pointer that is not null, and leaves `has_stress`
+clear.
+Python `evaluate_per_atom` passes a null virial pointer unless `compute_stress`
+is true, so `virials` is `None` there.
 The total energy, forces and stress stay those of `forceImpl`.
 
 #### Functional form
@@ -8324,9 +8306,9 @@ throws `std::invalid_argument`.
 An atomic number outside the table throws the same.
 The minimum image is one half-box correction, so the box should be longer than
 twice the cutoff in every direction.
-A call with `ForceInput::compute_stress` set publishes the strain derivative
-when the cell is orthorhombic, every off-diagonal entry of the box zero, and
-then `has_stress` is 1.
+A call with
+`ForceInput::compute_stress` set publishes the strain derivative when the cell is orthorhombic, every off-diagonal entry of the box zero, and then `has_stress`
+is 1.
 Any other cell leaves `has_stress` at 0, because the kernel does not model the
 tilt.
 A call that does not set the request leaves `has_stress` clear.
@@ -8508,9 +8490,9 @@ This section does not repeat them.
 - Python: no class.
 - `rgpot-eval`, LAMMPS
   `pair_coeff` and PLUMED name: `EAMTable` with the options `file`, `format` and `skin`, as in `pair_coeff * * EAMTable file Cu_u3.eam Cu`.
-  The host builds it periodic and asks for the stress because
-  `caps().stress` is true. The config stress flag stays off, so a
-  force-only call skips the virial.
+  The host builds it periodic and asks for the stress because `caps().stress` is
+  true.
+  The config stress flag stays off, so a force-only call skips the virial.
 - `potserv`: no type name.
 - Reference: [the EAMTable reference](https://rgpot.rgoswami.me/reference/eam_table.html) and
   [Potential names](https://rgpot.rgoswami.me/reference/potential_names.html).
@@ -8842,8 +8824,8 @@ With `rho = r / sigma` and `alpha` the reduced cutoff:
   `r <` s0=.
   The default `a0` is 0, so the term is not used.
 
-The class writes the Cauchy stress from the folded bond vectors of its
-neighbour table when `ForceInput::compute_stress` is set.
+The class writes the Cauchy stress from the folded bond vectors of its neighbour
+table when `ForceInput::compute_stress` is set.
 `forceBatch` publishes that stress for each system whose input asks for it.
 A force-only call leaves `has_stress` at 0.
 Because both SW kernels are linear in `epsilon`, this class gives the energy,
@@ -9277,8 +9259,8 @@ embedding energy of a local density that sums two-body and three-body pieces.
 All five functions are cubic splines fitted by force matching.
 The paper reports phonons, elastic constants, point defects, dislocation core
 reconstructions and interstitial clusters.
-The class writes the Cauchy stress from the folded bond vectors of its
-neighbour table when `ForceInput::compute_stress` is set.
+The class writes the Cauchy stress from the folded bond vectors of its neighbour
+table when `ForceInput::compute_stress` is set.
 `forceBatch` publishes that stress for each system whose input asks for it.
 A force-only call leaves `has_stress` at 0.
 
@@ -10486,8 +10468,9 @@ A call takes the natural coordinates from the first `dimensions()` doubles of
 (eV/Angstrom) as the negative gradient into the same entries of `F`. `evaluateCoordinates` returns the energy, the gradient and the product `H v` for a direction `v` in one call, which is how the examples read the curvature. Only `MullerBrown` has a Python class (`rgpot.MullerBrownPot`); the other nine have none. None is a name of `rgpot-eval` or of `pair_coeff`, because the name list of `engines/pot_spec.cpp` does not contain them; see [[file:../reference/potential_names.org][Potential
 names and options]]. Each section names the C++ class and, where that path
 exists, the `potserv` name (see [command line](https://rgpot.rgoswami.me/reference/cli.html)),
-the classical engine name (see [[file:../reference/engine_abi.org][Engine plugin
-ABI]]) and the C model entry point (see [C ABI](https://rgpot.rgoswami.me/reference/c_abi.html)).
+the classical engine name (see
+[Engine plugin ABI](https://rgpot.rgoswami.me/reference/engine_abi.html)) and the C model entry
+point (see [C ABI](https://rgpot.rgoswami.me/reference/c_abi.html)).
 
 Among the papers by Goswami on saddle searches, only the tutorial review on
 Bayesian optimization names a surface listed here in its text: it runs the
@@ -10896,8 +10879,9 @@ A zero bond length throws `std::domain_error`, and so does a vanishing radicand,
 because the root is not differentiable there.
 There is no cutoff or switch, and the coordinate count must be 9.
 For `HH2` all three pairs use the same curve.
-An isolated diatom at its `re` has energy equal to the negative of De in
-this form. The triplet term does not change that limit.
+An isolated diatom at its `re` has energy equal to the negative of De in this
+form.
+The triplet term does not change that limit.
 For the curve below, De is 4.7473 eV.
 The isolated diatom is -4.7473 eV.
 
@@ -10993,8 +10977,8 @@ barrier 0.4342 eV
 collinear Hessian eigenvalues -11.901 7.193 eV/A^2
 ```
 
-The saddle point has equal bond lengths of 0.93197 Angstrom and one
-negative collinear eigenvalue.
+The saddle point has equal bond lengths of 0.93197 Angstrom and one negative
+collinear eigenvalue.
 It lies 0.4342 eV above the separated H + H2 energy in this form.
 Compare that value with the barrier of the system being modelled before using
 this preset as a quantitative H3 surface.
@@ -11055,8 +11039,8 @@ two files agree.
 
 With the conversion factors above these are De = 4.616 eV and re = 1.27455
 Angstrom for HCl, and De = 2.514 eV and re = 1.9879 Angstrom for Cl2.
-The source comment cites Connor, Jakubetz, Manz and Whitehead for the Morse curves and
-the Sato parameters.
+The source comment cites Connor, Jakubetz, Manz and Whitehead for the Morse
+curves and the Sato parameters.
 The registry record of that paper, J. Chem.
 Phys. 72, 6209 (1980), lists the authors Connor, Jakubetz, Manz and Whitehead.
 Its table could not be retrieved, so the constants are not compared with it.
@@ -11144,8 +11128,8 @@ collinear Hessian eigenvalues -0.287 33.558 eV/A^2
 ```
 
 The reaction energy of this surface is -2.1020 eV.
-The collinear saddle point has an H-Cl distance of 2.2488 Angstrom
-and a Cl-Cl distance of 2.0016 Angstrom.
+The collinear saddle point has an H-Cl distance of 2.2488 Angstrom and a Cl-Cl
+distance of 2.0016 Angstrom.
 It lies 0.0652 eV above the reactants and has one negative eigenvalue.
 Compare that value with the barrier of the system being modelled before using
 this preset as a quantitative H + Cl2 surface.
@@ -11284,8 +11268,8 @@ collinear Hessian eigenvalues -0.434 55.048 eV/A^2
 ```
 
 The reaction energy of this surface is -1.3774 eV.
-The collinear saddle point has an F-H distance of 1.5413 Angstrom and
-an H-H distance of 0.7618 Angstrom, 0.0462 eV above the reactants.
+The collinear saddle point has an F-H distance of 1.5413 Angstrom and an H-H
+distance of 0.7618 Angstrom, 0.0462 eV above the reactants.
 Compare that value with the barrier of the system being modelled before using
 this preset as a quantitative F + H2 surface.
 
@@ -11302,9 +11286,9 @@ this preset as a quantitative F + H2 surface.
 `LepsCollinear` is a collinear LEPS whose AB, BC and AC bonds each have a well
 depth, a range, an equilibrium distance and a Sato parameter.
 The historical preset is the Model I set chosen in Appendix A.1 of Jonsson,
-Mills and Jacobsen, Nudged elastic band method for finding minimum energy
-paths of transitions, in Classical and Quantum Dynamics in Condensed Phase
-Simulations (World Scientific, 1998).
+Mills and Jacobsen, Nudged elastic band method for finding minimum energy paths
+of transitions, in Classical and Quantum Dynamics in Condensed Phase Simulations
+(World Scientific, 1998).
 It takes the same nine Cartesian coordinates as the Morse presets, and
 `evaluateCollinear` reduces that path to the two bond lengths.
 
@@ -11317,48 +11301,42 @@ It takes the same nine Cartesian coordinates as the Morse presets, and
 - Classical engine :: none.
 - C model API :: `rgpot_builtin_leps_collinear_new`, with
   `rgpot_leps_collinear_config_historical` and
-  `rgpot_builtin_leps_collinear_eval`. A NULL config is the historical preset.
+  `rgpot_builtin_leps_collinear_eval`.
+  A NULL config is the historical preset.
 
 #### Functional form
 
 The source evaluates this surface directly in eV and Angstrom.
 There is no Hartree or Bohr conversion.
-For bond p, with distance r_p, v_p = alpha_p (r_p - re_p) and
-t_p = exp(-v_p):
+For bond p, with distance r_p, v_p = alpha_p (r_p - re_p) and t_p = exp(-v_p):
 
 - Coulomb term Q_p = 0.5 D_p (1.5 t_p^2 - t_p) / (1 + S_p).
 - Exchange term J_p = 0.25 D_p (t_p^2 - 6 t_p) / (1 + S_p).
 - Energy E = Q_AB + Q_BC + Q_AC - sqrt(J_AB^2 + J_BC^2 + J_AC^2 - J_AB J_BC
   - J_BC J_AC - J_AB J_AC).
 
-The pairs are the same as the Morse presets: AB is atoms (0, 1), BC is atoms
-(1, 2) and AC is atoms (0, 2).
+The pairs are the same as the Morse presets: AB is atoms (0, 1), BC is atoms (1, 2)
+and AC is atoms (0, 2).
 Q and J follow Appendix A.1 of Jonsson, Mills and Jacobsen (1998).
-They are (1E + 3E) / (2 (1 + S)) and (1E - 3E) / (2 (1 + S)), with the
-Morse singlet 1E = D (t^2 - 2 t) and the anti-Morse triplet
-3E = (D / 2) (t^2 + 2 t).
+They are (1E + 3E) / (2 (1 + S)) and (1E - 3E) / (2 (1 + S)), with the Morse
+singlet 1E = D (t^2 - 2 t) and the anti-Morse triplet 3E = (D / 2) (t^2 + 2 t).
 The shared divisor (1 + S) is that appendix equation.
-Sato's overlap weight scales the singlet and the triplet with opposite
-signs, and it is not this shared divisor.
-With the shared divisor an isolated diatom sits at -D / (1 + S)
-when D is positive, and at 1.5 D / (1 + S) when D is negative,
-not at -D.
-For the AB bond of this preset, D = 4.746 and S = 0.05, the positive
-value is -4.52 eV. The same bond with D = -4.746 sits at -6.78 eV.
-The Morse presets leave the singlet unscaled and multiply only
-the triplet by (1 - S) / (1 + S). That path is unchanged.
-`evaluateCollinear(r_AB, r_BC)` sets r_AC = r_AB + r_BC by placing the atoms
-at (0, 0, 0), (r_AB, 0, 0) and (r_AB + r_BC, 0, 0).
-It returns the energy and (dE/dr_AB, dE/dr_BC).
-dE/dr_AB is the x gradient of atom 1 plus the x gradient of atom 2, and
-dE/dr_BC is the x gradient of atom 2.
-The same call works on `HH2`, `HCl2` and `FH2`.
-A parameter that is not finite, an alpha or re that is not positive, or a
-Sato parameter with 1 + S <= 0 is rejected at construction.
-A distance that is not finite, or that is not positive, is rejected by
-`evaluateCollinear`.
-A zero bond length on the nine-coordinate path throws `std::domain_error`, and
-so does a vanishing radicand.
+Sato's overlap weight scales the singlet and the triplet with opposite signs,
+and it is not this shared divisor.
+With the shared divisor an isolated diatom sits at -D / (1 + S) when D is
+positive, and at 1.5 D / (1 + S) when D is negative, not at -D.
+For the AB bond of this preset, D = 4.746 and S = 0.05, the positive value is
+-4.52 eV.
+The same bond with D = -4.746 sits at -6.78 eV.
+The Morse presets leave the singlet unscaled and multiply only the triplet by (1 -
+S) / (1 + S).
+That path is unchanged.
+`evaluateCollinear(r_AB, r_BC)` sets r_AC = r_AB +
+r_BC by placing the atoms at (0, 0, 0), (r_AB, 0, 0) and (r_AB + r_BC, 0, 0).
+It returns the energy and (dE/dr_AB, dE/dr_BC). dE/dr_AB is the x gradient of
+atom 1 plus the x gradient of atom 2, and
+dE/dr_BC is the x gradient of atom 2. The same call works on `HH2`, `HCl2` and `FH2`. A parameter that is not finite, an alpha or re that is not positive, or a Sato parameter with 1 + S <= 0 is rejected at construction. A distance that is not finite, or that is not positive, is rejected by `evaluateCollinear`. A zero bond length on the nine-coordinate path throws `std::domain_error`,
+and so does a vanishing radicand.
 
 #### Parameters
 
@@ -11375,8 +11353,8 @@ The constants are stored as written, in eV and Angstrom.
 
 #### Example
 
-The program builds the historical preset and prints the reactant, the
-symmetric point and the product.
+The program builds the historical preset and prints the reactant, the symmetric
+point and the product.
 
 ```cpp
 #include <cstdio>
@@ -11403,32 +11381,33 @@ product -3.648401 eV
 ```
 
 The reactant energy is -4.518018 eV.
-The figure 1.195914 eV is the energy of the symmetric point (0.929, 0.929)
-above the reactant (0.742, 4.0).
+The figure 1.195914 eV is the energy of the symmetric point (0.929, 0.929) above
+the reactant (0.742, 4.0).
 That point is not stationary.
 The gradient there is not symmetric, because S_AB is 0.05 and S_BC is 0.30.
 The product energy is -3.648401 eV.
 
 #### Literature
 
-- Sato, J. Chem. Phys. 23, 592-593 (1955), doi:10.1063/1.1742043.
+- Sato, J. Chem.
+  Phys. 23, 592-593 (1955), doi:10.1063/1.1742043.
   Cited for the method name.
-  The overlap weight in that letter scales the singlet and the triplet
-  with opposite signs.
-- Jonsson, Mills and Jacobsen, Nudged elastic band method for finding
-  minimum energy paths of transitions, in Classical and Quantum Dynamics
-  in Condensed Phase Simulations (World Scientific, 1998), Appendix A.1.
-  The Model I constants in the table, and the Q and J equation with the
-  shared divisor (1 + S).
+  The overlap weight in that letter scales the singlet and the triplet with
+  opposite signs.
+- Jonsson, Mills and Jacobsen, Nudged elastic band method for finding minimum
+  energy paths of transitions, in Classical and Quantum Dynamics in Condensed
+  Phase Simulations (World Scientific, 1998), Appendix A.1.
+  The Model I constants in the table, and the Q and J equation with the shared
+  divisor (1 + S).
   The appendix cites Polanyi and Wong only for the LEPS form.
-- Polanyi and Wong, J. Chem. Phys. 51, 1439-1450 (1969),
-  doi:10.1063/1.1672194.
+- Polanyi and Wong, J. Chem.
+  Phys. 51, 1439-1450 (1969), doi:10.1063/1.1672194.
   The LEPS functional form.
-- Henkelman, Johannesson and Jonsson, Methods for finding saddle points
-  and minimum energy paths, in Theoretical Methods in Condensed Phase
-  Chemistry (2002), doi:10.1007/0-306-46949-9_10.
-  A related test surface that uses b = 0.80 with A and C fixed, plus a
-  harmonic term and a Gaussian.
+- Henkelman, Johannesson and Jonsson, Methods for finding saddle points and
+  minimum energy paths, in Theoretical Methods in Condensed Phase Chemistry
+  (2002), doi:10.1007/0-306-46949-9_10.
+  A related test surface that uses b = 0.80 with A and C fixed, plus a harmonic
+  term and a Gaussian.
   It is not the source of this preset.
 - No paper by Goswami is cited for this surface.
 
@@ -12034,10 +12013,10 @@ The source in `CppCore/rgpot/TBLitePot/TBLitePot.cc` does this:
   `electronic_temperature` times `KB_HARTREE`.
 - Energy in eV is the Hartree energy times `HARTREE_TO_EV`.
   Forces are the gradient times `NEG_GRAD_TO_FORCE`.
-- GFN1 publishes the Cauchy stress only when `ForceInput::compute_stress` is
-  set and the cell volume is positive.
-  The tensor is a central difference of the energy, with step 5e-4, because
-  the tblite virial disagrees with that derivative.
+- GFN1 publishes the Cauchy stress only when `ForceInput::compute_stress` is set
+  and the cell volume is positive.
+  The tensor is a central difference of the energy, with step 5e-4, because the
+  tblite virial disagrees with that derivative.
   GFN2 and IPEA1 throw `std::invalid_argument` when the call asks for stress.
   A force-only call leaves `has_stress` at 0.
 - The first force builds the structure and the calculator from that call's
@@ -13274,11 +13253,10 @@ It returns no forces: every entry of `ForceOut::F` is a NaN, and over RPC the
 reply has `forcesValid = false` and an empty `forces` list.
 The orbitals of a geometry are the caller's, named by an integer key, and rgpot
 never generates them.
-The class is the frontend of the split qmcpackc engine: it opens
-`libqmcpackc` at run time and keeps one engine session, and the engine renders
-the input, runs QMCPACK and reads the `scalar.dat`.
-rgpot links no QMCPACK library and carries no QMCPACK code, parser or
-estimator.
+The class is the frontend of the split qmcpackc engine: it opens `libqmcpackc`
+at run time and keeps one engine session, and the engine renders the input, runs
+QMCPACK and reads the `scalar.dat`. rgpot links no QMCPACK library and carries
+no QMCPACK code, parser or estimator.
 It is built with the RPC stack on every host except Windows and has no build
 option; the engine is installed separately.
 The `potserv` type name is `QMCPACK`, `rgpot::makePotential` builds it for the
@@ -13291,31 +13269,30 @@ walk-through is [QMCPACK energies with an error bar](https://rgpot.rgoswami.me/h
 #### Functional form
 
 The energy is the one QMCPACK samples for the two templates the caller wrote.
-The engine does the work; in `CppCore/rgpot/QMCPot/QMCPot.cc` the frontend
-sends the request and reads the reply:
+The engine does the work; in `CppCore/rgpot/QMCPot/QMCPot.cc` the frontend sends
+the request and reads the reply:
 
 - The request is a `ForceInput` in Angstrom that asks for eV.
   The engine writes positions and cell vectors to QMCPACK in bohr.
 - The engine renders the system template for the geometry and runs sampling
-  sections from the section template, reading the `scalar.dat` of each by
-  column name: `LocalEnergy`, `LocalEnergy_sq` and `BlockWeight`.
+  sections from the section template, reading the `scalar.dat` of each by column
+  name: `LocalEnergy`, `LocalEnergy_sq` and `BlockWeight`.
 - A section that starts new walkers loses its leading rows:
   `equilibration_blocks` of them, or the count the marginal standard error rule
   chooses when that field is 0.
 - The blocks of every section run for one geometry are pooled.
   The energy is the mean of `LocalEnergy` weighted by `BlockWeight` over the
-  pool, and the standard error is the plateau of the Flyvbjerg-Petersen
-  blocking estimate of the pool.
-- A call for the geometry of the call before it adds a section to the pool,
-  so the energy is cumulative and its error shrinks.
+  pool, and the standard error is the plateau of the Flyvbjerg-Petersen blocking
+  estimate of the pool.
+- A call for the geometry of the call before it adds a section to the pool, so
+  the energy is cumulative and its error shrinks.
   With `target_energy_uncertainty` set, one call adds sections until the error
   is at or below it or `max_blocks` blocks are pooled.
 - `ForceOut::energy` is the reply's energy in eV and `ForceOut::variance` the
   squared standard error.
-- No stress is written, and the system template decides the boundary
-  conditions.
-- A failed run and a missing `scalar.dat` throw `rgpot::QMCError`, whose
-  message ends with the tail of what QMCPACK wrote.
+- No stress is written, and the system template decides the boundary conditions.
+- A failed run and a missing `scalar.dat` throw `rgpot::QMCError`, whose message
+  ends with the tail of what QMCPACK wrote.
 
 #### Parameters
 
@@ -13343,9 +13320,10 @@ The two template paths are required, and the constructor throws
 `std::invalid_argument` with the engine's reason when either is empty.
 An empty `command` selects the arm that runs QMCPACK inside the engine, which
 only a build of the engine linked to QMCPACK has.
-A zero in `walkers`, `time_step`, `blocks_per_section`, `steps_per_block` or
-`target_energy_uncertainty` means the value is not set, and a section template
-that asks for it through its token is refused.
+A zero in `walkers`,
+`time_step`, `blocks_per_section`, `steps_per_block` or `target_energy_uncertainty`
+means the value is not set, and a section template that asks for it through its
+token is refused.
 A zero in `equilibration_blocks` lets the series choose the count.
 An empty `engine_path` searches `QMCPACKC_LIBRARY`, `RGPOT_QMCPACKC_ENGINE` and
 the default names of `libqmcpackc`.
@@ -13357,8 +13335,8 @@ the templates, and rgpot holds no copy.
 QMCPACK is installed separately under its own license; this repository does not
 build or fetch it.
 `libqmcpackc` comes from the qmcpackc repository.
-The fragment configures a diffusion Monte Carlo run and reads the energy and
-its standard error for the orbitals of key 7.
+The fragment configures a diffusion Monte Carlo run and reads the energy and its
+standard error for the orbitals of key 7.
 
 ```cpp
 #include <cmath>
@@ -13394,18 +13372,20 @@ There is no output here, because this machine has no QMCPACK.
 
 #### Literature
 
-- Kim et al., J. Phys.: Condens. Matter 30, 195901 (2018),
-  doi:10.1088/1361-648X/aab9c3: the QMCPACK program.
-- Kent et al., J. Chem. Phys. 152, 174105 (2020), doi:10.1063/5.0004860: the
-  later QMCPACK developments.
-- Flyvbjerg and Petersen, J. Chem. Phys. 91, 461 (1989),
-  doi:10.1063/1.457480: the blocking estimate of the error of a correlated
-  mean.
-- White, Simulation 69, 323 (1997), doi:10.1177/003754979706900601: the
-  marginal standard error rule for the equilibration length.
+- Kim et al., J. Phys.: Condens.
+  Matter 30, 195901 (2018), doi:10.1088/1361-648X/aab9c3: the QMCPACK program.
+- Kent et al., J. Chem.
+  Phys. 152, 174105 (2020), doi:10.1063/5.0004860: the later QMCPACK
+  developments.
+- Flyvbjerg and Petersen, J. Chem.
+  Phys. 91, 461 (1989), doi:10.1063/1.457480: the blocking estimate of the error
+  of a correlated mean.
+- White, Simulation 69, 323 (1997), doi:10.1177/003754979706900601: the marginal
+  standard error rule for the equilibration length.
 
 No Goswami paper listed for this page uses QMCPACK, so none is cited.
-The method parameters belong to the QMCPACK templates, so rgpot has no table to cite.
+The method parameters belong to the QMCPACK templates, so rgpot has no table to
+cite.
 
 ### `ORCAC` ORCA through liborcac
 
@@ -14172,8 +14152,8 @@ The code is in `CppCore/rgpot/LongRange/Electro.cc`.
   double-precision mesh.
   With `stress` false that pair strain is skipped and the `SPME` mesh runs in
   single precision.
-  `CoulombPot` writes the Cauchy stress only when
-  `ForceInput::compute_stress` is set.
+  `CoulombPot` writes the Cauchy stress only when `ForceInput::compute_stress`
+  is set.
   The config flag selects the mesh and the real-space strain path.
   The request does not change the mesh, the energy or the forces.
   `DSF` sums no periodic images.
@@ -15049,8 +15029,8 @@ std::printf("pressure %.4f GPa\n",
 ```
 
 After the call, `out.has_stress` is 1 when the stress tensor was written.
-With a request and a cell of zero volume (or a null box on a non-periodic
-call), the call sets it to 0 and zeroes the tensor.
+With a request and a cell of zero volume (or a null box on a non-periodic call),
+the call sets it to 0 and zeroes the tensor.
 The request is `ForceInput::compute_stress` or `SuttonChenConfig::stress`.
 With both false, the call sets `has_stress` to 0 and zeroes the tensor.
 
@@ -15565,11 +15545,11 @@ when rpc is on (`scripts/rust_core_public_object.py`).
 rpc: the 79 of the C++ side and the 54 (or 62) of the core.
 Two of the C++ side's are `rgpot_builtin_muller_brown_new` and
 `rgpot_muller_brown_config_default`, three are
-`rgpot_leps_collinear_config_historical`, `rgpot_builtin_leps_collinear_new`
-and `rgpot_builtin_leps_collinear_eval`, 22 are the
-`rgpot_md_session_*` entry points. `rgpot_lammpc_potential`,
-`rgpot_minimage_wrap` and `rgpot_meam_energy_forces` are among
-the rest.
+`rgpot_leps_collinear_config_historical`, `rgpot_builtin_leps_collinear_new` and
+`rgpot_builtin_leps_collinear_eval`, 22 are the `rgpot_md_session_*` entry
+points.
+`rgpot_lammpc_potential`, `rgpot_minimage_wrap` and `rgpot_meam_energy_forces`
+are among the rest.
 No other name of the archive is exported: not the Rust standard library, and not
 the C ABI of `eindir-core`, which a Rust consumer links through its own
 dependency.
@@ -15747,8 +15727,9 @@ The session operation table carries its byte size and the new slots follow
 `rgpot_md_session_get_source_indices` is one of those slots, after `set_neighbors`.
 An engine that leaves it null, or whose table ends before it, does not report a
 separate source index.
-The C++ layout revision stays 2. The session vtable is not one of the covered
-potential types, so it did not move the soversion.
+The C++ layout revision stays 2.
+The session vtable is not one of the covered potential types, so it did not move
+the soversion.
 
 The ledger notes that soversion 3 was the 3.4.0 layout, which 3.5.0 reused after
 the layout changed, and that 4 is the 3.5.0 layout, shipped from 3.5.1.
@@ -15780,9 +15761,9 @@ A program linked against soversion 8 does not load `librgpot.so.9`.
 Soversion 10 stamps `ForceInput::compute_stress`.
 The field grows `ForceInput`, so a program linked against soversion 9 does not
 load `librgpot.so.10`.
-The unreleased C ABI minor is 11 for `rgpot_potential_calculate_stress`,
-`rgpot_potential_set_stress_callback`, `rgpot_potential_supports_stress` and
-`rgpot_stress_out_create`.
+The unreleased C ABI minor is 11 for
+`rgpot_potential_calculate_stress`, `rgpot_potential_set_stress_callback`, `rgpot_potential_supports_stress`
+and `rgpot_stress_out_create`.
 They are additions, no old call changes, and the layout revision stays at 1.
 
 ---
@@ -16658,12 +16639,11 @@ copper set.
   Frontend that runs the `orca` executable as a child process for each energy
   and gradient and reads the `.engrad` file.
   See `docs/orgmode/howto/orca.org`.
-- `QMCPot` (`PotType::QMC`, `CppCore/rgpot/QMCPot/`) ::
-  Frontend of the split qmcpackc engine: it opens `libqmcpackc` through the
-  profile loader and keeps one engine session, which runs QMCPACK and reads the
-  `scalar.dat`.
-  It returns the energy with its standard error and no forces, and is built
-  with the RPC stack.
+- `QMCPot` (`PotType::QMC`, `CppCore/rgpot/QMCPot/`) :: Frontend of the split
+  qmcpackc engine: it opens `libqmcpackc` through the profile loader and keeps
+  one engine session, which runs QMCPACK and reads the `scalar.dat`.
+  It returns the energy with its standard error and no forces, and is built with
+  the RPC stack.
   See `docs/orgmode/howto/qmcpack.org`.
 - `LammpsPot`, `GromacsPot`, `OpenMMPot` :: Shifted Lennard-Jones in
   `CppCore/rgpot/ExternalPot/`, as `PotType::Lammps`, `PotType::Gromacs` and `PotType::OpenMM`; `GromacsPot` and `OpenMMPot` store nm and kJ/mol
@@ -16738,8 +16718,8 @@ of the main library.
 (default `pbe`), and an `atm` flag for the Axilrod-Teller-Muto E(3) term
 (default on).
 It is an in-process `Potential` summand: it takes a `ForceInput` and returns
-energy and forces, plus the Cauchy stress when `ForceInput::compute_stress`
-is set and the cell volume is positive.
+energy and forces, plus the Cauchy stress when `ForceInput::compute_stress` is
+set and the cell volume is positive.
 It is not an XC kernel term.
 The schema has `PotentialConfig.d3` @12, and its `D3Params` mirror `D3Config`.
 Nothing applies that arm yet.
@@ -16933,8 +16913,8 @@ The Rust crate
 (`PROTOCOL_MINOR`), the C++ host (`rgpot::abi::kProtocolMinor`) and the `PROTOCOL_MINOR`
 macro of `rgpot.h` all state 2.
 
-A peer at minor 1 never sets `wantStress` and never reads it, so for such a
-peer the stress is not requested.
+A peer at minor 1 never sets `wantStress` and never reads it, so for such a peer
+the stress is not requested.
 It keeps interoperating for energy and forces, because the default expectation
 accepts any minor.
 A client that asks for stress requires minor 2 (`STRESS_PROTOCOL_MINOR`) and the
@@ -17645,31 +17625,31 @@ rgpot.MEAMPot(library, parameters="", elements=[], atomic_numbers=[], periodic=T
 - Inputs :: `library` is a LAMMPS meam library file.
   `parameters` is the parameter file, empty for none.
   `elements` selects and orders the library entries.
-  An empty list loads every library entry and validates each one,
-  including a later row that repeats a name.
+  An empty list loads every library entry and validates each one, including a
+  later row that repeats a name.
   The first entry is kept when that row passes.
   The shipped library.meam then fails on the Vac row, whose t0 is 0.
   `atomic_numbers` overrides the atomic number of each loaded entry.
-  It does not select a subset: with an empty `elements` the whole file is
-  still loaded, and the list must hold one number per loaded entry.
-  An empty `atomic_numbers` reads each number from the leading symbol of
-  the name, and from the ielement column when the name has none.
+  It does not select a subset: with an empty `elements` the whole file is still
+  loaded, and the list must hold one number per loaded entry.
+  An empty `atomic_numbers` reads each number from the leading symbol of the
+  name, and from the ielement column when the name has none.
   A zero entry uses the `ielement` column of that library row.
   `periodic` counts every image inside the screening reach.
   `stress` makes `evaluate` return the Cauchy stress.
   The defaults are the class defaults.
-- Units :: energy eV, lengths Angstrom, forces eV/Angstrom, stress
-  eV/Angstrom^3.
+- Units :: energy eV, lengths Angstrom, forces
+  eV/Angstrom, stress eV/Angstrom^3.
 - Outputs :: the modified embedded-atom potential of
   [Modified embedded-atom method](https://rgpot.rgoswami.me/reference/meam.html).
   `config` returns `library`, `parameters`, `elements`, `atomic_numbers`,
   `periodic` and `stress`.
   The `cutoff` property is the radial cutoff rc.
-  The kernel sums every image itself, so `RgpotCalculator` does not tile a
-  short cell.
+  The kernel sums every image itself, so `RgpotCalculator` does not tile a short
+  cell.
 - Errors :: `ValueError` for a file that cannot be opened or parsed, for an
-  element the library lacks, for `atomic_numbers` of the wrong length, and
-  for an atom whose number no element has.
+  element the library lacks, for `atomic_numbers` of the wrong length, and for
+  an atom whose number no element has.
   A singular periodic cell raises `ValueError`.
 
 #### `rgpot.MullerBrownPot`
@@ -17713,10 +17693,9 @@ rgpot.EMTPot(rasmussen=False)
   `caps()["stress"]` is true.
   `evaluate` returns the stress only when `compute_stress` is true.
   `evaluate_per_atom` adds `energies`, one value per atom.
-  Each value is that atom's own `Ec + Eas - E0`, and the values sum to
-  `energy`.
-  With `compute_stress` true it also adds `virials`, shape `(N, 6)`, whose
-  rows sum to minus the cell volume times the stress.
+  Each value is that atom's own `Ec + Eas - E0`, and the values sum to `energy`.
+  With `compute_stress` true it also adds `virials`, shape `(N, 6)`, whose rows
+  sum to minus the cell volume times the stress.
   Each virial is that atom's share of the strain derivative, negated.
   Without that flag `virials` is `None` and the stress is absent.
   The energy, forces and stress match `evaluate`.
@@ -17899,8 +17878,7 @@ rgpot.StillingerWeberSi()
   Rev. B 31, 5262 (1985).
 - Outputs :: the C++ Stillinger-Weber silicon kernel.
   It has `__call__`, `caps`, `evaluate` (the stress only when `compute_stress`
-  is true) and `energy_gradient`, and
-  no `evaluate_batch` or `hvp`.
+  is true) and `energy_gradient`, and no `evaluate_batch` or `hvp`.
   See the [Stillinger-Weber reference](https://rgpot.rgoswami.me/reference/sw_si.html).
 - Errors :: as the conventions list.
   A NaN coordinate returned energy 0.0 here without an error.
@@ -18117,16 +18095,16 @@ rgpot.IPIPot(address, timeout_s=30.0)
   engine library is loaded.
   The in-process `evaluate` returns the Cauchy stress when the cell volume is
   positive and the call reaches the kernel.
-  In process, a skew cell that is too ill conditioned to bin raises
-  `ValueError` `periodic cell is too ill conditioned to bin`,
-  including when that volume is positive.
+  In process, a skew cell that is too ill conditioned to bin raises `ValueError`
+  `periodic cell is too ill conditioned to bin`, including when that volume is
+  positive.
   The rows (1, 0, 0), (1, 1e-10, 0) and (0, 0, 1) are that cell.
-  A native engine raises `RuntimeError` `rgpot_md_native_force failed`
-  for that cell.
-  An orthorhombic cell of edge 1e8 still returns a finite energy equal
-  to an ordinary cell that holds the same pair. In process the call
-  returns a stress. A native engine returns that energy and `stress`
-  `None`.
+  A native engine raises `RuntimeError` `rgpot_md_native_force failed` for that
+  cell.
+  An orthorhombic cell of edge 1e8 still returns a finite energy equal to an
+  ordinary cell that holds the same pair.
+  In process the call returns a stress.
+  A native engine returns that energy and `stress` `None`.
   In process, when more than one atom is passed and the atoms do not coincide, a
   zero-volume orthorhombic cell, including an all-zero box, returns `stress`
   `None`.
@@ -18135,86 +18113,88 @@ rgpot.IPIPot(address, timeout_s=30.0)
   cell of positive volume.
   An orthorhombic cell has zero off-diagonal entries and non-negative diagonal
   entries.
-  When every entry is finite and more than one atom is passed, a skew
-  cell is singular in three cases. Each raises `ValueError`
-  `periodic cell must be nonsingular` from `evaluate` and `__call__`,
-  in process and when a native engine is loaded, before that engine
-  is called.
-  A zero row is singular. An orthorhombic cell with a zero row is not
-  this case: the kernel runs. In process a volume that is not positive
-  returns `stress` `None`. A native engine is still called and also
-  returns `stress` `None`.
-  The other decision is the determinant after each row is scaled to
-  unit length. An infinite stored determinant is not singular when
-  that determinant is finite and larger than the bound, and neither is
-  a stored determinant that is not a number. A uniform scale does not
-  change the row-normalized determinant. The gate accepts the cell
-  while every row's absolute sum is finite. That covers the scales
-  1e103, 1e106, 1e120 and 1e200, including a scale that makes the
-  stored determinant infinite and a scale that makes it not a number.
-  A cell whose row sum overflows is rejected as singular even when
-  every entry is finite and the row-normalized determinant is above
-  the bound.
+  When every entry is finite and more than one atom is passed, a skew cell is
+  singular in three cases.
+  Each raises `ValueError` `periodic cell must be nonsingular` from `evaluate`
+  and `__call__`, in process and when a native engine is loaded, before that
+  engine is called.
+  A zero row is singular.
+  An orthorhombic cell with a zero row is not this case: the kernel runs.
+  In process a volume that is not positive returns `stress` `None`.
+  A native engine is still called and also returns `stress` `None`.
+  The other decision is the determinant after each row is scaled to unit length.
+  An infinite stored determinant is not singular when that determinant is finite
+  and larger than the bound, and neither is a stored determinant that is not a
+  number.
+  A uniform scale does not change the row-normalized determinant.
+  The gate accepts the cell while every row's absolute sum is finite.
+  That covers the scales 1e103, 1e106, 1e120 and 1e200, including a scale that
+  makes the stored determinant infinite and a scale that makes it not a number.
+  A cell whose row sum overflows is rejected as singular even when every entry
+  is finite and the row-normalized determinant is above the bound.
   The neighbour list does not accept every cell the gate accepts.
-  Those four scales raise `ValueError`
-  `linkcell: singular or non-positive cell` from `evaluate` and
-  `__call__`, and the call does not return an energy. A native engine
-  raises `RuntimeError` `rgpot_md_native_force failed`.
-  The cell with rows (1e-200, 0, 0), (0, 0, 1e200) and (0, 1e200, 0)
-  passes the gate. The MinimumImage constructor rejects it. In process
-  the call raises `ValueError` `periodic cell must be nonsingular`.
+  Those four scales raise `ValueError` `linkcell: singular or non-positive cell`
+  from `evaluate` and `__call__`, and the call does not return an energy.
   A native engine raises `RuntimeError` `rgpot_md_native_force failed`.
-  With cutoff 8 and skin 1, a scale such as 1e20 returns a finite
-  energy equal to an ordinary cell that holds the same pair. linkcell
-  returns `linked-cell mesh is too fine` and the energy is the
-  all-pairs walk. With atoms at 0 and 2.7, the unit triangle still
-  bins at 470 and the mesh is too fine at 471, through 1e20. The
-  row-shear cell still bins at 2313 and the mesh is too fine at 2314,
-  through 1e20. The in-process call returns a stress. A native
-  engine returns that energy and `stress` `None`.
-  A row sum that is not finite is singular, including when the
-  row-normalized determinant is finite and larger than the bound. The
-  check runs before the engine.
-  A well-conditioned skew cell scaled by 1e-110 has a stored
-  determinant of zero, a finite row sum and a normalized determinant
-  near one, so it is not singular. Atoms that lie inside that cell
-  reach the kernel, and a non-finite energy raises
-  `rgpot.NumericalError` `energy is not finite`.
-  The last case is a row-normalized determinant whose absolute value
-  is at most the bound, 32 times double epsilon. The stored
-  determinant is not read. A rank-1 cell built from one row times
-  scalars, a rank-2 cell whose third row is a rounded combination of
-  the other two, and equal rows are this case. The rank-2 cell has
-  stored determinant 2.220446049250313e-16. Equal rows of size
-  1e200 have a stored determinant that is not a number and a
+  The cell with rows (1e-200, 0, 0), (0, 0, 1e200) and (0, 1e200, 0) passes the
+  gate.
+  The MinimumImage constructor rejects it.
+  In process the call raises `ValueError` `periodic cell must be nonsingular`.
+  A native engine raises `RuntimeError` `rgpot_md_native_force failed`.
+  With cutoff 8 and skin 1, a scale such as 1e20 returns a finite energy equal
+  to an ordinary cell that holds the same pair. linkcell returns
+  `linked-cell mesh is too fine` and the energy is the all-pairs walk.
+  With atoms at 0 and 2.7, the unit triangle still bins at 470 and the mesh is
+  too fine at 471, through 1e20.
+  The row-shear cell still bins at 2313 and the mesh is too fine at 2314,
+  through 1e20.
+  The in-process call returns a stress.
+  A native engine returns that energy and `stress` `None`.
+  A row sum that is not finite is singular, including when the row-normalized
+  determinant is finite and larger than the bound.
+  The check runs before the engine.
+  A well-conditioned skew cell scaled by 1e-110 has a stored determinant of
+  zero, a finite row sum and a normalized determinant near one, so it is not
+  singular.
+  Atoms that lie inside that cell reach the kernel, and a non-finite energy
+  raises `rgpot.NumericalError` `energy is not finite`.
+  The last case is a row-normalized determinant whose absolute value is at most
+  the bound, 32 times double epsilon.
+  The stored determinant is not read.
+  A rank-1 cell built from one row times scalars, a rank-2 cell whose third row
+  is a rounded combination of the other two, and equal rows are this case.
+  The rank-2 cell has stored determinant 2.220446049250313e-16.
+  Equal rows of size 1e200 have a stored determinant that is not a number and a
   row-normalized determinant of zero, so the comparison rejects them.
   Without that comparison the cell raises
-  `linkcell: singular or non-positive cell`
-  and LJPot, GromacsPot and OpenMMPot return no energy.
+  `linkcell: singular or non-positive cell` and LJPot, GromacsPot and OpenMMPot
+  return no energy.
   A zero row whose other rows are size 1e200 is the zero-row case.
   In process, when more than one atom is passed, an entry that is not finite
   raises `ValueError` `periodic cell must be finite` from `evaluate` and
   `__call__`.
-  That check runs before the orthorhombic branch,
-  so a diagonal of positive infinity raises the same `ValueError`.
-  The same entry raises that `ValueError` when a native engine is loaded,
-  and the engine is not called.
-  With one atom the singular-cell check returns without raising,
-  because it runs only when more than one atom is passed. A finite
-  positive volume returns energy 0 and a zero stress. A volume that
-  is not positive returns `stress` `None`.
+  That check runs before the orthorhombic branch, so a diagonal of positive
+  infinity raises the same `ValueError`.
+  The same entry raises that `ValueError` when a native engine is loaded, and
+  the engine is not called.
+  With one atom the singular-cell check returns without raising, because it runs
+  only when more than one atom is passed.
+  A finite positive volume returns energy 0 and a zero stress.
+  A volume that is not positive returns `stress` `None`.
   A native engine returns `stress` `None` when the call reaches it.
-  When more than one atom is passed, the singular-cell check runs
-  before the engine. It raises `ValueError` from `evaluate` and
-  `__call__`, and the engine is not called, for an entry that is not
-  finite or for the non-orthorhombic gate. Otherwise the check returns
-  and the engine runs. A finite orthorhombic cell is that return.
+  When more than one atom is passed, the singular-cell check runs before the
+  engine.
+  It raises `ValueError` from `evaluate` and `__call__`, and the engine is not
+  called, for an entry that is not finite or for the non-orthorhombic gate.
+  Otherwise the check returns and the engine runs.
+  A finite orthorhombic cell is that return.
 - Errors :: `TypeError` on direct construction; a native library that returns a
   non-zero status raises `RuntimeError` `rgpot_md_native_force failed`.
   No atoms raises `ValueError` `invalid parameter: nAtoms must be positive`.
   A call with more than one atom and a singular cell that is not orthorhombic
   raises `ValueError` `periodic cell must be nonsingular` from `evaluate` and
-  `__call__` in process. A native engine raises it for the gate cases.
+  `__call__` in process.
+  A native engine raises it for the gate cases.
 
 #### `rgpot.OpenMMPot`
 
@@ -18222,48 +18202,49 @@ rgpot.IPIPot(address, timeout_s=30.0)
   raises `TypeError`.
   `rgpot.rgpot_openmm_potential` returns instances.
 - Units :: as `rgpot.GromacsPot`.
-- Outputs :: as `rgpot.GromacsPot` for the in-process cell rules and for
-  the check that runs before a native engine. That check raises for an
-  entry that is not finite or for the non-orthorhombic gate, and
-  otherwise the engine runs.
+- Outputs :: as `rgpot.GromacsPot` for the in-process cell rules and for the
+  check that runs before a native engine.
+  That check raises for an entry that is not finite or for the non-orthorhombic
+  gate, and otherwise the engine runs.
   In process, when more than one atom is passed and the atoms do not coincide,
   `evaluate` returns the Cauchy stress for a positive cell volume and `stress`
   `None` for a zero-volume orthorhombic cell, including an all-zero box.
-  In process, a skew cell that is too ill conditioned to bin raises
-  `ValueError` `periodic cell is too ill conditioned to bin`,
-  including when that volume is positive.
+  In process, a skew cell that is too ill conditioned to bin raises `ValueError`
+  `periodic cell is too ill conditioned to bin`, including when that volume is
+  positive.
   The rows (1, 0, 0), (1, 1e-10, 0) and (0, 0, 1) are that cell.
-  A native engine raises `RuntimeError` `rgpot_md_native_force failed`
-  for that cell.
-  An orthorhombic cell of edge 1e8 still returns a finite energy equal
-  to an ordinary cell that holds the same pair. In process the call
-  returns a stress. A native engine returns that energy and `stress`
-  `None`.
+  A native engine raises `RuntimeError` `rgpot_md_native_force failed` for that
+  cell.
+  An orthorhombic cell of edge 1e8 still returns a finite energy equal to an
+  ordinary cell that holds the same pair.
+  In process the call returns a stress.
+  A native engine returns that energy and `stress` `None`.
   In process, coincident atoms raise `rgpot.NumericalError`
   `LJPot force is undefined for coincident atoms` first.
-  When more than one atom is passed, a singular skew cell raises
-  `ValueError` `periodic cell must be nonsingular` from `evaluate` and
-  `__call__` in process. A native engine raises it for the gate cases.
-  An orthorhombic cell with a zero row is not that case. In process and
-  when a native engine is loaded, `evaluate` returns `stress` `None` for
-  that cell, and the engine is called.
-  A skew cell raises that `ValueError` before the engine when it has a
-  zero row, when a row sum is not finite, or when the absolute
-  row-normalized determinant is at most the bound. An infinite stored
-  determinant does not make the gate reject a cell whose infinity norm
-  is finite and whose row-normalized determinant is finite and larger
-  than the bound. The cell with rows (1e-200, 0, 0), (0, 0, 1e200) and
-  (0, 1e200, 0) meets that test and is still rejected. MinimumImage
-  scales the whole cell by its infinity norm, that scale underflows
-  the first row to zero, and the scaled matrix is singular. In process
-  the call raises `ValueError` `periodic cell must be nonsingular`. A
-  native engine raises `RuntimeError` `rgpot_md_native_force failed`.
+  When more than one atom is passed, a singular skew cell raises `ValueError`
+  `periodic cell must be nonsingular` from `evaluate` and `__call__` in process.
+  A native engine raises it for the gate cases.
+  An orthorhombic cell with a zero row is not that case.
+  In process and when a native engine is loaded, `evaluate` returns `stress`
+  `None` for that cell, and the engine is called.
+  A skew cell raises that `ValueError` before the engine when it has a zero row,
+  when a row sum is not finite, or when the absolute row-normalized determinant
+  is at most the bound.
+  An infinite stored determinant does not make the gate reject a cell whose
+  infinity norm is finite and whose row-normalized determinant is finite and
+  larger than the bound.
+  The cell with rows (1e-200, 0, 0), (0, 0, 1e200) and (0, 1e200, 0) meets that
+  test and is still rejected.
+  MinimumImage scales the whole cell by its infinity norm, that scale underflows
+  the first row to zero, and the scaled matrix is singular.
+  In process the call raises `ValueError` `periodic cell must be nonsingular`.
+  A native engine raises `RuntimeError` `rgpot_md_native_force failed`.
   In process, when more than one atom is passed, an entry that is not finite
   raises `ValueError` `periodic cell must be finite` from `evaluate` and
   `__call__`, including a diagonal of positive infinity.
   With one atom the singular-cell check returns without raising.
-  A finite positive volume returns energy 0 and a zero stress. A volume
-  that is not positive returns `stress` `None`.
+  A finite positive volume returns energy 0 and a zero stress.
+  A volume that is not positive returns `stress` `None`.
   It has `__call__`, `caps`, `evaluate`, `native_u0`,
   `native_cutoff` and `native_psi`.
 - Errors :: as `rgpot.GromacsPot`.
@@ -18323,8 +18304,8 @@ config()
 ```
 
 - Applies to :: rgpot.LJPot, rgpot.LJClusterPot, rgpot.MorsePot,
-  rgpot.MullerBrownPot, rgpot.D2Pot, rgpot.D2CpmdPot, rgpot.D4Pot,
-  rgpot.EMTPot, rgpot.MEAMPot
+  rgpot.MullerBrownPot, rgpot.D2Pot, rgpot.D2CpmdPot, rgpot.D4Pot, rgpot.EMTPot,
+  rgpot.MEAMPot
 - Inputs :: none.
 - Units :: eV for `u0` and `De`, 1/Angstrom for `a`, and Angstrom for the
   lengths, for a class whose constructor takes those fields.
@@ -18362,11 +18343,11 @@ evaluate(positions, atom_types, box, compute_stress=False)
   the Cauchy stress (1/V) dE/dε.
 - Outputs :: a dict with `energy` (float), `forces` (`(N, 3)` float64),
   `variance` (float), `stress` and `energies`.
-  `stress` is a `(3, 3)` float64 array when the kernel published one, and
-  `None` otherwise.
+  `stress` is a `(3, 3)` float64 array when the kernel published one, and `None`
+  otherwise.
   `compute_stress` true requests it.
-  `EAMTablePot` and `MEAMPot` also publish when their constructor `stress`
-  flag is true, with `compute_stress` left false.
+  `EAMTablePot` and `MEAMPot` also publish when their constructor `stress` flag
+  is true, with `compute_stress` left false.
   `caps()["stress"]` says whether the kernel can.
   A force-only call returns the same energy and forces.
   `energies` is always `None`.
@@ -18383,8 +18364,8 @@ cutoff
 - Applies to :: rgpot.EAMTablePot, rgpot.MEAMPot
 - Inputs :: none; a read-only property.
 - Units :: Angstrom for `rgpot.MEAMPot`.
-  For `rgpot.EAMTablePot`, the length unit of the table, Angstrom for the
-  tables of LAMMPS.
+  For `rgpot.EAMTablePot`, the length unit of the table, Angstrom for the tables
+  of LAMMPS.
 - Outputs :: the radial cutoff rc of the model, or the radial cutoff of the
   table, as a float.
 - Errors :: none.
@@ -18402,9 +18383,9 @@ evaluate_per_atom(positions, atom_types, box, compute_stress=False)
 - Outputs :: the dict of `evaluate`, with `energies` a `(N,)` float64 array.
   `virials` is `None` unless `compute_stress` is true.
   When `compute_stress` is true, `virials` is a `(N, 6)` float64 array in the
-  Voigt order `xx yy zz yz xz xy`, and its rows sum to -dE/dε, which is
-  `-V` times the stress, with `V` the cell volume, for a kernel that returns
-  a stress.
+  Voigt order `xx yy zz yz xz xy`, and its rows sum to -dE/dε, which is `-V`
+  times the stress, with `V` the cell volume, for a kernel that returns a
+  stress.
   `energies` sums to `energy`, up to rounding.
   For `LJPot`, `LJClusterPot`, `MorsePot` and `EAMTablePot`, a pair term goes
   half to each atom.
@@ -19095,35 +19076,36 @@ rgpot.ase.RgpotCalculator(potential, *, numerical_stress=False, stress_step=1e-6
   | `OpenMMPot` | yes in process, no through a native engine | no |
   | `LammpsPot` | only when a lammpc profile declares it | no |
 
-`stresses` is listed for `LJPot`, `MorsePot`, `EMTPot` and a default `EAMTablePot`.
-That `EAMTablePot` kernel has `evaluate_per_atom` and advertises stress with
-the constructor flag left false.
+`stresses` is listed for `LJPot`, `MorsePot`, `EMTPot` and a default
+`EAMTablePot`.
+That `EAMTablePot` kernel has `evaluate_per_atom` and advertises stress with the
+constructor flag left false.
 `EMTPot` has no such flag and always advertises stress.
 `SumPot` reports stress only when at least one term is enabled and every enabled
 term reports it.
 `IPIPot` has no `caps()`.
 `RgpotCalculator` lists `stress` because `stress()` is callable.
-On a cell of positive volume the kernel records the driver virial
-as a stress. ASE `SocketClient.run` with `use_stress` false sends a
-zero virial, so `get_stress` returns zeros.
+On a cell of positive volume the kernel records the driver virial as a stress.
+ASE `SocketClient.run` with
+`use_stress` false sends a zero virial, so `get_stress` returns zeros.
 `GromacsPot` and `OpenMMPot` report stress in process and none when a native
 engine library evaluates the call.
 `LammpsPot` reports stress only when a lammpc profile declares it.
 None of the three splits the energy per atom.
-`MEAMPot` publishes stress when its constructor `stress` flag is true or
-when `compute_stress` is true.
+`MEAMPot` publishes stress when its constructor `stress` flag is true or when
+`compute_stress` is true.
 ASE sets `compute_stress` because `caps().stress` is true, so a default
 `MEAMPot` lists `stress`.
 It has no per-atom energies.
 The table lists every kernel.
 A kernel absent from a build is `None` in the module.
-`PotentialCache` is `None` when `has_cache` is false, `D3Pot` when
-`has_dftd3` is false, `D4Pot` when `has_dftd4` is false, `ExprPot` when
-`has_expr` is false, `XcKernel` when `has_xckernel` is false,
-`EAMTablePot` when `has_eam_table` is false, and `IPIPot` when
-`has_ipi` is false.
-`SWPot`, `EDIPPot`, `LenoskyPot`, `TersoffPot`, `EAMAlPot`, `FeHePot`,
-`CuH2Pot` and `WaterHPot` are `None` when `has_fortran_pots` is false.
+`PotentialCache` is `None` when `has_cache` is false, `D3Pot` when `has_dftd3`
+is false, `D4Pot` when `has_dftd4` is false, `ExprPot` when `has_expr` is false,
+`XcKernel` when
+`has_xckernel` is false, `EAMTablePot` when `has_eam_table` is false, and `IPIPot` when `has_ipi`
+is false.
+`SWPot`, `EDIPPot`, `LenoskyPot`, `TersoffPot`, `EAMAlPot`, `FeHePot`, `CuH2Pot`
+and `WaterHPot` are `None` when `has_fortran_pots` is false.
 A kernel without `stress` raises `PropertyNotImplementedError` from
 `get_stress`; it does not return a zero tensor.
 A periodic kernel tiles a cell narrower than twice its cutoff.
@@ -19270,8 +19252,8 @@ energy_stochastic
 - Units :: none.
 - Outputs :: `True` when the server declares its energy a statistical estimate
   (`Capabilities.energyStochastic`), as the QMCPACK backend does.
-  The calculator then implements `energy` and `free_energy` only, because such
-  a server returns no forces.
+  The calculator then implements `energy` and `free_energy` only, because such a
+  server returns no forces.
   A server that predates the field reads as `False`.
 - Errors :: none.
 
@@ -19284,11 +19266,11 @@ get_energy_uncertainty(atoms=None)
 - Inputs :: `atoms`, the frame to evaluate; `None` uses the calculator's own.
 - Units :: eV.
 - Outputs :: one standard error of the energy
-  (`PotentialResult.energyUncertainty`), evaluating the energy first when
-  there is no current result.
+  (`PotentialResult.energyUncertainty`), evaluating the energy first when there
+  is no current result.
   It is 0.0 for a server whose energy is not sampled.
-  The same number is `results["energy_uncertainty"]` after a calculation
-  against a stochastic server.
+  The same number is `results["energy_uncertainty"]` after a calculation against
+  a stochastic server.
 - Errors :: as `calculate`.
 
 #### `rgpot.ase.RgpotRpcCalculator.get_energy_samples`
@@ -19302,8 +19284,8 @@ get_energy_samples(atoms=None)
 - Outputs :: the effective independent samples behind the energy
   (`PotentialResult.energySamples`), or 0 for a server whose energy is not
   sampled.
-  The same number is `results["energy_samples"]` after a calculation against
-  a stochastic server.
+  The same number is `results["energy_samples"]` after a calculation against a
+  stochastic server.
 - Errors :: as `calculate`.
 
 #### `rgpot.ase.RgpotRpcCalculator.calculate`
@@ -20503,11 +20485,10 @@ Declared only when `RGPOT_HAS_CACHE` is defined.
 
 #### `rgpot::ForceInput`
 
-- Inputs :: filled by aggregate initialisation. `nAtoms` (`size_t`), the atom
-  count n; `pos` (`const double *`), 3*n positions, row-major xyz per atom;
-  `atmnrs` (`const int *`), n atomic numbers; `box` (`const double *`), 9
-  doubles, the three cell vectors as rows (ax ay az bx by bz cx cy cz);
-  `compute_stress` (`bool`, default false), true asks for the Cauchy stress.
+- Inputs :: filled by aggregate initialisation.
+  `nAtoms`
+  (`size_t`), the atom count n; `pos` (`const double *`), 3*n positions, row-major xyz per atom; `atmnrs` (`const int *`), n atomic numbers; `box` (`const double *`), 9 doubles, the three cell vectors as rows (ax ay az bx by bz cx cy cz); `compute_stress`
+  (`bool`, default false), true asks for the Cauchy stress.
 - Units :: `pos` and `box` in the length unit of the potential (Angstrom for the
   built-in potentials); `nAtoms` and `atmnrs` have none.
 - Outputs :: none; the struct borrows the caller's arrays and owns nothing.
@@ -20547,15 +20528,19 @@ The systems are independent: each has its own atom count, cell and species.
   `compatible_request` (`bool`, default false), the legacy config switch of
   Sutton-Chen, tabulated EAM and MEAM.
 - Units :: the published tensor is eV/Angstrom^3 when the potential uses those
-  units. The six Voigt slots are xx, yy, zz, yz, xz, xy.
-- Outputs :: nothing until `publish`. A disabled accumulator leaves
-  `out->has_stress` at 0 and the nine stress slots at 0. `data` is null unless
-  `in.compute_stress` or `compatible_request` is set. `publish` writes
-  sigma = (1/V) dE/dε when the cell volume is positive.
-- Errors :: none. A null or singular cell leaves `has_stress` clear.
+  units.
+  The six Voigt slots are xx, yy, zz, yz, xz, xy.
+- Outputs :: nothing until `publish`.
+  A disabled accumulator leaves `out->has_stress` at 0 and the nine stress slots
+  at 0.
+  `data` is null unless `in.compute_stress` or `compatible_request` is set.
+  `publish` writes sigma = (1/V) dE/dε when the cell volume is positive.
+- Errors :: none.
+  A null or singular cell leaves `has_stress` clear.
 
 Kernel authors accumulate with `pair`, `bond` or `cartesian`, then call
-`publish`. A force-only call does none of that work.
+`publish`.
+A force-only call does none of that work.
 
 ### CppCore/rgpot/pot_caps.hpp
 
@@ -20599,9 +20584,9 @@ Kernel authors accumulate with `pair`, `bond` or `cartesian`, then call
   `LrDispersion`, `LrNlh`, `LrSum`, `Eckart`, `MullerBrown`,
   `ModifiedMullerBrown`, `LepsHH2`, `LepsHCl2`, `LepsFH2`, `DoubleWell`,
   `CoupledProtonWell`, `CBE`, `D2`, `D2Cpmd`, numbered in that order.
-  `MEAM`, `ORCA`, `Engine` and `ORCAC` follow `D2Cpmd`, `LepsCollinear`
-  follows `ORCAC`, `QMC` follows `LepsCollinear`, `Buckingham`
-  follows `QMC`, `Born` follows `Buckingham`, and `Mie` follows `Born`.
+  `MEAM`, `ORCA`, `Engine` and `ORCAC` follow `D2Cpmd`, `LepsCollinear` follows
+  `ORCAC`, `QMC` follows `LepsCollinear`, `Buckingham` follows `QMC`, `Born`
+  follows `Buckingham`, and `Mie` follows `Born`.
 - Errors :: none.
 
 Every enumerator is declared in every build; whether the potential behind it is
@@ -21097,20 +21082,23 @@ explicit ModifiedMullerBrownPot(double amplitude = 9.0, double waveNumber = 5.0)
 
 - Inputs :: none; an enum.
 - Units :: none.
-- Outputs :: `Historical`, the collinear constants in `LepsCollinearParams::preset`.
+- Outputs :: `Historical`, the collinear constants in
+  `LepsCollinearParams::preset`.
 - Errors :: none.
 
 #### `rgpot::LepsCollinearParams`
 
-- Inputs :: `ab`, `bc` and `ac`, one bond each. A bond holds `d` (well depth),
-  `alpha` (range), `re` (equilibrium distance) and `s` (Sato parameter).
+- Inputs :: `ab`, `bc` and `ac`, one bond each.
+  A bond holds `d` (well depth), `alpha` (range), `re` (equilibrium distance)
+  and `s` (Sato parameter).
 - Units :: eV, per Angstrom, Angstrom and a dimensionless Sato parameter.
   These are the units of the historical constants, not Hartree or Bohr.
-- Outputs :: `preset` returns the `Historical` set: every bond has `alpha`
-  1.942 and `re` 0.742, `ab` and `bc` have `d` 4.746, `ac` has `d` 3.445,
-  and the Sato parameters are 0.05, 0.30 and 0.05 on `ab`, `bc` and `ac`.
+- Outputs :: `preset` returns the `Historical` set: every bond has `alpha` 1.942
+  and `re` 0.742, `ab` and `bc` have `d` 4.746, `ac` has `d` 3.445, and the Sato
+  parameters are 0.05, 0.30 and 0.05 on `ab`, `bc` and `ac`.
 - Errors :: `preset` throws `std::invalid_argument` for a value that is not
-  `Historical`. The parameter check itself is in the `LepsPot` constructor.
+  `Historical`.
+  The parameter check itself is in the `LepsPot` constructor.
 
 #### `rgpot::LepsPot`
 
@@ -21121,41 +21109,46 @@ explicit LepsPot(LepsCollinearPreset preset);
 ```
 
 - Inputs :: `system` for a Morse preset, or `params` / `preset` for the
-  collinear surface. `evaluateCollinear` takes `rAB` and `rBC`.
+  collinear surface.
+  `evaluateCollinear` takes `rAB` and `rBC`.
 - Units :: the Morse presets evaluate their published formulas in Hartree and
   Bohr and convert coordinates, energy, gradient and product at the rgpot
-  boundary, so the caller uses Angstrom and eV. The collinear surface is
-  already in eV and Angstrom and is not converted.
+  boundary, so the caller uses Angstrom and eV.
+  The collinear surface is already in eV and Angstrom and is not converted.
 - Outputs :: the London-Eyring-Polanyi-Sato surface of three atoms, nine
   coordinates ordered atom by atom, with E = sum_p Q_p - sqrt(sum_p J_p^2 -
   J_1 J_2 - J_2 J_3 - J_3 J_1) over the pairs (0, 1), (1, 2) and (0, 2).
-  For a Morse preset each pair has a curve (De, re, exponent,
-  Sato parameter S) and t = exp(-exponent (r - re)). The singlet is
-  De (t^2 - 2 t) and the triplet is (De / 2) (1 - S) / (1 + S)
-  (t^2 + 2 t). Q is half their sum and J is half their difference.
+  For a Morse preset each pair has a curve (De, re, exponent, Sato parameter S)
+  and t = exp(-exponent (r - re)).
+  The singlet is De (t^2 - 2 t) and the triplet is (De / 2) (1 - S) / (1 + S)
+  (t^2 + 2 t).
+  Q is half their sum and J is half their difference.
   The potential types are `PotType::LepsHH2`, `LepsHCl2` and `LepsFH2`.
   Atom 0 is the single atom of H + H2, H + Cl2 and F + H2 for `HH2`, `HCl2` and
   `FH2`: atom 0 is the first H, a hydrogen and a fluorine respectively, and the
   pair (1, 2) is the diatom.
   For `LepsCollinearParams`, v = alpha (r - re) and t = exp(-v).
-  This kernel is not the Morse kernel above. Both Q and J carry the
-  shared divisor (1 + S): Q = 0.5 D (1.5 t^2 - t) / (1 + S) and
-  J = 0.25 D (t^2 - 6 t) / (1 + S). An isolated diatom sits at
-  -D / (1 + S) when D is positive and at 1.5 D / (1 + S) when D is
-  negative. The Morse kernel leaves the singlet unscaled and
-  multiplies only the triplet by (1 - S) / (1 + S). The potential type is
-  `PotType::LepsCollinear`. `paramsKey` is 0 for a Morse preset and a hash of
-  the twelve collinear parameters otherwise.
-  `evaluateCollinear` places atoms at (0, 0, 0), (r_AB, 0, 0) and
-  (r_AB + r_BC, 0, 0) and returns `energy`, `dEdrAB` and `dEdrBC`, with
-  dE/dr_AB = gradient_x of atom 1 plus gradient_x of atom 2 and
-  dE/dr_BC = gradient_x of atom 2. It is defined for every `LepsPot`.
+  This kernel is not the Morse kernel above.
+  Both Q and J carry the shared divisor (1 + S): Q = 0.5 D (1.5 t^2 - t) / (1 +
+  S) and J = 0.25 D (t^2 - 6 t) / (1 + S).
+  An isolated diatom sits at -D / (1 + S) when D is positive and at 1.5 D / (1 +
+  S) when D is negative.
+  The Morse kernel leaves the singlet unscaled and multiplies only the triplet
+  by (1 - S) / (1 + S).
+  The potential type is `PotType::LepsCollinear`.
+  `paramsKey` is 0 for a Morse preset and a hash of the twelve collinear
+  parameters otherwise.
+  `evaluateCollinear` places atoms at (0, 0, 0), (r_AB, 0, 0) and (r_AB +
+  r_BC, 0, 0) and returns `energy`, `dEdrAB` and `dEdrBC`, with dE/dr_AB =
+  gradient_x of atom 1 plus gradient_x of atom 2 and dE/dr_BC = gradient_x of
+  atom 2. It is defined for every `LepsPot`.
 - Errors :: a coordinate count other than 9 throws
   `std::invalid_argument`; a zero bond length or a vanishing exchange root throws `std::domain_error`.
   A collinear parameter that is not finite, an `alpha` or `re` that is not
   positive, or a Sato parameter with 1 + S <= 0 throws `std::invalid_argument`.
-  `evaluateCollinear` throws `std::invalid_argument` when a distance is not
-  finite and `std::domain_error` when a distance is not positive.
+  `evaluateCollinear` throws
+  `std::invalid_argument` when a distance is not finite and `std::domain_error`
+  when a distance is not positive.
 
 #### `rgpot::DoubleWellPot`
 
@@ -21287,11 +21280,11 @@ In particular, a missing or singular cell and an enabled term that cannot
 provide stress leave `has_stress` at 0.
 Turning the request on does not change the energy or forces.
 
-Native support is available for periodic Lennard-Jones, Morse,
-ZBL, EAM, tabulated
-EAM/Finnis--Sinclair, MEAM, EMT, Sutton--Chen, Stillinger--Weber,
-Lenosky silicon, Tersoff Si/C, D2, CPMD's D2, D3, periodic D4, QDO and NLH
-dispersion, and DSF, Ewald and SPME electrostatics.
+Native support is available for periodic Lennard-Jones, Morse, ZBL, EAM,
+tabulated
+EAM/Finnis--Sinclair, MEAM, EMT, Sutton--Chen, Stillinger--Weber, Lenosky silicon, Tersoff Si/C,
+D2, CPMD's D2, D3, periodic D4, QDO and NLH dispersion, and DSF, Ewald and SPME
+electrostatics.
 A sum reports stress only when every summand does.
 TBLite reports it for GFN1 only, from the strain derivative of its energy.
 XTB does not: a request throws, because its molecule is not periodic and the
@@ -21360,20 +21353,20 @@ class.
 #### `rgpot::MieConfig`
 
 - Inputs :: `cutoff` (truncation distance, default 10.0), `epsilon` (uniform
-  well depth, default 0.0), `sigma` (uniform finite diameter, default 1.0),
-  `n` (uniform repulsive exponent, default 12.0), `m` (uniform attractive
-  exponent, default 6.0), `shift` (subtract the pair energy at `cutoff`,
-  default false), `pairs` (species rows; empty selects the uniform fields).
+  well depth, default 0.0), `sigma` (uniform finite diameter, default 1.0), `n`
+  (uniform repulsive exponent, default 12.0), `m` (uniform attractive exponent,
+  default 6.0), `shift` (subtract the pair energy at `cutoff`, default false),
+  `pairs` (species rows; empty selects the uniform fields).
   Each row of `pairs` carries `z1`, `z2`, `epsilon`, `sigma`, `n` and `m`.
 - Units :: `epsilon` in eV.
   `cutoff` and `sigma` are in Angstrom.
   `n` and `m` are dimensionless.
   `z1` and `z2` are atomic numbers.
 - Outputs :: the parameters of `rgpot::MiePot`.
-- Errors :: the constructor throws `std::invalid_argument` when `cutoff`
-  is not positive or not finite, when `epsilon`, `sigma`, `n` or `m` is
-  not finite, when `sigma` is not positive, when `m` is not positive,
-  when `n` does not exceed `m`, and when the pair prefactor is not finite.
+- Errors :: the constructor throws `std::invalid_argument` when `cutoff` is not
+  positive or not finite, when `epsilon`, `sigma`, `n` or `m` is not finite,
+  when `sigma` is not positive, when `m` is not positive, when `n` does not
+  exceed `m`, and when the pair prefactor is not finite.
   A positive infinite cutoff is rejected because it is not finite.
   A non-finite energy at the cutoff throws only when `shift` is on.
   An atomic number that is not positive throws, and so does one unordered
@@ -21394,23 +21387,23 @@ class.
 
 #### `rgpot::BuckinghamConfig`
 
-- Inputs :: `cutoff` (truncation distance), `A` (exponential prefactor),
-  `rho` (exponential range), `C` (attraction prefactor), `shift` (subtract the
-  pair energy at `cutoff` when true) and `pairs` (species coefficients).
+- Inputs :: `cutoff` (truncation distance), `A` (exponential prefactor), `rho`
+  (exponential range), `C` (attraction prefactor), `shift` (subtract the pair
+  energy at `cutoff` when true) and `pairs` (species coefficients).
   An empty `pairs` list applies `A`, `rho` and `C` to every pair and does not
   read atomic numbers.
   A non-empty list replaces those three fields.
   Each entry names atomic numbers `z1` and `z2`, in either order, and its own
   `A`, `rho` and `C`.
   The header defaults are a uniform zero pair.
-  A default instance prints `cutoff` 10.0 Angstrom, `A` 0.0, `rho` 1.0
-  Angstrom, `C` 0.0 and `shift` 0.
+  A default instance prints `cutoff` 10.0 Angstrom, `A` 0.0, `rho` 1.0 Angstrom,
+  `C` 0.0 and `shift` 0.
 - Units :: `A` in eV, `rho` and `cutoff` in Angstrom, `C` in eV Angstrom^6.
 - Outputs :: the parameters of `rgpot::BuckinghamPot`.
 - Errors :: the constructor throws `std::invalid_argument` when `cutoff` is not
-  positive and finite, when a used `rho` is not positive, when a used `A`,
-  `rho` or `C` is not finite, when an atomic number in `pairs` is not positive,
-  and when one unordered species pair is listed twice.
+  positive and finite, when a used `rho` is not positive, when a used `A`, `rho`
+  or `C` is not finite, when an atomic number in `pairs` is not positive, and
+  when one unordered species pair is listed twice.
 
 #### `rgpot::BornConfig`
 
@@ -21420,14 +21413,14 @@ class.
   An empty `pairs` list applies the five uniform coefficients to every pair.
   A non-empty list replaces them.
   Each entry names one unordered species pair by atomic number.
-- Units :: `A` in eV, `rho` and `sigma` and `cutoff` in Angstrom, `C` in
-  eV Angstrom^6, `D` in eV Angstrom^8.
+- Units :: `A` in eV, `rho` and `sigma` and `cutoff` in Angstrom, `C` in eV
+  Angstrom^6, `D` in eV Angstrom^8.
 - Outputs :: the parameters of `rgpot::BornPot`.
 - Errors :: the constructor throws `std::invalid_argument` when `cutoff` is not
-  positive, when a used `rho` is not positive or has no finite reciprocal,
-  when a coefficient is not finite, when the energy or the force at the
-  cutoff is not finite, when an atomic number is not positive, and when one
-  unordered species pair is listed twice.
+  positive, when a used `rho` is not positive or has no finite reciprocal, when
+  a coefficient is not finite, when the energy or the force at the cutoff is not
+  finite, when an atomic number is not positive, and when one unordered species
+  pair is listed twice.
 
 #### `rgpot::ZBLConfig`
 
@@ -21481,15 +21474,10 @@ class.
 
 - Inputs :: `library` (the LAMMPS meam library file, no default), `parameters`
   (the parameter file, empty for none), `elements` (the library entries to use,
-  in the order the parameter file indexes them; an empty list loads every
-  entry in file order and validates each one, including a later row that
-  repeats a name),
-  `atomic_numbers` (one per entry; empty reads each from the leading
-  symbol of the entry name, and from the ielement column when the name
-  has none; a zero entry uses that column),
-  `periodic` (count every image within reach, default true),
-  `stress` (legacy compatibility request, default false; new callers use
-  `ForceInput::compute_stress`).
+  in the order the parameter file indexes them; an empty list loads every entry
+  in file order and validates each one, including a later row that repeats a
+  name),
+  `atomic_numbers` (one per entry; empty reads each from the leading symbol of the entry name, and from the ielement column when the name has none; a zero entry uses that column), `periodic` (count every image within reach, default true), `stress` (legacy compatibility request, default false; new callers use `ForceInput::compute_stress`).
 - Units :: eV and Angstrom, as the files.
 - Outputs :: the parameters of `rgpot::MEAMPot`.
   See [Modified embedded-atom method](https://rgpot.rgoswami.me/reference/meam.html).
@@ -21499,8 +21487,9 @@ class.
   `atomic_numbers` without one entry per element, and for a parameter set the
   model cannot build (`ibar` 2, or `nn2` on a C11 pair).
   `forceImpl` throws it for an atom whose number no element has and for a
-  singular cell. The singular cell is rejected before the energy, the
-  stress or the forces are written.
+  singular cell.
+  The singular cell is rejected before the energy, the stress or the forces are
+  written.
 
 #### `rgpot::EMTConfig`
 
@@ -21591,14 +21580,12 @@ class.
 - Units :: `cutoff`, `short_cutoff` and `skin` in Angstrom; `alpha` in
   1/Angstrom; the others are counts or flags.
 - Outputs :: the parameters of `rgpot::lr::CoulombPot`.
-  `stress` true selects the double-precision SPME mesh and the real-space
-  pair strain, and a direct `evaluate_electrostatics` call then computes the
-  strain.
-  With `stress` false the mesh runs in single precision and that pair strain
-  is skipped.
-  `CoulombPot` writes the Cauchy stress only when
-  `ForceInput::compute_stress` is set, and that request does not select the
-  mesh.
+  `stress` true selects the double-precision SPME mesh and the real-space pair
+  strain, and a direct `evaluate_electrostatics` call then computes the strain.
+  With `stress` false the mesh runs in single precision and that pair strain is
+  skipped.
+  `CoulombPot` writes the Cauchy stress only when `ForceInput::compute_stress`
+  is set, and that request does not select the mesh.
 - Errors :: the constructor checks no field.
   The force call throws
   `std::invalid_argument` when `cutoff` or `alpha` is not positive, when `kmax` is below 1 with `Ewald`, and when `spline_order`
@@ -21649,12 +21636,12 @@ A sentence after the fields names a class whose behaviour differs in detail.
 ```
 
 - Applies to :: rgpot::BornPot, rgpot::BuckinghamPot, rgpot::D2CpmdPot,
-  rgpot::D2Pot, rgpot::EAMPot,
-  rgpot::EAMTablePot, rgpot::EMTPot, rgpot::ExprPot, rgpot::LJClusterPot,
-  rgpot::LJPot, rgpot::MEAMPot, rgpot::MiePot, rgpot::MorsePot, rgpot::SPCEPot,
-  rgpot::StillingerWeberSi, rgpot::SuttonChenPot, rgpot::TIP4PPot,
-  rgpot::TIP4PPtPot, rgpot::TersoffSiC, rgpot::ZBLPot, rgpot::lr::CoulombPot,
-  rgpot::lr::DispersionPot, rgpot::lr::NlhPot
+  rgpot::D2Pot, rgpot::EAMPot, rgpot::EAMTablePot, rgpot::EMTPot,
+  rgpot::ExprPot, rgpot::LJClusterPot, rgpot::LJPot, rgpot::MEAMPot,
+  rgpot::MiePot, rgpot::MorsePot, rgpot::SPCEPot, rgpot::StillingerWeberSi,
+  rgpot::SuttonChenPot, rgpot::TIP4PPot, rgpot::TIP4PPtPot, rgpot::TersoffSiC,
+  rgpot::ZBLPot, rgpot::lr::CoulombPot, rgpot::lr::DispersionPot,
+  rgpot::lr::NlhPot
 - Inputs :: none.
 - Units :: none.
 - Outputs :: a 64-bit FNV-1a hash of the parameters and a kernel version,
@@ -21690,8 +21677,8 @@ void setNeighbourMode(nlist::Mode mode) noexcept;
 
 In `Auto`, `rgpot::MorsePot` stores from 20000 atoms up.
 `rgpot::ZBLPot`, `rgpot::BuckinghamPot`, `rgpot::BornPot` and `rgpot::MiePot`
-request a stored list below two million atoms and fall back to streaming
-when the pair-index bound or memory does not fit.
+request a stored list below two million atoms and fall back to streaming when
+the pair-index bound or memory does not fit.
 
 #### `.forcePerAtom`
 
@@ -21714,11 +21701,11 @@ void forcePerAtom(const ForceInput &in, ForceOut *out, const PerAtomOut &atoms) 
   `rgpot::EMTPot` writes each atom's own `Ec + Eas - E0`.
   Its virial is that atom's share of the strain derivative, negated, in the
   Voigt order of `stress.hpp`.
-  `EMTPot` copies the site energy from `EMT::GetPotentialEnergies`, which
-  forms `Ec + Eas - E0` while `subtractE0` is true.
+  `EMTPot` copies the site energy from `EMT::GetPotentialEnergies`, which forms
+  `Ec + Eas - E0` while `subtractE0` is true.
   It recovers the virial share by multiplying each component from
-  `EMT::GetStresses` by 4.1887902048 times the cube of that element's `seq`
-  and then negating the component.
+  `EMT::GetStresses` by 4.1887902048 times the cube of that element's `seq` and
+  then negating the component.
   Per-atom energies sum to `out->energy`.
   The virial order per atom is xx, yy, zz, yz, xz, xy.
   A null array is skipped.
@@ -21739,9 +21726,9 @@ void forcePerAtom(const ForceInput &in, ForceOut *out, const PerAtomOut &atoms) 
 - Inputs :: none.
 - Units :: `cutoff` in the length unit of the potential: Angstrom for
   `rgpot::BornPot`, `rgpot::BuckinghamPot`, `rgpot::LJPot`, `rgpot::MiePot`,
-  `rgpot::MorsePot`, `rgpot::StillingerWeberSi` and `rgpot::TersoffSiC`,
-  the unit of `a` for `rgpot::SuttonChenPot` and the unit of the table
-  for `rgpot::EAMTablePot`.
+  `rgpot::MorsePot`, `rgpot::StillingerWeberSi` and `rgpot::TersoffSiC`, the
+  unit of `a` for `rgpot::SuttonChenPot` and the unit of the table for
+  `rgpot::EAMTablePot`.
 - Outputs :: a `rgpot::Locality` from `CppCore/rgpot/Locality.hpp`.
   `cutoff` is the range of each site energy, `pairwise` is true when every
   energy term is a function of one pair distance, and `densities` is the number
@@ -22211,20 +22198,20 @@ explicit BuckinghamPot(const BuckinghamConfig &c);
   `forceImpl` throws `std::invalid_argument` when a species list is set and an
   atom, or a pair inside the cutoff, has no coefficients.
   Coincident atoms throw `std::domain_error`.
-  A pair whose energy or force is not finite throws the same error,
-  which is the collapse of the attraction as `r` goes to 0.
+  A pair whose energy or force is not finite throws the same error, which is the
+  collapse of the attraction as `r` goes to 0.
   `forcePerAtom` also throws `std::invalid_argument` when the cell is missing.
 
 The pair form is the one LAMMPS computes for `pair_style buck`.
-A non-empty species list does not mix coefficients: each unordered pair is
-given explicitly.
+A non-empty species list does not mix coefficients: each unordered pair is given
+explicitly.
 Below two million atoms `Auto` is relabelled to `Stored`.
 At two million atoms and above `Auto` is passed through.
 The skin is one fifth of the cutoff.
-A pair index is stored only when it fits a signed 32-bit bound and the
-reported available memory.
-When available memory is not reported the layer still stores the index
-that fits that bound.
+A pair index is stored only when it fits a signed 32-bit bound and the reported
+available memory.
+When available memory is not reported the layer still stores the index that fits
+that bound.
 
 #### `rgpot::BuckinghamPot::config`
 
@@ -22273,11 +22260,10 @@ explicit BornPot(const BornConfig &c);
 - Errors :: the errors of `rgpot::BornConfig`.
   The force call throws `std::invalid_argument` when a species list is set and
   an atomic number is absent from that list.
-  A pair with no coefficients throws only when that pair lies inside the
-  cutoff.
+  A pair with no coefficients throws only when that pair lies inside the cutoff.
   A pair outside the cutoff contributes nothing.
-  It throws `std::domain_error` when the energy, the force or the stress is
-  not finite, including a pair of coincident atoms.
+  It throws `std::domain_error` when the energy, the force or the stress is not
+  finite, including a pair of coincident atoms.
 
 #### `rgpot::BornPot::config`
 
@@ -22305,27 +22291,27 @@ explicit MiePot(const MieConfig &c);
   With `shift` set, the energy subtracts the unshifted pair energy at the
   cutoff, and the force is the derivative of the unshifted pair.
   `caps().periodic` is true and `caps().stress` is true.
-  The call writes the stress when `ForceInput::compute_stress` is true and
-  the cell volume is positive.
+  The call writes the stress when `ForceInput::compute_stress` is true and the
+  cell volume is positive.
   A return from that request carries the tensor.
-  Below 2000000 atoms the kernel requests a stored list and falls
-  back to streaming when the pair-index bound or memory does not fit.
+  Below 2000000 atoms the kernel requests a stored list and falls back to
+  streaming when the pair-index bound or memory does not fit.
   A stored list keeps a skin of one fifth of the cutoff.
 - Errors :: the errors of `rgpot::MieConfig`.
   `forceImpl`, `operator()` and `forcePerAtom` share one publish path.
   A guard throw is `std::invalid_argument`.
-  A null output, a null force pointer, a null cell or a missing species
-  row leaves the caller energy, variance, forces, per-atom arrays,
-  `has_stress` and the stress tensor as they were.
+  A null output, a null force pointer, a null cell or a missing species row
+  leaves the caller energy, variance, forces, per-atom arrays, `has_stress` and
+  the stress tensor as they were.
   `operator()` takes the cell by reference.
   Coincident atoms throw `std::domain_error`.
-  A result that is not finite throws the same error, which happens when
-  a power of sigma/r or the force overflows as `r` goes to 0.
-  The same error is thrown when a per-atom virial or the stress overflows
-  and the energy and the force stay finite.
+  A result that is not finite throws the same error, which happens when a power
+  of sigma/r or the force overflows as `r` goes to 0.
+  The same error is thrown when a per-atom virial or the stress overflows and
+  the energy and the force stay finite.
   That throw publishes nothing.
-  The caller energy, variance, forces, per-atom arrays, `has_stress` and
-  the stress tensor stay as they were.
+  The caller energy, variance, forces, per-atom arrays, `has_stress` and the
+  stress tensor stay as they were.
 
 #### `rgpot::MiePot::config`
 
@@ -22490,8 +22476,8 @@ MEAMPot(MEAMModel model, bool periodic, bool stress,
 
 - Inputs :: a `rgpot::MEAMConfig`, or a built `rgpot::MEAMModel` with the
   `periodic` and `stress` flags and one atomic number per element of the model.
-  An empty `atomic_numbers` reads each from the leading symbol of the
-  library name, and from the ielement column when the name has none.
+  An empty `atomic_numbers` reads each from the leading symbol of the library
+  name, and from the ielement column when the name has none.
 - Units :: eV and Angstrom.
   Stress in eV/Angstrom^3.
 - Outputs :: the MEAM or 2NN MEAM energy and its exact analytic forces.
@@ -22531,8 +22517,8 @@ MEAMPot(MEAMModel model, bool periodic, bool stress,
 - Inputs :: none.
 - Units :: as in `rgpot::MEAMConfig`.
 - Outputs :: the `rgpot::MEAMConfig` the file constructor received.
-  The model constructor leaves `library`, `parameters` and `elements` empty
-  and records `periodic`, `stress` and `atomic_numbers`.
+  The model constructor leaves `library`, `parameters` and `elements` empty and
+  records `periodic`, `stress` and `atomic_numbers`.
 - Errors :: none.
 
 #### `rgpot::MEAMPot::model`
@@ -22641,11 +22627,11 @@ explicit EMTPot(const EMTConfig &config);
   `caps().stress` is true, and a request writes the Cauchy stress from the
   cached `EMT` calculator.
   A call without `ForceInput::compute_stress` leaves `has_stress` clear.
-  `forcePerAtom` writes each atom's `Ec + Eas - E0` and, when the virial
-  pointer is set, that atom's share of the strain derivative with the sign
-  in `PerAtom.hpp`.
-  The energies sum to the total energy and the virials sum to minus the
-  cell volume times the Cauchy stress.
+  `forcePerAtom` writes each atom's `Ec + Eas - E0` and, when the virial pointer
+  is set, that atom's share of the strain derivative with the sign in
+  `PerAtom.hpp`.
+  The energies sum to the total energy and the virials sum to minus the cell
+  volume times the Cauchy stress.
   A null pointer skips that array.
   The energy, forces and stress match `forceImpl`.
 - Errors :: an element the provider does not cover, and a cell too thin for the
@@ -22658,9 +22644,9 @@ explicit EMTPot(const EMTConfig &config);
   runs, and keep a kernel cached by an earlier successful call.
   Zero atoms throw `std::invalid_argument`
   (`invalid parameter: nAtoms must be positive`) and keep that kernel too.
-  An energy, a force, a stress, a per-atom energy or a per-atom virial that
-  is not finite, which two atoms at one point cause, throws
-  `std::domain_error` and keeps the cached kernel.
+  An energy, a force, a stress, a per-atom energy or a per-atom virial that is
+  not finite, which two atoms at one point cause, throws `std::domain_error` and
+  keeps the cached kernel.
   Any other exception from the kernel drops the cached kernel and propagates.
   A stress request follows the same rules as a force-only call.
   `forcePerAtom` calls `guardForceCall` before the evaluation.
@@ -23071,10 +23057,9 @@ A null box, or a box whose volume is not positive, throws
 `std::invalid_argument`.
 `D4Pot` publishes the Cauchy stress from the dftd4 virial only when `periodic`
 is set and `ForceInput::compute_stress` is set, and divides that virial by the
-cell volume.
-dftd4 cuts the pair, three-body and coordination
-sums off at 60, 40 and 30 bohr without smoothing, so a periodic energy steps
-when a strain carries an image pair across one of them.
+cell volume. dftd4 cuts the pair, three-body and coordination sums off at 60, 40
+and 30 bohr without smoothing, so a periodic energy steps when a strain carries
+an image pair across one of them.
 The structure is built on the first call and rebuilt when the atom count or any
 atomic number changes; other calls only update the positions and the cell.
 
@@ -24323,18 +24308,19 @@ void reset();
 (`libqmcpackc`), on the pattern of `CPMDPot`: it opens the library through the
 minimum potential ABI profile (`abi::ProfileLoader`, prefix `qmcpackc`), hands
 it `QmcpackParams` as a `PotentialConfig` message and keeps one engine session.
-The engine renders the two deck templates, runs QMCPACK, reads the
-`scalar.dat` and estimates the error; see the documentation in the qmcpackc
-repository.
-rgpot links no QMCPACK and carries no parser, estimator or launcher for it.
-The frontend returns no forces, and the caller supplies the orbital file of
-each geometry.
-QMCPACK is described in Kim et al., J. Phys.: Condens. Matter 30, 195901 (2018),
-doi:10.1088/1361-648X/aab9c3, and in Kent et al., J. Chem. Phys. 152, 174105 (2020), doi:10.1063/5.0004860.
-The standard error the engine reports follows Flyvbjerg and Petersen, J. Chem. Phys. 91, 461
-(1989),
-doi:10.1063/1.457480, and its automatic equilibration length follows White, Simulation 69, 323 (1997), doi:10.1177/003754979706900601.
-The how-to is [QMCPACK energies with an error bar](https://rgpot.rgoswami.me/howto/qmcpack.html).
+The engine renders the two deck templates, runs QMCPACK, reads the `scalar.dat`
+and estimates the error; see the documentation in the qmcpackc repository. rgpot
+links no QMCPACK and carries no parser, estimator or launcher for it.
+The frontend returns no forces, and the caller supplies the orbital file of each
+geometry.
+QMCPACK is described in Kim et al., J. Phys.: Condens.
+Matter 30, 195901 (2018), doi:10.1088/1361-648X/aab9c3, and in Kent et al., J.
+Chem.
+Phys. 152, 174105 (2020),
+doi:10.1063/5.0004860. The standard error the engine reports follows Flyvbjerg and Petersen, J. Chem. Phys. 91, 461 (1989), doi:10.1063/1.457480,
+and its automatic equilibration length follows White, Simulation 69, 323 (1997),
+doi:10.1177/003754979706900601. The how-to is [[file:../howto/qmcpack.org][QMCPACK
+energies with an error bar]].
 `QMCPotTest` runs the frontend over `CppCore/tests/qmcpackc_fake_engine.cc`, a
 stand-in that exports the thirteen profile symbols and samples nothing.
 With `-Dqmcpackc_main=enabled` the test build also compiles `libqmcpackc` at the
@@ -24344,33 +24330,33 @@ No test runs QMCPACK itself.
 
 #### `rgpot::QMCConfig`
 
-- Inputs :: `command` (the argument vector of the engine's process arm, in
-  which `@RGPOT_INPUT@` becomes the input file name and `@RGPOT_WORKDIR@` the
-  run directory; empty selects the arm that runs QMCPACK inside the engine),
+- Inputs :: `command` (the argument vector of the engine's process arm, in which
+  `@RGPOT_INPUT@` becomes the input file name and `@RGPOT_WORKDIR@` the run
+  directory; empty selects the arm that runs QMCPACK inside the engine),
   `system_template_path` (the system part of the input, required),
   `section_template_path` (one `qmc` element, required), `method` (`vmc` or
-  `dmc`, default `dmc`), `walkers` (default 0), `time_step` (default 0),
-  `target_energy_uncertainty` (default 0), `max_blocks` (default 0),
-  `equilibration_blocks` (default 0), `energy_unit` (default `hartree`),
-  `work_dir` (empty for the system temporary directory),
-  `orbital_file_template` (a path with `@RGPOT_ORBITAL_KEY@`, default empty),
-  `blocks_per_section` (default 0), `steps_per_block` (default 0) and
-  `engine_path` (the library to open; empty searches `QMCPACKC_LIBRARY`,
-  `RGPOT_QMCPACKC_ENGINE` and the default names of `libqmcpackc`).
-- Units :: `time_step` in 1/hartree; `target_energy_uncertainty` in
-  `energy_unit`; `walkers`, `max_blocks`, `equilibration_blocks`,
-  `blocks_per_section` and `steps_per_block` are counts; the other fields have
-  no unit.
+  `dmc`, default `dmc`), `walkers` (default 0),
+  `time_step` (default 0), `target_energy_uncertainty` (default 0), `max_blocks`
+  (default 0), `equilibration_blocks` (default 0), `energy_unit` (default
+  `hartree`),
+  `work_dir` (empty for the system temporary directory), `orbital_file_template` (a path with `@RGPOT_ORBITAL_KEY@`, default empty), `blocks_per_section` (default 0), `steps_per_block` (default 0) and `engine_path`
+  (the library to open; empty searches
+  `QMCPACKC_LIBRARY`, `RGPOT_QMCPACKC_ENGINE` and the default names of
+  `libqmcpackc`).
+- Units ::
+  `time_step` in 1/hartree; `target_energy_uncertainty` in `energy_unit`;
+  `walkers`, `max_blocks`, `equilibration_blocks`, `blocks_per_section` and
+  `steps_per_block` are counts; the other fields have no unit.
 - Outputs :: a plain struct read by `rgpot::QMCPot`: the fields of
   `QmcpackParams` and `engine_path`, which is not on the wire.
-  `method`, `walkers`, `time_step`, `blocks_per_section`, `steps_per_block`
-  and `target_energy_uncertainty` fill the section tokens `@RGPOT_METHOD@`,
+  `method`, `walkers`,
+  `time_step`, `blocks_per_section`, `steps_per_block` and `target_energy_uncertainty` fill the section tokens `@RGPOT_METHOD@`,
   `@RGPOT_WALKERS@`, `@RGPOT_TIMESTEP@`, `@RGPOT_BLOCKS@`, `@RGPOT_STEPS@` and
   `@RGPOT_TARGET_UNCERTAINTY@`.
   A zero in one of the five numbers means it is not set.
-  With `target_energy_uncertainty` set, one call runs sections until the
-  pooled standard error is at or below it or `max_blocks` blocks are pooled;
-  with it zero each call adds one section.
+  With `target_energy_uncertainty` set, one call runs sections until the pooled
+  standard error is at or below it or `max_blocks` blocks are pooled; with it
+  zero each call adds one section.
   `equilibration_blocks` is the number of leading blocks discarded from a
   section that starts new walkers; zero chooses the count from the series.
   `energy_unit` is the unit of `LocalEnergy` in the `scalar.dat`.
@@ -24390,9 +24376,9 @@ explicit QMCPot(const QMCConfig &config);
 - Units :: positions and box in Angstrom, energy in eV.
   The engine writes positions and cell vectors to QMCPACK in bohr.
 - Outputs :: a potential of type `PotType::QMC`.
-  The constructor loads `libqmcpackc`, requires its `Capabilities` to carry
-  the `energy` operation at schema protocol minor 5 or later, and creates one
-  engine session, which the destructor destroys.
+  The constructor loads `libqmcpackc`, requires its `Capabilities` to carry the
+  `energy` operation at schema protocol minor 5 or later, and creates one engine
+  session, which the destructor destroys.
   `forceImpl` sends the geometry as a `ForceInput` and reads the
   `PotentialResult`: the energy goes to `ForceOut::energy` and the squared
   standard error to `ForceOut::variance`, in eV and eV^2.
@@ -24403,10 +24389,9 @@ explicit QMCPot(const QMCConfig &config);
   template decides the boundary conditions) and `stress = false`.
 - Errors :: the constructor throws `rgpot::QMCError` when the library cannot be
   loaded, lacks a profile symbol or reports capabilities this frontend cannot
-  use, and `std::invalid_argument` with the engine's reason when the engine
-  refuses the configuration: a template that cannot be read, a `method` that is
-  neither `vmc` nor `dmc`, a target without `max_blocks`, or an empty `command`
-  in an engine without the embedded arm.
+  use, and
+  `std::invalid_argument` with the engine's reason when the engine refuses the configuration: a template that cannot be read, a `method` that is neither `vmc` nor `dmc`, a target without `max_blocks`,
+  or an empty `command` in an engine without the embedded arm.
   `forceImpl` throws `rgpot::QMCError` for every failure of the run, including
   an orbital token in a call without an orbital key; it then leaves `ForceOut`
   untouched.
@@ -24422,8 +24407,8 @@ void selectOrbitals(std::optional<std::int64_t> key);
 - Units :: none.
 - Outputs :: nothing.
   The key travels to the engine as `ForceInput.orbitalKey`, where it fills
-  `@RGPOT_ORBITAL_KEY@` in the system template and in
-  `orbital_file_template`, whose result fills `@RGPOT_ORBITAL_FILE@`.
+  `@RGPOT_ORBITAL_KEY@` in the system template and in `orbital_file_template`,
+  whose result fills `@RGPOT_ORBITAL_FILE@`.
   A call with another key is another geometry to the engine and starts a new
   pool.
   `potserv` sets it from `ForceInput.orbitalKey` for every request and clears it
@@ -24440,8 +24425,8 @@ void selectOrbitals(std::optional<std::int64_t> key);
 
 - Inputs :: none.
 - Units :: eV.
-- Outputs :: one standard error of the energy of the last successful call,
-  over every block the engine has pooled for the geometry.
+- Outputs :: one standard error of the energy of the last successful call, over
+  every block the engine has pooled for the geometry.
   `potserv` sends it as `PotentialResult.energyUncertainty`.
 - Errors :: none.
 
@@ -24465,8 +24450,8 @@ void selectOrbitals(std::optional<std::int64_t> key);
 
 - Inputs :: none.
 - Units :: none.
-- Outputs :: false for a default-constructed instance, whose `forceImpl`
-  throws `rgpot::QMCError`.
+- Outputs :: false for a default-constructed instance, whose `forceImpl` throws
+  `rgpot::QMCError`.
 - Errors :: none.
 
 #### `rgpot::QMCPot::config`
@@ -24513,10 +24498,10 @@ void selectOrbitals(std::optional<std::int64_t> key);
 - Inputs :: none.
 - Units :: none.
 - Outputs :: a 64-bit FNV-1a hash of the library path, `command`, the two
-  template paths, `method`, `walkers`, `time_step`,
-  `target_energy_uncertainty`, `max_blocks`, `equilibration_blocks`,
-  `energy_unit`, `orbital_file_template`, `blocks_per_section`,
-  `steps_per_block` and a kernel version.
+  template paths, `method`, `walkers`,
+  `time_step`, `target_energy_uncertainty`, `max_blocks`,
+  `equilibration_blocks`, `energy_unit`, `orbital_file_template`,
+  `blocks_per_section`, `steps_per_block` and a kernel version.
   `work_dir` is left out, because it does not change the energy.
   The templates enter by path: the engine reads them, not the frontend.
 - Errors :: none.
@@ -24526,12 +24511,12 @@ void selectOrbitals(std::optional<std::int64_t> key);
 - Inputs :: a message; the class inherits the constructors of
   `std::runtime_error`.
 - Units :: none.
-- Outputs :: the exception `rgpot::QMCPot` throws at run time: no
-  configuration, a `libqmcpackc` that cannot be loaded or is not a profile
-  engine, a request the engine refuses, a failed run, and a reply without a
-  standard error or with forces.
-  The message of a failed run is the engine's own text, which ends with the
-  tail of what QMCPACK wrote.
+- Outputs :: the exception `rgpot::QMCPot` throws at run time: no configuration,
+  a `libqmcpackc` that cannot be loaded or is not a profile engine, a request
+  the engine refuses, a failed run, and a reply without a standard error or with
+  forces.
+  The message of a failed run is the engine's own text, which ends with the tail
+  of what QMCPACK wrote.
   A configuration the engine refuses throws `std::invalid_argument` instead.
 - Errors :: none.
 
@@ -24899,9 +24884,10 @@ explicit XTBPot(const XTBConfig &config);
   the Hartree/bohr gradient.
   The molecule is created non-periodic in all three directions, so libxtb
   returns a zero virial.
-  `caps().stress` is false. A force call clears `has_stress` and the tensor
-  before it runs. A request then throws `std::invalid_argument` instead of
-  reporting that zero, and a later failure leaves both clear.
+  `caps().stress` is false.
+  A force call clears `has_stress` and the tensor before it runs.
+  A request then throws `std::invalid_argument` instead of reporting that zero,
+  and a later failure leaves both clear.
 - Outputs :: a potential that calls the linked libxtb C API.
 - Errors :: `std::runtime_error` from the constructor when the xtb environment,
   calculator or results cannot be created.
@@ -28048,8 +28034,8 @@ That is the tensor `IPIPot` reads.
   `stress_step` is a dimensionless strain.
   Above 0 it turns on the central-difference virial for a stress-free kernel.
   `request_stress` asks the main evaluation for the Cauchy stress.
-  The default leaves that call force-only, so a potential that refuses
-  stress can still return energy and the stress_step fallback can run.
+  The default leaves that call force-only, so a potential that refuses stress
+  can still return energy and the stress_step fallback can run.
   The central-difference probes stay force-only either way.
   The rgpot-ipi-driver program sets the flag from the potential's stress
   capability.
@@ -28350,9 +28336,8 @@ potserv <port> <PotentialType>
 - Inputs :: `port`, the TCP port to listen on, and `PotentialType`, the backend
   name.
   `LJ`, `LJCluster`, `Morse`, `SWSi`, `ZBL`, `Buckingham`, `Eckart`,
-  `MullerBrown`, `ModifiedMullerBrown`, `LEPS-HH2`, `LEPS-HCl2`,
-  `LEPS-FH2`, `DoubleWell`,
-  `CoupledProtonWell`, `Composite`, `D2`, `D2Cpmd`,
+  `MullerBrown`, `ModifiedMullerBrown`, `LEPS-HH2`, `LEPS-HCl2`, `LEPS-FH2`,
+  `DoubleWell`, `CoupledProtonWell`, `Composite`, `D2`, `D2Cpmd`,
   `NWChem[:basis[:theory[:xc]]]` and `CPMD` are always offered.
   `QMCPACK` is offered on every host except Windows; it starts without a
   configuration and takes the `qmcpack` arm through `configure`.
@@ -28878,8 +28863,8 @@ It is a union whose arms and ordinals are `none` @0, `nwchem` @1, `cpmd` @2,
 `metatomic` @4, `lammps` @5, `xtb` @6, `tblite` @7, `uma` @8, `lj` @9, `morse`
 @10, `zbl` @11, `d3` @12, `d4` @13, `mopac` @14, `skala` @15, `expr` @16, `cp2k`
 @17, `composite` @18, `d2` @19, `d2cpmd` @20, `mullerBrown` @21, `gpr` @27,
-`potlib` @28, `external` @29, `plugin` @30, `orca` @31 and `qmcpack` @32. rgpot added
-`composite`, `d2`, `d2cpmd` and `mullerBrown`, `D4Params.periodic` and
+`potlib` @28, `external` @29, `plugin` @30, `orca` @31 and `qmcpack` @32. rgpot
+added `composite`, `d2`, `d2cpmd` and `mullerBrown`, `D4Params.periodic` and
 `D2CpmdParams.symmetry` before rgconf adopted them at the same ordinals; `gpr`,
 `potlib`, `external`, `plugin`, `orca` and `qmcpack` are rgconf's.
 Outside the union, `common` @3 is a `CommonMethodSpec` overlay, and rgconf's
@@ -28910,8 +28895,8 @@ The engine renders the system template for a request, runs sampling sections
 from the section template and returns the energy with its standard error.
 A request for the geometry of the request before it adds sections to the same
 pool, so the reply is cumulative.
-Forces are not returned, and the caller owns the mapping from a geometry to
-its orbital file.
+Forces are not returned, and the caller owns the mapping from a geometry to its
+orbital file.
 The how-to is [QMCPACK energies with an error bar](https://rgpot.rgoswami.me/howto/qmcpack.html).
 
 | Field                     | Ordinal | Type         | Default   | Meaning                                                              |
@@ -28935,15 +28920,15 @@ The how-to is [QMCPACK energies with an error bar](https://rgpot.rgoswami.me/how
 `ForceInput.hasOrbitalKey` and `ForceInput.orbitalKey` select the orbital file
 of one request through `orbitalFileTemplate`.
 With `targetEnergyUncertainty` set, one request runs sections until the pooled
-standard error is at or below it or `maxBlocks` blocks are pooled; with it
-zero each request adds one section.
+standard error is at or below it or `maxBlocks` blocks are pooled; with it zero
+each request adds one section.
 
 ### Stochastic energies (`PotentialResult` and `Capabilities`)
 
 Schema protocol minor 5 adds the members a sampled energy needs.
-They follow the members of minor 4, so a message from an older peer decodes
-with the defaults in the table, and an older peer reading a newer message sees
-the fields it knows unchanged.
+They follow the members of minor 4, so a message from an older peer decodes with
+the defaults in the table, and an older peer reading a newer message sees the
+fields it knows unchanged.
 
 | Member                              | Ordinal | Type      | Default | Meaning                                                   |
 |-------------------------------------|---------|-----------|---------|-----------------------------------------------------------|
@@ -28953,8 +28938,8 @@ the fields it knows unchanged.
 | `Capabilities.energyStochastic`     |      20 | `Bool`    | false   | The energy is a statistical estimate                      |
 
 `potserv` sets them for the `QMCPACK` backend only: `energyUncertainty` and
-`energySamples` from the engine's blocking estimate, `forcesValid = false` with an
-empty `forces` list, `energyStochastic = true`, and an operations list that
+`energySamples` from the engine's blocking estimate, `forcesValid = false` with
+an empty `forces` list, `energyStochastic = true`, and an operations list that
 holds `energy` without `forces`.
 `energyUncertainty` is converted to `ForceInput.energyUnit` with the energy.
 Every other backend leaves the four members at their defaults.
@@ -28962,9 +28947,9 @@ A client that requires the `forces` operation, as the force calls of the C and
 Rust clients do, refuses such a server before the first `calculate`; the Rust
 call for it is `RpcClient::calculate_energy`, and the ASE calculator drops
 `forces` from its implemented properties.
-The handshake constants `kProtocolMinor`, `PROTOCOL_MINOR` (Rust) and
-`PROTOCOL_MINOR` (Python) stay at 2: no request field was added, so no request
-needs a newer server.
+The handshake constants `kProtocolMinor`,
+`PROTOCOL_MINOR` (Rust) and `PROTOCOL_MINOR` (Python) stay at 2: no request
+field was added, so no request needs a newer server.
 
 ### NWChem arm (`PotentialConfig.nwchem` / `NWChemParams`)
 
@@ -31222,8 +31207,8 @@ void rgpot_leps_collinear_config_historical(
 - Inputs :: writable `config`.
 - Units :: eV and Angstrom.
 - Outputs :: fills `ab`, `bc` and `ac` with the historical collinear constants:
-  `alpha` 1.942, `re` 0.742, `d` 4.746 on `ab` and `bc`, `d` 3.445 on `ac`,
-  and Sato parameters 0.05, 0.30 and 0.05.
+  `alpha` 1.942, `re` 0.742, `d` 4.746 on `ab` and `bc`, `d` 3.445 on `ac`, and
+  Sato parameters 0.05, 0.30 and 0.05.
 - Errors :: a NULL pointer stores an error for `rgpot_builtin_model_last_error`
   and sets `errno` to `EINVAL`.
 
@@ -31235,12 +31220,14 @@ rgpot_builtin_model *rgpot_builtin_leps_collinear_new(
 ```
 
 - Inputs :: `config`, or NULL for the historical preset.
-- Units :: eV and Angstrom. The nine coordinates are atom positions.
-- Outputs :: a nine-coordinate model handle. `rgpot_builtin_model_calculate`
-  and `rgpot_builtin_model_hvp` evaluate that surface.
+- Units :: eV and Angstrom.
+  The nine coordinates are atom positions.
+- Outputs :: a nine-coordinate model handle.
+  `rgpot_builtin_model_calculate` and `rgpot_builtin_model_hvp` evaluate that
+  surface.
 - Errors :: NULL when a parameter is not finite, `alpha` or `re` is not
-  positive, 1 + S is not positive, or allocation fails. `errno` is `EINVAL`
-  and `rgpot_builtin_model_last_error` has the reason.
+  positive, 1 + S is not positive, or allocation fails.
+  `errno` is `EINVAL` and `rgpot_builtin_model_last_error` has the reason.
 
 #### `rgpot_builtin_leps_collinear_eval`
 
@@ -31252,15 +31239,15 @@ int rgpot_builtin_leps_collinear_eval(
 
 - Inputs :: `model` from a LEPS constructor, including the three Morse presets;
   `r_ab` and `r_bc`; writable `energy` and `gradient` of two doubles.
-- Units :: distances in Angstrom, energy in eV, gradient in eV/Angstrom.
-  `r_AC` is `r_ab + r_bc`. `gradient[0]` is dE/dr_AB and `gradient[1]` is
-  dE/dr_BC.
-- Outputs :: 0 and errno 0, with the energy and the two bond derivatives of
-  the collinear geometry. A large finite separation underflows the
-  exponential and still leaves errno at 0.
+- Units :: distances in Angstrom, energy in eV, gradient in
+  eV/Angstrom. `r_AC` is `r_ab + r_bc`. `gradient[0]` is dE/dr_AB and `gradient[1]` is dE/dr_BC.
+- Outputs :: 0 and errno 0, with the energy and the two bond derivatives of the
+  collinear geometry.
+  A large finite separation underflows the exponential and still leaves errno at 0.
 - Errors :: 1 when `model` is NULL, is not a LEPS surface, an output pointer is
   NULL, a distance is not finite or not positive, or the exchange radicand
-  vanishes. The call returns 1 and `errno` is `EINVAL`.
+  vanishes.
+  The call returns 1 and `errno` is `EINVAL`.
   `rgpot_builtin_model_last_error` stores the exception text.
   For a vanishing radicand that text is
   `LEPS exchange root is not differentiable`.
@@ -40682,10 +40669,10 @@ must work in a build that has none.
 `EamTablePotential::force` returns the energy and the forces.
 It repeats the steps of the previous section, so the two implementations are
 checked against the same LAMMPS data rather than against each other.
-It differs from `EAMTablePot` in what it leaves out: no pair list and
-no per-atom terms.
-The stress callback writes the Cauchy stress of a periodic cell when the
-caller asks.
+It differs from `EAMTablePot` in what it leaves out: no pair list and no
+per-atom terms.
+The stress callback writes the Cauchy stress of a periodic cell when the caller
+asks.
 It visits every pair and takes the nearest image of the partner from rounded
 fractional coordinates, so a periodic call needs every face spacing above twice
 the cutoff, and the call fails with `RGPOT_INVALID_PARAMETER` for a smaller
@@ -40931,8 +40918,8 @@ L12 uses the weights -3/4 and -1/4 for the two like-atom terms.
 `MEAMConfig` names a library file (`library`), an optional parameter file
 (`parameters`, empty for none) and the library entries to use (`elements`).
 The entries keep the order of `elements`.
-An empty list loads every entry in file order and validates each one,
-including a later row that repeats a name.
+An empty list loads every entry in file order and validates each one, including
+a later row that repeats a name.
 The first entry is kept when that row passes.
 The parameter file indexes elements from 1 in that order, as the element list of
 `pair_coeff` does.
@@ -40988,8 +40975,8 @@ the same files and options share a key, and a changed parameter changes it.
 The forces are the exact gradient of the energy, including the derivative of
 every screening factor with respect to the three distances of a triple.
 The kernel evaluates the whole cell itself.
-It does not use the half-list or the staged interface of the
-domain-decomposed kernels.
+It does not use the half-list or the staged interface of the domain-decomposed
+kernels.
 Hosts reach it by the name `MEAM`, the class `rgpot.MEAMPot` and
 `rgpot_meam_energy_forces`.
 
@@ -40999,11 +40986,11 @@ Hosts reach it by the name `MEAM`, the class `rgpot.MEAMPot` and
 `library` is the LAMMPS meam library file and is required.
 `parameters` is the optional parameter file.
 `elements` is a comma-separated list of library entries.
-An empty value loads every entry in file order and validates each one,
-including a later row that repeats a name.
+An empty value loads every entry in file order and validates each one, including
+a later row that repeats a name.
 The first entry is kept when that row passes.
-The shipped `library.meam` then fails on the Vac row, whose t0 is 0, with
-"MEAM: library line 172: unsupported parameter t0 != 1".
+The shipped `library.meam` then fails on the Vac row, whose t0 is 0, with "MEAM:
+library line 172: unsupported parameter t0 != 1".
 Naming a row, such as Ni, loads that row.
 `periodic` and `stress` are integers.
 A host that omits them builds MEAM periodic and with the stress on.
@@ -41012,11 +40999,11 @@ call asks.
 Clearing `periodic` makes the atoms a cluster.
 Clearing `stress` overwrites a non-null stress buffer with zeros and sets
 `has_stress` to 0 when the call does not set `ForceInput::compute_stress`.
-A `compute_stress` request publishes even when that flag is off, which is
-what `pair_style rgpot` sets for `MEAM`.
+A
+`compute_stress` request publishes even when that flag is off, which is what `pair_style rgpot`
+sets for `MEAM`.
 Python `evaluate` returns `stress` None on a force-only call.
-The same `compute_stress` request returns the tensor even when the flag
-is off.
+The same `compute_stress` request returns the tensor even when the flag is off.
 The cutoff the host reads is the screening reach,
 `MEAMModel::screening_radius()`, which is at least `MEAMPot::cutoff()`.
 LAMMPS still gathers the cell, because the kernel declares no locality.
@@ -41027,40 +41014,38 @@ Its defaults are the class defaults: periodic boundaries, and no stress.
 every image itself.
 
 `meam_stress_bench` (`meson test --benchmark meam_stress_bench`) runs
-`CppCore/tests/data/meam/library.meam`, `CppCore/tests/data/meam/Ni.meam`,
-the element Ni, `CppCore/tests/data/meam/ni_cubic.ref` and 2 repeats.
+`CppCore/tests/data/meam/library.meam`, `CppCore/tests/data/meam/Ni.meam`, the
+element Ni, `CppCore/tests/data/meam/ni_cubic.ref` and 2 repeats.
 It builds one `MEAMPot` with the stress off and one with the stress on.
 Each is kept for one untimed call and then for those 2 timed calls.
 The command prints both energies and both wall times.
-A missing reference file, a repeat count that is not an integer, or
-a repeat count below 1 returns 2 and prints the reason.
+A missing reference file, a repeat count that is not an integer, or a repeat
+count below 1 returns 2 and prints the reason.
 Any other argument count returns 2.
 Pin the process, as with `taskset -c 0`.
 
 ### C entry points
 
-`rgpot_meam_energy_forces` is declared in `rgpot/MEAM/rgpot_meam.h`,
-which a C file can include.
+`rgpot_meam_energy_forces` is declared in `rgpot/MEAM/rgpot_meam.h`, which a C
+file can include.
 It builds a fresh potential for the call.
-The block is not the class default when it is zeroed: `library` is required,
-and a zero `periodic` or `stress` means off.
-A caller who wants the class default sets `periodic` and leaves `stress`
-clear.
+The block is not the class default when it is zeroed: `library` is required, and
+a zero `periodic` or `stress` means off.
+A caller who wants the class default sets `periodic` and leaves `stress` clear.
 
 #### `rgpot_meam_config`
 
 - Inputs :: `library` (required path), `parameters` (optional path; a null
   pointer is an empty file name), `elements` and `nelements` (library entry
-  names; `nelements` zero loads every library entry and validates each
-  one, including a later row that repeats a name), `element_numbers` (one
-  atomic number per loaded entry; a Z override of that whole file, not a
-  subset selector; a zero entry uses the ielement column, and an empty
-  list uses that column when the name has none), `periodic`
-  and `stress`.
+  names; `nelements` zero loads every library entry and validates each one,
+  including a later row that repeats a name), `element_numbers` (one atomic
+  number per loaded entry; a Z override of that whole file, not a subset
+  selector; a zero entry uses the ielement column, and an empty list uses that
+  column when the name has none), `periodic` and `stress`.
   The call reads the fields in the order written above.
   That order is not an input of the layout hash.
-  `elements` and `element_numbers` together are refused, and so is a null
-  name in `elements`.
+  `elements` and `element_numbers` together are refused, and so is a null name
+  in `elements`.
 - Units :: none in the block.
   The files are eV and Angstrom.
 - Outputs :: the parameter block of `rgpot_meam_energy_forces`.
@@ -41079,27 +41064,26 @@ int rgpot_meam_energy_forces(const rgpot_meam_config *cfg,
 ```
 
 - Inputs :: `cfg`, `natoms`, atomic numbers, positions (3 `natoms` doubles),
-  `box` (nine doubles, one cell vector per row), and the energy, force,
-  stress and `has_stress` pointers.
+  `box` (nine doubles, one cell vector per row), and the energy, force, stress
+  and `has_stress` pointers.
   `stress` and `has_stress` may be null when `stress` in the block is clear.
   `box` may be null when `natoms` is zero or both `periodic` and `stress` are
   clear.
 - Units :: positions and `box` in Angstrom.
   Energy in eV, forces in eV/Angstrom, stress in eV/Angstrom^3.
-- Outputs :: one energy, 3 `natoms` forces, and when the stress pointer is
-  not null the nine row-major components.
+- Outputs :: one energy, 3 `natoms` forces, and when the stress pointer is not
+  null the nine row-major components.
   With the flag off those nine values are 0 and `has_stress` is 0.
   `has_stress` is set when its pointer is not null.
   Returns 0 on success.
 - Errors :: returns 1 when `cfg` or `library` is null or empty, `natoms` is
   negative, `energy` is null, `natoms` is positive and an input or the force
   pointer is null, the species block is inconsistent, `stress` is set and the
-  stress pointer is null, a periodic or stress call with atoms has a null
-  box, or the model or the geometry is rejected.
+  stress pointer is null, a periodic or stress call with atoms has a null box,
+  or the model or the geometry is rejected.
   That status carries no message.
   A missing library file leaves errno at 2.
-  A singular cell does not change errno, so a caller who cleared
-  it still sees 0.
+  A singular cell does not change errno, so a caller who cleared it still sees 0.
   A rejected call leaves the energy, the forces, the stress buffer and
   `has_stress` as the caller set them.
 
@@ -41307,8 +41291,8 @@ Options come as `key value` pairs separated by spaces.
 | `EAMCell`    | none                                                                     | yes    |
 | `CPMD`       | `params`, a serialized `CPMDParams` file                                 | no     |
 
-A build with the Fortran potentials also accepts `SWSi` and `LenoskySi`
-(with a stress), and `EDIP`, `EAMAl`, `FeHe` and `CuH2` (without one).
+A build with the Fortran potentials also accepts `SWSi` and `LenoskySi` (with a
+stress), and `EDIP`, `EAMAl`, `FeHe` and `CuH2` (without one).
 `SWSi1985` is `StillingerWeberSi` and `SWSi` is the Fortran `SWPot`.
 `TersoffSi` is `TersoffSiC`, which runs the 1989 kernel on every call, including
 an all-silicon one.
@@ -41321,53 +41305,51 @@ Without `format`, the suffix decides: `.eam.alloy` or `.setfl` is `setfl`,
 `.eam.fs` is `fs`, and `.eam` is `funcfl`.
 `skin` is the Verlet skin of its own pair list in Angstrom, 1 by default (see
 `eam_table`); it changes how often the list is rebuilt, not the result.
-`SuttonChen` and `EAMTable` are built periodic. The host asks for the
-stress because `caps().stress` is true. Their config stress flag stays
-off, so a force-only call skips the virial.
+`SuttonChen` and `EAMTable` are built periodic.
+The host asks for the stress because `caps().stress` is true.
+Their config stress flag stays off, so a force-only call skips the virial.
 `MEAM` is built periodic and with stress on.
 `MEAM` needs `library`, a LAMMPS meam library file.
 `parameters` is the optional parameter file.
 `elements` is a comma-separated list of library entries.
-An empty value loads every entry and validates each one, including a
-later row that repeats a name, so the shipped library.meam fails on the
-Vac row, whose t0 is 0.
+An empty value loads every entry and validates each one, including a later row
+that repeats a name, so the shipped library.meam fails on the Vac row, whose t0
+is 0.
 The first entry is kept when that later row passes.
 Clearing `periodic` makes a cluster.
 Clearing `stress` leaves the advertisement set.
 A force-only call overwrites a non-null stress buffer with zeros and sets
 `has_stress` to 0.
-A `compute_stress` request publishes even when that flag is off, which is
-what `pair_style rgpot` sets for `MEAM`.
+A
+`compute_stress` request publishes even when that flag is off, which is what `pair_style rgpot`
+sets for `MEAM`.
 Python `evaluate` returns stress None on a force-only call.
-The same `compute_stress` request returns the tensor even when the flag
-is off.
-The cutoff a host reads from `MEAM` is the screening reach, which is at
-least the radial cutoff.
+The same `compute_stress` request returns the tensor even when the flag is off.
+The cutoff a host reads from `MEAM` is the screening reach, which is at least
+the radial cutoff.
 See `meam`.
 
 `cutoff` defaults to the host's cutoff: the `pair_style` cutoff in LAMMPS.
 PLUMED and `rgpot-eval` have none, so there the potential's own default is used
-(15 Angstrom for `LJ`, 9.5 for `Morse`, 10 for `Born`, 10 for `Mie`,
-40 for `SuttonChen`, and the default of `BuckinghamConfig`
-for `Buckingham`).
+(15 Angstrom for `LJ`, 9.5 for `Morse`, 10 for `Born`, 10 for `Mie`, 40 for
+`SuttonChen`, and the default of `BuckinghamConfig` for `Buckingham`).
 `Buckingham` reads `a`, `rho` and `c` as the uniform exponential prefactor,
 range and attraction.
 `shift` is `0` or `1`.
-`1` subtracts the pair energy at the cutoff from the energy and leaves the
-force unchanged.
-A Buckingham `table` is a comma-separated list of
-`Z1-Z2:A:rho:C` with no spaces.
+`1` subtracts the pair energy at the cutoff from the energy and leaves the force
+unchanged.
+A Buckingham `table` is a comma-separated list of `Z1-Z2:A:rho:C` with no
+spaces.
 `Z1` and `Z2` are element symbols or positive integers.
 A non-empty Buckingham `table` replaces `a`, `rho` and `c`.
 `Mie` reads `n` and `m` as real numbers, and `shift` as 0 or 1.
-A Mie `table` lists rows as `Z1-Z2:epsilon:sigma:n:m`, separated
-by commas.
+A Mie `table` lists rows as `Z1-Z2:epsilon:sigma:n:m`, separated by commas.
 A Mie row may use an element symbol in place of an atomic number.
 An unknown name stops with a message that lists the names this build accepts.
-An option the potential does not take, an option given twice, or a value
-that is not a number (or not an integer, for SuttonChen `n` and `m`, for
-MEAM `periodic` and `stress`, and for Buckingham, Born and Mie `shift`) stops
-with a message that names the option.
+An option the potential does not take, an option given twice, or a value that is
+not a number (or not an integer, for SuttonChen `n` and `m`, for MEAM `periodic`
+and `stress`, and for Buckingham, Born and Mie `shift`) stops with a message
+that names the option.
 A Buckingham, Born or Mie `shift` other than `0` or `1` is rejected.
 MEAM names such an option before it opens the library file.
 `Born` takes `shift` as 0 or 1.

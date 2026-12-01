@@ -679,31 +679,31 @@ rgpot.MEAMPot(library, parameters="", elements=[], atomic_numbers=[], periodic=T
 - Inputs :: =library= is a LAMMPS meam library file.
   =parameters= is the parameter file, empty for none.
   =elements= selects and orders the library entries.
-  An empty list loads every library entry and validates each one,
-  including a later row that repeats a name.
+  An empty list loads every library entry and validates each one, including a
+  later row that repeats a name.
   The first entry is kept when that row passes.
   The shipped library.meam then fails on the Vac row, whose t0 is 0.
   =atomic_numbers= overrides the atomic number of each loaded entry.
-  It does not select a subset: with an empty =elements= the whole file is
-  still loaded, and the list must hold one number per loaded entry.
-  An empty =atomic_numbers= reads each number from the leading symbol of
-  the name, and from the ielement column when the name has none.
+  It does not select a subset: with an empty =elements= the whole file is still
+  loaded, and the list must hold one number per loaded entry.
+  An empty =atomic_numbers= reads each number from the leading symbol of the
+  name, and from the ielement column when the name has none.
   A zero entry uses the =ielement= column of that library row.
   =periodic= counts every image inside the screening reach.
   =stress= makes =evaluate= return the Cauchy stress.
   The defaults are the class defaults.
-- Units :: energy eV, lengths Angstrom, forces eV/Angstrom, stress
-  eV/Angstrom^3.
+- Units :: energy eV, lengths Angstrom, forces
+  eV/Angstrom, stress eV/Angstrom^3.
 - Outputs :: the modified embedded-atom potential of
   [[file:meam.org][Modified embedded-atom method]].
   =config= returns =library=, =parameters=, =elements=, =atomic_numbers=,
   =periodic= and =stress=.
   The =cutoff= property is the radial cutoff rc.
-  The kernel sums every image itself, so =RgpotCalculator= does not tile a
-  short cell.
+  The kernel sums every image itself, so =RgpotCalculator= does not tile a short
+  cell.
 - Errors :: =ValueError= for a file that cannot be opened or parsed, for an
-  element the library lacks, for =atomic_numbers= of the wrong length, and
-  for an atom whose number no element has.
+  element the library lacks, for =atomic_numbers= of the wrong length, and for
+  an atom whose number no element has.
   A singular periodic cell raises =ValueError=.
 
 *** =rgpot.MullerBrownPot=
@@ -749,10 +749,9 @@ rgpot.EMTPot(rasmussen=False)
   =caps()["stress"]= is true.
   =evaluate= returns the stress only when =compute_stress= is true.
   =evaluate_per_atom= adds =energies=, one value per atom.
-  Each value is that atom's own =Ec + Eas - E0=, and the values sum to
-  =energy=.
-  With =compute_stress= true it also adds =virials=, shape =(N, 6)=, whose
-  rows sum to minus the cell volume times the stress.
+  Each value is that atom's own =Ec + Eas - E0=, and the values sum to =energy=.
+  With =compute_stress= true it also adds =virials=, shape =(N, 6)=, whose rows
+  sum to minus the cell volume times the stress.
   Each virial is that atom's share of the strain derivative, negated.
   Without that flag =virials= is =None= and the stress is absent.
   The energy, forces and stress match =evaluate=.
@@ -944,8 +943,7 @@ rgpot.StillingerWeberSi()
   Rev. B 31, 5262 (1985).
 - Outputs :: the C++ Stillinger-Weber silicon kernel.
   It has =__call__=, =caps=, =evaluate= (the stress only when =compute_stress=
-  is true) and =energy_gradient=, and
-  no =evaluate_batch= or =hvp=.
+  is true) and =energy_gradient=, and no =evaluate_batch= or =hvp=.
   See the [[file:sw_si.org][Stillinger-Weber reference]].
 - Errors :: as the conventions list.
   A NaN coordinate returned energy 0.0 here without an error.
@@ -1172,16 +1170,16 @@ rgpot.IPIPot(address, timeout_s=30.0)
   engine library is loaded.
   The in-process =evaluate= returns the Cauchy stress when the cell volume is
   positive and the call reaches the kernel.
-  In process, a skew cell that is too ill conditioned to bin raises
-  =ValueError= =periodic cell is too ill conditioned to bin=,
-  including when that volume is positive.
+  In process, a skew cell that is too ill conditioned to bin raises =ValueError=
+  =periodic cell is too ill conditioned to bin=, including when that volume is
+  positive.
   The rows (1, 0, 0), (1, 1e-10, 0) and (0, 0, 1) are that cell.
-  A native engine raises =RuntimeError= =rgpot_md_native_force failed=
-  for that cell.
-  An orthorhombic cell of edge 1e8 still returns a finite energy equal
-  to an ordinary cell that holds the same pair. In process the call
-  returns a stress. A native engine returns that energy and =stress=
-  =None=.
+  A native engine raises =RuntimeError= =rgpot_md_native_force failed= for that
+  cell.
+  An orthorhombic cell of edge 1e8 still returns a finite energy equal to an
+  ordinary cell that holds the same pair.
+  In process the call returns a stress.
+  A native engine returns that energy and =stress= =None=.
   In process, when more than one atom is passed and the atoms do not coincide, a
   zero-volume orthorhombic cell, including an all-zero box, returns =stress=
   =None=.
@@ -1190,86 +1188,88 @@ rgpot.IPIPot(address, timeout_s=30.0)
   cell of positive volume.
   An orthorhombic cell has zero off-diagonal entries and non-negative diagonal
   entries.
-  When every entry is finite and more than one atom is passed, a skew
-  cell is singular in three cases. Each raises =ValueError=
-  =periodic cell must be nonsingular= from =evaluate= and =__call__=,
-  in process and when a native engine is loaded, before that engine
-  is called.
-  A zero row is singular. An orthorhombic cell with a zero row is not
-  this case: the kernel runs. In process a volume that is not positive
-  returns =stress= =None=. A native engine is still called and also
-  returns =stress= =None=.
-  The other decision is the determinant after each row is scaled to
-  unit length. An infinite stored determinant is not singular when
-  that determinant is finite and larger than the bound, and neither is
-  a stored determinant that is not a number. A uniform scale does not
-  change the row-normalized determinant. The gate accepts the cell
-  while every row's absolute sum is finite. That covers the scales
-  1e103, 1e106, 1e120 and 1e200, including a scale that makes the
-  stored determinant infinite and a scale that makes it not a number.
-  A cell whose row sum overflows is rejected as singular even when
-  every entry is finite and the row-normalized determinant is above
-  the bound.
+  When every entry is finite and more than one atom is passed, a skew cell is
+  singular in three cases.
+  Each raises =ValueError= =periodic cell must be nonsingular= from =evaluate=
+  and =__call__=, in process and when a native engine is loaded, before that
+  engine is called.
+  A zero row is singular.
+  An orthorhombic cell with a zero row is not this case: the kernel runs.
+  In process a volume that is not positive returns =stress= =None=.
+  A native engine is still called and also returns =stress= =None=.
+  The other decision is the determinant after each row is scaled to unit length.
+  An infinite stored determinant is not singular when that determinant is finite
+  and larger than the bound, and neither is a stored determinant that is not a
+  number.
+  A uniform scale does not change the row-normalized determinant.
+  The gate accepts the cell while every row's absolute sum is finite.
+  That covers the scales 1e103, 1e106, 1e120 and 1e200, including a scale that
+  makes the stored determinant infinite and a scale that makes it not a number.
+  A cell whose row sum overflows is rejected as singular even when every entry
+  is finite and the row-normalized determinant is above the bound.
   The neighbour list does not accept every cell the gate accepts.
-  Those four scales raise =ValueError=
-  =linkcell: singular or non-positive cell= from =evaluate= and
-  =__call__=, and the call does not return an energy. A native engine
-  raises =RuntimeError= =rgpot_md_native_force failed=.
-  The cell with rows (1e-200, 0, 0), (0, 0, 1e200) and (0, 1e200, 0)
-  passes the gate. The MinimumImage constructor rejects it. In process
-  the call raises =ValueError= =periodic cell must be nonsingular=.
+  Those four scales raise =ValueError= =linkcell: singular or non-positive cell=
+  from =evaluate= and =__call__=, and the call does not return an energy.
   A native engine raises =RuntimeError= =rgpot_md_native_force failed=.
-  With cutoff 8 and skin 1, a scale such as 1e20 returns a finite
-  energy equal to an ordinary cell that holds the same pair. linkcell
-  returns =linked-cell mesh is too fine= and the energy is the
-  all-pairs walk. With atoms at 0 and 2.7, the unit triangle still
-  bins at 470 and the mesh is too fine at 471, through 1e20. The
-  row-shear cell still bins at 2313 and the mesh is too fine at 2314,
-  through 1e20. The in-process call returns a stress. A native
-  engine returns that energy and =stress= =None=.
-  A row sum that is not finite is singular, including when the
-  row-normalized determinant is finite and larger than the bound. The
-  check runs before the engine.
-  A well-conditioned skew cell scaled by 1e-110 has a stored
-  determinant of zero, a finite row sum and a normalized determinant
-  near one, so it is not singular. Atoms that lie inside that cell
-  reach the kernel, and a non-finite energy raises
-  =rgpot.NumericalError= =energy is not finite=.
-  The last case is a row-normalized determinant whose absolute value
-  is at most the bound, 32 times double epsilon. The stored
-  determinant is not read. A rank-1 cell built from one row times
-  scalars, a rank-2 cell whose third row is a rounded combination of
-  the other two, and equal rows are this case. The rank-2 cell has
-  stored determinant 2.220446049250313e-16. Equal rows of size
-  1e200 have a stored determinant that is not a number and a
+  The cell with rows (1e-200, 0, 0), (0, 0, 1e200) and (0, 1e200, 0) passes the
+  gate.
+  The MinimumImage constructor rejects it.
+  In process the call raises =ValueError= =periodic cell must be nonsingular=.
+  A native engine raises =RuntimeError= =rgpot_md_native_force failed=.
+  With cutoff 8 and skin 1, a scale such as 1e20 returns a finite energy equal
+  to an ordinary cell that holds the same pair. linkcell returns
+  =linked-cell mesh is too fine= and the energy is the all-pairs walk.
+  With atoms at 0 and 2.7, the unit triangle still bins at 470 and the mesh is
+  too fine at 471, through 1e20.
+  The row-shear cell still bins at 2313 and the mesh is too fine at 2314,
+  through 1e20.
+  The in-process call returns a stress.
+  A native engine returns that energy and =stress= =None=.
+  A row sum that is not finite is singular, including when the row-normalized
+  determinant is finite and larger than the bound.
+  The check runs before the engine.
+  A well-conditioned skew cell scaled by 1e-110 has a stored determinant of
+  zero, a finite row sum and a normalized determinant near one, so it is not
+  singular.
+  Atoms that lie inside that cell reach the kernel, and a non-finite energy
+  raises =rgpot.NumericalError= =energy is not finite=.
+  The last case is a row-normalized determinant whose absolute value is at most
+  the bound, 32 times double epsilon.
+  The stored determinant is not read.
+  A rank-1 cell built from one row times scalars, a rank-2 cell whose third row
+  is a rounded combination of the other two, and equal rows are this case.
+  The rank-2 cell has stored determinant 2.220446049250313e-16.
+  Equal rows of size 1e200 have a stored determinant that is not a number and a
   row-normalized determinant of zero, so the comparison rejects them.
   Without that comparison the cell raises
-  =linkcell: singular or non-positive cell=
-  and LJPot, GromacsPot and OpenMMPot return no energy.
+  =linkcell: singular or non-positive cell= and LJPot, GromacsPot and OpenMMPot
+  return no energy.
   A zero row whose other rows are size 1e200 is the zero-row case.
   In process, when more than one atom is passed, an entry that is not finite
   raises =ValueError= =periodic cell must be finite= from =evaluate= and
   =__call__=.
-  That check runs before the orthorhombic branch,
-  so a diagonal of positive infinity raises the same =ValueError=.
-  The same entry raises that =ValueError= when a native engine is loaded,
-  and the engine is not called.
-  With one atom the singular-cell check returns without raising,
-  because it runs only when more than one atom is passed. A finite
-  positive volume returns energy 0 and a zero stress. A volume that
-  is not positive returns =stress= =None=.
+  That check runs before the orthorhombic branch, so a diagonal of positive
+  infinity raises the same =ValueError=.
+  The same entry raises that =ValueError= when a native engine is loaded, and
+  the engine is not called.
+  With one atom the singular-cell check returns without raising, because it runs
+  only when more than one atom is passed.
+  A finite positive volume returns energy 0 and a zero stress.
+  A volume that is not positive returns =stress= =None=.
   A native engine returns =stress= =None= when the call reaches it.
-  When more than one atom is passed, the singular-cell check runs
-  before the engine. It raises =ValueError= from =evaluate= and
-  =__call__=, and the engine is not called, for an entry that is not
-  finite or for the non-orthorhombic gate. Otherwise the check returns
-  and the engine runs. A finite orthorhombic cell is that return.
+  When more than one atom is passed, the singular-cell check runs before the
+  engine.
+  It raises =ValueError= from =evaluate= and =__call__=, and the engine is not
+  called, for an entry that is not finite or for the non-orthorhombic gate.
+  Otherwise the check returns and the engine runs.
+  A finite orthorhombic cell is that return.
 - Errors :: =TypeError= on direct construction; a native library that returns a
   non-zero status raises =RuntimeError= =rgpot_md_native_force failed=.
   No atoms raises =ValueError= =invalid parameter: nAtoms must be positive=.
   A call with more than one atom and a singular cell that is not orthorhombic
   raises =ValueError= =periodic cell must be nonsingular= from =evaluate= and
-  =__call__= in process. A native engine raises it for the gate cases.
+  =__call__= in process.
+  A native engine raises it for the gate cases.
 
 *** =rgpot.OpenMMPot=
 
@@ -1277,48 +1277,49 @@ rgpot.IPIPot(address, timeout_s=30.0)
   raises =TypeError=.
   =rgpot.rgpot_openmm_potential= returns instances.
 - Units :: as =rgpot.GromacsPot=.
-- Outputs :: as =rgpot.GromacsPot= for the in-process cell rules and for
-  the check that runs before a native engine. That check raises for an
-  entry that is not finite or for the non-orthorhombic gate, and
-  otherwise the engine runs.
+- Outputs :: as =rgpot.GromacsPot= for the in-process cell rules and for the
+  check that runs before a native engine.
+  That check raises for an entry that is not finite or for the non-orthorhombic
+  gate, and otherwise the engine runs.
   In process, when more than one atom is passed and the atoms do not coincide,
   =evaluate= returns the Cauchy stress for a positive cell volume and =stress=
   =None= for a zero-volume orthorhombic cell, including an all-zero box.
-  In process, a skew cell that is too ill conditioned to bin raises
-  =ValueError= =periodic cell is too ill conditioned to bin=,
-  including when that volume is positive.
+  In process, a skew cell that is too ill conditioned to bin raises =ValueError=
+  =periodic cell is too ill conditioned to bin=, including when that volume is
+  positive.
   The rows (1, 0, 0), (1, 1e-10, 0) and (0, 0, 1) are that cell.
-  A native engine raises =RuntimeError= =rgpot_md_native_force failed=
-  for that cell.
-  An orthorhombic cell of edge 1e8 still returns a finite energy equal
-  to an ordinary cell that holds the same pair. In process the call
-  returns a stress. A native engine returns that energy and =stress=
-  =None=.
+  A native engine raises =RuntimeError= =rgpot_md_native_force failed= for that
+  cell.
+  An orthorhombic cell of edge 1e8 still returns a finite energy equal to an
+  ordinary cell that holds the same pair.
+  In process the call returns a stress.
+  A native engine returns that energy and =stress= =None=.
   In process, coincident atoms raise =rgpot.NumericalError=
   =LJPot force is undefined for coincident atoms= first.
-  When more than one atom is passed, a singular skew cell raises
-  =ValueError= =periodic cell must be nonsingular= from =evaluate= and
-  =__call__= in process. A native engine raises it for the gate cases.
-  An orthorhombic cell with a zero row is not that case. In process and
-  when a native engine is loaded, =evaluate= returns =stress= =None= for
-  that cell, and the engine is called.
-  A skew cell raises that =ValueError= before the engine when it has a
-  zero row, when a row sum is not finite, or when the absolute
-  row-normalized determinant is at most the bound. An infinite stored
-  determinant does not make the gate reject a cell whose infinity norm
-  is finite and whose row-normalized determinant is finite and larger
-  than the bound. The cell with rows (1e-200, 0, 0), (0, 0, 1e200) and
-  (0, 1e200, 0) meets that test and is still rejected. MinimumImage
-  scales the whole cell by its infinity norm, that scale underflows
-  the first row to zero, and the scaled matrix is singular. In process
-  the call raises =ValueError= =periodic cell must be nonsingular=. A
-  native engine raises =RuntimeError= =rgpot_md_native_force failed=.
+  When more than one atom is passed, a singular skew cell raises =ValueError=
+  =periodic cell must be nonsingular= from =evaluate= and =__call__= in process.
+  A native engine raises it for the gate cases.
+  An orthorhombic cell with a zero row is not that case.
+  In process and when a native engine is loaded, =evaluate= returns =stress=
+  =None= for that cell, and the engine is called.
+  A skew cell raises that =ValueError= before the engine when it has a zero row,
+  when a row sum is not finite, or when the absolute row-normalized determinant
+  is at most the bound.
+  An infinite stored determinant does not make the gate reject a cell whose
+  infinity norm is finite and whose row-normalized determinant is finite and
+  larger than the bound.
+  The cell with rows (1e-200, 0, 0), (0, 0, 1e200) and (0, 1e200, 0) meets that
+  test and is still rejected.
+  MinimumImage scales the whole cell by its infinity norm, that scale underflows
+  the first row to zero, and the scaled matrix is singular.
+  In process the call raises =ValueError= =periodic cell must be nonsingular=.
+  A native engine raises =RuntimeError= =rgpot_md_native_force failed=.
   In process, when more than one atom is passed, an entry that is not finite
   raises =ValueError= =periodic cell must be finite= from =evaluate= and
   =__call__=, including a diagonal of positive infinity.
   With one atom the singular-cell check returns without raising.
-  A finite positive volume returns energy 0 and a zero stress. A volume
-  that is not positive returns =stress= =None=.
+  A finite positive volume returns energy 0 and a zero stress.
+  A volume that is not positive returns =stress= =None=.
   It has =__call__=, =caps=, =evaluate=, =native_u0=,
   =native_cutoff= and =native_psi=.
 - Errors :: as =rgpot.GromacsPot=.
@@ -1381,8 +1382,8 @@ config()
 #+end_src
 
 - Applies to :: rgpot.LJPot, rgpot.LJClusterPot, rgpot.MorsePot,
-  rgpot.MullerBrownPot, rgpot.D2Pot, rgpot.D2CpmdPot, rgpot.D4Pot,
-  rgpot.EMTPot, rgpot.MEAMPot
+  rgpot.MullerBrownPot, rgpot.D2Pot, rgpot.D2CpmdPot, rgpot.D4Pot, rgpot.EMTPot,
+  rgpot.MEAMPot
 - Inputs :: none.
 - Units :: eV for =u0= and =De=, 1/Angstrom for =a=, and Angstrom for the
   lengths, for a class whose constructor takes those fields.
@@ -1421,11 +1422,11 @@ evaluate(positions, atom_types, box, compute_stress=False)
   the Cauchy stress (1/V) dE/dε.
 - Outputs :: a dict with =energy= (float), =forces= (=(N, 3)= float64),
   =variance= (float), =stress= and =energies=.
-  =stress= is a =(3, 3)= float64 array when the kernel published one, and
-  =None= otherwise.
+  =stress= is a =(3, 3)= float64 array when the kernel published one, and =None=
+  otherwise.
   =compute_stress= true requests it.
-  =EAMTablePot= and =MEAMPot= also publish when their constructor =stress=
-  flag is true, with =compute_stress= left false.
+  =EAMTablePot= and =MEAMPot= also publish when their constructor =stress= flag
+  is true, with =compute_stress= left false.
   =caps()["stress"]= says whether the kernel can.
   A force-only call returns the same energy and forces.
   =energies= is always =None=.
@@ -1443,8 +1444,8 @@ cutoff
 - Applies to :: rgpot.EAMTablePot, rgpot.MEAMPot
 - Inputs :: none; a read-only property.
 - Units :: Angstrom for =rgpot.MEAMPot=.
-  For =rgpot.EAMTablePot=, the length unit of the table, Angstrom for the
-  tables of LAMMPS.
+  For =rgpot.EAMTablePot=, the length unit of the table, Angstrom for the tables
+  of LAMMPS.
 - Outputs :: the radial cutoff rc of the model, or the radial cutoff of the
   table, as a float.
 - Errors :: none.
@@ -1463,9 +1464,9 @@ evaluate_per_atom(positions, atom_types, box, compute_stress=False)
 - Outputs :: the dict of =evaluate=, with =energies= a =(N,)= float64 array.
   =virials= is =None= unless =compute_stress= is true.
   When =compute_stress= is true, =virials= is a =(N, 6)= float64 array in the
-  Voigt order =xx yy zz yz xz xy=, and its rows sum to -dE/dε, which is
-  =-V= times the stress, with =V= the cell volume, for a kernel that returns
-  a stress.
+  Voigt order =xx yy zz yz xz xy=, and its rows sum to -dE/dε, which is =-V=
+  times the stress, with =V= the cell volume, for a kernel that returns a
+  stress.
   =energies= sums to =energy=, up to rounding.
   For =LJPot=, =LJClusterPot=, =MorsePot= and =EAMTablePot=, a pair term goes
   half to each atom.
@@ -2189,35 +2190,36 @@ rgpot.ase.RgpotCalculator(potential, *, numerical_stress=False, stress_step=1e-6
   | =OpenMMPot= | yes in process, no through a native engine | no |
   | =LammpsPot= | only when a lammpc profile declares it | no |
 
-=stresses= is listed for =LJPot=, =MorsePot=, =EMTPot= and a default =EAMTablePot=.
-That =EAMTablePot= kernel has =evaluate_per_atom= and advertises stress with
-the constructor flag left false.
+=stresses= is listed for =LJPot=, =MorsePot=, =EMTPot= and a default
+=EAMTablePot=.
+That =EAMTablePot= kernel has =evaluate_per_atom= and advertises stress with the
+constructor flag left false.
 =EMTPot= has no such flag and always advertises stress.
 =SumPot= reports stress only when at least one term is enabled and every enabled
 term reports it.
 =IPIPot= has no =caps()=.
 =RgpotCalculator= lists =stress= because =stress()= is callable.
-On a cell of positive volume the kernel records the driver virial
-as a stress. ASE =SocketClient.run= with =use_stress= false sends a
-zero virial, so =get_stress= returns zeros.
+On a cell of positive volume the kernel records the driver virial as a stress.
+ASE =SocketClient.run= with
+=use_stress= false sends a zero virial, so =get_stress= returns zeros.
 =GromacsPot= and =OpenMMPot= report stress in process and none when a native
 engine library evaluates the call.
 =LammpsPot= reports stress only when a lammpc profile declares it.
 None of the three splits the energy per atom.
-=MEAMPot= publishes stress when its constructor =stress= flag is true or
-when =compute_stress= is true.
+=MEAMPot= publishes stress when its constructor =stress= flag is true or when
+=compute_stress= is true.
 ASE sets =compute_stress= because =caps().stress= is true, so a default
 =MEAMPot= lists =stress=.
 It has no per-atom energies.
 The table lists every kernel.
 A kernel absent from a build is =None= in the module.
-=PotentialCache= is =None= when =has_cache= is false, =D3Pot= when
-=has_dftd3= is false, =D4Pot= when =has_dftd4= is false, =ExprPot= when
-=has_expr= is false, =XcKernel= when =has_xckernel= is false,
-=EAMTablePot= when =has_eam_table= is false, and =IPIPot= when
-=has_ipi= is false.
-=SWPot=, =EDIPPot=, =LenoskyPot=, =TersoffPot=, =EAMAlPot=, =FeHePot=,
-=CuH2Pot= and =WaterHPot= are =None= when =has_fortran_pots= is false.
+=PotentialCache= is =None= when =has_cache= is false, =D3Pot= when =has_dftd3=
+is false, =D4Pot= when =has_dftd4= is false, =ExprPot= when =has_expr= is false,
+=XcKernel= when
+=has_xckernel= is false, =EAMTablePot= when =has_eam_table= is false, and =IPIPot= when =has_ipi=
+is false.
+=SWPot=, =EDIPPot=, =LenoskyPot=, =TersoffPot=, =EAMAlPot=, =FeHePot=, =CuH2Pot=
+and =WaterHPot= are =None= when =has_fortran_pots= is false.
 A kernel without =stress= raises =PropertyNotImplementedError= from
 =get_stress=; it does not return a zero tensor.
 A periodic kernel tiles a cell narrower than twice its cutoff.
@@ -2372,8 +2374,8 @@ energy_stochastic
 - Units :: none.
 - Outputs :: =True= when the server declares its energy a statistical estimate
   (=Capabilities.energyStochastic=), as the QMCPACK backend does.
-  The calculator then implements =energy= and =free_energy= only, because such
-  a server returns no forces.
+  The calculator then implements =energy= and =free_energy= only, because such a
+  server returns no forces.
   A server that predates the field reads as =False=.
 - Errors :: none.
 
@@ -2387,11 +2389,11 @@ get_energy_uncertainty(atoms=None)
 - Inputs :: =atoms=, the frame to evaluate; =None= uses the calculator's own.
 - Units :: eV.
 - Outputs :: one standard error of the energy
-  (=PotentialResult.energyUncertainty=), evaluating the energy first when
-  there is no current result.
+  (=PotentialResult.energyUncertainty=), evaluating the energy first when there
+  is no current result.
   It is 0.0 for a server whose energy is not sampled.
-  The same number is =results["energy_uncertainty"]= after a calculation
-  against a stochastic server.
+  The same number is =results["energy_uncertainty"]= after a calculation against
+  a stochastic server.
 - Errors :: as =calculate=.
 
 *** =rgpot.ase.RgpotRpcCalculator.get_energy_samples=
@@ -2406,8 +2408,8 @@ get_energy_samples(atoms=None)
 - Outputs :: the effective independent samples behind the energy
   (=PotentialResult.energySamples=), or 0 for a server whose energy is not
   sampled.
-  The same number is =results["energy_samples"]= after a calculation against
-  a stochastic server.
+  The same number is =results["energy_samples"]= after a calculation against a
+  stochastic server.
 - Errors :: as =calculate=.
 
 *** =rgpot.ase.RgpotRpcCalculator.calculate=

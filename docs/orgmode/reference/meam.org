@@ -73,8 +73,8 @@ L12 uses the weights -3/4 and -1/4 for the two like-atom terms.
 =MEAMConfig= names a library file (=library=), an optional parameter file
 (=parameters=, empty for none) and the library entries to use (=elements=).
 The entries keep the order of =elements=.
-An empty list loads every entry in file order and validates each one,
-including a later row that repeats a name.
+An empty list loads every entry in file order and validates each one, including
+a later row that repeats a name.
 The first entry is kept when that row passes.
 The parameter file indexes elements from 1 in that order, as the element list of
 =pair_coeff= does.
@@ -130,8 +130,8 @@ the same files and options share a key, and a changed parameter changes it.
 The forces are the exact gradient of the energy, including the derivative of
 every screening factor with respect to the three distances of a triple.
 The kernel evaluates the whole cell itself.
-It does not use the half-list or the staged interface of the
-domain-decomposed kernels.
+It does not use the half-list or the staged interface of the domain-decomposed
+kernels.
 Hosts reach it by the name =MEAM=, the class =rgpot.MEAMPot= and
 =rgpot_meam_energy_forces=.
 
@@ -141,11 +141,11 @@ Hosts reach it by the name =MEAM=, the class =rgpot.MEAMPot= and
 =library= is the LAMMPS meam library file and is required.
 =parameters= is the optional parameter file.
 =elements= is a comma-separated list of library entries.
-An empty value loads every entry in file order and validates each one,
-including a later row that repeats a name.
+An empty value loads every entry in file order and validates each one, including
+a later row that repeats a name.
 The first entry is kept when that row passes.
-The shipped =library.meam= then fails on the Vac row, whose t0 is 0, with
-"MEAM: library line 172: unsupported parameter t0 != 1".
+The shipped =library.meam= then fails on the Vac row, whose t0 is 0, with "MEAM:
+library line 172: unsupported parameter t0 != 1".
 Naming a row, such as Ni, loads that row.
 =periodic= and =stress= are integers.
 A host that omits them builds MEAM periodic and with the stress on.
@@ -154,11 +154,11 @@ call asks.
 Clearing =periodic= makes the atoms a cluster.
 Clearing =stress= overwrites a non-null stress buffer with zeros and sets
 =has_stress= to 0 when the call does not set =ForceInput::compute_stress=.
-A =compute_stress= request publishes even when that flag is off, which is
-what =pair_style rgpot= sets for =MEAM=.
+A
+=compute_stress= request publishes even when that flag is off, which is what =pair_style rgpot=
+sets for =MEAM=.
 Python =evaluate= returns =stress= None on a force-only call.
-The same =compute_stress= request returns the tensor even when the flag
-is off.
+The same =compute_stress= request returns the tensor even when the flag is off.
 The cutoff the host reads is the screening reach,
 =MEAMModel::screening_radius()=, which is at least =MEAMPot::cutoff()=.
 LAMMPS still gathers the cell, because the kernel declares no locality.
@@ -169,40 +169,38 @@ Its defaults are the class defaults: periodic boundaries, and no stress.
 every image itself.
 
 =meam_stress_bench= (=meson test --benchmark meam_stress_bench=) runs
-=CppCore/tests/data/meam/library.meam=, =CppCore/tests/data/meam/Ni.meam=,
-the element Ni, =CppCore/tests/data/meam/ni_cubic.ref= and 2 repeats.
+=CppCore/tests/data/meam/library.meam=, =CppCore/tests/data/meam/Ni.meam=, the
+element Ni, =CppCore/tests/data/meam/ni_cubic.ref= and 2 repeats.
 It builds one =MEAMPot= with the stress off and one with the stress on.
 Each is kept for one untimed call and then for those 2 timed calls.
 The command prints both energies and both wall times.
-A missing reference file, a repeat count that is not an integer, or
-a repeat count below 1 returns 2 and prints the reason.
+A missing reference file, a repeat count that is not an integer, or a repeat
+count below 1 returns 2 and prints the reason.
 Any other argument count returns 2.
 Pin the process, as with =taskset -c 0=.
 
 ** C entry points
 
-=rgpot_meam_energy_forces= is declared in =rgpot/MEAM/rgpot_meam.h=,
-which a C file can include.
+=rgpot_meam_energy_forces= is declared in =rgpot/MEAM/rgpot_meam.h=, which a C
+file can include.
 It builds a fresh potential for the call.
-The block is not the class default when it is zeroed: =library= is required,
-and a zero =periodic= or =stress= means off.
-A caller who wants the class default sets =periodic= and leaves =stress=
-clear.
+The block is not the class default when it is zeroed: =library= is required, and
+a zero =periodic= or =stress= means off.
+A caller who wants the class default sets =periodic= and leaves =stress= clear.
 
 *** =rgpot_meam_config=
 
 - Inputs :: =library= (required path), =parameters= (optional path; a null
   pointer is an empty file name), =elements= and =nelements= (library entry
-  names; =nelements= zero loads every library entry and validates each
-  one, including a later row that repeats a name), =element_numbers= (one
-  atomic number per loaded entry; a Z override of that whole file, not a
-  subset selector; a zero entry uses the ielement column, and an empty
-  list uses that column when the name has none), =periodic=
-  and =stress=.
+  names; =nelements= zero loads every library entry and validates each one,
+  including a later row that repeats a name), =element_numbers= (one atomic
+  number per loaded entry; a Z override of that whole file, not a subset
+  selector; a zero entry uses the ielement column, and an empty list uses that
+  column when the name has none), =periodic= and =stress=.
   The call reads the fields in the order written above.
   That order is not an input of the layout hash.
-  =elements= and =element_numbers= together are refused, and so is a null
-  name in =elements=.
+  =elements= and =element_numbers= together are refused, and so is a null name
+  in =elements=.
 - Units :: none in the block.
   The files are eV and Angstrom.
 - Outputs :: the parameter block of =rgpot_meam_energy_forces=.
@@ -222,27 +220,26 @@ int rgpot_meam_energy_forces(const rgpot_meam_config *cfg,
 #+end_src
 
 - Inputs :: =cfg=, =natoms=, atomic numbers, positions (3 =natoms= doubles),
-  =box= (nine doubles, one cell vector per row), and the energy, force,
-  stress and =has_stress= pointers.
+  =box= (nine doubles, one cell vector per row), and the energy, force, stress
+  and =has_stress= pointers.
   =stress= and =has_stress= may be null when =stress= in the block is clear.
   =box= may be null when =natoms= is zero or both =periodic= and =stress= are
   clear.
 - Units :: positions and =box= in Angstrom.
   Energy in eV, forces in eV/Angstrom, stress in eV/Angstrom^3.
-- Outputs :: one energy, 3 =natoms= forces, and when the stress pointer is
-  not null the nine row-major components.
+- Outputs :: one energy, 3 =natoms= forces, and when the stress pointer is not
+  null the nine row-major components.
   With the flag off those nine values are 0 and =has_stress= is 0.
   =has_stress= is set when its pointer is not null.
   Returns 0 on success.
 - Errors :: returns 1 when =cfg= or =library= is null or empty, =natoms= is
   negative, =energy= is null, =natoms= is positive and an input or the force
   pointer is null, the species block is inconsistent, =stress= is set and the
-  stress pointer is null, a periodic or stress call with atoms has a null
-  box, or the model or the geometry is rejected.
+  stress pointer is null, a periodic or stress call with atoms has a null box,
+  or the model or the geometry is rejected.
   That status carries no message.
   A missing library file leaves errno at 2.
-  A singular cell does not change errno, so a caller who cleared
-  it still sees 0.
+  A singular cell does not change errno, so a caller who cleared it still sees 0.
   A rejected call leaves the energy, the forces, the stress buffer and
   =has_stress= as the caller set them.
 
