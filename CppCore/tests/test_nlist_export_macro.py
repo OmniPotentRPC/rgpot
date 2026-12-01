@@ -26,8 +26,18 @@ MARK = "@@expansion@@"
 CASES = (
     ("Windows consumer", ["-D_WIN32"], ""),
     ("Windows librgpot", ["-D_WIN32", "-DRGPOT_NLIST_BUILDING"], "__declspec(dllexport)"),
-    ("other hosts", [], '__attribute__((visibility("default")))'),
+    # MinGW predefines _WIN32. Undefine it so this case is the other-hosts
+    # branch rather than the empty Windows consumer.
+    ("other hosts", ["-U_WIN32", "-U_WIN64"], '__attribute__((visibility("default")))'),
 )
+
+
+def canonical(expansion: str) -> str:
+    text = "".join(expansion.split())
+    # MinGW rewrites __declspec(dllexport) to the attribute spelling.
+    if text == "__attribute__((dllexport))":
+        return "__declspec(dllexport)"
+    return text
 
 
 def macro_block(text: str) -> str:
@@ -69,8 +79,8 @@ def main() -> int:
     block = macro_block(text)
     failures = []
     for label, defines, want in CASES:
-        got = expand(block, defines)
-        if got.replace(" ", "") != want.replace(" ", ""):
+        got = canonical(expand(block, defines))
+        if got != want.replace(" ", ""):
             failures.append(f"{label}: RGPOT_NLIST_API is {got!r}, want {want!r}")
     if "#undef RGPOT_NLIST_API" not in text:
         failures.append("Neighbours.hpp does not #undef RGPOT_NLIST_API")

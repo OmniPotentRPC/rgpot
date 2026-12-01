@@ -46,6 +46,7 @@ _rt_atoms = {
     'orca': has_orca,
     'eigen': has_eigen,
     'xtensor': has_xtensor,
+    'posix': host_system != 'windows',
     'python': find_program('python3', required: false).found(),
     'water': has_water,
     'tblite': has_tblite,
@@ -59,8 +60,7 @@ _rt_atoms = {
     'pymdi': has_pymdi,
 }
 # Flipped only in the block that registers rgpot_so_exports. The registry
-# feature of the same name is this value, so a static fast-list object,
-# which does not register the pin, does not have to list it.
+# feature of the same name is this value.
 rgpot_registers_so_exports = false
 _rt_tests = []
 _rt_kw = {}
@@ -398,17 +398,38 @@ rgpot_slices = static_library(
     pic: true,
     install: false,
 )
+# The neighbour search reads its candidate pairs from linkcell, which
+# librgpot loads at run time (rgpot/nlist/Linkcell.hpp). The build needs
+# the declarations only: no linkcell library and no Rust toolchain. The
+# header is linkcell's include/linkcell.h at the commit
+# third_party/linkcell/PIN names.
+linkcell_headers_dep = declare_dependency(
+    include_directories: include_directories('../third_party/linkcell'),
+)
+# The minimum-image wraps (rgpot/nlist/Minimage.hpp) take minimage the
+# same way: its include/minimage.h at the commit third_party/minimage/PIN
+# names, and the library at run time.
+minimage_headers_dep = declare_dependency(
+    include_directories: include_directories('../third_party/minimage'),
+)
 rgpot_halfshell = static_library(
     'rgpot_halfshell',
     files(
         'rgpot/nlist/HalfShell.cc',
         'rgpot/nlist/HalfShellWalk.cc',
+        'rgpot/nlist/LinkcellClient.cc',
+        'rgpot/nlist/MinimageClient.cc',
+        'rgpot/nlist/MinimageWrap.cc',
         'rgpot/nlist/NeighbourList.cc',
         'rgpot/nlist/Neighbours.cc',
     ),
     include_directories: _incdirs,
     cpp_args: _args,
-    dependencies: rgpot_openmp_deps,
+    dependencies: rgpot_openmp_deps + [
+        linkcell_headers_dep,
+        minimage_headers_dep,
+        _dl_dep,
+    ],
     link_whole: [rgpot_slices],
     link_with: [rgpot_minimage, rgpot_exact_fma],
     pic: true,
@@ -440,6 +461,9 @@ endif
 
 # ------------------------ Main library
 if not get_option('with_rpc_client_only')
+    # Filled when the build is given the runtime paths. The loader
+    # tests depend on the copies, so a test rebuild creates them.
+    _beside_copies = []
     # RGPOT_WITH_HIGHWAY stays on this archive. The installed dependency
     # does not pass it on, so a consumer's own Highway headers are untouched.
     # Product-sums in the simd sources are explicit. Contraction stays off
@@ -527,6 +551,12 @@ if not get_option('with_rpc_client_only')
 
     subdir('rgpot/ZBL')  # 'zbl'
     rgpotentials += [zbl]
+
+    subdir('rgpot/Buckingham')  # 'buckingham'
+    rgpotentials += [buckingham]
+
+    subdir('rgpot/Born')  # 'born'
+    rgpotentials += [born]
 
     if has_ipi
         subdir('rgpot/IPIPot')  # 'ipi'
@@ -632,6 +662,11 @@ if not get_option('with_rpc_client_only')
     if _rpc_stack
         rgpotentials += [nwchempot]
         rgpotentials += [cpmdpot]
+        if has_qmc
+            # Pure dlopen consumer of the split qmcpackc engine.
+            subdir('rgpot/QMCPot')  # 'qmc_pot'
+            rgpotentials += [qmc_pot]
+        endif
         if has_cp2k
             rgpotentials += [cp2kpot]
         endif
@@ -664,7 +699,7 @@ if not get_option('with_rpc_client_only')
     # librgpot itself references them (consumers do).
     # vesin objects and the Fortran runtime enter here, once, rather than
     # through the convenience archives (see the vesin_hdr_dep note).
-    rgpot_deps = _deps_sans_core + [vesin_dep, fastnlist_dep] + fortran_rt_deps
+    rgpot_deps = _deps_sans_core + [vesin_dep] + fortran_rt_deps
     _rpc_whole = []
     if _rpc_stack
         # link_whole, not link_with: the RPC entry points are called by
@@ -672,23 +707,14 @@ if not get_option('with_rpc_client_only')
         rgpot_deps += [ptlrpc_hdr_dep]
         _rpc_whole += [ptlrpc]
     endif
-    _rgpot_link_args = fastnlist_export_args
+    _rgpot_link_args = []
     if has_fortran
         _rgpot_link_args += _fortran_hide_args
     endif
-    if has_fast_nlist and not _fast_as_object and host_system != 'windows'
-        if host_system == 'darwin'
-            _rgpot_link_args += [
-                '-Wl,-force_load,' + _fastnlist_tgt[0].full_path(),
-            ]
-        else
-            _rgpot_link_args += [
-                '-Wl,--whole-archive',
-                _fastnlist_tgt[0].full_path(),
-                '-Wl,--no-whole-archive',
-            ]
-        endif
-    endif
+    # The Rust archive's public object (meson.build). The archive stays on
+    # the link line for the other targets; rgpot_so_exports fails if the
+    # umbrella still pulls a member from it.
+    _rgpot_core_obj = rgpot_core_public_obj
     _rgpot_srcs = []
     _rgpot_cpp_args = _args
     if host_system == 'windows'
@@ -700,7 +726,7 @@ if not get_option('with_rpc_client_only')
     endif
     rgpot = library(
         'rgpot',
-        _rgpot_srcs,
+        _rgpot_srcs + _rgpot_core_obj,
         dependencies: rgpot_deps,
         cpp_args: _rgpot_cpp_args,
         link_args: _rgpot_link_args,
@@ -710,49 +736,112 @@ if not get_option('with_rpc_client_only')
         version: meson.project_version(),
         soversion: rgpot_cxx_soversion,
         install: not meson.is_subproject(),
-        kwargs: fastnlist_umbrella_kwargs,
     )
 
-    # 73 rgpot_* exports when the rust archive is linked normally, 127 when
-    # the bundle is whole-archived. The extra 54 are the public C ABI.
-    # Two of the umbrella exports are the Muller-Brown entry points and 21 are
-    # the MD session entry points.
-    if get_option('with_rust_core') and host_machine.system() == 'linux'
-        _so_export_whole = false
-        if has_fast_nlist
-            _so_export_whole = not _fast_as_object
+    # The loaders open liblinkcell and libminimage from the directory of
+    # the librgpot that was loaded. This output is that file. A custom
+    # target in python/ cannot name it: an output must not contain a path
+    # segment. Removing the file rebuilds this command. The source library
+    # is an input, so a change to that file rebuilds it too.
+    _beside_py = find_program('python3', required: true)
+    _beside_libs = [
+        ['RGPOT_LINKCELL_LIBRARY', 'linkcell'],
+        ['RGPOT_MINIMAGE_LIBRARY', 'minimage'],
+    ]
+    foreach _beside : _beside_libs
+        _beside_env = _beside[0]
+        _beside_stem = _beside[1]
+        if host_system == 'windows'
+            _beside_name = _beside_stem + '.dll'
+        elif host_system == 'darwin'
+            _beside_name = 'lib' + _beside_stem + '.dylib'
+        else
+            _beside_name = 'lib' + _beside_stem + '.so'
         endif
-        if _so_export_whole or not has_fast_nlist
-            if _so_export_whole
-                _so_export_archive = _fastnlist_tgt[0].full_path()
-            else
-                _so_export_archive = rgpot_rust_target[0].full_path()
-            endif
-            # scripts/ lives at the repository root. This file is in
-            # CppCore, so a bare scripts/ path would miss both files.
-            _so_export_args = [
-                meson.project_source_root() / 'scripts' / 'check_rgpot_exports.py',
-                rgpot.full_path(),
-                _so_export_archive,
-                meson.project_source_root() / 'scripts' / 'abi_core_baseline.txt',
-            ]
-            if _so_export_whole
-                # The flag ends the positional baseline list, so the fast
-                # baseline has to come before it.
-                _so_export_args += [
-                    meson.project_source_root() / 'scripts' / 'abi_baseline_fast.txt',
-                ]
-                _so_export_args += ['--whole-archive']
-            endif
-            rgpot_registers_so_exports = true
-            test(
-                'rgpot_so_exports',
-                find_program('python3'),
-                args: _so_export_args,
-                depends: [rgpot, rgpot_rust_target],
-                timeout: 30,
+        _beside_probe = run_command(
+            _beside_py,
+            '-c',
+            'import os, sys; print(os.environ.get(sys.argv[1], ""), end="")',
+            _beside_env,
+            check: false,
+        )
+        if _beside_probe.returncode() != 0
+            error(
+                'reading ' + _beside_env + ' failed: ' + _beside_probe.stderr(),
             )
         endif
+        _beside_path = _beside_probe.stdout().strip()
+        if _beside_path != ''
+            _beside_copies += [custom_target(
+                'rgpot_beside_' + _beside_stem,
+                input: files(_beside_path),
+                output: _beside_name,
+                command: [
+                    _beside_py,
+                    '-c',
+                    'import shutil, sys; shutil.copyfile(sys.argv[1], sys.argv[2])',
+                    '@INPUT@',
+                    '@OUTPUT@',
+                ],
+                depends: rgpot,
+                build_by_default: true,
+            )]
+        endif
+    endforeach
+
+    if get_option('with_tests') and get_option('with_rust_core')
+        stress_reject_c_test = executable(
+            'stress_reject_c_test',
+            meson.project_source_root() / 'rgpot-core/tests/c/stress_reject.c',
+            meson.project_source_root() / 'rgpot-core/tests/c/stress_reject_lj.cc',
+            include_directories: _incdirs,
+            link_with: rgpot,
+            dependencies: rgpot_deps,
+        )
+        test(
+            'StressRejectCTest',
+            stress_reject_c_test,
+            suite: 'stress',
+            timeout: 30,
+        )
+    endif
+
+    # The rgpot_* exports of the umbrella: 79 from the C++ side (two
+    # Muller-Brown entry points, three collinear LEPS entry points, 22 MD
+    # session entry points, rgpot_lammpc_potential, rgpot_minimage_wrap and
+    # rgpot_meam_energy_forces among them), plus the public C ABI of
+    # rgpot-core when the public object above is linked: 133 in all,
+    # 141 with rpc. No other name of the Rust archive is exported.
+    if (
+        get_option('with_rust_core')
+        and host_machine.system() in ['linux', 'darwin']
+    )
+        # scripts/ lives at the repository root. This file is in
+        # CppCore, so a bare scripts/ path would miss the files.
+        _so_export_args = [
+            meson.project_source_root() / 'scripts' / 'check_rgpot_exports.py',
+            rgpot.full_path(),
+            rgpot_rust_target[0].full_path(),
+        ]
+        if _rgpot_core_obj.length() > 0
+            _so_export_args += ['--public']
+        endif
+        _so_export_args += [
+            meson.project_source_root() / 'scripts' / 'abi_core_baseline.txt',
+        ]
+        if rpc_enabled
+            _so_export_args += [
+                meson.project_source_root() / 'scripts' / 'abi_core_rpc_baseline.txt',
+            ]
+        endif
+        rgpot_registers_so_exports = true
+        test(
+            'rgpot_so_exports',
+            find_program('python3'),
+            args: _so_export_args,
+            depends: [rgpot, rgpot_rust_target],
+            timeout: 30,
+        )
     endif
 
     if has_fortran
@@ -789,11 +878,9 @@ if not get_option('with_rpc_client_only')
                 meson.project_version(),
             ),
         ]
-        # Fortran water-H calls rgpot_fast_wrap when the fast list is on.
-        # The umbrella links that archive; this plugin has to as well.
+        # Fortran water-H calls rgpot_minimage_wrap, which librgpot exports.
         _engine_deps = _deps_sans_core + [
             vesin_dep,
-            fastnlist_dep,
             capnp_rpc_dep,
             ptlrpc_dep,
         ] + fortran_rt_deps
@@ -901,10 +988,7 @@ if not get_option('with_rpc_client_only')
     # Subproject consumers (eOn's wrap fallback) take the umbrella through
     # this variable; pkg-config consumers get the same surface from
     # rgpot.pc.
-    # The static umbrella already contains the relocatable fast-list
-    # object. Repeating that object through rgpot_dep defines it twice.
-    # Shared builds keep the archive on the consumer link line.
-    _rgpot_consumer_deps = _deps_sans_core + [vesin_dep, fastnlist_native_dep] + fortran_rt_deps
+    _rgpot_consumer_deps = _deps_sans_core + [vesin_dep] + fortran_rt_deps
     if _rpc_stack
         _rgpot_consumer_deps += [ptlrpc_hdr_dep]
     endif
@@ -926,7 +1010,6 @@ if not get_option('with_rpc_client_only')
     # librgpot still needs the runtime library on the consumer's link line.
     _rgpot_consumer_deps_no_openmp = _deps_sans_openmp + [
         vesin_dep,
-        fastnlist_native_dep,
     ] + fortran_rt_deps + rgpot_openmp_runtime_deps
     if _rpc_stack
         _rgpot_consumer_deps_no_openmp += [ptlrpc_hdr_dep]
@@ -999,7 +1082,6 @@ if rpc_enabled and not get_option('with_rpc_client_only')
             capnp_rpc_dep,
             ptlrpc_hdr_dep,
             vesin_dep,
-            fastnlist_dep,
         ] + _mta_engine_deps + fortran_rt_deps,
         cpp_args: _args,
         build_rpath: _metatomic_build_rpath,
@@ -1016,7 +1098,6 @@ if rpc_enabled and not get_option('with_rpc_client_only')
                 capnp_rpc_dep,
                 ptlrpc_hdr_dep,
                 vesin_dep,
-                fastnlist_dep,
                 _mpi_dep,
             ] + _mta_engine_deps + fortran_rt_deps,
             cpp_args: _args + ['-DRGPOT_POTSERV_MPI'],
@@ -1070,7 +1151,7 @@ if get_option('with_examples') and not get_option('with_rpc_client_only')
     executable(
         'time_lj_force',
         sources: ['examples/time_lj_force.cc'],
-        dependencies: _deps + [vesin_dep, fastnlist_dep] + fortran_rt_deps,
+        dependencies: _deps + [vesin_dep] + fortran_rt_deps,
         link_with: _linkto,
         cpp_args: _args,
     )
@@ -1078,7 +1159,7 @@ if get_option('with_examples') and not get_option('with_rpc_client_only')
     executable(
         'time_pair_scaling',
         sources: ['examples/time_pair_scaling.cc'],
-        dependencies: _deps + [vesin_dep, fastnlist_dep] + fortran_rt_deps,
+        dependencies: _deps + [vesin_dep] + fortran_rt_deps,
         link_with: _linkto,
         cpp_args: _args,
     )
@@ -1129,7 +1210,7 @@ if get_option('with_examples') and not get_option('with_rpc_client_only')
             executable(
                 example.get(1),
                 sources: ['examples/' + example.get(2)],
-                dependencies: _deps + [vesin_dep, fastnlist_dep] + fortran_rt_deps,
+                dependencies: _deps + [vesin_dep] + fortran_rt_deps,
                 link_with: _linkto,
                 cpp_args: _args,
                 build_rpath: _metatomic_build_rpath,
@@ -1172,7 +1253,7 @@ if get_option('with_tests')
             override_options: ['cpp_std=c++20'],
         ),
     )
-    test_deps = _deps + [vesin_dep, fastnlist_dep] + fortran_rt_deps
+    test_deps = _deps + [vesin_dep] + fortran_rt_deps
     if has_metatomic
         test_deps += _mta_engine_deps
     endif
@@ -2451,7 +2532,7 @@ if get_option('with_tests')
                 '-DRGPOT_ASV_DATA="@0@"'.format(
                     meson.project_source_root() / 'benchmarks' / 'data',
                 ),
-            ],
+            ] + _mingw_string_args,
             install: false,
         )
     endif
@@ -2491,14 +2572,48 @@ if get_option('with_tests')
         else
             _export_dynamic = false
         endif
+        # The guard is a second unit, compiled without the force-included
+        # string header. It references starts_with and ends_with. This
+        # unit's header emits them. Dropping the header, or the
+        # instantiations, leaves the guard undefined.
+        _test_objects = []
+        if (
+            _rt[0] == 'Cxx20StringTest'
+            and host_system == 'windows'
+            and cppc.get_id() == 'gcc'
+        )
+            case_args += ['-O2']
+            _test_objects += custom_target(
+                'cxx20_string_guard',
+                input: files('tests/Cxx20StringGuard.cc'),
+                output: 'cxx20_string_guard.o',
+                command: [
+                    cppc.cmd_array()[-1],
+                    '-std=c++20',
+                    '-O0',
+                    '-fno-inline',
+                    '-c',
+                    '@INPUT@',
+                    '-o',
+                    '@OUTPUT@',
+                ],
+            )
+        endif
         if _rt[0] == 'ModelPotsTest'
             # This test links the model C API archive directly. On Windows its
             # declarations must not name DLL import thunks.
             case_args += ['-DRGPOT_MODEL_BUILD']
         endif
+        if _rt[0] == 'MdProjectedLangevinTest' and get_option('b_coverage')
+            # Instrumentation stretches the long sampling runs onto the
+            # registry timeout. The test keeps the same checks and takes
+            # fewer steps when this macro is set.
+            case_args += ['-DRGPOT_COVERAGE']
+        endif
         _test_exe = executable(
             _rt[2][0],
             sources: ['tests/' + _rt[2][1]],
+            objects: _test_objects,
             dependencies: test_deps,
             include_directories: _incdirs + ['.'],
             cpp_args: case_args,
@@ -2507,12 +2622,22 @@ if get_option('with_tests')
             build_rpath: _metatomic_build_rpath,
             export_dynamic: _export_dynamic,
         )
+        _case_depends = []
         if _rt[0] == 'CalculatorGroupTest'
+            _case_depends += [rgpot]
+        endif
+        if _rt[0] == 'LinkcellLoaderTest' or _rt[0] == 'MinimageLoaderTest'
+            _case_depends += _beside_copies
+        endif
+        if _rt[0] == 'PotservBuckinghamTest'
+            _case_depends += [server]
+        endif
+        if _case_depends.length() > 0
             test(
                 _rt[0],
                 _test_exe,
                 args: _rt[2].slice(2, _rt[2].length()),
-                depends: [rgpot],
+                depends: _case_depends,
                 kwargs: _rt_kw[_rt[0]],
             )
         else
@@ -2530,12 +2655,25 @@ if get_option('with_tests')
     endforeach
     foreach _rt : _rt_tests
         if _rt[1] == 'rerun'
-            test(
-                _rt[0],
-                _rt_exes[_rt[2][0]],
-                args: _rt[2].slice(1, _rt[2].length()),
-                kwargs: _rt_kw[_rt[0]],
+            if (
+                _rt[0] == 'LinkcellLoaderMissing'
+                or _rt[0] == 'MinimageLoaderMissing'
             )
+                test(
+                    _rt[0],
+                    _rt_exes[_rt[2][0]],
+                    args: _rt[2].slice(1, _rt[2].length()),
+                    depends: _beside_copies,
+                    kwargs: _rt_kw[_rt[0]],
+                )
+            else
+                test(
+                    _rt[0],
+                    _rt_exes[_rt[2][0]],
+                    args: _rt[2].slice(1, _rt[2].length()),
+                    kwargs: _rt_kw[_rt[0]],
+                )
+            endif
         endif
     endforeach
     _nlist_link = [rgpot_halfshell, rgpot_minimage, rgpot_exact_fma]
@@ -3117,6 +3255,87 @@ if get_option('with_tests')
                 depends: potential_factory_depends,
                 kwargs: _rt_kw['PotentialFactoryTest'],
             )
+            if has_qmc
+                # QMCPot over a stand-in libqmcpackc: the thirteen profile
+                # symbols with the engine's session semantics, no QMCPACK.
+                qmcpackc_fake_engine = shared_library(
+                    'qmcpackc_fake_engine',
+                    sources: ['tests/qmcpackc_fake_engine.cc'],
+                    cpp_args: _build_identity_args,
+                    dependencies: [ptlrpc_dep],
+                    include_directories: _incdirs + ['.'],
+                    install: false,
+                )
+                qmcpackc_fake_env = environment()
+                qmcpackc_fake_env.set(
+                    'RGPOT_QMCPACKC_ENGINE',
+                    qmcpackc_fake_engine.full_path(),
+                )
+                test(
+                    'QMCPotTest',
+                    executable(
+                        'qmc_pot_test',
+                        sources: ['tests/QMCPotTest.cc'],
+                        dependencies: test_deps + [ptlrpc_dep],
+                        include_directories: _incdirs + ['.'],
+                        cpp_args: test_args,
+                        link_with: _linkto,
+                        link_language: 'cpp',
+                        build_rpath: _metatomic_build_rpath,
+                    ),
+                    env: qmcpackc_fake_env,
+                    depends: qmcpackc_fake_engine,
+                    kwargs: _rt_kw['QMCPotTest'],
+                )
+                # -Dqmcpackc_main=enabled builds libqmcpackc from the commit
+                # of subprojects/qmcpackc.wrap and runs QMCPot over it, with
+                # the engine's own stand-in for the qmcpack executable and
+                # its helium templates.
+                _qmcpackc_main = subproject(
+                    'qmcpackc',
+                    required: get_option('qmcpackc_main'),
+                    default_options: [
+                        'with_tests=false',
+                        'with_examples=false',
+                        'schema_sync=disabled',
+                    ],
+                )
+                _qmcpackc_py = find_program('python3', required: false)
+                if _qmcpackc_main.found() and _qmcpackc_py.found()
+                    _qmcpackc_wrap = _fs.read('../subprojects/qmcpackc.wrap')
+                    _qmcpackc_tree = _qmcpackc_wrap.split('directory = ')[1].split('\n')[0].strip()
+                    _libqmcpackc_main = _qmcpackc_main.get_variable('libqmcpackc')
+                    qmcpackc_main_env = environment()
+                    qmcpackc_main_env.set(
+                        'RGPOT_QMCPACKC_REAL',
+                        _libqmcpackc_main.full_path(),
+                    )
+                    qmcpackc_main_env.set(
+                        'RGPOT_QMCPACKC_TREE',
+                        meson.global_source_root() / 'subprojects' / _qmcpackc_tree,
+                    )
+                    qmcpackc_main_env.set(
+                        'RGPOT_QMCPACKC_PYTHON',
+                        _qmcpackc_py.full_path(),
+                    )
+                    test(
+                        'QMCPotEngineTest',
+                        executable(
+                            'qmc_pot_engine_test',
+                            sources: ['tests/QMCPotEngineTest.cc'],
+                            dependencies: test_deps + [ptlrpc_dep],
+                            include_directories: _incdirs + ['.'],
+                            cpp_args: test_args,
+                            link_with: _linkto,
+                            link_language: 'cpp',
+                            build_rpath: _metatomic_build_rpath,
+                        ),
+                        env: qmcpackc_main_env,
+                        depends: _libqmcpackc_main,
+                        kwargs: _rt_kw['QMCPotEngineTest'],
+                    )
+                endif
+            endif
         endif
         python3_prog = find_program('python3', required: false)
         if python3_prog.found()
@@ -3379,6 +3598,33 @@ if get_option('with_tests')
         endif
     endif
 
+    if has_xtb or not get_option('with_rpc_client_only')
+        xtb_fail_engine = shared_library(
+            'xtb_fail_engine',
+            sources: ['tests/xtb_fail_engine.cc'],
+            include_directories: _incdirs + ['.'],
+            cpp_args: test_args + ['-DRGPOT_XTB_ENGINE_BUILD'],
+        )
+        xtb_fail_env = environment()
+        xtb_fail_env.set('RGPOT_XTB_FAIL_ENGINE', xtb_fail_engine.full_path())
+        test(
+            'XTBDlopenFailTest',
+            executable(
+                'xtb_dlopen_fail_test',
+                sources: ['tests/XTBDlopenFailTest.cc'],
+                dependencies: test_deps,
+                include_directories: _incdirs + ['.'],
+                cpp_args: test_args,
+                link_with: _linkto,
+                link_language: 'cpp',
+                build_rpath: _metatomic_build_rpath,
+            ),
+            env: xtb_fail_env,
+            depends: xtb_fail_engine,
+            suite: 'xtb',
+        )
+    endif
+
     # Pot microbenchmarks. Own binary, outside the default suite: the cases
     # carry the hidden Catch2 tag pair "[.][benchmark]" and only run when the
     # tag is requested, which `meson test --benchmark` does through args.
@@ -3491,6 +3737,56 @@ if get_option('with_tests')
             workdir: meson.source_root(),
             timeout: 0,
         )
+        meam_stress_bench = executable(
+            'meam_stress_bench',
+            sources: ['tests/meam_stress_bench.cc'],
+            dependencies: test_deps,
+            include_directories: _incdirs + ['.'],
+            cpp_args: test_args,
+            link_with: _linkto,
+            link_language: 'cpp',
+            build_rpath: _metatomic_build_rpath,
+            install: false,
+        )
+        benchmark(
+            'meam_stress_bench',
+            meam_stress_bench,
+            args: [
+                'CppCore/tests/data/meam/library.meam',
+                'CppCore/tests/data/meam/Ni.meam',
+                'Ni',
+                'CppCore/tests/data/meam/ni_cubic.ref',
+                '2',
+            ],
+            workdir: meson.source_root(),
+            timeout: 120,
+        )
+        if find_program('python3', required: false).found()
+            test(
+                'meam_stress_bench_errors',
+                find_program('python3'),
+                args: [
+                    meson.current_source_dir() / 'tests/check_meam_stress_bench.py',
+                    meam_stress_bench.full_path(),
+                ],
+                kwargs: _rt_kw['meam_stress_bench_errors'],
+            )
+        endif
+        # Links the static archives even when the umbrella is shared.
+        # On _WIN32, RGPOT_STATIC makes RGPOT_API empty, so the call
+        # names the plain symbol those archives define. Elsewhere
+        # RGPOT_API is the visibility attribute.
+        meam_c_entry = executable(
+            'meam_c_entry',
+            sources: ['tests/meam_c_entry.c'],
+            include_directories: _incdirs + ['.'],
+            c_args: ['-DRGPOT_STATIC'],
+            link_with: _linkto,
+            link_language: 'cpp',
+            build_rpath: _metatomic_build_rpath,
+            install: false,
+        )
+        test('meam_c_entry', meam_c_entry)
         hessian_bench = executable(
             'hessian_bench',
             sources: ['tests/hessian_bench.cc'],
@@ -3654,6 +3950,7 @@ if not meson.is_subproject()
             '__pycache__',
             'rpc/local',
             'ExternalPot/detail',
+            'nlist/detail',
             'Morse/detail',
             'SuttonChen/detail',
         ],
@@ -3682,6 +3979,9 @@ if not meson.is_subproject()
         endif
         if has_orca
             _pc_cflags += ['-DRGPOT_HAS_ORCA=TRUE']
+        endif
+        if has_qmc
+            _pc_cflags += ['-DRGPOT_HAS_QMC=TRUE']
         endif
         if has_metatomic
             _pc_cflags += ['-DRGPOT_HAS_METATOMIC_POT=TRUE']
@@ -3733,8 +4033,6 @@ if not meson.is_subproject()
     )
         _pc_cflags += ['-DRGPOT_STATIC']
     endif
-
-    _pc_libs += fastnlist_pc_libs
 
     pkg = import('pkgconfig')
     pkg.generate(

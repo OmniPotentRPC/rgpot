@@ -400,7 +400,11 @@ public:
         m_preserve_open_cell(preserve_open_cell), m_evaluate(evaluate) {}
 
   /// rows in Angstrom (lattice vectors as rows), pos in Angstrom.
-  Evaluated operator()(const double rows[9], const double *pos) const {
+  /// want_stress asks the evaluation for the Cauchy stress. The
+  /// central-difference probes pass false so a potential that refuses
+  /// stress can still supply the energies those probes need.
+  Evaluated operator()(const double rows[9], const double *pos,
+                       bool want_stress) const {
     const size_t n = m_species.size();
     const double volume = cellVolume(rows);
     std::vector<double> xyz(pos, pos + 3 * n);
@@ -420,6 +424,7 @@ public:
     const size_t total = n * copies;
     std::vector<double> forces(3 * total, 0.0);
     ForceInput in{total, xyz.data(), z.data(), box};
+    in.compute_stress = want_stress;
     ForceOut out{forces.data(), 0.0, 0.0, {}, 0};
     m_evaluate(in, &out);
     Evaluated res;
@@ -551,7 +556,7 @@ void IPIDriver::compute(const double h[9], const double *pos_bohr) {
   }
   const Geometry geometry(m_config.species, m_config.cutoff,
                           m_config.preserve_open_cell, m_evaluate);
-  Evaluated res = geometry(rows, pos.data());
+  Evaluated res = geometry(rows, pos.data(), m_config.request_stress);
 
   const char *source = "kernel";
   if (!res.has_virial && m_config.stress_step > 0.0) {
@@ -568,7 +573,7 @@ void IPIDriver::compute(const double h[9], const double *pos_bohr) {
           strain[3 * i + j] = strain[3 * j + i] = s == 0 ? step : -step;
           deform(rows, 3, strain, moved_rows);
           deform(pos.data(), n, strain, moved.data());
-          e[s] = geometry(moved_rows, moved.data()).energy;
+          e[s] = geometry(moved_rows, moved.data(), false).energy;
         }
         const double dede = (e[0] - e[1]) / ((i == j ? 2.0 : 4.0) * step);
         res.virial[3 * i + j] = res.virial[3 * j + i] = -dede;

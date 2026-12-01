@@ -6,7 +6,7 @@
 
 The pages below are the documentation of the repository at https://github.com/OmniPotentRPC/rgpot.
 `llms-full.txt` holds the text of every page in one file.
-`AGENTS.md` in the repository root says how to build, test and contribute.
+The contributor guide in the repository root says how to build, test and contribute.
 
 ## Tutorials
 
@@ -22,7 +22,7 @@ The pages below are the documentation of the repository at https://github.com/Om
 - [Python package (PyPI)](https://rgpot.rgoswami.me/howto/pip-python.html): The rgpot package on PyPI ships manylinux (x86_64 and aarch64) and macOS wheels with:
 - [ASE calculators](https://rgpot.rgoswami.me/howto/ase.html): rgpot.ase is an optional extra (pip install 'rgpot[ase]', ASE 3.23 or newer). import rgpot does not import ASE.
 - [Run LAMMPS with a Python potential](https://rgpot.rgoswami.me/howto/lammps-fix-external.html): rgpot.lammps.FixExternal connects any Python rgpot potential to LAMMPS' fix external pf/callback.
-- [LAMMPS](https://rgpot.rgoswami.me/howto/engine-lammps.html): pair_style rgpot is a LAMMPS plugin that evaluates an rgpot potential and returns the energy, the forces and the global virial, and for LJ, Morse, SuttonChen and EAMTable the per-atom energy and virial.
+- [LAMMPS](https://rgpot.rgoswami.me/howto/engine-lammps.html): pair_style rgpot is a LAMMPS plugin that evaluates an rgpot potential and returns the energy, the forces and the global virial, and for LJ, Morse, Born, Buckingham, SuttonChen, EAMTable and EMT the per-atom energy...
 - [GROMACS](https://rgpot.rgoswami.me/howto/engine-gromacs.html): GROMACS 2026's NNPot module loads a TorchScript model.
 - [GROMACS QM/MM drop-in](https://rgpot.rgoswami.me/howto/engine-gromacs-qmmm.html): librgpot_gromacs puts any rgpot potential behind the C API of the CP2K library.
 - [OpenMM](https://rgpot.rgoswami.me/howto/engine-openmm.html): OpenMM has no callback that can call an arbitrary C++ potential.
@@ -35,6 +35,7 @@ The pages below are the documentation of the repository at https://github.com/Om
 - [Add dispersion to a DFT engine](https://rgpot.rgoswami.me/howto/dft-plus-dispersion.html): A DFT engine run without its own dispersion correction, such as cpmdc with BLYP, can take a dispersion term from rgpot instead.
 - [i-PI socket server and driver](https://rgpot.rgoswami.me/howto/ipi.html): rgpot speaks the i-PI socket protocol in both directions.
 - [ORCA single points](https://rgpot.rgoswami.me/howto/orca.html): ORCAPot gives ORCA the normal rgpot Potential interface.
+- [QMCPACK energies with an error bar](https://rgpot.rgoswami.me/howto/qmcpack.html): QMCPot returns the QMCPACK energy of a geometry with its statistical error.
 - [External Integration Guide](https://rgpot.rgoswami.me/howto/integration.html): This guide describes how to integrate rgpot into external codebases, particularly legacy projects with their own type systems.
 - [Add a potential to the Rust core](https://rgpot.rgoswami.me/howto/add-potential.html): This page shows how to put a C++ potential behind the C ABI of the Rust core (rgpot-core).
 - [Open, build and test engine plugins](https://rgpot.rgoswami.me/howto/engine-plugins.html): An engine plugin is a shared library that exports the rgpot_engine_* functions of CppCore/rgpot/engine_c_abi.h.
@@ -46,10 +47,10 @@ The pages below are the documentation of the repository at https://github.com/Om
 - [Metal and embedded-atom potentials](https://rgpot.rgoswami.me/howto/potentials-metals.html): Seven PotType enumerators evaluate metals with an embedded-atom or an effective-medium energy:
 - [Silicon potentials](https://rgpot.rgoswami.me/howto/potentials-silicon.html): Five PotType enumerators evaluate crystalline silicon in a periodic cell: the Stillinger-Weber potential in two variants (SWSi and SWSi1985), the environment-dependent interatomic potential (EDIP), the Lenosky...
 - [Water potentials](https://rgpot.rgoswami.me/howto/potentials-water.html): This page covers four water surfaces:
-- [Analytic model surfaces](https://rgpot.rgoswami.me/howto/potentials-model.html): The nine surfaces on this page are the analytic test potentials of rgpot.
+- [Analytic model surfaces](https://rgpot.rgoswami.me/howto/potentials-model.html): The ten surfaces on this page are the analytic test potentials of rgpot.
 - [Quantum and machine-learned potentials](https://rgpot.rgoswami.me/howto/potentials-quantum.html): The potentials on this page do not evaluate a formula that rgpot owns.
 - [Dispersion, long-range and composite potentials](https://rgpot.rgoswami.me/howto/potentials-composite.html): This page covers eight PotType enumerators that add a term to another potential, build one potential out of others, or hand the evaluation to another program.
-- [Read the stress of a periodic Sutton-Chen cell](https://rgpot.rgoswami.me/howto/sutton-chen-stress.html): SuttonChenPot writes the Cauchy stress only when SuttonChenConfig::stress is set.
+- [Read the stress of a periodic Sutton-Chen cell](https://rgpot.rgoswami.me/howto/sutton-chen-stress.html): SuttonChenPot writes the Cauchy stress when the call sets ForceInput::compute_stress, and also when SuttonChenConfig::stress is set.
 - [Measure CPU scaling of batch evaluation](https://rgpot.rgoswami.me/howto/cpu-scaling.html): scripts/cpu_scaling.py times evaluate_batch at each thread count.
 
 ## Explanation
@@ -85,11 +86,12 @@ The pages below are the documentation of the repository at https://github.com/Om
 - [MPI](https://rgpot.rgoswami.me/reference/mpi.html): with_mpi is a Meson feature option in meson_options.txt.
 - [C ABI of rgpot-core](https://rgpot.rgoswami.me/reference/c_abi.html): rgpot-core/include/rgpot.h declares the C ABI of the Rust crate rgpot-core.
 - [Neighbour-list C ABI](https://rgpot.rgoswami.me/reference/nlist_abi.html): CppCore/rgpot/nlist/rgpot_nlist.h declares the neighbour query of librgpot.
-- [Fast pair list C ABI](https://rgpot.rgoswami.me/reference/fast_nlist.html): CppCore/rgpot/nlist/fastnlist.h is the C ABI of a Rust static library, CppCore/rgpot/nlist/fastnlist/src/lib.rs.
+- [Minimum-image wrap C ABI](https://rgpot.rgoswami.me/reference/minimage_wrap.html): CppCore/rgpot/nlist/rgpot_minimage.h declares one function, which librgpot exports.
 - [Engine plugin ABI](https://rgpot.rgoswami.me/reference/engine_abi.html): CppCore/rgpot/engine_c_abi.h declares the functions a host calls to drive an engine shared library through dlopen and dlsym.
 - [Quantum engine C ABIs](https://rgpot.rgoswami.me/reference/quantum_abi.html): NWChem, CPMD, MOPAC and CP2K run outside librgpot.
 - [Cap'n Proto schema](https://rgpot.rgoswami.me/reference/capnp_schema.html): This page is generated by docs/gen_capnp_reference.py from CppCore/rgpot/rpc/Potentials.capnp, the pinned rgconf schema the build compiles. common.capnp sits beside it and is imported by that file.
 - [GROMACS QM/MM drop-in reference](https://rgpot.rgoswami.me/reference/gromacs_dropin.html): librgpot_gromacs implements the C API of the CP2K library, which GROMACS calls for its QM group when built with -DGMX_CP2K=ON.
+- [LAMMPS pair style equivalents](https://rgpot.rgoswami.me/reference/lammps_parity.html): These are the rgpot potentials that evaluate the same function as a native LAMMPS pair style, and the conventions that remain.
 - [Plugin C ABI](https://rgpot.rgoswami.me/reference/plugin_abi.html): include/rgpot/plugin.h declares the descriptor a potential plugin exports.
 - [External engine C ABI](https://rgpot.rgoswami.me/reference/external_abi.html): CppCore/rgpot/ExternalPot/external_potentials.h declares the C constructors of the LAMMPS, GROMACS and OpenMM shifted Lennard-Jones potentials.
 - [FMA dispatch and exp](https://rgpot.rgoswami.me/reference/simd_exp.html): The classical pair kernels return the same bits on every x86-64 instruction set, on AArch64, and with any C library.
@@ -98,7 +100,7 @@ The pages below are the documentation of the repository at https://github.com/Om
 - [Tabulated EAM and Finnis-Sinclair potentials](https://rgpot.rgoswami.me/reference/eam_table.html): EAMTablePot reads an embedded atom method (EAM) potential from a DYNAMO table and evaluates
 - [Modified embedded-atom method](https://rgpot.rgoswami.me/reference/meam.html): MEAMPot is the modified embedded-atom method of Baskes, Physical Review B 46, 2727 (1992).
 - [Fortran potentials: porting rules](https://rgpot.rgoswami.me/reference/fortran_potentials.html): Why kernels are ported and why they gather are explained in Fortran kernels: port, not wrap.
-- [Potential names and options](https://rgpot.rgoswami.me/reference/potential_names.html): pair_style rgpot in LAMMPS (pair_coeff * * Name [key value ...] El ...), the PLUMED action RGPOT (POTENTIAL=Name OPTIONS{key value ...}=) and the rgpot-eval tool build a potential from the same name and options....
+- [Potential names and options](https://rgpot.rgoswami.me/reference/potential_names.html): pair_style rgpot in LAMMPS (pair_coeff * * Name [key value ...] El ...), the PLUMED action RGPOT (POTENTIAL=Name OPTIONS={key value ...}) and the rgpot-eval tool build a potential from the same name and options....
 - [Changelog](https://rgpot.rgoswami.me/changelog.html): Canonical user-facing changelog is the repo-root CHANGELOG.md (Keep a Changelog, maintained by towncrier + cog bump hooks).
 - [Developer Guide](https://rgpot.rgoswami.me/contributing/developer/index.html): This section covers the day-to-day development workflow for rgpot.
 - [Code of Conduct](https://rgpot.rgoswami.me/contributing/../code_of_conduct.html)

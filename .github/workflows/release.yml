@@ -146,6 +146,19 @@ jobs:
           exit 0
         fi
         cargo publish -p rgpot-core --locked
+    - env:
+        CARGO_REGISTRY_TOKEN: ${{ secrets.CARGO_REGISTRY_TOKEN }}
+      name: Cargo publish (rgpot-pair, locked only)
+      run: |-
+        set -euo pipefail
+        version=$(cargo metadata --no-deps --format-version 1 \
+          | jq -r '.packages[] | select(.name == "rgpot-pair") | .version')
+        if curl -fsS -A "rgpot-release (github.com/OmniPotentRPC/rgpot)" \
+            "https://crates.io/api/v1/crates/rgpot-pair/${version}" >/dev/null; then
+          echo "rgpot-pair ${version} is already on crates.io; skipping cargo publish."
+          exit 0
+        fi
+        cargo publish -p rgpot-pair --locked
     timeout-minutes: 10
   publish-skip-rc:
     if: needs.gate.outputs.is_prerelease == 'true'

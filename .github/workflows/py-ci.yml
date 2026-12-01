@@ -22,6 +22,10 @@ on:
       - "CppCore/rgpot/PotentialCache.hpp"
       - "CppCore/rgpot/PotentialCache.cc"
       - "CppCore/rgpot/BatchEvaluator.hpp"
+      - "CppCore/rgpot/ExternalPot/**"
+      - "CppCore/rgpot/nlist/Neighbours.cc"
+      - "CppCore/rgpot/nlist/Neighbours.hpp"
+      - "CppCore/rgpot/nlist/detail/OrthorhombicCell.hpp"
       - "bind/**"
       - "ci/python-template/**"
   pull_request:
@@ -40,6 +44,10 @@ on:
       - "CppCore/rgpot/PotentialCache.hpp"
       - "CppCore/rgpot/PotentialCache.cc"
       - "CppCore/rgpot/BatchEvaluator.hpp"
+      - "CppCore/rgpot/ExternalPot/**"
+      - "CppCore/rgpot/nlist/Neighbours.cc"
+      - "CppCore/rgpot/nlist/Neighbours.hpp"
+      - "CppCore/rgpot/nlist/detail/OrthorhombicCell.hpp"
       - "bind/**"
       - "ci/python-template/**"
   workflow_dispatch:
@@ -100,6 +108,8 @@ jobs:
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      - name: Build the linkcell and minimage runtimes
+        uses: ./.github/actions/linkcell
       - name: Fortran toolchain and test packages
         run: |
           set -euo pipefail

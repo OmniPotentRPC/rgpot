@@ -15,10 +15,80 @@
 #include "rgpot/engine_c_abi.h"
 
 #include <math.h>
-#include <pthread.h>
 #include <stddef.h>
+#include <stdint.h>
 #include <stdio.h>
 #include <string.h>
+
+/* MSVC has no pthread.h. The workers stay void *(*)(void *); the
+ * Windows side starts them with _beginthreadex. MinGW still has
+ * pthread.h, so this branch is the Microsoft compiler only. */
+#if defined(_MSC_VER)
+#include <process.h>
+#ifndef WIN32_LEAN_AND_MEAN
+#define WIN32_LEAN_AND_MEAN
+#endif
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#include <windows.h>
+
+typedef HANDLE rgpot_thread;
+
+struct RgpotThreadStart {
+  void *(*fn)(void *);
+  void *arg;
+};
+
+static unsigned __stdcall rgpot_thread_thunk(void *raw) {
+  struct RgpotThreadStart *start = (struct RgpotThreadStart *)raw;
+  start->fn(start->arg);
+  return 0;
+}
+
+static int rgpot_thread_create(rgpot_thread *out, struct RgpotThreadStart *start,
+                               void *(*fn)(void *), void *arg) {
+  uintptr_t handle;
+  *out = NULL;
+  start->fn = fn;
+  start->arg = arg;
+  handle = _beginthreadex(NULL, 0, rgpot_thread_thunk, start, 0, NULL);
+  if (handle == 0) {
+    return -1;
+  }
+  *out = (HANDLE)handle;
+  return 0;
+}
+
+static int rgpot_thread_join(rgpot_thread thread) {
+  DWORD waited;
+  if (thread == NULL) {
+    return -1;
+  }
+  waited = WaitForSingleObject(thread, INFINITE);
+  CloseHandle(thread);
+  return waited == WAIT_OBJECT_0 ? 0 : -1;
+}
+#else
+#include <pthread.h>
+
+typedef pthread_t rgpot_thread;
+
+struct RgpotThreadStart {
+  void *(*fn)(void *);
+  void *arg;
+};
+
+static int rgpot_thread_create(rgpot_thread *out, struct RgpotThreadStart *start,
+                               void *(*fn)(void *), void *arg) {
+  (void)start;
+  return pthread_create(out, NULL, fn, arg) == 0 ? 0 : -1;
+}
+
+static int rgpot_thread_join(rgpot_thread thread) {
+  return pthread_join(thread, NULL) == 0 ? 0 : -1;
+}
+#endif
 
 #ifndef RGPOT_ENGINE_PROJECT_VERSION
 #define RGPOT_ENGINE_PROJECT_VERSION "unknown"
@@ -671,7 +741,8 @@ static void *caps_repeatedly(void *argument) {
 
 static void one_handle_serves_concurrent_calls(void) {
   RgpotEnginePot *pot = make();
-  pthread_t threads[THREADS + 1];
+  rgpot_thread threads[THREADS + 1] = {0};
+  struct RgpotThreadStart starts[THREADS + 1];
   Worker workers[THREADS + 1];
   int index;
   if (pot == NULL) {
@@ -681,13 +752,13 @@ static void one_handle_serves_concurrent_calls(void) {
   for (index = 0; index <= THREADS; ++index) {
     workers[index].pot = pot;
     workers[index].bad = 0;
-    CHECK(pthread_create(&threads[index], NULL,
-                         index == THREADS ? fail_repeatedly
-                                          : evaluate_repeatedly,
-                         &workers[index]) == 0);
+    CHECK(rgpot_thread_create(&threads[index], &starts[index],
+                              index == THREADS ? fail_repeatedly
+                                               : evaluate_repeatedly,
+                              &workers[index]) == 0);
   }
   for (index = 0; index <= THREADS; ++index) {
-    CHECK(pthread_join(threads[index], NULL) == 0);
+    CHECK(rgpot_thread_join(threads[index]) == 0);
     CHECK(workers[index].bad == 0);
   }
   rgpot_engine_destroy(pot);
@@ -695,7 +766,8 @@ static void one_handle_serves_concurrent_calls(void) {
 
 static void one_handle_serves_concurrent_batch_hvp_and_caps(void) {
   RgpotEnginePot *pot = make();
-  pthread_t threads[THREADS];
+  rgpot_thread threads[THREADS] = {0};
+  struct RgpotThreadStart starts[THREADS];
   Worker workers[THREADS];
   int index;
   void *(*jobs[THREADS])(void *) = {batch_repeatedly, hvp_repeatedly,
@@ -707,11 +779,11 @@ static void one_handle_serves_concurrent_batch_hvp_and_caps(void) {
   for (index = 0; index < THREADS; ++index) {
     workers[index].pot = pot;
     workers[index].bad = 0;
-    CHECK(pthread_create(&threads[index], NULL, jobs[index], &workers[index]) ==
-          0);
+    CHECK(rgpot_thread_create(&threads[index], &starts[index], jobs[index],
+                              &workers[index]) == 0);
   }
   for (index = 0; index < THREADS; ++index) {
-    CHECK(pthread_join(threads[index], NULL) == 0);
+    CHECK(rgpot_thread_join(threads[index]) == 0);
     CHECK(workers[index].bad == 0);
   }
   rgpot_engine_destroy(pot);

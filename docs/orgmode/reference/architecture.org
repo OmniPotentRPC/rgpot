@@ -87,6 +87,12 @@ sum the forces on the copies.
 =StillingerWeberSi=, from =TersoffSiC::kTeamMinAtoms= and
 =TersoffSiC::kTeamFrom=.
 See [[file:tersoff_sic.org][Tersoff silicon-carbon (1989)]].
+- =BuckinghamPot= (=PotType::Buckingham=) :: Exp-6 pair potential.
+  Uniform coefficients, or one set per unordered species pair, on a periodic
+  cell, with an optional energy shift at the cutoff.
+- =BornPot= (=PotType::Born=, =CppCore/rgpot/Born/=) :: Born-Mayer-Huggins pair
+  inside a cutoff, in eV and Angstrom.
+  Coulomb is not included.
 - =ZBLPot= (=PotType::ZBL=) :: Screened nuclear repulsion
   (Ziegler-Biersack-Littmark) with the LAMMPS switching function, on free
   boundaries.
@@ -107,6 +113,13 @@ copper set.
   Frontend that runs the =orca= executable as a child process for each energy
   and gradient and reads the =.engrad= file.
   See =docs/orgmode/howto/orca.org=.
+- =QMCPot= (=PotType::QMC=, =CppCore/rgpot/QMCPot/=) ::
+  Frontend of the split qmcpackc engine: it opens =libqmcpackc= through the
+  profile loader and keeps one engine session, which runs QMCPACK and reads the
+  =scalar.dat=.
+  It returns the energy with its standard error and no forces, and is built
+  with the RPC stack.
+  See =docs/orgmode/howto/qmcpack.org=.
 - =LammpsPot=, =GromacsPot=, =OpenMMPot= :: Shifted Lennard-Jones in
   =CppCore/rgpot/ExternalPot/=, as =PotType::Lammps=, =PotType::Gromacs= and =PotType::OpenMM=; =GromacsPot= and =OpenMMPot= store nm and kJ/mol
   parameters.
@@ -180,7 +193,8 @@ of the main library.
 (default =pbe=), and an =atm= flag for the Axilrod-Teller-Muto E(3) term
 (default on).
 It is an in-process =Potential= summand: it takes a =ForceInput= and returns
-energy and forces.
+energy and forces, plus the Cauchy stress when =ForceInput::compute_stress=
+is set and the cell volume is positive.
 It is not an XC kernel term.
 The schema has =PotentialConfig.d3= @12, and its =D3Params= mirror =D3Config=.
 Nothing applies that arm yet.
@@ -192,9 +206,11 @@ The =potserv= =D3= backend runs the default =D3Config=.
 =D4Config= selects the functional key (default =pbe=), the total charge
 forwarded to =dftd4_new_structure= (default 0), an =atm= flag for the many-body
 (=mdb=) term (default on), and a =periodic= flag (default off) that passes the
-box to dftd4 as a 3D lattice and returns the stress from its virial.
+box to dftd4 as a 3D lattice.
+It returns the stress from that virial only when =periodic= is set and
+=ForceInput::compute_stress= is set.
 It is an in-process =Potential= summand: it takes a =ForceInput= and returns
-energy and forces, plus stress when =periodic= is set.
+energy and forces, plus stress when both of those are set.
 It is not an XC kernel term.
 The schema has =PotentialConfig.d4= @13, and its =D4Params= (with =periodic=
 from =d4-periodic.diff=) mirror =D4Config=.
@@ -368,6 +384,23 @@ They refuse the backend with a message that names the first mismatch.
 
 Metadata that a backend leaves unset is not a declaration and is not checked, so
 backends that predate the fields keep loading.
+The protocol minor counts additive wire changes.
+Minor 1 introduced the capability handshake.
+Minor 2's schema includes =ForceInput.wantStress=, the opt-in request for the
+Cauchy stress.
+The Rust crate
+(=PROTOCOL_MINOR=), the C++ host (=rgpot::abi::kProtocolMinor=) and the =PROTOCOL_MINOR=
+macro of =rgpot.h= all state 2.
+
+A peer at minor 1 never sets =wantStress= and never reads it, so for such a
+peer the stress is not requested.
+It keeps interoperating for energy and forces, because the default expectation
+accepts any minor.
+A client that asks for stress requires minor 2 (=STRESS_PROTOCOL_MINOR=) and the
+=stress= operation.
+It refuses a minor-1 server with =protocol minor 1 is below the required 2=
+before any =calculate=, instead of receiving a stress it did not request.
+
 An empty family skips the three protocol checks, an empty schema identity skips
 the schema check, and a zero bridge or DLPack major skips that group.
 =buildVersion= and =buildRevision= report the version and source revision of the

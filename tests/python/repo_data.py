@@ -26,7 +26,7 @@ _MARKERS = (
     "CppCore/tests/data/eam_table/Cu_u3.eam",
     "CppCore/tests/data/eam_table/cu_u3_cubic.ref",
     "CppCore/tests/data/eam_table/malformed_funcfl.eam",
-    "third_party/vesin/VERSION",
+    "third_party/vesin/VESIN_VERSION",
     "third_party/vesin/vesin-single-build.cpp",
     "potctl/src/ci.rs",
 )

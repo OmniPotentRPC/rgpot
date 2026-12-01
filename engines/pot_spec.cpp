@@ -3,9 +3,12 @@
 
 #include "pot_spec.hpp"
 
+#include "rgpot/Born/BornPot.hpp"
+#include "rgpot/Buckingham/BuckinghamPot.hpp"
 #include "rgpot/EAM/EAMPot.hpp"
 #include "rgpot/EMT/EMTPot.hpp"
 #include "rgpot/LennardJones/LJPot.hpp"
+#include "rgpot/MEAM/MEAMPot.hpp"
 #include "rgpot/Morse/MorsePot.hpp"
 #include "rgpot/StillingerWeber/SWSi.hpp"
 #include "rgpot/SuttonChen/SuttonChenScales.hpp"
@@ -29,11 +32,194 @@
 #include <cstddef>
 #include <fstream>
 #include <stdexcept>
+#include <string>
 #include <utility>
+#include <vector>
 
 namespace rgpot::spec {
 
 namespace {
+
+std::vector<std::string> split_elements(const std::string &text) {
+  std::vector<std::string> out;
+  std::string cur;
+  auto flush = [&] {
+    std::size_t a = 0;
+    std::size_t b = cur.size();
+    while (a < b && (cur[a] == ' ' || cur[a] == '\t')) {
+      ++a;
+    }
+    while (b > a && (cur[b - 1] == ' ' || cur[b - 1] == '\t')) {
+      --b;
+    }
+    if (b > a) {
+      out.emplace_back(cur.substr(a, b - a));
+    }
+    cur.clear();
+  };
+  for (char ch : text) {
+    if (ch == ',') {
+      flush();
+    } else {
+      cur.push_back(ch);
+    }
+  }
+  flush();
+  return out;
+}
+
+int buckinghamZ(const std::string &token) {
+  if (token.empty()) {
+    throw std::invalid_argument("Buckingham: table is missing an atomic number");
+  }
+  const bool digits = std::all_of(token.begin(), token.end(), [](unsigned char ch) {
+    return std::isdigit(static_cast<unsigned char>(ch)) != 0;
+  });
+  if (digits) {
+    const int z = std::stoi(token);
+    if (z <= 0) {
+      throw std::invalid_argument("Buckingham: atomic numbers must be positive");
+    }
+    return z;
+  }
+  const int z = elements::atomicNumber(token);
+  if (z == 0) {
+    throw std::invalid_argument("Buckingham: unknown element " + token);
+  }
+  return z;
+}
+
+std::vector<BuckinghamConfig::Pair> buckinghamPairs(const std::string &table) {
+  std::vector<BuckinghamConfig::Pair> out;
+  std::size_t cursor = 0;
+  while (cursor < table.size()) {
+    const std::size_t comma = table.find(',', cursor);
+    const std::string item = table.substr(cursor, comma == std::string::npos ? std::string::npos
+                                                                             : comma - cursor);
+    cursor = comma == std::string::npos ? table.size() : comma + 1;
+    if (item.empty()) {
+      throw std::invalid_argument("Buckingham: table item is Z1-Z2:A:rho:C");
+    }
+    const std::size_t dash = item.find('-');
+    const std::size_t c1 = item.find(':');
+    const std::size_t c2 = c1 == std::string::npos ? std::string::npos : item.find(':', c1 + 1);
+    const std::size_t c3 = c2 == std::string::npos ? std::string::npos : item.find(':', c2 + 1);
+    if (dash == std::string::npos || c1 == std::string::npos || c2 == std::string::npos ||
+        c3 == std::string::npos || !(dash < c1) || item.find(':', c3 + 1) != std::string::npos) {
+      throw std::invalid_argument("Buckingham: table item is Z1-Z2:A:rho:C");
+    }
+    auto number = [&](std::size_t begin, std::size_t end) {
+      const std::string text = item.substr(begin, end - begin);
+      std::size_t used = 0;
+      double value = 0.0;
+      try {
+        value = std::stod(text, &used);
+      } catch (const std::exception &) {
+        used = 0;
+      }
+      if (used == 0 || used != text.size()) {
+        throw std::invalid_argument("Buckingham: table coefficient is not a number");
+      }
+      return value;
+    };
+    BuckinghamConfig::Pair pair;
+    pair.z1 = buckinghamZ(item.substr(0, dash));
+    pair.z2 = buckinghamZ(item.substr(dash + 1, c1 - dash - 1));
+    pair.A = number(c1 + 1, c2);
+    pair.rho = number(c2 + 1, c3);
+    pair.C = number(c3 + 1, item.size());
+    out.push_back(pair);
+  }
+  if (out.empty()) {
+    throw std::invalid_argument("Buckingham: table is empty");
+  }
+  return out;
+}
+
+int bornSpecies(const std::string &token) {
+  if (token.empty()) {
+    throw std::invalid_argument("Born: table item is Z1-Z2:A:rho:sigma:C:D");
+  }
+  const bool digits = std::all_of(token.begin(), token.end(), [](unsigned char c) {
+    return std::isdigit(c) != 0;
+  });
+  if (digits) {
+    int z = 0;
+    try {
+      z = std::stoi(token);
+    } catch (const std::exception &) {
+      z = 0;
+    }
+    if (z <= 0) {
+      throw std::invalid_argument("Born: atomic number is not positive: " + token);
+    }
+    return z;
+  }
+  const int z = rgpot::elements::atomicNumber(token);
+  if (z <= 0) {
+    throw std::invalid_argument("Born: unknown element " + token);
+  }
+  return z;
+}
+
+double bornNumber(const std::string &token) {
+  std::size_t end = 0;
+  double out = 0.0;
+  try {
+    out = std::stod(token, &end);
+  } catch (const std::exception &) {
+    end = 0;
+  }
+  if (end == 0 || end != token.size()) {
+    throw std::invalid_argument("Born: table item is Z1-Z2:A:rho:sigma:C:D");
+  }
+  return out;
+}
+
+std::vector<rgpot::BornConfig::Pair> bornPairs(const std::string &table) {
+  std::vector<rgpot::BornConfig::Pair> out;
+  if (table.empty()) {
+    return out;
+  }
+  std::size_t begin = 0;
+  while (begin <= table.size()) {
+    const std::size_t comma = table.find(',', begin);
+    const std::string item =
+        table.substr(begin, comma == std::string::npos ? std::string::npos : comma - begin);
+    std::vector<std::string> parts;
+    std::size_t at = 0;
+    while (true) {
+      const std::size_t colon = item.find(':', at);
+      parts.push_back(item.substr(at, colon == std::string::npos ? std::string::npos : colon - at));
+      if (colon == std::string::npos) {
+        break;
+      }
+      at = colon + 1;
+    }
+    if (parts.size() != 6) {
+      throw std::invalid_argument("Born: table item is Z1-Z2:A:rho:sigma:C:D");
+    }
+    const std::size_t dash = parts[0].find('-');
+    if (dash == std::string::npos || dash == 0 || dash + 1 >= parts[0].size() ||
+        parts[0].find('-', dash + 1) != std::string::npos) {
+      throw std::invalid_argument("Born: table item is Z1-Z2:A:rho:sigma:C:D");
+    }
+    rgpot::BornConfig::Pair row;
+    row.z1 = bornSpecies(parts[0].substr(0, dash));
+    row.z2 = bornSpecies(parts[0].substr(dash + 1));
+    row.A = bornNumber(parts[1]);
+    row.rho = bornNumber(parts[2]);
+    row.sigma = bornNumber(parts[3]);
+    row.C = bornNumber(parts[4]);
+    row.D = bornNumber(parts[5]);
+    out.push_back(row);
+    if (comma == std::string::npos) {
+      break;
+    }
+    begin = comma + 1;
+  }
+  return out;
+}
 
 std::string lower(std::string s) {
   std::transform(s.begin(), s.end(), s.begin(),
@@ -242,6 +428,39 @@ Built make(const std::string &key, Reader &r, double fallback) {
     c.switch_width = r.real("switch_width", c.switch_width);
     return ownCut<MorsePot>(c);
   }
+  if (key == "buckingham") {
+    BuckinghamConfig c;
+    c.cutoff = r.real("cutoff", fallback > 0.0 ? fallback : c.cutoff);
+    c.A = r.real("a", c.A);
+    c.rho = r.real("rho", c.rho);
+    c.C = r.real("c", c.C);
+    const int shift = r.integer("shift", 0);
+    if (shift != 0 && shift != 1) {
+      throw std::invalid_argument("Buckingham: shift is 0 or 1");
+    }
+    c.shift = shift == 1;
+    const std::string table = r.text("table", "");
+    if (!table.empty()) {
+      c.pairs = buckinghamPairs(table);
+    }
+    return ownCut<BuckinghamPot>(c);
+  }
+  if (key == "born") {
+    rgpot::BornConfig c;
+    c.cutoff = r.real("cutoff", fallback > 0.0 ? fallback : c.cutoff);
+    c.A = r.real("a", c.A);
+    c.rho = r.real("rho", c.rho);
+    c.sigma = r.real("sigma", c.sigma);
+    c.C = r.real("c", c.C);
+    c.D = r.real("d", c.D);
+    const int shifted = r.integer("shift", c.shift ? 1 : 0);
+    if (shifted != 0 && shifted != 1) {
+      throw std::invalid_argument("Born: shift is 0 or 1");
+    }
+    c.shift = shifted == 1;
+    c.pairs = bornPairs(r.text("table", ""));
+    return ownCut<rgpot::BornPot>(c);
+  }
   if (key == "suttonchen") {
     const std::string preset = lower(r.text("preset", ""));
     SuttonChenConfig c;
@@ -260,8 +479,26 @@ Built make(const std::string &key, Reader &r, double fallback) {
     c.m = r.integer("m", c.m);
     c.cutoff = r.real("cutoff", fallback > 0.0 ? fallback : c.cutoff);
     c.periodic = true;
-    c.stress = true;
+    // The host asks because caps().stress is set. This flag stays off
+    // so a force-only call skips the virial.
+    c.stress = false;
     return ownCut<SuttonChenPot>(c);
+  }
+  if (key == "meam") {
+    MEAMConfig c;
+    c.library = r.text("library", "");
+    if (c.library.empty()) {
+      throw std::invalid_argument("MEAM needs library <path>");
+    }
+    c.parameters = r.text("parameters", "");
+    c.elements = split_elements(r.text("elements", ""));
+    c.periodic = r.integer("periodic", 1) != 0;
+    c.stress = r.integer("stress", 1) != 0;
+    // Name an option this potential does not take before the library opens.
+    r.finish();
+    Built out = own<MEAMPot>(c);
+    out.cutoff = static_cast<const MEAMPot *>(out.pot.get())->model().screening_radius();
+    return out;
   }
 #ifdef RGPOT_HAS_EAM_TABLE
   if (key == "eamtable") {
@@ -273,7 +510,9 @@ Built make(const std::string &key, Reader &r, double fallback) {
     c.format = tableFormat(r.text("format", ""), c.path);
     c.skin = r.real("skin", c.skin);
     c.periodic = true;
-    c.stress = true;
+    // The host asks because caps().stress is set. This flag stays off
+    // so a force-only call skips the virial.
+    c.stress = false;
     return own<EAMTablePot>(c);
   }
 #endif
@@ -321,7 +560,7 @@ Built make(const std::string &key, Reader &r, double fallback) {
 } // namespace
 
 std::string names() {
-  std::string out = "LJ Morse SuttonChen";
+  std::string out = "LJ Morse Buckingham Born SuttonChen MEAM";
 #ifdef RGPOT_POT_SPEC_HAS_CPMD
   out += " CPMD";
 #endif
