@@ -40,6 +40,14 @@ if(RGPOT_RPC_CLIENT_ONLY)
   set(RGPOT_BUILD_EXAMPLES OFF)
 else()
   set(CMAKE_CXX_STANDARD 20)
+  # See CppCore/rgpot/mingw_cxx20_string.hpp. C files are not affected.
+  # The path is its own list entry, so a space in it is not a separator.
+  if(MINGW)
+    add_compile_options(
+      "$<$<COMPILE_LANGUAGE:CXX>:-include>"
+      "$<$<COMPILE_LANGUAGE:CXX>:${CMAKE_CURRENT_SOURCE_DIR}/CppCore/rgpot/mingw_cxx20_string.hpp>"
+    )
+  endif()
   option(RGPOT_WITH_XTENSOR "Build with xtensor support" OFF)
   option(RGPOT_WITH_EIGEN "Build with Eigen3 support" OFF)
   option(RGPOT_PURE_LIB "Build as a pure library (no fmt dependency)" ON)
@@ -182,35 +190,16 @@ endif()
 
 # --- Build Targets ---
 
-# The compiled schema is the vendored copy (the pinned potentials-schema
-# file) with the rgpot-local series applied. capnp_generate_cpp needs the
-# file at configure time, so the series is applied here and a change to it
-# reconfigures. The neighbour tests read it without the RPC stack.
+# The compiled schema is the vendored rgconf potential.capnp and the
+# common.capnp it imports, as they are. The neighbour tests read it without
+# the RPC stack.
 if(RGPOT_WITH_RPC OR RGPOT_BUILD_TESTS)
   find_package(Python3 COMPONENTS Interpreter REQUIRED)
-  set(RGPOT_SCHEMA_SRC_PREFIX "${CMAKE_CURRENT_BINARY_DIR}/schema")
-  set(RGPOT_EFFECTIVE_SCHEMA
-      "${RGPOT_SCHEMA_SRC_PREFIX}/CppCore/rgpot/rpc/Potentials.capnp")
-  set(_rgpot_schema_dir "${CMAKE_CURRENT_SOURCE_DIR}/CppCore/rgpot/rpc")
-  file(STRINGS "${_rgpot_schema_dir}/local/series" _rgpot_series_lines)
-  set(_rgpot_schema_inputs "${_rgpot_schema_dir}/Potentials.capnp"
-                           "${_rgpot_schema_dir}/local/series")
-  foreach(_line IN LISTS _rgpot_series_lines)
-    string(STRIP "${_line}" _line)
-    if(_line AND NOT _line MATCHES "^#")
-      list(APPEND _rgpot_schema_inputs "${_rgpot_schema_dir}/local/${_line}")
-    endif()
-  endforeach()
-  set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS
-                                         ${_rgpot_schema_inputs})
-  execute_process(
-    COMMAND "${Python3_EXECUTABLE}" "${_rgpot_schema_dir}/schema_ledger.py"
-            apply --root "${CMAKE_CURRENT_SOURCE_DIR}"
-            --out "${RGPOT_EFFECTIVE_SCHEMA}"
-    RESULT_VARIABLE _rgpot_schema_result)
-  if(NOT _rgpot_schema_result EQUAL 0)
-    message(FATAL_ERROR "schema_ledger.py apply failed: ${_rgpot_schema_result}")
-  endif()
+  set(RGPOT_SCHEMA_SRC_PREFIX "${CMAKE_CURRENT_SOURCE_DIR}")
+  set(RGPOT_POTENTIALS_SCHEMA
+      "${CMAKE_CURRENT_SOURCE_DIR}/CppCore/rgpot/rpc/Potentials.capnp")
+  set(RGPOT_COMMON_SCHEMA
+      "${CMAKE_CURRENT_SOURCE_DIR}/CppCore/rgpot/rpc/common.capnp")
 endif()
 
 if(RGPOT_WITH_RPC)
@@ -219,7 +208,8 @@ if(RGPOT_WITH_RPC)
 
   set(CAPNPC_SRC_PREFIX "${RGPOT_SCHEMA_SRC_PREFIX}")
   set(CAPNPC_OUTPUT_DIR "${CMAKE_CURRENT_BINARY_DIR}")
-  capnp_generate_cpp(CAPNP_SOURCES CAPNP_HEADERS "${RGPOT_EFFECTIVE_SCHEMA}")
+  capnp_generate_cpp(CAPNP_SOURCES CAPNP_HEADERS "${RGPOT_POTENTIALS_SCHEMA}"
+                     "${RGPOT_COMMON_SCHEMA}")
 
   # On Apple, static intermediate RPC libs avoid install_name / mixed
   # toolchain dylib issues when system clang links conda Cap'n Proto; the
@@ -281,6 +271,8 @@ if(NOT RGPOT_RPC_CLIENT_ONLY)
       CppCore/rgpot/Models/ModelPots.cc
       CppCore/rgpot/Models/ModelCapi.cc
       CppCore/rgpot/ZBL/ZBLPot.cc
+      CppCore/rgpot/Buckingham/BuckinghamPot.cc
+      CppCore/rgpot/Born/BornPot.cc
       CppCore/rgpot/simd/dispatch.cc
       CppCore/rgpot/simd/scalar_kernels.cc
       CppCore/rgpot/CuH2/cuh2Utils.cc
@@ -317,6 +309,7 @@ if(NOT RGPOT_RPC_CLIENT_ONLY)
        CppCore/rgpot/EAM/EAM.cpp
        CppCore/rgpot/EAM/EAMPot.cc
        CppCore/rgpot/MOPACPot/MOPACPot.cc
+       CppCore/rgpot/ORCACPot/ORCACPot.cc
        CppCore/rgpot/XTBPot/XTBDlopen.cc
        CppCore/rgpot/ExternalPot/ExternalPot.cc
        CppCore/rgpot/ExternalPot/detail/LoadedIdentity.cc
@@ -334,9 +327,12 @@ if(NOT RGPOT_RPC_CLIENT_ONLY)
   # NWChemPot / CPMDPot are pure dlopen consumers of the split nwchemc / cpmdc
   # engines (parity with meson). Cap'n Proto params live in the generated schema,
   # so the frontends are only compiled when RGPOT_WITH_RPC enables ptlrpc.
+  # makePotential (PotentialFactory.cc) reads PotentialConfig and builds
+  # engine-library arms through EnginePot, so both come with the RPC stack too.
   if(RGPOT_WITH_RPC)
     list(APPEND RGPOT_SOURCES CppCore/rgpot/NWChemPot/NWChemPot.cc
-         CppCore/rgpot/CPMDPot/CPMDPot.cc)
+         CppCore/rgpot/CPMDPot/CPMDPot.cc CppCore/rgpot/EnginePot/EnginePot.cc
+         CppCore/rgpot/PotentialFactory.cc)
   endif()
   # CP2KPot dlopens the libcp2k shim. It is built only with the shim, so a
   # build without libcp2k compiles no CP2K code.
@@ -385,12 +381,26 @@ if(NOT RGPOT_RPC_CLIENT_ONLY)
          CppCore/rgpot/ORCAPot/ORCAPot.cc)
   endif()
 
+  # QMCPot opens the split qmcpackc engine and speaks Cap'n Proto to it.
+  if(RGPOT_WITH_RPC AND NOT WIN32)
+    list(APPEND RGPOT_SOURCES CppCore/rgpot/QMCPot/QMCPot.cc)
+  endif()
+
   if(RGPOT_BUILD_TESTS)
     enable_testing()
   endif()
   find_package(Threads REQUIRED)
+  # The neighbour search reads its candidate pairs from linkcell, which
+  # librgpot loads at run time (CppCore/rgpot/nlist/Linkcell.hpp). The
+  # build needs the declarations only: linkcell's include/linkcell.h at
+  # the commit third_party/linkcell/PIN names. The minimum-image wraps
+  # load minimage the same way (CppCore/rgpot/nlist/Minimage.hpp), from
+  # the headers at the commit third_party/minimage/PIN names.
   add_library(rgpot_nlist STATIC
       CppCore/rgpot/Slices.cc
+      CppCore/rgpot/nlist/LinkcellClient.cc
+      CppCore/rgpot/nlist/MinimageClient.cc
+      CppCore/rgpot/nlist/MinimageWrap.cc
       CppCore/rgpot/nlist/NeighbourList.cc
       CppCore/rgpot/nlist/Neighbours.cc
       CppCore/rgpot/nlist/MinimumImage.cpp
@@ -398,20 +408,23 @@ if(NOT RGPOT_RPC_CLIENT_ONLY)
       CppCore/rgpot/simd/exp.cc)
   target_include_directories(rgpot_nlist PUBLIC
       $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/CppCore>)
-  target_link_libraries(rgpot_nlist PUBLIC Threads::Threads)
+  target_include_directories(rgpot_nlist PRIVATE
+      "${CMAKE_CURRENT_SOURCE_DIR}/third_party/linkcell"
+      "${CMAKE_CURRENT_SOURCE_DIR}/third_party/minimage")
+  target_link_libraries(rgpot_nlist PUBLIC Threads::Threads ${CMAKE_DL_LIBS})
   find_package(OpenMP)
   if(OpenMP_CXX_FOUND)
     target_link_libraries(rgpot_nlist PUBLIC OpenMP::OpenMP_CXX)
   endif()
   set_target_properties(rgpot_nlist PROPERTIES POSITION_INDEPENDENT_CODE ON)
 
-  file(STRINGS "${CMAKE_CURRENT_SOURCE_DIR}/third_party/vesin/VERSION"
+  file(STRINGS "${CMAKE_CURRENT_SOURCE_DIR}/third_party/vesin/VESIN_VERSION"
        _rgpot_vesin_versions REGEX "^[0-9]+\\.[0-9]+\\.[0-9]+$")
   list(LENGTH _rgpot_vesin_versions _rgpot_vesin_version_count)
   if(NOT _rgpot_vesin_version_count EQUAL 1)
     message(
       FATAL_ERROR
-        "third_party/vesin/VERSION must contain exactly one version")
+        "third_party/vesin/VESIN_VERSION must contain exactly one version")
   endif()
   list(GET _rgpot_vesin_versions 0 RGPOT_VESIN_VERSION)
   file(STRINGS
@@ -436,7 +449,8 @@ if(NOT RGPOT_RPC_CLIENT_ONLY)
   target_link_libraries(rgpot_vesin PRIVATE Threads::Threads)
   # The sources meson compiles without contraction: rgpot_core,
   # rgpot_minimage, rgpot_exact_fma, and the lennard_jones, morse, zbl,
-  # gupta, sutton_chen, tersoff_sic, reduced_pair and eam_cell libraries.
+  # buckingham, born, gupta, sutton_chen, tersoff_sic, reduced_pair and
+  # eam_cell libraries.
   # Tests compare their bits with unfused references, and arm64 contracts
   # a*b+c by default, so a source missing here fails there and nowhere else.
   # tools/check_test_parity.sh checks this list against meson.
@@ -465,6 +479,8 @@ if(NOT RGPOT_RPC_CLIENT_ONLY)
       CppCore/rgpot/Morse/MorsePot.cc
       CppCore/rgpot/Morse/cambridge_morse.c
       CppCore/rgpot/ZBL/ZBLPot.cc
+      CppCore/rgpot/Buckingham/BuckinghamPot.cc
+      CppCore/rgpot/Born/BornPot.cc
       CppCore/rgpot/Gupta/gupta.c
       CppCore/rgpot/SuttonChen/SuttonChenPot.cc
       CppCore/rgpot/SuttonChen/SuttonChenScales.cc
@@ -534,30 +550,51 @@ if(NOT RGPOT_RPC_CLIENT_ONLY)
                                         SOVERSION ${RGPOT_CXX_SOVERSION})
   target_link_libraries(rgpot PRIVATE rgpot_fortran_kernels rgpot_nlist Threads::Threads)
   if(TARGET rgpot_cuh2)
-    # A static umbrella would otherwise pull rgpot_nlist into this plugin
-    # and define a second Neighbours generation counter. Link the built
-    # file: a shared umbrella records a dependency on librgpot, and a
-    # static umbrella leaves the neighbour symbols undefined so they bind
-    # to the process that dlopens the plugin.
+    # Link the built file, not rgpot_nlist. Linking that archive into
+    # the plugin would define a second Neighbours generation counter.
+    # A shared umbrella records a dependency on librgpot. A static
+    # macOS umbrella already contains the neighbour objects. A static
+    # Linux umbrella leaves the symbols undefined so they bind to the
+    # process that dlopens the plugin.
     add_dependencies(rgpot_cuh2 rgpot)
     target_link_libraries(rgpot_cuh2 PRIVATE "$<TARGET_FILE:rgpot>")
   endif()
-  # A static librgpot does not absorb rgpot_nlist, so the ABI check reads
-  # that archive too. On Linux a shared librgpot names every neighbour
-  # export as undefined, so a link that drops unreferenced sections still
-  # keeps that C ABI. The session calls rgpot_nlist_build, which pulls the
-  # object that defines those exports.
+  # A static Linux librgpot does not absorb rgpot_nlist, so the ABI
+  # check reads that archive too. A shared librgpot names every
+  # neighbour export as undefined, so a link that drops unreferenced
+  # sections still keeps that C ABI. The CuH2 plugin links the built
+  # umbrella and not the static neighbour archive. libSystem does not
+  # provide the neighbour Fortran symbols. Linux passes --undefined.
+  # macOS passes -u and the Mach-O name has a leading underscore. A
+  # static archive ignores -u, so a static macOS umbrella copies the
+  # neighbour objects into itself. The plugin still does not link
+  # rgpot_nlist, which would be a second Neighbours generation counter.
   get_target_property(_rgpot_library_type rgpot TYPE)
-  if(CMAKE_SYSTEM_NAME STREQUAL "Linux" AND _rgpot_library_type STREQUAL "SHARED_LIBRARY")
-    foreach(_rgpot_nlist_sym IN ITEMS
-            rgpot_nlist_abi_version rgpot_nlist_build rgpot_nlist_builder_close
-            rgpot_nlist_builder_open rgpot_nlist_builder_update
-            rgpot_nlist_build_systems rgpot_nlist_fortran_build
-            rgpot_nlist_fortran_close rgpot_nlist_fortran_open
-            rgpot_nlist_request_init rgpot_nlist_strerror rgpot_nlist_walk_close
-            rgpot_nlist_walk_open rgpot_nlist_walk_pull)
-      target_link_options(rgpot PRIVATE "LINKER:--undefined=${_rgpot_nlist_sym}")
+  if(_rgpot_library_type STREQUAL "SHARED_LIBRARY"
+     AND (CMAKE_SYSTEM_NAME STREQUAL "Linux" OR APPLE))
+    set(_rgpot_nlist_syms
+        rgpot_nlist_abi_version rgpot_nlist_build rgpot_nlist_builder_close
+        rgpot_nlist_builder_open rgpot_nlist_builder_update
+        rgpot_nlist_build_systems rgpot_nlist_fortran_build
+        rgpot_nlist_fortran_close rgpot_nlist_fortran_open
+        rgpot_nlist_request_init rgpot_nlist_strerror rgpot_nlist_walk_close
+        rgpot_nlist_walk_open rgpot_nlist_walk_pull)
+    foreach(_rgpot_nlist_sym IN LISTS _rgpot_nlist_syms)
+      if(APPLE)
+        target_link_options(rgpot PRIVATE "LINKER:-u,_${_rgpot_nlist_sym}")
+      else()
+        target_link_options(rgpot PRIVATE "LINKER:--undefined=${_rgpot_nlist_sym}")
+      endif()
     endforeach()
+  elseif(APPLE AND _rgpot_library_type STREQUAL "STATIC_LIBRARY")
+    add_custom_command(
+      TARGET rgpot POST_BUILD
+      COMMAND ${CMAKE_COMMAND} -E rm -f "$<TARGET_FILE:rgpot>.nlist"
+      COMMAND libtool -static -o "$<TARGET_FILE:rgpot>.nlist"
+              "$<TARGET_FILE:rgpot>" "$<TARGET_FILE:rgpot_nlist>"
+      COMMAND ${CMAKE_COMMAND} -E rename "$<TARGET_FILE:rgpot>.nlist"
+              "$<TARGET_FILE:rgpot>"
+      VERBATIM)
   endif()
   if(RGPOT_WITH_CBE)
     target_include_directories(rgpot PRIVATE ${POTLIBC_HEADER_DIR})
@@ -632,6 +669,10 @@ if(NOT RGPOT_RPC_CLIENT_ONLY)
 
   if(RGPOT_WITH_ORCA)
     target_compile_definitions(rgpot PUBLIC RGPOT_HAS_ORCA)
+  endif()
+
+  if(RGPOT_WITH_RPC AND NOT WIN32)
+    target_compile_definitions(rgpot PUBLIC RGPOT_HAS_QMC)
   endif()
 
   if(RGPOT_WITH_RPC)
@@ -833,7 +874,8 @@ if(RGPOT_IS_TOP_LEVEL)
     # Install the bridge header in the correct directory structure
     install(FILES CppCore/rgpot/rpc/pot_bridge.h
             DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}/rgpot/rpc)
-    install(FILES ${CAPNP_HEADERS} "${RGPOT_EFFECTIVE_SCHEMA}"
+    install(FILES ${CAPNP_HEADERS} "${RGPOT_POTENTIALS_SCHEMA}"
+                  "${RGPOT_COMMON_SCHEMA}"
             DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}/rgpot/rpc)
   endif()
 
@@ -865,6 +907,7 @@ if(RGPOT_IS_TOP_LEVEL)
       PATTERN "ExternalPot/detail" EXCLUDE
       PATTERN "Morse/detail" EXCLUDE
       PATTERN "SuttonChen/detail" EXCLUDE
+      PATTERN "nlist/detail" EXCLUDE
       PATTERN "*.hpp"
       PATTERN "*.h")
   endif()

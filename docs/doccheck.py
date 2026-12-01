@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Check the documentation against the source tree.
 
-Three checks, each a subcommand:
+Six checks, each a subcommand:
 
 ``blocks``
     Every code block in ``readme_src.org``, ``CONTRIBUTING.md``,
@@ -17,7 +17,7 @@ Three checks, each a subcommand:
     with non-empty Inputs, Units, Outputs and Errors fields, and every
     signature written in an entry matches the source.  The entry of a
     ``*Config`` struct names each of its fields, and a reference page names
-    each field the rgpot-local schema diffs add.
+    each schema member rgpot added (the ledger's local entries).
 
 ``facts``
     Statements that can be read off the source: meson and CMake options and
@@ -28,6 +28,21 @@ Three checks, each a subcommand:
     Every org page under ``docs/orgmode`` is reachable from
     ``docs/orgmode/index.org``, every design note named there exists, and
     the pinned citations and reference values are still on their pages.
+
+``inventory``
+    Every public item has documentation: each potential has a section under
+    ``docs/orgmode/howto/potentials-*.org``, each public C, C++ and Python
+    name a reference entry, each Cap'n Proto field a row, each Rust item a
+    doc comment, each program and ``potctl`` command a heading.  See
+    ``docs/inventory.py``, which also prints the coverage table.
+
+``generated``
+    The generated files are current: the Cap'n Proto reference page
+    (``docs/gen_capnp_reference.py``), ``llms.txt`` and ``llms-full.txt``
+    (``scripts/gen_llms.py``), and the DOI manifest ``docs/dois.json``
+    (``scripts/verify_dois.py``). ``llms-full.txt`` also fails when a
+    backtick sits inside inline math, a line has an unbalanced backtick,
+    or an inline code span from the sources was changed.
 
 The module uses the standard library only, so meson can run it without
 pytest.  ``tests/docs`` wraps the same functions for pytest.
@@ -408,11 +423,12 @@ def pixi_manifest(root: Path = ROOT) -> tuple[set[str], set[str]]:
 C_HEADERS = (
     "rgpot-core/include/rgpot.h",
     "CppCore/rgpot/nlist/rgpot_nlist.h",
-    "CppCore/rgpot/nlist/fastnlist.h",
+    "CppCore/rgpot/nlist/rgpot_minimage.h",
     "CppCore/rgpot/Gupta/gupta.h",
     "CppCore/rgpot/Morse/cambridge_morse.h",
     "CppCore/rgpot/ReducedPair/ReducedPair.hpp",
     "CppCore/rgpot/SuttonChen/SuttonChenPot.hpp",
+    "CppCore/rgpot/MEAM/rgpot_meam.h",
     "CppCore/rgpot/SuttonChen/SuttonChenScales.hpp",
     "include/rgpot/plugin.h",
     "include/rgpot/potlibc_engine.h",
@@ -424,10 +440,21 @@ C_HEADERS = (
     "CppCore/rgpot/MetatomicPot/metatomic_c_abi.h",
     "CppCore/rgpot/XTBPot/xtb_c_abi.h",
     "engines/gromacs/libcp2k.h",
+    "CppCore/rgpot/NWChemPot/nwchem_c_abi.h",
+    "CppCore/rgpot/CPMDPot/cpmd_c_abi.h",
+    "CppCore/rgpot/MOPACPot/mopac_c_abi.h",
+    "CppCore/rgpot/CP2KPot/cp2kc_abi.h",
 )
 # Function prefix of a header when it is not rgpot_: librgpot_gromacs serves
-# the CP2K library's API under CP2K's names.
-C_PREFIXES = {"engines/gromacs/libcp2k.h": "cp2k_"}
+# the CP2K library's API under CP2K's names, and each quantum engine library
+# exports its own prefix.
+C_PREFIXES = {
+    "engines/gromacs/libcp2k.h": "cp2k_",
+    "CppCore/rgpot/NWChemPot/nwchem_c_abi.h": "nwchemc_",
+    "CppCore/rgpot/CPMDPot/cpmd_c_abi.h": "cpmdc_",
+    "CppCore/rgpot/MOPACPot/mopac_c_abi.h": "mopacc_",
+    "CppCore/rgpot/CP2KPot/cp2kc_abi.h": "cp2kc_",
+}
 # DLPack and eindir declare these; rgpot only forwards them.
 C_FOREIGN = {"DLManagedTensorVersioned", "DLDevice", "eindir_abi_stamp_t", "eindir_objective_t"}
 
@@ -683,6 +710,8 @@ def cpp_public_names(root: Path = ROOT) -> dict[str, CppName]:
     out.update(cpp_potential_classes(root))
     out.update(cpp_support_names(root))
     out.update(cpp_member_classes(root))
+    for key, value in cpp_installed_types(root).items():
+        out.setdefault(key, value)
     return out
 
 
@@ -696,6 +725,7 @@ CPP_TYPE_HEADERS = (
 )
 CPP_FUNCTION_HEADERS = (
     "CppCore/rgpot/ExternalPot/ExternalPot.hpp",
+    "CppCore/rgpot/PotentialFactory.hpp",
     "CppCore/rgpot/CalculatorGroup.hpp",
     "CppCore/rgpot/UmaPot/UmaConfig.hpp",
 )
@@ -721,6 +751,83 @@ def _blank_bodies(text: str) -> str:
         for i in range(start, end + 1):
             out[i] = " "
     return "".join(out)
+
+
+# Headers whose types are not public: vendored sources, SIMD kernels,
+# metaprogramming traits and the UMA package unpacking helpers, which the
+# installed tree carries only because the libraries are header-only.
+# Programs the build produces; their reference entries describe a command line.
+PROGRAMS = ("potserv", "potserv_mpi", "rgpot-eval", "rgpot-lj", "rgpot-ipi-driver")
+
+CPP_INTERNAL_HEADERS = (
+    "CppCore/rgpot/EMT/Asap/",
+    "CppCore/rgpot/LongRange/pocketfft.hpp",
+    "CppCore/rgpot/MetatomicPot/vesin_compat.hpp",
+    "CppCore/rgpot/nlist/HalfShellDetail.hpp",
+    "CppCore/rgpot/UmaPot/aoti_unpack.hpp",
+    "CppCore/rgpot/UmaPot/aoti_execstack.hpp",
+)
+
+
+def _type_spans(text: str) -> list[tuple[int, int]]:
+    """Body spans of every class, struct, union and function in a header."""
+    spans = []
+    for m in re.finditer(
+        r"\b(class|struct|union)\s+(?:[A-Z][A-Z0-9_]+\s+)*\w+\s*(?:final\s*)?(?::[^{;]*)?\{", text
+    ):
+        spans.append((m.end() - 1, _match_brace(text, m.end() - 1)))
+    return spans
+
+
+def cpp_installed_types(root: Path = ROOT) -> dict[str, CppName]:
+    """Namespace-scope classes, structs and enums of the installed headers.
+
+    ``meson.build`` installs every header under ``CppCore/rgpot``; each type
+    declared at namespace scope there is part of the C++ surface.  Nested
+    types are described with the type that holds them.
+    """
+    out: dict[str, CppName] = {}
+    for path in sorted((root / "CppCore/rgpot").rglob("*.hpp")):
+        header = path.relative_to(root).as_posix()
+        if header.startswith(CPP_SKIP_DIRS + CPP_INTERNAL_HEADERS) or "/simd/" in header:
+            continue
+        if "/detail/" in header:
+            continue
+        text = strip_c_comments(_expand_class_macros(path.read_text(encoding="utf-8", errors="replace")))
+        spans = _namespaces_at(text)
+        bodies = _type_spans(text)
+        anonymous = [
+            (a.start(), _match_brace(text, a.end() - 1))
+            for a in re.finditer(r"\bnamespace\s*\{", text)
+        ]
+        for m in re.finditer(
+            r"\b(class|struct|enum\s+class|enum\s+struct|enum)\s+(\w+)\s*(?:final\s*)?(?::[^{;]*)?\{", text
+        ):
+            if any(s < m.start() < e for s, e in bodies):
+                continue
+            if any(s < m.start() < e for s, e in anonymous):
+                continue
+            qual = _qualifier(spans, m.start())
+            parts = set(qual.split("::"))
+            if not qual.startswith("rgpot") or parts & CPP_PRIVATE_NS or "anonymous" in parts:
+                continue
+            if re.search(r"template\s*<[^>]*>\s*$", text[max(0, m.start() - 200) : m.start()]):
+                continue
+            full = f"{qual}::{m.group(2)}"
+            ctors: list[str] = []
+            if m.group(1).startswith(("class", "struct")):
+                end = _match_brace(text, m.end() - 1)
+                for name, head, access in _class_members(
+                    m.group(2), text[m.end() : end], m.group(1).startswith("struct")
+                ):
+                    if (
+                        access == "public"
+                        and name == m.group(2)
+                        and not re.search(rf"\(\s*(const\s+)?{m.group(2)}\s*&", head)
+                    ):
+                        ctors.append(head)
+            out.setdefault(full, CppName(full, "class", ctors, header))
+    return out
 
 
 def cpp_support_names(root: Path = ROOT) -> dict[str, CppName]:
@@ -818,6 +925,23 @@ def _struct_fields(body: str) -> list[str]:
             continue
         cur.append(ch)
     return fields
+
+
+def c_struct_fields(root: Path = ROOT) -> dict[str, set[str]]:
+    """Struct tag -> data members of each struct the public C headers define."""
+    out: dict[str, set[str]] = {}
+    for header in C_HEADERS:
+        text = strip_c_comments((root / header).read_text(encoding="utf-8"))
+        for m in re.finditer(r"\bstruct\s+(\w+)\s*\{", text):
+            end = _match_brace(text, m.end() - 1)
+            body = text[m.end() : end]
+            fields = out.setdefault(m.group(1), set())
+            fields.update(_struct_fields(body))
+            fields.update(re.findall(r"\(\s*\*\s*(\w+)\s*\)\s*\(", body))
+    return out
+
+
+_C_FIELD_REF = re.compile(r"\b(rgpot_\w+_t)\.(\w+)")
 
 
 def cpp_config_fields(root: Path = ROOT) -> dict[str, tuple[str, list[str]]]:
@@ -1050,6 +1174,69 @@ def py_public_names(root: Path = ROOT) -> dict[str, PyName]:
             out[full] = PyName(full, "function", overloads[0] if overloads else None, overloads)
         else:
             out[full] = PyName(full, "variable", None)
+    out.update(py_ase_names(root))
+    return out
+
+
+PY_ASE_DIR = "python/rgpot/ase"
+
+
+def py_ase_names(root: Path = ROOT) -> dict[str, PyName]:
+    """The names ``rgpot.ase.__all__`` exports, from the module sources."""
+    package = root / PY_ASE_DIR
+    init = package / "__init__.py"
+    if not init.is_file():
+        return {}
+    exported: list[str] = []
+    for node in ast.parse(init.read_text(encoding="utf-8")).body:
+        if isinstance(node, ast.Assign) and any(
+            isinstance(t, ast.Name) and t.id == "__all__" for t in node.targets
+        ):
+            exported = list(ast.literal_eval(node.value))
+    defs: dict[str, ast.AST] = {}
+    for module in sorted(package.glob("*.py")):
+        if module.name == "__init__.py":
+            continue
+        for node in ast.parse(module.read_text(encoding="utf-8")).body:
+            if isinstance(node, (ast.ClassDef, ast.FunctionDef)):
+                defs.setdefault(node.name, node)
+    out: dict[str, PyName] = {}
+    for name in exported:
+        node = defs.get(name)
+        full = f"rgpot.ase.{name}"
+        if isinstance(node, ast.FunctionDef):
+            out[full] = PyName(full, "function", _params(node, False))
+        elif isinstance(node, ast.ClassDef):
+            init_fn = next(
+                (i for i in node.body if isinstance(i, ast.FunctionDef) and i.name == "__init__"),
+                None,
+            )
+            if init_fn is None:
+                base = next(
+                    (defs.get(ast.unparse(b)) for b in node.bases if ast.unparse(b) in defs),
+                    None,
+                )
+                init_fn = next(
+                    (
+                        i
+                        for i in getattr(base, "body", [])
+                        if isinstance(i, ast.FunctionDef) and i.name == "__init__"
+                    ),
+                    None,
+                )
+            out[full] = PyName(full, "class", _params(init_fn, True) if init_fn else None)
+            for item in node.body:
+                if not isinstance(item, ast.FunctionDef) or item.name.startswith("_"):
+                    continue
+                decos = {ast.unparse(d) for d in item.decorator_list}
+                kind = "property" if "property" in decos else "method"
+                out[f"{full}.{item.name}"] = PyName(
+                    f"{full}.{item.name}",
+                    kind,
+                    _params(item, "staticmethod" not in decos) if kind == "method" else None,
+                )
+        else:
+            out[full] = PyName(full, "variable", None)
     return out
 
 
@@ -1228,6 +1415,9 @@ def reference_errors(root: Path = ROOT, pages: list[Path] | None = None) -> list
         if entry.name.startswith("."):
             continue
         name = entry.name
+        if name in PROGRAMS:
+            covered.add(name)
+            continue
         if name not in c_names and name not in cpp_names and name not in py_names:
             errors.append(f"{entry.where()}: {name} is not a public name in the source")
             continue
@@ -1258,49 +1448,34 @@ def config_field_errors(root: Path, entries: list[Entry]) -> list[str]:
     return errors
 
 
-LOCAL_SCHEMA_SERIES = "CppCore/rgpot/rpc/local/series"
-_CAPNP_SCOPE = re.compile(r"^[ +]\s*(?:struct|interface)\s+(\w+)")
-_CAPNP_MEMBER = re.compile(r"^\+\s*(\w+)\s+@\d+\s*[:(]")
+SCHEMA_LEDGER = "CppCore/rgpot/rpc/Potentials.ordinals"
+_LEDGER_MEMBER = re.compile(r"^(\w+) @\d+ (?:field|arm|method) (\w+) \S+ local$")
 
 
-def local_schema_fields(root: Path = ROOT) -> list[tuple[str, str]]:
-    """(Struct.member, diff) for each field or method an rgpot-local diff adds."""
-    series = root / LOCAL_SCHEMA_SERIES
-    if not series.is_file():
+def local_schema_fields(root: Path = ROOT) -> list[str]:
+    """Struct.member for each field, arm or method rgpot added to the schema.
+
+    The ordinal ledger records them with origin local; rgconf's
+    potential.capnp has since adopted them at the same ordinals.
+    """
+    ledger = root / SCHEMA_LEDGER
+    if not ledger.is_file():
         return []
-    out = []
-    for name in series.read_text(encoding="utf-8").splitlines():
-        name = name.strip()
-        if not name or name.startswith("#"):
-            continue
-        scope = None
-        for line in (series.parent / name).read_text(encoding="utf-8").splitlines():
-            if line.startswith(("+++", "---")):
-                continue
-            hunk = re.match(r"^@@[^@]*@@\s*(?:struct|interface)\s+(\w+)", line)
-            if line.startswith("@@"):
-                scope = hunk.group(1) if hunk else None
-                continue
-            sm = _CAPNP_SCOPE.match(line)
-            if sm:
-                scope = sm.group(1)
-                continue
-            if re.match(r"^[ +]\}", line):
-                scope = None
-                continue
-            mm = _CAPNP_MEMBER.match(line)
-            if mm and scope:
-                out.append((f"{scope}.{mm.group(1)}", name))
+    out: list[str] = []
+    for line in ledger.read_text(encoding="utf-8").splitlines():
+        m = _LEDGER_MEMBER.match(line.strip())
+        if m and f"{m.group(1)}.{m.group(2)}" not in out:
+            out.append(f"{m.group(1)}.{m.group(2)}")
     return out
 
 
 def local_schema_errors(root: Path = ROOT, pages: list[Path] | None = None) -> list[str]:
-    """A reference page names each field the rgpot-local schema diffs add."""
+    """A reference page names each schema member rgpot added."""
     pages = pages if pages is not None else sorted((root / REFERENCE_DIR).rglob("*.org"))
     text = "\n".join(p.read_text(encoding="utf-8") for p in pages)
     return [
-        f"{LOCAL_SCHEMA_SERIES}: {diff} adds {member}, which no reference page names"
-        for member, diff in local_schema_fields(root)
+        f"{SCHEMA_LEDGER}: rgpot added {member}, which no reference page names"
+        for member in local_schema_fields(root)
         if not re.search(rf"(?<![\w.]){re.escape(member)}(?!\w)", text)
     ]
 
@@ -1509,6 +1684,7 @@ def facts_errors(root: Path = ROOT, pages: list[Path] | None = None) -> list[str
     cmake_vars = cmake_variables(root)
     envs, tasks = pixi_manifest(root)
     source_text = _source_identifiers(root, tracked)
+    c_fields = c_struct_fields(root)
     errors = []
     for page in pages:
         text = _strip_urls(_doc_text(page))
@@ -1527,6 +1703,10 @@ def facts_errors(root: Path = ROOT, pages: list[Path] | None = None) -> list[str
             for m in _RGPOT_TOKEN.finditer(line):
                 if m.group(0) not in source_text:
                     errors.append(f"{loc}: {m.group(0)} does not occur in the source")
+            for m in _C_FIELD_REF.finditer(line):
+                struct, field = m.groups()
+                if struct in c_fields and field not in c_fields[struct]:
+                    errors.append(f"{loc}: {struct} has no field {field}")
             for m in _MESON_D.finditer(line):
                 name, value = m.group(1), (m.group(2) or "").rstrip(".") or None
                 if name.startswith("RGPOT") or name.isupper() or name in MESON_BUILTIN:
@@ -2112,14 +2292,19 @@ def _flag_features(flags: list[str]) -> dict[str, bool]:
 
 
 def _option_features(build_dir: Path) -> dict[str, bool]:
-    """``has_rpc`` when the build has RPC on, as ``rpc_enabled`` in meson.build.
+    """Feature requirements represented by Meson options rather than defines.
 
-    Only a ``with_rust_core`` build also defines ``RGPOT_HAS_RPC``.
+    Only a ``with_rust_core`` build also defines ``RGPOT_HAS_RPC``, and the
+    long-range library has no corresponding ``RGPOT_HAS_LONG_RANGE`` define.
     """
     options = _build_options(build_dir)
     if not options:
         return {}
-    return {"has_rpc": options.get("with_rpc") is True or options.get("with_rpc_client_only") is True}
+    return {
+        "has_rpc": options.get("with_rpc") is True
+        or options.get("with_rpc_client_only") is True,
+        "has_long_range": options.get("with_long_range") is True,
+    }
 
 
 def _build_options(build_dir: Path) -> dict:
@@ -2199,6 +2384,17 @@ def _tool_env(*tools: str) -> dict[str, str] | None:
     return env
 
 
+def _runtime_env(info: BuildInfo) -> dict[str, str]:
+    env = dict(os.environ)
+    key = "DYLD_LIBRARY_PATH" if sys.platform == "darwin" else "LD_LIBRARY_PATH"
+    current = [p for p in env.get(key, "").split(os.pathsep) if p]
+    for lib_dir in info.lib_dirs:
+        if lib_dir not in current:
+            current.insert(0, lib_dir)
+    env[key] = os.pathsep.join(current)
+    return env
+
+
 def _compile_c(block: Block, info: BuildInfo, root: Path) -> tuple[str, str]:
     cpp = block.lang == "cpp"
     env_key = "CXX" if cpp else "CC"
@@ -2240,7 +2436,7 @@ def _compile_c(block: Block, info: BuildInfo, root: Path) -> tuple[str, str]:
         status, detail = _run([*linker, str(obj), "-o", str(exe), *args, *rpath], "", _tool_env(compiler, resolved_linker), info.build_dir)
         if status != "ok":
             return status, detail
-        return _run([str(exe)], "", None, root)
+        return _run([str(exe)], "", _runtime_env(info), root)
 
 
 def _meson_link(info: BuildInfo, names: list[str], lang: str) -> tuple[list[str], list[str]] | None:
@@ -2315,7 +2511,7 @@ COVERAGE_MARKERS = (
     ("docs/orgmode/reference/cpp_potentials.org", "-0.710164462003"),
     ("docs/orgmode/reference/cpp_potentials.org", "10.1103/PhysRevB.29.6443"),
     ("docs/orgmode/reference/cpp_potentials.org", "3.63262"),
-    ("docs/orgmode/reference/cpp_potentials.org", "10.1103/PhysRevB.35.7423"),
+    ("docs/orgmode/reference/cpp_potentials.org", "10.1016/0039-6028(96)00816-3"),
     ("docs/orgmode/reference/cpp_potentials.org", "5.129167"),
     ("docs/orgmode/reference/cpp_potentials.org", "10.1063/1.445869"),
     ("docs/orgmode/reference/cpp_potentials.org", "10.1021/j100308a038"),
@@ -2448,11 +2644,42 @@ def coverage_errors(root: Path = ROOT) -> list[str]:
     return errors
 
 
+def _load_module(name: str, relpath: str, root: Path):
+    import importlib.util
+
+    path = root / relpath
+    spec = importlib.util.spec_from_file_location(name, path)
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[name] = module
+    spec.loader.exec_module(module)
+    return module
+
+
+def inventory_errors(root: Path = ROOT) -> list[str]:
+    """One message per public item with no documentation."""
+    return _load_module("rgpot_inventory", "docs/inventory.py", root).errors(root)
+
+
+def generated_errors(root: Path = ROOT) -> list[str]:
+    """Generated files that no longer match their sources."""
+    errors = []
+    capnp = _load_module("rgpot_gen_capnp", "docs/gen_capnp_reference.py", root)
+    page = root / capnp.PAGE
+    if not page.is_file() or page.read_text(encoding="utf-8") != capnp.render(root):
+        errors.append(f"{capnp.PAGE} is stale; run python docs/gen_capnp_reference.py")
+    errors.extend(_load_module("rgpot_gen_llms", "scripts/gen_llms.py", root).stale(root))
+    errors.extend(_load_module("rgpot_verify_dois", "scripts/verify_dois.py", root).check(root))
+    return errors
+
+
 def main(argv: list[str] | None = None) -> int:
     import argparse
 
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    parser.add_argument("check", choices=("blocks", "reference", "facts", "coverage", "all"))
+    parser.add_argument(
+        "check",
+        choices=("blocks", "reference", "facts", "coverage", "inventory", "generated", "all"),
+    )
     parser.add_argument("--build-dir", type=Path, default=None)
     parser.add_argument("--root", type=lambda p: Path(p).resolve(), default=ROOT)
     parser.add_argument(
@@ -2481,6 +2708,10 @@ def main(argv: list[str] | None = None) -> int:
         errors.extend(facts_errors(args.root))
     if args.check in ("coverage", "all"):
         errors.extend(coverage_errors(args.root))
+    if args.check in ("inventory", "all"):
+        errors.extend(inventory_errors(args.root))
+    if args.check in ("generated", "all"):
+        errors.extend(generated_errors(args.root))
     if pages:
         errors = [e for e in errors if wanted(e)]
     for error in errors:

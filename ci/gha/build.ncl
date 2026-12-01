@@ -8,6 +8,7 @@ let meson_build_test =
   %{S.darwin_env_prelude}
   meson setup bbdir \
     ${POTCTL_MESON_EXTRA:-} \
+    ${POTCTL_MESON_ARGS:-} \
     -Dwith_tests=True \
     -Dwith_examples=False \
     -Dwith_xtensor=False \
@@ -124,7 +125,6 @@ in
 let mingw_wine_build_test =
   S.run_bash m%"
   ci/gha/mingw_wine_build.sh build-mingw \
-    -Dwith_fast_nlist=enabled \
     %{mingw_options}
 "%
   & { name = "Build and test (tests under wine)" }
@@ -167,7 +167,6 @@ let nodownload_build_test =
     -Dwith_eigen=false \
     -Dwith_rpc=false \
     -Dwith_cache=false \
-    -Dwith_fast_nlist=disabled \
     -Dpure_lib=true
   meson compile -C bb
   meson test -C bb --print-errorlogs
@@ -175,7 +174,7 @@ let nodownload_build_test =
   & { name = "Configure + build + test with --wrap-mode=nodownload" }
 in
 
-let fast_nlist_off_build_test =
+let rust_core_msrv_build_test =
   S.run_pixi m%"
   msrv=$(sed -n 's/^rust-version = "\(.*\)"$/\1/p' Cargo.toml)
   export PATH="${CARGO_HOME:-$HOME/.cargo}/bin:${PATH}"
@@ -194,12 +193,11 @@ let fast_nlist_off_build_test =
     -Dwith_rpc=false \
     -Dwith_cache=false \
     -Dwith_long_range=true \
-    -Dwith_fast_nlist=disabled \
     -Dpure_lib=true
   meson compile -C bbdir
   meson test -C bbdir --print-errorlogs
 "%
-  & { name = "Build and test without the fast pair list" }
+  & { name = "Build and test rgpot-core at the workspace rust-version" }
 in
 
 let thread_limit_build =
@@ -245,7 +243,11 @@ in
       name = "${{ matrix.sys }} / ${{ matrix.os }} [RPC:${{ matrix.rpc }} CACHE:${{ matrix.cache }}]",
       "runs-on" = "${{ matrix.os }}",
       "timeout-minutes" = 30,
-      env = S.ccache_env,
+      # macOS without the cache builds rgpot-core too, so rgpot_so_exports
+      # checks the Mach-O export set.
+      env = S.ccache_env & {
+        POTCTL_MESON_ARGS = "${{ matrix.os == 'macos-latest' && matrix.cache == 'false' && '-Dwith_rust_core=true' || '' }}",
+      },
       strategy = {
         "fail-fast" = false,
         matrix = {
@@ -256,7 +258,7 @@ in
         },
       },
       steps =
-        [S.checkout_full, S.ensure_potctl, S.setup_pixi "devbld rpctest" "devbld", S.ccache_step_matrix_sys]
+        [S.checkout_full, S.linkcell_runtime, S.ensure_potctl, S.setup_pixi "devbld rpctest" "devbld", S.ccache_step_matrix_sys]
         @ [meson_build_test, cmake_build_test, rpc_integration],
     },
     # Single explicit Windows leg, deliberately NOT folded into the
@@ -269,6 +271,7 @@ in
       "timeout-minutes" = 25,
       steps = [
         S.checkout_minimal,
+        S.linkcell_runtime,
         # No activate-environment: vs2022_win-64/vswhere rewrite PATH and
         # setup-pixi refuses non-append activation. Use `pixi run -e devbld`.
         # environments is space-separated (comma forms one invalid name).
@@ -283,7 +286,7 @@ in
     build_mingw_wine = {
       name = "meson / ubuntu-24.04 mingw-w64 cross [tests under wine]",
       "runs-on" = P.ubuntu_mingw,
-      steps = [S.checkout_minimal, mingw_wine_install, mingw_wine_build_test],
+      steps = [S.checkout_minimal, mingw_wine_install, S.linkcell_runtime_for "x86_64-pc-windows-gnu", mingw_wine_build_test],
     },
     build_msys2_mingw64 = {
       name = "meson / windows-latest MSYS2 MINGW64",
@@ -296,13 +299,20 @@ in
           run = "git config --global core.autocrlf false",
         },
         S.checkout_minimal,
+        S.linkcell_runtime,
         {
           uses = P.setup_msys2,
           with = {
             msystem = "MINGW64",
             update = true,
             install = "git",
-            pacboy = "gcc:p gcc-fortran:p meson:p ninja:p cmake:p pkgconf:p catch:p eigen3:p rust:p python:p",
+            # gcc lists libgomp as optional. -fopenmp still asks ld for
+            # -lgomp. The openmp package is LLVM's runtime and does not
+            # provide that library.
+            # gcc also lists libquadmath as optional. gcc-libs depends on
+            # that runtime, and gcc-fortran is already requested here.
+            # The static archive itself ships in the gcc package.
+            pacboy = "gcc:p gcc-fortran:p gcc-libs:p libgomp:p meson:p ninja:p cmake:p pkgconf:p catch:p eigen3:p rust:p python:p",
           },
         },
         msys2_build_test,
@@ -315,44 +325,43 @@ in
     # Scope: the Fortran pot kernels are in-tree (CppCore/rgpot/fortran, vesin
     # vendored under third_party), so this job builds them from the archived
     # tree with no wrap involved. The wraps stay unexercised by construction:
-    # eigen (with_eigen), xxhash (with_cache), potentials-schema (with_rpc),
-    # fmt (pure_lib).
+    # eigen (with_eigen), xxhash (with_cache), fmt (pure_lib).
     nodownload_rehearsal = {
       name = "offline tarball build (nodownload / ubuntu)",
       "runs-on" = P.ubuntu,
       "timeout-minutes" = 25,
       steps = [
         S.checkout_minimal,
+        S.linkcell_runtime,
         S.setup_pixi_default "default",
         nodownload_export,
         nodownload_build_test,
       ],
     },
-    # Cargo is present on this runner. The option still has to build and
-    # test the C++ pair scan, which is what wheels and conda get.
-    # with_rust_core is on, so the plain rgpot-core archive is built and
-    # linked, and the rust core tests run. The build uses rustup's
-    # toolchain for the workspace rust-version, not pixi's newer rust.
-    build_fast_nlist_off = {
-      name = "meson / ubuntu [fast nlist off]",
+    # with_rust_core is on, so the rgpot-core archive is built and linked,
+    # and the rust core tests run. The build uses rustup's toolchain for the
+    # workspace rust-version, not pixi's newer rust.
+    build_rust_core_msrv = {
+      name = "meson / ubuntu [rust core at MSRV]",
       "runs-on" = P.ubuntu,
       "timeout-minutes" = 25,
       steps = [
         S.checkout_minimal,
+        S.linkcell_runtime,
         S.setup_pixi "devbld" "devbld",
-        fast_nlist_off_build_test,
+        rust_core_msrv_build_test,
       ],
     },
     # Under OMP_THREAD_LIMIT every region gets fewer threads than it asks
     # for. One build, then the suite at a limit of one and of two.
-    # with_rust_core is on next to the fast pair list, so rgpot-bundle, the
-    # one archive that carries both, is what links.
+    # with_rust_core is on, so the rgpot-core archive links too.
     thread_limit = {
       name = "meson / ubuntu [OMP_THREAD_LIMIT 1, 2]",
       "runs-on" = P.ubuntu,
       "timeout-minutes" = 30,
       steps = [
         S.checkout_minimal,
+        S.linkcell_runtime,
         S.setup_pixi "devbld" "devbld",
         thread_limit_build,
         thread_limit_test "1",
@@ -416,6 +425,7 @@ in
       },
       steps = [
         S.checkout_full,
+        S.linkcell_runtime,
         S.ensure_potctl,
         S.setup_pixi "devbld rpctest" "devbld",
         S.ccache_step_matrix_sys,

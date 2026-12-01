@@ -124,6 +124,18 @@ if has_cbe
 endif
 
 rpc_enabled = get_option('with_rpc') or get_option('with_rpc_client_only')
+
+# QMCPot hands QmcpackParams to the split qmcpackc engine as Cap'n Proto
+# messages, so it comes with the RPC stack of the full library. The engine
+# is a POSIX library and is opened at run time.
+has_qmc = (
+    host_system != 'windows'
+    and get_option('with_rpc')
+    and not get_option('with_rpc_client_only')
+)
+if has_qmc
+    _args += ['-DRGPOT_HAS_QMC=TRUE']
+endif
 mdi_enabled = get_option('with_mdi')
 
 if mdi_enabled and not get_option('with_rust_core')
@@ -269,6 +281,22 @@ if _probe_libcpp
     endif
 endif
 
+# libstdc++ withholds extern template class basic_string from C++20
+# because that instantiation has no starts_with or ends_with. The
+# header declares the class extern template, parses <string> without
+# inlining, and emits those two members. MSVC has no import library
+# of this shape. The same include is applied to vendored vesin,
+# asv_fastpath and the lepton library. Without it, asv_fastpath.cc
+# and lepton Parser.cpp define ~basic_string and _M_create.
+_mingw_string_args = []
+if host_system == 'windows' and cppc.get_id() == 'gcc'
+    _mingw_string_args = [
+        '-include',
+        meson.current_source_dir() / 'CppCore/rgpot/mingw_cxx20_string.hpp',
+    ]
+    _args += _mingw_string_args
+endif
+
 # Match the active C++ standard library (libc++ or libstdc++) on Unix hosts.
 _cxx_rt_flag = ''
 if host_system != 'windows'
@@ -333,14 +361,14 @@ endif
 # local patches maintained as vesin upstream candidates.
 fs = import('fs')
 vesin_version_lines = []
-foreach line : fs.read('third_party/vesin/VERSION').strip().split('\n')
+foreach line : fs.read('third_party/vesin/VESIN_VERSION').strip().split('\n')
     line = line.strip()
     if line != '' and not line.startswith('#')
         vesin_version_lines += line
     endif
 endforeach
 if vesin_version_lines.length() != 1
-    error('third_party/vesin/VERSION must contain exactly one version')
+    error('third_party/vesin/VESIN_VERSION must contain exactly one version')
 endif
 vesin_version = vesin_version_lines[0]
 vesin_version_marker = '// vesin version: ' + vesin_version
@@ -363,7 +391,9 @@ if not vesin_dep.found()
         dependencies: [vesin_threads_dep],
         # Consumers link statically; hidden symbols stay out of the
         # enclosing shared objects' dynamic tables.
-        cpp_args: cppc.get_supported_arguments(['-fvisibility=hidden']),
+        cpp_args: cppc.get_supported_arguments(
+            ['-fvisibility=hidden'],
+        ) + _mingw_string_args,
         pic: true,
     )
     vesin_hdr_dep = declare_dependency(
@@ -473,8 +503,49 @@ if has_fortran
                 if _rt_path != _cand and _fs_rt.is_absolute(_rt_path) and _fs_rt.exists(
                     _rt_path,
                 )
-                    fortran_rt_deps += declare_dependency(link_args: [_rt_path])
-                    message('fortran runtime (compiler file): ' + _rt_path)
+                    _rt_link = [_rt_path]
+                    # MinGW has no libgfortran.so, so the search above
+                    # selects the static archive. libgfortran.a(write.o)
+                    # calls quadmath_snprintf, and ld resolves that only
+                    # when libquadmath follows libgfortran. The shared
+                    # runtime used on Linux and macOS is unchanged.
+                    _want_quad = host_system == 'windows' and _cand == 'libgfortran.a'
+                    if _want_quad
+                        _pq = run_command(
+                            _fc.cmd_array() + ['-print-file-name=libquadmath.a'],
+                            check: false,
+                        )
+                        if _pq.returncode() == 0
+                            _qp = _pq.stdout().strip()
+                            if (
+                                _qp != 'libquadmath.a'
+                                and _fs_rt.is_absolute(_qp)
+                                and _fs_rt.exists(_qp)
+                            )
+                                _rt_link += [_qp]
+                                _want_quad = false
+                            endif
+                        endif
+                    endif
+                    fortran_rt_deps += declare_dependency(link_args: _rt_link)
+                    foreach _shown : _rt_link
+                        message('fortran runtime (compiler file): ' + _shown)
+                    endforeach
+                    if _want_quad
+                        _quad = cc.find_library(
+                            'quadmath',
+                            static: true,
+                            required: false,
+                        )
+                        if _quad.found()
+                            fortran_rt_deps += _quad
+                            message('fortran runtime: quadmath')
+                        else
+                            warning(
+                                'static libgfortran on MinGW needs libquadmath after it',
+                            )
+                        endif
+                    endif
                     break
                 endif
             endif
@@ -914,8 +985,8 @@ endif
 #
 # Build the Rust crate via Cargo and link the resulting static library.
 # The crate also generates include/rgpot.h via cbindgen. The cargo options
-# are set here; the pair list block below builds the archive when both are
-# on, and the continuation after it builds it otherwise.
+# are set here, and the continuation after the Rust target builds the
+# archive.
 
 if get_option('with_rust_core')
     _args += ['-DRGPOT_HAS_RUST_CORE']
@@ -945,12 +1016,7 @@ if get_option('with_rust_core')
     _rgpot_core_dir = meson.current_source_dir() / 'rgpot-core'
 endif
 
-# --------------------- linkcell / minimage pair list
-# Optional. Auto builds it when cargo and rustc 1.89 (or rustup's 1.89.0)
-# are available. Otherwise the classical pots stay on the C++ pair scan.
-# MSVC cargo writes rgpot_fastnlist.lib; Unix and MinGW write
-# librgpot_fastnlist.a. Link arguments are the system libraries rustc
-# printed for this toolchain, not a fixed -pthread -ldl -lm list.
+# --------------------- Rust target
 # Rust target for a GNU-toolchain Windows build: the cross file's
 # rust_target property, else the MinGW triple. Empty keeps rustc's
 # default. The linker is the C++ compiler from the native or cross file.
@@ -971,330 +1037,94 @@ if rust_target != ''
         endif
     endforeach
 endif
-_fast_target_args = []
-if rust_target != ''
-    _fast_target_args = ['--target', rust_target, '--linker', rust_linker]
-endif
-
-_fast_opt = get_option('with_fast_nlist')
-_fast_cargo = find_program('cargo', required: _fast_opt.enabled())
-_fast_rustc = find_program('rustc', required: false)
-_fast_rustup = find_program('rustup', required: false)
-
-_fast_minor = 0
-if _fast_rustc.found()
-    _vv = run_command(_fast_rustc, '-vV', check: false)
-    if _vv.returncode() == 0
-        foreach _line : _vv.stdout().split('\n')
-            if _line.startswith('release:')
-                _ver = _line.split()[1].split('-')[0]
-                _parts = _ver.split('.')
-                if _parts.length() >= 2 and _parts[0] == '1'
-                    _fast_minor = _parts[1].to_int()
-                endif
-            endif
-        endforeach
-    endif
-endif
-if _fast_minor < 89 and _fast_rustup.found()
-    _vv = run_command(
-        _fast_rustup,
-        'run',
-        '1.89.0',
-        'rustc',
-        '-vV',
-        check: false,
-    )
-    if _vv.returncode() == 0
-        foreach _line : _vv.stdout().split('\n')
-            if _line.startswith('release:')
-                _ver = _line.split()[1].split('-')[0]
-                _parts = _ver.split('.')
-                if _parts.length() >= 2 and _parts[0] == '1'
-                    _fast_minor = _parts[1].to_int()
-                endif
-            endif
-        endforeach
-    endif
-endif
-
-if _fast_opt.disabled()
-    has_fast_nlist = false
-elif _fast_minor >= 89 and _fast_cargo.found()
-    has_fast_nlist = true
-elif _fast_opt.enabled()
-    error('with_fast_nlist=enabled needs cargo and rustc 1.89 or newer')
-else
-    has_fast_nlist = false
-endif
-
-if has_fast_nlist
-    # A static umbrella cannot take the rust archive as a generated
-    # source. Meson appends a custom-target library to the static link
-    # arguments, and Apple ar (also GNU ar) reads the first file name as
-    # the archive it writes. One relocatable object is a normal member.
-    _fast_as_object = (
-        get_option('default_library') == 'static'
-        and host_system != 'windows'
-    )
-    # A partial link is not safe for PE objects, so a static MinGW build
-    # keeps the rust archive beside librgpot and installs it with it.
-    # Meson then propagates it to the final link instead of handing it
-    # to ar.
-    _fast_beside = (
-        get_option('default_library') == 'static'
-        and host_system == 'windows'
-        and cppc.get_argument_syntax() != 'msvc'
-    )
-    # With with_rust_core, rgpot-core is linked too. Each is a Rust
-    # staticlib that embeds its own std, so two archives define the runtime
-    # twice. rgpot-bundle links both into one staticlib instead, and that
-    # archive takes the pair list's place below.
-    _fast_bundled = get_option('with_rust_core')
-    _fast_lib_stem = 'rgpot_fastnlist'
-    if _fast_bundled
-        _fast_lib_stem = 'rgpot_bundle'
-    endif
-    # The name cargo gives the archive, and the name meson gives the output.
-    _fast_artifact = 'lib' + _fast_lib_stem + '.a'
-    if host_system == 'windows' and (
-        cppc.get_id() == 'msvc'
-        or cppc.get_id() == 'clang-cl'
-    )
-        _fast_artifact = _fast_lib_stem + '.lib'
-    endif
-    _fast_lib_name = _fast_artifact
-    if _fast_as_object
-        _fast_lib_name = _fast_lib_stem + '.o'
-    endif
-    _fastnlist_src = meson.current_source_dir() / 'CppCore/rgpot/nlist/fastnlist'
-    _fast_target_dir = meson.current_build_dir() / 'fastnlist-cargo'
-    _fast_py = find_program('python3')
-    _fast_probe = run_command(
-        _fast_py,
-        files('scripts/build_fastnlist.py'),
-        _fast_target_args,
-        '--native-libs',
-        _fast_cargo.full_path(),
-        _fastnlist_src / 'Cargo.toml',
-        _fast_target_dir,
-        check: false,
-    )
-    if _fast_probe.returncode() != 0
-        message(_fast_probe.stderr())
-        error('fast pair list: rustc did not print native-static-libs')
-    endif
-    _fast_native = []
-    foreach _line : _fast_probe.stdout().split('\n')
-        _lib = _line.strip()
-        if _lib != ''
-            _fast_native += [_lib]
-        endif
-    endforeach
-    if _fast_native.length() == 0
-        error('fast pair list: rustc printed no native-static-libs')
-    endif
-    if _fast_bundled
-        _fastnlist_tgt = custom_target(
-            'rgpot_rust_core',
-            command: [
-                _fast_py,
-                files('scripts/build_rust_core.py'),
-                '--cargo',
-                _fast_cargo.full_path(),
-                '--manifest',
-                meson.current_source_dir() / 'rgpot-bundle/Cargo.toml',
-                '--target-dir',
-                meson.current_build_dir() / 'cargo-target',
-                '--profile',
-                _cargo_profile_dir,
-                '--artifact',
-                _fast_artifact,
-                '--features',
-                ','.join(_cargo_features),
-                '--fast-toolchain',
-                '@OUTPUT0@',
-                '@OUTPUT1@',
-            ],
-            output: [_fast_lib_name, 'rgpot_rust_built.h'],
-            build_always_stale: true,
-            build_by_default: true,
-            console: true,
-            install: _fast_beside and not meson.is_subproject(),
-            install_dir: [get_option('libdir'), false],
-        )
-    else
-        _fastnlist_tgt = custom_target(
-            'rgpot_fastnlist',
-            command: [
-                _fast_py,
-                files('scripts/build_fastnlist.py'),
-                _fast_target_args,
-                '--copy',
-                _fast_cargo.full_path(),
-                _fastnlist_src / 'Cargo.toml',
-                _fast_target_dir,
-                '@OUTPUT@',
-            ],
-            input: files(
-                'CppCore/rgpot/nlist/fastnlist/Cargo.lock',
-                'CppCore/rgpot/nlist/fastnlist/Cargo.toml',
-                'CppCore/rgpot/nlist/fastnlist/src/lib.rs',
-            ),
-            output: _fast_lib_name,
-            build_by_default: true,
-            console: true,
-            install: _fast_beside and not meson.is_subproject(),
-            install_dir: get_option('libdir'),
-        )
-    endif
-    _args += ['-DRGPOT_HAS_FAST_NLIST']
-    fastnlist_pc_libs = []
-    fastnlist_beside_lib = []
-    # Archive first, then the system libraries rustc named. The generated
-    # source is what ninja builds; repeating its path here keeps that
-    # order on a single-pass link. A response file is not used: gcc leaves
-    # a nested @file for ld, which then searches for a file of that name.
-    # The static case passes the relocatable object as a source and keeps
-    # only the native libraries in link_args, so ar is not handed a second
-    # archive name. Consumers of the umbrella then take those libraries
-    # without linking the object a second time.
-    if _fast_as_object
-        fastnlist_dep = declare_dependency(
-            sources: _fast_bundled ? [_fastnlist_tgt[0], _fastnlist_tgt[1]] : [
-                _fastnlist_tgt[0],
-            ],
-            link_args: _fast_native,
-        )
-        fastnlist_native_dep = declare_dependency(
-            link_args: _fast_native,
-        )
-    elif _fast_beside
-        fastnlist_dep = declare_dependency(
-            sources: _fast_bundled ? [_fastnlist_tgt[1]] : [],
-            link_with: _fastnlist_tgt[0],
-            link_args: _fast_native,
-        )
-        fastnlist_native_dep = fastnlist_dep
-        # Meson would list the archive after the system libraries it needs;
-        # naming it first keeps the order a single-pass link wants.
-        fastnlist_pc_libs = [_fastnlist_tgt[0]] + _fast_native
-        fastnlist_beside_lib = [_fastnlist_tgt[0]]
-    else
-        fastnlist_dep = declare_dependency(
-            sources: [_fast_bundled ? _fastnlist_tgt[1] : _fastnlist_tgt],
-            link_args: [_fastnlist_tgt[0].full_path()] + _fast_native,
-        )
-        fastnlist_native_dep = fastnlist_dep
-    endif
-    # A shared librgpot on ELF and Mach-O takes the whole rust archive
-    # (CppCore/meson.build). A DLL links it normally, so the linker takes
-    # its object only for a symbol something inside librgpot calls. Naming
-    # the entry points as undefined pulls that object in. The names are
-    # the fast-list ABI baseline the abi_symbols test checks.
-    _fast_names = []
-    foreach _name : import('fs').read(
-        'scripts/abi_baseline_fast.txt',
-    ).strip().split('\n')
-        _fast_names += [_name.strip()]
-    endforeach
-    fastnlist_export_args = []
-    # rustc writes no export directive into a staticlib, so a DLL exports
-    # the fast names only when a module definition file lists them.
-    fastnlist_umbrella_kwargs = {}
-    if host_system == 'windows' and get_option('default_library') != 'static'
-        foreach _name : _fast_names
-            if cppc.get_argument_syntax() == 'msvc'
-                fastnlist_export_args += ['/INCLUDE:' + _name]
-            else
-                fastnlist_export_args += ['-Wl,-u,' + _name]
-            endif
-        endforeach
-        fastnlist_umbrella_kwargs = {
-            'vs_module_defs': configure_file(
-                input: 'CppCore/rgpot/nlist/fastnlist/rgpot_fastnlist.def.in',
-                output: 'rgpot_fastnlist.def',
-                configuration: {'FAST_EXPORTS': '\n'.join(_fast_names)},
-            ),
-        }
-    endif
-    message(
-        'fast pair list: enabled (rustc minor ' + _fast_minor.to_string() + ')',
-    )
-else
-    fastnlist_dep = declare_dependency()
-    fastnlist_native_dep = fastnlist_dep
-    fastnlist_export_args = []
-    fastnlist_umbrella_kwargs = {}
-    fastnlist_pc_libs = []
-    fastnlist_beside_lib = []
-    message('fast pair list: disabled, classical pots use the C++ scan')
-endif
 
 # --------------------- Rust Core (rgpot-core), continued
 #
-# The crate's static library, linked into librgpot. The pair list block
-# above has already built rgpot-bundle when both are on; this block takes
-# that archive instead of building a second one.
+# The crate's static library, linked into librgpot.
+rgpot_core_public_obj = []
 if get_option('with_rust_core')
     # The header is a stamp. A dependency that lists it as a source makes
     # every target that uses the dependency wait for cargo, and meson does
     # not hand it to ar, as it would the archive: a static library takes
     # the archive's path on its ar command line when the archive is a
     # source. Only the link arguments name the archive.
-    if has_fast_nlist
-        rgpot_rust_target = _fastnlist_tgt
-        _rust_archive = _fast_artifact
-        _rust_link = []
-        if not _fast_as_object
-            _rust_link += [_fastnlist_tgt[0].full_path()]
-        endif
-        _rust_link += _fast_native
-    else
-        _rust_archive = 'librgpot_core.a'
-        if host_system == 'windows' and (
-            cppc.get_id() == 'msvc'
-            or cppc.get_id() == 'clang-cl'
-        )
-            _rust_archive = 'rgpot_core.lib'
-        endif
-        # The library is a generated file, so ninja runs cargo before
-        # anything links it. A find_library on the cargo output fails on a
-        # fresh setup: nothing has built the file when meson configures.
-        # Without the pair list the crate needs only the workspace
-        # rust-version, so the script keeps the cargo it is given.
-        rgpot_rust_target = custom_target(
-            'rgpot_rust_core',
-            command: [
-                find_program('python3'),
-                files('scripts/build_rust_core.py'),
-                '--cargo',
-                cargo.full_path(),
-                '--manifest',
-                _rgpot_core_dir / 'Cargo.toml',
-                '--target-dir',
-                meson.current_build_dir() / 'cargo-target',
-                '--profile',
-                _cargo_profile_dir,
-                '--artifact',
-                _rust_archive,
-                '--features',
-                ','.join(_cargo_features),
-                '@OUTPUT0@',
-                '@OUTPUT1@',
-            ],
-            output: [_rust_archive, 'rgpot_rust_built.h'],
-            build_always_stale: true,
-            build_by_default: true,
-            console: true,
-        )
-        _rust_link = [rgpot_rust_target[0].full_path()]
+    _rust_archive = 'librgpot_core.a'
+    if host_system == 'windows' and (
+        cppc.get_id() == 'msvc'
+        or cppc.get_id() == 'clang-cl'
+    )
+        _rust_archive = 'rgpot_core.lib'
     endif
+    # The library is a generated file, so ninja runs cargo before
+    # anything links it. A find_library on the cargo output fails on a
+    # fresh setup: nothing has built the file when meson configures.
+    rgpot_rust_target = custom_target(
+        'rgpot_rust_core',
+        command: [
+            find_program('python3'),
+            files('scripts/build_rust_core.py'),
+            '--cargo',
+            cargo.full_path(),
+            '--manifest',
+            _rgpot_core_dir / 'Cargo.toml',
+            '--target-dir',
+            meson.current_build_dir() / 'cargo-target',
+            '--profile',
+            _cargo_profile_dir,
+            '--artifact',
+            _rust_archive,
+            '--features',
+            ','.join(_cargo_features),
+            '@OUTPUT0@',
+            '@OUTPUT1@',
+        ],
+        output: [_rust_archive, 'rgpot_rust_built.h'],
+        build_always_stale: true,
+        build_by_default: true,
+        console: true,
+    )
+    _rust_link = [rgpot_rust_target[0].full_path()]
     rgpot_rust_lib = declare_dependency(
         sources: [rgpot_rust_target[1]],
         link_args: _rust_link,
     )
     _rust_target_dir = meson.current_build_dir() / 'cargo-target' / _cargo_profile_dir
+
+    # A shared librgpot exports rgpot-core's public C ABI and nothing else
+    # of the archive: the archive's members are partial-linked into one
+    # object whose only exported globals are the baseline names (ELF:
+    # objcopy; Mach-O: ld64's -exported_symbols_list under -r). The object
+    # is a source of librgpot (CppCore/meson.build). Other links keep the
+    # archive, and a static librgpot leaves it to the consumer.
+    rgpot_core_public_names = [files('scripts/abi_core_baseline.txt')]
+    if rpc_enabled
+        rgpot_core_public_names += [files('scripts/abi_core_rpc_baseline.txt')]
+    endif
+    if get_option('default_library') == 'shared' and host_system != 'windows'
+        if host_system == 'darwin'
+            _public_tool = ['--macho']
+        else
+            _public_tool = ['--objcopy', find_program('objcopy')]
+        endif
+        rgpot_core_public_obj = [
+            custom_target(
+                'rgpot_core_public',
+                command: [
+                    find_program('python3'),
+                    files('scripts/rust_core_public_object.py'),
+                    _public_tool,
+                    '--cc',
+                    cppc.cmd_array(),
+                    '--',
+                    rgpot_rust_target[0],
+                    '@OUTPUT@',
+                    rgpot_core_public_names,
+                ],
+                depends: rgpot_rust_target,
+                output: 'rgpot_core_public.o',
+            ),
+        ]
+    endif
 
     # Thread and dl libraries needed by the Rust runtime
     thread_dep = dependency('threads')
@@ -1302,11 +1132,8 @@ if get_option('with_rust_core')
 
     _deps += [rgpot_rust_lib, thread_dep, dl_dep]
 
-    # The C ABI is checked on the archive cargo writes. A normal link keeps
-    # only members librgpot references, and it references none of these
-    # names. The bundle layout whole-archives that archive, so the shared
-    # library exports the names; rgpot_so_exports pins the count. The bundle
-    # re-exports rgpot-core, so one baseline covers both archives.
+    # The C ABI is checked on the archive cargo writes. The exports of the
+    # shared library are rgpot_so_exports (CppCore/meson.build).
     if host_machine.system() == 'linux'
         test(
             'abi_core_symbols',
@@ -1334,7 +1161,6 @@ if get_option('with_rust_core')
             ),
             dependencies: [
                 rgpot_rust_lib,
-                fastnlist_dep,
                 thread_dep,
                 dl_dep,
                 meson.get_compiler('c').find_library('m', required: false),
@@ -1346,6 +1172,32 @@ if get_option('with_rust_core')
             'EAMTableCAbiTest',
             _eam_table_capi,
             args: [meson.current_source_dir() / 'CppCore/tests/data/eam_table'],
+            depends: rgpot_rust_target,
+            timeout: 30,
+        )
+    endif
+
+    # The stress entry points and a minor-6 caller, as a C host calls them.
+    if get_option('with_tests')
+        _stress_capi = executable(
+            'stress_capi_test',
+            'rgpot-core/tests/c/stress_capi.c',
+            include_directories: include_directories(
+                'rgpot-core' / 'include',
+                'include',
+            ),
+            dependencies: [
+                rgpot_rust_lib,
+                thread_dep,
+                dl_dep,
+                meson.get_compiler('c').find_library('m', required: false),
+            ],
+            link_language: 'c',
+            build_by_default: true,
+        )
+        test(
+            'StressCAbiTest',
+            _stress_capi,
             depends: rgpot_rust_target,
             timeout: 30,
         )
@@ -1406,7 +1258,7 @@ if get_option('with_rpc_client_only')
         include_directories: _incdirs,
         link_with: _linkto,
         compile_args: rgpot_consumer_args + ['-DRGPOT_STATIC'],
-        dependencies: _deps + [ptlrpc_dep, fastnlist_dep],
+        dependencies: _deps + [ptlrpc_dep],
     )
     # The client-only archives take no OpenMP flags.
     rgpot_dep_no_openmp = rgpot_dep
@@ -1440,7 +1292,6 @@ if not meson.is_subproject() and get_option('with_tests')
         _installed_targets = []
         foreach _tgt_name : [
             'rgpot_mpi_lib',
-            'rgpot_effective_schema',
             'gen_rpc',
             'pot_bridge',
             'cp2kc_shim',
@@ -1466,7 +1317,6 @@ if not meson.is_subproject() and get_option('with_tests')
             'native_lj_engine',
             'openmm_engine',
             '_py_core',
-            '_py_ase_schema',
         ]
             if is_variable(_tgt_name)
                 _tgt = get_variable(_tgt_name)
@@ -1523,7 +1373,6 @@ if get_option('with_tests') and _doc_python.found()
             'rgpot_eval',
             'capi_threads',
             '_py_core',
-            '_py_ase_schema',
         ]
             if is_variable(_tgt_name)
                 _tgt = get_variable(_tgt_name)
@@ -1586,7 +1435,6 @@ if get_option('with_tests') and _rt_atoms['python']
         'mpiexec': find_program('mpirun', 'mpiexec', required: false).found(),
         'linux': host_system == 'linux',
         'so_exports': rgpot_registers_so_exports,
-        'fast_beside': fastnlist_beside_lib.length() > 0,
         'posix': host_system != 'windows',
         'capnp_tool': find_program('capnp', required: false).found(),
         'rustc': find_program('rustc', required: false).found(),

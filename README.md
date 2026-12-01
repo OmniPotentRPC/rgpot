@@ -67,9 +67,9 @@ See `docs/orgmode/howto/ase.org`.
 
 The public wire schema lives in `CppCore/rgpot/rpc/Potentials.capnp` and is
 shared by the C++ server, Python integration tests, and the Rust core crate.
-That file is the pinned potentials-schema release byte for byte; the build
-adds the rgpot-local fields listed in `CppCore/rgpot/rpc/local/series` and
-installs the result.
+That file is rgconf's `potential.capnp` at the commit
+`CppCore/rgpot/rpc/schema.pin` names, byte for byte, with the `common.capnp` it
+imports beside it; the build compiles and installs both as they are.
 Native rgpot units are eV and Angstrom.
 RPC clients may request compatible units through `ForceInput.lengthUnit` and
 `ForceInput.energyUnit`.
@@ -452,4 +452,15 @@ The test tables `CppCore/tests/data/eam_table/Cu_u3.eam` and
 tag `stable_22Jul2025_update4` and are GPL-2.0 (LAMMPS).
 Their copyright notice is in `CppCore/tests/data/eam_table/NOTICE`,
 and the GPL-2.0 text is in `CppCore/tests/data/eam_table/COPYING`.
+The reader sources stay MIT.
+`CppCore/tests/data/lammps_parity/SiC.tersoff` is copied unchanged
+from LAMMPS `potentials/SiC.tersoff` at tag
+`stable_30Sep2026_update1`.
+`si_edip_si.txt` holds the silicon numbers of `potentials/Si.edip`
+at that tag, and `lammps_version.txt` holds the two macros from
+`src/version.h` at that tag.
+Those three files are GPL-2.0 (LAMMPS).
+Their copyright notice is in
+`CppCore/tests/data/lammps_parity/NOTICE`, and the GPL-2.0 text is in
+`CppCore/tests/data/lammps_parity/COPYING`.
 The reader sources stay MIT.

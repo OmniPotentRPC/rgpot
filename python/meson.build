@@ -197,26 +197,12 @@ py.install_sources(
     pure: false,
     subdir: 'rgpot',
 )
-# rgpot.ase speaks the schema the server serves: the vendored copy with the
-# rgpot-local series applied.
-_py_ase_schema = custom_target(
-    'ase_effective_schema',
-    input: '../CppCore/rgpot/rpc/Potentials.capnp',
-    output: 'Potentials.capnp',
-    command: [
-        py,
-        files('../CppCore/rgpot/rpc/schema_ledger.py'),
-        'apply',
-        '--root',
-        meson.project_source_root(),
-        '--schema',
-        '@INPUT@',
-        '--out',
-        '@OUTPUT@',
-    ],
-    depend_files: rgpot_schema_inputs,
-    install: true,
-    install_dir: py.get_install_dir() / 'rgpot' / 'ase',
+# rgpot.ase speaks the schema the server serves: the vendored
+# Potentials.capnp and the common.capnp it imports, side by side.
+py.install_sources(
+    rgpot_schema_files,
+    pure: false,
+    subdir: 'rgpot' / 'ase',
 )
 py.install_sources(
     files(
@@ -282,3 +268,80 @@ shutil.copyfile(src, dst)
         build_by_default: true,
     )
 endif
+
+# liblinkcell and libminimage are not NEEDED. The loaders open them
+# from the directory of the librgpot that was loaded. An installed
+# package loads librgpot from .rgpot.mesonpy.libs. The extension
+# install_rpath argument is
+# $ORIGIN:$ORIGIN/../.rgpot.mesonpy.libs:$ORIGIN/lib
+# Meson does not rewrite a user install_rpath. On Darwin,
+# install_name_tool is given that $ORIGIN string unchanged.
+# meson-python is what replaces a leading $ORIGIN with
+# @loader_path, and only when it builds a Darwin wheel. On Windows
+# meson-python's rpath edit is a no-op.
+# The copies use py.get_install_dir(pure: false,
+# subdir: '.rgpot.mesonpy.libs'), so the install plan names
+# {py_platlib}/.rgpot.mesonpy.libs/. meson-python maps {py_platlib}
+# to the wheel platlib. It maps {libdir} and {libdir_shared} to
+# .{distribution}.mesonpy.libs. That relocation is not done on
+# Windows: the wheel build fails when {libdir} has entries unless
+# tool.meson-python.allow-windows-internal-shared-libs is set.
+# This project does not set it. These files follow {py_platlib},
+# not {libdir}. A build-tree or editable load opens the librgpot
+# linked into this extension, so the same files are copied beside
+# that library. A build without the paths still uses the
+# environment variables at run time.
+_runtime_libs = [
+    ['RGPOT_LINKCELL_LIBRARY', 'linkcell'],
+    ['RGPOT_MINIMAGE_LIBRARY', 'minimage'],
+]
+foreach _runtime : _runtime_libs
+    _runtime_env = _runtime[0]
+    _runtime_stem = _runtime[1]
+    if host_machine.system() == 'windows'
+        _runtime_name = _runtime_stem + '.dll'
+    elif host_machine.system() == 'darwin'
+        _runtime_name = 'lib' + _runtime_stem + '.dylib'
+    else
+        _runtime_name = 'lib' + _runtime_stem + '.so'
+    endif
+    _runtime_probe = run_command(
+        py,
+        '-c',
+        'import os, sys; print(os.environ.get(sys.argv[1], ""), end="")',
+        _runtime_env,
+        check: false,
+    )
+    if _runtime_probe.returncode() != 0
+        error('reading ' + _runtime_env + ' failed: ' + _runtime_probe.stderr())
+    endif
+    _runtime_path = _runtime_probe.stdout().strip()
+    if _runtime_path != ''
+        # The library file is an input. A string in the command is not
+        # a dependency, so an in-place change would leave the copy stale.
+        # The copy beside the build-tree librgpot is not written here.
+        # An output name cannot contain a path, so that file is the
+        # output of rgpot_beside_* in CppCore. Removing it rebuilds.
+        _runtime_file = files(_runtime_path)
+        # Every host. The loaded librgpot is in .rgpot.mesonpy.libs,
+        # and the loader opens these files beside it.
+        custom_target(
+            'rgpot_runtime_' + _runtime_stem,
+            input: _runtime_file,
+            output: _runtime_name,
+            command: [
+                py,
+                '-c',
+                'import shutil, sys; shutil.copyfile(sys.argv[1], sys.argv[2])',
+                '@INPUT@',
+                '@OUTPUT@',
+            ],
+            install: true,
+            install_dir: py.get_install_dir(
+                pure: false,
+                subdir: '.rgpot.mesonpy.libs',
+            ),
+            build_by_default: true,
+        )
+    endif
+endforeach

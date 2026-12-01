@@ -411,7 +411,9 @@ public:
     const double eh = mbd_energy_hartree(in.pos, in.nAtoms, in.atmnrs, pairs, h, c6, cfg, in.box);
     *energy = eh * kHartree;
     *has_stress = 0;
-    std::fill(strain, strain + 6, 0.0);
+    if (strain != nullptr) {
+      std::fill(strain, strain + 6, 0.0);
+    }
     if (F == nullptr) {
       return;
     }
@@ -464,9 +466,11 @@ public:
       c6[i] = c6_tab[z - 1] * ratio;
     }
     const int nt = poolThreads();
+    const bool want_stress = strain != nullptr;
     std::vector<Neumaier> enes(static_cast<std::size_t>(nt));
     std::vector<std::vector<double>> forces(static_cast<std::size_t>(nt));
-    std::vector<std::array<double, 6>> strains(static_cast<std::size_t>(nt));
+    std::vector<std::array<double, 6>> strains(
+        want_stress ? static_cast<std::size_t>(nt) : 0);
     if (F != nullptr) {
       for (auto &buf : forces) {
         buf.assign(3 * in.nAtoms, 0.0);
@@ -475,7 +479,8 @@ public:
     forEachSlice(nt, [&](int slice) {
       auto &ene = enes[static_cast<std::size_t>(slice)];
       auto &floc = forces[static_cast<std::size_t>(slice)];
-      auto &sloc = strains[static_cast<std::size_t>(slice)];
+      std::array<double, 6> *sloc =
+          want_stress ? &strains[static_cast<std::size_t>(slice)] : nullptr;
       const Range run = partition(static_cast<std::int64_t>(pairs.size()), slice, nt);
       for (auto ti = static_cast<std::size_t>(run.begin); ti < static_cast<std::size_t>(run.end); ++ti) {
       const Pair &pr = pairs[ti];
@@ -546,7 +551,9 @@ public:
         floc[3 * pr.j] -= fx;
         floc[3 * pr.j + 1] -= dedr_A * pr.y * invr;
         floc[3 * pr.j + 2] -= dedr_A * pr.z * invr;
-        accumulatePairStrain(sloc.data(), -dedr_A * invr, -pr.x, -pr.y, -pr.z);
+        if (sloc != nullptr) {
+          accumulatePairStrain(sloc->data(), -dedr_A * invr, -pr.x, -pr.y, -pr.z);
+        }
       }
       }
     });
@@ -554,10 +561,12 @@ public:
     for (const auto &part : enes) {
       ene.add(part);
     }
-    std::fill(strain, strain + 6, 0.0);
-    for (const auto &sloc : strains) {
-      for (int k = 0; k < 6; ++k) {
-        strain[k] += sloc[k];
+    if (want_stress) {
+      std::fill(strain, strain + 6, 0.0);
+      for (const auto &part : strains) {
+        for (int k = 0; k < 6; ++k) {
+          strain[k] += part[k];
+        }
       }
     }
     if (F != nullptr) {
@@ -568,7 +577,7 @@ public:
       }
     }
     *energy = ene.total();
-    *has_stress = 1;
+    *has_stress = want_stress ? 1 : 0;
   }
 };
 
@@ -593,7 +602,7 @@ public:
     const double cutn = (cfg.lib_cn > 0.0 ? cfg.lib_cn : 40.0) * bohr;
     d3bj_evaluate(in.pos, in.atmnrs, in.nAtoms, in.box, cfg.periodic && in.box != nullptr, pairs, bj,
                   cut2, cut3, cutn, energy, F, strain);
-    *has_stress = 1;
+    *has_stress = strain != nullptr ? 1 : 0;
   }
 };
 #endif
@@ -635,7 +644,7 @@ public:
       const double cutn = (cfg.lib_cn > 0.0 ? cfg.lib_cn : 30.0) * bohr;
       d4_evaluate(in.pos, in.atmnrs, in.nAtoms, in.box, periodic, cfg.charge, bj, cut2, cut3, cutn,
                   energy, F, strain);
-      *has_stress = 1;
+      *has_stress = strain != nullptr ? 1 : 0;
       return;
     }
     if (!param_ || functional_ != cfg.functional || atm_ != cfg.atm) {
@@ -681,7 +690,9 @@ public:
     double eh = 0.0;
     std::vector<double> grad(static_cast<std::size_t>(nat) * 3);
     double sigma[9] = {};
-    dftd4_get_dispersion(err_, mol_, model_, param_, &eh, grad.data(), sigma);
+    const bool want_stress = strain != nullptr;
+    dftd4_get_dispersion(err_, mol_, model_, param_, &eh, grad.data(),
+                         want_stress ? sigma : nullptr);
     if (dftd4_check_error(err_) != 0) {
       throw std::runtime_error("dftd4 dispersion failed");
     }
@@ -691,13 +702,15 @@ public:
         F[i] += grad[i] * units::NEG_GRAD_TO_FORCE;
       }
     }
-    strain[0] = sigma[0] * kHartree;
-    strain[1] = sigma[4] * kHartree;
-    strain[2] = sigma[8] * kHartree;
-    strain[3] = sigma[5] * kHartree;
-    strain[4] = sigma[2] * kHartree;
-    strain[5] = sigma[1] * kHartree;
-    *has_stress = 1;
+    if (want_stress) {
+      strain[0] = sigma[0] * kHartree;
+      strain[1] = sigma[4] * kHartree;
+      strain[2] = sigma[8] * kHartree;
+      strain[3] = sigma[5] * kHartree;
+      strain[4] = sigma[2] * kHartree;
+      strain[5] = sigma[1] * kHartree;
+    }
+    *has_stress = want_stress ? 1 : 0;
   }
 
 private:
@@ -804,7 +817,7 @@ void DispersionPot::forceImpl(const ForceInput &in, ForceOut *out) const {
   std::fill(out->F, out->F + 3 * in.nAtoms, 0.0);
   out->energy = 0.0;
   out->variance = 0.0;
-  out->has_stress = 0;
+  StressAccumulator stress(in, out);
   if (in.nAtoms > 0 && in.atmnrs == nullptr) {
     throw std::invalid_argument("dispersion needs atomic numbers");
   }
@@ -813,21 +826,23 @@ void DispersionPot::forceImpl(const ForceInput &in, ForceOut *out) const {
   ratios_->load(in, &h, &c6);
   const std::vector<double> *c6ptr = c6.empty() ? nullptr : &c6;
   lists_->update(in.pos, in.nAtoms, in.box, cfg_.periodic);
-  double strain[6] = {};
+  double *strain = stress.enabled() ? stress.data() : nullptr;
   int has = 0;
   model_->evaluate(in, lists_->long_pairs(), h, c6ptr, cfg_, &out->energy, out->F, strain, &has);
+  bool incomplete_response_stress = false;
   if (response_ && in.nAtoms > 0) {
     const double *dh = nullptr;
     const double *dc = nullptr;
     response_->jacobians(in, &dh, &dc);
+    incomplete_response_stress =
+        dh != nullptr || (dc != nullptr && c6ptr != nullptr);
     constexpr double eps = 1e-6;
     for (std::size_t i = 0; i < in.nAtoms; ++i) {
       auto energy_of = [&](std::vector<double> hh, std::vector<double> cc) {
         double e = 0.0;
-        double st[6] = {};
         int hs = 0;
         const std::vector<double> *cp = cc.empty() ? nullptr : &cc;
-        model_->evaluate(in, lists_->long_pairs(), hh, cp, cfg_, &e, nullptr, st, &hs);
+        model_->evaluate(in, lists_->long_pairs(), hh, cp, cfg_, &e, nullptr, nullptr, &hs);
         return e;
       };
       if (dh != nullptr) {
@@ -852,11 +867,8 @@ void DispersionPot::forceImpl(const ForceInput &in, ForceOut *out) const {
       }
     }
   }
-  if (has) {
-    const double volume = cellVolume(in.box);
-    if (volume > 0.0) {
-      publishCauchyStress(out, strain, volume);
-    }
+  if (stress.enabled() && has && !incomplete_response_stress) {
+    stress.publish(in.box);
   }
 }
 

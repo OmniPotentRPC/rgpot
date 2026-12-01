@@ -28,8 +28,9 @@ use crate::fused::{
 use crate::hessian::HessianState;
 use crate::hvp::HvpState;
 use crate::jet::JetState;
-use crate::potential::PotentialCallback;
+use crate::potential::{PotentialCallback, PotentialStressCallback};
 use crate::status::{last_error_message, rgpot_status_t, set_last_error};
+use crate::stress::StressState;
 use crate::tensor::{
     checked_f64_data, copy_f64_tensor, rgpot_tensor_cpu_f64_2d, rgpot_tensor_cpu_f64_matrix3,
     rgpot_tensor_cpu_i32_1d, rgpot_tensor_free,
@@ -222,6 +223,16 @@ impl rgpot_potential_t {
     pub(crate) fn jet_state(&self) -> &JetState {
         &self.fused_cache.jet
     }
+
+    /// Register the callback that also computes stress, or clear it.
+    pub fn set_stress_callback(&self, callback: Option<PotentialStressCallback>) {
+        self.fused_cache.stress.set(callback);
+    }
+
+    /// The registered stress callback, if the potential computes stress.
+    pub fn stress_callback(&self) -> Option<PotentialStressCallback> {
+        self.fused_cache.stress.get()
+    }
 }
 
 /// Opaque cache of the last fused energy and gradient evaluation.
@@ -235,6 +246,7 @@ pub struct rgpot_fused_cache_t {
     hvp: HvpState,
     hessian: HessianState,
     jet: JetState,
+    stress: StressState,
 }
 
 impl rgpot_fused_cache_t {
@@ -245,6 +257,7 @@ impl rgpot_fused_cache_t {
             hvp: HvpState::default(),
             hessian: HessianState::default(),
             jet: JetState::default(),
+            stress: StressState::default(),
         }
     }
 
@@ -413,48 +426,56 @@ impl Default for rgpot_fused_settings_t {
 }
 
 impl rgpot_fused_settings_t {
+    /// Sets the periodicity.
     #[must_use]
     pub fn with_periodic(mut self, bits: u32) -> Self {
         self.periodic = bits;
         self
     }
 
+    /// Sets the number of unpaired electrons.
     #[must_use]
     pub fn with_spin(mut self, spin: i32) -> Self {
         self.spin = spin;
         self
     }
 
+    /// Sets the SCC iteration budget.
     #[must_use]
     pub fn with_scc_max_iterations(mut self, iterations: u32) -> Self {
         self.scc_max_iterations = iterations;
         self
     }
 
+    /// Sets the total charge, in elementary charges.
     #[must_use]
     pub fn with_charge(mut self, charge: f64) -> Self {
         self.charge = charge;
         self
     }
 
+    /// Sets the numerical accuracy level of the engine.
     #[must_use]
     pub fn with_accuracy(mut self, accuracy: f64) -> Self {
         self.accuracy = accuracy;
         self
     }
 
+    /// Sets the electronic temperature, in kelvin.
     #[must_use]
     pub fn with_electronic_temperature(mut self, kelvin: f64) -> Self {
         self.electronic_temperature = kelvin;
         self
     }
 
+    /// Sets the name of the SCC mixer.
     #[must_use]
     pub fn with_scc_mixer(mut self, mixer: *const c_char) -> Self {
         self.scc_mixer = mixer;
         self
     }
 
+    /// Sets the build or version string of the engine.
     #[must_use]
     pub fn with_engine_build(mut self, build: *const c_char) -> Self {
         self.engine_build = build;

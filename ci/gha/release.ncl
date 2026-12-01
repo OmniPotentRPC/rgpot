@@ -156,6 +156,24 @@ let P = S.pins in
           "%,
           env = { CARGO_REGISTRY_TOKEN = "${{ secrets.CARGO_REGISTRY_TOKEN }}" },
         },
+        {
+          name = "Cargo publish (rgpot-pair, locked only)",
+          # No dependencies; its build script compiles the kernel copies in
+          # rgpot-pair/csrc. The first upload of a new crate needs this token:
+          # trusted publishing (publish.yml) is configured per existing crate.
+          run = m%"
+            set -euo pipefail
+            version=$(cargo metadata --no-deps --format-version 1 \
+              | jq -r '.packages[] | select(.name == "rgpot-pair") | .version')
+            if curl -fsS -A "rgpot-release (github.com/OmniPotentRPC/rgpot)" \
+                "https://crates.io/api/v1/crates/rgpot-pair/${version}" >/dev/null; then
+              echo "rgpot-pair ${version} is already on crates.io; skipping cargo publish."
+              exit 0
+            fi
+            cargo publish -p rgpot-pair --locked
+          "%,
+          env = { CARGO_REGISTRY_TOKEN = "${{ secrets.CARGO_REGISTRY_TOKEN }}" },
+        },
       ],
     },
     "publish-skip-rc" = {

@@ -297,6 +297,7 @@ def ctest_testfile_commands(build: Path) -> dict[str, list[str]]:
 
 
 def cmake_tests(build: Path, ctest: str) -> list[Test]:
+    ctest = windows_executable(ctest)
     shown = subprocess.run(
         [ctest, "--show-only=json-v1"],
         cwd=build,
@@ -461,7 +462,37 @@ def parse_catch_list(text: str) -> list[str]:
 EXE_WRAPPER: list[str] = []
 
 
+def _pe_image(path: str) -> bool:
+    try:
+        with open(path, "rb") as handle:
+            return handle.read(2) == b"MZ"
+    except OSError:
+        return False
+
+
+def windows_executable(path: str) -> str:
+    """Return a Win32 image for `path` when one sits beside a script.
+
+    MSYS2 leaves an extensionless shell script next to cmake.exe and
+    ctest.exe. CreateProcess rejects that script with WinError 193.
+    """
+    if os.name != "nt" or not path:
+        return path
+    candidate = path
+    if not candidate.lower().endswith(".exe"):
+        sibling = candidate + ".exe"
+        if os.path.isfile(sibling) and _pe_image(sibling):
+            if not os.path.isfile(candidate) or not _pe_image(candidate):
+                return sibling
+    if os.path.isfile(candidate) and not _pe_image(candidate):
+        stem = str(Path(candidate).with_suffix(".exe"))
+        if os.path.isfile(stem) and _pe_image(stem):
+            return stem
+    return candidate
+
+
 def catch_list(exe: str, env: dict[str, str], *specs: str) -> tuple[list[str], str]:
+    exe = windows_executable(exe)
     merged = os.environ.copy()
     merged.update(env)
     proc = subprocess.run(
@@ -793,10 +824,14 @@ def selftest() -> int:
             top level `CMakeLists.txt`, which is what sets that stack. A
             bare `VERSION 3.16` leaves the name as `CuH2`.
             """
-            cmake = shutil.which("cmake")
-            ctest = shutil.which("ctest")
-            self.assertIsNotNone(cmake, "cmake is required")
-            self.assertIsNotNone(ctest, "ctest is required")
+            cmake_path = shutil.which("cmake")
+            ctest_path = shutil.which("ctest")
+            if not cmake_path or not ctest_path:
+                self.skipTest("cmake and ctest are required")
+            cmake = windows_executable(cmake_path)
+            ctest = windows_executable(ctest_path)
+            self.assertTrue(cmake, "cmake is required")
+            self.assertTrue(ctest, "ctest is required")
             listed = (ROOT / "CMakeLists.txt").read_text(encoding="utf-8")
             requirement = re.search(
                 r"^cmake_minimum_required\(VERSION [^)]+\)",

@@ -2,6 +2,7 @@
 // Copyright 2023--present rgpot developers
 
 #include "rgpot/ExprPot/ExprPot.hpp"
+#include "rgpot/stress.hpp"
 
 #include <algorithm>
 #include <cctype>
@@ -193,6 +194,7 @@ void ExprPot::forceImpl(const ForceInput &in, ForceOut *out) const {
   }
   out->energy = 0.0;
   out->variance = 0.0;
+  clearStress(out);
 
   const size_t nTerms = m_impl->terms.size();
   std::vector<double> childForces(nTerms * n3, 0.0);

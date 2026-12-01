@@ -55,7 +55,7 @@ let P = S.pins in
       id = "schema_ledger",
       runs_on = P.ubuntu,
       needs = ["prepare"],
-      role = "Potentials.ordinals vs unpatched pinned potentials-schema, wrap diffs, base ledger",
+      role = "Potentials.ordinals vs the pinned rgconf schema, both vendored copies, base ledger",
     },
     {
       id = "ci-tools",
@@ -99,10 +99,10 @@ let P = S.pins in
       role = "git archive tree built with --wrap-mode=nodownload (conda-forge parity)",
     },
     {
-      id = "build_fast_nlist_off",
+      id = "build_rust_core_msrv",
       runs_on = P.ubuntu,
       needs = ["prepare"],
-      role = "meson build with the linkcell/minimage pair list disabled",
+      role = "meson build with rgpot-core at the workspace rust-version",
     },
     {
       id = "cxx_layout_ubsan",
@@ -208,7 +208,7 @@ let P = S.pins in
         "build_windows_meson",
         "build_mingw_wine",
         "nodownload_rehearsal",
-        "build_fast_nlist_off",
+        "build_rust_core_msrv",
         "cxx_layout_ubsan",
         "lsan_libomp_18",
         "release_gcc13_cache",
