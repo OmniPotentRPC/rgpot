@@ -245,9 +245,11 @@ in
       "timeout-minutes" = 30,
       # macOS without the cache builds rgpot-core too, so rgpot_so_exports
       # checks the Mach-O export set.
-      env = S.ccache_env & {
-        POTCTL_MESON_ARGS = "${{ matrix.os == 'macos-latest' && matrix.cache == 'false' && '-Dwith_rust_core=true' || '' }}",
-      },
+      env =
+        S.ccache_env
+        & {
+          POTCTL_MESON_ARGS = "${{ matrix.os == 'macos-latest' && matrix.cache == 'false' && '-Dwith_rust_core=true' || '' }}",
+        },
       strategy = {
         "fail-fast" = false,
         matrix = {
