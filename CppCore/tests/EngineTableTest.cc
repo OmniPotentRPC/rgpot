@@ -27,6 +27,12 @@
 #include <utility>
 #include <vector>
 
+#ifndef _WIN32
+// macOS unistd.h declares mkdtemp only at __DARWIN_C_LEVEL >= __DARWIN_C_FULL.
+#include <stdlib.h>
+#include <unistd.h>
+#endif
+
 #include <capnp/message.h>
 #include <capnp/serialize.h>
 #include <catch2/catch_all.hpp>
