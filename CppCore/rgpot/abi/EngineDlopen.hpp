@@ -112,6 +112,19 @@ engine_candidates(const std::string &stem, const std::string &explicit_path,
   return out;
 }
 
+namespace detail {
+
+// Frees the buffer realpath returns. The call is hidden so an unoptimized
+// build does not export the deleter from the shared library.
+struct RealpathFree {
+#if (defined(__GNUC__) || defined(__clang__)) && !defined(_WIN32) && !defined(__CYGWIN__)
+  __attribute__((visibility("hidden")))
+#endif
+  void operator()(char *p) const noexcept { std::free(p); }
+};
+
+} // namespace detail
+
 // Path to pass to dlopen. glibc remembers a mapped object by the name it
 // was opened with and returns that object for the same name, without
 // reading the file again. A symlink that later points at another file
@@ -119,10 +132,6 @@ engine_candidates(const std::string &stem, const std::string &explicit_path,
 // points at now, and two names that resolve to one file open that file.
 // A name with no directory separator is a soname search, not a file, and
 // a path that does not exist is left unchanged so the open reports it.
-struct RealpathFree {
-  void operator()(char *p) const noexcept { std::free(p); }
-};
-
 inline std::string resolved_library_path(const std::string &path) {
 #if defined(_WIN32) || defined(_WIN64)
   return path;
@@ -131,7 +140,7 @@ inline std::string resolved_library_path(const std::string &path) {
     return path;
   }
   // Own the buffer so a throw while copying the path still frees it.
-  std::unique_ptr<char, RealpathFree> resolved(
+  std::unique_ptr<char, detail::RealpathFree> resolved(
       ::realpath(path.c_str(), nullptr));
   if (!resolved) {
     return path;
