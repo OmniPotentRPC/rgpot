@@ -64,9 +64,33 @@ public:
 
 enum class LepsSystem { HH2, HCl2, FH2 };
 
+enum class LepsCollinearPreset { Historical };
+
+struct LepsCollinearParams {
+  struct Bond {
+    double d = 0;
+    double alpha = 0;
+    double re = 0;
+    double s = 0;
+  };
+  Bond ab{};
+  Bond bc{};
+  Bond ac{};
+  static LepsCollinearParams preset(LepsCollinearPreset which);
+};
+
 class LepsPot final : public AnalyticModelPot {
 public:
   explicit LepsPot(LepsSystem system);
+  explicit LepsPot(const LepsCollinearParams &params);
+  explicit LepsPot(LepsCollinearPreset preset);
+  struct CollinearValue {
+    double energy;
+    double dEdrAB;
+    double dEdrBC;
+  };
+  [[nodiscard]] CollinearValue evaluateCollinear(double rAB, double rBC) const;
+  [[nodiscard]] uint64_t paramsKey() const noexcept override;
 };
 
 class DoubleWellPot final : public AnalyticModelPot {

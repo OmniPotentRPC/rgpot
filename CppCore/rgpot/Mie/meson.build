@@ -1,0 +1,14 @@
+# Copyright 2023--present rgpot developers
+# Static convenience lib; ships inside the librgpot umbrella (link_whole).
+# Contraction off. sumPairs inlines the half walk into this file, and a
+# compiler that contracts across statements would make that copy differ
+# from a later unfused reference on a target with a fused multiply-add.
+mie = static_library(
+    'mie',
+    'MiePot.cc',
+    dependencies: _deps,
+    cpp_args: _args + _fp_contract_off,
+    include_directories: ['../../'],
+    pic: true,
+    install: false,
+)

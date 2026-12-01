@@ -1,11 +1,10 @@
 # Copyright 2023--present rgpot developers
-"""The shared library's rgpot_* export count stays at the measured pin.
+"""The shared library's dynamic symbols stay at the measured pin.
 
-73 for a normal link of librgpot_core.a, 127 when librgpot_bundle.a is
-linked with --whole-archive. The extra 54 are the public C ABI in the
-core baseline plus the four fast-list entry points. Two of the umbrella
-exports are the Muller-Brown entry points, 21 are the MD session entry
-points and one is rgpot_lammpc_potential.
+79 rgpot_* symbols from the C++ side, three of them the collinear LEPS
+entry points, and rgpot_meam_energy_forces. With rgpot-core's public
+object, the core C ABI too: 133, or 141 with rpc. No other name
+of the Rust archive.
 """
 
 from __future__ import annotations
@@ -24,19 +23,18 @@ def _baseline(name: str) -> set[str]:
     return exports.read_baseline(ROOT / "scripts" / name)
 
 
+CORE = _baseline("abi_core_baseline.txt")
+RPC = _baseline("abi_core_rpc_baseline.txt")
+CXX = {f"rgpot_cxx_{index}" for index in range(exports.CXX_EXPORTS)}
+
+
 def test_pinned_counts():
-    assert exports.CORE_ONLY_EXPORTS == 73
-    assert exports.BUNDLE_EXPORTS == 127
-    assert exports.BUNDLE_EXPORTS - exports.CORE_ONLY_EXPORTS == 54
-
-
-def test_baselines_are_the_public_archive_set():
-    core = _baseline("abi_core_baseline.txt")
-    fast = _baseline("abi_baseline_fast.txt")
-    assert len(core) == 50
-    assert len(fast) == 4
-    assert core.isdisjoint(fast)
-    assert len(core | fast) == 54
+    assert exports.CXX_EXPORTS == 79
+    assert len(CORE) == 54
+    assert len(RPC) == 8
+    assert CORE.isdisjoint(RPC)
+    assert exports.CXX_EXPORTS + len(CORE) == 133
+    assert exports.CXX_EXPORTS + len(CORE | RPC) == 141
 
 
 def test_abi_baseline_tracks_external_potential_exports():
@@ -46,46 +44,52 @@ def test_abi_baseline_tracks_external_potential_exports():
         "rgpot_lammpc_potential",
         "rgpot_gromacs_potential",
         "rgpot_openmm_potential",
+        "rgpot_minimage_wrap",
+        "rgpot_meam_energy_forces",
     } <= baseline
 
 
-def test_whole_archive_exports_the_public_set():
-    extra = exports.BUNDLE_EXPORTS - exports.CORE_ONLY_EXPORTS
-    wanted = {f"rgpot_abi_{index}" for index in range(extra)}
-    umbrella = {f"rgpot_cxx_{index}" for index in range(exports.CORE_ONLY_EXPORTS)}
-    exports.evaluate(umbrella | wanted, wanted, wanted, whole=True)
+@pytest.mark.parametrize("wanted", [CORE, CORE | RPC])
+def test_public_exports_the_core_abi(wanted):
+    cxx_runtime = {"_ZN5rgpot6LJPotC1Ev", "_ZTVN5rgpot6LJPotE", "_init"}
+    exports.evaluate(CXX | wanted | cxx_runtime, wanted, wanted, public=True)
+
+
+def test_public_rejects_a_dropped_name():
+    exported = CXX | (CORE - {"rgpot_potential_new"})
+    with pytest.raises(SystemExit, match="does not export: rgpot_potential_new"):
+        exports.evaluate(exported, CORE, CORE, public=True)
+
+
+@pytest.mark.parametrize(
+    "name",
+    [
+        "_ZN4core3fmt5write17h0123456789abcdefE",
+        "_RNvCs1234_7mycrate3foo",
+        "eindir_objective_eval",
+        "lc_row_ops_get",
+        "minimage_ops_get",
+        "rgpot_fast_wrap",
+        "__rustc_debug_gdb_scripts_section__",
+    ],
+)
+def test_public_rejects_a_leaked_name(name):
+    with pytest.raises(SystemExit, match="names of the Rust archive"):
+        exports.evaluate(CXX | CORE | {name}, CORE, CORE, public=True)
 
 
 def test_core_only_exports_none_of_the_archive():
-    wanted = {f"rgpot_abi_{index}" for index in range(42)}
-    umbrella = {f"rgpot_cxx_{index}" for index in range(exports.CORE_ONLY_EXPORTS)}
-    exports.evaluate(umbrella, wanted, wanted, whole=False)
+    exports.evaluate(set(CXX), CORE, CORE, public=False)
 
 
 def test_core_only_rejects_an_archive_symbol():
-    wanted = {f"rgpot_abi_{index}" for index in range(42)}
-    umbrella = {f"rgpot_cxx_{index}" for index in range(exports.CORE_ONLY_EXPORTS)}
-    umbrella.add("rgpot_abi_0")
     with pytest.raises(SystemExit, match="exported rust archive symbols"):
-        exports.evaluate(umbrella, wanted, wanted, whole=False)
-
-
-def test_whole_archive_rejects_a_dropped_name():
-    extra = exports.BUNDLE_EXPORTS - exports.CORE_ONLY_EXPORTS
-    wanted = {f"rgpot_abi_{index}" for index in range(extra)}
-    umbrella = {f"rgpot_cxx_{index}" for index in range(exports.CORE_ONLY_EXPORTS)}
-    exported = (umbrella | wanted) - {"rgpot_abi_0"}
-    with pytest.raises(SystemExit, match="dropped public"):
-        exports.evaluate(exported, wanted, wanted, whole=True)
+        exports.evaluate(CXX | {"rgpot_version"}, CORE, CORE, public=False)
 
 
 def test_count_mismatch_names_the_pin():
-    extra = exports.BUNDLE_EXPORTS - exports.CORE_ONLY_EXPORTS
-    wanted = {f"rgpot_abi_{index}" for index in range(extra)}
-    exported = {f"rgpot_cxx_{index}" for index in range(exports.BUNDLE_EXPORTS)}
-    exported.update(wanted)
-    with pytest.raises(SystemExit, match="expected 127"):
-        exports.evaluate(exported, wanted, wanted, whole=True)
+    with pytest.raises(SystemExit, match="expected 133"):
+        exports.evaluate(CXX | CORE | {"rgpot_extra"}, CORE, CORE, public=True)
 
 
 def test_nm_listing_keeps_defined_rgpot_names():
@@ -98,3 +102,22 @@ def test_nm_listing_keeps_defined_rgpot_names():
         ]
     )
     assert exports.rgpot_names(text) == {"rgpot_version", "rgpot_abi_stamp"}
+
+
+def test_macho_names_drop_the_leading_underscore(monkeypatch, tmp_path):
+    listing = "\n".join(
+        [
+            "0000000000001000 T _rgpot_version",
+            "0000000000002000 T __ZN5rgpot6LJPotC1Ev",
+            "                 U _malloc",
+        ]
+    )
+
+    class Done:
+        returncode = 0
+        stdout = listing
+        stderr = ""
+
+    monkeypatch.setattr(exports.subprocess, "run", lambda *a, **k: Done())
+    names = exports.nm_names(tmp_path / "librgpot.dylib", macho=True)
+    assert names == {"rgpot_version", "_ZN5rgpot6LJPotC1Ev"}

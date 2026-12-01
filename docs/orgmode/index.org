@@ -93,6 +93,7 @@ meson compile -C bbdir && meson test -C bbdir
    howto/dft-plus-dispersion
    howto/ipi
    howto/orca
+   howto/qmcpack
    howto/integration
    howto/add-potential
    howto/engine-plugins
@@ -136,11 +137,12 @@ meson compile -C bbdir && meson test -C bbdir
    reference/mpi
    reference/c_abi
    reference/nlist_abi
-   reference/fast_nlist
+   reference/minimage_wrap
    reference/engine_abi
    reference/quantum_abi
    reference/capnp_schema
    reference/gromacs_dropin
+   reference/lammps_parity
    reference/plugin_abi
    reference/external_abi
    reference/simd_exp

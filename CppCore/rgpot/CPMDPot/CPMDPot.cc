@@ -15,6 +15,7 @@
 #include "rgpot/abi/EngineDlopen.hpp"
 #include "rgpot/abi/ProfileLoader.hpp"
 #include "rgpot/rpc/PotentialConfigArm.hpp"
+#include "rgpot/stress.hpp"
 #include "rgpot/units.hpp"
 
 #include <algorithm>
@@ -96,7 +97,8 @@ bool try_load_engine(EngineBundle &b, const std::string &engine_path) {
   }
 
   auto &lib = b.profile.lib();
-  b.energy_gradient = lib.sym_optional<EnergyGradientFn>("cpmdc_energy_gradient");
+  b.energy_gradient =
+      lib.sym_optional<EnergyGradientFn>("cpmdc_energy_gradient");
   b.adopt_comm = lib.sym_optional<AdoptCommFn>("cpmdc_adopt_calculator_comm");
   b.set_params = lib.sym_optional<SetParamsFn>("cpmdc_set_params");
   b.session_create = lib.sym_optional<SessionCreateFn>("cpmdc_session_create");
@@ -158,7 +160,6 @@ std::string read_engine_last_error(const EngineBundle &b) {
     return "";
   return msg;
 }
-
 
 std::string params_summary(const ::CPMDParams::Reader &params) {
   std::string out = "functional=" + std::string(params.getFunctional().cStr()) +
@@ -539,6 +540,9 @@ void CPMDPot::forceImpl(const ForceInput &in, ForceOut *out) const {
 }
 
 void CPMDPot::forceImplOrThrow(const ForceInput &in, ForceOut *out) const {
+  // An engine failure throws before the success path stores the tensor.
+  // Clear first so that throw leaves a zero tensor.
+  clearStress(out);
   // A configured instance can outlive a refused calculator binding.
   if (thisCalculator().index < 0)
     fail_force("CPMDPot: calculator binding was refused");
@@ -594,10 +598,11 @@ void CPMDPot::forceImplOrThrow(const ForceInput &in, ForceOut *out) const {
   out->energy = res.energy_h * HARTREE_TO_EV;
   out->variance = 0.0;
   out->has_stress = 0;
+  std::fill(out->stress, out->stress + 9, 0.0);
   for (int i = 0; i < n * 3; ++i)
     out->F[static_cast<size_t>(i)] =
         grad[static_cast<size_t>(i)] * NEG_GRAD_TO_FORCE;
-  if (impl_->bundle.last_stress) {
+  if (in.compute_stress && impl_->bundle.last_stress) {
     CPMDCStressTensor tensor{};
     if (impl_->bundle.last_stress(&tensor) == 0 && tensor.valid) {
       for (int i = 0; i < 9; ++i)
@@ -646,8 +651,9 @@ void CPMDPot::Impl::forceSession(const ForceInput &in, ForceOut *out) {
   for (unsigned int i = 0; i < forces.size(); ++i)
     out->F[i] = forces[i];
   out->has_stress = 0;
+  std::fill(out->stress, out->stress + 9, 0.0);
   const auto stress = result.getStress();
-  if (stress.size() == 9) {
+  if (in.compute_stress && stress.size() == 9) {
     for (unsigned int i = 0; i < 9; ++i)
       out->stress[i] = stress[i];
     out->has_stress = 1;

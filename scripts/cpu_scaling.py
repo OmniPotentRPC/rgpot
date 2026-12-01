@@ -79,7 +79,7 @@ def host_header(build_dir):
         for item in json.loads((info / "intro-buildoptions.json").read_text())
     }
     wanted = ("buildtype", "optimization", "debug", "b_ndebug", "b_lto",
-              "cpp_args", "fortran_args", "with_fast_nlist", "with_fortran_pots")
+              "cpp_args", "fortran_args", "with_fortran_pots")
     flags = " ".join(f"{k}={options[k]}" for k in wanted if k in options)
     return {
         "uname_m": _run("uname", "-m"),

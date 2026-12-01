@@ -195,6 +195,15 @@ class PlantedFactMistakes(unittest.TestCase):
     def test_missing_path(self):
         self.assertIn("path CppCore/rgpot/NoSuch.hpp does not exist", self._facts("See =CppCore/rgpot/NoSuch.hpp=.\n"))
 
+    def test_unknown_c_struct_field(self):
+        self.assertIn(
+            "rgpot_force_input_t has no field compute_stress",
+            self._facts("Set =rgpot_force_input_t.compute_stress=.\n"),
+        )
+
+    def test_known_c_struct_field_passes(self):
+        self.assertEqual(self._facts("Read =rgpot_stress_out_t.has_stress=.\n"), "")
+
     def test_unknown_pixi_task(self):
         self.assertIn("pixi task no-such-task does not exist", self._facts("Run =pixi r no-such-task=.\n"))
 
@@ -542,6 +551,45 @@ class GeneratedFiles(unittest.TestCase):
         page = tree / "docs" / "orgmode" / "guide.org"
         page.write_text(page.read_text() + "More text.\n", encoding="utf-8")
         self.assertEqual(len(gen.stale(tree)), 1)
+
+    def test_unreleased_notes_are_copied(self):
+        gen = _load("rgpot_gen_llms_notes", "scripts/gen_llms.py")
+        tree = self._tree()
+        org = tree / "docs" / "orgmode"
+        index = org / "index.org"
+        index.write_text(
+            index.read_text(encoding="utf-8")
+            + "\n".join(
+                [
+                    "",
+                    "#+begin_export rst",
+                    ".. toctree::",
+                    "   :caption: Notes",
+                    "",
+                    "   changelog",
+                    "#+end_export",
+                    "",
+                ]
+            ),
+            encoding="utf-8",
+        )
+        (org / "changelog.org").write_text(
+            "#+TITLE: Changelog\n\nThe notes live with the fragments.\n",
+            encoding="utf-8",
+        )
+        fragments = tree / "docs" / "newsfragments"
+        fragments.mkdir()
+        (fragments / "+note.fixed.md").write_text(
+            "The metatomic potential is the caller.\n",
+            encoding="utf-8",
+        )
+        (fragments / "README.md").write_text(
+            "Towncrier news fragments\n",
+            encoding="utf-8",
+        )
+        full = gen.generate(tree)["llms-full.txt"]
+        self.assertIn("The metatomic potential is the caller.", full)
+        self.assertNotIn("Towncrier news fragments", full)
 
     def test_verbatim_keeps_math_and_follows_org_rules(self):
         gen = _load("rgpot_gen_llms_markup", "scripts/gen_llms.py")
