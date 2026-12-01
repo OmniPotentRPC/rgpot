@@ -19,7 +19,7 @@
  * These names are deliberately different from the legacy @c rgpot::ForceInput
  * and @c rgpot::ForceOut defined in @c ForceStructs.hpp to avoid name
  * collisions when both APIs are used in the same translation unit (e.g.,
- * inside the trampoline template in @c potential.hpp).
+ * inside the trampoline template in @c PotentialHandle.hpp).
  *
  * @ingroup rgpot_cpp
  */

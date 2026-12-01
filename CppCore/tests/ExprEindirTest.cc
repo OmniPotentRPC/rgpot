@@ -16,7 +16,7 @@
 #include "rgpot/ExprPot/ExprPot.hpp"
 #include "rgpot/LennardJones/LJPot.hpp"
 #include "rgpot/Morse/MorsePot.hpp"
-#include "rgpot/potential.hpp"
+#include "rgpot/PotentialHandle.hpp"
 #include "rgpot/types/AtomMatrix.hpp"
 
 using Catch::Matchers::WithinAbs;

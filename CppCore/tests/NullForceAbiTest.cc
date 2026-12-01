@@ -27,7 +27,7 @@
 #include "rgpot/types/AtomMatrix.hpp"
 
 #ifdef RGPOT_HAS_RUST_CORE
-#include "rgpot/potential.hpp"
+#include "rgpot/PotentialHandle.hpp"
 #endif
 
 using rgpot::types::AtomMatrix;

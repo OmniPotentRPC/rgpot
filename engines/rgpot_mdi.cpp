@@ -6,7 +6,7 @@
 
 #include "pot_spec.hpp"
 
-#include "rgpot/potential.hpp"
+#include "rgpot/PotentialHandle.hpp"
 
 #include <cstdio>
 #include <cstdlib>

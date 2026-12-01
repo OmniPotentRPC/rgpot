@@ -2,7 +2,7 @@
 // Copyright 2023--present rgpot developers
 
 #include "rgpot/LennardJones/LJPot.hpp"
-#include "rgpot/potential.hpp"
+#include "rgpot/PotentialHandle.hpp"
 
 extern "C" rgpot_potential_t *rgpot_test_periodic_lj(void) {
   static rgpot::LJPot pot = [] {
