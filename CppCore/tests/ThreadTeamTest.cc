@@ -18,7 +18,6 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
-#include <cstdlib>
 #include <cstring>
 #include <initializer_list>
 #include <limits>
@@ -32,6 +31,7 @@
 
 #include <catch2/catch_all.hpp>
 
+#include "RestoreEnv.hpp"
 #include "lsan_libomp.hpp"
 #include "rgpot/EAM/EAMPot.hpp"
 #include "rgpot/ForceStructs.hpp"
@@ -56,18 +56,6 @@ namespace {
 // repeated pair moves a sorted distance by a whole shell. 1e-9 of the
 // scale, with a floor of 1 for values near zero, separates the two.
 constexpr double kTolerance = 1e-9;
-
-void setThreads(const char *value) {
-#if defined(_WIN32)
-  _putenv_s("OMP_NUM_THREADS", value == nullptr ? "" : value);
-#else
-  if (value == nullptr || value[0] == '\0') {
-    unsetenv("OMP_NUM_THREADS");
-  } else {
-    setenv("OMP_NUM_THREADS", value, 1);
-  }
-#endif
-}
 
 double scaledGap(double a, double b) {
   return std::abs(a - b) / std::max(1.0, std::max(std::abs(a), std::abs(b)));
@@ -311,12 +299,13 @@ void checkPotential(const char *name, Make make, const System &s, Depth depth = 
   const std::size_t n = s.z.size();
   const bool split = depth == Depth::Full;
   INFO(name << " on " << n << " atoms");
-  setThreads("");
+  rgpot::test_support::RestoreEnv env("OMP_NUM_THREADS");
+  env.clear();
   const Result serial = evaluate(*make(), s, split);
   for (const int threads : counts) {
     INFO(threads << " threads");
     const std::string count = std::to_string(threads);
-    setThreads(count.c_str());
+    env.set(count.c_str());
 #if defined(_OPENMP)
     const bool team = threads > 1 && n >= Pot::kTeamFrom.of(threads);
 #else
@@ -339,14 +328,13 @@ void checkPotential(const char *name, Make make, const System &s, Depth depth = 
     CHECK((rgpot::teamsOpened() > built) == (team && !sparse_stored));
   }
   if (depth == Depth::Full) {
-    setThreads("8");
+    env.set("8");
     const auto eval = [&s](auto &p) { return evaluate(*p, s); };
     for (const auto &[shape, r] : underShortTeams(make, eval)) {
       INFO(shape);
       CHECK(bitsApart(r, serial) == 0);
     }
   }
-  setThreads("");
 }
 
 // On a cell under rgpot::kTeamMinAtoms atoms, checkPotential on its first
@@ -563,7 +551,8 @@ TEST_CASE("onFullTeam runs every rank at once or none", "[threads][slices]") {
 TEST_CASE("a call below its threshold takes one slice", "[threads][slices]") {
   STATIC_REQUIRE(rgpot::kTeamMinAtoms ==
                  static_cast<std::size_t>(RGPOT_TEAM_MIN_ATOMS));
-  setThreads("8");
+  rgpot::test_support::RestoreEnv env("OMP_NUM_THREADS");
+  env.set("8");
   CHECK(rgpot::teamSize(0, rgpot::kTeamMinAtoms) == 1);
   if (55 < rgpot::kTeamMinAtoms) {
     CHECK(rgpot::teamSize(55, rgpot::kTeamMinAtoms) == 1);
@@ -597,12 +586,12 @@ TEST_CASE("a call below its threshold takes one slice", "[threads][slices]") {
     CHECK(rgpot::teamSize(0, rgpot::teamThreshold(100), team) == 1);
     CHECK(rgpot::teamSize(1, rgpot::teamThreshold(100), team) == 1);
   }
-  setThreads("3");
+  env.set("3");
   CHECK(rgpot::teamSize(199, 100, team) == 1);
 #if defined(_OPENMP)
   CHECK(rgpot::teamSize(200, 100, team) == 3);
 #endif
-  setThreads("2");
+  env.set("2");
   CHECK(rgpot::teamSize(rgpot::kTeamMinAtoms, 100, team) == 1);
   {
     const rgpot::TeamThreshold any(100);
@@ -613,7 +602,7 @@ TEST_CASE("a call below its threshold takes one slice", "[threads][slices]") {
 #endif
   }
   CHECK(rgpot::teamSize(100, 100, team) == 1);
-  setThreads("");
+  env.clear();
   CHECK(rgpot::teamSize(rgpot::kTeamMinAtoms, rgpot::kTeamMinAtoms) == 1);
   CHECK(rgpot::teamSize(100, 100) == 1);
 
@@ -627,13 +616,13 @@ TEST_CASE("a call below its threshold takes one slice", "[threads][slices]") {
 #pragma warning(push)
 #pragma warning(disable : 4996)
 #endif
-  setThreads("8");
+  env.set("8");
   CHECK(rgpot::teamSize(0) == rgpot::teamSize(0, rgpot::kTeamMinAtoms));
   CHECK(rgpot::teamSize(rgpot::kTeamMinAtoms - 1) ==
         rgpot::teamSize(rgpot::kTeamMinAtoms - 1, rgpot::kTeamMinAtoms));
   CHECK(rgpot::teamSize(rgpot::kTeamMinAtoms) ==
         rgpot::teamSize(rgpot::kTeamMinAtoms, rgpot::kTeamMinAtoms));
-  setThreads("");
+  env.clear();
   CHECK(rgpot::teamSize(rgpot::kTeamMinAtoms) ==
         rgpot::teamSize(rgpot::kTeamMinAtoms, rgpot::kTeamMinAtoms));
 #if defined(__clang__)
@@ -851,10 +840,11 @@ void checkTable(const char *name, const System &s, const rgpot::nlist::Query &qu
     rgpot::nlist::build(t, s.pos.data(), s.z.size(), box9, query);
     return t;
   };
-  setThreads("");
+  rgpot::test_support::RestoreEnv env("OMP_NUM_THREADS");
+  env.clear();
   auto serial = make();
   eval(serial);
-  setThreads("4");
+  env.set("4");
   auto full = make();
   eval(full);
   REQUIRE(full.size() > s.z.size());
@@ -875,7 +865,6 @@ void checkTable(const char *name, const System &s, const rgpot::nlist::Query &qu
     INFO(shape);
     CHECK(sameTable(t, full));
   }
-  setThreads("");
 }
 
 } // namespace

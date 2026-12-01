@@ -65,8 +65,10 @@
 //
 // Per-atom energy and virial (compute pe/atom, stress/atom and
 // centroid/stress/atom) come from potentials with forcePerAtom
-// (rgpot/PerAtom.hpp): the pair potentials split each pair term half to
-// each atom and EAM gives each atom its embedding term. A per-atom virial
+// (rgpot/PerAtom.hpp). A pair potential splits each pair term half to
+// each atom, and EAM gives each atom its embedding term. The centroid
+// stress is that virial, except for a three-body angle term, which
+// leaves the centroid compute unavailable. A per-atom virial
 // buffer is passed whenever LAMMPS asks for one. That buffer does not set
 // the Cauchy request, and with virial fd the per-atom virial stays
 // analytic. Rank 0 fills them on the gathered box and they are scattered
@@ -96,6 +98,7 @@
 #include "version.h"
 
 #include "lj_eval.hpp"
+#include "lammps/centroid_flag.hpp"
 #include "pot_spec.hpp"
 #include "virial_request.hpp"
 
@@ -337,8 +340,11 @@ void PairRgpot::use_potential(const char *name, const rgpot::spec::Options &opti
   backend = Backend::Potential;
   pot_name = std::string("the rgpot potential ") + name;
   per_atom = static_cast<bool>(built.perAtom);
-  // The centroid stress is vatom for every potential with forcePerAtom.
-  centroidstressflag = per_atom ? CENTROID_SAME : CENTROID_NOTAVAIL;
+  // Every per-atom virial is the centroid stress, except a three-body
+  // angle term (Locality::full). EAM and Sutton-Chen keep it.
+  centroidstressflag = rgpot::centroidStressMatchesVirial(per_atom, built.locality.full)
+                           ? CENTROID_SAME
+                           : CENTROID_NOTAVAIL;
 }
 
 std::string PairRgpot::domain_refusal() const {

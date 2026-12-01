@@ -11,6 +11,7 @@
 #include "rgpot/MEAM/MEAMPot.hpp"
 #include "rgpot/Mie/MiePot.hpp"
 #include "rgpot/Morse/MorsePot.hpp"
+#include "rgpot/StillingerWeber/SWPot.hpp"
 #include "rgpot/StillingerWeber/SWSi.hpp"
 #include "rgpot/SuttonChen/SuttonChenScales.hpp"
 #include "rgpot/Tersoff/TersoffSiC.hpp"
@@ -623,6 +624,21 @@ Built make(const std::string &key, Reader &r, double fallback) {
     return own<EAMTablePot>(c);
   }
 #endif
+  if (key == "stillingerweber") {
+    const std::string path = r.text("file", "");
+    if (path.empty()) {
+      throw std::invalid_argument("StillingerWeber needs file <path>");
+    }
+    const int three = r.integer("threebody", 1);
+    if (three != 0 && three != 1) {
+      throw std::invalid_argument("StillingerWeber: threebody is 0 or 1");
+    }
+    r.finish();
+    const StillingerWeberConfig cfg = StillingerWeberConfig::fromFile(path, three == 1);
+    Built out = own<StillingerWeberPot>(cfg);
+    out.cutoff = out.locality.cutoff;
+    return out;
+  }
   if (key == "swsi1985") {
     return own<StillingerWeberSi>();
   }
@@ -667,7 +683,7 @@ Built make(const std::string &key, Reader &r, double fallback) {
 } // namespace
 
 std::string names() {
-  std::string out = "LJ Morse Buckingham Born Mie SuttonChen MEAM";
+  std::string out = "LJ Morse Buckingham Born Mie StillingerWeber SuttonChen MEAM";
 #ifdef RGPOT_POT_SPEC_HAS_CPMD
   out += " CPMD";
 #endif
