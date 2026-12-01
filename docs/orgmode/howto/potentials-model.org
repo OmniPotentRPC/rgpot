@@ -5,9 +5,9 @@
 
 * Analytic model surfaces
 
-The nine surfaces on this page are the analytic test potentials of rgpot.
-Eight are closed forms.
-The ninth, =CBE=, is the external H + CH4 surface behind a linked frontend.
+The ten surfaces on this page are the analytic test potentials of rgpot.
+Nine are closed forms.
+The tenth, =CBE=, is the external H + CH4 surface behind a linked frontend.
 They are the surfaces a saddle search is usually tried on first, because the
 stationary points are known and every call can return an exact Hessian-vector
 product.
@@ -19,11 +19,11 @@ that runs and the literature.
 
 A call takes the natural coordinates from the first =dimensions()= doubles of
 =ForceInput.pos= (Angstrom), returns the energy in eV, and writes the force
-(eV/Angstrom) as the negative gradient into the same entries of =F=. =evaluateCoordinates= returns the energy, the gradient and the product =H v= for a direction =v= in one call, which is how the examples read the curvature. Only =MullerBrown= has a Python class (=rgpot.MullerBrownPot=); the other eight have none. None is a name of =rgpot-eval= or of =pair_coeff=, because the name list of =engines/pot_spec.cpp= does not contain them; see [[file:../reference/potential_names.org][Potential
-names and options]]. They are reachable from C++, from =potserv= (see
-[[file:../reference/cli.org][command line]]), from the classical engine (see
-[[file:../reference/engine_abi.org][Engine plugin ABI]]) and from the C model
-API (see [[file:../reference/c_abi.org][C ABI]]).
+(eV/Angstrom) as the negative gradient into the same entries of =F=. =evaluateCoordinates= returns the energy, the gradient and the product =H v= for a direction =v= in one call, which is how the examples read the curvature. Only =MullerBrown= has a Python class (=rgpot.MullerBrownPot=); the other nine have none. None is a name of =rgpot-eval= or of =pair_coeff=, because the name list of =engines/pot_spec.cpp= does not contain them; see [[file:../reference/potential_names.org][Potential
+names and options]]. Each section names the C++ class and, where that path
+exists, the =potserv= name (see [[file:../reference/cli.org][command line]]),
+the classical engine name (see [[file:../reference/engine_abi.org][Engine plugin
+ABI]]) and the C model entry point (see [[file:../reference/c_abi.org][C ABI]]).
 
 Among the papers by Goswami on saddle searches, only the tutorial review on
 Bayesian optimization names a surface listed here in its text: it runs the
@@ -430,8 +430,8 @@ The three pairs are p = 0: atoms (0, 1), p = 1: atoms (1, 2) and p = 2: atoms
 (0, 2), each with a curve (De, re, exponent, S) and a distance r_p:
 
 - t_p = exp(-exponent (r_p - re)).
-- Singlet term es_p = De / (1 + S) (t_p^2 - 2 t_p).
-- Triplet term et_p = De / (1 - S) (t_p^2 + 2 t_p).
+- Singlet term es_p = De (t_p^2 - 2 t_p).
+- Triplet term et_p = (De / 2) (1 - S) / (1 + S) (t_p^2 + 2 t_p).
 - Coulomb term Q_p = (es_p + et_p) / 2.
 - Exchange term J_p = (es_p - et_p) / 2.
 - Energy E = Q_0 + Q_1 + Q_2 - sqrt(J_0^2 + J_1^2 + J_2^2 - J_0 J_1 - J_1 J_2
@@ -441,9 +441,10 @@ A zero bond length throws =std::domain_error=, and so does a vanishing radicand,
 because the root is not differentiable there.
 There is no cutoff or switch, and the coordinate count must be 9.
 For =HH2= all three pairs use the same curve.
-An isolated diatom at its =re= has the energy of minus De / (1 + S) in this
-form.
-For the curve below that is -4.1937 eV, whereas De is 4.7473 eV.
+An isolated diatom at its =re= has energy equal to the negative of De in
+this form. The triplet term does not change that limit.
+For the curve below, De is 4.7473 eV.
+The isolated diatom is -4.7473 eV.
 
 *** Parameters
 
@@ -533,16 +534,16 @@ int main() {
 
 #+attr_rgpot: output printed by the block above
 #+begin_example
-H + H2 at 30 A: -4.1937 eV, H2 bond 0.74129 A
-saddle: r01 1.35395 A, r12 1.35395 A, E -1.0855 eV
-barrier 3.1082 eV
-collinear Hessian eigenvalues -41.488 1.663 eV/A^2
+H + H2 at 30 A: -4.7473 eV, H2 bond 0.74129 A
+saddle: r01 0.93197 A, r12 0.93197 A, E -4.3131 eV
+barrier 0.4342 eV
+collinear Hessian eigenvalues -11.901 7.193 eV/A^2
 #+end_example
 
 
-The saddle point has equal bond lengths of 1.35395 Angstrom and one negative
-collinear eigenvalue.
-It lies 3.1082 eV above the separated H + H2 energy in this form.
+The saddle point has equal bond lengths of 0.93197 Angstrom and one
+negative collinear eigenvalue.
+It lies 0.4342 eV above the separated H + H2 energy in this form.
 Compare that value with the barrier of the system being modelled before using
 this preset as a quantitative H3 surface.
 
@@ -602,7 +603,7 @@ two files agree.
 
 With the conversion factors above these are De = 4.616 eV and re = 1.27455
 Angstrom for HCl, and De = 2.514 eV and re = 1.9879 Angstrom for Cl2.
-The source comment cites Connor, Mayne and Whitehead for the Morse curves and
+The source comment cites Connor, Jakubetz, Manz and Whitehead for the Morse curves and
 the Sato parameters.
 The registry record of that paper, J. Chem.
 Phys. 72, 6209 (1980), lists the authors Connor, Jakubetz, Manz and Whitehead.
@@ -686,17 +687,17 @@ int main() {
 
 #+attr_rgpot: output printed by the block above
 #+begin_example
-H + Cl2 -2.8343 eV, HCl + Cl -4.3261 eV, reaction -1.4919 eV
-saddle: r(H-Cl) 1.9223 A, r(Cl-Cl) 2.1894 A, E -1.6633 eV
-barrier 1.1710 eV
-collinear Hessian eigenvalues -21.884 3.431 eV/A^2
+H + Cl2 -2.5140 eV, HCl + Cl -4.6160 eV, reaction -2.1020 eV
+saddle: r(H-Cl) 2.2488 A, r(Cl-Cl) 2.0016 A, E -2.4488 eV
+barrier 0.0652 eV
+collinear Hessian eigenvalues -0.287 33.558 eV/A^2
 #+end_example
 
 
-The reaction energy of this surface is -1.4919 eV.
-The collinear saddle point has an H-Cl distance of 1.9223 Angstrom and a Cl-Cl
-distance of 2.1894 Angstrom.
-It lies 1.1710 eV above the reactants and has one negative eigenvalue.
+The reaction energy of this surface is -2.1020 eV.
+The collinear saddle point has an H-Cl distance of 2.2488 Angstrom
+and a Cl-Cl distance of 2.0016 Angstrom.
+It lies 0.0652 eV above the reactants and has one negative eigenvalue.
 Compare that value with the barrier of the system being modelled before using
 this preset as a quantitative H + Cl2 surface.
 
@@ -829,16 +830,16 @@ int main() {
 
 #+attr_rgpot: output printed by the block above
 #+begin_example
-F + H2 -4.2938 eV, HF + H -5.2496 eV, reaction -0.9559 eV
-saddle: r(F-H) 1.5180 A, r(H-H) 1.2739 A, E -1.2454 eV
-barrier 3.0484 eV
-collinear Hessian eigenvalues -51.590 2.281 eV/A^2
+F + H2 -4.7489 eV, HF + H -6.1263 eV, reaction -1.3774 eV
+saddle: r(F-H) 1.5413 A, r(H-H) 0.7618 A, E -4.7028 eV
+barrier 0.0462 eV
+collinear Hessian eigenvalues -0.434 55.048 eV/A^2
 #+end_example
 
 
-The reaction energy of this surface is -0.9559 eV.
-The collinear saddle point has an F-H distance of 1.5180 Angstrom and an H-H
-distance of 1.2739 Angstrom, 3.0484 eV above the reactants.
+The reaction energy of this surface is -1.3774 eV.
+The collinear saddle point has an F-H distance of 1.5413 Angstrom and
+an H-H distance of 0.7618 Angstrom, 0.0462 eV above the reactants.
 Compare that value with the barrier of the system being modelled before using
 this preset as a quantitative F + H2 surface.
 
@@ -848,6 +849,143 @@ this preset as a quantitative F + H2 surface.
   Phys. 23, 592-593 (1955), doi:10.1063/1.1742043.
   The paper behind the Sato parameter of the LEPS form.
 - The source names no paper for the =FH2= constants, so none is cited for them.
+- No paper by Goswami is cited for this surface.
+
+** =LepsCollinear= parameterised three-atom LEPS
+
+=LepsCollinear= is a collinear LEPS whose AB, BC and AC bonds each have a well
+depth, a range, an equilibrium distance and a Sato parameter.
+The historical preset is the Model I set chosen in Appendix A.1 of Jonsson,
+Mills and Jacobsen, Nudged elastic band method for finding minimum energy
+paths of transitions, in Classical and Quantum Dynamics in Condensed Phase
+Simulations (World Scientific, 1998).
+It takes the same nine Cartesian coordinates as the Morse presets, and
+=evaluateCollinear= reduces that path to the two bond lengths.
+
+- C++ :: =rgpot::LepsPot= with =rgpot::LepsCollinearParams= or
+  =rgpot::LepsCollinearPreset::Historical= in
+  =CppCore/rgpot/Models/ModelPots.hpp=.
+- Python :: none.
+- =rgpot-eval=, =pair_coeff= :: none.
+- =potserv= :: none.
+- Classical engine :: none.
+- C model API :: =rgpot_builtin_leps_collinear_new=, with
+  =rgpot_leps_collinear_config_historical= and
+  =rgpot_builtin_leps_collinear_eval=. A NULL config is the historical preset.
+
+*** Functional form
+
+The source evaluates this surface directly in eV and Angstrom.
+There is no Hartree or Bohr conversion.
+For bond p, with distance r_p, v_p = alpha_p (r_p - re_p) and
+t_p = exp(-v_p):
+
+- Coulomb term Q_p = 0.5 D_p (1.5 t_p^2 - t_p) / (1 + S_p).
+- Exchange term J_p = 0.25 D_p (t_p^2 - 6 t_p) / (1 + S_p).
+- Energy E = Q_AB + Q_BC + Q_AC - sqrt(J_AB^2 + J_BC^2 + J_AC^2 - J_AB J_BC
+  - J_BC J_AC - J_AB J_AC).
+
+The pairs are the same as the Morse presets: AB is atoms (0, 1), BC is atoms
+(1, 2) and AC is atoms (0, 2).
+Q and J follow Appendix A.1 of Jonsson, Mills and Jacobsen (1998).
+They are (1E + 3E) / (2 (1 + S)) and (1E - 3E) / (2 (1 + S)), with the
+Morse singlet 1E = D (t^2 - 2 t) and the anti-Morse triplet
+3E = (D / 2) (t^2 + 2 t).
+The shared divisor (1 + S) is that appendix equation.
+Sato's overlap weight scales the singlet and the triplet with opposite
+signs, and it is not this shared divisor.
+With the shared divisor an isolated diatom sits at -D / (1 + S)
+when D is positive, and at 1.5 D / (1 + S) when D is negative,
+not at -D.
+For the AB bond of this preset, D = 4.746 and S = 0.05, the positive
+value is -4.52 eV. The same bond with D = -4.746 sits at -6.78 eV.
+The Morse presets leave the singlet unscaled and multiply only
+the triplet by (1 - S) / (1 + S). That path is unchanged.
+=evaluateCollinear(r_AB, r_BC)= sets r_AC = r_AB + r_BC by placing the atoms
+at (0, 0, 0), (r_AB, 0, 0) and (r_AB + r_BC, 0, 0).
+It returns the energy and (dE/dr_AB, dE/dr_BC).
+dE/dr_AB is the x gradient of atom 1 plus the x gradient of atom 2, and
+dE/dr_BC is the x gradient of atom 2.
+The same call works on =HH2=, =HCl2= and =FH2=.
+A parameter that is not finite, an alpha or re that is not positive, or a
+Sato parameter with 1 + S <= 0 is rejected at construction.
+A distance that is not finite, or that is not positive, is rejected by
+=evaluateCollinear=.
+A zero bond length on the nine-coordinate path throws =std::domain_error=, and
+so does a vanishing radicand.
+
+*** Parameters
+
+| Bond | D (eV) | alpha (Angstrom^-1) | re (Angstrom) | S    |
+|------+--------+---------------------+---------------+------|
+| AB   | 4.746  | 1.942               | 0.742         | 0.05 |
+| BC   | 4.746  | 1.942               | 0.742         | 0.30 |
+| AC   | 3.445  | 1.942               | 0.742         | 0.05 |
+
+The table is =LepsCollinearPreset::Historical=.
+Any other finite positive alpha and re, with 1 + S > 0, is a valid bond.
+D is a well depth and may be negative; a non-finite D is rejected.
+The constants are stored as written, in eV and Angstrom.
+
+*** Example
+
+The program builds the historical preset and prints the reactant, the
+symmetric point and the product.
+
+#+attr_rgpot: run link=rgpot
+#+begin_src cpp
+#include <cstdio>
+
+#include "rgpot/Models/ModelPots.hpp"
+
+int main() {
+  const rgpot::LepsPot pot(rgpot::LepsCollinearPreset::Historical);
+  const auto reactant = pot.evaluateCollinear(0.742, 4.0);
+  const auto symmetric = pot.evaluateCollinear(0.929, 0.929);
+  const auto product = pot.evaluateCollinear(4.0, 0.742);
+  std::printf("reactant %.6f eV\n", reactant.energy);
+  std::printf("symmetric %.6f eV, above reactant %.6f eV\n",
+              symmetric.energy, symmetric.energy - reactant.energy);
+  std::printf("product %.6f eV\n", product.energy);
+  return 0;
+}
+#+end_src
+
+#+attr_rgpot: output printed by the block above
+#+begin_example
+reactant -4.518018 eV
+symmetric -3.322104 eV, above reactant 1.195914 eV
+product -3.648401 eV
+#+end_example
+
+The reactant energy is -4.518018 eV.
+The figure 1.195914 eV is the energy of the symmetric point (0.929, 0.929)
+above the reactant (0.742, 4.0).
+That point is not stationary.
+The gradient there is not symmetric, because S_AB is 0.05 and S_BC is 0.30.
+The product energy is -3.648401 eV.
+
+*** Literature
+
+- Sato, J. Chem. Phys. 23, 592-593 (1955), doi:10.1063/1.1742043.
+  Cited for the method name.
+  The overlap weight in that letter scales the singlet and the triplet
+  with opposite signs.
+- Jonsson, Mills and Jacobsen, Nudged elastic band method for finding
+  minimum energy paths of transitions, in Classical and Quantum Dynamics
+  in Condensed Phase Simulations (World Scientific, 1998), Appendix A.1.
+  The Model I constants in the table, and the Q and J equation with the
+  shared divisor (1 + S).
+  The appendix cites Polanyi and Wong only for the LEPS form.
+- Polanyi and Wong, J. Chem. Phys. 51, 1439-1450 (1969),
+  doi:10.1063/1.1672194.
+  The LEPS functional form.
+- Henkelman, Johannesson and Jonsson, Methods for finding saddle points
+  and minimum energy paths, in Theoretical Methods in Condensed Phase
+  Chemistry (2002), doi:10.1007/0-306-46949-9_10.
+  A related test surface that uses b = 0.80 with A and C fixed, plus a
+  harmonic term and a Gaussian.
+  It is not the source of this preset.
 - No paper by Goswami is cited for this surface.
 
 ** =DoubleWell= quartic well with harmonic partners

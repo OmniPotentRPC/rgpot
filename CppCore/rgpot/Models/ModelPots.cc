@@ -2,6 +2,7 @@
 // Copyright 2023--present rgpot developers
 
 #include "rgpot/Models/ModelPots.hpp"
+#include "rgpot/stress.hpp"
 #include "rgpot/ParamHash.hpp"
 #include "rgpot/units.hpp"
 
@@ -11,6 +12,7 @@
 #include <functional>
 #include <numbers>
 #include <stdexcept>
+#include <string>
 #include <utility>
 
 namespace rgpot {
@@ -180,12 +182,165 @@ std::array<Curve, 3> curves(LepsSystem system) {
   return {hcl, cl2, hcl};
 }
 
+// Collinear LEPS in eV and Angstrom. Per bond, v = alpha (r - re) and
+// t = exp(-v). Q and J follow Appendix A.1 of Jonsson, Mills and Jacobsen,
+// Nudged elastic band method for finding minimum energy paths of
+// transitions, in Classical and Quantum Dynamics in Condensed Phase
+// Simulations (World Scientific, 1998):
+//   Q = 0.5 D (1.5 t^2 - t) / (1 + S)
+//   J = 0.25 D (t^2 - 6 t) / (1 + S)
+// Those are (1E + 3E) / (2 (1 + S)) and (1E - 3E) / (2 (1 + S)), with the
+// Morse singlet 1E = D (t^2 - 2 t) and the anti-Morse triplet
+// 3E = (D / 2) (t^2 + 2 t). The shared (1 + S) divisor is that appendix
+// equation. Sato, J. Chem. Phys. 23, 592-593 (1955),
+// doi:10.1063/1.1742043, names the method. That letter scales the
+// singlet and the triplet by opposite overlap weights. radial() does
+// not: the singlet stays De (t^2 - 2 t) and only the triplet is
+// multiplied by (1 - S) / (1 + S). The shared divisor is not that
+// weight. With the shared divisor an isolated diatom sits at -D/(1+S)
+// when D is positive and at 1.5 D/(1+S) when D is negative, not at -D.
+// For the AB constants D = 4.746 and S = 0.05 the positive value is
+// -4.52 eV. D = -4.746 on that bond sits at -6.78 eV. The historical
+// constants are the Model I set chosen in that appendix, stored here
+// in eV and Angstrom.
+// Polanyi and Wong, J. Chem. Phys. 51, 1439-1450 (1969),
+// doi:10.1063/1.1672194, are cited there only for the LEPS form.
+// Henkelman, Johannesson and Jonsson, Methods for finding saddle points
+// and minimum energy paths, in Theoretical Methods in Condensed Phase
+// Chemistry (2002), doi:10.1007/0-306-46949-9_10, is a related test
+// surface with b = 0.80, A and C fixed, a harmonic term and a Gaussian.
+// It is not the source of these constants.
+Radial satoRadial(const LepsCollinearParams::Bond &bond, double r) {
+  const double v = bond.alpha * (r - bond.re);
+  const double ev = std::exp(-v);
+  const double e2 = std::exp(-2.0 * v);
+  const double denom = 1.0 + bond.s;
+  const double dev = -bond.alpha * ev;
+  const double de2 = -2.0 * bond.alpha * e2;
+  const double d2ev = bond.alpha * bond.alpha * ev;
+  const double d2e2 = 4.0 * bond.alpha * bond.alpha * e2;
+  const double q = 0.5 * bond.d * (1.5 * e2 - ev) / denom;
+  const double j = 0.25 * bond.d * (e2 - 6.0 * ev) / denom;
+  const double dq = 0.5 * bond.d * (1.5 * de2 - dev) / denom;
+  const double dj = 0.25 * bond.d * (de2 - 6.0 * dev) / denom;
+  const double d2q = 0.5 * bond.d * (1.5 * d2e2 - d2ev) / denom;
+  const double d2j = 0.25 * bond.d * (d2e2 - 6.0 * d2ev) / denom;
+  return {q, j, dq, dj, d2q, d2j};
+}
+
+ModelEvaluation satoLeps(std::span<const double> x, std::span<const double> v,
+                         const LepsCollinearParams &params) {
+  requireSize(x, v, 9);
+  constexpr std::array<std::array<std::size_t, 2>, 3> pairs{
+      {{0, 1}, {1, 2}, {0, 2}}};
+  const std::array<LepsCollinearParams::Bond, 3> bonds{params.ab, params.bc,
+                                                        params.ac};
+  std::array<std::array<double, 3>, 3> unit{}, dunit{};
+  std::array<double, 3> dr{};
+  std::array<Radial, 3> terms{};
+  for (std::size_t p = 0; p < 3; ++p) {
+    const auto [a, b] = pairs[p];
+    std::array<double, 3> delta{}, ddelta{};
+    double r2 = 0.0;
+    for (std::size_t k = 0; k < 3; ++k) {
+      delta[k] = x[3 * b + k] - x[3 * a + k];
+      ddelta[k] = v[3 * b + k] - v[3 * a + k];
+      r2 += delta[k] * delta[k];
+    }
+    const double r = std::sqrt(r2);
+    if (!(r > 0.0))
+      throw std::domain_error("LEPS zero bond length");
+    for (std::size_t k = 0; k < 3; ++k) {
+      unit[p][k] = delta[k] / r;
+      dr[p] += unit[p][k] * ddelta[k];
+    }
+    for (std::size_t k = 0; k < 3; ++k)
+      dunit[p][k] = (ddelta[k] - unit[p][k] * dr[p]) / r;
+    terms[p] = satoRadial(bonds[p], r);
+  }
+  const std::array<double, 3> j{terms[0].j, terms[1].j, terms[2].j};
+  const double exchange = j[0] * j[0] + j[1] * j[1] + j[2] * j[2] -
+                          j[0] * j[1] - j[1] * j[2] - j[2] * j[0];
+  if (!(exchange > 0.0))
+    throw std::domain_error("LEPS exchange root is not differentiable");
+  const double root = std::sqrt(exchange);
+  const std::array<double, 3> u{2.0 * j[0] - j[1] - j[2],
+                                2.0 * j[1] - j[0] - j[2],
+                                2.0 * j[2] - j[0] - j[1]};
+  std::array<double, 3> djdir{}, slope{}, dslope{};
+  for (std::size_t p = 0; p < 3; ++p)
+    djdir[p] = terms[p].dj * dr[p];
+  const double droot =
+      (u[0] * djdir[0] + u[1] * djdir[1] + u[2] * djdir[2]) / (2.0 * root);
+  for (std::size_t p = 0; p < 3; ++p) {
+    const double du =
+        2.0 * djdir[p] - djdir[(p + 1) % 3] - djdir[(p + 2) % 3];
+    const double rs = u[p] / (2.0 * root);
+    const double drs = du / (2.0 * root) - rs * droot / root;
+    // u * dJ / (2 root), left to right, is the rounding of the published
+    // collinear gradients. Dividing u by the root first misses a component
+    // by more than 1e-12 relative.
+    slope[p] = terms[p].dq - u[p] * terms[p].dj / (2.0 * root);
+    dslope[p] = terms[p].d2q * dr[p] - drs * terms[p].dj -
+                rs * terms[p].d2j * dr[p];
+  }
+  ModelEvaluation out{terms[0].q + terms[1].q + terms[2].q - root,
+                      std::vector<double>(9), std::vector<double>(9)};
+  for (std::size_t p = 0; p < 3; ++p) {
+    const auto [a, b] = pairs[p];
+    for (std::size_t k = 0; k < 3; ++k) {
+      const double g = slope[p] * unit[p][k];
+      const double h = dslope[p] * unit[p][k] + slope[p] * dunit[p][k];
+      out.gradient[3 * a + k] -= g;
+      out.gradient[3 * b + k] += g;
+      out.product[3 * a + k] -= h;
+      out.product[3 * b + k] += h;
+    }
+  }
+  return out;
+}
+
+void requireSatoBond(const LepsCollinearParams::Bond &bond, const char *which) {
+  if (!std::isfinite(bond.d) || !std::isfinite(bond.alpha) ||
+      !std::isfinite(bond.re) || !std::isfinite(bond.s))
+    throw std::invalid_argument(std::string("LEPS ") + which +
+                                " parameters must be finite");
+  if (!(bond.alpha > 0.0))
+    throw std::invalid_argument(std::string("LEPS ") + which +
+                                " alpha must be positive");
+  if (!(bond.re > 0.0))
+    throw std::invalid_argument(std::string("LEPS ") + which +
+                                " equilibrium distance must be positive");
+  if (!(1.0 + bond.s > 0.0))
+    throw std::invalid_argument(std::string("LEPS ") + which +
+                                " Sato parameter must satisfy 1 + S > 0");
+}
+
+void requireCollinear(const LepsCollinearParams &params) {
+  requireSatoBond(params.ab, "AB");
+  requireSatoBond(params.bc, "BC");
+  requireSatoBond(params.ac, "AC");
+}
+
+uint64_t collinearKey(const LepsCollinearParams &params) {
+  Fnv1a fp;
+  const LepsCollinearParams::Bond bonds[]{params.ab, params.bc, params.ac};
+  for (const LepsCollinearParams::Bond &bond : bonds) {
+    fp.f64(bond.d);
+    fp.f64(bond.alpha);
+    fp.f64(bond.re);
+    fp.f64(bond.s);
+  }
+  return fp.h;
+}
+
 } // namespace
 
 struct AnalyticModelPot::Impl {
   std::size_t dimensions;
   Kernel kernel;
   MullerBrownConfig mullerConfig{};
+  uint64_t paramsKey = 0;
 };
 
 AnalyticModelPot::AnalyticModelPot(PotType type, std::unique_ptr<Impl> impl)
@@ -214,6 +369,7 @@ void AnalyticModelPot::forceImpl(const ForceInput &in, ForceOut *out) const {
   std::fill_n(out->F, carrier, 0.0);
   for (std::size_t i = 0; i < dimensions(); ++i)
     out->F[i] = -got.gradient[i];
+  clearStress(out);
 }
 
 void AnalyticModelPot::hessianVectorImpl(const ForceInput &in, const double *v,
@@ -320,6 +476,48 @@ LepsPot::LepsPot(LepsSystem system)
                 }
                 return result;
               }})) {}
+
+LepsCollinearParams LepsCollinearParams::preset(LepsCollinearPreset which) {
+  if (which != LepsCollinearPreset::Historical)
+    throw std::invalid_argument("unknown LEPS collinear preset");
+  // eV and Angstrom. Not Hartree or Bohr.
+  return LepsCollinearParams{
+      {4.746, 1.942, 0.742, 0.05},
+      {4.746, 1.942, 0.742, 0.30},
+      {3.445, 1.942, 0.742, 0.05},
+  };
+}
+
+LepsPot::LepsPot(const LepsCollinearParams &params)
+    : AnalyticModelPot(
+          PotType::LepsCollinear,
+          (requireCollinear(params),
+           std::make_unique<Impl>(Impl{
+               9,
+               [params](auto x, auto v) { return satoLeps(x, v, params); },
+               {},
+               collinearKey(params)}))) {}
+
+LepsPot::LepsPot(LepsCollinearPreset preset)
+    : LepsPot(LepsCollinearParams::preset(preset)) {}
+
+LepsPot::CollinearValue LepsPot::evaluateCollinear(double rAB,
+                                                   double rBC) const {
+  if (!std::isfinite(rAB) || !std::isfinite(rBC))
+    throw std::invalid_argument("LEPS collinear distances must be finite");
+  if (!(rAB > 0.0) || !(rBC > 0.0))
+    throw std::domain_error("LEPS non-positive bond length");
+  if (dimensions() != 9)
+    throw std::invalid_argument(
+        "LEPS collinear evaluation needs nine coordinates");
+  const std::array<double, 9> coordinates{0.0, 0.0, 0.0, rAB,  0.0,
+                                           0.0, rAB + rBC, 0.0, 0.0};
+  const std::array<double, 9> direction{};
+  const ModelEvaluation got = evaluateCoordinates(coordinates, direction);
+  return {got.energy, got.gradient[3] + got.gradient[6], got.gradient[6]};
+}
+
+uint64_t LepsPot::paramsKey() const noexcept { return impl_->paramsKey; }
 
 DoubleWellPot::DoubleWellPot(std::size_t dimensions, double v0, double x0,
                              double omega, double coupling)

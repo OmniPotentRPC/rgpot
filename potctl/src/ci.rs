@@ -221,7 +221,13 @@ pub fn run_meson_test(
     if apply_darwin {
         apply_darwin_env_to_process(false)?;
     }
-    let meson_extra = env::var("POTCTL_MESON_EXTRA").unwrap_or_default();
+    // POTCTL_MESON_EXTRA is the darwin-env toolchain flags, which the call
+    // above may rewrite. POTCTL_MESON_ARGS is the leg's own options.
+    let meson_extra = format!(
+        "{} {}",
+        env::var("POTCTL_MESON_EXTRA").unwrap_or_default(),
+        env::var("POTCTL_MESON_ARGS").unwrap_or_default()
+    );
     let with_mpi = env::var("POTCTL_WITH_MPI").ok().as_deref() == Some("enabled");
     let mut setup_args: Vec<String> = vec!["setup".into(), build_dir.into()];
     setup_args.extend(meson_configure_args(rpc, cache, with_mpi, &meson_extra));

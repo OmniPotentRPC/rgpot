@@ -268,11 +268,40 @@ bool running_under_wine() {
 // directory young, so the sweep must keep it. Real Windows can set it.
 bool age_directory(const fs::path &dir) {
   std::error_code ec;
-  fs::last_write_time(dir,
-                      fs::file_time_type::clock::now() - unpack::kLeftoverAge -
-                          std::chrono::minutes(5),
-                      ec);
-  return !ec;
+  const auto when = fs::file_time_type::clock::now() - unpack::kLeftoverAge -
+                    std::chrono::minutes(5);
+  fs::last_write_time(dir, when, ec);
+  if (!ec) {
+    return true;
+  }
+#ifdef _WIN32
+  // MinGW's libstdc++ opens a directory without
+  // FILE_FLAG_BACKUP_SEMANTICS, so last_write_time fails. The sweep only
+  // reads the stamp. Set it with a backup handle.
+  const HANDLE handle =
+      CreateFileW(dir.c_str(), FILE_WRITE_ATTRIBUTES,
+                  FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
+                  nullptr, OPEN_EXISTING, FILE_FLAG_BACKUP_SEMANTICS, nullptr);
+  if (handle == INVALID_HANDLE_VALUE) {
+    return false;
+  }
+  FILETIME now{};
+  GetSystemTimeAsFileTime(&now);
+  ULARGE_INTEGER ticks;
+  ticks.LowPart = now.dwLowDateTime;
+  ticks.HighPart = now.dwHighDateTime;
+  const auto age = unpack::kLeftoverAge + std::chrono::minutes(5);
+  using filetime_ticks = std::chrono::duration<ULONGLONG, std::ratio<1, 10000000>>;
+  ticks.QuadPart -= std::chrono::duration_cast<filetime_ticks>(age).count();
+  FILETIME stamped{};
+  stamped.dwLowDateTime = ticks.LowPart;
+  stamped.dwHighDateTime = ticks.HighPart;
+  const BOOL ok = SetFileTime(handle, nullptr, nullptr, &stamped);
+  CloseHandle(handle);
+  return ok != 0;
+#else
+  return false;
+#endif
 }
 
 std::set<std::string> listing(const fs::path &dir) {

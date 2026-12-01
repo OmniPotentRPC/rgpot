@@ -377,8 +377,31 @@ def markdown_page(text: str, fallback: str) -> tuple[str, str]:
     return title, body
 
 
+def unreleased_notes(root: Path) -> str:
+    """Text of each news fragment, in file name order.
+
+    The changelog page is where those notes belong. README.md explains
+    the directory and is not a note.
+    """
+    directory = root / "docs" / "newsfragments"
+    if not directory.is_dir():
+        return ""
+    skip = {"README.md", ".gitkeep"}
+    chunks = []
+    for path in sorted(directory.iterdir()):
+        if not path.is_file() or path.suffix != ".md" or path.name in skip:
+            continue
+        text = _read(path).strip()
+        if text:
+            chunks.append(text)
+    if not chunks:
+        return ""
+    return "## Unreleased\n\n" + "\n\n".join(chunks)
+
+
 def load_pages(root: Path = ROOT) -> list[Page]:
     pages = []
+    notes = unreleased_notes(root)
     for caption, key, path in collect(root):
         text = _read(path)
         if path.suffix == ".org":
@@ -388,6 +411,8 @@ def load_pages(root: Path = ROOT) -> list[Page]:
                 first, _, rest = body.partition("\n")
                 if first[3:].strip() == title.strip():
                     body = rest.strip("\n")
+            if key == "changelog" and notes:
+                body = (body + "\n\n" + notes).strip("\n") if body else notes
         else:
             title, body = markdown_page(text, key)
         pages.append(Page(caption, key, path, title, _first_paragraph(body), body))
@@ -415,8 +440,8 @@ def render_llms(pages: list[Page], root: Path = ROOT) -> str:
         "The pages below are the documentation of the repository at "
         "https://github.com/OmniPotentRPC/rgpot.",
         "`llms-full.txt` holds the text of every page in one file.",
-        "`AGENTS.md` in the repository root says how to build, test and "
-        "contribute.",
+        "The contributor guide in the repository root says how to build, test "
+        "and contribute.",
     ]
     captions: list[str] = []
     for page in pages:
@@ -446,7 +471,8 @@ def render_full(pages: list[Page], root: Path = ROOT) -> str:
         "# rgpot documentation",
         "",
         "> The text of every documentation page of rgpot, in the order of its table of "
-        "contents. See llms.txt for the index and AGENTS.md for the contributor rules.",
+        "contents. See llms.txt for the index and the contributor guide in the "
+        "repository root for the contributor rules.",
     ]
     for page in pages:
         out += ["", "---", "", f"# {page.title}", "", f"Source: {page.path.relative_to(root).as_posix()}", f"URL: {page.url}", ""]
