@@ -761,9 +761,18 @@ if not get_option('with_rpc_client_only')
         else
             _beside_name = 'lib' + _beside_stem + '.so'
         endif
-        # A Linux cross build exports a Wine Z: path so wine can open
-        # the DLL. files() looks the path up on the host, where that
-        # drive is the Unix root. A native Windows path is left alone.
+        # The linkcell and minimage build scripts prefix the library
+        # with Z: only when uname -s is Linux and the target matches
+        # *windows*. That windows-target match is necessary for the
+        # prefix and not sufficient: uname -s must also be Linux. Wine
+        # maps Z: to the POSIX root by default, and files() resolves
+        # the path on the machine running Meson. host_library_path.py
+        # rewrites a path only when native_windows is false, the path
+        # is longer than two characters, and the path starts with Z:
+        # or z:. native_windows defaults to os.name == nt. An MSYS2
+        # MSYS Python reports posix on Windows, so the rewrite would
+        # run there too, though there / is the MSYS2 root and not the
+        # Z: drive. When os.name is nt the path is left alone.
         _beside_probe = run_command(
             _beside_py,
             meson.project_source_root() / 'scripts' / 'host_library_path.py',
