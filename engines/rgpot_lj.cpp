@@ -57,8 +57,8 @@ int main(int argc, char **argv) {
   double energy = 0.0;
   int has_stress = 0;
   double stress[9];
-  if (rgpot_lj_eval(xyz.data(), atomic_numbers.data(), static_cast<size_t>(n), box, u0,
-                    cutoff, psi, forces.data(), &energy, &has_stress, stress) != 0) {
+  if (rgpot_lj_eval2(xyz.data(), atomic_numbers.data(), static_cast<size_t>(n), box, u0,
+                    cutoff, psi, forces.data(), &energy, &has_stress, stress, 0) != 0) {
     std::fprintf(stderr, "evaluation rejected the geometry\n");
     return 1;
   }

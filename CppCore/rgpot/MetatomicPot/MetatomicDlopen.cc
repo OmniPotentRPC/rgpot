@@ -1,5 +1,6 @@
 // MIT License — dlopen frontend for libmetatomic_engine.so
 #include "rgpot/MetatomicPot/MetatomicDlopen.hpp"
+#include "rgpot/stress.hpp"
 #include "rgpot/abi/DynLib.hpp"
 #include "rgpot/abi/EngineDlopen.hpp"
 
@@ -93,6 +94,7 @@ void MetatomicDlopen::forceImpl(const ForceInput &in, ForceOut *out) const {
   if (rc != 0)
     throw std::runtime_error("MetatomicDlopen: force failed rc=" +
                              std::to_string(rc));
+  clearStress(out);
 }
 
 } // namespace rgpot

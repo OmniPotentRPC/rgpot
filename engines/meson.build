@@ -28,7 +28,7 @@ if host_system == 'windows'
     engines_cxx_args = ['-DRGPOT_STATIC']
     engines_rgpot_cxx = declare_dependency(
         link_with: [rgpot_core] + _linkto,
-        dependencies: _deps_sans_core + [vesin_dep, fastnlist_dep] + fortran_rt_deps,
+        dependencies: _deps_sans_core + [vesin_dep] + fortran_rt_deps,
         compile_args: engines_cxx_args,
     )
 endif
@@ -67,6 +67,8 @@ if not meson.is_subproject()
         subdir: 'rgpot',
     )
 endif
+# MSVC has no pthread.h. The source uses Win32 threads there, so the
+# test is built with every C compiler.
 test(
     'coupled_well_engine',
     executable(
@@ -273,6 +275,37 @@ test(
         cpp_args: rgpot_consumer_args,
     ),
     timeout: 60,
+)
+test(
+    'buckingham_pot_spec',
+    executable(
+        'test_buckingham_spec',
+        files('test_buckingham_spec.cpp'),
+        dependencies: [pot_spec_dep, engines_rgpot_cxx],
+        cpp_args: rgpot_consumer_args,
+    ),
+    timeout: 60,
+)
+test(
+    'born_pot_spec',
+    executable(
+        'test_born_spec',
+        files('test_born_spec.cpp'),
+        dependencies: [pot_spec_dep, engines_rgpot_cxx],
+        cpp_args: rgpot_consumer_args,
+    ),
+    timeout: 60,
+)
+test(
+    'meam_pot_spec',
+    executable(
+        'test_meam_pot_spec',
+        files('test_meam_pot_spec.cpp'),
+        dependencies: [pot_spec_dep, engines_rgpot_cxx],
+        cpp_args: rgpot_consumer_args,
+    ),
+    workdir: meson.project_source_root(),
+    timeout: 120,
 )
 
 lj_engine = shared_library(
@@ -789,22 +822,6 @@ endif
 abi_python = find_program('python3', 'python')
 abi_script = files('../scripts/abi_symbols.py')
 abi_baselines = files('../scripts/abi_baseline.txt')
-if has_fast_nlist and fastnlist_beside_lib.length() == 0
-    abi_baselines += files('../scripts/abi_baseline_fast.txt')
-endif
-# A static MinGW librgpot keeps the fast list in its own archive.
-if fastnlist_beside_lib.length() > 0
-    test(
-        'abi_symbols_fast',
-        abi_python,
-        args: [
-            abi_script,
-            fastnlist_beside_lib[0],
-            files('../scripts/abi_baseline_fast.txt'),
-        ],
-        timeout: 30,
-    )
-endif
 test(
     'abi_symbols',
     abi_python,
@@ -886,6 +903,12 @@ if openmm_opt.allowed() and python3_engines.found()
             timeout: 120,
         )
     endif
+endif
+
+have_nblib_engine = false
+nblib_opt = get_option('with_nblib')
+if nblib_opt.allowed()
+    subdir('nblib')
 endif
 
 native_lj_engine = shared_library(
@@ -1019,6 +1042,50 @@ if openmm_opt.allowed() and python3_engines.found()
                 env: external_env,
                 timeout: 120,
             )
+            if have_nblib_engine
+                engine_agreement = executable(
+                    'test_engine_agreement',
+                    files('nblib/test_engine_agreement.cpp'),
+                    link_with: rgpot,
+                    dependencies: [openmm_lib],
+                    include_directories: [rgpot_inc, openmm_inc],
+                    cpp_args: _args,
+                    build_rpath: openmm_libdir,
+                )
+                test(
+                    'md_engine_agreement',
+                    engine_agreement,
+                    args: [
+                        nblib_engine.full_path(),
+                        openmm_engine.full_path(),
+                    ],
+                    env: external_env,
+                    timeout: 300,
+                )
+                engine_analytic = executable(
+                    'test_engine_analytic',
+                    files('nblib/test_engine_analytic.cpp'),
+                    link_with: rgpot,
+                    dependencies: [openmm_lib],
+                    include_directories: [
+                        rgpot_inc,
+                        openmm_inc,
+                        include_directories('..'),
+                    ],
+                    cpp_args: _args,
+                    build_rpath: openmm_libdir,
+                )
+                test(
+                    'md_engine_analytic',
+                    engine_analytic,
+                    args: [
+                        nblib_engine.full_path(),
+                        openmm_engine.full_path(),
+                    ],
+                    env: external_env,
+                    timeout: 600,
+                )
+            endif
             foreach review_case : [
                 'equipartition',
                 'mean-force',
