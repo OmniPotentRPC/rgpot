@@ -721,10 +721,10 @@ A sentence after the fields names a class whose behaviour differs in detail.
 - Applies to :: rgpot::BornPot, rgpot::BuckinghamPot, rgpot::D2CpmdPot,
   rgpot::D2Pot, rgpot::EAMPot, rgpot::EAMTablePot, rgpot::EMTPot,
   rgpot::ExprPot, rgpot::LJClusterPot, rgpot::LJPot, rgpot::MEAMPot,
-  rgpot::MiePot, rgpot::MorsePot, rgpot::SPCEPot, rgpot::StillingerWeberSi,
-  rgpot::SuttonChenPot, rgpot::TIP4PPot, rgpot::TIP4PPtPot, rgpot::TersoffSiC,
-  rgpot::ZBLPot, rgpot::lr::CoulombPot, rgpot::lr::DispersionPot,
-  rgpot::lr::NlhPot
+  rgpot::MiePot, rgpot::MorsePot, rgpot::SPCEPot, rgpot::StillingerWeberPot,
+  rgpot::StillingerWeberSi, rgpot::SuttonChenPot, rgpot::TIP4PPot,
+  rgpot::TIP4PPtPot, rgpot::TersoffSiC, rgpot::ZBLPot, rgpot::lr::CoulombPot,
+  rgpot::lr::DispersionPot, rgpot::lr::NlhPot
 - Inputs :: none.
 - Units :: none.
 - Outputs :: a 64-bit FNV-1a hash of the parameters and a kernel version,
@@ -749,8 +749,9 @@ void setNeighbourMode(nlist::Mode mode) noexcept;
 #+end_src
 
 - Applies to :: rgpot::EAMPot, rgpot::EAMTablePot, rgpot::LJClusterPot,
-  rgpot::LJPot, rgpot::MorsePot, rgpot::StillingerWeberSi, rgpot::SuttonChenPot,
-  rgpot::TersoffSiC, rgpot::ZBLPot
+  rgpot::LJPot, rgpot::MorsePot, rgpot::StillingerWeberPot,
+  rgpot::StillingerWeberSi, rgpot::SuttonChenPot, rgpot::TersoffSiC,
+  rgpot::ZBLPot
 - Inputs :: =mode=: =nlist::Mode::Stored= keeps a Verlet list of candidate
   pairs, =nlist::Mode::Stream= walks the cells and stores no pairs,
   =nlist::Mode::Auto= (the default) stores when the index fits in the memory the
@@ -773,7 +774,8 @@ void forcePerAtom(const ForceInput &in, ForceOut *out, const PerAtomOut &atoms) 
 
 - Applies to :: rgpot::BornPot, rgpot::BuckinghamPot, rgpot::EAMTablePot,
   rgpot::EMTPot, rgpot::LJClusterPot, rgpot::LJPot, rgpot::MiePot,
-  rgpot::MorsePot, rgpot::SuttonChenPot, rgpot::ZBLPot
+  rgpot::MorsePot, rgpot::StillingerWeberPot, rgpot::SuttonChenPot,
+  rgpot::ZBLPot
 - Inputs :: =in= and =out= as for =forceImpl=; =atoms.energy= (nAtoms doubles or
   null) and =atoms.virial= (6 * nAtoms doubles or null).
 - Units :: per-atom energy and per-atom virial in eV.
@@ -798,6 +800,8 @@ void forcePerAtom(const ForceInput &in, ForceOut *out, const PerAtomOut &atoms) 
 
 =rgpot::LJClusterPot= always walks the cells here, so its energy can differ from
 =forceImpl= in the last bits.
+=rgpot::StillingerWeberPot= splits a pair term in half and an angle term in
+thirds.
 
 *** =.locality=
 
@@ -807,14 +811,14 @@ void forcePerAtom(const ForceInput &in, ForceOut *out, const PerAtomOut &atoms) 
 #+end_src
 
 - Applies to :: rgpot::BornPot, rgpot::BuckinghamPot, rgpot::EAMTablePot,
-  rgpot::LJPot, rgpot::MiePot, rgpot::MorsePot, rgpot::StillingerWeberSi,
-  rgpot::SuttonChenPot, rgpot::TersoffSiC
+  rgpot::LJPot, rgpot::MiePot, rgpot::MorsePot, rgpot::StillingerWeberPot,
+  rgpot::StillingerWeberSi, rgpot::SuttonChenPot, rgpot::TersoffSiC
 - Inputs :: none.
 - Units :: =cutoff= in the length unit of the potential: Angstrom for
   =rgpot::BornPot=, =rgpot::BuckinghamPot=, =rgpot::LJPot=, =rgpot::MiePot=,
-  =rgpot::MorsePot=, =rgpot::StillingerWeberSi= and =rgpot::TersoffSiC=, the
-  unit of =a= for =rgpot::SuttonChenPot= and the unit of the table for
-  =rgpot::EAMTablePot=.
+  =rgpot::MorsePot=, =rgpot::StillingerWeberPot=, =rgpot::StillingerWeberSi= and
+  =rgpot::TersoffSiC=, the unit of =a= for =rgpot::SuttonChenPot= and the unit
+  of the table for =rgpot::EAMTablePot=.
 - Outputs :: a =rgpot::Locality= from =CppCore/rgpot/Locality.hpp=.
   =cutoff= is the range of each site energy, =pairwise= is true when every
   energy term is a function of one pair distance, and =densities= is the number
@@ -846,9 +850,17 @@ many-body range with =densities= 1.
 =rgpot::SuttonChenPot= returns 0 when its cutoff is 0 or less, since it then
 keeps every pair.
 =rgpot::StillingerWeberSi= returns =kCut * kSigma= with =full= set and =reach= 2.
+=rgpot::StillingerWeberPot= returns the largest pair cutoff.
+With the angle term it sets =full= and =reach= 2.
+Without that term it sets =pairwise=.
 =rgpot::TersoffSiC= returns the silicon outer cutoff, 3 Angstrom, with =full=
 set and =reach= 2.
-Both have =densities= 0, and =ghostReach()= is twice the cutoff.
+=rgpot::StillingerWeberSi= and =rgpot::TersoffSiC= have =densities= 0, and
+=ghostReach()= is twice the cutoff.
+=rgpot::StillingerWeberPot= has =densities= 0 in both modes.
+With the angle term, =reach= is 2 and =ghostReach()= is twice the cutoff.
+With =three_body= false, =pairwise= is set, =reach= stays 1 and =ghostReach()=
+equals the cutoff.
 
 *** =.densityStage=
 

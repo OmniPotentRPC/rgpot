@@ -22,7 +22,7 @@ The contributor guide in the repository root says how to build, test and contrib
 - [Python package (PyPI)](https://rgpot.rgoswami.me/howto/pip-python.html): The rgpot package on PyPI ships manylinux (x86_64 and aarch64) and macOS wheels with:
 - [ASE calculators](https://rgpot.rgoswami.me/howto/ase.html): rgpot.ase is an optional extra (pip install 'rgpot[ase]', ASE 3.23 or newer). import rgpot does not import ASE.
 - [Run LAMMPS with a Python potential](https://rgpot.rgoswami.me/howto/lammps-fix-external.html): rgpot.lammps.FixExternal connects any Python rgpot potential to LAMMPS' fix external pf/callback.
-- [LAMMPS](https://rgpot.rgoswami.me/howto/engine-lammps.html): pair_style rgpot is a LAMMPS plugin that evaluates an rgpot potential and returns the energy, the forces and the global virial, and for LJ, Morse, Born, Buckingham, SuttonChen, EAMTable and EMT the per-atom energy...
+- [LAMMPS](https://rgpot.rgoswami.me/howto/engine-lammps.html): pair_style rgpot is a LAMMPS plugin that evaluates an rgpot potential and returns the energy, the forces and the global virial, and for LJ, Morse, Born, Buckingham, SuttonChen, EAMTable, EMT and StillingerWeber the...
 - [GROMACS](https://rgpot.rgoswami.me/howto/engine-gromacs.html): GROMACS 2026's NNPot module loads a TorchScript model.
 - [GROMACS QM/MM drop-in](https://rgpot.rgoswami.me/howto/engine-gromacs-qmmm.html): librgpot_gromacs puts any rgpot potential behind the C API of the CP2K library.
 - [OpenMM](https://rgpot.rgoswami.me/howto/engine-openmm.html): OpenMM has no callback that can call an arbitrary C++ potential.
@@ -45,7 +45,7 @@ The contributor guide in the repository root says how to build, test and contrib
 - [eOn Potentials Over rgpot](https://rgpot.rgoswami.me/howto/eon-rgpot.html): The **eOn ↔ rgpot** integration gives eOn access to rgpot's quantum-chemistry backends (**NWChem** via nwchemc, **CPMD** e.g.
 - [Pair and shifted potentials](https://rgpot.rgoswami.me/howto/potentials-pair.html): This page covers the classical pair potentials of rgpot and the three host wrappers around the shifted Lennard-Jones form.
 - [Metal and embedded-atom potentials](https://rgpot.rgoswami.me/howto/potentials-metals.html): Seven PotType enumerators evaluate metals with an embedded-atom or an effective-medium energy:
-- [Silicon potentials](https://rgpot.rgoswami.me/howto/potentials-silicon.html): Five PotType enumerators evaluate crystalline silicon in a periodic cell: the Stillinger-Weber potential in two variants (SWSi and SWSi1985), the environment-dependent interatomic potential (EDIP), the Lenosky...
+- [Silicon potentials](https://rgpot.rgoswami.me/howto/potentials-silicon.html): The sections below evaluate crystalline silicon in a periodic cell: the Stillinger-Weber potential in two variants (SWSi and SWSi1985), the same form with a parameter file (StillingerWeber), the environment-dependent...
 - [Water potentials](https://rgpot.rgoswami.me/howto/potentials-water.html): This page covers four water surfaces:
 - [Analytic model surfaces](https://rgpot.rgoswami.me/howto/potentials-model.html): The ten surfaces on this page are the analytic test potentials of rgpot.
 - [Quantum and machine-learned potentials](https://rgpot.rgoswami.me/howto/potentials-quantum.html): The potentials on this page do not evaluate a formula that rgpot owns.
@@ -82,6 +82,7 @@ The contributor guide in the repository root says how to build, test and contrib
 - [Build options](https://rgpot.rgoswami.me/reference/build_options.html): Meson is the primary build.
 - [PotentialConfig arms](https://rgpot.rgoswami.me/reference/potential_config.html): This page lists the arms of the Cap'n Proto PotentialConfig union and what potserv does with each.
 - [Stillinger-Weber silicon (1985)](https://rgpot.rgoswami.me/reference/sw_si.html): StillingerWeberSi (PotType::SWSi1985) evaluates the silicon potential of F.
+- [Stillinger-Weber parameter table](https://rgpot.rgoswami.me/reference/stillinger_weber.html): StillingerWeberPot (PotType::StillingerWeber) evaluates the two-body and three-body potential of Stillinger and Weber, Phys.
 - [Tersoff silicon-carbon (1989)](https://rgpot.rgoswami.me/reference/tersoff_sic.html): TersoffSiC is the 1989 silicon, carbon, and silicon-carbide kernel of J.
 - [MPI](https://rgpot.rgoswami.me/reference/mpi.html): with_mpi is a Meson feature option in meson_options.txt.
 - [C ABI of rgpot-core](https://rgpot.rgoswami.me/reference/c_abi.html): rgpot-core/include/rgpot.h declares the C ABI of the Rust crate rgpot-core.
