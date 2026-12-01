@@ -305,8 +305,9 @@ foreach _runtime : _runtime_libs
     else
         _runtime_name = 'lib' + _runtime_stem + '.so'
     endif
-    # Same Wine Z: rewrite as the build-tree copy in CppCore. files()
-    # looks the path up on the host. A native Windows path is left alone.
+    # Same rewrite as the build-tree copy in CppCore. files() resolves
+    # the path on the machine running Meson. When os.name is nt the path
+    # is left alone, including a real Z: drive.
     _runtime_probe = run_command(
         py,
         meson.project_source_root() / 'scripts' / 'host_library_path.py',

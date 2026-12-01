@@ -2,10 +2,18 @@
 # Copyright 2023--present rgpot developers
 """Print the host path of a library named by an environment variable.
 
-A Linux cross build of a Windows target exports the Wine path of the
-DLL, ``Z:\\...``. ``files()`` looks that path up on the host, where the
-``Z:`` drive is the Unix root. A native Windows build keeps the path it
-was given, including a real ``Z:`` drive.
+The linkcell and minimage build scripts prefix the library with
+``Z:`` only when ``uname -s`` is Linux and the target matches
+``*windows*``. That windows-target match is necessary for the prefix
+and not sufficient: ``uname -s`` must also be Linux. Wine maps ``Z:``
+to the POSIX root by default, and ``files()`` resolves the path on
+the machine running Meson. This script rewrites a path only when
+``native_windows`` is false, the path is longer than two characters,
+and the path starts with ``Z:`` or ``z:``. ``native_windows`` defaults
+to ``os.name == "nt"``. An MSYS2 MSYS Python reports ``posix`` on
+Windows, so the rewrite would run there too, though there ``/`` is
+the MSYS2 root and not the ``Z:`` drive. When ``os.name`` is ``nt``
+the script keeps the path it was given, including a real ``Z:`` drive.
 """
 
 from __future__ import annotations
@@ -17,8 +25,9 @@ import sys
 def host_library_path(path: str, *, native_windows: bool | None = None) -> str:
     """Return ``path`` as the host should open it.
 
-    ``native_windows`` defaults to ``os.name == "nt"``. Only a Wine
-    ``Z:`` path on a non-Windows host is rewritten.
+    ``native_windows`` defaults to ``os.name == "nt"``. A path longer
+    than two characters that starts with ``Z:`` or ``z:`` is rewritten
+    only when ``native_windows`` is false.
     """
     if native_windows is None:
         native_windows = os.name == "nt"
