@@ -6,8 +6,8 @@
 
 The C++ API in =include/rgpot/= wraps the C ABI of =rgpot-core= in move-only
 handles.
-=rgpot/rgpot.hpp= includes =errors.hpp=, =potential.hpp= and =types.hpp=, and
-=rpc_client.hpp= only when =RGPOT_HAS_RPC= is defined.
+=rgpot/rgpot.hpp= includes =errors.hpp=, =PotentialHandle.hpp= and =types.hpp=,
+and =rpc_client.hpp= only when =RGPOT_HAS_RPC= is defined.
 It does not include =CppCore/rgpot/Potential.hpp=; each potential header (for
 example =rgpot/LennardJones/LJPot.hpp=) brings in =rgpot::PotentialBase= and
 =rgpot::Potential=.
@@ -274,7 +274,7 @@ const double *stress_data() const noexcept;
   Inspect =has_stress()= before using them.
 - Errors :: none.
 
-** include/rgpot/potential.hpp
+** include/rgpot/PotentialHandle.hpp
 
 *** =rgpot::PotentialHandle=
 

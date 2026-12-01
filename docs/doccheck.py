@@ -541,7 +541,7 @@ def c_public_names(root: Path = ROOT) -> dict[str, CName]:
 
 CPP_API_HEADERS = (
     "include/rgpot/errors.hpp",
-    "include/rgpot/potential.hpp",
+    "include/rgpot/PotentialHandle.hpp",
     "include/rgpot/types.hpp",
     "include/rgpot/rpc_client.hpp",
 )
