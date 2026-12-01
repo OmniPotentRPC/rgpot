@@ -560,6 +560,23 @@ if(NOT RGPOT_RPC_CLIENT_ONLY)
     # process that dlopens the plugin.
     add_dependencies(rgpot_cuh2 rgpot)
     target_link_libraries(rgpot_cuh2 PRIVATE "$<TARGET_FILE:rgpot>")
+    if(APPLE)
+      # The plugin is Fortran sources plus this C++ archive. Link with
+      # the C++ driver so the dylib gets libc++, libSystem and the SDK
+      # the C++ objects were built for. OpenMP and the Fortran runtime
+      # follow the archive and satisfy the symbols it contributes.
+      set_target_properties(rgpot_cuh2 PROPERTIES LINKER_LANGUAGE CXX)
+      if(OpenMP_CXX_FOUND)
+        target_link_libraries(rgpot_cuh2 PRIVATE OpenMP::OpenMP_CXX)
+      endif()
+      if(CMAKE_Fortran_IMPLICIT_LINK_DIRECTORIES)
+        target_link_directories(
+          rgpot_cuh2 PRIVATE ${CMAKE_Fortran_IMPLICIT_LINK_DIRECTORIES})
+      endif()
+      foreach(runtime IN LISTS CMAKE_Fortran_IMPLICIT_LINK_LIBRARIES)
+        target_link_libraries(rgpot_cuh2 PRIVATE "${runtime}")
+      endforeach()
+    endif()
   endif()
   # A static Linux librgpot does not absorb rgpot_nlist, so the ABI
   # check reads that archive too. A shared librgpot names every
