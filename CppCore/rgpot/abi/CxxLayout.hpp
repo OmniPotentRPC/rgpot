@@ -132,8 +132,8 @@
 // The string is the row's tag. check_cxx_soversion.py requires the two
 // sets to be equal. No branch means every platform is unlisted.
 // aarch64, macOS and Windows stay unlisted until a no-cache CI stamp
-// line for soversion 5 is copied in. Their soversion-4 hashes are the
-// layouts from before LJPot and MorsePot grew their neighbour members.
+// line is copied in for the layout in which `Neighbours` holds a linkcell
+// grid in place of its bins.
 #if defined(RGPOT_OS_LINUX) && defined(RGPOT_ARCH_X86_64) &&                    \
     defined(RGPOT_STDLIB_LIBSTDCXX) && defined(RGPOT_MODEL_LP64)
 #define RGPOT_CXX_PLATFORM_LISTED 1
@@ -174,21 +174,19 @@ inline constexpr std::uint32_t kCxxLayoutRevision = 2;
 /// did not increase.
 ///
 /// This is not `RGPOT_ABI_LAYOUT_REVISION`. The C ABI stamp in `rgpot.h`
-/// is major 1, minor 10, layout revision 1. Minor 1 added
+/// is major 1, minor 11, layout revision 1. Minor 1 added
 /// `rgpot_eindir_abi_compatible`, minor 2 the Hessian-vector functions,
 /// minor 3 the fused-cache settings and error kind, minor 4 the Taylor
 /// jet functions, minor 5 the engine and RPC Hessian-vector exports,
 /// minor 6 `rgpot_potential_new_eam_table` and minor 8 the dense Hessian,
 /// the dual-number callbacks and the derivative capabilities and counts.
-/// Minor 9 added `rgpot_mdi_server_start` and minor 10
-/// `rgpot_rpc_client_select_orbitals`.
-/// The molecular-dynamics session, including its optional
-/// neighbour-exchange callbacks, is a C++ session vtable on librgpot.
-/// Those symbols are not exports of librgpot_core, so this C minor
-/// stays 10. `kCxxSoversion` stays 9: the session vtable is not a
-/// covered potential type, and `kCxxLayoutRevision` stays 2.
-/// No exported C struct of that header changed layout. The neighbour query
-/// is `RGPOT_NLIST_ABI` 4.
+/// Minor 9 added `rgpot_mdi_server_start`, minor 10
+/// `rgpot_rpc_client_select_orbitals`, and minor 11 the opt-in stress
+/// entry points. The molecular-dynamics session, including its optional
+/// neighbour-exchange callbacks, is a C++ session vtable on librgpot
+/// (not exports of librgpot_core). It did not move the soversion.
+/// `kCxxLayoutRevision` stays 2. No exported C struct of that header
+/// changed layout. The neighbour query is `RGPOT_NLIST_ABI` 4.
 /// The C API is exported from librgpot, so it has no shared library of
 /// its own and rides this SONAME. `librgpot_mpi` stays at soversion 3
 /// (`RGPOT_MPI_ABI_VERSION` 1, unchanged).
@@ -218,7 +216,13 @@ inline constexpr std::uint32_t kCxxLayoutRevision = 2;
 /// It also stamps `nlist::Builder` and `nlist::Walk`. Each holds only a
 /// pointer to its state, so a change to that state is not a layout change.
 /// It also adds a process-unique generation id to `Neighbours`.
-inline constexpr std::uint32_t kCxxSoversion = 9;
+/// `Neighbours` holds a shared linkcell grid where it held three bin
+/// arrays and the bin counts, which changes its size and the size of
+/// every potential that has one.
+/// 10 stamps `ForceInput::compute_stress`. The field grows `ForceInput`.
+/// 11 stamps `PotCaps::energyOnly` and `PotCaps::stochasticEnergy`, which
+/// `QMCPot` sets. The two fields grow `PotCaps`.
+inline constexpr std::uint32_t kCxxSoversion = 11;
 
 /// One recorded no-cache layout hash. `tag` is `kCxxPlatformTag`.
 struct CxxSoversionEntry {
@@ -230,8 +234,10 @@ struct CxxSoversionEntry {
 /// Rows are copied from `RGPOT_CXX_LAYOUT_STAMP` lines. An unlisted
 /// platform still compiles. How to update the table:
 /// docs/orgmode/contributing/developer/abi-bump.org.
+/// The linux row is the stamp the cxx-layout-stamp workflow printed on
+/// ubuntu-latest, the same value as a conda GCC 14 build outside CI.
 inline constexpr std::array<CxxSoversionEntry, 1> kCxxSoversionTable{{
-    {"linux-x86_64-libstdc++-lp64", 0xae154cf52b093341ull},
+    {"linux-x86_64-libstdc++-lp64", 0xd33080eff0cb6e42ull},
 }};
 
 /// This translation unit's platform tag (`os-arch-stdlib-datamodel`).
@@ -325,6 +331,7 @@ constexpr std::uint64_t compute_hash() {
   f.add(offsetof(ForceInput, pos));
   f.add(offsetof(ForceInput, atmnrs));
   f.add(offsetof(ForceInput, box));
+  f.add(offsetof(ForceInput, compute_stress));
   f.type<ForceOut>();
   f.add(offsetof(ForceOut, F));
   f.add(offsetof(ForceOut, energy));
@@ -346,6 +353,8 @@ constexpr std::uint64_t compute_hash() {
   f.add(offsetof(PotCaps, analyticHessian));
   f.add(offsetof(PotCaps, adHessian));
   f.add(offsetof(PotCaps, adHvp));
+  f.add(offsetof(PotCaps, energyOnly));
+  f.add(offsetof(PotCaps, stochasticEnergy));
   f.type<CalculatorGroup>();
   f.add(offsetof(CalculatorGroup, index));
   f.add(offsetof(CalculatorGroup, ranks));
@@ -430,6 +439,9 @@ constexpr std::uint64_t compute_hash() {
 
   // Polymorphic classes: size, alignment and the virtual-function counts.
   // offsetof is not defined for them.
+  // MEAMPot is not folded. m_config changes sizeof(MEAMPot), and
+  // rgpot_meam_config is not folded either, so neither size moves
+  // this hash.
   f.type<PotentialBase>();
   f.add(kPotentialBaseVirtuals +
         (kFeatures != 0 ? kPotentialBaseCacheVirtuals : 0u));

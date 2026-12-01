@@ -36,6 +36,7 @@
 #include "rgpot/ExternalPot/ExternalPot.hpp"
 #include "rgpot/LennardJones/LJClusterPot.hpp"
 #include "rgpot/LennardJones/LJPot.hpp"
+#include "rgpot/MEAM/MEAMPot.hpp"
 #include "rgpot/Models/ModelPots.hpp"
 #include "rgpot/Morse/MorsePot.hpp"
 #include "rgpot/StillingerWeber/SWSi.hpp"
@@ -650,6 +651,30 @@ auto bind_lj_like(nb::module_ &m, const char *name, const char *init_doc) {
   return cls;
 }
 
+/// caps() and evaluate(), so a kernel that writes stress is visible to
+/// the ASE calculator. __call__ stays the energy, forces and variance tuple.
+template <typename Pot>
+void bind_force_surface(nb::class_<Pot> &cls) {
+  cls.def("caps", [](const Pot &self) {
+    return rgpot::pybind::caps_dict(self.caps());
+  });
+  cls.def(
+      "evaluate",
+      [](Pot &self, const F64 &positions, nb::handle atom_types,
+         const F64 &box, bool compute_stress) {
+        auto geom = rgpot::pybind::read_geom(positions, atom_types, box);
+        auto result = rgpot::pybind::run_detached([&] {
+          return rgpot::pybind::run_force(self, geom, compute_stress);
+        });
+        return rgpot::pybind::result_dict(result);
+      },
+      nb::arg("positions").noconvert(), nb::arg("atom_types"),
+      nb::arg("box").noconvert(), nb::arg("compute_stress") = false,
+      "Energy, forces, variance, and the Cauchy stress when compute_stress "
+      "is true and the kernel computes one. The kernel runs with the "
+      "interpreter released.");
+}
+
 template <typename Pot>
 void bind_md_native_pot(nb::module_ &m, const char *name,
                         const char *unit_label) {
@@ -674,6 +699,7 @@ void bind_md_native_pot(nb::module_ &m, const char *name,
           (std::string("Zero crossing stored for ") + unit_label +
            ", nanometres.")
               .c_str());
+  bind_force_surface(cls);
 }
 
 } // namespace
@@ -1041,7 +1067,64 @@ NB_MODULE(_core, m) {
     out["rasmussen"] = self.primary().config().rasmussen;
     return out;
   });
-  rgpot::pybind::bind_calls(emt_cls);
+  // EMT writes Ec + Eas - E0 on each atom. This docstring omits the
+  // shared pair half-split sentence.
+  rgpot::pybind::bind_calls(
+      emt_cls, nullptr,
+      "evaluate() plus energies, shape (N,), eV, summing to energy. "
+      "virials is None unless compute_stress is true. When compute_stress "
+      "is true, virials has shape (N, 6), eV, Voigt xx yy zz yz xz xy, "
+      "and its rows sum to -volume * stress. The kernel runs with the "
+      "interpreter released.");
+
+  auto meam_cls = nb::class_<PotHolder<rgpot::MEAMPot>>(m, "MEAMPot");
+  meam_cls.def(
+      "__init__",
+      [](PotHolder<rgpot::MEAMPot> *self, const std::string &library,
+         const std::string &parameters, const std::vector<std::string> &elements,
+         const std::vector<int> &atomic_numbers, bool periodic, bool stress) {
+        auto cfg = std::make_shared<rgpot::MEAMConfig>();
+        cfg->library = library;
+        cfg->parameters = parameters;
+        cfg->elements = elements;
+        cfg->atomic_numbers = atomic_numbers;
+        cfg->periodic = periodic;
+        cfg->stress = stress;
+        new (self) PotHolder<rgpot::MEAMPot>(
+            [cfg] { return std::make_unique<rgpot::MEAMPot>(*cfg); });
+      },
+      nb::arg("library"), nb::arg("parameters") = "",
+      nb::arg("elements") = std::vector<std::string>{},
+      nb::arg("atomic_numbers") = std::vector<int>{}, nb::arg("periodic") = true,
+      nb::arg("stress") = false,
+      "Modified embedded-atom potential. library is a LAMMPS meam library "
+      "file and parameters the optional parameter file. elements selects "
+      "and orders the library entries; an empty list loads every entry in "
+      "file order and validates each one, including a later row that "
+      "repeats a name. atomic_numbers overrides the number read from each "
+      "name. An empty list uses the ielement column when the name has "
+      "none. A zero entry uses that column. "
+      "periodic counts every image inside the screening reach, and stress "
+      "writes the Cauchy stress.");
+  meam_cls.def("config", [](const PotHolder<rgpot::MEAMPot> &self) {
+    const rgpot::MEAMConfig &cfg = self.primary().config();
+    nb::dict out;
+    out["library"] = cfg.library;
+    out["parameters"] = cfg.parameters;
+    out["elements"] = cfg.elements;
+    out["atomic_numbers"] = cfg.atomic_numbers;
+    out["periodic"] = cfg.periodic;
+    out["stress"] = cfg.stress;
+    return out;
+  });
+  meam_cls.def_prop_ro("cutoff", [](const PotHolder<rgpot::MEAMPot> &self) {
+    return self.primary().cutoff();
+  }, "Radial cutoff rc of the model, in Angstrom.");
+  rgpot::pybind::bind_calls(
+      meam_cls,
+      "Energy, forces, variance, and the Cauchy stress when this potential "
+      "was built with stress true, or when compute_stress is true. The "
+      "kernel runs with the interpreter released.");
 
 #ifdef RGPOT_HAS_FORTRAN_POTS
   bind_default_pot<rgpot::fortranpots::SWPot>(m, "SWPot");
@@ -1078,16 +1161,19 @@ NB_MODULE(_core, m) {
       .def(
           "evaluate",
           [](rgpot::StillingerWeberSi &self, const F64 &positions,
-             nb::handle atom_types, const F64 &box) {
+             nb::handle atom_types, const F64 &box, bool compute_stress) {
             auto geom = rgpot::pybind::read_geom(positions, atom_types, box);
             rgpot::pybind::FullResult result = rgpot::pybind::run_detached(
-                [&] { return rgpot::pybind::run_force(self, geom); });
+                [&] {
+                  return rgpot::pybind::run_force(self, geom, compute_stress);
+                });
             return rgpot::pybind::result_dict(result);
           },
           nb::arg("positions").noconvert(), nb::arg("atom_types"),
-          nb::arg("box").noconvert(),
-          "Energy, forces, variance, and the Cauchy stress, shape (3, 3), "
-          "in eV/Angstrom^3. The kernel runs detached.")
+          nb::arg("box").noconvert(), nb::arg("compute_stress") = false,
+          "Energy, forces, variance, and, when compute_stress is true, the "
+          "Cauchy stress, shape (3, 3), in eV/Angstrom^3. The kernel runs "
+          "detached.")
       .def("energy_gradient", &energy_gradient_call<rgpot::StillingerWeberSi>,
            nb::arg("positions").noconvert(), nb::arg("atom_types"),
            nb::arg("box").noconvert(),
@@ -1122,19 +1208,19 @@ NB_MODULE(_core, m) {
       .def(
           "evaluate",
           [](rgpot::TersoffSiC &self, const F64 &positions,
-             nb::handle atom_types, const F64 &box) {
+             nb::handle atom_types, const F64 &box, bool compute_stress) {
             auto geom = rgpot::pybind::read_geom(positions, atom_types, box);
-            rgpot::pybind::FullResult result;
-            {
-              nb::gil_scoped_release release;
-              result = rgpot::pybind::run_force(self, geom);
-            }
+            rgpot::pybind::FullResult result = rgpot::pybind::run_detached(
+                [&] {
+                  return rgpot::pybind::run_force(self, geom, compute_stress);
+                });
             return rgpot::pybind::result_dict(result);
           },
           nb::arg("positions").noconvert(), nb::arg("atom_types"),
-          nb::arg("box").noconvert(),
-          "Energy, forces, variance, and the Cauchy stress, shape (3, 3), "
-          "in eV/Angstrom^3. The kernel runs detached.")
+          nb::arg("box").noconvert(), nb::arg("compute_stress") = false,
+          "Energy, forces, variance, and, when compute_stress is true, the "
+          "Cauchy stress, shape (3, 3), in eV/Angstrom^3. The kernel runs "
+          "detached.")
       .def("energy_gradient", &energy_gradient_call<rgpot::TersoffSiC>,
            nb::arg("positions").noconvert(), nb::arg("atom_types"),
            nb::arg("box").noconvert(),
@@ -1181,8 +1267,8 @@ NB_MODULE(_core, m) {
       nb::arg("atm") = true, nb::arg("periodic") = false,
       "Grimme D4 through dftd4, in eV. functional is a dftd4 method key "
       "whose rational damping parameters dftd4 supplies. periodic passes "
-      "the box as a 3D lattice and returns the stress; off, the box is "
-      "ignored.");
+      "the box as a 3D lattice. The Cauchy stress is returned only when "
+      "periodic is set and compute_stress is true. Off, the box is ignored.");
   d4.def("config", [](const PotHolder<rgpot::D4Pot> &self) {
     const rgpot::D4Config &cfg = self.primary().config();
     nb::dict out;
@@ -1534,6 +1620,7 @@ NB_MODULE(_core, m) {
       nb::arg("positions").noconvert(), nb::arg("atom_types"),
       nb::arg("box").noconvert(),
       "Energy, forces and variance. Positions are Angstrom, energy is eV.");
+  bind_force_surface(lammps);
   bind_md_native_pot<rgpot::GromacsPot>(m, "GromacsPot", "GROMACS");
   bind_md_native_pot<rgpot::OpenMMPot>(m, "OpenMMPot", "OpenMM");
 

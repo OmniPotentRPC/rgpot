@@ -11,11 +11,13 @@
 #endif
 
 #include <array>
+#include <cerrno>
 #include <cmath>
 #include <cstdint>
 #include <limits>
 #include <numbers>
 #include <random>
+#include <string>
 #include <vector>
 
 namespace {
@@ -562,4 +564,449 @@ TEST_CASE("Muller-Brown paramsKey follows the parameter lists") {
   REQUIRE(published.paramsKey() != other.paramsKey());
   REQUIRE(published.config().amplitude == same.config().amplitude);
   REQUIRE(other.config().amplitude[0] == -400.0);
+}
+
+void expectRegression(double got, double expected) {
+  if (got == expected)
+    return;
+  REQUIRE(std::abs(expected) > 0.0);
+  REQUIRE(std::abs(got - expected) <= 1e-12 * std::abs(expected));
+}
+
+std::array<double, 9> collinearCarrier(double rAB, double rBC) {
+  return {0.0, 0.0, 0.0, rAB, 0.0, 0.0, rAB + rBC, 0.0, 0.0};
+}
+
+struct RegressionRow {
+  const char *name;
+  double rAB;
+  double rBC;
+  double energy;
+  double dEdrAB;
+  double dEdrBC;
+};
+
+void expectRows(const rgpot::LepsPot &pot,
+                const std::array<RegressionRow, 4> &rows) {
+  const std::array<double, 9> direction{};
+  for (const RegressionRow &row : rows) {
+    INFO(row.name);
+    const auto got = pot.evaluateCollinear(row.rAB, row.rBC);
+    expectRegression(got.energy, row.energy);
+    expectRegression(got.dEdrAB, row.dEdrAB);
+    expectRegression(got.dEdrBC, row.dEdrBC);
+    const auto nine =
+        pot.evaluateCoordinates(collinearCarrier(row.rAB, row.rBC), direction);
+    REQUIRE(got.energy == nine.energy);
+    REQUIRE(got.dEdrAB == nine.gradient[3] + nine.gradient[6]);
+    REQUIRE(got.dEdrBC == nine.gradient[6]);
+  }
+}
+
+TEST_CASE("HH2 collinear reduction matches regression values of this implementation") {
+  const rgpot::LepsPot pot(rgpot::LepsSystem::HH2);
+  REQUIRE(pot.paramsKey() == 0);
+  REQUIRE(rgpot::LepsPot(rgpot::LepsSystem::HCl2).paramsKey() == 0);
+  REQUIRE(rgpot::LepsPot(rgpot::LepsSystem::FH2).paramsKey() == 0);
+  const std::array<RegressionRow, 4> rows{{
+      {"reactant", 0.742, 4.0, -4.7464964606477817, 2.5123015242487497e-02,
+       -1.5441232219936144e-03},
+      {"symmetric", 0.929, 0.929, -4.3129704243874567, -4.9460519246303410e-02,
+       -4.9460519246303410e-02},
+      {"mid", 1.0, 1.5, -3.9805605278847978, 3.8438372331858921,
+       1.1042963807760611e-01},
+      {"product", 4.0, 0.742, -4.7464964606477826, -1.5441232219936193e-03,
+       2.5123015242507481e-02},
+  }};
+  expectRows(pot, rows);
+}
+
+TEST_CASE("historical collinear LEPS matches regression values of this implementation") {
+  const rgpot::LepsPot preset(rgpot::LepsCollinearPreset::Historical);
+  const auto params = rgpot::LepsCollinearParams::preset(
+      rgpot::LepsCollinearPreset::Historical);
+  const rgpot::LepsPot built(params);
+  REQUIRE(preset.getType() == rgpot::PotType::LepsCollinear);
+  REQUIRE(preset.dimensions() == 9);
+  REQUIRE(preset.paramsKey() != 0);
+  REQUIRE(preset.paramsKey() == built.paramsKey());
+  auto shifted = params;
+  shifted.bc.s = 0.05;
+  REQUIRE(rgpot::LepsPot(shifted).paramsKey() != preset.paramsKey());
+  const std::array<RegressionRow, 4> rows{{
+      {"reactant", 0.742, 4.0, -4.5180180009691506, -6.8558416227707257e-04,
+       -3.8562518645195798e-03},
+      {"symmetric", 0.929, 0.929, -3.3221044464798140, 6.1820916016646010e-01,
+       -1.7295589224995147e+00},
+      {"mid", 1.0, 1.5, -3.5929939067135575, 3.7887760673683091,
+       -3.9411457694272101e-01},
+      {"product", 4.0, 0.742, -3.6484014387650938, -4.6003892275522235e-03,
+       -6.9487887740189041e-04},
+  }};
+  expectRows(preset, rows);
+  // (0.929, 0.929) is the symmetric geometry. The bond gradients there
+  // are not zero, so it is not a stationary point.
+  const auto symmetric = preset.evaluateCollinear(0.929, 0.929);
+  REQUIRE(symmetric.dEdrAB != symmetric.dEdrBC);
+  REQUIRE(std::hypot(symmetric.dEdrAB, symmetric.dEdrBC) > 1.0);
+}
+
+TEST_CASE("historical collinear LEPS has one negative curvature at its saddle") {
+  const rgpot::LepsPot pot(rgpot::LepsCollinearPreset::Historical);
+  constexpr double kStep = 1e-6;
+  constexpr double kGradTol = 1e-8;
+  double rAB = 1.15;
+  double rBC = 0.86;
+  double norm = 0.0;
+  for (int it = 0; it < 40; ++it) {
+    const auto g = pot.evaluateCollinear(rAB, rBC);
+    norm = std::hypot(g.dEdrAB, g.dEdrBC);
+    if (norm < kGradTol)
+      break;
+    const auto abPlus = pot.evaluateCollinear(rAB + kStep, rBC);
+    const auto abMinus = pot.evaluateCollinear(rAB - kStep, rBC);
+    const auto bcPlus = pot.evaluateCollinear(rAB, rBC + kStep);
+    const auto bcMinus = pot.evaluateCollinear(rAB, rBC - kStep);
+    const double h11 = (abPlus.dEdrAB - abMinus.dEdrAB) / (2.0 * kStep);
+    const double h12 = (bcPlus.dEdrAB - bcMinus.dEdrAB) / (2.0 * kStep);
+    const double h21 = (abPlus.dEdrBC - abMinus.dEdrBC) / (2.0 * kStep);
+    const double h22 = (bcPlus.dEdrBC - bcMinus.dEdrBC) / (2.0 * kStep);
+    const double det = h11 * h22 - h12 * h21;
+    REQUIRE(std::abs(det) > 0.0);
+    rAB -= (h22 * g.dEdrAB - h12 * g.dEdrBC) / det;
+    rBC -= (h11 * g.dEdrBC - h21 * g.dEdrAB) / det;
+  }
+  const auto got = pot.evaluateCollinear(rAB, rBC);
+  norm = std::hypot(got.dEdrAB, got.dEdrBC);
+  REQUIRE(norm < kGradTol);
+  REQUIRE(std::abs(rAB - rBC) > 0.1);
+  const auto abPlus = pot.evaluateCollinear(rAB + kStep, rBC);
+  const auto abMinus = pot.evaluateCollinear(rAB - kStep, rBC);
+  const auto bcPlus = pot.evaluateCollinear(rAB, rBC + kStep);
+  const auto bcMinus = pot.evaluateCollinear(rAB, rBC - kStep);
+  const double h11 = (abPlus.dEdrAB - abMinus.dEdrAB) / (2.0 * kStep);
+  const double h12 = (bcPlus.dEdrAB - bcMinus.dEdrAB) / (2.0 * kStep);
+  const double h21 = (abPlus.dEdrBC - abMinus.dEdrBC) / (2.0 * kStep);
+  const double h22 = (bcPlus.dEdrBC - bcMinus.dEdrBC) / (2.0 * kStep);
+  const double tr = h11 + h22;
+  const double det = h11 * h22 - h12 * h21;
+  const double disc = tr * tr / 4.0 - det;
+  REQUIRE(disc > 0.0);
+  const double half = std::sqrt(disc);
+  REQUIRE(tr / 2.0 - half < 0.0);
+  REQUIRE(tr / 2.0 + half > 0.0);
+}
+
+TEST_CASE("historical collinear gradient matches a central difference") {
+  constexpr double kStep = 1e-6;
+  constexpr double kTolerance = 2e-7;
+  const rgpot::LepsPot pot(rgpot::LepsCollinearPreset::Historical);
+  const auto base = pot.evaluateCollinear(1.0, 1.5);
+  const auto abPlus = pot.evaluateCollinear(1.0 + kStep, 1.5);
+  const auto abMinus = pot.evaluateCollinear(1.0 - kStep, 1.5);
+  const auto bcPlus = pot.evaluateCollinear(1.0, 1.5 + kStep);
+  const auto bcMinus = pot.evaluateCollinear(1.0, 1.5 - kStep);
+  const double dAB = (abPlus.energy - abMinus.energy) / (2.0 * kStep);
+  const double dBC = (bcPlus.energy - bcMinus.energy) / (2.0 * kStep);
+  REQUIRE(std::abs(base.dEdrAB - dAB) <= kTolerance * (1.0 + std::abs(dAB)));
+  REQUIRE(std::abs(base.dEdrBC - dBC) <= kTolerance * (1.0 + std::abs(dBC)));
+
+  const std::array<double, 9> x{0.2, -0.1, 0.3, 1.4, 0.2, -0.4, 2.1, 0.5, 0.1};
+  const std::array<double, 9> direction{0.2, -0.1, 0.05, -0.3, 0.1,
+                                         0.2, 0.15, -0.05, 0.1};
+  const std::array<double, 9> zero{};
+  const auto gradient = pot.evaluateCoordinates(x, zero).gradient;
+  for (std::size_t i = 0; i < x.size(); ++i) {
+    auto plus = x;
+    auto minus = x;
+    plus[i] += kStep;
+    minus[i] -= kStep;
+    const double central = (pot.evaluateCoordinates(plus, zero).energy -
+                            pot.evaluateCoordinates(minus, zero).energy) /
+                           (2.0 * kStep);
+    REQUIRE(std::abs(gradient[i] - central) <=
+            kTolerance * (1.0 + std::abs(central)));
+  }
+  auto plus = x;
+  auto minus = x;
+  for (std::size_t i = 0; i < x.size(); ++i) {
+    plus[i] += kStep * direction[i];
+    minus[i] -= kStep * direction[i];
+  }
+  const auto gp = pot.evaluateCoordinates(plus, zero).gradient;
+  const auto gm = pot.evaluateCoordinates(minus, zero).gradient;
+  const auto product = pot.evaluateCoordinates(x, direction).product;
+  for (std::size_t i = 0; i < x.size(); ++i) {
+    const double central = (gp[i] - gm[i]) / (2.0 * kStep);
+    REQUIRE(std::abs(product[i] - central) <=
+            5e-5 * (1.0 + std::abs(central)));
+  }
+}
+
+TEST_CASE("symmetric collinear LEPS swaps the bond gradients") {
+  const rgpot::LepsCollinearParams symmetric{
+      {4.0, 1.5, 0.8, 0.1},
+      {4.0, 1.5, 0.8, 0.1},
+      {3.0, 1.2, 0.9, 0.2},
+  };
+  const rgpot::LepsPot pot(symmetric);
+  const auto forward = pot.evaluateCollinear(1.1, 1.7);
+  const auto swapped = pot.evaluateCollinear(1.7, 1.1);
+  // Swapping the distances swaps two rounded sums, so the values agree
+  // to a few ulps rather than bit for bit.
+  close(forward.energy, swapped.energy, 4.0);
+  close(forward.dEdrAB, swapped.dEdrBC, 4.0);
+  close(forward.dEdrBC, swapped.dEdrAB, 4.0);
+  const std::array<double, 9> x{0.1, 0.2, -0.1, 1.5, -0.2, 0.3, 2.4, 0.4, -0.2};
+  const std::array<double, 9> a{0.2, -0.1, 0.3, -0.4, 0.2, 0.1, 0.3, -0.2, -0.1};
+  const std::array<double, 9> b{-0.1, 0.3, 0.2, 0.2, -0.3, 0.1, -0.2, 0.15, 0.05};
+  const auto ha = pot.evaluateCoordinates(x, a).product;
+  const auto hb = pot.evaluateCoordinates(x, b).product;
+  double left = 0.0, right = 0.0, scale = 1.0;
+  for (std::size_t i = 0; i < 9; ++i) {
+    left += a[i] * hb[i];
+    right += b[i] * ha[i];
+    scale += std::abs(ha[i]) + std::abs(hb[i]);
+  }
+  close(left, right, scale);
+  for (std::size_t axis = 0; axis < 3; ++axis)
+    close(ha[axis] + ha[3 + axis] + ha[6 + axis], 0.0, scale);
+}
+
+void requireMessage(const rgpot::LepsCollinearParams &params,
+                    const char *fragment) {
+  try {
+    rgpot::LepsPot pot(params);
+    FAIL("expected LEPS parameter rejection");
+  } catch (const std::invalid_argument &error) {
+    REQUIRE(std::string(error.what()).find(fragment) != std::string::npos);
+  }
+}
+
+TEST_CASE("collinear LEPS rejects a non-finite parameter") {
+  const auto base = rgpot::LepsCollinearParams::preset(
+      rgpot::LepsCollinearPreset::Historical);
+  const double bad = std::numeric_limits<double>::infinity();
+  for (const auto assign : {&rgpot::LepsCollinearParams::ab,
+                            &rgpot::LepsCollinearParams::bc,
+                            &rgpot::LepsCollinearParams::ac}) {
+    auto params = base;
+    (params.*assign).alpha = bad;
+    requireMessage(params, "parameters must be finite");
+    params = base;
+    (params.*assign).d = bad;
+    requireMessage(params, "parameters must be finite");
+  }
+  auto nan = base;
+  nan.ac.re = std::numeric_limits<double>::quiet_NaN();
+  requireMessage(nan, "parameters must be finite");
+}
+
+TEST_CASE("collinear LEPS rejects a non-positive alpha") {
+  auto params = rgpot::LepsCollinearParams::preset(
+      rgpot::LepsCollinearPreset::Historical);
+  params.ab.alpha = 0.0;
+  requireMessage(params, "alpha must be positive");
+  params.ab.alpha = -1.0;
+  requireMessage(params, "alpha must be positive");
+  params = rgpot::LepsCollinearParams::preset(
+      rgpot::LepsCollinearPreset::Historical);
+  params.bc.alpha = 0.0;
+  requireMessage(params, "alpha must be positive");
+}
+
+TEST_CASE("collinear LEPS rejects a non-positive equilibrium distance") {
+  auto params = rgpot::LepsCollinearParams::preset(
+      rgpot::LepsCollinearPreset::Historical);
+  params.ac.re = 0.0;
+  requireMessage(params, "equilibrium distance must be positive");
+  params.ac.re = -0.2;
+  requireMessage(params, "equilibrium distance must be positive");
+  params = rgpot::LepsCollinearParams::preset(
+      rgpot::LepsCollinearPreset::Historical);
+  params.ab.re = 0.0;
+  requireMessage(params, "equilibrium distance must be positive");
+}
+
+TEST_CASE("collinear LEPS rejects a Sato parameter with 1 + S <= 0") {
+  auto params = rgpot::LepsCollinearParams::preset(
+      rgpot::LepsCollinearPreset::Historical);
+  params.bc.s = -1.0;
+  requireMessage(params, "1 + S > 0");
+  params.bc.s = -1.5;
+  requireMessage(params, "1 + S > 0");
+  params = rgpot::LepsCollinearParams::preset(
+      rgpot::LepsCollinearPreset::Historical);
+  params.ac.s = -1.0;
+  requireMessage(params, "1 + S > 0");
+  REQUIRE_THROWS_AS(
+      rgpot::LepsCollinearParams::preset(
+          static_cast<rgpot::LepsCollinearPreset>(9)),
+      std::invalid_argument);
+}
+
+TEST_CASE("collinear LEPS rejects a distance that is not usable") {
+  const rgpot::LepsPot pot(rgpot::LepsCollinearPreset::Historical);
+  REQUIRE_THROWS_AS(pot.evaluateCollinear(0.0, 1.0), std::domain_error);
+  REQUIRE_THROWS_AS(pot.evaluateCollinear(1.0, -0.2), std::domain_error);
+  REQUIRE_THROWS_AS(
+      pot.evaluateCollinear(std::numeric_limits<double>::quiet_NaN(), 1.0),
+      std::invalid_argument);
+  const std::array<double, 9> coincident{};
+  const std::array<double, 9> direction{};
+  REQUIRE_THROWS_AS(pot.evaluateCoordinates(coincident, direction),
+                    std::domain_error);
+}
+
+TEST_CASE("collinear LEPS C API reports status and errno") {
+  errno = 0;
+  rgpot_builtin_model *model = rgpot_builtin_leps_collinear_new(nullptr);
+  REQUIRE(model != nullptr);
+  REQUIRE(errno == 0);
+  REQUIRE(rgpot_builtin_model_dimensions(model) == 9);
+  double energy = 0.0;
+  double gradient[2] = {};
+  REQUIRE(rgpot_builtin_leps_collinear_eval(model, 0.742, 4.0, &energy,
+                                            gradient) == 0);
+  REQUIRE(errno == 0);
+  const rgpot::LepsPot direct(rgpot::LepsCollinearPreset::Historical);
+  const auto expected = direct.evaluateCollinear(0.742, 4.0);
+  REQUIRE(energy == expected.energy);
+  REQUIRE(gradient[0] == expected.dEdrAB);
+  REQUIRE(gradient[1] == expected.dEdrBC);
+
+  std::array<double, 9> coordinates = collinearCarrier(0.742, 4.0);
+  std::array<double, 9> forces{};
+  double batchEnergy = 0.0;
+  REQUIRE(rgpot_builtin_model_calculate(model, 1, coordinates.data(),
+                                        &batchEnergy, forces.data()) == 0);
+  REQUIRE(batchEnergy == energy);
+  REQUIRE(-(forces[3] + forces[6]) == gradient[0]);
+  REQUIRE(-forces[6] == gradient[1]);
+
+  rgpot_leps_collinear_config config{};
+  errno = 0;
+  rgpot_leps_collinear_config_historical(&config);
+  REQUIRE(errno == 0);
+  REQUIRE(config.ab.d == 4.746);
+  REQUIRE(config.bc.s == 0.30);
+  REQUIRE(config.ac.d == 3.445);
+  rgpot_builtin_model *fromConfig = rgpot_builtin_leps_collinear_new(&config);
+  REQUIRE(fromConfig != nullptr);
+  double again = 0.0;
+  double againGradient[2] = {};
+  REQUIRE(rgpot_builtin_leps_collinear_eval(fromConfig, 1.0, 1.5, &again,
+                                            againGradient) == 0);
+  const auto mid = direct.evaluateCollinear(1.0, 1.5);
+  REQUIRE(again == mid.energy);
+  REQUIRE(againGradient[0] == mid.dEdrAB);
+  REQUIRE(againGradient[1] == mid.dEdrBC);
+
+  config.ab.alpha = std::numeric_limits<double>::infinity();
+  errno = 0;
+  REQUIRE(rgpot_builtin_leps_collinear_new(&config) == nullptr);
+  REQUIRE(errno == EINVAL);
+  REQUIRE(std::string(rgpot_builtin_model_last_error()).find(
+              "parameters must be finite") != std::string::npos);
+
+  config.ab.alpha = 0.0;
+  errno = 0;
+  REQUIRE(rgpot_builtin_leps_collinear_new(&config) == nullptr);
+  REQUIRE(errno == EINVAL);
+  REQUIRE(std::string(rgpot_builtin_model_last_error()).find(
+              "alpha must be positive") != std::string::npos);
+
+  rgpot_leps_collinear_config_historical(&config);
+  config.bc.s = -1.0;
+  errno = 0;
+  REQUIRE(rgpot_builtin_leps_collinear_new(&config) == nullptr);
+  REQUIRE(errno == EINVAL);
+  REQUIRE(std::string(rgpot_builtin_model_last_error()).find("1 + S > 0") !=
+          std::string::npos);
+
+  errno = 0;
+  REQUIRE(rgpot_builtin_leps_collinear_eval(model, 0.0, 1.0, &energy,
+                                            gradient) == 1);
+  REQUIRE(errno == EINVAL);
+  REQUIRE(std::string(rgpot_builtin_model_last_error()).find(
+              "non-positive") != std::string::npos);
+
+  errno = 0;
+  REQUIRE(rgpot_builtin_leps_collinear_eval(nullptr, 1.0, 1.0, &energy,
+                                            gradient) == 1);
+  REQUIRE(errno == EINVAL);
+  errno = 0;
+  rgpot_leps_collinear_config_historical(nullptr);
+  REQUIRE(errno == EINVAL);
+
+  rgpot_builtin_model *muller = rgpot_builtin_muller_brown_new(nullptr);
+  REQUIRE(muller != nullptr);
+  errno = 0;
+  REQUIRE(rgpot_builtin_leps_collinear_eval(muller, 1.0, 1.0, &energy,
+                                            gradient) == 1);
+  REQUIRE(errno == EINVAL);
+  REQUIRE(std::string(rgpot_builtin_model_last_error()).find(
+              "not a LEPS surface") != std::string::npos);
+
+  rgpot_builtin_model *hh2 = rgpot_builtin_model_new(RGPOT_BUILTIN_LEPS_HH2);
+  REQUIRE(hh2 != nullptr);
+  REQUIRE(rgpot_builtin_leps_collinear_eval(hh2, 0.742, 4.0, &energy,
+                                            gradient) == 0);
+  const auto hh2Row =
+      rgpot::LepsPot(rgpot::LepsSystem::HH2).evaluateCollinear(0.742, 4.0);
+  REQUIRE(energy == hh2Row.energy);
+  REQUIRE(gradient[0] == hh2Row.dEdrAB);
+  REQUIRE(gradient[1] == hh2Row.dEdrBC);
+
+  rgpot_builtin_model_free(hh2);
+  rgpot_builtin_model_free(muller);
+  rgpot_builtin_model_free(fromConfig);
+  rgpot_builtin_model_free(model);
+}
+
+TEST_CASE("collinear LEPS C API leaves errno clear at a large separation") {
+  errno = 0;
+  rgpot_builtin_model *model = rgpot_builtin_leps_collinear_new(nullptr);
+  REQUIRE(model != nullptr);
+  double energy = 0.0;
+  double gradient[2] = {};
+  REQUIRE(rgpot_builtin_leps_collinear_eval(model, 200.0, 0.742, &energy,
+                                            gradient) == 0);
+  REQUIRE(errno == 0);
+  const auto historical =
+      rgpot::LepsPot(rgpot::LepsCollinearPreset::Historical)
+          .evaluateCollinear(200.0, 0.742);
+  REQUIRE(energy == historical.energy);
+  REQUIRE(gradient[0] == historical.dEdrAB);
+  REQUIRE(gradient[1] == historical.dEdrBC);
+
+  rgpot_builtin_model *hh2 = rgpot_builtin_model_new(RGPOT_BUILTIN_LEPS_HH2);
+  REQUIRE(hh2 != nullptr);
+  errno = 0;
+  REQUIRE(rgpot_builtin_leps_collinear_eval(hh2, 400.0, 0.742, &energy,
+                                            gradient) == 0);
+  REQUIRE(errno == 0);
+  const auto hh2Row =
+      rgpot::LepsPot(rgpot::LepsSystem::HH2).evaluateCollinear(400.0, 0.742);
+  REQUIRE(energy == hh2Row.energy);
+  REQUIRE(gradient[0] == hh2Row.dEdrAB);
+  REQUIRE(gradient[1] == hh2Row.dEdrBC);
+
+  rgpot_builtin_model_free(hh2);
+  rgpot_builtin_model_free(model);
+}
+
+TEST_CASE("a negative collinear well depth uses the other isolated diatom") {
+  auto params = rgpot::LepsCollinearParams::preset(
+      rgpot::LepsCollinearPreset::Historical);
+  const double denom = 1.0 + params.ab.s;
+  const rgpot::LepsPot positive(params);
+  const auto pos = positive.evaluateCollinear(0.742, 200.0);
+  close(pos.energy, -params.ab.d / denom, std::abs(params.ab.d));
+
+  params.ab.d = -4.746;
+  const rgpot::LepsPot negative(params);
+  const auto neg = negative.evaluateCollinear(0.742, 200.0);
+  close(neg.energy, 1.5 * params.ab.d / denom, std::abs(params.ab.d));
+  close(neg.energy, -6.78, 1.0);
 }

@@ -1,0 +1,499 @@
+// MIT License
+// Copyright 2023--present rgpot developers
+
+#include "rgpot/nlist/LinkcellClient.hpp"
+
+#include "rgpot/nlist/ImageRows.hpp"
+#include "rgpot/plugin/DynLib.hpp"
+
+#include <algorithm>
+#include <array>
+#include <bit>
+#include <cmath>
+#include <cstdint>
+#include <cstdio>
+#include <limits>
+#include <memory>
+#include <cstdlib>
+#include <cstring>
+#include <mutex>
+#include <stdexcept>
+#include <string>
+#include <vector>
+
+namespace rgpot::nlist {
+
+namespace {
+
+namespace dynlib = rgpot::plugin::dynlib;
+
+/// One place the loader looks, and what it is called in a message.
+struct Candidate {
+  std::string source;
+  std::string path;
+};
+
+struct Loaded {
+  dynlib::Handle handle{};
+  lc_row_ops ops{};
+  lc_abi abi{};
+  std::string path;
+  std::string version;
+};
+
+struct State {
+  std::mutex mutex;
+  std::string explicit_path;
+  bool loaded = false;
+  Loaded library;
+};
+
+State &state() {
+  // The library stays loaded for the life of the process: lists built
+  // from it may be destroyed after any static of this file.
+  static State *const shared = new State;
+  return *shared;
+}
+
+/// The directory of the image that holds this function, with a trailing
+/// separator, or empty when the platform cannot say.
+std::string ownDirectory() {
+#ifdef _WIN32
+  HMODULE module = nullptr;
+  if (!GetModuleHandleExA(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS |
+                              GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+                          reinterpret_cast<LPCSTR>(&state), &module)) {
+    return {};
+  }
+  char buffer[MAX_PATH];
+  const DWORD len = GetModuleFileNameA(module, buffer, MAX_PATH);
+  if (len == 0 || len >= MAX_PATH) {
+    return {};
+  }
+  std::string path(buffer, len);
+#else
+  Dl_info info{};
+  if (dladdr(reinterpret_cast<void *>(&state), &info) == 0 || info.dli_fname == nullptr) {
+    return {};
+  }
+  std::string path(info.dli_fname);
+#endif
+  const auto slash = path.find_last_of("/\\");
+  if (slash == std::string::npos) {
+    return {};
+  }
+  return path.substr(0, slash + 1);
+}
+
+std::string libraryFileName() {
+#ifdef _WIN32
+  return std::string("linkcell") + dynlib::so_extension();
+#else
+  return std::string("liblinkcell") + dynlib::so_extension();
+#endif
+}
+
+std::vector<Candidate> candidates(const std::string &explicit_path) {
+  std::vector<Candidate> list;
+  if (!explicit_path.empty()) {
+    list.push_back({"setLinkcellLibrary", explicit_path});
+  }
+  if (const char *env = std::getenv(kLinkcellLibraryEnv); env != nullptr && env[0] != '\0') {
+    list.push_back({kLinkcellLibraryEnv, env});
+  }
+  if (const std::string dir = ownDirectory(); !dir.empty()) {
+    list.push_back({"beside librgpot", dir + libraryFileName()});
+  }
+  return list;
+}
+
+std::string stamp(const lc_abi &abi) {
+  return std::to_string(abi.major) + "." + std::to_string(abi.minor) + "." +
+         std::to_string(abi.layout_revision);
+}
+
+constexpr lc_abi kHeaderAbi{static_cast<std::uint32_t>(sizeof(lc_abi)), LC_ABI_MAJOR, LC_ABI_MINOR,
+                             LC_ABI_LAYOUT_REVISION, 0};
+
+/// Loads one candidate. Returns an empty string and fills `out`, or the
+/// reason the candidate cannot be used; the library is then closed.
+std::string tryLoad(const std::string &path, Loaded &out) {
+  const dynlib::Handle handle = dynlib::open(path.c_str());
+  if (!handle) {
+    const std::string why = dynlib::error();
+    return why.empty() ? std::string("cannot be loaded") : why;
+  }
+  auto refuse = [&](std::string why) {
+    dynlib::close(handle);
+    return why;
+  };
+  // The stamp first: nothing else is taken from a library that does not
+  // serve the header this file was compiled against.
+  using StampFn = std::int32_t (*)(lc_abi *);
+  using CompatibleFn = std::int32_t (*)(const lc_abi *);
+  using OpsFn = std::int32_t (*)(lc_row_ops *);
+  using VersionFn = const char *(*)(void);
+  const auto abi_stamp = dynlib::loadSym<StampFn>(handle, "lc_abi_stamp");
+  const auto abi_compatible = dynlib::loadSym<CompatibleFn>(handle, "lc_abi_compatible");
+  if (abi_stamp == nullptr || abi_compatible == nullptr) {
+    return refuse("has no lc_abi_stamp or lc_abi_compatible (a linkcell without an ABI stamp)");
+  }
+  // Compatibility is the same major and the same layout revision. The
+  // minor is reported and not compared: what the library has is read
+  // from the table and the capabilities below.
+  lc_abi abi;
+  std::memset(&abi, 0, sizeof abi);
+  abi.size = static_cast<std::uint32_t>(sizeof abi);
+  if (abi_stamp(&abi) != LC_STATUS_OK) {
+    return refuse("wrote no ABI stamp");
+  }
+  if (abi_compatible(&kHeaderAbi) != 1) {
+    return refuse("serves ABI " + stamp(abi) + ", and rgpot was compiled against " +
+                  stamp(kHeaderAbi));
+  }
+  const auto ops_get = dynlib::loadSym<OpsFn>(handle, "lc_row_ops_get");
+  if (ops_get == nullptr) {
+    return refuse("has no lc_row_ops_get");
+  }
+  lc_row_ops ops;
+  std::memset(&ops, 0, sizeof ops);
+  ops.size = static_cast<std::uint32_t>(sizeof ops);
+  if (ops_get(&ops) != LC_STATUS_OK) {
+    return refuse("lc_row_ops_get failed");
+  }
+  // A null member is an operation the library does not have.
+  const char *missing = ops.build_request == nullptr  ? "build_request"
+                        : ops.free == nullptr         ? "free"
+                        : ops.cursor == nullptr       ? "cursor"
+                        : ops.fill == nullptr         ? "fill"
+                        : ops.info == nullptr         ? "info"
+                        : ops.bound == nullptr        ? "bound"
+                        : ops.last_error == nullptr   ? "last_error"
+                        : ops.capabilities == nullptr ? "capabilities"
+                                                      : nullptr;
+  if (missing != nullptr) {
+    return refuse(std::string("lacks the row-grid operation ") + missing);
+  }
+  lc_caps caps;
+  std::memset(&caps, 0, sizeof caps);
+  caps.size = static_cast<std::uint32_t>(sizeof caps);
+  if (ops.capabilities(&caps) != LC_STATUS_OK) {
+    return refuse("the capabilities operation failed");
+  }
+  // The request rgpot writes sets fields up to excludeSelfImages, the
+  // sixteenth; a library that knows fewer would ignore some of them.
+  const char *absent = caps.open_axes != 1         ? "open_axes"
+                       : caps.closed_periodic != 1 ? "closed_periodic"
+                       : caps.request_fields < 16  ? "request_fields >= 16"
+                                                   : nullptr;
+  if (absent != nullptr) {
+    return refuse(std::string("lacks the capability ") + absent);
+  }
+  out.handle = handle;
+  out.ops = ops;
+  out.abi = abi;
+  out.path = path;
+  if (const auto version = dynlib::loadSym<VersionFn>(handle, "lc_version"); version != nullptr) {
+    out.version = version();
+  }
+  return {};
+}
+
+std::string report(const Loaded &library) {
+  return "abi library=linkcell header=" + stamp(kHeaderAbi) + " loaded=" + stamp(library.abi) +
+         " version=" + (library.version.empty() ? std::string("unknown") : library.version) +
+         " path=" + library.path + " status=verified";
+}
+
+/// The loaded library, loading it on the first call. The caller holds
+/// the mutex.
+const Loaded &loadLocked(State &shared) {
+  if (shared.loaded) {
+    return shared.library;
+  }
+  const std::vector<Candidate> list = candidates(shared.explicit_path);
+  std::string tried;
+  for (const Candidate &candidate : list) {
+    Loaded library;
+    const std::string why = tryLoad(candidate.path, library);
+    if (why.empty()) {
+      shared.library = library;
+      shared.loaded = true;
+      if (const char *say = std::getenv("RGPOT_LINKCELL_REPORT"); say != nullptr && say[0] != '\0') {
+        std::fprintf(stderr, "%s\n", report(shared.library).c_str());
+      }
+      return shared.library;
+    }
+    tried += "\n  " + candidate.source + ": " + candidate.path + ": " + why;
+  }
+  if (list.empty()) {
+    tried = "\n  no candidate: no path was set and the directory of librgpot is not known";
+  }
+  throw std::runtime_error(
+      std::string("rgpot: the neighbour search needs the linkcell library and none could be "
+                  "used. Searched, in order:") +
+      tried + "\nSet " + kLinkcellLibraryEnv +
+      " to the path of liblinkcell, call rgpot::nlist::setLinkcellLibrary, or install "
+      "liblinkcell beside librgpot.");
+}
+
+} // namespace
+
+void setLinkcellLibrary(const std::string &path) {
+  State &shared = state();
+  const std::lock_guard<std::mutex> lock(shared.mutex);
+  if (shared.loaded) {
+    throw std::logic_error("rgpot: a linkcell library is already loaded from " +
+                           shared.library.path);
+  }
+  shared.explicit_path = path;
+}
+
+std::string linkcellStatus() {
+  State &shared = state();
+  const std::lock_guard<std::mutex> lock(shared.mutex);
+  return report(loadLocked(shared));
+}
+
+bool linkcellLoaded() noexcept {
+  State &shared = state();
+  const std::lock_guard<std::mutex> lock(shared.mutex);
+  return shared.loaded;
+}
+
+namespace detail {
+
+const lc_row_ops &linkcellOps() {
+  State &shared = state();
+  const std::lock_guard<std::mutex> lock(shared.mutex);
+  return loadLocked(shared).ops;
+}
+
+std::string linkcellError(const lc_row_ops &ops) {
+  const char *message = ops.last_error();
+  return message != nullptr ? std::string(message) : std::string("the call failed");
+}
+
+namespace {
+
+/// One `NeighborRequest` message of the shared potential schema, in the
+/// standard stream framing, as 64-bit words.
+///
+/// The struct has six data words and three pointers: `cutoff` and `skin`
+/// in words 0 and 1; `format`, `cut`, the four booleans and `mode` in
+/// bytes 16 to 19, `limit` in bytes 20 to 23; `cursor` in word 3; `shell`
+/// in bytes 32 and 33; `binEdge` in word 5; then the pointers `periodic`,
+/// `systems` and `origin`. A boolean or `mode` is stored as its value
+/// XOR its default, so zero bits mean the defaults. One `NeighborSystem`
+/// has a data word, `count`, and one pointer, `box`.
+std::array<std::uint64_t, 24> neighborRequest(double radius, const bool periodic[3],
+                                              const double lattice[9], std::size_t n,
+                                              bool exclude_self_images) {
+  static_assert(std::endian::native == std::endian::little,
+                "the request is written word by word, which is the wire order on a "
+                "little-endian host only");
+  constexpr std::uint64_t kCutLoose = 1;  // neighborCutLoose
+  constexpr std::uint64_t kShellFull = 1; // NeighborShell.full
+  auto list = [](std::uint64_t offset, std::uint64_t size_code, std::uint64_t count) {
+    return (offset << 2) | 1u | (((count << 3) | size_code) << 32);
+  };
+  std::array<std::uint64_t, 24> w{};
+  // Segment table: one segment of 23 words.
+  w[0] = std::uint64_t{23} << 32;
+  std::uint64_t *m = w.data() + 1;
+  // Root pointer: a struct right after it, six data words, three pointers.
+  m[0] = (std::uint64_t{6} << 32) | (std::uint64_t{3} << 48);
+  // cutoff: the radius. A loose cut with no skin keeps dist2 <= cutoff^2.
+  m[1] = std::bit_cast<std::uint64_t>(radius);
+  m[2] = 0; // skin
+  m[3] = (kCutLoose << 8) | (std::uint64_t{exclude_self_images ? 1u : 0u} << (16 + 3));
+  m[4] = 0; // cursor
+  m[5] = kShellFull;
+  m[6] = 0; // binEdge: the builder's
+  // periodic: three bits, in word 10.
+  m[7] = list(2, 1, 3);
+  // systems: one struct of two words behind a tag, in words 11 to 13.
+  m[8] = list(2, 7, 2);
+  m[9] = 0; // origin: the cell starts at zero
+  m[10] = (periodic[0] ? 1u : 0u) | (periodic[1] ? 2u : 0u) | (periodic[2] ? 4u : 0u);
+  m[11] = (std::uint64_t{1} << 2) | (std::uint64_t{1} << 32) | (std::uint64_t{1} << 48);
+  m[12] = static_cast<std::uint32_t>(n);
+  // box: nine doubles right after this pointer.
+  m[13] = list(0, 5, 9);
+  for (int k = 0; k < 9; ++k) {
+    m[14 + k] = std::bit_cast<std::uint64_t>(lattice[k]);
+  }
+  return w;
+}
+
+} // namespace
+
+BuiltGrid buildGrid(const double *xyz, std::size_t n, const double *box9, const bool periodic[3],
+                    double search, bool exclude_self_images) {
+  BuiltGrid built;
+  built.ops = &linkcellOps();
+  const lc_row_ops &ops = *built.ops;
+  if (n > static_cast<std::size_t>(std::numeric_limits<std::int32_t>::max())) {
+    built.cannot_bin = true;
+    return built;
+  }
+  // linkcell accepts a cell whose determinant is between 1e-18 and the
+  // largest double, in the cube of its unit. A search radius far from
+  // one is brought there by a power of two, which changes no rounding.
+  int exponent = 0;
+  (void)std::frexp(search, &exponent);
+  const double scale = exponent > 9 || exponent < -9 ? std::ldexp(1.0, -exponent) : 1.0;
+  double lattice[9];
+  double edges = 0.0;
+  for (int a = 0; a < 3; ++a) {
+    double length2 = 0.0;
+    for (int c = 0; c < 3; ++c) {
+      lattice[3 * a + c] = box9[3 * a + c] * scale;
+      length2 += lattice[3 * a + c] * lattice[3 * a + c];
+    }
+    edges += std::sqrt(length2);
+  }
+  if (lattice[1] == 0.0 && lattice[2] == 0.0 && lattice[3] == 0.0 && lattice[5] == 0.0 &&
+      lattice[6] == 0.0 && lattice[7] == 0.0) {
+    // linkcell takes the edges of a diagonal cell as positive lengths. An
+    // edge and its negative span the same lattice.
+    for (int a = 0; a < 3; ++a) {
+      built.flipped[a] = lattice[4 * a] < 0.0;
+      lattice[4 * a] = std::abs(lattice[4 * a]);
+    }
+  }
+  std::vector<double> scaled;
+  const double *points = xyz;
+  if (scale != 1.0) {
+    scaled.resize(3 * n);
+    for (std::size_t k = 0; k < 3 * n; ++k) {
+      scaled[k] = xyz[k] * scale;
+    }
+    points = scaled.data();
+  }
+  double reach = 0.0;
+  for (std::size_t k = 0; k < 3 * n; ++k) {
+    reach = std::max(reach, std::abs(points[k]));
+  }
+  // The grid measures a pair from coordinates it folded into the cell,
+  // and the caller measures it from the coordinates as given. The two can
+  // differ in the last bits, more for an atom far outside the cell, and a
+  // lattice can have a whole shell of pairs exactly at the radius. The
+  // radius is widened by more than that difference. This decides nothing:
+  // the caller keeps a pair by its own distance against its own radius.
+  double radius = search * scale;
+  radius += 64.0 * std::numeric_limits<double>::epsilon() * (reach + edges + radius);
+  const auto request = neighborRequest(radius, periodic, lattice, n, exclude_self_images);
+  lc_row_request args;
+  std::memset(&args, 0, sizeof args);
+  args.size = static_cast<std::uint32_t>(sizeof args);
+  args.xyz = points;
+  args.n = n;
+  args.request = reinterpret_cast<const std::uint8_t *>(request.data());
+  args.request_len = request.size() * sizeof(std::uint64_t);
+  // The status decides. The message is only what a person reads.
+  const std::int32_t status = ops.build_request(&args, nullptr, &built.handle);
+  if (status == LC_STATUS_OK) {
+    return built;
+  }
+  built.handle = nullptr;
+  if (status == LC_STATUS_TOO_MANY_CELLS || status == LC_STATUS_OVERFLOW) {
+    built.cannot_bin = true;
+    return built;
+  }
+  throw std::invalid_argument("linkcell: " + linkcellError(ops));
+}
+
+} // namespace detail
+
+struct HalfImageWalk::State {
+  detail::BuiltGrid built;
+  lc_row_cursor cursor{};
+  std::size_t n = 0;
+
+  ~State() {
+    if (built.handle != nullptr) {
+      built.ops->free(built.handle);
+    }
+  }
+};
+
+HalfImageWalk::HalfImageWalk(const double *pos, std::size_t n, const double *box,
+                             const std::array<bool, 3> &periodic, double cutoff)
+    : state_(std::make_unique<State>()) {
+  const bool axes[3] = {periodic[0], periodic[1], periodic[2]};
+  state_->n = n;
+  state_->built = detail::buildGrid(pos, n, box, axes, cutoff, false);
+  if (state_->built.cannot_bin) {
+    throw std::invalid_argument(
+        "image walk: the cell is too long for its bins, or the atoms too far apart");
+  }
+  // The half list, from the first atom.
+  if (state_->built.ops->cursor(state_->built.handle, 0, 1, &state_->cursor) != LC_STATUS_OK) {
+    throw std::runtime_error("linkcell: " + detail::linkcellError(*state_->built.ops));
+  }
+}
+
+HalfImageWalk::~HalfImageWalk() = default;
+
+bool HalfImageWalk::next(std::vector<ImageRow> &rows) {
+  rows.clear();
+  State &state = *state_;
+  if (state.cursor.point >= state.n) {
+    return false;
+  }
+  const lc_row_ops &ops = *state.built.ops;
+  constexpr std::size_t kRead = 256;
+  constexpr std::size_t kBlock = 4096;
+  lc_row read[kRead];
+  std::size_t row_begin = 0;
+  auto open = static_cast<std::int32_t>(state.cursor.point);
+  // A row is closed once every image of it has been read, and is then put
+  // in the order of a scan over j and over the shift.
+  auto close = [&]() {
+    std::sort(rows.begin() + static_cast<std::ptrdiff_t>(row_begin), rows.end(),
+              [](const ImageRow &a, const ImageRow &b) {
+                return std::array<int, 4>{a.j, a.h, a.k, a.l} <
+                       std::array<int, 4>{b.j, b.h, b.k, b.l};
+              });
+    row_begin = rows.size();
+  };
+  while (state.cursor.point < state.n && (rows.size() < kBlock || state.cursor.entry != 0)) {
+    std::uint64_t count = 0;
+    if (ops.fill(state.built.handle, &state.cursor, state.n, read, kRead, &count) !=
+        LC_STATUS_OK) {
+      throw std::runtime_error("linkcell: " + detail::linkcellError(ops));
+    }
+    for (std::uint64_t k = 0; k < count; ++k) {
+      if (read[k].i != open) {
+        close();
+        open = read[k].i;
+      }
+      ImageRow row{read[k].i, read[k].j, read[k].shift[0], read[k].shift[1], read[k].shift[2]};
+      // A shift along a vector handed over by its length has the other
+      // sign in the cell as given.
+      if (state.built.flipped[0]) {
+        row.h = -row.h;
+      }
+      if (state.built.flipped[1]) {
+        row.k = -row.k;
+      }
+      if (state.built.flipped[2]) {
+        row.l = -row.l;
+      }
+      // The half list keeps a self image by its negative shift. The scan
+      // this replaces kept the positive one, which is the same image seen
+      // from the other side.
+      if (row.i == row.j) {
+        row.h = -row.h;
+        row.k = -row.k;
+        row.l = -row.l;
+      }
+      rows.push_back(row);
+    }
+  }
+  close();
+  return true;
+}
+
+} // namespace rgpot::nlist

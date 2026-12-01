@@ -61,12 +61,32 @@ private:
   }
 
 RGPOT_FORTRAN_POT_CLASS(EDIPPot, EDIP);
-RGPOT_FORTRAN_POT_CLASS(LenoskyPot, LenoskySi);
 RGPOT_FORTRAN_POT_CLASS(EAMAlPot, EAMAl);
 RGPOT_FORTRAN_POT_CLASS(FeHePot, FeHe);
 RGPOT_FORTRAN_POT_CLASS(WaterHPot, WaterH);
 
 #undef RGPOT_FORTRAN_POT_CLASS
+
+/// Lenosky silicon (PotType::LenoskySi).
+/// When ForceInput::compute_stress is set, the call publishes the Cauchy
+/// stress sigma = (1/V) dE/dε in eV/Angstrom^3, the convention of
+/// stress.hpp. forceBatch uses the same flag for each system.
+/// A force-only call skips the virial and leaves has_stress at 0.
+class LenoskyPot : public Potential<LenoskyPot> {
+public:
+  LenoskyPot() : Potential(PotType::LenoskySi) {}
+  void forceImpl(const ForceInput &in, ForceOut *out) const override;
+  /// Batched forces, energy and optional stress, with the same opt-in flag.
+  void forceBatchImpl(const ForceBatch &batch) const override;
+  [[nodiscard]] PotCaps caps() const noexcept override {
+    return {.reentrancy = Reentrancy::PerInstance,
+            .perImageInstances = true,
+            .stress = true};
+  }
+
+private:
+  FortranWorkspace m_ws;
+};
 
 /// Copper-hydrogen EAM (PotType::CuH2), with the analytic Hessian-vector
 /// product of rgpot_cuh2.f90.
@@ -95,11 +115,12 @@ private:
 class SWPot : public Potential<SWPot> {
 public:
   SWPot() : Potential(PotType::SWSi) {}
-  /// Forces, energy and the Cauchy stress sigma = (1/V) dE/dε in
+  /// Forces and energy. When ForceInput::compute_stress is set, the
+  /// call also publishes the Cauchy stress sigma = (1/V) dE/dε in
   /// eV/Angstrom^3, the convention of stress.hpp.
+  /// A force-only call leaves has_stress at 0.
   void forceImpl(const ForceInput &in, ForceOut *out) const override;
-  /// Forces and energy only. eOn's engine calls arrive here and discard
-  /// the stress, so the kernel skips the virial and has_stress stays 0.
+  /// Batched forces, energy and optional stress, with the same opt-in flag.
   void forceBatchImpl(const ForceBatch &batch) const override;
   [[nodiscard]] PotCaps caps() const noexcept override {
     return {.reentrancy = Reentrancy::PerInstance,
@@ -114,8 +135,13 @@ private:
 /// Tersoff silicon (PotType::TersoffSi). All-silicon calls, and a null
 /// species pointer, use the Fortran gather. Any other atomic number
 /// uses the 1989 silicon-carbon kernel. There is no second PotType.
-/// Periodic calls write the Cauchy stress sigma = (1/V) dE/dε in
-/// eV/Angstrom^3, the convention of stress.hpp.
+/// When ForceInput::compute_stress is set, periodic all-silicon calls
+/// compute the Cauchy stress sigma = (1/V) dE/dε in eV/Angstrom^3 on the
+/// gather path, and mixed-species calls compute it in TersoffSiC.
+/// Force-only calls skip the virial and leave has_stress at 0.
+/// A null species pointer is the all-silicon gather, including when stress
+/// is requested. It does not throw. PotentialHandle rejects a null species
+/// tensor before the kernel, with status RGPOT_INVALID_PARAMETER.
 class TersoffPot : public Potential<TersoffPot> {
 public:
   TersoffPot() : Potential(PotType::TersoffSi) {}

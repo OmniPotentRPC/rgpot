@@ -2,6 +2,7 @@
 // Copyright 2023--present rgpot developers
 
 #include "rgpot/ORCAPot/ORCAPot.hpp"
+#include "rgpot/stress.hpp"
 
 #include "rgpot/ORCAPot/ORCAFiles.hpp"
 #include "rgpot/ParamHash.hpp"
@@ -615,7 +616,7 @@ void ORCAPot::forceImpl(const ForceInput &in, ForceOut *out) const {
     out->F[k] = result.gradient_hartree_per_bohr[k] * units::NEG_GRAD_TO_FORCE;
   }
   out->variance = 0.0;
-  out->has_stress = 0;
+  clearStress(out);
 
   m_last_reused = use_guess;
   if (!m_config.restart) {

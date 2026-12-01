@@ -86,6 +86,9 @@ Results returned from a potential energy evaluation.
 | =PotentialResult.perAtomEnergies= | 30 | =List(Float64)= |  | No comment in the schema. |
 | =PotentialResult.perAtomUncertainties= | 31 | =List(Float64)= |  | No comment in the schema. |
 | =PotentialResult.forceEvalCount= | 32 | =UInt64= | =1= | No comment in the schema. |
+| =PotentialResult.energyUncertainty= | 33 | =Float64= | =0= | One standard error of energy, in the unit of energy; 0 for a deterministic backend. |
+| =PotentialResult.energySamples= | 34 | =UInt64= | =0= | Effective independent samples behind energyUncertainty; 0 when the energy is not sampled. |
+| =PotentialResult.forcesValid= | 35 | =Bool= | =true= | False when the backend returns no forces; forces is then empty. |
 
 *** struct Capabilities
 
@@ -115,6 +118,7 @@ Backends fill it from their compiled feature inventory, so a stub build reports 
 | =Capabilities.bridgeFeatures= | 17 | =UInt64= |  | eindir bridge feature bitset. |
 | =Capabilities.buildVersion= | 18 | =Text= |  | Version of the build that produced this message; empty when unknown. |
 | =Capabilities.buildRevision= | 19 | =Text= |  | Source revision of that build (e.g. a git commit); empty when unknown. |
+| =Capabilities.energyStochastic= | 20 | =Bool= | =false= | Protocol minor 5: energy is a statistical estimate and every result carries energyUncertainty. |
 
 *** enum Capabilities.Operation
 
@@ -131,6 +135,7 @@ Backends fill it from their compiled feature inventory, so a stub build reports 
 | =Capabilities.Operation.optimize= | 8 | The operation that =Potential.calculateOptimize= serves. |
 | =Capabilities.Operation.frequencies= | 9 | The operation that =Potential.calculateFrequencies= serves. |
 | =Capabilities.Operation.hessianVector= | 10 | The operation that =Potential.calculateHvp= serves. |
+| =Capabilities.Operation.neighbors= | 11 | The =neighbors= value of =enum Operation=. |
 
 *** interface Potential
 
@@ -275,6 +280,7 @@ Add new arms as new potentials gain runtime knobs (e.g. metatomic @2 :MetatomicP
 | =PotentialConfig.external= | 29 | =arm ExternalPotParams= |  | Selects this arm of the union, which carries a =ExternalPotParams=. |
 | =PotentialConfig.plugin= | 30 | =arm PluginPotentialParams= |  | Selects this arm of the union, which carries a =PluginPotentialParams=. |
 | =PotentialConfig.orca= | 31 | =arm ORCAParams= |  | orcac engine shim (ORCA through a child process) |
+| =PotentialConfig.qmcpack= | 32 | =arm QmcpackParams= |  | qmcpackc engine shim (QMCPACK through a child process, energy with an error bar) |
 | =PotentialConfig.common= | 3 | =CommonMethodSpec= |  | Normalized overlay applied BEFORE the native arm; native settings win. |
 | =PotentialConfig.commonPatch= | 22 | =CommonMethodPatch= |  | No comment in the schema. |
 | =PotentialConfig.neighborList= | 23 | =Common.NeighborListConfig= |  | No comment in the schema. |
@@ -3049,6 +3055,40 @@ Keywords that start with =!= or =%=, or span several lines, are copied verbatim 
 | =ORCAParams.keepFiles= | 10 | =Bool= | =false= | Keep the working directory after the instance ends. |
 | =ORCAParams.timeoutS= | 11 | =Float64= | =3600.0= | Seconds for one orca run; 0 waits without a limit. |
 
+*** struct QmcpackParams
+
+QMCPACK backend arm (the qmcpackc engine shim, energy only).
+The engine builds the system of one geometry from the file systemTemplatePath names and then runs sampling sections written from the file sectionTemplatePath names, reading the scalar.dat each section writes.
+The reply carries PotentialResult.energy, energyUncertainty and energySamples with forcesValid = false: no forces are returned.
+A request for the geometry a session already holds does not start over: it runs further sections and pools their blocks with the earlier ones, so the reply is cumulative.
+With targetEnergyUncertainty set, one request runs sections until the pooled standard error is at or below it or the pooled blocks reach maxBlocks; with it unset each request adds one section. command is the argument vector of the process arm, not a shell line.
+In each argument @RGPOT_INPUT@ is replaced by the deck file name and @RGPOT_WORKDIR@ by the run directory, which is also the working directory of the process.
+An empty command selects the arm that runs QMCPACK inside the engine, in a build that has it.
+The system template holds project, particle sets, wavefunction and Hamiltonian and no qmc section.
+It must contain @RGPOT_POSITIONS@ (one row of three coordinates per atom, in bohr, in the order of ForceInput.pos).
+Optional tokens: @RGPOT_IONIDS@ (element symbols in that order), @RGPOT_NATOMS@, @RGPOT_LATTICE@ (three rows, bohr), @RGPOT_ORBITAL_KEY@ and @RGPOT_ORBITAL_FILE@.
+The section template holds one qmc element.
+Optional tokens: @RGPOT_METHOD@, @RGPOT_WALKERS@, @RGPOT_TIMESTEP@, @RGPOT_BLOCKS@, @RGPOT_STEPS@, @RGPOT_TARGET_UNCERTAINTY@ and @RGPOT_SECTION@ (the index of the section for this geometry, from 0).
+The orbitals of a geometry are the caller's: ForceInput.orbitalKey selects a prepared orbital file through orbitalFileTemplate, in which @RGPOT_ORBITAL_KEY@ is replaced by the key.
+The engine never generates orbitals.
+
+| Member | Ordinal | Type | Default | Description |
+|-
+| =QmcpackParams.command= | 0 | =List(Text)= |  | Argument vector with @RGPOT_INPUT@ and @RGPOT_WORKDIR@; empty runs QMCPACK inside the engine. |
+| =QmcpackParams.systemTemplatePath= | 1 | =Text= |  | File holding the system part of the deck. Required. |
+| =QmcpackParams.method= | 2 | =Text= | ="dmc"= | vmc or dmc; fills @RGPOT_METHOD@. |
+| =QmcpackParams.walkers= | 3 | =UInt32= | =0= | Fills @RGPOT_WALKERS@; 0 leaves the count to the section template. |
+| =QmcpackParams.timeStep= | 4 | =Float64= | =0= | Fills @RGPOT_TIMESTEP@, in QMCPACK's unit (1/hartree); 0 leaves it to the section template. |
+| =QmcpackParams.targetEnergyUncertainty= | 5 | =Float64= | =0= | Pooled standard error to reach, in energyUnit; fills @RGPOT_TARGET_UNCERTAINTY@. 0 sets no target. |
+| =QmcpackParams.maxBlocks= | 6 | =UInt32= | =0= | Most pooled blocks one geometry may accumulate; required with a target. 0 sets no limit. |
+| =QmcpackParams.equilibrationBlocks= | 7 | =UInt32= | =0= | Leading blocks discarded from a section that starts new walkers; 0 chooses the count from the series. |
+| =QmcpackParams.energyUnit= | 8 | =Text= | ="hartree"= | Unit of LocalEnergy in the scalar.dat; QMCPACK reports hartree. |
+| =QmcpackParams.workDir= | 9 | =Text= | =""= | Parent of the run directory; empty uses the temporary directory. |
+| =QmcpackParams.orbitalFileTemplate= | 10 | =Text= | =""= | Path with @RGPOT_ORBITAL_KEY@; fills @RGPOT_ORBITAL_FILE@ from ForceInput.orbitalKey. |
+| =QmcpackParams.sectionTemplatePath= | 11 | =Text= |  | File holding one qmc element, the sampling section. Required. |
+| =QmcpackParams.blocksPerSection= | 12 | =UInt32= | =0= | Fills @RGPOT_BLOCKS@; 0 leaves the count to the section template. |
+| =QmcpackParams.stepsPerBlock= | 13 | =UInt32= | =0= | Fills @RGPOT_STEPS@; 0 leaves the count to the section template. |
+
 *** struct MOPACParams
 
 | Member | Ordinal | Type | Default | Description |
@@ -3075,7 +3115,21 @@ Keywords that start with =!= or =%=, or span several lines, are copied verbatim 
 | =SkalaParams.enginePath= | 4 | =Text= |  | No comment in the schema. |
 | =SkalaParams.nwchemRoot= | 5 | =Text= |  | No comment in the schema. |
 
+*** enum NeighborShell
+
+Which side of each pair a list holds. half: one row per pair, (i, j, S) or (j, i, -S). full: both.
+
+| Enumerant | Ordinal | Description |
+|-
+| =NeighborShell.half= | 0 | The =half= value of =enum NeighborShell=. |
+| =NeighborShell.full= | 1 | The =full= value of =enum NeighborShell=. |
+
 *** struct NeighborRequest
+
+The neighbour list a consumer declares. the corner the lattice vectors start from. image of itself.
+A pair of an atom with itself at shift zero is never returned.
+A per-atom mask is not part of the declaration.
+It travels with the positions, as a typed buffer.
 
 | Member | Ordinal | Type | Default | Description |
 |-
@@ -3091,6 +3145,10 @@ Keywords that start with =!= or =%=, or span several lines, are copied verbatim 
 | =NeighborRequest.cursor= | 9 | =UInt64= | =0= | No comment in the schema. |
 | =NeighborRequest.limit= | 10 | =UInt32= | =0= | No comment in the schema. |
 | =NeighborRequest.systems= | 11 | =List(NeighborSystem)= |  | No comment in the schema. |
+| =NeighborRequest.shell= | 12 | =NeighborShell= | =half= | No comment in the schema. |
+| =NeighborRequest.binEdge= | 13 | =Float64= | =0= | No comment in the schema. |
+| =NeighborRequest.origin= | 14 | =List(Float64)= |  | No comment in the schema. |
+| =NeighborRequest.excludeSelfImages= | 15 | =Bool= | =false= | No comment in the schema. |
 
 *** struct NeighborSystem
 

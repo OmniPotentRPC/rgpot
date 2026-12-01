@@ -112,8 +112,8 @@ int main(int argc, char **argv) {
   double direct_e = 0;
   int has_stress = 0;
   double stress[9];
-  if (rgpot_lj_eval(xyz, z, 2, box, config[0], config[1], config[2], direct_f, &direct_e,
-                    &has_stress, stress) != 0) {
+  if (rgpot_lj_eval2(xyz, z, 2, box, config[0], config[1], config[2], direct_f, &direct_e,
+                    &has_stress, stress, 0) != 0) {
     return 1;
   }
   double plugin_f[6];

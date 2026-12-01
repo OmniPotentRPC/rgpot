@@ -6,6 +6,12 @@ raises ``RuntimeError``.
 
 Units follow the Cap'n Proto ``ForceInput`` defaults (Angstrom / eV),
 which are ASE's units.
+
+A server whose energy is a statistical estimate (``Capabilities``
+``energyStochastic``, for example QMCPACK) returns no forces. The calculator
+then implements ``energy`` and ``free_energy`` only, and each result carries
+``energy_uncertainty`` (one standard error, eV) and ``energy_samples`` (the
+effective independent samples behind it) in ``results``.
 """
 
 from __future__ import annotations
@@ -97,6 +103,11 @@ class RgpotRpcCalculator(Calculator):
     orbital_key:
         Optional image or bead key. ``atoms.info["rgpot_orbital_key"]``
         overrides it for one calculation.
+
+    Attributes
+    ----------
+    energy_stochastic:
+        True when the server declares its energy a statistical estimate.
     """
 
     implemented_properties = [  # noqa: RUF012
@@ -134,6 +145,8 @@ class RgpotRpcCalculator(Calculator):
         self._connection: Any = None
         self._exit_hook: Any = None
         self._server_has_stress = False
+        self._server_has_forces = True
+        self._server_energy_stochastic = False
         self._loop.run_until_complete(self._kj.__aenter__())
         try:
             self._loop.run_until_complete(self._connect())
@@ -312,7 +325,17 @@ class RgpotRpcCalculator(Calculator):
             for operation in reply.capabilities.operations
         }
         self._server_has_stress = "stress" in operations
-        properties = ["energy", "free_energy", "forces"]
+        # A server that predates energyStochastic has no such field and
+        # always returns forces.
+        self._server_energy_stochastic = bool(
+            getattr(reply.capabilities, "energyStochastic", False)
+        )
+        self._server_has_forces = (
+            "forces" in operations or not self._server_energy_stochastic
+        )
+        properties = ["energy", "free_energy"]
+        if self._server_has_forces:
+            properties.append("forces")
         if self._server_has_stress:
             properties.append("stress")
         self.implemented_properties = properties
@@ -351,8 +374,19 @@ class RgpotRpcCalculator(Calculator):
         evaluated: dict[str, Any] = {
             "energy": energy,
             "free_energy": energy,
-            "forces": np.array(result.forces, dtype=float).reshape(-1, 3),
         }
+        # A result written by an older server has none of these three fields:
+        # its forces are valid and its energy carries no error bar.
+        forces_valid = bool(getattr(result, "forcesValid", True))
+        uncertainty = float(getattr(result, "energyUncertainty", 0.0))
+        samples = int(getattr(result, "energySamples", 0))
+        if forces_valid:
+            evaluated["forces"] = np.array(result.forces, dtype=float).reshape(
+                -1, 3
+            )
+        if not forces_valid or uncertainty != 0.0 or samples != 0:
+            evaluated["energy_uncertainty"] = uncertainty
+            evaluated["energy_samples"] = samples
         if accept_stress:
             tensor = np.asarray(result.stress, dtype=float)
             if tensor.size != 9:
@@ -405,6 +439,26 @@ class RgpotRpcCalculator(Calculator):
                 feature, required_minor, minor, PROTOCOL_MINOR
             )
 
+    @property
+    def energy_stochastic(self) -> bool:
+        """Whether the server declares its energy a statistical estimate."""
+        return bool(getattr(self, "_server_energy_stochastic", False))
+
+    def get_energy_uncertainty(self, atoms: Any = None) -> float:
+        """One standard error of the energy, in eV.
+
+        Zero for a server whose energy is not sampled. The energy is
+        evaluated first when ``atoms`` has no current result.
+        """
+        self.get_potential_energy(atoms)
+        return float(self.results.get("energy_uncertainty", 0.0))
+
+    def get_energy_samples(self, atoms: Any = None) -> int:
+        """Effective independent samples behind the energy; zero when the
+        energy is not sampled."""
+        self.get_potential_energy(atoms)
+        return int(self.results.get("energy_samples", 0))
+
     def select_orbitals(self, key: int) -> None:
         """Select the image or bead whose orbitals following calls use."""
         self._orbital_key = int(key)
@@ -426,6 +480,13 @@ class RgpotRpcCalculator(Calculator):
                 raise RuntimeError("RgpotRpcCalculator: ASE provided no atoms frame")
             cell = frame.cell
             wants_stress = "stress" in set(properties)
+            if "forces" in set(properties) and not getattr(
+                self, "_server_has_forces", True
+            ):
+                raise PropertyNotImplementedError(
+                    "RgpotRpcCalculator: the connected server potential "
+                    "returns an energy with an error bar and no forces"
+                )
             fully_periodic = cell.rank == 3 and bool(np.all(frame.pbc))
             if wants_stress and not self._server_has_stress:
                 raise PropertyNotImplementedError(

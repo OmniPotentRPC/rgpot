@@ -10,6 +10,8 @@ object reports more than one rank.
 from __future__ import annotations
 
 import importlib
+import inspect
+import re
 from typing import Any, Callable, Mapping, Sequence, cast
 
 import numpy as np
@@ -34,6 +36,29 @@ UNIT_STYLES: dict[str, tuple[float, float]] = {
         unit_conversion_factor("eV", "hartree"),
     ),
 }
+
+
+def _accepts_compute_stress(callable_obj: Any) -> bool:
+    """True when evaluate takes compute_stress, as the ASE calculator checks."""
+    nb_sig = getattr(callable_obj, "__nb_signature__", None)
+    if nb_sig is not None:
+        return any(
+            isinstance(entry, tuple)
+            and entry
+            and re.search(r"\bcompute_stress\b", entry[0]) is not None
+            for entry in nb_sig
+        )
+    try:
+        signature = inspect.signature(callable_obj)
+    except (TypeError, ValueError):
+        return False
+    parameter = signature.parameters.get("compute_stress")
+    if parameter is None:
+        return False
+    return parameter.kind in (
+        inspect.Parameter.POSITIONAL_OR_KEYWORD,
+        inspect.Parameter.KEYWORD_ONLY,
+    )
 
 
 def unit_factors(style: str) -> tuple[float, float]:
@@ -276,15 +301,22 @@ class FixExternal:
         return xu
 
     def _raw(
-        self, positions: np.ndarray, numbers: np.ndarray, rows: np.ndarray
+        self,
+        positions: np.ndarray,
+        numbers: np.ndarray,
+        rows: np.ndarray,
+        want_stress: bool,
     ) -> tuple[float, np.ndarray, np.ndarray | None]:
         evaluate = getattr(self.potential, "evaluate", None)
         if callable(evaluate):
             eval_fn = cast(
-                Callable[[np.ndarray, np.ndarray, np.ndarray], Mapping[str, Any]],
+                Callable[..., Mapping[str, Any]],
                 evaluate,
             )
-            result = eval_fn(positions, numbers, rows)
+            if want_stress and _accepts_compute_stress(eval_fn):
+                result = eval_fn(positions, numbers, rows, compute_stress=True)
+            else:
+                result = eval_fn(positions, numbers, rows)
             energy = float(result["energy"])
             forces = np.asarray(result["forces"], dtype=float)
             stress = result.get("stress")
@@ -353,7 +385,12 @@ class FixExternal:
         # determinant is the product of the diagonal.
         volume = abs(float(native_rows[0, 0] * native_rows[1, 1] * native_rows[2, 2]))
 
-        energy, forces, stress = self._raw(positions, ordered, native_rows)
+        energy, forces, stress = self._raw(
+            positions,
+            ordered,
+            native_rows,
+            self.periodic and self.virial != "none",
+        )
         if not self.periodic or self.virial == "none":
             virial = np.zeros((3, 3))
         elif stress is None:
