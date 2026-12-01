@@ -98,6 +98,29 @@ Angstrom and of twice the region's extent plus the cutoff plus 10 Angstrom.
   link atoms, so the QM group must be whole molecules or a whole crystal.
 - One thread-MPI rank (=-ntmpi 1=); OpenMP threads are fine.
   =cp2k_create_force_env_comm= stops with an error.
+- GROMACS main reads =cp2k_get_version= into a buffer of 100 bytes and logs the
+  reported version on its CP2K support line.
+  A non-empty report is logged as enabled, with the report in parentheses.
+  =RGPOT_HOST_RELEASE= set to =1= makes that line read
+  =enabled (CP2K version 2026.1)=.
+  A lib-MPI build, compiled with =GMX_LIB_MPI=, checks the line before it
+  creates the force environment, including a run of one rank.
+  =disabled= does not require =MPI_THREAD_MULTIPLE=.
+  =enabled (CP2K version 2026.1)= does not require it.
+  A recognized release matches =enabled (CP2K version <major>.<minor>)=,
+  optionally with =.<patch>= after the minor, and either form may end with a
+  space and the marker =(Development Version)= before the closing parenthesis.
+  Such a release does not require =MPI_THREAD_MULTIPLE= except when the major is
+  2027 or later, the version is 2026 with a minor above 2, or the version is
+  2026.2 with that development marker.
+  The 2026.2 development marker requires =MPI_THREAD_MULTIPLE= with a patch
+  component as well, so =2026.2.1 (Development Version)= requires it.
+  Unrecognized text requires =MPI_THREAD_MULTIPLE=, including =2026.1-dev=.
+  Every other line requires =MPI_THREAD_MULTIPLE=, including the default
+  =enabled (rgpot <version>)=.
+  The released sources checked, GROMACS 2024.6, 2025.5 and 2026.4, do not apply
+  this check.
+  The library still does not call MPI.
 - Tested with double-precision GROMACS only.
 - The shim wraps atoms every step, as the LAMMPS pair style does.
   A kernel whose neighbour list has a Verlet skin rebuilds it whenever an atom
@@ -133,10 +156,18 @@ void cp2k_get_version(char *version_str, int str_length);
 #+end_src
 
 - Inputs :: =version_str=, a buffer of =str_length= bytes.
+  =RGPOT_HOST_RELEASE= is read from the environment on each call.
 - Units :: none.
-- Outputs :: =rgpot <version>=, cut to fit and NUL-terminated, where =<version>=
-  is the Meson project version =librgpot_gromacs= was built from.
-- Errors :: none; a null buffer or a length of zero or less writes nothing.
+- Outputs :: =rgpot <version>= by default, cut to fit and NUL-terminated.
+  =<version>= is the Meson project version =librgpot_gromacs= was built from.
+  When =RGPOT_HOST_RELEASE= is exactly =1=, the text is =CP2K version 2026.1=.
+  GROMACS main logs the reported version on its CP2K support line, so that value
+  makes the line read =enabled (CP2K version 2026.1)=.
+  Any other value, including an empty value, keeps the default text.
+  The stored energy, in Hartree, and the stored forces, in Hartree/Bohr, do not
+  depend on this choice.
+- Errors :: none.
+  A null buffer or a length of zero or less writes nothing.
 
 *** =cp2k_init=
 

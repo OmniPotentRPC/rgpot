@@ -24,3 +24,20 @@ GROMACS 2024 to 2026 has three in-process hooks for an external potential.
 MiMiC serves CPMD only, and GROMACS has no i-PI client.
 The libcp2k API is the one that takes any potential without a model format and
 reports the energy as GROMACS' own, so the drop-in implements it.
+
+GROMACS main logs the reported version on its CP2K support line.
+=RGPOT_HOST_RELEASE= set to =1= makes that line read
+=enabled (CP2K version 2026.1)=.
+A lib-MPI build of that main, compiled with =GMX_LIB_MPI=, checks the line
+before it creates the force environment, including a run of one rank.
+=disabled= and =enabled (CP2K version 2026.1)= do not require
+=MPI_THREAD_MULTIPLE=.
+Unrecognized text requires =MPI_THREAD_MULTIPLE=, and so does =2026.1-dev=.
+=2026.2 (Development Version)= requires =MPI_THREAD_MULTIPLE=.
+The same development marker with a patch component also requires it, so
+=2026.2.1 (Development Version)= requires =MPI_THREAD_MULTIPLE=.
+A major of 2027 or later requires =MPI_THREAD_MULTIPLE=, and so does 2026 with a
+minor above 2.
+The energy in Hartree and the forces in Hartree/Bohr stay the default values.
+The released sources checked, GROMACS 2024.6, 2025.5 and 2026.4, do not apply
+the check.
