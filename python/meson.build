@@ -305,10 +305,11 @@ foreach _runtime : _runtime_libs
     else
         _runtime_name = 'lib' + _runtime_stem + '.so'
     endif
+    # Same Wine Z: rewrite as the build-tree copy in CppCore. files()
+    # looks the path up on the host. A native Windows path is left alone.
     _runtime_probe = run_command(
         py,
-        '-c',
-        'import os, sys; print(os.environ.get(sys.argv[1], ""), end="")',
+        meson.project_source_root() / 'scripts' / 'host_library_path.py',
         _runtime_env,
         check: false,
     )
