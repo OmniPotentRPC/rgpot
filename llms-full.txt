@@ -16084,6 +16084,23 @@ MiMiC serves CPMD only, and GROMACS has no i-PI client.
 The libcp2k API is the one that takes any potential without a model format and
 reports the energy as GROMACS' own, so the drop-in implements it.
 
+GROMACS main logs the reported version on its CP2K support line.
+`RGPOT_HOST_RELEASE` set to `1` makes that line read
+`enabled (CP2K version 2026.1)`.
+A lib-MPI build of that main, compiled with `GMX_LIB_MPI`, checks the line
+before it creates the force environment, including a run of one rank.
+`disabled` and `enabled (CP2K version 2026.1)` do not require
+`MPI_THREAD_MULTIPLE`.
+Unrecognized text requires `MPI_THREAD_MULTIPLE`, and so does `2026.1-dev`.
+`2026.2 (Development Version)` requires `MPI_THREAD_MULTIPLE`.
+The same development marker with a patch component also requires it, so
+`2026.2.1 (Development Version)` requires `MPI_THREAD_MULTIPLE`.
+A major of 2027 or later requires `MPI_THREAD_MULTIPLE`, and so does 2026 with a
+minor above 2.
+The energy in Hartree and the forces in Hartree/Bohr stay the default values.
+The released sources checked, GROMACS 2024.6, 2025.5 and 2026.4, do not apply
+the check.
+
 ---
 
 # SIMD paths and dispatch
@@ -38251,6 +38268,29 @@ Angstrom and of twice the region's extent plus the cutoff plus 10 Angstrom.
   link atoms, so the QM group must be whole molecules or a whole crystal.
 - One thread-MPI rank (`-ntmpi 1`); OpenMP threads are fine.
   `cp2k_create_force_env_comm` stops with an error.
+- GROMACS main reads `cp2k_get_version` into a buffer of 100 bytes and logs the
+  reported version on its CP2K support line.
+  A non-empty report is logged as enabled, with the report in parentheses.
+  `RGPOT_HOST_RELEASE` set to `1` makes that line read
+  `enabled (CP2K version 2026.1)`.
+  A lib-MPI build, compiled with `GMX_LIB_MPI`, checks the line before it
+  creates the force environment, including a run of one rank.
+  `disabled` does not require `MPI_THREAD_MULTIPLE`.
+  `enabled (CP2K version 2026.1)` does not require it.
+  A recognized release matches `enabled (CP2K version <major>.<minor>)`,
+  optionally with `.<patch>` after the minor, and either form may end with a
+  space and the marker `(Development Version)` before the closing parenthesis.
+  Such a release does not require `MPI_THREAD_MULTIPLE` except when the major is
+  2027 or later, the version is 2026 with a minor above 2, or the version is
+  2026.2 with that development marker.
+  The 2026.2 development marker requires `MPI_THREAD_MULTIPLE` with a patch
+  component as well, so `2026.2.1 (Development Version)` requires it.
+  Unrecognized text requires `MPI_THREAD_MULTIPLE`, including `2026.1-dev`.
+  Every other line requires `MPI_THREAD_MULTIPLE`, including the default
+  `enabled (rgpot <version>)`.
+  The released sources checked, GROMACS 2024.6, 2025.5 and 2026.4, do not apply
+  this check.
+  The library still does not call MPI.
 - Tested with double-precision GROMACS only.
 - The shim wraps atoms every step, as the LAMMPS pair style does.
   A kernel whose neighbour list has a Verlet skin rebuilds it whenever an atom
@@ -38285,10 +38325,18 @@ void cp2k_get_version(char *version_str, int str_length);
 ```
 
 - Inputs :: `version_str`, a buffer of `str_length` bytes.
+  `RGPOT_HOST_RELEASE` is read from the environment on each call.
 - Units :: none.
-- Outputs :: `rgpot <version>`, cut to fit and NUL-terminated, where `<version>`
-  is the Meson project version `librgpot_gromacs` was built from.
-- Errors :: none; a null buffer or a length of zero or less writes nothing.
+- Outputs :: `rgpot <version>` by default, cut to fit and NUL-terminated.
+  `<version>` is the Meson project version `librgpot_gromacs` was built from.
+  When `RGPOT_HOST_RELEASE` is exactly `1`, the text is `CP2K version 2026.1`.
+  GROMACS main logs the reported version on its CP2K support line, so that value
+  makes the line read `enabled (CP2K version 2026.1)`.
+  Any other value, including an empty value, keeps the default text.
+  The stored energy, in Hartree, and the stored forces, in Hartree/Bohr, do not
+  depend on this choice.
+- Errors :: none.
+  A null buffer or a length of zero or less writes nothing.
 
 #### `cp2k_init`
 
@@ -41403,6 +41451,23 @@ An in-process ASE calculator then implements energies and stresses, and
 pair_style rgpot can fill pe/atom and stress/atom.
 
 Potential evaluations can now request Cauchy stress, in eV/Angstrom^3, through the C++, C, Rust and Python interfaces, and over RPC. Stress is opt-in, through `ForceInput::compute_stress` in C++, the separate `rgpot_potential_calculate_stress` and `rgpot_rpc_calculate_stress` entry points in C, and `compute_stress=True` in Python, and a request does not change the energy or forces. `EAMPot` answers for orthorhombic cells, `TBLitePot` for GFN1 (from the strain derivative of its energy), and `EMTPot` from the strain derivative of its Asap energy. `XTBPot` does not compute stress and refuses a request, because its molecule is not periodic. `pair_style rgpot` sets compute_stress only for the global virial, not in virial-fd mode, and only when the potential advertises it. A per-atom virial buffer is passed whenever a per-atom virial is requested, and that does not set compute_stress. On the domain path StageTally::stress is set for a global or per-atom virial when the potential advertises stress. The strain difference is not a domain step. When the potential does not advertise stress, mode domain errors at init and only mode auto falls back to the gather path. `rgpot-eval` requests it from a potential that advertises it.
+
+Setting RGPOT_HOST_RELEASE to 1 makes librgpot_gromacs report
+CP2K version 2026.1 from cp2k_get_version.
+GROMACS main then logs enabled (CP2K version 2026.1) on its
+CP2K support line.
+The default text stays rgpot followed by the project version.
+A lib-MPI build of that main does not require MPI_THREAD_MULTIPLE
+for disabled or for enabled (CP2K version 2026.1).
+It requires MPI_THREAD_MULTIPLE for unrecognized text, for
+2026.2 (Development Version), for 2026.2.1 (Development Version),
+for 2026.1-dev, for a major of 2027 or later, and for 2026 with a
+minor above 2.
+The check includes a run of one rank.
+Energies in Hartree and forces in Hartree/Bohr stay the same.
+The released sources checked, GROMACS 2024.6, 2025.5 and 2026.4,
+do not apply that check.
+The library still refuses an MPI communicator.
 
 The reference pages name the LAMMPS pair style that matches each
 classical potential, and name each classical potential that has
