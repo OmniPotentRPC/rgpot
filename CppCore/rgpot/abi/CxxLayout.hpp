@@ -220,7 +220,9 @@ inline constexpr std::uint32_t kCxxLayoutRevision = 2;
 /// arrays and the bin counts, which changes its size and the size of
 /// every potential that has one.
 /// 10 stamps `ForceInput::compute_stress`. The field grows `ForceInput`.
-inline constexpr std::uint32_t kCxxSoversion = 10;
+/// 11 stamps `PotCaps::energyOnly` and `PotCaps::stochasticEnergy`, which
+/// `QMCPot` sets. The two fields grow `PotCaps`.
+inline constexpr std::uint32_t kCxxSoversion = 11;
 
 /// One recorded no-cache layout hash. `tag` is `kCxxPlatformTag`.
 struct CxxSoversionEntry {
@@ -351,6 +353,8 @@ constexpr std::uint64_t compute_hash() {
   f.add(offsetof(PotCaps, analyticHessian));
   f.add(offsetof(PotCaps, adHessian));
   f.add(offsetof(PotCaps, adHvp));
+  f.add(offsetof(PotCaps, energyOnly));
+  f.add(offsetof(PotCaps, stochasticEnergy));
   f.type<CalculatorGroup>();
   f.add(offsetof(CalculatorGroup, index));
   f.add(offsetof(CalculatorGroup, ranks));
