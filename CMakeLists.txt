@@ -477,10 +477,14 @@ if(NOT RGPOT_RPC_CLIENT_ONLY)
            $<INSTALL_INTERFACE:include/rgpot/vesin>)
   target_link_libraries(rgpot_vesin PRIVATE Threads::Threads)
   # The sources meson compiles without contraction: the core archive,
-  # the neighbour and simd helpers, and the potential libraries.
-  # Tests compare their bits with unfused references, and arm64 contracts
-  # a*b+c by default, so a source missing here fails there and nowhere else.
-  # tools/check_test_parity.sh checks this list against meson.
+  # the halfshell neighbour list, the simd helpers, and the potential
+  # libraries. Tests compare their bits with unfused references, and
+  # arm64 contracts a*b+c by default, so a source missing here fails
+  # there and nowhere else. tools/check_test_parity.sh checks this list
+  # against meson. HalfShell.cc and HalfShellWalk.cc are compiled into
+  # rgpot; the other halfshell sources are compiled into rgpot_nlist.
+  # The property applies to both, and to the test archive of the same
+  # sources.
   set(_rgpot_unfused_sources
       CppCore/rgpot/CalculatorGroup.cc
       CppCore/rgpot/PotHelpers.cc
@@ -495,6 +499,13 @@ if(NOT RGPOT_RPC_CLIENT_ONLY)
       CppCore/rgpot/plugin/PluginBridge.cc
       CppCore/rgpot/plugin/builtins/lj_plugin.cpp
       CppCore/rgpot/nlist/MinimumImage.cpp
+      CppCore/rgpot/nlist/HalfShell.cc
+      CppCore/rgpot/nlist/HalfShellWalk.cc
+      CppCore/rgpot/nlist/LinkcellClient.cc
+      CppCore/rgpot/nlist/MinimageClient.cc
+      CppCore/rgpot/nlist/MinimageWrap.cc
+      CppCore/rgpot/nlist/NeighbourList.cc
+      CppCore/rgpot/nlist/Neighbours.cc
       CppCore/rgpot/simd/exact_fma_hw.cc
       CppCore/rgpot/simd/exp.cc
       CppCore/rgpot/simd/dispatch.cc

@@ -515,6 +515,9 @@ linkcell_headers_dep = declare_dependency(
 minimage_headers_dep = declare_dependency(
     include_directories: include_directories('../third_party/minimage'),
 )
+# Same contraction flag as the other numerical libraries. Plain _args
+# leaves these sources free to fuse, and GCC at -O3 -march=x86-64-v3
+# then emits vfmadd from NeighbourList.cc, Neighbours.cc and HalfShell.cc.
 rgpot_halfshell = static_library(
     'rgpot_halfshell',
     files(
@@ -527,7 +530,7 @@ rgpot_halfshell = static_library(
         'rgpot/nlist/Neighbours.cc',
     ),
     include_directories: _incdirs,
-    cpp_args: _args,
+    cpp_args: _args + _fp_contract_off,
     dependencies: rgpot_openmp_deps + [
         linkcell_headers_dep,
         minimage_headers_dep,
