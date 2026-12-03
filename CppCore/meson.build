@@ -235,6 +235,11 @@ endif
 _fp_contract_off = cppc.get_supported_arguments(
     ['-ffp-contract=off', '/fp:precise'],
 )
+# C kernels use the C compiler's probe. A flag the C driver rejects is
+# dropped, the same way the C++ probe drops a flag g++ rejects.
+_fp_contract_off_c = cc.get_supported_arguments(
+    ['-ffp-contract=off', '/fp:precise'],
+)
 _c99_args = cc.get_supported_arguments(['-std=gnu99'])
 # Lets GCC if-convert the exp clamps and use sqrtpd: neither flag changes a
 # computed value (no errno from sqrt, no FP traps assumed), and the vector
@@ -450,13 +455,17 @@ rgpot_schema = rgpot_schema_files[0]
 _metatomic_build_rpath = ''
 if _rpc_stack
     subdir('rgpot/rpc')
-    # Pure dlopen consumers of split nwchemc / cpmdc; need generated schema only.
+    # Potential frontends, not the RPC bridge. Contraction stays off so
+    # energies match across ISA baselines. rgpot_consumer_args was captured
+    # above and is what engines and installed consumers compile with.
+    _args_before_pots = _args
+    _args += _fp_contract_off
     subdir('rgpot/NWChemPot')  # 'nwchempot' frontend + no-op ABI stub
     subdir('rgpot/CPMDPot')  # 'cpmdpot' frontend + no-op ABI stub
     if has_cp2k
-        # 'cp2kpot' frontend + libcp2k shim
         subdir('rgpot/CP2KPot')
     endif
+    _args = _args_before_pots
 endif
 
 # ------------------------ Main library
@@ -501,7 +510,11 @@ if not get_option('with_rpc_client_only')
     _deps_sans_core = _deps
     _deps += declare_dependency(link_with: rgpot_core)
 
-    # Implemented rgpotentials
+    # Implemented rgpotentials. Contraction off for every library in this
+    # block, including potential_factory. Restored before the umbrella,
+    # the tests and the engine adapters.
+    _args_before_pots = _args
+    _args += _fp_contract_off
     subdir('rgpot/LennardJones')  # 'lennard_jones': LJPot + LJClusterPot
     rgpotentials = [lennard_jones, rgpot_halfshell]
 
@@ -694,6 +707,7 @@ if not get_option('with_rpc_client_only')
         )
         rgpotentials += [potential_factory]
     endif
+    _args = _args_before_pots
 
     _linkto += rgpotentials
 
@@ -1080,12 +1094,15 @@ endif
 # XTB always; metatomic only when torch/metatomic are available to build the
 # engine, whose optional libmetatomic_engine.so holds torch.
 if get_option('with_rpc_client_only')
+    _args_before_pots = _args
+    _args += _fp_contract_off
     subdir('rgpot/XTBPot')
     _linkto += [xtb_dlopen]
     if has_metatomic
         subdir('rgpot/MetatomicPot')
         _metatomic_build_rpath = _engine_build_rpath
     endif
+    _args = _args_before_pots
 endif
 
 # ------------------------ Server

@@ -28,6 +28,9 @@ if fc.get_id() == 'intel' or fc.get_id() == 'intel-cl'
 else
     _fpot_args += ['-cpp']
 endif
+# Kernels only. The Fortran test programs stay on _fpot_args, as the
+# CMake test executables do not pass this flag.
+_fpot_lib_args = _fpot_args + fc.get_supported_arguments(['-ffp-contract=off'])
 
 fortran_pots_sources = files(
     'rgpot_cuh2.f90',
@@ -81,7 +84,7 @@ fortran_kernels = static_library(
     fortran_pots_sources,
     'water_h_image.cc',
     dependencies: [],
-    fortran_args: _fpot_args,
+    fortran_args: _fpot_lib_args,
     # Same uncontracted products as the cluster kernel. The scan is the
     # only copy; fusing a product here would move the H-water image.
     cpp_args: cppc.get_supported_arguments(
@@ -99,7 +102,7 @@ fortran_kernels = static_library(
 rgpot_sw_lib = static_library(
     'rgpot_sw_lib',
     _rgpot_sw_f90,
-    fortran_args: _fpot_args,
+    fortran_args: _fpot_lib_args,
     include_directories: fortran_kernels.private_dir_include(),
     link_with: fortran_kernels,
     pic: true,
@@ -108,7 +111,7 @@ rgpot_sw_lib = static_library(
 rgpot_sw_capi_lib = static_library(
     'rgpot_sw_capi_lib',
     files('rgpot_sw_capi.f90'),
-    fortran_args: _fpot_args,
+    fortran_args: _fpot_lib_args,
     include_directories: [
         rgpot_sw_lib.private_dir_include(),
         fortran_kernels.private_dir_include(),
@@ -175,6 +178,7 @@ _cuh2_plugin_args = fc.get_supported_arguments(
         '-Wall',
         '-Wno-unused-dummy-argument',
         '-frecursive',
+        '-ffp-contract=off',
     ],
 )
 rgpot_cuh2_sources = files(
