@@ -3,10 +3,12 @@
 // Copyright 2023--present rgpot developers
 //
 // Cubic Hermite tables for the analytic embedded-atom pair. The
-// stored list evaluates std::exp on every warm call. The stream
+// stored list evaluates rgpot::eam::exp on every warm call. The stream
 // evaluates these tables. The node spacing keeps a pair inside
 // 1e-12 relative of that exponential. Distances below the first
 // node use the exponential.
+
+#include "arm_exp.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -72,8 +74,8 @@ inline Spline1D buildSpline(double (*fn)(const double *, double), const double *
 inline double rhoAt(const double *p, double r) {
   const double r2 = r * r;
   const double r6 = r2 * r2 * r2;
-  const double e1 = std::exp(-p[3] * r);
-  const double e2 = std::exp(-2.0 * p[4] * r);
+  const double e1 = rgpot::eam::exp(-p[3] * r);
+  const double e2 = rgpot::eam::exp(-2.0 * p[4] * r);
   return r6 * (e1 + 512.0 * e2);
 }
 
@@ -81,20 +83,20 @@ inline double fscaleAt(const double *p, double r) {
   const double r2 = r * r;
   const double r6 = r2 * r2 * r2;
   const double r5 = r2 * r2 * r;
-  const double e1 = std::exp(-p[3] * r);
-  const double e2 = std::exp(-2.0 * p[4] * r);
+  const double e1 = rgpot::eam::exp(-p[3] * r);
+  const double e2 = rgpot::eam::exp(-2.0 * p[4] * r);
   const double pair = e1 + 512.0 * e2;
   const double mag = 6.0 * r5 * pair + r6 * (-p[3] * e1 - 1024.0 * p[4] * e2);
   return -mag / r;
 }
 
 inline double phiAt(const double *p, double r) {
-  const double d = 1.0 - std::exp(-p[1] * (r - p[2]));
+  const double d = 1.0 - rgpot::eam::exp(-p[1] * (r - p[2]));
   return p[0] * d * d - p[0];
 }
 
 inline double fcompAt(const double *p, double r) {
-  const double d = 1.0 - std::exp(-p[1] * (r - p[2]));
+  const double d = 1.0 - rgpot::eam::exp(-p[1] * (r - p[2]));
   return 2.0 * p[1] * p[0] * d * (d - 1.0) / r;
 }
 

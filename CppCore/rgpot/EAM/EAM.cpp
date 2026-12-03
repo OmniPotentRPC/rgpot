@@ -10,6 +10,7 @@
 ** https://github.com/TheochemUI/eOn
 */
 #include "EAM.h"
+#include "arm_exp.hpp"
 #include "rgpot/nlist/NeighbourList.hpp"
 #include "rgpot/stress.hpp"
 #include "Parameters.h"
@@ -33,8 +34,9 @@ inline void evalDensityAndMorse(double beta1, double beta2, double alphaM,
   const double r = std::sqrt(r2);
   const double invR = 1.0 / r;
   const double r6 = r2 * r2 * r2;
-  const double exp_b1 = std::exp(-beta1 * r);
-  const double exp_b2 = std::exp(-2.0 * beta2 * r);
+  // Arm table exp with exact_fma: same bits on Linux and MinGW.
+  const double exp_b1 = rgpot::eam::exp(-beta1 * r);
+  const double exp_b2 = rgpot::eam::exp(-2.0 * beta2 * r);
   const double rho_pair = exp_b1 + 512.0 * exp_b2;
   dens_term = r6 * rho_pair;
   const double r5 = r2 * r2 * r;
@@ -43,7 +45,7 @@ inline void evalDensityAndMorse(double beta1, double beta2, double alphaM,
       r6 * (-beta1 * exp_b1 - 1024.0 * beta2 * exp_b2);
   fscale = -mag * invR;
   if (do_pair) {
-    const double expArg = std::exp(-alphaM * (r - Rm));
+    const double expArg = rgpot::eam::exp(-alphaM * (r - Rm));
     const double d = 1.0 - expArg;
     phi_r = Dm * d * d - Dm;
     // d(phi)/dr = -mag_force, so the force on i is
@@ -767,8 +769,8 @@ void EAM::virial(long N, const int *atomicNrs, double strain[6]) {
         const double r = std::sqrt(r2);
         const double r6 = r2 * r2 * r2;
         density +=
-            r6 * (std::exp(-epar.beta1 * r) +
-                  512.0 * std::exp(-2.0 * epar.beta2 * r));
+            r6 * (rgpot::eam::exp(-epar.beta1 * r) +
+                  512.0 * rgpot::eam::exp(-2.0 * epar.beta2 * r));
       }
       dF_[static_cast<std::size_t>(i)] =
           embedding_force(epar.func_coeff, density);
