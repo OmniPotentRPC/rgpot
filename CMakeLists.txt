@@ -449,10 +449,8 @@ if(NOT RGPOT_RPC_CLIENT_ONLY)
     PUBLIC $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/third_party/vesin>
            $<INSTALL_INTERFACE:include/rgpot/vesin>)
   target_link_libraries(rgpot_vesin PRIVATE Threads::Threads)
-  # The sources meson compiles without contraction: rgpot_core,
-  # rgpot_minimage, rgpot_exact_fma, and the lennard_jones, morse, zbl,
-  # buckingham, born, mie, gupta, sutton_chen, tersoff_sic, reduced_pair and
-  # eam_cell libraries.
+  # The sources meson compiles without contraction: the core archive,
+  # the neighbour and simd helpers, and the potential libraries.
   # Tests compare their bits with unfused references, and arm64 contracts
   # a*b+c by default, so a source missing here fails there and nowhere else.
   # tools/check_test_parity.sh checks this list against meson.
@@ -493,7 +491,44 @@ if(NOT RGPOT_RPC_CLIENT_ONLY)
       CppCore/rgpot/MEAM/MEAMPot.cc
       CppCore/rgpot/ReducedPair/ReducedPair.cc
       CppCore/rgpot/EAM/EAM.cpp
-      CppCore/rgpot/EAM/EAMPot.cc)
+      CppCore/rgpot/EAM/EAMPot.cc
+      CppCore/rgpot/Models/ModelPots.cc
+      CppCore/rgpot/Models/ModelCapi.cc
+      CppCore/rgpot/CuH2/cuh2Utils.cc
+      CppCore/rgpot/fortran/FortranPots.cc
+      CppCore/rgpot/StillingerWeber/SWSi.cc
+      CppCore/rgpot/StillingerWeber/SWPot.cc
+      CppCore/rgpot/EMT/EMTPot.cc
+      CppCore/rgpot/EMT/Asap/NeighborList.cpp
+      CppCore/rgpot/EMT/Asap/GhostAtoms.cpp
+      CppCore/rgpot/EMT/Asap/CellList.cpp
+      CppCore/rgpot/EMT/Asap/Vec.cpp
+      CppCore/rgpot/EMT/Asap/Atoms.cpp
+      CppCore/rgpot/EMT/Asap/Exception.cpp
+      CppCore/rgpot/EMT/Asap/EMTRasmussenParameterProvider.cpp
+      CppCore/rgpot/EMT/Asap/EMTDefaultParameterProvider.cpp
+      CppCore/rgpot/EMT/Asap/EMT.cpp
+      CppCore/rgpot/EMT/Asap/SuperCell.cpp
+      CppCore/rgpot/MOPACPot/MOPACPot.cc
+      CppCore/rgpot/ORCACPot/ORCACPot.cc
+      CppCore/rgpot/XTBPot/XTBDlopen.cc
+      CppCore/rgpot/ExternalPot/ExternalPot.cc
+      CppCore/rgpot/ExternalPot/detail/LoadedIdentity.cc
+      CppCore/rgpot/IPIPot/IPIWire.cc
+      CppCore/rgpot/IPIPot/IPIPot.cc
+      CppCore/rgpot/IPIPot/IPIDriver.cc
+      CppCore/rgpot/NWChemPot/NWChemPot.cc
+      CppCore/rgpot/CPMDPot/CPMDPot.cc
+      CppCore/rgpot/EnginePot/EnginePot.cc
+      CppCore/rgpot/PotentialFactory.cc
+      CppCore/rgpot/EAMTable/EAMTablePot.cc
+      CppCore/rgpot/EAMTable/EAMTableImages.cc
+      CppCore/rgpot/ORCAPot/ORCAFiles.cc
+      CppCore/rgpot/ORCAPot/ORCAPot.cc
+      CppCore/rgpot/QMCPot/QMCPot.cc
+      CppCore/rgpot/CP2KPot/CP2KPot.cc
+      CppCore/rgpot/CP2KPot/CP2KDeck.cc
+      CppCore/rgpot/CBEPot/CBEPot.cc)
   if(MSVC)
     set_source_files_properties(${_rgpot_unfused_sources}
       PROPERTIES COMPILE_OPTIONS "/fp:precise")
