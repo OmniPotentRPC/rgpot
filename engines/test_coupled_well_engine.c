@@ -276,7 +276,7 @@ typedef struct {
 } Reference;
 
 /* Closed forms from the expanded polynomial, worked by hand. */
-static const Reference POINTS[3] = {
+static const Reference REFERENCE_POINTS[3] = {
     /* minimum of both wells: x = x0, y = alpha x0^2 */
     {2.0, 1.0, 0.0, 0.0, 0.0, 10.0, -4.0, 4.0},
     /* barrier top */
@@ -293,7 +293,7 @@ static void analytic_force_and_hessian(void) {
     return;
   }
   for (index = 0; index < 3; ++index) {
-    const Reference *want = &POINTS[index];
+    const Reference *want = &REFERENCE_POINTS[index];
     const double positions[3] = {want->x, want->y, 7.0};
     double forces[3] = {-1.0, -1.0, -1.0};
     double energy = -1.0;
@@ -368,8 +368,8 @@ static void transform_is_scratch_only(void) {
   /* x -> 1 reproduces the generic point (1, 0.5). */
   CHECK(rgpot_engine_force(pot, 1, positions, SPECIES, forces, &energy, NULL,
                            box, shift_x, (void *)&amount) == RGPOT_ENGINE_OK);
-  CHECK(energy == POINTS[2].energy && forces[0] == POINTS[2].fx &&
-        forces[1] == POINTS[2].fy);
+  CHECK(energy == REFERENCE_POINTS[2].energy && forces[0] == REFERENCE_POINTS[2].fx &&
+        forces[1] == REFERENCE_POINTS[2].fy);
   CHECK(positions[0] == 0.0 && box[0] == 10.0);
 
   energy = -1.0;
@@ -505,8 +505,8 @@ static void batch_matches_the_analytic_values(void) {
     return;
   }
   for (index = 0; index < 3; ++index) {
-    positions[3 * index] = POINTS[index].x;
-    positions[3 * index + 1] = POINTS[index].y;
+    positions[3 * index] = REFERENCE_POINTS[index].x;
+    positions[3 * index + 1] = REFERENCE_POINTS[index].y;
     positions[3 * index + 2] = (double)index;
     memcpy(boxes + 9 * index, BOX, sizeof BOX);
   }
@@ -514,9 +514,9 @@ static void batch_matches_the_analytic_values(void) {
                                  energies, variances, boxes, NULL,
                                  NULL) == RGPOT_ENGINE_OK);
   for (index = 0; index < 3; ++index) {
-    CHECK(energies[index] == POINTS[index].energy);
-    CHECK(forces[3 * index] == POINTS[index].fx);
-    CHECK(forces[3 * index + 1] == POINTS[index].fy);
+    CHECK(energies[index] == REFERENCE_POINTS[index].energy);
+    CHECK(forces[3 * index] == REFERENCE_POINTS[index].fx);
+    CHECK(forces[3 * index + 1] == REFERENCE_POINTS[index].fy);
     CHECK(forces[3 * index + 2] == 0.0);
     CHECK(variances[index] == 0.0);
   }
@@ -668,8 +668,8 @@ static void *evaluate_repeatedly(void *argument) {
   for (count = 0; count < EVALUATIONS; ++count) {
     if (rgpot_engine_force(worker->pot, 1, positions, SPECIES, forces, &energy,
                            NULL, BOX, NULL, NULL) != RGPOT_ENGINE_OK ||
-        energy != POINTS[2].energy || forces[0] != POINTS[2].fx ||
-        forces[1] != POINTS[2].fy) {
+        energy != REFERENCE_POINTS[2].energy || forces[0] != REFERENCE_POINTS[2].fx ||
+        forces[1] != REFERENCE_POINTS[2].fy) {
       worker->bad += 1;
     }
   }
@@ -864,7 +864,7 @@ static void v1_client_matches_version_two(void) {
   CHECK(current != NULL);
   if (legacy != NULL && current != NULL) {
     for (index = 0; index < 3; ++index) {
-      const double positions[3] = {POINTS[index].x, POINTS[index].y, 7.0};
+      const double positions[3] = {REFERENCE_POINTS[index].x, REFERENCE_POINTS[index].y, 7.0};
       CHECK(same_geometry(legacy, current, positions, direction));
     }
   }
