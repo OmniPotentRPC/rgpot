@@ -1296,6 +1296,17 @@ if get_option('with_tests')
         method: 'cmake',
         modules: ['Catch2::Catch2WithMain'],
     )
+    # Binary Catch2 packages can omit the C++17 string_view specialization.
+    if cppc.get_argument_syntax() == 'msvc' and not cppc.links(
+        files('../cmake/catch2_string_view.cpp')[0],
+        dependencies: catch2_dep,
+        name: 'Catch2 string_view formatter',
+    )
+        catch2_dep = declare_dependency(
+            dependencies: catch2_dep,
+            compile_args: ['-DCATCH_CONFIG_NO_CPP17_STRING_VIEW'],
+        )
+    endif
     test_deps += catch2_dep
     test(
         'AotiUnpackTest',
