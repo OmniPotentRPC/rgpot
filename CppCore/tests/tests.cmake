@@ -14,6 +14,23 @@ endif()
 enable_testing()
 find_package(Threads REQUIRED)
 find_package(Catch2 3 REQUIRED)
+add_library(rgpot_test_catch2 INTERFACE)
+target_link_libraries(rgpot_test_catch2 INTERFACE Catch2::Catch2WithMain)
+if(MSVC)
+  include(CheckCXXSourceCompiles)
+  include(CMakePushCheckState)
+  cmake_push_check_state(RESET)
+  set(CMAKE_REQUIRED_LIBRARIES Catch2::Catch2WithMain)
+  file(READ "${CMAKE_CURRENT_LIST_DIR}/../../cmake/catch2_string_view.cpp"
+       _rgpot_catch2_string_view_source)
+  check_cxx_source_compiles("${_rgpot_catch2_string_view_source}"
+                            RGPOT_CATCH2_HAS_STRING_VIEW)
+  cmake_pop_check_state()
+  if(NOT RGPOT_CATCH2_HAS_STRING_VIEW)
+    target_compile_definitions(rgpot_test_catch2 INTERFACE
+                               CATCH_CONFIG_NO_CPP17_STRING_VIEW)
+  endif()
+endif()
 find_package(Python3 REQUIRED COMPONENTS Interpreter)
 if(NOT TARGET CapnProto::capnp)
   find_package(CapnProto QUIET)
@@ -177,7 +194,7 @@ function(rgpot_test_executable target)
                                                "${RGPOT_TEST_ROOT}/include")
   target_compile_definitions(${target} PRIVATE ${_rgpot_test_definitions})
   target_link_libraries(${target} PRIVATE ${_rgpot_test_libs}
-                                          Catch2::Catch2WithMain)
+                                          rgpot_test_catch2)
   set_target_properties(${target} PROPERTIES LINKER_LANGUAGE CXX)
 endfunction()
 
@@ -221,7 +238,7 @@ add_executable(AotiPublicationTest CppCore/tests/AotiPublicationTest.cc)
 add_executable(AotiPublicationStressTest
                CppCore/tests/AotiPublicationStressTest.cc)
 add_executable(aoti_unpack_test CppCore/tests/AotiUnpackTest.cc)
-target_link_libraries(aoti_unpack_test PRIVATE Catch2::Catch2WithMain)
+target_link_libraries(aoti_unpack_test PRIVATE rgpot_test_catch2)
 # The RPC client bridge stays C++17. This test includes std::span.
 add_executable(MolecularFrameTest CppCore/tests/MolecularFrameTest.cc)
 foreach(target AotiPublicationTest AotiPublicationStressTest aoti_unpack_test
