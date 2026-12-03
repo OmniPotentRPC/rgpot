@@ -96,6 +96,7 @@ let windows_meson_build_test =
 in
 
 let mingw_options = m%"
+    --buildtype=release \
     -Dwith_tests=true \
     -Dwith_examples=false \
     -Dwith_xtensor=false \
