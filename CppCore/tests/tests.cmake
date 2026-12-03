@@ -42,11 +42,9 @@ find_program(RGPOT_CAPNP_TOOL capnp)
 find_program(RGPOT_RUSTC rustc)
 include(CheckCXXCompilerFlag)
 
-if(MSVC)
-  set(_rgpot_fp_contract_off /fp:precise)
-else()
-  set(_rgpot_fp_contract_off -ffp-contract=off)
-endif()
+# RGPOT_FP_CONTRACT_OFF is the library flag, including the clang-cl
+# driver option. These tests compile the same unfused sources.
+set(_rgpot_fp_contract_off ${RGPOT_FP_CONTRACT_OFF})
 
 # meson asks only whether the compiler accepts -fsanitize=thread, without
 # linking: gcc-toolset-14 compiles with it but has no libtsan.
@@ -62,17 +60,20 @@ endif()
 
 # MinimumImage compiled once per instruction set, as CppCore/meson.build
 # does: on x86_64 each set whose flags the compiler takes, elsewhere NEON.
+# Contraction is RGPOT_FP_CONTRACT_OFF. clang-cl ignores a bare
+# -ffp-contract=off, so these lists do not spell that flag.
 set(RGPOT_ISA_SPECS)
 if(CMAKE_SYSTEM_PROCESSOR MATCHES "^(x86_64|AMD64|amd64)$")
-  set(_rgpot_isa_scalar -ffp-contract=off -fno-tree-vectorize -mno-avx -mno-fma)
-  set(_rgpot_isa_sse2 -ffp-contract=off -msse2 -mno-avx -mno-fma)
-  set(_rgpot_isa_avx2 -ffp-contract=off -mavx2 -mfma)
-  set(_rgpot_isa_avx512 -ffp-contract=off -mavx512f)
+  set(_rgpot_isa_scalar ${_rgpot_fp_contract_off} -fno-tree-vectorize -mno-avx
+                        -mno-fma)
+  set(_rgpot_isa_sse2 ${_rgpot_fp_contract_off} -msse2 -mno-avx -mno-fma)
+  set(_rgpot_isa_avx2 ${_rgpot_fp_contract_off} -mavx2 -mfma)
+  set(_rgpot_isa_avx512 ${_rgpot_fp_contract_off} -mavx512f)
   foreach(spec scalar sse2 avx2 avx512)
     set(_supported TRUE)
     foreach(flag IN LISTS _rgpot_isa_${spec})
       string(MAKE_C_IDENTIFIER "RGPOT_CXX_HAS${flag}" flag_var)
-      check_cxx_compiler_flag(${flag} ${flag_var})
+      check_cxx_compiler_flag("${flag}" ${flag_var})
       if(NOT ${flag_var})
         set(_supported FALSE)
       endif()
@@ -82,12 +83,18 @@ if(CMAKE_SYSTEM_PROCESSOR MATCHES "^(x86_64|AMD64|amd64)$")
     endif()
   endforeach()
 else()
-  check_cxx_compiler_flag(-ffp-contract=off RGPOT_CXX_HAS_ffp_contract_off)
-  set(_rgpot_isa_neon)
-  if(RGPOT_CXX_HAS_ffp_contract_off)
-    set(_rgpot_isa_neon -ffp-contract=off)
+  set(_rgpot_isa_neon ${_rgpot_fp_contract_off})
+  set(_supported TRUE)
+  foreach(flag IN LISTS _rgpot_isa_neon)
+    string(MAKE_C_IDENTIFIER "RGPOT_CXX_HAS${flag}" flag_var)
+    check_cxx_compiler_flag("${flag}" ${flag_var})
+    if(NOT ${flag_var})
+      set(_supported FALSE)
+    endif()
+  endforeach()
+  if(_supported)
+    list(APPEND RGPOT_ISA_SPECS neon)
   endif()
-  list(APPEND RGPOT_ISA_SPECS neon)
 endif()
 
 # Core builds already ran FindMPI. meson's mpiexec is a launcher on the PATH
@@ -221,7 +228,7 @@ target_include_directories(rgpot_halfshell PRIVATE
   "${CMAKE_CURRENT_SOURCE_DIR}/third_party/minimage")
 target_link_libraries(rgpot_halfshell PUBLIC ${CMAKE_DL_LIBS})
 set_source_files_properties(CppCore/rgpot/Slices.cc
-  PROPERTIES COMPILE_OPTIONS ${_rgpot_fp_contract_off})
+  PROPERTIES COMPILE_OPTIONS "${_rgpot_fp_contract_off}")
 target_link_libraries(rgpot_halfshell PUBLIC Threads::Threads)
 if(OpenMP_CXX_FOUND)
   target_link_libraries(rgpot_halfshell PUBLIC OpenMP::OpenMP_CXX)
@@ -668,6 +675,9 @@ if(_on)
   target_compile_definitions(engine_stub PRIVATE ${_rgpot_test_definitions}
     RGPOT_ENGINE_BUILD
     RGPOT_ENGINE_PROJECT_VERSION="${PROJECT_VERSION}")
+  # EngineTable.cc is also compiled into the generic engines, with
+  # contraction off. The two build systems have to agree on that source.
+  target_compile_options(engine_stub PRIVATE ${_rgpot_fp_contract_off})
   target_link_libraries(engine_stub PRIVATE rgpot::rgpot)
   rgpot_test_executable(engine_adapter_test CppCore/tests/EngineAdapterTest.cc)
   rgpot_add_test(EngineAdapterTest COMMAND engine_adapter_test
@@ -692,6 +702,8 @@ if(_on)
   target_compile_definitions(external_engine_refcount PRIVATE
                              ${_rgpot_test_definitions})
   target_compile_features(external_engine_refcount PRIVATE cxx_std_20)
+  # Meson builds this file against rgpot_dep, which carries contraction off.
+  target_compile_options(external_engine_refcount PRIVATE ${_rgpot_fp_contract_off})
   target_link_libraries(external_engine_refcount PRIVATE ${_rgpot_test_libs})
   rgpot_add_test(external_engine_refcount
     COMMAND external_engine_refcount
@@ -713,6 +725,8 @@ if(_on)
   target_compile_definitions(external_constructor_reentry PRIVATE
                              ${_rgpot_test_definitions})
   target_compile_features(external_constructor_reentry PRIVATE cxx_std_20)
+  target_compile_options(external_constructor_reentry PRIVATE
+                         ${_rgpot_fp_contract_off})
   target_link_libraries(external_constructor_reentry PRIVATE
                         ${_rgpot_test_libs})
   set_target_properties(external_constructor_reentry
@@ -730,6 +744,7 @@ if(_on)
   target_compile_definitions(external_close_unlocked PRIVATE
                              ${_rgpot_test_definitions})
   target_compile_features(external_close_unlocked PRIVATE cxx_std_20)
+  target_compile_options(external_close_unlocked PRIVATE ${_rgpot_fp_contract_off})
   target_link_libraries(external_close_unlocked PRIVATE ${_rgpot_test_libs})
   set_target_properties(external_close_unlocked
                         PROPERTIES ENABLE_EXPORTS ON)

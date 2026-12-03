@@ -233,14 +233,44 @@ endif
 # MinimumImage.cpp with -mno-fma and still need this hardware definition.
 # exp.cc is compiled once, here: the fixed-sequence exp bits must not depend
 # on contraction, and ExpFixedEq links this archive alone.
-_fp_contract_off = cppc.get_supported_arguments(
-    ['-ffp-contract=off', '/fp:precise'],
-)
+# clang-cl maps /fp:precise to -ffp-contract=on.
+# Meson's ClangClCompiler.has_arguments adds -Werror=unknown-argument
+# (Meson 1.10 and 1.12), so the probe drops the bare flag and
+# clang-cl got only /fp:precise, which leaves cc1 at -ffp-contract=on.
+# /clang:-ffp-contract=off is placed after /fp:precise. It is one driver
+# argument, and cc1 then sees -ffp-contract=off without the strict
+# exceptions of /fp:strict. checked: 'require' fails configure when
+# clang-cl rejects the override. MSVC does not contract under
+# /fp:precise. GCC and Clang take -ffp-contract=off.
+if cppc.get_id() == 'clang-cl'
+    _fp_contract_off = cppc.get_supported_arguments(
+        ['/fp:precise', '/clang:-ffp-contract=off'],
+        checked: 'require',
+    )
+else
+    _fp_contract_off = cppc.get_supported_arguments(
+        ['-ffp-contract=off', '/fp:precise'],
+    )
+endif
 # C kernels use the C compiler's probe. A flag the C driver rejects is
 # dropped, the same way the C++ probe drops a flag g++ rejects.
-_fp_contract_off_c = cc.get_supported_arguments(
-    ['-ffp-contract=off', '/fp:precise'],
-)
+if cc.get_id() == 'clang-cl'
+    _fp_contract_off_c = cc.get_supported_arguments(
+        ['/fp:precise', '/clang:-ffp-contract=off'],
+        checked: 'require',
+    )
+else
+    _fp_contract_off_c = cc.get_supported_arguments(
+        ['-ffp-contract=off', '/fp:precise'],
+    )
+endif
+# rgpot_consumer_args is captured above, before this probe exists.
+# Consumers compile rgpot headers in their own translation units. The
+# cutoff shifts in LJPot and MorsePot are products in those headers, and
+# they stay unfused, the same as the potential libraries. A dependency's
+# compile_args are handed to every language. The Fortran kernels probe
+# -ffp-contract=off on the Fortran compiler and pass that themselves.
+rgpot_consumer_args += _fp_contract_off
 _c99_args = cc.get_supported_arguments(['-std=gnu99'])
 # Lets GCC if-convert the exp clamps and use sqrtpd: neither flag changes a
 # computed value (no errno from sqrt, no FP traps assumed), and the vector
@@ -520,8 +550,8 @@ _metatomic_build_rpath = ''
 if _rpc_stack
     subdir('rgpot/rpc')
     # Potential frontends, not the RPC bridge. Contraction stays off so
-    # energies match across ISA baselines. rgpot_consumer_args was captured
-    # above and is what engines and installed consumers compile with.
+    # energies match across ISA baselines. rgpot_consumer_args carries the
+    # same flag for engines and installed consumers.
     _args_before_pots = _args
     _args += _fp_contract_off
     subdir('rgpot/NWChemPot')  # 'nwchempot' frontend + no-op ABI stub
@@ -575,8 +605,9 @@ if not get_option('with_rpc_client_only')
     _deps += declare_dependency(link_with: rgpot_core)
 
     # Implemented rgpotentials. Contraction off for every library in this
-    # block, including potential_factory. Restored before the umbrella,
-    # the tests and the engine adapters.
+    # block, including potential_factory. Restored before the umbrella
+    # and the tests. The generic engines add the flag back, because they
+    # construct the inline cutoff shifts.
     _args_before_pots = _args
     _args += _fp_contract_off
     subdir('rgpot/LennardJones')  # 'lennard_jones': LJPot + LJClusterPot
@@ -966,7 +997,11 @@ if not get_option('with_rpc_client_only')
             engine_abi_stamp_source,
             files('rgpot/engine/EngineTable.cc'),
         ]
-        _engine_args = _args + [
+        # EngineTable.cc is the ABI adapter. ClassicalEngine.cc constructs
+        # LJPot and MorsePot, whose cutoff shifts are inline and stay
+        # unfused. The test engine_stub compiles EngineTable.cc with the
+        # same flag so the two build systems agree.
+        _engine_args = _args + _fp_contract_off + [
             '-DRGPOT_ENGINE_BUILD',
             '-DRGPOT_ENGINE_PROJECT_VERSION="@0@"'.format(
                 meson.project_version(),
@@ -2658,9 +2693,7 @@ if get_option('with_tests')
         # its test compares exactly against the same expressions.
         case_args = test_args
         if _rt[3]
-            case_args += cppc.get_supported_arguments(
-                ['-ffp-contract=off', '/fp:precise'],
-            )
+            case_args += _fp_contract_off
         endif
         # The calculator-group symbol check opens librgpot.so when meson
         # builds one, and otherwise looks the symbols up in the test
@@ -2887,20 +2920,22 @@ if get_option('with_tests')
     if not get_option('with_rpc_client_only')
         # Same fold, compiled once per instruction set. The driver checks
         # the CPU and prints skip when the binary cannot run here.
+        # Contraction is the probe above. A literal -ffp-contract=off
+        # on the hash driver is ignored by clang-cl, and
+        # get_supported_arguments drops that spelling.
         _isa_specs = [
             [
                 'scalar',
-                [
-                    '-ffp-contract=off',
+                _fp_contract_off + [
                     '-fno-tree-vectorize',
                     '-mno-avx',
                     '-mno-fma',
                 ],
             ],
-            ['sse2', ['-ffp-contract=off', '-msse2', '-mno-avx', '-mno-fma']],
-            ['avx2', ['-ffp-contract=off', '-mavx2', '-mfma']],
-            ['avx512', ['-ffp-contract=off', '-mavx512f']],
-            ['neon', ['-ffp-contract=off']],
+            ['sse2', _fp_contract_off + ['-msse2', '-mno-avx', '-mno-fma']],
+            ['avx2', _fp_contract_off + ['-mavx2', '-mfma']],
+            ['avx512', _fp_contract_off + ['-mavx512f']],
+            ['neon', _fp_contract_off],
         ]
         _isa_exes = []
         foreach spec : _isa_specs
@@ -2926,8 +2961,7 @@ if get_option('with_tests')
                 'minimage_hash_' + spec[0],
                 sources: ['tests/minimage_isa_hash_main.cc'],
                 include_directories: _incdirs + ['.'],
-                cpp_args: [
-                    '-ffp-contract=off',
+                cpp_args: _fp_contract_off + [
                     '-DRGPOT_MINIMAGE_ISA_' + spec[0].to_upper(),
                 ],
                 link_whole: [_isa_lib, rgpot_exact_fma],
@@ -3064,7 +3098,7 @@ if get_option('with_tests')
                     engine_abi_stamp_source,
                 ],
                 include_directories: _incdirs + ['.'],
-                cpp_args: test_args + [
+                cpp_args: test_args + _fp_contract_off + [
                     '-DRGPOT_ENGINE_PROJECT_VERSION="@0@"'.format(
                         meson.project_version(),
                     ),
@@ -4150,6 +4184,8 @@ if not meson.is_subproject()
     )
         _pc_cflags += ['-DRGPOT_STATIC']
     endif
+    # Installed pkg-config consumers compile the same headers as rgpot_dep.
+    _pc_cflags += _fp_contract_off
 
     pkg = import('pkgconfig')
     pkg.generate(
