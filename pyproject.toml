@@ -5,7 +5,8 @@ version = "3.8.0"
 # [[[end]]]
 description = "Potential energy surfaces for atomistic simulation (LJ + Metatomic multi-ABI dlopen; nanobind abi3)"
 readme = "README.md"
-license = { text = "MIT" }
+license = "MIT"
+license-files = ["LICENSE", "third_party/optimized-routines/LICENSE", "third_party/optimized-routines/NOTICE"]
 authors = [
   { name = "Rohit Goswami", email = "rgoswami@ieee.org" },
 ]
@@ -16,7 +17,6 @@ dependencies = [
 classifiers = [
   "Development Status :: 4 - Beta",
   "Intended Audience :: Science/Research",
-  "License :: OSI Approved :: MIT License",
   "Programming Language :: C++",
   "Programming Language :: Python :: 3",
   "Programming Language :: Python :: 3 :: Only",
@@ -53,7 +53,7 @@ rgpot = "rgpot.ase"
 
 [build-system]
 requires = [
-  "meson-python>=0.16",
+  "meson-python>=0.18",
   "meson>=1.10",
   "ninja",
   "nanobind>=3.1",
