@@ -156,7 +156,8 @@ foreach _line : _fs.read('tests/registry.txt').split('\n')
 endforeach
 
 if get_option('with_cache') and not get_option('with_rpc_client_only')
-    _deps += dependency('rocksdb')
+    rocksdb_dep = dependency('rocksdb')
+    _deps += rocksdb_dep
     _deps += subproject('xxhash', default_options: ['cli=false']).get_variable(
         'xxhash_dep',
     )
