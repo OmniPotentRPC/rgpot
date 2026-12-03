@@ -26,9 +26,14 @@ engines_cxx_args = []
 engines_rgpot_cxx = engines_rgpot
 if host_system == 'windows'
     engines_cxx_args = ['-DRGPOT_STATIC']
+    _engines_leaf_deps = _deps_sans_core + [vesin_dep] + fortran_rt_deps
+    if _rpc_stack
+        # CPMDPot references schema data supplied by this archive.
+        _engines_leaf_deps += [ptlrpc_dep]
+    endif
     engines_rgpot_cxx = declare_dependency(
         link_with: [rgpot_core] + _linkto,
-        dependencies: _deps_sans_core + [vesin_dep] + fortran_rt_deps,
+        dependencies: _engines_leaf_deps,
         compile_args: engines_cxx_args,
     )
 endif
