@@ -298,8 +298,9 @@ def ctest_testfile_commands(build: Path) -> dict[str, list[str]]:
 
 def cmake_tests(build: Path, ctest: str) -> list[Test]:
     ctest = windows_executable(ctest)
+    launcher = [sys.executable] if os.name == "nt" and ctest.lower().endswith(".py") else []
     shown = subprocess.run(
-        [ctest, "--show-only=json-v1"],
+        [*launcher, ctest, "--show-only=json-v1"],
         cwd=build,
         check=True,
         capture_output=True,
@@ -337,8 +338,8 @@ def same_arg(want: str, got: str) -> bool:
         return os.path.isfile(got) and os.access(got, os.X_OK)
     if want == got:
         return True
-    if want.startswith(os.sep) or got.startswith(os.sep):
-        return os.path.realpath(want) == os.path.realpath(got)
+    if os.path.isabs(want) and os.path.isabs(got):
+        return os.path.normcase(os.path.realpath(want)) == os.path.normcase(os.path.realpath(got))
     return False
 
 
