@@ -29012,6 +29012,14 @@ A `feature` option takes `enabled`, `disabled` or `auto`.
 | `with_long_range` | boolean | `false` | Build the Ewald, PME, dispersion and NLH summands (`CppCore/rgpot/LongRange`). |
 | `with_cuda` | boolean | `false` | Compile the long-range CUDA path with nvcc and link cudart. Used only with `with_long_range`. |
 
+Potential libraries are compiled with floating-point contraction off.
+C and C++ take `-ffp-contract=off` or `/fp:precise` when accepted.
+Fortran takes `-ffp-contract=off` when the compiler accepts it.
+Installed consumers and engine adapters do not inherit the flag.
+Energies and forces then match across ISA baselines.
+On `x86-64-v3`, GCC's default contraction emits a fused multiply-add.
+That moves the last bits.
+
 ### CMake
 
 Pass an option as `-DNAME=ON` or `-DNAME=OFF` to `cmake`.
@@ -41790,6 +41798,11 @@ strain derivative, so the per-atom virials sum to minus the cell volume
 times the stress. The default energy, forces and stress are unchanged.
 An in-process ASE calculator then implements energies and stresses, and
 pair_style rgpot can fill pe/atom and stress/atom.
+
+Potential libraries compile with floating-point contraction off, so
+energies and forces match across ISA baselines. GCC's default
+contraction emits a fused multiply-add on x86-64-v3 and was moving
+the last bits.
 
 Potential evaluations can now request Cauchy stress, in eV/Angstrom^3, through the C++, C, Rust and Python interfaces, and over RPC. Stress is opt-in, through `ForceInput::compute_stress` in C++, the separate `rgpot_potential_calculate_stress` and `rgpot_rpc_calculate_stress` entry points in C, and `compute_stress=True` in Python, and a request does not change the energy or forces. `EAMPot` answers for orthorhombic cells, `TBLitePot` for GFN1 (from the strain derivative of its energy), and `EMTPot` from the strain derivative of its Asap energy. `XTBPot` does not compute stress and refuses a request, because its molecule is not periodic. `pair_style rgpot` sets compute_stress only for the global virial, not in virial-fd mode, and only when the potential advertises it. A per-atom virial buffer is passed whenever a per-atom virial is requested, and that does not set compute_stress. On the domain path StageTally::stress is set for a global or per-atom virial when the potential advertises stress. The strain difference is not a domain step. When the potential does not advertise stress, mode domain errors at init and only mode auto falls back to the gather path. `rgpot-eval` requests it from a potential that advertises it.
 
