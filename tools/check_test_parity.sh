@@ -13,6 +13,9 @@
 # source both build systems compile must get the same contraction and
 # fast-math flags from each, or a bit-for-bit test passes in one build and
 # fails in the other on a target with FMA, such as arm64.
+# tools/check_halfshell_fp_contract.py reads each file on its own. The
+# halfshell sources must carry the contraction-off flag exactly once.
+# Both builds omitting it compares equal and still emits vfmadd.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -99,6 +102,15 @@ compare() {
     return 1
   fi
   echo "$config: $(cat "$dir/fp.txt")"
+  for build in meson cmake; do
+    if ! python3 tools/check_halfshell_fp_contract.py \
+      "$dir/$build/compile_commands.json" >"$dir/halfshell-$build.txt"; then
+      echo "$config: $build halfshell sources are missing the" \
+        "contraction-off flag, or it is repeated" >&2
+      return 1
+    fi
+    echo "$config: $build $(cat "$dir/halfshell-$build.txt")"
+  done
 }
 
 for config in plain rpc_cache client examples mdi; do
