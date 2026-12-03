@@ -28,6 +28,9 @@
 // clang-format on
 
 #include "rgpot/KeptPotential.hpp"
+#if defined(__MINGW32__)
+#include "rgpot/ThreadLocal.hpp"
+#endif
 #include "rgpot/PairEval.hpp"
 #include "rgpot/Slices.hpp"
 #include "rgpot/SuttonChen/SuttonChenPot.hpp"
@@ -197,7 +200,12 @@ struct WorkspaceLease {
   bool *busy_flag = nullptr;
 
   WorkspaceLease() {
+#if defined(__MINGW32__)
+    struct Tag {};
+    auto &tls_ws = rgpot::thread_local_value<Tag, SuttonChenWorkspace>();
+#else
     thread_local SuttonChenWorkspace tls_ws;
+#endif
     thread_local bool tls_busy = false;
     if (!tls_busy) {
       tls_busy = true;
