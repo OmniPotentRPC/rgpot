@@ -70,7 +70,10 @@ A =feature= option takes =enabled=, =disabled= or =auto=.
 Potential libraries are compiled with floating-point contraction off.
 C and C++ take =-ffp-contract=off= or =/fp:precise= when accepted.
 Fortran takes =-ffp-contract=off= when the compiler accepts it.
-Installed consumers and engine adapters do not inherit the flag.
+rgpot_dep, the installed pkg-config cflags, and the engine adapters
+take the same flag.
+Inline arithmetic in the headers they compile stays unfused.
+The installed CMake interface passes the same option.
 Energies and forces then match across ISA baselines.
 On =x86-64-v3=, GCC's default contraction emits a fused multiply-add.
 That moves the last bits.
