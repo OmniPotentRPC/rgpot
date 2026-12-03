@@ -20,6 +20,12 @@
 #include <utility>
 #include <vector>
 
+#ifdef __APPLE__
+#include <cerrno>
+#include <cstdlib>
+#include <xlocale.h>
+#endif
+
 namespace rgpot::plugin::builtin {
 
 struct Value {
@@ -83,12 +89,37 @@ bool parseString(const char *&p, const char *end, std::string &out,
 bool parseNumber(const char *&p, const char *end, double &out,
                  std::string &error) {
   const char *start = p;
+#ifdef __APPLE__
+  // The input ends at the plugin configuration's terminating NUL. Apple
+  // libc++ lacks floating-point from_chars on supported SDKs.
+  static const locale_t numericLocale = ::newlocale(LC_NUMERIC_MASK, "C", nullptr);
+  const char *digits = start + (*start == '-');
+  if (!numericLocale || *start == '+' || *start == '\v' || *start == '\f' ||
+      (end - digits >= 2 && digits[0] == '0' &&
+       (digits[1] == 'x' || digits[1] == 'X'))) {
+    error = "invalid parameter: config value is invalid";
+    return false;
+  }
+  char *next = nullptr;
+  const int savedErrno = errno;
+  errno = 0;
+  const double value = ::strtod_l(start, &next, numericLocale);
+  const bool outOfRange = errno == ERANGE && (value == 0.0 || std::isinf(value));
+  errno = savedErrno;
+  if (next == start || outOfRange) {
+    error = "invalid parameter: config value is invalid";
+    return false;
+  }
+  out = value;
+  p = next;
+#else
   auto parsed = std::from_chars(start, end, out);
   if (parsed.ec != std::errc{} || parsed.ptr == start) {
     error = "invalid parameter: config value is invalid";
     return false;
   }
   p = parsed.ptr;
+#endif
   return true;
 }
 
