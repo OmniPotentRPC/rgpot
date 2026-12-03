@@ -232,7 +232,7 @@ The charge is the total molecular charge passed to the library.
 The kernel is in the library.
 The in-tree neighbour-list D4 kernel in =CppCore/rgpot/LongRange/FastD4.cc= (the
 large-system path of =rgpot::lr::DispersionPot=) shows the structure.
-Its tables are "reference data from dftd4 4.3.1" and the EEQ-2019 parameters of
+Its tables are "reference data from dftd4 4.3.1" and the 2019 EEQ parameters of
 multicharge 0.6.0 (=CppCore/rgpot/LongRange/D4Tables.inc=).
 
 - The two-body and three-body terms have the =D3= form above, with =alp = 16= in
