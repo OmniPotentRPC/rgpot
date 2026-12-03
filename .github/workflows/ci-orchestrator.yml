@@ -436,7 +436,16 @@ jobs:
           target: x86_64-pc-windows-gnu
       - name: Build and test (tests under wine)
         run: |
+          # Meson defaults to debug, which compiles at -O0.
+          # NeighbourLayerTest's large-system case builds
+          # kTeamMinAtoms atoms (NeighbourLayerTest.cc). The count
+          # is RGPOT_TEAM_MIN_ATOMS, default 8192, from the
+          # team_min_atoms option. These jobs do not set that
+          # option. The registry timeout is 360s. A HessianTest or
+          # NeighbourLayerTest timeout at -O0 is the suspected
+          # reason for this release build.
           ci/gha/mingw_wine_build.sh build-mingw \
+            --buildtype=release \
             -Dwith_tests=true \
             -Dwith_examples=false \
             -Dwith_xtensor=false \
@@ -480,7 +489,16 @@ jobs:
       - name: Build and test
         run: |
           set -euo pipefail
+          # Meson defaults to debug, which compiles at -O0.
+          # NeighbourLayerTest's large-system case builds
+          # kTeamMinAtoms atoms (NeighbourLayerTest.cc). The count
+          # is RGPOT_TEAM_MIN_ATOMS, default 8192, from the
+          # team_min_atoms option. These jobs do not set that
+          # option. The registry timeout is 360s. A HessianTest or
+          # NeighbourLayerTest timeout at -O0 is the suspected
+          # reason for this release build.
           meson setup bbdir \
+            --buildtype=release \
             -Dwith_tests=true \
             -Dwith_examples=false \
             -Dwith_xtensor=false \
