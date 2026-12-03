@@ -2,6 +2,9 @@
 // Copyright 2023--present rgpot developers
 
 #include "rgpot/LennardJones/LJClusterKernel.hpp"
+#if defined(__MINGW32__)
+#include "rgpot/ThreadLocal.hpp"
+#endif
 
 #include <cstddef>
 #include <cstdlib>
@@ -76,8 +79,13 @@ struct Soa {
 };
 
 Soa &soa_scratch() {
+#if defined(__MINGW32__)
+  struct Tag {};
+  return thread_local_value<Tag, Soa>();
+#else
   thread_local Soa soa;
   return soa;
+#endif
 }
 
 inline void load_soa(const double *pos, std::size_t n, double *x, double *y, double *z) {

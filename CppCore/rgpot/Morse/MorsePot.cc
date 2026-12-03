@@ -25,6 +25,9 @@
 // clang-format on
 
 #include "rgpot/Morse/MorsePot.hpp"
+#if defined(__MINGW32__)
+#include "rgpot/ThreadLocal.hpp"
+#endif
 #include "rgpot/Morse/detail/MorseSplitSnapshot.hpp"
 #include "rgpot/PairHessian.hpp"
 #include "rgpot/PerAtom.hpp"
@@ -149,7 +152,12 @@ struct WorkspaceLease {
   bool *busy_flag = nullptr;
 
   WorkspaceLease() {
+#if defined(__MINGW32__)
+    struct Tag {};
+    auto &tls_ws = rgpot::thread_local_value<Tag, MorseWorkspace>();
+#else
     thread_local MorseWorkspace tls_ws;
+#endif
     thread_local bool tls_busy = false;
     if (!tls_busy) {
       tls_busy = true;

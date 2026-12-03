@@ -4,6 +4,9 @@
 #include "rgpot/Models/ModelCapi.h"
 
 #include "rgpot/Models/ModelPots.hpp"
+#if defined(__MINGW32__)
+#include "rgpot/ThreadLocal.hpp"
+#endif
 #ifdef RGPOT_HAS_CBE
 #include "rgpot/CBEPot/CBEPot.hpp"
 #endif
@@ -25,7 +28,15 @@ struct rgpot_builtin_model {
 };
 
 namespace {
+#if defined(__MINGW32__)
+std::string &mingwLastError() {
+  struct Tag {};
+  return rgpot::thread_local_value<Tag, std::string>();
+}
+#define lastError mingwLastError()
+#else
 thread_local std::string lastError;
+#endif
 
 template <class Function>
 rgpot_builtin_model *guardedNew(Function &&function) noexcept {
