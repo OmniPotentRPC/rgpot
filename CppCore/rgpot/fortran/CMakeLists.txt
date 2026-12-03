@@ -2,6 +2,7 @@
 find_package(Threads REQUIRED)
 include(CheckFortranCompilerFlag)
 set(_rgpot_fortran_options)
+set(_rgpot_fortran_fp_contract_off "")
 foreach(flag IN ITEMS -std=f2018 -fimplicit-none -Wall
                       -Wno-unused-dummy-argument -fvisibility=hidden
                       -ffp-contract=off)
@@ -9,8 +10,13 @@ foreach(flag IN ITEMS -std=f2018 -fimplicit-none -Wall
   check_fortran_compiler_flag("${flag}" ${supported})
   if(${supported})
     list(APPEND _rgpot_fortran_options "${flag}")
+    if(flag STREQUAL "-ffp-contract=off")
+      set(_rgpot_fortran_fp_contract_off "${flag}")
+    endif()
   endif()
 endforeach()
+# The installed C++ interface must not hand its own flag to Fortran.
+set(RGPOT_FORTRAN_FP_CONTRACT_OFF "${_rgpot_fortran_fp_contract_off}" PARENT_SCOPE)
 
 set(_rgpot_common_sources
     rgpot_kinds.f90 rgpot_error_text.f90 rgpot_ferror.f90
@@ -26,11 +32,8 @@ set(_rgpot_kernel_sources
     rgpot_water_h.f90 rgpot_water_h_capi.f90
     water_h_image.cc)
 
-if(MSVC)
-  set_source_files_properties(water_h_image.cc PROPERTIES COMPILE_OPTIONS "/fp:precise")
-else()
-  set_source_files_properties(water_h_image.cc PROPERTIES COMPILE_OPTIONS "-ffp-contract=off")
-endif()
+set_source_files_properties(water_h_image.cc
+  PROPERTIES COMPILE_OPTIONS "${RGPOT_FP_CONTRACT_OFF}")
 
 function(rgpot_fortran_target target module_directory hide_symbols)
   file(MAKE_DIRECTORY "${module_directory}")

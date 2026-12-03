@@ -232,21 +232,43 @@ endif
 # MinimumImage.cpp with -mno-fma and still need this hardware definition.
 # exp.cc is compiled once, here: the fixed-sequence exp bits must not depend
 # on contraction, and ExpFixedEq links this archive alone.
-_fp_contract_off = cppc.get_supported_arguments(
-    ['-ffp-contract=off', '/fp:precise'],
-)
+# clang-cl maps /fp:precise to -ffp-contract=on.
+# Meson's ClangClCompiler.has_arguments adds -Werror=unknown-argument
+# (Meson 1.10 and 1.12), so the probe drops the bare flag and
+# clang-cl got only /fp:precise, which leaves cc1 at -ffp-contract=on.
+# /clang:-ffp-contract=off is placed after /fp:precise. It is one driver
+# argument, and cc1 then sees -ffp-contract=off without the strict
+# exceptions of /fp:strict. checked: 'require' fails configure when
+# clang-cl rejects the override. MSVC does not contract under
+# /fp:precise. GCC and Clang take -ffp-contract=off.
+if cppc.get_id() == 'clang-cl'
+    _fp_contract_off = cppc.get_supported_arguments(
+        ['/fp:precise', '/clang:-ffp-contract=off'],
+        checked: 'require',
+    )
+else
+    _fp_contract_off = cppc.get_supported_arguments(
+        ['-ffp-contract=off', '/fp:precise'],
+    )
+endif
 # C kernels use the C compiler's probe. A flag the C driver rejects is
 # dropped, the same way the C++ probe drops a flag g++ rejects.
-_fp_contract_off_c = cc.get_supported_arguments(
-    ['-ffp-contract=off', '/fp:precise'],
-)
+if cc.get_id() == 'clang-cl'
+    _fp_contract_off_c = cc.get_supported_arguments(
+        ['/fp:precise', '/clang:-ffp-contract=off'],
+        checked: 'require',
+    )
+else
+    _fp_contract_off_c = cc.get_supported_arguments(
+        ['-ffp-contract=off', '/fp:precise'],
+    )
+endif
 # rgpot_consumer_args is captured above, before this probe exists.
 # Consumers compile rgpot headers in their own translation units. The
 # cutoff shifts in LJPot and MorsePot are products in those headers, and
 # they stay unfused, the same as the potential libraries. A dependency's
-# compile_args are handed to every language, so a Fortran source compiled
-# against rgpot_dep gets the same flag. The Fortran kernels already pass
-# it on their own command line.
+# compile_args are handed to every language. The Fortran kernels probe
+# -ffp-contract=off on the Fortran compiler and pass that themselves.
 rgpot_consumer_args += _fp_contract_off
 _c99_args = cc.get_supported_arguments(['-std=gnu99'])
 # Lets GCC if-convert the exp clamps and use sqrtpd: neither flag changes a
@@ -2596,9 +2618,7 @@ if get_option('with_tests')
         # its test compares exactly against the same expressions.
         case_args = test_args
         if _rt[3]
-            case_args += cppc.get_supported_arguments(
-                ['-ffp-contract=off', '/fp:precise'],
-            )
+            case_args += _fp_contract_off
         endif
         # The calculator-group symbol check opens librgpot.so when meson
         # builds one, and otherwise looks the symbols up in the test
@@ -2820,20 +2840,22 @@ if get_option('with_tests')
     if not get_option('with_rpc_client_only')
         # Same fold, compiled once per instruction set. The driver checks
         # the CPU and prints skip when the binary cannot run here.
+        # Contraction is the probe above. A literal -ffp-contract=off
+        # on the hash driver is ignored by clang-cl, and
+        # get_supported_arguments drops that spelling.
         _isa_specs = [
             [
                 'scalar',
-                [
-                    '-ffp-contract=off',
+                _fp_contract_off + [
                     '-fno-tree-vectorize',
                     '-mno-avx',
                     '-mno-fma',
                 ],
             ],
-            ['sse2', ['-ffp-contract=off', '-msse2', '-mno-avx', '-mno-fma']],
-            ['avx2', ['-ffp-contract=off', '-mavx2', '-mfma']],
-            ['avx512', ['-ffp-contract=off', '-mavx512f']],
-            ['neon', ['-ffp-contract=off']],
+            ['sse2', _fp_contract_off + ['-msse2', '-mno-avx', '-mno-fma']],
+            ['avx2', _fp_contract_off + ['-mavx2', '-mfma']],
+            ['avx512', _fp_contract_off + ['-mavx512f']],
+            ['neon', _fp_contract_off],
         ]
         _isa_exes = []
         foreach spec : _isa_specs
@@ -2859,8 +2881,7 @@ if get_option('with_tests')
                 'minimage_hash_' + spec[0],
                 sources: ['tests/minimage_isa_hash_main.cc'],
                 include_directories: _incdirs + ['.'],
-                cpp_args: [
-                    '-ffp-contract=off',
+                cpp_args: _fp_contract_off + [
                     '-DRGPOT_MINIMAGE_ISA_' + spec[0].to_upper(),
                 ],
                 link_whole: [_isa_lib, rgpot_exact_fma],
