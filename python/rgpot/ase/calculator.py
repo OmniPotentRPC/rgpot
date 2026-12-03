@@ -646,6 +646,13 @@ class RgpotCalculator(Calculator):
         not forward them to the potential constructor.
     """
 
+    # Keep ASE's fallback on the class. Storing a bound method on the
+    # instance retains the native potential and its RocksDB writer lock.
+    if not hasattr(Calculator, "get_spin_polarized") and hasattr(
+        Calculator, "_deprecated_get_spin_polarized"
+    ):
+        get_spin_polarized = Calculator._deprecated_get_spin_polarized
+
     implemented_properties = ["energy", "free_energy", "forces"]
     default_parameters = {
         "numerical_stress": False,
