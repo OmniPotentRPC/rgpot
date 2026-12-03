@@ -846,7 +846,8 @@ jobs:
   # Both are configured, not built, for the plain, RPC and cache, and
   # client-only bridge configurations. Each one's test_list_parity compares
   # its tests with the registry, and the two lists must match. mpibld adds
-  # the MPI tests.
+  # the MPI tests. The pytest covers the contraction-flag spellings before
+  # that configure.
   test_parity:
     name: meson / cmake [test registry parity]
     needs: [prepare]
@@ -861,6 +862,9 @@ jobs:
           cache: true
           environments: mpibld
           activate-environment: mpibld
+      - name: Halfshell contraction checker
+        shell: pixi run -e mpibld bash -e {0}
+        run: uv run --no-project --with pytest pytest -q tests/test_halfshell_fp_contract.py
       - name: Configure meson and CMake and compare their tests
         shell: pixi run -e mpibld bash -e {0}
         run: bash tools/check_test_parity.sh
