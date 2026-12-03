@@ -637,13 +637,6 @@ jobs:
       CXX: /usr/bin/clang++-18
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
-      - name: Build the linkcell and minimage runtimes
-        uses: ./.github/actions/linkcell
-      - uses: prefix-dev/setup-pixi@a0af7a228712d6121d37aba47adf55c1332c9c2e # v0.9.4
-        with:
-          pixi-version: v0.70.2
-          cache: true
-          activate-environment: true
       - name: Install LLVM OpenMP 18
         run: |
           bash ci/gha/apt-install.sh --no-install-recommends \
@@ -651,6 +644,13 @@ jobs:
           dpkg-query -W clang-18 libclang-rt-18-dev libomp-18-dev llvm-18
           test -x /usr/lib/llvm-18/bin/llvm-symbolizer
           echo "/usr/lib/llvm-18/bin" >> "$GITHUB_PATH"
+      - name: Build the linkcell and minimage runtimes
+        uses: ./.github/actions/linkcell
+      - uses: prefix-dev/setup-pixi@a0af7a228712d6121d37aba47adf55c1332c9c2e # v0.9.4
+        with:
+          pixi-version: v0.70.2
+          cache: true
+          activate-environment: true
       - name: Build and test OpenMP under LeakSanitizer
         shell: pixi run bash -e {0}
         run: |
