@@ -16347,7 +16347,7 @@ multiply-add, and the result can then move by an ulp.
 Clang contracts by default and emits the instruction where the target has it,
 which is every macOS arm64 build.
 The Meson build compiles the core library, the `exp` and FMA helpers and
-`MinimumImage.cpp` with `-ffp-contract=off`, or `/fp:precise` under MSVC, as
+`MinimumImage.cpp` with the contraction flag the compiler probe keeps, as
 per-target arguments.
 Meson places those after `cpp_args`, so a global `-ffp-contract=fast` does not
 reach them.
@@ -29013,9 +29013,20 @@ A `feature` option takes `enabled`, `disabled` or `auto`.
 | `with_cuda` | boolean | `false` | Compile the long-range CUDA path with nvcc and link cudart. Used only with `with_long_range`. |
 
 Potential libraries are compiled with floating-point contraction off.
-C and C++ take `-ffp-contract=off` or `/fp:precise` when accepted.
-Fortran takes `-ffp-contract=off` when the compiler accepts it.
-Installed consumers and engine adapters do not inherit the flag.
+GCC and Clang take `-ffp-contract=off` when the compiler accepts it.
+MSVC takes `/fp:precise`.
+That mode does not contract. clang-cl takes
+`/fp:precise` followed by `/clang:-ffp-contract=off`.
+On clang-cl, `/fp:precise` maps to contraction on, and a driver
+`-ffp-contract=off` is ignored in either order.
+`/fp:strict` also turns contraction off and enables strict exceptions, so it is
+not used.
+Fortran takes `-ffp-contract=off` when the Fortran compiler accepts it.
+rgpot_dep, the installed pkg-config cflags, and the engine adapters take the C
+and C++ flag.
+Inline arithmetic in the headers they compile stays unfused.
+The installed CMake interface passes that flag for C and C++.
+It passes the Fortran flag only when the Fortran compiler accepted it.
 Energies and forces then match across ISA baselines.
 On `x86-64-v3`, GCC's default contraction emits a fused multiply-add.
 That moves the last bits.
@@ -41777,6 +41788,13 @@ coefficient set for every pair or one set per unordered species pair.
 The energy can be shifted by its value at the cutoff. The force is the
 derivative of the unshifted pair. pair_coeff, PLUMED, rgpot-eval and
 potserv accept the name Buckingham.
+
+clang-cl builds compile with floating-point contraction off.
+`/fp:precise` on clang-cl leaves fused multiply-adds enabled, and
+passing `-ffp-contract=off` as well does not turn them off, so energies
+and forces could differ in the last bits.
+The installed CMake package passes a Fortran contraction flag only when
+the Fortran compiler accepts `-ffp-contract=off`.
 
 Core builds on MinGW and macOS link again. MinGW builds emit the
 C++20 `starts_with` and `ends_with` string members that the

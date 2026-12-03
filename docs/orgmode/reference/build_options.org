@@ -68,9 +68,20 @@ A =feature= option takes =enabled=, =disabled= or =auto=.
 | =with_cuda= | boolean | =false= | Compile the long-range CUDA path with nvcc and link cudart. Used only with =with_long_range=. |
 
 Potential libraries are compiled with floating-point contraction off.
-C and C++ take =-ffp-contract=off= or =/fp:precise= when accepted.
-Fortran takes =-ffp-contract=off= when the compiler accepts it.
-Installed consumers and engine adapters do not inherit the flag.
+GCC and Clang take =-ffp-contract=off= when the compiler accepts it.
+MSVC takes =/fp:precise=.
+That mode does not contract. clang-cl takes
+=/fp:precise= followed by =/clang:-ffp-contract=off=.
+On clang-cl, =/fp:precise= maps to contraction on, and a driver
+=-ffp-contract=off= is ignored in either order.
+=/fp:strict= also turns contraction off and enables strict exceptions, so it is
+not used.
+Fortran takes =-ffp-contract=off= when the Fortran compiler accepts it.
+rgpot_dep, the installed pkg-config cflags, and the engine adapters take the C
+and C++ flag.
+Inline arithmetic in the headers they compile stays unfused.
+The installed CMake interface passes that flag for C and C++.
+It passes the Fortran flag only when the Fortran compiler accepted it.
 Energies and forces then match across ISA baselines.
 On =x86-64-v3=, GCC's default contraction emits a fused multiply-add.
 That moves the last bits.

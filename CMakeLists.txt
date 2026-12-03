@@ -250,6 +250,21 @@ if(RGPOT_WITH_RPC)
            $<INSTALL_INTERFACE:include>)
 endif()
 
+# clang-cl maps /fp:precise to -ffp-contract=on. It ignores
+# -ffp-contract=off, in either order, and the cc1 line stays on.
+# /clang:-ffp-contract=off is a driver option placed after /fp:precise,
+# so cc1 sees -ffp-contract=off and keeps the precise rounding model.
+# /fp:strict also disables contraction and switches on strict exceptions.
+# MSVC does not contract under /fp:precise. GCC and Clang take
+# -ffp-contract=off.
+if(CMAKE_CXX_COMPILER_ID STREQUAL "Clang" AND CMAKE_CXX_COMPILER_FRONTEND_VARIANT STREQUAL "MSVC")
+  set(RGPOT_FP_CONTRACT_OFF "/fp:precise" "/clang:-ffp-contract=off")
+elseif(MSVC)
+  set(RGPOT_FP_CONTRACT_OFF "/fp:precise")
+else()
+  set(RGPOT_FP_CONTRACT_OFF "-ffp-contract=off")
+endif()
+
 if(NOT RGPOT_RPC_CLIENT_ONLY)
   # Basic sources
   # The classical pots potserv can serve. Keep this in step with the arms in
@@ -538,12 +553,9 @@ if(NOT RGPOT_RPC_CLIENT_ONLY)
       CppCore/rgpot/CP2KPot/CP2KPot.cc
       CppCore/rgpot/CP2KPot/CP2KDeck.cc
       CppCore/rgpot/CBEPot/CBEPot.cc)
-  if(MSVC)
-    set_source_files_properties(${_rgpot_unfused_sources}
-      PROPERTIES COMPILE_OPTIONS "/fp:precise")
-  else()
-    set_source_files_properties(${_rgpot_unfused_sources}
-      PROPERTIES COMPILE_OPTIONS "-ffp-contract=off")
+  set_source_files_properties(${_rgpot_unfused_sources}
+    PROPERTIES COMPILE_OPTIONS "${RGPOT_FP_CONTRACT_OFF}")
+  if(NOT MSVC)
     set_property(SOURCE CppCore/rgpot/ReducedPair/ReducedPair.cc
       APPEND PROPERTY COMPILE_OPTIONS -fno-fast-math)
     # Value-safe: lets the exp clamps if-convert and sqrt use sqrtpd, so
@@ -596,6 +608,19 @@ if(NOT RGPOT_RPC_CLIENT_ONLY)
     target_compile_definitions(rgpot INTERFACE
       $<BUILD_INTERFACE:RGPOT_STATIC>
       $<INSTALL_INTERFACE:RGPOT_STATIC>)
+  endif()
+  # Installed consumers compile rgpot headers. The cutoff shifts in those
+  # headers stay unfused. In-tree tests link this target, so the build
+  # interface stays empty and the targets that compile the same sources as
+  # Meson set the flag themselves. Fortran is another driver. The C++ flag
+  # is not probed for it, and gfortran rejects /fp:precise. Pass the flag
+  # the Fortran compiler accepted, or none.
+  target_compile_options(rgpot INTERFACE
+    "$<INSTALL_INTERFACE:$<$<COMPILE_LANGUAGE:C>:${RGPOT_FP_CONTRACT_OFF}>>"
+    "$<INSTALL_INTERFACE:$<$<COMPILE_LANGUAGE:CXX>:${RGPOT_FP_CONTRACT_OFF}>>")
+  if(RGPOT_FORTRAN_FP_CONTRACT_OFF)
+    target_compile_options(rgpot INTERFACE
+      "$<INSTALL_INTERFACE:$<$<COMPILE_LANGUAGE:Fortran>:${RGPOT_FORTRAN_FP_CONTRACT_OFF}>>")
   endif()
   if(RGPOT_WITH_HIGHWAY)
     target_link_libraries(rgpot PRIVATE hwy)
@@ -902,6 +927,7 @@ if(RGPOT_WITH_MDI)
       rgpot_pot_spec PUBLIC "${_rgpot_engines_dir}"
                             "${CMAKE_CURRENT_SOURCE_DIR}/rgpot-core/include")
     target_compile_definitions(rgpot_pot_spec PUBLIC RGPOT_HAS_FORTRAN_POTS)
+    target_compile_options(rgpot_pot_spec PUBLIC ${RGPOT_FP_CONTRACT_OFF})
     target_link_libraries(rgpot_pot_spec PUBLIC rgpot::rgpot)
     set_target_properties(rgpot_pot_spec PROPERTIES POSITION_INDEPENDENT_CODE ON)
 

@@ -4,7 +4,7 @@ reduced_pair = static_library(
     'reduced_pair',
     'ReducedPair.cc',
     dependencies: _deps,
-    cpp_args: _args + ['-ffp-contract=off', '-fno-fast-math'],
+    cpp_args: _args + _fp_contract_off + ['-fno-fast-math'],
     include_directories: ['../../'],
     pic: true,
     install: false,

@@ -115,10 +115,10 @@ _nb_cpp_args = _args + [
     '-DRGPOT_PY_VERSION="@0@"'.format(meson.project_version()),
 ]
 # F9 and the binding contract: no fused multiply-adds in this translation
-# unit. The kernel libraries keep their own flags.
-_nb_cpp_args += meson.get_compiler('cpp').get_supported_arguments(
-    ['-ffp-contract=off'],
-)
+# unit. The same probe as the C++ libraries. A probe of only
+# -ffp-contract=off returns nothing on clang-cl, so this unit would
+# otherwise pass no contract flag.
+_nb_cpp_args += _fp_contract_off
 
 # F9: the extension exports PyInit__core and nothing else.
 _core_link_args = []
