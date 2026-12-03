@@ -884,6 +884,17 @@ jobs:
       - name: Run Rust tests (nextest)
         shell: pixi run bash -e {0}
         run: |
+          if [[ "$RUNNER_OS" == macOS ]]; then
+            # Compile native fixture libraries with the toolchain that owns the SDK.
+            export SDKROOT="$(/usr/bin/xcrun --sdk macosx --show-sdk-path)"
+            export CC="$(/usr/bin/xcrun --sdk macosx --find clang)"
+            export CXX="$(/usr/bin/xcrun --sdk macosx --find clang++)"
+            native_ld="$(/usr/bin/xcrun --sdk macosx --find ld)"
+            export CFLAGS="${CFLAGS:-} -fuse-ld=$native_ld"
+            export CXXFLAGS="${CXXFLAGS:-} -fuse-ld=$native_ld"
+            "$CC" --version
+            printf 'Fixture linker %s, SDK %s\n' "$native_ld" "$SDKROOT"
+          fi
           cargo nextest run --locked -p rgpot-core
           cargo nextest run --locked -p rgpot-core --all-features
       - name: Run Rust doc-tests
