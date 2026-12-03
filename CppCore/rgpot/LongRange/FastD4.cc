@@ -2,6 +2,9 @@
 // Copyright 2023--present rgpot developers
 
 #include "rgpot/LongRange/FastD4.hpp"
+#if defined(__MINGW32__)
+#include "rgpot/ThreadLocal.hpp"
+#endif
 #ifndef POCKETFFT_CACHE_SIZE
 #define POCKETFFT_CACHE_SIZE 16
 #endif
@@ -489,8 +492,13 @@ struct Operator {
 
   std::vector<std::complex<double>> &mesh_buf() const {
     // One buffer per worker so column assembly can run side by side.
+#if defined(__MINGW32__)
+    struct Tag {};
+    return rgpot::thread_local_value<Tag, std::vector<std::complex<double>>>();
+#else
     thread_local std::vector<std::complex<double>> local;
     return local;
+#endif
   }
 
   void add_reciprocal(const double *q, double *y) const {
