@@ -79,13 +79,13 @@ pixi run -e mpibld bash tools/check_test_parity.sh
 
 *** Floating-point contraction
 
-=MorsePotTest=, =FastNlistTest=, =ReducedPairTest=, =EAMCellVerletTest=, =StreamParityTest=,
-=NeighbourLayerTest= and =TersoffSiCTest= compare kernels bit for bit with plain
-products and sums.
+=MorsePotTest=, =FastNlistTest=, =ReducedPairTest=, =EAMCellVerletTest=,
+=StreamParityTest=, =NeighbourLayerTest= and =TersoffSiCTest= compare kernels
+bit for bit with plain products and sums.
 The kernels are built with contraction off.
-The registry gives these tests =fp_contract=off=, so both build systems
-compile them with =-ffp-contract=off= too, neither side fuses, and the compare
-stays exact.
+The registry gives these tests =fp_contract=off=, so both build systems compile
+them with =-ffp-contract=off= too, neither side fuses, and the compare stays
+exact.
 A new test of that kind takes the same option.
 Outside it, the test can pass on x86-64, where the baseline has no fused
 multiply-add, and miss by an ulp on macOS arm64.
