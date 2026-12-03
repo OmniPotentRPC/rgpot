@@ -8,6 +8,11 @@
 # Catch2 is built for the target into BUILD_DIR-deps on the first run.
 set -euo pipefail
 root="$(cd "$(dirname "$0")/../.." && pwd)"
+# wine_wrapper.sh is the cross file's exe_wrapper. It has to be on PATH
+# for meson setup and for the test run.
+gha_dir="$(cd "$(dirname "$0")" && pwd)"
+PATH="${gha_dir}:${PATH}"
+export PATH
 build=$(realpath -m "$1")
 shift
 deps="${build}-deps"
