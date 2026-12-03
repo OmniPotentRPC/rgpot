@@ -72,6 +72,7 @@ hdr = f'''#pragma once
 
 #include <cstdint>
 #include <cstring>
+#include <limits>
 
 namespace rgpot::eam {{
 namespace detail {{
@@ -163,10 +164,10 @@ inline double exp_aor(double x) {{
       return 1.0 + x;
     }}
     if (abstop >= top12(1024.0)) {{
-      if (as_u64(x) == as_u64(-__builtin_inf())) {{
+      if (as_u64(x) == as_u64(-std::numeric_limits<double>::infinity())) {{
         return 0.0;
       }}
-      if (abstop >= top12(__builtin_inf())) {{
+      if (abstop >= top12(std::numeric_limits<double>::infinity())) {{
         return 1.0 + x;
       }}
       if ((as_u64(x) >> 63) != 0) {{
