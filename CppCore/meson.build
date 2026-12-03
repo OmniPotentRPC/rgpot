@@ -240,6 +240,14 @@ _fp_contract_off = cppc.get_supported_arguments(
 _fp_contract_off_c = cc.get_supported_arguments(
     ['-ffp-contract=off', '/fp:precise'],
 )
+# rgpot_consumer_args is captured above, before this probe exists.
+# Consumers compile rgpot headers in their own translation units. The
+# cutoff shifts in LJPot and MorsePot are products in those headers, and
+# they stay unfused, the same as the potential libraries. A dependency's
+# compile_args are handed to every language, so a Fortran source compiled
+# against rgpot_dep gets the same flag. The Fortran kernels already pass
+# it on their own command line.
+rgpot_consumer_args += _fp_contract_off
 _c99_args = cc.get_supported_arguments(['-std=gnu99'])
 # Lets GCC if-convert the exp clamps and use sqrtpd: neither flag changes a
 # computed value (no errno from sqrt, no FP traps assumed), and the vector
@@ -456,8 +464,8 @@ _metatomic_build_rpath = ''
 if _rpc_stack
     subdir('rgpot/rpc')
     # Potential frontends, not the RPC bridge. Contraction stays off so
-    # energies match across ISA baselines. rgpot_consumer_args was captured
-    # above and is what engines and installed consumers compile with.
+    # energies match across ISA baselines. rgpot_consumer_args carries the
+    # same flag for engines and installed consumers.
     _args_before_pots = _args
     _args += _fp_contract_off
     subdir('rgpot/NWChemPot')  # 'nwchempot' frontend + no-op ABI stub
@@ -511,8 +519,9 @@ if not get_option('with_rpc_client_only')
     _deps += declare_dependency(link_with: rgpot_core)
 
     # Implemented rgpotentials. Contraction off for every library in this
-    # block, including potential_factory. Restored before the umbrella,
-    # the tests and the engine adapters.
+    # block, including potential_factory. Restored before the umbrella
+    # and the tests. The generic engines add the flag back, because they
+    # construct the inline cutoff shifts.
     _args_before_pots = _args
     _args += _fp_contract_off
     subdir('rgpot/LennardJones')  # 'lennard_jones': LJPot + LJClusterPot
@@ -902,7 +911,11 @@ if not get_option('with_rpc_client_only')
             engine_abi_stamp_source,
             files('rgpot/engine/EngineTable.cc'),
         ]
-        _engine_args = _args + [
+        # EngineTable.cc is the ABI adapter. ClassicalEngine.cc constructs
+        # LJPot and MorsePot, whose cutoff shifts are inline and stay
+        # unfused. The test engine_stub compiles EngineTable.cc with the
+        # same flag so the two build systems agree.
+        _engine_args = _args + _fp_contract_off + [
             '-DRGPOT_ENGINE_BUILD',
             '-DRGPOT_ENGINE_PROJECT_VERSION="@0@"'.format(
                 meson.project_version(),
@@ -2984,7 +2997,7 @@ if get_option('with_tests')
                     engine_abi_stamp_source,
                 ],
                 include_directories: _incdirs + ['.'],
-                cpp_args: test_args + [
+                cpp_args: test_args + _fp_contract_off + [
                     '-DRGPOT_ENGINE_PROJECT_VERSION="@0@"'.format(
                         meson.project_version(),
                     ),
@@ -4070,6 +4083,8 @@ if not meson.is_subproject()
     )
         _pc_cflags += ['-DRGPOT_STATIC']
     endif
+    # Installed pkg-config consumers compile the same headers as rgpot_dep.
+    _pc_cflags += _fp_contract_off
 
     pkg = import('pkgconfig')
     pkg.generate(

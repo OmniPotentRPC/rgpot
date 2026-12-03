@@ -530,9 +530,11 @@ if(NOT RGPOT_RPC_CLIENT_ONLY)
       CppCore/rgpot/CP2KPot/CP2KDeck.cc
       CppCore/rgpot/CBEPot/CBEPot.cc)
   if(MSVC)
+    set(RGPOT_FP_CONTRACT_OFF "/fp:precise")
     set_source_files_properties(${_rgpot_unfused_sources}
       PROPERTIES COMPILE_OPTIONS "/fp:precise")
   else()
+    set(RGPOT_FP_CONTRACT_OFF "-ffp-contract=off")
     set_source_files_properties(${_rgpot_unfused_sources}
       PROPERTIES COMPILE_OPTIONS "-ffp-contract=off")
     set_property(SOURCE CppCore/rgpot/ReducedPair/ReducedPair.cc
@@ -578,6 +580,14 @@ if(NOT RGPOT_RPC_CLIENT_ONLY)
       $<BUILD_INTERFACE:RGPOT_STATIC>
       $<INSTALL_INTERFACE:RGPOT_STATIC>)
   endif()
+  # Installed consumers compile rgpot headers. The cutoff shifts in those
+  # headers stay unfused. In-tree tests link this target, so the build
+  # interface stays empty and the targets that compile the same sources as
+  # Meson set the flag themselves.
+  target_compile_options(rgpot INTERFACE
+    "$<INSTALL_INTERFACE:$<$<COMPILE_LANGUAGE:C>:${RGPOT_FP_CONTRACT_OFF}>>"
+    "$<INSTALL_INTERFACE:$<$<COMPILE_LANGUAGE:CXX>:${RGPOT_FP_CONTRACT_OFF}>>"
+    "$<INSTALL_INTERFACE:$<$<COMPILE_LANGUAGE:Fortran>:${RGPOT_FP_CONTRACT_OFF}>>")
   if(RGPOT_WITH_HIGHWAY)
     target_link_libraries(rgpot PRIVATE hwy)
     target_compile_definitions(rgpot PRIVATE RGPOT_WITH_HIGHWAY)
@@ -883,6 +893,7 @@ if(RGPOT_WITH_MDI)
       rgpot_pot_spec PUBLIC "${_rgpot_engines_dir}"
                             "${CMAKE_CURRENT_SOURCE_DIR}/rgpot-core/include")
     target_compile_definitions(rgpot_pot_spec PUBLIC RGPOT_HAS_FORTRAN_POTS)
+    target_compile_options(rgpot_pot_spec PUBLIC "${RGPOT_FP_CONTRACT_OFF}")
     target_link_libraries(rgpot_pot_spec PUBLIC rgpot::rgpot)
     set_target_properties(rgpot_pot_spec PROPERTIES POSITION_INDEPENDENT_CODE ON)
 

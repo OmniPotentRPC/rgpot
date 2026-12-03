@@ -645,6 +645,9 @@ if(_on)
   target_compile_definitions(engine_stub PRIVATE ${_rgpot_test_definitions}
     RGPOT_ENGINE_BUILD
     RGPOT_ENGINE_PROJECT_VERSION="${PROJECT_VERSION}")
+  # EngineTable.cc is also compiled into the generic engines, with
+  # contraction off. The two build systems have to agree on that source.
+  target_compile_options(engine_stub PRIVATE ${_rgpot_fp_contract_off})
   target_link_libraries(engine_stub PRIVATE rgpot::rgpot)
   rgpot_test_executable(engine_adapter_test CppCore/tests/EngineAdapterTest.cc)
   rgpot_add_test(EngineAdapterTest COMMAND engine_adapter_test
@@ -669,6 +672,8 @@ if(_on)
   target_compile_definitions(external_engine_refcount PRIVATE
                              ${_rgpot_test_definitions})
   target_compile_features(external_engine_refcount PRIVATE cxx_std_20)
+  # Meson builds this file against rgpot_dep, which carries contraction off.
+  target_compile_options(external_engine_refcount PRIVATE ${_rgpot_fp_contract_off})
   target_link_libraries(external_engine_refcount PRIVATE ${_rgpot_test_libs})
   rgpot_add_test(external_engine_refcount
     COMMAND external_engine_refcount
@@ -690,6 +695,8 @@ if(_on)
   target_compile_definitions(external_constructor_reentry PRIVATE
                              ${_rgpot_test_definitions})
   target_compile_features(external_constructor_reentry PRIVATE cxx_std_20)
+  target_compile_options(external_constructor_reentry PRIVATE
+                         ${_rgpot_fp_contract_off})
   target_link_libraries(external_constructor_reentry PRIVATE
                         ${_rgpot_test_libs})
   set_target_properties(external_constructor_reentry
@@ -707,6 +714,7 @@ if(_on)
   target_compile_definitions(external_close_unlocked PRIVATE
                              ${_rgpot_test_definitions})
   target_compile_features(external_close_unlocked PRIVATE cxx_std_20)
+  target_compile_options(external_close_unlocked PRIVATE ${_rgpot_fp_contract_off})
   target_link_libraries(external_close_unlocked PRIVATE ${_rgpot_test_libs})
   set_target_properties(external_close_unlocked
                         PROPERTIES ENABLE_EXPORTS ON)
