@@ -23,12 +23,13 @@ from pathlib import Path
 HEADER = Path("CppCore/rgpot/nlist/Neighbours.hpp")
 MARK = "@@expansion@@"
 
+WINDOWS = "#ifndef _WIN32\n#define _WIN32 1\n#endif"
 CASES = (
-    ("Windows consumer", ["-D_WIN32"], ""),
-    ("Windows librgpot", ["-D_WIN32", "-DRGPOT_NLIST_BUILDING"], "__declspec(dllexport)"),
+    ("Windows consumer", WINDOWS, ""),
+    ("Windows librgpot", WINDOWS + "\n#define RGPOT_NLIST_BUILDING 1", "__declspec(dllexport)"),
     # MinGW predefines _WIN32. Undefine it so this case is the other-hosts
     # branch rather than the empty Windows consumer.
-    ("other hosts", ["-U_WIN32", "-U_WIN64"], '__attribute__((visibility("default")))'),
+    ("other hosts", "#undef _WIN32\n#undef _WIN64", '__attribute__((visibility("default")))'),
 )
 
 
@@ -51,18 +52,20 @@ def macro_block(text: str) -> str:
 
 
 def preprocessor() -> list[str]:
-    for name in (os.environ.get("CC"), "cc", "gcc", "clang"):
+    for name in (os.environ.get("CC"), "cc", "gcc", "clang", "cl"):
         if name and shutil.which(name):
+            if Path(name).stem.lower() in {"cl", "clang-cl"}:
+                return [name, "/nologo", "/EP", "/TC"]
             return [name, "-E", "-P", "-x", "c"]
     raise SystemExit("no C preprocessor found (set CC)")
 
 
-def expand(block: str, defines: list[str]) -> str:
+def expand(block: str, defines: str) -> str:
     with tempfile.TemporaryDirectory() as tmp:
         src = Path(tmp) / "macro.h"
-        src.write_text(f"{block}\n{MARK} RGPOT_NLIST_API {MARK}\n", encoding="utf-8")
+        src.write_text(f"{defines}\n{block}\n{MARK} RGPOT_NLIST_API {MARK}\n", encoding="utf-8")
         out = subprocess.run(
-            preprocessor() + defines + [str(src)],
+            preprocessor() + [str(src)],
             check=True,
             capture_output=True,
             text=True,
