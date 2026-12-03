@@ -231,6 +231,11 @@ let test_parity_check =
   & { name = "Configure meson and CMake and compare their tests" }
 in
 
+let halfshell_fp_pytest =
+  S.run_pixi_env "mpibld" "uv run --no-project --with pytest pytest -q tests/test_halfshell_fp_contract.py"
+  & { name = "Halfshell contraction checker" }
+in
+
 {
   name = "Build Matrix",
   on = S.on_main_pr,
@@ -375,6 +380,7 @@ in
     # cache, and client-only bridge configurations: each one's
     # test_list_parity checks its tests against CppCore/tests/registry.txt,
     # and the two lists must match. mpibld adds the MPI tests.
+    # The pytest covers the contraction-flag spellings before that configure.
     test_parity = {
       name = "meson / cmake [test registry parity]",
       "runs-on" = P.ubuntu,
@@ -382,6 +388,7 @@ in
       steps = [
         S.checkout_minimal,
         S.setup_pixi "mpibld" "mpibld",
+        halfshell_fp_pytest,
         test_parity_check,
       ],
     },
