@@ -36,6 +36,14 @@
 
 namespace rgpot::ad {
 
+// Both first-derivative channels of a nested dual must round the same way.
+// Keep Clang from fusing a product in only one of the two channels.
+#if defined(__clang__)
+#define RGPOT_AD_UNFUSED _Pragma("clang fp contract(off)")
+#else
+#define RGPOT_AD_UNFUSED
+#endif
+
 /// Value @c v and derivative @c d along the seeded direction.
 template <typename T> struct Dual {
   T v{};
@@ -56,9 +64,11 @@ template <typename T> struct Dual {
     return {a.v - b.v, a.d - b.d};
   }
   friend constexpr Dual operator*(const Dual &a, const Dual &b) {
+    RGPOT_AD_UNFUSED
     return {a.v * b.v, a.v * b.d + a.d * b.v};
   }
   friend constexpr Dual operator/(const Dual &a, const Dual &b) {
+    RGPOT_AD_UNFUSED
     const T inv = 1.0 / b.v;
     const T q = a.v * inv;
     return {q, (a.d - q * b.d) * inv};
@@ -77,15 +87,19 @@ template <typename T> struct Dual {
     return {c - a.v, -a.d};
   }
   friend constexpr Dual operator*(const Dual &a, double c) {
+    RGPOT_AD_UNFUSED
     return {a.v * c, a.d * c};
   }
   friend constexpr Dual operator*(double c, const Dual &a) {
+    RGPOT_AD_UNFUSED
     return {c * a.v, c * a.d};
   }
   friend constexpr Dual operator/(const Dual &a, double c) {
+    RGPOT_AD_UNFUSED
     return {a.v / c, a.d / c};
   }
   friend constexpr Dual operator/(double c, const Dual &a) {
+    RGPOT_AD_UNFUSED
     const T inv = 1.0 / a.v;
     const T q = c * inv;
     return {q, -(q * inv) * a.d};
@@ -102,18 +116,21 @@ template <typename T> constexpr double value(const Dual<T> &x) noexcept {
 }
 
 template <typename T> Dual<T> sqrt(const Dual<T> &x) {
+  RGPOT_AD_UNFUSED
   using std::sqrt;
   const T s = sqrt(x.v);
   return {s, x.d / (2.0 * s)};
 }
 
 template <typename T> Dual<T> exp(const Dual<T> &x) {
+  RGPOT_AD_UNFUSED
   using std::exp;
   const T e = exp(x.v);
   return {e, e * x.d};
 }
 
 template <typename T> Dual<T> log(const Dual<T> &x) {
+  RGPOT_AD_UNFUSED
   using std::log;
   return {log(x.v), x.d / x.v};
 }
@@ -137,5 +154,7 @@ template <typename F> Derivatives2 secondDerivative(F &&f, double x) {
   const Dual2 y = f(seed2(x));
   return {y.v.v, y.v.d, y.d.d};
 }
+
+#undef RGPOT_AD_UNFUSED
 
 } // namespace rgpot::ad
