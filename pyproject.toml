@@ -6,7 +6,7 @@ version = "3.8.0"
 description = "Potential energy surfaces for atomistic simulation (LJ + Metatomic multi-ABI dlopen; nanobind abi3)"
 readme = "README.md"
 license = "MIT"
-license-files = ["LICENSE", "third_party/optimized-routines/LICENSE", "third_party/optimized-routines/NOTICE"]
+license-files = ["LICENSE", "third_party/optimized-routines/LICENSE", "third_party/optimized-routines/NOTICE", "third_party/linkcell/LICENSE", "third_party/minimage/LICENSE"]
 authors = [
   { name = "Rohit Goswami", email = "rgoswami@ieee.org" },
 ]
@@ -77,13 +77,6 @@ limited-api = true
 
 # Wheel keeps dlopen Metatomic path: engine plugin + thin frontend (not LJ-only).
 [tool.meson-python.args]
-# RGPOT_LINKCELL_LIBRARY and RGPOT_MINIMAGE_LIBRARY are not passed.
-# Meson therefore does not copy liblinkcell beside the librgpot this
-# wheel loads. The wheel RECORD does not list that library. The
-# neighbour-search test skips only when RGPOT_LINKCELL_LIBRARY is
-# unset, every path the loader names is absent, and the RECORD has
-# that omission. A set variable means the build was told where the
-# library is, so a missing copy fails.
 setup = [
   "-Dwith_python=true",
   "-Dwith_rpc=false",
@@ -168,6 +161,7 @@ select = "cp310-* cp311-* cp314t-*"
 config-settings = "setup-args=-Dpython.allow_limited_api=false"
 
 [tool.cibuildwheel.linux]
+environment = { RGPOT_LINKCELL_LIBRARY = "/tmp/rgpot-wheel-neighbours/liblinkcell.so", RGPOT_MINIMAGE_LIBRARY = "/tmp/rgpot-wheel-neighbours/libminimage.so" }
 # openblas-devel is libopenblas; dftd4 is configured with lapack=openblas.
 # An AlmaLinux mirror can serve an empty repomd.xml, so the install retries
 # on fresh metadata and stops the job if it never succeeds; otherwise the
@@ -179,7 +173,7 @@ before-all = """
 set -eu
 pm=$(command -v dnf || command -v yum)
 for attempt in 1 2 3; do
-  "$pm" install -y gcc-gfortran openblas-devel && break
+  "$pm" install -y gcc-gfortran openblas-devel cargo git && break
   if [ "$attempt" -eq 3 ]; then
     echo "gcc-gfortran and openblas-devel did not install after 3 attempts" >&2
     exit 1
@@ -192,6 +186,7 @@ for attempt in 1 2 3; do
   sleep $((attempt * 20))
 done
 rpm -q gcc-gfortran openblas-devel
+bash ci/gha/build-wheel-neighbours.sh
 g++ -std=c++20 -ICppCore CppCore/tests/print_cxx_layout_stamp.cc -o /tmp/print_cxx_layout_stamp
 /tmp/print_cxx_layout_stamp
 """
@@ -237,10 +232,11 @@ repair-wheel-command = """
 # libraries under a 14.0 target, and the wheel tag follows the target
 # (macosx_15_0). The bind and rust-core template wheels stay at 14.0:
 # they do not vendor those runtimes.
-environment = { MACOSX_DEPLOYMENT_TARGET = "15.0", PKG_CONFIG_PATH = "/opt/homebrew/opt/openblas/lib/pkgconfig" }
+environment = { RGPOT_LINKCELL_LIBRARY = "/tmp/rgpot-wheel-neighbours/liblinkcell.dylib", RGPOT_MINIMAGE_LIBRARY = "/tmp/rgpot-wheel-neighbours/libminimage.dylib", MACOSX_DEPLOYMENT_TARGET = "15.0", PKG_CONFIG_PATH = "/opt/homebrew/opt/openblas/lib/pkgconfig" }
 before-all = """
 brew list gcc >/dev/null 2>&1 || brew install gcc
 brew list openblas >/dev/null 2>&1 || brew install openblas
+bash ci/gha/build-wheel-neighbours.sh
 c++ -std=c++20 -ICppCore CppCore/tests/print_cxx_layout_stamp.cc -o /tmp/print_cxx_layout_stamp && /tmp/print_cxx_layout_stamp
 """
 # Same librgpot search-path story as Linux. Exclude torch/metatomic dylibs:
