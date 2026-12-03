@@ -41909,6 +41909,8 @@ In Python, `evaluate` returns a stress when `compute_stress` is true, and also w
 The RPC client and server, and the C++ trampoline of `PotentialHandle`, no longer pass an unrequested stress through: a force-only request never carries one, and a stress request to a potential that cannot compute it fails with a clear message.
 A `rgpot_potential_calculate_stress` block whose `struct_size` is below the size this library writes is left untouched, and the call returns invalid parameter. After that check the block is zeroed, so a missing stress callback, a fused-cache refusal and a rejected input return that zeroed block, and a callback that does not succeed zeroes it again. `XTBPot` and `CPMDPot` zero the stress of a reused `ForceOut` on a force-only call, and the CPMD session request carries the stress flag.
 
+Windows C++ drivers link the generated Cap'n Proto schema when building with RPC.
+
 Cache-enabled Python bindings build with RocksDB installed outside the default
 include path. Releasing an ASE calculator releases its native potential, so a
 new calculator can reopen the same cache.
