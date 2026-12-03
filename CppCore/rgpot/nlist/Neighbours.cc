@@ -48,6 +48,18 @@ std::atomic<std::uint64_t> &generationCounter() noexcept {
   return counter;
 }
 
+// A skewed cell can have a zero diagonal and uses the full cell inverse.
+// Keep the division behind the orthorhombic check to preserve the caller's
+// floating-point exception flags.
+#if defined(__GNUC__) || defined(__clang__)
+__attribute__((noinline))
+#elif defined(_MSC_VER)
+__declspec(noinline)
+#endif
+double orthorhombicReciprocal(double len) {
+  return 1.0 / len;
+}
+
 } // namespace
 
 std::uint64_t Neighbours::nextGeneration() {
@@ -424,7 +436,9 @@ void Neighbours::update(const double *xyz, std::size_t n, const double *box9,
     len_[2] = box9[8];
     for (int k = 0; k < 3; ++k) {
       periodic_[k] = next_periodic[k];
-      inv_[k] = !skewed && periodic_[k] && len_[k] > 0.0 ? 1.0 / len_[k] : 0.0;
+      inv_[k] = !skewed && periodic_[k] && len_[k] > 0.0
+                    ? orthorhombicReciprocal(len_[k])
+                    : 0.0;
     }
     skewed_ = skewed;
     image_ = spec.image;
