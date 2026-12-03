@@ -149,7 +149,7 @@ capi_threads_tsan | tests core posix tsan | custom timeout=120 |
 # SuttonChenPotTest and ThreadTeamTest with its reruns, 600 s for D2PotTest,
 # and the 120 s the analysis already had.
 FortranPotsTest | tests core fortran | unit fortran_pots_test FortranPotsTest.cc |
-MorsePotTest | tests core | unit morse_pot_test MorsePotTest.cc timeout=300 |
+MorsePotTest | tests core | unit morse_pot_test MorsePotTest.cc fp_contract=off timeout=300 |
 CPMDPotConfigMessageTest | tests core | unit cpmd_pot_config_message_test CPMDPotConfigMessageTest.cc suite=cpmd |
 CambridgeMorseTest | tests core | unit cambridge_morse_test CambridgeMorseTest.cc |
 GuptaTest | tests core | unit gupta_test GuptaTest.cc |
