@@ -297,7 +297,13 @@ foreach(test IN LISTS _rgpot_units)
       set_target_properties(${_exe} PROPERTIES ENABLE_EXPORTS ON)
     endif()
   endif()
-  rgpot_add_test("${test}" COMMAND ${_exe} ${_args})
+  if(test STREQUAL "PotservBuckinghamTest")
+    add_dependencies(${_exe} potserv)
+    rgpot_add_test("${test}" COMMAND ${_exe} ${_args}
+                   ENVIRONMENT "RGPOT_POTSERV=$<TARGET_FILE:potserv>")
+  else()
+    rgpot_add_test("${test}" COMMAND ${_exe} ${_args})
+  endif()
 endforeach()
 # The guard is a second unit, compiled without the force-included string
 # header. It references starts_with and ends_with. The test unit's
