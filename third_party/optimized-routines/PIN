@@ -1,0 +1,7 @@
+optimized-routines 18338174d3812d660564e7660a3dc4537252262b
+path math/scalar/ha/exp.c
+path math/scalar/exp_data.c
+url https://github.com/ARM-software/optimized-routines
+sha256 math/scalar/ha/exp.c 112d50f2e1a31de7cdc9a24d45f504582ebc3afce64aeb52d647049f49280823
+sha256 math/scalar/exp_data.c a644991dcfce5cd40ca25b22555630beca8511712b955ca860da211877ebb4a2
+config EXP_TABLE_BITS=7 EXP_POLY_ORDER=5 TOINT_INTRINSICS=0 EXP_POLY_WIDE=0 EXP_USE_TOINT_NARROW=0

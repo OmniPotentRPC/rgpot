@@ -1,0 +1,31 @@
+<!-- Copyright 2023--present rgpot developers -->
+Arm Optimized Routines (optimized-routines)
+===========================================
+
+This directory records the pin and licence for the double-precision
+`exp` routine that the cell-list EAM kernel uses.
+
+Upstream
+--------
+
+- Project: https://github.com/ARM-software/optimized-routines
+- Commit: 18338174d3812d660564e7660a3dc4537252262b
+- Files: `math/scalar/ha/exp.c`, `math/scalar/exp_data.c`
+- Configuration used by rgpot: `EXP_TABLE_BITS=7` (N=128),
+  `EXP_POLY_ORDER=5`, `TOINT_INTRINSICS=0`, `EXP_POLY_WIDE=0`,
+  `EXP_USE_TOINT_NARROW=0`
+
+The adapted sources live in `CppCore/rgpot/EAM/arm_exp.hpp`.
+`scripts/vendor/fetch_arm_eam_exp.sh` fetches the pin and reapplies the
+rgpot modifications (symbol rename, domain edges of `simd::exp`, and
+`rgpot::simd::exact_fma` for every `scale + scale * tmp`).
+
+Licence
+-------
+
+Upstream is dual-licensed MIT OR Apache-2.0 WITH LLVM-exception.
+See `LICENSE` in this directory (copy of the upstream LICENSE file).
+Copyright (c) 2018-2026, Arm Limited.
+
+rgpot keeps the MIT licence text with the adapted sources and does not
+use the Apache-2.0 WITH LLVM-exception option for this integration.
