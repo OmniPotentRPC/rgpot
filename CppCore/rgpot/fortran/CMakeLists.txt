@@ -93,6 +93,9 @@ endforeach()
 # The direct CuH2 plugin is a separate public bind(c) entry point.
 add_library(rgpot_cuh2 SHARED ${_rgpot_common_sources}
   rgpot_cuh2.f90 rgpot_cuh2_capi.f90)
+if(MSVC)
+  target_sources(rgpot_cuh2 PRIVATE rgpot_cuh2.def)
+endif()
 rgpot_fortran_target(rgpot_cuh2 "${CMAKE_CURRENT_BINARY_DIR}/cuh2-modules" FALSE)
 # On macOS the parent links this plugin with the C++ driver, beside the
 # umbrella archive. The Fortran driver does not pull libc++, OpenMP or
