@@ -2731,6 +2731,7 @@ if get_option('with_tests')
             export_dynamic: _export_dynamic,
         )
         _case_depends = []
+        _case_kw = _rt_kw[_rt[0]]
         if _rt[0] == 'CalculatorGroupTest'
             _case_depends += [rgpot]
         endif
@@ -2739,9 +2740,8 @@ if get_option('with_tests')
         endif
         if _rt[0] == 'PotservBuckinghamTest'
             _case_depends += [server]
-            _case_kw = _rt_kw[_rt[0]]
             _case_env = _case_kw.get('env', {}) + {'RGPOT_POTSERV': server.full_path()}
-            _rt_kw += {_rt[0]: _case_kw + {'env': _case_env}}
+            _case_kw += {'env': _case_env}
         endif
         if _case_depends.length() > 0
             test(
@@ -2749,14 +2749,14 @@ if get_option('with_tests')
                 _test_exe,
                 args: _rt[2].slice(2, _rt[2].length()),
                 depends: _case_depends,
-                kwargs: _rt_kw[_rt[0]],
+                kwargs: _case_kw,
             )
         else
             test(
                 _rt[0],
                 _test_exe,
                 args: _rt[2].slice(2, _rt[2].length()),
-                kwargs: _rt_kw[_rt[0]],
+                kwargs: _case_kw,
             )
         endif
         _rt_exes += {_rt[0]: _test_exe}
