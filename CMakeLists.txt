@@ -17,6 +17,9 @@ project(
   HOMEPAGE_URL "https://github.com/OmniPotentRPC/rgpot"
   LANGUAGES C CXX)
 
+# Classic MSVC may select the prefix LLVM OpenMP runtime. OFF keeps /openmp.
+set(RGPOT_PREFIX_LIBOMP OFF)
+
 # --- Top-level detection (CMake < 3.21 compat) ---
 if(CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR)
   set(RGPOT_IS_TOP_LEVEL TRUE)
@@ -414,9 +417,15 @@ if(NOT RGPOT_RPC_CLIENT_ONLY)
       "${CMAKE_CURRENT_SOURCE_DIR}/third_party/linkcell"
       "${CMAKE_CURRENT_SOURCE_DIR}/third_party/minimage")
   target_link_libraries(rgpot_nlist PUBLIC Threads::Threads ${CMAKE_DL_LIBS})
+  include("${CMAKE_CURRENT_SOURCE_DIR}/cmake/RgpotMsvcLibomp.cmake")
+  rgpot_use_prefix_libomp(REQUIRE_FLAG)
   find_package(OpenMP)
   if(OpenMP_CXX_FOUND)
     target_link_libraries(rgpot_nlist PUBLIC OpenMP::OpenMP_CXX)
+  endif()
+  if(RGPOT_PREFIX_LIBOMP AND TARGET OpenMP::OpenMP_CXX)
+    target_link_options(OpenMP::OpenMP_CXX INTERFACE
+                        ${RGPOT_MSVC_LIBOMP_NODEFAULTLIB})
   endif()
   set_target_properties(rgpot_nlist PROPERTIES POSITION_INDEPENDENT_CODE ON)
 
@@ -567,10 +576,20 @@ if(NOT RGPOT_RPC_CLIENT_ONLY)
   add_library(rgpot ${RGPOT_SOURCES})
   # A static rgpot passes rgpot_nlist's OpenMP::OpenMP_CXX to its consumers
   # as a link-only dependency, so the installed package has to define it.
+  # Link-only drops the imported target's link options, so the prefix
+  # runtime's /NODEFAULTLIB has to live on rgpot itself. The compile flag
+  # stays on the imported target and does not reach the consumer.
   get_target_property(_rgpot_type rgpot TYPE)
   set(RGPOT_CONFIG_FIND_OPENMP OFF)
   if(OpenMP_CXX_FOUND AND _rgpot_type STREQUAL "STATIC_LIBRARY")
     set(RGPOT_CONFIG_FIND_OPENMP ON)
+  endif()
+  if(RGPOT_PREFIX_LIBOMP)
+    if(_rgpot_type STREQUAL "STATIC_LIBRARY")
+      target_link_options(rgpot INTERFACE ${RGPOT_MSVC_LIBOMP_NODEFAULTLIB})
+    else()
+      target_link_options(rgpot PRIVATE ${RGPOT_MSVC_LIBOMP_NODEFAULTLIB})
+    endif()
   endif()
   target_compile_definitions(rgpot PRIVATE RGPOT_MODEL_BUILD)
   if(WIN32 AND _rgpot_type STREQUAL "STATIC_LIBRARY")
@@ -982,6 +1001,8 @@ if(RGPOT_IS_TOP_LEVEL)
     "${CMAKE_CURRENT_BINARY_DIR}/rgpotConfigVersion.cmake"
     COMPATIBILITY SameMajorVersion)
   install(FILES "${CMAKE_CURRENT_SOURCE_DIR}/cmake/FindxxHash.cmake"
+                "${CMAKE_CURRENT_SOURCE_DIR}/cmake/RgpotMsvcLibomp.cmake"
+                "${CMAKE_CURRENT_SOURCE_DIR}/cmake/msvc_prefix_libomp.py"
                 "${CMAKE_CURRENT_BINARY_DIR}/rgpotConfig.cmake"
                 "${CMAKE_CURRENT_BINARY_DIR}/rgpotConfigVersion.cmake"
           DESTINATION ${CMAKE_INSTALL_LIBDIR}/cmake/rgpot)
