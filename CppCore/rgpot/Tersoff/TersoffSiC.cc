@@ -10,6 +10,9 @@
  */
 
 #include "rgpot/Tersoff/TersoffSiC.hpp"
+#if defined(__MINGW32__)
+#include "rgpot/ThreadLocal.hpp"
+#endif
 
 #include "rgpot/CentreTerms.hpp"
 #include "rgpot/ParamHash.hpp"
@@ -50,8 +53,13 @@ struct Scratch {
 };
 
 Scratch &scratch() {
+#if defined(__MINGW32__)
+  struct Tag {};
+  return rgpot::thread_local_value<Tag, Scratch>();
+#else
   thread_local Scratch s;
   return s;
+#endif
 }
 
 int kindOf(int z) {

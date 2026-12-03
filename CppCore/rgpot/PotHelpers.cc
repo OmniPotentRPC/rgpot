@@ -9,6 +9,9 @@
  */
 
 #include "PotHelpers.hpp"
+#if defined(__MINGW32__)
+#include "rgpot/ThreadLocal.hpp"
+#endif
 #include <rgpot/plugin.h>
 #include <stdexcept>
 #include <string>
@@ -57,7 +60,15 @@ void checkParams(const ForceInput &params) {
 }
 
 namespace {
+#if defined(__MINGW32__)
+std::string &mingwForceError() {
+  struct Tag {};
+  return rgpot::thread_local_value<Tag, std::string>();
+}
+#define g_force_error mingwForceError()
+#else
 thread_local std::string g_force_error;
+#endif
 
 int fail(const char *reason) {
   g_force_error = reason;

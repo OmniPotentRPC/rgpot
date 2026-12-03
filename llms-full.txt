@@ -41772,6 +41772,9 @@ A HessianTest timeout at -O0 is the suspected reason.
 NeighbourLayerTest is in that same suspected group. The jobs lose
 their -O0 coverage.
 
+MinGW builds keep per-thread scratch objects and per-thread error strings on the heap. With mingw-w64 11.0.1, when the emutls key was created first, thread exit frees the emulated TLS block before those destructors run. When the atexit key was created first, the block is still live. Upstream mingw-w64 8e06daa (2024-12-05) runs key destructors in reverse. __cxa_thread_atexit keeps its own pointer, so the destructor still reaches the object. After delete, the slot is cleared, and a later destructor on that thread gets a new object.
+A fault at thread exit under wine, in the threaded potential tests, is the suspected failure this removes.
+
 ---
 
 # Contributing to ~rgpot~

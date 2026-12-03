@@ -20,6 +20,10 @@
  * as a file it reads, needs that in the key as well.
  */
 
+#if defined(__MINGW32__)
+#include "rgpot/ThreadLocal.hpp"
+#endif
+
 #include <array>
 #include <cstddef>
 #include <cstdint>
@@ -262,8 +266,18 @@ private:
   }
 
   static Table &local() {
+#if defined(__MINGW32__)
+    // ~Table deleting a stale pointer is the suspected wine fault.
+    // The table object is on the heap. ~Table assigns retired(), a
+    // thread_local bool kept in emulated TLS, so that assignment
+    // touches emutls. After emutls_destroy the access may reinitialize
+    // the slot.
+    struct Tag {};
+    return thread_local_value<Tag, Table>();
+#else
     thread_local Table table;
     return table;
+#endif
   }
 };
 

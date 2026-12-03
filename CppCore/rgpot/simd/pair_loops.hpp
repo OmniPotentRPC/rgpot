@@ -11,6 +11,9 @@
 #define RGPOT_SIMD_HAS_MINIMAGE 1
 #endif
 #endif
+#if defined(__MINGW32__)
+#include "rgpot/ThreadLocal.hpp"
+#endif
 #include "rgpot/simd/exp.hpp"
 #include "rgpot/simd/pods.hpp"
 #include "rgpot/simd/reduce.hpp"
@@ -289,7 +292,12 @@ inline void eam_scalar(long n, const double *R, const EamAtom *atoms,
     std::vector<double> drho;
     std::vector<long> js;
   };
+#if defined(__MINGW32__)
+  struct Tag {};
+  Scratch &scratch = rgpot::thread_local_value<Tag, Scratch>();
+#else
   thread_local Scratch scratch;
+#endif
   const auto nn = static_cast<std::size_t>(n);
   if (scratch.drho.size() != nn * 3) {
     scratch.drho.assign(nn * 3, 0.0);

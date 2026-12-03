@@ -3,6 +3,9 @@
 
 #include "rgpot/simd/hwy_disabled.h"
 
+#if defined(__MINGW32__)
+#include "rgpot/ThreadLocal.hpp"
+#endif
 #include "rgpot/simd/exp.hpp"
 #include "rgpot/simd/pair_loops.hpp"
 
@@ -491,7 +494,12 @@ HWY_INLINE double pair_run(D d, const PairView &v, double *F, double *strain,
     std::vector<double> dxb, dyb, dzb, r2b;
     std::vector<std::int32_t> jb;
   };
+#if defined(__MINGW32__)
+  struct Tag {};
+  Scratch &scratch = rgpot::thread_local_value<Tag, Scratch>();
+#else
   thread_local Scratch scratch;
+#endif
   if (scratch.dxb.size() < v.n) {
     scratch.dxb.resize(v.n);
     scratch.dyb.resize(v.n);
@@ -869,7 +877,12 @@ void EamRun(long n, const double *R, const EamAtom *atoms, const double *box,
     std::vector<double> r2s;
     std::vector<long> js;
   };
+#if defined(__MINGW32__)
+  struct Tag {};
+  Scratch &scratch = rgpot::thread_local_value<Tag, Scratch>();
+#else
   thread_local Scratch scratch;
+#endif
   const auto nn = static_cast<std::size_t>(n);
   if (scratch.drho.size() != nn * 3) {
     scratch.drho.assign(nn * 3, 0.0);

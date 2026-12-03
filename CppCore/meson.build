@@ -47,6 +47,7 @@ _rt_atoms = {
     'eigen': has_eigen,
     'xtensor': has_xtensor,
     'posix': host_system != 'windows',
+    'linux': host_system == 'linux',
     'python': find_program('python3', required: false).found(),
     'water': has_water,
     'tblite': has_tblite,

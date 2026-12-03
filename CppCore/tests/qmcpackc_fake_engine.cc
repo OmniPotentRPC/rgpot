@@ -16,6 +16,9 @@
 // makes every call fail with a marker in the thread's last error, and a
 // request without an orbital key fails when orbitalFileTemplate is set.
 
+#if defined(__MINGW32__)
+#include "rgpot/ThreadLocal.hpp"
+#endif
 #include "rgpot/abi/Compat.hpp"
 #include "rgpot/rpc/Potentials.capnp.h"
 
@@ -57,7 +60,15 @@ struct Session {
   unsigned long long calls = 0;
 };
 
+#if defined(__MINGW32__)
+std::string &mingwLastError() {
+  struct Tag {};
+  return rgpot::thread_local_value<Tag, std::string>();
+}
+#define g_last_error mingwLastError()
+#else
 thread_local std::string g_last_error;
+#endif
 
 Result failure(const std::string &what) {
   g_last_error = what;
