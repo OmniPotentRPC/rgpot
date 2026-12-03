@@ -973,6 +973,10 @@ if not get_option('with_rpc_client_only')
         # Plugin anneal dlopens this as RGPOT_CUH2_LIBRARY. Link the shared
         # umbrella instead of embedding the neighbour implementation again,
         # so every process uses one Neighbours generation counter.
+        _cuh2_exports = {}
+        if host_system == 'windows' and cppc.get_argument_syntax() == 'msvc' and get_option('default_library') != 'static'
+            _cuh2_exports = {'vs_module_defs': 'rgpot/fortran/rgpot_cuh2.def'}
+        endif
         rgpot_cuh2 = library(
             'rgpot_cuh2',
             rgpot_cuh2_sources,
@@ -985,6 +989,7 @@ if not get_option('with_rpc_client_only')
             fortran_args: _cuh2_plugin_args,
             install: not meson.is_subproject(),
             gnu_symbol_visibility: 'default',
+            kwargs: _cuh2_exports,
         )
     endif
 
