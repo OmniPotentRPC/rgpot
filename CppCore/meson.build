@@ -1445,6 +1445,19 @@ if get_option('with_tests')
         # directory), whether or not they link MPI themselves.
         test_args += ['-DRGPOT_HAS_MPI']
     endif
+    # This static library compiles the declaration with
+    # _GLIBCXX_NOTHROW undefined, so the noexcept fallback is built.
+    # libstdc++ defines that macro from <exception>. This unit
+    # undefines it. MSVC does not build the heap path.
+    if cppc.get_id() != 'msvc'
+        static_library(
+            'thread_local_nothrow_check',
+            'tests/ThreadLocalNothrow.cc',
+            include_directories: _incdirs + ['.'],
+            cpp_args: test_args,
+            install: false,
+        )
+    endif
     if not get_option('with_rpc_client_only')
         subdir('tests/plugin')
     endif
