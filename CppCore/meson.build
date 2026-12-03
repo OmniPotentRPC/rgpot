@@ -305,16 +305,79 @@ rgpot_minimage = static_library(
 # was not found, so every target above and below compiles without the
 # OpenMP flag, the _OPENMP regions of Slices.hpp run serially, and neither
 # librgpot nor a consumer of rgpot_dep gets the flag or the runtime.
-if get_option('use_openmp')
+#
+# Classic MSVC's /openmp flag links vcomp, which has no
+# omp_set_max_active_levels. When the toolchain prefix already has
+# conda-forge's redistributable libomp.dll, compile with /openmp:llvm and
+# link that import library. The search never walks a Visual Studio tree:
+# libomp140 is not redistributable. Without that prefix runtime the
+# targets keep /openmp. /NODEFAULTLIB is not a link argument of the static
+# archives: flang treats a / flag as a source file. C++ links add it
+# themselves so the embedded defaultlib cannot select vcomp or another
+# libomp.lib.
+_prefix_libomp = false
+_prefix_libomp_lib = ''
+_msvc_nodefault = []
+if get_option('use_openmp') and cppc.get_id() == 'msvc' and host_machine.system() == 'windows'
+    _py = find_program('python3', 'python', required: false)
+    if _py.found()
+        _probe = run_command(
+            _py,
+            files('../cmake/msvc_prefix_libomp.py'),
+            check: false,
+        )
+        if _probe.returncode() == 0
+            _prefix_libomp_lib = _probe.stdout().strip()
+        endif
+    endif
+    if _prefix_libomp_lib != '' and cppc.has_argument('/openmp:llvm')
+        _prefix_libomp = true
+        rgpot_openmp = declare_dependency(
+            compile_args: ['/openmp:llvm'],
+            # A path, not /openmp:llvm. link.exe rejects that flag, and
+            # flang would treat it as a source file.
+            link_args: [_prefix_libomp_lib],
+        )
+        _msvc_nodefault = [
+            declare_dependency(
+                link_args: [
+                    '/NODEFAULTLIB:vcomp',
+                    '/NODEFAULTLIB:vcompd',
+                    '/NODEFAULTLIB:libomp',
+                ],
+            ),
+        ]
+        message(
+            'rgpot: MSVC OpenMP runtime is prefix libomp @0@'.format(
+                _prefix_libomp_lib,
+            ),
+        )
+    endif
+endif
+if get_option('use_openmp') and not _prefix_libomp
     rgpot_openmp = dependency('openmp', language: 'cpp', required: false)
-else
+    if cppc.get_id() == 'msvc' and rgpot_openmp.found()
+        message('rgpot: MSVC OpenMP runtime is vcomp (/openmp)')
+    endif
+elif not get_option('use_openmp')
     rgpot_openmp = dependency('', required: false)
 endif
 rgpot_openmp_deps = []
 rgpot_openmp_runtime_deps = []
 if rgpot_openmp.found()
     rgpot_openmp_deps = [rgpot_openmp]
-    if get_option('default_library') != 'shared' and cppc.get_argument_syntax() != 'msvc'
+    if _prefix_libomp and get_option('default_library') != 'shared'
+        rgpot_openmp_runtime_deps = [
+            declare_dependency(link_args: [_prefix_libomp_lib]),
+        ] + _msvc_nodefault
+        rgpot_openmp_deps = [
+            rgpot_openmp.partial_dependency(
+                compile_args: true,
+                includes: true,
+            ),
+            declare_dependency(link_args: [_prefix_libomp_lib]),
+        ]
+    elif get_option('default_library') != 'shared' and cppc.get_argument_syntax() != 'msvc'
         _omp_tokens = []
         _omp_flag = cppc.first_supported_argument(
             ['-fopenmp', '-qopenmp', '-openmp'],
@@ -717,7 +780,7 @@ if not get_option('with_rpc_client_only')
     # librgpot itself references them (consumers do).
     # vesin objects and the Fortran runtime enter here, once, rather than
     # through the convenience archives (see the vesin_hdr_dep note).
-    rgpot_deps = _deps_sans_core + [vesin_dep] + fortran_rt_deps
+    rgpot_deps = _deps_sans_core + [vesin_dep] + fortran_rt_deps + _msvc_nodefault
     _rpc_whole = []
     if _rpc_stack
         # link_whole, not link_with: the RPC entry points are called by
@@ -1029,7 +1092,7 @@ if not get_option('with_rpc_client_only')
     # Slices.hpp run serially in a translation unit without _OPENMP. A
     # shared librgpot records the runtime as NEEDED. A static one carries
     # the runtime by name in rgpot_openmp_deps.
-    _rgpot_openmp_consumer = rgpot_openmp.found() ? [rgpot_openmp] : []
+    _rgpot_openmp_consumer = rgpot_openmp.found() ? [rgpot_openmp] + _msvc_nodefault : []
     rgpot_dep = declare_dependency(
         link_with: rgpot,
         dependencies: _rgpot_consumer_deps + _rgpot_openmp_consumer,
@@ -1287,7 +1350,7 @@ if get_option('with_tests')
             override_options: ['cpp_std=c++20'],
         ),
     )
-    test_deps = _deps + [vesin_dep] + fortran_rt_deps
+    test_deps = _deps + [vesin_dep] + fortran_rt_deps + _msvc_nodefault
     if has_metatomic
         test_deps += _mta_engine_deps
     endif
