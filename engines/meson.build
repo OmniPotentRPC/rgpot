@@ -16,7 +16,11 @@ project_root = meson.project_source_root()
 engines_here = meson.current_source_dir()
 dl_dep = cppc.find_library('dl', required: false)
 thread_dep = dependency('threads')
-engines_rgpot = declare_dependency(link_with: rgpot)
+# The C and C++ engine drivers also link the runtime for the Fortran kernels.
+engines_rgpot = declare_dependency(
+    link_with: rgpot,
+    dependencies: fortran_rt_deps,
+)
 # lj_eval and pot_spec build in-tree potentials, which are C++ classes. A
 # Windows DLL exports the C ABI (RGPOT_API) and only a few C++ members, and
 # its import library would define those beside the archives. So there
