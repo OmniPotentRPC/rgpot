@@ -3921,13 +3921,18 @@ if get_option('with_tests')
             timeout: 120,
         )
         if find_program('python3', required: false).found()
+            _meam_err_args = [
+                meson.current_source_dir() / 'tests/check_meam_stress_bench.py',
+                meam_stress_bench.full_path(),
+            ]
+            # Python is the test program, so meson does not prefix wine.
+            if exe_wrapper_args.length() > 0
+                _meam_err_args += ['--exe-wrapper'] + exe_wrapper_args
+            endif
             test(
                 'meam_stress_bench_errors',
                 find_program('python3'),
-                args: [
-                    meson.current_source_dir() / 'tests/check_meam_stress_bench.py',
-                    meam_stress_bench.full_path(),
-                ],
+                args: _meam_err_args,
                 kwargs: _rt_kw['meam_stress_bench_errors'],
             )
         endif
