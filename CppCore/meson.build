@@ -974,7 +974,9 @@ if not get_option('with_rpc_client_only')
         # umbrella instead of embedding the neighbour implementation again,
         # so every process uses one Neighbours generation counter.
         _cuh2_exports = {}
-        if host_system == 'windows' and cppc.get_argument_syntax() == 'msvc' and get_option('default_library') != 'static'
+        if host_system == 'windows' and cppc.get_argument_syntax() == 'msvc' and get_option(
+            'default_library',
+        ) != 'static'
             _cuh2_exports = {'vs_module_defs': 'rgpot/fortran/rgpot_cuh2.def'}
         endif
         rgpot_cuh2 = library(
