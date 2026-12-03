@@ -83,6 +83,12 @@ _py_link = [rgpot]
 # torch when with_metatomic=true, and even a partial_dependency walk
 # can leak link_args onto _core (NEEDED libtorch_cpu).
 _py_hdr_deps = []
+if is_variable('rocksdb_dep')
+    _py_hdr_deps += rocksdb_dep.partial_dependency(
+        includes: true,
+        compile_args: true,
+    )
+endif
 if has_dftd3
     _py_hdr_deps += dftd3_dep.partial_dependency(
         includes: true,
