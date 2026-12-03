@@ -2740,7 +2740,9 @@ if get_option('with_tests')
         endif
         if _rt[0] == 'PotservBuckinghamTest'
             _case_depends += [server]
-            _case_env = _case_kw.get('env', {}) + {'RGPOT_POTSERV': server.full_path()}
+            _case_env = _case_kw.get('env', {}) + {
+                'RGPOT_POTSERV': server.full_path(),
+            }
             _case_kw += {'env': _case_env}
         endif
         if _case_depends.length() > 0
