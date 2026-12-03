@@ -229,6 +229,24 @@ target_include_directories(rgpot_halfshell PRIVATE
 target_link_libraries(rgpot_halfshell PUBLIC ${CMAKE_DL_LIBS})
 set_source_files_properties(CppCore/rgpot/Slices.cc
   PROPERTIES COMPILE_OPTIONS "${_rgpot_fp_contract_off}")
+# A full build sets the same flag on these files from the top-level
+# unfused list. A client-only build never reaches that list, so set it
+# here when it is still missing. Appending when it is already set would
+# pass the flag twice.
+foreach(_src IN ITEMS
+    CppCore/rgpot/nlist/HalfShell.cc
+    CppCore/rgpot/nlist/HalfShellWalk.cc
+    CppCore/rgpot/nlist/LinkcellClient.cc
+    CppCore/rgpot/nlist/MinimageClient.cc
+    CppCore/rgpot/nlist/MinimageWrap.cc
+    CppCore/rgpot/nlist/NeighbourList.cc
+    CppCore/rgpot/nlist/Neighbours.cc)
+  get_source_file_property(_rgpot_have "${_src}" COMPILE_OPTIONS)
+  if(_rgpot_have STREQUAL "NOTFOUND")
+    set_property(SOURCE "${_src}" APPEND PROPERTY COMPILE_OPTIONS
+                 ${_rgpot_fp_contract_off})
+  endif()
+endforeach()
 target_link_libraries(rgpot_halfshell PUBLIC Threads::Threads)
 if(OpenMP_CXX_FOUND)
   target_link_libraries(rgpot_halfshell PUBLIC OpenMP::OpenMP_CXX)
