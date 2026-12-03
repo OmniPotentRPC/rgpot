@@ -42105,6 +42105,7 @@ count there, and a compile must still carry the flag exactly once.
 Both builds omitting the flag compares equal in the parity check and still
 emits a fused multiply-add.
 The `test_parity` CI job runs it, and `ci_gate` waits on that job.
+The `test_parity` job also runs `tests/test_halfshell_fp_contract.py`.
 
 ```bash
 python3 CppCore/tests/check_test_registry.py lint
