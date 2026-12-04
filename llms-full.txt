@@ -41789,6 +41789,11 @@ The OpenMP crossover provenance tests set MSYS to noglob before
 calling git. The MSYS runtime otherwise turns HEAD^{tree} into
 HEAD^tree, and rev-parse exits 128.
 
+The OpenMP crossover provenance cases timeout is 120 seconds, up from
+the 30 second default. The projected Langevin sampling test timeout is
+480 seconds, up from 240. macOS CI killed both at the old limits.
+Library, CLI and crate behaviour are unchanged.
+
 The MinGW wine job runs the MEAM stress bench error check through the exe wrapper.
 Wine tests run through ci/gha/wine_wrapper.sh, which writes the program stdout and stderr after wine returns.
 A SIGTERM during that run writes the same streams and exits with wine's status, or with 128 plus the signal.
