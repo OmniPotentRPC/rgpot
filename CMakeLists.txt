@@ -255,8 +255,11 @@ endif()
 # /clang:-ffp-contract=off is a driver option placed after /fp:precise,
 # so cc1 sees -ffp-contract=off and keeps the precise rounding model.
 # /fp:strict also disables contraction and switches on strict exceptions.
-# MSVC does not contract under /fp:precise. GCC and Clang take
-# -ffp-contract=off.
+# MSVC from Visual Studio 2022 on does not contract under /fp:precise
+# by default. Earlier cl defaults /fp:precise to fp_contract(on) and
+# can contract. The probe does not handle that compiler, where
+# #pragma fp_contract(off) or /fp:strict turns contraction off.
+# GCC and Clang take -ffp-contract=off.
 if(CMAKE_CXX_COMPILER_ID STREQUAL "Clang" AND CMAKE_CXX_COMPILER_FRONTEND_VARIANT STREQUAL "MSVC")
   set(RGPOT_FP_CONTRACT_OFF "/fp:precise" "/clang:-ffp-contract=off")
 elseif(MSVC)
