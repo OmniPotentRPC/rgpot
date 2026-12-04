@@ -41776,6 +41776,12 @@ throws system_error on MSYS2 winpthreads after the test has passed.
 
 The projected Langevin test comment names the timeout= atom in CppCore/tests/registry.txt, and meson scales that timeout when a sanitizer is on.
 
+The CppCore/tests/registry.txt comment for MdProjectedLangevinTest
+states how meson, CMake and the coverage script scale its timeout.
+The meson.build and test comments point to that entry and state only
+that RGPOT_COVERAGE cuts the free-energy case to a quarter of its
+steps.
+
 The MSYS2 MINGW64 and mingw-w64 wine CI jobs build in release mode.
 A HessianTest timeout at -O0 is the suspected reason.
 NeighbourLayerTest is in that same suspected group. The jobs lose
