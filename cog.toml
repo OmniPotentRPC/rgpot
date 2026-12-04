@@ -32,6 +32,7 @@ pre_bump_hooks = [
     # Curated notes from docs/newsfragments/ into CHANGELOG.md (Keep a Changelog).
     "uvx towncrier build --yes --version {{version}}",
     "pixi r -e version release-cog",
+    "python3 scripts/gen_llms.py",
     "cargo update --workspace --offline",
     # Fail the bump if surfaces diverged or CHANGELOG section is missing.
     "cargo run -q -p potctl --bin potctl -- release assert --require-changelog {{version}}",
