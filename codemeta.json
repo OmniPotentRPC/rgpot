@@ -3,8 +3,8 @@
   "type": "SoftwareSourceCode",
   "name": "rgpot",
   "description": "rgpot is a potential-energy library and Cap'n Proto RPC server for atomistic simulation codes. It gives clients one geometry carrier, one result carrier, and one extensible backend-configuration carrier.",
-  "version": "3.8.0",
-  "datePublished": "2026-11-29",
+  "version": "3.9.0",
+  "datePublished": "2026-12-04",
   "license": "https://spdx.org/licenses/MIT",
   "codeRepository": "https://github.com/OmniPotentRPC/rgpot",
   "relatedLink": [
