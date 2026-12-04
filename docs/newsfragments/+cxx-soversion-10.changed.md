@@ -1,1 +1,1 @@
-The C++ soversion of `librgpot` is 10. `ForceInput` carries `compute_stress`, so a program linked against soversion 9 does not load `librgpot.so.10`.
+The C++ soversion of `librgpot` is 11. The host ABI includes the `compute_stress` member in `ForceInput` and the energy capability flags in `PotCaps`. Rebuild C++ host applications linked against soversion 9.
