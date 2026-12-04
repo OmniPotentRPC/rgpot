@@ -97,10 +97,10 @@ double kinetic(const std::vector<double> &masses, const double *v) {
 }
 
 // The free-energy trajectory is half a million steps on each of seven
-// planes. Instrumented, that sits on the registry timeout, which is 30s
-// and which the coverage job multiplies by four. Release finishes in a
-// few seconds. A coverage build, or RGPOT_COVERAGE in the environment,
-// keeps the same margin and takes fewer of those steps.
+// planes, so this test sets its own timeout= atom in
+// CppCore/tests/registry.txt instead of the default. Meson scales that
+// timeout when a sanitizer is on. A coverage build, or RGPOT_COVERAGE in
+// the environment, takes fewer of those steps.
 bool coverageSampling() {
 #if defined(RGPOT_COVERAGE)
   return true;
