@@ -52,6 +52,9 @@ struct SoftGilRelease {
       restore(tstate);
     }
   }
+#else
+  // The Python thread state is released only where dlsym finds it.
+  SoftGilRelease() = default;
 #endif
   SoftGilRelease(const SoftGilRelease &) = delete;
   SoftGilRelease &operator=(const SoftGilRelease &) = delete;
