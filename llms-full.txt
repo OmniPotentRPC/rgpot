@@ -29015,8 +29015,11 @@ A `feature` option takes `enabled`, `disabled` or `auto`.
 Potential libraries are compiled with floating-point contraction off.
 GCC and Clang take `-ffp-contract=off` when the compiler accepts it.
 MSVC takes `/fp:precise`.
-That mode does not contract. clang-cl takes
-`/fp:precise` followed by `/clang:-ffp-contract=off`.
+From Visual Studio 2022 on, that mode does not contract by default.
+Earlier cl defaults `/fp:precise` to `fp_contract(on)` and can contract.
+The probe does not handle that compiler,
+where `#pragma fp_contract(off)` or `/fp:strict` turns contraction off.
+clang-cl takes `/fp:precise` followed by `/clang:-ffp-contract=off`.
 On clang-cl, `/fp:precise` maps to contraction on, and a driver
 `-ffp-contract=off` is ignored in either order.
 `/fp:strict` also turns contraction off and enables strict exceptions, so it is
@@ -41786,6 +41789,11 @@ The layout tests keep their abi alias.
 
 MinGW builds keep per-thread scratch objects and per-thread error strings on the heap. With mingw-w64 11.0.1, when the emutls key was created first, thread exit frees the emulated TLS block before those destructors run. When the atexit key was created first, the block is still live. Upstream mingw-w64 8e06daa (2024-12-05) runs key destructors in reverse. __cxa_thread_atexit keeps its own pointer, so the destructor still reaches the object. After delete, the slot is cleared, and a later destructor on that thread gets a new object.
 A fault at thread exit under wine, in the threaded potential tests, is the suspected failure this removes.
+
+The build comments and the build options page now limit the MSVC
+contraction claim to Visual Studio 2022 and later.
+The fp-contract probe does not handle earlier cl.
+Library, CLI and crate behaviour are unchanged.
 
 The OpenMP crossover provenance tests set MSYS to noglob before
 calling git. The MSYS runtime otherwise turns HEAD^{tree} into
