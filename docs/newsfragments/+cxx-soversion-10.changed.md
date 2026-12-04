@@ -1,1 +1,0 @@
-The C++ soversion of `librgpot` is 11. The host ABI includes the `compute_stress` member in `ForceInput` and the energy capability flags in `PotCaps`. Rebuild C++ host applications linked against soversion 9.

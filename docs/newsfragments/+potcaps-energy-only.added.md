@@ -1,1 +1,0 @@
-`PotCaps` gains `energyOnly` (the force call fills no forces; `ForceOut::F` is NaN) and `stochasticEnergy` (the energy is a statistical estimate and `ForceOut::variance` holds its variance). `QMCPot` sets both, so eOn, rgmin and rgsaddle can refuse a force-based method on a QMCPACK potential before the first call. The two fields grow `PotCaps`, so the `librgpot` soversion is 11.
