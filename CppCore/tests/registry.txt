@@ -110,7 +110,7 @@ test_list_parity | tests python | custom timeout=120 |
 test_list_parity_selftest | tests python | py CppCore/tests/check_test_registry.py selftest |
 check_test_registry_selftest | tests python | py CppCore/tests/test_check_test_registry.py |
 # Host script. A stand-in replaces wine, including under a cross build.
-wine_wrapper_signal | tests python | py ci/gha/test_wine_wrapper.py timeout=20 |
+wine_wrapper_signal | tests python linux | py ci/gha/test_wine_wrapper.py timeout=20 |
 
 # Runnable examples.
 CallCuH2Pot | tests core examples fortran | custom workdir=. | @examples
