@@ -13,10 +13,10 @@ license: MIT
 repository-code: "https://github.com/OmniPotentRPC/rgpot"
 url: "https://rgpot.rgoswami.me"
 # [[[cog import rgpot_version as v; cog.outl(f'version: "{v.VERSION}"')]]]
-version: "3.8.0"
+version: "3.9.0"
 # [[[end]]]
 # [[[cog import rgpot_version as v; cog.outl(f'date-released: "{v.release_date()}"')]]]
-date-released: "2026-11-29"
+date-released: "2026-12-04"
 # [[[end]]]
 keywords:
   - potential-energy
