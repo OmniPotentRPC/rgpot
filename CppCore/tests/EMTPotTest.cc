@@ -12,7 +12,6 @@
 #include <iomanip>
 #include <iostream>
 #include <limits>
-#include <mutex>
 #include <new>
 #include <stdexcept>
 #include <string>
@@ -42,7 +41,30 @@ constexpr std::size_t kTrackedBlockMask = kTrackedBlockSlots - 1;
 // Linear probing stays short only while the table is at most half full.
 constexpr std::size_t kTrackedBlockCapacity = kTrackedBlockSlots / 2;
 
-std::mutex g_trackedBlocksMutex;
+// operator delete is noexcept. The tracker used to lock a static
+// mutex from that function. After the mutex destructor runs, MSYS2
+// winpthreads returns EINVAL from pthread_mutex_lock. libstdc++
+// throws std::system_error ("Invalid argument"). The throw leaves
+// operator delete, and terminate runs after Catch reported success.
+// An atomic flag has a trivial destructor and does not call
+// winpthreads, so a free during shutdown can still take the lock.
+std::atomic_flag g_trackedBlocksLock{};
+
+class TrackedBlockLock {
+public:
+  TrackedBlockLock() noexcept {
+    while (g_trackedBlocksLock.test_and_set(std::memory_order_acquire)) {
+      // The other thread holds the tracker. This section does not
+      // allocate, so the wait cannot re-enter operator new.
+    }
+  }
+
+  ~TrackedBlockLock() { g_trackedBlocksLock.clear(std::memory_order_release); }
+
+  TrackedBlockLock(const TrackedBlockLock &) = delete;
+  TrackedBlockLock &operator=(const TrackedBlockLock &) = delete;
+};
+
 void *g_trackedBlocks[kTrackedBlockSlots]{};
 std::size_t g_trackedBlockCount = 0;
 std::atomic<long> g_liveBlocks{0};
@@ -56,7 +78,7 @@ std::size_t homeSlot(const void *block) {
 }
 
 void trackAllocation(void *block) {
-  const std::lock_guard<std::mutex> lock(g_trackedBlocksMutex);
+  const TrackedBlockLock lock;
   if (g_trackedBlockCount == kTrackedBlockCapacity) {
     std::abort();
   }
@@ -73,7 +95,7 @@ void trackDeallocation(void *block) {
   // Replacement delete can see allocations that replacement new did not,
   // notably across MinGW runtime module boundaries. Only a matched pointer
   // belongs in this test's live-block count.
-  const std::lock_guard<std::mutex> lock(g_trackedBlocksMutex);
+  const TrackedBlockLock lock;
   std::size_t hole = homeSlot(block);
   while (g_trackedBlocks[hole] != block) {
     if (g_trackedBlocks[hole] == nullptr) {
