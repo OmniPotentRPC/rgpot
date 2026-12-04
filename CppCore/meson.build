@@ -241,8 +241,11 @@ endif
 # /clang:-ffp-contract=off is placed after /fp:precise. It is one driver
 # argument, and cc1 then sees -ffp-contract=off without the strict
 # exceptions of /fp:strict. checked: 'require' fails configure when
-# clang-cl rejects the override. MSVC does not contract under
-# /fp:precise. GCC and Clang take -ffp-contract=off.
+# clang-cl rejects the override. MSVC from Visual Studio 2022 on does
+# not contract under /fp:precise by default. Earlier cl defaults
+# /fp:precise to fp_contract(on) and can contract. The probe does not
+# handle that compiler, where #pragma fp_contract(off) or /fp:strict
+# turns contraction off. GCC and Clang take -ffp-contract=off.
 if cppc.get_id() == 'clang-cl'
     _fp_contract_off = cppc.get_supported_arguments(
         ['/fp:precise', '/clang:-ffp-contract=off'],
