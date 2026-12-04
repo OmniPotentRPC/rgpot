@@ -98,9 +98,10 @@ double kinetic(const std::vector<double> &masses, const double *v) {
 
 // The free-energy trajectory is half a million steps on each of seven
 // planes, so this test sets its own timeout= atom in
-// CppCore/tests/registry.txt instead of the default. Meson scales that
-// timeout when a sanitizer is on. A coverage build, or RGPOT_COVERAGE in
-// the environment, takes fewer of those steps.
+// CppCore/tests/registry.txt instead of the default. The comment there
+// states how that timeout is scaled. With RGPOT_COVERAGE defined, or
+// set in the environment to a non-empty value other than 0,
+// trajectory() returns a quarter of those steps.
 bool coverageSampling() {
 #if defined(RGPOT_COVERAGE)
   return true;
