@@ -5277,7 +5277,7 @@ Enable the generic loader, not a potlibc-specific feature.
 # [[cog import rgpot_version as v; cog.outl("#+attr_rgpot: syntax"); cog.outl(v.readme_org("engine"))]([cog import rgpot_version as v; cog.outl("#+attr_rgpot: syntax"); cog.outl(v.readme_org("engine")))]
 ```toml
 [dependencies]
-rgpot-core = { version = "3.8.0", features = ["engine"] }
+rgpot-core = { version = "3.9.0", features = ["engine"] }
 ```
 # [[end]([end)]
 
@@ -5478,7 +5478,7 @@ Enable the generic loader, not an engine-specific feature.
 # [[cog import rgpot_version as v; cog.outl("#+attr_rgpot: syntax"); cog.outl(v.readme_org("engine"))]([cog import rgpot_version as v; cog.outl("#+attr_rgpot: syntax"); cog.outl(v.readme_org("engine")))]
 ```toml
 [dependencies]
-rgpot-core = { version = "3.8.0", features = ["engine"] }
+rgpot-core = { version = "3.9.0", features = ["engine"] }
 ```
 # [[end]([end)]
 
@@ -41764,174 +41764,6 @@ This org file is a Sphinx/docs entry point only: it includes `CHANGELOG.md` and
 must not diverge as a second source of truth.
 Edit `docs/newsfragments/`, never hand-write `## [X.Y.Z]` sections above the
 towncrier marker.
-
-## Unreleased
-
-The C ABI minor of `rgpot-core` is now 11, in `RGPOT_ABI_VERSION_MINOR`, for the
-opt-in stress entry points (`rgpot_potential_calculate_stress`,
-`rgpot_potential_set_stress_callback`, `rgpot_potential_supports_stress`, and
-`rgpot_stress_out_create`). A caller built against an earlier minor still
-matches; a caller built against minor 11 is refused by an older library.
-
-RgpotCalculator returns kernel stress for in-process GROMACS and OpenMM.
-
-BornPot evaluates the Born-Mayer-Huggins pair inside a cutoff.
-Energies are eV and lengths are Angstrom.
-One coefficient set applies to every pair, or a table gives one set for each unordered species pair.
-A shifted evaluation subtracts the pair energy at the cutoff from the energy.
-The force follows the derivative of the unshifted pair.
-Coulomb is left to the long-range potential.
-The name Born selects this potential.
-
-BuckinghamPot evaluates an exp-6 pair inside a cutoff, with one
-coefficient set for every pair or one set per unordered species pair.
-The energy can be shifted by its value at the cutoff. The force is the
-derivative of the unshifted pair. pair_coeff, PLUMED, rgpot-eval and
-potserv accept the name Buckingham.
-
-clang-cl builds compile with floating-point contraction off.
-`/fp:precise` on clang-cl leaves fused multiply-adds enabled, and
-passing `-ffp-contract=off` as well does not turn them off, so energies
-and forces could differ in the last bits.
-The installed CMake package passes a Fortran contraction flag only when
-the Fortran compiler accepts `-ffp-contract=off`.
-
-Core builds on MinGW and macOS link again. MinGW builds emit the
-C++20 `starts_with` and `ends_with` string members that the
-toolchain's import library lacks. macOS shared builds keep the
-neighbour exports, and macOS static builds copy those objects into
-the archive. The CuH2 plugin and the engine fixtures link the system
-library on macOS, and linkcell builds without OpenMP on Darwin
-targets that have no libomp. On Windows the tests handle file times,
-executable lookup, line endings and local clones, and the
-coupled-well engine test runs on MSVC through the Windows thread API.
-The Lennard-Jones thread test timeout rises to 300 seconds.
-
-The C++ soversion of `librgpot` is 10. `ForceInput` carries `compute_stress`, so a program linked against soversion 9 does not load `librgpot.so.10`.
-
-EMTPot reports a per-atom energy and virial when a caller asks for them.
-The site energy of each atom is its own Ec + Eas - E0, from its cohesive
-and atomic-sphere terms. The virial is the negated per-atom share of the
-strain derivative, so the per-atom virials sum to minus the cell volume
-times the stress. The default energy, forces and stress are unchanged.
-An in-process ASE calculator then implements energies and stresses, and
-pair_style rgpot can fill pe/atom and stress/atom.
-
-Potential libraries compile with floating-point contraction off, so
-energies and forces match across ISA baselines. GCC's default
-contraction emits a fused multiply-add on x86-64-v3 and was moving
-the last bits.
-
-Potential evaluations can now request Cauchy stress, in eV/Angstrom^3, through the C++, C, Rust and Python interfaces, and over RPC. Stress is opt-in, through `ForceInput::compute_stress` in C++, the separate `rgpot_potential_calculate_stress` and `rgpot_rpc_calculate_stress` entry points in C, and `compute_stress=True` in Python, and a request does not change the energy or forces. `EAMPot` answers for orthorhombic cells, `TBLitePot` for GFN1 (from the strain derivative of its energy), and `EMTPot` from the strain derivative of its Asap energy. `XTBPot` does not compute stress and refuses a request, because its molecule is not periodic. `pair_style rgpot` sets compute_stress only for the global virial, not in virial-fd mode, and only when the potential advertises it. A per-atom virial buffer is passed whenever a per-atom virial is requested, and that does not set compute_stress. On the domain path StageTally::stress is set for a global or per-atom virial when the potential advertises stress. The strain difference is not a domain step. When the potential does not advertise stress, mode domain errors at init and only mode auto falls back to the gather path. `rgpot-eval` requests it from a potential that advertises it.
-
-Setting RGPOT_HOST_RELEASE to 1 makes librgpot_gromacs report
-CP2K version 2026.1 from cp2k_get_version.
-GROMACS main then logs enabled (CP2K version 2026.1) on its
-CP2K support line.
-The default text stays rgpot followed by the project version.
-A lib-MPI build of that main does not require MPI_THREAD_MULTIPLE
-for disabled or for enabled (CP2K version 2026.1).
-It requires MPI_THREAD_MULTIPLE for unrecognized text, for
-2026.2 (Development Version), for 2026.2.1 (Development Version),
-for 2026.1-dev, for a major of 2027 or later, and for 2026 with a
-minor above 2.
-The check includes a run of one rank.
-Energies in Hartree and forces in Hartree/Bohr stay the same.
-The released sources checked, GROMACS 2024.6, 2025.5 and 2026.4,
-do not apply that check.
-The library still refuses an MPI communicator.
-
-The reference pages name the LAMMPS pair style that matches each
-classical potential, and name each classical potential that has
-none, including shift, boundary and self-energy conventions. A
-frozen Lennard-Jones cell checks the shifted Lennard-Jones match
-without LAMMPS.
-
-`LenoskyPot` writes the Cauchy stress of the periodic Lenosky silicon
-potential, in eV/Angstrom^3, when the call sets `compute_stress`.
-The batch call uses the same request for each system.
-A force-only call sets `has_stress` to 0 and zeros the tensor.
-
-A successful rgpot_builtin_leps_collinear_eval leaves errno at 0,
-including after a large finite separation whose exponential underflows.
-
-LepsPot accepts a collinear LEPS with a well depth, range, equilibrium
-distance and Sato parameter on each of the AB, BC and AC bonds, including
-the historical preset in eV and Angstrom. evaluateCollinear returns the
-energy and the two bond gradients. The C model API adds the matching
-constructor, preset filler and two-distance evaluator. The H + H2, H + Cl2
-and F + H2 presets are unchanged. A shared librgpot built with
-with_rust_core exports 133 rgpot_* symbols, or 141 with rpc: 79 from the
-C++ side, including the three collinear entry points, and the public core
-names.
-
-A build that is given the linkcell and minimage libraries copies
-them beside librgpot in the build tree. The same files are
-installed beside the librgpot a Python package loads. A neighbour
-search opens linkcell from that directory when
-RGPOT_LINKCELL_LIBRARY is unset.
-
-Hosts can build the modified embedded-atom potential by the name MEAM,
-from Python as rgpot.MEAMPot, and from C as rgpot_meam_energy_forces.
-The class defaults are unchanged.
-The name MEAM builds it periodic and with stress on unless stress is 0.
-A shared librgpot built with with_rust_core exports 133 rgpot_*
-symbols, or 141 with rpc. The same link without this potential
-exports 132, or 140 with rpc.
-
-MiePot evaluates a Mie pair inside a cutoff, in eV and Angstrom.
-One coefficient set applies to every pair, or a table gives one set for each unordered species pair.
-A shifted evaluation subtracts the pair energy at the cutoff from the energy.
-The force follows the derivative of the unshifted pair.
-The name Mie selects this potential.
-
-Windows MSVC builds use the redistributable LLVM OpenMP runtime
-(conda-forge `libomp.dll`) when that import library is already on the
-toolchain prefix, so batch tests can set the active parallel level.
-Builds without that runtime keep the Visual C++ OpenMP runtime.
-
-`PotCaps` gains `energyOnly` (the force call fills no forces; `ForceOut::F` is NaN) and `stochasticEnergy` (the energy is a statistical estimate and `ForceOut::variance` holds its variance). `QMCPot` sets both, so eOn, rgmin and rgsaddle can refuse a force-based method on a QMCPACK potential before the first call. The two fields grow `PotCaps`, so the `librgpot` soversion is 11.
-
-A QMCPACK energy can now be used as an oracle with an error bar. `potserv <port> QMCPACK` takes the new `qmcpack` arm of `PotentialConfig` (`QmcpackParams`: an argument vector, a system template and a section template, the method, walker count, time step, blocks and steps per section, a target uncertainty with a block limit, equilibration blocks, energy unit, working directory and an orbital file template) and serves it through the split qmcpackc engine: `rgpot::QMCPot` opens `libqmcpackc` through the profile loader (`QMCConfig::engine_path`, `QMCPACKC_LIBRARY`, `RGPOT_QMCPACKC_ENGINE`) and keeps one engine session, which renders the templates, runs QMCPACK and reads the `scalar.dat`. rgpot carries no QMCPACK parser, estimator or launcher. The reply carries the weighted mean of `LocalEnergy` in `PotentialResult.energy`, one standard error from Flyvbjerg-Petersen blocking in the new `energyUncertainty`, the effective sample count in `energySamples`, and `forcesValid = false` with an empty `forces` list: forces are not returned. The energy of a geometry is cumulative: a request for the geometry of the request before it pools further sampling, and with `targetEnergyUncertainty` one request runs sections until the pooled error is at or below it or `maxBlocks` blocks are pooled. An empty `command` selects the arm of the engine that runs QMCPACK in process. `Capabilities.energyStochastic` marks such a server, whose operations list holds `energy` only. The caller owns the mapping from a geometry to its orbital file and names it with `ForceInput.orbitalKey`. A failed run is an error with the tail of what QMCPACK wrote. `QMCPot` is built with the RPC stack on every host except Windows; `rgpot::makePotential` builds it for the arm, `subprojects/qmcpackc.wrap` pins the engine and `-Dqmcpackc_main=enabled` builds it for `QMCPotEngineTest`. The ASE calculator `RgpotRpcCalculator` exposes `energy_stochastic`, `get_energy_uncertainty` and `get_energy_samples` and drops `forces` for such a server, and the Rust client gains `RpcClient::calculate_energy` returning `compat::EnergyEstimate`. The members follow those of the previous schema, so older peers interoperate: a message without them decodes as a deterministic energy with valid forces. The schema protocol minor is 5 and the pin is rgconf `5c8618d`.
-
-The Rust RPC server now fails a stress request that its potential answers without a stress, with the message the C++ server uses, instead of replying with energy and forces and no stress. It also serves the `calculateStress` method. A non-finite cell returns an error from the Rust EAM table, and a non-positive or non-finite volume does too, before any stress is published. C++ `EAMTablePot::compute` throws when a periodic cell volume is not positive.
-
-GROMACS and OpenMM reject a skew cell whose entries are finite and
-whose row sum overflows. The message is periodic cell must be
-nonsingular, in process and when a native engine is loaded. The gate
-accepts scales 1e103, 1e106, 1e120 and 1e200. In process those scales
-raise linkcell: singular or non-positive cell and the call does not
-return an energy. A loaded native engine raises
-rgpot_md_native_force failed. The cell with rows (1e-200, 0, 0),
-(0, 0, 1e200) and (0, 1e200, 0) passes the gate. The MinimumImage
-constructor rejects it with periodic cell must be nonsingular.
-With cutoff 8 and skin 1, atoms at 0 and 2.7, a scale such as 1e20
-returns the ordinary-cell energy through the all-pairs walk.
-linkcell returns linked-cell mesh is too fine. The unit triangle
-still bins at 470 and the mesh is too fine at 471, through 1e20.
-The row-shear cell still bins at 2313 and the mesh is too fine at
-2314, through 1e20.
-An orthorhombic cell of edge 1e8 returns that energy the same way.
-
-StillingerWeberPot evaluates Stillinger-Weber pair and angle terms from a
-triplet table. The host name StillingerWeber reads that table from a file.
-Per-atom energies, per-atom virials and the Cauchy stress are available.
-The fixed silicon kernel is unchanged.
-
-A force-only call clears `has_stress` and the tensor, with the same energy and forces. `LJPot`, `MorsePot`, `ZBLPot`, `StillingerWeberSi` and `TersoffSiC` used to fill the stress on every call. The Fortran `SWPot` force call did too; its batch call passed a null virial and did not.
-
-The `stress` fields of `SuttonChenConfig`, `EAMTableConfig` and `MEAMConfig` still select the stress when they are set. Each class defaults that flag to false. The names `SuttonChen` and `EAMTable` keep the flag off, so a force-only call skips the virial. The host asks because `caps().stress` is true. The name `MEAM` turns the flag on unless `stress` is 0.
-
-In Python, `evaluate` returns a stress when `compute_stress` is true, and also when `EAMTablePot` or `MEAMPot` was built with `stress` true. `evaluate_per_atom` returns `virials` only when `compute_stress` is true, and `None` on the default call.
-
-The RPC client and server, and the C++ trampoline of `PotentialHandle`, no longer pass an unrequested stress through: a force-only request never carries one, and a stress request to a potential that cannot compute it fails with a clear message.
-A `rgpot_potential_calculate_stress` block whose `struct_size` is below the size this library writes is left untouched, and the call returns invalid parameter. After that check the block is zeroed, so a missing stress callback, a fused-cache refusal and a rejected input return that zeroed block, and a callback that does not succeed zeroes it again. `XTBPot` and `CPMDPot` zero the stress of a reused `ForceOut` on a force-only call, and the CPMD session request carries the stress flag.
-
-Windows C++ drivers link the generated Cap'n Proto schema when building with RPC.
-
-Cache-enabled Python bindings build with RocksDB installed outside the default
-include path. Releasing an ASE calculator releases its native potential, so a
-new calculator can reopen the same cache.
 
 ---
 
