@@ -101,8 +101,9 @@ AotiUnpackTest | tests | custom |
 UnitsTest | tests | unit units_test UnitsTest.cc |
 PairStyleVirialTest | tests | unit pair_style_virial_test PairStyleVirialTest.cc |
 # Sampling runs about a minute on an idle machine, past the default
-# half minute, and longer while other tests share the cores.
-MdProjectedLangevinTest | tests | unit md_projected_langevin_test MdProjectedLangevinTest.cc timeout=240 |
+# half minute, and longer while other tests share the cores. macOS CI
+# killed this test at 240.05 s. 480 s is twice that limit.
+MdProjectedLangevinTest | tests | unit md_projected_langevin_test MdProjectedLangevinTest.cc timeout=480 |
 CuH2test | tests fortran | unit cuh2_test CuH2PotTest.cc |
 RPCTest | tests rpc | unit test_rpc CapnpAdapterTest.cc |
 RPCClientTest | tests client | unit test_rpc_client BridgeStressTest.cc |
@@ -293,7 +294,10 @@ ThreadTeamTest_limit2_nlist | tests core | rerun ThreadTeamTest_slices [nlist] e
 openmp_confined | tests python | py CppCore/tests/test_openmp_confined.py @root@ |
 nlist_export_macro | tests python | py CppCore/tests/test_nlist_export_macro.py @root@ |
 omp_crossover_v3_provenance | tests python | py bench/test_omp_crossover_v3_provenance.py --repo @root@ --json @root@ --json-relative bench/results/rgpot_omp_crossover_v3_results.json --report bench/results/rgpot_omp_crossover_v3d_report.md |
-omp_crossover_v3_provenance_cases | tests python | py bench/test_omp_crossover_v3_provenance_cases.py |
+# macOS RPC:false CACHE:false killed this at 30.03 s and 30.02 s
+# against the 30 s default. Develop finished the same job in 22.88 s,
+# and MSVC flang finished in 29.99 s. 120 s is four times that default.
+omp_crossover_v3_provenance_cases | tests python | py bench/test_omp_crossover_v3_provenance_cases.py timeout=120 |
 omp_crossover_v3_report | tests python | py bench/test_omp_crossover_v3_report.py --repo @root@ --harness bench/run_omp_crossover_v3.py --json bench/results/rgpot_omp_crossover_v3_results.json --report bench/results/rgpot_omp_crossover_v3_report.md --analysis-report bench/results/rgpot_omp_crossover_v3d_report.md --clarified-report bench/results/rgpot_omp_crossover_v3e_report.md |
 omp_crossover_v3_analysis | tests python | py bench/test_omp_crossover_v3_analysis.py timeout=120 |
 omp_crossover_v3_verification | tests python | py bench/test_omp_crossover_v3_verification.py |
