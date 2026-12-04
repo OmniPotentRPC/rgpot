@@ -5,11 +5,36 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 import subprocess
 import sys
 import tempfile
 from pathlib import Path
 from typing import Any
+
+
+def _keep_msys_git_revisions() -> None:
+    """Keep git rev^{type} arguments intact under the MSYS runtime.
+
+    MSYS git is started with the raw command line. The runtime treats
+    braces as globs, so HEAD^{tree} becomes HEAD^tree and rev-parse
+    exits 128. A final MSYS noglob token turns that glob off. A token
+    that starts with glob: or glob= would turn it back on, so those
+    tokens are dropped first. Linux git ignores MSYS.
+    """
+    kept = []
+    for part in os.environ.get("MSYS", "").split():
+        token = part.lower()
+        if token in {"glob", "noglob"} or token.startswith(
+            ("glob:", "glob=")
+        ):
+            continue
+        kept.append(part)
+    kept.append("noglob")
+    os.environ["MSYS"] = " ".join(kept)
+
+
+_keep_msys_git_revisions()
 
 ROOT = Path(__file__).resolve().parents[1]
 CHECKER = ROOT / "bench" / "test_omp_crossover_v3_provenance.py"
