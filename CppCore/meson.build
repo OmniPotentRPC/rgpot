@@ -2770,9 +2770,10 @@ if get_option('with_tests')
             case_args += ['-DRGPOT_MODEL_BUILD']
         endif
         if _rt[0] == 'MdProjectedLangevinTest' and get_option('b_coverage')
-            # Instrumentation stretches the long sampling runs onto the
-            # registry timeout. The test keeps the same checks and takes
-            # fewer steps when this macro is set.
+            # b_coverage defines RGPOT_COVERAGE, so trajectory() in the
+            # test cuts the free-energy case to a quarter of its steps.
+            # The checks stay the same. The registry entry for this
+            # test states its timeout and how that timeout is scaled.
             case_args += ['-DRGPOT_COVERAGE']
         endif
         _test_exe = executable(

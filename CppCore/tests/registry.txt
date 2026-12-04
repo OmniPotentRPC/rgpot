@@ -103,6 +103,12 @@ PairStyleVirialTest | tests | unit pair_style_virial_test PairStyleVirialTest.cc
 # Sampling runs about a minute on an idle machine, past the default
 # half minute, and longer while other tests share the cores. macOS CI
 # killed this test at 240.05 s. 480 s is twice that limit.
+# Meson multiplies the timeout= atom by 8 when b_sanitize includes
+# thread, by 3 for any other b_sanitize value, and by 1 when
+# b_sanitize is none. CMake uses the atom unscaled. The coverage
+# script passes RGPOT_COV_TIMEOUT_MULTIPLIER to meson test as its
+# timeout multiplier: 4 in the coverage workflow, 1 when unset.
+# RGPOT_COVERAGE cuts the free-energy case to a quarter of its steps.
 MdProjectedLangevinTest | tests | unit md_projected_langevin_test MdProjectedLangevinTest.cc timeout=480 |
 CuH2test | tests fortran | unit cuh2_test CuH2PotTest.cc |
 RPCTest | tests rpc | unit test_rpc CapnpAdapterTest.cc |
