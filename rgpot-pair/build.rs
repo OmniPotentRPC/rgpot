@@ -8,15 +8,35 @@ fn main() {
     // The kernels declare loop counters in the for statement and variables
     // after statements. GCC before 5, the manylinux2014 cross compiler,
     // defaults to gnu90 and rejects both. MSVC takes C99 by default.
-    if !build.get_compiler().is_like_msvc() {
+    let compiler = build.get_compiler();
+    if !compiler.is_like_msvc() {
         build.std("gnu99");
+    }
+    // Contraction stays off, as in the fp-contract probe in
+    // CppCore/meson.build. GCC and Clang take -ffp-contract=off.
+    // MSVC from Visual Studio 2022 on does not contract under
+    // /fp:precise. clang-cl maps that switch to contraction on and
+    // ignores a bare -ffp-contract=off, so /clang:-ffp-contract=off
+    // follows it. cc's flag_if_supported drops any flag whose probe
+    // prints a warning, so these two are passed without a probe. An
+    // option name clang-cl does not recognise is ignored with a
+    // warning and the compile carries on, while a recognised option
+    // with a bad value fails the compile. The Meson probe adds
+    // -Werror=unknown-argument, so there an unrecognised name fails
+    // configure.
+    if compiler.is_like_clang_cl() {
+        build.flag("/fp:precise");
+        build.flag("/clang:-ffp-contract=off");
+    } else if compiler.is_like_msvc() {
+        build.flag_if_supported("/fp:precise");
+    } else {
+        build.flag_if_supported("-ffp-contract=off");
     }
     build
         .file(morse.join("cambridge_morse.c"))
         .file(gupta.join("gupta.c"))
         .include(&morse)
         .include(&gupta)
-        .flag("-ffp-contract=off")
         .compile("rgpot_cluster_kernels");
     for name in [
         "Morse/cambridge_morse.c",
