@@ -41801,6 +41801,11 @@ checker's self-check before either build is configured.
 The check exercises the flag parser that comparison trusts.
 Library, CLI and crate behaviour are unchanged.
 
+The CMake halfshell test archive appends the contraction-off flag
+beside any other per-source compile option. It skips a source only
+when that flag is already present.
+Library, CLI and crate behaviour are unchanged.
+
 The half-shell neighbour list compiles with floating-point contraction
 off, matching the other potential libraries.
 
