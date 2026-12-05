@@ -41770,6 +41770,12 @@ towncrier marker.
 
 ## Unreleased
 
+The test list parity selftest passes a CTest configuration when
+the build records configuration types. The JSON listing then keeps
+a test whose name contains spaces on a multi-config generator.
+A Ninja Multi-Config probe covers that listing.
+Library, CLI and crate behaviour are unchanged.
+
 The EMT allocation tracker test locks an atomic flag instead of a
 mutex. operator delete is noexcept, and locking a destroyed mutex
 throws system_error on MSYS2 winpthreads after the test has passed.

@@ -296,11 +296,42 @@ def ctest_testfile_commands(build: Path) -> dict[str, list[str]]:
     return commands
 
 
+def ctest_config_args(build: Path) -> list[str]:
+    """Return ``-C <config>`` for a multi-config build, else nothing.
+
+    A multi-config generator writes each ``add_test`` under
+    ``if(CTEST_CONFIGURATION_TYPE MATCHES ...)`` and an ``else`` whose
+    command is ``NOT_AVAILABLE``. ``ctest --show-only=json-v1`` omits
+    that branch, so the test list is empty until ``-C`` names a
+    configuration. ``CMAKE_CONFIGURATION_TYPES`` is set only for those
+    generators. A single-config tree leaves the entry unset.
+    """
+    cache = build / "CMakeCache.txt"
+    if not cache.is_file():
+        return []
+    key = "CMAKE_CONFIGURATION_TYPES:"
+    for raw in cache.read_text(encoding="utf-8", errors="replace").splitlines():
+        line = raw.strip()
+        if not line.startswith(key):
+            continue
+        configs = line.split("=", 1)[1]
+        first = ""
+        for item in configs.split(";"):
+            item = item.strip()
+            if item:
+                first = item
+                break
+        if first:
+            return ["-C", first]
+        return []
+    return []
+
+
 def cmake_tests(build: Path, ctest: str) -> list[Test]:
     ctest = windows_executable(ctest)
     launcher = [sys.executable] if os.name == "nt" and ctest.lower().endswith(".py") else []
     shown = subprocess.run(
-        [*launcher, ctest, "--show-only=json-v1"],
+        [*launcher, ctest, *ctest_config_args(build), "--show-only=json-v1"],
         cwd=build,
         check=True,
         capture_output=True,
@@ -814,17 +845,7 @@ def selftest() -> int:
                 self.assertTrue(out_list.is_file())
                 self.assertIn("feature tests=0\n", out_list.read_text())
 
-        def test_spaced_cmake_test_name_is_one_test(self) -> None:
-            """CTest must keep a registry name that contains spaces.
-
-            The project includes `tests.cmake`, which includes
-            `RgpotTestRegistry.cmake` and then calls `rgpot_add_test`.
-            Each `include()` pops the policy scope it pushed. CTest quotes
-            a name only when CMP0110 is NEW on the directory stack at
-            generation. The probe copies `cmake_minimum_required` from the
-            top level `CMakeLists.txt`, which is what sets that stack. A
-            bare `VERSION 3.16` leaves the name as `CuH2`.
-            """
+        def _cmake_and_ctest(self) -> tuple[str, str]:
             cmake_path = shutil.which("cmake")
             ctest_path = shutil.which("ctest")
             if not cmake_path or not ctest_path:
@@ -833,6 +854,10 @@ def selftest() -> int:
             ctest = windows_executable(ctest_path)
             self.assertTrue(cmake, "cmake is required")
             self.assertTrue(ctest, "ctest is required")
+            return cmake, ctest
+
+        def _spaced_ctest_names(self, cmake: str, ctest: str, configure: list[str]) -> list[str]:
+            """Configure a one-test project and return the names ctest lists."""
             listed = (ROOT / "CMakeLists.txt").read_text(encoding="utf-8")
             requirement = re.search(
                 r"^cmake_minimum_required\(VERSION [^)]+\)",
@@ -862,7 +887,7 @@ def selftest() -> int:
                 )
                 build = Path(tmp) / "build"
                 configured = subprocess.run(
-                    [cmake, "-S", str(src), "-B", str(build)],
+                    [cmake, *configure, "-S", str(src), "-B", str(build)],
                     check=False,
                     capture_output=True,
                     text=True,
@@ -873,13 +898,49 @@ def selftest() -> int:
                     configured.stdout + configured.stderr,
                 )
                 shown = subprocess.run(
-                    [ctest, "--test-dir", str(build), "--show-only=json-v1"],
+                    [
+                        ctest,
+                        "--test-dir",
+                        str(build),
+                        *ctest_config_args(build),
+                        "--show-only=json-v1",
+                    ],
                     check=False,
                     capture_output=True,
                     text=True,
                 )
                 self.assertEqual(shown.returncode, 0, shown.stderr)
-                names = [test["name"] for test in json.loads(shown.stdout)["tests"]]
+                return [test["name"] for test in json.loads(shown.stdout)["tests"]]
+
+        def test_spaced_cmake_test_name_is_one_test(self) -> None:
+            """CTest must keep a registry name that contains spaces.
+
+            The project includes `tests.cmake`, which includes
+            `RgpotTestRegistry.cmake` and then calls `rgpot_add_test`.
+            Each `include()` pops the policy scope it pushed. CTest quotes
+            a name only when CMP0110 is NEW on the directory stack at
+            generation. The probe copies `cmake_minimum_required` from the
+            top level `CMakeLists.txt`, which is what sets that stack. A
+            bare `VERSION 3.16` leaves the name as `CuH2`.
+            """
+            cmake, ctest = self._cmake_and_ctest()
+            names = self._spaced_ctest_names(cmake, ctest, [])
+            self.assertEqual(names, ["CuH2 Utils Test"])
+
+        def test_spaced_cmake_test_name_on_multi_config(self) -> None:
+            """A multi-config generator still lists the spaced name.
+
+            The Windows selftest uses whatever generator cmake picks.
+            Visual Studio is multi-config, and its test file registers
+            the name only for a selected configuration. The json listing
+            is empty when no configuration is selected.
+            """
+            if shutil.which("ninja") is None:
+                self.skipTest("ninja is required")
+            cmake, ctest = self._cmake_and_ctest()
+            names = self._spaced_ctest_names(
+                cmake, ctest, ["-G", "Ninja Multi-Config"]
+            )
             self.assertEqual(names, ["CuH2 Utils Test"])
 
         def test_ctest_testfile_fallback_and_unbuilt_shards(self) -> None:
