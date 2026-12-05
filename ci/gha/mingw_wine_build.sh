@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # MIT License
 # Copyright 2023--present rgpot developers
-# MinGW-w64 cross build of rgpot with the tests run under wine.
+# mingw-w64 cross build of rgpot with the tests run under wine.
 # Usage: ci/gha/mingw_wine_build.sh BUILD_DIR [meson setup options...]
 # Needs the Debian/Ubuntu mingw-w64 posix compilers (C, C++, Fortran),
 # wine, cmake, ninja, meson, and rustup's x86_64-pc-windows-gnu target.
@@ -30,6 +30,16 @@ WINEDEBUG=-all
 # No wine-mono or wine-gecko install prompt on a fresh prefix.
 WINEDLLOVERRIDES='mscoree,mshtml='
 export WINEPATH WINEDEBUG WINEDLLOVERRIDES
+
+# A wineserver exits a few seconds after its last client. A test that
+# starts in that window can fail with "recvmsg: Connection reset by
+# peer" or hang until its timeout. One persistent server, started
+# before any test, holds for the whole run. Started here, it also
+# holds none of the test pipes.
+wineboot --init
+wineserver --wait
+wineserver --persistent
+trap 'wineserver --kill' EXIT
 
 if [ ! -f "$deps/lib/cmake/Catch2/Catch2Config.cmake" ]; then
   rm -rf "$deps"
