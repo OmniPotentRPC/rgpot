@@ -117,3 +117,48 @@ void countTeam() noexcept { ++t_teams_opened; }
 } // namespace detail
 
 } // namespace rgpot
+
+#if defined(__MINGW32__) && defined(_OPENMP) && _OPENMP >= 201511
+#ifndef WIN32_LEAN_AND_MEAN
+#define WIN32_LEAN_AND_MEAN
+#endif
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#include <windows.h>
+
+namespace {
+
+// libgomp keeps idle workers on a dock between regions. It releases
+// that dock from gomp_free_thread, a pthread key destructor, and that
+// path does not join the workers. mingw-w64 11.0.1 runs the destructor
+// during thread detach, while it holds the key lock. After a team that
+// shrank or nested, that wake can fail to finish under wine: the test
+// has passed, and the process stays until it is killed. Joining from
+// atexit runs while emulated TLS still holds the pool, after static
+// destructors, and before the key destructors. The earliest
+// constructor registers the handler so those destructors run first.
+// The pool is joined only when rgpot is linked into the executable.
+// mingw-w64 11.0.1 runs a DLL atexit table at detach, under the loader
+// lock. The join waits for the workers there, and the process hangs.
+void releaseDockedWorkers() noexcept {
+  const int paused = omp_pause_resource_all(omp_pause_soft);
+  (void)paused;
+}
+
+__attribute__((constructor(101))) void armReleaseDockedWorkers() noexcept {
+  HMODULE image = nullptr;
+  const HMODULE executable = GetModuleHandleW(nullptr);
+  if (executable == nullptr ||
+      GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS |
+                             GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+                         reinterpret_cast<LPCWSTR>(&releaseDockedWorkers),
+                         &image) == 0 ||
+      image != executable) {
+    return;
+  }
+  (void)std::atexit(releaseDockedWorkers);
+}
+
+} // namespace
+#endif
