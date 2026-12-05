@@ -136,6 +136,7 @@ def test_unsupported_periodic_capability_refuses_before_the_stress_call() -> Non
         atoms = lj_crystal()
         atoms.calc = calc
         assert atoms.get_potential_energy() == -1.25
+        assert "stress" not in calc.results
         assert pot.stress_calls == 0
         with pytest.raises(
             PropertyNotImplementedError,
@@ -162,6 +163,59 @@ def test_unsupported_periodic_capability_refuses_before_the_stress_call() -> Non
         with pytest.raises(
             PropertyNotImplementedError, match="does not provide stress"
         ):
+            atoms.get_stress()
+        assert pot.stress_calls == 0
+    finally:
+        calc.close()
+
+
+def test_supported_periodic_capability_and_reconfigure_to_unsupported() -> None:
+    """Supported returns stress; a later switch to unsupported refuses cached stress."""
+    supported = _capabilities("energy", "forces", "stress", periodic="supported")
+    assert _periodic_support(supported) is True
+    pot = _FakePotential(supported, _DIAGONAL_STRESS)
+    calc = _OfflineCalculator(pot)
+    try:
+        atoms = lj_crystal()
+        atoms.calc = calc
+        np.testing.assert_allclose(atoms.get_stress(), _DIAGONAL_VOIGT)
+        assert pot.stress_calls == 1
+        assert calc._server_periodic is True
+
+        pot._capabilities = _capabilities(
+            "energy", "forces", "stress", periodic="unsupported"
+        )
+        with pytest.raises(
+            PropertyNotImplementedError,
+            match="does not apply periodic boundaries",
+        ):
+            atoms.get_stress()
+        assert pot.stress_calls == 1
+        assert calc._server_periodic is False
+    finally:
+        calc.close()
+
+
+@pytest.mark.parametrize("periodic", [None, "unknown", "supported", "unsupported"])
+@pytest.mark.parametrize(
+    "pbc",
+    [(True, True, False), (True, False, False)],
+)
+def test_partially_periodic_cell_behaves_consistently(
+    periodic: str | None, pbc: tuple[bool, bool, bool]
+) -> None:
+    """Partially periodic cells allow energy/forces and refuse stress with the cell error."""
+    message = _capabilities("energy", "forces", "stress", periodic=periodic)
+    pot = _FakePotential(message, _DIAGONAL_STRESS)
+    calc = _OfflineCalculator(pot)
+    try:
+        atoms = lj_crystal()
+        atoms.set_pbc(pbc)
+        atoms.calc = calc
+        assert atoms.get_potential_energy() == -1.25
+        assert atoms.get_forces().shape == (len(atoms), 3)
+        assert "stress" not in calc.results
+        with pytest.raises(PropertyNotImplementedError, match="fully periodic"):
             atoms.get_stress()
         assert pot.stress_calls == 0
     finally:

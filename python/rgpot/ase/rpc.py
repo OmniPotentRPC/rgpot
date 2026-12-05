@@ -102,7 +102,8 @@ def _fully_periodic_cell(atoms: Any) -> bool:
     cell = getattr(atoms, "cell", None)
     if cell is None or not hasattr(cell, "rank"):
         return False
-    return cell.rank == 3 and bool(np.all(getattr(atoms, "pbc", False)))
+    pbc = np.asarray(getattr(atoms, "pbc", False), dtype=bool)
+    return cell.rank == 3 and pbc.size > 0 and bool(np.all(pbc))
 
 
 def _periodic_support(capabilities: Any) -> bool | None:
@@ -520,7 +521,11 @@ class RgpotRpcCalculator(Calculator):
                         box,
                         orbital_key,
                         request_stress=wants_stress,
-                        accept_stress=self._server_has_stress and fully_periodic,
+                        accept_stress=(
+                            self._server_has_stress
+                            and fully_periodic
+                            and getattr(self, "_server_periodic", None) is not False
+                        ),
                     )
                 )
             except (
