@@ -2448,12 +2448,32 @@ TEST_CASE("skewed-cell large translations match brute force on serial and "
     for (const auto &off : big_offsets) {
       const auto pos = translateCoords(base, off);
       const rgpot::nlist::MinimumImage mi(cell, {true, true, true});
+      // Every pair the plane bound keeps is folded. Along axis k each image
+      // has a fractional component at least the distance from s_k to the
+      // nearest integer. An image within the cutoff has that component at
+      // most the cutoff times the axis's dual norm. The 0.1% slack keeps
+      // rounding from dropping a pair at the edge. Without the bound the
+      // 33.5M folds take minutes where FMA runs in software, as under MSVC.
+      const auto &inv = mi.inverse();
+      double reach[3];
+      for (int k = 0; k < 3; ++k) {
+        reach[k] = 1.001 * cutoff *
+                   std::hypot(inv[k], std::hypot(inv[3 + k], inv[6 + k]));
+      }
       PairVec brute;
       for (std::size_t i = 0; i < n; ++i) {
         for (std::size_t j = i + 1; j < n; ++j) {
           double dx = pos[3 * i] - pos[3 * j];
           double dy = pos[3 * i + 1] - pos[3 * j + 1];
           double dz = pos[3 * i + 2] - pos[3 * j + 2];
+          bool apart = false;
+          for (int k = 0; k < 3 && !apart; ++k) {
+            const double f = inv[k] * dx + inv[3 + k] * dy + inv[6 + k] * dz;
+            apart = std::abs(f - std::round(f)) > reach[k];
+          }
+          if (apart) {
+            continue;
+          }
           mi.fold(dx, dy, dz);
           if (dx * dx + dy * dy + dz * dz <= cutoff * cutoff) {
             brute.emplace_back(static_cast<std::int32_t>(i),
