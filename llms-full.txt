@@ -41774,6 +41774,10 @@ The EMT allocation tracker test locks an atomic flag instead of a
 mutex. operator delete is noexcept, and locking a destroyed mutex
 throws system_error on MSYS2 winpthreads after the test has passed.
 
+The EMT triclinic stress check treats step 1e-5 as on the plateau when
+it is at most 2.5 times the best other step. On macOS that step is 2.12
+times the best other step. The absolute error stays under 2e-7.
+
 The meson and CMake test registry job runs the floating-point parity
 checker's self-check before either build is configured.
 The check exercises the flag parser that comparison trusts.
