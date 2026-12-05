@@ -112,15 +112,15 @@ When a server predates the field, the client reads the missing field as
 =unknown=; a server also leaves the field unset when it does not classify the
 potential.
 =supported= means the potential applies periodic boundaries.
-=unsupported= means it does not, so a stress it publishes is the stress of
-the geometry it was given.
+=unsupported= means it does not, so a stress it publishes is the stress of the
+geometry it was given.
 =potserv= writes =supported= or =unsupported= from the potential's
 =caps().periodic= and does not leave the field =unknown=.
 The handshake constants stay at 2, because no request field was added.
 The ASE calculator refuses stress on a fully periodic cell when the field is
 =unsupported=.
-When the field is =unknown=, a stress request on a fully periodic cell is
-still sent if the server reports the stress operation.
+When the field is =unknown=, a stress request on a fully periodic cell is still
+sent if the server reports the stress operation.
 
 ** NWChem arm (=PotentialConfig.nwchem= / =NWChemParams=)
 
