@@ -902,7 +902,7 @@ rgpot.CuH2Pot()
   Atomic numbers must be 29 (copper) or 1 (hydrogen), in any order.
 - Units :: energy eV, lengths Angstrom.
 - Outputs :: the Fortran copper-hydrogen embedded-atom kernel.
-  No stress.
+  It publishes stress when a stress is requested.
   It has an analytic Hessian-vector product: =has_analytic_hvp()= is true.
 - Errors :: any other atomic number raises =RuntimeError=
   =CuH2 potential failed (status 2): rgpot_cuh2: atom K has atomic number Z; ...=.
@@ -2181,7 +2181,7 @@ rgpot.ase.RgpotCalculator(potential, *, numerical_stress=False, stress_step=1e-6
   | =LenoskyPot= | yes | no |
   | =EAMAlPot= | no | no |
   | =FeHePot= | no | no |
-  | =CuH2Pot= | no | no |
+  | =CuH2Pot= | yes | no |
   | =WaterHPot= | no | no |
   | =MullerBrownPot= | no | no |
   | =D3Pot= | yes | no |

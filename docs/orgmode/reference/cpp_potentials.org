@@ -2689,7 +2689,9 @@ The porting rules are on
 - Units :: energy in eV, forces in eV/Angstrom.
 - Outputs :: the EAM potential for copper (29) and hydrogen (1) from eOn, with a
   cutoff of 6.1 Angstrom.
-  The force call stores =has_stress= 0 and a zero tensor.
+  When =ForceInput::compute_stress= is set, the call publishes the Cauchy
+  stress, =sigma = (1/V) dE/dε= in eV/Angstrom^3.
+  A force-only call stores =has_stress= 0 and a zero tensor.
 - Errors :: =std::runtime_error= for an atomic number other than 29 or 1, and
   when two atoms occupy the same position.
 

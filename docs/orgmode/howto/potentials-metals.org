@@ -22,11 +22,11 @@ in [[file:../reference/python_api.org][Python API]].
 Lengths are Angstrom, energies are eV and forces are eV/Angstrom.
 All seven read the cell as periodic in every direction (by default for
 =EAMTable= and =MEAM=, which also support open boundaries).
-=EMT= and the cell-list =EAM= publish the Cauchy stress when
+=EMT=, the cell-list =EAM= and =CuH2= publish the Cauchy stress when
 =ForceInput::compute_stress= is set.
 =EAMTable= and =MEAM= publish when that request is set, and also when their
 config stress flag is set.
-=CuH2=, =EAMAl= and =FeHe= store =has_stress= 0 and a zero tensor.
+=EAMAl= and =FeHe= store =has_stress= 0 and a zero tensor.
 
 | Name       | C++ class                      | Python           |
 |------------+--------------------------------+------------------|
@@ -115,6 +115,12 @@ of a neighbour picks the density it gives.
   Subtracting them makes both vanish at the cutoff, and a pair at =r >= rcut= is
   skipped.
   The slopes do not vanish there.
+- Strain: when a stress is requested, each atom adds half of
+  =weight * vec (x) vec= with =vec = r_j - r_i=.
+  The neighbour list visits both ends, and that product is the pair term plus
+  both embedding legs.
+  The published tensor is that sum divided by the cell volume.
+  A force-only call skips it.
 
 *** Parameters
 

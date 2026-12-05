@@ -20,7 +20,7 @@ module rgpot_cuh2_capi
    private
 
    public :: rgpot_cuh2_force, rgpot_cuh2_force_ws, rgpot_cuh2_hvp_ws
-   public :: rgpot_cuh2_ensure_params
+   public :: rgpot_cuh2_force_strain_ws, rgpot_cuh2_ensure_params
 
    !> Workspace of the entry point without a handle (process-serial).
    type(rgpot_workspace_t), save, target :: legacy
@@ -116,6 +116,51 @@ contains
          status = int(eval_status, c_int)
       end if
    end function rgpot_cuh2_force_ws
+
+   !> Same as `rgpot_cuh2_force_ws`, plus `strain`.
+   !!
+   !! `strain` is six doubles, dE/dε in eV, in the order of
+   !! stress.hpp. A NULL `strain` skips the virial. The seven-argument
+   !! entry is unchanged, so an old caller does not pass a pointer.
+   function rgpot_cuh2_force_strain_ws(handle, natoms, positions, &
+                                       atomic_numbers, cell, forces, &
+                                       energy, strain) result(status) &
+      bind(c, name="rgpot_cuh2_force_strain_ws")
+      type(c_ptr), value :: handle
+      integer(c_int), value, intent(in) :: natoms
+      real(c_double), intent(in) :: positions(3, natoms)
+      integer(c_int), intent(in) :: atomic_numbers(natoms)
+      real(c_double), intent(in) :: cell(3, 3)
+      real(c_double), intent(out) :: forces(3, natoms)
+      real(c_double), intent(out) :: energy
+      real(c_double), intent(out), optional :: strain(6)
+      integer(c_int) :: status
+
+      integer :: eval_status
+      character(len=:), allocatable :: errmsg
+      type(rgpot_workspace_t), pointer :: ws
+
+      ws => workspace_from_c(handle)
+      if (.not. associated(ws)) then
+         status = -1_c_int
+         return
+      end if
+      call ws_clear_error(ws)
+      status = 0_c_int
+      energy = 0.0_c_double
+      forces = 0.0_c_double
+      if (present(strain)) strain = 0.0_c_double
+
+      if (natoms < 1_c_int) return
+
+      call cuh2_energy_forces(positions, atomic_numbers, cell, params, &
+                              ws%table, energy, forces, eval_status, &
+                              errmsg, strain)
+      if (eval_status /= 0) then
+         call ws_set_error(ws, errmsg)
+         status = int(eval_status, c_int)
+      end if
+   end function rgpot_cuh2_force_strain_ws
 
    !> Hessian-vector product of the CuH2 energy in a per-caller workspace.
    !!
