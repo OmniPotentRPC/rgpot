@@ -41770,6 +41770,8 @@ towncrier marker.
 
 ## Unreleased
 
+The cell-list EAM bit comparison evaluates the direct pair loop with the kernel exponential, so the check stays exact where the C library exp is only within one ulp.
+
 The EMT allocation tracker test locks an atomic flag instead of a
 mutex. operator delete is noexcept, and locking a destroyed mutex
 throws system_error on MSYS2 winpthreads after the test has passed.
@@ -44450,11 +44452,15 @@ its index fits in memory and otherwise streams. `setNeighbourMode`
 selects a mode. With a stored list, below `EAM::kTeamMinAtoms` atoms, the
 force loop visits each atom's partners in increasing index order. That
 is the same arithmetic, on the same pairs, as the direct double loop,
-and the energy and forces match that loop bit for bit. A streaming
-evaluation walks the cells twice, once for the density and once for the
-forces, and stores no pair list. It evaluates the pair terms from cubic
-Hermite tables (`CppCore/rgpot/EAM/StreamSpline.hpp`) instead of
-`std::exp`, so it is not bit-identical to the direct loop.
+and the energy and forces match that loop bit for bit. Both evaluate
+`rgpot::eam::exp`. glibc `exp` matches that function.
+The MSVC Universal CRT `exp` is usually within one ulp of it, so a bit
+compare against `std::exp` fails there.
+A streaming evaluation walks the cells twice, once for the density and
+once for the forces, and stores no pair list. It evaluates the pair
+terms from cubic Hermite tables (`CppCore/rgpot/EAM/StreamSpline.hpp`)
+instead of `rgpot::eam::exp`, so it is not bit-identical to the direct
+loop.
 
 The stored list is the neighbours inside the cutoff plus the skin. On a
 bulk aluminium crystal that is a few dozen neighbours per atom, not one

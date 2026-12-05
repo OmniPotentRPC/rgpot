@@ -4,7 +4,10 @@
 // The direct pair loop below is the energy and force evaluation this
 // neighbour list replaced. A call below the potential's threshold must
 // reproduce it bit for bit, including the wrap into the cell and the order
-// of the pair sums.
+// of the pair sums. The exponential is rgpot::eam::exp, the function the
+// kernel evaluates. glibc exp matches it. The MSVC Universal CRT exp is
+// not correctly rounded (usually within one ulp), so a bit compare
+// against std::exp fails there while the pairs and the sum order do not.
 
 #include <algorithm>
 #include <array>
@@ -21,6 +24,7 @@
 #include "lsan_libomp.hpp"
 #include "rgpot/EAM/EAM.h"
 #include "rgpot/EAM/EAMPot.hpp"
+#include "rgpot/EAM/arm_exp.hpp"
 #include "rgpot/Slices.hpp"
 
 #include <catch2/catch_all.hpp>
@@ -223,8 +227,8 @@ Outcome direct(const std::vector<double> &pos, const std::vector<int> &z,
       }
       const double r = std::sqrt(r2);
       const double r6 = r2 * r2 * r2;
-      const double exp_b1 = std::exp(-epar.beta1 * r);
-      const double exp_b2 = std::exp(-2.0 * epar.beta2 * r);
+      const double exp_b1 = rgpot::eam::exp(-epar.beta1 * r);
+      const double exp_b2 = rgpot::eam::exp(-2.0 * epar.beta2 * r);
       const double rho_pair = exp_b1 + 512.0 * exp_b2;
       dens += r6 * rho_pair;
       const double r5 = r2 * r2 * r;
@@ -240,7 +244,7 @@ Outcome direct(const std::vector<double> &pos, const std::vector<int> &z,
       drho[static_cast<std::size_t>(3 * j + 1)] -= fscale * dy;
       drho[static_cast<std::size_t>(3 * j + 2)] -= fscale * dz;
       if (j > i) {
-        const double expArg = std::exp(-epar.alphaM * (r - epar.Rm));
+        const double expArg = rgpot::eam::exp(-epar.alphaM * (r - epar.Rm));
         const double d = 1.0 - expArg;
         const double phi = epar.Dm * d * d - epar.Dm;
         const double mag = 2.0 * epar.alphaM * epar.Dm * d * (d - 1.0);
