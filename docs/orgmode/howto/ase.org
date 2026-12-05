@@ -296,6 +296,15 @@ Stress uses ASE Voigt order, units and sign.
 It is available only for a fully periodic three-dimensional cell.
 A non-periodic cell raises =PropertyNotImplementedError=.
 A server potential without stress raises the same error.
+=Capabilities.periodic= records whether the potential applies periodic
+boundaries.
+=unsupported= means a published stress is the stress of the geometry the
+potential was given, and a request for stress on a fully periodic cell raises
+=PropertyNotImplementedError=.
+=stress= stays in =implemented_properties= in that case.
+=unknown= is the default an older server decodes as.
+The calculator then requests stress on a fully periodic cell whenever the
+server reports the stress operation.
 Cell filters and barostats can use a stress-capable remote potential.
 
 A request that includes stress uses =calculateStress=.
