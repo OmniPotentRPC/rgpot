@@ -160,7 +160,7 @@ capi_threads_tsan | tests core posix tsan | custom timeout=120 |
 FortranPotsTest | tests core fortran | unit fortran_pots_test FortranPotsTest.cc |
 MorsePotTest | tests core | unit morse_pot_test MorsePotTest.cc fp_contract=off timeout=300 |
 CPMDPotConfigMessageTest | tests core | unit cpmd_pot_config_message_test CPMDPotConfigMessageTest.cc suite=cpmd |
-CambridgeMorseTest | tests core | unit cambridge_morse_test CambridgeMorseTest.cc |
+CambridgeMorseTest | tests core | unit cambridge_morse_test CambridgeMorseTest.cc fp_contract=off |
 GuptaTest | tests core | unit gupta_test GuptaTest.cc |
 HessianVectorTest | tests core | unit hessian_vector_test HessianVectorTest.cc |
 DualTest | tests core | unit dual_test DualTest.cc |
@@ -178,13 +178,13 @@ KeptPotentialTest | tests core | unit kept_potential_test KeptPotentialTest.cc |
 # Heap slot used on MinGW. This Linux test forces that path.
 ThreadLocalHeapTest | tests core linux | unit thread_local_heap_test ThreadLocalHeapTest.cc |
 ReducedPairTest | tests core | unit reduced_pair_test ReducedPairTest.cc fp_contract=off |
-EMTPotTest | tests core | unit emt_pot_test EMTPotTest.cc |
+EMTPotTest | tests core | unit emt_pot_test EMTPotTest.cc fp_contract=off |
 EMTPerAtomTest | tests core | unit emt_per_atom_test EMTPerAtomTest.cc |
 StressOnRequestTest | tests core | unit stress_on_request_test StressOnRequestTest.cc |
 StressOnRequestLongRangeTest | tests core long_range | unit stress_on_request_lr_test StressOnRequestLongRangeTest.cc |
 StressOnRequestEamTableTest | tests core eam_table | unit stress_on_request_eam_table_test StressOnRequestEamTableTest.cc |
 StressOnRequestFortranTest | tests core fortran | unit stress_on_request_fortran_test StressOnRequestFortranTest.cc |
-EAMCellPotTest | tests core | unit eam_cell_pot_test EAMCellPotTest.cc |
+EAMCellPotTest | tests core | unit eam_cell_pot_test EAMCellPotTest.cc fp_contract=off |
 NeighbourLayerTest | tests core | unit neighbour_layer_test NeighbourLayerTest.cc fp_contract=off timeout=360 |
 # Eight potentials on 1, 2, 3 and 8 threads, on up to 10648 atoms. Meson
 # scales explicit timeouts by 3 under ASan/UBSan and 8 under TSan. Each
@@ -432,7 +432,7 @@ XTBtest | tests xtb | custom timeout=120 suite=xtb workdir=. | @xtb
 FusedXtbTest | tests core xtb rust_core | custom timeout=120 suite=xtb workdir=. | @rust_core
 # Finishes in under half a minute alone. Its OpenMP teams run long
 # when the suite shares the machine.
-LongRangeTest | tests core long_range | unit lr_phys_test lr_phys_test.cc timeout=300 | @long_range
+LongRangeTest | tests core long_range | unit lr_phys_test lr_phys_test.cc timeout=300 fp_contract=off | @long_range
 ExprPotTest | tests core expr | custom suite=expr workdir=. | @expr
 ExprGoldens | tests core expr | custom suite=expr workdir=. | @expr
 ExprEindirTest | tests core expr rust_core | custom suite=expr workdir=. | @expr
