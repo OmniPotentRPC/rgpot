@@ -2330,6 +2330,7 @@ rgpot.ase.RgpotRpcCalculator(host="localhost", port=12345, *, server_proc=None, 
   =implemented_properties= are =energy=, =free_energy= and =forces=, plus
   =stress= when the server potential reports that capability; =free_energy=
   equals =energy=.
+  =stress= stays listed when =Capabilities.periodic= is =unsupported=.
   The constructor reads the server capabilities once connected, and =calculate=
   reads them again.
   It retries the connection 120 times, 0.25 s apart.
@@ -2434,8 +2435,11 @@ calculate(atoms=None, properties=("energy",), system_changes=all_changes)
 - Errors :: =RuntimeError= when another thread is inside the calculator; an RPC
   failure propagates.
   A request for =stress= raises =PropertyNotImplementedError= when the cell is
-  not fully periodic and three-dimensional, or when the server potential does
-  not report stress.
+  not fully periodic and three-dimensional, when the server potential does
+  not report stress, or when =Capabilities.periodic= is =unsupported= on a
+  fully periodic cell.
+  =unknown=, including a server that predates the field, keeps the previous
+  stress behaviour.
 
 *** =rgpot.ase.RgpotRpcCalculator.get_property=
 
@@ -2453,7 +2457,12 @@ get_property(name, atoms=None, allow_calculation=True)
   potential that no longer reports stress is detected before ASE consults its
   cache.
 - Errors :: =PropertyNotImplementedError= for =stress= when the server potential
-  does not report it; the errors of =calculate= otherwise.
+  does not report it, and when =Capabilities.periodic= is =unsupported= on a
+  fully periodic cell.
+  The call reads capabilities before ASE consults its cache, so both
+  refusals happen before a cached stress is returned.
+  =unknown= keeps the previous behaviour.
+  Other errors are those of =calculate=.
 
 *** =rgpot.ase.RgpotRpcCalculator.close=
 
