@@ -12,6 +12,12 @@ A server whose energy is a statistical estimate (``Capabilities``
 then implements ``energy`` and ``free_energy`` only, and each result carries
 ``energy_uncertainty`` (one standard error, eV) and ``energy_samples`` (the
 effective independent samples behind it) in ``results``.
+
+``Capabilities.periodic`` says whether the potential applies periodic
+boundaries. ``unsupported`` means a stress it publishes is not the stress of
+a periodic cell, and a request for stress on a fully periodic cell raises
+``PropertyNotImplementedError``. ``unknown``, the value an older server
+decodes as, keeps the previous stress behaviour.
 """
 
 from __future__ import annotations
@@ -82,6 +88,62 @@ def _schema_path() -> Path:
     return schema_path()
 
 
+_IMAGE_FREE_STRESS = (
+    "RgpotRpcCalculator: the connected server potential does not "
+    "apply periodic boundaries, so stress on a fully periodic cell "
+    "is refused"
+)
+
+
+def _fully_periodic_cell(atoms: Any) -> bool:
+    """True for a rank-3 cell with every periodic flag set."""
+    if atoms is None:
+        return False
+    cell = getattr(atoms, "cell", None)
+    if cell is None or not hasattr(cell, "rank"):
+        return False
+    return cell.rank == 3 and bool(np.all(getattr(atoms, "pbc", False)))
+
+
+def _periodic_support(capabilities: Any) -> bool | None:
+    """Whether the potential applies periodic boundaries.
+
+    True means it does, False means it does not, and None means the server
+    did not say. A reply that predates ``Capabilities.periodic`` has no such
+    attribute. A reply that leaves the field at its default decodes as
+    ``unknown``. Both are None, so the client keeps the stress behaviour it
+    had before the field existed.
+    """
+    value = getattr(capabilities, "periodic", None)
+    if value is None:
+        return None
+    raw = getattr(value, "raw", None)
+    if isinstance(raw, int) and not isinstance(raw, bool):
+        if raw == 0:
+            return None
+        if raw == 1:
+            return False
+        if raw == 2:
+            return True
+    name = str(getattr(value, "name", value)).rsplit(".", 1)[-1].lower()
+    if name in {"unknown", "none", "", "0"}:
+        return None
+    if name in {"supported", "yes", "true", "2"}:
+        return True
+    if name in {"unsupported", "no", "false", "1"}:
+        return False
+    return None
+
+
+def _refuse_image_free_periodic_stress(calculator: Any, atoms: Any) -> None:
+    """Refuse stress of a non-periodic potential on a fully periodic cell."""
+    if getattr(calculator, "_server_periodic", None) is not False:
+        return
+    if not _fully_periodic_cell(atoms):
+        return
+    raise PropertyNotImplementedError(_IMAGE_FREE_STRESS)
+
+
 def _free_port() -> int:
     with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
         sock.bind(("localhost", 0))
@@ -142,6 +204,7 @@ class RgpotRpcCalculator(Calculator):
         self._server_has_stress = False
         self._server_has_forces = True
         self._server_energy_stochastic = False
+        self._server_periodic: bool | None = None
         self._loop.run_until_complete(self._kj.__aenter__())
         try:
             self._loop.run_until_complete(self._connect())
@@ -271,6 +334,7 @@ class RgpotRpcCalculator(Calculator):
         self._server_energy_stochastic = bool(
             getattr(reply.capabilities, "energyStochastic", False)
         )
+        self._server_periodic = _periodic_support(reply.capabilities)
         self._server_has_forces = (
             "forces" in operations or not self._server_energy_stochastic
         )
@@ -357,6 +421,8 @@ class RgpotRpcCalculator(Calculator):
                         "RgpotRpcCalculator: the connected server potential "
                         "does not provide stress"
                     )
+                frame = atoms if atoms is not None else self.atoms
+                _refuse_image_free_periodic_stress(self, frame)
         return super().get_property(name, atoms, allow_calculation)
 
     async def _check_server_protocol(
@@ -428,7 +494,7 @@ class RgpotRpcCalculator(Calculator):
                     "RgpotRpcCalculator: the connected server potential "
                     "returns an energy with an error bar and no forces"
                 )
-            fully_periodic = cell.rank == 3 and bool(np.all(frame.pbc))
+            fully_periodic = _fully_periodic_cell(frame)
             if wants_stress and not self._server_has_stress:
                 raise PropertyNotImplementedError(
                     "RgpotRpcCalculator: the connected server potential "
@@ -439,6 +505,8 @@ class RgpotRpcCalculator(Calculator):
                     "RgpotRpcCalculator: stress requires a fully periodic "
                     "three-dimensional cell"
                 )
+            if wants_stress:
+                _refuse_image_free_periodic_stress(self, frame)
             if cell.rank == 3:
                 box = np.asarray(cell.array)
             else:
