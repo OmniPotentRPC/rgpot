@@ -41782,6 +41782,12 @@ Library, CLI and crate behaviour are unchanged.
 The half-shell neighbour list compiles with floating-point contraction
 off, matching the other potential libraries.
 
+EAMCellPotTest and LongRangeTest are compiled with floating-point
+contraction off. Apple Clang fuses the plain product sums in those
+tests. The triclinic cell-list EAM golden then disagrees with the
+unfused kernel, and the long-range stress step sweep loses its
+convergence plateau. Library, CLI and crate behaviour are unchanged.
+
 The projected Langevin test comment names the timeout= atom in CppCore/tests/registry.txt, and meson scales that timeout when a sanitizer is on.
 
 The CppCore/tests/registry.txt comment for MdProjectedLangevinTest

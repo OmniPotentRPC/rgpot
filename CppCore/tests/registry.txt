@@ -184,7 +184,7 @@ StressOnRequestTest | tests core | unit stress_on_request_test StressOnRequestTe
 StressOnRequestLongRangeTest | tests core long_range | unit stress_on_request_lr_test StressOnRequestLongRangeTest.cc |
 StressOnRequestEamTableTest | tests core eam_table | unit stress_on_request_eam_table_test StressOnRequestEamTableTest.cc |
 StressOnRequestFortranTest | tests core fortran | unit stress_on_request_fortran_test StressOnRequestFortranTest.cc |
-EAMCellPotTest | tests core | unit eam_cell_pot_test EAMCellPotTest.cc |
+EAMCellPotTest | tests core | unit eam_cell_pot_test EAMCellPotTest.cc fp_contract=off |
 NeighbourLayerTest | tests core | unit neighbour_layer_test NeighbourLayerTest.cc fp_contract=off timeout=360 |
 # Eight potentials on 1, 2, 3 and 8 threads, on up to 10648 atoms. Meson
 # scales explicit timeouts by 3 under ASan/UBSan and 8 under TSan. Each
@@ -432,7 +432,7 @@ XTBtest | tests xtb | custom timeout=120 suite=xtb workdir=. | @xtb
 FusedXtbTest | tests core xtb rust_core | custom timeout=120 suite=xtb workdir=. | @rust_core
 # Finishes in under half a minute alone. Its OpenMP teams run long
 # when the suite shares the machine.
-LongRangeTest | tests core long_range | unit lr_phys_test lr_phys_test.cc timeout=300 | @long_range
+LongRangeTest | tests core long_range | unit lr_phys_test lr_phys_test.cc timeout=300 fp_contract=off | @long_range
 ExprPotTest | tests core expr | custom suite=expr workdir=. | @expr
 ExprGoldens | tests core expr | custom suite=expr workdir=. | @expr
 ExprEindirTest | tests core expr rust_core | custom suite=expr workdir=. | @expr
