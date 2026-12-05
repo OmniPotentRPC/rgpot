@@ -35,6 +35,7 @@
 #include "rgpot/stress.hpp"
 #include "rgpot/types/AtomMatrix.hpp"
 
+#include <cstring>
 #include <stdexcept>
 #ifdef _OPENMP
 #include <omp.h>
@@ -1205,21 +1206,13 @@ TEST_CASE("Geometry Fortran kernels clear a stale stress",
           "[fortran][stress]") {
   const double box[9] = {20, 0, 0, 0, 20, 0, 0, 0, 20};
   const AtomMatrix silicon = siDiamond();
-  const AtomMatrix aluminium = alFcc();
   const std::vector<int> si(static_cast<std::size_t>(silicon.rows()), 14);
-  const std::vector<int> al(static_cast<std::size_t>(aluminium.rows()), 13);
   std::vector<double> fsi(static_cast<std::size_t>(silicon.size()), 0.0);
-  std::vector<double> fal(static_cast<std::size_t>(aluminium.size()), 0.0);
   const rgpot::ForceInput inSi{.nAtoms = silicon.rows(),
                                .pos = silicon.data(),
                                .atmnrs = si.data(),
                                .box = box};
-  const rgpot::ForceInput inAl{.nAtoms = aluminium.rows(),
-                               .pos = aluminium.data(),
-                               .atmnrs = al.data(),
-                               .box = box};
   requireStaleStressCleared(rgpot::fortranpots::EDIPPot{}, inSi, fsi.data());
-  requireStaleStressCleared(rgpot::fortranpots::EAMAlPot{}, inAl, fal.data());
 }
 
 TEST_CASE("Species Fortran kernels clear a stale stress",
@@ -1527,4 +1520,177 @@ TEST_CASE("EAM aluminium forces equal minus the energy gradient",
     REQUIRE_THAT(base.F[k], Catch::Matchers::WithinAbs(
                                 fd, 1e-6 * std::max(1.0, std::abs(fd))));
   }
+}
+
+namespace {
+
+struct EamStress {
+  double energy = 0.0;
+  std::array<double, 9> stress{};
+  std::vector<double> force;
+  int has_stress = 0;
+};
+
+/// One EAMAl forceImpl. The output stress starts dirty so a force-only
+/// call has to clear it.
+EamStress eamStress(const rgpot::fortranpots::EAMAlPot &pot,
+                    const std::vector<double> &R,
+                    const std::array<double, 9> &box, bool ask) {
+  EamStress out;
+  out.force.assign(R.size(), 0.0);
+  const std::vector<int> types(R.size() / 3, 13);
+  rgpot::ForceInput in{.nAtoms = R.size() / 3,
+                       .pos = R.data(),
+                       .atmnrs = types.data(),
+                       .box = box.data(),
+                       .compute_stress = ask};
+  rgpot::ForceOut fo{.F = out.force.data(),
+                     .energy = 0.0,
+                     .variance = 0.0,
+                     .stress = {1, 2, 3, 4, 5, 6, 7, 8, 9},
+                     .has_stress = 7};
+  pot.forceImpl(in, &fo);
+  out.energy = fo.energy;
+  out.has_stress = fo.has_stress;
+  std::copy(fo.stress, fo.stress + 9, out.stress.begin());
+  return out;
+}
+
+/// n x n x n conventional FCC cells at fractional sites of `box`, moved by
+/// up to `wobble` Angstrom along each Cartesian direction.
+std::vector<double> alFccSites(const std::array<double, 9> &box, int n,
+                               double wobble) {
+  static const double basis[4][3] = {
+      {0.0, 0.0, 0.0}, {0.0, 0.5, 0.5}, {0.5, 0.0, 0.5}, {0.5, 0.5, 0.0}};
+  std::vector<double> R;
+  const double inv = 1.0 / static_cast<double>(n);
+  for (int ix = 0; ix < n; ++ix) {
+    for (int iy = 0; iy < n; ++iy) {
+      for (int iz = 0; iz < n; ++iz) {
+        for (const auto &b : basis) {
+          const double f[3] = {(ix + b[0]) * inv, (iy + b[1]) * inv,
+                               (iz + b[2]) * inv};
+          const auto k = static_cast<double>(R.size() / 3);
+          for (int c = 0; c < 3; ++c) {
+            R.push_back(f[0] * box[c] + f[1] * box[3 + c] + f[2] * box[6 + c] +
+                        wobble * std::sin((1.3 + 0.4 * c) * k + c));
+          }
+        }
+      }
+    }
+  }
+  return R;
+}
+
+/// (1/V) dE/d(eps_row,col) by the fourth-order central difference, step
+/// 2e-4. The strain maps every position and cell row r to r (I + eps).
+double eamStrainDifference(const rgpot::fortranpots::EAMAlPot &pot,
+                           const std::vector<double> &R,
+                           const std::array<double, 9> &box, int row, int col) {
+  constexpr double h = 2e-4;
+  auto energyAt = [&](double eps) {
+    std::vector<double> p = R;
+    std::array<double, 9> cell = box;
+    for (std::size_t a = 0; a < R.size() / 3; ++a) {
+      p[3 * a + col] += eps * R[3 * a + row];
+    }
+    for (int k = 0; k < 3; ++k) {
+      cell[3 * k + col] += eps * box[3 * k + row];
+    }
+    return eamStress(pot, p, cell, false).energy;
+  };
+  return (8.0 * (energyAt(h) - energyAt(-h)) -
+          (energyAt(2 * h) - energyAt(-2 * h))) /
+         (12.0 * h * rgpot::cellVolume(box.data()));
+}
+
+/// Force-only call clears a dirty tensor. The stress call matches the
+/// strain derivative and leaves energy and forces bit-identical.
+EamStress requireEamStress(const std::vector<double> &R,
+                           const std::array<double, 9> &box, double &worst) {
+  const rgpot::fortranpots::EAMAlPot pot;
+  const EamStress bare = eamStress(pot, R, box, false);
+  REQUIRE(bare.has_stress == 0);
+  for (const double v : bare.stress) {
+    REQUIRE(v == 0.0);
+  }
+  REQUIRE(std::isfinite(bare.energy));
+
+  const EamStress got = eamStress(pot, R, box, true);
+  REQUIRE(got.has_stress == 1);
+  REQUIRE(std::memcmp(&got.energy, &bare.energy, sizeof(double)) == 0);
+  REQUIRE(got.force.size() == bare.force.size());
+  REQUIRE(std::memcmp(got.force.data(), bare.force.data(),
+                      got.force.size() * sizeof(double)) == 0);
+  REQUIRE(got.stress[1] == got.stress[3]);
+  REQUIRE(got.stress[2] == got.stress[6]);
+  REQUIRE(got.stress[5] == got.stress[7]);
+  for (int k = 0; k < 9; ++k) {
+    const double fd = eamStrainDifference(pot, R, box, k / 3, k % 3);
+    const double err = std::abs(got.stress[k] - fd);
+    INFO("row " << (k / 3) << " col " << (k % 3) << " analytic " << got.stress[k]
+                << " fd " << fd << " abs " << err);
+    if (err > worst) {
+      worst = err;
+    }
+    REQUIRE(err <= 5e-9);
+  }
+  return got;
+}
+
+} // namespace
+
+TEST_CASE("EAM aluminium stress matches a strain difference",
+          "[fortran][eamal][stress]") {
+  rgpot::fortranpots::EAMAlPot pot;
+  REQUIRE(pot.caps().stress);
+  double worst = 0.0;
+
+  SECTION("compressed cell") {
+    const double a = 0.97 * 4.05;
+    const double side = 2.0 * a;
+    const std::array<double, 9> box{side, 0, 0, 0, side, 0, 0, 0, side};
+    const EamStress got = requireEamStress(alFccSites(box, 2, 0.0), box, worst);
+    REQUIRE(got.stress[0] < -1e-3);
+    REQUIRE(got.stress[4] < -1e-3);
+    REQUIRE(got.stress[8] < -1e-3);
+  }
+
+  SECTION("sheared cell") {
+    // Short of 4.05 Angstrom so the outer shell stays inside the
+    // truncation when the cell is sheared.
+    const double side = 2.0 * 3.70;
+    const std::array<double, 9> box{side, 0,           0,         0.06 * side,
+                                    side, 0,           0.03 * side, -0.04 * side,
+                                    side};
+    const EamStress got = requireEamStress(alFccSites(box, 2, 0.0), box, worst);
+    REQUIRE(std::abs(got.stress[1]) > 1e-4);
+  }
+
+  SECTION("rattled cell") {
+    const double side = 2.0 * 4.05;
+    const std::array<double, 9> box{side, 0, 0, 0, side, 0, 0, 0, side};
+    const EamStress got =
+        requireEamStress(alFccSites(box, 2, 0.012), box, worst);
+    REQUIRE(std::abs(got.stress[1]) + std::abs(got.stress[2]) +
+                std::abs(got.stress[5]) >
+            1e-5);
+  }
+
+  SECTION("bond across a periodic face") {
+    // The primary separation is far outside the cutoff. The minimum image
+    // crosses the a face and sits inside it.
+    const std::array<double, 9> box{30.0, 0.0, 0.0, 1.2, 30.0, 0.0, 0.4, -0.7,
+                                    30.0};
+    const std::vector<double> R{0.4, 10.0, 12.0, 28.0, 10.2, 12.1};
+    const double dx = R[3] - R[0];
+    const double dy = R[4] - R[1];
+    const double dz = R[5] - R[2];
+    const double primary = std::sqrt(dx * dx + dy * dy + dz * dz);
+    REQUIRE(primary > 7.1);
+    const EamStress got = requireEamStress(R, box, worst);
+    REQUIRE(std::abs(got.energy) > 1.0);
+  }
+
+  INFO("max abs fd error " << worst);
 }
