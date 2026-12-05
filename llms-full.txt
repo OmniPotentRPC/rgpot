@@ -41770,6 +41770,8 @@ towncrier marker.
 
 ## Unreleased
 
+The cell-list EAM exponential table is no longer a dynamic symbol of the shared library. GCC emitted the inline array as a GNU unique symbol, and the ABI check treated that detail name as a new export.
+
 The EMT allocation tracker test locks an atomic flag instead of a
 mutex. operator delete is noexcept, and locking a destroyed mutex
 throws system_error on MSYS2 winpthreads after the test has passed.
