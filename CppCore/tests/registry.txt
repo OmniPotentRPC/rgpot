@@ -185,6 +185,10 @@ StressOnRequestLongRangeTest | tests core long_range | unit stress_on_request_lr
 StressOnRequestEamTableTest | tests core eam_table | unit stress_on_request_eam_table_test StressOnRequestEamTableTest.cc |
 StressOnRequestFortranTest | tests core fortran | unit stress_on_request_fortran_test StressOnRequestFortranTest.cc |
 EAMCellPotTest | tests core | unit eam_cell_pot_test EAMCellPotTest.cc |
+# The 8192 atom oracle folds every pair. An unoptimized build sets
+# RGPOT_NLIST_UNOPT_STRIDE to 16 and folds every 16th row, because
+# that fold is fma_soft on MinGW at -O0 and otherwise exceeds 360s.
+# The stored list and its OpenMP walks still use every atom.
 NeighbourLayerTest | tests core | unit neighbour_layer_test NeighbourLayerTest.cc fp_contract=off timeout=360 |
 # Eight potentials on 1, 2, 3 and 8 threads, on up to 10648 atoms. Meson
 # scales explicit timeouts by 3 under ASan/UBSan and 8 under TSan. Each

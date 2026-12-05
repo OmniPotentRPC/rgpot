@@ -310,6 +310,13 @@ foreach(test IN LISTS _rgpot_units)
   if(_unfused)
     target_compile_options(${_exe} PRIVATE ${_rgpot_fp_contract_off})
   endif()
+  if(test STREQUAL "NeighbourLayerTest")
+    # Debug is -O0. The large-cell oracle then folds through fma_soft
+    # on MinGW and exceeds 360s under wine. The stride folds every
+    # 16th row. Release and the other configs do not define it.
+    target_compile_definitions(
+      ${_exe} PRIVATE $<$<CONFIG:Debug>:RGPOT_NLIST_UNOPT_STRIDE=16>)
+  endif()
   if(test STREQUAL "CalculatorGroupTest" AND TARGET rgpot)
     get_target_property(_rgpot_lib_type rgpot TYPE)
     if(_rgpot_lib_type STREQUAL "SHARED_LIBRARY")

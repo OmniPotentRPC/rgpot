@@ -2445,11 +2445,39 @@ TEST_CASE("skewed-cell large translations match brute force on serial and "
         {1.0e9, 1.2e9, -0.8e9},
         latticePlusDelta(cell, 2.0e7, -1.5e7, 1.0e7, {0.15, -0.22, 0.31}),
     };
+    // The oracle folds every pair. On MinGW at -O0 that fold is
+    // fma_soft: the hardware body is not inlined, and mingw-w64's
+    // fma is not fused, so the instruction is not used. Four
+    // translations of 8192 atoms take about 800s and the debug wine
+    // job kills the test at 360s. RGPOT_NLIST_UNOPT_STRIDE, set for
+    // an unoptimized build, folds every stride-th row. The stored
+    // list is still built at kTeamMinAtoms, and the OpenMP gather,
+    // forCellTeam and the half walk still run on every atom. An
+    // optimized build leaves the stride at 1.
+#if defined(RGPOT_NLIST_UNOPT_STRIDE)
+    constexpr std::size_t row_stride = RGPOT_NLIST_UNOPT_STRIDE;
+#else
+    constexpr std::size_t row_stride = 1;
+#endif
+    static_assert(row_stride >= 1, "oracle row stride");
+    auto sampled = [&](const PairVec &pairs) {
+      if (row_stride == 1) {
+        return pairs;
+      }
+      PairVec kept;
+      kept.reserve(pairs.size() / row_stride + 1);
+      for (const auto &pair : pairs) {
+        if (static_cast<std::size_t>(pair.first) % row_stride == 0) {
+          kept.push_back(pair);
+        }
+      }
+      return kept;
+    };
     for (const auto &off : big_offsets) {
       const auto pos = translateCoords(base, off);
       const rgpot::nlist::MinimumImage mi(cell, {true, true, true});
       PairVec brute;
-      for (std::size_t i = 0; i < n; ++i) {
+      for (std::size_t i = 0; i < n; i += row_stride) {
         for (std::size_t j = i + 1; j < n; ++j) {
           double dx = pos[3 * i] - pos[3 * j];
           double dy = pos[3 * i + 1] - pos[3 * j + 1];
@@ -2474,15 +2502,16 @@ TEST_CASE("skewed-cell large translations match brute force on serial and "
       rgpot::nlist::Neighbours serial_nb;
       serial_nb.update(pos.data(), n, cell, spec);
       REQUIRE_FALSE(serial_nb.streaming());
-      REQUIRE(collect_sorted(serial_nb, false) == brute);
+      const auto serial_pairs = collect_sorted(serial_nb, false);
+      REQUIRE(sampled(serial_pairs) == brute);
 
       setThreads("4");
       rgpot::nlist::Neighbours omp_nb;
       omp_nb.update(pos.data(), n, cell, spec);
       REQUIRE_FALSE(omp_nb.streaming());
       REQUIRE(omp_nb.slots() == serial_nb.slots());
-      REQUIRE(collect_sorted(omp_nb, false) == brute);
-      REQUIRE(collect_sorted(omp_nb, true) == brute);
+      REQUIRE(collect_sorted(omp_nb, false) == serial_pairs);
+      REQUIRE(collect_sorted(omp_nb, true) == serial_pairs);
     }
   }
   setThreads("");

@@ -2779,6 +2779,18 @@ if get_option('with_tests')
             # test states its timeout and how that timeout is scaled.
             case_args += ['-DRGPOT_COVERAGE']
         endif
+        if (
+            _rt[0] == 'NeighbourLayerTest'
+            and get_option('optimization') == '0'
+        )
+            # -O0 leaves the minimum-image hardware body out of line.
+            # On MinGW that body then uses fma_soft. The 8192 atom
+            # oracle folds every pair and exceeds 360s under wine.
+            # The stride folds every 16th row. The stored list and
+            # its OpenMP walks still use every atom. Optimized builds
+            # do not set this, so they still fold every pair.
+            case_args += ['-DRGPOT_NLIST_UNOPT_STRIDE=16']
+        endif
         _test_exe = executable(
             _rt[2][0],
             sources: ['tests/' + _rt[2][1]],
