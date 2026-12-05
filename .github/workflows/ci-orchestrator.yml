@@ -454,6 +454,9 @@ jobs:
             -Dwith_fortran_pots=enabled \
             -Dwith_cache=false \
             -Dpure_lib=false
+      - name: Thread team cases repeated under wine
+        if: always()
+        run: ci/gha/wine_threadteam_probe.sh
 
   # Not in the CI gate until it has passed on a hosted runner.
   build_msys2_mingw64:
