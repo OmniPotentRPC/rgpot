@@ -52,7 +52,8 @@ and the handle-free ~rgpot_<pot>_force(natoms, positions, cell, forces, energy)~
 on the module's legacy workspace.
 Potentials that take species (FeHe, CuH2, water-H) add ~atomic_numbers~ after
 ~positions~ in both.
-~rgpot_sw_force_ws~ and ~rgpot_cuh2_force_strain_ws~ add a ~strain~ output.
+~rgpot_sw_force_ws~, ~rgpot_cuh2_force_strain_ws~ and ~rgpot_eam_al_force_strain_ws~
+add a ~strain~ output.
 ~rgpot_cuh2_force_ws~ keeps seven arguments.
 ~rgpot_<pot>_ensure_params~ sets the saved parameter set once.
 The C++ classes call the ~_ws~ entries.

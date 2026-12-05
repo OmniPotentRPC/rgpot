@@ -147,7 +147,12 @@ def test_properties_follow_the_kernel() -> None:
         "stress",
     ]
     eam = RgpotCalculator("eam_al")
-    assert eam.implemented_properties == ["energy", "free_energy", "forces"]
+    assert eam.implemented_properties == [
+        "energy",
+        "free_energy",
+        "forces",
+        "stress",
+    ]
     assert "stress" in RgpotCalculator("eam_al", numerical_stress=True).implemented_properties
 
 
