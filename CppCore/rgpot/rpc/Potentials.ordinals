@@ -2166,3 +2166,7 @@ PotentialConfig @32 arm qmcpack :QmcpackParams upstream
 QmcpackParams @11 field sectionTemplatePath :Text upstream
 QmcpackParams @12 field blocksPerSection :UInt32 upstream
 QmcpackParams @13 field stepsPerBlock :UInt32 upstream
+Capabilities @21 field periodic :PeriodicSupport upstream
+Capabilities.PeriodicSupport @0 enumerant unknown - upstream
+Capabilities.PeriodicSupport @1 enumerant unsupported - upstream
+Capabilities.PeriodicSupport @2 enumerant supported - upstream

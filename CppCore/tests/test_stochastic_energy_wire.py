@@ -3,12 +3,14 @@
 """Cross-version wire check for the stochastic energy members.
 
 PotentialResult gained energyUncertainty (@33), energySamples (@34) and
-forcesValid (@35), and Capabilities gained energyStochastic (@20). A message
-written by a peer that predates them must decode under the current schema
-with the defaults (no uncertainty, no samples, forces present, a
-deterministic backend), and a message that carries them must decode under
-the older definition with every earlier field intact. The older definition
-is the whole pre-build-identity Potentials.capnp (CppCore/tests/fixtures).
+forcesValid (@35), and Capabilities gained energyStochastic (@20).
+Capabilities later gained periodic (@21), a PeriodicSupport whose default
+is unknown. A message written by a peer that predates these members must
+decode under the current schema with the defaults (no uncertainty, no
+samples, forces present, a deterministic backend, periodic support
+unclassified), and a message that carries them must decode under the older
+definition with every earlier field intact. The older definition is the
+whole pre-build-identity Potentials.capnp (CppCore/tests/fixtures).
 Usage: test_stochastic_energy_wire.py <root> [<capnp>]
 """
 
@@ -27,6 +29,10 @@ NEW_RESULT = (
 )
 OLD_CAPS = '(backendName = "rgpot", available = true, operations = [energy, forces])'
 NEW_CAPS = '(backendName = "rgpot", available = true, operations = [energy], energyStochastic = true)'
+PERIODIC_CAPS = (
+    '(backendName = "rgpot", available = true, '
+    "operations = [energy, forces, stress], periodic = unsupported)"
+)
 
 
 def run(capnp: str, mode: str, schema: Path, struct: str, payload: bytes) -> bytes:
@@ -56,14 +62,17 @@ def main() -> int:
         r"energySamples\s+@34\s*:\s*UInt64\s*=\s*0;",
         r"forcesValid\s+@35\s*:\s*Bool\s*=\s*true;",
         r"energyStochastic\s+@20\s*:\s*Bool\s*=\s*false;",
+        r"periodic\s+@21\s*:\s*PeriodicSupport\s*=\s*unknown;",
         r"qmcpack\s+@32\s*:\s*QmcpackParams;",
-        r"const protocolMinor :UInt16 = 5;",
+        r"const protocolMinor :UInt16 = 6;",
     ):
         if not re.search(pattern, text):
             raise AssertionError(f"the schema lacks {pattern!r} (append only)")
     old_text = old.read_text(encoding="utf-8")
     for name in ("energyUncertainty", "energySamples", "forcesValid", "energyStochastic"):
         assert name not in old_text, f"the older schema already declares {name}"
+    assert "enum PeriodicSupport" not in old_text
+    assert re.search(r"periodic\s+@21", old_text) is None
 
     def encode(schema: Path, struct: str, value: str) -> bytes:
         return run(capnp, "encode", schema, struct, value.encode())
@@ -93,15 +102,32 @@ def main() -> int:
     assert int(seen["energySamples"]) == 31, seen
     assert seen["forcesValid"] == "false", seen
 
-    # Capabilities: an older message is a deterministic backend.
+    # Capabilities: an older message is a deterministic backend, and its
+    # periodic support stays unclassified (the field decodes as unknown).
     seen = decode(new, "Capabilities", encode(old, "Capabilities", OLD_CAPS))
     assert seen["backendName"] == '"rgpot"', seen
     assert seen.get("energyStochastic", "false") == "false", seen
+    assert seen.get("periodic", "unknown") == "unknown", seen
     written = encode(new, "Capabilities", NEW_CAPS)
     seen = decode(old, "Capabilities", written)
     assert seen["operations"] == "[energy]", seen
     assert "energyStochastic" not in seen, seen
     assert decode(new, "Capabilities", written)["energyStochastic"] == "true"
+
+    # periodic is additive: an older reader keeps the fields it knows, and
+    # the current reader round-trips unsupported and supported.
+    written = encode(new, "Capabilities", PERIODIC_CAPS)
+    seen = decode(old, "Capabilities", written)
+    assert seen["backendName"] == '"rgpot"', seen
+    assert seen["operations"] == "[energy, forces, stress]", seen
+    assert "periodic" not in seen, seen
+    assert decode(new, "Capabilities", written)["periodic"] == "unsupported"
+    supported = encode(
+        new,
+        "Capabilities",
+        '(backendName = "rgpot", periodic = supported)',
+    )
+    assert decode(new, "Capabilities", supported)["periodic"] == "supported"
     return 0
 
 
