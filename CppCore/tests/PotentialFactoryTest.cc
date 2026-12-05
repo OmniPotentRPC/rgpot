@@ -225,45 +225,118 @@ TEST_CASE("the plugin arm loads an engine library with the opaque payload",
 }
 
 TEST_CASE("versioned_library_name follows the host soname", "[factory][orca]") {
+  using rgpot::abi::CandidateOptions;
+  using rgpot::abi::SonameFormat;
+
+  REQUIRE(ORCAC_ABI_VERSION == 1);
+
+  // Exercise all three platform formats on every host so the Darwin and
+  // Windows branches are compiled and verified on Linux as well.
+  REQUIRE(rgpot::abi::versioned_library_name("orcac", ORCAC_ABI_VERSION,
+                                             SonameFormat::Darwin) ==
+          "liborcac.1.dylib");
+  REQUIRE(rgpot::abi::versioned_library_name("orcac", 2,
+                                             SonameFormat::Darwin) ==
+          "liborcac.2.dylib");
+  REQUIRE(rgpot::abi::versioned_library_name("cpmdc", 1,
+                                             SonameFormat::Darwin) ==
+          "libcpmdc.1.dylib");
+  REQUIRE(rgpot::abi::versioned_library_name("qe", 1, SonameFormat::Darwin) ==
+          "libqe.1.dylib");
+  REQUIRE(rgpot::abi::versioned_library_name("lammpc", 1,
+                                             SonameFormat::Darwin) ==
+          "liblammpc.1.dylib");
+
+  REQUIRE(rgpot::abi::versioned_library_name("orcac", ORCAC_ABI_VERSION,
+                                             SonameFormat::Elf) ==
+          "liborcac.so.1");
+  REQUIRE(rgpot::abi::versioned_library_name("orcac", 2, SonameFormat::Elf) ==
+          "liborcac.so.2");
+  REQUIRE(rgpot::abi::versioned_library_name("cpmdc", 1, SonameFormat::Elf) ==
+          "libcpmdc.so.1");
+  REQUIRE(rgpot::abi::versioned_library_name("qe", 1, SonameFormat::Elf) ==
+          "libqe.so.1");
+  REQUIRE(rgpot::abi::versioned_library_name("lammpc", 1, SonameFormat::Elf) ==
+          "liblammpc.so.1");
+
+  REQUIRE(rgpot::abi::versioned_library_name("orcac", ORCAC_ABI_VERSION,
+                                             SonameFormat::Windows)
+              .empty());
+  REQUIRE(
+      rgpot::abi::versioned_library_name("cpmdc", 1, SonameFormat::Windows)
+          .empty());
+  REQUIRE(
+      rgpot::abi::versioned_library_name("qe", 1, SonameFormat::Windows)
+          .empty());
+  REQUIRE(
+      rgpot::abi::versioned_library_name("lammpc", 1, SonameFormat::Windows)
+          .empty());
+
+  for (const auto fmt :
+       {SonameFormat::Elf, SonameFormat::Darwin, SonameFormat::Windows}) {
+    REQUIRE(rgpot::abi::versioned_library_name("orcac", 0, fmt).empty());
+    REQUIRE(rgpot::abi::versioned_library_name("orcac", -1, fmt).empty());
+    REQUIRE(rgpot::abi::versioned_library_name("", 1, fmt).empty());
+  }
+
   const std::string soname =
       rgpot::abi::versioned_library_name("orcac", ORCAC_ABI_VERSION);
 #if defined(__APPLE__)
+  REQUIRE(rgpot::abi::host_soname_format() == SonameFormat::Darwin);
   REQUIRE(soname == "liborcac.1.dylib");
-  REQUIRE(rgpot::abi::versioned_library_name("cpmdc", 1) == "libcpmdc.1.dylib");
-  REQUIRE(rgpot::abi::versioned_library_name("qe", 1) == "libqe.1.dylib");
-  REQUIRE(rgpot::abi::versioned_library_name("lammpc", 1) ==
-          "liblammpc.1.dylib");
 #elif defined(_WIN32)
+  REQUIRE(rgpot::abi::host_soname_format() == SonameFormat::Windows);
   REQUIRE(soname.empty());
-  REQUIRE(rgpot::abi::versioned_library_name("cpmdc", 1).empty());
-  REQUIRE(rgpot::abi::versioned_library_name("qe", 1).empty());
-  REQUIRE(rgpot::abi::versioned_library_name("lammpc", 1).empty());
 #else
-  REQUIRE(ORCAC_ABI_VERSION == 1);
+  REQUIRE(rgpot::abi::host_soname_format() == SonameFormat::Elf);
   REQUIRE(soname == "liborcac.so.1");
-  REQUIRE(rgpot::abi::versioned_library_name("cpmdc", 1) == "libcpmdc.so.1");
-  REQUIRE(rgpot::abi::versioned_library_name("qe", 1) == "libqe.so.1");
-  REQUIRE(rgpot::abi::versioned_library_name("lammpc", 1) == "liblammpc.so.1");
 #endif
-  const auto named = rgpot::abi::engine_candidates(
-      "orcac", "", {},
-      rgpot::abi::CandidateOptions{.soversion = ORCAC_ABI_VERSION});
+
+  const CandidateOptions orcac_opts{.soversion = ORCAC_ABI_VERSION};
+  REQUIRE(rgpot::abi::engine_candidates("orcac", "", {}, orcac_opts,
+                                        SonameFormat::Darwin) ==
+          std::vector<std::string>{"liborcac.1.dylib", "liborcac.so",
+                                   "./liborcac.so", "liborcac.dylib",
+                                   "./liborcac.dylib", "orcac.dll"});
+  REQUIRE(rgpot::abi::engine_candidates("orcac", "", {}, orcac_opts,
+                                        SonameFormat::Elf) ==
+          std::vector<std::string>{"liborcac.so.1", "liborcac.so",
+                                   "./liborcac.so", "liborcac.dylib",
+                                   "./liborcac.dylib", "orcac.dll"});
+  REQUIRE(rgpot::abi::engine_candidates("orcac", "", {}, orcac_opts,
+                                        SonameFormat::Windows) ==
+          std::vector<std::string>{"liborcac.so", "./liborcac.so",
+                                   "liborcac.dylib", "./liborcac.dylib",
+                                   "orcac.dll"});
+  {
+    ScopedEnv env("ORCAC_LIBRARY", "/custom/liborcac.dylib");
+    ScopedEnv other("RGPOT_ORCAC_ENGINE", nullptr);
+    REQUIRE(rgpot::abi::engine_candidates(
+                "orcac", "", {"ORCAC_LIBRARY", "RGPOT_ORCAC_ENGINE"},
+                orcac_opts, SonameFormat::Darwin) ==
+            std::vector<std::string>{"/custom/liborcac.dylib",
+                                     "liborcac.1.dylib", "liborcac.so",
+                                     "./liborcac.so", "liborcac.dylib",
+                                     "./liborcac.dylib", "orcac.dll"});
+  }
+
+  const auto named =
+      rgpot::abi::engine_candidates("orcac", "", {}, orcac_opts);
   REQUIRE_FALSE(named.empty());
   if (soname.empty()) {
     REQUIRE(named.front() == "liborcac.so");
   } else {
     REQUIRE(named.front() == soname);
   }
-  bool saw_dylib = false;
-  for (const auto &name : named) {
-    if (name == "liborcac.dylib") {
-      saw_dylib = true;
-    }
+  const std::vector<std::string> unversioned{"liblammpc.so", "./liblammpc.so",
+                                             "liblammpc.dylib",
+                                             "./liblammpc.dylib", "lammpc.dll"};
+  for (const auto fmt :
+       {SonameFormat::Elf, SonameFormat::Darwin, SonameFormat::Windows}) {
+    REQUIRE(rgpot::abi::engine_candidates("lammpc", "", {}, CandidateOptions{},
+                                          fmt) == unversioned);
   }
-  REQUIRE(saw_dylib);
-  const auto plain = rgpot::abi::engine_candidates("lammpc", "", {});
-  REQUIRE(plain.front() == "liblammpc.so");
-  REQUIRE(plain.size() == 5);
+  REQUIRE(rgpot::abi::engine_candidates("lammpc", "", {}) == unversioned);
 }
 
 TEST_CASE("the orca arm builds an ORCACPot over liborcac ABI 1", "[factory][orca]") {
