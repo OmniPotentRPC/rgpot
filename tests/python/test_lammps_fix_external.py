@@ -751,7 +751,9 @@ def test_real_lammps_smoke():
     positions = np.array([[1.0, 1.0, 1.0], [2.2, 1.0, 1.0]])
     cell = np.diag([20.0, 20.0, 20.0])
     pot = rgpot.LJPot(cutoff=8.0)
-    direct = pot.evaluate(positions, np.array([1, 1], dtype=np.int32), cell)
+    direct = pot.evaluate(
+        positions, np.array([1, 1], dtype=np.int32), cell, compute_stress=True
+    )
     stress = np.asarray(direct["stress"], dtype=float).reshape(3, 3)
     virial = -abs(float(np.linalg.det(cell))) * stress
     expected = np.array(
