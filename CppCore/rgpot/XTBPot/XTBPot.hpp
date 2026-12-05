@@ -97,9 +97,9 @@ public:
   void forceImpl(const ForceInput &in, ForceOut *out) const override;
 
   /// Native handles are per-instance; concurrent use needs one instance
-  /// per thread.
+  /// per thread. The molecule is always built non-periodic.
   [[nodiscard]] PotCaps caps() const noexcept override {
-    return {.reentrancy = Reentrancy::PerInstance};
+    return {.reentrancy = Reentrancy::PerInstance, .periodic = false};
   }
 
 private:

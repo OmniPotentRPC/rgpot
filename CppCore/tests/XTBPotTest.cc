@@ -114,6 +114,7 @@ TEST_CASE("XTBPot GFN2 water energy and force conservation", "[xtb][linked]") {
 TEST_CASE("XTBPot does not advertise stress and refuses a request for it",
           "[xtb][linked][stress]") {
   rgpot::XTBPot pot;
+  CHECK_FALSE(pot.caps().periodic);
   CHECK_FALSE(pot.caps().stress);
 
   std::array<double, 9> cell = {100.0, 0.0, 0.0, 0.0, 100.0, 0.0, 0.0, 0.0, 100.0};
