@@ -119,6 +119,18 @@ Backends fill it from their compiled feature inventory, so a stub build reports 
 | =Capabilities.buildVersion= | 18 | =Text= |  | Version of the build that produced this message; empty when unknown. |
 | =Capabilities.buildRevision= | 19 | =Text= |  | Source revision of that build (e.g. a git commit); empty when unknown. |
 | =Capabilities.energyStochastic= | 20 | =Bool= | =false= | Protocol minor 5: energy is a statistical estimate and every result carries energyUncertainty. |
+| =Capabilities.periodic= | 21 | =PeriodicSupport= | =unknown= | Protocol minor 6: whether the potential applies periodic boundaries. unknown is the default, so a server that predates the field stays unclassified. |
+
+*** enum Capabilities.PeriodicSupport
+
+Whether the potential applies periodic boundaries.
+A server that predates the field decodes as unknown.
+
+| Enumerant | Ordinal | Description |
+|-
+| =Capabilities.PeriodicSupport.unknown= | 0 | The server did not say whether the potential applies periodic boundaries. |
+| =Capabilities.PeriodicSupport.unsupported= | 1 | The potential does not apply periodic boundaries. |
+| =Capabilities.PeriodicSupport.supported= | 2 | The potential applies periodic boundaries. |
 
 *** enum Capabilities.Operation
 

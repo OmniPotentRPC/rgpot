@@ -1376,6 +1376,15 @@ Stress uses ASE Voigt order, units and sign.
 It is available only for a fully periodic three-dimensional cell.
 A non-periodic cell raises `PropertyNotImplementedError`.
 A server potential without stress raises the same error.
+`Capabilities.periodic` records whether the potential applies periodic
+boundaries.
+`unsupported` means a published stress is the stress of the geometry the
+potential was given, and a request for stress on a fully periodic cell raises
+`PropertyNotImplementedError`.
+`stress` stays in `implemented_properties` in that case.
+`unknown` is the default an older server decodes as.
+The calculator then requests stress on a fully periodic cell whenever the
+server reports the stress operation.
 Cell filters and barostats can use a stress-capable remote potential.
 
 A request that includes stress uses `calculateStress`.
@@ -15610,6 +15619,14 @@ one Cap'n Proto schema (`Potentials.capnp`).
   So does a request the backend accepts but answers without a stress, such as a
   singular cell or a cell the kernel cannot differentiate.
   The C++ and Rust servers fail it with the same message.
+  `Capabilities.periodic` says whether the potential applies periodic
+  boundaries.
+  `unsupported` means it does not, and the ASE calculator refuses stress on a
+  fully periodic cell before the request is sent.
+  `unknown` is the default an older server decodes as, and the calculator then
+  keeps its previous stress behaviour.
+  `potserv` writes `supported` or `unsupported` from the potential.
+  The Rust server leaves the field unset, which decodes as `unknown`.
 - `PotentialConfig` carries backend setup, and only setup.
   A client sends it once through `configure`, then sends a new `ForceInput` for
   every geometry.
@@ -19397,6 +19414,7 @@ rgpot.ase.RgpotRpcCalculator(host="localhost", port=12345, *, server_proc=None, 
   `implemented_properties` are `energy`, `free_energy` and `forces`, plus
   `stress` when the server potential reports that capability; `free_energy`
   equals `energy`.
+  `stress` stays listed when `Capabilities.periodic` is `unsupported`.
   The constructor reads the server capabilities once connected, and `calculate`
   reads them again.
   It retries the connection 120 times, 0.25 s apart.
@@ -19495,8 +19513,11 @@ calculate(atoms=None, properties=("energy",), system_changes=all_changes)
 - Errors :: `RuntimeError` when another thread is inside the calculator; an RPC
   failure propagates.
   A request for `stress` raises `PropertyNotImplementedError` when the cell is
-  not fully periodic and three-dimensional, or when the server potential does
-  not report stress.
+  not fully periodic and three-dimensional, when the server potential does
+  not report stress, or when `Capabilities.periodic` is `unsupported` on a
+  fully periodic cell.
+  `unknown`, including a server that predates the field, keeps the previous
+  stress behaviour.
 
 #### `rgpot.ase.RgpotRpcCalculator.get_property`
 
@@ -19513,7 +19534,12 @@ get_property(name, atoms=None, allow_calculation=True)
   potential that no longer reports stress is detected before ASE consults its
   cache.
 - Errors :: `PropertyNotImplementedError` for `stress` when the server potential
-  does not report it; the errors of `calculate` otherwise.
+  does not report it, and when `Capabilities.periodic` is `unsupported` on a
+  fully periodic cell.
+  The call reads capabilities before ASE consults its cache, so both
+  refusals happen before a cached stress is returned.
+  `unknown` keeps the previous behaviour.
+  Other errors are those of `calculate`.
 
 #### `rgpot.ase.RgpotRpcCalculator.close`
 
@@ -29180,6 +29206,23 @@ The handshake constants `kProtocolMinor`,
 `PROTOCOL_MINOR` (Rust) and `PROTOCOL_MINOR` (Python) stay at 2: no request
 field was added, so no request needs a newer server.
 
+### Periodic support (`Capabilities.periodic`)
+
+Schema protocol minor 6 adds `Capabilities.periodic`.
+The type is `PeriodicSupport` and the default is `unknown`.
+`unknown` is the value a server that predates the field decodes as, and the
+value a server leaves when it does not classify the potential.
+`supported` means the potential applies periodic boundaries.
+`unsupported` means it does not, so a stress it publishes is the stress of
+the geometry it was given.
+`potserv` writes `supported` or `unsupported` from the potential's
+`caps().periodic` and does not leave the field `unknown`.
+The handshake constants stay at 2, because no request field was added.
+The ASE calculator refuses stress on a fully periodic cell when the field is
+`unsupported`.
+When the field is `unknown`, a stress request on a fully periodic cell is
+still sent if the server reports the stress operation.
+
 ### NWChem arm (`PotentialConfig.nwchem` / `NWChemParams`)
 
 With `potserv <port> NWChem`, pass `configure` with the `nwchem` arm set.
@@ -35379,6 +35422,18 @@ Backends fill it from their compiled feature inventory, so a stub build reports 
 | `Capabilities.buildVersion` | 18 | `Text` |  | Version of the build that produced this message; empty when unknown. |
 | `Capabilities.buildRevision` | 19 | `Text` |  | Source revision of that build (e.g. a git commit); empty when unknown. |
 | `Capabilities.energyStochastic` | 20 | `Bool` | `false` | Protocol minor 5: energy is a statistical estimate and every result carries energyUncertainty. |
+| `Capabilities.periodic` | 21 | `PeriodicSupport` | `unknown` | Protocol minor 6: whether the potential applies periodic boundaries. unknown is the default, so a server that predates the field stays unclassified. |
+
+#### enum Capabilities.PeriodicSupport
+
+Whether the potential applies periodic boundaries.
+A server that predates the field decodes as unknown.
+
+| Enumerant | Ordinal | Description |
+|-
+| `Capabilities.PeriodicSupport.unknown` | 0 | The server did not say whether the potential applies periodic boundaries. |
+| `Capabilities.PeriodicSupport.unsupported` | 1 | The potential does not apply periodic boundaries. |
+| `Capabilities.PeriodicSupport.supported` | 2 | The potential applies periodic boundaries. |
 
 #### enum Capabilities.Operation
 
@@ -41854,6 +41909,13 @@ calling git. The MSYS runtime otherwise turns HEAD^{tree} into
 HEAD^tree, and rev-parse exits 128.
 
 rgpot-pair turns floating-point contraction off for the Morse and Gupta C kernels under clang-cl, and passes /fp:precise to MSVC in place of a GCC option it ignored. GCC and Clang builds keep -ffp-contract=off.
+
+The potserv capabilities message now says whether a potential applies
+periodic boundaries.
+The ASE RPC calculator refuses stress on a fully periodic cell when that
+value is unsupported.
+An older server decodes as unknown, and a stress request on a fully
+periodic cell is still sent when the server reports the stress operation.
 
 The OpenMP crossover provenance cases timeout is 120 seconds, up from
 the 30 second default. The projected Langevin sampling test timeout is
