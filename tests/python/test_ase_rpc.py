@@ -133,9 +133,11 @@ def test_rpc_stress_reflects_server_capability() -> None:
             "stress",
         ]
         atoms.calc = rpc
-        stress = atoms.get_stress()
-        assert stress.shape == (6,)
-        assert np.all(np.isfinite(stress))
+        with pytest.raises(
+            PropertyNotImplementedError,
+            match="does not apply periodic boundaries",
+        ):
+            atoms.get_stress()
 
 
 def test_rpc_stress_capability_follows_reconfigure() -> None:
