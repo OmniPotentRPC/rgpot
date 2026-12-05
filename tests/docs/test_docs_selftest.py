@@ -371,6 +371,16 @@ class PlantedBrokenExamples(unittest.TestCase):
         info = doccheck.BuildInfo(Path("/build"), [], [], [], False, {}, targets)
         self.assertEqual(doccheck._meson_link(info, ["rgpot"], "c"), (["c++"], ["CppCore/librgpot.a", "-ldl"]))
         self.assertEqual(doccheck._meson_link(info, ["rgpot"], "cpp"), (["c++"], ["CppCore/librgpot.a"]))
+        # pthread is not a built library. The recorded line stays, so a static
+        # librgpot keeps the dependencies meson put on it, and -lpthread is added.
+        self.assertEqual(
+            doccheck._meson_link(info, ["rgpot", "pthread"], "c"),
+            (["c++"], ["CppCore/librgpot.a", "-ldl", "-lpthread"]),
+        )
+        self.assertEqual(
+            doccheck._meson_link(info, ["rgpot", "pthread"], "cpp"),
+            (["c++"], ["CppCore/librgpot.a", "-lpthread"]),
+        )
         self.assertIsNone(doccheck._meson_link(info, ["m"], "c"))
         self.assertIsNone(doccheck._meson_link(info, [], "c"))
 
@@ -385,7 +395,12 @@ class PlantedBrokenExamples(unittest.TestCase):
             "#+attr_rgpot: run link=cxxlib\n#+begin_src c\nint cxxlib_answer(void);\n"
             "int main(void) { return cxxlib_answer() == 42 ? 0 : 1; }\n#+end_src\n"
         )
+        pthread = (
+            "#+attr_rgpot: run link=cxxlib,pthread\n#+begin_src c\nint cxxlib_answer(void);\n"
+            "int main(void) { return cxxlib_answer() == 42 ? 0 : 1; }\n#+end_src\n"
+        )
         [block] = self._blocks(text)
+        [extra] = self._blocks(pthread)
         with tempfile.TemporaryDirectory(prefix="doccheck-build-") as tmp:
             build = Path(tmp).resolve()
             # libdep.a stands in for rocksdb, and new and throw for the C++
@@ -417,6 +432,8 @@ class PlantedBrokenExamples(unittest.TestCase):
             (build / "meson-info" / "intro-targets.json").write_text(json.dumps(targets), encoding="utf-8")
             info = doccheck.build_info(build, ROOT)
             self.assertEqual(doccheck.run_block(block, info, ROOT), ("ok", ""))
+            # An extra system library must not drop libdep.a from meson's line.
+            self.assertEqual(doccheck.run_block(extra, info, ROOT), ("ok", ""))
 
     @unittest.skipUnless(shutil.which(os.environ.get("CXX", "c++")), "needs c++")
     def test_client_only_build_skips_blocks_that_link_librgpot(self):

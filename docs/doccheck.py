@@ -2446,10 +2446,28 @@ def _meson_link(info: BuildInfo, names: list[str], lang: str) -> tuple[list[str]
     librgpot.a names rocksdb, OpenMP and the Fortran runtime itself, and a C
     program links with the C++ driver, which is what brings in the C++
     runtime on Darwin.  Meson records that line for every executable it links.
+    A name that is not a built library, such as pthread, is appended as
+    ``-l`` on that same line. Replacing the line with ``-l`` for every name
+    would drop those dependencies, and a static librgpot then fails to
+    resolve rocksdb.
     """
     libs = [t for t in info.targets if t["type"].endswith("library")]
-    outputs = [{Path(f) for t in libs if t["name"] == name for f in t["filename"]} for name in names]
-    if not outputs or not all(outputs):
+    by_name: dict[str, set[Path]] = {}
+    for lib in libs:
+        files = by_name.setdefault(lib["name"], set())
+        files.update(Path(f) for f in lib["filename"])
+    outputs = []
+    external = []
+    for name in names:
+        files = by_name.get(name)
+        if files:
+            outputs.append(files)
+        elif files is not None:
+            # A built library with no output file cannot be matched.
+            return None
+        else:
+            external.append(name)
+    if not outputs:
         return None
     lines = []
     for target in info.targets:
@@ -2464,7 +2482,14 @@ def _meson_link(info: BuildInfo, names: list[str], lang: str) -> tuple[list[str]
         return None
     # The fewest arguments: capi_threads, not its -fsanitize=thread twin.
     best = min(lines, key=lambda link: len(link["parameters"]))
-    return best["linker"], best["parameters"]
+    if not external:
+        return best["linker"], best["parameters"]
+    args = list(best["parameters"])
+    for name in external:
+        flag = f"-l{name}"
+        if flag not in args:
+            args.append(flag)
+    return best["linker"], args
 
 
 def _run(cmd, stdin, env, cwd, timeout=300) -> tuple[str, str]:
