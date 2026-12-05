@@ -90,6 +90,10 @@ private:
 
 /// Copper-hydrogen EAM (PotType::CuH2), with the analytic Hessian-vector
 /// product of rgpot_cuh2.f90.
+/// When ForceInput::compute_stress is set, the call publishes the
+/// Cauchy stress sigma = (1/V) dE/dε in eV/Angstrom^3, the convention
+/// of stress.hpp. A force-only call skips the virial and leaves
+/// has_stress at 0.
 class CuH2Pot : public Potential<CuH2Pot> {
 public:
   CuH2Pot() : Potential(PotType::CuH2) {}
@@ -101,6 +105,7 @@ public:
   [[nodiscard]] PotCaps caps() const noexcept override {
     return {.reentrancy = Reentrancy::PerInstance,
             .perImageInstances = true,
+            .stress = true,
             .analyticHvp = true};
   }
 
