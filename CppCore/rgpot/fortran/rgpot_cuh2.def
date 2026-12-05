@@ -1,6 +1,7 @@
 EXPORTS
     rgpot_cuh2_force
     rgpot_cuh2_force_ws
+    rgpot_cuh2_force_strain_ws
     rgpot_cuh2_hvp_ws
     rgpot_cuh2_ensure_params
     rgpot_fortran_workspace_new
