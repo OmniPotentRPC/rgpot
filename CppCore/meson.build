@@ -1233,6 +1233,22 @@ if not get_option('with_rpc_client_only')
         compile_args: rgpot_consumer_args,
     )
 
+    # On Darwin the Fortran pots reach librgpot as the partial-linked
+    # private object and the extracted C++ faces, not through
+    # rgpotentials. Tests and examples link the potential archives
+    # directly, so give them the same objects as an archive of their own.
+    # Every link_whole of _linkto is above this point.
+    if _fortran_pot_objects.length() > 0
+        _linkto += [
+            static_library(
+                'rgpot_fortran_darwin',
+                _fortran_private,
+                objects: _fortran_pot_objects,
+                install: false,
+            ),
+        ]
+    endif
+
     # The Fortran kernels must stay invisible outside librgpot: an
     # exported legacy name is how two potentials used to bind to the same
     # symbol.
