@@ -872,8 +872,10 @@ def selftest() -> int:
                     0,
                     configured.stdout + configured.stderr,
                 )
+                # The default Windows generator has several configurations,
+                # and ctest lists no test there unless one is named.
                 shown = subprocess.run(
-                    [ctest, "--test-dir", str(build), "--show-only=json-v1"],
+                    [ctest, "--test-dir", str(build), "-C", "Debug", "--show-only=json-v1"],
                     check=False,
                     capture_output=True,
                     text=True,
