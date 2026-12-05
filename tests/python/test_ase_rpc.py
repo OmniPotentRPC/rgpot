@@ -126,13 +126,16 @@ def test_rpc_stress_rejects_nonperiodic_cell() -> None:
 def test_rpc_stress_reflects_server_capability() -> None:
     atoms = _triclinic_lj()
     with RgpotRpcCalculator.spawn(_server_binary(), potential="LJCluster") as rpc:
-        assert rpc.implemented_properties == ["energy", "free_energy", "forces"]
+        assert rpc.implemented_properties == [
+            "energy",
+            "free_energy",
+            "forces",
+            "stress",
+        ]
         atoms.calc = rpc
-        with pytest.raises(
-            PropertyNotImplementedError,
-            match="does not provide stress",
-        ):
-            atoms.get_stress()
+        stress = atoms.get_stress()
+        assert stress.shape == (6,)
+        assert np.all(np.isfinite(stress))
 
 
 def test_rpc_stress_capability_follows_reconfigure() -> None:

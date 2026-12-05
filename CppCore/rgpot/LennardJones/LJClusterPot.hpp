@@ -48,7 +48,9 @@ struct LJClusterConfig {
  * @brief Shifted 12-6 Lennard-Jones for isolated clusters.
  *
  * Same pair kernel as @c LJPot with the minimum image convention switched
- * off, so an input cell never folds pair vectors.
+ * off, so an input cell never folds pair vectors. A requested stress is
+ * the Cauchy stress of those unwrapped pairs, and only when the cell
+ * volume is positive.
  * @ingroup rgpot_potentials
  */
 class LJClusterPot : public Potential<LJClusterPot> {
@@ -56,10 +58,7 @@ public:
   LJClusterPot() : LJClusterPot(LJClusterConfig{}) {}
 
   explicit LJClusterPot(const LJClusterConfig &c)
-      : Potential(PotType::LJCluster),
-        u0{c.u0},
-        cuttOffR{c.cutoff},
-        psi{c.psi},
+      : Potential(PotType::LJCluster), u0{c.u0}, cuttOffR{c.cutoff}, psi{c.psi},
         m_config{c} {
     // Shift so U(cuttOffR) = 0 (standard shifted 12-6 LJ).
     const double a = std::pow(psi / cuttOffR, 6.0);
@@ -87,12 +86,12 @@ public:
     return m_paramsKey;
   }
 
-  /// Free boundaries: the kernel ignores the cell and never applies the
-  /// minimum image convention.
+  /// Free boundaries: pair vectors are never folded, so caps().periodic
+  /// stays false. Stress is opt-in and uses the cell only as a volume.
   [[nodiscard]] PotCaps caps() const noexcept override {
     return {.reentrancy = Reentrancy::PerInstance,
             .periodic = false,
-            .stress = false};
+            .stress = true};
   }
 
   /**
@@ -106,7 +105,8 @@ public:
   /// forceImpl plus each pair energy and virial split half to each atom.
   /// Always walks the cells, so the energy can differ from forceImpl's
   /// direct all-pairs sum in the last bits.
-  void forcePerAtom(const ForceInput &in, ForceOut *out, const PerAtomOut &atoms) const;
+  void forcePerAtom(const ForceInput &in, ForceOut *out,
+                    const PerAtomOut &atoms) const;
 
   void setNeighbourMode(nlist::Mode mode) noexcept { mode_ = mode; }
 
@@ -119,7 +119,9 @@ public:
   /// each pair twice, and no team of two did.
   static constexpr TeamFrom kTeamFrom{kNoTeam, 768, kTeamMinAtoms};
 
-  [[nodiscard]] bool listReused() const noexcept { return neighbours_.reused(); }
+  [[nodiscard]] bool listReused() const noexcept {
+    return neighbours_.reused();
+  }
 
   /// Zero when the call used the direct all-pairs kernel or a stream.
   [[nodiscard]] std::size_t retainedPairs() const noexcept { return retained_; }
@@ -128,7 +130,8 @@ private:
   /// Bump when the kernel numerics change, so stale cache entries die.
   static constexpr uint64_t kKernelVersion = 2;
 
-  void compute(const ForceInput &in, ForceOut *out, const PerAtomOut *atoms) const;
+  void compute(const ForceInput &in, ForceOut *out,
+               const PerAtomOut *atoms) const;
 
   double u0;       //!< Well depth parameter.
   double cuttOffR; //!< Distance beyond which potential is truncated.
