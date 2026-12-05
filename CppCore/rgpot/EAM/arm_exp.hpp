@@ -41,7 +41,14 @@ inline constexpr double kC5 = 0x1.1111167a4d017p-7;
 
 // 2^(k/N) ~= H[k]*(1 + T[k]); tab[2*k] = asuint64(T[k]),
 // tab[2*k+1] = asuint64(H[k]) - (k << 52)/N.
-alignas(16) inline constexpr std::uint64_t kExpTab[2 * kExpN] = {
+// Hidden so GCC does not export this inline table as a GNU unique symbol.
+#if (defined(__GNUC__) || defined(__clang__)) && !defined(_WIN32) && !defined(__CYGWIN__)
+#define RGPOT_EAM_EXP_HIDDEN __attribute__((visibility("hidden")))
+#else
+#define RGPOT_EAM_EXP_HIDDEN
+#endif
+alignas(16) inline constexpr std::uint64_t kExpTab[2 * kExpN]
+    RGPOT_EAM_EXP_HIDDEN = {
     0x0ull,
     0x3ff0000000000000ull,
     0x3c9b3b4f1a88bf6eull,
@@ -299,6 +306,7 @@ alignas(16) inline constexpr std::uint64_t kExpTab[2 * kExpN] = {
     0x3c5305c14160cc89ull,
     0x3feff3c22b8f71f1ull
 };
+#undef RGPOT_EAM_EXP_HIDDEN
 
 inline std::uint64_t as_u64(double x) {
   std::uint64_t u = 0;
