@@ -4,9 +4,9 @@
 
 A potential that publishes stress without applying periodic boundaries is
 refused when the client asks for stress on a fully periodic cell. A
-potential that does apply them still returns stress. A capabilities reply
-that leaves ``periodic`` unset, the wire default an older server decodes
-as, keeps the previous behaviour and returns stress.
+potential that does apply them still returns stress. When a server predates
+the field or leaves ``periodic`` unset, the client reads ``unknown`` and
+keeps the previous behaviour, returning stress.
 """
 
 from __future__ import annotations

@@ -16,8 +16,9 @@ effective independent samples behind it) in ``results``.
 ``Capabilities.periodic`` says whether the potential applies periodic
 boundaries. ``unsupported`` means a stress it publishes is not the stress of
 a periodic cell, and a request for stress on a fully periodic cell raises
-``PropertyNotImplementedError``. ``unknown``, the value an older server
-decodes as, keeps the previous stress behaviour.
+``PropertyNotImplementedError``. ``unknown`` (what the client reads when a
+server predates the field or leaves it unset) keeps the previous stress
+behaviour.
 """
 
 from __future__ import annotations
@@ -110,10 +111,10 @@ def _periodic_support(capabilities: Any) -> bool | None:
     """Whether the potential applies periodic boundaries.
 
     True means it does, False means it does not, and None means the server
-    did not say. A reply that predates ``Capabilities.periodic`` has no such
-    attribute. A reply that leaves the field at its default decodes as
-    ``unknown``. Both are None, so the client keeps the stress behaviour it
-    had before the field existed.
+    did not say. A reply object from before ``Capabilities.periodic`` has no
+    such attribute, and when a server predates the field or leaves it unset
+    the client reads ``unknown``. Both map to None, so the client keeps the
+    stress behaviour it had before the field existed.
     """
     value = getattr(capabilities, "periodic", None)
     if value is None:
