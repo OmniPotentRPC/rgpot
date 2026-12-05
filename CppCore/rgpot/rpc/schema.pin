@@ -4,6 +4,6 @@
 # common.capnp; schema_ledger.py check --fetch compares them with the pin.
 [rgconf]
 url = https://github.com/OmniPotentRPC/rgconf.git
-revision = 5c8618d8597a52028ca74ca3610b772455284111
+revision = 9ad6665676ad591106fe7896e25122f607e9280f
 schema = crates/rgconf-core/schema/potential.capnp
 common = crates/rgconf-core/schema/common.capnp
