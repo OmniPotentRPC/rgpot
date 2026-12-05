@@ -846,7 +846,8 @@ jobs:
   # Both are configured, not built, for the plain, RPC and cache, and
   # client-only bridge configurations. Each one's test_list_parity compares
   # its tests with the registry, and the two lists must match. mpibld adds
-  # the MPI tests. The pytest covers the contraction-flag spellings before
+  # the MPI tests. The parity self-check runs first and needs only
+  # Python. The pytest covers the contraction-flag spellings before
   # that configure.
   test_parity:
     name: meson / cmake [test registry parity]
@@ -856,6 +857,8 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Floating-point parity self-check
+        run: python3 tools/check_fp_parity.py --self-check
       - uses: prefix-dev/setup-pixi@ad1da6449d9e506fd127fd67ab2d054a769f6a94 # v0.11.2
         with:
           pixi-version: v0.70.2
