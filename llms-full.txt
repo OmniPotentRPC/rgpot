@@ -41782,6 +41782,8 @@ Library, CLI and crate behaviour are unchanged.
 The half-shell neighbour list compiles with floating-point contraction
 off, matching the other potential libraries.
 
+A C++ program on macOS that links an installed static rgpot finds the gfortran runtime, including the emulated TLS library, when Apple clang performs the link.
+
 The projected Langevin test comment names the timeout= atom in CppCore/tests/registry.txt, and meson scales that timeout when a sanitizer is on.
 
 The CppCore/tests/registry.txt comment for MdProjectedLangevinTest
