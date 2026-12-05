@@ -41770,6 +41770,10 @@ towncrier marker.
 
 ## Unreleased
 
+The cell-list EAM exponential table is one private copy in the
+library. GCC emitted the inline array as a unique global, which
+abi_symbols reported. The public C ABI is unchanged.
+
 The EMT allocation tracker test locks an atomic flag instead of a
 mutex. operator delete is noexcept, and locking a destroyed mutex
 throws system_error on MSYS2 winpthreads after the test has passed.
