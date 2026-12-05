@@ -326,6 +326,46 @@ std::array<std::uint64_t, 24> neighborRequest(double radius, const bool periodic
   return w;
 }
 
+/// A force that runs while this thread is exiting.
+///
+/// macOS destroys the Rust thread-locals inside linkcell before C++
+/// thread_local objects. The build then panics in LocalKey::with. The
+/// library catches that panic and returns LC_STATUS_INTERNAL, and
+/// lc_last_error returns null, so a throw from the caller would escape
+/// a destructor and abort the process. The bool has no destructor and
+/// stays readable through the rest of thread exit. The arm is
+/// registered on the first grid, after a kept potential created
+/// earlier, so the arm runs first and the potential's destructor sees
+/// the flag. MinGW can free its emulated TLS block before those
+/// destructors, which is the fault ThreadLocal.hpp avoids, so the arm
+/// stays off there.
+struct ThreadExit {
+  static bool &dying() noexcept {
+    thread_local bool dead = false;
+    return dead;
+  }
+
+  struct Arm {
+    ~Arm() { dying() = true; }
+  };
+
+  static void arm() noexcept {
+    (void)dying();
+    thread_local Arm armed;
+    (void)armed;
+  }
+};
+
+bool linkcellThreadExiting() noexcept {
+#if !defined(__MINGW32__)
+  if (ThreadExit::dying()) {
+    return true;
+  }
+  ThreadExit::arm();
+#endif
+  return false;
+}
+
 } // namespace
 
 BuiltGrid buildGrid(const double *xyz, std::size_t n, const double *box9, const bool periodic[3],
@@ -334,6 +374,10 @@ BuiltGrid buildGrid(const double *xyz, std::size_t n, const double *box9, const 
   built.ops = &linkcellOps();
   const lc_row_ops &ops = *built.ops;
   if (n > static_cast<std::size_t>(std::numeric_limits<std::int32_t>::max())) {
+    built.cannot_bin = true;
+    return built;
+  }
+  if (linkcellThreadExiting()) {
     built.cannot_bin = true;
     return built;
   }
@@ -397,7 +441,11 @@ BuiltGrid buildGrid(const double *xyz, std::size_t n, const double *box9, const 
     return built;
   }
   built.handle = nullptr;
-  if (status == LC_STATUS_TOO_MANY_CELLS || status == LC_STATUS_OVERFLOW) {
+  if (status == LC_STATUS_TOO_MANY_CELLS || status == LC_STATUS_OVERFLOW ||
+      (status == LC_STATUS_INTERNAL && ops.last_error() == nullptr)) {
+    // An internal failure with no message is the same exit: the
+    // thread-local slot was already gone, so the geometry was not
+    // refused. Walk every pair.
     built.cannot_bin = true;
     return built;
   }

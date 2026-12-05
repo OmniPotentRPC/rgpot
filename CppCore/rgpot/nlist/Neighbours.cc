@@ -398,9 +398,9 @@ void Neighbours::update(const double *xyz, std::size_t n, const double *box9,
       next_grid->ops = built.ops;
       next_grid->handle = built.handle;
       if (built.cannot_bin) {
-        // A cell too long for its bins, or atoms too far apart for a bin
-        // index, is walked as one bin: every pair is a candidate, as in a
-        // cell the radius covers.
+        // A cell too long for its bins, atoms too far apart for a bin
+        // index, or a thread that is already exiting, is walked as one
+        // bin: every pair is a candidate, as in a cell the radius covers.
         next_grid.reset();
         next_every = true;
         const auto pairs = static_cast<std::uint64_t>(n);

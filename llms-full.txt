@@ -41782,6 +41782,8 @@ Library, CLI and crate behaviour are unchanged.
 The half-shell neighbour list compiles with floating-point contraction
 off, matching the other potential libraries.
 
+A Lennard-Jones force evaluated while a worker thread is exiting no longer aborts on macOS. The neighbour walk takes every pair once linkcell's thread-local storage is gone.
+
 The projected Langevin test comment names the timeout= atom in CppCore/tests/registry.txt, and meson scales that timeout when a sanitizer is on.
 
 The CppCore/tests/registry.txt comment for MdProjectedLangevinTest
