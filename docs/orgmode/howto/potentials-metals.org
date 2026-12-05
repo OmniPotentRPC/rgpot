@@ -22,11 +22,11 @@ in [[file:../reference/python_api.org][Python API]].
 Lengths are Angstrom, energies are eV and forces are eV/Angstrom.
 All seven read the cell as periodic in every direction (by default for
 =EAMTable= and =MEAM=, which also support open boundaries).
-=EMT=, the cell-list =EAM= and =CuH2= publish the Cauchy stress when
+=EMT=, the cell-list =EAM=, =CuH2= and =EAMAl= publish the Cauchy stress when
 =ForceInput::compute_stress= is set.
 =EAMTable= and =MEAM= publish when that request is set, and also when their
 config stress flag is set.
-=EAMAl= and =FeHe= store =has_stress= 0 and a zero tensor.
+=FeHe= stores =has_stress= 0 and a zero tensor.
 
 | Name       | C++ class                      | Python           |
 |------------+--------------------------------+------------------|
@@ -328,6 +328,9 @@ With =s= for =density_scale=, =g= for =g_transform= and
   =pair_decay_b=.
 - Embedding: =F(rho) = g rho + sum_{k=1..8} c_k rho^k=, in eV.
 - Total: =E = sum_{i<j} phi(r_ij) + sum_i F(rho_i)=.
+- Stress: when =ForceInput::compute_stress= is set, the Cauchy stress is
+  =(1/V) dE/dε= in eV/Angstrom^3.
+  A force-only call leaves =has_stress= at 0.
 - Cutoff: a pair with =r^2 > 0.9999 rcut^2=, that is =r > 7.09964= Angstrom,
   contributes nothing.
   The shifts make =phi= and =rho= vanish at =rcut=; the slopes do not, which is

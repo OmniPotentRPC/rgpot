@@ -869,9 +869,14 @@ rgpot.EAMAlPot()
 
 - Inputs :: none.
   The kernel ignores =atom_types= and treats every atom as aluminium.
-- Units :: energy eV, lengths Angstrom, forces eV/Angstrom.
+- Units :: energy eV, lengths Angstrom, forces
+  eV/Angstrom, stress eV/Angstrom^3.
 - Outputs :: the Fortran double-exponential embedded-atom aluminium kernel.
-  No stress.
+  =caps()["stress"]= is true.
+  =evaluate= returns the stress only when =compute_stress= is true.
+  A force-only call returns =stress= =None=.
+  =evaluate_batch= has no =compute_stress= argument, so the request stays false
+  and that call returns no stress.
 - Errors :: =RuntimeError= =EAM-Al potential failed (status K): ...=, for
   example for a zero-volume box.
 
@@ -2179,7 +2184,7 @@ rgpot.ase.RgpotCalculator(potential, *, numerical_stress=False, stress_step=1e-6
   | =EMTPot= | yes | yes |
   | =EDIPPot= | no | no |
   | =LenoskyPot= | yes | no |
-  | =EAMAlPot= | no | no |
+  | =EAMAlPot= | yes | no |
   | =FeHePot= | no | no |
   | =CuH2Pot= | yes | no |
   | =WaterHPot= | no | no |

@@ -2703,11 +2703,12 @@ CuH2PotTest requires -2.7114096242662238 eV within 1e-6 for its four-atom cell.
 *** =rgpot::fortranpots::EAMAlPot=
 
 - Inputs :: none.
-- Units :: energy in eV, forces in eV/Angstrom.
+- Units :: energy in eV, forces in eV/Angstrom, stress in eV/Angstrom^3.
 - Outputs :: the double-exponential EAM for aluminium from eOn, with a cutoff of
   7.1 Angstrom stored as a single-precision literal.
   Atomic numbers are not read.
-  The force call stores =has_stress= 0 and a zero tensor.
+  =forceImpl= writes the Cauchy stress when =ForceInput::compute_stress= is set.
+  A force-only call leaves =has_stress= at 0.
 - Errors :: =std::runtime_error= when the kernel or the neighbour table reports
   a failure.
 

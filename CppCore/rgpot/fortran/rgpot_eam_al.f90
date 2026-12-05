@@ -25,6 +25,14 @@
 !! closes and a bond-order gather does not: the neighbour-dependent factor
 !! is one scalar per atom, not a sum that has to be rebuilt by walking
 !! atom `j`'s own neighbour list.
+!!
+!! An optional `strain` receives dE/dε for the right strain r -> r (I+ε),
+!! in the order xx, yy, zz, yz, xz, xy. Each end of a neighbour adds half
+!! of `weight * vec (outer) vec`, where `vec` is the image vector from `i`
+!! to `j` and
+!! `weight = phi'(r)/r + F'(rho_i)*rho'(r)/r + F'(rho_j)*rho'(r)/r`.
+!! Without `strain` that branch is not taken, and the force loop does no
+!! extra arithmetic.
 module rgpot_eam_al
    use iso_fortran_env, only: real32
    use rgpot_kinds, only: wp, ip
@@ -171,8 +179,11 @@ contains
    !! evaluated once per call. scripts/validation/eam_al.py checks these
    !! forms, the Horner embedding and the gather force against the closed
    !! form in the module header.
+   !!
+   !! `strain`, when present, receives dE/dε in eV. A missing `strain`
+   !! gives `w_atom` no rows, and the force loop skips the virial.
    subroutine eam_al_energy_forces(positions, cell, par, table, energy, &
-                                   forces, status, errmsg)
+                                   forces, status, errmsg, strain)
       real(wp), intent(in), contiguous :: positions(:, :)
       real(wp), intent(in) :: cell(3, 3)
       type(eam_al_params_t), intent(in) :: par
@@ -181,15 +192,19 @@ contains
       real(wp), intent(out), contiguous :: forces(:, :)
       integer, intent(out) :: status
       character(len=:), allocatable, intent(out) :: errmsg
+      real(wp), intent(out), optional :: strain(6)
 
       integer(ip) :: natoms, i, nent
+      integer :: nw
       real(wp), allocatable :: rho(:), dembed(:), e_pair(:), e_embed(:)
       real(wp), allocatable :: dens(:), ddens(:)
+      real(wp), allocatable :: w_atom(:, :)
       real(wp) :: rt, pair_shift, dens_shift
 
       natoms = int(size(positions, 2), ip)
       energy = 0.0_wp
       forces = 0.0_wp
+      if (present(strain)) strain = 0.0_wp
 
       call table%build(positions, cell, par%cutoff(), status, errmsg)
       if (status /= 0) return
@@ -215,15 +230,45 @@ contains
          call embed_horner(par, rho(i), e_embed(i), dembed(i))
       end do
 
+      ! Without `strain`, w_atom has no rows and atom_contribution skips
+      ! the virial. The pair statements stay in the same order.
+      nw = 0
+      if (present(strain)) nw = 6
+      allocate (w_atom(nw, natoms), source=0.0_wp)
+
       ! Pass three: each atom sums the whole force acting on it and writes
       ! only its own column.
       do concurrent(i=1:natoms)
          call atom_contribution(par, table, i, rt, pair_shift, dens, ddens, &
-                                dembed, e_pair(i), forces(:, i))
+                                dembed, e_pair(i), forces(:, i), w_atom(:, i))
       end do
+
+      if (present(strain)) strain = sum(w_atom, dim=2)
 
       energy = sum(e_pair) + sum(e_embed)
    end subroutine eam_al_energy_forces
+
+   !> Add half of `weight * v (outer) v` to the six Voigt entries of dE/dε.
+   !!
+   !! `v` is the neighbour-list image vector from this atom to the other.
+   !! Each end of the bond adds this half, so the two ends sum to the full
+   !! outer product. Off-diagonal slots are the upper triangle, as in
+   !! stress.hpp.
+   pure subroutine add_half_outer(w, v, weight)
+      real(wp), intent(inout) :: w(6)
+      real(wp), intent(in) :: v(3)
+      real(wp), intent(in) :: weight
+
+      real(wp) :: half
+
+      half = 0.5_wp*weight
+      w(1) = w(1) + half*v(1)*v(1)
+      w(2) = w(2) + half*v(2)*v(2)
+      w(3) = w(3) + half*v(3)*v(3)
+      w(4) = w(4) + half*v(2)*v(3)
+      w(5) = w(5) + half*v(1)*v(3)
+      w(6) = w(6) + half*v(1)*v(2)
+   end subroutine add_half_outer
 
    !> Total electron density at atom `i`; stores `rho(r)` and `rho'(r)` of
    !! each of its entries (zero past the truncation radius).
@@ -260,8 +305,11 @@ contains
    end subroutine atom_density
 
    !> Atom `i`'s half of the pair energy and the total force acting on it.
+   !!
+   !! A six-entry `w_i` also receives half of each neighbour's virial.
+   !! A zero-size `w_i` is the force-only call and skips that branch.
    pure subroutine atom_contribution(par, table, i, rt, pair_shift, dens, &
-                                     ddens, dembed, e_i, f_i)
+                                     ddens, dembed, e_i, f_i, w_i)
       type(eam_al_params_t), intent(in) :: par
       type(neighbor_table_t), intent(in) :: table
       integer(ip), intent(in) :: i
@@ -269,12 +317,17 @@ contains
       real(wp), intent(in) :: dens(:), ddens(:), dembed(:)
       real(wp), intent(out) :: e_i
       real(wp), intent(out) :: f_i(3)
+      real(wp), intent(out), contiguous :: w_i(:)
 
       integer(ip) :: s, j
       real(wp) :: r, rhat(3), dedr, pa, pb, phi, dphi
+      real(wp) :: weight, w(6)
+      logical :: with_strain
 
       e_i = 0.0_wp
       f_i = 0.0_wp
+      with_strain = size(w_i) > 0
+      if (with_strain) w = 0.0_wp
 
       do s = table%row(i), table%row(i + 1_ip) - 1_ip
          r = table%dist(s)
@@ -298,7 +351,19 @@ contains
          ! derivatives.
          dedr = dphi + (dembed(i) + dembed(j))*ddens(s)
          f_i = f_i + dedr*rhat
+         ! A zero-size w_i is a null strain pointer. The branch adds no
+         ! arithmetic to the force-only path.
+         if (with_strain) then
+            ! dphi and ddens are d/dr. Dividing by r makes weight the
+            ! factor of vec = r_j - r_i. Both embedding densities use the
+            ! same slope for this one species.
+            weight = dphi/r + dembed(i)*(ddens(s)/r) &
+                     + dembed(j)*(ddens(s)/r)
+            call add_half_outer(w, table%vec(:, s), weight)
+         end if
       end do
+
+      if (with_strain) w_i = w
    end subroutine atom_contribution
 
 end module rgpot_eam_al
