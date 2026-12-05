@@ -103,7 +103,8 @@ def main() -> int:
     assert seen["forcesValid"] == "false", seen
 
     # Capabilities: an older message is a deterministic backend, and its
-    # periodic support stays unclassified (the field decodes as unknown).
+    # periodic support stays unclassified (the client reads the missing field
+    # as unknown).
     seen = decode(new, "Capabilities", encode(old, "Capabilities", OLD_CAPS))
     assert seen["backendName"] == '"rgpot"', seen
     assert seen.get("energyStochastic", "false") == "false", seen

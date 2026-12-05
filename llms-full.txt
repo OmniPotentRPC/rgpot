@@ -1382,7 +1382,8 @@ boundaries.
 potential was given, and a request for stress on a fully periodic cell raises
 `PropertyNotImplementedError`.
 `stress` stays in `implemented_properties` in that case.
-`unknown` is the default an older server decodes as.
+When a server predates the field, the client reads the missing field as
+`unknown`.
 The calculator then requests stress on a fully periodic cell whenever the
 server reports the stress operation.
 Cell filters and barostats can use a stress-capable remote potential.
@@ -15623,10 +15624,10 @@ one Cap'n Proto schema (`Potentials.capnp`).
   boundaries.
   `unsupported` means it does not, and the ASE calculator refuses stress on a
   fully periodic cell before the request is sent.
-  `unknown` is the default an older server decodes as, and the calculator then
-  keeps its previous stress behaviour.
+  When a server predates the field, the client reads the missing field as
+  `unknown`, and the calculator keeps its previous stress behaviour.
   `potserv` writes `supported` or `unsupported` from the potential.
-  The Rust server leaves the field unset, which decodes as `unknown`.
+  The Rust server leaves the field unset, so the client reads it as `unknown`.
 - `PotentialConfig` carries backend setup, and only setup.
   A client sends it once through `configure`, then sends a new `ForceInput` for
   every geometry.
@@ -19516,8 +19517,8 @@ calculate(atoms=None, properties=("energy",), system_changes=all_changes)
   not fully periodic and three-dimensional, when the server potential does
   not report stress, or when `Capabilities.periodic` is `unsupported` on a
   fully periodic cell.
-  `unknown`, including a server that predates the field, keeps the previous
-  stress behaviour.
+  When the client reads `unknown`, including when a server predates the field,
+  it keeps the previous stress behaviour.
 
 #### `rgpot.ase.RgpotRpcCalculator.get_property`
 
@@ -29210,8 +29211,9 @@ field was added, so no request needs a newer server.
 
 Schema protocol minor 6 adds `Capabilities.periodic`.
 The type is `PeriodicSupport` and the default is `unknown`.
-`unknown` is the value a server that predates the field decodes as, and the
-value a server leaves when it does not classify the potential.
+When a server predates the field, the client reads the missing field as
+`unknown`; a server also leaves the field unset when it does not classify the
+potential.
 `supported` means the potential applies periodic boundaries.
 `unsupported` means it does not, so a stress it publishes is the stress of
 the geometry it was given.
@@ -41914,8 +41916,9 @@ The potserv capabilities message now says whether a potential applies
 periodic boundaries.
 The ASE RPC calculator refuses stress on a fully periodic cell when that
 value is unsupported.
-An older server decodes as unknown, and a stress request on a fully
-periodic cell is still sent when the server reports the stress operation.
+When a server predates the field, the client reads the missing field as
+unknown, and a stress request on a fully periodic cell is still sent when
+the server reports the stress operation.
 
 The OpenMP crossover provenance cases timeout is 120 seconds, up from
 the 30 second default. The projected Langevin sampling test timeout is

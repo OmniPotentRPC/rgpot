@@ -302,7 +302,8 @@ boundaries.
 potential was given, and a request for stress on a fully periodic cell raises
 =PropertyNotImplementedError=.
 =stress= stays in =implemented_properties= in that case.
-=unknown= is the default an older server decodes as.
+When a server predates the field, the client reads the missing field as
+=unknown=.
 The calculator then requests stress on a fully periodic cell whenever the
 server reports the stress operation.
 Cell filters and barostats can use a stress-capable remote potential.

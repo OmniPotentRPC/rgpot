@@ -108,8 +108,9 @@ field was added, so no request needs a newer server.
 
 Schema protocol minor 6 adds =Capabilities.periodic=.
 The type is =PeriodicSupport= and the default is =unknown=.
-=unknown= is the value a server that predates the field decodes as, and the
-value a server leaves when it does not classify the potential.
+When a server predates the field, the client reads the missing field as
+=unknown=; a server also leaves the field unset when it does not classify the
+potential.
 =supported= means the potential applies periodic boundaries.
 =unsupported= means it does not, so a stress it publishes is the stress of
 the geometry it was given.
