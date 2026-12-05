@@ -729,12 +729,7 @@ if not get_option('with_rpc_client_only')
                 or host_machine.cpu_family() != build_machine.cpu_family()
             )
                 error(
-                    'Darwin Fortran private link does not support cross or universal builds ('
-                    + 'host cpu '
-                    + host_machine.cpu_family()
-                    + ', build cpu '
-                    + build_machine.cpu_family()
-                    + ')',
+                    'Darwin Fortran private link does not support cross or universal builds (' + 'host cpu ' + host_machine.cpu_family() + ', build cpu ' + build_machine.cpu_family() + ')',
                 )
             endif
             _darwin_arch = {'x86_64': 'x86_64', 'aarch64': 'arm64'}.get(
@@ -743,8 +738,7 @@ if not get_option('with_rpc_client_only')
             )
             if _darwin_arch == ''
                 error(
-                    'Darwin Fortran private link has no -arch for cpu '
-                    + host_machine.cpu_family(),
+                    'Darwin Fortran private link has no -arch for cpu ' + host_machine.cpu_family(),
                 )
             endif
             _fortran_private = [
