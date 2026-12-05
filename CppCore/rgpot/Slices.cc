@@ -129,21 +129,67 @@ void countTeam() noexcept { ++t_teams_opened; }
 
 namespace {
 
-// libgomp keeps idle workers on a dock between regions. It releases
-// that dock from gomp_free_thread, a pthread key destructor, and that
-// path does not join the workers. mingw-w64 11.0.1 runs the destructor
-// during thread detach, while it holds the key lock. After a team that
-// shrank or nested, that wake can fail to finish under wine: the test
-// has passed, and the process stays until it is killed. Joining from
-// atexit runs while emulated TLS still holds the pool, after static
-// destructors, and before the key destructors. The earliest
-// constructor registers the handler so those destructors run first.
-// The pool is joined only when rgpot is linked into the executable.
-// mingw-w64 11.0.1 runs a DLL atexit table at detach, under the loader
-// lock. The join waits for the workers there, and the process hangs.
+struct TrackedWorker {
+  HANDLE handle;
+  DWORD tid;
+};
+
+const wchar_t kModuleAnchor = L'\0';
+SRWLOCK g_worker_lock = SRWLOCK_INIT;
+TrackedWorker *g_workers = nullptr;
+std::size_t g_worker_count = 0;
+std::size_t g_worker_capacity = 0;
+bool g_exiting = false;
+DWORD g_worker_tls = TLS_OUT_OF_INDEXES;
+
+// libgomp keeps idle workers on a dock between regions and releases that
+// dock from gomp_free_thread, a pthread key destructor, without joining
+// them. It also detaches workers leaving a shrunk or nested team with
+// pthread_detach. mingw-w64 11.0.1 runs winpthreads teardown under
+// mtx_pthr_locked; if ExitProcess terminates a worker holding that lock,
+// libstdc++'s DLL_PROCESS_DETACH pthread_key_delete waits forever on the
+// abandoned lock and a passed test stays until it is killed.
+//
+// Joining from atexit runs while emulated TLS still holds the pool, after
+// static destructors, and before ExitProcess. The earliest constructor
+// registers the handler so static destructors run first.
+// omp_pause_resource_all joins the calling thread's docked pool, and
+// waiting on duplicated handles of tracked rgpot workers also waits for
+// detached workers from shrunk or nested teams to finish teardown.
+//
+// Both the exit handler and worker tracking are armed only when rgpot is
+// linked into the executable. mingw-w64 11.0.1 runs a DLL atexit table at
+// detach, under the loader lock, where joining workers would deadlock.
 void releaseDockedWorkers() noexcept {
+  if (omp_in_parallel() != 0) {
+    return;
+  }
   const int paused = omp_pause_resource_all(omp_pause_soft);
   (void)paused;
+
+  TrackedWorker *workers = nullptr;
+  std::size_t count = 0;
+  AcquireSRWLockExclusive(&g_worker_lock);
+  g_exiting = true;
+  workers = g_workers;
+  count = g_worker_count;
+  g_workers = nullptr;
+  g_worker_count = 0;
+  g_worker_capacity = 0;
+  ReleaseSRWLockExclusive(&g_worker_lock);
+
+  const DWORD self_tid = GetCurrentThreadId();
+  const ULONGLONG deadline = GetTickCount64() + 5000ULL;
+  for (std::size_t i = 0; i < count; ++i) {
+    if (workers[i].tid != self_tid) {
+      const ULONGLONG now = GetTickCount64();
+      const DWORD wait_ms =
+          now < deadline ? static_cast<DWORD>(deadline - now) : 0;
+      (void)WaitForSingleObject(workers[i].handle, wait_ms);
+    }
+    CloseHandle(workers[i].handle);
+  }
+  std::free(workers);
 }
 
 __attribute__((constructor(101))) void armReleaseDockedWorkers() noexcept {
@@ -152,13 +198,71 @@ __attribute__((constructor(101))) void armReleaseDockedWorkers() noexcept {
   if (executable == nullptr ||
       GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS |
                              GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
-                         reinterpret_cast<LPCWSTR>(&releaseDockedWorkers),
-                         &image) == 0 ||
+                         &kModuleAnchor, &image) == 0 ||
       image != executable) {
     return;
   }
-  (void)std::atexit(releaseDockedWorkers);
+  if (std::atexit(releaseDockedWorkers) == 0) {
+    g_worker_tls = TlsAlloc();
+    if (g_worker_tls != TLS_OUT_OF_INDEXES) {
+      TlsSetValue(g_worker_tls, &g_worker_tls);
+    }
+  }
 }
 
 } // namespace
+
+namespace rgpot {
+namespace detail {
+
+void trackOpenmpWorker() noexcept {
+  if (g_worker_tls == TLS_OUT_OF_INDEXES) {
+    return;
+  }
+  if (TlsGetValue(g_worker_tls) != nullptr) {
+    return;
+  }
+  TlsSetValue(g_worker_tls, &g_worker_tls);
+  HANDLE dup = nullptr;
+  const HANDLE process = GetCurrentProcess();
+  if (DuplicateHandle(process, GetCurrentThread(), process, &dup, SYNCHRONIZE,
+                      FALSE, 0) == 0 ||
+      dup == nullptr) {
+    return;
+  }
+  const DWORD tid = GetCurrentThreadId();
+  AcquireSRWLockExclusive(&g_worker_lock);
+  if (g_exiting) {
+    ReleaseSRWLockExclusive(&g_worker_lock);
+    CloseHandle(dup);
+    return;
+  }
+  std::size_t write = 0;
+  for (std::size_t i = 0; i < g_worker_count; ++i) {
+    if (WaitForSingleObject(g_workers[i].handle, 0) == WAIT_OBJECT_0) {
+      CloseHandle(g_workers[i].handle);
+    } else {
+      g_workers[write++] = g_workers[i];
+    }
+  }
+  g_worker_count = write;
+  if (g_worker_count == g_worker_capacity) {
+    const std::size_t next_capacity =
+        g_worker_capacity == 0 ? 16 : g_worker_capacity * 2;
+    auto *grown = static_cast<TrackedWorker *>(
+        std::realloc(g_workers, next_capacity * sizeof(TrackedWorker)));
+    if (grown == nullptr) {
+      ReleaseSRWLockExclusive(&g_worker_lock);
+      CloseHandle(dup);
+      return;
+    }
+    g_workers = grown;
+    g_worker_capacity = next_capacity;
+  }
+  g_workers[g_worker_count++] = TrackedWorker{dup, tid};
+  ReleaseSRWLockExclusive(&g_worker_lock);
+}
+
+} // namespace detail
+} // namespace rgpot
 #endif
