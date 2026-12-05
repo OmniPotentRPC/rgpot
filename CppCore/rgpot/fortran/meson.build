@@ -76,9 +76,11 @@ _rgpot_sw_f90 = custom_target(
 # C++ faces over the bind(c) entries.
 fortran_pots_cpp_sources = files('FortranPots.cc')
 
-# Kernels only. gfortran ignores -fvisibility for module symbols, so the
-# archive is kept separate and hidden at link time (see the umbrella
-# library's --exclude-libs).
+# Kernels only. gfortran does not apply -fvisibility=hidden to procedures,
+# including bind(c) entry points, and it ignores the flag for module
+# symbols. The archives stay separate and are hidden at link time:
+# exclude-libs on ELF, and a private-external partial link on Darwin
+# (see the umbrella library).
 fortran_kernels = static_library(
     'rgpot_fortran_kernels',
     fortran_pots_sources,

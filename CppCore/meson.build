@@ -704,22 +704,87 @@ if not get_option('with_rpc_client_only')
     subdir('rgpot/CuH2')  # 'cuh2': slab-geometry helpers
     rgpotentials += [cuh2]
 
+    # On Darwin these hold the private-external kernel object and the C++
+    # faces. Elsewhere they stay empty and the archives are link_wholed.
+    _fortran_private = []
+    _fortran_pot_objects = []
     if has_fortran
         subdir('rgpot/fortran')  # Fortran 2018 pot kernels + C entry points
-        rgpotentials += [fortran_pots, fortran_kernels]
-        # The kernel archive's symbols (module symbols and the bind(c)
-        # entries) stay local to librgpot: only the C++ faces above are
-        # part of the library's interface.
-        # vesin's Fortran interface is an implementation detail of the
-        # kernels and is hidden with them.
-        _fortran_hide_args = cppc.get_supported_link_arguments(
-            [
-                '-Wl,--exclude-libs,librgpot_fortran_kernels.a',
-                '-Wl,--exclude-libs,librgpot_sw_lib.a',
-                '-Wl,--exclude-libs,librgpot_sw_capi_lib.a',
-                '-Wl,--exclude-libs,libvesin_fortran.a',
-            ],
-        )
+        if host_system == 'darwin'
+            # gfortran leaves bind(c) procedures at default visibility, and
+            # ld64 rejects exclude-libs. Partial-link the kernel archives
+            # into this object. The export check reads the static archive,
+            # so an export list on the final link would not change it.
+            # ld -r turns private externals into local symbols unless
+            # -keep_private_externs is passed; FortranPots.cc calls the
+            # bind(c) names from another object and needs them to stay
+            # private external. One -arch, taken from the host cpu. A
+            # universal binary is a second build, not a second -arch here.
+            # libvesin_fortran.a is not an input: vesin_f_dep is unused,
+            # and no kernel source uses the vesin module. The C vesin
+            # objects enter through vesin_dep. exclude-libs names the
+            # Fortran archive on ELF in case that changes.
+            if (
+                meson.is_cross_build()
+                or host_machine.cpu_family() != build_machine.cpu_family()
+            )
+                error(
+                    'Darwin Fortran private link does not support cross or universal builds ('
+                    + 'host cpu '
+                    + host_machine.cpu_family()
+                    + ', build cpu '
+                    + build_machine.cpu_family()
+                    + ')',
+                )
+            endif
+            _darwin_arch = {'x86_64': 'x86_64', 'aarch64': 'arm64'}.get(
+                host_machine.cpu_family(),
+                '',
+            )
+            if _darwin_arch == ''
+                error(
+                    'Darwin Fortran private link has no -arch for cpu '
+                    + host_machine.cpu_family(),
+                )
+            endif
+            _fortran_private = [
+                custom_target(
+                    'rgpot_fortran_private',
+                    input: [fortran_kernels, rgpot_sw_lib, rgpot_sw_capi_lib],
+                    output: 'rgpot_fortran_private.o',
+                    command: [
+                        find_program('python3'),
+                        meson.project_source_root() / 'scripts' / 'darwin_fortran_private_object.py',
+                        '--arch',
+                        _darwin_arch,
+                        '--cc',
+                        cppc.cmd_array(),
+                        '--',
+                        '@OUTPUT@',
+                        '@INPUT@',
+                    ],
+                ),
+            ]
+            _fortran_pot_objects = [
+                fortran_pots.extract_all_objects(recursive: false),
+            ]
+            _fortran_hide_args = []
+        else
+            rgpotentials += [fortran_pots, fortran_kernels]
+            # The kernel archive's symbols (module symbols and the bind(c)
+            # entries) stay local to librgpot: only the C++ faces above are
+            # part of the library's interface.
+            # vesin's Fortran interface is an implementation detail of the
+            # kernels and is hidden with them.
+            _fortran_hide_args = cppc.get_supported_link_arguments(
+                [
+                    '-Wl,--exclude-libs,librgpot_fortran_kernels.a',
+                    '-Wl,--exclude-libs,librgpot_sw_lib.a',
+                    '-Wl,--exclude-libs,librgpot_sw_capi_lib.a',
+                    '-Wl,--exclude-libs,libvesin_fortran.a',
+                ],
+            )
+        endif
     endif
 
     # XTBDlopen frontend always (no libxtb). Linked pot + engine when has_xtb.
@@ -845,7 +910,8 @@ if not get_option('with_rpc_client_only')
     endif
     rgpot = library(
         'rgpot',
-        _rgpot_srcs + _rgpot_core_obj,
+        _rgpot_srcs + _rgpot_core_obj + _fortran_private,
+        objects: _fortran_pot_objects,
         dependencies: rgpot_deps,
         cpp_args: _rgpot_cpp_args,
         link_args: _rgpot_link_args,
@@ -1035,11 +1101,20 @@ if not get_option('with_rpc_client_only')
             _classical_whole += [water_pots]
         endif
         if has_fortran
-            _classical_whole += [cuh2, fortran_pots, fortran_kernels]
+            if host_system == 'darwin'
+                # The kernel definitions already sit in rgpot as private
+                # externals. link_whole of the raw archives would define
+                # the same names again. The C++ faces are objects so their
+                # static registration is not dropped from a static rgpot.
+                _classical_whole += [cuh2]
+            else
+                _classical_whole += [cuh2, fortran_pots, fortran_kernels]
+            endif
         endif
         classical_engine = shared_library(
             'classical_engine',
-            [_engine_common, files('rgpot/engine/ClassicalEngine.cc')],
+            [_engine_common, files('rgpot/engine/ClassicalEngine.cc')] + _fortran_private,
+            objects: _fortran_pot_objects,
             dependencies: _engine_deps,
             link_with: [rgpot],
             link_whole: _classical_whole,
