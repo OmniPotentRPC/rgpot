@@ -3,8 +3,9 @@
 # Copyright 2023--present rgpot developers
 #
 # Fetch Arm optimized-routines at the PIN commit and regenerate
-# CppCore/rgpot/EAM/arm_exp.hpp (and refresh third_party/optimized-routines
-# NOTICE metadata). Deterministic given the PIN and this script.
+# CppCore/rgpot/EAM/arm_exp.hpp and arm_exp_tab.cpp (and refresh
+# third_party/optimized-routines NOTICE metadata). Deterministic given
+# the PIN and this script.
 set -euo pipefail
 root="$(cd "$(dirname "$0")/../.." && pwd)"
 pin_file="$root/third_party/optimized-routines/PIN"
@@ -32,10 +33,11 @@ fi
 
 cp "$tmp/src/LICENSE" "$root/third_party/optimized-routines/LICENSE"
 
-python3 - "$data_c" "$root/CppCore/rgpot/EAM/arm_exp.hpp" <<'PY'
+python3 - "$data_c" "$root/CppCore/rgpot/EAM/arm_exp.hpp" \
+  "$root/CppCore/rgpot/EAM/arm_exp_tab.cpp" <<'PY'
 import re, sys
 from pathlib import Path
-data_c, out_path = Path(sys.argv[1]), Path(sys.argv[2])
+data_c, out_path, tab_path = Path(sys.argv[1]), Path(sys.argv[2]), Path(sys.argv[3])
 src = data_c.read_text()
 m = re.search(
     r"\.tab = \{\n#if N == 64\n.*?\#elif N == 128\n(.*?)\n#elif N == 256",
@@ -64,7 +66,8 @@ hdr = f'''#pragma once
 // rgpot modifications (see third_party/optimized-routines/NOTICE):
 // - rename the entry point to rgpot::eam::exp (no libc interpose);
 // - domain edges match simd::exp / exp_fast (overflow, underflow, NaN);
-// - every scale + scale * tmp uses rgpot::simd::exact_fma.
+// - every scale + scale * tmp uses rgpot::simd::exact_fma;
+// - the exponential table is one private definition, not exported.
 // Reproduced by scripts/vendor/fetch_arm_eam_exp.sh.
 
 #include "rgpot/simd/exact_fma.hpp"
@@ -91,9 +94,15 @@ inline constexpr double kC5 = 0x1.1111167a4d017p-7;
 
 // 2^(k/N) ~= H[k]*(1 + T[k]); tab[2*k] = asuint64(T[k]),
 // tab[2*k+1] = asuint64(H[k]) - (k << 52)/N.
-alignas(16) inline constexpr std::uint64_t kExpTab[2 * kExpN] = {{
-{rows}
-}};
+// One definition, in arm_exp_tab.cpp. GCC emits an inline array as a
+// GNU unique symbol (nm type u), and the detail check reports that
+// name. This object is not inline, so it is not unique. Hidden
+// visibility keeps the strong definition out of the dynamic table.
+// exp_aor still indexes it.
+#if (defined(__GNUC__) || defined(__clang__)) && !defined(_WIN32) && !defined(__CYGWIN__)
+__attribute__((visibility("hidden")))
+#endif
+alignas(16) extern const std::uint64_t kExpTab[2 * kExpN];
 
 inline std::uint64_t as_u64(double x) {{
   std::uint64_t u = 0;
@@ -209,7 +218,32 @@ inline double exp(double x) {{ return detail::exp_aor(x); }}
 }} // namespace rgpot::eam
 '''
 out_path.write_text(hdr)
+tab = f'''// MIT License
+// Copyright 2023--present rgpot developers
+//
+// The N=128 exponential table for rgpot::eam::exp. One definition
+// for the library. See arm_exp.hpp.
+// Reproduced by scripts/vendor/fetch_arm_eam_exp.sh.
+//
+// Algorithm and table: Arm Optimized Routines (optimized-routines)
+// commit 18338174d3812d660564e7660a3dc4537252262b,
+// math/scalar/exp_data.c, configured with EXP_TABLE_BITS=7 (N=128).
+// Copyright (c) 2018-2026, Arm Limited.
+// SPDX-License-Identifier: MIT
+
+#include "arm_exp.hpp"
+
+namespace rgpot::eam::detail {{
+
+alignas(16) const std::uint64_t kExpTab[2 * kExpN] = {{
+{rows}
+}};
+
+}} // namespace rgpot::eam::detail
+'''
+tab_path.write_text(tab)
 print(f"wrote {out_path} ({out_path.stat().st_size} bytes)")
+print(f"wrote {tab_path} ({tab_path.stat().st_size} bytes)")
 PY
 
 echo "ok pin=$commit"
