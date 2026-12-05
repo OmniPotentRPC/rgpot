@@ -104,6 +104,23 @@ The handshake constants =kProtocolMinor=,
 =PROTOCOL_MINOR= (Rust) and =PROTOCOL_MINOR= (Python) stay at 2: no request
 field was added, so no request needs a newer server.
 
+** Periodic support (=Capabilities.periodic=)
+
+Schema protocol minor 6 adds =Capabilities.periodic=.
+The type is =PeriodicSupport= and the default is =unknown=.
+=unknown= is the value a server that predates the field decodes as, and the
+value a server leaves when it does not classify the potential.
+=supported= means the potential applies periodic boundaries.
+=unsupported= means it does not, so a stress it publishes is the stress of
+the geometry it was given.
+=potserv= writes =supported= or =unsupported= from the potential's
+=caps().periodic= and does not leave the field =unknown=.
+The handshake constants stay at 2, because no request field was added.
+The ASE calculator refuses stress on a fully periodic cell when the field is
+=unsupported=.
+When the field is =unknown=, a stress request on a fully periodic cell is
+still sent if the server reports the stress operation.
+
 ** NWChem arm (=PotentialConfig.nwchem= / =NWChemParams=)
 
 With =potserv <port> NWChem=, pass =configure= with the =nwchem= arm set.

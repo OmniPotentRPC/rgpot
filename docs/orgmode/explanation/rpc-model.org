@@ -30,6 +30,14 @@ one Cap'n Proto schema (~Potentials.capnp~).
   So does a request the backend accepts but answers without a stress, such as a
   singular cell or a cell the kernel cannot differentiate.
   The C++ and Rust servers fail it with the same message.
+  ~Capabilities.periodic~ says whether the potential applies periodic
+  boundaries.
+  ~unsupported~ means it does not, and the ASE calculator refuses stress on a
+  fully periodic cell before the request is sent.
+  ~unknown~ is the default an older server decodes as, and the calculator then
+  keeps its previous stress behaviour.
+  ~potserv~ writes ~supported~ or ~unsupported~ from the potential.
+  The Rust server leaves the field unset, which decodes as ~unknown~.
 - ~PotentialConfig~ carries backend setup, and only setup.
   A client sends it once through ~configure~, then sends a new ~ForceInput~ for
   every geometry.
