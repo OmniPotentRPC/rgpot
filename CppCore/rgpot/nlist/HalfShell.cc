@@ -3,6 +3,9 @@
 
 #include "rgpot/nlist/HalfShell.hpp"
 
+#if defined(__MINGW32__)
+#include "rgpot/ThreadLocal.hpp"
+#endif
 #include "rgpot/nlist/HalfShellDetail.hpp"
 
 #include <algorithm>
@@ -136,8 +139,15 @@ Hit reuse(const NeighborList &cache, const double *pos, const double *box,
 const NeighborList &orderedPairs(const double *positions, const double *box,
                                  std::size_t n, double cutoff,
                                  NeighborList *cache) {
+#if defined(__MINGW32__)
+  struct OwnedTag {};
+  struct ScratchTag {};
+  auto &owned = rgpot::thread_local_value<OwnedTag, NeighborList>();
+  auto &scratch = rgpot::thread_local_value<ScratchTag, detail::Scratch>();
+#else
   thread_local NeighborList owned;
   thread_local detail::Scratch scratch;
+#endif
   NeighborList &dst = cache != nullptr ? *cache : owned;
   if (cache != nullptr) {
     const Hit hit = reuse(*cache, positions, box, n, cutoff);

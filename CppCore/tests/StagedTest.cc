@@ -14,6 +14,7 @@
 #include <array>
 #include <cmath>
 #include <cstddef>
+#include <cstring>
 #include <random>
 #include <vector>
 
@@ -388,9 +389,17 @@ TEST_CASE("Potentials with stages declare what they exchange", "[Staged]") {
   };
   STATIC_REQUIRE(rgpot::LocalPotential<Local>);
   STATIC_REQUIRE_FALSE(rgpot::StagedPotential<Local>);
-  CHECK(rgpot::LJPot({.u0 = 0.0104, .cutoff = 8.5, .psi = 3.40}).locality().densities == 0);
+  const rgpot::Locality lj = rgpot::LJPot({.u0 = 0.0104, .cutoff = 8.5, .psi = 3.40}).locality();
+  CHECK(lj.densities == 0);
+  CHECK_FALSE(lj.full);
+  CHECK(lj.reach == 1);
   CHECK(rgpot::MorsePot({.cutoff = 7.0}).locality().densities == 0);
-  CHECK(sutton_chen().locality().densities == 1);
+  const rgpot::Locality sc = sutton_chen().locality();
+  CHECK(sc.densities == 1);
+  CHECK_FALSE(sc.full);
+  CHECK(sc.reach == 1);
+  CHECK(sc.ghostReach() == 7.0);
+  CHECK(sc.forceRange() == 14.0);
 #ifdef RGPOT_HAS_EAM_TABLE
   STATIC_REQUIRE(rgpot::StagedPotential<rgpot::EAMTablePot>);
   CHECK(cu_ni().locality().densities == 1);
@@ -446,4 +455,23 @@ TEST_CASE("Many-body forces need the exchanged densities", "[Staged]") {
     }
   }
   CHECK(gap > 1e-3 * max_abs(whole.forces));
+}
+
+TEST_CASE("A tally that declines stress skips the virial", "[Staged][stress]") {
+  double with_stress[6] = {};
+  double without[6] = {};
+  rgpot::StageTally asked;
+  rgpot::StageTally declined;
+  declined.stress = false;
+  rgpot::staged::addPair(std::true_type{}, with_stress, &asked, 0, 1, true, 1.25,
+                         0.5, 1.0, 2.0, 3.0);
+  rgpot::staged::addPair(std::true_type{}, without, &declined, 0, 1, true, 1.25,
+                         0.5, 1.0, 2.0, 3.0);
+  REQUIRE(asked.energy == 1.25);
+  REQUIRE(declined.energy == 1.25);
+  REQUIRE(asked.virial[0] != 0.0);
+  for (double w : declined.virial) {
+    REQUIRE(w == 0.0);
+  }
+  REQUIRE(std::memcmp(with_stress, without, sizeof with_stress) == 0);
 }

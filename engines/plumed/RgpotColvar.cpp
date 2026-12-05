@@ -195,6 +195,10 @@ void Rgpot::calculate() {
 
   std::vector<double> forces(3 * n, 0.0);
   rgpot::ForceInput in{n, xyz.data(), z_.data(), box};
+  // Box derivatives need the stress. Ask only when the potential
+  // advertises it, so a kernel that refuses stress is not called with
+  // the request set. A cell-free run stays force-only.
+  in.compute_stress = periodic && built_.pot->caps().stress;
   rgpot::ForceOut out{forces.data(), 0.0, 0.0, {}, 0};
   try {
     built_.eval(in, &out);

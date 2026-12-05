@@ -14,6 +14,8 @@
 
 #include <catch2/catch_all.hpp>
 
+#include "TestFixtures.hpp"
+#include "lsan_libomp.hpp"
 #include "rgpot/LennardJones/LJClusterPot.hpp"
 #include "rgpot/LennardJones/LJPot.hpp"
 #include "rgpot/Morse/MorsePot.hpp"
@@ -29,11 +31,7 @@
 namespace {
 
 void set_omp_threads(const char *value) {
-#if defined(_MSC_VER)
-  _putenv_s("OMP_NUM_THREADS", value);
-#else
-  setenv("OMP_NUM_THREADS", value, 1);
-#endif
+  rgpot::test_fixtures::setOmpThreads(value);
 }
 
 struct Box {
@@ -81,7 +79,8 @@ template <typename P> Result run(const P &pot, const Box &b, bool per_atom) {
   Result r;
   r.forces.assign(3 * n, 0.0);
   r.out.F = r.forces.data();
-  const rgpot::ForceInput in{n, b.pos.data(), b.z.data(), b.cell};
+  rgpot::ForceInput in{n, b.pos.data(), b.z.data(), b.cell};
+  in.compute_stress = true;
   if (per_atom) {
     r.energy.assign(n, 1.0);
     r.virial.assign(6 * n, 1.0);

@@ -90,7 +90,9 @@ public:
   /// Free boundaries: the kernel ignores the cell and never applies the
   /// minimum image convention.
   [[nodiscard]] PotCaps caps() const noexcept override {
-    return {.reentrancy = Reentrancy::PerInstance, .periodic = false};
+    return {.reentrancy = Reentrancy::PerInstance,
+            .periodic = false,
+            .stress = false};
   }
 
   /**
@@ -107,6 +109,15 @@ public:
   void forcePerAtom(const ForceInput &in, ForceOut *out, const PerAtomOut &atoms) const;
 
   void setNeighbourMode(nlist::Mode mode) noexcept { mode_ = mode; }
+
+  /// Atoms from which a call adds its terms atom by atom in index order,
+  /// on any thread count: the least in kTeamFrom.
+  static constexpr std::size_t kTeamMinAtoms = 48;
+  /// Atoms from which a team of two threads opens, of three, and of four
+  /// or more: the smallest clusters from which each took at most nine
+  /// tenths of the one-thread time in thread_count_bench. A team evaluates
+  /// each pair twice, and no team of two did.
+  static constexpr TeamFrom kTeamFrom{kNoTeam, 768, kTeamMinAtoms};
 
   [[nodiscard]] bool listReused() const noexcept { return neighbours_.reused(); }
 
