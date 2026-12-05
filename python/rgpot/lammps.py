@@ -128,19 +128,19 @@ def _mpi_world(comm: Any, size: int) -> Any:
     return comm if size > 1 else None
 
 
-def _is_periodic_potential(potential: Any) -> bool:
-    """Whether ``potential.caps()`` declares periodic boundary handling.
+def _declared_periodic(potential: Any) -> bool | None:
+    """The ``periodic`` entry of ``potential.caps()``.
 
     A potential with no ``caps`` method, or one that does not report
-    ``periodic``, is not classified.
+    ``periodic``, is not classified and gives None.
     """
     caps_method = getattr(potential, "caps", None)
     if not callable(caps_method):
-        return False
+        return None
     caps = caps_method()
-    if not isinstance(caps, Mapping):
-        return False
-    return bool(caps.get("periodic", False))
+    if not isinstance(caps, Mapping) or "periodic" not in caps:
+        return None
+    return bool(caps["periodic"])
 
 
 def _exception_text(error: BaseException) -> str:
@@ -171,6 +171,11 @@ class FixExternal:
     wrong energy, so ``FixExternal`` raises ``ValueError``; use a
     non-periodic potential such as :class:`rgpot.LJClusterPot`. Pass
     ``allow_periodic_on_free_box=True`` to evaluate it on the box anyway.
+
+    On a periodic box a potential whose ``caps()`` reports ``periodic`` as
+    false sums no image, so its stress would drive a barostat with the
+    pressure of the isolated atoms. ``virial="auto"`` then raises
+    ``ValueError``; ``virial="none"`` runs it with a zero virial.
     """
 
     def __init__(
@@ -209,11 +214,8 @@ class FixExternal:
                 "non-periodic axes: " + ", ".join(names)
             )
         self.periodic = all(periodicity)
-        if (
-            not self.periodic
-            and not allow_periodic_on_free_box
-            and _is_periodic_potential(potential)
-        ):
+        declared = _declared_periodic(potential)
+        if not self.periodic and not allow_periodic_on_free_box and declared is True:
             raise ValueError(
                 f"{type(potential).__name__} is a periodic potential, but the "
                 "LAMMPS box is non-periodic in every direction (e.g. boundary f f f), "
@@ -221,6 +223,15 @@ class FixExternal:
                 "energy would be wrong. Use a non-periodic potential such as "
                 "rgpot.LJClusterPot, or pass allow_periodic_on_free_box=True "
                 "to keep this behavior"
+            )
+        if self.periodic and virial == "auto" and declared is False:
+            raise ValueError(
+                f"{type(potential).__name__} sees no periodic image, but the "
+                "LAMMPS box is periodic, so its stress is the virial of the "
+                "isolated atoms and would give fix npt, fix nph or "
+                "fix box/relax a pressure that ignores every pair across a "
+                "face. Use a periodic potential such as rgpot.LJPot, or pass "
+                "virial='none' to send a zero virial"
             )
 
         size = int(lmp.extract_setting("world_size"))

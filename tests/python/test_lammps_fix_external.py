@@ -677,9 +677,39 @@ def test_guard_follows_the_periodic_capability_not_the_class():
     FixExternal(FakeLammps(periodic=FREE_BOX), RecordingPotential(), "H He")
 
 
-def test_guard_leaves_periodic_boxes_alone():
+def test_guard_leaves_periodic_potentials_on_periodic_boxes_alone():
     FixExternal(FakeLammps(periodic=(1, 1, 1)), rgpot.LJPot(), "Ar Ar")
-    FixExternal(FakeLammps(periodic=(1, 1, 1)), rgpot.LJClusterPot(), "Ar Ar")
+    for caps in ({"periodic": True}, {}, None):
+        FixExternal(FakeLammps(periodic=(1, 1, 1)), CapsPotential(caps), "H He")
+    FixExternal(FakeLammps(periodic=(1, 1, 1)), RecordingPotential(), "H He")
+
+
+def test_image_free_potential_on_periodic_box_is_refused():
+    assert rgpot.LJClusterPot().caps()["stress"] is True
+    lmp = FakeLammps(periodic=(1, 1, 1))
+    with pytest.raises(ValueError, match="LJClusterPot sees no periodic image") as info:
+        FixExternal(lmp, rgpot.LJClusterPot(), "Ar Ar")
+    assert "virial='none'" in str(info.value)
+    assert lmp.commands == []
+    assert lmp.callback == {}
+    with pytest.raises(ValueError, match="CapsPotential sees no periodic image"):
+        FixExternal(
+            FakeLammps(periodic=(1, 1, 1)), CapsPotential({"periodic": False}), "H He"
+        )
+
+
+def test_image_free_potential_on_periodic_box_runs_without_virial():
+    pot = rgpot.LJClusterPot(cutoff=8.0)
+    lmp = FakeLammps(periodic=(1, 1, 1))
+    driver = FixExternal(lmp, pot, "Ar Ar", virial="none")
+    forces = np.zeros((2, 3))
+    driver._step(2, lmp.tags, lmp.positions, forces)
+
+    rows = box_rows([1.0, 2.0, 3.0], [10.0, 10.5, 12.4], 1.2, 0.9, -0.7)
+    direct = pot.evaluate(lmp.positions, np.array([18, 18], dtype=np.int32), rows)
+    assert lmp.energy == pytest.approx(direct["energy"])
+    np.testing.assert_allclose(forces, direct["forces"])
+    np.testing.assert_array_equal(lmp.virial, np.zeros(6))
 
 
 def test_cluster_potential_on_free_box_matches_direct_evaluation():
