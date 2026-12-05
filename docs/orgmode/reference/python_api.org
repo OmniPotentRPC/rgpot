@@ -2438,8 +2438,8 @@ calculate(atoms=None, properties=("energy",), system_changes=all_changes)
   not fully periodic and three-dimensional, when the server potential does
   not report stress, or when =Capabilities.periodic= is =unsupported= on a
   fully periodic cell.
-  =unknown=, including a server that predates the field, keeps the previous
-  stress behaviour.
+  When the client reads =unknown=, including when a server predates the field,
+  it keeps the previous stress behaviour.
 
 *** =rgpot.ase.RgpotRpcCalculator.get_property=
 
