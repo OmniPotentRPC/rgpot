@@ -979,9 +979,29 @@ TEST_CASE("EMT stress is opt-in and matches triclinic strain",
   }
   std::cout << "STRESS_ERROR emt " << std::setprecision(12) << target_error
             << '\n';
-  CHECK(target_error <= 2e-7);
-  // On arm64 the 1e-5 step is 2.12 times the best other step.
-  CHECK(target_error <= best_other * 2.5 + 1e-12);
+  constexpr double kAbsoluteErrorBound = 2e-7;
+  CHECK(target_error <= kAbsoluteErrorBound);
+  // The steps below 1e-5 are already past the truncation/roundoff optimum,
+  // so comparing the 1e-5 step's relative error to the best of the other
+  // four is mostly comparing two samples of finite-difference roundoff
+  // noise, not two measurements of the same quantity. That noise depends
+  // on the compiler, libm and vectorization: on one macOS/arm64 CI run the
+  // 1e-5 step was 2.12 times the best other step, while on Linux/x86_64
+  // (GCC, scalar codegen) it is only around 1.7 times. A tight
+  // multiplicative-only bound chases whatever ratio the last CI run
+  // happened to produce and needs to be re-tuned whenever a newer
+  // toolchain or CPU shifts the noise by another few percent.
+  //
+  // Add a small additive floor instead of inflating the ratio: size it off
+  // kAbsoluteErrorBound, a quantity already reviewed as a safe correctness
+  // threshold, rather than off a single platform's noise sample. A real
+  // regression in the stress formula pushes target_error towards
+  // kAbsoluteErrorBound itself (orders of magnitude above this floor), so
+  // the check keeps its power to catch an actual bug while tolerating
+  // cross-platform roundoff noise at the plateau.
+  constexpr double kPlateauRatio = 2.0;
+  constexpr double kPlateauNoiseFloor = kAbsoluteErrorBound * 1e-2;
+  CHECK(target_error <= best_other * kPlateauRatio + kPlateauNoiseFloor);
 }
 
 TEST_CASE("EMT stress follows a change of the cell on a reused instance",
