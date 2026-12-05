@@ -98,7 +98,8 @@ inline constexpr double kC5 = 0x1.1111167a4d017p-7;
 // 2^(k/N) ~= H[k]*(1 + T[k]); tab[2*k] = asuint64(T[k]),
 // tab[2*k+1] = asuint64(H[k]) - (k << 52)/N.
 // Hidden so a shared librgpot does not export this internal table.
-RGPOT_EAM_HIDDEN alignas(16) inline constexpr std::uint64_t kExpTab[2 * kExpN] = {{
+alignas(16) RGPOT_EAM_HIDDEN inline constexpr std::uint64_t
+    kExpTab[2 * kExpN] = {{
 {rows}
 }};
 
