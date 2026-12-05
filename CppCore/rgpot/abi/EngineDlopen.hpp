@@ -19,12 +19,25 @@
 namespace rgpot {
 namespace abi {
 
+/// Shared-library naming convention for a target platform.
+enum class SonameFormat { Elf, Darwin, Windows };
+
+inline constexpr SonameFormat host_soname_format() noexcept {
+#if defined(__APPLE__)
+  return SonameFormat::Darwin;
+#elif defined(_WIN32)
+  return SonameFormat::Windows;
+#else
+  return SonameFormat::Elf;
+#endif
+}
+
 inline bool has_directory_separator(const std::string &path) {
   return path.find_first_of("/\\") != std::string::npos;
 }
 
 inline void append_env_dirs(std::vector<std::string> &out, const char *env_name,
-                            const std::string &stem) {
+                            const std::string &stem, SonameFormat format) {
   const char *env = std::getenv(env_name);
   if (!env || !*env) {
     return;
@@ -41,13 +54,18 @@ inline void append_env_dirs(std::vector<std::string> &out, const char *env_name,
       if (!dir.empty() && dir.back() != '/') {
         dir += '/';
       }
-#ifdef __APPLE__
-      out.push_back(dir + "lib" + stem + ".dylib");
-#endif
+      if (format == SonameFormat::Darwin) {
+        out.push_back(dir + "lib" + stem + ".dylib");
+      }
       out.push_back(dir + "lib" + stem + ".so");
     }
     start = pos + 1;
   }
+}
+
+inline void append_env_dirs(std::vector<std::string> &out, const char *env_name,
+                            const std::string &stem) {
+  append_env_dirs(out, env_name, stem, host_soname_format());
 }
 
 struct CandidateOptions {
@@ -68,24 +86,34 @@ struct CandidateOptions {
 /// File name of a shared library whose name carries an ABI generation.
 /// ELF hosts use lib<stem>.so.<generation>. Darwin uses
 /// lib<stem>.<generation>.dylib, matching librgpot.<N>.dylib. Windows
-/// has no soname, so the result is empty and callers skip it.
+/// has no soname, so the result is empty and callers skip it. Non-positive
+/// generations and empty stems also return an empty string.
+inline std::string versioned_library_name(const std::string &stem,
+                                          int generation,
+                                          SonameFormat format) {
+  if (stem.empty() || generation <= 0) {
+    return {};
+  }
+  switch (format) {
+  case SonameFormat::Darwin:
+    return "lib" + stem + "." + std::to_string(generation) + ".dylib";
+  case SonameFormat::Windows:
+    return {};
+  case SonameFormat::Elf:
+    return "lib" + stem + ".so." + std::to_string(generation);
+  }
+  return {};
+}
+
 inline std::string
 versioned_library_name(const std::string &stem, int generation) {
-#if defined(__APPLE__)
-  return "lib" + stem + "." + std::to_string(generation) + ".dylib";
-#elif defined(_WIN32)
-  (void)stem;
-  (void)generation;
-  return {};
-#else
-  return "lib" + stem + ".so." + std::to_string(generation);
-#endif
+  return versioned_library_name(stem, generation, host_soname_format());
 }
 
 inline std::vector<std::string>
 engine_candidates(const std::string &stem, const std::string &explicit_path,
                   std::initializer_list<const char *> env_vars,
-                  const CandidateOptions &opts = {}) {
+                  const CandidateOptions &opts, SonameFormat format) {
   std::vector<std::string> out;
   if (!explicit_path.empty()) {
     out.emplace_back(explicit_path);
@@ -103,21 +131,25 @@ engine_candidates(const std::string &stem, const std::string &explicit_path,
     return out;
   }
   if (opts.soversion > 0) {
-    std::string soname = versioned_library_name(stem, opts.soversion);
+    std::string soname = versioned_library_name(stem, opts.soversion, format);
     if (!soname.empty()) {
       out.emplace_back(std::move(soname));
     }
   }
   if (opts.platform_only_soname) {
-#ifdef _WIN32
-    out.emplace_back(stem + ".dll");
-    out.emplace_back("lib" + stem + ".dll");
-#elif defined(__APPLE__)
-    out.emplace_back("lib" + stem + ".dylib");
-    out.emplace_back("lib" + stem + ".so");
-#else
-    out.emplace_back("lib" + stem + ".so");
-#endif
+    switch (format) {
+    case SonameFormat::Windows:
+      out.emplace_back(stem + ".dll");
+      out.emplace_back("lib" + stem + ".dll");
+      break;
+    case SonameFormat::Darwin:
+      out.emplace_back("lib" + stem + ".dylib");
+      out.emplace_back("lib" + stem + ".so");
+      break;
+    case SonameFormat::Elf:
+      out.emplace_back("lib" + stem + ".so");
+      break;
+    }
   } else {
     out.emplace_back("lib" + stem + ".so");
     if (opts.include_cwd_dot_slash) {
@@ -132,10 +164,18 @@ engine_candidates(const std::string &stem, const std::string &explicit_path,
     }
   }
   if (opts.include_dir_envs) {
-    append_env_dirs(out, "EON_POTENTIALS_PATH", stem);
-    append_env_dirs(out, "RGPOT_ENGINE_PATH", stem);
+    append_env_dirs(out, "EON_POTENTIALS_PATH", stem, format);
+    append_env_dirs(out, "RGPOT_ENGINE_PATH", stem, format);
   }
   return out;
+}
+
+inline std::vector<std::string>
+engine_candidates(const std::string &stem, const std::string &explicit_path,
+                  std::initializer_list<const char *> env_vars,
+                  const CandidateOptions &opts = {}) {
+  return engine_candidates(stem, explicit_path, env_vars, opts,
+                           host_soname_format());
 }
 
 inline bool open_first_candidate(DynLib &lib,
