@@ -1,8 +1,12 @@
 #!/usr/bin/env python3
 """Pin the dynamic symbols of librgpot built with rgpot-core.
 
-On Linux the names are read with ``nm -D``, on macOS with ``nm -gU`` and
-the platform's leading underscore removed; the expected sets are the same.
+On Linux the names are read with ``nm -D``. On macOS they are read with
+``nm -m -U``: a private external symbol is not an export, and one leading
+underscore is removed. The expected sets are the same. ``nm -g`` is the
+wrong reader here. It counts private externals, so a static archive's
+hidden pair-test symbols and the Fortran kernels (once they are private
+external) inflate the ``rgpot_*`` count.
 
 The C++ side of the umbrella exports 79 rgpot_* symbols: two
 Muller-Brown entry points, three collinear LEPS entry points, 22 MD
@@ -65,12 +69,38 @@ def read_baseline(path: Path) -> set[str]:
     return names
 
 
-def nm_names(lib: Path, macho: bool | None = None) -> set[str]:
+def macho_export_names(nm_text: str) -> set[str]:
+    """Defined external symbols from ``nm -m`` text.
+
+    Private external and non-external symbols are not dynamic exports.
+    One leading underscore is removed, matching ``macho_external`` in
+    scripts/rust_core_public_object.py, so the names compare with the
+    ELF set. An emulated-TLS symbol (``___emutls_v.*``) and a C++
+    typeinfo symbol (``__ZTS*`` / ``__ZTI*``) lose one underscore and
+    do not start with ``rgpot_``.
+    """
+    names: set[str] = set()
+    for line in nm_text.splitlines():
+        if " external " not in line or "private external" in line or "non-external" in line:
+            continue
+        name = line.split()[-1]
+        names.add(name[1:] if name.startswith("_") else name)
+    return names
+
+
+def nm_names(lib: Path, macho: bool | None = None, *, export_set: bool = False) -> set[str]:
     """Defined global names of an archive, or the exported names of a
     shared library. Mach-O names lose the leading underscore the platform
-    adds, so the two formats compare alike."""
+    adds, so the two formats compare alike.
+
+    ``export_set`` is the umbrella. On Mach-O that is ``nm -m -U`` with
+    private externals dropped. The Rust archive is read with ``nm -gU``
+    so its baseline still sees every defined ``rgpot_*`` global.
+    """
     macho = sys.platform == "darwin" if macho is None else macho
-    if macho:
+    if macho and export_set:
+        cmd = ["nm", "-m", "-U", str(lib)]
+    elif macho:
         cmd = ["nm", "-g", "-U", str(lib)]
     elif lib.name.endswith((".a", ".lib")):
         cmd = ["nm", "-g", "--defined-only", str(lib)]
@@ -80,6 +110,8 @@ def nm_names(lib: Path, macho: bool | None = None) -> set[str]:
     if proc.returncode != 0:
         sys.stderr.write(proc.stderr)
         raise SystemExit(f"nm failed on {lib}")
+    if macho and export_set:
+        return macho_export_names(proc.stdout)
     names = defined(proc.stdout)
     if macho:
         names = {name[1:] if name.startswith("_") else name for name in names}
@@ -136,7 +168,7 @@ def main() -> None:
     for path in args.baselines:
         wanted.update(read_baseline(path))
     archived = {name for name in nm_names(args.archive) if name.startswith("rgpot_")}
-    evaluate(nm_names(args.shared), archived, wanted, args.public)
+    evaluate(nm_names(args.shared, export_set=True), archived, wanted, args.public)
 
 
 if __name__ == "__main__":
