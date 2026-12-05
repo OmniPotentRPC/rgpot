@@ -7,7 +7,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- towncrier release notes start -->
 
-## [3.9.0] - 2026-12-04
+## [3.9.0] - 2026-12-05
 
 [3.9.0]: https://github.com/OmniPotentRPC/rgpot/tree/v3.9.0
 
@@ -156,6 +156,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   and forces could differ in the last bits.
   The installed CMake package passes a Fortran contraction flag only when
   the Fortran compiler accepts `-ffp-contract=off`.
+- A C++ program on macOS that links an installed static rgpot finds the gfortran runtime, including the emulated TLS library, when Apple clang performs the link.
+- A Lennard-Jones force evaluated while a worker thread is exiting no longer aborts on macOS. The neighbour walk takes every pair once linkcell's thread-local storage is gone.
+- MinGW builds join the OpenMP thread pool and wait for detached OpenMP workers before process exit only when rgpot is linked into the executable. libgomp otherwise releases docked workers from a pthread key destructor without joining them, and detaches workers that leave a shrunk or nested team. If ExitProcess terminates a worker while it holds winpthreads locks during teardown, libstdc++ key deletion at DLL detach can wait forever under wine, holding a passed ThreadTeam shard until the 480 second timeout. The same cases finish in under 20 seconds when the process exits. Cases that only grow a pool, and the copies limited to one or two threads, were already exiting. A DLL does not register the exit wait. Its atexit table runs at detach, under the loader lock, and joining workers there would deadlock.
+- MinGW builds keep per-thread scratch objects and per-thread error strings on the heap. With mingw-w64 11.0.1, when the emutls key was created first, thread exit frees the emulated TLS block before those destructors run. When the atexit key was created first, the block is still live. Upstream mingw-w64 8e06daa (2024-12-05) runs key destructors in reverse. __cxa_thread_atexit keeps its own pointer, so the destructor still reaches the object. After delete, the slot is cleared, and a later destructor on that thread gets a new object.
+  A fault at thread exit under wine, in the threaded potential tests, is the suspected failure this removes.
+- On macOS, ORCACPot opens the versioned library liborcac.1.dylib
+  before liborcac.dylib. Linux still opens liborcac.so.1.
+- The MinGW thread-local header declares thread atexit itself.
+  When _GLIBCXX_NOTHROW is defined the declaration uses it, and
+  otherwise it uses noexcept. thread_local_nothrow_check is a static
+  library that compiles that noexcept declaration.
+  The layout tests keep their abi alias.
+- The cell-list EAM bit comparison evaluates the direct pair loop with the kernel exponential, so the check stays exact where the C library exp is only within one ulp.
+- The cell-list EAM exponential table is one private copy in the
+  library. GCC emitted the inline array as a unique global, which
+  abi_symbols reported. The public C ABI is unchanged.
+- The half-shell neighbour list compiles with floating-point contraction
+  off, matching the other potential libraries.
+- macOS builds keep the Fortran kernels' C entry points inside librgpot. Those names stay available to the C++ potentials and are not part of the shared library's export set, matching the Linux library.
+- rgpot-pair turns floating-point contraction off for the Morse and Gupta C kernels under clang-cl, and passes /fp:precise to MSVC in place of a GCC option it ignored. GCC and Clang builds keep -ffp-contract=off.
 
 ### Miscellaneous
 
@@ -165,6 +185,79 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   frozen Lennard-Jones cell checks the shifted Lennard-Jones match
   without LAMMPS.
 
+### Developer
+
+- CambridgeMorseTest, EAMCellPotTest, EMTPotTest and LongRangeTest are
+  compiled with floating-point contraction off. Apple Clang fuses the
+  plain product sums in those tests. The triclinic cell-list EAM golden
+  then disagrees with the unfused kernel, the EMT and long-range stress
+  step sweeps lose their convergence plateau, and the Cambridge Morse
+  reference sum is no longer the unfused one it is compared with bit
+  for bit. Library, CLI and crate behaviour are unchanged.
+- Documentation example replay keeps the link line meson recorded for a static librgpot when the example also names a system library such as pthread. That line carries rocksdb, which the macOS static archive needs.
+- Rust CI now release-builds rgpot-pair on x86_64 Linux and fails when
+  the Gupta kernel object contains a fused multiply-add. Library, CLI
+  and crate behaviour are unchanged.
+- The CMake halfshell test archive appends the contraction-off flag
+  beside any other per-source compile option. It skips a source only
+  when that flag is already present.
+  Library, CLI and crate behaviour are unchanged.
+- The CppCore/tests/registry.txt comment for MdProjectedLangevinTest
+  states how meson, CMake and the coverage script scale its timeout.
+  The meson.build and test comments point to that entry and state only
+  that RGPOT_COVERAGE cuts the free-energy case to a quarter of its
+  steps.
+- The EMT allocation tracker test locks an atomic flag instead of a
+  mutex. operator delete is noexcept, and locking a destroyed mutex
+  throws system_error on MSYS2 winpthreads after the test has passed.
+- The EMT triclinic stress check treats step 1e-5 as on the plateau when
+  it is at most 2.0 times the best other step plus a 2e-9 roundoff floor
+  (1% of the existing 2e-7 absolute bound). The ratio alone chases
+  cross-platform finite-difference noise: on one macOS CI run the 1e-5
+  step was 2.12 times the best other step, on Linux (GCC) it is close to
+  1.7 times. The floor absorbs that noise without weakening the check's
+  ability to catch an actual stress-formula regression, which would push
+  the error towards the absolute bound instead. The absolute error
+  stays under 2e-7.
+- The MSYS2 MINGW64 and mingw-w64 wine CI jobs build in release mode.
+  A HessianTest timeout at -O0 is the suspected reason.
+  NeighbourLayerTest is in that same suspected group. The jobs lose
+  their -O0 coverage.
+- The MinGW wine job runs the MEAM stress bench error check through the exe wrapper.
+  Wine tests run through ci/gha/wine_wrapper.sh, which writes the program stdout and stderr after wine returns.
+  A SIGTERM during that run writes the same streams and exits with wine's status, or with 128 plus the signal.
+  A finished test waiting on a pipe that wineserver still holds is the suspected hang this avoids.
+  Library, CLI and crate behaviour are unchanged.
+- The OpenMP crossover benchmark sets MSYS to noglob on git commands
+  that peel a revision. The MSYS runtime otherwise turns HEAD^{tree}
+  into HEAD^tree, and rev-parse exits 128. Other MSYS tokens are kept.
+  Linux and macOS git ignore MSYS.
+- The OpenMP crossover provenance cases timeout is 120 seconds, up from
+  the 30 second default. The projected Langevin sampling test timeout is
+  480 seconds, up from 240. macOS CI killed both at the old limits.
+  Library, CLI and crate behaviour are unchanged.
+- The OpenMP crossover provenance tests set MSYS to noglob before
+  calling git. The MSYS runtime otherwise turns HEAD^{tree} into
+  HEAD^tree, and rev-parse exits 128.
+- The build comments and the build options page now limit the MSVC
+  contraction claim to Visual Studio 2022 and later.
+  The fp-contract probe does not handle earlier cl.
+  Library, CLI and crate behaviour are unchanged.
+- The large-cell NeighbourLayerTest reference skips a pair only when its fractional separation along some cell axis puts every image beyond the cutoff.
+  Every pair the cutoff admits is still folded and compared, in every build type.
+  Where FMA runs in software, as under MSVC, the case drops from about three minutes to under three seconds.
+  The mingw-w64 wine job keeps one persistent wineserver for the whole test run, so no test starts while a server is shutting down.
+  Library, CLI and crate behaviour are unchanged.
+- The meson and CMake test registry job runs the floating-point parity
+  checker's self-check before either build is configured.
+  The check exercises the flag parser that comparison trusts.
+  Library, CLI and crate behaviour are unchanged.
+- The projected Langevin test comment names the timeout= atom in CppCore/tests/registry.txt, and meson scales that timeout when a sanitizer is on.
+- The test list parity selftest passes a CTest configuration when
+  the build records configuration types. The JSON listing then keeps
+  a test whose name contains spaces on a multi-config generator.
+  A Ninja Multi-Config probe covers that listing.
+  Library, CLI and crate behaviour are unchanged.
 
 ## [3.8.0] - 2026-11-29
 
