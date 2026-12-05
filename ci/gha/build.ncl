@@ -427,6 +427,11 @@ in
         & { name = "Run Rust doc-tests" },
         S.run_pixi "bash tools/check_header_drift.sh"
         & { name = "Check rgpot.h is what cbindgen generates" },
+        {
+          name = "rgpot-pair contraction stays off",
+          "if" = "runner.os == 'Linux' && runner.arch == 'X64'",
+          run = "bash ci/check-pair-fp-contract.sh",
+        },
       ],
     },
     client_bridge_stress = {
