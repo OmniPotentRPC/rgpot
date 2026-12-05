@@ -405,6 +405,11 @@ public:
       ops.set(opIdx++, ::Capabilities::Operation::STRESS);
     }
     caps.setEnergyStochastic(energyOnly());
+    // The schema default is unknown, which is what an older server leaves
+    // unset. This server classifies the potential it is serving.
+    caps.setPeriodic(m_potential->caps().periodic
+                         ? ::Capabilities::PeriodicSupport::SUPPORTED
+                         : ::Capabilities::PeriodicSupport::UNSUPPORTED);
     rgpot::abi::fill_compatibility(caps);
     return kj::READY_NOW;
   }
