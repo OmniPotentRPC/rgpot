@@ -15,42 +15,64 @@ if [[ "$(uname -s)" != "Linux" || "$(uname -m)" != "x86_64" ]]; then
   exit 0
 fi
 
-if ! command -v objdump >/dev/null 2>&1; then
-  echo "objdump is required for the rgpot-pair contraction check" >&2
-  exit 1
-fi
+for tool in ar objdump python3; do
+  if ! command -v "${tool}" >/dev/null 2>&1; then
+    echo "${tool} is required for the rgpot-pair contraction check" >&2
+    exit 1
+  fi
+done
 
-cargo build --locked --release -p rgpot-pair
+tmp="$(mktemp -d)"
+trap 'rm -rf "$tmp"' EXIT
 
-# CARGO_TARGET_DIR, build.target-dir and CARGO_BUILD_TARGET all move the
-# output, so ask cargo for the target directory and search below it.
-target_dir="$(
-  cargo metadata --locked --format-version 1 --no-deps \
-    | sed -n 's/.*"target_directory":"\([^"]*\)".*/\1/p'
+# Read out_dir straight from cargo's build-script-executed message for
+# this build. That covers both rgpot-pair-<hash>/out (older cargo) and
+# rgpot-pair/<hash>/out (newer cargo), honours CARGO_TARGET_DIR,
+# CARGO_BUILD_TARGET and CARGO_BUILD_BUILD_DIR (including symlinks),
+# and cannot pick a stale archive from another toolchain or target.
+cargo build --locked --release -p rgpot-pair \
+  --message-format=json-render-diagnostics >"$tmp/cargo.json"
+
+out_dir="$(
+  python3 - "$tmp/cargo.json" <<'PY'
+import json
+import sys
+
+out_dirs = []
+with open(sys.argv[1], encoding="utf-8") as fh:
+    for line in fh:
+        line = line.strip()
+        if not line:
+            continue
+        msg = json.loads(line)
+        if msg.get("reason") != "build-script-executed":
+            continue
+        libs = msg.get("linked_libs") or []
+        if any(
+            lib == "rgpot_cluster_kernels" or lib.endswith("=rgpot_cluster_kernels")
+            for lib in libs
+        ):
+            out_dir = msg.get("out_dir")
+            if out_dir:
+                out_dirs.append(out_dir)
+
+if len(out_dirs) != 1:
+    sys.stderr.write(
+        f"expected one rgpot_cluster_kernels build-script out_dir, found {len(out_dirs)}\n"
+    )
+    sys.exit(1)
+
+print(out_dirs[0])
+PY
 )"
-if [[ -z "${target_dir}" || ! -d "${target_dir}" ]]; then
-  echo "cargo metadata gave no target directory" >&2
-  exit 1
-fi
-# Older cargo writes build script output to rgpot-pair-<hash>/out and
-# newer cargo writes it to rgpot-pair/<hash>/out, so match both.
-lib="$(
-  find "${target_dir}" \
-    \( -path '*/release/build/rgpot-pair-*/out/*' \
-    -o -path '*/release/build/rgpot-pair/*/out/*' \) \
-    -name librgpot_cluster_kernels.a -printf '%T@ %p\n' \
-    | sort -n \
-    | tail -n 1 \
-    | cut -d' ' -f2-
-)"
-if [[ -z "${lib}" || ! -f "${lib}" ]]; then
-  echo "librgpot_cluster_kernels.a was not produced by the release build" >&2
+
+lib="${out_dir}/librgpot_cluster_kernels.a"
+if [[ ! -f "${lib}" ]]; then
+  echo "librgpot_cluster_kernels.a was not produced at ${lib}" >&2
   exit 1
 fi
 lib="$(realpath -- "${lib}")"
 
-tmp="$(mktemp -d)"
-trap 'rm -rf "$tmp"' EXIT
 (cd "$tmp" && ar x "${lib}")
 shopt -s nullglob
 objs=("$tmp"/*gupta.o)
@@ -62,7 +84,20 @@ fi
 # Disassemble to a file first so an objdump failure stops the script
 # instead of reading as a count of zero.
 objdump -d "${objs[0]}" >"$tmp/gupta.dis"
-count="$(grep -Ec '[[:space:]]vf(madd|msub|nmadd|nmsub)' "$tmp/gupta.dis" || true)"
+if ! grep -Eq '^[0-9a-fA-F]+[[:space:]]+<gupta_avx2(\.[^>]+)?>:' "$tmp/gupta.dis"; then
+  echo "expected gupta_avx2 symbol in ${objs[0]} disassembly" >&2
+  exit 1
+fi
+
+set +e
+count="$(grep -Ec '[[:space:]]vf(madd|msub|nmadd|nmsub)' "$tmp/gupta.dis")"
+grep_rc=$?
+set -e
+if [[ "${grep_rc}" -gt 1 ]]; then
+  echo "grep failed while inspecting ${objs[0]} disassembly" >&2
+  exit 1
+fi
+
 echo "gupta fused multiply-add count: ${count} (${lib})"
 if [[ "${count}" != "0" ]]; then
   echo "contraction is on in the cargo release build of rgpot-pair" >&2
