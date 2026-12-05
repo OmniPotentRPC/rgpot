@@ -29017,9 +29017,9 @@ GCC and Clang take `-ffp-contract=off` when the compiler accepts it.
 MSVC takes `/fp:precise`.
 From Visual Studio 2022 on, that mode does not contract by default.
 Earlier cl defaults `/fp:precise` to `fp_contract(on)` and can contract.
-The probe does not handle that compiler,
-where `#pragma fp_contract(off)` or `/fp:strict` turns contraction off.
-clang-cl takes `/fp:precise` followed by `/clang:-ffp-contract=off`.
+The probe does not handle that compiler, where `#pragma fp_contract(off)` or
+`/fp:strict` turns contraction off. clang-cl takes `/fp:precise` followed by
+`/clang:-ffp-contract=off`.
 On clang-cl, `/fp:precise` maps to contraction on, and a driver
 `-ffp-contract=off` is ignored in either order.
 `/fp:strict` also turns contraction off and enables strict exceptions, so it is
