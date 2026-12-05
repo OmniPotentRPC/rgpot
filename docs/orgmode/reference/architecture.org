@@ -23,7 +23,8 @@ These are compiled in every build of the main library (every build except
 - =LJPot= (=PotType::LJ=) :: Standard 12-6 Lennard-Jones.
 Configurable via =LJConfig= (=u0=, =cutoff=, =psi=, =switch_width=).
 - =LJClusterPot= (=PotType::LJCluster=) :: 12-6 Lennard-Jones on free
-  boundaries, for isolated clusters; the cell is ignored.
+  boundaries, for isolated clusters. Pair vectors ignore the cell. A requested
+  stress uses the cell volume.
 Configurable via =LJClusterConfig= (=u0=, =cutoff=, =psi=, =switch_width=).
 - =MorsePot= (=PotType::Morse=) :: Pairwise Morse with a shifted cutoff,
   platinum parameters by default.

@@ -361,7 +361,7 @@ In particular, a missing or singular cell and an enabled term that cannot
 provide stress leave =has_stress= at 0.
 Turning the request on does not change the energy or forces.
 
-Native support is available for periodic Lennard-Jones, Morse, ZBL, EAM,
+Native support is available for periodic Lennard-Jones, free-boundary Lennard-Jones, Morse, ZBL, EAM,
 tabulated
 EAM/Finnis--Sinclair, MEAM, EMT, Sutton--Chen, Stillinger--Weber, Lenosky silicon, Tersoff Si/C,
 D2, CPMD's D2, D3, periodic D4, QDO and NLH dispersion, and DSF, Ewald and SPME
@@ -1166,13 +1166,18 @@ explicit LJClusterPot(const LJClusterConfig &c);
 #+end_src
 
 - Inputs :: a =rgpot::LJClusterConfig=.
-- Units :: energy in eV, forces in eV/Angstrom.
+- Units :: energy in eV, forces in eV/Angstrom, stress in eV/Angstrom^3.
 - Outputs :: the pair kernel of =rgpot::LJPot= with free boundaries.
   The cell is never used to fold pair vectors, and =caps().periodic= is false.
+  =caps().stress= is true.
+  When =compute_stress= is set and the cell volume is positive, the call writes
+  the Cauchy stress of the unwrapped pairs, using the same force scale as the
+  energy, including a quintic switch.
+  A missing or singular cell leaves =has_stress= at 0 and the tensor zero.
+  A force-only call does not change the energy or the forces.
   A cutoff of 0 or less keeps every pair in the kernel, and a cutoff of 0 makes
   the energy shift infinite.
   Atomic numbers are not read.
-  The force call stores =has_stress= 0 and a zero tensor.
 - Errors :: the errors of =rgpot::LJClusterConfig=.
   The direct all-pairs kernel throws =std::bad_alloc= when its scratch
   allocation fails.

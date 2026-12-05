@@ -285,6 +285,7 @@ STRESS_CASES = [
         marks=needs_dftd4,
         id="d4",
     ),
+    ("ljcluster", cluster, {"u0": 0.0104, "psi": 3.40, "cutoff": 8.5}, True, True),
     ("emt", copper, {}, True, True),
     pytest.param(
         "d3",
@@ -306,7 +307,6 @@ FORTRAN_STRESS = [
 ]
 
 NO_STRESS = [
-    ("ljcluster", cluster, {"u0": 0.0104, "psi": 3.40, "cutoff": 8.5}, True),
     (
         "mullerbrown",
         lambda: Atoms(

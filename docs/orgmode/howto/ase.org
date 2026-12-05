@@ -113,9 +113,9 @@ Voigt order (xx, yy, zz, yz, xz, xy) with the ASE sign, \(\sigma = V^{-1}
 | Property                 | Kernels                                                    |
 |--------------------------+------------------------------------------------------------|
 | =energy=, =free_energy=, =forces= | every kernel                                      |
-| =stress= | =LJPot=, =MorsePot=, =D2Pot=, =D2CpmdPot=, =StillingerWeberSi=, =TersoffSiC=, Fortran =SWPot=, =TersoffPot=, =LenoskyPot=, =CuH2Pot= and =EAMAlPot=, =IPIPot=, =SumPot= when at least one term is enabled and every enabled term reports it, =EAMTablePot=, =MEAMPot=, =EMTPot=, =D3Pot=, =D4Pot= with =periodic= true, in-process =GromacsPot= and =OpenMMPot=, =LammpsPot= when a lammpc profile declares it |
+| =stress= | =LJPot=, =LJClusterPot=, =MorsePot=, =D2Pot=, =D2CpmdPot=, =StillingerWeberSi=, =TersoffSiC=, Fortran =SWPot=, =TersoffPot=, =LenoskyPot=, =CuH2Pot= and =EAMAlPot=, =IPIPot=, =SumPot= when at least one term is enabled and every enabled term reports it, =EAMTablePot=, =MEAMPot=, =EMTPot=, =D3Pot=, =D4Pot= with =periodic= true, in-process =GromacsPot= and =OpenMMPot=, =LammpsPot= when a lammpc profile declares it |
 | =energies= | =LJPot=, =LJClusterPot=, =MorsePot=, =EAMTablePot=, =EMTPot= |
-| =stresses= | =LJPot=, =MorsePot=, =EMTPot=, and a default =EAMTablePot= |
+| =stresses= | =LJPot=, =LJClusterPot=, =MorsePot=, =EMTPot=, and a default =EAMTablePot= |
 
 =free_energy= equals =energy=: these potentials have no electronic entropy term.
 For =LJPot=, =LJClusterPot=, =MorsePot= and =EAMTablePot=, a pair term goes half
