@@ -168,7 +168,12 @@ def test_implemented_properties_by_capabilities() -> None:
 
     if rgpot.has_fortran_pots:
         eam = RgpotCalculator("eam_al")
-        assert eam.implemented_properties == ["energy", "free_energy", "forces"]
+        assert eam.implemented_properties == [
+            "energy",
+            "free_energy",
+            "forces",
+            "stress",
+        ]
         eam_num = RgpotCalculator("eam_al", numerical_stress=True)
         assert eam_num.implemented_properties == [
             "energy",
@@ -453,7 +458,8 @@ def test_property_not_implemented_error() -> None:
 
         al = bulk("Al", "fcc", a=4.05, cubic=True)
         al.calc = RgpotCalculator("eam_al")
-        for prop in ("stress", "energies", "stresses"):
+        assert np.all(np.isfinite(al.calc.get_property("stress", al)))
+        for prop in ("energies", "stresses"):
             with pytest.raises(PropertyNotImplementedError):
                 al.calc.get_property(prop, al)
 

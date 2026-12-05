@@ -613,8 +613,8 @@ The numbers below are from one run; the tests assert looser bounds.
 - On the gather path a new box rebuilds the potential's pair list, so under
   =fix npt=, =fix box/relax= or =fix deform= it is built on every step.
 - The finite-difference virial is only as smooth as the potential's energy.
-  For EMT and =EAMAl= it changed by tens of bar when the strain step was changed
-  around \(10^{-5}\), so their pressure carries that uncertainty.
+  Changing the strain step around \(10^{-5}\) moved that difference by tens of
+  bar.
 - =single= is not provided, so =pair_write= and =compute pair/local= do not
   work.
 - =SWSi1985=, =TersoffSi=, =EAMCell= and the Fortran potentials are accepted but

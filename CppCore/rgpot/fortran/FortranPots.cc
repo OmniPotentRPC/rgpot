@@ -38,6 +38,10 @@ int rgpot_tersoff_force_ws(void *ws, int32_t natoms, const double *positions,
                            double *strain);
 int rgpot_eam_al_force_ws(void *ws, int32_t natoms, const double *positions,
                           const double *cell, double *forces, double *energy);
+int rgpot_eam_al_force_strain_ws(void *ws, int32_t natoms,
+                                 const double *positions, const double *cell,
+                                 double *forces, double *energy,
+                                 double *strain);
 
 /// Kernels dispatching on atomic number.
 int rgpot_fehe_force_ws(void *ws, int32_t natoms, const double *positions,
@@ -149,9 +153,21 @@ FortranWorkspace &FortranWorkspace::operator=(const FortranWorkspace &) {
   }
 
 RGPOT_FORTRAN_POT_IMPL(EDIPPot, rgpot_edip_force_ws, "EDIP")
-RGPOT_FORTRAN_POT_IMPL(EAMAlPot, rgpot_eam_al_force_ws, "EAM-Al")
 
 #undef RGPOT_FORTRAN_POT_IMPL
+
+void EAMAlPot::forceImpl(const ForceInput &in, ForceOut *out) const {
+  ensure_fortran_params();
+  StressAccumulator stress(in, out);
+  const int status = rgpot_eam_al_force_strain_ws(
+      m_ws.get(), static_cast<int32_t>(in.nAtoms), in.pos, in.box, out->F,
+      &out->energy, stress.data());
+  if (status != 0) {
+    raise("EAM-Al", status, m_ws.get());
+  }
+  out->variance = 0.0;
+  stress.publish(in.box);
+}
 
 void LenoskyPot::forceImpl(const ForceInput &in, ForceOut *out) const {
   ensure_fortran_params();

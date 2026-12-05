@@ -302,6 +302,7 @@ FORTRAN_STRESS = [
     ("tersoff", silicon, {}, True, False),
     ("lenosky", silicon, {}, True, False),
     ("cuh2", cuh2, {}, True, False),
+    ("eam_al", aluminium, {}, True, False),
 ]
 
 NO_STRESS = [
@@ -334,7 +335,6 @@ NO_STRESS = [
 
 FORTRAN_NO_STRESS = [
     ("edip", silicon, {}, False),
-    ("eam_al", aluminium, {}, False),
     ("fehe", iron, {}, False),
     (
         "waterh",
