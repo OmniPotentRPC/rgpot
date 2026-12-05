@@ -13,7 +13,7 @@
 using Common = import "common.capnp";
 
 # Additive protocol revision implemented by this schema.
-const protocolMinor :UInt16 = 5;
+const protocolMinor :UInt16 = 6;
 
 # @struct ForceInput
 # @brief Input configuration for a potential energy evaluation.
@@ -114,6 +114,15 @@ struct Capabilities {
   buildVersion   @18 :Text; # Version of the build that produced this message; empty when unknown.
   buildRevision  @19 :Text; # Source revision of that build (e.g. a git commit); empty when unknown.
   energyStochastic @20 :Bool = false; # Protocol minor 5: energy is a statistical estimate and every result carries energyUncertainty.
+  periodic @21 :PeriodicSupport = unknown; # Protocol minor 6: whether the potential applies periodic boundaries. unknown is the default, so a server that predates the field stays unclassified.
+
+  # Whether the potential applies periodic boundaries.
+  # A server that predates the field decodes as unknown.
+  enum PeriodicSupport {
+    unknown @0; # The server did not say whether the potential applies periodic boundaries.
+    unsupported @1; # The potential does not apply periodic boundaries.
+    supported @2; # The potential applies periodic boundaries.
+  }
 
   enum Operation {
     energy         @0;
