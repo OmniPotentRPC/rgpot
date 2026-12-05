@@ -47,10 +47,11 @@ inline constexpr double kC5 = 0x1.1111167a4d017p-7;
 // name. This object is not inline, so it is not unique. Hidden
 // visibility keeps the strong definition out of the dynamic table.
 // exp_aor still indexes it.
+alignas(16)
 #if (defined(__GNUC__) || defined(__clang__)) && !defined(_WIN32) && !defined(__CYGWIN__)
 __attribute__((visibility("hidden")))
 #endif
-alignas(16) extern const std::uint64_t kExpTab[2 * kExpN];
+extern const std::uint64_t kExpTab[2 * kExpN];
 
 inline std::uint64_t as_u64(double x) {
   std::uint64_t u = 0;
