@@ -576,7 +576,18 @@ def test_rpc_calculator_contract_when_potserv_exists(potserv_server) -> None:
         moved.positions[0, 0] += 0.05
         assert "positions" in calc.check_state(moved)
 
-        for prop in ("stress", "dipole", "charges", "magmom"):
+        missing = ("stress", "dipole", "charges", "magmom")
+        if potserv_server.potential == "CuH2":
+            missing = ("dipole", "charges", "magmom")
+            assert "stress" in calc.implemented_properties
+            stress = calc.get_property("stress", atoms)
+            ref_stress = ref_atoms.get_stress()
+            assert stress.shape == (6,)
+            assert np.max(np.abs(ref_stress)) > 0.0
+            np.testing.assert_allclose(
+                stress, ref_stress, rtol=1e-12, atol=EXACT_MATCH_ATOL
+            )
+        for prop in missing:
             with pytest.raises(PropertyNotImplementedError):
                 calc.get_property(prop, atoms)
 
