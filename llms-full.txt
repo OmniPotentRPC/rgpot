@@ -41778,6 +41778,16 @@ towncrier marker.
 
 ## Unreleased
 
+The test list parity selftest passes a CTest configuration when
+the build records configuration types. The JSON listing then keeps
+a test whose name contains spaces on a multi-config generator.
+A Ninja Multi-Config probe covers that listing.
+Library, CLI and crate behaviour are unchanged.
+
+macOS builds keep the Fortran kernels' C entry points inside librgpot. Those names stay available to the C++ potentials and are not part of the shared library's export set, matching the Linux library.
+
+The cell-list EAM bit comparison evaluates the direct pair loop with the kernel exponential, so the check stays exact where the C library exp is only within one ulp.
+
 The cell-list EAM exponential table is one private copy in the
 library. GCC emitted the inline array as a unique global, which
 abi_symbols reported. The public C ABI is unchanged.
@@ -41808,6 +41818,12 @@ Library, CLI and crate behaviour are unchanged.
 
 The half-shell neighbour list compiles with floating-point contraction
 off, matching the other potential libraries.
+
+A Lennard-Jones force evaluated while a worker thread is exiting no longer aborts on macOS. The neighbour walk takes every pair once linkcell's thread-local storage is gone.
+
+Documentation example replay keeps the link line meson recorded for a static librgpot when the example also names a system library such as pthread. That line carries rocksdb, which the macOS static archive needs.
+
+A C++ program on macOS that links an installed static rgpot finds the gfortran runtime, including the emulated TLS library, when Apple clang performs the link.
 
 CambridgeMorseTest, EAMCellPotTest, EMTPotTest and LongRangeTest are
 compiled with floating-point contraction off. Apple Clang fuses the
@@ -41857,6 +41873,10 @@ HEAD^tree, and rev-parse exits 128.
 
 On macOS, ORCACPot opens the versioned library liborcac.1.dylib
 before liborcac.dylib. Linux still opens liborcac.so.1.
+
+Rust CI now release-builds rgpot-pair on x86_64 Linux and fails when
+the Gupta kernel object contains a fused multiply-add. Library, CLI
+and crate behaviour are unchanged.
 
 rgpot-pair turns floating-point contraction off for the Morse and Gupta C kernels under clang-cl, and passes /fp:precise to MSVC in place of a GCC option it ignored. GCC and Clang builds keep -ffp-contract=off.
 
@@ -44495,11 +44515,15 @@ its index fits in memory and otherwise streams. `setNeighbourMode`
 selects a mode. With a stored list, below `EAM::kTeamMinAtoms` atoms, the
 force loop visits each atom's partners in increasing index order. That
 is the same arithmetic, on the same pairs, as the direct double loop,
-and the energy and forces match that loop bit for bit. A streaming
-evaluation walks the cells twice, once for the density and once for the
-forces, and stores no pair list. It evaluates the pair terms from cubic
-Hermite tables (`CppCore/rgpot/EAM/StreamSpline.hpp`) instead of
-`std::exp`, so it is not bit-identical to the direct loop.
+and the energy and forces match that loop bit for bit. Both evaluate
+`rgpot::eam::exp`. glibc `exp` matches that function.
+The MSVC Universal CRT `exp` is usually within one ulp of it, so a bit
+compare against `std::exp` fails there.
+A streaming evaluation walks the cells twice, once for the density and
+once for the forces, and stores no pair list. It evaluates the pair
+terms from cubic Hermite tables (`CppCore/rgpot/EAM/StreamSpline.hpp`)
+instead of `rgpot::eam::exp`, so it is not bit-identical to the direct
+loop.
 
 The stored list is the neighbours inside the cutoff plus the skin. On a
 bulk aluminium crystal that is a few dozen neighbours per atom, not one
