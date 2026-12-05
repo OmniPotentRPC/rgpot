@@ -60,6 +60,9 @@ potential without =caps()=, or whose =caps()= omits =periodic=, is not checked.
 Pass =allow_periodic_on_free_box=True= only when you do want the periodic
 potential evaluated on the box extents.
 A non-periodic box with no stress returns a zero virial.
+On a periodic box a potential that reports =caps()["periodic"]= false, such as
+=rgpot.LJClusterPot=, sums no image, so =virial="auto"= raises =ValueError=
+rather than drive a barostat with the virial of the isolated atoms.
 Set =virial="none"= when a zero virial is intentional.
 
 Under =mpirun= install mpi4py.

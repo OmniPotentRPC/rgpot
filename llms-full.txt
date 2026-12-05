@@ -1462,6 +1462,9 @@ potential without `caps()`, or whose `caps()` omits `periodic`, is not checked.
 Pass `allow_periodic_on_free_box=True` only when you do want the periodic
 potential evaluated on the box extents.
 A non-periodic box with no stress returns a zero virial.
+On a periodic box a potential that reports `caps()["periodic"]` false, such as
+`rgpot.LJClusterPot`, sums no image, so `virial`"auto"= raises `ValueError`
+rather than drive a barostat with the virial of the isolated atoms.
 Set `virial`"none"= when a zero virial is intentional.
 
 Under `mpirun` install mpi4py.
@@ -19728,6 +19731,23 @@ Boxes that are periodic in all three directions are not checked.
 `allow_periodic_on_free_box=True` turns the check off.
 The periodic potential is then evaluated on the box extents exactly as before,
 which is only meaningful when that cell is the intended periodic cell.
+
+### Periodic boxes and image-free potentials
+
+A potential whose `caps()` mapping has `periodic` false sums no periodic image.
+On a periodic box its stress, when it has one, is the virial of the isolated
+atoms over the box volume.
+That tensor would give `fix npt`, `fix nph` and `fix box/relax` a pressure that
+ignores every pair across a face.
+With `virial`"auto"= the constructor therefore raises `ValueError`
+when all three LAMMPS boundaries are periodic and the potential reports
+`periodic` false, for example `LJClusterPot` or `D3Pot`.
+The message names the potential and points to `virial`"none"=.
+The check runs before any fix is created.
+With `virial`"none"= the potential runs with a zero virial, and its energy and
+forces are still those of the atoms without images.
+A potential with no `caps()` method, or whose mapping has no `periodic` entry,
+is not checked.
 
 The evaluation is in increasing atom-ID order.
 Returned forces are mapped back to each rank's local order.
@@ -41892,6 +41912,13 @@ Library, CLI and crate behaviour are unchanged.
 
 The half-shell neighbour list compiles with floating-point contraction
 off, matching the other potential libraries.
+
+`rgpot.lammps.FixExternal` raises `ValueError` on a periodic LAMMPS box
+when `virial="auto"` and the potential reports `caps()["periodic"]` as
+false, for example `rgpot.LJClusterPot` or `rgpot.D3Pot`. Such a
+potential sums no periodic image, so its stress would drive `fix npt`
+with the pressure of the isolated atoms. Pass `virial="none"` to run it
+with a zero virial.
 
 LJClusterPot publishes an opt-in Cauchy stress for its unwrapped pairs,
 in eV/Angstrom^3, when the cell volume is positive. A missing or
