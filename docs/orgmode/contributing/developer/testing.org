@@ -71,15 +71,15 @@ which fails when a source both build systems compile gets different contraction
 or fast-math flags from each.
 It also runs =tools/check_halfshell_fp_contract.py= on each file.
 That fails unless every halfshell source, including =NeighbourList.cc=,
-=Neighbours.cc= and =HalfShell.cc=, is compiled with the contraction-off
-flag exactly once.
+=Neighbours.cc= and =HalfShell.cc=, is compiled with the contraction-off flag
+exactly once.
 The contraction-off flag is =-ffp-contract=off=, or
-=/clang:-ffp-contract=off= on clang-cl.
-cl.exe takes =/fp:precise= or =/fp:strict= instead.
+=/clang:-ffp-contract=off= on clang-cl. cl.exe takes =/fp:precise= or
+=/fp:strict= instead.
 =/fp:precise= on clang-cl maps to contraction on, so that spelling does not
 count there, and a compile must still carry the flag exactly once.
-Both builds omitting the flag compares equal in the parity check and still
-emits a fused multiply-add.
+Both builds omitting the flag compares equal in the parity check and still emits
+a fused multiply-add.
 The =test_parity= CI job runs it, and =ci_gate= waits on that job.
 The =test_parity= job also runs =tests/test_halfshell_fp_contract.py=.
 
