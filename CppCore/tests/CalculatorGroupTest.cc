@@ -130,13 +130,42 @@ TEST_CASE("calculator-group C ABI exports unmangled symbols",
   INFO("symbol missing from " << path);
   REQUIRE(missing == nullptr);
 #else
+  // Diagnostics for the static probe. Catch2 reports a fatal signal at
+  // the last assertion and does not attach INFO to that report, so each
+  // call is preceded by its own null check. The line of the last check
+  // that passed is the call that faulted. A null dlsym fails here and
+  // the pointer is not called. This does not change a successful probe.
+  UNSCOPED_INFO("static probe: before dlopen(nullptr, RTLD_NOW)");
+  REQUIRE(kCalculatorAbiSymbols.size() == 3);
   void *self = dlopen(nullptr, RTLD_NOW);
-  const char *missing =
-      self == nullptr ? "dlopen(nullptr)" : firstMissing(self);
-  if (self != nullptr)
-    dlclose(self);
-  INFO("symbol missing from statically linked test binary: " << missing);
-  REQUIRE(missing == nullptr);
+  UNSCOPED_INFO("static probe: dlopen returned "
+                << static_cast<const void *>(self));
+  REQUIRE(self != nullptr);
+
+  UNSCOPED_INFO("static probe: before dlsym rgpot_mpi_host_abi_version");
+  REQUIRE(self != nullptr);
+  void *sym_abi = dlsym(self, "rgpot_mpi_host_abi_version");
+  UNSCOPED_INFO("static probe: dlsym rgpot_mpi_host_abi_version returned "
+                << static_cast<const void *>(sym_abi));
+  REQUIRE(sym_abi != nullptr);
+
+  UNSCOPED_INFO("static probe: before dlsym rgpot_mpi_bind_calculators");
+  REQUIRE(self != nullptr);
+  void *sym_bind = dlsym(self, "rgpot_mpi_bind_calculators");
+  UNSCOPED_INFO("static probe: dlsym rgpot_mpi_bind_calculators returned "
+                << static_cast<const void *>(sym_bind));
+  REQUIRE(sym_bind != nullptr);
+
+  UNSCOPED_INFO("static probe: before dlsym rgpot_mpi_share_bytes");
+  REQUIRE(self != nullptr);
+  void *sym_share = dlsym(self, "rgpot_mpi_share_bytes");
+  UNSCOPED_INFO("static probe: dlsym rgpot_mpi_share_bytes returned "
+                << static_cast<const void *>(sym_share));
+  REQUIRE(sym_share != nullptr);
+
+  UNSCOPED_INFO("static probe: before dlclose");
+  REQUIRE(self != nullptr);
+  dlclose(self);
 #endif
 }
 
