@@ -39,7 +39,8 @@ struct BuiltGrid {
   lc_row_grid *handle = nullptr;
   /// linkcell cannot bin this geometry, which is valid: a periodic cell
   /// far longer than its shortest width, or atoms too far apart for a bin
-  /// index. Every pair is then a candidate.
+  /// index. Also set once this thread is exiting, so a destructor can
+  /// still evaluate a force. Every pair is then a candidate.
   bool cannot_bin = false;
   /// Lattice vectors handed over by their length where the cell gave the
   /// negative. A shift the grid reports along such a vector has the
@@ -61,7 +62,7 @@ struct BuiltGrid {
 ///
 /// Throws `std::runtime_error` when no library can be loaded and
 /// `std::invalid_argument` when linkcell refuses the geometry for any
-/// reason other than the two `cannot_bin` covers.
+/// reason other than the cases `cannot_bin` covers.
 RGPOT_LINKCELL_HIDDEN BuiltGrid buildGrid(const double *xyz, std::size_t n, const double *box9,
                                           const bool periodic[3], double search,
                                           bool exclude_self_images);
