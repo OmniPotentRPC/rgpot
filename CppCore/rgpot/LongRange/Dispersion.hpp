@@ -99,6 +99,7 @@ public:
 
   [[nodiscard]] PotCaps caps() const noexcept override {
     return {.reentrancy = Reentrancy::PerInstance,
+            .periodic = cfg_.periodic,
             .stress = cfg_.kind != DispersionKind::MBD &&
                       response_ == nullptr};
   }
