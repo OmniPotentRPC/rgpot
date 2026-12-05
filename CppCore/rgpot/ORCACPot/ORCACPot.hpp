@@ -34,8 +34,9 @@ struct ORCACConfig {
   int maxcore_mb = 0;     ///< `%maxcore` MB per process; 0 omits it.
   double timeout_s = 3600.0; ///< Seconds per ORCA run; 0 waits forever.
   bool restart = true;    ///< Start from the last orbitals (MORead).
-  /// The library to open. Empty searches ORCAC_LIBRARY, RGPOT_ORCAC_ENGINE,
-  /// liborcac.so.1, liborcac.so and the other default names.
+  /// The library to open. Empty searches ORCAC_LIBRARY,
+  /// RGPOT_ORCAC_ENGINE, the versioned soname (liborcac.so.1 on Linux,
+  /// liborcac.1.dylib on macOS), liborcac.so and the other default names.
   std::string engine_path;
 };
 
