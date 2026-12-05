@@ -58,12 +58,45 @@ def run(
     )
 
 
-def output(command: list[str], *, cwd: Path | None = None) -> str:
-    return run(command, cwd=cwd, capture=True).stdout.strip()
+def output(
+    command: list[str],
+    *,
+    cwd: Path | None = None,
+    env: dict[str, str] | None = None,
+) -> str:
+    return run(command, cwd=cwd, env=env, capture=True).stdout.strip()
+
+
+def git_revision_env() -> dict[str, str]:
+    """Keep git rev^{type} arguments intact under the MSYS runtime.
+
+    MSYS git is started with the raw command line. The runtime treats
+    braces as globs, so HEAD^{tree} becomes HEAD^tree and rev-parse
+    exits 128. A final MSYS noglob token turns that glob off. A token
+    that starts with glob: or glob= would turn it back on, so those
+    tokens are dropped first. Other MSYS tokens are kept and noglob
+    is appended. Linux git ignores MSYS.
+    """
+    env = os.environ.copy()
+    kept = []
+    for part in env.get("MSYS", "").split():
+        token = part.lower()
+        if token in {"glob", "noglob"} or token.startswith(
+            ("glob:", "glob=")
+        ):
+            continue
+        kept.append(part)
+    kept.append("noglob")
+    env["MSYS"] = " ".join(kept)
+    return env
 
 
 def commit_provenance(repo: Path, sha: str) -> dict[str, Any]:
-    tree = output(["git", "rev-parse", sha + "^{tree}"], cwd=repo)
+    tree = output(
+        ["git", "rev-parse", sha + "^{tree}"],
+        cwd=repo,
+        env=git_revision_env(),
+    )
     subject = output(["git", "show", "-s", "--format=%s", sha], cwd=repo)
     if output(["git", "cat-file", "-t", tree], cwd=repo) != "tree":
         raise RuntimeError(f"arm tree does not resolve: {tree}")
@@ -761,7 +794,12 @@ def read_samples_gzip(path: Path) -> dict[str, Any]:
 
 def benchmark(args: argparse.Namespace) -> None:
     repo = args.repo.resolve()
-    if output(["git", "rev-parse", args.base_sha + "^{commit}"], cwd=repo) != args.base_sha:
+    peeled = output(
+        ["git", "rev-parse", args.base_sha + "^{commit}"],
+        cwd=repo,
+        env=git_revision_env(),
+    )
+    if peeled != args.base_sha:
         raise RuntimeError("base SHA is not the requested full commit")
     specs = [("stock", args.base_sha, 8192)] + args.arm
     args.worktree_root.mkdir(parents=True, exist_ok=True)
