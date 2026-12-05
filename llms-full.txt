@@ -1193,7 +1193,7 @@ Voigt order (xx, yy, zz, yz, xz, xy) with the ASE sign, \(\sigma = V^{-1}
 | Property                 | Kernels                                                    |
 |--------------------------|------------------------------------------------------------|
 | `energy`, `free_energy`, `forces` | every kernel                                      |
-| `stress` | `LJPot`, `MorsePot`, `D2Pot`, `D2CpmdPot`, `StillingerWeberSi`, `TersoffSiC`, Fortran `SWPot`, `TersoffPot` and `LenoskyPot`, `IPIPot`, `SumPot` when at least one term is enabled and every enabled term reports it, `EAMTablePot`, `MEAMPot`, `EMTPot`, `D3Pot`, `D4Pot` with `periodic` true, in-process `GromacsPot` and `OpenMMPot`, `LammpsPot` when a lammpc profile declares it |
+| `stress` | `LJPot`, `MorsePot`, `D2Pot`, `D2CpmdPot`, `StillingerWeberSi`, `TersoffSiC`, Fortran `SWPot`, `TersoffPot`, `LenoskyPot` and `CuH2Pot`, `IPIPot`, `SumPot` when at least one term is enabled and every enabled term reports it, `EAMTablePot`, `MEAMPot`, `EMTPot`, `D3Pot`, `D4Pot` with `periodic` true, in-process `GromacsPot` and `OpenMMPot`, `LammpsPot` when a lammpc profile declares it |
 | `energies` | `LJPot`, `LJClusterPot`, `MorsePot`, `EAMTablePot`, `EMTPot` |
 | `stresses` | `LJPot`, `MorsePot`, `EMTPot`, and a default `EAMTablePot` |
 
@@ -1209,7 +1209,7 @@ Per-atom values are computed only when asked for, so the first
 `get_potential_energies()` after `get_potential_energy()` costs one more kernel
 call.
 
-`numerical_stress=True` adds `stress` for any kernel that writes none, including EAM-Al, EDIP, FeHe, CuH2, WaterH, D4 with `periodic` left false, Expr, a GROMACS or OpenMM potential loaded from a native engine, and the shifted 12-6 LAMMPS engine, from a central difference over six cell strains of `stress_step`
+`numerical_stress=True` adds `stress` for any kernel that writes none, including EAM-Al, EDIP, FeHe, WaterH, D4 with `periodic` left false, Expr, a GROMACS or OpenMM potential loaded from a native engine, and the shifted 12-6 LAMMPS engine, from a central difference over six cell strains of `stress_step`
 (default 1e-6).
 That is twelve energy calls a stress.
 `get_hessian` raises `NotImplementedError`: no bound potential has an analytic
@@ -7328,11 +7328,11 @@ in [Python API](https://rgpot.rgoswami.me/reference/python_api.html).
 Lengths are Angstrom, energies are eV and forces are eV/Angstrom.
 All seven read the cell as periodic in every direction (by default for
 `EAMTable` and `MEAM`, which also support open boundaries).
-`EMT` and the cell-list `EAM` publish the Cauchy stress when
+`EMT`, the cell-list `EAM` and `CuH2` publish the Cauchy stress when
 `ForceInput::compute_stress` is set.
 `EAMTable` and `MEAM` publish when that request is set, and also when their
 config stress flag is set.
-`CuH2`, `EAMAl` and `FeHe` store `has_stress` 0 and a zero tensor.
+`EAMAl` and `FeHe` store `has_stress` 0 and a zero tensor.
 
 | Name       | C++ class                      | Python           |
 |------------|--------------------------------|------------------|
@@ -7420,6 +7420,12 @@ of a neighbour picks the density it gives.
   Subtracting them makes both vanish at the cutoff, and a pair at `r >` rcut= is
   skipped.
   The slopes do not vanish there.
+- Strain: when a stress is requested, each atom adds half of
+  `weight * vec (x) vec` with `vec = r_j - r_i`.
+  The neighbour list visits both ends, and that product is the pair term plus
+  both embedding legs.
+  The published tensor is that sum divided by the cell volume.
+  A force-only call skips it.
 
 #### Parameters
 
@@ -18016,7 +18022,7 @@ rgpot.CuH2Pot()
   Atomic numbers must be 29 (copper) or 1 (hydrogen), in any order.
 - Units :: energy eV, lengths Angstrom.
 - Outputs :: the Fortran copper-hydrogen embedded-atom kernel.
-  No stress.
+  It publishes stress when a stress is requested.
   It has an analytic Hessian-vector product: `has_analytic_hvp()` is true.
 - Errors :: any other atomic number raises `RuntimeError`
   `CuH2 potential failed (status 2): rgpot_cuh2: atom K has atomic number Z; ...`.
@@ -19244,7 +19250,7 @@ rgpot.ase.RgpotCalculator(potential, *, numerical_stress=False, stress_step=1e-6
   | `LenoskyPot` | yes | no |
   | `EAMAlPot` | no | no |
   | `FeHePot` | no | no |
-  | `CuH2Pot` | no | no |
+  | `CuH2Pot` | yes | no |
   | `WaterHPot` | no | no |
   | `MullerBrownPot` | no | no |
   | `D3Pot` | yes | no |
@@ -23701,7 +23707,9 @@ The porting rules are on
 - Units :: energy in eV, forces in eV/Angstrom.
 - Outputs :: the EAM potential for copper (29) and hydrogen (1) from eOn, with a
   cutoff of 6.1 Angstrom.
-  The force call stores `has_stress` 0 and a zero tensor.
+  When `ForceInput::compute_stress` is set, the call publishes the Cauchy
+  stress, `sigma = (1/V) dE/dε` in eV/Angstrom^3.
+  A force-only call stores `has_stress` 0 and a zero tensor.
 - Errors :: `std::runtime_error` for an atomic number other than 29 or 1, and
   when two atoms occupy the same position.
 
@@ -41541,9 +41549,10 @@ Pure Fortran, testable without the C++ stack.
 `rgpot_<pot>_force_ws(handle, natoms, positions, cell, forces, energy)` on a workspace from `rgpot_fortran_workspace_new`,
 and the handle-free `rgpot_<pot>_force(natoms, positions, cell, forces, energy)`
 on the module's legacy workspace.
-Potentials that take species (FeHe, CuH2, water-H) add
-`atomic_numbers` after `positions` in both, and `rgpot_sw_force_ws` adds a
-`strain` output.
+Potentials that take species (FeHe, CuH2, water-H) add `atomic_numbers` after
+`positions` in both.
+`rgpot_sw_force_ws` and `rgpot_cuh2_force_strain_ws` add a `strain` output.
+`rgpot_cuh2_force_ws` keeps seven arguments.
 `rgpot_<pot>_ensure_params` sets the saved parameter set once.
 The C++ classes call the `_ws` entries.
 
@@ -41665,8 +41674,8 @@ Options come as `key value` pairs separated by spaces.
 | `EAMCell`         | none                                                                     | yes    |
 | `CPMD`            | `params`, a serialized `CPMDParams` file                                 | no     |
 
-A build with the Fortran potentials also accepts `SWSi` and `LenoskySi` (with a
-stress), and `EDIP`, `EAMAl`, `FeHe` and `CuH2` (without one).
+A build with the Fortran potentials also accepts `SWSi`, `LenoskySi` and `CuH2`
+(with a stress), and `EDIP`, `EAMAl` and `FeHe` (without one).
 `SWSi1985` is `StillingerWeberSi` and `SWSi` is the Fortran `SWPot`.
 `TersoffSi` is `TersoffSiC`, which runs the 1989 kernel on every call, including
 an all-silicon one.
@@ -41769,6 +41778,12 @@ Edit `docs/newsfragments/`, never hand-write `## [X.Y.Z]` sections above the
 towncrier marker.
 
 ## Unreleased
+
+CuH2Pot publishes the Cauchy stress when a stress is requested.
+The tensor is the strain derivative of the copper-hydrogen energy,
+in eV per cubic Angstrom. A force-only call leaves the stress unset.
+rgpot_cuh2_force_ws keeps its seven-argument signature, and the new
+entry rgpot_cuh2_force_strain_ws takes the strain output.
 
 The EMT allocation tracker test locks an atomic flag instead of a
 mutex. operator delete is noexcept, and locking a destroyed mutex

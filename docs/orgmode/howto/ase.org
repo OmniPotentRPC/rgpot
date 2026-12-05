@@ -113,7 +113,7 @@ Voigt order (xx, yy, zz, yz, xz, xy) with the ASE sign, \(\sigma = V^{-1}
 | Property                 | Kernels                                                    |
 |--------------------------+------------------------------------------------------------|
 | =energy=, =free_energy=, =forces= | every kernel                                      |
-| =stress= | =LJPot=, =MorsePot=, =D2Pot=, =D2CpmdPot=, =StillingerWeberSi=, =TersoffSiC=, Fortran =SWPot=, =TersoffPot= and =LenoskyPot=, =IPIPot=, =SumPot= when at least one term is enabled and every enabled term reports it, =EAMTablePot=, =MEAMPot=, =EMTPot=, =D3Pot=, =D4Pot= with =periodic= true, in-process =GromacsPot= and =OpenMMPot=, =LammpsPot= when a lammpc profile declares it |
+| =stress= | =LJPot=, =MorsePot=, =D2Pot=, =D2CpmdPot=, =StillingerWeberSi=, =TersoffSiC=, Fortran =SWPot=, =TersoffPot=, =LenoskyPot= and =CuH2Pot=, =IPIPot=, =SumPot= when at least one term is enabled and every enabled term reports it, =EAMTablePot=, =MEAMPot=, =EMTPot=, =D3Pot=, =D4Pot= with =periodic= true, in-process =GromacsPot= and =OpenMMPot=, =LammpsPot= when a lammpc profile declares it |
 | =energies= | =LJPot=, =LJClusterPot=, =MorsePot=, =EAMTablePot=, =EMTPot= |
 | =stresses= | =LJPot=, =MorsePot=, =EMTPot=, and a default =EAMTablePot= |
 
@@ -129,7 +129,7 @@ Per-atom values are computed only when asked for, so the first
 =get_potential_energies()= after =get_potential_energy()= costs one more kernel
 call.
 
-=numerical_stress=True= adds =stress= for any kernel that writes none, including EAM-Al, EDIP, FeHe, CuH2, WaterH, D4 with =periodic= left false, Expr, a GROMACS or OpenMM potential loaded from a native engine, and the shifted 12-6 LAMMPS engine, from a central difference over six cell strains of =stress_step=
+=numerical_stress=True= adds =stress= for any kernel that writes none, including EAM-Al, EDIP, FeHe, WaterH, D4 with =periodic= left false, Expr, a GROMACS or OpenMM potential loaded from a native engine, and the shifted 12-6 LAMMPS engine, from a central difference over six cell strains of =stress_step=
 (default 1e-6).
 That is twelve energy calls a stress.
 =get_hessian= raises =NotImplementedError=: no bound potential has an analytic

@@ -11,6 +11,7 @@
 #include "DenseHessianOracle.hpp"
 #include "rgpot/HessianVector.hpp"
 #include "rgpot/fortran/FortranPots.hpp"
+#include "rgpot/stress.hpp"
 #include "rgpot/types/AtomMatrix.hpp"
 
 TEST_CASE("CuH2Pot Energy and Forces", "[CuH2Pot]") {
@@ -213,4 +214,208 @@ TEST_CASE("CuH2Pot hessianVectorImpl reports the kernel's faults",
                                            .box = box.data()},
                                           v.data(), hv.data()),
                     Catch::Matchers::ContainsSubstring("atomic number 26"));
+}
+
+namespace {
+
+constexpr int kCu = 29;
+constexpr int kH = 1;
+
+std::vector<double> cuH2Cluster() {
+  return {10.0,  10.0,  10.0,  12.55, 10.08, 9.97, 11.31, 12.21, 10.04,
+          11.24, 10.71, 12.13, 11.05, 11.02, 8.38, 12.71, 11.43, 8.62};
+}
+
+std::vector<int> cuH2Species() { return {kCu, kCu, kCu, kCu, kH, kH}; }
+
+/// r (row) becomes r * m. m is row-major.
+void applyRight(std::vector<double> &pos, std::array<double, 9> &box,
+                const std::array<double, 9> &m) {
+  auto map = [&](const double *r, double *out) {
+    for (int c = 0; c < 3; ++c) {
+      out[c] = r[0] * m[c] + r[1] * m[3 + c] + r[2] * m[6 + c];
+    }
+  };
+  for (std::size_t a = 0; a < pos.size() / 3; ++a) {
+    double out[3];
+    map(pos.data() + 3 * a, out);
+    for (int c = 0; c < 3; ++c) {
+      pos[3 * a + static_cast<std::size_t>(c)] = out[c];
+    }
+  }
+  std::array<double, 9> next{};
+  for (int row = 0; row < 3; ++row) {
+    map(box.data() + 3 * row, next.data() + 3 * row);
+  }
+  box = next;
+}
+
+struct StressEval {
+  double energy = 0.0;
+  std::vector<double> forces;
+  std::array<double, 9> stress{};
+  int has_stress = 0;
+};
+
+StressEval evaluate(const std::vector<double> &pos, const std::vector<int> &z,
+                    const std::array<double, 9> &box, bool stress) {
+  rgpot::fortranpots::CuH2Pot pot;
+  StressEval got;
+  got.forces.assign(pos.size(), 0.0);
+  rgpot::ForceOut out{
+      got.forces.data(), 0.0, 0.0, {1, 2, 3, 4, 5, 6, 7, 8, 9}, 1};
+  rgpot::ForceInput in{pos.size() / 3, pos.data(), z.data(), box.data()};
+  in.compute_stress = stress;
+  pot.forceImpl(in, &out);
+  got.energy = out.energy;
+  got.has_stress = out.has_stress;
+  for (int i = 0; i < 9; ++i) {
+    got.stress[static_cast<std::size_t>(i)] = out.stress[i];
+  }
+  return got;
+}
+
+/// (1/V) dE/d(eps_row,col), fourth-order central difference, step 2e-4.
+/// The strain sends every position and cell row r to r (I + eps).
+double strainDifference(const std::vector<double> &pos,
+                        const std::vector<int> &z,
+                        const std::array<double, 9> &box, int row, int col) {
+  constexpr double h = 2e-4;
+  const std::size_t n = pos.size() / 3;
+  auto energyAt = [&](double eps) {
+    std::vector<double> p = pos;
+    std::array<double, 9> cell = box;
+    for (std::size_t a = 0; a < n; ++a) {
+      p[3 * a + static_cast<std::size_t>(col)] +=
+          eps * pos[3 * a + static_cast<std::size_t>(row)];
+    }
+    for (int k = 0; k < 3; ++k) {
+      cell[static_cast<std::size_t>(3 * k + col)] +=
+          eps * box[static_cast<std::size_t>(3 * k + row)];
+    }
+    return evaluate(p, z, cell, false).energy;
+  };
+  return (8.0 * (energyAt(h) - energyAt(-h)) -
+          (energyAt(2 * h) - energyAt(-2 * h))) /
+         (12.0 * h * rgpot::cellVolume(box.data()));
+}
+
+void checkStress(const char *name, const std::vector<double> &pos,
+                 const std::vector<int> &z, const std::array<double, 9> &box) {
+  const StressEval got = evaluate(pos, z, box, true);
+  REQUIRE(got.has_stress == 1);
+  REQUIRE(got.stress[1] == got.stress[3]);
+  REQUIRE(got.stress[2] == got.stress[6]);
+  REQUIRE(got.stress[5] == got.stress[7]);
+  for (int row = 0; row < 3; ++row) {
+    for (int col = 0; col < 3; ++col) {
+      const int slot = 3 * row + col;
+      const double fd = strainDifference(pos, z, box, row, col);
+      const double err = std::abs(got.stress[slot] - fd);
+      INFO("FD_ERROR CuH2 " << name << ' ' << row << col << ' ' << err);
+      REQUIRE_THAT(got.stress[slot], Catch::Matchers::WithinAbs(fd, 5e-9));
+    }
+  }
+}
+
+} // namespace
+
+TEST_CASE("CuH2 stress is opt-in", "[CuH2Pot][stress]") {
+  rgpot::fortranpots::CuH2Pot pot;
+  REQUIRE(pot.caps().stress);
+  const std::vector<double> pos = cuH2Cluster();
+  const std::vector<int> z = cuH2Species();
+  const std::array<double, 9> box{24, 0, 0, 0, 24, 0, 0, 0, 24};
+  const StressEval plain = evaluate(pos, z, box, false);
+  const StressEval asked = evaluate(pos, z, box, true);
+  REQUIRE(plain.has_stress == 0);
+  for (double component : plain.stress) {
+    REQUIRE(component == 0.0);
+  }
+  REQUIRE(asked.has_stress == 1);
+  REQUIRE(plain.energy == asked.energy);
+  REQUIRE(plain.forces == asked.forces);
+}
+
+TEST_CASE("CuH2 stress matches a strain difference", "[CuH2Pot][stress]") {
+  const std::vector<int> z = cuH2Species();
+  const std::array<double, 9> cube{24, 0, 0, 0, 24, 0, 0, 0, 24};
+
+  SECTION("compressed cluster") {
+    std::vector<double> pos = cuH2Cluster();
+    std::array<double, 9> box = cube;
+    const std::array<double, 9> scale{0.98, 0, 0, 0, 0.98, 0, 0, 0, 0.98};
+    applyRight(pos, box, scale);
+    checkStress("compressed", pos, z, box);
+  }
+  SECTION("sheared cluster") {
+    std::vector<double> pos = cuH2Cluster();
+    std::array<double, 9> box = cube;
+    const std::array<double, 9> shear{1.00,  0.05, 0.02, 0.03, 1.00,
+                                      -0.04, 0.01, 0.02, 0.97};
+    applyRight(pos, box, shear);
+    checkStress("sheared", pos, z, box);
+  }
+  SECTION("rattled cluster") {
+    std::vector<double> pos = cuH2Cluster();
+    for (std::size_t i = 0; i < pos.size(); ++i) {
+      pos[i] += 0.12 * std::sin(1.7 * static_cast<double>(i) + 0.3);
+    }
+    checkStress("rattled", pos, z, cube);
+  }
+}
+
+TEST_CASE("CuH2 wrapped pair has the direct pair stress", "[CuH2Pot][stress]") {
+  const std::vector<int> z{kCu, kCu};
+  const std::array<double, 9> box{12, 0, 0, 0, 12, 0, 0, 0, 12};
+  const std::vector<double> direct{1.0, 5.0, 5.0, 2.6, 5.0, 5.0};
+  // 11.4 is the periodic image of 2.6. The bond across the face is
+  // 1.6 Angstrom, the same minimum image as the direct pair.
+  const std::vector<double> wrapped{1.0, 5.0, 5.0, 11.4, 5.0, 5.0};
+  const StressEval a = evaluate(direct, z, box, true);
+  const StressEval b = evaluate(wrapped, z, box, true);
+  REQUIRE(a.has_stress == 1);
+  REQUIRE(b.has_stress == 1);
+  REQUIRE_THAT(b.energy, Catch::Matchers::WithinAbs(a.energy, 1e-12));
+  for (int i = 0; i < 9; ++i) {
+    REQUIRE_THAT(b.stress[static_cast<std::size_t>(i)],
+                 Catch::Matchers::WithinAbs(
+                     a.stress[static_cast<std::size_t>(i)], 1e-12));
+  }
+  checkStress("wrapped", wrapped, z, box);
+}
+
+TEST_CASE("CuH2 stress of a Cu-H bond across a face", "[CuH2Pot][stress]") {
+  const std::vector<int> z{kCu, kH};
+  const std::array<double, 9> box{12, 0, 0, 0, 12, 0, 0, 0, 12};
+  // 11.2 is the image of -0.8. The bond across the face is 1.8
+  // Angstrom along x, with a small step in y and z. A missed image
+  // gives a zero stress that the strain difference also returns, so
+  // the same bond inside the cell pins the value.
+  const std::vector<double> direct{2.8, 5.0, 5.0, 1.0, 5.2, 5.1};
+  const std::vector<double> wrapped{1.0, 5.0, 5.0, 11.2, 5.2, 5.1};
+  const StressEval a = evaluate(direct, z, box, true);
+  const StressEval b = evaluate(wrapped, z, box, true);
+  REQUIRE(a.has_stress == 1);
+  REQUIRE(b.has_stress == 1);
+  REQUIRE(a.stress[0] != 0.0);
+  REQUIRE_THAT(b.energy, Catch::Matchers::WithinAbs(a.energy, 1e-12));
+  for (int i = 0; i < 9; ++i) {
+    REQUIRE_THAT(b.stress[static_cast<std::size_t>(i)],
+                 Catch::Matchers::WithinAbs(
+                     a.stress[static_cast<std::size_t>(i)], 1e-12));
+  }
+  checkStress("cuh-face", wrapped, z, box);
+}
+
+TEST_CASE("CuH2 stress is zero for one atom", "[CuH2Pot][stress]") {
+  const std::vector<double> pos{1.0, 2.0, 3.0};
+  const std::vector<int> z{kCu};
+  const std::array<double, 9> box{20, 0, 0, 0, 20, 0, 0, 0, 20};
+  const StressEval got = evaluate(pos, z, box, true);
+  REQUIRE(got.has_stress == 1);
+  REQUIRE_THAT(got.energy, Catch::Matchers::WithinAbs(0.0, 0.0));
+  for (double component : got.stress) {
+    REQUIRE(component == 0.0);
+  }
 }

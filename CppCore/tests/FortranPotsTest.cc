@@ -1247,7 +1247,34 @@ TEST_CASE("Species Fortran kernels clear a stale stress",
                                .pos = cuPos,
                                .atmnrs = cuZ,
                                .box = cuBox};
-  requireStaleStressCleared(rgpot::fortranpots::CuH2Pot{}, inCu, fcu);
+  // A force-only call clears a stale tensor. A stress request
+  // replaces it with the published Cauchy stress.
+  {
+    rgpot::ForceInput plain = inCu;
+    rgpot::ForceOut out{.F = fcu,
+                        .energy = 0.0,
+                        .variance = 0.0,
+                        .stress = {1, 2, 3, 4, 5, 6, 7, 8, 9},
+                        .has_stress = 7};
+    rgpot::fortranpots::CuH2Pot{}.forceImpl(plain, &out);
+    REQUIRE(out.has_stress == 0);
+    for (const double v : out.stress) {
+      REQUIRE(v == 0.0);
+    }
+    rgpot::ForceInput asked = inCu;
+    asked.compute_stress = true;
+    out.has_stress = 7;
+    for (int i = 0; i < 9; ++i) {
+      out.stress[i] = static_cast<double>(i + 1);
+    }
+    rgpot::fortranpots::CuH2Pot{}.forceImpl(asked, &out);
+    REQUIRE(out.has_stress == 1);
+    REQUIRE(out.stress[0] != 1.0);
+    REQUIRE(out.stress[1] == out.stress[3]);
+    REQUIRE(out.stress[2] == out.stress[6]);
+    REQUIRE(out.stress[5] == out.stress[7]);
+    REQUIRE(std::isfinite(out.energy));
+  }
 
   constexpr int nmol = 2;
   constexpr int nat = 3 * nmol + 1;
