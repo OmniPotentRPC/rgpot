@@ -1656,6 +1656,8 @@ void test_edges() {
   const Eval el = run(legacy, tri, z3, nullptr);
   check(std::isfinite(el.energy), "legacy undamped QDO with a ratio response");
   const double cell[9] = {12, 0, 0, 0, 12, 0, 0, 0, 12};
+  check(!legacy.caps().periodic,
+        "non-periodic DispersionPot does not advertise periodic boundaries");
   check(!legacy.caps().stress,
         "geometry-dependent ratios do not advertise incomplete stress");
   check(!run(legacy, tri, z3, cell, true).has_stress,
@@ -1663,10 +1665,14 @@ void test_edges() {
   DispersionConfig mbd_cfg;
   mbd_cfg.kind = DispersionKind::MBD;
   DispersionPot unsupported_mbd(mbd_cfg);
+  check(!unsupported_mbd.caps().periodic,
+        "non-periodic MBD does not advertise periodic boundaries");
   check(!unsupported_mbd.caps().stress,
         "MBD does not advertise unavailable stress");
   dc.periodic = true;
   DispersionPot periodic(dc);
+  check(periodic.caps().periodic,
+        "periodic DispersionPot advertises periodic boundaries");
   const Eval ep = run(periodic, tri, z3, cell, true);
   check(ep.has_stress, "periodic QDO publishes stress");
   const double qdo_stress_error =
@@ -1676,6 +1682,8 @@ void test_edges() {
         "periodic QDO stress matches a strain derivative");
 
   NlhPot nlh;
+  check(!nlh.caps().periodic,
+        "NLH does not advertise periodic boundaries");
   const Eval en = run(nlh, tri, z3, cell, true);
   check(en.has_stress, "NLH publishes stress in a cell");
   const double nlh_stress_error =
@@ -1700,6 +1708,8 @@ void test_edges() {
   scfg.short_cutoff = 2;
   sum.add(std::make_unique<DispersionPot>(scfg));
   sum.add(std::make_unique<NlhPot>());
+  check(!sum.caps().periodic,
+        "a non-periodic child clears the sum's periodic capability");
   auto shared = std::make_shared<DualList>(2.0, 5.0, 0.4);
   sum.shareNeighbours(shared);
   const Eval es = run(sum, tri, z3, box, true);
