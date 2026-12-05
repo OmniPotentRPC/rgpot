@@ -15,10 +15,12 @@ Upstream
   `EXP_POLY_ORDER=5`, `TOINT_INTRINSICS=0`, `EXP_POLY_WIDE=0`,
   `EXP_USE_TOINT_NARROW=0`
 
-The adapted sources live in `CppCore/rgpot/EAM/arm_exp.hpp`.
+The adapted sources live in `CppCore/rgpot/EAM/arm_exp.hpp` and
+`CppCore/rgpot/EAM/arm_exp_tab.cpp`.
 `scripts/vendor/fetch_arm_eam_exp.sh` fetches the pin and reapplies the
-rgpot modifications (symbol rename, domain edges of `simd::exp`, and
-`rgpot::simd::exact_fma` for every `scale + scale * tmp`).
+rgpot modifications (symbol rename, domain edges of `simd::exp`,
+`rgpot::simd::exact_fma` for every `scale + scale * tmp`, and one
+private copy of the exponential table).
 
 Licence
 -------

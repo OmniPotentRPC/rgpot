@@ -331,6 +331,7 @@ if(NOT RGPOT_RPC_CLIENT_ONLY)
        CppCore/rgpot/Gupta/gupta.c
        CppCore/rgpot/EAM/EAM.cpp
        CppCore/rgpot/EAM/EAMPot.cc
+       CppCore/rgpot/EAM/arm_exp_tab.cpp
        CppCore/rgpot/MOPACPot/MOPACPot.cc
        CppCore/rgpot/ORCACPot/ORCACPot.cc
        CppCore/rgpot/XTBPot/XTBDlopen.cc
@@ -530,6 +531,7 @@ if(NOT RGPOT_RPC_CLIENT_ONLY)
       CppCore/rgpot/ReducedPair/ReducedPair.cc
       CppCore/rgpot/EAM/EAM.cpp
       CppCore/rgpot/EAM/EAMPot.cc
+      CppCore/rgpot/EAM/arm_exp_tab.cpp
       CppCore/rgpot/Models/ModelPots.cc
       CppCore/rgpot/Models/ModelCapi.cc
       CppCore/rgpot/CuH2/cuh2Utils.cc
