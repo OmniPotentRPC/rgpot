@@ -24765,8 +24765,8 @@ explicit ORCACPot(ORCACConfig config);
 - Inputs :: `config`, an `rgpot::ORCACConfig`.
   A non-empty `engine_path` is the only library tried.
   Otherwise the search is `ORCAC_LIBRARY` and `RGPOT_ORCAC_ENGINE` when set,
-  then `liborcac.so.1` (Linux), `liborcac.so`, `./liborcac.so`, the `.dylib`
-  names and `orcac.dll`.
+  then the versioned soname (`liborcac.so.1` on Linux, `liborcac.1.dylib` on
+  macOS), `liborcac.so`, `./liborcac.so`, the `.dylib` names and `orcac.dll`.
 - Units :: positions in Angstrom, energy in eV, forces in
   eV/Angstrom. `liborcac` returns the energy in Hartree and the gradient `dE/dx`
   in Hartree/Bohr; the force is the negative gradient, converted with
@@ -28021,6 +28021,14 @@ The C ABI of these types is in [Neighbour-list C ABI](https://rgpot.rgoswami.me/
 - Inputs :: none; a struct.
 - Units :: none.
 - Outputs :: loader options that rank or filter engine candidates.
+- Errors :: none.
+
+#### `rgpot::abi::SonameFormat`
+
+- Inputs :: none; an enum (`Elf`, `Darwin`, `Windows`).
+- Units :: none.
+- Outputs :: selects the shared-library soname convention used by
+  `versioned_library_name` and `engine_candidates`.
 - Errors :: none.
 
 #### `rgpot::abi::PinnedEngine`
@@ -41812,6 +41820,9 @@ Library, CLI and crate behaviour are unchanged.
 The OpenMP crossover provenance tests set MSYS to noglob before
 calling git. The MSYS runtime otherwise turns HEAD^{tree} into
 HEAD^tree, and rev-parse exits 128.
+
+On macOS, ORCACPot opens the versioned library liborcac.1.dylib
+before liborcac.dylib. Linux still opens liborcac.so.1.
 
 rgpot-pair turns floating-point contraction off for the Morse and Gupta C kernels under clang-cl, and passes /fp:precise to MSVC in place of a GCC option it ignored. GCC and Clang builds keep -ffp-contract=off.
 

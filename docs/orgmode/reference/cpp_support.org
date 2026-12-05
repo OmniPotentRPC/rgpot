@@ -1308,6 +1308,14 @@ The C ABI of these types is in [[file:nlist_abi.org][Neighbour-list C ABI]].
 - Outputs :: loader options that rank or filter engine candidates.
 - Errors :: none.
 
+*** =rgpot::abi::SonameFormat=
+
+- Inputs :: none; an enum (=Elf=, =Darwin=, =Windows=).
+- Units :: none.
+- Outputs :: selects the shared-library soname convention used by
+  =versioned_library_name= and =engine_candidates=.
+- Errors :: none.
+
 *** =rgpot::abi::PinnedEngine=
 
 - Inputs :: none; a struct.
