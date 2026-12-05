@@ -12,6 +12,7 @@
 #include <limits>
 #include <map>
 #include <new>
+#include <numeric>
 #include <optional>
 #include <random>
 #include <stdexcept>
@@ -2449,25 +2450,31 @@ TEST_CASE("skewed-cell large translations match brute force on serial and "
     // fma_soft: the hardware body is not inlined, and mingw-w64's
     // fma is not fused, so the instruction is not used. Four
     // translations of 8192 atoms take about 800s and the debug wine
-    // job kills the test at 360s. RGPOT_NLIST_UNOPT_STRIDE, set for
-    // an unoptimized build, folds every stride-th row. The stored
-    // list is still built at kTeamMinAtoms, and the OpenMP gather,
-    // forCellTeam and the half walk still run on every atom. An
-    // optimized build leaves the stride at 1.
-#if defined(RGPOT_NLIST_UNOPT_STRIDE)
-    constexpr std::size_t row_stride = RGPOT_NLIST_UNOPT_STRIDE;
+    // job kills the test at 360s. fma_insn takes fma_soft only when
+    // __OPTIMIZE__ is undefined, so a GCC or Clang build without it
+    // checks the complete rows, partners on both sides, of every
+    // 31st atom. 31 is coprime to the 4 * gz atoms of each (ix, iy)
+    // column, so the sampled atoms take every basis site and every z
+    // layer, and with them every cell face and its periodic images.
+    // The stored list is still built at kTeamMinAtoms, and
+    // the OpenMP gather, forCellTeam and the half walk still run on
+    // every atom. An optimized build checks every row.
+#if (defined(__GNUC__) || defined(__clang__)) && !defined(__OPTIMIZE__)
+    constexpr std::size_t row_stride = 31;
 #else
     constexpr std::size_t row_stride = 1;
 #endif
-    static_assert(row_stride >= 1, "oracle row stride");
+    static_assert(std::gcd(row_stride, std::size_t{4 * gz}) == 1,
+                  "oracle rows must cycle through every basis site and layer");
+    auto in_sample = [](std::size_t k) { return k % row_stride == 0; };
     auto sampled = [&](const PairVec &pairs) {
       if (row_stride == 1) {
         return pairs;
       }
       PairVec kept;
-      kept.reserve(pairs.size() / row_stride + 1);
       for (const auto &pair : pairs) {
-        if (static_cast<std::size_t>(pair.first) % row_stride == 0) {
+        if (in_sample(static_cast<std::size_t>(pair.first)) ||
+            in_sample(static_cast<std::size_t>(pair.second))) {
           kept.push_back(pair);
         }
       }
@@ -2478,17 +2485,23 @@ TEST_CASE("skewed-cell large translations match brute force on serial and "
       const rgpot::nlist::MinimumImage mi(cell, {true, true, true});
       PairVec brute;
       for (std::size_t i = 0; i < n; i += row_stride) {
-        for (std::size_t j = i + 1; j < n; ++j) {
-          double dx = pos[3 * i] - pos[3 * j];
-          double dy = pos[3 * i + 1] - pos[3 * j + 1];
-          double dz = pos[3 * i + 2] - pos[3 * j + 2];
+        for (std::size_t j = 0; j < n; ++j) {
+          if (j == i || (j < i && in_sample(j))) {
+            continue;
+          }
+          const std::size_t a = std::min(i, j);
+          const std::size_t b = std::max(i, j);
+          double dx = pos[3 * a] - pos[3 * b];
+          double dy = pos[3 * a + 1] - pos[3 * b + 1];
+          double dz = pos[3 * a + 2] - pos[3 * b + 2];
           mi.fold(dx, dy, dz);
           if (dx * dx + dy * dy + dz * dz <= cutoff * cutoff) {
-            brute.emplace_back(static_cast<std::int32_t>(i),
-                               static_cast<std::int32_t>(j));
+            brute.emplace_back(static_cast<std::int32_t>(a),
+                               static_cast<std::int32_t>(b));
           }
         }
       }
+      std::sort(brute.begin(), brute.end());
       REQUIRE_FALSE(brute.empty());
 
       rgpot::nlist::Spec spec;
