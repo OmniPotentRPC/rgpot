@@ -74,6 +74,12 @@ hdr = f'''#pragma once
 #include <cstring>
 #include <limits>
 
+#if defined(__GNUC__) || defined(__clang__)
+#define RGPOT_EAM_HIDDEN __attribute__((visibility("hidden")))
+#else
+#define RGPOT_EAM_HIDDEN
+#endif
+
 namespace rgpot::eam {{
 namespace detail {{
 
@@ -91,7 +97,8 @@ inline constexpr double kC5 = 0x1.1111167a4d017p-7;
 
 // 2^(k/N) ~= H[k]*(1 + T[k]); tab[2*k] = asuint64(T[k]),
 // tab[2*k+1] = asuint64(H[k]) - (k << 52)/N.
-alignas(16) inline constexpr std::uint64_t kExpTab[2 * kExpN] = {{
+// Hidden so a shared librgpot does not export this internal table.
+RGPOT_EAM_HIDDEN alignas(16) inline constexpr std::uint64_t kExpTab[2 * kExpN] = {{
 {rows}
 }};
 
