@@ -380,6 +380,7 @@ in
     # cache, and client-only bridge configurations: each one's
     # test_list_parity checks its tests against CppCore/tests/registry.txt,
     # and the two lists must match. mpibld adds the MPI tests.
+    # The parity self-check runs first and needs only Python.
     # The pytest covers the contraction-flag spellings before that configure.
     test_parity = {
       name = "meson / cmake [test registry parity]",
@@ -387,6 +388,10 @@ in
       "timeout-minutes" = 10,
       steps = [
         S.checkout_minimal,
+        {
+          name = "Floating-point parity self-check",
+          run = "python3 tools/check_fp_parity.py --self-check",
+        },
         S.setup_pixi "mpibld" "mpibld",
         halfshell_fp_pytest,
         test_parity_check,
