@@ -230,9 +230,13 @@ target_link_libraries(rgpot_halfshell PUBLIC ${CMAKE_DL_LIBS})
 set_source_files_properties(CppCore/rgpot/Slices.cc
   PROPERTIES COMPILE_OPTIONS "${_rgpot_fp_contract_off}")
 # A full build sets the same flag on these files from the top-level
-# unfused list. A client-only build never reaches that list, so set it
-# here when it is still missing. Appending when it is already set would
-# pass the flag twice.
+# unfused list. A client-only build never reaches that list, so append
+# whichever elements of the contraction-off list are still missing.
+# Another per-source option stays. Appending an element that is already
+# present would pass it twice: on clang-cl the list has two elements,
+# and a source already carrying only one of them must not get that one
+# a second time. A lone /fp:precise still gets the missing driver flag,
+# since it leaves contraction on by itself.
 foreach(_src IN ITEMS
     CppCore/rgpot/nlist/HalfShell.cc
     CppCore/rgpot/nlist/HalfShellWalk.cc
@@ -242,9 +246,13 @@ foreach(_src IN ITEMS
     CppCore/rgpot/nlist/NeighbourList.cc
     CppCore/rgpot/nlist/Neighbours.cc)
   get_source_file_property(_rgpot_have "${_src}" COMPILE_OPTIONS)
-  if(_rgpot_have STREQUAL "NOTFOUND")
+  set(_rgpot_missing ${_rgpot_fp_contract_off})
+  if(NOT _rgpot_have STREQUAL "NOTFOUND")
+    list(REMOVE_ITEM _rgpot_missing ${_rgpot_have})
+  endif()
+  if(_rgpot_missing)
     set_property(SOURCE "${_src}" APPEND PROPERTY COMPILE_OPTIONS
-                 ${_rgpot_fp_contract_off})
+                 ${_rgpot_missing})
   endif()
 endforeach()
 target_link_libraries(rgpot_halfshell PUBLIC Threads::Threads)
