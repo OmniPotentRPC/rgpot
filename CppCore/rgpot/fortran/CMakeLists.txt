@@ -82,10 +82,141 @@ target_include_directories(rgpot_fortran_kernels PRIVATE
 # A C++-only installed consumer does not initialize CMake's Fortran
 # runtime discovery. Carry the additional runtime libraries in the
 # archive's link interface without requiring a Fortran compiler there.
+#
+# On macOS the C++ link is Apple clang. It does not search the gfortran
+# library directory, so a bare -lemutls_w fails the consumer
+# (ld: library 'emutls_w' not found). Name each extra runtime by the file
+# the Fortran driver opens, leaving SDK stubs and platform implicit
+# directories as bare names. A shared library also contributes its
+# directory as an rpath, which is how dyld loads libgfortran from the
+# same prefix. Paths inside CMAKE_INSTALL_PREFIX export relative to
+# $<INSTALL_PREFIX>; runtimes outside it stay tied to their build-time
+# prefix (e.g. a Homebrew or conda toolchain).
+function(_rgpot_resolve_fortran_runtime runtime out_var)
+  set(_found "")
+  if(IS_ABSOLUTE "${runtime}")
+    get_filename_component(_found "${runtime}" ABSOLUTE)
+  elseif(runtime MATCHES "^-")
+    set(_found "${runtime}")
+  else()
+    foreach(_suf IN LISTS CMAKE_FIND_LIBRARY_SUFFIXES)
+      foreach(_pre IN LISTS CMAKE_FIND_LIBRARY_PREFIXES)
+        set(_name "${_pre}${runtime}${_suf}")
+        execute_process(
+          COMMAND "${CMAKE_Fortran_COMPILER}" "-print-file-name=${_name}"
+          OUTPUT_VARIABLE _printed
+          OUTPUT_STRIP_TRAILING_WHITESPACE
+          ERROR_QUIET
+          RESULT_VARIABLE _rc)
+        if(_rc EQUAL 0 AND IS_ABSOLUTE "${_printed}"
+           AND EXISTS "${_printed}" AND NOT IS_DIRECTORY "${_printed}")
+          if(NOT "${_printed}" STREQUAL "${_name}")
+            set(_found "${_printed}")
+            break()
+          endif()
+        endif()
+      endforeach()
+      if(_found)
+        break()
+      endif()
+    endforeach()
+    if(NOT _found)
+      foreach(_dir IN LISTS CMAKE_Fortran_IMPLICIT_LINK_DIRECTORIES)
+        foreach(_suf IN LISTS CMAKE_FIND_LIBRARY_SUFFIXES)
+          foreach(_pre IN LISTS CMAKE_FIND_LIBRARY_PREFIXES)
+            set(_cand "${_dir}/${_pre}${runtime}${_suf}")
+            if(EXISTS "${_cand}" AND NOT IS_DIRECTORY "${_cand}")
+              set(_found "${_cand}")
+              break()
+            endif()
+          endforeach()
+          if(_found)
+            break()
+          endif()
+        endforeach()
+        if(_found)
+          break()
+        endif()
+      endforeach()
+    endif()
+    if(_found)
+      get_filename_component(_found "${_found}" ABSOLUTE)
+      get_filename_component(_found_dir "${_found}" DIRECTORY)
+      if(_found MATCHES "\\.tbd$"
+         OR _found_dir IN_LIST _rgpot_platform_link_dirs)
+        set(_found "${runtime}")
+      endif()
+    endif()
+  endif()
+  if(NOT _found)
+    set(_found "${runtime}")
+  endif()
+  set(${out_var} "${_found}" PARENT_SCOPE)
+endfunction()
+
+function(_rgpot_install_runtime_path path out_var)
+  set(_out "${path}")
+  if(IS_ABSOLUTE "${path}" AND _rgpot_install_prefix
+     AND NOT _rgpot_install_prefix STREQUAL "/")
+    string(FIND "${path}/" "${_rgpot_install_prefix}/" _pos)
+    if(_pos EQUAL 0)
+      if(path STREQUAL _rgpot_install_prefix)
+        set(_out "$<INSTALL_PREFIX>")
+      else()
+        file(RELATIVE_PATH _rel "${_rgpot_install_prefix}" "${path}")
+        set(_out "$<INSTALL_PREFIX>/${_rel}")
+      endif()
+    endif()
+  endif()
+  set(${out_var} "${_out}" PARENT_SCOPE)
+endfunction()
+
 set(_rgpot_fortran_runtime ${CMAKE_Fortran_IMPLICIT_LINK_LIBRARIES})
 list(REMOVE_ITEM _rgpot_fortran_runtime ${CMAKE_CXX_IMPLICIT_LINK_LIBRARIES})
 list(REMOVE_DUPLICATES _rgpot_fortran_runtime)
+set(_rgpot_fortran_runtime_links)
+set(_rgpot_fortran_runtime_rpath)
+if(APPLE)
+  set(_rgpot_platform_link_dirs)
+  foreach(_dir IN LISTS CMAKE_PLATFORM_IMPLICIT_LINK_DIRECTORIES)
+    get_filename_component(_dir_abs "${_dir}" ABSOLUTE)
+    list(APPEND _rgpot_platform_link_dirs "${_dir_abs}")
+  endforeach()
+  set(_rgpot_install_prefix "")
+  if(CMAKE_INSTALL_PREFIX)
+    get_filename_component(_rgpot_install_prefix "${CMAKE_INSTALL_PREFIX}" ABSOLUTE)
+  endif()
+endif()
 foreach(runtime IN LISTS _rgpot_fortran_runtime)
+  if(APPLE)
+    _rgpot_resolve_fortran_runtime("${runtime}" _rgpot_ft_file)
+    _rgpot_install_runtime_path("${_rgpot_ft_file}" _rgpot_ft_item)
+    string(REPLACE "," "$<COMMA>" _rgpot_ft_item "${_rgpot_ft_item}")
+  else()
+    set(_rgpot_ft_file "${runtime}")
+    set(_rgpot_ft_item "${runtime}")
+  endif()
+  list(APPEND _rgpot_fortran_runtime_links "${_rgpot_ft_item}")
+  if(APPLE AND IS_ABSOLUTE "${_rgpot_ft_file}"
+     AND _rgpot_ft_file MATCHES "\\.(dylib|so)(\\.[0-9]+)*$")
+    get_filename_component(_rgpot_ft_dir "${_rgpot_ft_file}" DIRECTORY)
+    if(NOT _rgpot_ft_dir IN_LIST _rgpot_platform_link_dirs)
+      _rgpot_install_runtime_path("${_rgpot_ft_dir}" _rgpot_ft_rpath)
+      list(APPEND _rgpot_fortran_runtime_rpath "${_rgpot_ft_rpath}")
+    endif()
+  endif()
+endforeach()
+if(APPLE AND _rgpot_fortran_runtime_rpath)
+  list(REMOVE_DUPLICATES _rgpot_fortran_runtime_rpath)
+  foreach(dir IN LISTS _rgpot_fortran_runtime_rpath)
+    # A static library's PRIVATE link items export inside $<LINK_ONLY:...>,
+    # which splits on unescaped commas.
+    string(REPLACE "," "$<COMMA>" _rgpot_rpath_dir "${dir}")
+    target_link_libraries(rgpot_fortran_kernels PRIVATE
+      "$<INSTALL_INTERFACE:-Wl$<COMMA>-rpath$<COMMA>${_rgpot_rpath_dir}>")
+  endforeach()
+endif()
+foreach(runtime IN LISTS _rgpot_fortran_runtime_links)
   target_link_libraries(rgpot_fortran_kernels PRIVATE
     "$<INSTALL_INTERFACE:${runtime}>")
 endforeach()
