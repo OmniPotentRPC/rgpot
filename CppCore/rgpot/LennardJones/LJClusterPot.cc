@@ -17,14 +17,63 @@
 #include <vector>
 // clang-format on
 
-#include "rgpot/LennardJones/LJClusterKernel.hpp"
 #include "rgpot/LennardJones/LJClusterPot.hpp"
+#include "rgpot/LennardJones/LJClusterKernel.hpp"
 #include "rgpot/LennardJones/LJPair.hpp"
 #include "rgpot/PairEval.hpp"
 #include "rgpot/nlist/NeighbourList.hpp"
 #include "rgpot/nlist/PairSum.hpp"
+#include "rgpot/stress.hpp"
 
 namespace rgpot {
+namespace {
+
+/// Cartesian pair virial of the direct all-pairs kernel. The cutoff test
+/// and the unswitched force scale match lj_cluster_direct. The shift is a
+/// constant and does not enter the force.
+void accumulateOpenVirial(StressAccumulator &stress, const double *positions,
+                          long n, double cutoff2,
+                          const simd::LjParams &params) {
+  for (long i = 0; i < n; ++i) {
+    const double xi = positions[3 * i];
+    const double yi = positions[3 * i + 1];
+    const double zi = positions[3 * i + 2];
+    for (long j = i + 1; j < n; ++j) {
+      const double dx = xi - positions[3 * j];
+      const double dy = yi - positions[3 * j + 1];
+      const double dz = zi - positions[3 * j + 2];
+      const double r2 = (dx * dx + dy * dy) + dz * dz;
+      if (!(r2 <= cutoff2) || !(r2 > 0.0)) {
+        continue;
+      }
+      double pair_e = 0.0;
+      double fscale = 0.0;
+      evalLjPair(r2, params, pair_e, fscale);
+      stress.pair(fscale, dx, dy, dz);
+    }
+  }
+}
+
+/// Same pairs, vectors and force scale as the cell walk, including a
+/// quintic switch. The neighbour list is not periodic, so the vectors
+/// stay the raw Cartesian differences.
+void accumulateCellVirial(StressAccumulator &stress,
+                          const nlist::Neighbours &cells, long n,
+                          double cutoff2, const simd::LjParams &params) {
+  nlist::visitHalf(cells, 0, n,
+                   [&](std::int32_t i, std::int32_t j, double dx, double dy,
+                       double dz, double r2) {
+                     if (!(i < j) || r2 > cutoff2 || !(r2 > 0.0)) {
+                       return;
+                     }
+                     double pair_e = 0.0;
+                     double fscale = 0.0;
+                     evalLjPair(r2, params, pair_e, fscale);
+                     stress.pair(fscale, dx, dy, dz);
+                   });
+}
+
+} // namespace
 
 /**
  * @class LJClusterPot
@@ -37,7 +86,13 @@ namespace rgpot {
  * form. Every other call runs the pair term on the shared cell walk.
  * A stream copies no pair index. A nonzero switch width skips the
  * direct walk, which has no switch. A degenerate input cell is
- * replaced by a 1e6 Angstrom cube.
+ * replaced by a 1e6 Angstrom cube for that walk only.
+ *
+ * When stress is requested, a second pass adds r_ij (x) f_ij for the
+ * same pairs and the same force scale, including the switch derivative.
+ * The pass runs only then, so a force-only call does not touch the
+ * existing loops. The tensor is that virial over the caller cell volume.
+ * A missing or singular cell leaves has_stress clear.
  */
 void LJClusterPot::forceImpl(const ForceInput &in, ForceOut *out) const {
   compute(in, out, nullptr);
@@ -57,8 +112,7 @@ void LJClusterPot::compute(const ForceInput &in, ForceOut *out,
   double *F = out->F;
   double *U = &out->energy;
   *U = 0.0;
-  out->has_stress = 0;
-  std::fill(out->stress, out->stress + 9, 0.0);
+  StressAccumulator stress(in, out);
   for (long i = 0; i < N; i++) {
     F[3 * i] = 0.0;
     F[3 * i + 1] = 0.0;
@@ -66,6 +120,7 @@ void LJClusterPot::compute(const ForceInput &in, ForceOut *out,
   }
   if (N < 2) {
     retained_ = 0;
+    stress.publish(in.box);
     return;
   }
 
@@ -102,10 +157,17 @@ void LJClusterPot::compute(const ForceInput &in, ForceOut *out,
   if (!switched && mode_ != nlist::Mode::Stream && atoms == nullptr &&
       ((ex * ex + ey * ey) + ez * ez <= cutoff * cutoff)) {
     double energyAcc = 0.0;
-    lj_cluster_direct(R, static_cast<std::size_t>(N), cutoff, u0, psi, cuttOffU, F,
-                      &energyAcc);
+    lj_cluster_direct(R, static_cast<std::size_t>(N), cutoff, u0, psi, cuttOffU,
+                      F, &energyAcc);
     *U = energyAcc;
     retained_ = 0;
+    if (stress.enabled()) {
+      const double cutoff2 = cutoff * cutoff;
+      const simd::LjParams params =
+          makeLjParams(u0, psi, cuttOffU, m_config.switch_width, m_switch);
+      accumulateOpenVirial(stress, R, N, cutoff2, params);
+      stress.publish(in.box);
+    }
     return;
   }
 
@@ -113,15 +175,21 @@ void LJClusterPot::compute(const ForceInput &in, ForceOut *out,
       makeLjParams(u0, psi, cuttOffU, m_config.switch_width, m_switch);
   const double skin = mode_ == nlist::Mode::Stream ? 0.0 : cutoff / 5.0;
   const std::array<bool, 3> open{{false, false, false}};
-  nlist::updateCells(neighbours_, R, static_cast<std::size_t>(N), box_use, cutoff, skin,
-                     nlist::Image::Round, mode_, open);
+  nlist::updateCells(neighbours_, R, static_cast<std::size_t>(N), box_use,
+                     cutoff, skin, nlist::Image::Round, mode_, open);
   retained_ = neighbours_.streaming() ? 0 : neighbours_.slots();
   const double cutoff2 = cutoff * cutoff;
-  auto term = [&params](std::int32_t, std::int32_t, double r2, double &pair_e, double &fscale) {
+  auto term = [&params](std::int32_t, std::int32_t, double r2, double &pair_e,
+                        double &fscale) {
     evalLjPair(r2, params, pair_e, fscale);
   };
-  nlist::sumPairs(neighbours_, static_cast<std::size_t>(N), teamThreshold(kTeamMinAtoms),
-                  kTeamFrom, cutoff2, nlist::Overlap::Skip, term, F, *U, nullptr, atoms);
+  nlist::sumPairs(neighbours_, static_cast<std::size_t>(N),
+                  teamThreshold(kTeamMinAtoms), kTeamFrom, cutoff2,
+                  nlist::Overlap::Skip, term, F, *U, nullptr, atoms);
+  if (stress.enabled()) {
+    accumulateCellVirial(stress, neighbours_, N, cutoff2, params);
+    stress.publish(in.box);
+  }
 }
 
 } // namespace rgpot

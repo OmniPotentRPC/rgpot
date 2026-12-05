@@ -567,8 +567,9 @@ rgpot.LJClusterPot(u0=1.0, cutoff=15.0, psi=1.0, switch_width=0.0)
 - Outputs :: a free-boundary Lennard-Jones potential.
   The cell is read but does not fold pair vectors, so the energy does not depend
   on =box=.
-  =caps()= reports =periodic= false and =stress= false, and =evaluate= returns
-  =stress= =None=.
+  =caps()= reports =periodic= false and =stress= true.
+  =evaluate= returns the Cauchy stress, in eV/Angstrom^3, when =compute_stress=
+  is true and the cell volume is positive, and =stress= =None= otherwise.
 - Errors :: as =rgpot.LJPot=.
 
 *** =rgpot.MorsePot=
@@ -2169,7 +2170,7 @@ rgpot.ase.RgpotCalculator(potential, *, numerical_stress=False, stress_step=1e-6
   |-----------+----------+------------|
   | =LJPot= | yes | yes |
   | =MorsePot= | yes | yes |
-  | =LJClusterPot= | no | yes |
+  | =LJClusterPot= | yes | yes |
   | =D2Pot= | yes | no |
   | =D2CpmdPot= | yes | no |
   | =StillingerWeberSi= | yes | no |
@@ -2195,8 +2196,8 @@ rgpot.ase.RgpotCalculator(potential, *, numerical_stress=False, stress_step=1e-6
   | =OpenMMPot= | yes in process, no through a native engine | no |
   | =LammpsPot= | only when a lammpc profile declares it | no |
 
-=stresses= is listed for =LJPot=, =MorsePot=, =EMTPot= and a default
-=EAMTablePot=.
+=stresses= is listed for =LJPot=, =LJClusterPot=, =MorsePot=, =EMTPot= and a
+default =EAMTablePot=.
 That =EAMTablePot= kernel has =evaluate_per_atom= and advertises stress with the
 constructor flag left false.
 =EMTPot= has no such flag and always advertises stress.

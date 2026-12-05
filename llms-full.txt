@@ -1193,9 +1193,9 @@ Voigt order (xx, yy, zz, yz, xz, xy) with the ASE sign, \(\sigma = V^{-1}
 | Property                 | Kernels                                                    |
 |--------------------------|------------------------------------------------------------|
 | `energy`, `free_energy`, `forces` | every kernel                                      |
-| `stress` | `LJPot`, `MorsePot`, `D2Pot`, `D2CpmdPot`, `StillingerWeberSi`, `TersoffSiC`, Fortran `SWPot`, `TersoffPot`, `LenoskyPot`, `CuH2Pot` and `EAMAlPot`, `IPIPot`, `SumPot` when at least one term is enabled and every enabled term reports it, `EAMTablePot`, `MEAMPot`, `EMTPot`, `D3Pot`, `D4Pot` with `periodic` true, in-process `GromacsPot` and `OpenMMPot`, `LammpsPot` when a lammpc profile declares it |
+| `stress` | `LJPot`, `LJClusterPot`, `MorsePot`, `D2Pot`, `D2CpmdPot`, `StillingerWeberSi`, `TersoffSiC`, Fortran `SWPot`, `TersoffPot`, `LenoskyPot`, `CuH2Pot` and `EAMAlPot`, `IPIPot`, `SumPot` when at least one term is enabled and every enabled term reports it, `EAMTablePot`, `MEAMPot`, `EMTPot`, `D3Pot`, `D4Pot` with `periodic` true, in-process `GromacsPot` and `OpenMMPot`, `LammpsPot` when a lammpc profile declares it |
 | `energies` | `LJPot`, `LJClusterPot`, `MorsePot`, `EAMTablePot`, `EMTPot` |
-| `stresses` | `LJPot`, `MorsePot`, `EMTPot`, and a default `EAMTablePot` |
+| `stresses` | `LJPot`, `LJClusterPot`, `MorsePot`, `EMTPot`, and a default `EAMTablePot` |
 
 `free_energy` equals `energy`: these potentials have no electronic entropy term.
 For `LJPot`, `LJClusterPot`, `MorsePot` and `EAMTablePot`, a pair term goes half
@@ -5933,7 +5933,13 @@ What differs:
 
 - pair vectors come straight from the coordinates; the cell is never used to
   fold them, and `caps().periodic` is false;
-- the call writes no stress;
+- `caps().stress` is true. A requested stress is the Cartesian pair virial
+  divided by the cell volume, in eV/Angstrom^3, and only when that volume is
+  positive. It uses the same unwrapped vectors and force scale as the energy,
+  including a quintic switch. No periodic image enters the sum, so the tensor
+  describes the isolated cluster and scales as one over the volume the caller
+  passes. A missing or singular cell writes `has_stress` 0 and a zero tensor.
+  A force-only call leaves the energy and the forces unchanged;
 - a box with a non-positive diagonal entry, or none, is replaced by a cube of
   1e6 Angstrom;
 - when no switch is set and the whole cluster fits inside the cutoff, the kernel
@@ -16747,7 +16753,8 @@ These are compiled in every build of the main library (every build except
 - `LJPot` (`PotType::LJ`) :: Standard 12-6 Lennard-Jones.
 Configurable via `LJConfig` (`u0`, `cutoff`, `psi`, `switch_width`).
 - `LJClusterPot` (`PotType::LJCluster`) :: 12-6 Lennard-Jones on free
-  boundaries, for isolated clusters; the cell is ignored.
+  boundaries, for isolated clusters. Pair vectors ignore the cell. A requested
+  stress uses the cell volume.
 Configurable via `LJClusterConfig` (`u0`, `cutoff`, `psi`, `switch_width`).
 - `MorsePot` (`PotType::Morse`) :: Pairwise Morse with a shifted cutoff,
   platinum parameters by default.
@@ -17722,8 +17729,9 @@ rgpot.LJClusterPot(u0=1.0, cutoff=15.0, psi=1.0, switch_width=0.0)
 - Outputs :: a free-boundary Lennard-Jones potential.
   The cell is read but does not fold pair vectors, so the energy does not depend
   on `box`.
-  `caps()` reports `periodic` false and `stress` false, and `evaluate` returns
-  `stress` `None`.
+  `caps()` reports `periodic` false and `stress` true.
+  `evaluate` returns the Cauchy stress, in eV/Angstrom^3, when `compute_stress`
+  is true and the cell volume is positive, and `stress` `None` otherwise.
 - Errors :: as `rgpot.LJPot`.
 
 #### `rgpot.MorsePot`
@@ -19259,7 +19267,7 @@ rgpot.ase.RgpotCalculator(potential, *, numerical_stress=False, stress_step=1e-6
   |-----------+----------+------------|
   | `LJPot` | yes | yes |
   | `MorsePot` | yes | yes |
-  | `LJClusterPot` | no | yes |
+  | `LJClusterPot` | yes | yes |
   | `D2Pot` | yes | no |
   | `D2CpmdPot` | yes | no |
   | `StillingerWeberSi` | yes | no |
@@ -19285,8 +19293,8 @@ rgpot.ase.RgpotCalculator(potential, *, numerical_stress=False, stress_step=1e-6
   | `OpenMMPot` | yes in process, no through a native engine | no |
   | `LammpsPot` | only when a lammpc profile declares it | no |
 
-`stresses` is listed for `LJPot`, `MorsePot`, `EMTPot` and a default
-`EAMTablePot`.
+`stresses` is listed for `LJPot`, `LJClusterPot`, `MorsePot`, `EMTPot` and a
+default `EAMTablePot`.
 That `EAMTablePot` kernel has `evaluate_per_atom` and advertises stress with the
 constructor flag left false.
 `EMTPot` has no such flag and always advertises stress.
@@ -21499,7 +21507,7 @@ In particular, a missing or singular cell and an enabled term that cannot
 provide stress leave `has_stress` at 0.
 Turning the request on does not change the energy or forces.
 
-Native support is available for periodic Lennard-Jones, Morse, ZBL, EAM,
+Native support is available for periodic Lennard-Jones, free-boundary Lennard-Jones, Morse, ZBL, EAM,
 tabulated
 EAM/Finnis--Sinclair, MEAM, EMT, Sutton--Chen, Stillinger--Weber, Lenosky silicon, Tersoff Si/C,
 D2, CPMD's D2, D3, periodic D4, QDO and NLH dispersion, and DSF, Ewald and SPME
@@ -22285,13 +22293,18 @@ explicit LJClusterPot(const LJClusterConfig &c);
 ```
 
 - Inputs :: a `rgpot::LJClusterConfig`.
-- Units :: energy in eV, forces in eV/Angstrom.
+- Units :: energy in eV, forces in eV/Angstrom, stress in eV/Angstrom^3.
 - Outputs :: the pair kernel of `rgpot::LJPot` with free boundaries.
   The cell is never used to fold pair vectors, and `caps().periodic` is false.
+  `caps().stress` is true.
+  When `compute_stress` is set and the cell volume is positive, the call writes
+  the Cauchy stress of the unwrapped pairs, using the same force scale as the
+  energy, including a quintic switch.
+  A missing or singular cell leaves `has_stress` at 0 and the tensor zero.
+  A force-only call does not change the energy or the forces.
   A cutoff of 0 or less keeps every pair in the kernel, and a cutoff of 0 makes
   the energy shift infinite.
   Atomic numbers are not read.
-  The force call stores `has_stress` 0 and a zero tensor.
 - Errors :: the errors of `rgpot::LJClusterConfig`.
   The direct all-pairs kernel throws `std::bad_alloc` when its scratch
   allocation fails.
@@ -38997,7 +39010,8 @@ A positive switch width applies a quintic switch.
 The default LAMMPS shift is off, so a file that omits `pair_modify shift yes` is
 a different function.
 `LJClusterPot` (`PotType::LJCluster`) is the same shifted form on free
-boundaries, and it writes no stress tensor.
+boundaries. Pair vectors are not folded. A requested stress is the Cartesian
+pair virial over a positive cell volume.
 On a free cluster the virial implied by the forces is the quantity compared with
 the LAMMPS virial.
 The potential has one parameter set, so there is no cross term.
@@ -41878,6 +41892,11 @@ Library, CLI and crate behaviour are unchanged.
 
 The half-shell neighbour list compiles with floating-point contraction
 off, matching the other potential libraries.
+
+LJClusterPot publishes an opt-in Cauchy stress for its unwrapped pairs,
+in eV/Angstrom^3, when the cell volume is positive. A missing or
+singular cell still leaves has_stress at 0. A force-only call keeps
+the same energy and forces. caps().periodic stays false.
 
 The projected Langevin test comment names the timeout= atom in CppCore/tests/registry.txt, and meson scales that timeout when a sanitizer is on.
 

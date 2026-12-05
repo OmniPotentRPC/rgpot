@@ -153,7 +153,9 @@ def test_implemented_properties_by_capabilities() -> None:
         "energy",
         "free_energy",
         "forces",
+        "stress",
         "energies",
+        "stresses",
     ]
 
     morse = RgpotCalculator("morse")
@@ -445,7 +447,7 @@ def test_property_not_implemented_error() -> None:
     cluster = lj_dimer()
     lj_cluster = RgpotCalculator("ljcluster", **LJ_ARGON_PARAMS)
     cluster.calc = lj_cluster
-    for prop in ("stress", "stresses", "dipole", "charges"):
+    for prop in ("dipole", "charges"):
         with pytest.raises(PropertyNotImplementedError):
             lj_cluster.get_property(prop, cluster)
 
