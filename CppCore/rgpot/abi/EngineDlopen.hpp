@@ -59,7 +59,28 @@ struct CandidateOptions {
   /// When an environment variable names a library, do not also try the
   /// default file names. An explicit path still follows exclusive_explicit.
   bool exclusive_env = false;
+  /// ABI generation tried before the unversioned names. Zero skips it.
+  /// ELF hosts use lib<stem>.so.<soversion>. Darwin uses
+  /// lib<stem>.<soversion>.dylib. Windows has no soname.
+  int soversion = 0;
 };
+
+/// File name of a shared library whose name carries an ABI generation.
+/// ELF hosts use lib<stem>.so.<generation>. Darwin uses
+/// lib<stem>.<generation>.dylib, matching librgpot.<N>.dylib. Windows
+/// has no soname, so the result is empty and callers skip it.
+inline std::string
+versioned_library_name(const std::string &stem, int generation) {
+#if defined(__APPLE__)
+  return "lib" + stem + "." + std::to_string(generation) + ".dylib";
+#elif defined(_WIN32)
+  (void)stem;
+  (void)generation;
+  return {};
+#else
+  return "lib" + stem + ".so." + std::to_string(generation);
+#endif
+}
 
 inline std::vector<std::string>
 engine_candidates(const std::string &stem, const std::string &explicit_path,
@@ -80,6 +101,12 @@ engine_candidates(const std::string &stem, const std::string &explicit_path,
   }
   if (opts.exclusive_env && out.size() > before_env) {
     return out;
+  }
+  if (opts.soversion > 0) {
+    std::string soname = versioned_library_name(stem, opts.soversion);
+    if (!soname.empty()) {
+      out.emplace_back(std::move(soname));
+    }
   }
   if (opts.platform_only_soname) {
 #ifdef _WIN32

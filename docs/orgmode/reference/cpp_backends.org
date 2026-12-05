@@ -942,8 +942,8 @@ explicit ORCACPot(ORCACConfig config);
 - Inputs :: =config=, an =rgpot::ORCACConfig=.
   A non-empty =engine_path= is the only library tried.
   Otherwise the search is =ORCAC_LIBRARY= and =RGPOT_ORCAC_ENGINE= when set,
-  then =liborcac.so.1= (Linux), =liborcac.so=, =./liborcac.so=, the =.dylib=
-  names and =orcac.dll=.
+  then the versioned soname (=liborcac.so.1= on Linux, =liborcac.1.dylib= on
+  macOS), =liborcac.so=, =./liborcac.so=, the =.dylib= names and =orcac.dll=.
 - Units :: positions in Angstrom, energy in eV, forces in
   eV/Angstrom. =liborcac= returns the energy in Hartree and the gradient =dE/dx=
   in Hartree/Bohr; the force is the negative gradient, converted with
