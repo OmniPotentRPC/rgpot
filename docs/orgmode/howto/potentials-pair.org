@@ -178,12 +178,14 @@ What differs:
 
 - pair vectors come straight from the coordinates; the cell is never used to
   fold them, and =caps().periodic= is false;
-- =caps().stress= is true. A requested stress is the Cartesian pair virial
-  divided by the cell volume, in eV/Angstrom^3, and only when that volume is
-  positive. It uses the same unwrapped vectors and force scale as the energy,
-  including a quintic switch. No periodic image enters the sum, so the tensor
-  describes the isolated cluster and scales as one over the volume the caller
-  passes. A missing or singular cell writes =has_stress= 0 and a zero tensor.
+- =caps().stress= is true.
+  A requested stress is the Cartesian pair virial divided by the cell volume, in
+  eV/Angstrom^3, and only when that volume is positive.
+  It uses the same unwrapped vectors and force scale as the energy, including a
+  quintic switch.
+  No periodic image enters the sum, so the tensor describes the isolated cluster
+  and scales as one over the volume the caller passes.
+  A missing or singular cell writes =has_stress= 0 and a zero tensor.
   A force-only call leaves the energy and the forces unchanged;
 - a box with a non-positive diagonal entry, or none, is replaced by a cube of
   1e6 Angstrom;

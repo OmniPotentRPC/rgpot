@@ -361,8 +361,8 @@ In particular, a missing or singular cell and an enabled term that cannot
 provide stress leave =has_stress= at 0.
 Turning the request on does not change the energy or forces.
 
-Native support is available for periodic Lennard-Jones, free-boundary Lennard-Jones, Morse, ZBL, EAM,
-tabulated
+Native support is available for periodic Lennard-Jones, free-boundary
+Lennard-Jones, Morse, ZBL, EAM, tabulated
 EAM/Finnis--Sinclair, MEAM, EMT, Sutton--Chen, Stillinger--Weber, Lenosky silicon, Tersoff Si/C,
 D2, CPMD's D2, D3, periodic D4, QDO and NLH dispersion, and DSF, Ewald and SPME
 electrostatics.
