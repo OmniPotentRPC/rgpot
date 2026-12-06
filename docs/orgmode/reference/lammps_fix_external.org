@@ -97,13 +97,13 @@ On a periodic box its stress, when it has one, is the virial of the isolated
 atoms over the box volume.
 That tensor would give =fix npt=, =fix nph= and =fix box/relax= a pressure that
 ignores every pair across a face.
-With =virial="auto"= the constructor therefore raises =ValueError=
-when all three LAMMPS boundaries are periodic and the potential reports
-=periodic= false, for example =LJClusterPot= or =D3Pot=.
-The message names the potential and points to =virial="none"=.
-The check runs before any fix is created.
-With =virial="none"= the potential runs with a zero virial, and its energy and
-forces are still those of the atoms without images.
+With =virial="auto"= the constructor therefore raises =ValueError= when all
+three LAMMPS boundaries are periodic and the potential reports =periodic= false,
+for example =LJClusterPot= or =D3Pot=.
+The message names the potential and points to
+=virial="none"=. The check runs before any fix is created. With =virial="none"=
+the potential runs with a zero virial, and its energy and forces are still those
+of the atoms without images.
 A potential with no =caps()= method, or whose mapping has no =periodic= entry,
 is not checked.
 

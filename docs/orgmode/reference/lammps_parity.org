@@ -30,8 +30,9 @@ A positive switch width applies a quintic switch.
 The default LAMMPS shift is off, so a file that omits =pair_modify shift yes= is
 a different function.
 =LJClusterPot= (=PotType::LJCluster=) is the same shifted form on free
-boundaries. Pair vectors are not folded. A requested stress is the Cartesian
-pair virial over a positive cell volume.
+boundaries.
+Pair vectors are not folded.
+A requested stress is the Cartesian pair virial over a positive cell volume.
 On a free cluster the virial implied by the forces is the quantity compared with
 the LAMMPS virial.
 The potential has one parameter set, so there is no cross term.

@@ -5936,12 +5936,14 @@ What differs:
 
 - pair vectors come straight from the coordinates; the cell is never used to
   fold them, and `caps().periodic` is false;
-- `caps().stress` is true. A requested stress is the Cartesian pair virial
-  divided by the cell volume, in eV/Angstrom^3, and only when that volume is
-  positive. It uses the same unwrapped vectors and force scale as the energy,
-  including a quintic switch. No periodic image enters the sum, so the tensor
-  describes the isolated cluster and scales as one over the volume the caller
-  passes. A missing or singular cell writes `has_stress` 0 and a zero tensor.
+- `caps().stress` is true.
+  A requested stress is the Cartesian pair virial divided by the cell volume, in
+  eV/Angstrom^3, and only when that volume is positive.
+  It uses the same unwrapped vectors and force scale as the energy, including a
+  quintic switch.
+  No periodic image enters the sum, so the tensor describes the isolated cluster
+  and scales as one over the volume the caller passes.
+  A missing or singular cell writes `has_stress` 0 and a zero tensor.
   A force-only call leaves the energy and the forces unchanged;
 - a box with a non-positive diagonal entry, or none, is replaced by a cube of
   1e6 Angstrom;
@@ -16756,8 +16758,9 @@ These are compiled in every build of the main library (every build except
 - `LJPot` (`PotType::LJ`) :: Standard 12-6 Lennard-Jones.
 Configurable via `LJConfig` (`u0`, `cutoff`, `psi`, `switch_width`).
 - `LJClusterPot` (`PotType::LJCluster`) :: 12-6 Lennard-Jones on free
-  boundaries, for isolated clusters. Pair vectors ignore the cell. A requested
-  stress uses the cell volume.
+  boundaries, for isolated clusters.
+  Pair vectors ignore the cell.
+  A requested stress uses the cell volume.
 Configurable via `LJClusterConfig` (`u0`, `cutoff`, `psi`, `switch_width`).
 - `MorsePot` (`PotType::Morse`) :: Pairwise Morse with a shifted cutoff,
   platinum parameters by default.
@@ -19739,13 +19742,13 @@ On a periodic box its stress, when it has one, is the virial of the isolated
 atoms over the box volume.
 That tensor would give `fix npt`, `fix nph` and `fix box/relax` a pressure that
 ignores every pair across a face.
-With `virial`"auto"= the constructor therefore raises `ValueError`
-when all three LAMMPS boundaries are periodic and the potential reports
-`periodic` false, for example `LJClusterPot` or `D3Pot`.
-The message names the potential and points to `virial`"none"=.
-The check runs before any fix is created.
-With `virial`"none"= the potential runs with a zero virial, and its energy and
-forces are still those of the atoms without images.
+With `virial`"auto"= the constructor therefore raises `ValueError` when all
+three LAMMPS boundaries are periodic and the potential reports `periodic` false,
+for example `LJClusterPot` or `D3Pot`.
+The message names the potential and points to
+`virial`"none"`. The check runs before any fix is created. With =virial`"none"=
+the potential runs with a zero virial, and its energy and forces are still those
+of the atoms without images.
 A potential with no `caps()` method, or whose mapping has no `periodic` entry,
 is not checked.
 
@@ -21527,8 +21530,8 @@ In particular, a missing or singular cell and an enabled term that cannot
 provide stress leave `has_stress` at 0.
 Turning the request on does not change the energy or forces.
 
-Native support is available for periodic Lennard-Jones, free-boundary Lennard-Jones, Morse, ZBL, EAM,
-tabulated
+Native support is available for periodic Lennard-Jones, free-boundary
+Lennard-Jones, Morse, ZBL, EAM, tabulated
 EAM/Finnis--Sinclair, MEAM, EMT, Sutton--Chen, Stillinger--Weber, Lenosky silicon, Tersoff Si/C,
 D2, CPMD's D2, D3, periodic D4, QDO and NLH dispersion, and DSF, Ewald and SPME
 electrostatics.
@@ -39030,8 +39033,9 @@ A positive switch width applies a quintic switch.
 The default LAMMPS shift is off, so a file that omits `pair_modify shift yes` is
 a different function.
 `LJClusterPot` (`PotType::LJCluster`) is the same shifted form on free
-boundaries. Pair vectors are not folded. A requested stress is the Cartesian
-pair virial over a positive cell volume.
+boundaries.
+Pair vectors are not folded.
+A requested stress is the Cartesian pair virial over a positive cell volume.
 On a free cluster the virial implied by the forces is the quantity compared with
 the LAMMPS virial.
 The potential has one parameter set, so there is no cross term.
