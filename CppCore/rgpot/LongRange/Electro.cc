@@ -42,9 +42,19 @@ constexpr double kKe = units::HARTREE_TO_EV * units::BOHR_TO_ANGSTROM;
 constexpr double kPi = std::numbers::pi;
 
 // Mesh slices while real space shares the call. Zero means one slice per
-// pool thread. The mesh then keeps the group's decompositions, so its bits
-// do not depend on whether the group got a full team.
+// pool thread (or spme_slice_limit() during an SPME evaluation). The mesh
+// then keeps the group's decompositions, so its bits do not depend on
+// whether the group got a full team.
 int &mesh_group_limit() {
+  static int limit = 0;
+  return limit;
+}
+
+// Slice count chosen by pme_team() for the current SPME evaluation. Keeping
+// it here alongside poolThreads() ensures a serial (-Duse_openmp=false) build,
+// where resizePool() is a no-op, honors caller_team() in the non-beside SPME
+// path just as the beside path honors mesh_cap.
+int &spme_slice_limit() {
   static int limit = 0;
   return limit;
 }
@@ -76,7 +86,11 @@ void mesh_group_sync(int npart) {
 
 int thread_count() {
   const int grouped = mesh_group_limit();
-  return grouped > 0 ? grouped : poolThreads();
+  if (grouped > 0) {
+    return grouped;
+  }
+  const int spme = spme_slice_limit();
+  return spme > 0 ? spme : poolThreads();
 }
 
 bool grouped() { return mesh_group_limit() > 0; }
@@ -269,6 +283,7 @@ struct BesideCache {
   std::size_t seen_n = 0;
   double alpha = 0.0;
   double rc = 0.0;
+  std::vector<double> radii;
   std::vector<int> ord;
   std::vector<double> phi;
   std::vector<double> dphi;
@@ -279,17 +294,32 @@ BesideCache &beside_cache() {
   return cache;
 }
 
+bool same_radii(const std::vector<Pair> &pairs,
+                const std::vector<double> &radii) {
+  if (pairs.size() != radii.size()) {
+    return false;
+  }
+  for (std::size_t i = 0; i < pairs.size(); ++i) {
+    if (pairs[i].r != radii[i]) {
+      return false;
+    }
+  }
+  return true;
+}
+
 void ensure_beside_cache(const CoulombConfig &cfg, const std::vector<Pair> &pairs) {
   BesideCache &cache = beside_cache();
   if (cache.seen == pairs.data() && cache.seen_n == pairs.size() && cache.alpha == cfg.alpha &&
-      cache.rc == cfg.cutoff) {
+      cache.rc == cfg.cutoff && same_radii(pairs, cache.radii)) {
     return;
   }
   const ScreenTable &screen = screen_table(cfg.alpha, cfg.cutoff);
+  cache.radii.resize(pairs.size());
   cache.ord.resize(pairs.size());
   cache.phi.resize(pairs.size());
   cache.dphi.resize(pairs.size());
   for (std::size_t t = 0; t < pairs.size(); ++t) {
+    cache.radii[t] = pairs[t].r;
     cache.ord[t] = static_cast<int>(t);
     screened_pair(screen, pairs[t].r, &cache.phi[t], &cache.dphi[t]);
   }
@@ -378,14 +408,18 @@ void real_space(const CoulombConfig &cfg, bool dsf, const double *q, std::size_t
     static std::size_t seen_n = 0;
     static double seen_alpha = 0.0;
     static double seen_rc = 0.0;
+    static std::vector<double> cached_radii;
     static std::vector<int> ord;
     static std::vector<double> cached_phi;
     static std::vector<double> cached_dphi;
-    if (seen != pairs.data() || seen_n != pairs.size() || seen_alpha != alpha || seen_rc != rc) {
+    if (seen != pairs.data() || seen_n != pairs.size() || seen_alpha != alpha ||
+        seen_rc != rc || !same_radii(pairs, cached_radii)) {
+      cached_radii.resize(pairs.size());
       ord.resize(pairs.size());
       cached_phi.resize(pairs.size());
       cached_dphi.resize(pairs.size());
       for (std::size_t t = 0; t < pairs.size(); ++t) {
+        cached_radii[t] = pairs[t].r;
         ord[t] = static_cast<int>(t);
         screened_pair(screen, pairs[t].r, &cached_phi[t], &cached_dphi[t]);
       }
@@ -1553,7 +1587,8 @@ void spme_reciprocal(const CoulombConfig &cfg, const CellGeom &cell, const doubl
   const double pref = kKe / (2.0 * kPi * cell.volume);
   auto apply_stress = [&](int tid) {
     Neumaier &rec = local[static_cast<std::size_t>(tid)].rec;
-    double *st = local[static_cast<std::size_t>(tid)].strain;
+    double *st =
+        cfg.stress ? local[static_cast<std::size_t>(tid)].strain : nullptr;
     for (int iz = tid; iz < nz; iz += nthreads) {
     for (int iy = 0; iy < ny; ++iy) {
       for (int ix = 0; ix < nx; ++ix) {
@@ -1871,13 +1906,22 @@ void evaluate_electrostatics(CoulombMethod method, const CoulombConfig &cfg, con
     throw std::invalid_argument("Ewald kmax must be at least 1");
   }
   const CellGeom cell = cell_from_box(box);
+  struct ResetLimit {
+    int &slot;
+    int prev;
+    ~ResetLimit() { slot = prev; }
+  };
+  const ResetLimit reset_spme{spme_slice_limit(), spme_slice_limit()};
+  const ResetLimit reset_group{mesh_group_limit(), mesh_group_limit()};
   if (method == CoulombMethod::SPME) {
     // A request of eight on a short mesh is a team of four. Shrink the
     // pool before any phase so the spare workers are not created and do
     // not sit in an active wait outside a smaller region.
     const int requested = std::max(caller_team(), thread_count());
     const int npoints = std::min(cfg.grid[0], std::min(cfg.grid[1], cfg.grid[2]));
-    resizePool(pme_team(static_cast<int>(n), npoints, requested));
+    const int team = pme_team(static_cast<int>(n), npoints, requested);
+    resizePool(team);
+    spme_slice_limit() = team;
   }
   // Two threads on a short mesh: one thread in the transform does not
   // beat one thread, so the second thread runs real space beside it.
@@ -1994,7 +2038,7 @@ void CoulombPot::forceImpl(const ForceInput &in, ForceOut *out) const {
   std::fill(out->F, out->F + 3 * in.nAtoms, 0.0);
   out->energy = 0.0;
   out->variance = 0.0;
-  out->has_stress = 0;
+  StressAccumulator stress(in, out);
   std::vector<double> q;
   double total = 0.0;
   charges_->load(in, &q, &total);
@@ -2011,9 +2055,11 @@ void CoulombPot::forceImpl(const ForceInput &in, ForceOut *out) const {
   if (response_) {
     response_->accumulate(in, dedq.data(), out->F);
   }
-  const double volume = periodic ? cellVolume(in.box) : 0.0;
-  if (er.has_stress && volume > 0.0) {
-    publishCauchyStress(out, er.strain, volume);
+  // A geometry-dependent charge response contributes an additional chain-rule
+  // strain that this fixed-charge kernel does not compute.
+  if (er.has_stress && stress.enabled() && response_ == nullptr) {
+    std::copy(std::begin(er.strain), std::end(er.strain), stress.data());
+    stress.publish(in.box);
   }
   if (std::getenv("LR_PME_PROFILE") != nullptr && cfg_.method == CoulombMethod::SPME) {
     const auto t_end = std::chrono::steady_clock::now();

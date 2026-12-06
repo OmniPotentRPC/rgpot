@@ -42,32 +42,35 @@
 !! that way. `energy_scale` converts the result to the eV/Angstrom that
 !! every rgpot entry point reports.
 module rgpot_water_h
+   use rgpot_error_text, only: error_text_t
    use rgpot_kinds, only: wp, ip, c_double, c_int, c_size_t
    implicit none
    private
 
    public :: water_h_params_t, water_h_energy_forces, water_h_classify
 
-#ifdef RGPOT_HAS_FAST_NLIST
    interface
-      !> Minimum-image wrap from the minimage static library.
+      !> Minimum-image wrap from the minimage library, which librgpot
+      !! loads at run time (rgpot/nlist/Minimage.hpp).
       !!
       !! Fractional rounding. Exact for an orthorhombic cell, and for a
       !! skewed cell when the wrapped length sits strictly inside half
       !! the smallest face altitude (Smith, CCP5, 1989). Outside that
-      !! bound the 26-image scan below is the nearest image.
-      function rgpot_fast_wrap(cell, diffs, n, out) bind(c, name="rgpot_fast_wrap") &
-         result(status)
+      !! bound the 26-image scan below is the nearest image. A nonzero
+      !! status, a cell minimage refuses or no library to load, leaves
+      !! ``out`` unwritten, and the caller takes the scan.
+      function rgpot_minimage_wrap(cell, periodic, diffs, n, out) &
+         bind(c, name="rgpot_minimage_wrap") result(status)
          import :: c_double, c_int, c_size_t
          implicit none
          real(c_double), intent(in) :: cell(*)
+         integer(c_int), intent(in) :: periodic(3)
          real(c_double), intent(in) :: diffs(*)
          integer(c_size_t), value :: n
-         real(c_double), intent(out) :: out(*)
+         real(c_double), intent(inout) :: out(*)
          integer(c_int) :: status
-      end function rgpot_fast_wrap
+      end function rgpot_minimage_wrap
    end interface
-#endif
 
    !> Atomic numbers this potential accepts.
    integer(ip), parameter, public :: z_hydrogen = 1_ip
@@ -269,7 +272,6 @@ contains
       call rgpot_water_h_image(cell, d, shortest)
    end function nearest_image
 
-#ifdef RGPOT_HAS_FAST_NLIST
    !> Perpendicular face altitudes, and whether the cell is orthorhombic.
    pure subroutine face_widths(cell, widths, ortho)
       real(wp), intent(in) :: cell(3, 3)
@@ -308,7 +310,7 @@ contains
    end subroutine face_widths
 
    !> Batch wrap. Orthorhombic cells, and skewed legs inside the Smith
-   !! bound, take ``rgpot_fast_wrap``. Every other leg takes the 26-image
+   !! bound, take ``rgpot_minimage_wrap``. Every other leg takes the 26-image
    !! scan, which is also the path when the batch wrap fails.
    subroutine wrap_legs(cell, inv_cell, n, raw, wrapped)
       real(wp), intent(in) :: cell(3, 3), inv_cell(3, 3)
@@ -317,18 +319,19 @@ contains
       real(wp), intent(out) :: wrapped(:, :)
 
       integer(c_int) :: wstatus
+      integer(c_int), parameter :: every_axis(3) = 1_c_int
       integer(ip) :: i
       real(wp) :: widths(3), room, span
       logical :: ortho
 
       call face_widths(cell, widths, ortho)
       if (ortho) then
-         wstatus = rgpot_fast_wrap(cell, raw, int(n, c_size_t), wrapped)
+         wstatus = rgpot_minimage_wrap(cell, every_axis, raw, int(n, c_size_t), wrapped)
          if (wstatus == 0_c_int) return
       else
          room = 0.5_wp*minval(widths) - 1.0e-12_wp
          if (room > 0.0_wp) then
-            wstatus = rgpot_fast_wrap(cell, raw, int(n, c_size_t), wrapped)
+            wstatus = rgpot_minimage_wrap(cell, every_axis, raw, int(n, c_size_t), wrapped)
             if (wstatus == 0_c_int) then
                do i = 1_ip, n
                   span = dot_product(wrapped(:, i), wrapped(:, i))
@@ -344,7 +347,6 @@ contains
          wrapped(:, i) = nearest_image(cell, inv_cell, raw(:, i))
       end do
    end subroutine wrap_legs
-#endif
 
    !> One leg: the energy it contributes and the force it puts on the site.
    !!
@@ -396,6 +398,7 @@ contains
       character(len=:), allocatable, intent(out) :: errmsg
 
       integer(ip) :: natoms, n_oxygen, n_hydrogen
+      type(error_text_t) :: error_text
 
       status = 0
       errmsg = ""
@@ -404,22 +407,25 @@ contains
 
       if (natoms < 4_ip) then
          status = 3
-         errmsg = "rgpot_water_h: one water plus one H needs at least 4 atoms, got " &
-                  //itoa(natoms)
+         call error_text%append("rgpot_water_h: one water plus one H needs at least 4 atoms, got ")
+         call error_text%append_int(natoms)
+         call error_text%finish(errmsg)
          return
       end if
 
       if (any(atomic_numbers /= z_hydrogen .and. atomic_numbers /= z_oxygen)) then
          status = 3
-         errmsg = "rgpot_water_h: only hydrogen (Z=1) and oxygen (Z=8) atoms belong "// &
-                  "in a water plus H system"
+         errmsg = "rgpot_water_h: only hydrogen (Z=1) and oxygen (Z=8) atoms belong in a water plus H system"
          return
       end if
 
       if (atomic_numbers(natoms) /= z_hydrogen) then
          status = 3
-         errmsg = "rgpot_water_h: the lone H must be the last atom, but atom " &
-                  //itoa(natoms)//" has Z="//itoa(atomic_numbers(natoms))
+         call error_text%append("rgpot_water_h: the lone H must be the last atom, but atom ")
+         call error_text%append_int(natoms)
+         call error_text%append(" has Z=")
+         call error_text%append_int(atomic_numbers(natoms))
+         call error_text%finish(errmsg)
          return
       end if
 
@@ -428,16 +434,20 @@ contains
 
       if (n_oxygen < 1_ip) then
          status = 3
-         errmsg = "rgpot_water_h: no oxygen atoms, so there is no water for the H "// &
-                  "atom to move in"
+         errmsg = "rgpot_water_h: no oxygen atoms, so there is no water for the H atom to move in"
          return
       end if
 
       if (n_hydrogen /= 2_ip*n_oxygen + 1_ip) then
          status = 3
-         errmsg = "rgpot_water_h: composition is not whole water molecules plus one "// &
-                  "H: "//itoa(n_oxygen)//" O and "//itoa(n_hydrogen)//" H, where " &
-                  //itoa(2_ip*n_oxygen + 1_ip)//" H are needed"
+         call error_text%append("rgpot_water_h: composition is not whole water molecules plus one H: ")
+         call error_text%append_int(n_oxygen)
+         call error_text%append(" O and ")
+         call error_text%append_int(n_hydrogen)
+         call error_text%append(" H, where ")
+         call error_text%append_int(2_ip*n_oxygen + 1_ip)
+         call error_text%append(" H are needed")
+         call error_text%finish(errmsg)
          return
       end if
 
@@ -509,13 +519,7 @@ contains
          raw(:, slot) = positions(:, i) - positions(:, lone_h)
       end do
       if (periodic) then
-#ifdef RGPOT_HAS_FAST_NLIST
          call wrap_legs(cell, inv_cell, slot, raw, wrapped)
-#else
-         do i = 1_ip, slot
-            wrapped(:, i) = nearest_image(cell, inv_cell, raw(:, i))
-         end do
-#endif
       else
          wrapped = raw
       end if
@@ -532,8 +536,7 @@ contains
 
       if (.not. all(usable)) then
          status = 2
-         errmsg = "rgpot_water_h: an atom coincides with the lone H atom, leaving "// &
-                  "the radial derivative without a direction"
+         errmsg = "rgpot_water_h: an atom coincides with the lone H atom, leaving the radial derivative without a direction"
          return
       end if
 
@@ -541,16 +544,5 @@ contains
       forces = leg_force
       forces(:, lone_h) = -sum(leg_force, dim=2)
    end subroutine water_h_energy_forces
-
-   !> Decimal text for an index or a count, for the error messages.
-   function itoa(value) result(text)
-      integer(ip), intent(in) :: value
-      character(len=:), allocatable :: text
-
-      character(len=16) :: buffer
-
-      write (buffer, '(i0)') value
-      text = trim(buffer)
-   end function itoa
 
 end module rgpot_water_h

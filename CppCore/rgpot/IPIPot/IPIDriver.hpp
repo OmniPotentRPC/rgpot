@@ -59,9 +59,18 @@ struct IPIDriverConfig {
   /// Interaction range in Angstrom. A periodic cell narrower than twice
   /// this is tiled, and an open box (singular cell) is padded by it.
   double cutoff = 0.0;
+  /// Pass a singular cell to the evaluator unchanged. The default false
+  /// pads it for kernels that require a finite box.
+  bool preserve_open_cell = false;
   /// Strain step of the central-difference virial used when the
   /// evaluation reports no stress. 0 sends a zero virial instead.
   double stress_step = 0.0;
+  /// Request Cauchy stress from the evaluation. The default is false, so
+  /// a caller who leaves it does not ask. A potential that refuses stress
+  /// can still return energy, and the stress_step fallback can run. The
+  /// probes stay force-only even when this is true. The rgpot-ipi-driver
+  /// program sets it from PotCaps::stress.
+  bool request_stress = false;
   /// Send a small JSON object as the FORCEREADY extra string. False
   /// sends an empty string.
   bool extras_json = true;

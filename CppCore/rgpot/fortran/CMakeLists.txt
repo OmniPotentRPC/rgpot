@@ -2,17 +2,25 @@
 find_package(Threads REQUIRED)
 include(CheckFortranCompilerFlag)
 set(_rgpot_fortran_options)
+set(_rgpot_fortran_fp_contract_off "")
 foreach(flag IN ITEMS -std=f2018 -fimplicit-none -Wall
-                      -Wno-unused-dummy-argument -fvisibility=hidden)
+                      -Wno-unused-dummy-argument -fvisibility=hidden
+                      -ffp-contract=off)
   string(MAKE_C_IDENTIFIER "RGPOT_FORTRAN_${flag}" supported)
   check_fortran_compiler_flag("${flag}" ${supported})
   if(${supported})
     list(APPEND _rgpot_fortran_options "${flag}")
+    if(flag STREQUAL "-ffp-contract=off")
+      set(_rgpot_fortran_fp_contract_off "${flag}")
+    endif()
   endif()
 endforeach()
+# The installed C++ interface must not hand its own flag to Fortran.
+set(RGPOT_FORTRAN_FP_CONTRACT_OFF "${_rgpot_fortran_fp_contract_off}" PARENT_SCOPE)
 
 set(_rgpot_common_sources
-    rgpot_kinds.f90 rgpot_ferror.f90 rgpot_neighbors.f90 rgpot_workspace.f90)
+    rgpot_kinds.f90 rgpot_error_text.f90 rgpot_ferror.f90
+    rgpot_neighbors.f90 rgpot_workspace.f90)
 set(_rgpot_kernel_sources
     rgpot_cuh2.f90 rgpot_cuh2_capi.f90
     rgpot_eam_al.f90 rgpot_eam_al_capi.f90
@@ -24,19 +32,8 @@ set(_rgpot_kernel_sources
     rgpot_water_h.f90 rgpot_water_h_capi.f90
     water_h_image.cc)
 
-# rgpot_water_h.f90 selects the minimage wrap with the preprocessor.
-# RGPOT_HAS_FAST_NLIST stays unset: this target does not link the Rust list.
-if(CMAKE_Fortran_COMPILER_ID STREQUAL "Intel" OR
-   CMAKE_Fortran_COMPILER_ID STREQUAL "IntelLLVM")
-  set(_rgpot_fortran_pp "-fpp")
-else()
-  set(_rgpot_fortran_pp "-cpp")
-endif()
-if(MSVC)
-  set_source_files_properties(water_h_image.cc PROPERTIES COMPILE_OPTIONS "/fp:precise")
-else()
-  set_source_files_properties(water_h_image.cc PROPERTIES COMPILE_OPTIONS "-ffp-contract=off")
-endif()
+set_source_files_properties(water_h_image.cc
+  PROPERTIES COMPILE_OPTIONS "${RGPOT_FP_CONTRACT_OFF}")
 
 function(rgpot_fortran_target target module_directory hide_symbols)
   file(MAKE_DIRECTORY "${module_directory}")
@@ -45,7 +42,12 @@ function(rgpot_fortran_target target module_directory hide_symbols)
     Fortran_MODULE_DIRECTORY "${module_directory}")
   target_include_directories(${target}
     PUBLIC "$<BUILD_INTERFACE:${module_directory}>")
-  target_link_libraries(${target} PRIVATE rgpot_nlist)
+  # The CuH2 plugin links the umbrella after that target exists, the same
+  # choice as the Meson build. Linking the static neighbour archive here
+  # would give the plugin its own Neighbours generation counter.
+  if(NOT target STREQUAL "rgpot_cuh2")
+    target_link_libraries(${target} PRIVATE rgpot_nlist)
+  endif()
   foreach(flag IN LISTS _rgpot_fortran_options)
     if(NOT hide_symbols AND flag STREQUAL "-fvisibility=hidden")
       continue()
@@ -54,6 +56,14 @@ function(rgpot_fortran_target target module_directory hide_symbols)
       "$<$<COMPILE_LANGUAGE:Fortran>:${flag}>")
   endforeach()
 endfunction()
+
+# The kernels are preprocessed, as in the meson build.
+if(CMAKE_Fortran_COMPILER_ID STREQUAL "Intel" OR
+   CMAKE_Fortran_COMPILER_ID STREQUAL "IntelLLVM")
+  set(_rgpot_fortran_pp "-fpp")
+else()
+  set(_rgpot_fortran_pp "-cpp")
+endif()
 
 # Keeping the kernels in an archive lets librgpot hide their module and
 # bind(c) symbols while leaving the C++ potential classes visible.
@@ -83,4 +93,10 @@ endforeach()
 # The direct CuH2 plugin is a separate public bind(c) entry point.
 add_library(rgpot_cuh2 SHARED ${_rgpot_common_sources}
   rgpot_cuh2.f90 rgpot_cuh2_capi.f90)
+if(MSVC)
+  target_sources(rgpot_cuh2 PRIVATE rgpot_cuh2.def)
+endif()
 rgpot_fortran_target(rgpot_cuh2 "${CMAKE_CURRENT_BINARY_DIR}/cuh2-modules" FALSE)
+# On macOS the parent links this plugin with the C++ driver, beside the
+# umbrella archive. The Fortran driver does not pull libc++, OpenMP or
+# libSystem, and it records an older macOS version than the C++ objects.

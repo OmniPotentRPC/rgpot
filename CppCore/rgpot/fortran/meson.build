@@ -21,15 +21,16 @@ _fpot_args = fc.get_supported_arguments(
         '-frecursive',
     ],
 )
-# rgpot_water_h.f90 selects the minimage wrap with the preprocessor.
+
+# The kernels go through the preprocessor.
 if fc.get_id() == 'intel' or fc.get_id() == 'intel-cl'
     _fpot_args += ['-fpp']
 else
     _fpot_args += ['-cpp']
 endif
-if has_fast_nlist
-    _fpot_args += ['-DRGPOT_HAS_FAST_NLIST']
-endif
+# Kernels only. The Fortran test programs stay on _fpot_args, as the
+# CMake test executables do not pass this flag.
+_fpot_lib_args = _fpot_args + fc.get_supported_arguments(['-ffp-contract=off'])
 
 fortran_pots_sources = files(
     'rgpot_cuh2.f90',
@@ -38,6 +39,7 @@ fortran_pots_sources = files(
     'rgpot_eam_al_capi.f90',
     'rgpot_edip.f90',
     'rgpot_edip_capi.f90',
+    'rgpot_error_text.f90',
     'rgpot_fehe.f90',
     'rgpot_fehe_capi.f90',
     'rgpot_ferror.f90',
@@ -82,11 +84,11 @@ fortran_kernels = static_library(
     fortran_pots_sources,
     'water_h_image.cc',
     dependencies: [],
-    fortran_args: _fpot_args,
+    fortran_args: _fpot_lib_args,
     # Same uncontracted products as the cluster kernel. The scan is the
     # only copy; fusing a product here would move the H-water image.
-    cpp_args: cppc.get_supported_arguments(
-        ['-ffp-contract=off', '/fp:precise', '-fvisibility=hidden'],
+    cpp_args: _fp_contract_off + cppc.get_supported_arguments(
+        ['-fvisibility=hidden'],
     ),
     pic: true,
     install: false,
@@ -100,7 +102,7 @@ fortran_kernels = static_library(
 rgpot_sw_lib = static_library(
     'rgpot_sw_lib',
     _rgpot_sw_f90,
-    fortran_args: _fpot_args,
+    fortran_args: _fpot_lib_args,
     include_directories: fortran_kernels.private_dir_include(),
     link_with: fortran_kernels,
     pic: true,
@@ -109,7 +111,7 @@ rgpot_sw_lib = static_library(
 rgpot_sw_capi_lib = static_library(
     'rgpot_sw_capi_lib',
     files('rgpot_sw_capi.f90'),
-    fortran_args: _fpot_args,
+    fortran_args: _fpot_lib_args,
     include_directories: [
         rgpot_sw_lib.private_dir_include(),
         fortran_kernels.private_dir_include(),
@@ -144,7 +146,7 @@ fortran_pots_dep = declare_dependency(
 # Fortran-only test programs link the kernels and the neighbour query.
 # The OpenMP dependency is the C++ one. Its compile flag (/openmp, -fopenmp)
 # must not be handed to flang, which treats /openmp as a source file.
-_fortran_nlist_omp = dependency('openmp', language: 'cpp', required: false)
+_fortran_nlist_omp = rgpot_openmp
 _fortran_nlist_omp_link = []
 if _fortran_nlist_omp.found()
     _fortran_nlist_omp_link = [
@@ -160,10 +162,11 @@ fortran_kernels_dep = declare_dependency(
         rgpot_sw_lib,
         fortran_kernels,
         rgpot_halfshell,
+        rgpot_core,
         rgpot_minimage,
         rgpot_exact_fma,
     ],
-    dependencies: [fastnlist_dep] + _fortran_nlist_omp_link,
+    dependencies: _fortran_nlist_omp_link,
 )
 
 # Plugin anneal dlopens as RGPOT_CUH2_LIBRARY. The umbrella librgpot hides
@@ -175,27 +178,17 @@ _cuh2_plugin_args = fc.get_supported_arguments(
         '-Wall',
         '-Wno-unused-dummy-argument',
         '-frecursive',
+        '-ffp-contract=off',
     ],
 )
-rgpot_cuh2 = library(
-    'rgpot_cuh2',
-    [
-        'rgpot_kinds.f90',
-        'rgpot_ferror.f90',
-        'rgpot_neighbors.f90',
-        'rgpot_workspace.f90',
-        'rgpot_cuh2.f90',
-        'rgpot_cuh2_capi.f90',
-    ],
-    link_with: [rgpot_halfshell, rgpot_minimage, rgpot_exact_fma],
-    # C++ is the link language so the half-shell archives resolve, and meson
-    # then does not add the Fortran runtime. fortran_rt_deps is the same
-    # search the umbrella uses for _gfortran_* (and the flang equivalents).
-    link_language: 'cpp',
-    dependencies: _fortran_nlist_omp_link + fortran_rt_deps,
-    fortran_args: _cuh2_plugin_args,
-    install: not meson.is_subproject(),
-    gnu_symbol_visibility: 'default',
+rgpot_cuh2_sources = files(
+    'rgpot_cuh2.f90',
+    'rgpot_cuh2_capi.f90',
+    'rgpot_error_text.f90',
+    'rgpot_ferror.f90',
+    'rgpot_kinds.f90',
+    'rgpot_neighbors.f90',
+    'rgpot_workspace.f90',
 )
 
 # Physics checks that run without the C++ stack: a failure here points at

@@ -17,6 +17,7 @@
 #include <cstring>
 #include <filesystem>
 #include <functional>
+#include <limits>
 #include <memory>
 #include <mutex>
 #include <stdexcept>
@@ -441,6 +442,48 @@ TEST_CASE("IPIDriver connects over TCP and serves repeated steps",
   CHECK(driver.evaluations() == 5);
 }
 
+TEST_CASE("the wire cell volume is zero for a cell it cannot measure",
+          "[ipi_driver]") {
+  const double nan = std::numeric_limits<double>::quiet_NaN();
+  const double inf = std::numeric_limits<double>::infinity();
+  const double empty[9] = {};
+  const double with_nan[9] = {nan, 0, 0, 0, 5, 0, 0, 0, 5};
+  const double with_inf[9] = {inf, 0, 0, 0, 5, 0, 0, 0, 5};
+  CHECK(wire::cellVolume(nullptr) == 0.0);
+  CHECK(wire::cellVolume(empty) == 0.0);
+  CHECK(wire::cellVolume(with_nan) == 0.0);
+  CHECK(wire::cellVolume(with_inf) == 0.0);
+}
+
+TEST_CASE("IPIDriver rejects batched INIT requests", "[ipi_driver]") {
+  auto server = FakeServer::unix_at(temp_socket("batch"));
+  Recorder rec;
+  rgpot::IPIDriver driver(config_for(server.address(), {1}), rec.evaluator());
+  DriverThread thread(driver);
+  server.accept();
+
+  REQUIRE(server.status() == "NEEDINIT");
+  server.init(0, "request_id: 7, batch_size: 2");
+  CHECK_THAT(thread.join(), ContainsSubstring("batch_size 2"));
+  CHECK(driver.evaluations() == 0);
+}
+
+TEST_CASE("IPIDriver accepts POSDATA without INIT", "[ipi_driver]") {
+  auto server = FakeServer::unix_at(temp_socket("noinit"));
+  Recorder rec;
+  rgpot::IPIDriver driver(config_for(server.address(), {1}), rec.evaluator());
+  DriverThread thread(driver);
+  server.accept();
+  double h[9];
+  ipi_cell(kRows, h);
+  server.posdata(h, {0.0, 0.0, 0.0}, 1);
+  REQUIRE(server.status() == "HAVEDATA");
+  (void)server.getforce();
+  REQUIRE(server.status() == "READY");
+  server.header("EXIT");
+  REQUIRE(thread.join().empty());
+}
+
 TEST_CASE("IPIDriver maps unix:<name> onto the i-PI prefix", "[ipi_driver]") {
   const std::string name = "rgpot-ipid-" + std::to_string(::getpid());
   auto server = FakeServer::unix_at(std::string(wire::kUnixPrefix) + name);
@@ -683,6 +726,28 @@ TEST_CASE("IPIDriver pads a singular cell into an open box", "[ipi_driver]") {
                                       1e-13));
 }
 
+TEST_CASE("IPIDriver can preserve a singular cell", "[ipi_driver]") {
+  auto server = FakeServer::unix_at(temp_socket("preserve-open"));
+  Recorder rec;
+  auto cfg = config_for(server.address(), {1});
+  cfg.preserve_open_cell = true;
+  rgpot::IPIDriver driver(cfg, rec.evaluator());
+  DriverThread thread(driver);
+  server.accept();
+  const double h[9]{};
+  server.posdata(h, {2.0, 3.0, 4.0}, 1);
+  (void)server.getforce();
+  server.header("EXIT");
+  REQUIRE(thread.join().empty());
+  std::lock_guard<std::mutex> lock(rec.mu);
+  for (double value : rec.box) {
+    CHECK(value == 0.0);
+  }
+  CHECK_THAT(rec.pos[0], WithinRel(2.0 * units::BOHR_TO_ANGSTROM, 1e-14));
+  CHECK_THAT(rec.pos[1], WithinRel(3.0 * units::BOHR_TO_ANGSTROM, 1e-14));
+  CHECK_THAT(rec.pos[2], WithinRel(4.0 * units::BOHR_TO_ANGSTROM, 1e-14));
+}
+
 TEST_CASE("IPIDriver tiles a cell thinner than twice the cutoff",
           "[ipi_driver]") {
   auto server = FakeServer::unix_at(temp_socket("tile"));
@@ -745,6 +810,36 @@ TEST_CASE("IPIDriver takes a central-difference virial when asked",
     }
     CHECK_THAT(res.extra, ContainsSubstring("finite_difference"));
   }
+  SECTION("a potential that refuses stress stays force-only") {
+    auto server = FakeServer::unix_at(temp_socket("refuse"));
+    int stress_requests = 0;
+    rgpot::IPIEvaluator refuses = [&](const rgpot::ForceInput &in,
+                                      rgpot::ForceOut *out) {
+      if (in.compute_stress) {
+        ++stress_requests;
+        throw std::invalid_argument("this potential does not compute stress");
+      }
+      out->energy = c * wire::cellVolume(in.box);
+    };
+    auto cfg = config_for(server.address(), {29});
+    cfg.request_stress = false;
+    cfg.stress_step = 1e-5;
+    rgpot::IPIDriver driver(cfg, refuses);
+    DriverThread thread(driver);
+    server.accept();
+    server.posdata(h, {0.1, 0.2, 0.3}, 1);
+    const auto res = server.getforce();
+    server.header("EXIT");
+    REQUIRE(thread.join().empty());
+    CHECK(stress_requests == 0);
+    for (int i = 0; i < 3; ++i) {
+      for (int j = 0; j < 3; ++j) {
+        const double want = i == j ? -c * volume * units::EV_TO_HARTREE : 0.0;
+        CHECK_THAT(res.virial[3 * i + j], WithinAbs(want, 1e-10));
+      }
+    }
+    CHECK_THAT(res.extra, ContainsSubstring("finite_difference"));
+  }
   SECTION("no stress and no step") {
     auto server = FakeServer::unix_at(temp_socket("none"));
     auto cfg = config_for(server.address(), {29});
@@ -788,6 +883,7 @@ Direct direct(const Pot &pot, const std::vector<double> &pos,
   Direct d;
   d.forces.assign(pos.size(), 0.0);
   rgpot::ForceInput in{z.size(), pos.data(), z.data(), rows};
+  in.compute_stress = true;
   rgpot::ForceOut out{d.forces.data(), 0.0, 0.0, {}, 0};
   pot.forceImpl(in, &out);
   REQUIRE(out.has_stress == 1);
@@ -843,6 +939,7 @@ void round_trip(const Pot &pot, const std::string &address, double a, int reps,
   auto server = std::make_unique<rgpot::IPIPot>(
       rgpot::IPIConfig{.address = address, .timeout_s = 30.0});
   auto cfg = config_for(server->endpoint(), species);
+  cfg.request_stress = pot.caps().stress;
   rgpot::IPIDriver driver(
       cfg, [&pot](const rgpot::ForceInput &in, rgpot::ForceOut *out) {
         pot.forceImpl(in, out);

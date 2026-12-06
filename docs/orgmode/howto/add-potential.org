@@ -8,13 +8,14 @@ This page shows how to put a C++ potential behind the C ABI of the Rust core
 (=rgpot-core=).
 The result is an =rgpot_potential_t= handle that =rgpot_potential_calculate=
 evaluates.
-The C++ wrappers used here are in =include/rgpot/potential.hpp= and
+The C++ wrappers used here are in =include/rgpot/PotentialHandle.hpp= and
 =include/rgpot/types.hpp=.
 They include =rgpot.h= from =rgpot-core/include=.
 The example includes them through =rgpot/rgpot.hpp=.
-Where the file system ignores case, as it does by default on macOS and Windows,
-=rgpot/potential.hpp= and =rgpot/Potential.hpp= are the same name, and the first
-include directory that has either file supplies both.
+The handle header is =PotentialHandle.hpp= and the CRTP base is
+=CppCore/rgpot/Potential.hpp=.
+The names differ by more than case, so a volume that ignores case, as macOS and
+Windows do by default, can hold both headers.
 
 ** Write the potential class
 
@@ -115,26 +116,24 @@ int main(void) {
 
 *** Meson
 
-The =with_rust_core= option (default =false=) adds a =custom_target= in
-=meson.build= that runs =cargo build= on =rgpot-core/Cargo.toml=.
+The =with_rust_core= option (default =false=) adds a
+=custom_target= in =meson.build= that runs =cargo build= through =scripts/build_rust_core.py=.
 Cargo writes to =<builddir>/cargo-target/debug=, or to
 =<builddir>/cargo-target/release= when =buildtype= is =release=.
-Meson links the resulting =librgpot_core.a= and adds =rgpot-core/include= and
-=include= to the include path.
-The =rpc= cargo feature is enabled when =with_rpc= or =with_rpc_client_only= is
-on.
-The =cache= cargo feature is enabled when =with_cache= is on.
-
-=meson setup= looks for =librgpot_core.a= in that directory, so a fresh setup
-fails until cargo has built it once.
-Build the crate into the build directory first, with the same features:
+The script copies the archive to the build directory, and Meson links that copy.
+Ninja builds the archive before anything that links it, so a fresh =meson setup=
+and =meson compile= need no earlier cargo run:
 
 #+attr_rgpot: syntax
 #+begin_src bash
-cargo build --manifest-path rgpot-core/Cargo.toml --target-dir bbdir/cargo-target
 meson setup bbdir -Dwith_rust_core=true
 meson compile -C bbdir
 #+end_src
+
+Meson also adds =rgpot-core/include= and =include= to the include path.
+The =rpc= cargo feature is enabled when =with_rpc= or =with_rpc_client_only= is
+on.
+The =cache= cargo feature is enabled when =with_cache= is on.
 
 *** Standalone Rust
 

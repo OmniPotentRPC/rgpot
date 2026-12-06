@@ -29,7 +29,10 @@ struct CoulombConfig {
   double short_cutoff = 4.0;
   double skin = 1.0;
   bool periodic = true;
-  // The benchmark asks for energy and force. Stress is optional.
+  /// Double-precision SPME mesh and the real-space pair strain.
+  /// CoulombPot publishes the Cauchy stress only when
+  /// ForceInput::compute_stress is set. That request does not change
+  /// this flag, so the mesh stays the one selected here.
   bool stress = true;
 };
 
@@ -118,7 +121,9 @@ public:
   void forceImpl(const ForceInput &in, ForceOut *out) const override;
 
   [[nodiscard]] PotCaps caps() const noexcept override {
-    return {.reentrancy = Reentrancy::PerInstance, .periodic = true, .stress = true};
+    return {.reentrancy = Reentrancy::PerInstance,
+            .periodic = cfg_.periodic && cfg_.method != CoulombMethod::DSF,
+            .stress = response_ == nullptr};
   }
 
   [[nodiscard]] uint64_t paramsKey() const noexcept override { return params_; }

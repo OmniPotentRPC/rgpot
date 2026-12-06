@@ -28,7 +28,9 @@ public:
   EAMPot &operator=(const EAMPot &) = delete;
 
   [[nodiscard]] PotCaps caps() const noexcept override {
-    return {.reentrancy = Reentrancy::PerInstance, .perImageInstances = true};
+    return {.reentrancy = Reentrancy::PerInstance,
+            .perImageInstances = true,
+            .stress = true};
   }
 
   [[nodiscard]] uint64_t paramsKey() const noexcept override {
@@ -55,6 +57,13 @@ public:
   /// Stored Verlet list or a streaming cell walk. Auto follows the
   /// memory available to the process.
   void setNeighbourMode(nlist::Mode mode) noexcept;
+
+  /// Atoms from which a call adds its terms atom by atom in index order on
+  /// any thread count, and from which a team of two threads opens, of
+  /// three, and of four or more. The kernel's own, EAM::kTeamMinAtoms and
+  /// EAM::kTeamFrom.
+  static constexpr std::size_t kTeamMinAtoms = 40;
+  static constexpr TeamFrom kTeamFrom{kNoTeam, 384, kTeamMinAtoms};
 
   void forceImpl(const ForceInput &in, ForceOut *out) const override;
 

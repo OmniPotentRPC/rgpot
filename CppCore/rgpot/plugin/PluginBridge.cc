@@ -64,6 +64,12 @@ public:
   uint64_t paramsKey() const noexcept override { return m_key; }
 
   void forceImpl(const ForceInput &input, ForceOut *output) const override {
+    // A bad buffer throws before calculate. Clear first so that throw
+    // cannot leave the caller's previous tensor.
+    if (output) {
+      output->has_stress = 0;
+      std::fill(std::begin(output->stress), std::end(output->stress), 0.0);
+    }
     if (!output || !input.box || input.nAtoms > std::numeric_limits<size_t>::max() / 3 ||
         (input.nAtoms && (!input.pos || !input.atmnrs || !output->F)))
       throw std::invalid_argument("invalid plugin force buffers");
@@ -82,6 +88,9 @@ public:
         input.nAtoms, m_positions.data(), input.atmnrs, cell};
     rgpot_plugin_output_t response{
         std::numeric_limits<double>::quiet_NaN(), 0.0, m_forces.data()};
+    // A failed calculate must not leave the caller's previous tensor.
+    output->has_stress = 0;
+    std::fill(std::begin(output->stress), std::end(output->stress), 0.0);
     if (m_descriptor.calculate(m_instance.get(), &request, &response) != RGPOT_PLUGIN_OK)
       throw std::runtime_error(pluginError(m_descriptor, m_instance.get(),
                                           "plugin calculate failed"));
@@ -114,6 +123,10 @@ private:
   mutable std::vector<double> m_forces;
 };
 } // namespace
+
+void evaluate_direct(PotentialBase &pot, const ForceInput &in, ForceOut *out) {
+  dynamic_cast<PluginPot &>(pot).forceImpl(in, out);
+}
 
 std::unique_ptr<PotentialBase> create_from_plugin(
     const rgpot_plugin_descriptor_t *source, const std::string &config) {

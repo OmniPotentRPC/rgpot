@@ -6,7 +6,7 @@
 ! BSD-3-Clause, copyright the eOn Development Team; the scaffolding around
 ! them came from S. Goedecker.
 
-!> Lenosky tight-binding-fit silicon in gather form.
+!> Lenosky cubic-spline MEAM silicon, force-matched to LDA, in gather form.
 !!
 !! Atom `i` carries a pair sum and an embedding term evaluated at a local
 !! density built from two- and three-body pieces:
@@ -30,6 +30,11 @@
 !!
 !! Each pass writes one slot per atom, so all three run under
 !! `do concurrent`.
+!!
+!! `strain`, when requested, is dE/dε of that same energy, in the order
+!! xx, yy, zz, yz, xz, xy. Atom `i` adds the half pair, its two-body
+!! density and the triplets it centres. A term that feeds a neighbour's
+!! density is added when that neighbour is the centre.
 module rgpot_lenosky
    use rgpot_kinds, only: wp, ip
    use rgpot_neighbors, only: neighbor_table_t
@@ -225,27 +230,47 @@ contains
                + (u_ij - u_ik*costheta)*(tt*gjikp/rik)
    end subroutine triplet_gradients
 
-   !> Pair energy owned by `i` and the whole force acting on it.
+   !> Add d ⊗ g to the six strain entries, upper triangle d_a g_b.
+   pure subroutine add_bond_strain(w, d, g)
+      real(wp), intent(inout) :: w(6)
+      real(wp), intent(in) :: d(3), g(3)
+
+      w(1) = w(1) + d(1)*g(1)
+      w(2) = w(2) + d(2)*g(2)
+      w(3) = w(3) + d(3)*g(3)
+      w(4) = w(4) + d(2)*g(3)
+      w(5) = w(5) + d(1)*g(3)
+      w(6) = w(6) + d(1)*g(2)
+   end subroutine add_bond_strain
+
+   !> Pair energy owned by `i`, the whole force acting on it, and, when
+   !! `w_i` has six entries, the strain derivative of that energy.
    !!
    !! Unit vectors follow the tabulated kernel's convention: they point
    !! from the neighbour towards the atom whose density the term feeds,
    !! which is the direction its spline derivatives were fitted against.
    !! The table stores the opposite direction, so each one is negated at
    !! the point of use. Cosines are unaffected, which is why the energy
-   !! survives the convention but the forces do not.
-   pure subroutine atom_contribution(table, dudens, i, e_i, f_i)
+   !! survives the convention but the forces do not. A zero-size `w_i`
+   !! skips the strain.
+   pure subroutine atom_contribution(table, dudens, i, e_i, f_i, w_i)
       type(neighbor_table_t), intent(in) :: table
       real(wp), intent(in) :: dudens(:)
       integer(ip), intent(in) :: i
       real(wp), intent(out) :: e_i
       real(wp), intent(out) :: f_i(3)
+      real(wp), intent(out), contiguous :: w_i(:)
 
       integer(ip) :: sj, sk, sm, sn, m, n
       real(wp) :: rij, rik, rim, rmn, e_phi, ep_phi, rho, rhop
       real(wp) :: u_ij(3), u_ik(3), u_mi(3), u_mn(3), grad_j(3), grad_k(3)
+      real(wp) :: w(6)
+      logical :: with_strain
 
       e_i = 0.0_wp
       f_i = 0.0_wp
+      w = 0.0_wp
+      with_strain = size(w_i) > 0
 
       do sj = table%row(i), table%row(i + 1_ip) - 1_ip
          rij = table%dist(sj)
@@ -260,16 +285,42 @@ contains
          call splint(sp_rho, cof_rho, dof_rho, rij, rho, rhop)
          f_i = f_i - dudens(i)*u_ij*rhop
 
-         ! Own density, triplets centred here.
-         do sk = sj + 1_ip, table%row(i + 1_ip) - 1_ip
-            rik = table%dist(sk)
-            u_ik = -table%vec(:, sk)/rik
-            call triplet_gradients(u_ij, rij, u_ik, rik, grad_j, grad_k)
-            f_i = f_i - dudens(i)*(grad_j + grad_k)
-         end do
+         ! The bond stored in the table runs from i to the neighbour.
+         ! u points the other way, so dE/dd of the half pair is
+         ! -0.5*phi'*u and dE/dd of this atom's density is
+         ! -dudens*rho'*u. The neighbour adds its own half and its own
+         ! density when it is the centre.
+         if (with_strain) then
+            call add_bond_strain(w, table%vec(:, sj), -0.5_wp*ep_phi*u_ij)
+            call add_bond_strain(w, table%vec(:, sj), &
+                                 -dudens(i)*rhop*u_ij)
+         end if
+
+         ! Own density, triplets centred here. The inner loop is doubled
+         ! so the force-only path has no strain test in it.
+         if (with_strain) then
+            do sk = sj + 1_ip, table%row(i + 1_ip) - 1_ip
+               rik = table%dist(sk)
+               u_ik = -table%vec(:, sk)/rik
+               call triplet_gradients(u_ij, rij, u_ik, rik, grad_j, grad_k)
+               f_i = f_i - dudens(i)*(grad_j + grad_k)
+               ! grad is minus d(dens)/d(bond), so dE/dd = -dudens*grad.
+               ! The end-atom loop below does not add these bonds again.
+               call add_bond_strain(w, table%vec(:, sj), -dudens(i)*grad_j)
+               call add_bond_strain(w, table%vec(:, sk), -dudens(i)*grad_k)
+            end do
+         else
+            do sk = sj + 1_ip, table%row(i + 1_ip) - 1_ip
+               rik = table%dist(sk)
+               u_ik = -table%vec(:, sk)/rik
+               call triplet_gradients(u_ij, rij, u_ik, rik, grad_j, grad_k)
+               f_i = f_i - dudens(i)*(grad_j + grad_k)
+            end do
+         end if
       end do
 
-      ! Terms this atom contributes to its neighbours' densities.
+      ! Terms this atom contributes to its neighbours' densities. Their
+      ! strain belongs to those neighbours and is added above.
       do sm = table%row(i), table%row(i + 1_ip) - 1_ip
          m = table%idx(sm)
          rim = table%dist(sm)
@@ -287,11 +338,18 @@ contains
             f_i = f_i + dudens(m)*grad_j
          end do
       end do
+
+      if (with_strain) w_i = w
    end subroutine atom_contribution
 
    !> Energy and forces for `positions` (3 x natoms) in `cell`.
+   !!
+   !! `strain`, when present, receives dE/dε in eV for the right strain
+   !! that sends each position and cell vector r to r (I + ε). The order
+   !! is xx, yy, zz, yz, xz, xy, and the off-diagonal entries are
+   !! d_a dE/dd_b with a < b, as in stress.hpp.
    subroutine lenosky_energy_forces(positions, cell, par, table, energy, &
-                                    forces, status, errmsg)
+                                    forces, status, errmsg, strain)
       real(wp), intent(in), contiguous :: positions(:, :)
       real(wp), intent(in) :: cell(3, 3)
       type(lenosky_params_t), intent(in) :: par
@@ -300,18 +358,26 @@ contains
       real(wp), intent(out), contiguous :: forces(:, :)
       integer, intent(out) :: status
       character(len=:), allocatable, intent(out) :: errmsg
+      real(wp), intent(out), optional :: strain(6)
 
       integer(ip) :: natoms, i
+      integer :: nw
       real(wp), allocatable :: dens(:), dudens(:), e_embed(:), e_pair(:)
+      real(wp), allocatable :: w_atom(:, :)
 
       natoms = int(size(positions, 2), ip)
       energy = 0.0_wp
       forces = 0.0_wp
+      if (present(strain)) strain = 0.0_wp
 
       call table%build(positions, cell, par%cutoff, status, errmsg)
       if (status /= 0) return
 
       allocate (dens(natoms), dudens(natoms), e_embed(natoms), e_pair(natoms))
+      ! Without `strain`, w_atom has no rows and the gather skips the virial.
+      nw = 0
+      if (present(strain)) nw = 6
+      allocate (w_atom(nw, natoms), source=0.0_wp)
 
       ! Pass one: local density of every atom.
       do concurrent(i=1:natoms)
@@ -325,11 +391,14 @@ contains
          call splint(sp_uuu, cof_uuu, dof_uuu, dens(i), e_embed(i), dudens(i))
       end do
 
-      ! Pass three: pair energy and the force gather.
+      ! Pass three: pair energy, the force gather and, when asked, the
+      ! strain derivative of the energy each atom owns.
       do concurrent(i=1:natoms)
-         call atom_contribution(table, dudens, i, e_pair(i), forces(:, i))
+         call atom_contribution(table, dudens, i, e_pair(i), forces(:, i), &
+                                w_atom(:, i))
       end do
 
+      if (present(strain)) strain = sum(w_atom, dim=2)
       energy = sum(e_pair) + sum(e_embed)
    end subroutine lenosky_energy_forces
 

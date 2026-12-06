@@ -50,9 +50,11 @@ Pure Fortran, testable without the C++ stack.
 ~rgpot_<pot>_force_ws(handle, natoms, positions, cell, forces, energy)~ on a workspace from ~rgpot_fortran_workspace_new~,
 and the handle-free ~rgpot_<pot>_force(natoms, positions, cell, forces, energy)~
 on the module's legacy workspace.
-Potentials that take species (FeHe, CuH2, water-H) add
-~atomic_numbers~ after ~positions~ in both, and ~rgpot_sw_force_ws~ adds a
-~strain~ output.
+Potentials that take species (FeHe, CuH2, water-H) add ~atomic_numbers~ after
+~positions~ in both.
+~rgpot_sw_force_ws~, ~rgpot_cuh2_force_strain_ws~ and ~rgpot_eam_al_force_strain_ws~
+add a ~strain~ output.
+~rgpot_cuh2_force_ws~ keeps seven arguments.
 ~rgpot_<pot>_ensure_params~ sets the saved parameter set once.
 The C++ classes call the ~_ws~ entries.
 

@@ -1,7 +1,7 @@
 // MIT License
 // Copyright 2023--present rgpot developers
 //
-// The orthorhombic pair list must match the fused scan's pair content.
+// The pair list must match the fused scan's pair content.
 // Energies and forces of LJ and Morse go through that list; a minimizer
 // that saw a different force would take a different number of steps.
 // The scan is plain multiplies and adds. This file is built with
@@ -15,10 +15,6 @@
 #include <sstream>
 #include <string>
 #include <vector>
-
-#ifdef RGPOT_HAS_FAST_NLIST
-#include "rgpot/nlist/fastnlist.h"
-#endif
 
 #include <catch2/catch_all.hpp>
 
@@ -198,20 +194,6 @@ bool load_xyz(const std::string &path, std::vector<double> &pos) {
   return !pos.empty() && pos.size() % 3 == 0;
 }
 
-#ifdef RGPOT_HAS_FAST_NLIST
-std::size_t pair_count(const std::vector<double> &pos, const double *box,
-                       const int32_t periodic[3], double list_cutoff) {
-  const std::size_t n = pos.size() / 3;
-  const std::size_t cap = n < 2 ? 0 : n * (n - 1) / 2;
-  std::vector<int32_t> ij(std::max<std::size_t>(cap, 1) * 2);
-  std::size_t count = 0;
-  const int rc = rgpot_fast_pairs(pos.data(), n, box, periodic, list_cutoff, ij.data(), cap,
-                                  &count);
-  REQUIRE(rc == 0);
-  return count;
-}
-#endif
-
 } // namespace
 
 // The water-H entry points are part of the Fortran kernels.
@@ -373,9 +355,9 @@ TEST_CASE("A skewed cell uses the general minimum image", "[fastnlist]") {
   require_close(out.energy, forces, ref);
 }
 
-TEST_CASE("A wide cell returns a short linkcell list", "[fastnlist][linkcell]") {
-  // 5x5x5 lattice, 25 A box, list cutoff 7 A. Three cutoffs fit in the
-  // box, so the search must not hand back every unordered pair.
+TEST_CASE("A wide cell matches the fused scan", "[fastnlist][linkcell]") {
+  // 5x5x5 lattice, 25 A box, 6 A cutoff: more than three cutoffs fit in
+  // the box, so the list comes from the bins.
   std::vector<double> pos;
   for (int i = 0; i < 5; ++i) {
     for (int j = 0; j < 5; ++j) {
@@ -388,13 +370,6 @@ TEST_CASE("A wide cell returns a short linkcell list", "[fastnlist][linkcell]") 
   }
   const double box[9] = {25, 0, 0, 0, 25, 0, 0, 0, 25};
   const std::size_t n = pos.size() / 3;
-#ifdef RGPOT_HAS_FAST_NLIST
-  const int32_t periodic[3] = {1, 1, 1};
-  const std::size_t count = pair_count(pos, box, periodic, 7.0);
-  REQUIRE(count > 0);
-  REQUIRE(count < n * (n - 1) / 2);
-#endif
-
   rgpot::LJPot pot(rgpot::LJConfig{.cutoff = 6.0});
   const std::vector<int> types(n, 1);
   std::vector<double> forces(pos.size(), 0.0);
@@ -417,21 +392,10 @@ TEST_CASE("A wide cell returns a short linkcell list", "[fastnlist][linkcell]") 
   require_close(out.energy, forces, moved_ref);
 }
 
-#ifdef RGPOT_HAS_FAST_NLIST
-TEST_CASE("A narrow cell is every unordered pair", "[fastnlist]") {
-  const auto pos = slab();
-  const double box[9] = {18, 0, 0, 0, 18, 0, 0, 0, 30};
-  const int32_t periodic[3] = {1, 1, 1};
-  const std::size_t n = pos.size() / 3;
-  // List cutoff 7 A, box 18 A: fewer than three bins, so the buffer is
-  // the full pair set and the caller filters.
-  REQUIRE(pair_count(pos, box, periodic, 7.0) == n * (n - 1) / 2);
-}
-
 TEST_CASE("A narrow cell past the old pair cap is every unordered pair", "[fastnlist]") {
   // The client bridge places 10k atoms in a 10 A box under the default
   // Lennard-Jones cutoff of 15 A. A count just above the old 4096 guard
-  // is enough: that cell is one bin, and linkcell must not build its stencil.
+  // is enough: that cell is one bin, and every pair is a candidate.
   constexpr int n = 4100;
   std::vector<double> pos;
   pos.reserve(static_cast<std::size_t>(n) * 3);
@@ -442,10 +406,6 @@ TEST_CASE("A narrow cell past the old pair cap is every unordered pair", "[fastn
     pos.push_back(std::fmod(t * 0.71, 10.0));
   }
   const double box[9] = {10, 0, 0, 0, 10, 0, 0, 0, 10};
-  const int32_t periodic[3] = {1, 1, 1};
-  REQUIRE(pair_count(pos, box, periodic, 15.0) ==
-          static_cast<std::size_t>(n) * static_cast<std::size_t>(n - 1) / 2);
-
   rgpot::nlist::Neighbours found;
   rgpot::nlist::Spec spec;
   spec.cutoff = 15.0;
@@ -461,7 +421,6 @@ TEST_CASE("A narrow cell past the old pair cap is every unordered pair", "[fastn
   });
   REQUIRE(visited == static_cast<std::size_t>(n) * static_cast<std::size_t>(n - 1) / 2);
 }
-#endif
 
 TEST_CASE("Optbench LJ clusters and the Pt island match the fused scan", "[fastnlist][optbench]") {
   std::vector<double> lj38;
@@ -531,7 +490,7 @@ TEST_CASE("Optbench LJ clusters and the Pt island match the fused scan", "[fastn
 }
 
 #ifdef RGPOT_HAS_FORTRAN_POTS
-TEST_CASE("Water plus H wraps every leg with minimage", "[fastnlist][water]") {
+TEST_CASE("Water plus H wraps every leg", "[fastnlist][water]") {
   constexpr int nmol = 2;
   constexpr int nat = 3 * nmol + 1;
   std::vector<double> pos(3 * nat, 0.0);

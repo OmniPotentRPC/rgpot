@@ -5,12 +5,15 @@
 // exports, the constants describe the types they claim to, and a library
 // built from a header with a changed structure is refused.
 
+#include <cstddef>
 #include <cstdlib>
 #include <string>
 
 #include <catch2/catch_all.hpp>
 
+#include "rgpot/ForceStructs.hpp"
 #include "rgpot/abi/CxxLayout.hpp"
+#include "rgpot/nlist/Neighbours.hpp"
 #include "rgpot/plugin/DynLib.hpp"
 
 namespace abi = rgpot::abi;
@@ -118,3 +121,52 @@ TEST_CASE("a library built with a changed structure is refused",
   REQUIRE(check_fn(&mine) == 0);
   rgpot::plugin::dynlib::close(handle);
 }
+
+TEST_CASE("Neighbours generations share one counter across shared objects",
+          "[abi][layout][generation]") {
+  if (std::getenv("RGPOT_SHARED_LIBRARY") == nullptr) {
+    SKIP("the generation counter boundary requires shared librgpot");
+  }
+  const char *path = std::getenv("RGPOT_LAYOUT_FIXTURE");
+  REQUIRE(path != nullptr);
+  auto handle = rgpot::plugin::dynlib::open(path);
+  REQUIRE(handle != nullptr);
+  using GenerationFn = std::uint64_t (*)(void);
+  auto fixture_generation =
+      reinterpret_cast<GenerationFn>(rgpot::plugin::dynlib::sym(
+          handle, "rgpot_fixture_neighbours_generation"));
+  REQUIRE(fixture_generation != nullptr);
+
+  const auto executable_first = rgpot::nlist::Neighbours{}.generation();
+  const auto fixture_first = fixture_generation();
+  const auto executable_second = rgpot::nlist::Neighbours{}.generation();
+  const auto fixture_second = fixture_generation();
+  CHECK(executable_first < fixture_first);
+  CHECK(fixture_first < executable_second);
+  CHECK(executable_second < fixture_second);
+
+  rgpot::plugin::dynlib::close(handle);
+}
+
+#if defined(__LP64__) || defined(_WIN64)
+// The stress request is the field soversion 10 adds to ForceInput. It sits
+// after the four members older callers fill, so their offsets stay put, and
+// ForceOut keeps the layout it had before the request existed.
+TEST_CASE("ForceInput only appends the stress request", "[abi][layout]") {
+  using rgpot::ForceInput;
+  using rgpot::ForceOut;
+  STATIC_REQUIRE(offsetof(ForceInput, nAtoms) == 0);
+  STATIC_REQUIRE(offsetof(ForceInput, pos) == 8);
+  STATIC_REQUIRE(offsetof(ForceInput, atmnrs) == 16);
+  STATIC_REQUIRE(offsetof(ForceInput, box) == 24);
+  STATIC_REQUIRE(offsetof(ForceInput, compute_stress) == 32);
+  STATIC_REQUIRE(sizeof(ForceInput) == 40);
+  STATIC_REQUIRE(offsetof(ForceOut, F) == 0);
+  STATIC_REQUIRE(offsetof(ForceOut, energy) == 8);
+  STATIC_REQUIRE(offsetof(ForceOut, variance) == 16);
+  STATIC_REQUIRE(offsetof(ForceOut, stress) == 24);
+  STATIC_REQUIRE(offsetof(ForceOut, has_stress) == 96);
+  STATIC_REQUIRE(sizeof(ForceOut) == 104);
+  REQUIRE_FALSE(ForceInput{0, nullptr, nullptr, nullptr}.compute_stress);
+}
+#endif

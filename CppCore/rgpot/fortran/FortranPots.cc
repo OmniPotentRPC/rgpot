@@ -31,13 +31,17 @@ int rgpot_sw_force_ws(void *ws, int32_t natoms, const double *positions,
 int rgpot_edip_force_ws(void *ws, int32_t natoms, const double *positions,
                         const double *cell, double *forces, double *energy);
 int rgpot_lenosky_force_ws(void *ws, int32_t natoms, const double *positions,
-                           const double *cell, double *forces,
-                           double *energy);
+                           const double *cell, double *forces, double *energy,
+                           double *strain);
 int rgpot_tersoff_force_ws(void *ws, int32_t natoms, const double *positions,
-                           const double *cell, double *forces,
-                           double *energy);
+                           const double *cell, double *forces, double *energy,
+                           double *strain);
 int rgpot_eam_al_force_ws(void *ws, int32_t natoms, const double *positions,
                           const double *cell, double *forces, double *energy);
+int rgpot_eam_al_force_strain_ws(void *ws, int32_t natoms,
+                                 const double *positions, const double *cell,
+                                 double *forces, double *energy,
+                                 double *strain);
 
 /// Kernels dispatching on atomic number.
 int rgpot_fehe_force_ws(void *ws, int32_t natoms, const double *positions,
@@ -46,6 +50,14 @@ int rgpot_fehe_force_ws(void *ws, int32_t natoms, const double *positions,
 int rgpot_cuh2_force_ws(void *ws, int32_t natoms, const double *positions,
                         const int32_t *atomic_numbers, const double *cell,
                         double *forces, double *energy);
+int rgpot_cuh2_force_strain_ws(void *ws, int32_t natoms,
+                               const double *positions,
+                               const int32_t *atomic_numbers,
+                               const double *cell, double *forces,
+                               double *energy, double *strain);
+int rgpot_cuh2_hvp_ws(void *ws, int32_t natoms, const double *positions,
+                      const int32_t *atomic_numbers, const double *cell,
+                      const double *direction, double *product);
 int rgpot_water_h_force_ws(void *ws, int32_t natoms, const double *positions,
                            const int32_t *atomic_numbers, const double *cell,
                            double *forces, double *energy);
@@ -129,6 +141,9 @@ FortranWorkspace &FortranWorkspace::operator=(const FortranWorkspace &) {
 #define RGPOT_FORTRAN_POT_IMPL(ClassName, Entry, Label)                        \
   void ClassName::forceImpl(const ForceInput &in, ForceOut *out) const {       \
     ensure_fortran_params();                                                   \
+    /* No strain pointer, so a request is not answered. */                     \
+    out->has_stress = 0;                                                       \
+    std::fill(out->stress, out->stress + 9, 0.0);                              \
     const int status = Entry(m_ws.get(), static_cast<int32_t>(in.nAtoms),       \
                              in.pos, in.box, out->F, &out->energy);            \
     if (status != 0) {                                                         \
@@ -138,22 +153,63 @@ FortranWorkspace &FortranWorkspace::operator=(const FortranWorkspace &) {
   }
 
 RGPOT_FORTRAN_POT_IMPL(EDIPPot, rgpot_edip_force_ws, "EDIP")
-RGPOT_FORTRAN_POT_IMPL(LenoskyPot, rgpot_lenosky_force_ws, "Lenosky")
-RGPOT_FORTRAN_POT_IMPL(EAMAlPot, rgpot_eam_al_force_ws, "EAM-Al")
 
 #undef RGPOT_FORTRAN_POT_IMPL
 
+void EAMAlPot::forceImpl(const ForceInput &in, ForceOut *out) const {
+  ensure_fortran_params();
+  StressAccumulator stress(in, out);
+  const int status = rgpot_eam_al_force_strain_ws(
+      m_ws.get(), static_cast<int32_t>(in.nAtoms), in.pos, in.box, out->F,
+      &out->energy, stress.data());
+  if (status != 0) {
+    raise("EAM-Al", status, m_ws.get());
+  }
+  out->variance = 0.0;
+  stress.publish(in.box);
+}
+
+void LenoskyPot::forceImpl(const ForceInput &in, ForceOut *out) const {
+  ensure_fortran_params();
+  StressAccumulator stress(in, out);
+  const int status = rgpot_lenosky_force_ws(
+      m_ws.get(), static_cast<int32_t>(in.nAtoms), in.pos, in.box, out->F,
+      &out->energy, stress.data());
+  if (status != 0) {
+    raise("Lenosky", status, m_ws.get());
+  }
+  out->variance = 0.0;
+  stress.publish(in.box);
+}
+
+void LenoskyPot::forceBatchImpl(const ForceBatch &batch) const {
+  ensure_fortran_params();
+  for (size_t i = 0; i < batch.nSystems; ++i) {
+    const ForceInput &in = batch.in[i];
+    ForceOut &out = batch.out[i];
+    StressAccumulator stress(in, &out);
+    const int status = rgpot_lenosky_force_ws(
+        m_ws.get(), static_cast<int32_t>(in.nAtoms), in.pos, in.box, out.F,
+        &out.energy, stress.data());
+    if (status != 0) {
+      raise("Lenosky", status, m_ws.get());
+    }
+    out.variance = 0.0;
+    stress.publish(in.box);
+  }
+}
+
 void SWPot::forceImpl(const ForceInput &in, ForceOut *out) const {
   ensure_fortran_params();
-  double strain[6] = {};
+  StressAccumulator stress(in, out);
   const int status =
       rgpot_sw_force_ws(m_ws.get(), static_cast<int32_t>(in.nAtoms), in.pos,
-                        in.box, out->F, &out->energy, strain);
+                        in.box, out->F, &out->energy, stress.data());
   if (status != 0) {
     raise("SW", status, m_ws.get());
   }
   out->variance = 0.0;
-  publishCauchyStress(out, strain, cellVolume(in.box));
+  stress.publish(in.box);
 }
 
 void SWPot::forceBatchImpl(const ForceBatch &batch) const {
@@ -161,43 +217,54 @@ void SWPot::forceBatchImpl(const ForceBatch &batch) const {
   for (size_t i = 0; i < batch.nSystems; ++i) {
     const ForceInput &in = batch.in[i];
     ForceOut &out = batch.out[i];
+    StressAccumulator stress(in, &out);
     const int status =
         rgpot_sw_force_ws(m_ws.get(), static_cast<int32_t>(in.nAtoms), in.pos,
-                          in.box, out.F, &out.energy, nullptr);
+                          in.box, out.F, &out.energy, stress.data());
     if (status != 0) {
       raise("SW", status, m_ws.get());
     }
     out.variance = 0.0;
+    stress.publish(in.box);
   }
 }
 
 void TersoffPot::forceImpl(const ForceInput &in, ForceOut *out) const {
+  out->has_stress = 0;
+  std::fill(out->stress, out->stress + 9, 0.0);
+  if (in.nAtoms == 0) {
+    out->energy = 0.0;
+    out->variance = 0.0;
+    return;
+  }
   // The C++ kernel searches with its internal skin unless setHeldSkin
   // was given one. On periodic cells of 512 and 4096 atoms a rebuild is
   // slower than the warm Fortran gather, so all-silicon stays
   // there. Any other Z needs the 1989 silicon-carbon parameters, which the
-  // gather does not have.
+  // gather does not have. A null species pointer is the historical
+  // all-silicon call, including when the caller asks for stress.
   if (siliconOnly(in)) {
     ensure_fortran_params();
+    StressAccumulator stress(in, out);
     const int status = rgpot_tersoff_force_ws(
         m_ws.get(), static_cast<int32_t>(in.nAtoms), in.pos, in.box, out->F,
-        &out->energy);
+        &out->energy, stress.data());
     if (status != 0) {
       raise("Tersoff", status, m_ws.get());
     }
     out->variance = 0.0;
+    stress.publish(in.box);
   } else {
     m_sic.forceImpl(in, out);
   }
-  // The gather writes no stress and caps().stress is false, so no call
-  // reports one, and a reused output keeps no earlier tensor.
-  out->has_stress = 0;
-  std::fill(out->stress, out->stress + 9, 0.0);
 }
 
 #define RGPOT_FORTRAN_SPECIES_POT_IMPL(ClassName, Entry, Label)                \
   void ClassName::forceImpl(const ForceInput &in, ForceOut *out) const {       \
     ensure_fortran_params();                                                   \
+    /* No strain pointer, so a request is not answered. */                     \
+    out->has_stress = 0;                                                       \
+    std::fill(out->stress, out->stress + 9, 0.0);                              \
     const int status =                                                         \
         Entry(m_ws.get(), static_cast<int32_t>(in.nAtoms), in.pos, in.atmnrs,  \
               in.box, out->F, &out->energy);                                   \
@@ -208,10 +275,33 @@ void TersoffPot::forceImpl(const ForceInput &in, ForceOut *out) const {
   }
 
 RGPOT_FORTRAN_SPECIES_POT_IMPL(FeHePot, rgpot_fehe_force_ws, "FeHe")
-RGPOT_FORTRAN_SPECIES_POT_IMPL(CuH2Pot, rgpot_cuh2_force_ws, "CuH2")
 RGPOT_FORTRAN_SPECIES_POT_IMPL(WaterHPot, rgpot_water_h_force_ws, "Water-H")
 
 #undef RGPOT_FORTRAN_SPECIES_POT_IMPL
+
+void CuH2Pot::forceImpl(const ForceInput &in, ForceOut *out) const {
+  ensure_fortran_params();
+  StressAccumulator stress(in, out);
+  const int status = rgpot_cuh2_force_strain_ws(
+      m_ws.get(), static_cast<int32_t>(in.nAtoms), in.pos, in.atmnrs, in.box,
+      out->F, &out->energy, stress.data());
+  if (status != 0) {
+    raise("CuH2", status, m_ws.get());
+  }
+  out->variance = 0.0;
+  stress.publish(in.box);
+}
+
+void CuH2Pot::hessianVectorImpl(const ForceInput &in, const double *v,
+                                double *hv) const {
+  ensure_fortran_params();
+  const int status =
+      rgpot_cuh2_hvp_ws(m_ws.get(), static_cast<int32_t>(in.nAtoms), in.pos,
+                        in.atmnrs, in.box, v, hv);
+  if (status != 0) {
+    raise("CuH2", status, m_ws.get());
+  }
+}
 
 } // namespace fortranpots
 } // namespace rgpot
