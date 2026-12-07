@@ -29,6 +29,8 @@
 namespace rgpot::cache {
 
 namespace {
+thread_local std::string g_last_open_error;
+
 // Versioned storage keys keep entries formed with a different hash protocol
 // in a separate RocksDB namespace. The key is one version byte and the 64-bit
 // hash in little-endian order, so its width and byte order do not depend on
@@ -140,13 +142,17 @@ PotentialCache::PotentialCache(const std::string &db_path,
   rocksdb::Status status = rocksdb::DB::Open(options, db_path, &db_);
 #endif
   if (!status.ok()) {
+    g_last_open_error = status.ToString();
     std::cerr << "Unable to open RocksDB at " << db_path << ": "
-              << status.ToString() << std::endl;
+              << g_last_open_error << std::endl;
     db_ = nullptr;
   } else {
+    g_last_open_error.clear();
     own_db_ = true;
   }
 }
+
+std::string PotentialCache::last_open_error() { return g_last_open_error; }
 
 /**
  * @details
