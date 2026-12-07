@@ -234,9 +234,11 @@ LJPot force is undefined for coincident atoms
   =reset_counts()=.
   In a cache build =LJPot= also has =set_cache(cache)=, which takes a
   =PotentialCache= or =None=.
-- Errors :: a database that cannot be opened does not raise.
-  The constructor prints the RocksDB status to standard error and the object
-  holds no database.
+- Errors :: raises =RuntimeError= with the database path and RocksDB status
+  message when the database cannot be opened (for example when another live
+  writer holds the RocksDB lock, or when =create_if_missing=False= is passed
+  for a missing path). An existing writer on that path and its counters are
+  unaffected.
 
 *** =rgpot.NumericalError=
 

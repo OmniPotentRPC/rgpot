@@ -168,7 +168,11 @@ entry says otherwise.
   Records keep the energy and force prefix and append versioned variance and
   stress metadata; energy-and-force-only records stay readable.
   The database mutex covers the database handle only.
-- Errors :: see =rgpot.PotentialCache= for a database that cannot be opened.
+- Errors :: a database that cannot be opened does not throw in C++; the
+  constructor prints the RocksDB status to standard error, leaves =is_open()=
+  false, and records the status string in =PotentialCache::last_open_error()=.
+  The Python binding (=rgpot.PotentialCache=) converts a failed open into
+  =RuntimeError=.
   Available only when the library is built with RocksDB (=rgpot.has_cache=).
 
 ** Hessian-vector products

@@ -203,7 +203,13 @@ int rgpot_engine_set_cache(RgpotEnginePot *pot, const char *path) {
     if (path) {
       cache = std::make_unique<rgpot::cache::PotentialCache>(path);
       if (!cache->is_open()) {
-        return fail(pot, 2, std::string("cannot open result cache: ") + path);
+        std::string msg = std::string("cannot open result cache: ") + path;
+        const std::string detail =
+            rgpot::cache::PotentialCache::last_open_error();
+        if (!detail.empty()) {
+          msg += ": " + detail;
+        }
+        return fail(pot, 2, msg);
       }
     }
     pot->backend->pot->setCache(cache.get());

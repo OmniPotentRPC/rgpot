@@ -838,8 +838,29 @@ NB_MODULE(_core, m) {
 
 #ifdef RGPOT_HAS_CACHE
   nb::class_<rgpot::cache::PotentialCache>(m, "PotentialCache")
-      .def(nb::init<const std::string &, bool>(), nb::arg("path"),
-           nb::arg("create_if_missing") = true)
+      .def(
+          "__init__",
+          [](rgpot::cache::PotentialCache *self, const std::string &path,
+             bool create_if_missing) {
+            new (self) rgpot::cache::PotentialCache(path, create_if_missing);
+            if (!self->is_open()) {
+              const std::string detail =
+                  rgpot::cache::PotentialCache::last_open_error();
+              self->~PotentialCache();
+              std::string msg =
+                  "Failed to open PotentialCache at '" + path + "'";
+              if (!detail.empty()) {
+                msg += ": " + detail;
+              }
+              msg += " (release any existing writer holding the RocksDB lock "
+                     "before reopening)";
+              throw std::runtime_error(msg);
+            }
+          },
+          nb::arg("path"), nb::arg("create_if_missing") = true,
+          "Open a RocksDB-backed PotentialCache at path. Raises RuntimeError "
+          "when RocksDB cannot open the database, such as when another live "
+          "writer holds the lock.")
       .def(
           "counts",
           [](const rgpot::cache::PotentialCache &self) {

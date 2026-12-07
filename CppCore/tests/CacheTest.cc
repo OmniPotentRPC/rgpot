@@ -702,3 +702,67 @@ TEST_CASE("Molecular dispersion forceBatch caches a null box without colliding w
   checkCachedNullBox(d4);
 #endif
 }
+
+TEST_CASE("Simultaneous second writer fails cleanly and preserves the first writer",
+          "[Potential][cache]") {
+  const std::string path = resultCachePath();
+  rgpot::types::AtomMatrix pos(2, 3);
+  pos(0, 0) = 0.0;
+  pos(0, 1) = 0.0;
+  pos(0, 2) = 0.0;
+  pos(1, 0) = 1.5;
+  pos(1, 1) = 0.0;
+  pos(1, 2) = 0.0;
+  const std::vector<int> types = {0, 0};
+  const std::array<std::array<double, 3>, 3> box = {
+      {{20.0, 0.0, 0.0}, {0.0, 20.0, 0.0}, {0.0, 0.0, 20.0}}};
+
+  double first_energy = 0.0;
+  {
+    rgpot::cache::PotentialCache first(path);
+    REQUIRE(first.is_open());
+    REQUIRE(rgpot::cache::PotentialCache::last_open_error().empty());
+
+    rgpot::LJPot pot;
+    pot.setCache(&first);
+    auto [e0, f0, v0] = pot(pos, types, box);
+    (void)f0;
+    (void)v0;
+    first_energy = e0;
+    (void)pot(pos, types, box);
+    REQUIRE(first.counts().computed == 1);
+    REQUIRE(first.counts().served == 1);
+
+    rgpot::cache::PotentialCache second(path);
+    REQUIRE_FALSE(second.is_open());
+    REQUIRE_FALSE(rgpot::cache::PotentialCache::last_open_error().empty());
+
+    // Original writer and counters remain intact and keep serving hits.
+    REQUIRE(first.is_open());
+    auto [e1, f1, v1] = pot(pos, types, box);
+    (void)f1;
+    (void)v1;
+    REQUIRE_THAT(e1, WithinAbs(first_energy, 1e-12));
+    REQUIRE(first.counts().computed == 1);
+    REQUIRE(first.counts().served == 2);
+    pot.setCache(nullptr);
+  }
+
+  // Sequential reopen succeeds once the first writer has been destroyed.
+  {
+    rgpot::cache::PotentialCache reopened(path);
+    REQUIRE(reopened.is_open());
+    REQUIRE(rgpot::cache::PotentialCache::last_open_error().empty());
+    rgpot::LJPot pot;
+    pot.setCache(&reopened);
+    auto [e2, f2, v2] = pot(pos, types, box);
+    (void)f2;
+    (void)v2;
+    REQUIRE_THAT(e2, WithinAbs(first_energy, 1e-12));
+    REQUIRE(reopened.counts().computed == 0);
+    REQUIRE(reopened.counts().served == 1);
+    pot.setCache(nullptr);
+  }
+
+  REQUIRE(rocksdb::DestroyDB(path, rocksdb::Options()).ok());
+}
