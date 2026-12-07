@@ -16,10 +16,12 @@ project_root = meson.project_source_root()
 engines_here = meson.current_source_dir()
 dl_dep = cppc.find_library('dl', required: false)
 thread_dep = dependency('threads')
-# The C and C++ engine drivers also link the runtime for the Fortran kernels.
+# The C and C++ engine drivers propagate librgpot's consumer runtime
+# dependencies (capnp-rpc, OpenMP, Fortran runtime) so GNU ld resolves
+# transitive NEEDED libraries when rgpot is built as a Meson subproject.
 engines_rgpot = declare_dependency(
     link_with: rgpot,
-    dependencies: fortran_rt_deps,
+    dependencies: _rgpot_consumer_deps + _rgpot_openmp_consumer,
 )
 # lj_eval and pot_spec build in-tree potentials, which are C++ classes. A
 # Windows DLL exports the C ABI (RGPOT_API) and only a few C++ members, and
@@ -1075,8 +1077,7 @@ if openmm_opt.allowed() and python3_engines.found()
                 engine_agreement = executable(
                     'test_engine_agreement',
                     files('nblib/test_engine_agreement.cpp'),
-                    link_with: rgpot,
-                    dependencies: [openmm_lib],
+                    dependencies: [engines_rgpot, openmm_lib],
                     include_directories: [rgpot_inc, openmm_inc],
                     cpp_args: _args,
                     build_rpath: openmm_libdir,
@@ -1094,8 +1095,7 @@ if openmm_opt.allowed() and python3_engines.found()
                 engine_analytic = executable(
                     'test_engine_analytic',
                     files('nblib/test_engine_analytic.cpp'),
-                    link_with: rgpot,
-                    dependencies: [openmm_lib],
+                    dependencies: [engines_rgpot, openmm_lib],
                     include_directories: [
                         rgpot_inc,
                         openmm_inc,
