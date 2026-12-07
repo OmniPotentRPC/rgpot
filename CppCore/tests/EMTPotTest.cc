@@ -29,6 +29,8 @@
 
 #include "rgpot/EMT/Asap/Atoms.h"
 #include "rgpot/EMT/Asap/EMT.h"
+#include "rgpot/EMT/Asap/EMTDefaultParameterProvider.h"
+#include "rgpot/EMT/Asap/Exception.h"
 #include "rgpot/EMT/Asap/SuperCell.h"
 #include "rgpot/EMT/Asap/Vec.h"
 
@@ -1135,4 +1137,86 @@ TEST_CASE("EMT Exception keeps its message per object and per copy", "[emt]") {
 
   Exception null_message(nullptr);
   CHECK(std::string_view(null_message.GetMessage()).empty());
+}
+
+TEST_CASE("Atoms::SetUnitCell(fix=true) keeps unwrapped coordinates", "[emt]") {
+  bool periodic[3] = {true, true, true};
+  Vec basis1[3] = {Vec(4.0, 0.0, 0.0), Vec(0.0, 4.0, 0.0), Vec(0.0, 0.0, 4.0)};
+  SuperCell cell(basis1, periodic);
+  Vec init_pos[1] = {Vec(5.25, -1.5, 0.75)};
+  Atoms atoms(init_pos, 1, &cell);
+  atoms.NormalizePositions();
+
+  std::vector<Vec> before;
+  atoms.GetUnwrappedPositions(before);
+  REQUIRE(before.size() == 1);
+  CHECK_THAT(before[0][0], Catch::Matchers::WithinAbs(5.25, 1e-12));
+  CHECK_THAT(before[0][1], Catch::Matchers::WithinAbs(-1.5, 1e-12));
+  CHECK_THAT(before[0][2], Catch::Matchers::WithinAbs(0.75, 1e-12));
+
+  Vec basis2[3] = {Vec(6.0, 0.0, 0.0), Vec(0.0, 6.0, 0.0), Vec(0.0, 0.0, 6.0)};
+  atoms.SetUnitCell(basis2, true);
+  std::vector<Vec> after;
+  atoms.GetUnwrappedPositions(after);
+  REQUIRE(after.size() == 1);
+  CHECK_THAT(after[0][0], Catch::Matchers::WithinAbs(5.25, 1e-12));
+  CHECK_THAT(after[0][1], Catch::Matchers::WithinAbs(-1.5, 1e-12));
+  CHECK_THAT(after[0][2], Catch::Matchers::WithinAbs(0.75, 1e-12));
+}
+
+TEST_CASE("EMT::GetStresses recomputes kinetic term for changed momenta", "[emt]") {
+  try {
+    bool periodic[3] = {true, true, true};
+    const double a = 3.61;
+    const int nrep = 4;
+    Vec basis[3] = {Vec(nrep * a, 0.0, 0.0), Vec(0.0, nrep * a, 0.0),
+                    Vec(0.0, 0.0, nrep * a)};
+    SuperCell cell(basis, periodic);
+    const double fcc[4][3] = {
+        {0.0, 0.0, 0.0},
+        {0.0, 0.5, 0.5},
+        {0.5, 0.0, 0.5},
+        {0.5, 0.5, 0.0},
+    };
+    std::vector<Vec> pos;
+    for (int ix = 0; ix < nrep; ++ix) {
+      for (int iy = 0; iy < nrep; ++iy) {
+        for (int iz = 0; iz < nrep; ++iz) {
+          for (int b = 0; b < 4; ++b) {
+            pos.emplace_back((ix + fcc[b][0]) * a, (iy + fcc[b][1]) * a,
+                             (iz + fcc[b][2]) * a);
+          }
+        }
+      }
+    }
+    const int nat = static_cast<int>(pos.size());
+    std::vector<int> z(static_cast<std::size_t>(nat), 29);
+    Atoms atoms(pos.data(), nat, &cell);
+    atoms.SetAtomicNumbers(z.data());
+    EMTDefaultParameterProvider provider;
+    EMT emt(&provider);
+    atoms.SetCalculator(&emt);
+
+    double s0[6] = {};
+    emt.GetStress(s0, nullptr);
+
+    std::vector<Vec> p1(static_cast<std::size_t>(nat), Vec(0.0, 0.0, 0.0));
+    p1[0] = Vec(1.0, 0.0, 0.0);
+    double s1[6] = {};
+    emt.GetStress(s1, p1.data());
+    CHECK(s1[0] < s0[0]);
+
+    std::vector<Vec> p2(static_cast<std::size_t>(nat), Vec(0.0, 0.0, 0.0));
+    p2[0] = Vec(2.0, 0.0, 0.0);
+    double s2[6] = {};
+    emt.GetStress(s2, p2.data());
+    // Kinetic contribution scales quadratically: (s2 - s0) == 4 * (s1 - s0).
+    CHECK_THAT(s2[0] - s0[0], Catch::Matchers::WithinAbs(4.0 * (s1[0] - s0[0]), 1e-12));
+
+    double s0_again[6] = {};
+    emt.GetStress(s0_again, nullptr);
+    CHECK_THAT(s0_again[0], Catch::Matchers::WithinAbs(s0[0], 1e-12));
+  } catch (Exception &e) {
+    FAIL(e.GetMessage());
+  }
 }
