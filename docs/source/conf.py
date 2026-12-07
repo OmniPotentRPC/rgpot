@@ -156,6 +156,7 @@ html_baseurl = "https://rgpot.rgoswami.me/"
 # Sphinx sets language to "en". The default sitemap scheme is
 # {lang}{version}{link}, so every page would be published under /en/.
 sitemap_url_scheme = "{link}"
+html_extra_path = ["robots.txt", "llms.txt", "llms-full.txt"]
 
 html_css_files = [
     "custom.css",
