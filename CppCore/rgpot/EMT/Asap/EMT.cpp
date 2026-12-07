@@ -178,9 +178,12 @@ void EMT::Allocate() {
 // they do not exist, and GetStress is called.
 void EMT::AllocateStress() {
   DEBUGPRINT;
-  if (ghostatoms && (static_cast<int>(stress.capacity()) < 6 * nAtoms))
+  if (ghostatoms && (static_cast<int>(stress.capacity()) < 6 * nAtoms)) {
     stress.reserve(6 * nAtomsRes);
+    fullstress.reserve(6 * nAtomsRes);
+  }
   stress.resize(6 * nAtoms);
+  fullstress.resize(6 * nAtoms);
   DEBUGPRINT;
 }
 
@@ -427,43 +430,41 @@ const symTensor *EMT::GetStresses(const Vec *momenta) {
     else
       CalculateForcesAfterEnergiesSingle(&(force[0]), stress);
   }
+  if (this->fullstress.size() != this->stress.size())
+    this->fullstress.resize(this->stress.size());
   stress = (double (*)[6]) & (this->stress[0]);
-  if (counters.fullstresses != atoms->GetChangeCounter()) {
-    VERB("S");
-    DEBUGPRINT;
-    counters.fullstresses = atoms->GetChangeCounter();
-    // Now calculate the dynamic part of the stress, and normalize with the
-    // volume.
-    DEBUGPRINT;
-    for (i = 0; i < 6; i++)
-      unnormalizedstress[i] = 0.0;
-    DEBUGPRINT;
-    totalvolume = 0.0;
-    int *id = &(this->id)[0]; // This is stepped up in the loop.
-    DEBUGPRINT;
-    assert(this->stress.size() == 6 * nAtoms);
-    for (i = 0; i < nAtoms; i++, id++) {
-      const double fourpithird = 4.1887902048; // 4 * PI / 3
-      double s0 = parameters[*id]->seq;
-      double mass = parameters[*id]->mass; /* Get it from Python ? */
-      double vol = fourpithird * s0 * s0 * s0;
-      double invvol = 1.0 / vol;
-      for (int alpha = 0; alpha < 3; alpha++)
-        for (int beta = alpha; beta < 3; beta++) {
-          int j = stresscomp[alpha][beta];
-          if (momenta)
-            stress[i][j] -= momenta[i][alpha] * momenta[i][beta] / mass;
-          unnormalizedstress[j] += stress[i][j];
-          stress[i][j] *= invvol;
-        }
-      totalvolume += vol;
-    }
-  } else {
-    VERB("-");
+  double (*full)[6] = (double (*)[6]) & (this->fullstress[0]);
+  VERB("S");
+  DEBUGPRINT;
+  counters.fullstresses = atoms->GetChangeCounter();
+  // Always assemble dynamic + volume-normalized stress from the cached
+  // virial `this->stress`, so repeated calls with different or null momenta
+  // on the same geometry stay exact.
+  for (i = 0; i < 6; i++)
+    unnormalizedstress[i] = 0.0;
+  totalvolume = 0.0;
+  int *id = &(this->id)[0]; // This is stepped up in the loop.
+  assert(this->stress.size() == 6 * nAtoms);
+  for (i = 0; i < nAtoms; i++, id++) {
+    const double fourpithird = 4.1887902048; // 4 * PI / 3
+    double s0 = parameters[*id]->seq;
+    double mass = parameters[*id]->mass; /* Get it from Python ? */
+    double vol = fourpithird * s0 * s0 * s0;
+    double invvol = 1.0 / vol;
+    for (int alpha = 0; alpha < 3; alpha++)
+      for (int beta = alpha; beta < 3; beta++) {
+        int j = stresscomp[alpha][beta];
+        double val = stress[i][j];
+        if (momenta)
+          val -= momenta[i][alpha] * momenta[i][beta] / mass;
+        unnormalizedstress[j] += val;
+        full[i][j] = val * invvol;
+      }
+    totalvolume += vol;
   }
   VERB("]" << flush);
   DEBUGPRINT;
-  return stress;
+  return full;
 }
 
 void EMT::GetStress(double totalstress[6], const Vec *momenta) {

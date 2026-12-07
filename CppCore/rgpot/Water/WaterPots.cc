@@ -5,6 +5,7 @@
 #include "rgpot/Water/tip4p_ccl.hpp"
 #include "rgpot/Water/zhu_philpott.hpp"
 
+#include <mutex>
 #include <stdexcept>
 
 namespace rgpot {
@@ -40,18 +41,21 @@ void diagonalBox(const double *box, double diag[3]) {
 } // namespace
 
 struct TIP4PPot::Impl {
+  mutable std::mutex mtx;
   explicit Impl(const WaterConfig &config)
       : kernel(config.cutoff, config.switching_width) {}
   forcefields::Tip4p kernel;
 };
 
 struct SPCEPot::Impl {
+  mutable std::mutex mtx;
   explicit Impl(const WaterConfig &config)
       : kernel(config.cutoff, config.switching_width) {}
   forcefields::SpceCcl kernel;
 };
 
 struct TIP4PPtPot::Impl {
+  mutable std::mutex mtx;
   explicit Impl(const WaterConfig &config)
       : kernel(config.cutoff, config.switching_width) {}
   forcefields::ZhuPhilpott<> kernel;
@@ -78,7 +82,10 @@ void TIP4PPot::forceImpl(const ForceInput &in, ForceOut *out) const {
   double diag[3];
   diagonalBox(in.box, diag);
   double energy = 0.0;
-  m_impl->kernel.computeHH_O_(n, in.pos, out->F, energy, diag);
+  {
+    std::lock_guard<std::mutex> lock(m_impl->mtx);
+    m_impl->kernel.computeHH_O_(n, in.pos, out->F, energy, diag);
+  }
   out->energy = energy;
 }
 
@@ -103,7 +110,10 @@ void SPCEPot::forceImpl(const ForceInput &in, ForceOut *out) const {
   double diag[3];
   diagonalBox(in.box, diag);
   double energy = 0.0;
-  m_impl->kernel.computeHH_O_(n, in.pos, out->F, energy, diag);
+  {
+    std::lock_guard<std::mutex> lock(m_impl->mtx);
+    m_impl->kernel.computeHH_O_(n, in.pos, out->F, energy, diag);
+  }
   out->energy = energy;
 }
 
@@ -141,8 +151,11 @@ void TIP4PPtPot::forceImpl(const ForceInput &in, ForceOut *out) const {
   double diag[3];
   diagonalBox(in.box, diag);
   double energy = 0.0;
-  m_impl->kernel.computeHH_O_Pt_(nWater, nPt, in.pos, out->F, energy, diag,
-                                 nullptr);
+  {
+    std::lock_guard<std::mutex> lock(m_impl->mtx);
+    m_impl->kernel.computeHH_O_Pt_(nWater, nPt, in.pos, out->F, energy, diag,
+                                   nullptr);
+  }
   out->energy = energy;
 }
 

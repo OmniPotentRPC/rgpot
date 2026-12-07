@@ -159,9 +159,11 @@ void CellList::MakeNeighborList(int neighborList[], int indices[], int &nMax,
               int a2 = cell2[n2];
               if (a2 <= a1)
                 continue;
-              if (Length2(positions[a2] - pos1) < rMax2)
+              if (Length2(positions[a2] - pos1) < rMax2) {
+                if (n >= nMax)
+                  throw Exception("Too many neighbor pairs: ") << n << " pairs";
                 neighborList[n++] = a2;
-              assert(n < nMax);
+              }
             }
           } else {
             int diff[3] = {(j0 - k0), (j1 - k1), (j2 - k2)};
@@ -184,6 +186,8 @@ void CellList::MakeNeighborList(int neighborList[], int indices[], int &nMax,
                   iNumbers[a2] = a3;
                 } else
                   a3 = iNumbers[a2];
+                if (n >= nMax)
+                  throw Exception("Too many neighbor pairs: ") << n << " pairs";
                 neighborList[n++] = a3;
               }
             }

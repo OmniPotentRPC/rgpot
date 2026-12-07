@@ -158,6 +158,7 @@ protected:                        // Data
   /// Should really be declared as vector<double[6]>, but that breaks
   /// the vector library when attempting to resize!
   vector<double> stress;
+  vector<double> fullstress;
   //@}
 
   int nAtomsRes, nSizeRes;

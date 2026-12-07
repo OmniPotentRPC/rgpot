@@ -82,7 +82,7 @@ void Atoms::SetUnitCell(const Vec newbasis[3], bool fix) {
   if (fix) {
     // Do not move the atoms, as seen from Python.
     for (int i = 0; i < nAtoms; i++) {
-      positions[i] += pos_translations[i];
+      positions[i] -= pos_translations[i];
       pos_translations[i][0] = pos_translations[i][1] = pos_translations[i][2] =
           0.0;
     }
