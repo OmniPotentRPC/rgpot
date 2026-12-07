@@ -1,0 +1,7 @@
+# rgpot
+
+> Interatomic potential RPC/C-ABI library and bridge for atomistic simulations.
+
+- Documentation: https://rgpot.rgoswami.me/
+- Sitemap: https://rgpot.rgoswami.me/sitemap.xml
+- Source: https://github.com/OmniPotentRPC/rgpot
