@@ -18,6 +18,7 @@ TRACKED=(
   .github/workflows/ci_docs.yml
   .github/workflows/cosmo-potctl.yml
   .github/workflows/ci_doc_commenter.yml
+  .github/workflows/gpu-sim.yml
 )
 if ! git diff --exit-code -- "${TRACKED[@]}" >/dev/null 2>&1; then
   echo "error: nickel-exported workflows out of date vs ci/gha/*.ncl" >&2
