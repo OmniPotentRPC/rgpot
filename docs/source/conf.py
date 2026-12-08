@@ -22,7 +22,6 @@ html_favicon = "_static/favicons/favicon.svg"
 extensions = [
     "doxyrest",
     "cpplexer",
-    "myst_parser",
     "sphinx.ext.intersphinx",
     "sphinx_sitemap",
     "sphinxcontrib_rust",
