@@ -22,7 +22,7 @@ XC response kernels (`rgpot::XcKernel`, meson `-Dwith_xckernel=true`) are
 in-process only.
 They are not a `Potential`, and there is no `PotentialConfig.xckernel` arm:
 the operands are AO collocation arrays and named Libxc arrays, not `ForceInput`.
-See `docs/xckernel.md`.
+See `docs/xckernel.org`.
 `pylibxc` is not on PyPI (`pylibxc2` there is an unrelated stub); the pixi
 `xckernel` environment (`pixi install -e xckernel`, linux-64 only) takes
 `libxc` and `pylibxc` from conda-forge.
@@ -72,7 +72,7 @@ It keeps a stored Verlet list or walks the cells without storing pairs.
 With `OMP_NUM_THREADS` unset, empty or below 1, the layer runs on one thread in
 the serial pair order.
 A fixed thread count repeats bit for bit.
-See `docs/neighbour_layer.md`.
+See `docs/neighbour_layer.org`.
 
 
 ## Python (PyPI)
@@ -226,7 +226,7 @@ ctest --test-dir build_client --output-on-failure
 <tr>
 <td class="org-left"><code>XTBPot</code></td>
 <td class="org-left"><code>XTB</code>, <code>GFNFF</code>, <code>GFN0xTB</code>, <code>GFN1xTB</code></td>
-<td class="org-left">Enable with <code>-Dwith_xtb=true</code>; use pixi env <code>xtbbld</code> or <code>tbbld</code>. <code>potserv</code> uses the linked <code>XTBPot</code>; <code>XTBDlopen</code> loads <code>libxtb_engine.so</code> (see <code>docs/xtb_backends.md</code>)</td>
+<td class="org-left">Enable with <code>-Dwith_xtb=true</code>; use pixi env <code>xtbbld</code> or <code>tbbld</code>. <code>potserv</code> uses the linked <code>XTBPot</code>; <code>XTBDlopen</code> loads <code>libxtb_engine.so</code> (see <code>docs/xtb_backends.org</code>)</td>
 </tr>
 
 <tr>
