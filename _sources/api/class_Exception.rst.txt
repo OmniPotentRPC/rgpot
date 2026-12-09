@@ -24,10 +24,8 @@ class Exception
 
 		// methods
 	
-		Exception& :target:`operator=<doxid-class_exception_1a1aefee9ace772a7bcb592e96987f72fa>`(const Exception& ex);
-	
 		template <class T>
 		Exception& :target:`operator<<<doxid-class_exception_1afede0551bfa5a821e422b3a62428f6bc>`(const T& x);
 	
-		const char* :target:`GetMessage<doxid-class_exception_1a0c630284aa7c7e9e4952e733c355f242>`() const;
+		const char* :target:`GetMessage<doxid-class_exception_1a07ddcd4f080fea40c12e115244aaba78>`() const;
 	};

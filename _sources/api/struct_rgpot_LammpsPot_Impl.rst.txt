@@ -7,8 +7,6 @@ struct rgpot::LammpsPot::Impl
 .. toctree::
 	:hidden:
 
-	enum_rgpot_LammpsPot_Impl_Mode.rst
-
 
 
 
@@ -17,27 +15,8 @@ struct rgpot::LammpsPot::Impl
 
 	
 	struct Impl {
-		// enums
-	
-		enum :ref:`Mode<doxid-structrgpot_1_1_lammps_pot_1_1_impl_1a705e9c41398eddfe5c722664cfe70697>`;
-
 		// fields
 	
-		Mode :target:`mode<doxid-structrgpot_1_1_lammps_pot_1_1_impl_1ac374128bf7a5a0d8a27c3a8b34baeef2>` = Mode::LegacyLJ;
-		Loaded :target:`legacy_engine<doxid-structrgpot_1_1_lammps_pot_1_1_impl_1a4a54d46e959eef878f3c6ba4ad06cb4e>`;
-		:ref:`rgpot::abi::ProfileLoader<doxid-classrgpot_1_1abi_1_1_profile_loader>` :target:`profile_loader<doxid-structrgpot_1_1_lammps_pot_1_1_impl_1aa7f50c06bbab3acc741a968a4c06e2c9>`;
-		std::vector<unsigned char> :target:`profile_config<doxid-structrgpot_1_1_lammps_pot_1_1_impl_1a8a4562946f16d1c3454dc658f3ef7032>`;
-		void* :target:`profile_session<doxid-structrgpot_1_1_lammps_pot_1_1_impl_1ac10c6c20ed4d0590cacd248897b12ce2>` = nullptr;
-		bool :target:`profile_held<doxid-structrgpot_1_1_lammps_pot_1_1_impl_1ac6880092de784746c15b468ce5b21261>` = false;
-		bool :target:`profile_stress<doxid-structrgpot_1_1_lammps_pot_1_1_impl_1a46b4b993e0a59551bcf963aa5469b959>` = false;
-		uint64_t :target:`params_key<doxid-structrgpot_1_1_lammps_pot_1_1_impl_1ac2c15f82609b00cc90ead7f0230d69e2>` = 0;
+		Loaded :target:`engine<doxid-structrgpot_1_1_lammps_pot_1_1_impl_1a1441e9d6ca8c565a810efc58fb4fbcf2>`;
 		std::mutex :target:`mutex<doxid-structrgpot_1_1_lammps_pot_1_1_impl_1a0c7317257b106e6ff189fc9c90e7b012>`;
-
-		// construction
-	
-		:target:`~Impl<doxid-structrgpot_1_1_lammps_pot_1_1_impl_1a56e5e569c0c3d7aa1384d80afb477c8b>`();
-
-		// methods
-	
-		void :target:`release_profile_session<doxid-structrgpot_1_1_lammps_pot_1_1_impl_1a24f0c8b7b079bfd3136359c189bb68df>`();
 	};

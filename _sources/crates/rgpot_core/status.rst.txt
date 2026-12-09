@@ -74,21 +74,6 @@
       This is intended to be called from C. The returned pointer must not
       be freed by the caller.
 
-   .. rust:function:: rgpot_core::status::rgpot_set_last_error
-      :index: 0
-      :vis: pub
-      :layout: [{"type":"keyword","value":"unsafe"},{"type":"space"},{"type":"keyword","value":"extern"},{"type":"space"},{"type":"literal","value":"C"},{"type":"space"},{"type":"keyword","value":"fn"},{"type":"space"},{"type":"name","value":"rgpot_set_last_error"},{"type":"punctuation","value":"("},{"type":"name","value":"msg"},{"type":"punctuation","value":": "},{"type":"operator","value":"*"},{"type":"keyword","value":"const"},{"type":"space"},{"type":"link","value":"c_char","target":"c_char"},{"type":"punctuation","value":")"}]
-
-      Set the error message of the current thread from C or C++.
-      
-      A potential callback calls this before it returns a failure status, so
-      that the message travels with the failure. A NULL ``msg`` clears the
-      message.
-      
-      **Safety**
-      
-      ``msg`` must be NULL or point to a NUL-terminated string.
-
    .. rubric:: Enums
 
 
@@ -138,37 +123,3 @@
          :layout: [{"type":"name","value":"RGPOT_BUFFER_SIZE_ERROR"}]
 
          A buffer was too small for the requested operation.
-
-      .. rust:struct:: rgpot_core::status::rgpot_status_t::RGPOT_SCC_NOT_CONVERGED
-         :index: 2
-         :vis: pub
-         :toc: RGPOT_SCC_NOT_CONVERGED
-         :layout: [{"type":"name","value":"RGPOT_SCC_NOT_CONVERGED"}]
-
-         The self-consistent field of an electronic-structure engine did not
-         converge. A callback returns it so that the core can tell this
-         failure from any other; see ``rgpot_potential_fused_error_kind``.
-
-      .. rust:struct:: rgpot_core::status::rgpot_status_t::RGPOT_NO_JET
-         :index: 2
-         :vis: pub
-         :toc: RGPOT_NO_JET
-         :layout: [{"type":"name","value":"RGPOT_NO_JET"}]
-
-         The potential has no exact Taylor jet.
-
-      .. rust:struct:: rgpot_core::status::rgpot_status_t::RGPOT_JET_BRANCH
-         :index: 2
-         :vis: pub
-         :toc: RGPOT_JET_BRANCH
-         :layout: [{"type":"name","value":"RGPOT_JET_BRANCH"}]
-
-         A branch test of a Taylor jet has an enclosure containing its threshold.
-
-      .. rust:struct:: rgpot_core::status::rgpot_status_t::RGPOT_JET_DOMAIN
-         :index: 2
-         :vis: pub
-         :toc: RGPOT_JET_DOMAIN
-         :layout: [{"type":"name","value":"RGPOT_JET_DOMAIN"}]
-
-         A Taylor jet left the analytic domain of a function or a division.

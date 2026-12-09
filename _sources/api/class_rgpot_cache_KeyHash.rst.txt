@@ -22,11 +22,15 @@ Struct to hold the hash and string key for caching. :ref:`More...<details-struct
 	public:
 		// fields
 	
-		uint64_t :ref:`hash<doxid-structrgpot_1_1cache_1_1_key_hash_1a34183d4e4aa40785109a4a9f02585862>`;
+		size_t :ref:`hash<doxid-structrgpot_1_1cache_1_1_key_hash_1a515be7b17a389e01ea452933fc7a27ed>`;
 
 		// construction
 	
-		:ref:`KeyHash<doxid-structrgpot_1_1cache_1_1_key_hash_1a95a00541c3230040dd2883b6997ee8c0>`(uint64_t _hash);
+		:ref:`KeyHash<doxid-structrgpot_1_1cache_1_1_key_hash_1abe48d71ca4541cd7c94b0f6add668c19>`(size_t _hash);
+
+		// methods
+	
+		rocksdb::Slice :ref:`slice<doxid-structrgpot_1_1cache_1_1_key_hash_1aedd56f38f860cf64d88140fe37261020>`() const;
 	};
 .. _details-structrgpot_1_1cache_1_1_key_hash:
 
@@ -39,25 +43,25 @@ Fields
 ------
 
 .. index:: pair: variable; hash
-.. _doxid-structrgpot_1_1cache_1_1_key_hash_1a34183d4e4aa40785109a4a9f02585862:
+.. _doxid-structrgpot_1_1cache_1_1_key_hash_1a515be7b17a389e01ea452933fc7a27ed:
 
 .. ref-code-block:: cpp
 	:class: doxyrest-title-code-block
 
-	uint64_t hash
+	size_t hash
 
-The numeric hash value, 64 bits on every platform.
+The numeric hash value.
 
 Construction
 ------------
 
 .. index:: pair: function; KeyHash
-.. _doxid-structrgpot_1_1cache_1_1_key_hash_1a95a00541c3230040dd2883b6997ee8c0:
+.. _doxid-structrgpot_1_1cache_1_1_key_hash_1abe48d71ca4541cd7c94b0f6add668c19:
 
 .. ref-code-block:: cpp
 	:class: doxyrest-title-code-block
 
-	KeyHash(uint64_t _hash)
+	KeyHash(size_t _hash)
 
 Constructor for :ref:`KeyHash <doxid-structrgpot_1_1cache_1_1_key_hash>`.
 
@@ -72,4 +76,23 @@ Constructor for :ref:`KeyHash <doxid-structrgpot_1_1cache_1_1_key_hash>`.
 		- _hash
 
 		- The numeric hash to wrap.
+
+Methods
+-------
+
+.. index:: pair: function; slice
+.. _doxid-structrgpot_1_1cache_1_1_key_hash_1aedd56f38f860cf64d88140fe37261020:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	rocksdb::Slice slice() const
+
+Returns a binary slice view of the hash for RocksDB.
+
+
+
+.. rubric:: Returns:
+
+A rocksdb::Slice wrapping the raw hash bytes.
 

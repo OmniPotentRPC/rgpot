@@ -7,7 +7,7 @@ namespace rgpot_water_h
 .. toctree::
 	:hidden:
 
-	interface_rgpot_water_h_rgpot_minimage_wrap.rst
+	interface_rgpot_water_h_rgpot_fast_wrap.rst
 
 Overview
 ~~~~~~~~
@@ -23,7 +23,7 @@ One H atom moving in the field of water molecules. :ref:`More...<details-namespa
 
 	// interfaces
 
-	interface :ref:`rgpot_minimage_wrap<doxid-interfacergpot__water__h_1_1rgpot__minimage__wrap>`;
+	interface :ref:`rgpot_fast_wrap<doxid-interfacergpot__water__h_1_1rgpot__fast__wrap>`;
 
 	// global variables
 

@@ -19,10 +19,6 @@ Overview
 	
 	class DispersionPot: public rgpot::Potential< DispersionPot > {
 	public:
-		// fields
-	
-		static bool :target:`kCellOptional<doxid-classrgpot_1_1lr_1_1_dispersion_pot_1a7f0dd0a61506e247831c36611db5e2fd>` = true;
-
 		// construction
 	
 		:target:`DispersionPot<doxid-classrgpot_1_1lr_1_1_dispersion_pot_1a102e26df3a9fafa9440d41ff4a66e23c>`(:ref:`DispersionConfig<doxid-structrgpot_1_1lr_1_1_dispersion_config>` cfg, std::shared_ptr<:ref:`RatioSource<doxid-classrgpot_1_1lr_1_1_ratio_source>`> ratios = nullptr, std::shared_ptr<:ref:`RatioResponse<doxid-classrgpot_1_1lr_1_1_ratio_response>`> response = nullptr);

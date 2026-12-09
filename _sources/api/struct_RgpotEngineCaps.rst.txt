@@ -28,10 +28,6 @@ Concurrency and evaluation capabilities, the engine-side image of rgpot's PotCap
 		int :ref:`periodic<doxid-struct_rgpot_engine_caps_1a633bc0066222acbde2d62ed8f9996b2c>`;
 		int :ref:`stress<doxid-struct_rgpot_engine_caps_1af7f86c7d47bcd686ae9f39a9791eb2f0>`;
 		int :ref:`group_collective<doxid-struct_rgpot_engine_caps_1aa5d26683e3abbc6fae6535092e002ba6>`;
-		int :ref:`orbital_selection<doxid-struct_rgpot_engine_caps_1a75e2ff232943b4402175810428d583c3>`;
-		int :ref:`orbital_copy<doxid-struct_rgpot_engine_caps_1ae026ced9f3cb7621f626749268993d0d>`;
-		int :ref:`analytic_hvp<doxid-struct_rgpot_engine_caps_1a9833829fe1e1bc5d04e4501f7404ad05>`;
-		int :ref:`jet_order<doxid-struct_rgpot_engine_caps_1a2cf48c91f864abf04a2d89a3e72843ee>`;
 	};
 .. _details-struct_rgpot_engine_caps:
 
@@ -92,44 +88,4 @@ cell stress is available
 	int group_collective
 
 every rank of a group enters each call
-
-.. index:: pair: variable; orbital_selection
-.. _doxid-struct_rgpot_engine_caps_1a75e2ff232943b4402175810428d583c3:
-
-.. ref-code-block:: cpp
-	:class: doxyrest-title-code-block
-
-	int orbital_selection
-
-select_orbitals is supported
-
-.. index:: pair: variable; orbital_copy
-.. _doxid-struct_rgpot_engine_caps_1ae026ced9f3cb7621f626749268993d0d:
-
-.. ref-code-block:: cpp
-	:class: doxyrest-title-code-block
-
-	int orbital_copy
-
-copy_orbitals is supported
-
-.. index:: pair: variable; analytic_hvp
-.. _doxid-struct_rgpot_engine_caps_1a9833829fe1e1bc5d04e4501f7404ad05:
-
-.. ref-code-block:: cpp
-	:class: doxyrest-title-code-block
-
-	int analytic_hvp
-
-rgpot_engine_hvp is exact for this potential
-
-.. index:: pair: variable; jet_order
-.. _doxid-struct_rgpot_engine_caps_1a2cf48c91f864abf04a2d89a3e72843ee:
-
-.. ref-code-block:: cpp
-	:class: doxyrest-title-code-block
-
-	int jet_order
-
-highest order of rgpot_engine_taylor_jet; 0 none
 

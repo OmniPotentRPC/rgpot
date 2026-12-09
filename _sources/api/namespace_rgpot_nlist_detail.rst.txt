@@ -7,13 +7,9 @@ namespace rgpot::nlist::detail
 .. toctree::
 	:hidden:
 
-	struct_rgpot_nlist_detail_BuiltGrid.rst
 	struct_rgpot_nlist_detail_Grid.rst
 	struct_rgpot_nlist_detail_Key.rst
 	struct_rgpot_nlist_detail_Scratch.rst
-
-Overview
-~~~~~~~~
 
 
 
@@ -26,7 +22,6 @@ Overview
 
 	// structs
 
-	struct :ref:`BuiltGrid<doxid-structrgpot_1_1nlist_1_1detail_1_1_built_grid>`;
 	struct :ref:`Grid<doxid-structrgpot_1_1nlist_1_1detail_1_1_grid>`;
 	struct :ref:`Key<doxid-structrgpot_1_1nlist_1_1detail_1_1_key>`;
 	struct :ref:`Scratch<doxid-structrgpot_1_1nlist_1_1detail_1_1_scratch>`;
@@ -34,12 +29,6 @@ Overview
 	// global variables
 
 	int :target:`kHalf<doxid-_half_shell_walk_8cc_1aa70b8e373906749be02b4ff632475f03>`[14][3] = {     {0, 0, 0},   {0, 0, 1},  {0, 1, -1}, {0, 1, 0},  {0, 1, 1},     {1, -1, -1}, {1, -1, 0}, {1, -1, 1}, {1, 0, -1}, {1, 0, 0},     {1, 0, 1},   {1, 1, -1}, {1, 1, 0},  {1, 1, 1}, };
-	int :target:`kMaxImageExtent<doxid-_multi_image_8hpp_1a6499e7925446a44589fad203194b053f>` = 1024;
-	std::int64_t :ref:`kMaxImageCount<doxid-_multi_image_8hpp_1aaf45543d74de4804dc240188a905e37f>` = 64* 64* 64;
-	long long :ref:`kMinImageIndex<doxid-_multi_image_8hpp_1a321b1b729c46b9045cc4d9919b4d4d5b>` = std::numeric_limits<int>::min();
-	long long :target:`kMaxImageIndex<doxid-_multi_image_8hpp_1a22e48eda897e9bfcbd806450293db7f6>` = std::numeric_limits<int>::max();
-	double :ref:`kMinRoundableShift<doxid-_multi_image_8hpp_1a8a6657d944e93f0580e7ca993232c361>` =     static_cast<double>(std::numeric_limits<long long>::min());
-	double :target:`kMaxRoundableShift<doxid-_multi_image_8hpp_1ab2b0e46c77e6de1314f7b90677c28484>` =     static_cast<double>(std::numeric_limits<long long>::max());
 
 	// global functions
 
@@ -58,158 +47,5 @@ Overview
 	bool :target:`within<doxid-_half_shell_walk_8cc_1a610d074e33a9ed887882f3846827503d>`(const double* pos, int i, int j, double lx, double ly, double lz, bool ortho, :ref:`MinimumImage<doxid-classrgpot_1_1nlist_1_1_minimum_image>`& image, double cut2);
 	void :target:`pushPair<doxid-_half_shell_walk_8cc_1ac402b8f9f71c5efecffea5d23e887c7b>`(:ref:`Scratch<doxid-structrgpot_1_1nlist_1_1detail_1_1_scratch>`& s, int a, int b, double dx, double dy, double dz);
 	void :target:`halfShell<doxid-_half_shell_walk_8cc_1ae483985ee904439d1c7f0689711dd9ee>`(const double* pos, std::size_t n, const :ref:`Grid<doxid-structrgpot_1_1nlist_1_1detail_1_1_grid>`& g, const std::vector<int>& start, const std::vector<int>& atoms, double cut2, :ref:`Scratch<doxid-structrgpot_1_1nlist_1_1detail_1_1_scratch>`& s);
-	const lc_row_ops& :ref:`linkcellOps<doxid-_linkcell_client_8cc_1adee5b61cd139aa4d7c55734cc3431e02>`();
-	std::string :ref:`linkcellError<doxid-_linkcell_client_8cc_1ac0f1ae31de3b96f7a2219762eb536bc6>`(const lc_row_ops& ops);
-	:ref:`BuiltGrid<doxid-structrgpot_1_1nlist_1_1detail_1_1_built_grid>` :ref:`buildGrid<doxid-_linkcell_client_8cc_1ac61f82cfbf669b11bef385ae10a1ede9>`(const double* xyz, std::size_t n, const double* box9, const bool periodic[3], double search, bool exclude_self_images);
-	bool :ref:`minimageLoad<doxid-_minimage_detail_8hpp_1a05b02a1c338325c0b24cd0086214a421>`();
-	bool :ref:`minimageIsLoaded<doxid-_minimage_detail_8hpp_1a60a8aae7023c304f29a41fea46ce4240>`();
-	bool :ref:`minimageSetPath<doxid-_minimage_detail_8hpp_1a7fac16a75b76f0298c13aebb621d2ad5>`(const char* path, const char** loaded_from);
-	void :ref:`minimageDescribe<doxid-_minimage_detail_8hpp_1a96fe79320e3a56ec2e8e187f107e1b85>`(char* out, std::size_t cap);
-	bool :target:`invertColumns<doxid-_multi_image_8hpp_1a24767df66d7f5e7f661ec7343ba36698>`(const double m[9], double inv[9]);
-	int :ref:`imageCenter<doxid-_multi_image_8hpp_1a69f9555b995775ce3e4805f25e142155>`(double fractional, int extent);
-	int :target:`extentForAxis<doxid-_multi_image_8hpp_1ad74326557217a917226b28fdd20f8e4d>`(double cutoff, double spacing, int axis);
-
-	template <bool Rows, typename Term>
-	void :ref:`halfPairs<doxid-_pair_sum_8hpp_1ab00f9d14e4925a7675047017f3a90e79>`(const :ref:`Neighbours<doxid-classrgpot_1_1nlist_1_1_neighbours>`& cells, std::size_t n, double cutoff2, :ref:`Overlap<doxid-namespacergpot_1_1nlist_1a6fc9a6e5cc7bd4bdb94b10b09e397965>` overlap, const Term& term, double* force, double* energy, double* strain, const :ref:`PerAtomOut<doxid-structrgpot_1_1_per_atom_out>`* atoms);
 
 	} // namespace detail
-.. _details-namespacergpot_1_1nlist_1_1detail:
-
-Detailed Documentation
-~~~~~~~~~~~~~~~~~~~~~~
-
-
-
-Global Variables
-----------------
-
-.. index:: pair: variable; kMaxImageCount
-.. _doxid-_multi_image_8hpp_1aaf45543d74de4804dc240188a905e37f:
-
-.. ref-code-block:: cpp
-	:class: doxyrest-title-code-block
-
-	std::int64_t kMaxImageCount = 64* 64* 64
-
-Lattice shifts one pair may visit: the product over the three axes of ``2 * extent + 1``. One thin face may still reach the per-axis cap when the other faces are wide. Three thin faces are refused here. 64 cubed.
-
-.. index:: pair: variable; kMinImageIndex
-.. _doxid-_multi_image_8hpp_1a321b1b729c46b9045cc4d9919b4d4d5b:
-
-.. ref-code-block:: cpp
-	:class: doxyrest-title-code-block
-
-	long long kMinImageIndex = std::numeric_limits<int>::min()
-
-:ref:`Image <doxid-struct_image>` loops index with ``int``. A centre is usable only when ``centre ± / extent`` stays inside these limits.
-
-.. index:: pair: variable; kMinRoundableShift
-.. _doxid-_multi_image_8hpp_1a8a6657d944e93f0580e7ca993232c361:
-
-.. ref-code-block:: cpp
-	:class: doxyrest-title-code-block
-
-	double kMinRoundableShift =     static_cast<double>(std::numeric_limits<long long>::min())
-
-``std::llround`` is specified only inside the range of ``long long``.
-
-Global Functions
-----------------
-
-.. index:: pair: function; linkcellOps
-.. _doxid-_linkcell_client_8cc_1adee5b61cd139aa4d7c55734cc3431e02:
-
-.. ref-code-block:: cpp
-	:class: doxyrest-title-code-block
-
-	const lc_row_ops& linkcellOps()
-
-The row-grid operations of the loaded library. The first call loads it. Every member a search uses is present: the loader refuses a library that lacks one. Throws ``std::runtime_error`` when no candidate can be used.
-
-.. index:: pair: function; linkcellError
-.. _doxid-_linkcell_client_8cc_1ac0f1ae31de3b96f7a2219762eb536bc6:
-
-.. ref-code-block:: cpp
-	:class: doxyrest-title-code-block
-
-	std::string linkcellError(const lc_row_ops& ops)
-
-The message of the last failed call on this thread, or a fixed sentence when the library set none.
-
-.. index:: pair: function; buildGrid
-.. _doxid-_linkcell_client_8cc_1ac61f82cfbf669b11bef385ae10a1ede9:
-
-.. ref-code-block:: cpp
-	:class: doxyrest-title-code-block
-
-	:ref:`BuiltGrid<doxid-structrgpot_1_1nlist_1_1detail_1_1_built_grid>` buildGrid(const double* xyz, std::size_t n, const double* box9, const bool periodic[3], double search, bool exclude_self_images)
-
-Builds the grid of a search of radius ``search`` over ``n`` atoms.
-
-The declaration crosses as a serialized ``NeighborRequest`` of the shared potential schema: the radius as a closed cutoff, the periodic axes, the lattice, the atom count, a full shell, and whether an atom's own images are rows. The coordinates cross as a typed buffer.
-
-The radius is widened by a few units in the last place of the coordinates, so the caller must keep a pair by its own distance. Lengths far from one are scaled by a power of two first, and a diagonal cell is handed over by its edge lengths.
-
-Throws ``std::runtime_error`` when no library can be loaded and ``std::invalid_argument`` when linkcell refuses the geometry for any reason other than the two ``cannot_bin`` covers.
-
-.. index:: pair: function; minimageLoad
-.. _doxid-_minimage_detail_8hpp_1a05b02a1c338325c0b24cd0086214a421:
-
-.. ref-code-block:: cpp
-	:class: doxyrest-title-code-block
-
-	bool minimageLoad()
-
-Loads the library on the first call. True when a candidate serves.
-
-.. index:: pair: function; minimageIsLoaded
-.. _doxid-_minimage_detail_8hpp_1a60a8aae7023c304f29a41fea46ce4240:
-
-.. ref-code-block:: cpp
-	:class: doxyrest-title-code-block
-
-	bool minimageIsLoaded()
-
-True when a library is loaded. Does not try to load one.
-
-.. index:: pair: function; minimageSetPath
-.. _doxid-_minimage_detail_8hpp_1a7fac16a75b76f0298c13aebb621d2ad5:
-
-.. ref-code-block:: cpp
-	:class: doxyrest-title-code-block
-
-	bool minimageSetPath(const char* path, const char** loaded_from)
-
-Sets the path tried first. False, and ``*loaded_from`` the path in use, once a library is loaded.
-
-.. index:: pair: function; minimageDescribe
-.. _doxid-_minimage_detail_8hpp_1a96fe79320e3a56ec2e8e187f107e1b85:
-
-.. ref-code-block:: cpp
-	:class: doxyrest-title-code-block
-
-	void minimageDescribe(char* out, std::size_t cap)
-
-The status line of the loaded library, or the list of candidates and why each was not used, into ``out`` of ``cap`` bytes.
-
-.. index:: pair: function; imageCenter
-.. _doxid-_multi_image_8hpp_1a69f9555b995775ce3e4805f25e142155:
-
-.. ref-code-block:: cpp
-	:class: doxyrest-title-code-block
-
-	int imageCenter(double fractional, int extent)
-
-Nearest lattice index of a fractional separation. Throws the same ``std::invalid_argument`` as a bad cell when the value is not finite, when ``std::llround`` cannot represent it, or when the image window around the rounded centre does not fit in ``int``.
-
-.. index:: pair: function; halfPairs
-.. _doxid-_pair_sum_8hpp_1ab00f9d14e4925a7675047017f3a90e79:
-
-.. ref-code-block:: cpp
-	:class: doxyrest-title-code-block
-
-	template <bool Rows, typename Term>
-	void halfPairs(const :ref:`Neighbours<doxid-classrgpot_1_1nlist_1_1_neighbours>`& cells, std::size_t n, double cutoff2, :ref:`Overlap<doxid-namespacergpot_1_1nlist_1a6fc9a6e5cc7bd4bdb94b10b09e397965>` overlap, const Term& term, double* force, double* energy, double* strain, const :ref:`PerAtomOut<doxid-structrgpot_1_1_per_atom_out>`* atoms)
-
-The half walk. With ``Rows`` a pair adds its energy to ``energy[i]`` and its strain to ``strain + 6 * i``, in the order of forRowHalf; without, every pair adds to ``energy[0]`` and ``strain``, in the order of forHalf. The body copies what it reads, so a walk keeps it in registers.
-

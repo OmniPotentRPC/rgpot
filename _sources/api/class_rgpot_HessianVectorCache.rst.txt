@@ -7,7 +7,9 @@ class rgpot::HessianVectorCache
 .. toctree::
 	:hidden:
 
+	struct_rgpot_HessianVectorCache_Cached.rst
 	struct_rgpot_HessianVectorCache_Geometry.rst
+	struct_rgpot_HessianVectorCache_Key.rst
 
 Overview
 ~~~~~~~~
@@ -24,7 +26,9 @@ Centre forces and counters for Hessian-vector products. :ref:`More...<details-cl
 	public:
 		// structs
 	
+		struct :ref:`Cached<doxid-structrgpot_1_1_hessian_vector_cache_1_1_cached>`;
 		struct :ref:`Geometry<doxid-structrgpot_1_1_hessian_vector_cache_1_1_geometry>`;
+		struct :ref:`Key<doxid-structrgpot_1_1_hessian_vector_cache_1_1_key>`;
 
 		// construction
 	
@@ -39,14 +43,10 @@ Centre forces and counters for Hessian-vector products. :ref:`More...<details-cl
 		:ref:`HvpCentre<doxid-structrgpot_1_1_hvp_centre>` :ref:`centre<doxid-classrgpot_1_1_hessian_vector_cache_1a18e372aabdbf54f82db4bed25e708b9e>`(Pot& pot, const :ref:`ForceInput<doxid-structrgpot_1_1_force_input>`& in);
 	
 		template <ForceKernel Pot>
-		:ref:`HvpScheme<doxid-namespacergpot_1a29b200eb6813e0ff47a0671f34e9a1b3>` :ref:`apply<doxid-classrgpot_1_1_hessian_vector_cache_1abbfd079697bb6766e5bff1baec52927f>`(Pot& pot, const :ref:`ForceInput<doxid-structrgpot_1_1_force_input>`& in, const double* v, double* hv, double step = 0.0, :ref:`HvpScheme<doxid-namespacergpot_1a29b200eb6813e0ff47a0671f34e9a1b3>` scheme = :ref:`HvpScheme::Auto<doxid-namespacergpot_1a29b200eb6813e0ff47a0671f34e9a1b3a06b9281e396db002010bde1de57262eb>`);
-	
-		template <ForceKernel Pot>
-		:ref:`HessianScheme<doxid-namespacergpot_1a7324e623227ebfe2f058a5dc64e5e7c1>` :ref:`hessian<doxid-classrgpot_1_1_hessian_vector_cache_1a17bcb7c021170571da8d3f259bbaaebf>`(Pot& pot, const :ref:`ForceInput<doxid-structrgpot_1_1_force_input>`& in, double* h, :ref:`HessianScheme<doxid-namespacergpot_1a7324e623227ebfe2f058a5dc64e5e7c1>` scheme, double step = 0.0);
+		void :ref:`apply<doxid-classrgpot_1_1_hessian_vector_cache_1a64a09ff8f867598b6e74ee3659d581bc>`(Pot& pot, const :ref:`ForceInput<doxid-structrgpot_1_1_force_input>`& in, const double* v, double* hv, double step = 0.0, :ref:`HvpScheme<doxid-namespacergpot_1a29b200eb6813e0ff47a0671f34e9a1b3>` scheme = :ref:`HvpScheme::Auto<doxid-namespacergpot_1a29b200eb6813e0ff47a0671f34e9a1b3a06b9281e396db002010bde1de57262eb>`);
 	
 		void :ref:`invalidate<doxid-classrgpot_1_1_hessian_vector_cache_1a11c6b78fccbaded2ebb959abedf00a19>`();
 		:ref:`HvpCounts<doxid-structrgpot_1_1_hvp_counts>` :target:`counts<doxid-classrgpot_1_1_hessian_vector_cache_1a406b0dcee1c97501b1b49ec3c074904e>`() const;
-		:ref:`DerivativeCounts<doxid-structrgpot_1_1_derivative_counts>` :ref:`derivativeCounts<doxid-classrgpot_1_1_hessian_vector_cache_1ac45618b8b8d266853138b21e4cc2fbff>`() const;
 		void :ref:`resetCounts<doxid-classrgpot_1_1_hessian_vector_cache_1ad4767507af3daf497807e0ec0cd99f5e>`();
 	};
 .. _details-classrgpot_1_1_hessian_vector_cache:
@@ -75,17 +75,17 @@ Energy and forces at *in*.
 Served from the cached centre when its positions, species and cell carry the same bits, otherwise one force call that becomes the centre. A search that needs the centre forces asks here, so the products that follow reuse them.
 
 .. index:: pair: function; apply
-.. _doxid-classrgpot_1_1_hessian_vector_cache_1abbfd079697bb6766e5bff1baec52927f:
+.. _doxid-classrgpot_1_1_hessian_vector_cache_1a64a09ff8f867598b6e74ee3659d581bc:
 
 .. ref-code-block:: cpp
 	:class: doxyrest-title-code-block
 
 	template <ForceKernel Pot>
-	:ref:`HvpScheme<doxid-namespacergpot_1a29b200eb6813e0ff47a0671f34e9a1b3>` apply(Pot& pot, const :ref:`ForceInput<doxid-structrgpot_1_1_force_input>`& in, const double* v, double* hv, double step = 0.0, :ref:`HvpScheme<doxid-namespacergpot_1a29b200eb6813e0ff47a0671f34e9a1b3>` scheme = :ref:`HvpScheme::Auto<doxid-namespacergpot_1a29b200eb6813e0ff47a0671f34e9a1b3a06b9281e396db002010bde1de57262eb>`)
+	void apply(Pot& pot, const :ref:`ForceInput<doxid-structrgpot_1_1_force_input>`& in, const double* v, double* hv, double step = 0.0, :ref:`HvpScheme<doxid-namespacergpot_1a29b200eb6813e0ff47a0671f34e9a1b3>` scheme = :ref:`HvpScheme::Auto<doxid-namespacergpot_1a29b200eb6813e0ff47a0671f34e9a1b3a06b9281e396db002010bde1de57262eb>`)
 
-Write :math:`H v` to *hv* and return the scheme that computed it.
+Write :math:`H v` to *hv*.
 
-*v* and *hv* hold ``3*in``.nAtoms doubles and must not overlap. *step* 0 selects ``kHvpDefaultStep``. A zero direction gives a zero product without a call. ``Auto`` returns ``Analytic`` or ``Forward``, ``Exact`` returns ``Analytic`` or ``Ad``, and any other scheme returns itself.
+*v* and *hv* hold ``3*in``.nAtoms doubles and must not overlap. *step* 0 selects ``kHvpDefaultStep``. A zero direction gives a zero product without a call.
 
 
 
@@ -97,42 +97,12 @@ Write :math:`H v` to *hv* and return the scheme that computed it.
 	*
 		- std::invalid_argument
 
-		- for a malformed request, an unknown scheme, and ``Analytic``, ``Ad`` or ``Exact`` on a potential that lacks what they need.
+		- for a malformed request.
 
 	*
 		- std::domain_error
 
 		- when the kernel returns a non-finite value.
-
-.. index:: pair: function; hessian
-.. _doxid-classrgpot_1_1_hessian_vector_cache_1a17bcb7c021170571da8d3f259bbaaebf:
-
-.. ref-code-block:: cpp
-	:class: doxyrest-title-code-block
-
-	template <ForceKernel Pot>
-	:ref:`HessianScheme<doxid-namespacergpot_1a7324e623227ebfe2f058a5dc64e5e7c1>` hessian(Pot& pot, const :ref:`ForceInput<doxid-structrgpot_1_1_force_input>`& in, double* h, :ref:`HessianScheme<doxid-namespacergpot_1a7324e623227ebfe2f058a5dc64e5e7c1>` scheme, double step = 0.0)
-
-Write the dense Hessian at *in* to *h* and return the scheme that computed it.
-
-*h* holds :math:`(3N)^2` doubles, row-major, coordinate ``3*i+k`` for axis ``k`` of atom ``i``. ``Exact`` returns ``Analytic`` or ``Ad``, any other scheme returns itself. ``Central`` makes ``6N`` force calls, two per coordinate at displacements of :math:`\pm h` along it (*step* 0 selects ``kHvpDefaultStep``), and writes :math:`(C + C^T)/2` of the differenced matrix :math:`C`, so the result is symmetric to the last bit. Those calls bypass the cached centre and count in ``:ref:`DerivativeCounts::hessianForceCalls <doxid-structrgpot_1_1_derivative_counts_1a50cc5aedb7d669ec208ffdb79a3c0e93>```, not in ``:ref:`HvpCounts <doxid-structrgpot_1_1_hvp_counts>```. On a failure the content of *h* is unspecified.
-
-
-
-.. rubric:: Parameters:
-
-.. list-table::
-	:widths: 20 80
-
-	*
-		- std::invalid_argument
-
-		- for a malformed request, including an *h* that overlaps the positions, species or cell of *in*, an unknown scheme, and ``Analytic``, ``Ad`` or ``Exact`` on a potential that lacks what they need.
-
-	*
-		- std::domain_error
-
-		- when the kernel or the central difference gives a non-finite value.
 
 .. index:: pair: function; invalidate
 .. _doxid-classrgpot_1_1_hessian_vector_cache_1a11c6b78fccbaded2ebb959abedf00a19:
@@ -144,16 +114,6 @@ Write the dense Hessian at *in* to *h* and return the scheme that computed it.
 
 Drop the cached centre. Call it when the potential changes while the geometry does not.
 
-.. index:: pair: function; derivativeCounts
-.. _doxid-classrgpot_1_1_hessian_vector_cache_1ac45618b8b8d266853138b21e4cc2fbff:
-
-.. ref-code-block:: cpp
-	:class: doxyrest-title-code-block
-
-	:ref:`DerivativeCounts<doxid-structrgpot_1_1_derivative_counts>` derivativeCounts() const
-
-Products and Hessians so far, by the scheme that computed them.
-
 .. index:: pair: function; resetCounts
 .. _doxid-classrgpot_1_1_hessian_vector_cache_1ad4767507af3daf497807e0ec0cd99f5e:
 
@@ -162,5 +122,5 @@ Products and Hessians so far, by the scheme that computed them.
 
 	void resetCounts()
 
-Zero every counter, those of ``:ref:`derivativeCounts() <doxid-classrgpot_1_1_hessian_vector_cache_1ac45618b8b8d266853138b21e4cc2fbff>``` included. The cached centre stays.
+Zero the counters. The cached centre stays.
 

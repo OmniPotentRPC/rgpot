@@ -7,8 +7,6 @@ class rgpot::nlist::Neighbours
 .. toctree::
 	:hidden:
 
-	struct_rgpot_nlist_Neighbours_Grid.rst
-	struct_rgpot_nlist_Neighbours_RowBlock.rst
 	struct_rgpot_nlist_Neighbours_SpecKey.rst
 
 Overview
@@ -26,36 +24,17 @@ Candidate pairs around one configuration. :ref:`More...<details-classrgpot_1_1nl
 	public:
 		// structs
 	
-		struct :ref:`Grid<doxid-structrgpot_1_1nlist_1_1_neighbours_1_1_grid>`;
-		struct :ref:`RowBlock<doxid-structrgpot_1_1nlist_1_1_neighbours_1_1_row_block>`;
 		struct :ref:`SpecKey<doxid-structrgpot_1_1nlist_1_1_neighbours_1_1_spec_key>`;
-
-		// fields
-	
-		std::size_t :target:`n<doxid-classrgpot_1_1nlist_1_1_neighbours_1a37bef60f8041b1e96ca775e052ea6204>`;
-		std::size_t const double* :target:`box9<doxid-classrgpot_1_1nlist_1_1_neighbours_1a9149c504c600741526758438fd036eb0>`;
-		std::size_t const double const :ref:`Spec<doxid-structrgpot_1_1nlist_1_1_spec>`& :target:`spec<doxid-classrgpot_1_1nlist_1_1_neighbours_1a00ce32e875d8e9ac2c79e5025c2ca719>`;
-
-		// construction
-	
-		:target:`Neighbours<doxid-classrgpot_1_1nlist_1_1_neighbours_1a4a6e26bb896587d53595dfba556ae2dd>`();
-		:target:`Neighbours<doxid-classrgpot_1_1nlist_1_1_neighbours_1a90d072b9e9eccb8fd992599052db40c3>`(const Neighbours& other);
-		:ref:`Neighbours<doxid-classrgpot_1_1nlist_1_1_neighbours_1acd5565d82fc8c3f487f4a7fa920463b2>`(Neighbours&& other);
 
 		// methods
 	
-		Neighbours& :ref:`operator=<doxid-classrgpot_1_1nlist_1_1_neighbours_1a37d0b3121d0122c7d1e1b705343e9e3e>`(const Neighbours& other);
-		Neighbours& :target:`operator=<doxid-classrgpot_1_1nlist_1_1_neighbours_1aa58b24fc6fe96efd05732eca833319a1>`(Neighbours&& other);
-		:ref:`__attribute__<doxid-classrgpot_1_1nlist_1_1_neighbours_1ae5d5506c45e5365640555b00496d7cd8>`((visibility("default"))) const;
-		:ref:`Mode<doxid-namespacergpot_1_1nlist_1abbe419a29b7b27849823ce4768ab8c08>` :target:`mode<doxid-classrgpot_1_1nlist_1_1_neighbours_1a8a113dff7f0357af57cd769471bfe9cc>`() const;
+		void :target:`update<doxid-classrgpot_1_1nlist_1_1_neighbours_1a56ccabc61854c0d7542f9e2be2ca0791>`(const double* xyz, std::size_t n, const double* box9, const :ref:`Spec<doxid-structrgpot_1_1nlist_1_1_spec>`& spec);
+		Mode :target:`mode<doxid-classrgpot_1_1nlist_1_1_neighbours_1a8a113dff7f0357af57cd769471bfe9cc>`() const;
 		bool :target:`streaming<doxid-classrgpot_1_1nlist_1_1_neighbours_1aa420ad4c2fcf5a8c0a01fdac4a5fa72b>`() const;
 		bool :ref:`allPairs<doxid-classrgpot_1_1nlist_1_1_neighbours_1ae9709f7558177eb58d891c0703db403b>`() const;
 		bool :ref:`reused<doxid-classrgpot_1_1nlist_1_1_neighbours_1a00c0890a2415d1186abe7d66fc08e729>`() const;
 		std::uint64_t :ref:`builds<doxid-classrgpot_1_1nlist_1_1_neighbours_1a75cef0d749962bca24327eb7f4064e70>`() const;
-		std::uint64_t :ref:`generation<doxid-classrgpot_1_1nlist_1_1_neighbours_1a873111329f8df07f58d1d1b5e1c348e5>`() const;
-		bool :ref:`hasGeneration<doxid-classrgpot_1_1nlist_1_1_neighbours_1ab3a86c0b29e8595830daeea90938d976>`() const;
 		std::size_t :ref:`slots<doxid-classrgpot_1_1nlist_1_1_neighbours_1ac7189ed637aa7e1a69a6041aac3b6781>`() const;
-		std::size_t :ref:`cellCount<doxid-classrgpot_1_1nlist_1_1_neighbours_1a5708ab6c978601d42a97334592a58453>`() const;
 		const std::vector<std::int32_t>& :target:`offsets<doxid-classrgpot_1_1nlist_1_1_neighbours_1a19c016f90fafd9b5edc97537eec0c1b1>`() const;
 		const std::vector<std::int32_t>& :target:`neighbours<doxid-classrgpot_1_1nlist_1_1_neighbours_1a631def1353cc4a74f3288763dd9fe0e8>`() const;
 	
@@ -69,12 +48,6 @@ Candidate pairs around one configuration. :ref:`More...<details-classrgpot_1_1nl
 		void :ref:`forCellTeam<doxid-classrgpot_1_1nlist_1_1_neighbours_1a68e42c89563b715061ab3b0b7eb295ff>`(bool half, int nthreads, Fn&& fn) const;
 	
 		template <typename Fn>
-		void :ref:`forRowHalf<doxid-classrgpot_1_1nlist_1_1_neighbours_1a9cb8e631ab46984f9778322e861ebcd2>`(Fn&& fn) const;
-	
-		template <typename Fn>
-		void :ref:`forRowTeam<doxid-classrgpot_1_1nlist_1_1_neighbours_1ae50bf85883b9544b9e7c04d6315cccb3>`(int nthreads, Fn&& fn) const;
-	
-		template <typename Fn>
 		void :ref:`forAtom<doxid-classrgpot_1_1nlist_1_1_neighbours_1a5254db024f288a193c505c9bf2046025>`(std::int32_t i, Fn fn) const;
 	};
 .. _details-classrgpot_1_1nlist_1_1_neighbours:
@@ -84,49 +57,12 @@ Detailed Documentation
 
 Candidate pairs around one configuration.
 
-A stored list is reused while every atom has moved by at most half the skin, and the cell, the count and the spec are unchanged. The list holds partner indices only and every walk takes the image from the current coordinates, so the move is measured to the nearest periodic image of the reference position: an atom wrapped back through a face of the cell has moved by its small step, not by a cell vector. Skin 0 reuses the list only when the coordinates and the cell match.
+A stored list is reused while every atom has moved by at most half the skin, and the cell, the count and the spec are unchanged. The list holds partner indices only and every walk takes the image from the current coordinates, so the move is measured to the nearest periodic image of the reference position: an atom wrapped back through a face of the cell has moved by its small step, not by a cell vector. The bins are redone after such a wrap, for the walks that read them. Skin 0 reuses the list only when the coordinates and the cell match.
 
-An infinite cutoff or skin makes every pair a candidate. Such an update searches nothing and stores nothing, in any mode: each walk takes the pairs straight from the coordinates, i ascending and then j ascending. A fully periodic cell whose search radius reaches half the sum of its edge lengths is walked the same way, because the nearest image of every pair is then inside the radius.
-
-Otherwise the candidates are the rows of a linkcell grid built for a closed search radius: every partner with an image at most the radius away. A row is reduced to its distinct partners and sorted by index, and the image of each pair is the one ``:ref:`Image <doxid-struct_image>``` selects from the coordinates, as it is on a stored list. A stored list keeps those rows and releases the grid. A stream keeps the grid, which holds the bins and no pair, and reads rows from it in blocks.
-
-A coordinate that is not finite is refused on every cell, as are a singular or ill-conditioned sheared cell and a geometry the grid cannot bin. The first search loads the linkcell library and throws ``std::runtime_error`` naming what was tried when none can be used.
-
-Construction
-------------
-
-.. index:: pair: function; Neighbours
-.. _doxid-classrgpot_1_1nlist_1_1_neighbours_1acd5565d82fc8c3f487f4a7fa920463b2:
-
-.. ref-code-block:: cpp
-	:class: doxyrest-title-code-block
-
-	Neighbours(Neighbours&& other)
-
-The moved-from object is left as a default-constructed one.
+An infinite cutoff or skin makes every pair a candidate. Such an update bins nothing and stores nothing, in any mode: each walk takes the pairs straight from the coordinates, i ascending and then j ascending, which is the order of the single cell the bins would hold.
 
 Methods
 -------
-
-.. index:: pair: function; operator=
-.. _doxid-classrgpot_1_1nlist_1_1_neighbours_1a37d0b3121d0122c7d1e1b705343e9e3e:
-
-.. ref-code-block:: cpp
-	:class: doxyrest-title-code-block
-
-	Neighbours& operator=(const Neighbours& other)
-
-Copies into a new object first, so a throw leaves this one and its generation as they were. Self-assignment also takes a new generation.
-
-.. index:: pair: function; __attribute__
-.. _doxid-classrgpot_1_1nlist_1_1_neighbours_1ae5d5506c45e5365640555b00496d7cd8:
-
-.. ref-code-block:: cpp
-	:class: doxyrest-title-code-block
-
-	__attribute__((visibility("default"))) const
-
-A rejected cell or coordinate, a linkcell library that cannot be loaded, or an exhausted generation counter, throws before anything changes: a built object keeps its list and its generation, and a default-constructed one stays empty without one. An allocation that fails part way through a rebuild leaves the object as a default-constructed one with a cleared generation, keeping ``:ref:`builds() <doxid-classrgpot_1_1nlist_1_1_neighbours_1a75cef0d749962bca24327eb7f4064e70>```. Nothing is then left to reuse, so the next update builds from its own coordinates.
 
 .. index:: pair: function; allPairs
 .. _doxid-classrgpot_1_1nlist_1_1_neighbours_1ae9709f7558177eb58d891c0703db403b:
@@ -158,26 +94,6 @@ True when the last update kept the previous list. The displacement test is ``wit
 
 Stored lists built so far. A reuse does not count.
 
-.. index:: pair: function; generation
-.. _doxid-classrgpot_1_1nlist_1_1_neighbours_1a873111329f8df07f58d1d1b5e1c348e5:
-
-.. ref-code-block:: cpp
-	:class: doxyrest-title-code-block
-
-	std::uint64_t generation() const
-
-Process-unique non-zero generation id, updated at construction and on every rebuild, copy and move. Throws ``std::overflow_error`` when the 64-bit generation counter has reached ``UINT64_MAX``.
-
-.. index:: pair: function; hasGeneration
-.. _doxid-classrgpot_1_1nlist_1_1_neighbours_1ab3a86c0b29e8595830daeea90938d976:
-
-.. ref-code-block:: cpp
-	:class: doxyrest-title-code-block
-
-	bool hasGeneration() const
-
-True when this instance holds an assigned non-zero generation id.
-
 .. index:: pair: function; slots
 .. _doxid-classrgpot_1_1nlist_1_1_neighbours_1ac7189ed637aa7e1a69a6041aac3b6781:
 
@@ -188,16 +104,6 @@ True when this instance holds an assigned non-zero generation id.
 
 Stored pair index. A stream leaves this empty.
 
-.. index:: pair: function; cellCount
-.. _doxid-classrgpot_1_1nlist_1_1_neighbours_1a5708ab6c978601d42a97334592a58453:
-
-.. ref-code-block:: cpp
-	:class: doxyrest-title-code-block
-
-	std::size_t cellCount() const
-
-Number of bins of the grid the last search read, and 1 when it read none.
-
 .. index:: pair: function; forDirected
 .. _doxid-classrgpot_1_1nlist_1_1_neighbours_1a3f8b0e62db058cc4e1922a7782a85505:
 
@@ -207,7 +113,7 @@ Number of bins of the grid the last search read, and 1 when it read none.
 	template <typename Fn>
 	void forDirected(std::int64_t begin, std::int64_t end, Fn&& fn) const
 
-Directed pairs for atoms in ``[begin, end)``. ``dx`` is ``r_i - r_j`` after the selected image. ``r2`` is the squared length of that vector. Candidates lie inside the cutoff plus the skin; the caller drops the rest. In stored mode the partners of each atom are in increasing index order. In stored mode and in an unbounded search a partner ``j < i`` takes the negated vector of ``forHalf`` from j, so the two visits of a pair see opposite vectors and the same ``r2``, even where two images tie under :ref:`MinimumImage <doxid-classrgpot_1_1nlist_1_1_minimum_image>`, which every sheared cell uses. A walk may copy ``fn``, so state the caller reads back is captured by reference.
+Directed pairs for atoms in ``[begin, end)``. ``dx`` is ``r_i - r_j`` after the selected image. ``r2`` is the squared length of that vector. Candidates lie inside the cutoff plus the skin; the caller drops the rest. In stored mode the partners of each atom are in increasing index order. A walk may copy ``fn``, so state the caller reads back is captured by reference.
 
 .. index:: pair: function; forHalf
 .. _doxid-classrgpot_1_1nlist_1_1_neighbours_1a7b66f85f00aa7b28829e9a4802cc5531:
@@ -229,29 +135,7 @@ The pairs of ``forDirected`` with ``j > i`` only. Geometry for ``j <= i`` is not
 	template <typename Fn>
 	void forCellTeam(bool half, int nthreads, Fn&& fn) const
 
-One walk of the pairs, split into ``nthreads`` slices, each walked once by ``forEachSlice``. ``fn(slice, i, j, dx, dy, dz, r2)``. A slice owns a contiguous run of atoms and walks their rows, so a pair is visited once on a half walk and once from each side on a directed one, and one thread walks a slice, so state kept per slice needs no lock. A slice may visit nothing: there can be more slices than atoms.
-
-.. index:: pair: function; forRowHalf
-.. _doxid-classrgpot_1_1nlist_1_1_neighbours_1a9cb8e631ab46984f9778322e861ebcd2:
-
-.. ref-code-block:: cpp
-	:class: doxyrest-title-code-block
-
-	template <typename Fn>
-	void forRowHalf(Fn&& fn) const
-
-The pairs of ``forHalf`` over every atom, each once, ``j > i``, in the order in which the rows of ``forRowTeam`` reach each atom.
-
-.. index:: pair: function; forRowTeam
-.. _doxid-classrgpot_1_1nlist_1_1_neighbours_1ae50bf85883b9544b9e7c04d6315cccb3:
-
-.. ref-code-block:: cpp
-	:class: doxyrest-title-code-block
-
-	template <typename Fn>
-	void forRowTeam(int nthreads, Fn&& fn) const
-
-The directed pairs, each atom's row walked by one of ``nthreads`` slices: ``fn(slice, i, j, dx, dy, dz, r2)``. The atoms are split into runs, one per slice, so the slice count changes only which thread walks a row. A row is the row of ``forDirected`` : the partners in increasing index order, and a partner below the atom takes the negated vector of ``forRowHalf``, so a sum over a row has the bits of the same sum over ``forRowHalf``.
+One walk of the directed pairs, split by cell into ``nthreads`` slices, each walked once by ``forEachSlice``. The bins are built once and shared. ``fn(slice, i, j, dx, dy, dz, r2)``. A slice owns each cell, so a pair is visited once, and one thread walks a slice, so state kept per slice needs no lock. Without bins, as in an unbounded search, a slice owns a contiguous run of atoms. A slice may visit nothing: there can be more slices than cells, or than atoms without bins, and a cell may hold no pair.
 
 .. index:: pair: function; forAtom
 .. _doxid-classrgpot_1_1nlist_1_1_neighbours_1a5254db024f288a193c505c9bf2046025:
@@ -262,5 +146,5 @@ The directed pairs, each atom's row walked by one of ``nthreads`` slices: ``fn(s
 	template <typename Fn>
 	void forAtom(std::int32_t i, Fn fn) const
 
-:ref:`Neighbours <doxid-classrgpot_1_1nlist_1_1_neighbours>` of one atom: its row of ``forDirected``. Several threads may read different atoms at once.
+:ref:`Neighbours <doxid-classrgpot_1_1nlist_1_1_neighbours>` of one atom from the bins already built. Does not allocate the tile stencil. A three-body stream uses this so the scratch is one atom, not every bond.
 

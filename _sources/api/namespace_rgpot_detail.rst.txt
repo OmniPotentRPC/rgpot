@@ -21,18 +21,7 @@ Overview
 
 	// global functions
 
-	void :ref:`addCentre<doxid-_centre_terms_8hpp_1a43cc203ada7db67043e324fe8cf7066c>`(double* force, double& energy, double* strain, double e, const double* s, std::size_t rows, const std::int32_t* atoms, const double* f);
-
-	template <class List>
-	void :target:`readMullerBrownList<doxid-_muller_brown_config_8hpp_1aa7db309d034c4043ae98301f333852d1>`(const List& source, std::array<double, 4>& target, const char* name);
-
-	void :target:`morseAtomicFetchOrWord<doxid-_morse_pot_8cc_1a817560a7940994ccc38f87f321645048>`(std::uint64_t& word, std::uint64_t mask);
-	std::size_t :target:`morseWorkspaceRetainCap<doxid-_morse_pot_8cc_1a379432d817ba0f731db582388b50cfc8>`();
-	MorseSplitSnapshot :target:`morseStoredSplitSnapshot<doxid-_morse_pot_8cc_1a9f0052631ad987ab15b85e957482d72f>`();
 	int :ref:`teamFor<doxid-_slices_8cc_1a729ae23d0df399662807376667e6c347>`(int wanted);
-	void :ref:`countTeam<doxid-_slices_8cc_1a0ee228f5b45550ac755a62f7f7563768>`();
-	SuttonChenWorkspaceSnapshot :target:`suttonChenWorkspaceSnapshot<doxid-_sutton_chen_pot_8cc_1a0262743a0fbd90068f1d66f3f9f973e5>`();
-	void :target:`releaseSuttonChenWorkspace<doxid-_sutton_chen_pot_8cc_1a41404165f03af96685264eb8f2a7d923>`();
 	void :ref:`check_status<doxid-errors_8hpp_1aec6eee9f9a613b77e8dfb0eed0cf70b8>`(rgpot_status_t status);
 
 	} // namespace detail
@@ -46,18 +35,6 @@ Detailed Documentation
 Global Functions
 ----------------
 
-.. index:: pair: function; addCentre
-.. _doxid-_centre_terms_8hpp_1a43cc203ada7db67043e324fe8cf7066c:
-
-.. ref-code-block:: cpp
-	:class: doxyrest-title-code-block
-
-	void addCentre(double* force, double& energy, double* strain, double e, const double* s, std::size_t rows, const std::int32_t* atoms, const double* f)
-
-One centre into the totals: its energy, its strain, then the force of each row, the centre's own first.
-
-Hidden so a debug build's out-of-line copy is not a dynamic export. At -O0 the compiler keeps this inline function as a weak symbol, and default visibility would put rgpot::detail::addCentre in the shared library's dynamic table.
-
 .. index:: pair: function; teamFor
 .. _doxid-_slices_8cc_1a729ae23d0df399662807376667e6c347:
 
@@ -67,16 +44,6 @@ Hidden so a debug build's out-of-line copy is not a dynamic export. At -O0 the c
 	int teamFor(int wanted)
 
 Threads to request for ``wanted`` slices or ranks under this thread's cap.
-
-.. index:: pair: function; countTeam
-.. _doxid-_slices_8cc_1a0ee228f5b45550ac755a62f7f7563768:
-
-.. ref-code-block:: cpp
-	:class: doxyrest-title-code-block
-
-	void countTeam()
-
-Counts a region for teamsOpened.
 
 .. index:: pair: function; check_status
 .. _doxid-errors_8hpp_1aec6eee9f9a613b77e8dfb0eed0cf70b8:

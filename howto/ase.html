@@ -2,7 +2,7 @@
 <html lang="en" data-accent-color="teal" data-content_root="../">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0"><title>ASE calculators - rgpot 3.8.0 documentation</title><link rel="shortcut icon" href="../_static/favicon.svg"/><link rel="index" title="Index" href="../genindex.html" /><link rel="search" title="Search" href="../search.html" /><link rel="next" title="Run LAMMPS with a Python potential" href="lammps-fix-external.html" /><link rel="prev" title="Python package (PyPI)" href="pip-python.html" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"><title>ASE calculators - rgpot 3.7.1 documentation</title><link rel="shortcut icon" href="../_static/favicon.svg"/><link rel="index" title="Index" href="../genindex.html" /><link rel="search" title="Search" href="../search.html" /><link rel="next" title="LAMMPS" href="engine-lammps.html" /><link rel="prev" title="Python package (PyPI)" href="pip-python.html" />
       <link rel="canonical" href="https://rgpot.rgoswami.me/howto/ase.html" /><script>
     function setColorMode(t){let e=document.documentElement;e.setAttribute("data-color-mode",t);let a=window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches,s=t;"auto"===t&&(s=a?"dark":"light"),"light"===s?(e.classList.remove("dark"),e.classList.add("light")):(e.classList.remove("light"),e.classList.add("dark"))}
     setColorMode(localStorage._theme||"auto");
@@ -124,39 +124,24 @@ data-aria-dark="Switch to auto color mode">
 <ul class="current">
 <li class="toctree-l1 _expand"><a class="reference internal" href="pip-python.html">Python package (PyPI)</a></li>
 <li class="toctree-l1 current"><a class="current reference internal" href="#">ASE calculators</a></li>
-<li class="toctree-l1 _expand"><a class="reference internal" href="lammps-fix-external.html">Run LAMMPS with a Python potential</a></li>
 <li class="toctree-l1 _expand"><a class="reference internal" href="engine-lammps.html">LAMMPS</a></li>
 <li class="toctree-l1 _expand"><a class="reference internal" href="engine-gromacs.html">GROMACS</a></li>
 <li class="toctree-l1 _expand"><a class="reference internal" href="engine-gromacs-qmmm.html">GROMACS QM/MM drop-in</a></li>
 <li class="toctree-l1 _expand"><a class="reference internal" href="engine-openmm.html">OpenMM</a></li>
-<li class="toctree-l1 _expand"><a class="reference internal" href="engine-nblib.html">GROMACS nblib</a></li>
-<li class="toctree-l1 _expand"><a class="reference internal" href="engine-nblib.html#run-a-gromacs-run-input-file">Run a GROMACS run input file</a></li>
 <li class="toctree-l1 _expand"><a class="reference internal" href="engine-plumed.html">PLUMED</a></li>
 <li class="toctree-l1 _expand"><a class="reference internal" href="engine-metatomic.html">Metatomic and the engine ABI</a></li>
 <li class="toctree-l1 _expand"><a class="reference internal" href="uma-export.html">Export a UMA model with dynamic shapes</a></li>
 <li class="toctree-l1 _expand"><a class="reference internal" href="embedding.html">Embedding as a Subproject</a></li>
 <li class="toctree-l1 _expand"><a class="reference internal" href="exprpot.html">Compose potentials with ExprPot</a></li>
-<li class="toctree-l1 _expand"><a class="reference internal" href="dft-plus-dispersion.html">Add dispersion to a DFT engine</a></li>
 <li class="toctree-l1 _expand"><a class="reference internal" href="ipi.html">i-PI socket server and driver</a></li>
-<li class="toctree-l1 _expand"><a class="reference internal" href="orca.html">ORCA single points</a></li>
-<li class="toctree-l1 _expand"><a class="reference internal" href="orca.html#xyz-0-1">xyz 0 1</a></li>
 <li class="toctree-l1 _expand"><a class="reference internal" href="integration.html">External Integration Guide</a></li>
 <li class="toctree-l1 _expand"><a class="reference internal" href="add-potential.html">Add a potential to the Rust core</a></li>
 <li class="toctree-l1 _expand"><a class="reference internal" href="engine-plugins.html">Open, build and test engine plugins</a></li>
-<li class="toctree-l1 _expand"><a class="reference internal" href="potlibc-engine.html">Use POTLIB surfaces through the potlibc engine</a></li>
-<li class="toctree-l1 _expand"><a class="reference internal" href="coupled-well-engine.html">Use the parameterized coupled well engine</a></li>
 <li class="toctree-l1 _expand"><a class="reference internal" href="eindir-anneal.html">rgpot Potentials as eindir Objectives</a></li>
 <li class="toctree-l1 _expand"><a class="reference internal" href="eon-rgpot.html">eOn Potentials Over rgpot</a></li>
 <li class="toctree-l1 _expand"><a class="reference internal" href="eon-rgpot.html#landed-work-items">Landed Work Items</a></li>
 <li class="toctree-l1 _expand"><a class="reference internal" href="eon-rgpot.html#operator-cheatsheet-rgpot-side">Operator Cheatsheet (rgpot side)</a></li>
 <li class="toctree-l1 _expand"><a class="reference internal" href="eon-rgpot.html#related">Related</a></li>
-<li class="toctree-l1 _expand"><a class="reference internal" href="potentials-pair.html">Pair and shifted potentials</a></li>
-<li class="toctree-l1 _expand"><a class="reference internal" href="potentials-metals.html">Metal and embedded-atom potentials</a></li>
-<li class="toctree-l1 _expand"><a class="reference internal" href="potentials-silicon.html">Silicon potentials</a></li>
-<li class="toctree-l1 _expand"><a class="reference internal" href="potentials-water.html">Water potentials</a></li>
-<li class="toctree-l1 _expand"><a class="reference internal" href="potentials-model.html">Analytic model surfaces</a></li>
-<li class="toctree-l1 _expand"><a class="reference internal" href="potentials-quantum.html">Quantum and machine-learned potentials</a></li>
-<li class="toctree-l1 _expand"><a class="reference internal" href="potentials-composite.html">Dispersion, long-range and composite potentials</a></li>
 <li class="toctree-l1 _expand"><a class="reference internal" href="sutton-chen-stress.html">Read the stress of a periodic Sutton-Chen cell</a></li>
 <li class="toctree-l1 _expand"><a class="reference internal" href="cpu-scaling.html">Measure CPU scaling of batch evaluation</a></li>
 </ul>
@@ -181,13 +166,10 @@ data-aria-dark="Switch to auto color mode">
 <ul>
 <li class="toctree-l1 _expand"><a class="reference internal" href="../reference/architecture.html">Architecture reference</a></li>
 <li class="toctree-l1 _expand"><a class="reference internal" href="../reference/python_api.html">Python API</a></li>
-<li class="toctree-l1 _expand"><a class="reference internal" href="../reference/lammps_fix_external.html">LAMMPS Python frontend reference</a></li>
 <li class="toctree-l1 _expand"><a class="reference internal" href="../reference/cpp_api.html">C++ API</a></li>
 <li class="toctree-l1 _expand"><a class="reference internal" href="../reference/cpp_potentials.html">C++ potentials</a></li>
 <li class="toctree-l1 _expand"><a class="reference internal" href="../reference/cpp_backends.html">C++ engine-backed potentials</a></li>
-<li class="toctree-l1 _expand"><a class="reference internal" href="../reference/cpp_support.html">C++ support types</a></li>
 <li class="toctree-l1 _expand"><a class="reference internal" href="../reference/ipi_driver.html">i-PI driver client</a></li>
-<li class="toctree-l1 _expand"><a class="reference internal" href="../reference/cli.html">Command-line programs</a></li>
 <li class="toctree-l1 _expand"><a class="reference internal" href="../reference/build_options.html">Build options</a></li>
 <li class="toctree-l1 _expand"><a class="reference internal" href="../reference/potential_config.html">PotentialConfig arms</a></li>
 <li class="toctree-l1 _expand"><a class="reference internal" href="../reference/sw_si.html">Stillinger-Weber silicon (1985)</a></li>
@@ -195,10 +177,8 @@ data-aria-dark="Switch to auto color mode">
 <li class="toctree-l1 _expand"><a class="reference internal" href="../reference/mpi.html">MPI</a></li>
 <li class="toctree-l1 _expand"><a class="reference internal" href="../reference/c_abi.html">C ABI of rgpot-core</a></li>
 <li class="toctree-l1 _expand"><a class="reference internal" href="../reference/nlist_abi.html">Neighbour-list C ABI</a></li>
-<li class="toctree-l1 _expand"><a class="reference internal" href="../reference/minimage_wrap.html">Minimum-image wrap C ABI</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="../reference/fast_nlist.html">Fast pair list C ABI</a></li>
 <li class="toctree-l1 _expand"><a class="reference internal" href="../reference/engine_abi.html">Engine plugin ABI</a></li>
-<li class="toctree-l1 _expand"><a class="reference internal" href="../reference/quantum_abi.html">Quantum engine C ABIs</a></li>
-<li class="toctree-l1 _expand"><a class="reference internal" href="../reference/capnp_schema.html">Cap&#8217;n Proto schema</a></li>
 <li class="toctree-l1 _expand"><a class="reference internal" href="../reference/gromacs_dropin.html">GROMACS QM/MM drop-in reference</a></li>
 <li class="toctree-l1 _expand"><a class="reference internal" href="../reference/plugin_abi.html">Plugin C ABI</a></li>
 <li class="toctree-l1 _expand"><a class="reference internal" href="../reference/external_abi.html">External engine C ABI</a></li>
@@ -206,15 +186,11 @@ data-aria-dark="Switch to auto color mode">
 <li class="toctree-l1 _expand"><a class="reference internal" href="../reference/sutton_chen.html">Sutton-Chen potential</a></li>
 <li class="toctree-l1 _expand"><a class="reference internal" href="../reference/sutton_chen.html#reduced-cluster-pairs">Reduced cluster pairs</a></li>
 <li class="toctree-l1 _expand"><a class="reference internal" href="../reference/sutton_chen.html#stress">Stress</a></li>
-<li class="toctree-l1 _expand"><a class="reference internal" href="../reference/gupta.html">Gupta and reduced cluster kernels</a></li>
 <li class="toctree-l1 _expand"><a class="reference internal" href="../reference/eam_table.html">Tabulated EAM and Finnis-Sinclair potentials</a></li>
-<li class="toctree-l1 _expand"><a class="reference internal" href="../reference/eam_table.html#from-the-c-abi-rust-and-python">From the C ABI, Rust and Python</a></li>
 <li class="toctree-l1 _expand"><a class="reference internal" href="../reference/eam_table.html#agreement-with-lammps">Agreement with LAMMPS</a></li>
 <li class="toctree-l1 _expand"><a class="reference internal" href="../reference/eam_table.html#stress">Stress</a></li>
 <li class="toctree-l1 _expand"><a class="reference internal" href="../reference/eam_table.html#pair-list">Pair list</a></li>
 <li class="toctree-l1 _expand"><a class="reference internal" href="../reference/eam_table.html#checks">Checks</a></li>
-<li class="toctree-l1 _expand"><a class="reference internal" href="../reference/eam_table.html#the-copper-vacancy">The copper vacancy</a></li>
-<li class="toctree-l1 _expand"><a class="reference internal" href="../reference/meam.html">Modified embedded-atom method</a></li>
 <li class="toctree-l1 _expand"><a class="reference internal" href="../reference/fortran_potentials.html">Fortran potentials: porting rules</a></li>
 <li class="toctree-l1 _expand"><a class="reference internal" href="../reference/potential_names.html">Potential names and options</a></li>
 <li class="toctree-l1 _expand"><a class="reference internal" href="../api/index.html">API Reference</a><ul>
@@ -241,9 +217,6 @@ data-aria-dark="Switch to auto color mode">
 </li>
 <li class="toctree-l2"><a class="reference internal" href="../api/page_bug.html">Bug List</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../api/global.html">Global Namespace</a><ul>
-<li class="toctree-l3"><a class="reference internal" href="../api/namespace_OpenMM.html">namespace OpenMM</a><ul class="simple">
-</ul>
-</li>
 <li class="toctree-l3"><a class="reference internal" href="../api/namespace_cache.html">namespace cache</a><ul class="simple">
 </ul>
 </li>
@@ -251,9 +224,6 @@ data-aria-dark="Switch to auto color mode">
 </ul>
 </li>
 <li class="toctree-l3"><a class="reference internal" href="../api/namespace_detail.html">namespace detail</a><ul class="simple">
-</ul>
-</li>
-<li class="toctree-l3"><a class="reference internal" href="../api/namespace_detail-2.html">namespace detail</a><ul class="simple">
 </ul>
 </li>
 <li class="toctree-l3"><a class="reference internal" href="../api/namespace_engine.html">namespace engine</a><ul class="simple">
@@ -265,10 +235,7 @@ data-aria-dark="Switch to auto color mode">
 <li class="toctree-l3"><a class="reference internal" href="../api/namespace_forcefields.html">namespace forcefields</a><ul class="simple">
 </ul>
 </li>
-<li class="toctree-l3"><a class="reference internal" href="../api/namespace_forcefields-2.html">namespace forcefields</a><ul class="simple">
-</ul>
-</li>
-<li class="toctree-l3"><a class="reference internal" href="../api/namespace_forcefields-3.html">namespace forcefields</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="../api/namespace_forcefields-2.html">namespace forcefields</a><ul>
 <li class="toctree-l4"><a class="reference internal" href="../api/namespace_forcefields_unit_system.html">namespace forcefields::unit_system</a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/namespace_forcefields_zhu_philpott_parameters.html">namespace forcefields::zhu_philpott_parameters</a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/class_forcefields_Ccl.html">class forcefields::Ccl</a></li>
@@ -276,6 +243,9 @@ data-aria-dark="Switch to auto color mode">
 <li class="toctree-l4"><a class="reference internal" href="../api/class_forcefields_SpceCcl.html">class forcefields::SpceCcl</a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/class_forcefields_Tip4p.html">class forcefields::Tip4p</a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/class_forcefields_ZhuPhilpott.html">template class forcefields::ZhuPhilpott</a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../api/namespace_forcefields-3.html">namespace forcefields</a><ul class="simple">
 </ul>
 </li>
 <li class="toctree-l3"><a class="reference internal" href="../api/namespace_fortranpots.html">namespace fortranpots</a><ul class="simple">
@@ -302,24 +272,17 @@ data-aria-dark="Switch to auto color mode">
 <li class="toctree-l3"><a class="reference internal" href="../api/namespace_lr-7.html">namespace lr</a><ul class="simple">
 </ul>
 </li>
-<li class="toctree-l3"><a class="reference internal" href="../api/namespace_nlist.html">namespace nlist</a><ul class="simple">
+<li class="toctree-l3"><a class="reference internal" href="../api/namespace_nlist.html">namespace nlist</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="../api/enum_nlist_Hit.html">enum nlist::Hit</a></li>
 </ul>
 </li>
 <li class="toctree-l3"><a class="reference internal" href="../api/namespace_nlist-2.html">namespace nlist</a><ul class="simple">
 </ul>
 </li>
-<li class="toctree-l3"><a class="reference internal" href="../api/namespace_nlist-3.html">namespace nlist</a><ul>
-<li class="toctree-l4"><a class="reference internal" href="../api/enum_nlist_Hit.html">enum nlist::Hit</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../api/namespace_nlist-3.html">namespace nlist</a><ul class="simple">
 </ul>
 </li>
 <li class="toctree-l3"><a class="reference internal" href="../api/namespace_nlist-4.html">namespace nlist</a><ul class="simple">
-</ul>
-</li>
-<li class="toctree-l3"><a class="reference internal" href="../api/namespace_nlist-5.html">namespace nlist</a><ul>
-<li class="toctree-l4"><a class="reference internal" href="../api/enum_nlist_ScaledInverse.html">enum nlist::ScaledInverse</a></li>
-</ul>
-</li>
-<li class="toctree-l3"><a class="reference internal" href="../api/namespace_orca.html">namespace orca</a><ul class="simple">
 </ul>
 </li>
 <li class="toctree-l3"><a class="reference internal" href="../api/namespace_plugin.html">namespace plugin</a><ul class="simple">
@@ -344,7 +307,126 @@ data-aria-dark="Switch to auto color mode">
 <li class="toctree-l3"><a class="reference internal" href="../api/namespace_rgpot-4.html">namespace rgpot</a><ul class="simple">
 </ul>
 </li>
-<li class="toctree-l3"><a class="reference internal" href="../api/namespace_rgpot-5.html">namespace rgpot</a><ul class="simple">
+<li class="toctree-l3"><a class="reference internal" href="../api/namespace_rgpot-5.html">namespace rgpot</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="../api/namespace_rgpot_abi.html">namespace rgpot::abi</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../api/namespace_rgpot_aoti_execstack.html">namespace rgpot::aoti_execstack</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../api/namespace_rgpot_aoti_unpack.html">namespace rgpot::aoti_unpack</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../api/namespace_rgpot_cache.html">namespace rgpot::cache</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../api/namespace_rgpot_cp2k.html">namespace rgpot::cp2k</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../api/namespace_rgpot_detail.html">namespace rgpot::detail</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../api/namespace_rgpot_eam.html">namespace rgpot::eam</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../api/namespace_rgpot_engine.html">namespace rgpot::engine</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../api/namespace_rgpot_fortranpots.html">namespace rgpot::fortranpots</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../api/namespace_rgpot_ipi.html">namespace rgpot::ipi</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../api/namespace_rgpot_lr.html">namespace rgpot::lr</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../api/namespace_rgpot_md.html">namespace rgpot::md</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../api/namespace_rgpot_nlist.html">namespace rgpot::nlist</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../api/namespace_rgpot_plugin.html">namespace rgpot::plugin</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../api/namespace_rgpot_rpc.html">namespace rgpot::rpc</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../api/namespace_rgpot_simd.html">namespace rgpot::simd</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../api/namespace_rgpot_staged.html">namespace rgpot::staged</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../api/namespace_rgpot_tools.html">namespace rgpot::tools</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../api/namespace_rgpot_types.html">namespace rgpot::types</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../api/namespace_rgpot_uma.html">namespace rgpot::uma</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../api/namespace_rgpot_units.html">namespace rgpot::units</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../api/namespace_rgpot_vesin_compat.html">namespace rgpot::vesin_compat</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../api/enum_rgpot_D3Damping.html">enum rgpot::D3Damping</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../api/enum_rgpot_EAMTableFormat.html">enum rgpot::EAMTableFormat</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../api/enum_rgpot_GFNMethod.html">enum rgpot::GFNMethod</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../api/enum_rgpot_HvpScheme.html">enum rgpot::HvpScheme</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../api/enum_rgpot_Reentrancy.html">enum rgpot::Reentrancy</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../api/enum_rgpot_TBLiteMethod.html">enum rgpot::TBLiteMethod</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../api/enum_rgpot_TorchDeterminismPolicy.html">enum rgpot::TorchDeterminismPolicy</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../api/struct_rgpot_BatchInput.html">struct rgpot::BatchInput</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../api/struct_rgpot_BatchResult.html">struct rgpot::BatchResult</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../api/struct_rgpot_CalculatorGroup.html">struct rgpot::CalculatorGroup</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../api/struct_rgpot_D3Config.html">struct rgpot::D3Config</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../api/struct_rgpot_D4Config.html">struct rgpot::D4Config</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../api/struct_rgpot_EAMCellConfig.html">struct rgpot::EAMCellConfig</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../api/struct_rgpot_EAMTable.html">struct rgpot::EAMTable</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../api/struct_rgpot_EAMTableConfig.html">struct rgpot::EAMTableConfig</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../api/struct_rgpot_EMTConfig.html">struct rgpot::EMTConfig</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../api/struct_rgpot_ExternalLjConfig.html">struct rgpot::ExternalLjConfig</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../api/struct_rgpot_Fnv1a.html">struct rgpot::Fnv1a</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../api/struct_rgpot_ForceBatch.html">struct rgpot::ForceBatch</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../api/struct_rgpot_ForceInput.html">struct rgpot::ForceInput</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../api/struct_rgpot_ForceOut.html">struct rgpot::ForceOut</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../api/struct_rgpot_HalfList.html">struct rgpot::HalfList</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../api/struct_rgpot_HvpCentre.html">struct rgpot::HvpCentre</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../api/struct_rgpot_HvpCounts.html">struct rgpot::HvpCounts</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../api/struct_rgpot_IPIConfig.html">struct rgpot::IPIConfig</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../api/struct_rgpot_IPIDriverConfig.html">struct rgpot::IPIDriverConfig</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../api/struct_rgpot_KeptCounts.html">struct rgpot::KeptCounts</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../api/struct_rgpot_LJClusterConfig.html">struct rgpot::LJClusterConfig</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../api/struct_rgpot_LJConfig.html">struct rgpot::LJConfig</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../api/struct_rgpot_Locality.html">struct rgpot::Locality</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../api/struct_rgpot_MetatomicConfig.html">struct rgpot::MetatomicConfig</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../api/struct_rgpot_MorseConfig.html">struct rgpot::MorseConfig</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../api/struct_rgpot_NativeState.html">struct rgpot::NativeState</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../api/struct_rgpot_PerAtomOut.html">struct rgpot::PerAtomOut</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../api/struct_rgpot_PotCaps.html">struct rgpot::PotCaps</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../api/struct_rgpot_QuinticSwitch.html">struct rgpot::QuinticSwitch</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../api/struct_rgpot_Range.html">struct rgpot::Range</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../api/struct_rgpot_SkalaConfig.html">struct rgpot::SkalaConfig</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../api/struct_rgpot_StageTally.html">struct rgpot::StageTally</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../api/struct_rgpot_SuttonChenConfig.html">struct rgpot::SuttonChenConfig</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../api/struct_rgpot_SuttonChenScales.html">struct rgpot::SuttonChenScales</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../api/struct_rgpot_TBLiteConfig.html">struct rgpot::TBLiteConfig</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../api/struct_rgpot_UmaCheckpointProvenance.html">struct rgpot::UmaCheckpointProvenance</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../api/struct_rgpot_UmaConfig.html">struct rgpot::UmaConfig</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../api/struct_rgpot_WaterConfig.html">struct rgpot::WaterConfig</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../api/struct_rgpot_XTBConfig.html">struct rgpot::XTBConfig</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../api/struct_rgpot_XTBDlopenConfig.html">struct rgpot::XTBDlopenConfig</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../api/struct_rgpot_XcFields.html">struct rgpot::XcFields</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../api/struct_rgpot_XcGrid.html">struct rgpot::XcGrid</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../api/struct_rgpot_XcMo.html">struct rgpot::XcMo</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../api/struct_rgpot_ZBLConfig.html">struct rgpot::ZBLConfig</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../api/struct_rgpot_ZblPairCoeffs.html">struct rgpot::ZblPairCoeffs</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../api/struct_rgpot_ZblTables.html">struct rgpot::ZblTables</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../api/class_rgpot_BatchEvaluator.html">class rgpot::BatchEvaluator</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../api/class_rgpot_CP2KPot.html">class rgpot::CP2KPot</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../api/class_rgpot_CP2KScfError.html">class rgpot::CP2KScfError</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../api/class_rgpot_CPMDPot.html">class rgpot::CPMDPot</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../api/class_rgpot_D3Pot.html">class rgpot::D3Pot</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../api/class_rgpot_D4Pot.html">class rgpot::D4Pot</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../api/class_rgpot_DynLib.html">class rgpot::DynLib</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../api/class_rgpot_EAMPot.html">class rgpot::EAMPot</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../api/class_rgpot_EAMTablePot.html">class rgpot::EAMTablePot</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../api/class_rgpot_EMTPot.html">class rgpot::EMTPot</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../api/class_rgpot_ExprPot.html">class rgpot::ExprPot</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../api/class_rgpot_GromacsPot.html">class rgpot::GromacsPot</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../api/class_rgpot_HessianVectorCache.html">class rgpot::HessianVectorCache</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../api/class_rgpot_IPIDriver.html">class rgpot::IPIDriver</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../api/class_rgpot_IPIPot.html">class rgpot::IPIPot</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../api/class_rgpot_Kept.html">template class rgpot::Kept</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../api/class_rgpot_KeptKey.html">class rgpot::KeptKey</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../api/class_rgpot_LJClusterPot.html">class rgpot::LJClusterPot</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../api/class_rgpot_LJPot.html">class rgpot::LJPot</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../api/class_rgpot_LammpsPot.html">class rgpot::LammpsPot</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../api/class_rgpot_MOPACPot.html">class rgpot::MOPACPot</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../api/class_rgpot_MetatomicDlopen.html">class rgpot::MetatomicDlopen</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../api/class_rgpot_MetatomicPot.html">class rgpot::MetatomicPot</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../api/class_rgpot_MorsePot.html">class rgpot::MorsePot</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../api/class_rgpot_NWChemPot.html">class rgpot::NWChemPot</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../api/class_rgpot_OpenMMPot.html">class rgpot::OpenMMPot</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../api/class_rgpot_PairTerms.html">template class rgpot::PairTerms</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../api/class_rgpot_PerAtomTeam.html">class rgpot::PerAtomTeam</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../api/class_rgpot_PotentialBase.html">class rgpot::PotentialBase</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../api/class_rgpot_SPCEPot.html">class rgpot::SPCEPot</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../api/class_rgpot_SkalaPot.html">class rgpot::SkalaPot</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../api/class_rgpot_StillingerWeberSi.html">class rgpot::StillingerWeberSi</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../api/class_rgpot_SuttonChenPot.html">class rgpot::SuttonChenPot</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../api/class_rgpot_TBLitePot.html">class rgpot::TBLitePot</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../api/class_rgpot_TIP4PPot.html">class rgpot::TIP4PPot</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../api/class_rgpot_TIP4PPtPot.html">class rgpot::TIP4PPtPot</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../api/class_rgpot_TeamCap.html">class rgpot::TeamCap</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../api/class_rgpot_TersoffSiC.html">class rgpot::TersoffSiC</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../api/class_rgpot_UmaPot.html">class rgpot::UmaPot</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../api/class_rgpot_XTBDlopen.html">class rgpot::XTBDlopen</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../api/class_rgpot_XTBPot.html">class rgpot::XTBPot</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../api/class_rgpot_XcKernel.html">class rgpot::XcKernel</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../api/class_rgpot_ZBLPot.html">class rgpot::ZBLPot</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../api/class_rgpot_registry.html">template class rgpot::registry</a></li>
 </ul>
 </li>
 <li class="toctree-l3"><a class="reference internal" href="../api/namespace_rgpot-6.html">namespace rgpot</a><ul class="simple">
@@ -371,8 +453,7 @@ data-aria-dark="Switch to auto color mode">
 <li class="toctree-l3"><a class="reference internal" href="../api/namespace_rgpot-13.html">namespace rgpot</a><ul class="simple">
 </ul>
 </li>
-<li class="toctree-l3"><a class="reference internal" href="../api/namespace_rgpot-14.html">namespace rgpot</a><ul>
-<li class="toctree-l4"><a class="reference internal" href="../api/enum_rgpot_WaitKind.html">enum rgpot::WaitKind</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../api/namespace_rgpot-14.html">namespace rgpot</a><ul class="simple">
 </ul>
 </li>
 <li class="toctree-l3"><a class="reference internal" href="../api/namespace_rgpot-15.html">namespace rgpot</a><ul class="simple">
@@ -399,182 +480,7 @@ data-aria-dark="Switch to auto color mode">
 <li class="toctree-l3"><a class="reference internal" href="../api/namespace_rgpot-22.html">namespace rgpot</a><ul class="simple">
 </ul>
 </li>
-<li class="toctree-l3"><a class="reference internal" href="../api/namespace_rgpot-23.html">namespace rgpot</a><ul>
-<li class="toctree-l4"><a class="reference internal" href="../api/namespace_rgpot_abi.html">namespace rgpot::abi</a></li>
-<li class="toctree-l4"><a class="reference internal" href="../api/namespace_rgpot_ad.html">namespace rgpot::ad</a></li>
-<li class="toctree-l4"><a class="reference internal" href="../api/namespace_rgpot_aoti_execstack.html">namespace rgpot::aoti_execstack</a></li>
-<li class="toctree-l4"><a class="reference internal" href="../api/namespace_rgpot_aoti_unpack.html">namespace rgpot::aoti_unpack</a></li>
-<li class="toctree-l4"><a class="reference internal" href="../api/namespace_rgpot_cache.html">namespace rgpot::cache</a></li>
-<li class="toctree-l4"><a class="reference internal" href="../api/namespace_rgpot_cp2k.html">namespace rgpot::cp2k</a></li>
-<li class="toctree-l4"><a class="reference internal" href="../api/namespace_rgpot_d2.html">namespace rgpot::d2</a></li>
-<li class="toctree-l4"><a class="reference internal" href="../api/namespace_rgpot_detail.html">namespace rgpot::detail</a></li>
-<li class="toctree-l4"><a class="reference internal" href="../api/namespace_rgpot_eam.html">namespace rgpot::eam</a></li>
-<li class="toctree-l4"><a class="reference internal" href="../api/namespace_rgpot_elements.html">namespace rgpot::elements</a></li>
-<li class="toctree-l4"><a class="reference internal" href="../api/namespace_rgpot_engine.html">namespace rgpot::engine</a></li>
-<li class="toctree-l4"><a class="reference internal" href="../api/namespace_rgpot_fortranpots.html">namespace rgpot::fortranpots</a></li>
-<li class="toctree-l4"><a class="reference internal" href="../api/namespace_rgpot_ipi.html">namespace rgpot::ipi</a></li>
-<li class="toctree-l4"><a class="reference internal" href="../api/namespace_rgpot_lj.html">namespace rgpot::lj</a></li>
-<li class="toctree-l4"><a class="reference internal" href="../api/namespace_rgpot_lr.html">namespace rgpot::lr</a></li>
-<li class="toctree-l4"><a class="reference internal" href="../api/namespace_rgpot_md.html">namespace rgpot::md</a></li>
-<li class="toctree-l4"><a class="reference internal" href="../api/namespace_rgpot_nlist.html">namespace rgpot::nlist</a></li>
-<li class="toctree-l4"><a class="reference internal" href="../api/namespace_rgpot_orca.html">namespace rgpot::orca</a></li>
-<li class="toctree-l4"><a class="reference internal" href="../api/namespace_rgpot_pair_hessian.html">namespace rgpot::pair_hessian</a></li>
-<li class="toctree-l4"><a class="reference internal" href="../api/namespace_rgpot_plugin.html">namespace rgpot::plugin</a></li>
-<li class="toctree-l4"><a class="reference internal" href="../api/namespace_rgpot_rpc.html">namespace rgpot::rpc</a></li>
-<li class="toctree-l4"><a class="reference internal" href="../api/namespace_rgpot_simd.html">namespace rgpot::simd</a></li>
-<li class="toctree-l4"><a class="reference internal" href="../api/namespace_rgpot_staged.html">namespace rgpot::staged</a></li>
-<li class="toctree-l4"><a class="reference internal" href="../api/namespace_rgpot_tools.html">namespace rgpot::tools</a></li>
-<li class="toctree-l4"><a class="reference internal" href="../api/namespace_rgpot_types.html">namespace rgpot::types</a></li>
-<li class="toctree-l4"><a class="reference internal" href="../api/namespace_rgpot_uma.html">namespace rgpot::uma</a></li>
-<li class="toctree-l4"><a class="reference internal" href="../api/namespace_rgpot_units.html">namespace rgpot::units</a></li>
-<li class="toctree-l4"><a class="reference internal" href="../api/namespace_rgpot_vesin_compat.html">namespace rgpot::vesin_compat</a></li>
-<li class="toctree-l4"><a class="reference internal" href="../api/enum_rgpot_D3Damping.html">enum rgpot::D3Damping</a></li>
-<li class="toctree-l4"><a class="reference internal" href="../api/enum_rgpot_EAMTableFormat.html">enum rgpot::EAMTableFormat</a></li>
-<li class="toctree-l4"><a class="reference internal" href="../api/enum_rgpot_FusedSource.html">enum rgpot::FusedSource</a></li>
-<li class="toctree-l4"><a class="reference internal" href="../api/enum_rgpot_GFNMethod.html">enum rgpot::GFNMethod</a></li>
-<li class="toctree-l4"><a class="reference internal" href="../api/enum_rgpot_HessianScheme.html">enum rgpot::HessianScheme</a></li>
-<li class="toctree-l4"><a class="reference internal" href="../api/enum_rgpot_HvpScheme.html">enum rgpot::HvpScheme</a></li>
-<li class="toctree-l4"><a class="reference internal" href="../api/enum_rgpot_LepsSystem.html">enum rgpot::LepsSystem</a></li>
-<li class="toctree-l4"><a class="reference internal" href="../api/enum_rgpot_MEAMLattice.html">enum rgpot::MEAMLattice</a></li>
-<li class="toctree-l4"><a class="reference internal" href="../api/enum_rgpot_OpenMMWallMode.html">enum rgpot::OpenMMWallMode</a></li>
-<li class="toctree-l4"><a class="reference internal" href="../api/enum_rgpot_Reentrancy.html">enum rgpot::Reentrancy</a></li>
-<li class="toctree-l4"><a class="reference internal" href="../api/enum_rgpot_TBLiteMethod.html">enum rgpot::TBLiteMethod</a></li>
-<li class="toctree-l4"><a class="reference internal" href="../api/enum_rgpot_TorchDeterminismPolicy.html">enum rgpot::TorchDeterminismPolicy</a></li>
-<li class="toctree-l4"><a class="reference internal" href="../api/struct_rgpot_BatchInput.html">struct rgpot::BatchInput</a></li>
-<li class="toctree-l4"><a class="reference internal" href="../api/struct_rgpot_BatchResult.html">struct rgpot::BatchResult</a></li>
-<li class="toctree-l4"><a class="reference internal" href="../api/struct_rgpot_CalculatorGroup.html">struct rgpot::CalculatorGroup</a></li>
-<li class="toctree-l4"><a class="reference internal" href="../api/struct_rgpot_D2Config.html">struct rgpot::D2Config</a></li>
-<li class="toctree-l4"><a class="reference internal" href="../api/struct_rgpot_D2CpmdConfig.html">struct rgpot::D2CpmdConfig</a></li>
-<li class="toctree-l4"><a class="reference internal" href="../api/struct_rgpot_D3Config.html">struct rgpot::D3Config</a></li>
-<li class="toctree-l4"><a class="reference internal" href="../api/struct_rgpot_D4Config.html">struct rgpot::D4Config</a></li>
-<li class="toctree-l4"><a class="reference internal" href="../api/struct_rgpot_DerivativeCaps.html">struct rgpot::DerivativeCaps</a></li>
-<li class="toctree-l4"><a class="reference internal" href="../api/struct_rgpot_DerivativeCounts.html">struct rgpot::DerivativeCounts</a></li>
-<li class="toctree-l4"><a class="reference internal" href="../api/struct_rgpot_DerivativeReport.html">struct rgpot::DerivativeReport</a></li>
-<li class="toctree-l4"><a class="reference internal" href="../api/struct_rgpot_EAMCellConfig.html">struct rgpot::EAMCellConfig</a></li>
-<li class="toctree-l4"><a class="reference internal" href="../api/struct_rgpot_EAMTable.html">struct rgpot::EAMTable</a></li>
-<li class="toctree-l4"><a class="reference internal" href="../api/struct_rgpot_EAMTableConfig.html">struct rgpot::EAMTableConfig</a></li>
-<li class="toctree-l4"><a class="reference internal" href="../api/struct_rgpot_EMTConfig.html">struct rgpot::EMTConfig</a></li>
-<li class="toctree-l4"><a class="reference internal" href="../api/struct_rgpot_ExternalLjConfig.html">struct rgpot::ExternalLjConfig</a></li>
-<li class="toctree-l4"><a class="reference internal" href="../api/struct_rgpot_Fnv1a.html">struct rgpot::Fnv1a</a></li>
-<li class="toctree-l4"><a class="reference internal" href="../api/struct_rgpot_ForceBatch.html">struct rgpot::ForceBatch</a></li>
-<li class="toctree-l4"><a class="reference internal" href="../api/struct_rgpot_ForceInput.html">struct rgpot::ForceInput</a></li>
-<li class="toctree-l4"><a class="reference internal" href="../api/struct_rgpot_ForceOut.html">struct rgpot::ForceOut</a></li>
-<li class="toctree-l4"><a class="reference internal" href="../api/struct_rgpot_FusedFingerprint.html">struct rgpot::FusedFingerprint</a></li>
-<li class="toctree-l4"><a class="reference internal" href="../api/struct_rgpot_FusedKey.html">struct rgpot::FusedKey</a></li>
-<li class="toctree-l4"><a class="reference internal" href="../api/struct_rgpot_FusedSettingsSpec.html">struct rgpot::FusedSettingsSpec</a></li>
-<li class="toctree-l4"><a class="reference internal" href="../api/struct_rgpot_HalfList.html">struct rgpot::HalfList</a></li>
-<li class="toctree-l4"><a class="reference internal" href="../api/struct_rgpot_HvpCentre.html">struct rgpot::HvpCentre</a></li>
-<li class="toctree-l4"><a class="reference internal" href="../api/struct_rgpot_HvpCounts.html">struct rgpot::HvpCounts</a></li>
-<li class="toctree-l4"><a class="reference internal" href="../api/struct_rgpot_IPIConfig.html">struct rgpot::IPIConfig</a></li>
-<li class="toctree-l4"><a class="reference internal" href="../api/struct_rgpot_IPIDriverConfig.html">struct rgpot::IPIDriverConfig</a></li>
-<li class="toctree-l4"><a class="reference internal" href="../api/struct_rgpot_KeptCounts.html">struct rgpot::KeptCounts</a></li>
-<li class="toctree-l4"><a class="reference internal" href="../api/struct_rgpot_LJClusterConfig.html">struct rgpot::LJClusterConfig</a></li>
-<li class="toctree-l4"><a class="reference internal" href="../api/struct_rgpot_LJConfig.html">struct rgpot::LJConfig</a></li>
-<li class="toctree-l4"><a class="reference internal" href="../api/struct_rgpot_Locality.html">struct rgpot::Locality</a></li>
-<li class="toctree-l4"><a class="reference internal" href="../api/struct_rgpot_MEAMConfig.html">struct rgpot::MEAMConfig</a></li>
-<li class="toctree-l4"><a class="reference internal" href="../api/struct_rgpot_MEAMElement.html">struct rgpot::MEAMElement</a></li>
-<li class="toctree-l4"><a class="reference internal" href="../api/struct_rgpot_MetatomicConfig.html">struct rgpot::MetatomicConfig</a></li>
-<li class="toctree-l4"><a class="reference internal" href="../api/struct_rgpot_ModelEvaluation.html">struct rgpot::ModelEvaluation</a></li>
-<li class="toctree-l4"><a class="reference internal" href="../api/struct_rgpot_MorseConfig.html">struct rgpot::MorseConfig</a></li>
-<li class="toctree-l4"><a class="reference internal" href="../api/struct_rgpot_MullerBrownConfig.html">struct rgpot::MullerBrownConfig</a></li>
-<li class="toctree-l4"><a class="reference internal" href="../api/struct_rgpot_NativeState.html">struct rgpot::NativeState</a></li>
-<li class="toctree-l4"><a class="reference internal" href="../api/struct_rgpot_ORCACConfig.html">struct rgpot::ORCACConfig</a></li>
-<li class="toctree-l4"><a class="reference internal" href="../api/struct_rgpot_ORCAConfig.html">struct rgpot::ORCAConfig</a></li>
-<li class="toctree-l4"><a class="reference internal" href="../api/struct_rgpot_OpenMMLangevinResult.html">struct rgpot::OpenMMLangevinResult</a></li>
-<li class="toctree-l4"><a class="reference internal" href="../api/struct_rgpot_OpenMMSessionConfig.html">struct rgpot::OpenMMSessionConfig</a></li>
-<li class="toctree-l4"><a class="reference internal" href="../api/struct_rgpot_OpenMMState.html">struct rgpot::OpenMMState</a></li>
-<li class="toctree-l4"><a class="reference internal" href="../api/struct_rgpot_PerAtomOut.html">struct rgpot::PerAtomOut</a></li>
-<li class="toctree-l4"><a class="reference internal" href="../api/struct_rgpot_PotCaps.html">struct rgpot::PotCaps</a></li>
-<li class="toctree-l4"><a class="reference internal" href="../api/struct_rgpot_QuinticSwitch.html">struct rgpot::QuinticSwitch</a></li>
-<li class="toctree-l4"><a class="reference internal" href="../api/struct_rgpot_Range.html">struct rgpot::Range</a></li>
-<li class="toctree-l4"><a class="reference internal" href="../api/struct_rgpot_SkalaConfig.html">struct rgpot::SkalaConfig</a></li>
-<li class="toctree-l4"><a class="reference internal" href="../api/struct_rgpot_StageTally.html">struct rgpot::StageTally</a></li>
-<li class="toctree-l4"><a class="reference internal" href="../api/struct_rgpot_SumComponent.html">struct rgpot::SumComponent</a></li>
-<li class="toctree-l4"><a class="reference internal" href="../api/struct_rgpot_SumTerm.html">struct rgpot::SumTerm</a></li>
-<li class="toctree-l4"><a class="reference internal" href="../api/struct_rgpot_SuttonChenConfig.html">struct rgpot::SuttonChenConfig</a></li>
-<li class="toctree-l4"><a class="reference internal" href="../api/struct_rgpot_SuttonChenScales.html">struct rgpot::SuttonChenScales</a></li>
-<li class="toctree-l4"><a class="reference internal" href="../api/struct_rgpot_TBLiteConfig.html">struct rgpot::TBLiteConfig</a></li>
-<li class="toctree-l4"><a class="reference internal" href="../api/struct_rgpot_TeamFrom.html">struct rgpot::TeamFrom</a></li>
-<li class="toctree-l4"><a class="reference internal" href="../api/struct_rgpot_UmaCheckpointProvenance.html">struct rgpot::UmaCheckpointProvenance</a></li>
-<li class="toctree-l4"><a class="reference internal" href="../api/struct_rgpot_UmaConfig.html">struct rgpot::UmaConfig</a></li>
-<li class="toctree-l4"><a class="reference internal" href="../api/struct_rgpot_WaterConfig.html">struct rgpot::WaterConfig</a></li>
-<li class="toctree-l4"><a class="reference internal" href="../api/struct_rgpot_XTBConfig.html">struct rgpot::XTBConfig</a></li>
-<li class="toctree-l4"><a class="reference internal" href="../api/struct_rgpot_XTBDlopenConfig.html">struct rgpot::XTBDlopenConfig</a></li>
-<li class="toctree-l4"><a class="reference internal" href="../api/struct_rgpot_XcFields.html">struct rgpot::XcFields</a></li>
-<li class="toctree-l4"><a class="reference internal" href="../api/struct_rgpot_XcGrid.html">struct rgpot::XcGrid</a></li>
-<li class="toctree-l4"><a class="reference internal" href="../api/struct_rgpot_XcMo.html">struct rgpot::XcMo</a></li>
-<li class="toctree-l4"><a class="reference internal" href="../api/struct_rgpot_ZBLConfig.html">struct rgpot::ZBLConfig</a></li>
-<li class="toctree-l4"><a class="reference internal" href="../api/struct_rgpot_ZblPairCoeffs.html">struct rgpot::ZblPairCoeffs</a></li>
-<li class="toctree-l4"><a class="reference internal" href="../api/struct_rgpot_ZblTables.html">struct rgpot::ZblTables</a></li>
-<li class="toctree-l4"><a class="reference internal" href="../api/class_rgpot_AnalyticModelPot.html">class rgpot::AnalyticModelPot</a></li>
-<li class="toctree-l4"><a class="reference internal" href="../api/class_rgpot_BatchEvaluator.html">class rgpot::BatchEvaluator</a></li>
-<li class="toctree-l4"><a class="reference internal" href="../api/class_rgpot_CBEPot.html">class rgpot::CBEPot</a></li>
-<li class="toctree-l4"><a class="reference internal" href="../api/class_rgpot_CP2KPot.html">class rgpot::CP2KPot</a></li>
-<li class="toctree-l4"><a class="reference internal" href="../api/class_rgpot_CP2KScfError.html">class rgpot::CP2KScfError</a></li>
-<li class="toctree-l4"><a class="reference internal" href="../api/class_rgpot_CPMDPot.html">class rgpot::CPMDPot</a></li>
-<li class="toctree-l4"><a class="reference internal" href="../api/class_rgpot_CentreDirect.html">class rgpot::CentreDirect</a></li>
-<li class="toctree-l4"><a class="reference internal" href="../api/class_rgpot_CentreLedger.html">class rgpot::CentreLedger</a></li>
-<li class="toctree-l4"><a class="reference internal" href="../api/class_rgpot_CentreTerms.html">class rgpot::CentreTerms</a></li>
-<li class="toctree-l4"><a class="reference internal" href="../api/class_rgpot_CoupledProtonWellPot.html">class rgpot::CoupledProtonWellPot</a></li>
-<li class="toctree-l4"><a class="reference internal" href="../api/class_rgpot_D2CpmdPot.html">class rgpot::D2CpmdPot</a></li>
-<li class="toctree-l4"><a class="reference internal" href="../api/class_rgpot_D2Pot.html">class rgpot::D2Pot</a></li>
-<li class="toctree-l4"><a class="reference internal" href="../api/class_rgpot_D3Pot.html">class rgpot::D3Pot</a></li>
-<li class="toctree-l4"><a class="reference internal" href="../api/class_rgpot_D4Pot.html">class rgpot::D4Pot</a></li>
-<li class="toctree-l4"><a class="reference internal" href="../api/class_rgpot_DoubleWellPot.html">class rgpot::DoubleWellPot</a></li>
-<li class="toctree-l4"><a class="reference internal" href="../api/class_rgpot_DynLib.html">class rgpot::DynLib</a></li>
-<li class="toctree-l4"><a class="reference internal" href="../api/class_rgpot_EAMPot.html">class rgpot::EAMPot</a></li>
-<li class="toctree-l4"><a class="reference internal" href="../api/class_rgpot_EAMTablePot.html">class rgpot::EAMTablePot</a></li>
-<li class="toctree-l4"><a class="reference internal" href="../api/class_rgpot_EMTPot.html">class rgpot::EMTPot</a></li>
-<li class="toctree-l4"><a class="reference internal" href="../api/class_rgpot_EckartPot.html">class rgpot::EckartPot</a></li>
-<li class="toctree-l4"><a class="reference internal" href="../api/class_rgpot_EnginePot.html">class rgpot::EnginePot</a></li>
-<li class="toctree-l4"><a class="reference internal" href="../api/class_rgpot_ExprPot.html">class rgpot::ExprPot</a></li>
-<li class="toctree-l4"><a class="reference internal" href="../api/class_rgpot_FusedCache.html">template class rgpot::FusedCache</a></li>
-<li class="toctree-l4"><a class="reference internal" href="../api/class_rgpot_GradientJet.html">class rgpot::GradientJet</a></li>
-<li class="toctree-l4"><a class="reference internal" href="../api/class_rgpot_GromacsPot.html">class rgpot::GromacsPot</a></li>
-<li class="toctree-l4"><a class="reference internal" href="../api/class_rgpot_HessianVectorCache.html">class rgpot::HessianVectorCache</a></li>
-<li class="toctree-l4"><a class="reference internal" href="../api/class_rgpot_IPIDriver.html">class rgpot::IPIDriver</a></li>
-<li class="toctree-l4"><a class="reference internal" href="../api/class_rgpot_IPIPot.html">class rgpot::IPIPot</a></li>
-<li class="toctree-l4"><a class="reference internal" href="../api/class_rgpot_Kept.html">template class rgpot::Kept</a></li>
-<li class="toctree-l4"><a class="reference internal" href="../api/class_rgpot_KeptKey.html">class rgpot::KeptKey</a></li>
-<li class="toctree-l4"><a class="reference internal" href="../api/class_rgpot_LJClusterPot.html">class rgpot::LJClusterPot</a></li>
-<li class="toctree-l4"><a class="reference internal" href="../api/class_rgpot_LJPot.html">class rgpot::LJPot</a></li>
-<li class="toctree-l4"><a class="reference internal" href="../api/class_rgpot_LammpsPot.html">class rgpot::LammpsPot</a></li>
-<li class="toctree-l4"><a class="reference internal" href="../api/class_rgpot_LepsPot.html">class rgpot::LepsPot</a></li>
-<li class="toctree-l4"><a class="reference internal" href="../api/class_rgpot_MEAMModel.html">class rgpot::MEAMModel</a></li>
-<li class="toctree-l4"><a class="reference internal" href="../api/class_rgpot_MEAMParameters.html">class rgpot::MEAMParameters</a></li>
-<li class="toctree-l4"><a class="reference internal" href="../api/class_rgpot_MEAMPot.html">class rgpot::MEAMPot</a></li>
-<li class="toctree-l4"><a class="reference internal" href="../api/class_rgpot_MOPACPot.html">class rgpot::MOPACPot</a></li>
-<li class="toctree-l4"><a class="reference internal" href="../api/class_rgpot_MetatomicDlopen.html">class rgpot::MetatomicDlopen</a></li>
-<li class="toctree-l4"><a class="reference internal" href="../api/class_rgpot_MetatomicPot.html">class rgpot::MetatomicPot</a></li>
-<li class="toctree-l4"><a class="reference internal" href="../api/class_rgpot_ModifiedMullerBrownPot.html">class rgpot::ModifiedMullerBrownPot</a></li>
-<li class="toctree-l4"><a class="reference internal" href="../api/class_rgpot_MorsePot.html">class rgpot::MorsePot</a></li>
-<li class="toctree-l4"><a class="reference internal" href="../api/class_rgpot_MullerBrownPot.html">class rgpot::MullerBrownPot</a></li>
-<li class="toctree-l4"><a class="reference internal" href="../api/class_rgpot_NWChemPot.html">class rgpot::NWChemPot</a></li>
-<li class="toctree-l4"><a class="reference internal" href="../api/class_rgpot_ORCACPot.html">class rgpot::ORCACPot</a></li>
-<li class="toctree-l4"><a class="reference internal" href="../api/class_rgpot_ORCAError.html">class rgpot::ORCAError</a></li>
-<li class="toctree-l4"><a class="reference internal" href="../api/class_rgpot_ORCAPot.html">class rgpot::ORCAPot</a></li>
-<li class="toctree-l4"><a class="reference internal" href="../api/class_rgpot_OpenMMPot.html">class rgpot::OpenMMPot</a></li>
-<li class="toctree-l4"><a class="reference internal" href="../api/class_rgpot_OpenMMSession.html">class rgpot::OpenMMSession</a></li>
-<li class="toctree-l4"><a class="reference internal" href="../api/class_rgpot_PairTerms.html">template class rgpot::PairTerms</a></li>
-<li class="toctree-l4"><a class="reference internal" href="../api/class_rgpot_PotentialBase.html">class rgpot::PotentialBase</a></li>
-<li class="toctree-l4"><a class="reference internal" href="../api/class_rgpot_SPCEPot.html">class rgpot::SPCEPot</a></li>
-<li class="toctree-l4"><a class="reference internal" href="../api/class_rgpot_SccNotConverged.html">class rgpot::SccNotConverged</a></li>
-<li class="toctree-l4"><a class="reference internal" href="../api/class_rgpot_SkalaPot.html">class rgpot::SkalaPot</a></li>
-<li class="toctree-l4"><a class="reference internal" href="../api/class_rgpot_StillingerWeberSi.html">class rgpot::StillingerWeberSi</a></li>
-<li class="toctree-l4"><a class="reference internal" href="../api/class_rgpot_SumPot.html">class rgpot::SumPot</a></li>
-<li class="toctree-l4"><a class="reference internal" href="../api/class_rgpot_SuttonChenPot.html">class rgpot::SuttonChenPot</a></li>
-<li class="toctree-l4"><a class="reference internal" href="../api/class_rgpot_TBLitePot.html">class rgpot::TBLitePot</a></li>
-<li class="toctree-l4"><a class="reference internal" href="../api/class_rgpot_TIP4PPot.html">class rgpot::TIP4PPot</a></li>
-<li class="toctree-l4"><a class="reference internal" href="../api/class_rgpot_TIP4PPtPot.html">class rgpot::TIP4PPtPot</a></li>
-<li class="toctree-l4"><a class="reference internal" href="../api/class_rgpot_TeamCap.html">class rgpot::TeamCap</a></li>
-<li class="toctree-l4"><a class="reference internal" href="../api/class_rgpot_TeamThreshold.html">class rgpot::TeamThreshold</a></li>
-<li class="toctree-l4"><a class="reference internal" href="../api/class_rgpot_TersoffSiC.html">class rgpot::TersoffSiC</a></li>
-<li class="toctree-l4"><a class="reference internal" href="../api/class_rgpot_UmaPot.html">class rgpot::UmaPot</a></li>
-<li class="toctree-l4"><a class="reference internal" href="../api/class_rgpot_XTBDlopen.html">class rgpot::XTBDlopen</a></li>
-<li class="toctree-l4"><a class="reference internal" href="../api/class_rgpot_XTBPot.html">class rgpot::XTBPot</a></li>
-<li class="toctree-l4"><a class="reference internal" href="../api/class_rgpot_XcKernel.html">class rgpot::XcKernel</a></li>
-<li class="toctree-l4"><a class="reference internal" href="../api/class_rgpot_ZBLPot.html">class rgpot::ZBLPot</a></li>
-<li class="toctree-l4"><a class="reference internal" href="../api/class_rgpot_registry.html">template class rgpot::registry</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../api/namespace_rgpot-23.html">namespace rgpot</a><ul class="simple">
 </ul>
 </li>
 <li class="toctree-l3"><a class="reference internal" href="../api/namespace_rgpot-24.html">namespace rgpot</a><ul class="simple">
@@ -584,58 +490,6 @@ data-aria-dark="Switch to auto color mode">
 </ul>
 </li>
 <li class="toctree-l3"><a class="reference internal" href="../api/namespace_rgpot-26.html">namespace rgpot</a><ul class="simple">
-</ul>
-</li>
-<li class="toctree-l3"><a class="reference internal" href="../api/namespace_rgpot-27.html">namespace rgpot</a><ul class="simple">
-</ul>
-</li>
-<li class="toctree-l3"><a class="reference internal" href="../api/namespace_rgpot-28.html">namespace rgpot</a><ul class="simple">
-</ul>
-</li>
-<li class="toctree-l3"><a class="reference internal" href="../api/namespace_rgpot-29.html">namespace rgpot</a><ul class="simple">
-</ul>
-</li>
-<li class="toctree-l3"><a class="reference internal" href="../api/namespace_rgpot-30.html">namespace rgpot</a><ul class="simple">
-</ul>
-</li>
-<li class="toctree-l3"><a class="reference internal" href="../api/namespace_rgpot-31.html">namespace rgpot</a><ul class="simple">
-</ul>
-</li>
-<li class="toctree-l3"><a class="reference internal" href="../api/namespace_rgpot-32.html">namespace rgpot</a><ul class="simple">
-</ul>
-</li>
-<li class="toctree-l3"><a class="reference internal" href="../api/namespace_rgpot-33.html">namespace rgpot</a><ul class="simple">
-</ul>
-</li>
-<li class="toctree-l3"><a class="reference internal" href="../api/namespace_rgpot-34.html">namespace rgpot</a><ul class="simple">
-</ul>
-</li>
-<li class="toctree-l3"><a class="reference internal" href="../api/namespace_rgpot-35.html">namespace rgpot</a><ul class="simple">
-</ul>
-</li>
-<li class="toctree-l3"><a class="reference internal" href="../api/namespace_rgpot-36.html">namespace rgpot</a><ul class="simple">
-</ul>
-</li>
-<li class="toctree-l3"><a class="reference internal" href="../api/namespace_rgpot-37.html">namespace rgpot</a><ul class="simple">
-</ul>
-</li>
-<li class="toctree-l3"><a class="reference internal" href="../api/namespace_rgpot-38.html">namespace rgpot</a><ul class="simple">
-</ul>
-</li>
-<li class="toctree-l3"><a class="reference internal" href="../api/namespace_rgpot-39.html">namespace rgpot</a><ul>
-<li class="toctree-l4"><a class="reference internal" href="../api/enum_rgpot_FoldKind.html">enum rgpot::FoldKind</a></li>
-</ul>
-</li>
-<li class="toctree-l3"><a class="reference internal" href="../api/namespace_rgpot-40.html">namespace rgpot</a><ul class="simple">
-</ul>
-</li>
-<li class="toctree-l3"><a class="reference internal" href="../api/namespace_rgpot-41.html">namespace rgpot</a><ul class="simple">
-</ul>
-</li>
-<li class="toctree-l3"><a class="reference internal" href="../api/namespace_rgpot-42.html">namespace rgpot</a><ul class="simple">
-</ul>
-</li>
-<li class="toctree-l3"><a class="reference internal" href="../api/namespace_rgpot-43.html">namespace rgpot</a><ul class="simple">
 </ul>
 </li>
 <li class="toctree-l3"><a class="reference internal" href="../api/namespace_rgpot_cuh2.html">namespace rgpot_cuh2</a><ul class="simple">
@@ -654,9 +508,6 @@ data-aria-dark="Switch to auto color mode">
 </ul>
 </li>
 <li class="toctree-l3"><a class="reference internal" href="../api/namespace_rgpot_edip_capi.html">namespace rgpot_edip_capi</a><ul class="simple">
-</ul>
-</li>
-<li class="toctree-l3"><a class="reference internal" href="../api/namespace_rgpot_error_text.html">namespace rgpot_error_text</a><ul class="simple">
 </ul>
 </li>
 <li class="toctree-l3"><a class="reference internal" href="../api/namespace_rgpot_fehe.html">namespace rgpot_fehe</a><ul class="simple">
@@ -697,7 +548,7 @@ data-aria-dark="Switch to auto color mode">
 </ul>
 </li>
 <li class="toctree-l3"><a class="reference internal" href="../api/namespace_rgpot_water_h.html">namespace rgpot_water_h</a><ul>
-<li class="toctree-l4"><a class="reference internal" href="../api/interface_rgpot_water_h_rgpot_minimage_wrap.html">interface rgpot_water_h::rgpot_minimage_wrap</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../api/interface_rgpot_water_h_rgpot_fast_wrap.html">interface rgpot_water_h::rgpot_fast_wrap</a></li>
 </ul>
 </li>
 <li class="toctree-l3"><a class="reference internal" href="../api/namespace_rgpot_water_h_capi.html">namespace rgpot_water_h_capi</a><ul class="simple">
@@ -727,8 +578,6 @@ data-aria-dark="Switch to auto color mode">
 </ul>
 </li>
 <li class="toctree-l3"><a class="reference internal" href="../api/enum_CPMDCFeatureKind.html">enum CPMDCFeatureKind</a></li>
-<li class="toctree-l3"><a class="reference internal" href="../api/enum_OrcaCStatus.html">enum OrcaCStatus</a></li>
-<li class="toctree-l3"><a class="reference internal" href="../api/enum_rgpot_builtin_kind.html">enum rgpot_builtin_kind</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../api/enum_rgpot_engine_acquire_reason.html">enum rgpot_engine_acquire_reason</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../api/enum_rgpot_plugin_caps_t.html">enum rgpot_plugin_caps_t</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../api/enum_rgpot_plugin_status_t.html">enum rgpot_plugin_status_t</a></li>
@@ -756,18 +605,6 @@ data-aria-dark="Switch to auto color mode">
 <li class="toctree-l3"><a class="reference internal" href="../api/struct_NWChemCResult.html">struct NWChemCResult</a><ul class="simple">
 </ul>
 </li>
-<li class="toctree-l3"><a class="reference internal" href="../api/struct_OrcaCConfig.html">struct OrcaCConfig</a><ul class="simple">
-</ul>
-</li>
-<li class="toctree-l3"><a class="reference internal" href="../api/struct_OrcaCResult.html">struct OrcaCResult</a><ul class="simple">
-</ul>
-</li>
-<li class="toctree-l3"><a class="reference internal" href="../api/struct_RgpotCoupledWellConfigV1.html">struct RgpotCoupledWellConfigV1</a><ul class="simple">
-</ul>
-</li>
-<li class="toctree-l3"><a class="reference internal" href="../api/struct_RgpotCoupledWellConfigV2.html">struct RgpotCoupledWellConfigV2</a><ul class="simple">
-</ul>
-</li>
 <li class="toctree-l3"><a class="reference internal" href="../api/struct_RgpotEngineAbiStamp.html">struct RgpotEngineAbiStamp</a><ul class="simple">
 </ul>
 </li>
@@ -775,12 +612,6 @@ data-aria-dark="Switch to auto color mode">
 </ul>
 </li>
 <li class="toctree-l3"><a class="reference internal" href="../api/struct_RgpotEngineCaps.html">struct RgpotEngineCaps</a><ul class="simple">
-</ul>
-</li>
-<li class="toctree-l3"><a class="reference internal" href="../api/struct_RgpotEngineComponent.html">struct RgpotEngineComponent</a><ul class="simple">
-</ul>
-</li>
-<li class="toctree-l3"><a class="reference internal" href="../api/struct_RgpotEngineDerivativeReport.html">struct RgpotEngineDerivativeReport</a><ul class="simple">
 </ul>
 </li>
 <li class="toctree-l3"><a class="reference internal" href="../api/struct_RgpotEngineGprGate.html">struct RgpotEngineGprGate</a><ul class="simple">
@@ -799,12 +630,6 @@ data-aria-dark="Switch to auto color mode">
 <li class="toctree-l3"><a class="reference internal" href="../api/struct_RgpotMtaPot.html">struct RgpotMtaPot</a><ul class="simple">
 </ul>
 </li>
-<li class="toctree-l3"><a class="reference internal" href="../api/struct_RgpotPotlibcConfigV1.html">struct RgpotPotlibcConfigV1</a><ul class="simple">
-</ul>
-</li>
-<li class="toctree-l3"><a class="reference internal" href="../api/struct_RgpotPotlibcConfigV2.html">struct RgpotPotlibcConfigV2</a><ul class="simple">
-</ul>
-</li>
 <li class="toctree-l3"><a class="reference internal" href="../api/struct_RgpotXtbConfig.html">struct RgpotXtbConfig</a><ul class="simple">
 </ul>
 </li>
@@ -820,34 +645,16 @@ data-aria-dark="Switch to auto color mode">
 <li class="toctree-l3"><a class="reference internal" href="../api/struct_emt_parameters.html">struct emt_parameters</a><ul class="simple">
 </ul>
 </li>
-<li class="toctree-l3"><a class="reference internal" href="../api/struct_rgpot_builtin_model.html">struct rgpot_builtin_model</a><ul class="simple">
-</ul>
-</li>
 <li class="toctree-l3"><a class="reference internal" href="../api/struct_rgpot_cxx_layout_stamp_t.html">struct rgpot_cxx_layout_stamp_t</a><ul class="simple">
 </ul>
 </li>
 <li class="toctree-l3"><a class="reference internal" href="../api/struct_rgpot_external_potential.html">struct rgpot_external_potential</a><ul class="simple">
 </ul>
 </li>
-<li class="toctree-l3"><a class="reference internal" href="../api/struct_rgpot_md_langevin_request.html">struct rgpot_md_langevin_request</a><ul class="simple">
-</ul>
-</li>
-<li class="toctree-l3"><a class="reference internal" href="../api/struct_rgpot_md_langevin_result.html">struct rgpot_md_langevin_result</a><ul class="simple">
-</ul>
-</li>
-<li class="toctree-l3"><a class="reference internal" href="../api/struct_rgpot_md_session.html">struct rgpot_md_session</a><ul class="simple">
-</ul>
-</li>
-<li class="toctree-l3"><a class="reference internal" href="../api/struct_rgpot_md_session_ops.html">struct rgpot_md_session_ops</a><ul class="simple">
-</ul>
-</li>
 <li class="toctree-l3"><a class="reference internal" href="../api/struct_rgpot_mpi_api_t.html">struct rgpot_mpi_api_t</a><ul class="simple">
 </ul>
 </li>
 <li class="toctree-l3"><a class="reference internal" href="../api/struct_rgpot_mpi_group_t.html">struct rgpot_mpi_group_t</a><ul class="simple">
-</ul>
-</li>
-<li class="toctree-l3"><a class="reference internal" href="../api/struct_rgpot_muller_brown_config.html">struct rgpot_muller_brown_config</a><ul class="simple">
 </ul>
 </li>
 <li class="toctree-l3"><a class="reference internal" href="../api/struct_rgpot_nlist_builder.html">struct rgpot_nlist_builder</a><ul class="simple">
@@ -942,46 +749,30 @@ data-aria-dark="Switch to auto color mode">
 </ul>
 </li>
 <li class="toctree-l2"><a class="reference internal" href="../crates/rgpot_core/lib.html">Crate <code class="docutils literal notranslate"><span class="pre">rgpot_core</span></code></a><ul>
+<li class="toctree-l3"><a class="reference internal" href="../crates/rgpot_core/types.html"><code class="docutils literal notranslate"><span class="pre">mod</span> <span class="pre">types</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="../crates/rgpot_core/tensor.html"><code class="docutils literal notranslate"><span class="pre">mod</span> <span class="pre">tensor</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="../crates/rgpot_core/status.html"><code class="docutils literal notranslate"><span class="pre">mod</span> <span class="pre">status</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="../crates/rgpot_core/potential.html"><code class="docutils literal notranslate"><span class="pre">mod</span> <span class="pre">potential</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="../crates/rgpot_core/hvp.html"><code class="docutils literal notranslate"><span class="pre">mod</span> <span class="pre">hvp</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="../crates/rgpot_core/eindir.html"><code class="docutils literal notranslate"><span class="pre">mod</span> <span class="pre">eindir</span></code></a></li>
 <li class="toctree-l3"><a class="reference internal" href="../crates/rgpot_core/c_api.html"><code class="docutils literal notranslate"><span class="pre">mod</span> <span class="pre">c_api</span></code></a><ul>
-<li class="toctree-l4"><a class="reference internal" href="../crates/rgpot_core/c_api/eam_table.html"><code class="docutils literal notranslate"><span class="pre">mod</span> <span class="pre">eam_table</span></code></a></li>
-<li class="toctree-l4"><a class="reference internal" href="../crates/rgpot_core/c_api/hessian.html"><code class="docutils literal notranslate"><span class="pre">mod</span> <span class="pre">hessian</span></code></a></li>
-<li class="toctree-l4"><a class="reference internal" href="../crates/rgpot_core/c_api/hvp.html"><code class="docutils literal notranslate"><span class="pre">mod</span> <span class="pre">hvp</span></code></a></li>
-<li class="toctree-l4"><a class="reference internal" href="../crates/rgpot_core/c_api/jet.html"><code class="docutils literal notranslate"><span class="pre">mod</span> <span class="pre">jet</span></code></a></li>
-<li class="toctree-l4"><a class="reference internal" href="../crates/rgpot_core/c_api/potential.html"><code class="docutils literal notranslate"><span class="pre">mod</span> <span class="pre">potential</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../crates/rgpot_core/c_api/types.html"><code class="docutils literal notranslate"><span class="pre">mod</span> <span class="pre">types</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../crates/rgpot_core/c_api/potential.html"><code class="docutils literal notranslate"><span class="pre">mod</span> <span class="pre">potential</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../crates/rgpot_core/c_api/hvp.html"><code class="docutils literal notranslate"><span class="pre">mod</span> <span class="pre">hvp</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../crates/rgpot_core/c_api/rpc.html"><code class="docutils literal notranslate"><span class="pre">mod</span> <span class="pre">rpc</span></code></a></li>
-<li class="toctree-l4"><a class="reference internal" href="../crates/rgpot_core/c_api/mdi.html"><code class="docutils literal notranslate"><span class="pre">mod</span> <span class="pre">mdi</span></code></a></li>
 </ul>
 </li>
-<li class="toctree-l3"><a class="reference internal" href="../crates/rgpot_core/ch5_2008.html"><code class="docutils literal notranslate"><span class="pre">mod</span> <span class="pre">ch5_2008</span></code></a></li>
-<li class="toctree-l3"><a class="reference internal" href="../crates/rgpot_core/eam_table.html"><code class="docutils literal notranslate"><span class="pre">mod</span> <span class="pre">eam_table</span></code></a></li>
-<li class="toctree-l3"><a class="reference internal" href="../crates/rgpot_core/eindir.html"><code class="docutils literal notranslate"><span class="pre">mod</span> <span class="pre">eindir</span></code></a></li>
-<li class="toctree-l3"><a class="reference internal" href="../crates/rgpot_core/fused.html"><code class="docutils literal notranslate"><span class="pre">mod</span> <span class="pre">fused</span></code></a></li>
-<li class="toctree-l3"><a class="reference internal" href="../crates/rgpot_core/hessian.html"><code class="docutils literal notranslate"><span class="pre">mod</span> <span class="pre">hessian</span></code></a></li>
-<li class="toctree-l3"><a class="reference internal" href="../crates/rgpot_core/hvp.html"><code class="docutils literal notranslate"><span class="pre">mod</span> <span class="pre">hvp</span></code></a></li>
-<li class="toctree-l3"><a class="reference internal" href="../crates/rgpot_core/jet.html"><code class="docutils literal notranslate"><span class="pre">mod</span> <span class="pre">jet</span></code></a></li>
-<li class="toctree-l3"><a class="reference internal" href="../crates/rgpot_core/md_session.html"><code class="docutils literal notranslate"><span class="pre">mod</span> <span class="pre">md_session</span></code></a></li>
-<li class="toctree-l3"><a class="reference internal" href="../crates/rgpot_core/potential.html"><code class="docutils literal notranslate"><span class="pre">mod</span> <span class="pre">potential</span></code></a></li>
-<li class="toctree-l3"><a class="reference internal" href="../crates/rgpot_core/status.html"><code class="docutils literal notranslate"><span class="pre">mod</span> <span class="pre">status</span></code></a></li>
-<li class="toctree-l3"><a class="reference internal" href="../crates/rgpot_core/taylor.html"><code class="docutils literal notranslate"><span class="pre">mod</span> <span class="pre">taylor</span></code></a></li>
-<li class="toctree-l3"><a class="reference internal" href="../crates/rgpot_core/tensor.html"><code class="docutils literal notranslate"><span class="pre">mod</span> <span class="pre">tensor</span></code></a></li>
-<li class="toctree-l3"><a class="reference internal" href="../crates/rgpot_core/types.html"><code class="docutils literal notranslate"><span class="pre">mod</span> <span class="pre">types</span></code></a></li>
-<li class="toctree-l3"><a class="reference internal" href="../crates/rgpot_core/units.html"><code class="docutils literal notranslate"><span class="pre">mod</span> <span class="pre">units</span></code></a></li>
 <li class="toctree-l3"><a class="reference internal" href="../crates/rgpot_core/version.html"><code class="docutils literal notranslate"><span class="pre">mod</span> <span class="pre">version</span></code></a></li>
 <li class="toctree-l3"><a class="reference internal" href="../crates/rgpot_core/Potentials_capnp.html"><code class="docutils literal notranslate"><span class="pre">mod</span> <span class="pre">Potentials_capnp</span></code></a></li>
-<li class="toctree-l3"><a class="reference internal" href="../crates/rgpot_core/common_capnp.html"><code class="docutils literal notranslate"><span class="pre">mod</span> <span class="pre">common_capnp</span></code></a></li>
 <li class="toctree-l3"><a class="reference internal" href="../crates/rgpot_core/compat.html"><code class="docutils literal notranslate"><span class="pre">mod</span> <span class="pre">compat</span></code></a></li>
-<li class="toctree-l3"><a class="reference internal" href="../crates/rgpot_core/engine.html"><code class="docutils literal notranslate"><span class="pre">mod</span> <span class="pre">engine</span></code></a></li>
 <li class="toctree-l3"><a class="reference internal" href="../crates/rgpot_core/profile.html"><code class="docutils literal notranslate"><span class="pre">mod</span> <span class="pre">profile</span></code></a></li>
 <li class="toctree-l3"><a class="reference internal" href="../crates/rgpot_core/rpc.html"><code class="docutils literal notranslate"><span class="pre">mod</span> <span class="pre">rpc</span></code></a><ul>
 <li class="toctree-l4"><a class="reference internal" href="../crates/rgpot_core/rpc/client.html"><code class="docutils literal notranslate"><span class="pre">mod</span> <span class="pre">client</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../crates/rgpot_core/rpc/server.html"><code class="docutils literal notranslate"><span class="pre">mod</span> <span class="pre">server</span></code></a></li>
 </ul>
 </li>
-<li class="toctree-l3"><a class="reference internal" href="../crates/rgpot_core/mdi.html"><code class="docutils literal notranslate"><span class="pre">mod</span> <span class="pre">mdi</span></code></a></li>
 </ul>
 </li>
-<li class="toctree-l2"><a class="reference internal" href="../crates/rgpot_pair/lib.html">Crate <code class="docutils literal notranslate"><span class="pre">rgpot_pair</span></code></a></li>
 </ul>
 </li>
 <li class="toctree-l1 _expand"><a class="reference internal" href="../changelog.html">Changelog</a></li>
@@ -994,23 +785,12 @@ data-aria-dark="Switch to auto color mode">
 <li class="toctree-l3"><a class="reference internal" href="../contributing/developer/release.html">Release Process</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../contributing/developer/abi-bump.html">Bump the ABI numbers</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../contributing/developer/faq.html">Developer FAQ</a></li>
-<li class="toctree-l3"><a class="reference internal" href="../contributing/developer/style_guide.html">Documentation style guide</a></li>
 </ul>
 </li>
 <li class="toctree-l2"><a class="reference internal" href="../code_of_conduct.html">Code of Conduct</a></li>
 </ul>
 </li>
 <li class="toctree-l1 _expand"><a class="reference internal" href="../code_of_conduct.html">Code of Conduct</a></li>
-</ul>
-<p class="caption" role="heading" aria-level="3"><span class="caption-text">Notes</span></p>
-<ul>
-<li class="toctree-l1 _expand"><a class="reference internal" href="../notes/xckernel.html">XcKernel: in-process libxckernel contractions</a></li>
-<li class="toctree-l1 _expand"><a class="reference internal" href="../notes/xtb_backends.html">xTB backends: linked vs dlopen</a></li>
-<li class="toctree-l1 _expand"><a class="reference internal" href="../notes/neighbour_layer.html">Shared neighbour layer</a></li>
-<li class="toctree-l1 _expand"><a class="reference internal" href="../notes/eam_cell.html">Cell-list EAM</a></li>
-<li class="toctree-l1 _expand"><a class="reference internal" href="../notes/eon_nlist.html">Calling the neighbour list from eOn</a></li>
-<li class="toctree-l1 _expand"><a class="reference internal" href="../notes/eon_pkgconfig.html">eOn packaging: pkg-config install of rgpot</a></li>
-<li class="toctree-l1 _expand"><a class="reference internal" href="../notes/neighbour_api_design.html">Neighbour query, four passes</a></li>
 </ul>
         </div>
       </div>
@@ -1031,7 +811,6 @@ data-aria-dark="Switch to auto color mode">
 <li><a class="reference internal" href="#copies-pickling-and-parameters">Copies, pickling and parameters</a></li>
 <li><a class="reference internal" href="#timings">Timings</a></li>
 <li><a class="reference internal" href="#batches">Batches</a></li>
-<li><a class="reference internal" href="#conformance-checks">Conformance checks</a></li>
 <li><a class="reference internal" href="#rpc-calculator">RPC calculator</a></li>
 <li><a class="reference internal" href="#annealing-helper">Annealing helper</a></li>
 </ul>
@@ -1156,24 +935,13 @@ molecular dynamics, <code class="docutils literal notranslate"><span class="pre"
 A kind string names any potential class of the build: the class name in any
 case, with or without the <code class="docutils literal notranslate"><span class="pre">Pot</span></code> suffix, with <code class="docutils literal notranslate"><span class="pre">_</span></code>, <code class="docutils literal notranslate"><span class="pre">-</span></code>, <code class="docutils literal notranslate"><span class="pre">.</span></code> and spaces ignored.
 <code class="docutils literal notranslate"><span class="pre">lj</span></code>, <code class="docutils literal notranslate"><span class="pre">LJPot</span></code>, <code class="docutils literal notranslate"><span class="pre">morse</span></code>, <code class="docutils literal notranslate"><span class="pre">ljcluster</span></code>, <code class="docutils literal notranslate"><span class="pre">eam_al</span></code>, <code class="docutils literal notranslate"><span class="pre">sw</span></code>, <code class="docutils literal notranslate"><span class="pre">stillingerwebersi</span></code>,
-<code class="docutils literal notranslate"><span class="pre">tersoffsic</span></code>, <code class="docutils literal notranslate"><span class="pre">gromacs</span></code>, <code class="docutils literal notranslate"><span class="pre">openmm</span></code>, <code class="docutils literal notranslate"><span class="pre">ipi</span></code>, <code class="docutils literal notranslate"><span class="pre">expr</span></code> and <code class="docutils literal notranslate"><span class="pre">lennard-jones</span></code> all resolve
-when their build features are present.
-<code class="docutils literal notranslate"><span class="pre">rgpot.ase.available_kinds()</span></code> lists the strings this build accepts.
-It does not list the unconstructible <code class="docutils literal notranslate"><span class="pre">LammpsPot</span></code>, <code class="docutils literal notranslate"><span class="pre">GromacsPot</span></code> and <code class="docutils literal notranslate"><span class="pre">OpenMMPot</span></code>
-result classes.
-The in-process <code class="docutils literal notranslate"><span class="pre">gromacs</span></code> and <code class="docutils literal notranslate"><span class="pre">openmm</span></code> factories are listed; LAMMPS needs its
-engine plugin and remains available by passing the object returned by
-<code class="docutils literal notranslate"><span class="pre">rgpot_lammps_potential</span></code>.</p>
+<code class="docutils literal notranslate"><span class="pre">tersoffsic</span></code> and <code class="docutils literal notranslate"><span class="pre">lennard-jones</span></code> all resolve.
+<code class="docutils literal notranslate"><span class="pre">rgpot.ase.available_kinds()</span></code> lists the strings this build accepts.</p>
 <p>The other keyword arguments go to that class’s constructor, apart from the
 calculator’s own <code class="docutils literal notranslate"><span class="pre">numerical_stress</span></code> and <code class="docutils literal notranslate"><span class="pre">stress_step</span></code> and ASE’s <code class="docutils literal notranslate"><span class="pre">label</span></code>,
 <code class="docutils literal notranslate"><span class="pre">directory</span></code>, <code class="docutils literal notranslate"><span class="pre">restart</span></code>, <code class="docutils literal notranslate"><span class="pre">ignore_bad_restart_file</span></code> and <code class="docutils literal notranslate"><span class="pre">atoms</span></code>.
 A name the constructor does not take raises <code class="docutils literal notranslate"><span class="pre">ValueError</span></code> and lists the names it
-does take.
-<code class="docutils literal notranslate"><span class="pre">numerical_stress</span></code> and <code class="docutils literal notranslate"><span class="pre">stress_step</span></code> are calculator parameters, defaulting to
-off and <code class="docutils literal notranslate"><span class="pre">1e-6</span></code>.
-<code class="docutils literal notranslate"><span class="pre">set</span></code> changes them and does not pass them to the potential.
-<code class="docutils literal notranslate"><span class="pre">todict</span></code> keeps a value that differs from the default, so a rebuilt calculator
-uses the same stress method.</p>
+does take.</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="n">RgpotCalculator</span><span class="p">(</span><span class="s2">&quot;morse&quot;</span><span class="p">,</span> <span class="n">De</span><span class="o">=</span><span class="mf">0.3429</span><span class="p">,</span> <span class="n">a</span><span class="o">=</span><span class="mf">1.3588</span><span class="p">,</span> <span class="n">re</span><span class="o">=</span><span class="mf">2.866</span><span class="p">,</span> <span class="n">cutoff</span><span class="o">=</span><span class="mf">7.7</span><span class="p">)</span>
 </span><span data-line="2"><span class="n">RgpotCalculator</span><span class="p">(</span><span class="n">rgpot</span><span class="o">.</span><span class="n">MorsePot</span><span class="p">(</span><span class="n">De</span><span class="o">=</span><span class="mf">0.3429</span><span class="p">,</span> <span class="n">a</span><span class="o">=</span><span class="mf">1.3588</span><span class="p">,</span> <span class="n">re</span><span class="o">=</span><span class="mf">2.866</span><span class="p">,</span> <span class="n">cutoff</span><span class="o">=</span><span class="mf">7.7</span><span class="p">))</span>
 </span></pre></div>
@@ -1245,7 +1013,7 @@ Voigt order (xx, yy, zz, yz, xz, xy) with the ASE sign, <span class="math notran
 <td><p>every kernel</p></td>
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">stress</span></code></p></td>
-<td><p>kernels whose <code class="docutils literal notranslate"><span class="pre">caps()</span></code> report it: LJ, Morse, both Stillinger-Weber classes, TersoffSiC; IPIPot when its driver sends a virial</p></td>
+<td><p>kernels whose <code class="docutils literal notranslate"><span class="pre">caps()</span></code> report it: LJ, Morse, both Stillinger-Weber classes</p></td>
 </tr>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">energies</span></code></p></td>
 <td><p>kernels with <code class="docutils literal notranslate"><span class="pre">evaluate_per_atom</span></code>: LJ, LJ cluster, Morse</p></td>
@@ -1260,12 +1028,10 @@ Voigt order (xx, yy, zz, yz, xz, xy) with the ASE sign, <span class="math notran
 A pair term goes half to each atom in <code class="docutils literal notranslate"><span class="pre">energies</span></code>.
 <code class="docutils literal notranslate"><span class="pre">stresses</span></code> is the per-atom virial over the cell volume, the convention of ASE’s
 <code class="docutils literal notranslate"><span class="pre">LennardJones</span></code>; it sums to <code class="docutils literal notranslate"><span class="pre">stress</span></code>.
-Both exist only when the cell has three nonzero lattice vectors.
-A shorter cell raises <code class="docutils literal notranslate"><span class="pre">PropertyNotImplementedError</span></code> and keeps the energy.
 Per-atom values are computed only when asked for, so the first
 <code class="docutils literal notranslate"><span class="pre">get_potential_energies()</span></code> after <code class="docutils literal notranslate"><span class="pre">get_potential_energy()</span></code> costs one more kernel
 call.</p>
-<p><code class="docutils literal notranslate"><span class="pre">numerical_stress=True</span></code> adds <code class="docutils literal notranslate"><span class="pre">stress</span></code> for any kernel that writes none, including EAM-Al, EDIP, Lenosky, FeHe, CuH2, WaterH, D3, D4, Expr and the engine factories, from a central difference over six cell strains of <code class="docutils literal notranslate"><span class="pre">stress_step</span></code>
+<p><code class="docutils literal notranslate"><span class="pre">numerical_stress=True</span></code> adds <code class="docutils literal notranslate"><span class="pre">stress</span></code> for a kernel that writes none (EAM-Al, EDIP, Lenosky, Tersoff, FeHe, CuH2, WaterH) from a central difference over six cell strains of <code class="docutils literal notranslate"><span class="pre">stress_step</span></code>
 (default 1e-6).
 That is twelve energy calls a stress.
 <code class="docutils literal notranslate"><span class="pre">get_hessian</span></code> raises <code class="docutils literal notranslate"><span class="pre">NotImplementedError</span></code>: no bound potential has an analytic
@@ -1274,9 +1040,9 @@ Hessian.
 </section>
 <section id="periodic-boundaries">
 <h2>Periodic boundaries<a class="headerlink" href="#periodic-boundaries" title="Link to this heading">¶</a></h2>
-<p>Kernels that report periodic support take the minimum image of each pair.
-For those kernels the calculator turns every ASE geometry into a kernel call
-with the same energy as the infinite system:</p>
+<p>The kernels are fully periodic and take the minimum image of each pair.
+The calculator turns every ASE geometry into a kernel call with the same energy
+as the infinite system:</p>
 <ul class="simple">
 <li><p>A periodic cell whose perpendicular width along a periodic axis is at most
 twice the kernel cutoff is tiled into a supercell that is wider.
@@ -1296,31 +1062,14 @@ each non-periodic one with a padded vector orthogonal to them.</p></li>
 </ul>
 <p>Stress is the virial over the caller’s cell volume, which is the cell
 <code class="docutils literal notranslate"><span class="pre">calculate_numerical_stress</span></code> strains.
-That stress is defined when the cell has three nonzero lattice vectors, periodic
-or not.
-A cell with fewer nonzero vectors raises <code class="docutils literal notranslate"><span class="pre">PropertyNotImplementedError</span></code> for
-<code class="docutils literal notranslate"><span class="pre">stress</span></code> and <code class="docutils literal notranslate"><span class="pre">stresses</span></code>, as ASE’s <code class="docutils literal notranslate"><span class="pre">LennardJones</span></code> and <code class="docutils literal notranslate"><span class="pre">EMT</span></code> do.
-Energy and forces are unchanged.</p>
-<p>The cutoff is the <code class="docutils literal notranslate"><span class="pre">native_cutoff()</span></code> of a GROMACS or OpenMM engine, the <code class="docutils literal notranslate"><span class="pre">cutoff</span></code>
-property of <code class="docutils literal notranslate"><span class="pre">EAMTablePot</span></code>, <code class="docutils literal notranslate"><span class="pre">ExprPot</span></code> and <code class="docutils literal notranslate"><span class="pre">SumPot</span></code>, or <code class="docutils literal notranslate"><span class="pre">config()[&quot;cutoff&quot;]</span></code>.
-A kernel with none of these has a built-in entry.
-<code class="docutils literal notranslate"><span class="pre">ExprPot</span></code> and <code class="docutils literal notranslate"><span class="pre">SumPot</span></code> report the largest cutoff among their enabled terms,
-whether the term is a kind string, a dict without a <code class="docutils literal notranslate"><span class="pre">&quot;cutoff&quot;</span></code> key, which takes
-the class default, or a dict with one.
-It is the same for an object built in Python and one made from a kind string.
-A kernel that sums every image itself (D2, D4), is not periodic (D3,
-Muller-Brown), has no cutoff (WaterH), is defined by one minimum image (D2 CPMD)
-or runs in an external engine (i-PI, LAMMPS) has the built-in entry 0 and is not
-tiled.
-A potential with no cutoff in any of these forms raises <code class="docutils literal notranslate"><span class="pre">ValueError</span></code> when the
-calculator is built, because a cutoff of 0 would skip the tiling and give the
-wrong energy in a short cell.
+A cluster or slab with no volume keeps the padded box’s stress.</p>
+<p>The cutoff is <code class="docutils literal notranslate"><span class="pre">config()[&quot;cutoff&quot;]</span></code> where the binding has one, and otherwise the
+kernel’s published cutoff.
+A kernel with no known cutoff (<code class="docutils literal notranslate"><span class="pre">ExprPot</span></code>, D3, D4, WaterH) is not tiled.
 Its cluster box is the 100 Angstrom cube while the cluster spans less than 50
 Angstrom, and twice the extent beyond that.
-<code class="docutils literal notranslate"><span class="pre">ljcluster</span></code>, D3 and D4 have free boundaries and raise <code class="docutils literal notranslate"><span class="pre">ValueError</span></code> for a
-periodic or partly periodic structure.
-Other kernels accept fully periodic, partly periodic and non-periodic ASE
-geometries.</p>
+<code class="docutils literal notranslate"><span class="pre">ljcluster</span></code> has free boundaries and raises <code class="docutils literal notranslate"><span class="pre">ValueError</span></code> for a periodic
+structure.</p>
 </section>
 <section id="caching">
 <h2>Caching<a class="headerlink" href="#caching" title="Link to this heading">¶</a></h2>
@@ -1329,12 +1078,7 @@ A change of positions, cell, <code class="docutils literal notranslate"><span cl
 magnetic moments recomputes; anything else returns the stored results.
 One kernel call fills energy, forces and stress together, so
 <code class="docutils literal notranslate"><span class="pre">get_potential_energy()</span></code>, <code class="docutils literal notranslate"><span class="pre">get_forces()</span></code> and <code class="docutils literal notranslate"><span class="pre">get_stress()</span></code> on unchanged atoms
-cost one call.
-<code class="docutils literal notranslate"><span class="pre">calculate</span></code> with no properties list fills every implemented property.
-<code class="docutils literal notranslate"><span class="pre">get_property</span></code> still asks for one name, so an energy request does not run a
-numerical stress or a per-atom evaluation.
-An empty <code class="docutils literal notranslate"><span class="pre">system_changes</span></code> list replaces <code class="docutils literal notranslate"><span class="pre">results</span></code>.
-A key this call did not produce does not remain.</p>
+cost one call.</p>
 </section>
 <section id="copies-pickling-and-parameters">
 <h2>Copies, pickling and parameters<a class="headerlink" href="#copies-pickling-and-parameters" title="Link to this heading">¶</a></h2>
@@ -1346,14 +1090,10 @@ from its no-argument constructor.
 A calculator over anything else, or over a bound object that has neither
 (<code class="docutils literal notranslate"><span class="pre">ExprPot</span></code>, the engine potentials), raises <code class="docutils literal notranslate"><span class="pre">TypeError</span></code> when pickled; build it
 from a kind string with its parameters instead.
-<code class="docutils literal notranslate"><span class="pre">IPIPot</span></code> always raises <code class="docutils literal notranslate"><span class="pre">TypeError</span></code> on pickle and copy because it owns a live
-socket; construct a new calculator with the same address.
 <code class="docutils literal notranslate"><span class="pre">Atoms.copy()</span></code> does not copy a calculator, as everywhere in ASE.</p>
 <p><code class="docutils literal notranslate"><span class="pre">calc.set(u0</span></code>…)= rebuilds the potential with the new parameter and resets the
 results.
-<code class="docutils literal notranslate"><span class="pre">calc.todict()</span></code> holds the class name under <code class="docutils literal notranslate"><span class="pre">potential</span></code> and the parameters.
-<code class="docutils literal notranslate"><span class="pre">ase.db</span></code> stores the calculator name <code class="docutils literal notranslate"><span class="pre">rgpot</span></code>, the name passed to
-<code class="docutils literal notranslate"><span class="pre">register_calculator</span></code>.</p>
+<code class="docutils literal notranslate"><span class="pre">calc.todict()</span></code> holds the class name under <code class="docutils literal notranslate"><span class="pre">potential</span></code> and the parameters.</p>
 <p>NEB images may each carry their own calculator, or share one with
 <code class="docutils literal notranslate"><span class="pre">NEB(...,</span> <span class="pre">allow_shared_calculator=True)</span></code>.</p>
 <p><code class="docutils literal notranslate"><span class="pre">protocol_reentrant</span></code> is True for <code class="docutils literal notranslate"><span class="pre">__rg_evaluate__</span></code> only.
@@ -1468,23 +1208,7 @@ The rgpot column includes that cost.</p>
 <p><code class="docutils literal notranslate"><span class="pre">calculate_many</span></code> evaluates a list of <code class="docutils literal notranslate"><span class="pre">Atoms</span></code> in one batch.
 The default properties are energy and forces.
 Pass <code class="docutils literal notranslate"><span class="pre">attach=True</span></code> to store a <code class="docutils literal notranslate"><span class="pre">SinglePointCalculator</span></code> on each structure.
-The inputs are not modified.
-Stress follows <code class="docutils literal notranslate"><span class="pre">calculate</span></code>.
-A cell with fewer than three nonzero lattice vectors omits it, and a request for
-stress or stresses raises <code class="docutils literal notranslate"><span class="pre">PropertyNotImplementedError</span></code>.</p>
-</section>
-<section id="conformance-checks">
-<h2>Conformance checks<a class="headerlink" href="#conformance-checks" title="Link to this heading">¶</a></h2>
-<p><code class="docutils literal notranslate"><span class="pre">tests/python/test_ase_all_potentials.py</span></code> parameterises the same ASE contract over every potential type that <code class="docutils literal notranslate"><span class="pre">available_kinds()</span></code>
-advertises in the current build.
-For each type it checks
-<code class="docutils literal notranslate"><span class="pre">implemented_properties</span></code> against the kernel capabilities, forces against <code class="docutils literal notranslate"><span class="pre">calculate_numerical_forces</span></code>, claimed stress against <code class="docutils literal notranslate"><span class="pre">calculate_numerical_stress</span></code>,
-energy/free-energy handling, all ASE geometry state changes, reset, pickle/copy,
-<code class="docutils literal notranslate"><span class="pre">FixAtoms</span></code>, and short BFGS runs over both the atoms and <code class="docutils literal notranslate"><span class="pre">FrechetCellFilter</span></code>.
-It also checks that partial periodicity either evaluates or raises the explicit
-free-boundary error.
-The socket-backed <code class="docutils literal notranslate"><span class="pre">IPIPot</span></code> case uses ASE’s <code class="docutils literal notranslate"><span class="pre">SocketClient</span></code> and an ASE
-<code class="docutils literal notranslate"><span class="pre">LennardJones</span></code> driver, including the driver virial.</p>
+The inputs are not modified.</p>
 </section>
 <section id="rpc-calculator">
 <h2>RPC calculator<a class="headerlink" href="#rpc-calculator" title="Link to this heading">¶</a></h2>
@@ -1493,19 +1217,6 @@ One connection belongs to one calculator.
 A second thread that enters <code class="docutils literal notranslate"><span class="pre">calculate</span></code> while the first still holds the
 connection gets <code class="docutils literal notranslate"><span class="pre">RuntimeError</span></code>.
 The old import <code class="docutils literal notranslate"><span class="pre">ase_calculator.RgpotCalculator</span></code> warns and re-exports this class.</p>
-<p>The calculator reads the server capabilities when it connects.
-It always provides <code class="docutils literal notranslate"><span class="pre">energy</span></code>, <code class="docutils literal notranslate"><span class="pre">free_energy</span></code> and <code class="docutils literal notranslate"><span class="pre">forces</span></code>.
-<code class="docutils literal notranslate"><span class="pre">free_energy</span></code> equals <code class="docutils literal notranslate"><span class="pre">energy</span></code>.
-It provides <code class="docutils literal notranslate"><span class="pre">stress</span></code> when the server potential reports that capability.</p>
-<p>Stress uses ASE Voigt order, units and sign.
-It is available only for a fully periodic three-dimensional cell.
-A non-periodic cell raises <code class="docutils literal notranslate"><span class="pre">PropertyNotImplementedError</span></code>.
-A server potential without stress raises the same error.
-Cell filters and barostats can use a stress-capable remote potential.</p>
-<p>A request that includes stress uses <code class="docutils literal notranslate"><span class="pre">calculateStress</span></code>.
-Its reply also carries energy and forces.
-Energy, forces and stress therefore take one RPC round trip for one geometry.
-The calculator stores all three results in ASE’s cache.</p>
 </section>
 <section id="annealing-helper">
 <h2>Annealing helper<a class="headerlink" href="#annealing-helper" title="Link to this heading">¶</a></h2>
@@ -1528,10 +1239,10 @@ It is not an <code class="docutils literal notranslate"><span class="pre">ase.op
         <span>Previous</span><div class="title">Python package (PyPI)</div></div>
     </a>
   </div><div class="navigation-next">
-    <a href="lammps-fix-external.html">
+    <a href="engine-lammps.html">
       <div class="page-info">
         <span>Next</span>
-        <div class="title">Run LAMMPS with a Python potential</div>
+        <div class="title">LAMMPS</div>
       </div>
       <i class="i-lucide chevron-right"></i>
     </a>
@@ -1623,7 +1334,7 @@ It is not an <code class="docutils literal notranslate"><span class="pre">ase.op
     </div>
   </div>
 </footer>
-      <script src="../_static/documentation_options.js?v=948f11bf"></script>
+      <script src="../_static/documentation_options.js?v=86e43a22"></script>
       <script src="../_static/doctools.js?v=9a2dae69"></script>
       <script src="../_static/sphinx_highlight.js?v=dc90522c"></script>
       <script src="../_static/target-highlight.js?v=df7d332b"></script>

@@ -10,13 +10,12 @@ class rgpot::fortranpots::CuH2Pot
 Overview
 ~~~~~~~~
 
-Copper-hydrogen :ref:`EAM <doxid-class_e_a_m>` (PotType::CuH2), with the analytic Hessian-vector product of :ref:`rgpot_cuh2.f90 <doxid-rgpot__cuh2_8f90_source>`. :ref:`More...<details-classrgpot_1_1fortranpots_1_1_cu_h2_pot>`
+
 
 
 .. ref-code-block:: cpp
 	:class: doxyrest-overview-code-block
 
-	#include <FortranPots.hpp>
 	
 	class CuH2Pot: public rgpot::Potential< CuH2Pot > {
 	public:
@@ -27,7 +26,6 @@ Copper-hydrogen :ref:`EAM <doxid-class_e_a_m>` (PotType::CuH2), with the analyti
 		// methods
 	
 		void :target:`forceImpl<doxid-classrgpot_1_1fortranpots_1_1_cu_h2_pot_1a83138a771cb314261fab7ffac673477d>`(const :ref:`ForceInput<doxid-structrgpot_1_1_force_input>`& in, :ref:`ForceOut<doxid-structrgpot_1_1_force_out>`* out) const;
-		virtual void :ref:`hessianVectorImpl<doxid-classrgpot_1_1fortranpots_1_1_cu_h2_pot_1a70000535a708581330d80b3329ea8564>`(const :ref:`ForceInput<doxid-structrgpot_1_1_force_input>`& in, const double* v, double* hv) const;
 		virtual :ref:`PotCaps<doxid-structrgpot_1_1_pot_caps>` :ref:`caps<doxid-classrgpot_1_1fortranpots_1_1_cu_h2_pot_1af5bf2292d231789ee3359aecf3ba2dd0>`() const;
 	};
 .. _details-classrgpot_1_1fortranpots_1_1_cu_h2_pot:
@@ -35,20 +33,10 @@ Copper-hydrogen :ref:`EAM <doxid-class_e_a_m>` (PotType::CuH2), with the analyti
 Detailed Documentation
 ~~~~~~~~~~~~~~~~~~~~~~
 
-Copper-hydrogen :ref:`EAM <doxid-class_e_a_m>` (PotType::CuH2), with the analytic Hessian-vector product of :ref:`rgpot_cuh2.f90 <doxid-rgpot__cuh2_8f90_source>`.
+
 
 Methods
 -------
-
-.. index:: pair: function; hessianVectorImpl
-.. _doxid-classrgpot_1_1fortranpots_1_1_cu_h2_pot_1a70000535a708581330d80b3329ea8564:
-
-.. ref-code-block:: cpp
-	:class: doxyrest-title-code-block
-
-	virtual void hessianVectorImpl(const :ref:`ForceInput<doxid-structrgpot_1_1_force_input>`& in, const double* v, double* hv) const
-
-:math:`H v` from the pair, density and embedding second derivatives. *v* and *hv* hold ``3*in``.nAtoms doubles.
 
 .. index:: pair: function; caps
 .. _doxid-classrgpot_1_1fortranpots_1_1_cu_h2_pot_1af5bf2292d231789ee3359aecf3ba2dd0:

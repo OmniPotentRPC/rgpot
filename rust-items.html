@@ -2,7 +2,7 @@
 <html lang="en" data-accent-color="teal" data-content_root="./">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0"><title>Index of Rust items - rgpot 3.8.0 documentation</title><link rel="shortcut icon" href="_static/favicon.svg"/><link rel="index" title="Index" href="genindex.html" /><link rel="search" title="Search" href="search.html" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"><title>Index of Rust items - rgpot 3.7.1 documentation</title><link rel="shortcut icon" href="_static/favicon.svg"/><link rel="index" title="Index" href="genindex.html" /><link rel="search" title="Search" href="search.html" />
       <link rel="canonical" href="https://rgpot.rgoswami.me/rust-items.html" /><script>
     function setColorMode(t){let e=document.documentElement;e.setAttribute("data-color-mode",t);let a=window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches,s=t;"auto"===t&&(s=a?"dark":"light"),"light"===s?(e.classList.remove("dark"),e.classList.add("light")):(e.classList.remove("light"),e.classList.add("dark"))}
     setColorMode(localStorage._theme||"auto");
@@ -122,7 +122,6 @@ data-aria-dark="Switch to auto color mode">
    <a href="#cap-Functions"><strong>Functions</strong></a> | 
    <a href="#cap-Modules"><strong>Modules</strong></a> | 
    <a href="#cap-Structs"><strong>Structs</strong></a> | 
-   <a href="#cap-Traits"><strong>Traits</strong></a> | 
    <a href="#cap-Types"><strong>Types</strong></a> | 
    <a href="#cap-Variables"><strong>Variables</strong></a>
    </div>
@@ -136,11 +135,6 @@ data-aria-dark="Switch to auto color mode">
        <td>
        <a href="crates/rgpot_core/lib.html#rgpot_core"><code class="xref">crate rgpot_core</code></a></td><td>
        <em>**rgpot-core**</em></td></tr>
-     <tr>
-       <td></td>
-       <td>
-       <a href="crates/rgpot_pair/lib.html#rgpot_pair"><code class="xref">crate rgpot_pair</code></a></td><td>
-       <em>Unshifted cluster pair kernels.</em></td></tr>
      <tr class="pcap"><td></td><td>&#160;</td><td></td></tr>
      <tr class="cap" id="cap-Enums"><td></td><td>
        <strong>Enums</strong></td><td></td></tr>
@@ -148,492 +142,78 @@ data-aria-dark="Switch to auto color mode">
        <td><img src="_static/minus.png" class="toggler"
               id="toggle-1" style="display: none" alt="-" /></td>
        <td>
-       <a href="crates/rgpot_core/eam_table.html#rgpot_core-eam_table-EamTableError"><code class="xref">enum EamTableError</code></a> <em>(in rgpot_core::eam_table)</em></td><td>
-       <em>Why a table or an evaluation was refused.</em></td></tr>
-     <tr class="cg-1">
-       <td></td>
-       <td>&#160;&#160;&#160;
-       <a href="crates/rgpot_core/eam_table.html#rgpot_core-eam_table-EamTableError-Geometry"><code class="xref">Geometry</code></a></td><td>
-       <em>The geometry cannot be evaluated: a wrong array length, a</em></td></tr>
-     <tr class="cg-1">
-       <td></td>
-       <td>&#160;&#160;&#160;
-       <a href="crates/rgpot_core/eam_table.html#rgpot_core-eam_table-EamTableError-Invalid"><code class="xref">Invalid</code></a></td><td>
-       <em>An argument is not usable: a NULL or empty path, a format code that</em></td></tr>
-     <tr class="cg-1">
-       <td></td>
-       <td>&#160;&#160;&#160;
-       <a href="crates/rgpot_core/eam_table.html#rgpot_core-eam_table-EamTableError-Malformed"><code class="xref">Malformed</code></a></td><td>
-       <em>The table file is not a table of the format asked for.</em></td></tr>
-     <tr class="cg-1">
-       <td></td>
-       <td>&#160;&#160;&#160;
-       <a href="crates/rgpot_core/eam_table.html#rgpot_core-eam_table-EamTableError-NonFinite"><code class="xref">NonFinite</code></a></td><td>
-       <em>The evaluation gave a non-finite energy or force.</em></td></tr>
-     <tr class="cg-1">
-       <td></td>
-       <td>&#160;&#160;&#160;
-       <a href="crates/rgpot_core/eam_table.html#rgpot_core-eam_table-EamTableError-Open"><code class="xref">Open</code></a></td><td>
-       <em>The table file could not be read.</em></td></tr>
-     <tr>
-       <td><img src="_static/minus.png" class="toggler"
-              id="toggle-2" style="display: none" alt="-" /></td>
-       <td>
-       <a href="crates/rgpot_core/eam_table.html#rgpot_core-eam_table-EamTableFormat"><code class="xref">enum EamTableFormat</code></a> <em>(in rgpot_core::eam_table)</em></td><td>
-       <em>File layout of a table.</em></td></tr>
-     <tr class="cg-2">
-       <td></td>
-       <td>&#160;&#160;&#160;
-       <a href="crates/rgpot_core/eam_table.html#rgpot_core-eam_table-EamTableFormat-Auto"><code class="xref">Auto</code></a></td><td>
-       <em>Choose from the suffix of the file name; see ``RGPOT_EAM_TABLE_AUTO``.</em></td></tr>
-     <tr class="cg-2">
-       <td></td>
-       <td>&#160;&#160;&#160;
-       <a href="crates/rgpot_core/eam_table.html#rgpot_core-eam_table-EamTableFormat-FinnisSinclair"><code class="xref">FinnisSinclair</code></a></td><td>
-       <em>``pair_style eam/fs``: F_a(rho), rho_ab(r) and r phi_ab(r).</em></td></tr>
-     <tr class="cg-2">
-       <td></td>
-       <td>&#160;&#160;&#160;
-       <a href="crates/rgpot_core/eam_table.html#rgpot_core-eam_table-EamTableFormat-Funcfl"><code class="xref">Funcfl</code></a></td><td>
-       <em>``pair_style eam``: one element with F(rho), Z(r) and rho(r).</em></td></tr>
-     <tr class="cg-2">
-       <td></td>
-       <td>&#160;&#160;&#160;
-       <a href="crates/rgpot_core/eam_table.html#rgpot_core-eam_table-EamTableFormat-Setfl"><code class="xref">Setfl</code></a></td><td>
-       <em>``pair_style eam/alloy``: F_a(rho), rho_b(r) and r phi_ab(r).</em></td></tr>
-     <tr>
-       <td><img src="_static/minus.png" class="toggler"
-              id="toggle-3" style="display: none" alt="-" /></td>
-       <td>
-       <a href="crates/rgpot_core/engine.html#rgpot_core-engine-AcquireReason"><code class="xref">enum AcquireReason</code></a> <em>(in rgpot_core::engine)</em></td><td>
-       <em>Why a learning engine acquired an oracle point.</em></td></tr>
-     <tr class="cg-3">
-       <td></td>
-       <td>&#160;&#160;&#160;
-       <a href="crates/rgpot_core/engine.html#rgpot_core-engine-AcquireReason-Batch"><code class="xref">Batch</code></a></td><td>
-       <em></em></td></tr>
-     <tr class="cg-3">
-       <td></td>
-       <td>&#160;&#160;&#160;
-       <a href="crates/rgpot_core/engine.html#rgpot_core-engine-AcquireReason-Certify"><code class="xref">Certify</code></a></td><td>
-       <em></em></td></tr>
-     <tr class="cg-3">
-       <td></td>
-       <td>&#160;&#160;&#160;
-       <a href="crates/rgpot_core/engine.html#rgpot_core-engine-AcquireReason-Reject"><code class="xref">Reject</code></a></td><td>
-       <em></em></td></tr>
-     <tr class="cg-3">
-       <td></td>
-       <td>&#160;&#160;&#160;
-       <a href="crates/rgpot_core/engine.html#rgpot_core-engine-AcquireReason-Unknown"><code class="xref">Unknown</code></a></td><td>
-       <em></em></td></tr>
-     <tr class="cg-3">
-       <td></td>
-       <td>&#160;&#160;&#160;
-       <a href="crates/rgpot_core/engine.html#rgpot_core-engine-AcquireReason-Variance"><code class="xref">Variance</code></a></td><td>
-       <em></em></td></tr>
-     <tr>
-       <td><img src="_static/minus.png" class="toggler"
-              id="toggle-4" style="display: none" alt="-" /></td>
-       <td>
-       <a href="crates/rgpot_core/engine.html#rgpot_core-engine-EngineError"><code class="xref">enum EngineError</code></a> <em>(in rgpot_core::engine)</em></td><td>
-       <em>Why an engine could not be loaded or an evaluation failed.</em></td></tr>
-     <tr class="cg-4">
-       <td></td>
-       <td>&#160;&#160;&#160;
-       <a href="crates/rgpot_core/engine.html#rgpot_core-engine-EngineError-Abi"><code class="xref">Abi</code></a></td><td>
-       <em>The library speaks another ABI major.</em></td></tr>
-     <tr class="cg-4">
-       <td></td>
-       <td>&#160;&#160;&#160;
-       <a href="crates/rgpot_core/engine.html#rgpot_core-engine-EngineError-AbiStamp"><code class="xref">AbiStamp</code></a></td><td>
-       <em>The library&#39;s ABI stamp does not serve this loader&#39;s stamp.</em></td></tr>
-     <tr class="cg-4">
-       <td></td>
-       <td>&#160;&#160;&#160;
-       <a href="crates/rgpot_core/engine.html#rgpot_core-engine-EngineError-Create"><code class="xref">Create</code></a></td><td>
-       <em>``rgpot_engine_create`` returned no instance; the text is its error buffer.</em></td></tr>
-     <tr class="cg-4">
-       <td></td>
-       <td>&#160;&#160;&#160;
-       <a href="crates/rgpot_core/engine.html#rgpot_core-engine-EngineError-Fatal"><code class="xref">Fatal</code></a></td><td>
-       <em>A negative code: the instance is unusable and the handle is poisoned;</em></td></tr>
-     <tr class="cg-4">
-       <td></td>
-       <td>&#160;&#160;&#160;
-       <a href="crates/rgpot_core/engine.html#rgpot_core-engine-EngineError-Invalid"><code class="xref">Invalid</code></a></td><td>
-       <em>The request does not fit the ABI: a length or a non-finite answer.</em></td></tr>
-     <tr class="cg-4">
-       <td></td>
-       <td>&#160;&#160;&#160;
-       <a href="crates/rgpot_core/engine.html#rgpot_core-engine-EngineError-Load"><code class="xref">Load</code></a></td><td>
-       <em>The shared library did not open.</em></td></tr>
-     <tr class="cg-4">
-       <td></td>
-       <td>&#160;&#160;&#160;
-       <a href="crates/rgpot_core/engine.html#rgpot_core-engine-EngineError-Lock"><code class="xref">Lock</code></a></td><td>
-       <em>Acquiring an engine or handle lock failed (``RGPOT_ENGINE_ERR_LOCK``); the</em></td></tr>
-     <tr class="cg-4">
-       <td></td>
-       <td>&#160;&#160;&#160;
-       <a href="crates/rgpot_core/engine.html#rgpot_core-engine-EngineError-Missing"><code class="xref">Missing</code></a></td><td>
-       <em>A symbol the header requires is not exported or has a null address.</em></td></tr>
-     <tr class="cg-4">
-       <td></td>
-       <td>&#160;&#160;&#160;
-       <a href="crates/rgpot_core/engine.html#rgpot_core-engine-EngineError-Recoverable"><code class="xref">Recoverable</code></a></td><td>
-       <em>A positive code: the evaluation failed at this input.</em></td></tr>
-     <tr class="cg-4">
-       <td></td>
-       <td>&#160;&#160;&#160;
-       <a href="crates/rgpot_core/engine.html#rgpot_core-engine-EngineError-Unavailable"><code class="xref">Unavailable</code></a></td><td>
-       <em>An exported ``rgpot_engine_available`` reported that the engine cannot</em></td></tr>
-     <tr class="cg-4">
-       <td></td>
-       <td>&#160;&#160;&#160;
-       <a href="crates/rgpot_core/engine.html#rgpot_core-engine-EngineError-Unsupported"><code class="xref">Unsupported</code></a></td><td>
-       <em>The requested optional operation is unavailable.</em></td></tr>
-     <tr>
-       <td><img src="_static/minus.png" class="toggler"
-              id="toggle-5" style="display: none" alt="-" /></td>
-       <td>
-       <a href="crates/rgpot_core/engine.html#rgpot_core-engine-EngineStatus"><code class="xref">enum EngineStatus</code></a> <em>(in rgpot_core::engine)</em></td><td>
-       <em>Three-valued status of an engine ABI call.</em></td></tr>
-     <tr class="cg-5">
-       <td></td>
-       <td>&#160;&#160;&#160;
-       <a href="crates/rgpot_core/engine.html#rgpot_core-engine-EngineStatus-FatalInstanceFailure"><code class="xref">FatalInstanceFailure</code></a></td><td>
-       <em>A negative return code of this magnitude: the instance is unusable.</em></td></tr>
-     <tr class="cg-5">
-       <td></td>
-       <td>&#160;&#160;&#160;
-       <a href="crates/rgpot_core/engine.html#rgpot_core-engine-EngineStatus-RecoverableInputFailure"><code class="xref">RecoverableInputFailure</code></a></td><td>
-       <em>A positive return code of this magnitude: the call failed at this input.</em></td></tr>
-     <tr class="cg-5">
-       <td></td>
-       <td>&#160;&#160;&#160;
-       <a href="crates/rgpot_core/engine.html#rgpot_core-engine-EngineStatus-Success"><code class="xref">Success</code></a></td><td>
-       <em>Return code zero.</em></td></tr>
-     <tr>
-       <td><img src="_static/minus.png" class="toggler"
-              id="toggle-6" style="display: none" alt="-" /></td>
-       <td>
-       <a href="crates/rgpot_core/fused.html#rgpot_core-fused-FusedError"><code class="xref">enum FusedError</code></a> <em>(in rgpot_core::fused)</em></td><td>
-       <em>Why a fused evaluation failed. Cloneable, so the same value is returned</em></td></tr>
-     <tr class="cg-6">
-       <td></td>
-       <td>&#160;&#160;&#160;
-       <a href="crates/rgpot_core/fused.html#rgpot_core-fused-FusedError-Engine"><code class="xref">Engine</code></a></td><td>
-       <em>The engine returned this status.</em></td></tr>
-     <tr class="cg-6">
-       <td></td>
-       <td>&#160;&#160;&#160;
-       <a href="crates/rgpot_core/fused.html#rgpot_core-fused-FusedError-Invalid"><code class="xref">Invalid</code></a></td><td>
-       <em>The engine reported success with a malformed or non-finite result.</em></td></tr>
-     <tr class="cg-6">
-       <td></td>
-       <td>&#160;&#160;&#160;
-       <a href="crates/rgpot_core/fused.html#rgpot_core-fused-FusedError-SccNotConverged"><code class="xref">SccNotConverged</code></a></td><td>
-       <em>The engine&#39;s self-consistent field did not converge.</em></td></tr>
-     <tr>
-       <td><img src="_static/minus.png" class="toggler"
-              id="toggle-7" style="display: none" alt="-" /></td>
-       <td>
-       <a href="crates/rgpot_core/fused.html#rgpot_core-fused-FusedSource"><code class="xref">enum FusedSource</code></a> <em>(in rgpot_core::fused)</em></td><td>
-       <em>Whether an answer came from the engine or from the stored entry.</em></td></tr>
-     <tr class="cg-7">
-       <td></td>
-       <td>&#160;&#160;&#160;
-       <a href="crates/rgpot_core/fused.html#rgpot_core-fused-FusedSource-Computed"><code class="xref">Computed</code></a></td><td>
-       <em></em></td></tr>
-     <tr class="cg-7">
-       <td></td>
-       <td>&#160;&#160;&#160;
-       <a href="crates/rgpot_core/fused.html#rgpot_core-fused-FusedSource-Stored"><code class="xref">Stored</code></a></td><td>
-       <em></em></td></tr>
-     <tr>
-       <td><img src="_static/minus.png" class="toggler"
-              id="toggle-8" style="display: none" alt="-" /></td>
-       <td>
-       <a href="crates/rgpot_core/fused.html#rgpot_core-fused-rgpot_fused_error_kind_t"><code class="xref">enum rgpot_fused_error_kind_t</code></a> <em>(in rgpot_core::fused)</em></td><td>
-       <em>Which kind of failure a fused evaluation ended in.</em></td></tr>
-     <tr class="cg-8">
-       <td></td>
-       <td>&#160;&#160;&#160;
-       <a href="crates/rgpot_core/fused.html#rgpot_core-fused-rgpot_fused_error_kind_t-RGPOT_FUSED_ENGINE_FAILED"><code class="xref">RGPOT_FUSED_ENGINE_FAILED</code></a></td><td>
-       <em>The engine reported another failure.</em></td></tr>
-     <tr class="cg-8">
-       <td></td>
-       <td>&#160;&#160;&#160;
-       <a href="crates/rgpot_core/fused.html#rgpot_core-fused-rgpot_fused_error_kind_t-RGPOT_FUSED_INVALID_RESULT"><code class="xref">RGPOT_FUSED_INVALID_RESULT</code></a></td><td>
-       <em>The engine reported success with a malformed or non-finite result.</em></td></tr>
-     <tr class="cg-8">
-       <td></td>
-       <td>&#160;&#160;&#160;
-       <a href="crates/rgpot_core/fused.html#rgpot_core-fused-rgpot_fused_error_kind_t-RGPOT_FUSED_OK"><code class="xref">RGPOT_FUSED_OK</code></a></td><td>
-       <em>The stored outcome is a success, or nothing is stored.</em></td></tr>
-     <tr class="cg-8">
-       <td></td>
-       <td>&#160;&#160;&#160;
-       <a href="crates/rgpot_core/fused.html#rgpot_core-fused-rgpot_fused_error_kind_t-RGPOT_FUSED_SCC_NOT_CONVERGED"><code class="xref">RGPOT_FUSED_SCC_NOT_CONVERGED</code></a></td><td>
-       <em>The engine&#39;s self-consistent field did not converge.</em></td></tr>
-     <tr>
-       <td><img src="_static/minus.png" class="toggler"
-              id="toggle-9" style="display: none" alt="-" /></td>
-       <td>
-       <a href="crates/rgpot_core/hessian.html#rgpot_core-hessian-rgpot_hessian_scheme_t"><code class="xref">enum rgpot_hessian_scheme_t</code></a> <em>(in rgpot_core::hessian)</em></td><td>
-       <em>How a dense Hessian is computed. The values share the numbering of</em></td></tr>
-     <tr class="cg-9">
-       <td></td>
-       <td>&#160;&#160;&#160;
-       <a href="crates/rgpot_core/hessian.html#rgpot_core-hessian-rgpot_hessian_scheme_t-RGPOT_HESSIAN_AD"><code class="xref">RGPOT_HESSIAN_AD</code></a></td><td>
-       <em>The registered dual-number Hessian callback. Refused when none is</em></td></tr>
-     <tr class="cg-9">
-       <td></td>
-       <td>&#160;&#160;&#160;
-       <a href="crates/rgpot_core/hessian.html#rgpot_core-hessian-rgpot_hessian_scheme_t-RGPOT_HESSIAN_ANALYTIC"><code class="xref">RGPOT_HESSIAN_ANALYTIC</code></a></td><td>
-       <em>The registered Hessian callback. Refused when none is registered.</em></td></tr>
-     <tr class="cg-9">
-       <td></td>
-       <td>&#160;&#160;&#160;
-       <a href="crates/rgpot_core/hessian.html#rgpot_core-hessian-rgpot_hessian_scheme_t-RGPOT_HESSIAN_CENTRAL"><code class="xref">RGPOT_HESSIAN_CENTRAL</code></a></td><td>
-       <em>Central differences of the forces, ``6 * n_atoms`` force calls.</em></td></tr>
-     <tr class="cg-9">
-       <td></td>
-       <td>&#160;&#160;&#160;
-       <a href="crates/rgpot_core/hessian.html#rgpot_core-hessian-rgpot_hessian_scheme_t-RGPOT_HESSIAN_EXACT"><code class="xref">RGPOT_HESSIAN_EXACT</code></a></td><td>
-       <em>The analytic callback, else the dual-number one. Refused when</em></td></tr>
-     <tr>
-       <td><img src="_static/minus.png" class="toggler"
-              id="toggle-10" style="display: none" alt="-" /></td>
-       <td>
        <a href="crates/rgpot_core/hvp.html#rgpot_core-hvp-HvpError"><code class="xref">enum HvpError</code></a> <em>(in rgpot_core::hvp)</em></td><td>
        <em>Why a Hessian-vector request failed.</em></td></tr>
-     <tr class="cg-10">
+     <tr class="cg-1">
        <td></td>
        <td>&#160;&#160;&#160;
        <a href="crates/rgpot_core/hvp.html#rgpot_core-hvp-HvpError-Callback"><code class="xref">Callback</code></a></td><td>
        <em>A callback returned this status. Its own ``rgpot_last_error``</em></td></tr>
-     <tr class="cg-10">
+     <tr class="cg-1">
        <td></td>
        <td>&#160;&#160;&#160;
        <a href="crates/rgpot_core/hvp.html#rgpot_core-hvp-HvpError-Invalid"><code class="xref">Invalid</code></a></td><td>
        <em>A malformed argument or callback result. C callers see</em></td></tr>
      <tr>
        <td><img src="_static/minus.png" class="toggler"
-              id="toggle-11" style="display: none" alt="-" /></td>
+              id="toggle-2" style="display: none" alt="-" /></td>
        <td>
        <a href="crates/rgpot_core/hvp.html#rgpot_core-hvp-rgpot_hvp_scheme_t"><code class="xref">enum rgpot_hvp_scheme_t</code></a> <em>(in rgpot_core::hvp)</em></td><td>
        <em>How a Hessian-vector product is computed.</em></td></tr>
-     <tr class="cg-11">
-       <td></td>
-       <td>&#160;&#160;&#160;
-       <a href="crates/rgpot_core/hvp.html#rgpot_core-hvp-rgpot_hvp_scheme_t-RGPOT_HVP_AD"><code class="xref">RGPOT_HVP_AD</code></a></td><td>
-       <em>The registered dual-number callback. Refused when none is registered.</em></td></tr>
-     <tr class="cg-11">
+     <tr class="cg-2">
        <td></td>
        <td>&#160;&#160;&#160;
        <a href="crates/rgpot_core/hvp.html#rgpot_core-hvp-rgpot_hvp_scheme_t-RGPOT_HVP_ANALYTIC"><code class="xref">RGPOT_HVP_ANALYTIC</code></a></td><td>
        <em>The registered callback. Refused when none is registered.</em></td></tr>
-     <tr class="cg-11">
+     <tr class="cg-2">
        <td></td>
        <td>&#160;&#160;&#160;
        <a href="crates/rgpot_core/hvp.html#rgpot_core-hvp-rgpot_hvp_scheme_t-RGPOT_HVP_AUTO"><code class="xref">RGPOT_HVP_AUTO</code></a></td><td>
        <em>The analytic callback when one is registered, otherwise forward.</em></td></tr>
-     <tr class="cg-11">
+     <tr class="cg-2">
        <td></td>
        <td>&#160;&#160;&#160;
        <a href="crates/rgpot_core/hvp.html#rgpot_core-hvp-rgpot_hvp_scheme_t-RGPOT_HVP_CENTRAL"><code class="xref">RGPOT_HVP_CENTRAL</code></a></td><td>
        <em>Two displaced force calls, one on each side of the centre.</em></td></tr>
-     <tr class="cg-11">
-       <td></td>
-       <td>&#160;&#160;&#160;
-       <a href="crates/rgpot_core/hvp.html#rgpot_core-hvp-rgpot_hvp_scheme_t-RGPOT_HVP_EXACT"><code class="xref">RGPOT_HVP_EXACT</code></a></td><td>
-       <em>The analytic callback, else the dual-number one. Refused when neither</em></td></tr>
-     <tr class="cg-11">
+     <tr class="cg-2">
        <td></td>
        <td>&#160;&#160;&#160;
        <a href="crates/rgpot_core/hvp.html#rgpot_core-hvp-rgpot_hvp_scheme_t-RGPOT_HVP_FORWARD"><code class="xref">RGPOT_HVP_FORWARD</code></a></td><td>
        <em>One displaced force call against the cached centre forces.</em></td></tr>
      <tr>
        <td><img src="_static/minus.png" class="toggler"
-              id="toggle-12" style="display: none" alt="-" /></td>
-       <td>
-       <a href="crates/rgpot_core/jet.html#rgpot_core-jet-JetError"><code class="xref">enum JetError</code></a> <em>(in rgpot_core::jet)</em></td><td>
-       <em>Why a potential returns no jet.</em></td></tr>
-     <tr class="cg-12">
-       <td></td>
-       <td>&#160;&#160;&#160;
-       <a href="crates/rgpot_core/jet.html#rgpot_core-jet-JetError-Branch"><code class="xref">Branch</code></a></td><td>
-       <em>A branch test&#39;s enclosure contains its threshold.</em></td></tr>
-     <tr class="cg-12">
-       <td></td>
-       <td>&#160;&#160;&#160;
-       <a href="crates/rgpot_core/jet.html#rgpot_core-jet-JetError-Domain"><code class="xref">Domain</code></a></td><td>
-       <em>An elementary function or division left its domain.</em></td></tr>
-     <tr class="cg-12">
-       <td></td>
-       <td>&#160;&#160;&#160;
-       <a href="crates/rgpot_core/jet.html#rgpot_core-jet-JetError-NoJet"><code class="xref">NoJet</code></a></td><td>
-       <em>The potential has no exact jet.</em></td></tr>
-     <tr class="cg-12">
-       <td></td>
-       <td>&#160;&#160;&#160;
-       <a href="crates/rgpot_core/jet.html#rgpot_core-jet-JetError-Shape"><code class="xref">Shape</code></a></td><td>
-       <em>Positions, direction or order do not fit the potential.</em></td></tr>
-     <tr>
-       <td><img src="_static/minus.png" class="toggler"
-              id="toggle-13" style="display: none" alt="-" /></td>
-       <td>
-       <a href="crates/rgpot_core/md_session.html#rgpot_core-md_session-MdNlistStatus"><code class="xref">enum MdNlistStatus</code></a> <em>(in rgpot_core::md_session)</em></td><td>
-       <em>Return statuses for neighbour exchange callbacks.</em></td></tr>
-     <tr class="cg-13">
-       <td></td>
-       <td>&#160;&#160;&#160;
-       <a href="crates/rgpot_core/md_session.html#rgpot_core-md_session-MdNlistStatus-Error"><code class="xref">Error</code></a></td><td>
-       <em></em></td></tr>
-     <tr class="cg-13">
-       <td></td>
-       <td>&#160;&#160;&#160;
-       <a href="crates/rgpot_core/md_session.html#rgpot_core-md_session-MdNlistStatus-Ok"><code class="xref">Ok</code></a></td><td>
-       <em></em></td></tr>
-     <tr class="cg-13">
-       <td></td>
-       <td>&#160;&#160;&#160;
-       <a href="crates/rgpot_core/md_session.html#rgpot_core-md_session-MdNlistStatus-Unsupported"><code class="xref">Unsupported</code></a></td><td>
-       <em></em></td></tr>
-     <tr>
-       <td><img src="_static/minus.png" class="toggler"
-              id="toggle-14" style="display: none" alt="-" /></td>
-       <td>
-       <a href="crates/rgpot_core/md_session.html#rgpot_core-md_session-MdSessionErrorKind"><code class="xref">enum MdSessionErrorKind</code></a> <em>(in rgpot_core::md_session)</em></td><td>
-       <em>What an ``MdSessionError`` reports.</em></td></tr>
-     <tr class="cg-14">
-       <td></td>
-       <td>&#160;&#160;&#160;
-       <a href="crates/rgpot_core/md_session.html#rgpot_core-md_session-MdSessionErrorKind-Failed"><code class="xref">Failed</code></a></td><td>
-       <em>The engine or an argument check refused the call.</em></td></tr>
-     <tr class="cg-14">
-       <td></td>
-       <td>&#160;&#160;&#160;
-       <a href="crates/rgpot_core/md_session.html#rgpot_core-md_session-MdSessionErrorKind-MissingOperation"><code class="xref">MissingOperation</code></a></td><td>
-       <em>The engine&#39;s operation table has a null required callback, named here.</em></td></tr>
-     <tr>
-       <td><img src="_static/minus.png" class="toggler"
-              id="toggle-15" style="display: none" alt="-" /></td>
-       <td>
-       <a href="crates/rgpot_core/md_session.html#rgpot_core-md_session-MdWallMode"><code class="xref">enum MdWallMode</code></a> <em>(in rgpot_core::md_session)</em></td><td>
-       <em>How a drift that ends outside a wall is handled.</em></td></tr>
-     <tr class="cg-15">
-       <td></td>
-       <td>&#160;&#160;&#160;
-       <a href="crates/rgpot_core/md_session.html#rgpot_core-md_session-MdWallMode-Reflect"><code class="xref">Reflect</code></a></td><td>
-       <em>Mirror the position and reflect the velocity in the mass-weighted</em></td></tr>
-     <tr class="cg-15">
-       <td></td>
-       <td>&#160;&#160;&#160;
-       <a href="crates/rgpot_core/md_session.html#rgpot_core-md_session-MdWallMode-Reject"><code class="xref">Reject</code></a></td><td>
-       <em>Undo the drift and reflect the velocity.</em></td></tr>
-     <tr>
-       <td><img src="_static/minus.png" class="toggler"
-              id="toggle-16" style="display: none" alt="-" /></td>
+              id="toggle-3" style="display: none" alt="-" /></td>
        <td>
        <a href="crates/rgpot_core/status.html#rgpot_core-status-rgpot_status_t"><code class="xref">enum rgpot_status_t</code></a> <em>(in rgpot_core::status)</em></td><td>
        <em>Status codes returned by all C API functions.</em></td></tr>
-     <tr class="cg-16">
+     <tr class="cg-3">
        <td></td>
        <td>&#160;&#160;&#160;
        <a href="crates/rgpot_core/status.html#rgpot_core-status-rgpot_status_t-RGPOT_BUFFER_SIZE_ERROR"><code class="xref">RGPOT_BUFFER_SIZE_ERROR</code></a></td><td>
        <em>A buffer was too small for the requested operation.</em></td></tr>
-     <tr class="cg-16">
+     <tr class="cg-3">
        <td></td>
        <td>&#160;&#160;&#160;
        <a href="crates/rgpot_core/status.html#rgpot_core-status-rgpot_status_t-RGPOT_INTERNAL_ERROR"><code class="xref">RGPOT_INTERNAL_ERROR</code></a></td><td>
        <em>An internal error occurred (e.g. a Rust panic was caught).</em></td></tr>
-     <tr class="cg-16">
+     <tr class="cg-3">
        <td></td>
        <td>&#160;&#160;&#160;
        <a href="crates/rgpot_core/status.html#rgpot_core-status-rgpot_status_t-RGPOT_INVALID_PARAMETER"><code class="xref">RGPOT_INVALID_PARAMETER</code></a></td><td>
        <em>An invalid parameter was passed (null pointer, wrong size, etc.).</em></td></tr>
-     <tr class="cg-16">
-       <td></td>
-       <td>&#160;&#160;&#160;
-       <a href="crates/rgpot_core/status.html#rgpot_core-status-rgpot_status_t-RGPOT_JET_BRANCH"><code class="xref">RGPOT_JET_BRANCH</code></a></td><td>
-       <em>A branch test of a Taylor jet has an enclosure containing its threshold.</em></td></tr>
-     <tr class="cg-16">
-       <td></td>
-       <td>&#160;&#160;&#160;
-       <a href="crates/rgpot_core/status.html#rgpot_core-status-rgpot_status_t-RGPOT_JET_DOMAIN"><code class="xref">RGPOT_JET_DOMAIN</code></a></td><td>
-       <em>A Taylor jet left the analytic domain of a function or a division.</em></td></tr>
-     <tr class="cg-16">
-       <td></td>
-       <td>&#160;&#160;&#160;
-       <a href="crates/rgpot_core/status.html#rgpot_core-status-rgpot_status_t-RGPOT_NO_JET"><code class="xref">RGPOT_NO_JET</code></a></td><td>
-       <em>The potential has no exact Taylor jet.</em></td></tr>
-     <tr class="cg-16">
+     <tr class="cg-3">
        <td></td>
        <td>&#160;&#160;&#160;
        <a href="crates/rgpot_core/status.html#rgpot_core-status-rgpot_status_t-RGPOT_RPC_ERROR"><code class="xref">RGPOT_RPC_ERROR</code></a></td><td>
        <em>An RPC communication error occurred.</em></td></tr>
-     <tr class="cg-16">
-       <td></td>
-       <td>&#160;&#160;&#160;
-       <a href="crates/rgpot_core/status.html#rgpot_core-status-rgpot_status_t-RGPOT_SCC_NOT_CONVERGED"><code class="xref">RGPOT_SCC_NOT_CONVERGED</code></a></td><td>
-       <em>The self-consistent field of an electronic-structure engine did not</em></td></tr>
-     <tr class="cg-16">
+     <tr class="cg-3">
        <td></td>
        <td>&#160;&#160;&#160;
        <a href="crates/rgpot_core/status.html#rgpot_core-status-rgpot_status_t-RGPOT_SUCCESS"><code class="xref">RGPOT_SUCCESS</code></a></td><td>
        <em>Operation completed successfully.</em></td></tr>
-     <tr>
-       <td><img src="_static/minus.png" class="toggler"
-              id="toggle-17" style="display: none" alt="-" /></td>
-       <td>
-       <a href="crates/rgpot_core/taylor.html#rgpot_core-taylor-Side"><code class="xref">enum Side</code></a> <em>(in rgpot_core::taylor)</em></td><td>
-       <em>Side of a threshold on which an enclosure lies.</em></td></tr>
-     <tr class="cg-17">
-       <td></td>
-       <td>&#160;&#160;&#160;
-       <a href="crates/rgpot_core/taylor.html#rgpot_core-taylor-Side-Above"><code class="xref">Above</code></a></td><td>
-       <em></em></td></tr>
-     <tr class="cg-17">
-       <td></td>
-       <td>&#160;&#160;&#160;
-       <a href="crates/rgpot_core/taylor.html#rgpot_core-taylor-Side-Below"><code class="xref">Below</code></a></td><td>
-       <em></em></td></tr>
      <tr class="pcap"><td></td><td>&#160;</td><td></td></tr>
      <tr class="cap" id="cap-Functions"><td></td><td>
        <strong>Functions</strong></td><td></td></tr>
-     <tr>
-       <td></td>
-       <td>
-       <a href="crates/rgpot_core/c_api/eam_table.html#rgpot_core-c_api-eam_table-rgpot_potential_new_eam_table"><code class="xref">fn rgpot_potential_new_eam_table</code></a> <em>(in rgpot_core::c_api::eam_table)</em></td><td>
-       <em>Create a potential that evaluates a tabulated EAM table in process.</em></td></tr>
-     <tr>
-       <td></td>
-       <td>
-       <a href="crates/rgpot_core/c_api/hessian.html#rgpot_core-c_api-hessian-rgpot_potential_derivative_caps"><code class="xref">fn rgpot_potential_derivative_caps</code></a> <em>(in rgpot_core::c_api::hessian)</em></td><td>
-       <em>Read which derivative schemes ``pot`` has into ``out``.</em></td></tr>
-     <tr>
-       <td></td>
-       <td>
-       <a href="crates/rgpot_core/c_api/hessian.html#rgpot_core-c_api-hessian-rgpot_potential_derivative_counts"><code class="xref">fn rgpot_potential_derivative_counts</code></a> <em>(in rgpot_core::c_api::hessian)</em></td><td>
-       <em>Read the counts of requests each derivative scheme of ``pot`` answered</em></td></tr>
-     <tr>
-       <td></td>
-       <td>
-       <a href="crates/rgpot_core/c_api/hessian.html#rgpot_core-c_api-hessian-rgpot_potential_hessian"><code class="xref">fn rgpot_potential_hessian</code></a> <em>(in rgpot_core::c_api::hessian)</em></td><td>
-       <em>Write the dense Hessian of the energy at the geometry of ``input`` to</em></td></tr>
-     <tr>
-       <td></td>
-       <td>
-       <a href="crates/rgpot_core/c_api/hessian.html#rgpot_core-c_api-hessian-rgpot_potential_set_ad_hessian_callback"><code class="xref">fn rgpot_potential_set_ad_hessian_callback</code></a> <em>(in rgpot_core::c_api::hessian)</em></td><td>
-       <em>Register ``callback`` as the dual-number Hessian of ``pot``, or clear it</em></td></tr>
-     <tr>
-       <td></td>
-       <td>
-       <a href="crates/rgpot_core/c_api/hessian.html#rgpot_core-c_api-hessian-rgpot_potential_set_hessian_callback"><code class="xref">fn rgpot_potential_set_hessian_callback</code></a> <em>(in rgpot_core::c_api::hessian)</em></td><td>
-       <em>Register ``callback`` as the analytic Hessian of ``pot``, or clear it with</em></td></tr>
      <tr>
        <td></td>
        <td>
@@ -648,7 +228,7 @@ data-aria-dark="Switch to auto color mode">
        <td></td>
        <td>
        <a href="crates/rgpot_core/c_api/hvp.html#rgpot_core-c_api-hvp-rgpot_potential_hvp_counts"><code class="xref">fn rgpot_potential_hvp_counts</code></a> <em>(in rgpot_core::c_api::hvp)</em></td><td>
-       <em>Read the Hessian-vector counters of ``pot`` into ``out``. The counts by</em></td></tr>
+       <em>Read the Hessian-vector counters of ``pot`` into ``out``.</em></td></tr>
      <tr>
        <td></td>
        <td>
@@ -657,38 +237,13 @@ data-aria-dark="Switch to auto color mode">
      <tr>
        <td></td>
        <td>
-       <a href="crates/rgpot_core/c_api/hvp.html#rgpot_core-c_api-hvp-rgpot_potential_hvp_resolved"><code class="xref">fn rgpot_potential_hvp_resolved</code></a> <em>(in rgpot_core::c_api::hvp)</em></td><td>
-       <em>``rgpot_potential_hvp``, writing the scheme that computed the product to</em></td></tr>
-     <tr>
-       <td></td>
-       <td>
        <a href="crates/rgpot_core/c_api/hvp.html#rgpot_core-c_api-hvp-rgpot_potential_reset_hvp_counts"><code class="xref">fn rgpot_potential_reset_hvp_counts</code></a> <em>(in rgpot_core::c_api::hvp)</em></td><td>
-       <em>Zero the Hessian-vector counters of ``pot``, and the counts of</em></td></tr>
-     <tr>
-       <td></td>
-       <td>
-       <a href="crates/rgpot_core/c_api/hvp.html#rgpot_core-c_api-hvp-rgpot_potential_set_ad_hvp_callback"><code class="xref">fn rgpot_potential_set_ad_hvp_callback</code></a> <em>(in rgpot_core::c_api::hvp)</em></td><td>
-       <em>Register ``callback`` as the dual-number Hessian-vector product of ``pot``,</em></td></tr>
+       <em>Zero the Hessian-vector counters of ``pot``. The cached centre stays.</em></td></tr>
      <tr>
        <td></td>
        <td>
        <a href="crates/rgpot_core/c_api/hvp.html#rgpot_core-c_api-hvp-rgpot_potential_set_hvp_callback"><code class="xref">fn rgpot_potential_set_hvp_callback</code></a> <em>(in rgpot_core::c_api::hvp)</em></td><td>
        <em>Register ``callback`` as the analytic Hessian-vector product of ``pot``, or</em></td></tr>
-     <tr>
-       <td></td>
-       <td>
-       <a href="crates/rgpot_core/c_api/jet.html#rgpot_core-c_api-jet-rgpot_potential_set_taylor_jet"><code class="xref">fn rgpot_potential_set_taylor_jet</code></a> <em>(in rgpot_core::c_api::jet)</em></td><td>
-       <em>Register ``jet`` as the Taylor jet of ``pot``, or clear it with NULL.</em></td></tr>
-     <tr>
-       <td></td>
-       <td>
-       <a href="crates/rgpot_core/c_api/jet.html#rgpot_core-c_api-jet-rgpot_potential_taylor_jet"><code class="xref">fn rgpot_potential_taylor_jet</code></a> <em>(in rgpot_core::c_api::jet)</em></td><td>
-       <em>Write the enclosures of the Taylor coefficients ``0..=order`` of the</em></td></tr>
-     <tr>
-       <td></td>
-       <td>
-       <a href="crates/rgpot_core/c_api/mdi.html#rgpot_core-c_api-mdi-rgpot_mdi_server_start"><code class="xref">fn rgpot_mdi_server_start</code></a> <em>(in rgpot_core::c_api::mdi)</em></td><td>
-       <em>Start an MDI engine for ``pot`` and block until the driver sends ``EXIT``.</em></td></tr>
      <tr>
        <td></td>
        <td>
@@ -712,11 +267,6 @@ data-aria-dark="Switch to auto color mode">
      <tr>
        <td></td>
        <td>
-       <a href="crates/rgpot_core/c_api/rpc.html#rgpot_core-c_api-rpc-rgpot_rpc_calculate_hvp"><code class="xref">fn rgpot_rpc_calculate_hvp</code></a> <em>(in rgpot_core::c_api::rpc)</em></td><td>
-       <em>Compute an analytic Hessian-vector product through the remote potential.</em></td></tr>
-     <tr>
-       <td></td>
-       <td>
        <a href="crates/rgpot_core/c_api/rpc.html#rgpot_core-c_api-rpc-rgpot_rpc_client_free"><code class="xref">fn rgpot_rpc_client_free</code></a> <em>(in rgpot_core::c_api::rpc)</em></td><td>
        <em>Free an RPC client handle.</em></td></tr>
      <tr>
@@ -724,11 +274,6 @@ data-aria-dark="Switch to auto color mode">
        <td>
        <a href="crates/rgpot_core/c_api/rpc.html#rgpot_core-c_api-rpc-rgpot_rpc_client_new"><code class="xref">fn rgpot_rpc_client_new</code></a> <em>(in rgpot_core::c_api::rpc)</em></td><td>
        <em>Create a new RPC client connected to ``host:port``.</em></td></tr>
-     <tr>
-       <td></td>
-       <td>
-       <a href="crates/rgpot_core/c_api/rpc.html#rgpot_core-c_api-rpc-rgpot_rpc_client_select_orbitals"><code class="xref">fn rgpot_rpc_client_select_orbitals</code></a> <em>(in rgpot_core::c_api::rpc)</em></td><td>
-       <em>Select the image or bead whose keyed orbitals following calls should use.</em></td></tr>
      <tr>
        <td></td>
        <td>
@@ -744,11 +289,6 @@ data-aria-dark="Switch to auto color mode">
        <td>
        <a href="crates/rgpot_core/c_api/types.html#rgpot_core-c_api-types-rgpot_force_out_create"><code class="xref">fn rgpot_force_out_create</code></a> <em>(in rgpot_core::c_api::types)</em></td><td>
        <em>Create a ``rgpot_force_out_t`` with null forces and zeroed scalars.</em></td></tr>
-     <tr>
-       <td></td>
-       <td>
-       <a href="crates/rgpot_core/ch5_2008.html#rgpot_core-ch5_2008-rgpot_ch5_2008_taylor_jet"><code class="xref">fn rgpot_ch5_2008_taylor_jet</code></a> <em>(in rgpot_core::ch5_2008)</em></td><td>
-       <em>Taylor jet callback of the CH5 2008 surface, for</em></td></tr>
      <tr>
        <td></td>
        <td>
@@ -777,11 +317,6 @@ data-aria-dark="Switch to auto color mode">
      <tr>
        <td></td>
        <td>
-       <a href="crates/rgpot_core/compat.html#rgpot_core-compat-force_input_expectation"><code class="xref">fn force_input_expectation</code></a> <em>(in rgpot_core::compat)</em></td><td>
-       <em>Expectation for a request that sets the orbital-key ``ForceInput`` fields.</em></td></tr>
-     <tr>
-       <td></td>
-       <td>
        <a href="crates/rgpot_core/eindir.html#rgpot_core-eindir-rgpot_eindir_abi_compatible"><code class="xref">fn rgpot_eindir_abi_compatible</code></a> <em>(in rgpot_core::eindir)</em></td><td>
        <em>Return nonzero when the eindir-core compiled into this library can</em></td></tr>
      <tr>
@@ -789,11 +324,6 @@ data-aria-dark="Switch to auto color mode">
        <td>
        <a href="crates/rgpot_core/eindir.html#rgpot_core-eindir-rgpot_eindir_abi_stamp"><code class="xref">fn rgpot_eindir_abi_stamp</code></a> <em>(in rgpot_core::eindir)</em></td><td>
        <em>The eindir ABI stamp of the ``eindir_objective_t`` base that</em></td></tr>
-     <tr>
-       <td></td>
-       <td>
-       <a href="crates/rgpot_core/eindir.html#rgpot_core-eindir-rgpot_fused_settings_default"><code class="xref">fn rgpot_fused_settings_default</code></a> <em>(in rgpot_core::eindir)</em></td><td>
-       <em>Fill ``out`` with the default settings and the size of this library&#39;s</em></td></tr>
      <tr>
        <td></td>
        <td>
@@ -807,11 +337,6 @@ data-aria-dark="Switch to auto color mode">
      <tr>
        <td></td>
        <td>
-       <a href="crates/rgpot_core/eindir.html#rgpot_core-eindir-rgpot_potential_fused_error_kind"><code class="xref">fn rgpot_potential_fused_error_kind</code></a> <em>(in rgpot_core::eindir)</em></td><td>
-       <em>The kind of failure stored for the last geometry ``pot`` evaluated through</em></td></tr>
-     <tr>
-       <td></td>
-       <td>
        <a href="crates/rgpot_core/eindir.html#rgpot_core-eindir-rgpot_potential_new_eindir"><code class="xref">fn rgpot_potential_new_eindir</code></a> <em>(in rgpot_core::eindir)</em></td><td>
        <em>Create a potential that is ALSO a valid eindir objective.</em></td></tr>
      <tr>
@@ -822,33 +347,8 @@ data-aria-dark="Switch to auto color mode">
      <tr>
        <td></td>
        <td>
-       <a href="crates/rgpot_core/eindir.html#rgpot_core-eindir-rgpot_potential_set_fused_settings"><code class="xref">fn rgpot_potential_set_fused_settings</code></a> <em>(in rgpot_core::eindir)</em></td><td>
-       <em>Install the engine settings that key the fused cache of ``pot``.</em></td></tr>
-     <tr>
-       <td></td>
-       <td>
        <a href="crates/rgpot_core/eindir.html#rgpot_core-eindir-rgpot_potential_set_peer_capabilities"><code class="xref">fn rgpot_potential_set_peer_capabilities</code></a> <em>(in rgpot_core::eindir)</em></td><td>
        <em>Install the ``Capabilities`` message of the peer behind ``pot``, checked</em></td></tr>
-     <tr>
-       <td></td>
-       <td>
-       <a href="crates/rgpot_core/engine.html#rgpot_core-engine-builtin_params"><code class="xref">fn builtin_params</code></a> <em>(in rgpot_core::engine)</em></td><td>
-       <em>Encode the schema&#39;s BuiltinParams message for an engine&#39;s default potential.</em></td></tr>
-     <tr>
-       <td></td>
-       <td>
-       <a href="crates/rgpot_core/jet.html#rgpot_core-jet-serve_taylor_jet"><code class="xref">fn serve_taylor_jet</code></a> <em>(in rgpot_core::jet)</em></td><td>
-       <em>Answer a jet callback from a ``TaylorJet``: read the positions of</em></td></tr>
-     <tr>
-       <td></td>
-       <td>
-       <a href="crates/rgpot_core/md_session.html#rgpot_core-md_session-maxwell_boltzmann_velocities"><code class="xref">fn maxwell_boltzmann_velocities</code></a> <em>(in rgpot_core::md_session)</em></td><td>
-       <em>Maxwell-Boltzmann velocities in Angstrom/ps for ``masses`` in amu.</em></td></tr>
-     <tr>
-       <td></td>
-       <td>
-       <a href="crates/rgpot_core/mdi.html#rgpot_core-mdi-serve_mdi"><code class="xref">fn serve_mdi</code></a> <em>(in rgpot_core::mdi)</em></td><td>
-       <em>Serve one MDI communicator from any rgpot potential.</em></td></tr>
      <tr>
        <td></td>
        <td>
@@ -879,16 +379,6 @@ data-aria-dark="Switch to auto color mode">
        <td>
        <a href="crates/rgpot_core/status.html#rgpot_core-status-rgpot_last_error"><code class="xref">fn rgpot_last_error</code></a> <em>(in rgpot_core::status)</em></td><td>
        <em>Retrieve a pointer to the last error message for the current thread.</em></td></tr>
-     <tr>
-       <td></td>
-       <td>
-       <a href="crates/rgpot_core/status.html#rgpot_core-status-rgpot_set_last_error"><code class="xref">fn rgpot_set_last_error</code></a> <em>(in rgpot_core::status)</em></td><td>
-       <em>Set the error message of the current thread from C or C++.</em></td></tr>
-     <tr>
-       <td></td>
-       <td>
-       <a href="crates/rgpot_core/taylor.html#rgpot_core-taylor-side"><code class="xref">fn side</code></a> <em>(in rgpot_core::taylor)</em></td><td>
-       <em>The side of ``threshold`` on which all of ``value`` lies.</em></td></tr>
      <tr>
        <td></td>
        <td>
@@ -964,116 +454,6 @@ data-aria-dark="Switch to auto color mode">
        <td>
        <a href="crates/rgpot_core/version.html#rgpot_core-version-rgpot_version_patch"><code class="xref">fn rgpot_version_patch</code></a> <em>(in rgpot_core::version)</em></td><td>
        <em>Patch version of the loaded library.</em></td></tr>
-     <tr>
-       <td></td>
-       <td>
-       <a href="crates/rgpot_pair/lib.html#rgpot_pair-binary_lj"><code class="xref">fn binary_lj</code></a> <em>(in rgpot_pair)</em></td><td>
-       <em>Binary Lennard-Jones. Species A is the first ``n_a`` atoms.</em></td></tr>
-     <tr>
-       <td></td>
-       <td>
-       <a href="crates/rgpot_pair/lib.html#rgpot_pair-cambridge_morse"><code class="xref">fn cambridge_morse</code></a> <em>(in rgpot_pair)</em></td><td>
-       <em>Cambridge Morse energy and gradient. ``positions`` is ``3n`` coordinates.</em></td></tr>
-     <tr>
-       <td></td>
-       <td>
-       <a href="crates/rgpot_pair/lib.html#rgpot_pair-cluster_lj"><code class="xref">fn cluster_lj</code></a> <em>(in rgpot_pair)</em></td><td>
-       <em>Reduced Lennard-Jones energy and gradient. ``positions`` is ``3n`` coordinates.</em></td></tr>
-     <tr>
-       <td></td>
-       <td>
-       <a href="crates/rgpot_pair/lib.html#rgpot_pair-fcc_power_sum"><code class="xref">fn fcc_power_sum</code></a> <em>(in rgpot_pair)</em></td><td>
-       <em>FCC lattice sum of ``(r_nn / r)^power`` through cubic index 32.</em></td></tr>
-     <tr>
-       <td></td>
-       <td>
-       <a href="crates/rgpot_pair/lib.html#rgpot_pair-gupta"><code class="xref">fn gupta</code></a> <em>(in rgpot_pair)</em></td><td>
-       <em>Cleri–Rosato Gupta energy and gradient.</em></td></tr>
-     <tr>
-       <td></td>
-       <td>
-       <a href="crates/rgpot_pair/lib.html#rgpot_pair-lennard_jones_scales"><code class="xref">fn lennard_jones_scales</code></a> <em>(in rgpot_pair)</em></td><td>
-       <em>Nearest-neighbor distance ``sigma * 2^(1/6)`` and well depth ``epsilon``.</em></td></tr>
-     <tr>
-       <td></td>
-       <td>
-       <a href="crates/rgpot_pair/lib.html#rgpot_pair-lj_arithmetic"><code class="xref">fn lj_arithmetic</code></a> <em>(in rgpot_pair)</em></td><td>
-       <em>Arithmetic-mean diameters. Energy is ``4 * sum (s^12 - s^6)``.</em></td></tr>
-     <tr>
-       <td></td>
-       <td>
-       <a href="crates/rgpot_pair/lib.html#rgpot_pair-lj_atom_energies"><code class="xref">fn lj_atom_energies</code></a> <em>(in rgpot_pair)</em></td><td>
-       <em>Pair energy added to both atoms. The total is half the sum.</em></td></tr>
-     <tr>
-       <td></td>
-       <td>
-       <a href="crates/rgpot_pair/lib.html#rgpot_pair-lj_curvature_pairs"><code class="xref">fn lj_curvature_pairs</code></a> <em>(in rgpot_pair)</em></td><td>
-       <em>Energy, ``(dV/dr) / r``, and ``d2V/dr2`` for a list of squared distances.</em></td></tr>
-     <tr>
-       <td></td>
-       <td>
-       <a href="crates/rgpot_pair/lib.html#rgpot_pair-lj_gradient"><code class="xref">fn lj_gradient</code></a> <em>(in rgpot_pair)</em></td><td>
-       <em>Whole-configuration energy and gradient. `cutoff &lt;= 0` keeps every pair.</em></td></tr>
-     <tr>
-       <td></td>
-       <td>
-       <a href="crates/rgpot_pair/lib.html#rgpot_pair-lj_pair"><code class="xref">fn lj_pair</code></a> <em>(in rgpot_pair)</em></td><td>
-       <em>Pair energy, ``(dV/dr) / r``, and ``d2V/dr2``.</em></td></tr>
-     <tr>
-       <td></td>
-       <td>
-       <a href="crates/rgpot_pair/lib.html#rgpot_pair-lj_partial"><code class="xref">fn lj_partial</code></a> <em>(in rgpot_pair)</em></td><td>
-       <em>Gradient on the moved atoms only.</em></td></tr>
-     <tr>
-       <td></td>
-       <td>
-       <a href="crates/rgpot_pair/lib.html#rgpot_pair-lj_unit"><code class="xref">fn lj_unit</code></a> <em>(in rgpot_pair)</em></td><td>
-       <em>Unit Lennard-Jones tree. ``r2`` must be finite and positive.</em></td></tr>
-     <tr>
-       <td></td>
-       <td>
-       <a href="crates/rgpot_pair/lib.html#rgpot_pair-morse_gradient"><code class="xref">fn morse_gradient</code></a> <em>(in rgpot_pair)</em></td><td>
-       <em>Morse cluster energy and gradient.</em></td></tr>
-     <tr>
-       <td></td>
-       <td>
-       <a href="crates/rgpot_pair/lib.html#rgpot_pair-morse_pair"><code class="xref">fn morse_pair</code></a> <em>(in rgpot_pair)</em></td><td>
-       <em>Morse pair. Unit ``epsilon`` and ``re`` take the Doye branch.</em></td></tr>
-     <tr>
-       <td></td>
-       <td>
-       <a href="crates/rgpot_pair/lib.html#rgpot_pair-morse_scales"><code class="xref">fn morse_scales</code></a> <em>(in rgpot_pair)</em></td><td>
-       <em>Morse minimum sits at ``re`` with depth ``epsilon``. ``rho`` does not move it.</em></td></tr>
-     <tr>
-       <td></td>
-       <td>
-       <a href="crates/rgpot_pair/lib.html#rgpot_pair-morse_unit"><code class="xref">fn morse_unit</code></a> <em>(in rgpot_pair)</em></td><td>
-       <em>Unit Morse tree at ``epsilon = 1`` and ``re = 1``. ``r2`` must be positive.</em></td></tr>
-     <tr>
-       <td></td>
-       <td>
-       <a href="crates/rgpot_pair/lib.html#rgpot_pair-sutton_chen_fcc_energy"><code class="xref">fn sutton_chen_fcc_energy</code></a> <em>(in rgpot_pair)</em></td><td>
-       <em>Energy per atom of the static fcc crystal at nearest-neighbor distance ``radius``.</em></td></tr>
-     <tr>
-       <td></td>
-       <td>
-       <a href="crates/rgpot_pair/lib.html#rgpot_pair-sutton_chen_gold"><code class="xref">fn sutton_chen_gold</code></a> <em>(in rgpot_pair)</em></td><td>
-       <em>Gold 10-8 row. ``epsilon`` is ``1.27930 * 10^-2`` eV and ``a`` is 4.08 Angstrom.</em></td></tr>
-     <tr>
-       <td></td>
-       <td>
-       <a href="crates/rgpot_pair/lib.html#rgpot_pair-sutton_chen_platinum"><code class="xref">fn sutton_chen_platinum</code></a> <em>(in rgpot_pair)</em></td><td>
-       <em>Platinum 10-8 row. ``epsilon`` is ``1.98330 * 10^-2`` eV and ``a`` is 3.92 Angstrom.</em></td></tr>
-     <tr>
-       <td></td>
-       <td>
-       <a href="crates/rgpot_pair/lib.html#rgpot_pair-sutton_chen_scales"><code class="xref">fn sutton_chen_scales</code></a> <em>(in rgpot_pair)</em></td><td>
-       <em>Bulk nearest-neighbor distance and cohesive well depth (positive).</em></td></tr>
-     <tr>
-       <td></td>
-       <td>
-       <a href="crates/rgpot_pair/lib.html#rgpot_pair-tip4p_sites"><code class="xref">fn tip4p_sites</code></a> <em>(in rgpot_pair)</em></td><td>
-       <em>TIP4P site energy. Sites are molecule-major O, H, H, M.</em></td></tr>
      <tr class="pcap"><td></td><td>&#160;</td><td></td></tr>
      <tr class="cap" id="cap-Modules"><td></td><td>
        <strong>Modules</strong></td><td></td></tr>
@@ -1090,28 +470,8 @@ data-aria-dark="Switch to auto color mode">
      <tr>
        <td></td>
        <td>
-       <a href="crates/rgpot_core/c_api/eam_table.html#rgpot_core-c_api-eam_table"><code class="xref">module eam_table</code></a> <em>(in rgpot_core::c_api)</em></td><td>
-       <em>C API constructor of the tabulated EAM potential.</em></td></tr>
-     <tr>
-       <td></td>
-       <td>
-       <a href="crates/rgpot_core/c_api/hessian.html#rgpot_core-c_api-hessian"><code class="xref">module hessian</code></a> <em>(in rgpot_core::c_api)</em></td><td>
-       <em>C API for dense Hessians of a potential handle, and for the capabilities</em></td></tr>
-     <tr>
-       <td></td>
-       <td>
        <a href="crates/rgpot_core/c_api/hvp.html#rgpot_core-c_api-hvp"><code class="xref">module hvp</code></a> <em>(in rgpot_core::c_api)</em></td><td>
        <em>C API for Hessian-vector products of a potential handle.</em></td></tr>
-     <tr>
-       <td></td>
-       <td>
-       <a href="crates/rgpot_core/c_api/jet.html#rgpot_core-c_api-jet"><code class="xref">module jet</code></a> <em>(in rgpot_core::c_api)</em></td><td>
-       <em>C API for validated Taylor jets of a potential handle.</em></td></tr>
-     <tr>
-       <td></td>
-       <td>
-       <a href="crates/rgpot_core/c_api/mdi.html#rgpot_core-c_api-mdi"><code class="xref">module mdi</code></a> <em>(in rgpot_core::c_api)</em></td><td>
-       <em>C entry point for the optional MDI engine frontend.</em></td></tr>
      <tr>
        <td></td>
        <td>
@@ -1130,23 +490,8 @@ data-aria-dark="Switch to auto color mode">
      <tr>
        <td></td>
        <td>
-       <a href="crates/rgpot_core/ch5_2008.html#rgpot_core-ch5_2008"><code class="xref">module ch5_2008</code></a> <em>(in rgpot_core)</em></td><td>
-       <em>Exact Taylor jet of the CH5 2008 surface.</em></td></tr>
-     <tr>
-       <td></td>
-       <td>
-       <a href="crates/rgpot_core/common_capnp.html#rgpot_core-common_capnp"><code class="xref">module common_capnp</code></a> <em>(in rgpot_core)</em></td><td>
-       <em>Auto-generated bindings for ``common.capnp``, which ``Potentials.capnp``</em></td></tr>
-     <tr>
-       <td></td>
-       <td>
        <a href="crates/rgpot_core/compat.html#rgpot_core-compat"><code class="xref">module compat</code></a> <em>(in rgpot_core)</em></td><td>
        <em>Capability handshake: decide from a backend&#39;s ``Capabilities`` message</em></td></tr>
-     <tr>
-       <td></td>
-       <td>
-       <a href="crates/rgpot_core/eam_table.html#rgpot_core-eam_table"><code class="xref">module eam_table</code></a> <em>(in rgpot_core)</em></td><td>
-       <em>Tabulated embedded atom method (EAM) potentials read from DYNAMO tables.</em></td></tr>
      <tr>
        <td></td>
        <td>
@@ -1155,38 +500,8 @@ data-aria-dark="Switch to auto color mode">
      <tr>
        <td></td>
        <td>
-       <a href="crates/rgpot_core/engine.html#rgpot_core-engine"><code class="xref">module engine</code></a> <em>(in rgpot_core)</em></td><td>
-       <em>Native loader for the generic engine C ABI of ``rgpot/engine_c_abi.h``.</em></td></tr>
-     <tr>
-       <td></td>
-       <td>
-       <a href="crates/rgpot_core/fused.html#rgpot_core-fused"><code class="xref">module fused</code></a> <em>(in rgpot_core)</em></td><td>
-       <em>One cache for every fused potential evaluation.</em></td></tr>
-     <tr>
-       <td></td>
-       <td>
-       <a href="crates/rgpot_core/hessian.html#rgpot_core-hessian"><code class="xref">module hessian</code></a> <em>(in rgpot_core)</em></td><td>
-       <em>Dense Hessians of a potential handle, and what every derivative entry</em></td></tr>
-     <tr>
-       <td></td>
-       <td>
        <a href="crates/rgpot_core/hvp.html#rgpot_core-hvp"><code class="xref">module hvp</code></a> <em>(in rgpot_core)</em></td><td>
        <em>Hessian-vector products of a potential handle.</em></td></tr>
-     <tr>
-       <td></td>
-       <td>
-       <a href="crates/rgpot_core/jet.html#rgpot_core-jet"><code class="xref">module jet</code></a> <em>(in rgpot_core)</em></td><td>
-       <em>Validated Taylor jets of a potential along a line.</em></td></tr>
-     <tr>
-       <td></td>
-       <td>
-       <a href="crates/rgpot_core/md_session.html#rgpot_core-md_session"><code class="xref">module md_session</code></a> <em>(in rgpot_core)</em></td><td>
-       <em>Engine-neutral molecular-dynamics session contract.</em></td></tr>
-     <tr>
-       <td></td>
-       <td>
-       <a href="crates/rgpot_core/mdi.html#rgpot_core-mdi"><code class="xref">module mdi</code></a> <em>(in rgpot_core)</em></td><td>
-       <em>Optional MolSSI Driver Interface engine frontend.</em></td></tr>
      <tr>
        <td></td>
        <td>
@@ -1220,11 +535,6 @@ data-aria-dark="Switch to auto color mode">
      <tr>
        <td></td>
        <td>
-       <a href="crates/rgpot_core/taylor.html#rgpot_core-taylor"><code class="xref">module taylor</code></a> <em>(in rgpot_core)</em></td><td>
-       <em>Truncated Taylor series with interval coefficients.</em></td></tr>
-     <tr>
-       <td></td>
-       <td>
        <a href="crates/rgpot_core/tensor.html#rgpot_core-tensor"><code class="xref">module tensor</code></a> <em>(in rgpot_core)</em></td><td>
        <em>DLPack tensor helpers for creating, freeing, and validating tensors.</em></td></tr>
      <tr>
@@ -1235,11 +545,6 @@ data-aria-dark="Switch to auto color mode">
      <tr>
        <td></td>
        <td>
-       <a href="crates/rgpot_core/units.html#rgpot_core-units"><code class="xref">module units</code></a> <em>(in rgpot_core)</em></td><td>
-       <em>Native rgpot (eV, Angstrom) to atomic-unit conversion.</em></td></tr>
-     <tr>
-       <td></td>
-       <td>
        <a href="crates/rgpot_core/version.html#rgpot_core-version"><code class="xref">module version</code></a> <em>(in rgpot_core)</em></td><td>
        <em>Version of the loaded library, for callers to check against the header</em></td></tr>
      <tr class="pcap"><td></td><td>&#160;</td><td></td></tr>
@@ -1247,1782 +552,309 @@ data-aria-dark="Switch to auto color mode">
        <strong>Structs</strong></td><td></td></tr>
      <tr>
        <td><img src="_static/minus.png" class="toggler"
-              id="toggle-18" style="display: none" alt="-" /></td>
-       <td>
-       <a href="crates/rgpot_core/ch5_2008.html#rgpot_core-ch5_2008-Ch52008"><code class="xref">struct Ch52008</code></a> <em>(in rgpot_core::ch5_2008)</em></td><td>
-       <em>The CH5 2008 surface, Bohr in and Hartree out.</em></td></tr>
-     <tr>
-       <td><img src="_static/minus.png" class="toggler"
-              id="toggle-19" style="display: none" alt="-" /></td>
+              id="toggle-4" style="display: none" alt="-" /></td>
        <td>
        <a href="crates/rgpot_core/compat.html#rgpot_core-compat-Expectation"><code class="xref">struct Expectation</code></a> <em>(in rgpot_core::compat)</em></td><td>
        <em>What the host requires of a backend.</em></td></tr>
-     <tr class="cg-19">
+     <tr class="cg-4">
        <td></td>
        <td>&#160;&#160;&#160;
        <a href="crates/rgpot_core/compat.html#rgpot_core-compat-Expectation-bridge_abi_major"><code class="xref">bridge_abi_major</code></a></td><td>
        <em></em></td></tr>
-     <tr class="cg-19">
+     <tr class="cg-4">
        <td></td>
        <td>&#160;&#160;&#160;
        <a href="crates/rgpot_core/compat.html#rgpot_core-compat-Expectation-bridge_abi_minor_max"><code class="xref">bridge_abi_minor_max</code></a></td><td>
        <em>Highest bridge minor the host can consume.</em></td></tr>
-     <tr class="cg-19">
+     <tr class="cg-4">
        <td></td>
        <td>&#160;&#160;&#160;
        <a href="crates/rgpot_core/compat.html#rgpot_core-compat-Expectation-bridge_features"><code class="xref">bridge_features</code></a></td><td>
        <em>Bridge feature bits the host understands.</em></td></tr>
-     <tr class="cg-19">
+     <tr class="cg-4">
        <td></td>
        <td>&#160;&#160;&#160;
        <a href="crates/rgpot_core/compat.html#rgpot_core-compat-Expectation-bridge_layout"><code class="xref">bridge_layout</code></a></td><td>
        <em></em></td></tr>
-     <tr class="cg-19">
+     <tr class="cg-4">
        <td></td>
        <td>&#160;&#160;&#160;
        <a href="crates/rgpot_core/compat.html#rgpot_core-compat-Expectation-dlpack_major"><code class="xref">dlpack_major</code></a></td><td>
        <em></em></td></tr>
-     <tr class="cg-19">
+     <tr class="cg-4">
        <td></td>
        <td>&#160;&#160;&#160;
        <a href="crates/rgpot_core/compat.html#rgpot_core-compat-Expectation-dlpack_minor_max"><code class="xref">dlpack_minor_max</code></a></td><td>
        <em>Highest DLPack minor the host can consume.</em></td></tr>
-     <tr class="cg-19">
+     <tr class="cg-4">
        <td></td>
        <td>&#160;&#160;&#160;
        <a href="crates/rgpot_core/compat.html#rgpot_core-compat-Expectation-family"><code class="xref">family</code></a></td><td>
        <em></em></td></tr>
-     <tr class="cg-19">
+     <tr class="cg-4">
        <td></td>
        <td>&#160;&#160;&#160;
        <a href="crates/rgpot_core/compat.html#rgpot_core-compat-Expectation-protocol_major"><code class="xref">protocol_major</code></a></td><td>
        <em></em></td></tr>
-     <tr class="cg-19">
+     <tr class="cg-4">
        <td></td>
        <td>&#160;&#160;&#160;
        <a href="crates/rgpot_core/compat.html#rgpot_core-compat-Expectation-protocol_minor_min"><code class="xref">protocol_minor_min</code></a></td><td>
        <em>Lowest protocol minor the host accepts.</em></td></tr>
-     <tr class="cg-19">
+     <tr class="cg-4">
        <td></td>
        <td>&#160;&#160;&#160;
        <a href="crates/rgpot_core/compat.html#rgpot_core-compat-Expectation-required_operations"><code class="xref">required_operations</code></a></td><td>
        <em></em></td></tr>
-     <tr class="cg-19">
+     <tr class="cg-4">
        <td></td>
        <td>&#160;&#160;&#160;
        <a href="crates/rgpot_core/compat.html#rgpot_core-compat-Expectation-schema_id"><code class="xref">schema_id</code></a></td><td>
        <em></em></td></tr>
      <tr>
        <td><img src="_static/minus.png" class="toggler"
-              id="toggle-20" style="display: none" alt="-" /></td>
-       <td>
-       <a href="crates/rgpot_core/eam_table.html#rgpot_core-eam_table-EamEvaluation"><code class="xref">struct EamEvaluation</code></a> <em>(in rgpot_core::eam_table)</em></td><td>
-       <em>Energy in eV and forces in eV/Angstrom of one geometry.</em></td></tr>
-     <tr class="cg-20">
-       <td></td>
-       <td>&#160;&#160;&#160;
-       <a href="crates/rgpot_core/eam_table.html#rgpot_core-eam_table-EamEvaluation-energy"><code class="xref">energy</code></a></td><td>
-       <em>Potential energy.</em></td></tr>
-     <tr class="cg-20">
-       <td></td>
-       <td>&#160;&#160;&#160;
-       <a href="crates/rgpot_core/eam_table.html#rgpot_core-eam_table-EamEvaluation-forces"><code class="xref">forces</code></a></td><td>
-       <em>Minus the gradient of the energy, ``3 * n_atoms`` values.</em></td></tr>
-     <tr>
-       <td><img src="_static/minus.png" class="toggler"
-              id="toggle-21" style="display: none" alt="-" /></td>
-       <td>
-       <a href="crates/rgpot_core/eam_table.html#rgpot_core-eam_table-EamTable"><code class="xref">struct EamTable</code></a> <em>(in rgpot_core::eam_table)</em></td><td>
-       <em>Tabulated functions after the LAMMPS ``file2array`` step. Entry ``m`` of an</em></td></tr>
-     <tr>
-       <td><img src="_static/minus.png" class="toggler"
-              id="toggle-22" style="display: none" alt="-" /></td>
-       <td>
-       <a href="crates/rgpot_core/eam_table.html#rgpot_core-eam_table-EamTablePotential"><code class="xref">struct EamTablePotential</code></a> <em>(in rgpot_core::eam_table)</em></td><td>
-       <em>A table with its cubics, and the evaluation of a geometry.</em></td></tr>
-     <tr>
-       <td><img src="_static/minus.png" class="toggler"
-              id="toggle-23" style="display: none" alt="-" /></td>
+              id="toggle-5" style="display: none" alt="-" /></td>
        <td>
        <a href="crates/rgpot_core/eindir.html#rgpot_core-eindir-rgpot_eval_counts_t"><code class="xref">struct rgpot_eval_counts_t</code></a> <em>(in rgpot_core::eindir)</em></td><td>
        <em>Evaluations a potential handle has answered, split by origin.</em></td></tr>
-     <tr class="cg-23">
+     <tr class="cg-5">
        <td></td>
        <td>&#160;&#160;&#160;
        <a href="crates/rgpot_core/eindir.html#rgpot_core-eindir-rgpot_eval_counts_t-computed"><code class="xref">computed</code></a></td><td>
-       <em>Number of callback evaluations.</em></td></tr>
-     <tr class="cg-23">
+       <em></em></td></tr>
+     <tr class="cg-5">
        <td></td>
        <td>&#160;&#160;&#160;
        <a href="crates/rgpot_core/eindir.html#rgpot_core-eindir-rgpot_eval_counts_t-served"><code class="xref">served</code></a></td><td>
-       <em>Number of results served from the fused cache.</em></td></tr>
+       <em></em></td></tr>
      <tr>
        <td><img src="_static/minus.png" class="toggler"
-              id="toggle-24" style="display: none" alt="-" /></td>
+              id="toggle-6" style="display: none" alt="-" /></td>
        <td>
        <a href="crates/rgpot_core/eindir.html#rgpot_core-eindir-rgpot_fused_cache_t"><code class="xref">struct rgpot_fused_cache_t</code></a> <em>(in rgpot_core::eindir)</em></td><td>
        <em>Opaque cache of the last fused energy and gradient evaluation.</em></td></tr>
      <tr>
        <td><img src="_static/minus.png" class="toggler"
-              id="toggle-25" style="display: none" alt="-" /></td>
-       <td>
-       <a href="crates/rgpot_core/eindir.html#rgpot_core-eindir-rgpot_fused_settings_t"><code class="xref">struct rgpot_fused_settings_t</code></a> <em>(in rgpot_core::eindir)</em></td><td>
-       <em>Engine settings that change the answer of a fused evaluation, for the C</em></td></tr>
-     <tr class="cg-25">
-       <td></td>
-       <td>&#160;&#160;&#160;
-       <a href="crates/rgpot_core/eindir.html#rgpot_core-eindir-rgpot_fused_settings_t-accuracy"><code class="xref">accuracy</code></a></td><td>
-       <em>Numerical accuracy level of the engine.</em></td></tr>
-     <tr class="cg-25">
-       <td></td>
-       <td>&#160;&#160;&#160;
-       <a href="crates/rgpot_core/eindir.html#rgpot_core-eindir-rgpot_fused_settings_t-charge"><code class="xref">charge</code></a></td><td>
-       <em>Total charge, in elementary charges.</em></td></tr>
-     <tr class="cg-25">
-       <td></td>
-       <td>&#160;&#160;&#160;
-       <a href="crates/rgpot_core/eindir.html#rgpot_core-eindir-rgpot_fused_settings_t-electronic_temperature"><code class="xref">electronic_temperature</code></a></td><td>
-       <em>Electronic temperature, in kelvin.</em></td></tr>
-     <tr class="cg-25">
-       <td></td>
-       <td>&#160;&#160;&#160;
-       <a href="crates/rgpot_core/eindir.html#rgpot_core-eindir-rgpot_fused_settings_t-engine_build"><code class="xref">engine_build</code></a></td><td>
-       <em>NUL-terminated build or version string of the engine, or NULL.</em></td></tr>
-     <tr class="cg-25">
-       <td></td>
-       <td>&#160;&#160;&#160;
-       <a href="crates/rgpot_core/eindir.html#rgpot_core-eindir-rgpot_fused_settings_t-periodic"><code class="xref">periodic</code></a></td><td>
-       <em>Bit ``i`` is set when the cell is periodic along vector ``i``.</em></td></tr>
-     <tr class="cg-25">
-       <td></td>
-       <td>&#160;&#160;&#160;
-       <a href="crates/rgpot_core/eindir.html#rgpot_core-eindir-rgpot_fused_settings_t-scc_max_iterations"><code class="xref">scc_max_iterations</code></a></td><td>
-       <em>SCC iteration budget.</em></td></tr>
-     <tr class="cg-25">
-       <td></td>
-       <td>&#160;&#160;&#160;
-       <a href="crates/rgpot_core/eindir.html#rgpot_core-eindir-rgpot_fused_settings_t-scc_mixer"><code class="xref">scc_mixer</code></a></td><td>
-       <em>NUL-terminated name of the SCC mixer, or NULL.</em></td></tr>
-     <tr class="cg-25">
-       <td></td>
-       <td>&#160;&#160;&#160;
-       <a href="crates/rgpot_core/eindir.html#rgpot_core-eindir-rgpot_fused_settings_t-spin"><code class="xref">spin</code></a></td><td>
-       <em>Number of unpaired electrons.</em></td></tr>
-     <tr class="cg-25">
-       <td></td>
-       <td>&#160;&#160;&#160;
-       <a href="crates/rgpot_core/eindir.html#rgpot_core-eindir-rgpot_fused_settings_t-struct_size"><code class="xref">struct_size</code></a></td><td>
-       <em>``sizeof`` of the struct the caller compiled against.</em></td></tr>
-     <tr>
-       <td><img src="_static/minus.png" class="toggler"
-              id="toggle-26" style="display: none" alt="-" /></td>
+              id="toggle-7" style="display: none" alt="-" /></td>
        <td>
        <a href="crates/rgpot_core/eindir.html#rgpot_core-eindir-rgpot_potential_t"><code class="xref">struct rgpot_potential_t</code></a> <em>(in rgpot_core::eindir)</em></td><td>
        <em>Superset potential: embeds ``eindir_objective_t`` as its first member.</em></td></tr>
-     <tr class="cg-26">
+     <tr class="cg-7">
        <td></td>
        <td>&#160;&#160;&#160;
        <a href="crates/rgpot_core/eindir.html#rgpot_core-eindir-rgpot_potential_t-atomic_numbers"><code class="xref">atomic_numbers</code></a></td><td>
        <em>Atomic numbers, heap-allocated (len = n_atoms), owned by this struct.</em></td></tr>
-     <tr class="cg-26">
+     <tr class="cg-7">
        <td></td>
        <td>&#160;&#160;&#160;
        <a href="crates/rgpot_core/eindir.html#rgpot_core-eindir-rgpot_potential_t-base"><code class="xref">base</code></a></td><td>
        <em>Embedded eindir base: the IS-A relationship lives here.</em></td></tr>
-     <tr class="cg-26">
+     <tr class="cg-7">
        <td></td>
        <td>&#160;&#160;&#160;
        <a href="crates/rgpot_core/eindir.html#rgpot_core-eindir-rgpot_potential_t-box_matrix"><code class="xref">box_matrix</code></a></td><td>
        <em>Box matrix copied at construction. Nine doubles, lattice vectors as</em></td></tr>
-     <tr class="cg-26">
+     <tr class="cg-7">
        <td></td>
        <td>&#160;&#160;&#160;
        <a href="crates/rgpot_core/eindir.html#rgpot_core-eindir-rgpot_potential_t-callback"><code class="xref">callback</code></a></td><td>
        <em>The underlying rgpot force/energy callback.</em></td></tr>
-     <tr class="cg-26">
+     <tr class="cg-7">
        <td></td>
        <td>&#160;&#160;&#160;
        <a href="crates/rgpot_core/eindir.html#rgpot_core-eindir-rgpot_potential_t-n_atoms"><code class="xref">n_atoms</code></a></td><td>
        <em>Atom count; set by ``rgpot_potential_new_eindir``.</em></td></tr>
-     <tr class="cg-26">
+     <tr class="cg-7">
        <td></td>
        <td>&#160;&#160;&#160;
        <a href="crates/rgpot_core/eindir.html#rgpot_core-eindir-rgpot_potential_t-pot_free_fn"><code class="xref">pot_free_fn</code></a></td><td>
        <em>Optional destructor for ``pot_user_data``.</em></td></tr>
-     <tr class="cg-26">
+     <tr class="cg-7">
        <td></td>
        <td>&#160;&#160;&#160;
        <a href="crates/rgpot_core/eindir.html#rgpot_core-eindir-rgpot_potential_t-pot_user_data"><code class="xref">pot_user_data</code></a></td><td>
        <em>Opaque context for ``callback`` (distinct from ``base.user_data``).</em></td></tr>
      <tr>
        <td><img src="_static/minus.png" class="toggler"
-              id="toggle-27" style="display: none" alt="-" /></td>
+              id="toggle-8" style="display: none" alt="-" /></td>
        <td>
-       <a href="crates/rgpot_core/engine.html#rgpot_core-engine-CoupledWellConfig"><code class="xref">struct CoupledWellConfig</code></a> <em>(in rgpot_core::engine)</em></td><td>
-       <em>Parameters for ``libcoupled_well_engine``.</em></td></tr>
-     <tr class="cg-27">
+       <a href="crates/rgpot_core/hvp.html#rgpot_core-hvp-HvpCentre"><code class="xref">struct HvpCentre</code></a> <em>(in rgpot_core::hvp)</em></td><td>
+       <em>Energy, variance and forces (``3 * n_atoms``, row-major) at a centre.</em></td></tr>
+     <tr class="cg-8">
        <td></td>
        <td>&#160;&#160;&#160;
-       <a href="crates/rgpot_core/engine.html#rgpot_core-engine-CoupledWellConfig-atomic_number"><code class="xref">atomic_number</code></a></td><td>
-       <em>Atomic number accepted by the engine.</em></td></tr>
-     <tr class="cg-27">
-       <td></td>
-       <td>&#160;&#160;&#160;
-       <a href="crates/rgpot_core/engine.html#rgpot_core-engine-CoupledWellConfig-barrier_energy"><code class="xref">barrier_energy</code></a></td><td>
-       <em>Quartic barrier energy ``V0`` in eV.</em></td></tr>
-     <tr class="cg-27">
-       <td></td>
-       <td>&#160;&#160;&#160;
-       <a href="crates/rgpot_core/engine.html#rgpot_core-engine-CoupledWellConfig-coupling"><code class="xref">coupling</code></a></td><td>
-       <em>Coupling coefficient ``alpha`` in inverse Angstrom.</em></td></tr>
-     <tr class="cg-27">
-       <td></td>
-       <td>&#160;&#160;&#160;
-       <a href="crates/rgpot_core/engine.html#rgpot_core-engine-CoupledWellConfig-magic"><code class="xref">magic</code></a></td><td>
-       <em>Configuration identity.</em></td></tr>
-     <tr class="cg-27">
-       <td></td>
-       <td>&#160;&#160;&#160;
-       <a href="crates/rgpot_core/engine.html#rgpot_core-engine-CoupledWellConfig-reserved0"><code class="xref">reserved0</code></a></td><td>
-       <em>Must be zero.</em></td></tr>
-     <tr class="cg-27">
-       <td></td>
-       <td>&#160;&#160;&#160;
-       <a href="crates/rgpot_core/engine.html#rgpot_core-engine-CoupledWellConfig-reserved1"><code class="xref">reserved1</code></a></td><td>
-       <em>Must be zero.</em></td></tr>
-     <tr class="cg-27">
-       <td></td>
-       <td>&#160;&#160;&#160;
-       <a href="crates/rgpot_core/engine.html#rgpot_core-engine-CoupledWellConfig-size"><code class="xref">size</code></a></td><td>
-       <em>Message size in bytes (minimum ``COUPLED_WELL_CONFIG_MIN_SIZE``).</em></td></tr>
-     <tr class="cg-27">
-       <td></td>
-       <td>&#160;&#160;&#160;
-       <a href="crates/rgpot_core/engine.html#rgpot_core-engine-CoupledWellConfig-transverse_spring"><code class="xref">transverse_spring</code></a></td><td>
-       <em>Transverse spring constant ``k`` in eV/Angstrom squared.</em></td></tr>
-     <tr class="cg-27">
-       <td></td>
-       <td>&#160;&#160;&#160;
-       <a href="crates/rgpot_core/engine.html#rgpot_core-engine-CoupledWellConfig-version"><code class="xref">version</code></a></td><td>
-       <em>Configuration layout version.</em></td></tr>
-     <tr class="cg-27">
-       <td></td>
-       <td>&#160;&#160;&#160;
-       <a href="crates/rgpot_core/engine.html#rgpot_core-engine-CoupledWellConfig-well_position"><code class="xref">well_position</code></a></td><td>
-       <em>Position ``x0`` of either minimum along x in Angstrom.</em></td></tr>
-     <tr>
-       <td><img src="_static/minus.png" class="toggler"
-              id="toggle-28" style="display: none" alt="-" /></td>
-       <td>
-       <a href="crates/rgpot_core/engine.html#rgpot_core-engine-DerivativeReport"><code class="xref">struct DerivativeReport</code></a> <em>(in rgpot_core::engine)</em></td><td>
-       <em>Roundoff report of one derivative call: ``operations`` times the machine</em></td></tr>
-     <tr class="cg-28">
-       <td></td>
-       <td>&#160;&#160;&#160;
-       <a href="crates/rgpot_core/engine.html#rgpot_core-engine-DerivativeReport-operations"><code class="xref">operations</code></a></td><td>
-       <em>Arithmetic operations of the evaluation.</em></td></tr>
-     <tr class="cg-28">
-       <td></td>
-       <td>&#160;&#160;&#160;
-       <a href="crates/rgpot_core/engine.html#rgpot_core-engine-DerivativeReport-scale"><code class="xref">scale</code></a></td><td>
-       <em>Largest magnitude among the gradient and the returned orders.</em></td></tr>
-     <tr>
-       <td><img src="_static/minus.png" class="toggler"
-              id="toggle-29" style="display: none" alt="-" /></td>
-       <td>
-       <a href="crates/rgpot_core/engine.html#rgpot_core-engine-EngineCacheCounts"><code class="xref">struct EngineCacheCounts</code></a> <em>(in rgpot_core::engine)</em></td><td>
-       <em>Geometry results obtained from one attached rgpot result cache.</em></td></tr>
-     <tr class="cg-29">
-       <td></td>
-       <td>&#160;&#160;&#160;
-       <a href="crates/rgpot_core/engine.html#rgpot_core-engine-EngineCacheCounts-computed"><code class="xref">computed</code></a></td><td>
-       <em>Geometry results evaluated by the kernel.</em></td></tr>
-     <tr class="cg-29">
-       <td></td>
-       <td>&#160;&#160;&#160;
-       <a href="crates/rgpot_core/engine.html#rgpot_core-engine-EngineCacheCounts-served"><code class="xref">served</code></a></td><td>
-       <em>Geometry results read from the cache.</em></td></tr>
-     <tr>
-       <td><img src="_static/minus.png" class="toggler"
-              id="toggle-30" style="display: none" alt="-" /></td>
-       <td>
-       <a href="crates/rgpot_core/engine.html#rgpot_core-engine-EngineCaps"><code class="xref">struct EngineCaps</code></a> <em>(in rgpot_core::engine)</em></td><td>
-       <em>Capabilities advertised by an engine instance via ``rgpot_engine_caps``.</em></td></tr>
-     <tr class="cg-30">
-       <td></td>
-       <td>&#160;&#160;&#160;
-       <a href="crates/rgpot_core/engine.html#rgpot_core-engine-EngineCaps-analytic_hvp"><code class="xref">analytic_hvp</code></a></td><td>
-       <em>Whether analytic HVP (``rgpot_engine_hvp``) is supported.</em></td></tr>
-     <tr class="cg-30">
-       <td></td>
-       <td>&#160;&#160;&#160;
-       <a href="crates/rgpot_core/engine.html#rgpot_core-engine-EngineCaps-batched"><code class="xref">batched</code></a></td><td>
-       <em>Whether ``rgpot_engine_force_batch`` is served natively.</em></td></tr>
-     <tr class="cg-30">
-       <td></td>
-       <td>&#160;&#160;&#160;
-       <a href="crates/rgpot_core/engine.html#rgpot_core-engine-EngineCaps-group_collective"><code class="xref">group_collective</code></a></td><td>
-       <em>Whether every rank of a calculator group enters each call.</em></td></tr>
-     <tr class="cg-30">
-       <td></td>
-       <td>&#160;&#160;&#160;
-       <a href="crates/rgpot_core/engine.html#rgpot_core-engine-EngineCaps-jet_order"><code class="xref">jet_order</code></a></td><td>
-       <em>Highest order of ``rgpot_engine_taylor_jet``; 0 when it is not served.</em></td></tr>
-     <tr class="cg-30">
-       <td></td>
-       <td>&#160;&#160;&#160;
-       <a href="crates/rgpot_core/engine.html#rgpot_core-engine-EngineCaps-per_image_instances"><code class="xref">per_image_instances</code></a></td><td>
-       <em>Whether multi-image methods should clone one instance per image.</em></td></tr>
-     <tr class="cg-30">
-       <td></td>
-       <td>&#160;&#160;&#160;
-       <a href="crates/rgpot_core/engine.html#rgpot_core-engine-EngineCaps-periodic"><code class="xref">periodic</code></a></td><td>
-       <em>Whether periodic boundary conditions are supported.</em></td></tr>
-     <tr class="cg-30">
-       <td></td>
-       <td>&#160;&#160;&#160;
-       <a href="crates/rgpot_core/engine.html#rgpot_core-engine-EngineCaps-reentrancy"><code class="xref">reentrancy</code></a></td><td>
-       <em>Reentrancy class: 0 shared instance, 1 per instance, 2 process serial.</em></td></tr>
-     <tr class="cg-30">
-       <td></td>
-       <td>&#160;&#160;&#160;
-       <a href="crates/rgpot_core/engine.html#rgpot_core-engine-EngineCaps-stress"><code class="xref">stress</code></a></td><td>
-       <em>Whether cell stress is available.</em></td></tr>
-     <tr>
-       <td><img src="_static/minus.png" class="toggler"
-              id="toggle-31" style="display: none" alt="-" /></td>
-       <td>
-       <a href="crates/rgpot_core/engine.html#rgpot_core-engine-EngineEvaluation"><code class="xref">struct EngineEvaluation</code></a> <em>(in rgpot_core::engine)</em></td><td>
-       <em>Energy in eV and forces in eV/Angstrom.</em></td></tr>
-     <tr class="cg-31">
-       <td></td>
-       <td>&#160;&#160;&#160;
-       <a href="crates/rgpot_core/engine.html#rgpot_core-engine-EngineEvaluation-energy"><code class="xref">energy</code></a></td><td>
-       <em>Total potential energy in eV.</em></td></tr>
-     <tr class="cg-31">
-       <td></td>
-       <td>&#160;&#160;&#160;
-       <a href="crates/rgpot_core/engine.html#rgpot_core-engine-EngineEvaluation-forces"><code class="xref">forces</code></a></td><td>
-       <em>Cartesian atomic forces in eV/Angstrom, row-major ``[n_atoms, 3]``.</em></td></tr>
-     <tr>
-       <td><img src="_static/minus.png" class="toggler"
-              id="toggle-32" style="display: none" alt="-" /></td>
-       <td>
-       <a href="crates/rgpot_core/engine.html#rgpot_core-engine-EngineFailure"><code class="xref">struct EngineFailure</code></a> <em>(in rgpot_core::engine)</em></td><td>
-       <em>A typed failure returned by a host transform or oracle callback.</em></td></tr>
-     <tr class="cg-32">
-       <td></td>
-       <td>&#160;&#160;&#160;
-       <a href="crates/rgpot_core/engine.html#rgpot_core-engine-EngineFailure-message"><code class="xref">message</code></a></td><td>
+       <a href="crates/rgpot_core/hvp.html#rgpot_core-hvp-HvpCentre-energy"><code class="xref">energy</code></a></td><td>
        <em></em></td></tr>
-     <tr class="cg-32">
+     <tr class="cg-8">
        <td></td>
        <td>&#160;&#160;&#160;
-       <a href="crates/rgpot_core/engine.html#rgpot_core-engine-EngineFailure-status"><code class="xref">status</code></a></td><td>
+       <a href="crates/rgpot_core/hvp.html#rgpot_core-hvp-HvpCentre-forces"><code class="xref">forces</code></a></td><td>
+       <em></em></td></tr>
+     <tr class="cg-8">
+       <td></td>
+       <td>&#160;&#160;&#160;
+       <a href="crates/rgpot_core/hvp.html#rgpot_core-hvp-HvpCentre-variance"><code class="xref">variance</code></a></td><td>
        <em></em></td></tr>
      <tr>
        <td><img src="_static/minus.png" class="toggler"
-              id="toggle-33" style="display: none" alt="-" /></td>
-       <td>
-       <a href="crates/rgpot_core/engine.html#rgpot_core-engine-EnginePotential"><code class="xref">struct EnginePotential</code></a> <em>(in rgpot_core::engine)</em></td><td>
-       <em>One engine instance behind the generic engine C ABI.</em></td></tr>
-     <tr>
-       <td><img src="_static/minus.png" class="toggler"
-              id="toggle-34" style="display: none" alt="-" /></td>
-       <td>
-       <a href="crates/rgpot_core/engine.html#rgpot_core-engine-EngineRequest"><code class="xref">struct EngineRequest</code></a> <em>(in rgpot_core::engine)</em></td><td>
-       <em>One geometry. Positions in Angstrom, row-major ``[n_atoms, 3]``; the cell is</em></td></tr>
-     <tr class="cg-34">
-       <td></td>
-       <td>&#160;&#160;&#160;
-       <a href="crates/rgpot_core/engine.html#rgpot_core-engine-EngineRequest-atomic_numbers"><code class="xref">atomic_numbers</code></a></td><td>
-       <em>Atomic numbers, one per atom.</em></td></tr>
-     <tr class="cg-34">
-       <td></td>
-       <td>&#160;&#160;&#160;
-       <a href="crates/rgpot_core/engine.html#rgpot_core-engine-EngineRequest-box_matrix"><code class="xref">box_matrix</code></a></td><td>
-       <em>Row-major 3 by 3 lattice vectors in Angstrom.</em></td></tr>
-     <tr class="cg-34">
-       <td></td>
-       <td>&#160;&#160;&#160;
-       <a href="crates/rgpot_core/engine.html#rgpot_core-engine-EngineRequest-positions"><code class="xref">positions</code></a></td><td>
-       <em>Atomic coordinates in Angstrom, row-major ``[n_atoms, 3]``.</em></td></tr>
-     <tr>
-       <td><img src="_static/minus.png" class="toggler"
-              id="toggle-35" style="display: none" alt="-" /></td>
-       <td>
-       <a href="crates/rgpot_core/engine.html#rgpot_core-engine-EngineSession"><code class="xref">struct EngineSession</code></a> <em>(in rgpot_core::engine)</em></td><td>
-       <em>Owning session over one version-checked engine instance.</em></td></tr>
-     <tr>
-       <td><img src="_static/minus.png" class="toggler"
-              id="toggle-36" style="display: none" alt="-" /></td>
-       <td>
-       <a href="crates/rgpot_core/engine.html#rgpot_core-engine-EngineSymbols"><code class="xref">struct EngineSymbols</code></a> <em>(in rgpot_core::engine)</em></td><td>
-       <em>The symbols of one engine library. ``abi_version``, ``create``, ``destroy`` and</em></td></tr>
-     <tr class="cg-36">
-       <td></td>
-       <td>&#160;&#160;&#160;
-       <a href="crates/rgpot_core/engine.html#rgpot_core-engine-EngineSymbols-abi_stamp"><code class="xref">abi_stamp</code></a></td><td>
-       <em>Optional symbol ``rgpot_engine_abi_stamp``.</em></td></tr>
-     <tr class="cg-36">
-       <td></td>
-       <td>&#160;&#160;&#160;
-       <a href="crates/rgpot_core/engine.html#rgpot_core-engine-EngineSymbols-abi_version"><code class="xref">abi_version</code></a></td><td>
-       <em>Required symbol ``rgpot_engine_abi_version``.</em></td></tr>
-     <tr class="cg-36">
-       <td></td>
-       <td>&#160;&#160;&#160;
-       <a href="crates/rgpot_core/engine.html#rgpot_core-engine-EngineSymbols-available"><code class="xref">available</code></a></td><td>
-       <em>Optional symbol ``rgpot_engine_available``. When absent the engine is</em></td></tr>
-     <tr class="cg-36">
-       <td></td>
-       <td>&#160;&#160;&#160;
-       <a href="crates/rgpot_core/engine.html#rgpot_core-engine-EngineSymbols-caps"><code class="xref">caps</code></a></td><td>
-       <em>Optional symbol ``rgpot_engine_caps``.</em></td></tr>
-     <tr class="cg-36">
-       <td></td>
-       <td>&#160;&#160;&#160;
-       <a href="crates/rgpot_core/engine.html#rgpot_core-engine-EngineSymbols-component_name"><code class="xref">component_name</code></a></td><td>
-       <em>Optional symbol ``rgpot_engine_component_name``.</em></td></tr>
-     <tr class="cg-36">
-       <td></td>
-       <td>&#160;&#160;&#160;
-       <a href="crates/rgpot_core/engine.html#rgpot_core-engine-EngineSymbols-create"><code class="xref">create</code></a></td><td>
-       <em>Required symbol ``rgpot_engine_create``.</em></td></tr>
-     <tr class="cg-36">
-       <td></td>
-       <td>&#160;&#160;&#160;
-       <a href="crates/rgpot_core/engine.html#rgpot_core-engine-EngineSymbols-destroy"><code class="xref">destroy</code></a></td><td>
-       <em>Required symbol ``rgpot_engine_destroy``.</em></td></tr>
-     <tr class="cg-36">
-       <td></td>
-       <td>&#160;&#160;&#160;
-       <a href="crates/rgpot_core/engine.html#rgpot_core-engine-EngineSymbols-force"><code class="xref">force</code></a></td><td>
-       <em>Required symbol ``rgpot_engine_force``.</em></td></tr>
-     <tr class="cg-36">
-       <td></td>
-       <td>&#160;&#160;&#160;
-       <a href="crates/rgpot_core/engine.html#rgpot_core-engine-EngineSymbols-force_batch"><code class="xref">force_batch</code></a></td><td>
-       <em>Optional symbol ``rgpot_engine_force_batch``.</em></td></tr>
-     <tr class="cg-36">
-       <td></td>
-       <td>&#160;&#160;&#160;
-       <a href="crates/rgpot_core/engine.html#rgpot_core-engine-EngineSymbols-hint"><code class="xref">hint</code></a></td><td>
-       <em>Optional symbol ``rgpot_engine_hint``.</em></td></tr>
-     <tr class="cg-36">
-       <td></td>
-       <td>&#160;&#160;&#160;
-       <a href="crates/rgpot_core/engine.html#rgpot_core-engine-EngineSymbols-hvp"><code class="xref">hvp</code></a></td><td>
-       <em>Optional symbol ``rgpot_engine_hvp``.</em></td></tr>
-     <tr class="cg-36">
-       <td></td>
-       <td>&#160;&#160;&#160;
-       <a href="crates/rgpot_core/engine.html#rgpot_core-engine-EngineSymbols-last_components"><code class="xref">last_components</code></a></td><td>
-       <em>Optional symbol ``rgpot_engine_last_components``.</em></td></tr>
-     <tr class="cg-36">
-       <td></td>
-       <td>&#160;&#160;&#160;
-       <a href="crates/rgpot_core/engine.html#rgpot_core-engine-EngineSymbols-last_error"><code class="xref">last_error</code></a></td><td>
-       <em>Optional symbol ``rgpot_engine_last_error``.</em></td></tr>
-     <tr class="cg-36">
-       <td></td>
-       <td>&#160;&#160;&#160;
-       <a href="crates/rgpot_core/engine.html#rgpot_core-engine-EngineSymbols-model_state"><code class="xref">model_state</code></a></td><td>
-       <em>Optional symbol ``rgpot_engine_model_state``.</em></td></tr>
-     <tr class="cg-36">
-       <td></td>
-       <td>&#160;&#160;&#160;
-       <a href="crates/rgpot_core/engine.html#rgpot_core-engine-EngineSymbols-set_callbacks"><code class="xref">set_callbacks</code></a></td><td>
-       <em>Optional symbol ``rgpot_engine_set_callbacks``.</em></td></tr>
-     <tr class="cg-36">
-       <td></td>
-       <td>&#160;&#160;&#160;
-       <a href="crates/rgpot_core/engine.html#rgpot_core-engine-EngineSymbols-taylor_jet"><code class="xref">taylor_jet</code></a></td><td>
-       <em>Optional symbol ``rgpot_engine_taylor_jet``.</em></td></tr>
-     <tr>
-       <td><img src="_static/minus.png" class="toggler"
-              id="toggle-37" style="display: none" alt="-" /></td>
-       <td>
-       <a href="crates/rgpot_core/engine.html#rgpot_core-engine-GradientJet"><code class="xref">struct GradientJet</code></a> <em>(in rgpot_core::engine)</em></td><td>
-       <em>Directional derivatives of the gradient along a line, from</em></td></tr>
-     <tr>
-       <td><img src="_static/minus.png" class="toggler"
-              id="toggle-38" style="display: none" alt="-" /></td>
-       <td>
-       <a href="crates/rgpot_core/engine.html#rgpot_core-engine-JetBatchRequest"><code class="xref">struct JetBatchRequest</code></a> <em>(in rgpot_core::engine)</em></td><td>
-       <em>A uniform batch of jet requests: ``n_systems`` systems of one composition.</em></td></tr>
-     <tr class="cg-38">
-       <td></td>
-       <td>&#160;&#160;&#160;
-       <a href="crates/rgpot_core/engine.html#rgpot_core-engine-JetBatchRequest-atomic_numbers"><code class="xref">atomic_numbers</code></a></td><td>
-       <em>Atomic numbers, one per atom, shared by every system.</em></td></tr>
-     <tr class="cg-38">
-       <td></td>
-       <td>&#160;&#160;&#160;
-       <a href="crates/rgpot_core/engine.html#rgpot_core-engine-JetBatchRequest-boxes"><code class="xref">boxes</code></a></td><td>
-       <em>Row-major 3 by 3 cells in Angstrom, ``n_systems`` blocks of 9.</em></td></tr>
-     <tr class="cg-38">
-       <td></td>
-       <td>&#160;&#160;&#160;
-       <a href="crates/rgpot_core/engine.html#rgpot_core-engine-JetBatchRequest-directions"><code class="xref">directions</code></a></td><td>
-       <em>Directions in Angstrom, laid out like ``positions``.</em></td></tr>
-     <tr class="cg-38">
-       <td></td>
-       <td>&#160;&#160;&#160;
-       <a href="crates/rgpot_core/engine.html#rgpot_core-engine-JetBatchRequest-positions"><code class="xref">positions</code></a></td><td>
-       <em>Positions in Angstrom, ``n_systems`` blocks of ``3 * n_atoms``.</em></td></tr>
-     <tr>
-       <td><img src="_static/minus.png" class="toggler"
-              id="toggle-39" style="display: none" alt="-" /></td>
-       <td>
-       <a href="crates/rgpot_core/engine.html#rgpot_core-engine-PotlibcConfig"><code class="xref">struct PotlibcConfig</code></a> <em>(in rgpot_core::engine)</em></td><td>
-       <em>Parameters for ``libpotlibc_engine``.</em></td></tr>
-     <tr class="cg-39">
-       <td></td>
-       <td>&#160;&#160;&#160;
-       <a href="crates/rgpot_core/engine.html#rgpot_core-engine-PotlibcConfig-atom_count"><code class="xref">atom_count</code></a></td><td>
-       <em>Zero for a fixed-size surface, else the exact atom count of a</em></td></tr>
-     <tr class="cg-39">
-       <td></td>
-       <td>&#160;&#160;&#160;
-       <a href="crates/rgpot_core/engine.html#rgpot_core-engine-PotlibcConfig-magic"><code class="xref">magic</code></a></td><td>
-       <em>Configuration identity.</em></td></tr>
-     <tr class="cg-39">
-       <td></td>
-       <td>&#160;&#160;&#160;
-       <a href="crates/rgpot_core/engine.html#rgpot_core-engine-PotlibcConfig-reserved"><code class="xref">reserved</code></a></td><td>
-       <em>Must be zero.</em></td></tr>
-     <tr class="cg-39">
-       <td></td>
-       <td>&#160;&#160;&#160;
-       <a href="crates/rgpot_core/engine.html#rgpot_core-engine-PotlibcConfig-size"><code class="xref">size</code></a></td><td>
-       <em>Message size in bytes (minimum ``POTLIBC_CONFIG_MIN_SIZE``).</em></td></tr>
-     <tr class="cg-39">
-       <td></td>
-       <td>&#160;&#160;&#160;
-       <a href="crates/rgpot_core/engine.html#rgpot_core-engine-PotlibcConfig-surface_id"><code class="xref">surface_id</code></a></td><td>
-       <em>NUL-terminated canonical catalog identifier.</em></td></tr>
-     <tr class="cg-39">
-       <td></td>
-       <td>&#160;&#160;&#160;
-       <a href="crates/rgpot_core/engine.html#rgpot_core-engine-PotlibcConfig-version"><code class="xref">version</code></a></td><td>
-       <em>Configuration layout version.</em></td></tr>
-     <tr>
-       <td><img src="_static/minus.png" class="toggler"
-              id="toggle-40" style="display: none" alt="-" /></td>
-       <td>
-       <a href="crates/rgpot_core/engine.html#rgpot_core-engine-RgpotEngineAbiStamp"><code class="xref">struct RgpotEngineAbiStamp</code></a> <em>(in rgpot_core::engine)</em></td><td>
-       <em>Compatibility identity of a loaded engine, ``RgpotEngineAbiStamp`` of the header.</em></td></tr>
-     <tr class="cg-40">
-       <td></td>
-       <td>&#160;&#160;&#160;
-       <a href="crates/rgpot_core/engine.html#rgpot_core-engine-RgpotEngineAbiStamp-abi_major"><code class="xref">abi_major</code></a></td><td>
-       <em>Incompatible ABI version (``RGPOT_ENGINE_ABI_VERSION``).</em></td></tr>
-     <tr class="cg-40">
-       <td></td>
-       <td>&#160;&#160;&#160;
-       <a href="crates/rgpot_core/engine.html#rgpot_core-engine-RgpotEngineAbiStamp-abi_minor"><code class="xref">abi_minor</code></a></td><td>
-       <em>Additive compatible minor version (``RGPOT_ENGINE_ABI_MINOR``).</em></td></tr>
-     <tr class="cg-40">
-       <td></td>
-       <td>&#160;&#160;&#160;
-       <a href="crates/rgpot_core/engine.html#rgpot_core-engine-RgpotEngineAbiStamp-layout_revision"><code class="xref">layout_revision</code></a></td><td>
-       <em>Struct size and field-order revision (``RGPOT_ENGINE_ABI_LAYOUT_REVISION``).</em></td></tr>
-     <tr>
-       <td><img src="_static/minus.png" class="toggler"
-              id="toggle-41" style="display: none" alt="-" /></td>
-       <td>
-       <a href="crates/rgpot_core/engine.html#rgpot_core-engine-RgpotEngineCallbacks"><code class="xref">struct RgpotEngineCallbacks</code></a> <em>(in rgpot_core::engine)</em></td><td>
-       <em>Raw callback table copied by ``rgpot_engine_set_callbacks``.</em></td></tr>
-     <tr>
-       <td><img src="_static/minus.png" class="toggler"
-              id="toggle-42" style="display: none" alt="-" /></td>
-       <td>
-       <a href="crates/rgpot_core/engine.html#rgpot_core-engine-RgpotEngineCaps"><code class="xref">struct RgpotEngineCaps</code></a> <em>(in rgpot_core::engine)</em></td><td>
-       <em>Raw ``RgpotEngineCaps`` from ``rgpot/engine_c_abi.h``.</em></td></tr>
-     <tr class="cg-42">
-       <td></td>
-       <td>&#160;&#160;&#160;
-       <a href="crates/rgpot_core/engine.html#rgpot_core-engine-RgpotEngineCaps-analytic_hvp"><code class="xref">analytic_hvp</code></a></td><td>
-       <em>Nonzero when analytic HVP (``rgpot_engine_hvp``) is supported.</em></td></tr>
-     <tr class="cg-42">
-       <td></td>
-       <td>&#160;&#160;&#160;
-       <a href="crates/rgpot_core/engine.html#rgpot_core-engine-RgpotEngineCaps-batched"><code class="xref">batched</code></a></td><td>
-       <em>Nonzero when ``rgpot_engine_force_batch`` is served natively.</em></td></tr>
-     <tr class="cg-42">
-       <td></td>
-       <td>&#160;&#160;&#160;
-       <a href="crates/rgpot_core/engine.html#rgpot_core-engine-RgpotEngineCaps-group_collective"><code class="xref">group_collective</code></a></td><td>
-       <em>Nonzero when every rank of a calculator group enters each call.</em></td></tr>
-     <tr class="cg-42">
-       <td></td>
-       <td>&#160;&#160;&#160;
-       <a href="crates/rgpot_core/engine.html#rgpot_core-engine-RgpotEngineCaps-jet_order"><code class="xref">jet_order</code></a></td><td>
-       <em>Highest order of ``rgpot_engine_taylor_jet``; 0 when it is not served.</em></td></tr>
-     <tr class="cg-42">
-       <td></td>
-       <td>&#160;&#160;&#160;
-       <a href="crates/rgpot_core/engine.html#rgpot_core-engine-RgpotEngineCaps-orbital_copy"><code class="xref">orbital_copy</code></a></td><td>
-       <em>Nonzero when orbital copying is supported.</em></td></tr>
-     <tr class="cg-42">
-       <td></td>
-       <td>&#160;&#160;&#160;
-       <a href="crates/rgpot_core/engine.html#rgpot_core-engine-RgpotEngineCaps-orbital_selection"><code class="xref">orbital_selection</code></a></td><td>
-       <em>Nonzero when orbital selection is supported.</em></td></tr>
-     <tr class="cg-42">
-       <td></td>
-       <td>&#160;&#160;&#160;
-       <a href="crates/rgpot_core/engine.html#rgpot_core-engine-RgpotEngineCaps-per_image_instances"><code class="xref">per_image_instances</code></a></td><td>
-       <em>Nonzero when multi-image methods should clone one instance per image.</em></td></tr>
-     <tr class="cg-42">
-       <td></td>
-       <td>&#160;&#160;&#160;
-       <a href="crates/rgpot_core/engine.html#rgpot_core-engine-RgpotEngineCaps-periodic"><code class="xref">periodic</code></a></td><td>
-       <em>Nonzero when periodic boundary conditions are supported.</em></td></tr>
-     <tr class="cg-42">
-       <td></td>
-       <td>&#160;&#160;&#160;
-       <a href="crates/rgpot_core/engine.html#rgpot_core-engine-RgpotEngineCaps-reentrancy"><code class="xref">reentrancy</code></a></td><td>
-       <em>Reentrancy class: 0 shared instance, 1 per instance, 2 process serial.</em></td></tr>
-     <tr class="cg-42">
-       <td></td>
-       <td>&#160;&#160;&#160;
-       <a href="crates/rgpot_core/engine.html#rgpot_core-engine-RgpotEngineCaps-size"><code class="xref">size</code></a></td><td>
-       <em>Struct size in bytes, set by the host before ``rgpot_engine_caps``.</em></td></tr>
-     <tr class="cg-42">
-       <td></td>
-       <td>&#160;&#160;&#160;
-       <a href="crates/rgpot_core/engine.html#rgpot_core-engine-RgpotEngineCaps-stress"><code class="xref">stress</code></a></td><td>
-       <em>Nonzero when cell stress is available.</em></td></tr>
-     <tr>
-       <td><img src="_static/minus.png" class="toggler"
-              id="toggle-43" style="display: none" alt="-" /></td>
-       <td>
-       <a href="crates/rgpot_core/engine.html#rgpot_core-engine-RgpotEngineComponent"><code class="xref">struct RgpotEngineComponent</code></a> <em>(in rgpot_core::engine)</em></td><td>
-       <em>Raw ``RgpotEngineComponent`` from ``rgpot/engine_c_abi.h``.</em></td></tr>
-     <tr class="cg-43">
-       <td></td>
-       <td>&#160;&#160;&#160;
-       <a href="crates/rgpot_core/engine.html#rgpot_core-engine-RgpotEngineComponent-enabled"><code class="xref">enabled</code></a></td><td>
-       <em>Nonzero when the term is enabled.</em></td></tr>
-     <tr class="cg-43">
-       <td></td>
-       <td>&#160;&#160;&#160;
-       <a href="crates/rgpot_core/engine.html#rgpot_core-engine-RgpotEngineComponent-energy"><code class="xref">energy</code></a></td><td>
-       <em>The term&#39;s own energy in eV before its weight.</em></td></tr>
-     <tr class="cg-43">
-       <td></td>
-       <td>&#160;&#160;&#160;
-       <a href="crates/rgpot_core/engine.html#rgpot_core-engine-RgpotEngineComponent-evaluated"><code class="xref">evaluated</code></a></td><td>
-       <em>Nonzero when the term was evaluated on the last force call.</em></td></tr>
-     <tr class="cg-43">
-       <td></td>
-       <td>&#160;&#160;&#160;
-       <a href="crates/rgpot_core/engine.html#rgpot_core-engine-RgpotEngineComponent-has_stress"><code class="xref">has_stress</code></a></td><td>
-       <em>Nonzero when ``stress`` holds the term&#39;s stress.</em></td></tr>
-     <tr class="cg-43">
-       <td></td>
-       <td>&#160;&#160;&#160;
-       <a href="crates/rgpot_core/engine.html#rgpot_core-engine-RgpotEngineComponent-stress"><code class="xref">stress</code></a></td><td>
-       <em>The term&#39;s own stress in eV/Angstrom^3 before its weight.</em></td></tr>
-     <tr class="cg-43">
-       <td></td>
-       <td>&#160;&#160;&#160;
-       <a href="crates/rgpot_core/engine.html#rgpot_core-engine-RgpotEngineComponent-weight"><code class="xref">weight</code></a></td><td>
-       <em>Weight applied to the term in the composite sum.</em></td></tr>
-     <tr>
-       <td><img src="_static/minus.png" class="toggler"
-              id="toggle-44" style="display: none" alt="-" /></td>
-       <td>
-       <a href="crates/rgpot_core/engine.html#rgpot_core-engine-RgpotEngineDerivativeReport"><code class="xref">struct RgpotEngineDerivativeReport</code></a> <em>(in rgpot_core::engine)</em></td><td>
-       <em>``RgpotEngineDerivativeReport`` of ``rgpot/engine_c_abi.h``.</em></td></tr>
-     <tr class="cg-44">
-       <td></td>
-       <td>&#160;&#160;&#160;
-       <a href="crates/rgpot_core/engine.html#rgpot_core-engine-RgpotEngineDerivativeReport-operations"><code class="xref">operations</code></a></td><td>
-       <em>Arithmetic operations of the derivative evaluation.</em></td></tr>
-     <tr class="cg-44">
-       <td></td>
-       <td>&#160;&#160;&#160;
-       <a href="crates/rgpot_core/engine.html#rgpot_core-engine-RgpotEngineDerivativeReport-scale"><code class="xref">scale</code></a></td><td>
-       <em>Largest magnitude in the units of the jet.</em></td></tr>
-     <tr class="cg-44">
-       <td></td>
-       <td>&#160;&#160;&#160;
-       <a href="crates/rgpot_core/engine.html#rgpot_core-engine-RgpotEngineDerivativeReport-tracked"><code class="xref">tracked</code></a></td><td>
-       <em>Nonzero when ``operations`` and ``scale`` are meaningful.</em></td></tr>
-     <tr>
-       <td><img src="_static/minus.png" class="toggler"
-              id="toggle-45" style="display: none" alt="-" /></td>
-       <td>
-       <a href="crates/rgpot_core/engine.html#rgpot_core-engine-RgpotEnginePot"><code class="xref">struct RgpotEnginePot</code></a> <em>(in rgpot_core::engine)</em></td><td>
-       <em>Opaque engine instance, ``RgpotEnginePot`` of the header.</em></td></tr>
-     <tr>
-       <td><img src="_static/minus.png" class="toggler"
-              id="toggle-46" style="display: none" alt="-" /></td>
-       <td>
-       <a href="crates/rgpot_core/fused.html#rgpot_core-fused-FusedCache"><code class="xref">struct FusedCache</code></a> <em>(in rgpot_core::fused)</em></td><td>
-       <em>Single-entry cache of the outcome of a fused evaluation.</em></td></tr>
-     <tr>
-       <td><img src="_static/minus.png" class="toggler"
-              id="toggle-47" style="display: none" alt="-" /></td>
-       <td>
-       <a href="crates/rgpot_core/fused.html#rgpot_core-fused-FusedFingerprint"><code class="xref">struct FusedFingerprint</code></a> <em>(in rgpot_core::fused)</em></td><td>
-       <em>Everything but the positions that decides the answer of an engine call.</em></td></tr>
-     <tr>
-       <td><img src="_static/minus.png" class="toggler"
-              id="toggle-48" style="display: none" alt="-" /></td>
-       <td>
-       <a href="crates/rgpot_core/fused.html#rgpot_core-fused-FusedKey"><code class="xref">struct FusedKey</code></a> <em>(in rgpot_core::fused)</em></td><td>
-       <em>Positions by bit pattern, plus the fingerprint. Equality is exact.</em></td></tr>
-     <tr>
-       <td><img src="_static/minus.png" class="toggler"
-              id="toggle-49" style="display: none" alt="-" /></td>
-       <td>
-       <a href="crates/rgpot_core/fused.html#rgpot_core-fused-FusedSettings"><code class="xref">struct FusedSettings</code></a> <em>(in rgpot_core::fused)</em></td><td>
-       <em>Settings of the engine that change its answer at a fixed geometry.</em></td></tr>
-     <tr class="cg-49">
-       <td></td>
-       <td>&#160;&#160;&#160;
-       <a href="crates/rgpot_core/fused.html#rgpot_core-fused-FusedSettings-accuracy"><code class="xref">accuracy</code></a></td><td>
-       <em>Numerical accuracy level of the engine.</em></td></tr>
-     <tr class="cg-49">
-       <td></td>
-       <td>&#160;&#160;&#160;
-       <a href="crates/rgpot_core/fused.html#rgpot_core-fused-FusedSettings-charge"><code class="xref">charge</code></a></td><td>
-       <em>Total charge, in elementary charges.</em></td></tr>
-     <tr class="cg-49">
-       <td></td>
-       <td>&#160;&#160;&#160;
-       <a href="crates/rgpot_core/fused.html#rgpot_core-fused-FusedSettings-electronic_temperature"><code class="xref">electronic_temperature</code></a></td><td>
-       <em>Electronic temperature, in kelvin.</em></td></tr>
-     <tr class="cg-49">
-       <td></td>
-       <td>&#160;&#160;&#160;
-       <a href="crates/rgpot_core/fused.html#rgpot_core-fused-FusedSettings-engine_build"><code class="xref">engine_build</code></a></td><td>
-       <em>Build or version string of the engine.</em></td></tr>
-     <tr class="cg-49">
-       <td></td>
-       <td>&#160;&#160;&#160;
-       <a href="crates/rgpot_core/fused.html#rgpot_core-fused-FusedSettings-periodic"><code class="xref">periodic</code></a></td><td>
-       <em>Periodicity along each cell vector.</em></td></tr>
-     <tr class="cg-49">
-       <td></td>
-       <td>&#160;&#160;&#160;
-       <a href="crates/rgpot_core/fused.html#rgpot_core-fused-FusedSettings-scc_max_iterations"><code class="xref">scc_max_iterations</code></a></td><td>
-       <em>SCC iteration budget.</em></td></tr>
-     <tr class="cg-49">
-       <td></td>
-       <td>&#160;&#160;&#160;
-       <a href="crates/rgpot_core/fused.html#rgpot_core-fused-FusedSettings-scc_mixer"><code class="xref">scc_mixer</code></a></td><td>
-       <em>Name of the SCC mixer.</em></td></tr>
-     <tr class="cg-49">
-       <td></td>
-       <td>&#160;&#160;&#160;
-       <a href="crates/rgpot_core/fused.html#rgpot_core-fused-FusedSettings-spin"><code class="xref">spin</code></a></td><td>
-       <em>Number of unpaired electrons.</em></td></tr>
-     <tr>
-       <td><img src="_static/minus.png" class="toggler"
-              id="toggle-50" style="display: none" alt="-" /></td>
-       <td>
-       <a href="crates/rgpot_core/fused.html#rgpot_core-fused-FusedValue"><code class="xref">struct FusedValue</code></a> <em>(in rgpot_core::fused)</em></td><td>
-       <em>Energy, variance and forces (``3 * n_atoms``, row-major) of one fused</em></td></tr>
-     <tr class="cg-50">
-       <td></td>
-       <td>&#160;&#160;&#160;
-       <a href="crates/rgpot_core/fused.html#rgpot_core-fused-FusedValue-energy"><code class="xref">energy</code></a></td><td>
-       <em></em></td></tr>
-     <tr class="cg-50">
-       <td></td>
-       <td>&#160;&#160;&#160;
-       <a href="crates/rgpot_core/fused.html#rgpot_core-fused-FusedValue-forces"><code class="xref">forces</code></a></td><td>
-       <em></em></td></tr>
-     <tr class="cg-50">
-       <td></td>
-       <td>&#160;&#160;&#160;
-       <a href="crates/rgpot_core/fused.html#rgpot_core-fused-FusedValue-variance"><code class="xref">variance</code></a></td><td>
-       <em></em></td></tr>
-     <tr>
-       <td><img src="_static/minus.png" class="toggler"
-              id="toggle-51" style="display: none" alt="-" /></td>
-       <td>
-       <a href="crates/rgpot_core/hessian.html#rgpot_core-hessian-rgpot_derivative_caps_t"><code class="xref">struct rgpot_derivative_caps_t</code></a> <em>(in rgpot_core::hessian)</em></td><td>
-       <em>Which schemes a handle has for Hessian-vector products and dense</em></td></tr>
-     <tr class="cg-51">
-       <td></td>
-       <td>&#160;&#160;&#160;
-       <a href="crates/rgpot_core/hessian.html#rgpot_core-hessian-rgpot_derivative_caps_t-hessian_ad"><code class="xref">hessian_ad</code></a></td><td>
-       <em>A dual-number Hessian callback is registered.</em></td></tr>
-     <tr class="cg-51">
-       <td></td>
-       <td>&#160;&#160;&#160;
-       <a href="crates/rgpot_core/hessian.html#rgpot_core-hessian-rgpot_derivative_caps_t-hessian_analytic"><code class="xref">hessian_analytic</code></a></td><td>
-       <em>An analytic Hessian callback is registered.</em></td></tr>
-     <tr class="cg-51">
-       <td></td>
-       <td>&#160;&#160;&#160;
-       <a href="crates/rgpot_core/hessian.html#rgpot_core-hessian-rgpot_derivative_caps_t-hessian_central_force_calls_per_atom"><code class="xref">hessian_central_force_calls_per_atom</code></a></td><td>
-       <em>Force calls of a central Hessian per atom, two per coordinate.</em></td></tr>
-     <tr class="cg-51">
-       <td></td>
-       <td>&#160;&#160;&#160;
-       <a href="crates/rgpot_core/hessian.html#rgpot_core-hessian-rgpot_derivative_caps_t-hessian_fd"><code class="xref">hessian_fd</code></a></td><td>
-       <em>The central Hessian is available.</em></td></tr>
-     <tr class="cg-51">
-       <td></td>
-       <td>&#160;&#160;&#160;
-       <a href="crates/rgpot_core/hessian.html#rgpot_core-hessian-rgpot_derivative_caps_t-hvp_ad"><code class="xref">hvp_ad</code></a></td><td>
-       <em>A dual-number Hessian-vector callback is registered.</em></td></tr>
-     <tr class="cg-51">
-       <td></td>
-       <td>&#160;&#160;&#160;
-       <a href="crates/rgpot_core/hessian.html#rgpot_core-hessian-rgpot_derivative_caps_t-hvp_analytic"><code class="xref">hvp_analytic</code></a></td><td>
-       <em>An analytic Hessian-vector callback is registered.</em></td></tr>
-     <tr class="cg-51">
-       <td></td>
-       <td>&#160;&#160;&#160;
-       <a href="crates/rgpot_core/hessian.html#rgpot_core-hessian-rgpot_derivative_caps_t-hvp_central_force_calls"><code class="xref">hvp_central_force_calls</code></a></td><td>
-       <em>Force calls of a central product.</em></td></tr>
-     <tr class="cg-51">
-       <td></td>
-       <td>&#160;&#160;&#160;
-       <a href="crates/rgpot_core/hessian.html#rgpot_core-hessian-rgpot_derivative_caps_t-hvp_fd"><code class="xref">hvp_fd</code></a></td><td>
-       <em>Forward and central products are available.</em></td></tr>
-     <tr class="cg-51">
-       <td></td>
-       <td>&#160;&#160;&#160;
-       <a href="crates/rgpot_core/hessian.html#rgpot_core-hessian-rgpot_derivative_caps_t-hvp_forward_force_calls"><code class="xref">hvp_forward_force_calls</code></a></td><td>
-       <em>Force calls of a forward product at the cached centre; a new centre</em></td></tr>
-     <tr>
-       <td><img src="_static/minus.png" class="toggler"
-              id="toggle-52" style="display: none" alt="-" /></td>
-       <td>
-       <a href="crates/rgpot_core/hessian.html#rgpot_core-hessian-rgpot_derivative_counts_t"><code class="xref">struct rgpot_derivative_counts_t</code></a> <em>(in rgpot_core::hessian)</em></td><td>
-       <em>Requests answered by each derivative scheme of one handle. A product of</em></td></tr>
-     <tr class="cg-52">
-       <td></td>
-       <td>&#160;&#160;&#160;
-       <a href="crates/rgpot_core/hessian.html#rgpot_core-hessian-rgpot_derivative_counts_t-hessian_ad"><code class="xref">hessian_ad</code></a></td><td>
-       <em>Hessians by the dual-number Hessian callback.</em></td></tr>
-     <tr class="cg-52">
-       <td></td>
-       <td>&#160;&#160;&#160;
-       <a href="crates/rgpot_core/hessian.html#rgpot_core-hessian-rgpot_derivative_counts_t-hessian_analytic"><code class="xref">hessian_analytic</code></a></td><td>
-       <em>Hessians by the analytic Hessian callback.</em></td></tr>
-     <tr class="cg-52">
-       <td></td>
-       <td>&#160;&#160;&#160;
-       <a href="crates/rgpot_core/hessian.html#rgpot_core-hessian-rgpot_derivative_counts_t-hessian_central"><code class="xref">hessian_central</code></a></td><td>
-       <em>Hessians by central differences.</em></td></tr>
-     <tr class="cg-52">
-       <td></td>
-       <td>&#160;&#160;&#160;
-       <a href="crates/rgpot_core/hessian.html#rgpot_core-hessian-rgpot_derivative_counts_t-hessian_force_calls"><code class="xref">hessian_force_calls</code></a></td><td>
-       <em>Force calls made by central Hessians.</em></td></tr>
-     <tr class="cg-52">
-       <td></td>
-       <td>&#160;&#160;&#160;
-       <a href="crates/rgpot_core/hessian.html#rgpot_core-hessian-rgpot_derivative_counts_t-hvp_ad"><code class="xref">hvp_ad</code></a></td><td>
-       <em>Products by the dual-number Hessian-vector callback.</em></td></tr>
-     <tr class="cg-52">
-       <td></td>
-       <td>&#160;&#160;&#160;
-       <a href="crates/rgpot_core/hessian.html#rgpot_core-hessian-rgpot_derivative_counts_t-hvp_analytic"><code class="xref">hvp_analytic</code></a></td><td>
-       <em>Products by the analytic Hessian-vector callback.</em></td></tr>
-     <tr class="cg-52">
-       <td></td>
-       <td>&#160;&#160;&#160;
-       <a href="crates/rgpot_core/hessian.html#rgpot_core-hessian-rgpot_derivative_counts_t-hvp_central"><code class="xref">hvp_central</code></a></td><td>
-       <em>Products by central differences.</em></td></tr>
-     <tr class="cg-52">
-       <td></td>
-       <td>&#160;&#160;&#160;
-       <a href="crates/rgpot_core/hessian.html#rgpot_core-hessian-rgpot_derivative_counts_t-hvp_forward"><code class="xref">hvp_forward</code></a></td><td>
-       <em>Products by forward differences.</em></td></tr>
-     <tr>
-       <td><img src="_static/minus.png" class="toggler"
-              id="toggle-53" style="display: none" alt="-" /></td>
+              id="toggle-9" style="display: none" alt="-" /></td>
        <td>
        <a href="crates/rgpot_core/hvp.html#rgpot_core-hvp-rgpot_hvp_counts_t"><code class="xref">struct rgpot_hvp_counts_t</code></a> <em>(in rgpot_core::hvp)</em></td><td>
        <em>Work done by the Hessian-vector entry points of one handle.</em></td></tr>
-     <tr class="cg-53">
+     <tr class="cg-9">
        <td></td>
        <td>&#160;&#160;&#160;
        <a href="crates/rgpot_core/hvp.html#rgpot_core-hvp-rgpot_hvp_counts_t-analytic"><code class="xref">analytic</code></a></td><td>
        <em>Products answered by the analytic callback.</em></td></tr>
-     <tr class="cg-53">
+     <tr class="cg-9">
        <td></td>
        <td>&#160;&#160;&#160;
        <a href="crates/rgpot_core/hvp.html#rgpot_core-hvp-rgpot_hvp_counts_t-centre_reused"><code class="xref">centre_reused</code></a></td><td>
        <em>Requests answered from the cached centre without a force call.</em></td></tr>
-     <tr class="cg-53">
+     <tr class="cg-9">
        <td></td>
        <td>&#160;&#160;&#160;
        <a href="crates/rgpot_core/hvp.html#rgpot_core-hvp-rgpot_hvp_counts_t-force_calls"><code class="xref">force_calls</code></a></td><td>
        <em>Force callback invocations made for products and centres.</em></td></tr>
-     <tr class="cg-53">
+     <tr class="cg-9">
        <td></td>
        <td>&#160;&#160;&#160;
        <a href="crates/rgpot_core/hvp.html#rgpot_core-hvp-rgpot_hvp_counts_t-products"><code class="xref">products</code></a></td><td>
        <em>Products answered, a zero direction&#39;s zero product included.</em></td></tr>
      <tr>
        <td><img src="_static/minus.png" class="toggler"
-              id="toggle-54" style="display: none" alt="-" /></td>
-       <td>
-       <a href="crates/rgpot_core/jet.html#rgpot_core-jet-JetFailure"><code class="xref">struct JetFailure</code></a> <em>(in rgpot_core::jet)</em></td><td>
-       <em>A failed jet request on a handle: the status a C caller receives and the</em></td></tr>
-     <tr class="cg-54">
-       <td></td>
-       <td>&#160;&#160;&#160;
-       <a href="crates/rgpot_core/jet.html#rgpot_core-jet-JetFailure-message"><code class="xref">message</code></a></td><td>
-       <em></em></td></tr>
-     <tr class="cg-54">
-       <td></td>
-       <td>&#160;&#160;&#160;
-       <a href="crates/rgpot_core/jet.html#rgpot_core-jet-JetFailure-status"><code class="xref">status</code></a></td><td>
-       <em></em></td></tr>
-     <tr>
-       <td><img src="_static/minus.png" class="toggler"
-              id="toggle-55" style="display: none" alt="-" /></td>
-       <td>
-       <a href="crates/rgpot_core/jet.html#rgpot_core-jet-rgpot_interval_t"><code class="xref">struct rgpot_interval_t</code></a> <em>(in rgpot_core::jet)</em></td><td>
-       <em>One coefficient enclosure, `lo &lt;= c_k &lt;= hi`.</em></td></tr>
-     <tr class="cg-55">
-       <td></td>
-       <td>&#160;&#160;&#160;
-       <a href="crates/rgpot_core/jet.html#rgpot_core-jet-rgpot_interval_t-hi"><code class="xref">hi</code></a></td><td>
-       <em></em></td></tr>
-     <tr class="cg-55">
-       <td></td>
-       <td>&#160;&#160;&#160;
-       <a href="crates/rgpot_core/jet.html#rgpot_core-jet-rgpot_interval_t-lo"><code class="xref">lo</code></a></td><td>
-       <em></em></td></tr>
-     <tr>
-       <td><img src="_static/minus.png" class="toggler"
-              id="toggle-56" style="display: none" alt="-" /></td>
-       <td>
-       <a href="crates/rgpot_core/md_session.html#rgpot_core-md_session-CAbiMdSession"><code class="xref">struct CAbiMdSession</code></a> <em>(in rgpot_core::md_session)</em></td><td>
-       <em>Rust owner for an engine-agnostic C ABI MD session vtable.</em></td></tr>
-     <tr>
-       <td><img src="_static/minus.png" class="toggler"
-              id="toggle-57" style="display: none" alt="-" /></td>
-       <td>
-       <a href="crates/rgpot_core/md_session.html#rgpot_core-md_session-MdLangevinConfig"><code class="xref">struct MdLangevinConfig</code></a> <em>(in rgpot_core::md_session)</em></td><td>
-       <em>Controls for one projected BAOAB Langevin integration call.</em></td></tr>
-     <tr class="cg-57">
-       <td></td>
-       <td>&#160;&#160;&#160;
-       <a href="crates/rgpot_core/md_session.html#rgpot_core-md_session-MdLangevinConfig-friction"><code class="xref">friction</code></a></td><td>
-       <em>Langevin friction in inverse picoseconds.</em></td></tr>
-     <tr class="cg-57">
-       <td></td>
-       <td>&#160;&#160;&#160;
-       <a href="crates/rgpot_core/md_session.html#rgpot_core-md_session-MdLangevinConfig-k_t"><code class="xref">k_t</code></a></td><td>
-       <em>Thermal energy ``kT`` in eV.</em></td></tr>
-     <tr class="cg-57">
-       <td></td>
-       <td>&#160;&#160;&#160;
-       <a href="crates/rgpot_core/md_session.html#rgpot_core-md_session-MdLangevinConfig-record_constraint_force"><code class="xref">record_constraint_force</code></a></td><td>
-       <em>Record the constraint force of every step in</em></td></tr>
-     <tr class="cg-57">
-       <td></td>
-       <td>&#160;&#160;&#160;
-       <a href="crates/rgpot_core/md_session.html#rgpot_core-md_session-MdLangevinConfig-seed"><code class="xref">seed</code></a></td><td>
-       <em>Name of the random stream.</em></td></tr>
-     <tr class="cg-57">
-       <td></td>
-       <td>&#160;&#160;&#160;
-       <a href="crates/rgpot_core/md_session.html#rgpot_core-md_session-MdLangevinConfig-time_step"><code class="xref">time_step</code></a></td><td>
-       <em>Integration time step in picoseconds.</em></td></tr>
-     <tr class="cg-57">
-       <td></td>
-       <td>&#160;&#160;&#160;
-       <a href="crates/rgpot_core/md_session.html#rgpot_core-md_session-MdLangevinConfig-wall_mode"><code class="xref">wall_mode</code></a></td><td>
-       <em>How a drift that ends outside a wall is handled by</em></td></tr>
-     <tr>
-       <td><img src="_static/minus.png" class="toggler"
-              id="toggle-58" style="display: none" alt="-" /></td>
-       <td>
-       <a href="crates/rgpot_core/md_session.html#rgpot_core-md_session-MdLangevinOutcome"><code class="xref">struct MdLangevinOutcome</code></a> <em>(in rgpot_core::md_session)</em></td><td>
-       <em>What ``MdSession::run_langevin`` reports.</em></td></tr>
-     <tr class="cg-58">
-       <td></td>
-       <td>&#160;&#160;&#160;
-       <a href="crates/rgpot_core/md_session.html#rgpot_core-md_session-MdLangevinOutcome-constraint_force"><code class="xref">constraint_force</code></a></td><td>
-       <em>One Lagrange multiplier per step when recorded and a plane is given.</em></td></tr>
-     <tr class="cg-58">
-       <td></td>
-       <td>&#160;&#160;&#160;
-       <a href="crates/rgpot_core/md_session.html#rgpot_core-md_session-MdLangevinOutcome-constraint_metric"><code class="xref">constraint_metric</code></a></td><td>
-       <em>The plane metric ``Z = 1 / [(J M^-1 J^T)^-1]_plane`` at the end of each</em></td></tr>
-     <tr class="cg-58">
-       <td></td>
-       <td>&#160;&#160;&#160;
-       <a href="crates/rgpot_core/md_session.html#rgpot_core-md_session-MdLangevinOutcome-wall_hits"><code class="xref">wall_hits</code></a></td><td>
-       <em>Number of wall reflections.</em></td></tr>
-     <tr>
-       <td><img src="_static/minus.png" class="toggler"
-              id="toggle-59" style="display: none" alt="-" /></td>
-       <td>
-       <a href="crates/rgpot_core/md_session.html#rgpot_core-md_session-MdLangevinRequest"><code class="xref">struct MdLangevinRequest</code></a> <em>(in rgpot_core::md_session)</em></td><td>
-       <em>C ABI request matching ``rgpot_md_langevin_request``.</em></td></tr>
-     <tr class="cg-59">
-       <td></td>
-       <td>&#160;&#160;&#160;
-       <a href="crates/rgpot_core/md_session.html#rgpot_core-md_session-MdLangevinRequest-friction"><code class="xref">friction</code></a></td><td>
-       <em>Friction in inverse ps.</em></td></tr>
-     <tr class="cg-59">
-       <td></td>
-       <td>&#160;&#160;&#160;
-       <a href="crates/rgpot_core/md_session.html#rgpot_core-md_session-MdLangevinRequest-k_t"><code class="xref">k_t</code></a></td><td>
-       <em>Thermal energy in eV.</em></td></tr>
-     <tr class="cg-59">
-       <td></td>
-       <td>&#160;&#160;&#160;
-       <a href="crates/rgpot_core/md_session.html#rgpot_core-md_session-MdLangevinRequest-n3"><code class="xref">n3</code></a></td><td>
-       <em>``3 * n_atoms``.</em></td></tr>
-     <tr class="cg-59">
-       <td></td>
-       <td>&#160;&#160;&#160;
-       <a href="crates/rgpot_core/md_session.html#rgpot_core-md_session-MdLangevinRequest-n_walls"><code class="xref">n_walls</code></a></td><td>
-       <em>Number of walls.</em></td></tr>
-     <tr class="cg-59">
-       <td></td>
-       <td>&#160;&#160;&#160;
-       <a href="crates/rgpot_core/md_session.html#rgpot_core-md_session-MdLangevinRequest-plane_normal"><code class="xref">plane_normal</code></a></td><td>
-       <em>Plane normal, or null.</em></td></tr>
-     <tr class="cg-59">
-       <td></td>
-       <td>&#160;&#160;&#160;
-       <a href="crates/rgpot_core/md_session.html#rgpot_core-md_session-MdLangevinRequest-plane_point"><code class="xref">plane_point</code></a></td><td>
-       <em>Plane point in Angstrom, or null.</em></td></tr>
-     <tr class="cg-59">
-       <td></td>
-       <td>&#160;&#160;&#160;
-       <a href="crates/rgpot_core/md_session.html#rgpot_core-md_session-MdLangevinRequest-seed"><code class="xref">seed</code></a></td><td>
-       <em>Random stream seed.</em></td></tr>
-     <tr class="cg-59">
-       <td></td>
-       <td>&#160;&#160;&#160;
-       <a href="crates/rgpot_core/md_session.html#rgpot_core-md_session-MdLangevinRequest-steps"><code class="xref">steps</code></a></td><td>
-       <em>Number of steps.</em></td></tr>
-     <tr class="cg-59">
-       <td></td>
-       <td>&#160;&#160;&#160;
-       <a href="crates/rgpot_core/md_session.html#rgpot_core-md_session-MdLangevinRequest-struct_size"><code class="xref">struct_size</code></a></td><td>
-       <em>`size_of::&lt;MdLangevinRequest&gt;()`.</em></td></tr>
-     <tr class="cg-59">
-       <td></td>
-       <td>&#160;&#160;&#160;
-       <a href="crates/rgpot_core/md_session.html#rgpot_core-md_session-MdLangevinRequest-time_step"><code class="xref">time_step</code></a></td><td>
-       <em>Time step in ps.</em></td></tr>
-     <tr class="cg-59">
-       <td></td>
-       <td>&#160;&#160;&#160;
-       <a href="crates/rgpot_core/md_session.html#rgpot_core-md_session-MdLangevinRequest-wall_mode"><code class="xref">wall_mode</code></a></td><td>
-       <em>0 reflects, 1 rejects the drift.</em></td></tr>
-     <tr class="cg-59">
-       <td></td>
-       <td>&#160;&#160;&#160;
-       <a href="crates/rgpot_core/md_session.html#rgpot_core-md_session-MdLangevinRequest-wall_normals"><code class="xref">wall_normals</code></a></td><td>
-       <em>Wall normals, ``n_walls * n3``.</em></td></tr>
-     <tr class="cg-59">
-       <td></td>
-       <td>&#160;&#160;&#160;
-       <a href="crates/rgpot_core/md_session.html#rgpot_core-md_session-MdLangevinRequest-wall_points"><code class="xref">wall_points</code></a></td><td>
-       <em>Wall points in Angstrom, ``n_walls * n3``.</em></td></tr>
-     <tr>
-       <td><img src="_static/minus.png" class="toggler"
-              id="toggle-60" style="display: none" alt="-" /></td>
-       <td>
-       <a href="crates/rgpot_core/md_session.html#rgpot_core-md_session-MdLangevinResult"><code class="xref">struct MdLangevinResult</code></a> <em>(in rgpot_core::md_session)</em></td><td>
-       <em>C ABI result matching ``rgpot_md_langevin_result``.</em></td></tr>
-     <tr class="cg-60">
-       <td></td>
-       <td>&#160;&#160;&#160;
-       <a href="crates/rgpot_core/md_session.html#rgpot_core-md_session-MdLangevinResult-constraint_force"><code class="xref">constraint_force</code></a></td><td>
-       <em>Buffer for the constraint force per step, or null.</em></td></tr>
-     <tr class="cg-60">
-       <td></td>
-       <td>&#160;&#160;&#160;
-       <a href="crates/rgpot_core/md_session.html#rgpot_core-md_session-MdLangevinResult-constraint_force_len"><code class="xref">constraint_force_len</code></a></td><td>
-       <em>Entries in ``constraint_force``.</em></td></tr>
-     <tr class="cg-60">
-       <td></td>
-       <td>&#160;&#160;&#160;
-       <a href="crates/rgpot_core/md_session.html#rgpot_core-md_session-MdLangevinResult-constraint_metric"><code class="xref">constraint_metric</code></a></td><td>
-       <em>Buffer for the plane metric per step, or null.</em></td></tr>
-     <tr class="cg-60">
-       <td></td>
-       <td>&#160;&#160;&#160;
-       <a href="crates/rgpot_core/md_session.html#rgpot_core-md_session-MdLangevinResult-constraint_metric_len"><code class="xref">constraint_metric_len</code></a></td><td>
-       <em>Entries in ``constraint_metric``.</em></td></tr>
-     <tr class="cg-60">
-       <td></td>
-       <td>&#160;&#160;&#160;
-       <a href="crates/rgpot_core/md_session.html#rgpot_core-md_session-MdLangevinResult-struct_size"><code class="xref">struct_size</code></a></td><td>
-       <em>`size_of::&lt;MdLangevinResult&gt;()`.</em></td></tr>
-     <tr class="cg-60">
-       <td></td>
-       <td>&#160;&#160;&#160;
-       <a href="crates/rgpot_core/md_session.html#rgpot_core-md_session-MdLangevinResult-wall_hits"><code class="xref">wall_hits</code></a></td><td>
-       <em>Wall reflections.</em></td></tr>
-     <tr>
-       <td><img src="_static/minus.png" class="toggler"
-              id="toggle-61" style="display: none" alt="-" /></td>
-       <td>
-       <a href="crates/rgpot_core/md_session.html#rgpot_core-md_session-MdNlistBuffers"><code class="xref">struct MdNlistBuffers</code></a> <em>(in rgpot_core::md_session)</em></td><td>
-       <em>Caller-owned columns that ``MdSession::get_neighbors`` fills.</em></td></tr>
-     <tr class="cg-61">
-       <td></td>
-       <td>&#160;&#160;&#160;
-       <a href="crates/rgpot_core/md_session.html#rgpot_core-md_session-MdNlistBuffers-distance"><code class="xref">distance</code></a></td><td>
-       <em>Pair distance in Angstrom.</em></td></tr>
-     <tr class="cg-61">
-       <td></td>
-       <td>&#160;&#160;&#160;
-       <a href="crates/rgpot_core/md_session.html#rgpot_core-md_session-MdNlistBuffers-first"><code class="xref">first</code></a></td><td>
-       <em>First atom of each pair.</em></td></tr>
-     <tr class="cg-61">
-       <td></td>
-       <td>&#160;&#160;&#160;
-       <a href="crates/rgpot_core/md_session.html#rgpot_core-md_session-MdNlistBuffers-mask"><code class="xref">mask</code></a></td><td>
-       <em>Cluster mask.</em></td></tr>
-     <tr class="cg-61">
-       <td></td>
-       <td>&#160;&#160;&#160;
-       <a href="crates/rgpot_core/md_session.html#rgpot_core-md_session-MdNlistBuffers-second"><code class="xref">second</code></a></td><td>
-       <em>Second atom of each pair.</em></td></tr>
-     <tr class="cg-61">
-       <td></td>
-       <td>&#160;&#160;&#160;
-       <a href="crates/rgpot_core/md_session.html#rgpot_core-md_session-MdNlistBuffers-shift"><code class="xref">shift</code></a></td><td>
-       <em>Integer image shift of each pair, three per pair.</em></td></tr>
-     <tr class="cg-61">
-       <td></td>
-       <td>&#160;&#160;&#160;
-       <a href="crates/rgpot_core/md_session.html#rgpot_core-md_session-MdNlistBuffers-vector"><code class="xref">vector</code></a></td><td>
-       <em>Pair vector in Angstrom, three per pair.</em></td></tr>
-     <tr>
-       <td><img src="_static/minus.png" class="toggler"
-              id="toggle-62" style="display: none" alt="-" /></td>
-       <td>
-       <a href="crates/rgpot_core/md_session.html#rgpot_core-md_session-MdNlistPairs"><code class="xref">struct MdNlistPairs</code></a> <em>(in rgpot_core::md_session)</em></td><td>
-       <em>Host-built pairs that ``MdSession::set_neighbors`` hands to the engine.</em></td></tr>
-     <tr class="cg-62">
-       <td></td>
-       <td>&#160;&#160;&#160;
-       <a href="crates/rgpot_core/md_session.html#rgpot_core-md_session-MdNlistPairs-distance"><code class="xref">distance</code></a></td><td>
-       <em>Pair distance in Angstrom.</em></td></tr>
-     <tr class="cg-62">
-       <td></td>
-       <td>&#160;&#160;&#160;
-       <a href="crates/rgpot_core/md_session.html#rgpot_core-md_session-MdNlistPairs-first"><code class="xref">first</code></a></td><td>
-       <em>First atom of each pair.</em></td></tr>
-     <tr class="cg-62">
-       <td></td>
-       <td>&#160;&#160;&#160;
-       <a href="crates/rgpot_core/md_session.html#rgpot_core-md_session-MdNlistPairs-mask"><code class="xref">mask</code></a></td><td>
-       <em>Cluster mask.</em></td></tr>
-     <tr class="cg-62">
-       <td></td>
-       <td>&#160;&#160;&#160;
-       <a href="crates/rgpot_core/md_session.html#rgpot_core-md_session-MdNlistPairs-second"><code class="xref">second</code></a></td><td>
-       <em>Second atom of each pair.</em></td></tr>
-     <tr class="cg-62">
-       <td></td>
-       <td>&#160;&#160;&#160;
-       <a href="crates/rgpot_core/md_session.html#rgpot_core-md_session-MdNlistPairs-shift"><code class="xref">shift</code></a></td><td>
-       <em>Integer image shift of each pair, three per pair.</em></td></tr>
-     <tr class="cg-62">
-       <td></td>
-       <td>&#160;&#160;&#160;
-       <a href="crates/rgpot_core/md_session.html#rgpot_core-md_session-MdNlistPairs-vector"><code class="xref">vector</code></a></td><td>
-       <em>Pair vector in Angstrom, three per pair.</em></td></tr>
-     <tr>
-       <td><img src="_static/minus.png" class="toggler"
-              id="toggle-63" style="display: none" alt="-" /></td>
-       <td>
-       <a href="crates/rgpot_core/md_session.html#rgpot_core-md_session-MdNlistRequest"><code class="xref">struct MdNlistRequest</code></a> <em>(in rgpot_core::md_session)</em></td><td>
-       <em>Neighbour query request ABI shared with ``rgpot_nlist_request``.</em></td></tr>
-     <tr class="cg-63">
-       <td></td>
-       <td>&#160;&#160;&#160;
-       <a href="crates/rgpot_core/md_session.html#rgpot_core-md_session-MdNlistRequest-abi"><code class="xref">abi</code></a></td><td>
-       <em></em></td></tr>
-     <tr class="cg-63">
-       <td></td>
-       <td>&#160;&#160;&#160;
-       <a href="crates/rgpot_core/md_session.html#rgpot_core-md_session-MdNlistRequest-bytes"><code class="xref">bytes</code></a></td><td>
-       <em></em></td></tr>
-     <tr class="cg-63">
-       <td></td>
-       <td>&#160;&#160;&#160;
-       <a href="crates/rgpot_core/md_session.html#rgpot_core-md_session-MdNlistRequest-cut"><code class="xref">cut</code></a></td><td>
-       <em></em></td></tr>
-     <tr class="cg-63">
-       <td></td>
-       <td>&#160;&#160;&#160;
-       <a href="crates/rgpot_core/md_session.html#rgpot_core-md_session-MdNlistRequest-cutoff"><code class="xref">cutoff</code></a></td><td>
-       <em></em></td></tr>
-     <tr class="cg-63">
-       <td></td>
-       <td>&#160;&#160;&#160;
-       <a href="crates/rgpot_core/md_session.html#rgpot_core-md_session-MdNlistRequest-periodic"><code class="xref">periodic</code></a></td><td>
-       <em></em></td></tr>
-     <tr class="cg-63">
-       <td></td>
-       <td>&#160;&#160;&#160;
-       <a href="crates/rgpot_core/md_session.html#rgpot_core-md_session-MdNlistRequest-shape"><code class="xref">shape</code></a></td><td>
-       <em></em></td></tr>
-     <tr class="cg-63">
-       <td></td>
-       <td>&#160;&#160;&#160;
-       <a href="crates/rgpot_core/md_session.html#rgpot_core-md_session-MdNlistRequest-shell"><code class="xref">shell</code></a></td><td>
-       <em></em></td></tr>
-     <tr class="cg-63">
-       <td></td>
-       <td>&#160;&#160;&#160;
-       <a href="crates/rgpot_core/md_session.html#rgpot_core-md_session-MdNlistRequest-skin"><code class="xref">skin</code></a></td><td>
-       <em></em></td></tr>
-     <tr class="cg-63">
-       <td></td>
-       <td>&#160;&#160;&#160;
-       <a href="crates/rgpot_core/md_session.html#rgpot_core-md_session-MdNlistRequest-want_distances"><code class="xref">want_distances</code></a></td><td>
-       <em></em></td></tr>
-     <tr class="cg-63">
-       <td></td>
-       <td>&#160;&#160;&#160;
-       <a href="crates/rgpot_core/md_session.html#rgpot_core-md_session-MdNlistRequest-want_shifts"><code class="xref">want_shifts</code></a></td><td>
-       <em></em></td></tr>
-     <tr class="cg-63">
-       <td></td>
-       <td>&#160;&#160;&#160;
-       <a href="crates/rgpot_core/md_session.html#rgpot_core-md_session-MdNlistRequest-want_vectors"><code class="xref">want_vectors</code></a></td><td>
-       <em></em></td></tr>
-     <tr>
-       <td><img src="_static/minus.png" class="toggler"
-              id="toggle-64" style="display: none" alt="-" /></td>
-       <td>
-       <a href="crates/rgpot_core/md_session.html#rgpot_core-md_session-MdNlistSoa"><code class="xref">struct MdNlistSoa</code></a> <em>(in rgpot_core::md_session)</em></td><td>
-       <em>Structure-of-arrays pair buffers shared with ``rgpot_nlist_soa``.</em></td></tr>
-     <tr class="cg-64">
-       <td></td>
-       <td>&#160;&#160;&#160;
-       <a href="crates/rgpot_core/md_session.html#rgpot_core-md_session-MdNlistSoa-bytes"><code class="xref">bytes</code></a></td><td>
-       <em></em></td></tr>
-     <tr class="cg-64">
-       <td></td>
-       <td>&#160;&#160;&#160;
-       <a href="crates/rgpot_core/md_session.html#rgpot_core-md_session-MdNlistSoa-cap"><code class="xref">cap</code></a></td><td>
-       <em></em></td></tr>
-     <tr class="cg-64">
-       <td></td>
-       <td>&#160;&#160;&#160;
-       <a href="crates/rgpot_core/md_session.html#rgpot_core-md_session-MdNlistSoa-distance"><code class="xref">distance</code></a></td><td>
-       <em></em></td></tr>
-     <tr class="cg-64">
-       <td></td>
-       <td>&#160;&#160;&#160;
-       <a href="crates/rgpot_core/md_session.html#rgpot_core-md_session-MdNlistSoa-first"><code class="xref">first</code></a></td><td>
-       <em></em></td></tr>
-     <tr class="cg-64">
-       <td></td>
-       <td>&#160;&#160;&#160;
-       <a href="crates/rgpot_core/md_session.html#rgpot_core-md_session-MdNlistSoa-mask"><code class="xref">mask</code></a></td><td>
-       <em></em></td></tr>
-     <tr class="cg-64">
-       <td></td>
-       <td>&#160;&#160;&#160;
-       <a href="crates/rgpot_core/md_session.html#rgpot_core-md_session-MdNlistSoa-second"><code class="xref">second</code></a></td><td>
-       <em></em></td></tr>
-     <tr class="cg-64">
-       <td></td>
-       <td>&#160;&#160;&#160;
-       <a href="crates/rgpot_core/md_session.html#rgpot_core-md_session-MdNlistSoa-shift"><code class="xref">shift</code></a></td><td>
-       <em></em></td></tr>
-     <tr class="cg-64">
-       <td></td>
-       <td>&#160;&#160;&#160;
-       <a href="crates/rgpot_core/md_session.html#rgpot_core-md_session-MdNlistSoa-vector"><code class="xref">vector</code></a></td><td>
-       <em></em></td></tr>
-     <tr>
-       <td><img src="_static/minus.png" class="toggler"
-              id="toggle-65" style="display: none" alt="-" /></td>
-       <td>
-       <a href="crates/rgpot_core/md_session.html#rgpot_core-md_session-MdSessionError"><code class="xref">struct MdSessionError</code></a> <em>(in rgpot_core::md_session)</em></td><td>
-       <em>Error raised by an MD session or its C ABI boundary.</em></td></tr>
-     <tr>
-       <td><img src="_static/minus.png" class="toggler"
-              id="toggle-66" style="display: none" alt="-" /></td>
-       <td>
-       <a href="crates/rgpot_core/md_session.html#rgpot_core-md_session-MdSessionOps"><code class="xref">struct MdSessionOps</code></a> <em>(in rgpot_core::md_session)</em></td><td>
-       <em>C ABI vtable matching ``rgpot_md_session_ops`` in ``external_potentials.h``.</em></td></tr>
-     <tr class="cg-66">
-       <td></td>
-       <td>&#160;&#160;&#160;
-       <a href="crates/rgpot_core/md_session.html#rgpot_core-md_session-MdSessionOps-destroy"><code class="xref">destroy</code></a></td><td>
-       <em>Destroy the backend context.</em></td></tr>
-     <tr class="cg-66">
-       <td></td>
-       <td>&#160;&#160;&#160;
-       <a href="crates/rgpot_core/md_session.html#rgpot_core-md_session-MdSessionOps-get_masses"><code class="xref">get_masses</code></a></td><td>
-       <em>Read particle masses in amu.</em></td></tr>
-     <tr class="cg-66">
-       <td></td>
-       <td>&#160;&#160;&#160;
-       <a href="crates/rgpot_core/md_session.html#rgpot_core-md_session-MdSessionOps-get_neighbors"><code class="xref">get_neighbors</code></a></td><td>
-       <em>Optional neighbour query callback.</em></td></tr>
-     <tr class="cg-66">
-       <td></td>
-       <td>&#160;&#160;&#160;
-       <a href="crates/rgpot_core/md_session.html#rgpot_core-md_session-MdSessionOps-get_periodic_box"><code class="xref">get_periodic_box</code></a></td><td>
-       <em>Optional: read the periodic box in Angstrom.</em></td></tr>
-     <tr class="cg-66">
-       <td></td>
-       <td>&#160;&#160;&#160;
-       <a href="crates/rgpot_core/md_session.html#rgpot_core-md_session-MdSessionOps-get_source_indices"><code class="xref">get_source_indices</code></a></td><td>
-       <em>Optional source-index callback.</em></td></tr>
-     <tr class="cg-66">
-       <td></td>
-       <td>&#160;&#160;&#160;
-       <a href="crates/rgpot_core/md_session.html#rgpot_core-md_session-MdSessionOps-get_state"><code class="xref">get_state</code></a></td><td>
-       <em>Read positions, velocities, forces, and energies.</em></td></tr>
-     <tr class="cg-66">
-       <td></td>
-       <td>&#160;&#160;&#160;
-       <a href="crates/rgpot_core/md_session.html#rgpot_core-md_session-MdSessionOps-initialize"><code class="xref">initialize</code></a></td><td>
-       <em>Optional: evaluate the first forces.</em></td></tr>
-     <tr class="cg-66">
-       <td></td>
-       <td>&#160;&#160;&#160;
-       <a href="crates/rgpot_core/md_session.html#rgpot_core-md_session-MdSessionOps-run_langevin"><code class="xref">run_langevin</code></a></td><td>
-       <em>Optional: Langevin dynamics with the constraint force per step.</em></td></tr>
-     <tr class="cg-66">
-       <td></td>
-       <td>&#160;&#160;&#160;
-       <a href="crates/rgpot_core/md_session.html#rgpot_core-md_session-MdSessionOps-set_neighbors"><code class="xref">set_neighbors</code></a></td><td>
-       <em>Optional neighbour setter callback.</em></td></tr>
-     <tr class="cg-66">
-       <td></td>
-       <td>&#160;&#160;&#160;
-       <a href="crates/rgpot_core/md_session.html#rgpot_core-md_session-MdSessionOps-set_periodic_box"><code class="xref">set_periodic_box</code></a></td><td>
-       <em>Optional: set the periodic box in Angstrom.</em></td></tr>
-     <tr class="cg-66">
-       <td></td>
-       <td>&#160;&#160;&#160;
-       <a href="crates/rgpot_core/md_session.html#rgpot_core-md_session-MdSessionOps-set_positions"><code class="xref">set_positions</code></a></td><td>
-       <em>Set flat positions in Angstrom.</em></td></tr>
-     <tr class="cg-66">
-       <td></td>
-       <td>&#160;&#160;&#160;
-       <a href="crates/rgpot_core/md_session.html#rgpot_core-md_session-MdSessionOps-set_velocities"><code class="xref">set_velocities</code></a></td><td>
-       <em>Set flat velocities in Angstrom/ps.</em></td></tr>
-     <tr class="cg-66">
-       <td></td>
-       <td>&#160;&#160;&#160;
-       <a href="crates/rgpot_core/md_session.html#rgpot_core-md_session-MdSessionOps-step_langevin"><code class="xref">step_langevin</code></a></td><td>
-       <em>Step projected BAOAB Langevin dynamics.</em></td></tr>
-     <tr class="cg-66">
-       <td></td>
-       <td>&#160;&#160;&#160;
-       <a href="crates/rgpot_core/md_session.html#rgpot_core-md_session-MdSessionOps-step_nve"><code class="xref">step_nve</code></a></td><td>
-       <em>Step unconstrained NVE dynamics.</em></td></tr>
-     <tr class="cg-66">
-       <td></td>
-       <td>&#160;&#160;&#160;
-       <a href="crates/rgpot_core/md_session.html#rgpot_core-md_session-MdSessionOps-struct_size"><code class="xref">struct_size</code></a></td><td>
-       <em>Byte size of this struct (`std::mem::size_of::&lt;MdSessionOps&gt;()`).</em></td></tr>
-     <tr>
-       <td><img src="_static/minus.png" class="toggler"
-              id="toggle-67" style="display: none" alt="-" /></td>
-       <td>
-       <a href="crates/rgpot_core/md_session.html#rgpot_core-md_session-MdSessionState"><code class="xref">struct MdSessionState</code></a> <em>(in rgpot_core::md_session)</em></td><td>
-       <em>State returned by an rgpot MD session, in rgpot units.</em></td></tr>
-     <tr class="cg-67">
-       <td></td>
-       <td>&#160;&#160;&#160;
-       <a href="crates/rgpot_core/md_session.html#rgpot_core-md_session-MdSessionState-forces"><code class="xref">forces</code></a></td><td>
-       <em>Flat xyz forces in eV per Angstrom.</em></td></tr>
-     <tr class="cg-67">
-       <td></td>
-       <td>&#160;&#160;&#160;
-       <a href="crates/rgpot_core/md_session.html#rgpot_core-md_session-MdSessionState-kinetic_energy"><code class="xref">kinetic_energy</code></a></td><td>
-       <em>Kinetic energy in eV.</em></td></tr>
-     <tr class="cg-67">
-       <td></td>
-       <td>&#160;&#160;&#160;
-       <a href="crates/rgpot_core/md_session.html#rgpot_core-md_session-MdSessionState-positions"><code class="xref">positions</code></a></td><td>
-       <em>Flat xyz positions in Angstrom.</em></td></tr>
-     <tr class="cg-67">
-       <td></td>
-       <td>&#160;&#160;&#160;
-       <a href="crates/rgpot_core/md_session.html#rgpot_core-md_session-MdSessionState-potential_energy"><code class="xref">potential_energy</code></a></td><td>
-       <em>Potential energy in eV.</em></td></tr>
-     <tr class="cg-67">
-       <td></td>
-       <td>&#160;&#160;&#160;
-       <a href="crates/rgpot_core/md_session.html#rgpot_core-md_session-MdSessionState-velocities"><code class="xref">velocities</code></a></td><td>
-       <em>Flat xyz velocities in Angstrom per picosecond.</em></td></tr>
-     <tr>
-       <td><img src="_static/minus.png" class="toggler"
-              id="toggle-68" style="display: none" alt="-" /></td>
-       <td>
-       <a href="crates/rgpot_core/md_session.html#rgpot_core-md_session-SplitMix64"><code class="xref">struct SplitMix64</code></a> <em>(in rgpot_core::md_session)</em></td><td>
-       <em>SplitMix64 with Box-Muller normals, the stream every engine shares.</em></td></tr>
-     <tr>
-       <td><img src="_static/minus.png" class="toggler"
-              id="toggle-69" style="display: none" alt="-" /></td>
-       <td>
-       <a href="crates/rgpot_core/mdi.html#rgpot_core-mdi-MdiEngineConfig"><code class="xref">struct MdiEngineConfig</code></a> <em>(in rgpot_core::mdi)</em></td><td>
-       <em>Runtime configuration for the optional MDI engine.</em></td></tr>
-     <tr class="cg-69">
-       <td></td>
-       <td>&#160;&#160;&#160;
-       <a href="crates/rgpot_core/mdi.html#rgpot_core-mdi-MdiEngineConfig-library_path"><code class="xref">library_path</code></a></td><td>
-       <em>Explicit official MDI Library shared object.</em></td></tr>
-     <tr class="cg-69">
-       <td></td>
-       <td>&#160;&#160;&#160;
-       <a href="crates/rgpot_core/mdi.html#rgpot_core-mdi-MdiEngineConfig-options"><code class="xref">options</code></a></td><td>
-       <em>Options passed verbatim to ``MDI_Init_with_options``.</em></td></tr>
-     <tr>
-       <td><img src="_static/minus.png" class="toggler"
-              id="toggle-70" style="display: none" alt="-" /></td>
-       <td>
-       <a href="crates/rgpot_core/mdi.html#rgpot_core-mdi-MdiError"><code class="xref">struct MdiError</code></a> <em>(in rgpot_core::mdi)</em></td><td>
-       <em>A failure while loading, configuring, or serving through the MDI library.</em></td></tr>
-     <tr>
-       <td><img src="_static/minus.png" class="toggler"
-              id="toggle-71" style="display: none" alt="-" /></td>
+              id="toggle-10" style="display: none" alt="-" /></td>
        <td>
        <a href="crates/rgpot_core/potential.html#rgpot_core-potential-PotentialImpl"><code class="xref">struct PotentialImpl</code></a> <em>(in rgpot_core::potential)</em></td><td>
        <em>Opaque potential handle wrapping a callback + user data.</em></td></tr>
      <tr>
        <td><img src="_static/minus.png" class="toggler"
-              id="toggle-72" style="display: none" alt="-" /></td>
+              id="toggle-11" style="display: none" alt="-" /></td>
        <td>
        <a href="crates/rgpot_core/profile.html#rgpot_core-profile-ProfileError"><code class="xref">struct ProfileError</code></a> <em>(in rgpot_core::profile)</em></td><td>
        <em>Error raised while loading or driving a potential profile.</em></td></tr>
      <tr>
        <td><img src="_static/minus.png" class="toggler"
-              id="toggle-73" style="display: none" alt="-" /></td>
+              id="toggle-12" style="display: none" alt="-" /></td>
        <td>
        <a href="crates/rgpot_core/profile.html#rgpot_core-profile-ProfileEvaluation"><code class="xref">struct ProfileEvaluation</code></a> <em>(in rgpot_core::profile)</em></td><td>
        <em>Energy and forces returned by one fused backend calculation.</em></td></tr>
-     <tr class="cg-73">
+     <tr class="cg-12">
        <td></td>
        <td>&#160;&#160;&#160;
        <a href="crates/rgpot_core/profile.html#rgpot_core-profile-ProfileEvaluation-energy"><code class="xref">energy</code></a></td><td>
        <em>Energy in the ``ProfileRequest::energy_unit`` unit.</em></td></tr>
-     <tr class="cg-73">
+     <tr class="cg-12">
        <td></td>
        <td>&#160;&#160;&#160;
        <a href="crates/rgpot_core/profile.html#rgpot_core-profile-ProfileEvaluation-forces"><code class="xref">forces</code></a></td><td>
        <em>Forces in energy-unit per length-unit.</em></td></tr>
      <tr>
        <td><img src="_static/minus.png" class="toggler"
-              id="toggle-74" style="display: none" alt="-" /></td>
+              id="toggle-13" style="display: none" alt="-" /></td>
        <td>
        <a href="crates/rgpot_core/profile.html#rgpot_core-profile-ProfileRequest"><code class="xref">struct ProfileRequest</code></a> <em>(in rgpot_core::profile)</em></td><td>
        <em>One atomistic evaluation sent through a profile session.</em></td></tr>
-     <tr class="cg-74">
+     <tr class="cg-13">
        <td></td>
        <td>&#160;&#160;&#160;
        <a href="crates/rgpot_core/profile.html#rgpot_core-profile-ProfileRequest-atomic_numbers"><code class="xref">atomic_numbers</code></a></td><td>
        <em>Atomic numbers in the same atom order as ``positions``.</em></td></tr>
-     <tr class="cg-74">
+     <tr class="cg-13">
        <td></td>
        <td>&#160;&#160;&#160;
        <a href="crates/rgpot_core/profile.html#rgpot_core-profile-ProfileRequest-box_matrix"><code class="xref">box_matrix</code></a></td><td>
        <em>Optional row-major 3x3 simulation cell; molecular inputs use ``None``.</em></td></tr>
-     <tr class="cg-74">
+     <tr class="cg-13">
        <td></td>
        <td>&#160;&#160;&#160;
        <a href="crates/rgpot_core/profile.html#rgpot_core-profile-ProfileRequest-energy_unit"><code class="xref">energy_unit</code></a></td><td>
        <em>Unit expression requested for energy and forces.</em></td></tr>
-     <tr class="cg-74">
+     <tr class="cg-13">
        <td></td>
        <td>&#160;&#160;&#160;
        <a href="crates/rgpot_core/profile.html#rgpot_core-profile-ProfileRequest-length_unit"><code class="xref">length_unit</code></a></td><td>
        <em>Unit expression for coordinates and cell vectors.</em></td></tr>
-     <tr class="cg-74">
+     <tr class="cg-13">
        <td></td>
        <td>&#160;&#160;&#160;
        <a href="crates/rgpot_core/profile.html#rgpot_core-profile-ProfileRequest-positions"><code class="xref">positions</code></a></td><td>
        <em>Flat Cartesian coordinates, three values per atom.</em></td></tr>
      <tr>
        <td><img src="_static/minus.png" class="toggler"
-              id="toggle-75" style="display: none" alt="-" /></td>
+              id="toggle-14" style="display: none" alt="-" /></td>
        <td>
        <a href="crates/rgpot_core/profile.html#rgpot_core-profile-ProfileSession"><code class="xref">struct ProfileSession</code></a> <em>(in rgpot_core::profile)</em></td><td>
        <em>One persistent session loaded through the prefix-generic potential profile.</em></td></tr>
      <tr>
        <td><img src="_static/minus.png" class="toggler"
-              id="toggle-76" style="display: none" alt="-" /></td>
+              id="toggle-15" style="display: none" alt="-" /></td>
        <td>
        <a href="crates/rgpot_core/rpc/client.html#rgpot_core-rpc-client-RpcClient"><code class="xref">struct RpcClient</code></a> <em>(in rgpot_core::rpc::client)</em></td><td>
        <em>RPC client that connects to a remote rgpot server.</em></td></tr>
      <tr>
        <td><img src="_static/minus.png" class="toggler"
-              id="toggle-77" style="display: none" alt="-" /></td>
-       <td>
-       <a href="crates/rgpot_core/taylor.html#rgpot_core-taylor-Taylor"><code class="xref">struct Taylor</code></a> <em>(in rgpot_core::taylor)</em></td><td>
-       <em>Enclosures of ``u_0, ..., u_K``.</em></td></tr>
-     <tr>
-       <td><img src="_static/minus.png" class="toggler"
-              id="toggle-78" style="display: none" alt="-" /></td>
-       <td>
-       <a href="crates/rgpot_core/taylor.html#rgpot_core-taylor-TaylorExponential"><code class="xref">struct TaylorExponential</code></a> <em>(in rgpot_core::taylor)</em></td><td>
-       <em>Incremental coefficients of ``exp(u)`` for a series with ``u_0 = 0``.</em></td></tr>
-     <tr>
-       <td><img src="_static/minus.png" class="toggler"
-              id="toggle-79" style="display: none" alt="-" /></td>
+              id="toggle-16" style="display: none" alt="-" /></td>
        <td>
        <a href="crates/rgpot_core/types.html#rgpot_core-types-rgpot_force_input_t"><code class="xref">struct rgpot_force_input_t</code></a> <em>(in rgpot_core::types)</em></td><td>
        <em>Input configuration for a potential energy evaluation.</em></td></tr>
-     <tr class="cg-79">
+     <tr class="cg-16">
        <td></td>
        <td>&#160;&#160;&#160;
        <a href="crates/rgpot_core/types.html#rgpot_core-types-rgpot_force_input_t-atomic_numbers"><code class="xref">atomic_numbers</code></a></td><td>
        <em>Atomic numbers tensor: ``[n_atoms]``, dtype i32, any device.</em></td></tr>
-     <tr class="cg-79">
+     <tr class="cg-16">
        <td></td>
        <td>&#160;&#160;&#160;
        <a href="crates/rgpot_core/types.html#rgpot_core-types-rgpot_force_input_t-box_matrix"><code class="xref">box_matrix</code></a></td><td>
        <em>Box matrix tensor: ``[3, 3]``, dtype f64, any device.</em></td></tr>
-     <tr class="cg-79">
+     <tr class="cg-16">
        <td></td>
        <td>&#160;&#160;&#160;
        <a href="crates/rgpot_core/types.html#rgpot_core-types-rgpot_force_input_t-positions"><code class="xref">positions</code></a></td><td>
        <em>Positions tensor: ``[n_atoms, 3]``, dtype f64, any device.</em></td></tr>
      <tr>
        <td><img src="_static/minus.png" class="toggler"
-              id="toggle-80" style="display: none" alt="-" /></td>
+              id="toggle-17" style="display: none" alt="-" /></td>
        <td>
        <a href="crates/rgpot_core/types.html#rgpot_core-types-rgpot_force_out_t"><code class="xref">struct rgpot_force_out_t</code></a> <em>(in rgpot_core::types)</em></td><td>
        <em>Results from a potential energy evaluation.</em></td></tr>
-     <tr class="cg-80">
+     <tr class="cg-17">
        <td></td>
        <td>&#160;&#160;&#160;
        <a href="crates/rgpot_core/types.html#rgpot_core-types-rgpot_force_out_t-energy"><code class="xref">energy</code></a></td><td>
        <em>Calculated potential energy.</em></td></tr>
-     <tr class="cg-80">
+     <tr class="cg-17">
        <td></td>
        <td>&#160;&#160;&#160;
        <a href="crates/rgpot_core/types.html#rgpot_core-types-rgpot_force_out_t-forces"><code class="xref">forces</code></a></td><td>
        <em>Forces tensor ``[n_atoms, 3]``, f64 — set by the callback.</em></td></tr>
-     <tr class="cg-80">
+     <tr class="cg-17">
        <td></td>
        <td>&#160;&#160;&#160;
        <a href="crates/rgpot_core/types.html#rgpot_core-types-rgpot_force_out_t-variance"><code class="xref">variance</code></a></td><td>
        <em>Variance / uncertainty of the calculation (0.0 when unused).</em></td></tr>
      <tr>
        <td><img src="_static/minus.png" class="toggler"
-              id="toggle-81" style="display: none" alt="-" /></td>
+              id="toggle-18" style="display: none" alt="-" /></td>
        <td>
        <a href="crates/rgpot_core/version.html#rgpot_core-version-rgpot_abi_stamp_t"><code class="xref">struct rgpot_abi_stamp_t</code></a> <em>(in rgpot_core::version)</em></td><td>
        <em>Compatibility identity of the rgpot-core C ABI.</em></td></tr>
-     <tr class="cg-81">
+     <tr class="cg-18">
        <td></td>
        <td>&#160;&#160;&#160;
        <a href="crates/rgpot_core/version.html#rgpot_core-version-rgpot_abi_stamp_t-abi_major"><code class="xref">abi_major</code></a></td><td>
        <em>Incompatible changes increment this value.</em></td></tr>
-     <tr class="cg-81">
+     <tr class="cg-18">
        <td></td>
        <td>&#160;&#160;&#160;
        <a href="crates/rgpot_core/version.html#rgpot_core-version-rgpot_abi_stamp_t-abi_minor"><code class="xref">abi_minor</code></a></td><td>
        <em>Additive compatible changes increment this value.</em></td></tr>
-     <tr class="cg-81">
+     <tr class="cg-18">
        <td></td>
        <td>&#160;&#160;&#160;
        <a href="crates/rgpot_core/version.html#rgpot_core-version-rgpot_abi_stamp_t-layout_revision"><code class="xref">layout_revision</code></a></td><td>
        <em>Struct and function-layout revision for this ABI major.</em></td></tr>
-     <tr>
-       <td><img src="_static/minus.png" class="toggler"
-              id="toggle-82" style="display: none" alt="-" /></td>
-       <td>
-       <a href="crates/rgpot_pair/lib.html#rgpot_pair-SuttonChenMetal"><code class="xref">struct SuttonChenMetal</code></a> <em>(in rgpot_pair)</em></td><td>
-       <em>Parameters of one Sutton-Chen metal.</em></td></tr>
-     <tr class="cg-82">
-       <td></td>
-       <td>&#160;&#160;&#160;
-       <a href="crates/rgpot_pair/lib.html#rgpot_pair-SuttonChenMetal-a"><code class="xref">a</code></a></td><td>
-       <em>Lattice parameter, Angstrom in the physical presets.</em></td></tr>
-     <tr class="cg-82">
-       <td></td>
-       <td>&#160;&#160;&#160;
-       <a href="crates/rgpot_pair/lib.html#rgpot_pair-SuttonChenMetal-c"><code class="xref">c</code></a></td><td>
-       <em>Dimensionless density coefficient.</em></td></tr>
-     <tr class="cg-82">
-       <td></td>
-       <td>&#160;&#160;&#160;
-       <a href="crates/rgpot_pair/lib.html#rgpot_pair-SuttonChenMetal-epsilon"><code class="xref">epsilon</code></a></td><td>
-       <em>Energy unit, eV in the physical presets.</em></td></tr>
-     <tr class="cg-82">
-       <td></td>
-       <td>&#160;&#160;&#160;
-       <a href="crates/rgpot_pair/lib.html#rgpot_pair-SuttonChenMetal-m"><code class="xref">m</code></a></td><td>
-       <em>Density exponent.</em></td></tr>
-     <tr class="cg-82">
-       <td></td>
-       <td>&#160;&#160;&#160;
-       <a href="crates/rgpot_pair/lib.html#rgpot_pair-SuttonChenMetal-n"><code class="xref">n</code></a></td><td>
-       <em>Repulsive exponent.</em></td></tr>
-     <tr class="pcap"><td></td><td>&#160;</td><td></td></tr>
-     <tr class="cap" id="cap-Traits"><td></td><td>
-       <strong>Traits</strong></td><td></td></tr>
-     <tr>
-       <td><img src="_static/minus.png" class="toggler"
-              id="toggle-83" style="display: none" alt="-" /></td>
-       <td>
-       <a href="crates/rgpot_core/engine.html#rgpot_core-engine-CoordinateTransform"><code class="xref">trait CoordinateTransform</code></a> <em>(in rgpot_core::engine)</em></td><td>
-       <em>A host-side coordinate transform applied to the engine&#39;s scratch geometry.</em></td></tr>
-     <tr class="cg-83">
-       <td></td>
-       <td>&#160;&#160;&#160;
-       <a href="crates/rgpot_core/engine.html#rgpot_core-engine-CoordinateTransform-transform"><code class="xref">fn transform</code></a></td><td>
-       <em></em></td></tr>
-     <tr>
-       <td><img src="_static/minus.png" class="toggler"
-              id="toggle-84" style="display: none" alt="-" /></td>
-       <td>
-       <a href="crates/rgpot_core/engine.html#rgpot_core-engine-EngineCallbacks"><code class="xref">trait EngineCallbacks</code></a> <em>(in rgpot_core::engine)</em></td><td>
-       <em>Host callbacks owned by an ``EngineSession``.</em></td></tr>
-     <tr class="cg-84">
-       <td></td>
-       <td>&#160;&#160;&#160;
-       <a href="crates/rgpot_core/engine.html#rgpot_core-engine-EngineCallbacks-on_acquire"><code class="xref">fn on_acquire</code></a></td><td>
-       <em></em></td></tr>
-     <tr class="cg-84">
-       <td></td>
-       <td>&#160;&#160;&#160;
-       <a href="crates/rgpot_core/engine.html#rgpot_core-engine-EngineCallbacks-on_model_update"><code class="xref">fn on_model_update</code></a></td><td>
-       <em></em></td></tr>
-     <tr class="cg-84">
-       <td></td>
-       <td>&#160;&#160;&#160;
-       <a href="crates/rgpot_core/engine.html#rgpot_core-engine-EngineCallbacks-oracle"><code class="xref">fn oracle</code></a></td><td>
-       <em></em></td></tr>
-     <tr>
-       <td><img src="_static/minus.png" class="toggler"
-              id="toggle-85" style="display: none" alt="-" /></td>
-       <td>
-       <a href="crates/rgpot_core/jet.html#rgpot_core-jet-TaylorJet"><code class="xref">trait TaylorJet</code></a> <em>(in rgpot_core::jet)</em></td><td>
-       <em>A potential with an exact jet.</em></td></tr>
-     <tr class="cg-85">
-       <td></td>
-       <td>&#160;&#160;&#160;
-       <a href="crates/rgpot_core/jet.html#rgpot_core-jet-TaylorJet-taylor_jet"><code class="xref">fn taylor_jet</code></a></td><td>
-       <em>Enclosures of the coefficients ``0..=order`` of ``V(positions + t direction)``.</em></td></tr>
-     <tr>
-       <td><img src="_static/minus.png" class="toggler"
-              id="toggle-86" style="display: none" alt="-" /></td>
-       <td>
-       <a href="crates/rgpot_core/md_session.html#rgpot_core-md_session-MdSession"><code class="xref">trait MdSession</code></a> <em>(in rgpot_core::md_session)</em></td><td>
-       <em>Safe Rust contract implemented by C ABI-backed rgpot engines.</em></td></tr>
-     <tr class="cg-86">
-       <td></td>
-       <td>&#160;&#160;&#160;
-       <a href="crates/rgpot_core/md_session.html#rgpot_core-md_session-MdSession-dof"><code class="xref">fn dof</code></a></td><td>
-       <em>Number of Cartesian coordinates (``3 * n_atoms``).</em></td></tr>
-     <tr class="cg-86">
-       <td></td>
-       <td>&#160;&#160;&#160;
-       <a href="crates/rgpot_core/md_session.html#rgpot_core-md_session-MdSession-get_neighbors"><code class="xref">fn get_neighbors</code></a></td><td>
-       <em>Query the engine neighbour list for the supplied request.</em></td></tr>
-     <tr class="cg-86">
-       <td></td>
-       <td>&#160;&#160;&#160;
-       <a href="crates/rgpot_core/md_session.html#rgpot_core-md_session-MdSession-initialize"><code class="xref">fn initialize</code></a></td><td>
-       <em>Evaluate the first forces once the box and positions are set.</em></td></tr>
-     <tr class="cg-86">
-       <td></td>
-       <td>&#160;&#160;&#160;
-       <a href="crates/rgpot_core/md_session.html#rgpot_core-md_session-MdSession-masses"><code class="xref">fn masses</code></a></td><td>
-       <em>Particle masses in amu (``n_atoms`` entries).</em></td></tr>
-     <tr class="cg-86">
-       <td></td>
-       <td>&#160;&#160;&#160;
-       <a href="crates/rgpot_core/md_session.html#rgpot_core-md_session-MdSession-periodic_box"><code class="xref">fn periodic_box</code></a></td><td>
-       <em>Read the periodic box, three lattice vectors as rows, in Angstrom.</em></td></tr>
-     <tr class="cg-86">
-       <td></td>
-       <td>&#160;&#160;&#160;
-       <a href="crates/rgpot_core/md_session.html#rgpot_core-md_session-MdSession-reseed_velocities"><code class="xref">fn reseed_velocities</code></a></td><td>
-       <em>Draw Maxwell-Boltzmann velocities at ``k_t`` (eV) and set them.</em></td></tr>
-     <tr class="cg-86">
-       <td></td>
-       <td>&#160;&#160;&#160;
-       <a href="crates/rgpot_core/md_session.html#rgpot_core-md_session-MdSession-run_langevin"><code class="xref">fn run_langevin</code></a></td><td>
-       <em>Advance Langevin dynamics, optionally on a hyperplane and between</em></td></tr>
-     <tr class="cg-86">
-       <td></td>
-       <td>&#160;&#160;&#160;
-       <a href="crates/rgpot_core/md_session.html#rgpot_core-md_session-MdSession-set_neighbors"><code class="xref">fn set_neighbors</code></a></td><td>
-       <em>Provide neighbour pairs built by the host.</em></td></tr>
-     <tr class="cg-86">
-       <td></td>
-       <td>&#160;&#160;&#160;
-       <a href="crates/rgpot_core/md_session.html#rgpot_core-md_session-MdSession-set_periodic_box"><code class="xref">fn set_periodic_box</code></a></td><td>
-       <em>Set the periodic box, three lattice vectors as rows, in Angstrom.</em></td></tr>
-     <tr class="cg-86">
-       <td></td>
-       <td>&#160;&#160;&#160;
-       <a href="crates/rgpot_core/md_session.html#rgpot_core-md_session-MdSession-set_positions"><code class="xref">fn set_positions</code></a></td><td>
-       <em>Replace the current flat xyz positions in Angstrom.</em></td></tr>
-     <tr class="cg-86">
-       <td></td>
-       <td>&#160;&#160;&#160;
-       <a href="crates/rgpot_core/md_session.html#rgpot_core-md_session-MdSession-set_velocities"><code class="xref">fn set_velocities</code></a></td><td>
-       <em>Replace the current flat xyz velocities in Angstrom per picosecond.</em></td></tr>
-     <tr class="cg-86">
-       <td></td>
-       <td>&#160;&#160;&#160;
-       <a href="crates/rgpot_core/md_session.html#rgpot_core-md_session-MdSession-source_indices"><code class="xref">fn source_indices</code></a></td><td>
-       <em>Source atom index of each packed site, same order as ``Self::masses``.</em></td></tr>
-     <tr class="cg-86">
-       <td></td>
-       <td>&#160;&#160;&#160;
-       <a href="crates/rgpot_core/md_session.html#rgpot_core-md_session-MdSession-state"><code class="xref">fn state</code></a></td><td>
-       <em>Read positions, velocities, forces, and energies.</em></td></tr>
-     <tr class="cg-86">
-       <td></td>
-       <td>&#160;&#160;&#160;
-       <a href="crates/rgpot_core/md_session.html#rgpot_core-md_session-MdSession-step_langevin"><code class="xref">fn step_langevin</code></a></td><td>
-       <em>Advance projected BAOAB Langevin dynamics and return wall reflection hits.</em></td></tr>
-     <tr class="cg-86">
-       <td></td>
-       <td>&#160;&#160;&#160;
-       <a href="crates/rgpot_core/md_session.html#rgpot_core-md_session-MdSession-step_nve"><code class="xref">fn step_nve</code></a></td><td>
-       <em>Advance deterministic unconstrained velocity-Verlet NVE dynamics.</em></td></tr>
-     <tr>
-       <td><img src="_static/minus.png" class="toggler"
-              id="toggle-87" style="display: none" alt="-" /></td>
-       <td>
-       <a href="crates/rgpot_core/taylor.html#rgpot_core-taylor-TaylorCoefficient"><code class="xref">trait TaylorCoefficient</code></a> <em>(in rgpot_core::taylor)</em></td><td>
-       <em>Coefficients on which the Taylor exponential recurrence can operate.</em></td></tr>
-     <tr class="cg-87">
-       <td></td>
-       <td>&#160;&#160;&#160;
-       <a href="crates/rgpot_core/taylor.html#rgpot_core-taylor-TaylorCoefficient-add_scaled_product"><code class="xref">fn add_scaled_product</code></a></td><td>
-       <em>Add ``scale * left * right`` to ``self``.</em></td></tr>
-     <tr class="cg-87">
-       <td></td>
-       <td>&#160;&#160;&#160;
-       <a href="crates/rgpot_core/taylor.html#rgpot_core-taylor-TaylorCoefficient-divide_usize"><code class="xref">fn divide_usize</code></a></td><td>
-       <em>Divide ``self`` by the positive integer ``divisor``.</em></td></tr>
-     <tr class="cg-87">
-       <td></td>
-       <td>&#160;&#160;&#160;
-       <a href="crates/rgpot_core/taylor.html#rgpot_core-taylor-TaylorCoefficient-one"><code class="xref">fn one</code></a></td><td>
-       <em></em></td></tr>
-     <tr class="cg-87">
-       <td></td>
-       <td>&#160;&#160;&#160;
-       <a href="crates/rgpot_core/taylor.html#rgpot_core-taylor-TaylorCoefficient-zero"><code class="xref">fn zero</code></a></td><td>
-       <em></em></td></tr>
      <tr class="pcap"><td></td><td>&#160;</td><td></td></tr>
      <tr class="cap" id="cap-Types"><td></td><td>
        <strong>Types</strong></td><td></td></tr>
@@ -3034,113 +866,8 @@ data-aria-dark="Switch to auto color mode">
      <tr>
        <td></td>
        <td>
-       <a href="crates/rgpot_core/engine.html#rgpot_core-engine-AbiStampFn"><code class="xref">type AbiStampFn</code></a> <em>(in rgpot_core::engine)</em></td><td>
-       <em>``rgpot_engine_abi_stamp``.</em></td></tr>
-     <tr>
-       <td></td>
-       <td>
-       <a href="crates/rgpot_core/engine.html#rgpot_core-engine-AbiVersionFn"><code class="xref">type AbiVersionFn</code></a> <em>(in rgpot_core::engine)</em></td><td>
-       <em>``rgpot_engine_abi_version``.</em></td></tr>
-     <tr>
-       <td></td>
-       <td>
-       <a href="crates/rgpot_core/engine.html#rgpot_core-engine-AvailableFn"><code class="xref">type AvailableFn</code></a> <em>(in rgpot_core::engine)</em></td><td>
-       <em>``rgpot_engine_available``.</em></td></tr>
-     <tr>
-       <td></td>
-       <td>
-       <a href="crates/rgpot_core/engine.html#rgpot_core-engine-CapsFn"><code class="xref">type CapsFn</code></a> <em>(in rgpot_core::engine)</em></td><td>
-       <em>``rgpot_engine_caps``.</em></td></tr>
-     <tr>
-       <td></td>
-       <td>
-       <a href="crates/rgpot_core/engine.html#rgpot_core-engine-ComponentNameFn"><code class="xref">type ComponentNameFn</code></a> <em>(in rgpot_core::engine)</em></td><td>
-       <em>``rgpot_engine_component_name``.</em></td></tr>
-     <tr>
-       <td></td>
-       <td>
-       <a href="crates/rgpot_core/engine.html#rgpot_core-engine-CoordTransformFn"><code class="xref">type CoordTransformFn</code></a> <em>(in rgpot_core::engine)</em></td><td>
-       <em>Coordinate transform of the header. This loader never passes one.</em></td></tr>
-     <tr>
-       <td></td>
-       <td>
-       <a href="crates/rgpot_core/engine.html#rgpot_core-engine-CreateFn"><code class="xref">type CreateFn</code></a> <em>(in rgpot_core::engine)</em></td><td>
-       <em>``rgpot_engine_create``.</em></td></tr>
-     <tr>
-       <td></td>
-       <td>
-       <a href="crates/rgpot_core/engine.html#rgpot_core-engine-DestroyFn"><code class="xref">type DestroyFn</code></a> <em>(in rgpot_core::engine)</em></td><td>
-       <em>``rgpot_engine_destroy``.</em></td></tr>
-     <tr>
-       <td></td>
-       <td>
-       <a href="crates/rgpot_core/engine.html#rgpot_core-engine-ForceBatchFn"><code class="xref">type ForceBatchFn</code></a> <em>(in rgpot_core::engine)</em></td><td>
-       <em>``rgpot_engine_force_batch``.</em></td></tr>
-     <tr>
-       <td></td>
-       <td>
-       <a href="crates/rgpot_core/engine.html#rgpot_core-engine-ForceFn"><code class="xref">type ForceFn</code></a> <em>(in rgpot_core::engine)</em></td><td>
-       <em>``rgpot_engine_force``.</em></td></tr>
-     <tr>
-       <td></td>
-       <td>
-       <a href="crates/rgpot_core/engine.html#rgpot_core-engine-HintFn"><code class="xref">type HintFn</code></a> <em>(in rgpot_core::engine)</em></td><td>
-       <em>``rgpot_engine_hint``.</em></td></tr>
-     <tr>
-       <td></td>
-       <td>
-       <a href="crates/rgpot_core/engine.html#rgpot_core-engine-HvpFn"><code class="xref">type HvpFn</code></a> <em>(in rgpot_core::engine)</em></td><td>
-       <em>``rgpot_engine_hvp``.</em></td></tr>
-     <tr>
-       <td></td>
-       <td>
-       <a href="crates/rgpot_core/engine.html#rgpot_core-engine-LastComponentsFn"><code class="xref">type LastComponentsFn</code></a> <em>(in rgpot_core::engine)</em></td><td>
-       <em>``rgpot_engine_last_components``.</em></td></tr>
-     <tr>
-       <td></td>
-       <td>
-       <a href="crates/rgpot_core/engine.html#rgpot_core-engine-LastErrorFn"><code class="xref">type LastErrorFn</code></a> <em>(in rgpot_core::engine)</em></td><td>
-       <em>``rgpot_engine_last_error``.</em></td></tr>
-     <tr>
-       <td></td>
-       <td>
-       <a href="crates/rgpot_core/engine.html#rgpot_core-engine-ModelStateFn"><code class="xref">type ModelStateFn</code></a> <em>(in rgpot_core::engine)</em></td><td>
-       <em>``rgpot_engine_model_state``.</em></td></tr>
-     <tr>
-       <td></td>
-       <td>
-       <a href="crates/rgpot_core/engine.html#rgpot_core-engine-SetCallbacksFn"><code class="xref">type SetCallbacksFn</code></a> <em>(in rgpot_core::engine)</em></td><td>
-       <em>``rgpot_engine_set_callbacks``.</em></td></tr>
-     <tr>
-       <td></td>
-       <td>
-       <a href="crates/rgpot_core/engine.html#rgpot_core-engine-TaylorJetFn"><code class="xref">type TaylorJetFn</code></a> <em>(in rgpot_core::engine)</em></td><td>
-       <em>``rgpot_engine_taylor_jet``.</em></td></tr>
-     <tr>
-       <td></td>
-       <td>
-       <a href="crates/rgpot_core/engine.html#rgpot_core-engine-UnloadPolicyFn"><code class="xref">type UnloadPolicyFn</code></a> <em>(in rgpot_core::engine)</em></td><td>
-       <em>``rgpot_engine_unload_policy``.</em></td></tr>
-     <tr>
-       <td></td>
-       <td>
-       <a href="crates/rgpot_core/hessian.html#rgpot_core-hessian-HessianCallback"><code class="xref">type HessianCallback</code></a> <em>(in rgpot_core::hessian)</em></td><td>
-       <em>Dense Hessian of a potential.</em></td></tr>
-     <tr>
-       <td></td>
-       <td>
        <a href="crates/rgpot_core/hvp.html#rgpot_core-hvp-HessianVectorCallback"><code class="xref">type HessianVectorCallback</code></a> <em>(in rgpot_core::hvp)</em></td><td>
        <em>Analytic Hessian-vector product of a potential.</em></td></tr>
-     <tr>
-       <td></td>
-       <td>
-       <a href="crates/rgpot_core/jet.html#rgpot_core-jet-rgpot_taylor_jet_fn"><code class="xref">type rgpot_taylor_jet_fn</code></a> <em>(in rgpot_core::jet)</em></td><td>
-       <em>Taylor jet callback of a potential handle.</em></td></tr>
-     <tr>
-       <td></td>
-       <td>
-       <a href="crates/rgpot_core/md_session.html#rgpot_core-md_session-MdStepLangevinFn"><code class="xref">type MdStepLangevinFn</code></a> <em>(in rgpot_core::md_session)</em></td><td>
-       <em>The ``step_langevin`` callback of ``MdSessionOps``.</em></td></tr>
      <tr>
        <td></td>
        <td>
@@ -3159,16 +886,6 @@ data-aria-dark="Switch to auto color mode">
      <tr class="pcap"><td></td><td>&#160;</td><td></td></tr>
      <tr class="cap" id="cap-Variables"><td></td><td>
        <strong>Variables</strong></td><td></td></tr>
-     <tr>
-       <td></td>
-       <td>
-       <a href="crates/rgpot_core/ch5_2008.html#rgpot_core-ch5_2008-CH5_2008_ATOMIC_NUMBERS"><code class="xref">const CH5_2008_ATOMIC_NUMBERS</code></a> <em>(in rgpot_core::ch5_2008)</em></td><td>
-       <em>The atomic numbers of the source&#39;s atom order.</em></td></tr>
-     <tr>
-       <td></td>
-       <td>
-       <a href="crates/rgpot_core/compat.html#rgpot_core-compat-ORBITAL_KEY_INTRODUCED_MINOR"><code class="xref">const ORBITAL_KEY_INTRODUCED_MINOR</code></a> <em>(in rgpot_core::compat)</em></td><td>
-       <em>Protocol minor that introduced the orbital-key ForceInput fields.</em></td></tr>
      <tr>
        <td></td>
        <td>
@@ -3192,178 +909,8 @@ data-aria-dark="Switch to auto color mode">
      <tr>
        <td></td>
        <td>
-       <a href="crates/rgpot_core/eam_table.html#rgpot_core-eam_table-RGPOT_EAM_TABLE_AUTO"><code class="xref">const RGPOT_EAM_TABLE_AUTO</code></a> <em>(in rgpot_core::eam_table)</em></td><td>
-       <em>Format code of the C ABI: choose from the suffix of the file name.</em></td></tr>
-     <tr>
-       <td></td>
-       <td>
-       <a href="crates/rgpot_core/eam_table.html#rgpot_core-eam_table-RGPOT_EAM_TABLE_FINNIS_SINCLAIR"><code class="xref">const RGPOT_EAM_TABLE_FINNIS_SINCLAIR</code></a> <em>(in rgpot_core::eam_table)</em></td><td>
-       <em>Format code of the C ABI: Finnis-Sinclair, ``pair_style eam/fs``.</em></td></tr>
-     <tr>
-       <td></td>
-       <td>
-       <a href="crates/rgpot_core/eam_table.html#rgpot_core-eam_table-RGPOT_EAM_TABLE_FUNCFL"><code class="xref">const RGPOT_EAM_TABLE_FUNCFL</code></a> <em>(in rgpot_core::eam_table)</em></td><td>
-       <em>Format code of the C ABI: funcfl, ``pair_style eam``, one element.</em></td></tr>
-     <tr>
-       <td></td>
-       <td>
-       <a href="crates/rgpot_core/eam_table.html#rgpot_core-eam_table-RGPOT_EAM_TABLE_SETFL"><code class="xref">const RGPOT_EAM_TABLE_SETFL</code></a> <em>(in rgpot_core::eam_table)</em></td><td>
-       <em>Format code of the C ABI: setfl, ``pair_style eam/alloy``.</em></td></tr>
-     <tr>
-       <td></td>
-       <td>
-       <a href="crates/rgpot_core/engine.html#rgpot_core-engine-COUPLED_WELL_CONFIG_MAGIC"><code class="xref">const COUPLED_WELL_CONFIG_MAGIC</code></a> <em>(in rgpot_core::engine)</em></td><td>
-       <em>Magic number of ``RgpotCoupledWellConfigV1`` and ``RgpotCoupledWellConfigV2``.</em></td></tr>
-     <tr>
-       <td></td>
-       <td>
-       <a href="crates/rgpot_core/engine.html#rgpot_core-engine-COUPLED_WELL_CONFIG_MIN_SIZE"><code class="xref">const COUPLED_WELL_CONFIG_MIN_SIZE</code></a> <em>(in rgpot_core::engine)</em></td><td>
-       <em>Minimum message size of the version-2 coupled-well create message.</em></td></tr>
-     <tr>
-       <td></td>
-       <td>
-       <a href="crates/rgpot_core/engine.html#rgpot_core-engine-COUPLED_WELL_CONFIG_V1_SIZE"><code class="xref">const COUPLED_WELL_CONFIG_V1_SIZE</code></a> <em>(in rgpot_core::engine)</em></td><td>
-       <em>Byte size of ``RgpotCoupledWellConfigV1``.</em></td></tr>
-     <tr>
-       <td></td>
-       <td>
-       <a href="crates/rgpot_core/engine.html#rgpot_core-engine-COUPLED_WELL_CONFIG_VERSION"><code class="xref">const COUPLED_WELL_CONFIG_VERSION</code></a> <em>(in rgpot_core::engine)</em></td><td>
-       <em>Version of ``CoupledWellConfig``, the version-2 create message.</em></td></tr>
-     <tr>
-       <td></td>
-       <td>
-       <a href="crates/rgpot_core/engine.html#rgpot_core-engine-COUPLED_WELL_CONFIG_VERSION_V1"><code class="xref">const COUPLED_WELL_CONFIG_VERSION_V1</code></a> <em>(in rgpot_core::engine)</em></td><td>
-       <em>Version of the 48-byte coupled-well create message.</em></td></tr>
-     <tr>
-       <td></td>
-       <td>
-       <a href="crates/rgpot_core/engine.html#rgpot_core-engine-COUPLED_WELL_DEFAULT_ATOMIC_NUMBER"><code class="xref">const COUPLED_WELL_DEFAULT_ATOMIC_NUMBER</code></a> <em>(in rgpot_core::engine)</em></td><td>
-       <em>Atomic number of ``CoupledWellConfig::default``.</em></td></tr>
-     <tr>
-       <td></td>
-       <td>
-       <a href="crates/rgpot_core/engine.html#rgpot_core-engine-COUPLED_WELL_DEFAULT_BARRIER_ENERGY"><code class="xref">const COUPLED_WELL_DEFAULT_BARRIER_ENERGY</code></a> <em>(in rgpot_core::engine)</em></td><td>
-       <em>Barrier energy ``V0`` of ``CoupledWellConfig::default``, in eV.</em></td></tr>
-     <tr>
-       <td></td>
-       <td>
-       <a href="crates/rgpot_core/engine.html#rgpot_core-engine-COUPLED_WELL_DEFAULT_COUPLING"><code class="xref">const COUPLED_WELL_DEFAULT_COUPLING</code></a> <em>(in rgpot_core::engine)</em></td><td>
-       <em>Coupling ``alpha`` of ``CoupledWellConfig::default``, in 1/Angstrom.</em></td></tr>
-     <tr>
-       <td></td>
-       <td>
-       <a href="crates/rgpot_core/engine.html#rgpot_core-engine-COUPLED_WELL_DEFAULT_TRANSVERSE_SPRING"><code class="xref">const COUPLED_WELL_DEFAULT_TRANSVERSE_SPRING</code></a> <em>(in rgpot_core::engine)</em></td><td>
-       <em>Transverse spring ``k`` of ``CoupledWellConfig::default``, in eV/Angstrom^2.</em></td></tr>
-     <tr>
-       <td></td>
-       <td>
-       <a href="crates/rgpot_core/engine.html#rgpot_core-engine-COUPLED_WELL_DEFAULT_WELL_POSITION"><code class="xref">const COUPLED_WELL_DEFAULT_WELL_POSITION</code></a> <em>(in rgpot_core::engine)</em></td><td>
-       <em>Well position ``x0`` of ``CoupledWellConfig::default``, in Angstrom.</em></td></tr>
-     <tr>
-       <td></td>
-       <td>
-       <a href="crates/rgpot_core/engine.html#rgpot_core-engine-ENGINE_ABI_LAYOUT_REVISION"><code class="xref">const ENGINE_ABI_LAYOUT_REVISION</code></a> <em>(in rgpot_core::engine)</em></td><td>
-       <em>The struct layout revision this loader expects, ``RGPOT_ENGINE_ABI_LAYOUT_REVISION`` of the header.</em></td></tr>
-     <tr>
-       <td></td>
-       <td>
-       <a href="crates/rgpot_core/engine.html#rgpot_core-engine-ENGINE_ABI_MINOR"><code class="xref">const ENGINE_ABI_MINOR</code></a> <em>(in rgpot_core::engine)</em></td><td>
-       <em>The ABI minor this loader advertises, ``RGPOT_ENGINE_ABI_MINOR`` of the header.</em></td></tr>
-     <tr>
-       <td></td>
-       <td>
-       <a href="crates/rgpot_core/engine.html#rgpot_core-engine-ENGINE_ABI_VERSION"><code class="xref">const ENGINE_ABI_VERSION</code></a> <em>(in rgpot_core::engine)</em></td><td>
-       <em>The ABI major this loader speaks, ``RGPOT_ENGINE_ABI_VERSION`` of the header.</em></td></tr>
-     <tr>
-       <td></td>
-       <td>
-       <a href="crates/rgpot_core/engine.html#rgpot_core-engine-ENGINE_ERR_INVALID"><code class="xref">const ENGINE_ERR_INVALID</code></a> <em>(in rgpot_core::engine)</em></td><td>
-       <em>Engine code meaning an argument is invalid.</em></td></tr>
-     <tr>
-       <td></td>
-       <td>
-       <a href="crates/rgpot_core/engine.html#rgpot_core-engine-ENGINE_ERR_LOCK"><code class="xref">const ENGINE_ERR_LOCK</code></a> <em>(in rgpot_core::engine)</em></td><td>
-       <em>cbindgen:ignore</em></td></tr>
-     <tr>
-       <td></td>
-       <td>
-       <a href="crates/rgpot_core/engine.html#rgpot_core-engine-ENGINE_ERR_UNSUPPORTED"><code class="xref">const ENGINE_ERR_UNSUPPORTED</code></a> <em>(in rgpot_core::engine)</em></td><td>
-       <em>Engine code meaning the backend does not support the requested operation.</em></td></tr>
-     <tr>
-       <td></td>
-       <td>
-       <a href="crates/rgpot_core/engine.html#rgpot_core-engine-ENGINE_UNLOAD_POLICY_MINOR"><code class="xref">const ENGINE_UNLOAD_POLICY_MINOR</code></a> <em>(in rgpot_core::engine)</em></td><td>
-       <em>The first ABI minor that defines ``rgpot_engine_unload_policy``.</em></td></tr>
-     <tr>
-       <td></td>
-       <td>
-       <a href="crates/rgpot_core/engine.html#rgpot_core-engine-ENGINE_UNLOAD_RESIDENT"><code class="xref">const ENGINE_UNLOAD_RESIDENT</code></a> <em>(in rgpot_core::engine)</em></td><td>
-       <em>``RGPOT_ENGINE_UNLOAD_RESIDENT``: the library must stay loaded.</em></td></tr>
-     <tr>
-       <td></td>
-       <td>
-       <a href="crates/rgpot_core/engine.html#rgpot_core-engine-ENGINE_UNLOAD_SAFE"><code class="xref">const ENGINE_UNLOAD_SAFE</code></a> <em>(in rgpot_core::engine)</em></td><td>
-       <em>``RGPOT_ENGINE_UNLOAD_SAFE``: the library may be unloaded after its last</em></td></tr>
-     <tr>
-       <td></td>
-       <td>
-       <a href="crates/rgpot_core/engine.html#rgpot_core-engine-POTLIBC_CONFIG_MAGIC"><code class="xref">const POTLIBC_CONFIG_MAGIC</code></a> <em>(in rgpot_core::engine)</em></td><td>
-       <em>Magic number of ``RgpotPotlibcConfigV1`` and ``RgpotPotlibcConfigV2``.</em></td></tr>
-     <tr>
-       <td></td>
-       <td>
-       <a href="crates/rgpot_core/engine.html#rgpot_core-engine-POTLIBC_CONFIG_MIN_SIZE"><code class="xref">const POTLIBC_CONFIG_MIN_SIZE</code></a> <em>(in rgpot_core::engine)</em></td><td>
-       <em>Minimum message size of the version-2 potlibc create message.</em></td></tr>
-     <tr>
-       <td></td>
-       <td>
-       <a href="crates/rgpot_core/engine.html#rgpot_core-engine-POTLIBC_CONFIG_V1_SIZE"><code class="xref">const POTLIBC_CONFIG_V1_SIZE</code></a> <em>(in rgpot_core::engine)</em></td><td>
-       <em>Byte size of ``RgpotPotlibcConfigV1``.</em></td></tr>
-     <tr>
-       <td></td>
-       <td>
-       <a href="crates/rgpot_core/engine.html#rgpot_core-engine-POTLIBC_CONFIG_VERSION"><code class="xref">const POTLIBC_CONFIG_VERSION</code></a> <em>(in rgpot_core::engine)</em></td><td>
-       <em>Version of ``PotlibcConfig``, the version-2 create message.</em></td></tr>
-     <tr>
-       <td></td>
-       <td>
-       <a href="crates/rgpot_core/engine.html#rgpot_core-engine-POTLIBC_CONFIG_VERSION_V1"><code class="xref">const POTLIBC_CONFIG_VERSION_V1</code></a> <em>(in rgpot_core::engine)</em></td><td>
-       <em>Version of the 144-byte potlibc create message.</em></td></tr>
-     <tr>
-       <td></td>
-       <td>
-       <a href="crates/rgpot_core/engine.html#rgpot_core-engine-POTLIBC_SURFACE_ID_CAPACITY"><code class="xref">const POTLIBC_SURFACE_ID_CAPACITY</code></a> <em>(in rgpot_core::engine)</em></td><td>
-       <em>Capacity of the potlibc surface identifier, including its terminator.</em></td></tr>
-     <tr>
-       <td></td>
-       <td>
        <a href="crates/rgpot_core/hvp.html#rgpot_core-hvp-RGPOT_HVP_DEFAULT_STEP"><code class="xref">const RGPOT_HVP_DEFAULT_STEP</code></a> <em>(in rgpot_core::hvp)</em></td><td>
        <em>Displacement length used when a caller passes a step of 0.</em></td></tr>
-     <tr>
-       <td></td>
-       <td>
-       <a href="crates/rgpot_core/md_session.html#rgpot_core-md_session-AMU_A2_PS2_PER_EV"><code class="xref">const AMU_A2_PS2_PER_EV</code></a> <em>(in rgpot_core::md_session)</em></td><td>
-       <em>Conversion factor from ``eV`` to ``amu * (Angstrom / ps)^2``.</em></td></tr>
-     <tr>
-       <td></td>
-       <td>
-       <a href="crates/rgpot_core/md_session.html#rgpot_core-md_session-KJ_PER_EV"><code class="xref">const KJ_PER_EV</code></a> <em>(in rgpot_core::md_session)</em></td><td>
-       <em>Kilojoules per mole in one electronvolt (exact 2019 SI constants).</em></td></tr>
-     <tr>
-       <td></td>
-       <td>
-       <a href="crates/rgpot_core/md_session.html#rgpot_core-md_session-NM_PER_ANGSTROM"><code class="xref">const NM_PER_ANGSTROM</code></a> <em>(in rgpot_core::md_session)</em></td><td>
-       <em>Nanometres in one Angstrom.</em></td></tr>
-     <tr>
-       <td></td>
-       <td>
-       <a href="crates/rgpot_core/units.html#rgpot_core-units-BOHR_TO_ANGSTROM"><code class="xref">const BOHR_TO_ANGSTROM</code></a> <em>(in rgpot_core::units)</em></td><td>
-       <em>One Bohr in Angstrom (CODATA 2018).</em></td></tr>
-     <tr>
-       <td></td>
-       <td>
-       <a href="crates/rgpot_core/units.html#rgpot_core-units-EV_TO_HARTREE"><code class="xref">const EV_TO_HARTREE</code></a> <em>(in rgpot_core::units)</em></td><td>
-       <em>One eV in Hartree (CODATA 2018).</em></td></tr>
      <tr>
        <td></td>
        <td>
@@ -3469,7 +1016,7 @@ data-aria-dark="Switch to auto color mode">
     </div>
   </div>
 </footer>
-      <script src="_static/documentation_options.js?v=948f11bf"></script>
+      <script src="_static/documentation_options.js?v=86e43a22"></script>
       <script src="_static/doctools.js?v=9a2dae69"></script>
       <script src="_static/sphinx_highlight.js?v=dc90522c"></script>
       <script src="_static/target-highlight.js?v=df7d332b"></script>

@@ -28,7 +28,6 @@ What a kept potential was built for. :ref:`More...<details-classrgpot_1_1_kept_k
 	
 		KeptKey& :target:`f64<doxid-classrgpot_1_1_kept_key_1a28424667207f73fb02b813bedbf550b2>`(double v);
 		KeptKey& :target:`i64<doxid-classrgpot_1_1_kept_key_1adab5d122630386ed1be4d1ada41ad18d>`(std::int64_t v);
-		KeptKey& :target:`ptr<doxid-classrgpot_1_1_kept_key_1ae21d0ed4975b6430fe51bea227b393ce>`(const void* v);
 		KeptKey& :ref:`atoms<doxid-classrgpot_1_1_kept_key_1aa6c4f1d2b86ec765c5848806b3729330>`(std::size_t n, const int* species);
 	};
 .. _details-classrgpot_1_1_kept_key:

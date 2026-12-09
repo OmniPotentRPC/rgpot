@@ -7,9 +7,6 @@ struct MopacCResult
 .. toctree::
 	:hidden:
 
-Overview
-~~~~~~~~
-
 
 
 
@@ -20,49 +17,7 @@ Overview
 	struct MopacCResult {
 		// fields
 	
-		int :ref:`ok<doxid-struct_mopac_c_result_1a95bbacb3a65601357de423ab40d6bd2e>`;
-		double :ref:`energy_h<doxid-struct_mopac_c_result_1a0231e919f2c9111c9155f857eedf3131>`;
-		double :target:`dipole_debye<doxid-struct_mopac_c_result_1a929e99fa1166f48096dbd5dba9b85ddc>`[3];
-		double :ref:`stress_gpa<doxid-struct_mopac_c_result_1ad57ca223136317830c36c5b5757cb581>`[6];
+		int :target:`ok<doxid-struct_mopac_c_result_1a95bbacb3a65601357de423ab40d6bd2e>`;
+		double :target:`energy_h<doxid-struct_mopac_c_result_1a0231e919f2c9111c9155f857eedf3131>`;
 		char :target:`message<doxid-struct_mopac_c_result_1a162a1244160c4dbe5605cfde4f87e0af>`[512];
 	};
-.. _details-struct_mopac_c_result:
-
-Detailed Documentation
-~~~~~~~~~~~~~~~~~~~~~~
-
-
-
-Fields
-------
-
-.. index:: pair: variable; ok
-.. _doxid-struct_mopac_c_result_1a95bbacb3a65601357de423ab40d6bd2e:
-
-.. ref-code-block:: cpp
-	:class: doxyrest-title-code-block
-
-	int ok
-
-1 success, 0 failure
-
-.. index:: pair: variable; energy_h
-.. _doxid-struct_mopac_c_result_1a0231e919f2c9111c9155f857eedf3131:
-
-.. ref-code-block:: cpp
-	:class: doxyrest-title-code-block
-
-	double energy_h
-
-heat of formation converted to Hartree
-
-.. index:: pair: variable; stress_gpa
-.. _doxid-struct_mopac_c_result_1ad57ca223136317830c36c5b5757cb581:
-
-.. ref-code-block:: cpp
-	:class: doxyrest-title-code-block
-
-	double stress_gpa[6]
-
-Voigt xx,yy,zz,yz,xz,xy; 0 if unavailable
-

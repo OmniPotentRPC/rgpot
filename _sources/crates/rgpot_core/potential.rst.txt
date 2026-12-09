@@ -45,18 +45,6 @@
       :used_name: c_void
 
 
-   .. rust:use:: std::ptr::NonNull
-      :used_name: NonNull
-
-
-   .. rust:use:: rgpot_core::eindir::rgpot_potential_free_eindir
-      :used_name: rgpot_potential_free_eindir
-
-
-   .. rust:use:: rgpot_core::eindir::rgpot_potential_new_eindir
-      :used_name: rgpot_potential_new_eindir
-
-
    .. rust:use:: rgpot_core::status::rgpot_status_t
       :used_name: rgpot_status_t
 
@@ -124,13 +112,6 @@
 
          .. rubric:: Functions
 
-
-         .. rust:function:: rgpot_core::potential::PotentialImpl::as_handle
-            :index: -1
-            :vis: pub
-            :layout: [{"type":"keyword","value":"fn"},{"type":"space"},{"type":"name","value":"as_handle"},{"type":"punctuation","value":"("},{"type":"operator","value":"&"},{"type":"keyword","value":"self"},{"type":"punctuation","value":")"},{"type":"space"},{"type":"returns"},{"type":"space"},{"type":"punctuation","value":"&"},{"type":"link","value":"rgpot_potential_t","target":"rgpot_potential_t"}]
-
-            The full potential handle used by HVP and RPC capability dispatch.
 
          .. rust:function:: rgpot_core::potential::PotentialImpl::calculate
             :index: -1

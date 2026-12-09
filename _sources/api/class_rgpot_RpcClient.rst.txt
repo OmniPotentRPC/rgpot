@@ -31,7 +31,6 @@ Move-only RAII wrapper around ``rgpot_rpc_client_t``. :ref:`More...<details-clas
 	
 		RpcClient& :ref:`operator=<doxid-classrgpot_1_1_rpc_client_1ac4438fab8ec203ab317a6e0152ef8ccf>`(RpcClient&& other);
 		RpcClient& :target:`operator=<doxid-classrgpot_1_1_rpc_client_1a777abf4c8dcf786c6496ba7277a1b1e0>`(const RpcClient&);
-		void :ref:`select_orbitals<doxid-classrgpot_1_1_rpc_client_1aefa584f7546c6a2859aa3e14f05ef5f0>`(std::int64_t key);
 		:ref:`CalcResult<doxid-classrgpot_1_1_calc_result>` :ref:`calculate<doxid-classrgpot_1_1_rpc_client_1abebb894e15d2b276c0f12e96ecdb12b8>`(const :ref:`InputSpec<doxid-classrgpot_1_1_input_spec>`& input);
 	};
 .. _details-classrgpot_1_1_rpc_client:
@@ -142,16 +141,6 @@ Move assignment — releases current connection, transfers ownership.
 .. rubric:: Returns:
 
 Reference to ``*this``.
-
-.. index:: pair: function; select_orbitals
-.. _doxid-classrgpot_1_1_rpc_client_1aefa584f7546c6a2859aa3e14f05ef5f0:
-
-.. ref-code-block:: cpp
-	:class: doxyrest-title-code-block
-
-	void select_orbitals(std::int64_t key)
-
-Select the image or bead whose orbitals following calls should use.
 
 .. index:: pair: function; calculate
 .. _doxid-classrgpot_1_1_rpc_client_1abebb894e15d2b276c0f12e96ecdb12b8:

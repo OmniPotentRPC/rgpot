@@ -31,7 +31,6 @@ Overview
 		std::mutex :target:`error_mutex<doxid-struct_rgpot_engine_pot_1ac9051d058b888a9edb11dc9e52fdc95a>`;
 		std::string :target:`error<doxid-struct_rgpot_engine_pot_1af8460b28ca8be690651f468a12960423>`;
 		std::mutex :ref:`call_mutex<doxid-struct_rgpot_engine_pot_1aba68d106dc2806be6657021f892b548b>`;
-		std::atomic<long> :ref:`last_atoms<doxid-struct_rgpot_engine_pot_1a9c94b42fc1edb92b0f3f96ce7e54ae1f>` {0};
 		std::mutex :target:`digest_mutex<doxid-struct_rgpot_engine_pot_1afee733b531f8fab93a145f42d6702d44>`;
 		bool :target:`digest_done<doxid-struct_rgpot_engine_pot_1aa40d1295e17c72a922c3ca0168e434be>` = false;
 		std::string :target:`digest<doxid-struct_rgpot_engine_pot_1a0c03173f6a5656a73fecd0d137f092da>`;
@@ -60,14 +59,4 @@ Fields
 	std::mutex call_mutex
 
 Serializes calls on this handle when the backend is not shared.
-
-.. index:: pair: variable; last_atoms
-.. _doxid-struct_rgpot_engine_pot_1a9c94b42fc1edb92b0f3f96ce7e54ae1f:
-
-.. ref-code-block:: cpp
-	:class: doxyrest-title-code-block
-
-	std::atomic<long> last_atoms {0}
-
-Atom count of the last successful force call, for the component record.
 

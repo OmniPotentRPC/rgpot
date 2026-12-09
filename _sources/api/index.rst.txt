@@ -33,11 +33,10 @@ API Reference
 |	:doc:`global`
 |	:ref:`genindex`
 
-Rust API (``rgpot-core`` and ``rgpot-pair``)
----------------------------------------------
+Rust API (``rgpot-core``)
+-------------------------
 
 .. toctree::
    :maxdepth: 2
 
    ../crates/rgpot_core/lib
-   ../crates/rgpot_pair/lib

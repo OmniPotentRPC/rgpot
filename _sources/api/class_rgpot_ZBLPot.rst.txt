@@ -20,11 +20,6 @@ Universal screened nuclear repulsion with a switched cutoff. :ref:`More...<detai
 	
 	class ZBLPot: public rgpot::Potential< ZBLPot > {
 	public:
-		// fields
-	
-		static std::size_t :ref:`kTeamMinAtoms<doxid-classrgpot_1_1_z_b_l_pot_1a704a6c71d4394513510b0d04c7a0a7db>` = 192;
-		static :ref:`TeamFrom<doxid-structrgpot_1_1_team_from>` :ref:`kTeamFrom<doxid-classrgpot_1_1_z_b_l_pot_1a48f23b7021f031d25ca7c31ff58f4c54>` {:ref:`kNoTeam<doxid-namespacergpot_1af4b27bfed16a2e34d5bd8e5d37b52255>`, 768, :ref:`kTeamMinAtoms<doxid-classrgpot_1_1_z_b_l_pot_1a704a6c71d4394513510b0d04c7a0a7db>`};
-
 		// construction
 	
 		:target:`ZBLPot<doxid-classrgpot_1_1_z_b_l_pot_1a28e265902861b57cf1a1824ba84aefac>`();
@@ -37,7 +32,7 @@ Universal screened nuclear repulsion with a switched cutoff. :ref:`More...<detai
 		virtual :ref:`PotCaps<doxid-structrgpot_1_1_pot_caps>` :ref:`caps<doxid-classrgpot_1_1_z_b_l_pot_1a6f7a87dabb1a420a62a03f5305a0d27d>`() const;
 		void :ref:`forceImpl<doxid-classrgpot_1_1_z_b_l_pot_1a882d16ac5ac327e63c95a5d4c05c8fad>`(const :ref:`ForceInput<doxid-structrgpot_1_1_force_input>`& in, :ref:`ForceOut<doxid-structrgpot_1_1_force_out>`* out) const;
 		void :ref:`forcePerAtom<doxid-classrgpot_1_1_z_b_l_pot_1a27d7ba73e01c0634c567bd839a90d44f>`(const :ref:`ForceInput<doxid-structrgpot_1_1_force_input>`& in, :ref:`ForceOut<doxid-structrgpot_1_1_force_out>`* out, const :ref:`PerAtomOut<doxid-structrgpot_1_1_per_atom_out>`& atoms) const;
-		void :ref:`setNeighbourMode<doxid-classrgpot_1_1_z_b_l_pot_1a4c4ae1e64adaa2074c7d98e4ca780719>`(:ref:`nlist::Mode<doxid-namespacergpot_1_1nlist_1abbe419a29b7b27849823ce4768ab8c08>` mode);
+		void :ref:`setNeighbourMode<doxid-classrgpot_1_1_z_b_l_pot_1a4c4ae1e64adaa2074c7d98e4ca780719>`(nlist::Mode mode);
 		bool :ref:`listReused<doxid-classrgpot_1_1_z_b_l_pot_1a08327788a442f14f869850720408372f>`() const;
 		std::size_t :ref:`retainedPairs<doxid-classrgpot_1_1_z_b_l_pot_1a91aa8413f262ffc8e6551291c9b8f47a>`() const;
 		static double :target:`neighbourSkin<doxid-classrgpot_1_1_z_b_l_pot_1a4a31624d3ecb34e7897f753d213f7dae>`(double cutoff);
@@ -50,29 +45,6 @@ Detailed Documentation
 Universal screened nuclear repulsion with a switched cutoff.
 
 Every pair within ``cut_global`` contributes. Periodicity is off, so the walk does not fold a separation into the cell. The pair term runs during the shared cell walk. A stream copies no pair index. A stored list keeps candidates out to the cutoff plus one fifth of the cutoff.
-
-Fields
-------
-
-.. index:: pair: variable; kTeamMinAtoms
-.. _doxid-classrgpot_1_1_z_b_l_pot_1a704a6c71d4394513510b0d04c7a0a7db:
-
-.. ref-code-block:: cpp
-	:class: doxyrest-title-code-block
-
-	static std::size_t kTeamMinAtoms = 192
-
-:ref:`Atoms <doxid-class_atoms>` from which a call adds its terms atom by atom in index order, on any thread count: the least in kTeamFrom.
-
-.. index:: pair: variable; kTeamFrom
-.. _doxid-classrgpot_1_1_z_b_l_pot_1a48f23b7021f031d25ca7c31ff58f4c54:
-
-.. ref-code-block:: cpp
-	:class: doxyrest-title-code-block
-
-	static :ref:`TeamFrom<doxid-structrgpot_1_1_team_from>` kTeamFrom {:ref:`kNoTeam<doxid-namespacergpot_1af4b27bfed16a2e34d5bd8e5d37b52255>`, 768, :ref:`kTeamMinAtoms<doxid-classrgpot_1_1_z_b_l_pot_1a704a6c71d4394513510b0d04c7a0a7db>`}
-
-:ref:`Atoms <doxid-class_atoms>` from which a team of two threads opens, of three, and of four or more: the smallest clusters from which each took at most nine tenths of the one-thread time in thread_count_bench. A team evaluates each pair twice, and no team of two did.
 
 Construction
 ------------
@@ -178,7 +150,7 @@ forceImpl plus each pair energy and virial split half to each atom.
 .. ref-code-block:: cpp
 	:class: doxyrest-title-code-block
 
-	void setNeighbourMode(:ref:`nlist::Mode<doxid-namespacergpot_1_1nlist_1abbe419a29b7b27849823ce4768ab8c08>` mode)
+	void setNeighbourMode(nlist::Mode mode)
 
 Stored list, streaming walk, or Auto (memory and the candidate bound).
 

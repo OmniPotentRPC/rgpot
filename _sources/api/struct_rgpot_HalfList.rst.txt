@@ -31,7 +31,6 @@ A host's half neighbour list over its atoms and their copies. :ref:`More...<deta
 		const int*const* :target:`neighbours<doxid-structrgpot_1_1_half_list_1ab48f3d2cc02f223644667ad80c8fd92a>` = nullptr;
 		int :target:`indexMask<doxid-structrgpot_1_1_half_list_1a66d843eda14f219384be7c201f27eee2>` = ~0;
 		bool :target:`newton<doxid-structrgpot_1_1_half_list_1a635cddb938f9cf507682f4228c28a41d>` = false;
-		bool :ref:`full<doxid-structrgpot_1_1_half_list_1a8908918713898bd5190d07de7591fb9c>` = false;
 	};
 .. _details-structrgpot_1_1_half_list:
 
@@ -43,8 +42,6 @@ A host's half neighbour list over its atoms and their copies.
 :ref:`Atoms <doxid-class_atoms>` [0, nOwned) are the host's own and [nOwned, nAtoms) are copies. Row k belongs to the owned atom i = rows[k], whose neighbours are neighbours[i][0 .. count[i]): the layout of a LAMMPS NeighList (ilist, numneigh, firstneigh), with ``count`` and ``neighbours`` indexed by atom. ``indexMask`` clears any bits a host sets in an entry besides the index (LAMMPS NEIGHMASK).
 
 A pair of owned atoms is listed once, in either row. A pair of an owned atom and a copy is listed in the owned atom's row. With ``newton``, only one of the two hosts that hold such a pair lists it, and the stages write the copy's share as well for the host to add to its owner (LAMMPS newton_pair on). Without it both hosts list the pair and each writes its own atom. Entries beyond the cutoff are skipped, so a list built with a skin works. A copy sits at its image, so the separation of a pair is the plain difference of its positions.
-
-With ``full``, each owned atom's row lists every neighbour, and a copy's row, when the host fills it, is that neighbour's full list. pair_sw and pair_tersoff build this list and require newton on. A two body term on such a list is counted from one end only, the end ``fullPairFromHere`` selects, so a pair stored at both owned atoms is not added twice. A three body term is counted at the owned centre. Rows of copies are not centres: the copy's owner evaluates them, and this host receives the force by the reverse sum.
 
 Fields
 ------
@@ -68,14 +65,4 @@ Fields
 	const int* atmnrs = nullptr
 
 Atomic number per atom.
-
-.. index:: pair: variable; full
-.. _doxid-structrgpot_1_1_half_list_1a8908918713898bd5190d07de7591fb9c:
-
-.. ref-code-block:: cpp
-	:class: doxyrest-title-code-block
-
-	bool full = false
-
-Every neighbour of a centre, rather than one direction of each pair.
 

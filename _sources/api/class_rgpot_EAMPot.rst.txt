@@ -25,11 +25,6 @@ Overview
 	
 		struct :ref:`Impl<doxid-structrgpot_1_1_e_a_m_pot_1_1_impl>`;
 
-		// fields
-	
-		static std::size_t :ref:`kTeamMinAtoms<doxid-classrgpot_1_1_e_a_m_pot_1a63f5e58a7906cea27bba21929bf89ee6>` = 40;
-		static :ref:`TeamFrom<doxid-structrgpot_1_1_team_from>` :target:`kTeamFrom<doxid-classrgpot_1_1_e_a_m_pot_1aeaa3a4fb4c27013be8eefbb7860bf04b>` {:ref:`kNoTeam<doxid-namespacergpot_1af4b27bfed16a2e34d5bd8e5d37b52255>`, 384, :ref:`kTeamMinAtoms<doxid-classrgpot_1_1_e_a_m_pot_1a63f5e58a7906cea27bba21929bf89ee6>`};
-
 		// construction
 	
 		:target:`EAMPot<doxid-classrgpot_1_1_e_a_m_pot_1a9251be2da7060e7914ccb2cdb22c1041>`();
@@ -47,7 +42,7 @@ Overview
 		bool :ref:`listReused<doxid-classrgpot_1_1_e_a_m_pot_1a51765a73e6b0dcbfed830c9265ed4431>`() const;
 		std::size_t :ref:`streamPartners<doxid-classrgpot_1_1_e_a_m_pot_1a508c91d24c7a3ae0a61217250d55a049>`() const;
 		int :ref:`threadsUsed<doxid-classrgpot_1_1_e_a_m_pot_1a20d88ae936407d83e78bed1f375962dc>`() const;
-		void :ref:`setNeighbourMode<doxid-classrgpot_1_1_e_a_m_pot_1a908358365c92fbeb6b723a5ccbfcf265>`(:ref:`nlist::Mode<doxid-namespacergpot_1_1nlist_1abbe419a29b7b27849823ce4768ab8c08>` mode);
+		void :ref:`setNeighbourMode<doxid-classrgpot_1_1_e_a_m_pot_1a908358365c92fbeb6b723a5ccbfcf265>`(nlist::Mode mode);
 		void :target:`forceImpl<doxid-classrgpot_1_1_e_a_m_pot_1a31dcc2ca689afed10dd629f2f0949b37>`(const :ref:`ForceInput<doxid-structrgpot_1_1_force_input>`& in, :ref:`ForceOut<doxid-structrgpot_1_1_force_out>`* out) const;
 	};
 .. _details-classrgpot_1_1_e_a_m_pot:
@@ -56,19 +51,6 @@ Detailed Documentation
 ~~~~~~~~~~~~~~~~~~~~~~
 
 
-
-Fields
-------
-
-.. index:: pair: variable; kTeamMinAtoms
-.. _doxid-classrgpot_1_1_e_a_m_pot_1a63f5e58a7906cea27bba21929bf89ee6:
-
-.. ref-code-block:: cpp
-	:class: doxyrest-title-code-block
-
-	static std::size_t kTeamMinAtoms = 40
-
-:ref:`Atoms <doxid-class_atoms>` from which a call adds its terms atom by atom in index order on any thread count, and from which a team of two threads opens, of three, and of four or more. The kernel's own, :ref:`EAM::kTeamMinAtoms <doxid-class_e_a_m_1a3a54efb333f6fdbbe64a9c2e6e1e95d0>` and :ref:`EAM::kTeamFrom <doxid-class_e_a_m_1a40eae572d565d1de423355114b612d68>`.
 
 Methods
 -------
@@ -153,7 +135,7 @@ Threads used by the most recent force call.
 .. ref-code-block:: cpp
 	:class: doxyrest-title-code-block
 
-	void setNeighbourMode(:ref:`nlist::Mode<doxid-namespacergpot_1_1nlist_1abbe419a29b7b27849823ce4768ab8c08>` mode)
+	void setNeighbourMode(nlist::Mode mode)
 
 Stored Verlet list or a streaming cell walk. Auto follows the memory available to the process.
 

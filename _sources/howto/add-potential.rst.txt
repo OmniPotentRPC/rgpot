@@ -117,23 +117,25 @@ Build with the Rust core
 Meson
 ^^^^^
 
-The ``with_rust_core`` option (default ``false``) adds a
-``custom_target`` in ``meson.build`` that runs ``cargo build`` through ``scripts/build_rust_core.py``.
+The ``with_rust_core`` option (default ``false``) adds a ``custom_target`` in
+``meson.build`` that runs ``cargo build`` on ``rgpot-core/Cargo.toml``.
 Cargo writes to ``<builddir>/cargo-target/debug``, or to
 ``<builddir>/cargo-target/release`` when ``buildtype`` is ``release``.
-The script copies the archive to the build directory, and Meson links that copy.
-Ninja builds the archive before anything that links it, so a fresh ``meson setup``
-and ``meson compile`` need no earlier cargo run:
-
-.. code:: bash
-
-    meson setup bbdir -Dwith_rust_core=true
-    meson compile -C bbdir
-
-Meson also adds ``rgpot-core/include`` and ``include`` to the include path.
+Meson links the resulting ``librgpot_core.a`` and adds ``rgpot-core/include`` and
+``include`` to the include path.
 The ``rpc`` cargo feature is enabled when ``with_rpc`` or ``with_rpc_client_only`` is
 on.
 The ``cache`` cargo feature is enabled when ``with_cache`` is on.
+
+``meson setup`` looks for ``librgpot_core.a`` in that directory, so a fresh setup
+fails until cargo has built it once.
+Build the crate into the build directory first, with the same features:
+
+.. code:: bash
+
+    cargo build --manifest-path rgpot-core/Cargo.toml --target-dir bbdir/cargo-target
+    meson setup bbdir -Dwith_rust_core=true
+    meson compile -C bbdir
 
 Standalone Rust
 ^^^^^^^^^^^^^^^

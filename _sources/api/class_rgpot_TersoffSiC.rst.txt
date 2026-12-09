@@ -31,8 +31,6 @@ Tersoff potential for silicon, carbon, and silicon-carbide. :ref:`More...<detail
 		// fields
 	
 		static double :target:`kChiSiC<doxid-classrgpot_1_1_tersoff_si_c_1aaf63c88eed2b053aca87f39a8be8acd3>` = 0.9776;
-		static std::size_t :ref:`kTeamMinAtoms<doxid-classrgpot_1_1_tersoff_si_c_1af7e10fc8a8af903f3f75874cd48e2cfc>` = 28;
-		static :ref:`TeamFrom<doxid-structrgpot_1_1_team_from>` :ref:`kTeamFrom<doxid-classrgpot_1_1_tersoff_si_c_1a0c07647b163e72d9b168310028d19c38>` {80, :ref:`kTeamMinAtoms<doxid-classrgpot_1_1_tersoff_si_c_1af7e10fc8a8af903f3f75874cd48e2cfc>`, :ref:`kTeamMinAtoms<doxid-classrgpot_1_1_tersoff_si_c_1af7e10fc8a8af903f3f75874cd48e2cfc>`};
 
 		// construction
 	
@@ -42,13 +40,9 @@ Tersoff potential for silicon, carbon, and silicon-carbide. :ref:`More...<detail
 	
 		virtual :ref:`PotCaps<doxid-structrgpot_1_1_pot_caps>` :ref:`caps<doxid-classrgpot_1_1_tersoff_si_c_1a7939e36339c5a2bed8f7c7f280bddb4f>`() const;
 		virtual uint64_t :ref:`paramsKey<doxid-classrgpot_1_1_tersoff_si_c_1ab20b5375dac6a88b37a9e0e6bff9db50>`() const;
-		:ref:`Locality<doxid-structrgpot_1_1_locality>` :ref:`locality<doxid-classrgpot_1_1_tersoff_si_c_1ac90a7cba64ae3f607c35f4463b8e8aa4>`() const;
-		void :ref:`densityStage<doxid-classrgpot_1_1_tersoff_si_c_1ad60cdd43ba485939010c9581cd2cf2a3>`(const :ref:`HalfList<doxid-structrgpot_1_1_half_list>`& list, double* densities) const;
-		void :ref:`forceStage<doxid-classrgpot_1_1_tersoff_si_c_1a99193b621ac32672785578acf9e60875>`(const :ref:`HalfList<doxid-structrgpot_1_1_half_list>`& list, const double* densities, double* forces, :ref:`StageTally<doxid-structrgpot_1_1_stage_tally>`* tally) const;
 		void :ref:`forceImpl<doxid-classrgpot_1_1_tersoff_si_c_1a3bc910ba7e379c4c5b076c2351d1b323>`(const :ref:`ForceInput<doxid-structrgpot_1_1_force_input>`& in, :ref:`ForceOut<doxid-structrgpot_1_1_force_out>`* out) const;
 		void :ref:`setHeldSkin<doxid-classrgpot_1_1_tersoff_si_c_1ad8c45be1ac5c94f703e4a8d721613b83>`(double skin);
-		void :ref:`setNeighbourMode<doxid-classrgpot_1_1_tersoff_si_c_1a6e261e4cb5db6845668060174c677b9b>`(:ref:`nlist::Mode<doxid-namespacergpot_1_1nlist_1abbe419a29b7b27849823ce4768ab8c08>` mode);
-		bool :ref:`listReused<doxid-classrgpot_1_1_tersoff_si_c_1a101dc829f029e17ef24c20a22f2ea196>`() const;
+		void :ref:`setNeighbourMode<doxid-classrgpot_1_1_tersoff_si_c_1a6e261e4cb5db6845668060174c677b9b>`(nlist::Mode mode);
 		const :ref:`nlist::NeighborList<doxid-structrgpot_1_1nlist_1_1_neighbor_list>`& :ref:`heldList<doxid-classrgpot_1_1_tersoff_si_c_1a65b3d20d0d0e4ec42dbcdb5845993215>`() const;
 		void :ref:`energyAndGradient<doxid-classrgpot_1_1_tersoff_si_c_1a0957e1a066c9f67a14b9ba4b1ca7eca2>`(const double* positions, const int* atomic_numbers, const double* box, std::size_t n_atoms, double* energy, double* gradient, :ref:`nlist::NeighborList<doxid-structrgpot_1_1nlist_1_1_neighbor_list>`* neighbors = nullptr) const;
 		void :ref:`energyAndGradientBatch<doxid-classrgpot_1_1_tersoff_si_c_1a30ba4039483df7096c81cb8bd7d06404>`(std::size_t n_config, const double* positions, const int* atomic_numbers, const double* box, std::size_t n_atoms, double* energies, double* gradients) const;
@@ -61,29 +55,6 @@ Detailed Documentation
 Tersoff potential for silicon, carbon, and silicon-carbide.
 
 Atomic numbers are 14 and 6. One call evaluates a whole configuration. ``energyAndGradientBatch`` evaluates many configurations that share a cell and a species list.
-
-Fields
-------
-
-.. index:: pair: variable; kTeamMinAtoms
-.. _doxid-classrgpot_1_1_tersoff_si_c_1af7e10fc8a8af903f3f75874cd48e2cfc:
-
-.. ref-code-block:: cpp
-	:class: doxyrest-title-code-block
-
-	static std::size_t kTeamMinAtoms = 28
-
-:ref:`Atoms <doxid-class_atoms>` from which a call adds its terms atom by atom in index order, on any thread count: the least in kTeamFrom.
-
-.. index:: pair: variable; kTeamFrom
-.. _doxid-classrgpot_1_1_tersoff_si_c_1a0c07647b163e72d9b168310028d19c38:
-
-.. ref-code-block:: cpp
-	:class: doxyrest-title-code-block
-
-	static :ref:`TeamFrom<doxid-structrgpot_1_1_team_from>` kTeamFrom {80, :ref:`kTeamMinAtoms<doxid-classrgpot_1_1_tersoff_si_c_1af7e10fc8a8af903f3f75874cd48e2cfc>`, :ref:`kTeamMinAtoms<doxid-classrgpot_1_1_tersoff_si_c_1af7e10fc8a8af903f3f75874cd48e2cfc>`}
-
-:ref:`Atoms <doxid-class_atoms>` from which a team of two threads opens, of three, and of four or more: the smallest clusters from which each took at most nine tenths of the one-thread time in thread_count_bench.
 
 Methods
 -------
@@ -111,36 +82,6 @@ Multi-threaded callers (NEB images, dimer endpoints) derive their sharing and cl
 Fingerprint of the potential's parameter set.
 
 Mixed into the result-cache key so results never cross parameter sets. Implementations hash their config field by field (see :ref:`ParamHash.hpp <doxid-_param_hash_8hpp_source>`) plus a kernel-version salt that changes whenever the numerics change. The default (0) suits parameter-free potentials whose numerics never changed.
-
-.. index:: pair: function; locality
-.. _doxid-classrgpot_1_1_tersoff_si_c_1ac90a7cba64ae3f607c35f4463b8e8aa4:
-
-.. ref-code-block:: cpp
-	:class: doxyrest-title-code-block
-
-	:ref:`Locality<doxid-structrgpot_1_1_locality>` locality() const
-
-The bond order of a neighbour needs that neighbour's full list, so the copies reach twice the widest taper. Silicon's outer cutoff is the widest.
-
-.. index:: pair: function; densityStage
-.. _doxid-classrgpot_1_1_tersoff_si_c_1ad60cdd43ba485939010c9581cd2cf2a3:
-
-.. ref-code-block:: cpp
-	:class: doxyrest-title-code-block
-
-	void densityStage(const :ref:`HalfList<doxid-structrgpot_1_1_half_list>`& list, double* densities) const
-
-:ref:`Staged.hpp <doxid-_staged_8hpp_source>` : a three body kernel has no densities to exchange.
-
-.. index:: pair: function; forceStage
-.. _doxid-classrgpot_1_1_tersoff_si_c_1a99193b621ac32672785578acf9e60875:
-
-.. ref-code-block:: cpp
-	:class: doxyrest-title-code-block
-
-	void forceStage(const :ref:`HalfList<doxid-structrgpot_1_1_half_list>`& list, const double* densities, double* forces, :ref:`StageTally<doxid-structrgpot_1_1_stage_tally>`* tally) const
-
-:ref:`Staged.hpp <doxid-_staged_8hpp_source>` : owned centres on a full list. Each directed bond keeps the one half already in the 1989 sum. With newton on, forces written on copies are for the host to reverse sum.
 
 .. index:: pair: function; forceImpl
 .. _doxid-classrgpot_1_1_tersoff_si_c_1a3bc910ba7e379c4c5b076c2351d1b323:
@@ -180,19 +121,9 @@ Keep one Verlet list across forceImpl calls.
 .. ref-code-block:: cpp
 	:class: doxyrest-title-code-block
 
-	void setNeighbourMode(:ref:`nlist::Mode<doxid-namespacergpot_1_1nlist_1abbe419a29b7b27849823ce4768ab8c08>` mode)
+	void setNeighbourMode(nlist::Mode mode)
 
 Auto, Stored and Stream all use the shared neighbour layer. One thread agrees with the old ordered walk to within 1e-12.
-
-.. index:: pair: function; listReused
-.. _doxid-classrgpot_1_1_tersoff_si_c_1a101dc829f029e17ef24c20a22f2ea196:
-
-.. ref-code-block:: cpp
-	:class: doxyrest-title-code-block
-
-	bool listReused() const
-
-True when the last energy or force call kept the Verlet list.
 
 .. index:: pair: function; heldList
 .. _doxid-classrgpot_1_1_tersoff_si_c_1a65b3d20d0d0e4ec42dbcdb5845993215:
@@ -265,8 +196,6 @@ Energy and dE/dx for one configuration.
 	void energyAndGradientBatch(std::size_t n_config, const double* positions, const int* atomic_numbers, const double* box, std::size_t n_atoms, double* energies, double* gradients) const
 
 Energy and dE/dx for configurations that share a cell.
-
-A configuration is spread across the thread team when this potential would not open a team for it. ``teamSize`` decides, from ``kTeamMinAtoms`` and ``kTeamFrom``. Each configuration is evaluated on one thread and on its own neighbour list. A configuration that would open a team stays on the calling thread, so that team is not nested and a spread worker does not open one. The bits match that serial loop.
 
 
 

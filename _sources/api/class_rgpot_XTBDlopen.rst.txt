@@ -31,8 +31,7 @@ Plugin path: ``dlopen`` ``libxtb_engine.so``, which implements the same ISO_C_BI
 	
 		XTBDlopen& :target:`operator=<doxid-classrgpot_1_1_x_t_b_dlopen_1a28d2a2800ca6f6dea8b737fe3dd495a9>`(const XTBDlopen&);
 		bool :target:`available<doxid-classrgpot_1_1_x_t_b_dlopen_1a53a15363c952bc34c914499be1eabffa>`() const;
-		void :ref:`forceImpl<doxid-classrgpot_1_1_x_t_b_dlopen_1a4cca38529aac66d52ec52b3a936c69c9>`(const :ref:`ForceInput<doxid-structrgpot_1_1_force_input>`& in, :ref:`ForceOut<doxid-structrgpot_1_1_force_out>`* out) const;
-		:ref:`FusedSettingsSpec<doxid-structrgpot_1_1_fused_settings_spec>` :ref:`fusedSettings<doxid-classrgpot_1_1_x_t_b_dlopen_1af27f31dfee5bce0393a396b723ab5a36>`() const;
+		void :target:`forceImpl<doxid-classrgpot_1_1_x_t_b_dlopen_1a4cca38529aac66d52ec52b3a936c69c9>`(const :ref:`ForceInput<doxid-structrgpot_1_1_force_input>`& in, :ref:`ForceOut<doxid-structrgpot_1_1_force_out>`* out) const;
 		void :ref:`reset<doxid-classrgpot_1_1_x_t_b_dlopen_1a8d9a141acebe35951f242158d1d00a65>`();
 		void :ref:`setWarmMove<doxid-classrgpot_1_1_x_t_b_dlopen_1a83a352555d726d4fe690f9674aef068f>`(double angstrom);
 		double :target:`warmMove<doxid-classrgpot_1_1_x_t_b_dlopen_1a7c5bd3b64af341a1cab2cb56ad9b2e39>`() const;
@@ -56,41 +55,6 @@ Always compiled (no NEEDED libxtb). Linked ``:ref:`XTBPot <doxid-classrgpot_1_1_
 
 Methods
 -------
-
-.. index:: pair: function; forceImpl
-.. _doxid-classrgpot_1_1_x_t_b_dlopen_1a4cca38529aac66d52ec52b3a936c69c9:
-
-.. ref-code-block:: cpp
-	:class: doxyrest-title-code-block
-
-	void forceImpl(const :ref:`ForceInput<doxid-structrgpot_1_1_force_input>`& in, :ref:`ForceOut<doxid-structrgpot_1_1_force_out>`* out) const
-
-
-
-.. rubric:: Parameters:
-
-.. list-table::
-	:widths: 20 80
-
-	*
-		- :ref:`SccNotConverged <doxid-classrgpot_1_1_scc_not_converged>`
-
-		- when the engine reports ``RGPOT_XTB_RC_SCC_NOT_CONVERGED``.
-
-	*
-		- std::runtime_error
-
-		- for every other failure.
-
-.. index:: pair: function; fusedSettings
-.. _doxid-classrgpot_1_1_x_t_b_dlopen_1af27f31dfee5bce0393a396b723ab5a36:
-
-.. ref-code-block:: cpp
-	:class: doxyrest-title-code-block
-
-	:ref:`FusedSettingsSpec<doxid-structrgpot_1_1_fused_settings_spec>` fusedSettings() const
-
-Settings of the loaded engine that change its answer. They are fixed at construction: the engine ABI has no setter, so another setting means another ``:ref:`XTBDlopen <doxid-classrgpot_1_1_x_t_b_dlopen>```.
 
 .. index:: pair: function; reset
 .. _doxid-classrgpot_1_1_x_t_b_dlopen_1a8d9a141acebe35951f242158d1d00a65:

@@ -22,11 +22,7 @@ Overview
 	public:
 		// construction
 	
-		:ref:`Error<doxid-classrgpot_1_1_error_1a370e54b2fc3dc7cf331651ba1fec0d02>`(const std::string& msg, rgpot_status_t status = RGPOT_INTERNAL_ERROR);
-
-		// methods
-	
-		rgpot_status_t :ref:`status<doxid-classrgpot_1_1_error_1a77927cda26154c688ee8207898375b16>`() const;
+		:ref:`Error<doxid-classrgpot_1_1_error_1aa2872fb3381dcc8a36626727918a6470>`(const std::string& msg);
 	};
 .. _details-classrgpot_1_1_error:
 
@@ -41,12 +37,12 @@ Construction
 ------------
 
 .. index:: pair: function; Error
-.. _doxid-classrgpot_1_1_error_1a370e54b2fc3dc7cf331651ba1fec0d02:
+.. _doxid-classrgpot_1_1_error_1aa2872fb3381dcc8a36626727918a6470:
 
 .. ref-code-block:: cpp
 	:class: doxyrest-title-code-block
 
-	Error(const std::string& msg, rgpot_status_t status = RGPOT_INTERNAL_ERROR)
+	Error(const std::string& msg)
 
 Constructs an :ref:`Error <doxid-classrgpot_1_1_error>` with the given message.
 
@@ -61,17 +57,4 @@ Constructs an :ref:`Error <doxid-classrgpot_1_1_error>` with the given message.
 		- msg
 
 		- Human-readable description of the failure.
-
-Methods
--------
-
-.. index:: pair: function; status
-.. _doxid-classrgpot_1_1_error_1a77927cda26154c688ee8207898375b16:
-
-.. ref-code-block:: cpp
-	:class: doxyrest-title-code-block
-
-	rgpot_status_t status() const
-
-The status the C API returned. ``RGPOT_SCC_NOT_CONVERGED`` marks a self-consistent field that did not converge.
 

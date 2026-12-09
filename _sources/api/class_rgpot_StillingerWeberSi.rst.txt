@@ -30,8 +30,6 @@ Stillinger-Weber silicon with the 1985 published parameters. :ref:`More...<detai
 		static double :ref:`kCut<doxid-classrgpot_1_1_stillinger_weber_si_1ab94159ee49fd5b0c0cdd45adbf312e2a>` = 1.80;
 		static double :target:`kLambda<doxid-classrgpot_1_1_stillinger_weber_si_1aae9bd7abadc3952c60fcbd6a79beef63>` = 21.0;
 		static double :target:`kGamma<doxid-classrgpot_1_1_stillinger_weber_si_1ad96df709adf15114868ce07511cf71b5>` = 1.20;
-		static std::size_t :ref:`kTeamMinAtoms<doxid-classrgpot_1_1_stillinger_weber_si_1aa043401d85245ac5a55908fce45f92e0>` = 32;
-		static :ref:`TeamFrom<doxid-structrgpot_1_1_team_from>` :ref:`kTeamFrom<doxid-classrgpot_1_1_stillinger_weber_si_1af990813a0b452e7c87199b8351d39118>` {112, 56, :ref:`kTeamMinAtoms<doxid-classrgpot_1_1_stillinger_weber_si_1aa043401d85245ac5a55908fce45f92e0>`};
 
 		// construction
 	
@@ -41,11 +39,8 @@ Stillinger-Weber silicon with the 1985 published parameters. :ref:`More...<detai
 	
 		virtual :ref:`PotCaps<doxid-structrgpot_1_1_pot_caps>` :ref:`caps<doxid-classrgpot_1_1_stillinger_weber_si_1a092f548ae42a89f6918b7be005256b63>`() const;
 		virtual uint64_t :ref:`paramsKey<doxid-classrgpot_1_1_stillinger_weber_si_1aec1e23058cdad634f8caa49f737710c4>`() const;
-		:ref:`Locality<doxid-structrgpot_1_1_locality>` :ref:`locality<doxid-classrgpot_1_1_stillinger_weber_si_1a546e7d9cb914e58347e3f21901024726>`() const;
-		void :ref:`densityStage<doxid-classrgpot_1_1_stillinger_weber_si_1a78fb04ba1e1488bb7fa95cd9f19c2e4e>`(const :ref:`HalfList<doxid-structrgpot_1_1_half_list>`& list, double* densities) const;
-		void :ref:`forceStage<doxid-classrgpot_1_1_stillinger_weber_si_1acb061af3a1ef389553d0eb43d370a8aa>`(const :ref:`HalfList<doxid-structrgpot_1_1_half_list>`& list, const double* densities, double* forces, :ref:`StageTally<doxid-structrgpot_1_1_stage_tally>`* tally) const;
 		void :ref:`forceImpl<doxid-classrgpot_1_1_stillinger_weber_si_1ab31b440db32f0b6b2b730c8646d48107>`(const :ref:`ForceInput<doxid-structrgpot_1_1_force_input>`& in, :ref:`ForceOut<doxid-structrgpot_1_1_force_out>`* out) const;
-		void :ref:`setNeighbourMode<doxid-classrgpot_1_1_stillinger_weber_si_1acbafe3ba8146d719ed3c210d0d7306c3>`(:ref:`nlist::Mode<doxid-namespacergpot_1_1nlist_1abbe419a29b7b27849823ce4768ab8c08>` mode);
+		void :ref:`setNeighbourMode<doxid-classrgpot_1_1_stillinger_weber_si_1acbafe3ba8146d719ed3c210d0d7306c3>`(nlist::Mode mode);
 		void :ref:`energyAndGradient<doxid-classrgpot_1_1_stillinger_weber_si_1a62cde2425330a151a5cdf55713fb4e96>`(const double* positions, const int* atomic_numbers, const double* box, std::size_t n_atoms, double* energy, double* gradient, :ref:`nlist::NeighborList<doxid-structrgpot_1_1nlist_1_1_neighbor_list>`* neighbors = nullptr) const;
 		void :ref:`energyAndGradientBatch<doxid-classrgpot_1_1_stillinger_weber_si_1a22df9b2db2ea1161328495c933ccd311>`(std::size_t n_config, const double* positions, const int* atomic_numbers, const double* box, std::size_t n_atoms, double* energies, double* gradients) const;
 	};
@@ -91,26 +86,6 @@ Eq. (2.9) prints 3.4723e-12 erg per atom pair, 2.16723920 eV. 1 erg = 1e-7 J. Th
 
 Reduced cutoff a, Eq. (2.7).
 
-.. index:: pair: variable; kTeamMinAtoms
-.. _doxid-classrgpot_1_1_stillinger_weber_si_1aa043401d85245ac5a55908fce45f92e0:
-
-.. ref-code-block:: cpp
-	:class: doxyrest-title-code-block
-
-	static std::size_t kTeamMinAtoms = 32
-
-:ref:`Atoms <doxid-class_atoms>` from which a call adds its terms atom by atom in index order, on any thread count: the least in kTeamFrom.
-
-.. index:: pair: variable; kTeamFrom
-.. _doxid-classrgpot_1_1_stillinger_weber_si_1af990813a0b452e7c87199b8351d39118:
-
-.. ref-code-block:: cpp
-	:class: doxyrest-title-code-block
-
-	static :ref:`TeamFrom<doxid-structrgpot_1_1_team_from>` kTeamFrom {112, 56, :ref:`kTeamMinAtoms<doxid-classrgpot_1_1_stillinger_weber_si_1aa043401d85245ac5a55908fce45f92e0>`}
-
-:ref:`Atoms <doxid-class_atoms>` from which a team of two threads opens, of three, and of four or more: the smallest clusters from which each took at most nine tenths of the one-thread time in thread_count_bench.
-
 Methods
 -------
 
@@ -138,36 +113,6 @@ Fingerprint of the potential's parameter set.
 
 Mixed into the result-cache key so results never cross parameter sets. Implementations hash their config field by field (see :ref:`ParamHash.hpp <doxid-_param_hash_8hpp_source>`) plus a kernel-version salt that changes whenever the numerics change. The default (0) suits parameter-free potentials whose numerics never changed.
 
-.. index:: pair: function; locality
-.. _doxid-classrgpot_1_1_stillinger_weber_si_1a546e7d9cb914e58347e3f21901024726:
-
-.. ref-code-block:: cpp
-	:class: doxyrest-title-code-block
-
-	:ref:`Locality<doxid-structrgpot_1_1_locality>` locality() const
-
-The three body term needs every neighbour of a centre and the full list of each of those neighbours, so the copies reach twice the cutoff.
-
-.. index:: pair: function; densityStage
-.. _doxid-classrgpot_1_1_stillinger_weber_si_1a78fb04ba1e1488bb7fa95cd9f19c2e4e:
-
-.. ref-code-block:: cpp
-	:class: doxyrest-title-code-block
-
-	void densityStage(const :ref:`HalfList<doxid-structrgpot_1_1_half_list>`& list, double* densities) const
-
-:ref:`Staged.hpp <doxid-_staged_8hpp_source>` : a three body kernel has no densities to exchange.
-
-.. index:: pair: function; forceStage
-.. _doxid-classrgpot_1_1_stillinger_weber_si_1acb061af3a1ef389553d0eb43d370a8aa:
-
-.. ref-code-block:: cpp
-	:class: doxyrest-title-code-block
-
-	void forceStage(const :ref:`HalfList<doxid-structrgpot_1_1_half_list>`& list, const double* densities, double* forces, :ref:`StageTally<doxid-structrgpot_1_1_stage_tally>`* tally) const
-
-:ref:`Staged.hpp <doxid-_staged_8hpp_source>` : owned centres on a full list. With newton on, forces written on copies are for the host to reverse sum.
-
 .. index:: pair: function; forceImpl
 .. _doxid-classrgpot_1_1_stillinger_weber_si_1ab31b440db32f0b6b2b730c8646d48107:
 
@@ -184,7 +129,7 @@ Forces, energy and the Cauchy stress sigma = (1/V) dE/dε in eV/Angstrom^3, the 
 .. ref-code-block:: cpp
 	:class: doxyrest-title-code-block
 
-	void setNeighbourMode(:ref:`nlist::Mode<doxid-namespacergpot_1_1nlist_1abbe419a29b7b27849823ce4768ab8c08>` mode)
+	void setNeighbourMode(nlist::Mode mode)
 
 Auto, Stored and Stream all use the shared neighbour layer. One thread agrees with the old ordered walk to within 1e-12.
 
@@ -249,8 +194,6 @@ Energy and dE/dx for one configuration.
 	void energyAndGradientBatch(std::size_t n_config, const double* positions, const int* atomic_numbers, const double* box, std::size_t n_atoms, double* energies, double* gradients) const
 
 Energy and dE/dx for a batch of configurations.
-
-A configuration is spread across the thread team when this potential would not open a team for it. ``teamSize`` decides, from ``kTeamMinAtoms`` and ``kTeamFrom``. Each configuration is evaluated on one thread and on its own neighbour list. A configuration that would open a team stays on the calling thread, so that team is not nested and a spread worker does not open one. The bits match that serial loop.
 
 
 

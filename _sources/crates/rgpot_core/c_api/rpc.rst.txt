@@ -70,28 +70,6 @@
       Perform a remote force/energy calculation.
       
       Returns ``RGPOT_SUCCESS`` on success, or an error status code.
-      
-      **Safety**
-      
-      ``client`` must be null or a pointer from ``rgpot_rpc_client_new``. ``input``
-      and ``output`` must be null or point at live structs whose tensors, when
-      non-null, stay valid for the call.
-
-   .. rust:function:: rgpot_core::c_api::rpc::rgpot_rpc_calculate_hvp
-      :index: 0
-      :vis: pub
-      :layout: [{"type":"keyword","value":"unsafe"},{"type":"space"},{"type":"keyword","value":"extern"},{"type":"space"},{"type":"literal","value":"C"},{"type":"space"},{"type":"keyword","value":"fn"},{"type":"space"},{"type":"name","value":"rgpot_rpc_calculate_hvp"},{"type":"punctuation","value":"("},{"type":"name","value":"client"},{"type":"punctuation","value":": "},{"type":"operator","value":"*"},{"type":"keyword","value":"mut"},{"type":"space"},{"type":"link","value":"rgpot_rpc_client_t","target":"rgpot_rpc_client_t"},{"type":"punctuation","value":", "},{"type":"name","value":"input"},{"type":"punctuation","value":": "},{"type":"operator","value":"*"},{"type":"keyword","value":"const"},{"type":"space"},{"type":"link","value":"rgpot_force_input_t","target":"rgpot_force_input_t"},{"type":"punctuation","value":", "},{"type":"name","value":"direction"},{"type":"punctuation","value":": "},{"type":"operator","value":"*"},{"type":"keyword","value":"const"},{"type":"space"},{"type":"link","value":"f64","target":"f64"},{"type":"punctuation","value":", "},{"type":"name","value":"product"},{"type":"punctuation","value":": "},{"type":"operator","value":"*"},{"type":"keyword","value":"mut"},{"type":"space"},{"type":"link","value":"f64","target":"f64"},{"type":"punctuation","value":")"},{"type":"space"},{"type":"returns"},{"type":"space"},{"type":"link","value":"rgpot_status_t","target":"rgpot_status_t"}]
-
-      Compute an analytic Hessian-vector product through the remote potential.
-      
-      ``direction`` and ``product`` each hold ``3 * n_atoms`` doubles.
-      
-      **Safety**
-      
-      ``client`` must be a live pointer from ``rgpot_rpc_client_new``.
-      ``input`` must point to a valid ``rgpot_force_input_t``.
-      ``direction`` and ``product`` must each point to arrays of at least
-      ``3 * n_atoms`` doubles, where ``n_atoms`` comes from ``input``.
 
    .. rust:function:: rgpot_core::c_api::rpc::rgpot_rpc_client_free
       :index: 0
@@ -101,11 +79,6 @@
       Free an RPC client handle.
       
       If ``client`` is ``NULL``, this is a no-op.
-      
-      **Safety**
-      
-      ``client`` must be null or a pointer from ``rgpot_rpc_client_new`` that has
-      not already been freed.
 
    .. rust:function:: rgpot_core::c_api::rpc::rgpot_rpc_client_new
       :index: 0
@@ -116,19 +89,3 @@
       
       Returns a heap-allocated handle, or ``NULL`` on failure.
       The caller must eventually call ``rgpot_rpc_client_free``.
-      
-      **Safety**
-      
-      ``host`` must be null or a valid NUL-terminated string. A non-null return
-      is owned by the caller and freed with ``rgpot_rpc_client_free``.
-
-   .. rust:function:: rgpot_core::c_api::rpc::rgpot_rpc_client_select_orbitals
-      :index: 0
-      :vis: pub
-      :layout: [{"type":"keyword","value":"unsafe"},{"type":"space"},{"type":"keyword","value":"extern"},{"type":"space"},{"type":"literal","value":"C"},{"type":"space"},{"type":"keyword","value":"fn"},{"type":"space"},{"type":"name","value":"rgpot_rpc_client_select_orbitals"},{"type":"punctuation","value":"("},{"type":"name","value":"client"},{"type":"punctuation","value":": "},{"type":"operator","value":"*"},{"type":"keyword","value":"mut"},{"type":"space"},{"type":"link","value":"rgpot_rpc_client_t","target":"rgpot_rpc_client_t"},{"type":"punctuation","value":", "},{"type":"name","value":"key"},{"type":"punctuation","value":": "},{"type":"link","value":"i64","target":"i64"},{"type":"punctuation","value":")"},{"type":"space"},{"type":"returns"},{"type":"space"},{"type":"link","value":"rgpot_status_t","target":"rgpot_status_t"}]
-
-      Select the image or bead whose keyed orbitals following calls should use.
-      
-      **Safety**
-      
-      ``client`` must be null or a pointer from ``rgpot_rpc_client_new``.

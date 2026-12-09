@@ -32,26 +32,13 @@ Move-only RAII handle around an opaque ``rgpot_potential_t`` pointer. :ref:`More
 		PotentialHandle& :ref:`operator=<doxid-classrgpot_1_1_potential_handle_1a552fe7a058b0411930733882b8512e14>`(PotentialHandle&& other);
 		PotentialHandle& :target:`operator=<doxid-classrgpot_1_1_potential_handle_1a15357a619922bcfedfc11bbdf26f838b>`(const PotentialHandle&);
 		:ref:`CalcResult<doxid-classrgpot_1_1_calc_result>` :ref:`calculate<doxid-classrgpot_1_1_potential_handle_1af864dc8f487587b425fb6c3fdf3bc705>`(const :ref:`InputSpec<doxid-classrgpot_1_1_input_spec>`& input);
-		rgpot_hvp_scheme_t :ref:`hvp<doxid-classrgpot_1_1_potential_handle_1a3e9bb022df4db0bc309d7fc170cea5d4>`(const :ref:`InputSpec<doxid-classrgpot_1_1_input_spec>`& input, const double* direction, double* hv_out, double step = 0.0, rgpot_hvp_scheme_t scheme = RGPOT_HVP_AUTO) const;
-		std::vector<double> :ref:`hvp<doxid-classrgpot_1_1_potential_handle_1a0ed930bb01c933875a57709e61cbbd28>`(const :ref:`InputSpec<doxid-classrgpot_1_1_input_spec>`& input, const std::vector<double>& direction, double step = 0.0, rgpot_hvp_scheme_t scheme = RGPOT_HVP_AUTO, rgpot_hvp_scheme_t* scheme_used = nullptr) const;
-		rgpot_hessian_scheme_t :ref:`hessian<doxid-classrgpot_1_1_potential_handle_1a3a46ee863fa8ca9701649398aed52a6d>`(const :ref:`InputSpec<doxid-classrgpot_1_1_input_spec>`& input, double* hessian_out, rgpot_hessian_scheme_t scheme, double step = 0.0) const;
-		std::vector<double> :ref:`hessian<doxid-classrgpot_1_1_potential_handle_1a452b03fff47a67947378f39f848c47d6>`(const :ref:`InputSpec<doxid-classrgpot_1_1_input_spec>`& input, rgpot_hessian_scheme_t scheme, double step = 0.0, rgpot_hessian_scheme_t* scheme_used = nullptr) const;
+		void :ref:`hvp<doxid-classrgpot_1_1_potential_handle_1a95cb665786ab7b9a993093c38edc9fbb>`(const :ref:`InputSpec<doxid-classrgpot_1_1_input_spec>`& input, const double* direction, double* hv_out, double step = 0.0, rgpot_hvp_scheme_t scheme = RGPOT_HVP_AUTO) const;
+		std::vector<double> :ref:`hvp<doxid-classrgpot_1_1_potential_handle_1a2bd04eb6bc914907e5909485c6304a45>`(const :ref:`InputSpec<doxid-classrgpot_1_1_input_spec>`& input, const std::vector<double>& direction, double step = 0.0, rgpot_hvp_scheme_t scheme = RGPOT_HVP_AUTO) const;
 		:ref:`CalcResult<doxid-classrgpot_1_1_calc_result>` :ref:`hvp_centre<doxid-classrgpot_1_1_potential_handle_1ad2bbbce61f2d2bc851de3171845bf3db>`(const :ref:`InputSpec<doxid-classrgpot_1_1_input_spec>`& input) const;
 		void :ref:`set_hvp_callback<doxid-classrgpot_1_1_potential_handle_1a922ef3e445e9281e3ede278e11bf0b48>`(HessianVectorCallback callback) const;
-		void :ref:`set_ad_hvp_callback<doxid-classrgpot_1_1_potential_handle_1ac711638434c7917bd0cb56f54b8a4ffa>`(HessianVectorCallback callback) const;
-		void :ref:`set_hessian_callback<doxid-classrgpot_1_1_potential_handle_1ae4fdd47db053c5f1067a8c2670ce1ad1>`(HessianCallback callback) const;
-		void :ref:`set_ad_hessian_callback<doxid-classrgpot_1_1_potential_handle_1a9c7a279fbb7d3978c2c9b319b95f7901>`(HessianCallback callback) const;
-		rgpot_derivative_caps_t :ref:`derivative_caps<doxid-classrgpot_1_1_potential_handle_1aa6ff559a18e5b732441fa2526896c007>`() const;
-		rgpot_derivative_counts_t :ref:`derivative_counts<doxid-classrgpot_1_1_potential_handle_1a28eef106fd9c5a7a7f9c929abc6f4dbf>`() const;
 		void :ref:`invalidate_hvp<doxid-classrgpot_1_1_potential_handle_1a47374212b2e9cca571e03d472e2c8735>`() const;
 		rgpot_hvp_counts_t :ref:`hvp_counts<doxid-classrgpot_1_1_potential_handle_1a516d8ef37173d59c286f9563d53508e7>`() const;
 		void :target:`reset_hvp_counts<doxid-classrgpot_1_1_potential_handle_1a76cfaec7983b5515b522c02ec6e094e4>`() const;
-		void :ref:`set_fused_settings<doxid-classrgpot_1_1_potential_handle_1af1f52f1e1b20b8f4a39ae2743a2963e5>`(const :ref:`FusedSettingsSpec<doxid-structrgpot_1_1_fused_settings_spec>`& spec) const;
-	
-		template <ProvidesFusedSettings Impl>
-		void :ref:`sync_fused_settings<doxid-classrgpot_1_1_potential_handle_1a4dedc966003c666017423288afdcecd7>`(const Impl& impl) const;
-	
-		rgpot_fused_error_kind_t :ref:`fused_error_kind<doxid-classrgpot_1_1_potential_handle_1a638a84bf72e3a9cefd3066b8e828a32c>`() const;
 		rgpot_potential_t* :ref:`raw<doxid-classrgpot_1_1_potential_handle_1a864f673374dc6843a4a28dbf98a04839>`() const;
 	
 		template <typename Impl>
@@ -61,7 +48,6 @@ Move-only RAII handle around an opaque ``rgpot_potential_t`` pointer. :ref:`More
 		static PotentialHandle :ref:`from_impl<doxid-classrgpot_1_1_potential_handle_1a7a993c90ad1cea414f1d73585f432cfe>`(Impl& impl, size_t n_atoms, const int32_t* atomic_numbers, const double* box_matrix, const double* bounds_low = nullptr, const double* bounds_high = nullptr);
 	
 		static PotentialHandle :ref:`from_callback<doxid-classrgpot_1_1_potential_handle_1aecafbe5b4d058843e4853545f26a2dc6>`(rgpot_status_t(*)(void*, const rgpot_force_input_t*, rgpot_force_out_t*) callback, void* user_data, void(*)(void*) free_fn = nullptr);
-		static PotentialHandle :ref:`eam_table<doxid-classrgpot_1_1_potential_handle_1a51e0f5f66d801f6bad024036d1276310>`(const std::string& path, int format = RGPOT_EAM_TABLE_AUTO, bool periodic = true);
 	};
 .. _details-classrgpot_1_1_potential_handle:
 
@@ -198,16 +184,16 @@ Creates a ``:ref:`CalcResult <doxid-classrgpot_1_1_calc_result>```, delegates to
 A ``:ref:`CalcResult <doxid-classrgpot_1_1_calc_result>``` containing energy, variance, and forces.
 
 .. index:: pair: function; hvp
-.. _doxid-classrgpot_1_1_potential_handle_1a3e9bb022df4db0bc309d7fc170cea5d4:
+.. _doxid-classrgpot_1_1_potential_handle_1a95cb665786ab7b9a993093c38edc9fbb:
 
 .. ref-code-block:: cpp
 	:class: doxyrest-title-code-block
 
-	rgpot_hvp_scheme_t hvp(const :ref:`InputSpec<doxid-classrgpot_1_1_input_spec>`& input, const double* direction, double* hv_out, double step = 0.0, rgpot_hvp_scheme_t scheme = RGPOT_HVP_AUTO) const
+	void hvp(const :ref:`InputSpec<doxid-classrgpot_1_1_input_spec>`& input, const double* direction, double* hv_out, double step = 0.0, rgpot_hvp_scheme_t scheme = RGPOT_HVP_AUTO) const
 
 Write :math:`H v` at *input* to *hv_out*.
 
-See ``rgpot_potential_hvp_resolved``. *direction* and *hv_out* hold ``3*n_atoms`` doubles and must not overlap. With ``RGPOT_HVP_FORWARD``, ``k`` products at one geometry cost ``k+1`` force calls.
+See ``rgpot_potential_hvp``. *direction* and *hv_out* hold ``3*n_atoms`` doubles and must not overlap. With ``RGPOT_HVP_FORWARD``, ``k`` products at one geometry cost ``k+1`` force calls.
 
 
 
@@ -224,68 +210,17 @@ See ``rgpot_potential_hvp_resolved``. *direction* and *hv_out* hold ``3*n_atoms`
 	*
 		- :ref:`rgpot::Error <doxid-classrgpot_1_1_error>`
 
-		- on a malformed request, a refused scheme or a failing callback.
-
-
-
-.. rubric:: Returns:
-
-The scheme that computed the product: ``RGPOT_HVP_AUTO`` reports ``RGPOT_HVP_ANALYTIC`` or ``RGPOT_HVP_FORWARD``, and ``RGPOT_HVP_EXACT`` reports ``RGPOT_HVP_ANALYTIC`` or ``RGPOT_HVP_AD``.
+		- on a malformed request or a failing callback.
 
 .. index:: pair: function; hvp
-.. _doxid-classrgpot_1_1_potential_handle_1a0ed930bb01c933875a57709e61cbbd28:
+.. _doxid-classrgpot_1_1_potential_handle_1a2bd04eb6bc914907e5909485c6304a45:
 
 .. ref-code-block:: cpp
 	:class: doxyrest-title-code-block
 
-	std::vector<double> hvp(const :ref:`InputSpec<doxid-classrgpot_1_1_input_spec>`& input, const std::vector<double>& direction, double step = 0.0, rgpot_hvp_scheme_t scheme = RGPOT_HVP_AUTO, rgpot_hvp_scheme_t* scheme_used = nullptr) const
+	std::vector<double> hvp(const :ref:`InputSpec<doxid-classrgpot_1_1_input_spec>`& input, const std::vector<double>& direction, double step = 0.0, rgpot_hvp_scheme_t scheme = RGPOT_HVP_AUTO) const
 
-``:ref:`hvp() <doxid-classrgpot_1_1_potential_handle_1a3e9bb022df4db0bc309d7fc170cea5d4>``` into a new vector of ``3*n_atoms`` doubles, writing the scheme that ran to *scheme_used* when it is not ``nullptr``.
-
-.. index:: pair: function; hessian
-.. _doxid-classrgpot_1_1_potential_handle_1a3a46ee863fa8ca9701649398aed52a6d:
-
-.. ref-code-block:: cpp
-	:class: doxyrest-title-code-block
-
-	rgpot_hessian_scheme_t hessian(const :ref:`InputSpec<doxid-classrgpot_1_1_input_spec>`& input, double* hessian_out, rgpot_hessian_scheme_t scheme, double step = 0.0) const
-
-Write the dense Hessian at *input* to *hessian_out*.
-
-See ``rgpot_potential_hessian``. *hessian_out* holds ``3*n_atoms`` rows of ``3*n_atoms`` doubles. There is no automatic scheme: ``RGPOT_HESSIAN_CENTRAL`` makes ``6*n_atoms`` force calls and runs only when asked for.
-
-
-
-.. rubric:: Parameters:
-
-.. list-table::
-	:widths: 20 80
-
-	*
-		- step
-
-		- Central displacement; 0 selects ``RGPOT_HVP_DEFAULT_STEP``.
-
-	*
-		- :ref:`rgpot::Error <doxid-classrgpot_1_1_error>`
-
-		- on a malformed request, a refused scheme or a failing callback.
-
-
-
-.. rubric:: Returns:
-
-The scheme that computed the Hessian: ``RGPOT_HESSIAN_EXACT`` reports ``RGPOT_HESSIAN_ANALYTIC`` or ``RGPOT_HESSIAN_AD``.
-
-.. index:: pair: function; hessian
-.. _doxid-classrgpot_1_1_potential_handle_1a452b03fff47a67947378f39f848c47d6:
-
-.. ref-code-block:: cpp
-	:class: doxyrest-title-code-block
-
-	std::vector<double> hessian(const :ref:`InputSpec<doxid-classrgpot_1_1_input_spec>`& input, rgpot_hessian_scheme_t scheme, double step = 0.0, rgpot_hessian_scheme_t* scheme_used = nullptr) const
-
-``:ref:`hessian() <doxid-classrgpot_1_1_potential_handle_1a3a46ee863fa8ca9701649398aed52a6d>``` into a new vector of ``3*n_atoms`` rows of ``3*n_atoms`` doubles, writing the scheme that ran to *scheme_used* when it is not ``nullptr``.
+``:ref:`hvp() <doxid-classrgpot_1_1_potential_handle_1a95cb665786ab7b9a993093c38edc9fbb>``` into a new vector of ``3*n_atoms`` doubles.
 
 .. index:: pair: function; hvp_centre
 .. _doxid-classrgpot_1_1_potential_handle_1ad2bbbce61f2d2bc851de3171845bf3db:
@@ -309,56 +244,6 @@ See ``rgpot_potential_hvp_centre``. A search that needs the centre forces asks h
 
 Register or clear (``nullptr``) the analytic product of this handle.
 
-.. index:: pair: function; set_ad_hvp_callback
-.. _doxid-classrgpot_1_1_potential_handle_1ac711638434c7917bd0cb56f54b8a4ffa:
-
-.. ref-code-block:: cpp
-	:class: doxyrest-title-code-block
-
-	void set_ad_hvp_callback(HessianVectorCallback callback) const
-
-Register or clear (``nullptr``) the dual-number product of this handle.
-
-.. index:: pair: function; set_hessian_callback
-.. _doxid-classrgpot_1_1_potential_handle_1ae4fdd47db053c5f1067a8c2670ce1ad1:
-
-.. ref-code-block:: cpp
-	:class: doxyrest-title-code-block
-
-	void set_hessian_callback(HessianCallback callback) const
-
-Register or clear (``nullptr``) the analytic Hessian of this handle.
-
-.. index:: pair: function; set_ad_hessian_callback
-.. _doxid-classrgpot_1_1_potential_handle_1a9c7a279fbb7d3978c2c9b319b95f7901:
-
-.. ref-code-block:: cpp
-	:class: doxyrest-title-code-block
-
-	void set_ad_hessian_callback(HessianCallback callback) const
-
-Register or clear (``nullptr``) the dual-number Hessian of this handle.
-
-.. index:: pair: function; derivative_caps
-.. _doxid-classrgpot_1_1_potential_handle_1aa6ff559a18e5b732441fa2526896c007:
-
-.. ref-code-block:: cpp
-	:class: doxyrest-title-code-block
-
-	rgpot_derivative_caps_t derivative_caps() const
-
-Which analytic, dual-number and finite-difference schemes this handle has for products and Hessians, with their force-call costs.
-
-.. index:: pair: function; derivative_counts
-.. _doxid-classrgpot_1_1_potential_handle_1a28eef106fd9c5a7a7f9c929abc6f4dbf:
-
-.. ref-code-block:: cpp
-	:class: doxyrest-title-code-block
-
-	rgpot_derivative_counts_t derivative_counts() const
-
-Products and Hessians answered by each scheme so far.
-
 .. index:: pair: function; invalidate_hvp
 .. _doxid-classrgpot_1_1_potential_handle_1a47374212b2e9cca571e03d472e2c8735:
 
@@ -378,51 +263,6 @@ Drop the cached centre, for a potential that changed in place.
 	rgpot_hvp_counts_t hvp_counts() const
 
 Products, force calls, centre reuses and analytic products so far.
-
-.. index:: pair: function; set_fused_settings
-.. _doxid-classrgpot_1_1_potential_handle_1af1f52f1e1b20b8f4a39ae2743a2963e5:
-
-.. ref-code-block:: cpp
-	:class: doxyrest-title-code-block
-
-	void set_fused_settings(const :ref:`FusedSettingsSpec<doxid-structrgpot_1_1_fused_settings_spec>`& spec) const
-
-Install the engine settings that key the fused cache.
-
-``from_impl`` does this once for a potential with ``fusedSettings()``. Call it again after changing a setting of the potential: the changed setting is a new key, so the next request runs the engine even at positions whose outcome, a failure included, is stored. Without the call the handle keeps answering a stored failure.
-
-
-
-.. rubric:: Parameters:
-
-.. list-table::
-	:widths: 20 80
-
-	*
-		- :ref:`rgpot::Error <doxid-classrgpot_1_1_error>`
-
-		- when the core refuses the settings.
-
-.. index:: pair: function; sync_fused_settings
-.. _doxid-classrgpot_1_1_potential_handle_1a4dedc966003c666017423288afdcecd7:
-
-.. ref-code-block:: cpp
-	:class: doxyrest-title-code-block
-
-	template <ProvidesFusedSettings Impl>
-	void sync_fused_settings(const Impl& impl) const
-
-``set_fused_settings`` (impl.fusedSettings()).
-
-.. index:: pair: function; fused_error_kind
-.. _doxid-classrgpot_1_1_potential_handle_1a638a84bf72e3a9cefd3066b8e828a32c:
-
-.. ref-code-block:: cpp
-	:class: doxyrest-title-code-block
-
-	rgpot_fused_error_kind_t fused_error_kind() const
-
-Kind of the failure the fused cache of this handle stores, or ``RGPOT_FUSED_OK`` when it stores none.
 
 .. index:: pair: function; raw
 .. _doxid-classrgpot_1_1_potential_handle_1a864f673374dc6843a4a28dbf98a04839:
@@ -457,7 +297,7 @@ The caller retains ownership of *impl* and **must** keep it alive for the lifeti
 
 The handle is one ``rgpot_potential_t`` and therefore one ``:ref:`eindir_objective_t <doxid-structeindir__objective__t>``` (first-member IS-A). Child terms stay inside *impl*; this factory does not build a list of objectives.
 
-Each derivative callback is registered only when this specific instance advertises its bit: ``caps()``.analyticHvp for ``hessianVectorImpl``, ``caps()``.adHvp for ``hessianVectorAdImpl``, ``caps()``.analyticHessian for ``hessianImpl`` and ``caps()``.adHessian for ``hessianAdImpl``. This gate is done at registration time on *impl* because ``caps()`` is an instance query.
+When *Impl* has ``hessianVectorImpl`` (see ``HessianVector.hpp``), it is registered as the analytic product of the handle.
 
 
 
@@ -534,43 +374,4 @@ This is the low-level factory; prefer ``:ref:`from_impl() <doxid-classrgpot_1_1_
 .. rubric:: Returns:
 
 A new ``:ref:`PotentialHandle <doxid-classrgpot_1_1_potential_handle>```.
-
-.. index:: pair: function; eam_table
-.. _doxid-classrgpot_1_1_potential_handle_1a51e0f5f66d801f6bad024036d1276310:
-
-.. ref-code-block:: cpp
-	:class: doxyrest-title-code-block
-
-	static PotentialHandle eam_table(const std::string& path, int format = RGPOT_EAM_TABLE_AUTO, bool periodic = true)
-
-Build the tabulated :ref:`EAM <doxid-class_e_a_m>` potential of the Rust core.
-
-Reads a LAMMPS funcfl, setfl or Finnis-Sinclair file in process, with no C++ kernel and no engine plugin. See ``rgpot_potential_new_eam_table`` for the grid, the cutoff and the cells it refuses.
-
-
-
-.. rubric:: Parameters:
-
-.. list-table::
-	:widths: 20 80
-
-	*
-		- path
-
-		- Table file.
-
-	*
-		- format
-
-		- One of ``RGPOT_EAM_TABLE_AUTO`` (the suffix chooses), ``RGPOT_EAM_TABLE_FUNCFL``, ``RGPOT_EAM_TABLE_SETFL`` and ``RGPOT_EAM_TABLE_FINNIS_SINCLAIR``.
-
-	*
-		- periodic
-
-		- Minimum image on the cell, or a free cluster.
-
-	*
-		- :ref:`rgpot::Error <doxid-classrgpot_1_1_error>`
-
-		- when the path is empty, the file is missing or malformed, or the format code is unknown.
 

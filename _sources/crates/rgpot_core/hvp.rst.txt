@@ -16,20 +16,14 @@
    callback each product is a difference of two force evaluations, and one
    of them is the centre the search has not moved from.
    
-   A handle keeps the forces of the last centre it evaluated in its fused
-   cache (``crate::fused``), keyed on the bits of the positions, the atomic
-   numbers, the cell and the engine settings. ``k`` forward products at one
-   centre therefore cost ``k + 1`` force calls instead of ``2k``. A centre that
-   failed is stored as well, so asking for it again returns the failure
-   without a second call, unless the engine refused the request as
-   invalid. That failure is not stored, and the next request runs the
-   engine again. Another geometry, species list, cell or engine setting
-   is a new centre, and
-   ``rgpot_potential_t::invalidate_hvp_centre`` makes the next one new when
+   A handle keeps the forces of the last centre it evaluated, keyed on the
+   bits of the positions, the atomic numbers and the cell. ``k`` forward
+   products at one centre therefore cost ``k + 1`` force calls instead of
+   ``2k``. Another geometry, species list or cell is a new centre, and
+   ``rgpot_potential_t::invalidate_hvp_centre`` drops the cached one when
    the potential itself changes. A potential that knows its Hessian
    registers a ``HessianVectorCallback`` and the products make no force
-   call at all; one that differentiates its energy with dual numbers
-   registers its product as a second, dual-number callback.
+   call at all.
    
    +------------------------+-------------------------------+----------------------+
    | Scheme                 | Force calls per product       | Error                |
@@ -40,15 +34,6 @@
    +------------------------+-------------------------------+----------------------+
    | ``RGPOT_HVP_ANALYTIC`` | 0                             | that of the callback |
    +------------------------+-------------------------------+----------------------+
-   | ``RGPOT_HVP_AD``       | 0                             | that of the callback |
-   +------------------------+-------------------------------+----------------------+
-   
-   ``RGPOT_HVP_AUTO`` takes the analytic callback and falls back to forward
-   differences without one. ``RGPOT_HVP_EXACT`` takes the analytic callback,
-   else the dual-number one, and is refused rather than differenced. Either
-   way ``rgpot_potential_t::hessian_vector_resolved`` returns the scheme
-   that ran and ``rgpot_potential_t::derivative_counts`` counts it, so a
-   fallback is never silent.
    
    ``h`` is the length of the displacement along the unit direction
    ``v / |v|``, in the units of the positions. The difference is scaled back
@@ -87,24 +72,16 @@
       :used_name: Mutex
 
 
-   .. rust:use:: rgpot_core::c_api::potential::force_input_defect
-      :used_name: force_input_defect
+   .. rust:use:: std::sync::MutexGuard
+      :used_name: MutexGuard
 
 
    .. rust:use:: rgpot_core::eindir::rgpot_potential_t
       :used_name: rgpot_potential_t
 
 
-   .. rust:use:: rgpot_core::fused::FusedError
-      :used_name: FusedError
-
-
-   .. rust:use:: rgpot_core::fused::FusedSource
-      :used_name: FusedSource
-
-
-   .. rust:use:: rgpot_core::fused::lock
-      :used_name: lock
+   .. rust:use:: rgpot_core::eindir::validated_result
+      :used_name: validated_result
 
 
    .. rust:use:: rgpot_core::status::rgpot_status_t
@@ -131,14 +108,9 @@
       :used_name: rgpot_force_input_t
 
 
-   .. rust:use:: rgpot_core::fused::FusedValue
-      :used_name: HvpCentre
-      :reexport: rgpot_core::hvp
+   .. rust:use:: rgpot_core::types::rgpot_force_out_t
+      :used_name: rgpot_force_out_t
 
-   .. rubric:: Re-exports
-
-   * :rust:any:``rgpot_core::fused::FusedValue``
-     Energy, variance and forces (``3 * n_atoms``, row-major) at a centre.
 
    .. rubric:: Types
 
@@ -190,24 +162,10 @@
          :index: 2
          :vis: pub
          :toc: Callback
-         :layout: [{"type":"name","value":"Callback"}]
+         :layout: [{"type":"name","value":"Callback"},{"type":"punctuation","value":"("},{"type":"link","value":"rgpot_status_t","target":"rgpot_status_t"},{"type":"punctuation","value":")"}]
 
          A callback returned this status. Its own ``rgpot_last_error``
          message, if it set one, is left in place.
-
-         .. rust:variable:: rgpot_core::hvp::HvpError::Callback::status
-            :index: -1
-            :vis: pub
-            :toc: status
-            :layout: [{"type":"name","value":"status"},{"type":"punctuation","value":": "},{"type":"link","value":"rgpot_status_t","target":"rgpot_status_t"}]
-
-
-         .. rust:variable:: rgpot_core::hvp::HvpError::Callback::message
-            :index: -1
-            :vis: pub
-            :toc: message
-            :layout: [{"type":"name","value":"message"},{"type":"punctuation","value":": "},{"type":"link","value":"String","target":"String"}]
-
 
       .. rubric:: Implementations
 
@@ -246,13 +204,6 @@
          :toc: impl Error for HvpError
 
 
-      .. rust:impl:: rgpot_core::hvp::HvpError::From
-         :index: -1
-         :vis: pub
-         :layout: [{"type":"keyword","value":"impl"},{"type":"space"},{"type":"link","value":"From","target":"From"},{"type":"punctuation","value":"<"},{"type":"link","value":"FusedError","target":"FusedError"},{"type":"punctuation","value":">"},{"type":"space"},{"type":"keyword","value":"for"},{"type":"space"},{"type":"link","value":"HvpError","target":"HvpError"}]
-         :toc: impl From for HvpError
-
-
    .. rust:enum:: rgpot_core::hvp::rgpot_hvp_scheme_t
       :index: 1
       :vis: pub
@@ -267,7 +218,6 @@
          :layout: [{"type":"name","value":"RGPOT_HVP_AUTO"}]
 
          The analytic callback when one is registered, otherwise forward.
-         The scheme that ran is reported and counted.
 
       .. rust:struct:: rgpot_core::hvp::rgpot_hvp_scheme_t::RGPOT_HVP_FORWARD
          :index: 2
@@ -293,23 +243,6 @@
 
          The registered callback. Refused when none is registered.
 
-      .. rust:struct:: rgpot_core::hvp::rgpot_hvp_scheme_t::RGPOT_HVP_AD
-         :index: 2
-         :vis: pub
-         :toc: RGPOT_HVP_AD
-         :layout: [{"type":"name","value":"RGPOT_HVP_AD"}]
-
-         The registered dual-number callback. Refused when none is registered.
-
-      .. rust:struct:: rgpot_core::hvp::rgpot_hvp_scheme_t::RGPOT_HVP_EXACT
-         :index: 2
-         :vis: pub
-         :toc: RGPOT_HVP_EXACT
-         :layout: [{"type":"name","value":"RGPOT_HVP_EXACT"}]
-
-         The analytic callback, else the dual-number one. Refused when neither
-         is registered; never a finite difference.
-
       .. rubric:: Implementations
 
 
@@ -331,6 +264,35 @@
             The scheme with this value, or ``None`` for a value the enum lacks.
 
    .. rubric:: Structs and Unions
+
+
+   .. rust:struct:: rgpot_core::hvp::HvpCentre
+      :index: 1
+      :vis: pub
+      :toc: struct HvpCentre
+      :layout: [{"type":"keyword","value":"struct"},{"type":"space"},{"type":"name","value":"HvpCentre"}]
+
+      Energy, variance and forces (``3 * n_atoms``, row-major) at a centre.
+
+      .. rust:variable:: rgpot_core::hvp::HvpCentre::energy
+         :index: 2
+         :vis: pub
+         :toc: energy
+         :layout: [{"type":"name","value":"energy"},{"type":"punctuation","value":": "},{"type":"link","value":"f64","target":"f64"}]
+
+
+      .. rust:variable:: rgpot_core::hvp::HvpCentre::variance
+         :index: 2
+         :vis: pub
+         :toc: variance
+         :layout: [{"type":"name","value":"variance"},{"type":"punctuation","value":": "},{"type":"link","value":"f64","target":"f64"}]
+
+
+      .. rust:variable:: rgpot_core::hvp::HvpCentre::forces
+         :index: 2
+         :vis: pub
+         :toc: forces
+         :layout: [{"type":"name","value":"forces"},{"type":"punctuation","value":": "},{"type":"link","value":"Vec","target":"Vec"},{"type":"punctuation","value":"<"},{"type":"link","value":"f64","target":"f64"},{"type":"punctuation","value":">"}]
 
 
    .. rust:struct:: rgpot_core::hvp::rgpot_hvp_counts_t

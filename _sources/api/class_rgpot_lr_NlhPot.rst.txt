@@ -19,10 +19,6 @@ Overview
 	
 	class NlhPot: public rgpot::Potential< NlhPot > {
 	public:
-		// fields
-	
-		static bool :target:`kCellOptional<doxid-classrgpot_1_1lr_1_1_nlh_pot_1a87f39a0bdc2bbcb81c1e91a13f59e815>` = true;
-
 		// construction
 	
 		:target:`NlhPot<doxid-classrgpot_1_1lr_1_1_nlh_pot_1aa6e71670c59d309157a5b256ef669e53>`(:ref:`NlhConfig<doxid-structrgpot_1_1lr_1_1_nlh_config>` cfg = {});

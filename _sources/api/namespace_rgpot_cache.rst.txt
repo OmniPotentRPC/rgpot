@@ -14,7 +14,7 @@ namespace rgpot::cache
 Overview
 ~~~~~~~~
 
-
+Implementation of the RocksDB-based potential cache. :ref:`More...<details-namespacergpot_1_1cache>`
 
 
 .. ref-code-block:: cpp
@@ -32,28 +32,13 @@ Overview
 	class :ref:`KeyHash<doxid-structrgpot_1_1cache_1_1_key_hash>`;
 	class :ref:`PotentialCache<doxid-classrgpot_1_1cache_1_1_potential_cache>`;
 
-	// global functions
-
-	:ref:`KeyHash<doxid-structrgpot_1_1cache_1_1_key_hash>` :ref:`result_key<doxid-_potential_cache_8cc_1ade3eec3f6f223de4aa15dde1c86fbe3d>`(const :ref:`ForceInput<doxid-structrgpot_1_1_force_input>`& input, PotType type, uint64_t parameters);
-
 	} // namespace cache
 .. _details-namespacergpot_1_1cache:
 
 Detailed Documentation
 ~~~~~~~~~~~~~~~~~~~~~~
 
+Implementation of the RocksDB-based potential cache.
 
-
-Global Functions
-----------------
-
-.. index:: pair: function; result_key
-.. _doxid-_potential_cache_8cc_1ade3eec3f6f223de4aa15dde1c86fbe3d:
-
-.. ref-code-block:: cpp
-	:class: doxyrest-title-code-block
-
-	:ref:`KeyHash<doxid-structrgpot_1_1cache_1_1_key_hash>` result_key(const :ref:`ForceInput<doxid-structrgpot_1_1_force_input>`& input, PotType type, uint64_t parameters)
-
-Hash the ordered geometry, species, cell and potential identity.
+This file implements the methods for the :ref:`PotentialCache <doxid-classrgpot_1_1cache_1_1_potential_cache>` class, handling the low-level interactions with the RocksDB library for persistent storage of potential evaluations.
 

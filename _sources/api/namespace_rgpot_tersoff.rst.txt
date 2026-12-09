@@ -25,7 +25,7 @@ Tersoff bond-order potential in gather form. :ref:`More...<details-namespacergpo
 
 	// global functions
 
-	subroutine, public :ref:`tersoff_energy_forces<doxid-namespacergpot__tersoff_1adb1946024cef813efe3d8021bed0f62d>`(real(wp), dimension(:, :), intent(in), contiguous positions, real(wp), dimension(3, 3), intent(in) cell, type(:ref:`tersoff_params_t<doxid-structrgpot__tersoff_1_1tersoff__params__t>`), intent(in) par, type(:ref:`neighbor_table_t<doxid-structrgpot__neighbors_1_1neighbor__table__t>`), intent(inout) table, real(wp), intent(out) energy, real(wp), dimension(:, :), intent(out), contiguous forces, integer, intent(out) status, character(len=:), intent(out), allocatable errmsg, real(wp), dimension(6), intent(out), optional strain);
+	subroutine, public :ref:`tersoff_energy_forces<doxid-namespacergpot__tersoff_1a3fa63e255bc6aae9cdee337043f259cb>`(real(wp), dimension(:, :), intent(in), contiguous positions, real(wp), dimension(3, 3), intent(in) cell, type(:ref:`tersoff_params_t<doxid-structrgpot__tersoff_1_1tersoff__params__t>`), intent(in) par, type(:ref:`neighbor_table_t<doxid-structrgpot__neighbors_1_1neighbor__table__t>`), intent(inout) table, real(wp), intent(out) energy, real(wp), dimension(:, :), intent(out), contiguous forces, integer, intent(out) status, character(len=:), intent(out), allocatable errmsg);
 
 	} // namespace rgpot_tersoff
 .. _details-namespacergpot__tersoff:
@@ -72,14 +72,12 @@ Global Functions
 ----------------
 
 .. index:: pair: function; tersoff_energy_forces
-.. _doxid-namespacergpot__tersoff_1adb1946024cef813efe3d8021bed0f62d:
+.. _doxid-namespacergpot__tersoff_1a3fa63e255bc6aae9cdee337043f259cb:
 
 .. ref-code-block:: cpp
 	:class: doxyrest-title-code-block
 
-	subroutine, public tersoff_energy_forces(real(wp), dimension(:, :), intent(in), contiguous positions, real(wp), dimension(3, 3), intent(in) cell, type(:ref:`tersoff_params_t<doxid-structrgpot__tersoff_1_1tersoff__params__t>`), intent(in) par, type(:ref:`neighbor_table_t<doxid-structrgpot__neighbors_1_1neighbor__table__t>`), intent(inout) table, real(wp), intent(out) energy, real(wp), dimension(:, :), intent(out), contiguous forces, integer, intent(out) status, character(len=:), intent(out), allocatable errmsg, real(wp), dimension(6), intent(out), optional strain)
+	subroutine, public tersoff_energy_forces(real(wp), dimension(:, :), intent(in), contiguous positions, real(wp), dimension(3, 3), intent(in) cell, type(:ref:`tersoff_params_t<doxid-structrgpot__tersoff_1_1tersoff__params__t>`), intent(in) par, type(:ref:`neighbor_table_t<doxid-structrgpot__neighbors_1_1neighbor__table__t>`), intent(inout) table, real(wp), intent(out) energy, real(wp), dimension(:, :), intent(out), contiguous forces, integer, intent(out) status, character(len=:), intent(out), allocatable errmsg)
 
 Energy and forces for ``positions`` (3 x natoms) in ``cell``.
-
-``strain``, when present, receives dE/dε in eV for the right strain that sends each position and cell row r to r (I + ε). The order is xx, yy, zz, yz, xz, xy, and the off-diagonal entries are d_a dE/dd_b with a < b, as in :ref:`stress.hpp <doxid-stress_8hpp_source>`.
 

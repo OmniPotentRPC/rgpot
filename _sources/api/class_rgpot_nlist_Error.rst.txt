@@ -19,9 +19,9 @@ A rejected query. code() is the C ABI value. what() is a sentence the caller can
 	public:
 		// construction
 	
-		:target:`Error<doxid-classrgpot_1_1nlist_1_1_error_1a752dc758452e924d6d78a29da49c739f>`(:ref:`Code<doxid-namespacergpot_1_1nlist_1ae4cfb0fcba7006ab6d27e325afecb6cb>` code, const std::string& message);
+		:target:`Error<doxid-classrgpot_1_1nlist_1_1_error_1a752dc758452e924d6d78a29da49c739f>`(Code code, const std::string& message);
 
 		// methods
 	
-		:ref:`Code<doxid-namespacergpot_1_1nlist_1ae4cfb0fcba7006ab6d27e325afecb6cb>` :target:`code<doxid-classrgpot_1_1nlist_1_1_error_1a48f1e6e08c9ab5a92f3b452f433c43ba>`() const;
+		Code :target:`code<doxid-classrgpot_1_1nlist_1_1_error_1a48f1e6e08c9ab5a92f3b452f433c43ba>`() const;
 	};

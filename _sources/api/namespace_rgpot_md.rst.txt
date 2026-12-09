@@ -7,20 +7,6 @@ namespace rgpot::md
 .. toctree::
 	:hidden:
 
-	namespace_rgpot_md_detail.rst
-	enum_rgpot_md_WallMode.rst
-	struct_rgpot_md_DistanceConstraint.rst
-	struct_rgpot_md_LangevinResult.rst
-	struct_rgpot_md_LangevinSettings.rst
-	struct_rgpot_md_PlaneSpec.rst
-	struct_rgpot_md_WallSpec.rst
-	class_rgpot_md_ProjectedLangevin.rst
-	class_rgpot_md_SeededStream.rst
-	class_rgpot_md_SplitMix64.rst
-
-Overview
-~~~~~~~~
-
 
 
 
@@ -29,32 +15,6 @@ Overview
 
 	
 	namespace md {
-
-	// namespaces
-
-	namespace :ref:`rgpot::md::detail<doxid-namespacergpot_1_1md_1_1detail>`;
-
-	// typedefs
-
-	typedef std::function<double(const double*, double*)> :ref:`ForceFunction<doxid-_projected_langevin_8hpp_1a5ac5e7aeb8ec4c007153fea87e69cbcd>`;
-
-	// enums
-
-	enum :ref:`WallMode<doxid-_projected_langevin_8hpp_1a5be493ad6cb35637296d4a40c4924e07>`;
-
-	// structs
-
-	struct :ref:`DistanceConstraint<doxid-structrgpot_1_1md_1_1_distance_constraint>`;
-	struct :ref:`LangevinResult<doxid-structrgpot_1_1md_1_1_langevin_result>`;
-	struct :ref:`LangevinSettings<doxid-structrgpot_1_1md_1_1_langevin_settings>`;
-	struct :ref:`PlaneSpec<doxid-structrgpot_1_1md_1_1_plane_spec>`;
-	struct :ref:`WallSpec<doxid-structrgpot_1_1md_1_1_wall_spec>`;
-
-	// classes
-
-	class :ref:`ProjectedLangevin<doxid-classrgpot_1_1md_1_1_projected_langevin>`;
-	class :ref:`SeededStream<doxid-classrgpot_1_1md_1_1_seeded_stream>`;
-	class :ref:`SplitMix64<doxid-classrgpot_1_1md_1_1_split_mix64>`;
 
 	// global variables
 
@@ -65,67 +25,5 @@ Overview
 	double :target:`kKjPerEv<doxid-md__units_8hpp_1a5d02dbd7734ba4f78b48341d12e223c5>` = kCoulomb* kAvogadro / 1000.0;
 	double :target:`kEvPerKj<doxid-md__units_8hpp_1a6d2cd4a55e4092cd9db1c199b49b7962>` = 1.0 / kKjPerEv;
 	double :target:`kEvAPerKjNm<doxid-md__units_8hpp_1a3846186030c73312aedbf4c831a89c32>` = kEvPerKj / kAngstromPerNm;
-	double :target:`kAmuA2Ps2PerEv<doxid-md__units_8hpp_1a063b302dcb3d3ebcee5c4e8432a2e1ec>` = kKjPerEv* 100.0;
-
-	// global functions
-
-	std::vector<double> :ref:`maxwellBoltzmannVelocities<doxid-_projected_langevin_8hpp_1aabfedb173192f49d4fcd09c84306c9c4>`(const std::vector<double>& masses, double kT, std::uint64_t seed, const double* normal);
 
 	} // namespace md
-.. _details-namespacergpot_1_1md:
-
-Detailed Documentation
-~~~~~~~~~~~~~~~~~~~~~~
-
-
-
-Typedefs
---------
-
-.. index:: pair: typedef; ForceFunction
-.. _doxid-_projected_langevin_8hpp_1a5ac5e7aeb8ec4c007153fea87e69cbcd:
-
-.. ref-code-block:: cpp
-	:class: doxyrest-title-code-block
-
-	typedef std::function<double(const double*, double*)> ForceFunction
-
-Potential energy at the positions; the forces are written to the second argument. Both arrays have one entry per coordinate.
-
-Global Functions
-----------------
-
-.. index:: pair: function; maxwellBoltzmannVelocities
-.. _doxid-_projected_langevin_8hpp_1aabfedb173192f49d4fcd09c84306c9c4:
-
-.. ref-code-block:: cpp
-	:class: doxyrest-title-code-block
-
-	std::vector<double> maxwellBoltzmannVelocities(const std::vector<double>& masses, double kT, std::uint64_t seed, const double* normal)
-
-Maxwell-Boltzmann velocities, optionally on the plane n . v = 0.
-
-Each coordinate is drawn from a normal distribution of variance kT / m; a coordinate of zero mass stays at rest. With a normal the draw is conditioned on n . v = 0, which for this Gaussian is the projection v -= M^-1 n (n . v) / (n M^-1 n).
-
-
-
-.. rubric:: Parameters:
-
-.. list-table::
-	:widths: 20 80
-
-	*
-		- masses
-
-		- one mass per coordinate
-
-	*
-		- kT
-
-		- in mass times velocity squared
-
-	*
-		- normal
-
-		- null, or one entry per coordinate; need not be unit length
-

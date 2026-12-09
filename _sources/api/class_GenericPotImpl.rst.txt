@@ -29,8 +29,6 @@ Server implementation for the Potential RPC interface. :ref:`More...<details-cla
 	
 		kj::Promise<void> :ref:`getCapabilities<doxid-class_generic_pot_impl_1a1864c5ba6a6ea8afae5687885a343bfa>`(GetCapabilitiesContext context);
 		kj::Promise<void> :ref:`calculate<doxid-class_generic_pot_impl_1a59c68ff1515d997768279734ff3ebcf8>`(CalculateContext context);
-		kj::Promise<void> :target:`calculateStress<doxid-class_generic_pot_impl_1af2ee693391d5d40f34b393f700f871ee>`(CalculateStressContext context);
-		kj::Promise<void> :target:`calculateHvp<doxid-class_generic_pot_impl_1a52a986146a755d5a55a59d771647e2e6>`(CalculateHvpContext context);
 		bool :ref:`appliesOwnArm<doxid-class_generic_pot_impl_1a8270ca1abbe551b2dfb7af738ae6e666>`() const;
 		bool :target:`applyOwnArm<doxid-class_generic_pot_impl_1a3ee37c31835d8824881d3bd3af26dd25>`(const ::PotentialConfig::Reader& cfg, std::string* msg);
 		kj::Promise<void> :target:`configure<doxid-class_generic_pot_impl_1a8eff60089b9853326964768ba3a5b848>`(ConfigureContext context);

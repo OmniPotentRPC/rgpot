@@ -20,11 +20,6 @@ Sutton-Chen energy and analytic forces. :ref:`More...<details-classrgpot_1_1_sut
 	
 	class SuttonChenPot: public rgpot::Potential< SuttonChenPot > {
 	public:
-		// fields
-	
-		static std::size_t :ref:`kTeamMinAtoms<doxid-classrgpot_1_1_sutton_chen_pot_1a3ae048fcfec792af8dc6cbb81e516d7d>` = 64;
-		static :ref:`TeamFrom<doxid-structrgpot_1_1_team_from>` :ref:`kTeamFrom<doxid-classrgpot_1_1_sutton_chen_pot_1af7db32df4901a789672b9a156b6132b4>` {:ref:`kNoTeam<doxid-namespacergpot_1af4b27bfed16a2e34d5bd8e5d37b52255>`, 2048, :ref:`kTeamMinAtoms<doxid-classrgpot_1_1_sutton_chen_pot_1a3ae048fcfec792af8dc6cbb81e516d7d>`};
-
 		// construction
 	
 		:target:`SuttonChenPot<doxid-classrgpot_1_1_sutton_chen_pot_1adbb11f0ef97a32852ff1afb86ed30302>`();
@@ -40,8 +35,7 @@ Sutton-Chen energy and analytic forces. :ref:`More...<details-classrgpot_1_1_sut
 		void :ref:`forcePerAtom<doxid-classrgpot_1_1_sutton_chen_pot_1a11800e8657c668c4d1835e54638a95e1>`(const :ref:`ForceInput<doxid-structrgpot_1_1_force_input>`& in, :ref:`ForceOut<doxid-structrgpot_1_1_force_out>`* out, const :ref:`PerAtomOut<doxid-structrgpot_1_1_per_atom_out>`& atoms) const;
 		void :ref:`densityStage<doxid-classrgpot_1_1_sutton_chen_pot_1acc6093bdcb2177693a5a64e1dc709301>`(const :ref:`HalfList<doxid-structrgpot_1_1_half_list>`& list, double* densities) const;
 		void :ref:`forceStage<doxid-classrgpot_1_1_sutton_chen_pot_1a6bdc469b8315067d3b479353527d8bac>`(const :ref:`HalfList<doxid-structrgpot_1_1_half_list>`& list, const double* densities, double* forces, :ref:`StageTally<doxid-structrgpot_1_1_stage_tally>`* tally) const;
-		void :ref:`setNeighbourMode<doxid-classrgpot_1_1_sutton_chen_pot_1a824dbf86319385df3d1a0e3221a7ef66>`(:ref:`nlist::Mode<doxid-namespacergpot_1_1nlist_1abbe419a29b7b27849823ce4768ab8c08>` mode);
-		bool :ref:`listReused<doxid-classrgpot_1_1_sutton_chen_pot_1a9d304b798b599ef3d498757e95f68133>`() const;
+		void :ref:`setNeighbourMode<doxid-classrgpot_1_1_sutton_chen_pot_1a824dbf86319385df3d1a0e3221a7ef66>`(nlist::Mode mode);
 		void :ref:`setPairTermLimit<doxid-classrgpot_1_1_sutton_chen_pot_1a40fac4a3cc3d2a5e7991296b539371d4>`(std::size_t pairs);
 	};
 .. _details-classrgpot_1_1_sutton_chen_pot:
@@ -50,29 +44,6 @@ Detailed Documentation
 ~~~~~~~~~~~~~~~~~~~~~~
 
 Sutton-Chen energy and analytic forces.
-
-Fields
-------
-
-.. index:: pair: variable; kTeamMinAtoms
-.. _doxid-classrgpot_1_1_sutton_chen_pot_1a3ae048fcfec792af8dc6cbb81e516d7d:
-
-.. ref-code-block:: cpp
-	:class: doxyrest-title-code-block
-
-	static std::size_t kTeamMinAtoms = 64
-
-:ref:`Atoms <doxid-class_atoms>` from which a call adds its terms atom by atom in index order, on any thread count: the least in kTeamFrom.
-
-.. index:: pair: variable; kTeamFrom
-.. _doxid-classrgpot_1_1_sutton_chen_pot_1af7db32df4901a789672b9a156b6132b4:
-
-.. ref-code-block:: cpp
-	:class: doxyrest-title-code-block
-
-	static :ref:`TeamFrom<doxid-structrgpot_1_1_team_from>` kTeamFrom {:ref:`kNoTeam<doxid-namespacergpot_1af4b27bfed16a2e34d5bd8e5d37b52255>`, 2048, :ref:`kTeamMinAtoms<doxid-classrgpot_1_1_sutton_chen_pot_1a3ae048fcfec792af8dc6cbb81e516d7d>`}
-
-:ref:`Atoms <doxid-class_atoms>` from which a team of two threads opens, of three, and of four or more: the smallest clusters from which each took at most nine tenths of the one-thread time in thread_count_bench. A team evaluates each pair twice in each pass, and no team of two did.
 
 Methods
 -------
@@ -147,19 +118,9 @@ forceImpl plus per-atom terms: each atom's embedding -epsilon c sqrt(rho_i), and
 .. ref-code-block:: cpp
 	:class: doxyrest-title-code-block
 
-	void setNeighbourMode(:ref:`nlist::Mode<doxid-namespacergpot_1_1nlist_1abbe419a29b7b27849823ce4768ab8c08>` mode)
+	void setNeighbourMode(nlist::Mode mode)
 
 Stored Verlet list or a streaming cell walk.
-
-.. index:: pair: function; listReused
-.. _doxid-classrgpot_1_1_sutton_chen_pot_1a9d304b798b599ef3d498757e95f68133:
-
-.. ref-code-block:: cpp
-	:class: doxyrest-title-code-block
-
-	bool listReused() const
-
-True when the last force call kept the Verlet list.
 
 .. index:: pair: function; setPairTermLimit
 .. _doxid-classrgpot_1_1_sutton_chen_pot_1a40fac4a3cc3d2a5e7991296b539371d4:
@@ -169,5 +130,5 @@ True when the last force call kept the Verlet list.
 
 	void setPairTermLimit(std::size_t pairs)
 
-Maximum pairs, over all threads, whose density-pass powers the two-pass force pass reads back (``:ref:`PairTerms <doxid-classrgpot_1_1_pair_terms>`<3>::kDefaultLimit``, 1,398,101 pairs = 32 MiB at 24 bytes per pair, by default), and the upper-pair count bound (``total_up <= pairs``) for the three-phase stored OpenMP path. 0 skips the three-phase path and keeps no two-pass pair terms.
+Pairs, over all threads, whose density-pass powers the force pass reads back. It computes the rest again, with the same bits. The default keeps 32 MiB of terms.
 

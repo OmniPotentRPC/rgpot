@@ -20,6 +20,6 @@ struct rgpot::nlist::Spec
 		double :target:`cutoff<doxid-structrgpot_1_1nlist_1_1_spec_1ad1b6841d8ba61ff56922c761ea84d320>` = 0;
 		double :target:`skin<doxid-structrgpot_1_1nlist_1_1_spec_1a680572b624e1c5df16d1c2c88a9c961c>` = 0;
 		std::array<bool, 3> :target:`periodic<doxid-structrgpot_1_1nlist_1_1_spec_1a31b294805a0e117bca5ecd3eb424ab68>` {{true, true, true}};
-		:ref:`Image<doxid-namespacergpot_1_1nlist_1a37af90dda547e90ccfbdc2e75ab70188>` :target:`image<doxid-structrgpot_1_1nlist_1_1_spec_1ab7cf2ce7c4ef7bee7e32cca1c99fa0e6>` = Image::Round;
-		:ref:`Mode<doxid-namespacergpot_1_1nlist_1abbe419a29b7b27849823ce4768ab8c08>` :target:`mode<doxid-structrgpot_1_1nlist_1_1_spec_1aa72ad29c8b1d19f4340123007dfac23d>` = Mode::Auto;
+		:ref:`Image<doxid-struct_image>` :target:`image<doxid-structrgpot_1_1nlist_1_1_spec_1ab7cf2ce7c4ef7bee7e32cca1c99fa0e6>` = Image::Round;
+		Mode :target:`mode<doxid-structrgpot_1_1nlist_1_1_spec_1aa72ad29c8b1d19f4340123007dfac23d>` = Mode::Auto;
 	};

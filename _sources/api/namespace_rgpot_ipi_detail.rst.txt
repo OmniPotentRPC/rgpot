@@ -100,7 +100,7 @@ Printable form of a received header, trailing spaces removed.
 
 	double cellVolume(const double* box)
 
-Absolute volume of a row-major 3x3 cell, ``rgpot::cellVolume:`` a null, singular or non finite cell is 0.
+Absolute volume of a row-major 3x3 cell. A null or singular cell is 0.
 
 .. index:: pair: function; waitFd
 .. _doxid-_i_p_i_wire_8cc_1add14ee63193bb86fd6cd5b100b418282:

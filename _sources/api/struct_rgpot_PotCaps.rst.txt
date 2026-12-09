@@ -27,10 +27,6 @@ Capability set a potential advertises to its callers. :ref:`More...<details-stru
 		bool :ref:`periodic<doxid-structrgpot_1_1_pot_caps_1a0a912d066e6cabc4e7dc30a8cb8b4e3b>` = true;
 		bool :ref:`groupCollective<doxid-structrgpot_1_1_pot_caps_1adc13ae570a235cc2d93227216ae38a05>` = false;
 		bool :ref:`stress<doxid-structrgpot_1_1_pot_caps_1a73c18bb5152079ab8bdd9c6eb3b4557e>` = false;
-		bool :ref:`analyticHvp<doxid-structrgpot_1_1_pot_caps_1a37c40b4bf3307e820275158e41dd0abe>` = false;
-		bool :ref:`analyticHessian<doxid-structrgpot_1_1_pot_caps_1a167ea7adbaf2f3fa36cd00228ea6a70a>` = false;
-		bool :ref:`adHessian<doxid-structrgpot_1_1_pot_caps_1ae24e9bf4827d9e62ed7b647f54d04ac7>` = false;
-		bool :ref:`adHvp<doxid-structrgpot_1_1_pot_caps_1a134d22e247cfbd902d1ba8ac70c4d030>` = false;
 	};
 .. _details-structrgpot_1_1_pot_caps:
 
@@ -91,44 +87,4 @@ Every rank of a calculator group enters each force call together (an MPI engine 
 	bool stress = false
 
 forceImpl writes Cauchy stress for a positive cell volume: sigma = (1/V) dE/dstrain in energy/length^3, row-major in :ref:`ForceOut <doxid-structrgpot_1_1_force_out>`. :ref:`IPIPot <doxid-classrgpot_1_1_i_p_i_pot>` also keeps the tensor for copyStress.
-
-.. index:: pair: variable; analyticHvp
-.. _doxid-structrgpot_1_1_pot_caps_1a37c40b4bf3307e820275158e41dd0abe:
-
-.. ref-code-block:: cpp
-	:class: doxyrest-title-code-block
-
-	bool analyticHvp = false
-
-An exact Hessian-vector product is available without differencing.
-
-.. index:: pair: variable; analyticHessian
-.. _doxid-structrgpot_1_1_pot_caps_1a167ea7adbaf2f3fa36cd00228ea6a70a:
-
-.. ref-code-block:: cpp
-	:class: doxyrest-title-code-block
-
-	bool analyticHessian = false
-
-hessianImpl writes the dense Hessian from closed-form derivatives.
-
-.. index:: pair: variable; adHessian
-.. _doxid-structrgpot_1_1_pot_caps_1ae24e9bf4827d9e62ed7b647f54d04ac7:
-
-.. ref-code-block:: cpp
-	:class: doxyrest-title-code-block
-
-	bool adHessian = false
-
-hessianAdImpl writes the dense Hessian from dual-number evaluation of the energy kernel.
-
-.. index:: pair: variable; adHvp
-.. _doxid-structrgpot_1_1_pot_caps_1a134d22e247cfbd902d1ba8ac70c4d030:
-
-.. ref-code-block:: cpp
-	:class: doxyrest-title-code-block
-
-	bool adHvp = false
-
-hessianVectorAdImpl writes the Hessian-vector product from dual-number evaluation of the energy kernel.
 
