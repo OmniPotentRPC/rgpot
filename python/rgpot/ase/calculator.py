@@ -572,13 +572,13 @@ class RgpotCalculator(Calculator):
     def calculate(
         self,
         atoms: Atoms | None = None,
-        properties: Sequence[str] = ("energy",),
+        properties: Sequence[str] | None = ("energy",),
         system_changes: Any = all_changes,
     ) -> None:
         """Fill ``self.results``. ``free_energy`` equals ``energy``."""
         Calculator.calculate(self, atoms, properties, system_changes)
         assert self.atoms is not None
-        wanted = set(properties)
+        wanted = set(properties or ())
         per_atom = self._per_atom and bool(wanted & {"energies", "stresses"})
         evaluated = self.__rg_evaluate__(
             self.atoms.positions,

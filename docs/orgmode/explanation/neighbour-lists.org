@@ -42,4 +42,5 @@ The thread rules of the potentials are in
 =docs/neighbour_api_design.org= records the survey of vesin, JAX-MD, LAMMPS,
 ArborX, matscipy, ASE, freud and torch-nl, and the passes that produced this
 surface.
-=docs/neighbour_layer.org= records the kernel the classical potentials still use.
+=docs/neighbour_layer.org= records the kernel the classical potentials still
+use.

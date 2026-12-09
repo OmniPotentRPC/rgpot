@@ -53,8 +53,8 @@ Do *not* hand-edit a =## [X.Y.Z]= section above the towncrier marker; fragments
 under =docs/newsfragments/= are the only input for the next release notes block.
 
 *Canonical changelog*: repository-root =CHANGELOG.md= (towncrier).
-=docs/orgmode/changelog.org= links to that file for Sphinx; do not maintain
-a second prose changelog.
+=docs/orgmode/changelog.org= links to that file for Sphinx; do not maintain a
+second prose changelog.
 
 Tooling:
 
