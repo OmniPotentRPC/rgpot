@@ -11,8 +11,8 @@ project = "rgpot"
 copyright = "2025--present, rgpot developers"
 author = "Rohit Goswami"
 # [[[cog import rgpot_version as v; cog.outl(f'version = "{v.VERSION}"'); cog.outl(f'release = "{v.VERSION}"')]]]
-version = "3.7.0"
-release = "3.7.0"
+version = "3.7.1"
+release = "3.7.1"
 # [[[end]]]
 # Navbar falls back to html_logo when light_logo/dark_logo are unset.
 html_logo = "_static/logo-light.svg"
@@ -22,7 +22,6 @@ html_favicon = "_static/favicons/favicon.svg"
 extensions = [
     "doxyrest",
     "cpplexer",
-    "myst_parser",
     "sphinx.ext.intersphinx",
     "sphinx_sitemap",
     "sphinxcontrib_rust",
@@ -156,6 +155,7 @@ html_baseurl = "https://rgpot.rgoswami.me/"
 # Sphinx sets language to "en". The default sitemap scheme is
 # {lang}{version}{link}, so every page would be published under /en/.
 sitemap_url_scheme = "{link}"
+html_extra_path = ["robots.txt", "llms.txt", "llms-full.txt"]
 
 html_css_files = [
     "custom.css",

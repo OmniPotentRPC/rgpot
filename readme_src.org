@@ -25,7 +25,7 @@ XC response kernels (=rgpot::XcKernel=, meson =-Dwith_xckernel=true=) are
 in-process only.
 They are not a =Potential=, and there is no =PotentialConfig.xckernel= arm:
 the operands are AO collocation arrays and named Libxc arrays, not =ForceInput=.
-See =docs/xckernel.md=.
+See =docs/xckernel.org=.
 =pylibxc= is not on PyPI (=pylibxc2= there is an unrelated stub); the pixi
 =xckernel= environment (=pixi install -e xckernel=, linux-64 only) takes
 =libxc= and =pylibxc= from conda-forge.
@@ -75,7 +75,7 @@ It keeps a stored Verlet list or walks the cells without storing pairs.
 With =OMP_NUM_THREADS= unset, empty or below 1, the layer runs on one thread in
 the serial pair order.
 A fixed thread count repeats bit for bit.
-See =docs/neighbour_layer.md=.
+See =docs/neighbour_layer.org=.
 
 ** Python (PyPI)
 
@@ -198,7 +198,7 @@ ctest --test-dir build_client --output-on-failure
 | =LJPot= | =LJ= | Built-in 12-6 Lennard-Jones reference potential |
 | =LJClusterPot=, =MorsePot=, =ZBLPot= | =LJCluster=, =Morse=, =ZBL= | Built-in; =LJCluster= has free boundaries |
 | =CuH2Pot= | =CuH2= | Fortran-backed Cu-H EAM potential; needs =-Dwith_fortran_pots= (=auto=) |
-| =XTBPot= | =XTB=, =GFNFF=, =GFN0xTB=, =GFN1xTB= | Enable with =-Dwith_xtb=true=; use pixi env =xtbbld= or =tbbld=. =potserv= uses the linked =XTBPot=; =XTBDlopen= loads =libxtb_engine.so= (see =docs/xtb_backends.md=) |
+| =XTBPot= | =XTB=, =GFNFF=, =GFN0xTB=, =GFN1xTB= | Enable with =-Dwith_xtb=true=; use pixi env =xtbbld= or =tbbld=. =potserv= uses the linked =XTBPot=; =XTBDlopen= loads =libxtb_engine.so= (see =docs/xtb_backends.org=) |
 | =TBLitePot= | =TBLite= (or =TBLiteGFN2=), =TBLiteGFN1=, =TBLiteIPEA1= | Enable with =-Dwith_tblite=true=; use pixi env =tblitebld= or =tbbld= |
 | =D3Pot= | =D3= | In-process Potential summand. Enable with =-Dwith_dftd3=true=; use pixi env =dftd3= or =dftd=. BJ/zero damping, functional key, explicit ATM flag. =PotentialConfig.d3= is not applied; every =potserv= backend refuses it. Goldens: =meson test --suite dftd= |
 | =D4Pot= | =D4= | In-process Potential summand. Enable with =-Dwith_dftd4=true=; use pixi env =dftd4= or =dftd=. Functional key, charge, explicit ATM/many-body flag. =PotentialConfig.d4= is not applied; every =potserv= backend refuses it. Goldens: =meson test --suite dftd= |

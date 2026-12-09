@@ -2,7 +2,7 @@
 
 User-facing changes land here **before** a release is cut. On `cog bump`,
 `uvx towncrier build` folds these into **`CHANGELOG.md`** (canonical user
-changelog; see also `docs/orgmode/changelog.org`, which only includes that file
+changelog; see also `docs/orgmode/changelog.org`, which links to that file
 for Sphinx) and removes the fragment files.
 
 ## Discipline
