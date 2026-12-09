@@ -57,11 +57,11 @@ jobs:
           components: llvm-tools-preview
 
       - name: Install cargo-llvm-cov
-        uses: taiki-e/install-action@861a07ce7084f55488e375df125cdc99bba60eb7 # cargo-llvm-cov
+        uses: taiki-e/install-action@b4a0145386adfac90a0e85917a881f5755a52721 # cargo-llvm-cov
         with:
           tool: cargo-llvm-cov
 
-      - uses: prefix-dev/setup-pixi@ad1da6449d9e506fd127fd67ab2d054a769f6a94 # v0.11.2
+      - uses: prefix-dev/setup-pixi@9936258fee697aff89b3fed6ca1f80a382ef694e # v0.11.3
         with:
           pixi-version: ${{ env.PIXi_VERSION }}
           cache: true
@@ -100,7 +100,7 @@ jobs:
         run: |
           bash ci/gha/apt-install.sh --no-install-recommends lcov gfortran
 
-      - uses: prefix-dev/setup-pixi@ad1da6449d9e506fd127fd67ab2d054a769f6a94 # v0.11.2
+      - uses: prefix-dev/setup-pixi@9936258fee697aff89b3fed6ca1f80a382ef694e # v0.11.3
         with:
           pixi-version: ${{ env.PIXi_VERSION }}
           cache: true
@@ -138,7 +138,7 @@ jobs:
         with:
           python-version: '3.12'
 
-      - uses: prefix-dev/setup-pixi@ad1da6449d9e506fd127fd67ab2d054a769f6a94 # v0.11.2
+      - uses: prefix-dev/setup-pixi@9936258fee697aff89b3fed6ca1f80a382ef694e # v0.11.3
         with:
           pixi-version: ${{ env.PIXi_VERSION }}
           cache: true
@@ -170,7 +170,7 @@ jobs:
         run: |
           bash ci/gha/apt-install.sh --no-install-recommends gfortran lcov
 
-      - uses: prefix-dev/setup-pixi@ad1da6449d9e506fd127fd67ab2d054a769f6a94 # v0.11.2
+      - uses: prefix-dev/setup-pixi@9936258fee697aff89b3fed6ca1f80a382ef694e # v0.11.3
         with:
           pixi-version: ${{ env.PIXi_VERSION }}
           cache: true
