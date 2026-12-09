@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- towncrier release notes start -->
 
+## [3.7.1] - 2026-12-08
+
+[3.7.1]: https://github.com/OmniPotentRPC/rgpot/tree/v3.7.1
+
+### Developer
+
+- Migrated remaining design notes to Org-mode, removed `myst_parser`, published `robots.txt` and `llms.txt` via Sphinx `html_extra_path`, and updated GitHub Actions artifact pins.
+
+
 ## [3.7.0] - 2026-11-17
 
 [3.7.0]: https://github.com/OmniPotentRPC/rgpot/tree/v3.7.0
