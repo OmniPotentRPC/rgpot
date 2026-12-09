@@ -33,6 +33,7 @@ Meson option, same shape as =with_xtb=:
   <!-- rgpot-doc: syntax configures a separate build tree -->
 #+end_html
 
+#+attr_rgpot: syntax configures a separate build tree
 #+begin_src sh
 meson setup bbdir-xck -Dwith_xckernel=true -Dwith_tests=true
 #+end_src
@@ -45,6 +46,7 @@ Generate the C package *only on a host listed in =RGPOT_REGEN_HOSTS=* (comma-sep
   <!-- rgpot-doc: syntax regenerates the committed C package -->
 #+end_html
 
+#+attr_rgpot: syntax regenerates the committed C package
 #+begin_src sh
 pixi install -e xckernel
 pixi run -e xckernel -- bash scripts/gen_libxckernel.sh
@@ -68,6 +70,7 @@ Libxc implements the functional-derivative tower. Numerical evaluation needs =py
   <!-- rgpot-doc: syntax installs pixi environments -->
 #+end_html
 
+#+attr_rgpot: syntax installs pixi environments
 #+begin_src sh
 pixi install -e xckernel        # libxc + sympy + numpy; `import pylibxc`
 pixi install -e xckerneltest    # plus pyscf + scipy
@@ -87,6 +90,7 @@ Fixtures live under =CppCore/tests/data/xckernel/=. Tests fail closed if a named
   <!-- rgpot-doc: syntax rewrites the committed fixtures -->
 #+end_html
 
+#+attr_rgpot: syntax rewrites the committed fixtures
 #+begin_src sh
 pixi run -e xckerneltest -- python scripts/regen_xckernel_goldens.py
 #+end_src
