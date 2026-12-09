@@ -63,6 +63,7 @@ eOn's in-tree =client/potentials/XTBPot= with =-Dwith_xtb=true= remains the *lin
   <!-- rgpot-doc: syntax needs the xtbbld pixi environment and a separate build tree -->
 #+end_html
 
+#+attr_rgpot: syntax needs the xtbbld pixi environment and a separate build tree
 #+begin_src sh
 pixi run -e xtbbld meson setup bbdir-xtb -Dwith_xtb=true -Dwith_tests=true \
   -Dwith_rpc=false -Dwith_cache=false --buildtype=debug
@@ -78,6 +79,7 @@ Thin-host compile check (no libxtb):
   <!-- rgpot-doc: syntax configures a separate build tree -->
 #+end_html
 
+#+attr_rgpot: syntax configures a separate build tree
 #+begin_src sh
 meson setup bbdir-thin -Dwith_xtb=false -Dwith_tests=true \
   -Dwith_rpc=false -Dwith_cache=false
@@ -95,6 +97,7 @@ rgpot microbench (linked + dlopen, warm SCF state):
   <!-- rgpot-doc: syntax needs an xtb-enabled build tree -->
 #+end_html
 
+#+attr_rgpot: syntax needs an xtb-enabled build tree
 #+begin_src sh
 export RGPOT_XTB_ENGINE=$PWD/bbdir-xtb/CppCore/rgpot/XTBPot/libxtb_engine.so
 ./bbdir-xtb/CppCore/xtb_backend_bench --warmup 5 --iters 50 \
@@ -107,6 +110,7 @@ Full head-to-head vs eOn ship (subprocess JSON merge):
   <!-- rgpot-doc: syntax builds rgpot and eOn and runs both benchmarks -->
 #+end_html
 
+#+attr_rgpot: syntax builds rgpot and eOn and runs both benchmarks
 #+begin_src sh
 bash scripts/run_xtb_backend_bench.sh --out-dir /path/to/scratch
 #+end_src
@@ -129,6 +133,7 @@ The C engine ABI (=CppCore/rgpot/XTBPot/xtb_c_abi.h=, each declared with =RGPOT_
   <!-- rgpot-doc: fragment -->
 #+end_html
 
+#+attr_rgpot: fragment
 #+begin_src C
 void rgpot_xtb_reset(RgpotXtbPot *pot);
 void rgpot_xtb_set_warm_move(RgpotXtbPot *pot, double angstrom);
@@ -144,6 +149,7 @@ int rgpot_xtb_reused_wavefunction(const RgpotXtbPot *pot);
   <!-- rgpot-doc: syntax needs root and an xtb-enabled build tree -->
 #+end_html
 
+#+attr_rgpot: syntax needs root and an xtb-enabled build tree
 #+begin_src sh
 sudo unshare --uts bash -c 'hostname bench && \
   OMP_NUM_THREADS=1 taskset -c 0 \

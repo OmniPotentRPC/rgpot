@@ -1,3 +1,4 @@
+#+rgpot_foreign: subprojects/rgpot.wrap -Dwith_rgpot
 #+begin_html
   <!-- rgpot-foreign: subprojects/rgpot.wrap -Dwith_rgpot -->
 #+end_html
@@ -17,6 +18,7 @@ eOn resolves *installed* rgpot via =dependency('rgpot')= before the Meson subpro
   <!-- rgpot-doc: syntax configures and installs a separate build tree -->
 #+end_html
 
+#+attr_rgpot: syntax configures and installs a separate build tree
 #+begin_src sh
 meson setup build-eon-export \
   -Dwith_rpc_client_only=true \
@@ -61,6 +63,7 @@ The thin =XTBDlopen= frontend is a static archive that is not installed. A full 
   <!-- rgpot-doc: skip configures eOn, not this repository -->
 #+end_html
 
+#+attr_rgpot: skip configures eOn, not this repository
 #+begin_src sh
 export PKG_CONFIG_PATH=/usr/local/lib/pkgconfig:$PKG_CONFIG_PATH
 meson setup bbdir -Dwith_rgpot=true
@@ -73,6 +76,7 @@ Wrap fallback still uses:
   <!-- rgpot-doc: skip meson option list from eOn's wrap, not a program -->
 #+end_html
 
+#+attr_rgpot: skip meson option list from eOn's wrap, not a program
 #+begin_src text
 with_rpc_client_only=true, pure_lib=true, with_tests=false, with_examples=false
 #+end_src

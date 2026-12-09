@@ -66,6 +66,7 @@ At 32 000 atoms the same list reaches 5.99x on 8 threads (0.005425 s against 0.0
   <!-- rgpot-doc: syntax compiles for several seconds and runs the full benchmark -->
 #+end_html
 
+#+attr_rgpot: syntax compiles for several seconds and runs the full benchmark
 #+begin_src sh
 g++ -std=c++20 -O3 -DNDEBUG -fopenmp -I CppCore -I CppCore/rgpot/EAM \
   -DEAM_STANDALONE \

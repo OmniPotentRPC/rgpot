@@ -14,6 +14,7 @@ A fresh list is two calls: one to learn the length, one to fill caller buffers. 
   <!-- rgpot-doc: run flags=-ICppCore link=rgpot -->
 #+end_html
 
+#+attr_rgpot: run flags=-ICppCore link=rgpot
 #+begin_src C
 #include "rgpot/nlist/rgpot_nlist.h"
 
@@ -98,6 +99,7 @@ potserv does not implement =Potential.neighbours=, and =calculate= does not fill
   <!-- rgpot-doc: skip Cap'n Proto text form of one NeighborRequest; nothing here parses it -->
 #+end_html
 
+#+attr_rgpot: skip Cap'n Proto text form of one NeighborRequest; nothing here parses it
 #+begin_src text
 (cutoff = 5, skin = 0.5, format = 1, cut = 1,
  shifts = true, vectors = true, distances = true, mode = 1)

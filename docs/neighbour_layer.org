@@ -36,6 +36,7 @@ The rgpot-local schema diff =CppCore/rgpot/rpc/local/neighbour-chunk.diff= adds 
   <!-- rgpot-doc: run link=rgpot -->
 #+end_html
 
+#+attr_rgpot: run link=rgpot
 #+begin_src cpp
 #include "rgpot/nlist/NeighbourList.hpp"
 
@@ -178,6 +179,7 @@ Metal cells are 6x6x6, 6x6x12, 6x12x12 and 12x12x12 conventional FCC cells (864,
   <!-- rgpot-doc: skip cell matrix copied from benches/neighbour_api_bench.py, not a program -->
 #+end_html
 
+#+attr_rgpot: skip cell matrix copied from benches/neighbour_api_bench.py, not a program
 #+begin_src text
 [[6.0, 0.0, 0.0], [1.2, 5.4, 0.0], [0.3, 0.7, 5.8]]
 #+end_src
