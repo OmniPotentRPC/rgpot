@@ -41956,6 +41956,11 @@ contraction claim to Visual Studio 2022 and later.
 The fp-contract probe does not handle earlier cl.
 Library, CLI and crate behaviour are unchanged.
 
+The OpenMP crossover benchmark sets MSYS to noglob on git commands
+that peel a revision. The MSYS runtime otherwise turns HEAD^{tree}
+into HEAD^tree, and rev-parse exits 128. Other MSYS tokens are kept.
+Linux and macOS git ignore MSYS.
+
 The OpenMP crossover provenance tests set MSYS to noglob before
 calling git. The MSYS runtime otherwise turns HEAD^{tree} into
 HEAD^tree, and rev-parse exits 128.
