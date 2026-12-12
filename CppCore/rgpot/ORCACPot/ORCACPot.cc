@@ -10,7 +10,6 @@
 #include "rgpot/abi/EngineDlopen.hpp"
 #include "rgpot/units.hpp"
 
-#include <cstdlib>
 #include <mutex>
 #include <stdexcept>
 #include <string>
@@ -25,25 +24,16 @@ using units::HARTREE_TO_EV;
 
 namespace {
 
-/// ORCAC_LIBRARY and RGPOT_ORCAC_ENGINE when set, then the soname with its
-/// ABI generation and the default names. An explicit path is the only one.
+/// ORCAC_LIBRARY and RGPOT_ORCAC_ENGINE when set, then the versioned
+/// soname from abi::versioned_library_name and the default names. An
+/// explicit path is the only one.
 std::vector<std::string> orcacCandidates(const std::string &engine_path) {
   if (!engine_path.empty()) {
     return {engine_path};
   }
-  std::vector<std::string> out;
-  for (const char *var : {"ORCAC_LIBRARY", "RGPOT_ORCAC_ENGINE"}) {
-    if (const char *e = std::getenv(var); e != nullptr && *e != '\0') {
-      out.emplace_back(e);
-    }
-  }
-#if !defined(_WIN32) && !defined(__APPLE__)
-  out.emplace_back("liborcac.so.1");
-#endif
-  for (auto &c : abi::engine_candidates("orcac", "", {})) {
-    out.push_back(std::move(c));
-  }
-  return out;
+  return abi::engine_candidates(
+      "orcac", "", {"ORCAC_LIBRARY", "RGPOT_ORCAC_ENGINE"},
+      abi::CandidateOptions{.soversion = ORCAC_ABI_VERSION});
 }
 
 /// NULL for an empty string, which orcac reads as "use the default".
