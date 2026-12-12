@@ -41960,6 +41960,10 @@ The OpenMP crossover provenance tests set MSYS to noglob before
 calling git. The MSYS runtime otherwise turns HEAD^{tree} into
 HEAD^tree, and rev-parse exits 128.
 
+Rust CI now release-builds rgpot-pair on x86_64 Linux and fails when
+the Gupta kernel object contains a fused multiply-add. Library, CLI
+and crate behaviour are unchanged.
+
 rgpot-pair turns floating-point contraction off for the Morse and Gupta C kernels under clang-cl, and passes /fp:precise to MSVC in place of a GCC option it ignored. GCC and Clang builds keep -ffp-contract=off.
 
 The potserv capabilities message now says whether a potential applies
