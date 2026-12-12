@@ -41937,6 +41937,8 @@ The meson.build and test comments point to that entry and state only
 that RGPOT_COVERAGE cuts the free-energy case to a quarter of its
 steps.
 
+MinGW builds join the OpenMP thread pool and wait for detached OpenMP workers before process exit only when rgpot is linked into the executable. libgomp otherwise releases docked workers from a pthread key destructor without joining them, and detaches workers that leave a shrunk or nested team. If ExitProcess terminates a worker while it holds winpthreads locks during teardown, libstdc++ key deletion at DLL detach can wait forever under wine, holding a passed ThreadTeam shard until the 480 second timeout. The same cases finish in under 20 seconds when the process exits. Cases that only grow a pool, and the copies limited to one or two threads, were already exiting. A DLL does not register the exit wait. Its atexit table runs at detach, under the loader lock, and joining workers there would deadlock.
+
 The MSYS2 MINGW64 and mingw-w64 wine CI jobs build in release mode.
 A HessianTest timeout at -O0 is the suspected reason.
 NeighbourLayerTest is in that same suspected group. The jobs lose
