@@ -82,8 +82,9 @@ in the second; it does not retry with another constructor.
 ** Serve a surface from rgpot-ipi-driver
 
 =engines/pot_spec.cpp= accepts the name =potlibc=.
-=rgpot-ipi-driver=, =rgpot-eval=, =pair_style rgpot= and the PLUMED =RGPOT=
-action all build through that name.
+=rgpot-ipi-driver= and =rgpot-eval= build through that name.
+=pair_style rgpot= refuses it, because =caps().periodic= is false.
+The PLUMED =RGPOT= action errors unless the action has =NOPBC=.
 =librgpot= still has no potlibc type: the name dlopens this plugin.
 
 #+attr_rgpot: syntax needs libpotlibc_engine.so and a running i-PI server
@@ -97,10 +98,20 @@ rgpot-ipi-driver --pot "potlibc id h3lsth" --species H,H,H -u -a h3
 It defaults to 0, which selects the fixed-size constructor.
 The same options work as =-m potlibc -o id=h3lsth=.
 
-=RGPOT_POTLIBC_ENGINE= is the full path of the plugin.
-When it is unset, =POTLIBC_PLUGIN_DIR= is the directory that contains
-=libpotlibc_engine.so= (the suffix is =.dylib= on macOS and =.dll= on Windows).
-A set full path that does not open is an error, and the directory is not tried.
+=RGPOT_POTLIBC_ENGINE= names the engine file.
+A path with no slash or backslash is a bare library name.
+That includes a bare soname and =C:potlibc_engine.dll=.
+It is refused before the file is opened, and =POTLIBC_PLUGIN_DIR= is not tried.
+potlibc uses =POTLIBC_PLUGIN_DIR= to find =libpotlibc-<id>.so= and ignores the
+install directory when that variable is set.
+The host uses that directory for the engine file only when
+=RGPOT_POTLIBC_ENGINE= is unset, and only when the directory also contains the
+engine.
+On Windows the host opens =potlibc_engine.dll= and then =libpotlibc_engine.dll=,
+and keeps the first that loads.
+On macOS the file is =libpotlibc_engine.dylib=.
+A set engine path that does not open is an error, and the directory is not
+tried.
 A missing plugin, or a catalog id the plugin refuses, is reported and no other
 surface is substituted.
 
@@ -110,11 +121,12 @@ The plugin converts those to Bohr and Hartree, and converts the answer back.
 The host does not convert a second time.
 The call must pass a cell pointer.
 The plugin does not use the cell vectors and does not fold coordinates, so
-=potlibc= does not advertise periodic boundaries and publishes no cutoff and no
-stress.
-With no cutoff, =rgpot-ipi-driver= does not tile a periodic cell.
-It still pads a singular open cell, which translates the positions into a finite
-cube, unless =--preserve-open-cell= is set.
+=potlibc= does not advertise periodic boundaries.
+It publishes cutoff 0 and no stress.
+The published cutoff is 0, so a default run does not tile.
+A positive =--cutoff= is an error: it would tile the cell.
+The driver still pads a singular open cell, which translates the positions into
+a finite cube, unless =--preserve-open-cell= is set.
 The virial is zero unless =--stress-step= asks for a finite difference.
 Species still come from =--species= or =--species-from=, and a catalog atomic
 number other than 0 must match.

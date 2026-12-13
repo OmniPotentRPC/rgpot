@@ -219,6 +219,48 @@ int main(int argc, char **argv) {
                              std::filesystem::copy_options::overwrite_existing);
   const std::string plugin_dir_text = plugin_dir.string();
   {
+    const std::string bare = std::filesystem::path(fixture).filename().string();
+    const Env full("RGPOT_POTLIBC_ENGINE", bare.c_str());
+    const Env dir("POTLIBC_PLUGIN_DIR", plugin_dir_text.c_str());
+    const rgpot::spec::Built refused =
+        rgpot::spec::build("potlibc", {{"id", "fixture"}}, 0.0);
+    if (expect_error(refused, "bare library name") != 0) {
+      return 1;
+    }
+    if (has(refused.error, "did not open") ||
+        has(refused.error, plugin_dir_text.c_str())) {
+      return fail(
+          "a bare library name was opened or fell back to POTLIBC_PLUGIN_DIR");
+    }
+  }
+  {
+    const Env full("RGPOT_POTLIBC_ENGINE", plugin_filename());
+    const Env dir("POTLIBC_PLUGIN_DIR", plugin_dir_text.c_str());
+    const rgpot::spec::Built refused =
+        rgpot::spec::build("potlibc", {{"id", "fixture"}}, 0.0);
+    if (expect_error(refused, "bare library name") != 0) {
+      return 1;
+    }
+    if (has(refused.error, "did not open")) {
+      return fail("a bare soname was passed to dlopen");
+    }
+  }
+  {
+    const Env full("RGPOT_POTLIBC_ENGINE", "C:potlibc_engine.dll");
+    const Env dir("POTLIBC_PLUGIN_DIR", plugin_dir_text.c_str());
+    const rgpot::spec::Built refused =
+        rgpot::spec::build("potlibc", {{"id", "fixture"}}, 0.0);
+    if (expect_error(refused, "bare library name") != 0 ||
+        expect_error(refused, "C:potlibc_engine.dll") != 0) {
+      return 1;
+    }
+    if (has(refused.error, "did not open") ||
+        has(refused.error, plugin_dir_text.c_str())) {
+      return fail("C:potlibc_engine.dll was opened or fell back to "
+                  "POTLIBC_PLUGIN_DIR");
+    }
+  }
+  {
     const Env full("RGPOT_POTLIBC_ENGINE", nullptr);
     const Env dir("POTLIBC_PLUGIN_DIR", plugin_dir_text.c_str());
     const rgpot::spec::Built built =
@@ -239,6 +281,65 @@ int main(int argc, char **argv) {
       return fail("POTLIBC_PLUGIN_DIR did not load the fixture");
     }
   }
-  std::filesystem::remove_all(plugin_dir);
+#if defined(_WIN32)
+  {
+    const std::filesystem::path alt = plugin_dir / "fallback";
+    std::filesystem::create_directories(alt);
+    const std::filesystem::path bogus = alt / "potlibc_engine.dll";
+    std::FILE *out = std::fopen(bogus.string().c_str(), "wb");
+    if (out == nullptr) {
+      return fail("could not write a bogus potlibc_engine.dll");
+    }
+    std::fputs("not a dll\n", out);
+    std::fclose(out);
+    std::filesystem::copy_file(
+        fixture, alt / "libpotlibc_engine.dll",
+        std::filesystem::copy_options::overwrite_existing);
+    const Env full("RGPOT_POTLIBC_ENGINE", nullptr);
+    const Env dir("POTLIBC_PLUGIN_DIR", alt.string().c_str());
+    const rgpot::spec::Built built =
+        rgpot::spec::build("potlibc", {{"id", "fixture"}}, 0.0);
+    if (!built.pot) {
+      return fail(built.error);
+    }
+    const double pos[3] = {1.0, -1.0, 0.5};
+    const int z[1] = {1};
+    const double box[9] = {10, 0, 0, 0, 10, 0, 0, 0, 10};
+    double forces[3] = {};
+    rgpot::ForceOut got{};
+    got.F = forces;
+    const rgpot::ForceInput in{1, pos, z, box, false};
+    built.eval(in, &got);
+    if (got.energy != 0.5 || forces[0] != -1.0 || forces[1] != 1.0 ||
+        forces[2] != -0.5) {
+      return fail("a bogus potlibc_engine.dll hid libpotlibc_engine.dll");
+    }
+  }
+  {
+    const std::filesystem::path neither = plugin_dir / "neither";
+    std::filesystem::create_directories(neither);
+    for (const char *name : {"potlibc_engine.dll", "libpotlibc_engine.dll"}) {
+      std::FILE *out = std::fopen((neither / name).string().c_str(), "wb");
+      if (out == nullptr) {
+        return fail("could not write a bogus engine");
+      }
+      std::fputs("not a dll\n", out);
+      std::fclose(out);
+    }
+    const Env full("RGPOT_POTLIBC_ENGINE", nullptr);
+    const Env dir("POTLIBC_PLUGIN_DIR", neither.string().c_str());
+    const rgpot::spec::Built refused =
+        rgpot::spec::build("potlibc", {{"id", "fixture"}}, 0.0);
+    if (expect_error(refused, "did not open") != 0 ||
+        expect_error(refused, "/potlibc_engine.dll") != 0 ||
+        expect_error(refused, "libpotlibc_engine.dll") != 0) {
+      return 1;
+    }
+  }
+#endif
+  // release() leaves the engine mapped, so Windows can refuse the delete
+  // after the checks have passed.
+  std::error_code remove_error;
+  std::filesystem::remove_all(plugin_dir, remove_error);
   return 0;
 }

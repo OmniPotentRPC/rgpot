@@ -16,6 +16,7 @@
 #include "rgpot/SuttonChen/SuttonChenScales.hpp"
 #include "rgpot/Tersoff/TersoffSiC.hpp"
 #include "rgpot/abi/DynLib.hpp"
+#include "rgpot/abi/EngineDlopen.hpp"
 #include "rgpot/elements.hpp"
 #include "rgpot/engine_c_abi.h"
 #include "rgpot/potlibc_engine.h"
@@ -514,6 +515,27 @@ const char *potlibc_plugin_filename() {
 #endif
 }
 
+/// Meson names the engine potlibc_engine.dll with MSVC and
+/// libpotlibc_engine.dll with MinGW. The directory fallback tries both.
+void potlibc_directory_names(const char **names, size_t *count) {
+#if defined(_WIN32) || defined(_WIN64)
+  names[0] = "potlibc_engine.dll";
+  names[1] = "libpotlibc_engine.dll";
+  *count = 2;
+#else
+  names[0] = potlibc_plugin_filename();
+  *count = 1;
+#endif
+}
+
+const char *potlibc_plugin_names_text() {
+#if defined(_WIN32) || defined(_WIN64)
+  return "potlibc_engine.dll or libpotlibc_engine.dll";
+#else
+  return potlibc_plugin_filename();
+#endif
+}
+
 std::string join_plugin_dir(const std::string &dir, const char *file) {
   if (dir.empty()) {
     return file;
@@ -525,28 +547,53 @@ std::string join_plugin_dir(const std::string &dir, const char *file) {
   return dir + "/" + file;
 }
 
-/// RGPOT_POTLIBC_ENGINE is a full path and, when set, is the only
-/// candidate. POTLIBC_PLUGIN_DIR is the directory of the plugin file.
+/// RGPOT_POTLIBC_ENGINE names the engine file. When it is set and
+/// non-empty it is the only candidate. A name with no '/' or '\\' has
+/// no directory. That includes a bare soname and a drive-relative
+/// Windows path such as C:potlibc_engine.dll, which the loader would
+/// take from that drive's working directory. The name is refused before
+/// dlopen, and POTLIBC_PLUGIN_DIR is not tried.
+/// POTLIBC_PLUGIN_DIR is the directory of the engine file only when the
+/// engine path is unset. On Windows that directory is searched for
+/// potlibc_engine.dll and then libpotlibc_engine.dll. Each candidate is
+/// opened, and a file that does not load does not hide the next.
 struct PotlibcLibrary {
-  std::string path;
+  std::vector<std::string> paths;
   const char *variable;
 };
+
+bool bare_library_name(const char *path) {
+  return !rgpot::abi::has_directory_separator(path);
+}
 
 PotlibcLibrary locate_potlibc_library() {
   if (const char *full = std::getenv("RGPOT_POTLIBC_ENGINE")) {
     if (full[0] != '\0') {
-      return {full, "RGPOT_POTLIBC_ENGINE"};
+      if (bare_library_name(full)) {
+        throw std::invalid_argument(
+            std::string("potlibc: RGPOT_POTLIBC_ENGINE=") + full +
+            " is a bare library name; pass a path to the file. "
+            "POTLIBC_PLUGIN_DIR is not used");
+      }
+      return {{full}, "RGPOT_POTLIBC_ENGINE"};
     }
   }
   if (const char *dir = std::getenv("POTLIBC_PLUGIN_DIR")) {
     if (dir[0] != '\0') {
-      return {join_plugin_dir(dir, potlibc_plugin_filename()),
-              "POTLIBC_PLUGIN_DIR"};
+      const char *names[2];
+      size_t count = 0;
+      potlibc_directory_names(names, &count);
+      std::vector<std::string> paths;
+      paths.reserve(count);
+      for (size_t i = 0; i < count; ++i) {
+        paths.push_back(join_plugin_dir(dir, names[i]));
+      }
+      return {std::move(paths), "POTLIBC_PLUGIN_DIR"};
     }
   }
   throw std::invalid_argument(
       std::string("potlibc: set RGPOT_POTLIBC_ENGINE to the ") +
-      potlibc_plugin_filename() +
+      potlibc_plugin_names_text() +
       " path, or POTLIBC_PLUGIN_DIR to the directory that contains it");
 }
 
@@ -568,14 +615,27 @@ class PotlibcSurface : public Potential<PotlibcSurface> {
 public:
   PotlibcSurface(PotlibcLibrary library, RgpotPotlibcConfigV2 config)
       : Potential(PotType::Engine), id_(config.surface_id),
-        atoms_(config.atom_count), path_(std::move(library.path)) {
+        atoms_(config.atom_count) {
     DynLib lib;
-    try {
-      lib.open(path_, false);
-    } catch (const std::exception &err) {
+    std::string tried;
+    for (const std::string &candidate : library.paths) {
+      try {
+        lib.open(candidate, false);
+        path_ = candidate;
+        break;
+      } catch (const std::exception &err) {
+        if (!tried.empty()) {
+          tried += "; ";
+        }
+        tried += candidate;
+        tried += " (";
+        tried += err.what();
+        tried += ")";
+      }
+    }
+    if (path_.empty()) {
       throw std::invalid_argument(std::string("potlibc: ") + library.variable +
-                                  " names " + path_ + ", which did not open (" +
-                                  err.what() + ")");
+                                  " names " + tried + ", which did not open");
     }
     create_ = lib.sym_optional<PotlibcCreateFn>("rgpot_engine_create");
     destroy_ = lib.sym_optional<PotlibcDestroyFn>("rgpot_engine_destroy");

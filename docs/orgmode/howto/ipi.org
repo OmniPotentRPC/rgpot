@@ -127,14 +127,20 @@ RGPOT_POTLIBC_ENGINE=/path/to/libpotlibc_engine.so rgpot-ipi-driver \
 =id= is a potlibc catalog id.
 =atoms= is optional and defaults to 0 for a fixed-size surface.
 The plugin file is =libpotlibc_engine.so=.
-=RGPOT_POTLIBC_ENGINE= names that file.
-=POTLIBC_PLUGIN_DIR= is its directory when that path is unset.
+=RGPOT_POTLIBC_ENGINE= names the engine file. potlibc uses =POTLIBC_PLUGIN_DIR=
+to find =libpotlibc-<id>.so= and ignores the install directory when that
+variable is set.
+The host uses that directory for the engine only when the engine path is unset,
+and only when the directory also contains the engine.
+A bare engine path is refused before it is opened.
 A missing plugin or an unknown id is an error.
 Positions reach the plugin in Angstrom and come back as eV and eV/Angstrom.
 The plugin does the Bohr and Hartree conversion.
-It requires a cell pointer and does not read the cell vectors, so the driver
-does not tile (there is no cutoff) and an open cell is still padded unless
-=--preserve-open-cell= is set.
+It requires a cell pointer.
+The plugin does not use the cell vectors and does not fold coordinates.
+The published cutoff is 0, so a default run does not tile.
+A positive =--cutoff= is an error.
+An open cell is still padded unless =--preserve-open-cell= is set.
 See [[file:potlibc-engine.org][the potlibc engine page]].
 
 The driver retries the connection for =--connect-timeout= seconds.

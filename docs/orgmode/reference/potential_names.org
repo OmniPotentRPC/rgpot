@@ -43,9 +43,12 @@ an all-silicon one.
 =potlibc= loads =libpotlibc_engine.so= at run time.
 =id= is a catalog id such as =h3lsth=.
 =atoms= is the count for a variable-size surface and defaults to 0.
-=RGPOT_POTLIBC_ENGINE= is the plugin path.
-=POTLIBC_PLUGIN_DIR= is used only when that path is unset, and is the directory
-that contains the plugin.
+=RGPOT_POTLIBC_ENGINE= names the engine file. potlibc uses =POTLIBC_PLUGIN_DIR=
+to find =libpotlibc-<id>.so= and ignores the install directory when that
+variable is set.
+The host uses that directory for the engine only when the engine path is unset,
+and only when the directory also contains the engine.
+A bare engine path is refused, and the directory is not tried.
 The call uses the engine ABI.
 Positions are Angstrom.
 Energy is eV.
@@ -54,9 +57,12 @@ The plugin converts to Bohr and Hartree.
 A cell pointer is required.
 The plugin does not fold coordinates.
 There is no periodic boundary, cutoff or stress.
+=pair_style rgpot= refuses this potential, because it is not periodic.
+The PLUMED =RGPOT= action errors unless =NOPBC= is set.
 
 See [[file:../howto/potlibc-engine.org][the potlibc engine page]].
 
+=EAMTable= is the tabulated potential.
 Its =format= also accepts =eam=, =alloy=, =eam/alloy= and =eam/fs=.
 Without =format=, the suffix decides: =.eam.alloy= or =.setfl= is =setfl=,
 =.eam.fs= is =fs=, and =.eam= is =funcfl=.
