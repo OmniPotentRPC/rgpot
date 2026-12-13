@@ -2,45 +2,33 @@
 #+TITLE: Usage & Adoption Statistics
 #+AUTHOR: Rohit Goswami
 
-Public, aggregate adoption and distribution metrics for ~rgpot~ refreshed
-automatically each week from public registry and scholarly APIs. Machine-readable
-snapshot (including longitudinal history): [[https://rgpot.rgoswami.me/_static/stats.json][stats.json]].
+Public, aggregate adoption and distribution metrics for ~rgpot~ are refreshed automatically each week from public registry and scholarly APIs.
+Machine-readable snapshot (including longitudinal history): [[https://rgpot.rgoswami.me/_static/stats.json][stats.json]].
 
 #+begin_export rst
 .. note::
 
    **Privacy guarantee**: ``rgpot``, ``rgpot-core``, and ``potserv`` contain **zero** runtime telemetry and never phone home. All figures below come exclusively from public package registries (crates.io, PyPI), GitHub, and cookieless Antics documentation aggregates.
 
-.. grid:: 1 2 4 4
-   :gutter: 2
+.. list-table:: Adoption Summary
+   :header-rows: 1
+   :widths: auto
 
-   .. grid-item-card:: Total Downloads
-      :text-align: center
-
-      **23,992**
-
-      crates.io + PyPI + GitHub
-
-   .. grid-item-card:: GitHub Community
-      :text-align: center
-
-      **4 stars | 2 forks**
-
-      29 releases (v3.7.1)
-
-   .. grid-item-card:: Scholarly Citations
-      :text-align: center
-
-      **0**
-
-      0 tracked DOI(s)
-
-   .. grid-item-card:: Distribution Channels
-      :text-align: center
-
-      **3 channels**
-
-      crates.io + PyPI + GitHub
+   * - Metric
+     - Value
+     - Scope
+   * - **Total Downloads**
+     - **23,992**
+     - crates.io + PyPI + GitHub
+   * - **GitHub Community**
+     - **4 stars | 2 forks**
+     - 29 releases (v3.7.1)
+   * - **Scholarly Citations**
+     - **0**
+     - 0 tracked DOI(s)
+   * - **Distribution Channels**
+     - **3 channels**
+     - crates.io + PyPI + GitHub
 
 .. figure:: /_static/adoption_summary.svg
    :alt: Bar chart of rgpot cumulative downloads by distribution channel
@@ -64,6 +52,5 @@ Documentation pages on =rgpot.rgoswami.me= use cookieless, privacy-respecting [[
 
 * Updating These Statistics
 
-This page and =docs/source/_static/stats.json= are regenerated automatically
-each week by =.github/workflows/update_stats.yml= using =TurtleTech-ehf/meerkat=.
+This page and =docs/source/_static/stats.json= are regenerated automatically each week by =.github/workflows/update_stats.yml= using =TurtleTech-ehf/meerkat=.
 Last updated: *2026-12-13T13:12:03Z*.
