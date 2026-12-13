@@ -4,8 +4,8 @@
 //
 // Builds one rgpot Potential from a PotType name and key value options,
 // for hosts that take a potential from a text line (pair_style rgpot).
-// Names are the PotType enumerators, matched without case. Lengths are
-// Angstrom and energies eV.
+// Names are the PotType enumerators, matched without case, plus potlibc,
+// which dlopens libpotlibc_engine.so. Lengths are Angstrom and energies eV.
 
 #include "rgpot/Locality.hpp"
 #include "rgpot/PerAtom.hpp"

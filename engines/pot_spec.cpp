@@ -15,7 +15,11 @@
 #include "rgpot/StillingerWeber/SWSi.hpp"
 #include "rgpot/SuttonChen/SuttonChenScales.hpp"
 #include "rgpot/Tersoff/TersoffSiC.hpp"
+#include "rgpot/abi/DynLib.hpp"
 #include "rgpot/elements.hpp"
+#include "rgpot/engine_c_abi.h"
+#include "rgpot/potlibc_engine.h"
+#include "rgpot/stress.hpp"
 #ifdef RGPOT_HAS_EAM_TABLE
 #include "rgpot/EAMTable/EAMTablePot.hpp"
 #endif
@@ -32,7 +36,12 @@
 #include <algorithm>
 #include <cctype>
 #include <cstddef>
+#include <cstdint>
+#include <cstdio>
+#include <cstdlib>
 #include <fstream>
+#include <limits>
+#include <mutex>
 #include <stdexcept>
 #include <string>
 #include <utility>
@@ -495,6 +504,213 @@ Built cpmd(const std::string &path) {
 }
 #endif
 
+const char *potlibc_plugin_filename() {
+#if defined(_WIN32) || defined(_WIN64)
+  return "potlibc_engine.dll";
+#elif defined(__APPLE__)
+  return "libpotlibc_engine.dylib";
+#else
+  return "libpotlibc_engine.so";
+#endif
+}
+
+std::string join_plugin_dir(const std::string &dir, const char *file) {
+  if (dir.empty()) {
+    return file;
+  }
+  const char last = dir.back();
+  if (last == '/' || last == '\\') {
+    return dir + file;
+  }
+  return dir + "/" + file;
+}
+
+/// RGPOT_POTLIBC_ENGINE is a full path and, when set, is the only
+/// candidate. POTLIBC_PLUGIN_DIR is the directory of the plugin file.
+struct PotlibcLibrary {
+  std::string path;
+  const char *variable;
+};
+
+PotlibcLibrary locate_potlibc_library() {
+  if (const char *full = std::getenv("RGPOT_POTLIBC_ENGINE")) {
+    if (full[0] != '\0') {
+      return {full, "RGPOT_POTLIBC_ENGINE"};
+    }
+  }
+  if (const char *dir = std::getenv("POTLIBC_PLUGIN_DIR")) {
+    if (dir[0] != '\0') {
+      return {join_plugin_dir(dir, potlibc_plugin_filename()),
+              "POTLIBC_PLUGIN_DIR"};
+    }
+  }
+  throw std::invalid_argument(
+      std::string("potlibc: set RGPOT_POTLIBC_ENGINE to the ") +
+      potlibc_plugin_filename() +
+      " path, or POTLIBC_PLUGIN_DIR to the directory that contains it");
+}
+
+using PotlibcCreateFn = RgpotEnginePot *(*)(const void *, size_t, char *,
+                                            size_t);
+using PotlibcDestroyFn = void (*)(RgpotEnginePot *);
+using PotlibcForceFn = int (*)(RgpotEnginePot *, long, const double *,
+                               const int *, double *, double *, double *,
+                               const double *, rgpot_engine_coord_transform,
+                               void *);
+using PotlibcLastErrorFn = size_t (*)(const RgpotEnginePot *, char *, size_t);
+using PotlibcAbiFn = int (*)();
+
+/// One catalog surface behind libpotlibc_engine.so.
+/// Positions are Angstrom and results are eV and eV/Angstrom. The plugin
+/// converts to Bohr and Hartree. The cell pointer is required by the
+/// engine ABI. The plugin does not fold coordinates into that cell.
+class PotlibcSurface : public Potential<PotlibcSurface> {
+public:
+  PotlibcSurface(PotlibcLibrary library, RgpotPotlibcConfigV2 config)
+      : Potential(PotType::Engine), id_(config.surface_id),
+        atoms_(config.atom_count), path_(std::move(library.path)) {
+    DynLib lib;
+    try {
+      lib.open(path_, false);
+    } catch (const std::exception &err) {
+      throw std::invalid_argument(std::string("potlibc: ") + library.variable +
+                                  " names " + path_ + ", which did not open (" +
+                                  err.what() + ")");
+    }
+    create_ = lib.sym_optional<PotlibcCreateFn>("rgpot_engine_create");
+    destroy_ = lib.sym_optional<PotlibcDestroyFn>("rgpot_engine_destroy");
+    force_ = lib.sym_optional<PotlibcForceFn>("rgpot_engine_force");
+    last_error_ =
+        lib.sym_optional<PotlibcLastErrorFn>("rgpot_engine_last_error");
+    const auto abi = lib.sym_optional<PotlibcAbiFn>("rgpot_engine_abi_version");
+    const auto available = lib.sym_optional<PotlibcAbiFn>("rgpot_engine_available");
+    if (create_ == nullptr || destroy_ == nullptr || force_ == nullptr) {
+      throw std::invalid_argument(
+          "potlibc: " + path_ +
+          " is missing rgpot_engine_create, rgpot_engine_destroy or "
+          "rgpot_engine_force");
+    }
+    if (abi != nullptr && abi() != RGPOT_ENGINE_ABI_VERSION) {
+      throw std::invalid_argument(
+          "potlibc: " + path_ + " speaks engine ABI " + std::to_string(abi()) +
+          ", this rgpot speaks " + std::to_string(RGPOT_ENGINE_ABI_VERSION));
+    }
+    if (available != nullptr && available() == 0) {
+      throw std::invalid_argument("potlibc: " + path_ +
+                                  " reports that its runtime is unavailable");
+    }
+    // Keep the mapping for the process lifetime. A potlibc surface may own
+    // Fortran state that must outlive the last instance.
+    lib.release();
+    char err[1024] = {};
+    pot_ = create_(&config, sizeof config, err, sizeof err);
+    if (pot_ == nullptr) {
+      throw std::invalid_argument(
+          std::string("potlibc: rgpot_engine_create failed: ") +
+          (err[0] != '\0' ? err : "no reason given"));
+    }
+  }
+
+  ~PotlibcSurface() override {
+    if (pot_ != nullptr && destroy_ != nullptr) {
+      destroy_(pot_);
+    }
+  }
+
+  PotlibcSurface(const PotlibcSurface &) = delete;
+  PotlibcSurface &operator=(const PotlibcSurface &) = delete;
+
+  void forceImpl(const ForceInput &in, ForceOut *out) const override {
+    std::lock_guard<std::mutex> lock(mutex_);
+    if (out == nullptr || out->F == nullptr || in.pos == nullptr ||
+        in.atmnrs == nullptr || in.box == nullptr) {
+      throw std::invalid_argument(
+          "potlibc: the engine call needs positions, species, forces and a "
+          "cell");
+    }
+    if (in.nAtoms > static_cast<size_t>(std::numeric_limits<long>::max())) {
+      throw std::invalid_argument(
+          "potlibc: atom count does not fit the engine ABI");
+    }
+    double energy = 0.0;
+    double variance = 0.0;
+    const int rc =
+        force_(pot_, static_cast<long>(in.nAtoms), in.pos, in.atmnrs, out->F,
+               &energy, &variance, in.box, nullptr, nullptr);
+    if (rc != RGPOT_ENGINE_OK) {
+      std::string why;
+      if (last_error_ != nullptr) {
+        char buf[1024] = {};
+        last_error_(pot_, buf, sizeof buf);
+        why = buf;
+      }
+      throw std::runtime_error(
+          "potlibc: rgpot_engine_force returned " + std::to_string(rc) +
+          (why.empty() ? std::string() : ": " + why));
+    }
+    out->energy = energy;
+    out->variance = variance;
+    clearStress(out);
+  }
+
+  [[nodiscard]] PotCaps caps() const noexcept override {
+    PotCaps out;
+    out.reentrancy = Reentrancy::PerInstance;
+    out.periodic = false;
+    out.stress = false;
+    return out;
+  }
+
+  [[nodiscard]] uint64_t paramsKey() const noexcept override {
+    uint64_t hash = UINT64_C(14695981039346656037);
+    for (unsigned char byte : id_) {
+      hash ^= byte;
+      hash *= UINT64_C(1099511628211);
+    }
+    const uint64_t atoms = atoms_;
+    for (size_t i = 0; i < sizeof atoms; ++i) {
+      hash ^= static_cast<unsigned char>(atoms >> (8 * i));
+      hash *= UINT64_C(1099511628211);
+    }
+    return hash;
+  }
+
+private:
+  std::string id_;
+  uint64_t atoms_;
+  std::string path_;
+  PotlibcCreateFn create_ = nullptr;
+  PotlibcDestroyFn destroy_ = nullptr;
+  PotlibcForceFn force_ = nullptr;
+  PotlibcLastErrorFn last_error_ = nullptr;
+  RgpotEnginePot *pot_ = nullptr;
+  mutable std::mutex mutex_;
+};
+
+Built potlibc(Reader &r) {
+  const std::string id = r.text("id", "");
+  const int atoms = r.integer("atoms", 0);
+  r.finish();
+  if (id.empty()) {
+    throw std::invalid_argument("potlibc needs id <catalog id>");
+  }
+  if (id.size() >= RGPOT_POTLIBC_SURFACE_ID_CAPACITY) {
+    throw std::invalid_argument(
+        "potlibc: id is longer than 127 characters");
+  }
+  if (atoms < 0) {
+    throw std::invalid_argument("potlibc: atoms must be >= 0");
+  }
+  RgpotPotlibcConfigV2 config{};
+  config.magic = RGPOT_POTLIBC_CONFIG_MAGIC;
+  config.size = sizeof config;
+  config.version = RGPOT_POTLIBC_CONFIG_VERSION;
+  config.reserved = 0;
+  config.atom_count = static_cast<uint64_t>(atoms);
+  std::snprintf(config.surface_id, sizeof config.surface_id, "%s", id.c_str());
+  return own<PotlibcSurface>(locate_potlibc_library(), config);
+}
+
 Built make(const std::string &key, Reader &r, double fallback) {
 #ifdef RGPOT_POT_SPEC_HAS_CPMD
   if (key == "cpmd") {
@@ -677,13 +893,17 @@ Built make(const std::string &key, Reader &r, double fallback) {
     return own<fortranpots::CuH2Pot>();
   }
 #endif
+  if (key == "potlibc") {
+    return potlibc(r);
+  }
   return {};
 }
 
 } // namespace
 
 std::string names() {
-  std::string out = "LJ Morse Buckingham Born Mie StillingerWeber SuttonChen MEAM";
+  std::string out =
+      "LJ Morse Buckingham Born Mie StillingerWeber SuttonChen MEAM potlibc";
 #ifdef RGPOT_POT_SPEC_HAS_CPMD
   out += " CPMD";
 #endif

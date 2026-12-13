@@ -191,6 +191,9 @@ lj_dep = declare_dependency(
 
 # pot_spec.cpp reaches fmt through base_types.hpp unless pure_lib.
 pot_spec_deps = has_fmt ? [fmt_dep] : []
+if dl_dep.found()
+    pot_spec_deps += [dl_dep]
+endif
 pot_spec_args = rgpot_consumer_args + engines_cxx_args
 if _rpc_stack
     pot_spec_deps += [ptlrpc_hdr_dep]
@@ -335,6 +338,24 @@ test(
     ),
     workdir: meson.project_source_root(),
     timeout: 120,
+)
+potlibc_spec_fixture = shared_library(
+    'potlibc_spec_fixture',
+    files('potlibc_spec_fixture.c'),
+    include_directories: rgpot_inc,
+    install: false,
+)
+test(
+    'potlibc_pot_spec',
+    executable(
+        'test_potlibc_spec',
+        files('test_potlibc_spec.cpp'),
+        dependencies: [pot_spec_dep, engines_rgpot_cxx],
+        cpp_args: rgpot_consumer_args,
+    ),
+    args: [potlibc_spec_fixture],
+    depends: [potlibc_spec_fixture],
+    timeout: 60,
 )
 
 lj_engine = shared_library(

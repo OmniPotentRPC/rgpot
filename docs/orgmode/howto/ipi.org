@@ -119,7 +119,23 @@ rgpot-ipi-driver -m EAMAl --species 'Al*108' --cutoff 7.1 -u -a al
 CPMDC_LIBRARY=/path/to/libcpmdc.so rgpot-ipi-driver \
   --pot "CPMD params water.params.bin" --species O,H,H \
   --preserve-open-cell -u -a water
+RGPOT_POTLIBC_ENGINE=/path/to/libpotlibc_engine.so rgpot-ipi-driver \
+  --pot "potlibc id h3lsth" --species H,H,H -u -a h3
 #+end_src
+
+=potlibc= is a =pot_spec= name, not a potential compiled into =librgpot=.
+=id= is a potlibc catalog id.
+=atoms= is optional and defaults to 0 for a fixed-size surface.
+The plugin file is =libpotlibc_engine.so=.
+=RGPOT_POTLIBC_ENGINE= names that file.
+=POTLIBC_PLUGIN_DIR= is its directory when that path is unset.
+A missing plugin or an unknown id is an error.
+Positions reach the plugin in Angstrom and come back as eV and eV/Angstrom.
+The plugin does the Bohr and Hartree conversion.
+It requires a cell pointer and does not read the cell vectors, so the driver
+does not tile (there is no cutoff) and an open cell is still padded unless
+=--preserve-open-cell= is set.
+See [[file:potlibc-engine.org][the potlibc engine page]].
 
 The driver retries the connection for =--connect-timeout= seconds.
 So it can start before the server listens.
