@@ -49,7 +49,7 @@ and prints the stress beside the fixed silicon kernel.
 | =SWSi1985=        | =StillingerWeberSi=  | -4.334478 | on request |
 | =StillingerWeber= | =StillingerWeberPot= | -4.334478 | on request |
 | =SWSi=            | =SWPot=              | -4.629989 | on request |
-| =EDIP=            | =EDIPPot=            | -4.649953 | no         |
+| =EDIP=            | =EDIPPot=            | -4.649953 | on request |
 | =LenoskySi=       | =LenoskyPot=         | -4.612422 | on request |
 | =TersoffSi=       | =TersoffSiC=         | -4.629593 | on request |
 
@@ -514,7 +514,9 @@ depend on an effective coordination number, so one parameter set covers the
 diamond crystal, defects and disordered phases.
 Use it for silicon defects and disordered phases, the cases its parameterization
 paper targets.
-The call stores =has_stress= 0 and a zero tensor.
+The class writes the Cauchy stress from the folded bond vectors of its neighbour
+table when =ForceInput::compute_stress= is set.
+A force-only call leaves =has_stress= at 0.
 
 - C++: =rgpot::fortranpots::EDIPPot= in =CppCore/rgpot/fortran/FortranPots.hpp=,
   built with =-Dwith_fortran_pots=enabled=.
@@ -545,8 +547,9 @@ The energy is =E = sum_i E_i= with
   dropped, so the force is the exact gradient of the reported energy.
 - The call throws =std::runtime_error= when the smallest perpendicular width of
   the cell is below the cutoff.
-- The force call stores =has_stress= 0 and a zero tensor.
-  A request is not answered.
+- The force call writes the Cauchy stress in eV/Angstrom^3 when
+  =ForceInput::compute_stress= is set.
+  A force-only call leaves =has_stress= at 0.
 
 *** Parameters
 
@@ -661,7 +664,7 @@ has_stress 0
 atom 0 moved 0.1 A: Fx -1.914432, -dE/dx -1.914432 eV/A
 #+end_example
 
-=has_stress= stays 0.
+The program does not set =compute_stress=, so =has_stress= is 0.
 The energy per atom is -4.649953 eV at 5.431 Angstrom; Table II of Justo and
 coauthors lists -4.650 eV for EDIP at 5.430 Angstrom.
 
