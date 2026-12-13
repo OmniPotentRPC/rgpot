@@ -9,6 +9,7 @@
  * CPMDPot, CP2KPot, MOPACPot, XTBDlopen, MetatomicDlopen).
  */
 
+#include <climits>
 #include <stdexcept>
 #include <string>
 
@@ -81,7 +82,12 @@ public:
     close();
 #if defined(_WIN32) || defined(_WIN64)
     (void)global;
-    handle_ = LoadLibraryA(path.c_str());
+    // LoadLibraryA returns ERROR_FILENAME_EXCED_RANGE for a \\?\ path
+    // of 261 characters or more. LoadLibraryExW accepts that name.
+    // The wide buffer is the size the first MultiByteToWideChar call
+    // reports, and CP_ACP is the conversion LoadLibraryA already used.
+    const std::wstring wide = wide_acp(path);
+    handle_ = LoadLibraryExW(wide.c_str(), nullptr, 0);
     if (!handle_) {
       throw std::runtime_error("LoadLibrary failed: " + path);
     }
@@ -119,6 +125,32 @@ public:
   }
 
 private:
+#if defined(_WIN32) || defined(_WIN64)
+  // Empty input stays empty so LoadLibraryExW reports the load failure.
+  // A path longer than INT_MAX cannot be passed to MultiByteToWideChar.
+  static std::wstring wide_acp(const std::string &path) {
+    if (path.empty()) {
+      return {};
+    }
+    if (path.size() > static_cast<std::size_t>(INT_MAX)) {
+      throw std::runtime_error("LoadLibrary failed: " + path);
+    }
+    const int bytes = static_cast<int>(path.size());
+    const int needed =
+        MultiByteToWideChar(CP_ACP, 0, path.data(), bytes, nullptr, 0);
+    if (needed <= 0) {
+      throw std::runtime_error("LoadLibrary failed: " + path);
+    }
+    std::wstring wide(static_cast<std::size_t>(needed), L'\0');
+    const int written = MultiByteToWideChar(CP_ACP, 0, path.data(), bytes,
+                                            wide.data(), needed);
+    if (written != needed) {
+      throw std::runtime_error("LoadLibrary failed: " + path);
+    }
+    return wide;
+  }
+#endif
+
   void *sym_raw(const char *name) const {
     if (!handle_)
       return nullptr;
