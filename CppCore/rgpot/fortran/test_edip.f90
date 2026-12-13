@@ -13,6 +13,7 @@
 !! a mis-attributed coordination or end-atom term breaks the difference
 !! check even where the energy stays right.
 program test_edip
+   use, intrinsic :: iso_fortran_env, only: int64
    use rgpot_kinds, only: wp
    use rgpot_neighbors, only: neighbor_table_t
    use rgpot_edip, only: edip_params_t, edip_energy_forces
@@ -80,6 +81,40 @@ program test_edip
    end do
    call require(worst < tol_force, "forces disagree with finite differences", &
                 failed)
+
+   ! Bits recorded from the force-only kernel before the virial existed.
+   call require(transfer(energy, 0_int64) == int(z'C0720EB9F9254405', int64), &
+                "energy bits differ from the force-only kernel", failed)
+   call require(transfer(forces(1, 1), 0_int64) == int(z'BFFA0DD7F617C67A', int64), &
+                "force bits differ from the force-only kernel", failed)
+   call require(transfer(forces(2, 1), 0_int64) == int(z'C003954E61486021', int64), &
+                "force bits differ from the force-only kernel", failed)
+   call require(transfer(forces(3, 1), 0_int64) == int(z'C005C3B0459DE710', int64), &
+                "force bits differ from the force-only kernel", failed)
+   call require(transfer(sum(forces*forces), 0_int64) == &
+                int(z'4080C68A90996BED', int64), &
+                "force norm bits differ from the force-only kernel", failed)
+
+   block
+      real(wp) :: strain(6), energy_s
+      real(wp), allocatable :: forces_s(:, :)
+      integer :: ia, ib
+      logical :: same_forces
+      allocate (forces_s(3, natoms))
+      call edip_energy_forces(positions, cell, par, table, energy_s, forces_s, &
+                              status, errmsg, strain)
+      call require(status == 0, "strain evaluation failed", failed)
+      call require(transfer(energy_s, 0_int64) == transfer(energy, 0_int64), &
+                   "strain call changed energy bits", failed)
+      same_forces = .true.
+      do ib = 1, natoms
+         do ia = 1, 3
+            if (transfer(forces_s(ia, ib), 0_int64) /= &
+                transfer(forces(ia, ib), 0_int64)) same_forces = .false.
+         end do
+      end do
+      call require(same_forces, "strain call changed force bits", failed)
+   end block
 
    call table%release()
    deallocate (positions, forces, moved)

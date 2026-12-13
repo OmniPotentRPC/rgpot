@@ -961,6 +961,176 @@ TEST_CASE("EDIP silicon matches the eOn reference", "[fortran][edip]") {
   requireNoNetForce(forces);
 }
 
+namespace {
+
+struct EdipEval {
+  double energy = 0.0;
+  std::vector<double> force;
+  std::array<double, 9> stress{};
+  int has_stress = 0;
+};
+
+EdipEval edipEval(const std::vector<double> &R, const std::array<double, 9> &box,
+                  bool ask) {
+  std::vector<double> F(R.size(), 0.0);
+  const std::vector<int> types(R.size() / 3, 14);
+  rgpot::ForceInput in{.nAtoms = R.size() / 3,
+                       .pos = R.data(),
+                       .atmnrs = types.data(),
+                       .box = box.data(),
+                       .compute_stress = ask};
+  rgpot::ForceOut fo{.F = F.data(),
+                     .energy = 0.0,
+                     .variance = 0.0,
+                     .stress = {1, 2, 3, 4, 5, 6, 7, 8, 9},
+                     .has_stress = 7};
+  rgpot::fortranpots::EDIPPot{}.forceImpl(in, &fo);
+  EdipEval out;
+  out.energy = fo.energy;
+  out.force = std::move(F);
+  out.has_stress = fo.has_stress;
+  std::copy(fo.stress, fo.stress + 9, out.stress.begin());
+  return out;
+}
+
+/// Symmetric right strain of Voigt amplitude `eps`.
+/// Off-diagonal entries are eps/2 in both triangles, so dE/d(eps) / V
+/// is the Cauchy component rather than twice it.
+void applySymmetricStrain(const std::vector<double> &R,
+                          const std::array<double, 9> &box, int comp, double eps,
+                          std::vector<double> &p, std::array<double, 9> &cell) {
+  static constexpr int kA[6] = {0, 1, 2, 1, 0, 0};
+  static constexpr int kB[6] = {0, 1, 2, 2, 2, 1};
+  p = R;
+  cell = box;
+  const int a = kA[comp];
+  const int b = kB[comp];
+  if (a == b) {
+    for (std::size_t i = 0; i < R.size() / 3; ++i) {
+      p[3 * i + static_cast<std::size_t>(a)] += eps * R[3 * i + static_cast<std::size_t>(a)];
+    }
+    for (int k = 0; k < 3; ++k) {
+      cell[static_cast<std::size_t>(3 * k + a)] +=
+          eps * box[static_cast<std::size_t>(3 * k + a)];
+    }
+    return;
+  }
+  const double s = 0.5 * eps;
+  for (std::size_t i = 0; i < R.size() / 3; ++i) {
+    const double ra = R[3 * i + static_cast<std::size_t>(a)];
+    const double rb = R[3 * i + static_cast<std::size_t>(b)];
+    p[3 * i + static_cast<std::size_t>(a)] += s * rb;
+    p[3 * i + static_cast<std::size_t>(b)] += s * ra;
+  }
+  for (int k = 0; k < 3; ++k) {
+    const double ca = box[static_cast<std::size_t>(3 * k + a)];
+    const double cb = box[static_cast<std::size_t>(3 * k + b)];
+    cell[static_cast<std::size_t>(3 * k + a)] += s * cb;
+    cell[static_cast<std::size_t>(3 * k + b)] += s * ca;
+  }
+}
+
+/// Fourth-order central difference of the energy under that symmetric
+/// strain, divided by the cell volume. Step 1e-4. EDIP is a composition
+/// of exponentials with no spline kink, so the h^4 truncation sits under
+/// roundoff of an energy of a few hundred eV once it is divided by h*V.
+double edipStrainDifference(const std::vector<double> &R,
+                            const std::array<double, 9> &box, int comp) {
+  constexpr double h = 1e-4;
+  auto energyAt = [&](double eps) {
+    std::vector<double> p;
+    std::array<double, 9> cell{};
+    applySymmetricStrain(R, box, comp, eps, p, cell);
+    return edipEval(p, cell, false).energy;
+  };
+  return (8.0 * (energyAt(h) - energyAt(-h)) -
+          (energyAt(2.0 * h) - energyAt(-2.0 * h))) /
+         (12.0 * h * rgpot::cellVolume(box.data()));
+}
+
+void requireEdipStress(const std::vector<double> &R,
+                       const std::array<double, 9> &box, double &worst) {
+  const EdipEval bare = edipEval(R, box, false);
+  REQUIRE(bare.has_stress == 0);
+  for (const double v : bare.stress) {
+    REQUIRE(v == 0.0);
+  }
+  const EdipEval got = edipEval(R, box, true);
+  REQUIRE(got.has_stress == 1);
+  REQUIRE(std::memcmp(&got.energy, &bare.energy, sizeof(double)) == 0);
+  REQUIRE(got.force.size() == bare.force.size());
+  REQUIRE(std::memcmp(got.force.data(), bare.force.data(),
+                      got.force.size() * sizeof(double)) == 0);
+  REQUIRE(got.stress[1] == got.stress[3]);
+  REQUIRE(got.stress[2] == got.stress[6]);
+  REQUIRE(got.stress[5] == got.stress[7]);
+  // Tensor slots of the six Voigt components xx yy zz yz xz xy.
+  static constexpr int kSlot[6] = {0, 4, 8, 5, 2, 1};
+  for (int comp = 0; comp < 6; ++comp) {
+    const double fd = edipStrainDifference(R, box, comp);
+    const double err = std::abs(got.stress[static_cast<std::size_t>(kSlot[comp])] - fd);
+    INFO("voigt " << comp << " analytic "
+                  << got.stress[static_cast<std::size_t>(kSlot[comp])] << " fd "
+                  << fd << " abs " << err);
+    if (err > worst) {
+      worst = err;
+    }
+    // On these cells the discrepancy is a few times 1e-13 eV/A^3.
+    // 1e-8 stays above that floor on another libm and below a percent
+    // of the diagonal stress (several 1e-3 eV/A^3).
+    REQUIRE(err <= 1e-8);
+  }
+}
+
+std::vector<double> rattledDiamond(const std::array<double, 9> &box) {
+  std::vector<double> cubic;
+  const double a = 5.431;
+  rgpot::test_fixtures::appendDiamond(cubic, 2, a);
+  const double side = 2.0 * a;
+  std::vector<double> pos;
+  pos.reserve(cubic.size());
+  for (std::size_t i = 0; i < cubic.size() / 3; ++i) {
+    const double fx = cubic[3 * i] / side;
+    const double fy = cubic[3 * i + 1] / side;
+    const double fz = cubic[3 * i + 2] / side;
+    const double k = static_cast<double>(i);
+    pos.push_back(fx * box[0] + fy * box[3] + fz * box[6] + 0.04 * std::sin(1.3 * k));
+    pos.push_back(fx * box[1] + fy * box[4] + fz * box[7] +
+                  0.04 * std::sin(1.7 * k + 0.4));
+    pos.push_back(fx * box[2] + fy * box[5] + fz * box[8] +
+                  0.04 * std::sin(2.1 * k + 0.8));
+  }
+  return pos;
+}
+
+} // namespace
+
+TEST_CASE("EDIP stress matches a symmetric strain difference",
+          "[fortran][edip][stress]") {
+  rgpot::fortranpots::EDIPPot pot;
+  REQUIRE(pot.caps().stress);
+  double worst = 0.0;
+  const double a = 5.431;
+  const double side = 2.0 * a;
+
+  SECTION("orthorhombic cell") {
+    const std::array<double, 9> box{side, 0, 0, 0, side * 1.04, 0, 0, 0,
+                                    side * 0.93};
+    const std::vector<double> pos = rattledDiamond(box);
+    requireEdipStress(pos, box, worst);
+  }
+
+  SECTION("triclinic cell") {
+    const std::array<double, 9> box{side,       0,         0,        0.11 * side,
+                                    side * 1.02, 0,        0.05 * side, -0.07 * side,
+                                    side * 0.96};
+    const std::vector<double> pos = rattledDiamond(box);
+    requireEdipStress(pos, box, worst);
+  }
+
+  INFO("max abs fd error " << worst);
+}
+
 TEST_CASE("Lenosky silicon matches the eOn reference", "[fortran][lenosky]") {
   rgpot::fortranpots::LenoskyPot pot;
   const std::vector<int> types(8, 14);
@@ -1208,11 +1378,22 @@ TEST_CASE("Geometry Fortran kernels clear a stale stress",
   const AtomMatrix silicon = siDiamond();
   const std::vector<int> si(static_cast<std::size_t>(silicon.rows()), 14);
   std::vector<double> fsi(static_cast<std::size_t>(silicon.size()), 0.0);
-  const rgpot::ForceInput inSi{.nAtoms = silicon.rows(),
-                               .pos = silicon.data(),
-                               .atmnrs = si.data(),
-                               .box = box};
-  requireStaleStressCleared(rgpot::fortranpots::EDIPPot{}, inSi, fsi.data());
+  rgpot::ForceInput inSi{.nAtoms = silicon.rows(),
+                         .pos = silicon.data(),
+                         .atmnrs = si.data(),
+                         .box = box,
+                         .compute_stress = false};
+  rgpot::ForceOut out{.F = fsi.data(),
+                      .energy = 0.0,
+                      .variance = 0.0,
+                      .stress = {1, 2, 3, 4, 5, 6, 7, 8, 9},
+                      .has_stress = 7};
+  rgpot::fortranpots::EDIPPot{}.forceImpl(inSi, &out);
+  REQUIRE(out.has_stress == 0);
+  for (const double v : out.stress) {
+    REQUIRE(v == 0.0);
+  }
+  REQUIRE(std::isfinite(out.energy));
 }
 
 TEST_CASE("Species Fortran kernels clear a stale stress",

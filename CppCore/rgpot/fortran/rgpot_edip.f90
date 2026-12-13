@@ -34,6 +34,12 @@
 !! per-atom scalars (`Z`, energy, `dE/dZ`), one over forces. Neither writes
 !! outside the atom it is indexed by.
 !!
+!! `strain`, when requested, is dE/dε of that energy for the right strain
+!! r -> r (I+ε). Atom `i` adds the derivative of the energy it owns:
+!! its pair term at fixed `Z_i`, its coordination weight `dE_i/dZ_i`,
+!! and the triplets it centres. A missing `strain` gives the force
+!! routine an empty buffer, and that routine skips the virial.
+!!
 !! A triplet whose two ends are the same atom reached through different
 !! periodic images is dropped, in the centre role and the end role alike,
 !! so the force stays the exact gradient of the energy reported here.
@@ -243,14 +249,14 @@ contains
    !> Three-body legs of atom `i`: every neighbour inside `bg`, with its
    !! radial factor, unit vector, inverse distance, and atom index.
    pure subroutine collect_legs(par, cst, table, i, maxnbr, nleg, &
-                                g, dg, u, rinv, who)
+                                g, dg, u, rinv, who, slot)
       type(edip_params_t), intent(in) :: par
       type(edip_const_t), intent(in) :: cst
       type(neighbor_table_t), intent(in) :: table
       integer(ip), intent(in) :: i, maxnbr
       integer(ip), intent(out) :: nleg
       real(wp), intent(out) :: g(maxnbr), dg(maxnbr), u(3, maxnbr), rinv(maxnbr)
-      integer(ip), intent(out) :: who(maxnbr)
+      integer(ip), intent(out) :: who(maxnbr), slot(maxnbr)
 
       integer(ip) :: s
       real(wp) :: r
@@ -264,6 +270,7 @@ contains
          u(:, nleg) = table%vec(:, s)/r
          rinv(nleg) = 1.0_wp/r
          who(nleg) = table%idx(s)
+         slot(nleg) = s
       end do
    end subroutine collect_legs
 
@@ -279,7 +286,7 @@ contains
       real(wp), intent(out) :: z, e_i, dedz
 
       real(wp) :: g(maxnbr), dg(maxnbr), u(3, maxnbr), rinv(maxnbr)
-      integer(ip) :: who(maxnbr)
+      integer(ip) :: who(maxnbr), slot(maxnbr)
       integer(ip) :: s, nleg, nj, nk
       real(wp) :: r, t0, t1, t2, t3, fz, dfz, pz, dp
       real(wp) :: winv, dwinv, tau, dtau, lcos, h, dhdx, dxdz, gg
@@ -304,7 +311,8 @@ contains
          dedz = dedz - dp*t0
       end do
 
-      call collect_legs(par, cst, table, i, maxnbr, nleg, g, dg, u, rinv, who)
+      call collect_legs(par, cst, table, i, maxnbr, nleg, g, dg, u, rinv, &
+                        who, slot)
       call angular_shape(par, cst, z, winv, dwinv, tau, dtau)
 
       ! Three-body term over the unordered pairs of legs i centres.
@@ -321,24 +329,46 @@ contains
       end do
    end subroutine atom_terms
 
+   !> Add d ⊗ g to the six strain entries, upper triangle d_a g_b.
+   pure subroutine add_bond_strain(w, d, g)
+      real(wp), intent(inout) :: w(6)
+      real(wp), intent(in) :: d(3), g(3)
+
+      w(1) = w(1) + d(1)*g(1)
+      w(2) = w(2) + d(2)*g(2)
+      w(3) = w(3) + d(3)*g(3)
+      w(4) = w(4) + d(2)*g(3)
+      w(5) = w(5) + d(1)*g(3)
+      w(6) = w(6) + d(1)*g(2)
+   end subroutine add_bond_strain
+
    !> Total force on atom `i`, given `Z` and `dE/dZ` of every atom.
-   pure subroutine atom_force(par, cst, table, i, maxnbr, z, dedz, f_i)
+   !!
+   !! A six-entry `w_i` also receives dE/dε of the energy atom `i` owns.
+   !! A zero-size `w_i` skips that sum. The force statements stay in the
+   !! order of the force-only kernel.
+   pure subroutine atom_force(par, cst, table, i, maxnbr, z, dedz, f_i, w_i)
       type(edip_params_t), intent(in) :: par
       type(edip_const_t), intent(in) :: cst
       type(neighbor_table_t), intent(in) :: table
       integer(ip), intent(in) :: i, maxnbr
       real(wp), intent(in) :: z(:), dedz(:)
       real(wp), intent(out) :: f_i(3)
+      real(wp), intent(out), contiguous :: w_i(:)
 
       real(wp) :: g(maxnbr), dg(maxnbr), u(3, maxnbr), rinv(maxnbr)
-      integer(ip) :: who(maxnbr)
+      integer(ip) :: who(maxnbr), slot(maxnbr)
       integer(ip) :: s, sn, j, m, n, nleg, nj, nk
       real(wp) :: r, rim, rmn, uij(3), u_mi(3), u_mn(3)
       real(wp) :: t0, t1, t2, t3, fz, dfz, pz_i, pz_j, dp_i, dp_j
       real(wp) :: winv, dwinv, tau, dtau, lcos, h, dhdx
       real(wp) :: g_self, dg_self, g_other, dg_other
+      real(wp) :: w(6)
+      logical :: with_strain
 
       f_i = 0.0_wp
+      w = 0.0_wp
+      with_strain = size(w_i) > 0
       call bond_order(par, z(i), pz_i, dp_i)
 
       ! Pair and coordination channels. Both close because the pair term
@@ -354,14 +384,23 @@ contains
             call bond_order(par, z(j), pz_j, dp_j)
             f_i = f_i - t0*(t1*t2 + (t1 - pz_i)*t3)*uij &
                   - t0*(t1*t2 + (t1 - pz_j)*t3)*uij
+            ! Own pair only. Atom j adds V2(r, Z_j) from its list.
+            if (with_strain) then
+               call add_bond_strain(w, table%vec(:, s), &
+                    -t0*(t1*t2 + (t1 - pz_i)*t3)*uij)
+            end if
          end if
 
          call coord_term(par, cst, r, fz, dfz)
          f_i = f_i + (dedz(i) + dedz(j))*dfz*uij
+         if (with_strain) then
+            call add_bond_strain(w, table%vec(:, s), dedz(i)*dfz*uij)
+         end if
       end do
 
       ! Three-body, i at the centre of every unordered pair of its legs.
-      call collect_legs(par, cst, table, i, maxnbr, nleg, g, dg, u, rinv, who)
+      call collect_legs(par, cst, table, i, maxnbr, nleg, g, dg, u, rinv, &
+                        who, slot)
       call angular_shape(par, cst, z(i), winv, dwinv, tau, dtau)
 
       do nj = 1_ip, nleg - 1_ip
@@ -374,6 +413,15 @@ contains
                                  g(nk), u(:, nk), lcos, h, dhdx*winv) &
                   + leg_gradient(g(nk), dg(nk), u(:, nk), rinv(nk), &
                                  g(nj), u(:, nj), lcos, h, dhdx*winv)
+            ! The centre owns V3. dE/d(r_leg) is dE/d(vec from i).
+            if (with_strain) then
+               call add_bond_strain(w, table%vec(:, slot(nj)), &
+                    leg_gradient(g(nj), dg(nj), u(:, nj), rinv(nj), &
+                                 g(nk), u(:, nk), lcos, h, dhdx*winv))
+               call add_bond_strain(w, table%vec(:, slot(nk)), &
+                    leg_gradient(g(nk), dg(nk), u(:, nk), rinv(nk), &
+                                 g(nj), u(:, nj), lcos, h, dhdx*winv))
+            end if
          end do
       end do
 
@@ -401,6 +449,8 @@ contains
                                      g_other, u_mn, lcos, h, dhdx*winv)
          end do
       end do
+
+      if (with_strain) w_i = w
    end subroutine atom_force
 
    !> Perpendicular width of the cell along each lattice vector.
@@ -434,8 +484,11 @@ contains
    end function cross
 
    !> Energy and forces for `positions` (3 x natoms) in `cell`.
+   !!
+   !! `strain`, when present, receives dE/dε in eV. The order is
+   !! xx, yy, zz, yz, xz, xy, as in stress.hpp.
    subroutine edip_energy_forces(positions, cell, par, table, energy, forces, &
-                                 status, errmsg)
+                                 status, errmsg, strain)
       real(wp), intent(in), contiguous :: positions(:, :)
       real(wp), intent(in) :: cell(3, 3)
       type(edip_params_t), intent(in) :: par
@@ -444,15 +497,18 @@ contains
       real(wp), intent(out), contiguous :: forces(:, :)
       integer, intent(out) :: status
       character(len=:), allocatable, intent(out) :: errmsg
+      real(wp), intent(out), optional :: strain(6)
 
       type(edip_const_t) :: cst
       integer(ip) :: natoms, i, maxnbr
+      integer :: nw
       real(wp) :: rcut, widths(3)
-      real(wp), allocatable :: e_atom(:), z(:), dedz(:)
+      real(wp), allocatable :: e_atom(:), z(:), dedz(:), w_atom(:, :)
 
       natoms = int(size(positions, 2), ip)
       energy = 0.0_wp
       forces = 0.0_wp
+      if (present(strain)) strain = 0.0_wp
       status = 0
       errmsg = ""
       rcut = par%cutoff()
@@ -486,12 +542,19 @@ contains
          call atom_terms(par, cst, table, i, maxnbr, z(i), e_atom(i), dedz(i))
       end do
 
+      ! Without `strain`, w_atom has no rows and atom_force skips the virial.
+      nw = 0
+      if (present(strain)) nw = 6
+      allocate (w_atom(nw, natoms), source=0.0_wp)
+
       ! Pass two: forces. Each iteration reads the pass-one arrays and
-      ! writes only its own force column.
+      ! writes only its own force column and, when requested, its strain.
       do concurrent(i=1:natoms)
-         call atom_force(par, cst, table, i, maxnbr, z, dedz, forces(:, i))
+         call atom_force(par, cst, table, i, maxnbr, z, dedz, forces(:, i), &
+                         w_atom(:, i))
       end do
 
+      if (present(strain)) strain = sum(w_atom, dim=2)
       energy = sum(e_atom)
    end subroutine edip_energy_forces
 
