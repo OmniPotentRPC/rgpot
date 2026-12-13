@@ -1,0 +1,100 @@
+{
+  "schema_version": 1,
+  "updated_utc": "2026-12-13T13:12:03Z",
+  "project": {
+    "name": "rgpot",
+    "slug": "rgpot",
+    "docs_url": "https://rgpot.rgoswami.me",
+    "repo": "OmniPotentRPC/rgpot"
+  },
+  "crates": {
+    "rgpot-core": {
+      "name": "rgpot-core",
+      "latest_version": "3.8.0",
+      "downloads": 17638,
+      "recent_downloads": 14952,
+      "versions": 24,
+      "url": "https://crates.io/crates/rgpot-core",
+      "status": "ok",
+      "fetched_at": "2026-12-13T13:12:03Z"
+    }
+  },
+  "pypi": {
+    "rgpot": {
+      "name": "rgpot",
+      "url": "https://pypi.org/project/rgpot/",
+      "latest_version": "3.7.1",
+      "releases": 21,
+      "last_day": 32,
+      "last_week": 537,
+      "last_month": 1860,
+      "downloads": 6354,
+      "status": "ok",
+      "fetched_at": "2026-12-13T13:12:03Z"
+    }
+  },
+  "conda_forge": {},
+  "npm": {},
+  "cran": {},
+  "github": {
+    "repo": "OmniPotentRPC/rgpot",
+    "url": "https://github.com/OmniPotentRPC/rgpot",
+    "stars": 4,
+    "forks": 2,
+    "watchers": 1,
+    "open_issues": 52,
+    "release_count": 29,
+    "latest_tag": "v3.7.1",
+    "release_downloads": 0,
+    "contributors": 2,
+    "status": "ok",
+    "fetched_at": "2026-12-13T13:12:03Z"
+  },
+  "scholarly": {
+    "works": [],
+    "zenodo": [],
+    "total_citations": 0,
+    "zenodo_downloads": 0,
+    "zenodo_views": 0,
+    "status": "ok",
+    "fetched_at": "2026-12-13T13:12:03Z"
+  },
+  "antics": {
+    "mode": "dashboard",
+    "period": "30d",
+    "embed": false,
+    "domain": "rgpot.rgoswami.me",
+    "dashboard_url": "https://antics.turtletech.us",
+    "visitor_days": 0,
+    "pageviews": 0,
+    "top_pages": [],
+    "top_sources": [],
+    "top_countries": [],
+    "status": "ok",
+    "fetched_at": "2026-12-13T13:12:03Z"
+  },
+  "ecosystems": [],
+  "totals": {
+    "all_downloads": 23992,
+    "crates_downloads": 17638,
+    "pypi_downloads": 6354,
+    "conda_forge_downloads": 0,
+    "github_release_downloads": 0,
+    "zenodo_downloads": 0,
+    "citations": 0
+  },
+  "history": [
+    {
+      "date": "2026-12-13",
+      "all_downloads": 23992,
+      "crates_downloads": 17638,
+      "pypi_downloads": 6354,
+      "conda_forge_downloads": 0,
+      "github_releases": 0,
+      "github_stars": 4,
+      "citations": 0,
+      "antics_visitor_days": 0,
+      "antics_pageviews": 0
+    }
+  ]
+}

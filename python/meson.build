@@ -189,6 +189,7 @@ endif
 py.install_sources(
     files(
         'rgpot/__init__.py',
+        'rgpot/_citations.py',
         'rgpot/_core.pyi',
         'rgpot/py.typed',
     ),

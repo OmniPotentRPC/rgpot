@@ -68,6 +68,15 @@ except ImportError:  # compiled without -DRGPOT_HAS_IPI
     IPIPot = None  # type: ignore[misc, assignment]
 
 
+from rgpot._citations import (
+    enable_atexit_citations as _enable_atexit_citations,
+    format_bibtex as citation_bibtex,
+    please_cite as _please_cite,
+)
+
+_enable_atexit_citations()
+
+
 def _torch_major() -> str | None:
     """Return installed torch X.Y, or None if torch is not importable."""
     try:
@@ -174,6 +183,7 @@ def evaluate_metatomic(
     if evaluate_metatomic_dlopen is None:
         raise RuntimeError("this build has no MetatomicDlopen frontend")
     eng = engine_path or default_metatomic_engine_path() or ""
+    _please_cite("metatomic")
     return evaluate_metatomic_dlopen(
         positions, atom_types, box, model_path, eng, device
     )
@@ -221,5 +231,6 @@ __all__ = [
     "has_xckernel",
     "has_fortran_pots",
     "ase",
+    "citation_bibtex",
     "__version__",
 ]
