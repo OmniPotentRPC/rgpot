@@ -443,8 +443,10 @@ def on_builder_inited(app):
 
     if app.config.html_theme in supported_themes:
         css_file = 'doxyrest-' + app.config.html_theme + '.css'
-        app.config.html_static_path += [this_dir + '/css/' + css_file];
-        add_css_file(app, css_file);
+        css_path = os.path.join(this_dir, 'css', css_file)
+        if os.path.isfile(css_path):
+            app.config.html_static_path.append(css_path)
+            add_css_file(app, css_file)
 
     for basedir, dirnames, filenames in os.walk(app.srcdir):
         if 'crefdb.py' in filenames:
