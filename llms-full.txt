@@ -3857,14 +3857,20 @@ RGPOT_POTLIBC_ENGINE=/path/to/libpotlibc_engine.so rgpot-ipi-driver \
 `id` is a potlibc catalog id.
 `atoms` is optional and defaults to 0 for a fixed-size surface.
 The plugin file is `libpotlibc_engine.so`.
-`RGPOT_POTLIBC_ENGINE` names that file.
-`POTLIBC_PLUGIN_DIR` is its directory when that path is unset.
+`RGPOT_POTLIBC_ENGINE` names the engine file. potlibc uses `POTLIBC_PLUGIN_DIR`
+to find `libpotlibc-<id>.so` and ignores the install directory when that
+variable is set.
+The host uses that directory for the engine only when the engine path is unset,
+and only when the directory also contains the engine.
+A bare engine path is refused before it is opened.
 A missing plugin or an unknown id is an error.
 Positions reach the plugin in Angstrom and come back as eV and eV/Angstrom.
 The plugin does the Bohr and Hartree conversion.
-It requires a cell pointer and does not read the cell vectors, so the driver
-does not tile (there is no cutoff) and an open cell is still padded unless
-`--preserve-open-cell` is set.
+It requires a cell pointer.
+The plugin does not use the cell vectors and does not fold coordinates.
+The published cutoff is 0, so a default run does not tile.
+A positive `--cutoff` is an error.
+An open cell is still padded unless `--preserve-open-cell` is set.
 See [the potlibc engine page](https://rgpot.rgoswami.me/howto/potlibc-engine.html).
 
 The driver retries the connection for `--connect-timeout` seconds.
@@ -5262,8 +5268,9 @@ in the second; it does not retry with another constructor.
 ### Serve a surface from rgpot-ipi-driver
 
 `engines/pot_spec.cpp` accepts the name `potlibc`.
-`rgpot-ipi-driver`, `rgpot-eval`, `pair_style rgpot` and the PLUMED `RGPOT`
-action all build through that name.
+`rgpot-ipi-driver` and `rgpot-eval` build through that name.
+`pair_style rgpot` refuses it, because `caps().periodic` is false.
+The PLUMED `RGPOT` action errors unless the action has `NOPBC`.
 `librgpot` still has no potlibc type: the name dlopens this plugin.
 
 ```bash
@@ -5276,10 +5283,20 @@ rgpot-ipi-driver --pot "potlibc id h3lsth" --species H,H,H -u -a h3
 It defaults to 0, which selects the fixed-size constructor.
 The same options work as `-m potlibc -o id=h3lsth`.
 
-`RGPOT_POTLIBC_ENGINE` is the full path of the plugin.
-When it is unset, `POTLIBC_PLUGIN_DIR` is the directory that contains
-`libpotlibc_engine.so` (the suffix is `.dylib` on macOS and `.dll` on Windows).
-A set full path that does not open is an error, and the directory is not tried.
+`RGPOT_POTLIBC_ENGINE` names the engine file.
+A path with no slash or backslash is a bare library name.
+That includes a bare soname and `C:potlibc_engine.dll`.
+It is refused before the file is opened, and `POTLIBC_PLUGIN_DIR` is not tried.
+potlibc uses `POTLIBC_PLUGIN_DIR` to find `libpotlibc-<id>.so` and ignores the
+install directory when that variable is set.
+The host uses that directory for the engine file only when
+`RGPOT_POTLIBC_ENGINE` is unset, and only when the directory also contains the
+engine.
+On Windows the host opens `potlibc_engine.dll` and then `libpotlibc_engine.dll`,
+and keeps the first that loads.
+On macOS the file is `libpotlibc_engine.dylib`.
+A set engine path that does not open is an error, and the directory is not
+tried.
 A missing plugin, or a catalog id the plugin refuses, is reported and no other
 surface is substituted.
 
@@ -5289,11 +5306,12 @@ The plugin converts those to Bohr and Hartree, and converts the answer back.
 The host does not convert a second time.
 The call must pass a cell pointer.
 The plugin does not use the cell vectors and does not fold coordinates, so
-`potlibc` does not advertise periodic boundaries and publishes no cutoff and no
-stress.
-With no cutoff, `rgpot-ipi-driver` does not tile a periodic cell.
-It still pads a singular open cell, which translates the positions into a finite
-cube, unless `--preserve-open-cell` is set.
+`potlibc` does not advertise periodic boundaries.
+It publishes cutoff 0 and no stress.
+The published cutoff is 0, so a default run does not tile.
+A positive `--cutoff` is an error: it would tile the cell.
+The driver still pads a singular open cell, which translates the positions into
+a finite cube, unless `--preserve-open-cell` is set.
 The virial is zero unless `--stress-step` asks for a finite difference.
 Species still come from `--species` or `--species-from`, and a catalog atomic
 number other than 0 must match.
@@ -28595,12 +28613,19 @@ It wraps `IPIDriver` around any potential that `engines/pot_spec.hpp` builds.
 `--list` prints the names this build accepts.
 `potlibc` is one of those names.
 It dlopens `libpotlibc_engine.so` and serves the catalog id given as `id`.
-The library is the path in `RGPOT_POTLIBC_ENGINE`, or
-`libpotlibc_engine.so` in the directory `POTLIBC_PLUGIN_DIR`.
+`RGPOT_POTLIBC_ENGINE` names the engine file. potlibc uses `POTLIBC_PLUGIN_DIR`
+to find `libpotlibc-<id>.so` and ignores the install directory when that
+variable is set.
+The host uses that directory for the engine only when the engine path is unset
+and the directory contains the engine.
 `atoms` defaults to 0.
+The published cutoff is 0, so a default run does not tile.
+A positive `--cutoff` is an error.
 The engine ABI is Angstrom in and eV out.
 The plugin converts to Bohr and Hartree.
 A cell pointer is required, and the plugin does not apply periodic boundaries.
+`pair_style rgpot` refuses this potential, because it is not periodic.
+The PLUMED `RGPOT` action errors unless `NOPBC` is set.
 See [the potlibc engine page](https://rgpot.rgoswami.me/howto/potlibc-engine.html).
 
 ```bash
@@ -28759,8 +28784,12 @@ rgpot-ipi-driver --pot "Name [key value ...]" (--species LIST | --species-from F
   server order.
   The name `potlibc` takes `id` (a catalog id) and optional `atoms` (default 0).
   It loads `libpotlibc_engine.so`.
-  `RGPOT_POTLIBC_ENGINE` names that file.
-  `POTLIBC_PLUGIN_DIR` is its directory when that path is unset.
+  `RGPOT_POTLIBC_ENGINE` names the engine file. potlibc uses
+  `POTLIBC_PLUGIN_DIR` to find `libpotlibc-<id>.so` and ignores the install
+  directory when that variable is set.
+  The host uses that directory for the engine only when the engine path is unset
+  and the directory contains the engine.
+  A positive `--cutoff` is an error, because the published cutoff is 0.
   Socket options follow
   `i-pi-py_driver`: `-u, --unix`, `-a, --address` (default `localhost`), `-p, --port` (default 12345, ignored with `-u`) and `-S, --sockets-prefix` (default `/tmp/ipi_`).
   Other options are `--cutoff A`, `--preserve-open-cell` (pass a singular cell
@@ -41860,9 +41889,12 @@ an all-silicon one.
 `potlibc` loads `libpotlibc_engine.so` at run time.
 `id` is a catalog id such as `h3lsth`.
 `atoms` is the count for a variable-size surface and defaults to 0.
-`RGPOT_POTLIBC_ENGINE` is the plugin path.
-`POTLIBC_PLUGIN_DIR` is used only when that path is unset, and is the directory
-that contains the plugin.
+`RGPOT_POTLIBC_ENGINE` names the engine file. potlibc uses `POTLIBC_PLUGIN_DIR`
+to find `libpotlibc-<id>.so` and ignores the install directory when that
+variable is set.
+The host uses that directory for the engine only when the engine path is unset,
+and only when the directory also contains the engine.
+A bare engine path is refused, and the directory is not tried.
 The call uses the engine ABI.
 Positions are Angstrom.
 Energy is eV.
@@ -41871,9 +41903,12 @@ The plugin converts to Bohr and Hartree.
 A cell pointer is required.
 The plugin does not fold coordinates.
 There is no periodic boundary, cutoff or stress.
+`pair_style rgpot` refuses this potential, because it is not periodic.
+The PLUMED `RGPOT` action errors unless `NOPBC` is set.
 
 See [the potlibc engine page](https://rgpot.rgoswami.me/howto/potlibc-engine.html).
 
+`EAMTable` is the tabulated potential.
 Its `format` also accepts `eam`, `alloy`, `eam/alloy` and `eam/fs`.
 Without `format`, the suffix decides: `.eam.alloy` or `.setfl` is `setfl`,
 `.eam.fs` is `fs`, and `.eam` is `funcfl`.
@@ -42049,10 +42084,19 @@ HEAD^tree, and rev-parse exits 128.
 rgpot-pair turns floating-point contraction off for the Morse and Gupta C kernels under clang-cl, and passes /fp:precise to MSVC in place of a GCC option it ignored. GCC and Clang builds keep -ffp-contract=off.
 
 `rgpot-ipi-driver` can serve a potlibc catalog id.
-`--pot "potlibc id h3lsth"` loads `libpotlibc_engine.so` from
-`RGPOT_POTLIBC_ENGINE`, or from `POTLIBC_PLUGIN_DIR` when that path is
-unset, and evaluates that surface.
+`--pot "potlibc id h3lsth"` evaluates that surface through
+`libpotlibc_engine.so`.
+`RGPOT_POTLIBC_ENGINE` names the engine file.
+A name with no slash or backslash, including `C:name.dll`, is refused before the
+file is opened, and `POTLIBC_PLUGIN_DIR` is not used instead.
+On Windows the host opens `potlibc_engine.dll` and then `libpotlibc_engine.dll`,
+and a file that does not load does not hide the next.
+`POTLIBC_PLUGIN_DIR` is where potlibc finds `libpotlibc-<id>.so`.
+When that variable is set, potlibc ignores its install directory.
 A missing plugin or an unknown id is an error.
+A positive `--cutoff` with potlibc is an error.
+That potential publishes cutoff 0 and is not periodic, so the cutoff would tile
+the cell and change the energy.
 
 The potserv capabilities message now says whether a potential applies
 periodic boundaries.

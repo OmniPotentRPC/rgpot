@@ -343,6 +343,7 @@ potlibc_spec_fixture = shared_library(
     'potlibc_spec_fixture',
     files('potlibc_spec_fixture.c'),
     include_directories: rgpot_inc,
+    c_args: ['-DRGPOT_ENGINE_BUILD'],
     install: false,
 )
 test(
@@ -357,6 +358,18 @@ test(
     depends: [potlibc_spec_fixture],
     timeout: 60,
 )
+if has_ipi
+    test(
+        'potlibc_ipi_cutoff',
+        executable(
+            'test_potlibc_ipi_cutoff',
+            files('test_potlibc_ipi_cutoff.cpp'),
+        ),
+        args: [rgpot_ipi_driver, potlibc_spec_fixture],
+        depends: [rgpot_ipi_driver, potlibc_spec_fixture],
+        timeout: 60,
+    )
+endif
 
 lj_engine = shared_library(
     'lj_engine',

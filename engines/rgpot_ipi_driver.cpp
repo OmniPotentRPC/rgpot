@@ -52,7 +52,9 @@ socket (i-pi-py_driver conventions):
 options:
   --cutoff A             host cutoff in Angstrom: the cutoff of a potential
                          whose spec names none, and the range used to tile
-                         thin periodic cells and pad open boxes
+                         thin periodic cells and pad open boxes. A potential
+                         that is not periodic and publishes no cutoff rejects
+                         a positive value
   --preserve-open-cell   pass a singular cell to the potential unchanged
                          instead of padding it with a finite open box
   --stress-step H        central-difference virial with strain step H when
@@ -371,6 +373,17 @@ int main(int argc, char **argv) {
   rgpot::spec::Built built = rgpot::spec::build(name, options, cutoff);
   if (!built.pot) {
     std::fprintf(stderr, "rgpot-ipi-driver: %s\n", built.error.c_str());
+    return 2;
+  }
+  // A positive cutoff tiles any cell narrower than twice that cutoff.
+  // potlibc publishes cutoff 0 and is not periodic, so the host value
+  // would be the one applied below. On a 1 Angstrom cell that
+  // repetition changed the energy from 3.40e-02 to 1.784.
+  if (cutoff > 0.0 && !(built.cutoff > 0.0) && !built.pot->caps().periodic) {
+    std::fprintf(stderr,
+                 "rgpot-ipi-driver: %s publishes cutoff 0 and is not "
+                 "periodic; a positive --cutoff would tile the cell\n",
+                 name.c_str());
     return 2;
   }
   cfg.cutoff = built.cutoff > 0.0 ? built.cutoff : cutoff;

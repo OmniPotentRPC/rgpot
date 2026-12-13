@@ -289,12 +289,19 @@ It wraps =IPIDriver= around any potential that =engines/pot_spec.hpp= builds.
 =--list= prints the names this build accepts.
 =potlibc= is one of those names.
 It dlopens =libpotlibc_engine.so= and serves the catalog id given as =id=.
-The library is the path in =RGPOT_POTLIBC_ENGINE=, or
-=libpotlibc_engine.so= in the directory =POTLIBC_PLUGIN_DIR=.
+=RGPOT_POTLIBC_ENGINE= names the engine file. potlibc uses =POTLIBC_PLUGIN_DIR=
+to find =libpotlibc-<id>.so= and ignores the install directory when that
+variable is set.
+The host uses that directory for the engine only when the engine path is unset
+and the directory contains the engine.
 =atoms= defaults to 0.
+The published cutoff is 0, so a default run does not tile.
+A positive =--cutoff= is an error.
 The engine ABI is Angstrom in and eV out.
 The plugin converts to Bohr and Hartree.
 A cell pointer is required, and the plugin does not apply periodic boundaries.
+=pair_style rgpot= refuses this potential, because it is not periodic.
+The PLUMED =RGPOT= action errors unless =NOPBC= is set.
 See [[file:../howto/potlibc-engine.org][the potlibc engine page]].
 
 #+attr_rgpot: syntax a driver connects to a server that is already running

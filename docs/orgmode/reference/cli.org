@@ -123,8 +123,12 @@ rgpot-ipi-driver --pot "Name [key value ...]" (--species LIST | --species-from F
   server order.
   The name =potlibc= takes =id= (a catalog id) and optional =atoms= (default 0).
   It loads =libpotlibc_engine.so=.
-  =RGPOT_POTLIBC_ENGINE= names that file.
-  =POTLIBC_PLUGIN_DIR= is its directory when that path is unset.
+  =RGPOT_POTLIBC_ENGINE= names the engine file. potlibc uses
+  =POTLIBC_PLUGIN_DIR= to find =libpotlibc-<id>.so= and ignores the install
+  directory when that variable is set.
+  The host uses that directory for the engine only when the engine path is unset
+  and the directory contains the engine.
+  A positive =--cutoff= is an error, because the published cutoff is 0.
   Socket options follow
   =i-pi-py_driver=: =-u, --unix=, =-a, --address= (default =localhost=), =-p, --port= (default 12345, ignored with =-u=) and =-S, --sockets-prefix= (default =/tmp/ipi_=).
   Other options are =--cutoff A=, =--preserve-open-cell= (pass a singular cell
