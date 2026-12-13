@@ -1193,7 +1193,7 @@ Voigt order (xx, yy, zz, yz, xz, xy) with the ASE sign, \(\sigma = V^{-1}
 | Property                 | Kernels                                                    |
 |--------------------------|------------------------------------------------------------|
 | `energy`, `free_energy`, `forces` | every kernel                                      |
-| `stress` | `LJPot`, `LJClusterPot`, `MorsePot`, `D2Pot`, `D2CpmdPot`, `StillingerWeberSi`, `TersoffSiC`, Fortran `SWPot`, `TersoffPot`, `LenoskyPot`, `CuH2Pot` and `EAMAlPot`, `IPIPot`, `SumPot` when at least one term is enabled and every enabled term reports it, `EAMTablePot`, `MEAMPot`, `EMTPot`, `D3Pot`, `D4Pot` with `periodic` true, in-process `GromacsPot` and `OpenMMPot`, `LammpsPot` when a lammpc profile declares it |
+| `stress` | `LJPot`, `LJClusterPot`, `MorsePot`, `D2Pot`, `D2CpmdPot`, `StillingerWeberSi`, `TersoffSiC`, Fortran `SWPot`, `TersoffPot`, `LenoskyPot`, `EDIPPot`, `CuH2Pot` and `EAMAlPot`, `IPIPot`, `SumPot` when at least one term is enabled and every enabled term reports it, `EAMTablePot`, `MEAMPot`, `EMTPot`, `D3Pot`, `D4Pot` with `periodic` true, in-process `GromacsPot` and `OpenMMPot`, `LammpsPot` when a lammpc profile declares it |
 | `energies` | `LJPot`, `LJClusterPot`, `MorsePot`, `EAMTablePot`, `EMTPot` |
 | `stresses` | `LJPot`, `LJClusterPot`, `MorsePot`, `EMTPot`, and a default `EAMTablePot` |
 
@@ -1209,7 +1209,7 @@ Per-atom values are computed only when asked for, so the first
 `get_potential_energies()` after `get_potential_energy()` costs one more kernel
 call.
 
-`numerical_stress=True` adds `stress` for any kernel that writes none, including EDIP, FeHe, WaterH, D4 with `periodic` left false, Expr, a GROMACS or OpenMM potential loaded from a native engine, and the shifted 12-6 LAMMPS engine, from a central difference over six cell strains of `stress_step`
+`numerical_stress=True` adds `stress` for any kernel that writes none, including FeHe, WaterH, D4 with `periodic` left false, Expr, a GROMACS or OpenMM potential loaded from a native engine, and the shifted 12-6 LAMMPS engine, from a central difference over six cell strains of `stress_step`
 (default 1e-6).
 That is twelve energy calls a stress.
 `get_hessian` raises `NotImplementedError`: no bound potential has an analytic
@@ -8916,7 +8916,7 @@ and prints the stress beside the fixed silicon kernel.
 | `SWSi1985`        | `StillingerWeberSi`  | -4.334478 | on request |
 | `StillingerWeber` | `StillingerWeberPot` | -4.334478 | on request |
 | `SWSi`            | `SWPot`              | -4.629989 | on request |
-| `EDIP`            | `EDIPPot`            | -4.649953 | no         |
+| `EDIP`            | `EDIPPot`            | -4.649953 | on request |
 | `LenoskySi`       | `LenoskyPot`         | -4.612422 | on request |
 | `TersoffSi`       | `TersoffSiC`         | -4.629593 | on request |
 
@@ -9375,7 +9375,9 @@ depend on an effective coordination number, so one parameter set covers the
 diamond crystal, defects and disordered phases.
 Use it for silicon defects and disordered phases, the cases its parameterization
 paper targets.
-The call stores `has_stress` 0 and a zero tensor.
+The class writes the Cauchy stress from the folded bond vectors of its neighbour
+table when `ForceInput::compute_stress` is set.
+A force-only call leaves `has_stress` at 0.
 
 - C++: `rgpot::fortranpots::EDIPPot` in `CppCore/rgpot/fortran/FortranPots.hpp`,
   built with `-Dwith_fortran_pots=enabled`.
@@ -9406,8 +9408,9 @@ The energy is `E = sum_i E_i` with
   dropped, so the force is the exact gradient of the reported energy.
 - The call throws `std::runtime_error` when the smallest perpendicular width of
   the cell is below the cutoff.
-- The force call stores `has_stress` 0 and a zero tensor.
-  A request is not answered.
+- The force call writes the Cauchy stress in eV/Angstrom^3 when
+  `ForceInput::compute_stress` is set.
+  A force-only call leaves `has_stress` at 0.
 
 #### Parameters
 
@@ -9520,7 +9523,7 @@ has_stress 0
 atom 0 moved 0.1 A: Fx -1.914432, -dE/dx -1.914432 eV/A
 ```
 
-`has_stress` stays 0.
+The program does not set `compute_stress`, so `has_stress` is 0.
 The energy per atom is -4.649953 eV at 5.431 Angstrom; Table II of Justo and
 coauthors lists -4.650 eV for EDIP at 5.430 Angstrom.
 
@@ -18046,10 +18049,11 @@ rgpot.EDIPPot()
 
 - Inputs :: none.
   The kernel ignores `atom_types` and treats every atom as silicon.
-- Units :: energy eV, lengths Angstrom.
+- Units :: energy eV, lengths Angstrom, stress eV/Angstrom^3.
 - Outputs :: the Fortran environment-dependent interatomic potential for
   silicon.
-  No stress.
+  `caps()["stress"]` is true.
+  `evaluate` returns the stress only when `compute_stress` is true.
 - Errors :: `RuntimeError` `EDIP potential failed (status K): ...`, for example
   when the cell is thinner than the interaction cutoff or the box has zero
   volume.
@@ -19369,7 +19373,7 @@ rgpot.ase.RgpotCalculator(potential, *, numerical_stress=False, stress_step=1e-6
   | `MEAMPot` | yes | no |
   | `D4Pot` | only with `periodic` true (default false) | no |
   | `EMTPot` | yes | yes |
-  | `EDIPPot` | no | no |
+  | `EDIPPot` | yes | no |
   | `LenoskyPot` | yes | no |
   | `EAMAlPot` | yes | no |
   | `FeHePot` | no | no |
@@ -23893,11 +23897,12 @@ energy -5.217864006173226 eV within 1e-12.
 #### `rgpot::fortranpots::EDIPPot`
 
 - Inputs :: none.
-- Units :: energy in eV, forces in eV/Angstrom.
+- Units :: energy in eV, forces in eV/Angstrom, stress in eV/Angstrom^3.
 - Outputs :: the environment-dependent interatomic potential for silicon, with a
   cutoff of 3.1213820 Angstrom.
   Atomic numbers are not read.
-  The force call stores `has_stress` 0 and a zero tensor.
+  `forceImpl` writes the Cauchy stress when `ForceInput::compute_stress` is set.
+  A force-only call leaves `has_stress` at 0.
 - Errors :: `std::runtime_error` when the cell is thinner than the cutoff, and
   when the neighbour table reports a failure.
 
@@ -39269,7 +39274,8 @@ The shipped two-body energy minus the Fortran two-body energy, divided by the
 Fortran energy, is 3.7678296682748463e-8.
 The magnitude of that relative is smaller than the eta relative and larger than
 the power-law prefactor relative.
-The potential writes no stress, so a periodic cell has no virial to compare.
+The kernel writes the Cauchy stress when the call asks for it.
+The comparison above is the two-body energy of a dimer.
 The style accepts one element.
 LAMMPS tabulates the radial pair functions and interpolates them.
 
@@ -41887,8 +41893,8 @@ Options come as `key value` pairs separated by spaces.
 | `CPMD`            | `params`, a serialized `CPMDParams` file                                 | no     |
 | `potlibc`         | `id`, `atoms` (0 for a fixed-size surface)                               | no     |
 
-A build with the Fortran potentials also accepts `SWSi`, `LenoskySi`, `CuH2` and
-`EAMAl` (with a stress), and `EDIP` and `FeHe` (without one).
+A build with the Fortran potentials also accepts `SWSi`, `LenoskySi`, `CuH2`,
+`EAMAl` and `EDIP` (with a stress), and `FeHe` (without one).
 `SWSi1985` is `StillingerWeberSi` and `SWSi` is the Fortran `SWPot`.
 `TersoffSi` is `TersoffSiC`, which runs the 1989 kernel on every call, including
 an all-silicon one.
@@ -42035,6 +42041,12 @@ symbol, and the ABI check treated that detail name as a new export.
 
 EAMAlPot publishes the Cauchy stress when compute_stress is set.
 A force-only evaluation still returns energy and forces only.
+
+EDIPPot publishes the Cauchy stress when compute_stress is set.
+The tensor is the strain derivative of the silicon energy, in eV
+per cubic Angstrom.
+A force-only call leaves the stress unset and keeps the energy and
+forces.
 
 The EMT allocation tracker test locks an atomic flag instead of a
 mutex. operator delete is noexcept, and locking a destroyed mutex
