@@ -29,6 +29,7 @@ Options come as =key value= pairs separated by spaces.
 | =EMT=             | =parameters= (=asap= or =rasmussen=)                                     | yes    |
 | =EAMCell=         | none                                                                     | yes    |
 | =CPMD=            | =params=, a serialized =CPMDParams= file                                 | no     |
+| =potlibc=         | =id=, =atoms= (0 for a fixed-size surface)                               | no     |
 
 A build with the Fortran potentials also accepts =SWSi=, =LenoskySi=, =CuH2= and
 =EAMAl= (with a stress), and =EDIP= and =FeHe= (without one).
@@ -39,6 +40,23 @@ an all-silicon one.
 =EAMTable= needs =-Dwith_eam_table=true=.
 =CPMD= is present in RPC-enabled builds and loads =libcpmdc= from
 =CPMDParams.enginePath= or =CPMDC_LIBRARY=.
+=potlibc= loads =libpotlibc_engine.so= at run time.
+=id= is a catalog id such as =h3lsth=.
+=atoms= is the count for a variable-size surface and defaults to 0.
+=RGPOT_POTLIBC_ENGINE= is the plugin path.
+=POTLIBC_PLUGIN_DIR= is used only when that path is unset, and is the directory
+that contains the plugin.
+The call uses the engine ABI.
+Positions are Angstrom.
+Energy is eV.
+Forces are eV/Angstrom.
+The plugin converts to Bohr and Hartree.
+A cell pointer is required.
+The plugin does not fold coordinates.
+There is no periodic boundary, cutoff or stress.
+
+See [[file:../howto/potlibc-engine.org][the potlibc engine page]].
+
 Its =format= also accepts =eam=, =alloy=, =eam/alloy= and =eam/fs=.
 Without =format=, the suffix decides: =.eam.alloy= or =.setfl= is =setfl=,
 =.eam.fs= is =fs=, and =.eam= is =funcfl=.

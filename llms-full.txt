@@ -3849,7 +3849,23 @@ rgpot-ipi-driver -m EAMAl --species 'Al*108' --cutoff 7.1 -u -a al
 CPMDC_LIBRARY=/path/to/libcpmdc.so rgpot-ipi-driver \
   --pot "CPMD params water.params.bin" --species O,H,H \
   --preserve-open-cell -u -a water
+RGPOT_POTLIBC_ENGINE=/path/to/libpotlibc_engine.so rgpot-ipi-driver \
+  --pot "potlibc id h3lsth" --species H,H,H -u -a h3
 ```
+
+`potlibc` is a `pot_spec` name, not a potential compiled into `librgpot`.
+`id` is a potlibc catalog id.
+`atoms` is optional and defaults to 0 for a fixed-size surface.
+The plugin file is `libpotlibc_engine.so`.
+`RGPOT_POTLIBC_ENGINE` names that file.
+`POTLIBC_PLUGIN_DIR` is its directory when that path is unset.
+A missing plugin or an unknown id is an error.
+Positions reach the plugin in Angstrom and come back as eV and eV/Angstrom.
+The plugin does the Bohr and Hartree conversion.
+It requires a cell pointer and does not read the cell vectors, so the driver
+does not tile (there is no cutoff) and an open cell is still padded unless
+`--preserve-open-cell` is set.
+See [the potlibc engine page](https://rgpot.rgoswami.me/howto/potlibc-engine.html).
 
 The driver retries the connection for `--connect-timeout` seconds.
 So it can start before the server listens.
@@ -5242,6 +5258,45 @@ Because
 is refused.
 The plugin calls `potlibc_create` in the first case and `potlibc_create_sized`
 in the second; it does not retry with another constructor.
+
+### Serve a surface from rgpot-ipi-driver
+
+`engines/pot_spec.cpp` accepts the name `potlibc`.
+`rgpot-ipi-driver`, `rgpot-eval`, `pair_style rgpot` and the PLUMED `RGPOT`
+action all build through that name.
+`librgpot` still has no potlibc type: the name dlopens this plugin.
+
+```bash
+export RGPOT_POTLIBC_ENGINE="$HOME/bbdir/engines/libpotlibc_engine.so"
+rgpot-ipi-driver --pot "potlibc id h3lsth" --species H,H,H -u -a h3
+```
+
+`id` is any catalog id.
+`atoms` is the atom count of a variable-size surface.
+It defaults to 0, which selects the fixed-size constructor.
+The same options work as `-m potlibc -o id=h3lsth`.
+
+`RGPOT_POTLIBC_ENGINE` is the full path of the plugin.
+When it is unset, `POTLIBC_PLUGIN_DIR` is the directory that contains
+`libpotlibc_engine.so` (the suffix is `.dylib` on macOS and `.dll` on Windows).
+A set full path that does not open is an error, and the directory is not tried.
+A missing plugin, or a catalog id the plugin refuses, is reported and no other
+surface is substituted.
+
+The engine ABI takes positions in Angstrom and returns energy in eV and forces
+in eV/Angstrom.
+The plugin converts those to Bohr and Hartree, and converts the answer back.
+The host does not convert a second time.
+The call must pass a cell pointer.
+The plugin does not use the cell vectors and does not fold coordinates, so
+`potlibc` does not advertise periodic boundaries and publishes no cutoff and no
+stress.
+With no cutoff, `rgpot-ipi-driver` does not tile a periodic cell.
+It still pads a singular open cell, which translates the positions into a finite
+cube, unless `--preserve-open-cell` is set.
+The virial is zero unless `--stress-step` asks for a finite difference.
+Species still come from `--species` or `--species-from`, and a catalog atomic
+number other than 0 must match.
 
 ```c
 #include <string.h>
@@ -28538,6 +28593,15 @@ It is built with `-Dwith_ipi` and installed with the other engine programs.
 It wraps `IPIDriver` around any potential that `engines/pot_spec.hpp` builds.
 [Potential names and options](https://rgpot.rgoswami.me/reference/potential_names.html) lists the names.
 `--list` prints the names this build accepts.
+`potlibc` is one of those names.
+It dlopens `libpotlibc_engine.so` and serves the catalog id given as `id`.
+The library is the path in `RGPOT_POTLIBC_ENGINE`, or
+`libpotlibc_engine.so` in the directory `POTLIBC_PLUGIN_DIR`.
+`atoms` defaults to 0.
+The engine ABI is Angstrom in and eV out.
+The plugin converts to Bohr and Hartree.
+A cell pointer is required, and the plugin does not apply periodic boundaries.
+See [the potlibc engine page](https://rgpot.rgoswami.me/howto/potlibc-engine.html).
 
 ```bash
 rgpot-ipi-driver --pot "LJ u0 0.0104 psi 3.40 cutoff 8.5" --species 'Ar*108' -u -a rgpot
@@ -28693,6 +28757,10 @@ rgpot-ipi-driver --pot "Name [key value ...]" (--species LIST | --species-from F
   `--species-from FILE` (an `.xyz`, `.extxyz` or eOn `.con` file).
   The i-PI protocol carries no species, so the list has one entry per atom in
   server order.
+  The name `potlibc` takes `id` (a catalog id) and optional `atoms` (default 0).
+  It loads `libpotlibc_engine.so`.
+  `RGPOT_POTLIBC_ENGINE` names that file.
+  `POTLIBC_PLUGIN_DIR` is its directory when that path is unset.
   Socket options follow
   `i-pi-py_driver`: `-u, --unix`, `-a, --address` (default `localhost`), `-p, --port` (default 12345, ignored with `-u`) and `-S, --sockets-prefix` (default `/tmp/ipi_`).
   Other options are `--cutoff A`, `--preserve-open-cell` (pass a singular cell
@@ -41778,6 +41846,7 @@ Options come as `key value` pairs separated by spaces.
 | `EMT`             | `parameters` (`asap` or `rasmussen`)                                     | yes    |
 | `EAMCell`         | none                                                                     | yes    |
 | `CPMD`            | `params`, a serialized `CPMDParams` file                                 | no     |
+| `potlibc`         | `id`, `atoms` (0 for a fixed-size surface)                               | no     |
 
 A build with the Fortran potentials also accepts `SWSi`, `LenoskySi`, `CuH2` and
 `EAMAl` (with a stress), and `EDIP` and `FeHe` (without one).
@@ -41788,6 +41857,23 @@ an all-silicon one.
 `EAMTable` needs `-Dwith_eam_table=true`.
 `CPMD` is present in RPC-enabled builds and loads `libcpmdc` from
 `CPMDParams.enginePath` or `CPMDC_LIBRARY`.
+`potlibc` loads `libpotlibc_engine.so` at run time.
+`id` is a catalog id such as `h3lsth`.
+`atoms` is the count for a variable-size surface and defaults to 0.
+`RGPOT_POTLIBC_ENGINE` is the plugin path.
+`POTLIBC_PLUGIN_DIR` is used only when that path is unset, and is the directory
+that contains the plugin.
+The call uses the engine ABI.
+Positions are Angstrom.
+Energy is eV.
+Forces are eV/Angstrom.
+The plugin converts to Bohr and Hartree.
+A cell pointer is required.
+The plugin does not fold coordinates.
+There is no periodic boundary, cutoff or stress.
+
+See [the potlibc engine page](https://rgpot.rgoswami.me/howto/potlibc-engine.html).
+
 Its `format` also accepts `eam`, `alloy`, `eam/alloy` and `eam/fs`.
 Without `format`, the suffix decides: `.eam.alloy` or `.setfl` is `setfl`,
 `.eam.fs` is `fs`, and `.eam` is `funcfl`.
@@ -41961,6 +42047,12 @@ calling git. The MSYS runtime otherwise turns HEAD^{tree} into
 HEAD^tree, and rev-parse exits 128.
 
 rgpot-pair turns floating-point contraction off for the Morse and Gupta C kernels under clang-cl, and passes /fp:precise to MSVC in place of a GCC option it ignored. GCC and Clang builds keep -ffp-contract=off.
+
+`rgpot-ipi-driver` can serve a potlibc catalog id.
+`--pot "potlibc id h3lsth"` loads `libpotlibc_engine.so` from
+`RGPOT_POTLIBC_ENGINE`, or from `POTLIBC_PLUGIN_DIR` when that path is
+unset, and evaluates that surface.
+A missing plugin or an unknown id is an error.
 
 The potserv capabilities message now says whether a potential applies
 periodic boundaries.

@@ -287,6 +287,15 @@ It is built with =-Dwith_ipi= and installed with the other engine programs.
 It wraps =IPIDriver= around any potential that =engines/pot_spec.hpp= builds.
 [[file:potential_names.org][Potential names and options]] lists the names.
 =--list= prints the names this build accepts.
+=potlibc= is one of those names.
+It dlopens =libpotlibc_engine.so= and serves the catalog id given as =id=.
+The library is the path in =RGPOT_POTLIBC_ENGINE=, or
+=libpotlibc_engine.so= in the directory =POTLIBC_PLUGIN_DIR=.
+=atoms= defaults to 0.
+The engine ABI is Angstrom in and eV out.
+The plugin converts to Bohr and Hartree.
+A cell pointer is required, and the plugin does not apply periodic boundaries.
+See [[file:../howto/potlibc-engine.org][the potlibc engine page]].
 
 #+attr_rgpot: syntax a driver connects to a server that is already running
 #+begin_src bash

@@ -121,6 +121,10 @@ rgpot-ipi-driver --pot "Name [key value ...]" (--species LIST | --species-from F
   =--species-from FILE= (an =.xyz=, =.extxyz= or eOn =.con= file).
   The i-PI protocol carries no species, so the list has one entry per atom in
   server order.
+  The name =potlibc= takes =id= (a catalog id) and optional =atoms= (default 0).
+  It loads =libpotlibc_engine.so=.
+  =RGPOT_POTLIBC_ENGINE= names that file.
+  =POTLIBC_PLUGIN_DIR= is its directory when that path is unset.
   Socket options follow
   =i-pi-py_driver=: =-u, --unix=, =-a, --address= (default =localhost=), =-p, --port= (default 12345, ignored with =-u=) and =-S, --sockets-prefix= (default =/tmp/ipi_=).
   Other options are =--cutoff A=, =--preserve-open-cell= (pass a singular cell
