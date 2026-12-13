@@ -231,5 +231,6 @@ __all__ = [
     "has_xckernel",
     "has_fortran_pots",
     "ase",
+    "citation_bibtex",
     "__version__",
 ]
