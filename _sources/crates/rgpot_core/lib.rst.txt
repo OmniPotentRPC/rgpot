@@ -72,6 +72,7 @@ Crate ``rgpot_core``
       eindir
       c_api
       version
+      citations
       Potentials_capnp
       compat
       profile

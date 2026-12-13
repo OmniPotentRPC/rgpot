@@ -1,0 +1,216 @@
+=================
+``mod citations``
+=================
+
+
+.. rust:module:: rgpot_core::citations
+   :index: 0
+   :vis: pub
+
+
+   .. rust:use:: rgpot_core::citations
+      :used_name: self
+
+
+   .. rust:use:: rgpot_core
+      :used_name: crate
+
+
+   .. rust:use:: std::env
+      :used_name: env
+
+
+   .. rust:use:: std::fs
+      :used_name: fs
+
+
+   .. rust:use:: std::io::Write
+      :used_name: Write
+
+
+   .. rust:use:: std::io
+      :used_name: io
+
+
+   .. rust:use:: std::path::Path
+      :used_name: Path
+
+
+   .. rust:use:: std::sync::atomic::AtomicU64
+      :used_name: AtomicU64
+
+
+   .. rust:use:: std::sync::atomic::Ordering
+      :used_name: Ordering
+
+
+   .. rubric:: Variables
+
+
+   .. rust:variable:: rgpot_core::citations::BANNER_HEADER
+      :index: 0
+      :vis: pub
+      :toc: const BANNER_HEADER
+      :layout: [{"type":"keyword","value":"const"},{"type":"space"},{"type":"name","value":"BANNER_HEADER"},{"type":"punctuation","value":": "},{"type":"punctuation","value":"&"},{"type":"link","value":"str","target":"str"}]
+
+
+   .. rust:variable:: rgpot_core::citations::BIBTEX_FILENAME
+      :index: 0
+      :vis: pub
+      :toc: const BIBTEX_FILENAME
+      :layout: [{"type":"keyword","value":"const"},{"type":"space"},{"type":"name","value":"BIBTEX_FILENAME"},{"type":"punctuation","value":": "},{"type":"punctuation","value":"&"},{"type":"link","value":"str","target":"str"}]
+
+
+   .. rust:variable:: rgpot_core::citations::ENTRIES
+      :index: 0
+      :vis: pub
+      :toc: const ENTRIES
+      :layout: [{"type":"keyword","value":"const"},{"type":"space"},{"type":"name","value":"ENTRIES"},{"type":"punctuation","value":": "},{"type":"punctuation","value":"["},{"type":"link","value":"CitationEntry","target":"CitationEntry"},{"type":"punctuation","value":"; "},{"type":"literal","value":"2"},{"type":"punctuation","value":"]"}]
+
+
+   .. rust:variable:: rgpot_core::citations::ENV_DISABLE
+      :index: 0
+      :vis: pub
+      :toc: const ENV_DISABLE
+      :layout: [{"type":"keyword","value":"const"},{"type":"space"},{"type":"name","value":"ENV_DISABLE"},{"type":"punctuation","value":": "},{"type":"punctuation","value":"&"},{"type":"link","value":"str","target":"str"}]
+
+
+   .. rust:variable:: rgpot_core::citations::SOFTWARE
+      :index: 0
+      :vis: pub
+      :toc: const SOFTWARE
+      :layout: [{"type":"keyword","value":"const"},{"type":"space"},{"type":"name","value":"SOFTWARE"},{"type":"punctuation","value":": "},{"type":"punctuation","value":"&"},{"type":"link","value":"str","target":"str"}]
+
+
+   .. rubric:: Functions
+
+
+   .. rust:function:: rgpot_core::citations::active_entries
+      :index: 0
+      :vis: pub
+      :layout: [{"type":"keyword","value":"fn"},{"type":"space"},{"type":"name","value":"active_entries"},{"type":"punctuation","value":"("},{"type":"punctuation","value":")"},{"type":"space"},{"type":"returns"},{"type":"space"},{"type":"link","value":"Vec","target":"Vec"},{"type":"punctuation","value":"<"},{"type":"punctuation","value":"&"},{"type":"lifetime","value":"'static"},{"type":"space"},{"type":"link","value":"CitationEntry","target":"CitationEntry"},{"type":"punctuation","value":">"}]
+
+
+   .. rust:function:: rgpot_core::citations::cite
+      :index: 0
+      :vis: pub
+      :layout: [{"type":"keyword","value":"fn"},{"type":"space"},{"type":"name","value":"cite"},{"type":"punctuation","value":"("},{"type":"name","value":"key"},{"type":"punctuation","value":": "},{"type":"link","value":"CiteKey","target":"CiteKey"},{"type":"punctuation","value":")"}]
+
+
+   .. rust:function:: rgpot_core::citations::emit_citations
+      :index: 0
+      :vis: pub
+      :layout: [{"type":"keyword","value":"fn"},{"type":"space"},{"type":"name","value":"emit_citations"},{"type":"punctuation","value":"("},{"type":"name","value":"out_dir"},{"type":"punctuation","value":": "},{"type":"link","value":"Option","target":"Option"},{"type":"punctuation","value":"<"},{"type":"punctuation","value":"&"},{"type":"link","value":"Path","target":"Path"},{"type":"punctuation","value":">"},{"type":"punctuation","value":", "},{"type":"name","value":"cli_no_cite"},{"type":"punctuation","value":": "},{"type":"link","value":"bool","target":"bool"},{"type":"punctuation","value":")"}]
+
+
+   .. rust:function:: rgpot_core::citations::format_banner
+      :index: 0
+      :vis: pub
+      :layout: [{"type":"keyword","value":"fn"},{"type":"space"},{"type":"name","value":"format_banner"},{"type":"punctuation","value":"("},{"type":"name","value":"bib_written_path"},{"type":"punctuation","value":": "},{"type":"link","value":"Option","target":"Option"},{"type":"punctuation","value":"<"},{"type":"punctuation","value":"&"},{"type":"link","value":"str","target":"str"},{"type":"punctuation","value":">"},{"type":"punctuation","value":")"},{"type":"space"},{"type":"returns"},{"type":"space"},{"type":"link","value":"String","target":"String"}]
+
+
+   .. rust:function:: rgpot_core::citations::format_bibtex
+      :index: 0
+      :vis: pub
+      :layout: [{"type":"keyword","value":"fn"},{"type":"space"},{"type":"name","value":"format_bibtex"},{"type":"punctuation","value":"("},{"type":"punctuation","value":")"},{"type":"space"},{"type":"returns"},{"type":"space"},{"type":"link","value":"String","target":"String"}]
+
+
+   .. rust:function:: rgpot_core::citations::is_suppressed
+      :index: 0
+      :vis: pub
+      :layout: [{"type":"keyword","value":"fn"},{"type":"space"},{"type":"name","value":"is_suppressed"},{"type":"punctuation","value":"("},{"type":"name","value":"cli_no_cite"},{"type":"punctuation","value":": "},{"type":"link","value":"bool","target":"bool"},{"type":"punctuation","value":")"},{"type":"space"},{"type":"returns"},{"type":"space"},{"type":"link","value":"bool","target":"bool"}]
+
+
+   .. rust:function:: rgpot_core::citations::reset
+      :index: 0
+      :vis: pub
+      :layout: [{"type":"keyword","value":"fn"},{"type":"space"},{"type":"name","value":"reset"},{"type":"punctuation","value":"("},{"type":"punctuation","value":")"}]
+
+
+   .. rust:function:: rgpot_core::citations::write_bibtex
+      :index: 0
+      :vis: pub
+      :layout: [{"type":"keyword","value":"fn"},{"type":"space"},{"type":"name","value":"write_bibtex"},{"type":"punctuation","value":"("},{"type":"name","value":"path"},{"type":"punctuation","value":": "},{"type":"punctuation","value":"&"},{"type":"link","value":"Path","target":"Path"},{"type":"punctuation","value":")"},{"type":"space"},{"type":"returns"},{"type":"space"},{"type":"link","value":"io","target":"io"},{"type":"punctuation","value":"::"},{"type":"name","value":"Result"},{"type":"punctuation","value":"<"},{"type":"punctuation","value":"("},{"type":"punctuation","value":")"},{"type":"punctuation","value":">"}]
+
+
+   .. rubric:: Enums
+
+
+   .. rust:enum:: rgpot_core::citations::CiteKey
+      :index: 1
+      :vis: pub
+      :layout: [{"type":"keyword","value":"enum"},{"type":"space"},{"type":"name","value":"CiteKey"}]
+
+
+      .. rust:struct:: rgpot_core::citations::CiteKey::RgpotSoftware
+         :index: 2
+         :vis: pub
+         :toc: RgpotSoftware
+         :layout: [{"type":"name","value":"RgpotSoftware"}]
+
+
+      .. rust:struct:: rgpot_core::citations::CiteKey::Metatomic
+         :index: 2
+         :vis: pub
+         :toc: Metatomic
+         :layout: [{"type":"name","value":"Metatomic"}]
+
+
+   .. rubric:: Structs and Unions
+
+
+   .. rust:struct:: rgpot_core::citations::CitationEntry
+      :index: 1
+      :vis: pub
+      :toc: struct CitationEntry
+      :layout: [{"type":"keyword","value":"struct"},{"type":"space"},{"type":"name","value":"CitationEntry"}]
+
+
+      .. rust:variable:: rgpot_core::citations::CitationEntry::key
+         :index: 2
+         :vis: pub
+         :toc: key
+         :layout: [{"type":"name","value":"key"},{"type":"punctuation","value":": "},{"type":"punctuation","value":"&"},{"type":"lifetime","value":"'static"},{"type":"space"},{"type":"link","value":"str","target":"str"}]
+
+
+      .. rust:variable:: rgpot_core::citations::CitationEntry::label
+         :index: 2
+         :vis: pub
+         :toc: label
+         :layout: [{"type":"name","value":"label"},{"type":"punctuation","value":": "},{"type":"punctuation","value":"&"},{"type":"lifetime","value":"'static"},{"type":"space"},{"type":"link","value":"str","target":"str"}]
+
+
+      .. rust:variable:: rgpot_core::citations::CitationEntry::doi
+         :index: 2
+         :vis: pub
+         :toc: doi
+         :layout: [{"type":"name","value":"doi"},{"type":"punctuation","value":": "},{"type":"punctuation","value":"&"},{"type":"lifetime","value":"'static"},{"type":"space"},{"type":"link","value":"str","target":"str"}]
+
+
+      .. rust:variable:: rgpot_core::citations::CitationEntry::citation
+         :index: 2
+         :vis: pub
+         :toc: citation
+         :layout: [{"type":"name","value":"citation"},{"type":"punctuation","value":": "},{"type":"punctuation","value":"&"},{"type":"lifetime","value":"'static"},{"type":"space"},{"type":"link","value":"str","target":"str"}]
+
+
+      .. rust:variable:: rgpot_core::citations::CitationEntry::bibtex
+         :index: 2
+         :vis: pub
+         :toc: bibtex
+         :layout: [{"type":"name","value":"bibtex"},{"type":"punctuation","value":": "},{"type":"punctuation","value":"&"},{"type":"lifetime","value":"'static"},{"type":"space"},{"type":"link","value":"str","target":"str"}]
+
+
+      .. rust:variable:: rgpot_core::citations::CitationEntry::own
+         :index: 2
+         :vis: pub
+         :toc: own
+         :layout: [{"type":"name","value":"own"},{"type":"punctuation","value":": "},{"type":"link","value":"bool","target":"bool"}]
+
+
+      .. rust:variable:: rgpot_core::citations::CitationEntry::always
+         :index: 2
+         :vis: pub
+         :toc: always
+         :layout: [{"type":"name","value":"always"},{"type":"punctuation","value":": "},{"type":"link","value":"bool","target":"bool"}]
+

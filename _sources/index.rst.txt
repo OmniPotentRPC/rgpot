@@ -123,6 +123,7 @@ See:
    reference/potential_names
    api/index
    changelog
+   stats
 
 .. toctree::
    :maxdepth: 2
