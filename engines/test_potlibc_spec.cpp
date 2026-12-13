@@ -16,6 +16,10 @@
 #include <stdexcept>
 #include <string>
 #if defined(_WIN32)
+#include "rgpot/abi/DynLib.hpp"
+#include "rgpot/engine_c_abi.h"
+
+#include <climits>
 #include <process.h>
 #else
 #include <unistd.h>
@@ -101,6 +105,119 @@ int expect_joined(const char *dir, const char *file, const char *want) {
   }
   return 0;
 }
+
+#if defined(_WIN32)
+std::wstring acp_wide(const std::string &text) {
+  if (text.empty() || text.size() > static_cast<std::size_t>(INT_MAX)) {
+    return {};
+  }
+  const int bytes = static_cast<int>(text.size());
+  const int needed =
+      MultiByteToWideChar(CP_ACP, 0, text.data(), bytes, nullptr, 0);
+  if (needed <= 0) {
+    return {};
+  }
+  std::wstring wide(static_cast<std::size_t>(needed), L'\0');
+  const int written = MultiByteToWideChar(CP_ACP, 0, text.data(), bytes,
+                                          wide.data(), needed);
+  if (written != needed) {
+    return {};
+  }
+  return wide;
+}
+
+// Meson passes the fixture as a host path. Wine maps the Unix root to Z:.
+std::string windows_source(std::string path) {
+  if (!path.empty() && path[0] == '/') {
+    path.insert(0, "Z:");
+  }
+  for (char &ch : path) {
+    if (ch == '/') {
+      ch = '\\';
+    }
+  }
+  return path;
+}
+
+// LoadLibraryA rejects a \\?\ path of 261 characters or more. The
+// directory search opens that joined name through DynLib.
+int load_long_extended_path(const std::string &fixture) {
+  const char *file = "potlibc_engine.dll";
+  std::string directory = "\\\\?\\C:\\rgpot-long\\";
+  directory += std::to_string(GetCurrentProcessId());
+  directory.push_back('-');
+  // 287 is past the LoadLibraryA limit. The last component stays under
+  // the 255-character Windows component limit.
+  constexpr std::size_t joined_len = 287;
+  const std::size_t dir_len = joined_len - 1 - std::strlen(file);
+  if (directory.size() >= dir_len) {
+    return fail("the long directory prefix is already too long");
+  }
+  directory.append(dir_len - directory.size(), 'b');
+  const auto slash = directory.find_last_of('\\');
+  if (slash == std::string::npos || directory.size() - slash - 1 > 255) {
+    return fail("the long directory component exceeds 255 characters");
+  }
+  const std::string joined = rgpot::spec::join_plugin_dir(directory, file);
+  const std::string expect = directory + "\\" + file;
+  if (joined != expect || joined.size() < 261) {
+    return fail("joined long path is " + std::to_string(joined.size()) +
+                " characters: " + joined);
+  }
+  const std::wstring root = acp_wide("\\\\?\\C:\\rgpot-long");
+  if (root.empty() || (CreateDirectoryW(root.c_str(), nullptr) == 0 &&
+                       GetLastError() != ERROR_ALREADY_EXISTS)) {
+    return fail("could not create C:\\rgpot-long");
+  }
+  const std::wstring wide_dir = acp_wide(directory);
+  if (wide_dir.empty() || (CreateDirectoryW(wide_dir.c_str(), nullptr) == 0 &&
+                           GetLastError() != ERROR_ALREADY_EXISTS)) {
+    return fail("could not create the long directory");
+  }
+  const std::wstring wide_src = acp_wide(windows_source(fixture));
+  const std::wstring wide_dst = acp_wide(joined);
+  if (wide_src.empty() || wide_dst.empty() ||
+      CopyFileW(wide_src.c_str(), wide_dst.c_str(), FALSE) == 0) {
+    return fail("could not copy the fixture onto the long path (" +
+                std::to_string(GetLastError()) + ")");
+  }
+  {
+    rgpot::DynLib lib;
+    try {
+      lib.open(joined, false);
+    } catch (const std::exception &err) {
+      return fail(err.what());
+    }
+    using AbiVersion = int (*)();
+    const auto abi = lib.sym<AbiVersion>("rgpot_engine_abi_version");
+    if (abi() != RGPOT_ENGINE_ABI_VERSION) {
+      return fail("the long path loaded the wrong engine ABI");
+    }
+  }
+  const Env full("RGPOT_POTLIBC_ENGINE", nullptr);
+  const Env dir("POTLIBC_PLUGIN_DIR", directory.c_str());
+  const rgpot::spec::Built built =
+      rgpot::spec::build("potlibc", {{"id", "fixture"}}, 0.0);
+  if (!built.pot) {
+    return fail(built.error);
+  }
+  const double pos[3] = {1.0, -1.0, 0.5};
+  const int z[1] = {1};
+  const double box[9] = {10, 0, 0, 0, 10, 0, 0, 0, 10};
+  double forces[3] = {};
+  rgpot::ForceOut got{};
+  got.F = forces;
+  const rgpot::ForceInput in{1, pos, z, box, false};
+  built.eval(in, &got);
+  if (got.energy != 0.5 || forces[0] != -1.0 || forces[1] != 1.0 ||
+      forces[2] != -0.5) {
+    return fail("a long \\\\?\\ path did not load the fixture");
+  }
+  DeleteFileW(wide_dst.c_str());
+  RemoveDirectoryW(wide_dir.c_str());
+  return 0;
+}
+#endif
 
 } // namespace
 
@@ -421,6 +538,9 @@ int main(int argc, char **argv) {
                     "C:\\nosuch\\potlibc_engine.dll") != 0 ||
       expect_joined("C:/nosuch/", "potlibc_engine.dll",
                     "C:/nosuch/potlibc_engine.dll") != 0) {
+    return 1;
+  }
+  if (load_long_extended_path(fixture) != 0) {
     return 1;
   }
 #endif

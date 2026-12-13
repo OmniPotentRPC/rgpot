@@ -8,6 +8,7 @@ On Windows the host opens `potlibc_engine.dll` and then `libpotlibc_engine.dll`,
 and a file that does not load does not hide the next.
 A `POTLIBC_PLUGIN_DIR` of `C:` stays drive-relative.
 A directory that starts with `\\?\` is joined with a backslash.
+A Windows path of that form still opens when it is longer than 260 characters.
 `POTLIBC_PLUGIN_DIR` is where potlibc finds `libpotlibc-<id>.so`.
 When that variable is set, potlibc ignores its install directory.
 A missing plugin or an unknown id is an error.
