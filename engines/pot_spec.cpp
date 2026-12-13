@@ -2,6 +2,7 @@
 // Copyright 2023--present rgpot developers
 
 #include "pot_spec.hpp"
+#include "potlibc_join.hpp"
 
 #include "rgpot/Born/BornPot.hpp"
 #include "rgpot/Buckingham/BuckinghamPot.hpp"
@@ -534,17 +535,6 @@ const char *potlibc_plugin_names_text() {
 #else
   return potlibc_plugin_filename();
 #endif
-}
-
-std::string join_plugin_dir(const std::string &dir, const char *file) {
-  if (dir.empty()) {
-    return file;
-  }
-  const char last = dir.back();
-  if (last == '/' || last == '\\') {
-    return dir + file;
-  }
-  return dir + "/" + file;
 }
 
 /// RGPOT_POTLIBC_ENGINE names the engine file. When it is set and

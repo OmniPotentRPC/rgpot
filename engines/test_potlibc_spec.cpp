@@ -6,6 +6,7 @@
 // and one drives a fixture library that speaks the engine ABI.
 
 #include "pot_spec.hpp"
+#include "potlibc_join.hpp"
 
 #include <cstdint>
 #include <cstdio>
@@ -89,6 +90,14 @@ int expect_error(const rgpot::spec::Built &built, const char *needle) {
   }
   if (!has(built.error, needle)) {
     return fail(built.error + " (missing '" + needle + "')");
+  }
+  return 0;
+}
+
+int expect_joined(const char *dir, const char *file, const char *want) {
+  const std::string got = rgpot::spec::join_plugin_dir(dir, file);
+  if (got != want) {
+    return fail(std::string(dir) + " + " + file + " joined as " + got);
   }
   return 0;
 }
@@ -281,6 +290,36 @@ int main(int argc, char **argv) {
       return fail("POTLIBC_PLUGIN_DIR did not load the fixture");
     }
   }
+  {
+    std::string slashed = plugin_dir_text;
+    const char sep =
+#if defined(_WIN32)
+        slashed.find('\\') != std::string::npos ? '\\' :
+#endif
+                                                 '/';
+    if (slashed.back() != '/' && slashed.back() != '\\') {
+      slashed.push_back(sep);
+    }
+    const Env full("RGPOT_POTLIBC_ENGINE", nullptr);
+    const Env dir("POTLIBC_PLUGIN_DIR", slashed.c_str());
+    const rgpot::spec::Built built =
+        rgpot::spec::build("potlibc", {{"id", "fixture"}}, 0.0);
+    if (!built.pot) {
+      return fail(built.error);
+    }
+    const double pos[3] = {1.0, -1.0, 0.5};
+    const int z[1] = {1};
+    const double box[9] = {10, 0, 0, 0, 10, 0, 0, 0, 10};
+    double forces[3] = {};
+    rgpot::ForceOut out{};
+    out.F = forces;
+    const rgpot::ForceInput in{1, pos, z, box, false};
+    built.eval(in, &out);
+    if (out.energy != 0.5 || forces[0] != -1.0 || forces[1] != 1.0 ||
+        forces[2] != -0.5) {
+      return fail("a trailing separator hid the engine");
+    }
+  }
 #if defined(_WIN32)
   {
     const std::filesystem::path alt = plugin_dir / "fallback";
@@ -335,6 +374,67 @@ int main(int argc, char **argv) {
         expect_error(refused, "libpotlibc_engine.dll") != 0) {
       return 1;
     }
+  }
+  if (expect_joined("C:", "potlibc_engine.dll", "C:potlibc_engine.dll") != 0 ||
+      expect_joined("C:", "libpotlibc_engine.dll",
+                    "C:libpotlibc_engine.dll") != 0 ||
+      expect_joined("c:", "potlibc_engine.dll", "c:potlibc_engine.dll") != 0) {
+    return 1;
+  }
+  if (expect_joined("\\\\?\\C:\\nosuch", "potlibc_engine.dll",
+                    "\\\\?\\C:\\nosuch\\potlibc_engine.dll") != 0 ||
+      expect_joined("\\\\?\\C:\\nosuch", "libpotlibc_engine.dll",
+                    "\\\\?\\C:\\nosuch\\libpotlibc_engine.dll") != 0) {
+    return 1;
+  }
+  if (expect_joined("\\\\?\\UNC\\server\\share", "potlibc_engine.dll",
+                    "\\\\?\\UNC\\server\\share\\potlibc_engine.dll") != 0 ||
+      expect_joined("\\\\?\\UNC\\server\\share", "libpotlibc_engine.dll",
+                    "\\\\?\\UNC\\server\\share\\libpotlibc_engine.dll") != 0) {
+    return 1;
+  }
+  if (expect_joined("\\\\?\\C:/dir", "potlibc_engine.dll",
+                    "\\\\?\\C:\\dir\\potlibc_engine.dll") != 0 ||
+      expect_joined("\\\\?\\C:/dir", "libpotlibc_engine.dll",
+                    "\\\\?\\C:\\dir\\libpotlibc_engine.dll") != 0 ||
+      expect_joined("\\\\?\\C:/dir/", "potlibc_engine.dll",
+                    "\\\\?\\C:\\dir\\potlibc_engine.dll") != 0 ||
+      expect_joined("\\\\?\\C:/dir/", "libpotlibc_engine.dll",
+                    "\\\\?\\C:\\dir\\libpotlibc_engine.dll") != 0 ||
+      expect_joined("\\\\?\\C:\\dir\\", "potlibc_engine.dll",
+                    "\\\\?\\C:\\dir\\potlibc_engine.dll") != 0 ||
+      expect_joined("\\\\?\\C:\\dir\\", "libpotlibc_engine.dll",
+                    "\\\\?\\C:\\dir\\libpotlibc_engine.dll") != 0 ||
+      expect_joined("\\\\?\\UNC\\server/share", "potlibc_engine.dll",
+                    "\\\\?\\UNC\\server\\share\\potlibc_engine.dll") != 0 ||
+      expect_joined("\\\\?\\UNC\\server/share", "libpotlibc_engine.dll",
+                    "\\\\?\\UNC\\server\\share\\libpotlibc_engine.dll") != 0) {
+    return 1;
+  }
+  if (expect_joined("\\\\server\\share", "potlibc_engine.dll",
+                    "\\\\server\\share/potlibc_engine.dll") != 0 ||
+      expect_joined("\\\\server\\share", "libpotlibc_engine.dll",
+                    "\\\\server\\share/libpotlibc_engine.dll") != 0) {
+    return 1;
+  }
+  if (expect_joined("C:\\nosuch\\", "potlibc_engine.dll",
+                    "C:\\nosuch\\potlibc_engine.dll") != 0 ||
+      expect_joined("C:/nosuch/", "potlibc_engine.dll",
+                    "C:/nosuch/potlibc_engine.dll") != 0) {
+    return 1;
+  }
+#endif
+  if (expect_joined("/opt/potlibc", "libpotlibc_engine.so",
+                    "/opt/potlibc/libpotlibc_engine.so") != 0 ||
+      expect_joined("/opt/potlibc/", "libpotlibc_engine.so",
+                    "/opt/potlibc/libpotlibc_engine.so") != 0) {
+    return 1;
+  }
+#if !defined(_WIN32)
+  if (expect_joined("C:", "potlibc_engine.dll", "C:/potlibc_engine.dll") != 0 ||
+      expect_joined("\\\\?\\C:\\nosuch", "potlibc_engine.dll",
+                    "\\\\?\\C:\\nosuch/potlibc_engine.dll") != 0) {
+    return 1;
   }
 #endif
   // release() leaves the engine mapped, so Windows can refuse the delete

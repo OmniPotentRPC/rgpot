@@ -5294,6 +5294,16 @@ The host uses that directory for the engine file only when
 engine.
 On Windows the host opens `potlibc_engine.dll` and then `libpotlibc_engine.dll`,
 and keeps the first that loads.
+A directory that is only a drive letter, such as `C:`, stays drive-relative.
+The joined name is `C:potlibc_engine.dll`.
+A directory that starts with `\\?\` has every slash rewritten to a backslash.
+Trailing separators are removed, and exactly one backslash is placed before the
+file name.
+That prefix does not treat a slash as a separator.
+A doubled backslash does not load.
+A directory that already ends in a slash or a backslash keeps that separator,
+unless the directory starts with `\\?\`.
+An ordinary UNC directory is joined with a slash.
 On macOS the file is `libpotlibc_engine.dylib`.
 A set engine path that does not open is an error, and the directory is not
 tried.
@@ -42091,6 +42101,8 @@ A name with no slash or backslash, including `C:name.dll`, is refused before the
 file is opened, and `POTLIBC_PLUGIN_DIR` is not used instead.
 On Windows the host opens `potlibc_engine.dll` and then `libpotlibc_engine.dll`,
 and a file that does not load does not hide the next.
+A `POTLIBC_PLUGIN_DIR` of `C:` stays drive-relative.
+A directory that starts with `\\?\` is joined with a backslash.
 `POTLIBC_PLUGIN_DIR` is where potlibc finds `libpotlibc-<id>.so`.
 When that variable is set, potlibc ignores its install directory.
 A missing plugin or an unknown id is an error.
