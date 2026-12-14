@@ -117,7 +117,7 @@ Each step's relative error is printed next to the =STRESS_ERROR= line,
 then the two coarse ratios and the roundoff bound.
 The 1e-3 to 1e-4 ratio and the 1e-4 to 1e-5 ratio must sit in [50, 200].
 That window is a factor of two around 100, the square of a tenfold step.
-The smallest error at 1e-5 and below must sit under the roundoff bound.
+The smallest error of the five steps must sit under the roundoff bound, 4.55e-7.
 The absolute Ewald and SPME tolerances are unchanged.
 
 #+attr_rgpot: syntax full build and test run
