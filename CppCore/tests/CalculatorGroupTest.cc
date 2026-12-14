@@ -5,6 +5,9 @@
 #include <array>
 #include <cstdio>
 #include <cstdlib>
+#if defined(__APPLE__)
+#include <cstring>
+#endif
 #if !defined(_WIN32)
 #include <dlfcn.h>
 #endif
@@ -113,6 +116,39 @@ const char *firstMissing(void *handle) {
   }
   return nullptr;
 }
+
+#if defined(__APPLE__)
+// The first of the three symbols whose address is not exported under that
+// name. Mach-O stores the C name with a leading underscore. dladdr reads
+// the symbol table of the image that owns the address. It does not take
+// the sentinel handle dlsym uses for the main executable, which faults
+// in dyld on Apple before this test reaches an assertion.
+const char *firstUnexported() {
+  struct Named {
+    const char *name;
+    const void *address;
+  };
+  const std::array<Named, 3> symbols{{
+      {"rgpot_mpi_host_abi_version",
+       reinterpret_cast<const void *>(&rgpot_mpi_host_abi_version)},
+      {"rgpot_mpi_bind_calculators",
+       reinterpret_cast<const void *>(&rgpot_mpi_bind_calculators)},
+      {"rgpot_mpi_share_bytes",
+       reinterpret_cast<const void *>(&rgpot_mpi_share_bytes)},
+  }};
+  for (const Named &symbol : symbols) {
+    Dl_info info{};
+    if (dladdr(symbol.address, &info) == 0 || info.dli_sname == nullptr)
+      return symbol.name;
+    const char *got = info.dli_sname;
+    if (got[0] == '_')
+      ++got;
+    if (std::strcmp(got, symbol.name) != 0)
+      return symbol.name;
+  }
+  return nullptr;
+}
+#endif
 #endif
 } // namespace
 
@@ -130,10 +166,11 @@ TEST_CASE("calculator-group C ABI exports unmangled symbols",
   INFO("symbol missing from " << path);
   REQUIRE(missing == nullptr);
 #elif defined(__APPLE__)
-  // dlopen of the main executable returns a handle, and dlclose of
-  // that handle unmaps the process. RTLD_MAIN_ONLY looks the symbols
-  // up in the main image and does not take a reference to drop.
-  const char *missing = firstMissing(RTLD_MAIN_ONLY);
+  // A static build has no shared library to open. dlopen of the main
+  // executable returns a sentinel, and dlclose of that sentinel unmaps
+  // the process. dlsym(RTLD_MAIN_ONLY) still faults in dyld, so the
+  // names are read from the addresses the test already links.
+  const char *missing = firstUnexported();
   INFO("symbol missing from statically linked test binary: " << missing);
   REQUIRE(missing == nullptr);
 #else

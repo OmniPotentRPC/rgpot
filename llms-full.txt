@@ -42060,10 +42060,13 @@ in eV/Angstrom^3, when the cell volume is positive. A missing or
 singular cell still leaves has_stress at 0. A force-only call keeps
 the same energy and forces. caps().periodic stays false.
 
-The calculator-group export probe on Apple looks symbols up with
-dlsym on the main executable and does not dlclose that image.
-dlclose of the handle from dlopen of the main program unmapped it.
-Library behaviour is unchanged.
+The static calculator-group probe reads its three C symbols with
+dladdr on the addresses the test already links. dlsym on
+RTLD_MAIN_ONLY still faults in dyld before any assertion.
+
+The calculator-group export probe on Apple no longer dlcloses the
+main executable. dlclose of the handle from dlopen of the main
+program unmapped it.
 
 Documentation examples that link a static librgpot also link
 rocksdb when another program in the build does. The shortest link
