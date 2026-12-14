@@ -900,20 +900,27 @@ void test_forces_and_stress() {
 
   auto validate_tensor = [&](auto &candidate, const Eval &analytic,
                              const char *name, double tolerance) {
-    constexpr double steps[] = {1e-3, 1e-4, 1e-5, 1e-6, 1e-7};
+    constexpr std::size_t nsteps = 5;
+    constexpr double steps[nsteps] = {1e-3, 1e-4, 1e-5, 1e-6, 1e-7};
+    double step_error[nsteps];
     double at_target = 0.0;
     double best_other = std::numeric_limits<double>::infinity();
-    for (double step : steps) {
-      const double error =
-          stress_relative_error(analytic, fd_stress(candidate, pos, z, box, step));
-      if (step == 1e-5) {
-        at_target = error;
+    for (std::size_t i = 0; i < nsteps; ++i) {
+      step_error[i] = stress_relative_error(
+          analytic, fd_stress(candidate, pos, z, box, steps[i]));
+      if (steps[i] == 1e-5) {
+        at_target = step_error[i];
       } else {
-        best_other = std::min(best_other, error);
+        best_other = std::min(best_other, step_error[i]);
       }
     }
     std::cout << "STRESS_ERROR " << name << ' ' << std::setprecision(12)
               << at_target << '\n';
+    for (std::size_t i = 0; i < nsteps; ++i) {
+      std::cout << "STRESS_STEP " << name << ' ' << std::setprecision(12)
+                << steps[i] << ' ' << step_error[i] << " best_other "
+                << best_other << '\n';
+    }
     check(at_target <= tolerance, "stress agrees with triclinic strain FD");
     check(at_target <= best_other * 1.25 + 1e-12,
           "stress strain-step sweep has a convergence plateau");
