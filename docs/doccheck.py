@@ -2423,9 +2423,7 @@ def _compile_c(block: Block, info: BuildInfo, root: Path) -> tuple[str, str]:
         lacking = _lacks_client_only_libs(info, names)
         if lacking:
             return "skip", f"client-only build has no lib{', lib'.join(lacking)}"
-        linker, args = _meson_link(info, names, block.lang) or (
-            [compiler], [f"-L{d}" for d in info.lib_dirs] + [f"-l{name}" for name in names]
-        )
+        linker, args = _snippet_link(info, names, block.lang, compiler)
         search_path = (compile_env or os.environ).get("PATH", "")
         resolved_linker = linker[0] if (os.path.isabs(linker[0]) and os.access(linker[0], os.X_OK)) else shutil.which(linker[0], path=search_path)
         if not resolved_linker:
@@ -2467,17 +2465,104 @@ def _meson_link(info: BuildInfo, names: list[str], lang: str) -> tuple[list[str]
     return best["linker"], _with_static_cache_deps(lines, best["parameters"])
 
 
-def _with_static_cache_deps(lines: list, params: list[str]) -> list[str]:
-    """Name rocksdb when the shortest link line left it off.
+def _snippet_link(
+    info: BuildInfo, names: list[str], lang: str, compiler: str
+) -> tuple[list[str], list[str]]:
+    """Link line for a snippet.
 
-    A static archive pulls PotentialCache.cc.o once a snippet references
-    the cache through Potential.hpp. The shortest program that links
-    librgpot may never reference the cache, so its link line does not
-    name rocksdb, and Mach-O then reports the cache's undefined symbols.
-    Another program in the same build does name it. Copy that library,
-    and any -L entry beside it, onto the short line.
+    Only project libraries are passed to ``_meson_link``. A system
+    library such as ``pthread`` is not a target. Passing it makes that
+    lookup return nothing, so the Darwin rocksdb archive is never
+    appended. Each system library the block names is added after the
+    recorded parameters when they do not already name it: ``-pthread``
+    for ``pthread``, ``-l<name>`` for the others.
+    """
+    libraries = {t["name"] for t in info.targets if t["type"].endswith("library")}
+    linked = _meson_link(info, [name for name in names if name in libraries], lang)
+    if linked is None:
+        return [compiler], [f"-L{d}" for d in info.lib_dirs] + [f"-l{name}" for name in names]
+    linker, args = linked
+    args = list(args)
+    for name in names:
+        if name in libraries:
+            continue
+        if name == "pthread":
+            if "-pthread" not in args and "-lpthread" not in args:
+                args.append("-pthread")
+        elif f"-l{name}" not in args:
+            args.append(f"-l{name}")
+    return linker, args
+
+
+# The static rocksdb archive's CMake interface. pkg-config lists only
+# -lrocksdb. On Darwin that selects librocksdb.dylib, whose C++ symbols
+# are private, so the cache's references stay undefined. The archive
+# needs these after it: a single-pass link does not rescan.
+_ROCKSDB_ARCHIVE_DEPS = ("-lsnappy", "-llz4", "-lzstd", "-lz", "-lgflags")
+
+
+def _rocksdb_parameter(param: str) -> bool:
+    if param == "-lrocksdb":
+        return True
+    return os.path.basename(param).startswith("librocksdb.")
+
+
+def _darwin_static_rocksdb(pools: list[list[str]]) -> str | None:
+    """Full path of librocksdb.a when this Darwin build has one.
+
+    `-lrocksdb` prefers the dylib in the same directory. The archive is
+    what exports the C++ API the cache calls.
+    """
+    if sys.platform != "darwin":
+        return None
+    for params in pools:
+        dirs = [p[2:] for p in params if p.startswith("-L") and len(p) > 2]
+        named = [p for p in params if _rocksdb_parameter(p) and p != "-lrocksdb"]
+        for path in named:
+            archive = os.path.join(os.path.dirname(path), "librocksdb.a")
+            if os.path.isfile(archive):
+                return archive
+        if any(p == "-lrocksdb" for p in params) or named:
+            for directory in dirs:
+                archive = os.path.join(directory, "librocksdb.a")
+                if os.path.isfile(archive):
+                    return archive
+    return None
+
+
+def _archive_follows_rgpot(params: list[str], archive: str) -> bool:
+    try:
+        arch_at = len(params) - 1 - params[::-1].index(archive)
+    except ValueError:
+        return False
+    rgpot_at = max(
+        (i for i, p in enumerate(params) if os.path.basename(p) in ("librgpot.a", "rgpot.lib")),
+        default=-1,
+    )
+    return arch_at > rgpot_at
+
+
+def _with_static_cache_deps(lines: list, params: list[str]) -> list[str]:
+    """Name rocksdb so a static librgpot.a can pull PotentialCache.cc.o.
+
+    A snippet that includes Potential.hpp references the cache. The
+    shortest program that links librgpot may never reference it, so its
+    link line omits rocksdb. On Darwin the line that does name it uses
+    `-lrocksdb`, and ld64 resolves that to the dylib. The dylib keeps
+    the C++ API private. The static archive in the same directory
+    exports it, and it has to follow librgpot.a.
     """
     out = list(params)
+    pools = [link["parameters"] for link in lines]
+    pools.append(out)
+    archive = _darwin_static_rocksdb(pools)
+    if archive is not None and not _archive_follows_rgpot(out, archive):
+        dirs = []
+        for parameters in pools:
+            for param in parameters:
+                if param.startswith("-L") and param not in out and param not in dirs:
+                    dirs.append(param)
+        return out + dirs + [archive, *_ROCKSDB_ARCHIVE_DEPS]
     have = set(out)
     donors = [link for link in lines if any("rocksdb" in p for p in link["parameters"])]
     if not donors:
