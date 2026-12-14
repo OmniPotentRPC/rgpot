@@ -267,6 +267,8 @@ contains
       call fehe_energy_forces(pos, z, box, params, table, bare_energy, &
                               bare_forces, status, errmsg)
       call require(status == 0, "force-only evaluation failed", failed_flag)
+      ! Exact real equality is intended (-Wcompare-reals): the strain
+      ! branch must leave energy and forces bit-identical.
       call require(energy == bare_energy, "strain call changed the energy", &
                    failed_flag)
       call require(all(forces == bare_forces), &
