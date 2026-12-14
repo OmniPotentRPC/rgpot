@@ -98,6 +98,10 @@ The kernels are built with contraction off.
 The registry gives these tests =fp_contract=off=, so both build systems compile
 them with =-ffp-contract=off= too, neither side fuses, and the compare stays
 exact.
+EMTPotTest builds its triclinic strain maps and the cell volume in the test
+source.
+The registry gives that test =fp_contract=off=, so those products stay unfused,
+the same as the EMT library.
 A new test of that kind takes the same option.
 Outside it, the test can pass on x86-64, where the baseline has no fused
 multiply-add, and miss by an ulp on macOS arm64.
