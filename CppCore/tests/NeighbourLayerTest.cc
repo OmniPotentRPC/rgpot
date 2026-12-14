@@ -2451,10 +2451,12 @@ TEST_CASE("skewed-cell large translations match brute force on serial and "
       PairVec brute;
       // Four translations of this cell are about 1.3e8 folds, and a
       // third of them search images. On the software fma path, which is
-      // the one MSVC runs, that walk is several minutes on one thread
-      // and the test hits its timeout. The threads append in any order,
-      // so brute is sorted after the walk, as collect_sorted sorts the
-      // list's pairs.
+      // the one MSVC runs, one thread spends minutes on that walk.
+      // Four threads bring it under the timeout when they have the
+      // machine. The registry runs this test serial so those threads
+      // are not beside the other long OpenMP tests. The threads append
+      // in any order, so brute is sorted after the walk, as
+      // collect_sorted sorts the list's pairs.
 #if defined(_OPENMP)
       {
         std::vector<PairVec> parts;

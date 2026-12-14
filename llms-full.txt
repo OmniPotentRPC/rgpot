@@ -42176,6 +42176,12 @@ The OpenMP crossover provenance tests set MSYS to noglob before
 calling git. The MSYS runtime otherwise turns HEAD^{tree} into
 HEAD^tree, and rev-parse exits 128.
 
+The large skewed-cell neighbour test runs on its own.
+Its four-thread reference walk was sharing the MSVC runner with the other long
+OpenMP tests, and that walk was killed at its timeout.
+The pairs and the comparison are unchanged.
+Library, CLI and crate behaviour are unchanged.
+
 The large skewed-cell neighbour reference walks its pairs on several
 threads.
 One thread was spending minutes on that walk wherever the minimum-image
@@ -42603,6 +42609,12 @@ limits:
 OMP_THREAD_LIMIT=1 meson test -C bbdir --print-errorlogs
 OMP_THREAD_LIMIT=2 meson test -C bbdir --print-errorlogs
 ```
+
+`NeighbourLayerTest` folds every pair of a large skewed cell on four threads.
+On MSVC that fold is the software fused multiply-add, and the walk needs the
+cores those threads ask for.
+The registry gives the test `serial`, so it does not run beside the other long
+OpenMP tests.
 
 `BatchSpreadTest` requires the one-thread bits from a batch of 16 configurations
 of 4 atoms, for `StillingerWeberSi`, `TersoffSiC` and `LJPot`, at 1, 2 and 4
