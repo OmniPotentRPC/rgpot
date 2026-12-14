@@ -285,6 +285,10 @@ if [ "$reaped" -eq 1 ]; then
     status=1
   fi
   signal_others KILL
+  # The status above is the summary's. Whatever the program would
+  # have done after it is lost, so say so in the test log.
+  printf 'wine_wrapper.sh: %s did not exit after its Catch2 summary and was stopped\n' \
+    "${1:-the program}" >>"$err"
 elif [ "$status" -eq 0 ] && failure_reported; then
   status=1
 fi
