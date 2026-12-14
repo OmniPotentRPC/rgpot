@@ -2449,6 +2449,45 @@ TEST_CASE("skewed-cell large translations match brute force on serial and "
       const auto pos = translateCoords(base, off);
       const rgpot::nlist::MinimumImage mi(cell, {true, true, true});
       PairVec brute;
+      // Four translations of this cell are about 1.3e8 folds, and a
+      // third of them search images. On the software fma path, which is
+      // the one MSVC runs, that walk is several minutes on one thread
+      // and the test hits its timeout. The pairs do not depend on order.
+      // collect_sorted sorts before the comparison.
+#if defined(_OPENMP)
+      {
+        std::vector<PairVec> parts;
+#pragma omp parallel num_threads(4)
+        {
+#pragma omp single
+          parts.resize(static_cast<std::size_t>(omp_get_num_threads()));
+#pragma omp for schedule(dynamic, 32)
+          for (int i = 0; i < static_cast<int>(n); ++i) {
+            PairVec &local =
+                parts[static_cast<std::size_t>(omp_get_thread_num())];
+            const std::size_t ii = static_cast<std::size_t>(i);
+            for (std::size_t j = ii + 1; j < n; ++j) {
+              double dx = pos[3 * ii] - pos[3 * j];
+              double dy = pos[3 * ii + 1] - pos[3 * j + 1];
+              double dz = pos[3 * ii + 2] - pos[3 * j + 2];
+              mi.fold(dx, dy, dz);
+              if (dx * dx + dy * dy + dz * dz <= cutoff * cutoff) {
+                local.emplace_back(static_cast<std::int32_t>(ii),
+                                   static_cast<std::int32_t>(j));
+              }
+            }
+          }
+        }
+        std::size_t total = 0;
+        for (const auto &part : parts) {
+          total += part.size();
+        }
+        brute.reserve(total);
+        for (auto &part : parts) {
+          brute.insert(brute.end(), part.begin(), part.end());
+        }
+      }
+#else
       for (std::size_t i = 0; i < n; ++i) {
         for (std::size_t j = i + 1; j < n; ++j) {
           double dx = pos[3 * i] - pos[3 * j];
@@ -2461,6 +2500,8 @@ TEST_CASE("skewed-cell large translations match brute force on serial and "
           }
         }
       }
+#endif
+      std::sort(brute.begin(), brute.end());
       REQUIRE_FALSE(brute.empty());
 
       rgpot::nlist::Spec spec;
