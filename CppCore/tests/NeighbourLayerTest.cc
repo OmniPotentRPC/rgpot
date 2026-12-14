@@ -2452,8 +2452,9 @@ TEST_CASE("skewed-cell large translations match brute force on serial and "
       // Four translations of this cell are about 1.3e8 folds, and a
       // third of them search images. On the software fma path, which is
       // the one MSVC runs, that walk is several minutes on one thread
-      // and the test hits its timeout. The pairs do not depend on order.
-      // collect_sorted sorts before the comparison.
+      // and the test hits its timeout. The threads append in any order,
+      // so brute is sorted after the walk, as collect_sorted sorts the
+      // list's pairs.
 #if defined(_OPENMP)
       {
         std::vector<PairVec> parts;
