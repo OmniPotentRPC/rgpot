@@ -113,8 +113,8 @@ buildtype.
 GCC does not fuse at =-O0=, and an optimized build folds the Morse test
 expressions to constants.
 LongRangeTest prints the strain-step sweep for diagnosis.
-Each step's relative error is printed next to the =STRESS_ERROR= line,
-then the two coarse ratios and the roundoff bound.
+Each step's relative error is printed next to the =STRESS_ERROR= line, then the
+two coarse ratios and the roundoff bound.
 The 1e-3 to 1e-4 ratio and the 1e-4 to 1e-5 ratio must sit in [50, 200].
 That window is a factor of two around 100, the square of a tenfold step.
 The smallest error of the five steps must sit under the roundoff bound, 4.55e-7.
