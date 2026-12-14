@@ -174,6 +174,30 @@ double stress_relative_error(const Eval &analytic,
   return error;
 }
 
+// Relative roundoff of a central strain difference at h = 1e-6.
+// That step is the sweep point nearest eps^(1/3), where an O(h^2)
+// truncation meets an O(eps/h) cancellation.
+//
+// (E(h) - E(-h)) is charged 4096 ulps of |energy|. One addition is a
+// few ulps. The Ewald k-sum and the SPME mesh are much longer, and
+// libm or FMA moves the count. 4096 is 2^12. fd_stress divides by
+// 2*h*volume. The stress scale is the energy density |energy|/volume,
+// so the volume and the energy cancel:
+//
+//   4096 * eps * |E| / (2 * h * |E|) = 4096 * eps / (2 * h)
+//
+// With binary64 eps and h = 1e-6 the bound is 4.55e-7. A floor near
+// 1e-8 passes. A bias whose best error is 6.23e-7 does not. An energy
+// below 1 is treated as unit magnitude so a tiny energy cannot push
+// the bound to zero.
+double stress_roundoff_floor(double energy) {
+  constexpr double ulps = 4096.0;
+  constexpr double h_ref = 1e-6;
+  const double eps = std::numeric_limits<double>::epsilon();
+  const double magnitude = std::max(std::abs(energy), 1.0);
+  return (ulps * eps * magnitude) / (2.0 * h_ref * magnitude);
+}
+
 #if !defined(RGPOT_HAS_DFTD3) || !defined(RGPOT_HAS_DFTD4)
 void check_unlinked(DispersionPot &pot, const std::vector<double> &pos, const std::vector<int> &z,
                     const char *what) {
@@ -904,26 +928,49 @@ void test_forces_and_stress() {
     constexpr double steps[nsteps] = {1e-3, 1e-4, 1e-5, 1e-6, 1e-7};
     double step_error[nsteps];
     double at_target = 0.0;
-    double best_other = std::numeric_limits<double>::infinity();
     for (std::size_t i = 0; i < nsteps; ++i) {
       step_error[i] = stress_relative_error(
           analytic, fd_stress(candidate, pos, z, box, steps[i]));
-      if (steps[i] == 1e-5) {
+      if (steps[i] == 1e-5)
         at_target = step_error[i];
-      } else {
-        best_other = std::min(best_other, step_error[i]);
-      }
     }
+    // Central difference of a smooth energy: truncation O(h^2), then a
+    // roundoff floor. (1e-3/1e-4)^2 is 100. The same drop is required
+    // from 1e-4 to 1e-5, which is still truncation on this cell. A
+    // factor of two either way is the window [50, 200]. A flat bias
+    // near 1e-5 makes the second ratio about 1.
+    auto quadratic_drop = [](double coarser, double finer) {
+      if (!std::isfinite(coarser) || !std::isfinite(finer) || !(finer > 0.0) ||
+          !(coarser > 0.0))
+        return false;
+      const double ratio = coarser / finer;
+      return ratio >= 50.0 && ratio <= 200.0;
+    };
+    // Smallest error in the sweep, against 4096 ulps of |energy| at
+    // h = 1e-6 divided by 2*h. See stress_roundoff_floor.
+    const double floor_limit = stress_roundoff_floor(analytic.energy);
+    double floor_error = std::numeric_limits<double>::infinity();
+    for (std::size_t i = 0; i < nsteps; ++i)
+      floor_error = std::min(floor_error, step_error[i]);
+    const double ratio_coarse =
+        step_error[1] > 0.0 ? step_error[0] / step_error[1] : 0.0;
+    const double ratio_fine =
+        step_error[2] > 0.0 ? step_error[1] / step_error[2] : 0.0;
     std::cout << "STRESS_ERROR " << name << ' ' << std::setprecision(12)
               << at_target << '\n';
     for (std::size_t i = 0; i < nsteps; ++i) {
       std::cout << "STRESS_STEP " << name << ' ' << std::setprecision(12)
-                << steps[i] << ' ' << step_error[i] << " best_other "
-                << best_other << '\n';
+                << steps[i] << ' ' << step_error[i] << '\n';
     }
+    std::cout << "STRESS_RATIO " << name << ' ' << std::setprecision(12)
+              << ratio_coarse << ' ' << ratio_fine << " floor " << floor_error
+              << " bound " << floor_limit << '\n';
     check(at_target <= tolerance, "stress agrees with triclinic strain FD");
-    check(at_target <= best_other * 1.25 + 1e-12,
-          "stress strain-step sweep has a convergence plateau");
+    check(quadratic_drop(step_error[0], step_error[1]) &&
+              quadratic_drop(step_error[1], step_error[2]),
+          "stress strain-step sweep drops as h^2");
+    check(std::isfinite(floor_error) && floor_error <= floor_limit,
+          "stress strain-step floor is within roundoff");
     check(analytic.stress[1] == analytic.stress[3] &&
               analytic.stress[2] == analytic.stress[6] &&
               analytic.stress[5] == analytic.stress[7],
