@@ -42073,6 +42073,12 @@ rocksdb when another program in the build does. The shortest link
 line meson recorded can omit rocksdb, and Mach-O then leaves the
 cache object undefined. Library behaviour is unchanged.
 
+Documentation snippets that link a static librgpot on Darwin
+name librocksdb.a after that archive. -lrocksdb selects the
+dylib, whose C++ symbols are private, so the cache object stays
+undefined. snappy, lz4, zstd, zlib, and gflags follow the
+archive.
+
 EAMCellPotTest is compiled with contraction off, the same way
 as the EAM library. The recorded triclinic energy and force
 hash stay in the comparison, and a stress request must match

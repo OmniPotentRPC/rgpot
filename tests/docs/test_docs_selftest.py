@@ -391,6 +391,88 @@ class PlantedBrokenExamples(unittest.TestCase):
             (["c++"], ["CppCore/librgpot.a", "-L/opt/lib", "/opt/lib/librocksdb.dylib"]),
         )
 
+    def test_darwin_static_rocksdb_follows_librgpot(self):
+        # -lrocksdb is already on the short line, ahead of the archive.
+        # On Darwin that selects the dylib. The static archive has to be
+        # named again after librgpot.a, with the archive's own libraries.
+        def exe(name, lang, args):
+            return {"name": name, "type": "executable", "filename": [f"/build/{name}"],
+                    "target_sources": [{"language": lang}, {"linker": ["c++"], "parameters": args}]}
+
+        with tempfile.TemporaryDirectory(prefix="doccheck-rocksdb-") as tmp:
+            libdir = Path(tmp)
+            archive = libdir / "librocksdb.a"
+            archive.write_bytes(b"!")
+            targets = [
+                {"name": "rgpot", "type": "static library",
+                 "filename": ["/build/CppCore/librgpot.a"], "target_sources": []},
+                exe("short", "cpp", ["-L" + str(libdir), "-lrocksdb", "CppCore/librgpot.a"]),
+            ]
+            info = doccheck.BuildInfo(Path("/build"), [], [], [], False, {}, targets)
+            with mock.patch.object(doccheck.sys, "platform", "darwin"):
+                linked = doccheck._meson_link(info, ["rgpot"], "cpp")
+                # link=rgpot,pthread is the composite snippet. pthread is
+                # not a library target, so it must not discard this line.
+                darwin = doccheck._snippet_link(info, ["rgpot", "pthread"], "cpp", "c++")
+            with mock.patch.object(doccheck.sys, "platform", "linux"):
+                linux = doccheck._snippet_link(info, ["rgpot", "pthread"], "cpp", "c++")
+                linux_m = doccheck._snippet_link(info, ["rgpot", "m"], "cpp", "c++")
+                linux_rgpot = doccheck._meson_link(info, ["rgpot"], "cpp")
+            recorded = [
+                "CppCore/librgpot.a",
+                "-pthread",
+                "-L" + str(libdir),
+                "-lrocksdb",
+            ]
+            info_recorded = doccheck.BuildInfo(
+                Path("/build"), [], [], [], False, {},
+                [
+                    {"name": "rgpot", "type": "static library",
+                     "filename": ["/build/CppCore/librgpot.a"], "target_sources": []},
+                    exe("short", "cpp", recorded),
+                ],
+            )
+            with mock.patch.object(doccheck.sys, "platform", "darwin"):
+                kept = doccheck._snippet_link(info_recorded, ["rgpot", "pthread"], "cpp", "c++")
+        args = linked[1]
+        self.assertLess(args.index("CppCore/librgpot.a"), args.index(str(archive)))
+        self.assertLess(args.index(str(archive)), args.index("-lsnappy"))
+        self.assertIn("-lgflags", args)
+        self.assertEqual(darwin[0], ["c++"])
+        self.assertEqual(
+            darwin[1],
+            [
+                "-L" + str(libdir),
+                "-lrocksdb",
+                "CppCore/librgpot.a",
+                str(archive),
+                "-lsnappy",
+                "-llz4",
+                "-lzstd",
+                "-lz",
+                "-lgflags",
+                "-pthread",
+            ],
+        )
+        self.assertEqual(
+            linux[1],
+            ["-L" + str(libdir), "-lrocksdb", "CppCore/librgpot.a", "-pthread"],
+        )
+        self.assertEqual(
+            linux_rgpot[1],
+            ["-L" + str(libdir), "-lrocksdb", "CppCore/librgpot.a"],
+        )
+        self.assertEqual(
+            linux_m[1],
+            ["-L" + str(libdir), "-lrocksdb", "CppCore/librgpot.a", "-lm"],
+        )
+        self.assertNotIn(str(archive), linux[1])
+        self.assertEqual(kept[1].count("-pthread"), 1)
+        self.assertLess(kept[1].index("CppCore/librgpot.a"), kept[1].index(str(archive)))
+        self.assertLess(kept[1].index(str(archive)), kept[1].index("-lsnappy"))
+        self.assertNotIn("-lrgpot", kept[1])
+        self.assertIn("-lgflags", kept[1])
+
     @unittest.skipUnless(
         all(shutil.which(os.environ.get(var, tool)) for var, tool in (("CC", "cc"), ("CXX", "c++"), ("AR", "ar"))),
         "needs cc, c++ and ar",
