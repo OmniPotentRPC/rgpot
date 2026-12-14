@@ -193,7 +193,7 @@ rgpot_cxx_soversion = _cxx_so_parts[1].split(';')[0].strip()
 _mpi_dep = dependency('mpi', language: 'cpp', required: get_option('with_mpi'))
 _dl_dep = meson.get_compiler('cpp').find_library('dl', required: false)
 _deps += _dl_dep
-_rgpot_srcs += files('rgpot/CalculatorGroup.cc')
+_rgpot_srcs += files('rgpot/CalculatorGroup.cc', 'rgpot/KeptExit.cc')
 rgpot_mpi_lib = disabler()
 rgpot_mpi_dep = disabler()
 if _mpi_dep.found()

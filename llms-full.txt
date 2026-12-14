@@ -42077,6 +42077,13 @@ the EMT library. The triclinic stress plateau factor stays 2.
 On Apple clang the 1e-5 step was 1.31e-9 relative, 2.12 times
 the best other step, while that test was still fused.
 
+On Apple, kept potentials live on a pthread key created when
+librgpot loads. Apple runs dynamic pthread-key destructors before
+C++ thread-local variables, and linkcell's SIMD path is one of
+those keys. A force from a kept potential's destructor during
+thread exit can still build a neighbour list.
+Both build systems compile that file with contraction off.
+
 The projected Langevin test comment names the timeout= atom in CppCore/tests/registry.txt, and meson scales that timeout when a sanitizer is on.
 
 The CppCore/tests/registry.txt comment for MdProjectedLangevinTest

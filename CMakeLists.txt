@@ -276,6 +276,7 @@ if(NOT RGPOT_RPC_CLIENT_ONLY)
   # as a smaller build.
   set(RGPOT_SOURCES
       CppCore/rgpot/CalculatorGroup.cc
+      CppCore/rgpot/KeptExit.cc
       CppCore/rgpot/PotHelpers.cc
       CppCore/rgpot/units.cc
       CppCore/rgpot/SumPot/SumPot.cc
@@ -487,6 +488,7 @@ if(NOT RGPOT_RPC_CLIENT_ONLY)
   # sources.
   set(_rgpot_unfused_sources
       CppCore/rgpot/CalculatorGroup.cc
+      CppCore/rgpot/KeptExit.cc
       CppCore/rgpot/PotHelpers.cc
       CppCore/rgpot/PotentialCache.cc
       CppCore/rgpot/Slices.cc
