@@ -710,6 +710,9 @@ def shared_group_cases() -> int:
     return 0
 
 
+WINESERVER = "/usr/lib/wine/wineserver64"
+
+
 def mingw_cc() -> str | None:
     return shutil.which("x86_64-w64-mingw32-gcc-posix") or shutil.which(
         "x86_64-w64-mingw32-gcc"
@@ -765,6 +768,20 @@ def wine_cases() -> int:
     prefix = Path(tempfile.mkdtemp(prefix="rgpot-wineprefix-", dir=str(Path.home())))
     env = wine_env(prefix, cc)
     try:
+        # wine 9.0 stops a new prefix at "could not load kernel32.dll"
+        # when WINEPATH holds the mingw lib directory. That directory's
+        # zlib1.dll is the file that does it. Boot without WINEPATH.
+        boot_env = {k: v for k, v in env.items() if k != "WINEPATH"}
+        subprocess.run(
+            [wine, "wineboot", "-i"],
+            env=boot_env,
+            capture_output=True,
+            timeout=120,
+            check=False,
+        )
+        subprocess.run(
+            [WINESERVER, "-w"], env=boot_env, timeout=60, check=False
+        )
         (work / "ping.c").write_text(
             "#include <windows.h>\n"
             "int main(void) { Sleep(60000); return 0; }\n"
@@ -856,13 +873,14 @@ def wine_cases() -> int:
             return fail("wine-exit3 leftovers: " + " | ".join(leaks))
     finally:
         subprocess.run(
-            ["/usr/lib/wine/wineserver64", "-k"],
+            [WINESERVER, "-k"],
             env=env,
             check=False,
             stdout=subprocess.DEVNULL,
             stderr=subprocess.DEVNULL,
         )
         shutil.rmtree(work, ignore_errors=True)
+        shutil.rmtree(prefix, ignore_errors=True)
     return 0
 
 
