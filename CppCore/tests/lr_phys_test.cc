@@ -174,28 +174,23 @@ double stress_relative_error(const Eval &analytic,
   return error;
 }
 
-// Relative roundoff of a central strain difference at h = 1e-6.
-// That step is the sweep point nearest eps^(1/3), where an O(h^2)
-// truncation meets an O(eps/h) cancellation.
+// Ceiling on the smallest relative error of the strain-step sweep,
+// 4096 * eps / (2 * h) at h = 1e-6, which is 4.55e-7. That step is the
+// sweep point nearest eps^(1/3), where an O(h^2) truncation meets an
+// O(eps/h) cancellation.
 //
-// (E(h) - E(-h)) is charged 4096 ulps of |energy|. One addition is a
-// few ulps. The Ewald k-sum and the SPME mesh are much longer, and
-// libm or FMA moves the count. 4096 is 2^12. fd_stress divides by
-// 2*h*volume. The stress scale is the energy density |energy|/volume,
-// so the volume and the energy cancel:
-//
-//   4096 * eps * |E| / (2 * h * |E|) = 4096 * eps / (2 * h)
-//
-// With binary64 eps and h = 1e-6 the bound is 4.55e-7. A floor near
-// 1e-8 passes. A bias whose best error is 6.23e-7 does not. An energy
-// below 1 is treated as unit magnitude so a tiny energy cannot push
-// the bound to zero.
-double stress_roundoff_floor(double energy) {
+// fd_stress divides (E(h) - E(-h)) by 2*h*volume, so k ulps of |E| in
+// that difference are an absolute stress error of k*eps*|E|/(2*h*V).
+// stress_relative_error divides each component by its own magnitude,
+// not by the energy density |E|/V. A component that is a fraction r of
+// |E|/V sees a relative error of k*eps/(2*h*r), so this ceiling is
+// 4096*r ulps of |E| on that component. On the Ewald cluster yy is the
+// smallest component, r is about 0.01, and the ceiling is about 40 ulps.
+// The yy error measured at h = 1e-6 is about one ulp of |E|.
+constexpr double stress_roundoff_floor() {
   constexpr double ulps = 4096.0;
   constexpr double h_ref = 1e-6;
-  const double eps = std::numeric_limits<double>::epsilon();
-  const double magnitude = std::max(std::abs(energy), 1.0);
-  return (ulps * eps * magnitude) / (2.0 * h_ref * magnitude);
+  return ulps * std::numeric_limits<double>::epsilon() / (2.0 * h_ref);
 }
 
 #if !defined(RGPOT_HAS_DFTD3) || !defined(RGPOT_HAS_DFTD4)
@@ -946,9 +941,8 @@ void test_forces_and_stress() {
       const double ratio = coarser / finer;
       return ratio >= 50.0 && ratio <= 200.0;
     };
-    // Smallest error in the sweep, against 4096 ulps of |energy| at
-    // h = 1e-6 divided by 2*h. See stress_roundoff_floor.
-    const double floor_limit = stress_roundoff_floor(analytic.energy);
+    // Smallest error of the five steps. See stress_roundoff_floor.
+    const double floor_limit = stress_roundoff_floor();
     double floor_error = std::numeric_limits<double>::infinity();
     for (std::size_t i = 0; i < nsteps; ++i)
       floor_error = std::min(floor_error, step_error[i]);
