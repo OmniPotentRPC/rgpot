@@ -23,6 +23,9 @@
 #if defined(__MINGW32__)
 #include "rgpot/ThreadLocal.hpp"
 #endif
+#if defined(__APPLE__)
+#include <pthread.h>
+#endif
 
 #include <array>
 #include <cstddef>
@@ -40,6 +43,26 @@
 #endif
 
 namespace rgpot {
+
+#if defined(__APPLE__)
+// One node in this thread's list of kept tables. The list is destroyed
+// newest first, which is the order a C++ thread_local would use.
+// detail is not part of the documented surface.
+namespace detail {
+struct KeptExitNode {
+  const void *tag = nullptr;
+  void (*destroy)(void *) = nullptr;
+  void *object = nullptr;
+  KeptExitNode *next = nullptr;
+};
+
+// The key is created when librgpot is loaded, before any neighbour
+// search. Apple runs dynamic pthread-key destructors before C++
+// thread-local destructors, and linkcell's SIMD path is a dynamic key,
+// so a table in a C++ thread_local is destroyed after that path is gone.
+pthread_key_t keptExitKey() noexcept;
+} // namespace detail
+#endif
 
 template <typename Pot, std::size_t Slots = 1>
 class RGPOT_KEPT_HIDDEN Kept;
@@ -274,6 +297,29 @@ private:
     // the slot.
     struct Tag {};
     return thread_local_value<Tag, Table>();
+#elif defined(__APPLE__)
+    // A function-local static is one tag per Kept instantiation. The
+    // node is pushed at the head, so destruction runs newest first:
+    // the neighbour scratch, which is first used after the potential,
+    // is destroyed before the potential.
+    static const char tag = 0;
+    const pthread_key_t key = detail::keptExitKey();
+    auto *head = static_cast<detail::KeptExitNode *>(pthread_getspecific(key));
+    for (detail::KeptExitNode *node = head; node != nullptr; node = node->next) {
+      if (node->tag == &tag) {
+        return *static_cast<Table *>(node->object);
+      }
+    }
+    auto *table = new Table;
+    auto *node = new detail::KeptExitNode;
+    node->tag = &tag;
+    node->destroy = [](void *object) {
+      delete static_cast<Table *>(object);
+    };
+    node->object = table;
+    node->next = head;
+    pthread_setspecific(key, node);
+    return *table;
 #else
     thread_local Table table;
     return table;
