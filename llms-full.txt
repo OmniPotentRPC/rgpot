@@ -42104,6 +42104,11 @@ destructor. The thread is marked exiting first, and buildGrid
 returns the every-pair result instead of calling the library.
 The grid is still freed.
 
+LongRangeTest prints the strain-step sweep for diagnosis.
+Each step's relative error and the best other error are printed next to
+STRESS_ERROR, before the plateau check.
+The 1.25 factor stays.
+
 The neighbour-layer test timeout is 720 seconds, up from 360. An
 unoptimized macOS build finished the same test in about 280 seconds,
 and the 360 second limit killed the slower runs. Library behaviour
@@ -42504,6 +42509,10 @@ To exercise contraction on x86-64, build with Clang at the default debug
 buildtype.
 GCC does not fuse at `-O0`, and an optimized build folds the Morse test
 expressions to constants.
+LongRangeTest prints the strain-step sweep for diagnosis.
+Each step's relative error and the best other error are printed next to the
+`STRESS_ERROR` line, before the plateau check.
+The 1.25 factor stays.
 
 ```bash
 CXX=clang++ meson setup bbfast -Dwith_tests=true \

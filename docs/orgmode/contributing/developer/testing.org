@@ -112,6 +112,10 @@ To exercise contraction on x86-64, build with Clang at the default debug
 buildtype.
 GCC does not fuse at =-O0=, and an optimized build folds the Morse test
 expressions to constants.
+LongRangeTest prints the strain-step sweep for diagnosis.
+Each step's relative error and the best other error are printed next to the
+=STRESS_ERROR= line, before the plateau check.
+The 1.25 factor stays.
 
 #+attr_rgpot: syntax full build and test run
 #+begin_src bash
