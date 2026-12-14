@@ -374,6 +374,23 @@ class PlantedBrokenExamples(unittest.TestCase):
         self.assertIsNone(doccheck._meson_link(info, ["m"], "c"))
         self.assertIsNone(doccheck._meson_link(info, [], "c"))
 
+    def test_short_static_link_gains_rocksdb_from_a_sibling(self):
+        def exe(name, lang, args):
+            return {"name": name, "type": "executable", "filename": [f"/build/{name}"],
+                    "target_sources": [{"language": lang}, {"linker": ["c++"], "parameters": args}]}
+
+        targets = [
+            {"name": "rgpot", "type": "static library", "filename": ["/build/CppCore/librgpot.a"],
+             "target_sources": []},
+            exe("short", "cpp", ["CppCore/librgpot.a"]),
+            exe("cache", "cpp", ["CppCore/librgpot.a", "-L/opt/lib", "/opt/lib/librocksdb.dylib"]),
+        ]
+        info = doccheck.BuildInfo(Path("/build"), [], [], [], False, {}, targets)
+        self.assertEqual(
+            doccheck._meson_link(info, ["rgpot"], "cpp"),
+            (["c++"], ["CppCore/librgpot.a", "-L/opt/lib", "/opt/lib/librocksdb.dylib"]),
+        )
+
     @unittest.skipUnless(
         all(shutil.which(os.environ.get(var, tool)) for var, tool in (("CC", "cc"), ("CXX", "c++"), ("AR", "ar"))),
         "needs cc, c++ and ar",

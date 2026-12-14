@@ -2464,7 +2464,37 @@ def _meson_link(info: BuildInfo, names: list[str], lang: str) -> tuple[list[str]
         return None
     # The fewest arguments: capi_threads, not its -fsanitize=thread twin.
     best = min(lines, key=lambda link: len(link["parameters"]))
-    return best["linker"], best["parameters"]
+    return best["linker"], _with_static_cache_deps(lines, best["parameters"])
+
+
+def _with_static_cache_deps(lines: list, params: list[str]) -> list[str]:
+    """Name rocksdb when the shortest link line left it off.
+
+    A static archive pulls PotentialCache.cc.o once a snippet references
+    the cache through Potential.hpp. The shortest program that links
+    librgpot may never reference the cache, so its link line does not
+    name rocksdb, and Mach-O then reports the cache's undefined symbols.
+    Another program in the same build does name it. Copy that library,
+    and any -L entry beside it, onto the short line.
+    """
+    out = list(params)
+    have = set(out)
+    donors = [link for link in lines if any("rocksdb" in p for p in link["parameters"])]
+    if not donors:
+        return out
+    donor = min(donors, key=lambda link: len(link["parameters"]))
+    dirs = []
+    libs = []
+    for param in donor["parameters"]:
+        if param in have:
+            continue
+        if param.startswith("-L"):
+            dirs.append(param)
+            have.add(param)
+        elif "rocksdb" in param:
+            libs.append(param)
+            have.add(param)
+    return out + dirs + libs
 
 
 def _run(cmd, stdin, env, cwd, timeout=300) -> tuple[str, str]:
