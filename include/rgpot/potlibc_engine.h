@@ -71,9 +71,21 @@ typedef struct {
 #ifdef __cplusplus
 #define RGPOT_POTLIBC_STATIC_ASSERT(condition, message)                        \
   static_assert(condition, message)
-#else
+#elif defined(__STDC_VERSION__) && __STDC_VERSION__ >= 201112L
 #define RGPOT_POTLIBC_STATIC_ASSERT(condition, message)                        \
   _Static_assert(condition, message)
+#else
+/* MSVC, compiling this header as C, does not treat _Static_assert as a
+ * keyword and reports a syntax error on each check. A char array of
+ * bound 1 is a valid type when the condition is true. A bound of -1 is
+ * a constraint violation when it is false, so the same checks still
+ * fail the translation. */
+#define RGPOT_POTLIBC_SA_JOIN(left, right) left##right
+#define RGPOT_POTLIBC_SA_JOIN2(left, right)                                    \
+  RGPOT_POTLIBC_SA_JOIN(left, right)
+#define RGPOT_POTLIBC_STATIC_ASSERT(condition, message)                        \
+  typedef char RGPOT_POTLIBC_SA_JOIN2(rgpot_potlibc_static_assert_,            \
+                                      __LINE__)[((condition) ? 1 : -1)]
 #endif
 
 RGPOT_POTLIBC_STATIC_ASSERT(sizeof(RgpotPotlibcConfigV1) == 144,
@@ -102,6 +114,8 @@ RGPOT_POTLIBC_STATIC_ASSERT(offsetof(RgpotPotlibcConfigV2, version) == 8,
                             "RgpotPotlibcConfigV2.version is at offset 8");
 
 #undef RGPOT_POTLIBC_STATIC_ASSERT
+#undef RGPOT_POTLIBC_SA_JOIN
+#undef RGPOT_POTLIBC_SA_JOIN2
 
 #ifdef __cplusplus
 }
