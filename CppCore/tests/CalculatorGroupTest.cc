@@ -129,6 +129,13 @@ TEST_CASE("calculator-group C ABI exports unmangled symbols",
   dlclose(lib);
   INFO("symbol missing from " << path);
   REQUIRE(missing == nullptr);
+#elif defined(__APPLE__)
+  // dlopen of the main executable returns a handle, and dlclose of
+  // that handle unmaps the process. RTLD_MAIN_ONLY looks the symbols
+  // up in the main image and does not take a reference to drop.
+  const char *missing = firstMissing(RTLD_MAIN_ONLY);
+  INFO("symbol missing from statically linked test binary: " << missing);
+  REQUIRE(missing == nullptr);
 #else
   void *self = dlopen(nullptr, RTLD_NOW);
   const char *missing =
