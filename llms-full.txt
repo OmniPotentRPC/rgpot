@@ -42213,6 +42213,10 @@ A positive `--cutoff` with potlibc is an error.
 That potential publishes cutoff 0 and is not periodic, so the cutoff would tile
 the cell and change the energy.
 
+The potlibc engine header compiles as C with MSVC.
+Its layout checks use _Static_assert when the C dialect has that
+keyword, and a char typedef when it does not.
+
 The potserv capabilities message now says whether a potential applies
 periodic boundaries.
 The ASE RPC calculator refuses stress on a fully periodic cell when that
