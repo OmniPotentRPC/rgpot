@@ -95,6 +95,10 @@ pixi run -e mpibld bash tools/check_test_parity.sh
 =StreamParityTest=, =NeighbourLayerTest= and =TersoffSiCTest= compare kernels
 bit for bit with plain products and sums.
 The kernels are built with contraction off.
+=EAMCellVerletTest= calls =rgpot::eam::exp=, the cell-list kernel's exponential,
+in the direct pair loop.
+The C library's =exp= can differ from that by one ulp, and the compare is
+against the kernel.
 The registry gives these tests =fp_contract=off=, so both build systems compile
 them with =-ffp-contract=off= too, neither side fuses, and the compare stays
 exact.
@@ -172,6 +176,12 @@ limits:
 OMP_THREAD_LIMIT=1 meson test -C bbdir --print-errorlogs
 OMP_THREAD_LIMIT=2 meson test -C bbdir --print-errorlogs
 #+end_src
+
+=NeighbourLayerTest= folds every pair of a large skewed cell on four threads.
+On MSVC that fold is the software fused multiply-add, and the walk needs the
+cores those threads ask for.
+The registry gives the test =serial=, so it does not run beside the other long
+OpenMP tests.
 
 =BatchSpreadTest= requires the one-thread bits from a batch of 16 configurations
 of 4 atoms, for =StillingerWeberSi=, =TersoffSiC= and =LJPot=, at 1, 2 and 4

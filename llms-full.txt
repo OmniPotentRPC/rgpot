@@ -42033,6 +42033,11 @@ The cell-list EAM exponential table is no longer a dynamic symbol of
 the shared library. GCC emitted the inline array as a GNU unique
 symbol, and the ABI check treated that detail name as a new export.
 
+The EAM cell-list bit compare uses the kernel exponential, the same
+function the potential evaluates, so the last bit does not follow the
+C library's exp.
+Library, CLI and crate behaviour are unchanged.
+
 EAMAlPot publishes the Cauchy stress when compute_stress is set.
 A force-only evaluation still returns energy and forces only.
 
@@ -42171,6 +42176,20 @@ The OpenMP crossover provenance tests set MSYS to noglob before
 calling git. The MSYS runtime otherwise turns HEAD^{tree} into
 HEAD^tree, and rev-parse exits 128.
 
+The large skewed-cell neighbour test runs on its own.
+Its four-thread reference walk was sharing the MSVC runner with the other long
+OpenMP tests, and that walk was killed at its timeout.
+The pairs and the comparison are unchanged.
+Library, CLI and crate behaviour are unchanged.
+
+The large skewed-cell neighbour reference walks its pairs on several
+threads.
+One thread was spending minutes on that walk wherever the minimum-image
+fold uses the software fused multiply-add, which is the MSVC path, and
+the test then hit its timeout.
+The pairs and the comparison are unchanged.
+Library, CLI and crate behaviour are unchanged.
+
 rgpot-pair turns floating-point contraction off for the Morse and Gupta C kernels under clang-cl, and passes /fp:precise to MSVC in place of a GCC option it ignored. GCC and Clang builds keep -ffp-contract=off.
 
 `rgpot-ipi-driver` can serve a potlibc catalog id.
@@ -42191,6 +42210,10 @@ A positive `--cutoff` with potlibc is an error.
 That potential publishes cutoff 0 and is not periodic, so the cutoff would tile
 the cell and change the energy.
 
+The potlibc engine header compiles as C with MSVC.
+Its layout checks use _Static_assert when the C dialect has that
+keyword, and a char typedef when it does not.
+
 The potserv capabilities message now says whether a potential applies
 periodic boundaries.
 The ASE RPC calculator refuses stress on a fully periodic cell when that
@@ -42202,6 +42225,16 @@ the server reports the stress operation.
 The OpenMP crossover provenance cases timeout is 120 seconds, up from
 the 30 second default. The projected Langevin sampling test timeout is
 480 seconds, up from 240. macOS CI killed both at the old limits.
+Library, CLI and crate behaviour are unchanged.
+
+The MinGW wine wrapper stops a test once the Catch2 summary is the last line and
+the output has been quiet, and the process has not exited.
+Only a non-zero failed column is a failure.
+A skipped or failed-as-expected row is not.
+A test that stays up after printing that it passed was killed at the timeout.
+A test stopped this way has a line on its stderr that says so.
+Under meson test --interactive, --gdb, or meson setup, the wrapper shares meson's
+process group, and it stops only its own descendants.
 Library, CLI and crate behaviour are unchanged.
 
 The MinGW wine job runs the MEAM stress bench error check through the exe wrapper.
@@ -42507,6 +42540,10 @@ pixi run -e mpibld bash tools/check_test_parity.sh
 `StreamParityTest`, `NeighbourLayerTest` and `TersoffSiCTest` compare kernels
 bit for bit with plain products and sums.
 The kernels are built with contraction off.
+`EAMCellVerletTest` calls `rgpot::eam::exp`, the cell-list kernel's exponential,
+in the direct pair loop.
+The C library's `exp` can differ from that by one ulp, and the compare is
+against the kernel.
 The registry gives these tests `fp_contract=off`, so both build systems compile
 them with `-ffp-contract=off` too, neither side fuses, and the compare stays
 exact.
@@ -42582,6 +42619,12 @@ limits:
 OMP_THREAD_LIMIT=1 meson test -C bbdir --print-errorlogs
 OMP_THREAD_LIMIT=2 meson test -C bbdir --print-errorlogs
 ```
+
+`NeighbourLayerTest` folds every pair of a large skewed cell on four threads.
+On MSVC that fold is the software fused multiply-add, and the walk needs the
+cores those threads ask for.
+The registry gives the test `serial`, so it does not run beside the other long
+OpenMP tests.
 
 `BatchSpreadTest` requires the one-thread bits from a batch of 16 configurations
 of 4 atoms, for `StillingerWeberSi`, `TersoffSiC` and `LJPot`, at 1, 2 and 4
