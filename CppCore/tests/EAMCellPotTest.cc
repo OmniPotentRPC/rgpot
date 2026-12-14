@@ -246,6 +246,8 @@ TEST_CASE("Cell-list EAM force-only result on a triclinic cell is "
     // A stress request leaves the numbers alone. On a cell the model cannot
     // differentiate it says so, instead of publishing zeros.
     const auto asked = evaluate(pot, pos, types, golden.box, true);
+    CHECK(bits(plain.out.energy) == bits(asked.out.energy));
+    CHECK(forceHash(plain.forces) == forceHash(asked.forces));
     CHECK(bits(asked.out.energy) == golden.energy);
     CHECK(forceHash(asked.forces) == golden.forces);
     CHECK(asked.out.has_stress == (golden.orthorhombic ? 1 : 0));

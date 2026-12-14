@@ -42060,6 +42060,13 @@ in eV/Angstrom^3, when the cell volume is positive. A missing or
 singular cell still leaves has_stress at 0. A force-only call keeps
 the same energy and forces. caps().periodic stays false.
 
+EAMCellPotTest is compiled with contraction off, the same way
+as the EAM library. The recorded triclinic energy and force
+hash stay in the comparison, and a stress request must match
+the force-only result. On Apple clang the general triclinic
+cell was 9 ulps and one force hash away, and the positions
+are a product in the test.
+
 EMTPotTest is compiled with contraction off, the same way as
 the EMT library. The triclinic stress plateau factor stays 2.
 On Apple clang the 1e-5 step was 1.31e-9 relative, 2.12 times
@@ -42439,6 +42446,9 @@ EMTPotTest builds its triclinic strain maps and the cell volume in the test
 source.
 The registry gives that test `fp_contract=off`, so those products stay unfused,
 the same as the EMT library.
+EAMCellPotTest builds its triclinic cell rows in the test source.
+The registry gives that test `fp_contract=off`, so those products stay unfused,
+the same as the EAM library.
 A new test of that kind takes the same option.
 Outside it, the test can pass on x86-64, where the baseline has no fused
 multiply-add, and miss by an ulp on macOS arm64.
