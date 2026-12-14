@@ -1,0 +1,31 @@
+#+TITLE: Citing rgpot
+#+OPTIONS: toc:nil todo:nil num:nil author:nil
+
+* Record the engine and the potential
+
+Give the rgpot release and the potential used to compute energies and forces.
+Include the parameter file or the model identifier. Two calculations with
+the same driver can give different results if they load different weights.
+
+#+begin_export rst
+:download:`Download the rgpot and Metatomic citations <rgpot.bib>`
+#+end_export
+
+The software entry covers rgpot. For the Metatomic backend, include the
+[[https://doi.org/10.1063/5.0304911][Metatensor and Metatomic paper]] and the reference for the model you ran.
+The entries come from [[https://github.com/OmniPotentRPC/rgpot/blob/main/citations.toml][the runtime citation registry]].
+
+* Searches with eOn
+
+For a path or saddle search, use the collection to look up the algorithm
+that called the potential. Choose the papers that apply to the calculation.
+
+#+begin_export rst
+.. raw:: html
+
+   <p><a href="https://ookcite.turtletech.us/shared/vHUlEf95XzN2">Open the eOn search methods in OokCite</a> ·
+   <a href="https://ookcite-api.turtletech.us/api/v1/shared/vHUlEf95XzN2/export.bib" download>Download the collection as BibTeX</a></p>
+   <iframe title="Search the eOn search methods" src="https://ookcite-api.turtletech.us/api/v1/shared/vHUlEf95XzN2/embed?theme=auto&amp;group=year&amp;search=true&amp;bibtex=true&amp;export=true"
+           width="100%" height="585" loading="lazy" referrerpolicy="no-referrer"
+           style="display:block;border:0;max-width:100%;margin-block:1rem" data-ookcite-embed="true"></iframe>
+#+end_export
