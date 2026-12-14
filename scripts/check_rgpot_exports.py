@@ -20,6 +20,11 @@ Either way no other name of the Rust archive leaks: no symbol in the
 Rust mangling (a legacy ``_ZN...17h<hash>E`` or a v0 ``_R`` name), no
 ``__rustc`` section symbol, and no C ABI of the libraries rgpot-core
 is built from (eindir_*, lc_*, minimage_*, rgpot_fast_*).
+
+A static archive is not a dynamic export set. ``nm -gU`` on a Mach-O
+archive lists every global, including names a dylib would hide, so the
+count of 79 is not applied to a ``.a`` or ``.lib``. The leak checks
+still run.
 """
 
 from __future__ import annotations
@@ -95,9 +100,23 @@ def leaked(exported: set[str]) -> list[str]:
     )
 
 
-def evaluate(exported: set[str], archived: set[str], wanted: set[str], public: bool) -> None:
+def dynamic_export_count(lib: Path) -> bool:
+    """False for a static archive, whose globals are not the dynamic set."""
+    return lib.suffix not in {".a", ".lib"}
+
+
+def evaluate(
+    exported: set[str],
+    archived: set[str],
+    wanted: set[str],
+    public: bool,
+    enforce_count: bool = True,
+) -> None:
     """`exported` is every dynamic symbol of librgpot, `archived` the
-    rgpot_* globals of the Rust archive, `wanted` the baseline names."""
+    rgpot_* globals of the Rust archive, `wanted` the baseline names.
+
+    `enforce_count` is false for a static archive. The leak checks stay.
+    """
     if archived != wanted:
         missing = ", ".join(sorted(wanted - archived)) or "-"
         extra = ", ".join(sorted(archived - wanted)) or "-"
@@ -121,7 +140,7 @@ def evaluate(exported: set[str], archived: set[str], wanted: set[str], public: b
                 "core-only link exported rust archive symbols: " + ", ".join(extra)
             )
     expected = CXX_EXPORTS + (len(wanted) if public else 0)
-    if len(ours) != expected:
+    if enforce_count and len(ours) != expected:
         raise SystemExit(f"librgpot exports {len(ours)} rgpot_* symbols, expected {expected}")
 
 
@@ -136,7 +155,13 @@ def main() -> None:
     for path in args.baselines:
         wanted.update(read_baseline(path))
     archived = {name for name in nm_names(args.archive) if name.startswith("rgpot_")}
-    evaluate(nm_names(args.shared), archived, wanted, args.public)
+    evaluate(
+        nm_names(args.shared),
+        archived,
+        wanted,
+        args.public,
+        enforce_count=dynamic_export_count(args.shared),
+    )
 
 
 if __name__ == "__main__":
