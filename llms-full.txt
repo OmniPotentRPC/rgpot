@@ -42176,6 +42176,14 @@ The OpenMP crossover provenance tests set MSYS to noglob before
 calling git. The MSYS runtime otherwise turns HEAD^{tree} into
 HEAD^tree, and rev-parse exits 128.
 
+The large skewed-cell neighbour reference walks its pairs on several
+threads.
+One thread was spending minutes on that walk wherever the minimum-image
+fold uses the software fused multiply-add, which is the MSVC path, and
+the test then hit its timeout.
+The pairs and the comparison are unchanged.
+Library, CLI and crate behaviour are unchanged.
+
 rgpot-pair turns floating-point contraction off for the Morse and Gupta C kernels under clang-cl, and passes /fp:precise to MSVC in place of a GCC option it ignored. GCC and Clang builds keep -ffp-contract=off.
 
 `rgpot-ipi-driver` can serve a potlibc catalog id.
