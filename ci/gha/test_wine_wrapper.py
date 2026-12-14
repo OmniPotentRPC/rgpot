@@ -399,6 +399,10 @@ def main() -> int:
             f"sleeps {sleep60_lines()}"
         )
 
+    shared_rc = shared_group_cases()
+    if shared_rc != 0:
+        return shared_rc
+
     silent = write_standin("#!/bin/sh\nexec sleep 30\n")
     try:
         got = subprocess.run(
@@ -652,6 +656,57 @@ def main() -> int:
     wine_rc = wine_cases()
     if wine_rc != 0:
         return wine_rc
+    return 0
+
+
+SHARED_PARENT = """\
+import os, signal, subprocess, sys, time
+os.setpgrp()
+proc = subprocess.Popen(sys.argv[1:], stdout=subprocess.PIPE)
+if os.environ.get("RGPOT_SHARED_TERM"):
+    time.sleep(1)
+    os.kill(proc.pid, signal.SIGTERM)
+out, _ = proc.communicate(timeout=15)
+sys.stdout.write(f"parent alive rc {proc.returncode}\\n")
+"""
+
+
+def shared_group_cases() -> int:
+    # meson test --interactive and meson setup do not give the wrapper
+    # its own group. The parent here shares it and has to survive.
+    for label, shell, term, rc in (
+        ("shared-summary", [], False, 0),
+        ("shared-summary-bash", ["bash"], False, 0),
+        ("shared-term", [], True, 143),
+    ):
+        standin = write_standin(
+            "#!/bin/sh\n"
+            f"echo '{SUCCESS}'\n"
+            "exec sleep 37\n"
+        )
+        try:
+            got = subprocess.run(
+                [sys.executable, "-c", SHARED_PARENT, *shell, str(WRAPPER)],
+                env={
+                    **os.environ,
+                    "RGPOT_WINE": str(standin),
+                    **({"RGPOT_SHARED_TERM": "1"} if term else {}),
+                },
+                capture_output=True,
+                timeout=20,
+                check=False,
+            )
+        finally:
+            standin.unlink(missing_ok=True)
+        want = f"parent alive rc {rc}\n".encode()
+        left = subprocess.run(
+            ["pgrep", "-f", "sleep 37"], capture_output=True, check=False
+        ).stdout
+        if got.returncode != 0 or got.stdout != want or left:
+            return fail(
+                f"{label} rc {got.returncode} stdout {got.stdout!r} "
+                f"stderr {got.stderr!r} left {left!r}"
+            )
     return 0
 
 
