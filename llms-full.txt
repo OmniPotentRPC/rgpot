@@ -42060,85 +42060,85 @@ in eV/Angstrom^3, when the cell volume is positive. A missing or
 singular cell still leaves has_stress at 0. A force-only call keeps
 the same energy and forces. caps().periodic stays false.
 
-The static calculator-group probe reads its three C symbols with
-dladdr on the addresses the test already links. A null dladdr name
-is not streamed: libc++ builds that stream with strlen. dlsym on
-RTLD_MAIN_ONLY still faults in dyld before any assertion.
+The static calculator-group probe reads its three C symbols with dladdr on the
+addresses the test already links.
+A null dladdr name is not streamed: libc++ builds that stream with strlen. dlsym
+on RTLD_MAIN_ONLY still faults in dyld before any assertion.
 
-The calculator-group export probe on Apple no longer dlcloses the
-main executable. dlclose of the handle from dlopen of the main
-program unmapped it.
+The calculator-group export probe on Apple no longer dlcloses the main
+executable. dlclose of the handle from dlopen of the main program unmapped it.
 
-Documentation examples that link a static librgpot also link
-rocksdb when another program in the build does. The shortest link
-line meson recorded can omit rocksdb, and Mach-O then leaves the
-cache object undefined. Library behaviour is unchanged.
+Documentation examples that link a static librgpot also link rocksdb when
+another program in the build does.
+The shortest link line meson recorded can omit rocksdb, and Mach-O then leaves
+the cache object undefined.
+Library behaviour is unchanged.
 
-Documentation snippets that link a static librgpot on Darwin
-name librocksdb.a after that archive. -lrocksdb selects the
-dylib, whose C++ symbols are private, so the cache object stays
-undefined. snappy, lz4, zstd, zlib, and gflags follow the
-archive.
+Documentation snippets that link a static librgpot on Darwin name librocksdb.a
+after that archive. -lrocksdb selects the dylib, whose C++ symbols are private,
+so the cache object stays undefined. snappy, lz4, zstd, zlib, and gflags follow
+the archive.
 
-EAMCellPotTest is compiled with contraction off, the same way
-as the EAM library. The recorded triclinic energy and force
-hash stay in the comparison, and a stress request must match
-the force-only result. On Apple clang the general triclinic
-cell was 9 ulps and one force hash away, and the positions
-are a product in the test.
+EAMCellPotTest is compiled with contraction off, the same way as the EAM
+library.
+The recorded triclinic energy and force hash stay in the comparison, and a
+stress request must match the force-only result.
+On Apple clang the general triclinic cell was 9 ulps and one force hash away,
+and the positions are a product in the test.
 
-EMTPotTest is compiled with contraction off, the same way as
-the EMT library. The triclinic stress plateau factor stays 2.
-On Apple clang the 1e-5 step was 1.31e-9 relative, 2.12 times
-the best other step, while that test was still fused.
+EMTPotTest is compiled with contraction off, the same way as the EMT library.
+The triclinic stress plateau factor stays 2.
+On Apple clang the 1e-5 step was 1.31e-9 relative, 2.12 times the best other
+step, while that test was still fused.
 
-An installed static rgpot on Apple adds the gfortran runtime
-directory when a C++ consumer configures, so the link can find
-libemutls_w. That directory is not stored in the exported
-targets file.
+An installed static rgpot on Apple adds the gfortran runtime directory when a
+C++ consumer configures, so the link can find libemutls_w.
+That directory is not stored in the exported targets file.
 
-On Apple, kept potentials live on a pthread key created when
-librgpot loads. Apple runs dynamic pthread-key destructors before
-C++ thread-local variables, and linkcell's SIMD path is one of
-those keys. A force from a kept potential's destructor during
-thread exit can still build a neighbour list.
+On Apple, kept potentials live on a pthread key created when librgpot loads.
+Apple runs dynamic pthread-key destructors before C++ thread-local variables,
+and linkcell's SIMD path is one of those keys.
+A force from a kept potential's destructor during thread exit can still build a
+neighbour list.
 Both build systems compile that file with contraction off.
 
-On Apple, a neighbour search during thread exit no longer calls
-linkcell. That library's thread-locals are already gone, and the
-search then panics and throws std::invalid_argument from a
-destructor. The thread is marked exiting first, and buildGrid
-returns the every-pair result instead of calling the library.
+On Apple, a neighbour search during thread exit no longer calls linkcell.
+That library's thread-locals are already gone, and the search then panics and
+throws std::invalid_argument from a destructor.
+The thread is marked exiting first, and buildGrid returns the every-pair result
+instead of calling the library.
 The grid is still freed.
 
-LongRangeTest judges the strain-step sweep by an O(h^2) drop and a
-roundoff floor. The 1e-3 to 1e-4 ratio and the 1e-4 to 1e-5 ratio
-must sit in [50, 200], a factor of two around the 100 of a tenfold step.
-The smallest error of the five steps must sit at or below
-4096*eps/(2*h) at h=1e-6, which is 4.55e-7. Each stress component is
-compared relative to its own magnitude, so on the smallest component
-of the Ewald cluster, about 0.01 of the energy density, that bound is
-about 40 ulps of the energy. The measured error there is about one ulp.
-The old check asked the 1e-5 step to stay within 1.25 of
-the best other step. On Apple clang the Ewald 1e-5 error is 7.59e-9
-and the best other error is 5.99e-9, which misses that factor.
+LongRangeTest judges the strain-step sweep by an O(h^2) drop and a roundoff
+floor.
+The 1e-3 to 1e-4 ratio and the 1e-4 to 1e-5 ratio must sit in [50, 200], a
+factor of two around the 100 of a tenfold step.
+The smallest error of the five steps must sit at or below 4096*eps/(2*h) at
+h=1e-6, which is 4.55e-7.
+Each stress component is compared relative to its own magnitude, so on the
+smallest component of the Ewald cluster, about 0.01 of the energy density, that
+bound is about 40 ulps of the energy.
+The measured error there is about one ulp.
+The old check asked the 1e-5 step to stay within 1.25 of the best other step.
+On Apple clang the Ewald 1e-5 error is 7.59e-9 and the best other error is
+5.99e-9, which misses that factor.
 The absolute Ewald and SPME tolerances are unchanged.
 
-The neighbour-layer test timeout is 720 seconds, up from 360. An
-unoptimized macOS build finished the same test in about 280 seconds,
-and the 360 second limit killed the slower runs. Library behaviour
-is unchanged.
+The neighbour-layer test timeout is 720 seconds, up from 360.
+An unoptimized macOS build finished the same test in about 280 seconds, and the
+360 second limit killed the slower runs.
+Library behaviour is unchanged.
 
-The ORCA factory test on Apple expects liborcac.dylib in the loader
-error. That is the candidate the Apple build tries. liborcac.so.1 is
-the Linux soname and is not on the Apple list. Library behaviour is
-unchanged.
+The ORCA factory test on Apple expects liborcac.dylib in the loader error.
+That is the candidate the Apple build tries. liborcac.so.1 is the Linux soname
+and is not on the Apple list.
+Library behaviour is unchanged.
 
-The rgpot export check does not apply the shared-library symbol
-count to a static archive. nm on a Mach-O archive lists every global,
-including names a dylib would hide, so the count of 79 does not
-describe that file. The leak checks still run. Library behaviour is
-unchanged.
+The rgpot export check does not apply the shared-library symbol count to a
+static archive. nm on a Mach-O archive lists every global, including names a
+dylib would hide, so the count of 79 does not describe that file.
+The leak checks still run.
+Library behaviour is unchanged.
 
 The projected Langevin test comment names the timeout= atom in CppCore/tests/registry.txt, and meson scales that timeout when a sanitizer is on.
 
@@ -42525,8 +42525,8 @@ buildtype.
 GCC does not fuse at `-O0`, and an optimized build folds the Morse test
 expressions to constants.
 LongRangeTest prints the strain-step sweep for diagnosis.
-Each step's relative error is printed next to the `STRESS_ERROR` line,
-then the two coarse ratios and the roundoff bound.
+Each step's relative error is printed next to the `STRESS_ERROR` line, then the
+two coarse ratios and the roundoff bound.
 The 1e-3 to 1e-4 ratio and the 1e-4 to 1e-5 ratio must sit in [50, 200].
 That window is a factor of two around 100, the square of a tenfold step.
 The smallest error of the five steps must sit under the roundoff bound, 4.55e-7.
