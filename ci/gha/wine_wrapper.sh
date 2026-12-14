@@ -17,6 +17,9 @@
 # processes it creates stay in this group after they are reparented
 # to init. Do not start the program with setsid. That would move it
 # out of the group meson signals on timeout.
+# meson test --interactive and --gdb skip setsid, and meson setup runs
+# this script as the exe_wrapper in meson's own group. When this shell
+# does not lead its group, only its descendants are stopped.
 set -eu
 out=
 err=
@@ -72,6 +75,7 @@ stat_fields() {
   rest=${rest# }
   stat_state=${rest%% *}
   rest=${rest#* }
+  stat_ppid=${rest%% *}
   rest=${rest#* }
   stat_pgrp=${rest%% *}
 }
@@ -83,6 +87,10 @@ collect_others() {
   stat_fields "$line"
   pgid=$stat_pgrp
   [ -n "$pgid" ] || return 0
+  if [ "$pgid" != "$$" ]; then
+    collect_descendants
+    return 0
+  fi
   for dir in /proc/[0-9]*; do
     pid=${dir#/proc/}
     if [ "$pid" = "$$" ] || [ ! -r "$dir/stat" ]; then
@@ -94,6 +102,35 @@ collect_others() {
       continue
     fi
     other_pids="$other_pids $pid"
+  done
+}
+
+# Living descendants of this shell in $other_pids. The group also
+# holds meson, or the shell that started it, so it is not signalled.
+# A process already reparented to init is not found here.
+collect_descendants() {
+  tree=" $$ "
+  grew=1
+  while [ "$grew" -eq 1 ]; do
+    grew=0
+    for dir in /proc/[0-9]*; do
+      pid=${dir#/proc/}
+      case $tree in
+        *" $pid "*) continue ;;
+      esac
+      IFS= read -r line < "$dir/stat" 2>/dev/null || continue
+      stat_fields "$line"
+      if [ "$stat_state" = "Z" ]; then
+        continue
+      fi
+      case $tree in
+        *" $stat_ppid "*)
+          tree="$tree$pid "
+          other_pids="$other_pids $pid"
+          grew=1
+          ;;
+      esac
+    done
   done
 }
 
