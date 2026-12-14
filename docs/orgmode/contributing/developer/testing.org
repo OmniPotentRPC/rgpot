@@ -95,6 +95,10 @@ pixi run -e mpibld bash tools/check_test_parity.sh
 =StreamParityTest=, =NeighbourLayerTest= and =TersoffSiCTest= compare kernels
 bit for bit with plain products and sums.
 The kernels are built with contraction off.
+=EAMCellVerletTest= calls =rgpot::eam::exp=, the cell-list kernel's exponential,
+in the direct pair loop.
+The C library's =exp= can differ from that by one ulp, and the compare is
+against the kernel.
 The registry gives these tests =fp_contract=off=, so both build systems compile
 them with =-ffp-contract=off= too, neither side fuses, and the compare stays
 exact.
