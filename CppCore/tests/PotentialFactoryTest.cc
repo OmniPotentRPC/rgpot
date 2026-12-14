@@ -374,9 +374,16 @@ TEST_CASE("the orca arm builds an ORCACPot over liborcac ABI 1", "[factory][orca
       SKIP("a default liborcac is on the loader path: " + orcac->libraryPath());
     }
     REQUIRE_FALSE(orcac->available());
+    // liborcac.so.1 is the Linux soname. The Apple loader tries
+    // liborcac.dylib instead, and the error names that candidate.
+#if defined(__APPLE__)
+    const char *candidate = "liborcac.dylib";
+#else
+    const char *candidate = "liborcac.so.1";
+#endif
     REQUIRE_THAT(orcac->loadError(), ContainsSubstring("liborcac not loaded") &&
                                          ContainsSubstring("/nonexistent/liborcac.so") &&
-                                         ContainsSubstring("liborcac.so.1"));
+                                         ContainsSubstring(candidate));
     REQUIRE_THROWS_WITH((*pot)(kPositions, kZ, kBox),
                         ContainsSubstring("ORCACPot: liborcac not loaded"));
   }
