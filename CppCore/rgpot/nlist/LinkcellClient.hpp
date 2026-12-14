@@ -62,9 +62,17 @@ struct BuiltGrid {
 /// Throws `std::runtime_error` when no library can be loaded and
 /// `std::invalid_argument` when linkcell refuses the geometry for any
 /// reason other than the two `cannot_bin` covers.
+///
+/// On Apple, after `retireLinkcellThread`, the call returns `cannot_bin`
+/// and does not call the library. That thread's linkcell locals are
+/// already gone, and a search then panics.
 RGPOT_LINKCELL_HIDDEN BuiltGrid buildGrid(const double *xyz, std::size_t n, const double *box9,
                                           const bool periodic[3], double search,
                                           bool exclude_self_images);
+
+/// Marks this thread as exiting. Later `buildGrid` calls on it return
+/// `cannot_bin` without calling the library. A no-op off Apple.
+RGPOT_LINKCELL_HIDDEN void retireLinkcellThread() noexcept;
 
 } // namespace rgpot::nlist::detail
 

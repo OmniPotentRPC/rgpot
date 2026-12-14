@@ -4,12 +4,18 @@
 #include "rgpot/KeptPotential.hpp"
 
 #if defined(__APPLE__)
+namespace rgpot::nlist::detail {
+__attribute__((visibility("hidden"))) void retireLinkcellThread() noexcept;
+}
 
 namespace {
 
 pthread_key_t g_key = 0;
 
 void destroy_nodes(void *raw) {
+  // Before any kept object runs. A neighbour rebuild from one of those
+  // destructors would call linkcell after its thread-locals are gone.
+  rgpot::nlist::detail::retireLinkcellThread();
   auto *node = static_cast<rgpot::detail::KeptExitNode *>(raw);
   while (node != nullptr) {
     rgpot::detail::KeptExitNode *next = node->next;

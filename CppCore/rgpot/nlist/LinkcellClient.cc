@@ -20,10 +20,41 @@
 #include <stdexcept>
 #include <string>
 #include <vector>
+#if defined(__APPLE__)
+#include <pthread.h>
+#endif
 
 namespace rgpot::nlist {
 
 namespace {
+
+#if defined(__APPLE__)
+// Readable through thread exit: the bool has no destructor. Set by the
+// kept-table destructor before it deletes those tables, and from the
+// pthread-key destructor below.
+thread_local bool g_linkcell_exiting = false;
+pthread_key_t g_linkcell_exit_key = 0;
+
+void mark_linkcell_exit(void *) { g_linkcell_exiting = true; }
+
+void arm_linkcell_exit_key() noexcept {
+  // Apple runs dynamic key destructors oldest key first, and C++ and
+  // Rust thread-locals are destroyed from a key dyld creates at startup.
+  // This key, created on the first search, therefore fires after those.
+  // It covers destructors of newer keys and of later passes. The kept
+  // tables are covered by KeptExit, whose key predates the first search.
+  static std::once_flag once;
+  std::call_once(once, [] {
+    pthread_key_t key = 0;
+    if (pthread_key_create(&key, mark_linkcell_exit) == 0)
+      g_linkcell_exit_key = key;
+  });
+  if (g_linkcell_exit_key == 0)
+    return;
+  if (pthread_getspecific(g_linkcell_exit_key) == nullptr)
+    pthread_setspecific(g_linkcell_exit_key, &g_linkcell_exit_key);
+}
+#endif
 
 namespace dynlib = rgpot::plugin::dynlib;
 
@@ -328,10 +359,26 @@ std::array<std::uint64_t, 24> neighborRequest(double radius, const bool periodic
 
 } // namespace
 
+void retireLinkcellThread() noexcept {
+#if defined(__APPLE__)
+  g_linkcell_exiting = true;
+#endif
+}
+
 BuiltGrid buildGrid(const double *xyz, std::size_t n, const double *box9, const bool periodic[3],
                     double search, bool exclude_self_images) {
+#if defined(__APPLE__)
+  if (g_linkcell_exiting) {
+    BuiltGrid skipped;
+    skipped.cannot_bin = true;
+    return skipped;
+  }
+#endif
   BuiltGrid built;
   built.ops = &linkcellOps();
+#if defined(__APPLE__)
+  arm_linkcell_exit_key();
+#endif
   const lc_row_ops &ops = *built.ops;
   if (n > static_cast<std::size_t>(std::numeric_limits<std::int32_t>::max())) {
     built.cannot_bin = true;
