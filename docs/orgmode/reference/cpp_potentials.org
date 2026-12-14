@@ -2743,12 +2743,13 @@ Eight silicon atoms in a 20 Angstrom cube give -18.838135 eV within a relative
 *** =rgpot::fortranpots::FeHePot=
 
 - Inputs :: none.
-- Units :: energy in eV, forces in eV/Angstrom.
+- Units :: energy in eV, forces in eV/Angstrom, stress in eV/Angstrom^3.
 - Outputs :: the iron (26) and helium (2) potential from eOn, with Fe-Fe, Fe-He
   and He-He pair terms.
   The neighbour table uses the largest of its cutoffs, 5.4 Angstrom for the
   He-He pair.
-  The force call stores =has_stress= 0 and a zero tensor.
+  =forceImpl= writes the Cauchy stress when =ForceInput::compute_stress= is set.
+  A force-only call leaves =has_stress= at 0.
 - Errors :: =std::runtime_error= for an atomic number other than 26 or 2.
 
 The iron part is Ackland and coauthors, Journal of Physics: Condensed Matter 16,

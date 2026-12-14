@@ -30,6 +30,12 @@
 !! Each pass writes only slot `i` of its output arrays, so all three run
 !! under `do concurrent`. Energy accrues to per-atom arrays and reduces
 !! afterwards.
+!!
+!! An optional `strain` argument receives dE/dε in eV, Voigt order
+!! xx, yy, zz, yz, xz, xy. Each ordered neighbour adds half of
+!! `(dE/dr) / r * vec (outer) vec`, with `vec` the image vector from `i`
+!! to `j`. Both ends sum to the bond's strain derivative. A missing
+!! `strain` leaves the force loop without that product.
 module rgpot_fehe
    use rgpot_error_text, only: error_text_t
    use rgpot_kinds, only: wp, ip
@@ -491,13 +497,38 @@ contains
       end do
    end subroutine atom_densities
 
+   !> Add half of `weight * v (outer) v` to the six Voigt entries of dE/dε.
+   !!
+   !! `v` is the neighbour-list image vector from this atom to the other.
+   !! Each end of the bond adds this half, so the two ends sum to the full
+   !! outer product. Off-diagonal slots are the upper triangle, as in
+   !! stress.hpp.
+   pure subroutine add_half_outer(w, v, weight)
+      real(wp), intent(inout) :: w(6)
+      real(wp), intent(in) :: v(3)
+      real(wp), intent(in) :: weight
+
+      real(wp) :: half
+
+      half = 0.5_wp*weight
+      w(1) = w(1) + half*v(1)*v(1)
+      w(2) = w(2) + half*v(2)*v(2)
+      w(3) = w(3) + half*v(3)*v(3)
+      w(4) = w(4) + half*v(2)*v(3)
+      w(5) = w(5) + half*v(1)*v(3)
+      w(6) = w(6) + half*v(1)*v(2)
+   end subroutine add_half_outer
+
    !> Pass three: half of each pair energy atom `i` takes part in, and the
    !! whole force acting on it.
    !!
    !! The force on `i` from neighbour `j` is
    !! `(dV/dr + (dFd_i + dFd_j) drho_d/dr + (dFs_i + dFs_j) drho_s/dr)`
    !! along the unit vector pointing from `i` towards `j`.
-   pure subroutine atom_contribution(par, table, species, dfd, dfs, i, e_i, f_i)
+   !! A six-entry `w_i` also receives half of each neighbour's virial.
+   !! A zero-size `w_i` is the force-only call and skips that branch.
+   pure subroutine atom_contribution(par, table, species, dfd, dfs, i, e_i, &
+                                     f_i, w_i)
       type(fehe_params_t), intent(in) :: par
       type(neighbor_table_t), intent(in) :: table
       integer(ip), intent(in) :: species(:)
@@ -505,12 +536,17 @@ contains
       integer(ip), intent(in) :: i
       real(wp), intent(out) :: e_i
       real(wp), intent(out) :: f_i(3)
+      real(wp), intent(out), contiguous :: w_i(:)
 
       integer(ip) :: s, j
       real(wp) :: r, u_ij(3), v, dvdr, drho_d, drho_s, radial
+      real(wp) :: weight, w(6)
+      logical :: with_strain
 
       e_i = 0.0_wp
       f_i = 0.0_wp
+      with_strain = size(w_i) > 0
+      if (with_strain) w = 0.0_wp
 
       do s = table%row(i), table%row(i + 1_ip) - 1_ip
          j = table%idx(s)
@@ -524,7 +560,18 @@ contains
          e_i = e_i + 0.5_wp*v
          radial = dvdr + (dfd(i) + dfd(j))*drho_d + (dfs(i) + dfs(j))*drho_s
          f_i = f_i + radial*u_ij
+         ! A zero-size w_i is a null strain pointer. The branch adds no
+         ! arithmetic to the force-only path.
+         if (with_strain) then
+            ! radial is dE/dr along the unit vector from i toward j.
+            ! Dividing by r is the factor of vec = r_j - r_i. Both
+            ! embedding channels are already inside radial.
+            weight = radial/r
+            call add_half_outer(w, table%vec(:, s), weight)
+         end if
       end do
+
+      if (with_strain) w_i = w
    end subroutine atom_contribution
 
    !> Turn atomic numbers into internal species labels.
@@ -561,8 +608,11 @@ contains
 
    !> Energy and forces for `positions` (3 x natoms) of the species named by
    !! `atomic_numbers`, in `cell`.
+   !!
+   !! `strain`, when present, receives dE/dε in eV. A missing `strain`
+   !! gives `w_atom` no rows, and the force loop skips the virial.
    subroutine fehe_energy_forces(positions, atomic_numbers, cell, par, table, &
-                                 energy, forces, status, errmsg)
+                                 energy, forces, status, errmsg, strain)
       real(wp), intent(in), contiguous :: positions(:, :)
       integer(ip), intent(in), contiguous :: atomic_numbers(:)
       real(wp), intent(in) :: cell(3, 3)
@@ -572,17 +622,21 @@ contains
       real(wp), intent(out), contiguous :: forces(:, :)
       integer, intent(out) :: status
       character(len=:), allocatable, intent(out) :: errmsg
+      real(wp), intent(out), optional :: strain(6)
 
       integer(ip) :: natoms, i
+      integer :: nw
       integer(ip), allocatable :: species(:)
       real(wp), allocatable :: rho_d(:), rho_s(:), dfd(:), dfs(:)
       real(wp), allocatable :: e_embed(:), e_pair(:)
+      real(wp), allocatable :: w_atom(:, :)
 
       natoms = int(size(positions, 2), ip)
       energy = 0.0_wp
       forces = 0.0_wp
       status = 0
       errmsg = ""
+      if (present(strain)) strain = 0.0_wp
 
       if (int(size(atomic_numbers), ip) /= natoms) then
          status = 1
@@ -611,10 +665,18 @@ contains
          dfs(i) = dembed_sband(par, rho_s(i))
       end do
 
+      ! Without `strain`, w_atom has no rows and atom_contribution skips
+      ! the virial. The pair statements stay in the same order.
+      nw = 0
+      if (present(strain)) nw = 6
+      allocate (w_atom(nw, natoms), source=0.0_wp)
+
       do concurrent(i=1:natoms)
          call atom_contribution(par, table, species, dfd, dfs, i, e_pair(i), &
-                                forces(:, i))
+                                forces(:, i), w_atom(:, i))
       end do
+
+      if (present(strain)) strain = sum(w_atom, dim=2)
 
       energy = sum(e_pair) + sum(e_embed)
    end subroutine fehe_energy_forces
