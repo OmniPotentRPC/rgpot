@@ -92,6 +92,15 @@ def test_count_mismatch_names_the_pin():
         exports.evaluate(CXX | CORE | {"rgpot_extra"}, CORE, CORE, public=True)
 
 
+def test_static_archive_does_not_use_the_dynamic_count():
+    assert exports.dynamic_export_count(Path("librgpot.a")) is False
+    assert exports.dynamic_export_count(Path("rgpot_core.lib")) is False
+    assert exports.dynamic_export_count(Path("librgpot.so")) is True
+    assert exports.dynamic_export_count(Path("librgpot.dylib")) is True
+    hidden = {f"rgpot_hidden_{index}" for index in range(39)}
+    exports.evaluate(CXX | hidden, CORE, CORE, public=False, enforce_count=False)
+
+
 def test_nm_listing_keeps_defined_rgpot_names():
     text = "\n".join(
         [
