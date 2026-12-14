@@ -23,6 +23,10 @@ from pathlib import Path
 
 WRAPPER = Path(__file__).resolve().parent / "wine_wrapper.sh"
 SUCCESS = "All tests passed (3 assertions in 1 test case)"
+STOPPED = (
+    b"wine_wrapper.sh: the program did not exit after its Catch2 summary "
+    b"and was stopped\n"
+)
 FAIL_TABLE = (
     "test cases: 1 | 0 passed | 1 failed\n"
     "assertions: 1 | 0 passed | 1 failed\n"
@@ -188,7 +192,7 @@ def main() -> int:
     if (
         got.returncode != 0
         or got.stdout != f"{SUCCESS}\n".encode()
-        or got.stderr != b"stderr-passed\n"
+        or got.stderr != b"stderr-passed\n" + STOPPED
         or elapsed >= 12
     ):
         return fail(
@@ -203,7 +207,12 @@ def main() -> int:
         "exit 5\n",
         15,
     )
-    if got.returncode != 0 or got.stdout != f"{SUCCESS}\n".encode() or elapsed >= 4:
+    if (
+        got.returncode != 0
+        or got.stdout != f"{SUCCESS}\n".encode()
+        or got.stderr != STOPPED
+        or elapsed >= 4
+    ):
         return fail(
             f"quiet-then-exit5 rc {got.returncode} elapsed {elapsed:.2f} "
             f"stdout {got.stdout!r}"
@@ -215,7 +224,7 @@ def main() -> int:
         "exit 3\n",
         5,
     )
-    if got.returncode != 3 or elapsed >= 1.5:
+    if got.returncode != 3 or STOPPED in got.stderr or elapsed >= 1.5:
         return fail(
             f"banner-exit3 rc {got.returncode} elapsed {elapsed:.2f} "
             f"stdout {got.stdout!r}"
@@ -244,7 +253,7 @@ def main() -> int:
     if (
         got.returncode != 1
         or got.stdout != FAIL_TABLE.encode()
-        or got.stderr != b"stderr-failed\n"
+        or got.stderr != b"stderr-failed\n" + STOPPED
         or elapsed >= 12
     ):
         return fail(
