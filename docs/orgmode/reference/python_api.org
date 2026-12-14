@@ -890,9 +890,12 @@ rgpot.FeHePot()
 
 - Inputs :: none.
   Atomic numbers must be 26 (iron) or 2 (helium).
-- Units :: energy eV, lengths Angstrom.
+- Units :: energy eV, lengths Angstrom, forces
+  eV/Angstrom, stress eV/Angstrom^3.
 - Outputs :: the Fortran Fe-He embedded-atom kernel.
-  No stress.
+  =caps()["stress"]= is true.
+  =evaluate= returns the stress only when =compute_stress= is true.
+  A force-only call returns =stress= =None=.
 - Errors :: any other atomic number raises =RuntimeError=
   =FeHe potential failed (status 2): rgpot_fehe: unsupported atomic number Z on atom K; ...=.
   Other kernel failures raise =RuntimeError= too.
@@ -2186,7 +2189,7 @@ rgpot.ase.RgpotCalculator(potential, *, numerical_stress=False, stress_step=1e-6
   | =EDIPPot= | no | no |
   | =LenoskyPot= | yes | no |
   | =EAMAlPot= | yes | no |
-  | =FeHePot= | no | no |
+  | =FeHePot= | yes | no |
   | =CuH2Pot= | yes | no |
   | =WaterHPot= | no | no |
   | =MullerBrownPot= | no | no |

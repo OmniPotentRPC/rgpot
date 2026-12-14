@@ -35,6 +35,7 @@
 #include "rgpot/stress.hpp"
 #include "rgpot/types/AtomMatrix.hpp"
 
+#include <cstdio>
 #include <cstring>
 #include <stdexcept>
 #ifdef _OPENMP
@@ -1225,7 +1226,34 @@ TEST_CASE("Species Fortran kernels clear a stale stress",
                                .pos = iron.data(),
                                .atmnrs = fe.data(),
                                .box = box};
-  requireStaleStressCleared(rgpot::fortranpots::FeHePot{}, inFe, ffe.data());
+  // A force-only call clears a stale tensor. A stress request
+  // replaces it with the published Cauchy stress.
+  {
+    rgpot::ForceInput plain = inFe;
+    rgpot::ForceOut out{.F = ffe.data(),
+                        .energy = 0.0,
+                        .variance = 0.0,
+                        .stress = {1, 2, 3, 4, 5, 6, 7, 8, 9},
+                        .has_stress = 7};
+    rgpot::fortranpots::FeHePot{}.forceImpl(plain, &out);
+    REQUIRE(out.has_stress == 0);
+    for (const double v : out.stress) {
+      REQUIRE(v == 0.0);
+    }
+    rgpot::ForceInput asked = inFe;
+    asked.compute_stress = true;
+    out.has_stress = 7;
+    for (int i = 0; i < 9; ++i) {
+      out.stress[i] = static_cast<double>(i + 1);
+    }
+    rgpot::fortranpots::FeHePot{}.forceImpl(asked, &out);
+    REQUIRE(out.has_stress == 1);
+    REQUIRE(out.stress[0] != 1.0);
+    REQUIRE(out.stress[1] == out.stress[3]);
+    REQUIRE(out.stress[2] == out.stress[6]);
+    REQUIRE(out.stress[5] == out.stress[7]);
+    REQUIRE(std::isfinite(out.energy));
+  }
 
   const double cuPos[12] = {
       0.63940268750835, 0.90484742551374, 6.97516498544584,
@@ -1693,4 +1721,159 @@ TEST_CASE("EAM aluminium stress matches a strain difference",
   }
 
   INFO("max abs fd error " << worst);
+}
+
+namespace {
+
+struct FeheStress {
+  double energy = 0.0;
+  std::array<double, 9> stress{};
+  std::vector<double> force;
+  int has_stress = 0;
+};
+
+/// One FeHe forceImpl. The output stress starts dirty so a force-only
+/// call has to clear it.
+FeheStress feheStress(const rgpot::fortranpots::FeHePot &pot,
+                      const std::vector<double> &R, const std::vector<int> &z,
+                      const std::array<double, 9> &box, bool ask) {
+  FeheStress out;
+  out.force.assign(R.size(), 0.0);
+  rgpot::ForceInput in{.nAtoms = R.size() / 3,
+                       .pos = R.data(),
+                       .atmnrs = z.data(),
+                       .box = box.data(),
+                       .compute_stress = ask};
+  rgpot::ForceOut fo{.F = out.force.data(),
+                     .energy = 0.0,
+                     .variance = 0.0,
+                     .stress = {1, 2, 3, 4, 5, 6, 7, 8, 9},
+                     .has_stress = 7};
+  pot.forceImpl(in, &fo);
+  out.energy = fo.energy;
+  out.has_stress = fo.has_stress;
+  std::copy(fo.stress, fo.stress + 9, out.stress.begin());
+  return out;
+}
+
+/// n x n x n conventional BCC cells at fractional sites of `box`.
+/// The corner and the body centre of the first cell are helium, so the
+/// Fe-Fe, Fe-He and He-He channels and both densities are live.
+void feheBcc(const std::array<double, 9> &box, int n, std::vector<double> &R,
+             std::vector<int> &z) {
+  static const double basis[2][3] = {{0.0, 0.0, 0.0}, {0.5, 0.5, 0.5}};
+  R.clear();
+  z.clear();
+  const double inv = 1.0 / static_cast<double>(n);
+  for (int ix = 0; ix < n; ++ix) {
+    for (int iy = 0; iy < n; ++iy) {
+      for (int iz = 0; iz < n; ++iz) {
+        for (const auto &b : basis) {
+          const double f[3] = {(ix + b[0]) * inv, (iy + b[1]) * inv,
+                               (iz + b[2]) * inv};
+          for (int c = 0; c < 3; ++c) {
+            R.push_back(f[0] * box[c] + f[1] * box[3 + c] + f[2] * box[6 + c]);
+          }
+          z.push_back(z.size() < 2 ? 2 : 26);
+        }
+      }
+    }
+  }
+}
+
+/// (1/V) dE/d(eps_row,col) by the fourth-order central difference, step
+/// 2e-4. The strain maps every position and cell row r to r (I + eps).
+double feheStrainDifference(const rgpot::fortranpots::FeHePot &pot,
+                            const std::vector<double> &R,
+                            const std::vector<int> &z,
+                            const std::array<double, 9> &box, int row,
+                            int col) {
+  constexpr double h = 2e-4;
+  auto energyAt = [&](double eps) {
+    std::vector<double> p = R;
+    std::array<double, 9> cell = box;
+    for (std::size_t a = 0; a < R.size() / 3; ++a) {
+      p[3 * a + col] += eps * R[3 * a + row];
+    }
+    for (int k = 0; k < 3; ++k) {
+      cell[3 * k + col] += eps * box[3 * k + row];
+    }
+    return feheStress(pot, p, z, cell, false).energy;
+  };
+  return (8.0 * (energyAt(h) - energyAt(-h)) -
+          (energyAt(2 * h) - energyAt(-2 * h))) /
+         (12.0 * h * rgpot::cellVolume(box.data()));
+}
+
+/// Force-only call clears a dirty tensor. The stress call matches the
+/// strain derivative and leaves energy and forces bit-identical.
+FeheStress requireFeheStress(const std::vector<double> &R,
+                             const std::vector<int> &z,
+                             const std::array<double, 9> &box, double &worst) {
+  const rgpot::fortranpots::FeHePot pot;
+  const FeheStress bare = feheStress(pot, R, z, box, false);
+  REQUIRE(bare.has_stress == 0);
+  for (const double v : bare.stress) {
+    REQUIRE(v == 0.0);
+  }
+  REQUIRE(std::isfinite(bare.energy));
+
+  const FeheStress got = feheStress(pot, R, z, box, true);
+  REQUIRE(got.has_stress == 1);
+  REQUIRE(std::memcmp(&got.energy, &bare.energy, sizeof(double)) == 0);
+  REQUIRE(got.force.size() == bare.force.size());
+  REQUIRE(std::memcmp(got.force.data(), bare.force.data(),
+                      got.force.size() * sizeof(double)) == 0);
+  REQUIRE(got.stress[1] == got.stress[3]);
+  REQUIRE(got.stress[2] == got.stress[6]);
+  REQUIRE(got.stress[5] == got.stress[7]);
+  for (int k = 0; k < 9; ++k) {
+    const double fd = feheStrainDifference(pot, R, z, box, k / 3, k % 3);
+    const double err = std::abs(got.stress[k] - fd);
+    INFO("row " << (k / 3) << " col " << (k % 3) << " analytic "
+                << got.stress[k] << " fd " << fd << " abs " << err);
+    if (err > worst) {
+      worst = err;
+    }
+    REQUIRE(err <= 5e-9);
+  }
+  return got;
+}
+
+} // namespace
+
+TEST_CASE("FeHe stress matches a strain difference", "[fortran][fehe][stress]") {
+  rgpot::fortranpots::FeHePot pot;
+  REQUIRE(pot.caps().stress);
+  double worst = 0.0;
+  // Four conventional cells a side. Half of the shortest edge stays above
+  // the 5.4 Angstrom He-He cutoff, so each pair has one periodic image.
+  const double a = 2.8553;
+  const double lx = 4.0 * a;
+  const double ly = 4.0 * a * 1.05;
+  const double lz = 4.0 * a * 0.96;
+
+  SECTION("orthorhombic cell") {
+    const std::array<double, 9> box{lx, 0, 0, 0, ly, 0, 0, 0, lz};
+    std::vector<double> R;
+    std::vector<int> z;
+    feheBcc(box, 4, R, z);
+    const FeheStress got = requireFeheStress(R, z, box, worst);
+    REQUIRE(std::abs(got.stress[0]) > 1e-6);
+    REQUIRE(got.stress[0] != got.stress[4]);
+  }
+
+  SECTION("triclinic cell") {
+    // y gains 0.03 x, and z gains 0.02 x minus 0.025 y.
+    const std::array<double, 9> box{lx, 0.03 * lx, 0.02 * lx, 0.0, ly,
+                                    -0.025 * ly,   0.0,       0.0, lz};
+    std::vector<double> R;
+    std::vector<int> z;
+    feheBcc(box, 4, R, z);
+    const FeheStress got = requireFeheStress(R, z, box, worst);
+    REQUIRE(std::abs(got.stress[1]) > 1e-6);
+  }
+
+  INFO("max abs fd error " << worst);
+  std::printf("FeHe stress max abs fd error %.6e\n", worst);
 }
