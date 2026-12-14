@@ -1,5 +1,5 @@
 .. index:: pair: namespace; rgpot
-.. _doxid-namespacergpot_1_1_0d252367202301044274003202046112243001247045275064:
+.. _doxid-namespacergpot_1_1_0d245144105331104247104203347013334171122205043027:
 
 namespace rgpot
 ===============

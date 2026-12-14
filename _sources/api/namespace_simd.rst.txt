@@ -1,5 +1,5 @@
 .. index:: pair: namespace; simd
-.. _doxid-namespacergpot_1_1simd_1_1_0d173351130365221155237103334322216371207252273353:
+.. _doxid-namespacergpot_1_1simd_1_1_0d145003242352315162131341353043136003362017337361:
 
 namespace simd
 ==============
@@ -7,5 +7,19 @@ namespace simd
 .. toctree::
 	:hidden:
 
+	enum_simd_Mode.rst
 
 
+
+
+.. ref-code-block:: cpp
+	:class: doxyrest-overview-code-block
+
+	
+	namespace simd {
+
+	// enums
+
+	enum :ref:`Mode<doxid-namespacergpot_1_1simd_1_1_0d145003242352315162131341353043136003362017337361_1a98916095b4ef7bd5d2e921ecdf78e6eb>`;
+
+	} // namespace simd

@@ -1,5 +1,5 @@
 .. index:: pair: namespace; nlist
-.. _doxid-namespacergpot_1_1nlist_1_1_0d044361067343243250071164353064172043254036135104:
+.. _doxid-namespacergpot_1_1nlist_1_1_0d125121241371333040135321215010334042055064034167:
 
 namespace nlist
 ===============
@@ -7,5 +7,19 @@ namespace nlist
 .. toctree::
 	:hidden:
 
+	enum_nlist_Hit.rst
 
 
+
+
+.. ref-code-block:: cpp
+	:class: doxyrest-overview-code-block
+
+	
+	namespace nlist {
+
+	// enums
+
+	enum :ref:`Hit<doxid-namespacergpot_1_1nlist_1_1_0d125121241371333040135321215010334042055064034167_1af165ed9b6f25f885f90fcaea23ef97d5>`;
+
+	} // namespace nlist
