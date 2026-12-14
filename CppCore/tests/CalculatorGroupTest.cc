@@ -117,12 +117,31 @@ const char *firstMissing(void *handle) {
   return nullptr;
 }
 
+// libc++ sizes a streamed const char* with strlen. A null pointer is the
+// same fault as constructing a std::string from it. libstdc++ sets badbit
+// instead, so the same insertion survives on Linux.
+const char *textOrNull(const char *text) {
+  return text == nullptr ? "(null)" : text;
+}
+
 #if defined(__APPLE__)
-// The first of the three symbols whose address is not exported under that
-// name. Mach-O stores the C name with a leading underscore. dladdr reads
-// the symbol table of the image that owns the address. It does not take
-// the sentinel handle dlsym uses for the main executable, which faults
-// in dyld on Apple before this test reaches an assertion.
+// The first of the three symbols whose address is not labeled with that
+// unmangled C name, or nullptr when all three are.
+//
+// dlsym(RTLD_MAIN_ONLY) faults in dyld before this test reaches an
+// assertion. dladdr reads the image that owns the address. On a static
+// build that image is the test executable: the symbols come from a
+// static archive linked into it, not from a second dylib.
+//
+// dli_sname and dli_fname are each allowed to be null. A null name is
+// not a C string. dli_fname is not read. Mach-O nlist spells a C symbol
+// with a leading underscore; dladdr reports that symbol without the
+// underscore, so one leading underscore is accepted and not required.
+//
+// dli_saddr is the symbol dladdr named. It has to be this function, not
+// an earlier symbol in the same archive member. This address is not
+// compared with a pointer from dlsym on another image: across a dylib
+// boundary the two need not be equal.
 const char *firstUnexported() {
   struct Named {
     const char *name;
@@ -137,13 +156,19 @@ const char *firstUnexported() {
        reinterpret_cast<const void *>(&rgpot_mpi_share_bytes)},
   }};
   for (const Named &symbol : symbols) {
+    if (symbol.address == nullptr)
+      return symbol.name;
     Dl_info info{};
-    if (dladdr(symbol.address, &info) == 0 || info.dli_sname == nullptr)
+    if (dladdr(symbol.address, &info) == 0)
+      return symbol.name;
+    if (info.dli_sname == nullptr)
       return symbol.name;
     const char *got = info.dli_sname;
     if (got[0] == '_')
       ++got;
-    if (std::strcmp(got, symbol.name) != 0)
+    if (got[0] == '\0' || std::strcmp(got, symbol.name) != 0)
+      return symbol.name;
+    if (info.dli_saddr != nullptr && info.dli_saddr != symbol.address)
       return symbol.name;
   }
   return nullptr;
@@ -163,15 +188,18 @@ TEST_CASE("calculator-group C ABI exports unmangled symbols",
   REQUIRE(lib != nullptr);
   const char *missing = firstMissing(lib);
   dlclose(lib);
-  INFO("symbol missing from " << path);
+  INFO("symbol missing from " << textOrNull(path));
   REQUIRE(missing == nullptr);
 #elif defined(__APPLE__)
   // A static build has no shared library to open. dlopen of the main
   // executable returns a sentinel, and dlclose of that sentinel unmaps
   // the process. dlsym(RTLD_MAIN_ONLY) still faults in dyld, so the
   // names are read from the addresses the test already links.
+  // firstUnexported returns a null pointer when the three names match.
+  // Streaming that pointer is a segfault on libc++.
   const char *missing = firstUnexported();
-  INFO("symbol missing from statically linked test binary: " << missing);
+  INFO("symbol missing from statically linked test binary: "
+       << textOrNull(missing));
   REQUIRE(missing == nullptr);
 #else
   void *self = dlopen(nullptr, RTLD_NOW);
@@ -179,7 +207,8 @@ TEST_CASE("calculator-group C ABI exports unmangled symbols",
       self == nullptr ? "dlopen(nullptr)" : firstMissing(self);
   if (self != nullptr)
     dlclose(self);
-  INFO("symbol missing from statically linked test binary: " << missing);
+  INFO("symbol missing from statically linked test binary: "
+       << textOrNull(missing));
   REQUIRE(missing == nullptr);
 #endif
 }
