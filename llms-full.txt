@@ -42077,6 +42077,11 @@ the EMT library. The triclinic stress plateau factor stays 2.
 On Apple clang the 1e-5 step was 1.31e-9 relative, 2.12 times
 the best other step, while that test was still fused.
 
+An installed static rgpot on Apple adds the gfortran runtime
+directory when a C++ consumer configures, so the link can find
+libemutls_w. That directory is not stored in the exported
+targets file.
+
 On Apple, kept potentials live on a pthread key created when
 librgpot loads. Apple runs dynamic pthread-key destructors before
 C++ thread-local variables, and linkcell's SIMD path is one of
