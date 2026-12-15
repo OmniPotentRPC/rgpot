@@ -2,10 +2,8 @@
 #+TITLE: Usage & Adoption Statistics
 #+AUTHOR: Rohit Goswami
 
-Public, aggregate adoption and distribution metrics for ~rgpot~ are refreshed
-automatically each week from public registry and scholarly APIs.
-Machine-readable snapshot (including longitudinal history):
-[[https://rgpot.rgoswami.me/_static/stats.json][stats.json]].
+Public, aggregate adoption and distribution metrics for ~rgpot~ are refreshed automatically each week from public registry and scholarly APIs.
+Machine-readable snapshot (including longitudinal history): [[https://rgpot.rgoswami.me/_static/stats.json][stats.json]].
 
 #+begin_export rst
 .. note::
@@ -20,7 +18,7 @@ Machine-readable snapshot (including longitudinal history):
      - Value
      - Scope
    * - **Total Downloads**
-     - **23,992**
+     - **24,282**
      - crates.io + PyPI + GitHub
    * - **GitHub Community**
      - **4 stars | 2 forks**
@@ -37,27 +35,22 @@ Machine-readable snapshot (including longitudinal history):
    :align: center
    :width: 100%
 
-   Cumulative tracked downloads as of 2026-12-13 UTC (updated weekly via GitHub Actions).
+   Cumulative tracked downloads as of 2026-12-15 UTC (updated weekly via GitHub Actions).
 #+end_export
 
 * Package Registries & Releases
 
 | Channel | Package / Artifact | Latest | Total Downloads | Recent / Notes |
 |---------+--------------------+--------+-----------------+----------------|
-| [[https://crates.io/crates/rgpot-core][crates.io]] | =rgpot-core= | =3.8.0= | 17,638 | 14,952 (90d), 24 versions |
-| [[https://pypi.org/project/rgpot/][PyPI]] | =rgpot= | =3.7.1= | 6,354 | 1,860 (30d), 21 releases |
+| [[https://crates.io/crates/rgpot-core][crates.io]] | =rgpot-core= | =3.8.0= | 17,848 | 15,160 (90d), 24 versions |
+| [[https://pypi.org/project/rgpot/][PyPI]] | =rgpot= | =3.7.1= | 6,434 | 1,630 (30d), 21 releases |
 | [[https://github.com/OmniPotentRPC/rgpot/releases][GitHub Releases]] | =Release assets & installers= | =v3.7.1= | 0 | 29 tagged releases |
 
 * Documentation Traffic
 
-Documentation pages on =rgpot.rgoswami.me= use cookieless, privacy-respecting
-[[https://antics.turtletech.us/][Antics]] analytics.
-View the live read-only public dashboard:
-[[https://antics.turtletech.us][Antics public dashboard]].
+Documentation pages on =rgpot.rgoswami.me= use cookieless, privacy-respecting [[https://antics.turtletech.us/][Antics]] analytics. View the live read-only public dashboard: [[https://antics.turtletech.us][Antics public dashboard]].
 
 * Updating These Statistics
 
-This page and
-=docs/source/_static/stats.json= are regenerated automatically each week by =.github/workflows/update_stats.yml=
-using =TurtleTech-ehf/meerkat=.
-Last updated: *2026-12-13T13:12:03Z*.
+This page and =docs/source/_static/stats.json= are regenerated automatically each week by =.github/workflows/update_stats.yml= using =TurtleTech-ehf/meerkat=.
+Last updated: *2026-12-15T01:16:14Z*.
