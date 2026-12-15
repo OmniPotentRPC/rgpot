@@ -2450,11 +2450,16 @@ TEST_CASE("skewed-cell large translations match brute force on serial and "
       const rgpot::nlist::MinimumImage mi(cell, {true, true, true});
       PairVec brute;
       // Four translations of this cell are about 1.3e8 folds, and a
-      // third of them search images. On the software fma path, which is
-      // the one MSVC runs, that walk is several minutes on one thread
-      // and the test hits its timeout. The pairs do not depend on order.
-      // collect_sorted sorts before the comparison.
-#if defined(_OPENMP)
+      // third of them search images. MSVC takes the software fused
+      // multiply-add: fma_hw_active() is a runtime check and stays false
+      // there, and the walk is several minutes on one thread. No
+      // compile-time macro names that path. A public windows-2022 runner
+      // has four vCPUs, so the team is four. Every other build keeps the
+      // serial loop. A fixed team of four oversubscribes a macOS job,
+      // which has three vCPUs and already runs tests together. The pairs
+      // do not depend on order. collect_sorted sorts before the
+      // comparison.
+#if defined(_OPENMP) && defined(_MSC_VER) && !defined(__clang__)
       {
         std::vector<PairVec> parts;
 #pragma omp parallel num_threads(4)
