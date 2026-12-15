@@ -17,9 +17,11 @@
 // is still exiting when main returns.
 //
 // A released worker can still be inside pthread_create_wrapper holding
-// the winpthreads thread-list mutex. The pause locks that mutex and then
-// waits on the pool barrier, so this waits until those workers have left
-// the wrapper, or a short bound has passed. libomp is not this runtime.
+// the winpthreads thread-list mutex. The pause first waits on the pool
+// barrier and then calls pthread_join on each pool thread, which locks
+// that mutex to look the thread up. So this waits until those workers
+// have left the wrapper, or a short bound has passed. libomp is not this
+// runtime.
 
 #include <atomic>
 #include <cstdio>
