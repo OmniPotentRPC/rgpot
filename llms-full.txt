@@ -42179,6 +42179,11 @@ pthread_detach cannot reach the call inside that DLL.
 Programs that load librgpot are unchanged.
 Library behaviour is unchanged.
 
+CppCore/meson.build keeps the mingw wrap link flags in one string.
+meson format rejected those flags when the string was split.
+The linker flags are unchanged.
+Library, CLI and crate behaviour are unchanged.
+
 The build comments and the build options page now limit the MSVC
 contraction claim to Visual Studio 2022 and later.
 The fp-contract probe does not handle earlier cl.
