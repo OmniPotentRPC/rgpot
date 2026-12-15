@@ -99,6 +99,8 @@ The kernels are built with contraction off.
 in the direct pair loop.
 The C library's =exp= can differ from that by one ulp, and the compare is
 against the kernel.
+=EamExpEq= checks that exponential on its own: a digest of its result bits, its
+error against long double, and its distance from the C library's =exp=.
 The registry gives these tests =fp_contract=off=, so both build systems compile
 them with =-ffp-contract=off= too, neither side fuses, and the compare stays
 exact.

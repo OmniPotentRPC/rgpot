@@ -661,7 +661,8 @@ if(_on)
             d6f5cbaa04ac49e6f02ee64c10eb83d44d951756556924dcc17966453dcd8b11
             ${_rgpot_isa_exes})
 endif()
-foreach(case exact_fma_eq:ExactFmaEq exp_fixed_eq:ExpFixedEq)
+foreach(case exact_fma_eq:ExactFmaEq exp_fixed_eq:ExpFixedEq
+             eam_exp_eq:EamExpEq)
   string(REPLACE ":" ";" case "${case}")
   list(GET case 0 _exe)
   list(GET case 1 _test)
