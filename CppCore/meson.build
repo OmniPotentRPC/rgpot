@@ -595,8 +595,7 @@ if meson.get_external_property('rgpot_join_omp_before_exit', false)
     mingw_omp_join_dep = declare_dependency(
         link_whole: _omp_join,
         link_args: [
-            '-Wl,--wrap=main,--wrap=pthread_create,'
-            + '--wrap=pthread_detach,-Bstatic,-lgomp,-Bdynamic',
+            '-Wl,--wrap=main,--wrap=pthread_create,--wrap=pthread_detach,-Bstatic,-lgomp,-Bdynamic',
         ],
     )
 endif
