@@ -283,7 +283,7 @@ test(
     executable(
         'test_lj_eval',
         files('test_lj_eval.cpp'),
-        dependencies: [lj_dep, engines_rgpot_cxx],
+        dependencies: [lj_dep, engines_rgpot_cxx, mingw_omp_join_dep],
         cpp_args: rgpot_consumer_args,
     ),
     timeout: 60,
@@ -293,7 +293,7 @@ test(
     executable(
         'test_stillinger_weber_spec',
         files('test_stillinger_weber_spec.cpp'),
-        dependencies: [pot_spec_dep, engines_rgpot_cxx],
+        dependencies: [pot_spec_dep, engines_rgpot_cxx, mingw_omp_join_dep],
         cpp_args: rgpot_consumer_args,
     ),
     timeout: 60,
@@ -303,7 +303,7 @@ test(
     executable(
         'test_buckingham_spec',
         files('test_buckingham_spec.cpp'),
-        dependencies: [pot_spec_dep, engines_rgpot_cxx],
+        dependencies: [pot_spec_dep, engines_rgpot_cxx, mingw_omp_join_dep],
         cpp_args: rgpot_consumer_args,
     ),
     timeout: 60,
@@ -313,7 +313,7 @@ test(
     executable(
         'test_born_spec',
         files('test_born_spec.cpp'),
-        dependencies: [pot_spec_dep, engines_rgpot_cxx],
+        dependencies: [pot_spec_dep, engines_rgpot_cxx, mingw_omp_join_dep],
         cpp_args: rgpot_consumer_args,
     ),
     timeout: 60,
@@ -323,7 +323,7 @@ test(
     executable(
         'test_mie_spec',
         files('test_mie_spec.cpp'),
-        dependencies: [pot_spec_dep, engines_rgpot_cxx],
+        dependencies: [pot_spec_dep, engines_rgpot_cxx, mingw_omp_join_dep],
         cpp_args: rgpot_consumer_args,
     ),
     timeout: 60,
@@ -333,7 +333,7 @@ test(
     executable(
         'test_meam_pot_spec',
         files('test_meam_pot_spec.cpp'),
-        dependencies: [pot_spec_dep, engines_rgpot_cxx],
+        dependencies: [pot_spec_dep, engines_rgpot_cxx, mingw_omp_join_dep],
         cpp_args: rgpot_consumer_args,
     ),
     workdir: meson.project_source_root(),
@@ -351,7 +351,7 @@ test(
     executable(
         'test_potlibc_spec',
         files('test_potlibc_spec.cpp'),
-        dependencies: [pot_spec_dep, engines_rgpot_cxx],
+        dependencies: [pot_spec_dep, engines_rgpot_cxx, mingw_omp_join_dep],
         cpp_args: rgpot_consumer_args,
     ),
     args: [potlibc_spec_fixture],
@@ -383,6 +383,9 @@ standalone_engine_plugins = [lj_engine]
 if potlibc_dep.found()
     standalone_engine_plugins += potlibc_engine
 endif
+# Loads liblj_engine.dll, which imports libgomp-1.dll. A static
+# libgomp.a here would be a second runtime, and --wrap cannot see
+# pthread_detach inside that DLL.
 test(
     'lj_engine',
     executable(
@@ -983,6 +986,8 @@ native_lj_engine = shared_library(
     install: not meson.is_subproject(),
 )
 standalone_engine_plugins += native_lj_engine
+# Loads liblj_engine.dll and libnative_lj_engine.dll, which import
+# libgomp-1.dll. Same constraint as test_engine: no static libgomp.
 external_pot_test = executable(
     'test_external_potentials',
     files('test_external_potentials.cpp'),

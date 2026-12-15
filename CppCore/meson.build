@@ -569,6 +569,38 @@ if _rpc_stack
     _args = _args_before_pots
 endif
 
+# Wine loads libgomp as a DLL. Its destructor runs from
+# DLL_PROCESS_DETACH, after ExitProcess has ended every other thread.
+# A team shrink has already told the extra threads to detach and
+# return, and one of them can still be holding the winpthreads
+# thread-list mutex. In-process wine test executables link libgomp.a
+# instead, and mingw_omp_join.cc joins those threads before main
+# returns. An executable that loads a DLL which imports libgomp-1.dll
+# does not take this dependency: a second runtime would not see
+# pthread_detach inside that DLL. Native builds and the other cross
+# files leave the property unset, so the dependency is empty.
+mingw_omp_join_dep = declare_dependency()
+if meson.get_external_property('rgpot_join_omp_before_exit', false)
+    _omp_join = static_library(
+        'mingw_omp_join',
+        files('tests/mingw_omp_join.cc'),
+        include_directories: _incdirs + ['.'],
+        cpp_args: ['-fopenmp'],
+        install: false,
+    )
+    # One -Wl group. The driver lifts a bare -lgomp out of the
+    # static switch and the spec adds another after it, which
+    # pulls libgomp-1.dll back in. The threads that library
+    # creates never see the wraps below.
+    mingw_omp_join_dep = declare_dependency(
+        link_whole: _omp_join,
+        link_args: [
+            '-Wl,--wrap=main,--wrap=pthread_create,'
+            + '--wrap=pthread_detach,-Bstatic,-lgomp,-Bdynamic',
+        ],
+    )
+endif
+
 # ------------------------ Main library
 if not get_option('with_rpc_client_only')
     # Filled when the build is given the runtime paths. The loader
@@ -1464,6 +1496,9 @@ if get_option('with_tests')
             install: false,
         )
     endif
+    # Meson copies the dependency list at the executable() call, so this
+    # has to precede tests/plugin or those tests never see the join.
+    test_deps += mingw_omp_join_dep
     if not get_option('with_rpc_client_only')
         subdir('tests/plugin')
     endif
@@ -2864,6 +2899,7 @@ if get_option('with_tests')
                     include_directories: _incdirs + ['.'],
                     c_args: _args,
                     cpp_args: _args,
+                    dependencies: [mingw_omp_join_dep],
                     link_with: _nlist_link,
                     link_language: 'cpp',
                 ),
@@ -3067,6 +3103,9 @@ if get_option('with_tests')
         if get_option('default_library') != 'static'
             _layout_env += {'RGPOT_SHARED_LIBRARY': '1'}
         endif
+        # Links librgpot, which imports libgomp-1.dll. A static libgomp
+        # in this executable would be a second runtime, and --wrap
+        # cannot see pthread_detach inside that DLL.
         test(
             'CxxLayoutTest',
             executable(
@@ -3965,6 +4004,7 @@ if get_option('with_tests')
             sources: ['tests/meam_c_entry.c'],
             include_directories: _incdirs + ['.'],
             c_args: ['-DRGPOT_STATIC'],
+            dependencies: [mingw_omp_join_dep],
             link_with: _linkto,
             link_language: 'cpp',
             build_rpath: _metatomic_build_rpath,
