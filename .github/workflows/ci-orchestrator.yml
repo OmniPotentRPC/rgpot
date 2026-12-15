@@ -928,6 +928,12 @@ jobs:
       - name: Check rgpot.h is what cbindgen generates
         shell: pixi run bash -e {0}
         run: bash tools/check_header_drift.sh
+      # Release build: at -O0 the Gupta kernel forms no vfmadd even when
+      # contraction is on. Morse calls fma on purpose, so the script counts
+      # the Gupta object only, and only on x86_64 Linux.
+      - name: rgpot-pair contraction stays off
+        if: runner.os == 'Linux' && runner.arch == 'X64'
+        run: bash ci/check-pair-fp-contract.sh
 
   # --- Stage 2c: client bridge ---
   client_bridge_stress:

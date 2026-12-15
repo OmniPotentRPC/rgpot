@@ -14,8 +14,9 @@ fn main() {
     }
     // Contraction stays off, as in the fp-contract probe in
     // CppCore/meson.build. GCC and Clang take -ffp-contract=off.
-    // MSVC from Visual Studio 2022 on does not contract under
-    // /fp:precise. clang-cl maps that switch to contraction on and
+    // MSVC from Visual Studio 2022 on does not contract by default
+    // under /fp:precise. Earlier cl defaulted to fp_contract(on).
+    // clang-cl maps that switch to contraction on and
     // ignores a bare -ffp-contract=off, so /clang:-ffp-contract=off
     // follows it. cc's flag_if_supported drops any flag whose probe
     // prints a warning, so these two are passed without a probe. An
