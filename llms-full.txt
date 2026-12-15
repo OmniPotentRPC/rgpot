@@ -42162,6 +42162,23 @@ The layout tests keep their abi alias.
 MinGW builds keep per-thread scratch objects and per-thread error strings on the heap. With mingw-w64 11.0.1, when the emutls key was created first, thread exit frees the emulated TLS block before those destructors run. When the atexit key was created first, the block is still live. Upstream mingw-w64 8e06daa (2024-12-05) runs key destructors in reverse. __cxa_thread_atexit keeps its own pointer, so the destructor still reaches the object. After delete, the slot is cleared, and a later destructor on that thread gets a new object.
 A fault at thread exit under wine, in the threaded potential tests, is the suspected failure this removes.
 
+The mingw-w64 wine tests that link libgomp statically join every libgomp
+worker before the test program returns.
+A shrinking team releases its extra threads without waiting.
+ExitProcess can end one of them while it still holds the winpthreads
+thread-list mutex, and the destructor of libgomp-1.dll then does not
+return.
+The C++ unit tests, the Fortran gather tests, the nlist programs,
+meam_c_entry, the plugin tests, lj_eval and the pot-spec tests link it
+that way.
+test_engine, test_external_potentials and the C++ layout test keep their
+existing link.
+Each loads a DLL that imports libgomp-1.dll, so a static libgomp in the
+executable would be a second runtime, and the linker wrap of
+pthread_detach cannot reach the call inside that DLL.
+Programs that load librgpot are unchanged.
+Library behaviour is unchanged.
+
 The build comments and the build options page now limit the MSVC
 contraction claim to Visual Studio 2022 and later.
 The fp-contract probe does not handle earlier cl.
