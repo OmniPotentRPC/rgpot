@@ -804,10 +804,11 @@ rgpot.EDIPPot()
 
 - Inputs :: none.
   The kernel ignores =atom_types= and treats every atom as silicon.
-- Units :: energy eV, lengths Angstrom.
+- Units :: energy eV, lengths Angstrom, stress eV/Angstrom^3.
 - Outputs :: the Fortran environment-dependent interatomic potential for
   silicon.
-  No stress.
+  =caps()["stress"]= is true.
+  =evaluate= returns the stress only when =compute_stress= is true.
 - Errors :: =RuntimeError= =EDIP potential failed (status K): ...=, for example
   when the cell is thinner than the interaction cutoff or the box has zero
   volume.
@@ -2183,7 +2184,7 @@ rgpot.ase.RgpotCalculator(potential, *, numerical_stress=False, stress_step=1e-6
   | =MEAMPot= | yes | no |
   | =D4Pot= | only with =periodic= true (default false) | no |
   | =EMTPot= | yes | yes |
-  | =EDIPPot= | no | no |
+  | =EDIPPot= | yes | no |
   | =LenoskyPot= | yes | no |
   | =EAMAlPot= | yes | no |
   | =FeHePot= | no | no |

@@ -60,7 +60,24 @@ private:
     FortranWorkspace m_ws;                                                     \
   }
 
-RGPOT_FORTRAN_POT_CLASS(EDIPPot, EDIP);
+/// Environment-dependent interatomic potential for silicon (PotType::EDIP).
+/// When ForceInput::compute_stress is set, the call publishes the Cauchy
+/// stress sigma = (1/V) dE/dε in eV/Angstrom^3, the convention of
+/// stress.hpp. A force-only call skips the virial and leaves has_stress
+/// at 0.
+class EDIPPot : public Potential<EDIPPot> {
+public:
+  EDIPPot() : Potential(PotType::EDIP) {}
+  void forceImpl(const ForceInput &in, ForceOut *out) const override;
+  [[nodiscard]] PotCaps caps() const noexcept override {
+    return {.reentrancy = Reentrancy::PerInstance,
+            .perImageInstances = true,
+            .stress = true};
+  }
+
+private:
+  FortranWorkspace m_ws;
+};
 
 /// Embedded-atom aluminium (PotType::EAMAl).
 /// When ForceInput::compute_stress is set, the call publishes the Cauchy
