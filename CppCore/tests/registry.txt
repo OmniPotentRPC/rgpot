@@ -310,6 +310,7 @@ omp_crossover_v3_verification | tests python | py bench/test_omp_crossover_v3_ve
 MinImageIsaVariants | tests core isa_variants | custom |
 ExactFmaEq | tests core | custom |
 ExpFixedEq | tests core | custom |
+EamExpEq | tests core | custom |
 FmaPathEq | tests core | custom |
 simd-env-scalar | tests core | custom env=RGPOT_SIMD=scalar |
 simd-env-unknown | tests core | custom env=RGPOT_SIMD=not_a_target |
