@@ -7,7 +7,7 @@ mie = static_library(
     'mie',
     'MiePot.cc',
     dependencies: _deps,
-    cpp_args: _args + _fp_contract_off,
+    cpp_args: _args,
     include_directories: ['../../'],
     pic: true,
     install: false,

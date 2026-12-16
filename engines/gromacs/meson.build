@@ -7,7 +7,7 @@ gmx_dropin = shared_library(
     files('rgpot_gromacs.cpp'),
     dependencies: [pot_spec_dep, dl_dep, engines_rgpot_cxx],
     include_directories: [engines_inc, rgpot_inc],
-    cpp_args: rgpot_consumer_args + [
+    cpp_args: [
         '-DRGPOT_GROMACS_VERSION="@0@"'.format(meson.project_version()),
     ],
     gnu_symbol_visibility: 'hidden',
@@ -23,7 +23,6 @@ gmx_dropin_bench = executable(
     dependencies: [pot_spec_dep, engines_rgpot_cxx],
     link_with: gmx_dropin,
     include_directories: [engines_inc, rgpot_inc],
-    cpp_args: rgpot_consumer_args,
     install: false,
 )
 gmx_host_release = executable(
