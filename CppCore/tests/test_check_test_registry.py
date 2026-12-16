@@ -1,6 +1,12 @@
 #!/usr/bin/env python3
 # Copyright 2023--present rgpot developers
-"""Regression test for intermixed CLI parsing in check_test_registry.py."""
+"""Tests for check_test_registry.py.
+
+Lint and cmake mode take options mixed with their positional arguments.
+A Catch2 `--list-tests` failure that prints a wine client error is retried.
+Any other listing failure is reported on the first try.
+Three wine client errors stop the retries.
+"""
 from __future__ import annotations
 
 import json
@@ -214,6 +220,28 @@ class CatchListWineRetryTests(unittest.TestCase):
         )
         self.assertEqual(len(calls), ctr.LIST_ATTEMPTS)
         self.assertEqual(sleep.call_count, ctr.LIST_ATTEMPTS - 1)
+
+    def test_failure_reports_both_streams_on_separate_lines(self) -> None:
+        names, error, calls, sleep = self._run(
+            [_ListProc(1, stdout="Filters: [sutton8]\n", stderr="Segmentation fault\n")]
+        )
+        self.assertEqual(names, [])
+        self.assertEqual(
+            error,
+            "/tmp/thread_team_test.exe --list-tests [sutton8] exited 1: "
+            "Filters: [sutton8]\nSegmentation fault",
+        )
+        self.assertEqual(len(calls), 1)
+        sleep.assert_not_called()
+
+    def test_wine_client_error_split_across_streams_is_not_retried(self) -> None:
+        names, error, calls, sleep = self._run(
+            [_ListProc(1, stdout="wine client", stderr=" error:0: recvmsg\n")]
+        )
+        self.assertEqual(names, [])
+        self.assertTrue(error.endswith("exited 1: wine client\n error:0: recvmsg"))
+        self.assertEqual(len(calls), 1)
+        sleep.assert_not_called()
 
 
 if __name__ == "__main__":
