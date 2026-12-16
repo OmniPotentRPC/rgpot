@@ -42257,6 +42257,11 @@ The listing is tried up to three times, with a short pause.
 Any other failure is still reported on the first try.
 Library, CLI and crate behaviour are unchanged.
 
+A failed Catch2 listing joins stdout and stderr with a newline before it looks
+for a wine client error.
+The reported failure uses that same join.
+Library, CLI and crate behaviour are unchanged.
+
 The potserv capabilities message now says whether a potential applies
 periodic boundaries.
 The ASE RPC calculator refuses stress on a fully periodic cell when that
