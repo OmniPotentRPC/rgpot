@@ -3076,6 +3076,17 @@ if get_option('with_tests')
             ),
         )
         test(
+            'EamExpEq',
+            executable(
+                'eam_exp_eq',
+                sources: ['tests/eam_exp_eq.cc'],
+                include_directories: _incdirs,
+                cpp_args: _args + _fp_contract_off,
+                link_whole: [rgpot_exact_fma, rgpot_minimage],
+                install: false,
+            ),
+        )
+        test(
             'FmaPathEq',
             executable(
                 'fma_path_eq',
