@@ -423,7 +423,9 @@ doccheck_examples | tests python posix | custom timeout=1200 suite=docs | @meson
 WaterPotTest | tests core water | unit water_pot_test WaterPotTest.cc | @water
 # OpenMP threads spin while waiting. Beside other tests they slow a hot
 # cluster SCF by more than a hundredfold.
-TBLitetest | tests tblite | unit tblite_test TBLitePotTest.cc env=OMP_NUM_THREADS=1 | @tblite
+# Headroom over the 30 second default for the stress finite difference
+# when one thread runs the whole case.
+TBLitetest | tests tblite | unit tblite_test TBLitePotTest.cc env=OMP_NUM_THREADS=1 timeout=180 | @tblite
 D3test | tests dftd3 | unit d3_test D3PotTest.cc | @dftd
 D4test | tests dftd4 | unit d4_test D4PotTest.cc | @dftd
 D4BlypTest | tests dftd4 | unit d4_blyp_test D4BlypTest.cc env=OMP_NUM_THREADS=1 | @dftd
