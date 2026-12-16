@@ -208,10 +208,23 @@ endfunction()
 # The neighbour archives meson builds, which the C ABI's callers link.
 add_library(rgpot_exact_fma STATIC CppCore/rgpot/simd/exact_fma_hw.cc
                                    CppCore/rgpot/simd/exp.cc)
-target_compile_options(rgpot_exact_fma PRIVATE ${_rgpot_fp_contract_off}
-                                               ${RGPOT_VECTOR_LOOP_FLAGS})
+# A full build sets the contraction flag on these files from the
+# unfused list. A client-only build never reaches that list, so the
+# flag is added when it is still missing. Adding it when the source
+# already has it would pass the flag twice. The vector-loop flags stay
+# on this target.
+get_source_file_property(_rgpot_have CppCore/rgpot/simd/exact_fma_hw.cc
+                         COMPILE_OPTIONS)
+if(_rgpot_have STREQUAL "NOTFOUND")
+  target_compile_options(rgpot_exact_fma PRIVATE ${_rgpot_fp_contract_off})
+endif()
+target_compile_options(rgpot_exact_fma PRIVATE ${RGPOT_VECTOR_LOOP_FLAGS})
 add_library(rgpot_minimage STATIC CppCore/rgpot/nlist/MinimumImage.cpp)
-target_compile_options(rgpot_minimage PRIVATE ${_rgpot_fp_contract_off})
+get_source_file_property(_rgpot_have CppCore/rgpot/nlist/MinimumImage.cpp
+                         COMPILE_OPTIONS)
+if(_rgpot_have STREQUAL "NOTFOUND")
+  target_compile_options(rgpot_minimage PRIVATE ${_rgpot_fp_contract_off})
+endif()
 # exp.cc's pair loops call MinimumImage::fold.
 target_link_libraries(rgpot_exact_fma INTERFACE rgpot_minimage)
 add_library(rgpot_halfshell STATIC
@@ -646,7 +659,17 @@ if(_on)
     add_library(rgpot_minimage_${spec} OBJECT
                 CppCore/rgpot/nlist/MinimumImage.cpp)
     target_include_directories(rgpot_minimage_${spec} PRIVATE CppCore)
-    target_compile_options(rgpot_minimage_${spec} PRIVATE ${_rgpot_isa_${spec}})
+    # The unfused list already puts the contraction flag on
+    # MinimumImage.cpp. The ISA flags stay on this object. Repeating
+    # the contraction list would pass that flag twice. A client-only
+    # build has no unfused list, so the full list is kept.
+    set(_rgpot_isa_compile ${_rgpot_isa_${spec}})
+    get_source_file_property(_rgpot_have CppCore/rgpot/nlist/MinimumImage.cpp
+                             COMPILE_OPTIONS)
+    if(NOT _rgpot_have STREQUAL "NOTFOUND")
+      list(REMOVE_ITEM _rgpot_isa_compile ${_rgpot_fp_contract_off})
+    endif()
+    target_compile_options(rgpot_minimage_${spec} PRIVATE ${_rgpot_isa_compile})
     add_executable(minimage_hash_${spec} CppCore/tests/minimage_isa_hash_main.cc
                                          $<TARGET_OBJECTS:rgpot_minimage_${spec}>)
     target_include_directories(minimage_hash_${spec} PRIVATE CppCore)

@@ -6,7 +6,7 @@ sutton_chen = static_library(
     dependencies: _deps,
     # The force pass reads back terms the density pass rounded, and computes
     # the rest again; fusing either into the force sum would split the bits.
-    cpp_args: _args + _fp_contract_off,
+    cpp_args: _args,
     include_directories: ['../../'],
     pic: true,
     install: false,
