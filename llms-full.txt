@@ -42250,6 +42250,13 @@ The potlibc engine header compiles as C with MSVC.
 Its layout checks use _Static_assert when the C dialect has that
 keyword, and a char typedef when it does not.
 
+The registry check retries a Catch2 --list-tests run that dies with a wine
+client error.
+A wineserver drop on the mingw-w64 job is transient.
+The listing is tried up to three times, with a short pause.
+Any other failure is still reported on the first try.
+Library, CLI and crate behaviour are unchanged.
+
 The potserv capabilities message now says whether a potential applies
 periodic boundaries.
 The ASE RPC calculator refuses stress on a fully periodic cell when that
