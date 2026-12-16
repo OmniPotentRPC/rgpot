@@ -24,7 +24,8 @@ module rgpot_fehe_capi
    implicit none
    private
 
-   public :: rgpot_fehe_force, rgpot_fehe_force_ws, rgpot_fehe_ensure_params
+   public :: rgpot_fehe_force, rgpot_fehe_force_ws, rgpot_fehe_force_strain_ws, &
+             rgpot_fehe_ensure_params
 
    !> Workspace of the entry point without a handle (process-serial).
    type(rgpot_workspace_t), save, target :: legacy
@@ -119,6 +120,58 @@ contains
          status = int(eval_status, c_int)
       end if
    end function rgpot_fehe_force_ws
+
+   !> Evaluate Fe-He forces, energy and an optional virial in a per-caller
+   !! workspace.
+   !!
+   !! `positions` and `forces` are `3 * natoms` doubles, x/y/z interleaved;
+   !! `atomic_numbers` is `natoms` ints, one per atom, in the same order;
+   !! `cell` is nine doubles, row-major, one cell vector per row. `strain`
+   !! is six doubles, xx, yy, zz, yz, xz, xy, or NULL to skip the virial.
+   !! A NULL `strain` is the force-only call. Energies are eV, forces
+   !! eV/Angstrom and `strain` is dE/dε in eV. Returns zero on success,
+   !! non-zero on failure with the message available through
+   !! `rgpot_fortran_workspace_error`. `handle` is a workspace from
+   !! `rgpot_fortran_workspace_new`; a NULL handle returns -1.
+   function rgpot_fehe_force_strain_ws(handle, natoms, positions, &
+                                       atomic_numbers, cell, forces, energy, &
+                                       strain) result(status) &
+      bind(c, name="rgpot_fehe_force_strain_ws")
+      type(c_ptr), value :: handle
+      integer(c_int), value, intent(in) :: natoms
+      real(c_double), intent(in) :: positions(3, natoms)
+      integer(c_int), intent(in) :: atomic_numbers(natoms)
+      real(c_double), intent(in) :: cell(3, 3)
+      real(c_double), intent(out) :: forces(3, natoms)
+      real(c_double), intent(out) :: energy
+      real(c_double), intent(out), optional :: strain(6)
+      integer(c_int) :: status
+
+      integer :: eval_status
+      character(len=:), allocatable :: errmsg
+      type(rgpot_workspace_t), pointer :: ws
+
+      ws => workspace_from_c(handle)
+      if (.not. associated(ws)) then
+         status = -1_c_int
+         return
+      end if
+      call ws_clear_error(ws)
+      status = 0_c_int
+      energy = 0.0_c_double
+      forces = 0.0_c_double
+      if (present(strain)) strain = 0.0_c_double
+
+      if (natoms < 1_c_int) return
+
+      call fehe_energy_forces(positions, atomic_numbers, cell, params, &
+                              ws%table, energy, forces, eval_status, errmsg, &
+                              strain)
+      if (eval_status /= 0) then
+         call ws_set_error(ws, errmsg)
+         status = int(eval_status, c_int)
+      end if
+   end function rgpot_fehe_force_strain_ws
 
 
    !> F2: default-initialise the saved parameter block once.
