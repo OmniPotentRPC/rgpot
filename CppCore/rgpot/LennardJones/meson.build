@@ -5,7 +5,7 @@ _lj_kernel = static_library(
     'lj_cluster_kernel',
     'LJClusterKernel.cc',
     dependencies: _deps,
-    cpp_args: _args + _fp_contract_off + _no_tsan_ifunc,
+    cpp_args: _args + _no_tsan_ifunc,
     include_directories: ['../../'],
     pic: true,
     install: false,
@@ -16,9 +16,10 @@ lennard_jones = static_library(
     'LJPot.cc',
     'LJClusterPot.cc',
     dependencies: _deps,
-    # Contraction off: the cluster energy pins are the uncontracted
-    # i < j sum. The kernel adds each pair in that order.
-    cpp_args: _args + _fp_contract_off,
+    # Contraction off, from _args in CppCore/meson.build: the cluster
+    # energy pins are the uncontracted i < j sum. The kernel adds each
+    # pair in that order.
+    cpp_args: _args,
     include_directories: ['../../'],
     link_whole: [_lj_kernel],
     pic: true,

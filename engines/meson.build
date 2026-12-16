@@ -207,6 +207,9 @@ pot_spec_lib = static_library(
     cpp_args: pot_spec_args,
     pic: true,
 )
+# pot_spec_args already carries rgpot_consumer_args. A target that
+# takes this dependency receives that list as compile_args, so its
+# own cpp_args do not append the list again.
 pot_spec_dep = declare_dependency(
     link_with: pot_spec_lib,
     dependencies: pot_spec_deps,
@@ -224,7 +227,6 @@ if mdi_enabled
             dl_dep,
             engines_rgpot_cxx,
         ],
-        cpp_args: rgpot_consumer_args,
         install: not meson.is_subproject(),
     )
 endif
@@ -232,7 +234,6 @@ rgpot_eval = executable(
     'rgpot-eval',
     files('rgpot_eval.cpp'),
     dependencies: [pot_spec_dep, engines_rgpot_cxx],
-    cpp_args: rgpot_consumer_args,
 )
 if mdi_enabled and get_option('with_tests')
     if has_pymdi
@@ -257,7 +258,6 @@ if has_ipi
         'rgpot-ipi-driver',
         files('rgpot_ipi_driver.cpp'),
         dependencies: [pot_spec_dep, engines_rgpot_cxx],
-        cpp_args: rgpot_consumer_args,
         install: not meson.is_subproject(),
     )
     # Not a meson test: the timings in docs/orgmode/howto/ipi.org come from it.
@@ -265,7 +265,6 @@ if has_ipi
         'rgpot-ipi-bench',
         files('ipi/bench_ipi_driver.cpp'),
         dependencies: [pot_spec_dep, thread_dep, engines_rgpot_cxx],
-        cpp_args: rgpot_consumer_args,
         install: false,
     )
 endif
@@ -294,7 +293,6 @@ test(
         'test_stillinger_weber_spec',
         files('test_stillinger_weber_spec.cpp'),
         dependencies: [pot_spec_dep, engines_rgpot_cxx, mingw_omp_join_dep],
-        cpp_args: rgpot_consumer_args,
     ),
     timeout: 60,
 )
@@ -304,7 +302,6 @@ test(
         'test_buckingham_spec',
         files('test_buckingham_spec.cpp'),
         dependencies: [pot_spec_dep, engines_rgpot_cxx, mingw_omp_join_dep],
-        cpp_args: rgpot_consumer_args,
     ),
     timeout: 60,
 )
@@ -314,7 +311,6 @@ test(
         'test_born_spec',
         files('test_born_spec.cpp'),
         dependencies: [pot_spec_dep, engines_rgpot_cxx, mingw_omp_join_dep],
-        cpp_args: rgpot_consumer_args,
     ),
     timeout: 60,
 )
@@ -324,7 +320,6 @@ test(
         'test_mie_spec',
         files('test_mie_spec.cpp'),
         dependencies: [pot_spec_dep, engines_rgpot_cxx, mingw_omp_join_dep],
-        cpp_args: rgpot_consumer_args,
     ),
     timeout: 60,
 )
@@ -334,7 +329,6 @@ test(
         'test_meam_pot_spec',
         files('test_meam_pot_spec.cpp'),
         dependencies: [pot_spec_dep, engines_rgpot_cxx, mingw_omp_join_dep],
-        cpp_args: rgpot_consumer_args,
     ),
     workdir: meson.project_source_root(),
     timeout: 120,
@@ -352,7 +346,6 @@ test(
         'test_potlibc_spec',
         files('test_potlibc_spec.cpp'),
         dependencies: [pot_spec_dep, engines_rgpot_cxx, mingw_omp_join_dep],
-        cpp_args: rgpot_consumer_args,
     ),
     args: [potlibc_spec_fixture],
     depends: [potlibc_spec_fixture],
@@ -553,7 +546,7 @@ if lammps_opt.allowed() and python3_engines.found()
                 ),
                 # The MPI C++ bindings of Open MPI 4 would leave
                 # MPI::Win::Free undefined; LAMMPS skips them too.
-                cpp_args: rgpot_consumer_args + [
+                cpp_args: [
                     '-DLAMMPS_SMALLBIG',
                     '-DOMPI_SKIP_MPICXX',
                     '-DMPICH_SKIP_MPICXX',
@@ -643,7 +636,6 @@ if plumed_opt.allowed()
             files('plumed/RgpotColvar.cpp'),
             dependencies: plumed_link + [pot_spec_dep, engines_rgpot_cxx],
             include_directories: [engines_inc, rgpot_inc],
-            cpp_args: rgpot_consumer_args,
             name_prefix: 'lib',
             install: not meson.is_subproject(),
         )
