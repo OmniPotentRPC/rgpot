@@ -1,6 +1,12 @@
 #!/usr/bin/env python3
 # Copyright 2023--present rgpot developers
-"""Regression test for intermixed CLI parsing in check_test_registry.py."""
+"""Tests for check_test_registry.py.
+
+Lint and cmake mode take options mixed with their positional arguments.
+A Catch2 `--list-tests` failure that prints a wine client error is retried.
+Any other listing failure is reported on the first try.
+Three wine client errors stop the retries.
+"""
 from __future__ import annotations
 
 import json

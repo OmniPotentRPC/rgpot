@@ -553,9 +553,8 @@ def catch_list(exe: str, env: dict[str, str], *specs: str) -> tuple[list[str], s
         # Catch2 exits 2 when a spec matches nothing. That is an empty shard.
         if proc.returncode in (0, 2):
             return parse_catch_list(proc.stdout), ""
-        detail = (proc.stderr or proc.stdout).strip()
-        error = f"{exe} --list-tests {' '.join(specs)} exited {proc.returncode}: {detail}"
-        output = f"{proc.stdout or ''}{proc.stderr or ''}"
+        output = f"{proc.stdout or ''}\n{proc.stderr or ''}"
+        error = f"{exe} --list-tests {' '.join(specs)} exited {proc.returncode}: {output.strip()}"
         if WINE_CLIENT_ERROR not in output or attempt + 1 == LIST_ATTEMPTS:
             break
         time.sleep(LIST_RETRY_SECONDS)
