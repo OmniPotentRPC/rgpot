@@ -36,6 +36,7 @@ import os
 import re
 import subprocess
 import sys
+import time
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -498,6 +499,12 @@ def parse_catch_list(text: str) -> list[str]:
 
 # A cross build's exe_wrapper, run in front of every test executable.
 EXE_WRAPPER: list[str] = []
+# wineserver sometimes drops the client while Catch2 lists tests.
+# That failure is transient. A failed run whose output contains this
+# text is tried again, up to LIST_ATTEMPTS times in all.
+WINE_CLIENT_ERROR = "wine client error"
+LIST_ATTEMPTS = 3
+LIST_RETRY_SECONDS = 1
 
 
 def _pe_image(path: str) -> bool:
@@ -533,18 +540,26 @@ def catch_list(exe: str, env: dict[str, str], *specs: str) -> tuple[list[str], s
     exe = windows_executable(exe)
     merged = os.environ.copy()
     merged.update(env)
-    proc = subprocess.run(
-        [*EXE_WRAPPER, exe, "--list-tests", *specs],
-        check=False,
-        capture_output=True,
-        text=True,
-        env=merged,
-    )
-    # Catch2 exits 2 when a spec matches nothing. That is an empty shard.
-    if proc.returncode not in (0, 2):
+    command = [*EXE_WRAPPER, exe, "--list-tests", *specs]
+    error = ""
+    for attempt in range(LIST_ATTEMPTS):
+        proc = subprocess.run(
+            command,
+            check=False,
+            capture_output=True,
+            text=True,
+            env=merged,
+        )
+        # Catch2 exits 2 when a spec matches nothing. That is an empty shard.
+        if proc.returncode in (0, 2):
+            return parse_catch_list(proc.stdout), ""
         detail = (proc.stderr or proc.stdout).strip()
-        return [], f"{exe} --list-tests {' '.join(specs)} exited {proc.returncode}: {detail}"
-    return parse_catch_list(proc.stdout), ""
+        error = f"{exe} --list-tests {' '.join(specs)} exited {proc.returncode}: {detail}"
+        output = f"{proc.stdout or ''}{proc.stderr or ''}"
+        if WINE_CLIENT_ERROR not in output or attempt + 1 == LIST_ATTEMPTS:
+            break
+        time.sleep(LIST_RETRY_SECONDS)
+    return [], error
 
 
 def family_label(limit: str) -> str:
