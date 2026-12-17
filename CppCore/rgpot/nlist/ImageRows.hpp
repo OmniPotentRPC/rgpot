@@ -38,8 +38,12 @@ struct ImageRow {
 ///
 /// The constructor loads the linkcell library on first use and throws
 /// `std::runtime_error` when none can be used, and
-/// `std::invalid_argument` when the geometry is refused. One walk is read
-/// by one thread.
+/// `std::invalid_argument` when the geometry is refused for a reason other
+/// than binning. A valid cell the grid cannot bin, including one whose
+/// open axes are far longer than its periodic face and one visited after
+/// the neighbour library has been retired on this thread, is walked as
+/// every pair and every lattice shift inside the image window. One walk
+/// is read by one thread.
 class HalfImageWalk {
 public:
   RGPOT_API HalfImageWalk(const double *pos, std::size_t n, const double *box,

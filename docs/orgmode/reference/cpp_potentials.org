@@ -1116,7 +1116,11 @@ explicit LJPot(const LJConfig &c);
   A non-zero
   =switch_width= drops the shift and multiplies each pair term by a C^2 quintic switch over [cutoff - switch_width,
   cutoff].
-  Pairs use the minimum image in every direction, so the call needs a cell.
+  While twice the cutoff is at most every face spacing, each partner contributes
+  its minimum image.
+  A narrower face sums every periodic image inside the cutoff, including an
+  atom's own lattice translations.
+  The call needs a cell.
   Atomic numbers are not read.
   A cutoff of 0 or less gives zero energy and forces.
   A call writes the stress when =ForceInput::compute_stress= is true.

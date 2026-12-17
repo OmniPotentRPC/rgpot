@@ -147,7 +147,8 @@ public:
                            double *hv) const override;
 
   /// forceImpl plus each pair energy and virial split half to each atom.
-  void forcePerAtom(const ForceInput &in, ForceOut *out, const PerAtomOut &atoms) const;
+  void forcePerAtom(const ForceInput &in, ForceOut *out,
+                    const PerAtomOut &atoms) const;
 
   /// Staged.hpp: a pair potential has no densities.
   void densityStage(const HalfList &, double *) const {}
@@ -178,9 +179,27 @@ public:
 
 private:
   /// Bump when the kernel numerics change, so stale cache entries die.
-  static constexpr uint64_t kKernelVersion = 2;
+  static constexpr uint64_t kKernelVersion = 3;
 
-  void compute(const ForceInput &in, ForceOut *out, const PerAtomOut *atoms) const;
+  void compute(const ForceInput &in, ForceOut *out,
+               const PerAtomOut *atoms) const;
+
+  /// True when a periodic face is narrower than twice the cutoff.
+  /// Equality stays on the stored-list kernel.
+  [[nodiscard]] bool cutoffPastHalfFace(const double *box) const noexcept;
+
+  /// The stored list callers observe. Released when there is no distinct
+  /// pair, otherwise updated as the wide-cell force path updates it.
+  void noteNeighbours(const ForceInput &in) const;
+
+  void computeAllImages(const ForceInput &in, ForceOut *out,
+                        const PerAtomOut *atoms) const;
+  void hessianVectorAllImages(const ForceInput &in, const double *v,
+                              double *hv) const;
+  void hessianAllImages(const ForceInput &in, double *h) const;
+  void hessianAdAllImages(const ForceInput &in, double *h) const;
+  void hessianVectorAdAllImages(const ForceInput &in, const double *v,
+                                double *hv) const;
 
   double u0;       //!< Well depth parameter.
   double cuttOffR; //!< Distance beyond which potential is truncated.

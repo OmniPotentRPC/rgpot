@@ -14,6 +14,7 @@ _lj_kernel = static_library(
 lennard_jones = static_library(
     'lennard_jones',
     'LJPot.cc',
+    'LJImages.cc',
     'LJClusterPot.cc',
     dependencies: _deps,
     # Contraction off, from _args in CppCore/meson.build: the cluster

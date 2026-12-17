@@ -233,6 +233,7 @@ CalculatorGroupTest | tests core | unit calculator_group_test CalculatorGroupTes
 Cxx20StringTest | tests core | unit cxx20_string_test Cxx20StringTest.cc |
 CalculatorAbortFlagTest | tests core | unit calculator_abort_flag_test CalculatorAbortFlagTest.cc |
 LJClusterPotTest | tests core | unit ljcluster_pot_test LJClusterPotTest.cc |
+LJMultiImageTest | tests core | unit lj_multi_image_test LJMultiImageTest.cc |
 LJPotThreadsTest | tests core | unit lj_pot_threads_test LJPotThreadsTest.cc timeout=300 |
 LammpsParityTest | tests core | unit lammps_parity_test LammpsParityTest.cc |
 LammpsParityParams | tests python | py scripts/lammps_parity_params.py |
