@@ -2684,6 +2684,7 @@ COVERAGE_MARKERS = (
     ("docs/orgmode/explanation/global-optimization.org", "10.1063/5.0283639"),
 )
 
+# The pixi `mkrst` task copies these files into docs/source/notes/.
 DESIGN_NOTES = (
     "eam_cell.md",
     "neighbour_layer.md",
@@ -2691,7 +2692,7 @@ DESIGN_NOTES = (
     "xtb_backends.md",
     "neighbour_api_design.md",
     "eon_nlist.md",
-    "eon_pkgconfig.org",
+    "eon_pkgconfig.md",
 )
 
 

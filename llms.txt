@@ -129,4 +129,5 @@ The contributor guide in the repository root says how to build, test and contrib
 - [Shared neighbour layer](https://rgpot.rgoswami.me/notes/neighbour_layer.html): The public query is rgpot::nlist::Query, Builder, Table and Walk.
 - [Cell-list EAM](https://rgpot.rgoswami.me/notes/eam_cell.html): EAMPot evaluates the embedded-atom energy and forces for aluminium, palladium and gold.
 - [Calling the neighbour list from eOn](https://rgpot.rgoswami.me/notes/eon_nlist.html): eOn potentials that today call vesin_neighbors can use the same request through the C ABI.
+- [eOn packaging: pkg-config install of rgpot](https://rgpot.rgoswami.me/notes/eon_pkgconfig.html): eOn resolves **installed** rgpot via dependency('rgpot') before the Meson subproject wrap (subprojects/rgpot.wrap).
 - [Neighbour query, four passes](https://rgpot.rgoswami.me/notes/neighbour_api_design.html): The public surface is rgpot::nlist::Query, Builder and Walk, the C ABI in CppCore/rgpot/nlist/rgpot_nlist.h, and NeighborRequest / NeighborList in Potentials.capnp, which rgpot added through a local schema diff...
