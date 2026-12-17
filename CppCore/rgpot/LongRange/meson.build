@@ -16,6 +16,8 @@ lr_deps = _deps + rgpot_openmp_deps
 lr_args = _args
 if get_option('with_cuda')
     nvcc = find_program('nvcc', required: true)
+    # CUDA 13 no longer targets sm_70. compute_90 embeds PTX, which the
+    # driver compiles for the device at load time.
     # The object lands in the shared umbrella library, so it is PIC.
     lr_src += custom_target(
         'lr_cuda',
@@ -23,7 +25,7 @@ if get_option('with_cuda')
         output: 'CudaPath.cu.o',
         command: [
             nvcc,
-            '-arch=sm_70',
+            '-arch=compute_90',
             '-std=c++20',
             '-Xcompiler',
             '-fPIC',

@@ -13,6 +13,7 @@ release_prepare.ncl|.github/workflows/release-prepare.yml
 ci_docs.ncl|.github/workflows/ci_docs.yml
 cosmo_potctl.ncl|.github/workflows/cosmo-potctl.yml
 ci_doc_commenter.ncl|.github/workflows/ci_doc_commenter.yml
+gpu_sim.ncl|.github/workflows/gpu-sim.yml
 EOF
 
 if ! command -v nickel >/dev/null 2>&1; then

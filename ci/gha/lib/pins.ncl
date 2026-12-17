@@ -17,6 +17,9 @@
   gh_release = "softprops/action-gh-release@efb35369e0ad2afab669f228072c1b0d510eae64", # v3.0.3
   gh_pages = "peaceiris/actions-gh-pages@84c30a85c19949d7eee79c4ff27748b70285e453", # v4
   lychee = "lycheeverse/lychee-action@e7477775783ea5526144ba13e8db5eec57747ce8", # v2
+  # The long-range CUDA job (gpu_sim.ncl) stays on the checkout it was verified with.
+  checkout_gpu_sim = "actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0", # v7.0.0
+  setup_pantheonsim = "pantheongpu/setup-pantheonsim@deff5781e8adfd83dec98dd5242dcbc96a564773", # v0.1.10
   doc_previewer = "HaoZeke/doc-previewer@0e1094735b4f7ee9a2c60a18a34d7a7e5bc6bb63", # v0.0.1
 
   # --- in-repo composite actions (paths, not version pins) ---
