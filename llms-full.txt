@@ -42030,6 +42030,10 @@ towncrier marker.
 
 ## Unreleased
 
+Document each public citation item in `rgpot-core`.
+The doc inventory can then see those items.
+Library, CLI and crate behaviour are unchanged.
+
 The test list parity selftest passes a CTest configuration when
 the build records configuration types. The JSON listing then keeps
 a test whose name contains spaces on a multi-config generator.
