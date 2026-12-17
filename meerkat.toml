@@ -12,9 +12,10 @@ crates = ["rgpot-core"]
 pypi = ["rgpot"]
 
 [antics]
-mode = "dashboard"
-share_token = ""
+mode = "share"
+share_token = "058eb67a-cc74-400e-ae83-7a2acba6e487"
 domain = "rgpot.rgoswami.me"
+dashboard_url = "https://antics.turtletech.us/share/058eb67a-cc74-400e-ae83-7a2acba6e487"
 period = "30d"
 embed = false
 

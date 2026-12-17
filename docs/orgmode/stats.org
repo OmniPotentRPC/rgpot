@@ -2,10 +2,8 @@
 #+TITLE: Usage & Adoption Statistics
 #+AUTHOR: Rohit Goswami
 
-Public, aggregate adoption and distribution metrics for ~rgpot~ are refreshed
-automatically each week from public registry and scholarly APIs.
-Machine-readable snapshot (including longitudinal history):
-[[https://rgpot.rgoswami.me/_static/stats.json][stats.json]].
+Public, aggregate adoption and distribution metrics for ~rgpot~ are refreshed automatically each week from public registry and scholarly APIs.
+Machine-readable snapshot (including longitudinal history): [[https://rgpot.rgoswami.me/_static/stats.json][stats.json]].
 
 #+begin_export rst
 .. note::
@@ -20,7 +18,7 @@ Machine-readable snapshot (including longitudinal history):
      - Value
      - Scope
    * - **Total Downloads**
-     - **23,992**
+     - **25,173**
      - crates.io + PyPI + GitHub
    * - **GitHub Community**
      - **4 stars | 2 forks**
@@ -28,36 +26,44 @@ Machine-readable snapshot (including longitudinal history):
    * - **Scholarly Citations**
      - **0**
      - 0 tracked DOI(s)
-   * - **Distribution Channels**
-     - **3 channels**
-     - crates.io + PyPI + GitHub
+   * - **Docs Traffic (30d)**
+     - **8,101 views**
+     - 1,640 visitor-days (Antics)
 
 .. figure:: /_static/adoption_summary.svg
    :alt: Bar chart of rgpot cumulative downloads by distribution channel
    :align: center
    :width: 100%
 
-   Cumulative tracked downloads as of 2026-12-13 UTC (updated weekly via GitHub Actions).
+   Cumulative tracked downloads as of 2026-12-17 UTC (updated weekly via GitHub Actions).
 #+end_export
 
 * Package Registries & Releases
 
 | Channel | Package / Artifact | Latest | Total Downloads | Recent / Notes |
 |---------+--------------------+--------+-----------------+----------------|
-| [[https://crates.io/crates/rgpot-core][crates.io]] | =rgpot-core= | =3.8.0= | 17,638 | 14,952 (90d), 24 versions |
-| [[https://pypi.org/project/rgpot/][PyPI]] | =rgpot= | =3.7.1= | 6,354 | 1,860 (30d), 21 releases |
+| [[https://crates.io/crates/rgpot-core][crates.io]] | =rgpot-core= | =3.8.0= | 18,481 | 15,793 (90d), 24 versions |
+| [[https://pypi.org/project/rgpot/][PyPI]] | =rgpot= | =3.7.1= | 6,692 | 1,840 (30d), 21 releases |
 | [[https://github.com/OmniPotentRPC/rgpot/releases][GitHub Releases]] | =Release assets & installers= | =v3.7.1= | 0 | 29 tagged releases |
 
 * Documentation Traffic
 
-Documentation pages on =rgpot.rgoswami.me= use cookieless, privacy-respecting
-[[https://antics.turtletech.us/][Antics]] analytics.
-View the live read-only public dashboard:
-[[https://antics.turtletech.us][Antics public dashboard]].
+Documentation pages on =rgpot.rgoswami.me= use cookieless, privacy-respecting [[https://antics.turtletech.us/][Antics]] analytics. View the live read-only public dashboard: [[https://antics.turtletech.us/share/058eb67a-cc74-400e-ae83-7a2acba6e487][Antics public dashboard]].
+
+| Metric (30d snapshot) | Count |
+|---+---|
+| Visitor-days | 1,640 |
+| Pageviews | 8,101 |
+
+| Top Documentation Pages | Visitor-days | Pageviews |
+|---+---+---|
+| =Crawler= | 236 | 999 |
+| =/crates/rgpot_core= | 71 | 312 |
+| =/= | 128 | 248 |
+| =/contributing/developer= | 19 | 70 |
+| =/api/class_rgpot_PairTerms.html= | 15 | 29 |
 
 * Updating These Statistics
 
-This page and
-=docs/source/_static/stats.json= are regenerated automatically each week by =.github/workflows/update_stats.yml=
-using =TurtleTech-ehf/meerkat=.
-Last updated: *2026-12-13T13:12:03Z*.
+This page and =docs/source/_static/stats.json= are regenerated automatically each week by =.github/workflows/update_stats.yml= using =TurtleTech-ehf/meerkat=.
+Last updated: *2026-12-17T00:26:22Z*.
