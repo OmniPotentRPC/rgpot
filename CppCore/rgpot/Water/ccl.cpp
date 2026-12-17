@@ -150,10 +150,13 @@ void Ccl::computeHH_O_(const int nAtoms, const double R[], double F[],
   double (*const fh1)[6] = reinterpret_cast<double (*)[6]>(F);
   double (*const fh2)[6] = reinterpret_cast<double (*)[6]>(&F[3]);
   double (*const fo)[3] = reinterpret_cast<double (*)[3]>(&F[nMolecules * 6]);
-  bool const(*const xh1)[2] = reinterpret_cast<bool const(*)[2]>(fixed);
-  bool const(*const xh2)[2] = reinterpret_cast<bool const(*)[2]>(&fixed[1]);
+  bool const(*const xh1)[2] =
+      fixed ? reinterpret_cast<bool const(*)[2]>(fixed) : nullptr;
+  bool const(*const xh2)[2] =
+      fixed ? reinterpret_cast<bool const(*)[2]>(&fixed[1]) : nullptr;
   bool const(*const xo)[1] =
-      reinterpret_cast<bool const(*)[1]>(&fixed[nMolecules * 2]);
+      fixed ? reinterpret_cast<bool const(*)[1]>(&fixed[nMolecules * 2])
+            : nullptr;
   computeTemplate(nMolecules, rh1, rh2, ro, fh1, fh2, fo, U, b, xh1, xh2, xo);
 }
 
@@ -333,7 +336,9 @@ void Ccl::computeTemplate(
   setPeriodicity(b);
 
   for (int i = nMolecules - 1; i >= 0; --i) {
-    bool const areFixed = xh1[i][0] and xh2[i][0] and xo[i][0];
+    bool const areFixed = (xh1 != nullptr) and (xh2 != nullptr) and
+                          (xo != nullptr) and xh1[i][0] and xh2[i][0] and
+                          xo[i][0];
     if (not areFixed) {
       intramolecular(rh1[i], rh2[i], ro[i], fh1[i], fh2[i], fo[i], energy);
     };

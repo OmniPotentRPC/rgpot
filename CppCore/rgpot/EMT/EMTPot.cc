@@ -29,16 +29,13 @@ public:
   using EMT::EMT;
 
   void copyUnnormalizedStress(double *dest) const {
-    // The literal in EMT::GetStresses. A different value would not invert it.
-    constexpr double kFourPiThird = 4.1887902048;
+    // EMT::stress holds the unnormalized per-atom virial summands;
+    // EMT::GetStresses writes volume-normalized stress into EMT::fullstress.
     for (int i = 0; i < nAtoms; ++i) {
-      const double s0 =
-          parameters[static_cast<std::size_t>(id[static_cast<std::size_t>(i)])]->seq;
-      const double volume = kFourPiThird * s0 * s0 * s0;
       const double *src = stress.data() + static_cast<std::size_t>(6 * i);
       double *out = dest + static_cast<std::size_t>(6 * i);
       for (int component = 0; component < 6; ++component) {
-        out[component] = src[component] * volume;
+        out[component] = src[component];
       }
     }
   }
