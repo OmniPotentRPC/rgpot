@@ -1,0 +1,8 @@
+# rgpot — Full Reference Summary
+
+rgpot provides a Cap'n Proto potential server/client architecture (`Potentials.capnp`), C++ core (`CppCore`), Rust `rgpot-core`, DLPack tensor exchange, and adapters for ASE, eOn, LAMMPS, CPMD, NWChem, and UMA AOTI models.
+
+## Links
+- Documentation: https://rgpot.rgoswami.me/
+- Sitemap: https://rgpot.rgoswami.me/sitemap.xml
+- Repository: https://github.com/OmniPotentRPC/rgpot

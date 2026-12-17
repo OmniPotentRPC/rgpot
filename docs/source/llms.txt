@@ -1,0 +1,9 @@
+# rgpot
+
+> Cross-language RPC and C/C++/Rust/Python potential-energy-surface engine (`rgpot-core`, `CppCore`, Cap'n Proto Potentials schema, UMA AOTI export).
+
+## Docs
+
+- [Documentation Home](https://rgpot.rgoswami.me/)
+- [GitHub Repository](https://github.com/OmniPotentRPC/rgpot)
+- [Full Reference](https://rgpot.rgoswami.me/llms-full.txt)
