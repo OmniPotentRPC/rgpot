@@ -38,6 +38,9 @@
 //! count and suits the cells of a few hundred atoms that a saddle search
 //! evaluates.
 //!
+//! [`EamTable::zhou_cu`] is the Zhou, Johnson and Wadley copper potential,
+//! sampled from its analytic forms into a setfl table; see [`zhou`].
+//!
 //! Failures are [`EamTableError`]. Through the C ABI,
 //! `rgpot_potential_new_eam_table` returns NULL with the message in
 //! `rgpot_last_error`, and an evaluation that fails returns a status.
@@ -52,6 +55,9 @@ use crate::potential::PotentialImpl;
 use crate::status::rgpot_status_t;
 use crate::stress::StressAccumulator;
 use crate::tensor::create_owned_f64_tensor;
+
+pub mod zhou;
+pub use zhou::{zhou_cu_embedding, zhou_cu_pair, zhou_cu_setfl};
 
 /// Format code of the C ABI: choose from the suffix of the file name.
 /// `.eam.alloy` and `.setfl` are setfl, `.eam.fs` is Finnis-Sinclair and
