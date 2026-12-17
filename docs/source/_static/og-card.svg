@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630">
+  <rect width="1200" height="630" fill="#042f2e"/>
+  <rect width="1200" height="14" fill="#0d9488"/>
+  <text x="72" y="250" fill="#f8fafc" font-family="DejaVu Sans" font-size="108" font-weight="700">rgpot</text>
+  <text x="72" y="330" fill="#ccfbf1" font-family="DejaVu Sans" font-size="32">Potential-Energy Library &amp; Cap'n Proto RPC Server</text>
+  <text x="72" y="520" fill="#5eead4" font-family="DejaVu Sans" font-size="28" letter-spacing="2">rgpot.rgoswami.me</text>
+</svg>

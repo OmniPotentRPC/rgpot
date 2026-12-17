@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 
+import json
 import os
 import sys
 
@@ -69,66 +70,69 @@ html_theme_options = {
     # Shibuya toggles .light-logo / .dark-logo with color mode (paths via pathto).
     "light_logo": "_static/logo-light.svg",
     "dark_logo": "_static/logo-dark.svg",
-    # Shared Ecosystem list. Same order, titles, URLs, and summaries on every
-    # site. A site drops its own row. This copy keeps rgpot so the list is whole.
     "nav_links": [
         {
             "title": "Ecosystem",
             "children": [
                 {
+                    "title": "Research Portal",
+                    "url": "https://research.rgoswami.me/software/",
+                    "summary": "Software portfolio, adoption stats, and papers",
+                    "external": True,
+                },
+                {
+                    "title": "SciMap",
+                    "url": "https://scimap.rgoswami.me/",
+                    "summary": "Interactive research & software map",
+                    "external": True,
+                },
+                {
                     "title": "eOn",
-                    "url": "https://eondocs.org",
-                    "summary": "Saddle point finding on potential energy surfaces",
+                    "url": "https://eondocs.org/",
+                    "summary": "Long-timescale atomistic kinetics and saddle searches",
+                    "external": True,
                 },
                 {
-                    "title": "rgpot",
-                    "url": "https://rgpot.rgoswami.me",
-                    "summary": "Potential-energy library and Cap'n Proto RPC server",
+                    "title": "GPRidge",
+                    "url": "https://gpridge.rgoswami.me/",
+                    "summary": "Gaussian-process surrogate saddle-point acceleration",
+                    "external": True,
                 },
                 {
-                    "title": "rgmin",
-                    "url": "https://omnipotentrpc.github.io/rgmin",
-                    "summary": "Local minimization over eindir objectives",
+                    "title": "rgsafemath",
+                    "url": "https://rgsafemath.rgoswami.me/",
+                    "summary": "Certified IEEE-754 kernels & Q16.112 Ozaki-II GEMM",
+                    "external": True,
                 },
                 {
-                    "title": "rgsaddle",
-                    "url": "https://omnipotentrpc.github.io/rgsaddle",
-                    "summary": "Band and minimum-mode saddle mechanics over rgmin",
-                },
-                {
-                    "title": "cpmdc",
-                    "url": "https://cpmdc.rgoswami.me",
-                    "summary": "C ABI layer for embedding OpenCPMD",
+                    "title": "d-SEAMS",
+                    "url": "https://docs.dseams.info/",
+                    "summary": "Deferred structural elucidation for molecular trajectories",
+                    "external": True,
                 },
                 {
                     "title": "rgpycrumbs",
-                    "url": "https://rgpycrumbs.rgoswami.me",
-                    "summary": "Pure-Python computational library and CLI for chemical physics",
+                    "url": "https://rgpycrumbs.rgoswami.me/",
+                    "summary": "Reproducible scientific Python CLI & plotting helpers",
+                    "external": True,
                 },
                 {
-                    "title": "minimage",
-                    "url": "https://lode-org.github.io/minimage",
-                    "summary": "Minimum-image convention on a general parallelepiped",
+                    "title": "chemparseplot",
+                    "url": "https://chemparseplot.rgoswami.me/",
+                    "summary": "Publication plots for NEB, surfaces, and trajectories",
+                    "external": True,
                 },
                 {
-                    "title": "linkcell",
-                    "url": "https://docs.rs/linkcell",
-                    "summary": "Periodic linked-cell k-nearest neighbour search",
+                    "title": "anneal",
+                    "url": "https://anneal.rgoswami.me/",
+                    "summary": "Bound-constrained global optimization and simulated annealing in Rust",
+                    "external": True,
                 },
                 {
-                    "title": "readcon",
-                    "url": "https://lode-org.github.io/readcon-core",
-                    "summary": "Reference implementation of versioned CON checkpoints",
-                },
-                {
-                    "title": "readcon-db",
-                    "url": "https://lode-org.github.io/readcon-db",
-                    "summary": "Mmap-backed CON campaign corpus store",
-                },
-                {
-                    "title": "readcon-ops",
-                    "url": "https://github.com/lode-org/readcon-ops",
-                    "summary": "Comparisons and rigid alignment of coordinate frames",
+                    "title": "rsx-rs",
+                    "url": "https://rsx.rgoswami.me/",
+                    "summary": "Exact Gram and certified statistical genetics kernels",
+                    "external": True,
                 },
             ],
         },
@@ -155,6 +159,7 @@ html_baseurl = "https://rgpot.rgoswami.me/"
 # Sphinx sets language to "en". The default sitemap scheme is
 # {lang}{version}{link}, so every page would be published under /en/.
 sitemap_url_scheme = "{link}"
+sitemap_excludes = ["search.html", "genindex.html", "404.html"]
 html_extra_path = ["robots.txt", "llms.txt", "llms-full.txt"]
 
 html_css_files = [
@@ -173,9 +178,128 @@ def _doxyrest_unrendered(app, env, node, contnode):
     return None
 
 
+_SITE_DESCRIPTION = (
+    "Potential-energy library and Cap'n Proto RPC server for atomistic simulation codes."
+)
+_OG_IMAGE = "https://rgpot.rgoswami.me/_static/og-card.png"
+_AUTHOR = {
+    "@type": "Person",
+    "@id": "https://research.rgoswami.me/#person",
+    "name": "Rohit Goswami",
+    "url": "https://research.rgoswami.me/",
+    "email": "rgoswami@ieee.org",
+    "identifier": "https://orcid.org/0000-0002-2393-8056",
+    "sameAs": [
+        "https://rgoswami.me/",
+        "https://research.rgoswami.me/",
+        "https://orcid.org/0000-0002-2393-8056",
+        "https://github.com/HaoZeke",
+        "https://scholar.google.com/citations?user=36gIdJMAAAAJ",
+        "https://bsky.app/profile/rgoswami.me",
+    ],
+}
+
+
+def _section_value(text, section, key):
+    current = None
+    for line in text.splitlines():
+        stripped = line.strip()
+        if stripped.startswith("[") and stripped.endswith("]"):
+            current = stripped
+            continue
+        if current == section and (
+            stripped.startswith(key + " ") or stripped.startswith(key + "=")
+        ):
+            return stripped.split("=", 1)[1].strip().strip('"').strip("'")
+    return ""
+
+
+def _package_facts():
+    cached = getattr(_package_facts, "cached", None)
+    if cached is not None:
+        return cached
+    root = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
+    cargo = open(os.path.join(root, "Cargo.toml"), encoding="utf-8").read()
+    pyproject = open(os.path.join(root, "pyproject.toml"), encoding="utf-8").read()
+    facts = {
+        "version": _section_value(cargo, "[workspace.package]", "version") or release,
+        "license": _section_value(cargo, "[workspace.package]", "license") or "MIT",
+        "repository": _section_value(cargo, "[workspace.package]", "repository"),
+        "description": _section_value(pyproject, "[project]", "description")
+        or _SITE_DESCRIPTION,
+    }
+    _package_facts.cached = facts
+    return facts
+
+
+def _clip(text, limit=180):
+    text = " ".join(text.split())
+    if len(text) <= limit:
+        return text
+    cut = text[: limit - 3].rsplit(" ", 1)[0]
+    return (cut or text[: limit - 3]) + "..."
+
+
+def _page_description(doctree):
+    if doctree is None:
+        return _SITE_DESCRIPTION
+    from docutils import nodes
+
+    for node in doctree.findall(nodes.meta):
+        if node.get("name") == "description" and node.get("content"):
+            return _clip(str(node["content"]))
+    for node in doctree.findall(nodes.paragraph):
+        parent = node.parent
+        if parent is not None and parent.tagname in ("entry", "footnote"):
+            continue
+        text = node.astext()
+        if text.strip():
+            return _clip(text)
+    return _SITE_DESCRIPTION
+
+
+def _canonical_url(base, pagename):
+    root = base if base.endswith("/") else base + "/"
+    if pagename in ("", "index"):
+        return root
+    return root + pagename + ".html"
+
+
+def _jsonld():
+    facts = _package_facts()
+    return {
+        "@context": "https://schema.org",
+        "@graph": [
+            _AUTHOR,
+            {
+                "@type": "SoftwareSourceCode",
+                "name": project,
+                "description": facts["description"],
+                "version": facts["version"],
+                "url": "https://rgpot.rgoswami.me/",
+                "codeRepository": facts["repository"] or "https://github.com/OmniPotentRPC/rgpot",
+                "license": "https://spdx.org/licenses/" + facts["license"],
+                "programmingLanguage": ["Rust", "C++", "Python"],
+                "author": {"@id": "https://research.rgoswami.me/#person"},
+            },
+        ],
+    }
+
+
+def _add_seo_context(app, pagename, templatename, context, doctree):
+    title = context.get("title") or project
+    context["seo_title"] = project if pagename == "index" else f"{title} | {project}"
+    context["seo_description"] = _page_description(doctree)
+    context["seo_url"] = _canonical_url(app.config.html_baseurl, pagename)
+    context["seo_image"] = _OG_IMAGE
+    payload = json.dumps(_jsonld(), ensure_ascii=True, separators=(",", ":"))
+    context["seo_jsonld"] = payload.replace("<", "\\u003c")
+
+
 def setup(app):
     from pygments.lexers.special import TextLexer
 
     # Pygments has no LAMMPS input lexer.
     app.add_lexer("lammps", TextLexer)
     app.connect("missing-reference", _doxyrest_unrendered)
+    app.connect("html-page-context", _add_seo_context)
