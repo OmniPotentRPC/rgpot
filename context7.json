@@ -1,0 +1,13 @@
+{
+  "$schema": "https://context7.com/schema/context7.json",
+  "projectTitle": "rgpot",
+  "description": "Potential-energy library and Cap'n Proto RPC server for atomistic simulation codes.",
+  "folders": ["docs/source"],
+  "excludeFolders": ["target", "docs/build"],
+  "excludeFiles": [],
+  "rules": [
+    "rgpot is a potential-energy library and Cap'n Proto RPC server for atomistic simulation codes.",
+    "The documentation site is https://rgpot.rgoswami.me/ and the repository is https://github.com/OmniPotentRPC/rgpot.",
+    "Version 3.7.1 is MIT licensed. The Python package author is Rohit Goswami."
+  ]
+}

@@ -1,0 +1,14 @@
+cff-version: 1.2.0
+title: "rgpot: potential-energy library and Cap'n Proto RPC server"
+message: "If you use rgpot, please cite it using these metadata."
+type: software
+authors:
+  - family-names: Goswami
+    given-names: Rohit
+    email: rgoswami@ieee.org
+    orcid: "https://orcid.org/0000-0002-2393-8056"
+repository-code: "https://github.com/OmniPotentRPC/rgpot"
+url: "https://rgpot.rgoswami.me"
+license: MIT
+version: 3.7.1
+date-released: "2026-12-08"

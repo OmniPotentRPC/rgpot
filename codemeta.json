@@ -1,0 +1,31 @@
+{
+  "@context": "https://doi.org/10.5063/schema/codemeta-2.0",
+  "@type": "SoftwareSourceCode",
+  "name": "rgpot",
+  "description": "Potential-energy library and Cap'n Proto RPC server for atomistic simulation codes.",
+  "version": "3.7.1",
+  "license": "https://spdx.org/licenses/MIT",
+  "codeRepository": "https://github.com/OmniPotentRPC/rgpot",
+  "url": "https://rgpot.rgoswami.me",
+  "issueTracker": "https://github.com/OmniPotentRPC/rgpot/issues",
+  "datePublished": "2026-12-08",
+  "programmingLanguage": ["Rust", "C++", "Python"],
+  "author": [
+    {
+      "@type": "Person",
+      "@id": "https://research.rgoswami.me/#person",
+      "givenName": "Rohit",
+      "familyName": "Goswami",
+      "email": "rgoswami@ieee.org",
+      "identifier": "https://orcid.org/0000-0002-2393-8056",
+      "sameAs": [
+        "https://rgoswami.me/",
+        "https://research.rgoswami.me/",
+        "https://orcid.org/0000-0002-2393-8056",
+        "https://github.com/HaoZeke",
+        "https://scholar.google.com/citations?user=36gIdJMAAAAJ",
+        "https://bsky.app/profile/rgoswami.me"
+      ]
+    }
+  ]
+}
