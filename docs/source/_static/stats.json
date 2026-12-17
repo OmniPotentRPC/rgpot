@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "updated_utc": "2026-12-13T13:12:03Z",
+  "updated_utc": "2026-12-17T00:26:22Z",
   "project": {
     "name": "rgpot",
     "slug": "rgpot",
@@ -11,12 +11,12 @@
     "rgpot-core": {
       "name": "rgpot-core",
       "latest_version": "3.8.0",
-      "downloads": 17638,
-      "recent_downloads": 14952,
+      "downloads": 18481,
+      "recent_downloads": 15793,
       "versions": 24,
       "url": "https://crates.io/crates/rgpot-core",
       "status": "ok",
-      "fetched_at": "2026-12-13T13:12:03Z"
+      "fetched_at": "2026-12-17T00:26:22Z"
     }
   },
   "pypi": {
@@ -25,12 +25,12 @@
       "url": "https://pypi.org/project/rgpot/",
       "latest_version": "3.7.1",
       "releases": 21,
-      "last_day": 32,
-      "last_week": 537,
-      "last_month": 1860,
-      "downloads": 6354,
+      "last_day": 219,
+      "last_week": 774,
+      "last_month": 1840,
+      "downloads": 6692,
       "status": "ok",
-      "fetched_at": "2026-12-13T13:12:03Z"
+      "fetched_at": "2026-12-17T00:26:22Z"
     }
   },
   "conda_forge": {},
@@ -42,13 +42,13 @@
     "stars": 4,
     "forks": 2,
     "watchers": 1,
-    "open_issues": 52,
+    "open_issues": 56,
     "release_count": 29,
     "latest_tag": "v3.7.1",
     "release_downloads": 0,
     "contributors": 2,
     "status": "ok",
-    "fetched_at": "2026-12-13T13:12:03Z"
+    "fetched_at": "2026-12-17T00:26:22Z"
   },
   "scholarly": {
     "works": [],
@@ -57,27 +57,96 @@
     "zenodo_downloads": 0,
     "zenodo_views": 0,
     "status": "ok",
-    "fetched_at": "2026-12-13T13:12:03Z"
+    "fetched_at": "2026-12-17T00:26:22Z"
   },
   "antics": {
-    "mode": "dashboard",
+    "mode": "share",
     "period": "30d",
     "embed": false,
     "domain": "rgpot.rgoswami.me",
-    "dashboard_url": "https://antics.turtletech.us",
-    "visitor_days": 0,
-    "pageviews": 0,
-    "top_pages": [],
-    "top_sources": [],
-    "top_countries": [],
+    "dashboard_url": "https://antics.turtletech.us/share/058eb67a-cc74-400e-ae83-7a2acba6e487",
+    "visitor_days": 1640,
+    "pageviews": 8101,
+    "top_pages": [
+      {
+        "label": "Crawler",
+        "visitors": 236,
+        "pageviews": 999
+      },
+      {
+        "label": "/crates/rgpot_core",
+        "visitors": 71,
+        "pageviews": 312
+      },
+      {
+        "label": "/",
+        "visitors": 128,
+        "pageviews": 248
+      },
+      {
+        "label": "/contributing/developer",
+        "visitors": 19,
+        "pageviews": 70
+      },
+      {
+        "label": "/api/class_rgpot_PairTerms.html",
+        "visitors": 15,
+        "pageviews": 29
+      }
+    ],
+    "top_sources": [
+      {
+        "label": "Direct",
+        "visitors": 1621,
+        "pageviews": 4532
+      },
+      {
+        "label": "www.google.com",
+        "visitors": 18,
+        "pageviews": 3793
+      },
+      {
+        "label": "fortran-lang.discourse.group",
+        "visitors": 1,
+        "pageviews": 3
+      }
+    ],
+    "top_countries": [
+      {
+        "label": "TR",
+        "visitors": 19,
+        "pageviews": 2911
+      },
+      {
+        "label": "US",
+        "visitors": 153,
+        "pageviews": 2692
+      },
+      {
+        "label": "CN",
+        "visitors": 519,
+        "pageviews": 1153
+      },
+      {
+        "label": "SG",
+        "visitors": 128,
+        "pageviews": 263
+      },
+      {
+        "label": "BR",
+        "visitors": 112,
+        "pageviews": 148
+      }
+    ],
     "status": "ok",
-    "fetched_at": "2026-12-13T13:12:03Z"
+    "fetched_at": "2026-12-17T00:26:22Z",
+    "title": "rgpot"
   },
   "ecosystems": [],
   "totals": {
-    "all_downloads": 23992,
-    "crates_downloads": 17638,
-    "pypi_downloads": 6354,
+    "all_downloads": 25173,
+    "crates_downloads": 18481,
+    "pypi_downloads": 6692,
     "conda_forge_downloads": 0,
     "github_release_downloads": 0,
     "zenodo_downloads": 0,
@@ -95,6 +164,18 @@
       "citations": 0,
       "antics_visitor_days": 0,
       "antics_pageviews": 0
+    },
+    {
+      "date": "2026-12-17",
+      "all_downloads": 25173,
+      "crates_downloads": 18481,
+      "pypi_downloads": 6692,
+      "conda_forge_downloads": 0,
+      "github_releases": 0,
+      "github_stars": 4,
+      "citations": 0,
+      "antics_visitor_days": 1640,
+      "antics_pageviews": 8101
     }
   ]
 }
