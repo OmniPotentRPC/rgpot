@@ -75,6 +75,7 @@ def members(text: str) -> set[tuple[str, str, int, str]]:
             depth_at_open.append(depth)
         elif (m := MEMBER.match(line)) and scope:
             kind = re.sub(r"\s+", " ", m.group(3).rstrip(";").strip())
+            kind = re.sub(r"\s*\$.*$", "", kind)
             kind = re.sub(r"\s*=.*$", "", kind)
             found.add(("/".join(scope), m.group(1), int(m.group(2)), kind))
         depth += line.count("{") - line.count("}")
