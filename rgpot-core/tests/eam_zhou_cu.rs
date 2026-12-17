@@ -101,6 +101,11 @@ fn the_switch_closes_the_pair_and_density_at_the_cutoff() {
     assert_eq!(zhou_cu_pair(0.2), (0.0, 0.0));
     assert_eq!(zhou_cu_pair(5.5), (0.0, 0.0));
     assert_eq!(zhou_cu_pair(f64::NAN), (0.0, 0.0));
+    for r in [f64::NEG_INFINITY, -1.0, 0.0, 0.1, f64::INFINITY] {
+        assert_eq!(zhou_cu_pair(r), (0.0, 0.0), "{r}");
+    }
+    let (phi_low, rho_low) = zhou_cu_pair(0.2 + 1.0e-9);
+    assert!(phi_low.is_finite() && phi_low != 0.0 && rho_low > 0.0);
     let (phi, rho) = zhou_cu_pair(5.0);
     let (phi_in, rho_in) = zhou_cu_pair(5.0 - 1.0e-12);
     assert!((phi - phi_in).abs() < 1.0e-12 && (rho - rho_in).abs() < 1.0e-12);

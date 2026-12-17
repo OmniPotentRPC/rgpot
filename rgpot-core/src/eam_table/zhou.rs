@@ -53,8 +53,7 @@ const RHOMAX: f64 = 64.0;
 ///
 /// Both are zero at and below 0.2 Angstrom and at and beyond the cutoff.
 pub fn zhou_cu_pair(r: f64) -> (f64, f64) {
-    // NaN is not greater than 0.2, so it takes the zero branch with the cutoff.
-    if r.partial_cmp(&0.2) != Some(std::cmp::Ordering::Greater) || r >= R_OUT {
+    if r.is_nan() || r <= 0.2 || r >= R_OUT {
         return (0.0, 0.0);
     }
     let (phi, density) = raw_pair(r);
