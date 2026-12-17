@@ -80,12 +80,18 @@ ZhuPhilpott<P>::ZhuPhilpott(double cutoff, double switchingWidth)
   forces_.clear();
 }
 
-template <class P> ZhuPhilpott<P>::ZhuPhilpott(ZhuPhilpott const &zhuPhilpott) {
-  operator=(zhuPhilpott);
+template <class P>
+ZhuPhilpott<P>::ZhuPhilpott(ZhuPhilpott const &zhuPhilpott)
+    : SpceCcl(zhuPhilpott) {
+  setPlatinum(zhuPhilpott.nPlatinum_, zhuPhilpott.positions_.data());
 }
 
 template <class P>
 void ZhuPhilpott<P>::operator=(ZhuPhilpott const &zhuPhilpott) {
+  if (this == &zhuPhilpott) {
+    return;
+  }
+  SpceCcl::operator=(zhuPhilpott);
   setPlatinum(zhuPhilpott.nPlatinum_, zhuPhilpott.positions_.data());
 }
 
