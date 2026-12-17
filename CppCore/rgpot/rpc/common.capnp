@@ -288,7 +288,13 @@ struct OptFiniteDifferenceScheme {
 }
 
 struct FiniteDifferenceConfig {
-  stepAngstrom @0 :Float64 = 0.01 $mutability(mutableLive) $meta(dimension = length, unit = angstrom, bounds = (hasMinExclusive = true, minExclusive = 0.0), cliFlags = ["--fd-step"]);
+  stepAngstrom @0 :Float64 = 0.01 $mutability(mutableLive) $meta(
+    dimension = length,
+    unit = angstrom,
+    bounds = (hasMinExclusive = true, minExclusive = 0.0),
+    aliases = [(format = "ini", section = "Main", key = "finite_difference")],
+    cliFlags = ["--fd-step"]
+  );
   scheme @1 :FiniteDifferenceScheme = centralTwoPoint $mutability(mutableLive) $meta(dimension = dimensionless, unit = none, cliFlags = ["--fd-scheme"]);
   extrapolationOrder @2 :UInt8 = 0 $mutability(mutableLive);
 }
@@ -328,7 +334,12 @@ struct OptNeighborMethod {
 
 struct NeighborListConfig {
   cutoffAngstrom @0 :Float64 = 5.0 $mutability(betweenStepsWithHook) $meta(dimension = length, unit = angstrom, bounds = (hasMinExclusive = true, minExclusive = 0.0));
-  skinAngstrom @1 :Float64 = 1.0 $mutability(betweenStepsWithHook) $meta(dimension = length, unit = angstrom, bounds = (hasMinInclusive = true, minInclusive = 0.0));
+  skinAngstrom @1 :Float64 = 1.0 $mutability(betweenStepsWithHook) $meta(
+    dimension = length,
+    unit = angstrom,
+    bounds = (hasMinInclusive = true, minInclusive = 0.0),
+    aliases = [(format = "ini", section = "RgpotPot", key = "neighbor_skin")]
+  );
   method @2 :NeighborMethod = autoSelect $mutability(betweenStepsWithHook);
   bothWays @3 :Bool = true $mutability(restartOnly);
   excludeSelf @4 :Bool = true $mutability(restartOnly);

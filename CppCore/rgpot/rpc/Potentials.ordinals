@@ -2170,3 +2170,15 @@ Capabilities @21 field periodic :PeriodicSupport upstream
 Capabilities.PeriodicSupport @0 enumerant unknown - upstream
 Capabilities.PeriodicSupport @1 enumerant unsupported - upstream
 Capabilities.PeriodicSupport @2 enumerant supported - upstream
+EamTableParams @0 field tablePath :Text upstream
+EamTableParams @1 field tableFormat :Text upstream
+PotentialConfig @33 arm eamTable :EamTableParams upstream
+PotentialConfig @34 field ranksPerImage :UInt32 upstream
+OptLammpcPlaneCoordinates @0 arm unset :Void upstream
+OptLammpcPlaneCoordinates @1 arm value :LammpcPlaneCoordinates upstream
+LammpcMdPatch @0 field timeStepPs :Common.OptFloat64 upstream
+LammpcMdPatch @1 field thermalEnergyEv :Common.OptFloat64 upstream
+LammpcMdPatch @2 field frictionPerPs :Common.OptFloat64 upstream
+LammpcMdPatch @3 field seed :Common.OptUInt64 upstream
+LammpcMdPatch @4 field coordinates :OptLammpcPlaneCoordinates upstream
+PluginPotentialParams @5 field paramsPath :Text upstream
