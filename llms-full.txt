@@ -17807,6 +17807,9 @@ rgpot.LJPot(u0=1.0, cutoff=15.0, psi=1.0, switch_width=0.0)
   species.
 - Units :: `u0` eV; `cutoff`, `psi` and `switch_width` Angstrom.
 - Outputs :: a periodic Lennard-Jones potential.
+  While twice the cutoff is at most every face spacing, each partner contributes
+  its minimum image.
+  A narrower face sums every periodic image inside the cutoff.
   `evaluate` returns the stress only when `compute_stress` is true.
   It has an analytic Hessian-vector product: `has_analytic_hvp()` is true.
 - Errors :: a nonzero `switch_width` outside `0 < switch_width <` cutoff= raises
@@ -22361,7 +22364,11 @@ explicit LJPot(const LJConfig &c);
   A non-zero
   `switch_width` drops the shift and multiplies each pair term by a C^2 quintic switch over [cutoff - switch_width,
   cutoff].
-  Pairs use the minimum image in every direction, so the call needs a cell.
+  While twice the cutoff is at most every face spacing, each partner contributes
+  its minimum image.
+  A narrower face sums every periodic image inside the cutoff, including an
+  atom's own lattice translations.
+  The call needs a cell.
   Atomic numbers are not read.
   A cutoff of 0 or less gives zero energy and forces.
   A call writes the stress when `ForceInput::compute_stress` is true.
@@ -42124,6 +42131,10 @@ false, for example `rgpot.LJClusterPot` or `rgpot.D3Pot`. Such a
 potential sums no periodic image, so its stress would drive `fix npt`
 with the pressure of the isolated atoms. Pass `virial="none"` to run it
 with a zero virial.
+
+LJPot sums every periodic image inside the cutoff when a face is narrower than twice the cutoff.
+A cell at least that wide still uses one minimum image per pair.
+The free-boundary cluster kernel is unchanged.
 
 LJClusterPot publishes an opt-in Cauchy stress for its unwrapped pairs,
 in eV/Angstrom^3, when the cell volume is positive. A missing or

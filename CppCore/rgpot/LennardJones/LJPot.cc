@@ -124,8 +124,8 @@ bool LJPot::listReused() const noexcept {
   if (!neighbours_.hasGeneration()) {
     return false;
   }
-  const LjNeighbours *kept =
-      KeptLjNeighbours::peek(ljNeighbourKey(neighbours_.generation(), cuttOffR, mode_));
+  const LjNeighbours *kept = KeptLjNeighbours::peek(
+      ljNeighbourKey(neighbours_.generation(), cuttOffR, mode_));
   return kept != nullptr && kept->cells.reused();
 }
 
@@ -133,8 +133,8 @@ std::size_t LJPot::retainedPairs() const noexcept {
   if (!neighbours_.hasGeneration()) {
     return 0;
   }
-  const LjNeighbours *kept =
-      KeptLjNeighbours::peek(ljNeighbourKey(neighbours_.generation(), cuttOffR, mode_));
+  const LjNeighbours *kept = KeptLjNeighbours::peek(
+      ljNeighbourKey(neighbours_.generation(), cuttOffR, mode_));
   if (kept == nullptr || kept->cells.streaming()) {
     return 0;
   }
@@ -145,31 +145,55 @@ std::size_t LJPot::retainedPairs() const noexcept {
  * @class LJPot
  * @details
  *
- * Pairwise interactions within the cutoff radius, minimum image convention
- * on an orthogonal or sheared box. Pairs come from the shared neighbour
+ * Pairwise interactions within the cutoff radius. While twice the cutoff
+ * is at most every face spacing, each partner contributes its minimum
+ * image on an orthogonal or sheared box. A narrower face sums every
+ * periodic image inside the cutoff, including translations of an atom
+ * onto itself. Pairs on the wide-cell path come from the shared neighbour
  * layer: a cell list, a Verlet skin, and either a stored list or a
  * streaming walk. The pair term runs during that walk. A streaming call
  * does not copy a half-list. A stored call keeps candidates out to the
  * cutoff plus the skin and drops the rest from the current distances, so
- * a later call inside half the skin reuses the candidates. nlist::sumPairs
- * adds the pairs, with the same bits on any number of threads. A nonzero
- * switch width uses the quintic switch. Cauchy stress is published from
- * the kernel's strain accumulator.
- *
- * @warning The box is assumed to be orthogonal.
+ * a later call inside half the skin reuses the candidates. The short-cell
+ * path updates that list the same way and then sums the images itself.
+ * nlist::sumPairs adds the wide-cell pairs, with the same bits on any
+ * number of threads. A nonzero switch width uses the quintic switch.
+ * Cauchy stress is published from the kernel's strain accumulator.
  *
  */
 void LJPot::forceImpl(const ForceInput &in, ForceOut *out) const {
   compute(in, out, nullptr);
 }
 
-void LJPot::forcePerAtom(const ForceInput &in, ForceOut *out, const PerAtomOut &atoms) const {
+void LJPot::forcePerAtom(const ForceInput &in, ForceOut *out,
+                         const PerAtomOut &atoms) const {
   guardForceCall(in, out, kernelNeedsCell(*this), false);
   clearPerAtom(atoms, in.nAtoms);
   compute(in, out, &atoms);
 }
 
-void LJPot::compute(const ForceInput &in, ForceOut *out, const PerAtomOut *atoms) const {
+void LJPot::noteNeighbours(const ForceInput &in) const {
+  if (static_cast<long>(in.nAtoms) < 2 || !(cuttOffR > 0.0)) {
+    if (neighbours_.hasGeneration()) {
+      KeptLjNeighbours::release(
+          ljNeighbourKey(neighbours_.generation(), cuttOffR, mode_));
+    }
+    return;
+  }
+  KeptLjNeighbours::with(
+      ljNeighbourKey(neighbours_.generation(), cuttOffR, mode_),
+      [] { return std::make_unique<LjNeighbours>(); },
+      [&](LjNeighbours &scratch) {
+        updateScratchCells(scratch, in, cuttOffR, mode_);
+      });
+}
+
+void LJPot::compute(const ForceInput &in, ForceOut *out,
+                    const PerAtomOut *atoms) const {
+  if (cutoffPastHalfFace(in.box)) {
+    computeAllImages(in, out, atoms);
+    return;
+  }
   const long N = in.nAtoms;
   const double *box = in.box;
   double *F = out->F;
@@ -183,7 +207,8 @@ void LJPot::compute(const ForceInput &in, ForceOut *out, const PerAtomOut *atoms
   }
   if (N < 2 || cuttOffR <= 0.0) {
     if (neighbours_.hasGeneration()) {
-      KeptLjNeighbours::release(ljNeighbourKey(neighbours_.generation(), cuttOffR, mode_));
+      KeptLjNeighbours::release(
+          ljNeighbourKey(neighbours_.generation(), cuttOffR, mode_));
     }
     stress.publish(box);
     return;
@@ -201,10 +226,12 @@ void LJPot::compute(const ForceInput &in, ForceOut *out, const PerAtomOut *atoms
       [&](LjNeighbours &scratch) {
         updateScratchCells(scratch, in, cuttOffR, mode_);
         nlist::sumPairs(
-            scratch.cells, n_atoms, teamThreshold(kTeamMinAtoms), kTeamFrom, cutoff2,
-            nlist::Overlap::Poison,
+            scratch.cells, n_atoms, teamThreshold(kTeamMinAtoms), kTeamFrom,
+            cutoff2, nlist::Overlap::Poison,
             [&params](std::int32_t, std::int32_t, double r2, double &pair_e,
-                      double &fscale) { evalLjPair(r2, params, pair_e, fscale); },
+                      double &fscale) {
+              evalLjPair(r2, params, pair_e, fscale);
+            },
             F, *U, stress.data(), atoms);
       });
   if (std::isnan(*U)) {
@@ -223,7 +250,12 @@ void LJPot::compute(const ForceInput &in, ForceOut *out, const PerAtomOut *atoms
  * @f$\phi' = V' S + V S'@f$ and @f$\phi'' = V'' S + 2 V' S' + V S''@f$.
  * @a v and @a hv must not overlap (`hv` is zeroed up front).
  */
-void LJPot::hessianVectorImpl(const ForceInput &in, const double *v, double *hv) const {
+void LJPot::hessianVectorImpl(const ForceInput &in, const double *v,
+                              double *hv) const {
+  if (cutoffPastHalfFace(in.box)) {
+    hessianVectorAllImages(in, v, hv);
+    return;
+  }
   const auto N = static_cast<long>(in.nAtoms);
   std::fill_n(hv, 3 * in.nAtoms, 0.0);
   if (N < 2 || cuttOffR <= 0.0) {
@@ -277,6 +309,10 @@ void LJPot::hessianVectorImpl(const ForceInput &in, const double *v, double *hv)
  * @f$\phi''@f$ that @c hessianVectorImpl contracts with the direction.
  */
 void LJPot::hessianImpl(const ForceInput &in, double *h) const {
+  if (cutoffPastHalfFace(in.box)) {
+    hessianAllImages(in, h);
+    return;
+  }
   const std::size_t dim = 3 * in.nAtoms;
   std::fill_n(h, dim * dim, 0.0);
   if (in.nAtoms < 2 || cuttOffR <= 0.0) {
@@ -307,6 +343,10 @@ void LJPot::hessianImpl(const ForceInput &in, double *h) const {
 }
 
 void LJPot::hessianAdImpl(const ForceInput &in, double *h) const {
+  if (cutoffPastHalfFace(in.box)) {
+    hessianAdAllImages(in, h);
+    return;
+  }
   const std::size_t dim = 3 * in.nAtoms;
   std::fill_n(h, dim * dim, 0.0);
   if (in.nAtoms < 2 || cuttOffR <= 0.0) {
@@ -333,6 +373,10 @@ void LJPot::hessianAdImpl(const ForceInput &in, double *h) const {
 
 void LJPot::hessianVectorAdImpl(const ForceInput &in, const double *v,
                                 double *hv) const {
+  if (cutoffPastHalfFace(in.box)) {
+    hessianVectorAdAllImages(in, v, hv);
+    return;
+  }
   std::fill_n(hv, 3 * in.nAtoms, 0.0);
   if (in.nAtoms < 2 || cuttOffR <= 0.0) {
     return;
@@ -365,19 +409,21 @@ void LJPot::forceStage(const HalfList &list, const double *, double *forces,
       makeLjParams(u0, psi, cuttOffU, m_config.switch_width, m_switch);
   const double cutoff2 = cuttOffR * cuttOffR;
   staged::withTally(tally, [&](auto tallied) {
-    staged::forEachPair(
-        list, [&](int i, int j, double dx, double dy, double dz, double r2, bool both) {
-          if (r2 > cutoff2) {
-            return;
-          }
-          if (!(r2 > 0.0)) {
-            throw std::domain_error("LJPot force is undefined for coincident atoms");
-          }
-          double pair_e = 0.0;
-          double fscale = 0.0;
-          evalLjPair(r2, params, pair_e, fscale);
-          staged::addPair(tallied, forces, tally, i, j, both, pair_e, fscale, dx, dy, dz);
-        });
+    staged::forEachPair(list, [&](int i, int j, double dx, double dy, double dz,
+                                  double r2, bool both) {
+      if (r2 > cutoff2) {
+        return;
+      }
+      if (!(r2 > 0.0)) {
+        throw std::domain_error(
+            "LJPot force is undefined for coincident atoms");
+      }
+      double pair_e = 0.0;
+      double fscale = 0.0;
+      evalLjPair(r2, params, pair_e, fscale);
+      staged::addPair(tallied, forces, tally, i, j, both, pair_e, fscale, dx,
+                      dy, dz);
+    });
   });
 }
 

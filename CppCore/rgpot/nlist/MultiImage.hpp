@@ -162,9 +162,9 @@ inline int extentForAxis(double cutoff, double spacing, int axis) {
 /// in the positive half space of the shift.
 /// Throws `std::invalid_argument` for a singular cell, an image extent or
 /// image count past the cap, a non-finite fractional coordinate, or one
-/// whose nearest integer plus the extent does not fit in `int`, and for a
-/// geometry the row grid refuses. Throws `std::runtime_error` when the
-/// linkcell library cannot be loaded.
+/// whose nearest integer plus the extent does not fit in `int`. A valid
+/// cell the row grid cannot bin is walked as every pair. Throws
+/// `std::runtime_error` when the linkcell library cannot be loaded.
 template <typename Fn>
 void visitHalfImages(const double *pos, std::size_t n, const double *box,
                      const std::array<bool, 3> &periodic, double cutoff,

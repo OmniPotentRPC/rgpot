@@ -4,6 +4,7 @@
 #include "rgpot/nlist/LinkcellClient.hpp"
 
 #include "rgpot/nlist/ImageRows.hpp"
+#include "rgpot/nlist/MultiImage.hpp"
 #include "rgpot/plugin/DynLib.hpp"
 
 #include <algorithm>
@@ -12,10 +13,10 @@
 #include <cmath>
 #include <cstdint>
 #include <cstdio>
-#include <limits>
-#include <memory>
 #include <cstdlib>
 #include <cstring>
+#include <limits>
+#include <memory>
 #include <mutex>
 #include <stdexcept>
 #include <string>
@@ -104,7 +105,8 @@ std::string ownDirectory() {
   std::string path(buffer, len);
 #else
   Dl_info info{};
-  if (dladdr(reinterpret_cast<void *>(&state), &info) == 0 || info.dli_fname == nullptr) {
+  if (dladdr(reinterpret_cast<void *>(&state), &info) == 0 ||
+      info.dli_fname == nullptr) {
     return {};
   }
   std::string path(info.dli_fname);
@@ -129,7 +131,8 @@ std::vector<Candidate> candidates(const std::string &explicit_path) {
   if (!explicit_path.empty()) {
     list.push_back({"setLinkcellLibrary", explicit_path});
   }
-  if (const char *env = std::getenv(kLinkcellLibraryEnv); env != nullptr && env[0] != '\0') {
+  if (const char *env = std::getenv(kLinkcellLibraryEnv);
+      env != nullptr && env[0] != '\0') {
     list.push_back({kLinkcellLibraryEnv, env});
   }
   if (const std::string dir = ownDirectory(); !dir.empty()) {
@@ -143,8 +146,9 @@ std::string stamp(const lc_abi &abi) {
          std::to_string(abi.layout_revision);
 }
 
-constexpr lc_abi kHeaderAbi{static_cast<std::uint32_t>(sizeof(lc_abi)), LC_ABI_MAJOR, LC_ABI_MINOR,
-                             LC_ABI_LAYOUT_REVISION, 0};
+constexpr lc_abi kHeaderAbi{static_cast<std::uint32_t>(sizeof(lc_abi)),
+                            LC_ABI_MAJOR, LC_ABI_MINOR, LC_ABI_LAYOUT_REVISION,
+                            0};
 
 /// Loads one candidate. Returns an empty string and fills `out`, or the
 /// reason the candidate cannot be used; the library is then closed.
@@ -165,9 +169,11 @@ std::string tryLoad(const std::string &path, Loaded &out) {
   using OpsFn = std::int32_t (*)(lc_row_ops *);
   using VersionFn = const char *(*)(void);
   const auto abi_stamp = dynlib::loadSym<StampFn>(handle, "lc_abi_stamp");
-  const auto abi_compatible = dynlib::loadSym<CompatibleFn>(handle, "lc_abi_compatible");
+  const auto abi_compatible =
+      dynlib::loadSym<CompatibleFn>(handle, "lc_abi_compatible");
   if (abi_stamp == nullptr || abi_compatible == nullptr) {
-    return refuse("has no lc_abi_stamp or lc_abi_compatible (a linkcell without an ABI stamp)");
+    return refuse("has no lc_abi_stamp or lc_abi_compatible (a linkcell "
+                  "without an ABI stamp)");
   }
   // Compatibility is the same major and the same layout revision. The
   // minor is reported and not compared: what the library has is read
@@ -179,8 +185,8 @@ std::string tryLoad(const std::string &path, Loaded &out) {
     return refuse("wrote no ABI stamp");
   }
   if (abi_compatible(&kHeaderAbi) != 1) {
-    return refuse("serves ABI " + stamp(abi) + ", and rgpot was compiled against " +
-                  stamp(kHeaderAbi));
+    return refuse("serves ABI " + stamp(abi) +
+                  ", and rgpot was compiled against " + stamp(kHeaderAbi));
   }
   const auto ops_get = dynlib::loadSym<OpsFn>(handle, "lc_row_ops_get");
   if (ops_get == nullptr) {
@@ -224,15 +230,17 @@ std::string tryLoad(const std::string &path, Loaded &out) {
   out.ops = ops;
   out.abi = abi;
   out.path = path;
-  if (const auto version = dynlib::loadSym<VersionFn>(handle, "lc_version"); version != nullptr) {
+  if (const auto version = dynlib::loadSym<VersionFn>(handle, "lc_version");
+      version != nullptr) {
     out.version = version();
   }
   return {};
 }
 
 std::string report(const Loaded &library) {
-  return "abi library=linkcell header=" + stamp(kHeaderAbi) + " loaded=" + stamp(library.abi) +
-         " version=" + (library.version.empty() ? std::string("unknown") : library.version) +
+  return "abi library=linkcell header=" + stamp(kHeaderAbi) +
+         " loaded=" + stamp(library.abi) + " version=" +
+         (library.version.empty() ? std::string("unknown") : library.version) +
          " path=" + library.path + " status=verified";
 }
 
@@ -250,7 +258,8 @@ const Loaded &loadLocked(State &shared) {
     if (why.empty()) {
       shared.library = library;
       shared.loaded = true;
-      if (const char *say = std::getenv("RGPOT_LINKCELL_REPORT"); say != nullptr && say[0] != '\0') {
+      if (const char *say = std::getenv("RGPOT_LINKCELL_REPORT");
+          say != nullptr && say[0] != '\0') {
         std::fprintf(stderr, "%s\n", report(shared.library).c_str());
       }
       return shared.library;
@@ -258,14 +267,16 @@ const Loaded &loadLocked(State &shared) {
     tried += "\n  " + candidate.source + ": " + candidate.path + ": " + why;
   }
   if (list.empty()) {
-    tried = "\n  no candidate: no path was set and the directory of librgpot is not known";
+    tried = "\n  no candidate: no path was set and the directory of librgpot "
+            "is not known";
   }
-  throw std::runtime_error(
-      std::string("rgpot: the neighbour search needs the linkcell library and none could be "
-                  "used. Searched, in order:") +
-      tried + "\nSet " + kLinkcellLibraryEnv +
-      " to the path of liblinkcell, call rgpot::nlist::setLinkcellLibrary, or install "
-      "liblinkcell beside librgpot.");
+  throw std::runtime_error(std::string("rgpot: the neighbour search needs the "
+                                       "linkcell library and none could be "
+                                       "used. Searched, in order:") +
+                           tried + "\nSet " + kLinkcellLibraryEnv +
+                           " to the path of liblinkcell, call "
+                           "rgpot::nlist::setLinkcellLibrary, or install "
+                           "liblinkcell beside librgpot.");
 }
 
 } // namespace
@@ -302,7 +313,8 @@ const lc_row_ops &linkcellOps() {
 
 std::string linkcellError(const lc_row_ops &ops) {
   const char *message = ops.last_error();
-  return message != nullptr ? std::string(message) : std::string("the call failed");
+  return message != nullptr ? std::string(message)
+                            : std::string("the call failed");
 }
 
 namespace {
@@ -317,15 +329,17 @@ namespace {
 /// `systems` and `origin`. A boolean or `mode` is stored as its value
 /// XOR its default, so zero bits mean the defaults. One `NeighborSystem`
 /// has a data word, `count`, and one pointer, `box`.
-std::array<std::uint64_t, 24> neighborRequest(double radius, const bool periodic[3],
-                                              const double lattice[9], std::size_t n,
-                                              bool exclude_self_images) {
-  static_assert(std::endian::native == std::endian::little,
-                "the request is written word by word, which is the wire order on a "
-                "little-endian host only");
+std::array<std::uint64_t, 24>
+neighborRequest(double radius, const bool periodic[3], const double lattice[9],
+                std::size_t n, bool exclude_self_images) {
+  static_assert(
+      std::endian::native == std::endian::little,
+      "the request is written word by word, which is the wire order on a "
+      "little-endian host only");
   constexpr std::uint64_t kCutLoose = 1;  // neighborCutLoose
   constexpr std::uint64_t kShellFull = 1; // NeighborShell.full
-  auto list = [](std::uint64_t offset, std::uint64_t size_code, std::uint64_t count) {
+  auto list = [](std::uint64_t offset, std::uint64_t size_code,
+                 std::uint64_t count) {
     return (offset << 2) | 1u | (((count << 3) | size_code) << 32);
   };
   std::array<std::uint64_t, 24> w{};
@@ -337,7 +351,8 @@ std::array<std::uint64_t, 24> neighborRequest(double radius, const bool periodic
   // cutoff: the radius. A loose cut with no skin keeps dist2 <= cutoff^2.
   m[1] = std::bit_cast<std::uint64_t>(radius);
   m[2] = 0; // skin
-  m[3] = (kCutLoose << 8) | (std::uint64_t{exclude_self_images ? 1u : 0u} << (16 + 3));
+  m[3] = (kCutLoose << 8) |
+         (std::uint64_t{exclude_self_images ? 1u : 0u} << (16 + 3));
   m[4] = 0; // cursor
   m[5] = kShellFull;
   m[6] = 0; // binEdge: the builder's
@@ -346,8 +361,10 @@ std::array<std::uint64_t, 24> neighborRequest(double radius, const bool periodic
   // systems: one struct of two words behind a tag, in words 11 to 13.
   m[8] = list(2, 7, 2);
   m[9] = 0; // origin: the cell starts at zero
-  m[10] = (periodic[0] ? 1u : 0u) | (periodic[1] ? 2u : 0u) | (periodic[2] ? 4u : 0u);
-  m[11] = (std::uint64_t{1} << 2) | (std::uint64_t{1} << 32) | (std::uint64_t{1} << 48);
+  m[10] = (periodic[0] ? 1u : 0u) | (periodic[1] ? 2u : 0u) |
+          (periodic[2] ? 4u : 0u);
+  m[11] = (std::uint64_t{1} << 2) | (std::uint64_t{1} << 32) |
+          (std::uint64_t{1} << 48);
   m[12] = static_cast<std::uint32_t>(n);
   // box: nine doubles right after this pointer.
   m[13] = list(0, 5, 9);
@@ -365,8 +382,9 @@ void retireLinkcellThread() noexcept {
 #endif
 }
 
-BuiltGrid buildGrid(const double *xyz, std::size_t n, const double *box9, const bool periodic[3],
-                    double search, bool exclude_self_images) {
+BuiltGrid buildGrid(const double *xyz, std::size_t n, const double *box9,
+                    const bool periodic[3], double search,
+                    bool exclude_self_images) {
 #if defined(__APPLE__)
   if (g_linkcell_exiting) {
     BuiltGrid skipped;
@@ -389,7 +407,8 @@ BuiltGrid buildGrid(const double *xyz, std::size_t n, const double *box9, const 
   // one is brought there by a power of two, which changes no rounding.
   int exponent = 0;
   (void)std::frexp(search, &exponent);
-  const double scale = exponent > 9 || exponent < -9 ? std::ldexp(1.0, -exponent) : 1.0;
+  const double scale =
+      exponent > 9 || exponent < -9 ? std::ldexp(1.0, -exponent) : 1.0;
   double lattice[9];
   double edges = 0.0;
   for (int a = 0; a < 3; ++a) {
@@ -400,8 +419,8 @@ BuiltGrid buildGrid(const double *xyz, std::size_t n, const double *box9, const 
     }
     edges += std::sqrt(length2);
   }
-  if (lattice[1] == 0.0 && lattice[2] == 0.0 && lattice[3] == 0.0 && lattice[5] == 0.0 &&
-      lattice[6] == 0.0 && lattice[7] == 0.0) {
+  if (lattice[1] == 0.0 && lattice[2] == 0.0 && lattice[3] == 0.0 &&
+      lattice[5] == 0.0 && lattice[6] == 0.0 && lattice[7] == 0.0) {
     // linkcell takes the edges of a diagonal cell as positive lengths. An
     // edge and its negative span the same lattice.
     for (int a = 0; a < 3; ++a) {
@@ -429,8 +448,10 @@ BuiltGrid buildGrid(const double *xyz, std::size_t n, const double *box9, const 
   // radius is widened by more than that difference. This decides nothing:
   // the caller keeps a pair by its own distance against its own radius.
   double radius = search * scale;
-  radius += 64.0 * std::numeric_limits<double>::epsilon() * (reach + edges + radius);
-  const auto request = neighborRequest(radius, periodic, lattice, n, exclude_self_images);
+  radius +=
+      64.0 * std::numeric_limits<double>::epsilon() * (reach + edges + radius);
+  const auto request =
+      neighborRequest(radius, periodic, lattice, n, exclude_self_images);
   lc_row_request args;
   std::memset(&args, 0, sizeof args);
   args.size = static_cast<std::uint32_t>(sizeof args);
@@ -451,12 +472,55 @@ BuiltGrid buildGrid(const double *xyz, std::size_t n, const double *box9, const 
   throw std::invalid_argument("linkcell: " + linkcellError(ops));
 }
 
+namespace {
+
+/// One of a self-image pair `±S`, the vesin half-list rule. The opposite
+/// shift is the same image, so the walk keeps this one.
+bool keepSelfShift(int h, int k, int l) noexcept {
+  const int sum = h + k + l;
+  if (sum < 0) {
+    return false;
+  }
+  if (sum == 0 && (l < 0 || (l == 0 && k < 0))) {
+    return false;
+  }
+  return h != 0 || k != 0 || l != 0;
+}
+
+/// Shifts that can meet the cutoff on one axis. A non-periodic axis has
+/// none. The caller has already refused a shell count past the cap, so a
+/// non-positive spacing here contributes no shift.
+int shiftExtent(bool periodic, double cutoff, double spacing) noexcept {
+  if (!periodic || !(cutoff > 0.0) || !std::isfinite(cutoff) ||
+      !(spacing > 0.0) || !std::isfinite(spacing)) {
+    return 0;
+  }
+  const double shells = std::ceil(cutoff / spacing);
+  if (!(shells >= 0.0) || !std::isfinite(shells)) {
+    return 0;
+  }
+  constexpr double kCap = 1024.0;
+  if (shells > kCap) {
+    return static_cast<int>(kCap);
+  }
+  return static_cast<int>(shells);
+}
+
+} // namespace
 } // namespace detail
 
 struct HalfImageWalk::State {
   detail::BuiltGrid built;
   lc_row_cursor cursor{};
   std::size_t n = 0;
+  /// The grid cannot bin this cell. `next` enumerates every pair.
+  bool direct = false;
+  int extent[3]{};
+  std::size_t scan_i = 0;
+  std::size_t scan_j = 0;
+  int scan_h = 0;
+  int scan_k = 0;
+  int scan_l = 0;
 
   ~State() {
     if (built.handle != nullptr) {
@@ -465,19 +529,41 @@ struct HalfImageWalk::State {
   }
 };
 
-HalfImageWalk::HalfImageWalk(const double *pos, std::size_t n, const double *box,
+HalfImageWalk::HalfImageWalk(const double *pos, std::size_t n,
+                             const double *box,
                              const std::array<bool, 3> &periodic, double cutoff)
     : state_(std::make_unique<State>()) {
   const bool axes[3] = {periodic[0], periodic[1], periodic[2]};
   state_->n = n;
   state_->built = detail::buildGrid(pos, n, box, axes, cutoff, false);
   if (state_->built.cannot_bin) {
-    throw std::invalid_argument(
-        "image walk: the cell is too long for its bins, or the atoms too far apart");
+    // The neighbour list walks this geometry as one bin. The image sum
+    // does the same: every pair, and every shift the cutoff can reach.
+    // A retired neighbour library on this thread is the same answer, and
+    // calling it then would use locals that are already gone.
+    if (n >
+        static_cast<std::size_t>(std::numeric_limits<std::int32_t>::max())) {
+      throw std::invalid_argument("image walk: the cell is too long for its "
+                                  "bins, or the atoms too far apart");
+    }
+    state_->direct = true;
+    for (int axis = 0; axis < 3; ++axis) {
+      state_->extent[axis] =
+          detail::shiftExtent(periodic[static_cast<std::size_t>(axis)], cutoff,
+                              nlist::faceSpacing(box, axis));
+    }
+    state_->scan_i = 0;
+    state_->scan_j = 0;
+    state_->scan_h = -state_->extent[0];
+    state_->scan_k = -state_->extent[1];
+    state_->scan_l = -state_->extent[2];
+    return;
   }
   // The half list, from the first atom.
-  if (state_->built.ops->cursor(state_->built.handle, 0, 1, &state_->cursor) != LC_STATUS_OK) {
-    throw std::runtime_error("linkcell: " + detail::linkcellError(*state_->built.ops));
+  if (state_->built.ops->cursor(state_->built.handle, 0, 1, &state_->cursor) !=
+      LC_STATUS_OK) {
+    throw std::runtime_error("linkcell: " +
+                             detail::linkcellError(*state_->built.ops));
   }
 }
 
@@ -486,6 +572,58 @@ HalfImageWalk::~HalfImageWalk() = default;
 bool HalfImageWalk::next(std::vector<ImageRow> &rows) {
   rows.clear();
   State &state = *state_;
+  if (state.direct) {
+    if (state.scan_i >= state.n) {
+      return false;
+    }
+    constexpr std::size_t kBlock = 4096;
+    const int eh = state.extent[0];
+    const int ek = state.extent[1];
+    const int el = state.extent[2];
+    auto advance = [&]() {
+      if (state.scan_l < el) {
+        ++state.scan_l;
+        return true;
+      }
+      state.scan_l = -el;
+      if (state.scan_k < ek) {
+        ++state.scan_k;
+        return true;
+      }
+      state.scan_k = -ek;
+      if (state.scan_h < eh) {
+        ++state.scan_h;
+        return true;
+      }
+      state.scan_h = -eh;
+      if (state.scan_j + 1 < state.n) {
+        ++state.scan_j;
+        return true;
+      }
+      ++state.scan_i;
+      if (state.scan_i >= state.n) {
+        return false;
+      }
+      state.scan_j = state.scan_i;
+      state.scan_h = -eh;
+      state.scan_k = -ek;
+      state.scan_l = -el;
+      return true;
+    };
+    while (state.scan_i < state.n && rows.size() < kBlock) {
+      const bool self = state.scan_i == state.scan_j;
+      if (!self ||
+          detail::keepSelfShift(state.scan_h, state.scan_k, state.scan_l)) {
+        rows.push_back(ImageRow{static_cast<std::int32_t>(state.scan_i),
+                                static_cast<std::int32_t>(state.scan_j),
+                                state.scan_h, state.scan_k, state.scan_l});
+      }
+      if (!advance()) {
+        break;
+      }
+    }
+    return !rows.empty();
+  }
   if (state.cursor.point >= state.n) {
     return false;
   }
@@ -505,10 +643,11 @@ bool HalfImageWalk::next(std::vector<ImageRow> &rows) {
               });
     row_begin = rows.size();
   };
-  while (state.cursor.point < state.n && (rows.size() < kBlock || state.cursor.entry != 0)) {
+  while (state.cursor.point < state.n &&
+         (rows.size() < kBlock || state.cursor.entry != 0)) {
     std::uint64_t count = 0;
-    if (ops.fill(state.built.handle, &state.cursor, state.n, read, kRead, &count) !=
-        LC_STATUS_OK) {
+    if (ops.fill(state.built.handle, &state.cursor, state.n, read, kRead,
+                 &count) != LC_STATUS_OK) {
       throw std::runtime_error("linkcell: " + detail::linkcellError(ops));
     }
     for (std::uint64_t k = 0; k < count; ++k) {
@@ -516,7 +655,8 @@ bool HalfImageWalk::next(std::vector<ImageRow> &rows) {
         close();
         open = read[k].i;
       }
-      ImageRow row{read[k].i, read[k].j, read[k].shift[0], read[k].shift[1], read[k].shift[2]};
+      ImageRow row{read[k].i, read[k].j, read[k].shift[0], read[k].shift[1],
+                   read[k].shift[2]};
       // A shift along a vector handed over by its length has the other
       // sign in the cell as given.
       if (state.built.flipped[0]) {
