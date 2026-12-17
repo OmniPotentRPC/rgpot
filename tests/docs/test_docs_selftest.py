@@ -591,6 +591,19 @@ class Inventory(unittest.TestCase):
     def test_every_public_item_is_documented(self):
         self.assertEqual(doccheck.inventory_errors(ROOT), [])
 
+    def test_module_doc_is_read_from_the_parent_directory(self):
+        inventory = _load("rgpot_inventory_test", "docs/inventory.py")
+        tmp = Path(tempfile.mkdtemp(prefix="doccheck-mods-"))
+        src = tmp / "crate" / "src"
+        (src / "outer").mkdir(parents=True)
+        (src / "lib.rs").write_text("pub mod outer;\npub mod bare;\n", encoding="utf-8")
+        (src / "bare.rs").write_text("pub mod stray;\n", encoding="utf-8")
+        (src / "outer.rs").write_text("pub mod inner;\n", encoding="utf-8")
+        (src / "outer" / "inner.rs").write_text("//! Documented.\n", encoding="utf-8")
+        (src / "stray.rs").write_text("//! Not the child of bare.rs.\n", encoding="utf-8")
+        found = {name: documented for _, kind, name, documented in inventory.rust_items(tmp, "crate")}
+        self.assertEqual(found, {"outer": False, "bare": False, "inner": True, "stray": False})
+
     def test_potential_without_a_how_to_is_reported(self):
         inventory = _load("rgpot_inventory_test", "docs/inventory.py")
         planted = "docs/orgmode/howto/potentials-silicon.org"

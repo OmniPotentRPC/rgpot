@@ -246,7 +246,9 @@ def rust_items(root: Path = ROOT, crate: str = "rgpot-core") -> list[tuple[str, 
                     break
             documented = j >= 0 and lines[j].strip().startswith(("///", "*/", "#[doc"))
             if kind == "mod" and not documented:
-                target = [path.parent / f"{name}.rs", path.parent / name / "mod.rs"]
+                # Rust looks for the children of foo.rs under foo/.
+                here = path.parent if path.name in ("lib.rs", "main.rs", "mod.rs") else path.with_suffix("")
+                target = [here / f"{name}.rs", here / name / "mod.rs"]
                 documented = any(t.is_file() and "//!" in _read(t) for t in target)
             out.append((doccheck.rel(path, root), kind, name, documented))
     return out

@@ -236,9 +236,9 @@ LJPot force is undefined for coincident atoms
   =PotentialCache= or =None=.
 - Errors :: raises =RuntimeError= with the database path and RocksDB status
   message when the database cannot be opened (for example when another live
-  writer holds the RocksDB lock, or when =create_if_missing=False= is passed
-  for a missing path). An existing writer on that path and its counters are
-  unaffected.
+  writer holds the RocksDB lock, or when =create_if_missing=False= is passed for
+  a missing path).
+  An existing writer on that path and its counters are unaffected.
 
 *** =rgpot.NumericalError=
 
