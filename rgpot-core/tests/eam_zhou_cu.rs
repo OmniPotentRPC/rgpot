@@ -57,7 +57,9 @@ fn evaluate(
     let answer = potential.force(&flat, &z, &box_matrix).unwrap();
     let forces = answer
         .forces
-        .chunks_exact(3)
+        .as_chunks::<3>()
+        .0
+        .iter()
         .map(|f| [f[0], f[1], f[2]])
         .collect();
     (answer.energy, forces)
