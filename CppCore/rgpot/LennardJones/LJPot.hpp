@@ -110,13 +110,14 @@ public:
   /**
    * @brief Analytic Hessian-vector product @f$H v@f$.
    *
-   * The pairs, minimum image, shift or switch of @c forceImpl, each pair
+   * The pairs, images, shift or switch of @c forceImpl, each pair image
    * adding @f$K (v_i - v_j)@f$ to atom @c i and its negative to @c j, with
    * @f$K = \phi'' \hat d \hat d^T + (\phi' / r)(I - \hat d \hat d^T)@f$.
    * Two atoms on one point throw @c std::domain_error, as the energy does.
-   * @a v and @a hv hold @c 3*in.nAtoms doubles. The pairs come from the
-   * calling thread's kept neighbour list, as in @c forceImpl, so one
-   * instance may serve any number of threads.
+   * @a v and @a hv hold @c 3*in.nAtoms doubles. A cell at least twice the
+   * cutoff wide takes its pairs from the calling thread's kept neighbour
+   * list, as in @c forceImpl. A narrower face walks every image inside the
+   * cutoff. One instance may serve any number of threads.
    */
   void hessianVectorImpl(const ForceInput &in, const double *v,
                          double *hv) const override;
