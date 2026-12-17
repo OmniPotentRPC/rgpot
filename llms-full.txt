@@ -3245,34 +3245,23 @@ rgpot_dep = rgpot_proj.get_variable('rgpot_dep')
 
 #### Linking without OpenMP
 
-`rgpot_dep` passes rgpot's OpenMP dependency on, so the consumer compiles and
-links with `-fopenmp`.
-A consumer that does not use OpenMP itself takes `rgpot_dep_no_openmp`, which
-has the same headers, defines and libraries without the OpenMP flag:
+`rgpot_dep` passes rgpot's OpenMP dependency on, so the consumer compiles and links with `-fopenmp`.
+A consumer that does not use OpenMP itself takes `rgpot_dep_no_openmp`, which has the same headers, defines and libraries without the OpenMP flag:
 
 ```meson
 rgpot_proj = subproject('rgpot', default_options: ['with_tests=false'])
 rgpot_dep_no_openmp = rgpot_proj.get_variable('rgpot_dep_no_openmp')
 ```
 
-librgpot is still built with OpenMP, and its potentials open their thread teams
-as before, under `OMP_NUM_THREADS`.
+librgpot is still built with OpenMP, and its potentials open their thread teams as before, under `OMP_NUM_THREADS`.
 A shared librgpot records the OpenMP runtime as `NEEDED`.
-A static librgpot (`default_library=static`) links the runtime library by name
-(`libgomp` for GCC, `libomp` for Clang), so the consumer's link line names that
-library rather than `-fopenmp`.
-With a compiler whose runtime is not found by name, a static build keeps the
-flag on the link line, and configure says so.
-The templates in `rgpot/Slices.hpp` run serially in a translation unit compiled
-without `_OPENMP`; their instantiations in librgpot do not change.
-A client-only build (`with_rpc_client_only`) defines `rgpot_dep_no_openmp` as
-`rgpot_dep`, which carries no OpenMP flag there.
+A static librgpot (`default_library=static`) links the runtime library by name (`libgomp` for GCC, `libomp` for Clang), so the consumer's link line names that library rather than `-fopenmp`.
+With a compiler whose runtime is not found by name, a static build keeps the flag on the link line, and configure says so.
+The templates in `rgpot/Slices.hpp` run serially in a translation unit compiled without `_OPENMP`; their instantiations in librgpot do not change.
+A client-only build (`with_rpc_client_only`) defines `rgpot_dep_no_openmp` as `rgpot_dep`, which carries no OpenMP flag there.
 
-For a shared librgpot, the `Cflags` and `Libs` of the installed `rgpot.pc` carry
-no OpenMP flag, and `Libs.private`, which `pkg-config --static` reads, keeps it.
-A static librgpot has meson write its dependencies into `Cflags` and `Libs`:
-`Libs` names the runtime library rather than `-fopenmp`, and `Cflags` keeps the
-OpenMP compile flag.
+For a shared librgpot, the `Cflags` and `Libs` of the installed `rgpot.pc` carry no OpenMP flag, and `Libs.private`, which `pkg-config --static` reads, keeps it.
+A static librgpot has meson write its dependencies into `Cflags` and `Libs`: `Libs` names the runtime library rather than `-fopenmp`, and `Cflags` keeps the OpenMP compile flag.
 
 #### RPC schema only (client mode)
 
@@ -3371,11 +3360,8 @@ add_subdirectory(external/rgpot)
 target_link_libraries(my_target PRIVATE rgpot::rgpot)
 ```
 
-`rgpot::rgpot` keeps OpenMP private: its consumers compile without the OpenMP
-flag.
-A static `rgpot` links them with the OpenMP runtime library that `FindOpenMP`
-found, not with `-fopenmp`, and the installed `rgpotConfig.cmake` finds OpenMP
-for that.
+`rgpot::rgpot` keeps OpenMP private: its consumers compile without the OpenMP flag.
+A static `rgpot` links them with the OpenMP runtime library that `FindOpenMP` found, not with `-fopenmp`, and the installed `rgpotConfig.cmake` finds OpenMP for that.
 
 `rgpot::rgpot` exists only when `RGPOT_RPC_CLIENT_ONLY` is `OFF`.
 A client-only build defines the `ptlrpc` and `rgpot_client_bridge` targets
@@ -42042,6 +42028,10 @@ in eV per cubic Angstrom. A force-only call leaves the stress unset.
 rgpot_cuh2_force_ws keeps its seven-argument signature, and the new
 entry rgpot_cuh2_force_strain_ws takes the strain output.
 
+`doccheck inventory` looks for the file of a module declared in `foo.rs` under `foo/`, as Rust does.
+The inner doc of `rgpot-core/src/eam_table/zhou.rs` now counts for `eam_table::zhou`.
+Library, CLI and crate behaviour are unchanged.
+
 The cell-list EAM exponential table is no longer a dynamic symbol of
 the shared library. GCC emitted the inline array as a GNU unique
 symbol, and the ABI check treated that detail name as a new export.
@@ -42089,6 +42079,9 @@ LJClusterPot publishes an opt-in Cauchy stress for its unwrapped pairs,
 in eV/Angstrom^3, when the cell volume is positive. A missing or
 singular cell still leaves has_stress at 0. A force-only call keeps
 the same energy and forces. caps().periodic stays false.
+
+The shared `py-wheels` workflow defaults to the `macos-15` runner image instead of `macos-14`, which GitHub Actions retires on November 2, 2026.
+The `wheels` workflow and the C++ layout check request `macos-15` as well.
 
 The static calculator-group probe reads its three C symbols with dladdr on the
 addresses the test already links.
@@ -42285,11 +42278,15 @@ The tblite unit test timeout is 180 seconds, up from the 30 second default.
 The strain-derivative stress comparison is unchanged.
 Library, CLI and crate behaviour are unchanged.
 
+`UmaPot` compiles against torch 2.8 again. Loading a package's constants blob called `update_constant_buffer_from_blob`, which that torch does not have; the call is now made only where the member exists, and a package with a blob reports that the linked torch cannot load it.
+
 The MinGW wine job runs the MEAM stress bench error check through the exe wrapper.
 Wine tests run through ci/gha/wine_wrapper.sh, which writes the program stdout and stderr after wine returns.
 A SIGTERM during that run writes the same streams and exits with wine's status, or with 128 plus the signal.
 A finished test waiting on a pipe that wineserver still holds is the suspected hang this avoids.
 Library, CLI and crate behaviour are unchanged.
+
+`EamTable::zhou_cu` builds the Zhou, Johnson and Wadley copper potential (Phys. Rev. B 69, 144113 (2004)) without a file: its analytic pair, density and embedding functions, with a quintic switch closing the pair and density between 5.0 and 5.5 Angstrom, are sampled into a one-element setfl table and read like one. `zhou_cu_pair`, `zhou_cu_embedding` and `zhou_cu_setfl` expose the functions and the table text.
 
 ---
 
