@@ -103,6 +103,7 @@ The contributor guide in the repository root says how to build, test and contrib
 - [Fortran potentials: porting rules](https://rgpot.rgoswami.me/reference/fortran_potentials.html): Why kernels are ported and why they gather are explained in Fortran kernels: port, not wrap.
 - [Potential names and options](https://rgpot.rgoswami.me/reference/potential_names.html): pair_style rgpot in LAMMPS (pair_coeff * * Name [key value ...] El ...), the PLUMED action RGPOT (POTENTIAL=Name OPTIONS={key value ...}) and the rgpot-eval tool build a potential from the same name and options....
 - [Changelog](https://rgpot.rgoswami.me/changelog.html): Canonical user-facing changelog is the repo-root CHANGELOG.md (Keep a Changelog, maintained by towncrier + cog bump hooks).
+- [Usage & Adoption Statistics](https://rgpot.rgoswami.me/stats.html): Public, aggregate adoption and distribution metrics for rgpot are refreshed automatically each week from public registry and scholarly APIs.
 - [Developer Guide](https://rgpot.rgoswami.me/contributing/developer/index.html): This section covers the day-to-day development workflow for rgpot.
 - [Code of Conduct](https://rgpot.rgoswami.me/contributing/../code_of_conduct.html)
 
@@ -128,5 +129,4 @@ The contributor guide in the repository root says how to build, test and contrib
 - [Shared neighbour layer](https://rgpot.rgoswami.me/notes/neighbour_layer.html): The public query is rgpot::nlist::Query, Builder, Table and Walk.
 - [Cell-list EAM](https://rgpot.rgoswami.me/notes/eam_cell.html): EAMPot evaluates the embedded-atom energy and forces for aluminium, palladium and gold.
 - [Calling the neighbour list from eOn](https://rgpot.rgoswami.me/notes/eon_nlist.html): eOn potentials that today call vesin_neighbors can use the same request through the C ABI.
-- [eOn packaging: pkg-config install of rgpot](https://rgpot.rgoswami.me/notes/eon_pkgconfig.html): eOn resolves **installed** rgpot via dependency('rgpot') before the Meson subproject wrap (subprojects/rgpot.wrap).
 - [Neighbour query, four passes](https://rgpot.rgoswami.me/notes/neighbour_api_design.html): The public surface is rgpot::nlist::Query, Builder and Walk, the C ABI in CppCore/rgpot/nlist/rgpot_nlist.h, and NeighborRequest / NeighborList in Potentials.capnp, which rgpot added through a local schema diff...

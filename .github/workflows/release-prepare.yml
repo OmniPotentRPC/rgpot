@@ -34,8 +34,8 @@ jobs:
     - if: github.event_name == 'workflow_dispatch'
       name: Cog bump dry-run (workflow_dispatch)
       run: potctl ci cog-bump-dry-run --bump ${{ inputs.bump }}
-    - name: Cog check (conventional commits since last tag)
-      run: potctl ci cog-check --from ${{ github.event.pull_request.base.sha || '' }}
+    - name: Cog check (commits after the baseline)
+      run: potctl ci cog-check --from d971c8ac243d126a9f86562901b8ab103df6fc83
     timeout-minutes: 10
   tools:
     runs-on: ubuntu-latest
