@@ -13,7 +13,7 @@ index 7d27138d..77344d58 100644
  /// their one-thread time.
 -inline constexpr std::size_t kTeamMinAtoms = 8192;
 +inline constexpr std::size_t kTeamMinAtoms = 1;
- 
+
  /// Slices for a call over `n` atoms: one below kTeamMinAtoms or when
  /// threadsRequested() is one, else threadsRequested(), at most `n`.
 diff --git a/CppCore/rgpot/nlist/NeighbourList.cc b/CppCore/rgpot/nlist/NeighbourList.cc

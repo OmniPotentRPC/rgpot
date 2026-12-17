@@ -3245,23 +3245,34 @@ rgpot_dep = rgpot_proj.get_variable('rgpot_dep')
 
 #### Linking without OpenMP
 
-`rgpot_dep` passes rgpot's OpenMP dependency on, so the consumer compiles and links with `-fopenmp`.
-A consumer that does not use OpenMP itself takes `rgpot_dep_no_openmp`, which has the same headers, defines and libraries without the OpenMP flag:
+`rgpot_dep` passes rgpot's OpenMP dependency on, so the consumer compiles and
+links with `-fopenmp`.
+A consumer that does not use OpenMP itself takes `rgpot_dep_no_openmp`, which
+has the same headers, defines and libraries without the OpenMP flag:
 
 ```meson
 rgpot_proj = subproject('rgpot', default_options: ['with_tests=false'])
 rgpot_dep_no_openmp = rgpot_proj.get_variable('rgpot_dep_no_openmp')
 ```
 
-librgpot is still built with OpenMP, and its potentials open their thread teams as before, under `OMP_NUM_THREADS`.
+librgpot is still built with OpenMP, and its potentials open their thread teams
+as before, under `OMP_NUM_THREADS`.
 A shared librgpot records the OpenMP runtime as `NEEDED`.
-A static librgpot (`default_library=static`) links the runtime library by name (`libgomp` for GCC, `libomp` for Clang), so the consumer's link line names that library rather than `-fopenmp`.
-With a compiler whose runtime is not found by name, a static build keeps the flag on the link line, and configure says so.
-The templates in `rgpot/Slices.hpp` run serially in a translation unit compiled without `_OPENMP`; their instantiations in librgpot do not change.
-A client-only build (`with_rpc_client_only`) defines `rgpot_dep_no_openmp` as `rgpot_dep`, which carries no OpenMP flag there.
+A static librgpot (`default_library=static`) links the runtime library by name
+(`libgomp` for GCC, `libomp` for Clang), so the consumer's link line names that
+library rather than `-fopenmp`.
+With a compiler whose runtime is not found by name, a static build keeps the
+flag on the link line, and configure says so.
+The templates in `rgpot/Slices.hpp` run serially in a translation unit compiled
+without `_OPENMP`; their instantiations in librgpot do not change.
+A client-only build (`with_rpc_client_only`) defines `rgpot_dep_no_openmp` as
+`rgpot_dep`, which carries no OpenMP flag there.
 
-For a shared librgpot, the `Cflags` and `Libs` of the installed `rgpot.pc` carry no OpenMP flag, and `Libs.private`, which `pkg-config --static` reads, keeps it.
-A static librgpot has meson write its dependencies into `Cflags` and `Libs`: `Libs` names the runtime library rather than `-fopenmp`, and `Cflags` keeps the OpenMP compile flag.
+For a shared librgpot, the `Cflags` and `Libs` of the installed `rgpot.pc` carry
+no OpenMP flag, and `Libs.private`, which `pkg-config --static` reads, keeps it.
+A static librgpot has meson write its dependencies into `Cflags` and `Libs`:
+`Libs` names the runtime library rather than `-fopenmp`, and `Cflags` keeps the
+OpenMP compile flag.
 
 #### RPC schema only (client mode)
 
@@ -3360,8 +3371,11 @@ add_subdirectory(external/rgpot)
 target_link_libraries(my_target PRIVATE rgpot::rgpot)
 ```
 
-`rgpot::rgpot` keeps OpenMP private: its consumers compile without the OpenMP flag.
-A static `rgpot` links them with the OpenMP runtime library that `FindOpenMP` found, not with `-fopenmp`, and the installed `rgpotConfig.cmake` finds OpenMP for that.
+`rgpot::rgpot` keeps OpenMP private: its consumers compile without the OpenMP
+flag.
+A static `rgpot` links them with the OpenMP runtime library that `FindOpenMP`
+found, not with `-fopenmp`, and the installed `rgpotConfig.cmake` finds OpenMP
+for that.
 
 `rgpot::rgpot` exists only when `RGPOT_RPC_CLIENT_ONLY` is `OFF`.
 A client-only build defines the `ptlrpc` and `rgpot_client_bridge` targets
@@ -17493,9 +17507,9 @@ LJPot force is undefined for coincident atoms
   `PotentialCache` or `None`.
 - Errors :: raises `RuntimeError` with the database path and RocksDB status
   message when the database cannot be opened (for example when another live
-  writer holds the RocksDB lock, or when `create_if_missing=False` is passed
-  for a missing path). An existing writer on that path and its counters are
-  unaffected.
+  writer holds the RocksDB lock, or when `create_if_missing=False` is passed for
+  a missing path).
+  An existing writer on that path and its counters are unaffected.
 
 #### `rgpot.NumericalError`
 
@@ -27042,8 +27056,8 @@ entry says otherwise.
   stress metadata; energy-and-force-only records stay readable.
   The database mutex covers the database handle only.
 - Errors :: a database that cannot be opened does not throw in C++; the
-  constructor prints the RocksDB status to standard error, leaves `is_open()`
-  false, and records the status string in `PotentialCache::last_open_error()`.
+  constructor prints the RocksDB status to standard error, leaves
+  `is_open()` false, and records the status string in `PotentialCache::last_open_error()`.
   The Python binding (`rgpot.PotentialCache`) converts a failed open into
   `RuntimeError`.
   Available only when the library is built with RocksDB (`rgpot.has_cache`).
@@ -42223,6 +42237,10 @@ was spending minutes on the walk.
 A public windows-2022 runner has four vCPUs, which is the team size.
 GCC and Clang builds keep the serial walk.
 The pairs and the comparison are unchanged.
+Library, CLI and crate behaviour are unchanged.
+
+Embedding, C++ support and Python API pages are reflowed.
+The words on those pages are unchanged.
 Library, CLI and crate behaviour are unchanged.
 
 rgpot-pair turns floating-point contraction off for the Morse and Gupta C kernels under clang-cl, and passes /fp:precise to MSVC in place of a GCC option it ignored. GCC and Clang builds keep -ffp-contract=off.
