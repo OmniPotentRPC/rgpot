@@ -2684,6 +2684,7 @@ COVERAGE_MARKERS = (
     ("docs/orgmode/explanation/global-optimization.org", "10.1063/5.0283639"),
 )
 
+# The pixi `mkrst` task copies these files into docs/source/notes/.
 DESIGN_NOTES = (
     "eam_cell.md",
     "neighbour_layer.md",
@@ -2747,7 +2748,7 @@ def coverage_errors(root: Path = ROOT) -> list[str]:
     errors = org_index_errors(root)
     index = (root / "docs/orgmode/index.org").read_text(encoding="utf-8")
     for name in DESIGN_NOTES:
-        stem = name[: -len(".md")]
+        stem = Path(name).stem
         if f"notes/{stem}" not in index:
             errors.append(f"docs/orgmode/index.org: design note {name} is not in the index")
         if not (root / "docs" / name).is_file():
