@@ -162,21 +162,29 @@ Use the =dev= type when library, CLI and crate behaviour stay the same.
 
 ** Commit check
 
-=release-prepare.yml= runs =potctl ci cog-check= on the commits a pull request
-adds.
-Cocogitto 7 checks a positional range:
+=release-prepare.yml= runs =potctl ci cog-check= from a fixed baseline.
 
-#+attr_rgpot: syntax needs cocogitto and a base revision
+#+attr_rgpot: syntax needs cocogitto and the baseline revision
 #+begin_src bash
-cog check --ignore-merge-commits <base>..HEAD
+cog check --ignore-merge-commits <baseline>..HEAD
 #+end_src
 
+The baseline is the newest landed commit whose subject has no type separator.
+The workflow names that revision.
+A pull request base range includes it, because the base is an ancestor of the
+head and the commit is not on the base.
+A latest-tag range includes it too, because the latest tag is its ancestor.
 There is no =cog check --from=.
-=--from-latest-tag= is a boolean, and it shares a group with that range.
+=--from-latest-tag= is a boolean, and it shares a group with a positional range,
+so a range does not also apply the tag setting.
 =cog.toml= sets =ignore_merge_commits = true=, which skips a commit with more
-than one parent (a =Merge branch= commit).
-A develop sync whose subject is =merge:= has one parent, so cog still reports
-=Commit type `merge` not allowed=.
+than one parent.
+The landed subjects have one parent, so that skip does not drop them.
+The baseline start is exclusive, so those subjects stay out of the walk.
+Commits after the baseline stay in the walk.
+A new subject with no type separator still fails.
+A develop sync whose subject is =merge:= has one parent, so the checker still
+reports =Commit type `merge` not allowed=.
 The prepare check ignores that subject as well.
 
 ** Preparing a release (maintainer)

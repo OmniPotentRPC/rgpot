@@ -90,7 +90,7 @@ Nix flake *and* ad-hoc Janet — strictly worse.
 **Shipped orchestrator thin bodies:** `meson-test` / `cmake-test`, `ensure-torch-metatomic` +
 `metatomic-test`, `xtb-tblite-test`, `xckernel-test`, `plugin-test`, `rpc-integ`, `towncrier-check` (auto-installs towncrier via
 pipx/pip --user if missing), `bridge-stress-full`. Release-prepare: `release-assert` /
-`towncrier-draft` / `cog-bump-dry-run` / `cog-check`. Still multi-line (honest): prepare export-plan,
+`towncrier-draft` / `cog-bump-dry-run` / a baseline `cog-check`. Still multi-line (honest): prepare export-plan,
 prek/snapper installer curls+apt, rust nextest one-liner block, CI gate `needs.*.result` aggregator.
 
 **Nickel does not own:** shell installers, torch wheel repair, cosmo build scripts (those move into potctl subcommands or existing cosmo paths).
