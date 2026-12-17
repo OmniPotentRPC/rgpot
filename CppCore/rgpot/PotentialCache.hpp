@@ -129,6 +129,10 @@ public:
     return db_ != nullptr;
   }
 
+  /// RocksDB status message from the most recent failed open on this thread,
+  /// or an empty string after a successful open.
+  [[nodiscard]] static std::string last_open_error();
+
   /// Result records retain the energy/force prefix and append versioned
   /// variance and stress metadata. Energy/force-only records remain readable.
   static bool has_result_metadata(const std::string &value, size_t n_atoms);
