@@ -53,7 +53,7 @@ const RHOMAX: f64 = 64.0;
 ///
 /// Both are zero at and below 0.2 Angstrom and at and beyond the cutoff.
 pub fn zhou_cu_pair(r: f64) -> (f64, f64) {
-    if !(r > 0.2) || r >= R_OUT {
+    if r.is_nan() || r <= 0.2 || r >= R_OUT {
         return (0.0, 0.0);
     }
     let (phi, density) = raw_pair(r);
