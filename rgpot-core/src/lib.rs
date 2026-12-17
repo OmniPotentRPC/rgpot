@@ -59,6 +59,8 @@
 
 pub mod c_api;
 pub mod ch5_2008;
+/// Process citation mask, banner, and BibTeX.
+pub mod citations;
 pub mod eam_table;
 pub mod eindir;
 pub mod fused;
@@ -75,7 +77,6 @@ pub mod types;
 #[cfg(feature = "mdi")]
 pub mod units;
 pub mod version;
-pub mod citations;
 
 #[cfg(feature = "schema")]
 #[allow(dead_code, non_snake_case, unused_parens, clippy::all)]
