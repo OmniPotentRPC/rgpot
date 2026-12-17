@@ -73,7 +73,7 @@ install) via `RGPOT_XTB_ENGINE` at runtime. No NEEDED `libxtb` on the host.
 `XTBDlopen` is the static archive `xtb_dlopen`, which is not installed. A
 full build links it into `librgpot`. A client-only build links it into
 the Meson subproject dependency only; an installed client-only tree does
-not contain it (`docs/eon_pkgconfig.md`).
+not contain it (`docs/eon_pkgconfig.org`).
 
 eOn’s in-tree `client/potentials/XTBPot` with `-Dwith_xtb=true` remains the
 **linked ship** comparison target (same xtb C API + GFN2).

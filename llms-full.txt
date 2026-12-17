@@ -16722,10 +16722,11 @@ The thread rules of the potentials are in
 
 ### Where the design came from
 
-`docs/neighbour_api_design.md` records the survey of vesin, JAX-MD, LAMMPS,
+`docs/neighbour_api_design.org` records the survey of vesin, JAX-MD, LAMMPS,
 ArborX, matscipy, ASE, freud and torch-nl, and the passes that produced this
 surface.
-`docs/neighbour_layer.md` records the kernel the classical potentials still use.
+`docs/neighbour_layer.org` records the kernel the classical potentials still
+use.
 
 ---
 
@@ -42019,14 +42020,19 @@ The lammpc-backed LAMMPS path is configured through `PotentialConfig.lammps`
 Source: docs/orgmode/changelog.org
 URL: https://rgpot.rgoswami.me/changelog.html
 
-Canonical user-facing changelog is the repo-root `CHANGELOG.md` (Keep a
-Changelog, maintained by towncrier + `cog bump` hooks).
-This org file is a Sphinx/docs entry point only: it includes `CHANGELOG.md` and
-must not diverge as a second source of truth.
+Canonical user-facing changelog is the repo-root
+[CHANGELOG.md](https://github.com/OmniPotentRPC/rgpot/blob/main/CHANGELOG.md)
+(Keep a Changelog, maintained by towncrier + `cog bump` hooks).
+This org file is a Sphinx/docs entry point only and must not diverge as a second
+source of truth.
 Edit `docs/newsfragments/`, never hand-write `## [X.Y.Z]` sections above the
 towncrier marker.
 
 ## Unreleased
+
+Document each public citation item in `rgpot-core`.
+The doc inventory can then see those items.
+Library, CLI and crate behaviour are unchanged.
 
 The test list parity selftest passes a CTest configuration when
 the build records configuration types. The JSON listing then keeps
@@ -42045,6 +42051,8 @@ entry rgpot_cuh2_force_strain_ws takes the strain output.
 `doccheck inventory` looks for the file of a module declared in `foo.rs` under `foo/`, as Rust does.
 The inner doc of `rgpot-core/src/eam_table/zhou.rs` now counts for `eam_table::zhou`.
 Library, CLI and crate behaviour are unchanged.
+
+Migrated remaining design notes to Org-mode, removed `myst_parser`, published `robots.txt` and `llms.txt` via Sphinx `html_extra_path`, and updated GitHub Actions artifact pins.
 
 The cell-list EAM exponential table is no longer a dynamic symbol of
 the shared library. GCC emitted the inline array as a GNU unique
@@ -42185,6 +42193,8 @@ The meson.build and test comments point to that entry and state only
 that RGPOT_COVERAGE cuts the free-energy case to a quarter of its
 steps.
 
+Added zero-telemetry Meerkat adoption statistics (`/stats` page and weekly workflow) and method-aware Rust/Python runtime citation hooks (`citations.toml`).
+
 The MSYS2 MINGW64 and mingw-w64 wine CI jobs build in release mode.
 A HessianTest timeout at -O0 is the suspected reason.
 NeighbourLayerTest is in that same suspected group. The jobs lose
@@ -42279,6 +42289,9 @@ for a wine client error.
 The reported failure uses that same join.
 Library, CLI and crate behaviour are unchanged.
 
+The release prepare commit check starts after the newest landed subject that has no type separator.
+A range from the pull request base and a range from the latest tag both include that subject.
+
 The potserv capabilities message now says whether a potential applies
 periodic boundaries.
 The ASE RPC calculator refuses stress on a fully periodic cell when that
@@ -42305,6 +42318,40 @@ A finished test waiting on a pipe that wineserver still holds is the suspected h
 Library, CLI and crate behaviour are unchanged.
 
 `EamTable::zhou_cu` builds the Zhou, Johnson and Wadley copper potential (Phys. Rev. B 69, 144113 (2004)) without a file: its analytic pair, density and embedding functions, with a quintic switch closing the pair and density between 5.0 and 5.5 Angstrom, are sampled into a one-element setfl table and read like one. `zhou_cu_pair`, `zhou_cu_embedding` and `zhou_cu_setfl` expose the functions and the table text.
+
+---
+
+# Usage & Adoption Statistics
+
+Source: docs/orgmode/stats.org
+URL: https://rgpot.rgoswami.me/stats.html
+
+Public, aggregate adoption and distribution metrics for `rgpot` are refreshed
+automatically each week from public registry and scholarly APIs.
+Machine-readable snapshot (including longitudinal history):
+[stats.json](https://rgpot.rgoswami.me/_static/stats.json).
+
+## Package Registries & Releases
+
+| Channel | Package / Artifact | Latest | Total Downloads | Recent / Notes |
+|---------|--------------------|--------|-----------------|----------------|
+| [crates.io](https://crates.io/crates/rgpot-core) | `rgpot-core` | `3.8.0` | 17,638 | 14,952 (90d), 24 versions |
+| [PyPI](https://pypi.org/project/rgpot/) | `rgpot` | `3.7.1` | 6,354 | 1,860 (30d), 21 releases |
+| [GitHub Releases](https://github.com/OmniPotentRPC/rgpot/releases) | `Release assets & installers` | `v3.7.1` | 0 | 29 tagged releases |
+
+## Documentation Traffic
+
+Documentation pages on `rgpot.rgoswami.me` use cookieless, privacy-respecting
+[Antics](https://antics.turtletech.us/) analytics.
+View the live read-only public dashboard:
+[Antics public dashboard](https://antics.turtletech.us).
+
+## Updating These Statistics
+
+This page and
+`docs/source/_static/stats.json` are regenerated automatically each week by `.github/workflows/update_stats.yml`
+using `TurtleTech-ehf/meerkat`.
+Last updated: *2026-12-13T13:12:03Z*.
 
 ---
 
@@ -42859,8 +42906,8 @@ Do *not* hand-edit a `## [X.Y.Z]` section above the towncrier marker; fragments
 under `docs/newsfragments/` are the only input for the next release notes block.
 
 *Canonical changelog*: repository-root `CHANGELOG.md` (towncrier).
-`docs/orgmode/changelog.org` only includes that file for Sphinx; do not maintain
-a second prose changelog.
+`docs/orgmode/changelog.org` links to that file for Sphinx; do not maintain a
+second prose changelog.
 
 Tooling:
 
@@ -42960,20 +43007,28 @@ Use the `dev` type when library, CLI and crate behaviour stay the same.
 
 ### Commit check
 
-`release-prepare.yml` runs `potctl ci cog-check` on the commits a pull request
-adds.
-Cocogitto 7 checks a positional range:
+`release-prepare.yml` runs `potctl ci cog-check` from a fixed baseline.
 
 ```bash
-cog check --ignore-merge-commits <base>..HEAD
+cog check --ignore-merge-commits <baseline>..HEAD
 ```
 
+The baseline is the newest landed commit whose subject has no type separator.
+The workflow names that revision.
+A pull request base range includes it, because the base is an ancestor of the
+head and the commit is not on the base.
+A latest-tag range includes it too, because the latest tag is its ancestor.
 There is no `cog check --from`.
-`--from-latest-tag` is a boolean, and it shares a group with that range.
+`--from-latest-tag` is a boolean, and it shares a group with a positional range,
+so a range does not also apply the tag setting.
 `cog.toml` sets `ignore_merge_commits = true`, which skips a commit with more
-than one parent (a `Merge branch` commit).
-A develop sync whose subject is `merge:` has one parent, so cog still reports
-`Commit type `merge` not allowed`.
+than one parent.
+The landed subjects have one parent, so that skip does not drop them.
+The baseline start is exclusive, so those subjects stay out of the walk.
+Commits after the baseline stay in the walk.
+A new subject with no type separator still fails.
+A develop sync whose subject is `merge:` has one parent, so the checker still
+reports `Commit type `merge` not allowed`.
 The prepare check ignores that subject as well.
 
 ### Preparing a release (maintainer)
@@ -43766,7 +43821,7 @@ install) via `RGPOT_XTB_ENGINE` at runtime. No NEEDED `libxtb` on the host.
 `XTBDlopen` is the static archive `xtb_dlopen`, which is not installed. A
 full build links it into `librgpot`. A client-only build links it into
 the Meson subproject dependency only; an installed client-only tree does
-not contain it (`docs/eon_pkgconfig.md`).
+not contain it (`docs/eon_pkgconfig.org`).
 
 eOn’s in-tree `client/potentials/XTBPot` with `-Dwith_xtb=true` remains the
 **linked ship** comparison target (same xtb C API + GFN2).
