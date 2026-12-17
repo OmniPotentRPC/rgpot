@@ -159,7 +159,7 @@ const CONFIG_ARMS: [(&str, u16); 17] = [
 
 /// The arms rgpot added before rgconf adopted them, at the same ordinals,
 /// then rgconf's own arms.
-const LATER_ARMS: [(&str, u16); 10] = [
+const LATER_ARMS: [(&str, u16); 11] = [
     ("composite", 18),
     ("d2", 19),
     ("d2cpmd", 20),
@@ -170,6 +170,7 @@ const LATER_ARMS: [(&str, u16); 10] = [
     ("plugin", 30),
     ("orca", 31),
     ("qmcpack", 32),
+    ("eamTable", 33),
 ];
 
 #[test]
