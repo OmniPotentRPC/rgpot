@@ -22624,7 +22624,10 @@ explicit BornPot(const BornConfig &c);
   An empty species list uses the uniform coefficients and does not read atomic
   numbers.
   A non-empty list selects one coefficient set for each unordered species pair.
-  Pairs use the minimum image in every direction.
+  While twice the cutoff is at most every face spacing, each partner contributes
+  its minimum image in every direction.
+  A narrower face sums every periodic image inside the cutoff, including an
+  atom's own lattice translations.
   With fewer than two million atoms the neighbour list is stored, and its skin
   is one fifth of the cutoff.
   A call writes the stress when `ForceInput::compute_stress` is true and the

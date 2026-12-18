@@ -51,16 +51,17 @@ struct BornConfig {
     double D = 0.0;     //!< Coefficient of r to the minus 8 (eV Angstrom^8).
   };
 
-  double cutoff = 10.0;  //!< Truncation distance (Angstrom).
-  double A = 6.08;       //!< Uniform exponential prefactor (eV).
-  double rho = 0.317;    //!< Uniform exponential softness (Angstrom).
-  double sigma = 2.340;  //!< Uniform exponential length (Angstrom).
-  double C = 24.18;      //!< Uniform r^-6 coefficient (eV Angstrom^6).
-  double D = 11.51;      //!< Uniform r^-8 coefficient (eV Angstrom^8).
+  double cutoff = 10.0; //!< Truncation distance (Angstrom).
+  double A = 6.08;      //!< Uniform exponential prefactor (eV).
+  double rho = 0.317;   //!< Uniform exponential softness (Angstrom).
+  double sigma = 2.340; //!< Uniform exponential length (Angstrom).
+  double C = 24.18;     //!< Uniform r^-6 coefficient (eV Angstrom^6).
+  double D = 11.51;     //!< Uniform r^-8 coefficient (eV Angstrom^8).
   /// When true, subtract the pair energy at @c cutoff. The force is the
   /// derivative of the unshifted pair energy.
   bool shift = false;
-  std::vector<Pair> pairs; //!< Species coefficients. Empty selects the uniform fields.
+  std::vector<Pair>
+      pairs; //!< Species coefficients. Empty selects the uniform fields.
 };
 
 /**
@@ -75,7 +76,8 @@ public:
 
   /**
    * @brief Constructs the potential from @p c.
-   * @param c Cutoff, uniform coefficients or a species list, and the shift flag.
+   * @param c Cutoff, uniform coefficients or a species list, and the shift
+   * flag.
    * @throws std::invalid_argument when the cutoff is not positive, a used
    * rho is not positive or has no finite reciprocal, a coefficient is not
    * finite, the energy or the force at the cutoff is not finite, an atomic
@@ -85,7 +87,9 @@ public:
 
   [[nodiscard]] const BornConfig &config() const noexcept { return m_config; }
 
-  [[nodiscard]] uint64_t paramsKey() const noexcept override { return m_paramsKey; }
+  [[nodiscard]] uint64_t paramsKey() const noexcept override {
+    return m_paramsKey;
+  }
 
   [[nodiscard]] PotCaps caps() const noexcept override {
     return {.reentrancy = Reentrancy::PerInstance, .stress = true};
@@ -99,11 +103,19 @@ public:
   void forceImpl(const ForceInput &in, ForceOut *out) const override;
 
   /// forceImpl plus each pair energy and virial split half to each atom.
-  void forcePerAtom(const ForceInput &in, ForceOut *out, const PerAtomOut &atoms) const;
+  void forcePerAtom(const ForceInput &in, ForceOut *out,
+                    const PerAtomOut &atoms) const;
 
 private:
   /// Bump when the kernel numerics change, so stale cache entries die.
-  static constexpr uint64_t kKernelVersion = 2;
+  static constexpr uint64_t kKernelVersion = 3;
+
+  /// True when a periodic face is narrower than twice the cutoff.
+  /// Equality stays on the stored-list kernel.
+  [[nodiscard]] bool cutoffPastHalfFace(const double *box) const noexcept;
+
+  void computeAllImages(const ForceInput &in, ForceOut *out,
+                        const PerAtomOut *atoms) const;
 
   struct Coeff {
     double A = 0.0;
@@ -116,13 +128,15 @@ private:
     bool present = false;
   };
 
-  void compute(const ForceInput &in, ForceOut *out, const PerAtomOut *atoms) const;
+  void compute(const ForceInput &in, ForceOut *out,
+               const PerAtomOut *atoms) const;
 
   /// Index of @p z in m_z, or -1.
   [[nodiscard]] int typeOf(int z) const;
 
-  [[nodiscard]] static Coeff coefficient(double A, double rho, double sigma, double C, double D,
-                                         bool shift, double cutoff);
+  [[nodiscard]] static Coeff coefficient(double A, double rho, double sigma,
+                                         double C, double D, bool shift,
+                                         double cutoff);
 
   BornConfig m_config;
   double m_cutoff = 0.0;
