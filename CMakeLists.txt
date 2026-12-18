@@ -302,6 +302,7 @@ if(NOT RGPOT_RPC_CLIENT_ONLY)
       CppCore/rgpot/Buckingham/BuckinghamPot.cc
       CppCore/rgpot/Buckingham/BuckinghamImages.cc
       CppCore/rgpot/Born/BornPot.cc
+      CppCore/rgpot/Born/BornImages.cc
       CppCore/rgpot/Mie/MiePot.cc
       CppCore/rgpot/simd/dispatch.cc
       CppCore/rgpot/simd/scalar_kernels.cc
@@ -531,6 +532,7 @@ if(NOT RGPOT_RPC_CLIENT_ONLY)
       CppCore/rgpot/Buckingham/BuckinghamPot.cc
       CppCore/rgpot/Buckingham/BuckinghamImages.cc
       CppCore/rgpot/Born/BornPot.cc
+      CppCore/rgpot/Born/BornImages.cc
       CppCore/rgpot/Mie/MiePot.cc
       CppCore/rgpot/Gupta/gupta.c
       CppCore/rgpot/SuttonChen/SuttonChenPot.cc

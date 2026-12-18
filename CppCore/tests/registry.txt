@@ -243,6 +243,7 @@ BuckinghamPotTest | tests core | unit buckingham_pot_test BuckinghamPotTest.cc |
 BuckinghamMultiImageTest | tests core | unit buckingham_multi_image_test BuckinghamMultiImageTest.cc |
 PotservBuckinghamTest | tests core rpc posix | unit potserv_buckingham_test PotservBuckinghamTest.cc |
 BornPotTest | tests core | unit born_pot_test BornPotTest.cc |
+BornMultiImageTest | tests core | unit born_multi_image_test BornMultiImageTest.cc |
 MiePotTest | tests core | unit mie_pot_test MiePotTest.cc |
 SumPotTest | tests core | unit sum_pot_test SumPotTest.cc |
 D2PotTest | tests core | unit d2_pot_test D2PotTest.cc timeout=600 |
