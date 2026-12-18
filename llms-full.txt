@@ -42160,6 +42160,13 @@ checker's self-check before either build is configured.
 The check exercises the flag parser that comparison trusts.
 Library, CLI and crate behaviour are unchanged.
 
+Action pins move to setup-pixi v0.11.3, install-action v2.91.1, gh-release
+v3.0.6, doc-previewer v1.0.0 and setup-msys2 v2.34.0.
+Generated workflows come from the Nickel sources.
+Hand-maintained workflows move to checkout v7.0.1, setup-python v7.1.0,
+upload-artifact v7.0.2, cibuildwheel v4.3.0, meerkat v0.4.3 and
+gh-action-pypi-publish v1.14.3.
+
 The half-shell neighbour list compiles with floating-point contraction
 off, matching the other potential libraries.
 
