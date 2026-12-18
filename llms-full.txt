@@ -1129,15 +1129,16 @@ engine plugin and remains available by passing the object returned by
 `rgpot_lammps_potential`.
 
 The other keyword arguments go to that class's constructor, apart from the
-calculator's own `numerical_stress` and `stress_step` and ASE's `label`,
-`directory`, `restart`, `ignore_bad_restart_file` and `atoms`.
+calculator's own `numerical_stress`, `stress_step` and `tile_short_cells` and
+ASE's `label`, `directory`, `restart`, `ignore_bad_restart_file` and `atoms`.
 A name the constructor does not take raises `ValueError` and lists the names it
 does take.
 `numerical_stress` and `stress_step` are calculator parameters, defaulting to
 off and `1e-6`.
+`tile_short_cells` is a calculator parameter and defaults to true.
 `set` changes them and does not pass them to the potential.
 `todict` keeps a value that differs from the default, so a rebuilt calculator
-uses the same stress method.
+uses the same stress method and the same tiling choice.
 
 ```python
 RgpotCalculator("morse", De=0.3429, a=1.3588, re=2.866, cutoff=7.7)
@@ -1218,16 +1219,28 @@ Hessian.
 
 ### Periodic boundaries
 
-Kernels that report periodic support take the minimum image of each pair.
-For those kernels the calculator turns every ASE geometry into a kernel call
-with the same energy as the infinite system:
+Kernels that report periodic support take the minimum image of each pair while
+every periodic face is wider than twice the cutoff.
+A narrower face is not one rule.
+Some kernels sum every image inside the cutoff, and others keep one minimum
+image.
+`tile_short_cells` chooses the call and defaults to true.
+The default turns an ASE geometry into a kernel call with the same energy as the
+infinite system.
+`tile_short_cells` false does that only for a kernel that sums every image, not
+for a kernel that keeps one minimum image:
 
-- A periodic cell whose perpendicular width along a periodic axis is at most
-  twice the kernel cutoff is tiled into a supercell that is wider.
+- With `tile_short_cells` left true, a periodic cell whose perpendicular width
+  along a periodic axis is at most twice the kernel cutoff is tiled into a
+  supercell that is wider.
   The energy is divided by the number of copies and the forces of the first copy
   are returned.
   An 8.5 Angstrom LJ cutoff tiles a cubic 32-atom argon cell, 10.52 Angstrom
   wide, into 8 copies, two along each axis.
+- With `tile_short_cells` false, that short cell is passed to the kernel.
+  A kernel that sums every image matches the tiled energy and forces.
+  A kernel that keeps one minimum image does not.
+  A kernel that refuses a short cell raises.
 - `pbc` false on every axis is a cluster.
   The kernel sees a cube whose side is at least 100 Angstrom and at least the
   cluster extent plus twice the cutoff, so no image enters the cutoff.
@@ -1258,7 +1271,8 @@ Muller-Brown), has no cutoff (WaterH), is defined by one minimum image (D2 CPMD)
 or runs in an external engine (i-PI, LAMMPS) has the built-in entry 0 and is not
 tiled.
 A potential with no cutoff in any of these forms raises `ValueError` when the
-calculator is built, because a cutoff of 0 would skip the tiling and give the
+calculator is built.
+Assuming 0 would skip tiling, and a minimum-image kernel would then give the
 wrong energy in a short cell.
 Its cluster box is the 100 Angstrom cube while the cluster spans less than 50
 Angstrom, and twice the extent beyond that.
@@ -1331,9 +1345,10 @@ pair at one geometry.
 |  8192 | Morse (Cu) | `MorsePotential` |   43.953 |  3920.955 |        89.2 |        1.8e-14 |
 |  8192 | EAM-Al     | `EAM` (analytic) |   71.224 | 14602.657 |       205.0 |        4.8e-13 |
 
-Some cells are narrower than twice the cutoff, so rgpot evaluates a tiled
-supercell where ASE's neighbour list walks the images: at 64 atoms LJ, Morse and
-EAM-Al run 4, 18 and 4 copies, and at 1024 atoms Morse runs 2.
+Some cells are narrower than twice the cutoff.
+The timed runs leave `tile_short_cells` at its default, so rgpot evaluates a
+tiled supercell where ASE's neighbour list walks the images: at 64 atoms LJ,
+Morse and EAM-Al run 4, 18 and 4 copies, and at 1024 atoms Morse runs 2.
 The rgpot column includes that cost.
 
 ### Batches
@@ -19355,7 +19370,7 @@ The how-to is [ASE how-to](https://rgpot.rgoswami.me/howto/ase.html).
 #### `rgpot.ase.RgpotCalculator`
 
 ```python
-rgpot.ase.RgpotCalculator(potential, *, numerical_stress=False, stress_step=1e-6, **kwargs)
+rgpot.ase.RgpotCalculator(potential, *, numerical_stress=False, stress_step=1e-6, tile_short_cells=True, **kwargs)
 ```
 
 - Inputs :: `potential`, an rgpot potential object or a kind string naming a
@@ -19364,6 +19379,12 @@ rgpot.ase.RgpotCalculator(potential, *, numerical_stress=False, stress_step=1e-6
   for `"lj"`.
   `numerical_stress` adds `stress` for a kernel that writes none, from a central difference of the energy under six cell strains of `stress_step`;
   each stress then costs twelve energy calls.
+  `tile_short_cells` defaults to true, and a periodic cell whose perpendicular
+  width is at most twice the cutoff is then tiled.
+  Set it false to pass that cell to the kernel.
+  A kernel that sums every image inside the cutoff matches the tiled energy and
+  forces.
+  A kernel that keeps one minimum image does not.
 - Units :: eV, eV/Angstrom, eV/Angstrom^3; `stress` is ASE Voigt order
   `(xx, yy, zz, yz, xz, xy)` with ASE's sign, and the per-atom `stresses` sum to
   `stress`.
@@ -19437,7 +19458,9 @@ is false.
 and `WaterHPot` are `None` when `has_fortran_pots` is false.
 A kernel without `stress` raises `PropertyNotImplementedError` from
 `get_stress`; it does not return a zero tensor.
-A periodic kernel tiles a cell narrower than twice its cutoff.
+With `tile_short_cells` left true, a periodic cell whose perpendicular width is
+at most twice its cutoff is tiled.
+Set `tile_short_cells` false to pass that cell to the kernel.
 An open cell is padded to a cubic box of at least 100 Angstrom, and a slab or
 wire cell is orthogonalised.
 The calculator pickles and copies when it was built from a kind string or a
@@ -42093,6 +42116,12 @@ towncrier marker.
 
 ## Unreleased
 
+`RgpotCalculator` takes `tile_short_cells`, which defaults to true.
+A periodic cell whose perpendicular width is at most twice the cutoff is tiled when the flag is true.
+Set the flag false to pass that cell to the kernel.
+Pair kernels that sum every image then match the tiled energy and forces.
+The cutoff remains the one the potential publishes.
+
 BornPot sums every periodic image inside the cutoff when a face is narrower than twice the cutoff.
 A cell at least that wide still uses one minimum image per pair.
 
@@ -42181,6 +42210,12 @@ LJPot sums every periodic image inside the cutoff when a face is narrower than t
 A cell at least that wide still uses one minimum image per pair.
 GromacsPot and OpenMMPot without an `engine_path` evaluate through LJPot, so they sum the same images.
 The free-boundary cluster kernel is unchanged.
+
+`LJPot` returns energy 0 for one atom in a singular short cell.
+A finite positive volume still records a zero stress.
+`GromacsPot` and `OpenMMPot` without an `engine_path` evaluate through `LJPot`.
+A cell whose images fit the extent and the count still sums that atom's own translations.
+An image extent or an image count past the cap raises for one atom and for a pair.
 
 LJClusterPot publishes an opt-in Cauchy stress for its unwrapped pairs,
 in eV/Angstrom^3, when the cell volume is positive. A missing or
