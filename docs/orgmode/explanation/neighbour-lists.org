@@ -7,17 +7,93 @@
 This page says why the neighbour layers behave the way they do.
 The tutorial is [[file:../tutorials/neighbour-list.org][Neighbour lists]].
 The C ABIs are in [[file:../reference/nlist_abi.org][Neighbour-list C ABI]] and
-[[file:../reference/fast_nlist.org][Fast pair list C ABI]].
+[[file:../reference/minimage_wrap.org][Minimum-image wrap C ABI]].
 
-** All pairs below three bins
+** Where the candidate pairs come from
 
-=rgpot_fast_pairs= answers with all pairs when a periodic axis is narrower than
-three cutoffs; the table is in
-[[file:../reference/fast_nlist.org][Fast pair list C ABI]].
-Each linkcell bin is checked against itself and its 26 neighbours.
-Below three bins on an axis, the bins on either side are the same bin.
-Allen and Tildesley stop their cell-list codes below three bins,
-/Computer Simulation of Liquids/, 2nd ed. (2017), section 5.3.2.
+The classical potentials do not bin atoms themselves.
+=rgpot::nlist::Neighbours= asks
+[[https://github.com/d-SEAMS/linkcell][linkcell]] for a row grid: the bins of
+one search, kept so the partners of a run of atoms can be read on demand.
+The grid is built for a closed search radius, the cutoff plus the skin, widened
+by a few units in the last place of the coordinates. linkcell measures a pair
+from coordinates it folded into the cell, and the walks measure it from the
+coordinates as given, so the two distances can differ in their last bits; the
+wider radius keeps every pair the walks would keep.
+
+What a potential computes stays in rgpot.
+A row is reduced to its distinct partners and sorted by index.
+The image of a pair is the one =Image= selects from the coordinates, and a walk
+keeps a pair when that image is inside the search radius.
+A stored list keeps the rows and releases the grid.
+A stream keeps the grid, which holds the bins and no pair, and reads rows from
+it a few thousand partners at a time.
+Both walk a row the same way, so a stream and a stored list give a potential the
+same pairs in the same order.
+
+Three cases read no grid, because every pair is a candidate: an unbounded
+search; a fully periodic cell whose search radius reaches half the sum of its
+edge lengths; and a geometry linkcell cannot bin, a periodic cell far longer
+than its other widths or atoms too far apart for a bin index.
+The walks then take the pairs straight from the coordinates. linkcell reports
+the last case by status code, =LC_STATUS_TOO_MANY_CELLS= or
+=LC_STATUS_OVERFLOW=, and rgpot reads the code, not the message.
+
+The search is declared to linkcell as a serialized =NeighborRequest= of the
+shared potential schema (=CppCore/rgpot/rpc/Potentials.capnp=): the radius as a
+loose cut with no skin, which is a closed boundary; a full shell; the periodic
+axes; one system with its atom count and lattice; and =excludeSelfImages=.
+The coordinates cross as a buffer of doubles and the rows come back in a buffer
+of =lc_row=. rgpot writes the request itself, word by word, so a build without
+Cap'n Proto declares its search the same way.
+The request has no field for the two things rgpot does to the geometry first, so
+they stay in the adapter: lengths far from one are scaled by a power of two,
+because linkcell accepts a cell determinant no smaller than =1e-18= in its own
+unit, and a diagonal cell is handed over by its edge lengths, because linkcell
+refuses a negative periodic edge.
+
+=rgpot::nlist::visitHalfImages= (=rgpot/nlist/MultiImage.hpp=), which the
+tabulated EAM potentials use on a cell thinner than twice the cutoff, reads the
+same grid with an atom's own images kept: every image of every pair inside the
+radius, each one measured again from the coordinates as given.
+
+A coordinate that is not finite is refused on every cell with
+=std::invalid_argument=, and a failed update leaves the previous list and its
+generation as they were.
+
+** The linkcell library
+
+=librgpot= compiles against one linkcell header and links nothing.
+The header is
+=third_party/linkcell/linkcell.h=, linkcell's C header at the commit =third_party/linkcell/PIN=
+names, so a build from a source archive downloads nothing for it.
+Neither build system needs a Rust toolchain for the neighbour search.
+
+The first search loads the shared library.
+The loader tries, in order:
+
+1. the path given to =rgpot::nlist::setLinkcellLibrary=,
+2. the path in the environment variable =RGPOT_LINKCELL_LIBRARY=,
+3. =liblinkcell= in the directory that holds =librgpot=.
+
+A candidate is used when it loads, its =lc_abi_stamp= serves the header rgpot
+was compiled against (the same major and layout revision; the minor is reported
+and not compared), its =lc_row_ops_get= table has the row-grid operations rgpot
+calls, and its capabilities report open axes, a closed boundary on periodic
+cells, and every =NeighborRequest= field rgpot sets. rgpot resolves those three
+symbols by name and calls nothing else of linkcell except through the table.
+The first such candidate serves the rest of the process.
+When none does, the search throws =std::runtime_error=; the message names each
+candidate and why it was not used.
+There is no second search to fall back on.
+
+=rgpot::nlist::linkcellStatus()= loads the library if it is not loaded and
+returns one line,
+=abi library=linkcell header=1.2.2 loaded=1.2.2 version=0.6.0 path=...
+status=verified=.
+Setting =RGPOT_LINKCELL_REPORT= prints that line to standard error when the
+library is loaded.
+The declarations are in =rgpot/nlist/Linkcell.hpp=.
 
 ** Threads
 
@@ -29,6 +105,11 @@ has at least 8192 atoms.
 A smaller system stays on the calling thread.
 The work is split into =OMP_NUM_THREADS= slices, and the threads the runtime
 starts take all of them.
+The stored index of the classical potentials is built on the same slices.
+From 8192 atoms, with more than one thread requested, a stencil of at least 4096
+candidates and more candidates than atoms is joined in atom order.
+A shorter list stays on the calling thread.
+Each row is sorted by partner index, so the list matches one thread.
 A build inside another OpenMP region may get one thread and returns the same
 list.
 There is no mutable global.

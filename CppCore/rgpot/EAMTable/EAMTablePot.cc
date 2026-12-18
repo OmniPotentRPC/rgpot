@@ -27,6 +27,7 @@
 // clang-format on
 
 #include "rgpot/EAMTable/EAMTablePot.hpp"
+#include "rgpot/PairEval.hpp"
 #include "rgpot/nlist/NeighbourList.hpp"
 #include "rgpot/stress.hpp"
 
@@ -373,17 +374,31 @@ void EAMTablePot::forceImpl(const ForceInput &in, ForceOut *out) const {
 
 void EAMTablePot::forcePerAtom(const ForceInput &in, ForceOut *out,
                                const PerAtomOut &atoms) const {
+  guardForceCall(in, out, kernelNeedsCell(*this));
+  if (m_periodic && !(cellVolume(in.box) > 0.0)) {
+    bad("periodic evaluation needs a cell");
+  }
   clearPerAtom(atoms, in.nAtoms);
   compute(in, out, &atoms);
 }
 
 void EAMTablePot::compute(const ForceInput &in, ForceOut *out,
                           const PerAtomOut *atoms) const {
+  const double *box = in.box;
+  double vol = 0.0;
+  if (m_periodic) {
+    vol = cellVolume(box);
+    if (!(vol > 0.0)) {
+      bad("periodic evaluation needs a cell");
+    }
+  }
+
   const auto n_size = in.nAtoms;
   double *F = out->F;
   std::fill(F, F + 3 * n_size, 0.0);
   out->energy = 0.0;
   out->variance = 0.0;
+  StressAccumulator stress(in, out, m_stress);
   const EAMTable &t = m_table;
   std::vector<std::size_t> el(n_size);
   for (std::size_t i = 0; i < n_size; ++i) {
@@ -394,14 +409,7 @@ void EAMTablePot::compute(const ForceInput &in, ForceOut *out,
     el[i] = static_cast<std::size_t>(a);
   }
 
-  static constexpr double free_box[9] = {1.0e6, 0.0, 0.0, 0.0,  1.0e6,
-                                         0.0,   0.0, 0.0, 1.0e6};
-  const double *box = in.box;
   if (m_periodic) {
-    const double vol = cellVolume(box);
-    if (!(vol > 0.0)) {
-      bad("periodic evaluation needs a cell");
-    }
     // The pair list folds to one image per partner.
     for (int k = 0; k < 3; ++k) {
       const double *u = box + 3 * ((k + 1) % 3);
@@ -410,11 +418,15 @@ void EAMTablePot::compute(const ForceInput &in, ForceOut *out,
       const double cy = u[2] * v[0] - u[0] * v[2];
       const double cz = u[0] * v[1] - u[1] * v[0];
       if (!(2.0 * t.cutoff < vol / std::sqrt(cx * cx + cy * cy + cz * cz))) {
-        bad("cutoff exceeds half a face spacing");
+        // Shorter than half a face: every image inside the cutoff.
+        // That walk is another translation unit, so this function stays
+        // the stored pair kernel.
+        computeAllImages(in, out, atoms);
+        return;
       }
     }
   } else {
-    box = free_box;
+    box = freeBoxOrCell(nullptr);
   }
   nlist::Neighbours &cells = m_neighbours;
   const double cut2 = t.cutoff * t.cutoff;
@@ -456,7 +468,6 @@ void EAMTablePot::compute(const ForceInput &in, ForceOut *out,
     }
   }
 
-  double strain[6] = {};
   if (pairs) {
     nlist::visitHalf(
         cells, 0, static_cast<std::int64_t>(n_size),
@@ -476,9 +487,7 @@ void EAMTablePot::compute(const ForceInput &in, ForceOut *out,
           F[3 * uj] -= fscale * dx;
           F[3 * uj + 1] -= fscale * dy;
           F[3 * uj + 2] -= fscale * dz;
-          if (m_stress) {
-            accumulatePairStrain(strain, fscale, dx, dy, dz);
-          }
+          stress.pair(fscale, dx, dy, dz);
           if (atoms != nullptr) {
             tallyPair(*atoms, ui, uj, phi, fscale, dx, dy, dz);
           }
@@ -486,9 +495,7 @@ void EAMTablePot::compute(const ForceInput &in, ForceOut *out,
   }
 
   out->energy = energy;
-  if (m_stress) {
-    publishCauchyStress(out, strain, cellVolume(in.box));
-  }
+  stress.publish(in.box);
 }
 
 void EAMTablePot::densityStage(const HalfList &list, double *densities) const {

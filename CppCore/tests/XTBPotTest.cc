@@ -14,10 +14,12 @@
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/matchers/catch_matchers_floating_point.hpp>
 
+#include <algorithm>
 #include <array>
 #include <cmath>
 #include <cstdlib>
 #include <exception>
+#include <stdexcept>
 #include <limits>
 #include <memory>
 #include <string>
@@ -107,6 +109,45 @@ TEST_CASE("XTBPot GFN2 water energy and force conservation", "[xtb][linked]") {
   REQUIRE_THAT(energy, WithinAbs(-137.9, 1.0));
   require_finite_forces(forces, 3);
   require_zero_net_force(forces, 1e-6);
+}
+
+TEST_CASE("XTBPot does not advertise stress and refuses a request for it",
+          "[xtb][linked][stress]") {
+  rgpot::XTBPot pot;
+  CHECK_FALSE(pot.caps().periodic);
+  CHECK_FALSE(pot.caps().stress);
+
+  std::array<double, 9> cell = {100.0, 0.0, 0.0, 0.0, 100.0, 0.0, 0.0, 0.0, 100.0};
+  std::array<double, 9> pos{};
+  std::copy(std::begin(kWaterPos), std::end(kWaterPos), pos.begin());
+  std::array<double, 9> forces{};
+  rgpot::ForceOut out{};
+  out.F = forces.data();
+  rgpot::ForceInput in{3, pos.data(), kWaterZ, cell.data()};
+
+  rgpot::ForceOut plain{};
+  std::array<double, 9> plain_forces{};
+  plain.F = plain_forces.data();
+  plain.has_stress = 7;
+  for (int i = 0; i < 9; ++i) {
+    plain.stress[i] = static_cast<double>(i + 1);
+  }
+  pot.forceImpl(in, &plain);
+  CHECK(plain.has_stress == 0);
+  for (double component : plain.stress) {
+    CHECK(component == 0.0);
+  }
+
+  in.compute_stress = true;
+  out.has_stress = 7;
+  for (int i = 0; i < 9; ++i) {
+    out.stress[i] = static_cast<double>(i + 1);
+  }
+  CHECK_THROWS_AS(pot.forceImpl(in, &out), std::invalid_argument);
+  CHECK(out.has_stress == 0);
+  for (double component : out.stress) {
+    CHECK(component == 0.0);
+  }
 }
 
 TEST_CASE("XTBPot GFNFF water finite energy", "[xtb][linked][gfnff]") {
@@ -252,6 +293,28 @@ TEST_CASE("XTBDlopen matches linked GFN2 water", "[xtb][dlopen][capi]") {
     FAIL("XTBDlopen construct failed: " << ex.what());
   }
   REQUIRE(dl->available());
+
+  std::array<double, 9> flat{};
+  std::array<double, 9> boxflat{};
+  for (size_t i = 0; i < 3; ++i) {
+    for (size_t j = 0; j < 3; ++j) {
+      flat[3 * i + j] = positions(i, j);
+      boxflat[3 * i + j] = box[i][j];
+    }
+  }
+  std::array<double, 9> direct_forces{};
+  rgpot::ForceOut direct{};
+  direct.F = direct_forces.data();
+  direct.has_stress = 7;
+  for (int i = 0; i < 9; ++i) {
+    direct.stress[i] = static_cast<double>(i + 1);
+  }
+  const rgpot::ForceInput direct_in{3, flat.data(), atmtypes.data(), boxflat.data()};
+  dl->forceImpl(direct_in, &direct);
+  CHECK(direct.has_stress == 0);
+  for (double component : direct.stress) {
+    CHECK(component == 0.0);
+  }
 
   auto [e_d, f_d, v_d] = (*dl)(positions, atmtypes, box);
   (void)v_d;

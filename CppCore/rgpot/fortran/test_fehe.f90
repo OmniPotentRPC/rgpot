@@ -6,7 +6,10 @@
 !!
 !! Checked: translational invariance of the energy, vanishing net force,
 !! agreement between the analytic forces and a central difference of the
-!! energy, and rejection of an atomic number the potential does not cover.
+!! energy, agreement between the analytic Cauchy stress and a
+!! fourth-order strain difference on an orthorhombic cell and a
+!! triclinic cell, and rejection of an atomic number the potential
+!! does not cover.
 !! The finite-difference check is the gate: an embedded-atom force splits
 !! into a pair part and two embedding parts weighted by `dF/drho` at both
 !! ends of the pair, and dropping either end leaves the energy correct.
@@ -35,6 +38,7 @@ program test_fehe
    real(wp), parameter :: tol_sum = 1.0e-9_wp
    real(wp), parameter :: tol_energy = 1.0e-8_wp
    real(wp), parameter :: min_force = 1.0e-3_wp
+   real(wp), parameter :: tol_stress = 5.0e-9_wp
 
    integer(ip), parameter :: z_fe = 26_ip
    integer(ip), parameter :: z_he = 2_ip
@@ -56,12 +60,14 @@ program test_fehe
    real(wp), allocatable :: positions(:, :), forces(:, :), analytic(:, :)
    real(wp), allocatable :: moved(:, :)
    integer(ip), allocatable :: atomic_numbers(:)
-   real(wp) :: net(3), e_plus, e_minus, numeric, worst
+   real(wp) :: net(3), e_plus, e_minus, numeric, worst, worst_stress
    integer :: status, k, atom, comp
    character(len=:), allocatable :: errmsg
    logical :: failed
 
    failed = .false.
+   worst = 0.0_wp
+   worst_stress = 0.0_wp
 
    call bcc_lattice(n_side, lattice, positions, cell)
    allocate (forces(3, natoms), analytic(3, natoms), moved(3, natoms))
@@ -111,18 +117,33 @@ program test_fehe
    call require(worst < tol_force, "forces disagree with finite differences", &
                 failed)
 
+   ! Cauchy stress against a fourth-order difference of the energy.
+   ! The orthorhombic cell stretches y and compresses z. The triclinic
+   ! cell adds a shear on top of that. Both keep half the shortest edge
+   ! above the 5.4 Angstrom cutoff.
+   worst_stress = 0.0_wp
+   call check_stress(positions, atomic_numbers, cell, par, table, .false., &
+                     worst_stress, failed)
+   call check_stress(positions, atomic_numbers, cell, par, table, .true., &
+                     worst_stress, failed)
+
    ! An atomic number outside {26, 2} is a caller error, not a crash.
    atomic_numbers(natoms) = 14_ip
    call fehe_energy_forces(positions, atomic_numbers, cell, par, table, &
                            energy, forces, status, errmsg)
    call require(status /= 0, "unsupported atomic number was accepted", failed)
-   call require(len(errmsg) > 0, "unsupported atomic number carries no "// &
-                "message", failed)
+   call require(len(errmsg) > 0, "unsupported atomic number carries no message", failed)
 
+   call table%release()
+   deallocate (positions, forces, analytic, moved, atomic_numbers)
+   if (allocated(errmsg)) deallocate (errmsg)
+
+   print *, "test_fehe: worst force deviation ", worst
+   print *, "test_fehe: worst stress deviation ", worst_stress
    if (failed) then
       error stop "test_fehe: failures above"
    end if
-   print *, "test_fehe: ok, worst force deviation ", worst
+   print *, "test_fehe: ok"
 
 contains
 
@@ -161,6 +182,134 @@ contains
          end do
       end do
    end subroutine bcc_lattice
+
+   !> Absolute volume. Columns of `box` are the lattice vectors.
+   pure function cell_volume(box) result(vol)
+      real(wp), intent(in) :: box(3, 3)
+      real(wp) :: vol
+
+      vol = abs(box(1, 1)*(box(2, 2)*box(3, 3) - box(3, 2)*box(2, 3)) &
+                - box(2, 1)*(box(1, 2)*box(3, 3) - box(3, 2)*box(1, 3)) &
+                + box(3, 1)*(box(1, 2)*box(2, 3) - box(2, 2)*box(1, 3)))
+   end function cell_volume
+
+   !> y gains 0.03*x and z gains 0.02*x - 0.025*y, on positions and on
+   !! every lattice vector, so the crystal stays periodic.
+   subroutine shear_cell(pos, box)
+      real(wp), intent(inout) :: pos(:, :), box(3, 3)
+
+      real(wp) :: oldp(3, natoms), oldc(3)
+      integer :: k
+
+      oldp = pos
+      pos(2, :) = oldp(2, :) + 0.03_wp*oldp(1, :)
+      pos(3, :) = oldp(3, :) + 0.02_wp*oldp(1, :) - 0.025_wp*oldp(2, :)
+      do k = 1, 3
+         oldc = box(:, k)
+         box(2, k) = oldc(2) + 0.03_wp*oldc(1)
+         box(3, k) = oldc(3) + 0.02_wp*oldc(1) - 0.025_wp*oldc(2)
+      end do
+   end subroutine shear_cell
+
+   !> Right strain of one Cartesian component: r -> r (I + eps e_row e_col).
+   subroutine strained_copy(pos, box, row, col, eps, out_pos, out_box)
+      real(wp), intent(in) :: pos(:, :), box(3, 3), eps
+      integer, intent(in) :: row, col
+      real(wp), intent(out) :: out_pos(:, :), out_box(3, 3)
+
+      integer :: k
+
+      out_pos = pos
+      out_box = box
+      out_pos(col, :) = out_pos(col, :) + eps*pos(row, :)
+      do k = 1, 3
+         out_box(col, k) = out_box(col, k) + eps*box(row, k)
+      end do
+   end subroutine strained_copy
+
+   !> Compare the kernel stress with a fourth-order strain difference.
+   !! `triclinic` shears the orthorhombic cell. `worst` keeps the largest
+   !! absolute error seen so far.
+   subroutine check_stress(base_pos, z, base_cell, params, table, triclinic, &
+                           worst, failed_flag)
+      real(wp), intent(in) :: base_pos(:, :)
+      integer(ip), intent(in) :: z(:)
+      real(wp), intent(in) :: base_cell(3, 3)
+      type(fehe_params_t), intent(in) :: params
+      type(neighbor_table_t), intent(inout) :: table
+      logical, intent(in) :: triclinic
+      real(wp), intent(inout) :: worst
+      logical, intent(inout) :: failed_flag
+
+      real(wp), parameter :: step = 2.0e-4_wp
+      integer, parameter :: voigt_row(6) = [1, 2, 3, 2, 1, 1]
+      integer, parameter :: voigt_col(6) = [1, 2, 3, 3, 3, 2]
+
+      real(wp) :: pos(3, natoms), box(3, 3)
+      real(wp) :: trial_pos(3, natoms), trial_box(3, 3)
+      real(wp) :: energy, bare_energy, e_plus, e_minus, e_plus2, e_minus2
+      real(wp) :: strain(6), bare_forces(3, natoms), forces(3, natoms)
+      real(wp) :: vol, fd, err
+      integer :: status, c, row, col
+      character(len=:), allocatable :: errmsg
+
+      pos = base_pos
+      box = base_cell
+      pos(2, :) = pos(2, :)*1.05_wp
+      pos(3, :) = pos(3, :)*0.96_wp
+      box(2, :) = box(2, :)*1.05_wp
+      box(3, :) = box(3, :)*0.96_wp
+      if (triclinic) call shear_cell(pos, box)
+
+      call fehe_energy_forces(pos, z, box, params, table, energy, forces, &
+                              status, errmsg, strain)
+      call require(status == 0, "strain evaluation failed", failed_flag)
+      call fehe_energy_forces(pos, z, box, params, table, bare_energy, &
+                              bare_forces, status, errmsg)
+      call require(status == 0, "force-only evaluation failed", failed_flag)
+      ! Exact real equality is intended (-Wcompare-reals): the strain
+      ! branch must leave energy and forces bit-identical.
+      call require(energy == bare_energy, "strain call changed the energy", &
+                   failed_flag)
+      call require(all(forces == bare_forces), &
+                   "strain call changed the forces", failed_flag)
+
+      vol = cell_volume(box)
+      call require(vol > 0.0_wp, "cell volume is not positive", failed_flag)
+
+      do c = 1, 6
+         row = voigt_row(c)
+         col = voigt_col(c)
+         call strained_copy(pos, box, row, col, step, trial_pos, trial_box)
+         call fehe_energy_forces(trial_pos, z, trial_box, params, table, &
+                                 e_plus, bare_forces, status, errmsg)
+         call require(status == 0, "forward strain evaluation failed", &
+                      failed_flag)
+         call strained_copy(pos, box, row, col, -step, trial_pos, trial_box)
+         call fehe_energy_forces(trial_pos, z, trial_box, params, table, &
+                                 e_minus, bare_forces, status, errmsg)
+         call require(status == 0, "backward strain evaluation failed", &
+                      failed_flag)
+         call strained_copy(pos, box, row, col, 2.0_wp*step, trial_pos, &
+                            trial_box)
+         call fehe_energy_forces(trial_pos, z, trial_box, params, table, &
+                                 e_plus2, bare_forces, status, errmsg)
+         call require(status == 0, "forward double-step evaluation failed", &
+                      failed_flag)
+         call strained_copy(pos, box, row, col, -2.0_wp*step, trial_pos, &
+                            trial_box)
+         call fehe_energy_forces(trial_pos, z, trial_box, params, table, &
+                                 e_minus2, bare_forces, status, errmsg)
+         call require(status == 0, "backward double-step evaluation failed", &
+                      failed_flag)
+         fd = (8.0_wp*(e_plus - e_minus) - (e_plus2 - e_minus2)) &
+              /(12.0_wp*step*vol)
+         err = abs(strain(c)/vol - fd)
+         if (err > worst) worst = err
+         call require(err <= tol_stress, &
+                      "stress disagrees with a strain difference", failed_flag)
+      end do
+   end subroutine check_stress
 
    subroutine require(condition, what, failed_flag)
       logical, intent(in) :: condition

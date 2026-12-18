@@ -90,13 +90,18 @@ std::unique_ptr<DispersionModel> make_dispersion(DispersionKind kind);
 
 class DispersionPot final : public Potential<DispersionPot> {
 public:
+  static constexpr bool kCellOptional = true;
+
   explicit DispersionPot(DispersionConfig cfg, std::shared_ptr<RatioSource> ratios = nullptr,
                          std::shared_ptr<RatioResponse> response = nullptr);
 
   void forceImpl(const ForceInput &in, ForceOut *out) const override;
 
   [[nodiscard]] PotCaps caps() const noexcept override {
-    return {.reentrancy = Reentrancy::PerInstance, .stress = true};
+    return {.reentrancy = Reentrancy::PerInstance,
+            .periodic = cfg_.periodic,
+            .stress = cfg_.kind != DispersionKind::MBD &&
+                      response_ == nullptr};
   }
 
   [[nodiscard]] uint64_t paramsKey() const noexcept override { return params_; }

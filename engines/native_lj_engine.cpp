@@ -66,9 +66,10 @@ void rgpot_engine_destroy(RgpotEnginePot *pot) {
   delete reinterpret_cast<NativeLj *>(pot);
 }
 
-int rgpot_md_native_force(void *pot, long nAtoms, const double *positions,
-                          const int *atomicNrs, double *forces, double *energy,
-                          double *variance, const double *box) {
+RGPOT_ENGINE_API int
+rgpot_md_native_force(void *pot, long nAtoms, const double *positions,
+                      const int *atomicNrs, double *forces, double *energy,
+                      double *variance, const double *box) {
   if (pot == nullptr || energy == nullptr || nAtoms < 0 ||
       (nAtoms > 0 && (positions == nullptr || atomicNrs == nullptr ||
                       forces == nullptr || box == nullptr))) {
@@ -92,8 +93,8 @@ int rgpot_md_native_force(void *pot, long nAtoms, const double *positions,
   const double cutoff = lj->cutoff_nm * rgpot::md::kAngstromPerNm;
   const double psi = lj->psi_nm * rgpot::md::kAngstromPerNm;
   const int code =
-      rgpot_lj_eval(host_pos.data(), atomicNrs, n, host_box, u0, cutoff, psi,
-                    host_forces.data(), &host_energy, &has_stress, stress);
+      rgpot_lj_eval2(host_pos.data(), atomicNrs, n, host_box, u0, cutoff, psi,
+                    host_forces.data(), &host_energy, &has_stress, stress, 0);
   if (code != 0) {
     lj->last_error = "native Lennard-Jones rejected the geometry";
     return 2;

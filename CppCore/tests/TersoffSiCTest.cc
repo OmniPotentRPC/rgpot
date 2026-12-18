@@ -16,11 +16,13 @@
 #include <cstdint>
 #include <cstring>
 #include <limits>
+#include <iostream>
 #include <random>
 #include <vector>
 
 #include <catch2/catch_all.hpp>
 
+#include "TestFixtures.hpp"
 #include "rgpot/Tersoff/TersoffSiC.hpp"
 #include "rgpot/nlist/HalfShell.hpp"
 #include "rgpot/stress.hpp"
@@ -31,6 +33,14 @@ using rgpot::TersoffSiC;
 using rgpot::types::AtomMatrix;
 
 namespace {
+
+auto cubic(double a) { return rgpot::test_fixtures::cubicCell(a); }
+
+std::vector<double> diamond(int nrep, double a0) {
+  std::vector<double> pos;
+  rgpot::test_fixtures::appendDiamond(pos, nrep, a0);
+  return pos;
+}
 
 struct Homo {
   double big_a, big_b, lambda1, lambda2, beta, n, c, d, h;
@@ -58,30 +68,6 @@ double diamondAtom(const Homo &sp, double a0) {
   const double f_r = sp.big_a * std::exp(-sp.lambda1 * r);
   const double f_a = -sp.big_b * std::exp(-sp.lambda2 * r);
   return 2.0 * (f_r + b * f_a);
-}
-
-std::array<std::array<double, 3>, 3> cubic(double a) {
-  return {{{a, 0.0, 0.0}, {0.0, a, 0.0}, {0.0, 0.0, a}}};
-}
-
-std::vector<double> diamond(int nrep, double a0) {
-  const double basis[8][3] = {{0.0, 0.0, 0.0},    {0.5, 0.5, 0.0},
-                              {0.5, 0.0, 0.5},    {0.0, 0.5, 0.5},
-                              {0.25, 0.25, 0.25}, {0.75, 0.75, 0.25},
-                              {0.75, 0.25, 0.75}, {0.25, 0.75, 0.75}};
-  std::vector<double> pos;
-  for (int ix = 0; ix < nrep; ++ix) {
-    for (int iy = 0; iy < nrep; ++iy) {
-      for (int iz = 0; iz < nrep; ++iz) {
-        for (const auto &b : basis) {
-          pos.push_back((ix + b[0]) * a0);
-          pos.push_back((iy + b[1]) * a0);
-          pos.push_back((iz + b[2]) * a0);
-        }
-      }
-    }
-  }
-  return pos;
 }
 
 double energyOf(TersoffSiC &pot, const std::vector<double> &pos, int z,
@@ -462,7 +448,9 @@ std::array<double, 9> checkStressByStrain(const std::vector<double> &pos,
   REQUIRE(pot.caps().stress);
   std::vector<double> forces(pos.size());
   rgpot::ForceOut out{forces.data(), 0.0, 0.0, {}, 0};
-  pot.forceImpl({n, pos.data(), types.data(), box.data()}, &out);
+  rgpot::ForceInput in{n, pos.data(), types.data(), box.data()};
+  in.compute_stress = true;
+  pot.forceImpl(in, &out);
   REQUIRE(out.has_stress == 1);
   double energy = 0.0;
   std::vector<double> grad(pos.size());
@@ -473,14 +461,23 @@ std::array<double, 9> checkStressByStrain(const std::vector<double> &pos,
     REQUIRE(forces[i] == -grad[i]);
   }
   std::array<double, 9> fd{};
+  double max_error = 0.0;
+  double max_stress = 0.0;
   for (int row = 0; row < 3; ++row) {
     for (int col = 0; col < 3; ++col) {
       fd[3 * row + col] = strainDifference(pos, types, box, row, col);
       CAPTURE(row, col, fd[3 * row + col]);
+      max_error =
+          std::max(max_error,
+                   std::abs(out.stress[3 * row + col] - fd[3 * row + col]));
+      max_stress =
+          std::max(max_stress, std::abs(out.stress[3 * row + col]));
       REQUIRE_THAT(out.stress[3 * row + col],
                    WithinAbs(fd[3 * row + col], kStressTol));
     }
   }
+  std::cout << "STRESS_ERROR Tersoff "
+            << max_error / std::max(max_stress, 1e-8) << '\n';
   return fd;
 }
 
@@ -555,9 +552,11 @@ TEST_CASE("Tersoff 1989 stress with a held list and without a pair",
   std::vector<double> f1(pos.size());
   rgpot::ForceOut o0{f0.data(), 0.0, 0.0, {}, 0};
   rgpot::ForceOut o1{f1.data(), 0.0, 0.0, {}, 0};
-  fresh.forceImpl({types.size(), pos.data(), types.data(), box}, &o0);
-  held.forceImpl({types.size(), pos.data(), types.data(), box}, &o1);
-  held.forceImpl({types.size(), pos.data(), types.data(), box}, &o1);
+  rgpot::ForceInput in{types.size(), pos.data(), types.data(), box};
+  in.compute_stress = true;
+  fresh.forceImpl(in, &o0);
+  held.forceImpl(in, &o1);
+  held.forceImpl(in, &o1);
   REQUIRE(o1.has_stress == 1);
   REQUIRE(std::memcmp(o0.stress, o1.stress, sizeof(o0.stress)) == 0);
 
@@ -566,10 +565,23 @@ TEST_CASE("Tersoff 1989 stress with a held list and without a pair",
   const double cell[9] = {20, 0, 0, 0, 20, 0, 0, 0, 20};
   double force[3] = {};
   rgpot::ForceOut out{force, 1.0, 0.0, {1, 2, 3, 4, 5, 6, 7, 8, 9}, 0};
-  fresh.forceImpl({1, position, &type, cell}, &out);
+  rgpot::ForceInput one{1, position, &type, cell};
+  one.compute_stress = true;
+  fresh.forceImpl(one, &out);
   REQUIRE(out.has_stress == 1);
   REQUIRE(out.energy == 0.0);
   for (double component : out.stress) {
     REQUIRE(component == 0.0);
   }
+}
+
+TEST_CASE("Tersoff 1989 names a missing species buffer",
+          "[TersoffSiC][stress]") {
+  const double position[3] = {1.0, 2.0, 3.0};
+  const double cell[9] = {20, 0, 0, 0, 20, 0, 0, 0, 20};
+  double force[3] = {};
+  rgpot::ForceOut out{force, 0.0, 0.0, {}, 0};
+  const TersoffSiC pot;
+  REQUIRE_THROWS_WITH(pot.forceImpl({1, position, nullptr, cell}, &out),
+                      "TersoffSiC: atomic numbers are required");
 }

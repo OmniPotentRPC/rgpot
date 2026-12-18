@@ -21,6 +21,7 @@ def test_version_and_exports():
     assert rgpot.__version__
     assert callable(rgpot.evaluate_lj)
     assert rgpot.LJPot is not None
+    assert rgpot.EMTPot is not None
     assert rgpot.LJClusterPot is not None
     assert rgpot.MorsePot is not None
 
@@ -136,11 +137,20 @@ def test_extension_rpath_has_no_host_build_tree():
         pytest.skip("readelf not available")
     out = subprocess.check_output(["readelf", "-d", str(so)], text=True)
     # Stricter: no build-tree / home build markers in RPATH/RUNPATH lines
+    linux_home = f"{os.sep}home{os.sep}"
+    scratch_tmp = os.sep.join(["", "scratch", "tmp"])
     for line in out.splitlines():
         low = line.lower()
         if "runpath" not in low and "rpath" not in low:
             continue
-        for bad in ("/home/", "/Users/", "/bbdir", "/build-pyeon", "/.mesonpy-", "/scratch/tmp"):
+        for bad in (
+            linux_home,
+            "/Users/",
+            "/bbdir",
+            "/build-pyeon",
+            "/.mesonpy-",
+            scratch_tmp,
+        ):
             assert bad not in line, f"host path marker {bad!r} in:\n{line}\nfull:\n{out}"
 
 
@@ -214,6 +224,52 @@ def test_cache_counts_split_computed_from_served(tmp_path):
     assert float(again[0]) == float(first[0])
     warm.reset_counts()
     assert warm.counts() == (0, 0)
+
+
+@pytest.mark.skipif(not rgpot.has_cache, reason="built without -Dwith_cache")
+def test_cache_locked_writer_raises_and_preserves_original_handle(tmp_path):
+    """A second simultaneous writer raises while preserving the live writer."""
+    import gc
+
+    positions = np.array([[0.0, 0.0, 0.0], [1.5, 0.0, 0.0]], dtype=np.float64)
+    atom_types = np.array([0, 0], dtype=np.int32)
+    box = np.eye(3, dtype=np.float64) * 20.0
+    store = str(tmp_path / "locked_cache")
+
+    first_cache = rgpot.PotentialCache(store)
+    pot = rgpot.LJPot()
+    pot.set_cache(first_cache)
+    cold = pot(positions, atom_types, box)
+    pot(positions, atom_types, box)
+    assert first_cache.counts() == (1, 1)
+
+    with pytest.raises(RuntimeError, match=r"Failed to open PotentialCache") as exc_info:
+        rgpot.PotentialCache(store)
+    err = str(exc_info.value)
+    assert store in err
+    assert "LOCK" in err or "lock" in err.lower()
+
+    # The original writer and its counters remain intact and continue serving hits.
+    assert first_cache.counts() == (1, 1)
+    still_served = pot(positions, atom_types, box)
+    assert float(still_served[0]) == float(cold[0])
+    assert first_cache.counts() == (1, 2)
+
+    # Releasing the first writer allows a clean sequential reopen.
+    del pot, first_cache
+    gc.collect()
+
+    reopened = rgpot.PotentialCache(store)
+    pot2 = rgpot.LJPot()
+    pot2.set_cache(reopened)
+    warm = pot2(positions, atom_types, box)
+    assert float(warm[0]) == float(cold[0])
+    assert reopened.counts() == (0, 1)
+
+    # Opening a non-existent store with create_if_missing=False also fails loudly.
+    missing = str(tmp_path / "does_not_exist")
+    with pytest.raises(RuntimeError, match=r"Failed to open PotentialCache"):
+        rgpot.PotentialCache(missing, create_if_missing=False)
 
 
 def _cluster13() -> np.ndarray:

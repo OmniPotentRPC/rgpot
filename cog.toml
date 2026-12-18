@@ -8,10 +8,13 @@
 
 from_latest_tag = true
 # Cog 7 reads this during `cog check` and skips commits with more than one
-# parent. The CLI is `cog check --ignore-merge-commits <base>..HEAD`.
+# parent. The CLI is `cog check --ignore-merge-commits <rev>..HEAD`.
 # There is no `--from` flag (`--from-latest-tag` is a boolean and shares a
-# clap group with the positional range). Single-parent `merge:` sync commits
-# are not git merges; `potctl ci cog-check` ignores that subject.
+# clap group with the positional range, and a range wins).
+# `from_latest_tag` does not drop a descendant of the latest tag.
+# The prepare workflow therefore starts at the newest landed subject that
+# has no type separator. Single-parent `merge:` sync commits are not git
+# merges; `potctl ci cog-check` ignores that subject.
 ignore_merge_commits = true
 # Towncrier owns CHANGELOG.md; cog still creates the version commit + tag.
 disable_changelog = true
@@ -25,12 +28,15 @@ branch_whitelist = ["main", "master", "release/**"]
 # One release version: potctl writes Cargo.toml [workspace.package], cogapp
 # regenerates every copy in ci/version/files.txt, and cargo rewrites Cargo.lock.
 # potctl is built via `cargo build -p potctl` (workspace root); use release binary when present.
+# towncrier runs before release-cog because the citation files take their
+# date-released from the CHANGELOG.md heading it writes.
 pre_bump_hooks = [
     "cargo run -q -p potctl --bin potctl -- release sync {{version}}",
-    "pixi r -e version release-cog",
-    "cargo update --workspace --offline",
     # Curated notes from docs/newsfragments/ into CHANGELOG.md (Keep a Changelog).
     "uvx towncrier build --yes --version {{version}}",
+    "pixi r -e version release-cog",
+    "python3 scripts/gen_llms.py",
+    "cargo update --workspace --offline",
     # Fail the bump if surfaces diverged or CHANGELOG section is missing.
     "cargo run -q -p potctl --bin potctl -- release assert --require-changelog {{version}}",
 ]
@@ -66,6 +72,7 @@ doc  = { changelog_title = "Documentation" }
 tst  = { changelog_title = "Tests" }
 bld  = { changelog_title = "Buildsystem" }
 gen  = { changelog_title = "Generated" }
+dev  = { changelog_title = "Developer" }
 # Cosmo potctl spike commit on feat/direct-metatomic-export (before promotion to feat/ci).
 experiment = { changelog_title = "Experiments" }
 # Subjects already in the history this release carries.

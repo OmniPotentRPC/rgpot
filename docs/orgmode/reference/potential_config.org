@@ -10,21 +10,117 @@ This page lists the arms of the Cap'n Proto =PotentialConfig= union and what
 ** rgpot user parameters (=PotentialConfig=) over RPC
 
 Backend options for a live =Potential= go in =PotentialConfig=
-(=CppCore/rgpot/rpc/Potentials.capnp=, a copy of the pinned potentials-schema).
+(=CppCore/rgpot/rpc/Potentials.capnp=, rgpot's copy of rgconf's =potential.capnp= at the commit =CppCore/rgpot/rpc/schema.pin=
+names).
 It is a union whose arms and ordinals are =none= @0, =nwchem= @1, =cpmd= @2,
 =metatomic= @4, =lammps= @5, =xtb= @6, =tblite= @7, =uma= @8, =lj= @9, =morse=
-@10, =zbl= @11, =d3= @12, =d4= @13, =mopac= @14, =skala= @15, =expr= @16 and
-=cp2k= @17.
-Outside the union, =common= @3 is a =CommonMethodSpec= overlay.
+@10, =zbl= @11, =d3= @12, =d4= @13, =mopac= @14, =skala= @15, =expr= @16, =cp2k=
+@17, =composite= @18, =d2= @19, =d2cpmd= @20, =mullerBrown= @21, =gpr= @27,
+=potlib= @28, =external= @29, =plugin= @30, =orca= @31 and =qmcpack= @32. rgpot
+added =composite=, =d2=, =d2cpmd= and =mullerBrown=, =D4Params.periodic= and
+=D2CpmdParams.symmetry= before rgconf adopted them at the same ordinals; =gpr=,
+=potlib=, =external=, =plugin=, =orca= and =qmcpack= are rgconf's.
+Outside the union, =common= @3 is a =CommonMethodSpec= overlay, and rgconf's
+=commonPatch= @22, =neighborList= @23, =rpcEndpoint= @24, =logPotentialCalls=
+@25 and =emtRasmussenParameters= @26 follow it.
+=rgpot::makePotential= builds the potential an arm names (see
+[[file:cpp_backends.org][C++ engine-backed potentials]]).
 Geometry stays on =ForceInput=; =configure(config)= applies method and backend
 setup only.
-=potserv= applies =nwchem=, =cpmd= and =morse= on the matching backend, and
-=cp2k= on a build with CP2K.
+=potserv= applies =nwchem=, =cpmd=, =morse=, =composite=, =d2=, =d2cpmd= and
+=mullerBrown= on the matching backend.
+It applies =cp2k= on a build with CP2K and =d4= on a build with dftd4.
+It applies =qmcpack= on the =QMCPACK= backend, which every build except a
+Windows one has.
 =none= is a no-op on every backend.
 Every other arm gets =ok=false= with a message that names the arm.
 An arm from a newer schema is named by its discriminant.
-=D3Pot= and =D4Pot= stay in-process =Potential= summands; =potserv= refuses the
-=d3= and =d4= arms.
+=D3Pot= stays an in-process =Potential= summand; =potserv= refuses the =d3= arm.
+
+** QMCPACK arm (=PotentialConfig.qmcpack= / =QmcpackParams=)
+
+With =potserv <port> QMCPACK=, pass =configure= with the =qmcpack= arm set
+before the first =calculate=.
+Each accepted =configure= builds a new =QMCPot= from the arm, which creates a
+new session of the qmcpackc engine, and replaces the previous one; a rejected
+one returns =ok=false= with the engine's reason and changes nothing.
+The engine renders the system template for a request, runs sampling sections
+from the section template and returns the energy with its standard error.
+A request for the geometry of the request before it adds sections to the same
+pool, so the reply is cumulative.
+Forces are not returned, and the caller owns the mapping from a geometry to its
+orbital file.
+The how-to is [[file:../howto/qmcpack.org][QMCPACK energies with an error bar]].
+
+| Field                     | Ordinal | Type         | Default   | Meaning                                                              |
+|---------------------------+---------+--------------+-----------+----------------------------------------------------------------------|
+| =command=                 |       0 | =List(Text)= | empty     | Argument vector with =@RGPOT_INPUT@= and =@RGPOT_WORKDIR@=; empty runs QMCPACK inside the engine |
+| =systemTemplatePath=      |       1 | =Text=       | empty     | File holding the system part of the input, with no =qmc= section     |
+| =method=                  |       2 | =Text=       | =dmc=     | =vmc= or =dmc=; fills =@RGPOT_METHOD@=                               |
+| =walkers=                 |       3 | =UInt32=     | 0         | Fills =@RGPOT_WALKERS@=; 0 is not set                                |
+| =timeStep=                |       4 | =Float64=    | 0         | Fills =@RGPOT_TIMESTEP@=, 1/hartree; 0 is not set                    |
+| =targetEnergyUncertainty= |       5 | =Float64=    | 0         | Pooled standard error to reach, in =energyUnit=; 0 is no target      |
+| =maxBlocks=               |       6 | =UInt32=     | 0         | Most pooled blocks of one geometry; required with a target           |
+| =equilibrationBlocks=     |       7 | =UInt32=     | 0         | Leading blocks discarded from a section that starts new walkers; 0 is chosen from the series |
+| =energyUnit=              |       8 | =Text=       | =hartree= | Unit of =LocalEnergy= in the =scalar.dat=                            |
+| =workDir=                 |       9 | =Text=       | empty     | Parent of the run directory                                          |
+| =orbitalFileTemplate=     |      10 | =Text=       | empty     | Path with =@RGPOT_ORBITAL_KEY@=                                      |
+| =sectionTemplatePath=     |      11 | =Text=       | empty     | File holding one =qmc= element, the sampling section                 |
+| =blocksPerSection=        |      12 | =UInt32=     | 0         | Fills =@RGPOT_BLOCKS@=; 0 is not set                                 |
+| =stepsPerBlock=           |      13 | =UInt32=     | 0         | Fills =@RGPOT_STEPS@=; 0 is not set                                  |
+
+=systemTemplatePath= and =sectionTemplatePath= are required.
+=ForceInput.hasOrbitalKey= and =ForceInput.orbitalKey= select the orbital file
+of one request through =orbitalFileTemplate=.
+With =targetEnergyUncertainty= set, one request runs sections until the pooled
+standard error is at or below it or =maxBlocks= blocks are pooled; with it zero
+each request adds one section.
+
+** Stochastic energies (=PotentialResult= and =Capabilities=)
+
+Schema protocol minor 5 adds the members a sampled energy needs.
+They follow the members of minor 4, so a message from an older peer decodes with
+the defaults in the table, and an older peer reading a newer message sees the
+fields it knows unchanged.
+
+| Member                              | Ordinal | Type      | Default | Meaning                                                   |
+|-------------------------------------+---------+-----------+---------+-----------------------------------------------------------|
+| =PotentialResult.energyUncertainty= |      33 | =Float64= | 0       | One standard error of =energy=, in the unit of =energy=   |
+| =PotentialResult.energySamples=     |      34 | =UInt64=  | 0       | Effective independent samples behind =energyUncertainty=  |
+| =PotentialResult.forcesValid=       |      35 | =Bool=    | true    | False when the backend returns no forces; =forces= is empty |
+| =Capabilities.energyStochastic=     |      20 | =Bool=    | false   | The energy is a statistical estimate                      |
+
+=potserv= sets them for the =QMCPACK= backend only: =energyUncertainty= and
+=energySamples= from the engine's blocking estimate, =forcesValid = false= with
+an empty =forces= list, =energyStochastic = true=, and an operations list that
+holds =energy= without =forces=.
+=energyUncertainty= is converted to =ForceInput.energyUnit= with the energy.
+Every other backend leaves the four members at their defaults.
+A client that requires the =forces= operation, as the force calls of the C and
+Rust clients do, refuses such a server before the first =calculate=; the Rust
+call for it is =RpcClient::calculate_energy=, and the ASE calculator drops
+=forces= from its implemented properties.
+The handshake constants =kProtocolMinor=,
+=PROTOCOL_MINOR= (Rust) and =PROTOCOL_MINOR= (Python) stay at 2: no request
+field was added, so no request needs a newer server.
+
+** Periodic support (=Capabilities.periodic=)
+
+Schema protocol minor 6 adds =Capabilities.periodic=.
+The type is =PeriodicSupport= and the default is =unknown=.
+When a server predates the field, the client reads the missing field as
+=unknown=; a server also leaves the field unset when it does not classify the
+potential.
+=supported= means the potential applies periodic boundaries.
+=unsupported= means it does not, so a stress it publishes is the stress of the
+geometry it was given.
+=potserv= writes =supported= or =unsupported= from the potential's
+=caps().periodic= and does not leave the field =unknown=.
+The handshake constants stay at 2, because no request field was added.
+The ASE calculator refuses stress on a fully periodic cell when the field is
+=unsupported=.
+When the field is =unknown=, a stress request on a fully periodic cell is still
+sent if the server reports the stress operation.
 
 ** NWChem arm (=PotentialConfig.nwchem= / =NWChemParams=)
 
@@ -49,6 +145,123 @@ so the next =calculate= uses them.
 A non-finite value, a cutoff that is not positive, or a cutoff below the switch
 width gets =ok=false= and leaves the pot as it was.
 =tests/rpc_integ.py= doubles =de= and checks that the energy at =re= doubles.
+
+** Muller-Brown arm (=PotentialConfig.mullerBrown= / =MullerBrownParams=)
+
+With =potserv <port> MullerBrown=, the =mullerBrown= arm rebuilds the surface.
+The six list fields are =amplitude=, =a=, =b=, =c=, =x0= and =y0=.
+Their schema names are =MullerBrownParams.amplitude=, =MullerBrownParams.a=,
+=MullerBrownParams.b=, =MullerBrownParams.c=, =MullerBrownParams.x0= and
+=MullerBrownParams.y0=.
+
+The parameter rule is the same wherever these lists are set.
+Each call describes the whole surface.
+Nothing carries over from an earlier call or from the pot it replaces.
+A list that is empty, or not set, takes its published default.
+A list of four finite values replaces that default.
+Any other length, or a non-finite value, is an error.
+An unset list reads as an empty one, so the wire cannot tell them apart.
+That leaves no way to keep a value from an earlier call.
+
+The rule applies to these entry points.
+- =configure= on a =MullerBrown= server.
+  An error, or any arm other than =mullerBrown=, gets =ok=false= and leaves the
+  pot as it was.
+- The classical engine reads =BuiltinParams.config= when =name= is
+  =muller_brown=.
+  An arm that does not belong on a builtin is refused with an error that names
+  it.
+- The =rgpot.MullerBrownPot= constructor.
+  An error raises =ValueError=.
+- =rgpot::MullerBrownConfig=, whose members start at the published defaults.
+  A field that is not assigned stays at its default.
+- =rgpot_builtin_muller_brown_new=, where a NULL config is the defaults.
+  Its arrays are fixed at four values, so it has no empty form.
+
+** Composite arm (=PotentialConfig.composite= / =CompositeParams=)
+
+With =potserv <port> Composite=, pass =configure= with the =composite= arm set.
+The server starts with an empty sum, whose energy is 0.
+=CompositeParams.terms= is a list of =CompositeTerm=, summed in order:
+
+| field | type | default | meaning |
+|-------+------+---------+---------|
+| =CompositeTerm.name= | Text | empty | label in the component record and the log; empty becomes =term<i>= |
+| =CompositeTerm.enabled= | Bool | true | a disabled term is recorded and never built or evaluated |
+| =CompositeTerm.weight= | Float64 | 1.0 | multiplies the term's energy, forces and stress; the sign is allowed |
+| =CompositeTerm.pot= | =PotentialSpec= | unset | the child backend |
+
+The =builtin= arm of =PotentialSpec= builds =lj=, =morse=, =zbl=, =d2=, =d2cpmd=
+and, on a build with dftd4, =d4= with the parameters of its =config= arm (=lj=,
+=morse=, =zbl=, =d2=, =d2cpmd=, =d4=, or =none= for the defaults) and
+=composite= (or =sum=) for a nested sum.
+The =cpmd= arm builds a =CPMDPot= from its =CPMDParams=, which loads =libcpmdc=.
+Other =PotentialSpec= arms, an unknown builtin name, a builtin config arm that
+belongs to another backend, an enabled term without a =pot= and a weight that is
+not finite get =ok=false= with a message that names the term, and leave the
+previous sum in place.
+=CppCore/rgpot/rpc/CompositeConfigure.hpp= holds the mapping, which
+=libcomposite_engine= also uses.
+=tests/rpc_integ.py= checks that a weight of -1 cancels a term, that a weight
+scales one, that a disabled term with an unknown name is not built, that an LJ
+plus D2 sum is the sum of the two and loses the D2 again under a second D2 term
+at weight -1, and that every other arm is refused.
+
+** D2 arm (=PotentialConfig.d2= / =D2Params=)
+
+With =potserv <port> D2=, pass =configure= with the =d2= arm set; the same
+struct is the =config= of a =d2= builtin in a composite term.
+The server starts with the BLYP defaults and rebuilds its =D2Pot= from the arm.
+
+| field | type | default | meaning |
+|-------+------+---------+---------|
+| =D2Params.s6= | Float64 | 1.2 | global scaling (BLYP) |
+| =D2Params.d= | Float64 | 20.0 | steepness of the damping |
+| =D2Params.sr= | Float64 | 1.1 | scale on the tabulated R0 |
+| =D2Params.cutoff= | Float64 | 150.0 | pair cutoff over all images, Angstrom |
+| =D2Params.functional= | Text | empty | a dftd3 =-func= name; when set, its =s6= and =d= replace the two fields |
+
+An unknown functional, a cutoff that is not positive and finite, or an =sr= that
+is not positive gets =ok=false= and leaves the pot as it was.
+=tests/rpc_integ.py= switches the functional to PBE and checks that the energy
+scales by the ratio of the two =s6=.
+
+** CPMD D2 arm (=PotentialConfig.d2cpmd= / =D2CpmdParams=)
+
+With =potserv <port> D2Cpmd=, pass =configure= with the =d2cpmd= arm set; the
+same struct is the =config= of a =d2cpmd= builtin in a composite term, where a
+weight of -1 takes CPMD's built-in D2 back out of a =cpmd= term.
+
+| field | type | default | meaning |
+|-------+------+---------+---------|
+| =D2CpmdParams.s6= | Float64 | 1.2 | CPMD's =S6GRIMME= (BLYP) |
+| =D2CpmdParams.alpha= | Float64 | 20.0 | damping exponent |
+| =D2CpmdParams.vdweps= | Float64 | 0.01 | pairs with \(\lvert\alpha (r/R_r - 1)\rvert \ge 1/\mathrm{vdweps}\) drop |
+| =D2CpmdParams.functional= | Text | empty | a CPMD functional name; when set, its =set_s6= value replaces =s6= |
+| =D2CpmdParams.symmetry= | Int32 | -1 | the =SYMMETRY= code of the run, which picks the branch of CPMD's =pbc3=; -1 reads it from the box, which cannot name 12 |
+
+An unknown functional, a =vdweps= that is not positive or a =symmetry= that is
+not -1, 1 to 8, 12 or 14 gets =ok=false= and leaves the pot as it was.
+=tests/rpc_integ.py= checks the PBE switch as for =d2= and that a composite of
+=d2cpmd= at weight -1 and =d2= is the difference of the two.
+
+** D4 arm (=PotentialConfig.d4= / =D4Params=)
+
+With =potserv <port> D4= on a build with dftd4, pass =configure= with the =d4=
+arm set; the same struct is the =config= of a =d4= builtin in a composite term.
+The server starts with the defaults below and rebuilds its =D4Pot= from the arm.
+
+| field | type | default | meaning |
+|-------+------+---------+---------|
+| =D4Params.functional= | Text | ="pbe"= | dftd4 method key; dftd4 supplies its rational damping parameters (="blyp"= for BLYP) |
+| =D4Params.charge= | Float64 | 0.0 | total charge, elementary charges |
+| =D4Params.atm= | Bool | true | the three-body (ATM) term |
+| =D4Params.periodic= | Bool | false | pass the box as a 3D lattice and return the stress; off, the box is ignored |
+
+A functional dftd4 has no parameters for gets =ok=false= with dftd4's message
+and leaves the pot as it was.
+=tests/rpc_integ.py= switches to periodic BLYP and checks the refusals when
+=potserv= lists =D4=.
 
 ** CPMD arm (=PotentialConfig.cpmd= / =CPMDParams=)
 

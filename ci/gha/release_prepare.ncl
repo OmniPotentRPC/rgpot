@@ -35,7 +35,7 @@ in
     },
     pull_request = { paths = release_paths },
   },
-  concurrency = S.concurrency_ref "release-prepare",
+  concurrency = S.concurrency_cancel,
   permissions = { contents = "read" },
   env = { CI_TOOLS_ARTIFACT = "ci-tools-${{ github.sha }}-Linux" },
   jobs = {
@@ -67,9 +67,12 @@ in
           "if" = "github.event_name == 'workflow_dispatch'",
           run = "potctl ci cog-bump-dry-run --bump ${{ inputs.bump }}",
         },
+        # Newest landed subject with no type separator. The revision is
+        # exclusive. A pull-request base range and a latest-tag range both
+        # include that subject, and skipping multi-parent commits does not.
         {
-          name = "Cog check (conventional commits since last tag)",
-          run = "potctl ci cog-check --from ${{ github.event.pull_request.base.sha || '' }}",
+          name = "Cog check (commits after the baseline)",
+          run = "potctl ci cog-check --from d971c8ac243d126a9f86562901b8ab103df6fc83",
         },
       ],
     },

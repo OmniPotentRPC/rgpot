@@ -7,52 +7,27 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <cstring>
+#include <iostream>
 #include <vector>
 
 #include <catch2/catch_all.hpp>
 
+#include "TestFixtures.hpp"
 #include "rgpot/LennardJones/LJClusterPot.hpp"
 #include "rgpot/LennardJones/LJPot.hpp"
 #include "rgpot/Morse/MorsePot.hpp"
+#include "rgpot/PerAtom.hpp"
 #include "rgpot/ZBL/ZBLPot.hpp"
+#include "rgpot/stress.hpp"
 #include "rgpot/types/AtomMatrix.hpp"
 
 using Catch::Matchers::WithinAbs;
 using Catch::Matchers::WithinRel;
+using rgpot::test_fixtures::maxForceNorm;
+using rgpot::test_fixtures::nebMorseCell;
+using rgpot::test_fixtures::nebMorseCluster;
 using rgpot::types::AtomMatrix;
-
-namespace {
-
-/// eOn's neb_morse reactant geometry (13 hydrogens, client/unit_tests/data/
-/// systems/neb_morse/reactant.con), inlined because rgpot reads no .con.
-AtomMatrix nebMorseCluster() {
-  return AtomMatrix{
-      {50.594227, 52.017165, 52.277482}, {51.578540, 52.642148, 51.195222},
-      {51.243758, 52.919086, 52.218383}, {50.490127, 52.736378, 51.417663},
-      {51.522643, 50.884535, 51.656125}, {50.927263, 51.743087, 51.272643},
-      {51.240676, 50.960436, 50.573042}, {51.275727, 52.061877, 50.284160},
-      {50.434110, 50.976423, 51.879062}, {51.695007, 51.919472, 52.038680},
-      {51.363596, 52.199101, 53.064923}, {52.017483, 51.639074, 51.008389},
-      {51.187843, 51.165217, 52.678225}};
-}
-
-/// The cell that ships with the geometry above.
-std::array<std::array<double, 3>, 3> nebMorseCell() {
-  return {
-      {{101.942400, 0.0, 0.0}, {0.0, 103.142600, 0.0}, {0.0, 0.0, 102.605500}}};
-}
-
-double maxForceNorm(const AtomMatrix &forces) {
-  double worst = 0.0;
-  for (size_t i = 0; i < forces.rows(); ++i) {
-    const double n2 = forces(i, 0) * forces(i, 0) +
-                      forces(i, 1) * forces(i, 1) + forces(i, 2) * forces(i, 2);
-    worst = std::max(worst, std::sqrt(n2));
-  }
-  return worst;
-}
-
-} // namespace
 
 TEST_CASE("LJClusterPot energy on the neb_morse cluster", "[LJClusterPot]") {
   rgpot::LJClusterPot pot;
@@ -137,7 +112,9 @@ TEST_CASE("LJPot stress matches a coordinate difference", "[LJPot]") {
   const double box[9] = {12.0, 0.0, 0.0, 0.4, 11.0, 0.0, -0.2, 0.3, 10.0};
   double forces[6] = {};
   rgpot::ForceOut out{forces, 0.0, 0.0, {}, 0};
-  pot.forceImpl(rgpot::ForceInput{2, pos.data(), types.data(), box}, &out);
+  rgpot::ForceInput requested{2, pos.data(), types.data(), box};
+  requested.compute_stress = true;
+  pot.forceImpl(requested, &out);
   REQUIRE(out.has_stress == 1);
 
   const double volume = std::abs(box[0] * (box[4] * box[8] - box[5] * box[7]) -
@@ -176,7 +153,7 @@ TEST_CASE("LJPot stress matches a coordinate difference", "[LJPot]") {
 namespace {
 template <class Potential>
 void checkPairStressByStrain(const Potential &pot, const AtomMatrix &positions,
-                             const std::vector<int> &types) {
+                             const std::vector<int> &types, const char *name) {
   REQUIRE(pot.caps().stress);
   const std::array<double, 9> box{20.0, 0.0, 0.0, 0.0, 21.0,
                                   0.0,  0.0, 0.0, 22.0};
@@ -184,10 +161,22 @@ void checkPairStressByStrain(const Potential &pot, const AtomMatrix &positions,
   constexpr double step = 1e-6;
   AtomMatrix forces(positions.rows(), 3);
   rgpot::ForceOut result{forces.data(), 0.0, 0.0, {}, 0};
-  const rgpot::ForceInput input{static_cast<size_t>(positions.rows()),
-                                positions.data(), types.data(), box.data()};
+  rgpot::ForceInput input{static_cast<size_t>(positions.rows()),
+                          positions.data(), types.data(), box.data()};
+  input.compute_stress = true;
   pot.forceImpl(input, &result);
   REQUIRE(result.has_stress == 1);
+  AtomMatrix plain_forces(positions.rows(), 3);
+  rgpot::ForceOut plain{plain_forces.data(), 0.0, 0.0, {}, 1};
+  rgpot::ForceInput plain_input = input;
+  plain_input.compute_stress = false;
+  pot.forceImpl(plain_input, &plain);
+  REQUIRE(plain.has_stress == 0);
+  REQUIRE(plain.energy == result.energy);
+  REQUIRE(std::memcmp(plain_forces.data(), forces.data(),
+                      positions.rows() * 3 * sizeof(double)) == 0);
+  double max_error = 0.0;
+  double max_stress = 0.0;
   for (int row = 0; row < 3; ++row) {
     for (int col = 0; col < 3; ++col) {
       const auto energyAt = [&](double strain) {
@@ -209,9 +198,14 @@ void checkPairStressByStrain(const Potential &pot, const AtomMatrix &positions,
       const double expected =
           (energyAt(step) - energyAt(-step)) / (2.0 * step * volume);
       CAPTURE(row, col, expected);
+      max_error = std::max(max_error,
+                           std::abs(result.stress[3 * row + col] - expected));
+      max_stress = std::max(max_stress, std::abs(result.stress[3 * row + col]));
       REQUIRE_THAT(result.stress[3 * row + col], WithinAbs(expected, 1e-8));
     }
   }
+  std::cout << "STRESS_ERROR " << name << ' '
+            << max_error / std::max(max_stress, 1e-8) << '\n';
   rgpot::ForceOut repeated{forces.data(), 0.0, 0.0, {}, 0};
   pot.forceImpl(input, &repeated);
   REQUIRE(repeated.energy == result.energy);
@@ -229,27 +223,27 @@ TEST_CASE(
   SECTION("periodic Lennard-Jones pair crosses the cell boundary") {
     rgpot::LJPot pot;
     AtomMatrix positions{{19.1, 0.1, -0.2}, {0.5, 0.4, 0.3}};
-    checkPairStressByStrain(pot, positions, types);
+    checkPairStressByStrain(pot, positions, types, "LJ");
   }
   SECTION("Lennard-Jones switch contributes to stress") {
     rgpot::LJPot pot(rgpot::LJConfig{.cutoff = 3.0, .switch_width = 0.8});
     AtomMatrix positions{{0.0, 0.0, 0.0}, {2.6, 0.2, -0.1}};
-    checkPairStressByStrain(pot, positions, types);
+    checkPairStressByStrain(pot, positions, types, "LJ-switched");
   }
   SECTION("Morse shifted energy") {
     rgpot::MorsePot pot;
     AtomMatrix positions{{0.0, 0.0, 0.0}, {3.1, 0.3, -0.2}};
-    checkPairStressByStrain(pot, positions, types);
+    checkPairStressByStrain(pot, positions, types, "Morse");
   }
   SECTION("Morse switch contributes to stress") {
     rgpot::MorsePot pot(rgpot::MorseConfig{.cutoff = 5.0, .switch_width = 1.0});
     AtomMatrix positions{{0.0, 0.0, 0.0}, {4.3, 0.3, -0.2}};
-    checkPairStressByStrain(pot, positions, types);
+    checkPairStressByStrain(pot, positions, types, "Morse-switched");
   }
   SECTION("ZBL screened pair") {
     rgpot::ZBLPot pot;
     AtomMatrix positions{{0.0, 0.0, 0.0}, {1.3, 0.3, -0.2}};
-    checkPairStressByStrain(pot, positions, types);
+    checkPairStressByStrain(pot, positions, types, "ZBL");
   }
 }
 
@@ -262,7 +256,9 @@ TEST_CASE("Pair stress is cleared when the configuration has no pair",
   const auto check = [&](const auto &pot) {
     rgpot::ForceOut out{
         forces, 1.0, 0.0, {1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0}, 0};
-    pot.forceImpl({1, position, &type, box}, &out);
+    rgpot::ForceInput in{1, position, &type, box};
+    in.compute_stress = true;
+    pot.forceImpl(in, &out);
     REQUIRE(out.has_stress == 1);
     REQUIRE(out.energy == 0.0);
     for (double component : out.stress) {
@@ -272,4 +268,306 @@ TEST_CASE("Pair stress is cleared when the configuration has no pair",
   check(rgpot::LJPot{});
   check(rgpot::MorsePot{});
   check(rgpot::ZBLPot{});
+}
+
+namespace {
+
+constexpr double kFdStep = 2.0e-4;
+constexpr double kFdTol = 5.0e-9;
+
+void scaleGeometry(AtomMatrix &positions, std::array<double, 9> &box,
+                   double factor) {
+  for (size_t i = 0; i < positions.size(); ++i) {
+    positions.data()[i] *= factor;
+  }
+  for (double &entry : box) {
+    entry *= factor;
+  }
+}
+
+/// Fourth-order central difference of the force-only energy, divided by
+/// the cell volume. The strain is the right stretch of stress.hpp.
+double fourthOrderStress(const rgpot::LJClusterPot &pot,
+                         const AtomMatrix &positions,
+                         const std::vector<int> &types,
+                         const std::array<double, 9> &box, int row, int col) {
+  const auto energyAt = [&](double eps) {
+    AtomMatrix moved = positions;
+    auto cell = box;
+    for (size_t atom = 0; atom < positions.rows(); ++atom) {
+      moved(atom, static_cast<size_t>(col)) +=
+          eps * positions(atom, static_cast<size_t>(row));
+    }
+    for (int axis = 0; axis < 3; ++axis) {
+      cell[static_cast<size_t>(3 * axis + col)] +=
+          eps * box[static_cast<size_t>(3 * axis + row)];
+    }
+    AtomMatrix sample_forces(positions.rows(), 3);
+    rgpot::ForceOut sample{sample_forces.data(), 0.0, 0.0, {}, 0};
+    pot.forceImpl({static_cast<size_t>(positions.rows()), moved.data(),
+                   types.data(), cell.data()},
+                  &sample);
+    return sample.energy;
+  };
+  const double h = kFdStep;
+  const double plus2 = energyAt(2.0 * h);
+  const double plus1 = energyAt(h);
+  const double minus1 = energyAt(-h);
+  const double minus2 = energyAt(-2.0 * h);
+  const double derivative =
+      (-plus2 + 8.0 * plus1 - 8.0 * minus1 + minus2) / (12.0 * h);
+  return derivative / rgpot::cellVolume(box.data());
+}
+
+/// Stress against the strain derivative, a cleared stale tensor, and a
+/// force-only repeat that matches the stressed call bit for bit.
+double checkClusterStress(rgpot::LJClusterPot &pot, const AtomMatrix &positions,
+                          const std::vector<int> &types,
+                          const std::array<double, 9> &box) {
+  REQUIRE(pot.caps().stress);
+  REQUIRE_FALSE(pot.caps().periodic);
+  const double volume = rgpot::cellVolume(box.data());
+  REQUIRE(volume > 0.0);
+
+  AtomMatrix plain_forces(positions.rows(), 3);
+  rgpot::ForceOut plain{plain_forces.data(),
+                        0.0,
+                        0.0,
+                        {1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0},
+                        1};
+  const rgpot::ForceInput plain_input{static_cast<size_t>(positions.rows()),
+                                      positions.data(), types.data(),
+                                      box.data()};
+  pot.forceImpl(plain_input, &plain);
+  REQUIRE(plain.has_stress == 0);
+  for (double component : plain.stress) {
+    REQUIRE(component == 0.0);
+  }
+
+  AtomMatrix forces(positions.rows(), 3);
+  rgpot::ForceOut result{forces.data(), 0.0, 0.0, {}, 0};
+  rgpot::ForceInput input{static_cast<size_t>(positions.rows()),
+                          positions.data(), types.data(), box.data()};
+  input.compute_stress = true;
+  pot.forceImpl(input, &result);
+  REQUIRE(result.has_stress == 1);
+  REQUIRE(result.energy == plain.energy);
+  REQUIRE(std::memcmp(forces.data(), plain_forces.data(),
+                      positions.rows() * 3 * sizeof(double)) == 0);
+
+  AtomMatrix again_forces(positions.rows(), 3);
+  rgpot::ForceOut again{again_forces.data(),
+                        0.0,
+                        0.0,
+                        {9.0, 8.0, 7.0, 6.0, 5.0, 4.0, 3.0, 2.0, 1.0},
+                        1};
+  pot.forceImpl(plain_input, &again);
+  REQUIRE(again.has_stress == 0);
+  REQUIRE(again.energy == plain.energy);
+  REQUIRE(std::memcmp(again_forces.data(), plain_forces.data(),
+                      positions.rows() * 3 * sizeof(double)) == 0);
+  for (double component : again.stress) {
+    REQUIRE(component == 0.0);
+  }
+
+  double max_error = 0.0;
+  double max_stress = 0.0;
+  for (int row = 0; row < 3; ++row) {
+    for (int col = 0; col < 3; ++col) {
+      const double expected =
+          fourthOrderStress(pot, positions, types, box, row, col);
+      const double got = result.stress[3 * row + col];
+      const double err = std::abs(got - expected);
+      INFO("fd error " << err << " at " << row << "," << col);
+      max_error = std::max(max_error, err);
+      max_stress = std::max(max_stress, std::abs(got));
+      REQUIRE(err <= kFdTol);
+    }
+  }
+  INFO("max fd error " << max_error);
+  REQUIRE(max_stress > 1.0e-8);
+  return max_error;
+}
+
+void checkVirialSumsToStress(rgpot::LJClusterPot &pot,
+                             const AtomMatrix &positions,
+                             const std::vector<int> &types,
+                             const std::array<double, 9> &box) {
+  const auto n = static_cast<size_t>(positions.rows());
+  const double volume = rgpot::cellVolume(box.data());
+  AtomMatrix forces(positions.rows(), 3);
+  std::vector<double> energy(n, 1.0);
+  std::vector<double> virial(6 * n, 1.0);
+  rgpot::ForceOut out{forces.data(), 0.0, 0.0, {}, 0};
+  rgpot::ForceInput in{n, positions.data(), types.data(), box.data()};
+  in.compute_stress = true;
+  pot.forcePerAtom(in, &out, {energy.data(), virial.data()});
+  REQUIRE(out.has_stress == 1);
+  double esum = 0.0;
+  double wsum[6] = {};
+  for (size_t atom = 0; atom < n; ++atom) {
+    esum += energy[atom];
+    for (int c = 0; c < 6; ++c) {
+      wsum[c] += virial[6 * atom + static_cast<size_t>(c)];
+    }
+  }
+  REQUIRE_THAT(esum, WithinAbs(out.energy, 1.0e-12));
+  const int rows[6] = {0, 1, 2, 1, 0, 0};
+  const int cols[6] = {0, 1, 2, 2, 2, 1};
+  for (int c = 0; c < 6; ++c) {
+    const double want = -volume * out.stress[3 * rows[c] + cols[c]];
+    REQUIRE_THAT(wsum[c], WithinAbs(want, 1.0e-12));
+  }
+}
+
+} // namespace
+
+TEST_CASE("LJClusterPot virial stress matches a fourth-order strain derivative",
+          "[stress][LJClusterPot]") {
+  const std::vector<int> pair_types{6, 8};
+  const std::vector<int> rattled_types{6, 8, 6, 8, 6};
+
+  SECTION("compressed orthorhombic cell, direct pairs") {
+    rgpot::LJClusterPot pot({.cutoff = 6.0});
+    AtomMatrix positions{{0.0, 0.0, 0.0}, {1.22, 0.11, -0.07}};
+    std::array<double, 9> box{8.0, 0.0, 0.0, 0.0, 9.0, 0.0, 0.0, 0.0, 10.0};
+    scaleGeometry(positions, box, 0.82);
+    INFO(
+        "max fd error " << checkClusterStress(pot, positions, pair_types, box));
+    checkVirialSumsToStress(pot, positions, pair_types, box);
+  }
+
+  SECTION("sheared cell") {
+    rgpot::LJClusterPot pot({.cutoff = 8.0});
+    const AtomMatrix positions{{0.30, 0.20, 0.15}, {1.55, 0.85, 0.55}};
+    const std::array<double, 9> box{6.0,  0.70,  -0.40, 0.50, 6.5,
+                                    0.35, -0.25, 0.40,  7.0};
+    INFO(
+        "max fd error " << checkClusterStress(pot, positions, pair_types, box));
+    checkVirialSumsToStress(pot, positions, pair_types, box);
+  }
+
+  SECTION("rattled cell wider than the cutoff") {
+    rgpot::LJClusterPot pot({.cutoff = 2.2});
+    const AtomMatrix positions{{0.20, 0.30, 0.10},
+                               {1.40, 0.50, 0.40},
+                               {0.60, 2.20, 0.80},
+                               {2.10, 1.70, 2.40},
+                               {1.10, 0.90, 1.80}};
+    const std::array<double, 9> box{4.5,  0.35,  -0.20, 0.25, 4.8,
+                                    0.30, -0.15, 0.22,  5.1};
+    INFO("max fd error " << checkClusterStress(pot, positions, rattled_types,
+                                               box));
+    checkVirialSumsToStress(pot, positions, rattled_types, box);
+    pot.setNeighbourMode(rgpot::nlist::Mode::Stream);
+    INFO("max fd error " << checkClusterStress(pot, positions, rattled_types,
+                                               box));
+    checkVirialSumsToStress(pot, positions, rattled_types, box);
+  }
+
+  SECTION("quintic switch derivative") {
+    rgpot::LJClusterPot pot({.cutoff = 3.0, .switch_width = 0.8});
+    const AtomMatrix positions{{0.0, 0.0, 0.0}, {2.6, 0.2, -0.1}};
+    const std::array<double, 9> box{8.0, 0.0, 0.0, 0.0, 9.0,
+                                    0.0, 0.0, 0.0, 10.0};
+    INFO(
+        "max fd error " << checkClusterStress(pot, positions, pair_types, box));
+    checkVirialSumsToStress(pot, positions, pair_types, box);
+  }
+
+  SECTION("bond across a periodic face stays unwrapped") {
+    rgpot::LJClusterPot pot({.u0 = 1.0, .cutoff = 6.0, .psi = 1.0});
+    const AtomMatrix positions{{0.20, 0.15, 0.10}, {3.70, 0.40, 0.25}};
+    const std::array<double, 9> box{4.0, 0.0, 0.0, 0.0, 4.5,
+                                    0.0, 0.0, 0.0, 5.0};
+    INFO(
+        "max fd error " << checkClusterStress(pot, positions, pair_types, box));
+
+    AtomMatrix forces(2, 3);
+    rgpot::ForceOut open{forces.data(), 0.0, 0.0, {}, 0};
+    rgpot::ForceInput in{2, positions.data(), pair_types.data(), box.data()};
+    in.compute_stress = true;
+    pot.forceImpl(in, &open);
+    rgpot::LJPot wrapped({.u0 = 1.0, .cutoff = 6.0, .psi = 1.0});
+    AtomMatrix wrapped_forces(2, 3);
+    rgpot::ForceOut wrapped_out{wrapped_forces.data(), 0.0, 0.0, {}, 0};
+    wrapped.forceImpl(in, &wrapped_out);
+    REQUIRE(wrapped_out.has_stress == 1);
+    REQUIRE(std::abs(wrapped_out.energy - open.energy) > 1.0e-2);
+    REQUIRE(std::abs(wrapped_out.stress[0] - open.stress[0]) > 1.0e-2);
+  }
+}
+
+TEST_CASE("LJClusterPot stress follows the cell volume",
+          "[stress][LJClusterPot]") {
+  rgpot::LJClusterPot pot({.cutoff = 6.0});
+  REQUIRE(pot.caps().stress);
+  REQUIRE_FALSE(pot.caps().periodic);
+
+  const double one_pos[3] = {0.2, 0.3, 0.4};
+  const int one_type = 6;
+  double one_force[3] = {1.0, 1.0, 1.0};
+  const double box[9] = {4.0, 0.0, 0.0, 0.0, 5.0, 0.0, 0.0, 0.0, 6.0};
+  rgpot::ForceOut one{one_force, 1.0, 0.0, {1, 2, 3, 4, 5, 6, 7, 8, 9}, 1};
+  rgpot::ForceInput one_in{1, one_pos, &one_type, box};
+  one_in.compute_stress = true;
+  pot.forceImpl(one_in, &one);
+  REQUIRE(one.has_stress == 1);
+  REQUIRE(one.energy == 0.0);
+  REQUIRE(one_force[0] == 0.0);
+  for (double component : one.stress) {
+    REQUIRE(component == 0.0);
+  }
+
+  const double pos[6] = {0.0, 0.0, 0.0, 1.3, 0.2, -0.1};
+  const int types[2] = {6, 8};
+  double forces[6] = {};
+  rgpot::ForceOut plain{forces, 0.0, 0.0, {}, 0};
+  const rgpot::ForceInput plain_in{2, pos, types, nullptr};
+  pot.forceImpl(plain_in, &plain);
+
+  double stressed_forces[6] = {};
+  rgpot::ForceOut missing{
+      stressed_forces, 0.0, 0.0, {1, 2, 3, 4, 5, 6, 7, 8, 9}, 1};
+  rgpot::ForceInput missing_in{2, pos, types, nullptr};
+  missing_in.compute_stress = true;
+  pot.forceImpl(missing_in, &missing);
+  REQUIRE(missing.has_stress == 0);
+  REQUIRE(missing.energy == plain.energy);
+  REQUIRE(std::memcmp(stressed_forces, forces, sizeof forces) == 0);
+  for (double component : missing.stress) {
+    REQUIRE(component == 0.0);
+  }
+
+  const double zero_box[9] = {};
+  rgpot::ForceOut singular{
+      stressed_forces, 0.0, 0.0, {1, 2, 3, 4, 5, 6, 7, 8, 9}, 1};
+  rgpot::ForceInput singular_in{2, pos, types, zero_box};
+  singular_in.compute_stress = true;
+  pot.forceImpl(singular_in, &singular);
+  REQUIRE(singular.has_stress == 0);
+  for (double component : singular.stress) {
+    REQUIRE(component == 0.0);
+  }
+
+  const double flat[9] = {4.0, 1.0, 0.0, 8.0, 2.0, 0.0, 0.0, 0.0, 5.0};
+  rgpot::ForceOut flat_out{
+      stressed_forces, 0.0, 0.0, {1, 2, 3, 4, 5, 6, 7, 8, 9}, 1};
+  rgpot::ForceInput flat_in{2, pos, types, flat};
+  flat_in.compute_stress = true;
+  pot.forceImpl(flat_in, &flat_out);
+  REQUIRE(flat_out.has_stress == 0);
+
+  const double wide[9] = {12.0, 0.0, 0.0, 0.0, 12.0, 0.0, 0.0, 0.0, 12.0};
+  const double far[6] = {0.0, 0.0, 0.0, 8.0, 0.0, 0.0};
+  double far_forces[6] = {};
+  rgpot::ForceOut empty{far_forces, 1.0, 0.0, {1, 2, 3, 4, 5, 6, 7, 8, 9}, 0};
+  rgpot::ForceInput empty_in{2, far, types, wide};
+  empty_in.compute_stress = true;
+  pot.forceImpl(empty_in, &empty);
+  REQUIRE(empty.has_stress == 1);
+  REQUIRE(empty.energy == 0.0);
+  for (double component : empty.stress) {
+    REQUIRE(component == 0.0);
+  }
 }
