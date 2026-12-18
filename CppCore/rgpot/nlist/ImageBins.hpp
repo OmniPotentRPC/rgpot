@@ -17,6 +17,7 @@
  */
 
 #include <algorithm>
+#include <atomic>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
@@ -48,19 +49,21 @@ inline bool keepSelfShift(int h, int k, int l) noexcept {
 
 using ImageRetireHook = bool (*)() noexcept;
 
-inline ImageRetireHook &imageRetireHook() noexcept {
-  static ImageRetireHook hook = nullptr;
+/// Set from exiting threads while others read it, so it is atomic.
+inline std::atomic<ImageRetireHook> &imageRetireHook() noexcept {
+  static std::atomic<ImageRetireHook> hook{nullptr};
   return hook;
 }
 
 inline void setImageLibraryRetireHook(ImageRetireHook hook) noexcept {
-  imageRetireHook() = hook;
+  imageRetireHook().store(hook, std::memory_order_relaxed);
 }
 
 /// True after this thread has released the neighbour library. The image
 /// sum must not call it. Off Apple the hook is never set.
 inline bool imageLibraryRetired() noexcept {
-  const ImageRetireHook hook = imageRetireHook();
+  const ImageRetireHook hook =
+      imageRetireHook().load(std::memory_order_relaxed);
   return hook != nullptr && hook();
 }
 
