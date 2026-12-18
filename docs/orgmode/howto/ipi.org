@@ -115,8 +115,33 @@ The species come from =--species= or from a structure file.
 #+begin_src bash
 rgpot-ipi-driver --pot "LJ u0 0.0104 psi 3.40 cutoff 8.5" --species 'Ar*108' -u -a rgpot
 rgpot-ipi-driver -m EAMTable -o file=Cu_u3.eam --species-from start.xyz -p 31415
-rgpot-ipi-driver -m EAMAl --species 'Al*108' --cutoff 7.1 --stress-step 1e-5 -u -a al
+rgpot-ipi-driver -m EAMAl --species 'Al*108' --cutoff 7.1 -u -a al
+CPMDC_LIBRARY=/path/to/libcpmdc.so rgpot-ipi-driver \
+  --pot "CPMD params water.params.bin" --species O,H,H \
+  --preserve-open-cell -u -a water
+RGPOT_POTLIBC_ENGINE=/path/to/libpotlibc_engine.so rgpot-ipi-driver \
+  --pot "potlibc id h3lsth" --species H,H,H -u -a h3
 #+end_src
+
+=potlibc= is a =pot_spec= name, not a potential compiled into =librgpot=.
+=id= is a potlibc catalog id.
+=atoms= is optional and defaults to 0 for a fixed-size surface.
+The plugin file is =libpotlibc_engine.so=.
+=RGPOT_POTLIBC_ENGINE= names the engine file. potlibc uses =POTLIBC_PLUGIN_DIR=
+to find =libpotlibc-<id>.so= and ignores the install directory when that
+variable is set.
+The host uses that directory for the engine only when the engine path is unset,
+and only when the directory also contains the engine.
+A bare engine path is refused before it is opened.
+A missing plugin or an unknown id is an error.
+Positions reach the plugin in Angstrom and come back as eV and eV/Angstrom.
+The plugin does the Bohr and Hartree conversion.
+It requires a cell pointer.
+The plugin does not use the cell vectors and does not fold coordinates.
+The published cutoff is 0, so a default run does not tile.
+A positive =--cutoff= is an error.
+An open cell is still padded unless =--preserve-open-cell= is set.
+See [[file:potlibc-engine.org][the potlibc engine page]].
 
 The driver retries the connection for =--connect-timeout= seconds.
 So it can start before the server listens.
@@ -135,6 +160,8 @@ The cube is also wider than twice the cluster extent plus the cutoff.
 A periodic cell no wider than twice the cutoff is tiled before evaluation.
 The cutoff is the potential's own (=LJ=, =Morse=, =SuttonChen=) or =--cutoff=.
 RgpotCalculator handles small and open cells the same way.
+=--preserve-open-cell= instead passes a singular cell to the potential.
+Use it with =CPMD= when an isolated CPMD deck must keep its own cell.
 
 *** Virial
 

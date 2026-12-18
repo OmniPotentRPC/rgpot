@@ -1,13 +1,21 @@
 // MIT License
 // Copyright 2023--present rgpot developers
 
+#define RGPOT_NLIST_BUILDING
 #include "rgpot/nlist/Neighbours.hpp"
+#include "rgpot/nlist/LinkcellClient.hpp"
+#include "rgpot/nlist/detail/OrthorhombicCell.hpp"
 
 #include <algorithm>
+#include <atomic>
 #include <cmath>
 #include <cstdlib>
 #include <cstring>
+#include <limits>
+#include <mutex>
+#include <stdexcept>
 #include <string>
+#include <utility>
 
 #if defined(_WIN32)
 #ifndef WIN32_LEAN_AND_MEAN
@@ -21,23 +29,66 @@
 #endif
 
 namespace rgpot::nlist {
+
+#if defined(__GNUC__) || defined(__clang__)
+__attribute__((visibility("hidden")))
+#endif
+void invertCell(const double *cell, double inv[9], double dual_norm[3]);
+
 namespace {
 
-int axisCount(double length, double edge) {
-  if (!(length > 0.0) || !(edge > 0.0)) {
-    return 1;
-  }
-  auto n = static_cast<long>(std::floor(length / edge));
-  if (n < 1) {
-    n = 1;
-  }
-  while (n > 1 && length / static_cast<double>(n) < edge) {
-    --n;
-  }
-  return static_cast<int>(n);
+/// Pairs one read of the library copies out.
+constexpr std::size_t kReadRows = 256;
+
+/// Partners a block of rows aims for before it is handed to a walk.
+constexpr std::size_t kBlockPartners = 4096;
+
+std::atomic<std::uint64_t> &generationCounter() noexcept {
+  static std::atomic<std::uint64_t> counter{0};
+  return counter;
+}
+
+// A skewed cell can have a zero diagonal and uses the full cell inverse.
+// Keep the division behind the orthorhombic check to preserve the caller's
+// floating-point exception flags.
+#if defined(__GNUC__) || defined(__clang__)
+__attribute__((noinline))
+#elif defined(_MSC_VER)
+__declspec(noinline)
+#endif
+double orthorhombicReciprocal(double len) {
+  return 1.0 / len;
 }
 
 } // namespace
+
+std::uint64_t Neighbours::nextGeneration() {
+  auto &counter = generationCounter();
+  std::uint64_t cur = counter.load(std::memory_order_relaxed);
+  while (cur != std::numeric_limits<std::uint64_t>::max()) {
+    if (counter.compare_exchange_weak(cur, cur + 1, std::memory_order_relaxed,
+                                      std::memory_order_relaxed)) {
+      return cur + 1;
+    }
+  }
+  throw std::overflow_error("Neighbours: generation counter exhausted");
+}
+
+std::uint64_t Neighbours::assignGeneration() const {
+  static std::mutex init_mutex;
+  std::lock_guard<std::mutex> lock(init_mutex);
+  std::uint64_t g = generation_.load(std::memory_order_relaxed);
+  if (g == 0) {
+    g = nextGeneration();
+    generation_.store(g, std::memory_order_release);
+  }
+  return g;
+}
+
+std::uint64_t
+Neighbours::exchangeGenerationCounter(std::uint64_t value) noexcept {
+  return generationCounter().exchange(value, std::memory_order_acq_rel);
+}
 
 std::uint64_t availableBytes() {
 #if defined(_WIN32)
@@ -73,9 +124,24 @@ std::uint64_t availableBytes() {
 #endif
 }
 
-bool Neighbours::reusable(const double *xyz, std::size_t n, const double *box9,
-                          const Spec &spec, bool &wrapped) const {
-  wrapped = false;
+/// The grid of one search and the library it came from. The handle is
+/// released when the last list that reads it goes.
+struct Neighbours::Grid {
+  const lc_row_ops *ops = nullptr;
+  lc_row_grid *handle = nullptr;
+
+  Grid() = default;
+  Grid(const Grid &) = delete;
+  Grid &operator=(const Grid &) = delete;
+  ~Grid() {
+    if (handle != nullptr) {
+      ops->free(handle);
+    }
+  }
+};
+
+bool Neighbours::reusable(const double *xyz, std::size_t n, const Spec &spec,
+                          bool same_cell) const {
   if (!built_ || n != n_) {
     return false;
   }
@@ -85,15 +151,15 @@ bool Neighbours::reusable(const double *xyz, std::size_t n, const double *box9,
   key.image = spec.image;
   key.mode = spec.mode;
   key.periodic = spec.periodic;
-  if (!(key == key_) || std::memcmp(box_, box9, sizeof(box_)) != 0) {
+  if (!(key == key_) || !same_cell) {
     return false;
   }
-  if (allPairs()) {
+  if (everyPair()) {
     return true;
   }
-  // A streaming walk trusts the bins. Atoms that have moved may sit in
-  // another cell, so the bins are reused only for an identical geometry.
-  // A stored list keeps its candidates out to the skin.
+  // A stream reads rows the grid found for the coordinates it was built
+  // from, so it is reused only for an identical geometry. A stored list
+  // keeps its candidates out to the skin.
   if (streaming_) {
     return std::memcmp(ref_.data(), xyz, n * 3 * sizeof(double)) == 0;
   }
@@ -109,261 +175,326 @@ bool Neighbours::reusable(const double *xyz, std::size_t n, const double *box9,
     if (!(dx * dx + dy * dy + dz * dz <= limit2)) {
       return false;
     }
-    wrapped = true;
   }
   return true;
 }
 
-void Neighbours::buildCells(const double *xyz, std::size_t n) {
-  const double edge = search_ > 0.0 ? search_ : 1.0;
-  nx_ = axisCount(len_[0], edge);
-  ny_ = axisCount(len_[1], edge);
-  nz_ = axisCount(len_[2], edge);
-  const double bytes =
-      static_cast<double>(nx_) * static_cast<double>(ny_) *
-      static_cast<double>(nz_) * static_cast<double>(sizeof(std::int32_t));
-  const auto avail = availableBytes();
-  if (avail > 0 && bytes > static_cast<double>(avail)) {
-    nx_ = ny_ = nz_ = 1;
+std::int64_t Neighbours::gridRows(std::int64_t begin, std::int64_t end, bool half,
+                                  RowBlock &block) const {
+  block.off.clear();
+  block.nbr.clear();
+  block.off.push_back(0);
+  const Grid &grid = *grid_;
+  // A row is closed once every pair of it has been read: its partners
+  // are put in index order, and a partner met through several images is
+  // kept once.
+  auto close = [&]() {
+    const auto first = block.nbr.begin() + block.off.back();
+    std::sort(first, block.nbr.end());
+    block.nbr.erase(std::unique(first, block.nbr.end()), block.nbr.end());
+    block.off.push_back(static_cast<std::int32_t>(block.nbr.size()));
+  };
+  lc_row rows[kReadRows];
+  lc_row_cursor cursor{};
+  if (grid.ops->cursor(grid.handle, static_cast<std::uint64_t>(begin), half ? 1 : 0, &cursor) !=
+      LC_STATUS_OK) {
+    throw std::runtime_error(std::string("linkcell: ") + detail::linkcellError(*grid.ops));
   }
-  const auto ncells = static_cast<std::size_t>(nx_) * static_cast<std::size_t>(ny_) *
-                      static_cast<std::size_t>(nz_);
-  cell_start_.assign(ncells + 1, 0);
-  cell_of_.resize(n);
-  for (std::size_t a = 0; a < n; ++a) {
-    int ix = 0;
-    int iy = 0;
-    int iz = 0;
-    auto bin = [](double x, double length, int naxis) {
-      if (!(length > 0.0) || naxis <= 1) {
-        return 0;
-      }
-      double t = x / length * static_cast<double>(naxis);
-      if (!(t >= 0.0)) {
-        t = 0.0;
-      }
-      auto i = static_cast<int>(t);
-      if (i >= naxis) {
-        i = naxis - 1;
-      }
-      if (i < 0) {
-        i = 0;
-      }
-      return i;
-    };
-    ix = bin(xyz[3 * a], len_[0], nx_);
-    iy = bin(xyz[3 * a + 1], len_[1], ny_);
-    iz = bin(xyz[3 * a + 2], len_[2], nz_);
-    const int id = (ix * ny_ + iy) * nz_ + iz;
-    cell_of_[a] = id;
-    ++cell_start_[static_cast<std::size_t>(id) + 1];
-  }
-  for (std::size_t c = 0; c < ncells; ++c) {
-    cell_start_[c + 1] += cell_start_[c];
-  }
-  cell_atoms_.assign(n, 0);
-  std::vector<std::int32_t> fill(cell_start_.begin(), cell_start_.end() - 1);
-  for (std::size_t a = 0; a < n; ++a) {
-    const auto c = static_cast<std::size_t>(cell_of_[a]);
-    cell_atoms_[static_cast<std::size_t>(fill[c]++)] = static_cast<std::int32_t>(a);
-  }
-}
-
-std::uint64_t Neighbours::candidateBound() const {
-  std::uint64_t bound = 0;
-  const auto n = n_;
-  for (std::size_t a = 0; a < n; ++a) {
-    const int cell = cell_of_[a];
-    int iz = cell % nz_;
-    int iy = (cell / nz_) % ny_;
-    int ix = cell / (nz_ * ny_);
-    int seen[27];
-    int nseen = 0;
-    std::uint64_t here = 0;
-    for (int ox = -1; ox <= 1; ++ox) {
-      for (int oy = -1; oy <= 1; ++oy) {
-        for (int oz = -1; oz <= 1; ++oz) {
-          const int id = cellId(ix + ox, iy + oy, iz + oz);
-          if (id < 0) {
-            continue;
-          }
-          bool dup = false;
-          for (int s = 0; s < nseen; ++s) {
-            if (seen[s] == id) {
-              dup = true;
-              break;
-            }
-          }
-          if (dup) {
-            continue;
-          }
-          seen[nseen++] = id;
-          const auto c = static_cast<std::size_t>(id);
-          here += static_cast<std::uint64_t>(cell_start_[c + 1] - cell_start_[c]);
-        }
-      }
+  const auto last = static_cast<std::size_t>(end);
+  auto open = static_cast<std::size_t>(begin);
+  while (cursor.point < last && (block.nbr.size() < kBlockPartners || cursor.entry != 0)) {
+    std::uint64_t count = 0;
+    if (grid.ops->fill(grid.handle, &cursor, last, rows, kReadRows, &count) != LC_STATUS_OK) {
+      throw std::runtime_error(std::string("linkcell: ") + detail::linkcellError(*grid.ops));
     }
-    if (here > 0) {
-      bound += here - 1;
+    for (std::size_t k = 0; k < count; ++k) {
+      const auto i = static_cast<std::size_t>(rows[k].i);
+      for (; open < i; ++open) {
+        close();
+      }
+      block.nbr.push_back(rows[k].j);
+    }
+    // Rows before the cursor are complete, and so is the row at the
+    // cursor when it has no entry read yet.
+    for (; open < cursor.point; ++open) {
+      close();
     }
   }
-  return bound;
+  return static_cast<std::int64_t>(open);
 }
 
-
-void Neighbours::buildStored(const double *xyz, std::size_t n) {
-  (void)xyz;
-  off_.assign(n + 1, 0);
-  nbr_.clear();
-  std::vector<std::int32_t> gather;
+void Neighbours::buildStored(std::uint64_t bound) {
   const double search2 = search_ * search_;
-  for (std::size_t a = 0; a < n; ++a) {
-    off_[a] = static_cast<std::int32_t>(nbr_.size());
-    const int cell = cell_of_[a];
-    int iz = cell % nz_;
-    int iy = (cell / nz_) % ny_;
-    int ix = cell / (nz_ * ny_);
-    int seen[27];
-    int nseen = 0;
-    gather.clear();
-    for (int ox = -1; ox <= 1; ++ox) {
-      for (int oy = -1; oy <= 1; ++oy) {
-        for (int oz = -1; oz <= 1; ++oz) {
-          const int id = cellId(ix + ox, iy + oy, iz + oz);
-          if (id < 0) {
-            continue;
-          }
-          bool dup = false;
-          for (int s = 0; s < nseen; ++s) {
-            if (seen[s] == id) {
-              dup = true;
-              break;
-            }
-          }
-          if (dup) {
-            continue;
-          }
-          seen[nseen++] = id;
-          const auto c = static_cast<std::size_t>(id);
-          for (std::int32_t q = cell_start_[c]; q < cell_start_[c + 1]; ++q) {
-            const auto j = cell_atoms_[static_cast<std::size_t>(q)];
-            if (j == static_cast<std::int32_t>(a)) {
-              continue;
-            }
-            double dx = 0;
-            double dy = 0;
-            double dz = 0;
-            if (!foldPairWithin(static_cast<std::int32_t>(a), j, search2, dx,
-                                dy, dz)) {
-              continue;
-            }
-            const double r2 = dx * dx + dy * dy + dz * dz;
-            if (r2 <= search2) {
-              gather.push_back(j);
-            }
+  const auto n = static_cast<std::int64_t>(n_);
+  // The partners of atom `a` that the selected image puts inside the
+  // search radius, appended to `out` in the order given.
+  auto keep = [&](std::int64_t a, std::int32_t j, std::vector<std::int32_t> &out) {
+    double dx = 0;
+    double dy = 0;
+    double dz = 0;
+    if (!foldPairWithin(static_cast<std::int32_t>(a), j, search2, dx, dy, dz)) {
+      return;
+    }
+    if (dx * dx + dy * dy + dz * dz <= search2) {
+      out.push_back(j);
+    }
+  };
+  // Rows of the atoms in `[begin, end)`: their kept partners in `nbr`,
+  // row after row, and each row's length in `count`.
+  auto gather = [&](std::int64_t begin, std::int64_t end, std::vector<std::int32_t> &nbr,
+                    std::vector<std::int32_t> &count) {
+    count.assign(static_cast<std::size_t>(end - begin), 0);
+    if (!grid_) {
+      for (std::int64_t a = begin; a < end; ++a) {
+        const std::size_t before = nbr.size();
+        for (std::int64_t j = 0; j < n; ++j) {
+          if (j != a) {
+            keep(a, static_cast<std::int32_t>(j), nbr);
           }
         }
+        count[static_cast<std::size_t>(a - begin)] =
+            static_cast<std::int32_t>(nbr.size() - before);
       }
+      return;
     }
-    std::sort(gather.begin(), gather.end());
-    nbr_.insert(nbr_.end(), gather.begin(), gather.end());
+    RowBlock block;
+    for (std::int64_t i = begin; i < end;) {
+      const std::int64_t next = gridRows(i, end, false, block);
+      for (std::int64_t a = i; a < next; ++a) {
+        const auto k = static_cast<std::size_t>(a - i);
+        const std::size_t before = nbr.size();
+        for (std::int32_t p = block.off[k]; p < block.off[k + 1]; ++p) {
+          keep(a, block.nbr[static_cast<std::size_t>(p)], nbr);
+        }
+        count[static_cast<std::size_t>(a - begin)] =
+            static_cast<std::int32_t>(nbr.size() - before);
+      }
+      i = next;
+    }
+  };
+  // A region costs more than a short gather. The pair kernels use 4096
+  // before they thread a half list, and a dilute system reports about one
+  // candidate per atom, so the gather stays serial unless the bound holds
+  // more candidates than atoms.
+  constexpr std::uint64_t kMinParallelCandidates = 4096;
+  const bool worth = bound >= kMinParallelCandidates && bound > n_;
+  const int nt = worth ? teamSize(n_, kTeamMinAtoms) : 1;
+  // One buffer per slice, written only by the slice that owns it. Joining
+  // in slice order is the atom order of one thread, and each row is in
+  // index order, so the list does not depend on the slice count.
+  struct Part {
+    std::vector<std::int32_t> nbr;
+    std::vector<std::int32_t> count;
+  };
+  std::vector<Part> parts(static_cast<std::size_t>(nt < 1 ? 1 : nt));
+  if (nt <= 1) {
+    gather(0, n, parts[0].nbr, parts[0].count);
+  } else {
+    forEachSlice(nt, [&](int t) {
+      const auto range = partition(n, t, nt);
+      auto &part = parts[static_cast<std::size_t>(t)];
+      gather(range.begin, range.end, part.nbr, part.count);
+    });
   }
-  off_[n] = static_cast<std::int32_t>(nbr_.size());
+  std::size_t total = 0;
+  for (const Part &part : parts) {
+    total += part.nbr.size();
+  }
+  nbr_.clear();
+  nbr_.reserve(total);
+  off_.assign(n_ + 1, 0);
+  std::size_t cursor = 0;
+  std::size_t atom = 0;
+  for (const Part &part : parts) {
+    nbr_.insert(nbr_.end(), part.nbr.begin(), part.nbr.end());
+    for (const std::int32_t c : part.count) {
+      off_[atom] = static_cast<std::int32_t>(cursor);
+      cursor += static_cast<std::size_t>(c);
+      ++atom;
+    }
+  }
+  off_[n_] = static_cast<std::int32_t>(nbr_.size());
 }
 
 void Neighbours::update(const double *xyz, std::size_t n, const double *box9,
                         const Spec &spec) {
-  xyz_ = xyz;
-  bool wrapped = false;
-  if (reusable(xyz, n, box9, spec, wrapped)) {
+  const bool same_cell = built_ && std::memcmp(box_, box9, sizeof(box_)) == 0;
+  if (reusable(xyz, n, spec, same_cell)) {
+    (void)generation();
+    xyz_ = xyz;
     reused_ = true;
-    // The tile walk takes the image of a pair from the bins of its atoms,
-    // and a wrapped atom left its bin on the far side of the cell.
-    if (wrapped) {
-      buildCells(xyz, n);
-    }
     return;
   }
-  reused_ = false;
-  n_ = n;
-  std::memcpy(box_, box9, sizeof(box_));
-  len_[0] = box9[0];
-  len_[1] = box9[4];
-  len_[2] = box9[8];
+
+  // Everything that can refuse the geometry runs before any member
+  // changes, so a throw leaves the previous list and its generation.
+  const bool skewed = same_cell ? skewed_ : !detail::orthorhombicCell(box9);
+  const bool next_use_general = skewed || spec.image == Image::General;
+  const bool same_general = same_cell && use_general_ && key_.periodic == spec.periodic;
+  MinimumImage next_general = !next_use_general ? MinimumImage{}
+                              : same_general    ? general_
+                                                : MinimumImage(box9, spec.periodic);
+  bool next_periodic[3]{};
   for (int k = 0; k < 3; ++k) {
-    periodic_[k] = spec.periodic[static_cast<std::size_t>(k)] && len_[k] > 0.0;
-    inv_[k] = periodic_[k] ? 1.0 / len_[k] : 0.0;
+    // A periodic axis of an orthorhombic cell needs a length to fold by.
+    next_periodic[k] =
+        spec.periodic[static_cast<std::size_t>(k)] && (skewed || box9[4 * k] > 0.0);
   }
-  const bool sheared = box9[1] != 0.0 || box9[2] != 0.0 || box9[3] != 0.0 ||
-                       box9[5] != 0.0 || box9[6] != 0.0 || box9[7] != 0.0;
-  image_ = spec.image;
-  use_general_ = image_ == Image::General || sheared;
-  if (use_general_) {
-    general_ = MinimumImage(box9, spec.periodic);
+  double next_search = spec.cutoff + spec.skin;
+  if (!(next_search > 0.0)) {
+    next_search = 0.0;
   }
-  search_ = spec.cutoff + spec.skin;
-  if (!(search_ > 0.0)) {
-    search_ = 0.0;
+  const bool searched = n >= 2 && next_search > 0.0 && !std::isinf(next_search);
+  bool next_every = false;
+  std::size_t next_bins = 1;
+  std::uint64_t bound = 0;
+  std::shared_ptr<Grid> next_grid;
+  if (searched) {
+    for (std::size_t k = 0; k < 3 * n; ++k) {
+      if (!std::isfinite(xyz[k])) {
+        throw std::invalid_argument("fractional coordinate must be finite");
+      }
+    }
+    const bool any_periodic = next_periodic[0] || next_periodic[1] || next_periodic[2];
+    if (skewed && any_periodic) {
+      // A sheared cell that cannot be inverted cannot be searched, and a
+      // coordinate whose fractional image overflows has no bin.
+      double inv[9]{};
+      double dual_norm[3]{};
+      invertCell(box9, inv, dual_norm);
+      for (std::size_t a = 0; a < n; ++a) {
+        const double px = xyz[3 * a] - xyz[0];
+        const double py = xyz[3 * a + 1] - xyz[1];
+        const double pz = xyz[3 * a + 2] - xyz[2];
+        for (int k = 0; k < 3; ++k) {
+          const double s = (px * inv[k] + py * inv[3 + k]) + pz * inv[6 + k];
+          if (!std::isfinite(s)) {
+            throw std::invalid_argument("fractional coordinate must be finite");
+          }
+        }
+      }
+    }
+    double edges = 0.0;
+    for (int a = 0; a < 3; ++a) {
+      edges += std::sqrt(box9[3 * a] * box9[3 * a] + box9[3 * a + 1] * box9[3 * a + 1] +
+                         box9[3 * a + 2] * box9[3 * a + 2]);
+    }
+    // The nearest image of a pair in a fully periodic cell is at most half
+    // the sum of the edge lengths away. A radius that reaches that far
+    // takes every pair, and there is nothing to search.
+    next_every = next_periodic[0] && next_periodic[1] && next_periodic[2] &&
+                 next_search >= 0.5 * edges;
+    if (next_every) {
+      const auto pairs = static_cast<std::uint64_t>(n);
+      bound = pairs > 0xffffffffULL ? std::numeric_limits<std::uint64_t>::max()
+                                    : pairs * (pairs - 1);
+    } else {
+      // A closed radius, and an atom's own images are never a pair here.
+      // buildGrid widens the radius by rounding slack, and every walk
+      // keeps a pair by its own distance against search_.
+      next_grid = std::make_shared<Grid>();
+      const detail::BuiltGrid built =
+          detail::buildGrid(xyz, n, box9, next_periodic, next_search, true);
+      next_grid->ops = built.ops;
+      next_grid->handle = built.handle;
+      if (built.cannot_bin) {
+        // A cell too long for its bins, or atoms too far apart for a bin
+        // index, is walked as one bin: every pair is a candidate, as in a
+        // cell the radius covers.
+        next_grid.reset();
+        next_every = true;
+        const auto pairs = static_cast<std::uint64_t>(n);
+        bound = pairs > 0xffffffffULL ? std::numeric_limits<std::uint64_t>::max()
+                                      : pairs * (pairs - 1);
+      }
+    }
+    if (next_grid) {
+      const lc_row_ops &ops = *next_grid->ops;
+      lc_row_info info;
+      std::memset(&info, 0, sizeof info);
+      info.size = static_cast<std::uint32_t>(sizeof info);
+      if (ops.bound(next_grid->handle, &bound) != LC_STATUS_OK ||
+          ops.info(next_grid->handle, &info) != LC_STATUS_OK) {
+        throw std::invalid_argument(std::string("linkcell: ") + detail::linkcellError(ops));
+      }
+      next_bins = std::max<std::size_t>(1, static_cast<std::size_t>(info.bins));
+    }
   }
-  key_.cutoff = spec.cutoff;
-  key_.skin = spec.skin;
-  key_.image = spec.image;
-  key_.mode = spec.mode;
-  key_.periodic = spec.periodic;
-  off_.clear();
-  nbr_.clear();
-  streaming_ = true;
-  if (n < 2 || !(search_ > 0.0)) {
-    streaming_ = false;
-    mode_ = Mode::Stored;
-    off_.assign(n + 1, 0);
+  const std::uint64_t next_gen = nextGeneration();
+
+  // Nothing has changed up to here. From here only an allocation, or a
+  // read of the grid, can throw, and the generation is stored once the
+  // rebuild is complete.
+  auto rebuild = [&]() {
+    built_ = false;
+    xyz_ = xyz;
+    reused_ = false;
+    n_ = n;
+    std::memcpy(box_, box9, sizeof(box_));
+    len_[0] = box9[0];
+    len_[1] = box9[4];
+    len_[2] = box9[8];
+    for (int k = 0; k < 3; ++k) {
+      periodic_[k] = next_periodic[k];
+      inv_[k] = !skewed && periodic_[k] && len_[k] > 0.0
+                    ? orthorhombicReciprocal(len_[k])
+                    : 0.0;
+    }
+    skewed_ = skewed;
+    image_ = spec.image;
+    use_general_ = next_use_general;
+    general_ = std::move(next_general);
+    search_ = next_search;
+    key_.cutoff = spec.cutoff;
+    key_.skin = spec.skin;
+    key_.image = spec.image;
+    key_.mode = spec.mode;
+    key_.periodic = spec.periodic;
+    off_.clear();
     nbr_.clear();
+    grid_ = std::move(next_grid);
+    bins_ = next_bins;
+    every_ = next_every;
+    streaming_ = true;
+    if (n < 2 || !(search_ > 0.0)) {
+      streaming_ = false;
+      mode_ = Mode::Stored;
+      off_.assign(n + 1, 0);
+      built_ = true;
+      ref_.assign(xyz, xyz + 3 * n);
+      return;
+    }
+    if (std::isinf(search_)) {
+      mode_ = Mode::Stream;
+      built_ = true;
+      return;
+    }
+    const auto avail = availableBytes();
+    const auto index_bytes = static_cast<std::uint64_t>(sizeof(std::int32_t));
+    const bool bounded = bound <= static_cast<std::uint64_t>(0x7fffffff);
+    const bool over_budget = avail > 0 && bound > avail / index_bytes;
+    const bool fits = bounded && !over_budget;
+    const bool want_store = spec.mode != Mode::Stream && fits;
+    if (want_store) {
+      streaming_ = false;
+      buildStored(bound);
+      // A stored list is walked from its own rows.
+      grid_.reset();
+      mode_ = Mode::Stored;
+      ++builds_;
+    } else {
+      mode_ = Mode::Stream;
+    }
     built_ = true;
     ref_.assign(xyz, xyz + 3 * n);
-    return;
+  };
+  try {
+    rebuild();
+  } catch (...) {
+    discard();
+    throw;
   }
-  // Every pair is a candidate, so the walks need neither bins nor a list,
-  // and the coordinates never invalidate the update. allPairs() reads
-  // this state back.
-  if (std::isinf(search_)) {
-    mode_ = Mode::Stream;
-    built_ = true;
-    return;
-  }
-  buildCells(xyz, n);
-  // A stream never stores the pairs, so the candidate count is unused.
-  // Counting it walks every stencil the search is about to walk.
-  if (spec.mode == Mode::Stream) {
-    streaming_ = true;
-    mode_ = Mode::Stream;
-    built_ = true;
-    ref_.assign(xyz, xyz + 3 * n);
-    return;
-  }
-  const std::uint64_t bound = candidateBound();
-  const auto avail = availableBytes();
-  const auto index_bytes = static_cast<std::uint64_t>(sizeof(std::int32_t));
-  // Zero means the probe failed, not that the machine has no free memory.
-  // An explicit stored list, and Auto, still keep the index in that case.
-  const bool bounded = bound <= static_cast<std::uint64_t>(0x7fffffff);
-  const bool over_budget = avail > 0 && bound > avail / index_bytes;
-  const bool fits = bounded && !over_budget;
-  // The stream keeps the bins. The list adds one index per candidate.
-  // Auto stores only when that index fits. A short cutoff that does not
-  // fit the 27-slot stencil keeps the smaller mask in the same cache.
-  const bool want_store = spec.mode == Mode::Stored ? fits
-                          : spec.mode == Mode::Auto && fits;
-  if (want_store) {
-    buildStored(xyz, n);
-    streaming_ = false;
-    mode_ = Mode::Stored;
-    ++builds_;
-  } else {
-    streaming_ = true;
-    mode_ = Mode::Stream;
-  }
-  built_ = true;
-  ref_.assign(xyz, xyz + 3 * n);
+  generation_.store(next_gen, std::memory_order_release);
 }
 
 } // namespace rgpot::nlist

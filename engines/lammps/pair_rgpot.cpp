@@ -29,42 +29,57 @@
 //
 // Domain: for a potential with a finite range (rgpot/Locality.hpp) and
 // the staged evaluation of rgpot/Staged.hpp, each rank evaluates its
-// owned atoms on the LAMMPS half neighbour list, the scheme of pair_style
-// eam. init_one returns the potential's cutoff, so the ghosts reach one
-// cutoff plus the skin past the subdomain and LAMMPS rebuilds the list
-// only when atoms have moved half the skin. The density stage sums each
-// atom's densities (the electron density of EAM and Sutton-Chen; a
-// pairwise potential has none) over the list. Under newton_pair on, the
-// entries it wrote to ghosts go back to their owners by reverse
-// communication. Forward communication then gives every ghost its
-// owner's completed densities, and the force stage adds the pair forces
-// into the LAMMPS force array: to ghosts as well under newton_pair on,
-// for LAMMPS to return to their owners as it does for any pair style.
-// Every rank tallies its share of the energy and virial and LAMMPS sums
-// them over ranks.
+// owned atoms on the LAMMPS neighbour list. A pair potential and a
+// density potential (EAM, Sutton-Chen) use a half list. init_one returns
+// Locality::ghostReach(), one cutoff for those potentials, so the ghosts
+// reach one cutoff plus the skin past the subdomain and LAMMPS rebuilds
+// the list only when atoms have moved half the skin. The density stage
+// sums each atom's densities (the electron density of EAM and
+// Sutton-Chen; a pairwise potential has none) over the list. Under
+// newton_pair on, the entries it wrote to ghosts go back to their owners
+// by reverse communication. Forward communication then gives every ghost
+// its owner's completed densities, and the force stage adds the pair
+// forces into the LAMMPS force array: to ghosts as well under newton_pair
+// on, for LAMMPS to return to their owners as it does for any pair style.
+// A three body kernel declares a full list and a reach of two cutoffs.
+// init_one returns that reach, the list is the full list pair_sw and
+// pair_tersoff request, and newton_pair must be on so LAMMPS reverse
+// communicates the forces written on ghosts. The kernel keeps pairs
+// inside its own cutoff. Every rank tallies its share of the energy and
+// virial and LAMMPS sums them over ranks.
 //
 // mode auto takes the domain path on more than one rank when the
 // potential allows it and the virial is not the strain difference; mode
 // gather and mode domain force one (domain stops at init when the
 // potential cannot use it).
 //
-// The global virial is -V sigma from the backend's Cauchy stress. When
-// the backend returns no stress (an engine plugin, or a potential whose
-// caps lack stress), or with virial fd, it is the central difference
-// W_ij = -dE/de_ij over the six lower-triangular strains e of the cell
-// and the atoms, step kStrain: twelve more evaluations on each step that
-// LAMMPS asks for the virial (the setup of every run, thermo steps that
-// print a pressure, and every step of a barostat).
+// The global virial is -V sigma from the backend's Cauchy stress. The
+// Cauchy request is that global virial only: not the strain difference,
+// and only when the potential advertises stress. When the backend returns
+// no stress (an engine plugin, or a potential whose caps lack stress), or
+// with virial fd, it is the central difference W_ij = -dE/de_ij over the
+// six lower-triangular strains e of the cell and the atoms, step kStrain:
+// twelve more evaluations on each step that LAMMPS asks for the virial
+// (the setup of every run, thermo steps that print a pressure, and every
+// step of a barostat).
 //
 // Per-atom energy and virial (compute pe/atom, stress/atom and
 // centroid/stress/atom) come from potentials with forcePerAtom
-// (rgpot/PerAtom.hpp): the pair potentials split each pair term half to
-// each atom and EAM gives each atom its embedding term. Rank 0 fills them
-// on the gathered box and they are scattered by tag like the forces. A
-// potential without them, or an engine plugin, stops the run when they are
-// requested. On the domain path the force stage tallies the per-atom
-// arrays with the same split, and the global virial is the sum of its
-// pair terms.
+// (rgpot/PerAtom.hpp). A pair potential splits each pair term half to
+// each atom, and EAM gives each atom its embedding term. The centroid
+// stress is that virial, except for a three-body angle term, which
+// leaves the centroid compute unavailable. A per-atom virial
+// buffer is passed whenever LAMMPS asks for one. That buffer does not set
+// the Cauchy request, and with virial fd the per-atom virial stays
+// analytic. Rank 0 fills them on the gathered box and they are scattered
+// by tag like the forces. A potential without them, or an engine plugin,
+// stops the run when they are requested. On the domain path
+// StageTally::stress is set for a global or per-atom virial when the
+// potential advertises stress, and the force stage tallies the per-atom
+// arrays with the same split. The strain difference is not a domain
+// step. When the potential does not advertise stress, mode domain
+// errors at init. Mode gather also gathers. Only mode auto falls back
+// to the gather path.
 
 #include "pair.h"
 
@@ -76,13 +91,16 @@
 #include "lammpsplugin.h"
 #include "memory.h"
 #include "neigh_list.h"
+#include "neigh_request.h"
 #include "neighbor.h"
 #include "update.h"
 #include "utils.h"
 #include "version.h"
 
 #include "lj_eval.hpp"
+#include "lammps/centroid_flag.hpp"
 #include "pot_spec.hpp"
+#include "virial_request.hpp"
 
 #include <algorithm>
 #include <cstdio>
@@ -147,7 +165,7 @@ class PairRgpot : public Pair {
   void use_potential(const char *name, const rgpot::spec::Options &options);
   int evaluate(std::size_t n, const double *xyz, const int *z, const double *box, double *forces,
                double *energy, double *stress, int *has_stress, char *why,
-               const rgpot::PerAtomOut *atoms = nullptr);
+               const rgpot::PerAtomOut *atoms = nullptr, bool want_stress = false);
   int strain_virial(std::size_t n, const double *xyz, const int *z, const double *box, double *w,
                     char *why);
   // Empty when the domain path can be used, else why not.
@@ -322,8 +340,11 @@ void PairRgpot::use_potential(const char *name, const rgpot::spec::Options &opti
   backend = Backend::Potential;
   pot_name = std::string("the rgpot potential ") + name;
   per_atom = static_cast<bool>(built.perAtom);
-  // Every force is a central pair force, so the centroid stress is vatom.
-  centroidstressflag = per_atom ? CENTROID_SAME : CENTROID_NOTAVAIL;
+  // Every per-atom virial is the centroid stress, except a three-body
+  // angle term (Locality::full). EAM and Sutton-Chen keep it.
+  centroidstressflag = rgpot::centroidStressMatchesVirial(per_atom, built.locality.full)
+                           ? CENTROID_SAME
+                           : CENTROID_NOTAVAIL;
 }
 
 std::string PairRgpot::domain_refusal() const {
@@ -338,6 +359,9 @@ std::string PairRgpot::domain_refusal() const {
   }
   if (virial_fd) {
     return "virial fd differentiates the whole box";
+  }
+  if (!built.pot || !built.pot->caps().stress) {
+    return pot_name + " does not advertise stress";
   }
   return {};
 }
@@ -362,13 +386,22 @@ void PairRgpot::init_style() {
     error->all(FLERR, "pair_style rgpot: too many atoms");
   }
   comm_forward = comm_reverse = use_domain ? built.locality.densities : 0;
+  if (use_domain && built.locality.full && force->newton_pair == 0) {
+    error->all(FLERR, "pair_style rgpot: {} needs newton on for its full neighbour list", pot_name);
+  }
   if (use_domain) {
-    neighbor->add_request(this);
+    if (built.locality.full) {
+      neighbor->add_request(this, NeighConst::REQ_FULL);
+    } else {
+      neighbor->add_request(this);
+    }
   }
   if (comm->me == 0) {
     if (use_domain) {
-      utils::logmesg(lmp, "pair_style rgpot: domain decomposition, cutoff {:.8g}, densities {}\n",
-                     built.locality.cutoff, built.locality.densities);
+      utils::logmesg(lmp,
+                     "pair_style rgpot: domain decomposition, cutoff {:.8g}, densities {}, "
+                     "reach {}\n",
+                     built.locality.cutoff, built.locality.densities, built.locality.reach);
     } else {
       const std::string why =
           !refusal.empty() ? refusal : (mode == Mode::Auto ? "one rank" : "");
@@ -379,15 +412,20 @@ void PairRgpot::init_style() {
 }
 
 double PairRgpot::init_one(int, int) {
-  // The neighbour list of the domain path, and its ghosts, reach the
-  // cutoff plus the skin; the density exchange stands in for the second
-  // cutoff that a many-body force needs.
-  return use_domain ? built.locality.cutoff : cut_global;
+  // The neighbour list of the domain path, and its ghosts, reach
+  // ghostReach() plus the skin. A density exchange stands in for the
+  // second cutoff. A three body kernel sets ghostReach() to twice its
+  // cutoff and keeps only pairs inside the cutoff.
+  if (!use_domain) {
+    return cut_global;
+  }
+  const double reach = built.locality.ghostReach();
+  return reach > 0.0 ? reach : cut_global;
 }
 
 int PairRgpot::evaluate(std::size_t n, const double *xyz, const int *z, const double *box,
                         double *forces, double *energy, double *stress, int *has_stress,
-                        char *why, const rgpot::PerAtomOut *atoms) {
+                        char *why, const rgpot::PerAtomOut *atoms, bool want_stress) {
   *has_stress = 0;
   switch (backend) {
   case Backend::Engine:
@@ -396,6 +434,10 @@ int PairRgpot::evaluate(std::size_t n, const double *xyz, const int *z, const do
   case Backend::Potential: {
     std::fill(forces, forces + 3 * n, 0.0);
     rgpot::ForceInput in{n, xyz, z, box};
+    // The Cauchy request. The caller sets it for the global virial only,
+    // not for the strain difference. A per-atom buffer does not set it,
+    // and a potential that does not advertise stress stays force-only.
+    in.compute_stress = want_stress && built.pot->caps().stress;
     rgpot::ForceOut out{forces, 0.0, 0.0, {}, 0};
     try {
       if (atoms != nullptr) {
@@ -489,14 +531,17 @@ void PairRgpot::compute_domain() {
   half.neighbours = list->firstneigh;
   half.indexMask = NEIGHMASK;
   half.newton = force->newton_pair != 0;
+  half.full = built.locality.full;
 
   const bool want_e = eflag_global || eflag_atom;
-  const bool want_v = vflag_global || vflag_atom;
+  const bool advertises = built.pot && built.pot->caps().stress;
+  const rgpot::pair_style::VirialRequest request = rgpot::pair_style::virial_request(
+      vflag_global != 0, vflag_atom != 0, virial_fd, advertises);
   rgpot::StageTally tally;
   if (eflag_atom) {
     tally.atoms.energy = eatom;
   }
-  if (vflag_atom) {
+  if (request.per_atom) {
     atom_virial.assign(6 * n, 0.0);
     tally.atoms.virial = atom_virial.data();
   }
@@ -511,8 +556,11 @@ void PairRgpot::compute_domain() {
       }
       comm->forward_comm(this);
     }
+    if (want_e || request.per_atom || vflag_global) {
+      tally.stress = request.stage_stress;
+    }
     built.forceStage(half, densities.data(), nall > 0 ? atom->f[0] : nullptr,
-                     (want_e || want_v) ? &tally : nullptr);
+                     (want_e || request.per_atom || vflag_global) ? &tally : nullptr);
   } catch (const std::exception &e) {
     error->one(FLERR, "pair_style rgpot: {}", e.what());
   }
@@ -527,7 +575,7 @@ void PairRgpot::compute_domain() {
       virial[c] += tally.virial[to_lammps[c]];
     }
   }
-  if (vflag_atom) {
+  if (request.per_atom) {
     // Under newton_pair on, LAMMPS returns the ghosts' entries to their
     // owners as it does their forces.
     const int rows = half.newton ? nall : nlocal;
@@ -574,7 +622,11 @@ void PairRgpot::unpack_reverse_comm(int n, int *atoms, double *buf) {
 }
 
 void PairRgpot::compute_gather() {
-  const bool want_atoms = eflag_atom || vflag_atom;
+  const bool advertises =
+      backend == Backend::Potential && built.pot && built.pot->caps().stress;
+  const rgpot::pair_style::VirialRequest request = rgpot::pair_style::virial_request(
+      vflag_global != 0, vflag_atom != 0, virial_fd, advertises);
+  const bool want_atoms = eflag_atom || request.per_atom;
   const int me = comm->me;
   const int nprocs = comm->nprocs;
   const int nlocal = atom->nlocal;
@@ -633,7 +685,7 @@ void PairRgpot::compute_gather() {
   std::vector<double> all_x(std::max<std::size_t>(3 * n, 1));
   std::vector<double> all_f(std::max<std::size_t>(3 * n, 1), 0.0);
   std::vector<double> all_e(eflag_atom ? std::max<std::size_t>(n, 1) : 0, 0.0);
-  std::vector<double> all_v(vflag_atom ? std::max<std::size_t>(6 * n, 1) : 0, 0.0);
+  std::vector<double> all_v(request.per_atom ? std::max<std::size_t>(6 * n, 1) : 0, 0.0);
   MPI_Gatherv(my_tag.data(), nmine, MPI_LMP_TAGINT, all_tag.data(), counts.data(), displs.data(),
               MPI_LMP_TAGINT, 0, world);
   MPI_Gatherv(my_z.data(), nmine, MPI_INT, all_z.data(), counts.data(), displs.data(), MPI_INT, 0,
@@ -664,13 +716,13 @@ void PairRgpot::compute_gather() {
     }
     std::vector<double> forces(3 * n, 0.0);
     std::vector<double> atom_e(eflag_atom ? n : 0);
-    std::vector<double> atom_v(vflag_atom ? 6 * n : 0);
+    std::vector<double> atom_v(request.per_atom ? 6 * n : 0);
     rgpot::PerAtomOut atoms{eflag_atom ? atom_e.data() : nullptr,
-                            vflag_atom ? atom_v.data() : nullptr};
+                            request.per_atom ? atom_v.data() : nullptr};
     double stress[9] = {};
     int has_stress = 0;
     status = evaluate(n, xyz.data(), z.data(), box, forces.data(), &energy, stress, &has_stress,
-                      why, want_atoms ? &atoms : nullptr);
+                      why, want_atoms ? &atoms : nullptr, request.compute_stress);
     if (status == 0 && vflag_global) {
       if (has_stress != 0 && !virial_fd) {
         // W = -dE/d(strain) = -V sigma, LAMMPS order xx yy zz xy xz yz.
@@ -692,7 +744,7 @@ void PairRgpot::compute_gather() {
       if (eflag_atom) {
         all_e[order[k]] = atom_e[k];
       }
-      if (vflag_atom) {
+      if (request.per_atom) {
         for (int c = 0; c < 6; ++c) {
           all_v[6 * order[k] + c] = atom_v[6 * k + to_lammps[c]];
         }
@@ -723,7 +775,7 @@ void PairRgpot::compute_gather() {
       eatom[mine[static_cast<std::size_t>(k)]] += my_e[static_cast<std::size_t>(k)];
     }
   }
-  if (vflag_atom) {
+  if (request.per_atom) {
     std::vector<double> my_v(std::max<std::size_t>(6 * static_cast<std::size_t>(nmine), 1));
     MPI_Scatterv(all_v.data(), counts6.data(), displs6.data(), MPI_DOUBLE, my_v.data(),
                  6 * nmine, MPI_DOUBLE, 0, world);

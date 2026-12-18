@@ -262,7 +262,39 @@ void XTBPot::discardAfterFailure() const {
   }
 }
 
+void XTBPot::setAccuracy(double accuracy) { m_config.accuracy = accuracy; }
+
+void XTBPot::setElectronicTemperature(double kelvin) {
+  m_config.electronic_temperature = kelvin;
+}
+
+void XTBPot::setMaxIterations(int iterations) {
+  m_config.max_iterations = iterations;
+}
+
+FusedSettingsSpec XTBPot::fusedSettings() const {
+  FusedSettingsSpec spec;
+  spec.spin = m_config.uhf;
+  spec.sccMaxIterations = static_cast<unsigned>(m_config.max_iterations);
+  spec.charge = m_config.charge;
+  spec.accuracy = m_config.accuracy;
+  spec.electronicTemperature = m_config.electronic_temperature;
+  spec.warmMove = m_warm_move;
+  spec.warmMinGap = m_warm_min_gap;
+  spec.sccMixer = "xtb";
+  spec.engineBuild = "libxtb-api-" + std::to_string(xtb_getAPIVersion()) +
+                     "-method-" + std::to_string(static_cast<int>(m_config.method));
+  return spec;
+}
+
 void XTBPot::forceImpl(const ForceInput &in, ForceOut *out) const {
+  // Before any refusal or a later failure, so a reused tensor cannot survive.
+  clearStress(out);
+  if (in.compute_stress) {
+    throw std::invalid_argument(
+        "XTBPot does not compute stress: the molecule is non-periodic and "
+        "xtb returns a zero virial for it");
+  }
   if (!m_env || !m_calc || !m_res)
     throw std::runtime_error("xTB Error: calculator is not initialized");
 
@@ -323,6 +355,8 @@ void XTBPot::forceImpl(const ForceInput &in, ForceOut *out) const {
   const int first_pass =
       m_config.max_iterations < 48 ? m_config.max_iterations : 48;
   xtb_setMaxIter(m_env, m_calc, first_pass);
+  xtb_setAccuracy(m_env, m_calc, m_config.accuracy);
+  xtb_setElectronicTemp(m_env, m_calc, m_config.electronic_temperature);
   std::string message;
   bool converged = singlepoint(&message);
   if (reuse && (!converged || frontierGap() < m_warm_min_gap)) {
@@ -331,9 +365,14 @@ void XTBPot::forceImpl(const ForceInput &in, ForceOut *out) const {
     freshResults();
     converged = singlepoint(&message);
   }
-  if (!converged && !(sccUnconverged(message) && rescueUnconvergedScc())) {
-    discardAfterFailure();
-    throw std::runtime_error(message);
+  if (!converged) {
+    const bool scc = sccUnconverged(message);
+    if (!(scc && rescueUnconvergedScc())) {
+      discardAfterFailure();
+      if (scc)
+        throw SccNotConverged(message);
+      throw std::runtime_error(message);
+    }
   }
   m_gap = frontierGap();
 
@@ -354,23 +393,8 @@ void XTBPot::forceImpl(const ForceInput &in, ForceOut *out) const {
     out->F[i] *= NEG_GRAD_TO_FORCE;
   }
 
-  // xtb stores dE/dε in Hartree. sigma = virial / V in eV/Angstrom^3.
-  double virial[9] = {};
-  xtb_getVirial(m_env, m_res, virial);
-  const double volume = cellVolume(in.box);
-  if (volume > 0.0) {
-    const double scale = units::HARTREE_TO_EV / volume;
-    for (int col = 0; col < 3; ++col) {
-      for (int row = 0; row < 3; ++row) {
-        out->stress[row * 3 + col] = virial[row + 3 * col] * scale;
-      }
-    }
-    out->has_stress = 1;
-  } else {
-    out->has_stress = 0;
-  }
-
   out->variance = 0.0;
+  clearStress(out);
 
   m_previous.assign(in.pos, in.pos + n3);
   if (in.nAtoms == 0 || !in.atmnrs)

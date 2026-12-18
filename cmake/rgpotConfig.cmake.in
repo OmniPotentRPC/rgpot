@@ -6,6 +6,18 @@ if(@RGPOT_WITH_RPC@)
 endif()
 if(NOT @RGPOT_RPC_CLIENT_ONLY@)
   find_dependency(Threads)
+  if("@RGPOT_CONFIG_FIND_OPENMP@")
+    if("@RGPOT_PREFIX_LIBOMP@")
+      include("${CMAKE_CURRENT_LIST_DIR}/RgpotMsvcLibomp.cmake")
+      rgpot_use_prefix_libomp()
+      if(NOT RGPOT_PREFIX_LIBOMP)
+        message(
+          FATAL_ERROR
+            "rgpot was built against the redistributable LLVM OpenMP runtime (libomp.dll), which this configuration did not find on the toolchain prefix.")
+      endif()
+    endif()
+    find_dependency(OpenMP)
+  endif()
   if(@RGPOT_WITH_CACHE@)
     find_dependency(RocksDB)
     list(APPEND CMAKE_MODULE_PATH "${CMAKE_CURRENT_LIST_DIR}")
@@ -25,4 +37,132 @@ if(NOT @RGPOT_RPC_CLIENT_ONLY@)
 endif()
 
 include("${CMAKE_CURRENT_LIST_DIR}/rgpotTargets.cmake")
+
+# A static Apple archive names the gfortran runtime (libemutls_w and
+# the rest) without a directory. A C++ consumer does not enable
+# Fortran, so find that directory here and attach it to the imported
+# target. The exported targets file does not store a build path.
+function(rgpot_apple_static_fortran_runtime target)
+  if(NOT APPLE OR NOT TARGET "${target}")
+    return()
+  endif()
+  get_target_property(_rgpot_type "${target}" TYPE)
+  if(NOT _rgpot_type STREQUAL "STATIC_LIBRARY")
+    return()
+  endif()
+  get_property(
+    _rgpot_done TARGET "${target}" PROPERTY _RGPOT_APPLE_FORTRAN_DONE SET)
+  if(_rgpot_done)
+    return()
+  endif()
+  set_property(TARGET "${target}" PROPERTY _RGPOT_APPLE_FORTRAN_DONE TRUE)
+
+  set(_rgpot_fc "")
+  if(DEFINED ENV{FC} AND NOT "$ENV{FC}" STREQUAL "")
+    get_filename_component(_rgpot_fc_name "$ENV{FC}" NAME)
+    if(_rgpot_fc_name MATCHES "(^|-)gfortran(-[0-9]+)?$")
+      if(IS_ABSOLUTE "$ENV{FC}" AND EXISTS "$ENV{FC}")
+        set(_rgpot_fc "$ENV{FC}")
+      else()
+        find_program(_RGPOT_APPLE_FC_ENV NAMES "$ENV{FC}")
+        if(_RGPOT_APPLE_FC_ENV)
+          set(_rgpot_fc "${_RGPOT_APPLE_FC_ENV}")
+        endif()
+        unset(_RGPOT_APPLE_FC_ENV CACHE)
+      endif()
+    endif()
+  endif()
+  if(_rgpot_fc STREQUAL "" AND DEFINED CMAKE_Fortran_COMPILER
+      AND NOT CMAKE_Fortran_COMPILER STREQUAL "")
+    get_filename_component(_rgpot_fc_name "${CMAKE_Fortran_COMPILER}" NAME)
+    if(_rgpot_fc_name MATCHES "(^|-)gfortran(-[0-9]+)?$")
+      set(_rgpot_fc "${CMAKE_Fortran_COMPILER}")
+    endif()
+  endif()
+  if(_rgpot_fc STREQUAL "")
+    find_program(_RGPOT_APPLE_GFORTRAN NAMES gfortran)
+    if(_RGPOT_APPLE_GFORTRAN)
+      set(_rgpot_fc "${_RGPOT_APPLE_GFORTRAN}")
+    endif()
+    unset(_RGPOT_APPLE_GFORTRAN CACHE)
+  endif()
+  if(_rgpot_fc STREQUAL "")
+    string(REPLACE ":" ";" _rgpot_path "$ENV{PATH}")
+    foreach(_rgpot_dir IN LISTS _rgpot_path)
+      if(_rgpot_dir STREQUAL "")
+        continue()
+      endif()
+      file(GLOB _rgpot_cands "${_rgpot_dir}/*gfortran*")
+      foreach(_rgpot_cand IN LISTS _rgpot_cands)
+        if(IS_DIRECTORY "${_rgpot_cand}")
+          continue()
+        endif()
+        get_filename_component(_rgpot_fc_name "${_rgpot_cand}" NAME)
+        if(_rgpot_fc_name MATCHES "(^|-)gfortran(-[0-9]+)?$")
+          set(_rgpot_fc "${_rgpot_cand}")
+          break()
+        endif()
+      endforeach()
+      if(NOT _rgpot_fc STREQUAL "")
+        break()
+      endif()
+    endforeach()
+  endif()
+
+  set(_rgpot_dirs "")
+  if(NOT _rgpot_fc STREQUAL "")
+    foreach(
+      _rgpot_lib
+      IN ITEMS
+      libemutls_w.a
+      libemutls_w.dylib
+      libheapt_w.a
+      libheapt_w.dylib
+      libgfortran.dylib
+      libgfortran.a
+      libquadmath.dylib
+      libquadmath.a
+      libgcc.a
+      libgcc.dylib)
+      execute_process(
+        COMMAND "${_rgpot_fc}" "-print-file-name=${_rgpot_lib}"
+        OUTPUT_VARIABLE _rgpot_printed
+        OUTPUT_STRIP_TRAILING_WHITESPACE
+        RESULT_VARIABLE _rgpot_rc
+        ERROR_QUIET)
+      if(_rgpot_rc EQUAL 0
+          AND NOT _rgpot_printed STREQUAL ""
+          AND NOT _rgpot_printed STREQUAL "${_rgpot_lib}"
+          AND IS_ABSOLUTE "${_rgpot_printed}"
+          AND EXISTS "${_rgpot_printed}")
+        get_filename_component(_rgpot_dir "${_rgpot_printed}" DIRECTORY)
+        if(IS_DIRECTORY "${_rgpot_dir}")
+          list(APPEND _rgpot_dirs "${_rgpot_dir}")
+        endif()
+      endif()
+    endforeach()
+  endif()
+  if(_rgpot_dirs STREQUAL "")
+    foreach(_rgpot_name IN ITEMS emutls_w gfortran quadmath)
+      set(_rgpot_cache "_RGPOT_APPLE_LIB_${_rgpot_name}")
+      find_library(${_rgpot_cache} NAMES "${_rgpot_name}")
+      if(${_rgpot_cache})
+        get_filename_component(_rgpot_dir "${${_rgpot_cache}}" DIRECTORY)
+        if(IS_DIRECTORY "${_rgpot_dir}")
+          list(APPEND _rgpot_dirs "${_rgpot_dir}")
+        endif()
+      endif()
+      unset(${_rgpot_cache} CACHE)
+    endforeach()
+  endif()
+  if(NOT _rgpot_dirs STREQUAL "")
+    list(REMOVE_DUPLICATES _rgpot_dirs)
+    target_link_directories("${target}" INTERFACE ${_rgpot_dirs})
+    message(STATUS "rgpot: gfortran runtime directories: ${_rgpot_dirs}")
+  else()
+    message(STATUS "rgpot: gfortran runtime directory not found")
+  endif()
+endfunction()
+
+rgpot_apple_static_fortran_runtime(rgpot::rgpot)
 check_required_components(rgpot)

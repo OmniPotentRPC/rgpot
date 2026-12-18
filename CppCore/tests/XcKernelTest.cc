@@ -306,8 +306,9 @@ TEST_CASE("H2O GGA fxc pin (s2jz)", "[xckernel][golden][fxc]") {
   auto ref = load_npy(std::string(kData) + "/gga_r_o2_fxc_ref.npy");
   const auto nbf = static_cast<std::int64_t>(op.at("chi").shape[0]);
   const auto npts = static_cast<std::int64_t>(op.at("chi").shape[1]);
+  StageBBound acc(static_cast<std::size_t>(nbf * nbf));
   auto got = run_kernel("xck_gga_r_o2", op, nbf, npts, false);
-  REQUIRE(max_rel(got, ref.data) <= kFxcVsPyscf);
+  require_stage_b_pin(got, ref.data, acc.bound());
 }
 
 TEST_CASE("C backend vs NumPy pin within the dsyr2k bound (2520)",

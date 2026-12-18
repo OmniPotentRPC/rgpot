@@ -88,7 +88,7 @@ multiply-add, and the result can then move by an ulp.
 Clang contracts by default and emits the instruction where the target has it,
 which is every macOS arm64 build.
 The Meson build compiles the core library, the =exp= and FMA helpers and
-=MinimumImage.cpp= with =-ffp-contract=off=, or =/fp:precise= under MSVC, as
+=MinimumImage.cpp= with the contraction flag the compiler probe keeps, as
 per-target arguments.
 Meson places those after =cpp_args=, so a global =-ffp-contract=fast= does not
 reach them.

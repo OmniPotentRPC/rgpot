@@ -25,7 +25,7 @@
  */
 
 #include "errors.hpp"
-#include "potential.hpp"
+#include "PotentialHandle.hpp"
 #include "types.hpp"
 
 #ifdef RGPOT_HAS_RPC

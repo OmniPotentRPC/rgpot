@@ -9,9 +9,14 @@
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/matchers/catch_matchers_floating_point.hpp>
 
+#include <algorithm>
 #include <array>
+#include <chrono>
 #include <cmath>
+#include <cstdlib>
+#include <filesystem>
 #include <fstream>
+#include <iostream>
 #include <iterator>
 #include <regex>
 #include <stdexcept>
@@ -20,7 +25,12 @@
 #include <vector>
 
 #include "rgpot/D4Pot/D4Pot.hpp"
+#include "rgpot/stress.hpp"
 #include "rgpot/types/AtomMatrix.hpp"
+#ifdef RGPOT_HAS_CACHE
+#include "rgpot/PotentialCache.hpp"
+#include <rocksdb/options.h>
+#endif
 
 using rgpot::types::AtomMatrix;
 using Catch::Matchers::WithinAbs;
@@ -41,6 +51,81 @@ static void fill_water(AtomMatrix &positions, std::vector<int> &atmtypes,
           kWaterPos[i * 3 + j];
   atmtypes.assign(kWaterZ, kWaterZ + 3);
   box = {{{100.0, 0.0, 0.0}, {0.0, 100.0, 0.0}, {0.0, 0.0, 100.0}}};
+}
+
+TEST_CASE("D4 stress is opt-in and matches triclinic strain", "[d4][stress]") {
+  std::vector<double> positions(std::begin(kWaterPos), std::end(kWaterPos));
+  std::vector<int> numbers(std::begin(kWaterZ), std::end(kWaterZ));
+  // Every image of the molecule lies past dftd4's real-space cutoffs (60
+  // bohr for the pair term), which it applies without smoothing. A denser
+  // cell moves image pairs across them under strain and the energy steps.
+  std::array<double, 9> box = {
+      40.0, 0.7, -0.2, 5.0, 38.0, 0.5, -3.0, 4.0, 39.0};
+  auto evaluate = [&](const std::vector<double> &pos,
+                      const std::array<double, 9> &cell, bool stress) {
+    rgpot::D4Pot pot(rgpot::D4Config{.periodic = true});
+    std::vector<double> forces(pos.size());
+    rgpot::ForceOut out{};
+    out.F = forces.data();
+    rgpot::ForceInput in{
+        numbers.size(), pos.data(), numbers.data(), cell.data()};
+    in.compute_stress = stress;
+    pot.forceImpl(in, &out);
+    return std::pair{out, forces};
+  };
+  const auto [plain, plain_forces] = evaluate(positions, box, false);
+  const auto [analytic, analytic_forces] = evaluate(positions, box, true);
+  REQUIRE(plain.has_stress == 0);
+  REQUIRE(analytic.has_stress == 1);
+  REQUIRE(plain.energy == analytic.energy);
+  REQUIRE(plain_forces == analytic_forces);
+
+  constexpr int rows[6] = {0, 1, 2, 1, 0, 0};
+  constexpr int cols[6] = {0, 1, 2, 2, 2, 1};
+  constexpr int slots[6] = {0, 4, 8, 5, 2, 1};
+  constexpr double step = 1e-5;
+  const double volume = rgpot::cellVolume(box.data());
+  double largest = 0.0;
+  double error = 0.0;
+  for (int component = 0; component < 6; ++component) {
+    double energies[2]{};
+    for (int side = 0; side < 2; ++side) {
+      const double delta = side == 0 ? -step : step;
+      double transform[9] = {1, 0, 0, 0, 1, 0, 0, 0, 1};
+      const int a = rows[component];
+      const int b = cols[component];
+      if (a == b) {
+        transform[3 * a + b] += delta;
+      } else {
+        transform[3 * a + b] += 0.5 * delta;
+        transform[3 * b + a] += 0.5 * delta;
+      }
+      auto apply = [&](const double *source, double *target,
+                       std::size_t count) {
+        for (std::size_t i = 0; i < count; ++i) {
+          for (int c = 0; c < 3; ++c) {
+            target[3 * i + c] =
+                source[3 * i] * transform[c] +
+                source[3 * i + 1] * transform[3 + c] +
+                source[3 * i + 2] * transform[6 + c];
+          }
+        }
+      };
+      std::vector<double> moved(positions.size());
+      std::array<double, 9> strained{};
+      apply(positions.data(), moved.data(), numbers.size());
+      apply(box.data(), strained.data(), 3);
+      energies[side] = evaluate(moved, strained, false).first.energy;
+    }
+    const double numerical =
+        (energies[1] - energies[0]) / (2.0 * step * volume);
+    const double value = analytic.stress[slots[component]];
+    largest = std::max(largest, std::abs(value));
+    error = std::max(error, std::abs(value - numerical));
+  }
+  const double relative = error / std::max(largest, 1e-20);
+  std::cout << "STRESS_ERROR D4 " << relative << '\n';
+  REQUIRE(relative <= 1e-5);
 }
 
 TEST_CASE("D4Pot is a Potential and PotentialConfig.d4 keeps its defaults",
@@ -174,6 +259,60 @@ TEST_CASE("D4Pot warm update_structure path is stable", "[d4][capi]") {
   REQUIRE(e1 != e2);
 }
 
+TEST_CASE("D4Pot paramsKey separates distinct configurations", "[d4][params]") {
+  rgpot::D4Config pbe;
+  pbe.functional = "pbe";
+  pbe.charge = 0.0;
+  pbe.atm = true;
+  pbe.periodic = false;
+  rgpot::D4Config blyp = pbe;
+  blyp.functional = "blyp";
+  rgpot::D4Config charged = pbe;
+  charged.charge = 1.0;
+  rgpot::D4Config no_atm = pbe;
+  no_atm.atm = false;
+  rgpot::D4Config periodic = pbe;
+  periodic.periodic = true;
+
+  rgpot::D4Pot a(pbe);
+  rgpot::D4Pot b(blyp);
+  rgpot::D4Pot c(charged);
+  rgpot::D4Pot d(no_atm);
+  rgpot::D4Pot e(periodic);
+  REQUIRE(a.paramsKey() != b.paramsKey());
+  REQUIRE(a.paramsKey() != c.paramsKey());
+  REQUIRE(a.paramsKey() != d.paramsKey());
+  REQUIRE(a.paramsKey() != e.paramsKey());
+
+#ifdef RGPOT_HAS_CACHE
+  AtomMatrix positions(3, 3);
+  std::vector<int> atmtypes;
+  std::array<std::array<double, 3>, 3> box{};
+  fill_water(positions, atmtypes, box);
+  const auto path_template =
+      std::filesystem::temp_directory_path() / "rgpot_d4_params_XXXXXX";
+  const std::string path_pattern = path_template.string();
+  std::vector<char> mutable_path(path_pattern.begin(), path_pattern.end());
+  mutable_path.push_back('\0');
+  REQUIRE(mkdtemp(mutable_path.data()) != nullptr);
+  const std::string db_path(mutable_path.data());
+  {
+    rgpot::cache::PotentialCache cache(db_path);
+    a.setCache(&cache);
+    b.setCache(&cache);
+    (void)a(positions, atmtypes, box);
+    (void)b(positions, atmtypes, box);
+    REQUIRE(cache.counts().computed == 2);
+    (void)a(positions, atmtypes, box);
+    (void)b(positions, atmtypes, box);
+    REQUIRE(cache.counts().served == 2);
+    a.setCache(nullptr);
+    b.setCache(nullptr);
+  }
+  REQUIRE(rocksdb::DestroyDB(db_path, rocksdb::Options()).ok());
+#endif
+}
+
 TEST_CASE("D4Pot reads the species again when only the species change",
           "[d4]") {
   AtomMatrix positions(3, 3);
@@ -195,4 +334,65 @@ TEST_CASE("D4Pot reads the species again when only the species change",
       REQUIRE_THAT(f_reused(i, k), WithinAbs(f_fresh(i, k), 1e-12));
     }
   }
+}
+
+TEST_CASE("D4Pot of a molecule reads no box", "[d4][box]") {
+  const std::vector<double> pos(kWaterPos, kWaterPos + 9);
+  auto run = [&](rgpot::D4Pot &pot, const double *box) {
+    std::vector<double> forces(9, 0.0);
+    const rgpot::ForceInput in{3, pos.data(), kWaterZ, box};
+    rgpot::ForceOut out{};
+    out.F = forces.data();
+    pot.forceBatch(rgpot::ForceBatch{.nSystems = 1, .in = &in, .out = &out});
+    return std::make_pair(out.energy, forces);
+  };
+  const double wide[9] = {100.0, 0.0, 0.0, 0.0, 100.0, 0.0, 0.0, 0.0, 100.0};
+
+  rgpot::D4Pot boxed;
+  const auto with_box = run(boxed, wide);
+
+  // The first call builds the structure, the second updates it; neither
+  // may read a box that was not passed.
+  rgpot::D4Pot open;
+  const auto first = run(open, nullptr);
+  const auto warm = run(open, nullptr);
+  REQUIRE(first.first == with_box.first);
+  REQUIRE(first.second == with_box.second);
+  REQUIRE(warm.first == with_box.first);
+  REQUIRE(warm.second == with_box.second);
+
+#ifdef RGPOT_HAS_CACHE
+  const std::string db_path =
+      (std::filesystem::temp_directory_path() /
+       ("rgpot_d4_null_box_" +
+        std::to_string(
+            std::chrono::steady_clock::now().time_since_epoch().count())))
+          .string();
+  {
+    rgpot::cache::PotentialCache cache(db_path);
+    open.setCache(&cache);
+    const auto cached_cold = run(open, nullptr);
+    const auto cached_warm = run(open, nullptr);
+    REQUIRE(cache.counts().computed == 1);
+    REQUIRE(cache.counts().served == 1);
+    REQUIRE(cached_cold.first == with_box.first);
+    REQUIRE(cached_cold.second == with_box.second);
+    REQUIRE(cached_warm.first == with_box.first);
+    REQUIRE(cached_warm.second == with_box.second);
+    const double zero_box[9] = {};
+    (void)run(open, zero_box);
+    REQUIRE(cache.counts().computed == 2);
+    REQUIRE(cache.counts().served == 1);
+    (void)run(open, wide);
+    REQUIRE(cache.counts().computed == 3);
+    REQUIRE(cache.counts().served == 1);
+    open.setCache(nullptr);
+  }
+  REQUIRE(rocksdb::DestroyDB(db_path, rocksdb::Options()).ok());
+#endif
+
+  rgpot::D4Config lattice_config;
+  lattice_config.periodic = true;
+  rgpot::D4Pot lattice(lattice_config);
+  REQUIRE_THROWS_AS(run(lattice, nullptr), std::invalid_argument);
 }

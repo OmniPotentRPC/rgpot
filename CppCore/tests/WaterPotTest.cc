@@ -3,15 +3,19 @@
 
 #include <algorithm>
 #include <array>
+#include <atomic>
 #include <cmath>
 #include <cstddef>
 #include <cstdio>
+#include <thread>
 #include <vector>
 
 #include <catch2/catch_all.hpp>
 
 #include "rgpot/Water/WaterPots.hpp"
+#include "rgpot/Water/ccl.hpp"
 #include "rgpot/Water/potential_base.hpp"
+#include "rgpot/Water/zhu_philpott.hpp"
 
 using Catch::Matchers::WithinAbs;
 
@@ -174,4 +178,66 @@ TEST_CASE("computePt keeps an LJ pair when one atom is fixed", "[water][pt]") {
   for (double component : both.second) {
     REQUIRE(component == 0.0);
   }
+}
+
+TEST_CASE("Ccl::computeHH_O_ handles null fixed mask without crashing", "[water]") {
+  forcefields::Ccl ccl;
+  double pos[9] = {0.80, 0.10, 0.50, -0.70, 0.05, 0.55, 0.0, 0.0, 0.0};
+  double forces[9] = {};
+  double energy = 0.0;
+  double box[3] = {40.0, 40.0, 40.0};
+  ccl.computeHH_O_(3, pos, forces, energy, box);
+  REQUIRE(std::isfinite(energy));
+  REQUIRE(energy > 0.0);
+}
+
+TEST_CASE("ZhuPhilpott copy and assignment preserve cutoff and switching width", "[water]") {
+  forcefields::ZhuPhilpott<> src(9.25, 1.75);
+  forcefields::ZhuPhilpott<> copied(src);
+  CHECK_THAT(copied.getCutoff(), WithinAbs(9.25, 1e-12));
+  CHECK_THAT(copied.getSwitchingWidth(), WithinAbs(1.75, 1e-12));
+
+  forcefields::ZhuPhilpott<> assigned(5.0, 0.5);
+  assigned = src;
+  CHECK_THAT(assigned.getCutoff(), WithinAbs(9.25, 1e-12));
+  CHECK_THAT(assigned.getSwitchingWidth(), WithinAbs(1.75, 1e-12));
+}
+
+TEST_CASE("Water potentials are thread-safe across distinct boxes", "[water]") {
+  rgpot::TIP4PPot tip4p(rgpot::WaterConfig{});
+  rgpot::SPCEPot spce(rgpot::WaterConfig{});
+  const std::vector<int> types = {1, 1, 8};
+  const auto pos = waterPositions();
+  const auto [ref_t, ref_ft, ref_vt] = tip4p(pos, types, kBox);
+  const auto [ref_s, ref_fs, ref_vs] = spce(pos, types, kBox);
+  (void)ref_ft;
+  (void)ref_vt;
+  (void)ref_fs;
+  (void)ref_vs;
+
+  std::vector<std::thread> threads;
+  std::atomic<int> failures{0};
+  for (int t = 0; t < 4; ++t) {
+    threads.emplace_back([&, t]() {
+      auto box = kBox;
+      box[0][0] = 35.0 + t * 2.0;
+      box[1][1] = 35.0 + t * 2.0;
+      box[2][2] = 35.0 + t * 2.0;
+      for (int iter = 0; iter < 50; ++iter) {
+        const auto [e1, f1, v1] = tip4p(pos, types, box);
+        const auto [e2, f2, v2] = spce(pos, types, box);
+        (void)f1;
+        (void)v1;
+        (void)f2;
+        (void)v2;
+        if (std::abs(e1 - ref_t) > 1e-9 || std::abs(e2 - ref_s) > 1e-9) {
+          failures.fetch_add(1, std::memory_order_relaxed);
+        }
+      }
+    });
+  }
+  for (auto &th : threads) {
+    th.join();
+  }
+  REQUIRE(failures.load() == 0);
 }

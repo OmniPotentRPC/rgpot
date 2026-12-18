@@ -11,8 +11,8 @@ project = "rgpot"
 copyright = "2025--present, rgpot developers"
 author = "Rohit Goswami"
 # [[[cog import rgpot_version as v; cog.outl(f'version = "{v.VERSION}"'); cog.outl(f'release = "{v.VERSION}"')]]]
-version = "3.7.1"
-release = "3.7.1"
+version = "3.9.0"
+release = "3.9.0"
 # [[[end]]]
 # Navbar falls back to html_logo when light_logo/dark_logo are unset.
 html_logo = "_static/logo-light.svg"
@@ -22,6 +22,7 @@ html_favicon = "_static/favicons/favicon.svg"
 extensions = [
     "doxyrest",
     "cpplexer",
+    "myst_parser",
     "sphinx.ext.intersphinx",
     "sphinx_sitemap",
     "sphinxcontrib_rust",
@@ -40,6 +41,7 @@ intersphinx_mapping = {
 # -- sphinxcontrib-rust configuration ----------------------------------------
 rust_crates = {
     "rgpot_core": os.path.abspath("../../rgpot-core/"),
+    "rgpot_pair": os.path.abspath("../../rgpot-pair/"),
 }
 rust_doc_dir = os.path.join(os.path.dirname(os.path.abspath(__file__)), "crates")
 rust_rustdoc_fmt = "rst"
@@ -48,13 +50,14 @@ rust_generate_mode = "always"
 # -- sphinx-rustdoc-postprocess configuration --------------------------------
 rustdoc_postprocess_toctree_target = "api/index.rst"
 rustdoc_postprocess_toctree_rst = """
-Rust API (``rgpot-core``)
--------------------------
+Rust API (``rgpot-core`` and ``rgpot-pair``)
+---------------------------------------------
 
 .. toctree::
    :maxdepth: 2
 
    ../crates/rgpot_core/lib
+   ../crates/rgpot_pair/lib
 """
 
 # -- Options for HTML output -------------------------------------------------
@@ -155,7 +158,12 @@ html_baseurl = "https://rgpot.rgoswami.me/"
 # Sphinx sets language to "en". The default sitemap scheme is
 # {lang}{version}{link}, so every page would be published under /en/.
 sitemap_url_scheme = "{link}"
-html_extra_path = ["robots.txt", "llms.txt", "llms-full.txt"]
+
+html_extra_path = [
+    "robots.txt",
+    "../../llms.txt",
+    "../../llms-full.txt",
+]
 
 html_css_files = [
     "custom.css",

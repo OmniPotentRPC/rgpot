@@ -83,11 +83,7 @@ pub unsafe extern "C" fn rgpot_force_input_free(input: *mut rgpot_force_input_t)
 /// sets it.
 #[no_mangle]
 pub unsafe extern "C" fn rgpot_force_out_create() -> rgpot_force_out_t {
-    rgpot_force_out_t {
-        forces: std::ptr::null_mut(),
-        energy: 0.0,
-        variance: 0.0,
-    }
+    rgpot_force_out_t::default()
 }
 
 #[cfg(test)]
@@ -102,12 +98,7 @@ mod tests {
         let mut box_ = [10.0_f64; 9];
 
         let input = unsafe {
-            rgpot_force_input_create(
-                2,
-                pos.as_mut_ptr(),
-                atmnrs.as_mut_ptr(),
-                box_.as_mut_ptr(),
-            )
+            rgpot_force_input_create(2, pos.as_mut_ptr(), atmnrs.as_mut_ptr(), box_.as_mut_ptr())
         };
 
         assert!(!input.positions.is_null());
@@ -150,12 +141,7 @@ mod tests {
         let mut box_ = [0.0_f64; 9];
 
         let input = unsafe {
-            rgpot_force_input_create(
-                3,
-                pos.as_mut_ptr(),
-                atmnrs.as_mut_ptr(),
-                box_.as_mut_ptr(),
-            )
+            rgpot_force_input_create(3, pos.as_mut_ptr(), atmnrs.as_mut_ptr(), box_.as_mut_ptr())
         };
 
         assert_eq!(unsafe { input.n_atoms() }, Some(3));

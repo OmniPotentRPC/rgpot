@@ -61,6 +61,22 @@ let P = import "pins.ncl" in
       },
     },
 
+  # Builds the linkcell and minimage libraries librgpot loads at run time,
+  # at the commits third_party/linkcell/PIN and third_party/minimage/PIN
+  # name, and exports RGPOT_LINKCELL_LIBRARY and RGPOT_MINIMAGE_LIBRARY
+  # (ci/gha/build-linkcell.sh, ci/gha/build-minimage.sh).
+  linkcell_runtime = {
+    name = "Build the linkcell and minimage runtimes",
+    uses = "./.github/actions/linkcell",
+  },
+
+  linkcell_runtime_for = fun triple =>
+    {
+      name = "Build the linkcell and minimage runtimes",
+      uses = "./.github/actions/linkcell",
+      with = { target = triple },
+    },
+
   ensure_potctl = {
     name = "Ensure potctl (OS-matched portable/fat artifact)",
     uses = P.ensure_potctl,
@@ -141,11 +157,12 @@ let P = import "pins.ncl" in
   eval "$(potctl ci darwin-env)"
 "%,
 
-  concurrency_ref = fun group_prefix =>
-    {
-      group = "%{group_prefix}-${{ github.ref }}",
-      "cancel-in-progress" = true,
-    },
+  # One group per workflow and pull request. A superseded run is cancelled.
+  # A push to main, or any tag, is left to finish.
+  concurrency_cancel = {
+    group = "${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}",
+    "cancel-in-progress" = "${{ github.event_name == 'pull_request' || (github.ref != 'refs/heads/main' && !startsWith(github.ref, 'refs/tags/')) }}",
+  },
 
   # Push stays on main. Pull requests also target develop, the integration branch.
   on_main_pr = {

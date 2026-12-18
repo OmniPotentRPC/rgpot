@@ -8,6 +8,7 @@ use std::io::{self, Write};
 use std::path::Path;
 use std::sync::atomic::{AtomicU64, Ordering};
 
+/// Bit index `cite` sets in the process citation mask.
 #[derive(Copy, Clone, Debug, Eq, PartialEq, Ord, PartialOrd, Hash)]
 #[repr(usize)]
 pub enum CiteKey {
@@ -15,6 +16,7 @@ pub enum CiteKey {
     Metatomic = 1,
 }
 
+/// One stored citation: key, label, DOI, prose, BibTeX, and the `own` and `always` flags.
 #[derive(Copy, Clone, Debug)]
 pub struct CitationEntry {
     pub key: &'static str,
@@ -26,12 +28,18 @@ pub struct CitationEntry {
     pub always: bool,
 }
 
+/// Short name of this software, `rgpot`.
 pub const SOFTWARE: &str = "rgpot";
+/// Environment variable `is_suppressed` reads, `RGPOT_NO_CITE`.
 pub const ENV_DISABLE: &str = "RGPOT_NO_CITE";
+/// BibTeX file name `emit_citations` writes under `out_dir`.
 pub const BIBTEX_FILENAME: &str = "rgpot_citations.bib";
-pub const BANNER_HEADER: &str = "Please cite the following works for the methods used in this rgpot run:";
+/// Heading line `format_banner` prints between the rules.
+pub const BANNER_HEADER: &str =
+    "Please cite the following works for the methods used in this rgpot run:";
 const ALWAYS_MASK: u64 = 1u64;
 
+/// Citation records. The software record has `always` set.
 pub const ENTRIES: [CitationEntry; 2] = [
     CitationEntry {
         key: "rgpot_software",
@@ -55,15 +63,18 @@ pub const ENTRIES: [CitationEntry; 2] = [
 
 static CITED_MASK: AtomicU64 = AtomicU64::new(ALWAYS_MASK);
 
+/// Set the bit for `key` in the process citation mask.
 pub fn cite(key: CiteKey) {
     let bit = 1u64 << (key as usize);
     CITED_MASK.fetch_or(bit, Ordering::Relaxed);
 }
 
+/// Restore the citation mask to bit 0.
 pub fn reset() {
     CITED_MASK.store(ALWAYS_MASK, Ordering::Relaxed);
 }
 
+/// Active records whose mask bit is set, `always` records first.
 pub fn active_entries() -> Vec<&'static CitationEntry> {
     let mask = CITED_MASK.load(Ordering::Relaxed);
     let mut out = Vec::new();
@@ -87,10 +98,15 @@ fn env_truthy(name: &str) -> bool {
     }
 }
 
+/// True when `cli_no_cite` is set, or `NO_CITE`, `RG_NO_CITE`, or
+/// `RGPOT_NO_CITE` is non-empty and not `0`.
 pub fn is_suppressed(cli_no_cite: bool) -> bool {
     cli_no_cite || env_truthy("NO_CITE") || env_truthy("RG_NO_CITE") || env_truthy(ENV_DISABLE)
 }
 
+/// Banner for the active entries, or an empty string when none are active.
+///
+/// When `bib_written_path` is present, the banner names that path.
 pub fn format_banner(bib_written_path: Option<&str>) -> String {
     let entries = active_entries();
     if entries.is_empty() {
@@ -112,14 +128,13 @@ pub fn format_banner(bib_written_path: Option<&str>) -> String {
             "Full BibTeX written to: {p} (suppress with --no-cite or {ENV_DISABLE}=1)\n"
         ));
     } else {
-        out.push_str(&format!(
-            "(suppress with --no-cite or {ENV_DISABLE}=1)\n"
-        ));
+        out.push_str(&format!("(suppress with --no-cite or {ENV_DISABLE}=1)\n"));
     }
     out.push_str("------------------------------------------------------------------------\n");
     out
 }
 
+/// BibTeX of the active entries, with a blank line after each record.
 pub fn format_bibtex() -> String {
     let mut out = String::new();
     for e in active_entries() {
@@ -129,17 +144,24 @@ pub fn format_bibtex() -> String {
     out
 }
 
+/// Write `format_bibtex` to `path`.
 pub fn write_bibtex(path: &Path) -> io::Result<()> {
     fs::write(path, format_bibtex())
 }
 
+/// Write the banner to stderr.
+///
+/// When `out_dir` is set, also try to write the BibTeX file there.
+/// Return without writing when citations are suppressed.
 pub fn emit_citations(out_dir: Option<&Path>, cli_no_cite: bool) {
     if is_suppressed(cli_no_cite) {
         return;
     }
     let bib_note = out_dir.and_then(|dir| {
         let target = dir.join(BIBTEX_FILENAME);
-        write_bibtex(&target).ok().map(|()| target.display().to_string())
+        write_bibtex(&target)
+            .ok()
+            .map(|()| target.display().to_string())
     });
     let banner = format_banner(bib_note.as_deref());
     let _ = io::stderr().write_all(banner.as_bytes());

@@ -1,0 +1,33 @@
+{
+  "$schema": "https://context7.com/schema/context7.json",
+  "projectTitle": "rgpot",
+  "description": "Cross-language RPC and C/C++/Rust/Python potential-energy-surface library with Cap'n Proto Potentials schema and UMA AOTI export.",
+  "excludeFolders": [
+    "benches",
+    "benchflow",
+    "benchmarks",
+    "branding",
+    "ci",
+    "cmake",
+    "lean",
+    "scripts",
+    "subprojects",
+    "tests",
+    "third_party",
+    "tools",
+    ".github"
+  ],
+  "excludeFiles": [
+    "CHANGELOG.md",
+    "CODE_OF_CONDUCT.md",
+    "Cargo.lock",
+    "DEADCODE.md",
+    "LICENSE",
+    "Snakefile",
+    "asv.conf.json",
+    "codecov.yml",
+    "meson_options.txt",
+    "pixi.lock"
+  ],
+  "rules": []
+}
