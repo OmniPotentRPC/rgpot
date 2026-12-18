@@ -36,7 +36,11 @@ namespace {
 thread_local bool g_linkcell_exiting = false;
 pthread_key_t g_linkcell_exit_key = 0;
 
-void mark_linkcell_exit(void *) { g_linkcell_exiting = true; }
+void mark_linkcell_exit(void *) {
+  g_linkcell_exiting = true;
+  detail::setImageLibraryRetireHook(
+      []() noexcept { return g_linkcell_exiting; });
+}
 
 void arm_linkcell_exit_key() noexcept {
   // Apple runs dynamic key destructors oldest key first, and C++ and
@@ -379,8 +383,22 @@ neighborRequest(double radius, const bool periodic[3], const double lattice[9],
 void retireLinkcellThread() noexcept {
 #if defined(__APPLE__)
   g_linkcell_exiting = true;
+  detail::setImageLibraryRetireHook(
+      []() noexcept { return g_linkcell_exiting; });
 #endif
 }
+
+#if defined(__APPLE__)
+namespace {
+struct ArmImageRetireHook {
+  ArmImageRetireHook() noexcept {
+    detail::setImageLibraryRetireHook(
+        []() noexcept { return g_linkcell_exiting; });
+  }
+};
+const ArmImageRetireHook arm_image_retire_hook{};
+} // namespace
+#endif
 
 BuiltGrid buildGrid(const double *xyz, std::size_t n, const double *box9,
                     const bool periodic[3], double search,
@@ -473,19 +491,6 @@ BuiltGrid buildGrid(const double *xyz, std::size_t n, const double *box9,
 }
 
 namespace {
-
-/// One of a self-image pair `±S`, the vesin half-list rule. The opposite
-/// shift is the same image, so the walk keeps this one.
-bool keepSelfShift(int h, int k, int l) noexcept {
-  const int sum = h + k + l;
-  if (sum < 0) {
-    return false;
-  }
-  if (sum == 0 && (l < 0 || (l == 0 && k < 0))) {
-    return false;
-  }
-  return h != 0 || k != 0 || l != 0;
-}
 
 /// Shifts that can meet the cutoff on one axis. A non-periodic axis has
 /// none. The caller has already refused a shell count past the cap, so a

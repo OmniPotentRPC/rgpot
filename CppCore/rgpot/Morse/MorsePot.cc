@@ -899,7 +899,12 @@ void MorsePot::updateNeighbours(const ForceInput &in) const {
   // The cell walk is slower than the stored list from about 20k atoms
   // upward (measured at 108k and 1M). Auto stores there.
   nlist::Mode mode = mode_;
-  if (mode == nlist::Mode::Auto && in.nAtoms >= 20000) {
+  // The image sum does not read the stored pairs. Past this count the
+  // quadratic list dominates a short cell, so Auto streams.
+  if (mode == nlist::Mode::Auto && in.nAtoms >= 4096 &&
+      cutoffPastHalfFace(in.box)) {
+    mode = nlist::Mode::Stream;
+  } else if (mode == nlist::Mode::Auto && in.nAtoms >= 20000) {
     mode = nlist::Mode::Stored;
   }
   const double skin = mode == nlist::Mode::Stream ? 0.0 : neighbourSkin(cuttOffR);

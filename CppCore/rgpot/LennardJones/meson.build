@@ -10,11 +10,23 @@ _lj_kernel = static_library(
     pic: true,
     install: false,
 )
+# The short-cell walk lives in this unit. A debug server still runs the
+# bridge stress test, so the unit is built at optimisation 3. The wide-cell
+# sources keep the build's own optimisation.
+lj_images = static_library(
+    'lj_images',
+    'LJImages.cc',
+    dependencies: _deps,
+    cpp_args: _args,
+    include_directories: ['../../'],
+    pic: true,
+    install: false,
+    override_options: ['optimization=3'],
+)
 # Static convenience lib; ships inside the librgpot umbrella (link_whole).
 lennard_jones = static_library(
     'lennard_jones',
     'LJPot.cc',
-    'LJImages.cc',
     'LJClusterPot.cc',
     dependencies: _deps,
     # Contraction off, from _args in CppCore/meson.build: the cluster
@@ -22,7 +34,7 @@ lennard_jones = static_library(
     # pair in that order.
     cpp_args: _args,
     include_directories: ['../../'],
-    link_whole: [_lj_kernel],
+    link_whole: [_lj_kernel, lj_images],
     pic: true,
     install: false,
 )

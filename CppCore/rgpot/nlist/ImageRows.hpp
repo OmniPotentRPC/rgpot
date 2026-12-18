@@ -3,8 +3,9 @@
 // Copyright 2023--present rgpot developers
 //
 // Every periodic image of every pair inside a cutoff, read from the
-// linkcell row grid in blocks. MultiImage.hpp turns the rows into the
-// calls of visitHalfImages.
+// linkcell row grid in blocks, or enumerated directly when that grid
+// cannot bin. MultiImage.hpp uses these rows when it does not bin the
+// cell itself.
 
 #include "rgpot/rgpot_api.h"
 

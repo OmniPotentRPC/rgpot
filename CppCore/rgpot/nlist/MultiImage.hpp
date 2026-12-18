@@ -10,14 +10,16 @@
  * periodic face spacing. Past that, a pair can have multiple periodic images
  * inside the cutoff, and an atom can see translations of itself.
  *
- * This header walks those images. The candidates are the rows of
- * HalfImageWalk, which reads them from the linkcell row grid: every image
- * of every pair within a radius a little wider than the cutoff. Each image
- * is then measured here from the positions as given and kept by that
- * distance. The product of the per-axis shift counts is bounded, so three
- * thin faces are refused. A fractional coordinate that is not finite, or
- * whose nearest integer plus the extent does not fit in an `int` index, is
- * refused the same way.
+ * This header walks those images. An orthogonal cell bins the atoms, each
+ * bin at least as wide as the cutoff, and enumerates the lattice shifts of
+ * each neighbour-bin pair. A sheared cell, a thread whose neighbour library
+ * has already been released, and a cell those bins will not cover use
+ * HalfImageWalk. That walk reads the linkcell row grid, or every pair when
+ * the grid cannot bin. Each image is measured from the positions as given
+ * and kept by that distance. The product of the per-axis shift counts is
+ * bounded, so three thin faces are refused. A fractional coordinate that is
+ * not finite, or whose nearest integer plus the extent does not fit in an
+ * `int` index, is refused the same way.
  *
  * visitHalfImages keeps a separation strictly inside the cutoff.
  * visitInclusiveHalfImages keeps a pair that lands on the cutoff.
@@ -25,6 +27,7 @@
  */
 
 #include "rgpot/nlist/ImageRows.hpp"
+#include "rgpot/nlist/ImageBins.hpp"
 
 #include <array>
 #include <cmath>
@@ -213,9 +216,10 @@ inline int inclusiveExtent(double cutoff, double spacing, int axis,
 /// in the positive half space of the shift.
 /// Throws `std::invalid_argument` for a singular cell, an image extent or
 /// image count past the cap, a non-finite fractional coordinate, or one
-/// whose nearest integer plus the extent does not fit in `int`. A valid
-/// cell the row grid cannot bin is walked as every pair. Throws
-/// `std::runtime_error` when the linkcell library cannot be loaded.
+/// whose nearest integer plus the extent does not fit in `int`. An
+/// orthogonal cell is binned. Anything else is HalfImageWalk, which walks
+/// every pair when the row grid cannot bin. Throws `std::runtime_error`
+/// when that walk needs a library and none loads.
 template <typename Fn>
 void visitHalfImages(const double *pos, std::size_t n, const double *box,
                      const std::array<bool, 3> &periodic, double cutoff,
@@ -260,6 +264,10 @@ void visitHalfImages(const double *pos, std::size_t n, const double *box,
     (void)detail::imageCenter(inverse[0] * dx0 + inverse[3] * dy0 + inverse[6] * dz0, extent[0]);
     (void)detail::imageCenter(inverse[1] * dx0 + inverse[4] * dy0 + inverse[7] * dz0, extent[1]);
     (void)detail::imageCenter(inverse[2] * dx0 + inverse[5] * dy0 + inverse[8] * dz0, extent[2]);
+  }
+  if (detail::tryOrthogonalImages<false>(pos, n, box, extent, inverse, cutoff,
+                                        nullptr, fn)) {
+    return;
   }
   const double cut2 = cutoff * cutoff;
   HalfImageWalk walk(pos, n, box, periodic, cutoff);
@@ -341,6 +349,10 @@ void visitInclusiveHalfImages(const double *pos, std::size_t n,
     (void)detail::inclusiveImageCenter(
         inverse[2] * dx0 + inverse[5] * dy0 + inverse[8] * dz0, extent[2],
         kernel);
+  }
+  if (detail::tryOrthogonalImages<true>(pos, n, box, extent, inverse, cutoff,
+                                       coincident, fn)) {
+    return;
   }
   const double cut2 = cutoff * cutoff;
   HalfImageWalk walk(pos, n, box, periodic, cutoff);

@@ -3,13 +3,24 @@
 # Contraction off. sumPairs inlines the half walk into this file, and a
 # compiler that contracts across statements would make that copy differ
 # from a later unfused reference on a target with a fused multiply-add.
-mie = static_library(
-    'mie',
-    'MiePot.cc',
+# Short-cell images. Debug builds compile this unit at optimisation 3.
+mie_images = static_library(
+    'mie_images',
     'MieImages.cc',
     dependencies: _deps,
     cpp_args: _args,
     include_directories: ['../../'],
+    pic: true,
+    install: false,
+    override_options: ['optimization=3'],
+)
+mie = static_library(
+    'mie',
+    'MiePot.cc',
+    dependencies: _deps,
+    cpp_args: _args,
+    include_directories: ['../../'],
+    link_whole: [mie_images],
     pic: true,
     install: false,
 )

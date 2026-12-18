@@ -2,13 +2,24 @@
 # Contraction off. sumPairs inlines the half walk into this file, and a
 # compiler that contracts across statements would make that copy differ
 # from a later unfused reference on a target with a fused multiply-add.
-buckingham = static_library(
-    'buckingham',
-    'BuckinghamPot.cc',
+# Short-cell images. Debug builds compile this unit at optimisation 3.
+buckingham_images = static_library(
+    'buckingham_images',
     'BuckinghamImages.cc',
     dependencies: _deps,
     cpp_args: _args,
     include_directories: ['../../'],
+    pic: true,
+    install: false,
+    override_options: ['optimization=3'],
+)
+buckingham = static_library(
+    'buckingham',
+    'BuckinghamPot.cc',
+    dependencies: _deps,
+    cpp_args: _args,
+    include_directories: ['../../'],
+    link_whole: [buckingham_images],
     pic: true,
     install: false,
 )
