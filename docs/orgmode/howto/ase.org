@@ -49,15 +49,16 @@ engine plugin and remains available by passing the object returned by
 =rgpot_lammps_potential=.
 
 The other keyword arguments go to that class's constructor, apart from the
-calculator's own =numerical_stress= and =stress_step= and ASE's =label=,
-=directory=, =restart=, =ignore_bad_restart_file= and =atoms=.
+calculator's own =numerical_stress=, =stress_step= and =tile_short_cells= and
+ASE's =label=, =directory=, =restart=, =ignore_bad_restart_file= and =atoms=.
 A name the constructor does not take raises =ValueError= and lists the names it
 does take.
 =numerical_stress= and =stress_step= are calculator parameters, defaulting to
 off and =1e-6=.
+=tile_short_cells= is a calculator parameter and defaults to true.
 =set= changes them and does not pass them to the potential.
 =todict= keeps a value that differs from the default, so a rebuilt calculator
-uses the same stress method.
+uses the same stress method and the same tiling choice.
 
 #+begin_src python
 RgpotCalculator("morse", De=0.3429, a=1.3588, re=2.866, cutoff=7.7)
@@ -138,16 +139,28 @@ Hessian.
 
 ** Periodic boundaries
 
-Kernels that report periodic support take the minimum image of each pair.
-For those kernels the calculator turns every ASE geometry into a kernel call
-with the same energy as the infinite system:
+Kernels that report periodic support take the minimum image of each pair while
+every periodic face is wider than twice the cutoff.
+A narrower face is not one rule.
+Some kernels sum every image inside the cutoff, and others keep one minimum
+image.
+=tile_short_cells= chooses the call and defaults to true.
+The default turns an ASE geometry into a kernel call with the same energy as the
+infinite system.
+=tile_short_cells= false does that only for a kernel that sums every image, not
+for a kernel that keeps one minimum image:
 
-- A periodic cell whose perpendicular width along a periodic axis is at most
-  twice the kernel cutoff is tiled into a supercell that is wider.
+- With =tile_short_cells= left true, a periodic cell whose perpendicular width
+  along a periodic axis is at most twice the kernel cutoff is tiled into a
+  supercell that is wider.
   The energy is divided by the number of copies and the forces of the first copy
   are returned.
   An 8.5 Angstrom LJ cutoff tiles a cubic 32-atom argon cell, 10.52 Angstrom
   wide, into 8 copies, two along each axis.
+- With =tile_short_cells= false, that short cell is passed to the kernel.
+  A kernel that sums every image matches the tiled energy and forces.
+  A kernel that keeps one minimum image does not.
+  A kernel that refuses a short cell raises.
 - =pbc= false on every axis is a cluster.
   The kernel sees a cube whose side is at least 100 Angstrom and at least the
   cluster extent plus twice the cutoff, so no image enters the cutoff.
@@ -178,7 +191,8 @@ Muller-Brown), has no cutoff (WaterH), is defined by one minimum image (D2 CPMD)
 or runs in an external engine (i-PI, LAMMPS) has the built-in entry 0 and is not
 tiled.
 A potential with no cutoff in any of these forms raises =ValueError= when the
-calculator is built, because a cutoff of 0 would skip the tiling and give the
+calculator is built.
+Assuming 0 would skip tiling, and a minimum-image kernel would then give the
 wrong energy in a short cell.
 Its cluster box is the 100 Angstrom cube while the cluster spans less than 50
 Angstrom, and twice the extent beyond that.
@@ -251,9 +265,10 @@ pair at one geometry.
 |  8192 | Morse (Cu) | =MorsePotential= |   43.953 |  3920.955 |        89.2 |        1.8e-14 |
 |  8192 | EAM-Al     | =EAM= (analytic) |   71.224 | 14602.657 |       205.0 |        4.8e-13 |
 
-Some cells are narrower than twice the cutoff, so rgpot evaluates a tiled
-supercell where ASE's neighbour list walks the images: at 64 atoms LJ, Morse and
-EAM-Al run 4, 18 and 4 copies, and at 1024 atoms Morse runs 2.
+Some cells are narrower than twice the cutoff.
+The timed runs leave =tile_short_cells= at its default, so rgpot evaluates a
+tiled supercell where ASE's neighbour list walks the images: at 64 atoms LJ,
+Morse and EAM-Al run 4, 18 and 4 copies, and at 1024 atoms Morse runs 2.
 The rgpot column includes that cost.
 
 ** Batches
