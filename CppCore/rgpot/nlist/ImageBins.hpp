@@ -181,20 +181,24 @@ bool tryOrthogonalImages(const double *pos, std::size_t n, const double *box,
     }
     const auto ii = static_cast<std::int32_t>(i);
     const auto jj = static_cast<std::int32_t>(j);
-    for (int h = lo[0]; h <= hi[0]; ++h) {
+    // The window may end on the largest int.
+    // An int index cannot advance past that value, so the walk
+    // counts in a wider integer and stays inside the cutoff.
+    for (std::int64_t h = lo[0]; h <= hi[0]; ++h) {
       const double dx = delta[0] - static_cast<double>(h) * edges[0];
       const double x2 = dx * dx;
       if (x2 > cut2) {
         continue;
       }
-      for (int k = lo[1]; k <= hi[1]; ++k) {
+      for (std::int64_t k = lo[1]; k <= hi[1]; ++k) {
         const double dy = delta[1] - static_cast<double>(k) * edges[1];
         const double xy2 = x2 + dy * dy;
         if (xy2 > cut2) {
           continue;
         }
-        for (int l = lo[2]; l <= hi[2]; ++l) {
-          if (i == j && !keepSelfShift(h, k, l)) {
+        for (std::int64_t l = lo[2]; l <= hi[2]; ++l) {
+          if (i == j && !keepSelfShift(static_cast<int>(h), static_cast<int>(k),
+                                       static_cast<int>(l))) {
             continue;
           }
           const double dz = delta[2] - static_cast<double>(l) * edges[2];
