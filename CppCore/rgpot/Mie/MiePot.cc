@@ -5,8 +5,11 @@
  * @brief Mie energy, force and Cauchy stress.
  *
  * The pair term matches LAMMPS pair_style mie/cut in metal units: eV and
- * Angstrom, with the optional energy shift of pair_modify shift. The
- * minimum image is the neighbour layer's image. A call writes stress
+ * Angstrom, with the optional energy shift of pair_modify shift. While
+ * twice the cutoff is at most every face spacing, the minimum image is
+ * the neighbour layer's image. A narrower face sums every periodic image
+ * inside the cutoff, including an atom's own lattice translations. That
+ * sum is compiled apart from the stored-list walk. A call writes stress
  * only when ForceInput::compute_stress is set.
  */
 
@@ -30,8 +33,8 @@ namespace rgpot {
 namespace {
 
 void requireCoeff(double epsilon, double sigma, double n, double m) {
-  if (!std::isfinite(epsilon) || !std::isfinite(sigma) || !(sigma > 0.0) || !std::isfinite(n) ||
-      !std::isfinite(m) || !(m > 0.0) || !(n > m)) {
+  if (!std::isfinite(epsilon) || !std::isfinite(sigma) || !(sigma > 0.0) ||
+      !std::isfinite(n) || !std::isfinite(m) || !(m > 0.0) || !(n > m)) {
     throw std::invalid_argument(
         "MiePot: epsilon must be finite, sigma must be positive, and the "
         "repulsive exponent must exceed the positive attractive exponent");
@@ -61,8 +64,8 @@ bool valuesFinite(const double *values, std::size_t count) {
 
 // Same products as publishCauchyStress. A quotient that is not finite stays
 // in the scratch tensor so the publish check can see it.
-void cauchyFromStrain(const double acc[6], double volume, bool request, double out[9],
-                      int &hasStress) {
+void cauchyFromStrain(const double acc[6], double volume, bool request,
+                      double out[9], int &hasStress) {
   std::fill(out, out + 9, 0.0);
   hasStress = 0;
   if (!request || !(volume > 0.0)) {
@@ -87,9 +90,10 @@ void cauchyFromStrain(const double acc[6], double volume, bool request, double o
   hasStress = 1;
 }
 
-void publishFinite(ForceOut *out, const PerAtomOut *atoms, std::size_t nAtoms, double energy,
-                   double variance, const double *force, const double *atomEnergy,
-                   const double *atomVirial, const double stress[9], int hasStress) {
+void publishFinite(ForceOut *out, const PerAtomOut *atoms, std::size_t nAtoms,
+                   double energy, double variance, const double *force,
+                   const double *atomEnergy, const double *atomVirial,
+                   const double stress[9], int hasStress) {
   const bool energyOn = atomEnergy != nullptr;
   const bool virialOn = atomVirial != nullptr;
   const bool finite = std::isfinite(energy) && std::isfinite(variance) &&
@@ -98,7 +102,8 @@ void publishFinite(ForceOut *out, const PerAtomOut *atoms, std::size_t nAtoms, d
                       (!virialOn || valuesFinite(atomVirial, 6 * nAtoms)) &&
                       valuesFinite(stress, 9);
   if (!finite) {
-    throw std::domain_error("MiePot energy, force, per-atom value or stress is not finite");
+    throw std::domain_error(
+        "MiePot energy, force, per-atom value or stress is not finite");
   }
   std::copy_n(force, 3 * nAtoms, out->F);
   out->energy = energy;
@@ -120,8 +125,8 @@ double MiePot::bareEnergy(const Coeff &c, double r) {
   return c.prefactor * (std::pow(sr, c.n) - std::pow(sr, c.m));
 }
 
-MiePot::Coeff MiePot::coefficient(double epsilon, double sigma, double n, double m, bool shift,
-                                  double cutoff) {
+MiePot::Coeff MiePot::coefficient(double epsilon, double sigma, double n,
+                                  double m, bool shift, double cutoff) {
   requireCoeff(epsilon, sigma, n, m);
   Coeff out;
   out.epsilon = epsilon;
@@ -133,7 +138,8 @@ MiePot::Coeff MiePot::coefficient(double epsilon, double sigma, double n, double
   if (shift) {
     out.shift = bareEnergy(out, cutoff);
     if (!std::isfinite(out.shift)) {
-      throw std::invalid_argument("MiePot: the energy at the cutoff is not finite");
+      throw std::invalid_argument(
+          "MiePot: the energy at the cutoff is not finite");
     }
   }
   return out;
@@ -142,13 +148,14 @@ MiePot::Coeff MiePot::coefficient(double epsilon, double sigma, double n, double
 MiePot::MiePot() : MiePot(MieConfig{}) {}
 
 MiePot::MiePot(const MieConfig &c)
-    : Potential(PotType::Mie), m_config{c}, m_cutoff{c.cutoff}, m_cutoff2{c.cutoff * c.cutoff},
-      m_uniform{c.pairs.empty()} {
+    : Potential(PotType::Mie), m_config{c}, m_cutoff{c.cutoff},
+      m_cutoff2{c.cutoff * c.cutoff}, m_uniform{c.pairs.empty()} {
   if (!(c.cutoff > 0.0) || !std::isfinite(c.cutoff)) {
     throw std::invalid_argument("MiePot: cutoff must be positive and finite");
   }
   // Uniform coefficients are checked even when a species table is used.
-  const Coeff uniformCoeff = coefficient(c.epsilon, c.sigma, c.n, c.m, c.shift, c.cutoff);
+  const Coeff uniformCoeff =
+      coefficient(c.epsilon, c.sigma, c.n, c.m, c.shift, c.cutoff);
 
   Fnv1a fp;
   fp.u64(kKernelVersion);
@@ -181,10 +188,16 @@ MiePot::MiePot(const MieConfig &c)
       throw std::invalid_argument("MiePot: atomic numbers must be positive");
     }
     requireCoeff(p.epsilon, p.sigma, p.n, p.m);
-    Key key{std::min(p.z1, p.z2), std::max(p.z1, p.z2), p.epsilon, p.sigma, p.n, p.m};
+    Key key{std::min(p.z1, p.z2),
+            std::max(p.z1, p.z2),
+            p.epsilon,
+            p.sigma,
+            p.n,
+            p.m};
     for (const Key &prev : keys) {
       if (prev.z1 == key.z1 && prev.z2 == key.z2) {
-        throw std::invalid_argument("MiePot: pair coefficients are given twice");
+        throw std::invalid_argument(
+            "MiePot: pair coefficients are given twice");
       }
     }
     keys.push_back(key);
@@ -203,7 +216,8 @@ MiePot::MiePot(const MieConfig &c)
   const std::size_t nSpecies = m_z.size();
   m_coeff.assign(nSpecies * nSpecies, Coeff{});
   for (const Key &key : keys) {
-    const Coeff coeff = coefficient(key.epsilon, key.sigma, key.n, key.m, c.shift, c.cutoff);
+    const Coeff coeff =
+        coefficient(key.epsilon, key.sigma, key.n, key.m, c.shift, c.cutoff);
     const auto i = static_cast<std::size_t>(typeOf(key.z1));
     const auto j = static_cast<std::size_t>(typeOf(key.z2));
     m_coeff[i * nSpecies + j] = coeff;
@@ -238,12 +252,18 @@ void MiePot::forceImpl(const ForceInput &in, ForceOut *out) const {
   compute(in, out, nullptr);
 }
 
-void MiePot::forcePerAtom(const ForceInput &in, ForceOut *out, const PerAtomOut &atoms) const {
+void MiePot::forcePerAtom(const ForceInput &in, ForceOut *out,
+                          const PerAtomOut &atoms) const {
   guardForceCall(in, out, kernelNeedsCell(*this), !m_uniform);
   compute(in, out, &atoms);
 }
 
-void MiePot::compute(const ForceInput &in, ForceOut *out, const PerAtomOut *atoms) const {
+void MiePot::compute(const ForceInput &in, ForceOut *out,
+                     const PerAtomOut *atoms) const {
+  if (cutoffPastHalfFace(in.box)) {
+    computeAllImages(in, out, atoms);
+    return;
+  }
   const auto nAtoms = static_cast<std::size_t>(in.nAtoms);
   if (nAtoms < 2) {
     std::vector<double> force(3 * nAtoms, 0.0);
@@ -264,9 +284,10 @@ void MiePot::compute(const ForceInput &in, ForceOut *out, const PerAtomOut *atom
     const double strain[6] = {};
     double stress[9];
     int hasStress = 0;
-    cauchyFromStrain(strain, cellVolume(in.box), in.compute_stress, stress, hasStress);
-    publishFinite(out, atoms, nAtoms, 0.0, 0.0, force.data(), energyRows, virialRows, stress,
-                  hasStress);
+    cauchyFromStrain(strain, cellVolume(in.box), in.compute_stress, stress,
+                     hasStress);
+    publishFinite(out, atoms, nAtoms, 0.0, 0.0, force.data(), energyRows,
+                  virialRows, stress, hasStress);
     return;
   }
 
@@ -277,8 +298,9 @@ void MiePot::compute(const ForceInput &in, ForceOut *out, const PerAtomOut *atom
     for (std::size_t i = 0; i < nAtoms; ++i) {
       const int t = typeOf(in.atmnrs[i]);
       if (t < 0) {
-        throw std::invalid_argument("MiePot: no coefficients for atomic number " +
-                                    std::to_string(in.atmnrs[i]));
+        throw std::invalid_argument(
+            "MiePot: no coefficients for atomic number " +
+            std::to_string(in.atmnrs[i]));
       }
       types[i] = t;
       seen[static_cast<std::size_t>(t)] += 1;
@@ -292,9 +314,9 @@ void MiePot::compute(const ForceInput &in, ForceOut *out, const PerAtomOut *atom
           continue;
         }
         if (!m_coeff[a * nTypes + b].present) {
-          throw std::invalid_argument("MiePot: no coefficients for atomic numbers " +
-                                      std::to_string(m_z[a]) + " and " +
-                                      std::to_string(m_z[b]));
+          throw std::invalid_argument(
+              "MiePot: no coefficients for atomic numbers " +
+              std::to_string(m_z[a]) + " and " + std::to_string(m_z[b]));
         }
       }
     }
@@ -306,22 +328,25 @@ void MiePot::compute(const ForceInput &in, ForceOut *out, const PerAtomOut *atom
   }
   const double skin = mode == nlist::Mode::Stream ? 0.0 : m_cutoff / 5.0;
   const std::array<bool, 3> periodic{{true, true, true}};
-  nlist::updateCells(neighbours_, in.pos, nAtoms, in.box, m_cutoff, skin, nlist::Image::Round, mode,
-                     periodic);
+  nlist::updateCells(neighbours_, in.pos, nAtoms, in.box, m_cutoff, skin,
+                     nlist::Image::Round, mode, periodic);
 
   const Coeff *coeffs = m_coeff.data();
   const int *type = types.data();
   const bool uniform = m_uniform;
   const std::size_t nTypes = m_z.size();
   const double cutoff2 = m_cutoff2;
-  auto term = [=](std::int32_t i, std::int32_t j, double r2, double &energy_pair, double &fscale) {
-    const Coeff &c = uniform ? coeffs[0]
-                             : coeffs[static_cast<std::size_t>(type[i]) * nTypes +
-                                      static_cast<std::size_t>(type[j])];
+  auto term = [=](std::int32_t i, std::int32_t j, double r2,
+                  double &energy_pair, double &fscale) {
+    const Coeff &c = uniform
+                         ? coeffs[0]
+                         : coeffs[static_cast<std::size_t>(type[i]) * nTypes +
+                                  static_cast<std::size_t>(type[j])];
     if (!c.present) {
-      throw std::invalid_argument("MiePot: no coefficients for atomic numbers " +
-                                  std::to_string(in.atmnrs[i]) + " and " +
-                                  std::to_string(in.atmnrs[j]));
+      throw std::invalid_argument(
+          "MiePot: no coefficients for atomic numbers " +
+          std::to_string(in.atmnrs[i]) + " and " +
+          std::to_string(in.atmnrs[j]));
     }
     const double r = std::sqrt(r2);
     const double sr = c.sigma / r;
@@ -356,13 +381,16 @@ void MiePot::compute(const ForceInput &in, ForceOut *out, const PerAtomOut *atom
   double strain[6] = {};
   double *strainPtr = in.compute_stress ? strain : nullptr;
   double energy = 0.0;
-  nlist::sumPairs(neighbours_, nAtoms, kNoTeam, TeamFrom{kNoTeam, kNoTeam, kNoTeam}, cutoff2,
-                  nlist::Overlap::Poison, term, scratch.data(), energy, strainPtr, tally);
+  nlist::sumPairs(neighbours_, nAtoms, kNoTeam,
+                  TeamFrom{kNoTeam, kNoTeam, kNoTeam}, cutoff2,
+                  nlist::Overlap::Poison, term, scratch.data(), energy,
+                  strainPtr, tally);
   double stress[9];
   int hasStress = 0;
-  cauchyFromStrain(strain, cellVolume(in.box), in.compute_stress, stress, hasStress);
-  publishFinite(out, atoms, nAtoms, energy, 0.0, scratch.data(), atomScratch.energy,
-                atomScratch.virial, stress, hasStress);
+  cauchyFromStrain(strain, cellVolume(in.box), in.compute_stress, stress,
+                   hasStress);
+  publishFinite(out, atoms, nAtoms, energy, 0.0, scratch.data(),
+                atomScratch.energy, atomScratch.virial, stress, hasStress);
 }
 
 } // namespace rgpot
