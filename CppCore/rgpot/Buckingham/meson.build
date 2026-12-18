@@ -5,6 +5,7 @@
 buckingham = static_library(
     'buckingham',
     'BuckinghamPot.cc',
+    'BuckinghamImages.cc',
     dependencies: _deps,
     cpp_args: _args,
     include_directories: ['../../'],

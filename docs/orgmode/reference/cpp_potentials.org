@@ -1321,6 +1321,10 @@ explicit BuckinghamPot(const BuckinghamConfig &c);
   A call writes the stress when =ForceInput::compute_stress= is true and the
   cell volume is positive.
   =caps().stress= is true and =caps().periodic= is true.
+  While twice the cutoff is at most every face spacing, each partner contributes
+  its minimum image.
+  A narrower face sums every periodic image inside the cutoff, including an
+  atom's own lattice translations.
 - Errors :: the errors of =rgpot::BuckinghamConfig=.
   =forceImpl= throws =std::invalid_argument= when a species list is set and an
   atom, or a pair inside the cutoff, has no coefficients.
