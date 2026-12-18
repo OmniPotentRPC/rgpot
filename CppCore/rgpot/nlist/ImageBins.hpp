@@ -50,6 +50,10 @@ inline bool keepSelfShift(int h, int k, int l) noexcept {
 using ImageRetireHook = bool (*)() noexcept;
 
 /// Set from exiting threads while others read it, so it is atomic.
+/// Hidden so ELF does not export its local static as STB_GNU_UNIQUE.
+#if (defined(__GNUC__) || defined(__clang__)) && !defined(_WIN32) && !defined(__CYGWIN__)
+__attribute__((visibility("hidden")))
+#endif
 inline std::atomic<ImageRetireHook> &imageRetireHook() noexcept {
   static std::atomic<ImageRetireHook> hook{nullptr};
   return hook;
