@@ -57,9 +57,10 @@ tabulated EAM potentials use on a cell thinner than twice the cutoff, sums every
 image of every pair inside the cutoff, and an atom's own images.
 On an orthogonal cell the atoms are binned, each bin at least as wide as the
 cutoff, and the lattice shifts of a neighbour-bin pair are enumerated.
-A sheared cell, a thread whose neighbour library has already been released, and
-a geometry those bins cannot cover fall back to every pair, which is also what
-the linkcell row grid does when it cannot bin.
+A sheared cell and a geometry those bins cannot cover read the same linkcell row
+grid with an atom's own images kept.
+When that grid cannot bin, or the thread has already released the neighbour
+library, the walk takes every pair and every shift the cutoff can reach.
 Each image is measured again from the coordinates as given.
 
 A coordinate that is not finite is refused on every cell with

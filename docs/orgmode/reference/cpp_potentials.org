@@ -764,6 +764,9 @@ In =Auto=, =rgpot::MorsePot= stores from 20000 atoms up.
 =rgpot::ZBLPot=, =rgpot::BuckinghamPot=, =rgpot::BornPot= and =rgpot::MiePot=
 request a stored list below two million atoms and fall back to streaming when
 the pair-index bound or memory does not fit.
+On a cell narrower than twice the cutoff, =rgpot::LJPot=, =rgpot::MorsePot=,
+=rgpot::BuckinghamPot=, =rgpot::BornPot= and =rgpot::MiePot= stream in =Auto=
+from 4096 atoms up, because the image sum does not read the stored pairs.
 
 *** =.forcePerAtom=
 
@@ -1338,6 +1341,8 @@ A non-empty species list does not mix coefficients: each unordered pair is given
 explicitly.
 Below two million atoms =Auto= is relabelled to =Stored=.
 At two million atoms and above =Auto= is passed through.
+On a cell narrower than twice the cutoff, =Auto= is relabelled to =Stream= from
+4096 atoms up.
 The skin is one fifth of the cutoff.
 A pair index is stored only when it fits a signed 32-bit bound and the reported
 available memory.
@@ -1439,6 +1444,7 @@ explicit MiePot(const MieConfig &c);
   A return from that request carries the tensor.
   Below 2000000 atoms the kernel requests a stored list and falls back to
   streaming when the pair-index bound or memory does not fit.
+  On a face narrower than twice the cutoff it streams from 4096 atoms up.
   A stored list keeps a skin of one fifth of the cutoff.
 - Errors :: the errors of =rgpot::MieConfig=.
   =forceImpl=, =operator()= and =forcePerAtom= share one publish path.
