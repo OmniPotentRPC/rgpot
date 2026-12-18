@@ -1,5 +1,6 @@
 # Static convenience lib; ships inside the librgpot umbrella (link_whole).
-# Short-cell images. Debug builds compile this unit at optimisation 3.
+# Short-cell images. An unoptimised build compiles this unit at
+# optimisation 3 (_images_override in CppCore/meson.build).
 eam_table_images = static_library(
     'eam_table_images',
     'EAMTableImages.cc',
@@ -8,7 +9,7 @@ eam_table_images = static_library(
     include_directories: ['../../'],
     pic: true,
     install: false,
-    override_options: ['optimization=3'],
+    override_options: _images_override,
 )
 eam_table = static_library(
     'eam_table',
