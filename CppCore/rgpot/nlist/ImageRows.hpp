@@ -42,8 +42,10 @@ struct ImageRow {
 /// than binning. A valid cell the grid cannot bin, including one whose
 /// open axes are far longer than its periodic face and one visited after
 /// the neighbour library has been retired on this thread, is walked as
-/// every pair and every lattice shift inside the image window. One walk
-/// is read by one thread.
+/// every pair and every lattice shift inside the image window. That
+/// window is centred on the pair's nearest lattice shift, so an atom
+/// given outside the cell meets the same images. One walk is read by one
+/// thread.
 class HalfImageWalk {
 public:
   RGPOT_API HalfImageWalk(const double *pos, std::size_t n, const double *box,

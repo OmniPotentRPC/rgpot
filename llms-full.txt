@@ -42120,6 +42120,10 @@ EamExpEq checks that exponential on its own: a digest of its result bits,
 its error against long double, and its distance from the C library's exp.
 Library, CLI and crate behaviour are unchanged.
 
+EAMTablePot evaluates a periodic cell the neighbour grid cannot bin, such as a thin face beside very long axes, when a face is narrower than twice the cutoff.
+That cell used to raise `std::invalid_argument`.
+Every image inside the cutoff is summed, and an atom given outside the cell meets the same images.
+
 EAMAlPot publishes the Cauchy stress when compute_stress is set.
 A force-only evaluation still returns energy and forces only.
 
