@@ -42163,6 +42163,10 @@ Library, CLI and crate behaviour are unchanged.
 The half-shell neighbour list compiles with floating-point contraction
 off, matching the other potential libraries.
 
+A short orthogonal cell finishes when a pair's lattice index
+sits at the end of the int range.
+The walk still visits only the images inside the cutoff.
+
 `rgpot.lammps.FixExternal` raises `ValueError` on a periodic LAMMPS box
 when `virial="auto"` and the potential reports `caps()["periodic"]` as
 false, for example `rgpot.LJClusterPot` or `rgpot.D3Pot`. Such a
