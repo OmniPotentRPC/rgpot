@@ -6649,6 +6649,7 @@ numbers and does not mix missing pairs.
 In the stored neighbour mode the skin is one fifth of the cutoff.
 Below two million atoms, `Auto` asks the neighbour layer for a stored list.
 At two million atoms and above it passes `Auto` through.
+On a cell narrower than twice the cutoff, `Auto` streams from 4096 atoms up.
 The layer stores the pair index when that index fits in a 32-bit offset and in
 the memory reported as available, and it streams when the index does not fit.
 When available memory is not reported the layer still stores the index that fits
@@ -6774,7 +6775,7 @@ call reads atomic numbers.
 
 Pairs beyond the cutoff contribute nothing.
 This differs from LAMMPS
-mie/cut, which uses r < rc. With `shift` set, the energy subtracts the unshifted pair energy evaluated at the cutoff. The force is the derivative of the unshifted pair, so the shift leaves it unchanged. The call writes the Cauchy stress when `ForceInput::compute_stress` is true and the cell volume is positive. A return from that request carries the tensor. Pairs use the minimum image in each periodic direction. Below 2000000 atoms the kernel requests a stored list and falls back to streaming when the pair-index bound or memory does not fit. The stored list keeps a skin of one fifth of the cutoff. `forceImpl`, `operator()` and `forcePerAtom` share one publish path. A guard throw is `std::invalid_argument`. A null output, a null force pointer, a null cell or a missing species row leaves the caller energy, variance, forces, per-atom arrays, `has_stress` and the stress tensor as they were. `operator()` takes the cell by reference. A separation of 0 throws `std::domain_error`. A result that is not finite throws the same error, which happens when a power of sigma/r
+mie/cut, which uses r < rc. With `shift` set, the energy subtracts the unshifted pair energy evaluated at the cutoff. The force is the derivative of the unshifted pair, so the shift leaves it unchanged. The call writes the Cauchy stress when `ForceInput::compute_stress` is true and the cell volume is positive. A return from that request carries the tensor. Pairs use the minimum image in each periodic direction. Below 2000000 atoms the kernel requests a stored list and falls back to streaming when the pair-index bound or memory does not fit. On a face narrower than twice the cutoff it streams from 4096 atoms up. The stored list keeps a skin of one fifth of the cutoff. `forceImpl`, `operator()` and `forcePerAtom` share one publish path. A guard throw is `std::invalid_argument`. A null output, a null force pointer, a null cell or a missing species row leaves the caller energy, variance, forces, per-atom arrays, `has_stress` and the stress tensor as they were. `operator()` takes the cell by reference. A separation of 0 throws `std::domain_error`. A result that is not finite throws the same error, which happens when a power of sigma/r
 or the force overflows as `r` goes to 0.
 The same error is thrown when a per-atom virial or the stress overflows and the
 energy and the force stay finite.
@@ -16655,9 +16656,15 @@ unit, and a diagonal cell is handed over by its edge lengths, because linkcell
 refuses a negative periodic edge.
 
 `rgpot::nlist::visitHalfImages` (`rgpot/nlist/MultiImage.hpp`), which the
-tabulated EAM potentials use on a cell thinner than twice the cutoff, reads the
-same grid with an atom's own images kept: every image of every pair inside the
-radius, each one measured again from the coordinates as given.
+tabulated EAM potentials use on a cell thinner than twice the cutoff, sums every
+image of every pair inside the cutoff, and an atom's own images.
+On an orthogonal cell the atoms are binned, each bin at least as wide as the
+cutoff, and the lattice shifts of a neighbour-bin pair are enumerated.
+A sheared cell and a geometry those bins cannot cover read the same linkcell row
+grid with an atom's own images kept.
+When that grid cannot bin, or the thread has already released the neighbour
+library, the walk takes every pair and every shift the cutoff can reach.
+Each image is measured again from the coordinates as given.
 
 A coordinate that is not finite is refused on every cell with
 `std::invalid_argument`, and a failed update leaves the previous list and its
@@ -17807,6 +17814,9 @@ rgpot.LJPot(u0=1.0, cutoff=15.0, psi=1.0, switch_width=0.0)
   species.
 - Units :: `u0` eV; `cutoff`, `psi` and `switch_width` Angstrom.
 - Outputs :: a periodic Lennard-Jones potential.
+  While twice the cutoff is at most every face spacing, each partner contributes
+  its minimum image.
+  A narrower face sums every periodic image inside the cutoff.
   `evaluate` returns the stress only when `compute_stress` is true.
   It has an analytic Hessian-vector product: `has_analytic_hvp()` is true.
 - Errors :: a nonzero `switch_width` outside `0 < switch_width <` cutoff= raises
@@ -17842,8 +17852,12 @@ rgpot.MorsePot(De=0.7102, a=1.6047, re=2.897, cutoff=9.5, switch_width=0.0)
   Atom types are not used by the kernel.
 - Units :: `De` eV; `a` 1/Angstrom; `re`, `cutoff` and `switch_width` Angstrom.
 - Outputs :: a periodic shifted Morse pair potential on an orthogonal or sheared
-  cell (on a diagonal cell only axes with a positive diagonal entry wrap, and
-  each distinct atom pair contributes at most one minimum image).
+  cell.
+  While twice the cutoff is at most every face spacing, each partner contributes
+  its minimum image.
+  A narrower face sums every periodic image inside the cutoff, including an
+  atom's own lattice translations.
+  On a diagonal cell only axes with a positive diagonal entry wrap.
   `evaluate` returns the stress only when `compute_stress` is true.
   It has an analytic Hessian-vector product: `has_analytic_hvp()` is true.
 - Errors :: as `rgpot.LJPot`; on a sheared cell a singular or non-finite `box`
@@ -22022,6 +22036,9 @@ In `Auto`, `rgpot::MorsePot` stores from 20000 atoms up.
 `rgpot::ZBLPot`, `rgpot::BuckinghamPot`, `rgpot::BornPot` and `rgpot::MiePot`
 request a stored list below two million atoms and fall back to streaming when
 the pair-index bound or memory does not fit.
+On a cell narrower than twice the cutoff, `rgpot::LJPot`, `rgpot::MorsePot`,
+`rgpot::BuckinghamPot`, `rgpot::BornPot` and `rgpot::MiePot` stream in `Auto`
+from 4096 atoms up, because the image sum does not read the stored pairs.
 
 #### `.forcePerAtom`
 
@@ -22361,7 +22378,11 @@ explicit LJPot(const LJConfig &c);
   A non-zero
   `switch_width` drops the shift and multiplies each pair term by a C^2 quintic switch over [cutoff - switch_width,
   cutoff].
-  Pairs use the minimum image in every direction, so the call needs a cell.
+  While twice the cutoff is at most every face spacing, each partner contributes
+  its minimum image.
+  A narrower face sums every periodic image inside the cutoff, including an
+  atom's own lattice translations.
+  The call needs a cell.
   Atomic numbers are not read.
   A cutoff of 0 or less gives zero energy and forces.
   A call writes the stress when `ForceInput::compute_stress` is true.
@@ -22448,14 +22469,13 @@ explicit MorsePot(const MorseConfig &c);
   at `cutoff`.
   A non-zero `switch_width` replaces the shift by the quintic switch, as in
   `rgpot::LJPot`.
-  Pairs use the minimum image in every direction on an orthogonal or sheared
-  cell: a diagonal cell wraps each axis whose diagonal entry (`box[0]`,
-  `box[4]`, `box[8]`) is positive and leaves non-positive axes free, while any
-  non-zero off-diagonal entry uses `nlist::MinimumImage` across the 3x3 cell.
-  Each distinct atom pair contributes at most one minimum image.
-  That is every image inside the cutoff only while the smallest perpendicular
-  face height is at least twice the cutoff.
-  A narrower cell lists every image through `nlist::build`.
+  While twice the cutoff is at most every face spacing, each partner contributes
+  its minimum image on an orthogonal or sheared cell.
+  A diagonal cell wraps each axis whose diagonal entry (`box[0]`, `box[4]`,
+  `box[8]`) is positive and leaves non-positive axes free, while any non-zero
+  off-diagonal entry uses `nlist::MinimumImage` across the 3x3 cell.
+  A narrower face sums every periodic image inside the cutoff, including an
+  atom's own lattice translations.
   A cutoff of 0 or less gives zero energy and forces.
   Atomic numbers are not read.
   A call writes the stress when `ForceInput::compute_stress` is true.
@@ -22553,6 +22573,10 @@ explicit BuckinghamPot(const BuckinghamConfig &c);
   A call writes the stress when `ForceInput::compute_stress` is true and the
   cell volume is positive.
   `caps().stress` is true and `caps().periodic` is true.
+  While twice the cutoff is at most every face spacing, each partner contributes
+  its minimum image.
+  A narrower face sums every periodic image inside the cutoff, including an
+  atom's own lattice translations.
 - Errors :: the errors of `rgpot::BuckinghamConfig`.
   `forceImpl` throws `std::invalid_argument` when a species list is set and an
   atom, or a pair inside the cutoff, has no coefficients.
@@ -22566,6 +22590,8 @@ A non-empty species list does not mix coefficients: each unordered pair is given
 explicitly.
 Below two million atoms `Auto` is relabelled to `Stored`.
 At two million atoms and above `Auto` is passed through.
+On a cell narrower than twice the cutoff, `Auto` is relabelled to `Stream` from
+4096 atoms up.
 The skin is one fifth of the cutoff.
 A pair index is stored only when it fits a signed 32-bit bound and the reported
 available memory.
@@ -22610,7 +22636,10 @@ explicit BornPot(const BornConfig &c);
   An empty species list uses the uniform coefficients and does not read atomic
   numbers.
   A non-empty list selects one coefficient set for each unordered species pair.
-  Pairs use the minimum image in every direction.
+  While twice the cutoff is at most every face spacing, each partner contributes
+  its minimum image in every direction.
+  A narrower face sums every periodic image inside the cutoff, including an
+  atom's own lattice translations.
   With fewer than two million atoms the neighbour list is stored, and its skin
   is one fifth of the cutoff.
   A call writes the stress when `ForceInput::compute_stress` is true and the
@@ -22650,11 +22679,16 @@ explicit MiePot(const MieConfig &c);
   With `shift` set, the energy subtracts the unshifted pair energy at the
   cutoff, and the force is the derivative of the unshifted pair.
   `caps().periodic` is true and `caps().stress` is true.
+  While twice the cutoff is at most every face spacing, each partner contributes
+  its minimum image.
+  A narrower face sums every periodic image inside the cutoff, including an
+  atom's own lattice translations.
   The call writes the stress when `ForceInput::compute_stress` is true and the
   cell volume is positive.
   A return from that request carries the tensor.
   Below 2000000 atoms the kernel requests a stored list and falls back to
   streaming when the pair-index bound or memory does not fit.
+  On a face narrower than twice the cutoff it streams from 4096 atoms up.
   A stored list keeps a skin of one fifth of the cutoff.
 - Errors :: the errors of `rgpot::MieConfig`.
   `forceImpl`, `operator()` and `forcePerAtom` share one publish path.
@@ -28003,7 +28037,8 @@ The C ABI of these types is in [Neighbour-list C ABI](https://rgpot.rgoswami.me/
   positive half space of the shift, in ascending `i`, then `j`, then shift.
   They are candidates read from the linkcell row grid at a radius a little wider
   than the cutoff, so the reader keeps a row by the distance it computes.
-  `visitHalfImages` in `rgpot/nlist/MultiImage.hpp` does that.
+  `visitHalfImages` bins an orthogonal cell itself, and uses this walk
+  otherwise.
 - Errors ::
   `std::runtime_error` when no linkcell library can be loaded, and `std::invalid_argument`
   when the geometry is refused.
@@ -42058,6 +42093,12 @@ towncrier marker.
 
 ## Unreleased
 
+BornPot sums every periodic image inside the cutoff when a face is narrower than twice the cutoff.
+A cell at least that wide still uses one minimum image per pair.
+
+BuckinghamPot sums every periodic image inside the cutoff when a face is narrower than twice the cutoff.
+A cell at least that wide still uses one minimum image per pair.
+
 Document each public citation item in `rgpot-core`.
 The doc inventory can then see those items.
 Library, CLI and crate behaviour are unchanged.
@@ -42093,6 +42134,10 @@ EamExpEq checks that exponential on its own: a digest of its result bits,
 its error against long double, and its distance from the C library's exp.
 Library, CLI and crate behaviour are unchanged.
 
+EAMTablePot evaluates a periodic cell the neighbour grid cannot bin, such as a thin face beside very long axes, when a face is narrower than twice the cutoff.
+That cell used to raise `std::invalid_argument`.
+Every image inside the cutoff is summed, and an atom given outside the cell meets the same images.
+
 EAMAlPot publishes the Cauchy stress when compute_stress is set.
 A force-only evaluation still returns energy and forces only.
 
@@ -42124,6 +42169,11 @@ false, for example `rgpot.LJClusterPot` or `rgpot.D3Pot`. Such a
 potential sums no periodic image, so its stress would drive `fix npt`
 with the pressure of the isolated atoms. Pass `virial="none"` to run it
 with a zero virial.
+
+LJPot sums every periodic image inside the cutoff when a face is narrower than twice the cutoff.
+A cell at least that wide still uses one minimum image per pair.
+GromacsPot and OpenMMPot without an `engine_path` evaluate through LJPot, so they sum the same images.
+The free-boundary cluster kernel is unchanged.
 
 LJClusterPot publishes an opt-in Cauchy stress for its unwrapped pairs,
 in eV/Angstrom^3, when the cell volume is positive. A missing or
@@ -42223,6 +42273,9 @@ steps.
 
 Added zero-telemetry Meerkat adoption statistics (`/stats` page and weekly workflow) and method-aware Rust/Python runtime citation hooks (`citations.toml`).
 
+MiePot sums every periodic image inside the cutoff when a face is narrower than twice the cutoff.
+A cell at least that wide still uses one minimum image per pair.
+
 The MSYS2 MINGW64 and mingw-w64 wine CI jobs build in release mode.
 A HessianTest timeout at -O0 is the suspected reason.
 NeighbourLayerTest is in that same suspected group. The jobs lose
@@ -42258,6 +42311,9 @@ CppCore/meson.build keeps the mingw wrap link flags in one string.
 meson format rejected those flags when the string was split.
 The linker flags are unchanged.
 Library, CLI and crate behaviour are unchanged.
+
+MorsePot sums every periodic image inside the cutoff when a face is narrower than twice the cutoff.
+A cell at least that wide still uses one minimum image per pair.
 
 The build comments and the build options page now limit the MSVC
 contraction claim to Visual Studio 2022 and later.
@@ -42327,6 +42383,10 @@ value is unsupported.
 When a server predates the field, the client reads the missing field as
 unknown, and a stress request on a fully periodic cell is still sent when
 the server reports the stress operation.
+
+Pair kernels on an orthogonal periodic cell narrower than twice the cutoff sum images from bins at least as wide as the cutoff.
+A sheared cell, or one those bins cannot cover, still reads the linkcell row grid, and walks every pair when that grid cannot bin or the neighbour library has been released on that thread.
+On such a short cell of at least 4096 atoms, `Auto` mode streams the neighbour list instead of storing it, so `retainedPairs` reports 0 there.
 
 The OpenMP crossover provenance cases timeout is 120 seconds, up from
 the 30 second default. The projected Langevin sampling test timeout is

@@ -372,7 +372,8 @@ endif()
 # MorsePotTest and SuttonChenPotTest call private workspace snapshot hooks that
 # carry hidden visibility so shared librgpot does not export detail symbols.
 if(TARGET morse_pot_test AND BUILD_SHARED_LIBS)
-  target_sources(morse_pot_test PRIVATE CppCore/rgpot/Morse/MorsePot.cc)
+  target_sources(morse_pot_test PRIVATE CppCore/rgpot/Morse/MorsePot.cc
+                 CppCore/rgpot/Morse/MorseImages.cc)
 endif()
 if(TARGET sutton_chen_pot_test AND BUILD_SHARED_LIBS)
   target_sources(sutton_chen_pot_test PRIVATE

@@ -291,15 +291,20 @@ if(NOT RGPOT_RPC_CLIENT_ONLY)
       CppCore/rgpot/plugin/PluginBridge.cc
       CppCore/rgpot/plugin/builtins/lj_plugin.cpp
       CppCore/rgpot/LennardJones/LJPot.cc
+      CppCore/rgpot/LennardJones/LJImages.cc
       CppCore/rgpot/LennardJones/LJClusterPot.cc
       CppCore/rgpot/LennardJones/LJClusterKernel.cc
       CppCore/rgpot/Morse/MorsePot.cc
+      CppCore/rgpot/Morse/MorseImages.cc
       CppCore/rgpot/Models/ModelPots.cc
       CppCore/rgpot/Models/ModelCapi.cc
       CppCore/rgpot/ZBL/ZBLPot.cc
       CppCore/rgpot/Buckingham/BuckinghamPot.cc
+      CppCore/rgpot/Buckingham/BuckinghamImages.cc
       CppCore/rgpot/Born/BornPot.cc
+      CppCore/rgpot/Born/BornImages.cc
       CppCore/rgpot/Mie/MiePot.cc
+      CppCore/rgpot/Mie/MieImages.cc
       CppCore/rgpot/simd/dispatch.cc
       CppCore/rgpot/simd/scalar_kernels.cc
       CppCore/rgpot/CuH2/cuh2Utils.cc
@@ -518,14 +523,19 @@ if(NOT RGPOT_RPC_CLIENT_ONLY)
       CppCore/rgpot/simd/scalar_kernels.cc
       CppCore/rgpot/simd/hwy_kernels.cc
       CppCore/rgpot/LennardJones/LJPot.cc
+      CppCore/rgpot/LennardJones/LJImages.cc
       CppCore/rgpot/LennardJones/LJClusterPot.cc
       CppCore/rgpot/LennardJones/LJClusterKernel.cc
       CppCore/rgpot/Morse/MorsePot.cc
+      CppCore/rgpot/Morse/MorseImages.cc
       CppCore/rgpot/Morse/cambridge_morse.c
       CppCore/rgpot/ZBL/ZBLPot.cc
       CppCore/rgpot/Buckingham/BuckinghamPot.cc
+      CppCore/rgpot/Buckingham/BuckinghamImages.cc
       CppCore/rgpot/Born/BornPot.cc
+      CppCore/rgpot/Born/BornImages.cc
       CppCore/rgpot/Mie/MiePot.cc
+      CppCore/rgpot/Mie/MieImages.cc
       CppCore/rgpot/Gupta/gupta.c
       CppCore/rgpot/SuttonChen/SuttonChenPot.cc
       CppCore/rgpot/SuttonChen/SuttonChenScales.cc

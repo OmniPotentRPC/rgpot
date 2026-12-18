@@ -764,6 +764,9 @@ In =Auto=, =rgpot::MorsePot= stores from 20000 atoms up.
 =rgpot::ZBLPot=, =rgpot::BuckinghamPot=, =rgpot::BornPot= and =rgpot::MiePot=
 request a stored list below two million atoms and fall back to streaming when
 the pair-index bound or memory does not fit.
+On a cell narrower than twice the cutoff, =rgpot::LJPot=, =rgpot::MorsePot=,
+=rgpot::BuckinghamPot=, =rgpot::BornPot= and =rgpot::MiePot= stream in =Auto=
+from 4096 atoms up, because the image sum does not read the stored pairs.
 
 *** =.forcePerAtom=
 
@@ -1116,7 +1119,11 @@ explicit LJPot(const LJConfig &c);
   A non-zero
   =switch_width= drops the shift and multiplies each pair term by a C^2 quintic switch over [cutoff - switch_width,
   cutoff].
-  Pairs use the minimum image in every direction, so the call needs a cell.
+  While twice the cutoff is at most every face spacing, each partner contributes
+  its minimum image.
+  A narrower face sums every periodic image inside the cutoff, including an
+  atom's own lattice translations.
+  The call needs a cell.
   Atomic numbers are not read.
   A cutoff of 0 or less gives zero energy and forces.
   A call writes the stress when =ForceInput::compute_stress= is true.
@@ -1208,14 +1215,13 @@ explicit MorsePot(const MorseConfig &c);
   at =cutoff=.
   A non-zero =switch_width= replaces the shift by the quintic switch, as in
   =rgpot::LJPot=.
-  Pairs use the minimum image in every direction on an orthogonal or sheared
-  cell: a diagonal cell wraps each axis whose diagonal entry (=box[0]=,
-  =box[4]=, =box[8]=) is positive and leaves non-positive axes free, while any
-  non-zero off-diagonal entry uses =nlist::MinimumImage= across the 3x3 cell.
-  Each distinct atom pair contributes at most one minimum image.
-  That is every image inside the cutoff only while the smallest perpendicular
-  face height is at least twice the cutoff.
-  A narrower cell lists every image through =nlist::build=.
+  While twice the cutoff is at most every face spacing, each partner contributes
+  its minimum image on an orthogonal or sheared cell.
+  A diagonal cell wraps each axis whose diagonal entry (=box[0]=, =box[4]=,
+  =box[8]=) is positive and leaves non-positive axes free, while any non-zero
+  off-diagonal entry uses =nlist::MinimumImage= across the 3x3 cell.
+  A narrower face sums every periodic image inside the cutoff, including an
+  atom's own lattice translations.
   A cutoff of 0 or less gives zero energy and forces.
   Atomic numbers are not read.
   A call writes the stress when =ForceInput::compute_stress= is true.
@@ -1318,6 +1324,10 @@ explicit BuckinghamPot(const BuckinghamConfig &c);
   A call writes the stress when =ForceInput::compute_stress= is true and the
   cell volume is positive.
   =caps().stress= is true and =caps().periodic= is true.
+  While twice the cutoff is at most every face spacing, each partner contributes
+  its minimum image.
+  A narrower face sums every periodic image inside the cutoff, including an
+  atom's own lattice translations.
 - Errors :: the errors of =rgpot::BuckinghamConfig=.
   =forceImpl= throws =std::invalid_argument= when a species list is set and an
   atom, or a pair inside the cutoff, has no coefficients.
@@ -1331,6 +1341,8 @@ A non-empty species list does not mix coefficients: each unordered pair is given
 explicitly.
 Below two million atoms =Auto= is relabelled to =Stored=.
 At two million atoms and above =Auto= is passed through.
+On a cell narrower than twice the cutoff, =Auto= is relabelled to =Stream= from
+4096 atoms up.
 The skin is one fifth of the cutoff.
 A pair index is stored only when it fits a signed 32-bit bound and the reported
 available memory.
@@ -1378,7 +1390,10 @@ explicit BornPot(const BornConfig &c);
   An empty species list uses the uniform coefficients and does not read atomic
   numbers.
   A non-empty list selects one coefficient set for each unordered species pair.
-  Pairs use the minimum image in every direction.
+  While twice the cutoff is at most every face spacing, each partner contributes
+  its minimum image in every direction.
+  A narrower face sums every periodic image inside the cutoff, including an
+  atom's own lattice translations.
   With fewer than two million atoms the neighbour list is stored, and its skin
   is one fifth of the cutoff.
   A call writes the stress when =ForceInput::compute_stress= is true and the
@@ -1420,11 +1435,16 @@ explicit MiePot(const MieConfig &c);
   With =shift= set, the energy subtracts the unshifted pair energy at the
   cutoff, and the force is the derivative of the unshifted pair.
   =caps().periodic= is true and =caps().stress= is true.
+  While twice the cutoff is at most every face spacing, each partner contributes
+  its minimum image.
+  A narrower face sums every periodic image inside the cutoff, including an
+  atom's own lattice translations.
   The call writes the stress when =ForceInput::compute_stress= is true and the
   cell volume is positive.
   A return from that request carries the tensor.
   Below 2000000 atoms the kernel requests a stored list and falls back to
   streaming when the pair-index bound or memory does not fit.
+  On a face narrower than twice the cutoff it streams from 4096 atoms up.
   A stored list keeps a skin of one fifth of the cutoff.
 - Errors :: the errors of =rgpot::MieConfig=.
   =forceImpl=, =operator()= and =forcePerAtom= share one publish path.

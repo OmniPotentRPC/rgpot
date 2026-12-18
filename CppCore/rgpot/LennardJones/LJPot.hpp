@@ -110,13 +110,14 @@ public:
   /**
    * @brief Analytic Hessian-vector product @f$H v@f$.
    *
-   * The pairs, minimum image, shift or switch of @c forceImpl, each pair
+   * The pairs, images, shift or switch of @c forceImpl, each pair image
    * adding @f$K (v_i - v_j)@f$ to atom @c i and its negative to @c j, with
    * @f$K = \phi'' \hat d \hat d^T + (\phi' / r)(I - \hat d \hat d^T)@f$.
    * Two atoms on one point throw @c std::domain_error, as the energy does.
-   * @a v and @a hv hold @c 3*in.nAtoms doubles. The pairs come from the
-   * calling thread's kept neighbour list, as in @c forceImpl, so one
-   * instance may serve any number of threads.
+   * @a v and @a hv hold @c 3*in.nAtoms doubles. A cell at least twice the
+   * cutoff wide takes its pairs from the calling thread's kept neighbour
+   * list, as in @c forceImpl. A narrower face walks every image inside the
+   * cutoff. One instance may serve any number of threads.
    */
   void hessianVectorImpl(const ForceInput &in, const double *v,
                          double *hv) const override;
@@ -147,7 +148,8 @@ public:
                            double *hv) const override;
 
   /// forceImpl plus each pair energy and virial split half to each atom.
-  void forcePerAtom(const ForceInput &in, ForceOut *out, const PerAtomOut &atoms) const;
+  void forcePerAtom(const ForceInput &in, ForceOut *out,
+                    const PerAtomOut &atoms) const;
 
   /// Staged.hpp: a pair potential has no densities.
   void densityStage(const HalfList &, double *) const {}
@@ -178,9 +180,27 @@ public:
 
 private:
   /// Bump when the kernel numerics change, so stale cache entries die.
-  static constexpr uint64_t kKernelVersion = 2;
+  static constexpr uint64_t kKernelVersion = 3;
 
-  void compute(const ForceInput &in, ForceOut *out, const PerAtomOut *atoms) const;
+  void compute(const ForceInput &in, ForceOut *out,
+               const PerAtomOut *atoms) const;
+
+  /// True when a periodic face is narrower than twice the cutoff.
+  /// Equality stays on the stored-list kernel.
+  [[nodiscard]] bool cutoffPastHalfFace(const double *box) const noexcept;
+
+  /// The stored list callers observe. Released when there is no distinct
+  /// pair, otherwise updated as the wide-cell force path updates it.
+  void noteNeighbours(const ForceInput &in) const;
+
+  void computeAllImages(const ForceInput &in, ForceOut *out,
+                        const PerAtomOut *atoms) const;
+  void hessianVectorAllImages(const ForceInput &in, const double *v,
+                              double *hv) const;
+  void hessianAllImages(const ForceInput &in, double *h) const;
+  void hessianAdAllImages(const ForceInput &in, double *h) const;
+  void hessianVectorAdAllImages(const ForceInput &in, const double *v,
+                                double *hv) const;
 
   double u0;       //!< Well depth parameter.
   double cuttOffR; //!< Distance beyond which potential is truncated.
