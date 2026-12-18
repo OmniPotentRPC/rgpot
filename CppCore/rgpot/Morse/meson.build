@@ -5,6 +5,7 @@
 morse = static_library(
     'morse',
     'MorsePot.cc',
+    'MorseImages.cc',
     'cambridge_morse.c',
     dependencies: _deps,
     cpp_args: _args + _vector_loops,

@@ -295,6 +295,7 @@ if(NOT RGPOT_RPC_CLIENT_ONLY)
       CppCore/rgpot/LennardJones/LJClusterPot.cc
       CppCore/rgpot/LennardJones/LJClusterKernel.cc
       CppCore/rgpot/Morse/MorsePot.cc
+      CppCore/rgpot/Morse/MorseImages.cc
       CppCore/rgpot/Models/ModelPots.cc
       CppCore/rgpot/Models/ModelCapi.cc
       CppCore/rgpot/ZBL/ZBLPot.cc
@@ -523,6 +524,7 @@ if(NOT RGPOT_RPC_CLIENT_ONLY)
       CppCore/rgpot/LennardJones/LJClusterPot.cc
       CppCore/rgpot/LennardJones/LJClusterKernel.cc
       CppCore/rgpot/Morse/MorsePot.cc
+      CppCore/rgpot/Morse/MorseImages.cc
       CppCore/rgpot/Morse/cambridge_morse.c
       CppCore/rgpot/ZBL/ZBLPot.cc
       CppCore/rgpot/Buckingham/BuckinghamPot.cc

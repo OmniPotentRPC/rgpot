@@ -17845,8 +17845,12 @@ rgpot.MorsePot(De=0.7102, a=1.6047, re=2.897, cutoff=9.5, switch_width=0.0)
   Atom types are not used by the kernel.
 - Units :: `De` eV; `a` 1/Angstrom; `re`, `cutoff` and `switch_width` Angstrom.
 - Outputs :: a periodic shifted Morse pair potential on an orthogonal or sheared
-  cell (on a diagonal cell only axes with a positive diagonal entry wrap, and
-  each distinct atom pair contributes at most one minimum image).
+  cell.
+  While twice the cutoff is at most every face spacing, each partner contributes
+  its minimum image.
+  A narrower face sums every periodic image inside the cutoff, including an
+  atom's own lattice translations.
+  On a diagonal cell only axes with a positive diagonal entry wrap.
   `evaluate` returns the stress only when `compute_stress` is true.
   It has an analytic Hessian-vector product: `has_analytic_hvp()` is true.
 - Errors :: as `rgpot.LJPot`; on a sheared cell a singular or non-finite `box`
@@ -22455,14 +22459,13 @@ explicit MorsePot(const MorseConfig &c);
   at `cutoff`.
   A non-zero `switch_width` replaces the shift by the quintic switch, as in
   `rgpot::LJPot`.
-  Pairs use the minimum image in every direction on an orthogonal or sheared
-  cell: a diagonal cell wraps each axis whose diagonal entry (`box[0]`,
+  While twice the cutoff is at most every face spacing, each partner contributes
+  its minimum image on an orthogonal or sheared cell.
+  A diagonal cell wraps each axis whose diagonal entry (`box[0]`,
   `box[4]`, `box[8]`) is positive and leaves non-positive axes free, while any
   non-zero off-diagonal entry uses `nlist::MinimumImage` across the 3x3 cell.
-  Each distinct atom pair contributes at most one minimum image.
-  That is every image inside the cutoff only while the smallest perpendicular
-  face height is at least twice the cutoff.
-  A narrower cell lists every image through `nlist::build`.
+  A narrower face sums every periodic image inside the cutoff, including an
+  atom's own lattice translations.
   A cutoff of 0 or less gives zero energy and forces.
   Atomic numbers are not read.
   A call writes the stress when `ForceInput::compute_stress` is true.
@@ -42270,6 +42273,9 @@ CppCore/meson.build keeps the mingw wrap link flags in one string.
 meson format rejected those flags when the string was split.
 The linker flags are unchanged.
 Library, CLI and crate behaviour are unchanged.
+
+MorsePot sums every periodic image inside the cutoff when a face is narrower than twice the cutoff.
+A cell at least that wide still uses one minimum image per pair.
 
 The build comments and the build options page now limit the MSVC
 contraction claim to Visual Studio 2022 and later.

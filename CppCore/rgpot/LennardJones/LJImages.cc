@@ -6,17 +6,12 @@
  *
  * Compiled apart from LJPot::compute. That stored pair walk is the wide
  * cell kernel. Inlining this walk into it changes the code the wide cell
- * runs.
+ * runs. The image enumeration is nlist::visitInclusiveHalfImages.
  */
 
 #include <algorithm>
-#include <array>
 #include <cmath>
-#include <cstdint>
-#include <limits>
-#include <stdexcept>
-#include <string>
-#include <vector>
+#include <utility>
 
 #include "rgpot/Dual.hpp"
 #include "rgpot/LennardJones/LJPair.hpp"
@@ -64,121 +59,14 @@ pair_hessian::Block ljDualBlock(double r2, double dx, double dy, double dz,
   return pair_hessian::squared(g.v.d, g.d.d, dx, dy, dz);
 }
 
-int ljImageCenter(double fractional, int extent) {
-  using nlist::detail::kMaxImageIndex;
-  using nlist::detail::kMaxRoundableShift;
-  using nlist::detail::kMinImageIndex;
-  using nlist::detail::kMinRoundableShift;
-  if (!std::isfinite(fractional)) {
-    throw std::invalid_argument("LJPot: non-finite fractional separation");
-  }
-  if (!(fractional > kMinRoundableShift) ||
-      !(fractional < kMaxRoundableShift)) {
-    throw std::invalid_argument(
-        "LJPot: fractional separation exceeds lattice index range");
-  }
-  const long long shift = std::llround(fractional);
-  const long long span = static_cast<long long>(extent);
-  if (shift < kMinImageIndex + span || shift > kMaxImageIndex - span) {
-    throw std::invalid_argument(
-        "LJPot: fractional separation exceeds lattice index range");
-  }
-  return static_cast<int>(shift);
-}
-
-int ljExtent(double cutoff, double spacing, int axis) {
-  if (!(spacing > 0.0) || !std::isfinite(spacing)) {
-    throw std::invalid_argument("LJPot: non-positive periodic face spacing");
-  }
-  const double shells = std::ceil(cutoff / spacing);
-  if (!(shells >= 0.0) || !std::isfinite(shells)) {
-    throw std::invalid_argument("LJPot: invalid image-extent shell count");
-  }
-  if (shells > static_cast<double>(nlist::detail::kMaxImageExtent)) {
-    throw std::invalid_argument("LJPot: image extent on axis " +
-                                std::to_string(axis) + " exceeds cap " +
-                                std::to_string(nlist::detail::kMaxImageExtent) +
-                                " (cutoff=" + std::to_string(cutoff) +
-                                ", spacing=" + std::to_string(spacing) + ")");
-  }
-  return static_cast<int>(shells);
-}
-
 /// Every image with `0 < r2 <= cutoff^2`. A distinct pair at `r2 == 0`
 /// throws `coincident`. An atom's own zero shift is skipped. The half list
 /// keeps one of each self-image pair `±S`.
 template <typename Fn>
 void visitLjImages(const double *pos, std::size_t n, const double *box,
                    double cutoff, const char *coincident, Fn &&fn) {
-  if (n < 1 || !(cutoff > 0.0) || !std::isfinite(cutoff)) {
-    return;
-  }
-  const double columns[9] = {box[0], box[1], box[2], box[3], box[4],
-                             box[5], box[6], box[7], box[8]};
-  double inverse[9];
-  if (!nlist::detail::invertColumns(columns, inverse)) {
-    throw std::invalid_argument("LJPot: periodic cell is singular");
-  }
-  const std::array<bool, 3> periodic{true, true, true};
-  int extent[3];
-  for (int axis = 0; axis < 3; ++axis) {
-    extent[axis] = ljExtent(cutoff, nlist::faceSpacing(box, axis), axis);
-  }
-  std::int64_t image_count = 1;
-  for (int axis = 0; axis < 3; ++axis) {
-    const std::int64_t span = 2 * static_cast<std::int64_t>(extent[axis]) + 1;
-    if (span < 1 || image_count > nlist::detail::kMaxImageCount / span) {
-      throw std::invalid_argument(
-          "LJPot: image count exceeds cap " +
-          std::to_string(nlist::detail::kMaxImageCount) + " (extents " +
-          std::to_string(extent[0]) + " " + std::to_string(extent[1]) + " " +
-          std::to_string(extent[2]) + ")");
-    }
-    image_count *= span;
-  }
-  for (std::size_t a = 0; a < n; ++a) {
-    const double dx0 = pos[3 * a] - pos[0];
-    const double dy0 = pos[3 * a + 1] - pos[1];
-    const double dz0 = pos[3 * a + 2] - pos[2];
-    (void)ljImageCenter(inverse[0] * dx0 + inverse[3] * dy0 + inverse[6] * dz0,
-                        extent[0]);
-    (void)ljImageCenter(inverse[1] * dx0 + inverse[4] * dy0 + inverse[7] * dz0,
-                        extent[1]);
-    (void)ljImageCenter(inverse[2] * dx0 + inverse[5] * dy0 + inverse[8] * dz0,
-                        extent[2]);
-  }
-  const double cut2 = cutoff * cutoff;
-  nlist::HalfImageWalk walk(pos, n, box, periodic, cutoff);
-  std::vector<nlist::ImageRow> rows;
-  while (walk.next(rows)) {
-    for (const nlist::ImageRow &row : rows) {
-      const auto i = static_cast<std::size_t>(row.i);
-      const auto j = static_cast<std::size_t>(row.j);
-      const double dx0 = pos[3 * i] - pos[3 * j];
-      const double dy0 = pos[3 * i + 1] - pos[3 * j + 1];
-      const double dz0 = pos[3 * i + 2] - pos[3 * j + 2];
-      const long long h = row.h;
-      const long long k = row.k;
-      const long long l = row.l;
-      const double sx = h * box[0] + k * box[3] + l * box[6];
-      const double sy = h * box[1] + k * box[4] + l * box[7];
-      const double sz = h * box[2] + k * box[5] + l * box[8];
-      const double dx = dx0 - sx;
-      const double dy = dy0 - sy;
-      const double dz = dz0 - sz;
-      const double r2 = dx * dx + dy * dy + dz * dz;
-      if (!(r2 > 0.0)) {
-        if (row.i != row.j) {
-          throw std::domain_error(coincident);
-        }
-        continue;
-      }
-      if (r2 > cut2) {
-        continue;
-      }
-      fn(row.i, row.j, dx, dy, dz, r2);
-    }
-  }
+  nlist::visitInclusiveHalfImages(pos, n, box, cutoff, "LJPot", coincident,
+                                  std::forward<Fn>(fn));
 }
 
 } // namespace
