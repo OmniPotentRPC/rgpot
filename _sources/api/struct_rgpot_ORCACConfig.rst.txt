@@ -1,0 +1,167 @@
+.. index:: pair: struct; rgpot::ORCACConfig
+.. _doxid-structrgpot_1_1_o_r_c_a_c_config:
+
+struct rgpot::ORCACConfig
+=========================
+
+.. toctree::
+	:hidden:
+
+Overview
+~~~~~~~~
+
+The fields of an orcac session, one for one with :ref:`OrcaCConfig <doxid-struct_orca_c_config>`. :ref:`More...<details-structrgpot_1_1_o_r_c_a_c_config>`
+
+
+.. ref-code-block:: cpp
+	:class: doxyrest-overview-code-block
+
+	#include <ORCACPot.hpp>
+	
+	struct ORCACConfig {
+		// fields
+	
+		std::string :ref:`method<doxid-structrgpot_1_1_o_r_c_a_c_config_1a34fed5eb2dc6bea362772010faccef10>`;
+		std::string :ref:`basis<doxid-structrgpot_1_1_o_r_c_a_c_config_1ae5356a8f73c6b0a39655de2154cb6100>`;
+		std::string :ref:`keywords<doxid-structrgpot_1_1_o_r_c_a_c_config_1a833a2cddabae3fe639a856ce35d23fef>`;
+		std::string :ref:`blocks<doxid-structrgpot_1_1_o_r_c_a_c_config_1a98540bb41de10279882421a871bf0ca5>`;
+		std::string :ref:`executable<doxid-structrgpot_1_1_o_r_c_a_c_config_1a89075edb9c40d69a67224fe4532912d8>`;
+		std::string :ref:`scratch_dir<doxid-structrgpot_1_1_o_r_c_a_c_config_1aec81cf3d894f9851c0196e0cf1c1cbdb>`;
+		int :target:`charge<doxid-structrgpot_1_1_o_r_c_a_c_config_1ab1b1a460d1dbcca7ec7407e8cf5deec6>` = 0;
+		int :ref:`multiplicity<doxid-structrgpot_1_1_o_r_c_a_c_config_1a18cc5f73a979ae4217d629b61ce66691>` = 1;
+		int :ref:`nprocs<doxid-structrgpot_1_1_o_r_c_a_c_config_1ab3be52c4dbc5debbbd3007c1040fb432>` = 1;
+		int :ref:`maxcore_mb<doxid-structrgpot_1_1_o_r_c_a_c_config_1a55db506c776dc6221b939d98a15e58c9>` = 0;
+		double :ref:`timeout_s<doxid-structrgpot_1_1_o_r_c_a_c_config_1a00e65bcddd73f87ab72e2065835a1e9d>` = 3600.0;
+		bool :ref:`restart<doxid-structrgpot_1_1_o_r_c_a_c_config_1abfbccbca774bc859dc5486d47a21959d>` = true;
+		std::string :ref:`engine_path<doxid-structrgpot_1_1_o_r_c_a_c_config_1acdcc65e980a3b4b0b081ee78c9468075>`;
+	};
+.. _details-structrgpot_1_1_o_r_c_a_c_config:
+
+Detailed Documentation
+~~~~~~~~~~~~~~~~~~~~~~
+
+The fields of an orcac session, one for one with :ref:`OrcaCConfig <doxid-struct_orca_c_config>`.
+
+Fields
+------
+
+.. index:: pair: variable; method
+.. _doxid-structrgpot_1_1_o_r_c_a_c_config_1a34fed5eb2dc6bea362772010faccef10:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	std::string method
+
+One ``!`` token, e.g. "PBE0"; required.
+
+.. index:: pair: variable; basis
+.. _doxid-structrgpot_1_1_o_r_c_a_c_config_1ae5356a8f73c6b0a39655de2154cb6100:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	std::string basis
+
+One ``!`` token; empty for a composite method.
+
+.. index:: pair: variable; keywords
+.. _doxid-structrgpot_1_1_o_r_c_a_c_config_1a833a2cddabae3fe639a856ce35d23fef:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	std::string keywords
+
+Further ``!`` words on one line; may be empty.
+
+.. index:: pair: variable; blocks
+.. _doxid-structrgpot_1_1_o_r_c_a_c_config_1a98540bb41de10279882421a871bf0ca5:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	std::string blocks
+
+Verbatim ``%`` blocks; may span lines.
+
+.. index:: pair: variable; executable
+.. _doxid-structrgpot_1_1_o_r_c_a_c_config_1a89075edb9c40d69a67224fe4532912d8:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	std::string executable
+
+orca to run; empty lets orcac search.
+
+.. index:: pair: variable; scratch_dir
+.. _doxid-structrgpot_1_1_o_r_c_a_c_config_1aec81cf3d894f9851c0196e0cf1c1cbdb:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	std::string scratch_dir
+
+Parent of the run directory; empty for TMPDIR.
+
+.. index:: pair: variable; multiplicity
+.. _doxid-structrgpot_1_1_o_r_c_a_c_config_1a18cc5f73a979ae4217d629b61ce66691:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	int multiplicity = 1
+
+2S+1, at least 1.
+
+.. index:: pair: variable; nprocs
+.. _doxid-structrgpot_1_1_o_r_c_a_c_config_1ab3be52c4dbc5debbbd3007c1040fb432:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	int nprocs = 1
+
+``pal nprocs``; 1 omits the block.
+
+.. index:: pair: variable; maxcore_mb
+.. _doxid-structrgpot_1_1_o_r_c_a_c_config_1a55db506c776dc6221b939d98a15e58c9:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	int maxcore_mb = 0
+
+``maxcore`` MB per process; 0 omits it.
+
+.. index:: pair: variable; timeout_s
+.. _doxid-structrgpot_1_1_o_r_c_a_c_config_1a00e65bcddd73f87ab72e2065835a1e9d:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	double timeout_s = 3600.0
+
+Seconds per ORCA run; 0 waits forever.
+
+.. index:: pair: variable; restart
+.. _doxid-structrgpot_1_1_o_r_c_a_c_config_1abfbccbca774bc859dc5486d47a21959d:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	bool restart = true
+
+Start from the last orbitals (MORead).
+
+.. index:: pair: variable; engine_path
+.. _doxid-structrgpot_1_1_o_r_c_a_c_config_1acdcc65e980a3b4b0b081ee78c9468075:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	std::string engine_path
+
+The library to open. Empty searches ORCAC_LIBRARY, RGPOT_ORCAC_ENGINE, liborcac.so.1, liborcac.so and the other default names.
+

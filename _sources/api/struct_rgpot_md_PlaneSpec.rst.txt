@@ -1,0 +1,23 @@
+.. index:: pair: struct; rgpot::md::PlaneSpec
+.. _doxid-structrgpot_1_1md_1_1_plane_spec:
+
+struct rgpot::md::PlaneSpec
+===========================
+
+.. toctree::
+	:hidden:
+
+The hyperplane n . (x - point) = 0.
+
+
+.. ref-code-block:: cpp
+	:class: doxyrest-overview-code-block
+
+	#include <ProjectedLangevin.hpp>
+	
+	struct PlaneSpec {
+		// fields
+	
+		std::vector<double> :target:`point<doxid-structrgpot_1_1md_1_1_plane_spec_1a327c1540a886bb353dad5846b761a170>`;
+		std::vector<double> :target:`normal<doxid-structrgpot_1_1md_1_1_plane_spec_1a27194bdbd013dd71e04a60e99fec23c0>`;
+	};

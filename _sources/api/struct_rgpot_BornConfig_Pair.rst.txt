@@ -1,0 +1,91 @@
+.. index:: pair: struct; rgpot::BornConfig::Pair
+.. _doxid-structrgpot_1_1_born_config_1_1_pair:
+
+struct rgpot::BornConfig::Pair
+==============================
+
+.. toctree::
+	:hidden:
+
+Overview
+~~~~~~~~
+
+One species pair. :ref:`More...<details-structrgpot_1_1_born_config_1_1_pair>`
+
+
+.. ref-code-block:: cpp
+	:class: doxyrest-overview-code-block
+
+	#include <BornPot.hpp>
+	
+	struct Pair {
+		// fields
+	
+		int :target:`z1<doxid-structrgpot_1_1_born_config_1_1_pair_1a70ecb1189fd1ff704a9812b6dbe9d8f6>` = 0;
+		int :target:`z2<doxid-structrgpot_1_1_born_config_1_1_pair_1ab1cddefd880b2a1fd025374f88179cf4>` = 0;
+		double :ref:`A<doxid-structrgpot_1_1_born_config_1_1_pair_1a99af990a91a665c45476b9f08f34d012>` = 0.0;
+		double :ref:`rho<doxid-structrgpot_1_1_born_config_1_1_pair_1a0e295395a1f89205dd6fbc63e2eb96c0>` = 1.0;
+		double :ref:`sigma<doxid-structrgpot_1_1_born_config_1_1_pair_1af064c495e49253e0c290f59a227a5500>` = 0.0;
+		double :ref:`C<doxid-structrgpot_1_1_born_config_1_1_pair_1a159031a58212dab3885c9ea4392dabe6>` = 0.0;
+		double :ref:`D<doxid-structrgpot_1_1_born_config_1_1_pair_1a3704b21ffe3e59c0688a442b249ba5d0>` = 0.0;
+	};
+.. _details-structrgpot_1_1_born_config_1_1_pair:
+
+Detailed Documentation
+~~~~~~~~~~~~~~~~~~~~~~
+
+One species pair. ``z1`` and ``z2`` are atomic numbers, order does not matter, and a second entry for the same unordered pair is an error.
+
+Fields
+------
+
+.. index:: pair: variable; A
+.. _doxid-structrgpot_1_1_born_config_1_1_pair_1a99af990a91a665c45476b9f08f34d012:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	double A = 0.0
+
+Prefactor of the exponential (eV).
+
+.. index:: pair: variable; rho
+.. _doxid-structrgpot_1_1_born_config_1_1_pair_1a0e295395a1f89205dd6fbc63e2eb96c0:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	double rho = 1.0
+
+Softness of the exponential (Angstrom).
+
+.. index:: pair: variable; sigma
+.. _doxid-structrgpot_1_1_born_config_1_1_pair_1af064c495e49253e0c290f59a227a5500:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	double sigma = 0.0
+
+Length in the exponential (Angstrom).
+
+.. index:: pair: variable; C
+.. _doxid-structrgpot_1_1_born_config_1_1_pair_1a159031a58212dab3885c9ea4392dabe6:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	double C = 0.0
+
+Coefficient of r to the minus 6 (eV Angstrom^6).
+
+.. index:: pair: variable; D
+.. _doxid-structrgpot_1_1_born_config_1_1_pair_1a3704b21ffe3e59c0688a442b249ba5d0:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	double D = 0.0
+
+Coefficient of r to the minus 8 (eV Angstrom^8).
+

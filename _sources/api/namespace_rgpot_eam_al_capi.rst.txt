@@ -23,6 +23,7 @@ C entry point for the embedded-atom aluminium potential. :ref:`More...<details-n
 
 	integer(c_int) function, public :ref:`rgpot_eam_al_force<doxid-namespacergpot__eam__al__capi_1a6b9112989a9116c2f5b71599ad7c9704>`(integer(c_int), intent(in), value natoms, real(c_double), dimension(3, natoms), intent(in) positions, real(c_double), dimension(3, 3), intent(in) cell, real(c_double), dimension(3, natoms), intent(out) forces, real(c_double), intent(out) energy);
 	integer(c_int) function, public :ref:`rgpot_eam_al_force_ws<doxid-namespacergpot__eam__al__capi_1a2e7fea25ce5cfd9cce3ba74103170186>`(type(c_ptr), value handle, integer(c_int), intent(in), value natoms, real(c_double), dimension(3, natoms), intent(in) positions, real(c_double), dimension(3, 3), intent(in) cell, real(c_double), dimension(3, natoms), intent(out) forces, real(c_double), intent(out) energy);
+	integer(c_int) function, public :ref:`rgpot_eam_al_force_strain_ws<doxid-namespacergpot__eam__al__capi_1ababe2ed7e2f3aa73e8d3bdb8966f0ba3>`(type(c_ptr), value handle, integer(c_int), intent(in), value natoms, real(c_double), dimension(3, natoms), intent(in) positions, real(c_double), dimension(3, 3), intent(in) cell, real(c_double), dimension(3, natoms), intent(out) forces, real(c_double), intent(out) energy, real(c_double), dimension(6), intent(out), optional strain);
 	subroutine, public :ref:`rgpot_eam_al_ensure_params<doxid-namespacergpot__eam__al__capi_1a003ea741fba3630ba3cdeb90bba6f0d0>`();
 
 	} // namespace rgpot_eam_al_capi
@@ -61,6 +62,18 @@ Evaluate embedded-atom aluminium forces and energy.
 Evaluate embedded-atom aluminium forces and energy in a per-caller workspace.
 
 ``positions`` and ``forces`` are ``3 * natoms`` doubles, x/y/z interleaved; ``cell`` is nine doubles, row-major, one cell vector per row. Energies are eV and forces eV/Angstrom. Returns zero on success, non-zero on failure with the message available through ``rgpot_fortran_workspace_error``. ``handle`` is a workspace from ``rgpot_fortran_workspace_new``; a NULL handle returns -1.
+
+.. index:: pair: function; rgpot_eam_al_force_strain_ws
+.. _doxid-namespacergpot__eam__al__capi_1ababe2ed7e2f3aa73e8d3bdb8966f0ba3:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	integer(c_int) function, public rgpot_eam_al_force_strain_ws(type(c_ptr), value handle, integer(c_int), intent(in), value natoms, real(c_double), dimension(3, natoms), intent(in) positions, real(c_double), dimension(3, 3), intent(in) cell, real(c_double), dimension(3, natoms), intent(out) forces, real(c_double), intent(out) energy, real(c_double), dimension(6), intent(out), optional strain)
+
+Evaluate embedded-atom aluminium forces, energy and an optional virial in a per-caller workspace.
+
+``positions`` and ``forces`` are ``3 * natoms`` doubles, x/y/z interleaved; ``cell`` is nine doubles, row-major, one cell vector per row. ``strain`` is six doubles, xx, yy, zz, yz, xz, xy, or NULL to skip the virial. A NULL ``strain`` is the force-only call. Energies are eV, forces eV/Angstrom and ``strain`` is dE/dε in eV. Returns zero on success, non-zero on failure with the message available through ``rgpot_fortran_workspace_error``. ``handle`` is a workspace from ``rgpot_fortran_workspace_new``; a NULL handle returns -1.
 
 .. index:: pair: function; rgpot_eam_al_ensure_params
 .. _doxid-namespacergpot__eam__al__capi_1a003ea741fba3630ba3cdeb90bba6f0d0:

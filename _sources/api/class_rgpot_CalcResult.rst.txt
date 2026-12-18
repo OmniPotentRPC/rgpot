@@ -34,6 +34,9 @@ Owns the force DLPack tensor and stores energy/variance from a calculation. :ref
 		rgpot_force_out_t& :ref:`c_struct<doxid-classrgpot_1_1_calc_result_1ae35ee903ca10d45a9e385327e8a79762>`();
 		double :ref:`energy<doxid-classrgpot_1_1_calc_result_1afc8a2b34da93fdaa39b36a22558a8736>`() const;
 		double :ref:`variance<doxid-classrgpot_1_1_calc_result_1acc76ed425c76d1fc79803f6f88a36594>`() const;
+		rgpot_stress_out_t& :ref:`stress_struct<doxid-classrgpot_1_1_calc_result_1a891c1f1bc35647fe1f21e09477f15d70>`();
+		bool :ref:`has_stress<doxid-classrgpot_1_1_calc_result_1a92c885f89feb1b7f1f60786cfa7b9be8>`() const;
+		const double* :ref:`stress_data<doxid-classrgpot_1_1_calc_result_1a5a9b074f5d2466ff6c9708105cd106be>`() const;
 		const double* :ref:`forces_data<doxid-classrgpot_1_1_calc_result_1a8252035b160b3fd53026fdd7f06245bb>`(size_t& n_elements) const;
 		std::vector<double> :ref:`forces_vec<doxid-classrgpot_1_1_calc_result_1a97f568661a4d4df34f28e2940ca94a27>`() const;
 		bool :ref:`has_forces<doxid-classrgpot_1_1_calc_result_1a51827c449733aa348ff404b24e5662a0>`() const;
@@ -112,6 +115,36 @@ Returns the variance / uncertainty estimate.
 .. rubric:: Returns:
 
 Variance (0.0 when not applicable).
+
+.. index:: pair: function; stress_struct
+.. _doxid-classrgpot_1_1_calc_result_1a891c1f1bc35647fe1f21e09477f15d70:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	rgpot_stress_out_t& stress_struct()
+
+The stress block, written only by the stress entry point.
+
+.. index:: pair: function; has_stress
+.. _doxid-classrgpot_1_1_calc_result_1a92c885f89feb1b7f1f60786cfa7b9be8:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	bool has_stress() const
+
+True only when every stress component was computed.
+
+.. index:: pair: function; stress_data
+.. _doxid-classrgpot_1_1_calc_result_1a5a9b074f5d2466ff6c9708105cd106be:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	const double* stress_data() const
+
+Row-major Cauchy stress in eV/Angstrom^3.
 
 .. index:: pair: function; forces_data
 .. _doxid-classrgpot_1_1_calc_result_1a8252035b160b3fd53026fdd7f06245bb:

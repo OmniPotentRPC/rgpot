@@ -35,7 +35,7 @@ Tersoff silicon (PotType::TersoffSi). :ref:`More...<details-classrgpot_1_1fortra
 Detailed Documentation
 ~~~~~~~~~~~~~~~~~~~~~~
 
-Tersoff silicon (PotType::TersoffSi). All-silicon calls, and a null species pointer, use the Fortran gather. Any other atomic number uses the 1989 silicon-carbon kernel. There is no second PotType. No call writes a stress: has_stress is 0 and the tensor is zero on both paths until the gather computes one.
+Tersoff silicon (PotType::TersoffSi). All-silicon calls, and a null species pointer, use the Fortran gather. Any other atomic number uses the 1989 silicon-carbon kernel. There is no second PotType. When :ref:`ForceInput::compute_stress <doxid-structrgpot_1_1_force_input_1ac9f939ca4e54b0ce8e5f62dd2e75dbac>` is set, periodic all-silicon calls compute the Cauchy stress sigma = (1/V) dE/dε in eV/Angstrom^3 on the gather path, and mixed-species calls compute it in :ref:`TersoffSiC <doxid-classrgpot_1_1_tersoff_si_c>`. Force-only calls skip the virial and leave has_stress at 0. A null species pointer is the all-silicon gather, including when stress is requested. It does not throw. :ref:`PotentialHandle <doxid-classrgpot_1_1_potential_handle>` rejects a null species tensor before the kernel, with status RGPOT_INVALID_PARAMETER.
 
 Methods
 -------

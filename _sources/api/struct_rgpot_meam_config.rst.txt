@@ -1,0 +1,27 @@
+.. index:: pair: struct; rgpot_meam_config
+.. _doxid-structrgpot__meam__config:
+
+struct rgpot_meam_config
+========================
+
+.. toctree::
+	:hidden:
+
+
+
+
+.. ref-code-block:: cpp
+	:class: doxyrest-overview-code-block
+
+	
+	struct rgpot_meam_config {
+		// fields
+	
+		const char* :target:`library<doxid-structrgpot__meam__config_1a1d917043060ea49f9182f49757a26e26>`;
+		const char* :target:`parameters<doxid-structrgpot__meam__config_1a03b3fa6dd5de7fbcfc19437ecb23cf30>`;
+		const char*const* :target:`elements<doxid-structrgpot__meam__config_1aaa5add990039492f06c3814fe335bbdc>`;
+		int32_t :target:`nelements<doxid-structrgpot__meam__config_1ac66649945f4147a2bc6d65c759a411a2>`;
+		const int32_t* :target:`element_numbers<doxid-structrgpot__meam__config_1a6180e4e27a7a311d4f832a3dabd2d3b7>`;
+		int32_t :target:`periodic<doxid-structrgpot__meam__config_1a628c74d1a298a8786eab44dbddb73f15>`;
+		int32_t :target:`stress<doxid-structrgpot__meam__config_1acb30186222263f9704f672f2693a31b0>`;
+	};

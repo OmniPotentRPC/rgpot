@@ -22,7 +22,7 @@ Fe-He embedded-atom potential in gather form. :ref:`More...<details-namespacergp
 	// global functions
 
 	pure real(wp) function :ref:`fehe_cutoff<doxid-namespacergpot__fehe_1ae090d482a994c4fdf12da9de9988397b>`(class(:ref:`fehe_params_t<doxid-structrgpot__fehe_1_1fehe__params__t>`), intent(in) self);
-	subroutine, public :ref:`fehe_energy_forces<doxid-namespacergpot__fehe_1ab80618ca0dac17894b6d4987fb073fce>`(real(wp), dimension(:, :), intent(in), contiguous positions, integer(ip), dimension(:), intent(in), contiguous atomic_numbers, real(wp), dimension(3, 3), intent(in) cell, type(:ref:`fehe_params_t<doxid-structrgpot__fehe_1_1fehe__params__t>`), intent(in) par, type(:ref:`neighbor_table_t<doxid-structrgpot__neighbors_1_1neighbor__table__t>`), intent(inout) table, real(wp), intent(out) energy, real(wp), dimension(:, :), intent(out), contiguous forces, integer, intent(out) status, character(len=:), intent(out), allocatable errmsg);
+	subroutine, public :ref:`fehe_energy_forces<doxid-namespacergpot__fehe_1aad8002d417913d8a2e15535c7cd7fe54>`(real(wp), dimension(:, :), intent(in), contiguous positions, integer(ip), dimension(:), intent(in), contiguous atomic_numbers, real(wp), dimension(3, 3), intent(in) cell, type(:ref:`fehe_params_t<doxid-structrgpot__fehe_1_1fehe__params__t>`), intent(in) par, type(:ref:`neighbor_table_t<doxid-structrgpot__neighbors_1_1neighbor__table__t>`), intent(inout) table, real(wp), intent(out) energy, real(wp), dimension(:, :), intent(out), contiguous forces, integer, intent(out) status, character(len=:), intent(out), allocatable errmsg, real(wp), dimension(6), intent(out), optional strain);
 
 	} // namespace rgpot_fehe
 .. _details-namespacergpot__fehe:
@@ -50,6 +50,8 @@ An embedded-atom sum closes as a gather in three passes, because the force on at
 
 Each pass writes only slot ``i`` of its output arrays, so all three run under ``do concurrent``. Energy accrues to per-atom arrays and reduces afterwards.
 
+An optional ``strain`` argument receives dE/dε in eV, Voigt order xx, yy, zz, yz, xz, xy. Each ordered neighbour adds half of ``(dE/dr) / r * vec (outer) vec``, with ``vec`` the image vector from ``i`` to ``j``. Both ends sum to the bond's strain derivative. A missing ``strain`` leaves the force loop without that product.
+
 Global Functions
 ----------------
 
@@ -64,12 +66,14 @@ Global Functions
 Largest of the five cutoffs, which is what the neighbour table needs. Every pair term re-checks its own cutoff.
 
 .. index:: pair: function; fehe_energy_forces
-.. _doxid-namespacergpot__fehe_1ab80618ca0dac17894b6d4987fb073fce:
+.. _doxid-namespacergpot__fehe_1aad8002d417913d8a2e15535c7cd7fe54:
 
 .. ref-code-block:: cpp
 	:class: doxyrest-title-code-block
 
-	subroutine, public fehe_energy_forces(real(wp), dimension(:, :), intent(in), contiguous positions, integer(ip), dimension(:), intent(in), contiguous atomic_numbers, real(wp), dimension(3, 3), intent(in) cell, type(:ref:`fehe_params_t<doxid-structrgpot__fehe_1_1fehe__params__t>`), intent(in) par, type(:ref:`neighbor_table_t<doxid-structrgpot__neighbors_1_1neighbor__table__t>`), intent(inout) table, real(wp), intent(out) energy, real(wp), dimension(:, :), intent(out), contiguous forces, integer, intent(out) status, character(len=:), intent(out), allocatable errmsg)
+	subroutine, public fehe_energy_forces(real(wp), dimension(:, :), intent(in), contiguous positions, integer(ip), dimension(:), intent(in), contiguous atomic_numbers, real(wp), dimension(3, 3), intent(in) cell, type(:ref:`fehe_params_t<doxid-structrgpot__fehe_1_1fehe__params__t>`), intent(in) par, type(:ref:`neighbor_table_t<doxid-structrgpot__neighbors_1_1neighbor__table__t>`), intent(inout) table, real(wp), intent(out) energy, real(wp), dimension(:, :), intent(out), contiguous forces, integer, intent(out) status, character(len=:), intent(out), allocatable errmsg, real(wp), dimension(6), intent(out), optional strain)
 
 Energy and forces for ``positions`` (3 x natoms) of the species named by ``atomic_numbers``, in ``cell``.
+
+``strain``, when present, receives dE/dε in eV. A missing ``strain`` gives ``w_atom`` no rows, and the force loop skips the virial.
 

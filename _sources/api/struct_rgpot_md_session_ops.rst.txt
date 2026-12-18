@@ -1,0 +1,35 @@
+.. index:: pair: struct; rgpot_md_session_ops
+.. _doxid-structrgpot__md__session__ops:
+
+struct rgpot_md_session_ops
+===========================
+
+.. toctree::
+	:hidden:
+
+
+
+
+.. ref-code-block:: cpp
+	:class: doxyrest-overview-code-block
+
+	
+	struct rgpot_md_session_ops {
+		// fields
+	
+		size_t :target:`struct_size<doxid-structrgpot__md__session__ops_1a8e24ccbaab264193570338b15ae7b6ac>`;
+		int(* :target:`set_positions<doxid-structrgpot__md__session__ops_1afac50bc4c15d9670b6fa742e13ca9276>`)(void *ctx, const double *positions, size_t n3, char *err, size_t err_len);
+		int(* :target:`set_velocities<doxid-structrgpot__md__session__ops_1af2fe582322179c56cd7ade9f4edcfbd4>`)(void *ctx, const double *velocities, size_t n3, char *err, size_t err_len);
+		int(* :target:`step_langevin<doxid-structrgpot__md__session__ops_1a7c1bb1aa3761b5e1b55ba1a578775e67>`)(void *ctx, double kT, double friction, double time_step, const double *plane_point, const double *plane_normal, const double *wall_points, const double *wall_normals, size_t n_walls, size_t n3, size_t steps, uint64_t seed, uint64_t *wall_hits, char *err, size_t err_len);
+		int(* :target:`step_nve<doxid-structrgpot__md__session__ops_1a2886baf8dafd8ed2e919dd8accc2f441>`)(void *ctx, double time_step, size_t steps, char *err, size_t err_len);
+		int(* :target:`get_state<doxid-structrgpot__md__session__ops_1aae639ccea78c5d395cd2003fedeea240>`)(void *ctx, double *positions, double *velocities, double *forces, size_t n3, double *potential_energy, double *kinetic_energy, char *err, size_t err_len);
+		int(* :target:`get_masses<doxid-structrgpot__md__session__ops_1a2c88c2e65878806be3cc9e390a57050b>`)(void *ctx, double *masses, size_t n_atoms, char *err, size_t err_len);
+		void(* :target:`destroy<doxid-structrgpot__md__session__ops_1ad52088dbd6843338967845e8c049ff69>`)(void *ctx);
+		int(* :target:`set_periodic_box<doxid-structrgpot__md__session__ops_1ade56da1b61001986bfee8686847450dc>`)(void *ctx, const double *box9, char *err, size_t err_len);
+		int(* :target:`get_periodic_box<doxid-structrgpot__md__session__ops_1ac64add0f17234259412ff4e17f628847>`)(void *ctx, double *box9, char *err, size_t err_len);
+		int(* :target:`initialize<doxid-structrgpot__md__session__ops_1aeeae5b4999870ea73208636250011b80>`)(void *ctx, char *err, size_t err_len);
+		int(* :target:`run_langevin<doxid-structrgpot__md__session__ops_1ab34cc5f2bc1bbb2392ed42813e893d9c>`)(void *ctx, const rgpot_md_langevin_request *request, rgpot_md_langevin_result *result, char *err, size_t err_len);
+		int(* :target:`get_neighbors<doxid-structrgpot__md__session__ops_1a11d9bf8c17f46999553d6f014db4a57d>`)(void *ctx, const rgpot_nlist_request *request, rgpot_nlist_soa *out, size_t *count, size_t *needed, char *err, size_t err_len);
+		int(* :target:`set_neighbors<doxid-structrgpot__md__session__ops_1a353e9985552ced612237d90fa1cdd00c>`)(void *ctx, const rgpot_nlist_request *request, const rgpot_nlist_soa *pairs, size_t count, char *err, size_t err_len);
+		int(* :target:`get_source_indices<doxid-structrgpot__md__session__ops_1a0d8dae2a459dad8fc3e689e357685a9b>`)(void *ctx, int *indices, size_t n_atoms, char *err, size_t err_len);
+	};

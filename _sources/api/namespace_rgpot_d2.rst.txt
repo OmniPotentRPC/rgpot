@@ -1,0 +1,25 @@
+.. index:: pair: namespace; rgpot::d2
+.. _doxid-namespacergpot_1_1d2:
+
+namespace rgpot::d2
+===================
+
+.. toctree::
+	:hidden:
+
+	namespace_rgpot_d2_detail.rst
+
+
+
+
+.. ref-code-block:: cpp
+	:class: doxyrest-overview-code-block
+
+	
+	namespace d2 {
+
+	// namespaces
+
+	namespace :ref:`rgpot::d2::detail<doxid-namespacergpot_1_1d2_1_1detail>`;
+
+	} // namespace d2

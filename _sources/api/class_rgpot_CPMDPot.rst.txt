@@ -45,6 +45,7 @@ Overview
 		bool :target:`setParams<doxid-classrgpot_1_1_c_p_m_d_pot_1a80b707459bab810f682ba9f337b76e62>`(const ::CPMDParams::Reader& params);
 		void :ref:`selectOrbitals<doxid-classrgpot_1_1_c_p_m_d_pot_1ab0cd64e4148605d57e0242b7452874f0>`(int64_t key);
 		bool :ref:`keepsOrbitalsPerKey<doxid-classrgpot_1_1_c_p_m_d_pot_1a7245c4f34cb1e7bde3fbf8a00c0e7d19>`() const;
+		bool :ref:`copyOrbitals<doxid-classrgpot_1_1_c_p_m_d_pot_1aa3055b50c4965e2326bf84f7fe47f086>`(int64_t from_key, int64_t to_key);
 		void :target:`getParams<doxid-classrgpot_1_1_c_p_m_d_pot_1a29db37ef0464ae0c4086320515e02d5d>`(::CPMDParams::Builder out) const;
 		bool :target:`setPotentialConfig<doxid-classrgpot_1_1_c_p_m_d_pot_1ab2c8fdfbd07db81f8d023ba1d01fbefc>`(const ::PotentialConfig::Reader& cfg, std::string* message_out = nullptr);
 		bool :target:`available<doxid-classrgpot_1_1_c_p_m_d_pot_1a9b006e0439de5445527c23332c16b88c>`() const;
@@ -113,7 +114,7 @@ FNV-1a over the serialized CPMDParams bytes plus kKernelVersion, so two :ref:`CP
 
 	void selectOrbitals(int64_t key)
 
-Names the calculation the following forces belong to: an image of a band, a bead of a ring polymer. The engine keeps the converged orbitals per key, so a calculator that evaluates several of them in turn starts each SCF from that key's own previous orbitals instead of from whichever calculation it ran last. Every rank of a calculator names the same key before the same force. An engine without cpmdc_session_select_orbitals ignores the key.
+Names the active orbital key in the engine session at call time. The key is applied eagerly to a live session and re-applied when a session is recreated, so the selected key is never deferred to the next force call. A session is recreated when the parameters change and when the next force call changes the atom count or the element counts. When a live session refuses the key, throws std::runtime_error and leaves the previous orbital key in place.
 
 .. index:: pair: function; keepsOrbitalsPerKey
 .. _doxid-classrgpot_1_1_c_p_m_d_pot_1a7245c4f34cb1e7bde3fbf8a00c0e7d19:
@@ -124,6 +125,16 @@ Names the calculation the following forces belong to: an image of a band, a bead
 	bool keepsOrbitalsPerKey() const
 
 True when the loaded engine keeps orbitals per key.
+
+.. index:: pair: function; copyOrbitals
+.. _doxid-classrgpot_1_1_c_p_m_d_pot_1aa3055b50c4965e2326bf84f7fe47f086:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	bool copyOrbitals(int64_t from_key, int64_t to_key)
+
+Copy converged orbitals from one key to another in the engine session. Returns false when the loaded engine does not export a copy primitive.
 
 .. index:: pair: function; bindCalculators
 .. _doxid-classrgpot_1_1_c_p_m_d_pot_1adaecbf76c0c5f2fda166136873c07e7b:

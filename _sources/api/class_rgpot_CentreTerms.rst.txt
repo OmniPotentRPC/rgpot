@@ -1,0 +1,60 @@
+.. index:: pair: class; rgpot::CentreTerms
+.. _doxid-classrgpot_1_1_centre_terms:
+
+class rgpot::CentreTerms
+========================
+
+.. toctree::
+	:hidden:
+
+Overview
+~~~~~~~~
+
+The terms of one centre, summed per atom. The same calls as :ref:`CentreDirect <doxid-classrgpot_1_1_centre_direct>`. :ref:`More...<details-classrgpot_1_1_centre_terms>`
+
+
+.. ref-code-block:: cpp
+	:class: doxyrest-overview-code-block
+
+	#include <CentreTerms.hpp>
+	
+	class CentreTerms {
+	public:
+		// construction
+	
+		:target:`CentreTerms<doxid-classrgpot_1_1_centre_terms_1adb6912f42ac2bbc5dabf4a80144080bc>`(bool strained);
+
+		// methods
+	
+		template <typename Bonds>
+		void :ref:`reset<doxid-classrgpot_1_1_centre_terms_1a5261e25ad8477f1d6918d738429a8fa4>`(std::int32_t i, const Bonds& bonds);
+	
+		bool :target:`strained<doxid-classrgpot_1_1_centre_terms_1ab86e14b539042a9fb09c6aac66db1019>`() const;
+		void :target:`energy<doxid-classrgpot_1_1_centre_terms_1a27676db752c7693bf109e65d81b42c54>`(double e);
+		void :target:`pair<doxid-classrgpot_1_1_centre_terms_1a441577224f630326896800933b767112>`(std::size_t a, std::int32_t, double sx, double sy, double sz);
+		void :target:`triplet<doxid-classrgpot_1_1_centre_terms_1a1944250906dd9a532595331053a57181>`(std::size_t a, std::int32_t, std::size_t b, std::int32_t, double scale, double g1x, double g1y, double g1z, double g2x, double g2y, double g2z);
+		void :target:`pairStrain<doxid-classrgpot_1_1_centre_terms_1ac537c35bd7cd916a27be65e6940475ac>`(double fscale, double dx, double dy, double dz);
+		void :target:`bondStrain<doxid-classrgpot_1_1_centre_terms_1a8032ef1d2a3f5e1b548668a7bf636a5a>`(double dx, double dy, double dz, double gx, double gy, double gz);
+		void :target:`addTo<doxid-classrgpot_1_1_centre_terms_1a59ac89b067d958b50fd733f6c1090578>`(double* force, double& energy, double* strain) const;
+	};
+.. _details-classrgpot_1_1_centre_terms:
+
+Detailed Documentation
+~~~~~~~~~~~~~~~~~~~~~~
+
+The terms of one centre, summed per atom. The same calls as :ref:`CentreDirect <doxid-classrgpot_1_1_centre_direct>`.
+
+Methods
+-------
+
+.. index:: pair: function; reset
+.. _doxid-classrgpot_1_1_centre_terms_1a5261e25ad8477f1d6918d738429a8fa4:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	template <typename Bonds>
+	void reset(std::int32_t i, const Bonds& bonds)
+
+Starts centre ``i`` with one row per bond, in the order of ``bonds``, whose entries have the partner in ``.j``.
+

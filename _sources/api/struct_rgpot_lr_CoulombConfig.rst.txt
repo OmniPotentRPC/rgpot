@@ -7,6 +7,9 @@ struct rgpot::lr::CoulombConfig
 .. toctree::
 	:hidden:
 
+Overview
+~~~~~~~~
+
 
 
 
@@ -26,5 +29,25 @@ struct rgpot::lr::CoulombConfig
 		double :target:`short_cutoff<doxid-structrgpot_1_1lr_1_1_coulomb_config_1a05b30512d329d09d96a701924f903f6f>` = 4.0;
 		double :target:`skin<doxid-structrgpot_1_1lr_1_1_coulomb_config_1a5ce3a3433efa16973c73f5a7d1534c3b>` = 1.0;
 		bool :target:`periodic<doxid-structrgpot_1_1lr_1_1_coulomb_config_1a32bb94748d65a6abedada0f7a0e5b35a>` = true;
-		bool :target:`stress<doxid-structrgpot_1_1lr_1_1_coulomb_config_1a339c289a6252eb7b209173c25e539181>` = true;
+		bool :ref:`stress<doxid-structrgpot_1_1lr_1_1_coulomb_config_1a339c289a6252eb7b209173c25e539181>` = true;
 	};
+.. _details-structrgpot_1_1lr_1_1_coulomb_config:
+
+Detailed Documentation
+~~~~~~~~~~~~~~~~~~~~~~
+
+
+
+Fields
+------
+
+.. index:: pair: variable; stress
+.. _doxid-structrgpot_1_1lr_1_1_coulomb_config_1a339c289a6252eb7b209173c25e539181:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	bool stress = true
+
+Double-precision SPME mesh and the real-space pair strain. :ref:`CoulombPot <doxid-classrgpot_1_1lr_1_1_coulomb_pot>` publishes the Cauchy stress only when :ref:`ForceInput::compute_stress <doxid-structrgpot_1_1_force_input_1ac9f939ca4e54b0ce8e5f62dd2e75dbac>` is set. That request does not change this flag, so the mesh stays the one selected here.
+

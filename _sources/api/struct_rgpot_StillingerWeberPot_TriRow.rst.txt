@@ -1,0 +1,22 @@
+.. index:: pair: struct; rgpot::StillingerWeberPot::TriRow
+.. _doxid-structrgpot_1_1_stillinger_weber_pot_1_1_tri_row:
+
+struct rgpot::StillingerWeberPot::TriRow
+========================================
+
+.. toctree::
+	:hidden:
+
+
+
+
+.. ref-code-block:: cpp
+	:class: doxyrest-overview-code-block
+
+	
+	struct TriRow {
+		// fields
+	
+		double :target:`lambda_epsilon<doxid-structrgpot_1_1_stillinger_weber_pot_1_1_tri_row_1aa2e100bb075197c2f28393fc44058a01>` = 0.0;
+		double :target:`cos0<doxid-structrgpot_1_1_stillinger_weber_pot_1_1_tri_row_1a93391e574cebcf8ec108de66a6a1af6c>` = 0.0;
+	};

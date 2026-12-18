@@ -1,0 +1,119 @@
+.. index:: pair: struct; rgpot::MieConfig
+.. _doxid-structrgpot_1_1_mie_config:
+
+struct rgpot::MieConfig
+=======================
+
+.. toctree::
+	:hidden:
+
+	struct_rgpot_MieConfig_Pair.rst
+
+Overview
+~~~~~~~~
+
+Parameters of the Mie pair potential. :ref:`More...<details-structrgpot_1_1_mie_config>`
+
+
+.. ref-code-block:: cpp
+	:class: doxyrest-overview-code-block
+
+	#include <MiePot.hpp>
+	
+	struct MieConfig {
+		// structs
+	
+		struct :ref:`Pair<doxid-structrgpot_1_1_mie_config_1_1_pair>`;
+
+		// fields
+	
+		double :ref:`cutoff<doxid-structrgpot_1_1_mie_config_1abd4fd9944f8cd110ac757cbedadec8ec>` = 10.0;
+		double :ref:`epsilon<doxid-structrgpot_1_1_mie_config_1a3ab2c5b271fe086e03c46547eed4ddd8>` = 0.0;
+		double :ref:`sigma<doxid-structrgpot_1_1_mie_config_1a56f75e9f5bca5c53b1fc6c241b06563f>` = 1.0;
+		double :ref:`n<doxid-structrgpot_1_1_mie_config_1a331f5240a4d916ae617d7dc5bb0f365b>` = 12.0;
+		double :ref:`m<doxid-structrgpot_1_1_mie_config_1afba006a58619c50be531c98c5c13eac2>` = 6.0;
+		bool :ref:`shift<doxid-structrgpot_1_1_mie_config_1af69c32c8baf25d1d78a30e6f77121e18>` = false;
+		std::vector<:ref:`Pair<doxid-structrgpot_1_1_mie_config_1_1_pair>`> :ref:`pairs<doxid-structrgpot_1_1_mie_config_1a0cc1894cd981e27e37c82be7aa184f0d>`;
+	};
+.. _details-structrgpot_1_1_mie_config:
+
+Detailed Documentation
+~~~~~~~~~~~~~~~~~~~~~~
+
+Parameters of the Mie pair potential.
+
+Plain aggregate. An empty ``pairs`` list applies ``epsilon``, ``sigma``, ``n`` and ``m`` to every pair. A non-empty list replaces those four fields: each ``:ref:`Pair <doxid-structrgpot_1_1_mie_config_1_1_pair>``` names one unordered species pair.
+
+Fields
+------
+
+.. index:: pair: variable; cutoff
+.. _doxid-structrgpot_1_1_mie_config_1abd4fd9944f8cd110ac757cbedadec8ec:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	double cutoff = 10.0
+
+Truncation distance (Angstrom).
+
+.. index:: pair: variable; epsilon
+.. _doxid-structrgpot_1_1_mie_config_1a3ab2c5b271fe086e03c46547eed4ddd8:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	double epsilon = 0.0
+
+Uniform well depth (eV).
+
+.. index:: pair: variable; sigma
+.. _doxid-structrgpot_1_1_mie_config_1a56f75e9f5bca5c53b1fc6c241b06563f:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	double sigma = 1.0
+
+Uniform finite diameter (Angstrom).
+
+.. index:: pair: variable; n
+.. _doxid-structrgpot_1_1_mie_config_1a331f5240a4d916ae617d7dc5bb0f365b:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	double n = 12.0
+
+Uniform repulsive exponent.
+
+.. index:: pair: variable; m
+.. _doxid-structrgpot_1_1_mie_config_1afba006a58619c50be531c98c5c13eac2:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	double m = 6.0
+
+Uniform attractive exponent.
+
+.. index:: pair: variable; shift
+.. _doxid-structrgpot_1_1_mie_config_1af69c32c8baf25d1d78a30e6f77121e18:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	bool shift = false
+
+When true, subtract the pair energy at ``cutoff``. The force is the derivative of the unshifted pair energy.
+
+.. index:: pair: variable; pairs
+.. _doxid-structrgpot_1_1_mie_config_1a0cc1894cd981e27e37c82be7aa184f0d:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	std::vector<:ref:`Pair<doxid-structrgpot_1_1_mie_config_1_1_pair>`> pairs
+
+Species coefficients. Empty selects the uniform fields.
+

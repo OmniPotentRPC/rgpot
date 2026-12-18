@@ -22,7 +22,7 @@ Embedded-atom aluminium with double-exponential pair, density, and an eighth-ord
 	// global functions
 
 	pure real(wp) function :ref:`eam_al_cutoff<doxid-namespacergpot__eam__al_1ad11baa69559054182e268b5535176c62>`(class(:ref:`eam_al_params_t<doxid-structrgpot__eam__al_1_1eam__al__params__t>`), intent(in) self);
-	subroutine, public :ref:`eam_al_energy_forces<doxid-namespacergpot__eam__al_1a598d2104d00e3272104d7add88835f36>`(real(wp), dimension(:, :), intent(in), contiguous positions, real(wp), dimension(3, 3), intent(in) cell, type(:ref:`eam_al_params_t<doxid-structrgpot__eam__al_1_1eam__al__params__t>`), intent(in) par, type(:ref:`neighbor_table_t<doxid-structrgpot__neighbors_1_1neighbor__table__t>`), intent(inout) table, real(wp), intent(out) energy, real(wp), dimension(:, :), intent(out), contiguous forces, integer, intent(out) status, character(len=:), intent(out), allocatable errmsg);
+	subroutine, public :ref:`eam_al_energy_forces<doxid-namespacergpot__eam__al_1a4504f189def387bfc2cef007ba2dc7b0>`(real(wp), dimension(:, :), intent(in), contiguous positions, real(wp), dimension(3, 3), intent(in) cell, type(:ref:`eam_al_params_t<doxid-structrgpot__eam__al_1_1eam__al__params__t>`), intent(in) par, type(:ref:`neighbor_table_t<doxid-structrgpot__neighbors_1_1neighbor__table__t>`), intent(inout) table, real(wp), intent(out) energy, real(wp), dimension(:, :), intent(out), contiguous forces, integer, intent(out) status, character(len=:), intent(out), allocatable errmsg, real(wp), dimension(6), intent(out), optional strain);
 
 	} // namespace rgpot_eam_al
 .. _details-namespacergpot__eam__al:
@@ -39,6 +39,8 @@ so the force on atom ``i`` couples to F ``evaluated at every neighbour's density
 
 with ``rhat_ij`` the unit vector from ``i`` towards ``j``. This is where :ref:`EAM <doxid-class_e_a_m>` closes and a bond-order gather does not: the neighbour-dependent factor is one scalar per atom, not a sum that has to be rebuilt by walking atom ``j`` 's own neighbour list.
 
+An optional ``strain`` receives dE/dε for the right strain r -> r (I+ε), in the order xx, yy, zz, yz, xz, xy. Each end of a neighbour adds half of ``weight * vec (outer) vec``, where ``vec`` is the image vector from ``i`` to ``j`` and weight = phi (r)/r + F'(rho_i)\*rho'(r)/r + F'(rho_j)\*rho'(r)/r ``. Without`` strain` that branch is not taken, and the force loop does no extra arithmetic.
+
 Global Functions
 ----------------
 
@@ -53,14 +55,16 @@ Global Functions
 Interaction cutoff, the radius the neighbour table is built at.
 
 .. index:: pair: function; eam_al_energy_forces
-.. _doxid-namespacergpot__eam__al_1a598d2104d00e3272104d7add88835f36:
+.. _doxid-namespacergpot__eam__al_1a4504f189def387bfc2cef007ba2dc7b0:
 
 .. ref-code-block:: cpp
 	:class: doxyrest-title-code-block
 
-	subroutine, public eam_al_energy_forces(real(wp), dimension(:, :), intent(in), contiguous positions, real(wp), dimension(3, 3), intent(in) cell, type(:ref:`eam_al_params_t<doxid-structrgpot__eam__al_1_1eam__al__params__t>`), intent(in) par, type(:ref:`neighbor_table_t<doxid-structrgpot__neighbors_1_1neighbor__table__t>`), intent(inout) table, real(wp), intent(out) energy, real(wp), dimension(:, :), intent(out), contiguous forces, integer, intent(out) status, character(len=:), intent(out), allocatable errmsg)
+	subroutine, public eam_al_energy_forces(real(wp), dimension(:, :), intent(in), contiguous positions, real(wp), dimension(3, 3), intent(in) cell, type(:ref:`eam_al_params_t<doxid-structrgpot__eam__al_1_1eam__al__params__t>`), intent(in) par, type(:ref:`neighbor_table_t<doxid-structrgpot__neighbors_1_1neighbor__table__t>`), intent(inout) table, real(wp), intent(out) energy, real(wp), dimension(:, :), intent(out), contiguous forces, integer, intent(out) status, character(len=:), intent(out), allocatable errmsg, real(wp), dimension(6), intent(out), optional strain)
 
 Energy and forces for ``positions`` (3 x natoms) in ``cell``.
 
 Per ordered neighbour entry the density pass evaluates the two density exponentials once and keeps ``rho(r)`` and rho (r) ``; the force pass adds the two pair exponentials. The shifts at`` rcut` are evaluated once per call. scripts/validation/eam_al.py checks these forms, the Horner embedding and the gather force against the closed form in the module header.
+
+``strain``, when present, receives dE/dε in eV. A missing ``strain`` gives ``w_atom`` no rows, and the force loop skips the virial.
 

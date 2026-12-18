@@ -1,0 +1,56 @@
+.. index:: pair: struct; rgpot::QMCPot::Impl
+.. _doxid-structrgpot_1_1_q_m_c_pot_1_1_impl:
+
+struct rgpot::QMCPot::Impl
+==========================
+
+.. toctree::
+	:hidden:
+
+Overview
+~~~~~~~~
+
+
+
+
+.. ref-code-block:: cpp
+	:class: doxyrest-overview-code-block
+
+	
+	struct Impl {
+		// fields
+	
+		:ref:`abi::ProfileLoader<doxid-classrgpot_1_1abi_1_1_profile_loader>` :target:`profile<doxid-structrgpot_1_1_q_m_c_pot_1_1_impl_1aed72ddb497bd3ea31c19f2e7d36d1f68>`;
+		void* :target:`session<doxid-structrgpot_1_1_q_m_c_pot_1_1_impl_1ae2d00ff0c177ddc5c860f0153bf039ee>` = nullptr;
+		std::mutex :target:`mutex<doxid-structrgpot_1_1_q_m_c_pot_1_1_impl_1a3654f7d7cc6a2071c265f23a096758ef>`;
+		double :target:`last_uncertainty_ev<doxid-structrgpot_1_1_q_m_c_pot_1_1_impl_1a2ea929304b17a8dea5eb6f6619f51e28>` = 0.0;
+		std::uint64_t :target:`last_samples<doxid-structrgpot_1_1_q_m_c_pot_1_1_impl_1a611585524fe27df00f7c98e49c79f614>` = 0;
+
+		// construction
+	
+		:target:`~Impl<doxid-structrgpot_1_1_q_m_c_pot_1_1_impl_1a8368f7a291eeebeaad63f53edec7007f>`();
+
+		// methods
+	
+		std::string :ref:`engineError<doxid-structrgpot_1_1_q_m_c_pot_1_1_impl_1aa6c5a93399a53f2d4a4b3f8fc6c66f47>`() const;
+	};
+.. _details-structrgpot_1_1_q_m_c_pot_1_1_impl:
+
+Detailed Documentation
+~~~~~~~~~~~~~~~~~~~~~~
+
+
+
+Methods
+-------
+
+.. index:: pair: function; engineError
+.. _doxid-structrgpot_1_1_q_m_c_pot_1_1_impl_1aa6c5a93399a53f2d4a4b3f8fc6c66f47:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	std::string engineError() const
+
+The engine's thread-local reason for the call that just failed.
+

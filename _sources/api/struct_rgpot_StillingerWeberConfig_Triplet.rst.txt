@@ -1,0 +1,158 @@
+.. index:: pair: struct; rgpot::StillingerWeberConfig::Triplet
+.. _doxid-structrgpot_1_1_stillinger_weber_config_1_1_triplet:
+
+struct rgpot::StillingerWeberConfig::Triplet
+============================================
+
+.. toctree::
+	:hidden:
+
+Overview
+~~~~~~~~
+
+One ordered triplet. :ref:`More...<details-structrgpot_1_1_stillinger_weber_config_1_1_triplet>`
+
+
+.. ref-code-block:: cpp
+	:class: doxyrest-overview-code-block
+
+	#include <SWPot.hpp>
+	
+	struct Triplet {
+		// fields
+	
+		int :target:`center<doxid-structrgpot_1_1_stillinger_weber_config_1_1_triplet_1abea1275fef5cd75e13aa44f88dbbea81>` = 0;
+		int :target:`j<doxid-structrgpot_1_1_stillinger_weber_config_1_1_triplet_1acb38c5c90c6c9a1d0efbbe5c3dba1d62>` = 0;
+		int :target:`k<doxid-structrgpot_1_1_stillinger_weber_config_1_1_triplet_1a533bf366c138bbd71ea1cebb421377ef>` = 0;
+		double :ref:`epsilon<doxid-structrgpot_1_1_stillinger_weber_config_1_1_triplet_1a9d0e222e6f7d411d784c1ff9bba23e3f>` = 0.0;
+		double :ref:`sigma<doxid-structrgpot_1_1_stillinger_weber_config_1_1_triplet_1a853fdbace9b453f860e97d5d0a1cdaf4>` = 0.0;
+		double :ref:`a<doxid-structrgpot_1_1_stillinger_weber_config_1_1_triplet_1aecc21b2c68b71eb7a29d6d7ca6f506bf>` = 0.0;
+		double :ref:`lambda<doxid-structrgpot_1_1_stillinger_weber_config_1_1_triplet_1ac87fefa60d830d576158a53d6f1a3f83>` = 0.0;
+		double :ref:`gamma<doxid-structrgpot_1_1_stillinger_weber_config_1_1_triplet_1aed4e4f7e9b03a17d25f6f231bed40295>` = 0.0;
+		double :ref:`cos_theta0<doxid-structrgpot_1_1_stillinger_weber_config_1_1_triplet_1ab121cca1c977844a72ad9c5636104b6d>` = 0.0;
+		double :ref:`A<doxid-structrgpot_1_1_stillinger_weber_config_1_1_triplet_1a5a47099dd2be9f9550c4e483b3fdfeba>` = 0.0;
+		double :ref:`B<doxid-structrgpot_1_1_stillinger_weber_config_1_1_triplet_1a2533e032e5e6c2e27e350e4b3b22c341>` = 0.0;
+		double :ref:`p<doxid-structrgpot_1_1_stillinger_weber_config_1_1_triplet_1a96a192b78efc00b089665f3ea3bddab5>` = 0.0;
+		double :ref:`q<doxid-structrgpot_1_1_stillinger_weber_config_1_1_triplet_1aff61d10949afef669361038add0a3dcf>` = 0.0;
+		double :ref:`tol<doxid-structrgpot_1_1_stillinger_weber_config_1_1_triplet_1ad2725f903d2fbfd9de83f9c046a9ed0c>` = 0.0;
+	};
+.. _details-structrgpot_1_1_stillinger_weber_config_1_1_triplet:
+
+Detailed Documentation
+~~~~~~~~~~~~~~~~~~~~~~
+
+One ordered triplet. ``center``, ``j`` and ``k`` are atomic numbers. A row with ``j`` == ``k`` carries the pair parameters of that pair.
+
+Fields
+------
+
+.. index:: pair: variable; epsilon
+.. _doxid-structrgpot_1_1_stillinger_weber_config_1_1_triplet_1a9d0e222e6f7d411d784c1ff9bba23e3f:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	double epsilon = 0.0
+
+Energy scale (eV).
+
+.. index:: pair: variable; sigma
+.. _doxid-structrgpot_1_1_stillinger_weber_config_1_1_triplet_1a853fdbace9b453f860e97d5d0a1cdaf4:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	double sigma = 0.0
+
+Length scale (Angstrom).
+
+.. index:: pair: variable; a
+.. _doxid-structrgpot_1_1_stillinger_weber_config_1_1_triplet_1aecc21b2c68b71eb7a29d6d7ca6f506bf:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	double a = 0.0
+
+Reduced cutoff. The pair ends at a\*sigma.
+
+.. index:: pair: variable; lambda
+.. _doxid-structrgpot_1_1_stillinger_weber_config_1_1_triplet_1ac87fefa60d830d576158a53d6f1a3f83:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	double lambda = 0.0
+
+Three-body strength, dimensionless.
+
+.. index:: pair: variable; gamma
+.. _doxid-structrgpot_1_1_stillinger_weber_config_1_1_triplet_1aed4e4f7e9b03a17d25f6f231bed40295:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	double gamma = 0.0
+
+Three-body screening, dimensionless.
+
+.. index:: pair: variable; cos_theta0
+.. _doxid-structrgpot_1_1_stillinger_weber_config_1_1_triplet_1ab121cca1c977844a72ad9c5636104b6d:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	double cos_theta0 = 0.0
+
+Cosine of the ideal angle.
+
+.. index:: pair: variable; A
+.. _doxid-structrgpot_1_1_stillinger_weber_config_1_1_triplet_1a5a47099dd2be9f9550c4e483b3fdfeba:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	double A = 0.0
+
+Pair prefactor, dimensionless.
+
+.. index:: pair: variable; B
+.. _doxid-structrgpot_1_1_stillinger_weber_config_1_1_triplet_1a2533e032e5e6c2e27e350e4b3b22c341:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	double B = 0.0
+
+Weight of the repulsive (sigma/r)^p term.
+
+.. index:: pair: variable; p
+.. _doxid-structrgpot_1_1_stillinger_weber_config_1_1_triplet_1a96a192b78efc00b089665f3ea3bddab5:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	double p = 0.0
+
+Repulsive exponent.
+
+.. index:: pair: variable; q
+.. _doxid-structrgpot_1_1_stillinger_weber_config_1_1_triplet_1aff61d10949afef669361038add0a3dcf:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	double q = 0.0
+
+Attractive exponent.
+
+.. index:: pair: variable; tol
+.. _doxid-structrgpot_1_1_stillinger_weber_config_1_1_triplet_1ad2725f903d2fbfd9de83f9c046a9ed0c:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	double tol = 0.0
+
+Accepted and not applied.
+

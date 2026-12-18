@@ -1,0 +1,41 @@
+.. index:: pair: namespace; rgpot::eam::detail
+.. _doxid-namespacergpot_1_1eam_1_1detail:
+
+namespace rgpot::eam::detail
+============================
+
+.. toctree::
+	:hidden:
+
+
+
+
+.. ref-code-block:: cpp
+	:class: doxyrest-overview-code-block
+
+	
+	namespace detail {
+
+	// global variables
+
+	int :target:`kExpTableBits<doxid-arm__exp_8hpp_1af11b592ae94298bbe1441ae39c59a880>` = 7;
+	int :target:`kExpN<doxid-arm__exp_8hpp_1a9eccb333fcec1770f952a23bd62a2200>` = 1<<kExpTableBits;
+	double :target:`kInvLn2N<doxid-arm__exp_8hpp_1a4981962f8f1e98ff238a66d6c4ed7304>` = 0x1.71547652b82fep0* static_cast<double>(kExpN);
+	double :target:`kNegLn2hiN<doxid-arm__exp_8hpp_1afafddd426832e3b44d890c8364884ec5>` = -0x1.62e42fefa0000p-8;
+	double :target:`kNegLn2loN<doxid-arm__exp_8hpp_1a8b13d10d1b440976ee37994642e7f8ff>` = -0x1.cf79abc9e3b3ap-47;
+	double :target:`kShift<doxid-arm__exp_8hpp_1aa269241827f558071adc49de4adaa948>` = 0x1.8p52;
+	double :target:`kC2<doxid-arm__exp_8hpp_1a0b1aad67f65414243e204e89a5e4231d>` = 0x1.ffffffffffdbdp-2;
+	double :target:`kC3<doxid-arm__exp_8hpp_1ae63e014d6c938340f7975aafc750db65>` = 0x1.555555555543cp-3;
+	double :target:`kC4<doxid-arm__exp_8hpp_1a5aee86d05193abd314d220c0d20a196c>` = 0x1.55555cf172b91p-5;
+	double :target:`kC5<doxid-arm__exp_8hpp_1ae2b853e7bef64a54a615106b75ca39b1>` = 0x1.1111167a4d017p-7;
+	std::uint64_t :target:`kExpTab<doxid-arm__exp_8hpp_1ae0df6789d40b4078e9b3ba1b2d958f11>`[2 *kExpN];
+
+	// global functions
+
+	std::uint64_t :target:`as_u64<doxid-arm__exp_8hpp_1a5c0b920443a3d319433f8d030e3369cf>`(double x);
+	double :target:`as_f64<doxid-arm__exp_8hpp_1a9d3cf807af17bd94eb9cad96d6d1ebf2>`(std::uint64_t u);
+	std::uint32_t :target:`top12<doxid-arm__exp_8hpp_1a414b78396511d1c2e9682411624ab966>`(double x);
+	double :target:`specialcase<doxid-arm__exp_8hpp_1aaadd78f28671b3e7e6dfe36f7b2d1597>`(double tmp, std::uint64_t sbits, std::uint64_t ki);
+	double :target:`exp_aor<doxid-arm__exp_8hpp_1ac3d5be5f41fd66309768cd7fe588cc0b>`(double x);
+
+	} // namespace detail

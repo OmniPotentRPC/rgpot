@@ -1,0 +1,110 @@
+.. index:: pair: class; rgpot::FusedCache
+.. _doxid-classrgpot_1_1_fused_cache:
+
+template class rgpot::FusedCache
+================================
+
+.. toctree::
+	:hidden:
+
+	struct_rgpot_FusedCache_Entry.rst
+
+Overview
+~~~~~~~~
+
+Single-entry cache of the outcome of a fused evaluation. :ref:`More...<details-classrgpot_1_1_fused_cache>`
+
+
+.. ref-code-block:: cpp
+	:class: doxyrest-overview-code-block
+
+	#include <FusedCache.hpp>
+	
+	template <typename V>
+	class FusedCache {
+	public:
+		// structs
+	
+		struct :ref:`Entry<doxid-structrgpot_1_1_fused_cache_1_1_entry>`;
+
+		// construction
+	
+		:target:`FusedCache<doxid-classrgpot_1_1_fused_cache_1acae66861fc2f272a2e94662aebc1d98c>`();
+		:target:`FusedCache<doxid-classrgpot_1_1_fused_cache_1a36beca287348ff588e3981f7bed7a7b6>`(const FusedCache&);
+
+		// methods
+	
+		FusedCache& :target:`operator=<doxid-classrgpot_1_1_fused_cache_1a1f1cc17605ceb5dc4f895d78a89e02b8>`(const FusedCache&);
+		:ref:`FusedKey<doxid-structrgpot_1_1_fused_key>` :ref:`key<doxid-classrgpot_1_1_fused_cache_1ac110d24d487eb1c73152d3ffcff60af0>`(const :ref:`ForceInput<doxid-structrgpot_1_1_force_input>`& in, const :ref:`FusedSettingsSpec<doxid-structrgpot_1_1_fused_settings_spec>`& settings) const;
+	
+		template <typename Engine>
+		std::pair<V, :ref:`FusedSource<doxid-namespacergpot_1a5205529162291f961df7d81cdae2cf64>`> :ref:`evaluate<doxid-classrgpot_1_1_fused_cache_1a06dcdcd8f6614326e81f38101e1b234a>`(const :ref:`FusedKey<doxid-structrgpot_1_1_fused_key>`& key, Engine&& engine);
+	
+		void :ref:`invalidate<doxid-classrgpot_1_1_fused_cache_1a06940a1312b5124ecbfc91a968aa2b61>`();
+		std::uint64_t :ref:`computed<doxid-classrgpot_1_1_fused_cache_1a1fc862bf2e0760f2a9aaa23e74707278>`() const;
+		std::uint64_t :ref:`served<doxid-classrgpot_1_1_fused_cache_1a6ee449e298ca49d1b639065addec0e18>`() const;
+		void :target:`resetCounts<doxid-classrgpot_1_1_fused_cache_1aa5c4ee82237daff572bbaa37fcb9d82e>`();
+	};
+.. _details-classrgpot_1_1_fused_cache:
+
+Detailed Documentation
+~~~~~~~~~~~~~~~~~~~~~~
+
+Single-entry cache of the outcome of a fused evaluation.
+
+Methods
+-------
+
+.. index:: pair: function; key
+.. _doxid-classrgpot_1_1_fused_cache_1ac110d24d487eb1c73152d3ffcff60af0:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	:ref:`FusedKey<doxid-structrgpot_1_1_fused_key>` key(const :ref:`ForceInput<doxid-structrgpot_1_1_force_input>`& in, const :ref:`FusedSettingsSpec<doxid-structrgpot_1_1_fused_settings_spec>`& settings) const
+
+The key of a request at *in* under *settings*. Positions are read as bits, so non-finite values key like any other.
+
+.. index:: pair: function; evaluate
+.. _doxid-classrgpot_1_1_fused_cache_1a06dcdcd8f6614326e81f38101e1b234a:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	template <typename Engine>
+	std::pair<V, :ref:`FusedSource<doxid-namespacergpot_1a5205529162291f961df7d81cdae2cf64>`> evaluate(const :ref:`FusedKey<doxid-structrgpot_1_1_fused_key>`& key, Engine&& engine)
+
+Answer a request: the stored outcome when *key* matches the entry, otherwise the outcome of *engine*, which replaces it.
+
+*engine* returns a ``V`` or throws a ``std::exception``. A stored failure is rethrown as the exception object the engine threw. A ``std::invalid_argument`` is rethrown without being stored and leaves the previous entry as it was. The entry stays locked while *engine* runs, so concurrent requests for one key run the engine once.
+
+.. index:: pair: function; invalidate
+.. _doxid-classrgpot_1_1_fused_cache_1a06940a1312b5124ecbfc91a968aa2b61:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	void invalidate()
+
+Declare that the potential changed in place. The next request has another key, so it runs the engine even at the stored positions.
+
+.. index:: pair: function; computed
+.. _doxid-classrgpot_1_1_fused_cache_1a1fc862bf2e0760f2a9aaa23e74707278:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	std::uint64_t computed() const
+
+Engine calls made through the cache.
+
+.. index:: pair: function; served
+.. _doxid-classrgpot_1_1_fused_cache_1a6ee449e298ca49d1b639065addec0e18:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	std::uint64_t served() const
+
+Requests answered from the stored entry.
+

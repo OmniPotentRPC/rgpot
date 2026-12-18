@@ -1,0 +1,23 @@
+.. index:: pair: struct; rgpot::LepsPot::CollinearValue
+.. _doxid-structrgpot_1_1_leps_pot_1_1_collinear_value:
+
+struct rgpot::LepsPot::CollinearValue
+=====================================
+
+.. toctree::
+	:hidden:
+
+
+
+
+.. ref-code-block:: cpp
+	:class: doxyrest-overview-code-block
+
+	
+	struct CollinearValue {
+		// fields
+	
+		double :target:`energy<doxid-structrgpot_1_1_leps_pot_1_1_collinear_value_1ac64e8f6d580a3604759fb455f5098305>`;
+		double :target:`dEdrAB<doxid-structrgpot_1_1_leps_pot_1_1_collinear_value_1ac49e994f136513126e850c4405b8866c>`;
+		double :target:`dEdrBC<doxid-structrgpot_1_1_leps_pot_1_1_collinear_value_1a774b66e01fc254d52ceaaf5ff4511c76>`;
+	};

@@ -1,0 +1,107 @@
+.. index:: pair: class; rgpot::EnginePot
+.. _doxid-classrgpot_1_1_engine_pot:
+
+class rgpot::EnginePot
+======================
+
+.. toctree::
+	:hidden:
+
+	struct_rgpot_EnginePot_Impl.rst
+
+Overview
+~~~~~~~~
+
+
+
+
+.. ref-code-block:: cpp
+	:class: doxyrest-overview-code-block
+
+	
+	class EnginePot: public rgpot::Potential< EnginePot > {
+	public:
+		// structs
+	
+		struct :ref:`Impl<doxid-structrgpot_1_1_engine_pot_1_1_impl>`;
+
+		// construction
+	
+		:ref:`EnginePot<doxid-classrgpot_1_1_engine_pot_1a3a1c9f319ae41d6a613739e83cbe738c>`(const std::vector<std::string>& candidates, const void* config, std::size_t config_len, std::string label);
+		:target:`EnginePot<doxid-classrgpot_1_1_engine_pot_1add0a8d85b5c4de817d548eac80057a5d>`(const EnginePot&);
+		:target:`~EnginePot<doxid-classrgpot_1_1_engine_pot_1a19a6108118429b67fe0318cb907e2cd1>`();
+
+		// methods
+	
+		EnginePot& :target:`operator=<doxid-classrgpot_1_1_engine_pot_1add101aa9828d43db591765af5787483c>`(const EnginePot&);
+		void :target:`forceImpl<doxid-classrgpot_1_1_engine_pot_1a993e2ab14d9248a1413d534a11b9daed>`(const :ref:`ForceInput<doxid-structrgpot_1_1_force_input>`& in, :ref:`ForceOut<doxid-structrgpot_1_1_force_out>`* out) const;
+		virtual :ref:`PotCaps<doxid-structrgpot_1_1_pot_caps>` :ref:`caps<doxid-classrgpot_1_1_engine_pot_1a043c92f7ef56e2c4f68bfa9f961de89c>`() const;
+		virtual uint64_t :ref:`paramsKey<doxid-classrgpot_1_1_engine_pot_1a33f87ffff1db4d7f56e39ff08da475a0>`() const;
+		const std::string& :ref:`libraryPath<doxid-classrgpot_1_1_engine_pot_1ad4dda980e78cc28506a69bdbb4604f88>`() const;
+		const std::string& :ref:`label<doxid-classrgpot_1_1_engine_pot_1af961472011782cd8158f1bd2d475db37>`() const;
+	};
+.. _details-classrgpot_1_1_engine_pot:
+
+Detailed Documentation
+~~~~~~~~~~~~~~~~~~~~~~
+
+
+
+Construction
+------------
+
+.. index:: pair: function; EnginePot
+.. _doxid-classrgpot_1_1_engine_pot_1a3a1c9f319ae41d6a613739e83cbe738c:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	EnginePot(const std::vector<std::string>& candidates, const void* config, std::size_t config_len, std::string label)
+
+Opens the first of ``candidates`` that loads and exports the engine symbols and creates an instance from ``config`` (``config_len`` bytes). ``label`` names the backend in error messages ("orcac", "plugin uma"). Throws std::runtime_error when no candidate opens, the engine reports itself unavailable or another ABI major, or create fails; the message names every path tried.
+
+Methods
+-------
+
+.. index:: pair: function; caps
+.. _doxid-classrgpot_1_1_engine_pot_1a043c92f7ef56e2c4f68bfa9f961de89c:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	virtual :ref:`PotCaps<doxid-structrgpot_1_1_pot_caps>` caps() const
+
+Concurrency and evaluation capabilities of this potential.
+
+Multi-threaded callers (NEB images, dimer endpoints) derive their sharing and cloning policy from this instead of hard-coded lists.
+
+.. index:: pair: function; paramsKey
+.. _doxid-classrgpot_1_1_engine_pot_1a33f87ffff1db4d7f56e39ff08da475a0:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	virtual uint64_t paramsKey() const
+
+The library path and the configuration bytes.
+
+.. index:: pair: function; libraryPath
+.. _doxid-classrgpot_1_1_engine_pot_1ad4dda980e78cc28506a69bdbb4604f88:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	const std::string& libraryPath() const
+
+The candidate the library was opened from.
+
+.. index:: pair: function; label
+.. _doxid-classrgpot_1_1_engine_pot_1af961472011782cd8158f1bd2d475db37:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	const std::string& label() const
+
+The label given at construction.
+

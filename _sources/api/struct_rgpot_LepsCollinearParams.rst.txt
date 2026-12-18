@@ -1,0 +1,33 @@
+.. index:: pair: struct; rgpot::LepsCollinearParams
+.. _doxid-structrgpot_1_1_leps_collinear_params:
+
+struct rgpot::LepsCollinearParams
+=================================
+
+.. toctree::
+	:hidden:
+
+	struct_rgpot_LepsCollinearParams_Bond.rst
+
+
+
+
+.. ref-code-block:: cpp
+	:class: doxyrest-overview-code-block
+
+	
+	struct LepsCollinearParams {
+		// structs
+	
+		struct :ref:`Bond<doxid-structrgpot_1_1_leps_collinear_params_1_1_bond>`;
+
+		// fields
+	
+		:ref:`Bond<doxid-structrgpot_1_1_leps_collinear_params_1_1_bond>` :target:`ab<doxid-structrgpot_1_1_leps_collinear_params_1ae2dcaef5dde61ef1befc115704af6e11>` {};
+		:ref:`Bond<doxid-structrgpot_1_1_leps_collinear_params_1_1_bond>` :target:`bc<doxid-structrgpot_1_1_leps_collinear_params_1aa4a384e6462d31ddf881a4352313fa77>` {};
+		:ref:`Bond<doxid-structrgpot_1_1_leps_collinear_params_1_1_bond>` :target:`ac<doxid-structrgpot_1_1_leps_collinear_params_1a1b48634bd90f28c6fa8491f21c548a3a>` {};
+
+		// methods
+	
+		static LepsCollinearParams :target:`preset<doxid-structrgpot_1_1_leps_collinear_params_1a5c0ad542cc891df7633be2e22c60f073>`(LepsCollinearPreset which);
+	};

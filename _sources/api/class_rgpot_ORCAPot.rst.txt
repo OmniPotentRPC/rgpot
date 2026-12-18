@@ -1,0 +1,150 @@
+.. index:: pair: class; rgpot::ORCAPot
+.. _doxid-classrgpot_1_1_o_r_c_a_pot:
+
+class rgpot::ORCAPot
+====================
+
+.. toctree::
+	:hidden:
+
+Overview
+~~~~~~~~
+
+ORCA energy and gradient through a child process. :ref:`More...<details-classrgpot_1_1_o_r_c_a_pot>`
+
+
+.. ref-code-block:: cpp
+	:class: doxyrest-overview-code-block
+
+	#include <ORCAPot.hpp>
+	
+	class ORCAPot: public rgpot::Potential< ORCAPot > {
+	public:
+		// fields
+	
+		static uint64_t :target:`kKernelVersion<doxid-classrgpot_1_1_o_r_c_a_pot_1a6ccadfa8fb58174fc364f26f87ab66f7>` = 1;
+
+		// construction
+	
+		:ref:`ORCAPot<doxid-classrgpot_1_1_o_r_c_a_pot_1a3cee27ef629979677f26150fc4b5078e>`(const :ref:`ORCAConfig<doxid-structrgpot_1_1_o_r_c_a_config>`& config);
+		:target:`ORCAPot<doxid-classrgpot_1_1_o_r_c_a_pot_1a67b8697311c8ddfa8fa97ebb289b7daf>`(const ORCAPot&);
+		:target:`~ORCAPot<doxid-classrgpot_1_1_o_r_c_a_pot_1a780551d289237071a7edba4fb460ebce>`();
+
+		// methods
+	
+		ORCAPot& :target:`operator=<doxid-classrgpot_1_1_o_r_c_a_pot_1aa04d0a50cd77cf9296fdbe671eec2903>`(const ORCAPot&);
+		void :ref:`forceImpl<doxid-classrgpot_1_1_o_r_c_a_pot_1a2734dff7564e8fc3dca7043728abbc73>`(const :ref:`ForceInput<doxid-structrgpot_1_1_force_input>`& in, :ref:`ForceOut<doxid-structrgpot_1_1_force_out>`* out) const;
+		virtual :ref:`PotCaps<doxid-structrgpot_1_1_pot_caps>` :ref:`caps<doxid-classrgpot_1_1_o_r_c_a_pot_1afdfa7e56b2775d1fbb7402767ed613e8>`() const;
+		virtual uint64_t :ref:`paramsKey<doxid-classrgpot_1_1_o_r_c_a_pot_1a473471701f0dd51a9801410ff5543a89>`() const;
+		void :ref:`reset<doxid-classrgpot_1_1_o_r_c_a_pot_1a48ae1e8d7beffc7e06a39d4769c45083>`();
+		const :ref:`ORCAConfig<doxid-structrgpot_1_1_o_r_c_a_config>`& :target:`config<doxid-classrgpot_1_1_o_r_c_a_pot_1a53c2fd323fe65fd395feb4b80935aafa>`() const;
+		const std::string& :ref:`executablePath<doxid-classrgpot_1_1_o_r_c_a_pot_1a84135f6530dac56f4461625a1285c301>`() const;
+		const std::string& :ref:`runDirectory<doxid-classrgpot_1_1_o_r_c_a_pot_1a40887bc4ee7c77f3c349a8fa7e432459>`() const;
+		bool :ref:`reusedWavefunction<doxid-classrgpot_1_1_o_r_c_a_pot_1ad7dbb4d2a458d73cf21ed175eafa4f00>`() const;
+		static bool :ref:`probeAvailable<doxid-classrgpot_1_1_o_r_c_a_pot_1adea54bb9a48a0884312ef6265989dea6>`(const std::string& executable = {});
+	};
+.. _details-classrgpot_1_1_o_r_c_a_pot:
+
+Detailed Documentation
+~~~~~~~~~~~~~~~~~~~~~~
+
+ORCA energy and gradient through a child process.
+
+Construction
+------------
+
+.. index:: pair: function; ORCAPot
+.. _doxid-classrgpot_1_1_o_r_c_a_pot_1a3cee27ef629979677f26150fc4b5078e:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	ORCAPot(const :ref:`ORCAConfig<doxid-structrgpot_1_1_o_r_c_a_config>`& config)
+
+Resolves the executable and creates the working directory. Throws std::invalid_argument for a config that cannot run (empty method, a count below 1, a line break in a keyword field, a timeout_s that is negative or not finite) and :ref:`ORCAError <doxid-classrgpot_1_1_o_r_c_a_error>` when no executable is found or the directory cannot be made.
+
+Methods
+-------
+
+.. index:: pair: function; forceImpl
+.. _doxid-classrgpot_1_1_o_r_c_a_pot_1a2734dff7564e8fc3dca7043728abbc73:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	void forceImpl(const :ref:`ForceInput<doxid-structrgpot_1_1_force_input>`& in, :ref:`ForceOut<doxid-structrgpot_1_1_force_out>`* out) const
+
+Positions in Angstrom, energy in eV, forces in eV/Angstrom. The box must be absent or all zero: ORCA has no periodic boundary conditions and a non-zero box throws std::invalid_argument. A run that fails, including one that passes timeout_s, throws :ref:`ORCAError <doxid-classrgpot_1_1_o_r_c_a_error>`.
+
+.. index:: pair: function; caps
+.. _doxid-classrgpot_1_1_o_r_c_a_pot_1afdfa7e56b2775d1fbb7402767ed613e8:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	virtual :ref:`PotCaps<doxid-structrgpot_1_1_pot_caps>` caps() const
+
+One instance owns one working directory and one wavefunction, so concurrent callers need one instance each. No stress, no periodicity.
+
+.. index:: pair: function; paramsKey
+.. _doxid-classrgpot_1_1_o_r_c_a_pot_1a473471701f0dd51a9801410ff5543a89:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	virtual uint64_t paramsKey() const
+
+Fingerprint of the potential's parameter set.
+
+Mixed into the result-cache key so results never cross parameter sets. Implementations hash their config field by field (see :ref:`ParamHash.hpp <doxid-_param_hash_8hpp_source>`) plus a kernel-version salt that changes whenever the numerics change. The default (0) suits parameter-free potentials whose numerics never changed.
+
+.. index:: pair: function; reset
+.. _doxid-classrgpot_1_1_o_r_c_a_pot_1a48ae1e8d7beffc7e06a39d4769c45083:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	void reset()
+
+Forget the stored orbitals. The next call starts from ORCA's guess.
+
+.. index:: pair: function; executablePath
+.. _doxid-classrgpot_1_1_o_r_c_a_pot_1a84135f6530dac56f4461625a1285c301:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	const std::string& executablePath() const
+
+Absolute path of the executable the instance runs.
+
+.. index:: pair: function; runDirectory
+.. _doxid-classrgpot_1_1_o_r_c_a_pot_1a40887bc4ee7c77f3c349a8fa7e432459:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	const std::string& runDirectory() const
+
+Directory holding the input, output and .gbw files of the instance.
+
+.. index:: pair: function; reusedWavefunction
+.. _doxid-classrgpot_1_1_o_r_c_a_pot_1ad7dbb4d2a458d73cf21ed175eafa4f00:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	bool reusedWavefunction() const
+
+True when the last successful call started from stored orbitals.
+
+.. index:: pair: function; probeAvailable
+.. _doxid-classrgpot_1_1_o_r_c_a_pot_1adea54bb9a48a0884312ef6265989dea6:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	static bool probeAvailable(const std::string& executable = {})
+
+True when an executable can be resolved for ``executable`` (empty for ``orca`` on PATH).
+

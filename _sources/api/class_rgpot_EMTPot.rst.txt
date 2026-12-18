@@ -33,6 +33,7 @@ Overview
 		virtual :ref:`PotCaps<doxid-structrgpot_1_1_pot_caps>` :ref:`caps<doxid-classrgpot_1_1_e_m_t_pot_1ad4b95b3489ca5ab6066a9e8c4ca8bcab>`() const;
 		virtual uint64_t :ref:`paramsKey<doxid-classrgpot_1_1_e_m_t_pot_1afc2dad5e8fce65ffe5dbec261af9ff5b>`() const;
 		void :target:`forceImpl<doxid-classrgpot_1_1_e_m_t_pot_1afe2969445d46fce6dd76bda5374e8894>`(const :ref:`ForceInput<doxid-structrgpot_1_1_force_input>`& in, :ref:`ForceOut<doxid-structrgpot_1_1_force_out>`* out) const;
+		void :ref:`forcePerAtom<doxid-classrgpot_1_1_e_m_t_pot_1a0cbc82286124c9089c80b90ec95d9108>`(const :ref:`ForceInput<doxid-structrgpot_1_1_force_input>`& in, :ref:`ForceOut<doxid-structrgpot_1_1_force_out>`* out, const :ref:`PerAtomOut<doxid-structrgpot_1_1_per_atom_out>`& atoms) const;
 	};
 .. _details-classrgpot_1_1_e_m_t_pot:
 
@@ -67,4 +68,14 @@ Multi-threaded callers (NEB images, dimer endpoints) derive their sharing and cl
 Fingerprint of the potential's parameter set.
 
 Mixed into the result-cache key so results never cross parameter sets. Implementations hash their config field by field (see :ref:`ParamHash.hpp <doxid-_param_hash_8hpp_source>`) plus a kernel-version salt that changes whenever the numerics change. The default (0) suits parameter-free potentials whose numerics never changed.
+
+.. index:: pair: function; forcePerAtom
+.. _doxid-classrgpot_1_1_e_m_t_pot_1a0cbc82286124c9089c80b90ec95d9108:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	void forcePerAtom(const :ref:`ForceInput<doxid-structrgpot_1_1_force_input>`& in, :ref:`ForceOut<doxid-structrgpot_1_1_force_out>`* out, const :ref:`PerAtomOut<doxid-structrgpot_1_1_per_atom_out>`& atoms) const
+
+forceImpl, and the per-atom arrays when their pointers are set. Each atom receives its own Ec + Eas - E0. The virial is that atom's share of the strain derivative, negated, in the Voigt order of :ref:`stress.hpp <doxid-stress_8hpp_source>`. A null pointer skips that array. The totals match forceImpl.
 

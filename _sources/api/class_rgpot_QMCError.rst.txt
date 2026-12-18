@@ -1,0 +1,19 @@
+.. index:: pair: class; rgpot::QMCError
+.. _doxid-classrgpot_1_1_q_m_c_error:
+
+class rgpot::QMCError
+=====================
+
+.. toctree::
+	:hidden:
+
+A failure at run time: no configuration, libqmcpackc could not be loaded or is not a profile engine, or the engine reported a failed run. The message carries the engine's own text, which ends with the tail of what QMCPACK wrote. A configuration the engine refuses throws std::invalid_argument instead.
+
+
+.. ref-code-block:: cpp
+	:class: doxyrest-overview-code-block
+
+	#include <QMCPot.hpp>
+	
+	class QMCError: public std::runtime_error {
+	};

@@ -15,10 +15,10 @@
    
    1. **Return [``rgpot_status_t``](crate::status::rgpot_status_t)** (or a
       pointer / void for constructors and destructors).
-   2. **Wrap the body in [``catch_unwind``](crate::status::catch_unwind)** to
+   2. **Wrap the body in ``crate::status::catch_unwind``** to
       prevent panics from crossing the FFI boundary.
    3. **Validate pointer arguments** and call
-      [``set_last_error``](crate::status::set_last_error) before returning a
+      ``crate::status::set_last_error`` before returning a
       non-success status.
    
    **Submodules**
@@ -29,8 +29,13 @@
    - ``potential`` — Lifecycle functions for
      [``rgpot_potential_t``](crate::potential::rgpot_potential_t): create,
      calculate, free.
+   - ``eam_table`` — Constructor of the tabulated EAM potential handle.
    - ``hvp`` — Hessian-vector products of a potential handle: the product,
-     the cached centre, the analytic callback and the counters.
+     the cached centre, the analytic and dual-number callbacks and the
+     counters.
+   - ``hessian`` — Dense Hessians of a potential handle, their callbacks,
+     and the derivative capabilities and counts of the handle.
+   - ``jet`` — Validated Taylor jets of a potential handle and their callback.
    - ``rpc`` — RPC client functions (feature-gated on ``rpc``): connect,
      calculate, disconnect.
 
@@ -38,10 +43,14 @@
    .. toctree::
       :maxdepth: 1
 
-      c_api/types
-      c_api/potential
+      c_api/eam_table
+      c_api/hessian
       c_api/hvp
+      c_api/jet
+      c_api/potential
+      c_api/types
       c_api/rpc
+      c_api/mdi
 
 
    .. rust:use:: rgpot_core::c_api
@@ -62,6 +71,16 @@
       :reexport: rgpot_core::c_api
 
 
+   .. rust:use:: rgpot_core::eindir::rgpot_fused_settings_default
+      :used_name: rgpot_fused_settings_default
+      :reexport: rgpot_core::c_api
+
+
+   .. rust:use:: rgpot_core::eindir::rgpot_fused_settings_t
+      :used_name: rgpot_fused_settings_t
+      :reexport: rgpot_core::c_api
+
+
    .. rust:use:: rgpot_core::eindir::rgpot_potential_eval_counts
       :used_name: rgpot_potential_eval_counts
       :reexport: rgpot_core::c_api
@@ -69,6 +88,11 @@
 
    .. rust:use:: rgpot_core::eindir::rgpot_potential_free_eindir
       :used_name: rgpot_potential_free_eindir
+      :reexport: rgpot_core::c_api
+
+
+   .. rust:use:: rgpot_core::eindir::rgpot_potential_fused_error_kind
+      :used_name: rgpot_potential_fused_error_kind
       :reexport: rgpot_core::c_api
 
 
@@ -81,11 +105,26 @@
       :used_name: rgpot_potential_reset_eval_counts
       :reexport: rgpot_core::c_api
 
+
+   .. rust:use:: rgpot_core::eindir::rgpot_potential_set_fused_settings
+      :used_name: rgpot_potential_set_fused_settings
+      :reexport: rgpot_core::c_api
+
+
+   .. rust:use:: rgpot_core::fused::rgpot_fused_error_kind_t
+      :used_name: rgpot_fused_error_kind_t
+      :reexport: rgpot_core::c_api
+
    .. rubric:: Re-exports
 
    * :rust:any:``rgpot_core::eindir::rgpot_potential_set_peer_capabilities``
    * :rust:any:``rgpot_core::eindir::rgpot_eval_counts_t``
+   * :rust:any:``rgpot_core::eindir::rgpot_fused_settings_default``
+   * :rust:any:``rgpot_core::eindir::rgpot_fused_settings_t``
    * :rust:any:``rgpot_core::eindir::rgpot_potential_eval_counts``
    * :rust:any:``rgpot_core::eindir::rgpot_potential_free_eindir``
+   * :rust:any:``rgpot_core::eindir::rgpot_potential_fused_error_kind``
    * :rust:any:``rgpot_core::eindir::rgpot_potential_new_eindir``
    * :rust:any:``rgpot_core::eindir::rgpot_potential_reset_eval_counts``
+   * :rust:any:``rgpot_core::eindir::rgpot_potential_set_fused_settings``
+   * :rust:any:``rgpot_core::fused::rgpot_fused_error_kind_t``

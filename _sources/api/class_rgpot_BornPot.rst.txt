@@ -1,0 +1,136 @@
+.. index:: pair: class; rgpot::BornPot
+.. _doxid-classrgpot_1_1_born_pot:
+
+class rgpot::BornPot
+====================
+
+.. toctree::
+	:hidden:
+
+	struct_rgpot_BornPot_Coeff.rst
+
+Overview
+~~~~~~~~
+
+Pairwise Born-Mayer-Huggins potential with a hard cutoff. :ref:`More...<details-classrgpot_1_1_born_pot>`
+
+
+.. ref-code-block:: cpp
+	:class: doxyrest-overview-code-block
+
+	#include <BornPot.hpp>
+	
+	class BornPot: public rgpot::Potential< BornPot > {
+	public:
+		// structs
+	
+		struct :ref:`Coeff<doxid-structrgpot_1_1_born_pot_1_1_coeff>`;
+
+		// construction
+	
+		:ref:`BornPot<doxid-classrgpot_1_1_born_pot_1a36bd6c3c3e47cb929ffeb27c04755724>`();
+		:ref:`BornPot<doxid-classrgpot_1_1_born_pot_1a631bd4558f0aba0ceac468a7bf0d71f5>`(const :ref:`BornConfig<doxid-structrgpot_1_1_born_config>`& c);
+
+		// methods
+	
+		const :ref:`BornConfig<doxid-structrgpot_1_1_born_config>`& :target:`config<doxid-classrgpot_1_1_born_pot_1a1c153c324f07e2272a2c8643f9906956>`() const;
+		virtual uint64_t :ref:`paramsKey<doxid-classrgpot_1_1_born_pot_1a661205cbd592bd4569f3a3fee968eaae>`() const;
+		virtual :ref:`PotCaps<doxid-structrgpot_1_1_pot_caps>` :ref:`caps<doxid-classrgpot_1_1_born_pot_1aea3f80997a8cc81cdbdf3f0a1bac1158>`() const;
+		:ref:`Locality<doxid-structrgpot_1_1_locality>` :ref:`locality<doxid-classrgpot_1_1_born_pot_1aea487de56d1d30bfbc44b4211cbbc18b>`() const;
+		void :target:`forceImpl<doxid-classrgpot_1_1_born_pot_1a7f8ce4258f44bd2dd6a6301f2931f8a6>`(const :ref:`ForceInput<doxid-structrgpot_1_1_force_input>`& in, :ref:`ForceOut<doxid-structrgpot_1_1_force_out>`* out) const;
+		void :ref:`forcePerAtom<doxid-classrgpot_1_1_born_pot_1a2890694e2704f3ba1075a294389ad6b6>`(const :ref:`ForceInput<doxid-structrgpot_1_1_force_input>`& in, :ref:`ForceOut<doxid-structrgpot_1_1_force_out>`* out, const :ref:`PerAtomOut<doxid-structrgpot_1_1_per_atom_out>`& atoms) const;
+	};
+.. _details-classrgpot_1_1_born_pot:
+
+Detailed Documentation
+~~~~~~~~~~~~~~~~~~~~~~
+
+Pairwise Born-Mayer-Huggins potential with a hard cutoff.
+
+Construction
+------------
+
+.. index:: pair: function; BornPot
+.. _doxid-classrgpot_1_1_born_pot_1a36bd6c3c3e47cb929ffeb27c04755724:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	BornPot()
+
+LAMMPS pair_style born example coefficients, cutoff 10 Angstrom, no shift.
+
+.. index:: pair: function; BornPot
+.. _doxid-classrgpot_1_1_born_pot_1a631bd4558f0aba0ceac468a7bf0d71f5:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	BornPot(const :ref:`BornConfig<doxid-structrgpot_1_1_born_config>`& c)
+
+Constructs the potential from ``c``.
+
+
+
+.. rubric:: Parameters:
+
+.. list-table::
+	:widths: 20 80
+
+	*
+		- c
+
+		- Cutoff, uniform coefficients or a species list, and the shift flag.
+
+	*
+		- std::invalid_argument
+
+		- when the cutoff is not positive, a used rho is not positive or has no finite reciprocal, a coefficient is not finite, the energy or the force at the cutoff is not finite, an atomic number is not positive, or one unordered species pair is listed twice.
+
+Methods
+-------
+
+.. index:: pair: function; paramsKey
+.. _doxid-classrgpot_1_1_born_pot_1a661205cbd592bd4569f3a3fee968eaae:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	virtual uint64_t paramsKey() const
+
+Fingerprint of the potential's parameter set.
+
+Mixed into the result-cache key so results never cross parameter sets. Implementations hash their config field by field (see :ref:`ParamHash.hpp <doxid-_param_hash_8hpp_source>`) plus a kernel-version salt that changes whenever the numerics change. The default (0) suits parameter-free potentials whose numerics never changed.
+
+.. index:: pair: function; caps
+.. _doxid-classrgpot_1_1_born_pot_1aea3f80997a8cc81cdbdf3f0a1bac1158:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	virtual :ref:`PotCaps<doxid-structrgpot_1_1_pot_caps>` caps() const
+
+Concurrency and evaluation capabilities of this potential.
+
+Multi-threaded callers (NEB images, dimer endpoints) derive their sharing and cloning policy from this instead of hard-coded lists.
+
+.. index:: pair: function; locality
+.. _doxid-classrgpot_1_1_born_pot_1aea487de56d1d30bfbc44b4211cbbc18b:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	:ref:`Locality<doxid-structrgpot_1_1_locality>` locality() const
+
+Pairs count out to the cutoff. The cutoff is always positive.
+
+.. index:: pair: function; forcePerAtom
+.. _doxid-classrgpot_1_1_born_pot_1a2890694e2704f3ba1075a294389ad6b6:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	void forcePerAtom(const :ref:`ForceInput<doxid-structrgpot_1_1_force_input>`& in, :ref:`ForceOut<doxid-structrgpot_1_1_force_out>`* out, const :ref:`PerAtomOut<doxid-structrgpot_1_1_per_atom_out>`& atoms) const
+
+forceImpl plus each pair energy and virial split half to each atom.
+

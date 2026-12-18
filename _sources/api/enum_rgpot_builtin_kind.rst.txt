@@ -1,0 +1,23 @@
+.. index:: pair: enum; rgpot_builtin_kind
+.. _doxid-_model_capi_8h_1a76ebf017a497f7048bde58e13c349dad:
+
+enum rgpot_builtin_kind
+=======================
+
+
+
+.. ref-code-block:: cpp
+	:class: doxyrest-overview-code-block
+
+	#include <ModelCapi.h>
+
+	enum rgpot_builtin_kind {
+	    :target:`RGPOT_BUILTIN_ECKART<doxid-_model_capi_8h_1a76ebf017a497f7048bde58e13c349dadaf5e970a4a39f1badd1e670ce47a365af>`                = 1,
+	    :target:`RGPOT_BUILTIN_MULLER_BROWN<doxid-_model_capi_8h_1a76ebf017a497f7048bde58e13c349dada38dc0dec08e605fddcaa710a521d7030>`          = 2,
+	    :target:`RGPOT_BUILTIN_MODIFIED_MULLER_BROWN<doxid-_model_capi_8h_1a76ebf017a497f7048bde58e13c349dada5f7fee6ead77a2f0b5edcc75bebd7b9f>` = 3,
+	    :target:`RGPOT_BUILTIN_LEPS_HH2<doxid-_model_capi_8h_1a76ebf017a497f7048bde58e13c349dada77dc6c517b1af4b3c22bd3bc6b952221>`              = 4,
+	    :target:`RGPOT_BUILTIN_LEPS_HCL2<doxid-_model_capi_8h_1a76ebf017a497f7048bde58e13c349dada282c311ab4603240a37607aadccfb227>`             = 5,
+	    :target:`RGPOT_BUILTIN_LEPS_FH2<doxid-_model_capi_8h_1a76ebf017a497f7048bde58e13c349dadaab1246b3c1fd3257be41c6bd2db17395>`              = 6,
+	    :target:`RGPOT_BUILTIN_CBE<doxid-_model_capi_8h_1a76ebf017a497f7048bde58e13c349dada0e0d9a3da79dbc52a3f6a3a06ef57b1e>`                   = 7,
+	};
+

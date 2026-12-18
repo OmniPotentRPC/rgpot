@@ -1,0 +1,69 @@
+============
+``mod zhou``
+============
+
+
+.. rust:module:: rgpot_core::eam_table::zhou
+   :index: 0
+   :vis: pub
+
+   Zhou, Johnson and Wadley copper, Phys. Rev. B 69, 144113 (2004).
+   
+   The pair and density functions are the analytic forms of that paper,
+   multiplied by a quintic switch between 5.0 and 5.5 Angstrom so the force
+   is zero at the cutoff. ``EamTable::zhou_cu`` samples them, and the
+   embedding function, into a one-element setfl table: 128001 embedding
+   values at a density step of 5e-4 up to 64, and 11001 pair and density
+   values at a radial step of 5e-4 up to the 5.5 Angstrom cutoff. The table
+   goes through the same text reader as a file, so a host that writes the
+   same samples to disk and opens them gets the same potential.
+
+   .. rust:use:: rgpot_core::eam_table::zhou
+      :used_name: self
+
+
+   .. rust:use:: rgpot_core
+      :used_name: crate
+
+
+   .. rust:use:: std::fmt::Write
+      :used_name: _
+
+
+   .. rust:use:: super::EamTable
+      :used_name: EamTable
+
+
+   .. rust:use:: super::EamTableError
+      :used_name: EamTableError
+
+
+   .. rust:use:: super::EamTableFormat
+      :used_name: EamTableFormat
+
+
+   .. rubric:: Functions
+
+
+   .. rust:function:: rgpot_core::eam_table::zhou::zhou_cu_embedding
+      :index: 0
+      :vis: pub
+      :layout: [{"type":"keyword","value":"fn"},{"type":"space"},{"type":"name","value":"zhou_cu_embedding"},{"type":"punctuation","value":"("},{"type":"name","value":"rho"},{"type":"punctuation","value":": "},{"type":"link","value":"f64","target":"f64"},{"type":"punctuation","value":")"},{"type":"space"},{"type":"returns"},{"type":"space"},{"type":"link","value":"f64","target":"f64"}]
+
+      Embedding energy ``F(rho)`` in eV, the three branches of the paper.
+
+   .. rust:function:: rgpot_core::eam_table::zhou::zhou_cu_pair
+      :index: 0
+      :vis: pub
+      :layout: [{"type":"keyword","value":"fn"},{"type":"space"},{"type":"name","value":"zhou_cu_pair"},{"type":"punctuation","value":"("},{"type":"name","value":"r"},{"type":"punctuation","value":": "},{"type":"link","value":"f64","target":"f64"},{"type":"punctuation","value":")"},{"type":"space"},{"type":"returns"},{"type":"space"},{"type":"punctuation","value":"("},{"type":"link","value":"f64","target":"f64"},{"type":"punctuation","value":", "},{"type":"link","value":"f64","target":"f64"},{"type":"punctuation","value":")"}]
+
+      Switched pair energy ``phi(r)`` in eV and density ``rho(r)``.
+      
+      Both are zero at and below 0.2 Angstrom and at and beyond the cutoff.
+
+   .. rust:function:: rgpot_core::eam_table::zhou::zhou_cu_setfl
+      :index: 0
+      :vis: pub
+      :layout: [{"type":"keyword","value":"fn"},{"type":"space"},{"type":"name","value":"zhou_cu_setfl"},{"type":"punctuation","value":"("},{"type":"punctuation","value":")"},{"type":"space"},{"type":"returns"},{"type":"space"},{"type":"link","value":"String","target":"String"}]
+
+      The setfl text of the sampled copper table.

@@ -1,0 +1,36 @@
+.. index:: pair: struct; rgpot::Kept::Table
+.. _doxid-structrgpot_1_1_kept_1_1_table:
+
+struct rgpot::Kept::Table
+=========================
+
+.. toctree::
+	:hidden:
+
+
+
+
+.. ref-code-block:: cpp
+	:class: doxyrest-overview-code-block
+
+	
+	struct Table {
+		// fields
+	
+		std::array<:ref:`Slot<doxid-structrgpot_1_1_kept_1_1_slot>`, Slots> :target:`slots<doxid-structrgpot_1_1_kept_1_1_table_1a150e6154a50aa9d479ce7700c3a93a91>` {};
+		:ref:`KeptCounts<doxid-structrgpot_1_1_kept_counts>` :target:`counts<doxid-structrgpot_1_1_kept_1_1_table_1a93883c78d5ccb4d1ceebd9bf0cf9b1b1>` {};
+		std::uint64_t :target:`clock<doxid-structrgpot_1_1_kept_1_1_table_1ace75890e2ac70ea150bc3fe26e5e4ce0>` = 0;
+
+		// construction
+	
+		:target:`Table<doxid-structrgpot_1_1_kept_1_1_table_1a824aea571a9985a873fb256e964857ca>`();
+		:target:`Table<doxid-structrgpot_1_1_kept_1_1_table_1a8ed17019e69478e2112d60a9b0f0c9c4>`(const Table&);
+		:target:`~Table<doxid-structrgpot_1_1_kept_1_1_table_1a1e4633f0591425a0e61cbbe7a4d649b7>`();
+
+		// methods
+	
+		Table& :target:`operator=<doxid-structrgpot_1_1_kept_1_1_table_1a25e4533d017ccbf87975edce92603882>`(const Table&);
+		:ref:`Slot<doxid-structrgpot_1_1_kept_1_1_slot>`* :target:`find<doxid-structrgpot_1_1_kept_1_1_table_1ac73ddd8a35b6d16c0843fe1d8b9d667c>`(const :ref:`KeptKey<doxid-classrgpot_1_1_kept_key>`& key);
+		const :ref:`Slot<doxid-structrgpot_1_1_kept_1_1_slot>`* :target:`find<doxid-structrgpot_1_1_kept_1_1_table_1a3a6629abc75aaefc94d3f48b1861db14>`(const :ref:`KeptKey<doxid-classrgpot_1_1_kept_key>`& key) const;
+		:ref:`Slot<doxid-structrgpot_1_1_kept_1_1_slot>`& :target:`victim<doxid-structrgpot_1_1_kept_1_1_table_1af7ca6c15728dccd970b7c5dd96c4a3af>`();
+	};

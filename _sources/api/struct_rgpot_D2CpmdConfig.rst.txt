@@ -1,0 +1,78 @@
+.. index:: pair: struct; rgpot::D2CpmdConfig
+.. _doxid-structrgpot_1_1_d2_cpmd_config:
+
+struct rgpot::D2CpmdConfig
+==========================
+
+.. toctree::
+	:hidden:
+
+Overview
+~~~~~~~~
+
+Parameters of :ref:`rgpot::D2CpmdPot <doxid-classrgpot_1_1_d2_cpmd_pot>`; the defaults are CPMD's for BLYP. :ref:`More...<details-structrgpot_1_1_d2_cpmd_config>`
+
+
+.. ref-code-block:: cpp
+	:class: doxyrest-overview-code-block
+
+	#include <D2CpmdPot.hpp>
+	
+	struct D2CpmdConfig {
+		// fields
+	
+		double :ref:`s6<doxid-structrgpot_1_1_d2_cpmd_config_1a3bd9fb8f24bf4a73f8e54fa6e95f6ad4>` = 1.2;
+		double :ref:`alpha<doxid-structrgpot_1_1_d2_cpmd_config_1ab48a4f77bec6fc96671fa1074bf3dfa9>` = 20.0;
+		double :ref:`vdweps<doxid-structrgpot_1_1_d2_cpmd_config_1ae173492a97338f8fc746c4246e7e5127>` = 0.01;
+		int :ref:`symmetry<doxid-structrgpot_1_1_d2_cpmd_config_1abf153ffde3edf60539ee929f424d4574>` = :ref:`kCpmdInferSymmetry<doxid-namespacergpot_1ab4d56f1d98a16ccd60e3e6b083480100>`;
+	};
+.. _details-structrgpot_1_1_d2_cpmd_config:
+
+Detailed Documentation
+~~~~~~~~~~~~~~~~~~~~~~
+
+Parameters of :ref:`rgpot::D2CpmdPot <doxid-classrgpot_1_1_d2_cpmd_pot>`; the defaults are CPMD's for BLYP.
+
+Fields
+------
+
+.. index:: pair: variable; s6
+.. _doxid-structrgpot_1_1_d2_cpmd_config_1a3bd9fb8f24bf4a73f8e54fa6e95f6ad4:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	double s6 = 1.2
+
+CPMD's S6GRIMME, from set_s6 for the functional.
+
+.. index:: pair: variable; alpha
+.. _doxid-structrgpot_1_1_d2_cpmd_config_1ab48a4f77bec6fc96671fa1074bf3dfa9:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	double alpha = 20.0
+
+CPMD's damping exponent (a6grim).
+
+.. index:: pair: variable; vdweps
+.. _doxid-structrgpot_1_1_d2_cpmd_config_1ae173492a97338f8fc746c4246e7e5127:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	double vdweps = 0.01
+
+CPMD's vdweps; pairs with abs(alpha (r/R_r - 1)) >= 1/vdweps drop.
+
+.. index:: pair: variable; symmetry
+.. _doxid-structrgpot_1_1_d2_cpmd_config_1abf153ffde3edf60539ee929f424d4574:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	int symmetry = :ref:`kCpmdInferSymmetry<doxid-namespacergpot_1ab4d56f1d98a16ccd60e3e6b083480100>`
+
+CPMD's SYMMETRY code (ibrav) of the run, which selects pbc3's branch: 1 and 8 fold per axis, 2 is face centred cubic, 4 and 14 with alpha and beta at 90 degrees the shear branch, 12 the monoclinic branch, and 3, 5, 6 and 7 the nearest integer. A box that does not have the shape of its code is refused. kCpmdInferSymmetry reads the branch from the box, which cannot tell 12 from 14.
+

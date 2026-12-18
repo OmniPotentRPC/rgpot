@@ -1,0 +1,27 @@
+.. index:: pair: struct; rgpot::MullerBrownConfig
+.. _doxid-structrgpot_1_1_muller_brown_config:
+
+struct rgpot::MullerBrownConfig
+===============================
+
+.. toctree::
+	:hidden:
+
+The six parameter arrays of the Muller-Brown surface. A default-constructed value holds the published parameters.
+
+
+.. ref-code-block:: cpp
+	:class: doxyrest-overview-code-block
+
+	#include <MullerBrownConfig.hpp>
+	
+	struct MullerBrownConfig {
+		// fields
+	
+		std::array<double, 4> :target:`amplitude<doxid-structrgpot_1_1_muller_brown_config_1aa379e1a9e126f7d0f26e29d7632f37a6>` {-200.0, -100.0, -170.0, 15.0};
+		std::array<double, 4> :target:`a<doxid-structrgpot_1_1_muller_brown_config_1ad5ef68de8a55ffb36cf91a0fe18b939c>` {-1.0, -1.0, -6.5, 0.7};
+		std::array<double, 4> :target:`b<doxid-structrgpot_1_1_muller_brown_config_1a0afd54dcdcc75f21cf93a59671e58f01>` {0.0, 0.0, 11.0, 0.6};
+		std::array<double, 4> :target:`c<doxid-structrgpot_1_1_muller_brown_config_1a6236ea3802fcc52e307eefb6273d88b3>` {-10.0, -10.0, -6.5, 0.7};
+		std::array<double, 4> :target:`x0<doxid-structrgpot_1_1_muller_brown_config_1afaf55e3eeabf087b45951d7dcef4a2cb>` {1.0, 0.0, -0.5, -1.0};
+		std::array<double, 4> :target:`y0<doxid-structrgpot_1_1_muller_brown_config_1a6b65d523e932806e78df59157b1895ae>` {0.0, 0.5, 1.5, 1.0};
+	};

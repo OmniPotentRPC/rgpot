@@ -1,0 +1,199 @@
+.. index:: pair: struct; rgpot::QMCConfig
+.. _doxid-structrgpot_1_1_q_m_c_config:
+
+struct rgpot::QMCConfig
+=======================
+
+.. toctree::
+	:hidden:
+
+Overview
+~~~~~~~~
+
+Parameters for :ref:`QMCPot <doxid-classrgpot_1_1_q_m_c_pot>` : the fields of QmcpackParams and the engine library to open. :ref:`More...<details-structrgpot_1_1_q_m_c_config>`
+
+
+.. ref-code-block:: cpp
+	:class: doxyrest-overview-code-block
+
+	#include <QMCPot.hpp>
+	
+	struct QMCConfig {
+		// fields
+	
+		std::vector<std::string> :ref:`command<doxid-structrgpot_1_1_q_m_c_config_1a65f167f5590136aa06ebbe0c08c07855>`;
+		std::string :ref:`system_template_path<doxid-structrgpot_1_1_q_m_c_config_1aafbcbdea880297726d56047276727db6>`;
+		std::string :ref:`section_template_path<doxid-structrgpot_1_1_q_m_c_config_1a76602ce4101427b30a4ca88da1b13774>`;
+		std::string :ref:`method<doxid-structrgpot_1_1_q_m_c_config_1a5071b5e2a7a2cac276bdd45a59189577>` = "dmc";
+		std::uint32_t :ref:`walkers<doxid-structrgpot_1_1_q_m_c_config_1a5cd7ffc730b619ab27eb7645ada468fd>` = 0;
+		double :ref:`time_step<doxid-structrgpot_1_1_q_m_c_config_1a5dfb04e4ce51a50050f7450c072fc3e8>` = 0.0;
+		double :ref:`target_energy_uncertainty<doxid-structrgpot_1_1_q_m_c_config_1af1e473dfc1a10130c7322c4ef7de6322>` = 0.0;
+		std::uint32_t :ref:`max_blocks<doxid-structrgpot_1_1_q_m_c_config_1a7bd491b0e80b433904b05fa474098fa2>` = 0;
+		std::uint32_t :ref:`equilibration_blocks<doxid-structrgpot_1_1_q_m_c_config_1aafacaae1576823839a7f3b6502482648>` = 0;
+		std::string :ref:`energy_unit<doxid-structrgpot_1_1_q_m_c_config_1af3ca2cef887451d939db8aa2b935b0a8>` = "hartree";
+		std::string :ref:`work_dir<doxid-structrgpot_1_1_q_m_c_config_1a13ed071f6f1c493ca6985d6fa96ead87>`;
+		std::string :ref:`orbital_file_template<doxid-structrgpot_1_1_q_m_c_config_1ac125b8bb503e6fcda0d6a60d11bc4779>`;
+		std::uint32_t :ref:`blocks_per_section<doxid-structrgpot_1_1_q_m_c_config_1a5935ceb3c75703f1b763945d0a05d29a>` = 0;
+		std::uint32_t :ref:`steps_per_block<doxid-structrgpot_1_1_q_m_c_config_1a89c7a434b61b7e0e25695d870b68557d>` = 0;
+		std::string :ref:`engine_path<doxid-structrgpot_1_1_q_m_c_config_1a3a0d29bae6f2bfab5d87cc67432b5d15>`;
+	};
+.. _details-structrgpot_1_1_q_m_c_config:
+
+Detailed Documentation
+~~~~~~~~~~~~~~~~~~~~~~
+
+Parameters for :ref:`QMCPot <doxid-classrgpot_1_1_q_m_c_pot>` : the fields of QmcpackParams and the engine library to open.
+
+Fields
+------
+
+.. index:: pair: variable; command
+.. _doxid-structrgpot_1_1_q_m_c_config_1a65f167f5590136aa06ebbe0c08c07855:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	std::vector<std::string> command
+
+Argument vector of the engine's process arm. ``@RGPOT_INPUT@`` is replaced by the input file name and ``@RGPOT_WORKDIR@`` by the run directory. Empty selects the arm that runs QMCPACK inside the engine, in a build of the engine that has it.
+
+.. index:: pair: variable; system_template_path
+.. _doxid-structrgpot_1_1_q_m_c_config_1aafbcbdea880297726d56047276727db6:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	std::string system_template_path
+
+File holding the system part of the input, with no qmc section. Required.
+
+.. index:: pair: variable; section_template_path
+.. _doxid-structrgpot_1_1_q_m_c_config_1a76602ce4101427b30a4ca88da1b13774:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	std::string section_template_path
+
+File holding one qmc element, the sampling section. Required.
+
+.. index:: pair: variable; method
+.. _doxid-structrgpot_1_1_q_m_c_config_1a5071b5e2a7a2cac276bdd45a59189577:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	std::string method = "dmc"
+
+``vmc`` or ``dmc``; fills ``@RGPOT_METHOD@``.
+
+.. index:: pair: variable; walkers
+.. _doxid-structrgpot_1_1_q_m_c_config_1a5cd7ffc730b619ab27eb7645ada468fd:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	std::uint32_t walkers = 0
+
+Fills ``@RGPOT_WALKERS@``. Zero leaves the count to the section.
+
+.. index:: pair: variable; time_step
+.. _doxid-structrgpot_1_1_q_m_c_config_1a5dfb04e4ce51a50050f7450c072fc3e8:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	double time_step = 0.0
+
+Fills ``@RGPOT_TIMESTEP@``, in 1/hartree. Zero leaves it to the section.
+
+.. index:: pair: variable; target_energy_uncertainty
+.. _doxid-structrgpot_1_1_q_m_c_config_1af1e473dfc1a10130c7322c4ef7de6322:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	double target_energy_uncertainty = 0.0
+
+Pooled standard error to reach, in energy_unit. With it set, one call runs sections until the error is at or below it or max_blocks blocks are pooled. Zero sets no target: each call adds one section.
+
+.. index:: pair: variable; max_blocks
+.. _doxid-structrgpot_1_1_q_m_c_config_1a7bd491b0e80b433904b05fa474098fa2:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	std::uint32_t max_blocks = 0
+
+Most pooled blocks one geometry may accumulate; required with a target. Zero sets no limit.
+
+.. index:: pair: variable; equilibration_blocks
+.. _doxid-structrgpot_1_1_q_m_c_config_1aafacaae1576823839a7f3b6502482648:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	std::uint32_t equilibration_blocks = 0
+
+Leading blocks discarded from a section that starts new walkers. Zero chooses the count from the series.
+
+.. index:: pair: variable; energy_unit
+.. _doxid-structrgpot_1_1_q_m_c_config_1af3ca2cef887451d939db8aa2b935b0a8:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	std::string energy_unit = "hartree"
+
+Unit of LocalEnergy in the scalar.dat. QMCPACK reports hartree.
+
+.. index:: pair: variable; work_dir
+.. _doxid-structrgpot_1_1_q_m_c_config_1a13ed071f6f1c493ca6985d6fa96ead87:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	std::string work_dir
+
+Directory under which the engine creates its run directory. Empty uses the system temporary directory.
+
+.. index:: pair: variable; orbital_file_template
+.. _doxid-structrgpot_1_1_q_m_c_config_1ac125b8bb503e6fcda0d6a60d11bc4779:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	std::string orbital_file_template
+
+Path with ``@RGPOT_ORBITAL_KEY@``; fills ``@RGPOT_ORBITAL_FILE@``.
+
+.. index:: pair: variable; blocks_per_section
+.. _doxid-structrgpot_1_1_q_m_c_config_1a5935ceb3c75703f1b763945d0a05d29a:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	std::uint32_t blocks_per_section = 0
+
+Fills ``@RGPOT_BLOCKS@``. Zero leaves the count to the section.
+
+.. index:: pair: variable; steps_per_block
+.. _doxid-structrgpot_1_1_q_m_c_config_1a89c7a434b61b7e0e25695d870b68557d:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	std::uint32_t steps_per_block = 0
+
+Fills ``@RGPOT_STEPS@``. Zero leaves the count to the section.
+
+.. index:: pair: variable; engine_path
+.. _doxid-structrgpot_1_1_q_m_c_config_1a3a0d29bae6f2bfab5d87cc67432b5d15:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	std::string engine_path
+
+The library to open. Empty searches QMCPACKC_LIBRARY, RGPOT_QMCPACKC_ENGINE and the default names of libqmcpackc. Not a field of QmcpackParams.
+

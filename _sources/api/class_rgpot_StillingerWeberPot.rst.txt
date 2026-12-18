@@ -1,0 +1,130 @@
+.. index:: pair: class; rgpot::StillingerWeberPot
+.. _doxid-classrgpot_1_1_stillinger_weber_pot:
+
+class rgpot::StillingerWeberPot
+===============================
+
+.. toctree::
+	:hidden:
+
+	struct_rgpot_StillingerWeberPot_PairRow.rst
+	struct_rgpot_StillingerWeberPot_Screen.rst
+	struct_rgpot_StillingerWeberPot_TriRow.rst
+
+Overview
+~~~~~~~~
+
+Stillinger-Weber potential with pair and angle terms. :ref:`More...<details-classrgpot_1_1_stillinger_weber_pot>`
+
+
+.. ref-code-block:: cpp
+	:class: doxyrest-overview-code-block
+
+	#include <SWPot.hpp>
+	
+	class StillingerWeberPot: public rgpot::Potential< StillingerWeberPot > {
+	public:
+		// structs
+	
+		struct :ref:`PairRow<doxid-structrgpot_1_1_stillinger_weber_pot_1_1_pair_row>`;
+		struct :ref:`Screen<doxid-structrgpot_1_1_stillinger_weber_pot_1_1_screen>`;
+		struct :ref:`TriRow<doxid-structrgpot_1_1_stillinger_weber_pot_1_1_tri_row>`;
+
+		// construction
+	
+		:ref:`StillingerWeberPot<doxid-classrgpot_1_1_stillinger_weber_pot_1a35ece148bc8c0cce42c92d6b1eba12ea>`(const :ref:`StillingerWeberConfig<doxid-structrgpot_1_1_stillinger_weber_config>`& c);
+
+		// methods
+	
+		const :ref:`StillingerWeberConfig<doxid-structrgpot_1_1_stillinger_weber_config>`& :target:`config<doxid-classrgpot_1_1_stillinger_weber_pot_1a543f1032ed237501f3fae15e8365df14>`() const;
+		virtual uint64_t :ref:`paramsKey<doxid-classrgpot_1_1_stillinger_weber_pot_1af237ee799b4ce17d003fd444171d2d80>`() const;
+		virtual :ref:`PotCaps<doxid-structrgpot_1_1_pot_caps>` :ref:`caps<doxid-classrgpot_1_1_stillinger_weber_pot_1a8445edb9184ddd8451f606f1e36bf58b>`() const;
+		:ref:`Locality<doxid-structrgpot_1_1_locality>` :ref:`locality<doxid-classrgpot_1_1_stillinger_weber_pot_1a2a7494ffb8cd7c9ebd082fc82c2f1ec3>`() const;
+		void :target:`setNeighbourMode<doxid-classrgpot_1_1_stillinger_weber_pot_1a9372e58842a4435aa0fc1efb857ee67d>`(:ref:`nlist::Mode<doxid-namespacergpot_1_1nlist_1abbe419a29b7b27849823ce4768ab8c08>` mode);
+		void :target:`forceImpl<doxid-classrgpot_1_1_stillinger_weber_pot_1a31932dfcfd47b2dba3c26bd4370016af>`(const :ref:`ForceInput<doxid-structrgpot_1_1_force_input>`& in, :ref:`ForceOut<doxid-structrgpot_1_1_force_out>`* out) const;
+		void :ref:`forcePerAtom<doxid-classrgpot_1_1_stillinger_weber_pot_1a3ccaae807a28e460112290d448856ad4>`(const :ref:`ForceInput<doxid-structrgpot_1_1_force_input>`& in, :ref:`ForceOut<doxid-structrgpot_1_1_force_out>`* out, const :ref:`PerAtomOut<doxid-structrgpot_1_1_per_atom_out>`& atoms) const;
+	};
+.. _details-classrgpot_1_1_stillinger_weber_pot:
+
+Detailed Documentation
+~~~~~~~~~~~~~~~~~~~~~~
+
+Stillinger-Weber potential with pair and angle terms.
+
+Construction
+------------
+
+.. index:: pair: function; StillingerWeberPot
+.. _doxid-classrgpot_1_1_stillinger_weber_pot_1a35ece148bc8c0cce42c92d6b1eba12ea:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	StillingerWeberPot(const :ref:`StillingerWeberConfig<doxid-structrgpot_1_1_stillinger_weber_config>`& c)
+
+Constructs the potential from ``c``.
+
+
+
+.. rubric:: Parameters:
+
+.. list-table::
+	:widths: 20 80
+
+	*
+		- c
+
+		- The triplet table and the three-body flag.
+
+	*
+		- std::invalid_argument
+
+		- when the table is empty, a coefficient is not finite, a coefficient that must be non-negative is negative, a cosine is outside [-1, 1], a pair row has a sigma or an a that is not positive, an atomic number is not positive, a triplet is repeated, an ordered triplet of the atomic numbers that appear is missing, the two pair rows of one species pair differ, the two angle rows of one ordered neighbour pair differ, or more than 32 atomic numbers appear.
+
+Methods
+-------
+
+.. index:: pair: function; paramsKey
+.. _doxid-classrgpot_1_1_stillinger_weber_pot_1af237ee799b4ce17d003fd444171d2d80:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	virtual uint64_t paramsKey() const
+
+Fingerprint of the potential's parameter set.
+
+Mixed into the result-cache key so results never cross parameter sets. Implementations hash their config field by field (see :ref:`ParamHash.hpp <doxid-_param_hash_8hpp_source>`) plus a kernel-version salt that changes whenever the numerics change. The default (0) suits parameter-free potentials whose numerics never changed.
+
+.. index:: pair: function; caps
+.. _doxid-classrgpot_1_1_stillinger_weber_pot_1a8445edb9184ddd8451f606f1e36bf58b:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	virtual :ref:`PotCaps<doxid-structrgpot_1_1_pot_caps>` caps() const
+
+Concurrency and evaluation capabilities of this potential.
+
+Multi-threaded callers (NEB images, dimer endpoints) derive their sharing and cloning policy from this instead of hard-coded lists.
+
+.. index:: pair: function; locality
+.. _doxid-classrgpot_1_1_stillinger_weber_pot_1a2a7494ffb8cd7c9ebd082fc82c2f1ec3:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	:ref:`Locality<doxid-structrgpot_1_1_locality>` locality() const
+
+The largest pair cutoff. With the angle term, a full list of reach 2. Without it, a pairwise list.
+
+.. index:: pair: function; forcePerAtom
+.. _doxid-classrgpot_1_1_stillinger_weber_pot_1a3ccaae807a28e460112290d448856ad4:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	void forcePerAtom(const :ref:`ForceInput<doxid-structrgpot_1_1_force_input>`& in, :ref:`ForceOut<doxid-structrgpot_1_1_force_out>`* out, const :ref:`PerAtomOut<doxid-structrgpot_1_1_per_atom_out>`& atoms) const
+
+forceImpl plus pair energies split in half and angle energies split in thirds. The per-atom virial sums to -V times the Cauchy stress.
+

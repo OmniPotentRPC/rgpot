@@ -1,0 +1,23 @@
+.. index:: pair: struct; rgpot::rpc::QmcpackConfigureResult
+.. _doxid-structrgpot_1_1rpc_1_1_qmcpack_configure_result:
+
+struct rgpot::rpc::QmcpackConfigureResult
+=========================================
+
+.. toctree::
+	:hidden:
+
+
+
+
+.. ref-code-block:: cpp
+	:class: doxyrest-overview-code-block
+
+	
+	struct QmcpackConfigureResult {
+		// fields
+	
+		bool :target:`ok<doxid-structrgpot_1_1rpc_1_1_qmcpack_configure_result_1a221926e02c3e8446dede435b30531b4e>` = false;
+		std::unique_ptr<:ref:`QMCPot<doxid-classrgpot_1_1_q_m_c_pot>`> :target:`replacement<doxid-structrgpot_1_1rpc_1_1_qmcpack_configure_result_1aedfd2d6104a586e4be92f686a57e3cca>`;
+		std::string :target:`message<doxid-structrgpot_1_1rpc_1_1_qmcpack_configure_result_1a4613c0c082d06341da3c5f8ca43c8957>`;
+	};

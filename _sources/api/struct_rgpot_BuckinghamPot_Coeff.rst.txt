@@ -1,0 +1,25 @@
+.. index:: pair: struct; rgpot::BuckinghamPot::Coeff
+.. _doxid-structrgpot_1_1_buckingham_pot_1_1_coeff:
+
+struct rgpot::BuckinghamPot::Coeff
+==================================
+
+.. toctree::
+	:hidden:
+
+
+
+
+.. ref-code-block:: cpp
+	:class: doxyrest-overview-code-block
+
+	
+	struct Coeff {
+		// fields
+	
+		double :target:`A<doxid-structrgpot_1_1_buckingham_pot_1_1_coeff_1a5f697b3675b6e1a69958339c82e426f6>` = 0.0;
+		double :target:`rho<doxid-structrgpot_1_1_buckingham_pot_1_1_coeff_1af011daea0473ba723f7b2d365b6939b9>` = 1.0;
+		double :target:`C<doxid-structrgpot_1_1_buckingham_pot_1_1_coeff_1abf0572a3ae90ad8a88672c7521be83eb>` = 0.0;
+		double :target:`shift<doxid-structrgpot_1_1_buckingham_pot_1_1_coeff_1a96488e23d19c399c8d553ccad156b713>` = 0.0;
+		bool :target:`present<doxid-structrgpot_1_1_buckingham_pot_1_1_coeff_1a9cdbab3e4b457e3fdcaf13ab26b50f8a>` = false;
+	};

@@ -23,6 +23,7 @@ C entry point for the Fe-He embedded-atom potential. :ref:`More...<details-names
 
 	integer(c_int) function, public :ref:`rgpot_fehe_force<doxid-namespacergpot__fehe__capi_1a6b1863b2c0eee5cd2191e0ffc3957fbf>`(integer(c_int), intent(in), value natoms, real(c_double), dimension(3, natoms), intent(in) positions, integer(c_int), dimension(natoms), intent(in) atomic_numbers, real(c_double), dimension(3, 3), intent(in) cell, real(c_double), dimension(3, natoms), intent(out) forces, real(c_double), intent(out) energy);
 	integer(c_int) function, public :ref:`rgpot_fehe_force_ws<doxid-namespacergpot__fehe__capi_1a3d626967fab35a9c0ca68c239aa53d0b>`(type(c_ptr), value handle, integer(c_int), intent(in), value natoms, real(c_double), dimension(3, natoms), intent(in) positions, integer(c_int), dimension(natoms), intent(in) atomic_numbers, real(c_double), dimension(3, 3), intent(in) cell, real(c_double), dimension(3, natoms), intent(out) forces, real(c_double), intent(out) energy);
+	integer(c_int) function, public :ref:`rgpot_fehe_force_strain_ws<doxid-namespacergpot__fehe__capi_1a1517d01c739c08710cdd1b8db7aabbf3>`(type(c_ptr), value handle, integer(c_int), intent(in), value natoms, real(c_double), dimension(3, natoms), intent(in) positions, integer(c_int), dimension(natoms), intent(in) atomic_numbers, real(c_double), dimension(3, 3), intent(in) cell, real(c_double), dimension(3, natoms), intent(out) forces, real(c_double), intent(out) energy, real(c_double), dimension(6), intent(out), optional strain);
 	subroutine, public :ref:`rgpot_fehe_ensure_params<doxid-namespacergpot__fehe__capi_1a2edc703e2e42667ac590f3f4725e2638>`();
 
 	} // namespace rgpot_fehe_capi
@@ -63,6 +64,18 @@ Evaluate Fe-He forces and energy.
 Evaluate Fe-He forces and energy in a per-caller workspace.
 
 ``positions`` and ``forces`` are ``3 * natoms`` doubles, x/y/z interleaved; ``atomic_numbers`` is ``natoms`` ints, one per atom, in the same order; ``cell`` is nine doubles, row-major, one cell vector per row. Returns zero on success, non-zero on failure with the message available through ``rgpot_fortran_workspace_error``. ``handle`` is a workspace from ``rgpot_fortran_workspace_new``; a NULL handle returns -1.
+
+.. index:: pair: function; rgpot_fehe_force_strain_ws
+.. _doxid-namespacergpot__fehe__capi_1a1517d01c739c08710cdd1b8db7aabbf3:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	integer(c_int) function, public rgpot_fehe_force_strain_ws(type(c_ptr), value handle, integer(c_int), intent(in), value natoms, real(c_double), dimension(3, natoms), intent(in) positions, integer(c_int), dimension(natoms), intent(in) atomic_numbers, real(c_double), dimension(3, 3), intent(in) cell, real(c_double), dimension(3, natoms), intent(out) forces, real(c_double), intent(out) energy, real(c_double), dimension(6), intent(out), optional strain)
+
+Evaluate Fe-He forces, energy and an optional virial in a per-caller workspace.
+
+``positions`` and ``forces`` are ``3 * natoms`` doubles, x/y/z interleaved; ``atomic_numbers`` is ``natoms`` ints, one per atom, in the same order; ``cell`` is nine doubles, row-major, one cell vector per row. ``strain`` is six doubles, xx, yy, zz, yz, xz, xy, or NULL to skip the virial. A NULL ``strain`` is the force-only call. Energies are eV, forces eV/Angstrom and ``strain`` is dE/dε in eV. Returns zero on success, non-zero on failure with the message available through ``rgpot_fortran_workspace_error``. ``handle`` is a workspace from ``rgpot_fortran_workspace_new``; a NULL handle returns -1.
 
 .. index:: pair: function; rgpot_fehe_ensure_params
 .. _doxid-namespacergpot__fehe__capi_1a2edc703e2e42667ac590f3f4725e2638:

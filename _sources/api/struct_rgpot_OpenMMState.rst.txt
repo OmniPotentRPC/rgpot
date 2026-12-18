@@ -1,0 +1,26 @@
+.. index:: pair: struct; rgpot::OpenMMState
+.. _doxid-structrgpot_1_1_open_m_m_state:
+
+struct rgpot::OpenMMState
+=========================
+
+.. toctree::
+	:hidden:
+
+A state returned by an OpenMM session in OpenMM native units.
+
+
+.. ref-code-block:: cpp
+	:class: doxyrest-overview-code-block
+
+	#include <OpenMM.hpp>
+	
+	struct OpenMMState {
+		// fields
+	
+		std::vector<OpenMM::Vec3> :target:`positions<doxid-structrgpot_1_1_open_m_m_state_1a19c86e5f648813e2cf340c8d88cb158d>`;
+		std::vector<OpenMM::Vec3> :target:`velocities<doxid-structrgpot_1_1_open_m_m_state_1a744d909ef38ac59849ee85f1a554e5b5>`;
+		std::vector<OpenMM::Vec3> :target:`forces<doxid-structrgpot_1_1_open_m_m_state_1af728ce5c97bbde10633253a610640643>`;
+		double :target:`potential_energy<doxid-structrgpot_1_1_open_m_m_state_1ac8486ee54b9be41a3fd0ea20f9733259>` = 0.0;
+		double :target:`kinetic_energy<doxid-structrgpot_1_1_open_m_m_state_1a79e5014bd3eadab11b4f86a0c9caa28e>` = 0.0;
+	};

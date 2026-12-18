@@ -1,0 +1,106 @@
+.. index:: pair: struct; rgpot::StillingerWeberConfig
+.. _doxid-structrgpot_1_1_stillinger_weber_config:
+
+struct rgpot::StillingerWeberConfig
+===================================
+
+.. toctree::
+	:hidden:
+
+	struct_rgpot_StillingerWeberConfig_Triplet.rst
+
+Overview
+~~~~~~~~
+
+Parameters of the Stillinger-Weber potential. :ref:`More...<details-structrgpot_1_1_stillinger_weber_config>`
+
+
+.. ref-code-block:: cpp
+	:class: doxyrest-overview-code-block
+
+	#include <SWPot.hpp>
+	
+	struct StillingerWeberConfig {
+		// structs
+	
+		struct :ref:`Triplet<doxid-structrgpot_1_1_stillinger_weber_config_1_1_triplet>`;
+
+		// fields
+	
+		std::vector<:ref:`Triplet<doxid-structrgpot_1_1_stillinger_weber_config_1_1_triplet>`> :target:`triplets<doxid-structrgpot_1_1_stillinger_weber_config_1ab9e26afd22967ea4b4be3a3b26f2cc24>`;
+		bool :ref:`three_body<doxid-structrgpot_1_1_stillinger_weber_config_1a331d57987bb1d59b5cd52d780eaad85c>` = true;
+
+		// methods
+	
+		static StillingerWeberConfig :ref:`fromFile<doxid-structrgpot_1_1_stillinger_weber_config_1aecad54a73f3d07ee6cf80e430dd51a3e>`(const std::string& path, bool three_body = true);
+		static StillingerWeberConfig :ref:`fromStream<doxid-structrgpot_1_1_stillinger_weber_config_1a66c6a163858616a4ebebff03c089b9a8>`(std::istream& input, bool three_body = true);
+	};
+.. _details-structrgpot_1_1_stillinger_weber_config:
+
+Detailed Documentation
+~~~~~~~~~~~~~~~~~~~~~~
+
+Parameters of the Stillinger-Weber potential.
+
+Plain aggregate. ``triplets`` holds every ordered triplet of the atomic numbers that appear. ``three_body`` is true unless the angle term is switched off.
+
+Fields
+------
+
+.. index:: pair: variable; three_body
+.. _doxid-structrgpot_1_1_stillinger_weber_config_1a331d57987bb1d59b5cd52d780eaad85c:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	bool three_body = true
+
+When false, every angle coefficient is treated as zero and the locality is pairwise. The stored rows are not rewritten.
+
+Methods
+-------
+
+.. index:: pair: function; fromFile
+.. _doxid-structrgpot_1_1_stillinger_weber_config_1aecad54a73f3d07ee6cf80e430dd51a3e:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	static StillingerWeberConfig fromFile(const std::string& path, bool three_body = true)
+
+Reads a LAMMPS sw file. Blank lines and lines whose first non-space character is '#' are dropped. Each remaining line is elem1 elem2 elem3 epsilon sigma a lambda gamma cos(theta0) A B p q tol. An element is a symbol in the printed case, or a positive integer. The end of the file is not a read failure. A failure before that end throws, so a short read does not return a partial table.
+
+
+
+.. rubric:: Parameters:
+
+.. list-table::
+	:widths: 20 80
+
+	*
+		- std::invalid_argument
+
+		- when the file cannot be read, a line is not that row, or the file has no rows.
+
+.. index:: pair: function; fromStream
+.. _doxid-structrgpot_1_1_stillinger_weber_config_1a66c6a163858616a4ebebff03c089b9a8:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	static StillingerWeberConfig fromStream(std::istream& input, bool three_body = true)
+
+Reads the same columns from ``input``. The end of the stream is not a read failure. A failure before that end throws.
+
+
+
+.. rubric:: Parameters:
+
+.. list-table::
+	:widths: 20 80
+
+	*
+		- std::invalid_argument
+
+		- when the stream cannot be read, a line is not that row, or the stream has no rows.
+

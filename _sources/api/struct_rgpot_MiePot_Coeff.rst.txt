@@ -1,0 +1,27 @@
+.. index:: pair: struct; rgpot::MiePot::Coeff
+.. _doxid-structrgpot_1_1_mie_pot_1_1_coeff:
+
+struct rgpot::MiePot::Coeff
+===========================
+
+.. toctree::
+	:hidden:
+
+
+
+
+.. ref-code-block:: cpp
+	:class: doxyrest-overview-code-block
+
+	
+	struct Coeff {
+		// fields
+	
+		double :target:`epsilon<doxid-structrgpot_1_1_mie_pot_1_1_coeff_1a86519ce224a23603904218af75db1ed6>` = 0.0;
+		double :target:`sigma<doxid-structrgpot_1_1_mie_pot_1_1_coeff_1a317cc3a406004204a1864171d74b1460>` = 1.0;
+		double :target:`n<doxid-structrgpot_1_1_mie_pot_1_1_coeff_1a7006ebda99033d0ea7294931896ff8e9>` = 12.0;
+		double :target:`m<doxid-structrgpot_1_1_mie_pot_1_1_coeff_1ae865980482046b7993370fe1564fc473>` = 6.0;
+		double :target:`prefactor<doxid-structrgpot_1_1_mie_pot_1_1_coeff_1aae8fe581fd64e286631d78baf99a34b3>` = 0.0;
+		double :target:`shift<doxid-structrgpot_1_1_mie_pot_1_1_coeff_1abb9c7fb88b8e630b961d665de2ec84e3>` = 0.0;
+		bool :target:`present<doxid-structrgpot_1_1_mie_pot_1_1_coeff_1ab8c7fef26d40fede7ec27f5bbcb2dc42>` = false;
+	};

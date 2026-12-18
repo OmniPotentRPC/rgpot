@@ -1,0 +1,22 @@
+.. index:: pair: struct; rgpot::nlist::Neighbours::RowBlock
+.. _doxid-structrgpot_1_1nlist_1_1_neighbours_1_1_row_block:
+
+struct rgpot::nlist::Neighbours::RowBlock
+=========================================
+
+.. toctree::
+	:hidden:
+
+Rows read from the grid for a run of atoms: the partners of the ``k`` -th atom of the run are ``nbr[off[k] .. off[k + 1])``, distinct and in increasing index order.
+
+
+.. ref-code-block:: cpp
+	:class: doxyrest-overview-code-block
+
+	
+	struct RowBlock {
+		// fields
+	
+		std::vector<std::int32_t> :target:`off<doxid-structrgpot_1_1nlist_1_1_neighbours_1_1_row_block_1ad20a267704de815b0f4d70d12f908477>`;
+		std::vector<std::int32_t> :target:`nbr<doxid-structrgpot_1_1nlist_1_1_neighbours_1_1_row_block_1ab84b887f38cbbb5b150471f28a89d356>`;
+	};

@@ -1,0 +1,69 @@
+.. index:: pair: struct; rgpot::BuckinghamConfig::Pair
+.. _doxid-structrgpot_1_1_buckingham_config_1_1_pair:
+
+struct rgpot::BuckinghamConfig::Pair
+====================================
+
+.. toctree::
+	:hidden:
+
+Overview
+~~~~~~~~
+
+One species pair. :ref:`More...<details-structrgpot_1_1_buckingham_config_1_1_pair>`
+
+
+.. ref-code-block:: cpp
+	:class: doxyrest-overview-code-block
+
+	#include <BuckinghamPot.hpp>
+	
+	struct Pair {
+		// fields
+	
+		int :target:`z1<doxid-structrgpot_1_1_buckingham_config_1_1_pair_1a9d82ab689555eba1d16d906d3dd67511>` = 0;
+		int :target:`z2<doxid-structrgpot_1_1_buckingham_config_1_1_pair_1a870e2bcab7685be043e550f67c792031>` = 0;
+		double :ref:`A<doxid-structrgpot_1_1_buckingham_config_1_1_pair_1a280c9aec7d93be05d081b92c51287fc5>` = 0.0;
+		double :ref:`rho<doxid-structrgpot_1_1_buckingham_config_1_1_pair_1a02241214235e483e34d8f216afaaec07>` = 1.0;
+		double :ref:`C<doxid-structrgpot_1_1_buckingham_config_1_1_pair_1af765c10b596fb472ae4355895ae7528e>` = 0.0;
+	};
+.. _details-structrgpot_1_1_buckingham_config_1_1_pair:
+
+Detailed Documentation
+~~~~~~~~~~~~~~~~~~~~~~
+
+One species pair. ``z1`` and ``z2`` are atomic numbers, order does not matter, and a second entry for the same unordered pair is an error.
+
+Fields
+------
+
+.. index:: pair: variable; A
+.. _doxid-structrgpot_1_1_buckingham_config_1_1_pair_1a280c9aec7d93be05d081b92c51287fc5:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	double A = 0.0
+
+Prefactor of the exponential (eV).
+
+.. index:: pair: variable; rho
+.. _doxid-structrgpot_1_1_buckingham_config_1_1_pair_1a02241214235e483e34d8f216afaaec07:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	double rho = 1.0
+
+:ref:`Range <doxid-structrgpot_1_1_range>` of the exponential (Angstrom).
+
+.. index:: pair: variable; C
+.. _doxid-structrgpot_1_1_buckingham_config_1_1_pair_1af765c10b596fb472ae4355895ae7528e:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	double C = 0.0
+
+Prefactor of the attraction (eV Angstrom^6).
+

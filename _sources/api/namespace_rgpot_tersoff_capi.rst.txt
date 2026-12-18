@@ -22,7 +22,7 @@ C entry point for the Tersoff potential. :ref:`More...<details-namespacergpot__t
 	// global functions
 
 	integer(c_int) function, public :ref:`rgpot_tersoff_force<doxid-namespacergpot__tersoff__capi_1abada7e2216871484803965a4b1e55f2e>`(integer(c_int), intent(in), value natoms, real(c_double), dimension(3, natoms), intent(in) positions, real(c_double), dimension(3, 3), intent(in) cell, real(c_double), dimension(3, natoms), intent(out) forces, real(c_double), intent(out) energy);
-	integer(c_int) function, public :ref:`rgpot_tersoff_force_ws<doxid-namespacergpot__tersoff__capi_1a79f4671c396b2251aa17f399a4a1e054>`(type(c_ptr), value handle, integer(c_int), intent(in), value natoms, real(c_double), dimension(3, natoms), intent(in) positions, real(c_double), dimension(3, 3), intent(in) cell, real(c_double), dimension(3, natoms), intent(out) forces, real(c_double), intent(out) energy);
+	integer(c_int) function, public :ref:`rgpot_tersoff_force_ws<doxid-namespacergpot__tersoff__capi_1a860410edee10dea53a341c146ae0077b>`(type(c_ptr), value handle, integer(c_int), intent(in), value natoms, real(c_double), dimension(3, natoms), intent(in) positions, real(c_double), dimension(3, 3), intent(in) cell, real(c_double), dimension(3, natoms), intent(out) forces, real(c_double), intent(out) energy, real(c_double), dimension(6), intent(out), optional strain);
 	subroutine, public :ref:`rgpot_tersoff_ensure_params<doxid-namespacergpot__tersoff__capi_1ad7148cb7275396d21b63c4e20dde7710>`();
 
 	} // namespace rgpot_tersoff_capi
@@ -51,16 +51,16 @@ Evaluate Tersoff forces and energy.
 ``positions`` and ``forces`` are ``3 * natoms`` doubles, x/y/z interleaved; ``cell`` is nine doubles, row-major, one cell vector per row. Returns zero on success, non-zero on failure with the message available through ``rgpot_fortran_last_error``.
 
 .. index:: pair: function; rgpot_tersoff_force_ws
-.. _doxid-namespacergpot__tersoff__capi_1a79f4671c396b2251aa17f399a4a1e054:
+.. _doxid-namespacergpot__tersoff__capi_1a860410edee10dea53a341c146ae0077b:
 
 .. ref-code-block:: cpp
 	:class: doxyrest-title-code-block
 
-	integer(c_int) function, public rgpot_tersoff_force_ws(type(c_ptr), value handle, integer(c_int), intent(in), value natoms, real(c_double), dimension(3, natoms), intent(in) positions, real(c_double), dimension(3, 3), intent(in) cell, real(c_double), dimension(3, natoms), intent(out) forces, real(c_double), intent(out) energy)
+	integer(c_int) function, public rgpot_tersoff_force_ws(type(c_ptr), value handle, integer(c_int), intent(in), value natoms, real(c_double), dimension(3, natoms), intent(in) positions, real(c_double), dimension(3, 3), intent(in) cell, real(c_double), dimension(3, natoms), intent(out) forces, real(c_double), intent(out) energy, real(c_double), dimension(6), intent(out), optional strain)
 
-Evaluate Tersoff forces and energy in a per-caller workspace.
+Evaluate Tersoff forces, energy and strain derivative in a per-caller workspace.
 
-``positions`` and ``forces`` are ``3 * natoms`` doubles, x/y/z interleaved; ``cell`` is nine doubles, row-major, one cell vector per row. Returns zero on success, non-zero on failure with the message available through ``rgpot_fortran_workspace_error``. ``handle`` is a workspace from ``rgpot_fortran_workspace_new``; a NULL handle returns -1.
+``positions`` and ``forces`` are ``3 * natoms`` doubles, x/y/z interleaved; ``cell`` is nine doubles, row-major, one cell vector per row. ``strain`` is six doubles, dE/dε in eV in the order of :ref:`stress.hpp <doxid-stress_8hpp_source>`; a NULL ``strain`` skips the virial and its per-atom array. Returns zero on success, non-zero on failure with the message available through ``rgpot_fortran_workspace_error``. ``handle`` is a workspace from ``rgpot_fortran_workspace_new``; a NULL handle returns -1.
 
 .. index:: pair: function; rgpot_tersoff_ensure_params
 .. _doxid-namespacergpot__tersoff__capi_1ad7148cb7275396d21b63c4e20dde7710:

@@ -1,0 +1,80 @@
+.. index:: pair: struct; rgpot::MieConfig::Pair
+.. _doxid-structrgpot_1_1_mie_config_1_1_pair:
+
+struct rgpot::MieConfig::Pair
+=============================
+
+.. toctree::
+	:hidden:
+
+Overview
+~~~~~~~~
+
+One species pair. :ref:`More...<details-structrgpot_1_1_mie_config_1_1_pair>`
+
+
+.. ref-code-block:: cpp
+	:class: doxyrest-overview-code-block
+
+	#include <MiePot.hpp>
+	
+	struct Pair {
+		// fields
+	
+		int :target:`z1<doxid-structrgpot_1_1_mie_config_1_1_pair_1a90dfaf5cbb131e7429a7e10c793596a1>` = 0;
+		int :target:`z2<doxid-structrgpot_1_1_mie_config_1_1_pair_1a06bd163bbf7e897993c5315bb9519e72>` = 0;
+		double :ref:`epsilon<doxid-structrgpot_1_1_mie_config_1_1_pair_1a0cf103681cf5602a4a78a2a761f37f2c>` = 0.0;
+		double :ref:`sigma<doxid-structrgpot_1_1_mie_config_1_1_pair_1a4e0f347adc3737cba6f68304d3e1a0bf>` = 1.0;
+		double :ref:`n<doxid-structrgpot_1_1_mie_config_1_1_pair_1a56157fffc44f6286d6b56f663d597aa3>` = 12.0;
+		double :ref:`m<doxid-structrgpot_1_1_mie_config_1_1_pair_1aeec685a46826b9e3f4a2c874282c784c>` = 6.0;
+	};
+.. _details-structrgpot_1_1_mie_config_1_1_pair:
+
+Detailed Documentation
+~~~~~~~~~~~~~~~~~~~~~~
+
+One species pair. ``z1`` and ``z2`` are atomic numbers, order does not matter, and a second entry for the same unordered pair is an error.
+
+Fields
+------
+
+.. index:: pair: variable; epsilon
+.. _doxid-structrgpot_1_1_mie_config_1_1_pair_1a0cf103681cf5602a4a78a2a761f37f2c:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	double epsilon = 0.0
+
+Well depth (eV).
+
+.. index:: pair: variable; sigma
+.. _doxid-structrgpot_1_1_mie_config_1_1_pair_1a4e0f347adc3737cba6f68304d3e1a0bf:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	double sigma = 1.0
+
+Finite diameter (Angstrom).
+
+.. index:: pair: variable; n
+.. _doxid-structrgpot_1_1_mie_config_1_1_pair_1a56157fffc44f6286d6b56f663d597aa3:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	double n = 12.0
+
+Repulsive exponent.
+
+.. index:: pair: variable; m
+.. _doxid-structrgpot_1_1_mie_config_1_1_pair_1aeec685a46826b9e3f4a2c874282c784c:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	double m = 6.0
+
+Attractive exponent.
+

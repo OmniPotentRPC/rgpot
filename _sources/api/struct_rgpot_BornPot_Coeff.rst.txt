@@ -1,0 +1,28 @@
+.. index:: pair: struct; rgpot::BornPot::Coeff
+.. _doxid-structrgpot_1_1_born_pot_1_1_coeff:
+
+struct rgpot::BornPot::Coeff
+============================
+
+.. toctree::
+	:hidden:
+
+
+
+
+.. ref-code-block:: cpp
+	:class: doxyrest-overview-code-block
+
+	
+	struct Coeff {
+		// fields
+	
+		double :target:`A<doxid-structrgpot_1_1_born_pot_1_1_coeff_1a6ff8213c343a581df4204d0ce12e71e3>` = 0.0;
+		double :target:`rho<doxid-structrgpot_1_1_born_pot_1_1_coeff_1af06be13b24d15d5804ff76afe403f192>` = 1.0;
+		double :target:`sigma<doxid-structrgpot_1_1_born_pot_1_1_coeff_1a1480f1ce60f4c54ca476207c4616d767>` = 0.0;
+		double :target:`C<doxid-structrgpot_1_1_born_pot_1_1_coeff_1a8bc0e304ad64f1a595a501d0281b7e53>` = 0.0;
+		double :target:`D<doxid-structrgpot_1_1_born_pot_1_1_coeff_1a9c548a5e3954c6c9321fa0255a9c18a4>` = 0.0;
+		double :target:`rhoinv<doxid-structrgpot_1_1_born_pot_1_1_coeff_1ab3d3b1c409c69fd1885115e1f75cdf04>` = 1.0;
+		double :target:`shift<doxid-structrgpot_1_1_born_pot_1_1_coeff_1a726377ed995e2bab0e9d45613acb4c65>` = 0.0;
+		bool :target:`present<doxid-structrgpot_1_1_born_pot_1_1_coeff_1ae086a1c1b6d178360748db4de0aff0f5>` = false;
+	};

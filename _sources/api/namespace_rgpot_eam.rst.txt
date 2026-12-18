@@ -7,8 +7,12 @@ namespace rgpot::eam
 .. toctree::
 	:hidden:
 
+	namespace_rgpot_eam_detail.rst
 	struct_rgpot_eam_ElementSpline.rst
 	struct_rgpot_eam_Spline1D.rst
+
+Overview
+~~~~~~~~
 
 
 
@@ -19,6 +23,10 @@ namespace rgpot::eam
 	
 	namespace eam {
 
+	// namespaces
+
+	namespace :ref:`rgpot::eam::detail<doxid-namespacergpot_1_1eam_1_1detail>`;
+
 	// structs
 
 	struct :ref:`ElementSpline<doxid-structrgpot_1_1eam_1_1_element_spline>`;
@@ -26,6 +34,7 @@ namespace rgpot::eam
 
 	// global functions
 
+	double :ref:`exp<doxid-arm__exp_8hpp_1aa7202a0a17b3a045235d0732a584e2a9>`(double x);
 	double :target:`central<doxid-_stream_spline_8hpp_1af630da9b1678f107ad5c933432db78b3>`(double(*)(const double*, double) fn, const double* p, double r);
 	:ref:`Spline1D<doxid-structrgpot_1_1eam_1_1_spline1_d>` :target:`buildSpline<doxid-_stream_spline_8hpp_1a1082d9326268183fd17b02f4dc18a936>`(double(*)(const double*, double) fn, const double* p, double origin, double end, double h);
 	double :target:`rhoAt<doxid-_stream_spline_8hpp_1a750af2e0e24deafee67de72d012637a4>`(const double* p, double r);
@@ -35,3 +44,23 @@ namespace rgpot::eam
 	:ref:`ElementSpline<doxid-structrgpot_1_1eam_1_1_element_spline>` :target:`makeElementSpline<doxid-_stream_spline_8hpp_1a390f4b36abcc180a0ebbbdf47828ea32>`(int Z, double Dm, double alpha, double Rm, double beta1, double beta2, double cutoff, const double* embed);
 
 	} // namespace eam
+.. _details-namespacergpot_1_1eam:
+
+Detailed Documentation
+~~~~~~~~~~~~~~~~~~~~~~
+
+
+
+Global Functions
+----------------
+
+.. index:: pair: function; exp
+.. _doxid-arm__exp_8hpp_1aa7202a0a17b3a045235d0732a584e2a9:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	double exp(double x)
+
+e^x with the Arm N=128 order-5 table, fused scale step, and the domain edges of simd::exp. Used only by the cell-list :ref:`EAM <doxid-class_e_a_m>` kernel.
+

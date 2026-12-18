@@ -120,5 +120,5 @@ Minimum image convention. Cluster references leave this false.
 
 	bool stress = false
 
-Write the Cauchy stress sigma = (1/V) dE/dstrain of :ref:`stress.hpp <doxid-stress_8hpp_source>` when the cell volume is positive. Off by default: has_stress and the tensor are left as the caller set them, and energy and forces are the same bits either way.
+Write the Cauchy stress of :ref:`stress.hpp <doxid-stress_8hpp_source>` when the cell volume is positive. Off by default. :ref:`StressAccumulator <doxid-classrgpot_1_1_stress_accumulator>` clears has_stress and the tensor unless this flag or :ref:`ForceInput::compute_stress <doxid-structrgpot_1_1_force_input_1ac9f939ca4e54b0ce8e5f62dd2e75dbac>` asks for the stress. Energy and forces are the same bits either way.
 

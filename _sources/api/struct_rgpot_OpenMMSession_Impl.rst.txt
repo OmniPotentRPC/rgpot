@@ -1,0 +1,29 @@
+.. index:: pair: struct; rgpot::OpenMMSession::Impl
+.. _doxid-structrgpot_1_1_open_m_m_session_1_1_impl:
+
+struct rgpot::OpenMMSession::Impl
+=================================
+
+.. toctree::
+	:hidden:
+
+
+
+
+.. ref-code-block:: cpp
+	:class: doxyrest-overview-code-block
+
+	
+	struct Impl {
+		// fields
+	
+		std::unique_ptr<OpenMM::System> :target:`system<doxid-structrgpot_1_1_open_m_m_session_1_1_impl_1a09c2f12eafbe153652d2c9c57d66ed38>`;
+		std::unique_ptr<OpenMM::VerletIntegrator> :target:`integrator<doxid-structrgpot_1_1_open_m_m_session_1_1_impl_1a64b50d05d50ab6a3c405d686cda33729>`;
+		std::unique_ptr<OpenMM::Context> :target:`context<doxid-structrgpot_1_1_open_m_m_session_1_1_impl_1ad6cf8d4da1b4fec341895ad1c4a86809>`;
+		std::vector<double> :target:`masses<doxid-structrgpot_1_1_open_m_m_session_1_1_impl_1a57618c3d91e2b985c15587173e45d695>`;
+		std::unique_ptr<:ref:`md::ProjectedLangevin<doxid-classrgpot_1_1md_1_1_projected_langevin>`> :target:`driver<doxid-structrgpot_1_1_open_m_m_session_1_1_impl_1aca0c4fcc848767b28f2f58e641259788>`;
+		:ref:`md::SeededStream<doxid-classrgpot_1_1md_1_1_seeded_stream>` :target:`stream<doxid-structrgpot_1_1_open_m_m_session_1_1_impl_1aeabdafe4edc9b2e5424cb0dbd76adcc3>`;
+		std::vector<OpenMM::Vec3> :target:`scratch<doxid-structrgpot_1_1_open_m_m_session_1_1_impl_1aed2014afe28bce067c78c1c6c0c5c233>`;
+		size_t :target:`particles<doxid-structrgpot_1_1_open_m_m_session_1_1_impl_1ac0be4d3fd152205afd05f2c3d9086278>` = 0;
+		double :target:`default_time_step<doxid-structrgpot_1_1_open_m_m_session_1_1_impl_1a116b511bd04d7d0354cb1f5e3b4cd731>` = 0.0;
+	};

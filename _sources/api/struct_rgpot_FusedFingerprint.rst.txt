@@ -1,0 +1,38 @@
+.. index:: pair: struct; rgpot::FusedFingerprint
+.. _doxid-structrgpot_1_1_fused_fingerprint:
+
+struct rgpot::FusedFingerprint
+==============================
+
+.. toctree::
+	:hidden:
+
+Everything but the positions that decides the answer of an engine call.
+
+
+.. ref-code-block:: cpp
+	:class: doxyrest-overview-code-block
+
+	#include <FusedCache.hpp>
+	
+	struct FusedFingerprint {
+		// fields
+	
+		std::optional<std::vector<int>> :target:`atomicNumbers<doxid-structrgpot_1_1_fused_fingerprint_1ac71108d82dead4eb04679ee823b34e33>`;
+		std::optional<std::array<std::uint64_t, 9>> :target:`cell<doxid-structrgpot_1_1_fused_fingerprint_1aae5f560b406522d6eb1c2b7808a0dbdd>`;
+		unsigned :target:`periodic<doxid-structrgpot_1_1_fused_fingerprint_1a13fd4895f92534b5404e39548a9dc9da>` = 0;
+		std::uint64_t :target:`charge<doxid-structrgpot_1_1_fused_fingerprint_1a01d29437fa28471750261bec074f4bc7>` = 0;
+		int :target:`spin<doxid-structrgpot_1_1_fused_fingerprint_1a274649b40fac095d5e265950449b3ccf>` = 0;
+		std::uint64_t :target:`accuracy<doxid-structrgpot_1_1_fused_fingerprint_1ab4e3589f7a1f18129456faa7cc5f6f3e>` = 0;
+		std::uint64_t :target:`electronicTemperature<doxid-structrgpot_1_1_fused_fingerprint_1ad80226ba35fc410c51e259d81d6feac4>` = 0;
+		std::uint64_t :target:`warmMove<doxid-structrgpot_1_1_fused_fingerprint_1af0ddd1ef8453ecf2702baea926b756ed>` = 0;
+		std::uint64_t :target:`warmMinGap<doxid-structrgpot_1_1_fused_fingerprint_1a74ec13c81ac0e17d99fb429d32580b8b>` = 0;
+		unsigned :target:`sccMaxIterations<doxid-structrgpot_1_1_fused_fingerprint_1a1cb26ae629ff206b44b1ba8001097092>` = 0;
+		std::string :target:`sccMixer<doxid-structrgpot_1_1_fused_fingerprint_1a1243b98ec1cbbe9e3258e6cfc3762a9b>`;
+		std::string :target:`engineBuild<doxid-structrgpot_1_1_fused_fingerprint_1af75a7127a69d8b15a2b3d13e0a86ac4d>`;
+		std::uint64_t :target:`epoch<doxid-structrgpot_1_1_fused_fingerprint_1ae082f904fbcc31121edc977801ec9cc9>` = 0;
+
+		// methods
+	
+		bool :target:`operator==<doxid-structrgpot_1_1_fused_fingerprint_1ac5a97fca172876b423238ef66526ab49>`(const FusedFingerprint&) const;
+	};

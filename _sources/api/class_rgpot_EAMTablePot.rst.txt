@@ -30,11 +30,12 @@ Tabulated :ref:`EAM <doxid-class_e_a_m>` or Finnis-Sinclair energy and forces. :
 		virtual :ref:`PotCaps<doxid-structrgpot_1_1_pot_caps>` :ref:`caps<doxid-classrgpot_1_1_e_a_m_table_pot_1a2122ac46ebec870874a97954ecc78c7c>`() const;
 		virtual uint64_t :ref:`paramsKey<doxid-classrgpot_1_1_e_a_m_table_pot_1a0f9f20dd31dab48146a8fe42b5b5719e>`() const;
 		:ref:`Locality<doxid-structrgpot_1_1_locality>` :ref:`locality<doxid-classrgpot_1_1_e_a_m_table_pot_1a159c44b35d9bf6d432c69fd7909ed956>`() const;
+		double :ref:`cutoff<doxid-classrgpot_1_1_e_a_m_table_pot_1a5abacb145e65f62b87d189d4e1b1a5ec>`() const;
 		void :target:`forceImpl<doxid-classrgpot_1_1_e_a_m_table_pot_1a2aa6a68dec67700080c649b00f7efe04>`(const :ref:`ForceInput<doxid-structrgpot_1_1_force_input>`& in, :ref:`ForceOut<doxid-structrgpot_1_1_force_out>`* out) const;
 		void :ref:`forcePerAtom<doxid-classrgpot_1_1_e_a_m_table_pot_1a9c62a0a5e6fe076a16aee90744f679ab>`(const :ref:`ForceInput<doxid-structrgpot_1_1_force_input>`& in, :ref:`ForceOut<doxid-structrgpot_1_1_force_out>`* out, const :ref:`PerAtomOut<doxid-structrgpot_1_1_per_atom_out>`& atoms) const;
 		void :ref:`densityStage<doxid-classrgpot_1_1_e_a_m_table_pot_1a5cd71bcf5d05c37939f2b7f8fe2196ec>`(const :ref:`HalfList<doxid-structrgpot_1_1_half_list>`& list, double* densities) const;
 		void :ref:`forceStage<doxid-classrgpot_1_1_e_a_m_table_pot_1a8b637c324addbf4ea04434ccb6942049>`(const :ref:`HalfList<doxid-structrgpot_1_1_half_list>`& list, const double* densities, double* forces, :ref:`StageTally<doxid-structrgpot_1_1_stage_tally>`* tally) const;
-		void :ref:`setNeighbourMode<doxid-classrgpot_1_1_e_a_m_table_pot_1a8ce47046230061976213fdbf6f4dd285>`(nlist::Mode mode);
+		void :ref:`setNeighbourMode<doxid-classrgpot_1_1_e_a_m_table_pot_1a8ce47046230061976213fdbf6f4dd285>`(:ref:`nlist::Mode<doxid-namespacergpot_1_1nlist_1abbe419a29b7b27849823ce4768ab8c08>` mode);
 		bool :ref:`listReused<doxid-classrgpot_1_1_e_a_m_table_pot_1a1e0b65080627ade9e29da4c953be2fa1>`() const;
 		std::uint64_t :ref:`listBuilds<doxid-classrgpot_1_1_e_a_m_table_pot_1aafaf6131c47fe6019c8aa77f6a60aeb6>`() const;
 	};
@@ -82,6 +83,16 @@ Mixed into the result-cache key so results never cross parameter sets. Implement
 
 The density, the embedding argument and phi all stop at the table cutoff. The staged evaluation exchanges rho.
 
+.. index:: pair: function; cutoff
+.. _doxid-classrgpot_1_1_e_a_m_table_pot_1a5abacb145e65f62b87d189d4e1b1a5ec:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	double cutoff() const
+
+Radial cutoff read from the table, in the table's length unit.
+
 .. index:: pair: function; forcePerAtom
 .. _doxid-classrgpot_1_1_e_a_m_table_pot_1a9c62a0a5e6fe076a16aee90744f679ab:
 
@@ -118,7 +129,7 @@ forceImpl plus per-atom terms: each atom's embedding F_a(rho_i), and each phi_ab
 .. ref-code-block:: cpp
 	:class: doxyrest-title-code-block
 
-	void setNeighbourMode(nlist::Mode mode)
+	void setNeighbourMode(:ref:`nlist::Mode<doxid-namespacergpot_1_1nlist_1abbe419a29b7b27849823ce4768ab8c08>` mode)
 
 Stream walks the cells on every call and keeps no list.
 

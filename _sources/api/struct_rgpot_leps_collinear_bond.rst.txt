@@ -1,0 +1,24 @@
+.. index:: pair: struct; rgpot_leps_collinear_bond
+.. _doxid-structrgpot__leps__collinear__bond:
+
+struct rgpot_leps_collinear_bond
+================================
+
+.. toctree::
+	:hidden:
+
+
+
+
+.. ref-code-block:: cpp
+	:class: doxyrest-overview-code-block
+
+	
+	struct rgpot_leps_collinear_bond {
+		// fields
+	
+		double :target:`d<doxid-structrgpot__leps__collinear__bond_1aa249ebd094e71b2d8e7919e212370fbe>`;
+		double :target:`alpha<doxid-structrgpot__leps__collinear__bond_1a45c637601557fa3f4284f98b254ab1b1>`;
+		double :target:`re<doxid-structrgpot__leps__collinear__bond_1ab5313caebfa438eca307d1ea71ab6573>`;
+		double :target:`s<doxid-structrgpot__leps__collinear__bond_1acdb91c9a9bf2acfbe58de1caa35c1671>`;
+	};

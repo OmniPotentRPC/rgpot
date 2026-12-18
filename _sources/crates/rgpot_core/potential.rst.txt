@@ -45,6 +45,18 @@
       :used_name: c_void
 
 
+   .. rust:use:: std::ptr::NonNull
+      :used_name: NonNull
+
+
+   .. rust:use:: rgpot_core::eindir::rgpot_potential_free_eindir
+      :used_name: rgpot_potential_free_eindir
+
+
+   .. rust:use:: rgpot_core::eindir::rgpot_potential_new_eindir
+      :used_name: rgpot_potential_new_eindir
+
+
    .. rust:use:: rgpot_core::status::rgpot_status_t
       :used_name: rgpot_status_t
 
@@ -55,6 +67,10 @@
 
    .. rust:use:: rgpot_core::types::rgpot_force_out_t
       :used_name: rgpot_force_out_t
+
+
+   .. rust:use:: rgpot_core::types::rgpot_stress_out_t
+      :used_name: rgpot_stress_out_t
 
 
    .. rust:use:: rgpot_core::eindir::rgpot_potential_t
@@ -89,6 +105,20 @@
       
       Returns ``RGPOT_SUCCESS`` on success, or an error status code.
 
+   .. rust:type:: rgpot_core::potential::PotentialStressCallback
+      :index: 0
+      :vis: pub
+      :layout: [{"type":"keyword","value":"type"},{"type":"space"},{"type":"name","value":"PotentialStressCallback"}]
+
+      Callback that evaluates energy and forces and also fills the Cauchy
+      stress.
+      
+      It has the contract of ``PotentialCallback`` and additionally writes
+      ``stress``, which points to a block whose ``struct_size`` the caller has
+      already validated and whose fields are zero. It sets ``has_stress`` to
+      nonzero only when it computed every component, in eV/Angstrom^3 and
+      row-major order. A potential registers one only when it computes stress.
+
    .. rubric:: Structs and Unions
 
 
@@ -113,6 +143,13 @@
          .. rubric:: Functions
 
 
+         .. rust:function:: rgpot_core::potential::PotentialImpl::as_handle
+            :index: -1
+            :vis: pub
+            :layout: [{"type":"keyword","value":"fn"},{"type":"space"},{"type":"name","value":"as_handle"},{"type":"punctuation","value":"("},{"type":"operator","value":"&"},{"type":"keyword","value":"self"},{"type":"punctuation","value":")"},{"type":"space"},{"type":"returns"},{"type":"space"},{"type":"punctuation","value":"&"},{"type":"link","value":"rgpot_potential_t","target":"rgpot_potential_t"}]
+
+            The full potential handle used by HVP and RPC capability dispatch.
+
          .. rust:function:: rgpot_core::potential::PotentialImpl::calculate
             :index: -1
             :vis: pub
@@ -130,6 +167,13 @@
             :layout: [{"type":"keyword","value":"fn"},{"type":"space"},{"type":"name","value":"new"},{"type":"punctuation","value":"("},{"type":"name","value":"callback"},{"type":"punctuation","value":": "},{"type":"link","value":"PotentialCallback","target":"PotentialCallback"},{"type":"punctuation","value":", "},{"type":"name","value":"user_data"},{"type":"punctuation","value":": "},{"type":"operator","value":"*"},{"type":"keyword","value":"mut"},{"type":"space"},{"type":"link","value":"c_void","target":"c_void"},{"type":"punctuation","value":", "},{"type":"name","value":"free_fn"},{"type":"punctuation","value":": "},{"type":"link","value":"Option","target":"Option"},{"type":"punctuation","value":"<"},{"type":"link","value":"FreeFn","target":"FreeFn"},{"type":"punctuation","value":">"},{"type":"punctuation","value":")"},{"type":"space"},{"type":"returns"},{"type":"space"},{"type":"link","value":"Self","target":"Self"}]
 
             Create a new potential from a callback, user data, and optional destructor.
+
+         .. rust:function:: rgpot_core::potential::PotentialImpl::set_stress_callback
+            :index: -1
+            :vis: pub
+            :layout: [{"type":"keyword","value":"fn"},{"type":"space"},{"type":"name","value":"set_stress_callback"},{"type":"punctuation","value":"("},{"type":"operator","value":"&"},{"type":"keyword","value":"self"},{"type":"punctuation","value":", "},{"type":"name","value":"callback"},{"type":"punctuation","value":": "},{"type":"link","value":"Option","target":"Option"},{"type":"punctuation","value":"<"},{"type":"link","value":"PotentialStressCallback","target":"PotentialStressCallback"},{"type":"punctuation","value":">"},{"type":"punctuation","value":")"}]
+
+            Register the stress callback of this potential.
 
       .. rubric:: Traits implemented
 

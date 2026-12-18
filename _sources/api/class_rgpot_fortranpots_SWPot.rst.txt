@@ -48,7 +48,7 @@ Methods
 
 	void forceImpl(const :ref:`ForceInput<doxid-structrgpot_1_1_force_input>`& in, :ref:`ForceOut<doxid-structrgpot_1_1_force_out>`* out) const
 
-Forces, energy and the Cauchy stress sigma = (1/V) dE/dε in eV/Angstrom^3, the convention of :ref:`stress.hpp <doxid-stress_8hpp_source>`.
+Forces and energy. When :ref:`ForceInput::compute_stress <doxid-structrgpot_1_1_force_input_1ac9f939ca4e54b0ce8e5f62dd2e75dbac>` is set, the call also publishes the Cauchy stress sigma = (1/V) dE/dε in eV/Angstrom^3, the convention of :ref:`stress.hpp <doxid-stress_8hpp_source>`. A force-only call leaves has_stress at 0.
 
 .. index:: pair: function; forceBatchImpl
 .. _doxid-classrgpot_1_1fortranpots_1_1_s_w_pot_1a646ab43fdf40d96a84652665a463eb4b:
@@ -58,7 +58,7 @@ Forces, energy and the Cauchy stress sigma = (1/V) dE/dε in eV/Angstrom^3, the 
 
 	void forceBatchImpl(const :ref:`ForceBatch<doxid-structrgpot_1_1_force_batch>`& batch) const
 
-Forces and energy only. eOn's engine calls arrive here and discard the stress, so the kernel skips the virial and has_stress stays 0.
+Batched forces, energy and optional stress, with the same opt-in flag.
 
 .. index:: pair: function; caps
 .. _doxid-classrgpot_1_1fortranpots_1_1_s_w_pot_1a6e27ac9a4a57755264f4ad2a006d2cb0:

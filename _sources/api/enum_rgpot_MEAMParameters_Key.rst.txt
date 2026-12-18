@@ -1,0 +1,38 @@
+.. index:: pair: enum; Key
+.. _doxid-classrgpot_1_1_m_e_a_m_parameters_1a861528528ef55a25a3de1b684ba7f2c6:
+
+enum rgpot::MEAMParameters::Key
+===============================
+
+Parameter file keywords, in the order of the LAMMPS package.
+
+.. ref-code-block:: cpp
+	:class: doxyrest-overview-code-block
+
+	#include <MEAMModel.hpp>
+
+	enum Key {
+	    :target:`Ec<doxid-classrgpot_1_1_m_e_a_m_parameters_1a861528528ef55a25a3de1b684ba7f2c6a35103edbcf6c7bca6ac6cf5b4d5cf685>`,
+	    :target:`alpha<doxid-classrgpot_1_1_m_e_a_m_parameters_1a861528528ef55a25a3de1b684ba7f2c6a2c1743a391305fbf367df8e4f069f9f9>`,
+	    :target:`rho0<doxid-classrgpot_1_1_m_e_a_m_parameters_1a861528528ef55a25a3de1b684ba7f2c6a715f4bc3f43bf4f561e613fd385d6853>`,
+	    :target:`delta<doxid-classrgpot_1_1_m_e_a_m_parameters_1a861528528ef55a25a3de1b684ba7f2c6a63bcabf86a9a991864777c631c5b7617>`,
+	    :target:`lattce<doxid-classrgpot_1_1_m_e_a_m_parameters_1a861528528ef55a25a3de1b684ba7f2c6ab1ac8b943e57cef10b1dd4bf526ec35a>`,
+	    :target:`attrac<doxid-classrgpot_1_1_m_e_a_m_parameters_1a861528528ef55a25a3de1b684ba7f2c6acb8f8c43ededa547545c6555177b3e70>`,
+	    :target:`repuls<doxid-classrgpot_1_1_m_e_a_m_parameters_1a861528528ef55a25a3de1b684ba7f2c6a78c274f2118b01e1ee38396baed2ff37>`,
+	    :target:`nn2<doxid-classrgpot_1_1_m_e_a_m_parameters_1a861528528ef55a25a3de1b684ba7f2c6a19d63cae2d06a144c5a1ccdbac02739d>`,
+	    :target:`Cmin<doxid-classrgpot_1_1_m_e_a_m_parameters_1a861528528ef55a25a3de1b684ba7f2c6af3488f0e71d893381ce4d729239809a9>`,
+	    :target:`Cmax<doxid-classrgpot_1_1_m_e_a_m_parameters_1a861528528ef55a25a3de1b684ba7f2c6a533f572add21596ca13862b7551def67>`,
+	    :target:`rc<doxid-classrgpot_1_1_m_e_a_m_parameters_1a861528528ef55a25a3de1b684ba7f2c6aff78648be52a4e79513f4e70b266c62a>`,
+	    :target:`delr<doxid-classrgpot_1_1_m_e_a_m_parameters_1a861528528ef55a25a3de1b684ba7f2c6af254db00bc5b1f96709546c30e4970df>`,
+	    :target:`augt1<doxid-classrgpot_1_1_m_e_a_m_parameters_1a861528528ef55a25a3de1b684ba7f2c6af10d335ad4c3e080220452478622c85e>`,
+	    :target:`gsmooth_factor<doxid-classrgpot_1_1_m_e_a_m_parameters_1a861528528ef55a25a3de1b684ba7f2c6af90fe4202ab6a5bc7cb5c636c007473b>`,
+	    :target:`re<doxid-classrgpot_1_1_m_e_a_m_parameters_1a861528528ef55a25a3de1b684ba7f2c6a12eccbdd9b32918131341f38907cbbb5>`,
+	    :target:`ialloy<doxid-classrgpot_1_1_m_e_a_m_parameters_1a861528528ef55a25a3de1b684ba7f2c6a93377fa5ff94f56f2159884ed9e36bad>`,
+	    :target:`mixture_ref_t<doxid-classrgpot_1_1_m_e_a_m_parameters_1a861528528ef55a25a3de1b684ba7f2c6ad9cab8c5ab9589536c32d308c6c21539>`,
+	    :target:`erose_form<doxid-classrgpot_1_1_m_e_a_m_parameters_1a861528528ef55a25a3de1b684ba7f2c6a207ace27112b1bc277ccc2f99faaefa8>`,
+	    :target:`zbl<doxid-classrgpot_1_1_m_e_a_m_parameters_1a861528528ef55a25a3de1b684ba7f2c6a765b3c619a7596e1b36a1303ad9d591d>`,
+	    :target:`emb_lin_neg<doxid-classrgpot_1_1_m_e_a_m_parameters_1a861528528ef55a25a3de1b684ba7f2c6ab67dede4d1536f99167a7d2df97bfc08>`,
+	    :target:`bkgd_dyn<doxid-classrgpot_1_1_m_e_a_m_parameters_1a861528528ef55a25a3de1b684ba7f2c6a4d897fc5853b4eb0a5c6564c5a528c10>`,
+	    :target:`theta<doxid-classrgpot_1_1_m_e_a_m_parameters_1a861528528ef55a25a3de1b684ba7f2c6a61a74be60d291cc4678ab46cc1cdaf91>`,
+	};
+

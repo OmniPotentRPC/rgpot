@@ -1,0 +1,26 @@
+.. index:: pair: struct; rgpot_md_langevin_result
+.. _doxid-structrgpot__md__langevin__result:
+
+struct rgpot_md_langevin_result
+===============================
+
+.. toctree::
+	:hidden:
+
+
+
+
+.. ref-code-block:: cpp
+	:class: doxyrest-overview-code-block
+
+	
+	struct rgpot_md_langevin_result {
+		// fields
+	
+		size_t :target:`struct_size<doxid-structrgpot__md__langevin__result_1a439df688b0ad34304d5ef59153a8ccbe>`;
+		uint64_t :target:`wall_hits<doxid-structrgpot__md__langevin__result_1a805cc2951c5ade6f97802ad4ce95d784>`;
+		double* :target:`constraint_force<doxid-structrgpot__md__langevin__result_1acedcd900a9e8b5f24dccfb3b63864efe>`;
+		size_t :target:`constraint_force_len<doxid-structrgpot__md__langevin__result_1a33109a0c77f099cec3bd9e0fdebc5675>`;
+		double* :target:`constraint_metric<doxid-structrgpot__md__langevin__result_1a855332c8d7043977330843c6a20eb2d9>`;
+		size_t :target:`constraint_metric_len<doxid-structrgpot__md__langevin__result_1a078cb2b68be6777dd454f1f8f513991a>`;
+	};

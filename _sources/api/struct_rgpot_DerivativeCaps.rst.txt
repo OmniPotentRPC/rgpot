@@ -1,0 +1,133 @@
+.. index:: pair: struct; rgpot::DerivativeCaps
+.. _doxid-structrgpot_1_1_derivative_caps:
+
+struct rgpot::DerivativeCaps
+============================
+
+.. toctree::
+	:hidden:
+
+Overview
+~~~~~~~~
+
+Which ways a potential has to a product and to a dense Hessian, with the force-call cost of the differenced ones. :ref:`More...<details-structrgpot_1_1_derivative_caps>`
+
+
+.. ref-code-block:: cpp
+	:class: doxyrest-overview-code-block
+
+	#include <HessianVector.hpp>
+	
+	struct DerivativeCaps {
+		// fields
+	
+		bool :ref:`hvpAnalytic<doxid-structrgpot_1_1_derivative_caps_1a321b8f274ce8387d9c9c27363359a19f>` {false};
+		bool :ref:`hvpAd<doxid-structrgpot_1_1_derivative_caps_1a53c49b1d54f5e11cfbf1719c085fa436>` {false};
+		bool :ref:`hvpFd<doxid-structrgpot_1_1_derivative_caps_1a9ff28c9f8cefd0887639e457a67dd981>` {true};
+		bool :ref:`hessianAnalytic<doxid-structrgpot_1_1_derivative_caps_1a31504aaf9e8dd3ce717ad79f8ffc41b5>` {false};
+		bool :ref:`hessianAd<doxid-structrgpot_1_1_derivative_caps_1a23a2a38ef7111aaa52a0f73e5e8bce40>` {false};
+		bool :ref:`hessianFd<doxid-structrgpot_1_1_derivative_caps_1a2457460950282a471b84f1a41f725ade>` {true};
+		std::uint32_t :ref:`hvpForwardForceCalls<doxid-structrgpot_1_1_derivative_caps_1a9faa748249d7ca12892ed758a7f6c99d>` {1};
+		std::uint32_t :ref:`hvpCentralForceCalls<doxid-structrgpot_1_1_derivative_caps_1a703bb294ec566340b6407c12314d99dc>` {2};
+		std::uint32_t :ref:`hessianCentralForceCallsPerAtom<doxid-structrgpot_1_1_derivative_caps_1a668840ece370592bf333fb391aa048c3>` {6};
+	};
+.. _details-structrgpot_1_1_derivative_caps:
+
+Detailed Documentation
+~~~~~~~~~~~~~~~~~~~~~~
+
+Which ways a potential has to a product and to a dense Hessian, with the force-call cost of the differenced ones. The fields match ``rgpot_derivative_caps_t``. Analytic and dual-number ways make no force call.
+
+Fields
+------
+
+.. index:: pair: variable; hvpAnalytic
+.. _doxid-structrgpot_1_1_derivative_caps_1a321b8f274ce8387d9c9c27363359a19f:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	bool hvpAnalytic {false}
+
+caps().analyticHvp.
+
+.. index:: pair: variable; hvpAd
+.. _doxid-structrgpot_1_1_derivative_caps_1a53c49b1d54f5e11cfbf1719c085fa436:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	bool hvpAd {false}
+
+caps().adHvp.
+
+.. index:: pair: variable; hvpFd
+.. _doxid-structrgpot_1_1_derivative_caps_1a9ff28c9f8cefd0887639e457a67dd981:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	bool hvpFd {true}
+
+Forward and central differences.
+
+.. index:: pair: variable; hessianAnalytic
+.. _doxid-structrgpot_1_1_derivative_caps_1a31504aaf9e8dd3ce717ad79f8ffc41b5:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	bool hessianAnalytic {false}
+
+caps().analyticHessian.
+
+.. index:: pair: variable; hessianAd
+.. _doxid-structrgpot_1_1_derivative_caps_1a23a2a38ef7111aaa52a0f73e5e8bce40:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	bool hessianAd {false}
+
+caps().adHessian.
+
+.. index:: pair: variable; hessianFd
+.. _doxid-structrgpot_1_1_derivative_caps_1a2457460950282a471b84f1a41f725ade:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	bool hessianFd {true}
+
+Central differences.
+
+.. index:: pair: variable; hvpForwardForceCalls
+.. _doxid-structrgpot_1_1_derivative_caps_1a9faa748249d7ca12892ed758a7f6c99d:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	std::uint32_t hvpForwardForceCalls {1}
+
+Force calls of a forward product at a cached centre; a new centre adds one.
+
+.. index:: pair: variable; hvpCentralForceCalls
+.. _doxid-structrgpot_1_1_derivative_caps_1a703bb294ec566340b6407c12314d99dc:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	std::uint32_t hvpCentralForceCalls {2}
+
+Of a central product.
+
+.. index:: pair: variable; hessianCentralForceCallsPerAtom
+.. _doxid-structrgpot_1_1_derivative_caps_1a668840ece370592bf333fb391aa048c3:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	std::uint32_t hessianCentralForceCallsPerAtom {6}
+
+Of a central Hessian, per atom: two per coordinate.
+

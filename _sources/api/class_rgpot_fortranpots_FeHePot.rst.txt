@@ -10,12 +10,13 @@ class rgpot::fortranpots::FeHePot
 Overview
 ~~~~~~~~
 
-
+Fe-He embedded atom (PotType::FeHe). :ref:`More...<details-classrgpot_1_1fortranpots_1_1_fe_he_pot>`
 
 
 .. ref-code-block:: cpp
 	:class: doxyrest-overview-code-block
 
+	#include <FortranPots.hpp>
 	
 	class FeHePot: public rgpot::Potential< FeHePot > {
 	public:
@@ -33,7 +34,7 @@ Overview
 Detailed Documentation
 ~~~~~~~~~~~~~~~~~~~~~~
 
-
+Fe-He embedded atom (PotType::FeHe). When :ref:`ForceInput::compute_stress <doxid-structrgpot_1_1_force_input_1ac9f939ca4e54b0ce8e5f62dd2e75dbac>` is set, the call publishes the Cauchy stress sigma = (1/V) dE/dε in eV/Angstrom^3, the convention of :ref:`stress.hpp <doxid-stress_8hpp_source>`. A force-only call skips the virial and leaves has_stress at 0.
 
 Methods
 -------

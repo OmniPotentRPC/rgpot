@@ -1,0 +1,22 @@
+.. index:: pair: struct; rgpot::FusedCache::Entry
+.. _doxid-structrgpot_1_1_fused_cache_1_1_entry:
+
+struct rgpot::FusedCache::Entry
+===============================
+
+.. toctree::
+	:hidden:
+
+
+
+
+.. ref-code-block:: cpp
+	:class: doxyrest-overview-code-block
+
+	
+	struct Entry {
+		// fields
+	
+		:ref:`FusedKey<doxid-structrgpot_1_1_fused_key>` :target:`key<doxid-structrgpot_1_1_fused_cache_1_1_entry_1a7eab903836ed5cc7b6aa771f8a4dd9e7>`;
+		Outcome :target:`outcome<doxid-structrgpot_1_1_fused_cache_1_1_entry_1a468d33c5f02de48eea5a797bca01f09a>`;
+	};

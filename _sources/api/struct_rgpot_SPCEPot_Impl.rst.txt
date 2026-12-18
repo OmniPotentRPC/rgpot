@@ -17,6 +17,7 @@ struct rgpot::SPCEPot::Impl
 	struct Impl {
 		// fields
 	
+		std::mutex :target:`mtx<doxid-structrgpot_1_1_s_p_c_e_pot_1_1_impl_1a31ce24bd7c408580759c21165dc779f8>`;
 		:ref:`forcefields::SpceCcl<doxid-classforcefields_1_1_spce_ccl>` :target:`kernel<doxid-structrgpot_1_1_s_p_c_e_pot_1_1_impl_1ab36085172607ebc0ad8f77800ddd2f58>`;
 
 		// construction

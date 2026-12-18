@@ -1,0 +1,130 @@
+.. index:: pair: struct; rgpot::BornConfig
+.. _doxid-structrgpot_1_1_born_config:
+
+struct rgpot::BornConfig
+========================
+
+.. toctree::
+	:hidden:
+
+	struct_rgpot_BornConfig_Pair.rst
+
+Overview
+~~~~~~~~
+
+Parameters of the Born-Mayer-Huggins pair. :ref:`More...<details-structrgpot_1_1_born_config>`
+
+
+.. ref-code-block:: cpp
+	:class: doxyrest-overview-code-block
+
+	#include <BornPot.hpp>
+	
+	struct BornConfig {
+		// structs
+	
+		struct :ref:`Pair<doxid-structrgpot_1_1_born_config_1_1_pair>`;
+
+		// fields
+	
+		double :ref:`cutoff<doxid-structrgpot_1_1_born_config_1aae8cc4b7aeb0341d1258ecc1c7f7e75d>` = 10.0;
+		double :ref:`A<doxid-structrgpot_1_1_born_config_1ad1bc81540ae58c9b23bd6642c0c0a714>` = 6.08;
+		double :ref:`rho<doxid-structrgpot_1_1_born_config_1a64cc40281f795940e9932f6a54c84a90>` = 0.317;
+		double :ref:`sigma<doxid-structrgpot_1_1_born_config_1afc33842baae79523235f5cf8721509f9>` = 2.340;
+		double :ref:`C<doxid-structrgpot_1_1_born_config_1ac6b353f0f323280f55e172176c966a73>` = 24.18;
+		double :ref:`D<doxid-structrgpot_1_1_born_config_1a8bc3807b0d2eeee917815d118c13d96a>` = 11.51;
+		bool :ref:`shift<doxid-structrgpot_1_1_born_config_1af0e925420a5a239156c6cb9d233b41f5>` = false;
+		std::vector<:ref:`Pair<doxid-structrgpot_1_1_born_config_1_1_pair>`> :ref:`pairs<doxid-structrgpot_1_1_born_config_1ad8a1fccc015c478736178375a89ee40f>`;
+	};
+.. _details-structrgpot_1_1_born_config:
+
+Detailed Documentation
+~~~~~~~~~~~~~~~~~~~~~~
+
+Parameters of the Born-Mayer-Huggins pair.
+
+Plain aggregate. An empty ``pairs`` list applies ``A``, ``rho``, ``sigma``, ``C`` and ``D`` to every pair. A non-empty list replaces those five fields: each ``:ref:`Pair <doxid-structrgpot_1_1_born_config_1_1_pair>``` names one unordered species pair.
+
+Fields
+------
+
+.. index:: pair: variable; cutoff
+.. _doxid-structrgpot_1_1_born_config_1aae8cc4b7aeb0341d1258ecc1c7f7e75d:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	double cutoff = 10.0
+
+Truncation distance (Angstrom).
+
+.. index:: pair: variable; A
+.. _doxid-structrgpot_1_1_born_config_1ad1bc81540ae58c9b23bd6642c0c0a714:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	double A = 6.08
+
+Uniform exponential prefactor (eV).
+
+.. index:: pair: variable; rho
+.. _doxid-structrgpot_1_1_born_config_1a64cc40281f795940e9932f6a54c84a90:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	double rho = 0.317
+
+Uniform exponential softness (Angstrom).
+
+.. index:: pair: variable; sigma
+.. _doxid-structrgpot_1_1_born_config_1afc33842baae79523235f5cf8721509f9:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	double sigma = 2.340
+
+Uniform exponential length (Angstrom).
+
+.. index:: pair: variable; C
+.. _doxid-structrgpot_1_1_born_config_1ac6b353f0f323280f55e172176c966a73:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	double C = 24.18
+
+Uniform r^-6 coefficient (eV Angstrom^6).
+
+.. index:: pair: variable; D
+.. _doxid-structrgpot_1_1_born_config_1a8bc3807b0d2eeee917815d118c13d96a:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	double D = 11.51
+
+Uniform r^-8 coefficient (eV Angstrom^8).
+
+.. index:: pair: variable; shift
+.. _doxid-structrgpot_1_1_born_config_1af0e925420a5a239156c6cb9d233b41f5:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	bool shift = false
+
+When true, subtract the pair energy at ``cutoff``. The force is the derivative of the unshifted pair energy.
+
+.. index:: pair: variable; pairs
+.. _doxid-structrgpot_1_1_born_config_1ad8a1fccc015c478736178375a89ee40f:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	std::vector<:ref:`Pair<doxid-structrgpot_1_1_born_config_1_1_pair>`> pairs
+
+Species coefficients. Empty selects the uniform fields.
+

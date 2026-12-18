@@ -1,0 +1,80 @@
+.. index:: pair: class; rgpot::StressAccumulator
+.. _doxid-classrgpot_1_1_stress_accumulator:
+
+class rgpot::StressAccumulator
+==============================
+
+.. toctree::
+	:hidden:
+
+Overview
+~~~~~~~~
+
+Shared opt-in virial accumulator. :ref:`More...<details-classrgpot_1_1_stress_accumulator>`
+
+
+.. ref-code-block:: cpp
+	:class: doxyrest-overview-code-block
+
+	#include <stress.hpp>
+	
+	class StressAccumulator {
+	public:
+		// construction
+	
+		:target:`StressAccumulator<doxid-classrgpot_1_1_stress_accumulator_1ac31c1d7ad56d6dea0db1cfaf37bc57c1>`(const :ref:`ForceInput<doxid-structrgpot_1_1_force_input>`& in, :ref:`ForceOut<doxid-structrgpot_1_1_force_out>`* out, bool compatible_request = false);
+
+		// methods
+	
+		bool :target:`enabled<doxid-classrgpot_1_1_stress_accumulator_1af5413bd579d879efda31be11a36731b5>`() const;
+		double* :ref:`data<doxid-classrgpot_1_1_stress_accumulator_1a1df488ab2a8e86272b94a8e9e185c2bc>`();
+		const double* :target:`data<doxid-classrgpot_1_1_stress_accumulator_1ae1abb4f538873a2fc83aeff65914b640>`() const;
+		void :target:`pair<doxid-classrgpot_1_1_stress_accumulator_1ace046fb89c233ff9ab31b594f4dc2a5f>`(double fscale, double dx, double dy, double dz);
+		void :target:`bond<doxid-classrgpot_1_1_stress_accumulator_1a002d5107eae353a514747e2727f0d991>`(double dx, double dy, double dz, double gx, double gy, double gz);
+		void :ref:`cartesian<doxid-classrgpot_1_1_stress_accumulator_1a339df3e4dacd2dd6dbf4d53b1e6c8d0c>`(const double* positions, const double* forces, std::size_t n);
+		void :ref:`publish<doxid-classrgpot_1_1_stress_accumulator_1a2515c17afb3a27c8ace8610c806ab1a2>`(const double* box);
+	};
+.. _details-classrgpot_1_1_stress_accumulator:
+
+Detailed Documentation
+~~~~~~~~~~~~~~~~~~~~~~
+
+Shared opt-in virial accumulator.
+
+Construct one at the start of a supporting force kernel. ``:ref:`data() <doxid-classrgpot_1_1_stress_accumulator_1a1df488ab2a8e86272b94a8e9e185c2bc>``` is null unless the caller set ``:ref:`ForceInput::compute_stress <doxid-structrgpot_1_1_force_input_1ac9f939ca4e54b0ce8e5f62dd2e75dbac>``` or passed ``compatible_request``. Sutton-Chen, tabulated :ref:`EAM <doxid-class_e_a_m>` and MEAM pass their config stress flag as that request, so a false ``compute_stress`` still publishes when the flag is set. Other kernels leave this accumulator disabled on a force-only call and do not publish. ``CoulombConfig::stress`` is not that request. It defaults to true, so a force-only call still runs the real-space pair strain and, for SPME, the double-precision mesh. Coulomb publishes only when ``:ref:`ForceInput::compute_stress <doxid-structrgpot_1_1_force_input_1ac9f939ca4e54b0ce8e5f62dd2e75dbac>``` is set. ``:ref:`publish() <doxid-classrgpot_1_1_stress_accumulator_1a2515c17afb3a27c8ace8610c806ab1a2>``` is the only operation that sets has_stress.
+
+A call that does not enable the accumulator clears the ten stress fields of the output, so a caller that reuses a :ref:`ForceOut <doxid-structrgpot_1_1_force_out>` never reads a stale tensor, and does nothing else: the strain accumulator is left alone and every accumulating member returns at the ``enabled_`` test.
+
+Methods
+-------
+
+.. index:: pair: function; data
+.. _doxid-classrgpot_1_1_stress_accumulator_1a1df488ab2a8e86272b94a8e9e185c2bc:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	double* data()
+
+Six Voigt components xx, yy, zz, yz, xz, xy, or null when disabled.
+
+.. index:: pair: function; cartesian
+.. _doxid-classrgpot_1_1_stress_accumulator_1a339df3e4dacd2dd6dbf4d53b1e6c8d0c:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	void cartesian(const double* positions, const double* forces, std::size_t n)
+
+Accumulate -sum_i r_i tensor F_i for a non-periodic configuration. This is translation invariant when the net force is zero.
+
+.. index:: pair: function; publish
+.. _doxid-classrgpot_1_1_stress_accumulator_1a2515c17afb3a27c8ace8610c806ab1a2:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	void publish(const double* box)
+
+Publish only when requested and the cell has positive finite volume.
+

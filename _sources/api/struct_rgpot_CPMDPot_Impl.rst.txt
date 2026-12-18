@@ -28,6 +28,10 @@ struct rgpot::CPMDPot::Impl
 		std::vector<double> :target:`grad_scratch<doxid-structrgpot_1_1_c_p_m_d_pot_1_1_impl_1a2215963e5a6a4843acfe48cfd093dcc5>`;
 		bool :target:`has_orbital_key<doxid-structrgpot_1_1_c_p_m_d_pot_1_1_impl_1a21d9573a2f0e5961ab290d78c5689afc>` = false;
 		int64_t :target:`orbital_key<doxid-structrgpot_1_1_c_p_m_d_pot_1_1_impl_1aaac271998c679da4aeb3901c94515f94>` = 0;
+		std::string :target:`unavailable_reason<doxid-structrgpot_1_1_c_p_m_d_pot_1_1_impl_1a0ea3e43d07dbfa502fe3791825be647c>`;
+		bool :target:`accepted_topology<doxid-structrgpot_1_1_c_p_m_d_pot_1_1_impl_1a76ff6b2ad06f809cc05ed9a43f54cfa3>` = false;
+		size_t :target:`accepted_n_atoms<doxid-structrgpot_1_1_c_p_m_d_pot_1_1_impl_1a59e659c8807136be60855ce1d7f16fd8>` = 0;
+		std::array<int, kElementCountSlots> :target:`accepted_counts<doxid-structrgpot_1_1_c_p_m_d_pot_1_1_impl_1a79118a80c3d5bd4802fb0b36384f1ba2>` {};
 
 		// methods
 	
@@ -35,4 +39,7 @@ struct rgpot::CPMDPot::Impl
 		bool :target:`configure<doxid-structrgpot_1_1_c_p_m_d_pot_1_1_impl_1a3b52602350a79fc7c364e6f2ea2508ab>`();
 		void :target:`recomputeParamsKey<doxid-structrgpot_1_1_c_p_m_d_pot_1_1_impl_1a09277b8ced85d33c11d1b836b1634faf>`();
 		void :target:`forceSession<doxid-structrgpot_1_1_c_p_m_d_pot_1_1_impl_1a84ef9bd97be9cb02068f999eef331903>`(const :ref:`ForceInput<doxid-structrgpot_1_1_force_input>`& in, :ref:`ForceOut<doxid-structrgpot_1_1_force_out>`* out);
+		bool :target:`applySelectedOrbitalKey<doxid-structrgpot_1_1_c_p_m_d_pot_1_1_impl_1a9defbeb7624d6565edfdabcdc3b30e06>`();
+		bool :target:`topologyDiffers<doxid-structrgpot_1_1_c_p_m_d_pot_1_1_impl_1a0e7d6d91175c3b628aefc5adeae6f5d3>`(const :ref:`ForceInput<doxid-structrgpot_1_1_force_input>`& in) const;
+		void :target:`acceptTopology<doxid-structrgpot_1_1_c_p_m_d_pot_1_1_impl_1aa743d690c685544cdeb30956d205396d>`(const :ref:`ForceInput<doxid-structrgpot_1_1_force_input>`& in);
 	};

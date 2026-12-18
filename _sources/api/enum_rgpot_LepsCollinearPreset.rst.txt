@@ -1,0 +1,17 @@
+.. index:: pair: enum; LepsCollinearPreset
+.. _doxid-namespacergpot_1a47f7bb66c4b26cef7b022246d02757cf:
+
+enum rgpot::LepsCollinearPreset
+===============================
+
+
+
+.. ref-code-block:: cpp
+	:class: doxyrest-overview-code-block
+
+	#include <ModelPots.hpp>
+
+	enum LepsCollinearPreset {
+	    :target:`Historical<doxid-namespacergpot_1a47f7bb66c4b26cef7b022246d02757cfa1df940294e43cce1f43fe5cd4e103b94>`,
+	};
+

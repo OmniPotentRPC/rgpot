@@ -1,0 +1,22 @@
+.. index:: pair: struct; rgpot::SumPot::Entry
+.. _doxid-structrgpot_1_1_sum_pot_1_1_entry:
+
+struct rgpot::SumPot::Entry
+===========================
+
+.. toctree::
+	:hidden:
+
+
+
+
+.. ref-code-block:: cpp
+	:class: doxyrest-overview-code-block
+
+	
+	struct Entry {
+		// fields
+	
+		:ref:`SumTerm<doxid-structrgpot_1_1_sum_term>` :target:`spec<doxid-structrgpot_1_1_sum_pot_1_1_entry_1ad4055476bb22b30b01272878e96a2d2f>`;
+		std::unique_ptr<:ref:`PotentialBase<doxid-classrgpot_1_1_potential_base>`> :target:`pot<doxid-structrgpot_1_1_sum_pot_1_1_entry_1ad086951c65f933b6654b5695383f17a6>`;
+	};

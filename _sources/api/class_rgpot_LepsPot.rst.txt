@@ -1,0 +1,82 @@
+.. index:: pair: class; rgpot::LepsPot
+.. _doxid-classrgpot_1_1_leps_pot:
+
+class rgpot::LepsPot
+====================
+
+.. toctree::
+	:hidden:
+
+	struct_rgpot_LepsPot_CollinearValue.rst
+
+Overview
+~~~~~~~~
+
+
+
+
+.. ref-code-block:: cpp
+	:class: doxyrest-overview-code-block
+
+	
+	class LepsPot: public :ref:`rgpot::AnalyticModelPot<doxid-classrgpot_1_1_analytic_model_pot>` {
+	public:
+		// structs
+	
+		struct :ref:`CollinearValue<doxid-structrgpot_1_1_leps_pot_1_1_collinear_value>`;
+
+		// construction
+	
+		:target:`LepsPot<doxid-classrgpot_1_1_leps_pot_1ae42df7195b56c9b9ddff7d1b9bf644d6>`(LepsSystem system);
+		:target:`LepsPot<doxid-classrgpot_1_1_leps_pot_1a338b3315693f1217e16696fa3f5b3c49>`(const :ref:`LepsCollinearParams<doxid-structrgpot_1_1_leps_collinear_params>`& params);
+		:target:`LepsPot<doxid-classrgpot_1_1_leps_pot_1a22224542098dfbee61ed403fe9c693ac>`(LepsCollinearPreset preset);
+
+		// methods
+	
+		:ref:`CollinearValue<doxid-structrgpot_1_1_leps_pot_1_1_collinear_value>` :target:`evaluateCollinear<doxid-classrgpot_1_1_leps_pot_1ae9146162643b5f471f945428ae77fbc0>`(double rAB, double rBC) const;
+		virtual uint64_t :ref:`paramsKey<doxid-classrgpot_1_1_leps_pot_1ad65e5fe4e2b04f11a618c1ff91a93028>`() const;
+	};
+
+Inherited Members
+-----------------
+
+.. ref-code-block:: cpp
+	:class: doxyrest-overview-inherited-code-block
+
+	public:
+		// structs
+	
+		struct :ref:`Impl<doxid-structrgpot_1_1_analytic_model_pot_1_1_impl>`;
+
+		// methods
+	
+		:ref:`AnalyticModelPot<doxid-classrgpot_1_1_analytic_model_pot>`& :ref:`operator=<doxid-classrgpot_1_1_analytic_model_pot_1a1493901fe8f7088419bff18e470f3a64>`(:ref:`AnalyticModelPot<doxid-classrgpot_1_1_analytic_model_pot>`&&);
+		:ref:`AnalyticModelPot<doxid-classrgpot_1_1_analytic_model_pot>`& :ref:`operator=<doxid-classrgpot_1_1_analytic_model_pot_1a8bed6ee6d44a411bdc4b82d2e31d3e0b>`(const :ref:`AnalyticModelPot<doxid-classrgpot_1_1_analytic_model_pot>`&);
+		std::size_t :ref:`dimensions<doxid-classrgpot_1_1_analytic_model_pot_1a5aea4c03b400fd6e1a01f2f45fa34869>`() const;
+		:ref:`ModelEvaluation<doxid-structrgpot_1_1_model_evaluation>` :ref:`evaluateCoordinates<doxid-classrgpot_1_1_analytic_model_pot_1a0c155c12489ac40961003fdb65c40da5>`(std::span<const double> coordinates, std::span<const double> direction) const;
+		void :ref:`forceImpl<doxid-classrgpot_1_1_analytic_model_pot_1a8b07f1a1b41218fe7ed0f24d8694560b>`(const :ref:`ForceInput<doxid-structrgpot_1_1_force_input>`& in, :ref:`ForceOut<doxid-structrgpot_1_1_force_out>`* out) const;
+		virtual void :ref:`hessianVectorImpl<doxid-classrgpot_1_1_analytic_model_pot_1a44d5bd6c3e6ea46b909f4d9aa173407e>`(const :ref:`ForceInput<doxid-structrgpot_1_1_force_input>`&, const double*, double*) const;
+		virtual :ref:`PotCaps<doxid-structrgpot_1_1_pot_caps>` :ref:`caps<doxid-classrgpot_1_1_analytic_model_pot_1a23df672ee0d0b96ac4d99d9ded80de69>`() const;
+
+.. _details-classrgpot_1_1_leps_pot:
+
+Detailed Documentation
+~~~~~~~~~~~~~~~~~~~~~~
+
+
+
+Methods
+-------
+
+.. index:: pair: function; paramsKey
+.. _doxid-classrgpot_1_1_leps_pot_1ad65e5fe4e2b04f11a618c1ff91a93028:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	virtual uint64_t paramsKey() const
+
+Fingerprint of the potential's parameter set.
+
+Mixed into the result-cache key so results never cross parameter sets. Implementations hash their config field by field (see :ref:`ParamHash.hpp <doxid-_param_hash_8hpp_source>`) plus a kernel-version salt that changes whenever the numerics change. The default (0) suits parameter-free potentials whose numerics never changed.
+

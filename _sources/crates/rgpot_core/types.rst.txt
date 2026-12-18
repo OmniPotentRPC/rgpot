@@ -21,6 +21,10 @@
      ``output.forces`` to a DLPack tensor it creates.  After the call, the
      caller takes ownership and must free it via ``rgpot_tensor_free``.
    - **Energy and variance** are plain ``f64`` scalars, always on the host.
+   - **Stress** never travels in these two structs. Their layout is the one
+     every ABI 1.x caller was built against, so it must not grow. The
+     opt-in stress entry points take a separate, size-checked
+     ``rgpot_stress_out_t``.
    
    **DLPack Tensor Shapes**
    
@@ -122,6 +126,16 @@
             
             The ``positions`` tensor must be a valid DLPack tensor with `ndim >= 1`.
 
+      .. rubric:: Traits implemented
+
+
+      .. rust:impl:: rgpot_core::types::rgpot_force_input_t::Default
+         :index: -1
+         :vis: pub
+         :layout: [{"type":"keyword","value":"impl"},{"type":"space"},{"type":"link","value":"Default","target":"Default"},{"type":"space"},{"type":"keyword","value":"for"},{"type":"space"},{"type":"link","value":"rgpot_force_input_t","target":"rgpot_force_input_t"}]
+         :toc: impl Default for rgpot_force_input_t
+
+
    .. rust:struct:: rgpot_core::types::rgpot_force_out_t
       :index: 1
       :vis: pub
@@ -163,3 +177,86 @@
          :layout: [{"type":"name","value":"variance"},{"type":"punctuation","value":": "},{"type":"link","value":"f64","target":"f64"}]
 
          Variance / uncertainty of the calculation (0.0 when unused).
+
+      .. rubric:: Traits implemented
+
+
+      .. rust:impl:: rgpot_core::types::rgpot_force_out_t::Default
+         :index: -1
+         :vis: pub
+         :layout: [{"type":"keyword","value":"impl"},{"type":"space"},{"type":"link","value":"Default","target":"Default"},{"type":"space"},{"type":"keyword","value":"for"},{"type":"space"},{"type":"link","value":"rgpot_force_out_t","target":"rgpot_force_out_t"}]
+         :toc: impl Default for rgpot_force_out_t
+
+
+   .. rust:struct:: rgpot_core::types::rgpot_stress_out_t
+      :index: 1
+      :vis: pub
+      :toc: struct rgpot_stress_out_t
+      :layout: [{"type":"keyword","value":"struct"},{"type":"space"},{"type":"name","value":"rgpot_stress_out_t"}]
+
+      Stress block of the opt-in stress entry points, such as
+      ``rgpot_potential_calculate_stress``.
+      
+      The block is separate from ``rgpot_force_out_t`` so that struct keeps the
+      layout of ABI minor 6. ``struct_size`` is the version field: the caller sets
+      it to ``sizeof(rgpot_stress_out_t)`` of the header it was built with, and
+      the library refuses a smaller value instead of writing past the caller's
+      storage. A later minor may append fields and will only touch them when
+      ``struct_size`` covers them. ``rgpot_stress_out_create`` returns a block with
+      the size set.
+
+      .. rust:variable:: rgpot_core::types::rgpot_stress_out_t::struct_size
+         :index: 2
+         :vis: pub
+         :toc: struct_size
+         :layout: [{"type":"name","value":"struct_size"},{"type":"punctuation","value":": "},{"type":"link","value":"u32","target":"u32"}]
+
+         ``sizeof(rgpot_stress_out_t)`` as the caller was compiled.
+
+      .. rust:variable:: rgpot_core::types::rgpot_stress_out_t::has_stress
+         :index: 2
+         :vis: pub
+         :toc: has_stress
+         :layout: [{"type":"name","value":"has_stress"},{"type":"punctuation","value":": "},{"type":"link","value":"i32","target":"i32"}]
+
+         Nonzero only when the callback computed every stress component.
+
+      .. rust:variable:: rgpot_core::types::rgpot_stress_out_t::stress
+         :index: 2
+         :vis: pub
+         :toc: stress
+         :layout: [{"type":"name","value":"stress"},{"type":"punctuation","value":": "},{"type":"punctuation","value":"["},{"type":"link","value":"f64","target":"f64"},{"type":"punctuation","value":"; "},{"type":"literal","value":"9"},{"type":"punctuation","value":"]"}]
+
+         Row-major Cauchy stress in eV/Angstrom^3. All zeros when
+         ``has_stress`` is zero.
+
+      .. rubric:: Implementations
+
+
+      .. rust:impl:: rgpot_core::types::rgpot_stress_out_t
+         :index: -1
+         :vis: pub
+         :layout: [{"type":"keyword","value":"impl"},{"type":"space"},{"type":"link","value":"rgpot_stress_out_t","target":"rgpot_stress_out_t"}]
+         :toc: impl rgpot_stress_out_t
+
+
+         .. rubric:: Variables
+
+
+         .. rust:variable:: rgpot_core::types::rgpot_stress_out_t::SIZE
+            :index: -1
+            :vis: pub
+            :toc: const SIZE
+            :layout: [{"type":"keyword","value":"const"},{"type":"space"},{"type":"name","value":"SIZE"},{"type":"punctuation","value":": "},{"type":"link","value":"u32","target":"u32"}]
+
+            Size of this block in the layout of this build.
+
+      .. rubric:: Traits implemented
+
+
+      .. rust:impl:: rgpot_core::types::rgpot_stress_out_t::Default
+         :index: -1
+         :vis: pub
+         :layout: [{"type":"keyword","value":"impl"},{"type":"space"},{"type":"link","value":"Default","target":"Default"},{"type":"space"},{"type":"keyword","value":"for"},{"type":"space"},{"type":"link","value":"rgpot_stress_out_t","target":"rgpot_stress_out_t"}]
+         :toc: impl Default for rgpot_stress_out_t
+

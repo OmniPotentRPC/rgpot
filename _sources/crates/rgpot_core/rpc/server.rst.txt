@@ -57,8 +57,16 @@
       :used_name: Runtime
 
 
+   .. rust:use:: rgpot_core::hvp::rgpot_hvp_scheme_t
+      :used_name: rgpot_hvp_scheme_t
+
+
    .. rust:use:: rgpot_core::potential::PotentialCallback
       :used_name: PotentialCallback
+
+
+   .. rust:use:: rgpot_core::potential::PotentialStressCallback
+      :used_name: PotentialStressCallback
 
 
    .. rust:use:: rgpot_core::potential::rgpot_potential_t
@@ -99,6 +107,10 @@
 
    .. rust:use:: rgpot_core::types::rgpot_force_out_t
       :used_name: rgpot_force_out_t
+
+
+   .. rust:use:: rgpot_core::types::rgpot_stress_out_t
+      :used_name: rgpot_stress_out_t
 
 
    .. rubric:: Functions

@@ -10,7 +10,7 @@ namespace rgpot_lenosky
 Overview
 ~~~~~~~~
 
-Lenosky tight-binding-fit silicon in gather form. :ref:`More...<details-namespacergpot__lenosky>`
+Lenosky cubic-spline MEAM silicon, force-matched to LDA, in gather form. :ref:`More...<details-namespacergpot__lenosky>`
 
 
 .. ref-code-block:: cpp
@@ -26,7 +26,7 @@ Lenosky tight-binding-fit silicon in gather form. :ref:`More...<details-namespac
 	// global functions
 
 	pure subroutine :ref:`splint<doxid-namespacergpot__lenosky_1a2a31f23bfd707492226aea09cf9a149e>`(type(:ref:`spline_t<doxid-structrgpot__lenosky_1_1spline__t>`), intent(in) sp, real(wp), dimension(0:), intent(in) ya, real(wp), dimension(0:), intent(in) y2a, real(wp), intent(in) x, real(wp), intent(out) y, real(wp), intent(out) yp);
-	subroutine, public :ref:`lenosky_energy_forces<doxid-namespacergpot__lenosky_1ae41fa93d7b4d7787734f3b33b807ac84>`(real(wp), dimension(:, :), intent(in), contiguous positions, real(wp), dimension(3, 3), intent(in) cell, type(:ref:`lenosky_params_t<doxid-structrgpot__lenosky_1_1lenosky__params__t>`), intent(in) par, type(:ref:`neighbor_table_t<doxid-structrgpot__neighbors_1_1neighbor__table__t>`), intent(inout) table, real(wp), intent(out) energy, real(wp), dimension(:, :), intent(out), contiguous forces, integer, intent(out) status, character(len=:), intent(out), allocatable errmsg);
+	subroutine, public :ref:`lenosky_energy_forces<doxid-namespacergpot__lenosky_1a7026e86c65f32e59cd38a1a08599e107>`(real(wp), dimension(:, :), intent(in), contiguous positions, real(wp), dimension(3, 3), intent(in) cell, type(:ref:`lenosky_params_t<doxid-structrgpot__lenosky_1_1lenosky__params__t>`), intent(in) par, type(:ref:`neighbor_table_t<doxid-structrgpot__neighbors_1_1neighbor__table__t>`), intent(inout) table, real(wp), intent(out) energy, real(wp), dimension(:, :), intent(out), contiguous forces, integer, intent(out) status, character(len=:), intent(out), allocatable errmsg, real(wp), dimension(6), intent(out), optional strain);
 
 	} // namespace rgpot_lenosky
 .. _details-namespacergpot__lenosky:
@@ -34,7 +34,7 @@ Lenosky tight-binding-fit silicon in gather form. :ref:`More...<details-namespac
 Detailed Documentation
 ~~~~~~~~~~~~~~~~~~~~~~
 
-Lenosky tight-binding-fit silicon in gather form.
+Lenosky cubic-spline MEAM silicon, force-matched to LDA, in gather form.
 
 Atom ``i`` carries a pair sum and an embedding term evaluated at a local density built from two- and three-body pieces: dens_i = sum_j rho(r_ij) + sum\_{j<k} f(r_ij) f(r_ik) g(cos t_jik),
 E_i    = sum_j phi(r_ij)/2 + U(dens_i).
@@ -50,6 +50,8 @@ Every ingredient is a cubic spline over a tabulated grid, linearly extrapolated 
 * ``+dU/ddens_m`` times the gradients it contributes to each neighbour ``m`` 's density, both as ``m`` 's two-body partner and as an end of the triplets ``m`` centres.
 
 Each pass writes one slot per atom, so all three run under ``do concurrent``.
+
+``strain``, when requested, is dE/dε of that same energy, in the order xx, yy, zz, yz, xz, xy. Atom ``i`` adds the half pair, its two-body density and the triplets it centres. A term that feeds a neighbour's density is added when that neighbour is the centre.
 
 Global Variables
 ----------------
@@ -78,12 +80,14 @@ Global Functions
 Cubic spline value and derivative, linear outside the knot range.
 
 .. index:: pair: function; lenosky_energy_forces
-.. _doxid-namespacergpot__lenosky_1ae41fa93d7b4d7787734f3b33b807ac84:
+.. _doxid-namespacergpot__lenosky_1a7026e86c65f32e59cd38a1a08599e107:
 
 .. ref-code-block:: cpp
 	:class: doxyrest-title-code-block
 
-	subroutine, public lenosky_energy_forces(real(wp), dimension(:, :), intent(in), contiguous positions, real(wp), dimension(3, 3), intent(in) cell, type(:ref:`lenosky_params_t<doxid-structrgpot__lenosky_1_1lenosky__params__t>`), intent(in) par, type(:ref:`neighbor_table_t<doxid-structrgpot__neighbors_1_1neighbor__table__t>`), intent(inout) table, real(wp), intent(out) energy, real(wp), dimension(:, :), intent(out), contiguous forces, integer, intent(out) status, character(len=:), intent(out), allocatable errmsg)
+	subroutine, public lenosky_energy_forces(real(wp), dimension(:, :), intent(in), contiguous positions, real(wp), dimension(3, 3), intent(in) cell, type(:ref:`lenosky_params_t<doxid-structrgpot__lenosky_1_1lenosky__params__t>`), intent(in) par, type(:ref:`neighbor_table_t<doxid-structrgpot__neighbors_1_1neighbor__table__t>`), intent(inout) table, real(wp), intent(out) energy, real(wp), dimension(:, :), intent(out), contiguous forces, integer, intent(out) status, character(len=:), intent(out), allocatable errmsg, real(wp), dimension(6), intent(out), optional strain)
 
 Energy and forces for ``positions`` (3 x natoms) in ``cell``.
+
+``strain``, when present, receives dE/dε in eV for the right strain that sends each position and cell vector r to r (I + ε). The order is xx, yy, zz, yz, xz, xy, and the off-diagonal entries are d_a dE/dd_b with a < b, as in :ref:`stress.hpp <doxid-stress_8hpp_source>`.
 

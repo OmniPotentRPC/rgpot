@@ -1,0 +1,168 @@
+.. index:: pair: class; rgpot::OpenMMSession
+.. _doxid-classrgpot_1_1_open_m_m_session:
+
+class rgpot::OpenMMSession
+==========================
+
+.. toctree::
+	:hidden:
+
+	struct_rgpot_OpenMMSession_Impl.rst
+
+Overview
+~~~~~~~~
+
+In-process OpenMM projected-BAOAB and Verlet NVE session. :ref:`More...<details-classrgpot_1_1_open_m_m_session>`
+
+
+.. ref-code-block:: cpp
+	:class: doxyrest-overview-code-block
+
+	#include <OpenMM.hpp>
+	
+	class OpenMMSession {
+	public:
+		// structs
+	
+		struct :ref:`Impl<doxid-structrgpot_1_1_open_m_m_session_1_1_impl>`;
+
+		// construction
+	
+		:target:`OpenMMSession<doxid-classrgpot_1_1_open_m_m_session_1ae03f425023047594f41e480c3f41dc70>`(std::unique_ptr<OpenMM::System> system, const :ref:`OpenMMSessionConfig<doxid-structrgpot_1_1_open_m_m_session_config>`& config);
+		:target:`OpenMMSession<doxid-classrgpot_1_1_open_m_m_session_1a5baaa23927640c8bab8cd20fb91fb070>`(const OpenMMSession&);
+		:target:`OpenMMSession<doxid-classrgpot_1_1_open_m_m_session_1ac26003082e1789261d88072009d1f1e7>`(OpenMMSession&&);
+		:target:`~OpenMMSession<doxid-classrgpot_1_1_open_m_m_session_1a7c444e5d806d34b44244775236ba3bb1>`();
+
+		// methods
+	
+		OpenMMSession& :target:`operator=<doxid-classrgpot_1_1_open_m_m_session_1ab323c3e848086d63d19c36bc0e4b43c2>`(const OpenMMSession&);
+		OpenMMSession& :target:`operator=<doxid-classrgpot_1_1_open_m_m_session_1a1595b06cc6339c6c07681727b51fc0d1>`(OpenMMSession&&);
+		size_t :target:`numParticles<doxid-classrgpot_1_1_open_m_m_session_1ac5a618c36551b188085b986d234a7e88>`() const;
+		std::vector<double> :target:`masses<doxid-classrgpot_1_1_open_m_m_session_1aa1a772719977f052358fa282304a5a07>`() const;
+		void :target:`setPositions<doxid-classrgpot_1_1_open_m_m_session_1a3e2627088f4f1268de7a76207d177578>`(const std::vector<OpenMM::Vec3>& positions);
+		void :target:`setVelocities<doxid-classrgpot_1_1_open_m_m_session_1a8d1e2395267df3de69c0a42068cdaa95>`(const std::vector<OpenMM::Vec3>& velocities);
+		void :ref:`stepNVE<doxid-classrgpot_1_1_open_m_m_session_1a1c5ad3ea4fdd796700b8adfaa2209d79>`(int steps);
+		void :ref:`stepNVE<doxid-classrgpot_1_1_open_m_m_session_1a0c06eeef874299b4aa0f9257cf75fa3a>`(double time_step, size_t steps);
+		uint64_t :ref:`stepLangevin<doxid-classrgpot_1_1_open_m_m_session_1a89e283e24bf857ac71db6e6788d4bfc4>`(double kT, double friction, double time_step, const std::vector<OpenMM::Vec3>& plane_point, const std::vector<OpenMM::Vec3>& plane_normal, const std::vector<std::vector<OpenMM::Vec3>>& wall_points, const std::vector<std::vector<OpenMM::Vec3>>& wall_normals, size_t steps, uint64_t seed);
+		:ref:`OpenMMLangevinResult<doxid-structrgpot_1_1_open_m_m_langevin_result>` :ref:`runLangevin<doxid-classrgpot_1_1_open_m_m_session_1a1eca9e9331f7baf08752a40023f76607>`(double kT, double friction, double time_step, const std::vector<OpenMM::Vec3>& plane_point, const std::vector<OpenMM::Vec3>& plane_normal, const std::vector<std::vector<OpenMM::Vec3>>& wall_points, const std::vector<std::vector<OpenMM::Vec3>>& wall_normals, size_t steps, uint64_t seed, :ref:`OpenMMWallMode<doxid-namespacergpot_1acd06504fefadc990feb2f07998337c45>` wall_mode, bool record_constraint_force);
+		:ref:`OpenMMState<doxid-structrgpot_1_1_open_m_m_state>` :ref:`state<doxid-classrgpot_1_1_open_m_m_session_1a0f2e602ee7d583696753774692c25e2b>`() const;
+		void :ref:`boxVectors<doxid-classrgpot_1_1_open_m_m_session_1adb0927b96ec483228e6278f4d1b58f35>`(OpenMM::Vec3& a, OpenMM::Vec3& b, OpenMM::Vec3& c) const;
+		bool :ref:`usesPeriodicBoundaryConditions<doxid-classrgpot_1_1_open_m_m_session_1a258300d72d1e9ab5eb5b4d9e88ac9edc>`() const;
+		std::vector<OpenMM::Vec3> :ref:`geometry<doxid-classrgpot_1_1_open_m_m_session_1adf8a69045ee2483904798f0ac5a481f0>`(OpenMM::Vec3& a, OpenMM::Vec3& b, OpenMM::Vec3& c) const;
+		void :ref:`setPeriodicBox<doxid-classrgpot_1_1_open_m_m_session_1a25c15634492edc9cc9cbc770c17ef5dd>`(const std::array<double, 9>& box);
+		void :ref:`initialize<doxid-classrgpot_1_1_open_m_m_session_1afadc451f25860c2ba64fa3e5a506b194>`();
+	};
+.. _details-classrgpot_1_1_open_m_m_session:
+
+Detailed Documentation
+~~~~~~~~~~~~~~~~~~~~~~
+
+In-process OpenMM projected-BAOAB and Verlet NVE session.
+
+Langevin steps run the shared :ref:`md::ProjectedLangevin <doxid-classrgpot_1_1md_1_1_projected_langevin>` driver on the OpenMM Context: BAOAB splitting on a full 3N-dimensional hyperplane in Cartesian coordinates using the inverse-mass metric (equivalent to Euclidean projection in mass-weighted coordinates). The first force of a call is evaluated on the hyperplane, not at the positions the caller left. Optional planar hard walls reflect positions and velocities specularly on both half-drifts, as often as the drift needs, and return the total number of reflections. The distance constraints of the System hold in every Langevin step together with the hyperplane; a System with virtual sites is refused.
+
+Methods
+-------
+
+.. index:: pair: function; stepNVE
+.. _doxid-classrgpot_1_1_open_m_m_session_1a1c5ad3ea4fdd796700b8adfaa2209d79:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	void stepNVE(int steps)
+
+Advance unconstrained NVE Verlet dynamics using the configured step size.
+
+.. index:: pair: function; stepNVE
+.. _doxid-classrgpot_1_1_open_m_m_session_1a0c06eeef874299b4aa0f9257cf75fa3a:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	void stepNVE(double time_step, size_t steps)
+
+Advance unconstrained NVE Verlet dynamics with an explicit time step (ps).
+
+.. index:: pair: function; stepLangevin
+.. _doxid-classrgpot_1_1_open_m_m_session_1a89e283e24bf857ac71db6e6788d4bfc4:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	uint64_t stepLangevin(double kT, double friction, double time_step, const std::vector<OpenMM::Vec3>& plane_point, const std::vector<OpenMM::Vec3>& plane_normal, const std::vector<std::vector<OpenMM::Vec3>>& wall_points, const std::vector<std::vector<OpenMM::Vec3>>& wall_normals, size_t steps, uint64_t seed)
+
+Advance projected BAOAB dynamics with explicit controls and 3N plane/wall geometry in OpenMM native units. Returns the number of wall reflections.
+
+seed names the random stream. A call with the seed of the previous call continues that stream, so a run split in chunks equals one long run; a new seed starts a new stream. Setting positions or velocities ends the stream, so the same seed after a new state replays.
+
+.. index:: pair: function; runLangevin
+.. _doxid-classrgpot_1_1_open_m_m_session_1a1eca9e9331f7baf08752a40023f76607:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	:ref:`OpenMMLangevinResult<doxid-structrgpot_1_1_open_m_m_langevin_result>` runLangevin(double kT, double friction, double time_step, const std::vector<OpenMM::Vec3>& plane_point, const std::vector<OpenMM::Vec3>& plane_normal, const std::vector<std::vector<OpenMM::Vec3>>& wall_points, const std::vector<std::vector<OpenMM::Vec3>>& wall_normals, size_t steps, uint64_t seed, :ref:`OpenMMWallMode<doxid-namespacergpot_1acd06504fefadc990feb2f07998337c45>` wall_mode, bool record_constraint_force)
+
+Run projected BAOAB dynamics like stepLangevin, with the wall mode and the per-step constraint force. An empty plane_point and plane_normal run without the hyperplane; the distance constraints of the System still hold. The constraint force is recorded only when record_constraint_force is set and a plane is given.
+
+.. index:: pair: function; state
+.. _doxid-classrgpot_1_1_open_m_m_session_1a0f2e602ee7d583696753774692c25e2b:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	:ref:`OpenMMState<doxid-structrgpot_1_1_open_m_m_state>` state() const
+
+Read positions, velocities, forces, and energies from the Context.
+
+.. index:: pair: function; boxVectors
+.. _doxid-classrgpot_1_1_open_m_m_session_1adb0927b96ec483228e6278f4d1b58f35:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	void boxVectors(OpenMM::Vec3& a, OpenMM::Vec3& b, OpenMM::Vec3& c) const
+
+Read the periodic box vectors from the Context.
+
+.. index:: pair: function; usesPeriodicBoundaryConditions
+.. _doxid-classrgpot_1_1_open_m_m_session_1a258300d72d1e9ab5eb5b4d9e88ac9edc:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	bool usesPeriodicBoundaryConditions() const
+
+True when a force of the System uses periodic boundary conditions. A false result still has box vectors; they are a placeholder and are not a periodic cell.
+
+.. index:: pair: function; geometry
+.. _doxid-classrgpot_1_1_open_m_m_session_1adf8a69045ee2483904798f0ac5a481f0:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	std::vector<OpenMM::Vec3> geometry(OpenMM::Vec3& a, OpenMM::Vec3& b, OpenMM::Vec3& c) const
+
+Read the positions and box vectors from the Context without forces.
+
+.. index:: pair: function; setPeriodicBox
+.. _doxid-classrgpot_1_1_open_m_m_session_1a25c15634492edc9cc9cbc770c17ef5dd:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	void setPeriodicBox(const std::array<double, 9>& box)
+
+Set the box vectors (a, b, c as rows, nanometres) on the Context.
+
+.. index:: pair: function; initialize
+.. _doxid-classrgpot_1_1_open_m_m_session_1afadc451f25860c2ba64fa3e5a506b194:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	void initialize()
+
+Evaluate forces at the current positions, so a failure shows early.
+

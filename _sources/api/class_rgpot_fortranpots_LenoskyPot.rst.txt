@@ -10,12 +10,13 @@ class rgpot::fortranpots::LenoskyPot
 Overview
 ~~~~~~~~
 
-
+Lenosky silicon (PotType::LenoskySi). :ref:`More...<details-classrgpot_1_1fortranpots_1_1_lenosky_pot>`
 
 
 .. ref-code-block:: cpp
 	:class: doxyrest-overview-code-block
 
+	#include <FortranPots.hpp>
 	
 	class LenoskyPot: public rgpot::Potential< LenoskyPot > {
 	public:
@@ -26,6 +27,7 @@ Overview
 		// methods
 	
 		void :target:`forceImpl<doxid-classrgpot_1_1fortranpots_1_1_lenosky_pot_1ac88e43c598eff78d1a8cc1ada4d496de>`(const :ref:`ForceInput<doxid-structrgpot_1_1_force_input>`& in, :ref:`ForceOut<doxid-structrgpot_1_1_force_out>`* out) const;
+		void :ref:`forceBatchImpl<doxid-classrgpot_1_1fortranpots_1_1_lenosky_pot_1a360042bccc6ab152b380489aba483eaa>`(const :ref:`ForceBatch<doxid-structrgpot_1_1_force_batch>`& batch) const;
 		virtual :ref:`PotCaps<doxid-structrgpot_1_1_pot_caps>` :ref:`caps<doxid-classrgpot_1_1fortranpots_1_1_lenosky_pot_1a6302f26cfc54ba0af60237ba6d9250b9>`() const;
 	};
 .. _details-classrgpot_1_1fortranpots_1_1_lenosky_pot:
@@ -33,10 +35,20 @@ Overview
 Detailed Documentation
 ~~~~~~~~~~~~~~~~~~~~~~
 
-
+Lenosky silicon (PotType::LenoskySi). When :ref:`ForceInput::compute_stress <doxid-structrgpot_1_1_force_input_1ac9f939ca4e54b0ce8e5f62dd2e75dbac>` is set, the call publishes the Cauchy stress sigma = (1/V) dE/dε in eV/Angstrom^3, the convention of :ref:`stress.hpp <doxid-stress_8hpp_source>`. forceBatch uses the same flag for each system. A force-only call skips the virial and leaves has_stress at 0.
 
 Methods
 -------
+
+.. index:: pair: function; forceBatchImpl
+.. _doxid-classrgpot_1_1fortranpots_1_1_lenosky_pot_1a360042bccc6ab152b380489aba483eaa:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	void forceBatchImpl(const :ref:`ForceBatch<doxid-structrgpot_1_1_force_batch>`& batch) const
+
+Batched forces, energy and optional stress, with the same opt-in flag.
 
 .. index:: pair: function; caps
 .. _doxid-classrgpot_1_1fortranpots_1_1_lenosky_pot_1a6302f26cfc54ba0af60237ba6d9250b9:

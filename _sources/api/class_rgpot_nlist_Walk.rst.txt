@@ -7,7 +7,7 @@ class rgpot::nlist::Walk
 .. toctree::
 	:hidden:
 
-:ref:`Walk <doxid-classrgpot_1_1nlist_1_1_walk>` pairs for one central atom, or one cluster of four, at a time into caller storage. The walk does not keep a list of the whole system. It borrows ``positions`` and ``box9`` until it is destroyed. ``pull`` writes at most ``dest.first.size()`` pairs and returns how many it wrote. ``done`` is set when the geometry has been exhausted. A requested field whose span is too short throws :ref:`Error <doxid-classrgpot_1_1nlist_1_1_error>` and does not advance. One walk is used by one thread.
+:ref:`Walk <doxid-classrgpot_1_1nlist_1_1_walk>` pairs for one central atom, or one cluster of four, at a time into caller storage. The walk does not keep a list of the whole system. It borrows ``positions`` and ``box9`` until it is destroyed. ``pull`` writes at most ``dest.first.size()`` pairs and returns how many it wrote. ``done`` is set when the geometry has been exhausted. A requested field whose span is too short throws :ref:`Error <doxid-classrgpot_1_1nlist_1_1_error>` and does not advance. One walk is used by one thread. The state is behind a pointer. A moved-from walk throws :ref:`Error <doxid-classrgpot_1_1nlist_1_1_error>` with Code::Null from ``pull``.
 
 
 .. ref-code-block:: cpp
@@ -20,8 +20,13 @@ class rgpot::nlist::Walk
 		// construction
 	
 		:target:`Walk<doxid-classrgpot_1_1nlist_1_1_walk_1a802887adf4a93aaa0528353eb5536886>`(const double* positions, std::size_t n, const double* box9, const :ref:`Query<doxid-structrgpot_1_1nlist_1_1_query>`& query);
+		:target:`Walk<doxid-classrgpot_1_1nlist_1_1_walk_1abe7eb87794cd18c112b1ba89b73ee02e>`(const Walk&);
+		:target:`Walk<doxid-classrgpot_1_1nlist_1_1_walk_1a144fe8cf0f303a629b4d2dca97b60d94>`(Walk&& other);
+		:target:`~Walk<doxid-classrgpot_1_1nlist_1_1_walk_1af86810338e6cd6d33fe5f24bf34ddf4a>`();
 
 		// methods
 	
+		Walk& :target:`operator=<doxid-classrgpot_1_1nlist_1_1_walk_1a1106edaaa528980543d12fa3aa56c819>`(const Walk&);
+		Walk& :target:`operator=<doxid-classrgpot_1_1nlist_1_1_walk_1a065408bac6ae5cebda0960a8a3b530ea>`(Walk&& other);
 		std::size_t :target:`pull<doxid-classrgpot_1_1nlist_1_1_walk_1ac8bcde4803c15092b710222653782406>`(:ref:`Buffers<doxid-structrgpot_1_1nlist_1_1_buffers>` dest, bool& done);
 	};

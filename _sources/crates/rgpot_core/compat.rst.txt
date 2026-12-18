@@ -40,6 +40,15 @@
    .. rubric:: Variables
 
 
+   .. rust:variable:: rgpot_core::compat::ORBITAL_KEY_INTRODUCED_MINOR
+      :index: 0
+      :vis: pub
+      :toc: const ORBITAL_KEY_INTRODUCED_MINOR
+      :layout: [{"type":"keyword","value":"const"},{"type":"space"},{"type":"name","value":"ORBITAL_KEY_INTRODUCED_MINOR"},{"type":"punctuation","value":": "},{"type":"link","value":"u16","target":"u16"}]
+
+      Protocol minor that introduced the orbital-key ForceInput fields.
+      It is fixed and does not follow later bumps of ``PROTOCOL_MINOR``.
+
    .. rust:variable:: rgpot_core::compat::PROTOCOL_FAMILY
       :index: 0
       :vis: pub
@@ -63,6 +72,8 @@
       :layout: [{"type":"keyword","value":"const"},{"type":"space"},{"type":"name","value":"PROTOCOL_MINOR"},{"type":"punctuation","value":": "},{"type":"link","value":"u16","target":"u16"}]
 
       Additive protocol revision.
+      Minor 2's schema carries ``ForceInput.wantStress``. A minor-1 peer never sets it
+      and never reads it, so the stress is treated as not requested.
 
    .. rust:variable:: rgpot_core::compat::SCHEMA_ID
       :index: 0
@@ -71,6 +82,15 @@
       :layout: [{"type":"keyword","value":"const"},{"type":"space"},{"type":"name","value":"SCHEMA_ID"},{"type":"punctuation","value":": "},{"type":"punctuation","value":"&"},{"type":"link","value":"str","target":"str"}]
 
       Cap'n Proto identity of ``Potentials.capnp``.
+
+   .. rust:variable:: rgpot_core::compat::STRESS_PROTOCOL_MINOR
+      :index: 0
+      :vis: pub
+      :toc: const STRESS_PROTOCOL_MINOR
+      :layout: [{"type":"keyword","value":"const"},{"type":"space"},{"type":"name","value":"STRESS_PROTOCOL_MINOR"},{"type":"punctuation","value":": "},{"type":"link","value":"u16","target":"u16"}]
+
+      First protocol minor whose servers honour ``ForceInput.wantStress``.
+      A client that asks for stress requires at least this minor.
 
    .. rubric:: Functions
 
@@ -101,9 +121,26 @@
    .. rust:function:: rgpot_core::compat::describe_server
       :index: 0
       :vis: pub
-      :layout: [{"type":"keyword","value":"fn"},{"type":"space"},{"type":"name","value":"describe_server"},{"type":"punctuation","value":"("},{"type":"keyword","value":"mut"},{"type":"space"},{"type":"name","value":"caps"},{"type":"punctuation","value":": "},{"type":"link","value":"Builder","target":"Builder"},{"type":"punctuation","value":"<"},{"type":"lifetime","value":"'_"},{"type":"punctuation","value":">"},{"type":"punctuation","value":")"}]
+      :layout: [{"type":"keyword","value":"fn"},{"type":"space"},{"type":"name","value":"describe_server"},{"type":"punctuation","value":"("},{"type":"name","value":"caps"},{"type":"punctuation","value":": "},{"type":"link","value":"Builder","target":"Builder"},{"type":"punctuation","value":"<"},{"type":"lifetime","value":"'_"},{"type":"punctuation","value":">"},{"type":"punctuation","value":", "},{"type":"name","value":"analytic_hvp"},{"type":"punctuation","value":": "},{"type":"link","value":"bool","target":"bool"},{"type":"punctuation","value":")"}]
 
       Fill ``caps`` as the self-description of an rgpot RPC server.
+
+   .. rust:function:: rgpot_core::compat::describe_server_with
+      :index: 0
+      :vis: pub
+      :layout: [{"type":"keyword","value":"fn"},{"type":"space"},{"type":"name","value":"describe_server_with"},{"type":"punctuation","value":"("},{"type":"keyword","value":"mut"},{"type":"space"},{"type":"name","value":"caps"},{"type":"punctuation","value":": "},{"type":"link","value":"Builder","target":"Builder"},{"type":"punctuation","value":"<"},{"type":"lifetime","value":"'_"},{"type":"punctuation","value":">"},{"type":"punctuation","value":", "},{"type":"name","value":"analytic_hvp"},{"type":"punctuation","value":": "},{"type":"link","value":"bool","target":"bool"},{"type":"punctuation","value":", "},{"type":"name","value":"stress"},{"type":"punctuation","value":": "},{"type":"link","value":"bool","target":"bool"},{"type":"punctuation","value":")"}]
+
+      Like ``describe_server``, and also advertises ``Operation::Stress`` when
+      ``stress`` is true, that is when the potential behind the server computes
+      Cauchy stress.
+
+   .. rust:function:: rgpot_core::compat::energy_is_stochastic
+      :index: 0
+      :vis: pub
+      :layout: [{"type":"keyword","value":"fn"},{"type":"space"},{"type":"name","value":"energy_is_stochastic"},{"type":"punctuation","value":"("},{"type":"name","value":"caps"},{"type":"punctuation","value":": "},{"type":"link","value":"Reader","target":"Reader"},{"type":"punctuation","value":"<"},{"type":"lifetime","value":"'_"},{"type":"punctuation","value":">"},{"type":"punctuation","value":")"},{"type":"space"},{"type":"returns"},{"type":"space"},{"type":"link","value":"bool","target":"bool"}]
+
+      Whether a backend declares its energy a statistical estimate. A
+      ``Capabilities`` message that predates the field reads as false.
 
    .. rust:function:: rgpot_core::compat::fill_compatibility
       :index: 0
@@ -112,8 +149,79 @@
 
       Fill the compatibility fields of ``caps`` with what this build speaks.
 
+   .. rust:function:: rgpot_core::compat::force_input_expectation
+      :index: 0
+      :vis: pub
+      :layout: [{"type":"keyword","value":"fn"},{"type":"space"},{"type":"name","value":"force_input_expectation"},{"type":"punctuation","value":"("},{"type":"name","value":"uses_orbital_key"},{"type":"punctuation","value":": "},{"type":"link","value":"bool","target":"bool"},{"type":"punctuation","value":")"},{"type":"space"},{"type":"returns"},{"type":"space"},{"type":"link","value":"Expectation","target":"Expectation"}]
+
+      Expectation for a request that sets the orbital-key ``ForceInput`` fields.
+
    .. rubric:: Structs and Unions
 
+
+   .. rust:struct:: rgpot_core::compat::EnergyEstimate
+      :index: 1
+      :vis: pub
+      :toc: struct EnergyEstimate
+      :layout: [{"type":"keyword","value":"struct"},{"type":"space"},{"type":"name","value":"EnergyEstimate"}]
+
+      An energy and its statistical error, as a ``PotentialResult`` carries them.
+      
+      ``uncertainty`` is one standard error of ``energy`` in the unit of ``energy``,
+      and ``samples`` the effective independent samples behind it. A result
+      written by a server that predates these fields decodes to zero
+      uncertainty, zero samples and valid forces.
+
+      .. rust:variable:: rgpot_core::compat::EnergyEstimate::energy
+         :index: 2
+         :vis: pub
+         :toc: energy
+         :layout: [{"type":"name","value":"energy"},{"type":"punctuation","value":": "},{"type":"link","value":"f64","target":"f64"}]
+
+
+      .. rust:variable:: rgpot_core::compat::EnergyEstimate::uncertainty
+         :index: 2
+         :vis: pub
+         :toc: uncertainty
+         :layout: [{"type":"name","value":"uncertainty"},{"type":"punctuation","value":": "},{"type":"link","value":"f64","target":"f64"}]
+
+         One standard error of ``energy``; zero when the energy is not sampled.
+
+      .. rust:variable:: rgpot_core::compat::EnergyEstimate::samples
+         :index: 2
+         :vis: pub
+         :toc: samples
+         :layout: [{"type":"name","value":"samples"},{"type":"punctuation","value":": "},{"type":"link","value":"u64","target":"u64"}]
+
+         Effective independent samples; zero when the energy is not sampled.
+
+      .. rust:variable:: rgpot_core::compat::EnergyEstimate::forces_valid
+         :index: 2
+         :vis: pub
+         :toc: forces_valid
+         :layout: [{"type":"name","value":"forces_valid"},{"type":"punctuation","value":": "},{"type":"link","value":"bool","target":"bool"}]
+
+         False when the backend returned no forces and ``forces`` is empty.
+
+      .. rubric:: Implementations
+
+
+      .. rust:impl:: rgpot_core::compat::EnergyEstimate
+         :index: -1
+         :vis: pub
+         :layout: [{"type":"keyword","value":"impl"},{"type":"space"},{"type":"link","value":"EnergyEstimate","target":"EnergyEstimate"}]
+         :toc: impl EnergyEstimate
+
+
+         .. rubric:: Functions
+
+
+         .. rust:function:: rgpot_core::compat::EnergyEstimate::from_result
+            :index: -1
+            :vis: pub
+            :layout: [{"type":"keyword","value":"fn"},{"type":"space"},{"type":"name","value":"from_result"},{"type":"punctuation","value":"("},{"type":"name","value":"result"},{"type":"punctuation","value":": "},{"type":"link","value":"crate","target":"crate"},{"type":"punctuation","value":"::"},{"type":"name","value":"Potentials_capnp"},{"type":"punctuation","value":"::"},{"type":"name","value":"potential_result"},{"type":"punctuation","value":"::"},{"type":"name","value":"Reader"},{"type":"punctuation","value":"<"},{"type":"lifetime","value":"'_"},{"type":"punctuation","value":">"},{"type":"punctuation","value":")"},{"type":"space"},{"type":"returns"},{"type":"space"},{"type":"link","value":"Self","target":"Self"}]
+
+            Read the energy fields of ``result``.
 
    .. rust:struct:: rgpot_core::compat::Expectation
       :index: 1

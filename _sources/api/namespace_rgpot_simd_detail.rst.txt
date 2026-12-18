@@ -7,6 +7,8 @@ namespace rgpot::simd::detail
 .. toctree::
 	:hidden:
 
+	struct_rgpot_simd_detail_fma_num.rst
+
 Overview
 ~~~~~~~~
 
@@ -19,9 +21,14 @@ Overview
 	
 	namespace detail {
 
+	// structs
+
+	struct :ref:`fma_num<doxid-structrgpot_1_1simd_1_1detail_1_1fma__num>`;
+
 	// global variables
 
 	double :target:`kFmaSplit<doxid-exact__fma_8hpp_1a7ecbf17e28558e69e2a862bd111fe16b>` = 134217729.0;
+	int :target:`kFmaZeroInfNan<doxid-exact__fma_8hpp_1aa8d4cd4387acfe78d82cd0d53e7d6d2f>` = 0x7ff - 0x3ff - 52 - 1;
 	double :target:`kExpInvLn2<doxid-exp_8hpp_1adfaff79169b535da63d9f8912e5ee84d>` = 0x1.71547652b82fep0;
 	double :target:`kExpLn2Hi<doxid-exp_8hpp_1a24222a90541ec5724a2b78ec8c29055d>` = 0x1.62e42feep-1;
 	double :target:`kExpLn2Lo<doxid-exp_8hpp_1ab55a2405f45d3ec265afccc95f746517>` = 0x1.a39ef35793c76p-33;
@@ -49,6 +56,12 @@ Overview
 	bool :target:`exp_in_band<doxid-exact__fma_8hpp_1a2f97b1d2da3a57c991ce885c8534530f>`(std::uint64_t u, unsigned lo, unsigned hi);
 	bool :target:`fma_ro_domain<doxid-exact__fma_8hpp_1a3acc72ca3b6012633fd90fe69a80f99f>`(double a, double b, double c);
 	double :target:`fma_ro<doxid-exact__fma_8hpp_1a0d0e53d9d38546882dacd9eccf15552d>`(double a, double b, double c, bool& exact_ok);
+	double :target:`scale2<doxid-exact__fma_8hpp_1a96e089f1cdbecd8fdaa5d2bbd07cc951>`(double x, int n);
+	int :target:`clz64<doxid-exact__fma_8hpp_1a6f40be4c837185b661872767a146d026>`(std::uint64_t x);
+	:ref:`fma_num<doxid-structrgpot_1_1simd_1_1detail_1_1fma__num>` :target:`fma_normalize<doxid-exact__fma_8hpp_1af33f5023573f82c6eda7d30618b32055>`(double x);
+	void :target:`mul64<doxid-exact__fma_8hpp_1a94a10a465b65222e7e7b5a69054be281>`(std::uint64_t x, std::uint64_t y, std::uint64_t& hi, std::uint64_t& lo);
+	double :ref:`fma_soft<doxid-exact__fma_8hpp_1a888b67e6554984d5991fed0ee30e51c1>`(double x, double y, double z);
+	double :ref:`fma_fallback<doxid-exact__fma_8hpp_1a1052a723022ee275f23651364df3f03a>`(double a, double b, double c);
 	std::uint64_t :target:`exp_bits<doxid-exp_8hpp_1aee97f764d36cf9e34ce08ee079684b3d>`(double x);
 	double :target:`exp_from_bits<doxid-exp_8hpp_1af87bbe05978cdab16d72d5f7b89983f6>`(std::uint64_t u);
 	double :ref:`exp_pow2<doxid-exp_8hpp_1a59657a2b90be37f7535edb25baffa676>`(double m);
@@ -74,6 +87,26 @@ Global Functions
 	bool fma_hw_active()
 
 True when the hardware fused multiply-add may run: the CPU has FMA3 and the OS saves its registers (CPUID), glibc 2.33 or newer does not mask it, and RGPOT_FMA is not ``software``. Read once per process. The hardware instruction and the software path return the same bits, so this decides speed only.
+
+.. index:: pair: function; fma_soft
+.. _doxid-exact__fma_8hpp_1a888b67e6554984d5991fed0ee30e51c1:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	double fma_soft(double x, double y, double z)
+
+a\*b+c with one rounding in round-to-nearest, from integer arithmetic only: musl's fma (Szabolcs Nagy, MIT). A NaN input comes back quiet, as the x86 instruction returns it; the default NaN appears only when no input is a NaN. Used where the C library's fma is not fused.
+
+.. index:: pair: function; fma_fallback
+.. _doxid-exact__fma_8hpp_1a1052a723022ee275f23651364df3f03a:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	double fma_fallback(double a, double b, double c)
+
+The fallback for inputs the round-to-odd path does not take. mingw-w64's fma (libmingwex) is not fused: it returns the rounded a\*b+c when that is infinite or NaN and sums separately rounded partial products otherwise.
 
 .. index:: pair: function; exp_pow2
 .. _doxid-exp_8hpp_1a59657a2b90be37f7535edb25baffa676:

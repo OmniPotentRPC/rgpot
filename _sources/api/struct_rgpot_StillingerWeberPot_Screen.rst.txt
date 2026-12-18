@@ -1,0 +1,25 @@
+.. index:: pair: struct; rgpot::StillingerWeberPot::Screen
+.. _doxid-structrgpot_1_1_stillinger_weber_pot_1_1_screen:
+
+struct rgpot::StillingerWeberPot::Screen
+========================================
+
+.. toctree::
+	:hidden:
+
+
+
+
+.. ref-code-block:: cpp
+	:class: doxyrest-overview-code-block
+
+	
+	struct Screen {
+		// fields
+	
+		bool :target:`live<doxid-structrgpot_1_1_stillinger_weber_pot_1_1_screen_1aec6151b8a17c8de2c8d54ac3bc71325f>` = false;
+		double :target:`f2<doxid-structrgpot_1_1_stillinger_weber_pot_1_1_screen_1a37e682a3eb22b4bef32ec521fabb8bc6>` = 0.0;
+		double :target:`dedr<doxid-structrgpot_1_1_stillinger_weber_pot_1_1_screen_1ab3dbba3d8c481f38a48eeb9ad77a4f14>` = 0.0;
+		double :target:`gexp<doxid-structrgpot_1_1_stillinger_weber_pot_1_1_screen_1a45eb890387fb9154f14d16b868a2eb7a>` = 0.0;
+		double :target:`dgdr<doxid-structrgpot_1_1_stillinger_weber_pot_1_1_screen_1a53cd88004a31d2deb3001c3b1b6762cb>` = 0.0;
+	};

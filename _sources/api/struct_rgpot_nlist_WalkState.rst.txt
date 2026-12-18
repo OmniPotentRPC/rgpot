@@ -1,0 +1,40 @@
+.. index:: pair: struct; rgpot::nlist::WalkState
+.. _doxid-structrgpot_1_1nlist_1_1_walk_state:
+
+struct rgpot::nlist::WalkState
+==============================
+
+.. toctree::
+	:hidden:
+
+
+
+
+.. ref-code-block:: cpp
+	:class: doxyrest-overview-code-block
+
+	
+	struct WalkState {
+		// fields
+	
+		const double* :target:`pos<doxid-structrgpot_1_1nlist_1_1_walk_state_1ad9ea4cea7f676ba0d5a02a373c818005>` = nullptr;
+		std::size_t :target:`n<doxid-structrgpot_1_1nlist_1_1_walk_state_1a71b39cd0eb332c661cb8f9364c499bf9>` = 0;
+		double :target:`box<doxid-structrgpot_1_1nlist_1_1_walk_state_1a5744d33d04610d598df587f4cb0d4fec>`[9] {};
+		:ref:`Query<doxid-structrgpot_1_1nlist_1_1_query>` :target:`query<doxid-structrgpot_1_1nlist_1_1_walk_state_1ad5a6c150cd4d76e9020a6ace07f6d517>` {};
+		:ref:`Frame<doxid-structrgpot_1_1nlist_1_1_frame>` :target:`frame<doxid-structrgpot_1_1nlist_1_1_walk_state_1a1e5b314db1e30f513fa4992fca166699>`;
+		bool :target:`one_image<doxid-structrgpot_1_1nlist_1_1_walk_state_1a6c1964687bf1ac5ea17cb8fd1701ec14>` = false;
+		:ref:`Neighbours<doxid-classrgpot_1_1nlist_1_1_neighbours>` :target:`cells<doxid-structrgpot_1_1nlist_1_1_walk_state_1ad0db4b02ec234b328b9e7fd12e8cf022>`;
+		std::size_t :target:`atom<doxid-structrgpot_1_1nlist_1_1_walk_state_1a1bc2d5416a066ab18ceaf1745769b43b>` = 0;
+		std::vector<std::int32_t> :target:`hold_first<doxid-structrgpot_1_1nlist_1_1_walk_state_1ae3207abe3ca15e9f363b59950d18d6be>`;
+		std::vector<std::int32_t> :target:`hold_second<doxid-structrgpot_1_1nlist_1_1_walk_state_1a9a764ec66c17460e0c6da3af58dbfc50>`;
+		std::vector<std::int32_t> :target:`hold_shift<doxid-structrgpot_1_1nlist_1_1_walk_state_1aeb208db42691fbd52dffaf7c54363d8e>`;
+		std::vector<double> :target:`hold_vector<doxid-structrgpot_1_1nlist_1_1_walk_state_1abd2773ac84e97f6b0142fb835828ec68>`;
+		std::vector<double> :target:`hold_distance<doxid-structrgpot_1_1nlist_1_1_walk_state_1af37473ffdd0a8e8b60836f4bc93d4f90>`;
+		std::vector<std::uint8_t> :target:`hold_mask<doxid-structrgpot_1_1nlist_1_1_walk_state_1ab193f47df2a2cc0f8a5e83d822a57839>`;
+		std::size_t :target:`hold_at<doxid-structrgpot_1_1nlist_1_1_walk_state_1a899e8f9a3e43dbd449e09c9dccb76683>` = 0;
+		bool :target:`finished<doxid-structrgpot_1_1nlist_1_1_walk_state_1a999d63276212bf9c4ccf24363b3a6f88>` = false;
+
+		// methods
+	
+		std::size_t :target:`pull<doxid-structrgpot_1_1nlist_1_1_walk_state_1a94c4032122c739e6776dd7ea7393ad47>`(:ref:`Buffers<doxid-structrgpot_1_1nlist_1_1_buffers>` dest, bool& done);
+	};

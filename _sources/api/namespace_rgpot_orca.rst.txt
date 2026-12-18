@@ -1,0 +1,87 @@
+.. index:: pair: namespace; rgpot::orca
+.. _doxid-namespacergpot_1_1orca:
+
+namespace rgpot::orca
+=====================
+
+.. toctree::
+	:hidden:
+
+	struct_rgpot_orca_Engrad.rst
+	struct_rgpot_orca_InputSpec.rst
+
+Overview
+~~~~~~~~
+
+
+
+
+.. ref-code-block:: cpp
+	:class: doxyrest-overview-code-block
+
+	
+	namespace orca {
+
+	// structs
+
+	struct :ref:`Engrad<doxid-structrgpot_1_1orca_1_1_engrad>`;
+	struct :ref:`InputSpec<doxid-structrgpot_1_1orca_1_1_input_spec>`;
+
+	// global functions
+
+	std::string :ref:`elementSymbol<doxid-_o_r_c_a_files_8cc_1ab7b87e23fd426d8bb44603a9fb8e7d29>`(int z);
+	std::string :ref:`renderInput<doxid-_o_r_c_a_files_8cc_1a1bf13da431712a3c627e67e67fbbb9ee>`(const :ref:`InputSpec<doxid-structrgpot_1_1orca_1_1_input_spec>`& spec, std::size_t n_atoms, const double* pos_angstrom, const int* atomic_numbers);
+	:ref:`Engrad<doxid-structrgpot_1_1orca_1_1_engrad>` :ref:`parseEngrad<doxid-_o_r_c_a_files_8cc_1abea82524650416dc5d075e66d6b1a7fb>`(const std::string& text, std::size_t n_atoms);
+	std::string :ref:`fileTail<doxid-_o_r_c_a_files_8cc_1ab435e08598f10baf4f5970f599b56a51>`(const std::string& path, std::size_t max_bytes);
+
+	} // namespace orca
+.. _details-namespacergpot_1_1orca:
+
+Detailed Documentation
+~~~~~~~~~~~~~~~~~~~~~~
+
+
+
+Global Functions
+----------------
+
+.. index:: pair: function; elementSymbol
+.. _doxid-_o_r_c_a_files_8cc_1ab7b87e23fd426d8bb44603a9fb8e7d29:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	std::string elementSymbol(int z)
+
+Element symbol of atomic number ``z`` (1..118). Throws std::invalid_argument outside that range.
+
+.. index:: pair: function; renderInput
+.. _doxid-_o_r_c_a_files_8cc_1a1bf13da431712a3c627e67e67fbbb9ee:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	std::string renderInput(const :ref:`InputSpec<doxid-structrgpot_1_1orca_1_1_input_spec>`& spec, std::size_t n_atoms, const double* pos_angstrom, const int* atomic_numbers)
+
+The ORCA input for one energy and gradient. Positions are Angstrom, which is also ORCA's unit for a ``* xyz`` block, so no factor is applied. Throws std::invalid_argument for a keyword field holding a line break.
+
+.. index:: pair: function; parseEngrad
+.. _doxid-_o_r_c_a_files_8cc_1abea82524650416dc5d075e66d6b1a7fb:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	:ref:`Engrad<doxid-structrgpot_1_1orca_1_1_engrad>` parseEngrad(const std::string& text, std::size_t n_atoms)
+
+Parse the text of a .engrad file. Throws std::runtime_error naming the first thing that does not fit, including a count that is not ``n_atoms``. Does not check that the numbers are finite.
+
+.. index:: pair: function; fileTail
+.. _doxid-_o_r_c_a_files_8cc_1ab435e08598f10baf4f5970f599b56a51:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	std::string fileTail(const std::string& path, std::size_t max_bytes)
+
+The last ``max_bytes`` bytes of ``path``, with a line break cut at a line start where one exists. A file that cannot be read gives a note saying so; this never throws.
+

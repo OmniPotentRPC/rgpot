@@ -1,0 +1,108 @@
+.. index:: pair: struct; rgpot::BuckinghamConfig
+.. _doxid-structrgpot_1_1_buckingham_config:
+
+struct rgpot::BuckinghamConfig
+==============================
+
+.. toctree::
+	:hidden:
+
+	struct_rgpot_BuckinghamConfig_Pair.rst
+
+Overview
+~~~~~~~~
+
+Parameters of the Buckingham pair potential. :ref:`More...<details-structrgpot_1_1_buckingham_config>`
+
+
+.. ref-code-block:: cpp
+	:class: doxyrest-overview-code-block
+
+	#include <BuckinghamPot.hpp>
+	
+	struct BuckinghamConfig {
+		// structs
+	
+		struct :ref:`Pair<doxid-structrgpot_1_1_buckingham_config_1_1_pair>`;
+
+		// fields
+	
+		double :ref:`cutoff<doxid-structrgpot_1_1_buckingham_config_1a56b5702fc861d405624cfc31b7774f41>` = 10.0;
+		double :ref:`A<doxid-structrgpot_1_1_buckingham_config_1adb27721fd988cb62b8aae99f3e90c630>` = 0.0;
+		double :ref:`rho<doxid-structrgpot_1_1_buckingham_config_1a49427b643da3434ef7b77990e0fc0d45>` = 1.0;
+		double :ref:`C<doxid-structrgpot_1_1_buckingham_config_1ab3969a03f21f03e3bdfded93cd301709>` = 0.0;
+		bool :ref:`shift<doxid-structrgpot_1_1_buckingham_config_1a1c0a3c5415c110de61dbde1cebde2f64>` = false;
+		std::vector<:ref:`Pair<doxid-structrgpot_1_1_buckingham_config_1_1_pair>`> :ref:`pairs<doxid-structrgpot_1_1_buckingham_config_1a1df992555b5106b4e50803d52c50fb75>`;
+	};
+.. _details-structrgpot_1_1_buckingham_config:
+
+Detailed Documentation
+~~~~~~~~~~~~~~~~~~~~~~
+
+Parameters of the Buckingham pair potential.
+
+Plain aggregate. An empty ``pairs`` list applies ``A``, ``rho`` and ``C`` to every pair. A non-empty list replaces those three fields: each ``:ref:`Pair <doxid-structrgpot_1_1_buckingham_config_1_1_pair>``` names one unordered species pair.
+
+Fields
+------
+
+.. index:: pair: variable; cutoff
+.. _doxid-structrgpot_1_1_buckingham_config_1a56b5702fc861d405624cfc31b7774f41:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	double cutoff = 10.0
+
+Truncation distance (Angstrom).
+
+.. index:: pair: variable; A
+.. _doxid-structrgpot_1_1_buckingham_config_1adb27721fd988cb62b8aae99f3e90c630:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	double A = 0.0
+
+Uniform exponential prefactor (eV).
+
+.. index:: pair: variable; rho
+.. _doxid-structrgpot_1_1_buckingham_config_1a49427b643da3434ef7b77990e0fc0d45:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	double rho = 1.0
+
+Uniform exponential range (Angstrom).
+
+.. index:: pair: variable; C
+.. _doxid-structrgpot_1_1_buckingham_config_1ab3969a03f21f03e3bdfded93cd301709:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	double C = 0.0
+
+Uniform attraction prefactor (eV Angstrom^6).
+
+.. index:: pair: variable; shift
+.. _doxid-structrgpot_1_1_buckingham_config_1a1c0a3c5415c110de61dbde1cebde2f64:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	bool shift = false
+
+When true, subtract the pair energy at ``cutoff``. The force is the derivative of the unshifted pair energy.
+
+.. index:: pair: variable; pairs
+.. _doxid-structrgpot_1_1_buckingham_config_1a1df992555b5106b4e50803d52c50fb75:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	std::vector<:ref:`Pair<doxid-structrgpot_1_1_buckingham_config_1_1_pair>`> pairs
+
+Species coefficients. Empty selects the uniform fields.
+

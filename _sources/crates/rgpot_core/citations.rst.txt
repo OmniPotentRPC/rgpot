@@ -7,6 +7,7 @@
    :index: 0
    :vis: pub
 
+   Process citation mask, banner, and BibTeX.
 
    .. rust:use:: rgpot_core::citations
       :used_name: self
@@ -53,6 +54,7 @@
       :toc: const BANNER_HEADER
       :layout: [{"type":"keyword","value":"const"},{"type":"space"},{"type":"name","value":"BANNER_HEADER"},{"type":"punctuation","value":": "},{"type":"punctuation","value":"&"},{"type":"link","value":"str","target":"str"}]
 
+      Heading line ``format_banner`` prints between the rules.
 
    .. rust:variable:: rgpot_core::citations::BIBTEX_FILENAME
       :index: 0
@@ -60,6 +62,7 @@
       :toc: const BIBTEX_FILENAME
       :layout: [{"type":"keyword","value":"const"},{"type":"space"},{"type":"name","value":"BIBTEX_FILENAME"},{"type":"punctuation","value":": "},{"type":"punctuation","value":"&"},{"type":"link","value":"str","target":"str"}]
 
+      BibTeX file name ``emit_citations`` writes under ``out_dir``.
 
    .. rust:variable:: rgpot_core::citations::ENTRIES
       :index: 0
@@ -67,6 +70,7 @@
       :toc: const ENTRIES
       :layout: [{"type":"keyword","value":"const"},{"type":"space"},{"type":"name","value":"ENTRIES"},{"type":"punctuation","value":": "},{"type":"punctuation","value":"["},{"type":"link","value":"CitationEntry","target":"CitationEntry"},{"type":"punctuation","value":"; "},{"type":"literal","value":"2"},{"type":"punctuation","value":"]"}]
 
+      Citation records. The software record has ``always`` set.
 
    .. rust:variable:: rgpot_core::citations::ENV_DISABLE
       :index: 0
@@ -74,6 +78,7 @@
       :toc: const ENV_DISABLE
       :layout: [{"type":"keyword","value":"const"},{"type":"space"},{"type":"name","value":"ENV_DISABLE"},{"type":"punctuation","value":": "},{"type":"punctuation","value":"&"},{"type":"link","value":"str","target":"str"}]
 
+      Environment variable ``is_suppressed`` reads, ``RGPOT_NO_CITE``.
 
    .. rust:variable:: rgpot_core::citations::SOFTWARE
       :index: 0
@@ -81,6 +86,7 @@
       :toc: const SOFTWARE
       :layout: [{"type":"keyword","value":"const"},{"type":"space"},{"type":"name","value":"SOFTWARE"},{"type":"punctuation","value":": "},{"type":"punctuation","value":"&"},{"type":"link","value":"str","target":"str"}]
 
+      Short name of this software, ``rgpot``.
 
    .. rubric:: Functions
 
@@ -90,48 +96,62 @@
       :vis: pub
       :layout: [{"type":"keyword","value":"fn"},{"type":"space"},{"type":"name","value":"active_entries"},{"type":"punctuation","value":"("},{"type":"punctuation","value":")"},{"type":"space"},{"type":"returns"},{"type":"space"},{"type":"link","value":"Vec","target":"Vec"},{"type":"punctuation","value":"<"},{"type":"punctuation","value":"&"},{"type":"lifetime","value":"'static"},{"type":"space"},{"type":"link","value":"CitationEntry","target":"CitationEntry"},{"type":"punctuation","value":">"}]
 
+      Active records whose mask bit is set, ``always`` records first.
 
    .. rust:function:: rgpot_core::citations::cite
       :index: 0
       :vis: pub
       :layout: [{"type":"keyword","value":"fn"},{"type":"space"},{"type":"name","value":"cite"},{"type":"punctuation","value":"("},{"type":"name","value":"key"},{"type":"punctuation","value":": "},{"type":"link","value":"CiteKey","target":"CiteKey"},{"type":"punctuation","value":")"}]
 
+      Set the bit for ``key`` in the process citation mask.
 
    .. rust:function:: rgpot_core::citations::emit_citations
       :index: 0
       :vis: pub
       :layout: [{"type":"keyword","value":"fn"},{"type":"space"},{"type":"name","value":"emit_citations"},{"type":"punctuation","value":"("},{"type":"name","value":"out_dir"},{"type":"punctuation","value":": "},{"type":"link","value":"Option","target":"Option"},{"type":"punctuation","value":"<"},{"type":"punctuation","value":"&"},{"type":"link","value":"Path","target":"Path"},{"type":"punctuation","value":">"},{"type":"punctuation","value":", "},{"type":"name","value":"cli_no_cite"},{"type":"punctuation","value":": "},{"type":"link","value":"bool","target":"bool"},{"type":"punctuation","value":")"}]
 
+      Write the banner to stderr.
+      
+      When ``out_dir`` is set, also try to write the BibTeX file there.
+      Return without writing when citations are suppressed.
 
    .. rust:function:: rgpot_core::citations::format_banner
       :index: 0
       :vis: pub
       :layout: [{"type":"keyword","value":"fn"},{"type":"space"},{"type":"name","value":"format_banner"},{"type":"punctuation","value":"("},{"type":"name","value":"bib_written_path"},{"type":"punctuation","value":": "},{"type":"link","value":"Option","target":"Option"},{"type":"punctuation","value":"<"},{"type":"punctuation","value":"&"},{"type":"link","value":"str","target":"str"},{"type":"punctuation","value":">"},{"type":"punctuation","value":")"},{"type":"space"},{"type":"returns"},{"type":"space"},{"type":"link","value":"String","target":"String"}]
 
+      Banner for the active entries, or an empty string when none are active.
+      
+      When ``bib_written_path`` is present, the banner names that path.
 
    .. rust:function:: rgpot_core::citations::format_bibtex
       :index: 0
       :vis: pub
       :layout: [{"type":"keyword","value":"fn"},{"type":"space"},{"type":"name","value":"format_bibtex"},{"type":"punctuation","value":"("},{"type":"punctuation","value":")"},{"type":"space"},{"type":"returns"},{"type":"space"},{"type":"link","value":"String","target":"String"}]
 
+      BibTeX of the active entries, with a blank line after each record.
 
    .. rust:function:: rgpot_core::citations::is_suppressed
       :index: 0
       :vis: pub
       :layout: [{"type":"keyword","value":"fn"},{"type":"space"},{"type":"name","value":"is_suppressed"},{"type":"punctuation","value":"("},{"type":"name","value":"cli_no_cite"},{"type":"punctuation","value":": "},{"type":"link","value":"bool","target":"bool"},{"type":"punctuation","value":")"},{"type":"space"},{"type":"returns"},{"type":"space"},{"type":"link","value":"bool","target":"bool"}]
 
+      True when ``cli_no_cite`` is set, or ``NO_CITE``, ``RG_NO_CITE``, or
+      ``RGPOT_NO_CITE`` is non-empty and not ``0``.
 
    .. rust:function:: rgpot_core::citations::reset
       :index: 0
       :vis: pub
       :layout: [{"type":"keyword","value":"fn"},{"type":"space"},{"type":"name","value":"reset"},{"type":"punctuation","value":"("},{"type":"punctuation","value":")"}]
 
+      Restore the citation mask to bit 0.
 
    .. rust:function:: rgpot_core::citations::write_bibtex
       :index: 0
       :vis: pub
       :layout: [{"type":"keyword","value":"fn"},{"type":"space"},{"type":"name","value":"write_bibtex"},{"type":"punctuation","value":"("},{"type":"name","value":"path"},{"type":"punctuation","value":": "},{"type":"punctuation","value":"&"},{"type":"link","value":"Path","target":"Path"},{"type":"punctuation","value":")"},{"type":"space"},{"type":"returns"},{"type":"space"},{"type":"link","value":"io","target":"io"},{"type":"punctuation","value":"::"},{"type":"name","value":"Result"},{"type":"punctuation","value":"<"},{"type":"punctuation","value":"("},{"type":"punctuation","value":")"},{"type":"punctuation","value":">"}]
 
+      Write ``format_bibtex`` to ``path``.
 
    .. rubric:: Enums
 
@@ -141,6 +161,7 @@
       :vis: pub
       :layout: [{"type":"keyword","value":"enum"},{"type":"space"},{"type":"name","value":"CiteKey"}]
 
+      Bit index ``cite`` sets in the process citation mask.
 
       .. rust:struct:: rgpot_core::citations::CiteKey::RgpotSoftware
          :index: 2
@@ -165,6 +186,7 @@
       :toc: struct CitationEntry
       :layout: [{"type":"keyword","value":"struct"},{"type":"space"},{"type":"name","value":"CitationEntry"}]
 
+      One stored citation: key, label, DOI, prose, BibTeX, and the ``own`` and ``always`` flags.
 
       .. rust:variable:: rgpot_core::citations::CitationEntry::key
          :index: 2

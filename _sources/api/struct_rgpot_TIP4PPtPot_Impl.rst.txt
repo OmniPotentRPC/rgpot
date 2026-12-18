@@ -17,6 +17,7 @@ struct rgpot::TIP4PPtPot::Impl
 	struct Impl {
 		// fields
 	
+		std::mutex :target:`mtx<doxid-structrgpot_1_1_t_i_p4_p_pt_pot_1_1_impl_1af6dded83962c05a3c6fdea7e967330e3>`;
 		:ref:`forcefields::ZhuPhilpott<doxid-classforcefields_1_1_zhu_philpott>` :target:`kernel<doxid-structrgpot_1_1_t_i_p4_p_pt_pot_1_1_impl_1a2a1ad71046ac458acb955a8b44ecb160>`;
 
 		// construction

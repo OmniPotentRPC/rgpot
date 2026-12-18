@@ -19,6 +19,8 @@ How a product is computed. The values match ``rgpot_hvp_scheme_t``. :ref:`More..
 	    :ref:`Forward<doxid-namespacergpot_1a29b200eb6813e0ff47a0671f34e9a1b3a67d2f6740a8eaebf4d5c6f79be8da481>`  = 1,
 	    :ref:`Central<doxid-namespacergpot_1a29b200eb6813e0ff47a0671f34e9a1b3a4a8c79ddddd6109289084e80aa41cdf2>`  = 2,
 	    :ref:`Analytic<doxid-namespacergpot_1a29b200eb6813e0ff47a0671f34e9a1b3a8503d71dcafbdc254c2bbea2599e5791>` = 3,
+	    :ref:`Ad<doxid-namespacergpot_1a29b200eb6813e0ff47a0671f34e9a1b3abf0859200ad3b6515391e6926f2287da>`       = 4,
+	    :ref:`Exact<doxid-namespacergpot_1a29b200eb6813e0ff47a0671f34e9a1b3a1649aed298f99d587e2eb30c1db5946b>`    = 5,
 	};
 
 .. _details-namespacergpot_1a29b200eb6813e0ff47a0671f34e9a1b3:
@@ -70,4 +72,24 @@ Two displaced force calls, one on each side.
 	Analytic
 
 The potential's hessianVectorImpl. Refused without it.
+
+.. index:: pair: enumvalue; Ad
+.. _doxid-namespacergpot_1a29b200eb6813e0ff47a0671f34e9a1b3abf0859200ad3b6515391e6926f2287da:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	Ad
+
+The potential's hessianVectorAdImpl. Refused without it.
+
+.. index:: pair: enumvalue; Exact
+.. _doxid-namespacergpot_1a29b200eb6813e0ff47a0671f34e9a1b3a1649aed298f99d587e2eb30c1db5946b:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	Exact
+
+Analytic, else Ad. Refused when it has neither.
 

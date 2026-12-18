@@ -1,0 +1,169 @@
+.. index:: pair: struct; rgpot::ORCAConfig
+.. _doxid-structrgpot_1_1_o_r_c_a_config:
+
+struct rgpot::ORCAConfig
+========================
+
+.. toctree::
+	:hidden:
+
+Overview
+~~~~~~~~
+
+Parameters for :ref:`ORCAPot <doxid-classrgpot_1_1_o_r_c_a_pot>`. :ref:`More...<details-structrgpot_1_1_o_r_c_a_config>`
+
+
+.. ref-code-block:: cpp
+	:class: doxyrest-overview-code-block
+
+	#include <ORCAPot.hpp>
+	
+	struct ORCAConfig {
+		// fields
+	
+		static double :ref:`kDefaultTimeout<doxid-structrgpot_1_1_o_r_c_a_config_1a72c4e0c970d26df2225c3b4de4937744>` = 3600.0;
+		std::string :ref:`executable<doxid-structrgpot_1_1_o_r_c_a_config_1a7194139b76d9ffd64d6bfdba21d6fe68>`;
+		std::string :ref:`method<doxid-structrgpot_1_1_o_r_c_a_config_1a49049bff6faa42117e116057486a7c33>`;
+		std::string :ref:`basis<doxid-structrgpot_1_1_o_r_c_a_config_1a20a10bc8d2de869eb5f1f5ae61c19324>`;
+		std::string :ref:`keywords<doxid-structrgpot_1_1_o_r_c_a_config_1a7a53261f83fa2dc118315fee83d76c29>`;
+		int :target:`charge<doxid-structrgpot_1_1_o_r_c_a_config_1aef8e185b36106b5b0fcd1bc88e8f046b>` = 0;
+		int :ref:`multiplicity<doxid-structrgpot_1_1_o_r_c_a_config_1a9558df6e692d4fec2e6e2e0c2d8a42b8>` = 1;
+		int :ref:`nprocs<doxid-structrgpot_1_1_o_r_c_a_config_1a27d919ead1de9b8023b2dc9ee595bd06>` = 1;
+		int :ref:`maxcore_mb<doxid-structrgpot_1_1_o_r_c_a_config_1a0bd8ccd02c0108a072526936308a2e5d>` = 1024;
+		bool :ref:`restart<doxid-structrgpot_1_1_o_r_c_a_config_1a21fe220ce56e8e98deaeef15dfdcf950>` = true;
+		std::string :ref:`scratch_dir<doxid-structrgpot_1_1_o_r_c_a_config_1a1fe3d0edd4e1be8a49a5ac45658f6891>`;
+		bool :ref:`keep_files<doxid-structrgpot_1_1_o_r_c_a_config_1a1499a1325bfd21c047bda31617a6e559>` = false;
+		double :ref:`timeout_s<doxid-structrgpot_1_1_o_r_c_a_config_1a3e7536e98c4e7af32f5711679913c888>` = :ref:`kDefaultTimeout<doxid-structrgpot_1_1_o_r_c_a_config_1a72c4e0c970d26df2225c3b4de4937744>`;
+	};
+.. _details-structrgpot_1_1_o_r_c_a_config:
+
+Detailed Documentation
+~~~~~~~~~~~~~~~~~~~~~~
+
+Parameters for :ref:`ORCAPot <doxid-classrgpot_1_1_o_r_c_a_pot>`.
+
+Every field that shapes the calculation is the caller's: there is no default method or basis, and the ORCA installation is not assumed.
+
+Fields
+------
+
+.. index:: pair: variable; kDefaultTimeout
+.. _doxid-structrgpot_1_1_o_r_c_a_config_1a72c4e0c970d26df2225c3b4de4937744:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	static double kDefaultTimeout = 3600.0
+
+Default of timeout_s: one hour, in seconds.
+
+.. index:: pair: variable; executable
+.. _doxid-structrgpot_1_1_o_r_c_a_config_1a7194139b76d9ffd64d6bfdba21d6fe68:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	std::string executable
+
+The orca executable: a path, or a bare name looked up on PATH. Empty looks up ``orca`` on PATH.
+
+.. index:: pair: variable; method
+.. _doxid-structrgpot_1_1_o_r_c_a_config_1a49049bff6faa42117e116057486a7c33:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	std::string method
+
+ORCA method keyword (a functional, ``HF``, ``DLPNO-CCSD(T)``, a composite such as ``r2SCAN-3c``). Required.
+
+.. index:: pair: variable; basis
+.. _doxid-structrgpot_1_1_o_r_c_a_config_1a20a10bc8d2de869eb5f1f5ae61c19324:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	std::string basis
+
+Basis set keyword. Empty for a composite method that carries its own.
+
+.. index:: pair: variable; keywords
+.. _doxid-structrgpot_1_1_o_r_c_a_config_1a7a53261f83fa2dc118315fee83d76c29:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	std::string keywords
+
+Further simple-input keywords, separated by blanks, for example ``TightSCF D4 RIJCOSX``.
+
+.. index:: pair: variable; multiplicity
+.. _doxid-structrgpot_1_1_o_r_c_a_config_1a9558df6e692d4fec2e6e2e0c2d8a42b8:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	int multiplicity = 1
+
+Spin multiplicity 2S + 1.
+
+.. index:: pair: variable; nprocs
+.. _doxid-structrgpot_1_1_o_r_c_a_config_1a27d919ead1de9b8023b2dc9ee595bd06:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	int nprocs = 1
+
+Processes for ``pal nprocs``. Above 1 ORCA starts its own MPI ranks.
+
+.. index:: pair: variable; maxcore_mb
+.. _doxid-structrgpot_1_1_o_r_c_a_config_1a0bd8ccd02c0108a072526936308a2e5d:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	int maxcore_mb = 1024
+
+``maxcore``, memory per process in MB. 1024 is ORCA's own default.
+
+.. index:: pair: variable; restart
+.. _doxid-structrgpot_1_1_o_r_c_a_config_1a21fe220ce56e8e98deaeef15dfdcf950:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	bool restart = true
+
+Start each call from the orbitals of the previous one.
+
+.. index:: pair: variable; scratch_dir
+.. _doxid-structrgpot_1_1_o_r_c_a_config_1a1fe3d0edd4e1be8a49a5ac45658f6891:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	std::string scratch_dir
+
+Directory under which the per-instance working directory is created. Empty uses the system temporary directory.
+
+.. index:: pair: variable; keep_files
+.. _doxid-structrgpot_1_1_o_r_c_a_config_1a1499a1325bfd21c047bda31617a6e559:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	bool keep_files = false
+
+Leave the working directory in place when the instance is destroyed.
+
+.. index:: pair: variable; timeout_s
+.. _doxid-structrgpot_1_1_o_r_c_a_config_1a3e7536e98c4e7af32f5711679913c888:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	double timeout_s = :ref:`kDefaultTimeout<doxid-structrgpot_1_1_o_r_c_a_config_1a72c4e0c970d26df2225c3b4de4937744>`
+
+Seconds to wait for one orca process. The default is one hour. Zero waits until the process ends. Past the limit the process group is sent SIGTERM and, if any process in the group is still alive two seconds later, SIGKILL even if the leader has exited; the child is reaped and the call throws :ref:`ORCAError <doxid-classrgpot_1_1_o_r_c_a_error>`. A negative or non-finite value is rejected. Not part of the result-cache key: it does not change the energy.
+

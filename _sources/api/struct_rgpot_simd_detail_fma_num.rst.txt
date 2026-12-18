@@ -1,0 +1,23 @@
+.. index:: pair: struct; rgpot::simd::detail::fma_num
+.. _doxid-structrgpot_1_1simd_1_1detail_1_1fma__num:
+
+struct rgpot::simd::detail::fma_num
+===================================
+
+.. toctree::
+	:hidden:
+
+
+
+
+.. ref-code-block:: cpp
+	:class: doxyrest-overview-code-block
+
+	
+	struct fma_num {
+		// fields
+	
+		std::uint64_t :target:`m<doxid-structrgpot_1_1simd_1_1detail_1_1fma__num_1acc9fa78390c056d8bc70d680c8126c2d>`;
+		int :target:`e<doxid-structrgpot_1_1simd_1_1detail_1_1fma__num_1a70bdde7abf2f56a088fac84f892bcc87>`;
+		bool :target:`neg<doxid-structrgpot_1_1simd_1_1detail_1_1fma__num_1a4bb49283c0b3ff0052cdc20a533a54da>`;
+	};

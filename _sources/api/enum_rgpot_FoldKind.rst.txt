@@ -1,0 +1,21 @@
+.. index:: pair: enum; FoldKind
+.. _doxid-namespacergpot_1_1_0d210024005223131230217147155354074156156352034024_1a80ef20eb9c84ff31997bc7a9ccfb6ea9:
+
+enum rgpot::FoldKind
+====================
+
+
+
+.. ref-code-block:: cpp
+	:class: doxyrest-overview-code-block
+
+	
+	enum FoldKind {
+	    :target:`Open<doxid-namespacergpot_1_1_0d210024005223131230217147155354074156156352034024_1a80ef20eb9c84ff31997bc7a9ccfb6ea9ac3bf447eabe632720a3aa1a7ce401274>`,
+	    :target:`Orthorhombic<doxid-namespacergpot_1_1_0d210024005223131230217147155354074156156352034024_1a80ef20eb9c84ff31997bc7a9ccfb6ea9a907e1b0cb3cdf81f70b6b7e2c7d19e5a>`,
+	    :target:`FaceCentred<doxid-namespacergpot_1_1_0d210024005223131230217147155354074156156352034024_1a80ef20eb9c84ff31997bc7a9ccfb6ea9ad3532b20a76a9c386ffa53cb1988b905>`,
+	    :target:`Shear<doxid-namespacergpot_1_1_0d210024005223131230217147155354074156156352034024_1a80ef20eb9c84ff31997bc7a9ccfb6ea9a02414922b70cc0f9d7c841b0c70a0f94>`,
+	    :target:`Monoclinic12<doxid-namespacergpot_1_1_0d210024005223131230217147155354074156156352034024_1a80ef20eb9c84ff31997bc7a9ccfb6ea9a3ffaee0796780e85da1a6a93bc76e442>`,
+	    :target:`Nearest<doxid-namespacergpot_1_1_0d210024005223131230217147155354074156156352034024_1a80ef20eb9c84ff31997bc7a9ccfb6ea9a60494f02d440f316319dd0fad40ad007>`,
+	};
+

@@ -7,6 +7,7 @@ namespace rgpot::plugin
 .. toctree::
 	:hidden:
 
+	namespace_rgpot_plugin_builtin.rst
 	namespace_rgpot_plugin_detail.rst
 	namespace_rgpot_plugin_dynlib.rst
 	struct_rgpot_plugin_LoadedPlugin.rst
@@ -26,6 +27,7 @@ Overview
 
 	// namespaces
 
+	namespace :ref:`rgpot::plugin::builtin<doxid-namespacergpot_1_1plugin_1_1builtin>`;
 	namespace :ref:`rgpot::plugin::detail<doxid-namespacergpot_1_1plugin_1_1detail>`;
 	namespace :ref:`rgpot::plugin::dynlib<doxid-namespacergpot_1_1plugin_1_1dynlib>`;
 
@@ -40,6 +42,9 @@ Overview
 	// global functions
 
 	const :ref:`rgpot_plugin_descriptor_t<doxid-structrgpot__plugin__descriptor__t>`* :target:`builtinLennardJones<doxid-lj__plugin_8cpp_1a2ddbd84cb398fd8a5218b221a6d1fb6c>`();
+	const :ref:`rgpot_plugin_descriptor_t<doxid-structrgpot__plugin__descriptor__t>`* :target:`builtinClassicalMorse<doxid-lj__plugin_8cpp_1a14b4fa1596cf3e836936db705f25f885>`();
+	const :ref:`rgpot_plugin_descriptor_t<doxid-structrgpot__plugin__descriptor__t>`* :target:`builtinSuttonChen<doxid-lj__plugin_8cpp_1a147584f4e5f5d89f427dbc66b93ea298>`();
+	void :ref:`evaluate_direct<doxid-_plugin_bridge_8cc_1a4d531939e14a23bf09c30d68b113cc10>`(:ref:`PotentialBase<doxid-classrgpot_1_1_potential_base>`& pot, const :ref:`ForceInput<doxid-structrgpot_1_1_force_input>`& in, :ref:`ForceOut<doxid-structrgpot_1_1_force_out>`* out);
 	std::unique_ptr<:ref:`PotentialBase<doxid-classrgpot_1_1_potential_base>`> :ref:`create_from_plugin<doxid-_plugin_bridge_8cc_1a6d9271414ee0e4553a17e36b766f3aae>`(const :ref:`rgpot_plugin_descriptor_t<doxid-structrgpot__plugin__descriptor__t>`* desc, const std::string& config = "{}");
 
 	} // namespace plugin
@@ -52,6 +57,16 @@ Detailed Documentation
 
 Global Functions
 ----------------
+
+.. index:: pair: function; evaluate_direct
+.. _doxid-_plugin_bridge_8cc_1a4d531939e14a23bf09c30d68b113cc10:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	void evaluate_direct(:ref:`PotentialBase<doxid-classrgpot_1_1_potential_base>`& pot, const :ref:`ForceInput<doxid-structrgpot_1_1_force_input>`& in, :ref:`ForceOut<doxid-structrgpot_1_1_force_out>`* out)
+
+Runs forceImpl on a plugin held as :ref:`PotentialBase <doxid-classrgpot_1_1_potential_base>`. operator() and forceBatch zero :ref:`ForceOut <doxid-structrgpot_1_1_force_out>` before the kernel, so they cannot show a tensor the kernel itself clears. Throws std::bad_cast when pot is not a plugin from create_from_plugin.
 
 .. index:: pair: function; create_from_plugin
 .. _doxid-_plugin_bridge_8cc_1a6d9271414ee0e4553a17e36b766f3aae:

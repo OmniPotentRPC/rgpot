@@ -96,7 +96,7 @@ Overview
 	template <bool Hw>
 	double :target:`exp_fast<doxid-exp_8hpp_1a3d72de9e7c8c369c717371df2176484c>`(double x);
 
-	void :ref:`fill_view<doxid-from__cache_8hpp_1a4447ac3a4a74a41252d0fabec6219cda>`(:ref:`CachedPairs<doxid-structrgpot_1_1simd_1_1_cached_pairs>`& out, const double* R, std::size_t n, const double* box, const :ref:`PairSpec<doxid-structrgpot_1_1simd_1_1_pair_spec>`& opt, nlist::Mode mode = nlist::Mode::Auto, :ref:`nlist::Neighbours<doxid-classrgpot_1_1nlist_1_1_neighbours>`* reuse = nullptr);
+	void :ref:`fill_view<doxid-from__cache_8hpp_1a4447ac3a4a74a41252d0fabec6219cda>`(:ref:`CachedPairs<doxid-structrgpot_1_1simd_1_1_cached_pairs>`& out, const double* R, std::size_t n, const double* box, const :ref:`PairSpec<doxid-structrgpot_1_1simd_1_1_pair_spec>`& opt, :ref:`nlist::Mode<doxid-namespacergpot_1_1nlist_1abbe419a29b7b27849823ce4768ab8c08>` mode = nlist::Mode::Auto, :ref:`nlist::Neighbours<doxid-classrgpot_1_1nlist_1_1_neighbours>`* reuse = nullptr);
 	double :target:`lj_reference<doxid-pair__loops_8hpp_1a3ff7079366ee43fc2aab077be2b82aaa>`(const :ref:`PairView<doxid-structrgpot_1_1simd_1_1_pair_view>`& v, const :ref:`LjParams<doxid-structrgpot_1_1simd_1_1_lj_params>`& p, double* F, double strain[6], std::size_t atom_begin = 0, std::size_t atom_end = static_cast<std::size_t>(-1));
 	double :target:`morse_reference<doxid-pair__loops_8hpp_1a54ab4990a245ea179eecfccceada7377>`(const :ref:`PairView<doxid-structrgpot_1_1simd_1_1_pair_view>`& v, const :ref:`MorseParams<doxid-structrgpot_1_1simd_1_1_morse_params>`& p, double* F, double strain[6]);
 	void :target:`eam_reference<doxid-pair__loops_8hpp_1a7a9ed9900aaffcb5b8218f30aaafed4f>`(long n, const double* R, const :ref:`EamAtom<doxid-structrgpot_1_1simd_1_1_eam_atom>`* atoms, const double* box, double* F, double* U);
@@ -184,7 +184,7 @@ In-place orthorhombic minimum image, one component array per axis. inv == 0 leav
 
 	double exact_fma(double a, double b, double c)
 
-a\*b+c with one rounding, the same bits as a hardware fused multiply-add. Normals in range use a Dekker product and a round-to-odd sum (Boldo and Melquiond). Inputs outside that range and subnormal results use std::fma.
+a\*b+c with one rounding, the same bits as a hardware fused multiply-add. Normals in range use a Dekker product and a round-to-odd sum (Boldo and Melquiond). Inputs outside that range and subnormal results use the C library's fma, or fma_soft where that is not fused.
 
 .. index:: pair: function; mul_add
 .. _doxid-exact__fma_8hpp_1a6400dc19dfc6964f5daa7da968fc9e12:
@@ -252,7 +252,7 @@ out[i] = exp_fixed(x[i]) for i < n. Vectorised and dispatched on the CPU at run 
 .. ref-code-block:: cpp
 	:class: doxyrest-title-code-block
 
-	void fill_view(:ref:`CachedPairs<doxid-structrgpot_1_1simd_1_1_cached_pairs>`& out, const double* R, std::size_t n, const double* box, const :ref:`PairSpec<doxid-structrgpot_1_1simd_1_1_pair_spec>`& opt, nlist::Mode mode = nlist::Mode::Auto, :ref:`nlist::Neighbours<doxid-classrgpot_1_1nlist_1_1_neighbours>`* reuse = nullptr)
+	void fill_view(:ref:`CachedPairs<doxid-structrgpot_1_1simd_1_1_cached_pairs>`& out, const double* R, std::size_t n, const double* box, const :ref:`PairSpec<doxid-structrgpot_1_1simd_1_1_pair_spec>`& opt, :ref:`nlist::Mode<doxid-namespacergpot_1_1nlist_1abbe419a29b7b27849823ce4768ab8c08>` mode = nlist::Mode::Auto, :ref:`nlist::Neighbours<doxid-classrgpot_1_1nlist_1_1_neighbours>`* reuse = nullptr)
 
 Build a half-list for the dispatched pair kernels. Candidates come from the shared neighbour layer. ``reuse`` keeps the Verlet list across calls. Several threads walk disjoint atoms and the rows are sorted, so the list does not depend on which thread found a pair. fold is the orthorhombic round, with a zero inverse on an axis the options leave unfolded.
 

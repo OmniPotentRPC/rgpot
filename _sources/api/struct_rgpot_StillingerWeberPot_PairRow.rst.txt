@@ -1,0 +1,30 @@
+.. index:: pair: struct; rgpot::StillingerWeberPot::PairRow
+.. _doxid-structrgpot_1_1_stillinger_weber_pot_1_1_pair_row:
+
+struct rgpot::StillingerWeberPot::PairRow
+=========================================
+
+.. toctree::
+	:hidden:
+
+
+
+
+.. ref-code-block:: cpp
+	:class: doxyrest-overview-code-block
+
+	
+	struct PairRow {
+		// fields
+	
+		double :target:`epsilon<doxid-structrgpot_1_1_stillinger_weber_pot_1_1_pair_row_1a502e00c4d68c9d1d125f486a0cfdbed3>` = 0.0;
+		double :target:`sigma<doxid-structrgpot_1_1_stillinger_weber_pot_1_1_pair_row_1a60eeb02e88a4fa9d88871a5986910d4e>` = 0.0;
+		double :target:`a<doxid-structrgpot_1_1_stillinger_weber_pot_1_1_pair_row_1a62beaadd7e1f101cdbf9fdeb74b3ca16>` = 0.0;
+		double :target:`gamma<doxid-structrgpot_1_1_stillinger_weber_pot_1_1_pair_row_1a852cc83d1eea78224959278c18654fb2>` = 0.0;
+		double :target:`A<doxid-structrgpot_1_1_stillinger_weber_pot_1_1_pair_row_1a6050d12a5e4d31eb6224773feefc3216>` = 0.0;
+		double :target:`B<doxid-structrgpot_1_1_stillinger_weber_pot_1_1_pair_row_1afa7d0d7d7256c0f7c44b613d7103ecd8>` = 0.0;
+		double :target:`p<doxid-structrgpot_1_1_stillinger_weber_pot_1_1_pair_row_1aee716807d8c8894e5c22f2e199d5e1d5>` = 0.0;
+		double :target:`q<doxid-structrgpot_1_1_stillinger_weber_pot_1_1_pair_row_1a038f847a6af8236b467d30b0cf44fe53>` = 0.0;
+		double :target:`cut<doxid-structrgpot_1_1_stillinger_weber_pot_1_1_pair_row_1a8ce93dcd6071c5bcda89c437a1c32b31>` = 0.0;
+		double :target:`cut2<doxid-structrgpot_1_1_stillinger_weber_pot_1_1_pair_row_1abeff42cd56a1181aeaf93a3a88577e0d>` = 0.0;
+	};
