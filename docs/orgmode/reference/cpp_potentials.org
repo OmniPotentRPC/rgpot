@@ -1214,9 +1214,9 @@ explicit MorsePot(const MorseConfig &c);
   =rgpot::LJPot=.
   While twice the cutoff is at most every face spacing, each partner contributes
   its minimum image on an orthogonal or sheared cell.
-  A diagonal cell wraps each axis whose diagonal entry (=box[0]=,
-  =box[4]=, =box[8]=) is positive and leaves non-positive axes free, while any
-  non-zero off-diagonal entry uses =nlist::MinimumImage= across the 3x3 cell.
+  A diagonal cell wraps each axis whose diagonal entry (=box[0]=, =box[4]=,
+  =box[8]=) is positive and leaves non-positive axes free, while any non-zero
+  off-diagonal entry uses =nlist::MinimumImage= across the 3x3 cell.
   A narrower face sums every periodic image inside the cutoff, including an
   atom's own lattice translations.
   A cutoff of 0 or less gives zero energy and forces.
