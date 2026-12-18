@@ -53,9 +53,14 @@ unit, and a diagonal cell is handed over by its edge lengths, because linkcell
 refuses a negative periodic edge.
 
 =rgpot::nlist::visitHalfImages= (=rgpot/nlist/MultiImage.hpp=), which the
-tabulated EAM potentials use on a cell thinner than twice the cutoff, reads the
-same grid with an atom's own images kept: every image of every pair inside the
-radius, each one measured again from the coordinates as given.
+tabulated EAM potentials use on a cell thinner than twice the cutoff, sums every
+image of every pair inside the cutoff, and an atom's own images.
+On an orthogonal cell the atoms are binned, each bin at least as wide as the
+cutoff, and the lattice shifts of a neighbour-bin pair are enumerated.
+A sheared cell, a thread whose neighbour library has already been released, and
+a geometry those bins cannot cover fall back to every pair, which is also what
+the linkcell row grid does when it cannot bin.
+Each image is measured again from the coordinates as given.
 
 A coordinate that is not finite is refused on every cell with
 =std::invalid_argument=, and a failed update leaves the previous list and its
