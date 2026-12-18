@@ -2,7 +2,8 @@
 # Contraction off: the row kernel's clones and the scalar switched kernel
 # must round every product and sum on their own. _vector_loops lets the row
 # loop vectorise (see CppCore/meson.build).
-# Short-cell images. Debug builds compile this unit at optimisation 3.
+# Short-cell images. An unoptimised build compiles this unit at
+# optimisation 3 (_images_override in CppCore/meson.build).
 # MorsePot.cc keeps the build's own optimisation.
 morse_images = static_library(
     'morse_images',
@@ -12,7 +13,7 @@ morse_images = static_library(
     include_directories: ['../../', '.'],
     pic: true,
     install: false,
-    override_options: ['optimization=3'],
+    override_options: _images_override,
 )
 morse = static_library(
     'morse',

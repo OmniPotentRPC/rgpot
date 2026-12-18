@@ -648,6 +648,13 @@ if not get_option('with_rpc_client_only')
     # construct the inline cutoff shifts.
     _args_before_pots = _args
     _args += _fp_contract_off
+    # The short-cell image units of the pair kernels. An unoptimised build
+    # compiles them at optimisation 3, because a debug server still runs
+    # the bridge stress test. Every other optimisation level is kept.
+    _images_override = []
+    if get_option('optimization') in ['0', 'g']
+        _images_override = ['optimization=3']
+    endif
     subdir('rgpot/LennardJones')  # 'lennard_jones': LJPot + LJClusterPot
     rgpotentials = [lennard_jones, rgpot_halfshell]
 
