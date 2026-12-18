@@ -240,6 +240,7 @@ LammpsParityTest | tests core | unit lammps_parity_test LammpsParityTest.cc |
 LammpsParityParams | tests python | py scripts/lammps_parity_params.py |
 ZBLPotTest | tests core | unit zbl_pot_test ZBLPotTest.cc |
 BuckinghamPotTest | tests core | unit buckingham_pot_test BuckinghamPotTest.cc |
+BuckinghamMultiImageTest | tests core | unit buckingham_multi_image_test BuckinghamMultiImageTest.cc |
 PotservBuckinghamTest | tests core rpc posix | unit potserv_buckingham_test PotservBuckinghamTest.cc |
 BornPotTest | tests core | unit born_pot_test BornPotTest.cc |
 MiePotTest | tests core | unit mie_pot_test MiePotTest.cc |

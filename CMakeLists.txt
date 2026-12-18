@@ -300,6 +300,7 @@ if(NOT RGPOT_RPC_CLIENT_ONLY)
       CppCore/rgpot/Models/ModelCapi.cc
       CppCore/rgpot/ZBL/ZBLPot.cc
       CppCore/rgpot/Buckingham/BuckinghamPot.cc
+      CppCore/rgpot/Buckingham/BuckinghamImages.cc
       CppCore/rgpot/Born/BornPot.cc
       CppCore/rgpot/Mie/MiePot.cc
       CppCore/rgpot/simd/dispatch.cc
@@ -528,6 +529,7 @@ if(NOT RGPOT_RPC_CLIENT_ONLY)
       CppCore/rgpot/Morse/cambridge_morse.c
       CppCore/rgpot/ZBL/ZBLPot.cc
       CppCore/rgpot/Buckingham/BuckinghamPot.cc
+      CppCore/rgpot/Buckingham/BuckinghamImages.cc
       CppCore/rgpot/Born/BornPot.cc
       CppCore/rgpot/Mie/MiePot.cc
       CppCore/rgpot/Gupta/gupta.c
