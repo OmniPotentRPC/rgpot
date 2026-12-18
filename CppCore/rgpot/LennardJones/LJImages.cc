@@ -11,6 +11,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <limits>
 #include <utility>
 
 #include "rgpot/Dual.hpp"
@@ -19,6 +20,7 @@
 #include "rgpot/LennardJones/LJPot.hpp"
 #include "rgpot/PairHessian.hpp"
 #include "rgpot/nlist/MultiImage.hpp"
+#include "rgpot/nlist/detail/OrthorhombicCell.hpp"
 #include "rgpot/stress.hpp"
 
 #if defined(__GNUC__) || defined(__clang__)
@@ -57,6 +59,92 @@ pair_hessian::Block ljDualBlock(double r2, double dx, double dy, double dz,
                                 const simd::LjParams &params) {
   const ad::Dual2 g = lj::pairEnergy(ad::seed2(r2), params);
   return pair_hessian::squared(g.v.d, g.d.d, dx, dy, dz);
+}
+
+// Same bound as the external skew gate: 32 * eps on the determinant
+// after each row is scaled to unit length.
+constexpr double kSkewNormalizedBound =
+    32.0 * std::numeric_limits<double>::epsilon();
+
+double skewRowNormalizedDet(const double box[9]) noexcept {
+  double rows[9];
+  for (int row = 0; row < 3; ++row) {
+    const int b = 3 * row;
+    const double maxabs =
+        std::max(std::abs(box[b]),
+                 std::max(std::abs(box[b + 1]), std::abs(box[b + 2])));
+    if (!(maxabs > 0.0) || !std::isfinite(maxabs)) {
+      return std::numeric_limits<double>::quiet_NaN();
+    }
+    const double x = box[b] / maxabs;
+    const double y = box[b + 1] / maxabs;
+    const double z = box[b + 2] / maxabs;
+    const double norm = std::hypot(x, y, z);
+    if (!(norm > 0.0) || !std::isfinite(norm)) {
+      return std::numeric_limits<double>::quiet_NaN();
+    }
+    rows[b] = x / norm;
+    rows[b + 1] = y / norm;
+    rows[b + 2] = z / norm;
+  }
+  return rows[0] * (rows[4] * rows[8] - rows[5] * rows[7]) -
+         rows[1] * (rows[3] * rows[8] - rows[5] * rows[6]) +
+         rows[2] * (rows[3] * rows[7] - rows[4] * rows[6]);
+}
+
+/// True when `reject_singular_skew_cell` would throw, ignoring its
+/// atom-count return. An orthorhombic cell is not rejected here.
+bool skewGateWouldReject(const double *box) noexcept {
+  for (int i = 0; i < 9; ++i) {
+    if (!std::isfinite(box[i])) {
+      return true;
+    }
+  }
+  if (nlist::detail::orthorhombicCell(box)) {
+    return false;
+  }
+  for (int row = 0; row < 3; ++row) {
+    const int b = 3 * row;
+    if (std::hypot(box[b], box[b + 1], box[b + 2]) == 0.0) {
+      return true;
+    }
+  }
+  double norm = 0.0;
+  for (int row = 0; row < 3; ++row) {
+    const int b = 3 * row;
+    const double sum =
+        (std::abs(box[b]) + std::abs(box[b + 1])) + std::abs(box[b + 2]);
+    if (sum > norm) {
+      norm = sum;
+    }
+  }
+  if (!std::isfinite(norm)) {
+    return true;
+  }
+  const double scaled = skewRowNormalizedDet(box);
+  return std::isfinite(scaled) && std::abs(scaled) <= kSkewNormalizedBound;
+}
+
+/// True when one atom has no lattice to sum. An image cap is not this
+/// case: the walk still raises that `invalid_argument`.
+bool oneAtomCellHasNoImages(const double *box) noexcept {
+  if (box == nullptr) {
+    return true;
+  }
+  const double columns[9] = {box[0], box[1], box[2], box[3], box[4],
+                             box[5], box[6], box[7], box[8]};
+  double inverse[9];
+  if (!nlist::detail::invertColumns(columns, inverse)) {
+    return true;
+  }
+  (void)inverse;
+  for (int axis = 0; axis < 3; ++axis) {
+    const double spacing = nlist::faceSpacing(box, axis);
+    if (!(spacing > 0.0) || !std::isfinite(spacing)) {
+      return true;
+    }
+  }
+  return skewGateWouldReject(box);
 }
 
 /// Every image with `0 < r2 <= cutoff^2`. A distinct pair at `r2 == 0`
@@ -99,6 +187,14 @@ void LJPot::computeAllImages(const ForceInput &in, ForceOut *out,
   }
   noteNeighbours(in);
   if (N < 1 || !(cuttOffR > 0.0)) {
+    stress.publish(in.box);
+    return;
+  }
+  // One atom returns zero when the columns do not invert, a face
+  // spacing is not positive and finite, or the skew gate would reject
+  // the cell. A cap on the extent or the count is not that case.
+  // The walk then raises the same invalid_argument it raises for a pair.
+  if (N == 1 && oneAtomCellHasNoImages(in.box)) {
     stress.publish(in.box);
     return;
   }

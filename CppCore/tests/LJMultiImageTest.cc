@@ -10,6 +10,7 @@
 #include <bit>
 #include <cmath>
 #include <stdexcept>
+#include <string>
 #include <vector>
 
 #include <catch2/catch_all.hpp>
@@ -180,6 +181,55 @@ void requireShell(const rgpot::LJPot &pot, const std::vector<double> &pos,
     REQUIRE_THAT(got.stress[static_cast<std::size_t>(c)],
                  WithinAbs(expect[c], 1e-9));
   }
+}
+
+std::string capMessage(const rgpot::LJPot &pot, const std::vector<double> &pos,
+                       const double box[9]) {
+  const std::vector<int> z(pos.size() / 3, 1);
+  std::vector<double> force(pos.size(), 0.0);
+  rgpot::ForceOut out{force.data(), 0.0, 0.0, {}, 0};
+  try {
+    pot.forceImpl(
+        rgpot::ForceInput{pos.size() / 3, pos.data(), z.data(), box}, &out);
+  } catch (const std::invalid_argument &ex) {
+    return ex.what();
+  }
+  return {};
+}
+
+void requireSameCap(const rgpot::LJPot &pot, const double box[9],
+                    const char *part) {
+  const std::vector<double> one{0.2, 0.3, 0.4};
+  const std::vector<double> two{0.0, 0.0, 0.0, 0.1, 0.0, 0.0};
+  const std::string alone = capMessage(pot, one, box);
+  const std::string pair = capMessage(pot, two, box);
+  REQUIRE(alone.find(part) != std::string::npos);
+  REQUIRE(alone == pair);
+}
+
+Shell sumThinAxis(double edge, const Term &t) {
+  Shell shell;
+  shell.force.assign(3, 0.0);
+  const double cut2 = t.cutoff * t.cutoff;
+  constexpr int kExtent = 1024;
+  for (int h = -kExtent; h <= kExtent; ++h) {
+    if (h == 0) {
+      continue;
+    }
+    const double dx = -static_cast<double>(h) * edge;
+    const double r2 = dx * dx;
+    if (!(r2 > 0.0) || r2 > cut2) {
+      continue;
+    }
+    constexpr double weight = 0.5;
+    double energy = 0.0;
+    double fscale = 0.0;
+    pairTerm(std::sqrt(r2), r2, t, energy, fscale);
+    shell.energy += weight * energy;
+    const double c = -weight * fscale;
+    shell.strain[0] += c * dx * dx;
+  }
+  return shell;
 }
 
 } // namespace
@@ -551,4 +601,54 @@ TEST_CASE("a thin cell with several bins matches the direct image sum",
   rgpot::LJPot cube_pot(rgpot::LJConfig{
       .u0 = cube_t.u0, .cutoff = cube_t.cutoff, .psi = cube_t.psi});
   requireShell(cube_pot, cube, cube_box, cube_t);
+}
+
+TEST_CASE("one atom past the extent cap raises like a pair",
+          "[LJPot][images]") {
+  // Face spacing 1e-6 and cutoff 5. The shell count is 5e6, past 1024.
+  // The other faces stay inside the cap, so the refusal is the extent.
+  const Term t{.cutoff = 5.0};
+  REQUIRE(std::ceil(t.cutoff / 1.0e-6) > 1024.0);
+  const double box[9] = {1.0e-6, 0, 0, 0, 4.0, 0, 0, 0, 4.0};
+  rgpot::LJPot pot(
+      rgpot::LJConfig{.u0 = t.u0, .cutoff = t.cutoff, .psi = t.psi});
+  requireSameCap(pot, box, "image extent on axis 0 exceeds cap 1024");
+}
+
+TEST_CASE("one atom past the count cap raises like a pair",
+          "[LJPot][images]") {
+  const Term t{.cutoff = 8.0};
+  REQUIRE(std::ceil(t.cutoff / 0.25) == 32.0);
+  const double box[9] = {0.25, 0, 0, 0, 0.25, 0, 0, 0, 0.25};
+  rgpot::LJPot pot(
+      rgpot::LJConfig{.u0 = t.u0, .cutoff = t.cutoff, .psi = t.psi});
+  requireSameCap(pot, box, "image count exceeds cap");
+}
+
+TEST_CASE("one atom at extent 1024 still sums its images",
+          "[LJPot][images]") {
+  const Term t{.cutoff = 8.0};
+  const double edge = t.cutoff / 1024.0;
+  REQUIRE(std::ceil(t.cutoff / edge) == 1024.0);
+  const double box[9] = {edge, 0, 0, 0, 20.0, 0, 0, 0, 20.0};
+  const Shell ref = sumThinAxis(edge, t);
+  REQUIRE(std::abs(ref.energy) > 1.0e24);
+  rgpot::LJPot pot(
+      rgpot::LJConfig{.u0 = t.u0, .cutoff = t.cutoff, .psi = t.psi});
+  const std::vector<double> pos{0.0, 0.0, 0.0};
+  const Eval got = run(pot, pos, box, true);
+  INFO("ref " << ref.energy << " got " << got.energy);
+  REQUIRE(std::isfinite(got.energy));
+  REQUIRE(std::abs(got.energy - ref.energy) <= 1.0e-9 * std::abs(ref.energy));
+  REQUIRE(got.has_stress == 1);
+  const double volume = std::abs(edge * 20.0 * 20.0);
+  const double expect[9] = {ref.strain[0] / volume, 0, 0, 0, 0, 0, 0, 0, 0};
+  for (int c = 0; c < 9; ++c) {
+    const double scale = std::max(1.0, std::abs(expect[c]));
+    REQUIRE(std::abs(got.stress[static_cast<std::size_t>(c)] - expect[c]) <=
+            1.0e-9 * scale);
+  }
+  for (double component : got.force) {
+    REQUIRE(component == 0.0);
+  }
 }
