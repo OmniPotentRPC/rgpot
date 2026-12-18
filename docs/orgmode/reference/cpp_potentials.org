@@ -1212,14 +1212,13 @@ explicit MorsePot(const MorseConfig &c);
   at =cutoff=.
   A non-zero =switch_width= replaces the shift by the quintic switch, as in
   =rgpot::LJPot=.
-  Pairs use the minimum image in every direction on an orthogonal or sheared
-  cell: a diagonal cell wraps each axis whose diagonal entry (=box[0]=,
+  While twice the cutoff is at most every face spacing, each partner contributes
+  its minimum image on an orthogonal or sheared cell.
+  A diagonal cell wraps each axis whose diagonal entry (=box[0]=,
   =box[4]=, =box[8]=) is positive and leaves non-positive axes free, while any
   non-zero off-diagonal entry uses =nlist::MinimumImage= across the 3x3 cell.
-  Each distinct atom pair contributes at most one minimum image.
-  That is every image inside the cutoff only while the smallest perpendicular
-  face height is at least twice the cutoff.
-  A narrower cell lists every image through =nlist::build=.
+  A narrower face sums every periodic image inside the cutoff, including an
+  atom's own lattice translations.
   A cutoff of 0 or less gives zero energy and forces.
   Atomic numbers are not read.
   A call writes the stress when =ForceInput::compute_stress= is true.
