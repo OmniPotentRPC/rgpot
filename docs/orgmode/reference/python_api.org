@@ -2158,7 +2158,7 @@ The how-to is [[file:../howto/ase.org][ASE how-to]].
 
 #+attr_rgpot: signature
 #+begin_src python
-rgpot.ase.RgpotCalculator(potential, *, numerical_stress=False, stress_step=1e-6, **kwargs)
+rgpot.ase.RgpotCalculator(potential, *, numerical_stress=False, stress_step=1e-6, tile_short_cells=True, **kwargs)
 #+end_src
 
 - Inputs :: =potential=, an rgpot potential object or a kind string naming a
@@ -2167,6 +2167,12 @@ rgpot.ase.RgpotCalculator(potential, *, numerical_stress=False, stress_step=1e-6
   for ="lj"=.
   =numerical_stress= adds =stress= for a kernel that writes none, from a central difference of the energy under six cell strains of =stress_step=;
   each stress then costs twelve energy calls.
+  =tile_short_cells= defaults to true, and a periodic cell whose perpendicular
+  width is at most twice the cutoff is then tiled.
+  Set it false to pass that cell to the kernel.
+  A kernel that sums every image inside the cutoff matches the tiled energy and
+  forces.
+  A kernel that keeps one minimum image does not.
 - Units :: eV, eV/Angstrom, eV/Angstrom^3; =stress= is ASE Voigt order
   =(xx, yy, zz, yz, xz, xy)= with ASE's sign, and the per-atom =stresses= sum to
   =stress=.
@@ -2240,7 +2246,9 @@ is false.
 and =WaterHPot= are =None= when =has_fortran_pots= is false.
 A kernel without =stress= raises =PropertyNotImplementedError= from
 =get_stress=; it does not return a zero tensor.
-A periodic kernel tiles a cell narrower than twice its cutoff.
+With =tile_short_cells= left true, a periodic cell whose perpendicular width is
+at most twice its cutoff is tiled.
+Set =tile_short_cells= false to pass that cell to the kernel.
 An open cell is padded to a cubic box of at least 100 Angstrom, and a slab or
 wire cell is orthogonalised.
 The calculator pickles and copies when it was built from a kind string or a
