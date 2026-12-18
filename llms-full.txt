@@ -6649,6 +6649,7 @@ numbers and does not mix missing pairs.
 In the stored neighbour mode the skin is one fifth of the cutoff.
 Below two million atoms, `Auto` asks the neighbour layer for a stored list.
 At two million atoms and above it passes `Auto` through.
+On a cell narrower than twice the cutoff, `Auto` streams from 4096 atoms up.
 The layer stores the pair index when that index fits in a 32-bit offset and in
 the memory reported as available, and it streams when the index does not fit.
 When available memory is not reported the layer still stores the index that fits
@@ -6774,7 +6775,7 @@ call reads atomic numbers.
 
 Pairs beyond the cutoff contribute nothing.
 This differs from LAMMPS
-mie/cut, which uses r < rc. With `shift` set, the energy subtracts the unshifted pair energy evaluated at the cutoff. The force is the derivative of the unshifted pair, so the shift leaves it unchanged. The call writes the Cauchy stress when `ForceInput::compute_stress` is true and the cell volume is positive. A return from that request carries the tensor. Pairs use the minimum image in each periodic direction. Below 2000000 atoms the kernel requests a stored list and falls back to streaming when the pair-index bound or memory does not fit. The stored list keeps a skin of one fifth of the cutoff. `forceImpl`, `operator()` and `forcePerAtom` share one publish path. A guard throw is `std::invalid_argument`. A null output, a null force pointer, a null cell or a missing species row leaves the caller energy, variance, forces, per-atom arrays, `has_stress` and the stress tensor as they were. `operator()` takes the cell by reference. A separation of 0 throws `std::domain_error`. A result that is not finite throws the same error, which happens when a power of sigma/r
+mie/cut, which uses r < rc. With `shift` set, the energy subtracts the unshifted pair energy evaluated at the cutoff. The force is the derivative of the unshifted pair, so the shift leaves it unchanged. The call writes the Cauchy stress when `ForceInput::compute_stress` is true and the cell volume is positive. A return from that request carries the tensor. Pairs use the minimum image in each periodic direction. Below 2000000 atoms the kernel requests a stored list and falls back to streaming when the pair-index bound or memory does not fit. On a face narrower than twice the cutoff it streams from 4096 atoms up. The stored list keeps a skin of one fifth of the cutoff. `forceImpl`, `operator()` and `forcePerAtom` share one publish path. A guard throw is `std::invalid_argument`. A null output, a null force pointer, a null cell or a missing species row leaves the caller energy, variance, forces, per-atom arrays, `has_stress` and the stress tensor as they were. `operator()` takes the cell by reference. A separation of 0 throws `std::domain_error`. A result that is not finite throws the same error, which happens when a power of sigma/r
 or the force overflows as `r` goes to 0.
 The same error is thrown when a per-atom virial or the stress overflows and the
 energy and the force stay finite.
@@ -16659,9 +16660,10 @@ tabulated EAM potentials use on a cell thinner than twice the cutoff, sums every
 image of every pair inside the cutoff, and an atom's own images.
 On an orthogonal cell the atoms are binned, each bin at least as wide as the
 cutoff, and the lattice shifts of a neighbour-bin pair are enumerated.
-A sheared cell, a thread whose neighbour library has already been released, and
-a geometry those bins cannot cover fall back to every pair, which is also what
-the linkcell row grid does when it cannot bin.
+A sheared cell and a geometry those bins cannot cover read the same linkcell row
+grid with an atom's own images kept.
+When that grid cannot bin, or the thread has already released the neighbour
+library, the walk takes every pair and every shift the cutoff can reach.
 Each image is measured again from the coordinates as given.
 
 A coordinate that is not finite is refused on every cell with
@@ -22034,6 +22036,9 @@ In `Auto`, `rgpot::MorsePot` stores from 20000 atoms up.
 `rgpot::ZBLPot`, `rgpot::BuckinghamPot`, `rgpot::BornPot` and `rgpot::MiePot`
 request a stored list below two million atoms and fall back to streaming when
 the pair-index bound or memory does not fit.
+On a cell narrower than twice the cutoff, `rgpot::LJPot`, `rgpot::MorsePot`,
+`rgpot::BuckinghamPot`, `rgpot::BornPot` and `rgpot::MiePot` stream in `Auto`
+from 4096 atoms up, because the image sum does not read the stored pairs.
 
 #### `.forcePerAtom`
 
@@ -22585,6 +22590,8 @@ A non-empty species list does not mix coefficients: each unordered pair is given
 explicitly.
 Below two million atoms `Auto` is relabelled to `Stored`.
 At two million atoms and above `Auto` is passed through.
+On a cell narrower than twice the cutoff, `Auto` is relabelled to `Stream` from
+4096 atoms up.
 The skin is one fifth of the cutoff.
 A pair index is stored only when it fits a signed 32-bit bound and the reported
 available memory.
@@ -22681,6 +22688,7 @@ explicit MiePot(const MieConfig &c);
   A return from that request carries the tensor.
   Below 2000000 atoms the kernel requests a stored list and falls back to
   streaming when the pair-index bound or memory does not fit.
+  On a face narrower than twice the cutoff it streams from 4096 atoms up.
   A stored list keeps a skin of one fifth of the cutoff.
 - Errors :: the errors of `rgpot::MieConfig`.
   `forceImpl`, `operator()` and `forcePerAtom` share one publish path.
@@ -42376,8 +42384,9 @@ When a server predates the field, the client reads the missing field as
 unknown, and a stress request on a fully periodic cell is still sent when
 the server reports the stress operation.
 
-Pair kernels on a periodic cell narrower than twice the cutoff sum images from bins at least as wide as the cutoff.
-A cell those bins cannot cover still walks every pair, including after the neighbour library has been released on that thread.
+Pair kernels on an orthogonal periodic cell narrower than twice the cutoff sum images from bins at least as wide as the cutoff.
+A sheared cell, or one those bins cannot cover, still reads the linkcell row grid, and walks every pair when that grid cannot bin or the neighbour library has been released on that thread.
+On such a short cell of at least 4096 atoms, `Auto` mode streams the neighbour list instead of storing it, so `retainedPairs` reports 0 there.
 
 The OpenMP crossover provenance cases timeout is 120 seconds, up from
 the 30 second default. The projected Langevin sampling test timeout is
