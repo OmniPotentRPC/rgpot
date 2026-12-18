@@ -155,7 +155,9 @@ std::size_t LJPot::retainedPairs() const noexcept {
  * does not copy a half-list. A stored call keeps candidates out to the
  * cutoff plus the skin and drops the rest from the current distances, so
  * a later call inside half the skin reuses the candidates. The short-cell
- * path updates that list the same way and then sums the images itself.
+ * path updates that list and then sums the images itself. A short cell of
+ * at least 4096 atoms streams the list, because the image sum does not
+ * read the pairs.
  * nlist::sumPairs adds the wide-cell pairs, with the same bits on any
  * number of threads. A nonzero switch width uses the quintic switch.
  * Cauchy stress is published from the kernel's strain accumulator.
@@ -184,7 +186,15 @@ void LJPot::noteNeighbours(const ForceInput &in) const {
       ljNeighbourKey(neighbours_.generation(), cuttOffR, mode_),
       [] { return std::make_unique<LjNeighbours>(); },
       [&](LjNeighbours &scratch) {
-        updateScratchCells(scratch, in, cuttOffR, mode_);
+        nlist::Mode listed = mode_;
+        // The image sum does not read the stored pairs. Past this count
+        // the quadratic list dominates a short cell, so Auto streams.
+        if (mode_ == nlist::Mode::Auto &&
+            static_cast<long>(in.nAtoms) >= 4096 &&
+            cutoffPastHalfFace(in.box)) {
+          listed = nlist::Mode::Stream;
+        }
+        updateScratchCells(scratch, in, cuttOffR, listed);
       });
 }
 

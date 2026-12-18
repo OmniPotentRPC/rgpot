@@ -120,7 +120,11 @@ void BornPot::computeAllImages(const ForceInput &in, ForceOut *out,
 
   if (nAtoms >= 2) {
     nlist::Mode mode = mode_;
-    if (mode == nlist::Mode::Auto && nAtoms < 2000000) {
+    // The image sum does not read the stored pairs. Past this count the
+    // quadratic list dominates, so Auto streams.
+    if (mode == nlist::Mode::Auto && nAtoms >= 4096) {
+      mode = nlist::Mode::Stream;
+    } else if (mode == nlist::Mode::Auto && nAtoms < 2000000) {
       mode = nlist::Mode::Stored;
     }
     const double skin = mode == nlist::Mode::Stream ? 0.0 : m_cutoff / 5.0;

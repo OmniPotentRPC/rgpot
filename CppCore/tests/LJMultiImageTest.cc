@@ -500,3 +500,55 @@ TEST_CASE("a thin periodic face beside very long axes still sums its images",
   requireShell(wide_pot, half, box, wide_t);
   requireShell(wide_pot, half_far, box, wide_t);
 }
+
+TEST_CASE("a thin cell with several bins matches the direct image sum",
+          "[LJPot][images]") {
+  // 4 by 28 by 28 angstrom, cutoff 7. The short face is under twice the
+  // cutoff. Each long face is four bins of 7 angstrom, so neighbouring
+  // bins supply the pairs. The reference walks every shift out to eight
+  // shells, which covers this cutoff. One pair sits across a bin boundary
+  // and well inside the cutoff, and one atom is outside the cell.
+  const Term t{.cutoff = 7.0};
+  const double box[9] = {4.0, 0, 0, 0, 28.0, 0, 0, 0, 28.0};
+  std::vector<double> pos;
+  for (int iy = 0; iy < 4; ++iy) {
+    for (int iz = 0; iz < 4; ++iz) {
+      pos.push_back(0.4);
+      pos.push_back(1.5 + 7.0 * iy);
+      pos.push_back(2.5 + 7.0 * iz);
+    }
+  }
+  pos.push_back(0.5);
+  pos.push_back(6.0);
+  pos.push_back(6.0);
+  pos.push_back(0.5);
+  pos.push_back(8.0);
+  pos.push_back(6.0);
+  pos.push_back(0.4);
+  pos.push_back(-3.5);
+  pos.push_back(2.5);
+  rgpot::LJPot pot(
+      rgpot::LJConfig{.u0 = t.u0, .cutoff = t.cutoff, .psi = t.psi});
+  requireShell(pot, pos, box, t);
+
+  // The same atoms on a cell whose short edge points the other way.
+  const double flipped[9] = {-4.0, 0, 0, 0, 28.0, 0, 0, 0, 28.0};
+  requireShell(pot, pos, flipped, t);
+
+  // The bridge-stress shape, fewer atoms: one bin on each axis, so the
+  // shift bounds are what drops the images outside the cutoff.
+  const Term cube_t{.cutoff = 15.0};
+  const double cube_box[9] = {10, 0, 0, 0, 10, 0, 0, 0, 10};
+  std::vector<double> cube;
+  unsigned rng = 42;
+  for (int a = 0; a < 16; ++a) {
+    for (int c = 0; c < 3; ++c) {
+      rng = rng * 1664525u + 1013904223u;
+      const double unit = (rng >> 8) * (1.0 / 16777216.0);
+      cube.push_back(-10.0 + 20.0 * unit);
+    }
+  }
+  rgpot::LJPot cube_pot(rgpot::LJConfig{
+      .u0 = cube_t.u0, .cutoff = cube_t.cutoff, .psi = cube_t.psi});
+  requireShell(cube_pot, cube, cube_box, cube_t);
+}
