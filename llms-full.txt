@@ -42211,7 +42211,7 @@ A cell at least that wide still uses one minimum image per pair.
 GromacsPot and OpenMMPot without an `engine_path` evaluate through LJPot, so they sum the same images.
 The free-boundary cluster kernel is unchanged.
 
-One atom in a singular short cell returns energy 0.
+`LJPot` returns energy 0 for one atom in a singular short cell.
 A finite positive volume still records a zero stress.
 `GromacsPot` and `OpenMMPot` without an `engine_path` evaluate through `LJPot`.
 A cell whose images fit the extent and the count still sums that atom's own translations.
