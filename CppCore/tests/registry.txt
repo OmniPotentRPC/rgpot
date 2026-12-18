@@ -159,6 +159,7 @@ capi_threads_tsan | tests core posix tsan | custom timeout=120 |
 # and the 120 s the analysis already had.
 FortranPotsTest | tests core fortran | unit fortran_pots_test FortranPotsTest.cc |
 MorsePotTest | tests core | unit morse_pot_test MorsePotTest.cc fp_contract=off timeout=300 |
+MorseMultiImageTest | tests core | unit morse_multi_image_test MorseMultiImageTest.cc |
 CPMDPotConfigMessageTest | tests core | unit cpmd_pot_config_message_test CPMDPotConfigMessageTest.cc suite=cpmd |
 CambridgeMorseTest | tests core | unit cambridge_morse_test CambridgeMorseTest.cc |
 GuptaTest | tests core | unit gupta_test GuptaTest.cc |
@@ -233,14 +234,18 @@ CalculatorGroupTest | tests core | unit calculator_group_test CalculatorGroupTes
 Cxx20StringTest | tests core | unit cxx20_string_test Cxx20StringTest.cc |
 CalculatorAbortFlagTest | tests core | unit calculator_abort_flag_test CalculatorAbortFlagTest.cc |
 LJClusterPotTest | tests core | unit ljcluster_pot_test LJClusterPotTest.cc |
+LJMultiImageTest | tests core | unit lj_multi_image_test LJMultiImageTest.cc |
 LJPotThreadsTest | tests core | unit lj_pot_threads_test LJPotThreadsTest.cc timeout=300 |
 LammpsParityTest | tests core | unit lammps_parity_test LammpsParityTest.cc |
 LammpsParityParams | tests python | py scripts/lammps_parity_params.py |
 ZBLPotTest | tests core | unit zbl_pot_test ZBLPotTest.cc |
 BuckinghamPotTest | tests core | unit buckingham_pot_test BuckinghamPotTest.cc |
+BuckinghamMultiImageTest | tests core | unit buckingham_multi_image_test BuckinghamMultiImageTest.cc |
 PotservBuckinghamTest | tests core rpc posix | unit potserv_buckingham_test PotservBuckinghamTest.cc |
 BornPotTest | tests core | unit born_pot_test BornPotTest.cc |
+BornMultiImageTest | tests core | unit born_multi_image_test BornMultiImageTest.cc |
 MiePotTest | tests core | unit mie_pot_test MiePotTest.cc |
+MieMultiImageTest | tests core | unit mie_multi_image_test MieMultiImageTest.cc |
 SumPotTest | tests core | unit sum_pot_test SumPotTest.cc |
 D2PotTest | tests core | unit d2_pot_test D2PotTest.cc timeout=600 |
 D2CpmdPotTest | tests core | unit d2_cpmd_pot_test D2CpmdPotTest.cc |

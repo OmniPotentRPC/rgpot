@@ -221,7 +221,9 @@ template <typename Pot> void require_rejection(Pot &pot) {
   const auto zero = evaluate(pot, 2, diagonal(0.0, 0.0, 0.0), forces);
   REQUIRE(zero.has_stress == 0);
   const auto edge = evaluate(pot, 2, diagonal(0.0, 5.0, 5.0), forces);
-  const auto good = evaluate(pot, 2, diagonal(10.0, 11.0, 12.0), forces, true);
+  // Twice the cutoff of 8 is 16. A 10 Angstrom cell also contains the
+  // image at 7.3 Angstrom, so this comparison uses a cell wider than that.
+  const auto good = evaluate(pot, 2, diagonal(20.0, 22.0, 24.0), forces, true);
   // An orthorhombic zero row is not singular. The kernel runs and
   // returns the ordinary energy, and the volume is not positive so
   // there is no stress.
@@ -513,6 +515,10 @@ TEST_CASE("Gromacs and OpenMM reject a non-finite or singular skew cell",
   const auto openmm_reference =
       evaluate(openmm, 2, diagonal(10.0, 11.0, 12.0), forces);
   REQUIRE(openmm_reference.energy == reference.energy);
+  // The native clauses compare cells wider than twice the cutoff.
+  // That energy is one image, so the reference is a cell of that width.
+  const auto wide_reference =
+      evaluate(gromacs, 2, diagonal(20.0, 22.0, 24.0), forces, true);
 
   require_overflowing_scales(gromacs,
                              "linkcell: singular or non-positive cell");
@@ -604,9 +610,9 @@ TEST_CASE("Gromacs and OpenMM reject a non-finite or singular skew cell",
     rgpot::OpenMMPot native_openmm(native_config);
     REQUIRE(native_gromacs.caps().stress == false);
     REQUIRE(native_openmm.caps().stress == false);
-    require_native_clauses(native_gromacs, reference.energy,
+    require_native_clauses(native_gromacs, wide_reference.energy,
                            "rgpot_md_native_force failed");
-    require_native_clauses(native_openmm, reference.energy,
+    require_native_clauses(native_openmm, wide_reference.energy,
                            "rgpot_md_native_force failed");
   }
 }
