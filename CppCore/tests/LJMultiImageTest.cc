@@ -481,4 +481,22 @@ TEST_CASE("a thin periodic face beside very long axes still sums its images",
   rgpot::LJPot pot(
       rgpot::LJConfig{.u0 = t.u0, .cutoff = t.cutoff, .psi = t.psi});
   requireShell(pot, pos, box, t);
+
+  // The same pair given two cells away along each axis.
+  const std::vector<double> along_x{0.2, 0.0, 0.0, 7.2, 0.0, 0.0};
+  const std::vector<double> along_y{0.2, 0.0, 0.0, 1.2, 2.0e5, 0.0};
+  REQUIRE_THAT(sumImages(along_x, box, t).energy, WithinAbs(ref.energy, 1e-12));
+  REQUIRE_THAT(sumImages(along_y, box, t).energy, WithinAbs(ref.energy, 1e-12));
+  requireShell(pot, along_x, box, t);
+  requireShell(pot, along_y, box, t);
+
+  // Half a face apart, the image two shells from the nearest one is
+  // still inside a cutoff of 5.
+  const Term wide_t{.cutoff = 5.0};
+  const std::vector<double> half{0.2, 0.0, 0.0, 1.7, 0.0, 0.0};
+  const std::vector<double> half_far{0.2, 0.0, 0.0, 7.7, 0.0, 0.0};
+  rgpot::LJPot wide_pot(rgpot::LJConfig{
+      .u0 = wide_t.u0, .cutoff = wide_t.cutoff, .psi = wide_t.psi});
+  requireShell(wide_pot, half, box, wide_t);
+  requireShell(wide_pot, half_far, box, wide_t);
 }

@@ -516,11 +516,32 @@ struct HalfImageWalk::State {
   /// The grid cannot bin this cell. `next` enumerates every pair.
   bool direct = false;
   int extent[3]{};
+  /// Fractional coordinates on the periodic axes. The window of a pair is
+  /// centred on its nearest lattice shift, so an atom given outside the
+  /// cell still meets every image inside the cutoff.
+  std::vector<double> frac;
+  int lo[3]{};
+  int hi[3]{};
   std::size_t scan_i = 0;
   std::size_t scan_j = 0;
   int scan_h = 0;
   int scan_k = 0;
   int scan_l = 0;
+
+  void openPair() noexcept {
+    for (int axis = 0; axis < 3; ++axis) {
+      int centre = 0;
+      if (scan_i != scan_j && extent[axis] > 0) {
+        centre = static_cast<int>(
+            std::llround(frac[3 * scan_i + axis] - frac[3 * scan_j + axis]));
+      }
+      lo[axis] = centre - extent[axis];
+      hi[axis] = centre + extent[axis];
+    }
+    scan_h = lo[0];
+    scan_k = lo[1];
+    scan_l = lo[2];
+  }
 
   ~State() {
     if (built.handle != nullptr) {
@@ -552,11 +573,44 @@ HalfImageWalk::HalfImageWalk(const double *pos, std::size_t n,
           detail::shiftExtent(periodic[static_cast<std::size_t>(axis)], cutoff,
                               nlist::faceSpacing(box, axis));
     }
+    state_->frac.assign(3 * n, 0.0);
+    if (state_->extent[0] > 0 || state_->extent[1] > 0 ||
+        state_->extent[2] > 0) {
+      double inverse[9];
+      if (!detail::invertColumns(box, inverse)) {
+        throw std::invalid_argument("image walk: periodic cell is singular");
+      }
+      for (int axis = 0; axis < 3; ++axis) {
+        if (state_->extent[axis] == 0) {
+          continue;
+        }
+        double low = 0.0;
+        double high = 0.0;
+        for (std::size_t a = 0; a < n; ++a) {
+          const double f = inverse[axis] * pos[3 * a] +
+                           inverse[3 + axis] * pos[3 * a + 1] +
+                           inverse[6 + axis] * pos[3 * a + 2];
+          if (!std::isfinite(f)) {
+            throw std::invalid_argument(
+                "image walk: non-finite fractional coordinate");
+          }
+          state_->frac[3 * a + static_cast<std::size_t>(axis)] = f;
+          low = a == 0 ? f : std::min(low, f);
+          high = a == 0 ? f : std::max(high, f);
+        }
+        // Every centre and its window must stay an `int`.
+        const double room =
+            static_cast<double>(std::numeric_limits<int>::max()) - 1.0 -
+            static_cast<double>(state_->extent[axis]);
+        if (!(high - low < room)) {
+          throw std::invalid_argument(
+              "image walk: fractional separation exceeds lattice index range");
+        }
+      }
+    }
     state_->scan_i = 0;
     state_->scan_j = 0;
-    state_->scan_h = -state_->extent[0];
-    state_->scan_k = -state_->extent[1];
-    state_->scan_l = -state_->extent[2];
+    state_->openPair();
     return;
   }
   // The half list, from the first atom.
@@ -577,27 +631,24 @@ bool HalfImageWalk::next(std::vector<ImageRow> &rows) {
       return false;
     }
     constexpr std::size_t kBlock = 4096;
-    const int eh = state.extent[0];
-    const int ek = state.extent[1];
-    const int el = state.extent[2];
     auto advance = [&]() {
-      if (state.scan_l < el) {
+      if (state.scan_l < state.hi[2]) {
         ++state.scan_l;
         return true;
       }
-      state.scan_l = -el;
-      if (state.scan_k < ek) {
+      state.scan_l = state.lo[2];
+      if (state.scan_k < state.hi[1]) {
         ++state.scan_k;
         return true;
       }
-      state.scan_k = -ek;
-      if (state.scan_h < eh) {
+      state.scan_k = state.lo[1];
+      if (state.scan_h < state.hi[0]) {
         ++state.scan_h;
         return true;
       }
-      state.scan_h = -eh;
       if (state.scan_j + 1 < state.n) {
         ++state.scan_j;
+        state.openPair();
         return true;
       }
       ++state.scan_i;
@@ -605,9 +656,7 @@ bool HalfImageWalk::next(std::vector<ImageRow> &rows) {
         return false;
       }
       state.scan_j = state.scan_i;
-      state.scan_h = -eh;
-      state.scan_k = -ek;
-      state.scan_l = -el;
+      state.openPair();
       return true;
     };
     while (state.scan_i < state.n && rows.size() < kBlock) {
