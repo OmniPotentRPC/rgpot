@@ -304,6 +304,7 @@ if(NOT RGPOT_RPC_CLIENT_ONLY)
       CppCore/rgpot/Born/BornPot.cc
       CppCore/rgpot/Born/BornImages.cc
       CppCore/rgpot/Mie/MiePot.cc
+      CppCore/rgpot/Mie/MieImages.cc
       CppCore/rgpot/simd/dispatch.cc
       CppCore/rgpot/simd/scalar_kernels.cc
       CppCore/rgpot/CuH2/cuh2Utils.cc
@@ -534,6 +535,7 @@ if(NOT RGPOT_RPC_CLIENT_ONLY)
       CppCore/rgpot/Born/BornPot.cc
       CppCore/rgpot/Born/BornImages.cc
       CppCore/rgpot/Mie/MiePot.cc
+      CppCore/rgpot/Mie/MieImages.cc
       CppCore/rgpot/Gupta/gupta.c
       CppCore/rgpot/SuttonChen/SuttonChenPot.cc
       CppCore/rgpot/SuttonChen/SuttonChenScales.cc

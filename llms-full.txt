@@ -22667,6 +22667,10 @@ explicit MiePot(const MieConfig &c);
   With `shift` set, the energy subtracts the unshifted pair energy at the
   cutoff, and the force is the derivative of the unshifted pair.
   `caps().periodic` is true and `caps().stress` is true.
+  While twice the cutoff is at most every face spacing, each partner contributes
+  its minimum image.
+  A narrower face sums every periodic image inside the cutoff, including an
+  atom's own lattice translations.
   The call writes the stress when `ForceInput::compute_stress` is true and the
   cell volume is positive.
   A return from that request carries the tensor.
