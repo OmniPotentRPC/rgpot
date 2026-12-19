@@ -118,6 +118,8 @@ test_list_parity_selftest | tests python | py CppCore/tests/check_test_registry.
 check_test_registry_selftest | tests python | py CppCore/tests/test_check_test_registry.py |
 # Host script. A stand-in replaces wine, including under a cross build.
 wine_wrapper_signal | tests python linux | py ci/gha/test_wine_wrapper.py timeout=20 |
+# Host script. A stub records the compiler the runtime-library build sees.
+reduced_runtime_cc | tests python linux | py ci/gha/test_reduced_runtime_cc.py timeout=30 |
 
 # Runnable examples.
 CallCuH2Pot | tests core examples fortran | custom workdir=. | @examples
