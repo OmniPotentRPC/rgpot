@@ -7078,10 +7078,11 @@ in `CppCore/rgpot/SuttonChen/SuttonChenScales.cc`, which set `c`, `n` and `m` to
 the table values and take only `epsilon` and `a` from the row.
 
 In the Rust pair kernels, `fcc_power_sum` uses the `Sum2` accumulator from
-[rgsafemath](https://rgsafemath.rgoswami.me/). For an inverse power of 104, each of the six second
-neighbours contributes less than one spacing between floating point
-numbers at 12. Together they change the rounded lattice sum. The cutoff
-and the FCC site selection are the same for each power.
+[rgsafemath](https://rgsafemath.rgoswami.me/).
+For an inverse power of 104, each of the six second neighbours contributes less
+than one spacing between floating point numbers at 12.
+Together they change the rounded lattice sum.
+The cutoff and the FCC site selection are the same for each power.
 
 The
 `pair_coeff` and `rgpot-eval` route sets `periodic` true and leaves `stress` false (`engines/pot_spec.cpp`).
@@ -42769,17 +42770,22 @@ URL: https://rgpot.rgoswami.me/citing.html
 ## Record the engine and the potential
 
 Give the rgpot release and the potential used to compute energies and forces.
-Include the parameter file or the model identifier. Two calculations with
-the same driver can give different results if they load different weights.
+Include the parameter file or the model identifier.
+Two calculations with the same driver can give different results if they load
+different weights.
 
-The software entry covers rgpot. For the Metatomic backend, include the
-[Metatensor and Metatomic paper](https://doi.org/10.1063/5.0304911) and the reference for the model you ran.
-The entries come from [the runtime citation registry](https://github.com/OmniPotentRPC/rgpot/blob/main/citations.toml).
+The software entry covers rgpot.
+For the Metatomic backend, include the
+[Metatensor and Metatomic paper](https://doi.org/10.1063/5.0304911) and the
+reference for the model you ran.
+The entries come from
+[the runtime citation registry](https://github.com/OmniPotentRPC/rgpot/blob/main/citations.toml).
 
 ## Searches with eOn
 
-For a path or saddle search, use the collection to look up the algorithm
-that called the potential. Choose the papers that apply to the calculation.
+For a path or saddle search, use the collection to look up the algorithm that
+called the potential.
+Choose the papers that apply to the calculation.
 
 ---
 
