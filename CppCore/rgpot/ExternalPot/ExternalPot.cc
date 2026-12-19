@@ -8,7 +8,7 @@
 #include "rgpot/abi/ProfileLoader.hpp"
 #include "rgpot/ExternalPot/md_units.hpp"
 #include "rgpot/LennardJones/LJPot.hpp"
-#include "rgpot/nlist/detail/OrthorhombicCell.hpp"
+#include "rgpot/nlist/detail/SkewCell.hpp"
 #include "rgpot/stress.hpp"
 #include "rgpot/MDSession/ProjectedLangevin.hpp"
 #include "rgpot/engine_c_abi.h"
@@ -514,86 +514,11 @@ void check_geometry(const ForceInput &in, const ForceOut *out) {
   }
 }
 
-double cell_determinant(const double box[9]) {
-  return box[0] * (box[4] * box[8] - box[5] * box[7]) -
-         box[1] * (box[3] * box[8] - box[5] * box[6]) +
-         box[2] * (box[3] * box[7] - box[4] * box[6]);
-}
-
-// Bound on |det| after each row is scaled to unit Euclidean length.
-//
-// The unnormalized expansion is bounded by 32 * eps * n0 * n1 * n2, where
-// n0, n1, n2 are the Euclidean row norms and eps is
-// numeric_limits<double>::epsilon(). Each of the six triple products is at
-// most that product N, so their absolute sum is at most 6N. One product is
-// rounded five times. With unit roundoff u = eps/2 the forward error is at
-// most gamma_5 * 6N, and gamma_5 * 6 is less than 16 * eps. A rank-1 row
-// stored as a rounded scalar multiple, or a rank-2 row stored as a rounded
-// combination of the other two, perturbs at most nine entries. One entry
-// moves the determinant by at most 2*u*N, and nine entries are 9 * eps * N.
-// The expansion and the perturbations together are under 25 * eps * N. The
-// factor 32 leaves margin over that sum. Dividing each row by its norm
-// makes N equal to 1, so the bound on the normalized determinant is
-// 32 * eps. The same residual that the unnormalized test meant to catch is
-// then independent of a uniform scale.
-//
-// Each row is divided by its largest absolute entry before the hypotenuse,
-// so a finite row of size 1e200 does not overflow the norm. A zero row, or
-// a scale that is not finite, returns a quiet NaN.
-constexpr double k_normalized_bound =
-    32.0 * std::numeric_limits<double>::epsilon();
-
-double row_normalized_det(const double box[9]) {
-  double rows[9];
-  for (int row = 0; row < 3; ++row) {
-    const int b = 3 * row;
-    const double maxabs =
-        std::max(std::abs(box[b]),
-                 std::max(std::abs(box[b + 1]), std::abs(box[b + 2])));
-    if (!(maxabs > 0.0) || !std::isfinite(maxabs)) {
-      return std::numeric_limits<double>::quiet_NaN();
-    }
-    const double x = box[b] / maxabs;
-    const double y = box[b + 1] / maxabs;
-    const double z = box[b + 2] / maxabs;
-    const double norm = std::hypot(x, y, z);
-    if (!(norm > 0.0) || !std::isfinite(norm)) {
-      return std::numeric_limits<double>::quiet_NaN();
-    }
-    rows[b] = x / norm;
-    rows[b + 1] = y / norm;
-    rows[b + 2] = z / norm;
-  }
-  return cell_determinant(rows);
-}
-
-// Largest sum of absolute values in a row. An overflowing sum is infinite.
-double cell_inf_norm(const double box[9]) {
-  double norm = 0.0;
-  for (int row = 0; row < 3; ++row) {
-    const int b = 3 * row;
-    const double sum =
-        (std::abs(box[b]) + std::abs(box[b + 1])) + std::abs(box[b + 2]);
-    if (sum > norm) {
-      norm = sum;
-    }
-  }
-  return norm;
-}
-
-bool zero_row(const double box[9]) {
-  for (int row = 0; row < 3; ++row) {
-    const int b = 3 * row;
-    if (std::hypot(box[b], box[b + 1], box[b + 2]) == 0.0) {
-      return true;
-    }
-  }
-  return false;
-}
-
 // Two or more atoms are checked here, before the neighbour list and before
 // a native engine. Fewer than two atoms returns before any of the throws.
-// The function throws in four places.
+// The accept or reject decision is nlist::detail::singularSkewGate.
+// The one-atom Lennard-Jones image walk calls that same decision.
+// The function throws in two places.
 //
 // An entry that is not finite is rejected first. That finite-entry
 // check is what rejects a diagonal of positive infinity. The cell is
@@ -604,8 +529,8 @@ bool zero_row(const double box[9]) {
 // that is not positive records no stress. A native engine is still
 // called for that orthorhombic cell and also records no stress.
 //
-// A skew cell is singular in three cases. The three throws below are
-// those cases. The stored cofactor determinant is not one of them. An
+// A skew cell is singular in three cases. Those three cases share one
+// throw. The stored cofactor determinant is not one of them. An
 // infinite value, or a value that is not a number, does not make this
 // function reject a cell whose row sums are finite and whose
 // row-normalized determinant is finite and larger than the bound.
@@ -664,9 +589,9 @@ bool zero_row(const double box[9]) {
 // have a stored determinant that is not a number and a row-normalized
 // determinant of zero, so this comparison rejects them. Without this
 // comparison the cell raises linkcell: singular or non-positive cell and
-// LJPot, GromacsPot and OpenMMPot return no energy. LJPot does not apply
-// the comparison, so it raises that linkcell message on the path that is
-// built. A rank-2 residual that this comparison rejects is reported by
+// LJPot, GromacsPot and OpenMMPot return no energy. LJPot's pair walk does
+// not apply the comparison, so it raises that linkcell message on the path
+// that is built. A rank-2 residual that this comparison rejects is reported by
 // the neighbour list, which LJPot reaches, as periodic cell is too ill
 // conditioned to bin. The cell with rows (1, 0, 0), (1, 1e-10, 0) and
 // (0, 0, 1) is a different case: the comparison accepts it. In process
@@ -676,23 +601,13 @@ void reject_singular_skew_cell(const ForceInput &in) {
   if (in.nAtoms < 2 || in.box == nullptr) {
     return;
   }
-  for (int i = 0; i < 9; ++i) {
-    if (!std::isfinite(in.box[i])) {
-      throw std::invalid_argument("periodic cell must be finite");
-    }
-  }
-  if (nlist::detail::orthorhombicCell(in.box)) {
+  switch (nlist::detail::singularSkewGate(in.box)) {
+  case nlist::detail::SkewCellGate::NonFinite:
+    throw std::invalid_argument("periodic cell must be finite");
+  case nlist::detail::SkewCellGate::Singular:
+    throw std::invalid_argument("periodic cell must be nonsingular");
+  case nlist::detail::SkewCellGate::Accept:
     return;
-  }
-  if (zero_row(in.box)) {
-    throw std::invalid_argument("periodic cell must be nonsingular");
-  }
-  if (!std::isfinite(cell_inf_norm(in.box))) {
-    throw std::invalid_argument("periodic cell must be nonsingular");
-  }
-  const double scaled = row_normalized_det(in.box);
-  if (std::isfinite(scaled) && std::abs(scaled) <= k_normalized_bound) {
-    throw std::invalid_argument("periodic cell must be nonsingular");
   }
 }
 
