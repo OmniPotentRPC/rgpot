@@ -7,6 +7,12 @@
 # Usage: ci/gha/build-linkcell.sh [RUST_TARGET]
 # Needs git and cargo. With a windows-gnu RUST_TARGET on a Linux host the
 # exported path is the one wine sees.
+# RGPOT_LINKCELL_SANITIZE is empty or thread.
+# Empty, the default, is this release build.
+# thread rebuilds the standard library with the thread sanitizer and
+# links the shared library with the caller's clang.
+# Unless LINKCELL_OPENMP is already set, thread turns OpenMP off.
+# Any other value is an error.
 set -euo pipefail
 root="$(cd "$(dirname "$0")/../.." && pwd)"
 pin="$root/third_party/linkcell/PIN"
@@ -14,6 +20,18 @@ rev=$(awk '$1 == "linkcell" { print $2 }' "$pin")
 url=$(awk '$1 == "url" { print $2 }' "$pin")
 header=$(awk '$1 == "path" { print $2 }' "$pin")
 target="${1:-}"
+# Reject a typo before the fetch. Empty and thread are the only values.
+case "${RGPOT_LINKCELL_SANITIZE:-}" in
+  "")
+    ;;
+  thread)
+    ;;
+  *)
+    echo "RGPOT_LINKCELL_SANITIZE=${RGPOT_LINKCELL_SANITIZE} is not a known value" >&2
+    echo "known values are an empty string and thread" >&2
+    exit 1
+    ;;
+esac
 src="${RUNNER_TEMP:-${TMPDIR:-/tmp}}/linkcell-$rev"
 
 if [ ! -f "$src/Cargo.toml" ]; then
@@ -54,11 +72,45 @@ case "${target:-$(uname -s)}" in
     ;;
 esac
 
+# thread instruments the cdylib the sanitized process dlopens.
+# --target keeps those rustflags off the build script.
+# -Zexternal-clangrt skips the runtime rustc would link.
+# -fsanitize=thread leaves __tsan_* undefined, so the loader binds
+# them to the runtime already linked into the interpreter.
+# A set LINKCELL_OPENMP is left as the caller wrote it.
+# Unset, OpenMP is turned off and the cdylib does not link libgomp.
+cargo_std=()
+if [ "${RGPOT_LINKCELL_SANITIZE:-}" = "thread" ]; then
+  if [ -z "${LINKCELL_OPENMP+x}" ]; then
+    export LINKCELL_OPENMP=0
+  fi
+  linker="${CC:-clang}"
+  host="$("${RUSTC:-rustc}" -vV | awk '/^host:/ { print $2; exit }')"
+  if [ -z "${host}" ]; then
+    echo "RGPOT_LINKCELL_SANITIZE=thread: rustc did not report a host" >&2
+    exit 1
+  fi
+  if [ -z "${target}" ]; then
+    target="${host}"
+  fi
+  tsan_flags="-Zsanitizer=thread -Zexternal-clangrt -C linker=${linker} -C link-arg=-fsanitize=thread"
+  if [ -n "${RUSTFLAGS:-}" ]; then
+    export RUSTFLAGS="${RUSTFLAGS} ${tsan_flags}"
+  else
+    export RUSTFLAGS="${tsan_flags}"
+  fi
+  cargo_std=("-Zbuild-std=std,panic_abort")
+fi
+
+# Bash 3.2 treats "${cargo_std[@]}" as unbound when the array is empty.
+# The + form is the one rgpot_reduced_build.sh uses for an empty array.
 if [ -n "$target" ]; then
-  cargo build --manifest-path "$src/Cargo.toml" --release --locked --lib --target "$target"
+  cargo build --manifest-path "$src/Cargo.toml" --release --locked --lib \
+    --target "$target" ${cargo_std[@]+"${cargo_std[@]}"}
   out="$src/target/$target/release"
 else
-  cargo build --manifest-path "$src/Cargo.toml" --release --locked --lib
+  cargo build --manifest-path "$src/Cargo.toml" --release --locked --lib \
+    ${cargo_std[@]+"${cargo_std[@]}"}
   out="$src/target/release"
 fi
 

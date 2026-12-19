@@ -119,6 +119,17 @@ Setting =RGPOT_LINKCELL_REPORT= prints that line to standard error when the
 library is loaded.
 The declarations are in =rgpot/nlist/Linkcell.hpp=.
 
+The linkcell build reads =RGPOT_LINKCELL_SANITIZE=.
+Empty, the default, is the release library.
+=thread= rebuilds the standard library with =-Zsanitizer=thread= and
+=-Zbuild-std=, and links that shared library with the caller's clang.
+=__tsan_*= stays undefined, so the loader binds it to the runtime already linked
+into the interpreter.
+Any other value stops the build.
+Unless =LINKCELL_OPENMP= is already set, =thread= turns OpenMP off.
+The rgpot ThreadSanitizer job sets the value to =thread=.
+Other jobs leave the variable empty.
+
 ** Threads
 
 Distinct =Table=, =Builder= and =Walk= objects may be used from different

@@ -15,6 +15,12 @@
 # LINKCELL_OPENMP is passed through when the caller sets it, including
 # an empty value. linkcell treats empty like a request for OpenMP,
 # which is also what an unset variable means.
+# RGPOT_LINKCELL_SANITIZE is empty or thread.
+# Empty, the default, leaves the linkcell build on its release flags.
+# thread asks that build for a thread-sanitizer library.
+# Any other value is an error.
+# Caller CFLAGS, CXXFLAGS and RUSTFLAGS stay stripped either way.
+# The linkcell build adds its own sanitizer flags when thread is set.
 # RGPOT_REDUCED_BUILD_FUNCTIONS_ONLY=1 defines the helpers and returns.
 # The runtime-compiler test sources the file that way.
 set -euo pipefail
@@ -71,6 +77,9 @@ ensure_cargo() {
 # when the value is non-empty. A set but empty value is treated as
 # unset, so an empty CC is not forwarded.
 # LINKCELL_OPENMP is passed through when the caller set it.
+# RGPOT_LINKCELL_SANITIZE=thread is passed through to the linkcell
+# build. Any other non-empty value is an error. Empty is the release
+# build, and caller sanitizer flags stay stripped.
 # The build scripts append the paths to GITHUB_ENV when that file is set.
 ensure_runtime_library() {
   local label="$1"
@@ -78,6 +87,19 @@ ensure_runtime_library() {
   local var="$3"
   local current out path status name
   local -a args
+  if [ "${label}" = "linkcell" ]; then
+    case "${RGPOT_LINKCELL_SANITIZE:-}" in
+      "")
+        ;;
+      thread)
+        ;;
+      *)
+        echo "RGPOT_LINKCELL_SANITIZE=${RGPOT_LINKCELL_SANITIZE} is not a known value" >&2
+        echo "known values are an empty string and thread" >&2
+        exit 1
+        ;;
+    esac
+  fi
   current="${!var:-}"
   # A caller-supplied path is kept. Do not rebuild or replace it.
   if [ -n "${current}" ]; then
@@ -110,6 +132,9 @@ ensure_runtime_library() {
   fi
   if [ -n "${LINKCELL_OPENMP+x}" ]; then
     args+=("LINKCELL_OPENMP=${LINKCELL_OPENMP}")
+  fi
+  if [ "${label}" = "linkcell" ] && [ "${RGPOT_LINKCELL_SANITIZE:-}" = "thread" ]; then
+    args+=("RGPOT_LINKCELL_SANITIZE=thread")
   fi
   # A failing command substitution would trip set -e before the
   # diagnostic below, and it would hide the builder's own output.
