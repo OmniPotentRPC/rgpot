@@ -21,7 +21,9 @@ set -euo pipefail
 
 # Names of variables this process can see, including ones bash will not
 # expand (CC_x86_64-unknown-linux-gnu is one). python reads the
-# environment block. /proc/self/environ is the fallback, then compgen.
+# environment block. Without python, /proc/self/environ holds only the
+# environment this shell started with, so compgen adds the variables
+# it exported since then. A name may be listed twice.
 runtime_env_names() {
   if command -v python3 >/dev/null 2>&1 \
     && python3 -c 'import os; print("\n".join(os.environ))'; then
@@ -36,7 +38,6 @@ runtime_env_names() {
     while IFS= read -r -d '' entry || [ -n "${entry}" ]; do
       printf '%s\n' "${entry%%=*}"
     done < /proc/self/environ
-    return 0
   fi
   compgen -e
 }

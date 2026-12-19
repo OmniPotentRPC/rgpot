@@ -89,8 +89,11 @@ export CPP=cpp
 export CFLAGS='-fsanitize=thread'
 export CXXFLAGS='-fsanitize=thread'
 export TARGET_CC=clang
+export TARGET_CXX=clang++
 export HOST_CC=clang
+export HOST_CXX=clang++
 export CC_x86_64_unknown_linux_gnu=clang
+export CXX_x86_64_unknown_linux_gnu=clang++
 export HOST_CFLAGS='-Ikeep'
 export TARGET_CFLAGS='-Ikeep-target'
 export CFLAGS_x86_64_unknown_linux_gnu='-Ikeep-triple'
@@ -105,8 +108,11 @@ assert_absent CPP
 assert_absent CFLAGS
 assert_absent CXXFLAGS
 assert_absent TARGET_CC
+assert_absent TARGET_CXX
 assert_absent HOST_CC
+assert_absent HOST_CXX
 assert_absent CC_x86_64_unknown_linux_gnu
+assert_absent CXX_x86_64_unknown_linux_gnu
 assert_absent LINKCELL_OPENMP
 assert_exact HOST_CFLAGS '-Ikeep'
 assert_exact TARGET_CFLAGS '-Ikeep-target'
@@ -159,6 +165,36 @@ assert_exact CC foo
 assert_exact CXX bar
 assert_exact LINKCELL_OPENMP 0
 assert_absent CFLAGS
+
+# A set but empty LINKCELL_OPENMP is passed through as it is, also
+# when the caller did not export it.
+unset LINKCELL_OPENMP
+LINKCELL_OPENMP=
+run_build
+if ! grep -qx 'LINKCELL_OPENMP=' "${report}"; then
+  fail "an empty LINKCELL_OPENMP did not reach the runtime build"
+fi
+unset LINKCELL_OPENMP
+
+# Without python the names come from /proc/self/environ and compgen.
+# A CC exported after the shell started is only in compgen.
+nopy="${work}/nopy"
+mkdir -p "${nopy}"
+for tool in bash env awk; do
+  ln -s "$(command -v "${tool}")" "${nopy}/${tool}"
+done
+ln -s "${work}/bin/cargo" "${nopy}/cargo"
+# shellcheck disable=SC2016
+env -i PATH="${nopy}" HOME="${work}" "${nopy}/bash" -c '
+set -euo pipefail
+export CC=clang
+export CXX=clang++
+export RGPOT_REDUCED_BUILD_FUNCTIONS_ONLY=1
+source "$1"
+ensure_runtime_library linkcell "$2" RGPOT_LINKCELL_LIBRARY
+' bash "${build}" "${stub}"
+assert_absent CC
+assert_absent CXX
 
 # A hyphenated CC_<target> is not a bash name. Inject it and require
 # that the runtime build does not see it.
