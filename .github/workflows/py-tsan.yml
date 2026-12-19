@@ -73,6 +73,16 @@ on:
         required: false
         type: string
         default: ""
+      linkcell-sanitize:
+        description: >-
+          Value of RGPOT_LINKCELL_SANITIZE while liblinkcell is built.
+          Empty, the default, is the release library.
+          thread rebuilds it with -Zsanitizer=thread and -Zbuild-std
+          on the rust-toolchain nightly, whose LLVM major must match clang.
+          Anything else fails the job.
+        required: false
+        type: string
+        default: ""
 
 permissions:
   contents: read
@@ -120,6 +130,7 @@ jobs:
           SETUP_SCRIPT: ${{ inputs.setup-script }}
           PYTEST_ARGS: ${{ inputs.pytest-args }}
           RGPOT_LINKCELL_THREADS: ${{ inputs.linkcell-threads }}
+          RGPOT_LINKCELL_SANITIZE: ${{ inputs.linkcell-sanitize }}
           IMAGE: ${{ matrix.target.image }}
           BUILD_NUMPY: ${{ matrix.target.build_numpy }}
           BOOTSTRAP_CPYTHON: ${{ matrix.target.bootstrap }}
@@ -139,6 +150,128 @@ jobs:
           #!/usr/bin/env bash
           set -euo pipefail
           trap 'chmod -R a+rwX /tsan-host 2>/dev/null || true' EXIT
+          # The dated nightly stays on the LLVM major of the image clang.
+          # rustc moved to LLVM 22 on 2026-01-28.
+          nightly_ready=0
+          ensure_nightly() {
+            if [ "${nightly_ready}" -eq 1 ]; then
+              return 0
+            fi
+            if ! command -v curl >/dev/null 2>&1 || ! command -v git >/dev/null 2>&1; then
+              bash /src/ci/gha/apt-install.sh ca-certificates curl git
+            fi
+            if ! command -v rustup >/dev/null 2>&1; then
+              curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs \
+                | sh -s -- -y --default-toolchain none --profile minimal
+            fi
+            # shellcheck disable=SC1091
+            if [ -f "${HOME}/.cargo/env" ]; then
+              source "${HOME}/.cargo/env"
+            fi
+            rustup toolchain install "${RUST_TOOLCHAIN}" --component rust-src --profile minimal
+            rustup default "${RUST_TOOLCHAIN}"
+            nightly_ready=1
+          }
+          read_clang_major() {
+            "$1" -dM -E -x c /dev/null 2>/dev/null | awk '/^#define __clang_major__ / { print $3 }'
+          }
+          check_llvm_majors() {
+            local cxx clang_major rust_major
+            cxx="${CXX}"
+            clang_major="$(read_clang_major "${cxx}")"
+            rust_major="$(rustc -vV | awk '/^LLVM version:/ { split($3, a, "."); print a[1] }')"
+            echo "clang version: $("${cxx}" --version | head -n 1)"
+            echo "rustc version: $(rustc -vV | awk '/^rustc / { print; exit }')"
+            echo "clang LLVM major ${clang_major}"
+            echo "rustc LLVM major ${rust_major}"
+            if [ -z "${clang_major}" ] || [ -z "${rust_major}" ] || [ "${clang_major}" != "${rust_major}" ]; then
+              echo "clang and rustc LLVM majors differ" >&2
+              exit 1
+            fi
+          }
+          as_root() {
+            if [ "$(id -u)" -eq 0 ]; then
+              "$@"
+            else
+              sudo "$@"
+            fi
+          }
+          # A clang whose major differs from rustc cannot share one TSan runtime.
+          # apt.llvm.org has clang-${major} for this Ubuntu codename when the
+          # image clang is older, as on the free-threaded 3.13 bootstrap.
+          install_clang_major() {
+            local major="$1"
+            local codename key
+            codename="$(. /etc/os-release && printf '%s' "${VERSION_CODENAME}")"
+            if [ -z "${codename}" ]; then
+              echo "cannot name the distro codename for clang-${major}" >&2
+              exit 1
+            fi
+            bash /src/ci/gha/apt-install.sh ca-certificates curl
+            key=/etc/apt/trusted.gpg.d/apt.llvm.org.asc
+            if [ ! -f "${key}" ]; then
+              curl -fsSL https://apt.llvm.org/llvm-snapshot.gpg.key | as_root tee "${key}" >/dev/null
+            fi
+            printf 'deb [signed-by=%s] https://apt.llvm.org/%s/ llvm-toolchain-%s-%s main\n' \
+              "${key}" "${codename}" "${codename}" "${major}" \
+              | as_root tee /etc/apt/sources.list.d/llvm-toolchain.list >/dev/null
+            if ! bash /src/ci/gha/apt-install.sh "clang-${major}"; then
+              echo "clang-${major} did not install" >&2
+              exit 1
+            fi
+          }
+          ensure_matching_clang() {
+            local rust_major cc got
+            rust_major="$(rustc -vV | awk '/^LLVM version:/ { split($3, a, "."); print a[1] }')"
+            if [ -z "${rust_major}" ]; then
+              echo "rustc did not report an LLVM major" >&2
+              exit 1
+            fi
+            cc="${CC:-}"
+            if [ -z "${cc}" ] && command -v clang >/dev/null 2>&1; then
+              cc=clang
+            fi
+            got=""
+            if [ -n "${cc}" ] && command -v "${cc}" >/dev/null 2>&1; then
+              got="$(read_clang_major "${cc}")"
+            fi
+            if [ "${got}" != "${rust_major}" ]; then
+              if ! command -v "clang-${rust_major}" >/dev/null 2>&1; then
+                install_clang_major "${rust_major}"
+              fi
+              cc="clang-${rust_major}"
+              got="$(read_clang_major "${cc}")"
+              export CXX="clang++-${rust_major}"
+            elif [ -z "${CXX:-}" ]; then
+              case "${cc}" in
+                clang) export CXX=clang++ ;;
+                clang-*) export CXX="clang++-${cc#clang-}" ;;
+                *) export CXX="${cc}" ;;
+              esac
+            fi
+            if [ "${got}" != "${rust_major}" ]; then
+              echo "clang LLVM major ${got:-missing} does not match rustc LLVM major ${rust_major}" >&2
+              exit 1
+            fi
+            export CC="${cc}"
+            echo "clang LLVM major ${got} matches rustc"
+          }
+          case "${RGPOT_LINKCELL_SANITIZE:-}" in
+            ""|thread)
+              ;;
+            *)
+              echo "RGPOT_LINKCELL_SANITIZE=${RGPOT_LINKCELL_SANITIZE} is not a known value" >&2
+              echo "known values are an empty string and thread" >&2
+              exit 1
+              ;;
+          esac
+          # Match clang's LLVM major to rustc before the 3.13 bootstrap.
+          # The interpreter is built with -fsanitize=thread. liblinkcell
+          # keeps __tsan_* undefined so they bind to that runtime.
+          if [ "${RGPOT_LINKCELL_SANITIZE:-}" = "thread" ]; then
+            ensure_nightly
+            ensure_matching_clang
+          fi
           if [ -n "${BOOTSTRAP_CPYTHON:-}" ]; then
             # cpython-tsan:3.13t lists an amd64 manifest the registry does
             # not serve. Build that interpreter here instead. Install llvm
@@ -151,7 +284,7 @@ jobs:
             tar -C /tmp -xzf /tmp/cpython.tar.gz
             (
               cd "/tmp/cpython-${BOOTSTRAP_CPYTHON}"
-              CC=clang CXX=clang++ ./configure \
+              CC="${CC:-clang}" CXX="${CXX:-clang++}" ./configure \
                 --prefix=/opt/python-tsan \
                 --disable-gil \
                 --with-thread-sanitizer \
@@ -181,6 +314,9 @@ jobs:
           export CFLAGS="${CFLAGS:-} -fsanitize=thread -fno-omit-frame-pointer -g -ffp-contract=off"
           export CXXFLAGS="${CXXFLAGS:-} -fsanitize=thread -fno-omit-frame-pointer -g -ffp-contract=off"
           export LDFLAGS="${LDFLAGS:-} -fsanitize=thread"
+          if [ "${RGPOT_LINKCELL_SANITIZE:-}" = "thread" ]; then
+            check_llvm_majors
+          fi
           export PIP_BREAK_SYSTEM_PACKAGES=1
           if [ -n "${APT_PACKAGES}" ]; then
             # shellcheck disable=SC2086
@@ -191,27 +327,8 @@ jobs:
               echo "missing Rust crate /src/${PKG}/${RUST_CRATE}/Cargo.toml" >&2
               exit 1
             fi
-            if ! command -v git >/dev/null 2>&1; then
-              bash /src/ci/gha/apt-install.sh git ca-certificates
-            fi
-            # LLVM 21 nightly. rustc moved to LLVM 22 on 2026-01-28, and the
-            # image clang is LLVM 21. The dated toolchain keeps the majors equal.
-            curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --default-toolchain none --profile minimal
-            # shellcheck disable=SC1091
-            source "${HOME}/.cargo/env"
-            rustup toolchain install "${RUST_TOOLCHAIN}" --component rust-src --profile minimal
-            rustup default "${RUST_TOOLCHAIN}"
-            cxx="${CXX}"
-            clang_major="$("$cxx" -dM -E -x c /dev/null | awk '/^#define __clang_major__ / { print $3 }')"
-            rust_major="$(rustc -vV | awk '/^LLVM version:/ { split($3, a, "."); print a[1] }')"
-            echo "clang version: $("$cxx" --version | head -n 1)"
-            echo "rustc version: $(rustc -vV | awk '/^rustc / { print; exit }')"
-            echo "clang LLVM major ${clang_major}"
-            echo "rustc LLVM major ${rust_major}"
-            if [ -z "${clang_major}" ] || [ -z "${rust_major}" ] || [ "${clang_major}" != "${rust_major}" ]; then
-              echo "clang and rustc LLVM majors differ" >&2
-              exit 1
-            fi
+            ensure_nightly
+            check_llvm_majors
           fi
           "$PY" -m pip install -U pip
           "$PY" -m pip install nanobind scikit-build-core cmake ninja pytest pytest-timeout pytest-run-parallel
@@ -241,6 +358,16 @@ jobs:
           fi
           if [ -n "${cmake_args}" ]; then
             export CMAKE_ARGS="${cmake_args}"
+          fi
+          if [ "${RGPOT_LINKCELL_SANITIZE:-}" = "thread" ]; then
+            # The reduced build drops CC. Put the matching clang back for
+            # the linkcell link, and only when the caller did not choose one.
+            if [ -z "${RGPOT_RUNTIME_CC:-}" ]; then
+              export RGPOT_RUNTIME_CC="${CC}"
+            fi
+            if [ -z "${RGPOT_RUNTIME_CXX:-}" ]; then
+              export RGPOT_RUNTIME_CXX="${CXX}"
+            fi
           fi
           if [ -n "${SETUP_SCRIPT}" ]; then
             export ROOT=/src
@@ -332,6 +459,7 @@ jobs:
             -e PKG -e TEST_PATH -e IMPORTS -e EXTRAS -e RUST_CRATE -e RUST_ARCHIVE -e TSAN_CMAKE_ARGS -e RUST_TOOLCHAIN \
             -e APT_PACKAGES -e SETUP_SCRIPT -e PYTEST_ARGS -e BUILD_NUMPY -e BOOTSTRAP_CPYTHON \
             -e RGPOT_LINKCELL_THREADS \
+            -e RGPOT_LINKCELL_SANITIZE \
             -v "$GITHUB_WORKSPACE":/src \
             -v "${tsan_dir}":/tsan-host \
             -w /src \
