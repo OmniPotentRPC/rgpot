@@ -183,9 +183,24 @@ def _doxyrest_unrendered(app, env, node, contnode):
     return None
 
 
+def _keep_content_ids(_app, doctree, _docname):
+    """Keep permalinks on tables and equations inside Shibuya scroll containers."""
+    from docutils import nodes
+
+    for box in doctree.findall(nodes.container):
+        if len(box) != 1 or not box["ids"]:
+            continue
+        if not {"table-wrapper", "math-wrapper"}.intersection(box["classes"]):
+            continue
+        child = box[0]
+        if isinstance(child, nodes.table | nodes.math_block):
+            box["ids"] = [key for key in box["ids"] if key not in child["ids"]]
+
+
 def setup(app):
     from pygments.lexers.special import TextLexer
 
     # Pygments has no LAMMPS input lexer.
     app.add_lexer("lammps", TextLexer)
+    app.connect("doctree-resolved", _keep_content_ids)
     app.connect("missing-reference", _doxyrest_unrendered)
