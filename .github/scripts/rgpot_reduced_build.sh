@@ -6,7 +6,135 @@
 # that file is set.
 # PY selects the interpreter (default: python). ROOT is the repository
 # root (default: GITHUB_WORKSPACE, else the working directory).
+# RGPOT_RUNTIME_CC is the C compiler for the linkcell and minimage
+# builds when the value is non-empty. RGPOT_RUNTIME_CXX is the C++
+# compiler for those builds on the same rule. Both default to unset.
+# A set but empty value is treated as unset, so each build keeps its
+# own compiler. An empty CC would make linkcell skip gcc and the cc
+# crate fall back to cc.
+# LINKCELL_OPENMP is passed through when the caller sets it, including
+# an empty value. linkcell treats empty like a request for OpenMP,
+# which is also what an unset variable means.
+# RGPOT_REDUCED_BUILD_FUNCTIONS_ONLY=1 defines the helpers and returns.
+# The runtime-compiler test sources the file that way.
 set -euo pipefail
+
+# Names of variables this process can see, including ones bash will not
+# expand (CC_x86_64-unknown-linux-gnu is one). python reads the
+# environment block. Without python, /proc/self/environ holds only the
+# environment this shell started with, so compgen adds the variables
+# it exported since then. A name may be listed twice.
+runtime_env_names() {
+  if command -v python3 >/dev/null 2>&1 \
+    && python3 -c 'import os; print("\n".join(os.environ))'; then
+    return 0
+  fi
+  if command -v python >/dev/null 2>&1 \
+    && python -c 'import os; print("\n".join(os.environ))'; then
+    return 0
+  fi
+  if [ -r /proc/self/environ ]; then
+    local entry
+    while IFS= read -r -d '' entry || [ -n "${entry}" ]; do
+      printf '%s\n' "${entry%%=*}"
+    done < /proc/self/environ
+  fi
+  compgen -e
+}
+
+ensure_cargo() {
+  if command -v cargo >/dev/null 2>&1; then
+    return 0
+  fi
+  if [ -x "${HOME}/.cargo/bin/cargo" ]; then
+    export PATH="${HOME}/.cargo/bin:${PATH}"
+    return 0
+  fi
+  curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs \
+    | sh -s -- -y --default-toolchain stable --profile minimal
+  export PATH="${HOME}/.cargo/bin:${PATH}"
+}
+
+# The loaders open liblinkcell and libminimage beside the librgpot they
+# loaded. Meson copies those files there when these paths are set at
+# configure time. Build a library only when the caller has not named one.
+# Drop CFLAGS, CXXFLAGS, FFLAGS, FCFLAGS, LDFLAGS and RUSTFLAGS so a
+# sanitizer in the environment is not linked into that library.
+# Also drop CC, CXX and CPP, including the TARGET_, HOST_ and
+# <target> forms of those three names. HOST_CFLAGS, TARGET_CFLAGS,
+# CFLAGS_<target> and CARGO_ENCODED_RUSTFLAGS stay. py-tsan.yml sets
+# none of them, and they still reach the cc crate.
+# linkcell compiles src/knn_region.c with gcc when CC is unset.
+# Clang's -fopenmp does not see gcc's omp.h, so a sanitizer job that
+# exported CC=clang fails this build before the tests run.
+# RGPOT_RUNTIME_CC and RGPOT_RUNTIME_CXX put a chosen compiler back
+# when the value is non-empty. A set but empty value is treated as
+# unset, so an empty CC is not forwarded.
+# LINKCELL_OPENMP is passed through when the caller set it.
+# The build scripts append the paths to GITHUB_ENV when that file is set.
+ensure_runtime_library() {
+  local label="$1"
+  local script="$2"
+  local var="$3"
+  local current out path status name
+  local -a args
+  current="${!var:-}"
+  # A caller-supplied path is kept. Do not rebuild or replace it.
+  if [ -n "${current}" ]; then
+    export "${var}=${current}"
+    printf '%s=%s\n' "${var}" "${current}"
+    return 0
+  fi
+  ensure_cargo
+  args=(-u CFLAGS -u CXXFLAGS -u FFLAGS -u FCFLAGS -u LDFLAGS -u RUSTFLAGS)
+  while IFS= read -r name; do
+    case "${name}" in
+      ''|-*|*[!A-Za-z0-9_-]*)
+        continue
+        ;;
+      CC|CXX|CPP|\
+      TARGET_CC|TARGET_CXX|TARGET_CPP|\
+      HOST_CC|HOST_CXX|HOST_CPP|\
+      CC_*|CXX_*|CPP_*)
+        args+=(-u "${name}")
+        ;;
+    esac
+  done < <(runtime_env_names)
+  # A set but empty value must not become CC= or CXX=. linkcell
+  # treats a present CC as a chosen compiler and then skips gcc.
+  if [ -n "${RGPOT_RUNTIME_CC:-}" ]; then
+    args+=("CC=${RGPOT_RUNTIME_CC}")
+  fi
+  if [ -n "${RGPOT_RUNTIME_CXX:-}" ]; then
+    args+=("CXX=${RGPOT_RUNTIME_CXX}")
+  fi
+  if [ -n "${LINKCELL_OPENMP+x}" ]; then
+    args+=("LINKCELL_OPENMP=${LINKCELL_OPENMP}")
+  fi
+  # A failing command substitution would trip set -e before the
+  # diagnostic below, and it would hide the builder's own output.
+  set +e
+  out="$(env "${args[@]}" bash "${script}" 2>&1)"
+  status=$?
+  set -e
+  path="$(printf '%s\n' "${out}" | awk -v label="${label}" '
+    $1 == label {
+      path = substr($0, index($0, ": ") + 2)
+    }
+    END { print path }
+  ')"
+  if [ "${status}" -ne 0 ] || [ -z "${path}" ] || [ ! -f "${path}" ]; then
+    printf '%s\n' "${out}" >&2
+    echo "the ${label} build produced no library" >&2
+    exit 1
+  fi
+  export "${var}=${path}"
+  printf '%s=%s\n' "${var}" "${path}"
+}
+
+if [ "${RGPOT_REDUCED_BUILD_FUNCTIONS_ONLY:-}" = 1 ]; then
+  return 0
+fi
 
 PY="${PY:-python}"
 ROOT="${ROOT:-${GITHUB_WORKSPACE:-$(pwd)}}"
@@ -57,59 +185,6 @@ cat > /tmp/rgpot-native.ini << EOF
 python = '${EXE}'
 EOF
 
-# The loaders open liblinkcell and libminimage beside the librgpot they
-# loaded. Meson copies those files there when these paths are set at
-# configure time. Build a library only when the caller has not named one,
-# and drop the compiler flags and RUSTFLAGS so a sanitizer in the
-# environment is not linked into it. The build scripts append the paths
-# to GITHUB_ENV when that file is set.
-ensure_cargo() {
-  if command -v cargo >/dev/null 2>&1; then
-    return 0
-  fi
-  if [ -x "${HOME}/.cargo/bin/cargo" ]; then
-    export PATH="${HOME}/.cargo/bin:${PATH}"
-    return 0
-  fi
-  curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs \
-    | sh -s -- -y --default-toolchain stable --profile minimal
-  export PATH="${HOME}/.cargo/bin:${PATH}"
-}
-ensure_runtime_library() {
-  local label="$1"
-  local script="$2"
-  local var="$3"
-  local current out path status
-  current="${!var:-}"
-  # A caller-supplied path is kept. Do not rebuild or replace it.
-  if [ -n "${current}" ]; then
-    export "${var}=${current}"
-    printf '%s=%s\n' "${var}" "${current}"
-    return 0
-  fi
-  ensure_cargo
-  # A failing command substitution would trip set -e before the
-  # diagnostic below, and it would hide the builder's own output.
-  set +e
-  out="$(env -u CFLAGS -u CXXFLAGS -u FFLAGS -u FCFLAGS -u LDFLAGS \
-    -u RUSTFLAGS \
-    bash "${script}" 2>&1)"
-  status=$?
-  set -e
-  path="$(printf '%s\n' "${out}" | awk -v label="${label}" '
-    $1 == label {
-      path = substr($0, index($0, ": ") + 2)
-    }
-    END { print path }
-  ')"
-  if [ "${status}" -ne 0 ] || [ -z "${path}" ] || [ ! -f "${path}" ]; then
-    printf '%s\n' "${out}" >&2
-    echo "the ${label} build produced no library" >&2
-    exit 1
-  fi
-  export "${var}=${path}"
-  printf '%s=%s\n' "${var}" "${path}"
-}
 ensure_runtime_library linkcell \
   "${ROOT}/ci/gha/build-linkcell.sh" RGPOT_LINKCELL_LIBRARY
 ensure_runtime_library minimage \
