@@ -10,6 +10,8 @@
 #include "linkcell.h"
 
 #include <cstddef>
+#include <limits>
+#include <optional>
 #include <string>
 
 // These are for the sources of librgpot and are not exported.
@@ -73,6 +75,61 @@ RGPOT_LINKCELL_HIDDEN BuiltGrid buildGrid(const double *xyz, std::size_t n, cons
 /// Marks this thread as exiting. Later `buildGrid` calls on it return
 /// `cannot_bin` without calling the library. A no-op off Apple.
 RGPOT_LINKCELL_HIDDEN void retireLinkcellThread() noexcept;
+
+/// `kLinkcellThreadsEnv` as an integer for `lc_set_threads`.
+///
+/// A null or blank value asks for no call and leaves `why` empty.
+/// A value that is not one integer sets `why` and asks for no call.
+/// The integer is passed through, including zero and a negative value.
+inline std::optional<int> parseLinkcellThreads(const char *raw, std::string &why) {
+  why.clear();
+  if (raw == nullptr) {
+    return std::nullopt;
+  }
+  const char *begin = raw;
+  while (*begin == ' ' || *begin == '\t' || *begin == '\n' || *begin == '\r') {
+    ++begin;
+  }
+  const char *end = begin;
+  while (*end != '\0') {
+    ++end;
+  }
+  while (end > begin &&
+         (end[-1] == ' ' || end[-1] == '\t' || end[-1] == '\n' || end[-1] == '\r')) {
+    --end;
+  }
+  if (begin == end) {
+    return std::nullopt;
+  }
+  int sign = 1;
+  if (*begin == '+' || *begin == '-') {
+    if (*begin == '-') {
+      sign = -1;
+    }
+    ++begin;
+    if (begin == end) {
+      why = std::string(kLinkcellThreadsEnv) + " is not an integer";
+      return std::nullopt;
+    }
+  }
+  int value = 0;
+  for (const char *cursor = begin; cursor != end; ++cursor) {
+    if (*cursor < '0' || *cursor > '9') {
+      why = std::string(kLinkcellThreadsEnv) + " is not an integer";
+      return std::nullopt;
+    }
+    const int digit = *cursor - '0';
+    if (value > (std::numeric_limits<int>::max() - digit) / 10) {
+      why = std::string(kLinkcellThreadsEnv) + " is outside int";
+      return std::nullopt;
+    }
+    value = value * 10 + digit;
+  }
+  if (sign < 0) {
+    value = -value;
+  }
+  return value;
+}
 
 } // namespace rgpot::nlist::detail
 
