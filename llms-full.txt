@@ -7076,6 +7076,13 @@ The defaults are in `CppCore/rgpot/SuttonChen/SuttonChenPot.hpp`.
 The two rows are the functions `sutton_chen_platinum()` and `sutton_chen_gold()`
 in `CppCore/rgpot/SuttonChen/SuttonChenScales.cc`, which set `c`, `n` and `m` to
 the table values and take only `epsilon` and `a` from the row.
+
+In the Rust pair kernels, `fcc_power_sum` uses the `Sum2` accumulator from
+[rgsafemath](https://rgsafemath.rgoswami.me/). For an inverse power of 104, each of the six second
+neighbours contributes less than one spacing between floating point
+numbers at 12. Together they change the rounded lattice sum. The cutoff
+and the FCC site selection are the same for each power.
+
 The
 `pair_coeff` and `rgpot-eval` route sets `periodic` true and leaves `stress` false (`engines/pot_spec.cpp`).
 
@@ -42417,6 +42424,8 @@ The EMT allocation tracker test locks an atomic flag instead of a
 mutex. operator delete is noexcept, and locking a destroyed mutex
 throws system_error on MSYS2 winpthreads after the test has passed.
 
+`rgpot-pair` accumulates Sutton-Chen FCC lattice sums with rgsafemath, retaining small shell contributions at large inverse powers. Building the Rust workspace requires Rust 1.89 or later.
+
 FeHePot publishes the Cauchy stress when compute_stress is set.
 A force-only evaluation still returns energy and forces only.
 
@@ -42671,6 +42680,8 @@ The potlibc engine header compiles as C with MSVC.
 Its layout checks use _Static_assert when the C dialect has that
 keyword, and a char typedef when it does not.
 
+API links highlight declarations in the manual without jQuery. The footer links the search methods, usage reports and Snapper's one-sentence reading mode.
+
 The reduced Python build keeps linkcell on its own compiler.
 An inherited `CC` made `clang -fopenmp` fail to find `omp.h`.
 The runtime build drops `CC`, `CXX` and `CPP`.
@@ -42709,6 +42720,8 @@ Pair kernels on an orthogonal periodic cell narrower than twice the cutoff sum i
 A sheared cell, or one those bins cannot cover, still reads the linkcell row grid, and walks every pair when that grid cannot bin or the neighbour library has been released on that thread.
 On such a short cell of at least 4096 atoms, `Auto` mode streams the neighbour list instead of storing it, so `retainedPairs` reports 0 there.
 
+The manual links the potential registry, BibTeX entries, the eOn methods collection and release statistics.
+
 The Lennard-Jones one-atom image walk and the GROMACS and OpenMM skew check
 share one cell decision.
 An orthorhombic cell, a non-finite entry, a zero row, a non-finite row sum
@@ -42745,6 +42758,28 @@ A finished test waiting on a pipe that wineserver still holds is the suspected h
 Library, CLI and crate behaviour are unchanged.
 
 `EamTable::zhou_cu` builds the Zhou, Johnson and Wadley copper potential (Phys. Rev. B 69, 144113 (2004)) without a file: its analytic pair, density and embedding functions, with a quintic switch closing the pair and density between 5.0 and 5.5 Angstrom, are sampled into a one-element setfl table and read like one. `zhou_cu_pair`, `zhou_cu_embedding` and `zhou_cu_setfl` expose the functions and the table text.
+
+---
+
+# Citing rgpot
+
+Source: docs/orgmode/citing.org
+URL: https://rgpot.rgoswami.me/citing.html
+
+## Record the engine and the potential
+
+Give the rgpot release and the potential used to compute energies and forces.
+Include the parameter file or the model identifier. Two calculations with
+the same driver can give different results if they load different weights.
+
+The software entry covers rgpot. For the Metatomic backend, include the
+[Metatensor and Metatomic paper](https://doi.org/10.1063/5.0304911) and the reference for the model you ran.
+The entries come from [the runtime citation registry](https://github.com/OmniPotentRPC/rgpot/blob/main/citations.toml).
+
+## Searches with eOn
+
+For a path or saddle search, use the collection to look up the algorithm
+that called the potential. Choose the papers that apply to the calculation.
 
 ---
 
