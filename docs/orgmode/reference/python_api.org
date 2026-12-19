@@ -2266,12 +2266,14 @@ forces.
 
 - =LJPot= sums every image whose separation is at most the cutoff, and the half
   list keeps one of each pair of an atom's own images
-  (=CppCore/rgpot/LennardJones/LJImages.cc= and =CppCore/rgpot/LennardJones/LJPot.cc=).
+  (=CppCore/rgpot/LennardJones/LJImages.cc= and
+  =CppCore/rgpot/LennardJones/LJPot.cc=).
 - =MorsePot= uses that same inclusive walk
   (=CppCore/rgpot/Morse/MorseImages.cc= and =CppCore/rgpot/Morse/MorsePot.cc=).
 - =EAMTablePot= sums every image strictly inside the cutoff, and counts an
   atom's own image
-  (=CppCore/rgpot/EAMTable/EAMTableImages.cc= and =CppCore/rgpot/EAMTable/EAMTablePot.cc=).
+  (=CppCore/rgpot/EAMTable/EAMTableImages.cc= and
+  =CppCore/rgpot/EAMTable/EAMTablePot.cc=).
 - =D2Pot= walks every shift strictly inside the cutoff, including an atom's own
   image
   (=CppCore/rgpot/D2Pot/D2Pot.cc= and =CppCore/rgpot/nlist/NeighbourList.cc=).
@@ -2313,7 +2315,8 @@ inside.
   =rgpot_eam_al.f90=, =rgpot_fehe.f90= and =rgpot_cuh2.f90=).
 - =TersoffPot= uses that table when every atom has atomic number 14, and when
   the species pointer is null
-  (=CppCore/rgpot/fortran/rgpot_tersoff.f90= and =CppCore/rgpot/fortran/FortranPots.cc=).
+  (=CppCore/rgpot/fortran/rgpot_tersoff.f90= and
+  =CppCore/rgpot/fortran/FortranPots.cc=).
   Any other species list is =TersoffSiC=, which keeps one image.
 
 These kernels keep one image, or one layer of neighbouring cells.
