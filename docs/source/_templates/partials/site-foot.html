@@ -1,19 +1,26 @@
 <footer class="sy-foot">
   <div class="sy-foot-inner sy-container mx-auto">
-    <nav aria-label="Site services" style="display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:.25rem .75rem;margin:1.5rem auto;padding:0 .5rem">
-      <a href="https://antics.turtletech.us/" style="display:inline-flex;align-items:center;min-height:44px;max-width:100%">
-        <img src="{{ pathto('_static/badges/antics-badge.svg', 1) }}" width="172" height="36" alt="Stats by Antics"
-             style="max-width:100%;height:auto" loading="lazy" referrerpolicy="no-referrer">
+    <nav class="manual-services" aria-label="Site services">
+      <a href="https://antics.turtletech.us/share/058eb67a-cc74-400e-ae83-7a2acba6e487">
+        <img src="{{ pathto('_static/badges/antics-badge.svg', 1) }}" alt="Stats by Antics"
+             width="172" height="36" loading="lazy">
       </a>
-      <a href="{{ pathto('stats') }}" style="display:inline-flex;align-items:center;min-height:44px;max-width:100%">
-        <img src="{{ pathto('_static/badges/meerkat-badge.svg', 1) }}" width="188" height="36" alt="Tracked with Meerkat"
-             style="max-width:100%;height:auto" loading="lazy" referrerpolicy="no-referrer">
+      <a href="{{ pathto('stats') }}">
+        <img src="{{ pathto('_static/badges/meerkat-badge.svg', 1) }}" alt="Tracked with Meerkat"
+             width="188" height="36" loading="lazy">
       </a>
-      <a href="{{ pathto('citing') }}" style="display:inline-flex;align-items:center;min-height:44px;max-width:100%">
-        <img src="{{ pathto('_static/badges/ookcite-badge.svg', 1) }}" width="172" height="36" alt="Cite with OokCite"
-             style="max-width:100%;height:auto" loading="lazy" referrerpolicy="no-referrer">
+      <a href="https://snapper.turtletech.us/community/">
+        <img src="{{ pathto('_static/badges/snapper-badge.svg', 1) }}" alt="Read with Snapper"
+             width="172" height="36" loading="lazy">
       </a>
-      <span>provided by <a href="https://turtletech.us/" style="text-decoration:underline">TurtleTech ehf</a></span>
+      <a href="{{ pathto('citing') }}">
+        <img src="{{ pathto('_static/badges/ookcite-badge.svg', 1) }}" alt="Cite with OokCite"
+             width="172" height="36" loading="lazy">
+      </a>
+      <button type="button" class="sembr-toggle" aria-pressed="false">
+        One sentence per line <span class="sembr-state">off</span>
+      </button>
+      <span>Provided by <a href="https://turtletech.us/">TurtleTech ehf</a></span>
     </nav>
     <div class="sy-foot-reserved md:flex justify-between items-center">
       {% include "components/foot-copyright.html" %}
