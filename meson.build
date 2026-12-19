@@ -446,8 +446,18 @@ endif
 # (and FortranDecimal.dynamic.lib) in COFF objects. Those libs live next to the
 # compiler under Library/lib on conda-forge / pixi. Search that dir so link.exe
 # gets full paths rather than LNK1104 on a bare DEFAULTLIB name.
+#
+# D3 and D4 static wraps need Fortran even when the in-tree pots are off.
+# Adding the language here does not set has_fortran, so those pots stay off.
+# The search below then records one runtime for every C and C++ consumer.
+_dftd_needs_fortran = get_option('with_dftd3') or get_option('with_dftd4')
+if _dftd_needs_fortran and not has_fortran
+    if not add_languages('fortran', required: true, native: false)
+        error('with_dftd3/with_dftd4 need a Fortran compiler')
+    endif
+endif
 fortran_rt_deps = []
-if has_fortran
+if has_fortran or _dftd_needs_fortran
     _fc = meson.get_compiler('fortran')
     _fc_id = _fc.get_id()
     _fc_rt_names = []
@@ -481,11 +491,18 @@ if has_fortran
     elif _fc_id == 'intel-llvm' or _fc_id == 'intel'
         _fc_rt_names = ['ifcoremt']
     endif
-    # librgpot_cuh2 links as C++. find_library('gfortran') often comes back
-    # as a bare -lgfortran, which gfortran's driver searches and clang/c++
-    # does not (Homebrew keeps the dylib off the default link path). Ask
-    # the compiler for the file and pass that path.
-    if _fc_id == 'gcc'
+    # librgpot_cuh2 and capi_threads link as C++. find_library('gfortran')
+    # often comes back as a bare -lgfortran, which gfortran's driver
+    # searches and clang/c++ does not (Homebrew keeps the dylib off the
+    # default link path). A second bare name beside the compiler file
+    # still fails that link: ld reports library 'gfortran' not found.
+    # auto and compiler-file pass that file only when the compiler prints
+    # an absolute path. A relative name is not accepted. auto then uses
+    # the linker name, and the toolchain search path resolves it.
+    # compiler-file errors instead. linker-name keeps the bare name for
+    # a driver that already searches. The file probe is the gcc id only.
+    _frt_mode = get_option('gfortran_runtime')
+    if _fc_id == 'gcc' and _frt_mode != 'linker-name'
         _fs_rt = import('fs')
         foreach _cand : [
             'libgfortran.dylib',
@@ -576,7 +593,11 @@ if has_fortran
             endforeach
         endif
     endif
-    if fortran_rt_deps.length() == 0
+    # compiler-file refuses the bare name for gfortran. Flang and the
+    # other ids have no compiler-file probe, so they still use find_library
+    # and do not hit the error below.
+    _frt_allow_name = _frt_mode != 'compiler-file' or _fc_id != 'gcc'
+    if fortran_rt_deps.length() == 0 and _frt_allow_name
         foreach _n : _fc_rt_names
             if _fc_rt_dirs.length() > 0
                 _rt = _fc.find_library(_n, dirs: _fc_rt_dirs, required: false)
@@ -591,6 +612,10 @@ if has_fortran
                 endif
             endif
         endforeach
+    elif fortran_rt_deps.length() == 0
+        error(
+            'gfortran_runtime=compiler-file: the compiler did not print an absolute gfortran library path. Use auto or linker-name.',
+        )
     endif
 endif
 
@@ -650,18 +675,10 @@ if get_option('with_xckernel')
     has_xckernel = true
 endif
 
-# Static wrap fallbacks are Fortran archives; they need the language
-# and libgfortran even when the in-tree Fortran pots are off.
-if get_option('with_dftd3') or get_option('with_dftd4')
-    if not add_languages('fortran', required: true, native: false)
-        error('with_dftd3/with_dftd4 need a Fortran compiler')
-    endif
-    _dftd_fc = meson.get_compiler('fortran')
-    _dftd_gfrt = _dftd_fc.find_library('gfortran', required: false)
-    if _dftd_gfrt.found()
-        _deps += _dftd_gfrt
-    endif
-endif
+# The D3/D4 wraps are static Fortran archives. Their runtime is
+# fortran_rt_deps, recorded once above. A find_library('gfortran') here
+# would add a second -lgfortran to every consumer, including a C++ link
+# that does not search the compiler library directory.
 
 has_dftd3 = false
 if get_option('with_dftd3')

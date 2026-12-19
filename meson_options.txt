@@ -74,6 +74,13 @@ option(
     description: 'LAPACK vendor for the dftd4 wrap and nested multicharge',
 )
 option(
+    'gfortran_runtime',
+    type: 'combo',
+    value: 'auto',
+    choices: ['auto', 'compiler-file', 'linker-name'],
+    description: 'How a C or C++ link names the gfortran runtime. The compiler file is used only when gfortran prints an absolute path. Otherwise auto falls back to the linker name and the toolchain search path resolves it. compiler-file is that gfortran probe only and errors when the absolute path is missing. Other Fortran compilers use find_library. linker-name passes -lgfortran.',
+)
+option(
     'with_expr',
     type: 'boolean',
     value: false,
