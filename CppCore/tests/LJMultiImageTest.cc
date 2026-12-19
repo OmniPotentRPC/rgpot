@@ -18,6 +18,8 @@
 #include "DenseHessianOracle.hpp"
 #include "rgpot/LennardJones/LJPot.hpp"
 #include "rgpot/PerAtom.hpp"
+#include "rgpot/nlist/MultiImage.hpp"
+#include "rgpot/nlist/detail/SkewCell.hpp"
 
 using Catch::Matchers::WithinAbs;
 
@@ -651,4 +653,48 @@ TEST_CASE("one atom at extent 1024 still sums its images",
   for (double component : got.force) {
     REQUIRE(component == 0.0);
   }
+}
+
+TEST_CASE("one atom on a rank-2 residual the skew gate rejects returns zero",
+          "[LJPot][images]") {
+  // Rows (1, -0.4, 0.2), (0.3, 1.1, -0.7) and 0.5 * row0 - 1.25 * row1.
+  // The stored determinant is not zero, so inversion succeeds, and the
+  // shared gate rejects the row-normalized determinant.
+  const double row0[3] = {1.0, -0.4, 0.2};
+  const double row1[3] = {0.3, 1.1, -0.7};
+  double box[9];
+  for (int c = 0; c < 3; ++c) {
+    box[c] = row0[c];
+    box[3 + c] = row1[c];
+    box[6 + c] = 0.5 * row0[c] - 1.25 * row1[c];
+  }
+  double inverse[9];
+  REQUIRE(rgpot::nlist::detail::invertColumns(box, inverse));
+  REQUIRE(rgpot::nlist::detail::singularSkewGate(box) ==
+          rgpot::nlist::detail::SkewCellGate::Singular);
+  const Term t{.cutoff = 8.0};
+  rgpot::LJPot pot(
+      rgpot::LJConfig{.u0 = t.u0, .cutoff = t.cutoff, .psi = t.psi});
+  const std::vector<double> pos{0.2, 0.1, 0.3};
+  const Eval got = run(pot, pos, box, true);
+  REQUIRE(got.energy == 0.0);
+  for (double component : got.force) {
+    REQUIRE(component == 0.0);
+  }
+  REQUIRE(got.has_stress == 1);
+  for (double component : got.stress) {
+    REQUIRE(component == 0.0);
+  }
+}
+
+TEST_CASE("one atom in a sheared short cell still sums its images",
+          "[LJPot][images]") {
+  const Term t{.cutoff = 7.0};
+  const double box[9] = {6.0, 0.2, 0.1, 0.3, 5.5, -0.2, 0.1, 0.4, 5.2};
+  REQUIRE(rgpot::nlist::detail::singularSkewGate(box) ==
+          rgpot::nlist::detail::SkewCellGate::Accept);
+  const std::vector<double> pos{0.2, 0.1, 0.3};
+  rgpot::LJPot pot(
+      rgpot::LJConfig{.u0 = t.u0, .cutoff = t.cutoff, .psi = t.psi});
+  requireShell(pot, pos, box, t);
 }
