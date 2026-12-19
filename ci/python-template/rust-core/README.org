@@ -107,6 +107,14 @@ A negative integer is stored as one caller thread.
 Any other value refuses the library.
 At =1=, Python threads that search at once still share linkcell's caches.
 ThreadSanitizer cannot see those locks in the uninstrumented library.
+=linkcell-sanitize= is the string the job exports as =RGPOT_LINKCELL_SANITIZE=.
+The default is empty, which keeps the release library.
+=thread= rebuilds that library with =-Zsanitizer=thread= and =-Zbuild-std= on
+the =rust-toolchain= nightly.
+That nightly's LLVM major has to match clang.
+The =rgpot-tsan= job sets the value to =thread=.
+Any other value fails the build.
+Unless =LINKCELL_OPENMP= is set, =thread= leaves OpenMP off.
 A second pytest pass uses =pytest-run-parallel --parallel-threads=4
 --iterations=5=.
 
