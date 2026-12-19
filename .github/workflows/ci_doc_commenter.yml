@@ -24,3 +24,5 @@ on:
     - completed
     workflows:
     - Build and Deploy Documentation
+permissions:
+  contents: read

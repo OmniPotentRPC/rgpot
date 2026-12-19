@@ -30,7 +30,7 @@ runs:
   using: composite
   steps:
     - name: Rust toolchain (stable + cross targets)
-      uses: dtolnay/rust-toolchain@89b12181fb390509a0842a86cc55eeb8eb928c1d # stable
+      uses: dtolnay/rust-toolchain@89b12181fb390509a0842a86cc55eeb8eb928c1d # 2026-10-01
       with:
         toolchain: stable
         targets: ${{ runner.os == 'macOS' && 'aarch64-apple-darwin,x86_64-apple-darwin' || 'x86_64-unknown-linux-musl' }}
@@ -47,7 +47,7 @@ runs:
         musl-gcc --version | head -1 || true
 
     - name: Rust cache (workspace / potctl)
-      uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2
+      uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2.9.2
       with:
         workspaces: ". -> target"
         # Include OS so macOS/linux caches do not collide
@@ -119,14 +119,13 @@ runs:
         set -euo pipefail
         PREFIX="${CI_TOOLS_PREFIX:-${RUNNER_TEMP}/ci-tools}"
         if [ ! -x "${PREFIX}/bin/cog" ]; then
-          cargo install --locked --root "$PREFIX" cocogitto --version 7.0.0 \
-            || cargo install --locked --root "$PREFIX" cocogitto
+          cargo install --locked --root "$PREFIX" cocogitto --version 7.0.0
         fi
         cog --version
 
     - name: Upload ci-tools artifact
       if: inputs.upload-artifact == 'true'
-      uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+      uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
       with:
         name: ${{ inputs.artifact-name }}
         path: ${{ runner.temp }}/ci-tools
