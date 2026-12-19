@@ -1,5 +1,5 @@
 The Python ThreadSanitizer workflow exports `RGPOT_LINKCELL_THREADS`.
-The workflow default is `1`.
+The workflow default is blank, and the rgpot ThreadSanitizer job passes `1`.
 Unset or blank makes no `lc_set_threads` call.
 A positive integer is the thread count.
 `1` runs each linkcell search on the calling thread.
