@@ -168,6 +168,7 @@ html_extra_path = [
 
 html_css_files = [
     "custom.css",
+    "services.css",
 ]
 
 
