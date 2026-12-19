@@ -94,6 +94,16 @@ The job fails when the file is missing or the count is zero.
 That nightly is LLVM 21, which is the major in the image above.
 The CPython suppression file is pinned to
 =bf397e272c2bee639c3ba0208c221f7dd9447bb6=, not the floating 3.14 branch.
+=linkcell-threads= is the string the job exports as =RGPOT_LINKCELL_THREADS=.
+The workflow default is =1=.
+Unset or blank makes no =lc_set_threads= call.
+A positive integer is the thread count.
+=1= runs each linkcell search on the calling thread.
+=0= is still passed.
+Linkcell treats =0= as unset, so the default Rayon pool comes back.
+A library with no =lc_set_threads= is refused.
+A negative integer is stored as one caller thread.
+Any other value refuses the library.
 A second pytest pass uses =pytest-run-parallel --parallel-threads=4
 --iterations=5=.
 
