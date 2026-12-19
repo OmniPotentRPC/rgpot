@@ -810,6 +810,11 @@ class GeneratedFiles(unittest.TestCase):
         (tree / "docs" / "dois.json").write_text(json.dumps({"10.1000/999": {}}), encoding="utf-8")
         self.assertEqual(len(dois.check(tree)), 2)
 
+    def test_doi_extraction_separates_org_link_labels(self):
+        dois = _load("rgpot_verify_dois_org", "scripts/verify_dois.py")
+        text = "[[https://doi.org/10.1063/5.0304911][Metatensor and Metatomic paper]]"
+        self.assertEqual(dois.dois_in(text), {"10.1063/5.0304911"})
+
     def test_doi_extraction_drops_sentence_punctuation(self):
         dois = _load("rgpot_verify_dois_test", "scripts/verify_dois.py")
         text = "(doi:10.1016/0010-4655(90)90007-N). Also doi:10.1063/1.2841941: and 10.1000/182."
