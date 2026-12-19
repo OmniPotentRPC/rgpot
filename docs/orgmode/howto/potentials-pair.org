@@ -1124,6 +1124,13 @@ The defaults are in =CppCore/rgpot/SuttonChen/SuttonChenPot.hpp=.
 The two rows are the functions =sutton_chen_platinum()= and =sutton_chen_gold()=
 in =CppCore/rgpot/SuttonChen/SuttonChenScales.cc=, which set =c=, =n= and =m= to
 the table values and take only =epsilon= and =a= from the row.
+
+In the Rust pair kernels, =fcc_power_sum= uses the =Sum2= accumulator from
+[[https://rgsafemath.rgoswami.me/][rgsafemath]]. For an inverse power of 104, each of the six second
+neighbours contributes less than one spacing between floating point
+numbers at 12. Together they change the rounded lattice sum. The cutoff
+and the FCC site selection are the same for each power.
+
 The
 =pair_coeff= and =rgpot-eval= route sets =periodic= true and leaves =stress= false (=engines/pot_spec.cpp=).
 

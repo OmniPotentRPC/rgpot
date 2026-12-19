@@ -751,7 +751,14 @@ name = "rgpot-pair"
 version = "3.9.0"
 dependencies = [
  "cc",
+ "rgsafemath-core",
 ]
+
+[[package]]
+name = "rgsafemath-core"
+version = "0.7.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "ed194e87ae10c05ba2f27a6c97c0b1d224b38c0a9c7f11d87185321da5bd281f"
 
 [[package]]
 name = "rustix"
