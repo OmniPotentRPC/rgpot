@@ -65,6 +65,7 @@ html_theme = "shibuya"
 html_static_path = ["_static"]
 
 html_theme_options = {
+    "show_ai_links": False,
     "github_url": "https://github.com/OmniPotentRPC/rgpot",
     "accent_color": "teal",
     "dark_code": True,
