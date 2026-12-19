@@ -37,6 +37,7 @@ A =feature= option takes =enabled=, =disabled= or =auto=.
 | =with_dftd3= | boolean | =false= | Link s-dftd3 (installed, or the s-dftd3 wrap built static) and build =D3Pot=. Needs a Fortran compiler. |
 | =with_dftd4= | boolean | =false= | Link dftd4 (installed, or the dftd4 wrap built static) and build =D4Pot=. Needs a Fortran compiler. |
 | =lapack= | combo | =auto= | LAPACK vendor for the dftd4 wrap and the nested multicharge wrap. Choices: =auto=, =mkl=, =mkl-rt=, =openblas=, =netlib=, =custom=. |
+| =gfortran_runtime= | combo | =auto= | How a C or C++ link names the gfortran runtime. The compiler file is used only when gfortran prints an absolute path. Otherwise =auto= falls back to the linker name and the toolchain search path resolves it. =compiler-file= is that gfortran probe only and errors when the absolute path is missing. Other Fortran compilers use find_library. =linker-name= passes =-lgfortran= for a driver that already searches the compiler library directory. |
 | =with_expr= | boolean | =false= | Compile the vendored OpenMM Lepton (=third_party/lepton=) and build =ExprPot=. |
 | =with_tblite= | boolean | =false= | Link tblite and build =TBLitePot=. |
 | =with_metatomic= | boolean | =false= | Build the Metatomic potential and engine against torch and metatomic. |
