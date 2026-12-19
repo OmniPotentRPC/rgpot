@@ -60,6 +60,19 @@ on:
         required: false
         type: string
         default: ""
+      linkcell-threads:
+        description: >-
+          Value passed to lc_set_threads after liblinkcell loads.
+          Unset or blank, the default, makes no call.
+          A positive integer is the thread count.
+          1 runs each search on the calling thread.
+          0 is still passed.
+          linkcell treats 0 as unset, so the default Rayon pool comes back, and a library without lc_set_threads is refused.
+          A negative integer is stored as one caller thread.
+          Anything else refuses the library.
+        required: false
+        type: string
+        default: ""
 
 permissions:
   contents: read
@@ -106,6 +119,7 @@ jobs:
           APT_PACKAGES: ${{ inputs.apt-packages }}
           SETUP_SCRIPT: ${{ inputs.setup-script }}
           PYTEST_ARGS: ${{ inputs.pytest-args }}
+          RGPOT_LINKCELL_THREADS: ${{ inputs.linkcell-threads }}
           IMAGE: ${{ matrix.target.image }}
           BUILD_NUMPY: ${{ matrix.target.build_numpy }}
           BOOTSTRAP_CPYTHON: ${{ matrix.target.bootstrap }}
@@ -317,6 +331,7 @@ jobs:
             --security-opt seccomp=unconfined \
             -e PKG -e TEST_PATH -e IMPORTS -e EXTRAS -e RUST_CRATE -e RUST_ARCHIVE -e TSAN_CMAKE_ARGS -e RUST_TOOLCHAIN \
             -e APT_PACKAGES -e SETUP_SCRIPT -e PYTEST_ARGS -e BUILD_NUMPY -e BOOTSTRAP_CPYTHON \
+            -e RGPOT_LINKCELL_THREADS \
             -v "$GITHUB_WORKSPACE":/src \
             -v "${tsan_dir}":/tsan-host \
             -w /src \
