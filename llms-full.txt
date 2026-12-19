@@ -42320,6 +42320,10 @@ towncrier marker.
 
 ## Unreleased
 
+The ASE short-cell comparisons name the tolerances they already used.
+Those bounds are not wider.
+Library behaviour is unchanged.
+
 `RgpotCalculator` takes `tile_short_cells`, which defaults to true.
 A periodic cell whose perpendicular width is at most twice the cutoff is tiled when the flag is true.
 Set the flag false to pass that cell to the kernel.

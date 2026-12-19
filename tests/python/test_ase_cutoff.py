@@ -36,11 +36,33 @@ MORSE_DEFAULT_CUTOFF = 9.5
 # zero, so the comparison below is not decided by rounding.
 AR_LJ = {"u0": 0.0104, "psi": 3.40}
 
-# Short-cell agreement of a kernel that sums every image against the tiled
-# supercell. Filled from the roundoff of a release build; see the comment
-# on ``_assert_short_cell_matches``.
+# Agreement tolerances. Each number is the one the comparison used before
+# it was named. None is wider.
 _SHORT_REL = 1e-12
 _SHORT_ABS = 1e-12
+_PER_ATOM_REL = 1e-10
+_PER_ATOM_ABS = 1e-14
+_COPIED_FORCE_ATOL = 1e-10
+_SUPERCELL_ENERGY_REL = 1e-12
+_SUPERCELL_ENERGY_ABS = 1e-12
+_STRESS_ATOL = 1e-10
+_NONTRIVIAL_FORCE = 1e-6
+
+# Largest gaps on a debug Meson build with gcc 13.3 and -O0, over every
+# potential and both cells in this file. Energy gaps are absolute except
+# the ones marked relative. The tolerances above sit over these gaps.
+_MEASURED_UNTILED_ENERGY = 4.884981e-15
+_MEASURED_UNTILED_FORCE = 2.766125e-15
+_MEASURED_NATIVE_ENERGY = 4.884981e-15
+_MEASURED_NATIVE_ENERGY_REL = 2.452939e-15
+_MEASURED_NATIVE_FORCE = 1.255940e-15
+_MEASURED_NATIVE_STRESS = 1.318390e-16
+_MEASURED_PER_ATOM_ENERGY = 2.442491e-15
+_MEASURED_PER_ATOM_REL = 2.571585e-15
+_MEASURED_COPIED_FORCE = 3.947255e-15
+_MEASURED_SUPERCELL_ENERGY_ABS = 0.0
+_MEASURED_SUPERCELL_ENERGY_REL = 0.0
+_MEASURED_STRESS = 1.665335e-16
 AR_MORSE = {"De": 0.02, "a": 1.1, "re": 3.8}
 
 
@@ -144,15 +166,11 @@ def _assert_short_cell_matches(
     reference_energy: float,
     reference_forces: np.ndarray,
 ) -> None:
-    """Native and tiled short-cell results agree inside measured roundoff.
+    """Native and tiled short-cell results agree inside the named roundoff.
 
-    A release build with the python CI meson flags, gcc, and contraction
-    off (``-ffp-contract=off`` on ``LJImages.cc``) was compared on the ten
-    direct-potential cells in this file. The largest per-atom energy gap
-    was 4.885e-15
-    (relative 4.9e-15 on a 0.996 eV/atom cell) and the largest force
-    component gap was 2.676e-15. ``rel`` 1e-12 and ``abs`` 1e-12 sit above
-    those gaps. The old minimum-image kernel missed by more than 1e-6.
+    ``_SHORT_REL`` and ``_SHORT_ABS`` sit above ``_MEASURED_UNTILED_ENERGY``,
+    ``_MEASURED_NATIVE_ENERGY`` and ``_MEASURED_UNTILED_FORCE``. A
+    minimum-image kernel misses by more than ``_NONTRIVIAL_FORCE``.
     """
     assert energy == pytest.approx(reference_energy, rel=_SHORT_REL, abs=_SHORT_ABS)
     np.testing.assert_allclose(
@@ -187,22 +205,29 @@ def _check_against_supercell(
         np.ascontiguousarray(big.cell.array),
     )
     assert energy / len(atoms) == pytest.approx(
-        raw["energy"] / len(big), rel=1e-10, abs=1e-14
+        raw["energy"] / len(big), rel=_PER_ATOM_REL, abs=_PER_ATOM_ABS
     )
     np.testing.assert_allclose(
-        forces, np.asarray(raw["forces"])[: len(atoms)], rtol=0.0, atol=1e-10
+        forces,
+        np.asarray(raw["forces"])[: len(atoms)],
+        rtol=0.0,
+        atol=_COPIED_FORCE_ATOL,
     )
-    assert float(np.max(np.abs(forces))) > 1e-6, "the forces must be non-trivial"
+    assert float(np.max(np.abs(forces))) > _NONTRIVIAL_FORCE, (
+        "the forces must be non-trivial"
+    )
 
     reference_calc = RgpotCalculator(potential)
     big.calc = reference_calc
     assert reference_calc._geometry(
         big.positions, big.numbers, big.cell.array, big.pbc
     ).copies == 1
-    assert big.get_potential_energy() == pytest.approx(raw["energy"], rel=1e-12)
+    assert big.get_potential_energy() == pytest.approx(
+        raw["energy"], rel=_SUPERCELL_ENERGY_REL, abs=_SUPERCELL_ENERGY_ABS
+    )
     if "stress" in calc.implemented_properties:
         np.testing.assert_allclose(
-            small.get_stress(), big.get_stress(), rtol=0.0, atol=1e-10
+            small.get_stress(), big.get_stress(), rtol=0.0, atol=_STRESS_ATOL
         )
 
     # The kernel sums every image on this short cell, so the untiled call
@@ -259,6 +284,22 @@ def test_direct_objects_tile_by_their_cutoff(
     build: Any, cutoff: float, atoms: Any
 ) -> None:
     _check_against_supercell(build(), atoms, cutoff)
+
+
+def test_measured_roundoff_is_inside_the_named_tolerances() -> None:
+    """Each recorded gap is at most the tolerance that checks that value."""
+    assert _MEASURED_UNTILED_ENERGY <= _SHORT_ABS
+    assert _MEASURED_UNTILED_FORCE <= _SHORT_ABS
+    assert _MEASURED_NATIVE_ENERGY <= _SHORT_ABS
+    assert _MEASURED_NATIVE_ENERGY_REL <= _SHORT_REL
+    assert _MEASURED_NATIVE_FORCE <= _SHORT_ABS
+    assert _MEASURED_NATIVE_STRESS <= _SHORT_ABS
+    assert _MEASURED_PER_ATOM_ENERGY <= _PER_ATOM_ABS
+    assert _MEASURED_PER_ATOM_REL <= _PER_ATOM_REL
+    assert _MEASURED_COPIED_FORCE <= _COPIED_FORCE_ATOL
+    assert _MEASURED_SUPERCELL_ENERGY_ABS <= _SUPERCELL_ENERGY_ABS
+    assert _MEASURED_SUPERCELL_ENERGY_REL <= _SUPERCELL_ENERGY_REL
+    assert _MEASURED_STRESS <= _STRESS_ATOL
 
 
 def test_tile_short_cells_is_a_calculator_option() -> None:
