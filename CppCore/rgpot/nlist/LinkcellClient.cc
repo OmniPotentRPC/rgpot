@@ -154,6 +154,28 @@ constexpr lc_abi kHeaderAbi{static_cast<std::uint32_t>(sizeof(lc_abi)),
                             LC_ABI_MAJOR, LC_ABI_MINOR, LC_ABI_LAYOUT_REVISION,
                             0};
 
+/// `kLinkcellThreadsEnv`, when it holds an integer, is `lc_set_threads`.
+/// A blank value leaves the library's width. Anything else refuses it.
+std::string applyLinkcellThreads(const dynlib::Handle &handle) {
+  std::string why;
+  const std::optional<int> width =
+      detail::parseLinkcellThreads(std::getenv(kLinkcellThreadsEnv), why);
+  if (!why.empty()) {
+    return why;
+  }
+  if (!width) {
+    return {};
+  }
+  using SetFn = void (*)(int);
+  const auto set = dynlib::loadSym<SetFn>(handle, "lc_set_threads");
+  if (set == nullptr) {
+    return std::string(kLinkcellThreadsEnv) +
+           " is set and the library has no lc_set_threads";
+  }
+  set(*width);
+  return {};
+}
+
 /// Loads one candidate. Returns an empty string and fills `out`, or the
 /// reason the candidate cannot be used; the library is then closed.
 std::string tryLoad(const std::string &path, Loaded &out) {
@@ -229,6 +251,9 @@ std::string tryLoad(const std::string &path, Loaded &out) {
                                                    : nullptr;
   if (absent != nullptr) {
     return refuse(std::string("lacks the capability ") + absent);
+  }
+  if (const std::string why = applyLinkcellThreads(handle); !why.empty()) {
+    return refuse(why);
   }
   out.handle = handle;
   out.ops = ops;

@@ -86,12 +86,30 @@ A candidate is used when it loads, its =lc_abi_stamp= serves the header rgpot
 was compiled against (the same major and layout revision; the minor is reported
 and not compared), its =lc_row_ops_get= table has the row-grid operations rgpot
 calls, and its capabilities report open axes, a closed boundary on periodic
-cells, and every =NeighborRequest= field rgpot sets. rgpot resolves those three
-symbols by name and calls nothing else of linkcell except through the table.
+cells, and every =NeighborRequest= field rgpot sets.
+
+The loader resolves three symbols by name.
+They are =lc_abi_stamp=, =lc_abi_compatible= and =lc_row_ops_get=.
+The row-grid operations are called through that table.
+A set =RGPOT_LINKCELL_THREADS= adds =lc_set_threads=, described below.
 The first such candidate serves the rest of the process.
 When none does, the search throws =std::runtime_error=; the message names each
 candidate and why it was not used.
 There is no second search to fall back on.
+
+Unset =RGPOT_LINKCELL_THREADS= makes no =lc_set_threads= call.
+A blank value does the same.
+The library keeps the width it chose.
+A positive integer is the thread count.
+The loader passes it to =lc_set_threads= once the library is accepted.
+The call is before any search.
+=1= runs each search on the calling thread and starts no linkcell thread.
+=0= is still passed to =lc_set_threads=.
+Linkcell treats =0= as unset, so the default Rayon pool comes back.
+A library with no =lc_set_threads= is refused.
+A negative integer is stored as one caller thread.
+Any other value refuses the library.
+The width is one per process.
 
 =rgpot::nlist::linkcellStatus()= loads the library if it is not loaded and
 returns one line,
