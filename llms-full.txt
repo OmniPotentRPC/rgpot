@@ -1222,13 +1222,19 @@ Hessian.
 Kernels that report periodic support take the minimum image of each pair while
 every periodic face is wider than twice the cutoff.
 A narrower face is not one rule.
-Some kernels sum every image inside the cutoff, and others keep one minimum
-image.
 `tile_short_cells` chooses the call and defaults to true.
 The default turns an ASE geometry into a kernel call with the same energy as the
 infinite system.
-`tile_short_cells` false does that only for a kernel that sums every image, not
-for a kernel that keeps one minimum image:
+`tile_short_cells` false does that only for a kernel that sums every image
+inside the cutoff, including an atom's own images.
+A kernel that drops those own images does not match a face thinner than the
+cutoff.
+A kernel that keeps one minimum image, or one layer of neighbouring cells, does
+not.
+A kernel that refuses a short cell raises.
+`EDIPPot` raises when a face is thinner than the cutoff.
+For a face at least the cutoff and below twice the cutoff it omits triplets
+whose ends are images of one atom.
 
 - With `tile_short_cells` left true, a periodic cell whose perpendicular width
   along a periodic axis is at most twice the kernel cutoff is tiled into a
@@ -1238,9 +1244,113 @@ for a kernel that keeps one minimum image:
   An 8.5 Angstrom LJ cutoff tiles a cubic 32-atom argon cell, 10.52 Angstrom
   wide, into 8 copies, two along each axis.
 - With `tile_short_cells` false, that short cell is passed to the kernel.
-  A kernel that sums every image matches the tiled energy and forces.
-  A kernel that keeps one minimum image does not.
-  A kernel that refuses a short cell raises.
+
+These kernels sum every image inside the cutoff.
+Where the calculator tiles the cell, the short cell matches the tiled energy and
+forces.
+`LJPot`, `MorsePot` and `EAMTablePot` still use one minimum image when every
+periodic face is wider than twice the cutoff.
+The flag changes the short cell.
+
+- `LJPot` sums every image whose separation is at most the cutoff, and the half
+  list keeps one of each pair of an atom's own images
+  (`CppCore/rgpot/LennardJones/LJImages.cc` and `CppCore/rgpot/LennardJones/LJPot.cc`).
+- `MorsePot` uses that same inclusive walk
+  (`CppCore/rgpot/Morse/MorseImages.cc` and `CppCore/rgpot/Morse/MorsePot.cc`).
+- `EAMTablePot` sums every image strictly inside the cutoff, and counts an
+  atom's own image
+  (`CppCore/rgpot/EAMTable/EAMTableImages.cc` and `CppCore/rgpot/EAMTable/EAMTablePot.cc`).
+- `D2Pot` walks every shift strictly inside the cutoff, including an atom's own
+  image
+  (`CppCore/rgpot/D2Pot/D2Pot.cc` and `CppCore/rgpot/nlist/NeighbourList.cc`).
+  The calculator does not tile it, because its cutoff entry is 0.
+- `MEAMPot` copies every image inside the screening radius and raises when the
+  image count is past the cap (`CppCore/rgpot/MEAM/MEAMPot.cc`).
+  Its built-in cutoff entry is 0, so the calculator never tiles it.
+- `GromacsPot` and `OpenMMPot` evaluate `LJPot` when no engine library is loaded
+  (`CppCore/rgpot/ExternalPot/ExternalPot.cc`).
+  The in-tree native Lennard-Jones engine evaluates `LJPot` as well
+  (`engines/lj_eval.cpp`).
+  Another engine library walks the geometry itself.
+- `ExprPot` and `SumPot` follow each enabled term
+  (`CppCore/rgpot/ExprPot/ExprPot.cc` and `CppCore/rgpot/SumPot/SumPot.cc`).
+  The short cell matches the tiled result only when every enabled term does.
+
+`EDIPPot` does not match the tiled energy on every short cell.
+
+- `EDIPPot` builds the Fortran neighbour table
+  (`CppCore/rgpot/fortran/rgpot_edip.f90`).
+  It raises when a periodic face is thinner than the cutoff.
+  For a face at least the cutoff and below twice the cutoff it omits the
+  triplets whose ends are images of one atom.
+  The tiled cell keeps those images as distinct atoms, so the untiled energy
+  differs from the tiled one.
+
+These kernels build the Fortran neighbour table and then drop every pair whose
+two indices are the same atom (`CppCore/rgpot/fortran/rgpot_neighbors.f90`).
+`rgpot_nlist_fortran_build` still emits that atom's own images
+(`CppCore/rgpot/nlist/NeighbourList.cc`).
+The tiled supercell keeps an own image as another atom.
+When that image lies inside the cutoff, the short cell does not match the tiled
+energy.
+A face thinner than the cutoff is where an orthorhombic cell puts that image
+inside.
+
+- Fortran `SWPot`, `LenoskyPot`, `EAMAlPot`, `FeHePot` and `CuH2Pot` use that
+  table (`CppCore/rgpot/fortran/rgpot_sw.f90`, `rgpot_lenosky.f90`,
+  `rgpot_eam_al.f90`, `rgpot_fehe.f90` and `rgpot_cuh2.f90`).
+- `TersoffPot` uses that table when every atom has atomic number 14, and when
+  the species pointer is null
+  (`CppCore/rgpot/fortran/rgpot_tersoff.f90` and `CppCore/rgpot/fortran/FortranPots.cc`).
+  Any other species list is `TersoffSiC`, which keeps one image.
+
+`SWPot` and `LenoskyPot` count a triplet whose two ends are images of one atom
+in the energy.
+Their end-atom force loop skips every neighbour entry with that atom's index, so
+the force on that atom omits the same triplet
+(`CppCore/rgpot/fortran/rgpot_sw.f90` and `rgpot_lenosky.f90`).
+For a face at least the cutoff and below twice the cutoff the short cell matches
+the tiled energy, and its forces can differ from the tiled forces.
+
+These kernels keep one image, or one layer of neighbouring cells, so the short
+cell does not match a sum of every image inside the cutoff.
+
+- `StillingerWeberSi` keeps one minimum image
+  (`CppCore/rgpot/StillingerWeber/SWSi.cc`).
+- `TersoffSiC` keeps one minimum image (`CppCore/rgpot/Tersoff/TersoffSiC.cc`).
+- `D2CpmdPot` folds each pair once (`CppCore/rgpot/D2Pot/D2CpmdPot.cc`).
+  The calculator does not tile it, because its cutoff entry is 0.
+  The energy is that one image.
+- `EMTPot` visits one layer of neighbouring cells and 27 translations
+  (`CppCore/rgpot/EMT/Asap/CellList.cpp`).
+  A cell thinner than the cutoff can hold an image that layer does not visit.
+- `WaterHPot` wraps each leg to the nearest image and has no cutoff
+  (`CppCore/rgpot/fortran/rgpot_water_h.f90`).
+  The calculator does not tile it.
+
+These kernels are not periodic.
+A periodic ASE cell raises, and the calculator does not tile them.
+
+- `LJClusterPot` does not fold pair vectors
+  (`CppCore/rgpot/LennardJones/LJClusterPot.hpp`).
+- `D3Pot` leaves every periodicity flag false
+  (`CppCore/rgpot/D3Pot/D3Pot.cc` and `CppCore/rgpot/D3Pot/D3Pot.hpp`).
+- `MullerBrownPot` reports that it is not periodic
+  (`CppCore/rgpot/Models/ModelPots.cc`).
+
+These kernels hand the cell to code outside this image walk.
+
+- `D4Pot` passes the lattice and the periodic flag to `dftd4_get_dispersion`
+  (`CppCore/rgpot/D4Pot/D4Pot.cc`).
+  The image sum is not in this repository.
+- `IPIPot` sends the positions and the cell to the driver
+  (`CppCore/rgpot/IPIPot/IPIPot.cc`).
+- `LammpsPot` sends the geometry to the legacy engine or a lammpc profile
+  (`CppCore/rgpot/ExternalPot/ExternalPot.cc`).
+
+A built-in cutoff entry of 0 means the calculator does not build a supercell.
+That entry is not an image rule.
+
 - `pbc` false on every axis is a cluster.
   The kernel sees a cube whose side is at least 100 Angstrom and at least the
   cluster extent plus twice the cutoff, so no image enters the cutoff.
@@ -1266,10 +1376,9 @@ A kernel with none of these has a built-in entry.
 whether the term is a kind string, a dict without a `"cutoff"` key, which takes
 the class default, or a dict with one.
 It is the same for an object built in Python and one made from a kind string.
-A kernel that sums every image itself (D2, D4), is not periodic (D3,
-Muller-Brown), has no cutoff (WaterH), is defined by one minimum image (D2 CPMD)
-or runs in an external engine (i-PI, LAMMPS) has the built-in entry 0 and is not
-tiled.
+`D2Pot`, `D4Pot`, `D3Pot`, `MullerBrownPot`, `WaterHPot`, `D2CpmdPot`, `IPIPot`,
+`LammpsPot` and `MEAMPot` have the built-in entry 0 and are not tiled.
+The image rule for each of them is the list above.
 A potential with no cutoff in any of these forms raises `ValueError` when the
 calculator is built.
 Assuming 0 would skip tiling, and a minimum-image kernel would then give the
@@ -19382,9 +19491,7 @@ rgpot.ase.RgpotCalculator(potential, *, numerical_stress=False, stress_step=1e-6
   `tile_short_cells` defaults to true, and a periodic cell whose perpendicular
   width is at most twice the cutoff is then tiled.
   Set it false to pass that cell to the kernel.
-  A kernel that sums every image inside the cutoff matches the tiled energy and
-  forces.
-  A kernel that keeps one minimum image does not.
+  Which kernels then match the tiled energy is listed with the calculator below.
 - Units :: eV, eV/Angstrom, eV/Angstrom^3; `stress` is ASE Voigt order
   `(xx, yy, zz, yz, xz, xy)` with ASE's sign, and the per-atom `stresses` sum to
   `stress`.
@@ -19461,6 +19568,119 @@ A kernel without `stress` raises `PropertyNotImplementedError` from
 With `tile_short_cells` left true, a periodic cell whose perpendicular width is
 at most twice its cutoff is tiled.
 Set `tile_short_cells` false to pass that cell to the kernel.
+The short cell matches the tiled energy and forces only for a kernel that sums
+every image inside the cutoff, including an atom's own images.
+A kernel that drops those own images does not match a face thinner than the
+cutoff.
+A kernel that keeps one minimum image, or one layer of neighbouring cells, does
+not.
+A kernel that refuses a short cell raises.
+`EDIPPot` raises when a face is thinner than the cutoff.
+For a face at least the cutoff and below twice the cutoff it omits triplets
+whose ends are images of one atom.
+`LJPot`, `MorsePot` and `EAMTablePot` still use one minimum image when every
+periodic face is wider than twice the cutoff.
+
+These kernels sum every image inside the cutoff.
+Where the calculator tiles the cell, the short cell matches the tiled energy and
+forces.
+
+- `LJPot` sums every image whose separation is at most the cutoff, and the half
+  list keeps one of each pair of an atom's own images
+  (`CppCore/rgpot/LennardJones/LJImages.cc` and `CppCore/rgpot/LennardJones/LJPot.cc`).
+- `MorsePot` uses that same inclusive walk
+  (`CppCore/rgpot/Morse/MorseImages.cc` and `CppCore/rgpot/Morse/MorsePot.cc`).
+- `EAMTablePot` sums every image strictly inside the cutoff, and counts an
+  atom's own image
+  (`CppCore/rgpot/EAMTable/EAMTableImages.cc` and `CppCore/rgpot/EAMTable/EAMTablePot.cc`).
+- `D2Pot` walks every shift strictly inside the cutoff, including an atom's own
+  image
+  (`CppCore/rgpot/D2Pot/D2Pot.cc` and `CppCore/rgpot/nlist/NeighbourList.cc`).
+  The calculator does not tile it, because its cutoff entry is 0.
+- `MEAMPot` copies every image inside the screening radius and raises when the
+  image count is past the cap (`CppCore/rgpot/MEAM/MEAMPot.cc`).
+  Its built-in cutoff entry is 0, so the calculator never tiles it.
+- `GromacsPot` and `OpenMMPot` evaluate `LJPot` when no engine library is loaded
+  (`CppCore/rgpot/ExternalPot/ExternalPot.cc`).
+  The in-tree native Lennard-Jones engine evaluates `LJPot` as well
+  (`engines/lj_eval.cpp`).
+  Another engine library walks the geometry itself.
+- `ExprPot` and `SumPot` follow each enabled term
+  (`CppCore/rgpot/ExprPot/ExprPot.cc` and `CppCore/rgpot/SumPot/SumPot.cc`).
+  The short cell matches the tiled result only when every enabled term does.
+
+`EDIPPot` does not match the tiled energy on every short cell.
+
+- `EDIPPot` builds the Fortran neighbour table
+  (`CppCore/rgpot/fortran/rgpot_edip.f90`).
+  It raises when a periodic face is thinner than the cutoff.
+  For a face at least the cutoff and below twice the cutoff it omits the
+  triplets whose ends are images of one atom.
+  The tiled cell keeps those images as distinct atoms, so the untiled energy
+  differs from the tiled one.
+
+These kernels build the Fortran neighbour table and then drop every pair whose
+two indices are the same atom (`CppCore/rgpot/fortran/rgpot_neighbors.f90`).
+`rgpot_nlist_fortran_build` still emits that atom's own images
+(`CppCore/rgpot/nlist/NeighbourList.cc`).
+The tiled supercell keeps an own image as another atom.
+When that image lies inside the cutoff, the short cell does not match the tiled
+energy.
+A face thinner than the cutoff is where an orthorhombic cell puts that image
+inside.
+
+- Fortran `SWPot`, `LenoskyPot`, `EAMAlPot`, `FeHePot` and `CuH2Pot` use that
+  table (`CppCore/rgpot/fortran/rgpot_sw.f90`, `rgpot_lenosky.f90`,
+  `rgpot_eam_al.f90`, `rgpot_fehe.f90` and `rgpot_cuh2.f90`).
+- `TersoffPot` uses that table when every atom has atomic number 14, and when
+  the species pointer is null
+  (`CppCore/rgpot/fortran/rgpot_tersoff.f90` and `CppCore/rgpot/fortran/FortranPots.cc`).
+  Any other species list is `TersoffSiC`, which keeps one image.
+
+`SWPot` and `LenoskyPot` count a triplet whose two ends are images of one atom
+in the energy.
+Their end-atom force loop skips every neighbour entry with that atom's index, so
+the force on that atom omits the same triplet
+(`CppCore/rgpot/fortran/rgpot_sw.f90` and `rgpot_lenosky.f90`).
+For a face at least the cutoff and below twice the cutoff the short cell matches
+the tiled energy, and its forces can differ from the tiled forces.
+
+These kernels keep one image, or one layer of neighbouring cells.
+
+- `StillingerWeberSi` keeps one minimum image
+  (`CppCore/rgpot/StillingerWeber/SWSi.cc`).
+- `TersoffSiC` keeps one minimum image (`CppCore/rgpot/Tersoff/TersoffSiC.cc`).
+- `D2CpmdPot` folds each pair once (`CppCore/rgpot/D2Pot/D2CpmdPot.cc`).
+  The calculator does not tile it, because its cutoff entry is 0.
+  The energy is that one image.
+- `EMTPot` visits one layer of neighbouring cells and 27 translations
+  (`CppCore/rgpot/EMT/Asap/CellList.cpp`).
+  A cell thinner than the cutoff can hold an image that layer does not visit.
+- `WaterHPot` wraps each leg to the nearest image and has no cutoff
+  (`CppCore/rgpot/fortran/rgpot_water_h.f90`).
+  The calculator does not tile it.
+
+These kernels are not periodic, so a periodic cell raises and is not tiled.
+
+- `LJClusterPot` does not fold pair vectors
+  (`CppCore/rgpot/LennardJones/LJClusterPot.hpp`).
+- `D3Pot` leaves every periodicity flag false
+  (`CppCore/rgpot/D3Pot/D3Pot.cc` and `CppCore/rgpot/D3Pot/D3Pot.hpp`).
+- `MullerBrownPot` reports that it is not periodic
+  (`CppCore/rgpot/Models/ModelPots.cc`).
+
+These kernels hand the cell to code outside this image walk.
+
+- `D4Pot` passes the lattice and the periodic flag to `dftd4_get_dispersion`
+  (`CppCore/rgpot/D4Pot/D4Pot.cc`).
+  The image sum is not in this repository.
+- `IPIPot` sends the positions and the cell to the driver
+  (`CppCore/rgpot/IPIPot/IPIPot.cc`).
+- `LammpsPot` sends the geometry to the legacy engine or a lammpc profile
+  (`CppCore/rgpot/ExternalPot/ExternalPot.cc`).
+
+A built-in cutoff entry of 0 means the calculator does not build a supercell.
+That entry is not an image rule.
 An open cell is padded to a cubic box of at least 100 Angstrom, and a slab or
 wire cell is orthogonalised.
 The calculator pickles and copies when it was built from a kind string or a
@@ -42116,6 +42336,10 @@ towncrier marker.
 
 ## Unreleased
 
+The ASE short-cell comparisons name the tolerances they already used.
+Those bounds are not wider.
+Library behaviour is unchanged.
+
 `RgpotCalculator` takes `tile_short_cells`, which defaults to true.
 A periodic cell whose perpendicular width is at most twice the cutoff is tiled when the flag is true.
 Set the flag false to pass that cell to the kernel.
@@ -42223,10 +42447,12 @@ GromacsPot and OpenMMPot without an `engine_path` evaluate through LJPot, so the
 The free-boundary cluster kernel is unchanged.
 
 `LJPot` returns energy 0 for one atom in a singular short cell.
-A finite positive volume still records a zero stress.
+A finite positive volume still records a zero stress for that call.
 `GromacsPot` and `OpenMMPot` without an `engine_path` evaluate through `LJPot`.
-A cell whose images fit the extent and the count still sums that atom's own translations.
-An image extent or an image count past the cap raises for one atom and for a pair.
+When the images fit the extent and the count, `LJPot` still sums that atom's
+own translations.
+An image extent or an image count past the cap raises for one `LJPot` atom
+and for a pair.
 
 LJClusterPot publishes an opt-in Cauchy stress for its unwrapped pairs,
 in eV/Angstrom^3, when the cell volume is positive. A missing or
@@ -42440,6 +42666,13 @@ the server reports the stress operation.
 Pair kernels on an orthogonal periodic cell narrower than twice the cutoff sum images from bins at least as wide as the cutoff.
 A sheared cell, or one those bins cannot cover, still reads the linkcell row grid, and walks every pair when that grid cannot bin or the neighbour library has been released on that thread.
 On such a short cell of at least 4096 atoms, `Auto` mode streams the neighbour list instead of storing it, so `retainedPairs` reports 0 there.
+
+The Lennard-Jones one-atom image walk and the GROMACS and OpenMM skew check
+share one cell decision.
+An orthorhombic cell, a non-finite entry, a zero row, a non-finite row sum
+and a row-normalized determinant at or under 32 times epsilon keep the same
+accept or reject result.
+Library behaviour is unchanged.
 
 The OpenMP crossover provenance cases timeout is 120 seconds, up from
 the 30 second default. The projected Langevin sampling test timeout is
