@@ -63,7 +63,7 @@ on:
       linkcell-threads:
         description: >-
           Value passed to lc_set_threads after liblinkcell loads.
-          Unset or blank makes no call.
+          Unset or blank, the default, makes no call.
           A positive integer is the thread count.
           1 runs each search on the calling thread.
           0 is still passed.
@@ -72,7 +72,7 @@ on:
           Anything else refuses the library.
         required: false
         type: string
-        default: "1"
+        default: ""
 
 permissions:
   contents: read

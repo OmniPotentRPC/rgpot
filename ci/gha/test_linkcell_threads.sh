@@ -102,8 +102,12 @@ workflow="${root}/.github/workflows/py-tsan.yml"
 if ! grep -q 'linkcell-threads:' "${workflow}"; then
   fail "py-tsan.yml has no linkcell-threads input"
 fi
-if ! grep -q 'default: "1"' "${workflow}"; then
-  fail "linkcell-threads does not default to 1"
+if ! grep -A12 'linkcell-threads:' "${workflow}" | grep -q 'default: ""'; then
+  fail "linkcell-threads does not default to blank"
+fi
+caller="${root}/.github/workflows/py-ci.yml"
+if ! grep -q 'linkcell-threads: "1"' "${caller}"; then
+  fail "the rgpot ThreadSanitizer caller does not set linkcell-threads to 1"
 fi
 if ! grep -F -q 'RGPOT_LINKCELL_THREADS:' "${workflow}"; then
   fail "the job does not export RGPOT_LINKCELL_THREADS"
