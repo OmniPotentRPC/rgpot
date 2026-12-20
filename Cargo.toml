@@ -7,7 +7,7 @@ resolver = "2"
 [workspace.package]
 # The release version. Edit it here only; every other copy is generated
 # from it (ci/version/files.txt) and CI fails when one drifts.
-version = "3.9.0"
+version = "3.10.0"
 edition = "2021"
 # The pair kernels use the rgsafemath-core toolchain minimum.
 rust-version = "1.89"
