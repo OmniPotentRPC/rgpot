@@ -4,21 +4,44 @@
 
 // Neumaier compensated sum. Pair and reciprocal totals run through this
 // when many terms of very different magnitude are added.
+// Guarded with a zero-instruction rounding barrier (matching rgsafemath.hpp)
+// so -ffp-contract=fast cannot destroy the compensation term while preserving
+// full -O3 inlining in pair and reciprocal loops.
 
 #include <cmath>
 
 namespace rgpot::lr {
+
+namespace detail {
+[[nodiscard]] inline double round_barrier(double x) noexcept {
+#if defined(__GNUC__) && (defined(__x86_64__) || defined(__i386__)) && defined(__SSE2__)
+  __asm__ volatile("" : "+x"(x));
+  return x;
+#elif defined(__GNUC__) && defined(__aarch64__)
+  __asm__ volatile("" : "+w"(x));
+  return x;
+#elif defined(__GNUC__)
+  volatile double v = x;
+  return v;
+#else
+  return x;
+#endif
+}
+} // namespace detail
 
 struct Neumaier {
   double sum = 0.0;
   double c = 0.0;
 
   void add(double x) noexcept {
-    const double t = sum + x;
+#if defined(__clang__)
+#pragma clang fp contract(off)
+#endif
+    const double t = detail::round_barrier(sum + x);
     if (std::abs(sum) >= std::abs(x)) {
-      c += (sum - t) + x;
+      c += detail::round_barrier(sum - t) + x;
     } else {
-      c += (x - t) + sum;
+      c += detail::round_barrier(x - t) + sum;
     }
     sum = t;
   }
