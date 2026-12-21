@@ -266,7 +266,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- Upgrade `rgpot-pair` to `rgsafemath-core` 0.10.0 and replace GCC `optimize("fp-contract=off")` on `rgpot::lr::Neumaier` (`CppCore/rgpot/LongRange/Compensate.hpp`) with a zero-instruction `round_barrier` and function-scoped Clang contraction pragma so `-O3` inlining stays active under `-ffp-contract=fast` while preserving exact Neumaier compensation.
+- Upgrade `rgpot-pair` to `rgsafemath-core` 0.10.1 and add a zero-instruction `round_barrier` and function-scoped Clang contraction pragma to `rgpot::lr::Neumaier` (`CppCore/rgpot/LongRange/Compensate.hpp`) so `-O3` inlining stays active under `-ffp-contract=fast` while preserving exact Neumaier compensation.
 - `rgpot.lammps.FixExternal` raises `ValueError` on a periodic LAMMPS box
   when `virial="auto"` and the potential reports `caps()["periodic"]` as
   false, for example `rgpot.LJClusterPot` or `rgpot.D3Pot`. Such a
