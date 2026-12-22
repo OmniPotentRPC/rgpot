@@ -1919,9 +1919,9 @@ Without gpridge it prints
 GPRPot: libgpridge not loaded (tried libgpridge.so): dlopen failed: libgpridge.so: libgpridge.so: cannot open shared object file: No such file or directory
 #+end_example
 
-and with =GPRIDGE_LIBRARY= naming the library of gpridge 1.5.3
+and with =GPRIDGE_LIBRARY= naming the library of gpridge 1.5.4
 
-#+attr_rgpot: output the program above, with gpridge 1.5.3
+#+attr_rgpot: output the program above, with gpridge 1.5.4
 #+begin_example
 energy -10.9392 +/- 0.0011 eV, Morse -10.9391
 force on O -6.6625 eV/Angstrom, Morse -6.6628
