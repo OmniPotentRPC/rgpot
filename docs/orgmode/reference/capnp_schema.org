@@ -2880,18 +2880,87 @@ Arm for backends configured by name alone (analytic potentials and the dlopen-on
 
 *** struct GprParams
 
-Learning-surrogate arm: a Gaussian process that answers where its posterior is resolved and calls an oracle where it is not.
+Gaussian-process arm: a learning surrogate over an oracle, or a fixed model read from a file.
+Exactly one of oracle and model is set.
+The learning surrogate answers where its posterior is resolved and calls the oracle where it is not.
 The oracle is a nested PotentialSpec rather than a callback, so a host that selects this backend does not also have to supply ground truth through a side channel.
 That is the difference between an engine eOn can load and one eOn can use: its GenericEngineLoader resolves create/destroy/force and never calls set_callbacks, so an engine that expects its oracle by callback gets none.
-The gate is two-sided and stated in multiples of the model's own likelihood noise rather than in absolute energy, so it transfers across systems.
+The gate is two-sided and stated in multiples of the model's own likelihood noise rather than in absolute energy, so it transfers across systems. sigmaLoFactor does not exceed sigmaHiFactor.
+A fixed model answers every call itself and learns nothing.
+The fields from sigmaLoFactor to enginePath belong to the learning surrogate; with model set a host refuses a value other than the default instead of ignoring it.
 
 | Member | Ordinal | Type | Default | Description |
 |-
-| =GprParams.oracle= | 0 | =PotentialSpec= |  | Ground truth. Required. |
-| =GprParams.sigmaLoFactor= | 1 | =Float64= | =1.0= | Answer from the model below this * sigma. |
-| =GprParams.sigmaHiFactor= | 2 | =Float64= | =20.0= | Above this * sigma, do not learn the row. |
-| =GprParams.certifyBelowForce= | 3 | =Float64= | =0.0= | A predicted force magnitude under this (eV/Angstrom) forces a ground-truth call, so a driver's convergence claim is checked rather than trusted. Non-positive disables the certificate, which leaves a driver free to converge on the surrogate's own minimum. |
-| =GprParams.refitTrainingRevisions= | 4 | =UInt64= | =5= | Refit cadence in appends. |
+| =GprParams.oracle= | 0 | =PotentialSpec= |  | Ground truth. Required unless model is set. |
+| =GprParams.sigmaLoFactor= | 1 | =Float64= | =1.0= | Answer from the model below this multiple of its likelihood noise. |
+| =GprParams.sigmaHiFactor= | 2 | =Float64= | =20.0= | Above this multiple of the likelihood noise the oracle still answers, but the model does not learn the row. |
+| =GprParams.certifyBelowForce= | 3 | =Float64= | =0.0= | A largest predicted force component under this forces a ground-truth call, so a driver's convergence claim is checked rather than trusted. Non-positive disables the certificate, which leaves a driver free to converge on the surrogate's own minimum. |
+| =GprParams.refitTrainingRevisions= | 4 | =UInt64= | =5= | Refit cadence in training-set appends; 0 refits whenever rows are added. |
+| =GprParams.enginePath= | 5 | =Text= | =""= | Engine library of the learning surrogate; empty => the host's search. |
+| =GprParams.model= | 6 | =GprModelParams= |  | Serve this fixed model; oracle stays unset. |
+
+*** struct GprModelParams
+
+A Gaussian-process model of a potential energy surface: restored from a trained-state file, or fitted once to a file of energies and gradients.
+The covariance is squared exponential in the inverse interatomic distances, with one length scale per pair of atom types, over energies and their Cartesian gradients: O.-P. Koistinen, V. Ásgeirsson, A. Vehtari and H. Jónsson, J. Chem. Theory Comput. 15, 6738 (2019), doi:10.1021/acs.jctc.9b00692.
+Files and values are in eV and Angstrom.
+Exactly one of modelPath and trainingPath is set.
+A trained-state file holds the rows, the atoms and the fitted hyperparameters, so the fields from process to useRigidNullDeflation describe a fit: with modelPath a host refuses a value other than the default instead of ignoring it.
+The defaults are those of gpr_model_config_defaults() in gpridge 1.5.
+A fit through its C interface does not read magn_sigma2, const_sigma2, prior_mu, prior_nu and prior_s2 of gpr_model_config_t, so they have no field here.
+
+| Member | Ordinal | Type | Default | Description |
+|-
+| =GprModelParams.modelPath= | 0 | =Text= | =""= | Trained state written by gpridge (gp-state.npz, format version 1). |
+| =GprModelParams.trainingPath= | 1 | =Text= | =""= | NumPy .npz archive of rows: R, E, G = dE/dR and atomic_numbers; optional is_frozen and atom_types. |
+| =GprModelParams.libraryPath= | 2 | =Text= | =""= | Shared library of gpridge; empty => environment, then the library name. |
+| =GprModelParams.process= | 3 | =Process= | =gaussian= | Process of the fit. studentT takes neither random features nor rigid-motion deflation, and fits only to maximumAPosteriori. |
+| =GprModelParams.fitObjective= | 4 | =FitObjective= | =maximumAPosteriori= | Objective of the hyperparameter fit. |
+| =GprModelParams.priorMean= | 5 | =PriorMean= | =constant= | Mean the process corrects. |
+| =GprModelParams.likelihoodNoiseVariance= | 6 | =Float64= | =1e-4= | Variance of the noise on an energy (eV^2) and on a gradient component ((eV/Angstrom)^2); the model has one value for both. |
+| =GprModelParams.maxIterations= | 7 | =UInt32= | =400= | Iteration limit of the hyperparameter fit, a C int in gpridge. |
+| =GprModelParams.functionTolerance= | 8 | =Float64= | =1e-3= | Tolerance of the hyperparameter fit on the objective. |
+| =GprModelParams.solutionTolerance= | 9 | =Float64= | =1e-3= | Tolerance of the hyperparameter fit on the log hyperparameters. |
+| =GprModelParams.studentTShape= | 10 | =Float64= | =1e-20= | Shape of the inverse-gamma prior of the signal variance; process studentT only. |
+| =GprModelParams.studentTScale= | 11 | =Float64= | =1e-20= | Scale of the inverse-gamma prior of the signal variance; process studentT only. |
+| =GprModelParams.frozenActivationRadius= | 12 | =Float64= | =0.0= | Frozen atoms closer than this to a moving atom in any training row enter the model; 0 takes every frozen atom. |
+| =GprModelParams.rffFeatures= | 13 | =Common.FeatureCount= |  | Random-feature approximation of the posterior; disabled => exact. A count needs two training values (energies and gradient components) per feature. Process gaussian only. |
+| =GprModelParams.rffForceToleranceFraction= | 14 | =Float64= | =0.0= | Held-out force error autoSelect accepts, as a fraction; 0 => derived from the noise. |
+| =GprModelParams.useRigidNullDeflation= | 15 | =Bool= | =false= | Deflate rigid motions from the training factorization. Process gaussian only. |
+| =GprModelParams.posteriorSolver= | 16 | =PosteriorSolver= | =libraryDefault= | Factorization behind the predictions. |
+| =GprModelParams.jitterVariance= | 17 | =Float64= | =1e-4= | Added to the covariance diagonal, as a fraction of the variance of the training energies. A trained-state file does not record it. |
+| =GprModelParams.answerOutsideSupport= | 18 | =Bool= | =false= | A geometry whose correlation with every training row is below exp(-1/2) is outside the support of the model: refuse it, or answer it with the variance the model gives there. |
+| =GprModelParams.predictVariance= | 19 | =Bool= | =true= | Return the predictive variance of the energy, noise included, with each answer. |
+
+*** enum GprModelParams.Process
+
+| Enumerant | Ordinal | Description |
+|-
+| =GprModelParams.Process.gaussian= | 0 | The =gaussian= value of =enum Process=. |
+| =GprModelParams.Process.studentT= | 1 | Signal variance marginalized over an inverse-gamma prior. |
+
+*** enum GprModelParams.FitObjective
+
+| Enumerant | Ordinal | Description |
+|-
+| =GprModelParams.FitObjective.maximumAPosteriori= | 0 | Marginal likelihood times the length-scale priors. |
+| =GprModelParams.FitObjective.marginalLikelihood= | 1 | Marginal likelihood alone; process gaussian only. |
+
+*** enum GprModelParams.PriorMean
+
+| Enumerant | Ordinal | Description |
+|-
+| =GprModelParams.PriorMean.constant= | 0 | Mean of the training energies. |
+| =GprModelParams.PriorMean.zbl= | 1 | Ziegler-Biersack-Littmark screened nuclear repulsion. |
+| =GprModelParams.PriorMean.morse= | 2 | Morse pair terms. |
+
+*** enum GprModelParams.PosteriorSolver
+
+| Enumerant | Ordinal | Description |
+|-
+| =GprModelParams.PosteriorSolver.libraryDefault= | 0 | The =libraryDefault= value of =enum PosteriorSolver=. |
+| =GprModelParams.PosteriorSolver.hsSvd= | 1 | Stable basis of the Gaussian kernel. |
+| =GprModelParams.PosteriorSolver.cholesky= | 2 | The =cholesky= value of =enum PosteriorSolver=. |
 
 *** struct LammpsParams
 
