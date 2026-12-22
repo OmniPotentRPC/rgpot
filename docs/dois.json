@@ -216,12 +216,33 @@
     "year": 2022,
     "container": "Computer Physics Communications"
   },
+  "10.1016/j.csda.2012.04.020": {
+    "registry": "crossref",
+    "title": "The effect of the nugget on Gaussian process emulators of computer models",
+    "first_author": "Andrianakis",
+    "year": 2012,
+    "container": "Computational Statistics &amp; Data Analysis"
+  },
   "10.1016/j.softx.2015.06.001": {
     "registry": "crossref",
     "title": "GROMACS: High performance molecular simulations through multi-level parallelism from laptops to supercomputers",
     "first_author": "Abraham",
     "year": 2015,
     "container": "SoftwareX"
+  },
+  "10.1021/acs.jctc.4c00158": {
+    "registry": "crossref",
+    "title": "Robust Gaussian Process Regression Method for Efficient Tunneling Pathway Optimization: Application to Surface Processes",
+    "first_author": "Fang",
+    "year": 2024,
+    "container": "Journal of Chemical Theory and Computation"
+  },
+  "10.1021/acs.jctc.4c00291": {
+    "registry": "crossref",
+    "title": "Physical Prior Mean Function-Driven Gaussian Processes Search for Minimum-Energy Reaction Paths with a Climbing-Image Nudged Elastic Band: A General Method for Gas-Phase, Interfacial, and Bulk-Phase Reactions",
+    "first_author": "Teng",
+    "year": 2024,
+    "container": "Journal of Chemical Theory and Computation"
   },
   "10.1021/acs.jctc.5c00866": {
     "registry": "crossref",
@@ -237,10 +258,24 @@
     "year": 2017,
     "container": "Journal of Chemical Theory and Computation"
   },
+  "10.1021/acs.jctc.8b00708": {
+    "registry": "crossref",
+    "title": "Gaussian Process Regression for Transition State Search",
+    "first_author": "Denzel",
+    "year": 2018,
+    "container": "Journal of Chemical Theory and Computation"
+  },
   "10.1021/acs.jctc.8b01176": {
     "registry": "crossref",
     "title": "GFN2-xTB─An Accurate and Broadly Parametrized Self-Consistent Tight-Binding Quantum Chemical Method with Multipole Electrostatics and Density-Dependent Dispersion Contributions",
     "first_author": "Bannwarth",
+    "year": 2019,
+    "container": "Journal of Chemical Theory and Computation"
+  },
+  "10.1021/acs.jctc.9b00692": {
+    "registry": "crossref",
+    "title": "Nudged Elastic Band Calculations Accelerated with Gaussian Process Regression Based on Inverse Interatomic Distances",
+    "first_author": "Koistinen",
     "year": 2019,
     "container": "Journal of Chemical Theory and Computation"
   },
@@ -307,12 +342,26 @@
     "year": 2005,
     "container": "Physical Chemistry Chemical Physics"
   },
+  "10.1039/b801115j": {
+    "registry": "crossref",
+    "title": "Covalent radii revisited",
+    "first_author": "Cordero",
+    "year": 2008,
+    "container": "Dalton Transactions"
+  },
   "10.1039/c7sc00601b": {
     "registry": "crossref",
     "title": "Quantum chemical calculation of electron ionization mass spectra for general organic and inorganic molecules",
     "first_author": "Ásgeirsson",
     "year": 2017,
     "container": "Chemical Science"
+  },
+  "10.1039/c8fd00085a": {
+    "registry": "crossref",
+    "title": "Ab initio instanton rate theory made efficient using Gaussian process regression",
+    "first_author": "Laude",
+    "year": 2018,
+    "container": "Faraday Discussions"
   },
   "10.1039/d0cp00502a": {
     "registry": "crossref",
@@ -445,6 +494,13 @@
     "title": "Long-range correlation energy calculated from coupled atomic response functions",
     "first_author": "Ambrosetti",
     "year": 2014,
+    "container": "The Journal of Chemical Physics"
+  },
+  "10.1063/1.4986787": {
+    "registry": "crossref",
+    "title": "Nudged elastic band calculations accelerated with Gaussian process regression",
+    "first_author": "Koistinen",
+    "year": 2017,
     "container": "The Journal of Chemical Physics"
   },
   "10.1063/1.4993215": {
@@ -720,6 +776,13 @@
     "year": 2012,
     "container": "Physical Review Letters"
   },
+  "10.1103/PhysRevLett.124.086102": {
+    "registry": "crossref",
+    "title": "Efficient Global Structure Optimization with a Machine-Learned Surrogate Model",
+    "first_author": "Bisbo",
+    "year": 2020,
+    "container": "Physical Review Letters"
+  },
   "10.1103/PhysRevLett.55.2471": {
     "registry": "crossref",
     "title": "Unified Approach for Molecular Dynamics and Density-Functional Theory",
@@ -740,6 +803,13 @@
     "first_author": "Perdew",
     "year": 1996,
     "container": "Physical Review Letters"
+  },
+  "10.1137/110824784": {
+    "registry": "crossref",
+    "title": "Stable Evaluation of Gaussian Radial Basis Function Interpolants",
+    "first_author": "Fasshauer",
+    "year": 2012,
+    "container": "SIAM Journal on Scientific Computing"
   },
   "10.1177/003754979706900601": {
     "registry": "crossref",

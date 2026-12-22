@@ -857,6 +857,35 @@ rgpot_test_executable(mopac_abi_gate_test CppCore/tests/MOPACAbiGateTest.cc)
 rgpot_add_test(MOPACAbiGateTest COMMAND mopac_abi_gate_test
                ENVIRONMENT ${_rgpot_mopacc_gate_env})
 
+# GPRPot over a stand-in for libgpridge, and over gpridge itself where
+# GPRIDGE_LIBRARY or the dynamic linker names one. One thread keeps the sums
+# of two fits in the same order.
+if(NOT WIN32)
+  set(_rgpot_gpridge_env OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1)
+  # suffix:definitions; see CppCore/tests/gpridge_fake_library.cc.
+  foreach(_fake IN ITEMS
+          ":"
+          "_MAJOR2:GPRIDGE_FAKE_ABI_MAJOR=2,GPRIDGE_FAKE_ABI_MINOR=0"
+          "_MINOR12:GPRIDGE_FAKE_ABI_MINOR=12"
+          "_LACKING:GPRIDGE_FAKE_LACKS_ACTION"
+          "_OTHER:GPRIDGE_FAKE_EMPTY")
+    string(REGEX REPLACE ":.*" "" _fake_name "${_fake}")
+    string(REGEX REPLACE "^[^:]*:" "" _fake_defines "${_fake}")
+    string(REPLACE "," ";" _fake_defines "${_fake_defines}")
+    string(TOLOWER "gpridge_fake${_fake_name}" _fake_target)
+    add_library(${_fake_target} SHARED CppCore/tests/gpridge_fake_library.cc)
+    target_include_directories(${_fake_target} PRIVATE third_party/gpridge)
+    target_compile_definitions(${_fake_target} PRIVATE ${_fake_defines})
+    list(APPEND _rgpot_gpridge_env
+         "RGPOT_GPRIDGE_FAKE${_fake_name}=$<TARGET_FILE:${_fake_target}>")
+  endforeach()
+  rgpot_test_executable(gpr_pot_test CppCore/tests/GPRPotTest.cc
+                        CppCore/tests/GPRPotGpridgeTest.cc)
+  target_include_directories(gpr_pot_test PRIVATE third_party/gpridge)
+  rgpot_add_test(GPRPotTest COMMAND gpr_pot_test
+                 ENVIRONMENT ${_rgpot_gpridge_env})
+endif()
+
 # Each frontend's C ABI against its no-op stub.
 set(_rgpot_abi_stubs mopac:MOPACPot)
 if(RGPOT_WITH_RPC)

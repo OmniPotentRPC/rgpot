@@ -515,6 +515,11 @@ linkcell_headers_dep = declare_dependency(
 minimage_headers_dep = declare_dependency(
     include_directories: include_directories('../third_party/minimage'),
 )
+# GPRPot calls gpridge through its C interface: the header gpridge_c.h at
+# the commit third_party/gpridge/PIN names, and the library at run time.
+gpridge_headers_dep = declare_dependency(
+    include_directories: include_directories('../third_party/gpridge'),
+)
 # Same contraction flag as the other numerical libraries. Plain _args
 # leaves these sources free to fuse, and GCC at -O3 -march=x86-64-v3
 # then emits vfmadd from NeighbourList.cc, Neighbours.cc and HalfShell.cc.
@@ -735,6 +740,10 @@ if not get_option('with_rpc_client_only')
     # Pure dlopen consumer of the split orcac shim (liborcac).
     subdir('rgpot/ORCACPot')  # 'orcacpot'
     rgpotentials += [orcacpot]
+
+    # Pure dlopen consumer of libgpridge.
+    subdir('rgpot/GPRPot')  # 'gprpot'
+    rgpotentials += [gprpot]
 
     subdir('rgpot/ExternalPot')  # lammps / gromacs / openmm constructors
     rgpotentials += [external_pot]
@@ -2719,6 +2728,56 @@ if get_option('with_tests')
             ),
             kwargs: _rt_kw['test_mopac_abi'],
         )
+        # GPRPot over a stand-in for libgpridge, and over gpridge itself where
+        # GPRIDGE_LIBRARY or the dynamic linker names one. One thread keeps
+        # the sums of two fits in the same order.
+        if host_system != 'windows'
+            gpridge_fake_env = environment(
+                {'OMP_NUM_THREADS': '1', 'OPENBLAS_NUM_THREADS': '1'},
+            )
+            gpridge_fakes = []
+            foreach variant, defines : {
+                '': [],
+                '_MAJOR2': [
+                    '-DGPRIDGE_FAKE_ABI_MAJOR=2',
+                    '-DGPRIDGE_FAKE_ABI_MINOR=0',
+                ],
+                '_MINOR12': ['-DGPRIDGE_FAKE_ABI_MINOR=12'],
+                '_LACKING': ['-DGPRIDGE_FAKE_LACKS_ACTION'],
+                '_OTHER': ['-DGPRIDGE_FAKE_EMPTY'],
+            }
+                gpridge_fake = shared_library(
+                    'gpridge_fake' + variant.to_lower(),
+                    sources: ['tests/gpridge_fake_library.cc'],
+                    dependencies: gpridge_headers_dep,
+                    cpp_args: defines,
+                    install: false,
+                )
+                gpridge_fakes += gpridge_fake
+                gpridge_fake_env.set(
+                    'RGPOT_GPRIDGE_FAKE' + variant,
+                    gpridge_fake.full_path(),
+                )
+            endforeach
+            test(
+                'GPRPotTest',
+                executable(
+                    'gpr_pot_test',
+                    sources: [
+                        'tests/GPRPotTest.cc',
+                        'tests/GPRPotGpridgeTest.cc',
+                    ],
+                    dependencies: test_deps + [gpridge_headers_dep],
+                    include_directories: _incdirs + ['.'],
+                    cpp_args: test_args,
+                    link_with: _linkto,
+                    link_language: 'cpp',
+                ),
+                env: gpridge_fake_env,
+                depends: gpridge_fakes,
+                kwargs: _rt_kw['GPRPotTest'],
+            )
+        endif
     endif
 
     # asv loads this shared library and times one force call per method.
@@ -4191,6 +4250,7 @@ if not meson.is_subproject()
             '__pycache__',
             'rpc/local',
             'ExternalPot/detail',
+            'GPRPot/detail',
             'nlist/detail',
             'Morse/detail',
             'SuttonChen/detail',
