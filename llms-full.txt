@@ -27213,9 +27213,10 @@ This page covers the value types, handles, enums and helper classes that the
 potential classes of [C++ potentials](https://rgpot.rgoswami.me/reference/cpp_potentials.html) and
 [C++ engine-backed potentials](https://rgpot.rgoswami.me/reference/cpp_backends.html) take or return.
 Nested types are described with the type that holds them.
-The UMA loader keeps its archive and executable-stack helpers in
-`aoti_unpack.hpp` and `aoti_execstack.hpp`; they implement `UmaPot` and are not
-a supported interface.
+The UMA loader keeps its unpacking and executable-stack helpers in
+`aoti_unpack.hpp` and `aoti_execstack.hpp`, and `ZipReader.hpp` and
+`NpzReader.hpp` read ZIP and NumPy archives.
+None of the four is a supported interface.
 
 Lengths are in Angstrom, energies in eV and forces in eV/Angstrom unless an
 entry says otherwise.
@@ -42373,6 +42374,10 @@ Edit `docs/newsfragments/`, never hand-write `## [X.Y.Z]` sections above the
 towncrier marker.
 
 ## Unreleased
+
+The UMA package loader and the golden tests read ZIP and NumPy archives through one pair of headers, `ZipReader.hpp` and `NpzReader.hpp`.
+The NumPy reader checks the CRC-32 of each member and names the archive and the array in its errors.
+Library, CLI and crate behaviour are unchanged.
 
 The ASE short-cell comparisons name the tolerances they already used.
 Those bounds are not wider.

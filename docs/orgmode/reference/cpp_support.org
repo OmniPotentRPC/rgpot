@@ -11,9 +11,10 @@ This page covers the value types, handles, enums and helper classes that the
 potential classes of [[file:cpp_potentials.org][C++ potentials]] and
 [[file:cpp_backends.org][C++ engine-backed potentials]] take or return.
 Nested types are described with the type that holds them.
-The UMA loader keeps its archive and executable-stack helpers in
-=aoti_unpack.hpp= and =aoti_execstack.hpp=; they implement =UmaPot= and are not
-a supported interface.
+The UMA loader keeps its unpacking and executable-stack helpers in
+=aoti_unpack.hpp= and =aoti_execstack.hpp=, and =ZipReader.hpp= and
+=NpzReader.hpp= read ZIP and NumPy archives.
+None of the four is a supported interface.
 
 Lengths are in Angstrom, energies in eV and forces in eV/Angstrom unless an
 entry says otherwise.

@@ -98,6 +98,7 @@ AotiPublicationTest | tests | custom |
 AotiPublicationStressTest | tests | custom timeout=600 |
 MolecularFrameTest | tests | custom |
 AotiUnpackTest | tests | custom |
+NpzReaderTest | tests | unit npz_reader_test NpzReaderTest.cc |
 UnitsTest | tests | unit units_test UnitsTest.cc |
 PairStyleVirialTest | tests | unit pair_style_virial_test PairStyleVirialTest.cc |
 # Sampling runs about a minute on an idle machine, past the default
