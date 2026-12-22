@@ -2,8 +2,10 @@
 #+TITLE: Usage & Adoption Statistics
 #+AUTHOR: Rohit Goswami
 
-Public, aggregate adoption and distribution metrics for ~rgpot~ are refreshed automatically each week from public registry and scholarly APIs.
-Machine-readable snapshot (including longitudinal history): [[https://rgpot.rgoswami.me/_static/stats.json][stats.json]].
+Public, aggregate adoption and distribution metrics for ~rgpot~ are refreshed
+automatically each week from public registry and scholarly APIs.
+Machine-readable snapshot (including longitudinal history):
+[[https://rgpot.rgoswami.me/_static/stats.json][stats.json]].
 
 #+begin_export rst
 .. note::
@@ -48,9 +50,14 @@ Machine-readable snapshot (including longitudinal history): [[https://rgpot.rgos
 
 * Documentation Traffic
 
-Documentation pages on =rgpot.rgoswami.me= use cookieless, privacy-respecting [[https://antics.turtletech.us/][Antics]] analytics. View the live read-only public dashboard: [[https://antics.turtletech.us][Antics public dashboard]].
+Documentation pages on =rgpot.rgoswami.me= use cookieless, privacy-respecting
+[[https://antics.turtletech.us/][Antics]] analytics.
+View the live read-only public dashboard:
+[[https://antics.turtletech.us][Antics public dashboard]].
 
 * Updating These Statistics
 
-This page and =docs/source/_static/stats.json= are regenerated automatically each week by =.github/workflows/update_stats.yml= using =TurtleTech-ehf/meerkat=.
+This page and
+=docs/source/_static/stats.json= are regenerated automatically each week by =.github/workflows/update_stats.yml=
+using =TurtleTech-ehf/meerkat=.
 Last updated: *2026-12-21T14:48:56Z*.
