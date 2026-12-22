@@ -143,6 +143,7 @@ CxxLayoutTest | tests core | custom workdir=. |
 CxxLayoutVirtualCounts | tests core python | py CppCore/tests/check_virtual_counts.py |
 CxxSoversion | tests core python | custom |
 OrcacHeaderPin | tests python | py CppCore/tests/test_orcac_header_pin.py @root@ |
+GpridgeHeaderPin | tests python | py CppCore/tests/test_gpridge_header_pin.py @root@ |
 abi_symbols | core | custom |
 abi_symbols_fixture_shared | tests core posix | custom |
 abi_symbols_fixture_archive_a | tests core posix | custom |

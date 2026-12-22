@@ -6,7 +6,7 @@ version = "3.9.0"
 description = "Potential energy surfaces for atomistic simulation (LJ + Metatomic multi-ABI dlopen; nanobind abi3)"
 readme = "README.md"
 license = "MIT"
-license-files = ["LICENSE", "third_party/optimized-routines/LICENSE", "third_party/optimized-routines/NOTICE", "third_party/linkcell/LICENSE", "third_party/minimage/LICENSE"]
+license-files = ["LICENSE", "third_party/optimized-routines/LICENSE", "third_party/optimized-routines/NOTICE", "third_party/linkcell/LICENSE", "third_party/minimage/LICENSE", "third_party/gpridge/LICENSE"]
 authors = [
   { name = "Rohit Goswami", email = "rgoswami@ieee.org" },
 ]

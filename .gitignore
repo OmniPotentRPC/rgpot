@@ -320,13 +320,14 @@ build-eon-min/
 
 # Vendored NWChem source clone (local nwchemc engine builds)
 # Downloaded artifacts live under third_party/, except the vendored vesin
-# sources (single TU + Fortran interface), OpenMM Lepton, the linkcell
-# and minimage headers, and the Arm optimized-routines EAM exp pin, which
-# are tracked and must ship in the release tarball.
+# sources (single TU + Fortran interface), OpenMM Lepton, the gpridge,
+# linkcell and minimage headers, and the Arm optimized-routines EAM exp
+# pin, which are tracked and must ship in the release tarball.
 third_party/*
 !third_party/vesin/
 !third_party/libxckernel/
 !third_party/lepton/
+!third_party/gpridge/
 !third_party/linkcell/
 !third_party/minimage/
 !third_party/optimized-routines/
