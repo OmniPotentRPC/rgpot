@@ -970,6 +970,16 @@ rgpot_test_executable(profile_loader_test CppCore/tests/ProfileLoaderTest.cc)
 rgpot_add_test(ProfileLoaderTest COMMAND profile_loader_test
                ENVIRONMENT ${_rgpot_cpmdc_env})
 
+# EnginePot over an engine that learns from its calls.
+if(NOT WIN32)
+  add_library(learning_engine_fake SHARED CppCore/tests/learning_engine_fake.c)
+  target_include_directories(learning_engine_fake PRIVATE CppCore)
+  target_compile_definitions(learning_engine_fake PRIVATE RGPOT_ENGINE_BUILD)
+  rgpot_test_executable(learning_engine_test CppCore/tests/LearningEngineTest.cc)
+  rgpot_add_test(LearningEngineTest COMMAND learning_engine_test
+    ENVIRONMENT "RGPOT_LEARNING_ENGINE=$<TARGET_FILE:learning_engine_fake>")
+endif()
+
 foreach(engine lammpc_fake_engine lammpc_fake_engine_nostress
                lammpc_fake_engine_abi2)
   add_library(${engine} SHARED CppCore/tests/lammpc_fake_engine.cc)

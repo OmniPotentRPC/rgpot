@@ -480,6 +480,7 @@ PotentialStressHandleTest | tests core rust_core | unit potential_stress_handle_
 TersoffStressHandleTest | tests core fortran rust_core | unit tersoff_stress_handle_test TersoffStressHandleTest.cc | @rust_core
 EngineTableTest | tests core rpc posix | custom workdir=. | @engine_plugins
 PotentialFactoryTest | tests core rpc posix | custom suite=factory workdir=. | @engine_plugins
+LearningEngineTest | tests core rpc posix | custom suite=factory workdir=. |
 OrcacFakeExports | tests core rpc posix python | custom suite=factory | @engine_plugins
 OrcacMainExports | tests core rpc posix python probe | custom suite=factory | @meson
 QMCPotTest | tests core rpc posix | custom suite=qmc workdir=. |

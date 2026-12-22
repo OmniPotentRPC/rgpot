@@ -953,6 +953,14 @@ jet.
 
 No engine in this repository implements this set; the entries state what the
 header requires.
+=libgpr_engine= of gpridge implements it.
+
+The surrogate is a function of the positions.
+The atomic numbers and the box of the first evaluation on a handle belong to it,
+and an engine need not compare those of a later call with them, so a host
+creates one handle per system.
+=rgpot::EnginePot= refuses a call on another system and declares an
+incorporation boundary after each force call and each batch.
 
 *** =RgpotEngineGprGate=
 
@@ -972,8 +980,10 @@ A predicted force magnitude below =certifyBelowForce= forces a ground-truth
 call; a non-positive value disables this check.
 =refitTrainingRevisions= is the refit cadence in training-set appends; 0 refits
 at every incorporation boundary.
-The header marks the structure as interim, to be replaced by a Cap'n Proto
-=GprParams= arm.
+=GprParams= of =Potentials.capnp= carries the same settings and names the
+oracle.
+The structure is for a host that writes no Cap'n Proto and registers its oracle
+with =rgpot_engine_set_callbacks=.
 
 *** =rgpot_engine_model_state=
 
@@ -1076,6 +1086,8 @@ int rgpot_engine_hint(RgpotEnginePot *pot, const void *msg, size_t msg_len,
 
 Optional symbol.
 For learning engines it is also the host-initiated incorporation boundary.
+A NULL =msg= with =msg_len= 0 changes no setting and declares the boundary
+alone; it succeeds when no acquired point waits for one.
 Must not run concurrently with another call on the same handle.
 
 *** =RgpotEngineNeighborOptions=

@@ -2786,6 +2786,15 @@ EnginePot(const std::vector<std::string> &candidates, const void *config,
   fails (the message carries the engine's reason).
   A force call throws
   =std::runtime_error= with the code =rgpot_engine_force= returned and the engine's =rgpot_engine_last_error=.
+  On a learning engine it also throws
+  =std::runtime_error= when =rgpot_engine_hint= fails, and =std::invalid_argument=
+  for atomic numbers or a box other than those of the first call.
+
+An engine that exports =rgpot_engine_model_state= and =rgpot_engine_hint= learns
+from its calls.
+Each force call and each batch ends with an incorporation boundary, so the next
+one is answered by a model that knows its geometries.
+The model that a batch finds answers all of its systems.
 
 *** =rgpot::EnginePot::libraryPath=
 
@@ -2822,6 +2831,8 @@ EnginePot(const std::vector<std::string> &candidates, const void *config,
 - Units :: none.
 - Outputs :: a hash of the library path and the configuration bytes, so cached
   results never cross engines or configurations.
+  For a learning engine the hash also covers the geometries its model took up,
+  in their order, so a cached result never answers for a model with other rows.
 - Errors :: none.
 
 ** Members common to several classes

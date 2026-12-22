@@ -3545,6 +3545,32 @@ if get_option('with_tests')
                 depends: potential_factory_depends,
                 kwargs: _rt_kw['PotentialFactoryTest'],
             )
+            # EnginePot over an engine that learns from its calls.
+            learning_engine_fake = shared_library(
+                'learning_engine_fake',
+                sources: ['tests/learning_engine_fake.c'],
+                include_directories: _incdirs,
+                c_args: ['-DRGPOT_ENGINE_BUILD'],
+                install: false,
+            )
+            test(
+                'LearningEngineTest',
+                executable(
+                    'learning_engine_test',
+                    sources: ['tests/LearningEngineTest.cc'],
+                    dependencies: test_deps + [_dl_dep],
+                    include_directories: _incdirs + ['.'],
+                    cpp_args: test_args,
+                    link_with: _linkto,
+                    link_language: 'cpp',
+                    build_rpath: _metatomic_build_rpath,
+                ),
+                env: {
+                    'RGPOT_LEARNING_ENGINE': learning_engine_fake.full_path(),
+                },
+                depends: [learning_engine_fake],
+                kwargs: _rt_kw['LearningEngineTest'],
+            )
             if has_qmc
                 # QMCPot over a stand-in libqmcpackc: the thirteen profile
                 # symbols with the engine's session semantics, no QMCPACK.

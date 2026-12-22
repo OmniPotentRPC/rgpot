@@ -191,7 +191,16 @@ TEST_CASE("the plugin arm loads an engine library with the opaque payload",
     REQUIRE(engine != nullptr);
     REQUIRE(engine->libraryPath() == classical);
     REQUIRE(pot->getType() == rgpot::PotType::Engine);
+    const auto key = pot->paramsKey();
     requireSame(*pot, direct);
+
+    // An engine that does not learn keeps its key and takes other atoms.
+    REQUIRE(pot->paramsKey() == key);
+    const AtomMatrix two{{0.0, 0.0, 0.0}, {1.2, 0.0, 0.0}};
+    const auto [e1, f1, v1] = (*pot)(two, {6, 8}, kBox);
+    const auto [e2, f2, v2] = direct(two, {6, 8}, kBox);
+    REQUIRE(e2 != 0.0);
+    REQUIRE_THAT(e1, WithinRel(e2, 1e-14));
   }
 
   SECTION("from pluginName through RGPOT_<NAME>_ENGINE") {
