@@ -751,6 +751,14 @@ fn batch_calls(path: &Path) -> c_int {
     unsafe { count() }
 }
 
+fn variance_requests(path: &Path) -> c_int {
+    let library = unsafe { libloading::Library::new(path) }.expect("reopen the fixture");
+    let count: libloading::Symbol<unsafe extern "C" fn() -> c_int> =
+        unsafe { library.get(b"fixture_variance_request_count\0") }
+            .expect("variance request count symbol");
+    unsafe { count() }
+}
+
 fn null_callback_clears(path: &Path) -> c_int {
     let library = unsafe { libloading::Library::new(path) }.expect("reopen the fixture");
     let count: libloading::Symbol<unsafe extern "C" fn() -> c_int> =
@@ -1489,6 +1497,147 @@ fn batch_is_the_same_answer_as_one_call_per_system() {
                 .map(|value| value.to_bits())
                 .collect::<Vec<_>>()
         );
+    }
+}
+
+/// The test engine reports the sum of the squared coordinates.
+fn harmonic_variance(positions: &[f64]) -> f64 {
+    positions.iter().map(|x| x * x).sum()
+}
+
+#[test]
+fn only_a_call_that_returns_the_variance_asks_the_engine_for_it() {
+    let path = build("harmonic_variance", &[]);
+    let mut engine = load(&path);
+    let positions = [0.5, -1.0, 2.0, 0.0, 3.0, -0.25];
+    let request = EngineRequest {
+        positions: &positions,
+        atomic_numbers: &[1, 8],
+        box_matrix: &CELL,
+    };
+    let before = variance_requests(&path);
+    let plain = engine.force(&request).expect("force");
+    engine
+        .force_batch(&[1, 8], &positions, &CELL)
+        .expect("batch");
+    assert_eq!(variance_requests(&path), before);
+
+    let answer = engine
+        .force_with_variance(&request, None)
+        .expect("force and variance");
+    assert_eq!(variance_requests(&path), before + 1);
+    assert_eq!(answer.energy.to_bits(), plain.energy.to_bits());
+    assert_eq!(answer.forces, plain.forces);
+    assert!(within_roundoff(
+        answer.variance,
+        harmonic_variance(&positions),
+        positions.len()
+    ));
+
+    let mut shift = Shift;
+    let moved: Vec<f64> = positions.iter().map(|x| x + 1.0).collect();
+    let answer = engine
+        .force_with_variance(&request, Some(&mut shift))
+        .expect("transformed force and variance");
+    assert!(within_roundoff(
+        answer.variance,
+        harmonic_variance(&moved),
+        positions.len()
+    ));
+}
+
+#[test]
+fn a_batch_returns_the_variance_of_each_system() {
+    let path = build("harmonic_batch_variance", &[]);
+    let mut engine = load(&path);
+    let numbers = [1, 8];
+    let first = [0.5, -1.0, 2.0, 0.0, 3.0, -0.25];
+    let second = [1.5, 1.0, -2.0, 0.5, -3.0, 0.75];
+    let positions = [first, second].concat();
+    let boxes = [CELL, CELL].concat();
+    let before = batch_calls(&path);
+    let batch = engine
+        .force_batch_with_variance(&numbers, &positions, &boxes, None)
+        .expect("batch");
+    assert_eq!(batch_calls(&path), before + 1);
+    let singles: Vec<_> = [first, second]
+        .iter()
+        .map(|one| {
+            let request = EngineRequest {
+                positions: one,
+                atomic_numbers: &numbers,
+                box_matrix: &CELL,
+            };
+            engine
+                .force_with_variance(&request, None)
+                .expect("force and variance")
+        })
+        .collect();
+    assert_eq!(batch, singles);
+    assert_ne!(batch[0].variance, batch[1].variance);
+}
+
+#[test]
+fn a_session_returns_the_variance_and_none_for_an_answer_of_its_oracle() {
+    let path = build("harmonic_session_variance", &[]);
+    let mut session = load_session(&path);
+    let positions = [1.0, 2.0, 3.0];
+    let request = EngineRequest {
+        positions: &positions,
+        atomic_numbers: &[1],
+        box_matrix: &CELL,
+    };
+    let answer = session
+        .force_with_variance(&request, None)
+        .expect("force and variance");
+    assert_eq!(answer.variance, 14.0);
+    let batch = session
+        .force_batch_with_variance(&[1], &positions, &CELL, None)
+        .expect("batch");
+    assert_eq!(batch, [answer]);
+
+    session
+        .set_callbacks(Some(Box::new(Oracle {
+            record: Arc::new(Mutex::new(CallbackRecord::default())),
+        })))
+        .expect("set callbacks");
+    let answer = session
+        .force_with_variance(&request, None)
+        .expect("oracle force");
+    assert_eq!((answer.energy, answer.variance), (6.0, 0.0));
+}
+
+/// A comparison with a NaN is false, so a host that tests the variance against
+/// a threshold would take it for a certain answer.
+#[test]
+fn a_number_that_is_no_variance_fails_the_call_that_asked_for_it() {
+    for (name, value, reason) in [
+        ("harmonic_variance_nan", "NAN", "is not finite"),
+        ("harmonic_variance_infinite", "INFINITY", "is not finite"),
+        ("harmonic_variance_negative", "-1.0", "is negative"),
+    ] {
+        let define = format!("VARIANCE_OUTPUT={value}");
+        let path = build(name, &[define.as_str()]);
+        let mut engine = load(&path);
+        let request = EngineRequest {
+            positions: &[1.0, 2.0, 3.0],
+            atomic_numbers: &[1],
+            box_matrix: &CELL,
+        };
+        engine.force(&request).expect("the variance is not read");
+        for error in [
+            engine.force_with_variance(&request, None).unwrap_err(),
+            engine
+                .force_batch_with_variance(&[1], request.positions, &CELL, None)
+                .unwrap_err(),
+        ] {
+            assert!(
+                matches!(&error, EngineError::Invalid(why)
+                    if why.contains("variance") && why.contains(reason)),
+                "{value}: {error}"
+            );
+        }
+        engine.force(&request).expect("the engine stays usable");
     }
 }
 
@@ -2679,6 +2828,11 @@ fn the_potential_handle_evaluates_and_destroys_the_engine() {
         0.5 * SPRING * sum,
         3 * positions.len()
     ));
+    assert!(within_roundoff(
+        output.variance,
+        harmonic_variance(&positions),
+        positions.len()
+    ));
     let forces =
         unsafe { std::slice::from_raw_parts(rgpot_tensor_data(output.forces).cast::<f64>(), 6) };
     let expected: Vec<f64> = positions.iter().map(|x| -SPRING * x).collect();
@@ -2710,6 +2864,33 @@ fn the_potential_handle_evaluates_and_destroys_the_engine() {
     }
     drop(potential);
     assert_eq!(observer.destroyed(), before + 1);
+}
+
+/// A run that reads only the forces of a handle goes on when the engine has no
+/// usable estimate, and one that reads the estimate sees what the engine wrote.
+#[test]
+fn the_potential_handle_hands_the_variance_on_as_the_engine_wrote_it() {
+    let path = build("harmonic_handle_variance", &["VARIANCE_OUTPUT=NAN"]);
+    let potential = load(&path).into_potential();
+    let mut positions = vec![1.0, 2.0, 3.0];
+    let mut numbers = vec![1];
+    let mut cell = CELL;
+    let input = rgpot_force_input_t {
+        positions: unsafe { rgpot_tensor_cpu_f64_2d(positions.as_mut_ptr(), 1, 3) },
+        atomic_numbers: unsafe { rgpot_tensor_cpu_i32_1d(numbers.as_mut_ptr(), 1) },
+        box_matrix: unsafe { rgpot_tensor_cpu_f64_matrix3(cell.as_mut_ptr()) },
+    };
+    let mut output = rgpot_force_out_t::default();
+    let status = unsafe { potential.calculate(&input, &mut output) };
+    assert_eq!(status, rgpot_status_t::RGPOT_SUCCESS);
+    assert_eq!(output.energy, 7.0 * SPRING);
+    assert!(output.variance.is_nan());
+    unsafe {
+        rgpot_tensor_free(output.forces);
+        rgpot_tensor_free(input.positions);
+        rgpot_tensor_free(input.atomic_numbers);
+        rgpot_tensor_free(input.box_matrix);
+    }
 }
 
 #[test]

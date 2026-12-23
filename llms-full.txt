@@ -35420,6 +35420,11 @@ a host that does call `dlclose` on them leaves them mapped.
   Angstrom).
 - `EngineEvaluation` :: Output containing `energy` (eV) and `forces`
   (eV/Angstrom, row-major `[n_atoms, 3]`).
+- `EnginePrediction` :: Output containing `energy`, `forces` and `variance`, the
+  engine's uncertainty estimate as `rgpot_engine_force` wrote it: the variance
+  of the energy in eV^2 for a fitted model or a sampled energy, and 0 for an
+  engine that has none.
+  The struct is `#[non_exhaustive]`.
 - `EnginePotential::load(path, config)` /
   `EnginePotential::from_symbols(symbols, config)` :: `load` takes the resident
   registry entry for `path`, opening the file on first use.
@@ -35453,6 +35458,13 @@ a host that does call `dlclose` on them leaves them mapped.
   panics inside native code that holds it.
   The first call that finds it poisoned returns `EngineError::Lock` and poisons
   its handle the same way, without calling into native code.
+- `EnginePotential::force_with_variance(&request, transform)` and
+  `EnginePotential::force_batch_with_variance(&atomic_numbers, &positions, &boxes, transform)`
+  :: The same calls with one `EnginePrediction` per system.
+  The calls that return an `EngineEvaluation` pass a NULL variance to the
+  engine, so it need not compute one.
+  A variance that is negative or not finite is `EngineError::Invalid`.
+  `EngineSession` has both methods too.
 - `EngineSession` :: Owns the callbacks of one `EnginePotential`.
   It borrows a `CoordinateTransform` only for the duration of each `force` or
   `force_batch` call and never keeps it.
@@ -35515,6 +35527,8 @@ a host that does call `dlclose` on them leaves them mapped.
   caps struct ends before the field.
 - `EnginePotential::into_potential(self)` :: Converts the instance into a `PotentialImpl` callback handle, serializes calls to its engine instance, and registers an analytic callback on the underlying `rgpot_potential_t` only when both `rgpot_engine_caps` and `rgpot_engine_hvp` are exported and `analytic_hvp`
   is true.
+  The handle asks for the variance at every call and writes it to
+  `output->variance` as the engine reports it.
 - `unsafe EnginePotential::unload(path)` :: Removes the registry entry of a
   plugin that declared itself unload-safe and calls `dlclose`, as described
   under the plugin lifetime above.
@@ -43115,6 +43129,9 @@ The NumPy reader checks the CRC-32 of each member and names the archive and the 
 Library, CLI and crate behaviour are unchanged.
 
 `potserv` names the `PotentialConfig` arm that its backend takes in the `configKinds` list of its `getCapabilities` reply, for example `nwchem`. The list is empty for a backend that takes no arm.
+
+The Rust engine loader returns the engine's uncertainty estimate: `EnginePotential` and `EngineSession` have `force_with_variance` and `force_batch_with_variance`, which return an `EnginePrediction`.
+The handle of `EnginePotential::into_potential` writes that estimate to `output->variance`; it used to write 0.
 
 `rgpot::makePotential` builds an `rgpot::GPRPot` for the `gpr` arm of a `PotentialConfig` whose `GprParams.model` names a fixed model; it used to refuse the arm.
 A `gpr` arm that sets `oracle`, which asks for a surrogate that learns from its calls, or that sets a field of that mode beside `model`, throws `std::invalid_argument` with the name of the field.

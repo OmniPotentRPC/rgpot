@@ -1,8 +1,10 @@
 /* A harmonic engine behind the generic engine C ABI, for tests/engine.rs.
- * E = k/2 sum x^2 over all coordinates, F = -k x. The create message is one
- * native-endian double, k. An atomic number of zero fails the evaluation with
- * a recoverable code, a negative one with a fatal code. Compile definitions
- * drop symbols or change the ABI major. ACCEPT_CALLBACK_REPLACEMENT makes a
+ * E = k/2 sum x^2 over all coordinates, F = -k x. A host that asks for the
+ * variance gets sum x^2, or 0 for an answer of the oracle. The create message
+ * is one native-endian double, k. An atomic number of zero fails the evaluation
+ * with a recoverable code, a negative one with a fatal code. Compile
+ * definitions drop symbols or change the ABI major. VARIANCE_OUTPUT is written
+ * in place of the variance. ACCEPT_CALLBACK_REPLACEMENT makes a
  * second callback registration succeed. RETAIN_REFUSED_CALLBACKS makes the
  * refused one stay registered although the call fails, as an engine written
  * before the header forbade it might. FIXTURE_UNLOAD_POLICY exports
@@ -73,6 +75,7 @@ static int created = 0;
 static int destroyed = 0;
 static int native_calls = 0;
 static int batch_calls = 0;
+static int variance_requests = 0;
 static int null_callback_clears = 0;
 static int last_oracle_rc = -1000000;
 #ifdef REENTER_IN_INITIALIZER
@@ -172,6 +175,10 @@ int fixture_max_handle_concurrent(void) {
   return __atomic_load_n(&max_handle_concurrent_calls, __ATOMIC_SEQ_CST);
 }
 int fixture_batch_call_count(void) { return batch_calls; }
+/* Systems whose variance a host asked for with a non-null pointer. */
+int fixture_variance_request_count(void) {
+  return __atomic_load_n(&variance_requests, __ATOMIC_SEQ_CST);
+}
 int fixture_null_callback_clear_count(void) { return null_callback_clears; }
 int fixture_last_oracle_rc(void) { return last_oracle_rc; }
 void fixture_reset_concurrent(void) {
@@ -290,10 +297,13 @@ int rgpot_engine_force(RgpotEnginePot *pot, long n, const double *positions,
                        rgpot_engine_coord_transform transform, void *user) {
   long i;
   double e = 0.0;
+  double squares = 0.0;
   double *scratch = NULL;
   double scratch_box[9];
   count_native_call();
-  (void)variance;
+  if (variance != NULL) {
+    __atomic_add_fetch(&variance_requests, 1, __ATOMIC_SEQ_CST);
+  }
   if (transform != NULL) {
     int rc;
     scratch = malloc((size_t)(3 * n) * sizeof(double));
@@ -355,6 +365,7 @@ int rgpot_engine_force(RgpotEnginePot *pot, long n, const double *positions,
     }
 #endif
     if (rc == 0) {
+      if (variance != NULL) *variance = 0.0;
       pot->model_state += 1;
       if (pot->callbacks.on_model_update != NULL)
         pot->callbacks.on_model_update(pot->callbacks.ctx, pot->model_state);
@@ -383,9 +394,14 @@ int rgpot_engine_force(RgpotEnginePot *pot, long n, const double *positions,
 #endif
   for (i = 0; i < 3 * n; i++) {
     e += 0.5 * pot->k * positions[i] * positions[i];
+    squares += positions[i] * positions[i];
     forces[i] = -pot->k * positions[i];
   }
   *energy = e;
+#ifdef VARIANCE_OUTPUT
+  squares = VARIANCE_OUTPUT;
+#endif
+  if (variance != NULL) *variance = squares;
   pot->last_energy = e;
   pot->evaluated = 1;
   pot->error[0] = '\0';
@@ -406,10 +422,10 @@ int rgpot_engine_force_batch(RgpotEnginePot *pot, long n_systems, long n,
   int first = 0;
   count_native_call();
   batch_calls += 1;
-  (void)variances;
   for (s = 0; s < n_systems; s++) {
     int rc = rgpot_engine_force(pot, n, positions + 3 * n * s, atomic_nrs,
-                                forces + 3 * n * s, energies + s, NULL,
+                                forces + 3 * n * s, energies + s,
+                                variances != NULL ? variances + s : NULL,
                                 boxes + 9 * s, transform, user);
 #ifdef BATCH_ALL_SYSTEMS
     if (rc != 0 && first == 0) first = rc;
