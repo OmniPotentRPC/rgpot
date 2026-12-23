@@ -29,6 +29,7 @@
 #include "rgpot/nlist/ImageRows.hpp"
 #include "rgpot/nlist/ImageBins.hpp"
 
+#include <algorithm>
 #include <array>
 #include <cmath>
 #include <cstddef>
@@ -39,6 +40,35 @@
 #include <vector>
 
 namespace rgpot::nlist {
+
+/// `box` with every open direction closed. An edge of length zero in a cell at
+/// right angles is open, so a box of zeros is a cluster. Such an edge gets a
+/// length that no image within `reach` of the points crosses, and the
+/// separation of two of the points stays its own nearest image. A cell with
+/// any other shape comes back as it is.
+inline std::array<double, 9> closedCell(const double *pos, std::size_t n,
+                                        const double *box, double reach) {
+  std::array<double, 9> cell{};
+  std::copy_n(box, 9, cell.begin());
+  for (std::size_t k = 0; k < 9; ++k) {
+    if (k % 4 != 0 && cell[k] != 0.0) {
+      return cell;
+    }
+  }
+  for (std::size_t axis = 0; axis < 3; ++axis) {
+    if (cell[4 * axis] != 0.0 || n == 0) {
+      continue;
+    }
+    double low = pos[axis];
+    double high = low;
+    for (std::size_t a = 1; a < n; ++a) {
+      low = std::min(low, pos[3 * a + axis]);
+      high = std::max(high, pos[3 * a + axis]);
+    }
+    cell[4 * axis] = 2.0 * (high - low) + 3.0 * reach;
+  }
+  return cell;
+}
 
 /// Perpendicular spacing of the face opposite lattice axis `axis`.
 inline double faceSpacing(const double *box, int axis) noexcept {

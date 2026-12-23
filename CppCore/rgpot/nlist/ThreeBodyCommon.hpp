@@ -126,32 +126,6 @@ private:
     double r2;
   };
 
-  /// `box`, with each open direction given an edge no image can cross.
-  static std::array<double, 9> closedCell(const double *positions,
-                                          std::size_t n_atoms,
-                                          const double *box, double cutoff) {
-    std::array<double, 9> cell{};
-    std::copy_n(box, 9, cell.begin());
-    for (std::size_t k = 0; k < 9; ++k) {
-      if (k % 4 != 0 && cell[k] != 0.0) {
-        return cell;
-      }
-    }
-    for (std::size_t axis = 0; axis < 3; ++axis) {
-      if (cell[4 * axis] != 0.0 || n_atoms == 0) {
-        continue;
-      }
-      double low = positions[axis];
-      double high = low;
-      for (std::size_t a = 1; a < n_atoms; ++a) {
-        low = std::min(low, positions[3 * a + axis]);
-        high = std::max(high, positions[3 * a + axis]);
-      }
-      cell[4 * axis] = (high - low) + 3.0 * cutoff;
-    }
-    return cell;
-  }
-
   /// Every image inside the cutoff once, and for each atom the images it is
   /// an end of. An image of the atom itself has that atom at both ends.
   void gather(const double *positions, std::size_t n_atoms, const double *cell,
