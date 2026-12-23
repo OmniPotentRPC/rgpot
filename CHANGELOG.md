@@ -269,6 +269,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- `Cargo.lock` takes `serde_json` 1.0.157 and `tokio` 1.54.2, which close the advisories RUSTSEC-2026-0386, -0649, -0650 and -0659.
 - `Potentials.capnp` and `common.capnp` follow rgconf 0.4.0, which only adds to them.
   New are the `eamTable` arm of `PotentialConfig` with `EamTableParams`, `PotentialConfig.ranksPerImage`, `PluginPotentialParams.paramsPath` and the fields of `LammpcMdPatch`; `protocolMinor` is 7.
   No potential of rgpot reads them yet, and `rgpot::makePotential` refuses an `eamTable` arm by name.
