@@ -156,8 +156,9 @@ TEST_CASE("CPMDPot refuses a libcpmdc of another generation",
   const ForceRun run = run_force(pot);
   REQUIRE(run.threw);
   INFO(run.what);
-  const std::string sentence =
-      path + " does not speak cpmdc ABI " + std::to_string(reported);
+  const std::string sentence = path + " does not speak cpmdc ABI " +
+                               std::to_string(CPMDC_ABI_VERSION) +
+                               ": it reports ABI " + std::to_string(reported);
   REQUIRE(run.what.find(sentence) != std::string::npos);
   REQUIRE(gate.calls() == before);
 }

@@ -85,27 +85,19 @@ struct EngineBundle {
   bool loaded = false;
 };
 
-static_assert(CPMDC_PRE_SYMBOL_GENERATION == CPMDC_ABI_VERSION,
-              "a cpmdc library without cpmdc_abi_version is still this "
-              "generation");
-
 // A library that reports another generation is closed and the next
-// candidate is tried. A library without the symbol is the generation
-// CPMDC_PRE_SYMBOL_GENERATION names, and it is accepted while that is
-// CPMDC_ABI_VERSION.
+// candidate is tried. A library without the symbol counts as the generation
+// CPMDC_PRE_SYMBOL_GENERATION names.
 bool cpmd_generation_ok(const DynLib &lib, const std::string &path,
                         std::string &why) {
   const abi::AbiReport got =
       abi::check_engine_abi(lib, "cpmdc_abi_version", CPMDC_ABI_VERSION);
-  if (got.speak == abi::AbiSpeak::matches)
+  const int generation = got.speak == abi::AbiSpeak::missing
+                             ? CPMDC_PRE_SYMBOL_GENERATION
+                             : got.reported;
+  if (generation == CPMDC_ABI_VERSION)
     return true;
-  if (got.speak == abi::AbiSpeak::differs) {
-    why = abi::engine_abi_message(path, "cpmdc", got.reported);
-    return false;
-  }
-  if (CPMDC_PRE_SYMBOL_GENERATION == CPMDC_ABI_VERSION)
-    return true;
-  why = abi::engine_abi_message(path, "cpmdc", CPMDC_PRE_SYMBOL_GENERATION);
+  why = abi::engine_abi_message(path, "cpmdc", CPMDC_ABI_VERSION, got);
   return false;
 }
 

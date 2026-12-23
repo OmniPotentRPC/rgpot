@@ -59,11 +59,16 @@ inline AbiReport check_engine_abi(const DynLib &lib, const char *symbol,
   return out;
 }
 
-// Writes "path does not speak dialect ABI number". The caller chooses
-// which generation number names.
+// The refusal of a library: the generation this build speaks, and what the
+// library reports instead.
 inline std::string engine_abi_message(const std::string &path,
-                                      const std::string &dialect, int number) {
-  return path + " does not speak " + dialect + " ABI " + std::to_string(number);
+                                      const std::string &dialect, int expected,
+                                      const AbiReport &got) {
+  const std::string found = got.speak == AbiSpeak::missing
+                                ? "no ABI version"
+                                : "ABI " + std::to_string(got.reported);
+  return path + " does not speak " + dialect + " ABI " +
+         std::to_string(expected) + ": it reports " + found;
 }
 
 class ProfileLoader {

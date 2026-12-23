@@ -148,8 +148,9 @@ TEST_CASE("NWChemPot refuses a libnwchemc of another generation",
   const ForceRun run = run_force(pot);
   REQUIRE(run.threw);
   INFO(run.what);
-  const std::string sentence =
-      path + " does not speak nwchemc ABI " + std::to_string(reported);
+  const std::string sentence = path + " does not speak nwchemc ABI " +
+                               std::to_string(NWCHEMC_ABI_VERSION) +
+                               ": it reports ABI " + std::to_string(reported);
   REQUIRE(run.what.find(sentence) != std::string::npos);
   REQUIRE(gate.calls() == before);
 }

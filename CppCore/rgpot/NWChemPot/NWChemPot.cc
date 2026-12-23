@@ -88,28 +88,19 @@ void retain_engine(EngineBundle &bundle) {
                       std::move(bundle.profile.lib())});
 }
 
-static_assert(NWCHEMC_PRE_SYMBOL_GENERATION == NWCHEMC_ABI_VERSION,
-              "a nwchemc library without nwchemc_abi_version is still this "
-              "generation");
-
 // A library that reports another generation is closed and the next
-// candidate is tried. A library without the symbol is the generation
-// NWCHEMC_PRE_SYMBOL_GENERATION names, and it is accepted while that is
-// NWCHEMC_ABI_VERSION.
+// candidate is tried. A library without the symbol counts as the generation
+// NWCHEMC_PRE_SYMBOL_GENERATION names.
 bool nwchem_generation_ok(const DynLib &lib, const std::string &path,
                           std::string &why) {
   const abi::AbiReport got =
       abi::check_engine_abi(lib, "nwchemc_abi_version", NWCHEMC_ABI_VERSION);
-  if (got.speak == abi::AbiSpeak::matches)
+  const int generation = got.speak == abi::AbiSpeak::missing
+                             ? NWCHEMC_PRE_SYMBOL_GENERATION
+                             : got.reported;
+  if (generation == NWCHEMC_ABI_VERSION)
     return true;
-  if (got.speak == abi::AbiSpeak::differs) {
-    why = abi::engine_abi_message(path, "nwchemc", got.reported);
-    return false;
-  }
-  if (NWCHEMC_PRE_SYMBOL_GENERATION == NWCHEMC_ABI_VERSION)
-    return true;
-  why = abi::engine_abi_message(path, "nwchemc",
-                                NWCHEMC_PRE_SYMBOL_GENERATION);
+  why = abi::engine_abi_message(path, "nwchemc", NWCHEMC_ABI_VERSION, got);
   return false;
 }
 

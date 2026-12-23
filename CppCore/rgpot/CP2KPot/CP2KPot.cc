@@ -69,17 +69,15 @@ struct EngineBundle {
   bool loaded = false;
 };
 
-// A library that does not speak this generation is closed and the next
-// candidate is tried. A missing symbol is refused with the same sentence
-// as a different generation. The sentence names the generation this
-// build expects.
+// A library that reports another generation, or none, is closed and the next
+// candidate is tried.
 bool cp2k_generation_ok(const DynLib &lib, const std::string &path,
                         std::string &why) {
   const abi::AbiReport got =
       abi::check_engine_abi(lib, "cp2kc_abi_version", CP2KC_ABI_VERSION);
   if (got.speak == abi::AbiSpeak::matches)
     return true;
-  why = abi::engine_abi_message(path, "cp2kc", CP2KC_ABI_VERSION);
+  why = abi::engine_abi_message(path, "cp2kc", CP2KC_ABI_VERSION, got);
   return false;
 }
 
