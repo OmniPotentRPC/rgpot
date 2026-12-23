@@ -42361,6 +42361,9 @@ In a cell below twice the cutoff the forces of `SWPot` and `LenoskyPot`, and the
 `EDIPPot` accepts cells thinner than its cutoff.
 The Python calculator avoided these errors by tiling such cells, unless `tile_short_cells` was false.
 
+The dispatch of Hessians and of Hessian-vector products in `rgpot-core` carries the callback in the resolved request, so no path through it can panic.
+`PotentialImpl::new` builds its handle without a fallible conversion.
+
 `SuttonChenPot` with `periodic` set, and `rgpot_sutton_chen_energy_forces`, sum every periodic image within the cutoff.
 In a cell with a face spacing of at most twice the cutoff they took the nearest image of each partner and left out the images of an atom itself, so energy, forces and stress were wrong without a message: four gold atoms near the fcc sites of a cubic 4.08 Angstrom cell gave -10.186 eV for -15.073 eV with a cutoff of 8 Angstrom.
 A primitive cell with a zero on its diagonal is a cell as well: one atom in it had no energy, and more atoms were refused.
