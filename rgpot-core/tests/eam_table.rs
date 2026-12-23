@@ -458,22 +458,25 @@ fn c_abi_eam_table_stress_matches_triclinic_energy_strain() {
 }
 
 #[test]
-fn the_c_abi_refuses_a_cell_smaller_than_the_cutoff_allows() {
+fn the_c_abi_sums_images_in_a_cell_smaller_than_twice_the_cutoff() {
     let mut reference = reference("cu_u3_vacancy.ref");
     reference.cell = [8.0, 0.0, 0.0, 0.0, 8.0, 0.0, 0.0, 0.0, 8.0];
-    let handle = new_handle(
-        data_dir().join("Cu_u3.eam").to_str().unwrap(),
-        RGPOT_EAM_TABLE_FUNCFL,
-        true,
-    );
+    let table = data_dir().join("Cu_u3.eam");
+    let handle = new_handle(table.to_str().unwrap(), RGPOT_EAM_TABLE_FUNCFL, true);
     let (status, output) = calculate(&handle, &reference);
-    assert_eq!(status, rgpot_status_t::RGPOT_INVALID_PARAMETER);
-    assert!(output.forces.is_null());
-    assert!(
-        last_error().contains("half a face spacing"),
-        "{}",
-        last_error()
+    assert_eq!(status, rgpot_status_t::RGPOT_SUCCESS, "{}", last_error());
+    let forces = output_forces(&output, reference.z.len());
+    let rust = EamTablePotential::open(&table, EamTableFormat::Funcfl, true)
+        .unwrap()
+        .force(&reference.positions, &reference.z, &reference.cell)
+        .unwrap();
+    assert_eq!(output.energy.to_bits(), rust.energy.to_bits());
+    assert_eq!(
+        forces.iter().map(|f| f.to_bits()).collect::<Vec<_>>(),
+        rust.forces.iter().map(|f| f.to_bits()).collect::<Vec<_>>()
     );
+    assert_ne!(output.energy.to_bits(), reference.energy.to_bits());
+    unsafe { rgpot_tensor_free(output.forces) };
 }
 
 #[test]
