@@ -32955,16 +32955,17 @@ enum rgpot_status_t rgpot_rpc_calculate(rgpot_rpc_client_t *client,
 
 - Inputs :: `client`; `input` with CPU tensors; `output` writable storage.
 - Units :: those of the remote potential.
-- Outputs :: `output->energy` and `output->forces`, a new owning `[n_atoms, 3]`
-  tensor; `output->variance` is not written.
+- Outputs :: `output->energy`; `output->variance`, the square of the
+  `energyUncertainty` that the server states, 0 when it states none; and
+  `output->forces`, a new owning `[n_atoms, 3]` tensor.
   Each call opens a TCP connection to the server and asks for its capabilities
   before it sends the geometry.
 - Errors :: `RGPOT_INVALID_PARAMETER` with `rgpot_rpc_calculate: client is NULL`
   (or `input`, `output`) for a NULL argument.
   `RGPOT_RPC_ERROR` with `rgpot_rpc_calculate: <reason>` when the positions
   tensor gives no atom count, a tensor is NULL or not on the CPU, the connection
-  fails, the server is refused, the call fails, or the reply has other than
-  `3 * n_atoms` forces.
+  fails, the server is refused, the call fails, the reply has other than
+  `3 * n_atoms` forces, or its `energyUncertainty` is negative or not finite.
   `RGPOT_INTERNAL_ERROR` for a caught panic.
 
 #### `rgpot_rpc_calculate_stress`
@@ -33057,6 +33058,9 @@ enum rgpot_status_t rgpot_rpc_server_start(const struct rgpot_potential_t *pot,
   thread.
   Each request runs `pot->callback` on that thread; a refused peer recorded on
   the handle is not checked.
+  The reply carries the energy and the forces.
+  It states no `energyUncertainty`, because the variance of a callback is not
+  the variance of the energy for every potential.
   A callback error is sent to the client as a failed call.
 - Errors :: it returns only on failure.
   A single request fails, without stopping the server, with
@@ -43165,6 +43169,8 @@ gpridge at the start. The reply of `calculate` carries the standard deviation of
 the predicted energy in `PotentialResult.energyUncertainty`. A library that is
 missing or speaks another ABI, a setting that the model cannot honour and a
 geometry that it does not cover are errors that name the reason.
+
+`rgpot_rpc_calculate`, `rgpot_rpc_calculate_stress` and the C++ RPC client return the variance of the energy that the server states, the square of `PotentialResult.energyUncertainty`; `output->variance` used to keep the value that the caller had put there.
 
 The generated page of the Cap'n Proto schema shows the default of an annotated field without its annotations, and a journal reference stays on one line.
 

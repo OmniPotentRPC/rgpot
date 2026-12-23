@@ -1,0 +1,1 @@
+`rgpot_rpc_calculate`, `rgpot_rpc_calculate_stress` and the C++ RPC client return the variance of the energy that the server states, the square of `PotentialResult.energyUncertainty`; `output->variance` used to keep the value that the caller had put there.
