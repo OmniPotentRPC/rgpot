@@ -30,7 +30,10 @@ inline constexpr double kEamSkinOverCutoff = 1.0 / 5.0;
 
 /// Embedded-atom aluminium, palladium and gold.
 ///
-/// The neighbour search is a linked-cell list with a Verlet skin. Below
+/// The neighbour search is a linked-cell list with a Verlet skin. It keeps
+/// one image of each partner, so it serves an orthorhombic cell with every
+/// edge beyond twice the widest cutoff. Any other cell sums every image in
+/// range on one thread and keeps no list. Below
 /// kTeamMinAtoms atoms the call runs on one thread and matches the
 /// direct pair loop bit for bit: the same pairs in the same atom order,
 /// with unchanged arithmetic. From there up the energy of each atom's row
@@ -75,8 +78,11 @@ public:
     return neighbours_.slots();
   }
 
-  /// True when the last build kept the Verlet list.
-  [[nodiscard]] bool listReused() const noexcept { return neighbours_.reused(); }
+  /// True when the last force call kept the Verlet list. A call that sums
+  /// over images reads none.
+  [[nodiscard]] bool listReused() const noexcept {
+    return listed_ && neighbours_.reused();
+  }
 
   /// Partner indices retained between the density pass and the force pass.
   /// A density-only stream keeps none.
@@ -152,6 +158,8 @@ private:
   /// place as it grows, so the per-atom pointers into it stay valid.
   std::deque<rgpot::eam::ElementSpline> splines_;
   rgpot::nlist::Neighbours neighbours_;
+  /// Whether the last force call read `neighbours_`.
+  bool listed_ = false;
 
   double box_len_[3]{};
   long n_atoms_ = 0;
@@ -161,6 +169,13 @@ private:
   std::uint64_t rev_stamp_ = 0;
   rgpot::nlist::Mode mode_ = rgpot::nlist::Mode::Auto;
 
+  /// The longest cutoff of the element table.
+  [[nodiscard]] static double widestCutoff();
+  /// True when the nearest image along each axis is the only one in range.
+  [[nodiscard]] static bool oneImage(const double *fullbox);
+  /// Energy, forces and strain derivative over every image in range.
+  void imageSum(long N, const double *R, const int *atomicNrs, double *F,
+                double *U, const double *fullbox, double *strain);
   void prepare(long N, const double *R, const double *box);
   void buildList(long N);
   void ensureRev();
@@ -179,7 +194,7 @@ private:
   void geometry(long i, long j, double &dx, double &dy, double &dz,
                 double &r2) const;
 
-  [[nodiscard]] element_parameters
+  [[nodiscard]] const element_parameters &
   get_element_parameters(int atomic_number) const;
   [[nodiscard]] static double embedding_function(const double *func_coeff,
                                                  double rho);

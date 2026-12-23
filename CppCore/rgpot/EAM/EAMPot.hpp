@@ -44,7 +44,9 @@ public:
   /// Stored neighbour indices after the last build.
   [[nodiscard]] std::size_t neighborSlots() const noexcept;
 
-  /// True when the last force call reused the Verlet list.
+  /// True when the last force call kept the Verlet list. A cell with an
+  /// edge of at most twice the cutoff, or with a tilted vector, is summed
+  /// over its images without a list.
   [[nodiscard]] bool listReused() const noexcept;
 
   /// Partner indices kept between EAM stream passes. The density-only

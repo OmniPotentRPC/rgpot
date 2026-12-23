@@ -196,6 +196,7 @@ StressOnRequestLongRangeTest | tests core long_range | unit stress_on_request_lr
 StressOnRequestEamTableTest | tests core eam_table | unit stress_on_request_eam_table_test StressOnRequestEamTableTest.cc |
 StressOnRequestFortranTest | tests core fortran | unit stress_on_request_fortran_test StressOnRequestFortranTest.cc |
 EAMCellPotTest | tests core | unit eam_cell_pot_test EAMCellPotTest.cc fp_contract=off |
+EAMCellMultiImageTest | tests core | unit eam_cell_multi_image_test EAMCellMultiImageTest.cc |
 NeighbourLayerTest | tests core | unit neighbour_layer_test NeighbourLayerTest.cc fp_contract=off timeout=720 |
 # Eight potentials on 1, 2, 3 and 8 threads, on up to 10648 atoms. Meson
 # scales explicit timeouts by 3 under ASan/UBSan and 8 under TSan. Each

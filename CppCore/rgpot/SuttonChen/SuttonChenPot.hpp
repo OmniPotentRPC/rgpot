@@ -159,9 +159,9 @@ public:
   /// each pair twice in each pass, and no team of two did.
   static constexpr TeamFrom kTeamFrom{kNoTeam, 2048, kTeamMinAtoms};
 
-  /// True when the last force call that read the Verlet list kept it. A
-  /// periodic cell with a face spacing of at most twice the cutoff sums its
-  /// images without that list.
+  /// True when the last force call kept the Verlet list. A periodic cell
+  /// with a face spacing of at most twice the cutoff is summed over its
+  /// images without a list.
   [[nodiscard]] bool listReused() const noexcept { return neighbours_.reused(); }
 
   /// Maximum pairs, over all threads, whose density-pass powers the

@@ -3021,10 +3021,10 @@ Without PLUMED the tests are not defined and meson prints why.
 
 - `plumed_driver`: the LJ dimer against `rgpot-lj`.
 - `plumed_debug_forces`: `--debug-forces` finite differences of the forces for
-  LJ, Sutton-Chen, Stillinger-Weber and EMT, on clusters and triclinic cells,
-  and for `EAMTable` with `-Dwith_eam_table=true`.
-  `EAMCell` on a tilted cell stops with the stress error.
-  That kernel publishes stress only for an orthorhombic cell.
+  LJ, Sutton-Chen, Stillinger-Weber, EMT and EAMCell, on clusters and triclinic
+  cells, and for `EAMTable` with `-Dwith_eam_table=true`.
+  `EDIP` on a periodic cell stops with the stress error, because that kernel has
+  no stress.
 - `plumed_box_derivatives`: the nine box derivatives on triclinic cells.
 - `plumed_units`: one cell in nm and kJ/mol, and in Angstrom and eV.
 - `plumed_api`: energy, forces and virial against rgpot itself.
@@ -8536,16 +8536,16 @@ The neighbour list, the Verlet skin and the threading are described in
 - Reference: [C++ potentials](https://rgpot.rgoswami.me/reference/cpp_potentials.html) and
   [Potential names](https://rgpot.rgoswami.me/reference/potential_names.html).
 
-Only the diagonal of the box is read, and a diagonal entry that is not positive
-throws `std::invalid_argument`.
-An atomic number outside the table throws the same.
-The minimum image is one half-box correction, so the box should be longer than
-twice the cutoff in every direction.
+The box is periodic in every direction and can have any shape and size.
+A box without a volume throws `std::invalid_argument`, and an atomic number
+outside the table throws the same.
+The neighbour list serves a box at right angles with every edge beyond 11.11
+Angstrom, twice the widest cutoff.
+Any other box sums every image within the cutoff on one thread and keeps no
+list.
 A call with
-`ForceInput::compute_stress` set publishes the strain derivative when the cell is orthorhombic, every off-diagonal entry of the box zero, and then `has_stress`
+`ForceInput::compute_stress` set publishes the strain derivative, and then `has_stress`
 is 1.
-Any other cell leaves `has_stress` at 0, because the kernel does not model the
-tilt.
 A call that does not set the request leaves `has_stress` clear.
 
 #### Functional form
@@ -22735,6 +22735,8 @@ void forceStage(const HalfList &list, const double *densities, double *forces,
 - Units :: none.
 - Outputs :: true when the last force call kept the Verlet list, because no atom
   had moved by more than half the skin.
+  A cell that `rgpot::EAMPot` or `rgpot::SuttonChenPot` sums over its images has
+  no list, and the result is false.
 - Errors :: none.
 
 #### `.retainedPairs`
@@ -23257,18 +23259,18 @@ explicit EAMPot(const EAMCellConfig &);
 - Outputs :: the cell-list EAM kernel from eOn for aluminium (13), palladium
   (46) and gold (79).
   The element cutoffs are 5.555, 5.412 and 5.5155 Angstrom.
-  The cell is periodic in every direction and only its diagonal (`box[0]`,
-  `box[4]`, `box[8]`) is used.
+  The cell is periodic in every direction and can have any shape and size.
+  A cell at right angles with every edge beyond 11.11 Angstrom, twice the widest
+  cutoff, uses the neighbour list.
+  Any other cell sums every image within the cutoff on one thread and keeps no
+  list.
   A stored list adds a skin of one fifth of the widest cutoff.
-  A force-only call gives the same bits as before stress existed, on every cell.
-  A stress request is answered for an orthorhombic cell (every off-diagonal
-  entry of the box zero): the stress is the strain derivative of that model, and
-  `has_stress` is 1.
-  For any other cell the kernel does not model the tilt, so `has_stress` stays 0
-  and the tensor is zero.
-- Errors :: the force call throws `std::invalid_argument` when a diagonal entry
-  of the box is not positive.
-  An atomic number outside the table throws `std::invalid_argument`.
+  A stress request is answered for every cell: the stress is the strain
+  derivative of the energy, and `has_stress` is 1.
+- Errors :: the force call throws `std::invalid_argument` for a cell without a
+  volume and for an atomic number outside the table.
+  A cell that keeps no list throws `std::domain_error` when two atoms are at one
+  position.
 
 Parameter source: the embedded-atom form is Daw and Baskes, Phys.
 Rev. B 29, 6443 (1984), doi:10.1103/PhysRevB.29.6443.
@@ -43097,6 +43099,8 @@ Library, CLI and crate behaviour are unchanged.
 
 `potserv` names the `PotentialConfig` arm that its backend takes in the `configKinds` list of its `getCapabilities` reply, for example `nwchem`. The list is empty for a backend that takes no arm.
 
+`EAMPot` (`EAMCell` in LAMMPS, PLUMED and `rgpot-eval`) reads the whole cell and sums every periodic image within the cutoff. It read only the diagonal of the cell and took one image of each partner, so energy and forces were wrong without a message in a tilted cell of any size and in a cell with an edge of at most twice the cutoff: four aluminium atoms near the fcc sites of a cubic 4.05 Angstrom cell gave -5.186 eV for -12.076 eV. A tilted cell now has a stress as well.
+
 The Rust engine loader returns the engine's uncertainty estimate: `EnginePotential` and `EngineSession` have `force_with_variance` and `force_batch_with_variance`, which return an `EnginePrediction`.
 The handle of `EnginePotential::into_potential` writes that estimate to `output->variance`; it used to write 0.
 
@@ -45857,6 +45861,12 @@ candidates out to the widest cutoff plus the skin for every atom. The
 minimum image is one half-box correction after the coordinates have been
 wrapped into the cell.
 
+The list keeps one image of each partner. That is the whole shell only in
+a cell at right angles with every edge beyond twice the widest cutoff,
+11.11 Angstrom. Any other cell sums every image within the cutoff
+(`rgpot::nlist::visitInclusiveHalfImages`) on one thread and keeps no
+list.
+
 The neighbour mode defaults to `Mode::Auto`, which stores the list when
 its index fits in memory and otherwise streams. `setNeighbourMode`
 selects a mode. With a stored list, below `EAM::kTeamMinAtoms` atoms, the
@@ -45942,22 +45952,13 @@ rows are in `docs/neighbour_layer.md`.
 
 ### Reproduce
 
-`EAM.cpp` needs the neighbour layer, the slice helpers, the minimum image
-and the exact multiply-add sources at link time.
+Meson builds the program as the `eam_cell_bench` benchmark. A test build
+with `--buildtype=release` has it:
 
-<!-- rgpot-doc: syntax compiles for several seconds and runs the full benchmark -->
+<!-- rgpot-doc: syntax needs a Meson build with the tests and runs the full benchmark -->
 ```bash
-g++ -std=c++20 -O3 -DNDEBUG -fopenmp -I CppCore -I CppCore/rgpot/EAM \
-  -DEAM_STANDALONE \
-  CppCore/tests/eam_cell_bench.cc CppCore/rgpot/EAM/EAM.cpp \
-  CppCore/rgpot/nlist/Neighbours.cc CppCore/rgpot/nlist/MinimumImage.cpp \
-  CppCore/rgpot/Slices.cc \
-  CppCore/rgpot/simd/exact_fma_hw.cc CppCore/rgpot/simd/exp.cc \
-  -o eam_cell_bench
-./eam_cell_bench
+meson test -C build --benchmark eam_cell_bench --verbose
 ```
-
-Meson builds the same program as the `eam_cell_bench` benchmark.
 
 ---
 

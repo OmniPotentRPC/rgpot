@@ -32,6 +32,8 @@ namespace rgpot {
 RGPOT_SC_IMAGES
 void SuttonChenPot::computeAllImages(const ForceInput &in, ForceOut *out,
                                      const PerAtomOut *atoms) const {
+  // No list serves this cell, so listReused() is false.
+  neighbours_ = nlist::Neighbours{};
   const SuttonChenConfig &cfg = m_config;
   const std::size_t n = in.nAtoms;
   double *F = out->F;

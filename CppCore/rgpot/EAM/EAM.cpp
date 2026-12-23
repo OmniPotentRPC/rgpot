@@ -11,6 +11,7 @@
 */
 #include "EAM.h"
 #include "arm_exp.hpp"
+#include "rgpot/nlist/MultiImage.hpp"
 #include "rgpot/nlist/NeighbourList.hpp"
 #include "rgpot/stress.hpp"
 #include "Parameters.h"
@@ -80,7 +81,8 @@ void EAM::cleanMemory() {
   n_atoms_ = 0;
 }
 
-EAM::element_parameters EAM::get_element_parameters(int atomic_number) const {
+const EAM::element_parameters &
+EAM::get_element_parameters(int atomic_number) const {
   for (int i = 0; i < NPARAMS; i++) {
     if (el_params[i].Z == atomic_number) {
       return el_params[i];
@@ -88,6 +90,24 @@ EAM::element_parameters EAM::get_element_parameters(int atomic_number) const {
   }
   throw std::invalid_argument("EAM: no parameters for atomic number " +
                               std::to_string(atomic_number));
+}
+
+double EAM::widestCutoff() {
+  double widest = 0.0;
+  for (int i = 0; i < NPARAMS; i++) {
+    widest = std::max(widest, el_params[i].r_cut);
+  }
+  return widest;
+}
+
+bool EAM::oneImage(const double *fullbox) {
+  for (int k = 0; k < 9; ++k) {
+    if (k % 4 != 0 && fullbox[k] != 0.0) {
+      return false;
+    }
+  }
+  const double reach = 2.0 * widestCutoff();
+  return fullbox[0] > reach && fullbox[4] > reach && fullbox[8] > reach;
 }
 
 void EAM::prepare(long N, const double *R, const double *box) {
@@ -128,10 +148,7 @@ void EAM::prepare(long N, const double *R, const double *box) {
 }
 
 void EAM::buildList(long N) {
-  double widest = 0.0;
-  for (int i = 0; i < NPARAMS; i++) {
-    widest = std::max(widest, el_params[i].r_cut);
-  }
+  const double widest = widestCutoff();
   double box9[9] = {box_len_[0], 0, 0, 0, box_len_[1], 0, 0, 0, box_len_[2]};
   // A stream does not reuse bins unless the coordinates match, so the
   // skin only adds pairs the kernel then rejects.
@@ -807,17 +824,78 @@ void EAM::virial(long N, const int *atomicNrs, double strain[6]) {
       });
 }
 
+void EAM::imageSum(long N, const double *R, const int *atomicNrs, double *F,
+                   double *U, const double *fullbox, double *strain) {
+  threads_used_ = 1;
+  const auto n = static_cast<std::size_t>(N);
+  std::vector<const element_parameters *> kind(n);
+  for (std::size_t i = 0; i < n; ++i) {
+    kind[i] = &get_element_parameters(atomicNrs[i]);
+  }
+  const auto visit = [&](auto &&pair) {
+    rgpot::nlist::visitInclusiveHalfImages(
+        R, n, fullbox, widestCutoff(), "EAM",
+        "EAM: two atoms at one position have no defined force", pair);
+  };
+  // The terms of the atom `owner` at one distance. False past its cutoff.
+  double dens = 0.0;
+  double fscale = 0.0;
+  double phi = 0.0;
+  double fcomp = 0.0;
+  const auto terms = [&](std::int32_t owner, double r2, bool pair) {
+    const element_parameters &e = *kind[static_cast<std::size_t>(owner)];
+    if (r2 > e.r_cut * e.r_cut) {
+      return false;
+    }
+    evalDensityAndMorse(e.beta1, e.beta2, e.alphaM, e.Rm, e.Dm, r2, pair, dens,
+                        fscale, phi, fcomp);
+    return true;
+  };
+
+  // The walk meets one of the two opposite images an atom has of itself. Both
+  // add to the density of that atom, and with i == j the loop below adds two.
+  rho_.assign(n, 0.0);
+  visit([&](std::int32_t i, std::int32_t j, double, double, double, double r2) {
+    for (const std::int32_t atom : {i, j}) {
+      if (terms(atom, r2, false)) {
+        rho_[static_cast<std::size_t>(atom)] += dens;
+      }
+    }
+  });
+  double energy = 0.0;
+  dF_.resize(n);
+  for (std::size_t i = 0; i < n; ++i) {
+    energy += embedding_function(kind[i]->func_coeff, rho_[i]);
+    dF_[i] = embedding_force(kind[i]->func_coeff, rho_[i]);
+  }
+  // j >= i, and the pair term belongs to the lower atom.
+  visit([&](std::int32_t i, std::int32_t j, double dx, double dy, double dz,
+            double r2) {
+    double scale = 0.0;
+    if (terms(i, r2, true)) {
+      energy += phi;
+      scale += fcomp - dF_[static_cast<std::size_t>(i)] * fscale;
+    }
+    if (terms(j, r2, false)) {
+      scale -= dF_[static_cast<std::size_t>(j)] * fscale;
+    }
+    F[3 * i] += scale * dx;
+    F[3 * i + 1] += scale * dy;
+    F[3 * i + 2] += scale * dz;
+    F[3 * j] -= scale * dx;
+    F[3 * j + 1] -= scale * dy;
+    F[3 * j + 2] -= scale * dz;
+    if (strain != nullptr) {
+      rgpot::accumulatePairStrain(strain, scale, dx, dy, dz);
+    }
+  });
+  *U = energy;
+}
+
 void EAM::force(long N, const double *R, const int *atomicNrs, double *F,
                 double *U, double *variance, const double *fullbox,
                 double *strain) {
   (void)variance;
-  const double box[3] = {fullbox[0], fullbox[4], fullbox[8]};
-  for (int axis = 0; axis < 3; ++axis) {
-    if (!(box[axis] > 0.0)) {
-      throw std::invalid_argument(
-          "EAM::force: box diagonal and cutoff must be positive");
-    }
-  }
   *U = 0;
   for (long k = 0; k < 3 * N; k++) {
     F[k] = 0.0;
@@ -828,6 +906,12 @@ void EAM::force(long N, const double *R, const int *atomicNrs, double *F,
   for (long i = 0; i < N; ++i) {
     (void)get_element_parameters(atomicNrs[i]);
   }
+  listed_ = oneImage(fullbox);
+  if (!listed_) {
+    imageSum(N, R, atomicNrs, F, U, fullbox, strain);
+    return;
+  }
+  const double box[3] = {fullbox[0], fullbox[4], fullbox[8]};
   prepare(N, R, box);
   buildList(N);
   evaluate(N, atomicNrs, F, U);

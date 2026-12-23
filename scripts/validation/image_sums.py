@@ -320,6 +320,37 @@ def sutton_chen(cutoff):
     return terms, cutoff
 
 
+def voter_chen():
+    """Voter and Chen, doi:10.1557/PROC-82-175, with the table of
+    EAM/Parameters.h.
+
+    A cell holds one element. Its pair term and density end with a jump at
+    the cutoff of that element.
+    """
+    table = {
+        13: (3.63262, 1.49303, 2.12396, 3.45762, 3.54208, 5.555,
+             [-0.0847305, 17.0887, 60.7909, -75.8412, 39.9948, -6.21563, -3.07993, 1.51365, -0.196034]),
+        46: (1.6054, 1.55083, 2.35604, 3.35148, 3.34715, 5.4120,
+             [0.0992627, 4.8356, -0.368647, 17.2739, -18.450, 9.5018, -2.69876, 0.405341, -0.0251768]),
+        79: (0.669134, 1.89707, 2.57021, 3.69785, 3.69674, 5.5155,
+             [-0.198791, -27.7663, 224.068, -594.101, 1316.31, -2070.62, 1973.14, -1012.02, 214.373]),
+    }
+
+    def terms(i, j, d, r, numbers):
+        depth, alpha, bond, beta_a, beta_b, cutoff, embed = table[int(numbers[0])]
+        inside = r < cutoff
+        pair = depth * ((1.0 - jnp.exp(-alpha * (r - bond))) ** 2 - 1.0)
+        rho = r**6 * (jnp.exp(-beta_a * r) + 512.0 * jnp.exp(-2.0 * beta_b * r))
+        density = jnp.zeros(len(numbers)).at[i].add(jnp.where(inside, rho, 0.0))
+        return [
+            0.5 * jnp.where(inside, pair, 0.0),
+            jnp.full(len(numbers), embed[0]),
+            *polynomial(density, embed[1:]),
+        ]
+
+    return terms, max(row[5] for row in table.values())
+
+
 def cuh2():
     """Copper and hydrogen, the parameters of rgpot_cuh2.f90."""
     cutoff = 6.1
@@ -457,6 +488,14 @@ def gold():
     ]
 
 
+def voter_metals():
+    return [
+        *aluminium(),
+        crystal("palladium", [46] * 4, FCC, 3.89 * SHEARED),
+        crystal("gold", [79], [[0, 0, 0]], 4.08 * FCC_PRIMITIVE),
+    ]
+
+
 def copper_hydrogen():
     return [
         crystal("cubic", [29] * 4 + [1], FCC, 3.615 * CUBIC, [[1.8, 0.1, 0.05]]),
@@ -484,11 +523,12 @@ SETS = {
     "cuh2": (cuh2(), copper_hydrogen),
     "fehe": (fehe(), iron_helium),
     "sutton_chen": (sutton_chen(8.0), gold),
+    "eam_cell": (voter_chen(), voter_metals),
 }
 
-# These end with a jump at the cutoff. The tests take differences of the
-# energy, so no pair may be close enough to cross it.
-TRUNCATED = {"sutton_chen"}
+# These end with a jump at the listed distances. The tests take differences of
+# the energy, so no pair may be close enough to cross one.
+JUMPS = {"sutton_chen": [8.0], "eam_cell": [5.555, 5.4120, 5.5155]}
 
 
 def write(name):
@@ -503,7 +543,7 @@ def write(name):
         lines.append(" ".join([key, *(repr(float(v)) for v in np.ravel(values))]))
 
     for label, numbers, pos, cell in frames():
-        assert name not in TRUNCATED or clear_of(pos, cell, model[1]), label
+        assert all(clear_of(pos, cell, jump) for jump in JUMPS.get(name, [])), label
         count, magnitude, energy, forces, stress = evaluate(model, pos, cell, numbers)
         lines.append(f"frame {label}")
         row("cell", cell)

@@ -15,6 +15,7 @@
 #include <sstream>
 #include <string>
 #include <type_traits>
+#include <utility>
 #include <vector>
 
 #include <catch2/catch_all.hpp>
@@ -358,6 +359,34 @@ template <typename Pot> void requireFrames(Pot &&pot, const std::string &file) {
       }
     }
   }
+}
+
+/// A wide cell keeps its list. A short one is summed over its images without
+/// a list, and `listReused()` says so. The wide cell after it has the bits of
+/// `fresh`, a potential without an earlier call.
+template <typename Pot>
+void requireListDropped(Pot &pot, Pot &fresh, const Frame &frame) {
+  Supercell wide = repeated(frame);
+  const auto widely = [&](Pot &called) {
+    return evaluate(called, wide.numbers, wide.positions, wide.cell, false);
+  };
+  widely(pot);
+  widely(pot);
+  REQUIRE(pot.listReused());
+  evaluate(pot, frame.numbers, frame.positions, frame.cell, false);
+  REQUIRE_FALSE(pot.listReused());
+  // In reverse order the same atoms have another list.
+  const std::size_t n = wide.numbers.size();
+  for (std::size_t a = 0; a < n / 2; ++a) {
+    std::swap(wide.numbers[a], wide.numbers[n - 1 - a]);
+    std::swap_ranges(&wide.positions[3 * a], &wide.positions[3 * a] + 3,
+                     &wide.positions[3 * (n - 1 - a)]);
+  }
+  const Result after = widely(pot);
+  REQUIRE_FALSE(pot.listReused());
+  const Result first = widely(fresh);
+  REQUIRE(after.energy == first.energy);
+  REQUIRE(after.forces == first.forces);
 }
 
 } // namespace image_sums
