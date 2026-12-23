@@ -99,6 +99,10 @@ The settings of that mode are =sigmaLoFactor=, =sigmaHiFactor=,
 =certifyBelowForce=, =refitTrainingRevisions= and =enginePath=.
 One of them beside =model= is refused by its name when it differs from its
 default.
+In a message for the learning engine itself, =sigmaHiFactor= can be positive
+infinity, which sets no upper bound on the uncertainty of a geometry that the
+model learns from.
+Its default of 20 is the value of a message that leaves the field out.
 
 Each accepted =configure= builds a new =GPRPot= and replaces the previous one; a
 rejected one returns =ok=false= with the reason and changes nothing.

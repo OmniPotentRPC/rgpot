@@ -2142,6 +2142,69 @@ if get_option('with_tests')
             depends: cpmdc_fake_engine,
             kwargs: _rt_kw['CPMDPotMessageAbiTest'],
         )
+        # name is the generation the fake reports; see the gate sources.
+        cpmdc_gate_env = environment()
+        cpmdc_gate_libs = []
+        nwchemc_gate_env = environment()
+        nwchemc_gate_libs = []
+        foreach mode : ['MATCH', 'MISMATCH', 'ABSENT']
+            cpmdc_gate_lib = shared_library(
+                'cpmdc_gate_' + mode.to_lower(),
+                sources: ['tests/cpmdc_abi_gate_engine.c'],
+                include_directories: include_directories('rgpot/CPMDPot'),
+                c_args: ['-DGATE_ABI_' + mode],
+                install: false,
+            )
+            cpmdc_gate_libs += cpmdc_gate_lib
+            cpmdc_gate_env.set(
+                'RGPOT_CPMDC_GATE_' + mode,
+                cpmdc_gate_lib.full_path(),
+            )
+            nwchemc_gate_lib = shared_library(
+                'nwchemc_gate_' + mode.to_lower(),
+                sources: ['tests/nwchemc_abi_gate_engine.c'],
+                include_directories: include_directories('rgpot/NWChemPot'),
+                c_args: ['-DGATE_ABI_' + mode],
+                install: false,
+            )
+            nwchemc_gate_libs += nwchemc_gate_lib
+            nwchemc_gate_env.set(
+                'RGPOT_NWCHEMC_GATE_' + mode,
+                nwchemc_gate_lib.full_path(),
+            )
+        endforeach
+        test(
+            'CPMDAbiGateTest',
+            executable(
+                'cpmd_abi_gate_test',
+                sources: ['tests/CPMDAbiGateTest.cc'],
+                dependencies: test_deps + [ptlrpc_dep],
+                include_directories: _incdirs + ['.'],
+                cpp_args: test_args,
+                link_with: _linkto,
+                link_language: 'cpp',
+                build_rpath: _metatomic_build_rpath,
+            ),
+            env: cpmdc_gate_env,
+            depends: cpmdc_gate_libs,
+            kwargs: _rt_kw['CPMDAbiGateTest'],
+        )
+        test(
+            'NWChemAbiGateTest',
+            executable(
+                'nwchem_abi_gate_test',
+                sources: ['tests/NWChemAbiGateTest.cc'],
+                dependencies: test_deps + [ptlrpc_dep],
+                include_directories: _incdirs + ['.'],
+                cpp_args: test_args,
+                link_with: _linkto,
+                link_language: 'cpp',
+                build_rpath: _metatomic_build_rpath,
+            ),
+            env: nwchemc_gate_env,
+            depends: nwchemc_gate_libs,
+            kwargs: _rt_kw['NWChemAbiGateTest'],
+        )
         if has_cp2k
             cp2kc_fake_engine = shared_library(
                 'cp2kc_fake_engine',

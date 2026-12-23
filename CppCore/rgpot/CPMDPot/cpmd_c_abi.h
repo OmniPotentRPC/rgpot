@@ -12,6 +12,15 @@ extern "C" {
 #define RGPOT_CPMDC_API
 #endif
 
+/* Generation named by the cpmdc header. The loader compares
+ * cpmdc_abi_version() with this. This package does not include that
+ * header, so the number is mirrored here and a test compares the two. */
+#define CPMDC_ABI_VERSION 0
+
+/* Generation of a cpmdc library that does not export cpmdc_abi_version.
+ * The loader accepts that library while this equals CPMDC_ABI_VERSION. */
+#define CPMDC_PRE_SYMBOL_GENERATION 0
+
 /**
  * @file cpmd_c_abi.h
  * @brief Stable C ABI for configuring and evaluating embedded OpenCPMD.

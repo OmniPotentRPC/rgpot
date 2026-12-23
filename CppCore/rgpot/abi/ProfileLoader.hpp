@@ -20,6 +20,7 @@
 #include <initializer_list>
 #include <stdexcept>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace rgpot {
@@ -36,6 +37,39 @@ struct ProfileResult {
   double energy_h;
   char message[512];
 };
+
+enum class AbiSpeak { matches, missing, differs };
+
+struct AbiReport {
+  AbiSpeak speak = AbiSpeak::missing;
+  int reported = 0;
+};
+
+// Reads symbol from a loaded library and compares it with expected.
+// missing means the library does not export symbol. differs means the
+// exported number is not expected, and reported holds that number.
+inline AbiReport check_engine_abi(const DynLib &lib, const char *symbol,
+                                  int expected) {
+  AbiReport out;
+  const auto fn = lib.sym_optional<int (*)()>(symbol);
+  if (fn == nullptr)
+    return out;
+  out.reported = fn();
+  out.speak = out.reported == expected ? AbiSpeak::matches : AbiSpeak::differs;
+  return out;
+}
+
+// The refusal of a library: the generation this build speaks, and what the
+// library reports instead.
+inline std::string engine_abi_message(const std::string &path,
+                                      const std::string &dialect, int expected,
+                                      const AbiReport &got) {
+  const std::string found = got.speak == AbiSpeak::missing
+                                ? "no ABI version"
+                                : "ABI " + std::to_string(got.reported);
+  return path + " does not speak " + dialect + " ABI " +
+         std::to_string(expected) + ": it reports " + found;
+}
 
 class ProfileLoader {
 public:
@@ -106,6 +140,16 @@ public:
     }
     resolve_profile_symbols(nullptr);
     return true;
+  }
+
+  /** Take ownership of an opened library and resolve the profile symbols
+   * it exports. */
+  void attach(std::string prefix, std::string path, DynLib lib) {
+    clear();
+    prefix_ = std::move(prefix);
+    loaded_path_ = std::move(path);
+    lib_ = std::move(lib);
+    resolve_profile_symbols(nullptr);
   }
 
   /**

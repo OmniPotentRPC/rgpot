@@ -28971,6 +28971,39 @@ The C ABI of these types is in [Neighbour-list C ABI](https://rgpot.rgoswami.me/
   `ProfileLoader` well defined.
 - Errors :: none.
 
+#### `rgpot::abi::AbiSpeak`
+
+- Inputs :: none; an enumeration.
+- Units :: none.
+- Outputs :: how a loaded library answers a generation check.
+  `matches` means the library reports the expected generation, `missing` means
+  it does not export the symbol, and `differs` means it reports another
+  generation.
+- Errors :: none.
+
+#### `rgpot::abi::AbiReport`
+
+- Inputs :: none; a struct.
+- Units :: none.
+- Outputs :: `speak`, an `AbiSpeak`, and `reported`, the generation a library
+  with `speak` of `differs` returns.
+  When the symbol is absent, `reported` keeps its default.
+- Errors :: none.
+
+#### `rgpot::abi::OpenedLibrary`
+
+- Inputs :: none; a struct filled by `open_first_accepted`.
+- Units :: none.
+- Outputs :: `opened` is true when a candidate was accepted, and `path` is that
+  library.
+  `refused` is true when a library opened and was refused, and `error` is then
+  the last refusal, including when a later candidate does not open.
+  When nothing opened and nothing was refused, `error` is the last failure to
+  open.
+- Errors :: none.
+  The search does not throw.
+  A refused library is closed and the next candidate is tried.
+
 #### `rgpot::abi::ProfileLoader`
 
 - Inputs ::
@@ -28985,6 +29018,8 @@ The C ABI of these types is in [Neighbour-list C ABI](https://rgpot.rgoswami.me/
   `potential_result_size_for_force_input` and `capabilities_result`.
   `loaded()`, `prefix()` and `capabilities()` (the flat `Capabilities` message
   bytes) report the state.
+  `attach(prefix, path, library)` takes an already opened library and resolves
+  the same symbols.
 - Errors :: `load` throws `std::runtime_error` naming every missing symbol, so a
   non-conforming build fails at load time instead of at dispatch.
 
@@ -30226,6 +30261,10 @@ The settings of that mode are `sigmaLoFactor`, `sigmaHiFactor`,
 `certifyBelowForce`, `refitTrainingRevisions` and `enginePath`.
 One of them beside `model` is refused by its name when it differs from its
 default.
+In a message for the learning engine itself, `sigmaHiFactor` can be positive
+infinity, which sets no upper bound on the uncertainty of a geometry that the
+model learns from.
+Its default of 20 is the value of a message that leaves the field out.
 
 Each accepted `configure` builds a new `GPRPot` and replaces the previous one; a
 rejected one returns `ok=false` with the reason and changes nothing.
@@ -34734,6 +34773,10 @@ answers it from the oracle at every call.
 
 The model answers below `sigmaLoFactor` times its noise.
 Above `sigmaHiFactor` times its noise the geometry is not learned from.
+Positive infinity sets no upper bound.
+A model with few training geometries is that uncertain nearly everywhere, and a
+finite bound then keeps out the geometries that it needs, so a host that starts
+without training data sets infinity.
 A predicted force magnitude below `certifyBelowForce` forces a ground-truth
 call; a non-positive value disables this check.
 `refitTrainingRevisions` is the refit cadence in training-set appends; 0 refits
@@ -43181,6 +43224,8 @@ The tabulated EAM potential of `rgpot-core` sums every periodic image inside the
 It searches with a linked-cell list, so the time of a call grows with the number of atoms: 32000 copper atoms take 0.12 s on one thread after a move, and the loop over all pairs took 8.8 s.
 `EamTablePotential::with_skin` keeps the pair list until an atom moves by more than half the skin, or the cell or the elements change.
 
+`CPMDPot` and `NWChemPot` refuse a `libcpmdc` or `libnwchemc` that reports a different ABI generation, and try the next candidate library. The refusal names the generation rgpot speaks and the one the library reports. A library that does not export `cpmdc_abi_version` or `nwchemc_abi_version` still loads, because those symbols are not in every release and the generation of those libraries is still the one the headers name. `CP2KPot` and `MOPACPot` use the same comparison and also try the next candidate after a generation refusal.
+
 The Rust engine loader returns the engine's uncertainty estimate: `EnginePotential` and `EngineSession` have `force_with_variance` and `force_batch_with_variance`, which return an `EnginePrediction`.
 The handle of `EnginePotential::into_potential` writes that estimate to `output->variance`; it used to write 0.
 
@@ -43212,6 +43257,7 @@ contradicts itself throws `std::invalid_argument`.
 
 The `gpr` arm of `PotentialConfig` can name a fixed Gaussian-process model in the new `GprParams.model`: a trained state of gpridge or an archive of energies and gradients, with the options of the fit.
 `GprParams.enginePath` names the engine library of the learning surrogate.
+The documentation of `GprParams.sigmaHiFactor` and of `RgpotEngineGprGate` names positive infinity as the value that sets no upper bound; the default stays 20.
 
 The native MSYS2 job of the CI builds in the UCRT64 environment. MSYS2 ships no gfortran and no Eigen for MINGW64.
 
