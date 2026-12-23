@@ -156,8 +156,10 @@ class CheckTestRegistryIntermixedArgsTests(unittest.TestCase):
 
 
 class TimeoutScaleTests(unittest.TestCase):
-    def _problems(self, options: str, timeout: float, scale: str) -> list[str]:
-        entry = ctr.Entry(name="T", line=1, gate=[["tests"]], kind="custom")
+    def _problems(
+        self, options: str, timeout: float, scale: str, reason: str | None = None
+    ) -> list[str]:
+        entry = ctr.Entry(name="T", line=1, gate=[["tests"]], kind="custom", reason=reason)
         self.assertEqual(ctr.parse_options(entry, options.split(), "line"), [])
         args = ctr.parse_cli(["meson", "/build", "tests=1", "--timeout-scale", scale, "core=1"])
         self.assertEqual(args.features, ["tests=1", "core=1"])
@@ -179,6 +181,15 @@ class TimeoutScaleTests(unittest.TestCase):
             self._problems("timeout=180", 180, "3"),
             ["T: timeout 180, the registry says 180 times sanitizer scale 3"],
         )
+
+    def test_a_meson_only_entry_may_leave_the_factor_out(self) -> None:
+        for timeout in (60, 180):
+            self.assertEqual(self._problems("timeout=60", timeout, "3", "engines"), [])
+        for timeout, scale in ((120, "3"), (180, "1")):
+            self.assertEqual(
+                self._problems("timeout=60", timeout, scale, "engines"),
+                [f"T: timeout {timeout}, the registry says 60 times sanitizer scale {scale}"],
+            )
 
     def test_the_default_timeout_does_not(self) -> None:
         self.assertEqual(self._problems("", ctr.DEFAULT_TIMEOUT, "8"), [])

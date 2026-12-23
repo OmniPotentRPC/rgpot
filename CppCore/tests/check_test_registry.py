@@ -19,7 +19,8 @@ arguments include the Catch2 tags a unit or rerun passes. Meson's
 introspection does not report should_fail, so only CMake's is compared.
 coverage_serial is serial only when the build instruments for coverage.
 Meson passes --timeout-scale N, the factor by which a sanitizer build
-multiplies the timeouts that entries state.
+multiplies the timeouts that entries state. A meson-only entry may also be
+registered with the timeout it states, without the factor.
 When ThreadTeamTest.cc is registered, the union of each thread-limit
 family's tag filters must list the same tests as `--list-tests` with no
 filter, so an untagged case, a new tag, a dropped tag or a deleted shard
@@ -437,7 +438,11 @@ def compare_options(
 ) -> list[str]:
     problems = []
     scale = timeout_scale if entry.timeout_stated else 1
-    if test.timeout is None or float(test.timeout) != entry.timeout * scale:
+    limits = {entry.timeout * scale}
+    if entry.reason is not None:
+        # engines/ and the top-level meson.build write these limits out.
+        limits.add(entry.timeout)
+    if test.timeout is None or float(test.timeout) not in limits:
         problems.append(
             f"timeout {test.timeout}, the registry says {entry.timeout}"
             f" times sanitizer scale {scale}"
