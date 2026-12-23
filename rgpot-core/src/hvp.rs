@@ -289,30 +289,54 @@ pub(crate) fn run_callback(
     Ok(())
 }
 
-/// The scheme a request runs: `AUTO` and `EXACT` resolved against the
-/// registered callbacks, and the callback schemes refused without theirs.
-fn resolve(
-    scheme: rgpot_hvp_scheme_t,
-    analytic: bool,
-    ad: bool,
-) -> Result<rgpot_hvp_scheme_t, HvpError> {
-    use rgpot_hvp_scheme_t::*;
-    match scheme {
-        RGPOT_HVP_AUTO if analytic => Ok(RGPOT_HVP_ANALYTIC),
-        RGPOT_HVP_AUTO => Ok(RGPOT_HVP_FORWARD),
-        RGPOT_HVP_ANALYTIC if !analytic => Err(invalid(
-            "RGPOT_HVP_ANALYTIC: no Hessian-vector callback is registered",
-        )),
-        RGPOT_HVP_AD if !ad => Err(invalid(
-            "RGPOT_HVP_AD: no dual-number Hessian-vector callback is registered",
-        )),
-        RGPOT_HVP_EXACT if analytic => Ok(RGPOT_HVP_ANALYTIC),
-        RGPOT_HVP_EXACT if ad => Ok(RGPOT_HVP_AD),
-        RGPOT_HVP_EXACT => Err(invalid(
-            "RGPOT_HVP_EXACT: neither an analytic nor a dual-number \
-             Hessian-vector callback is registered",
-        )),
-        other => Ok(other),
+/// What computes a product. A callback scheme holds its callback.
+#[derive(Clone, Copy)]
+enum Source {
+    Forward,
+    Central,
+    Analytic(HessianVectorCallback),
+    Ad(HessianVectorCallback),
+}
+
+impl Source {
+    /// The source of `scheme`: `AUTO` and `EXACT` resolved against the
+    /// registered callbacks, and the callback schemes refused without
+    /// theirs.
+    fn resolve(
+        scheme: rgpot_hvp_scheme_t,
+        analytic: Option<HessianVectorCallback>,
+        ad: Option<HessianVectorCallback>,
+    ) -> Result<Self, HvpError> {
+        use rgpot_hvp_scheme_t::*;
+        let analytic = analytic.map(Self::Analytic);
+        let ad = ad.map(Self::Ad);
+        match scheme {
+            RGPOT_HVP_AUTO => Ok(analytic.unwrap_or(Self::Forward)),
+            RGPOT_HVP_FORWARD => Ok(Self::Forward),
+            RGPOT_HVP_CENTRAL => Ok(Self::Central),
+            RGPOT_HVP_ANALYTIC => analytic.ok_or_else(|| {
+                invalid("RGPOT_HVP_ANALYTIC: no Hessian-vector callback is registered")
+            }),
+            RGPOT_HVP_AD => ad.ok_or_else(|| {
+                invalid("RGPOT_HVP_AD: no dual-number Hessian-vector callback is registered")
+            }),
+            RGPOT_HVP_EXACT => analytic.or(ad).ok_or_else(|| {
+                invalid(
+                    "RGPOT_HVP_EXACT: neither an analytic nor a dual-number \
+                     Hessian-vector callback is registered",
+                )
+            }),
+        }
+    }
+
+    /// The scheme that ran, as the caller sees it.
+    fn scheme(self) -> rgpot_hvp_scheme_t {
+        match self {
+            Self::Forward => rgpot_hvp_scheme_t::RGPOT_HVP_FORWARD,
+            Self::Central => rgpot_hvp_scheme_t::RGPOT_HVP_CENTRAL,
+            Self::Analytic(_) => rgpot_hvp_scheme_t::RGPOT_HVP_ANALYTIC,
+            Self::Ad(_) => rgpot_hvp_scheme_t::RGPOT_HVP_AD,
+        }
     }
 }
 
@@ -476,12 +500,12 @@ impl rgpot_potential_t {
         let state = self.hvp_state();
         let analytic = *lock(&state.callback);
         let ad = *lock(&state.ad_callback);
-        let scheme = resolve(scheme, analytic.is_some(), ad.is_some())?;
+        let source = Source::resolve(scheme, analytic, ad)?;
         let length = norm(direction);
         if length == 0.0 {
             hv_out.fill(0.0);
-            state.count(scheme);
-            return Ok(scheme);
+            state.count(source);
+            return Ok(source.scheme());
         }
         let displaced = |sign: f64| -> Vec<f64> {
             geometry
@@ -494,9 +518,8 @@ impl rgpot_potential_t {
         let call = |callback: HessianVectorCallback, hv: *mut f64| unsafe {
             callback(self.pot_user_data, input, direction.as_ptr(), hv)
         };
-        match scheme {
-            rgpot_hvp_scheme_t::RGPOT_HVP_ANALYTIC => {
-                let callback = analytic.expect("resolved against it");
+        match source {
+            Source::Analytic(callback) => {
                 run_callback(
                     "analytic HVP callback",
                     "Hessian-vector callback",
@@ -505,8 +528,7 @@ impl rgpot_potential_t {
                 )?;
                 state.analytic.fetch_add(1, Ordering::Relaxed);
             }
-            rgpot_hvp_scheme_t::RGPOT_HVP_AD => {
-                let callback = ad.expect("resolved against it");
+            Source::Ad(callback) => {
                 run_callback(
                     "dual-number HVP callback",
                     "dual-number Hessian-vector callback",
@@ -514,7 +536,7 @@ impl rgpot_potential_t {
                     |out| call(callback, out),
                 )?;
             }
-            rgpot_hvp_scheme_t::RGPOT_HVP_CENTRAL => {
+            Source::Central => {
                 let calls = &state.force_calls;
                 let plus =
                     unsafe { self.forces_at(input, displaced(1.0), geometry.n_atoms, calls) }?;
@@ -525,7 +547,7 @@ impl rgpot_potential_t {
                     *out = (fm - fp) * scale;
                 }
             }
-            _ => {
+            Source::Forward => {
                 let centre = unsafe { self.centre_of(input, &geometry) }?;
                 let plus = unsafe {
                     self.forces_at(input, displaced(1.0), geometry.n_atoms, &state.force_calls)
@@ -536,8 +558,8 @@ impl rgpot_potential_t {
                 }
             }
         }
-        state.count(scheme);
-        Ok(scheme)
+        state.count(source);
+        Ok(source.scheme())
     }
 
     pub(crate) fn refuse_if_peer_refused(&self) -> Result<(), HvpError> {
@@ -602,16 +624,13 @@ impl HvpState {
         lock(&self.ad_callback).is_some()
     }
 
-    fn count(&self, scheme: rgpot_hvp_scheme_t) {
+    fn count(&self, source: Source) {
         self.products.fetch_add(1, Ordering::Relaxed);
-        let by = match scheme {
-            rgpot_hvp_scheme_t::RGPOT_HVP_FORWARD => &self.by_forward,
-            rgpot_hvp_scheme_t::RGPOT_HVP_CENTRAL => &self.by_central,
-            rgpot_hvp_scheme_t::RGPOT_HVP_ANALYTIC => &self.by_analytic,
-            rgpot_hvp_scheme_t::RGPOT_HVP_AD => &self.by_ad,
-            rgpot_hvp_scheme_t::RGPOT_HVP_AUTO | rgpot_hvp_scheme_t::RGPOT_HVP_EXACT => {
-                unreachable!("resolved before counting")
-            }
+        let by = match source {
+            Source::Forward => &self.by_forward,
+            Source::Central => &self.by_central,
+            Source::Analytic(_) => &self.by_analytic,
+            Source::Ad(_) => &self.by_ad,
         };
         by.fetch_add(1, Ordering::Relaxed);
     }
