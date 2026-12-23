@@ -97,13 +97,11 @@ foreach _line : _fs.read('tests/registry.txt').split('\n')
     _workdir = _kind == 'unit' ? '.' : ''
     _env = {}
     _kw = {}
-    _has_timeout = false
     _first = true
     foreach _word : _words
         if _first
             _first = false
         elif _word.startswith('timeout=')
-            _has_timeout = true
             _kw += {'timeout': _word.substring(8).to_int() * _timeout_scale}
         elif _word.startswith('suite=')
             _kw += {'suite': _word.substring(6)}
@@ -130,9 +128,6 @@ foreach _line : _fs.read('tests/registry.txt').split('\n')
         _kw += {'workdir': meson.project_source_root()}
     elif _workdir != ''
         _kw += {'workdir': meson.project_source_root() / _workdir}
-    endif
-    if _has_timeout and _timeout_scale != 1
-        _env += {'RGPOT_TEST_TIMEOUT_SCALE': _timeout_scale.to_string()}
     endif
     if 'thread' in _sanitize and _kind != 'custom'
         _env += {'TSAN_OPTIONS': _tsan_options}

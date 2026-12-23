@@ -1481,6 +1481,8 @@ if get_option('with_tests') and _rt_atoms['python']
             files('CppCore/tests/check_test_registry.py'),
             'meson',
             meson.global_build_root(),
+            '--timeout-scale',
+            _timeout_scale.to_string(),
         ] + _rt_args,
         kwargs: _rt_kw['test_list_parity'],
     )
