@@ -17613,6 +17613,7 @@ them.
 - Runtime expression parser (`unit_conversion_factor(from, to)`): a
   Shunting-Yard parser with SI dimensional analysis, derived from
   metatomic-torch (PR #173).
+Its table uses the same CODATA 2018 values as the compile-time constants.
 It accepts compound expressions such as `"kJ/mol"`, `"eV/angstrom^3"`, or
 `"(eV*u)^(1/2)"`.
 It throws `std::invalid_argument` on a dimension mismatch or an unknown token.
@@ -43232,6 +43233,12 @@ This org file is a Sphinx/docs entry point only and must not diverge as a second
 source of truth.
 Edit `docs/newsfragments/`, never hand-write `## [X.Y.Z]` sections above the
 towncrier marker.
+
+## Unreleased
+
+The unit parser takes the bohr, the hartree, the rydberg, the dalton, the electron mass and hbar from CODATA 2018, like the compile-time constants of `rgpot/units.hpp`.
+Its table held the CODATA 2022 values with the digits of their uncertainty appended, so `unit_conversion_factor("bohr", "angstrom")` differed from `BOHR_TO_ANGSTROM` by 7e-10 of the value and a conversion from dalton was off by 1.4e-9.
+`KB_EV` now has all digits of the exact constant.
 
 ---
 

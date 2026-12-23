@@ -7,11 +7,46 @@
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/matchers/catch_matchers_floating_point.hpp>
 
+#include <numbers>
 #include <stdexcept>
 
 #include "rgpot/units.hpp"
 
 using Catch::Matchers::WithinRel;
+
+namespace {
+
+/// One unit in SI units, as published.
+struct Published {
+  const char *unit;
+  double si;
+  const char *si_unit;
+};
+
+// The CODATA 2018 adjustment, https://doi.org/10.1103/RevModPhys.93.025010.
+// The electronvolt, the elementary charge, the Avogadro constant and the
+// Planck constant are exact in the SI, the other rows are recommended values
+// with all their digits.
+constexpr Published kCodata2018[] = {
+    {"bohr", 5.29177210903e-11, "m"},
+    {"hartree", 4.3597447222071e-18, "J"},
+    {"rydberg", 2.1798723611035e-18, "J"},
+    {"eV", 1.602176634e-19, "J"},
+    {"u", 1.66053906660e-27, "kg"},
+    {"electron_mass", 9.1093837015e-31, "kg"},
+    {"e", 1.602176634e-19, "coulomb"},
+    {"mol", 6.02214076e23, "1"},
+    {"hbar", 6.62607015e-34 / (2.0 * std::numbers::pi), "J*s"},
+};
+
+// The adjustment prints the hartree with 14 digits in eV and with 14 in J.
+// Half a unit in the last place is 1.8e-14 of the first and 1.2e-14 of the
+// second; for the rydberg in J it is 2.3e-14. The factors come from the
+// numbers in eV, so two published values differ by at most 4.1e-14, and the
+// few roundings of a conversion add less than 1e-15.
+constexpr double kPublishedDigits = 4.2e-14;
+
+} // namespace
 
 TEST_CASE("unit_conversion_factor basic conversions", "[units]") {
   SECTION("identity") {
@@ -98,17 +133,42 @@ TEST_CASE("validate_unit", "[units]") {
                     std::invalid_argument);
 }
 
+TEST_CASE("the unit table holds the CODATA 2018 values", "[units][codata]") {
+  for (const Published &row : kCodata2018) {
+    CAPTURE(row.unit);
+    const double factor =
+        rgpot::units::unit_conversion_factor(row.unit, row.si_unit);
+    CHECK_THAT(factor / row.si, WithinRel(1.0, kPublishedDigits));
+  }
+}
+
 TEST_CASE("constexpr constants match parser", "[units]") {
+  // Both sides start from the same number, so only the roundings of one
+  // conversion separate them.
+  constexpr double kRoundings = 1e-15;
   double parsed_bohr = rgpot::units::unit_conversion_factor("bohr", "angstrom");
-  REQUIRE_THAT(parsed_bohr, WithinRel(rgpot::units::BOHR_TO_ANGSTROM, 1e-8));
+  REQUIRE_THAT(parsed_bohr,
+               WithinRel(rgpot::units::BOHR_TO_ANGSTROM, kRoundings));
 
   double parsed_hartree = rgpot::units::unit_conversion_factor("hartree", "eV");
-  REQUIRE_THAT(parsed_hartree, WithinRel(rgpot::units::HARTREE_TO_EV, 1e-8));
+  REQUIRE_THAT(parsed_hartree,
+               WithinRel(rgpot::units::HARTREE_TO_EV, kRoundings));
 
   double parsed_force =
       rgpot::units::unit_conversion_factor("hartree/bohr", "eV/angstrom");
-  REQUIRE_THAT(parsed_force,
-               WithinRel(rgpot::units::HARTREE_BOHR_TO_EV_ANGSTROM, 1e-8));
+  REQUIRE_THAT(
+      parsed_force,
+      WithinRel(rgpot::units::HARTREE_BOHR_TO_EV_ANGSTROM, kRoundings));
+}
+
+TEST_CASE("the Boltzmann constant is exact in eV and rounded in hartree",
+          "[units][codata]") {
+  // k_B is exact in the SI. The adjustment prints k_B in hartree with 14
+  // digits: 1.6e-14 of the value, plus 1.8e-14 for the hartree in eV.
+  const double joule = rgpot::units::unit_conversion_factor("J", "eV");
+  REQUIRE_THAT(rgpot::units::KB_EV, WithinRel(1.380649e-23 * joule, 1e-15));
+  REQUIRE_THAT(rgpot::units::KB_HARTREE * rgpot::units::HARTREE_TO_EV,
+               WithinRel(rgpot::units::KB_EV, 3.5e-14));
 }
 
 TEST_CASE("round-trip conversions are inverses", "[units]") {

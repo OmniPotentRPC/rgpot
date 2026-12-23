@@ -14,6 +14,7 @@
 #include <cctype>
 #include <cmath>
 #include <memory>
+#include <numbers>
 #include <stdexcept>
 #include <string>
 #include <unordered_map>
@@ -120,6 +121,18 @@ static std::string to_lower(std::string s) {
   return s;
 }
 
+// ---- Constants of the base unit table, in SI units (CODATA 2018) ----
+// The bohr and the hartree are those of units.hpp, so the parser and the
+// compile-time constants give the same conversion.
+
+static constexpr double ELECTRONVOLT = 1.602176634e-19; // exact
+static constexpr double BOHR = BOHR_TO_ANGSTROM * 1e-10;
+static constexpr double HARTREE = HARTREE_TO_EV * ELECTRONVOLT;
+static constexpr double RYDBERG = 0.5 * HARTREE;
+static constexpr double ATOMIC_MASS = 1.66053906660e-27;
+static constexpr double ELECTRON_MASS = 9.1093837015e-31;
+static constexpr double HBAR = 6.62607015e-34 / (2.0 * std::numbers::pi);
+
 // ---- Base unit table (SI factors) ----
 // Derived from metatomic-torch units.cpp (metatensor/metatomic PR #173)
 
@@ -127,7 +140,7 @@ static const auto BASE_UNITS = std::unordered_map<std::string, UnitValue>{
     // Length
     {"angstrom", {1e-10, DIM_LENGTH}},
     {"a", {1e-10, DIM_LENGTH}},
-    {"bohr", {5.2917721054482e-11, DIM_LENGTH}},
+    {"bohr", {BOHR, DIM_LENGTH}},
     {"nm", {1e-9, DIM_LENGTH}},
     {"nanometer", {1e-9, DIM_LENGTH}},
     {"meter", {1.0, DIM_LENGTH}},
@@ -141,11 +154,11 @@ static const auto BASE_UNITS = std::unordered_map<std::string, UnitValue>{
     {"micrometer", {1e-6, DIM_LENGTH}},
 
     // Energy
-    {"ev", {1.602176634e-19, DIM_ENERGY}},
-    {"mev", {1.602176634e-19 * 1e-3, DIM_ENERGY}},
-    {"hartree", {4.359744722206048e-18, DIM_ENERGY}},
-    {"ry", {2.179872361103024e-18, DIM_ENERGY}},
-    {"rydberg", {2.179872361103024e-18, DIM_ENERGY}},
+    {"ev", {ELECTRONVOLT, DIM_ENERGY}},
+    {"mev", {ELECTRONVOLT * 1e-3, DIM_ENERGY}},
+    {"hartree", {HARTREE, DIM_ENERGY}},
+    {"ry", {RYDBERG, DIM_ENERGY}},
+    {"rydberg", {RYDBERG, DIM_ENERGY}},
     {"joule", {1.0, DIM_ENERGY}},
     {"j", {1.0, DIM_ENERGY}},
     {"kcal", {4184.0, DIM_ENERGY}},
@@ -167,14 +180,14 @@ static const auto BASE_UNITS = std::unordered_map<std::string, UnitValue>{
     {"femtosecond", {1e-15, DIM_TIME}},
 
     // Mass
-    {"u", {1.6605390689252e-27, DIM_MASS}},
-    {"dalton", {1.6605390689252e-27, DIM_MASS}},
+    {"u", {ATOMIC_MASS, DIM_MASS}},
+    {"dalton", {ATOMIC_MASS, DIM_MASS}},
     {"kg", {1.0, DIM_MASS}},
     {"kilogram", {1.0, DIM_MASS}},
     {"g", {1e-3, DIM_MASS}},
     {"gram", {1e-3, DIM_MASS}},
-    {"electron_mass", {9.109383713928e-31, DIM_MASS}},
-    {"m_e", {9.109383713928e-31, DIM_MASS}},
+    {"electron_mass", {ELECTRON_MASS, DIM_MASS}},
+    {"m_e", {ELECTRON_MASS, DIM_MASS}},
 
     // Charge
     {"e", {1.602176634e-19, DIM_CHARGE}},
@@ -185,7 +198,7 @@ static const auto BASE_UNITS = std::unordered_map<std::string, UnitValue>{
     {"mol", {6.02214076e23, DIM_NONE}},
 
     // Derived
-    {"hbar", {1.0545718176462e-34, {{2, -1, 1, 0, 0}}}},
+    {"hbar", {HBAR, {{2, -1, 1, 0, 0}}}},
 };
 
 // ---- Tokenizer ----

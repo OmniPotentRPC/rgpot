@@ -351,6 +351,7 @@ them.
 - Runtime expression parser (=unit_conversion_factor(from, to)=): a
   Shunting-Yard parser with SI dimensional analysis, derived from
   metatomic-torch (PR #173).
+Its table uses the same CODATA 2018 values as the compile-time constants.
 It accepts compound expressions such as ="kJ/mol"=, ="eV/angstrom^3"=, or
 ="(eV*u)^(1/2)"=.
 It throws =std::invalid_argument= on a dimension mismatch or an unknown token.

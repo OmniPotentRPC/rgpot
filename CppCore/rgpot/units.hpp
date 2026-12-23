@@ -43,7 +43,8 @@ inline constexpr double HARTREE_PER_BOHR3_TO_EV_PER_ANGSTROM3 =
 
 // Temperature / Boltzmann
 inline constexpr double KB_HARTREE = 3.1668115634556e-6; // k_B in Hartree/K
-inline constexpr double KB_EV = 8.617333262e-5;          // k_B in eV/K
+// k_B in eV/K, exact in the SI
+inline constexpr double KB_EV = 1.380649e-23 / 1.602176634e-19;
 
 // ---- Runtime unit expression parser ----
 
