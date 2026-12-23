@@ -1,0 +1,1 @@
+The tabulated EAM potential in rgpot-core sums every periodic image inside the cutoff, including a cell whose faces are at most twice the cutoff apart and an atom's own images. `EamTablePotential::with_skin` keeps that pair list until an atom moves by more than half the skin, or the cell or the elements change.

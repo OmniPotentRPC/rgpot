@@ -32,11 +32,10 @@
 //! and the embedding energy is extended linearly above `rhomax`.
 //!
 //! A pair counts when `r` is below the cutoff of the file. A periodic
-//! evaluation keeps the nearest image of each partner, so it needs the cutoff
-//! under half of every face spacing of the cell, and refuses a smaller cell.
-//! The pair search visits every pair, which costs the square of the atom
-//! count and suits the cells of a few hundred atoms that a saddle search
-//! evaluates.
+//! evaluation sums every image of every atom inside that cutoff, including
+//! an atom and a lattice image of itself. The search is a linked-cell list.
+//! An optional skin keeps the list until an atom moves by more than half
+//! the skin, or the cell or the elements change.
 //!
 //! [`EamTable::zhou_cu`] is the Zhou, Johnson and Wadley copper potential,
 //! sampled from its analytic forms into a setfl table; see [`zhou`].
@@ -50,6 +49,7 @@ use std::fmt;
 use std::fs;
 use std::os::raw::c_int;
 use std::path::Path;
+use std::sync::Mutex;
 
 use crate::potential::PotentialImpl;
 use crate::status::rgpot_status_t;
@@ -151,7 +151,7 @@ pub enum EamTableError {
     Malformed(String),
     /// The geometry cannot be evaluated: a wrong array length, a
     /// non-finite coordinate, an atomic number the table lacks, or a cell
-    /// that is too small or has no volume.
+    /// that has no volume.
     Geometry(String),
     /// The evaluation gave a non-finite energy or force.
     NonFinite,
@@ -514,9 +514,9 @@ impl<'a> Knot<'a> {
 
 /// A table with its cubics, and the evaluation of a geometry.
 ///
-/// The potential is immutable once built, so one instance serves any number
-/// of threads.
-#[derive(Debug, Clone)]
+/// The spline tables are fixed. The pair list is scratch behind a lock, so
+/// one instance answers one evaluation at a time, and a clone starts with
+/// an empty list.
 pub struct EamTablePotential {
     table: EamTable,
     frho: Vec<Vec<f64>>,
@@ -525,6 +525,36 @@ pub struct EamTablePotential {
     periodic: bool,
     /// Extra reach of a kept pair list. Zero rebuilds after any move.
     skin: f64,
+    list: Mutex<ImageList>,
+}
+
+impl Clone for EamTablePotential {
+    fn clone(&self) -> Self {
+        Self {
+            table: self.table.clone(),
+            frho: self.frho.clone(),
+            rhor: self.rhor.clone(),
+            z2r: self.z2r.clone(),
+            periodic: self.periodic,
+            skin: self.skin,
+            list: Mutex::new(ImageList::default()),
+        }
+    }
+}
+
+impl fmt::Debug for EamTablePotential {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let list = self
+            .list
+            .lock()
+            .unwrap_or_else(|poison| poison.into_inner());
+        f.debug_struct("EamTablePotential")
+            .field("periodic", &self.periodic)
+            .field("skin", &self.skin)
+            .field("list_builds", &list.builds)
+            .field("list_ready", &list.ready)
+            .finish_non_exhaustive()
+    }
 }
 
 /// Energy in eV and forces in eV/Angstrom of one geometry.
@@ -545,8 +575,8 @@ struct Pair {
 
 impl EamTablePotential {
     /// Read the table at `path` and build the potential. With `periodic`
-    /// set, an evaluation keeps the nearest image of each partner and needs
-    /// a cell; otherwise the cell is ignored.
+    /// set, an evaluation sums every image inside the cutoff and needs a
+    /// cell; otherwise the cell is ignored.
     pub fn open(
         path: &Path,
         format: EamTableFormat,
@@ -590,6 +620,7 @@ impl EamTablePotential {
             table,
             periodic,
             skin: 0.0,
+            list: Mutex::new(ImageList::default()),
         })
     }
 
@@ -607,6 +638,7 @@ impl EamTablePotential {
             return geometry("the cutoff plus the skin is not finite");
         }
         self.skin = skin;
+        self.list = Mutex::new(ImageList::default());
         Ok(self)
     }
 
@@ -617,17 +649,23 @@ impl EamTablePotential {
 
     /// How many times this instance has built its pair list.
     pub fn list_builds(&self) -> u64 {
-        0
+        self.list().builds
     }
 
     /// How many times this instance has reused its pair list.
     pub fn list_reuses(&self) -> u64 {
-        0
+        self.list().reuses
     }
 
     /// Whether the last evaluation reused the pair list.
     pub fn list_reused(&self) -> bool {
-        false
+        self.list().last_reused
+    }
+
+    fn list(&self) -> std::sync::MutexGuard<'_, ImageList> {
+        self.list
+            .lock()
+            .unwrap_or_else(|poison| poison.into_inner())
     }
 
     /// The table this potential evaluates.
@@ -635,7 +673,7 @@ impl EamTablePotential {
         &self.table
     }
 
-    /// Whether an evaluation keeps the nearest image of each partner.
+    /// Whether an evaluation sums periodic images.
     pub fn periodic(&self) -> bool {
         self.periodic
     }
@@ -668,76 +706,76 @@ impl EamTablePotential {
         )
     }
 
-    /// The pair list within the cutoff, each pair once, `d = r_i - r_j`.
-    fn pairs(&self, positions: &[f64], cell: &[f64; 9]) -> Result<Vec<Pair>, EamTableError> {
+    /// Pairs inside the cutoff, each unordered pair once.
+    ///
+    /// `d` points from the image of `j` to `i`. A row with `i == j` is an
+    /// atom and one lattice image of itself. The list is rebuilt when it is
+    /// empty, the atom count, the cell or the elements differ, or an atom has
+    /// moved by more than half the skin from the positions of the last build.
+    /// The move is the raw Cartesian displacement, so a wrapped coordinate
+    /// rebuilds instead of keeping a shift that no longer belongs to it.
+    fn pairs(
+        &self,
+        positions: &[f64],
+        atomic_numbers: &[i32],
+        cell: &[f64; 9],
+    ) -> Result<Vec<Pair>, EamTableError> {
         let n = positions.len() / 3;
-        let cutoff = self.table.cutoff;
-        let cut2 = cutoff * cutoff;
-        let inverse = if self.periodic {
-            Some(self.cell_inverse(cell)?)
+        if n == 0 {
+            return Ok(Vec::new());
+        }
+        let mut xyz = Vec::with_capacity(n);
+        for chunk in positions.chunks_exact(3) {
+            xyz.push([chunk[0], chunk[1], chunk[2]]);
+        }
+        let link = if self.periodic {
+            link_cell(cell)?
         } else {
-            None
+            linkcell::Cell::ortho(1.0, 1.0, 1.0).expect("a unit cell is a valid box")
         };
+        let mut list = self.list();
+        if list.stale(&xyz, cell, atomic_numbers, self.skin) {
+            let reach = self.table.cutoff + self.skin;
+            let mut rows = image_rows(&xyz, &link, reach, self.periodic)?;
+            rows.sort_unstable_by(|a, b| (a.i, a.j, a.shift).cmp(&(b.i, b.j, b.shift)));
+            list.rows = rows;
+            list.reference = xyz.clone();
+            list.cell = *cell;
+            list.elements = atomic_numbers.to_vec();
+            list.ready = true;
+            list.builds += 1;
+            list.last_reused = false;
+        } else {
+            list.reuses += 1;
+            list.last_reused = true;
+        }
+        let cut2 = self.table.cutoff * self.table.cutoff;
         let mut pairs = Vec::new();
-        for i in 0..n {
-            for j in i + 1..n {
-                let mut d = [0.0; 3];
-                for (k, v) in d.iter_mut().enumerate() {
-                    *v = positions[3 * i + k] - positions[3 * j + k];
-                }
-                if let Some(inverse) = &inverse {
-                    d = nearest_image(d, cell, inverse);
-                }
-                let r2 = d[0] * d[0] + d[1] * d[1] + d[2] * d[2];
-                if r2 > 0.0 && r2 < cut2 {
-                    pairs.push(Pair {
-                        i,
-                        j,
-                        d,
-                        r: r2.sqrt(),
-                    });
-                }
+        for row in &list.rows {
+            // An open cluster has no lattice image, so the shift stays zero.
+            let shift = if self.periodic {
+                link.lattice_shift(row.shift[0], row.shift[1], row.shift[2])
+            } else {
+                [0.0; 3]
+            };
+            let from = xyz[row.i];
+            let to = xyz[row.j];
+            let d = [
+                from[0] - to[0] - shift[0],
+                from[1] - to[1] - shift[1],
+                from[2] - to[2] - shift[2],
+            ];
+            let r2 = d[0] * d[0] + d[1] * d[1] + d[2] * d[2];
+            if r2 > 0.0 && r2 < cut2 {
+                pairs.push(Pair {
+                    i: row.i,
+                    j: row.j,
+                    d,
+                    r: r2.sqrt(),
+                });
             }
         }
         Ok(pairs)
-    }
-
-    /// The inverse of the cell, after the check that one image of each
-    /// partner is all there is within the cutoff.
-    fn cell_inverse(&self, cell: &[f64; 9]) -> Result<[f64; 9], EamTableError> {
-        let row = |k: usize| [cell[3 * k], cell[3 * k + 1], cell[3 * k + 2]];
-        let cross = |u: [f64; 3], v: [f64; 3]| {
-            [
-                u[1] * v[2] - u[2] * v[1],
-                u[2] * v[0] - u[0] * v[2],
-                u[0] * v[1] - u[1] * v[0],
-            ]
-        };
-        let normals: Vec<[f64; 3]> = (0..3)
-            .map(|k| cross(row((k + 1) % 3), row((k + 2) % 3)))
-            .collect();
-        let a = row(0);
-        let det = a[0] * normals[0][0] + a[1] * normals[0][1] + a[2] * normals[0][2];
-        let volume = det.abs();
-        if volume <= 0.0 || !volume.is_finite() {
-            return geometry("periodic evaluation needs a cell");
-        }
-        for normal in &normals {
-            let area =
-                (normal[0] * normal[0] + normal[1] * normal[1] + normal[2] * normal[2]).sqrt();
-            if volume / area <= 2.0 * self.table.cutoff {
-                return geometry("cutoff exceeds half a face spacing");
-            }
-        }
-        // Columns of the inverse are the cross products of the other rows
-        // over the determinant: inverse[m][k] = normals[k][m] / det.
-        let mut inverse = [0.0; 9];
-        for m in 0..3 {
-            for k in 0..3 {
-                inverse[3 * m + k] = normals[k][m] / det;
-            }
-        }
-        Ok(inverse)
     }
 
     /// Energy and forces of one geometry.
@@ -797,13 +835,19 @@ impl EamTablePotential {
             }
         }
 
-        let pairs = self.pairs(positions, cell)?;
+        let pairs = self.pairs(positions, atomic_numbers, cell)?;
         let mut rho = vec![0.0; n];
         for pair in &pairs {
             let (at_i, at_j, _) = self.couple(element[pair.i], element[pair.j]);
             let at = place(pair.r, 1.0 / self.table.dr, self.table.nr);
-            rho[pair.i] += Knot::new(at_i, at).value();
-            rho[pair.j] += Knot::new(at_j, at).value();
+            let rho_i = Knot::new(at_i, at).value();
+            if pair.i == pair.j {
+                // The half list keeps one of the two opposite images.
+                rho[pair.i] += 2.0 * rho_i;
+            } else {
+                rho[pair.i] += rho_i;
+                rho[pair.j] += Knot::new(at_j, at).value();
+            }
         }
 
         let mut energy = 0.0;
@@ -827,9 +871,14 @@ impl EamTablePotential {
             let phip = z2.slope() * recip - phi * recip;
             let fscale = -(fprime[pair.i] * rhojp + fprime[pair.j] * rhoip + phip) * recip;
             energy += phi;
-            for k in 0..3 {
-                forces[3 * pair.i + k] += fscale * pair.d[k];
-                forces[3 * pair.j + k] -= fscale * pair.d[k];
+            // An atom and its own image sit a lattice vector apart, which
+            // does not depend on the atom's coordinate, so the force is zero.
+            // The energy and the virial still count that image.
+            if pair.i != pair.j {
+                for k in 0..3 {
+                    forces[3 * pair.i + k] += fscale * pair.d[k];
+                    forces[3 * pair.j + k] -= fscale * pair.d[k];
+                }
             }
             stress.pair_force(fscale, pair.d);
         }
@@ -853,20 +902,101 @@ impl EamTablePotential {
     }
 }
 
-/// The nearest image of the displacement `d` in the cell of lattice vectors
-/// `cell` (rows) with inverse `inverse`: the fractional coordinates are
-/// rounded to the nearest whole cell.
-fn nearest_image(d: [f64; 3], cell: &[f64; 9], inverse: &[f64; 9]) -> [f64; 3] {
-    let mut s = [0.0; 3];
-    for (k, v) in s.iter_mut().enumerate() {
-        let fractional = d[0] * inverse[k] + d[1] * inverse[3 + k] + d[2] * inverse[6 + k];
-        *v = fractional - fractional.round();
+/// One row of the kept half list: atoms `i` and `j` and the lattice image
+/// of `j`. The Cartesian vector is recomputed from the current positions.
+struct ImageRow {
+    i: usize,
+    j: usize,
+    shift: [i32; 3],
+}
+
+#[derive(Default)]
+struct ImageList {
+    ready: bool,
+    rows: Vec<ImageRow>,
+    reference: Vec<[f64; 3]>,
+    cell: [f64; 9],
+    elements: Vec<i32>,
+    builds: u64,
+    reuses: u64,
+    last_reused: bool,
+}
+
+impl ImageList {
+    fn stale(&self, xyz: &[[f64; 3]], cell: &[f64; 9], elements: &[i32], skin: f64) -> bool {
+        if !self.ready
+            || self.reference.len() != xyz.len()
+            || self.cell != *cell
+            || self.elements != elements
+        {
+            return true;
+        }
+        // A zero skin rebuilds on any position that compares unequal. Squaring
+        // a subnormal displacement underflows, so a squared test would keep
+        // the list after a real move.
+        if skin == 0.0 {
+            return xyz != self.reference;
+        }
+        let half = skin * 0.5;
+        let limit2 = half * half;
+        if !limit2.is_finite() {
+            return true;
+        }
+        for (point, reference) in xyz.iter().zip(&self.reference) {
+            let d2 = (point[0] - reference[0]).powi(2)
+                + (point[1] - reference[1]).powi(2)
+                + (point[2] - reference[2]).powi(2);
+            if !(d2 <= limit2) {
+                return true;
+            }
+        }
+        false
     }
-    let mut out = [0.0; 3];
-    for (k, v) in out.iter_mut().enumerate() {
-        *v = s[0] * cell[k] + s[1] * cell[3 + k] + s[2] * cell[6 + k];
-    }
-    out
+}
+
+fn link_cell(cell: &[f64; 9]) -> Result<linkcell::Cell, EamTableError> {
+    linkcell::Cell::from_vectors(
+        [cell[0], cell[1], cell[2]],
+        [cell[3], cell[4], cell[5]],
+        [cell[6], cell[7], cell[8]],
+        [0.0, 0.0, 0.0],
+    )
+    .map_err(|err| link_failure(linkcell::Error::from(err)))
+}
+
+fn image_rows(
+    xyz: &[[f64; 3]],
+    cell: &linkcell::Cell,
+    reach: f64,
+    periodic: bool,
+) -> Result<Vec<ImageRow>, EamTableError> {
+    let found = if periodic {
+        linkcell::pairs_within(xyz, cell, reach, None, None, true)
+    } else {
+        let query = linkcell::PbcQuery::open(reach).half(true);
+        linkcell::pairs_within_pbc(xyz, cell, &query)
+    };
+    found
+        .map(|rows| {
+            rows.into_iter()
+                .map(|row| ImageRow {
+                    i: row.i,
+                    j: row.j,
+                    shift: row.shift,
+                })
+                .collect()
+        })
+        .map_err(link_failure)
+}
+
+fn link_failure(err: linkcell::Error) -> EamTableError {
+    let why = match err {
+        linkcell::Error::BadBox | linkcell::Error::Degenerate => {
+            "periodic evaluation needs a cell".to_owned()
+        }
+        other => other.to_string(),
+    };
+    EamTableError::Geometry(why)
 }
 
 /// Drops the `Box<T>` behind `user_data`. A panic in the drop is caught and
@@ -1135,7 +1265,7 @@ mod tests {
         assert_eq!(direct.energy, folded.energy);
         // The second atom sits one cell vector from its image, not two.
         let across = [0.0, 0.0, 0.0, 9.0, 0.0, 0.0];
-        let pairs = pot.pairs(&across, &cell).unwrap();
+        let pairs = pot.pairs(&across, &[13, 28], &cell).unwrap();
         assert_eq!(pairs.len(), 1);
         assert!((pairs[0].r - 1.0).abs() < f64::EPSILON * 16.0);
     }

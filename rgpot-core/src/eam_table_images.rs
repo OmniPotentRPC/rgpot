@@ -277,8 +277,11 @@ fn one_atom_in_a_short_cube_counts_six_faces() {
     assert_eq!(eval.forces, want_forces);
     assert_eq!(stress.unwrap()[0], want_stress[0]);
     let nickel = pot.force(&[0.0; 3], &[28], &cell).unwrap();
-    assert_eq!(nickel.energy, -12.0);
-    assert_eq!(nickel.forces, vec![0.0; 3]);
+    // The same six faces. Element B's constant density and F_B = -2 rho.
+    let (nickel_energy, nickel_forces, _) = brute(&pot, &[0.0; 3], &[28], &cell);
+    assert_eq!(nickel_energy, -2.0 * 7.0 * 6.0);
+    assert_eq!(nickel.energy, nickel_energy);
+    assert_eq!(nickel.forces, nickel_forces);
 }
 
 #[test]
