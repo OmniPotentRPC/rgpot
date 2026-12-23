@@ -11,6 +11,49 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 [3.10.0]: https://github.com/OmniPotentRPC/rgpot/tree/v3.10.0
 
+### Read this before you upgrade
+
+**Every version before 3.10.0 gave wrong energies, forces and stresses for small periodic cells, without a message.**
+The potentials in the table took only the nearest image of each pair, or left out the images of an atom itself.
+A result can be wrong when two opposite faces of the cell are closer together than twice the cutoff, and nearly every unit cell of a crystal is that small.
+Compute such results again, and also what you derived from them, for example lattice parameters, elastic constants and phonons: the four-atom cell of platinum gave a lattice parameter of 4.097 Angstrom with `MorsePot`, and it gives 3.881 Angstrom now.
+
+`EAMPot` and the water potentials read only the diagonal of the cell, so they were also wrong in every tilted cell.
+The water potentials left out the Lennard-Jones term of two molecules when their oxygens are inside the cutoff and their centres are not, which is a few 1e-5 eV for one pair in a cell of any size.
+In all other cells the numbers stay the same.
+
+`RgpotCalculator` in Python tiles small cells since 3.7.0, so its results were right.
+The C++ classes, the C interface, the RPC server, the Python classes without the calculator, and the PLUMED, GROMACS and LAMMPS plugins passed the cell on as it was.
+The result cache does not return an old value of these potentials.
+
+| Potential | Atoms in the cell | Cell, Angstrom | 3.8.0, eV | 3.10.0, eV | Wrong since |
+| --- | --- | --- | --- | --- | --- |
+| `LJPot`, 0.0104 eV, 3.4 and cutoff 10 Angstrom | 4 Ar | cubic 5.26 | -0.0573 | -0.3262 | 1.0.0 |
+| `MorsePot` | 4 Pt | cubic 3.92 | -3.7881 | -23.1616 | 3.0.0 |
+| `CuH2Pot` | 4 Cu, 1 H | cubic 3.615 | -13.2127 | -14.1540 | 3.0.0 |
+| `EAMAlPot` | 4 Al | cubic 4.05 | -11.9638 | -13.4029 | 3.0.0 |
+| `FeHePot` | 2 Fe | cubic 2.87 | -6.2410 | -8.0105 | 3.0.0 |
+| `SWPot` | 2 Si | tilted 2.95 | -3.8591 | -1.2796 | 3.0.0 |
+| `LenoskyPot` | 2 Si | primitive cell of 5.431 | -8.9862 | -9.2023 | 3.0.0 |
+| `EDIPPot` | 2 Si | primitive cell of 5.431 | -9.2770 | -9.2662 | 3.0.0 |
+| `TersoffPot` | 2 Si | tilted 2.95 | -4.2525 | -4.1725 | 3.0.0 |
+| `EAMPot` | 4 Al | cubic 4.05 | -5.1856 | -12.0762 | 3.5.0 |
+| `TIP4PPot` | 8 water molecules | cubic 6.35 | -11.4297 | -2.6465 | 3.5.0 |
+| `SPCEPot` | 8 water molecules | cubic 6.35 | -8.5036 | -1.7130 | 3.5.0 |
+| `TIP4PPtPot` | 4 Pt, 1 water molecule | 3.92 x 3.92 x 20 | 0.1673 | 0.2410 | 3.5.0 |
+| `SuttonChenPot`, gold, cutoff 8 Angstrom | 4 Au | cubic 4.08 | -10.1864 | -15.0732 | 3.6.0 |
+| `StillingerWeberSi` | 2 Si | primitive cell of 5.431 | -2.1502 | -8.6374 | 3.6.0 |
+| `TersoffSiC` | 1 Si, 1 C | primitive cell of 4.36 | -3.9095 | -12.2707 | 3.6.0 |
+
+The atoms are slightly displaced from their sites.
+Apart from the first two rows, the coordinates and reference values that were computed without rgpot are in `CppCore/tests/data/image_sums/`.
+`WaterHPot` still takes the nearest image of each site, so it needs a cell that is large against the water cluster; `D2CpmdPot` takes the nearest image because CPMD does.
+
+**A Gaussian-process model works when it is fixed; one that learns from its calls is refused.**
+`rgpot::GPRPot`, `potserv <port> GPR` and `libgpr_model_engine` evaluate a model that was trained before.
+`GprParams.oracle` asks for a model that learns, and it is refused with `std::invalid_argument`.
+That mode waits for a gpridge release with the repaired learning engine; no release has it yet.
+
 ### Added
 
 - Added zero-telemetry Meerkat adoption statistics (`/stats` page and weekly workflow) and method-aware Rust/Python runtime citation hooks (`citations.toml`).
@@ -69,6 +112,36 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   A positive `--cutoff` with potlibc is an error.
   That potential publishes cutoff 0 and is not periodic, so the cutoff would tile
   the cell and change the energy.
+- `potserv` names the `PotentialConfig` arm that its backend takes in the `configKinds` list of its `getCapabilities` reply, for example `nwchem`. The list is empty for a backend that takes no arm.
+- The Rust engine loader returns the engine's uncertainty estimate: `EnginePotential` and `EngineSession` have `force_with_variance` and `force_batch_with_variance`, which return an `EnginePrediction`.
+  The handle of `EnginePotential::into_potential` writes that estimate to `output->variance`; it used to write 0.
+- `rgpot::makePotential` builds an `rgpot::GPRPot` for the `gpr` arm of a `PotentialConfig` whose `GprParams.model` names a fixed model; it used to refuse the arm.
+  A `gpr` arm that sets `oracle`, which asks for a surrogate that learns from its calls, or that sets a field of that mode beside `model`, throws `std::invalid_argument` with the name of the field.
+- `libgpr_model_engine` serves the fixed Gaussian-process model of a `GprParams`
+  message through the engine ABI, with the variance of each energy, batches and
+  the analytic Hessian-vector product.
+  A message that sets `oracle` is refused.
+- `rgpot::GPRPot` (`rgpot/GPRPot/GPRPot.hpp`, `PotType::GPR`) evaluates a
+  Gaussian-process model of a potential energy surface through `libgpridge`. It
+  restores a trained state that gpridge wrote (`gp-state.npz`) or fits a model to
+  a NumPy archive or to rows in memory, and returns the energy, the forces, the
+  variance of the energy, Hessian-vector products and the Hessian. The library is
+  opened at run time from `GPRConfig::library_path`, `GPRIDGE_LIBRARY` or the
+  loader path, and has to speak C ABI 1.26 or a later 1.x, which gpridge 1.0.0
+  and every later release does. A missing library, another ABI, an unusable file,
+  an element outside the training set, other atoms and a geometry far from every
+  training row throw `rgpot::GPRError` with a `GPRErrorCode`; a configuration that
+  contradicts itself throws `std::invalid_argument`.
+- The `gpr` arm of `PotentialConfig` can name a fixed Gaussian-process model in the new `GprParams.model`: a trained state of gpridge or an archive of energies and gradients, with the options of the fit.
+  `GprParams.enginePath` names the engine library of the learning surrogate.
+  The documentation of `GprParams.sigmaHiFactor` and of `RgpotEngineGprGate` names positive infinity as the value that sets no upper bound; the default stays 20.
+- `potserv <port> GPR` serves a Gaussian-process model through `libgpridge`.
+  `configure` takes the `gpr` arm of a `PotentialConfig`, and each accepted call
+  replaces the model; `potserv <port> GPR:<path>` restores a trained state of
+  gpridge at the start. The reply of `calculate` carries the standard deviation of
+  the predicted energy in `PotentialResult.energyUncertainty`. A library that is
+  missing or speaks another ABI, a setting that the model cannot honour and a
+  geometry that it does not cover are errors that name the reason.
 
 ### Developer
 
@@ -268,6 +341,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   Library, CLI and crate behaviour are unchanged.
 - `deny.toml`, `rustfmt.toml` and `.editorconfig` hold the dependency, format and editor rules.
   `cargo deny check` passes with one named exception, the capnp advisory RUSTSEC-2025-0143.
+- The UMA package loader and the golden tests read ZIP and NumPy archives through one pair of headers, `ZipReader.hpp` and `NpzReader.hpp`.
+  The NumPy reader checks the CRC-32 of each member and names the archive and the array in its errors.
+  Library, CLI and crate behaviour are unchanged.
+- The native MSYS2 job of the CI builds in the UCRT64 environment. MSYS2 ships no gfortran and no Eigen for MINGW64.
+- The dispatch of Hessians and of Hessian-vector products in `rgpot-core` carries the callback in the resolved request, so no path through it can panic.
+  `PotentialImpl::new` builds its handle without a fallible conversion.
+- The generated page of the Cap'n Proto schema shows the default of an annotated field without its annotations, and a journal reference stays on one line.
+- `AotiPublicationTest` pauses between two reads under Wine, which cannot replace a file that is open. Without the pause its reader could keep a writer out until the deadline.
+- `ci/gha/wine_wrapper.sh` exits with 128 plus the signal after a SIGTERM or a SIGINT, on every shell. With bash as `/bin/sh` it could exit with 255.
 
 ### Changed
 
@@ -283,6 +365,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   potential sums no periodic image, so its stress would drive `fix npt`
   with the pressure of the isolated atoms. Pass `virial="none"` to run it
   with a zero virial.
+- The tabulated EAM potential of `rgpot-core` sums every periodic image inside the cutoff, an atom's own images included, where it used to refuse a cell whose faces are at most twice the cutoff apart.
+  It searches with a linked-cell list, so the time of a call grows with the number of atoms: 32000 copper atoms take 0.12 s on one thread after a move, and the loop over all pairs took 8.8 s.
+  `EamTablePotential::with_skin` keeps the pair list until an atom moves by more than half the skin, or the cell or the elements change.
 
 ### Fixed
 
@@ -367,6 +452,28 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `UmaPot` compiles against torch 2.8 again. Loading a package's constants blob called `update_constant_buffer_from_blob`, which that torch does not have; the call is now made only where the member exists, and a package with a blob reports that the linked torch cannot load it.
 - `rgpot-pair` accumulates Sutton-Chen FCC lattice sums with rgsafemath, retaining small shell contributions at large inverse powers. Building the Rust workspace requires Rust 1.89 or later.
 - rgpot-pair turns floating-point contraction off for the Morse and Gupta C kernels under clang-cl, and passes /fp:precise to MSVC in place of a GCC option it ignored. GCC and Clang builds keep -ffp-contract=off.
+- `EAMPot` (`EAMCell` in LAMMPS, PLUMED and `rgpot-eval`) reads the whole cell and sums every periodic image within the cutoff. It read only the diagonal of the cell and took one image of each partner, so energy and forces were wrong without a message in a tilted cell of any size and in a cell with an edge of at most twice the cutoff: four aluminium atoms near the fcc sites of a cubic 4.05 Angstrom cell gave -5.186 eV for -12.076 eV. A tilted cell now has a stress as well.
+- `CPMDPot` and `NWChemPot` refuse a `libcpmdc` or `libnwchemc` that reports a different ABI generation, and try the next candidate library. The refusal names the generation rgpot speaks and the one the library reports. A library that does not export `cpmdc_abi_version` or `nwchemc_abi_version` still loads, because those symbols are not in every release and the generation of those libraries is still the one the headers name. `CP2KPot` and `MOPACPot` use the same comparison and also try the next candidate after a generation refusal.
+- The Fortran potentials `SWPot`, `EDIPPot`, `LenoskyPot`, `TersoffPot` for silicon, `EAMAlPot`, `CuH2Pot` and `FeHePot` sum every periodic image inside the cutoff.
+  In a cell with an edge shorter than the cutoff they left out the images of an atom itself, so energy, forces and stress were wrong without a message: four copper atoms in a cubic 3.615 Angstrom cell gave -13.129 eV for -14.112 eV.
+  In a cell below twice the cutoff the forces of `SWPot` and `LenoskyPot`, and the energy and forces of `EDIPPot`, missed the triplets that end on two images of one atom.
+  `EDIPPot` accepts cells thinner than its cutoff.
+  `RgpotCalculator` has avoided these errors since 3.7.0, because it tiles such cells.
+- When `potserv` refuses a `PotentialConfig` arm, its message names `QMCPACK` among the backends that take an arm of their own.
+- `rgpot_rpc_calculate`, `rgpot_rpc_calculate_stress` and the C++ RPC client return the variance of the energy that the server states, the square of `PotentialResult.energyUncertainty`; `output->variance` used to keep the value that the caller had put there.
+- `SuttonChenPot` with `periodic` set, and `rgpot_sutton_chen_energy_forces`, sum every periodic image within the cutoff.
+  In a cell with a face spacing of at most twice the cutoff they took the nearest image of each partner and left out the images of an atom itself, so energy, forces and stress were wrong without a message: four gold atoms near the fcc sites of a cubic 4.08 Angstrom cell gave -10.186 eV for -15.073 eV with a cutoff of 8 Angstrom.
+  A primitive cell with a zero on its diagonal is a cell as well: one atom in it had no energy, and more atoms were refused.
+- `StillingerWeberSi`, `StillingerWeberPot` and `TersoffSiC` (`SWSi1985`, `StillingerWeber` and `TersoffSi` in LAMMPS, PLUMED and `rgpot-eval`) sum every periodic image within the cutoff.
+  In a cell with a face spacing of at most twice the cutoff they took the nearest image of each partner and left out the images of an atom itself, so energy, forces and stress were wrong without a message: two atoms near the sites of the primitive silicon cell gave -2.150 eV for -8.637 eV with `StillingerWeberSi`, and those of silicon carbide -3.910 eV for -12.271 eV with `TersoffSiC`.
+  `TersoffPot` uses `TersoffSiC` for every cell with carbon.
+  `RgpotCalculator` has avoided these errors since 3.7.0, because it tiles such cells.
+- `TIP4PPot`, `SPCEPot` and `TIP4PPtPot` (`tip4p`, `spce` and `tip4p_pt` of the classical engine) sum every periodic image within the cutoff, in a cell of any shape.
+  They took one image of each molecule and read the diagonal of the cell only, so energies and forces were wrong without a message in a cell with an edge of at most twice the cutoff and in tilted cells: eight molecules in a cube of 6.35 Angstrom gave -11.430 eV for -2.647 eV with `TIP4PPot` and -8.504 eV for -1.713 eV with `SPCEPot`.
+  The Lennard-Jones term counts for each two oxygens within the cutoff, also where the centres of the molecules are farther apart.
+  `TIP4PPtPot` throws `std::invalid_argument` for a cell that its mirror plane does not map onto itself.
+- `TIP4PPot`, `SPCEPot` and `TIP4PPtPot` throw `std::invalid_argument` for a cutoff that is not finite and above zero and for a switching width that is not between zero and the cutoff.
+  A width above the cutoff used to end the process, and the other values were accepted.
 
 ### Miscellaneous
 
