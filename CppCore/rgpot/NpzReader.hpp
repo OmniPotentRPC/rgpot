@@ -7,10 +7,10 @@
  *
  * Reads format versions 1 to 3 in C order. The members of an archive are
  * stored, not compressed, as numpy.savez writes them, and are checked against
- * their CRC-32. Not a supported interface.
+ * their CRC-32. The RPC client build compiles this header as C++17. Not a
+ * supported interface.
  */
 
-#include <bit>
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
@@ -49,8 +49,10 @@ struct Array {
     if (descr != "<f8")
       fail("holds " + descr + ", not little-endian float64 (<f8)");
     std::vector<double> out(size());
-    for (std::size_t i = 0; i < out.size(); ++i)
-      out[i] = std::bit_cast<double>(zip::rd64(bytes.data() + 8 * i));
+    for (std::size_t i = 0; i < out.size(); ++i) {
+      const uint64_t bits = zip::rd64(bytes.data() + 8 * i);
+      std::memcpy(&out[i], &bits, sizeof bits);
+    }
     return out;
   }
 
