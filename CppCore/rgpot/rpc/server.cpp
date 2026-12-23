@@ -90,18 +90,26 @@ class MpiPefSession;
 #include "rgpot/types/adapters/capnp/capnp_adapter.hpp"
 #include "rgpot/units.hpp"
 
+#ifdef RGPOT_HAS_CP2K
+#define RGPOT_OWN_ARM_CP2K "CP2K, "
+#else
+#define RGPOT_OWN_ARM_CP2K ""
+#endif
+#ifdef RGPOT_HAS_QMC
+#define RGPOT_OWN_ARM_QMC "QMCPACK, "
+#else
+#define RGPOT_OWN_ARM_QMC ""
+#endif
 #ifdef RGPOT_HAS_DFTD4
 #define RGPOT_OWN_ARM_TAIL "D2, D2Cpmd and D4"
 #else
 #define RGPOT_OWN_ARM_TAIL "D2 and D2Cpmd"
 #endif
-#ifdef RGPOT_HAS_CP2K
 constexpr const char *kOwnArmBackends =
-    "NWChem, CPMD, CP2K, Morse, Composite, MullerBrown, " RGPOT_OWN_ARM_TAIL;
-#else
-constexpr const char *kOwnArmBackends =
-    "NWChem, CPMD, Morse, Composite, MullerBrown, " RGPOT_OWN_ARM_TAIL;
-#endif
+    "NWChem, CPMD, " RGPOT_OWN_ARM_CP2K "Morse, Composite, "
+    "MullerBrown, " RGPOT_OWN_ARM_QMC RGPOT_OWN_ARM_TAIL;
+#undef RGPOT_OWN_ARM_CP2K
+#undef RGPOT_OWN_ARM_QMC
 #undef RGPOT_OWN_ARM_TAIL
 #ifdef RGPOT_POTSERV_MPI
 #ifdef RGPOT_HAS_CP2K

@@ -89,3 +89,20 @@ TEST_CASE("potserv names the arm that its backend takes", "[potserv]") {
   CHECK(named == arms);
   CHECK(armsTaken(pot, client.getWaitScope()) == named);
 }
+
+TEST_CASE("a backend without an arm names those that take one", "[potserv]") {
+  const rgpot::tests::PotservProcess server("LJ");
+  INFO(server.output());
+  REQUIRE(server.running());
+  capnp::EzRpcClient client("localhost", server.port());
+  auto request = client.getMain<::Potential>().configureRequest();
+  request.initConfig().initMorse();
+  const auto reply = request.send().wait(client.getWaitScope());
+  CHECK_FALSE(reply.getOk());
+  const std::string message = reply.getMessage().cStr();
+  for (const auto &[backend, arms, in_every_build] : kBackends) {
+    if (!arms.empty() && in_every_build) {
+      CHECK_THAT(message, Catch::Matchers::ContainsSubstring(" " + backend));
+    }
+  }
+}
