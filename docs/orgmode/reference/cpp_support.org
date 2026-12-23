@@ -1243,6 +1243,36 @@ The C ABI of these types is in [[file:nlist_abi.org][Neighbour-list C ABI]].
   =ProfileLoader= well defined.
 - Errors :: none.
 
+*** =rgpot::abi::AbiSpeak=
+
+- Inputs :: none; an enumeration.
+- Units :: none.
+- Outputs :: how a loaded library answers a generation check. =matches= means
+  the library reports the expected generation, =missing= means it does not
+  export the symbol, and =differs= means it reports another generation.
+- Errors :: none.
+
+*** =rgpot::abi::AbiReport=
+
+- Inputs :: none; a struct.
+- Units :: none.
+- Outputs :: =speak=, an =AbiSpeak=, and =reported=, the generation a library
+  with =speak= of =differs= returns. When the symbol is absent, =reported=
+  keeps its default.
+- Errors :: none.
+
+*** =rgpot::abi::OpenedLibrary=
+
+- Inputs :: none; a struct filled by =open_first_accepted=.
+- Units :: none.
+- Outputs :: =opened= is true when a candidate was accepted, and =path= is that
+  library. =refused= is true when a library opened and was refused, and
+  =error= is then the last refusal, including when a later candidate does not
+  open. When nothing opened and nothing was refused, =error= is the last
+  failure to open.
+- Errors :: none. The search does not throw. A refused library is closed and
+  the next candidate is tried.
+
 *** =rgpot::abi::ProfileLoader=
 
 - Inputs ::
@@ -1257,6 +1287,8 @@ The C ABI of these types is in [[file:nlist_abi.org][Neighbour-list C ABI]].
   =potential_result_size_for_force_input= and =capabilities_result=.
   =loaded()=, =prefix()= and =capabilities()= (the flat =Capabilities= message
   bytes) report the state.
+  =attach(prefix, path, library)= takes an already opened library and resolves
+  the same symbols.
 - Errors :: =load= throws =std::runtime_error= naming every missing symbol, so a
   non-conforming build fails at load time instead of at dispatch.
 

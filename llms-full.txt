@@ -28971,6 +28971,36 @@ The C ABI of these types is in [Neighbour-list C ABI](https://rgpot.rgoswami.me/
   `ProfileLoader` well defined.
 - Errors :: none.
 
+#### `rgpot::abi::AbiSpeak`
+
+- Inputs :: none; an enumeration.
+- Units :: none.
+- Outputs :: how a loaded library answers a generation check. `matches` means
+  the library reports the expected generation, `missing` means it does not
+  export the symbol, and `differs` means it reports another generation.
+- Errors :: none.
+
+#### `rgpot::abi::AbiReport`
+
+- Inputs :: none; a struct.
+- Units :: none.
+- Outputs :: `speak`, an `AbiSpeak`, and `reported`, the generation a library
+  with `speak` of `differs` returns. When the symbol is absent, `reported`
+  keeps its default.
+- Errors :: none.
+
+#### `rgpot::abi::OpenedLibrary`
+
+- Inputs :: none; a struct filled by `open_first_accepted`.
+- Units :: none.
+- Outputs :: `opened` is true when a candidate was accepted, and `path` is that
+  library. `refused` is true when a library opened and was refused, and
+  `error` is then the last refusal, including when a later candidate does not
+  open. When nothing opened and nothing was refused, `error` is the last
+  failure to open.
+- Errors :: none. The search does not throw. A refused library is closed and
+  the next candidate is tried.
+
 #### `rgpot::abi::ProfileLoader`
 
 - Inputs ::
@@ -28985,6 +29015,8 @@ The C ABI of these types is in [Neighbour-list C ABI](https://rgpot.rgoswami.me/
   `potential_result_size_for_force_input` and `capabilities_result`.
   `loaded()`, `prefix()` and `capabilities()` (the flat `Capabilities` message
   bytes) report the state.
+  `attach(prefix, path, library)` takes an already opened library and resolves
+  the same symbols.
 - Errors :: `load` throws `std::runtime_error` naming every missing symbol, so a
   non-conforming build fails at load time instead of at dispatch.
 
@@ -43132,6 +43164,8 @@ Library, CLI and crate behaviour are unchanged.
 `potserv` names the `PotentialConfig` arm that its backend takes in the `configKinds` list of its `getCapabilities` reply, for example `nwchem`. The list is empty for a backend that takes no arm.
 
 `EAMPot` (`EAMCell` in LAMMPS, PLUMED and `rgpot-eval`) reads the whole cell and sums every periodic image within the cutoff. It read only the diagonal of the cell and took one image of each partner, so energy and forces were wrong without a message in a tilted cell of any size and in a cell with an edge of at most twice the cutoff: four aluminium atoms near the fcc sites of a cubic 4.05 Angstrom cell gave -5.186 eV for -12.076 eV. A tilted cell now has a stress as well.
+
+`CPMDPot` and `NWChemPot` refuse a `libcpmdc` or `libnwchemc` that reports a different ABI generation, and try the next candidate library. The refusal names the generation the library reports. A library that does not export `cpmdc_abi_version` or `nwchemc_abi_version` still loads, because those symbols are not in every release and the generation of those libraries is still the one the headers name. `CP2KPot` and `MOPACPot` use the same comparison and also try the next candidate after a generation refusal.
 
 The Rust engine loader returns the engine's uncertainty estimate: `EnginePotential` and `EngineSession` have `force_with_variance` and `force_batch_with_variance`, which return an `EnginePrediction`.
 The handle of `EnginePotential::into_potential` writes that estimate to `output->variance`; it used to write 0.
