@@ -52,6 +52,7 @@ potential from the params message) and =rgpot::engine::backend_name=.
 | =libmopac_engine= | =BuiltinParams= | =mopac= | MOPAC; =name= is empty or =mopac=, =library= is the path of =libmopacc= |
 | =libnwchem_engine= | =NWChemParams= | =nwchem= | NWChem through =libnwchemc= |
 | =libcpmd_engine= | =CPMDParams= | =cpmd= | CPMD through =libcpmdc= |
+| =libgpr_model_engine= | =GprParams= | =gpr_model= | the fixed Gaussian-process model of =model=, through =libgpridge=; =create= refuses =oracle= |
 | =libskala_engine= | =NWChemParams= | =skala= | Skala XC on NWChem; reads =basis=, =charge=, =multiplicity=, =enginePath= and =nwchemRoot= |
 | =libpotlibc_engine= | =RgpotPotlibcConfigV1= or =RgpotPotlibcConfigV2= | =potlibc= | one fixed-size or variable-size surface from the potlibc catalog |
 | =libcoupled_well_engine= | =RgpotCoupledWellConfigV1= or =RgpotCoupledWellConfigV2= | =coupled-well= | one atom on the analytic two-coordinate coupled well; the message carries the atomic number and the four parameters |
@@ -582,14 +583,16 @@ size_t rgpot_engine_model_digest(const RgpotEnginePot *pot, char *buf, size_t le
   digits copied to =buf= (at most =len - 1= bytes, NUL-terminated); 0 when the
   backend has no model file.
 - Errors :: returns 0 and writes an empty string when =pot= is null, the backend
-  has no model file (every library except UMA and Metatomic), or the file cannot
-  be read.
+  has no model file (every library except UMA, Metatomic and the
+  Gaussian-process model), or the file cannot be read.
 
 Optional symbol.
 The digest is computed on the first request and kept for the life of the handle,
 including a failed read.
 For =libuma_engine= it is the digest of the =.pt2=; the digest of the weights
 inside it is package metadata, under UMA checkpoint provenance below.
+For =libgpr_model_engine= it is the digest of the trained state at =modelPath=,
+or of the archive at =trainingPath= that the model was fitted to.
 May run at any time.
 
 *** =rgpot_engine_set_num_threads=
@@ -630,9 +633,9 @@ int rgpot_engine_set_charge_spin(RgpotEnginePot *pot, int charge, int spin);
 - Outputs :: 0 on success; the next evaluations use the new values.
 - Errors :: returns 1 for a null =pot= or negative =spin= (no message).
   Returns 3 for a backend without a charge or spin, with
-  =backend has no charge or spin to change= in =rgpot_engine_last_error=: the
-  classical, MOPAC, NWChem and XTB libraries, and Metatomic with a model that
-  reads neither.
+  =backend has no charge or spin to change= in =rgpot_engine_last_error=: every
+  library except UMA, Metatomic and Skala, and Metatomic with a model that reads
+  neither.
   Returns 3 for a value the backend or task cannot take (for example =spin= 0 on
   Metatomic or Skala, or =spin= above 100 on UMA), with the reason in
   =rgpot_engine_last_error=; the values in force do not change.
@@ -1132,7 +1135,7 @@ No engine returns 0 for a value its model does not receive.
 | =libuma_engine= | graph inputs of every call; =UmaParams.charge= and =spin= at create |
 | =libmetatomic_engine= | system data the model declares; =MetatomicParams.charge= and =spin= at create |
 | =libskala_engine= | the NWChem input of the next call; =NWChemParams.charge= and =multiplicity= at create |
-| =libclassical_engine=, =libmopac_engine=, =libnwchem_engine=, =libxtb_engine= | none, so 3 for any value |
+| =libclassical_engine=, =libcomposite_engine=, =libmopac_engine=, =libnwchem_engine=, =libcpmd_engine=, =libgpr_model_engine=, =libxtb_engine= | none, so 3 for any value |
 
 A UMA package records the charge and spin it was exported for, and the next
 force call reports a mismatch.

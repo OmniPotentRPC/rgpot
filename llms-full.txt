@@ -5226,7 +5226,8 @@ Destroy every handle before the process exits.
 The Meson build makes the engine libraries when `-Dwith_rpc=true`, because the
 params messages need the Cap'n Proto schema.
 `libclassical_engine`, `libcomposite_engine`,
-`libmopac_engine` and `libnwchem_engine` need only that.
+`libcpmd_engine`, `libgpr_model_engine`, `libmopac_engine` and
+`libnwchem_engine` need only that.
 `libxtb_engine` also needs `-Dwith_xtb=true`,
 `libskala_engine` `-Dwith_skala=true`, and
 `libmetatomic_engine` `-Dwith_metatomic=true`.
@@ -5266,6 +5267,9 @@ Three Meson tests cover the engine table:
   `scripts/export_tiny_metatomic_model.py` writes into the build directory: they
   have no weights, and the energy moves by a known amount with the charge and
   multiplicity each one reads.
+  It compares the Gaussian-process engine with a `GPRPot` in the test over a
+  stand-in for `libgpridge`, and over gpridge itself where `GPRIDGE_LIBRARY` or
+  the loader path has one.
 - `UmaEngineTest` opens `libuma_engine` as a host does.
 
 To run one of them in an existing build directory:
@@ -5276,8 +5280,10 @@ meson test -C bbdir-uma-engine --print-errorlogs EngineTableTest
 
 The tests find the libraries through environment variables that Meson sets:
 `RGPOT_ENGINE_STUB` and
-`RGPOT_ENGINE_STUB_MODEL` for `EngineAdapterTest`, `RGPOT_ENGINE_CLASSICAL`, `RGPOT_ENGINE_COMPOSITE`, `RGPOT_ENGINE_MOPAC`, `RGPOT_ENGINE_NWCHEM`, `RGPOT_ENGINE_XTB`, `RGPOT_ENGINE_SKALA`, `RGPOT_ENGINE_METATOMIC` and `RGPOT_ENGINE_EXPECT` for `EngineTableTest`, and `RGPOT_UMA_ENGINE`
-for `UmaEngineTest`.
+`RGPOT_ENGINE_STUB_MODEL` for `EngineAdapterTest`, `RGPOT_ENGINE_CLASSICAL`, `RGPOT_ENGINE_COMPOSITE`, `RGPOT_ENGINE_CPMD`, `RGPOT_ENGINE_GPR_MODEL`,
+`RGPOT_ENGINE_MOPAC`, `RGPOT_ENGINE_NWCHEM`, `RGPOT_ENGINE_XTB`,
+`RGPOT_ENGINE_SKALA`, `RGPOT_ENGINE_METATOMIC` and `RGPOT_ENGINE_EXPECT` for
+`EngineTableTest`, and `RGPOT_UMA_ENGINE` for `UmaEngineTest`.
 With `RGPOT_ENGINE_METATOMIC` Meson also sets
 `MTA_CHARGE_SPIN_PT`, `MTA_CHARGE_PT`, `MTA_SPIN_PT`, `MTA_PLAIN_PT` and `MTA_UNDECLARED_PT`
 to the paths of those models.
@@ -13872,6 +13878,8 @@ The covariance function, the fit and the linear algebra are those of gpridge.
 The `potserv` type names are `GPR` and `GPR:<model_path>`.
 The factory `rgpot::makePotential` builds the class for the `gpr` arm of a
 `PotentialConfig`.
+A host of the engine ABI, such as the Rust crate, opens `libgpr_model_engine`
+with the `GprParams` message of that arm.
 There is no Python class and no `rgpot-eval` or `pair_coeff` name.
 The class entries are under "gpridge" in
 [C++ engine-backed potentials](https://rgpot.rgoswami.me/reference/cpp_backends.html), and the
@@ -30249,6 +30257,8 @@ has, or a place far from every training geometry.
 `potserv <port> GPR:<path>` restores the trained state in `<path>` at the start,
 with the defaults below, and exits with 1 when it cannot.
 `rgpot::makePotential` builds the same class for the arm.
+The engine library `libgpr_model_engine` takes the `GprParams` message by itself
+and serves the same class to a host of the [engine ABI](https://rgpot.rgoswami.me/reference/engine_abi.html).
 
 These are the fields of `GprModelParams`.
 Each fills one field of `GPRConfig`, and the parameters table of
@@ -33824,6 +33834,7 @@ potential from the params message) and `rgpot::engine::backend_name`.
 | `libmopac_engine` | `BuiltinParams` | `mopac` | MOPAC; `name` is empty or `mopac`, `library` is the path of `libmopacc` |
 | `libnwchem_engine` | `NWChemParams` | `nwchem` | NWChem through `libnwchemc` |
 | `libcpmd_engine` | `CPMDParams` | `cpmd` | CPMD through `libcpmdc` |
+| `libgpr_model_engine` | `GprParams` | `gpr_model` | the fixed Gaussian-process model of `model`, through `libgpridge`; `create` refuses `oracle` |
 | `libskala_engine` | `NWChemParams` | `skala` | Skala XC on NWChem; reads `basis`, `charge`, `multiplicity`, `enginePath` and `nwchemRoot` |
 | `libpotlibc_engine` | `RgpotPotlibcConfigV1` or `RgpotPotlibcConfigV2` | `potlibc` | one fixed-size or variable-size surface from the potlibc catalog |
 | `libcoupled_well_engine` | `RgpotCoupledWellConfigV1` or `RgpotCoupledWellConfigV2` | `coupled-well` | one atom on the analytic two-coordinate coupled well; the message carries the atomic number and the four parameters |
@@ -34341,14 +34352,16 @@ size_t rgpot_engine_model_digest(const RgpotEnginePot *pot, char *buf, size_t le
   digits copied to `buf` (at most `len - 1` bytes, NUL-terminated); 0 when the
   backend has no model file.
 - Errors :: returns 0 and writes an empty string when `pot` is null, the backend
-  has no model file (every library except UMA and Metatomic), or the file cannot
-  be read.
+  has no model file (every library except UMA, Metatomic and the
+  Gaussian-process model), or the file cannot be read.
 
 Optional symbol.
 The digest is computed on the first request and kept for the life of the handle,
 including a failed read.
 For `libuma_engine` it is the digest of the `.pt2`; the digest of the weights
 inside it is package metadata, under UMA checkpoint provenance below.
+For `libgpr_model_engine` it is the digest of the trained state at `modelPath`,
+or of the archive at `trainingPath` that the model was fitted to.
 May run at any time.
 
 #### `rgpot_engine_set_num_threads`
@@ -34387,9 +34400,9 @@ int rgpot_engine_set_charge_spin(RgpotEnginePot *pot, int charge, int spin);
 - Outputs :: 0 on success; the next evaluations use the new values.
 - Errors :: returns 1 for a null `pot` or negative `spin` (no message).
   Returns 3 for a backend without a charge or spin, with
-  `backend has no charge or spin to change` in `rgpot_engine_last_error`: the
-  classical, MOPAC, NWChem and XTB libraries, and Metatomic with a model that
-  reads neither.
+  `backend has no charge or spin to change` in `rgpot_engine_last_error`: every
+  library except UMA, Metatomic and Skala, and Metatomic with a model that reads
+  neither.
   Returns 3 for a value the backend or task cannot take (for example `spin` 0 on
   Metatomic or Skala, or `spin` above 100 on UMA), with the reason in
   `rgpot_engine_last_error`; the values in force do not change.
@@ -34875,7 +34888,7 @@ No engine returns 0 for a value its model does not receive.
 | `libuma_engine` | graph inputs of every call; `UmaParams.charge` and `spin` at create |
 | `libmetatomic_engine` | system data the model declares; `MetatomicParams.charge` and `spin` at create |
 | `libskala_engine` | the NWChem input of the next call; `NWChemParams.charge` and `multiplicity` at create |
-| `libclassical_engine`, `libmopac_engine`, `libnwchem_engine`, `libxtb_engine` | none, so 3 for any value |
+| `libclassical_engine`, `libcomposite_engine`, `libmopac_engine`, `libnwchem_engine`, `libcpmd_engine`, `libgpr_model_engine`, `libxtb_engine` | none, so 3 for any value |
 
 A UMA package records the charge and spin it was exported for, and the next
 force call reports a mismatch.
@@ -43198,6 +43211,11 @@ Cocogitto stays on 7.0.0, with the unpinned install fallback removed.
 
 `rgpot::makePotential` builds an `rgpot::GPRPot` for the `gpr` arm of a `PotentialConfig` whose `GprParams.model` names a fixed model; it used to refuse the arm.
 A `gpr` arm that sets `oracle`, which asks for a surrogate that learns from its calls, or that sets a field of that mode beside `model`, throws `std::invalid_argument` with the name of the field.
+
+`libgpr_model_engine` serves the fixed Gaussian-process model of a `GprParams`
+message through the engine ABI, with the variance of each energy, batches and
+the analytic Hessian-vector product.
+A message that sets `oracle` is refused.
 
 `rgpot::GPRPot` (`rgpot/GPRPot/GPRPot.hpp`, `PotType::GPR`) evaluates a
 Gaussian-process model of a potential energy surface through `libgpridge`. It

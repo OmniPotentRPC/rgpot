@@ -1728,6 +1728,8 @@ The covariance function, the fit and the linear algebra are those of gpridge.
 The =potserv= type names are =GPR= and =GPR:<model_path>=.
 The factory =rgpot::makePotential= builds the class for the =gpr= arm of a
 =PotentialConfig=.
+A host of the engine ABI, such as the Rust crate, opens =libgpr_model_engine=
+with the =GprParams= message of that arm.
 There is no Python class and no =rgpot-eval= or =pair_coeff= name.
 The class entries are under "gpridge" in
 [[file:../reference/cpp_backends.org][C++ engine-backed potentials]], and the

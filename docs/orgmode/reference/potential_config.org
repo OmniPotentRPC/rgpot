@@ -111,6 +111,8 @@ has, or a place far from every training geometry.
 =potserv <port> GPR:<path>= restores the trained state in =<path>= at the start,
 with the defaults below, and exits with 1 when it cannot.
 =rgpot::makePotential= builds the same class for the arm.
+The engine library =libgpr_model_engine= takes the =GprParams= message by itself
+and serves the same class to a host of the [[file:engine_abi.org][engine ABI]].
 
 These are the fields of =GprModelParams=.
 Each fills one field of =GPRConfig=, and the parameters table of

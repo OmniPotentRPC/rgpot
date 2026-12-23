@@ -1322,6 +1322,7 @@ if not meson.is_subproject() and get_option('with_tests')
             'mopac_engine',
             'nwchem_engine',
             'cpmd_engine',
+            'gpr_model_engine',
             'skala_engine',
             'server',
             'mpi_server',

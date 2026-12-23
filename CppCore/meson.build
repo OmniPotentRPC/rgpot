@@ -1155,6 +1155,17 @@ if not get_option('with_rpc_client_only')
             gnu_symbol_visibility: 'default',
             install: not meson.is_subproject(),
         )
+        gpr_model_engine = shared_library(
+            'gpr_model_engine',
+            [_engine_common, files('rgpot/engine/GprModelEngine.cc')],
+            dependencies: _engine_deps + [mopac_dl_dep],
+            link_with: [rgpot],
+            link_whole: [gprpot],
+            cpp_args: _engine_args,
+            include_directories: _incdirs,
+            gnu_symbol_visibility: 'default',
+            install: not meson.is_subproject(),
+        )
         if has_skala
             skala_engine = shared_library(
                 'skala_engine',
@@ -2732,9 +2743,7 @@ if get_option('with_tests')
         # GPRIDGE_LIBRARY or the dynamic linker names one. One thread keeps
         # the sums of two fits in the same order.
         if host_system != 'windows'
-            gpridge_fake_env = environment(
-                {'OMP_NUM_THREADS': '1', 'OPENBLAS_NUM_THREADS': '1'},
-            )
+            gpridge_fake_paths = {}
             gpridge_fakes = []
             foreach variant, defines : {
                 '': [],
@@ -2754,11 +2763,16 @@ if get_option('with_tests')
                     install: false,
                 )
                 gpridge_fakes += gpridge_fake
-                gpridge_fake_env.set(
-                    'RGPOT_GPRIDGE_FAKE' + variant,
-                    gpridge_fake.full_path(),
-                )
+                gpridge_fake_paths += {
+                    'RGPOT_GPRIDGE_FAKE' + variant: gpridge_fake.full_path(),
+                }
             endforeach
+            gpridge_fake_env = environment(
+                gpridge_fake_paths + {
+                    'OMP_NUM_THREADS': '1',
+                    'OPENBLAS_NUM_THREADS': '1',
+                },
+            )
             test(
                 'GPRPotTest',
                 executable(
@@ -3353,6 +3367,7 @@ if get_option('with_tests')
                 'MOPAC',
                 'NWCHEM',
                 'CPMD',
+                'GPR_MODEL',
             ]
             engine_table_depends = [
                 classical_engine,
@@ -3361,7 +3376,8 @@ if get_option('with_tests')
                 nwchem_engine,
                 cpmd_engine,
                 cpmdc_fake_engine,
-            ]
+                gpr_model_engine,
+            ] + gpridge_fakes
             engine_table_env.set(
                 'RGPOT_ENGINE_CLASSICAL',
                 classical_engine.full_path(),
@@ -3383,6 +3399,13 @@ if get_option('with_tests')
                 'RGPOT_CPMD_ENGINE',
                 cpmdc_fake_engine.full_path(),
             )
+            engine_table_env.set(
+                'RGPOT_ENGINE_GPR_MODEL',
+                gpr_model_engine.full_path(),
+            )
+            foreach _name, _path : gpridge_fake_paths
+                engine_table_env.set(_name, _path)
+            endforeach
             if has_skala
                 engine_table_expect += ['SKALA']
                 engine_table_depends += [skala_engine]
@@ -3720,12 +3743,14 @@ if get_option('with_tests')
                     composite_engine.full_path(),
                     mopac_engine.full_path(),
                     nwchem_engine.full_path(),
+                    gpr_model_engine.full_path(),
                 ]
                 _soversion_depends += [
                     classical_engine,
                     composite_engine,
                     mopac_engine,
                     nwchem_engine,
+                    gpr_model_engine,
                 ]
                 if has_skala
                     _soversion_args += [skala_engine.full_path()]
