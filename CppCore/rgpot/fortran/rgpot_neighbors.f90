@@ -10,6 +10,13 @@
 !! and `j->i`), with the pair vectors and distances already folded, so
 !! the kernels never redo minimum image arithmetic.
 !!
+!! A row holds every periodic image inside the cutoff, not the nearest
+!! one. An atom may name the same partner several times, and in a cell
+!! with an edge shorter than the cutoff it names itself, once per image.
+!! Such entries are separate neighbours. A kernel that has to leave out
+!! the bond it came along compares vectors with `opposite`, because the
+!! atom index does not tell two images apart.
+!!
 !! The search is `rgpot_nlist_fortran_build`. A positive skin keeps the
 !! candidate list in an `rgpot_nlist_builder` and reuses it while every
 !! atom has moved by at most half the skin. Each call still writes
@@ -29,6 +36,12 @@ module rgpot_neighbors
    private
 
    public :: neighbor_table_t
+
+   !> Two entries hold opposite vectors when their sum stays below this
+   !! in every component (Angstrom). Images of one atom are a lattice
+   !! vector apart, so the value only has to cover the rounding of two
+   !! shifted differences.
+   real(wp), parameter :: opposite_tol = 1.0e-8_wp
 
    !> Full neighbour list: for atom `i`, entries `row(i) : row(i+1) - 1`
    !! index into `idx`, `vec`, and `dist`.
@@ -52,6 +65,7 @@ module rgpot_neighbors
    contains
       procedure :: build => neighbor_table_build
       procedure :: count_for => neighbor_table_count_for
+      procedure :: opposite => neighbor_table_opposite
       procedure :: release => neighbor_table_release
    end type neighbor_table_t
 
@@ -119,7 +133,7 @@ contains
       integer(c_int), allocatable, target :: ifirst(:), isecond(:)
       real(c_double), allocatable, target :: cvec(:, :), cdist(:)
       real(wp) :: use_skin
-      integer :: p, np, q, nkept
+      integer :: p, np, q
       integer(ip) :: i, j, natoms
       integer(ip), allocatable :: fill(:), by_j(:), jstart(:)
       type(c_ptr) :: msg
@@ -204,7 +218,6 @@ contains
       do p = 1, np
          i = int(ifirst(p), ip) + 1_ip
          j = int(isecond(p), ip) + 1_ip
-         if (i == j) cycle
          self%row(i) = self%row(i) + 1_ip
          jstart(j) = jstart(j) + 1_ip
       end do
@@ -212,11 +225,8 @@ contains
       call prefix_sum(self%row)
       call prefix_sum(jstart)
 
-      nkept = int(self%row(natoms + 1) - 1_ip)
       do p = 1, np
-         i = int(ifirst(p), ip) + 1_ip
          j = int(isecond(p), ip) + 1_ip
-         if (i == j) cycle
          by_j(jstart(j)) = p
          jstart(j) = jstart(j) + 1_ip
       end do
@@ -232,7 +242,7 @@ contains
          allocate (self%dist(max(int(self%row(natoms + 1)) - 1, 1)))
       end if
 
-      do q = 1, nkept
+      do q = 1, np
          p = int(by_j(q))
          i = int(ifirst(p), ip) + 1_ip
          j = int(isecond(p), ip) + 1_ip
@@ -268,6 +278,20 @@ contains
 
       n = self%row(i + 1_ip) - self%row(i)
    end function neighbor_table_count_for
+
+   !> True when entries `p` and `q` hold opposite vectors.
+   !!
+   !! Take an entry `p` of atom `i` that names atom `m`. Among the entries
+   !! of `m` that name `i`, the one opposite to `p` is the same bond seen
+   !! from `m`. The others are further images of `i`. The rule also holds
+   !! for `m == i`.
+   pure function neighbor_table_opposite(self, p, q) result(yes)
+      class(neighbor_table_t), intent(in) :: self
+      integer(ip), intent(in) :: p, q
+      logical :: yes
+
+      yes = maxval(abs(self%vec(:, p) + self%vec(:, q))) <= opposite_tol
+   end function neighbor_table_opposite
 
    !> Turn per-atom counts into one-based row starts in place.
    pure subroutine prefix_sum(row)

@@ -541,10 +541,8 @@ The energy is =E = sum_i E_i= with
   =x = (cos(theta) + tau(Z)) * sqrt(qo) * exp(-mu * Z / 2)=, and
   =tau(Z) = u1 + u2 * (u3 * exp(-u4 * Z) - exp(-2 * u4 * Z))=.
 - The cutoff is the larger of =a= and =b=, 3.1213820 Angstrom.
-  A triplet whose two ends are one atom reached through two periodic images is
-  dropped, so the force is the exact gradient of the reported energy.
-- The call throws =std::runtime_error= when the smallest perpendicular width of
-  the cell is below the cutoff.
+  Every periodic image inside it is a neighbour of its own, in the three-body
+  term as well.
 - The force call stores =has_stress= 0 and a zero tensor.
   A request is not answered.
 

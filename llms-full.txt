@@ -1227,14 +1227,9 @@ The default turns an ASE geometry into a kernel call with the same energy as the
 infinite system.
 `tile_short_cells` false does that only for a kernel that sums every image
 inside the cutoff, including an atom's own images.
-A kernel that drops those own images does not match a face thinner than the
-cutoff.
 A kernel that keeps one minimum image, or one layer of neighbouring cells, does
 not.
 A kernel that refuses a short cell raises.
-`EDIPPot` raises when a face is thinner than the cutoff.
-For a face at least the cutoff and below twice the cutoff it omits triplets
-whose ends are images of one atom.
 
 - With `tile_short_cells` left true, a periodic cell whose perpendicular width
   along a periodic axis is at most twice the kernel cutoff is tiled into a
@@ -1260,6 +1255,12 @@ The flag changes the short cell.
 - `EAMTablePot` sums every image strictly inside the cutoff, and counts an
   atom's own image
   (`CppCore/rgpot/EAMTable/EAMTableImages.cc` and `CppCore/rgpot/EAMTable/EAMTablePot.cc`).
+- Fortran `SWPot`, `EDIPPot`, `LenoskyPot`, `EAMAlPot`, `FeHePot` and `CuH2Pot`
+  take every image strictly inside the cutoff from the Fortran neighbour table,
+  an atom's own images included (`CppCore/rgpot/fortran/rgpot_neighbors.f90`).
+- `TersoffPot` does so when every atom has atomic number 14, and when the
+  species pointer is null (`CppCore/rgpot/fortran/FortranPots.cc`).
+  Any other species list is `TersoffSiC`, which keeps one image.
 - `D2Pot` walks every shift strictly inside the cutoff, including an atom's own
   image
   (`CppCore/rgpot/D2Pot/D2Pot.cc` and `CppCore/rgpot/nlist/NeighbourList.cc`).
@@ -1275,42 +1276,6 @@ The flag changes the short cell.
 - `ExprPot` and `SumPot` follow each enabled term
   (`CppCore/rgpot/ExprPot/ExprPot.cc` and `CppCore/rgpot/SumPot/SumPot.cc`).
   The short cell matches the tiled result only when every enabled term does.
-
-`EDIPPot` does not match the tiled energy on every short cell.
-
-- `EDIPPot` builds the Fortran neighbour table
-  (`CppCore/rgpot/fortran/rgpot_edip.f90`).
-  It raises when a periodic face is thinner than the cutoff.
-  For a face at least the cutoff and below twice the cutoff it omits the
-  triplets whose ends are images of one atom.
-  The tiled cell keeps those images as distinct atoms, so the untiled energy
-  differs from the tiled one.
-
-These kernels build the Fortran neighbour table and then drop every pair whose
-two indices are the same atom (`CppCore/rgpot/fortran/rgpot_neighbors.f90`).
-`rgpot_nlist_fortran_build` still emits that atom's own images
-(`CppCore/rgpot/nlist/NeighbourList.cc`).
-The tiled supercell keeps an own image as another atom.
-When that image lies inside the cutoff, the short cell does not match the tiled
-energy.
-A face thinner than the cutoff is where an orthorhombic cell puts that image
-inside.
-
-- Fortran `SWPot`, `LenoskyPot`, `EAMAlPot`, `FeHePot` and `CuH2Pot` use that
-  table (`CppCore/rgpot/fortran/rgpot_sw.f90`, `rgpot_lenosky.f90`,
-  `rgpot_eam_al.f90`, `rgpot_fehe.f90` and `rgpot_cuh2.f90`).
-- `TersoffPot` uses that table when every atom has atomic number 14, and when
-  the species pointer is null
-  (`CppCore/rgpot/fortran/rgpot_tersoff.f90` and `CppCore/rgpot/fortran/FortranPots.cc`).
-  Any other species list is `TersoffSiC`, which keeps one image.
-
-`SWPot` and `LenoskyPot` count a triplet whose two ends are images of one atom
-in the energy.
-Their end-atom force loop skips every neighbour entry with that atom's index, so
-the force on that atom omits the same triplet
-(`CppCore/rgpot/fortran/rgpot_sw.f90` and `rgpot_lenosky.f90`).
-For a face at least the cutoff and below twice the cutoff the short cell matches
-the tiled energy, and its forces can differ from the tiled forces.
 
 These kernels keep one image, or one layer of neighbouring cells, so the short
 cell does not match a sum of every image inside the cutoff.
@@ -9538,10 +9503,8 @@ The energy is `E = sum_i E_i` with
   `x = (cos(theta) + tau(Z)) * sqrt(qo) * exp(-mu * Z / 2)`, and
   `tau(Z) = u1 + u2 * (u3 * exp(-u4 * Z) - exp(-2 * u4 * Z))`.
 - The cutoff is the larger of `a` and `b`, 3.1213820 Angstrom.
-  A triplet whose two ends are one atom reached through two periodic images is
-  dropped, so the force is the exact gradient of the reported energy.
-- The call throws `std::runtime_error` when the smallest perpendicular width of
-  the cell is below the cutoff.
+  Every periodic image inside it is a neighbour of its own, in the three-body
+  term as well.
 - The force call stores `has_stress` 0 and a zero tensor.
   A request is not answered.
 
@@ -18232,8 +18195,7 @@ rgpot.EDIPPot()
   silicon.
   No stress.
 - Errors :: `RuntimeError` `EDIP potential failed (status K): ...`, for example
-  when the cell is thinner than the interaction cutoff or the box has zero
-  volume.
+  when the box has zero volume.
 
 #### `rgpot.LenoskyPot`
 
@@ -19607,14 +19569,9 @@ at most twice its cutoff is tiled.
 Set `tile_short_cells` false to pass that cell to the kernel.
 The short cell matches the tiled energy and forces only for a kernel that sums
 every image inside the cutoff, including an atom's own images.
-A kernel that drops those own images does not match a face thinner than the
-cutoff.
 A kernel that keeps one minimum image, or one layer of neighbouring cells, does
 not.
 A kernel that refuses a short cell raises.
-`EDIPPot` raises when a face is thinner than the cutoff.
-For a face at least the cutoff and below twice the cutoff it omits triplets
-whose ends are images of one atom.
 `LJPot`, `MorsePot` and `EAMTablePot` still use one minimum image when every
 periodic face is wider than twice the cutoff.
 
@@ -19630,6 +19587,12 @@ forces.
 - `EAMTablePot` sums every image strictly inside the cutoff, and counts an
   atom's own image
   (`CppCore/rgpot/EAMTable/EAMTableImages.cc` and `CppCore/rgpot/EAMTable/EAMTablePot.cc`).
+- Fortran `SWPot`, `EDIPPot`, `LenoskyPot`, `EAMAlPot`, `FeHePot` and `CuH2Pot`
+  take every image strictly inside the cutoff from the Fortran neighbour table,
+  an atom's own images included (`CppCore/rgpot/fortran/rgpot_neighbors.f90`).
+- `TersoffPot` does so when every atom has atomic number 14, and when the
+  species pointer is null (`CppCore/rgpot/fortran/FortranPots.cc`).
+  Any other species list is `TersoffSiC`, which keeps one image.
 - `D2Pot` walks every shift strictly inside the cutoff, including an atom's own
   image
   (`CppCore/rgpot/D2Pot/D2Pot.cc` and `CppCore/rgpot/nlist/NeighbourList.cc`).
@@ -19645,42 +19608,6 @@ forces.
 - `ExprPot` and `SumPot` follow each enabled term
   (`CppCore/rgpot/ExprPot/ExprPot.cc` and `CppCore/rgpot/SumPot/SumPot.cc`).
   The short cell matches the tiled result only when every enabled term does.
-
-`EDIPPot` does not match the tiled energy on every short cell.
-
-- `EDIPPot` builds the Fortran neighbour table
-  (`CppCore/rgpot/fortran/rgpot_edip.f90`).
-  It raises when a periodic face is thinner than the cutoff.
-  For a face at least the cutoff and below twice the cutoff it omits the
-  triplets whose ends are images of one atom.
-  The tiled cell keeps those images as distinct atoms, so the untiled energy
-  differs from the tiled one.
-
-These kernels build the Fortran neighbour table and then drop every pair whose
-two indices are the same atom (`CppCore/rgpot/fortran/rgpot_neighbors.f90`).
-`rgpot_nlist_fortran_build` still emits that atom's own images
-(`CppCore/rgpot/nlist/NeighbourList.cc`).
-The tiled supercell keeps an own image as another atom.
-When that image lies inside the cutoff, the short cell does not match the tiled
-energy.
-A face thinner than the cutoff is where an orthorhombic cell puts that image
-inside.
-
-- Fortran `SWPot`, `LenoskyPot`, `EAMAlPot`, `FeHePot` and `CuH2Pot` use that
-  table (`CppCore/rgpot/fortran/rgpot_sw.f90`, `rgpot_lenosky.f90`,
-  `rgpot_eam_al.f90`, `rgpot_fehe.f90` and `rgpot_cuh2.f90`).
-- `TersoffPot` uses that table when every atom has atomic number 14, and when
-  the species pointer is null
-  (`CppCore/rgpot/fortran/rgpot_tersoff.f90` and `CppCore/rgpot/fortran/FortranPots.cc`).
-  Any other species list is `TersoffSiC`, which keeps one image.
-
-`SWPot` and `LenoskyPot` count a triplet whose two ends are images of one atom
-in the energy.
-Their end-atom force loop skips every neighbour entry with that atom's index, so
-the force on that atom omits the same triplet
-(`CppCore/rgpot/fortran/rgpot_sw.f90` and `rgpot_lenosky.f90`).
-For a face at least the cutoff and below twice the cutoff the short cell matches
-the tiled energy, and its forces can differ from the tiled forces.
 
 These kernels keep one image, or one layer of neighbouring cells.
 
@@ -22276,8 +22203,12 @@ A sentence after the fields names a class whose behaviour differs in detail.
   rgpot::ExprPot, rgpot::LJClusterPot, rgpot::LJPot, rgpot::MEAMPot,
   rgpot::MiePot, rgpot::MorsePot, rgpot::SPCEPot, rgpot::StillingerWeberPot,
   rgpot::StillingerWeberSi, rgpot::SuttonChenPot, rgpot::TIP4PPot,
-  rgpot::TIP4PPtPot, rgpot::TersoffSiC, rgpot::ZBLPot, rgpot::lr::CoulombPot,
-  rgpot::lr::DispersionPot, rgpot::lr::NlhPot
+  rgpot::TIP4PPtPot, rgpot::TersoffSiC, rgpot::ZBLPot,
+  rgpot::fortranpots::CuH2Pot, rgpot::fortranpots::EAMAlPot,
+  rgpot::fortranpots::EDIPPot, rgpot::fortranpots::FeHePot,
+  rgpot::fortranpots::LenoskyPot, rgpot::fortranpots::SWPot,
+  rgpot::fortranpots::TersoffPot, rgpot::fortranpots::WaterHPot,
+  rgpot::lr::CoulombPot, rgpot::lr::DispersionPot, rgpot::lr::NlhPot
 - Inputs :: none.
 - Units :: none.
 - Outputs :: a 64-bit FNV-1a hash of the parameters and a kernel version,
@@ -22285,6 +22216,8 @@ A sentence after the fields names a class whose behaviour differs in detail.
   The result cache mixes it into its key.
 - Errors :: none.
 
+The classes of `rgpot::fortranpots` have no parameters and return their kernel
+version.
 `rgpot::ExprPot` hashes the expression, each term name and each child's
 `paramsKey`.
 `rgpot::lr::CoulombPot` does not hash `stress` or `short_cutoff`.
@@ -24221,8 +24154,7 @@ energy -5.217864006173226 eV within 1e-12.
   cutoff of 3.1213820 Angstrom.
   Atomic numbers are not read.
   The force call stores `has_stress` 0 and a zero tensor.
-- Errors :: `std::runtime_error` when the cell is thinner than the cutoff, and
-  when the neighbour table reports a failure.
+- Errors :: `std::runtime_error` when the neighbour table reports a failure.
 
 The potential is Bazant, Kaxiras and Justo, Physical Review B 56, 8542-8552
 (1997),
@@ -42375,6 +42307,14 @@ This org file is a Sphinx/docs entry point only and must not diverge as a second
 source of truth.
 Edit `docs/newsfragments/`, never hand-write `## [X.Y.Z]` sections above the
 towncrier marker.
+
+## Unreleased
+
+The Fortran potentials `SWPot`, `EDIPPot`, `LenoskyPot`, `TersoffPot` for silicon, `EAMAlPot`, `CuH2Pot` and `FeHePot` sum every periodic image inside the cutoff.
+In a cell with an edge shorter than the cutoff they left out the images of an atom itself, so energy, forces and stress were wrong without a message: four copper atoms in a cubic 3.615 Angstrom cell gave -13.129 eV for -14.112 eV.
+In a cell below twice the cutoff the forces of `SWPot` and `LenoskyPot`, and the energy and forces of `EDIPPot`, missed the triplets that end on two images of one atom.
+`EDIPPot` accepts cells thinner than its cutoff.
+The Python calculator avoided these errors by tiling such cells, unless `tile_short_cells` was false.
 
 ---
 

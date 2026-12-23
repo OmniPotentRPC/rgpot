@@ -1349,7 +1349,7 @@ TEST_CASE("A failing Fortran call clears a stale stress", "[fortran][stress]") {
     }
   };
 
-  const double thin[9] = {1, 0, 0, 0, 1, 0, 0, 0, 1};
+  const double zero_box[9] = {};
   const double pair[6] = {0, 0, 0, 0.2, 0, 0};
   const int silicon[2] = {14, 14};
   const rgpot::fortranpots::EDIPPot edip;
@@ -1357,12 +1357,11 @@ TEST_CASE("A failing Fortran call clears a stale stress", "[fortran][stress]") {
     rgpot::ForceInput in{.nAtoms = 2,
                          .pos = pair,
                          .atmnrs = silicon,
-                         .box = thin,
+                         .box = zero_box,
                          .compute_stress = true};
     edip.forceImpl(in, &out);
   });
 
-  const double zero_box[9] = {};
   const int aluminium[2] = {13, 13};
   const rgpot::fortranpots::EAMAlPot eamal;
   expect_cleared([&](rgpot::ForceOut &out) {

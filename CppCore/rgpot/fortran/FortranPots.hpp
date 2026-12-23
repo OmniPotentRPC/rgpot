@@ -21,6 +21,8 @@
  * instead of every image rebuilding a shared one.
  */
 
+#include <cstdint>
+
 #include "rgpot/ForceStructs.hpp"
 #include "rgpot/Potential.hpp"
 #include "rgpot/Tersoff/TersoffSiC.hpp"
@@ -55,6 +57,8 @@ private:
       return {.reentrancy = Reentrancy::PerInstance,                           \
               .perImageInstances = true};                                      \
     }                                                                          \
+    /* Version of the numerics. The result cache keys on it. */                \
+    [[nodiscard]] uint64_t paramsKey() const noexcept override { return 2; }   \
                                                                                \
   private:                                                                     \
     FortranWorkspace m_ws;                                                     \
@@ -76,6 +80,8 @@ public:
             .perImageInstances = true,
             .stress = true};
   }
+  /// Version of the numerics. The result cache keys on it.
+  [[nodiscard]] uint64_t paramsKey() const noexcept override { return 2; }
 
 private:
   FortranWorkspace m_ws;
@@ -95,6 +101,8 @@ public:
             .perImageInstances = true,
             .stress = true};
   }
+  /// Version of the numerics. The result cache keys on it.
+  [[nodiscard]] uint64_t paramsKey() const noexcept override { return 2; }
 
 private:
   FortranWorkspace m_ws;
@@ -120,6 +128,8 @@ public:
             .perImageInstances = true,
             .stress = true};
   }
+  /// Version of the numerics. The result cache keys on it.
+  [[nodiscard]] uint64_t paramsKey() const noexcept override { return 2; }
 
 private:
   FortranWorkspace m_ws;
@@ -145,6 +155,8 @@ public:
             .stress = true,
             .analyticHvp = true};
   }
+  /// Version of the numerics. The result cache keys on it.
+  [[nodiscard]] uint64_t paramsKey() const noexcept override { return 2; }
 
 private:
   FortranWorkspace m_ws;
@@ -169,6 +181,8 @@ public:
             .perImageInstances = true,
             .stress = true};
   }
+  /// Version of the numerics. The result cache keys on it.
+  [[nodiscard]] uint64_t paramsKey() const noexcept override { return 2; }
 
 private:
   FortranWorkspace m_ws;
@@ -193,6 +207,8 @@ public:
             .perImageInstances = true,
             .stress = true};
   }
+  /// Version of the numerics. The result cache keys on it.
+  [[nodiscard]] uint64_t paramsKey() const noexcept override { return 2; }
 
   /// Held list for the calls that reach the 1989 kernel, as
   /// TersoffSiC::setHeldSkin. The gather keeps its own neighbour table.

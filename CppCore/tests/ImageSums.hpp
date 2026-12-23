@@ -1,0 +1,277 @@
+#pragma once
+// MIT License
+// Copyright 2023--present rgpot developers
+//
+// Checks a kernel in cells that are short compared with its cutoff. There an
+// atom sees several images of one partner, and images of itself. The
+// references are the lattice sums of scripts/validation/image_sums.py, kept
+// in CppCore/tests/data/image_sums/.
+
+#include <algorithm>
+#include <array>
+#include <cmath>
+#include <cstddef>
+#include <fstream>
+#include <sstream>
+#include <string>
+#include <vector>
+
+#include <catch2/catch_all.hpp>
+
+#include "rgpot/ForceStructs.hpp"
+#include "rgpot/nlist/MultiImage.hpp"
+#include "rgpot/stress.hpp"
+
+namespace image_sums {
+
+/// One cell and its reference. Units are eV and Angstrom.
+struct Frame {
+  std::string name;
+  double cutoff = 0.0;
+  std::array<double, 9> cell{};
+  std::vector<int> numbers;
+  std::vector<double> positions;
+  double terms = 0.0;     //!< Number of terms in the energy sum.
+  double magnitude = 0.0; //!< Sum of their absolute values.
+  double energy = 0.0;
+  std::vector<double> forces;
+  std::array<double, 9> stress{};
+};
+
+inline std::vector<Frame> load(const std::string &file) {
+  const std::string path = "CppCore/tests/data/image_sums/" + file + ".txt";
+  std::ifstream in(path);
+  INFO(path);
+  REQUIRE(in.good());
+  std::vector<Frame> frames;
+  double cutoff = 0.0;
+  for (std::string line; std::getline(in, line);) {
+    std::istringstream fields(line);
+    std::string key;
+    fields >> key;
+    if (key == "#") {
+      continue;
+    }
+    if (key == "cutoff") {
+      fields >> cutoff;
+    } else if (key == "frame") {
+      frames.emplace_back();
+      frames.back().cutoff = cutoff;
+      fields >> frames.back().name;
+    } else {
+      Frame &frame = frames.back();
+      if (key == "cell") {
+        for (double &v : frame.cell) {
+          fields >> v;
+        }
+      } else if (key == "terms") {
+        fields >> frame.terms;
+      } else if (key == "magnitude") {
+        fields >> frame.magnitude;
+      } else if (key == "energy") {
+        fields >> frame.energy;
+      } else if (key == "stress") {
+        for (double &v : frame.stress) {
+          fields >> v;
+        }
+      } else if (key == "atom") {
+        frame.numbers.emplace_back();
+        fields >> frame.numbers.back();
+        for (std::vector<double> *part : {&frame.positions, &frame.forces}) {
+          for (int k = 0; k < 3; ++k) {
+            part->emplace_back();
+            fields >> part->back();
+          }
+        }
+      } else {
+        FAIL(line);
+      }
+    }
+    INFO(line);
+    REQUIRE_FALSE(fields.fail());
+  }
+  REQUIRE_FALSE(frames.empty());
+  return frames;
+}
+
+struct Result {
+  double energy = 0.0;
+  std::vector<double> forces;
+  std::array<double, 9> stress{};
+};
+
+template <typename Pot>
+Result evaluate(Pot &pot, const std::vector<int> &numbers,
+                const std::vector<double> &positions,
+                const std::array<double, 9> &cell, bool stress) {
+  Result result;
+  result.forces.resize(positions.size());
+  const rgpot::ForceInput in{.nAtoms = numbers.size(),
+                             .pos = positions.data(),
+                             .atmnrs = numbers.data(),
+                             .box = cell.data(),
+                             .compute_stress = stress};
+  rgpot::ForceOut out{};
+  out.F = result.forces.data();
+  pot.forceBatch({.nSystems = 1, .in = &in, .out = &out});
+  REQUIRE((out.has_stress != 0) == stress);
+  result.energy = out.energy;
+  std::copy(out.stress, out.stress + 9, result.stress.begin());
+  return result;
+}
+
+/// Rounding of an energy, in eV. A sum of N terms with absolute sum A is off
+/// by at most N u A, with u = 2^-53. A term carries at most 100 rounding
+/// errors of its own, and an embedding polynomial of degree eight multiplies
+/// those of its density by eight. Kernel and reference both round.
+inline double energyBound(const Frame &frame, double copies = 1.0) {
+  return 2.0 * 8.0 * (copies * frame.terms + 100.0) * 0x1p-53 * frame.magnitude;
+}
+
+/// Rounding of a force component, in eV/Angstrom. No term here changes by
+/// more than ten times its size per Angstrom: the steepest exponential is
+/// exp(-7.4 r), and the powers of 1/r start beyond 2 Angstrom.
+inline double forceBound(const Frame &frame, double copies = 1.0) {
+  return 10.0 * energyBound(frame, copies);
+}
+
+/// Rounding of dE/d(strain), in eV: force times distance, summed over pairs
+/// inside the cutoff.
+inline double strainBound(const Frame &frame, double copies = 1.0) {
+  return frame.cutoff * forceBound(frame, copies);
+}
+
+/// Compares `slope` with a central difference of `value`, whose rounding
+/// error is `rounding`. The step from 2 h to h removes three quarters of the
+/// truncation error, so the change bounds what is left in the finer one.
+template <typename Value>
+void requireSlope(Value &&value, double h, double slope, double rounding) {
+  const double coarse = (value(2.0 * h) - value(-2.0 * h)) / (4.0 * h);
+  const double fine = (value(h) - value(-h)) / (2.0 * h);
+  REQUIRE_THAT(fine, Catch::Matchers::WithinAbs(slope, std::abs(fine - coarse) +
+                                                           rounding / h));
+}
+
+/// Forces and strain derivatives against differences of the energy.
+template <typename Pot>
+void requireGradient(Pot &pot, const Frame &frame, const Result &result,
+                     bool stress) {
+  const double step = 1e-4;
+  const double rounding = energyBound(frame);
+  auto energy = [&](const std::vector<double> &positions,
+                    const std::array<double, 9> &cell) {
+    return evaluate(pot, frame.numbers, positions, cell, false).energy;
+  };
+  for (std::size_t k = 0; k < frame.positions.size(); ++k) {
+    INFO("force component " << k);
+    auto moved = [&](double t) {
+      std::vector<double> positions = frame.positions;
+      positions[k] += t;
+      return energy(positions, frame.cell);
+    };
+    requireSlope(moved, step, -result.forces[k], rounding);
+  }
+  const double volume = rgpot::cellVolume(frame.cell.data());
+  for (std::size_t k = 0; stress && k < 9; ++k) {
+    INFO("stress component " << k);
+    auto strained = [&](double t) {
+      std::vector<double> positions = frame.positions;
+      std::array<double, 9> cell = frame.cell;
+      for (std::size_t a = 0; a < positions.size(); a += 3) {
+        positions[a + k % 3] += t * positions[a + k / 3];
+      }
+      for (std::size_t a = 0; a < 9; a += 3) {
+        cell[a + k % 3] += t * cell[a + k / 3];
+      }
+      return energy(positions, cell);
+    };
+    requireSlope(strained, step / frame.cutoff, volume * result.stress[k],
+                 rounding);
+  }
+}
+
+/// The cell repeated until each pair has at most one image in range has the
+/// same energy per cell, forces and stress. This needs no reference.
+template <typename Pot>
+void requireSupercell(Pot &pot, const Frame &frame, const Result &result,
+                      bool stress) {
+  std::array<int, 3> repeat{};
+  for (int axis = 0; axis < 3; ++axis) {
+    repeat[axis] = 1 + static_cast<int>(
+                           2.0 * frame.cutoff /
+                           rgpot::nlist::faceSpacing(frame.cell.data(), axis));
+  }
+  const double copies = 1.0 * repeat[0] * repeat[1] * repeat[2];
+  std::vector<int> numbers;
+  std::vector<double> positions;
+  for (int a = 0; a < repeat[0]; ++a) {
+    for (int b = 0; b < repeat[1]; ++b) {
+      for (int c = 0; c < repeat[2]; ++c) {
+        numbers.insert(numbers.end(), frame.numbers.begin(),
+                       frame.numbers.end());
+        for (std::size_t k = 0; k < frame.positions.size(); ++k) {
+          positions.push_back(frame.positions[k] + a * frame.cell[k % 3] +
+                              b * frame.cell[3 + k % 3] +
+                              c * frame.cell[6 + k % 3]);
+        }
+      }
+    }
+  }
+  std::array<double, 9> cell = frame.cell;
+  for (std::size_t k = 0; k < 9; ++k) {
+    cell[k] *= repeat[k / 3];
+  }
+  const Result wide = evaluate(pot, numbers, positions, cell, stress);
+  using Catch::Matchers::WithinAbs;
+  INFO(copies << " copies");
+  REQUIRE_THAT(result.energy,
+               WithinAbs(wide.energy / copies, energyBound(frame, copies)));
+  for (std::size_t k = 0; k < positions.size(); ++k) {
+    INFO("force component " << k);
+    REQUIRE_THAT(wide.forces[k],
+                 WithinAbs(result.forces[k % frame.positions.size()],
+                           forceBound(frame, copies)));
+  }
+  for (std::size_t k = 0; k < 9; ++k) {
+    INFO("stress component " << k);
+    REQUIRE_THAT(
+        result.stress[k],
+        WithinAbs(wide.stress[k], strainBound(frame, copies) /
+                                      rgpot::cellVolume(frame.cell.data())));
+  }
+}
+
+/// Every frame of `file` against its reference, against differences of the
+/// energy and against the repeated cell.
+template <typename Pot> void requireFrames(Pot &&pot, const std::string &file) {
+  using Catch::Matchers::WithinAbs;
+  const bool stress = pot.caps().stress;
+  for (const Frame &frame : load(file)) {
+    DYNAMIC_SECTION(file << " " << frame.name) {
+      const Result plain =
+          evaluate(pot, frame.numbers, frame.positions, frame.cell, false);
+      const Result result =
+          evaluate(pot, frame.numbers, frame.positions, frame.cell, stress);
+      REQUIRE_THAT(result.energy, WithinAbs(frame.energy, energyBound(frame)));
+      REQUIRE_THAT(plain.energy, WithinAbs(result.energy, energyBound(frame)));
+      for (std::size_t k = 0; k < frame.forces.size(); ++k) {
+        INFO("force component " << k);
+        REQUIRE_THAT(result.forces[k],
+                     WithinAbs(frame.forces[k], forceBound(frame)));
+        REQUIRE_THAT(plain.forces[k],
+                     WithinAbs(result.forces[k], forceBound(frame)));
+      }
+      for (std::size_t k = 0; stress && k < 9; ++k) {
+        INFO("stress component " << k);
+        REQUIRE_THAT(result.stress[k],
+                     WithinAbs(frame.stress[k],
+                               strainBound(frame) /
+                                   rgpot::cellVolume(frame.cell.data())));
+      }
+      requireGradient(pot, frame, result, stress);
+      requireSupercell(pot, frame, result, stress);
+    }
+  }
+}
+
+} // namespace image_sums

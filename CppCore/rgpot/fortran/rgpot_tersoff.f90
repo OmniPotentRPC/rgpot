@@ -71,11 +71,6 @@ module rgpot_tersoff
    !! exponent and diverges at the origin while the energy stays finite.
    real(wp), parameter :: zeta_floor = 1.0e-15_wp
 
-   !> Two entries name the same bond when they name the same atoms and
-   !! their vectors cancel. Distinct periodic images of one atom sit at
-   !! least a cell edge apart, so the test needs only to survive rounding.
-   real(wp), parameter :: bond_match_tol = 1.0e-8_wp
-
    real(wp), parameter :: pi = acos(-1.0_wp)
 
 contains
@@ -288,8 +283,7 @@ contains
          rev_i(sj - base) = 0_ip
          do st = table%row(j), table%row(j + 1_ip) - 1_ip
             if (table%idx(st) /= i) cycle
-            if (maxval(abs(table%vec(:, st) + table%vec(:, sj))) &
-                > bond_match_tol) cycle
+            if (.not. table%opposite(sj, st)) cycle
             rev_i(sj - base) = st
             exit
          end do
