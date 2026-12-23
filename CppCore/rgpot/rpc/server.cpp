@@ -217,6 +217,37 @@ private:
     return m_potential->caps().stress;
   }
 
+  /// The arm of a PotentialConfig that configure() applies to this backend.
+  std::optional<::PotentialConfig::Which> ownArm() const {
+    if (m_nwchem)
+      return ::PotentialConfig::NWCHEM;
+    if (m_cpmd)
+      return ::PotentialConfig::CPMD;
+#ifdef RGPOT_HAS_CP2K
+    if (m_cp2k)
+      return ::PotentialConfig::CP2K;
+#endif
+    if (m_morse)
+      return ::PotentialConfig::MORSE;
+    if (m_sum)
+      return ::PotentialConfig::COMPOSITE;
+    if (m_d2)
+      return ::PotentialConfig::D2;
+    if (m_d2cpmd)
+      return ::PotentialConfig::D2CPMD;
+#ifdef RGPOT_HAS_DFTD4
+    if (m_d4)
+      return ::PotentialConfig::D4;
+#endif
+    if (m_muller_brown)
+      return ::PotentialConfig::MULLER_BROWN;
+#ifdef RGPOT_HAS_QMC
+    if (m_qmc)
+      return ::PotentialConfig::QMCPACK;
+#endif
+    return std::nullopt;
+  }
+
   /// A stochastic backend returns an energy with a standard error and no
   /// forces.
   bool energyOnly() const {
@@ -403,6 +434,9 @@ public:
     }
     if (hasStress) {
       ops.set(opIdx++, ::Capabilities::Operation::STRESS);
+    }
+    if (const auto arm = ownArm()) {
+      caps.initConfigKinds(1).set(0, rgpot::rpc::potentialConfigArm(*arm));
     }
     caps.setEnergyStochastic(energyOnly());
     // The schema default is unknown, which is what an older server leaves

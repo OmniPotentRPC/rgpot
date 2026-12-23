@@ -30161,6 +30161,10 @@ Windows one has.
 `none` is a no-op on every backend.
 Every other arm gets `ok=false` with a message that names the arm.
 An arm from a newer schema is named by its discriminant.
+The `getCapabilities` reply of `potserv` names the arm its backend takes in
+`configKinds`.
+The list is empty for a backend that takes none, and from an older server, which
+leaves it unset.
 `D3Pot` stays an in-process `Potential` summand; `potserv` refuses the `d3` arm.
 
 ### QMCPACK arm (`PotentialConfig.qmcpack` / `QmcpackParams`)
@@ -43026,6 +43030,8 @@ A cell at least that wide still uses one minimum image per pair.
 Document each public citation item in `rgpot-core`.
 The doc inventory can then see those items.
 Library, CLI and crate behaviour are unchanged.
+
+`potserv` names the `PotentialConfig` arm that its backend takes in the `configKinds` list of its `getCapabilities` reply, for example `nwchem`. The list is empty for a backend that takes no arm.
 
 The test list parity selftest passes a CTest configuration when
 the build records configuration types. The JSON listing then keeps

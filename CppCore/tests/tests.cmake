@@ -335,7 +335,7 @@ foreach(test IN LISTS _rgpot_units)
       set_target_properties(${_exe} PROPERTIES ENABLE_EXPORTS ON)
     endif()
   endif()
-  if(test STREQUAL "PotservBuckinghamTest")
+  if(test MATCHES "^Potserv")
     add_dependencies(${_exe} potserv)
     rgpot_add_test("${test}" COMMAND ${_exe} ${_args}
                    ENVIRONMENT "RGPOT_POTSERV=$<TARGET_FILE:potserv>")
@@ -360,9 +360,6 @@ if(MINGW AND TARGET cxx20_string_test)
   set_source_files_properties(
     "${_rgpot_cxx20_guard}" PROPERTIES EXTERNAL_OBJECT TRUE GENERATED TRUE)
   target_sources(cxx20_string_test PRIVATE "${_rgpot_cxx20_guard}")
-endif()
-if(TARGET potserv_buckingham_test AND TARGET potserv)
-  add_dependencies(potserv_buckingham_test potserv)
 endif()
 # FastNlistTest calls rgpot_water_h_force and rgpot_water_h_image directly, and
 # a shared librgpot hides the Fortran kernel archive behind --exclude-libs.

@@ -1,0 +1,91 @@
+// MIT License
+// Copyright 2023--present rgpot developers
+//
+// The arms of a PotentialConfig that potserv says a backend takes, against
+// those that configure() does not refuse by name.
+
+#include <string>
+#include <vector>
+
+#include <capnp/dynamic.h>
+#include <capnp/ez-rpc.h>
+#include <capnp/schema.h>
+#include <catch2/catch_all.hpp>
+
+#include "potserv_process.hpp"
+#include "rgpot/rpc/Potentials.capnp.h"
+
+namespace {
+
+struct Backend {
+  std::string name;
+  std::vector<std::string> arms;
+  bool in_every_build = true;
+};
+
+const std::vector<Backend> kBackends = {
+    {"LJ", {}},
+    {"NWChem", {"nwchem"}},
+    {"CPMD", {"cpmd"}},
+    {"CP2K", {"cp2k"}, false},
+    {"Morse", {"morse"}},
+    {"Composite", {"composite"}},
+    {"MullerBrown", {"mullerBrown"}},
+    {"QMCPACK", {"qmcpack"}},
+    {"D2", {"d2"}},
+    {"D2Cpmd", {"d2cpmd"}},
+    {"D4", {"d4"}, false},
+};
+
+/// The arms that configure() takes, whether or not it accepts their defaults.
+std::vector<std::string> armsTaken(::Potential::Client &pot,
+                                   kj::WaitScope &scope) {
+  std::vector<std::string> taken;
+  for (const auto arm :
+       capnp::Schema::from<::PotentialConfig>().getUnionFields()) {
+    const std::string name = arm.getProto().getName().cStr();
+    if (name == "none") {
+      continue;
+    }
+    auto request = pot.configureRequest();
+    capnp::DynamicStruct::Builder config = capnp::toDynamic(request.initConfig());
+    REQUIRE(arm.getType().isStruct());
+    config.init(arm);
+    const auto reply = request.send().wait(scope);
+    const std::string message = reply.getMessage().cStr();
+    INFO(message);
+    if (message.find("not supported by this backend") != std::string::npos ||
+        message.find("not handled by") != std::string::npos) {
+      CHECK_FALSE(reply.getOk());
+      CHECK(message.find(name + " ") != std::string::npos);
+    } else {
+      taken.push_back(name);
+    }
+  }
+  return taken;
+}
+
+} // namespace
+
+TEST_CASE("potserv names the arm that its backend takes", "[potserv]") {
+  const auto [backend, arms, in_every_build] =
+      GENERATE(from_range(kBackends));
+  INFO(backend);
+  const rgpot::tests::PotservProcess server(backend);
+  INFO(server.output());
+  if (!in_every_build && server.exitStatus() == 1) {
+    return;
+  }
+  REQUIRE(server.running());
+
+  capnp::EzRpcClient client("localhost", server.port());
+  auto pot = client.getMain<::Potential>();
+  const auto reply =
+      pot.getCapabilitiesRequest().send().wait(client.getWaitScope());
+  std::vector<std::string> named;
+  for (const auto kind : reply.getCapabilities().getConfigKinds()) {
+    named.emplace_back(kind.cStr());
+  }
+  CHECK(named == arms);
+  CHECK(armsTaken(pot, client.getWaitScope()) == named);
+}
