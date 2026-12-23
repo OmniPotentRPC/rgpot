@@ -68,10 +68,10 @@ Without PLUMED the tests are not defined and meson prints why.
 
 - =plumed_driver=: the LJ dimer against =rgpot-lj=.
 - =plumed_debug_forces=: =--debug-forces= finite differences of the forces for
-  LJ, Sutton-Chen, Stillinger-Weber and EMT, on clusters and triclinic cells,
-  and for =EAMTable= with =-Dwith_eam_table=true=.
-  =EAMCell= on a tilted cell stops with the stress error.
-  That kernel publishes stress only for an orthorhombic cell.
+  LJ, Sutton-Chen, Stillinger-Weber, EMT and EAMCell, on clusters and triclinic
+  cells, and for =EAMTable= with =-Dwith_eam_table=true=.
+  =EDIP= on a periodic cell stops with the stress error, because that kernel has
+  no stress.
 - =plumed_box_derivatives=: the nine box derivatives on triclinic cells.
 - =plumed_units=: one cell in nm and kJ/mol, and in Angstrom and eV.
 - =plumed_api=: energy, forces and virial against rgpot itself.

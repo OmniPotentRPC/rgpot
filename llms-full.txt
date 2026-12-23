@@ -3021,10 +3021,10 @@ Without PLUMED the tests are not defined and meson prints why.
 
 - `plumed_driver`: the LJ dimer against `rgpot-lj`.
 - `plumed_debug_forces`: `--debug-forces` finite differences of the forces for
-  LJ, Sutton-Chen, Stillinger-Weber and EMT, on clusters and triclinic cells,
-  and for `EAMTable` with `-Dwith_eam_table=true`.
-  `EAMCell` on a tilted cell stops with the stress error.
-  That kernel publishes stress only for an orthorhombic cell.
+  LJ, Sutton-Chen, Stillinger-Weber, EMT and EAMCell, on clusters and triclinic
+  cells, and for `EAMTable` with `-Dwith_eam_table=true`.
+  `EDIP` on a periodic cell stops with the stress error, because that kernel has
+  no stress.
 - `plumed_box_derivatives`: the nine box derivatives on triclinic cells.
 - `plumed_units`: one cell in nm and kJ/mol, and in Angstrom and eV.
 - `plumed_api`: energy, forces and virial against rgpot itself.
@@ -8530,16 +8530,16 @@ The neighbour list, the Verlet skin and the threading are described in
 - Reference: [C++ potentials](https://rgpot.rgoswami.me/reference/cpp_potentials.html) and
   [Potential names](https://rgpot.rgoswami.me/reference/potential_names.html).
 
-Only the diagonal of the box is read, and a diagonal entry that is not positive
-throws `std::invalid_argument`.
-An atomic number outside the table throws the same.
-The minimum image is one half-box correction, so the box should be longer than
-twice the cutoff in every direction.
+The box is periodic in every direction and can have any shape and size.
+A box without a volume throws `std::invalid_argument`, and an atomic number
+outside the table throws the same.
+The neighbour list serves a box at right angles with every edge beyond 11.11
+Angstrom, twice the widest cutoff.
+Any other box sums every image within the cutoff on one thread and keeps no
+list.
 A call with
-`ForceInput::compute_stress` set publishes the strain derivative when the cell is orthorhombic, every off-diagonal entry of the box zero, and then `has_stress`
+`ForceInput::compute_stress` set publishes the strain derivative, and then `has_stress`
 is 1.
-Any other cell leaves `has_stress` at 0, because the kernel does not model the
-tilt.
 A call that does not set the request leaves `has_stress` clear.
 
 #### Functional form
@@ -22949,18 +22949,18 @@ explicit EAMPot(const EAMCellConfig &);
 - Outputs :: the cell-list EAM kernel from eOn for aluminium (13), palladium
   (46) and gold (79).
   The element cutoffs are 5.555, 5.412 and 5.5155 Angstrom.
-  The cell is periodic in every direction and only its diagonal (`box[0]`,
-  `box[4]`, `box[8]`) is used.
+  The cell is periodic in every direction and can have any shape and size.
+  A cell at right angles with every edge beyond 11.11 Angstrom, twice the widest
+  cutoff, uses the neighbour list.
+  Any other cell sums every image within the cutoff on one thread and keeps no
+  list.
   A stored list adds a skin of one fifth of the widest cutoff.
-  A force-only call gives the same bits as before stress existed, on every cell.
-  A stress request is answered for an orthorhombic cell (every off-diagonal
-  entry of the box zero): the stress is the strain derivative of that model, and
-  `has_stress` is 1.
-  For any other cell the kernel does not model the tilt, so `has_stress` stays 0
-  and the tensor is zero.
-- Errors :: the force call throws `std::invalid_argument` when a diagonal entry
-  of the box is not positive.
-  An atomic number outside the table throws `std::invalid_argument`.
+  A stress request is answered for every cell: the stress is the strain
+  derivative of the energy, and `has_stress` is 1.
+- Errors :: the force call throws `std::invalid_argument` for a cell without a
+  volume and for an atomic number outside the table.
+  A cell that keeps no list throws `std::domain_error` when two atoms are at one
+  position.
 
 Parameter source: the embedded-atom form is Daw and Baskes, Phys.
 Rev. B 29, 6443 (1984), doi:10.1103/PhysRevB.29.6443.
@@ -42319,6 +42319,8 @@ towncrier marker.
 
 ## Unreleased
 
+`EAMPot` (`EAMCell` in LAMMPS, PLUMED and `rgpot-eval`) reads the whole cell and sums every periodic image within the cutoff. It read only the diagonal of the cell and took one image of each partner, so energy and forces were wrong without a message in a tilted cell of any size and in a cell with an edge of at most twice the cutoff: four aluminium atoms near the fcc sites of a cubic 4.05 Angstrom cell gave -5.186 eV for -12.076 eV. A tilted cell now has a stress as well.
+
 The Fortran potentials `SWPot`, `EDIPPot`, `LenoskyPot`, `TersoffPot` for silicon, `EAMAlPot`, `CuH2Pot` and `FeHePot` sum every periodic image inside the cutoff.
 In a cell with an edge shorter than the cutoff they left out the images of an atom itself, so energy, forces and stress were wrong without a message: four copper atoms in a cubic 3.615 Angstrom cell gave -13.129 eV for -14.112 eV.
 In a cell below twice the cutoff the forces of `SWPot` and `LenoskyPot`, and the energy and forces of `EDIPPot`, missed the triplets that end on two images of one atom.
@@ -42326,7 +42328,7 @@ In a cell below twice the cutoff the forces of `SWPot` and `LenoskyPot`, and the
 The Python calculator avoided these errors by tiling such cells, unless `tile_short_cells` was false.
 
 `SuttonChenPot` with `periodic` set, and `rgpot_sutton_chen_energy_forces`, sum every periodic image within the cutoff.
-In a cell with a face spacing of at most twice the cutoff they took the nearest image of each partner and left out the images of an atom itself, so energy, forces and stress were wrong without a message: four gold atoms in a cubic 4.08 Angstrom cell with a cutoff of 8 Angstrom gave -0.757 eV for -1.451 eV.
+In a cell with a face spacing of at most twice the cutoff they took the nearest image of each partner and left out the images of an atom itself, so energy, forces and stress were wrong without a message: four gold atoms near the fcc sites of a cubic 4.08 Angstrom cell gave -10.186 eV for -15.073 eV with a cutoff of 8 Angstrom.
 A primitive cell with a zero on its diagonal is a cell as well: one atom in it had no energy, and more atoms were refused.
 
 ---
@@ -45036,6 +45038,12 @@ are unchanged. The species are not part of that test: the list holds
 candidates out to the widest cutoff plus the skin for every atom. The
 minimum image is one half-box correction after the coordinates have been
 wrapped into the cell.
+
+The list keeps one image of each partner. That is the whole shell only in
+a cell at right angles with every edge beyond twice the widest cutoff,
+11.11 Angstrom. Any other cell sums every image within the cutoff
+(`rgpot::nlist::visitInclusiveHalfImages`) on one thread and keeps no
+list.
 
 The neighbour mode defaults to `Mode::Auto`, which stores the list when
 its index fits in memory and otherwise streams. `setNeighbourMode`

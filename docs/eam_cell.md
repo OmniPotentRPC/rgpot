@@ -16,6 +16,12 @@ candidates out to the widest cutoff plus the skin for every atom. The
 minimum image is one half-box correction after the coordinates have been
 wrapped into the cell.
 
+The list keeps one image of each partner. That is the whole shell only in
+a cell at right angles with every edge beyond twice the widest cutoff,
+11.11 Angstrom. Any other cell sums every image within the cutoff
+(`rgpot::nlist::visitInclusiveHalfImages`) on one thread and keeps no
+list.
+
 The neighbour mode defaults to `Mode::Auto`, which stores the list when
 its index fits in memory and otherwise streams. `setNeighbourMode`
 selects a mode. With a stored list, below `EAM::kTeamMinAtoms` atoms, the

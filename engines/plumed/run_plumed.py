@@ -82,6 +82,9 @@ def cases(eam_table: str) -> dict:
         "SWSi1985", "", "14", ["Si"] * len(frac), jiggle(frac, h, 0.08, 5), h)
     frac, h = fcc(3.6, 3, (0.0, 0.0, 0.0))
     out["emt_cluster"] = ("EMT", "", "Cu", ["Cu"] * 13, cluster(frac, h, 13, 6), None)
+    frac, h = fcc(4.05, 3, (0.5, -0.4, 0.6))
+    out["eamcell_triclinic"] = (
+        "EAMCell", "", "Al", ["Al"] * len(frac), jiggle(frac, h, 0.05, 9), h)
     if eam_table:
         frac, h = fcc(3.6, 4, (0.5, -0.4, 0.6))
         rng = np.random.default_rng(7)
@@ -192,16 +195,18 @@ def cmd_forces(plugin: str, eam_table: str) -> None:
         dat = plumed_input(plugin, pot, opts, types, len(pos), cell is None)
         out = driver(work, tag, dat, symbols, pos, cell, debug=True)
         check_fd(f"{tag} forces", out["debug"][:-9])
-    # A periodic cell without a stress stops. EAMCell computes the stress of
-    # an orthorhombic cell only, so a tilted cell gets none.
-    frac, h = fcc(4.05, 5, (0.5, -0.4, 0.6))
+    # A periodic cell without a stress stops. EDIP computes none, and a build
+    # without the Fortran potentials does not have it.
+    frac, h = diamond(5.431, 2, (0.5, -0.4, 0.3))
     pos = jiggle(frac, h, 0.05, 9)
-    dat = plumed_input(plugin, "EAMCell", "", "Al", len(pos), False)
-    out = driver(work, "eamcell_tilted", dat, ["Al"] * len(pos), pos, h, check=False)
-    if out["returncode"] == 0 or "returns no stress" not in out["log"]:
-        raise SystemExit(
-            f"EAMCell on a tilted cell did not stop with the stress error\n{out['log']}")
-    print("eamcell_tilted: stops with the missing stress error")
+    dat = plumed_input(plugin, "EDIP", "", "Si", len(pos), False)
+    out = driver(work, "edip", dat, ["Si"] * len(pos), pos, h, check=False)
+    if "unknown rgpot potential" in out["log"]:
+        print("SKIP edip: no Fortran potentials (configure with -Dwith_fortran_pots=true)")
+    elif out["returncode"] == 0 or "returns no stress" not in out["log"]:
+        raise SystemExit(f"EDIP did not stop with the stress error\n{out['log']}")
+    else:
+        print("edip: stops with the missing stress error")
 
 
 def cmd_box(plugin: str, eam_table: str) -> None:

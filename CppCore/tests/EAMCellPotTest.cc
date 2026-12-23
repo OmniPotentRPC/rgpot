@@ -110,12 +110,11 @@ std::vector<double> scatter(std::size_t count) {
   return out;
 }
 
-// Strain the positions and the cell together by 1 + delta in one Voigt
+// Strain the positions and the cell together by 1 + delta in each Voigt
 // component and compare dE/d(strain)/V with the published stress.
 double strainError(const rgpot::EAMPot &pot, const std::vector<double> &pos,
                    const std::vector<int> &types,
-                   const std::array<double, 9> &box, const double *stress,
-                   const std::vector<int> &components) {
+                   const std::array<double, 9> &box, const double *stress) {
   constexpr int rows[6] = {0, 1, 2, 1, 0, 0};
   constexpr int cols[6] = {0, 1, 2, 2, 2, 1};
   constexpr int slots[6] = {0, 4, 8, 5, 2, 1};
@@ -133,7 +132,7 @@ double strainError(const rgpot::EAMPot &pot, const std::vector<double> &pos,
   };
   double worst = 0.0;
   double largest = 0.0;
-  for (int component : components) {
+  for (int component = 0; component < 6; ++component) {
     double energies[2]{};
     for (int side = 0; side < 2; ++side) {
       const double delta = side == 0 ? -step : step;
@@ -165,10 +164,8 @@ TEST_CASE("Cell-list EAM stress matches the strain derivative on an "
           "orthorhombic cell",
           "[eam][stress]") {
   const rgpot::EAMPot pot;
-  const std::vector<int> all_components = {0, 1, 2, 3, 4, 5};
-  const std::vector<int> diagonal = {0, 1, 2};
 
-  SECTION("a cluster clear of every image: all six components") {
+  SECTION("a cluster clear of every image") {
     const std::array<double, 9> box = {16.0, 0, 0, 0, 15.0, 0, 0, 0, 17.0};
     const std::vector<double> fractional = {
         0.11, 0.13, 0.17, 0.29, 0.31, 0.23, 0.47, 0.26, 0.38,
@@ -184,13 +181,12 @@ TEST_CASE("Cell-list EAM stress matches the strain derivative on an "
     REQUIRE(stressed.out.stress[1] == stressed.out.stress[3]);
     REQUIRE(stressed.out.stress[2] == stressed.out.stress[6]);
     REQUIRE(stressed.out.stress[5] == stressed.out.stress[7]);
-    const double error = strainError(pot, pos, types, box, stressed.out.stress,
-                                     all_components);
+    const double error = strainError(pot, pos, types, box, stressed.out.stress);
     std::cout << "STRESS_ERROR EAM " << error << '\n';
     REQUIRE(error <= 1e-6);
   }
 
-  SECTION("a dense periodic cell: the diagonal components") {
+  SECTION("a dense periodic cell") {
     const std::array<double, 9> box = {13.0, 0, 0, 0, 12.5, 0, 0, 0, 14.0};
     const auto pos = carryRows(scatter(40), box);
     const std::vector<int> types(pos.size() / 3, 13);
@@ -200,62 +196,47 @@ TEST_CASE("Cell-list EAM stress matches the strain derivative on an "
     REQUIRE(stressed.out.has_stress == 1);
     REQUIRE(bits(plain.out.energy) == bits(stressed.out.energy));
     REQUIRE(forceHash(plain.forces) == forceHash(stressed.forces));
-    const double error =
-        strainError(pot, pos, types, box, stressed.out.stress, diagonal);
+    const double error = strainError(pot, pos, types, box, stressed.out.stress);
     std::cout << "STRESS_ERROR EAM periodic " << error << '\n';
     REQUIRE(error <= 1e-6);
   }
 }
 
-// The kernel has always read only the diagonal of the cell. A force call on
-// any cell must keep producing those numbers, whether or not stress exists.
-// The constants are the develop evaluation of this cell.
-TEST_CASE("Cell-list EAM force-only result on a triclinic cell is "
-          "bit-identical to the one before stress existed",
+// The constants are the evaluation from before stress existed.
+TEST_CASE("Cell-list EAM on an orthorhombic cell keeps its bits when a "
+          "stress is asked for",
           "[eam][stress]") {
   const rgpot::EAMPot pot;
-  struct Golden {
-    std::array<double, 9> box;
-    std::uint64_t energy;
-    std::uint64_t forces;
-    bool orthorhombic;
-  };
-  const Golden goldens[] = {
-      {{16.0, 0.7, 0.2, -0.4, 15.0, 0.5, 0.3, -0.6, 17.0},
-       0x4070f8c7baccf860ULL,
-       0x937b2ab197f3c62bULL,
-       false},
-      {{16.0, 0, 0, 2.0, 15.0, 0, 0, 0, 17.0},
-       0x4062a751498bfaa9ULL,
-       0x9c4b2c4ffa5a3172ULL,
-       false},
-      {{16.0, 0, 0, 0, 15.0, 0, 0, 0, 17.0},
-       0x4075d05b7a65e3cfULL,
-       0x1616e4d9fdb0b4d0ULL,
-       true},
-  };
-  const auto fractional = scatter(60);
-  for (const auto &golden : goldens) {
-    const auto pos = carryRows(fractional, golden.box);
-    const std::vector<int> types(pos.size() / 3, 13);
-    const auto plain = evaluate(pot, pos, types, golden.box, false);
-    CHECK(bits(plain.out.energy) == golden.energy);
-    CHECK(forceHash(plain.forces) == golden.forces);
-    CHECK(plain.out.has_stress == 0);
+  const std::array<double, 9> box = {16.0, 0, 0, 0, 15.0, 0, 0, 0, 17.0};
+  const auto pos = carryRows(scatter(60), box);
+  const std::vector<int> types(pos.size() / 3, 13);
+  for (const bool stress : {false, true}) {
+    const auto got = evaluate(pot, pos, types, box, stress);
+    CHECK(bits(got.out.energy) == 0x4075d05b7a65e3cfULL);
+    CHECK(forceHash(got.forces) == 0x1616e4d9fdb0b4d0ULL);
+    CHECK(got.out.has_stress == (stress ? 1 : 0));
+  }
+}
 
-    // A stress request leaves the numbers alone. On a cell the model cannot
-    // differentiate it says so, instead of publishing zeros.
-    const auto asked = evaluate(pot, pos, types, golden.box, true);
-    CHECK(bits(plain.out.energy) == bits(asked.out.energy));
-    CHECK(forceHash(plain.forces) == forceHash(asked.forces));
-    CHECK(bits(asked.out.energy) == golden.energy);
-    CHECK(forceHash(asked.forces) == golden.forces);
-    CHECK(asked.out.has_stress == (golden.orthorhombic ? 1 : 0));
-    if (!golden.orthorhombic) {
-      for (double component : asked.out.stress) {
-        CHECK(component == 0.0);
-      }
-    }
+TEST_CASE("Cell-list EAM stress matches the strain derivative on a "
+          "triclinic cell",
+          "[eam][stress]") {
+  const rgpot::EAMPot pot;
+  const std::array<double, 9> boxes[] = {
+      {16.0, 0.7, 0.2, -0.4, 15.0, 0.5, 0.3, -0.6, 17.0},
+      {16.0, 0, 0, 2.0, 15.0, 0, 0, 0, 17.0}};
+  for (const auto &box : boxes) {
+    const auto pos = carryRows(scatter(60), box);
+    const std::vector<int> types(pos.size() / 3, 13);
+    const auto plain = evaluate(pot, pos, types, box, false);
+    const auto stressed = evaluate(pot, pos, types, box, true);
+    CHECK(plain.out.has_stress == 0);
+    CHECK(stressed.out.has_stress == 1);
+    CHECK(bits(plain.out.energy) == bits(stressed.out.energy));
+    CHECK(forceHash(plain.forces) == forceHash(stressed.forces));
+    const double error = strainError(pot, pos, types, box, stressed.out.stress);
+    std::cout << "STRESS_ERROR EAM triclinic " << error << '\n';
+    CHECK(error <= 1e-6);
   }
 }
 

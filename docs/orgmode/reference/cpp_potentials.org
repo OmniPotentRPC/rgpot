@@ -1495,18 +1495,18 @@ explicit EAMPot(const EAMCellConfig &);
 - Outputs :: the cell-list EAM kernel from eOn for aluminium (13), palladium
   (46) and gold (79).
   The element cutoffs are 5.555, 5.412 and 5.5155 Angstrom.
-  The cell is periodic in every direction and only its diagonal (=box[0]=,
-  =box[4]=, =box[8]=) is used.
+  The cell is periodic in every direction and can have any shape and size.
+  A cell at right angles with every edge beyond 11.11 Angstrom, twice the widest
+  cutoff, uses the neighbour list.
+  Any other cell sums every image within the cutoff on one thread and keeps no
+  list.
   A stored list adds a skin of one fifth of the widest cutoff.
-  A force-only call gives the same bits as before stress existed, on every cell.
-  A stress request is answered for an orthorhombic cell (every off-diagonal
-  entry of the box zero): the stress is the strain derivative of that model, and
-  =has_stress= is 1.
-  For any other cell the kernel does not model the tilt, so =has_stress= stays 0
-  and the tensor is zero.
-- Errors :: the force call throws =std::invalid_argument= when a diagonal entry
-  of the box is not positive.
-  An atomic number outside the table throws =std::invalid_argument=.
+  A stress request is answered for every cell: the stress is the strain
+  derivative of the energy, and =has_stress= is 1.
+- Errors :: the force call throws =std::invalid_argument= for a cell without a
+  volume and for an atomic number outside the table.
+  A cell that keeps no list throws =std::domain_error= when two atoms are at one
+  position.
 
 Parameter source: the embedded-atom form is Daw and Baskes, Phys.
 Rev. B 29, 6443 (1984), doi:10.1103/PhysRevB.29.6443.

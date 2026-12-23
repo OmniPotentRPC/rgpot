@@ -1034,16 +1034,16 @@ The neighbour list, the Verlet skin and the threading are described in
 - Reference: [[file:../reference/cpp_potentials.org][C++ potentials]] and
   [[file:../reference/potential_names.org][Potential names]].
 
-Only the diagonal of the box is read, and a diagonal entry that is not positive
-throws =std::invalid_argument=.
-An atomic number outside the table throws the same.
-The minimum image is one half-box correction, so the box should be longer than
-twice the cutoff in every direction.
+The box is periodic in every direction and can have any shape and size.
+A box without a volume throws =std::invalid_argument=, and an atomic number
+outside the table throws the same.
+The neighbour list serves a box at right angles with every edge beyond 11.11
+Angstrom, twice the widest cutoff.
+Any other box sums every image within the cutoff on one thread and keeps no
+list.
 A call with
-=ForceInput::compute_stress= set publishes the strain derivative when the cell is orthorhombic, every off-diagonal entry of the box zero, and then =has_stress=
+=ForceInput::compute_stress= set publishes the strain derivative, and then =has_stress=
 is 1.
-Any other cell leaves =has_stress= at 0, because the kernel does not model the
-tilt.
 A call that does not set the request leaves =has_stress= clear.
 
 *** Functional form
