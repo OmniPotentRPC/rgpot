@@ -1247,9 +1247,10 @@ The C ABI of these types is in [[file:nlist_abi.org][Neighbour-list C ABI]].
 
 - Inputs :: none; an enumeration.
 - Units :: none.
-- Outputs :: how a loaded library answers a generation check. =matches= means
-  the library reports the expected generation, =missing= means it does not
-  export the symbol, and =differs= means it reports another generation.
+- Outputs :: how a loaded library answers a generation check.
+  =matches= means the library reports the expected generation, =missing= means
+  it does not export the symbol, and =differs= means it reports another
+  generation.
 - Errors :: none.
 
 *** =rgpot::abi::AbiReport=
@@ -1257,8 +1258,8 @@ The C ABI of these types is in [[file:nlist_abi.org][Neighbour-list C ABI]].
 - Inputs :: none; a struct.
 - Units :: none.
 - Outputs :: =speak=, an =AbiSpeak=, and =reported=, the generation a library
-  with =speak= of =differs= returns. When the symbol is absent, =reported=
-  keeps its default.
+  with =speak= of =differs= returns.
+  When the symbol is absent, =reported= keeps its default.
 - Errors :: none.
 
 *** =rgpot::abi::OpenedLibrary=
@@ -1266,12 +1267,14 @@ The C ABI of these types is in [[file:nlist_abi.org][Neighbour-list C ABI]].
 - Inputs :: none; a struct filled by =open_first_accepted=.
 - Units :: none.
 - Outputs :: =opened= is true when a candidate was accepted, and =path= is that
-  library. =refused= is true when a library opened and was refused, and
-  =error= is then the last refusal, including when a later candidate does not
-  open. When nothing opened and nothing was refused, =error= is the last
-  failure to open.
-- Errors :: none. The search does not throw. A refused library is closed and
-  the next candidate is tried.
+  library.
+  =refused= is true when a library opened and was refused, and =error= is then
+  the last refusal, including when a later candidate does not open.
+  When nothing opened and nothing was refused, =error= is the last failure to
+  open.
+- Errors :: none.
+  The search does not throw.
+  A refused library is closed and the next candidate is tried.
 
 *** =rgpot::abi::ProfileLoader=
 
