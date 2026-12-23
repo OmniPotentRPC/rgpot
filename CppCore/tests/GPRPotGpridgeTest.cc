@@ -12,9 +12,9 @@
 #include <algorithm>
 #include <cmath>
 #include <functional>
+#include <future>
 #include <memory>
 #include <string>
-#include <thread>
 #include <utility>
 #include <vector>
 
@@ -768,31 +768,59 @@ TEST_CASE("gpridge decides how far a model reaches", "[gpridge]") {
   CHECK(error.status() == GPR_ERR_INTERNAL);
 }
 
-TEST_CASE("two models answer from two threads at once", "[gpridge]") {
+TEST_CASE("two models do not touch each other", "[gpridge]") {
   library();
-  const auto geometries = queries(20);
-  const std::vector<GPRTrainingSet> sets = {rows(6), rows(9)};
-  std::vector<std::unique_ptr<GPRPot>> pots;
-  std::vector<std::vector<Answer>> alone, together(2);
-  for (const auto &set : sets) {
-    pots.push_back(std::make_unique<GPRPot>(GPRConfig{}, set));
-    alone.push_back(askAll(*pots.back(), kNumbers, geometries));
-  }
-  std::vector<std::thread> threads;
-  for (std::size_t t = 0; t < 2; ++t) {
-    threads.emplace_back([&, t] {
-      for (const auto &x : geometries) {
-        together[t].push_back(ask(*pots[t], kNumbers, x));
+  struct Model {
+    GPRConfig config;
+    GPRTrainingSet set;
+    std::vector<std::vector<double>> geometries;
+    std::vector<Answer> alone;
+
+    void unchanged(const std::vector<Answer> &answers) const {
+      REQUIRE(answers.size() == alone.size());
+      for (std::size_t q = 0; q < answers.size(); ++q) {
+        INFO("geometry " << q);
+        same("the energy", {answers[q].energy}, {alone[q].energy});
+        same("the variance", {answers[q].variance}, {alone[q].variance});
+        same("the forces", answers[q].forces, alone[q].forces);
       }
-    });
-  }
-  for (auto &thread : threads) {
-    thread.join();
-  }
-  for (std::size_t t = 0; t < 2; ++t) {
-    for (std::size_t q = 0; q < geometries.size(); ++q) {
-      same("the energy", {together[t][q].energy}, {alone[t][q].energy});
-      same("the forces", together[t][q].forces, alone[t][q].forces);
     }
+  };
+  std::vector<Model> models(2);
+  models[0].set = rows(6);
+  models[0].geometries = queries(8);
+  models[1].config.prior_mean = GPRPriorMean::Morse;
+  models[1].set = rows(9, kSlab);
+  models[1].geometries = queries(8, kSlab);
+  for (Model &model : models) {
+    const GPRPot pot(model.config, model.set);
+    model.alone = askAll(pot, kNumbers, model.geometries);
+  }
+
+  SECTION("in turn on one thread") {
+    const GPRPot first(models[0].config, models[0].set);
+    const GPRPot second(models[1].config, models[1].set);
+    std::vector<Answer> answers[2];
+    for (std::size_t q = 0; q < 8; ++q) {
+      answers[0].push_back(ask(first, kNumbers, models[0].geometries[q]));
+      answers[1].push_back(ask(second, kNumbers, models[1].geometries[q]));
+    }
+    models[0].unchanged(answers[0]);
+    models[1].unchanged(answers[1]);
+  }
+  SECTION("fits included, on two threads at once") {
+    std::vector<std::future<std::vector<Answer>>> answers;
+    for (const Model &model : models) {
+      answers.push_back(std::async(std::launch::async, [&model] {
+        std::vector<Answer> out;
+        for (const auto &x : model.geometries) {
+          const GPRPot pot(model.config, model.set);
+          out.push_back(ask(pot, kNumbers, x));
+        }
+        return out;
+      }));
+    }
+    models[0].unchanged(answers[0].get());
+    models[1].unchanged(answers[1].get());
   }
 }
