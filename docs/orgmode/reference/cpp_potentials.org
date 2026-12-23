@@ -2025,9 +2025,13 @@ The cutoff 8.5 Angstrom and the switching width 1.0 Angstrom are what the eOn
 wrappers pass.
 Reference value: =WaterPotTest= pins one distorted TIP4P molecule at
 0.141344038570 eV.
+=WaterMultiImageTest= compares the energy and the forces of each class in cubic,
+primitive, sheared and hexagonal cells with a sum over a list of lattice
+vectors.
 
 The three water classes take a =rgpot::WaterConfig=.
-The cell is periodic and only its diagonal is used.
+Each sums every periodic image within the cutoff, in a cell of any shape.
+An edge of length zero in a cell at right angles is an open direction.
 Energy is eV and forces are eV/Angstrom; no class writes a stress.
 
 *** =rgpot::TIP4PPot=
@@ -2046,7 +2050,9 @@ explicit TIP4PPot(const WaterConfig &config);
   Atomic numbers are not read.
   Zero atoms give zero energy.
 - Errors :: the force call throws =std::invalid_argument= when the atom count is
-  not a multiple of 3.
+  not a multiple of 3, for a singular cell, for a coordinate that is not finite
+  and when the cutoff reaches past 1024 images along an axis or 262144 in all.
+  It throws =std::domain_error= when two oxygens coincide.
 
 *** =rgpot::SPCEPot=
 
@@ -2061,8 +2067,7 @@ explicit SPCEPot(const WaterConfig &config);
 - Outputs :: flexible SPC/E water with the CCL intramolecular term, in the atom
   order of =rgpot::TIP4PPot=.
   Atomic numbers are not read.
-- Errors :: the force call throws =std::invalid_argument= when the atom count is
-  not a multiple of 3.
+- Errors :: those of =rgpot::TIP4PPot=.
 
 *** =rgpot::TIP4PPtPot=
 
@@ -2079,9 +2084,15 @@ explicit TIP4PPtPot(const WaterConfig &config);
   atoms.
   The leading run of atomic number 1, read two atoms at a time, sets the number
   of molecules.
+  The metal is a mirror in the plane =z = 0=.
 - Errors :: the force call throws =std::invalid_argument= for null atomic
-  numbers, when the hydrogen pairs run past the last atom, and when the atom
-  count is smaller than the water atoms.
+  numbers, when the hydrogen pairs run past the last atom, when the atom count
+  is smaller than the water atoms and for a cell that the mirror does not map
+  onto itself.
+  It throws =std::domain_error= when an oxygen lies in the mirror plane or
+  coincides with a platinum atom.
+  The errors of the cell, the coordinates and coinciding oxygens are those of
+  =rgpot::TIP4PPot=.
 
 ** Grimme D2
 

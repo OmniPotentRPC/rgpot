@@ -10004,8 +10004,9 @@ their origin, a program for each potential and the literature.
 All four report energy in eV and forces in eV/Angstrom, and take positions in
 Angstrom.
 None of them writes a stress.
-The three flexible water kernels use only the diagonal of the cell, as an
-orthorhombic periodic box.
+The three flexible water kernels sum every periodic image within the cutoff, in
+a cell of any shape.
+An edge of length zero in a cell at right angles is an open direction.
 
 ### `WaterH` hydrogen atom in water
 
@@ -10190,8 +10191,7 @@ Without them the block is skipped.
 `TIP4P` is the rigid-water TIP4P intermolecular model (oxygen Lennard-Jones plus
 three charge sites) made flexible with the Carney-Curtiss-Langhoff (CCL)
 intramolecular term, so molecules need no constraints.
-Use it for water clusters and periodic water in an orthorhombic box when a
-flexible molecule is wanted.
+Use it for water clusters and periodic water when a flexible molecule is wanted.
 
 - C++ :: `rgpot::TIP4PPot` and `rgpot::WaterConfig`, declared in
   `CppCore/rgpot/Water/WaterPots.hpp`.
@@ -10229,20 +10229,22 @@ charge, energies in eV.
   The nine pairs of two molecules are H-H with `q^2`, H-M with `-2 q^2` and M-M
   with `4 q^2`.
 - Lennard-Jones: between oxygens only, `4 eps ((sigma / r)^12 - (sigma / r)^6)`.
-- Cutoff: pairs are found from the distance between molecule centres, the
-  centroid of the M site and the two hydrogens.
-  The Coulomb sum of two molecules is taken in full when that distance is at
-  most `cutoff - switching_width`, is multiplied by a switch between that and
-  `cutoff`, and is dropped beyond `cutoff`.
+- Cutoff: the centre of a molecule is the centroid of the M site and the two
+  hydrogens.
+  The Coulomb sum of two molecules is taken in full when the distance of their
+  centres is at most `cutoff - switching_width`, is multiplied by a switch
+  between that and `cutoff`, and is dropped beyond `cutoff`.
   The Lennard-Jones term has its own test on the oxygen-oxygen distance with the
-  same limits.
+  same limits, so it counts also where the centres are farther apart.
 - Switch: `S(x) = (2 x - 3) x^2 + 1` with
   `x = (r - (cutoff - switching_width)) / switching_width`, so `S` falls from 1
   to 0.
   The switched energy is `S` times the full pair energy, and the force includes
   the term from the slope of `S`.
-- Periodicity: the minimum image in each direction, from the diagonal of the
-  cell.
+- Periodicity: every image of another molecule within the cutoff counts, and so
+  does every image of the molecule itself, in a cell of any shape.
+  Each hydrogen is taken at the image nearest to its oxygen, so a molecule may
+  lie across a face of the cell.
 
 ##### The CCL intramolecular term
 
@@ -10669,9 +10671,16 @@ The pair energy is multiplied by the switch of `TIP4P` between
 - Not included: no platinum-platinum term.
   Platinum atoms act as fixed sources of the water-platinum term and receive its
   force.
-- Periodicity: the minimum image in all three directions with the diagonal of
-  the cell, so the cell must be tall enough along z that no water atom wraps
-  toward its mirror image.
+- Periodicity: every image of a molecule, of a platinum atom and of a mirror
+  image within the cutoff.
+  The plane `z = 0` has to map the cell onto itself, so put the first two cell
+  vectors into that plane and the third at right angles to it.
+  Another cell is an error.
+- Repeated mirrors: a third cell vector of length L puts a mirror at every
+  multiple of L / 2.
+  They are out of range when L is larger than twice the height of the highest
+  molecule plus the cutoff, and when the third vector of a cell at right angles
+  has length zero.
 
 #### Parameters
 
@@ -23454,9 +23463,13 @@ The cutoff 8.5 Angstrom and the switching width 1.0 Angstrom are what the eOn
 wrappers pass.
 Reference value: `WaterPotTest` pins one distorted TIP4P molecule at
 0.141344038570 eV.
+`WaterMultiImageTest` compares the energy and the forces of each class in cubic,
+primitive, sheared and hexagonal cells with a sum over a list of lattice
+vectors.
 
 The three water classes take a `rgpot::WaterConfig`.
-The cell is periodic and only its diagonal is used.
+Each sums every periodic image within the cutoff, in a cell of any shape.
+An edge of length zero in a cell at right angles is an open direction.
 Energy is eV and forces are eV/Angstrom; no class writes a stress.
 
 #### `rgpot::TIP4PPot`
@@ -23474,7 +23487,9 @@ explicit TIP4PPot(const WaterConfig &config);
   Atomic numbers are not read.
   Zero atoms give zero energy.
 - Errors :: the force call throws `std::invalid_argument` when the atom count is
-  not a multiple of 3.
+  not a multiple of 3, for a singular cell, for a coordinate that is not finite
+  and when the cutoff reaches past 1024 images along an axis or 262144 in all.
+  It throws `std::domain_error` when two oxygens coincide.
 
 #### `rgpot::SPCEPot`
 
@@ -23488,8 +23503,7 @@ explicit SPCEPot(const WaterConfig &config);
 - Outputs :: flexible SPC/E water with the CCL intramolecular term, in the atom
   order of `rgpot::TIP4PPot`.
   Atomic numbers are not read.
-- Errors :: the force call throws `std::invalid_argument` when the atom count is
-  not a multiple of 3.
+- Errors :: those of `rgpot::TIP4PPot`.
 
 #### `rgpot::TIP4PPtPot`
 
@@ -23505,9 +23519,15 @@ explicit TIP4PPtPot(const WaterConfig &config);
   atoms.
   The leading run of atomic number 1, read two atoms at a time, sets the number
   of molecules.
+  The metal is a mirror in the plane `z = 0`.
 - Errors :: the force call throws `std::invalid_argument` for null atomic
-  numbers, when the hydrogen pairs run past the last atom, and when the atom
-  count is smaller than the water atoms.
+  numbers, when the hydrogen pairs run past the last atom, when the atom count
+  is smaller than the water atoms and for a cell that the mirror does not map
+  onto itself.
+  It throws `std::domain_error` when an oxygen lies in the mirror plane or
+  coincides with a platinum atom.
+  The errors of the cell, the coordinates and coinciding oxygens are those of
+  `rgpot::TIP4PPot`.
 
 ### Grimme D2
 
@@ -42372,6 +42392,11 @@ A primitive cell with a zero on its diagonal is a cell as well: one atom in it h
 In a cell with a face spacing of at most twice the cutoff they took the nearest image of each partner and left out the images of an atom itself, so energy, forces and stress were wrong without a message: two atoms near the sites of the primitive silicon cell gave -2.150 eV for -8.637 eV with `StillingerWeberSi`, and those of silicon carbide -3.910 eV for -12.271 eV with `TersoffSiC`.
 `TersoffPot` uses `TersoffSiC` for every cell with carbon.
 The Python calculator avoided these errors by tiling such cells, unless `tile_short_cells` was false.
+
+`TIP4PPot`, `SPCEPot` and `TIP4PPtPot` (`tip4p`, `spce` and `tip4p_pt` of the classical engine) sum every periodic image within the cutoff, in a cell of any shape.
+They took one image of each molecule and read the diagonal of the cell only, so energies and forces were wrong without a message in a cell with an edge of at most twice the cutoff and in tilted cells: eight molecules in a cube of 6.35 Angstrom gave -11.430 eV for -2.647 eV with `TIP4PPot` and -8.504 eV for -1.713 eV with `SPCEPot`.
+The Lennard-Jones term counts for each two oxygens within the cutoff, also where the centres of the molecules are farther apart.
+`TIP4PPtPot` throws `std::invalid_argument` for a cell that its mirror plane does not map onto itself.
 
 `ci/gha/wine_wrapper.sh` exits with 128 plus the signal after a SIGTERM or a SIGINT, on every shell. With bash as `/bin/sh` it could exit with 255.
 
