@@ -68,6 +68,7 @@ struct ExprPot::Impl {
   std::string expression;
   std::vector<NamedChild> terms;
   Lepton::CompiledExpression energy;
+  uint64_t paramsKey = 0;
   PotCaps caps{};
 
   void bindVars() {
@@ -152,17 +153,23 @@ ExprPot::ExprPot(std::string expression, std::vector<Term> terms)
   m_impl->bindVars();
   m_impl->expression = std::move(expression);
 
+  Fnv1a fp;
+  fp.u64(/*kKernelVersion=*/1);
+  fp.str(m_impl->expression);
   PotCaps caps;
   caps.reentrancy = Reentrancy::PerInstance;
   caps.batched = false;
   caps.periodic = true;
   for (const auto &term : m_impl->terms) {
+    fp.str(term.name);
+    fp.u64(term.child->paramsKey());
     const PotCaps child = term.child->caps();
     caps.reentrancy = worseReentrancy(caps.reentrancy, child.reentrancy);
     caps.periodic = caps.periodic && child.periodic;
     caps.perImageInstances =
         caps.perImageInstances || child.perImageInstances;
   }
+  m_impl->paramsKey = fp.h;
   m_impl->caps = caps;
 }
 
@@ -228,17 +235,7 @@ void ExprPot::forceImpl(const ForceInput &in, ForceOut *out) const {
 
 PotCaps ExprPot::caps() const noexcept { return m_impl->caps; }
 
-uint64_t ExprPot::paramsKey() const noexcept {
-  Fnv1a fp;
-  fp.u64(/*kKernelVersion=*/1);
-  fp.str(m_impl->expression);
-  for (const auto &term : m_impl->terms) {
-    fp.str(term.name);
-    // Asked for on each call: the key of a term that learns changes.
-    fp.u64(term.child->paramsKey());
-  }
-  return fp.h;
-}
+uint64_t ExprPot::paramsKey() const noexcept { return m_impl->paramsKey; }
 
 const std::string &ExprPot::expression() const noexcept {
   return m_impl->expression;

@@ -336,14 +336,4 @@ TEST_CASE("ExprPot paramsKey hashes expression and child keys", "[expr]") {
                     std::make_unique<rgpot::MorsePot>(rgpot::MorseConfig{.De = 0.8}));
   rgpot::ExprPot deeper("0.5*lj + morse", std::move(deep));
   REQUIRE(a.paramsKey() != deeper.paramsKey());
-
-  // The key of a term that learns from its calls changes between them.
-  auto learner = std::make_unique<StubPot>(1.0, 0.0, AtomMatrix(2, 3));
-  StubPot *term = learner.get();
-  std::vector<rgpot::ExprPot::Term> learning;
-  learning.emplace_back("a", std::move(learner));
-  rgpot::ExprPot follows("2*a", std::move(learning));
-  const auto before = follows.paramsKey();
-  term->setParamsKey(1);
-  REQUIRE(follows.paramsKey() != before);
 }

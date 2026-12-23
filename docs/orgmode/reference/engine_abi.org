@@ -959,8 +959,8 @@ The surrogate is a function of the positions.
 The atomic numbers and the box of the first evaluation on a handle belong to it,
 and an engine need not compare those of a later call with them, so a host
 creates one handle per system.
-=rgpot::EnginePot= refuses a call on another system and declares an
-incorporation boundary after each force call and each batch.
+=rgpot::EnginePot= declares no incorporation boundary, so a learning engine
+answers it from the oracle at every call.
 
 *** =RgpotEngineGprGate=
 

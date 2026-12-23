@@ -18,13 +18,12 @@
  * Calls on one instance are serialised; engines that allow concurrent calls
  * on a handle are still called one at a time through this class.
  *
- * An engine that exports rgpot_engine_model_state and rgpot_engine_hint
- * learns from its calls. Each force call and each batch on it ends with an
- * incorporation boundary, so the next one is answered by a model that knows
- * its geometries. The systems of one batch are all answered by the model the
- * batch found. The model belongs to the atomic numbers and the cell of the
- * first call, and a call with others throws std::invalid_argument, because
- * the engine need not compare them.
+ * An engine that learns from its calls takes a new point into its model at
+ * an incorporation boundary, which its host declares. This class declares
+ * none and asks for each geometry with rgpot_engine_force, because a
+ * potential returns the same answer for the same geometry whatever it was
+ * asked before. Such an engine answers every call from its oracle here. A
+ * host that wants the model drives the engine through the C ABI.
  */
 
 #include <cstddef>
@@ -54,12 +53,10 @@ public:
   EnginePot &operator=(const EnginePot &) = delete;
 
   void forceImpl(const ForceInput &in, ForceOut *out) const override;
-  void forceBatchImpl(const ForceBatch &batch) const override;
 
   [[nodiscard]] PotCaps caps() const noexcept override;
 
-  /// The library path, the configuration bytes and, of a learning engine,
-  /// the geometries its model took up.
+  /// The library path and the configuration bytes.
   [[nodiscard]] uint64_t paramsKey() const noexcept override;
 
   /// The candidate the library was opened from.

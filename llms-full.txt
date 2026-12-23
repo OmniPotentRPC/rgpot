@@ -27295,15 +27295,14 @@ EnginePot(const std::vector<std::string> &candidates, const void *config,
   fails (the message carries the engine's reason).
   A force call throws
   `std::runtime_error` with the code `rgpot_engine_force` returned and the engine's `rgpot_engine_last_error`.
-  On a learning engine it also throws
-  `std::runtime_error` when `rgpot_engine_hint` fails, and `std::invalid_argument`
-  for atomic numbers or a box other than those of the first call.
 
 An engine that exports `rgpot_engine_model_state` and `rgpot_engine_hint` learns
-from its calls.
-Each force call and each batch ends with an incorporation boundary, so the next
-one is answered by a model that knows its geometries.
-The model that a batch finds answers all of its systems.
+from its calls, and takes a new point into its model at an incorporation
+boundary.
+`EnginePot` declares none, because a potential returns the same answer for the
+same geometry whatever it was asked before.
+Such an engine answers every call from its oracle here.
+A host that wants the model drives the engine through the C ABI.
 
 #### `rgpot::EnginePot::libraryPath`
 
@@ -27337,8 +27336,6 @@ The model that a batch finds answers all of its systems.
 - Units :: none.
 - Outputs :: a hash of the library path and the configuration bytes, so cached
   results never cross engines or configurations.
-  For a learning engine the hash also covers the geometries its model took up,
-  in their order, so a cached result never answers for a model with other rows.
 - Errors :: none.
 
 ### Members common to several classes
@@ -34616,8 +34613,8 @@ The surrogate is a function of the positions.
 The atomic numbers and the box of the first evaluation on a handle belong to it,
 and an engine need not compare those of a later call with them, so a host
 creates one handle per system.
-`rgpot::EnginePot` refuses a call on another system and declares an
-incorporation boundary after each force call and each batch.
+`rgpot::EnginePot` declares no incorporation boundary, so a learning engine
+answers it from the oracle at every call.
 
 #### `RgpotEngineGprGate`
 
@@ -43128,10 +43125,6 @@ false, for example `rgpot.LJClusterPot` or `rgpot.D3Pot`. Such a
 potential sums no periodic image, so its stress would drive `fix npt`
 with the pressure of the isolated atoms. Pass `virial="none"` to run it
 with a zero virial.
-
-`rgpot::EnginePot` now lets an engine that exports `rgpot_engine_model_state` and `rgpot_engine_hint` learn: each force call and each batch ends with an incorporation boundary, which such an engine waits for before it answers from its model.
-Its `paramsKey()` covers the geometries that the model took up, so the result cache never returns the answer of an older model, and a call with other atomic numbers or another box throws `std::invalid_argument` instead of reaching a model of the first system.
-`ExprPot::paramsKey()` asks its terms on each call and follows a term that learns.
 
 The linkcell build reads `RGPOT_LINKCELL_SANITIZE`.
 Empty, the default, keeps the release library.
