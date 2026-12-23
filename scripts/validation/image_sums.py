@@ -20,7 +20,7 @@ CppCore/tests/ImageSums.hpp reads. Units are eV and Angstrom. The line
   terms N             number of terms in the energy sum
   magnitude A         sum of their absolute values
   energy E
-  stress              (1/V) dE/d(strain), row by row
+  stress              (1/V) dE/d(strain), row by row; water has none
   atom Z x y z fx fy fz
 
 N and A bound the rounding error of the sum, so the tests derive their
@@ -53,21 +53,28 @@ def heights(cell):
     )
 
 
-def neighbours(pos, cell, cutoff):
-    """All directed (i, j, S) with 0 < |r_j + S cell - r_i| < cutoff."""
-    frac = pos @ np.linalg.inv(cell)
+def neighbours(pos, cell, cutoff, partners=None):
+    """All directed (i, j, S) with 0 < |p_j + S cell - r_i| < cutoff.
+
+    The partners p are the atoms r themselves, unless they are given."""
+    partners = pos if partners is None else partners
+    frac = np.vstack([pos, partners]) @ np.linalg.inv(cell)
     reach = np.ceil(cutoff / heights(cell)) + np.ceil(np.ptp(frac, axis=0)) + 1
     axes = [np.arange(-n, n + 1) for n in reach.astype(int)]
     grid = np.array(np.meshgrid(*axes, indexing="ij")).reshape(3, -1).T
     first, second, shift = [], [], []
     for i in range(len(pos)):
-        for j in range(len(pos)):
-            r = np.linalg.norm(pos[j] + grid @ cell - pos[i], axis=1)
+        for j in range(len(partners)):
+            r = np.linalg.norm(partners[j] + grid @ cell - pos[i], axis=1)
             keep = grid[(r > 1e-10) & (r < cutoff)]
             first += [i] * len(keep)
             second += [j] * len(keep)
             shift += list(keep)
-    return np.array(first), np.array(second), np.array(shift, float).reshape(-1, 3)
+    return (
+        np.array(first, int),
+        np.array(second, int),
+        np.array(shift, float).reshape(-1, 3),
+    )
 
 
 def triplets(first):
@@ -92,14 +99,31 @@ def clear_of(pos, cell, cutoff):
     return r.max() < cutoff - 0.001
 
 
+def switch(r, cutoff, width):
+    """One up to `cutoff - width`, zero from `cutoff` on, smooth between."""
+    x = jnp.clip((r - cutoff + width) / width, 0.0, 1.0)
+    return (2.0 * x - 3.0) * x**2 + 1.0
+
+
+def pairwise(terms):
+    """The rule of a potential whose terms are functions of its bonds."""
+
+    def rule(pos, cell, numbers, cutoff):
+        i, j, shift = neighbours(pos, cell, cutoff)
+
+        def parts(x, strain):
+            d = (x[j] + shift @ cell - x[i]) @ (jnp.eye(3) + strain)
+            return terms(i, j, d, jnp.sqrt((d * d).sum(1)), numbers)
+
+        return parts
+
+    return rule
+
+
 def evaluate(model, pos, cell, numbers):
     """Term count, sum of magnitudes, energy, forces and stress."""
-    terms, cutoff = model
-    i, j, shift = neighbours(pos, cell, cutoff)
-
-    def parts(x, strain):
-        d = (x[j] + shift @ cell - x[i]) @ (jnp.eye(3) + strain)
-        return terms(i, j, d, jnp.sqrt((d * d).sum(1)), numbers)
+    rule, cutoff = model
+    parts = rule(pos, cell, numbers, cutoff)
 
     def total(x, strain):
         return sum(part.sum() for part in parts(x, strain))
@@ -122,6 +146,7 @@ def stillinger_weber(epsilon):
     sigma, a, lam, gamma = 2.0951, 1.8, 21.0, 1.2
     big_a, big_b = 7.049556277, 0.6022245584
 
+    @pairwise
     def terms(i, j, d, r, numbers):
         rho = r / sigma
         cut = jnp.exp(1.0 / (rho - a))
@@ -150,6 +175,7 @@ def stillinger_weber_table():
     def columns(*atoms):
         return np.array([rows[tuple(symbol[z] for z in row)] for row in zip(*atoms)]).T
 
+    @pairwise
     def terms(i, j, d, r, numbers):
         epsilon, sigma, a, _, gamma, _, big_a, big_b, high, low, _ = columns(
             numbers[i], numbers[j], numbers[j]
@@ -179,6 +205,7 @@ def tersoff():
     }
     unlike = 0.9776
 
+    @pairwise
     def terms(i, j, d, r, numbers):
         species = np.array([table[int(z)] for z in numbers]).T
         big_a, big_b, inner, outer = (np.sqrt(x[i] * x[j]) for x in species[[0, 1, 9, 10]])
@@ -207,6 +234,7 @@ def edip():
     delta, mu, big_q, order, beta = 78.7590539, 0.6966326, 312.1341346, 1.4074424, 0.0070975
     alpha, u1, u2, u3, u4 = 3.1083847, -0.165799, 32.557, 0.286198, 0.66
 
+    @pairwise
     def terms(i, j, d, r, numbers):
         x = jnp.where(r > c, (r - c) / (b - c), 0.5)
         step = jnp.where(r > c, jnp.exp(alpha / (1.0 - x**-3)), 1.0)
@@ -295,6 +323,7 @@ def lenosky():
         ],
     )
 
+    @pairwise
     def terms(i, j, d, r, numbers):
         p, q = triplets(i)
         density = jnp.zeros(len(numbers)).at[i].add(rho(r))
@@ -337,6 +366,7 @@ def eam_al():
     def pair(r):
         return big_a * jnp.exp(-a * r) + big_b * jnp.exp(-b * r)
 
+    @pairwise
     def terms(i, j, d, r, numbers):
         rho = scale * (shape(r) - shape(listed))
         density = jnp.zeros(len(numbers)).at[i].add(rho)
@@ -355,6 +385,7 @@ def sutton_chen(cutoff):
     """Sutton and Chen, doi:10.1080/09500839008206493, for gold."""
     epsilon, a, c, n, m = 1.27930e-2, 4.08, 34.408, 10, 8
 
+    @pairwise
     def terms(i, j, d, r, numbers):
         density = jnp.zeros(len(numbers)).at[i].add((a / r) ** m)
         return [0.5 * epsilon * (a / r) ** n, -epsilon * c * jnp.sqrt(density)]
@@ -378,6 +409,7 @@ def voter_chen():
              [-0.198791, -27.7663, 224.068, -594.101, 1316.31, -2070.62, 1973.14, -1012.02, 214.373]),
     }
 
+    @pairwise
     def terms(i, j, d, r, numbers):
         depth, alpha, bond, beta_a, beta_b, cutoff, embed = table[int(numbers[0])]
         inside = r < cutoff
@@ -413,6 +445,7 @@ def cuh2():
     def shape(r):
         return 0.273072 * r**6 * (jnp.exp(-3.69051 * r) + 512.0 * jnp.exp(-7.38101 * r))
 
+    @pairwise
     def terms(i, j, d, r, numbers):
         cu = numbers == 29
         phi = jnp.where(cu[i] & cu[j], cu_cu(r), jnp.where(cu[i] | cu[j], h_cu(r), h_h(r)))
@@ -463,6 +496,7 @@ def fehe():
     def root(x):
         return jnp.where(x > 0, jnp.sqrt(jnp.where(x > 0, x, 1.0)), 0.0)
 
+    @pairwise
     def terms(i, j, d, r, numbers):
         fe = numbers == 26
         both, mixed = fe[i] & fe[j], fe[i] != fe[j]
@@ -484,6 +518,133 @@ def fehe():
     return terms, 5.4
 
 
+def platinum():
+    """The Lennard-Jones platinum of PotentialBase::computePt."""
+    epsilon, sigma, cutoff, width = 0.68165797577788501, 2.54, 6.5, 2.0
+
+    @pairwise
+    def terms(i, j, d, r, numbers):
+        scale = 2.0 * epsilon * switch(r, cutoff, width)
+        return [scale * (sigma / r) ** 12, -scale * (sigma / r) ** 6]
+
+    return terms, cutoff
+
+
+# ---- Water -----------------------------------------------------------------
+# Bond terms of Carney, Curtiss and Langhoff,
+# doi:10.1016/0022-2852(76)90328-3, Table II, in 1e-12 erg/Angstrom^2. The
+# kernels use the elementary charge of CODATA 2002.
+BOND_TERMS = np.array(
+    [84.54, -1.01, 2.288, 7.607, -10.168, 0.201, 4.308, -4.020, -1.175, -1.595,
+     -10.684, -6.162, 2.717, 6.328, -4.020, -4.70, 3.05, -0.0318]
+) * 1e-12 * 1e-7 / 1.60217653e-19  # fmt: skip
+BOND_LENGTH = 0.9572
+COULOMB = 14.399644532010862  # e^2 / (4 pi eps0) in eV Angstrom
+
+
+def bond_terms(arm, length, angle):
+    """Terms inside each molecule, from its two vectors O-H."""
+    r = jnp.sqrt((arm**2).sum(2))
+    p, q = ((r - length) / (r - length + BOND_LENGTH)).T
+    t = jnp.arccos((arm[:, 0] * arm[:, 1]).sum(1) / (r[:, 0] * r[:, 1])) - angle
+    shapes = [
+        (p**2 + q**2) / 2, p * q, (p + q) * t, t**2 / 2,
+        p**3 + q**3, (p + q) * p * q, (p**2 + q**2) * t, p * q * t, (p + q) * t**2, t**3,
+        p**4 + q**4, p * q * (p**2 + q**2), p**2 * q**2, (p**3 + q**3) * t,
+        (p + q) * p * q * t, (p**2 + q**2) * t**2, p * q * t**2, t**4,
+    ]  # fmt: skip
+    return [BOND_LENGTH**2 * c * shape for c, shape in zip(BOND_TERMS, shapes)]
+
+
+def water(square, sigma, epsilon, length, angle, bisector=0.0, constant=0.0, metal=False):
+    """Water with charges +1, +1 and -2 times sqrt(square), in the order all
+    hydrogens in pairs, all oxygens, all platinum. Each molecule is whole.
+
+    The negative charge sits `bisector` times the sum of the vectors O-H away
+    from the oxygen. A molecule interacts as a whole: the distance of the
+    centres of charge switches its nine Coulomb terms. With `metal` the plane
+    z = 0 is a mirror of the charges, and platinum acts on each atom.
+    """
+    cutoff, width = 8.5, 1.0
+    signs = np.array([1.0, 1.0, -2.0])
+
+    def rule(pos, cell, numbers, reach):
+        n = int((numbers == 8).sum())
+        owner = np.repeat(np.arange(n), 2)
+        oxygen = pos[2 * n : 3 * n]
+        i, j, shift = neighbours(oxygen, cell, reach)
+        mirror = np.array([1.0, 1.0, -1.0])
+        a, b, lift = neighbours(oxygen, cell, reach, oxygen * mirror)
+        h, m, step = neighbours(pos[: 3 * n], cell, cutoff, pos[3 * n :])
+
+        def charged(sites, partners, scale):
+            """The nine Coulomb terms of each pair of molecules."""
+            centre = jnp.sqrt(((sites - partners).mean(1) ** 2).sum(1))
+            d = sites[:, :, None] - partners[:, None]
+            r = jnp.sqrt((d**2).sum(3))
+            scale = scale * COULOMB * square * switch(centre, cutoff, width)
+            return scale[:, None, None] * np.outer(signs, signs) / r
+
+        def parts(x, strain):
+            o = x[2 * n : 3 * n]
+            arm = (x[: 2 * n] - o[owner]).reshape(n, 2, 3)
+            sites = o[:, None] + jnp.stack(
+                [arm[:, 0], arm[:, 1], bisector * arm.sum(1)], axis=1
+            )
+            r = jnp.sqrt(((o[j] + shift @ cell - o[i]) ** 2).sum(1))
+            scale = 2.0 * epsilon * switch(r, cutoff, width)
+            listed = [
+                *bond_terms(arm, length, angle),
+                jnp.full(n, constant),
+                scale * (sigma / r) ** 12,
+                -scale * (sigma / r) ** 6,
+                charged(sites[i], sites[j] + (shift @ cell)[:, None], 0.5),
+            ]
+            if not metal:
+                return listed
+            images = sites[b] * mirror + (lift @ cell)[:, None]
+            d = x[3 * n + m] + step @ cell - x[h]
+            return [*listed, charged(sites[a], images, -0.5), *on_platinum(d, h < 2 * n)]
+
+        return parts
+
+    def on_platinum(d, hydrogen):
+        """Zhu and Philpott, doi:10.1063/1.467012."""
+        depth, size, tenth = (
+            np.where(hydrogen, *pair)
+            for pair in (
+                (0.016217645873043762, 0.03387330127291549),
+                (2.730249677569295, 2.7735458150747108),
+                (1.2, 1.28),
+            )
+        )
+        flat, high, alpha = (d[:, :2] ** 2).sum(1), d[:, 2] ** 2, 0.8
+        r = jnp.sqrt(flat + high)
+        scale = 4.0 * depth * switch(r, cutoff, width)
+        return [
+            scale * (size**2 / (alpha**2 * flat + high)) ** 6,
+            -scale * (size**2 / (flat / alpha**2 + high)) ** 3,
+            -scale * tenth * (size / r) ** 10,
+        ]
+
+    # No two atoms of molecules within the cutoff are farther apart.
+    return rule, cutoff + 2.0
+
+
+def tip4p():
+    """Jorgensen and others, doi:10.1063/1.445869."""
+    length, angle = BOND_LENGTH, np.deg2rad(104.52)
+    epsilon = 78.0 * 1.3806505e-23 / 1.60217653e-19
+    bisector = 0.150 / (2.0 * length * np.cos(angle / 2.0))
+    return water(0.520**2, 3.154, epsilon, length, angle, bisector)
+
+
+def spce(**kinds):
+    """Berendsen, Grigera and Straatsma, doi:10.1021/j100308a038, with the
+    rounded parameters of the kernel."""
+    return water(0.179606, 3.16556, 0.00673853, 1.0, 1.91063, **kinds)
+
+
 # ---- Cells -----------------------------------------------------------------
 DIAMOND = [[0, 0, 0], [0, 0.5, 0.5], [0.5, 0, 0.5], [0.5, 0.5, 0],
            [0.25, 0.25, 0.25], [0.25, 0.75, 0.75], [0.75, 0.25, 0.75], [0.75, 0.75, 0.25]]
@@ -495,13 +656,27 @@ FCC_PRIMITIVE = np.array([[0, 0.5, 0.5], [0.5, 0, 0.5], [0.5, 0.5, 0]])
 BCC_PRIMITIVE = np.array([[-0.5, 0.5, 0.5], [0.5, -0.5, 0.5], [0.5, 0.5, -0.5]])
 
 
-def crystal(name, numbers, basis, cell, extra=()):
-    """Atoms moved off their sites by up to 0.06, so no force is zero by
-    symmetry. `extra` holds Cartesian positions of further atoms."""
-    pos = np.array(basis, float) @ cell
+def shaken(pos):
+    """Moves each coordinate by up to 0.06, so no force is zero by symmetry."""
     k = np.arange(pos.size).reshape(pos.shape)
-    pos = pos + 0.06 * np.sin(1.3 * k + 0.7) * np.cos(0.6 * k)
+    return pos + 0.06 * np.sin(1.3 * k + 0.7) * np.cos(0.6 * k)
+
+
+def crystal(name, numbers, basis, cell, extra=()):
+    """`extra` holds Cartesian positions of further atoms."""
+    pos = shaken(np.array(basis, float) @ cell)
     return name, np.array(numbers), np.vstack([pos, *extra]), np.array(cell, float)
+
+
+def molecules(name, cell, oxygens, bonds, metal=()):
+    """Water with its oxygens at the given places and a hydrogen along each of
+    two directions, on platinum at the places `metal`."""
+    cell, oxygens, bonds = (np.array(part, float) for part in (cell, oxygens, bonds))
+    bonds *= 0.98 / np.linalg.norm(bonds, axis=2, keepdims=True)
+    hydrogens = (oxygens[:, None] + bonds).reshape(-1, 3)
+    pos = shaken(np.vstack([hydrogens, oxygens, *metal]))
+    n = len(oxygens)
+    return name, np.array([1] * 2 * n + [8] * n + [78] * len(metal)), pos, cell
 
 
 def silicon():
@@ -566,6 +741,60 @@ def iron_helium():
     ]
 
 
+def ice():
+    # Each bond between two oxygens holds one hydrogen.
+    along, across = [[1, 1, 1], [1, -1, -1]], [[1, -1, 1], [1, 1, -1]]
+    cube, primitive, sheared = 6.35 * CUBIC, 6.35 * FCC_PRIMITIVE, 4.4 * SHEARED
+    apart = [[[-1, 0.8, 0], [-1, -0.8, 0]], [[1, 0, 0.8], [1, 0, -0.8]]]
+    return [
+        molecules("cubic", cube, DIAMOND @ cube, [along] * 4 + [across] * 4),
+        molecules("primitive", primitive, DIAMOND[0::4] @ primitive, [along, across]),
+        molecules("sheared", sheared, BCC @ sheared, [along, across]),
+        molecules("one_molecule", 3.2 * CUBIC, [[1.6, 1.6, 1.6]], [along]),
+        # The oxygens are within the cutoff, the centres of charge are not.
+        molecules("apart", 24.0 * CUBIC, [[8, 12, 12], [16, 12, 12]], apart),
+    ]
+
+
+def wet_platinum():
+    """Water on the (100) and (111) faces. The top layer is the mirror."""
+
+    def square(name, height):
+        cell = np.diag([3.92, 3.92, height])
+        metal = 3.92 * np.array(FCC) @ np.diag([1.0, 1.0, -1.0])
+        bonds = [[[0.8, 0.1, 0.5], [-0.7, 0.3, 0.55]]]
+        return molecules(name, cell, [[1.2, 0.8, 2.4]], bonds, metal)
+
+    side = 3.92 / np.sqrt(2.0)
+    hexagon = np.array([[1.5, -np.sqrt(0.75), 0], [1.5, np.sqrt(0.75), 0], [0, 0, 1]])
+    hexagon = hexagon @ np.diag([side, side, 20.0])
+    metal = [
+        np.array([row + layer, row, 0]) / 3.0 @ hexagon - [0, 0, layer * 3.92 / np.sqrt(3.0)]
+        for layer in range(3)
+        for row in range(3)
+    ]
+    # One of the two molecules donates to its neighbours, the other to the
+    # third neighbour and to the vacuum.
+    oxygens = [[0.0, 0.0, 2.4], [side, 0.0, 3.1]]
+    bonds = [
+        [[1.0, 0.0, 0.25], [-0.5, np.sqrt(0.75), 0.25]],
+        [[0.5, np.sqrt(0.75), -0.25], [0.0, 0.0, 1.0]],
+    ]
+    return [
+        square("square", 20.0),
+        # Images along the normal are within the cutoff as well.
+        square("low", 12.0),
+        molecules("hexagonal", hexagon, oxygens, bonds, metal),
+    ]
+
+
+def platinum_metal():
+    return [
+        crystal("cubic", [78] * 4, FCC, 3.92 * CUBIC),
+        crystal("one_atom", [78], [[0, 0, 0]], 2.75 * CUBIC),
+    ]
+
+
 SETS = {
     # The well depth of the eOn kernel, 2.3149945 eV.
     "sw_eon": (stillinger_weber(2.16826 * 1.06767385), silicon),
@@ -581,6 +810,10 @@ SETS = {
     "fehe": (fehe(), iron_helium),
     "sutton_chen": (sutton_chen(8.0), gold),
     "eam_cell": (voter_chen(), voter_metals),
+    "tip4p": (tip4p(), ice),
+    "spce": (spce(constant=0.0541015), ice),
+    "tip4p_pt": (spce(metal=True), wet_platinum),
+    "pt": (platinum(), platinum_metal),
 }
 
 # These end with a jump at the listed distances. The tests take differences of
@@ -608,7 +841,8 @@ def write(name):
         lines.append(f"terms {count}")
         row("magnitude", magnitude)
         row("energy", energy)
-        row("stress", stress)
+        if stress.any():
+            row("stress", stress)
         for z, x, f in zip(numbers, pos, forces):
             row(f"atom {z}", [*x, *f])
         print(f"{name:12s} {label:10s} {count:7d} terms, sum of magnitudes {magnitude:10.3f} eV, energy {energy:.12f} eV")

@@ -16,7 +16,8 @@ Basic  tools to write potentials.
 University of Iceland
 */
 #include "rgpot/Water/potential_base.hpp"
-#include "rgpot/Water/centre_walk.hpp"
+#include "rgpot/Water/water_images.hpp"
+#include <algorithm>
 #include <cassert>
 #include <cmath>
 #include <cstdlib>
@@ -649,32 +650,40 @@ double PotentialBase::unBreak1(double const r, double const ref,
 Simple 12-6 Lennard-Jones potential for Platinum.\n
 Parameters from: C. Kittel, Introduction to Solid State Physics, (Wiley, New
 York, 1986).
+Two atoms interact at every periodic image within the cutoff, and an atom with
+its own images.
 @param[in]  nAtoms      Number of atoms.
 @param[in]  positions     Positions of atoms.
 @param[out] forces     Forces on atoms.
 @param[out] energy      Potential energy.
-@param[in]  periods     Periods for periodic boundary conditions.
+@param[in]  periods     Periods for periodic boundary conditions. An infinite
+period and a period of zero leave that direction open.
 @param[in] fixed  Array of boolean of length equal to @a nAtoms. The array shall
 contain @em true is the atom is fixed, @em false is movable.
+@throws std::domain_error when two atoms coincide.
 */
 void PotentialBase::computePt(int const nAtoms, double positions[],
                               double forces[], double &energy,
                               double const periods[], bool const fixed[]) {
-  int const nCoord = 3 * nAtoms;
-  for (int i = 0; i < nCoord; ++i)
-    forces[i] = 0.0;
+  std::fill_n(forces, 3 * nAtoms, 0.0);
   energy = 0.0;
-  double const(*r)[3] = reinterpret_cast<double const(*)[3]>(positions);
-  double (*f)[3] = reinterpret_cast<double (*)[3]>(forces);
-  setPeriodicity(periods); // Set Periodic boundaries. Essential in order for
-                           // some functions to work.
-  walkCentres(positions, nAtoms, periods, cutoff_, [&](int i, int j) {
-    // A fixed neighbor still exerts a force on a movable atom. Skip only
-    // a pair in which both atoms are fixed.
-    if (not fixed[i] or not fixed[j]) {
-      lennardJonesWithCutoff(r[i], r[j], f[i], f[j], energy, EPSILON_PT, SIGMA_PT);
-    }
-  });
+  Cell cell{};
+  for (std::size_t a = 0; a < 3; ++a) {
+    cell[4 * a] = std::isinf(periods[a]) ? 0.0 : periods[a];
+  }
+  setPeriodicity(kOpen);
+  double const origin[3] = {0};
+  walkImages(positions, nAtoms, cell, cutoff_, "Platinum",
+             "Platinum: two atoms coincide",
+             [&](int i, int j, double const d[3]) {
+               // A fixed neighbor still exerts a force on a movable atom. Skip
+               // only a pair in which both atoms are fixed.
+               if (i != j and fixed[i] and fixed[j]) {
+                 return;
+               }
+               lennardJonesWithCutoff(d, origin, forces + 3 * i, forces + 3 * j,
+                                      energy, EPSILON_PT, SIGMA_PT);
+             });
 }
 
 /** Platinum Lennard-Jones.

@@ -16,10 +16,9 @@ SPC/E potential for water.
 University of Iceland
 */
 #include "rgpot/Water/spce_ccl.hpp"
-#include "rgpot/Water/centre_walk.hpp"
+#include <algorithm>
 #include <cassert>
 #include <cmath>
-#include <iostream>
 #include <vector>
 
 namespace forcefields {
@@ -62,25 +61,33 @@ SpceCcl::SpceCcl(double cutoff, double switchingWidth)
     : Ccl(cutoff, switchingWidth) {}
 
 void SpceCcl::computeHH_O_(const int nAtoms, const double R[], double F[],
-                           double &U, const double b[]) {
-  computeHH_O_(nAtoms, R, F, U, b, 0);
-}
-
-void SpceCcl::computeHH_O_(const int nAtoms, const double R[], double F[],
-                           double &U, const double b[], const bool fixed[]) {
-  int const nMolecules = nAtoms / 3;
-  const double (*const rh1)[6] = reinterpret_cast<const double (*)[6]>(R);
-  const double (*const rh2)[6] = reinterpret_cast<const double (*)[6]>(&R[3]);
-  const double (*const ro)[3] =
-      reinterpret_cast<const double (*)[3]>(&R[nMolecules * 6]);
-  double (*const fh1)[6] = reinterpret_cast<double (*)[6]>(F);
-  double (*const fh2)[6] = reinterpret_cast<double (*)[6]>(&F[3]);
-  double (*const fo)[3] = reinterpret_cast<double (*)[3]>(&F[nMolecules * 6]);
-  bool const(*const xh1)[2] = reinterpret_cast<bool const(*)[2]>(fixed);
-  bool const(*const xh2)[2] = reinterpret_cast<bool const(*)[2]>(&fixed[1]);
-  bool const(*const xo)[1] =
-      reinterpret_cast<bool const(*)[1]>(&fixed[nMolecules * 2]);
-  computeTemplate(nMolecules, rh1, rh2, ro, fh1, fh2, fo, U, b, xh1, xh2, xo);
+                           double &U, const Cell &cell, const bool fixed[]) {
+  int const n = nAtoms / 3;
+  std::fill_n(F, 9 * n, 0.0);
+  U = 0.0;
+  setPeriodicity(kOpen);
+  std::vector<Molecule> const molecules = wholeMolecules(n, R, cell, 0.0);
+  auto const water = [&](int i, Molecule const &m) {
+    return Water(m.h1, m.h2, m.o, m.c, F + 6 * i, F + 6 * i + 3,
+                 F + 6 * n + 3 * i);
+  };
+  for (int i = 0; i < n; ++i) {
+    Water w = water(i, molecules[i]);
+    intramolecular(w, U);
+    U += polarisationEnergy_;
+  }
+  walkMolecules(
+      molecules, cell, cutoff_, "SPC/E", "SPC/E: two oxygens coincide",
+      [&](int i, int j, Molecule const &partner) {
+        if (i != j and allFixed(fixed, n, i) and allFixed(fixed, n, j)) {
+          return;
+        }
+        Water w1 = water(i, molecules[i]);
+        Water w2 = water(j, partner);
+        lennardJonesWithCutoff(w1, w2, U);
+        coulombWithCutoff(w1, w2, U);
+      });
+  assert(not std::isnan(U) and not std::isinf(U));
 }
 
 char const *SpceCcl::getName() const { return "SpceCcl"; }
@@ -171,62 +178,5 @@ void SpceCcl::intramolecular(Water &w, double &energy) {
   Dtheta dth;
   initialiseDtheta(v1, v2, dth, theta_); // theta_ SPC equilibrium angle.
   Ccl::intramolecular(ro1, ro2, dth, energy, w.fh1_, w.fh2_, w.fo_);
-}
-
-template <int H, int O>
-void SpceCcl::computeTemplate(
-    const int nMolecules, const double (*const rh1)[H * 3],
-    const double (*const rh2)[H * 3], const double (*const ro)[O * 3],
-    double (*const fh1)[H * 3], double (*const fh2)[H * 3],
-    double (*const fo)[O * 3], double &energy, double const b[],
-    bool const (*const xh1)[H], bool const (*const xh2)[H],
-    bool const (*const xo)[O]) {
-  for (int i = 0; i < nMolecules; ++i) {
-    for (int a = 0; a < 3; a++) {
-      fh1[i][a] = 0.0;
-      fh2[i][a] = 0.0;
-      fo[i][a] = 0.0;
-    };
-  };
-  energy = 0.0;
-  setPeriodicity(b);
-
-  std::vector<double> centres(static_cast<std::size_t>(nMolecules) * 3, 0.0);
-  for (int i = 0; i < nMolecules; ++i) {
-    double rc[3] = {0};
-    calculateCentre(rh1[i], rh2[i], ro[i], rc);
-    centres[static_cast<std::size_t>(3 * i)] = rc[0];
-    centres[static_cast<std::size_t>(3 * i + 1)] = rc[1];
-    centres[static_cast<std::size_t>(3 * i + 2)] = rc[2];
-  }
-  for (int i = nMolecules - 1; i >= 0; --i) {
-    double rc1[3] = {centres[static_cast<std::size_t>(3 * i)],
-                     centres[static_cast<std::size_t>(3 * i + 1)],
-                     centres[static_cast<std::size_t>(3 * i + 2)]};
-    Water w1(rh1[i], rh2[i], ro[i], rc1, fh1[i], fh2[i], fo[i]);
-    intramolecular(w1, energy);
-    energy += polarisationEnergy_;
-  }
-  walkCentres(centres.data(), nMolecules, b, cutoff_, [&](int i, int j) {
-    bool areFixed = false;
-    if (xh1 and xh2 and xo) {
-      areFixed = xh1[i][0] and xh2[i][0] and xo[i][0];
-      areFixed &= xh1[j][0] and xh2[j][0] and xo[j][0];
-    }
-    if (areFixed) {
-      return;
-    }
-    double rc1[3] = {centres[static_cast<std::size_t>(3 * i)],
-                     centres[static_cast<std::size_t>(3 * i + 1)],
-                     centres[static_cast<std::size_t>(3 * i + 2)]};
-    double rc2[3] = {centres[static_cast<std::size_t>(3 * j)],
-                     centres[static_cast<std::size_t>(3 * j + 1)],
-                     centres[static_cast<std::size_t>(3 * j + 2)]};
-    Water w1(rh1[i], rh2[i], ro[i], rc1, fh1[i], fh2[i], fo[i]);
-    Water w2(rh1[j], rh2[j], ro[j], rc2, fh1[j], fh2[j], fo[j]);
-    lennardJonesWithCutoff(w1, w2, energy);
-    coulombWithCutoff(w1, w2, energy);
-  });
-  assert(not std::isnan(energy) and not std::isinf(energy));
 }
 } // namespace forcefields

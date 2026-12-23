@@ -11,6 +11,7 @@
 */
 #pragma once
 #include "ccl.hpp"
+#include "rgpot/Water/water_images.hpp"
 /** @file
 SPC/E potential for water.
 @author Jean-Claude C. Berthet
@@ -44,30 +45,24 @@ public:
      molecules. The suffix HH_O_ is to reminds the ordering of the atoms. It
      indicates the position of the atoms of the first molecule, while the
      underscore marks the locations of other atoms.
+      Two molecules interact at every periodic image within the cutoff, and a
+     molecule with its own images. A cell face may cut a molecule.
+      In a simulation, some atoms may be fixed (not allowed to move). The
+     interaction of two different molecules whose atoms are all fixed is left
+     out.
       @param[in]  nAtoms Number of Atoms.
       @param[in]  R      coordinates.
       @param[out] F     Forces.
       @param[out] U     Potential energy.
-      @param[in]  b      Periodic boundaries.
+      @param[in]  cell   Cell vectors.
+      @param[in] fixed One flag for each atom, in the order of the atoms. True
+     when the atom is fixed. Null when all atoms move.
+      @throws std::invalid_argument for a singular cell and for a coordinate
+     that is not finite.
+      @throws std::domain_error when two oxygens coincide.
       @warning Be careful with the order of the atoms.*/
   void computeHH_O_(const int nAtoms, const double R[], double F[], double &U,
-                    const double b[]);
-
-  /** Compute the forces and the energy (with fixed atom optimisation).
-      In a simulation, some atoms may be fixed (not allowed to move). Computing
-     the interaction between two fixed atoms is useless. When the potential
-     knows which atoms are fixed, it can avoid these useless computations.
-      @param[in]  nAtoms Number of Atoms.
-      @param[in]  R      coordinates.
-      @param[out] F     Forces.
-      @param[out] U     Potential energy.
-      @param[in]  b      Periodic boundaries.
-      @param[in] fixed The length of the array must be equal to @a nAtoms in
-     compute(). True when atom is fixed, false otherwise.
-      @see Check compute() for the order of the atoms.
-      */
-  void computeHH_O_(const int nAtoms, const double R[], double F[], double &U,
-                    const double b[], const bool fixed[]);
+                    const Cell &cell, const bool fixed[] = nullptr);
 
   char const *getName() const; ///< Name of the potential.
 
@@ -171,32 +166,5 @@ private:
       @f]
   */
   void initialiseRho(Vector3 const &v, Rho &r);
-
-  /** Compute forces and energy.
-      The function calculates and returns the energy and forces applied on each
-     atom. The function has preconditions with which the user must comply before
-     calling this function. The periodic boundaries must set with
-     (setPeriodicity()). The content of and arrays @a fh1 , @a fh2 , @a fo must
-     be zero for all elements. \n Arrays ending in @em h1 are for the hydrogen
-     one of the molecules and those ending in @em h2 for hydrogen 2.
-      @param[in] nMolecules Number of molecules.
-      @param[in] "rh1, rh2, ro" Positions of hydrogens and oxygens.
-      @param[in,out] "fh1, fh2, fo" Forces on hydrogens and oxygens.
-      @param[in,out] energy      Potential energy.
-      @param[in] b      Periodic boundaries.
-      @param[in] "xh1, xh2, xo" Tell which atoms are fixed and which are
-     movable. This parameter are optional. When provided, interaction between
-     fixed atoms are skipped. The three arrays @a xh1, @a xh2, @a xo must be
-     provided for the optimisation to work.
-      @warning Remember the preconditions.*/
-  template <int H, int O>
-  void computeTemplate(const int nMolecules, const double (*const rh1)[H * 3],
-                       const double (*const rh2)[H * 3],
-                       const double (*const ro)[O * 3],
-                       double (*const fh1)[H * 3], double (*const fh2)[H * 3],
-                       double (*const fo)[O * 3], double &energy,
-                       double const b[], bool const (*const xh1)[H] = 0,
-                       bool const (*const xh2)[H] = 0,
-                       bool const (*const xo)[O] = 0);
 };
 } // namespace forcefields

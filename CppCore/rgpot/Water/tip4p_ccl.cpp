@@ -16,11 +16,10 @@ TIP4P potential for water
 University of Iceland
 */
 #include "rgpot/Water/tip4p_ccl.hpp"
-#include "rgpot/Water/centre_walk.hpp"
+#include <algorithm>
 #include <cassert>
 #include <cmath>
 #include <vector>
-#include <iostream>
 // If unit_system.hpp is removed the system of unit will be  (Energy: eV,
 // distance: Angstrom, time: fs, charge: e).
 #include "rgpot/Water/tip4p_unit_system.hpp"
@@ -65,64 +64,6 @@ is eV (electron volt), Angstrom, e (e charge).
 A general purpose model for the condensed phases of water: TIP4P/2005, J.L.F.
 Abascal and C. Vega, J. Chem. Phys. (2005) vol. 123, p. 234505.*/
 
-Tip4p::Tip4p()
-    : Ccl() {}
-
-Tip4p::Tip4p(double cutoff, double switchingWidth)
-    : Ccl(cutoff, switchingWidth) {}
-
-/** Compute the forces and the energy.
-The order of the atoms is very important. For this function the order is H1, H1,
-H2, H2, etc ... , O1, O2, etc ... The numbers are for the molecules. The suffix
-HH_O_ is to reminds the ordering of the atoms. It indicates the position of the
-atoms of the first molecule, while the underscore marks the locations of other
-atoms.
-@param[in]  nAtoms Number of Atoms.
-@param[in]  R      coordinates.
-@param[out] F     Forces.
-@param[out] U     Potential energy.
-@param[in]  b      Periodic boundaries.
-@warning Be careful with the order of the atoms.*/
-void Tip4p::computeHH_O_(const int nAtoms, const double R[], double F[],
-                         double &U, const double b[]) {
-  computeHH_O_(nAtoms, R, F, U, b, 0);
-}
-
-/** Compute the forces and the energy (with fixed atom optimisation).
-In a simulation, some atoms may be fixed (not allowed to move). Computing the
-interaction between two fixed atoms is useless. When the potential knows which
-atoms are fixed, it can avoid these useless computations.
-@param[in]  nAtoms Number of Atoms.
-@param[in]  R      coordinates.
-@param[out] F     Forces.
-@param[out] U     Potential energy.
-@param[in]  b      Periodic boundaries.
-@param[in] fixed The length of the array must be equal to @a nAtoms in
-compute(). True when atom is fixed, false otherwise.
-@see Check compute() for the order of the atoms.
-*/
-void Tip4p::computeHH_O_(const int nAtoms, const double R[], double F[],
-                         double &U, const double b[], const bool fixed[]) {
-  int const nMolecules = nAtoms / 3;
-  const double (*const rh1)[6] = reinterpret_cast<const double (*)[6]>(R);
-  const double (*const rh2)[6] = reinterpret_cast<const double (*)[6]>(&R[3]);
-  const double (*const ro)[3] =
-      reinterpret_cast<const double (*)[3]>(&R[nMolecules * 6]);
-  double (*const fh1)[6] = reinterpret_cast<double (*)[6]>(F);
-  double (*const fh2)[6] = reinterpret_cast<double (*)[6]>(&F[3]);
-  double (*const fo)[3] = reinterpret_cast<double (*)[3]>(&F[nMolecules * 6]);
-  bool const(*const xh1)[2] = reinterpret_cast<bool const(*)[2]>(fixed);
-  bool const(*const xh2)[2] = reinterpret_cast<bool const(*)[2]>(&fixed[1]);
-  bool const(*const xo)[1] =
-      reinterpret_cast<bool const(*)[1]>(&fixed[nMolecules * 2]);
-  computeTemplate(nMolecules, rh1, rh2, ro, fh1, fh2, fo, U, b, xh1, xh2, xo);
-}
-
-/// Name of the potential.
-char const *Tip4p::getName() { return "Tip4p"; }
-
-// -----------------------------------------------------private----------------------------------------
-
 /// Pointers for one molecule of water.
 struct Tip4p::Water {
   const double *const rh1_;
@@ -136,85 +77,69 @@ struct Tip4p::Water {
   double *const fn_;
 };
 
-/** Compute forces and energy.
-The function calculates and returns the energy and forces applied on each atom.
-The function has preconditions with which the user must comply before calling
-this function. The periodic boundaries must set with (setPeriodicity()). The
-content of and arrays @a fh1 , @a fh2 , @a fo must be zero for all elements. \n
-Arrays ending in @em h1 are for the hydrogen one of the molecules and those
-ending in @em h2 for hydrogen 2.
-@param[in] nMolecules Number of molecules.
-@param[in] "rh1, rh2, ro" Positions of hydrogens and oxygens.
-@param[in,out] "fh1, fh2, fo" Forces on hydrogens and oxygens.
-@param[in,out] energy      Potential energy.
-@param[in] b      Periodic boundaries.
-@param[in] "xh1, xh2, xo" Tell which atoms are fixed and which are movable. This
-parameter are optional. When provided, interaction between fixed atoms are
-skipped. The three arrays @a xh1, @a xh2, @a xo must be provided for the
-optimisation to work.
-@warning Remember the preconditions.
-*/
-template <int H, int O>
-void Tip4p::computeTemplate(
-    const int nMolecules, const double (*const rh1)[H * 3],
-    const double (*const rh2)[H * 3], const double (*const ro)[O * 3],
-    double (*const fh1)[H * 3], double (*const fh2)[H * 3],
-    double (*const fo)[O * 3], double &energy, double const b[],
-    bool const (*const xh1)[H], bool const (*const xh2)[H],
-    bool const (*const xo)[O]) {
-  for (int i = 0; i < nMolecules; ++i) {
-    for (int a = 0; a < 3; a++) {
-      fh1[i][a] = 0.0;
-      fh2[i][a] = 0.0;
-      fo[i][a] = 0.0;
-    };
+Tip4p::Tip4p() : Ccl() {}
+
+Tip4p::Tip4p(double cutoff, double switchingWidth)
+    : Ccl(cutoff, switchingWidth) {}
+
+/** Compute the forces and the energy.
+The order of the atoms is very important. For this function the order is H1, H1,
+H2, H2, etc ... , O1, O2, etc ... The numbers are for the molecules. The suffix
+HH_O_ is to reminds the ordering of the atoms. It indicates the position of the
+atoms of the first molecule, while the underscore marks the locations of other
+atoms.
+Two molecules interact at every periodic image within the cutoff, and a molecule
+with its own images. A cell face may cut a molecule.
+In a simulation, some atoms may be fixed (not allowed to move). The interaction
+of two different molecules whose atoms are all fixed is left out.
+@param[in]  nAtoms Number of Atoms.
+@param[in]  R      coordinates.
+@param[out] F     Forces.
+@param[out] U     Potential energy.
+@param[in]  cell   Cell vectors.
+@param[in] fixed One flag for each atom, in the order of the atoms. True when
+the atom is fixed. Null when all atoms move.
+@throws std::invalid_argument for a singular cell and for a coordinate that is
+not finite.
+@throws std::domain_error when two oxygens coincide.
+@warning Be careful with the order of the atoms.*/
+void Tip4p::computeHH_O_(const int nAtoms, const double R[], double F[],
+                         double &U, const Cell &cell, const bool fixed[]) {
+  int const n = nAtoms / 3;
+  std::fill_n(F, 9 * n, 0.0);
+  U = 0.0;
+  setPeriodicity(kOpen);
+  std::vector<Molecule> const molecules = wholeMolecules(n, R, cell, wh_);
+  auto const water = [&](int i, Molecule const &m, double fn[]) {
+    double *const fh = F + 6 * i;
+    double *const fo = F + 6 * n + 3 * i;
+    return Water{m.h1, m.h2, m.o, m.n, m.c, fh, fh + 3, fo, fn};
   };
-  energy = 0.0;
-  setPeriodicity(b);
-  std::vector<double> centres(static_cast<std::size_t>(nMolecules) * 3, 0.0);
-  for (int i = 0; i < nMolecules; ++i) {
-    double rn[3] = {0};
-    double rc[3] = {0};
-    calculateWeightedCentre(wo_, wh_, wh_, ro[i], rh1[i], rh2[i], rn);
-    calculateCentre(rn, rh1[i], rh2[i], rc);
-    centres[static_cast<std::size_t>(3 * i)] = rc[0];
-    centres[static_cast<std::size_t>(3 * i + 1)] = rc[1];
-    centres[static_cast<std::size_t>(3 * i + 2)] = rc[2];
-    intramolecular(rh1[i], rh2[i], ro[i], fh1[i], fh2[i], fo[i], energy);
+  for (int i = 0; i < n; ++i) {
+    Water const w = water(i, molecules[i], nullptr);
+    intramolecular(w.rh1_, w.rh2_, w.ro_, w.fh1_, w.fh2_, w.fo_, U);
   }
-  // Each pair spreads the massless-site force of both molecules. The old
-  // loop spread one molecule per pair and the other after its pairs. The
-  // spread is a sum, so once per pair on each molecule is the same total.
-  walkCentres(centres.data(), nMolecules, b, cutoff_, [&](int i, int j) {
-    bool areFixed = false;
-    if (xh1 and xh2 and xo) {
-      areFixed = xh1[i][0] and xh2[i][0] and xo[i][0];
-      areFixed &= xh1[j][0] and xh2[j][0] and xo[j][0];
-    }
-    if (areFixed) {
-      return;
-    }
-    double rn1[3] = {0};
-    double rc1[3] = {centres[static_cast<std::size_t>(3 * i)],
-                     centres[static_cast<std::size_t>(3 * i + 1)],
-                     centres[static_cast<std::size_t>(3 * i + 2)]};
-    double fn1[3] = {0};
-    calculateWeightedCentre(wo_, wh_, wh_, ro[i], rh1[i], rh2[i], rn1);
-    double rn2[3] = {0};
-    double rc2[3] = {centres[static_cast<std::size_t>(3 * j)],
-                     centres[static_cast<std::size_t>(3 * j + 1)],
-                     centres[static_cast<std::size_t>(3 * j + 2)]};
-    double fn2[3] = {0};
-    calculateWeightedCentre(wo_, wh_, wh_, ro[j], rh1[j], rh2[j], rn2);
-    Water w1 = {rh1[i], rh2[i], ro[i], rn1, rc1, fh1[i], fh2[i], fo[i], fn1};
-    Water w2 = {rh1[j], rh2[j], ro[j], rn2, rc2, fh1[j], fh2[j], fo[j], fn2};
-    coulombWithCutoff(w1, w2, energy);
-    spreadWeightedForce(wo_, wh_, wh_, w1.fo_, w1.fh1_, w1.fh2_, w1.fn_);
-    spreadWeightedForce(wo_, wh_, wh_, w2.fo_, w2.fh1_, w2.fh2_, w2.fn_);
-    lennardJonesWithCutoff(w1, w2, energy);
-  });
-  assert(not std::isnan(energy) and not std::isinf(energy));
+  walkMolecules(
+      molecules, cell, cutoff_, "TIP4P", "TIP4P: two oxygens coincide",
+      [&](int i, int j, Molecule const &partner) {
+        if (i != j and allFixed(fixed, n, i) and allFixed(fixed, n, j)) {
+          return;
+        }
+        double fn1[3] = {0}, fn2[3] = {0};
+        Water w1 = water(i, molecules[i], fn1);
+        Water w2 = water(j, partner, fn2);
+        coulombWithCutoff(w1, w2, U);
+        spreadWeightedForce(wo_, wh_, wh_, w1.fo_, w1.fh1_, w1.fh2_, w1.fn_);
+        spreadWeightedForce(wo_, wh_, wh_, w2.fo_, w2.fh1_, w2.fh2_, w2.fn_);
+        lennardJonesWithCutoff(w1, w2, U);
+      });
+  assert(not std::isnan(U) and not std::isinf(U));
 }
+
+/// Name of the potential.
+char const *Tip4p::getName() { return "Tip4p"; }
+
+// -----------------------------------------------------private----------------------------------------
 
 /** Interactions between two molecules.
 Coulomb interaction between two molecules of water with molecules-based cutoff
