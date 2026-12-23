@@ -113,6 +113,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Embedding, C++ support and Python API pages are reflowed.
   The words on those pages are unchanged.
   Library, CLI and crate behaviour are unchanged.
+- LongRangeTest adds unit terms to 1e16 through `rgpot::lr::Neumaier`, which keeps what a plain sum loses.
 - LongRangeTest judges the strain-step sweep by an O(h^2) drop and a roundoff
   floor.
   The 1e-3 to 1e-4 ratio and the 1e-4 to 1e-5 ratio must sit in [50, 200], a
