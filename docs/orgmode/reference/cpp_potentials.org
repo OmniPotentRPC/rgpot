@@ -948,6 +948,8 @@ void forceStage(const HalfList &list, const double *densities, double *forces,
 - Units :: none.
 - Outputs :: true when the last force call kept the Verlet list, because no atom
   had moved by more than half the skin.
+  A cell that =rgpot::EAMPot= or =rgpot::SuttonChenPot= sums over its images has
+  no list, and the result is false.
 - Errors :: none.
 
 *** =.retainedPairs=

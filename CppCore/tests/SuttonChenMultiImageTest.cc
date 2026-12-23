@@ -55,6 +55,15 @@ TEST_CASE("The C entry of Sutton-Chen sums every periodic image",
   }
 }
 
+TEST_CASE("Sutton-Chen keeps no list of a short cell", "[SuttonChen][images]") {
+  rgpot::SuttonChenPot pot(periodicGold());
+  rgpot::SuttonChenPot fresh(periodicGold());
+  pot.setNeighbourMode(rgpot::nlist::Mode::Stored);
+  fresh.setNeighbourMode(rgpot::nlist::Mode::Stored);
+  image_sums::requireListDropped(pot, fresh,
+                                 image_sums::load("sutton_chen").front());
+}
+
 TEST_CASE("A flat periodic cell is refused by Sutton-Chen",
           "[SuttonChen][images]") {
   const rgpot::SuttonChenPot pot(periodicGold());

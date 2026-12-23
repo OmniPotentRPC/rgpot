@@ -906,7 +906,8 @@ void EAM::force(long N, const double *R, const int *atomicNrs, double *F,
   for (long i = 0; i < N; ++i) {
     (void)get_element_parameters(atomicNrs[i]);
   }
-  if (!oneImage(fullbox)) {
+  listed_ = oneImage(fullbox);
+  if (!listed_) {
     imageSum(N, R, atomicNrs, F, U, fullbox, strain);
     return;
   }

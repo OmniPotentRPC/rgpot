@@ -16,6 +16,15 @@ TEST_CASE("EAMPot sums every periodic image", "[eam][images]") {
   image_sums::requireFrames(rgpot::EAMPot(), "eam_cell");
 }
 
+TEST_CASE("EAMPot keeps no list of a short cell", "[eam][images]") {
+  rgpot::EAMPot pot;
+  rgpot::EAMPot fresh;
+  pot.setNeighbourMode(rgpot::nlist::Mode::Stored);
+  fresh.setNeighbourMode(rgpot::nlist::Mode::Stored);
+  image_sums::requireListDropped(pot, fresh,
+                                 image_sums::load("eam_cell").front());
+}
+
 TEST_CASE("EAMPot refuses what has no lattice sum", "[eam][images]") {
   rgpot::EAMPot pot;
   // Its first two vectors are parallel.

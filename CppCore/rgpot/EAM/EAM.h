@@ -78,8 +78,11 @@ public:
     return neighbours_.slots();
   }
 
-  /// True when the last build kept the Verlet list.
-  [[nodiscard]] bool listReused() const noexcept { return neighbours_.reused(); }
+  /// True when the last force call kept the Verlet list. A call that sums
+  /// over images reads none.
+  [[nodiscard]] bool listReused() const noexcept {
+    return listed_ && neighbours_.reused();
+  }
 
   /// Partner indices retained between the density pass and the force pass.
   /// A density-only stream keeps none.
@@ -155,6 +158,8 @@ private:
   /// place as it grows, so the per-atom pointers into it stay valid.
   std::deque<rgpot::eam::ElementSpline> splines_;
   rgpot::nlist::Neighbours neighbours_;
+  /// Whether the last force call read `neighbours_`.
+  bool listed_ = false;
 
   double box_len_[3]{};
   long n_atoms_ = 0;
