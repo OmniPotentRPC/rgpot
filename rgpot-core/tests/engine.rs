@@ -2285,7 +2285,10 @@ fn run_in_child(test_name: &str, marker: &str, deadlock: &str) -> bool {
     .env(marker, "1")
     .spawn()
     .expect("spawn the child test process");
-    let deadline = Instant::now() + Duration::from_secs(5);
+    // The child compiles its two fixtures before it loads one, which takes
+    // seconds on a shared or loaded file system. A deadlock never ends, so the
+    // limit only has to stay well above that compilation.
+    let deadline = Instant::now() + Duration::from_secs(60);
     loop {
         if let Some(status) = child.try_wait().expect("wait for the child test process") {
             assert!(status.success(), "{test_name} child failed: {status}");
