@@ -55,6 +55,8 @@ refuses a negative periodic edge.
 =rgpot::nlist::visitHalfImages= (=rgpot/nlist/MultiImage.hpp=), which the
 tabulated EAM potentials use on a cell thinner than twice the cutoff, sums every
 image of every pair inside the cutoff, and an atom's own images.
+=visitInclusiveHalfImages= does the same and keeps a pair on the cutoff; the
+pair potentials and Sutton-Chen use it.
 On an orthogonal cell the atoms are binned, each bin at least as wide as the
 cutoff, and the lattice shifts of a neighbour-bin pair are enumerated.
 A sheared cell and a geometry those bins cannot cover read the same linkcell row

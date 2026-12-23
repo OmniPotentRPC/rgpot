@@ -89,7 +89,8 @@ struct SuttonChenConfig {
   /// Truncation distance in the coordinate unit. 0 keeps every pair.
   /// 40 matches the optbench globalopt Lennard-Jones cutoff.
   double cutoff = 40.0;
-  /// Minimum image convention. Cluster references leave this false.
+  /// Every periodic image within the cutoff. Needs a cell and a positive
+  /// cutoff. Cluster references leave this false.
   bool periodic = false;
   /// Write the Cauchy stress of stress.hpp when the cell volume is positive.
   /// Off by default. StressAccumulator clears has_stress and the tensor
@@ -158,7 +159,9 @@ public:
   /// each pair twice in each pass, and no team of two did.
   static constexpr TeamFrom kTeamFrom{kNoTeam, 2048, kTeamMinAtoms};
 
-  /// True when the last force call kept the Verlet list.
+  /// True when the last force call that read the Verlet list kept it. A
+  /// periodic cell with a face spacing of at most twice the cutoff sums its
+  /// images without that list.
   [[nodiscard]] bool listReused() const noexcept { return neighbours_.reused(); }
 
   /// Maximum pairs, over all threads, whose density-pass powers the
@@ -170,10 +173,12 @@ public:
   void setPairTermLimit(std::size_t pairs) noexcept { term_limit_ = pairs; }
 
 private:
-  static constexpr uint64_t kKernelVersion = 1;
+  static constexpr uint64_t kKernelVersion = 2;
   using Terms = PairTerms<3>;
 
   void compute(const ForceInput &in, ForceOut *out, const PerAtomOut *atoms) const;
+  /// Every image within the cutoff, where the stored list would keep one.
+  void computeAllImages(const ForceInput &in, ForceOut *out, const PerAtomOut *atoms) const;
 
   SuttonChenConfig m_config;
   uint64_t m_paramsKey{0};

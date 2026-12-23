@@ -182,6 +182,7 @@ HalfShellScanTest | tests core | unit half_shell_scan_test HalfShellScanTest.cc 
 HalfShellTest | tests core | unit half_shell_test HalfShellTest.cc |
 # Two cluster relaxations, up to 2000 force calls each.
 SuttonChenPotTest | tests core | unit sutton_chen_pot_test SuttonChenPotTest.cc timeout=300 |
+SuttonChenMultiImageTest | tests core | unit sutton_chen_multi_image_test SuttonChenMultiImageTest.cc |
 KeptPotentialTest | tests core | unit kept_potential_test KeptPotentialTest.cc |
 # Heap slot used on MinGW. This Linux test forces that path.
 ThreadLocalHeapTest | tests core linux | unit thread_local_heap_test ThreadLocalHeapTest.cc |

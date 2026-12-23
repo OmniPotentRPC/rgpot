@@ -1101,8 +1101,9 @@ From the header of =CppCore/rgpot/SuttonChen/SuttonChenPot.cc= and the kernel:
 - =epsilon= sets the energy unit and =a= the length unit, so a reduced result is
   rescaled by multiplying the energy by =epsilon= and the coordinates by =a=.
 
-Periodic evaluation uses the minimum image and throws =std::invalid_argument=
-for a cutoff that is not positive; otherwise no cell folding happens.
+With =periodic= set, the sum runs over every image within the cutoff, and a
+cutoff that is not positive throws =std::invalid_argument=.
+Without it no cell folding happens.
 
 *** Parameters
 

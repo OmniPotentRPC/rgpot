@@ -310,6 +310,7 @@ if(NOT RGPOT_RPC_CLIENT_ONLY)
       CppCore/rgpot/CuH2/cuh2Utils.cc
       CppCore/rgpot/fortran/FortranPots.cc
       CppCore/rgpot/SuttonChen/SuttonChenPot.cc
+      CppCore/rgpot/SuttonChen/SuttonChenImages.cc
       CppCore/rgpot/ReducedPair/ReducedPair.cc
       CppCore/rgpot/SuttonChen/SuttonChenScales.cc
       CppCore/rgpot/nlist/HalfShellWalk.cc
@@ -538,6 +539,7 @@ if(NOT RGPOT_RPC_CLIENT_ONLY)
       CppCore/rgpot/Mie/MieImages.cc
       CppCore/rgpot/Gupta/gupta.c
       CppCore/rgpot/SuttonChen/SuttonChenPot.cc
+      CppCore/rgpot/SuttonChen/SuttonChenImages.cc
       CppCore/rgpot/SuttonChen/SuttonChenScales.cc
       CppCore/rgpot/Tersoff/TersoffSiC.cc
       CppCore/rgpot/MEAM/MEAMModel.cc

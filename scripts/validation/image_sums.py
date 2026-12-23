@@ -85,6 +85,13 @@ def cosine(d, r, p, q):
     return (d[p] * d[q]).sum(1) / (r[p] * r[q])
 
 
+def clear_of(pos, cell, cutoff):
+    """Whether no pair is within 0.001 of the cutoff."""
+    i, j, shift = neighbours(pos, cell, cutoff + 0.001)
+    r = np.linalg.norm(pos[j] + shift @ cell - pos[i], axis=1)
+    return r.max() < cutoff - 0.001
+
+
 def evaluate(model, pos, cell, numbers):
     """Term count, sum of magnitudes, energy, forces and stress."""
     terms, cutoff = model
@@ -302,6 +309,17 @@ def eam_al():
     return terms, np.sqrt(0.9999) * listed
 
 
+def sutton_chen(cutoff):
+    """Sutton and Chen, doi:10.1080/09500839008206493, for gold."""
+    epsilon, a, c, n, m = 1.27930e-2, 4.08, 34.408, 10, 8
+
+    def terms(i, j, d, r, numbers):
+        density = jnp.zeros(len(numbers)).at[i].add((a / r) ** m)
+        return [0.5 * epsilon * (a / r) ** n, -epsilon * c * jnp.sqrt(density)]
+
+    return terms, cutoff
+
+
 def cuh2():
     """Copper and hydrogen, the parameters of rgpot_cuh2.f90."""
     cutoff = 6.1
@@ -431,6 +449,14 @@ def aluminium():
     ]
 
 
+def gold():
+    return [
+        crystal("cubic", [79] * 4, FCC, 4.08 * CUBIC),
+        crystal("sheared", [79] * 4, FCC, 4.08 * SHEARED),
+        crystal("one_atom", [79], [[0, 0, 0]], 4.08 * FCC_PRIMITIVE),
+    ]
+
+
 def copper_hydrogen():
     return [
         crystal("cubic", [29] * 4 + [1], FCC, 3.615 * CUBIC, [[1.8, 0.1, 0.05]]),
@@ -457,7 +483,12 @@ SETS = {
     "eam_al": (eam_al(), aluminium),
     "cuh2": (cuh2(), copper_hydrogen),
     "fehe": (fehe(), iron_helium),
+    "sutton_chen": (sutton_chen(8.0), gold),
 }
+
+# These end with a jump at the cutoff. The tests take differences of the
+# energy, so no pair may be close enough to cross it.
+TRUNCATED = {"sutton_chen"}
 
 
 def write(name):
@@ -472,6 +503,7 @@ def write(name):
         lines.append(" ".join([key, *(repr(float(v)) for v in np.ravel(values))]))
 
     for label, numbers, pos, cell in frames():
+        assert name not in TRUNCATED or clear_of(pos, cell, model[1]), label
         count, magnitude, energy, forces, stress = evaluate(model, pos, cell, numbers)
         lines.append(f"frame {label}")
         row("cell", cell)
