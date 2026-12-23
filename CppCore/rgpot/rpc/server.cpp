@@ -532,82 +532,41 @@ public:
                     : m_cpmd->setPotentialConfig(cfg, msg);
   }
 
+  /// Reports what a configure helper made of an arm, and serves the
+  /// potential it built, if any, in place of @p served.
+  template <class Applied, class Pot>
+  kj::Promise<void> adopt(Applied applied, Pot *&served,
+                          ConfigureResults::Builder results) {
+    if (applied.replacement) {
+      served = applied.replacement.get();
+      m_potential = std::move(applied.replacement);
+    }
+    results.setOk(applied.ok);
+    results.setMessage(applied.message);
+    return kj::READY_NOW;
+  }
+
   kj::Promise<void> configure(ConfigureContext context) override {
     auto cfg = context.getParams().getConfig();
     auto results = context.getResults();
-    if (m_morse) {
-      auto applied = rgpot::rpc::configureMorse(cfg, *m_morse);
-      if (applied.replacement) {
-        m_morse = applied.replacement.get();
-        m_potential = std::move(applied.replacement);
-      }
-      results.setOk(applied.ok);
-      results.setMessage(applied.message);
-      return kj::READY_NOW;
-    }
-    if (m_d2) {
-      auto applied = rgpot::rpc::configureD2(cfg);
-      if (applied.replacement) {
-        m_d2 = applied.replacement.get();
-        m_potential = std::move(applied.replacement);
-      }
-      results.setOk(applied.ok);
-      results.setMessage(applied.message);
-      return kj::READY_NOW;
-    }
-    if (m_d2cpmd) {
-      auto applied = rgpot::rpc::configureD2Cpmd(cfg);
-      if (applied.replacement) {
-        m_d2cpmd = applied.replacement.get();
-        m_potential = std::move(applied.replacement);
-      }
-      results.setOk(applied.ok);
-      results.setMessage(applied.message);
-      return kj::READY_NOW;
-    }
+    if (m_morse)
+      return adopt(rgpot::rpc::configureMorse(cfg, *m_morse), m_morse, results);
+    if (m_d2)
+      return adopt(rgpot::rpc::configureD2(cfg), m_d2, results);
+    if (m_d2cpmd)
+      return adopt(rgpot::rpc::configureD2Cpmd(cfg), m_d2cpmd, results);
 #ifdef RGPOT_HAS_DFTD4
-    if (m_d4) {
-      auto applied = rgpot::rpc::configureD4(cfg);
-      if (applied.replacement) {
-        m_d4 = applied.replacement.get();
-        m_potential = std::move(applied.replacement);
-      }
-      results.setOk(applied.ok);
-      results.setMessage(applied.message);
-      return kj::READY_NOW;
-    }
+    if (m_d4)
+      return adopt(rgpot::rpc::configureD4(cfg), m_d4, results);
 #endif
-    if (m_sum) {
-      auto applied = rgpot::rpc::configureComposite(cfg);
-      if (applied.replacement) {
-        m_sum = applied.replacement.get();
-        m_potential = std::move(applied.replacement);
-      }
-      results.setOk(applied.ok);
-      results.setMessage(applied.message);
-      return kj::READY_NOW;
-    }
-    if (m_muller_brown) {
-      auto applied = rgpot::rpc::configureMullerBrown(cfg);
-      if (applied.replacement) {
-        m_muller_brown = applied.replacement.get();
-        m_potential = std::move(applied.replacement);
-      }
-      results.setOk(applied.ok);
-      results.setMessage(applied.message);
-      return kj::READY_NOW;
-    }
+    if (m_sum)
+      return adopt(rgpot::rpc::configureComposite(cfg), m_sum, results);
+    if (m_muller_brown)
+      return adopt(rgpot::rpc::configureMullerBrown(cfg), m_muller_brown,
+                   results);
 #ifdef RGPOT_HAS_QMC
-    if (m_qmc) {
-      auto applied = rgpot::rpc::configureQmcpack(cfg);
-      if (applied.replacement) {
-        m_qmc = applied.replacement.get();
-        m_potential = std::move(applied.replacement);
-      }
-      results.setOk(applied.ok);
-      results.setMessage(applied.message);
-      return kj::READY_NOW;
-    }
+    if (m_qmc)
+      return adopt(rgpot::rpc::configureQmcpack(cfg), m_qmc, results);
 #endif
     if (!appliesOwnArm()) {
       if (cfg.which() == ::PotentialConfig::NONE) {
