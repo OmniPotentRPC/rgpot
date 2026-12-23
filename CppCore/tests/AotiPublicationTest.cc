@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: MIT
+#include "Wine.hpp"
 #include "rgpot/UmaPot/aoti_execstack.hpp"
 
 #include <algorithm>
@@ -38,6 +39,13 @@ int main() {
       ++finished;
     });
   }
+  // Wine replaces no file that has an open handle, so a writer gets in only
+  // between two reads. A refused writer waits at most kPublicationMaxBackoff
+  // before it tries again. A pause of twice that length lets it in, while a
+  // reader without a pause can keep it out until its deadline.
+  const auto pause = rgpot::test::running_under_wine()
+                         ? 2 * rgpot::aoti_execstack::kPublicationMaxBackoff
+                         : std::chrono::milliseconds{0};
   start.arrive_and_wait();
   while (finished < writers) {
     try {
@@ -53,6 +61,8 @@ int main() {
       std::cerr << error.what() << '\n';
       ++failures;
     }
+    if (pause.count() > 0)
+      std::this_thread::sleep_for(pause);
   }
   for (auto &thread : threads) thread.join();
   for (const auto &error : errors)

@@ -43153,6 +43153,8 @@ The generated page of the Cap'n Proto schema shows the default of an annotated f
 In a cell with a face spacing of at most twice the cutoff they took the nearest image of each partner and left out the images of an atom itself, so energy, forces and stress were wrong without a message: four gold atoms near the fcc sites of a cubic 4.08 Angstrom cell gave -10.186 eV for -15.073 eV with a cutoff of 8 Angstrom.
 A primitive cell with a zero on its diagonal is a cell as well: one atom in it had no energy, and more atoms were refused.
 
+`AotiPublicationTest` pauses between two reads under Wine, which cannot replace a file that is open. Without the pause its reader could keep a writer out until the deadline.
+
 `ci/gha/wine_wrapper.sh` exits with 128 plus the signal after a SIGTERM or a SIGINT, on every shell. With bash as `/bin/sh` it could exit with 255.
 
 ---

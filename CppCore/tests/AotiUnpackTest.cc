@@ -32,6 +32,7 @@
 
 #include <catch2/catch_all.hpp>
 
+#include "Wine.hpp"
 #include "rgpot/UmaPot/aoti_unpack.hpp"
 #include "zip_io.hpp"
 
@@ -190,17 +191,6 @@ bool same_path(const fs::path &a, const fs::path &b) {
     return text;
   };
   return key(a) == key(b);
-}
-
-// Wine's ntdll exports wine_get_version. A native ntdll does not.
-// WINEPREFIX and WINELOADERNOEXEC are not evidence of Wine.
-bool running_under_wine() {
-#ifndef _WIN32
-  return false;
-#else
-  const HMODULE ntdll = GetModuleHandleA("ntdll.dll");
-  return ntdll && GetProcAddress(ntdll, "wine_get_version");
-#endif
 }
 
 // Setting a directory's modification time is denied under wine. Reading
@@ -583,7 +573,7 @@ TEST_CASE("stale build directories older than an hour are swept",
   // case keeps running. A young directory always stays.
   const bool aged = age_directory(old_tmp);
   if (!aged) {
-    if (running_under_wine())
+    if (rgpot::test::running_under_wine())
       WARN("wine refused to age a directory; "
            "stale-directory deletion checks skipped");
     else
@@ -600,7 +590,7 @@ TEST_CASE("stale build directories older than an hour are swept",
   fs::create_directories(old_tmp / "pkg");
   const bool aged_again = age_directory(old_tmp);
   if (!aged_again) {
-    if (running_under_wine())
+    if (rgpot::test::running_under_wine())
       WARN("wine refused to age a directory; "
            "stale-directory deletion checks skipped");
     else
