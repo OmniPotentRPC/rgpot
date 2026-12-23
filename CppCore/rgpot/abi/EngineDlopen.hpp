@@ -14,6 +14,7 @@
 #include <mutex>
 #include <stdexcept>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace rgpot {
@@ -138,6 +139,58 @@ inline bool open_first_candidate(DynLib &lib,
     *open_error = err;
   }
   return false;
+}
+
+struct OpenedLibrary {
+  bool opened = false;
+  // True when a library opened and was refused. error is then that
+  // refusal, including when a later candidate does not open.
+  bool refused = false;
+  std::string path;
+  std::string error;
+};
+
+// Opens candidates in order. A library that does not open is skipped.
+// A library that opens and is refused is closed and the next candidate
+// is tried, the same as one that does not open. When nothing is
+// accepted, error is the last refusal if any library was refused, so a
+// later name that does not exist does not hide that refusal. Otherwise
+// error is the last failure to open. accept returns false to refuse and
+// writes the reason into its third argument.
+template <typename Accept>
+inline OpenedLibrary
+open_first_accepted(DynLib &lib, const std::vector<std::string> &candidates,
+                    Accept &&accept, bool global = true) {
+  OpenedLibrary out;
+  std::string open_error;
+  std::string refusal;
+  bool saw_refusal = false;
+  for (const auto &cand : candidates) {
+    try {
+      lib.open(cand, global);
+    } catch (const std::exception &ex) {
+      open_error = ex.what();
+      continue;
+    }
+    std::string why;
+    if (!accept(lib, cand, why)) {
+      saw_refusal = true;
+      refusal = std::move(why);
+      lib.close();
+      continue;
+    }
+    out.opened = true;
+    out.path = cand;
+    return out;
+  }
+  lib.close();
+  if (saw_refusal) {
+    out.refused = true;
+    out.error = std::move(refusal);
+  } else {
+    out.error = std::move(open_error);
+  }
+  return out;
 }
 
 template <typename Fn>

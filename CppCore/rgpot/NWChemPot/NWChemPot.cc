@@ -88,17 +88,48 @@ void retain_engine(EngineBundle &bundle) {
                       std::move(bundle.profile.lib())});
 }
 
+static_assert(NWCHEMC_PRE_SYMBOL_GENERATION == NWCHEMC_ABI_VERSION,
+              "a nwchemc library without nwchemc_abi_version is still this "
+              "generation");
+
+// A library that reports another generation is closed and the next
+// candidate is tried. A library without the symbol is the generation
+// NWCHEMC_PRE_SYMBOL_GENERATION names, and it is accepted while that is
+// NWCHEMC_ABI_VERSION.
+bool nwchem_generation_ok(const DynLib &lib, const std::string &path,
+                          std::string &why) {
+  const abi::AbiReport got =
+      abi::check_engine_abi(lib, "nwchemc_abi_version", NWCHEMC_ABI_VERSION);
+  if (got.speak == abi::AbiSpeak::matches)
+    return true;
+  if (got.speak == abi::AbiSpeak::differs) {
+    why = abi::engine_abi_message(path, "nwchemc", got.reported);
+    return false;
+  }
+  if (NWCHEMC_PRE_SYMBOL_GENERATION == NWCHEMC_ABI_VERSION)
+    return true;
+  why = abi::engine_abi_message(path, "nwchemc",
+                                NWCHEMC_PRE_SYMBOL_GENERATION);
+  return false;
+}
+
 bool try_load_engine(EngineBundle &b, const std::string &engine_path) {
   b = EngineBundle{};
   const auto cands = abi::engine_candidates(
       "nwchemc", engine_path,
       {"NWCHEMC_LIBRARY", "RGPOT_NWCHEMC_ENGINE", "RGPOT_NWCHEM_ENGINE"},
       abi::CandidateOptions{.exclusive_explicit = true, .exclusive_env = true});
-  std::string eng_err;
-  if (!b.profile.open_candidates("nwchemc", cands, &eng_err)) {
-    b.load_error = "libnwchemc not loaded: " + eng_err;
+  DynLib lib;
+  const abi::OpenedLibrary opened =
+      abi::open_first_accepted(lib, cands, nwchem_generation_ok);
+  if (!opened.opened) {
+    if (opened.refused)
+      b.load_error = opened.error;
+    else
+      b.load_error = "libnwchemc not loaded: " + opened.error;
     return false;
   }
+  b.profile.attach("nwchemc", opened.path, std::move(lib));
 
   b.energy_gradient =
       b.profile.lib().sym_optional<EnergyGradientFn>("nwchemc_energy_gradient");
