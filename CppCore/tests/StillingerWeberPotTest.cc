@@ -317,9 +317,10 @@ TEST_CASE("StillingerWeberPot reads a parameter file", "[StillingerWeber]") {
                     std::invalid_argument);
 }
 
-TEST_CASE("StillingerWeberPot gives one atom zero energy and stress", "[StillingerWeber]") {
+TEST_CASE("StillingerWeberPot gives an atom out of reach of its images zero energy and stress",
+          "[StillingerWeber]") {
   const rgpot::StillingerWeberPot pot(silicon());
-  const Eval got = run(pot, {0.4, 0.2, 0.1}, {14}, 3.2, true, false);
+  const Eval got = run(pot, {0.4, 0.2, 0.1}, {14}, 8.0, true, false);
   REQUIRE(got.energy == 0.0);
   REQUIRE(got.has_stress == 1);
   for (double component : got.stress) {

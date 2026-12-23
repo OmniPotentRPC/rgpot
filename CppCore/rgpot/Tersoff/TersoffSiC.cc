@@ -173,7 +173,7 @@ void tersoffCentre(int i, const int *kind, const TersoffSiC::Species species[2],
     const double sz = scale * dedr * bj.z * inv_r;
     sink.pair(static_cast<std::size_t>(a), bj.j, sx, sy, sz);
     if (sink.strained()) {
-      // dE/d(bj) is (dedr / r) bj, the gradient along the folded bond.
+      // dE/d(bj) is (dedr / r) bj, the gradient along the bond.
       sink.pairStrain(-dedr * inv_r, bj.x, bj.y, bj.z);
     }
     const double dedz = 0.5 * bj.fc * bj.f_a * db;
@@ -223,7 +223,7 @@ TersoffSiC::TersoffSiC() : Potential(PotType::TersoffSi) {
     }
   }
   Fnv1a fp;
-  fp.u64(1);
+  fp.u64(2);
   fp.f64(kChiSiC);
   const Homo both[2] = {kC, kSi};
   for (const Homo &h : both) {
@@ -326,10 +326,7 @@ void TersoffSiC::evaluate(const double *positions, const int *atomic_numbers,
   for (std::size_t i = 0; i < n_atoms * 3; ++i) {
     acc[i] = 0.0;
   }
-  if (n_atoms < 2) {
-    if (n_atoms == 1) {
-      kindOf(atomic_numbers[0]);
-    }
+  if (n_atoms == 0) {
     return;
   }
 
@@ -341,8 +338,8 @@ void TersoffSiC::evaluate(const double *positions, const int *atomic_numbers,
   const int n = static_cast<int>(n_atoms);
   const double cut2 = kMaxCut * kMaxCut;
 
-  nlist::updateThreeBodyCells(cells, positions, n_atoms, box, kMaxCut, mode_,
-                              neighbors);
+  const nlist::ThreeBodyNeighbours partners(
+      cells, positions, n_atoms, box, kMaxCut, mode_, neighbors, "TersoffSiC");
 
   const int *kind = sc.kind.data();
   // One atom of bonds. The stream reads the bins, so the scratch is that
@@ -363,7 +360,7 @@ void TersoffSiC::evaluate(const double *positions, const int *atomic_numbers,
       radial(pij, r, forth);
       nb.push_back(forth);
     };
-    nlist::collectAtomBonds(cells, i, nb, take);
+    partners.collect(i, nb, take);
   };
 
   const std::size_t from = teamThreshold(kTeamMinAtoms);

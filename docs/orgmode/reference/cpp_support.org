@@ -1121,6 +1121,25 @@ The C ABI of these types is in [[file:nlist_abi.org][Neighbour-list C ABI]].
   =std::runtime_error= when no linkcell library can be loaded, and =std::invalid_argument=
   when the geometry is refused.
 
+*** =rgpot::nlist::ThreeBodyNeighbours=
+
+- Inputs ::
+  =ThreeBodyNeighbours(cells, positions, n_atoms, box, cutoff, mode, cache, kernel)=,
+  with =cells= as the =Neighbours= of the potential, =cache= as a =NeighborList=
+  or null, and =kernel= as the name an error starts with.
+- Units :: Angstrom.
+- Outputs :: =collect(i, nb, accept)= calls =accept(i, j, dx, dy, dz, r2)= with
+  =d = r_i - r_j= for each candidate bond of atom =i=, and leaves =nb= in the
+  order of =j=.
+  While twice the cutoff is below every face spacing of the cell, the bonds come
+  from =cells=.
+  In a shorter cell every image inside the cutoff is a bond, an atom's own
+  images included, and =cells= and =cache= then hold no list.
+  An edge of length zero in a cell at right angles is an open direction.
+- Errors :: see =MinimumImage= for a rejected cell.
+  =std::invalid_argument= when a short cell has more than 262144 images to
+  visit, or when a position in it is not finite.
+
 *** =rgpot::nlist::NeighborList=
 
 - Inputs :: =skin=, the extra search distance in Angstrom.

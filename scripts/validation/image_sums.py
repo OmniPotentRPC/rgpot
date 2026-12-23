@@ -116,7 +116,7 @@ def evaluate(model, pos, cell, numbers):
     )
 
 
-# ---- Silicon ---------------------------------------------------------------
+# ---- Silicon and carbon ----------------------------------------------------
 def stillinger_weber(epsilon):
     """Stillinger and Weber, doi:10.1103/PhysRevB.31.5262."""
     sigma, a, lam, gamma = 2.0951, 1.8, 21.0, 1.2
@@ -137,25 +137,67 @@ def stillinger_weber(epsilon):
     return terms, a * sigma
 
 
-def tersoff():
-    """Tersoff, doi:10.1103/PhysRevB.39.5566, Table I."""
-    big_a, big_b, lam, mu = 1.8308e3, 4.7118e2, 2.4799, 1.7322
-    beta, n, c, d2, h = 1.1e-6, 7.8734e-1, 1.0039e5, 1.6217e1**2, -5.9825e-1
-    inner, outer = 2.7, 3.0
+def stillinger_weber_table():
+    """That form with one row of parameters for each centre and pair of
+    partners, which `sw_table.sw` lists in the columns of a LAMMPS sw file."""
+    symbol = {6: "C", 14: "Si"}
+    rows = {}
+    for line in (OUT / "sw_table.sw").read_text().splitlines():
+        if line and not line.startswith("#"):
+            words = line.split()
+            rows[tuple(words[:3])] = [float(word) for word in words[3:]]
+
+    def columns(*atoms):
+        return np.array([rows[tuple(symbol[z] for z in row)] for row in zip(*atoms)]).T
 
     def terms(i, j, d, r, numbers):
+        epsilon, sigma, a, _, gamma, _, big_a, big_b, high, low, _ = columns(
+            numbers[i], numbers[j], numbers[j]
+        )
+        # A pair ends at its own a sigma, before the list does.
+        inside = r < a * sigma
+        rho = jnp.where(inside, r / sigma, 0.5 * a)
+        cut = jnp.where(inside, jnp.exp(1.0 / (rho - a)), 0.0)
+        leg = jnp.where(inside, jnp.exp(gamma / (rho - a)), 0.0)
+        p, q = triplets(i)
+        angular = columns(numbers[i[p]], numbers[j[p]], numbers[j[q]])
+        angle = (cosine(d, r, p, q) - angular[5]) ** 2
+        return [
+            0.5 * epsilon * big_a * big_b * rho**-high * cut,
+            -0.5 * epsilon * big_a * rho**-low * cut,
+            angular[0] * angular[3] * leg[p] * leg[q] * angle,
+        ]
+
+    return terms, max(row[1] * row[2] for row in rows.values())
+
+
+def tersoff():
+    """Tersoff, doi:10.1103/PhysRevB.39.5566, Table I."""
+    table = {
+        6: (1.3936e3, 3.4674e2, 3.4879, 2.2119, 1.5724e-7, 7.2751e-1, 3.8049e4, 4.3484, -5.7058e-1, 1.8, 2.1),
+        14: (1.8308e3, 4.7118e2, 2.4799, 1.7322, 1.1e-6, 7.8734e-1, 1.0039e5, 1.6217e1, -5.9825e-1, 2.7, 3.0),
+    }
+    unlike = 0.9776
+
+    def terms(i, j, d, r, numbers):
+        species = np.array([table[int(z)] for z in numbers]).T
+        big_a, big_b, inner, outer = (np.sqrt(x[i] * x[j]) for x in species[[0, 1, 9, 10]])
+        lam, mu = (0.5 * (x[i] + x[j]) for x in species[2:4])
+        chi = np.where(numbers[i] == numbers[j], 1.0, unlike)
+        beta, n, c, width, h = species[4:9]
         ramp = jnp.clip((r - inner) / (outer - inner), 0.0, 1.0)
         taper = 0.5 + 0.5 * jnp.cos(jnp.pi * ramp)
         p, q = (np.concatenate(pair) for pair in (triplets(i), triplets(i)[::-1]))
-        g = 1 + c**2 / d2 - c**2 / (d2 + (h - cosine(d, r, p, q)) ** 2)
+        c2, d2, h = c[i[p]] ** 2, width[i[p]] ** 2, h[i[p]]
+        g = 1 + c2 / d2 - c2 / (d2 + (h - cosine(d, r, p, q)) ** 2)
         zeta = jnp.zeros(len(i)).at[p].add(taper[q] * g)
-        order = (1 + (beta * zeta) ** n) ** (-0.5 / n)
+        order = (1 + (beta[i] * zeta) ** n[i]) ** (-0.5 / n[i])
         return [
             0.5 * taper * big_a * jnp.exp(-lam * r),
-            -0.5 * taper * order * big_b * jnp.exp(-mu * r),
+            -0.5 * taper * chi * order * big_b * jnp.exp(-mu * r),
         ]
 
-    return terms, outer
+    return terms, max(row[-1] for row in table.values())
 
 
 def edip():
@@ -472,6 +514,17 @@ def silicon():
     ]
 
 
+def silicon_carbide():
+    return [
+        crystal("cubic", [14] * 4 + [6] * 4, DIAMOND, 4.36 * CUBIC),
+        crystal("sheared", [14] * 4 + [6] * 4, DIAMOND, 4.36 * SHEARED),
+        crystal("primitive", [14, 6], DIAMOND[0::4], 4.36 * FCC_PRIMITIVE),
+        crystal("diamond", [6] * 2, DIAMOND[0::4], 3.57 * FCC_PRIMITIVE),
+        crystal("dense", [14, 6], BCC, 2.5 * SHEARED),
+        crystal("one_atom", [6], [[0, 0, 0]], 1.95 * CUBIC),
+    ]
+
+
 def aluminium():
     return [
         crystal("cubic", [13] * 4, FCC, 4.05 * CUBIC),
@@ -516,7 +569,11 @@ def iron_helium():
 SETS = {
     # The well depth of the eOn kernel, 2.3149945 eV.
     "sw_eon": (stillinger_weber(2.16826 * 1.06767385), silicon),
+    # The well depth of the paper, 3.4723e-12 erg.
+    "sw_1985": (stillinger_weber(3.4723e-12 * 1e-7 / 1.602176634e-19), silicon),
+    "sw_table": (stillinger_weber_table(), silicon_carbide),
     "tersoff_si": (tersoff(), silicon),
+    "tersoff_sic": (tersoff(), silicon_carbide),
     "edip": (edip(), silicon),
     "lenosky": (lenosky(), silicon),
     "eam_al": (eam_al(), aluminium),
@@ -545,6 +602,7 @@ def write(name):
     for label, numbers, pos, cell in frames():
         assert all(clear_of(pos, cell, jump) for jump in JUMPS.get(name, [])), label
         count, magnitude, energy, forces, stress = evaluate(model, pos, cell, numbers)
+        assert np.isfinite([energy, *forces.flat, *stress.flat]).all(), label
         lines.append(f"frame {label}")
         row("cell", cell)
         lines.append(f"terms {count}")

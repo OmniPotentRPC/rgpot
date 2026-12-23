@@ -177,6 +177,7 @@ DerivativeSchemeTest | tests core | unit derivative_scheme_test DerivativeScheme
 ModelPotsTest | tests core | unit model_pots_test ModelPotsTest.cc |
 SWSiTest | tests core | unit sw_si_test SWSiTest.cc |
 StillingerWeberPotTest | tests core | unit stillinger_weber_pot_test StillingerWeberPotTest.cc |
+ThreeBodyMultiImageTest | tests core | unit three_body_multi_image_test ThreeBodyMultiImageTest.cc |
 TersoffSiCTest | tests core | unit tersoff_sic_test TersoffSiCTest.cc fp_contract=off |
 HalfShellScanTest | tests core | unit half_shell_scan_test HalfShellScanTest.cc |
 HalfShellTest | tests core | unit half_shell_test HalfShellTest.cc |
