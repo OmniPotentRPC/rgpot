@@ -6,16 +6,15 @@
 
 #include <cmath>
 #include <cstdint>
-#include <filesystem>
 #include <string>
 #include <vector>
 
 #include <catch2/catch_all.hpp>
 
+#include "TestTempDir.hpp"
 #include "npy_io.hpp"
 #include "rgpot/NpzReader.hpp"
 
-namespace fs = std::filesystem;
 namespace npz = rgpot::npz;
 using Catch::Matchers::ContainsSubstring;
 using Catch::Matchers::MessageMatches;
@@ -25,22 +24,10 @@ using rgpot::testio::ZipMember;
 namespace {
 
 struct Scratch {
-  fs::path dir;
-  Scratch() {
-    dir = fs::temp_directory_path() /
-          ("rgpot-npz-" + std::to_string(Catch::rngSeed()) + "-" +
-           std::to_string(reinterpret_cast<std::uintptr_t>(this)));
-    fs::create_directories(dir);
-  }
-  ~Scratch() {
-    std::error_code ignored;
-    fs::remove_all(dir, ignored);
-  }
-  Scratch(const Scratch &) = delete;
-  Scratch &operator=(const Scratch &) = delete;
+  rgpot::tests::TestTempDir dir{"rgpot-npz"};
 
   std::string write(const std::vector<std::uint8_t> &bytes) const {
-    const std::string path = (dir / "case.npz").string();
+    const std::string path = (dir.path() / "case.npz").string();
     rgpot::testio::write_bytes(path, bytes);
     return path;
   }
@@ -151,7 +138,7 @@ TEST_CASE("each element type is read as it is stored", "[npz]") {
 
 TEST_CASE("the test writer and the reader agree", "[npz]") {
   const Scratch scratch;
-  const std::string path = (scratch.dir / "round.npz").string();
+  const std::string path = (scratch.dir.path() / "round.npz").string();
   rgpot::testio::save_npz(
       path, {{"R", npy_payload(kSix, {2, 3})},
              {"z", npy_payload(std::vector<std::int64_t>{8, 1}, {2})}});
@@ -181,7 +168,7 @@ TEST_CASE("an archive that cannot be read whole is refused by name",
   };
 
   SECTION("no such file") {
-    refused((scratch.dir / "absent.npz").string(),
+    refused((scratch.dir.path() / "absent.npz").string(),
             "Reader: cannot read archive ");
   }
   SECTION("not an archive") {

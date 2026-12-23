@@ -130,7 +130,7 @@ constexpr const char *kFrozen = "frozen";
 TEST_CASE("every option of a fit reaches the library", "[standin]") {
   const Scratch scratch;
   const std::string log = scratch.file("log");
-  const ScopedEnv logging("GPRIDGE_FAKE_LOG", log.c_str());
+  const RestoreEnv logging("GPRIDGE_FAKE_LOG", log.c_str());
   GPRConfig config = standIn();
 
   SECTION("the defaults") {
@@ -270,7 +270,7 @@ TEST_CASE("a model answers for its atoms", "[standin]") {
 TEST_CASE("frozen atoms take part and do not move", "[standin]") {
   const Scratch scratch;
   const std::string log = scratch.file("log");
-  const ScopedEnv logging("GPRIDGE_FAKE_LOG", log.c_str());
+  const RestoreEnv logging("GPRIDGE_FAKE_LOG", log.c_str());
   const std::vector<int> frozen = {0, 1, 1, 0, 1};
   const std::vector<std::size_t> moving = {0, 3};
   const auto set = rows(3, frozen);
@@ -380,7 +380,7 @@ TEST_CASE("frozen atoms take part and do not move", "[standin]") {
 TEST_CASE("atom types group the length scales", "[standin]") {
   const Scratch scratch;
   const std::string log = scratch.file("log");
-  const ScopedEnv logging("GPRIDGE_FAKE_LOG", log.c_str());
+  const RestoreEnv logging("GPRIDGE_FAKE_LOG", log.c_str());
   auto set = rows(2);
   set.atom_types = {40, 7, 7, 40, 41}; // C with the first O
   const GPRPot pot(standIn(), set);
@@ -397,22 +397,22 @@ TEST_CASE("the library is named by the configuration, the environment, or "
   const std::string other = requiredEnv("RGPOT_GPRIDGE_FAKE_MAJOR2");
   GPRConfig config;
   {
-    const ScopedEnv named("GPRIDGE_LIBRARY", fake.c_str());
+    const RestoreEnv named("GPRIDGE_LIBRARY", fake.c_str());
     CHECK(GPRPot(config, rows(1)).libraryPath() == fake);
   }
   {
     // The configuration wins, and a wrong path does not fall back.
-    const ScopedEnv named("GPRIDGE_LIBRARY", other.c_str());
+    const RestoreEnv named("GPRIDGE_LIBRARY", other.c_str());
     config.library_path = fake;
     CHECK(GPRPot(config, rows(1)).libraryPath() == fake);
-    const ScopedEnv right("GPRIDGE_LIBRARY", fake.c_str());
+    const RestoreEnv right("GPRIDGE_LIBRARY", fake.c_str());
     config.library_path = "/nonexistent/libgpridge.so";
     refused([&] { GPRPot(config, rows(1)); }, GPRErrorCode::LibraryNotFound,
             "libgpridge not loaded (tried /nonexistent/libgpridge.so): ");
     config.library_path.clear();
   }
   {
-    const ScopedEnv named("GPRIDGE_LIBRARY", "/absent/libgpridge.so");
+    const RestoreEnv named("GPRIDGE_LIBRARY", "/absent/libgpridge.so");
     refused([&] { GPRPot(config, rows(1)); }, GPRErrorCode::LibraryNotFound,
             "libgpridge not loaded (tried /absent/libgpridge.so): ");
   }
@@ -750,7 +750,7 @@ TEST_CASE("a trained state gives back its rows and hyperparameters",
           "[standin]") {
   const Scratch scratch;
   const std::string log = scratch.file("log");
-  const ScopedEnv logging("GPRIDGE_FAKE_LOG", log.c_str());
+  const RestoreEnv logging("GPRIDGE_FAKE_LOG", log.c_str());
   GPRConfig config = standIn();
   config.model_path = scratch.state(kMoving);
   const GPRPot pot(config);

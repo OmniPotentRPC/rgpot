@@ -6,21 +6,22 @@
 
 #include <array>
 #include <cmath>
-#include <cstdint>
 #include <cstdlib>
-#include <filesystem>
 #include <stdexcept>
 #include <string>
-#include <system_error>
 #include <vector>
 
 #include <catch2/catch_all.hpp>
 
+#include "RestoreEnv.hpp"
+#include "TestTempDir.hpp"
 #include "gpr_rows.hpp"
 #include "gpr_states.hpp"
 #include "rgpot/GPRPot/GPRPot.hpp"
 
 namespace rgpot::testgpr {
+
+using test_support::RestoreEnv;
 
 /// GPRPot does not read the cell.
 inline constexpr std::array<double, 9> kNoCell{};
@@ -33,52 +34,11 @@ inline const char *requiredEnv(const char *name) {
   return value;
 }
 
-/// Sets one environment variable, or unsets it, for the life of the object.
-class ScopedEnv {
-public:
-  ScopedEnv(const char *name, const char *value) : m_name(name) {
-    if (const char *old = std::getenv(name)) {
-      m_had = true;
-      m_old = old;
-    }
-    set(value);
-  }
-  ~ScopedEnv() { set(m_had ? m_old.c_str() : nullptr); }
-  ScopedEnv(const ScopedEnv &) = delete;
-  ScopedEnv &operator=(const ScopedEnv &) = delete;
-
-private:
-  void set(const char *value) const {
-    if (value != nullptr) {
-      setenv(m_name.c_str(), value, 1);
-    } else {
-      unsetenv(m_name.c_str());
-    }
-  }
-
-  std::string m_name;
-  std::string m_old;
-  bool m_had = false;
-};
-
 /// A directory that goes with the object.
 class Scratch {
 public:
-  Scratch()
-      : m_dir(std::filesystem::temp_directory_path() /
-              ("rgpot-gpr-" + std::to_string(Catch::rngSeed()) + "-" +
-               std::to_string(reinterpret_cast<std::uintptr_t>(this)))) {
-    std::filesystem::create_directories(m_dir);
-  }
-  ~Scratch() {
-    std::error_code ignored;
-    std::filesystem::remove_all(m_dir, ignored);
-  }
-  Scratch(const Scratch &) = delete;
-  Scratch &operator=(const Scratch &) = delete;
-
   [[nodiscard]] std::string file(const std::string &name) const {
-    return (m_dir / name).string();
+    return (m_dir.path() / name).string();
   }
   /// The trained state @p name under data/gpr, as an archive.
   [[nodiscard]] std::string state(const std::string &name) const {
@@ -88,7 +48,7 @@ public:
   }
 
 private:
-  std::filesystem::path m_dir;
+  tests::TestTempDir m_dir{"rgpot-gpr"};
 };
 
 struct Answer {
