@@ -22,7 +22,9 @@
 namespace rgpot {
 
 /// Cutoff and switching width shared by the flexible water kernels.
-/// The defaults are the values the eOn wrappers pass.
+/// The defaults are the values the eOn wrappers pass. The constructors throw
+/// std::invalid_argument unless the cutoff is finite and above zero and the
+/// width is between zero and the cutoff.
 struct WaterConfig {
   double cutoff = 8.5;
   double switching_width = 1.0;

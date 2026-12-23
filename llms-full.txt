@@ -22081,7 +22081,10 @@ class.
 - Units :: Angstrom.
 - Outputs :: the parameters of `rgpot::TIP4PPot`, `rgpot::SPCEPot` and
   `rgpot::TIP4PPtPot`.
-- Errors :: none; the constructors do not check the fields.
+  A width of zero cuts the interaction off without a switch.
+- Errors :: the constructors of the three classes throw `std::invalid_argument`
+  unless the cutoff is finite and above zero and the width is between zero and
+  the cutoff.
 
 #### `rgpot::D3Config`
 
@@ -42397,6 +42400,9 @@ The Python calculator avoided these errors by tiling such cells, unless `tile_sh
 They took one image of each molecule and read the diagonal of the cell only, so energies and forces were wrong without a message in a cell with an edge of at most twice the cutoff and in tilted cells: eight molecules in a cube of 6.35 Angstrom gave -11.430 eV for -2.647 eV with `TIP4PPot` and -8.504 eV for -1.713 eV with `SPCEPot`.
 The Lennard-Jones term counts for each two oxygens within the cutoff, also where the centres of the molecules are farther apart.
 `TIP4PPtPot` throws `std::invalid_argument` for a cell that its mirror plane does not map onto itself.
+
+`TIP4PPot`, `SPCEPot` and `TIP4PPtPot` throw `std::invalid_argument` for a cutoff that is not finite and above zero and for a switching width that is not between zero and the cutoff.
+A width above the cutoff used to end the process, and the other values were accepted.
 
 `ci/gha/wine_wrapper.sh` exits with 128 plus the signal after a SIGTERM or a SIGINT, on every shell. With bash as `/bin/sh` it could exit with 255.
 

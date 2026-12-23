@@ -588,7 +588,10 @@ class.
 - Units :: Angstrom.
 - Outputs :: the parameters of =rgpot::TIP4PPot=, =rgpot::SPCEPot= and
   =rgpot::TIP4PPtPot=.
-- Errors :: none; the constructors do not check the fields.
+  A width of zero cuts the interaction off without a switch.
+- Errors :: the constructors of the three classes throw =std::invalid_argument=
+  unless the cutoff is finite and above zero and the width is between zero and
+  the cutoff.
 
 *** =rgpot::D3Config=
 

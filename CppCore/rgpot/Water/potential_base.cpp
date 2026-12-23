@@ -20,8 +20,7 @@ University of Iceland
 #include <algorithm>
 #include <cassert>
 #include <cmath>
-#include <cstdlib>
-#include <iostream>
+#include <stdexcept>
 #include <vector>
 
 /** @class forcefields::PotentialBase
@@ -48,13 +47,20 @@ PotentialBase::PotentialBase()
   periods_[2] = 0.0;
 }
 
+/** Cutoff and switching width.
+A width of zero cuts the interaction off without a switch.
+@throws std::invalid_argument unless the cutoff is finite and above zero and the
+width is between zero and the cutoff.
+*/
 PotentialBase::PotentialBase(double cutoff, double switchingWidth)
     : cutoff_(cutoff),
       switchingWidth_(switchingWidth) {
-  if (switchingWidth_ > cutoff_) {
-    std::cerr << "Error: getSwitchingWidth() > getCutoff()" << std::endl;
-    std::exit(EXIT_FAILURE);
-  };
+  if (not std::isfinite(cutoff) or not(cutoff > 0.0) or
+      not(switchingWidth >= 0.0) or not(switchingWidth <= cutoff)) {
+    throw std::invalid_argument(
+        "a water potential needs a finite cutoff above zero and a switching "
+        "width between zero and the cutoff");
+  }
   periods_[0] = 0.0;
   periods_[1] = 0.0;
   periods_[2] = 0.0;
