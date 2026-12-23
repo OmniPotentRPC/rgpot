@@ -7,6 +7,8 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdio>
+#include <limits>
+#include <stdexcept>
 #include <thread>
 #include <vector>
 
@@ -15,6 +17,7 @@
 #include "rgpot/Water/WaterPots.hpp"
 #include "rgpot/Water/ccl.hpp"
 #include "rgpot/Water/potential_base.hpp"
+#include "rgpot/Water/tip4p_ccl.hpp"
 #include "rgpot/Water/zhu_philpott.hpp"
 
 using Catch::Matchers::WithinAbs;
@@ -178,6 +181,47 @@ TEST_CASE("computePt keeps an LJ pair when one atom is fixed", "[water][pt]") {
   for (double component : both.second) {
     REQUIRE(component == 0.0);
   }
+}
+
+TEST_CASE("Two fixed molecules of water add no pair energy", "[water]") {
+  forcefields::Tip4p kernel(8.5, 1.0);
+  const forcefields::Cell cell{40, 0, 0, 0, 40, 0, 0, 0, 40};
+  // The molecule of waterPositions() twice, 3 angstrom apart: H, H, H, H, O, O.
+  const double pos[18] = {0.80, 0.10, 0.50, -0.70, 0.05, 0.55, 3.80, 0.10, 0.50,
+                          2.30, 0.05, 0.55, 0.0,   0.0,  0.0,  3.0,  0.0,  0.0};
+  const auto energyWith = [&](bool first, bool second) {
+    const bool fixed[6] = {first, first, second, second, first, second};
+    double forces[18] = {};
+    double energy = 0.0;
+    kernel.computeHH_O_(6, pos, forces, energy, cell, fixed);
+    return energy;
+  };
+  double alone = 0.0;
+  double forces[9] = {};
+  const double one[9] = {0.80, 0.10, 0.50, -0.70, 0.05, 0.55, 0.0, 0.0, 0.0};
+  kernel.computeHH_O_(3, one, forces, alone, cell);
+  const double free = energyWith(false, false);
+  REQUIRE(std::abs(free - 2.0 * alone) > 1e-3);
+  REQUIRE(energyWith(true, false) == free);
+  REQUIRE(energyWith(false, true) == free);
+  // The intramolecular terms of both molecules are left.
+  REQUIRE_THAT(energyWith(true, true), WithinAbs(2.0 * alone, 1e-12));
+}
+
+TEST_CASE("A water potential refuses a cutoff and a width that do not fit", "[water]") {
+  const double nan = std::numeric_limits<double>::quiet_NaN();
+  const double inf = std::numeric_limits<double>::infinity();
+  const std::vector<rgpot::WaterConfig> bad = {
+      {1.0, 2.0}, {8.5, -1.0}, {0.0, 0.0}, {-2.0, -3.0},
+      {nan, 1.0}, {8.5, nan},  {inf, 1.0}, {inf, inf}};
+  for (const rgpot::WaterConfig &config : bad) {
+    INFO("cutoff " << config.cutoff << " width " << config.switching_width);
+    REQUIRE_THROWS_AS(rgpot::TIP4PPot(config), std::invalid_argument);
+    REQUIRE_THROWS_AS(rgpot::SPCEPot(config), std::invalid_argument);
+    REQUIRE_THROWS_AS(rgpot::TIP4PPtPot(config), std::invalid_argument);
+  }
+  REQUIRE_NOTHROW(rgpot::TIP4PPot(rgpot::WaterConfig{8.5, 0.0}));
+  REQUIRE_NOTHROW(rgpot::TIP4PPot(rgpot::WaterConfig{8.5, 8.5}));
 }
 
 TEST_CASE("Ccl::computeHH_O_ handles null fixed mask without crashing", "[water]") {

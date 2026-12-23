@@ -16,9 +16,10 @@ Potential for water and Platinum
 University of Iceland
 */
 #include "rgpot/Water/zhu_philpott.hpp"
-#include "rgpot/Water/centre_walk.hpp"
+#include <algorithm>
 #include <cassert>
 #include <cmath>
+#include <stdexcept>
 #include <vector>
 
 /** @class forcefields::ZhuPhilpott
@@ -52,17 +53,28 @@ know how it operates. The parameter is marked as both input and ouput then it
 adds the values, otherwise it is simply marked as output.
 */
 
-// #define DEBUG_LEVEL 5
-#ifdef DEBUG_LEVEL
-#warning zhu_philpott debug: DEBUG_LEVEL defined
-#define DEBUG_LEVEL_RETURN(x)                                                  \
-  if (x == DEBUG_LEVEL)                                                        \
-    continue;
-#else
-#define DEBUG_LEVEL_RETURN(x)
-#endif
-
 namespace forcefields {
+namespace {
+/** The mirror of the metal must map the lattice onto itself.
+Otherwise the mirror images of the periodic images are not the periodic images
+of the mirror images, and the sum over them has no meaning.
+*/
+void requireMirrorLattice(Cell const &cell) {
+  rgpot::nlist::MinimumImage const nearest(cell.data(), {true, true, true});
+  for (int v = 0; v < 3; ++v) {
+    double const *const h = cell.data() + 3 * v;
+    double rest[3] = {h[0], h[1], -h[2]};
+    nearest.fold(rest[0], rest[1], rest[2]);
+    if (std::hypot(rest[0], rest[1], rest[2]) >
+        1e-8 * std::hypot(h[0], h[1], h[2])) {
+      throw std::invalid_argument(
+          "TIP4P-Pt: the mirror plane z = 0 does not map the periodic cell "
+          "onto itself; put the first two cell vectors into that plane and "
+          "the third at right angles to it");
+    }
+  }
+}
+} // namespace
 
 template <class P>
 ZhuPhilpott<P>::ZhuPhilpott()
@@ -103,14 +115,18 @@ template <class P> ZhuPhilpott<P>::~ZhuPhilpott() = default;
 @param[in] r      Positions of the atoms.
 @param[out] f     Forces on the atoms.
 @param[out] energy Potential energy.
-@param[in]  b     Periodic boundaries. Length: 3
+@param[in]  cell  Cell vectors.
 @param[in]  fixed True for fixed atoms, false otherwise.
 The order of the atoms is all hydrogens (hydrogens belonging to the same
 molecule are next to each others), all oxygen, all platinum. The length of
 arrays @a r and @a f is @f$ 3\times(3 \times nWater+nPt) @f$. The length of
 array @a fixed is @f$ 3 \times nWater+nPt @f$. When @a fixed is provided the
-interaction between two fixed atoms may be skipped to speed up the calculation.
+interaction of two different molecules whose atoms are all fixed is left out.
 The parameter is optional.
+@throws std::invalid_argument for a singular cell, for a cell that the mirror
+does not map onto itself and for a coordinate that is not finite.
+@throws std::domain_error when two atoms coincide, and when an oxygen lies in
+the mirror plane.
 @warning  The conductivity is simulated by interaction a mirror images of
 charges. The mirror surface is set at z=0, which should correspond to the
 location of the highest layer of platinum atoms.
@@ -118,35 +134,10 @@ location of the highest layer of platinum atoms.
 template <class P>
 void ZhuPhilpott<P>::computeHH_O_Pt_(const int nWater, const int nPt,
                                      const double r[], double f[],
-                                     double &energy, double const b[],
+                                     double &energy, const Cell &cell,
                                      bool const fixed[]) {
-  const double (*const rh1)[6] = reinterpret_cast<const double (*)[6]>(r);
-  const double (*const rh2)[6] = reinterpret_cast<const double (*)[6]>(&r[3]);
-  const double (*const ro)[3] =
-      reinterpret_cast<const double (*)[3]>(&r[nWater * 6]);
-  const double (*const rPt)[3] =
-      reinterpret_cast<const double (*)[3]>(&r[nWater * 9]);
-
-  double (*const fh1)[6] = reinterpret_cast<double (*)[6]>(f);
-  double (*const fh2)[6] = reinterpret_cast<double (*)[6]>(&f[3]);
-  double (*const fo)[3] = reinterpret_cast<double (*)[3]>(&f[nWater * 6]);
-  double (*const fPt)[3] = reinterpret_cast<double (*)[3]>(&f[nWater * 9]);
-
-  if (fixed) {
-    bool const(*const xh1)[2] = reinterpret_cast<bool const(*)[2]>(fixed);
-    bool const(*const xh2)[2] = reinterpret_cast<bool const(*)[2]>(&fixed[1]);
-    bool const(*const xo)[1] =
-        reinterpret_cast<bool const(*)[1]>(&fixed[nWater * 2]);
-    bool const *const xPt = &fixed[nWater * 3];
-    computeTemplate(nWater, rh1, rh2, ro, fh1, fh2, fo, nPt, rPt, fPt, energy,
-                    b, xh1, xh2, xo, xPt);
-  } else {
-    bool const(*const xh1)[2] = 0;
-    bool const(*const xh2)[2] = 0;
-    bool const(*const xo)[1] = 0;
-    computeTemplate(nWater, rh1, rh2, ro, fh1, fh2, fo, nPt, rPt, fPt, energy,
-                    b, xh1, xh2, xo, 0);
-  };
+  compute(nWater, r, f, nPt, r + 9 * nWater, f + 9 * nWater, energy, cell,
+          fixed);
 }
 
 /** Compute water-platinum interactions, call with water's positions only.
@@ -157,7 +148,7 @@ function setPlatinum().
 @param[in] r      Positions of atoms in water.
 @param[out] f     Forces on the atoms in water.
 @param[out] energy Potential energy.
-@param[in]  b     Periodic boundaries. Length: 3
+@param[in]  cell  Cell vectors.
 @param[in]  fixed True for fixed atoms, false otherwise.
 The length of arrays @a r and @a f is @f$ 9\times nWater @f$.
 The length of array @a fixed is @f$ 3 \times nWater @f$.
@@ -167,34 +158,10 @@ assumed to be fixed.
 */
 template <class P>
 void ZhuPhilpott<P>::computeHH_O_(const int nWater, const double r[],
-                                  double f[], double &energy, double const b[],
+                                  double f[], double &energy, const Cell &cell,
                                   bool const fixed[]) {
-  const double (*const rh1)[6] = reinterpret_cast<const double (*)[6]>(r);
-  const double (*const rh2)[6] = reinterpret_cast<const double (*)[6]>(&r[3]);
-  const double (*const ro)[3] =
-      reinterpret_cast<const double (*)[3]>(&r[nWater * 6]);
-  const double (*const rPt)[3] =
-      reinterpret_cast<const double (*)[3]>(positions_.data());
-
-  double (*const fh1)[6] = reinterpret_cast<double (*)[6]>(f);
-  double (*const fh2)[6] = reinterpret_cast<double (*)[6]>(&f[3]);
-  double (*const fo)[3] = reinterpret_cast<double (*)[3]>(&f[nWater * 6]);
-  double (*const fPt)[3] = reinterpret_cast<double (*)[3]>(forces_.data());
-
-  if (fixed) {
-    bool const(*const xh1)[2] = reinterpret_cast<bool const(*)[2]>(fixed);
-    bool const(*const xh2)[2] = reinterpret_cast<bool const(*)[2]>(&fixed[1]);
-    bool const(*const xo)[1] =
-        reinterpret_cast<bool const(*)[1]>(&fixed[nWater * 2]);
-    computeTemplate(nWater, rh1, rh2, ro, fh1, fh2, fo, nPlatinum_, rPt, fPt,
-                    energy, b, xh1, xh2, xo, 0);
-  } else {
-    bool const(*const xh1)[2] = 0;
-    bool const(*const xh2)[2] = 0;
-    bool const(*const xo)[1] = 0;
-    computeTemplate(nWater, rh1, rh2, ro, fh1, fh2, fo, nPlatinum_, rPt, fPt,
-                    energy, b, xh1, xh2, xo, 0);
-  };
+  compute(nWater, r, f, nPlatinum_, positions_.data(), forces_.data(), energy,
+          cell, fixed);
 }
 
 /// Number of platinum atoms.
@@ -218,171 +185,127 @@ template <class P> char const *ZhuPhilpott<P>::getName() {
   return "ZhuPhilpott";
 }
 
+/** Compute forces and energy.
+@param[in] "nWater, r"  Number of molecules, positions of their atoms.
+@param[out] f     Forces on the atoms of water.
+@param[in] "nPt, rPt"  Number of platinum atoms and their positions.
+@param[out] fPt   Forces on the platinum.
+@param[out] energy Potential energy.
+@param[in] cell   Cell vectors.
+@param[in] fixed  True for the fixed atoms of water, or null.
+*/
 template <class P>
-template <int H, int O, int H3, int O3>
-void ZhuPhilpott<P>::computeTemplate(
-    const int nWater, const double (*const rh1)[H3],
-    const double (*const rh2)[H3], const double (*const ro)[O3],
-    double (*const fh1)[H3], double (*const fh2)[H3], double (*const fo)[O3],
-    const int nPt, const double rPt[][3], double fPt[][3], double &energy,
-    double const b[], bool const (*const xh1)[H], bool const (*const xh2)[H],
-    bool const (*const xo)[O], bool const xPt[]) {
-  for (int i = 0; i < nWater; ++i) {
-    for (int a = 0; a < 3; ++a) {
-      fh1[i][a] = 0.0;
-      fh2[i][a] = 0.0;
-      fo[i][a] = 0.0;
-    };
-  };
-  for (int i = 0; i < nPt; ++i) {
-    for (int a = 0; a < 3; ++a)
-      fPt[i][a] = 0.0;
-  };
+void ZhuPhilpott<P>::compute(int nWater, double const r[], double f[], int nPt,
+                             double const rPt[], double fPt[], double &energy,
+                             Cell const &cell, bool const fixed[]) {
+  int const nAtoms = 3 * nWater;
+  std::fill_n(f, 3 * nAtoms, 0.0);
+  std::fill_n(fPt, 3 * nPt, 0.0);
   energy = 0.0;
-  setPeriodicity(b);
-  for (int i = nWater - 1; i >= 0; --i) {
-    double centre1[3] = {0};
-    calculateCentre(rh1[i], rh2[i], ro[i], centre1);
-    Water w1(rh1[i], rh2[i], ro[i], centre1, fh1[i], fh2[i], fo[i]);
-    intramolecular(w1, energy);
-    assert(not std::isnan(energy));
-    DEBUG_LEVEL_RETURN(0)
-    // Two next lines for interaction with platinum
-    interactWithCorePt(w1, nPt, rPt, fPt,
-                       energy); // called Vw-core in Zhu and Philpott
-    assert(not std::isnan(energy));
-    DEBUG_LEVEL_RETURN(1)
-    interactWithImage(w1, w1, energy); // called Vw-cond in Zhu and Philpott
-    DEBUG_LEVEL_RETURN(2)
-    assert(not std::isnan(energy));
+  if (nAtoms + nPt == 0) {
+    return;
   }
-  std::vector<double> centres(static_cast<std::size_t>(nWater) * 3, 0.0);
+  std::vector<double> points(r, r + 3 * nAtoms);
+  points.insert(points.end(), rPt, rPt + 3 * nPt);
+  requireMirrorLattice(rgpot::nlist::closedCell(
+      points.data(), points.size() / 3, cell.data(), 1.0));
+  setPeriodicity(kOpen);
+
+  std::vector<Molecule> molecules = wholeMolecules(nWater, r, cell, 0.0);
+  auto const water = [&](int i, Molecule const &m) {
+    return Water(m.h1, m.h2, m.o, m.c, f + 6 * i, f + 6 * i + 3,
+                 f + 6 * nWater + 3 * i);
+  };
   for (int i = 0; i < nWater; ++i) {
-    double centre[3] = {0};
-    calculateCentre(rh1[i], rh2[i], ro[i], centre);
-    centres[static_cast<std::size_t>(3 * i)] = centre[0];
-    centres[static_cast<std::size_t>(3 * i + 1)] = centre[1];
-    centres[static_cast<std::size_t>(3 * i + 2)] = centre[2];
+    Water w = water(i, molecules[i]);
+    intramolecular(w, energy);
   }
-  walkCentres(centres.data(), nWater, b, cutoff_, [&](int i, int j) {
-    bool areFixed = false;
-    if (xh1 and xh2 and xo) {
-      areFixed = xh1[i][0] and xh2[i][0] and xo[i][0];
-      areFixed &= xh1[j][0] and xh2[j][0] and xo[j][0];
-    }
-    if (areFixed) {
-      return;
-    }
-    double centre1[3] = {centres[static_cast<std::size_t>(3 * i)],
-                         centres[static_cast<std::size_t>(3 * i + 1)],
-                         centres[static_cast<std::size_t>(3 * i + 2)]};
-    double centre2[3] = {centres[static_cast<std::size_t>(3 * j)],
-                         centres[static_cast<std::size_t>(3 * j + 1)],
-                         centres[static_cast<std::size_t>(3 * j + 2)]};
-    Water w1(rh1[i], rh2[i], ro[i], centre1, fh1[i], fh2[i], fo[i]);
-    Water w2(rh1[j], rh2[j], ro[j], centre2, fh1[j], fh2[j], fo[j]);
-    lennardJonesWithCutoff(w1, w2, energy);
-    coulombWithCutoff(w1, w2, energy, 1.0);
-    interactWithImage(w1, w2, energy);
-    interactWithImage(w2, w1, energy);
-  });
-#ifndef NDEBUG
+
+  // Called Vw-core in Zhu and Philpott.
+  walkImages(points.data(), nAtoms + nPt, cell, cutoff_, "TIP4P-Pt",
+             "TIP4P-Pt: two atoms coincide",
+             [&](int i, int j, double const d[3]) {
+               if (i < nAtoms and j >= nAtoms) {
+                 interactWithPt(d, i >= 2 * nWater, f + 3 * i,
+                                fPt + 3 * (j - nAtoms), energy);
+               }
+             });
+
+  // Molecule nWater + i is the mirror image of molecule i. Called Vw-cond in
+  // Zhu and Philpott.
   for (int i = 0; i < nWater; ++i) {
-    for (int a = 0; a < 3; a++) {
-      assert(not std::isnan(fh1[i][a]));
-      assert(not std::isnan(fh2[i][a]));
-      assert(not std::isnan(fo[i][a]));
-    }
+    molecules.push_back(molecules[i].mirrored());
   }
-#endif
+  walkMolecules(
+      molecules, cell, cutoff_, "TIP4P-Pt",
+      "TIP4P-Pt: an oxygen lies on another one or in the mirror plane",
+      [&](int i, int j, Molecule const &partner) {
+        int const k = j % nWater;
+        if (i >= nWater or (i != k and allFixed(fixed, nWater, i) and
+                            allFixed(fixed, nWater, k))) {
+          return;
+        }
+        Water w1 = water(i, molecules[i]);
+        if (j < nWater) {
+          Water w2 = water(j, partner);
+          lennardJonesWithCutoff(w1, w2, energy);
+          coulombWithCutoff(w1, w2, energy, 1.0);
+          return;
+        }
+        double fm[3][3] = {{0}};
+        Water w2(partner.h1, partner.h2, partner.o, partner.c, fm[0], fm[1],
+                 fm[2]);
+        // -2 is given as the relative permittivity. This value is not the
+        // permittivity of the metal which is infinite in the case of a perfect
+        // metal. It is the value (1+epsilon_r)/(1-epsilon_r) which is equal to
+        // -1 for a perfect metal. This value is the 'effective' permittivity
+        // for the interaction of a charge with a mirror image.
+        coulombWithCutoff(w1, w2, energy, -2.0);
+        // The image moves with molecule k, in the opposite direction along z.
+        Water source = water(k, molecules[k]);
+        double *const fk[3] = {source.fh1_, source.fh2_, source.fo_};
+        for (int site = 0; site < 3; ++site) {
+          fk[site][0] += fm[site][0];
+          fk[site][1] += fm[site][1];
+          fk[site][2] -= fm[site][2];
+        }
+      });
   assert(not std::isnan(energy) and not std::isinf(energy));
 }
 
-/** Interaction of one molecule of water with the whole platinum.
-@param[in, out]   water    Molecule of water. The forces are incremented.
-@param[in]  nPt   Number of Platinum atom.
-@param[in]  rPt   Positions of the platinum.
-@param[in, out] fPt     Forces on the platinum. The forces are incremented
+/** Interaction of an atom of water with an atom of platinum. Includes cutoff.
+@param[in]  d   Position of the atom of water less that of the platinum.
+@param[in]  isOxygen   True for an oxygen, false for a hydrogen.
+@param[in, out] "fWater, fPt"   Add the forces on both atoms.
 @param[in, out] energy Add the energy.
 */
 template <class P>
-void ZhuPhilpott<P>::interactWithCorePt(Water &water, int const nPt,
-                                        double const rPt[][3], double fPt[][3],
-                                        double &energy) {
-  for (int i = 0; i < nPt; ++i) {
-    double r[3], r1; // for distance between two atoms
-                     // Pt - O
-    distance(water.ro_, rPt[i], r, r1);
-    if (r1 <= cutoff_ - switchingWidth_) {
-      interactionPtO(water.ro_, rPt[i], water.fo_, fPt[i], energy);
-    } else if (r1 < cutoff_) {
-      double en = 0;
-      double fo[3] = {0}, fPtTmp[3] = {0};
-      interactionPtO(water.ro_, rPt[i], fo, fPtTmp, en);
-      switching(water.ro_, rPt[i], fo, fPtTmp, en);
-      energy += en;
-      for (int j = 0; j < 3; j++) {
-        water.fo_[j] += fo[j];
-        fPt[i][j] += fPtTmp[j];
-      };
-    };
-    // Pt - H1
-    distance(water.rh1_, rPt[i], r, r1);
-    if (r1 <= cutoff_ - switchingWidth_) {
-      interactionPtH(water.rh1_, rPt[i], water.fh1_, fPt[i], energy);
-    } else if (r1 < cutoff_) {
-      double en = 0;
-      double fh[3] = {0}, fPtTmp[3] = {0};
-      interactionPtH(water.rh1_, rPt[i], fh, fPtTmp, en);
-      switching(water.rh1_, rPt[i], fh, fPtTmp, en);
-      energy += en;
-      for (int j = 0; j < 3; j++) {
-        water.fh1_[j] += fh[j];
-        fPt[i][j] += fPtTmp[j];
-      };
-    };
-    // Pt - H2
-    distance(water.rh2_, rPt[i], r, r1);
-    if (r1 <= cutoff_ - switchingWidth_) {
-      interactionPtH(water.rh2_, rPt[i], water.fh2_, fPt[i], energy);
-    } else if (r1 < cutoff_) {
-      double en = 0;
-      double fh[3] = {0}, fPtTmp[3] = {0};
-      interactionPtH(water.rh2_, rPt[i], fh, fPtTmp, en);
-      switching(water.rh2_, rPt[i], fh, fPtTmp, en);
-      energy += en;
-      for (int j = 0; j < 3; j++) {
-        water.fh2_[j] += fh[j];
-        fPt[i][j] += fPtTmp[j];
-      };
-    };
-  };
-}
-
-template <class P>
-void ZhuPhilpott<P>::interactionPtO(double const R1[], double const R2[],
-                                    double F1[], double F2[], double &energy) {
-  double R12[3], F12[3] = {0}, r1, f1 = 0;
-  distance(R1, R2, R12, r1);
-  anisotropic(R12, F12, energy, P::epsilonOPt_, P::sigmaOPt_, P::alpha_);
-  isotropic10(r1, f1, energy, P::epsilonOPt_, P::sigmaOPt_, P::C10_O_);
-  for (int j = 0; j < 3; j++) {
-    F1[j] += F12[j] + f1 * R12[j] / r1;
-    F2[j] -= F12[j] + f1 * R12[j] / r1;
-  };
-}
-
-template <class P>
-void ZhuPhilpott<P>::interactionPtH(double const R1[], double const R2[],
-                                    double F1[], double F2[], double &energy) {
-  double R12[3], F12[3] = {0}, r1, f1 = 0;
-  distance(R1, R2, R12, r1);
-  anisotropic(R12, F12, energy, P::epsilonHPt_, P::sigmaHPt_, P::alpha_);
-  isotropic10(r1, f1, energy, P::epsilonHPt_, P::sigmaHPt_, P::C10_H_);
-  for (int j = 0; j < 3; j++) {
-    F1[j] += F12[j] + f1 * R12[j] / r1;
-    F2[j] -= F12[j] + f1 * R12[j] / r1;
-  };
+void ZhuPhilpott<P>::interactWithPt(double const d[], bool isOxygen,
+                                    double fWater[], double fPt[],
+                                    double &energy) {
+  double const r = norm(d);
+  if (r >= cutoff_) {
+    return;
+  }
+  double const epsilon = isOxygen ? P::epsilonOPt_ : P::epsilonHPt_;
+  double const sigma = isOxygen ? P::sigmaOPt_ : P::sigmaHPt_;
+  double const C10 = isOxygen ? P::C10_O_ : P::C10_H_;
+  double force[3] = {0}, radial = 0.0, en = 0.0;
+  anisotropic(d, force, en, epsilon, sigma, P::alpha_);
+  isotropic10(r, radial, en, epsilon, sigma, C10);
+  for (int k = 0; k < 3; ++k) {
+    force[k] += radial * d[k] / r;
+  }
+  if (r > cutoff_ - switchingWidth_) {
+    double const platinum[3] = {0};
+    double opposite[3] = {-force[0], -force[1], -force[2]};
+    switching(d, platinum, force, opposite, en);
+  }
+  for (int k = 0; k < 3; ++k) {
+    fWater[k] += force[k];
+    fPt[k] -= force[k];
+  }
+  energy += en;
 }
 
 /** Anisotropic interaction between water and platinum.
@@ -452,49 +375,6 @@ void ZhuPhilpott<P>::isotropic10(double const distance, double &force,
   s10 *= s10;
   energy += -4.0 * epsilon * C10 * s10;
   force -= 40.0 * epsilon * C10 * s10 / distance;
-}
-
-/** Interactions of a molecule with an image.
-Coulomb interaction between @a w1 and the image of @a w2. Includes cutoff.
-@param[in, out] w1 Molecule 1.
-@param[in, out] w2 Molecule 2.
-@param[in, out] U Add the potential energy to @a U.
-@note Does not include the interaction of @a w2 with the image of @a w1. For
-this you must explicitely call interactWithImage(w2, w1, U).
-*/
-template <class P>
-void ZhuPhilpott<P>::interactWithImage(Water &w1, Water &w2, double &U) {
-  // f is used to store the force on the atoms' images. These forces have no use
-  // and are at the end discarded. we use the same vector to store of the forces
-  // even when they are on different atoms' images.
-  double r[4][3], f[3][3] = {{0}};
-  for (int k = 0; k < 2; k++) {
-    r[0][k] = w2.rh1_[k];
-    r[1][k] = w2.rh2_[k];
-    r[2][k] = w2.ro_[k];
-    r[3][k] = w2.rc_[k];
-  };
-  // mirror about plane at z=0.
-  r[0][2] = -w2.rh1_[2];
-  r[1][2] = -w2.rh2_[2];
-  r[2][2] = -w2.ro_[2];
-  r[3][2] = -w2.rc_[2];
-  Water w2m(r[0], r[1], r[2], r[3], f[0], f[1], f[2]);
-  // -2 is given as the relative permittivity. This value is not the
-  // permittivity of the metal which is infinite in the case of a perfect metal.
-  // It is the value (1+epsilon_r)/(1-epsilon_r) which is equal to -1 for a
-  // perfect metal. This value is the 'effective' permittivity for the
-  // interaction of a charge with a mirror image.
-  coulombWithCutoff(w1, w2m, U, -2.0);
-  for (int k = 0; k < 2; k++) {
-    w2.fh1_[k] += f[0][k];
-    w2.fh2_[k] += f[1][k];
-    w2.fo_[k] += f[2][k];
-  };
-  // mirror about plane
-  w2.fh1_[2] -= f[0][2];
-  w2.fh2_[2] -= f[1][2];
-  w2.fo_[2] -= f[2][2];
 }
 
 /** Coulomb interaction between two molecules within the swithcing zone.

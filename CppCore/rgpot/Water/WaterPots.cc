@@ -5,13 +5,14 @@
 #include "rgpot/Water/tip4p_ccl.hpp"
 #include "rgpot/Water/zhu_philpott.hpp"
 
+#include <algorithm>
 #include <mutex>
 #include <stdexcept>
 
 namespace rgpot {
 namespace {
 
-constexpr uint64_t kKernelVersion = 1;
+constexpr uint64_t kKernelVersion = 2;
 
 uint64_t hashWater(uint64_t kind, const WaterConfig &config) {
   Fnv1a fp;
@@ -32,10 +33,10 @@ void prepare(const ForceInput &in, ForceOut *out) {
   clearStress(out);
 }
 
-void diagonalBox(const double *box, double diag[3]) {
-  diag[0] = box[0];
-  diag[1] = box[4];
-  diag[2] = box[8];
+forcefields::Cell cellOf(const ForceInput &in) {
+  forcefields::Cell cell;
+  std::copy_n(in.box, cell.size(), cell.begin());
+  return cell;
 }
 
 } // namespace
@@ -79,12 +80,10 @@ void TIP4PPot::forceImpl(const ForceInput &in, ForceOut *out) const {
     throw std::invalid_argument(
         "TIP4PPot expects atoms ordered as hydrogen pairs then oxygens");
   }
-  double diag[3];
-  diagonalBox(in.box, diag);
   double energy = 0.0;
   {
     std::lock_guard<std::mutex> lock(m_impl->mtx);
-    m_impl->kernel.computeHH_O_(n, in.pos, out->F, energy, diag);
+    m_impl->kernel.computeHH_O_(n, in.pos, out->F, energy, cellOf(in));
   }
   out->energy = energy;
 }
@@ -107,12 +106,10 @@ void SPCEPot::forceImpl(const ForceInput &in, ForceOut *out) const {
     throw std::invalid_argument(
         "SPCEPot expects atoms ordered as hydrogen pairs then oxygens");
   }
-  double diag[3];
-  diagonalBox(in.box, diag);
   double energy = 0.0;
   {
     std::lock_guard<std::mutex> lock(m_impl->mtx);
-    m_impl->kernel.computeHH_O_(n, in.pos, out->F, energy, diag);
+    m_impl->kernel.computeHH_O_(n, in.pos, out->F, energy, cellOf(in));
   }
   out->energy = energy;
 }
@@ -148,13 +145,11 @@ void TIP4PPtPot::forceImpl(const ForceInput &in, ForceOut *out) const {
     throw std::invalid_argument(
         "TIP4PPtPot atom count does not match the water and platinum split");
   }
-  double diag[3];
-  diagonalBox(in.box, diag);
   double energy = 0.0;
   {
     std::lock_guard<std::mutex> lock(m_impl->mtx);
-    m_impl->kernel.computeHH_O_Pt_(nWater, nPt, in.pos, out->F, energy, diag,
-                                   nullptr);
+    m_impl->kernel.computeHH_O_Pt_(nWater, nPt, in.pos, out->F, energy,
+                                   cellOf(in));
   }
   out->energy = energy;
 }

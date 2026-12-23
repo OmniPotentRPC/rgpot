@@ -6,6 +6,12 @@
 // (client/potentials/Water and client/potentials/Water_Pt), BSD-3-Clause,
 // copyright the eOn Development Team. The eOn wrappers call them with a
 // cutoff of 8.5 angstrom and a switching width of 1.0 angstrom.
+//
+// Each of the three sums every periodic image within the cutoff, in a cell of
+// any shape. An edge of length zero in a cell at right angles is an open
+// direction. forceImpl throws std::invalid_argument for a singular cell and
+// for a coordinate that is not finite, and std::domain_error when two oxygens
+// coincide.
 
 #include <cstdint>
 #include <memory>
@@ -16,7 +22,9 @@
 namespace rgpot {
 
 /// Cutoff and switching width shared by the flexible water kernels.
-/// The defaults are the values the eOn wrappers pass.
+/// The defaults are the values the eOn wrappers pass. The constructors throw
+/// std::invalid_argument unless the cutoff is finite and above zero and the
+/// width is between zero and the cutoff.
 struct WaterConfig {
   double cutoff = 8.5;
   double switching_width = 1.0;
@@ -82,7 +90,10 @@ private:
 };
 
 /// TIP4P water on platinum (Zhu-Philpott). Hydrogens come in pairs at the
-/// front, then the oxygens, then the platinum atoms.
+/// front, then the oxygens, then the platinum atoms. The metal is a mirror in
+/// the plane z = 0, and forceImpl throws std::invalid_argument for a cell that
+/// this mirror does not map onto itself. An oxygen in that plane, or one that
+/// coincides with a platinum atom, is a std::domain_error.
 class TIP4PPtPot : public Potential<TIP4PPtPot> {
 public:
   TIP4PPtPot();

@@ -446,6 +446,7 @@ doccheck_examples | tests python posix | custom timeout=1200 suite=docs | @meson
 
 # Meson-only.
 WaterPotTest | tests core water | unit water_pot_test WaterPotTest.cc | @water
+WaterMultiImageTest | tests core water | unit water_multi_image_test WaterMultiImageTest.cc | @water
 # OpenMP threads spin while waiting. Beside other tests they slow a hot
 # cluster SCF by more than a hundredfold.
 # Headroom over the 30 second default for the stress finite difference
