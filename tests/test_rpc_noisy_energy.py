@@ -5,7 +5,8 @@ The potentials here are in-process stand-ins for the Cap'n Proto client, as
 in test_rpc_orbital_key.py. One answers as a QMCPACK server does (an energy,
 its standard error and sample count, forcesValid false, no forces); one
 answers as a server that predates those fields, whose reply objects do not
-have them at all.
+have them at all; and one as a server of a fitted model (forces, and the
+standard deviation of an energy that is not sampled).
 """
 
 from __future__ import annotations
@@ -124,6 +125,22 @@ class LegacyPotential:
         return Reply()
 
 
+class ModelPotential(LegacyPotential):
+    """Answers as potserv does for the GPR backend."""
+
+    async def getCapabilities(self):
+        reply = await super().getCapabilities()
+        reply.capabilities.energyStochastic = False
+        return reply
+
+    async def calculate(self, fip):
+        reply = await super().calculate(fip)
+        reply.result.energyUncertainty = 0.0125
+        reply.result.energySamples = 0
+        reply.result.forcesValid = True
+        return reply
+
+
 def _calculator(potential):
     rpc = _rpc_module()
     calculator = object.__new__(rpc.RgpotRpcCalculator)
@@ -186,6 +203,27 @@ def test_ase_properties_follow_the_stochastic_capability() -> None:
             atoms.get_forces()
         with pytest.raises(PropertyNotImplementedError, match="no forces"):
             calculator.calculate(atoms, ["forces"], all_changes)
+    finally:
+        calculator._loop.close()
+
+
+def test_a_fitted_model_states_its_deviation_beside_the_forces() -> None:
+    calculator = _calculator(ModelPotential())
+    atoms = Atoms("O", positions=[[0.0, 0.0, 0.0]])
+    try:
+        calculator.calculate(atoms, ["energy", "forces"], all_changes)
+        assert not calculator.energy_stochastic
+        assert calculator.implemented_properties == [
+            "energy",
+            "free_energy",
+            "forces",
+        ]
+        assert calculator.results["forces"].tolist() == [[0.25, 0.0, -0.25]]
+        assert calculator.results["energy_uncertainty"] == 0.0125
+        assert calculator.results["energy_samples"] == 0
+        atoms.calc = calculator
+        assert calculator.get_energy_uncertainty(atoms) == 0.0125
+        assert calculator.get_energy_samples(atoms) == 0
     finally:
         calculator._loop.close()
 

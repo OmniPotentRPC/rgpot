@@ -20157,9 +20157,11 @@ get_energy_uncertainty(atoms=None)
 - Outputs :: one standard error of the energy
   (`PotentialResult.energyUncertainty`), evaluating the energy first when there
   is no current result.
-  It is 0.0 for a server whose energy is not sampled.
+  The `GPR` backend samples nothing, and the number is the standard deviation of
+  the energy that its model predicts.
+  It is 0.0 for a server that states none.
   The same number is `results["energy_uncertainty"]` after a calculation against
-  a stochastic server.
+  a server that states one.
 - Errors :: as `calculate`.
 
 #### `rgpot.ase.RgpotRpcCalculator.get_energy_samples`
@@ -20174,7 +20176,7 @@ get_energy_samples(atoms=None)
   (`PotentialResult.energySamples`), or 0 for a server whose energy is not
   sampled.
   The same number is `results["energy_samples"]` after a calculation against a
-  stochastic server.
+  server that states an uncertainty.
 - Errors :: as `calculate`.
 
 #### `rgpot.ase.RgpotRpcCalculator.calculate`
