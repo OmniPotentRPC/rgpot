@@ -14098,6 +14098,25 @@ std::printf("\n%s, %zu rows\n", pot.libraryVersion().c_str(),
             pot.report().observations);
 ```
 
+A Rust host writes the same choice into a `GprParams` message, opens the engine
+library with it and asks for the variance:
+
+```rust
+let mut message = capnp::message::Builder::new_default();
+let mut model = message.init_root::<gpr_params::Builder>().init_model();
+model.set_model_path("/work/h2co/gp-state.npz");
+model.set_library_path("/opt/gpridge/lib/libgpridge.so");
+let words = capnp::serialize::write_message_to_words(&message);
+let mut engine = unsafe { EnginePotential::load(path, &words) }?;
+let answer = engine.force_with_variance(&request, None)?;
+let deviation = answer.variance.sqrt();
+```
+
+`path` names `libgpr_model_engine.so`, and `request` is an `EngineRequest` with
+the atoms of the training data.
+The crate needs its features `engine` and `schema`;
+`gpr_params` is in the module `rgpot_core::Potentials_capnp`.
+
 #### Literature
 
 - Koistinen, Dagbjartsdóttir, Ásgeirsson, Vehtari and Jónsson, J. Chem.
