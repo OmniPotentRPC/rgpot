@@ -7,13 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- towncrier release notes start -->
 
-## [3.10.0] - 2026-12-20
+## [3.10.0] - 2026-12-23
 
 [3.10.0]: https://github.com/OmniPotentRPC/rgpot/tree/v3.10.0
 
 ### Added
 
 - Added zero-telemetry Meerkat adoption statistics (`/stats` page and weekly workflow) and method-aware Rust/Python runtime citation hooks (`citations.toml`).
+  A Python process that called `evaluate_metatomic` lists the works to cite on stderr when it exits.
+  `NO_CITE=1`, `RG_NO_CITE=1` or `RGPOT_NO_CITE=1` turns that notice off, and `rgpot.citation_bibtex()` returns the BibTeX entries.
 - CuH2Pot publishes the Cauchy stress when a stress is requested.
   The tensor is the strain derivative of the copper-hydrogen energy,
   in eV per cubic Angstrom. A force-only call leaves the stress unset.
@@ -356,10 +358,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `rgpot-pair` accumulates Sutton-Chen FCC lattice sums with rgsafemath, retaining small shell contributions at large inverse powers. Building the Rust workspace requires Rust 1.89 or later.
 - rgpot-pair turns floating-point contraction off for the Morse and Gupta C kernels under clang-cl, and passes /fp:precise to MSVC in place of a GCC option it ignored. GCC and Clang builds keep -ffp-contract=off.
 
+### Miscellaneous
+
+- Refreshed the weekly public adoption statistics and regenerated `llms-full.txt`.
+
 
 ## [3.9.0] - 2026-12-04
 
 [3.9.0]: https://github.com/OmniPotentRPC/rgpot/tree/v3.9.0
+
+This version was not published.
+Its changes reach the registries with 3.10.0.
 
 ### Added
 

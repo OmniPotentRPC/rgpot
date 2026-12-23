@@ -42372,10 +42372,6 @@ source of truth.
 Edit `docs/newsfragments/`, never hand-write `## [X.Y.Z]` sections above the
 towncrier marker.
 
-## Unreleased
-
-Refreshed the weekly public adoption statistics and regenerated `llms-full.txt`.
-
 ---
 
 # Citing rgpot
