@@ -2458,6 +2458,8 @@ rgpot_lammpc_potential(const void *config_capnp, size_t config_capnp_size,
 - Inputs ::
   =config_capnp= and =config_capnp_size=, a flat =PotentialConfig= whose =lammps= arm is =LammpsParams=, and =engine_path=.
   A non-empty =engine_path= is the only library tried.
+  The file behind a link is opened, so a link that was pointed at another engine
+  loads that engine.
   An empty =engine_path= tries =LAMMPC_LIBRARY= and =RGPOT_LAMMPC_ENGINE= when
   either is set and not empty, and nothing after them; with neither set it
   searches =liblammpc.so=, =./liblammpc.so= and the macOS and Windows names.
@@ -2750,7 +2752,7 @@ After the variables each search tries =lib<stem>.so=, =./lib<stem>.so=, the
 =.dylib= names and =<stem>.dll=, then the directories of =EON_POTENTIALS_PATH=
 and =RGPOT_ENGINE_PATH=.
 - Errors ::
-  =std::invalid_argument= for bytes that are not a =PotentialConfig= message, for the =none=, =potlib= and =external= arms (rgpot has no backend for them), for =d3=, =d4=, =tblite=, =skala=, =cp2k= and =expr= in a build without =-Dwith_dftd3=,
+  =std::invalid_argument= for bytes that are not a =PotentialConfig= message, for the =none=, =potlib= and =external= arms (rgpot has no backend for them), for the =eamTable= arm (=rgpot::EAMTablePot= takes the table file instead), for =d3=, =d4=, =tblite=, =skala=, =cp2k= and =expr= in a build without =-Dwith_dftd3=,
   =-Dwith_dftd4=, =-Dwith_tblite=, =-Dwith_skala=, =-Dwith_cp2k= or
   =-Dwith_expr= (the message names the option), for a =mopac= arm that sets
   =epsilon=, =solver=, =extraKeywords= or =cell= (=MOPACPot= takes none of

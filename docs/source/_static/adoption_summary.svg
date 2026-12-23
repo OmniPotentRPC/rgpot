@@ -9,14 +9,14 @@
   </style>
   <rect class="bg" x="0" y="0" width="760" height="192" rx="12" />
   <text class="title" x="24" y="32">rgpot Cumulative Downloads by Channel</text>
-  <text class="sub" x="24" y="50">Updated 2026-12-13 UTC | Total tracked downloads: 23,992</text>
+  <text class="sub" x="24" y="50">Updated 2026-12-21 UTC | Total tracked downloads: 26,693</text>
   <text class="lbl" x="24" y="86">crates.io: rgpot-core</text>
   <rect class="track" x="215" y="71" width="435" height="20" rx="5" />
   <rect x="215" y="71" width="435" height="20" rx="5" fill="#6366f1" />
-  <text class="val" x="664" y="86">17,638</text>
+  <text class="val" x="664" y="86">19,657</text>
   <text class="lbl" x="24" y="130">PyPI: rgpot</text>
   <rect class="track" x="215" y="115" width="435" height="20" rx="5" />
-  <rect x="215" y="115" width="157" height="20" rx="5" fill="#0ea5e9" />
-  <text class="val" x="664" y="130">6,354</text>
+  <rect x="215" y="115" width="156" height="20" rx="5" fill="#0ea5e9" />
+  <text class="val" x="664" y="130">7,036</text>
   <text class="sub" x="24" y="178">Sources: pypistats.org (non-mirror), crates.io | Zero runtime telemetry.</text>
 </svg>

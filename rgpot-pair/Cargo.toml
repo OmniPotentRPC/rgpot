@@ -15,4 +15,4 @@ include = ["build.rs", "src/**/*.rs", "csrc/**/*", "README.md", "Cargo.toml"]
 cc = "1.4.2"
 
 [dependencies]
-rgsafemath-core = "0.7"
+rgsafemath-core = "0.10.1"

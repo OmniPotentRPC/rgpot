@@ -1,6 +1,7 @@
 // MIT License
 // Copyright 2023--present rgpot developers
 
+#include "rgpot/LongRange/Compensate.hpp"
 #include "rgpot/LongRange/CudaPath.hpp"
 #include "rgpot/LongRange/Dispersion.hpp"
 #include "rgpot/LongRange/FastD3.hpp"
@@ -2511,6 +2512,34 @@ void test_capped_phase_team() {
   rgpot::lr::caller_team() = 1;
 }
 
+// Doubles near 1e16 are 2 apart, so a plain sum drops each unit term and
+// only the compensation carries it. The terms are read through volatile
+// objects, so the compiler cannot fold the sums.
+void test_compensated_sum() {
+  const volatile double large = 1.0e16;
+  const volatile double unit = 1.0;
+  rgpot::lr::Neumaier whole;
+  whole.add(large);
+  for (int i = 0; i < 1000; ++i) {
+    whole.add(unit);
+  }
+  whole.add(-large);
+  check(whole.total() == 1000.0,
+        "a compensated sum keeps the terms below its spacing");
+
+  rgpot::lr::Neumaier first;
+  rgpot::lr::Neumaier second;
+  first.add(large);
+  second.add(-large);
+  for (int i = 0; i < 500; ++i) {
+    first.add(unit);
+    second.add(unit);
+  }
+  first.add(second);
+  check(first.total() == 1000.0,
+        "merging two partial sums keeps both compensations");
+}
+
 // Paths the ladder does not take: a spline order other than 5, a team that
 // has to grow, a non-finite coordinate, and a D4 system past the dense
 // cutoff so the conjugate gradient runs.
@@ -2650,6 +2679,7 @@ int main() {
   omp_set_num_threads(1);
 #endif
   try {
+    test_compensated_sum();
     test_lists();
     test_duallist_skin_sequences();
     test_list_edges();

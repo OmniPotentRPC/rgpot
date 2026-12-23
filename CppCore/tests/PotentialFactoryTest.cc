@@ -433,6 +433,13 @@ TEST_CASE("arms this build cannot construct are refused by name", "[factory]") {
     config.initExternal();
     REQUIRE_THROWS_AS(rgpot::makePotential(config.asReader()), std::invalid_argument);
   }
+  SECTION("eamTable is in the schema of this build") {
+    config.initEamTable();
+    REQUIRE_THROWS_MATCHES(
+        rgpot::makePotential(config.asReader()), std::invalid_argument,
+        Catch::Matchers::MessageMatches(ContainsSubstring("eamTable arm") &&
+                                        !ContainsSubstring("newer than")));
+  }
 #ifndef RGPOT_HAS_CP2K
   SECTION("cp2k without -Dwith_cp2k") {
     config.initCp2k();
