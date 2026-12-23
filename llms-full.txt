@@ -7018,8 +7018,9 @@ From the header of `CppCore/rgpot/SuttonChen/SuttonChenPot.cc` and the kernel:
 - `epsilon` sets the energy unit and `a` the length unit, so a reduced result is
   rescaled by multiplying the energy by `epsilon` and the coordinates by `a`.
 
-Periodic evaluation uses the minimum image and throws `std::invalid_argument`
-for a cutoff that is not positive; otherwise no cell folding happens.
+With `periodic` set, the sum runs over every image within the cutoff, and a
+cutoff that is not positive throws `std::invalid_argument`.
+Without it no cell folding happens.
 
 #### Parameters
 
@@ -15352,8 +15353,10 @@ The convention and the checks are in the
 ### Set up the potential
 
 Start from a parameter row and make it periodic.
-Keep the cutoff under half the smallest face spacing of the cell, since periodic
-evaluation keeps one image of each partner.
+Periodic evaluation sums every image within the cutoff, so the cutoff may exceed
+the cell.
+While it stays under half the smallest face spacing of the cell, one image of
+each partner is that sum, and the call uses the stored neighbour list.
 A periodic configuration with a cutoff that is not positive makes the
 constructor throw `std::invalid_argument`.
 
@@ -16753,6 +16756,8 @@ refuses a negative periodic edge.
 `rgpot::nlist::visitHalfImages` (`rgpot/nlist/MultiImage.hpp`), which the
 tabulated EAM potentials use on a cell thinner than twice the cutoff, sums every
 image of every pair inside the cutoff, and an atom's own images.
+`visitInclusiveHalfImages` does the same and keeps a pair on the cutoff; the
+pair potentials and Sutton-Chen use it.
 On an orthogonal cell the atoms are binned, each bin at least as wide as the
 cutoff, and the lattice shifts of a neighbour-bin pair are enumerated.
 A sheared cell and a geometry those bins cannot cover read the same linkcell row
@@ -40833,10 +40838,15 @@ The reduced 10-8 well is 295.4645 epsilon, which is 5.860 eV for platinum and
 The default cutoff is 40 in the coordinate unit, with no energy shift.
 `cutoff = 0` keeps every pair.
 Cluster evaluation does not fold the cell.
-Periodic evaluation uses the minimum image and needs a positive cutoff and a
-cell; otherwise it throws `std::invalid_argument`.
+Periodic evaluation sums every image within the cutoff and needs a positive
+cutoff and a cell; otherwise it throws `std::invalid_argument`.
 Pairs come from the shared neighbour layer (`nlist::updateCells`), with a skin
 of one fifth of the cutoff, or none in `nlist::Mode::Stream`.
+That layer keeps one image of each partner, which is the whole sum while twice
+the cutoff is below every face spacing of the cell.
+A periodic call on a shorter cell takes the images from
+`nlist::visitInclusiveHalfImages` instead, an atom's own images included, on the
+calling thread and without a stored list.
 With `cutoff = 0` the layer searches without a bound: it bins nothing, stores no
 list, and each pass takes the pairs straight from the coordinates, in the order
 of the one bin that a search wider than the cluster gives.
@@ -40958,9 +40968,8 @@ served to a caller that asked for one.
 The C entry point `rgpot_sutton_chen_energy_forces` and `rgpot_sc_config` do not
 carry the flag.
 
-Periodic evaluation keeps one image of each partner.
-The stress, like the energy, is the whole sum only while the cutoff is under
-half the smallest face spacing of the cell.
+The stress, like the energy, is the sum over every image within the cutoff,
+whatever the size of the cell.
 
 ### Checks
 
@@ -42315,6 +42324,10 @@ In a cell with an edge shorter than the cutoff they left out the images of an at
 In a cell below twice the cutoff the forces of `SWPot` and `LenoskyPot`, and the energy and forces of `EDIPPot`, missed the triplets that end on two images of one atom.
 `EDIPPot` accepts cells thinner than its cutoff.
 The Python calculator avoided these errors by tiling such cells, unless `tile_short_cells` was false.
+
+`SuttonChenPot` with `periodic` set, and `rgpot_sutton_chen_energy_forces`, sum every periodic image within the cutoff.
+In a cell with a face spacing of at most twice the cutoff they took the nearest image of each partner and left out the images of an atom itself, so energy, forces and stress were wrong without a message: four gold atoms near the fcc sites of a cubic 4.08 Angstrom cell gave -10.186 eV for -15.073 eV with a cutoff of 8 Angstrom.
+A primitive cell with a zero on its diagonal is a cell as well: one atom in it had no energy, and more atoms were refused.
 
 ---
 

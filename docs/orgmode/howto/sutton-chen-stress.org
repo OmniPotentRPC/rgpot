@@ -14,8 +14,10 @@ The convention and the checks are in the
 ** Set up the potential
 
 Start from a parameter row and make it periodic.
-Keep the cutoff under half the smallest face spacing of the cell, since periodic
-evaluation keeps one image of each partner.
+Periodic evaluation sums every image within the cutoff, so the cutoff may exceed
+the cell.
+While it stays under half the smallest face spacing of the cell, one image of
+each partner is that sum, and the call uses the stored neighbour list.
 A periodic configuration with a cutoff that is not positive makes the
 constructor throw =std::invalid_argument=.
 

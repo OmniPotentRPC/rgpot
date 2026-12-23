@@ -14,11 +14,13 @@
 #include <fstream>
 #include <sstream>
 #include <string>
+#include <type_traits>
 #include <vector>
 
 #include <catch2/catch_all.hpp>
 
 #include "rgpot/ForceStructs.hpp"
+#include "rgpot/PerAtom.hpp"
 #include "rgpot/nlist/MultiImage.hpp"
 #include "rgpot/stress.hpp"
 
@@ -190,43 +192,56 @@ void requireGradient(Pot &pot, const Frame &frame, const Result &result,
   }
 }
 
-/// The cell repeated until each pair has at most one image in range has the
-/// same energy per cell, forces and stress. This needs no reference.
-template <typename Pot>
-void requireSupercell(Pot &pot, const Frame &frame, const Result &result,
-                      bool stress) {
+/// The cell repeated until each pair has at most one image in range.
+struct Supercell {
+  double copies = 1.0;
+  std::vector<int> numbers;
+  std::vector<double> positions;
+  std::array<double, 9> cell{};
+};
+
+inline Supercell repeated(const Frame &frame) {
   std::array<int, 3> repeat{};
   for (int axis = 0; axis < 3; ++axis) {
     repeat[axis] = 1 + static_cast<int>(
                            2.0 * frame.cutoff /
                            rgpot::nlist::faceSpacing(frame.cell.data(), axis));
   }
-  const double copies = 1.0 * repeat[0] * repeat[1] * repeat[2];
-  std::vector<int> numbers;
-  std::vector<double> positions;
+  Supercell wide;
+  wide.copies = 1.0 * repeat[0] * repeat[1] * repeat[2];
   for (int a = 0; a < repeat[0]; ++a) {
     for (int b = 0; b < repeat[1]; ++b) {
       for (int c = 0; c < repeat[2]; ++c) {
-        numbers.insert(numbers.end(), frame.numbers.begin(),
-                       frame.numbers.end());
+        wide.numbers.insert(wide.numbers.end(), frame.numbers.begin(),
+                            frame.numbers.end());
         for (std::size_t k = 0; k < frame.positions.size(); ++k) {
-          positions.push_back(frame.positions[k] + a * frame.cell[k % 3] +
-                              b * frame.cell[3 + k % 3] +
-                              c * frame.cell[6 + k % 3]);
+          wide.positions.push_back(frame.positions[k] + a * frame.cell[k % 3] +
+                                   b * frame.cell[3 + k % 3] +
+                                   c * frame.cell[6 + k % 3]);
         }
       }
     }
   }
-  std::array<double, 9> cell = frame.cell;
   for (std::size_t k = 0; k < 9; ++k) {
-    cell[k] *= repeat[k / 3];
+    wide.cell[k] = repeat[k / 3] * frame.cell[k];
   }
-  const Result wide = evaluate(pot, numbers, positions, cell, stress);
+  return wide;
+}
+
+/// The repeated cell has the same energy per cell, forces and stress. This
+/// needs no reference.
+template <typename Pot>
+void requireSupercell(Pot &pot, const Frame &frame, const Result &result,
+                      bool stress) {
+  const Supercell cell = repeated(frame);
+  const double copies = cell.copies;
+  const Result wide =
+      evaluate(pot, cell.numbers, cell.positions, cell.cell, stress);
   using Catch::Matchers::WithinAbs;
   INFO(copies << " copies");
   REQUIRE_THAT(result.energy,
                WithinAbs(wide.energy / copies, energyBound(frame, copies)));
-  for (std::size_t k = 0; k < positions.size(); ++k) {
+  for (std::size_t k = 0; k < wide.forces.size(); ++k) {
     INFO("force component " << k);
     REQUIRE_THAT(wide.forces[k],
                  WithinAbs(result.forces[k % frame.positions.size()],
@@ -241,8 +256,76 @@ void requireSupercell(Pot &pot, const Frame &frame, const Result &result,
   }
 }
 
+struct PerAtom {
+  double energy = 0.0;
+  std::vector<double> energies;
+  std::vector<double> virials;
+};
+
+template <typename Pot>
+PerAtom evaluatePerAtom(Pot &pot, const std::vector<int> &numbers,
+                        const std::vector<double> &positions,
+                        const std::array<double, 9> &cell) {
+  PerAtom atoms{.energies = std::vector<double>(numbers.size()),
+                .virials = std::vector<double>(6 * numbers.size())};
+  std::vector<double> forces(positions.size());
+  rgpot::ForceOut out{};
+  out.F = forces.data();
+  rgpot::invokeForcePerAtom(pot,
+                            rgpot::ForceInput{.nAtoms = numbers.size(),
+                                              .pos = positions.data(),
+                                              .atmnrs = numbers.data(),
+                                              .box = cell.data()},
+                            &out,
+                            {atoms.energies.data(), atoms.virials.data()});
+  atoms.energy = out.energy;
+  return atoms;
+}
+
+/// The per-atom terms add up to the totals, and are those of the same atom in
+/// the repeated cell.
+template <typename Pot>
+void requirePerAtom(Pot &pot, const Frame &frame, const Result &result,
+                    bool stress) {
+  using Catch::Matchers::WithinAbs;
+  const PerAtom atoms =
+      evaluatePerAtom(pot, frame.numbers, frame.positions, frame.cell);
+  const std::size_t n = frame.numbers.size();
+  double energy = 0.0;
+  std::array<double, 6> virial{};
+  for (std::size_t a = 0; a < n; ++a) {
+    energy += atoms.energies[a];
+    for (std::size_t k = 0; k < 6; ++k) {
+      virial[k] += atoms.virials[6 * a + k];
+    }
+  }
+  REQUIRE_THAT(atoms.energy, WithinAbs(result.energy, energyBound(frame)));
+  REQUIRE_THAT(energy, WithinAbs(result.energy, energyBound(frame)));
+  const std::array<std::size_t, 6> voigt{0, 4, 8, 5, 2, 1};
+  const double volume = rgpot::cellVolume(frame.cell.data());
+  for (std::size_t k = 0; stress && k < 6; ++k) {
+    INFO("virial component " << k);
+    REQUIRE_THAT(virial[k], WithinAbs(-volume * result.stress[voigt[k]],
+                                      strainBound(frame)));
+  }
+  const Supercell cell = repeated(frame);
+  const PerAtom wide =
+      evaluatePerAtom(pot, cell.numbers, cell.positions, cell.cell);
+  for (std::size_t a = 0; a < wide.energies.size(); ++a) {
+    INFO("atom " << a << " of the repeated cell");
+    REQUIRE_THAT(wide.energies[a], WithinAbs(atoms.energies[a % n],
+                                             energyBound(frame, cell.copies)));
+    for (std::size_t k = 0; k < 6; ++k) {
+      REQUIRE_THAT(wide.virials[6 * a + k],
+                   WithinAbs(atoms.virials[6 * (a % n) + k],
+                             strainBound(frame, cell.copies)));
+    }
+  }
+}
+
 /// Every frame of `file` against its reference, against differences of the
-/// energy and against the repeated cell.
+/// energy and against the repeated cell. A potential with per-atom output has
+/// that checked as well.
 template <typename Pot> void requireFrames(Pot &&pot, const std::string &file) {
   using Catch::Matchers::WithinAbs;
   const bool stress = pot.caps().stress;
@@ -270,6 +353,9 @@ template <typename Pot> void requireFrames(Pot &&pot, const std::string &file) {
       }
       requireGradient(pot, frame, result, stress);
       requireSupercell(pot, frame, result, stress);
+      if constexpr (rgpot::PerAtomPotential<std::remove_cvref_t<Pot>>) {
+        requirePerAtom(pot, frame, result, stress);
+      }
     }
   }
 }

@@ -2,6 +2,7 @@
 sutton_chen = static_library(
     'sutton_chen',
     'SuttonChenPot.cc',
+    'SuttonChenImages.cc',
     'SuttonChenScales.cc',
     dependencies: _deps,
     # Contraction off, from _args in CppCore/meson.build. The force pass
