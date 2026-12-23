@@ -35574,13 +35574,16 @@ The four ABIs keep their own prefixes: `nwchemc_`, `cpmdc_`,
 The generic engine table of [Engine plugin ABI](https://rgpot.rgoswami.me/reference/engine_abi.html) is a
 separate interface with its own units.
 
-The NWChem, CPMD and MOPAC engine libraries each ship with a stub that the
-repository builds: the stub exports the same symbols, reports `*_available` as
+For NWChem, CPMD and MOPAC the repository builds a stub, a static library that
+only the conformance test of each header links.
+The stub exports the symbols that the frontend calls, reports `*_available` as
 0, fails every evaluation and returns the version string
 `nwchemc-stub/1.0.0`, `cpmdc-stub/0.1.0` or `mopacc-stub/1.0.0`.
 CP2K has no stub: instead, the repository builds the shim
 `libcp2kc_rgpot` against `libcp2k` when `-Dwith_cp2k=enabled`.
-A frontend that finds only a stub reports that the embed is not available.
+A frontend never opens a stub.
+Without an engine library, or with one whose embed is not available, its first
+evaluation throws.
 The behaviour of a real engine beyond what the headers state is documented by
 its own project; this page states what the headers promise, what the stubs do
 and what the CP2K shim provides.
