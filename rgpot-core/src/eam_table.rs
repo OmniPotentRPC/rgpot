@@ -49,7 +49,7 @@ use std::fmt;
 use std::fs;
 use std::os::raw::c_int;
 use std::path::Path;
-use std::sync::Mutex;
+use std::sync::{Mutex, MutexGuard, PoisonError, TryLockError};
 
 use crate::potential::PotentialImpl;
 use crate::status::rgpot_status_t;
@@ -75,6 +75,12 @@ const HARTREE_BOHR: f64 = 27.2 * 0.529;
 
 /// Coefficients of one cubic of an interpolation table.
 const COEFFICIENTS: usize = 7;
+
+/// Relative margin on the reach of the pair search. The search measures
+/// folded coordinates and the evaluation the positions as given, so rounding
+/// can put one pair on different sides of the cutoff. The margin keeps such a
+/// pair in the rows, and the evaluation decides.
+const REACH_MARGIN: f64 = 1.0e-8;
 
 /// File layout of a table.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -514,9 +520,9 @@ impl<'a> Knot<'a> {
 
 /// A table with its cubics, and the evaluation of a geometry.
 ///
-/// The spline tables are fixed. The pair list is scratch behind a lock, so
-/// one instance answers one evaluation at a time, and a clone starts with
-/// an empty list.
+/// The spline tables are fixed. The pair list is scratch behind a lock. A
+/// call that finds another thread at the list searches for itself, so threads
+/// can share one instance. A clone starts with an empty list.
 pub struct EamTablePotential {
     table: EamTable,
     frho: Vec<Vec<f64>>,
@@ -544,10 +550,7 @@ impl Clone for EamTablePotential {
 
 impl fmt::Debug for EamTablePotential {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        let list = self
-            .list
-            .lock()
-            .unwrap_or_else(|poison| poison.into_inner());
+        let list = self.list();
         f.debug_struct("EamTablePotential")
             .field("periodic", &self.periodic)
             .field("skin", &self.skin)
@@ -647,7 +650,9 @@ impl EamTablePotential {
         self.skin
     }
 
-    /// How many times this instance has built its pair list.
+    /// How many times this instance has built its pair list. A call that
+    /// searched for itself, because another thread held the list, counts
+    /// neither here nor in [`Self::list_reuses`].
     pub fn list_builds(&self) -> u64 {
         self.list().builds
     }
@@ -662,10 +667,8 @@ impl EamTablePotential {
         self.list().last_reused
     }
 
-    fn list(&self) -> std::sync::MutexGuard<'_, ImageList> {
-        self.list
-            .lock()
-            .unwrap_or_else(|poison| poison.into_inner())
+    fn list(&self) -> MutexGuard<'_, ImageList> {
+        self.list.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
     /// The table this potential evaluates.
@@ -709,50 +712,33 @@ impl EamTablePotential {
     /// Pairs inside the cutoff, each unordered pair once.
     ///
     /// `d` points from the image of `j` to `i`. A row with `i == j` is an
-    /// atom and one lattice image of itself. The list is rebuilt when it is
-    /// empty, the atom count, the cell or the elements differ, or an atom has
-    /// moved by more than half the skin from the positions of the last build.
-    /// The move is the raw Cartesian displacement, so a wrapped coordinate
-    /// rebuilds instead of keeping a shift that no longer belongs to it.
+    /// atom and one lattice image of itself. The kept list serves the call
+    /// unless [`ImageList::stale`] asks for a new search.
     fn pairs(
         &self,
         positions: &[f64],
         atomic_numbers: &[i32],
         cell: &[f64; 9],
     ) -> Result<Vec<Pair>, EamTableError> {
-        let n = positions.len() / 3;
-        if n == 0 {
-            return Ok(Vec::new());
-        }
-        let mut xyz = Vec::with_capacity(n);
-        for chunk in positions.chunks_exact(3) {
-            xyz.push([chunk[0], chunk[1], chunk[2]]);
-        }
-        let link = if self.periodic {
-            link_cell(cell)?
-        } else {
-            linkcell::Cell::ortho(1.0, 1.0, 1.0).expect("a unit cell is a valid box")
-        };
-        // A minimum image uses the rounded fractional coordinates of the raw
-        // displacement. Every other image subtracts the lattice vector of
-        // its shift.
-        let inverse = if self.periodic {
-            Some(cell_inverse(cell)?)
+        let lattice = if self.periodic {
+            Some(Lattice::new(cell)?)
         } else {
             None
         };
-        let mut list = self.list();
+        let xyz = positions.as_chunks::<3>().0.to_vec();
+        if xyz.is_empty() {
+            return Ok(Vec::new());
+        }
+        let mut shared = match self.list.try_lock() {
+            Ok(list) => Some(list),
+            Err(TryLockError::Poisoned(poison)) => Some(poison.into_inner()),
+            Err(TryLockError::WouldBlock) => None,
+        };
+        let mut own = ImageList::default();
+        let list = shared.as_deref_mut().unwrap_or(&mut own);
         if list.stale(&xyz, cell, atomic_numbers, self.skin) {
-            let reach = self.table.cutoff + self.skin;
-            let mut rows = image_rows(&xyz, &link, reach, self.periodic)?;
-            rows.sort_unstable_by(|a, b| (a.i, a.j, a.shift).cmp(&(b.i, b.j, b.shift)));
-            list.rows = rows;
-            list.reference = xyz.clone();
-            list.cell = *cell;
-            list.elements = atomic_numbers.to_vec();
-            list.ready = true;
-            list.builds += 1;
-            list.last_reused = false;
+            let reach = (self.table.cutoff + self.skin) * (1.0 + REACH_MARGIN);
+            list.build(&xyz, lattice.as_ref(), cell, atomic_numbers, reach)?;
         } else {
             list.reuses += 1;
             list.last_reused = true;
@@ -763,16 +749,9 @@ impl EamTablePotential {
             let from = xyz[row.i];
             let to = xyz[row.j];
             let raw = [from[0] - to[0], from[1] - to[1], from[2] - to[2]];
-            let d = if let Some(inverse) = &inverse {
-                let shift = link.lattice_shift(row.shift[0], row.shift[1], row.shift[2]);
-                let image = [raw[0] - shift[0], raw[1] - shift[1], raw[2] - shift[2]];
-                if rounded_shift(shift, inverse) == rounded_shift(raw, inverse) {
-                    nearest_image(raw, cell, inverse)
-                } else {
-                    image
-                }
-            } else {
-                raw
+            let d = match &lattice {
+                Some(lattice) => lattice.image(raw, row.shift, cell),
+                None => raw,
             };
             let r2 = d[0] * d[0] + d[1] * d[1] + d[2] * d[2];
             if r2 > 0.0 && r2 < cut2 {
@@ -932,6 +911,13 @@ struct ImageList {
 }
 
 impl ImageList {
+    /// Whether the rows no longer hold every pair of this geometry: there are
+    /// none, the atom count, the cell or the elements differ, or an atom has
+    /// moved by more than half the skin from the positions of the last build.
+    ///
+    /// The move is the raw Cartesian displacement. A coordinate wrapped back
+    /// into the cell therefore rebuilds the rows, whose shifts belong to the
+    /// positions as they were given.
     fn stale(&self, xyz: &[[f64; 3]], cell: &[f64; 9], elements: &[i32], skin: f64) -> bool {
         if !self.ready
             || self.reference.len() != xyz.len()
@@ -955,47 +941,145 @@ impl ImageList {
             let d2 = (point[0] - reference[0]).powi(2)
                 + (point[1] - reference[1]).powi(2)
                 + (point[2] - reference[2]).powi(2);
-            if !(d2 <= limit2) {
+            if d2.is_nan() || d2 > limit2 {
                 return true;
             }
         }
         false
     }
+
+    /// Search every image within `reach` and keep the geometry it belongs to.
+    fn build(
+        &mut self,
+        xyz: &[[f64; 3]],
+        lattice: Option<&Lattice>,
+        cell: &[f64; 9],
+        elements: &[i32],
+        reach: f64,
+    ) -> Result<(), EamTableError> {
+        self.ready = false;
+        self.rows = image_rows(xyz, lattice, reach)?;
+        self.reference = xyz.to_vec();
+        self.cell = *cell;
+        self.elements = elements.to_vec();
+        self.ready = true;
+        self.builds += 1;
+        self.last_reused = false;
+        Ok(())
+    }
 }
 
-fn link_cell(cell: &[f64; 9]) -> Result<linkcell::Cell, EamTableError> {
-    linkcell::Cell::from_vectors(
-        [cell[0], cell[1], cell[2]],
-        [cell[3], cell[4], cell[5]],
-        [cell[6], cell[7], cell[8]],
-        [0.0, 0.0, 0.0],
-    )
-    .map_err(|err| link_failure(linkcell::Error::from(err)))
-}
-
+/// The half list of every image within `reach`. The rows are sorted by atoms
+/// and image, so one geometry has one order of summation.
 fn image_rows(
     xyz: &[[f64; 3]],
-    cell: &linkcell::Cell,
+    lattice: Option<&Lattice>,
     reach: f64,
-    periodic: bool,
 ) -> Result<Vec<ImageRow>, EamTableError> {
-    let found = if periodic {
-        linkcell::pairs_within(xyz, cell, reach, None, None, true)
-    } else {
-        let query = linkcell::PbcQuery::open(reach).half(true);
-        linkcell::pairs_within_pbc(xyz, cell, &query)
+    let found = match lattice {
+        Some(lattice) => {
+            let edge = bin_edge(lattice.link.widths(), xyz.len(), reach);
+            linkcell::pairs_within(xyz, &lattice.link, reach, None, edge, true)
+        }
+        None => {
+            // Coordinates are taken from the lower corner of the cluster, so
+            // the bin numbers stay small wherever the cluster is.
+            let (low, extent) = bounds(xyz);
+            let edge = bin_edge(extent, xyz.len(), reach);
+            let local: Vec<[f64; 3]> = xyz
+                .iter()
+                .map(|point| [point[0] - low[0], point[1] - low[1], point[2] - low[2]])
+                .collect();
+            linkcell::pairs_open(&local, reach, edge)
+        }
     };
-    found
-        .map(|rows| {
-            rows.into_iter()
-                .map(|row| ImageRow {
-                    i: row.i,
-                    j: row.j,
-                    shift: row.shift,
-                })
-                .collect()
+    let mut rows: Vec<ImageRow> = found
+        .map_err(link_failure)?
+        .into_iter()
+        .map(|row| ImageRow {
+            i: row.i,
+            j: row.j,
+            shift: row.shift,
         })
-        .map_err(link_failure)
+        .collect();
+    rows.sort_unstable_by_key(|row| (row.i, row.j, row.shift));
+    Ok(rows)
+}
+
+/// The lower corner of the points and the lengths of their bounding box.
+fn bounds(xyz: &[[f64; 3]]) -> ([f64; 3], [f64; 3]) {
+    let mut low = [f64::INFINITY; 3];
+    let mut high = [f64::NEG_INFINITY; 3];
+    for point in xyz {
+        for k in 0..3 {
+            low[k] = low[k].min(point[k]);
+            high[k] = high[k].max(point[k]);
+        }
+    }
+    (low, [high[0] - low[0], high[1] - low[1], high[2] - low[2]])
+}
+
+/// How many bins of `edge` a box with these face widths holds.
+fn bin_count(widths: [f64; 3], edge: f64) -> f64 {
+    widths
+        .iter()
+        .map(|width| (width / edge).floor().max(1.0))
+        .product()
+}
+
+/// The bin edge of a search out to `reach` in a box with these face widths,
+/// or `None` for the edge the search chooses.
+///
+/// The search stores every bin with the bins around it, whether or not they
+/// hold an atom. Bins of one reach are right for a filled box. In a wide box
+/// with few atoms they would cost time and memory for the empty space, so the
+/// edge grows until the bins do not outnumber the atoms.
+fn bin_edge(widths: [f64; 3], atoms: usize, reach: f64) -> Option<f64> {
+    let most = atoms.max(1) as f64;
+    let mut edge = reach;
+    while bin_count(widths, edge) > most {
+        edge *= 1.25;
+    }
+    (edge > reach).then_some(edge)
+}
+
+/// The cell of a periodic evaluation: the lattice of the search, and the
+/// inverse of the cell as the caller gave it.
+struct Lattice {
+    link: linkcell::Cell,
+    inverse: [f64; 9],
+}
+
+impl Lattice {
+    fn new(cell: &[f64; 9]) -> Result<Self, EamTableError> {
+        let link = linkcell::Cell::from_vectors(
+            [cell[0], cell[1], cell[2]],
+            [cell[3], cell[4], cell[5]],
+            [cell[6], cell[7], cell[8]],
+            [0.0, 0.0, 0.0],
+        )
+        .map_err(|err| link_failure(linkcell::Error::from(err)))?;
+        Ok(Self {
+            link,
+            inverse: cell_inverse(cell)?,
+        })
+    }
+
+    /// The displacement `raw` seen from the image `shift` of the partner.
+    ///
+    /// `shift` counts the vectors the search stores. A diagonal cell with a
+    /// negative edge is stored with a positive one, so the shift becomes a
+    /// Cartesian vector before it is compared in the caller's cell. The
+    /// nearest image goes through rounded fractional coordinates, and every
+    /// other image subtracts its lattice vector.
+    fn image(&self, raw: [f64; 3], shift: [i32; 3], cell: &[f64; 9]) -> [f64; 3] {
+        let vector = self.link.lattice_shift(shift[0], shift[1], shift[2]);
+        if rounded_shift(vector, &self.inverse) == rounded_shift(raw, &self.inverse) {
+            nearest_image(raw, cell, &self.inverse)
+        } else {
+            [raw[0] - vector[0], raw[1] - vector[1], raw[2] - vector[2]]
+        }
+    }
 }
 
 /// Inverse of a row-major cell. A zero or non-finite volume is refused.

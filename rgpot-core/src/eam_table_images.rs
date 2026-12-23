@@ -5,6 +5,7 @@
 
 use std::path::Path;
 
+use super::{bin_count, bin_edge, Lattice};
 use super::{EamEvaluation, EamTable, EamTableFormat, EamTablePotential};
 
 /// Bound on a brute-force gap. One missed image moves the constant-table
@@ -28,9 +29,13 @@ fn fs(periodic: bool) -> EamTablePotential {
 }
 
 fn copper() -> EamTablePotential {
+    copper_with(true)
+}
+
+fn copper_with(periodic: bool) -> EamTablePotential {
     let path =
         Path::new(env!("CARGO_MANIFEST_DIR")).join("../CppCore/tests/data/eam_table/Cu_u3.eam");
-    EamTablePotential::open(&path, EamTableFormat::Funcfl, true).expect("copper table")
+    EamTablePotential::open(&path, EamTableFormat::Funcfl, periodic).expect("copper table")
 }
 
 fn cube(edge: f64) -> [f64; 9] {
@@ -59,7 +64,7 @@ fn face_spacings(cell: &[f64; 9]) -> Option<[f64; 3]> {
     let c = row(cell, 2);
     let normals = [cross(b, c), cross(c, a), cross(a, b)];
     let volume = dot(a, normals[0]).abs();
-    if !(volume > 0.0) || !volume.is_finite() {
+    if !volume.is_finite() || volume <= 0.0 {
         return None;
     }
     let mut spacing = [0.0; 3];
@@ -427,7 +432,7 @@ fn strain_state(
     amount: f64,
 ) -> (Vec<f64>, [f64; 9]) {
     let mut moved = positions.to_vec();
-    for r in moved.chunks_exact_mut(3) {
+    for r in moved.as_chunks_mut::<3>().0 {
         let old = [r[0], r[1], r[2]];
         r[a] += amount * old[b];
         if a != b {
@@ -435,7 +440,7 @@ fn strain_state(
         }
     }
     let mut next = *cell;
-    for row in next.chunks_exact_mut(3) {
+    for row in next.as_chunks_mut::<3>().0 {
         let old = [row[0], row[1], row[2]];
         row[a] += amount * old[b];
         if a != b {
@@ -630,4 +635,185 @@ fn a_skin_and_no_skin_agree_after_a_short_move() {
     let bare_answer = bare.force_stress(&moved, &z, &cell).unwrap();
     assert_eq!(kept_answer, bare_answer);
     assert!(kept.list_reused());
+}
+
+#[test]
+fn empty_space_adds_no_bins() {
+    let reach = 5.0;
+    let wide = [
+        ([300.0; 3], 32),
+        ([3.0e3; 3], 4),
+        ([1.0e9; 3], 1),
+        ([10.0, 10.0, 3.0e3], 8),
+        ([f64::MAX; 3], 2),
+    ];
+    for (widths, atoms) in wide {
+        let edge = bin_edge(widths, atoms, reach).expect("more bins of one reach than atoms");
+        assert!(edge > reach);
+        assert!(bin_count(widths, edge) <= atoms as f64);
+    }
+    // The search picks the edge where the atoms fill the box, and where the
+    // box has no extent.
+    assert_eq!(bin_edge([50.0; 3], 1000, reach), None);
+    assert_eq!(bin_edge([0.0; 3], 2, reach), None);
+}
+
+#[test]
+fn a_few_atoms_keep_their_energy_in_a_wide_cell() {
+    let pot = copper();
+    let positions = [0.1, 0.2, 0.3, 2.4, 0.1, 0.4, 0.3, 2.6, 0.2, 1.9, 1.8, 2.1];
+    let z = [29; 4];
+    let near = pot.force(&positions, &z, &cube(30.0)).unwrap();
+    for edge in [300.0, 3.0e3, 3.0e6] {
+        let wide = pot.force(&positions, &z, &cube(edge)).unwrap();
+        assert!(
+            (wide.energy - near.energy).abs() < IMAGE_GAP,
+            "edge {edge}: {} for {}",
+            wide.energy,
+            near.energy
+        );
+        for (got, want) in wide.forces.iter().zip(&near.forces) {
+            assert!((got - want).abs() < IMAGE_GAP, "edge {edge}");
+        }
+    }
+}
+
+#[test]
+fn a_far_atom_leaves_a_cluster_alone() {
+    let pot = copper_with(false);
+    let positions = [0.0, 0.0, 0.0, 2.5, 0.0, 0.0, 0.25, 2.25, 0.5];
+    let near = pot.force(&positions, &[29; 3], &[0.0; 9]).unwrap();
+    let alone = pot.force(&[0.0; 3], &[29], &[0.0; 9]).unwrap();
+    for far in [1.0e2, 1.0e4, 1.0e9] {
+        let mut all = positions.to_vec();
+        all.extend([far, -far, far]);
+        let got = pot.force(&all, &[29; 4], &[0.0; 9]).unwrap();
+        assert!((got.energy - near.energy - alone.energy).abs() < IMAGE_GAP);
+        assert_eq!(got.forces[..9], near.forces[..]);
+        assert_eq!(got.forces[9..], [0.0; 3]);
+    }
+}
+
+#[test]
+fn a_cluster_keeps_its_bits_far_from_the_origin() {
+    // Every coordinate is a multiple of 1/4 below 2^41, so the shift and the
+    // differences are exact.
+    let pot = copper_with(false);
+    let positions = [0.0, 0.0, 0.0, 2.5, 0.0, 0.0, 0.25, 2.25, 0.5];
+    let near = pot.force(&positions, &[29; 3], &[0.0; 9]).unwrap();
+    let away = 2.0_f64.powi(40);
+    let moved = positions.map(|x| x + away);
+    assert_eq!(pot.force(&moved, &[29; 3], &[0.0; 9]).unwrap(), near);
+}
+
+#[test]
+fn a_lattice_translation_of_an_atom_changes_nothing() {
+    let pot = copper();
+    let cutoff = pot.table().cutoff();
+    let mut rng = Mix(0x51de_0f1e_75);
+    for kind in 0..3 {
+        let cell = random_cell(&mut rng, 0.5 * cutoff, kind);
+        let n = 5;
+        let positions = random_positions(&mut rng, n, &cell);
+        let z = vec![29; n];
+        let (home, home_stress) = pot.force_stress(&positions, &z, &cell).unwrap();
+        let mut moved = positions.clone();
+        for atom in moved.as_chunks_mut::<3>().0 {
+            for k in 0..3 {
+                let steps = rng.below(5) as f64 - 2.0;
+                for (x, edge) in atom.iter_mut().zip(row(&cell, k)) {
+                    *x += steps * edge;
+                }
+            }
+        }
+        let (away, away_stress) = pot.force_stress(&moved, &z, &cell).unwrap();
+        // Close random pairs carry energies far above one eV, so the bound is
+        // relative to the largest number of the answer.
+        let scale = home
+            .forces
+            .iter()
+            .fold(home.energy.abs().max(1.0), |most, f| most.max(f.abs()));
+        let want = (home.energy, home.forces, home_stress.unwrap());
+        let gap = gap(&away, away_stress, want) / scale;
+        eprintln!("kind {kind}: relative gap after translations {gap:.3e}, scale {scale:.3e}");
+        assert!(gap < IMAGE_GAP, "kind {kind}: {gap}");
+    }
+}
+
+/// The search and the evaluation round differently. The density of the
+/// constant table is whole up to the cutoff, so one pair on the wrong side
+/// changes the energy by a whole number.
+#[test]
+fn a_pair_at_the_cutoff_follows_the_evaluated_distance() {
+    let pot = fs(true);
+    let cutoff = pot.table.cutoff;
+    let cell = [9.3, 0.4, 0.0, -0.3, 8.7, 0.2, 0.1, -0.2, 9.1];
+    let lattice = Lattice::new(&cell).unwrap();
+    let mut rng = Mix(0xc07_0ff);
+    let (mut inside, mut outside) = (0, 0);
+    for _ in 0..4000 {
+        let from: Vec<f64> = (0..3).map(|_| 40.0 * (rng.unit() - 0.5)).collect();
+        let mut way = [0.0; 3].map(|_| rng.unit() - 0.5);
+        let length = dot(way, way).sqrt();
+        let step = (rng.below(7) as f64 - 3.0) * f64::EPSILON;
+        for v in &mut way {
+            *v *= cutoff * (1.0 + step) / length;
+        }
+        let to = [from[0] + way[0], from[1] + way[1], from[2] + way[2]];
+        let raw = [from[0] - to[0], from[1] - to[1], from[2] - to[2]];
+        let mut want = 0;
+        for h in -5..=5 {
+            for k in -5..=5 {
+                for l in -5..=5 {
+                    let d = lattice.image(raw, [h, k, l], &cell);
+                    want += usize::from(dot(d, d) < cutoff * cutoff);
+                }
+            }
+        }
+        if want > 0 {
+            inside += 1;
+        } else {
+            outside += 1;
+        }
+        let positions = [from[0], from[1], from[2], to[0], to[1], to[2]];
+        let pairs = pot.pairs(&positions, &[13, 13], &cell).unwrap();
+        assert_eq!(pairs.len(), want, "{positions:?}");
+    }
+    assert!(inside > 1000 && outside > 1000, "{inside} {outside}");
+}
+
+#[test]
+fn a_call_that_finds_the_list_in_use_searches_for_itself() {
+    let pot = copper();
+    let cell = cube(6.0);
+    let positions = [0.0, 0.0, 0.0, 2.5, 0.1, 0.0, 0.2, 2.6, 0.3];
+    let want = copper().force(&positions, &[29; 3], &cell).unwrap();
+    let held = pot.list();
+    assert_eq!(pot.force(&positions, &[29; 3], &cell).unwrap(), want);
+    assert_eq!((held.builds, held.reuses), (0, 0));
+}
+
+#[test]
+fn threads_that_share_an_instance_get_their_own_answers() {
+    let pot = copper().with_skin(0.3).unwrap();
+    let cell = cube(6.0);
+    let z = [29; 3];
+    let geometry = |k: usize| {
+        let x = 0.2 * k as f64;
+        [0.0, 0.0, 0.0, 2.5 + x, 0.1, 0.0, 0.2, 2.6, 0.3 + x]
+    };
+    let want: Vec<EamEvaluation> = (0..4)
+        .map(|k| copper().force(&geometry(k), &z, &cell).unwrap())
+        .collect();
+    std::thread::scope(|scope| {
+        for (k, want) in want.iter().enumerate() {
+            let pot = &pot;
+            let positions = geometry(k);
+            scope.spawn(move || {
+                for _ in 0..200 {
+                    assert_eq!(&pot.force(&positions, &z, &cell).unwrap(), want);
+                }
+            });
+        }
+    });
 }
