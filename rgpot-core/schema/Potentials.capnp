@@ -2297,11 +2297,7 @@ struct GprParams {
     bounds = (hasMinExclusive = true, minExclusive = 0.0)
   );
   # Above this multiple of the likelihood noise the oracle still answers, but
-  # the model does not learn the row. Positive infinity sets no bound. A model
-  # with few rows is this uncertain nearly everywhere, and a finite bound then
-  # keeps out the rows that it needs, so a host that starts without training
-  # data sends infinity. The default keeps the meaning of a message that leaves
-  # the field out.
+  # the model does not learn the row.
   sigmaHiFactor @2 :Float64 = 20.0 $Common.mutability(mutableLive) $Common.meta(
     bounds = (hasMinExclusive = true, minExclusive = 0.0)
   );
