@@ -31771,8 +31771,8 @@ struct rgpot_potential_t *rgpot_potential_new_eam_table(const char *path,
   `cannot tell the table format of <path> from its suffix` for
   `RGPOT_EAM_TABLE_AUTO` and an unknown suffix.
   A later `rgpot_potential_calculate` returns `RGPOT_INVALID_PARAMETER` for a
-  periodic cell with no volume, for a coordinate count that does not match
-  the atoms, a non-finite coordinate, or an atomic number that is in no element
+  periodic cell with no volume, for a coordinate count that does not match the
+  atoms, a non-finite coordinate, or an atomic number that is in no element
   line, and `RGPOT_INTERNAL_ERROR` when the energy or a force is not finite.
 
 ```c
