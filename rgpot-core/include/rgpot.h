@@ -775,10 +775,10 @@ typedef struct rgpot_interval_t {
  *   `RGPOT_EAM_TABLE_SETFL` (`eam/alloy`), `RGPOT_EAM_TABLE_FINNIS_SINCLAIR`
  *   (`eam/fs`), or `RGPOT_EAM_TABLE_AUTO` to choose from the suffix of the
  *   file name (`.eam`, `.eam.alloy` or `.setfl`, `.eam.fs`).
- * - `periodic`: keep the nearest image of each partner. A calculation then
- *   needs a box whose face spacings all exceed twice the cutoff of the file,
- *   and is refused with `RGPOT_INVALID_PARAMETER` for a smaller one. With
- *   `false` the box is ignored and the atoms are a free cluster.
+ * - `periodic`: sum every image inside the cutoff, including an atom and a
+ *   lattice image of itself. A cell with no volume is refused with
+ *   `RGPOT_INVALID_PARAMETER`. With `false` the box is ignored and the atoms
+ *   are a free cluster.
  *
  * Returns a heap-allocated `rgpot_potential_t*`, or `NULL` on failure with
  * the reason in `rgpot_last_error`: a NULL or empty `path`, an unknown

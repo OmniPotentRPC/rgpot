@@ -359,7 +359,7 @@ static PotentialHandle eam_table(const std::string &path, int format = RGPOT_EAM
 - Inputs :: =path=, a funcfl, setfl or Finnis-Sinclair table; =format=, one of
   =RGPOT_EAM_TABLE_AUTO=, =RGPOT_EAM_TABLE_FUNCFL=,
   =RGPOT_EAM_TABLE_SETFL= and =RGPOT_EAM_TABLE_FINNIS_SINCLAIR=; =periodic=,
-  nearest image on the cell or a free cluster.
+  every image inside the cutoff, or a free cluster.
 - Units :: positions and cell in Angstrom, energy in eV, forces in eV per
   Angstrom.
 - Outputs :: a handle from =rgpot_potential_new_eam_table=: the tabulated EAM
@@ -371,8 +371,8 @@ static PotentialHandle eam_table(const std::string &path, int format = RGPOT_EAM
   message starting =invalid parameter: EAM table:= when the core returns NULL:
   an empty =path=, an unknown =format=, a file that cannot be opened or is not a
   table of that format.
-  A calculation on a cell whose face spacing is not above twice the cutoff
-  throws the same status from =calculate=.
+  A calculation on a periodic cell with no volume throws the same status from
+  =calculate=.
 
 *** =rgpot::PotentialHandle::calculate=
 

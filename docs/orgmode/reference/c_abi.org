@@ -510,8 +510,9 @@ struct rgpot_potential_t *rgpot_potential_new_eam_table(const char *path,
   =RGPOT_EAM_TABLE_AUTO= (0, the suffix chooses: =.eam=, =.eam.alloy= or =.setfl=, =.eam.fs=), =RGPOT_EAM_TABLE_FUNCFL=
   (1, =pair_style eam=), =RGPOT_EAM_TABLE_SETFL= (2,
   =eam/alloy=) or =RGPOT_EAM_TABLE_FINNIS_SINCLAIR= (3, =eam/fs=); =periodic=,
-  whether a calculation takes the nearest image of each partner on the cell, or
-  treats the atoms as a free cluster and ignores the cell.
+  whether a calculation sums every image inside the cutoff, including an atom
+  and a lattice image of itself, or treats the atoms as a free cluster and
+  ignores the cell.
 - Units :: positions and cell in Angstrom, the cell as lattice vectors in rows;
   energy in eV and forces in eV per Angstrom.
 - Outputs :: a new handle that evaluates the table in process, with no C++
@@ -529,9 +530,8 @@ struct rgpot_potential_t *rgpot_potential_new_eam_table(const char *path,
   table of that format, or
   =cannot tell the table format of <path> from its suffix= for
   =RGPOT_EAM_TABLE_AUTO= and an unknown suffix.
-  A later =rgpot_potential_calculate= returns =RGPOT_INVALID_PARAMETER= with
-  =cutoff exceeds half a face spacing= for a periodic cell whose face spacing
-  does not exceed twice the cutoff, for a coordinate count that does not match
+  A later =rgpot_potential_calculate= returns =RGPOT_INVALID_PARAMETER= for a
+  periodic cell with no volume, for a coordinate count that does not match
   the atoms, a non-finite coordinate, or an atomic number that is in no element
   line, and =RGPOT_INTERNAL_ERROR= when the energy or a force is not finite.
 

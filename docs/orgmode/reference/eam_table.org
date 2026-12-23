@@ -68,16 +68,54 @@ The Rust crate holds its own evaluation of the table, in
 must work in a build that has none.
 =EamTablePotential::open(path, format, periodic)= builds it and
 =EamTablePotential::force= returns the energy and the forces.
+=EamTablePotential::force_stress= also returns the Cauchy stress of a periodic
+cell.
 It repeats the steps of the previous section, so the two implementations are
 checked against the same LAMMPS data rather than against each other.
-It differs from =EAMTablePot= in what it leaves out: no pair list and no
-per-atom terms.
+It differs from =EAMTablePot= in what it leaves out: no per-atom terms.
 The stress callback writes the Cauchy stress of a periodic cell when the caller
 asks.
-It visits every pair and takes the nearest image of the partner from rounded
-fractional coordinates, so a periodic call needs every face spacing above twice
-the cutoff, and the call fails with =RGPOT_INVALID_PARAMETER= for a smaller
-cell.
+A periodic call sums every image inside the cutoff, including an atom and a
+lattice image of itself, so a face spacing at most twice the cutoff is allowed.
+The search is a linked-cell list.
+=EamTablePotential::with_skin= keeps pairs out to the cutoff plus the skin and
+reuses them until an atom moves by more than half the skin, or the cell or the
+elements change.
+The C++ list does not rebuild for a new element; this one does.
+The move is the raw Cartesian displacement, so a coordinate that the caller
+wraps back into the cell rebuilds the list.
+The default skin is zero.
+It rebuilds after any move and reuses the list when the geometry is unchanged.
+A clone starts with an empty list.
+The skin is not part of the C ABI.
+An atom and its own image add to the energy and the virial and not to the
+force: that distance does not depend on the atom's coordinate.
+An open cluster ignores the cell.
+The flag is still one boolean, so a cell that is periodic on only some axes is
+not a separate mode.
+
+One force call on fcc copper with one vacancy was timed on one thread
+(=RAYON_NUM_THREADS=1= and =OMP_NUM_THREADS=1=) from a release build
+(=cargo build --release=).
+Each size is three warm calls and then the median of twenty calls.
+The crystal uses =LATTICE = 3.615= from
+=CppCore/tests/data/eam_table/make_vacancy_ref.py=, conventional cells of
+5, 10, 16 and 20, and the first site removed.
+The table is =Cu_u3.eam=.
+The same run prints the cutoff 4.949999999999989 Angstrom.
+The potential is the default skin of zero.
+The first warm call builds the list and every later call reuses it:
+each size reports 1 build and 22 reuses.
+The before column is that protocol on the search that visited every pair.
+The after column is the linked-cell list.
+The timed calls in the after column are the ones that reused the list.
+
+| Sites | Atoms | Edge (Angstrom)    | Before median (s) | After median (s) |
+|-------+-------+--------------------+-------------------+------------------|
+|   500 |   499 | 18.075000000000003 |        0.001750541 |       0.000457208 |
+|  4000 |  3999 | 36.150000000000006 |        0.095986431 |       0.002900827 |
+| 16384 | 16383 |              57.84 |        1.569115341 |       0.012596532 |
+| 32000 | 31999 |  72.30000000000001 |        6.032460051 |       0.026224951 |
 
 Python builds the C++ potential, not the Rust one:
 =rgpot.EAMTablePot(file, format)= is in [[file:python_api.org][the Python API]].
