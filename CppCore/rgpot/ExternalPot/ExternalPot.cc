@@ -803,8 +803,16 @@ LammpsPot::LammpsPot(const void *config_capnp, size_t config_capnp_size,
   const std::string backend =
       engine_path.empty() ? std::string("lammpc")
                           : "lammpc engine_path '" + engine_path + "'";
+  // glibc does not unmap a library that holds unique symbols, and it knows a
+  // mapped library by every name it was opened with. A link that points at
+  // another file by now would return the first library, so the file behind
+  // the path is opened. A name without a slash stays a search for the loader.
+  const std::string file = engine_path.find('/') == std::string::npos
+                               ? std::string{}
+                               : canonical_file(engine_path);
   try {
-    rgpot::abi::checked_load(impl_->profile_loader, "lammpc", engine_path);
+    rgpot::abi::checked_load(impl_->profile_loader, "lammpc",
+                             file.empty() ? engine_path : file);
     impl_->profile_stress = declares_stress(impl_->profile_loader);
     impl_->params_key = lammpc_params_key(impl_->profile_loader, engine_path,
                                           impl_->profile_config);

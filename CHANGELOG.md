@@ -292,6 +292,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - EAMTablePot evaluates a periodic cell the neighbour grid cannot bin, such as a thin face beside very long axes, when a face is narrower than twice the cutoff.
   That cell used to raise `std::invalid_argument`.
   Every image inside the cutoff is summed, and an atom given outside the cell meets the same images.
+- `LammpsPot` opens the file behind a lammpc `engine_path` that is a link.
+  A link that was pointed at another engine while the first one stayed mapped returned the first engine again, because glibc keeps a library with unique symbols and finds it by the name of the link.
 - LJPot sums every periodic image inside the cutoff when a face is narrower than twice the cutoff.
   A cell at least that wide still uses one minimum image per pair.
   GromacsPot and OpenMMPot without an `engine_path` evaluate through LJPot, so they sum the same images.
