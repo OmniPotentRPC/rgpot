@@ -723,8 +723,12 @@ A sentence after the fields names a class whose behaviour differs in detail.
   rgpot::ExprPot, rgpot::LJClusterPot, rgpot::LJPot, rgpot::MEAMPot,
   rgpot::MiePot, rgpot::MorsePot, rgpot::SPCEPot, rgpot::StillingerWeberPot,
   rgpot::StillingerWeberSi, rgpot::SuttonChenPot, rgpot::TIP4PPot,
-  rgpot::TIP4PPtPot, rgpot::TersoffSiC, rgpot::ZBLPot, rgpot::lr::CoulombPot,
-  rgpot::lr::DispersionPot, rgpot::lr::NlhPot
+  rgpot::TIP4PPtPot, rgpot::TersoffSiC, rgpot::ZBLPot,
+  rgpot::fortranpots::CuH2Pot, rgpot::fortranpots::EAMAlPot,
+  rgpot::fortranpots::EDIPPot, rgpot::fortranpots::FeHePot,
+  rgpot::fortranpots::LenoskyPot, rgpot::fortranpots::SWPot,
+  rgpot::fortranpots::TersoffPot, rgpot::fortranpots::WaterHPot,
+  rgpot::lr::CoulombPot, rgpot::lr::DispersionPot, rgpot::lr::NlhPot
 - Inputs :: none.
 - Units :: none.
 - Outputs :: a 64-bit FNV-1a hash of the parameters and a kernel version,
@@ -732,6 +736,8 @@ A sentence after the fields names a class whose behaviour differs in detail.
   The result cache mixes it into its key.
 - Errors :: none.
 
+The classes of =rgpot::fortranpots= have no parameters and return their kernel
+version.
 =rgpot::ExprPot= hashes the expression, each term name and each child's
 =paramsKey=.
 =rgpot::lr::CoulombPot= does not hash =stress= or =short_cutoff=.
@@ -2751,8 +2757,7 @@ energy -5.217864006173226 eV within 1e-12.
   cutoff of 3.1213820 Angstrom.
   Atomic numbers are not read.
   The force call stores =has_stress= 0 and a zero tensor.
-- Errors :: =std::runtime_error= when the cell is thinner than the cutoff, and
-  when the neighbour table reports a failure.
+- Errors :: =std::runtime_error= when the neighbour table reports a failure.
 
 The potential is Bazant, Kaxiras and Justo, Physical Review B 56, 8542-8552
 (1997),

@@ -261,7 +261,7 @@ contains
       real(wp), intent(out) :: f_i(3)
       real(wp), intent(out), contiguous :: w_i(:)
 
-      integer(ip) :: sj, sk, sm, sn, m, n
+      integer(ip) :: sj, sk, sm, sn, m
       real(wp) :: rij, rik, rim, rmn, e_phi, ep_phi, rho, rhop
       real(wp) :: u_ij(3), u_ik(3), u_mi(3), u_mn(3), grad_j(3), grad_k(3)
       real(wp) :: w(6)
@@ -330,8 +330,11 @@ contains
          f_i = f_i + dudens(m)*u_mi*rhop
 
          do sn = table%row(m), table%row(m + 1_ip) - 1_ip
-            n = table%idx(sn)
-            if (n == i) cycle
+            ! Leave out the bond back to this atom. Another image of the
+            ! atom is a legitimate second end.
+            if (table%idx(sn) == i) then
+               if (table%opposite(sm, sn)) cycle
+            end if
             rmn = table%dist(sn)
             u_mn = -table%vec(:, sn)/rmn
             call triplet_gradients(u_mi, rim, u_mn, rmn, grad_j, grad_k)
