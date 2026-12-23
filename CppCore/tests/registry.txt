@@ -370,8 +370,8 @@ MOPACDlopenContract | tests core | py CppCore/tests/test_mopac_dlopen_contract.p
 MOPACHeaderSync | tests core python | py CppCore/tests/test_mopac_header_sync.py @root@ suite=mopac |
 
 # gpridge frontend over a stand-in, and over the library GPRIDGE_LIBRARY
-# names.
-GPRPotTest | tests core posix | custom suite=gpr workdir=. |
+# names. The library fits some ninety models here, half a minute of one CPU.
+GPRPotTest | tests core posix | custom timeout=180 suite=gpr workdir=. |
 
 # Schema contract. Registered with the RPC stack, with or without tests.
 schema-ordinal-ledger-vendored | rpc | py CppCore/rgpot/rpc/schema_ledger.py check --root @root@ suite=schema |
