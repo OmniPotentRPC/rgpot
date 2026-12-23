@@ -45122,22 +45122,13 @@ rows are in `docs/neighbour_layer.md`.
 
 ### Reproduce
 
-`EAM.cpp` needs the neighbour layer, the slice helpers, the minimum image
-and the exact multiply-add sources at link time.
+Meson builds the program as the `eam_cell_bench` benchmark. A test build
+with `--buildtype=release` has it:
 
-<!-- rgpot-doc: syntax compiles for several seconds and runs the full benchmark -->
+<!-- rgpot-doc: syntax needs a Meson build with the tests and runs the full benchmark -->
 ```bash
-g++ -std=c++20 -O3 -DNDEBUG -fopenmp -I CppCore -I CppCore/rgpot/EAM \
-  -DEAM_STANDALONE \
-  CppCore/tests/eam_cell_bench.cc CppCore/rgpot/EAM/EAM.cpp \
-  CppCore/rgpot/nlist/Neighbours.cc CppCore/rgpot/nlist/MinimumImage.cpp \
-  CppCore/rgpot/Slices.cc \
-  CppCore/rgpot/simd/exact_fma_hw.cc CppCore/rgpot/simd/exp.cc \
-  -o eam_cell_bench
-./eam_cell_bench
+meson test -C build --benchmark eam_cell_bench --verbose
 ```
-
-Meson builds the same program as the `eam_cell_bench` benchmark.
 
 ---
 
