@@ -953,6 +953,31 @@ rgpot_test_executable(cpmd_pot_message_abi_test
                       CppCore/tests/CPMDPotMessageAbiTest.cc)
 rgpot_add_test(CPMDPotMessageAbiTest COMMAND cpmd_pot_message_abi_test
                ENVIRONMENT ${_rgpot_cpmdc_env})
+
+# MATCH, MISMATCH, ABSENT: the generation the fake reports.
+set(_rgpot_cpmdc_gate_env)
+set(_rgpot_nwchemc_gate_env)
+foreach(_mode IN ITEMS MATCH MISMATCH ABSENT)
+  string(TOLOWER "cpmdc_gate_${_mode}" _cpmd_gate)
+  add_library(${_cpmd_gate} SHARED CppCore/tests/cpmdc_abi_gate_engine.c)
+  target_include_directories(${_cpmd_gate} PRIVATE CppCore/rgpot/CPMDPot)
+  target_compile_definitions(${_cpmd_gate} PRIVATE GATE_ABI_${_mode})
+  list(APPEND _rgpot_cpmdc_gate_env
+       "RGPOT_CPMDC_GATE_${_mode}=$<TARGET_FILE:${_cpmd_gate}>")
+  string(TOLOWER "nwchemc_gate_${_mode}" _nwchem_gate)
+  add_library(${_nwchem_gate} SHARED CppCore/tests/nwchemc_abi_gate_engine.c)
+  target_include_directories(${_nwchem_gate} PRIVATE CppCore/rgpot/NWChemPot)
+  target_compile_definitions(${_nwchem_gate} PRIVATE GATE_ABI_${_mode})
+  list(APPEND _rgpot_nwchemc_gate_env
+       "RGPOT_NWCHEMC_GATE_${_mode}=$<TARGET_FILE:${_nwchem_gate}>")
+endforeach()
+rgpot_test_executable(cpmd_abi_gate_test CppCore/tests/CPMDAbiGateTest.cc)
+rgpot_add_test(CPMDAbiGateTest COMMAND cpmd_abi_gate_test
+               ENVIRONMENT ${_rgpot_cpmdc_gate_env})
+rgpot_test_executable(nwchem_abi_gate_test CppCore/tests/NWChemAbiGateTest.cc)
+rgpot_add_test(NWChemAbiGateTest COMMAND nwchem_abi_gate_test
+               ENVIRONMENT ${_rgpot_nwchemc_gate_env})
+
 if(NOT WIN32)
   add_library(qmcpackc_fake_engine SHARED CppCore/tests/qmcpackc_fake_engine.cc)
   target_compile_definitions(qmcpackc_fake_engine

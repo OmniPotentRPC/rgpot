@@ -397,11 +397,14 @@ NWChemPotTest | tests core rpc | custom suite=nwchem workdir=. |
 NWChemPotMessageAbiTest | tests core rpc | custom suite=nwchem workdir=. |
 test_nwchem_abi | tests core rpc | custom suite=nwchem |
 NWChemDlopenContract | tests core rpc | py CppCore/tests/test_nwchem_dlopen_contract.py @root@ suite=nwchem |
+NWChemAbiGateTest | tests core rpc | custom suite=nwchem workdir=. |
 CPMDPotGradientStressTest | tests core rpc | custom suite=cpmd workdir=. |
 CPMDPotMessageAbiTest | tests core rpc | custom suite=cpmd workdir=. |
 CompositeCpmdDispersionTest | tests core rpc | custom suite=cpmd workdir=. |
 test_cpmd_abi | tests core rpc | custom suite=cpmd |
 CPMDDlopenContract | tests core rpc | py CppCore/tests/test_cpmd_dlopen_contract.py @root@ suite=cpmd |
+CPMDAbiGateTest | tests core rpc | custom suite=cpmd workdir=. |
+EngineAbiMirror | tests core python | py CppCore/tests/test_engine_abi_mirror.py @root@ suite=abi |
 CP2KPotFakeEngineTest | tests core rpc cp2k | custom suite=cp2k workdir=. |
 CP2KDeckTest | tests core rpc cp2k | custom suite=cp2k |
 CP2KPotSmokeTest | tests core rpc cp2k | custom timeout=900 serial suite=cp2k |
