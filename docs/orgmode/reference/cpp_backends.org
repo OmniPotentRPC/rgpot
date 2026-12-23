@@ -2733,6 +2733,7 @@ makePotential(const void *bytes, std::size_t size);
   when the build has them.
   =orca= builds an =rgpot::ORCACPot= from =ORCAParams= alone, lowered onto the
   =OrcaCConfig= of =liborcac= C ABI 1.
+  =gpr= builds an =rgpot::GPRPot= from the fixed model of =GprParams.model=.
   =metatomic=, =uma=, =plugin=, and =xtb= in a build without
   =-Dwith_xtb=, return an =rgpot::EnginePot= over an engine library whose configuration message is the arm's params struct (=BuiltinParams= naming =xtb= for =libxtb_engine=,
   the =opaquePayload= bytes for =plugin=):
@@ -2748,13 +2749,15 @@ After the variables each search tries =lib<stem>.so=, =./lib<stem>.so=, the
 =.dylib= names and =<stem>.dll=, then the directories of =EON_POTENTIALS_PATH=
 and =RGPOT_ENGINE_PATH=.
 - Errors ::
-  =std::invalid_argument= for bytes that are not a =PotentialConfig= message, for the =none=, =gpr=, =potlib= and =external= arms (rgpot has no backend for them), for =d3=, =d4=, =tblite=, =skala=, =cp2k= and =expr= in a build without =-Dwith_dftd3=,
+  =std::invalid_argument= for bytes that are not a =PotentialConfig= message, for the =none=, =potlib= and =external= arms (rgpot has no backend for them), for =d3=, =d4=, =tblite=, =skala=, =cp2k= and =expr= in a build without =-Dwith_dftd3=,
   =-Dwith_dftd4=, =-Dwith_tblite=, =-Dwith_skala=, =-Dwith_cp2k= or
   =-Dwith_expr= (the message names the option), for a =mopac= arm that sets
   =epsilon=, =solver=, =extraKeywords= or =cell= (=MOPACPot= takes none of
-  them), for an =xtb=, =tblite= or =d3= method or damping it does not know, for
-  a =plugin= arm with neither =pluginName= nor =libraryPath=, and for an arm
-  newer than the compiled schema.
+  them), for a =gpr= arm that sets =oracle= or no =model=, or that sets a field
+  of the learning surrogate beside =model= (the message names the field), for an
+  =xtb=, =tblite= or =d3= method or damping it does not know, for a =plugin= arm
+  with neither =pluginName= nor =libraryPath=, and for an arm newer than the
+  compiled schema.
   The constructors of the potentials throw as their entries say, and
   =rgpot::EnginePot= throws =std::runtime_error= as below.
 

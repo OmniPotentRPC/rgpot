@@ -25,6 +25,7 @@
 #include "rgpot/abi/EngineDlopen.hpp"
 #include "rgpot/rpc/CompositeConfigure.hpp"
 #include "rgpot/rpc/D2Configure.hpp"
+#include "rgpot/rpc/GprConfigure.hpp"
 #include "rgpot/rpc/MorseConfigure.hpp"
 #include "rgpot/rpc/MullerBrownConfigure.hpp"
 #include "rgpot/rpc/PotentialConfigArm.hpp"
@@ -468,9 +469,8 @@ std::unique_ptr<PotentialBase> makePotential(const ::PotentialConfig::Reader &cf
   }
 
   case ::PotentialConfig::GPR:
-    throw std::invalid_argument(
-        "makePotential: the gpr arm configures a surrogate its host (gpridge) "
-        "builds; rgpot has no gpr backend");
+    return std::make_unique<GPRPot>(
+        rgpot::rpc::gprConfigFrom(rgpot::rpc::gprModelFrom(cfg.getGpr())));
   case ::PotentialConfig::POTLIB:
     throw std::invalid_argument(
         "makePotential: the potlib arm has no rgpot backend; libpotlibc_engine "

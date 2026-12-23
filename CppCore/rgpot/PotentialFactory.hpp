@@ -21,10 +21,12 @@
  * ORCAC_LIBRARY, RGPOT_ORCAC_ENGINE, liborcac.so.1, liborcac.so),
  * qmcpack (QMCPot over libqmcpackc on a POSIX host: the engine runs
  * QMCPACK and the reply is an energy with a standard error and no
- * forces; library from QMCPACKC_LIBRARY, RGPOT_QMCPACKC_ENGINE), lammps (the lammpc profile of LammpsPot), and, when the
- * build has them, d3 (-Dwith_dftd3), d4 (-Dwith_dftd4), xtb (-Dwith_xtb),
- * tblite (-Dwith_tblite), skala (-Dwith_skala), cp2k (-Dwith_cp2k) and expr
- * (-Dwith_expr).
+ * forces; library from QMCPACKC_LIBRARY, RGPOT_QMCPACKC_ENGINE), lammps (the
+ * lammpc profile of LammpsPot), gpr (GPRPot over libgpridge, from the fixed
+ * model of GprParams.model; library from GprModelParams.libraryPath, else
+ * GPRIDGE_LIBRARY), and, when the build has them, d3 (-Dwith_dftd3), d4
+ * (-Dwith_dftd4), xtb (-Dwith_xtb), tblite (-Dwith_tblite), skala
+ * (-Dwith_skala), cp2k (-Dwith_cp2k) and expr (-Dwith_expr).
  *
  * Engine-library arms, built as an rgpot::EnginePot over the generic engine
  * C ABI (rgpot/engine_c_abi.h) with the arm's params as the configuration
@@ -38,9 +40,11 @@
  *
  * An arm this build cannot construct, and an arm newer than this build's
  * schema, throw std::invalid_argument naming the arm and, where one exists,
- * the build option that enables it. A backend that is built in but cannot
- * load (a missing engine library, an unavailable runtime) throws
- * std::runtime_error from its own constructor.
+ * the build option that enables it. So does a gpr arm that sets oracle: a
+ * surrogate that learns from its calls is an engine that a host drives, not
+ * a potential. A backend that is built in but cannot load (a missing engine
+ * library, an unavailable runtime) throws std::runtime_error from its own
+ * constructor.
  */
 
 #include <cstddef>

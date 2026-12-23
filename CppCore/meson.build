@@ -3571,6 +3571,23 @@ if get_option('with_tests')
                 depends: [learning_engine_fake],
                 kwargs: _rt_kw['LearningEngineTest'],
             )
+            # The gpr arm of a PotentialConfig over the stand-in of GPRPotTest.
+            test(
+                'GprArmTest',
+                executable(
+                    'gpr_arm_test',
+                    sources: ['tests/GprArmTest.cc'],
+                    dependencies: test_deps + [capnp_rpc_dep, ptlrpc_dep],
+                    include_directories: _incdirs + ['.'],
+                    cpp_args: test_args,
+                    link_with: _linkto,
+                    link_language: 'cpp',
+                    build_rpath: _metatomic_build_rpath,
+                ),
+                env: gpridge_fake_env,
+                depends: gpridge_fakes,
+                kwargs: _rt_kw['GprArmTest'],
+            )
             if has_qmc
                 # QMCPot over a stand-in libqmcpackc: the thirteen profile
                 # symbols with the engine's session semantics, no QMCPACK.

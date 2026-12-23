@@ -965,6 +965,11 @@ if(NOT WIN32)
   rgpot_test_executable(qmc_pot_test CppCore/tests/QMCPotTest.cc)
   rgpot_add_test(QMCPotTest COMMAND qmc_pot_test
     ENVIRONMENT "RGPOT_QMCPACKC_ENGINE=$<TARGET_FILE:qmcpackc_fake_engine>")
+
+  # The gpr arm of a PotentialConfig over the stand-in of GPRPotTest.
+  rgpot_test_executable(gpr_arm_test CppCore/tests/GprArmTest.cc)
+  rgpot_add_test(GprArmTest COMMAND gpr_arm_test
+                 ENVIRONMENT ${_rgpot_gpridge_env})
 endif()
 rgpot_test_executable(profile_loader_test CppCore/tests/ProfileLoaderTest.cc)
 rgpot_add_test(ProfileLoaderTest COMMAND profile_loader_test
