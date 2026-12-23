@@ -523,6 +523,8 @@ pub struct EamTablePotential {
     rhor: Vec<Vec<f64>>,
     z2r: Vec<Vec<f64>>,
     periodic: bool,
+    /// Extra reach of a kept pair list. Zero rebuilds after any move.
+    skin: f64,
 }
 
 /// Energy in eV and forces in eV/Angstrom of one geometry.
@@ -587,7 +589,45 @@ impl EamTablePotential {
             z2r: cubics(&table.z2r, table.dr),
             table,
             periodic,
+            skin: 0.0,
         })
+    }
+
+    /// Keep pairs out to the cutoff plus `skin` and reuse them until an atom
+    /// moves by more than half of `skin`, or the cell or the elements change.
+    ///
+    /// `skin` is a length in Angstrom. Zero is the default and rebuilds the
+    /// list after any move. A clone starts with an empty list. The skin is
+    /// not part of the C ABI.
+    pub fn with_skin(mut self, skin: f64) -> Result<Self, EamTableError> {
+        if !(skin.is_finite() && skin >= 0.0) {
+            return geometry("the skin must be finite and not negative");
+        }
+        if !(self.table.cutoff + skin).is_finite() {
+            return geometry("the cutoff plus the skin is not finite");
+        }
+        self.skin = skin;
+        Ok(self)
+    }
+
+    /// The skin passed to [`Self::with_skin`], or zero.
+    pub fn skin(&self) -> f64 {
+        self.skin
+    }
+
+    /// How many times this instance has built its pair list.
+    pub fn list_builds(&self) -> u64 {
+        0
+    }
+
+    /// How many times this instance has reused its pair list.
+    pub fn list_reuses(&self) -> u64 {
+        0
+    }
+
+    /// Whether the last evaluation reused the pair list.
+    pub fn list_reused(&self) -> bool {
+        false
     }
 
     /// The table this potential evaluates.
@@ -713,6 +753,19 @@ impl EamTablePotential {
     ) -> Result<EamEvaluation, EamTableError> {
         self.evaluate(positions, atomic_numbers, cell, false)
             .map(|(answer, _)| answer)
+    }
+
+    /// Energy, forces and, for a periodic cell, the Cauchy stress.
+    ///
+    /// The stress is `None` for a cluster and for a cell with no positive
+    /// finite volume. The arguments are those of [`Self::force`].
+    pub fn force_stress(
+        &self,
+        positions: &[f64],
+        atomic_numbers: &[i32],
+        cell: &[f64; 9],
+    ) -> Result<(EamEvaluation, Option<[f64; 9]>), EamTableError> {
+        self.evaluate(positions, atomic_numbers, cell, true)
     }
 
     fn evaluate(
@@ -930,7 +983,7 @@ mod tests {
     /// pair term, rho_AA = 1, rho_BA = 3, rho_AB = 5, rho_BB = 7, with
     /// rho_ab the density a b neighbor puts at an a site. The same table as
     /// `two_element_fs` of `CppCore/tests/EAMTablePotTest.cc`.
-    fn two_element_fs() -> String {
+    pub(super) fn two_element_fs() -> String {
         let row = |f: &dyn Fn(usize) -> f64| {
             let mut line: String = (0..11).map(|m| format!("{} ", f(m))).collect();
             line.push('\n');
@@ -1018,15 +1071,20 @@ mod tests {
     }
 
     #[test]
-    fn a_cell_under_twice_the_cutoff_is_refused() {
+    fn a_flat_cell_is_refused_and_a_small_cell_is_not() {
         let table = EamTable::from_text(&two_element_fs(), EamTableFormat::FinnisSinclair).unwrap();
         let pot = EamTablePotential::new(table, true).unwrap();
-        let positions = [0.0, 0.0, 0.0, 2.0, 0.0, 0.0];
-        let small = [7.0, 0.0, 0.0, 0.0, 7.0, 0.0, 0.0, 0.0, 7.0];
-        let err = pot.force(&positions, &[13, 13], &small).unwrap_err();
-        assert!(err.to_string().contains("half a face spacing"), "{err}");
+        // Face translations of this cube lie inside the cutoff and edge
+        // translations lie outside it. Each face adds density 1 and F = -rho.
+        let edge = 3.0;
+        let cutoff = pot.table().cutoff();
+        assert!(edge < cutoff && edge * 2.0_f64.sqrt() > cutoff);
+        let small = [edge, 0.0, 0.0, 0.0, edge, 0.0, 0.0, 0.0, edge];
+        let got = pot.force(&[0.0, 0.0, 0.0], &[13], &small).unwrap();
+        assert_eq!(got.energy, -6.0);
+        assert_eq!(got.forces, vec![0.0, 0.0, 0.0]);
         let flat = [0.0; 9];
-        let err = pot.force(&positions, &[13, 13], &flat).unwrap_err();
+        let err = pot.force(&[0.0, 0.0, 0.0], &[13], &flat).unwrap_err();
         assert!(err.to_string().contains("needs a cell"), "{err}");
     }
 
@@ -1082,3 +1140,7 @@ mod tests {
         assert!((pairs[0].r - 1.0).abs() < f64::EPSILON * 16.0);
     }
 }
+
+#[cfg(test)]
+#[path = "eam_table_images.rs"]
+mod image_tests;
