@@ -43133,6 +43133,8 @@ contradicts itself throws `std::invalid_argument`.
 The `gpr` arm of `PotentialConfig` can name a fixed Gaussian-process model in the new `GprParams.model`: a trained state of gpridge or an archive of energies and gradients, with the options of the fit.
 `GprParams.enginePath` names the engine library of the learning surrogate.
 
+The native MSYS2 job of the CI builds in the UCRT64 environment. MSYS2 ships no gfortran and no Eigen for MINGW64.
+
 When `potserv` refuses a `PotentialConfig` arm, its message names `QMCPACK` among the backends that take an arm of their own.
 
 `potserv <port> GPR` serves a Gaussian-process model through `libgpridge`.

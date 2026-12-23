@@ -87,10 +87,10 @@ let P = S.pins in
       role = "mingw-w64 cross build, tests under wine",
     },
     {
-      id = "build_msys2_mingw64",
+      id = "build_msys2_ucrt64",
       runs_on = P.windows_msys2,
       needs = ["prepare"],
-      role = "native MSYS2 MINGW64 build (not in the gate yet)",
+      role = "native MSYS2 UCRT64 build (not in the gate yet)",
     },
     {
       id = "nodownload_rehearsal",

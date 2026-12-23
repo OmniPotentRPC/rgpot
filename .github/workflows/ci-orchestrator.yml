@@ -411,8 +411,8 @@ jobs:
 
   # --- Stage 2a': mingw-w64 (GNU toolchain) Windows builds ---
   # Cross build from Ubuntu with the tests under wine, then a native MSYS2
-  # MINGW64 build. Both use mingw-w64's C runtime, whose fma is not fused,
-  # and GNU ld for librgpot.dll.
+  # UCRT64 build. Both use GNU ld for librgpot.dll. The cross build links
+  # mingw-w64's own fma, which is not fused, and UCRT64 the one of the UCRT.
   build_mingw_wine:
     name: meson / ubuntu-24.04 mingw-w64 cross [tests under wine]
     needs: [prepare]
@@ -456,8 +456,8 @@ jobs:
             -Dpure_lib=false
 
   # Not in the CI gate until it has passed on a hosted runner.
-  build_msys2_mingw64:
-    name: meson / windows-latest MSYS2 MINGW64
+  build_msys2_ucrt64:
+    name: meson / windows-latest MSYS2 UCRT64
     needs: [prepare]
     if: github.event_name != 'schedule'
     runs-on: windows-latest
@@ -474,7 +474,8 @@ jobs:
         uses: ./.github/actions/linkcell
       - uses: msys2/setup-msys2@3c51bf698df1e37b2261f53cb67797b97761185c # v2.34.0
         with:
-          msystem: MINGW64
+          # MSYS2 has no gfortran and no Eigen for MINGW64.
+          msystem: UCRT64
           update: true
           install: git
           # gcc lists libgomp as optional. -fopenmp still asks ld for
