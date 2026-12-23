@@ -127,6 +127,12 @@ copper set.
   It returns the energy with its standard error and no forces, and is built with
   the RPC stack.
   See =docs/orgmode/howto/qmcpack.org=.
+- =GPRPot= (=PotType::GPR=, =CppCore/rgpot/GPRPot/=) :: Gaussian-process model
+  through =libgpridge=, which it opens at run time.
+  It restores a trained state or fits a model to rows of energies and gradients,
+  and returns the variance of the energy beside the energy and the forces.
+  =CppCore/rgpot/GPRPot/detail/GpridgeApi.hpp= is the one place that opens the
+  library and checks its C ABI.
 - =LammpsPot=, =GromacsPot=, =OpenMMPot= :: Shifted Lennard-Jones in
   =CppCore/rgpot/ExternalPot/=, as =PotType::Lammps=, =PotType::Gromacs= and =PotType::OpenMM=; =GromacsPot= and =OpenMMPot= store nm and kJ/mol
   parameters.

@@ -25,6 +25,7 @@
 #include <catch2/catch_all.hpp>
 #include <unistd.h>
 
+#include "RestoreEnv.hpp"
 #include "rgpot/EnginePot/EnginePot.hpp"
 #include "rgpot/LennardJones/LJPot.hpp"
 #include "rgpot/Morse/MorsePot.hpp"
@@ -36,6 +37,7 @@
 using Catch::Matchers::ContainsSubstring;
 using Catch::Matchers::WithinAbs;
 using Catch::Matchers::WithinRel;
+using rgpot::test_support::RestoreEnv;
 using rgpot::types::AtomMatrix;
 
 namespace {
@@ -78,36 +80,6 @@ const char *requiredEnv(const char *name) {
   }
   return value;
 }
-
-/// Sets one environment variable for the life of the object.
-class ScopedEnv {
-public:
-  ScopedEnv(const char *name, const char *value) : name_(name) {
-    if (const char *old = std::getenv(name)) {
-      had_ = true;
-      old_ = old;
-    }
-    if (value != nullptr) {
-      setenv(name, value, 1);
-    } else {
-      unsetenv(name);
-    }
-  }
-  ~ScopedEnv() {
-    if (had_) {
-      setenv(name_.c_str(), old_.c_str(), 1);
-    } else {
-      unsetenv(name_.c_str());
-    }
-  }
-  ScopedEnv(const ScopedEnv &) = delete;
-  ScopedEnv &operator=(const ScopedEnv &) = delete;
-
-private:
-  std::string name_;
-  std::string old_;
-  bool had_ = false;
-};
 
 /// BuiltinParams naming @p name, as the classical engine reads it.
 std::vector<capnp::word> builtinMessage(const char *name) {
@@ -195,7 +167,7 @@ TEST_CASE("the plugin arm loads an engine library with the opaque payload",
   }
 
   SECTION("from pluginName through RGPOT_<NAME>_ENGINE") {
-    ScopedEnv env("RGPOT_CLASSICAL_ENGINE", classical.c_str());
+    RestoreEnv env("RGPOT_CLASSICAL_ENGINE", classical.c_str());
     capnp::MallocMessageBuilder message;
     auto plugin = message.initRoot<::PotentialConfig>().initPlugin();
     plugin.setPluginName("classical");
@@ -225,7 +197,7 @@ TEST_CASE("the plugin arm loads an engine library with the opaque payload",
 TEST_CASE("the orca arm builds an ORCACPot over liborcac ABI 1", "[factory][orca]") {
   const std::string fake = requiredEnv("RGPOT_FACTORY_ORCAC_FAKE");
   const auto log = scratchFile("rgpot_orcac_fake_log");
-  ScopedEnv log_env("ORCAC_FAKE_ENGINE_LOG", log.c_str());
+  RestoreEnv log_env("ORCAC_FAKE_ENGINE_LOG", log.c_str());
   std::filesystem::remove(log);
 
   capnp::MallocMessageBuilder message;
@@ -259,8 +231,8 @@ TEST_CASE("the orca arm builds an ORCACPot over liborcac ABI 1", "[factory][orca
                               "flags=0\n";
 
   SECTION("ORCAC_LIBRARY names the library") {
-    ScopedEnv env("ORCAC_LIBRARY", fake.c_str());
-    ScopedEnv other("RGPOT_ORCAC_ENGINE", nullptr);
+    RestoreEnv env("ORCAC_LIBRARY", fake.c_str());
+    RestoreEnv other("RGPOT_ORCAC_ENGINE", nullptr);
     auto pot = rgpot::makePotential(config.asReader());
     auto *orcac = dynamic_cast<rgpot::ORCACPot *>(pot.get());
     REQUIRE(orcac != nullptr);
@@ -284,8 +256,8 @@ TEST_CASE("the orca arm builds an ORCACPot over liborcac ABI 1", "[factory][orca
   }
 
   SECTION("RGPOT_ORCAC_ENGINE names the library") {
-    ScopedEnv env("ORCAC_LIBRARY", nullptr);
-    ScopedEnv other("RGPOT_ORCAC_ENGINE", fake.c_str());
+    RestoreEnv env("ORCAC_LIBRARY", nullptr);
+    RestoreEnv other("RGPOT_ORCAC_ENGINE", fake.c_str());
     auto pot = rgpot::makePotential(config.asReader());
     auto *orcac = dynamic_cast<rgpot::ORCACPot *>(pot.get());
     REQUIRE(orcac != nullptr);
@@ -294,7 +266,7 @@ TEST_CASE("the orca arm builds an ORCACPot over liborcac ABI 1", "[factory][orca
   }
 
   SECTION("'!' lines join keywords and the rest are blocks") {
-    ScopedEnv env("ORCAC_LIBRARY", fake.c_str());
+    RestoreEnv env("ORCAC_LIBRARY", fake.c_str());
     orca.setMethod("r2SCAN-3c");
     orca.setBasis("");
     orca.setKeywords("! TightSCF\n%scf\n  maxiter 200\nend\n");
@@ -321,7 +293,7 @@ TEST_CASE("the orca arm builds an ORCACPot over liborcac ABI 1", "[factory][orca
   }
 
   SECTION("a session orcac refuses is reported") {
-    ScopedEnv env("ORCAC_LIBRARY", fake.c_str());
+    RestoreEnv env("ORCAC_LIBRARY", fake.c_str());
     orca.setMultiplicity(0);
     auto pot = rgpot::makePotential(config.asReader());
     auto *orcac = dynamic_cast<rgpot::ORCACPot *>(pot.get());
@@ -339,7 +311,7 @@ TEST_CASE("the orca arm builds an ORCACPot over liborcac ABI 1", "[factory][orca
 
   SECTION("a library without the ABI 1 functions is refused") {
     const std::string classical = requiredEnv("RGPOT_FACTORY_CLASSICAL_ENGINE");
-    ScopedEnv env("ORCAC_LIBRARY", classical.c_str());
+    RestoreEnv env("ORCAC_LIBRARY", classical.c_str());
     auto pot = rgpot::makePotential(config.asReader());
     auto *orcac = dynamic_cast<rgpot::ORCACPot *>(pot.get());
     REQUIRE(orcac != nullptr);
@@ -362,8 +334,8 @@ TEST_CASE("the orca arm builds an ORCACPot over liborcac ABI 1", "[factory][orca
   }
 
   SECTION("without liborcac the error names what was tried") {
-    ScopedEnv env("ORCAC_LIBRARY", "/nonexistent/liborcac.so");
-    ScopedEnv other("RGPOT_ORCAC_ENGINE", nullptr);
+    RestoreEnv env("ORCAC_LIBRARY", "/nonexistent/liborcac.so");
+    RestoreEnv other("RGPOT_ORCAC_ENGINE", nullptr);
     auto pot = rgpot::makePotential(config.asReader());
     auto *orcac = dynamic_cast<rgpot::ORCACPot *>(pot.get());
     REQUIRE(orcac != nullptr);
@@ -405,8 +377,8 @@ TEST_CASE("the orca arm runs a liborcac built from orcac main", "[factory][orca]
                                    -0.003, -0.005, -0.002, -0.002};
   const auto scratch = scratchFile("rgpot_orcac_main");
   std::filesystem::create_directories(scratch);
-  ScopedEnv replay("ORCAC_FAKE_REPLAY", data);
-  ScopedEnv env("ORCAC_LIBRARY", real);
+  RestoreEnv replay("ORCAC_FAKE_REPLAY", data);
+  RestoreEnv env("ORCAC_LIBRARY", real);
 
   capnp::MallocMessageBuilder message;
   auto orca = message.initRoot<::PotentialConfig>().initOrca();

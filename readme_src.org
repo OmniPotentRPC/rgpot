@@ -12,6 +12,10 @@
 ~rgpot~ is a potential-energy library and Cap'n Proto RPC server for atomistic
 simulation codes.
 Documentation: [[https://rgpot.rgoswami.me][rgpot.rgoswami.me]].
+The direct in-process interface and Cap'n Proto RPC are the default paths.
+An optional, non-default [[file:docs/mdi.md][MDI compatibility frontend]] serves the
+same generic potential abstraction to drivers such as LAMMPS =fix mdi/qm=;
+enable it explicitly with Cargo feature =mdi= or Meson =-Dwith_mdi=true=.
 It gives clients one geometry carrier, one result carrier, and one extensible
 backend-configuration carrier:
 
@@ -214,6 +218,7 @@ ctest --test-dir build_client --output-on-failure
 | =CP2KPot= | =CP2K= | Enable with =-Dwith_cp2k=enabled= (needs =with_rpc= and pkg-config =libcp2k=) |
 | =SkalaPot= | =Skala=, =Skala:<basis>= | Skala XC on NWChem DFT via =libnwchemc=. Enable with =-Dwith_skala=true= (needs =with_rpc=) |
 | =MOPACPot= | none | Not a =potserv= backend. Frontend always builds; load =libmopacc= from the split [[https://github.com/OmniPotentRPC/mopacc][mopacc]] project at runtime (OpenMOPAC). Packed params. Default model AM1. |
+| =GPRPot= | =GPR=, =GPR:<model_path>= | Gaussian-process surrogate. Frontend always builds; load =libgpridge= from the [[https://github.com/TheochemUI/gpridge][gpridge]] project at runtime. Serves a trained model file, or fits a training archive, and returns the variance of the energy. =PotentialConfig.gpr= sets every option. |
 | =IPIPot= | =IPI:unix:<path>=, =IPI:tcp:<host>:<port>= | POSIX socket server for an i-PI force driver. =-Dwith_ipi=auto= (off on Windows). See =docs/orgmode/howto/ipi.org=. |
 
 Copyable construct-and-evaluate (meson =-Dwith_expr=true=).

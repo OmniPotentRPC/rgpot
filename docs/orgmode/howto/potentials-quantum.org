@@ -24,8 +24,8 @@ names and options]].
 None of the potentials below has such a name, so none is reachable from those
 three tools.
 
-None of xtb, tblite, libtorch, NWChem, CPMD, CP2K, MOPAC, ORCA or QMCPACK is
-installed on the machine that builds this page.
+None of xtb, tblite, libtorch, NWChem, CPMD, CP2K, MOPAC, ORCA, QMCPACK or
+gpridge is installed on the machine that builds this page.
 Most examples therefore compile against the rgpot headers but do not run, and
 each section says what to install to run them.
 The blocks that do run print the error a missing engine gives.
@@ -56,6 +56,7 @@ A force is minus the gradient, so a gradient in Hartree/bohr is multiplied by
 | =MOPAC=       | =MOPACPot=    | =libmopacc=                | none                  |
 | =ORCA=        | =ORCAPot=     | the =orca= executable      | =-Dwith_orca=true=    |
 | =QMC=         | =QMCPot=      | =libqmcpackc= and QMCPACK  | none                  |
+| =GPR=         | =GPRPot=      | =libgpridge=               | none                  |
 
 The defaults in =meson_options.txt= are false for =with_xtb=,
 =with_tblite=, =with_metatomic=, =with_uma=, =with_skala=,
@@ -63,7 +64,8 @@ The defaults in =meson_options.txt= are false for =with_xtb=,
 =with_uma= builds =UmaPot= and the UMA plugin against torch alone without the metatensor and metatomic packages, while =with_metatomic=
 enables both.
 =with_skala= and =with_cp2k= also need =with_rpc=.
-=MOPACPot= is always built and opens =libmopacc= at run time.
+=MOPACPot= and =GPRPot= are always built and open =libmopacc= and =libgpridge=
+at run time.
 
 ** =XTB= GFN tight binding through libxtb
 
@@ -1709,6 +1711,303 @@ executable, and this tree does not ship a numerical ORCA result.
 
 The program is the same ORCA package cited under =ORCA=.
 No further paper is cited here.
+
+** =GPR= Gaussian-process models through libgpridge
+
+*** What it is
+
+=GPRPot= (=CppCore/rgpot/GPRPot/GPRPot.hpp=) evaluates a Gaussian-process model
+of a potential energy surface.
+Use it to serve the surrogate that a saddle, path or instanton search trained,
+or to fit one to energies and gradients of your own.
+It returns the variance of the predicted energy beside the energy and the
+forces.
+The class opens =libgpridge=, the library of the gpridge project, with =dlopen=,
+and always builds.
+The covariance function, the fit and the linear algebra are those of gpridge.
+The =potserv= type names are =GPR= and =GPR:<model_path>=.
+The factory =rgpot::makePotential= builds the class for the =gpr= arm of a
+=PotentialConfig=.
+A host of the engine ABI, such as the Rust crate, opens =libgpr_model_engine=
+with the =GprParams= message of that arm.
+There is no Python class and no =rgpot-eval= or =pair_coeff= name.
+The class entries are under "gpridge" in
+[[file:../reference/cpp_backends.org][C++ engine-backed potentials]], and the
+arm is in [[file:../reference/potential_config.org][PotentialConfig arms]].
+
+A model belongs to one list of atoms.
+Every call passes the atoms of the training data in the order they have there,
+and a frozen atom stays where it was in the training data.
+
+*** Functional form
+
+The energy is the posterior mean of a Gaussian process, conditioned on the
+energies and the Cartesian gradients of the training geometries.
+The covariance of the energies at two geometries =x= and =y= is squared
+exponential in the inverse interatomic distances,
+=k(x, y) = s^2 exp(-sum_p (1/r_p(x) - 1/r_p(y))^2 / l_p^2)=, over the pairs =p=
+of atoms of which at least one moves.
+Every pair of atom types has its own length scale =l_p= in 1/Angstrom.
+The covariances with the gradients are the derivatives of =k=.
+Koistinen and coauthors (2019) divide by =2 l_p^2=, so a length scale here is
+sqrt(2) times one of theirs.
+
+- The prior mean is subtracted from the training data, the energies are shifted
+  by their mean, and the data is divided by the standard deviation of the
+  energies.
+  The signal variance =s^2= belongs to these scaled energies.
+- The diagonal of the covariance takes the noise variance of the data and the
+  jitter, which is a fraction of the variance of the training energies.
+- The forces are minus the gradient of the posterior mean.
+  The Hessian and its product with a vector are its analytic second derivatives.
+- =ForceOut::variance= is the posterior variance of the energy in eV^2, with the
+  noise and without the jitter.
+- The force on a frozen atom is zero, and so are its rows and columns of the
+  Hessian.
+- The cell is not used, =caps()= reports =periodic = false=, and no stress is
+  written.
+- A geometry whose correlation with every training geometry is below exp(-1/2)
+  throws, because the posterior falls back to the prior mean there.
+  =answer_outside_support= takes the number anyway.
+
+*** Training data
+
+=training_path= names a NumPy =.npz= archive of n geometries of N atoms:
+
+| Array            | Shape                 | Unit        | Meaning                                                   |
+|------------------+-----------------------+-------------+-----------------------------------------------------------|
+| =R=              | (n, 3N) or (n, N, 3)  | Angstrom    | positions                                                 |
+| =E=              | (n,) or (n, 1)        | eV          | energies                                                  |
+| =G=              | as =R=                | eV/Angstrom | gradients dE/dR, minus the forces                         |
+| =atomic_numbers= | (N,)                  | none        | atomic numbers                                            |
+| =is_frozen=      | (N,), optional        | none        | nonzero for a frozen atom; every atom moves without it    |
+| =atom_types=     | (N,), optional        | none        | atoms of one type share length scales; one per element without it |
+
+An archive with any other array is refused by the name of the array.
+=GPRTrainingSet= holds the same rows for a caller that has them in memory.
+
+=model_path= names a trained state instead, the =gp-state.npz= file that the
+gpridge programs and its Python =GaussianProcess.save= write.
+The file holds the rows and the fitted hyperparameters, so nothing is fitted
+again, and a field of the fit beside =model_path= is refused.
+The jitter is not in the file: set =jitter_variance= to the value of the
+training run.
+
+*** Parameters
+
+Every row is a field of =GPRConfig= in =CppCore/rgpot/GPRPot/GPRPot.hpp=.
+
+| Field                          | Default              | Unit                        | Meaning                                                       |
+|--------------------------------+----------------------+-----------------------------+---------------------------------------------------------------|
+| =model_path=                   | empty                | path                        | trained state to restore                                      |
+| =training_path=                | empty                | path                        | archive to fit                                                |
+| =library_path=                 | empty                | path                        | library to open                                               |
+| =process=                      | =Gaussian=           | none                        | =Gaussian= or =StudentT=                                      |
+| =fit_objective=                | =MaximumAPosteriori= | none                        | or =MarginalLikelihood=, which has no priors and also fits the noise |
+| =prior_mean=                   | =Constant=           | none                        | =Constant=, =ZBL= or =Morse=                                  |
+| =likelihood_noise_variance=    | 1e-4                 | eV^2 and (eV/Angstrom)^2    | noise of an energy and of a gradient component                |
+| =max_iterations=               | 400                  | iterations                  | limit of the fit; a fit that reaches it is used and reported  |
+| =function_tolerance=           | 1e-3                 | none                        | tolerance of the fit on the objective                         |
+| =solution_tolerance=           | 1e-3                 | none                        | tolerance of the fit on the log hyperparameters               |
+| =student_t_shape=              | 1e-20                | none                        | shape of the inverse-gamma prior of =StudentT=                |
+| =student_t_scale=              | 1e-20                | none                        | scale of that prior                                           |
+| =frozen_activation_radius=     | 0                    | Angstrom                    | frozen atoms that enter the model; 0 takes all                |
+| =rff_features=                 | 0                    | features                    | random features in place of the exact posterior; -1 selects the count |
+| =rff_force_tolerance_fraction= | 0                    | fraction                    | held-out force error the selection accepts                    |
+| =use_rigid_null_deflation=     | false                | none                        | deflate rigid motions from the factorization                  |
+| =posterior_solver=             | =LibraryDefault=     | none                        | =LibraryDefault=, =HsSvd= or =Cholesky=                       |
+| =jitter_variance=              | 1e-4                 | variance of the energies    | added to the diagonal of the covariance                       |
+| =answer_outside_support=       | false                | none                        | answer far from every training geometry                       |
+| =predict_variance=             | true                 | none                        | fill =ForceOut::variance=                                     |
+
+Exactly one of =model_path= and =training_path= is set.
+An empty =library_path= takes the library that =GPRIDGE_LIBRARY= names, and
+without that variable the default name on the loader path.
+The library has to speak C ABI 1.26 or a later 1.x, which every release of
+gpridge does.
+
+Two fields that cannot hold together are refused rather than ignored.
+=StudentT= takes =MaximumAPosteriori= alone and no random features.
+Random features replace the factorization, so they go with neither
+=posterior_solver= nor =use_rigid_null_deflation=, and a count needs two
+training values per feature.
+The =ZBL= and =Morse= means know the elements up to curium.
+When gpridge cannot build the random features or the =HsSvd= basis it falls back
+to another method, and =GPRPot= then throws instead of serving that method under
+the name of the one asked for.
+
+A noise far below the jitter does not make the model follow its data more
+closely, so lower both.
+On training energies with a standard deviation of 1 eV the default jitter is
+worth a noise of 1e-4 eV^2, and Koistinen and coauthors (2019) use a noise of
+1e-8 eV^2.
+
+*** Options beside published surrogates
+
+| Choice         | In the literature                                                                                          | In =GPRPot=                                   |
+|----------------+------------------------------------------------------------------------------------------------------------+-----------------------------------------------|
+| covariance     | squared exponential, also Matérn 5/2 (Koistinen 2019)                                                      | squared exponential                           |
+| coordinates    | Cartesian (Koistinen 2017), inverse distances (Koistinen 2019), internal (Laude 2018, Fang 2024)            | inverse distances                             |
+| length scales  | one per pair of atom types, frozen atoms within 5 Angstrom (Koistinen 2019)                                | the same, with =frozen_activation_radius=     |
+| training data  | energies and gradients (Koistinen 2017), with Hessians for instantons (Laude 2018, Fang 2024)              | energies and gradients                        |
+| prior mean     | constant, repulsion (Bisbo 2020), pair force field (Teng 2024)                                             | =Constant=, =ZBL=, =Morse=                    |
+| noise          | one value per derivative order (Koistinen 2019)                                                            | one value for both                            |
+| fit            | maximum a posteriori with scaled conjugate gradients (Koistinen 2019)                                      | the same, or the marginal likelihood          |
+| factorization  | Cholesky                                                                                                   | =HsSvd= or =Cholesky=                         |
+| large data     | subsets of the rows (Goswami 2026)                                                                         | random features                               |
+
+Hessian rows, internal coordinates, a Matérn covariance and a noise per
+derivative order are not in the C interface of gpridge, and =GPRPot= has no
+field for them.
+Which geometry to evaluate next and when to stop belong to the search, not to
+the potential.
+
+*** Example
+
+gpridge is installed separately; this repository does not build it.
+The program fits five points of a Morse curve for carbon monoxide and asks for
+one between them:
+
+#+attr_rgpot: run link=rgpot
+#+begin_src cpp
+#include <cmath>
+#include <cstdio>
+
+#include "rgpot/GPRPot/GPRPot.hpp"
+
+// 11.2 eV deep at 1.128 Angstrom, 2.3 per Angstrom wide.
+double morse(double r, double &slope) {
+  const double decay = std::exp(-2.3 * (r - 1.128));
+  slope = 2.0 * 11.2 * 2.3 * decay * (1.0 - decay);
+  return 11.2 * decay * (decay - 2.0);
+}
+
+int main() {
+  rgpot::GPRTrainingSet rows;
+  rows.atomic_numbers = {6, 8};
+  for (const double r : {1.00, 1.08, 1.16, 1.24, 1.32}) {
+    double slope = 0.0;
+    rows.energies.push_back(morse(r, slope));
+    rows.positions.insert(rows.positions.end(), {0.0, 0.0, 0.0, 0.0, 0.0, r});
+    rows.gradients.insert(rows.gradients.end(),
+                          {0.0, 0.0, -slope, 0.0, 0.0, slope});
+  }
+
+  rgpot::GPRConfig config;
+  config.likelihood_noise_variance = 1e-6;
+  config.jitter_variance = 1e-6;
+  try {
+    const rgpot::GPRPot pot(config, rows);
+    const double positions[6] = {0.0, 0.0, 0.0, 0.0, 0.0, 1.20};
+    const int numbers[2] = {6, 8};
+    const double box[9] = {};
+    double forces[6] = {};
+    const rgpot::ForceInput in{2, positions, numbers, box};
+    rgpot::ForceOut out{};
+    out.F = forces;
+    pot.forceImpl(in, &out);
+    double slope = 0.0;
+    const double exact = morse(1.20, slope);
+    std::printf("energy %.4f +/- %.4f eV, Morse %.4f\n", out.energy,
+                std::sqrt(out.variance), exact);
+    std::printf("force on O %.4f eV/Angstrom, Morse %.4f\n", forces[5], -slope);
+  } catch (const rgpot::GPRError &error) {
+    std::printf("%s\n", error.what());
+  }
+  return 0;
+}
+#+end_src
+
+Without gpridge it prints
+
+#+attr_rgpot: output the program above, without gpridge
+#+begin_example
+GPRPot: libgpridge not loaded (tried libgpridge.so): dlopen failed: libgpridge.so: libgpridge.so: cannot open shared object file: No such file or directory
+#+end_example
+
+and with =GPRIDGE_LIBRARY= naming the library of gpridge 1.5.4
+
+#+attr_rgpot: output the program above, with gpridge 1.5.4
+#+begin_example
+energy -10.9392 +/- 0.0011 eV, Morse -10.9391
+force on O -6.6625 eV/Angstrom, Morse -6.6628
+#+end_example
+
+gpridge also writes one line on the rank of the factorization to the standard
+error stream.
+
+A trained state is served the same way.
+The atoms of the call are the ones =atomicNumbers()= returns:
+
+#+attr_rgpot: fragment needs libgpridge and a gp-state.npz
+#+begin_src cpp
+rgpot::GPRConfig config;
+config.model_path = "/work/h2co/gp-state.npz";
+config.library_path = "/opt/gpridge/lib/libgpridge.so";
+const rgpot::GPRPot pot(config);
+for (const int z : pot.atomicNumbers()) {
+  std::printf("%d ", z);
+}
+std::printf("\n%s, %zu rows\n", pot.libraryVersion().c_str(),
+            pot.report().observations);
+#+end_src
+
+A Rust host writes the same choice into a =GprParams= message, opens the engine
+library with it and asks for the variance:
+
+#+attr_rgpot: fragment Rust excerpt; needs rgpot-core and libgpr_model_engine
+#+begin_src rust
+let mut message = capnp::message::Builder::new_default();
+let mut model = message.init_root::<gpr_params::Builder>().init_model();
+model.set_model_path("/work/h2co/gp-state.npz");
+model.set_library_path("/opt/gpridge/lib/libgpridge.so");
+let words = capnp::serialize::write_message_to_words(&message);
+let mut engine = unsafe { EnginePotential::load(path, &words) }?;
+let answer = engine.force_with_variance(&request, None)?;
+let deviation = answer.variance.sqrt();
+#+end_src
+
+=path= names =libgpr_model_engine.so=, and =request= is an =EngineRequest= with
+the atoms of the training data.
+The crate needs its features =engine= and =schema=;
+=gpr_params= is in the module =rgpot_core::Potentials_capnp=.
+
+*** Literature
+
+- Koistinen, Dagbjartsdóttir, Ásgeirsson, Vehtari and Jónsson, J. Chem.
+  Phys. 147, 152720 (2017), doi:10.1063/1.4986787: Gaussian processes trained on
+  energies and forces along a path.
+- Koistinen, Ásgeirsson, Vehtari and Jónsson, J. Chem.
+  Theory Comput. 15, 6738 (2019), doi:10.1021/acs.jctc.9b00692: the covariance
+  in inverse interatomic distances.
+- Denzel and Kästner, J. Chem.
+  Theory Comput. 14, 5777 (2018), doi:10.1021/acs.jctc.8b00708: transition-state
+  search on the surrogate.
+- Laude, Calderini, Tew and Richardson, Faraday Discuss. 212, 237 (2018),
+  doi:10.1039/c8fd00085a: instanton rates from such a surrogate.
+- Fang, Zhu, Cheng, Hao and Richardson, J. Chem.
+  Theory Comput. 20, 3766 (2024), doi:10.1021/acs.jctc.4c00158: tunnelling paths
+  at surfaces.
+- Goswami, Masterov, Kamath, Peña-Torres and Jónsson, J. Chem.
+  Theory Comput. (2025), doi:10.1021/acs.jctc.5c00866: a saddle search on this
+  covariance.
+- Goswami and Jónsson, ChemPhysChem (2026), doi:10.1002/cphc.202500730: subsets
+  of the training rows.
+- Bisbo and Hammer, Phys.
+  Rev. Lett. 124, 086102 (2020), doi:10.1103/PhysRevLett.124.086102: a repulsive
+  prior mean.
+- Teng, Wang and Bao, J. Chem.
+  Theory Comput. (2024), doi:10.1021/acs.jctc.4c00291: pair force fields as
+  prior mean, the =Morse= choice.
+- Cordero et al., Dalton Trans. 2832 (2008), doi:10.1039/b801115j: the covalent
+  radii of the =ZBL= and =Morse= means.
+- Fasshauer and McCourt, SIAM J. Sci.
+  Comput.
+  34, A737 (2012), doi:10.1137/110824784: the stable basis behind =HsSvd=.
+- Andrianakis and Challenor, Comput.
+  Stat.
+  Data Anal. 56, 4215 (2012), doi:10.1016/j.csda.2012.04.020: what a jitter does
+  to an interpolant.
 
 ** =Engine= an engine library over the generic C ABI
 

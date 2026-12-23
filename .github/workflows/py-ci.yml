@@ -163,6 +163,11 @@ jobs:
             tests/test_rgpot_d2.py tests/test_rgpot_d4.py \
             tests/test_rgpot_sumpot.py \
             --timeout=180 -o faulthandler_timeout=120
+          # On their own: they load the RPC client from the source tree in
+          # place of the installed one.
+          /tmp/rgpot-ci/bin/python -m pytest -q \
+            tests/test_rpc_noisy_energy.py tests/test_rpc_orbital_key.py \
+            --timeout=180 -o faulthandler_timeout=120
 
   wheels:
     if: >-

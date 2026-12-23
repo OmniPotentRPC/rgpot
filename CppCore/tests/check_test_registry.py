@@ -18,6 +18,9 @@ should_fail flag or command arguments differ from its entry. Command
 arguments include the Catch2 tags a unit or rerun passes. Meson's
 introspection does not report should_fail, so only CMake's is compared.
 coverage_serial is serial only when the build instruments for coverage.
+Meson passes --timeout-scale N, the factor by which a sanitizer build
+multiplies the timeouts that entries state. A meson-only entry may also be
+registered with the timeout it states, without the factor.
 When ThreadTeamTest.cc is registered, the union of each thread-limit
 family's tag filters must list the same tests as `--list-tests` with no
 filter, so an untagged case, a new tag, a dropped tag or a deleted shard
@@ -64,6 +67,7 @@ class Entry:
     kind: str
     args: list[str] = field(default_factory=list)
     timeout: int = DEFAULT_TIMEOUT
+    timeout_stated: bool = False
     suite: str | None = None
     workdir: str | None = None
     env: dict[str, str] = field(default_factory=dict)
@@ -111,6 +115,7 @@ def parse_options(entry: Entry, words: list[str], where: str) -> list[str]:
             setattr(entry, word, True)
         elif key == "timeout" and value.isdigit() and int(value) > 0:
             entry.timeout = int(value)
+            entry.timeout_stated = True
         elif key == "suite" and WORD.fullmatch(value):
             entry.suite = value
         elif key == "workdir" and value:
@@ -423,14 +428,24 @@ def want_serial(entry: Entry, coverage: bool) -> bool:
     return entry.serial or (entry.coverage_serial and coverage)
 
 
-def compare_options(entry: Entry, test: Test, build: Path, entries: dict[str, Entry], coverage: bool) -> list[str]:
+def compare_options(
+    entry: Entry,
+    test: Test,
+    build: Path,
+    entries: dict[str, Entry],
+    coverage: bool,
+    timeout_scale: int,
+) -> list[str]:
     problems = []
-    timeout_scale = int(test.env.get("RGPOT_TEST_TIMEOUT_SCALE", "1"))
-    expected_timeout = entry.timeout * timeout_scale
-    if test.timeout is None or float(test.timeout) != expected_timeout:
+    scale = timeout_scale if entry.timeout_stated else 1
+    limits = {entry.timeout * scale}
+    if entry.reason is not None:
+        # engines/ and the top-level meson.build write these limits out.
+        limits.add(entry.timeout)
+    if test.timeout is None or float(test.timeout) not in limits:
         problems.append(
             f"timeout {test.timeout}, the registry says {entry.timeout}"
-            f" times sanitizer scale {timeout_scale}"
+            f" times sanitizer scale {scale}"
         )
     suites = {entry.suite} if entry.suite else set()
     if test.suites != suites:
@@ -660,6 +675,7 @@ def compare(
     system: str,
     build: Path,
     coverage: bool,
+    timeout_scale: int,
 ) -> list[str]:
     used = {a for e in entries.values() for c in e.gate for a in c} - {PROBE}
     absent = sorted(used - set(features))
@@ -680,7 +696,7 @@ def compare(
             problems.append(f"{name}: CMake registered a meson-only entry (@{entry.reason})")
         elif not entry.holds(features, probe=True):
             problems.append(f"{name}: registered, but its gate '{entry.gate_text()}' fails")
-        problems += compare_options(entry, test, build, entries, coverage)
+        problems += compare_options(entry, test, build, entries, coverage, timeout_scale)
     for name, entry in sorted(entries.items()):
         if name in registered or (system == "cmake" and entry.reason is not None):
             continue
@@ -732,6 +748,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--ctest", default="ctest")
     parser.add_argument("--list", type=Path, default=os.environ.get("RGPOT_TEST_LIST"))
     parser.add_argument("--exe-wrapper", action="append", default=[], metavar="WORD")
+    parser.add_argument("--timeout-scale", type=int, default=1, metavar="N")
     return parser
 
 
@@ -1046,7 +1063,9 @@ def main(argv: list[str] | None = None) -> int:
         else:
             tests = cmake_tests(args.build, args.ctest)
         coverage = build_is_coverage(args.system, args.build)
-        problems += compare(entries, tests, features, args.system, args.build, coverage)
+        problems += compare(
+            entries, tests, features, args.system, args.build, coverage, args.timeout_scale
+        )
         if args.list:
             shared = {e.name for e in entries.values() if e.reason is None}
             gating = {a for n in shared for c in entries[n].gate for a in c} - {PROBE}

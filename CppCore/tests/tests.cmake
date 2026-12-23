@@ -335,7 +335,7 @@ foreach(test IN LISTS _rgpot_units)
       set_target_properties(${_exe} PROPERTIES ENABLE_EXPORTS ON)
     endif()
   endif()
-  if(test STREQUAL "PotservBuckinghamTest")
+  if(test MATCHES "^Potserv")
     add_dependencies(${_exe} potserv)
     rgpot_add_test("${test}" COMMAND ${_exe} ${_args}
                    ENVIRONMENT "RGPOT_POTSERV=$<TARGET_FILE:potserv>")
@@ -360,9 +360,6 @@ if(MINGW AND TARGET cxx20_string_test)
   set_source_files_properties(
     "${_rgpot_cxx20_guard}" PROPERTIES EXTERNAL_OBJECT TRUE GENERATED TRUE)
   target_sources(cxx20_string_test PRIVATE "${_rgpot_cxx20_guard}")
-endif()
-if(TARGET potserv_buckingham_test AND TARGET potserv)
-  add_dependencies(potserv_buckingham_test potserv)
 endif()
 # FastNlistTest calls rgpot_water_h_force and rgpot_water_h_image directly, and
 # a shared librgpot hides the Fortran kernel archive behind --exclude-libs.
@@ -857,6 +854,35 @@ rgpot_test_executable(mopac_abi_gate_test CppCore/tests/MOPACAbiGateTest.cc)
 rgpot_add_test(MOPACAbiGateTest COMMAND mopac_abi_gate_test
                ENVIRONMENT ${_rgpot_mopacc_gate_env})
 
+# GPRPot over a stand-in for libgpridge, and over gpridge itself where
+# GPRIDGE_LIBRARY or the dynamic linker names one. One thread keeps the sums
+# of two fits in the same order.
+if(NOT WIN32)
+  set(_rgpot_gpridge_env OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1)
+  # suffix:definitions; see CppCore/tests/gpridge_fake_library.cc.
+  foreach(_fake IN ITEMS
+          ":"
+          "_MAJOR2:GPRIDGE_FAKE_ABI_MAJOR=2,GPRIDGE_FAKE_ABI_MINOR=0"
+          "_MINOR12:GPRIDGE_FAKE_ABI_MINOR=12"
+          "_LACKING:GPRIDGE_FAKE_LACKS_ACTION"
+          "_OTHER:GPRIDGE_FAKE_EMPTY")
+    string(REGEX REPLACE ":.*" "" _fake_name "${_fake}")
+    string(REGEX REPLACE "^[^:]*:" "" _fake_defines "${_fake}")
+    string(REPLACE "," ";" _fake_defines "${_fake_defines}")
+    string(TOLOWER "gpridge_fake${_fake_name}" _fake_target)
+    add_library(${_fake_target} SHARED CppCore/tests/gpridge_fake_library.cc)
+    target_include_directories(${_fake_target} PRIVATE third_party/gpridge)
+    target_compile_definitions(${_fake_target} PRIVATE ${_fake_defines})
+    list(APPEND _rgpot_gpridge_env
+         "RGPOT_GPRIDGE_FAKE${_fake_name}=$<TARGET_FILE:${_fake_target}>")
+  endforeach()
+  rgpot_test_executable(gpr_pot_test CppCore/tests/GPRPotTest.cc
+                        CppCore/tests/GPRPotGpridgeTest.cc)
+  target_include_directories(gpr_pot_test PRIVATE third_party/gpridge)
+  rgpot_add_test(GPRPotTest COMMAND gpr_pot_test
+                 ENVIRONMENT ${_rgpot_gpridge_env})
+endif()
+
 # Each frontend's C ABI against its no-op stub.
 set(_rgpot_abi_stubs mopac:MOPACPot)
 if(RGPOT_WITH_RPC)
@@ -936,10 +962,31 @@ if(NOT WIN32)
   rgpot_test_executable(qmc_pot_test CppCore/tests/QMCPotTest.cc)
   rgpot_add_test(QMCPotTest COMMAND qmc_pot_test
     ENVIRONMENT "RGPOT_QMCPACKC_ENGINE=$<TARGET_FILE:qmcpackc_fake_engine>")
+
+  # The gpr arm of a PotentialConfig over the stand-in of GPRPotTest.
+  rgpot_test_executable(gpr_arm_test CppCore/tests/GprArmTest.cc)
+  rgpot_add_test(GprArmTest COMMAND gpr_arm_test
+                 ENVIRONMENT ${_rgpot_gpridge_env})
+  # The same arm through the RPC server.
+  rgpot_test_executable(potserv_gpr_test CppCore/tests/PotservGprTest.cc)
+  add_dependencies(potserv_gpr_test potserv)
+  rgpot_add_test(PotservGprTest COMMAND potserv_gpr_test
+                 ENVIRONMENT ${_rgpot_gpridge_env}
+                             "RGPOT_POTSERV=$<TARGET_FILE:potserv>")
 endif()
 rgpot_test_executable(profile_loader_test CppCore/tests/ProfileLoaderTest.cc)
 rgpot_add_test(ProfileLoaderTest COMMAND profile_loader_test
                ENVIRONMENT ${_rgpot_cpmdc_env})
+
+# EnginePot over an engine that learns from its calls.
+if(NOT WIN32)
+  add_library(learning_engine_fake SHARED CppCore/tests/learning_engine_fake.c)
+  target_include_directories(learning_engine_fake PRIVATE CppCore)
+  target_compile_definitions(learning_engine_fake PRIVATE RGPOT_ENGINE_BUILD)
+  rgpot_test_executable(learning_engine_test CppCore/tests/LearningEngineTest.cc)
+  rgpot_add_test(LearningEngineTest COMMAND learning_engine_test
+    ENVIRONMENT "RGPOT_LEARNING_ENGINE=$<TARGET_FILE:learning_engine_fake>")
+endif()
 
 foreach(engine lammpc_fake_engine lammpc_fake_engine_nostress
                lammpc_fake_engine_abi2)

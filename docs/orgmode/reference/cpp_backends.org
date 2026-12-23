@@ -41,12 +41,15 @@ and try the next name.
 | =OpenMMPot=  | =rgpot_md_native_force= | as =GromacsPot=                                                                               |
 | =XTBDlopen=  | =libxtb_engine=         | =engine_path= alone when set; else =RGPOT_XTB_ENGINE=, =XTB_ENGINE=, =libxtb_engine.so=, then each directory of =EON_POTENTIALS_PATH= and =RGPOT_ENGINE_PATH= |
 | =MetatomicDlopen= | =libmetatomic_engine= | =engine_path=, =RGPOT_METATOMIC_ENGINE=, =METATOMIC_ENGINE=, =libmetatomic_engine.so=, then each directory of =EON_POTENTIALS_PATH= and =RGPOT_ENGINE_PATH= |
+| =GPRPot=     | =libgpridge=            | =library_path= alone when set; else =GPRIDGE_LIBRARY= alone when set; else =libgpridge.so=     |
 
 After the =.so= names the CP2K, CPMD, MOPAC and NWChem lists also try the
 =.dylib= names (bare and with =./=), and CPMD, MOPAC and NWChem try =cpmdc.dll=,
 =mopacc.dll= and =nwchemc.dll=.
 =LammpsPot= uses =.dylib= names on macOS and =.dll= names on Windows instead of
 =.so=.
+=GPRPot= tries =libgpridge.dylib= before =libgpridge.so= on macOS, and
+=gpridge.dll= and =libgpridge.dll= on Windows.
 =XTBDlopen= and =MetatomicDlopen= try the =.dylib= name before the =.so= name on
 macOS, and on Windows try =xtb_engine.dll= and =libxtb_engine.dll=
 (=metatomic_engine.dll= and =libmetatomic_engine.dll=) in place of the =.so=
@@ -67,6 +70,7 @@ The exceptions are =LammpsPot=, =GromacsPot= and =OpenMMPot= with an
 opens.
 =XTBDlopen= and =MetatomicDlopen= also throw from the constructor, so
 =available()= is true for every object they construct.
+=GPRPot= throws =rgpot::GPRError= from the constructors that build a model.
 
 ** CP2K
 
@@ -1983,6 +1987,275 @@ fromMetadata(const std::unordered_map<std::string, std::string> &meta);
   =checkpoint_sha256= is not 64 lowercase hexadecimal digits, or when =checkpoint_hf_revision=
   is not 40.
 
+** gpridge
+
+=GPRPot= is the frontend of =libgpridge=. gpridge owns the covariance function,
+the hyperparameter fit and the linear algebra, and its C library is opened at
+run time, so the class is in every =librgpot= and building it needs no gpridge.
+The library has to speak C ABI 1.26 or a later 1.x.
+=third_party/gpridge/gpridge_c.h= is its header at the commit that
+=third_party/gpridge/PIN= names, and the =GpridgeHeaderPin= test compares the
+two.
+=GPRPotTest= runs over a stand-in library
+(=CppCore/tests/gpridge_fake_library.cc=), and compares the class with direct
+calls of gpridge where =GPRIDGE_LIBRARY= or the loader path has one.
+The functional form, the training data and an example are in
+[[file:../howto/potentials-quantum.org][Quantum and machine-learned potentials]].
+
+*** =rgpot::GPRConfig=
+
+- Inputs :: where the model comes from:
+  =model_path=, a trained state (=gp-state.npz=, format version 1) that gpridge wrote, or =training_path=,
+  a NumPy =.npz= archive with the arrays of =rgpot::GPRTrainingSet= (both
+  default empty), and =library_path= (default empty).
+  How the model is fitted: =process= (default =Gaussian=),
+  =fit_objective= (default =MaximumAPosteriori=), =prior_mean= (default
+  =Constant=), =likelihood_noise_variance= (default 1e-4),
+  =max_iterations= (default 400), =function_tolerance= (default 1e-3),
+  =solution_tolerance= (default 1e-3), =student_t_shape= and =student_t_scale= (default 1e-20 each), =frozen_activation_radius= (default 0, every frozen atom), =rff_features=
+  (default 0, the exact posterior; -1 selects the count),
+  =rff_force_tolerance_fraction= (default 0) and =use_rigid_null_deflation=
+  (default false).
+  How the model answers:
+  =posterior_solver= (default =LibraryDefault=), =jitter_variance= (default
+  1e-4), =answer_outside_support= (default false) and =predict_variance=
+  (default true).
+- Units :: =likelihood_noise_variance= is in eV^2 for an energy and in
+  (eV/Angstrom)^2 for a gradient component, =frozen_activation_radius= in
+  Angstrom, =jitter_variance= in variances of the training energies; the others
+  have no unit.
+- Outputs :: a plain struct read by =GPRPot=.
+- Errors :: none of its own.
+  =GPRPot= throws
+  =std::invalid_argument= for a value out of range, for a fit field beside =model_path=,
+  and for two fields that cannot hold together: an
+  =rff_force_tolerance_fraction= without =rff_features= of -1; =StudentT= with
+  =MarginalLikelihood=, =rff_features= or =use_rigid_null_deflation=; a
+  Student-t prior without =StudentT=; and
+  =rff_features= with a =posterior_solver= or =use_rigid_null_deflation=.
+
+*** =rgpot::GPRTrainingSet=
+
+- Inputs :: n geometries of N atoms: =atomic_numbers= (N), =atom_types= (N, or
+  empty for one type per element), =is_frozen= (N, nonzero for a frozen atom, or
+  empty when every atom moves), =positions= (n x 3N), =energies= (n) and
+  =gradients= (n x 3N, dE/dR).
+- Units :: Angstrom, eV and eV/Angstrom.
+- Outputs :: a plain struct read by =GPRPot=.
+- Errors :: none of its own.
+  =GPRPot= throws =std::invalid_argument= for no atom, no geometry or no moving
+  atom, for arrays whose lengths do not match, for an atomic number that is no
+  element, for a value that is not finite, and for a frozen atom that changes
+  its place between two geometries.
+
+*** =rgpot::GPRModelReport=
+
+- Inputs :: none; =rgpot::GPRPot::report= returns it.
+- Units ::
+  =noise_variance= in eV^2 for an energy and in (eV/Angstrom)^2 for a gradient component, =length_scales=
+  in 1/Angstrom; =signal_variance= belongs to energies scaled to unit variance
+  and has no unit.
+- Outputs :: =observations=, the training geometries;
+  =fit_iterations=, zero for a restored model; =fit_stop_reason=, which is =library= when the fit met its tolerances, =budget= when it reached =max_iterations=
+  and =restored= for a trained state; =signal_variance=; =noise_variance=;
+  =length_scales=, one per pair of atom types along the upper triangle of the types in ascending order; and =rff_features=,
+  zero for the exact posterior.
+- Errors :: none.
+
+*** =rgpot::GPRProcess=
+
+- Inputs :: none; an enum.
+- Units :: none.
+- Outputs :: =Gaussian=, or =StudentT= with the signal variance marginalized
+  over an inverse-gamma prior.
+- Errors :: none.
+
+*** =rgpot::GPRFitObjective=
+
+- Inputs :: none; an enum.
+- Units :: none.
+- Outputs :: =MaximumAPosteriori=, the marginal likelihood times the priors of
+  the length scales, or =MarginalLikelihood=, the marginal likelihood alone,
+  which also fits the noise.
+- Errors :: none.
+
+*** =rgpot::GPRPriorMean=
+
+- Inputs :: none; an enum.
+- Units :: none.
+- Outputs :: =Constant=, the mean of the training energies; =ZBL=, the screened
+  nuclear repulsion of Ziegler, Biersack and Littmark; or =Morse=, Morse pair
+  terms at the sums of the covalent radii.
+- Errors :: none.
+
+*** =rgpot::GPRPosteriorSolver=
+
+- Inputs :: none; an enum.
+- Units :: none.
+- Outputs :: =LibraryDefault=, =HsSvd= for the stable basis of the Gaussian
+  covariance, or =Cholesky=.
+- Errors :: none.
+
+*** =rgpot::GPRErrorCode=
+
+- Inputs :: none; an enum.
+- Units :: none.
+- Outputs :: the reason of a =rgpot::GPRError=:
+
+  | Enumerator          | Meaning                                                               |
+  |---------------------+-----------------------------------------------------------------------|
+  | =NotConfigured=     | the instance has no model                                             |
+  | =LibraryNotFound=   | =libgpridge= could not be opened                                      |
+  | =AbiMismatch=       | the library is not gpridge, or its C ABI does not fit                 |
+  | =ModelFile=         | the training archive or trained state is unusable                     |
+  | =UnknownElement=    | an element of the call is not in the training set                     |
+  | =AtomMismatch=      | the call has other atoms or another order, or a frozen atom moved     |
+  | =OutsideSupport=    | no training geometry is close to the geometry of the call             |
+  | =FitFailed=         | gpridge could not condition the model, or conditioned another one     |
+  | =EvaluationFailed=  | gpridge could not evaluate the model                                  |
+- Errors :: none.
+
+*** =rgpot::GPRError=
+
+#+attr_rgpot: signature
+#+begin_src cpp
+GPRError(GPRErrorCode code, const std::string &what, int status = 0);
+#+end_src
+
+- Inputs :: =code=, the reason; =what=, the message; =status=, the gpridge
+  status behind the failure.
+- Units :: none.
+- Outputs :: a =std::runtime_error= with =code()= and =status()=; =status()= is
+  zero when no gpridge call failed.
+- Errors :: none.
+
+*** =rgpot::GPRPot=
+
+#+attr_rgpot: signature
+#+begin_src cpp
+GPRPot();
+explicit GPRPot(GPRConfig config);
+GPRPot(GPRConfig config, const GPRTrainingSet &training);
+#+end_src
+
+- Inputs :: =config=, an =rgpot::GPRConfig=, with exactly one of
+  =model_path= and =training_path=; or with both empty beside =training=, the
+  rows in memory.
+- Units :: positions in Angstrom, energy in eV, forces in eV/Angstrom,
+  =ForceOut::variance= in eV^2.
+- Outputs :: a potential that evaluates the posterior mean, and the posterior
+  variance of the energy with the noise and without the jitter.
+  =potserv= sends its square root as =PotentialResult.energyUncertainty=.
+  The default constructor makes an instance without a model.
+  =caps()= reports =Reentrancy::PerInstance=, =batched=, =analyticHvp= and
+  =analyticHessian=, and neither =periodic= nor =stress=; calls on one instance
+  are serialised.
+  A batch is one gpridge call.
+  The force on a frozen atom is zero, and so are its rows and columns of the
+  Hessian.
+- Errors :: the constructors with a =config= throw =std::invalid_argument= for a
+  configuration that contradicts itself and for a =ZBL= or =Morse= mean over an
+  element beyond curium, and =rgpot::GPRError= for everything else.
+  They read the file before they open the library.
+  The code is =ModelFile= for a file that cannot be read or holds other arrays,
+  =LibraryNotFound=, =AbiMismatch=, or =FitFailed= when gpridge refuses the
+  model or keeps another posterior than the one asked for.
+  A call throws =rgpot::GPRError= with =NotConfigured=, =UnknownElement=,
+  =AtomMismatch=, =OutsideSupport= or =EvaluationFailed=, and
+  =hessianVectorImpl= throws =std::invalid_argument= for a direction that moves
+  a frozen atom.
+
+*** =rgpot::GPRPot::configured=
+
+#+attr_rgpot: signature
+#+begin_src cpp
+[[nodiscard]] bool configured() const noexcept { return m_impl != nullptr; }
+#+end_src
+
+- Inputs :: none.
+- Units :: none.
+- Outputs :: true when the instance has a model.
+- Errors :: none.
+
+*** =rgpot::GPRPot::config=
+
+#+attr_rgpot: signature
+#+begin_src cpp
+[[nodiscard]] const GPRConfig &config() const noexcept { return m_config; }
+#+end_src
+
+- Inputs :: none.
+- Units :: as =rgpot::GPRConfig=.
+- Outputs :: the configuration given to the constructor.
+- Errors :: none.
+
+*** =rgpot::GPRPot::report=
+
+#+attr_rgpot: signature
+#+begin_src cpp
+[[nodiscard]] const GPRModelReport &report() const noexcept;
+#+end_src
+
+- Inputs :: none.
+- Units :: as =rgpot::GPRModelReport=.
+- Outputs :: what the model is conditioned on and the hyperparameters it
+  predicts with; the defaults without a model.
+- Errors :: none.
+
+*** =rgpot::GPRPot::atomicNumbers=
+
+#+attr_rgpot: signature
+#+begin_src cpp
+[[nodiscard]] const std::vector<int> &atomicNumbers() const noexcept;
+#+end_src
+
+- Inputs :: none.
+- Units :: none.
+- Outputs :: the atomic numbers every call passes, in order; empty without a
+  model.
+- Errors :: none.
+
+*** =rgpot::GPRPot::libraryPath=
+
+#+attr_rgpot: signature
+#+begin_src cpp
+[[nodiscard]] const std::string &libraryPath() const noexcept;
+#+end_src
+
+- Inputs :: none.
+- Units :: none.
+- Outputs :: the candidate =libgpridge= was opened from; empty without a model.
+- Errors :: none.
+
+*** =rgpot::GPRPot::libraryVersion=
+
+#+attr_rgpot: signature
+#+begin_src cpp
+[[nodiscard]] const std::string &libraryVersion() const noexcept;
+#+end_src
+
+- Inputs :: none.
+- Units :: none.
+- Outputs :: the version string of the loaded gpridge; empty without a model.
+- Errors :: none.
+
+*** =rgpot::GPRPot::paramsKey=
+
+#+attr_rgpot: signature
+#+begin_src cpp
+[[nodiscard]] uint64_t paramsKey() const noexcept override;
+#+end_src
+
+- Inputs :: none.
+- Units :: none.
+- Outputs :: a 64-bit FNV-1a hash of the training rows, the atoms, the
+  hyperparameters, the options that change an answer, the version of gpridge and
+  =kKernelVersion=.
+  The paths of the files are left out, so one model read from two places shares
+  a key.
+  Zero without a model.
+- Errors :: none.
+
 ** i-PI socket
 
 The socket is the i-PI force-engine protocol of Ceriotti, More and Manolopoulos,
@@ -2463,6 +2736,7 @@ makePotential(const void *bytes, std::size_t size);
   when the build has them.
   =orca= builds an =rgpot::ORCACPot= from =ORCAParams= alone, lowered onto the
   =OrcaCConfig= of =liborcac= C ABI 1.
+  =gpr= builds an =rgpot::GPRPot= from the fixed model of =GprParams.model=.
   =metatomic=, =uma=, =plugin=, and =xtb= in a build without
   =-Dwith_xtb=, return an =rgpot::EnginePot= over an engine library whose configuration message is the arm's params struct (=BuiltinParams= naming =xtb= for =libxtb_engine=,
   the =opaquePayload= bytes for =plugin=):
@@ -2478,13 +2752,15 @@ After the variables each search tries =lib<stem>.so=, =./lib<stem>.so=, the
 =.dylib= names and =<stem>.dll=, then the directories of =EON_POTENTIALS_PATH=
 and =RGPOT_ENGINE_PATH=.
 - Errors ::
-  =std::invalid_argument= for bytes that are not a =PotentialConfig= message, for the =none=, =gpr=, =potlib= and =external= arms (rgpot has no backend for them), for the =eamTable= arm (=rgpot::EAMTablePot= takes the table file instead), for =d3=, =d4=, =tblite=, =skala=, =cp2k= and =expr= in a build without =-Dwith_dftd3=,
+  =std::invalid_argument= for bytes that are not a =PotentialConfig= message, for the =none=, =potlib= and =external= arms (rgpot has no backend for them), for the =eamTable= arm (=rgpot::EAMTablePot= takes the table file instead), for =d3=, =d4=, =tblite=, =skala=, =cp2k= and =expr= in a build without =-Dwith_dftd3=,
   =-Dwith_dftd4=, =-Dwith_tblite=, =-Dwith_skala=, =-Dwith_cp2k= or
   =-Dwith_expr= (the message names the option), for a =mopac= arm that sets
   =epsilon=, =solver=, =extraKeywords= or =cell= (=MOPACPot= takes none of
-  them), for an =xtb=, =tblite= or =d3= method or damping it does not know, for
-  a =plugin= arm with neither =pluginName= nor =libraryPath=, and for an arm
-  newer than the compiled schema.
+  them), for a =gpr= arm that sets =oracle= or no =model=, or that sets a field
+  of the learning surrogate beside =model= (the message names the field), for an
+  =xtb=, =tblite= or =d3= method or damping it does not know, for a =plugin= arm
+  with neither =pluginName= nor =libraryPath=, and for an arm newer than the
+  compiled schema.
   The constructors of the potentials throw as their entries say, and
   =rgpot::EnginePot= throws =std::runtime_error= as below.
 
@@ -2516,6 +2792,14 @@ EnginePot(const std::vector<std::string> &candidates, const void *config,
   fails (the message carries the engine's reason).
   A force call throws
   =std::runtime_error= with the code =rgpot_engine_force= returned and the engine's =rgpot_engine_last_error=.
+
+An engine that exports =rgpot_engine_model_state= and =rgpot_engine_hint= learns
+from its calls, and takes a new point into its model at an incorporation
+boundary.
+=EnginePot= declares none, because a potential returns the same answer for the
+same geometry whatever it was asked before.
+Such an engine answers every call from its oracle here.
+A host that wants the model drives the engine through the C ABI.
 
 *** =rgpot::EnginePot::libraryPath=
 

@@ -5191,7 +5191,8 @@ Destroy every handle before the process exits.
 The Meson build makes the engine libraries when `-Dwith_rpc=true`, because the
 params messages need the Cap'n Proto schema.
 `libclassical_engine`, `libcomposite_engine`,
-`libmopac_engine` and `libnwchem_engine` need only that.
+`libcpmd_engine`, `libgpr_model_engine`, `libmopac_engine` and
+`libnwchem_engine` need only that.
 `libxtb_engine` also needs `-Dwith_xtb=true`,
 `libskala_engine` `-Dwith_skala=true`, and
 `libmetatomic_engine` `-Dwith_metatomic=true`.
@@ -5231,6 +5232,9 @@ Three Meson tests cover the engine table:
   `scripts/export_tiny_metatomic_model.py` writes into the build directory: they
   have no weights, and the energy moves by a known amount with the charge and
   multiplicity each one reads.
+  It compares the Gaussian-process engine with a `GPRPot` in the test over a
+  stand-in for `libgpridge`, and over gpridge itself where `GPRIDGE_LIBRARY` or
+  the loader path has one.
 - `UmaEngineTest` opens `libuma_engine` as a host does.
 
 To run one of them in an existing build directory:
@@ -5241,8 +5245,10 @@ meson test -C bbdir-uma-engine --print-errorlogs EngineTableTest
 
 The tests find the libraries through environment variables that Meson sets:
 `RGPOT_ENGINE_STUB` and
-`RGPOT_ENGINE_STUB_MODEL` for `EngineAdapterTest`, `RGPOT_ENGINE_CLASSICAL`, `RGPOT_ENGINE_COMPOSITE`, `RGPOT_ENGINE_MOPAC`, `RGPOT_ENGINE_NWCHEM`, `RGPOT_ENGINE_XTB`, `RGPOT_ENGINE_SKALA`, `RGPOT_ENGINE_METATOMIC` and `RGPOT_ENGINE_EXPECT` for `EngineTableTest`, and `RGPOT_UMA_ENGINE`
-for `UmaEngineTest`.
+`RGPOT_ENGINE_STUB_MODEL` for `EngineAdapterTest`, `RGPOT_ENGINE_CLASSICAL`, `RGPOT_ENGINE_COMPOSITE`, `RGPOT_ENGINE_CPMD`, `RGPOT_ENGINE_GPR_MODEL`,
+`RGPOT_ENGINE_MOPAC`, `RGPOT_ENGINE_NWCHEM`, `RGPOT_ENGINE_XTB`,
+`RGPOT_ENGINE_SKALA`, `RGPOT_ENGINE_METATOMIC` and `RGPOT_ENGINE_EXPECT` for
+`EngineTableTest`, and `RGPOT_UMA_ENGINE` for `UmaEngineTest`.
 With `RGPOT_ENGINE_METATOMIC` Meson also sets
 `MTA_CHARGE_SPIN_PT`, `MTA_CHARGE_PT`, `MTA_SPIN_PT`, `MTA_PLAIN_PT` and `MTA_UNDECLARED_PT`
 to the paths of those models.
@@ -12159,8 +12165,8 @@ names and options]].
 None of the potentials below has such a name, so none is reachable from those
 three tools.
 
-None of xtb, tblite, libtorch, NWChem, CPMD, CP2K, MOPAC, ORCA or QMCPACK is
-installed on the machine that builds this page.
+None of xtb, tblite, libtorch, NWChem, CPMD, CP2K, MOPAC, ORCA, QMCPACK or
+gpridge is installed on the machine that builds this page.
 Most examples therefore compile against the rgpot headers but do not run, and
 each section says what to install to run them.
 The blocks that do run print the error a missing engine gives.
@@ -12191,6 +12197,7 @@ A force is minus the gradient, so a gradient in Hartree/bohr is multiplied by
 | `MOPAC`       | `MOPACPot`    | `libmopacc`                | none                  |
 | `ORCA`        | `ORCAPot`     | the `orca` executable      | `-Dwith_orca=true`    |
 | `QMC`         | `QMCPot`      | `libqmcpackc` and QMCPACK  | none                  |
+| `GPR`         | `GPRPot`      | `libgpridge`               | none                  |
 
 The defaults in `meson_options.txt` are false for `with_xtb`,
 `with_tblite`, `with_metatomic`, `with_uma`, `with_skala`,
@@ -12198,7 +12205,8 @@ The defaults in `meson_options.txt` are false for `with_xtb`,
 `with_uma` builds `UmaPot` and the UMA plugin against torch alone without the metatensor and metatomic packages, while `with_metatomic`
 enables both.
 `with_skala` and `with_cp2k` also need `with_rpc`.
-`MOPACPot` is always built and opens `libmopacc` at run time.
+`MOPACPot` and `GPRPot` are always built and open `libmopacc` and `libgpridge`
+at run time.
 
 ### `XTB` GFN tight binding through libxtb
 
@@ -13817,6 +13825,298 @@ executable, and this tree does not ship a numerical ORCA result.
 
 The program is the same ORCA package cited under `ORCA`.
 No further paper is cited here.
+
+### `GPR` Gaussian-process models through libgpridge
+
+#### What it is
+
+`GPRPot` (`CppCore/rgpot/GPRPot/GPRPot.hpp`) evaluates a Gaussian-process model
+of a potential energy surface.
+Use it to serve the surrogate that a saddle, path or instanton search trained,
+or to fit one to energies and gradients of your own.
+It returns the variance of the predicted energy beside the energy and the
+forces.
+The class opens `libgpridge`, the library of the gpridge project, with `dlopen`,
+and always builds.
+The covariance function, the fit and the linear algebra are those of gpridge.
+The `potserv` type names are `GPR` and `GPR:<model_path>`.
+The factory `rgpot::makePotential` builds the class for the `gpr` arm of a
+`PotentialConfig`.
+A host of the engine ABI, such as the Rust crate, opens `libgpr_model_engine`
+with the `GprParams` message of that arm.
+There is no Python class and no `rgpot-eval` or `pair_coeff` name.
+The class entries are under "gpridge" in
+[C++ engine-backed potentials](https://rgpot.rgoswami.me/reference/cpp_backends.html), and the
+arm is in [PotentialConfig arms](https://rgpot.rgoswami.me/reference/potential_config.html).
+
+A model belongs to one list of atoms.
+Every call passes the atoms of the training data in the order they have there,
+and a frozen atom stays where it was in the training data.
+
+#### Functional form
+
+The energy is the posterior mean of a Gaussian process, conditioned on the
+energies and the Cartesian gradients of the training geometries.
+The covariance of the energies at two geometries `x` and `y` is squared
+exponential in the inverse interatomic distances,
+`k(x, y) = s^2 exp(-sum_p (1/r_p(x) - 1/r_p(y))^2 / l_p^2)`, over the pairs `p`
+of atoms of which at least one moves.
+Every pair of atom types has its own length scale `l_p` in 1/Angstrom.
+The covariances with the gradients are the derivatives of `k`.
+Koistinen and coauthors (2019) divide by `2 l_p^2`, so a length scale here is
+sqrt(2) times one of theirs.
+
+- The prior mean is subtracted from the training data, the energies are shifted
+  by their mean, and the data is divided by the standard deviation of the
+  energies.
+  The signal variance `s^2` belongs to these scaled energies.
+- The diagonal of the covariance takes the noise variance of the data and the
+  jitter, which is a fraction of the variance of the training energies.
+- The forces are minus the gradient of the posterior mean.
+  The Hessian and its product with a vector are its analytic second derivatives.
+- `ForceOut::variance` is the posterior variance of the energy in eV^2, with the
+  noise and without the jitter.
+- The force on a frozen atom is zero, and so are its rows and columns of the
+  Hessian.
+- The cell is not used, `caps()` reports `periodic = false`, and no stress is
+  written.
+- A geometry whose correlation with every training geometry is below exp(-1/2)
+  throws, because the posterior falls back to the prior mean there.
+  `answer_outside_support` takes the number anyway.
+
+#### Training data
+
+`training_path` names a NumPy `.npz` archive of n geometries of N atoms:
+
+| Array            | Shape                 | Unit        | Meaning                                                   |
+|------------------|-----------------------|-------------|-----------------------------------------------------------|
+| `R`              | (n, 3N) or (n, N, 3)  | Angstrom    | positions                                                 |
+| `E`              | (n,) or (n, 1)        | eV          | energies                                                  |
+| `G`              | as `R`                | eV/Angstrom | gradients dE/dR, minus the forces                         |
+| `atomic_numbers` | (N,)                  | none        | atomic numbers                                            |
+| `is_frozen`      | (N,), optional        | none        | nonzero for a frozen atom; every atom moves without it    |
+| `atom_types`     | (N,), optional        | none        | atoms of one type share length scales; one per element without it |
+
+An archive with any other array is refused by the name of the array.
+`GPRTrainingSet` holds the same rows for a caller that has them in memory.
+
+`model_path` names a trained state instead, the `gp-state.npz` file that the
+gpridge programs and its Python `GaussianProcess.save` write.
+The file holds the rows and the fitted hyperparameters, so nothing is fitted
+again, and a field of the fit beside `model_path` is refused.
+The jitter is not in the file: set `jitter_variance` to the value of the
+training run.
+
+#### Parameters
+
+Every row is a field of `GPRConfig` in `CppCore/rgpot/GPRPot/GPRPot.hpp`.
+
+| Field                          | Default              | Unit                        | Meaning                                                       |
+|--------------------------------|----------------------|-----------------------------|---------------------------------------------------------------|
+| `model_path`                   | empty                | path                        | trained state to restore                                      |
+| `training_path`                | empty                | path                        | archive to fit                                                |
+| `library_path`                 | empty                | path                        | library to open                                               |
+| `process`                      | `Gaussian`           | none                        | `Gaussian` or `StudentT`                                      |
+| `fit_objective`                | `MaximumAPosteriori` | none                        | or `MarginalLikelihood`, which has no priors and also fits the noise |
+| `prior_mean`                   | `Constant`           | none                        | `Constant`, `ZBL` or `Morse`                                  |
+| `likelihood_noise_variance`    | 1e-4                 | eV^2 and (eV/Angstrom)^2    | noise of an energy and of a gradient component                |
+| `max_iterations`               | 400                  | iterations                  | limit of the fit; a fit that reaches it is used and reported  |
+| `function_tolerance`           | 1e-3                 | none                        | tolerance of the fit on the objective                         |
+| `solution_tolerance`           | 1e-3                 | none                        | tolerance of the fit on the log hyperparameters               |
+| `student_t_shape`              | 1e-20                | none                        | shape of the inverse-gamma prior of `StudentT`                |
+| `student_t_scale`              | 1e-20                | none                        | scale of that prior                                           |
+| `frozen_activation_radius`     | 0                    | Angstrom                    | frozen atoms that enter the model; 0 takes all                |
+| `rff_features`                 | 0                    | features                    | random features in place of the exact posterior; -1 selects the count |
+| `rff_force_tolerance_fraction` | 0                    | fraction                    | held-out force error the selection accepts                    |
+| `use_rigid_null_deflation`     | false                | none                        | deflate rigid motions from the factorization                  |
+| `posterior_solver`             | `LibraryDefault`     | none                        | `LibraryDefault`, `HsSvd` or `Cholesky`                       |
+| `jitter_variance`              | 1e-4                 | variance of the energies    | added to the diagonal of the covariance                       |
+| `answer_outside_support`       | false                | none                        | answer far from every training geometry                       |
+| `predict_variance`             | true                 | none                        | fill `ForceOut::variance`                                     |
+
+Exactly one of `model_path` and `training_path` is set.
+An empty `library_path` takes the library that `GPRIDGE_LIBRARY` names, and
+without that variable the default name on the loader path.
+The library has to speak C ABI 1.26 or a later 1.x, which every release of
+gpridge does.
+
+Two fields that cannot hold together are refused rather than ignored.
+`StudentT` takes `MaximumAPosteriori` alone and no random features.
+Random features replace the factorization, so they go with neither
+`posterior_solver` nor `use_rigid_null_deflation`, and a count needs two
+training values per feature.
+The `ZBL` and `Morse` means know the elements up to curium.
+When gpridge cannot build the random features or the `HsSvd` basis it falls back
+to another method, and `GPRPot` then throws instead of serving that method under
+the name of the one asked for.
+
+A noise far below the jitter does not make the model follow its data more
+closely, so lower both.
+On training energies with a standard deviation of 1 eV the default jitter is
+worth a noise of 1e-4 eV^2, and Koistinen and coauthors (2019) use a noise of
+1e-8 eV^2.
+
+#### Options beside published surrogates
+
+| Choice         | In the literature                                                                                          | In `GPRPot`                                   |
+|----------------|------------------------------------------------------------------------------------------------------------|-----------------------------------------------|
+| covariance     | squared exponential, also Matérn 5/2 (Koistinen 2019)                                                      | squared exponential                           |
+| coordinates    | Cartesian (Koistinen 2017), inverse distances (Koistinen 2019), internal (Laude 2018, Fang 2024)            | inverse distances                             |
+| length scales  | one per pair of atom types, frozen atoms within 5 Angstrom (Koistinen 2019)                                | the same, with `frozen_activation_radius`     |
+| training data  | energies and gradients (Koistinen 2017), with Hessians for instantons (Laude 2018, Fang 2024)              | energies and gradients                        |
+| prior mean     | constant, repulsion (Bisbo 2020), pair force field (Teng 2024)                                             | `Constant`, `ZBL`, `Morse`                    |
+| noise          | one value per derivative order (Koistinen 2019)                                                            | one value for both                            |
+| fit            | maximum a posteriori with scaled conjugate gradients (Koistinen 2019)                                      | the same, or the marginal likelihood          |
+| factorization  | Cholesky                                                                                                   | `HsSvd` or `Cholesky`                         |
+| large data     | subsets of the rows (Goswami 2026)                                                                         | random features                               |
+
+Hessian rows, internal coordinates, a Matérn covariance and a noise per
+derivative order are not in the C interface of gpridge, and `GPRPot` has no
+field for them.
+Which geometry to evaluate next and when to stop belong to the search, not to
+the potential.
+
+#### Example
+
+gpridge is installed separately; this repository does not build it.
+The program fits five points of a Morse curve for carbon monoxide and asks for
+one between them:
+
+```cpp
+#include <cmath>
+#include <cstdio>
+
+#include "rgpot/GPRPot/GPRPot.hpp"
+
+// 11.2 eV deep at 1.128 Angstrom, 2.3 per Angstrom wide.
+double morse(double r, double &slope) {
+  const double decay = std::exp(-2.3 * (r - 1.128));
+  slope = 2.0 * 11.2 * 2.3 * decay * (1.0 - decay);
+  return 11.2 * decay * (decay - 2.0);
+}
+
+int main() {
+  rgpot::GPRTrainingSet rows;
+  rows.atomic_numbers = {6, 8};
+  for (const double r : {1.00, 1.08, 1.16, 1.24, 1.32}) {
+    double slope = 0.0;
+    rows.energies.push_back(morse(r, slope));
+    rows.positions.insert(rows.positions.end(), {0.0, 0.0, 0.0, 0.0, 0.0, r});
+    rows.gradients.insert(rows.gradients.end(),
+                          {0.0, 0.0, -slope, 0.0, 0.0, slope});
+  }
+
+  rgpot::GPRConfig config;
+  config.likelihood_noise_variance = 1e-6;
+  config.jitter_variance = 1e-6;
+  try {
+    const rgpot::GPRPot pot(config, rows);
+    const double positions[6] = {0.0, 0.0, 0.0, 0.0, 0.0, 1.20};
+    const int numbers[2] = {6, 8};
+    const double box[9] = {};
+    double forces[6] = {};
+    const rgpot::ForceInput in{2, positions, numbers, box};
+    rgpot::ForceOut out{};
+    out.F = forces;
+    pot.forceImpl(in, &out);
+    double slope = 0.0;
+    const double exact = morse(1.20, slope);
+    std::printf("energy %.4f +/- %.4f eV, Morse %.4f\n", out.energy,
+                std::sqrt(out.variance), exact);
+    std::printf("force on O %.4f eV/Angstrom, Morse %.4f\n", forces[5], -slope);
+  } catch (const rgpot::GPRError &error) {
+    std::printf("%s\n", error.what());
+  }
+  return 0;
+}
+```
+
+Without gpridge it prints
+
+```
+GPRPot: libgpridge not loaded (tried libgpridge.so): dlopen failed: libgpridge.so: libgpridge.so: cannot open shared object file: No such file or directory
+```
+
+and with `GPRIDGE_LIBRARY` naming the library of gpridge 1.5.4
+
+```
+energy -10.9392 +/- 0.0011 eV, Morse -10.9391
+force on O -6.6625 eV/Angstrom, Morse -6.6628
+```
+
+gpridge also writes one line on the rank of the factorization to the standard
+error stream.
+
+A trained state is served the same way.
+The atoms of the call are the ones `atomicNumbers()` returns:
+
+```cpp
+rgpot::GPRConfig config;
+config.model_path = "/work/h2co/gp-state.npz";
+config.library_path = "/opt/gpridge/lib/libgpridge.so";
+const rgpot::GPRPot pot(config);
+for (const int z : pot.atomicNumbers()) {
+  std::printf("%d ", z);
+}
+std::printf("\n%s, %zu rows\n", pot.libraryVersion().c_str(),
+            pot.report().observations);
+```
+
+A Rust host writes the same choice into a `GprParams` message, opens the engine
+library with it and asks for the variance:
+
+```rust
+let mut message = capnp::message::Builder::new_default();
+let mut model = message.init_root::<gpr_params::Builder>().init_model();
+model.set_model_path("/work/h2co/gp-state.npz");
+model.set_library_path("/opt/gpridge/lib/libgpridge.so");
+let words = capnp::serialize::write_message_to_words(&message);
+let mut engine = unsafe { EnginePotential::load(path, &words) }?;
+let answer = engine.force_with_variance(&request, None)?;
+let deviation = answer.variance.sqrt();
+```
+
+`path` names `libgpr_model_engine.so`, and `request` is an `EngineRequest` with
+the atoms of the training data.
+The crate needs its features `engine` and `schema`;
+`gpr_params` is in the module `rgpot_core::Potentials_capnp`.
+
+#### Literature
+
+- Koistinen, Dagbjartsdóttir, Ásgeirsson, Vehtari and Jónsson, J. Chem.
+  Phys. 147, 152720 (2017), doi:10.1063/1.4986787: Gaussian processes trained on
+  energies and forces along a path.
+- Koistinen, Ásgeirsson, Vehtari and Jónsson, J. Chem.
+  Theory Comput. 15, 6738 (2019), doi:10.1021/acs.jctc.9b00692: the covariance
+  in inverse interatomic distances.
+- Denzel and Kästner, J. Chem.
+  Theory Comput. 14, 5777 (2018), doi:10.1021/acs.jctc.8b00708: transition-state
+  search on the surrogate.
+- Laude, Calderini, Tew and Richardson, Faraday Discuss. 212, 237 (2018),
+  doi:10.1039/c8fd00085a: instanton rates from such a surrogate.
+- Fang, Zhu, Cheng, Hao and Richardson, J. Chem.
+  Theory Comput. 20, 3766 (2024), doi:10.1021/acs.jctc.4c00158: tunnelling paths
+  at surfaces.
+- Goswami, Masterov, Kamath, Peña-Torres and Jónsson, J. Chem.
+  Theory Comput. (2025), doi:10.1021/acs.jctc.5c00866: a saddle search on this
+  covariance.
+- Goswami and Jónsson, ChemPhysChem (2026), doi:10.1002/cphc.202500730: subsets
+  of the training rows.
+- Bisbo and Hammer, Phys.
+  Rev. Lett. 124, 086102 (2020), doi:10.1103/PhysRevLett.124.086102: a repulsive
+  prior mean.
+- Teng, Wang and Bao, J. Chem.
+  Theory Comput. (2024), doi:10.1021/acs.jctc.4c00291: pair force fields as
+  prior mean, the `Morse` choice.
+- Cordero et al., Dalton Trans. 2832 (2008), doi:10.1039/b801115j: the covalent
+  radii of the `ZBL` and `Morse` means.
+- Fasshauer and McCourt, SIAM J. Sci.
+  Comput.
+  34, A737 (2012), doi:10.1137/110824784: the stable basis behind `HsSvd`.
+- Andrianakis and Challenor, Comput.
+  Stat.
+  Data Anal. 56, 4215 (2012), doi:10.1016/j.csda.2012.04.020: what a jitter does
+  to an interpolant.
 
 ### `Engine` an engine library over the generic C ABI
 
@@ -17085,6 +17385,12 @@ copper set.
   It returns the energy with its standard error and no forces, and is built with
   the RPC stack.
   See `docs/orgmode/howto/qmcpack.org`.
+- `GPRPot` (`PotType::GPR`, `CppCore/rgpot/GPRPot/`) :: Gaussian-process model
+  through `libgpridge`, which it opens at run time.
+  It restores a trained state or fits a model to rows of energies and gradients,
+  and returns the variance of the energy beside the energy and the forces.
+  `CppCore/rgpot/GPRPot/detail/GpridgeApi.hpp` is the one place that opens the
+  library and checks its C ABI.
 - `LammpsPot`, `GromacsPot`, `OpenMMPot` :: Shifted Lennard-Jones in
   `CppCore/rgpot/ExternalPot/`, as `PotType::Lammps`, `PotType::Gromacs` and `PotType::OpenMM`; `GromacsPot` and `OpenMMPot` store nm and kJ/mol
   parameters.
@@ -19810,9 +20116,11 @@ get_energy_uncertainty(atoms=None)
 - Outputs :: one standard error of the energy
   (`PotentialResult.energyUncertainty`), evaluating the energy first when there
   is no current result.
-  It is 0.0 for a server whose energy is not sampled.
+  The `GPR` backend samples nothing, and the number is the standard deviation of
+  the energy that its model predicts.
+  It is 0.0 for a server that states none.
   The same number is `results["energy_uncertainty"]` after a calculation against
-  a stochastic server.
+  a server that states one.
 - Errors :: as `calculate`.
 
 #### `rgpot.ase.RgpotRpcCalculator.get_energy_samples`
@@ -19827,7 +20135,7 @@ get_energy_samples(atoms=None)
   (`PotentialResult.energySamples`), or 0 for a server whose energy is not
   sampled.
   The same number is `results["energy_samples"]` after a calculation against a
-  stochastic server.
+  server that states an uncertainty.
 - Errors :: as `calculate`.
 
 #### `rgpot.ase.RgpotRpcCalculator.calculate`
@@ -21153,8 +21461,8 @@ A force-only call does none of that work.
   `CoupledProtonWell`, `CBE`, `D2`, `D2Cpmd`, numbered in that order.
   `MEAM`, `ORCA`, `Engine` and `ORCAC` follow `D2Cpmd`, `LepsCollinear` follows
   `ORCAC`, `QMC` follows `LepsCollinear`, `Buckingham` follows `QMC`, `Born`
-  follows `Buckingham`, `Mie` follows `Born`, and `StillingerWeber` follows
-  `Mie`.
+  follows `Buckingham`, `Mie` follows `Born`, `StillingerWeber` follows `Mie`,
+  and `GPR` follows `StillingerWeber`.
 - Errors :: none.
 
 Every enumerator is declared in every build; whether the potential behind it is
@@ -24322,12 +24630,15 @@ and try the next name.
 | `OpenMMPot`  | `rgpot_md_native_force` | as `GromacsPot`                                                                               |
 | `XTBDlopen`  | `libxtb_engine`         | `engine_path` alone when set; else `RGPOT_XTB_ENGINE`, `XTB_ENGINE`, `libxtb_engine.so`, then each directory of `EON_POTENTIALS_PATH` and `RGPOT_ENGINE_PATH` |
 | `MetatomicDlopen` | `libmetatomic_engine` | `engine_path`, `RGPOT_METATOMIC_ENGINE`, `METATOMIC_ENGINE`, `libmetatomic_engine.so`, then each directory of `EON_POTENTIALS_PATH` and `RGPOT_ENGINE_PATH` |
+| `GPRPot`     | `libgpridge`            | `library_path` alone when set; else `GPRIDGE_LIBRARY` alone when set; else `libgpridge.so`     |
 
 After the `.so` names the CP2K, CPMD, MOPAC and NWChem lists also try the
 `.dylib` names (bare and with `./`), and CPMD, MOPAC and NWChem try `cpmdc.dll`,
 `mopacc.dll` and `nwchemc.dll`.
 `LammpsPot` uses `.dylib` names on macOS and `.dll` names on Windows instead of
 `.so`.
+`GPRPot` tries `libgpridge.dylib` before `libgpridge.so` on macOS, and
+`gpridge.dll` and `libgpridge.dll` on Windows.
 `XTBDlopen` and `MetatomicDlopen` try the `.dylib` name before the `.so` name on
 macOS, and on Windows try `xtb_engine.dll` and `libxtb_engine.dll`
 (`metatomic_engine.dll` and `libmetatomic_engine.dll`) in place of the `.so`
@@ -24348,6 +24659,7 @@ The exceptions are `LammpsPot`, `GromacsPot` and `OpenMMPot` with an
 opens.
 `XTBDlopen` and `MetatomicDlopen` also throw from the constructor, so
 `available()` is true for every object they construct.
+`GPRPot` throws `rgpot::GPRError` from the constructors that build a model.
 
 ### CP2K
 
@@ -26179,6 +26491,266 @@ fromMetadata(const std::unordered_map<std::string, std::string> &meta);
   `checkpoint_sha256` is not 64 lowercase hexadecimal digits, or when `checkpoint_hf_revision`
   is not 40.
 
+### gpridge
+
+`GPRPot` is the frontend of `libgpridge`. gpridge owns the covariance function,
+the hyperparameter fit and the linear algebra, and its C library is opened at
+run time, so the class is in every `librgpot` and building it needs no gpridge.
+The library has to speak C ABI 1.26 or a later 1.x.
+`third_party/gpridge/gpridge_c.h` is its header at the commit that
+`third_party/gpridge/PIN` names, and the `GpridgeHeaderPin` test compares the
+two.
+`GPRPotTest` runs over a stand-in library
+(`CppCore/tests/gpridge_fake_library.cc`), and compares the class with direct
+calls of gpridge where `GPRIDGE_LIBRARY` or the loader path has one.
+The functional form, the training data and an example are in
+[Quantum and machine-learned potentials](https://rgpot.rgoswami.me/howto/potentials-quantum.html).
+
+#### `rgpot::GPRConfig`
+
+- Inputs :: where the model comes from:
+  `model_path`, a trained state (`gp-state.npz`, format version 1) that gpridge wrote, or `training_path`,
+  a NumPy `.npz` archive with the arrays of `rgpot::GPRTrainingSet` (both
+  default empty), and `library_path` (default empty).
+  How the model is fitted: `process` (default `Gaussian`),
+  `fit_objective` (default `MaximumAPosteriori`), `prior_mean` (default
+  `Constant`), `likelihood_noise_variance` (default 1e-4),
+  `max_iterations` (default 400), `function_tolerance` (default 1e-3),
+  `solution_tolerance` (default 1e-3), `student_t_shape` and `student_t_scale` (default 1e-20 each), `frozen_activation_radius` (default 0, every frozen atom), `rff_features`
+  (default 0, the exact posterior; -1 selects the count),
+  `rff_force_tolerance_fraction` (default 0) and `use_rigid_null_deflation`
+  (default false).
+  How the model answers:
+  `posterior_solver` (default `LibraryDefault`), `jitter_variance` (default
+  1e-4), `answer_outside_support` (default false) and `predict_variance`
+  (default true).
+- Units :: `likelihood_noise_variance` is in eV^2 for an energy and in
+  (eV/Angstrom)^2 for a gradient component, `frozen_activation_radius` in
+  Angstrom, `jitter_variance` in variances of the training energies; the others
+  have no unit.
+- Outputs :: a plain struct read by `GPRPot`.
+- Errors :: none of its own.
+  `GPRPot` throws
+  `std::invalid_argument` for a value out of range, for a fit field beside `model_path`,
+  and for two fields that cannot hold together: an
+  `rff_force_tolerance_fraction` without `rff_features` of -1; `StudentT` with
+  `MarginalLikelihood`, `rff_features` or `use_rigid_null_deflation`; a
+  Student-t prior without `StudentT`; and
+  `rff_features` with a `posterior_solver` or `use_rigid_null_deflation`.
+
+#### `rgpot::GPRTrainingSet`
+
+- Inputs :: n geometries of N atoms: `atomic_numbers` (N), `atom_types` (N, or
+  empty for one type per element), `is_frozen` (N, nonzero for a frozen atom, or
+  empty when every atom moves), `positions` (n x 3N), `energies` (n) and
+  `gradients` (n x 3N, dE/dR).
+- Units :: Angstrom, eV and eV/Angstrom.
+- Outputs :: a plain struct read by `GPRPot`.
+- Errors :: none of its own.
+  `GPRPot` throws `std::invalid_argument` for no atom, no geometry or no moving
+  atom, for arrays whose lengths do not match, for an atomic number that is no
+  element, for a value that is not finite, and for a frozen atom that changes
+  its place between two geometries.
+
+#### `rgpot::GPRModelReport`
+
+- Inputs :: none; `rgpot::GPRPot::report` returns it.
+- Units ::
+  `noise_variance` in eV^2 for an energy and in (eV/Angstrom)^2 for a gradient component, `length_scales`
+  in 1/Angstrom; `signal_variance` belongs to energies scaled to unit variance
+  and has no unit.
+- Outputs :: `observations`, the training geometries;
+  `fit_iterations`, zero for a restored model; `fit_stop_reason`, which is `library` when the fit met its tolerances, `budget` when it reached `max_iterations`
+  and `restored` for a trained state; `signal_variance`; `noise_variance`;
+  `length_scales`, one per pair of atom types along the upper triangle of the types in ascending order; and `rff_features`,
+  zero for the exact posterior.
+- Errors :: none.
+
+#### `rgpot::GPRProcess`
+
+- Inputs :: none; an enum.
+- Units :: none.
+- Outputs :: `Gaussian`, or `StudentT` with the signal variance marginalized
+  over an inverse-gamma prior.
+- Errors :: none.
+
+#### `rgpot::GPRFitObjective`
+
+- Inputs :: none; an enum.
+- Units :: none.
+- Outputs :: `MaximumAPosteriori`, the marginal likelihood times the priors of
+  the length scales, or `MarginalLikelihood`, the marginal likelihood alone,
+  which also fits the noise.
+- Errors :: none.
+
+#### `rgpot::GPRPriorMean`
+
+- Inputs :: none; an enum.
+- Units :: none.
+- Outputs :: `Constant`, the mean of the training energies; `ZBL`, the screened
+  nuclear repulsion of Ziegler, Biersack and Littmark; or `Morse`, Morse pair
+  terms at the sums of the covalent radii.
+- Errors :: none.
+
+#### `rgpot::GPRPosteriorSolver`
+
+- Inputs :: none; an enum.
+- Units :: none.
+- Outputs :: `LibraryDefault`, `HsSvd` for the stable basis of the Gaussian
+  covariance, or `Cholesky`.
+- Errors :: none.
+
+#### `rgpot::GPRErrorCode`
+
+- Inputs :: none; an enum.
+- Units :: none.
+- Outputs :: the reason of a `rgpot::GPRError`:
+
+  | Enumerator          | Meaning                                                               |
+  |---------------------+-----------------------------------------------------------------------|
+  | `NotConfigured`     | the instance has no model                                             |
+  | `LibraryNotFound`   | `libgpridge` could not be opened                                      |
+  | `AbiMismatch`       | the library is not gpridge, or its C ABI does not fit                 |
+  | `ModelFile`         | the training archive or trained state is unusable                     |
+  | `UnknownElement`    | an element of the call is not in the training set                     |
+  | `AtomMismatch`      | the call has other atoms or another order, or a frozen atom moved     |
+  | `OutsideSupport`    | no training geometry is close to the geometry of the call             |
+  | `FitFailed`         | gpridge could not condition the model, or conditioned another one     |
+  | `EvaluationFailed`  | gpridge could not evaluate the model                                  |
+- Errors :: none.
+
+#### `rgpot::GPRError`
+
+```cpp
+GPRError(GPRErrorCode code, const std::string &what, int status = 0);
+```
+
+- Inputs :: `code`, the reason; `what`, the message; `status`, the gpridge
+  status behind the failure.
+- Units :: none.
+- Outputs :: a `std::runtime_error` with `code()` and `status()`; `status()` is
+  zero when no gpridge call failed.
+- Errors :: none.
+
+#### `rgpot::GPRPot`
+
+```cpp
+GPRPot();
+explicit GPRPot(GPRConfig config);
+GPRPot(GPRConfig config, const GPRTrainingSet &training);
+```
+
+- Inputs :: `config`, an `rgpot::GPRConfig`, with exactly one of
+  `model_path` and `training_path`; or with both empty beside `training`, the
+  rows in memory.
+- Units :: positions in Angstrom, energy in eV, forces in eV/Angstrom,
+  `ForceOut::variance` in eV^2.
+- Outputs :: a potential that evaluates the posterior mean, and the posterior
+  variance of the energy with the noise and without the jitter.
+  `potserv` sends its square root as `PotentialResult.energyUncertainty`.
+  The default constructor makes an instance without a model.
+  `caps()` reports `Reentrancy::PerInstance`, `batched`, `analyticHvp` and
+  `analyticHessian`, and neither `periodic` nor `stress`; calls on one instance
+  are serialised.
+  A batch is one gpridge call.
+  The force on a frozen atom is zero, and so are its rows and columns of the
+  Hessian.
+- Errors :: the constructors with a `config` throw `std::invalid_argument` for a
+  configuration that contradicts itself and for a `ZBL` or `Morse` mean over an
+  element beyond curium, and `rgpot::GPRError` for everything else.
+  They read the file before they open the library.
+  The code is `ModelFile` for a file that cannot be read or holds other arrays,
+  `LibraryNotFound`, `AbiMismatch`, or `FitFailed` when gpridge refuses the
+  model or keeps another posterior than the one asked for.
+  A call throws `rgpot::GPRError` with `NotConfigured`, `UnknownElement`,
+  `AtomMismatch`, `OutsideSupport` or `EvaluationFailed`, and
+  `hessianVectorImpl` throws `std::invalid_argument` for a direction that moves
+  a frozen atom.
+
+#### `rgpot::GPRPot::configured`
+
+```cpp
+[[nodiscard]] bool configured() const noexcept { return m_impl != nullptr; }
+```
+
+- Inputs :: none.
+- Units :: none.
+- Outputs :: true when the instance has a model.
+- Errors :: none.
+
+#### `rgpot::GPRPot::config`
+
+```cpp
+[[nodiscard]] const GPRConfig &config() const noexcept { return m_config; }
+```
+
+- Inputs :: none.
+- Units :: as `rgpot::GPRConfig`.
+- Outputs :: the configuration given to the constructor.
+- Errors :: none.
+
+#### `rgpot::GPRPot::report`
+
+```cpp
+[[nodiscard]] const GPRModelReport &report() const noexcept;
+```
+
+- Inputs :: none.
+- Units :: as `rgpot::GPRModelReport`.
+- Outputs :: what the model is conditioned on and the hyperparameters it
+  predicts with; the defaults without a model.
+- Errors :: none.
+
+#### `rgpot::GPRPot::atomicNumbers`
+
+```cpp
+[[nodiscard]] const std::vector<int> &atomicNumbers() const noexcept;
+```
+
+- Inputs :: none.
+- Units :: none.
+- Outputs :: the atomic numbers every call passes, in order; empty without a
+  model.
+- Errors :: none.
+
+#### `rgpot::GPRPot::libraryPath`
+
+```cpp
+[[nodiscard]] const std::string &libraryPath() const noexcept;
+```
+
+- Inputs :: none.
+- Units :: none.
+- Outputs :: the candidate `libgpridge` was opened from; empty without a model.
+- Errors :: none.
+
+#### `rgpot::GPRPot::libraryVersion`
+
+```cpp
+[[nodiscard]] const std::string &libraryVersion() const noexcept;
+```
+
+- Inputs :: none.
+- Units :: none.
+- Outputs :: the version string of the loaded gpridge; empty without a model.
+- Errors :: none.
+
+#### `rgpot::GPRPot::paramsKey`
+
+```cpp
+[[nodiscard]] uint64_t paramsKey() const noexcept override;
+```
+
+- Inputs :: none.
+- Units :: none.
+- Outputs :: a 64-bit FNV-1a hash of the training rows, the atoms, the
+  hyperparameters, the options that change an answer, the version of gpridge and
+  `kKernelVersion`.
+  The paths of the files are left out, so one model read from two places shares
+  a key.
+  Zero without a model.
+- Errors :: none.
+
 ### i-PI socket
 
 The socket is the i-PI force-engine protocol of Ceriotti, More and Manolopoulos,
@@ -26644,6 +27216,7 @@ makePotential(const void *bytes, std::size_t size);
   when the build has them.
   `orca` builds an `rgpot::ORCACPot` from `ORCAParams` alone, lowered onto the
   `OrcaCConfig` of `liborcac` C ABI 1.
+  `gpr` builds an `rgpot::GPRPot` from the fixed model of `GprParams.model`.
   `metatomic`, `uma`, `plugin`, and `xtb` in a build without
   `-Dwith_xtb`, return an `rgpot::EnginePot` over an engine library whose configuration message is the arm's params struct (`BuiltinParams` naming `xtb` for `libxtb_engine`,
   the `opaquePayload` bytes for `plugin`):
@@ -26659,13 +27232,15 @@ After the variables each search tries `lib<stem>.so`, `./lib<stem>.so`, the
 `.dylib` names and `<stem>.dll`, then the directories of `EON_POTENTIALS_PATH`
 and `RGPOT_ENGINE_PATH`.
 - Errors ::
-  `std::invalid_argument` for bytes that are not a `PotentialConfig` message, for the `none`, `gpr`, `potlib` and `external` arms (rgpot has no backend for them), for the `eamTable` arm (`rgpot::EAMTablePot` takes the table file instead), for `d3`, `d4`, `tblite`, `skala`, `cp2k` and `expr` in a build without `-Dwith_dftd3`,
+  `std::invalid_argument` for bytes that are not a `PotentialConfig` message, for the `none`, `potlib` and `external` arms (rgpot has no backend for them), for the `eamTable` arm (`rgpot::EAMTablePot` takes the table file instead), for `d3`, `d4`, `tblite`, `skala`, `cp2k` and `expr` in a build without `-Dwith_dftd3`,
   `-Dwith_dftd4`, `-Dwith_tblite`, `-Dwith_skala`, `-Dwith_cp2k` or
   `-Dwith_expr` (the message names the option), for a `mopac` arm that sets
   `epsilon`, `solver`, `extraKeywords` or `cell` (`MOPACPot` takes none of
-  them), for an `xtb`, `tblite` or `d3` method or damping it does not know, for
-  a `plugin` arm with neither `pluginName` nor `libraryPath`, and for an arm
-  newer than the compiled schema.
+  them), for a `gpr` arm that sets `oracle` or no `model`, or that sets a field
+  of the learning surrogate beside `model` (the message names the field), for an
+  `xtb`, `tblite` or `d3` method or damping it does not know, for a `plugin` arm
+  with neither `pluginName` nor `libraryPath`, and for an arm newer than the
+  compiled schema.
   The constructors of the potentials throw as their entries say, and
   `rgpot::EnginePot` throws `std::runtime_error` as below.
 
@@ -26696,6 +27271,14 @@ EnginePot(const std::vector<std::string> &candidates, const void *config,
   fails (the message carries the engine's reason).
   A force call throws
   `std::runtime_error` with the code `rgpot_engine_force` returned and the engine's `rgpot_engine_last_error`.
+
+An engine that exports `rgpot_engine_model_state` and `rgpot_engine_hint` learns
+from its calls, and takes a new point into its model at an incorporation
+boundary.
+`EnginePot` declares none, because a potential returns the same answer for the
+same geometry whatever it was asked before.
+Such an engine answers every call from its oracle here.
+A host that wants the model drives the engine through the C ABI.
 
 #### `rgpot::EnginePot::libraryPath`
 
@@ -27152,9 +27735,10 @@ This page covers the value types, handles, enums and helper classes that the
 potential classes of [C++ potentials](https://rgpot.rgoswami.me/reference/cpp_potentials.html) and
 [C++ engine-backed potentials](https://rgpot.rgoswami.me/reference/cpp_backends.html) take or return.
 Nested types are described with the type that holds them.
-The UMA loader keeps its archive and executable-stack helpers in
-`aoti_unpack.hpp` and `aoti_execstack.hpp`; they implement `UmaPot` and are not
-a supported interface.
+The UMA loader keeps its unpacking and executable-stack helpers in
+`aoti_unpack.hpp` and `aoti_execstack.hpp`, and `ZipReader.hpp` and
+`NpzReader.hpp` read ZIP and NumPy archives.
+None of the four is a supported interface.
 
 Lengths are in Angstrom, energies in eV and forces in eV/Angstrom unless an
 entry says otherwise.
@@ -28975,7 +29559,10 @@ potserv <port> <PotentialType>
   `LJ`, `LJCluster`, `Morse`, `SWSi`, `ZBL`, `Buckingham`, `Eckart`,
   `MullerBrown`, `ModifiedMullerBrown`, `LEPS-HH2`, `LEPS-HCl2`, `LEPS-FH2`,
   `DoubleWell`, `CoupledProtonWell`, `Composite`, `D2`, `D2Cpmd`,
-  `NWChem[:basis[:theory[:xc]]]` and `CPMD` are always offered.
+  `NWChem[:basis[:theory[:xc]]]`, `CPMD` and `GPR[:<model_path>]` are always
+  offered.
+  `GPR` starts without a model and takes the `gpr` arm through `configure`;
+  `GPR:<model_path>` restores that trained state of gpridge.
   `QMCPACK` is offered on every host except Windows; it starts without a
   configuration and takes the `qmcpack` arm through `configure`.
   The rest depend on the build: `CuH2` and `EAMAl` (the Fortran potentials),
@@ -28995,6 +29582,8 @@ potserv <port> <PotentialType>
   An unknown type, a type this build lacks, or an `IPI` type without an address
   exits with 1.
   `CP2K` in a build without it exits with 1 and names the build option.
+  `GPR:<model_path>` exits with 1 and the reason when it cannot read the state
+  or open libgpridge.
 
 #### `potserv_mpi`
 
@@ -29548,10 +30137,14 @@ setup only.
 `mullerBrown` on the matching backend.
 It applies `cp2k` on a build with CP2K and `d4` on a build with dftd4.
 It applies `qmcpack` on the `QMCPACK` backend, which every build except a
-Windows one has.
+Windows one has, and `gpr` on the `GPR` backend, which every build has.
 `none` is a no-op on every backend.
 Every other arm gets `ok=false` with a message that names the arm.
 An arm from a newer schema is named by its discriminant.
+The `getCapabilities` reply of `potserv` names the arm its backend takes in
+`configKinds`.
+The list is empty for a backend that takes none, and from an older server, which
+leaves it unset.
 `D3Pot` stays an in-process `Potential` summand; `potserv` refuses the `d3` arm.
 
 ### QMCPACK arm (`PotentialConfig.qmcpack` / `QmcpackParams`)
@@ -29593,6 +30186,74 @@ With `targetEnergyUncertainty` set, one request runs sections until the pooled
 standard error is at or below it or `maxBlocks` blocks are pooled; with it zero
 each request adds one section.
 
+### Gaussian-process arm (`PotentialConfig.gpr` / `GprParams`)
+
+With `potserv <port> GPR`, pass `configure` with the `gpr` arm set before the
+first `calculate`.
+The arm has two modes, and a message sets one of them:
+
+- `GprParams.model` names a fixed model, which is a trained state of gpridge or
+  an archive of energies and gradients to fit.
+- `GprParams.oracle` asks for a surrogate that learns from the calls it answers.
+
+rgpot serves the fixed model.
+A surrogate that learns answers one geometry differently after other calls, and
+a potential does not, so `oracle` is refused.
+The settings of that mode are `sigmaLoFactor`, `sigmaHiFactor`,
+`certifyBelowForce`, `refitTrainingRevisions` and `enginePath`.
+One of them beside `model` is refused by its name when it differs from its
+default.
+
+Each accepted `configure` builds a new `GPRPot` and replaces the previous one; a
+rejected one returns `ok=false` with the reason and changes nothing.
+The message of an accepted one says how many training geometries the model has,
+how the fit ended and which gpridge computes.
+A fit that reached `maxIterations` is served, and its message has "stop reason
+budget".
+A geometry that the model does not cover fails the `calculate` call with the
+reason: an element outside the training set, other atoms than the training set
+has, or a place far from every training geometry.
+
+`potserv <port> GPR:<path>` restores the trained state in `<path>` at the start,
+with the defaults below, and exits with 1 when it cannot.
+`rgpot::makePotential` builds the same class for the arm.
+The engine library `libgpr_model_engine` takes the `GprParams` message by itself
+and serves the same class to a host of the [engine ABI](https://rgpot.rgoswami.me/reference/engine_abi.html).
+
+These are the fields of `GprModelParams`.
+Each fills one field of `GPRConfig`, and the parameters table of
+[the how-to](https://rgpot.rgoswami.me/howto/potentials-quantum.html) has the units, the meanings
+and the pairs that exclude each other.
+
+| Field                        | Ordinal | Type              | Default              | `GPRConfig`                    |
+|------------------------------|---------|-------------------|----------------------|--------------------------------|
+| `modelPath`                  |       0 | `Text`            | empty                | `model_path`                   |
+| `trainingPath`               |       1 | `Text`            | empty                | `training_path`                |
+| `libraryPath`                |       2 | `Text`            | empty                | `library_path`                 |
+| `process`                    |       3 | `Process`         | `gaussian`           | `process`                      |
+| `fitObjective`               |       4 | `FitObjective`    | `maximumAPosteriori` | `fit_objective`                |
+| `priorMean`                  |       5 | `PriorMean`       | `constant`           | `prior_mean`                   |
+| `likelihoodNoiseVariance`    |       6 | `Float64`         | 1e-4                 | `likelihood_noise_variance`    |
+| `maxIterations`              |       7 | `UInt32`          | 400                  | `max_iterations`               |
+| `functionTolerance`          |       8 | `Float64`         | 1e-3                 | `function_tolerance`           |
+| `solutionTolerance`          |       9 | `Float64`         | 1e-3                 | `solution_tolerance`           |
+| `studentTShape`              |      10 | `Float64`         | 1e-20                | `student_t_shape`              |
+| `studentTScale`              |      11 | `Float64`         | 1e-20                | `student_t_scale`              |
+| `frozenActivationRadius`     |      12 | `Float64`         | 0                    | `frozen_activation_radius`     |
+| `rffFeatures`                |      13 | `FeatureCount`    | `disabled`           | `rff_features`                 |
+| `rffForceToleranceFraction`  |      14 | `Float64`         | 0                    | `rff_force_tolerance_fraction` |
+| `useRigidNullDeflation`      |      15 | `Bool`            | false                | `use_rigid_null_deflation`     |
+| `posteriorSolver`            |      16 | `PosteriorSolver` | `libraryDefault`     | `posterior_solver`             |
+| `jitterVariance`             |      17 | `Float64`         | 1e-4                 | `jitter_variance`              |
+| `answerOutsideSupport`       |      18 | `Bool`            | false                | `answer_outside_support`       |
+| `predictVariance`            |      19 | `Bool`            | true                 | `predict_variance`             |
+
+The paths are those of the host that `potserv` runs on.
+`FeatureCount` is a union: `disabled` keeps the exact posterior, `autoSelect`
+lets gpridge choose, and `count` is a number from 1 to 2147483647.
+An enumerator or a union member that this build's schema does not know is
+refused by the name of its field.
+
 ### Stochastic energies (`PotentialResult` and `Capabilities`)
 
 Schema protocol minor 5 adds the members a sampled energy needs.
@@ -29607,16 +30268,24 @@ fields it knows unchanged.
 | `PotentialResult.forcesValid`       |      35 | `Bool`    | true    | False when the backend returns no forces; `forces` is empty |
 | `Capabilities.energyStochastic`     |      20 | `Bool`    | false   | The energy is a statistical estimate                      |
 
-`potserv` sets them for the `QMCPACK` backend only: `energyUncertainty` and
+`potserv` sets all four for the `QMCPACK` backend: `energyUncertainty` and
 `energySamples` from the engine's blocking estimate, `forcesValid = false` with
 an empty `forces` list, `energyStochastic = true`, and an operations list that
 holds `energy` without `forces`.
-`energyUncertainty` is converted to `ForceInput.energyUnit` with the energy.
-Every other backend leaves the four members at their defaults.
 A client that requires the `forces` operation, as the force calls of the C and
 Rust clients do, refuses such a server before the first `calculate`; the Rust
 call for it is `RpcClient::calculate_energy`, and the ASE calculator drops
 `forces` from its implemented properties.
+
+For the `GPR` backend `potserv` sets `energyUncertainty` alone.
+It is the standard deviation of the energy that the model predicts, with the
+noise of its data.
+Nothing is sampled there, so the same geometry gets the same energy,
+`energySamples` stays 0, `energyStochastic` stays false and the reply has
+forces.
+
+`energyUncertainty` is converted to `ForceInput.energyUnit` with the energy.
+Every other backend leaves the four members at their defaults.
 The handshake constants `kProtocolMinor`,
 `PROTOCOL_MINOR` (Rust) and `PROTOCOL_MINOR` (Python) stay at 2: no request
 field was added, so no request needs a newer server.
@@ -32242,16 +32911,17 @@ enum rgpot_status_t rgpot_rpc_calculate(rgpot_rpc_client_t *client,
 
 - Inputs :: `client`; `input` with CPU tensors; `output` writable storage.
 - Units :: those of the remote potential.
-- Outputs :: `output->energy` and `output->forces`, a new owning `[n_atoms, 3]`
-  tensor; `output->variance` is not written.
+- Outputs :: `output->energy`; `output->variance`, the square of the
+  `energyUncertainty` that the server states, 0 when it states none; and
+  `output->forces`, a new owning `[n_atoms, 3]` tensor.
   Each call opens a TCP connection to the server and asks for its capabilities
   before it sends the geometry.
 - Errors :: `RGPOT_INVALID_PARAMETER` with `rgpot_rpc_calculate: client is NULL`
   (or `input`, `output`) for a NULL argument.
   `RGPOT_RPC_ERROR` with `rgpot_rpc_calculate: <reason>` when the positions
   tensor gives no atom count, a tensor is NULL or not on the CPU, the connection
-  fails, the server is refused, the call fails, or the reply has other than
-  `3 * n_atoms` forces.
+  fails, the server is refused, the call fails, the reply has other than
+  `3 * n_atoms` forces, or its `energyUncertainty` is negative or not finite.
   `RGPOT_INTERNAL_ERROR` for a caught panic.
 
 #### `rgpot_rpc_calculate_stress`
@@ -32344,6 +33014,9 @@ enum rgpot_status_t rgpot_rpc_server_start(const struct rgpot_potential_t *pot,
   thread.
   Each request runs `pot->callback` on that thread; a refused peer recorded on
   the handle is not checked.
+  The reply carries the energy and the forces.
+  It states no `energyUncertainty`, because the variance of a callback is not
+  the variance of the energy for every potential.
   A callback error is sent to the client as a failed call.
 - Errors :: it returns only on failure.
   A single request fails, without stopping the server, with
@@ -33125,6 +33798,7 @@ potential from the params message) and `rgpot::engine::backend_name`.
 | `libmopac_engine` | `BuiltinParams` | `mopac` | MOPAC; `name` is empty or `mopac`, `library` is the path of `libmopacc` |
 | `libnwchem_engine` | `NWChemParams` | `nwchem` | NWChem through `libnwchemc` |
 | `libcpmd_engine` | `CPMDParams` | `cpmd` | CPMD through `libcpmdc` |
+| `libgpr_model_engine` | `GprParams` | `gpr_model` | the fixed Gaussian-process model of `model`, through `libgpridge`; `create` refuses `oracle` |
 | `libskala_engine` | `NWChemParams` | `skala` | Skala XC on NWChem; reads `basis`, `charge`, `multiplicity`, `enginePath` and `nwchemRoot` |
 | `libpotlibc_engine` | `RgpotPotlibcConfigV1` or `RgpotPotlibcConfigV2` | `potlibc` | one fixed-size or variable-size surface from the potlibc catalog |
 | `libcoupled_well_engine` | `RgpotCoupledWellConfigV1` or `RgpotCoupledWellConfigV2` | `coupled-well` | one atom on the analytic two-coordinate coupled well; the message carries the atomic number and the four parameters |
@@ -33642,14 +34316,16 @@ size_t rgpot_engine_model_digest(const RgpotEnginePot *pot, char *buf, size_t le
   digits copied to `buf` (at most `len - 1` bytes, NUL-terminated); 0 when the
   backend has no model file.
 - Errors :: returns 0 and writes an empty string when `pot` is null, the backend
-  has no model file (every library except UMA and Metatomic), or the file cannot
-  be read.
+  has no model file (every library except UMA, Metatomic and the
+  Gaussian-process model), or the file cannot be read.
 
 Optional symbol.
 The digest is computed on the first request and kept for the life of the handle,
 including a failed read.
 For `libuma_engine` it is the digest of the `.pt2`; the digest of the weights
 inside it is package metadata, under UMA checkpoint provenance below.
+For `libgpr_model_engine` it is the digest of the trained state at `modelPath`,
+or of the archive at `trainingPath` that the model was fitted to.
 May run at any time.
 
 #### `rgpot_engine_set_num_threads`
@@ -33688,9 +34364,9 @@ int rgpot_engine_set_charge_spin(RgpotEnginePot *pot, int charge, int spin);
 - Outputs :: 0 on success; the next evaluations use the new values.
 - Errors :: returns 1 for a null `pot` or negative `spin` (no message).
   Returns 3 for a backend without a charge or spin, with
-  `backend has no charge or spin to change` in `rgpot_engine_last_error`: the
-  classical, MOPAC, NWChem and XTB libraries, and Metatomic with a model that
-  reads neither.
+  `backend has no charge or spin to change` in `rgpot_engine_last_error`: every
+  library except UMA, Metatomic and Skala, and Metatomic with a model that reads
+  neither.
   Returns 3 for a value the backend or task cannot take (for example `spin` 0 on
   Metatomic or Skala, or `spin` above 100 on UMA), with the reason in
   `rgpot_engine_last_error`; the values in force do not change.
@@ -34001,6 +34677,14 @@ jet.
 
 No engine in this repository implements this set; the entries state what the
 header requires.
+`libgpr_engine` of gpridge implements it.
+
+The surrogate is a function of the positions.
+The atomic numbers and the box of the first evaluation on a handle belong to it,
+and an engine need not compare those of a later call with them, so a host
+creates one handle per system.
+`rgpot::EnginePot` declares no incorporation boundary, so a learning engine
+answers it from the oracle at every call.
 
 #### `RgpotEngineGprGate`
 
@@ -34020,8 +34704,10 @@ A predicted force magnitude below `certifyBelowForce` forces a ground-truth
 call; a non-positive value disables this check.
 `refitTrainingRevisions` is the refit cadence in training-set appends; 0 refits
 at every incorporation boundary.
-The header marks the structure as interim, to be replaced by a Cap'n Proto
-`GprParams` arm.
+`GprParams` of `Potentials.capnp` carries the same settings and names the
+oracle.
+The structure is for a host that writes no Cap'n Proto and registers its oracle
+with `rgpot_engine_set_callbacks`.
 
 #### `rgpot_engine_model_state`
 
@@ -34121,6 +34807,8 @@ int rgpot_engine_hint(RgpotEnginePot *pot, const void *msg, size_t msg_len,
 
 Optional symbol.
 For learning engines it is also the host-initiated incorporation boundary.
+A NULL `msg` with `msg_len` 0 changes no setting and declares the boundary
+alone; it succeeds when no acquired point waits for one.
 Must not run concurrently with another call on the same handle.
 
 #### `RgpotEngineNeighborOptions`
@@ -34164,7 +34852,7 @@ No engine returns 0 for a value its model does not receive.
 | `libuma_engine` | graph inputs of every call; `UmaParams.charge` and `spin` at create |
 | `libmetatomic_engine` | system data the model declares; `MetatomicParams.charge` and `spin` at create |
 | `libskala_engine` | the NWChem input of the next call; `NWChemParams.charge` and `multiplicity` at create |
-| `libclassical_engine`, `libmopac_engine`, `libnwchem_engine`, `libxtb_engine` | none, so 3 for any value |
+| `libclassical_engine`, `libcomposite_engine`, `libmopac_engine`, `libnwchem_engine`, `libcpmd_engine`, `libgpr_model_engine`, `libxtb_engine` | none, so 3 for any value |
 
 A UMA package records the charge and spin it was exported for, and the next
 force call reports a mismatch.
@@ -34692,6 +35380,11 @@ a host that does call `dlclose` on them leaves them mapped.
   Angstrom).
 - `EngineEvaluation` :: Output containing `energy` (eV) and `forces`
   (eV/Angstrom, row-major `[n_atoms, 3]`).
+- `EnginePrediction` :: Output containing `energy`, `forces` and `variance`, the
+  engine's uncertainty estimate as `rgpot_engine_force` wrote it: the variance
+  of the energy in eV^2 for a fitted model or a sampled energy, and 0 for an
+  engine that has none.
+  The struct is `#[non_exhaustive]`.
 - `EnginePotential::load(path, config)` /
   `EnginePotential::from_symbols(symbols, config)` :: `load` takes the resident
   registry entry for `path`, opening the file on first use.
@@ -34725,6 +35418,13 @@ a host that does call `dlclose` on them leaves them mapped.
   panics inside native code that holds it.
   The first call that finds it poisoned returns `EngineError::Lock` and poisons
   its handle the same way, without calling into native code.
+- `EnginePotential::force_with_variance(&request, transform)` and
+  `EnginePotential::force_batch_with_variance(&atomic_numbers, &positions, &boxes, transform)`
+  :: The same calls with one `EnginePrediction` per system.
+  The calls that return an `EngineEvaluation` pass a NULL variance to the
+  engine, so it need not compute one.
+  A variance that is negative or not finite is `EngineError::Invalid`.
+  `EngineSession` has both methods too.
 - `EngineSession` :: Owns the callbacks of one `EnginePotential`.
   It borrows a `CoordinateTransform` only for the duration of each `force` or
   `force_batch` call and never keeps it.
@@ -34787,6 +35487,8 @@ a host that does call `dlclose` on them leaves them mapped.
   caps struct ends before the field.
 - `EnginePotential::into_potential(self)` :: Converts the instance into a `PotentialImpl` callback handle, serializes calls to its engine instance, and registers an analytic callback on the underlying `rgpot_potential_t` only when both `rgpot_engine_caps` and `rgpot_engine_hvp` are exported and `analytic_hvp`
   is true.
+  The handle asks for the variance at every call and writes it to
+  `output->variance` as the engine reports it.
 - `unsafe EnginePotential::unload(path)` :: Removes the registry entry of a
   plugin that declared itself unload-safe and calls `dlclose`, as described
   under the plugin lifetime above.
@@ -34809,13 +35511,16 @@ The four ABIs keep their own prefixes: `nwchemc_`, `cpmdc_`,
 The generic engine table of [Engine plugin ABI](https://rgpot.rgoswami.me/reference/engine_abi.html) is a
 separate interface with its own units.
 
-The NWChem, CPMD and MOPAC engine libraries each ship with a stub that the
-repository builds: the stub exports the same symbols, reports `*_available` as
+For NWChem, CPMD and MOPAC the repository builds a stub, a static library that
+only the conformance test of each header links.
+The stub exports the symbols that the frontend calls, reports `*_available` as
 0, fails every evaluation and returns the version string
 `nwchemc-stub/1.0.0`, `cpmdc-stub/0.1.0` or `mopacc-stub/1.0.0`.
 CP2K has no stub: instead, the repository builds the shim
 `libcp2kc_rgpot` against `libcp2k` when `-Dwith_cp2k=enabled`.
-A frontend that finds only a stub reports that the embed is not available.
+A frontend never opens a stub.
+Without an engine library, or with one whose embed is not available, its first
+evaluation throws.
 The behaviour of a real engine beyond what the headers state is documented by
 its own project; this page states what the headers promise, what the stubs do
 and what the CP2K shim provides.
@@ -36018,9 +36723,9 @@ Add new arms as new potentials gain runtime knobs (e.g. metatomic @2 :MetatomicP
 | `PotentialConfig.commonPatch` | 22 | `CommonMethodPatch` |  | No comment in the schema. |
 | `PotentialConfig.neighborList` | 23 | `Common.NeighborListConfig` |  | No comment in the schema. |
 | `PotentialConfig.rpcEndpoint` | 24 | `RpcEndpointConfig` |  | No comment in the schema. |
-| `PotentialConfig.logPotentialCalls` | 25 | `Bool` | `false $Common.meta( aliases = [(format = "ini", section = "Potential", key = "log_potential")] )` | No comment in the schema. |
-| `PotentialConfig.emtRasmussenParameters` | 26 | `Bool` | `true $Common.meta( aliases = [(format = "ini", section = "Potential", key = "emt_rasmussen")] )` | No comment in the schema. |
-| `PotentialConfig.ranksPerImage` | 34 | `UInt32` | `0 $Common.meta( aliases = [(format = "ini", section = "RgpotPot", key = "ranks_per_image")] )` | No comment in the schema. |
+| `PotentialConfig.logPotentialCalls` | 25 | `Bool` | `false` | No comment in the schema. |
+| `PotentialConfig.emtRasmussenParameters` | 26 | `Bool` | `true` | No comment in the schema. |
+| `PotentialConfig.ranksPerImage` | 34 | `UInt32` | `0` | No comment in the schema. |
 
 ### NWChem input
 
@@ -37277,18 +37982,18 @@ Coordinates normally come from the C ABI positions/atomic_numbers arrays, not th
 
 | Member | Ordinal | Type | Default | Description |
 |-
-| `NWChemParams.basis` | 0 | `Text` | `"sto-3g" $Common.meta( aliases = [ (format = "ini", section = "RgpotPot", key = "basis"), (format = "ini", section = "RgpotPot", key = "nwchem_basis") ] )` | Gaussian basis (sto-3g, 6-31g*, ...). |
-| `NWChemParams.theory` | 1 | `Text` | `"scf" $Common.meta( aliases = [ (format = "ini", section = "RgpotPot", key = "theory"), (format = "ini", section = "RgpotPot", key = "nwchem_theory") ] )` | scf / dft / blyp / b3lyp / ... |
-| `NWChemParams.scfType` | 2 | `Text` | `"rhf" $Common.meta( aliases = [ (format = "ini", section = "RgpotPot", key = "scf_type"), (format = "ini", section = "RgpotPot", key = "nwchem_scf_type") ] )` | HF: rhf/uhf; DFT: xc (blyp, b3lyp, ...). |
-| `NWChemParams.charge` | 3 | `Int32` | `0 $Common.meta( aliases = [ (format = "ini", section = "RgpotPot", key = "charge"), (format = "ini", section = "RgpotPot", key = "nwchem_charge") ] )` | No comment in the schema. |
-| `NWChemParams.multiplicity` | 4 | `Int32` | `1 $Common.meta( aliases = [ (format = "ini", section = "RgpotPot", key = "multiplicity"), (format = "ini", section = "RgpotPot", key = "nwchem_multiplicity") ] )` | 2S+1. |
-| `NWChemParams.enginePath` | 5 | `Text` | `"" $Common.meta( aliases = [(format = "ini", section = "RgpotPot", key = "engine_path")] )` | Reserved dynamic engine path; linked embed builds reject non-empty values. |
-| `NWChemParams.nwchemRoot` | 6 | `Text` | `"" $Common.meta( aliases = [(format = "ini", section = "RgpotPot", key = "engine_root")] )` | NWCHEM_TOP for embed; empty => env. |
+| `NWChemParams.basis` | 0 | `Text` | `"sto-3g"` | Gaussian basis (sto-3g, 6-31g*, ...). |
+| `NWChemParams.theory` | 1 | `Text` | `"scf"` | scf / dft / blyp / b3lyp / ... |
+| `NWChemParams.scfType` | 2 | `Text` | `"rhf"` | HF: rhf/uhf; DFT: xc (blyp, b3lyp, ...). |
+| `NWChemParams.charge` | 3 | `Int32` | `0` | No comment in the schema. |
+| `NWChemParams.multiplicity` | 4 | `Int32` | `1` | 2S+1. |
+| `NWChemParams.enginePath` | 5 | `Text` | `""` | Reserved dynamic engine path; linked embed builds reject non-empty values. |
+| `NWChemParams.nwchemRoot` | 6 | `Text` | `""` | NWCHEM_TOP for embed; empty => env. |
 | `NWChemParams.task` | 7 | `Text` | `"gradient"` | energy / gradient / property; frontend usually calls gradient. |
-| `NWChemParams.title` | 8 | `Text` | `"" $Common.meta( aliases = [(format = "ini", section = "RgpotPot", key = "title")] )` | Optional NWChem title/start prefix. |
-| `NWChemParams.memoryMb` | 9 | `UInt32` | `0 $Common.meta( aliases = [(format = "ini", section = "RgpotPot", key = "memory_mb")] )` | 0 => NWChem defaults / environment. |
-| `NWChemParams.scratchDir` | 10 | `Text` | `"" $Common.meta( aliases = [(format = "ini", section = "RgpotPot", key = "scratch_dir")] )` | Optional NWChem scratch directory. |
-| `NWChemParams.permanentDir` | 11 | `Text` | `"" $Common.meta( aliases = [(format = "ini", section = "RgpotPot", key = "permanent_dir")] )` | Optional NWChem permanent directory. |
+| `NWChemParams.title` | 8 | `Text` | `""` | Optional NWChem title/start prefix. |
+| `NWChemParams.memoryMb` | 9 | `UInt32` | `0` | 0 => NWChem defaults / environment. |
+| `NWChemParams.scratchDir` | 10 | `Text` | `""` | Optional NWChem scratch directory. |
+| `NWChemParams.permanentDir` | 11 | `Text` | `""` | Optional NWChem permanent directory. |
 | `NWChemParams.inputBlocks` | 12 | `List(Text)` |  | Raw NWChem directive blocks applied before task. |
 | `NWChemParams.inputStanzas` | 13 | `List(NWChemInputStanza)` |  | Structured NWChem input stanzas. |
 
@@ -38380,17 +39085,17 @@ Geometry for each evaluation is ForceInput.
 
 | Member | Ordinal | Type | Default | Description |
 |-
-| `CPMDParams.functional` | 0 | `Text` | `"BLYP" $Common.meta( aliases = [ (format = "ini", section = "RgpotPot", key = "functional"), (format = "ini", section = "RgpotPot", key = "cpmd_functional"), (format = "ini", section = "cpmd", key = "functional") ] )` | Default DFT functional (also in dft section). |
-| `CPMDParams.cutOffRy` | 1 | `Float64` | `70.0 $Common.meta( aliases = [ (format = "ini", section = "RgpotPot", key = "cutoff_ry"), (format = "ini", section = "RgpotPot", key = "cutOffRy"), (format = "ini", section = "RgpotPot", key = "cpmd_cut_off_ry"), (format = "ini", section = "cpmd", key = "cutoff_ry"), (format = "ini", section = "cpmd", key = "cutOffRy") ] )` | Plane-wave cutoff in Rydberg. |
-| `CPMDParams.charge` | 2 | `Int32` | `0 $Common.meta( aliases = [ (format = "ini", section = "RgpotPot", key = "charge"), (format = "ini", section = "cpmd", key = "charge") ] )` | No comment in the schema. |
-| `CPMDParams.multiplicity` | 3 | `Int32` | `1 $Common.meta( aliases = [ (format = "ini", section = "RgpotPot", key = "multiplicity"), (format = "ini", section = "cpmd", key = "multiplicity") ] )` | 2S+1; >1 enables LSD when rendering defaults. |
+| `CPMDParams.functional` | 0 | `Text` | `"BLYP"` | Default DFT functional (also in dft section). |
+| `CPMDParams.cutOffRy` | 1 | `Float64` | `70.0` | Plane-wave cutoff in Rydberg. |
+| `CPMDParams.charge` | 2 | `Int32` | `0` | No comment in the schema. |
+| `CPMDParams.multiplicity` | 3 | `Int32` | `1` | 2S+1; >1 enables LSD when rendering defaults. |
 | `CPMDParams.task` | 4 | `Text` | `"gradient"` | energy / gradient / md / optimize (frontend hint). |
-| `CPMDParams.title` | 5 | `Text` | `"" $Common.meta( aliases = [ (format = "ini", section = "RgpotPot", key = "title"), (format = "ini", section = "cpmd", key = "title") ] )` | Optional comment header in rendered deck. |
-| `CPMDParams.memoryMb` | 6 | `UInt32` | `0 $Common.meta( aliases = [ (format = "ini", section = "RgpotPot", key = "memory_mb"), (format = "ini", section = "cpmd", key = "memory_mb") ] )` | Frontend memory hint; 0 => environment defaults. |
-| `CPMDParams.scratchDir` | 7 | `Text` | `"" $Common.meta( aliases = [(format = "ini", section = "RgpotPot", key = "scratch_dir")] )` | Fallback &CPMD FILEPATH directory. |
-| `CPMDParams.permanentDir` | 8 | `Text` | `"" $Common.meta( aliases = [(format = "ini", section = "RgpotPot", key = "permanent_dir")] )` | Preferred &CPMD FILEPATH restart directory. |
-| `CPMDParams.cpmdRoot` | 9 | `Text` | `"" $Common.meta( aliases = [(format = "ini", section = "RgpotPot", key = "engine_root")] )` | OpenCPMD source/build tree; empty => env CPMD_ROOT. |
-| `CPMDParams.enginePath` | 10 | `Text` | `"" $Common.meta( aliases = [(format = "ini", section = "RgpotPot", key = "engine_path")] )` | Frontend engine selection hint. |
+| `CPMDParams.title` | 5 | `Text` | `""` | Optional comment header in rendered deck. |
+| `CPMDParams.memoryMb` | 6 | `UInt32` | `0` | Frontend memory hint; 0 => environment defaults. |
+| `CPMDParams.scratchDir` | 7 | `Text` | `""` | Fallback &CPMD FILEPATH directory. |
+| `CPMDParams.permanentDir` | 8 | `Text` | `""` | Preferred &CPMD FILEPATH restart directory. |
+| `CPMDParams.cpmdRoot` | 9 | `Text` | `""` | OpenCPMD source/build tree; empty => env CPMD_ROOT. |
+| `CPMDParams.enginePath` | 10 | `Text` | `""` | Frontend engine selection hint. |
 | `CPMDParams.inputBlocks` | 11 | `List(Text)` |  | Raw &SECTION blocks applied before generated ones. |
 | `CPMDParams.inputSections` | 12 | `List(CPMDInputSection)` |  | Structured CPMD input sections. |
 | `CPMDParams.hasCharge` | 13 | `Bool` | `false` | Mark CPMDParams.charge as explicit, including zero. |
@@ -38530,19 +39235,19 @@ Metatomic (torch ML potential) backend arm, mirroring rgpot's MetatomicConfig so
 | Member | Ordinal | Type | Default | Description |
 |-
 | `MetatomicParams.modelPath` | 0 | `Text` |  | Exported metatomic-torch model (.pt). |
-| `MetatomicParams.device` | 1 | `Text` | `"cpu" $Common.meta( aliases = [ (format = "toml", section = "oracle.metatomic", key = "device"), (format = "ini", section = "RgpotPot", key = "device"), (format = "ini", section = "Metatomic", key = "device") ], cliFlags = ["--device"] )` | torch device string, e.g. "cuda:0". |
-| `MetatomicParams.extensionsDirectory` | 2 | `Text` | `"" $Common.meta( aliases = [ (format = "ini", section = "RgpotPot", key = "extensions_directory"), (format = "ini", section = "Metatomic", key = "extensions_directory") ] )` | TorchScript extensions dir. |
-| `MetatomicParams.checkConsistency` | 3 | `Bool` | `false $Common.meta( aliases = [ (format = "ini", section = "RgpotPot", key = "check_consistency"), (format = "ini", section = "Metatomic", key = "check_consistency") ] )` | metatomic consistency checks. |
-| `MetatomicParams.uncertaintyThreshold` | 4 | `Float64` | `-1.0 $Common.meta( aliases = [ (format = "toml", section = "oracle.metatomic", key = "uncertainty_threshold"), (format = "ini", section = "RgpotPot", key = "uncertainty_threshold"), (format = "ini", section = "Metatomic", key = "uncertainty_threshold") ], cliFlags = ["--metatomic-uncertainty"], defaultKind = profileDependent, resolverFunction = "resolve_metatomic_uncertainty_from_profile" )` | <0 disables uncertainty gating (driver-side knob). |
+| `MetatomicParams.device` | 1 | `Text` | `"cpu"` | torch device string, e.g. "cuda:0". |
+| `MetatomicParams.extensionsDirectory` | 2 | `Text` | `""` | TorchScript extensions dir. |
+| `MetatomicParams.checkConsistency` | 3 | `Bool` | `false` | metatomic consistency checks. |
+| `MetatomicParams.uncertaintyThreshold` | 4 | `Float64` | `-1.0` | <0 disables uncertainty gating (driver-side knob). |
 | `MetatomicParams.dtypeOverride` | 5 | `Text` | `""` | e.g. "float32"; empty => model dtype. |
 | `MetatomicParams.outputs` | 6 | `List(Output)` |  | Requested model outputs; empty => ["energy"]. |
 | `MetatomicParams.intraopThreads` | 7 | `Int32` | `1` | torch intra-op worker threads. |
 | `MetatomicParams.interopThreads` | 8 | `Int32` | `1` | torch inter-op worker threads (settable once per process). |
-| `MetatomicParams.nSymmetryRotations` | 9 | `Int64` | `0 $Common.meta( aliases = [ (format = "toml", section = "oracle.metatomic", key = "rotations"), (format = "ini", section = "Metatomic", key = "n_symmetry_rotations") ], cliFlags = ["--metatomic-rotations"] )` | Rotations averaged per evaluation; 0 disables. |
+| `MetatomicParams.nSymmetryRotations` | 9 | `Int64` | `0` | Rotations averaged per evaluation; 0 disables. |
 | `MetatomicParams.randomRotation` | 10 | `Bool` | `false` | Draw the averaging rotations at random. |
-| `MetatomicParams.so3ProbeScatter` | 11 | `Bool` | `false $Common.meta( aliases = [(format = "toml", section = "oracle.metatomic", key = "so3_probe")], cliFlags = ["--metatomic-so3-probe"] )` | Probe the SO(3) scatter path. |
-| `MetatomicParams.torchDeterminism` | 12 | `TorchDeterminism` | `fast $Common.meta( aliases = [ (format = "ini", section = "RgpotPot", key = "torch_determinism_strict", transform = "bool_to_torch_determinism") ] )` | No comment in the schema. |
-| `MetatomicParams.lengthUnit` | 13 | `Text` | `"angstrom" $Common.meta( aliases = [ (format = "ini", section = "RgpotPot", key = "length_unit"), (format = "ini", section = "Metatomic", key = "length_unit") ] )` | No comment in the schema. |
+| `MetatomicParams.so3ProbeScatter` | 11 | `Bool` | `false` | Probe the SO(3) scatter path. |
+| `MetatomicParams.torchDeterminism` | 12 | `TorchDeterminism` | `fast` | No comment in the schema. |
+| `MetatomicParams.lengthUnit` | 13 | `Text` | `"angstrom"` | No comment in the schema. |
 | `MetatomicParams.enginePath` | 14 | `Text` |  | No comment in the schema. |
 | `MetatomicParams.taskName` | 15 | `Text` |  | No comment in the schema. |
 | `MetatomicParams.charge` | 16 | `Int32` | `0` | No comment in the schema. |
@@ -38575,8 +39280,8 @@ The package is a per-composition .pt2 export carrying its runtime contract (mole
 | Member | Ordinal | Type | Default | Description |
 |-
 | `UmaParams.modelPath` | 0 | `Text` |  | AOTInductor .pt2 package path. |
-| `UmaParams.taskName` | 1 | `Text` | `"omol" $Common.meta( aliases = [(format = "ini", section = "RgpotPot", key = "task_name")] )` | UMA task head. |
-| `UmaParams.device` | 2 | `Text` | `"cpu" $Common.meta( aliases = [(format = "ini", section = "RgpotPot", key = "device")] )` | torch device string. |
+| `UmaParams.taskName` | 1 | `Text` | `"omol"` | UMA task head. |
+| `UmaParams.device` | 2 | `Text` | `"cpu"` | torch device string. |
 | `UmaParams.charge` | 3 | `Int32` | `0` | Total charge. |
 | `UmaParams.spin` | 4 | `Int32` | `1` | Spin multiplicity. |
 | `UmaParams.cutoff` | 5 | `Float64` | `0.0` | Angstrom; <=0 keeps UmaConfig/sidecar value. |
@@ -38599,18 +39304,87 @@ Arm for backends configured by name alone (analytic potentials and the dlopen-on
 
 #### struct GprParams
 
-Learning-surrogate arm: a Gaussian process that answers where its posterior is resolved and calls an oracle where it is not.
+Gaussian-process arm: a learning surrogate over an oracle, or a fixed model read from a file.
+Exactly one of oracle and model is set.
+The learning surrogate answers where its posterior is resolved and calls the oracle where it is not.
 The oracle is a nested PotentialSpec rather than a callback, so a host that selects this backend does not also have to supply ground truth through a side channel.
 That is the difference between an engine eOn can load and one eOn can use: its GenericEngineLoader resolves create/destroy/force and never calls set_callbacks, so an engine that expects its oracle by callback gets none.
-The gate is two-sided and stated in multiples of the model's own likelihood noise rather than in absolute energy, so it transfers across systems.
+The gate is two-sided and stated in multiples of the model's own likelihood noise rather than in absolute energy, so it transfers across systems. sigmaLoFactor does not exceed sigmaHiFactor.
+A fixed model answers every call itself and learns nothing.
+The fields from sigmaLoFactor to enginePath belong to the learning surrogate; with model set a host refuses a value other than the default instead of ignoring it.
 
 | Member | Ordinal | Type | Default | Description |
 |-
-| `GprParams.oracle` | 0 | `PotentialSpec` |  | Ground truth. Required. |
-| `GprParams.sigmaLoFactor` | 1 | `Float64` | `1.0` | Answer from the model below this * sigma. |
-| `GprParams.sigmaHiFactor` | 2 | `Float64` | `20.0` | Above this * sigma, do not learn the row. |
-| `GprParams.certifyBelowForce` | 3 | `Float64` | `0.0` | A predicted force magnitude under this (eV/Angstrom) forces a ground-truth call, so a driver's convergence claim is checked rather than trusted. Non-positive disables the certificate, which leaves a driver free to converge on the surrogate's own minimum. |
-| `GprParams.refitTrainingRevisions` | 4 | `UInt64` | `5` | Refit cadence in appends. |
+| `GprParams.oracle` | 0 | `PotentialSpec` |  | Ground truth. Required unless model is set. |
+| `GprParams.sigmaLoFactor` | 1 | `Float64` | `1.0` | Answer from the model below this multiple of its likelihood noise. |
+| `GprParams.sigmaHiFactor` | 2 | `Float64` | `20.0` | Above this multiple of the likelihood noise the oracle still answers, but the model does not learn the row. |
+| `GprParams.certifyBelowForce` | 3 | `Float64` | `0.0` | A largest predicted force component under this forces a ground-truth call, so a driver's convergence claim is checked rather than trusted. Non-positive disables the certificate, which leaves a driver free to converge on the surrogate's own minimum. |
+| `GprParams.refitTrainingRevisions` | 4 | `UInt64` | `5` | Refit cadence in training-set appends; 0 refits whenever rows are added. |
+| `GprParams.enginePath` | 5 | `Text` | `""` | Engine library of the learning surrogate; empty => the host's search. |
+| `GprParams.model` | 6 | `GprModelParams` |  | Serve this fixed model; oracle stays unset. |
+
+#### struct GprModelParams
+
+A Gaussian-process model of a potential energy surface: restored from a trained-state file, or fitted once to a file of energies and gradients.
+The covariance is squared exponential in the inverse interatomic distances, with one length scale per pair of atom types, over energies and their Cartesian gradients: O.-P. Koistinen, V. Ásgeirsson, A. Vehtari and H. Jónsson, J. Chem. Theory Comput. 15, 6738 (2019), doi:10.1021/acs.jctc.9b00692.
+Files and values are in eV and Angstrom.
+Exactly one of modelPath and trainingPath is set.
+A trained-state file holds the rows, the atoms and the fitted hyperparameters, so the fields from process to useRigidNullDeflation describe a fit: with modelPath a host refuses a value other than the default instead of ignoring it.
+The defaults are those of gpr_model_config_defaults() in gpridge 1.5.
+A fit through its C interface does not read magn_sigma2, const_sigma2, prior_mu, prior_nu and prior_s2 of gpr_model_config_t, so they have no field here.
+
+| Member | Ordinal | Type | Default | Description |
+|-
+| `GprModelParams.modelPath` | 0 | `Text` | `""` | Trained state written by gpridge (gp-state.npz, format version 1). |
+| `GprModelParams.trainingPath` | 1 | `Text` | `""` | NumPy .npz archive of rows: R, E, G = dE/dR and atomic_numbers; optional is_frozen and atom_types. |
+| `GprModelParams.libraryPath` | 2 | `Text` | `""` | Shared library of gpridge; empty => environment, then the library name. |
+| `GprModelParams.process` | 3 | `Process` | `gaussian` | Process of the fit. studentT takes neither random features nor rigid-motion deflation, and fits only to maximumAPosteriori. |
+| `GprModelParams.fitObjective` | 4 | `FitObjective` | `maximumAPosteriori` | Objective of the hyperparameter fit. |
+| `GprModelParams.priorMean` | 5 | `PriorMean` | `constant` | Mean the process corrects. |
+| `GprModelParams.likelihoodNoiseVariance` | 6 | `Float64` | `1e-4` | Variance of the noise on an energy (eV^2) and on a gradient component ((eV/Angstrom)^2); the model has one value for both. |
+| `GprModelParams.maxIterations` | 7 | `UInt32` | `400` | Iteration limit of the hyperparameter fit, a C int in gpridge. |
+| `GprModelParams.functionTolerance` | 8 | `Float64` | `1e-3` | Tolerance of the hyperparameter fit on the objective. |
+| `GprModelParams.solutionTolerance` | 9 | `Float64` | `1e-3` | Tolerance of the hyperparameter fit on the log hyperparameters. |
+| `GprModelParams.studentTShape` | 10 | `Float64` | `1e-20` | Shape of the inverse-gamma prior of the signal variance; process studentT only. |
+| `GprModelParams.studentTScale` | 11 | `Float64` | `1e-20` | Scale of the inverse-gamma prior of the signal variance; process studentT only. |
+| `GprModelParams.frozenActivationRadius` | 12 | `Float64` | `0.0` | Frozen atoms closer than this to a moving atom in any training row enter the model; 0 takes every frozen atom. |
+| `GprModelParams.rffFeatures` | 13 | `Common.FeatureCount` |  | Random-feature approximation of the posterior; disabled => exact. A count needs two training values (energies and gradient components) per feature. Process gaussian only. |
+| `GprModelParams.rffForceToleranceFraction` | 14 | `Float64` | `0.0` | Held-out force error autoSelect accepts, as a fraction; 0 => derived from the noise. |
+| `GprModelParams.useRigidNullDeflation` | 15 | `Bool` | `false` | Deflate rigid motions from the training factorization. Process gaussian only. |
+| `GprModelParams.posteriorSolver` | 16 | `PosteriorSolver` | `libraryDefault` | Factorization behind the predictions. |
+| `GprModelParams.jitterVariance` | 17 | `Float64` | `1e-4` | Added to the covariance diagonal, as a fraction of the variance of the training energies. A trained-state file does not record it. |
+| `GprModelParams.answerOutsideSupport` | 18 | `Bool` | `false` | A geometry whose correlation with every training row is below exp(-1/2) is outside the support of the model: refuse it, or answer it with the variance the model gives there. |
+| `GprModelParams.predictVariance` | 19 | `Bool` | `true` | Return the predictive variance of the energy, noise included, with each answer. |
+
+#### enum GprModelParams.Process
+
+| Enumerant | Ordinal | Description |
+|-
+| `GprModelParams.Process.gaussian` | 0 | The `gaussian` value of `enum Process`. |
+| `GprModelParams.Process.studentT` | 1 | Signal variance marginalized over an inverse-gamma prior. |
+
+#### enum GprModelParams.FitObjective
+
+| Enumerant | Ordinal | Description |
+|-
+| `GprModelParams.FitObjective.maximumAPosteriori` | 0 | Marginal likelihood times the length-scale priors. |
+| `GprModelParams.FitObjective.marginalLikelihood` | 1 | Marginal likelihood alone; process gaussian only. |
+
+#### enum GprModelParams.PriorMean
+
+| Enumerant | Ordinal | Description |
+|-
+| `GprModelParams.PriorMean.constant` | 0 | Mean of the training energies. |
+| `GprModelParams.PriorMean.zbl` | 1 | Ziegler-Biersack-Littmark screened nuclear repulsion. |
+| `GprModelParams.PriorMean.morse` | 2 | Morse pair terms. |
+
+#### enum GprModelParams.PosteriorSolver
+
+| Enumerant | Ordinal | Description |
+|-
+| `GprModelParams.PosteriorSolver.libraryDefault` | 0 | The `libraryDefault` value of `enum PosteriorSolver`. |
+| `GprModelParams.PosteriorSolver.hsSvd` | 1 | Stable basis of the Gaussian kernel. |
+| `GprModelParams.PosteriorSolver.cholesky` | 2 | The `cholesky` value of `enum PosteriorSolver`. |
 
 #### struct LammpsParams
 
@@ -38632,8 +39406,8 @@ Geometry arrives per step via ForceInput; these fields fix the interaction model
 | `LammpsParams.suffix` | 9 | `Text` | `""` | Accelerator suffix (omp/gpu/kk) when compiled in. |
 | `LammpsParams.mdConfig` | 10 | `LammpcMdConfig` |  | No comment in the schema. |
 | `LammpsParams.boundaryConstraint` | 11 | `LammpcBoundaryConfig` |  | No comment in the schema. |
-| `LammpsParams.openmpThreads` | 12 | `UInt32` | `1 $Common.meta( aliases = [(format = "ini", section = "Potential", key = "lammps_threads")] )` | No comment in the schema. |
-| `LammpsParams.enableLogging` | 13 | `Bool` | `false $Common.meta( aliases = [(format = "ini", section = "Potential", key = "lammps_logging")] )` | No comment in the schema. |
+| `LammpsParams.openmpThreads` | 12 | `UInt32` | `1` | No comment in the schema. |
+| `LammpsParams.enableLogging` | 13 | `Bool` | `false` | No comment in the schema. |
 
 #### struct LennardJonesParams
 
@@ -38644,8 +39418,8 @@ Geometry, species and units remain on ForceInput.
 |-
 | `LennardJonesParams.u0` | 0 | `Float64` | `1.0` | No comment in the schema. |
 | `LennardJonesParams.psi` | 1 | `Float64` | `1.0` | No comment in the schema. |
-| `LennardJonesParams.cutoff` | 2 | `Float64` | `15.0 $Common.meta( aliases = [(format = "ini", section = "Potential", key = "pair_cutoff")] )` | No comment in the schema. |
-| `LennardJonesParams.switchWidth` | 3 | `Float64` | `0.0 $Common.meta( aliases = [(format = "ini", section = "Potential", key = "pair_switch_width")] )` | No comment in the schema. |
+| `LennardJonesParams.cutoff` | 2 | `Float64` | `15.0` | No comment in the schema. |
+| `LennardJonesParams.switchWidth` | 3 | `Float64` | `0.0` | No comment in the schema. |
 
 #### struct MorseParams
 
@@ -38654,8 +39428,8 @@ Geometry, species and units remain on ForceInput.
 | `MorseParams.de` | 0 | `Float64` | `0.7102` | No comment in the schema. |
 | `MorseParams.a` | 1 | `Float64` | `1.6047` | No comment in the schema. |
 | `MorseParams.re` | 2 | `Float64` | `2.897` | No comment in the schema. |
-| `MorseParams.cutoff` | 3 | `Float64` | `9.5 $Common.meta( aliases = [(format = "ini", section = "Potential", key = "pair_cutoff")] )` | No comment in the schema. |
-| `MorseParams.switchWidth` | 4 | `Float64` | `0.0 $Common.meta( aliases = [(format = "ini", section = "Potential", key = "pair_switch_width")] )` | No comment in the schema. |
+| `MorseParams.cutoff` | 3 | `Float64` | `9.5` | No comment in the schema. |
+| `MorseParams.switchWidth` | 4 | `Float64` | `0.0` | No comment in the schema. |
 
 #### struct ZBLParams
 
@@ -38668,19 +39442,19 @@ Geometry, species and units remain on ForceInput.
 
 | Member | Ordinal | Type | Default | Description |
 |-
-| `XTBParams.method` | 0 | `Text` | `"gfn2" $Common.meta( aliases = [ (format = "ini", section = "RgpotPot", key = "xtb_paramset"), (format = "ini", section = "XTBPot", key = "paramset") ] )` | gfn0, gfn1, gfn2 or gfnff. |
-| `XTBParams.accuracy` | 1 | `Float64` | `1.0 $Common.meta( aliases = [ (format = "ini", section = "RgpotPot", key = "xtb_accuracy"), (format = "ini", section = "XTBPot", key = "accuracy") ] )` | No comment in the schema. |
-| `XTBParams.electronicTemperature` | 2 | `Float64` | `300.0 $Common.meta( aliases = [ (format = "ini", section = "RgpotPot", key = "xtb_electronic_temperature"), (format = "ini", section = "XTBPot", key = "electronic_temperature") ] )` | Kelvin. |
-| `XTBParams.maxIterations` | 3 | `Int32` | `250 $Common.meta( aliases = [ (format = "ini", section = "RgpotPot", key = "xtb_max_iterations"), (format = "ini", section = "XTBPot", key = "max_iterations") ] )` | No comment in the schema. |
-| `XTBParams.charge` | 4 | `Float64` | `0.0 $Common.meta( aliases = [ (format = "ini", section = "RgpotPot", key = "xtb_charge"), (format = "ini", section = "XTBPot", key = "charge") ] )` | No comment in the schema. |
-| `XTBParams.uhf` | 5 | `Int32` | `0 $Common.meta( aliases = [ (format = "ini", section = "RgpotPot", key = "xtb_uhf"), (format = "ini", section = "XTBPot", key = "uhf") ] )` | No comment in the schema. |
+| `XTBParams.method` | 0 | `Text` | `"gfn2"` | gfn0, gfn1, gfn2 or gfnff. |
+| `XTBParams.accuracy` | 1 | `Float64` | `1.0` | No comment in the schema. |
+| `XTBParams.electronicTemperature` | 2 | `Float64` | `300.0` | Kelvin. |
+| `XTBParams.maxIterations` | 3 | `Int32` | `250` | No comment in the schema. |
+| `XTBParams.charge` | 4 | `Float64` | `0.0` | No comment in the schema. |
+| `XTBParams.uhf` | 5 | `Int32` | `0` | No comment in the schema. |
 
 #### struct EamTableParams
 
 | Member | Ordinal | Type | Default | Description |
 |-
-| `EamTableParams.tablePath` | 0 | `Text` | `"" $Common.meta( aliases = [(format = "ini", section = "RgpotPot", key = "table_path")] )` | No comment in the schema. |
-| `EamTableParams.tableFormat` | 1 | `Text` | `"setfl" $Common.meta( aliases = [(format = "ini", section = "RgpotPot", key = "table_format")] )` | No comment in the schema. |
+| `EamTableParams.tablePath` | 0 | `Text` | `""` | No comment in the schema. |
+| `EamTableParams.tableFormat` | 1 | `Text` | `"setfl"` | No comment in the schema. |
 
 #### struct TBLiteParams
 
@@ -38712,10 +39486,7 @@ Geometry, species and units remain on ForceInput.
 
 #### struct D2Params
 
-S.
-Grimme, J.
-Comput.
-Chem. 27, 1787 (2006), doi:10.1002/jcc.20495, with the tables of the dftd3 program.
+S. Grimme, J. Comput. Chem. 27, 1787 (2006), doi:10.1002/jcc.20495, with the tables of the dftd3 program.
 The defaults are BLYP.
 A non-empty functional takes s6 and d from dftd3's D2 table instead of the fields.
 
@@ -38981,9 +39752,9 @@ Mirrors lammpc_boundary.h hyperplane / hard-boundary controls.
 
 | Member | Ordinal | Type | Default | Description |
 |-
-| `ExternalPotParams.executablePath` | 0 | `Text` | `"ext_pot" $Common.meta( aliases = [(format = "ini", section = "Potential", key = "ext_pot_path")] )` | No comment in the schema. |
-| `ExternalPotParams.potentialsDirectory` | 1 | `Text` | `"." $Common.meta( aliases = [(format = "ini", section = "Potential", key = "potentials_path")] )` | No comment in the schema. |
-| `ExternalPotParams.mpiPollPeriodSeconds` | 2 | `Float64` | `0.0 $Common.meta( aliases = [(format = "ini", section = "Potential", key = "mpi_poll_period")] )` | No comment in the schema. |
+| `ExternalPotParams.executablePath` | 0 | `Text` | `"ext_pot"` | No comment in the schema. |
+| `ExternalPotParams.potentialsDirectory` | 1 | `Text` | `"."` | No comment in the schema. |
+| `ExternalPotParams.mpiPollPeriodSeconds` | 2 | `Float64` | `0.0` | No comment in the schema. |
 | `ExternalPotParams.mpiRank` | 3 | `Int32` | `0` | No comment in the schema. |
 
 #### struct PluginPotentialParams
@@ -38994,10 +39765,10 @@ Explicit union arm for third-party / runtime-loaded plugin potentials.
 |-
 | `PluginPotentialParams.pluginName` | 0 | `Text` |  | No comment in the schema. |
 | `PluginPotentialParams.pluginVersion` | 1 | `Text` | `""` | No comment in the schema. |
-| `PluginPotentialParams.libraryPath` | 2 | `Text` | `"" $Common.meta( aliases = [ (format = "toml", section = "oracle.plugin", key = "library_path"), (format = "ini", section = "RgpotPot", key = "engine_library"), (format = "ini", section = "PluginPotential", key = "library_path") ], cliFlags = ["--potential-library"] )` | No comment in the schema. |
+| `PluginPotentialParams.libraryPath` | 2 | `Text` | `""` | No comment in the schema. |
 | `PluginPotentialParams.schemaId` | 3 | `Text` | `""` | No comment in the schema. |
 | `PluginPotentialParams.opaquePayload` | 4 | `Data` |  | No comment in the schema. |
-| `PluginPotentialParams.paramsPath` | 5 | `Text` | `"" $Common.meta( aliases = [ (format = "toml", section = "oracle.plugin", key = "params_path"), (format = "ini", section = "RgpotPot", key = "params_path"), (format = "ini", section = "PluginPotential", key = "params_path") ], cliFlags = ["--potential-params"] )` | No comment in the schema. |
+| `PluginPotentialParams.paramsPath` | 5 | `Text` | `""` | No comment in the schema. |
 
 #### struct CommonMethodPatch
 
@@ -39675,8 +40446,9 @@ no LAMMPS pair style.
 (`PotType::Metatomic`), `UmaPot` (`PotType::Uma`), `SkalaPot`
 (`PotType::Skala`), `NWChemPot` (`PotType::NWChem`), `CPMDPot`
 (`PotType::CPMD`), `CP2KPot` (`PotType::CP2K`), `MOPACPot` (`PotType::MOPAC`),
-`ORCAPot` (`PotType::ORCA`), `ORCACPot` (`PotType::ORCAC`) and `QMCPot`
-(`PotType::QMC`) are quantum or machine-learning backends.
+`ORCAPot` (`PotType::ORCA`), `ORCACPot` (`PotType::ORCAC`), `QMCPot`
+(`PotType::QMC`) and `GPRPot` (`PotType::GPR`) are quantum or machine-learning
+backends.
 
 ---
 
@@ -42319,11 +43091,57 @@ towncrier marker.
 
 ## Unreleased
 
+The UMA package loader and the golden tests read ZIP and NumPy archives through one pair of headers, `ZipReader.hpp` and `NpzReader.hpp`.
+The NumPy reader checks the CRC-32 of each member and names the archive and the array in its errors.
+Library, CLI and crate behaviour are unchanged.
+
+`potserv` names the `PotentialConfig` arm that its backend takes in the `configKinds` list of its `getCapabilities` reply, for example `nwchem`. The list is empty for a backend that takes no arm.
+
+The Rust engine loader returns the engine's uncertainty estimate: `EnginePotential` and `EngineSession` have `force_with_variance` and `force_batch_with_variance`, which return an `EnginePrediction`.
+The handle of `EnginePotential::into_potential` writes that estimate to `output->variance`; it used to write 0.
+
 The Fortran potentials `SWPot`, `EDIPPot`, `LenoskyPot`, `TersoffPot` for silicon, `EAMAlPot`, `CuH2Pot` and `FeHePot` sum every periodic image inside the cutoff.
 In a cell with an edge shorter than the cutoff they left out the images of an atom itself, so energy, forces and stress were wrong without a message: four copper atoms in a cubic 3.615 Angstrom cell gave -13.129 eV for -14.112 eV.
 In a cell below twice the cutoff the forces of `SWPot` and `LenoskyPot`, and the energy and forces of `EDIPPot`, missed the triplets that end on two images of one atom.
 `EDIPPot` accepts cells thinner than its cutoff.
 The Python calculator avoided these errors by tiling such cells, unless `tile_short_cells` was false.
+
+`rgpot::makePotential` builds an `rgpot::GPRPot` for the `gpr` arm of a `PotentialConfig` whose `GprParams.model` names a fixed model; it used to refuse the arm.
+A `gpr` arm that sets `oracle`, which asks for a surrogate that learns from its calls, or that sets a field of that mode beside `model`, throws `std::invalid_argument` with the name of the field.
+
+`libgpr_model_engine` serves the fixed Gaussian-process model of a `GprParams`
+message through the engine ABI, with the variance of each energy, batches and
+the analytic Hessian-vector product.
+A message that sets `oracle` is refused.
+
+`rgpot::GPRPot` (`rgpot/GPRPot/GPRPot.hpp`, `PotType::GPR`) evaluates a
+Gaussian-process model of a potential energy surface through `libgpridge`. It
+restores a trained state that gpridge wrote (`gp-state.npz`) or fits a model to
+a NumPy archive or to rows in memory, and returns the energy, the forces, the
+variance of the energy, Hessian-vector products and the Hessian. The library is
+opened at run time from `GPRConfig::library_path`, `GPRIDGE_LIBRARY` or the
+loader path, and has to speak C ABI 1.26 or a later 1.x, which gpridge 1.0.0
+and every later release does. A missing library, another ABI, an unusable file,
+an element outside the training set, other atoms and a geometry far from every
+training row throw `rgpot::GPRError` with a `GPRErrorCode`; a configuration that
+contradicts itself throws `std::invalid_argument`.
+
+The `gpr` arm of `PotentialConfig` can name a fixed Gaussian-process model in the new `GprParams.model`: a trained state of gpridge or an archive of energies and gradients, with the options of the fit.
+`GprParams.enginePath` names the engine library of the learning surrogate.
+
+When `potserv` refuses a `PotentialConfig` arm, its message names `QMCPACK` among the backends that take an arm of their own.
+
+`potserv <port> GPR` serves a Gaussian-process model through `libgpridge`.
+`configure` takes the `gpr` arm of a `PotentialConfig`, and each accepted call
+replaces the model; `potserv <port> GPR:<path>` restores a trained state of
+gpridge at the start. The reply of `calculate` carries the standard deviation of
+the predicted energy in `PotentialResult.energyUncertainty`. A library that is
+missing or speaks another ABI, a setting that the model cannot honour and a
+geometry that it does not cover are errors that name the reason.
+
+`rgpot_rpc_calculate`, `rgpot_rpc_calculate_stress` and the C++ RPC client return the variance of the energy that the server states, the square of `PotentialResult.energyUncertainty`; `output->variance` used to keep the value that the caller had put there.
+
+The generated page of the Cap'n Proto schema shows the default of an annotated field without its annotations, and a journal reference stays on one line.
 
 `SuttonChenPot` with `periodic` set, and `rgpot_sutton_chen_energy_forces`, sum every periodic image within the cutoff.
 In a cell with a face spacing of at most twice the cutoff they took the nearest image of each partner and left out the images of an atom itself, so energy, forces and stress were wrong without a message: four gold atoms near the fcc sites of a cubic 4.08 Angstrom cell gave -10.186 eV for -15.073 eV with a cutoff of 8 Angstrom.

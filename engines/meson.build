@@ -1262,6 +1262,39 @@ if (
             timeout: 900,
         )
     endif
+    # The fixed Gaussian-process model, over the stand-in for libgpridge. The
+    # test writes a GprParams message, so the crate compiles the schema, and
+    # that takes the capnp program.
+    if (
+        get_option('with_tests')
+        and _rpc_stack
+        and find_program('capnp', required: false).found()
+    )
+        test(
+            'gpr_model_engine_rust_loader',
+            engine_test_cargo,
+            args: [
+                'test',
+                '--locked',
+                '--manifest-path',
+                project_root / 'rgpot-core' / 'Cargo.toml',
+                '--target-dir',
+                meson.project_build_root() / 'cargo-engine-test-target',
+                '--features',
+                'engine,schema',
+                '--test',
+                'gpr_model_engine',
+                '--',
+                '--ignored',
+            ],
+            env: {
+                'GPRIDGE_LIBRARY': gpridge_fake_paths['RGPOT_GPRIDGE_FAKE'],
+                'RGPOT_TEST_GPR_MODEL_ENGINE': gpr_model_engine.full_path(),
+            },
+            depends: [gpr_model_engine] + gpridge_fakes,
+            timeout: 900,
+        )
+    endif
 endif
 
 # Optional header for gromacs_unit_reference. A conda or pip prefix has an

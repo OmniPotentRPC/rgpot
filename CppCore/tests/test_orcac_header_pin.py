@@ -12,19 +12,14 @@ been fetched, and otherwise only the pin is checked.
 from __future__ import annotations
 
 import configparser
-import difflib
-import hashlib
 import os
 import re
 import sys
 from pathlib import Path
 
+from header_pin import read_pin, require, require_digest, require_upstream
+
 MARKER = "/* ---- orcac include/orcac.h ---- */\n"
-
-
-def require(condition: bool, message: str) -> None:
-    if not condition:
-        raise AssertionError(message)
 
 
 def vendored_body(header: Path) -> str:
@@ -33,27 +28,13 @@ def vendored_body(header: Path) -> str:
     return text.split(MARKER, 1)[1]
 
 
-def read_pin(pin: Path) -> dict[str, str]:
-    fields = {}
-    for line in pin.read_text(encoding="utf-8").splitlines():
-        if not line or line.startswith("#"):
-            continue
-        key, _, value = line.partition(":")
-        fields[key.strip()] = value.strip()
-    return fields
-
-
 def main() -> int:
     root = Path(sys.argv[1]) if len(sys.argv) > 1 else Path.cwd()
     orcac_dir = root / "CppCore" / "rgpot" / "ORCACPot"
     body = vendored_body(orcac_dir / "orcac.h")
     pin = read_pin(orcac_dir / "orcac.h.pin")
 
-    digest = hashlib.sha256(body.encode("utf-8")).hexdigest()
-    require(
-        digest == pin.get("sha256"),
-        f"orcac.h changed without its pin: sha256 {digest}, pin {pin.get('sha256')}",
-    )
+    require_digest("orcac.h", body, pin)
     abi = re.search(r"^#define ORCAC_ABI_VERSION (\d+)\b", body, re.MULTILINE)
     require(abi is not None, "orcac.h defines no ORCAC_ABI_VERSION")
     require(
@@ -78,17 +59,7 @@ def main() -> int:
     if not source and (tree / "include" / "orcac.h").is_file():
         source = str(tree)
     if source:
-        upstream = (Path(source) / "include" / "orcac.h").read_text(encoding="utf-8")
-        if upstream != body:
-            diff = difflib.unified_diff(
-                upstream.splitlines(keepends=True),
-                body.splitlines(keepends=True),
-                fromfile="orcac/include/orcac.h",
-                tofile="rgpot/CppCore/rgpot/ORCACPot/orcac.h",
-            )
-            sys.stdout.writelines(diff)
-            raise AssertionError(f"vendored orcac.h differs from {source}")
-        print("ok: vendored orcac.h equals", source)
+        require_upstream("orcac.h", body, Path(source) / "include" / "orcac.h")
     print(f"ok: orcac.h matches its pin ({pin.get('state')}, abi {pin.get('abi')})")
     return 0
 

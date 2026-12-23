@@ -304,6 +304,12 @@ ctest --test-dir build_client --output-on-failure
 </tr>
 
 <tr>
+<td class="org-left"><code>GPRPot</code></td>
+<td class="org-left"><code>GPR</code>, <code>GPR:&lt;model_path&gt;</code></td>
+<td class="org-left">Gaussian-process surrogate. Frontend always builds; load <code>libgpridge</code> from the <a href="https://github.com/TheochemUI/gpridge">gpridge</a> project at runtime. Serves a trained model file, or fits a training archive, and returns the variance of the energy. <code>PotentialConfig.gpr</code> sets every option.</td>
+</tr>
+
+<tr>
 <td class="org-left"><code>IPIPot</code></td>
 <td class="org-left"><code>IPI:unix:&lt;path&gt;</code>, <code>IPI:tcp:&lt;host&gt;:&lt;port&gt;</code></td>
 <td class="org-left">POSIX socket server for an i-PI force driver. <code>-Dwith_ipi=auto</code> (off on Windows). See <code>docs/orgmode/howto/ipi.org</code>.</td>

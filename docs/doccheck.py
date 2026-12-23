@@ -754,8 +754,9 @@ def _blank_bodies(text: str) -> str:
 
 
 # Headers whose types are not public: vendored sources, SIMD kernels,
-# metaprogramming traits and the UMA package unpacking helpers, which the
-# installed tree carries only because the libraries are header-only.
+# metaprogramming traits, the UMA package unpacking helpers and the readers of
+# ZIP and NumPy archives, which the installed tree carries only because the
+# libraries are header-only.
 # Programs the build produces; their reference entries describe a command line.
 PROGRAMS = ("potserv", "potserv_mpi", "rgpot-eval", "rgpot-lj", "rgpot-ipi-driver")
 
@@ -766,6 +767,8 @@ CPP_INTERNAL_HEADERS = (
     "CppCore/rgpot/nlist/HalfShellDetail.hpp",
     "CppCore/rgpot/UmaPot/aoti_unpack.hpp",
     "CppCore/rgpot/UmaPot/aoti_execstack.hpp",
+    "CppCore/rgpot/ZipReader.hpp",
+    "CppCore/rgpot/NpzReader.hpp",
 )
 
 

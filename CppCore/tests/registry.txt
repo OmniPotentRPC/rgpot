@@ -98,6 +98,7 @@ AotiPublicationTest | tests | custom |
 AotiPublicationStressTest | tests | custom timeout=600 |
 MolecularFrameTest | tests | custom |
 AotiUnpackTest | tests | custom |
+NpzReaderTest | tests | unit npz_reader_test NpzReaderTest.cc |
 UnitsTest | tests | unit units_test UnitsTest.cc |
 PairStyleVirialTest | tests | unit pair_style_virial_test PairStyleVirialTest.cc |
 # Sampling runs about a minute on an idle machine, past the default
@@ -142,6 +143,7 @@ CxxLayoutTest | tests core | custom workdir=. |
 CxxLayoutVirtualCounts | tests core python | py CppCore/tests/check_virtual_counts.py |
 CxxSoversion | tests core python | custom |
 OrcacHeaderPin | tests python | py CppCore/tests/test_orcac_header_pin.py @root@ |
+GpridgeHeaderPin | tests python | py CppCore/tests/test_gpridge_header_pin.py @root@ |
 abi_symbols | core | custom |
 abi_symbols_fixture_shared | tests core posix | custom |
 abi_symbols_fixture_archive_a | tests core posix | custom |
@@ -250,6 +252,7 @@ ZBLPotTest | tests core | unit zbl_pot_test ZBLPotTest.cc |
 BuckinghamPotTest | tests core | unit buckingham_pot_test BuckinghamPotTest.cc |
 BuckinghamMultiImageTest | tests core | unit buckingham_multi_image_test BuckinghamMultiImageTest.cc |
 PotservBuckinghamTest | tests core rpc posix | unit potserv_buckingham_test PotservBuckinghamTest.cc |
+PotservCapabilitiesTest | tests core rpc posix | unit potserv_capabilities_test PotservCapabilitiesTest.cc |
 BornPotTest | tests core | unit born_pot_test BornPotTest.cc |
 BornMultiImageTest | tests core | unit born_multi_image_test BornMultiImageTest.cc |
 MiePotTest | tests core | unit mie_pot_test MiePotTest.cc |
@@ -368,6 +371,10 @@ test_mopac_abi | tests core | custom suite=mopac |
 MOPACDlopenContract | tests core | py CppCore/tests/test_mopac_dlopen_contract.py @root@ suite=mopac |
 MOPACHeaderSync | tests core python | py CppCore/tests/test_mopac_header_sync.py @root@ suite=mopac |
 
+# gpridge frontend over a stand-in, and over the library GPRIDGE_LIBRARY
+# names. The library fits some ninety models here, half a minute of one CPU.
+GPRPotTest | tests core posix | custom timeout=180 suite=gpr workdir=. |
+
 # Schema contract. Registered with the RPC stack, with or without tests.
 schema-ordinal-ledger-vendored | rpc | py CppCore/rgpot/rpc/schema_ledger.py check --root @root@ suite=schema |
 schema-ordinal-ledger-selftest | rpc | py CppCore/tests/test_schema_ledger.py suite=schema |
@@ -476,6 +483,9 @@ PotentialStressHandleTest | tests core rust_core | unit potential_stress_handle_
 TersoffStressHandleTest | tests core fortran rust_core | unit tersoff_stress_handle_test TersoffStressHandleTest.cc | @rust_core
 EngineTableTest | tests core rpc posix | custom workdir=. | @engine_plugins
 PotentialFactoryTest | tests core rpc posix | custom suite=factory workdir=. | @engine_plugins
+LearningEngineTest | tests core rpc posix | custom suite=factory workdir=. |
+GprArmTest | tests core rpc posix | custom suite=gpr workdir=. |
+PotservGprTest | tests core rpc posix | custom suite=gpr workdir=. |
 OrcacFakeExports | tests core rpc posix python | custom suite=factory | @engine_plugins
 OrcacMainExports | tests core rpc posix python probe | custom suite=factory | @meson
 QMCPotTest | tests core rpc posix | custom suite=qmc workdir=. |
@@ -501,6 +511,7 @@ external_close_unlocked | tests core linux | custom timeout=30 |
 engine_abi_stamps | core | custom | @engines
 engine_abi_stamp_rust_loader | core posix rustc probe | custom timeout=900 | @engines
 potlibc_engine_rust_loader | core posix rustc probe | custom timeout=900 | @engines
+gpr_model_engine_rust_loader | tests core rpc posix rustc capnp_tool probe | custom timeout=900 | @engines
 ipi_driver_ase | core posix ipi probe | custom timeout=600 | @engines
 lammps_lj | core posix probe | custom timeout=180 | @engines
 lammps_pair_rgpot | core posix probe | custom timeout=900 | @engines

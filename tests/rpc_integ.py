@@ -55,7 +55,12 @@ def potential_config_arm(name):
 
 
 async def refuse_every_arm(pot, label, applied):
-    """configure() with each arm outside `applied` is refused by name, not dropped."""
+    """configure() with each arm outside `applied` is refused by name, not dropped.
+
+    The capabilities name the arms in `applied`.
+    """
+    kinds = list((await pot.getCapabilities()).capabilities.configKinds)
+    assert kinds == list(applied), f"{label} configKinds: {kinds}"
     arms = list(pot_capnp.PotentialConfig.schema.union_fields)
     for name in arms:
         if name == "none" or name in applied:

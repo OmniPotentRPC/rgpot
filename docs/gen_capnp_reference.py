@@ -39,6 +39,13 @@ GROUPS = (
 
 _DECL = re.compile(r"^\s*(struct|interface|enum)\s+(\w+)")
 
+# A default value: up to the annotation or the semicolon that follows it.
+_VALUE = re.compile(r'(?:"(?:[^"\\]|\\.)*"|[^";$])*')
+
+# A sentence ends at none of the points of a journal reference: the initials
+# of a name, "Comput." and "Chem.".
+_SENTENCE_END = re.compile(r"(?<=[.!?])(?<!\b[A-Z]\.)(?<!\bComput\.)(?<!\bChem\.)\s+(?=[A-Z=])")
+
 
 def effective_schema(root: Path = ROOT) -> str:
     return (root / SCHEMA).read_text(encoding="utf-8")
@@ -113,8 +120,7 @@ def _default(lines: list[str], start: int) -> str:
         elif ch in ")]":
             depth -= 1
         elif ch == "=" and depth == 0:
-            value = text[k + 1 :].split(";")[0].strip()
-            return value
+            return _VALUE.match(text, k + 1).group().strip()
     return ""
 
 
@@ -290,8 +296,7 @@ def render(root: Path = ROOT) -> str:
 
 
 def _sentences(text: str) -> list[str]:
-    parts = re.split(r"(?<=[.!?])\s+(?=[A-Z=])", text)
-    return [p for p in parts if p]
+    return [p for p in _SENTENCE_END.split(text) if p]
 
 
 def main(argv: list[str] | None = None) -> int:

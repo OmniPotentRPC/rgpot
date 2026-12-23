@@ -97,13 +97,11 @@ foreach _line : _fs.read('tests/registry.txt').split('\n')
     _workdir = _kind == 'unit' ? '.' : ''
     _env = {}
     _kw = {}
-    _has_timeout = false
     _first = true
     foreach _word : _words
         if _first
             _first = false
         elif _word.startswith('timeout=')
-            _has_timeout = true
             _kw += {'timeout': _word.substring(8).to_int() * _timeout_scale}
         elif _word.startswith('suite=')
             _kw += {'suite': _word.substring(6)}
@@ -130,9 +128,6 @@ foreach _line : _fs.read('tests/registry.txt').split('\n')
         _kw += {'workdir': meson.project_source_root()}
     elif _workdir != ''
         _kw += {'workdir': meson.project_source_root() / _workdir}
-    endif
-    if _has_timeout and _timeout_scale != 1
-        _env += {'RGPOT_TEST_TIMEOUT_SCALE': _timeout_scale.to_string()}
     endif
     if 'thread' in _sanitize and _kind != 'custom'
         _env += {'TSAN_OPTIONS': _tsan_options}
@@ -515,6 +510,11 @@ linkcell_headers_dep = declare_dependency(
 minimage_headers_dep = declare_dependency(
     include_directories: include_directories('../third_party/minimage'),
 )
+# GPRPot calls gpridge through its C interface: the header gpridge_c.h at
+# the commit third_party/gpridge/PIN names, and the library at run time.
+gpridge_headers_dep = declare_dependency(
+    include_directories: include_directories('../third_party/gpridge'),
+)
 # Same contraction flag as the other numerical libraries. Plain _args
 # leaves these sources free to fuse, and GCC at -O3 -march=x86-64-v3
 # then emits vfmadd from NeighbourList.cc, Neighbours.cc and HalfShell.cc.
@@ -735,6 +735,10 @@ if not get_option('with_rpc_client_only')
     # Pure dlopen consumer of the split orcac shim (liborcac).
     subdir('rgpot/ORCACPot')  # 'orcacpot'
     rgpotentials += [orcacpot]
+
+    # Pure dlopen consumer of libgpridge.
+    subdir('rgpot/GPRPot')  # 'gprpot'
+    rgpotentials += [gprpot]
 
     subdir('rgpot/ExternalPot')  # lammps / gromacs / openmm constructors
     rgpotentials += [external_pot]
@@ -1141,6 +1145,17 @@ if not get_option('with_rpc_client_only')
             dependencies: _engine_deps + [_cpmd_dl],
             link_with: [rgpot_core],
             link_whole: [cpmdpot],
+            cpp_args: _engine_args,
+            include_directories: _incdirs,
+            gnu_symbol_visibility: 'default',
+            install: not meson.is_subproject(),
+        )
+        gpr_model_engine = shared_library(
+            'gpr_model_engine',
+            [_engine_common, files('rgpot/engine/GprModelEngine.cc')],
+            dependencies: _engine_deps + [mopac_dl_dep],
+            link_with: [rgpot],
+            link_whole: [gprpot],
             cpp_args: _engine_args,
             include_directories: _incdirs,
             gnu_symbol_visibility: 'default',
@@ -2719,6 +2734,59 @@ if get_option('with_tests')
             ),
             kwargs: _rt_kw['test_mopac_abi'],
         )
+        # GPRPot over a stand-in for libgpridge, and over gpridge itself where
+        # GPRIDGE_LIBRARY or the dynamic linker names one. One thread keeps
+        # the sums of two fits in the same order.
+        if host_system != 'windows'
+            gpridge_fake_paths = {}
+            gpridge_fakes = []
+            foreach variant, defines : {
+                '': [],
+                '_MAJOR2': [
+                    '-DGPRIDGE_FAKE_ABI_MAJOR=2',
+                    '-DGPRIDGE_FAKE_ABI_MINOR=0',
+                ],
+                '_MINOR12': ['-DGPRIDGE_FAKE_ABI_MINOR=12'],
+                '_LACKING': ['-DGPRIDGE_FAKE_LACKS_ACTION'],
+                '_OTHER': ['-DGPRIDGE_FAKE_EMPTY'],
+            }
+                gpridge_fake = shared_library(
+                    'gpridge_fake' + variant.to_lower(),
+                    sources: ['tests/gpridge_fake_library.cc'],
+                    dependencies: gpridge_headers_dep,
+                    cpp_args: defines,
+                    install: false,
+                )
+                gpridge_fakes += gpridge_fake
+                gpridge_fake_paths += {
+                    'RGPOT_GPRIDGE_FAKE' + variant: gpridge_fake.full_path(),
+                }
+            endforeach
+            gpridge_fake_env = environment(
+                gpridge_fake_paths + {
+                    'OMP_NUM_THREADS': '1',
+                    'OPENBLAS_NUM_THREADS': '1',
+                },
+            )
+            test(
+                'GPRPotTest',
+                executable(
+                    'gpr_pot_test',
+                    sources: [
+                        'tests/GPRPotTest.cc',
+                        'tests/GPRPotGpridgeTest.cc',
+                    ],
+                    dependencies: test_deps + [gpridge_headers_dep],
+                    include_directories: _incdirs + ['.'],
+                    cpp_args: test_args,
+                    link_with: _linkto,
+                    link_language: 'cpp',
+                ),
+                env: gpridge_fake_env,
+                depends: gpridge_fakes,
+                kwargs: _rt_kw['GPRPotTest'],
+            )
+        endif
     endif
 
     # asv loads this shared library and times one force call per method.
@@ -2840,7 +2908,7 @@ if get_option('with_tests')
         if _rt[0] == 'LinkcellLoaderTest' or _rt[0] == 'MinimageLoaderTest'
             _case_depends += _beside_copies
         endif
-        if _rt[0] == 'PotservBuckinghamTest'
+        if _rt[0].startswith('Potserv')
             _case_depends += [server]
             _case_env = _case_kw.get('env', {}) + {
                 'RGPOT_POTSERV': server.full_path(),
@@ -3294,6 +3362,7 @@ if get_option('with_tests')
                 'MOPAC',
                 'NWCHEM',
                 'CPMD',
+                'GPR_MODEL',
             ]
             engine_table_depends = [
                 classical_engine,
@@ -3302,7 +3371,8 @@ if get_option('with_tests')
                 nwchem_engine,
                 cpmd_engine,
                 cpmdc_fake_engine,
-            ]
+                gpr_model_engine,
+            ] + gpridge_fakes
             engine_table_env.set(
                 'RGPOT_ENGINE_CLASSICAL',
                 classical_engine.full_path(),
@@ -3324,6 +3394,13 @@ if get_option('with_tests')
                 'RGPOT_CPMD_ENGINE',
                 cpmdc_fake_engine.full_path(),
             )
+            engine_table_env.set(
+                'RGPOT_ENGINE_GPR_MODEL',
+                gpr_model_engine.full_path(),
+            )
+            foreach _name, _path : gpridge_fake_paths
+                engine_table_env.set(_name, _path)
+            endforeach
             if has_skala
                 engine_table_expect += ['SKALA']
                 engine_table_depends += [skala_engine]
@@ -3486,6 +3563,68 @@ if get_option('with_tests')
                 depends: potential_factory_depends,
                 kwargs: _rt_kw['PotentialFactoryTest'],
             )
+            # EnginePot over an engine that learns from its calls.
+            learning_engine_fake = shared_library(
+                'learning_engine_fake',
+                sources: ['tests/learning_engine_fake.c'],
+                include_directories: _incdirs,
+                c_args: ['-DRGPOT_ENGINE_BUILD'],
+                install: false,
+            )
+            test(
+                'LearningEngineTest',
+                executable(
+                    'learning_engine_test',
+                    sources: ['tests/LearningEngineTest.cc'],
+                    dependencies: test_deps + [_dl_dep],
+                    include_directories: _incdirs + ['.'],
+                    cpp_args: test_args,
+                    link_with: _linkto,
+                    link_language: 'cpp',
+                    build_rpath: _metatomic_build_rpath,
+                ),
+                env: {
+                    'RGPOT_LEARNING_ENGINE': learning_engine_fake.full_path(),
+                },
+                depends: [learning_engine_fake],
+                kwargs: _rt_kw['LearningEngineTest'],
+            )
+            # The gpr arm of a PotentialConfig over the stand-in of GPRPotTest.
+            test(
+                'GprArmTest',
+                executable(
+                    'gpr_arm_test',
+                    sources: ['tests/GprArmTest.cc'],
+                    dependencies: test_deps + [capnp_rpc_dep, ptlrpc_dep],
+                    include_directories: _incdirs + ['.'],
+                    cpp_args: test_args,
+                    link_with: _linkto,
+                    link_language: 'cpp',
+                    build_rpath: _metatomic_build_rpath,
+                ),
+                env: gpridge_fake_env,
+                depends: gpridge_fakes,
+                kwargs: _rt_kw['GprArmTest'],
+            )
+            # The same arm through the RPC server.
+            potserv_gpr_env = gpridge_fake_env
+            potserv_gpr_env.set('RGPOT_POTSERV', server.full_path())
+            test(
+                'PotservGprTest',
+                executable(
+                    'potserv_gpr_test',
+                    sources: ['tests/PotservGprTest.cc'],
+                    dependencies: test_deps + [capnp_rpc_dep, ptlrpc_dep],
+                    include_directories: _incdirs + ['.'],
+                    cpp_args: test_args,
+                    link_with: _linkto,
+                    link_language: 'cpp',
+                    build_rpath: _metatomic_build_rpath,
+                ),
+                env: potserv_gpr_env,
+                depends: gpridge_fakes + [server],
+                kwargs: _rt_kw['PotservGprTest'],
+            )
             if has_qmc
                 # QMCPot over a stand-in libqmcpackc: the thirteen profile
                 # symbols with the engine's session semantics, no QMCPACK.
@@ -3599,12 +3738,14 @@ if get_option('with_tests')
                     composite_engine.full_path(),
                     mopac_engine.full_path(),
                     nwchem_engine.full_path(),
+                    gpr_model_engine.full_path(),
                 ]
                 _soversion_depends += [
                     classical_engine,
                     composite_engine,
                     mopac_engine,
                     nwchem_engine,
+                    gpr_model_engine,
                 ]
                 if has_skala
                     _soversion_args += [skala_engine.full_path()]
@@ -4191,6 +4332,7 @@ if not meson.is_subproject()
             '__pycache__',
             'rpc/local',
             'ExternalPot/detail',
+            'GPRPot/detail',
             'nlist/detail',
             'Morse/detail',
             'SuttonChen/detail',

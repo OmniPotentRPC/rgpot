@@ -13,6 +13,10 @@ then implements ``energy`` and ``free_energy`` only, and each result carries
 ``energy_uncertainty`` (one standard error, eV) and ``energy_samples`` (the
 effective independent samples behind it) in ``results``.
 
+A server that evaluates a fitted model (the ``GPR`` backend) samples nothing
+and returns forces. ``energy_uncertainty`` is then the standard deviation of
+the energy that the model predicts, and ``energy_samples`` is zero.
+
 ``Capabilities.periodic`` says whether the potential applies periodic
 boundaries. ``unsupported`` means a stress it publishes is not the stress of
 a periodic cell, and a request for stress on a fully periodic cell raises
@@ -456,7 +460,8 @@ class RgpotRpcCalculator(Calculator):
     def get_energy_uncertainty(self, atoms: Any = None) -> float:
         """One standard error of the energy, in eV.
 
-        Zero for a server whose energy is not sampled. The energy is
+        For a fitted model it is the standard deviation of the predicted
+        energy, and for a server that states none it is zero. The energy is
         evaluated first when ``atoms`` has no current result.
         """
         self.get_potential_energy(atoms)

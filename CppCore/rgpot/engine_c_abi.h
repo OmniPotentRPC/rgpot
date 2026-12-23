@@ -58,6 +58,10 @@
  *   incorporation happens only at declared boundaries (a batch call,
  *   a certify event, an explicit host hint), each of which may
  *   increment it and fire on_model_update.
+ * - The surrogate of a learning engine is a function of the positions.
+ *   The atomic numbers and the box of the first evaluation on a handle
+ *   belong to it, and the engine need not compare those of a later call
+ *   with them. A host creates one handle per system.
  */
 #pragma once
 
@@ -138,15 +142,10 @@ RGPOT_ENGINE_API RgpotEnginePot *rgpot_engine_create(const void *config,
 /**
  * Gate settings for a learning engine, passed as the config blob.
  *
- * INTERIM. The config arm is specified as a Cap'n Proto message and
- * becomes GprParams once Potentials.capnp carries a nested
- * PotentialSpec (rgpot-b7zw). Until then a learning engine has no way
- * to be configured at all, which leaves certifyBelowForce at zero and
- * so leaves a driver's convergence claim unbacked by ground truth --
- * the one guarantee such an engine exists to provide. A fixed-layout
- * struct with a magic word closes that hole without pretending to be
- * capnp: an engine dispatches on the magic, so the capnp message can
- * replace it later without either side guessing which it received.
+ * GprParams of Potentials.capnp carries the same settings and names the
+ * oracle. This fixed-layout struct is for a host that writes no Cap'n
+ * Proto and registers its oracle with rgpot_engine_set_callbacks. An
+ * engine tells the two apart by the magic word.
  */
 #define RGPOT_ENGINE_GPR_GATE_MAGIC 0x47505247u /* "GRPG" */
 #define RGPOT_ENGINE_GPR_GATE_VERSION 1u
@@ -337,7 +336,9 @@ RGPOT_ENGINE_API int rgpot_engine_set_callbacks(
  * Runtime hint/tunable message: a Cap'n Proto flat-array whose root is
  * the engine's hint arm on the shared Potentials.capnp wire (never a
  * string-keyed channel). Also the host-initiated incorporation
- * boundary for learning engines. The engine validates the resulting
+ * boundary for learning engines: a NULL msg with msg_len 0 changes no
+ * setting, declares the boundary alone, and succeeds when no acquired
+ * point waits for one. The engine validates the resulting
  * configuration as a whole before it takes effect; on failure the
  * previous configuration stays active and errbuf holds the reason.
  */

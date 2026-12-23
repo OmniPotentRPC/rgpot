@@ -322,8 +322,8 @@ if(NOT RGPOT_RPC_CLIENT_ONLY)
       CppCore/rgpot/MEAM/MEAMReader.cc
       CppCore/rgpot/MEAM/MEAMPot.cc)
   # The rest of Meson's librgpot: pots potserv does not serve, and the
-  # MOPAC, XTB and external-engine frontends, which load their engines at
-  # run time.
+  # MOPAC, gpridge, XTB and external-engine frontends, which load their
+  # engines at run time.
   set(_rgpot_emt_sources
       CppCore/rgpot/EMT/Asap/NeighborList.cpp
       CppCore/rgpot/EMT/Asap/GhostAtoms.cpp
@@ -344,6 +344,9 @@ if(NOT RGPOT_RPC_CLIENT_ONLY)
        CppCore/rgpot/EAM/EAMPot.cc
        CppCore/rgpot/MOPACPot/MOPACPot.cc
        CppCore/rgpot/ORCACPot/ORCACPot.cc
+       CppCore/rgpot/GPRPot/GPRPot.cc
+       CppCore/rgpot/GPRPot/detail/GpridgeApi.cc
+       CppCore/rgpot/GPRPot/detail/ModelData.cc
        CppCore/rgpot/XTBPot/XTBDlopen.cc
        CppCore/rgpot/ExternalPot/ExternalPot.cc
        CppCore/rgpot/ExternalPot/detail/LoadedIdentity.cc
@@ -353,6 +356,10 @@ if(NOT RGPOT_RPC_CLIENT_ONLY)
     INCLUDE_DIRECTORIES "${CMAKE_CURRENT_SOURCE_DIR}/CppCore/rgpot/EMT/Asap")
   set_source_files_properties(CppCore/rgpot/EAM/EAM.cpp CppCore/rgpot/EAM/EAMPot.cc
     PROPERTIES COMPILE_DEFINITIONS EAM_STANDALONE)
+  # gpridge_c.h, at the commit third_party/gpridge/PIN names.
+  set_source_files_properties(CppCore/rgpot/GPRPot/GPRPot.cc
+    CppCore/rgpot/GPRPot/detail/GpridgeApi.cc PROPERTIES
+    INCLUDE_DIRECTORIES "${CMAKE_CURRENT_SOURCE_DIR}/third_party/gpridge")
 
   if(RGPOT_WITH_HIGHWAY)
     list(APPEND RGPOT_SOURCES CppCore/rgpot/simd/hwy_kernels.cc)
@@ -567,6 +574,9 @@ if(NOT RGPOT_RPC_CLIENT_ONLY)
       CppCore/rgpot/EMT/Asap/SuperCell.cpp
       CppCore/rgpot/MOPACPot/MOPACPot.cc
       CppCore/rgpot/ORCACPot/ORCACPot.cc
+      CppCore/rgpot/GPRPot/GPRPot.cc
+      CppCore/rgpot/GPRPot/detail/GpridgeApi.cc
+      CppCore/rgpot/GPRPot/detail/ModelData.cc
       CppCore/rgpot/XTBPot/XTBDlopen.cc
       CppCore/rgpot/ExternalPot/ExternalPot.cc
       CppCore/rgpot/ExternalPot/detail/LoadedIdentity.cc
@@ -1037,6 +1047,7 @@ if(RGPOT_IS_TOP_LEVEL)
       DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}
       FILES_MATCHING
       PATTERN "ExternalPot/detail" EXCLUDE
+      PATTERN "GPRPot/detail" EXCLUDE
       PATTERN "Morse/detail" EXCLUDE
       PATTERN "SuttonChen/detail" EXCLUDE
       PATTERN "nlist/detail" EXCLUDE

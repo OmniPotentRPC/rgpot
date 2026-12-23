@@ -13,7 +13,7 @@
 using Common = import "common.capnp";
 
 # Additive protocol revision implemented by this schema.
-const protocolMinor :UInt16 = 7;
+const protocolMinor :UInt16 = 8;
 
 # @struct ForceInput
 # @brief Input configuration for a potential energy evaluation.
@@ -2269,8 +2269,11 @@ struct BuiltinParams {
 }
 
 # @struct GprParams
-# @brief Learning-surrogate arm: a Gaussian process that answers where its
-# posterior is resolved and calls an oracle where it is not.
+# @brief Gaussian-process arm: a learning surrogate over an oracle, or a fixed
+# model read from a file. Exactly one of oracle and model is set.
+#
+# The learning surrogate answers where its posterior is resolved and calls the
+# oracle where it is not.
 #
 # The oracle is a nested PotentialSpec rather than a callback, so a host that
 # selects this backend does not also have to supply ground truth through a
@@ -2281,16 +2284,156 @@ struct BuiltinParams {
 #
 # The gate is two-sided and stated in multiples of the model's own likelihood
 # noise rather than in absolute energy, so it transfers across systems.
+# sigmaLoFactor does not exceed sigmaHiFactor.
+#
+# A fixed model answers every call itself and learns nothing. The fields from
+# sigmaLoFactor to enginePath belong to the learning surrogate; with model set
+# a host refuses a value other than the default instead of ignoring it.
 struct GprParams {
-  oracle @0 :PotentialSpec;        # Ground truth. Required.
-  sigmaLoFactor @1 :Float64 = 1.0;  # Answer from the model below this * sigma.
-  sigmaHiFactor @2 :Float64 = 20.0; # Above this * sigma, do not learn the row.
-  # A predicted force magnitude under this (eV/Angstrom) forces a
-  # ground-truth call, so a driver's convergence claim is checked rather
-  # than trusted. Non-positive disables the certificate, which leaves a
-  # driver free to converge on the surrogate's own minimum.
-  certifyBelowForce @3 :Float64 = 0.0;
-  refitTrainingRevisions @4 :UInt64 = 5;  # Refit cadence in appends.
+  # Ground truth. Required unless model is set.
+  oracle @0 :PotentialSpec;
+  # Answer from the model below this multiple of its likelihood noise.
+  sigmaLoFactor @1 :Float64 = 1.0 $Common.mutability(mutableLive) $Common.meta(
+    bounds = (hasMinExclusive = true, minExclusive = 0.0)
+  );
+  # Above this multiple of the likelihood noise the oracle still answers, but
+  # the model does not learn the row.
+  sigmaHiFactor @2 :Float64 = 20.0 $Common.mutability(mutableLive) $Common.meta(
+    bounds = (hasMinExclusive = true, minExclusive = 0.0)
+  );
+  # A largest predicted force component under this forces a ground-truth call,
+  # so a driver's convergence claim is checked rather than trusted.
+  # Non-positive disables the certificate, which leaves a driver free to
+  # converge on the surrogate's own minimum.
+  certifyBelowForce @3 :Float64 = 0.0 $Common.mutability(mutableLive) $Common.meta(
+    dimension = force,
+    unit = evPerAngstrom
+  );
+  # Refit cadence in training-set appends; 0 refits whenever rows are added.
+  refitTrainingRevisions @4 :UInt64 = 5 $Common.mutability(mutableLive);
+  # Engine library of the learning surrogate; empty => the host's search.
+  enginePath @5 :Text = "" $Common.mutability(restartOnly);
+  # Serve this fixed model; oracle stays unset.
+  model @6 :GprModelParams;
+}
+
+# @struct GprModelParams
+# @brief A Gaussian-process model of a potential energy surface: restored from
+# a trained-state file, or fitted once to a file of energies and gradients.
+#
+# The covariance is squared exponential in the inverse interatomic distances,
+# with one length scale per pair of atom types, over energies and their
+# Cartesian gradients: O.-P. Koistinen, V. Ásgeirsson, A. Vehtari and
+# H. Jónsson, J. Chem. Theory Comput. 15, 6738 (2019),
+# doi:10.1021/acs.jctc.9b00692. Files and values are in eV and Angstrom.
+#
+# Exactly one of modelPath and trainingPath is set. A trained-state file holds
+# the rows, the atoms and the fitted hyperparameters, so the fields from
+# process to useRigidNullDeflation describe a fit: with modelPath a host
+# refuses a value other than the default instead of ignoring it.
+#
+# The defaults are those of gpr_model_config_defaults() in gpridge 1.5. A fit
+# through its C interface does not read magn_sigma2, const_sigma2, prior_mu,
+# prior_nu and prior_s2 of gpr_model_config_t, so they have no field here.
+struct GprModelParams {
+  # Trained state written by gpridge (gp-state.npz, format version 1).
+  modelPath @0 :Text = "" $Common.mutability(restartOnly);
+  # NumPy .npz archive of rows: R, E, G = dE/dR and atomic_numbers; optional
+  # is_frozen and atom_types.
+  trainingPath @1 :Text = "" $Common.mutability(restartOnly);
+  # Shared library of gpridge; empty => environment, then the library name.
+  libraryPath @2 :Text = "" $Common.mutability(restartOnly);
+
+  # Process of the fit. studentT takes neither random features nor rigid-motion
+  # deflation, and fits only to maximumAPosteriori.
+  process @3 :Process = gaussian $Common.mutability(restartOnly);
+  # Objective of the hyperparameter fit.
+  fitObjective @4 :FitObjective = maximumAPosteriori $Common.mutability(restartOnly);
+  # Mean the process corrects.
+  priorMean @5 :PriorMean = constant $Common.mutability(restartOnly);
+  # Variance of the noise on an energy (eV^2) and on a gradient component
+  # ((eV/Angstrom)^2); the model has one value for both.
+  likelihoodNoiseVariance @6 :Float64 = 1e-4 $Common.mutability(restartOnly) $Common.meta(
+    bounds = (hasMinExclusive = true, minExclusive = 0.0)
+  );
+  # Iteration limit of the hyperparameter fit, a C int in gpridge.
+  maxIterations @7 :UInt32 = 400 $Common.mutability(restartOnly) $Common.meta(
+    bounds = (hasMinInclusive = true, minInclusive = 1.0, hasMaxInclusive = true, maxInclusive = 2147483647.0)
+  );
+  # Tolerance of the hyperparameter fit on the objective.
+  functionTolerance @8 :Float64 = 1e-3 $Common.mutability(restartOnly) $Common.meta(
+    bounds = (hasMinExclusive = true, minExclusive = 0.0)
+  );
+  # Tolerance of the hyperparameter fit on the log hyperparameters.
+  solutionTolerance @9 :Float64 = 1e-3 $Common.mutability(restartOnly) $Common.meta(
+    bounds = (hasMinExclusive = true, minExclusive = 0.0)
+  );
+  # Shape of the inverse-gamma prior of the signal variance; process studentT
+  # only.
+  studentTShape @10 :Float64 = 1e-20 $Common.mutability(restartOnly) $Common.meta(
+    bounds = (hasMinExclusive = true, minExclusive = 0.0)
+  );
+  # Scale of the inverse-gamma prior of the signal variance; process studentT
+  # only.
+  studentTScale @11 :Float64 = 1e-20 $Common.mutability(restartOnly) $Common.meta(
+    bounds = (hasMinExclusive = true, minExclusive = 0.0)
+  );
+  # Frozen atoms closer than this to a moving atom in any training row enter
+  # the model; 0 takes every frozen atom.
+  frozenActivationRadius @12 :Float64 = 0.0 $Common.mutability(restartOnly) $Common.meta(
+    dimension = length,
+    unit = angstrom,
+    bounds = (hasMinInclusive = true, minInclusive = 0.0)
+  );
+  # Random-feature approximation of the posterior; disabled => exact. A count
+  # needs two training values (energies and gradient components) per feature.
+  # Process gaussian only.
+  rffFeatures @13 :Common.FeatureCount $Common.mutability(restartOnly);
+  # Held-out force error autoSelect accepts, as a fraction; 0 => derived from
+  # the noise.
+  rffForceToleranceFraction @14 :Float64 = 0.0 $Common.mutability(restartOnly) $Common.meta(
+    bounds = (hasMinInclusive = true, minInclusive = 0.0, hasMaxExclusive = true, maxExclusive = 1.0)
+  );
+  # Deflate rigid motions from the training factorization. Process gaussian
+  # only.
+  useRigidNullDeflation @15 :Bool = false $Common.mutability(restartOnly);
+
+  # Factorization behind the predictions.
+  posteriorSolver @16 :PosteriorSolver = libraryDefault $Common.mutability(restartOnly);
+  # Added to the covariance diagonal, as a fraction of the variance of the
+  # training energies. A trained-state file does not record it.
+  jitterVariance @17 :Float64 = 1e-4 $Common.mutability(restartOnly) $Common.meta(
+    bounds = (hasMinInclusive = true, minInclusive = 0.0)
+  );
+  # A geometry whose correlation with every training row is below exp(-1/2)
+  # is outside the support of the model: refuse it, or answer it with the
+  # variance the model gives there.
+  answerOutsideSupport @18 :Bool = false $Common.mutability(mutableLive);
+  # Return the predictive variance of the energy, noise included, with each
+  # answer.
+  predictVariance @19 :Bool = true $Common.mutability(mutableLive);
+
+  enum Process {
+    gaussian @0;
+    studentT @1; # Signal variance marginalized over an inverse-gamma prior.
+  }
+
+  enum FitObjective {
+    maximumAPosteriori @0;  # Marginal likelihood times the length-scale priors.
+    marginalLikelihood @1;  # Marginal likelihood alone; process gaussian only.
+  }
+
+  enum PriorMean {
+    constant @0; # Mean of the training energies.
+    zbl @1;      # Ziegler-Biersack-Littmark screened nuclear repulsion.
+    morse @2;    # Morse pair terms.
+  }
+
+  enum PosteriorSolver {
+    libraryDefault @0;
+    hsSvd @1;    # Stable basis of the Gaussian kernel.
+    cholesky @2;
+  }
 }
 
 # @struct LammpsParams

@@ -299,9 +299,9 @@ Add new arms as new potentials gain runtime knobs (e.g. metatomic @2 :MetatomicP
 | =PotentialConfig.commonPatch= | 22 | =CommonMethodPatch= |  | No comment in the schema. |
 | =PotentialConfig.neighborList= | 23 | =Common.NeighborListConfig= |  | No comment in the schema. |
 | =PotentialConfig.rpcEndpoint= | 24 | =RpcEndpointConfig= |  | No comment in the schema. |
-| =PotentialConfig.logPotentialCalls= | 25 | =Bool= | =false $Common.meta( aliases = [(format = "ini", section = "Potential", key = "log_potential")] )= | No comment in the schema. |
-| =PotentialConfig.emtRasmussenParameters= | 26 | =Bool= | =true $Common.meta( aliases = [(format = "ini", section = "Potential", key = "emt_rasmussen")] )= | No comment in the schema. |
-| =PotentialConfig.ranksPerImage= | 34 | =UInt32= | =0 $Common.meta( aliases = [(format = "ini", section = "RgpotPot", key = "ranks_per_image")] )= | No comment in the schema. |
+| =PotentialConfig.logPotentialCalls= | 25 | =Bool= | =false= | No comment in the schema. |
+| =PotentialConfig.emtRasmussenParameters= | 26 | =Bool= | =true= | No comment in the schema. |
+| =PotentialConfig.ranksPerImage= | 34 | =UInt32= | =0= | No comment in the schema. |
 
 ** NWChem input
 
@@ -1558,18 +1558,18 @@ Coordinates normally come from the C ABI positions/atomic_numbers arrays, not th
 
 | Member | Ordinal | Type | Default | Description |
 |-
-| =NWChemParams.basis= | 0 | =Text= | ="sto-3g" $Common.meta( aliases = [ (format = "ini", section = "RgpotPot", key = "basis"), (format = "ini", section = "RgpotPot", key = "nwchem_basis") ] )= | Gaussian basis (sto-3g, 6-31g*, ...). |
-| =NWChemParams.theory= | 1 | =Text= | ="scf" $Common.meta( aliases = [ (format = "ini", section = "RgpotPot", key = "theory"), (format = "ini", section = "RgpotPot", key = "nwchem_theory") ] )= | scf / dft / blyp / b3lyp / ... |
-| =NWChemParams.scfType= | 2 | =Text= | ="rhf" $Common.meta( aliases = [ (format = "ini", section = "RgpotPot", key = "scf_type"), (format = "ini", section = "RgpotPot", key = "nwchem_scf_type") ] )= | HF: rhf/uhf; DFT: xc (blyp, b3lyp, ...). |
-| =NWChemParams.charge= | 3 | =Int32= | =0 $Common.meta( aliases = [ (format = "ini", section = "RgpotPot", key = "charge"), (format = "ini", section = "RgpotPot", key = "nwchem_charge") ] )= | No comment in the schema. |
-| =NWChemParams.multiplicity= | 4 | =Int32= | =1 $Common.meta( aliases = [ (format = "ini", section = "RgpotPot", key = "multiplicity"), (format = "ini", section = "RgpotPot", key = "nwchem_multiplicity") ] )= | 2S+1. |
-| =NWChemParams.enginePath= | 5 | =Text= | ="" $Common.meta( aliases = [(format = "ini", section = "RgpotPot", key = "engine_path")] )= | Reserved dynamic engine path; linked embed builds reject non-empty values. |
-| =NWChemParams.nwchemRoot= | 6 | =Text= | ="" $Common.meta( aliases = [(format = "ini", section = "RgpotPot", key = "engine_root")] )= | NWCHEM_TOP for embed; empty => env. |
+| =NWChemParams.basis= | 0 | =Text= | ="sto-3g"= | Gaussian basis (sto-3g, 6-31g*, ...). |
+| =NWChemParams.theory= | 1 | =Text= | ="scf"= | scf / dft / blyp / b3lyp / ... |
+| =NWChemParams.scfType= | 2 | =Text= | ="rhf"= | HF: rhf/uhf; DFT: xc (blyp, b3lyp, ...). |
+| =NWChemParams.charge= | 3 | =Int32= | =0= | No comment in the schema. |
+| =NWChemParams.multiplicity= | 4 | =Int32= | =1= | 2S+1. |
+| =NWChemParams.enginePath= | 5 | =Text= | =""= | Reserved dynamic engine path; linked embed builds reject non-empty values. |
+| =NWChemParams.nwchemRoot= | 6 | =Text= | =""= | NWCHEM_TOP for embed; empty => env. |
 | =NWChemParams.task= | 7 | =Text= | ="gradient"= | energy / gradient / property; frontend usually calls gradient. |
-| =NWChemParams.title= | 8 | =Text= | ="" $Common.meta( aliases = [(format = "ini", section = "RgpotPot", key = "title")] )= | Optional NWChem title/start prefix. |
-| =NWChemParams.memoryMb= | 9 | =UInt32= | =0 $Common.meta( aliases = [(format = "ini", section = "RgpotPot", key = "memory_mb")] )= | 0 => NWChem defaults / environment. |
-| =NWChemParams.scratchDir= | 10 | =Text= | ="" $Common.meta( aliases = [(format = "ini", section = "RgpotPot", key = "scratch_dir")] )= | Optional NWChem scratch directory. |
-| =NWChemParams.permanentDir= | 11 | =Text= | ="" $Common.meta( aliases = [(format = "ini", section = "RgpotPot", key = "permanent_dir")] )= | Optional NWChem permanent directory. |
+| =NWChemParams.title= | 8 | =Text= | =""= | Optional NWChem title/start prefix. |
+| =NWChemParams.memoryMb= | 9 | =UInt32= | =0= | 0 => NWChem defaults / environment. |
+| =NWChemParams.scratchDir= | 10 | =Text= | =""= | Optional NWChem scratch directory. |
+| =NWChemParams.permanentDir= | 11 | =Text= | =""= | Optional NWChem permanent directory. |
 | =NWChemParams.inputBlocks= | 12 | =List(Text)= |  | Raw NWChem directive blocks applied before task. |
 | =NWChemParams.inputStanzas= | 13 | =List(NWChemInputStanza)= |  | Structured NWChem input stanzas. |
 
@@ -2661,17 +2661,17 @@ Geometry for each evaluation is ForceInput.
 
 | Member | Ordinal | Type | Default | Description |
 |-
-| =CPMDParams.functional= | 0 | =Text= | ="BLYP" $Common.meta( aliases = [ (format = "ini", section = "RgpotPot", key = "functional"), (format = "ini", section = "RgpotPot", key = "cpmd_functional"), (format = "ini", section = "cpmd", key = "functional") ] )= | Default DFT functional (also in dft section). |
-| =CPMDParams.cutOffRy= | 1 | =Float64= | =70.0 $Common.meta( aliases = [ (format = "ini", section = "RgpotPot", key = "cutoff_ry"), (format = "ini", section = "RgpotPot", key = "cutOffRy"), (format = "ini", section = "RgpotPot", key = "cpmd_cut_off_ry"), (format = "ini", section = "cpmd", key = "cutoff_ry"), (format = "ini", section = "cpmd", key = "cutOffRy") ] )= | Plane-wave cutoff in Rydberg. |
-| =CPMDParams.charge= | 2 | =Int32= | =0 $Common.meta( aliases = [ (format = "ini", section = "RgpotPot", key = "charge"), (format = "ini", section = "cpmd", key = "charge") ] )= | No comment in the schema. |
-| =CPMDParams.multiplicity= | 3 | =Int32= | =1 $Common.meta( aliases = [ (format = "ini", section = "RgpotPot", key = "multiplicity"), (format = "ini", section = "cpmd", key = "multiplicity") ] )= | 2S+1; >1 enables LSD when rendering defaults. |
+| =CPMDParams.functional= | 0 | =Text= | ="BLYP"= | Default DFT functional (also in dft section). |
+| =CPMDParams.cutOffRy= | 1 | =Float64= | =70.0= | Plane-wave cutoff in Rydberg. |
+| =CPMDParams.charge= | 2 | =Int32= | =0= | No comment in the schema. |
+| =CPMDParams.multiplicity= | 3 | =Int32= | =1= | 2S+1; >1 enables LSD when rendering defaults. |
 | =CPMDParams.task= | 4 | =Text= | ="gradient"= | energy / gradient / md / optimize (frontend hint). |
-| =CPMDParams.title= | 5 | =Text= | ="" $Common.meta( aliases = [ (format = "ini", section = "RgpotPot", key = "title"), (format = "ini", section = "cpmd", key = "title") ] )= | Optional comment header in rendered deck. |
-| =CPMDParams.memoryMb= | 6 | =UInt32= | =0 $Common.meta( aliases = [ (format = "ini", section = "RgpotPot", key = "memory_mb"), (format = "ini", section = "cpmd", key = "memory_mb") ] )= | Frontend memory hint; 0 => environment defaults. |
-| =CPMDParams.scratchDir= | 7 | =Text= | ="" $Common.meta( aliases = [(format = "ini", section = "RgpotPot", key = "scratch_dir")] )= | Fallback &CPMD FILEPATH directory. |
-| =CPMDParams.permanentDir= | 8 | =Text= | ="" $Common.meta( aliases = [(format = "ini", section = "RgpotPot", key = "permanent_dir")] )= | Preferred &CPMD FILEPATH restart directory. |
-| =CPMDParams.cpmdRoot= | 9 | =Text= | ="" $Common.meta( aliases = [(format = "ini", section = "RgpotPot", key = "engine_root")] )= | OpenCPMD source/build tree; empty => env CPMD_ROOT. |
-| =CPMDParams.enginePath= | 10 | =Text= | ="" $Common.meta( aliases = [(format = "ini", section = "RgpotPot", key = "engine_path")] )= | Frontend engine selection hint. |
+| =CPMDParams.title= | 5 | =Text= | =""= | Optional comment header in rendered deck. |
+| =CPMDParams.memoryMb= | 6 | =UInt32= | =0= | Frontend memory hint; 0 => environment defaults. |
+| =CPMDParams.scratchDir= | 7 | =Text= | =""= | Fallback &CPMD FILEPATH directory. |
+| =CPMDParams.permanentDir= | 8 | =Text= | =""= | Preferred &CPMD FILEPATH restart directory. |
+| =CPMDParams.cpmdRoot= | 9 | =Text= | =""= | OpenCPMD source/build tree; empty => env CPMD_ROOT. |
+| =CPMDParams.enginePath= | 10 | =Text= | =""= | Frontend engine selection hint. |
 | =CPMDParams.inputBlocks= | 11 | =List(Text)= |  | Raw &SECTION blocks applied before generated ones. |
 | =CPMDParams.inputSections= | 12 | =List(CPMDInputSection)= |  | Structured CPMD input sections. |
 | =CPMDParams.hasCharge= | 13 | =Bool= | =false= | Mark CPMDParams.charge as explicit, including zero. |
@@ -2811,19 +2811,19 @@ Metatomic (torch ML potential) backend arm, mirroring rgpot's MetatomicConfig so
 | Member | Ordinal | Type | Default | Description |
 |-
 | =MetatomicParams.modelPath= | 0 | =Text= |  | Exported metatomic-torch model (.pt). |
-| =MetatomicParams.device= | 1 | =Text= | ="cpu" $Common.meta( aliases = [ (format = "toml", section = "oracle.metatomic", key = "device"), (format = "ini", section = "RgpotPot", key = "device"), (format = "ini", section = "Metatomic", key = "device") ], cliFlags = ["--device"] )= | torch device string, e.g. "cuda:0". |
-| =MetatomicParams.extensionsDirectory= | 2 | =Text= | ="" $Common.meta( aliases = [ (format = "ini", section = "RgpotPot", key = "extensions_directory"), (format = "ini", section = "Metatomic", key = "extensions_directory") ] )= | TorchScript extensions dir. |
-| =MetatomicParams.checkConsistency= | 3 | =Bool= | =false $Common.meta( aliases = [ (format = "ini", section = "RgpotPot", key = "check_consistency"), (format = "ini", section = "Metatomic", key = "check_consistency") ] )= | metatomic consistency checks. |
-| =MetatomicParams.uncertaintyThreshold= | 4 | =Float64= | =-1.0 $Common.meta( aliases = [ (format = "toml", section = "oracle.metatomic", key = "uncertainty_threshold"), (format = "ini", section = "RgpotPot", key = "uncertainty_threshold"), (format = "ini", section = "Metatomic", key = "uncertainty_threshold") ], cliFlags = ["--metatomic-uncertainty"], defaultKind = profileDependent, resolverFunction = "resolve_metatomic_uncertainty_from_profile" )= | <0 disables uncertainty gating (driver-side knob). |
+| =MetatomicParams.device= | 1 | =Text= | ="cpu"= | torch device string, e.g. "cuda:0". |
+| =MetatomicParams.extensionsDirectory= | 2 | =Text= | =""= | TorchScript extensions dir. |
+| =MetatomicParams.checkConsistency= | 3 | =Bool= | =false= | metatomic consistency checks. |
+| =MetatomicParams.uncertaintyThreshold= | 4 | =Float64= | =-1.0= | <0 disables uncertainty gating (driver-side knob). |
 | =MetatomicParams.dtypeOverride= | 5 | =Text= | =""= | e.g. "float32"; empty => model dtype. |
 | =MetatomicParams.outputs= | 6 | =List(Output)= |  | Requested model outputs; empty => ["energy"]. |
 | =MetatomicParams.intraopThreads= | 7 | =Int32= | =1= | torch intra-op worker threads. |
 | =MetatomicParams.interopThreads= | 8 | =Int32= | =1= | torch inter-op worker threads (settable once per process). |
-| =MetatomicParams.nSymmetryRotations= | 9 | =Int64= | =0 $Common.meta( aliases = [ (format = "toml", section = "oracle.metatomic", key = "rotations"), (format = "ini", section = "Metatomic", key = "n_symmetry_rotations") ], cliFlags = ["--metatomic-rotations"] )= | Rotations averaged per evaluation; 0 disables. |
+| =MetatomicParams.nSymmetryRotations= | 9 | =Int64= | =0= | Rotations averaged per evaluation; 0 disables. |
 | =MetatomicParams.randomRotation= | 10 | =Bool= | =false= | Draw the averaging rotations at random. |
-| =MetatomicParams.so3ProbeScatter= | 11 | =Bool= | =false $Common.meta( aliases = [(format = "toml", section = "oracle.metatomic", key = "so3_probe")], cliFlags = ["--metatomic-so3-probe"] )= | Probe the SO(3) scatter path. |
-| =MetatomicParams.torchDeterminism= | 12 | =TorchDeterminism= | =fast $Common.meta( aliases = [ (format = "ini", section = "RgpotPot", key = "torch_determinism_strict", transform = "bool_to_torch_determinism") ] )= | No comment in the schema. |
-| =MetatomicParams.lengthUnit= | 13 | =Text= | ="angstrom" $Common.meta( aliases = [ (format = "ini", section = "RgpotPot", key = "length_unit"), (format = "ini", section = "Metatomic", key = "length_unit") ] )= | No comment in the schema. |
+| =MetatomicParams.so3ProbeScatter= | 11 | =Bool= | =false= | Probe the SO(3) scatter path. |
+| =MetatomicParams.torchDeterminism= | 12 | =TorchDeterminism= | =fast= | No comment in the schema. |
+| =MetatomicParams.lengthUnit= | 13 | =Text= | ="angstrom"= | No comment in the schema. |
 | =MetatomicParams.enginePath= | 14 | =Text= |  | No comment in the schema. |
 | =MetatomicParams.taskName= | 15 | =Text= |  | No comment in the schema. |
 | =MetatomicParams.charge= | 16 | =Int32= | =0= | No comment in the schema. |
@@ -2856,8 +2856,8 @@ The package is a per-composition .pt2 export carrying its runtime contract (mole
 | Member | Ordinal | Type | Default | Description |
 |-
 | =UmaParams.modelPath= | 0 | =Text= |  | AOTInductor .pt2 package path. |
-| =UmaParams.taskName= | 1 | =Text= | ="omol" $Common.meta( aliases = [(format = "ini", section = "RgpotPot", key = "task_name")] )= | UMA task head. |
-| =UmaParams.device= | 2 | =Text= | ="cpu" $Common.meta( aliases = [(format = "ini", section = "RgpotPot", key = "device")] )= | torch device string. |
+| =UmaParams.taskName= | 1 | =Text= | ="omol"= | UMA task head. |
+| =UmaParams.device= | 2 | =Text= | ="cpu"= | torch device string. |
 | =UmaParams.charge= | 3 | =Int32= | =0= | Total charge. |
 | =UmaParams.spin= | 4 | =Int32= | =1= | Spin multiplicity. |
 | =UmaParams.cutoff= | 5 | =Float64= | =0.0= | Angstrom; <=0 keeps UmaConfig/sidecar value. |
@@ -2880,18 +2880,87 @@ Arm for backends configured by name alone (analytic potentials and the dlopen-on
 
 *** struct GprParams
 
-Learning-surrogate arm: a Gaussian process that answers where its posterior is resolved and calls an oracle where it is not.
+Gaussian-process arm: a learning surrogate over an oracle, or a fixed model read from a file.
+Exactly one of oracle and model is set.
+The learning surrogate answers where its posterior is resolved and calls the oracle where it is not.
 The oracle is a nested PotentialSpec rather than a callback, so a host that selects this backend does not also have to supply ground truth through a side channel.
 That is the difference between an engine eOn can load and one eOn can use: its GenericEngineLoader resolves create/destroy/force and never calls set_callbacks, so an engine that expects its oracle by callback gets none.
-The gate is two-sided and stated in multiples of the model's own likelihood noise rather than in absolute energy, so it transfers across systems.
+The gate is two-sided and stated in multiples of the model's own likelihood noise rather than in absolute energy, so it transfers across systems. sigmaLoFactor does not exceed sigmaHiFactor.
+A fixed model answers every call itself and learns nothing.
+The fields from sigmaLoFactor to enginePath belong to the learning surrogate; with model set a host refuses a value other than the default instead of ignoring it.
 
 | Member | Ordinal | Type | Default | Description |
 |-
-| =GprParams.oracle= | 0 | =PotentialSpec= |  | Ground truth. Required. |
-| =GprParams.sigmaLoFactor= | 1 | =Float64= | =1.0= | Answer from the model below this * sigma. |
-| =GprParams.sigmaHiFactor= | 2 | =Float64= | =20.0= | Above this * sigma, do not learn the row. |
-| =GprParams.certifyBelowForce= | 3 | =Float64= | =0.0= | A predicted force magnitude under this (eV/Angstrom) forces a ground-truth call, so a driver's convergence claim is checked rather than trusted. Non-positive disables the certificate, which leaves a driver free to converge on the surrogate's own minimum. |
-| =GprParams.refitTrainingRevisions= | 4 | =UInt64= | =5= | Refit cadence in appends. |
+| =GprParams.oracle= | 0 | =PotentialSpec= |  | Ground truth. Required unless model is set. |
+| =GprParams.sigmaLoFactor= | 1 | =Float64= | =1.0= | Answer from the model below this multiple of its likelihood noise. |
+| =GprParams.sigmaHiFactor= | 2 | =Float64= | =20.0= | Above this multiple of the likelihood noise the oracle still answers, but the model does not learn the row. |
+| =GprParams.certifyBelowForce= | 3 | =Float64= | =0.0= | A largest predicted force component under this forces a ground-truth call, so a driver's convergence claim is checked rather than trusted. Non-positive disables the certificate, which leaves a driver free to converge on the surrogate's own minimum. |
+| =GprParams.refitTrainingRevisions= | 4 | =UInt64= | =5= | Refit cadence in training-set appends; 0 refits whenever rows are added. |
+| =GprParams.enginePath= | 5 | =Text= | =""= | Engine library of the learning surrogate; empty => the host's search. |
+| =GprParams.model= | 6 | =GprModelParams= |  | Serve this fixed model; oracle stays unset. |
+
+*** struct GprModelParams
+
+A Gaussian-process model of a potential energy surface: restored from a trained-state file, or fitted once to a file of energies and gradients.
+The covariance is squared exponential in the inverse interatomic distances, with one length scale per pair of atom types, over energies and their Cartesian gradients: O.-P. Koistinen, V. Ásgeirsson, A. Vehtari and H. Jónsson, J. Chem. Theory Comput. 15, 6738 (2019), doi:10.1021/acs.jctc.9b00692.
+Files and values are in eV and Angstrom.
+Exactly one of modelPath and trainingPath is set.
+A trained-state file holds the rows, the atoms and the fitted hyperparameters, so the fields from process to useRigidNullDeflation describe a fit: with modelPath a host refuses a value other than the default instead of ignoring it.
+The defaults are those of gpr_model_config_defaults() in gpridge 1.5.
+A fit through its C interface does not read magn_sigma2, const_sigma2, prior_mu, prior_nu and prior_s2 of gpr_model_config_t, so they have no field here.
+
+| Member | Ordinal | Type | Default | Description |
+|-
+| =GprModelParams.modelPath= | 0 | =Text= | =""= | Trained state written by gpridge (gp-state.npz, format version 1). |
+| =GprModelParams.trainingPath= | 1 | =Text= | =""= | NumPy .npz archive of rows: R, E, G = dE/dR and atomic_numbers; optional is_frozen and atom_types. |
+| =GprModelParams.libraryPath= | 2 | =Text= | =""= | Shared library of gpridge; empty => environment, then the library name. |
+| =GprModelParams.process= | 3 | =Process= | =gaussian= | Process of the fit. studentT takes neither random features nor rigid-motion deflation, and fits only to maximumAPosteriori. |
+| =GprModelParams.fitObjective= | 4 | =FitObjective= | =maximumAPosteriori= | Objective of the hyperparameter fit. |
+| =GprModelParams.priorMean= | 5 | =PriorMean= | =constant= | Mean the process corrects. |
+| =GprModelParams.likelihoodNoiseVariance= | 6 | =Float64= | =1e-4= | Variance of the noise on an energy (eV^2) and on a gradient component ((eV/Angstrom)^2); the model has one value for both. |
+| =GprModelParams.maxIterations= | 7 | =UInt32= | =400= | Iteration limit of the hyperparameter fit, a C int in gpridge. |
+| =GprModelParams.functionTolerance= | 8 | =Float64= | =1e-3= | Tolerance of the hyperparameter fit on the objective. |
+| =GprModelParams.solutionTolerance= | 9 | =Float64= | =1e-3= | Tolerance of the hyperparameter fit on the log hyperparameters. |
+| =GprModelParams.studentTShape= | 10 | =Float64= | =1e-20= | Shape of the inverse-gamma prior of the signal variance; process studentT only. |
+| =GprModelParams.studentTScale= | 11 | =Float64= | =1e-20= | Scale of the inverse-gamma prior of the signal variance; process studentT only. |
+| =GprModelParams.frozenActivationRadius= | 12 | =Float64= | =0.0= | Frozen atoms closer than this to a moving atom in any training row enter the model; 0 takes every frozen atom. |
+| =GprModelParams.rffFeatures= | 13 | =Common.FeatureCount= |  | Random-feature approximation of the posterior; disabled => exact. A count needs two training values (energies and gradient components) per feature. Process gaussian only. |
+| =GprModelParams.rffForceToleranceFraction= | 14 | =Float64= | =0.0= | Held-out force error autoSelect accepts, as a fraction; 0 => derived from the noise. |
+| =GprModelParams.useRigidNullDeflation= | 15 | =Bool= | =false= | Deflate rigid motions from the training factorization. Process gaussian only. |
+| =GprModelParams.posteriorSolver= | 16 | =PosteriorSolver= | =libraryDefault= | Factorization behind the predictions. |
+| =GprModelParams.jitterVariance= | 17 | =Float64= | =1e-4= | Added to the covariance diagonal, as a fraction of the variance of the training energies. A trained-state file does not record it. |
+| =GprModelParams.answerOutsideSupport= | 18 | =Bool= | =false= | A geometry whose correlation with every training row is below exp(-1/2) is outside the support of the model: refuse it, or answer it with the variance the model gives there. |
+| =GprModelParams.predictVariance= | 19 | =Bool= | =true= | Return the predictive variance of the energy, noise included, with each answer. |
+
+*** enum GprModelParams.Process
+
+| Enumerant | Ordinal | Description |
+|-
+| =GprModelParams.Process.gaussian= | 0 | The =gaussian= value of =enum Process=. |
+| =GprModelParams.Process.studentT= | 1 | Signal variance marginalized over an inverse-gamma prior. |
+
+*** enum GprModelParams.FitObjective
+
+| Enumerant | Ordinal | Description |
+|-
+| =GprModelParams.FitObjective.maximumAPosteriori= | 0 | Marginal likelihood times the length-scale priors. |
+| =GprModelParams.FitObjective.marginalLikelihood= | 1 | Marginal likelihood alone; process gaussian only. |
+
+*** enum GprModelParams.PriorMean
+
+| Enumerant | Ordinal | Description |
+|-
+| =GprModelParams.PriorMean.constant= | 0 | Mean of the training energies. |
+| =GprModelParams.PriorMean.zbl= | 1 | Ziegler-Biersack-Littmark screened nuclear repulsion. |
+| =GprModelParams.PriorMean.morse= | 2 | Morse pair terms. |
+
+*** enum GprModelParams.PosteriorSolver
+
+| Enumerant | Ordinal | Description |
+|-
+| =GprModelParams.PosteriorSolver.libraryDefault= | 0 | The =libraryDefault= value of =enum PosteriorSolver=. |
+| =GprModelParams.PosteriorSolver.hsSvd= | 1 | Stable basis of the Gaussian kernel. |
+| =GprModelParams.PosteriorSolver.cholesky= | 2 | The =cholesky= value of =enum PosteriorSolver=. |
 
 *** struct LammpsParams
 
@@ -2913,8 +2982,8 @@ Geometry arrives per step via ForceInput; these fields fix the interaction model
 | =LammpsParams.suffix= | 9 | =Text= | =""= | Accelerator suffix (omp/gpu/kk) when compiled in. |
 | =LammpsParams.mdConfig= | 10 | =LammpcMdConfig= |  | No comment in the schema. |
 | =LammpsParams.boundaryConstraint= | 11 | =LammpcBoundaryConfig= |  | No comment in the schema. |
-| =LammpsParams.openmpThreads= | 12 | =UInt32= | =1 $Common.meta( aliases = [(format = "ini", section = "Potential", key = "lammps_threads")] )= | No comment in the schema. |
-| =LammpsParams.enableLogging= | 13 | =Bool= | =false $Common.meta( aliases = [(format = "ini", section = "Potential", key = "lammps_logging")] )= | No comment in the schema. |
+| =LammpsParams.openmpThreads= | 12 | =UInt32= | =1= | No comment in the schema. |
+| =LammpsParams.enableLogging= | 13 | =Bool= | =false= | No comment in the schema. |
 
 *** struct LennardJonesParams
 
@@ -2925,8 +2994,8 @@ Geometry, species and units remain on ForceInput.
 |-
 | =LennardJonesParams.u0= | 0 | =Float64= | =1.0= | No comment in the schema. |
 | =LennardJonesParams.psi= | 1 | =Float64= | =1.0= | No comment in the schema. |
-| =LennardJonesParams.cutoff= | 2 | =Float64= | =15.0 $Common.meta( aliases = [(format = "ini", section = "Potential", key = "pair_cutoff")] )= | No comment in the schema. |
-| =LennardJonesParams.switchWidth= | 3 | =Float64= | =0.0 $Common.meta( aliases = [(format = "ini", section = "Potential", key = "pair_switch_width")] )= | No comment in the schema. |
+| =LennardJonesParams.cutoff= | 2 | =Float64= | =15.0= | No comment in the schema. |
+| =LennardJonesParams.switchWidth= | 3 | =Float64= | =0.0= | No comment in the schema. |
 
 *** struct MorseParams
 
@@ -2935,8 +3004,8 @@ Geometry, species and units remain on ForceInput.
 | =MorseParams.de= | 0 | =Float64= | =0.7102= | No comment in the schema. |
 | =MorseParams.a= | 1 | =Float64= | =1.6047= | No comment in the schema. |
 | =MorseParams.re= | 2 | =Float64= | =2.897= | No comment in the schema. |
-| =MorseParams.cutoff= | 3 | =Float64= | =9.5 $Common.meta( aliases = [(format = "ini", section = "Potential", key = "pair_cutoff")] )= | No comment in the schema. |
-| =MorseParams.switchWidth= | 4 | =Float64= | =0.0 $Common.meta( aliases = [(format = "ini", section = "Potential", key = "pair_switch_width")] )= | No comment in the schema. |
+| =MorseParams.cutoff= | 3 | =Float64= | =9.5= | No comment in the schema. |
+| =MorseParams.switchWidth= | 4 | =Float64= | =0.0= | No comment in the schema. |
 
 *** struct ZBLParams
 
@@ -2949,19 +3018,19 @@ Geometry, species and units remain on ForceInput.
 
 | Member | Ordinal | Type | Default | Description |
 |-
-| =XTBParams.method= | 0 | =Text= | ="gfn2" $Common.meta( aliases = [ (format = "ini", section = "RgpotPot", key = "xtb_paramset"), (format = "ini", section = "XTBPot", key = "paramset") ] )= | gfn0, gfn1, gfn2 or gfnff. |
-| =XTBParams.accuracy= | 1 | =Float64= | =1.0 $Common.meta( aliases = [ (format = "ini", section = "RgpotPot", key = "xtb_accuracy"), (format = "ini", section = "XTBPot", key = "accuracy") ] )= | No comment in the schema. |
-| =XTBParams.electronicTemperature= | 2 | =Float64= | =300.0 $Common.meta( aliases = [ (format = "ini", section = "RgpotPot", key = "xtb_electronic_temperature"), (format = "ini", section = "XTBPot", key = "electronic_temperature") ] )= | Kelvin. |
-| =XTBParams.maxIterations= | 3 | =Int32= | =250 $Common.meta( aliases = [ (format = "ini", section = "RgpotPot", key = "xtb_max_iterations"), (format = "ini", section = "XTBPot", key = "max_iterations") ] )= | No comment in the schema. |
-| =XTBParams.charge= | 4 | =Float64= | =0.0 $Common.meta( aliases = [ (format = "ini", section = "RgpotPot", key = "xtb_charge"), (format = "ini", section = "XTBPot", key = "charge") ] )= | No comment in the schema. |
-| =XTBParams.uhf= | 5 | =Int32= | =0 $Common.meta( aliases = [ (format = "ini", section = "RgpotPot", key = "xtb_uhf"), (format = "ini", section = "XTBPot", key = "uhf") ] )= | No comment in the schema. |
+| =XTBParams.method= | 0 | =Text= | ="gfn2"= | gfn0, gfn1, gfn2 or gfnff. |
+| =XTBParams.accuracy= | 1 | =Float64= | =1.0= | No comment in the schema. |
+| =XTBParams.electronicTemperature= | 2 | =Float64= | =300.0= | Kelvin. |
+| =XTBParams.maxIterations= | 3 | =Int32= | =250= | No comment in the schema. |
+| =XTBParams.charge= | 4 | =Float64= | =0.0= | No comment in the schema. |
+| =XTBParams.uhf= | 5 | =Int32= | =0= | No comment in the schema. |
 
 *** struct EamTableParams
 
 | Member | Ordinal | Type | Default | Description |
 |-
-| =EamTableParams.tablePath= | 0 | =Text= | ="" $Common.meta( aliases = [(format = "ini", section = "RgpotPot", key = "table_path")] )= | No comment in the schema. |
-| =EamTableParams.tableFormat= | 1 | =Text= | ="setfl" $Common.meta( aliases = [(format = "ini", section = "RgpotPot", key = "table_format")] )= | No comment in the schema. |
+| =EamTableParams.tablePath= | 0 | =Text= | =""= | No comment in the schema. |
+| =EamTableParams.tableFormat= | 1 | =Text= | ="setfl"= | No comment in the schema. |
 
 *** struct TBLiteParams
 
@@ -2993,10 +3062,7 @@ Geometry, species and units remain on ForceInput.
 
 *** struct D2Params
 
-S.
-Grimme, J.
-Comput.
-Chem. 27, 1787 (2006), doi:10.1002/jcc.20495, with the tables of the dftd3 program.
+S. Grimme, J. Comput. Chem. 27, 1787 (2006), doi:10.1002/jcc.20495, with the tables of the dftd3 program.
 The defaults are BLYP.
 A non-empty functional takes s6 and d from dftd3's D2 table instead of the fields.
 
@@ -3262,9 +3328,9 @@ Mirrors lammpc_boundary.h hyperplane / hard-boundary controls.
 
 | Member | Ordinal | Type | Default | Description |
 |-
-| =ExternalPotParams.executablePath= | 0 | =Text= | ="ext_pot" $Common.meta( aliases = [(format = "ini", section = "Potential", key = "ext_pot_path")] )= | No comment in the schema. |
-| =ExternalPotParams.potentialsDirectory= | 1 | =Text= | ="." $Common.meta( aliases = [(format = "ini", section = "Potential", key = "potentials_path")] )= | No comment in the schema. |
-| =ExternalPotParams.mpiPollPeriodSeconds= | 2 | =Float64= | =0.0 $Common.meta( aliases = [(format = "ini", section = "Potential", key = "mpi_poll_period")] )= | No comment in the schema. |
+| =ExternalPotParams.executablePath= | 0 | =Text= | ="ext_pot"= | No comment in the schema. |
+| =ExternalPotParams.potentialsDirectory= | 1 | =Text= | ="."= | No comment in the schema. |
+| =ExternalPotParams.mpiPollPeriodSeconds= | 2 | =Float64= | =0.0= | No comment in the schema. |
 | =ExternalPotParams.mpiRank= | 3 | =Int32= | =0= | No comment in the schema. |
 
 *** struct PluginPotentialParams
@@ -3275,10 +3341,10 @@ Explicit union arm for third-party / runtime-loaded plugin potentials.
 |-
 | =PluginPotentialParams.pluginName= | 0 | =Text= |  | No comment in the schema. |
 | =PluginPotentialParams.pluginVersion= | 1 | =Text= | =""= | No comment in the schema. |
-| =PluginPotentialParams.libraryPath= | 2 | =Text= | ="" $Common.meta( aliases = [ (format = "toml", section = "oracle.plugin", key = "library_path"), (format = "ini", section = "RgpotPot", key = "engine_library"), (format = "ini", section = "PluginPotential", key = "library_path") ], cliFlags = ["--potential-library"] )= | No comment in the schema. |
+| =PluginPotentialParams.libraryPath= | 2 | =Text= | =""= | No comment in the schema. |
 | =PluginPotentialParams.schemaId= | 3 | =Text= | =""= | No comment in the schema. |
 | =PluginPotentialParams.opaquePayload= | 4 | =Data= |  | No comment in the schema. |
-| =PluginPotentialParams.paramsPath= | 5 | =Text= | ="" $Common.meta( aliases = [ (format = "toml", section = "oracle.plugin", key = "params_path"), (format = "ini", section = "RgpotPot", key = "params_path"), (format = "ini", section = "PluginPotential", key = "params_path") ], cliFlags = ["--potential-params"] )= | No comment in the schema. |
+| =PluginPotentialParams.paramsPath= | 5 | =Text= | =""= | No comment in the schema. |
 
 *** struct CommonMethodPatch
 

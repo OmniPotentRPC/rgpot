@@ -52,6 +52,7 @@ potential from the params message) and =rgpot::engine::backend_name=.
 | =libmopac_engine= | =BuiltinParams= | =mopac= | MOPAC; =name= is empty or =mopac=, =library= is the path of =libmopacc= |
 | =libnwchem_engine= | =NWChemParams= | =nwchem= | NWChem through =libnwchemc= |
 | =libcpmd_engine= | =CPMDParams= | =cpmd= | CPMD through =libcpmdc= |
+| =libgpr_model_engine= | =GprParams= | =gpr_model= | the fixed Gaussian-process model of =model=, through =libgpridge=; =create= refuses =oracle= |
 | =libskala_engine= | =NWChemParams= | =skala= | Skala XC on NWChem; reads =basis=, =charge=, =multiplicity=, =enginePath= and =nwchemRoot= |
 | =libpotlibc_engine= | =RgpotPotlibcConfigV1= or =RgpotPotlibcConfigV2= | =potlibc= | one fixed-size or variable-size surface from the potlibc catalog |
 | =libcoupled_well_engine= | =RgpotCoupledWellConfigV1= or =RgpotCoupledWellConfigV2= | =coupled-well= | one atom on the analytic two-coordinate coupled well; the message carries the atomic number and the four parameters |
@@ -582,14 +583,16 @@ size_t rgpot_engine_model_digest(const RgpotEnginePot *pot, char *buf, size_t le
   digits copied to =buf= (at most =len - 1= bytes, NUL-terminated); 0 when the
   backend has no model file.
 - Errors :: returns 0 and writes an empty string when =pot= is null, the backend
-  has no model file (every library except UMA and Metatomic), or the file cannot
-  be read.
+  has no model file (every library except UMA, Metatomic and the
+  Gaussian-process model), or the file cannot be read.
 
 Optional symbol.
 The digest is computed on the first request and kept for the life of the handle,
 including a failed read.
 For =libuma_engine= it is the digest of the =.pt2=; the digest of the weights
 inside it is package metadata, under UMA checkpoint provenance below.
+For =libgpr_model_engine= it is the digest of the trained state at =modelPath=,
+or of the archive at =trainingPath= that the model was fitted to.
 May run at any time.
 
 *** =rgpot_engine_set_num_threads=
@@ -630,9 +633,9 @@ int rgpot_engine_set_charge_spin(RgpotEnginePot *pot, int charge, int spin);
 - Outputs :: 0 on success; the next evaluations use the new values.
 - Errors :: returns 1 for a null =pot= or negative =spin= (no message).
   Returns 3 for a backend without a charge or spin, with
-  =backend has no charge or spin to change= in =rgpot_engine_last_error=: the
-  classical, MOPAC, NWChem and XTB libraries, and Metatomic with a model that
-  reads neither.
+  =backend has no charge or spin to change= in =rgpot_engine_last_error=: every
+  library except UMA, Metatomic and Skala, and Metatomic with a model that reads
+  neither.
   Returns 3 for a value the backend or task cannot take (for example =spin= 0 on
   Metatomic or Skala, or =spin= above 100 on UMA), with the reason in
   =rgpot_engine_last_error=; the values in force do not change.
@@ -953,6 +956,14 @@ jet.
 
 No engine in this repository implements this set; the entries state what the
 header requires.
+=libgpr_engine= of gpridge implements it.
+
+The surrogate is a function of the positions.
+The atomic numbers and the box of the first evaluation on a handle belong to it,
+and an engine need not compare those of a later call with them, so a host
+creates one handle per system.
+=rgpot::EnginePot= declares no incorporation boundary, so a learning engine
+answers it from the oracle at every call.
 
 *** =RgpotEngineGprGate=
 
@@ -972,8 +983,10 @@ A predicted force magnitude below =certifyBelowForce= forces a ground-truth
 call; a non-positive value disables this check.
 =refitTrainingRevisions= is the refit cadence in training-set appends; 0 refits
 at every incorporation boundary.
-The header marks the structure as interim, to be replaced by a Cap'n Proto
-=GprParams= arm.
+=GprParams= of =Potentials.capnp= carries the same settings and names the
+oracle.
+The structure is for a host that writes no Cap'n Proto and registers its oracle
+with =rgpot_engine_set_callbacks=.
 
 *** =rgpot_engine_model_state=
 
@@ -1076,6 +1089,8 @@ int rgpot_engine_hint(RgpotEnginePot *pot, const void *msg, size_t msg_len,
 
 Optional symbol.
 For learning engines it is also the host-initiated incorporation boundary.
+A NULL =msg= with =msg_len= 0 changes no setting and declares the boundary
+alone; it succeeds when no acquired point waits for one.
 Must not run concurrently with another call on the same handle.
 
 *** =RgpotEngineNeighborOptions=
@@ -1120,7 +1135,7 @@ No engine returns 0 for a value its model does not receive.
 | =libuma_engine= | graph inputs of every call; =UmaParams.charge= and =spin= at create |
 | =libmetatomic_engine= | system data the model declares; =MetatomicParams.charge= and =spin= at create |
 | =libskala_engine= | the NWChem input of the next call; =NWChemParams.charge= and =multiplicity= at create |
-| =libclassical_engine=, =libmopac_engine=, =libnwchem_engine=, =libxtb_engine= | none, so 3 for any value |
+| =libclassical_engine=, =libcomposite_engine=, =libmopac_engine=, =libnwchem_engine=, =libcpmd_engine=, =libgpr_model_engine=, =libxtb_engine= | none, so 3 for any value |
 
 A UMA package records the charge and spin it was exported for, and the next
 force call reports a mismatch.
@@ -1664,6 +1679,11 @@ a host that does call =dlclose= on them leaves them mapped.
   Angstrom).
 - =EngineEvaluation= :: Output containing =energy= (eV) and =forces=
   (eV/Angstrom, row-major =[n_atoms, 3]=).
+- =EnginePrediction= :: Output containing =energy=, =forces= and =variance=, the
+  engine's uncertainty estimate as =rgpot_engine_force= wrote it: the variance
+  of the energy in eV^2 for a fitted model or a sampled energy, and 0 for an
+  engine that has none.
+  The struct is =#[non_exhaustive]=.
 - =EnginePotential::load(path, config)= /
   =EnginePotential::from_symbols(symbols, config)= :: =load= takes the resident
   registry entry for =path=, opening the file on first use.
@@ -1697,6 +1717,13 @@ a host that does call =dlclose= on them leaves them mapped.
   panics inside native code that holds it.
   The first call that finds it poisoned returns =EngineError::Lock= and poisons
   its handle the same way, without calling into native code.
+- =EnginePotential::force_with_variance(&request, transform)= and
+  =EnginePotential::force_batch_with_variance(&atomic_numbers, &positions, &boxes, transform)=
+  :: The same calls with one =EnginePrediction= per system.
+  The calls that return an =EngineEvaluation= pass a NULL variance to the
+  engine, so it need not compute one.
+  A variance that is negative or not finite is =EngineError::Invalid=.
+  =EngineSession= has both methods too.
 - =EngineSession= :: Owns the callbacks of one =EnginePotential=.
   It borrows a =CoordinateTransform= only for the duration of each =force= or
   =force_batch= call and never keeps it.
@@ -1759,6 +1786,8 @@ a host that does call =dlclose= on them leaves them mapped.
   caps struct ends before the field.
 - =EnginePotential::into_potential(self)= :: Converts the instance into a =PotentialImpl= callback handle, serializes calls to its engine instance, and registers an analytic callback on the underlying =rgpot_potential_t= only when both =rgpot_engine_caps= and =rgpot_engine_hvp= are exported and =analytic_hvp=
   is true.
+  The handle asks for the variance at every call and writes it to
+  =output->variance= as the engine reports it.
 - =unsafe EnginePotential::unload(path)= :: Removes the registry entry of a
   plugin that declared itself unload-safe and calls =dlclose=, as described
   under the plugin lifetime above.
