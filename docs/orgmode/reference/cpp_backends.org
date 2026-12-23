@@ -2476,7 +2476,7 @@ After the variables each search tries =lib<stem>.so=, =./lib<stem>.so=, the
 =.dylib= names and =<stem>.dll=, then the directories of =EON_POTENTIALS_PATH=
 and =RGPOT_ENGINE_PATH=.
 - Errors ::
-  =std::invalid_argument= for bytes that are not a =PotentialConfig= message, for the =none=, =gpr=, =potlib= and =external= arms (rgpot has no backend for them), for =d3=, =d4=, =tblite=, =skala=, =cp2k= and =expr= in a build without =-Dwith_dftd3=,
+  =std::invalid_argument= for bytes that are not a =PotentialConfig= message, for the =none=, =gpr=, =potlib= and =external= arms (rgpot has no backend for them), for the =eamTable= arm (=rgpot::EAMTablePot= takes the table file instead), for =d3=, =d4=, =tblite=, =skala=, =cp2k= and =expr= in a build without =-Dwith_dftd3=,
   =-Dwith_dftd4=, =-Dwith_tblite=, =-Dwith_skala=, =-Dwith_cp2k= or
   =-Dwith_expr= (the message names the option), for a =mopac= arm that sets
   =epsilon=, =solver=, =extraKeywords= or =cell= (=MOPACPot= takes none of

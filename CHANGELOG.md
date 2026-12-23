@@ -268,6 +268,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- `Potentials.capnp` and `common.capnp` follow rgconf 0.4.0, which only adds to them.
+  New are the `eamTable` arm of `PotentialConfig` with `EamTableParams`, `PotentialConfig.ranksPerImage`, `PluginPotentialParams.paramsPath` and the fields of `LammpcMdPatch`; `protocolMinor` is 7.
+  No potential of rgpot reads them yet, and `rgpot::makePotential` refuses an `eamTable` arm by name.
+  In the Rust module of the `schema` feature, the `Which` of `PotentialConfig` has two more variants than in 3.8.0, `Qmcpack` and `EamTable`, so a `match` on it without a wildcard arm needs both.
 - Upgrade `rgpot-pair` to `rgsafemath-core` 0.10.1 and add a zero-instruction `round_barrier` and function-scoped Clang contraction pragma to `rgpot::lr::Neumaier` (`CppCore/rgpot/LongRange/Compensate.hpp`) so `-O3` inlining stays active under `-ffp-contract=fast` while preserving exact Neumaier compensation.
 - `rgpot.lammps.FixExternal` raises `ValueError` on a periodic LAMMPS box
   when `virial="auto"` and the potential reports `caps()["periodic"]` as

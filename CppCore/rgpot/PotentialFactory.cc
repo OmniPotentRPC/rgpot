@@ -480,6 +480,10 @@ std::unique_ptr<PotentialBase> makePotential(const ::PotentialConfig::Reader &cf
     throw std::invalid_argument(
         "makePotential: the external arm runs an eOn-style external program, "
         "which rgpot does not host");
+  case ::PotentialConfig::EAM_TABLE:
+    throw std::invalid_argument(
+        "makePotential: the eamTable arm has no factory entry; "
+        "rgpot::EAMTablePot takes the table file");
   }
   throw std::invalid_argument("makePotential: the " +
                               rgpot::rpc::potentialConfigArm(cfg) +
