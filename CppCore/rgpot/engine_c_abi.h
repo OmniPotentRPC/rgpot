@@ -155,7 +155,8 @@ typedef struct {
   unsigned version; /**< RGPOT_ENGINE_GPR_GATE_VERSION */
   /** Answer from the model below this multiple of its likelihood noise. */
   double sigmaLoFactor;
-  /** Above this multiple the geometry is not learned from. */
+  /** Above this multiple the geometry is not learned from. Positive
+   *  infinity sets no bound, which a model without training data needs. */
   double sigmaHiFactor;
   /** Predicted force magnitude under this (eV/Angstrom) forces a
    *  ground-truth call, so a driver's convergence claim is checked

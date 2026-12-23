@@ -30258,6 +30258,10 @@ The settings of that mode are `sigmaLoFactor`, `sigmaHiFactor`,
 `certifyBelowForce`, `refitTrainingRevisions` and `enginePath`.
 One of them beside `model` is refused by its name when it differs from its
 default.
+In a message for the learning engine itself, `sigmaHiFactor` can be positive
+infinity, which sets no upper bound on the uncertainty of a geometry that the
+model learns from.
+Its default of 20 is the value of a message that leaves the field out.
 
 Each accepted `configure` builds a new `GPRPot` and replaces the previous one; a
 rejected one returns `ok=false` with the reason and changes nothing.
@@ -34766,6 +34770,10 @@ answers it from the oracle at every call.
 
 The model answers below `sigmaLoFactor` times its noise.
 Above `sigmaHiFactor` times its noise the geometry is not learned from.
+Positive infinity sets no upper bound.
+A model with few training geometries is that uncertain nearly everywhere, and a
+finite bound then keeps out the geometries that it needs, so a host that starts
+without training data sets infinity.
 A predicted force magnitude below `certifyBelowForce` forces a ground-truth
 call; a non-positive value disables this check.
 `refitTrainingRevisions` is the refit cadence in training-set appends; 0 refits
@@ -39383,7 +39391,7 @@ The fields from sigmaLoFactor to enginePath belong to the learning surrogate; wi
 |-
 | `GprParams.oracle` | 0 | `PotentialSpec` |  | Ground truth. Required unless model is set. |
 | `GprParams.sigmaLoFactor` | 1 | `Float64` | `1.0` | Answer from the model below this multiple of its likelihood noise. |
-| `GprParams.sigmaHiFactor` | 2 | `Float64` | `20.0` | Above this multiple of the likelihood noise the oracle still answers, but the model does not learn the row. |
+| `GprParams.sigmaHiFactor` | 2 | `Float64` | `20.0` | Above this multiple of the likelihood noise the oracle still answers, but the model does not learn the row. Positive infinity sets no bound. A model with few rows is this uncertain nearly everywhere, and a finite bound then keeps out the rows that it needs, so a host that starts without training data sends infinity. The default keeps the meaning of a message that leaves the field out. |
 | `GprParams.certifyBelowForce` | 3 | `Float64` | `0.0` | A largest predicted force component under this forces a ground-truth call, so a driver's convergence claim is checked rather than trusted. Non-positive disables the certificate, which leaves a driver free to converge on the surrogate's own minimum. |
 | `GprParams.refitTrainingRevisions` | 4 | `UInt64` | `5` | Refit cadence in training-set appends; 0 refits whenever rows are added. |
 | `GprParams.enginePath` | 5 | `Text` | `""` | Engine library of the learning surrogate; empty => the host's search. |
@@ -43165,7 +43173,7 @@ Library, CLI and crate behaviour are unchanged.
 
 `EAMPot` (`EAMCell` in LAMMPS, PLUMED and `rgpot-eval`) reads the whole cell and sums every periodic image within the cutoff. It read only the diagonal of the cell and took one image of each partner, so energy and forces were wrong without a message in a tilted cell of any size and in a cell with an edge of at most twice the cutoff: four aluminium atoms near the fcc sites of a cubic 4.05 Angstrom cell gave -5.186 eV for -12.076 eV. A tilted cell now has a stress as well.
 
-`CPMDPot` and `NWChemPot` refuse a `libcpmdc` or `libnwchemc` that reports a different ABI generation, and try the next candidate library. The refusal names the generation the library reports. A library that does not export `cpmdc_abi_version` or `nwchemc_abi_version` still loads, because those symbols are not in every release and the generation of those libraries is still the one the headers name. `CP2KPot` and `MOPACPot` use the same comparison and also try the next candidate after a generation refusal.
+`CPMDPot` and `NWChemPot` refuse a `libcpmdc` or `libnwchemc` that reports a different ABI generation, and try the next candidate library. The refusal names the generation rgpot speaks and the one the library reports. A library that does not export `cpmdc_abi_version` or `nwchemc_abi_version` still loads, because those symbols are not in every release and the generation of those libraries is still the one the headers name. `CP2KPot` and `MOPACPot` use the same comparison and also try the next candidate after a generation refusal.
 
 The Rust engine loader returns the engine's uncertainty estimate: `EnginePotential` and `EngineSession` have `force_with_variance` and `force_batch_with_variance`, which return an `EnginePrediction`.
 The handle of `EnginePotential::into_potential` writes that estimate to `output->variance`; it used to write 0.
@@ -43198,6 +43206,7 @@ contradicts itself throws `std::invalid_argument`.
 
 The `gpr` arm of `PotentialConfig` can name a fixed Gaussian-process model in the new `GprParams.model`: a trained state of gpridge or an archive of energies and gradients, with the options of the fit.
 `GprParams.enginePath` names the engine library of the learning surrogate.
+The documentation of `GprParams.sigmaHiFactor` and of `RgpotEngineGprGate` names positive infinity as the value that sets no upper bound; the default stays 20.
 
 The native MSYS2 job of the CI builds in the UCRT64 environment. MSYS2 ships no gfortran and no Eigen for MINGW64.
 

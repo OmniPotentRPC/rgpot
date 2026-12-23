@@ -979,6 +979,10 @@ answers it from the oracle at every call.
 
 The model answers below =sigmaLoFactor= times its noise.
 Above =sigmaHiFactor= times its noise the geometry is not learned from.
+Positive infinity sets no upper bound.
+A model with few training geometries is that uncertain nearly everywhere, and a
+finite bound then keeps out the geometries that it needs, so a host that starts
+without training data sets infinity.
 A predicted force magnitude below =certifyBelowForce= forces a ground-truth
 call; a non-positive value disables this check.
 =refitTrainingRevisions= is the refit cadence in training-set appends; 0 refits
