@@ -948,8 +948,8 @@ void forceStage(const HalfList &list, const double *densities, double *forces,
 - Units :: none.
 - Outputs :: true when the last force call kept the Verlet list, because no atom
   had moved by more than half the skin.
-  A cell that =rgpot::EAMPot= or =rgpot::SuttonChenPot= sums over its images has
-  no list, and the result is false.
+  A cell that =rgpot::EAMPot=, =rgpot::SuttonChenPot= or =rgpot::TersoffSiC=
+  sums over its images has no list, and the result is false.
 - Errors :: none.
 
 *** =.retainedPairs=
@@ -998,7 +998,8 @@ void setHeldSkin(double skin);
 - Outputs :: a positive skin keeps one list until an atom has moved by more than
   skin/2, or the cell or the atom count changes. 0, the default, rebuilds the
   pairs on every call.
-  Each call drops the list held before.
+  Each call drops the list held before, and so does a force call on a cell that
+  is summed over its images.
 - Errors :: throws =std::invalid_argument= when =skin= is negative or not
   finite.
 
@@ -1048,6 +1049,8 @@ void energyAndGradient(const double *positions, const int *atomic_numbers,
   each atom has moved by at most half its skin and the cell is unchanged.
   That list is an =nlist::NeighborList=, which rebuilds on any cell change,
   unlike the variable-cell rule of =nlist::Builder=.
+  A cell with a face spacing of at most twice the cutoff is summed over every
+  image in range, and =neighbors= is cleared.
 - Errors :: throws
   =std::invalid_argument= for a null =energy=, or for a null =positions=, =box= or =gradient= when =n_atoms=
   > 0.
@@ -1866,7 +1869,7 @@ StillingerWeberSi();
 - Outputs :: Stillinger-Weber silicon with the 1985 published parameters.
   The cutoff is =kCut * kSigma=.
   Atomic numbers are not read.
-  The cell is periodic in every direction.
+  The cell is periodic in every direction and can have any shape and size.
   A call writes the stress when =ForceInput::compute_stress= is true.
   =locality=, =densityStage= and =forceStage= evaluate one host's owned atoms on
   a full neighbour list; see those entries.
@@ -1937,7 +1940,7 @@ TersoffSiC();
   carbide.
   The taper runs from 2.7 to 3.0 Angstrom for silicon and from 1.8 to 2.1
   Angstrom for carbon; a mixed pair takes the geometric mean of each.
-  The cell is periodic in every direction.
+  The cell is periodic in every direction and can have any shape and size.
   A call writes the stress when =ForceInput::compute_stress= is true.
   =locality=, =densityStage= and =forceStage= evaluate one host's owned atoms on
   a full neighbour list; see those entries.
@@ -1957,7 +1960,8 @@ TersoffSiC();
 - Units :: the list's cutoff and skin are in Angstrom.
 - Outputs :: the Verlet list =forceImpl= keeps after =setHeldSkin= with a
   positive skin.
-  It is not built until such a call.
+  It is not built until such a call, nor after a call on a cell that is summed
+  over its images.
 - Errors :: none.
 
 *** =rgpot::TersoffSiC::densityStage=

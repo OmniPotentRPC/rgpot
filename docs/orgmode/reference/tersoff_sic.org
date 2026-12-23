@@ -36,7 +36,7 @@ The inner cutoffs and the outer cutoffs are each mixed as geometric means.
 ** Calls
 
 Lengths are Angstrom and the energy is eV.
-The cell is periodic in each direction.
+The cell is periodic in each direction and can have any shape and size.
 =forceImpl= writes the force, which is minus the gradient.
 =energyAndGradient= writes the energy and dE/dx for one configuration.
 =energyAndGradientBatch= writes both for several configurations that share one
@@ -70,6 +70,12 @@ That layer starts empty, so it is not reused across configurations.
 Its skin is the same default.
 Species and kind scratch stay =thread_local=.
 
+The layer keeps one image of each partner, which is the whole sum while twice
+the cutoff is below every face spacing of the cell.
+A call on a shorter cell takes the images from =nlist::visitInclusiveHalfImages=
+instead, an atom's own images included, and keeps no list.
+An edge of length zero in a cell at right angles is an open direction.
+
 ** Held list on the force path
 
 By default (held skin 0) =forceImpl= keeps no =nlist::NeighborList= and uses the
@@ -82,6 +88,7 @@ last build, or when the cell or the atom count changes.
 =setHeldSkin(0)= drops the list and goes back to the default.
 A negative or non-finite skin throws =std::invalid_argument=.
 =heldList()= returns the list, so a caller can see when it was last built.
+A call on a cell that is summed over its images drops the list.
 
 The instance always reports =Reentrancy::PerInstance=.
 With a positive held skin it also reports =perImageInstances=, since a call
@@ -116,8 +123,8 @@ It is row-major and symmetric, in eV/Angstrom^3.
 A compressed cell has negative diagonal entries, the sign ASE uses.
 For the LAMMPS virial W, sigma = -W / V.
 
-The virial adds d ⊗ g for each folded bond vector d, where g is the energy
-gradient with respect to d.
+The virial adds d ⊗ g for each bond vector d, where g is the energy gradient
+with respect to d.
 Each bond i-j adds its radial term, and each bond i-k in the bond order of i-j
 adds the angular and cutoff terms of both bonds.
 That sum is the many-body virial of Thompson, Plimpton and Mattson, J. Chem.

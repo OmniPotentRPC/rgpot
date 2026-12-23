@@ -492,26 +492,16 @@ void StillingerWeberPot::compute(const ForceInput &in, ForceOut *out,
     }
   }
 
-  // Fewer than two atoms has no pair and no angle. The zeros below are the
-  // result, and every check that can throw has already returned.
-  if (n < 2) {
+  if (n == 0) {
     out->variance = 0.0;
     StressAccumulator stress(in, out);
     out->energy = 0.0;
-    for (std::size_t i = 0; i < in.nAtoms * 3; ++i) {
-      out->F[i] = 0.0;
-    }
-    if (atoms != nullptr && atoms->energy != nullptr) {
-      std::fill(atoms->energy, atoms->energy + in.nAtoms, 0.0);
-    }
-    if (atoms != nullptr && atoms->virial != nullptr) {
-      std::fill(atoms->virial, atoms->virial + 6 * in.nAtoms, 0.0);
-    }
     stress.publish(in.box);
     return;
   }
 
-  nlist::updateThreeBodyCells(neighbours_, in.pos, in.nAtoms, in.box, m_cutoff, mode_, nullptr);
+  const nlist::ThreeBodyNeighbours partners(neighbours_, in.pos, in.nAtoms, in.box, m_cutoff,
+                                            mode_, nullptr, "StillingerWeber");
 
   const bool want_e = atoms != nullptr && atoms->energy != nullptr;
   const bool want_v = atoms != nullptr && atoms->virial != nullptr;
@@ -532,7 +522,7 @@ void StillingerWeberPot::compute(const ForceInput &in, ForceOut *out,
   const int slices = swSlices(static_cast<std::size_t>(n));
   if (slices == 1) {
     bool bad = false;
-    accumulateRange(0, n, type.data(), force.data(), energy, want_s ? strain : nullptr,
+    accumulateRange(partners, 0, n, type.data(), force.data(), energy, want_s ? strain : nullptr,
                     want_e ? atom_e.data() : nullptr, want_v ? atom_v.data() : nullptr, bad);
     if (bad) {
       throw std::invalid_argument("StillingerWeber: non-finite position");
@@ -561,9 +551,9 @@ void StillingerWeberPot::compute(const ForceInput &in, ForceOut *out,
       Part &part = parts[static_cast<std::size_t>(slice)];
       try {
         const Range range = partition(static_cast<std::int64_t>(n), slice, slices);
-        accumulateRange(static_cast<int>(range.begin), static_cast<int>(range.end), type.data(),
-                        part.force.data(), part.energy, want_s ? part.strain : nullptr,
-                        want_e ? part.atom_e.data() : nullptr,
+        accumulateRange(partners, static_cast<int>(range.begin), static_cast<int>(range.end),
+                        type.data(), part.force.data(), part.energy,
+                        want_s ? part.strain : nullptr, want_e ? part.atom_e.data() : nullptr,
                         want_v ? part.atom_v.data() : nullptr, part.bad);
       } catch (...) {
         part.error = std::current_exception();
@@ -639,9 +629,10 @@ void StillingerWeberPot::compute(const ForceInput &in, ForceOut *out,
   }
 }
 
-void StillingerWeberPot::accumulateRange(int begin, int end, const int *type, double *force,
-                                         double &energy, double *strain, double *atomEnergy,
-                                         double *atomVirial, bool &badPosition) const {
+void StillingerWeberPot::accumulateRange(const nlist::ThreeBodyNeighbours &partners, int begin,
+                                         int end, const int *type, double *force, double &energy,
+                                         double *strain, double *atomEnergy, double *atomVirial,
+                                         bool &badPosition) const {
   const int nsp = static_cast<int>(m_z.size());
   const bool per = atomEnergy != nullptr || atomVirial != nullptr;
   const PerAtomOut local{atomEnergy, atomVirial};
@@ -674,7 +665,7 @@ void StillingerWeberPot::accumulateRange(int begin, int end, const int *type, do
       }
       nb.push_back(Bond{static_cast<int>(j), tj, -dx, -dy, -dz, r, s.f2, s.dedr, s.gexp, s.dgdr});
     };
-    nlist::collectAtomBonds(neighbours_, i, nb, take);
+    partners.collect(i, nb, take);
     if (badPosition) {
       return;
     }
@@ -682,7 +673,7 @@ void StillingerWeberPot::accumulateRange(int begin, int end, const int *type, do
     const int m = static_cast<int>(nb.size());
     for (int a = 0; a < m; ++a) {
       const Bond &bj = nb[static_cast<std::size_t>(a)];
-      if (bj.j < i) {
+      if (!nlist::countsPair(i, bj.j, bj.x, bj.y, bj.z)) {
         continue;
       }
       const double pair = m_pair[static_cast<std::size_t>(ti * nsp + bj.tj)].epsilon * bj.f2;

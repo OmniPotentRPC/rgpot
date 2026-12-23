@@ -61,17 +61,17 @@ PairTerm pairTerm(double r) {
   return {true, f2, dedr, gexp, dgdr};
 }
 
-/// IndexHalf counts a pair when the partner index is above the centre,
-/// which is the whole cell. Otherwise the partner must sit above the
-/// centre in the images the host stored (fullPairFromHere), so a
-/// full list does not add the pair from both ends.
+/// IndexHalf counts a pair of the whole cell from the end countsPair
+/// selects. Otherwise the partner must sit above the centre in the images
+/// the host stored (fullPairFromHere). Either way a full list does not add
+/// the pair from both ends.
 template <bool IndexHalf, typename Sink>
 void swCentre(int i, const std::vector<Bond> &nb, double scale, Sink &sink) {
   const int m = static_cast<int>(nb.size());
   for (int a = 0; a < m; ++a) {
     const Bond &bj = nb[static_cast<std::size_t>(a)];
     if constexpr (IndexHalf) {
-      if (bj.j <= i) {
+      if (!nlist::countsPair(i, bj.j, bj.x, bj.y, bj.z)) {
         continue;
       }
     } else if (!fullPairFromHere(0.0, 0.0, 0.0, bj.z, bj.y, bj.x)) {
@@ -136,7 +136,7 @@ void swCentre(int i, const std::vector<Bond> &nb, double scale, Sink &sink) {
 
 StillingerWeberSi::StillingerWeberSi() : Potential(PotType::SWSi1985) {
   Fnv1a fp;
-  fp.u64(1);
+  fp.u64(2);
   fp.f64(kEpsilon);
   fp.f64(kSigma);
   fp.f64(kA);
@@ -213,7 +213,7 @@ void StillingerWeberSi::evaluate(const double *positions, const double *box,
   for (std::size_t i = 0; i < n3; ++i) {
     acc[i] = 0.0;
   }
-  if (n_atoms < 2) {
+  if (n_atoms == 0) {
     return;
   }
 
@@ -221,8 +221,9 @@ void StillingerWeberSi::evaluate(const double *positions, const double *box,
   const double cut2 = cut * cut;
   const int n = static_cast<int>(n_atoms);
 
-  nlist::updateThreeBodyCells(cells, positions, n_atoms, box, cut, mode_,
-                              neighbors);
+  const nlist::ThreeBodyNeighbours partners(cells, positions, n_atoms, box, cut,
+                                            mode_, neighbors,
+                                            "StillingerWeberSi");
 
   // One atom of bonds. A stream reads the bins directly, so the scratch
   // is that atom and not a copy of every bond. A stored call reads the
@@ -243,7 +244,7 @@ void StillingerWeberSi::evaluate(const double *positions, const double *box,
       }
       nb.push_back(Bond{static_cast<int>(j), -dx, -dy, -dz, r, t.gexp, t.dgdr});
     };
-    nlist::collectAtomBonds(cells, i, nb, take);
+    partners.collect(i, nb, take);
   };
   const std::size_t from = teamThreshold(kTeamMinAtoms);
   if (n_atoms < from) {

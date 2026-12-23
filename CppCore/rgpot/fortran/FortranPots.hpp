@@ -208,7 +208,7 @@ public:
             .stress = true};
   }
   /// Version of the numerics. The result cache keys on it.
-  [[nodiscard]] uint64_t paramsKey() const noexcept override { return 2; }
+  [[nodiscard]] uint64_t paramsKey() const noexcept override { return 3; }
 
   /// Held list for the calls that reach the 1989 kernel, as
   /// TersoffSiC::setHeldSkin. The gather keeps its own neighbour table.

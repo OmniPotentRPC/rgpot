@@ -12,13 +12,13 @@
  * Angstrom. StillingerWeberSi stays the fixed 1985 silicon kernel.
  *
  * A pair is added while visiting the atom with the lower index. The
- * angle term is counted once at its centre. Each pair uses only its
- * minimum image, and an atom never interacts with its own images,
- * matching StillingerWeberSi. A cell of one atom has energy 0 and stress
- * 0. The result matches a full periodic sum only when the largest
- * a*sigma is below half the shortest cell height. The neighbour cutoff
- * is the largest pair cutoff a*sigma. A positive tol is accepted and is
- * not applied, so the interaction runs out to a*sigma.
+ * angle term is counted once at its centre. The neighbour cutoff is the
+ * largest pair cutoff a*sigma. A cell with a face spacing of at most twice
+ * that length is summed over every image in range, an atom's own images
+ * included, so the result is the full periodic sum in every cell. An edge
+ * of length zero in a cell at right angles is an open direction. A
+ * positive tol is accepted and is not applied, so the interaction runs out
+ * to a*sigma.
  *
  * One thread, and fewer than 64 atoms, keep the sum serial. A
  * TeamThreshold on the calling thread can replace that 64-atom count.
@@ -39,6 +39,10 @@
 #include "rgpot/nlist/Neighbours.hpp"
 
 namespace rgpot {
+
+namespace nlist {
+class ThreeBodyNeighbours;
+} // namespace nlist
 
 /**
  * @brief Parameters of the Stillinger-Weber potential.
@@ -138,7 +142,7 @@ public:
 
 private:
   /// Bump when the kernel numerics change, so stale cache entries die.
-  static constexpr uint64_t kKernelVersion = 1;
+  static constexpr uint64_t kKernelVersion = 2;
   /// Distinct atomic numbers the table may name.
   static constexpr int kMaxElements = 32;
 
@@ -175,9 +179,10 @@ private:
   /// Atoms in `[begin, end)` into the scratch buffers. `strain` is six
   /// Voigt components, or null. A non-finite image displacement sets
   /// `badPosition` and adds no further term.
-  void accumulateRange(int begin, int end, const int *type, double *force,
-                       double &energy, double *strain, double *atomEnergy,
-                       double *atomVirial, bool &badPosition) const;
+  void accumulateRange(const nlist::ThreeBodyNeighbours &partners, int begin,
+                       int end, const int *type, double *force, double &energy,
+                       double *strain, double *atomEnergy, double *atomVirial,
+                       bool &badPosition) const;
 
   [[nodiscard]] int typeOf(int z) const;
 

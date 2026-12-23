@@ -70,15 +70,22 @@ std::uint64_t bits(double v) {
 struct System {
   std::vector<double> pos;
   std::vector<int> z;
-  double length = 0;
+  std::array<double, 9> box{};
 };
 
+using Counts = std::array<int, 3>;
+
+std::array<double, 9> rightAngled(double x, double y, double z) {
+  return {x, 0, 0, 0, y, 0, 0, 0, z};
+}
+
 // Lattice points with a fixed jitter, so no force cancels by symmetry.
-System lattice(const std::vector<std::array<double, 3>> &basis, int n, double a, int z) {
+System lattice(const std::vector<std::array<double, 3>> &basis, const Counts &n, double a,
+               int z) {
   System s;
-  for (int ix = 0; ix < n; ++ix) {
-    for (int iy = 0; iy < n; ++iy) {
-      for (int iz = 0; iz < n; ++iz) {
+  for (int ix = 0; ix < n[0]; ++ix) {
+    for (int iy = 0; iy < n[1]; ++iy) {
+      for (int iz = 0; iz < n[2]; ++iz) {
         for (const auto &p : basis) {
           const double cell[3] = {ix + p[0], iy + p[1], iz + p[2]};
           for (const double c : cell) {
@@ -90,15 +97,15 @@ System lattice(const std::vector<std::array<double, 3>> &basis, int n, double a,
       }
     }
   }
-  s.length = n * a;
+  s.box = rightAngled(n[0] * a, n[1] * a, n[2] * a);
   return s;
 }
 
 System fcc(int n, double a, int z) {
-  return lattice({{0, 0, 0}, {0, 0.5, 0.5}, {0.5, 0, 0.5}, {0.5, 0.5, 0}}, n, a, z);
+  return lattice({{0, 0, 0}, {0, 0.5, 0.5}, {0.5, 0, 0.5}, {0.5, 0.5, 0}}, {n, n, n}, a, z);
 }
 
-System diamond(int n, double a, int z) {
+System diamond(const Counts &n, double a, int z) {
   return lattice({{0, 0, 0},
                   {0.5, 0.5, 0},
                   {0.5, 0, 0.5},
@@ -115,7 +122,7 @@ System diamond(int n, double a, int z) {
 System cluster(std::size_t n, double a, int z) {
   const System block =
       fcc(static_cast<int>(std::cbrt(static_cast<double>(n) / 4.0)) + 2, a, z);
-  const double centre = 0.5 * block.length;
+  const double centre = 0.5 * block.box[0];
   const auto dist2 = [&](std::size_t i) {
     double d2 = 0;
     for (std::size_t c = 0; c < 3; ++c) {
@@ -134,7 +141,7 @@ System cluster(std::size_t n, double a, int z) {
     s.pos.insert(s.pos.end(), block.pos.begin() + 3 * i, block.pos.begin() + 3 * i + 3);
     s.z.push_back(z);
   }
-  s.length = 1000 * a;
+  s.box = rightAngled(1000 * a, 1000 * a, 1000 * a);
   return s;
 }
 
@@ -143,7 +150,7 @@ System first(const System &s, std::size_t n) {
   System out;
   out.pos.assign(s.pos.begin(), s.pos.begin() + static_cast<std::ptrdiff_t>(3 * n));
   out.z.assign(s.z.begin(), s.z.begin() + static_cast<std::ptrdiff_t>(n));
-  out.length = s.length;
+  out.box = s.box;
   return out;
 }
 
@@ -155,8 +162,7 @@ using Result = std::vector<double>;
 template <typename Pot>
 Result evaluate(Pot &pot, const System &s, bool split = true) {
   const std::size_t n = s.z.size();
-  const double box[9] = {s.length, 0, 0, 0, s.length, 0, 0, 0, s.length};
-  const rgpot::ForceInput in{n, s.pos.data(), s.z.data(), box};
+  const rgpot::ForceInput in{n, s.pos.data(), s.z.data(), s.box.data()};
   std::vector<double> forces(3 * n, 0.0);
   Result r;
   const auto keep = [&](const rgpot::ForceOut &out) {
@@ -384,6 +390,10 @@ auto mode(const Config &c, rgpot::nlist::Mode m) {
 
 constexpr rgpot::nlist::Mode kStored = rgpot::nlist::Mode::Stored;
 constexpr rgpot::nlist::Mode kStream = rgpot::nlist::Mode::Stream;
+
+// Cubes of silicon under and over rgpot::kTeamMinAtoms, and a bar whose thin
+// sides bring several images of one atom into range.
+constexpr std::array<Counts, 3> kSilicon{{{3, 3, 3}, {11, 11, 11}, {1, 1, 16}}};
 
 } // namespace
 
@@ -697,7 +707,7 @@ TEST_CASE("pair potentials give the one-thread bits on any team", "[threads][pai
   }
 
   for (const int side : {5, 11}) {
-    const auto si = diamond(side, 5.431, 14);
+    const auto si = diamond({side, side, side}, 5.431, 14);
     checkCell("stored ZBL", mode<rgpot::ZBLPot>(rgpot::ZBLConfig{}, kStored), si);
     checkCell("streamed ZBL", mode<rgpot::ZBLPot>(rgpot::ZBLConfig{}, kStream), si);
   }
@@ -784,16 +794,16 @@ TEST_CASE("open Sutton-Chen gives the one-thread bits on 8 threads",
 
 TEST_CASE("Stillinger-Weber gives the one-thread bits on any team",
           "[threads][manybody][sw]") {
-  for (const int side : {3, 11}) {
-    const auto si = diamond(side, 5.431, 14);
+  for (const Counts &cells : kSilicon) {
+    const auto si = diamond(cells, 5.431, 14);
     checkCell("stored Stillinger-Weber", mode<rgpot::StillingerWeberSi>(kStored), si);
     checkCell("streamed Stillinger-Weber", mode<rgpot::StillingerWeberSi>(kStream), si);
   }
 }
 
 TEST_CASE("Tersoff gives the one-thread bits on any team", "[threads][manybody][tersoff]") {
-  for (const int side : {3, 11}) {
-    const auto si = diamond(side, 5.431, 14);
+  for (const Counts &cells : kSilicon) {
+    const auto si = diamond(cells, 5.431, 14);
     checkCell("stored Tersoff", mode<rgpot::TersoffSiC>(kStored), si);
     checkCell("streamed Tersoff", mode<rgpot::TersoffSiC>(kStream), si);
   }
@@ -834,10 +844,9 @@ std::vector<Pair> sortedPairs(const rgpot::nlist::Table &t) {
 
 void checkTable(const char *name, const System &s, const rgpot::nlist::Query &query) {
   INFO(name << " on " << s.z.size() << " atoms");
-  const double box9[9] = {s.length, 0, 0, 0, s.length, 0, 0, 0, s.length};
   const auto make = [] { return rgpot::nlist::Table{}; };
   const auto eval = [&](rgpot::nlist::Table &t) {
-    rgpot::nlist::build(t, s.pos.data(), s.z.size(), box9, query);
+    rgpot::nlist::build(t, s.pos.data(), s.z.size(), s.box.data(), query);
     return t;
   };
   rgpot::test_support::RestoreEnv env("OMP_NUM_THREADS");

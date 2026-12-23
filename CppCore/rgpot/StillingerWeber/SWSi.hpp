@@ -77,7 +77,9 @@ public:
 
   /// Forces, energy and the Cauchy stress sigma = (1/V) dE/dε in
   /// eV/Angstrom^3, the convention of stress.hpp. The virial sums each
-  /// folded bond vector times the energy gradient with respect to it.
+  /// bond vector times the energy gradient with respect to it. A cell with
+  /// a face spacing of at most twice the cutoff is summed over every image
+  /// in range, an atom's own images included.
   void forceImpl(const ForceInput &in, ForceOut *out) const override;
 
   /// Auto, Stored and Stream all use the shared neighbour layer. One

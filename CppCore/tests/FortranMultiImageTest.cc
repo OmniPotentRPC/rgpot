@@ -17,6 +17,8 @@ TEST_CASE("Fortran silicon kernels sum every periodic image",
           "[fortran][images]") {
   image_sums::requireFrames(SWPot{}, "sw_eon");
   image_sums::requireFrames(TersoffPot{}, "tersoff_si");
+  // Cells with carbon go to TersoffSiC.
+  image_sums::requireFrames(TersoffPot{}, "tersoff_sic");
   image_sums::requireFrames(EDIPPot{}, "edip");
   image_sums::requireFrames(LenoskyPot{}, "lenosky");
 }

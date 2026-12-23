@@ -2271,7 +2271,9 @@ forces.
   an atom's own images included (=CppCore/rgpot/fortran/rgpot_neighbors.f90=).
 - =TersoffPot= does so when every atom has atomic number 14, and when the
   species pointer is null (=CppCore/rgpot/fortran/FortranPots.cc=).
-  Any other species list is =TersoffSiC=, which keeps one image.
+  Any other species list is =TersoffSiC=.
+- =StillingerWeberSi= and =TersoffSiC= take the images inside the cutoff from
+  the walk of =LJPot= (=CppCore/rgpot/nlist/ThreeBodyCommon.hpp=).
 - =D2Pot= walks every shift strictly inside the cutoff, including an atom's own
   image
   (=CppCore/rgpot/D2Pot/D2Pot.cc= and =CppCore/rgpot/nlist/NeighbourList.cc=).
@@ -2290,9 +2292,6 @@ forces.
 
 These kernels keep one image, or one layer of neighbouring cells.
 
-- =StillingerWeberSi= keeps one minimum image
-  (=CppCore/rgpot/StillingerWeber/SWSi.cc=).
-- =TersoffSiC= keeps one minimum image (=CppCore/rgpot/Tersoff/TersoffSiC.cc=).
 - =D2CpmdPot= folds each pair once (=CppCore/rgpot/D2Pot/D2CpmdPot.cc=).
   The calculator does not tile it, because its cutoff entry is 0.
   The energy is that one image.
