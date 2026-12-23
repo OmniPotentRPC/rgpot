@@ -733,6 +733,14 @@ impl EamTablePotential {
         } else {
             linkcell::Cell::ortho(1.0, 1.0, 1.0).expect("a unit cell is a valid box")
         };
+        // A minimum image uses the rounded fractional coordinates of the raw
+        // displacement. Every other image subtracts the lattice vector of
+        // its shift.
+        let inverse = if self.periodic {
+            Some(cell_inverse(cell)?)
+        } else {
+            None
+        };
         let mut list = self.list();
         if list.stale(&xyz, cell, atomic_numbers, self.skin) {
             let reach = self.table.cutoff + self.skin;
@@ -752,19 +760,20 @@ impl EamTablePotential {
         let cut2 = self.table.cutoff * self.table.cutoff;
         let mut pairs = Vec::new();
         for row in &list.rows {
-            // An open cluster has no lattice image, so the shift stays zero.
-            let shift = if self.periodic {
-                link.lattice_shift(row.shift[0], row.shift[1], row.shift[2])
-            } else {
-                [0.0; 3]
-            };
             let from = xyz[row.i];
             let to = xyz[row.j];
-            let d = [
-                from[0] - to[0] - shift[0],
-                from[1] - to[1] - shift[1],
-                from[2] - to[2] - shift[2],
-            ];
+            let raw = [from[0] - to[0], from[1] - to[1], from[2] - to[2]];
+            let d = if let Some(inverse) = &inverse {
+                let shift = link.lattice_shift(row.shift[0], row.shift[1], row.shift[2]);
+                let image = [raw[0] - shift[0], raw[1] - shift[1], raw[2] - shift[2]];
+                if rounded_shift(shift, inverse) == rounded_shift(raw, inverse) {
+                    nearest_image(raw, cell, inverse)
+                } else {
+                    image
+                }
+            } else {
+                raw
+            };
             let r2 = d[0] * d[0] + d[1] * d[1] + d[2] * d[2];
             if r2 > 0.0 && r2 < cut2 {
                 pairs.push(Pair {
@@ -987,6 +996,62 @@ fn image_rows(
                 .collect()
         })
         .map_err(link_failure)
+}
+
+/// Inverse of a row-major cell. A zero or non-finite volume is refused.
+fn cell_inverse(cell: &[f64; 9]) -> Result<[f64; 9], EamTableError> {
+    let row = |k: usize| [cell[3 * k], cell[3 * k + 1], cell[3 * k + 2]];
+    let cross = |u: [f64; 3], v: [f64; 3]| {
+        [
+            u[1] * v[2] - u[2] * v[1],
+            u[2] * v[0] - u[0] * v[2],
+            u[0] * v[1] - u[1] * v[0],
+        ]
+    };
+    let normals: Vec<[f64; 3]> = (0..3)
+        .map(|k| cross(row((k + 1) % 3), row((k + 2) % 3)))
+        .collect();
+    let a = row(0);
+    let det = a[0] * normals[0][0] + a[1] * normals[0][1] + a[2] * normals[0][2];
+    let volume = det.abs();
+    if volume <= 0.0 || !volume.is_finite() {
+        return geometry("periodic evaluation needs a cell");
+    }
+    // Columns of the inverse are the cross products of the other rows
+    // over the determinant: inverse[m][k] = normals[k][m] / det.
+    let mut inverse = [0.0; 9];
+    for m in 0..3 {
+        for k in 0..3 {
+            inverse[3 * m + k] = normals[k][m] / det;
+        }
+    }
+    Ok(inverse)
+}
+
+/// Integer cell counts of `d` in the caller basis, rounded to the nearest.
+fn rounded_shift(d: [f64; 3], inverse: &[f64; 9]) -> [i32; 3] {
+    let mut shift = [0; 3];
+    for (k, slot) in shift.iter_mut().enumerate() {
+        let fractional = d[0] * inverse[k] + d[1] * inverse[3 + k] + d[2] * inverse[6 + k];
+        *slot = fractional.round() as i32;
+    }
+    shift
+}
+
+/// The nearest image of the displacement `d` in the cell of lattice vectors
+/// `cell` (rows) with inverse `inverse`: the fractional coordinates are
+/// rounded to the nearest whole cell.
+fn nearest_image(d: [f64; 3], cell: &[f64; 9], inverse: &[f64; 9]) -> [f64; 3] {
+    let mut s = [0.0; 3];
+    for (k, v) in s.iter_mut().enumerate() {
+        let fractional = d[0] * inverse[k] + d[1] * inverse[3 + k] + d[2] * inverse[6 + k];
+        *v = fractional - fractional.round();
+    }
+    let mut out = [0.0; 3];
+    for (k, v) in out.iter_mut().enumerate() {
+        *v = s[0] * cell[k] + s[1] * cell[3 + k] + s[2] * cell[6 + k];
+    }
+    out
 }
 
 fn link_failure(err: linkcell::Error) -> EamTableError {
