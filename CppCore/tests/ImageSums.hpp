@@ -133,7 +133,10 @@ inline double energyBound(const Frame &frame, double copies = 1.0) {
 
 /// Rounding of a force component, in eV/Angstrom. No term here changes by
 /// more than ten times its size per Angstrom: the steepest exponential is
-/// exp(-7.4 r), and a power r^-n changes by n / r, less than 4.
+/// exp(-7.4 r), and a power r^-n changes by n / r, less than 4. The bond terms
+/// of water are the exception, because they vanish at their minimum. Their
+/// forces are 53 eV/Angstrom^2 times a stretch that is off by a few u, less
+/// than what this bound gives for the hundred errors alone.
 inline double forceBound(const Frame &frame, double copies = 1.0) {
   return 10.0 * energyBound(frame, copies);
 }
@@ -142,6 +145,17 @@ inline double forceBound(const Frame &frame, double copies = 1.0) {
 /// inside the cutoff.
 inline double strainBound(const Frame &frame, double copies = 1.0) {
   return frame.cutoff * forceBound(frame, copies);
+}
+
+/// Energy and forces of two evaluations of the same atoms.
+inline void requireEqual(const Result &left, const Result &right,
+                         const Frame &frame) {
+  using Catch::Matchers::WithinAbs;
+  REQUIRE_THAT(left.energy, WithinAbs(right.energy, energyBound(frame)));
+  for (std::size_t k = 0; k < left.forces.size(); ++k) {
+    INFO("force component " << k);
+    REQUIRE_THAT(left.forces[k], WithinAbs(right.forces[k], forceBound(frame)));
+  }
 }
 
 /// Compares `slope` with a central difference of `value`, whose rounding
@@ -268,6 +282,22 @@ void requireSupercell(Pot &pot, const Frame &frame, const Supercell &cell,
   }
 }
 
+/// Each atom may stand for any of its periodic images.
+template <typename Pot>
+void requireAnyImage(Pot &pot, const Frame &frame, const Result &result) {
+  std::vector<double> positions = frame.positions;
+  for (std::size_t k = 0; k < positions.size(); ++k) {
+    std::size_t digits = k / 3;
+    for (std::size_t axis = 0; axis < 3; ++axis, digits /= 3) {
+      const double steps = static_cast<double>(digits % 3) - 1.0;
+      positions[k] += steps * frame.cell[3 * axis + k % 3];
+    }
+  }
+  INFO("each atom at another image");
+  requireEqual(evaluate(pot, frame.numbers, positions, frame.cell, false),
+               result, frame);
+}
+
 struct PerAtom {
   double energy = 0.0;
   std::vector<double> energies;
@@ -338,8 +368,8 @@ void requirePerAtom(Pot &pot, const Frame &frame, const Result &result,
 }
 
 /// Every frame of `file` against its reference, against differences of the
-/// energy and against repeated cells. A potential with per-atom output has
-/// that checked as well.
+/// energy, against other images of its atoms and against repeated cells. A
+/// potential with per-atom output has that checked as well.
 template <typename Pot> void requireFrames(Pot &&pot, const std::string &file) {
   using Catch::Matchers::WithinAbs;
   const bool stress = pot.caps().stress;
@@ -366,6 +396,7 @@ template <typename Pot> void requireFrames(Pot &&pot, const std::string &file) {
                                    rgpot::cellVolume(frame.cell.data())));
       }
       requireGradient(pot, frame, result, stress);
+      requireAnyImage(pot, frame, result);
       requireSupercell(pot, frame, repeated(frame), result, stress);
       requireSupercell(pot, frame, elongated(frame), result, stress);
       if constexpr (rgpot::PerAtomPotential<std::remove_cvref_t<Pot>>) {
@@ -373,6 +404,30 @@ template <typename Pot> void requireFrames(Pot &&pot, const std::string &file) {
       }
     }
   }
+}
+
+/// The frame of that name.
+inline Frame frameOf(const std::string &file, const std::string &name) {
+  for (const Frame &frame : load(file)) {
+    if (frame.name == name) {
+      return frame;
+    }
+  }
+  FAIL(file << " has no frame " << name);
+  return {};
+}
+
+/// A third edge of length zero gives what an edge longer than every bond
+/// gives.
+template <typename Pot>
+void requireOpenEdge(Pot &&pot, const std::string &file,
+                     const std::string &name) {
+  Frame frame = frameOf(file, name);
+  const auto along = [&](double edge) {
+    frame.cell[8] = edge;
+    return evaluate(pot, frame.numbers, frame.positions, frame.cell, false);
+  };
+  requireEqual(along(0.0), along(100.0), frame);
 }
 
 /// A wide cell keeps its list. A short one is summed over its images without

@@ -26,27 +26,6 @@ rgpot::StillingerWeberPot table() {
       "CppCore/tests/data/image_sums/sw_table.sw"));
 }
 
-/// An edge of length zero gives what an edge longer than every bond gives.
-template <typename Pot>
-void requireOpenEdge(Pot &&pot, const std::string &file) {
-  using Catch::Matchers::WithinAbs;
-  image_sums::Frame frame = image_sums::load(file).front();
-  const auto along = [&](double edge) {
-    frame.cell[8] = edge;
-    return image_sums::evaluate(pot, frame.numbers, frame.positions, frame.cell,
-                                false);
-  };
-  const image_sums::Result open = along(0.0);
-  const image_sums::Result wide = along(100.0);
-  REQUIRE_THAT(open.energy,
-               WithinAbs(wide.energy, image_sums::energyBound(frame)));
-  for (std::size_t k = 0; k < open.forces.size(); ++k) {
-    INFO("force component " << k);
-    REQUIRE_THAT(open.forces[k],
-                 WithinAbs(wide.forces[k], image_sums::forceBound(frame)));
-  }
-}
-
 /// A batch has the bits of single calls.
 template <typename Pot> void requireBatch(Pot &&pot, const std::string &file) {
   for (const image_sums::Frame &frame : image_sums::load(file)) {
@@ -101,9 +80,9 @@ TEST_CASE("Tersoff sums every periodic image", "[tersoff][images]") {
 
 TEST_CASE("A three-body kernel leaves an edge of length zero open",
           "[sw][tersoff][images]") {
-  requireOpenEdge(rgpot::StillingerWeberSi(), "sw_1985");
-  requireOpenEdge(table(), "sw_table");
-  requireOpenEdge(rgpot::TersoffSiC(), "tersoff_sic");
+  image_sums::requireOpenEdge(rgpot::StillingerWeberSi(), "sw_1985", "cubic");
+  image_sums::requireOpenEdge(table(), "sw_table", "cubic");
+  image_sums::requireOpenEdge(rgpot::TersoffSiC(), "tersoff_sic", "cubic");
 }
 
 TEST_CASE("A batch of three-body cells sums every periodic image",
