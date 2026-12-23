@@ -32,6 +32,7 @@ const std::vector<Backend> kBackends = {
     {"Composite", {"composite"}},
     {"MullerBrown", {"mullerBrown"}},
     {"QMCPACK", {"qmcpack"}},
+    {"GPR", {"gpr"}},
     {"D2", {"d2"}},
     {"D2Cpmd", {"d2cpmd"}},
     {"D4", {"d4"}, false},

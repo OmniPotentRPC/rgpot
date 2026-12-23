@@ -32,7 +32,10 @@ potserv <port> <PotentialType>
   =LJ=, =LJCluster=, =Morse=, =SWSi=, =ZBL=, =Buckingham=, =Eckart=,
   =MullerBrown=, =ModifiedMullerBrown=, =LEPS-HH2=, =LEPS-HCl2=, =LEPS-FH2=,
   =DoubleWell=, =CoupledProtonWell=, =Composite=, =D2=, =D2Cpmd=,
-  =NWChem[:basis[:theory[:xc]]]= and =CPMD= are always offered.
+  =NWChem[:basis[:theory[:xc]]]=, =CPMD= and =GPR[:<model_path>]= are always
+  offered.
+  =GPR= starts without a model and takes the =gpr= arm through =configure=;
+  =GPR:<model_path>= restores that trained state of gpridge.
   =QMCPACK= is offered on every host except Windows; it starts without a
   configuration and takes the =qmcpack= arm through =configure=.
   The rest depend on the build: =CuH2= and =EAMAl= (the Fortran potentials),
@@ -52,6 +55,8 @@ potserv <port> <PotentialType>
   An unknown type, a type this build lacks, or an =IPI= type without an address
   exits with 1.
   =CP2K= in a build without it exits with 1 and names the build option.
+  =GPR:<model_path>= exits with 1 and the reason when it cannot read the state
+  or open libgpridge.
 
 *** =potserv_mpi=
 

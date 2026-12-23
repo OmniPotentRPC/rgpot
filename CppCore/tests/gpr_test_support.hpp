@@ -88,6 +88,22 @@ inline Answer ask(const GPRPot &pot, const std::vector<int> &numbers,
   return askAll(pot, numbers, {geometry}).front();
 }
 
+/// The libgpridge that a GPRPot opens by itself. The test case is skipped when
+/// there is none, unless GPRIDGE_LIBRARY names one, which has to open.
+inline std::string gpridgeLibrary() {
+  try {
+    return GPRPot(GPRConfig{}, rows(2)).libraryPath();
+  } catch (const GPRError &error) {
+    const char *named = std::getenv("GPRIDGE_LIBRARY");
+    if (error.code() != GPRErrorCode::LibraryNotFound ||
+        (named != nullptr && *named != '\0')) {
+      throw;
+    }
+    SKIP("no libgpridge, and GPRIDGE_LIBRARY names none: " << error.what());
+  }
+  return {};
+}
+
 /// The GPRError that @p call throws, which has to have @p code and to name
 /// @p why.
 template <class Call>

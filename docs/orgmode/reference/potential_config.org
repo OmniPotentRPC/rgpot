@@ -31,7 +31,7 @@ setup only.
 =mullerBrown= on the matching backend.
 It applies =cp2k= on a build with CP2K and =d4= on a build with dftd4.
 It applies =qmcpack= on the =QMCPACK= backend, which every build except a
-Windows one has.
+Windows one has, and =gpr= on the =GPR= backend, which every build has.
 =none= is a no-op on every backend.
 Every other arm gets =ok=false= with a message that names the arm.
 An arm from a newer schema is named by its discriminant.
@@ -80,6 +80,72 @@ With =targetEnergyUncertainty= set, one request runs sections until the pooled
 standard error is at or below it or =maxBlocks= blocks are pooled; with it zero
 each request adds one section.
 
+** Gaussian-process arm (=PotentialConfig.gpr= / =GprParams=)
+
+With =potserv <port> GPR=, pass =configure= with the =gpr= arm set before the
+first =calculate=.
+The arm has two modes, and a message sets one of them:
+
+- =GprParams.model= names a fixed model, which is a trained state of gpridge or
+  an archive of energies and gradients to fit.
+- =GprParams.oracle= asks for a surrogate that learns from the calls it answers.
+
+rgpot serves the fixed model.
+A surrogate that learns answers one geometry differently after other calls, and
+a potential does not, so =oracle= is refused.
+The settings of that mode are =sigmaLoFactor=, =sigmaHiFactor=,
+=certifyBelowForce=, =refitTrainingRevisions= and =enginePath=.
+One of them beside =model= is refused by its name when it differs from its
+default.
+
+Each accepted =configure= builds a new =GPRPot= and replaces the previous one; a
+rejected one returns =ok=false= with the reason and changes nothing.
+The message of an accepted one says how many training geometries the model has,
+how the fit ended and which gpridge computes.
+A fit that reached =maxIterations= is served, and its message has "stop reason
+budget".
+A geometry that the model does not cover fails the =calculate= call with the
+reason: an element outside the training set, other atoms than the training set
+has, or a place far from every training geometry.
+
+=potserv <port> GPR:<path>= restores the trained state in =<path>= at the start,
+with the defaults below, and exits with 1 when it cannot.
+=rgpot::makePotential= builds the same class for the arm.
+
+These are the fields of =GprModelParams=.
+Each fills one field of =GPRConfig=, and the parameters table of
+[[file:../howto/potentials-quantum.org][the how-to]] has the units, the meanings
+and the pairs that exclude each other.
+
+| Field                        | Ordinal | Type              | Default              | =GPRConfig=                    |
+|------------------------------+---------+-------------------+----------------------+--------------------------------|
+| =modelPath=                  |       0 | =Text=            | empty                | =model_path=                   |
+| =trainingPath=               |       1 | =Text=            | empty                | =training_path=                |
+| =libraryPath=                |       2 | =Text=            | empty                | =library_path=                 |
+| =process=                    |       3 | =Process=         | =gaussian=           | =process=                      |
+| =fitObjective=               |       4 | =FitObjective=    | =maximumAPosteriori= | =fit_objective=                |
+| =priorMean=                  |       5 | =PriorMean=       | =constant=           | =prior_mean=                   |
+| =likelihoodNoiseVariance=    |       6 | =Float64=         | 1e-4                 | =likelihood_noise_variance=    |
+| =maxIterations=              |       7 | =UInt32=          | 400                  | =max_iterations=               |
+| =functionTolerance=          |       8 | =Float64=         | 1e-3                 | =function_tolerance=           |
+| =solutionTolerance=          |       9 | =Float64=         | 1e-3                 | =solution_tolerance=           |
+| =studentTShape=              |      10 | =Float64=         | 1e-20                | =student_t_shape=              |
+| =studentTScale=              |      11 | =Float64=         | 1e-20                | =student_t_scale=              |
+| =frozenActivationRadius=     |      12 | =Float64=         | 0                    | =frozen_activation_radius=     |
+| =rffFeatures=                |      13 | =FeatureCount=    | =disabled=           | =rff_features=                 |
+| =rffForceToleranceFraction=  |      14 | =Float64=         | 0                    | =rff_force_tolerance_fraction= |
+| =useRigidNullDeflation=      |      15 | =Bool=            | false                | =use_rigid_null_deflation=     |
+| =posteriorSolver=            |      16 | =PosteriorSolver= | =libraryDefault=     | =posterior_solver=             |
+| =jitterVariance=             |      17 | =Float64=         | 1e-4                 | =jitter_variance=              |
+| =answerOutsideSupport=       |      18 | =Bool=            | false                | =answer_outside_support=       |
+| =predictVariance=            |      19 | =Bool=            | true                 | =predict_variance=             |
+
+The paths are those of the host that =potserv= runs on.
+=FeatureCount= is a union: =disabled= keeps the exact posterior, =autoSelect=
+lets gpridge choose, and =count= is a number from 1 to 2147483647.
+An enumerator or a union member that this build's schema does not know is
+refused by the name of its field.
+
 ** Stochastic energies (=PotentialResult= and =Capabilities=)
 
 Schema protocol minor 5 adds the members a sampled energy needs.
@@ -94,16 +160,24 @@ fields it knows unchanged.
 | =PotentialResult.forcesValid=       |      35 | =Bool=    | true    | False when the backend returns no forces; =forces= is empty |
 | =Capabilities.energyStochastic=     |      20 | =Bool=    | false   | The energy is a statistical estimate                      |
 
-=potserv= sets them for the =QMCPACK= backend only: =energyUncertainty= and
+=potserv= sets all four for the =QMCPACK= backend: =energyUncertainty= and
 =energySamples= from the engine's blocking estimate, =forcesValid = false= with
 an empty =forces= list, =energyStochastic = true=, and an operations list that
 holds =energy= without =forces=.
-=energyUncertainty= is converted to =ForceInput.energyUnit= with the energy.
-Every other backend leaves the four members at their defaults.
 A client that requires the =forces= operation, as the force calls of the C and
 Rust clients do, refuses such a server before the first =calculate=; the Rust
 call for it is =RpcClient::calculate_energy=, and the ASE calculator drops
 =forces= from its implemented properties.
+
+For the =GPR= backend =potserv= sets =energyUncertainty= alone.
+It is the standard deviation of the energy that the model predicts, with the
+noise of its data.
+Nothing is sampled there, so the same geometry gets the same energy,
+=energySamples= stays 0, =energyStochastic= stays false and the reply has
+forces.
+
+=energyUncertainty= is converted to =ForceInput.energyUnit= with the energy.
+Every other backend leaves the four members at their defaults.
 The handshake constants =kProtocolMinor=,
 =PROTOCOL_MINOR= (Rust) and =PROTOCOL_MINOR= (Python) stay at 2: no request
 field was added, so no request needs a newer server.

@@ -3,11 +3,15 @@
 // Copyright 2023--present rgpot developers
 
 #include <cstdint>
+#include <exception>
 #include <limits>
+#include <memory>
 #include <stdexcept>
 #include <string>
+#include <utility>
 
 #include "rgpot/GPRPot/GPRPot.hpp"
+#include "rgpot/rpc/PotentialConfigArm.hpp"
 #include "rgpot/rpc/Potentials.capnp.h"
 
 namespace rgpot::rpc {
@@ -26,7 +30,8 @@ gprModelFrom(const ::GprParams::Reader &params) {
   if (params.hasOracle() == params.hasModel()) {
     throw std::invalid_argument(
         std::string("the gpr arm sets ") +
-        (params.hasModel() ? "both oracle and model" : "neither oracle nor model") +
+        (params.hasModel() ? "both oracle and model"
+                           : "neither oracle nor model") +
         ", and it takes one of them");
   }
   if (params.hasOracle()) {
@@ -151,6 +156,52 @@ gprConfigFrom(const ::GprModelParams::Reader &params) {
   config.answer_outside_support = params.getAnswerOutsideSupport();
   config.predict_variance = params.getPredictVariance();
   return config;
+}
+
+struct GprConfigureResult {
+  bool ok = false;
+  std::unique_ptr<GPRPot> replacement;
+  std::string message;
+};
+
+/// Builds the model of the gpr arm. The message says how the fit ended. A fit
+/// that reached maxIterations is served, and nothing else tells the client.
+[[nodiscard]] inline GprConfigureResult
+configureGpr(const ::PotentialConfig::Reader &cfg) {
+  GprConfigureResult result;
+  if (cfg.which() == ::PotentialConfig::NONE) {
+    result.ok = true;
+    result.message = "no-op (rgpot params: none)";
+    return result;
+  }
+  if (cfg.which() != ::PotentialConfig::GPR) {
+    result.message =
+        "rgpot params arm " + potentialConfigArm(cfg) +
+        " not handled by GPRPot (use matching backend pot)";
+    return result;
+  }
+  try {
+    auto pot =
+        std::make_unique<GPRPot>(gprConfigFrom(gprModelFrom(cfg.getGpr())));
+    const GPRModelReport &report = pot->report();
+    result.message = "rgpot params applied (gpr arm): " +
+                     std::to_string(report.observations) +
+                     " training geometries, ";
+    if (pot->config().model_path.empty()) {
+      result.message += std::to_string(report.fit_iterations) +
+                        " fit iterations, stop reason " +
+                        report.fit_stop_reason;
+    } else {
+      result.message += "trained state restored";
+    }
+    result.message += ", gpridge " + pot->libraryVersion();
+    result.replacement = std::move(pot);
+    result.ok = true;
+  } catch (const std::exception &error) {
+    result.message =
+        std::string("rgpot params gpr arm rejected: ") + error.what();
+  }
+  return result;
 }
 
 } // namespace rgpot::rpc

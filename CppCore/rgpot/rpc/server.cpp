@@ -9,6 +9,7 @@
  */
 
 #include <algorithm>
+#include <cmath>
 #include <cstdint>
 #include <optional>
 #include <sstream>
@@ -62,6 +63,7 @@ class MpiPefSession;
 #include "rgpot/CP2KPot/CP2KPot.hpp"
 #endif
 #include "rgpot/CPMDPot/CPMDPot.hpp"
+#include "rgpot/GPRPot/GPRPot.hpp"
 #include "rgpot/LennardJones/LJClusterPot.hpp"
 #include "rgpot/LennardJones/LJPot.hpp"
 #include "rgpot/Morse/MorsePot.hpp"
@@ -83,6 +85,7 @@ class MpiPefSession;
 #include "rgpot/IPIPot/IPIPot.hpp"
 #endif
 #include "rgpot/rpc/CompositeConfigure.hpp"
+#include "rgpot/rpc/GprConfigure.hpp"
 #include "rgpot/rpc/MorseConfigure.hpp"
 #include "rgpot/rpc/MullerBrownConfigure.hpp"
 #include "rgpot/rpc/PotentialConfigArm.hpp"
@@ -107,7 +110,7 @@ class MpiPefSession;
 #endif
 constexpr const char *kOwnArmBackends =
     "NWChem, CPMD, " RGPOT_OWN_ARM_CP2K "Morse, Composite, "
-    "MullerBrown, " RGPOT_OWN_ARM_QMC RGPOT_OWN_ARM_TAIL;
+    "MullerBrown, " RGPOT_OWN_ARM_QMC "GPR, " RGPOT_OWN_ARM_TAIL;
 #undef RGPOT_OWN_ARM_CP2K
 #undef RGPOT_OWN_ARM_QMC
 #undef RGPOT_OWN_ARM_TAIL
@@ -144,6 +147,9 @@ private:
   rgpot::D2CpmdPot *m_d2cpmd = nullptr;
   /// Set when the backend is Muller-Brown; configure() replaces the surface.
   rgpot::MullerBrownPot *m_muller_brown = nullptr;
+  /// Set when the backend is GPR; configure() replaces the model, and
+  /// calculate reports the standard deviation of the energy.
+  rgpot::GPRPot *m_gpr = nullptr;
 #ifdef RGPOT_HAS_DFTD4
   /// Set when the backend is D4; configure() replaces the pot.
   rgpot::D4Pot *m_d4 = nullptr;
@@ -175,7 +181,9 @@ public:
         m_sum(dynamic_cast<rgpot::SumPot *>(m_potential.get())),
         m_d2(dynamic_cast<rgpot::D2Pot *>(m_potential.get())),
         m_d2cpmd(dynamic_cast<rgpot::D2CpmdPot *>(m_potential.get())),
-        m_muller_brown(dynamic_cast<rgpot::MullerBrownPot *>(m_potential.get()))
+        m_muller_brown(
+            dynamic_cast<rgpot::MullerBrownPot *>(m_potential.get())),
+        m_gpr(dynamic_cast<rgpot::GPRPot *>(m_potential.get()))
 #ifdef RGPOT_HAS_DFTD4
         ,
         m_d4(dynamic_cast<rgpot::D4Pot *>(m_potential.get()))
@@ -249,6 +257,8 @@ private:
 #endif
     if (m_muller_brown)
       return ::PotentialConfig::MULLER_BROWN;
+    if (m_gpr)
+      return ::PotentialConfig::GPR;
 #ifdef RGPOT_HAS_QMC
     if (m_qmc)
       return ::PotentialConfig::QMCPACK;
@@ -388,6 +398,12 @@ private:
       }
       for (size_t i = 0; i < numAtoms * 3; ++i) {
         forcesList.set(i, nativeForces[i]);
+      }
+      if (m_gpr) {
+        // Not for every backend: a Metatomic model may leave the scatter of
+        // its forces in the same field.
+        pres.setEnergyUncertainty(std::sqrt(out_native.variance) *
+                                  ev_to_caller);
       }
     }
 
@@ -564,6 +580,8 @@ public:
     if (m_muller_brown)
       return adopt(rgpot::rpc::configureMullerBrown(cfg), m_muller_brown,
                    results);
+    if (m_gpr)
+      return adopt(rgpot::rpc::configureGpr(cfg), m_gpr, results);
 #ifdef RGPOT_HAS_QMC
     if (m_qmc)
       return adopt(rgpot::rpc::configureQmcpack(cfg), m_qmc, results);
@@ -615,9 +633,9 @@ public:
  *
  * PotentialType is one of LJ, LJCluster, Morse, ZBL, Buckingham,
  * Eckart, MullerBrown, ModifiedMullerBrown, LEPS-HH2, LEPS-HCl2,
- * LEPS-FH2, DoubleWell, CoupledProtonWell, Composite, D2 and D2Cpmd,
- * plus the backends this build compiled in. The printed usage line is
- * the same list.
+ * LEPS-FH2, DoubleWell, CoupledProtonWell, Composite, D2, D2Cpmd, NWChem,
+ * CPMD and GPR, plus the backends this build compiled in. The printed usage
+ * line is the same list.
  *
  * @param argc Argument count.
  * @param argv Argument vector.
@@ -664,6 +682,7 @@ int runServer(int argc, char *argv[]
 #endif
               << ", NWChem[:basis[:theory[:xc]]]"
               << ", CPMD"
+              << ", GPR[:<model_path>]"
 #ifdef RGPOT_HAS_QMC
               << ", QMCPACK"
 #endif
@@ -761,6 +780,17 @@ int runServer(int argc, char *argv[]
   } else if (pot_type == "D2Cpmd") {
     std::cout << "Loading CPMD's empirical D2 (BLYP s6)..." << std::endl;
     potential_to_use = std::make_unique<rgpot::D2CpmdPot>();
+  } else if (pot_type == "GPR") {
+    std::cout << "Loading GPR potential (configure the gpr arm before "
+                 "calculate)..."
+              << std::endl;
+    potential_to_use = std::make_unique<rgpot::GPRPot>();
+  } else if (pot_type.rfind("GPR:", 0) == 0) {
+    rgpot::GPRConfig cfg;
+    cfg.model_path = pot_type.substr(4);
+    std::cout << "Loading GPR potential from '" << cfg.model_path << "'..."
+              << std::endl;
+    potential_to_use = std::make_unique<rgpot::GPRPot>(cfg);
 #ifdef RGPOT_HAS_QMC
   } else if (pot_type == "QMCPACK") {
     std::cout << "Loading QMCPACK potential (configure the qmcpack arm "

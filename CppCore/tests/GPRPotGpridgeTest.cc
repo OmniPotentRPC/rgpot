@@ -11,7 +11,6 @@
 
 #include <algorithm>
 #include <cmath>
-#include <cstdlib>
 #include <functional>
 #include <memory>
 #include <string>
@@ -26,7 +25,6 @@
 #include "gpr_test_support.hpp"
 #include "rgpot/GPRPot/detail/GpridgeApi.hpp"
 #include "rgpot/abi/DynLib.hpp"
-#include "rgpot/abi/EngineDlopen.hpp"
 
 using rgpot::GPRConfig;
 using rgpot::GPRErrorCode;
@@ -71,46 +69,27 @@ struct Library {
   GPR_TEST_FUNCTIONS(GPR_TEST_MEMBER)
 #undef GPR_TEST_MEMBER
 
-  std::string problem; ///< Why it did not open.
-  bool named = false;  ///< By GPRIDGE_LIBRARY.
-
   void require(int status, const char *call) const {
     INFO(call << ": " << status_name(status) << ": " << last_error());
     REQUIRE(status == GPR_SUCCESS);
   }
 };
 
-std::unique_ptr<const Library> openLibrary() {
+std::unique_ptr<const Library> openLibrary(const std::string &path) {
   auto out = std::make_unique<Library>();
-  const char *variable = std::getenv("GPRIDGE_LIBRARY");
-  out->named = variable != nullptr && *variable != '\0';
-  const std::string path =
-      out->named ? variable
-                 : rgpot::abi::engine_candidates(
-                       "gpridge", "", {}, {.platform_only_soname = true})
-                       .front();
   rgpot::DynLib handle;
-  try {
-    handle.open(path, false);
+  handle.open(path, false);
 #define GPR_TEST_RESOLVE(name)                                                 \
   out->name = handle.sym<decltype(out->name)>("gpr_" #name);
-    GPR_TEST_FUNCTIONS(GPR_TEST_RESOLVE)
+  GPR_TEST_FUNCTIONS(GPR_TEST_RESOLVE)
 #undef GPR_TEST_RESOLVE
-  } catch (const std::runtime_error &error) {
-    out->problem = error.what();
-  }
   handle.release();
   return out;
 }
 
 const Library &library() {
-  static const std::unique_ptr<const Library> opened = openLibrary();
-  if (!opened->problem.empty() && opened->named) {
-    FAIL("GPRIDGE_LIBRARY: " << opened->problem);
-  }
-  if (!opened->problem.empty()) {
-    SKIP("no libgpridge, and GPRIDGE_LIBRARY names none: " << opened->problem);
-  }
+  static const std::unique_ptr<const Library> opened =
+      openLibrary(gpridgeLibrary());
   return *opened;
 }
 

@@ -967,6 +967,12 @@ if(NOT WIN32)
   rgpot_test_executable(gpr_arm_test CppCore/tests/GprArmTest.cc)
   rgpot_add_test(GprArmTest COMMAND gpr_arm_test
                  ENVIRONMENT ${_rgpot_gpridge_env})
+  # The same arm through the RPC server.
+  rgpot_test_executable(potserv_gpr_test CppCore/tests/PotservGprTest.cc)
+  add_dependencies(potserv_gpr_test potserv)
+  rgpot_add_test(PotservGprTest COMMAND potserv_gpr_test
+                 ENVIRONMENT ${_rgpot_gpridge_env}
+                             "RGPOT_POTSERV=$<TARGET_FILE:potserv>")
 endif()
 rgpot_test_executable(profile_loader_test CppCore/tests/ProfileLoaderTest.cc)
 rgpot_add_test(ProfileLoaderTest COMMAND profile_loader_test

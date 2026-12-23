@@ -1725,9 +1725,13 @@ forces.
 The class opens =libgpridge=, the library of the gpridge project, with =dlopen=,
 and always builds.
 The covariance function, the fit and the linear algebra are those of gpridge.
+The =potserv= type names are =GPR= and =GPR:<model_path>=.
+The factory =rgpot::makePotential= builds the class for the =gpr= arm of a
+=PotentialConfig=.
 There is no Python class and no =rgpot-eval= or =pair_coeff= name.
 The class entries are under "gpridge" in
-[[file:../reference/cpp_backends.org][C++ engine-backed potentials]].
+[[file:../reference/cpp_backends.org][C++ engine-backed potentials]], and the
+arm is in [[file:../reference/potential_config.org][PotentialConfig arms]].
 
 A model belongs to one list of atoms.
 Every call passes the atoms of the training data in the order they have there,

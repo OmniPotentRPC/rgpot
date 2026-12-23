@@ -2145,6 +2145,7 @@ GPRPot(GPRConfig config, const GPRTrainingSet &training);
   =ForceOut::variance= in eV^2.
 - Outputs :: a potential that evaluates the posterior mean, and the posterior
   variance of the energy with the noise and without the jitter.
+  =potserv= sends its square root as =PotentialResult.energyUncertainty=.
   The default constructor makes an instance without a model.
   =caps()= reports =Reentrancy::PerInstance=, =batched=, =analyticHvp= and
   =analyticHessian=, and neither =periodic= nor =stress=; calls on one instance

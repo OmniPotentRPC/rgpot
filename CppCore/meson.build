@@ -3588,6 +3588,25 @@ if get_option('with_tests')
                 depends: gpridge_fakes,
                 kwargs: _rt_kw['GprArmTest'],
             )
+            # The same arm through the RPC server.
+            potserv_gpr_env = gpridge_fake_env
+            potserv_gpr_env.set('RGPOT_POTSERV', server.full_path())
+            test(
+                'PotservGprTest',
+                executable(
+                    'potserv_gpr_test',
+                    sources: ['tests/PotservGprTest.cc'],
+                    dependencies: test_deps + [capnp_rpc_dep, ptlrpc_dep],
+                    include_directories: _incdirs + ['.'],
+                    cpp_args: test_args,
+                    link_with: _linkto,
+                    link_language: 'cpp',
+                    build_rpath: _metatomic_build_rpath,
+                ),
+                env: potserv_gpr_env,
+                depends: gpridge_fakes + [server],
+                kwargs: _rt_kw['PotservGprTest'],
+            )
             if has_qmc
                 # QMCPot over a stand-in libqmcpackc: the thirteen profile
                 # symbols with the engine's session semantics, no QMCPACK.
