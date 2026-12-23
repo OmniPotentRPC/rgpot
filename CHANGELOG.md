@@ -266,6 +266,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `doccheck inventory` looks for the file of a module declared in `foo.rs` under `foo/`, as Rust does.
   The inner doc of `rgpot-core/src/eam_table/zhou.rs` now counts for `eam_table::zhou`.
   Library, CLI and crate behaviour are unchanged.
+- `deny.toml`, `rustfmt.toml` and `.editorconfig` hold the dependency, format and editor rules.
+  `cargo deny check` passes with one named exception, the capnp advisory RUSTSEC-2025-0143.
 
 ### Changed
 
