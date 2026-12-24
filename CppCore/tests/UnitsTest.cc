@@ -13,7 +13,6 @@
 #include <cstddef>
 #include <iterator>
 #include <locale>
-#include <numbers>
 #include <stdexcept>
 #include <string>
 #include <string_view>
@@ -43,6 +42,8 @@ constexpr double kHartree = 4.3597447222071e-18;   // J
 constexpr double kRydberg = 2.1798723611035e-18;   // J
 constexpr double kDalton = 1.66053906660e-27;      // kg
 constexpr double kElectronMass = 9.1093837015e-31; // kg
+// The client-only build compiles the tests as C++17, without <numbers>.
+constexpr double kPi = 3.14159265358979323846;
 
 // The adjustment prints the hartree with 14 digits in eV and with 14 in J.
 // Half a unit in the last place is 1.8e-14 of the first and 1.2e-14 of the
@@ -116,7 +117,7 @@ constexpr Spelling kSpellings[] = {
     {"C", kExact, 1.0, "coulomb"},
     {"c", kExact, 1.0, "coulomb"},
     {"mol", kAny, kAvogadro, "1"},
-    {"hbar", kAny, kPlanck / (2.0 * std::numbers::pi), "J*s"},
+    {"hbar", kAny, kPlanck / (2.0 * kPi), "J*s"},
 };
 
 /// Every way to write the ASCII letters of @p text in upper and lower case.
