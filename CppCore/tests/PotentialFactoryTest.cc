@@ -136,7 +136,9 @@ OrcacLog readOrcacLog(const std::filesystem::path &path) {
     REQUIRE(lo >= 0);
     bytes[i] = static_cast<unsigned char>((hi << 4) | lo);
   }
-  out.words.resize(bytes.size() / sizeof(capnp::word));
+  // capnp::word has no copy or move constructor, so a vector of it takes its
+  // size when it is made; growing one does not compile with libc++.
+  out.words = std::vector<capnp::word>(bytes.size() / sizeof(capnp::word));
   if (!out.words.empty())
     std::memcpy(out.words.data(), bytes.data(), bytes.size());
   return out;
