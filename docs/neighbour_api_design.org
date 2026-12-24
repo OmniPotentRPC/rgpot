@@ -21,7 +21,9 @@ A code block inside a pass shows the API at that pass; the current calls are in
 :PROPERTIES:
 :CUSTOM_ID: survey
 :END:
-Read in November 2026. Vendored vesin is an older snapshot (=third_party/vesin/vesin.h=); the notes below use the upstream files unless they say otherwise.
+Read in November 2026.
+This tree does not carry a vesin copy.
+The notes below use the upstream files unless they say otherwise.
 
 *** vesin
 :PROPERTIES:
@@ -44,7 +46,7 @@ What it gets wrong:
 - A zeroed =VesinOptions= has =cutoff == 0=, =full == false=, and every =return_*= flag false. The obvious C call returns a half list with no geometry. Python makes =cutoff= and =full_list= keyword-only, so the safe path is not the C path.
 - =error_message= points at storage the header does not describe as thread-local or immortal. Callers cannot tell whether the next call overwrites it.
 - There is no chunked walk. The whole list is materialised, or the caller guesses a capacity and the call fails.
-- The vendored header in this tree has none of =padded_to=, =pre_allocated_outputs= or the negative-skin convention. Matching the vendored snapshot would freeze those gaps.
+- The header this tree used to compile had none of =padded_to=, =pre_allocated_outputs= or the negative-skin convention. Matching that snapshot would freeze those gaps.
 
 *** JAX-MD
 :PROPERTIES:
@@ -185,13 +187,13 @@ From that reading, the public query should:
 :PROPERTIES:
 :CUSTOM_ID: baseline-before-any-pass
 :END:
-A half-list Lennard-Jones energy against the API at =2a195864= looks like this. The fields that make it a half list are the defaults, and the fields that make it periodic and stored are not, depending on the language.
+A half-list Lennard-Jones energy against the API at =fce5adc5= looks like this. The fields that make it a half list are the defaults, and the fields that make it periodic and stored are not, depending on the language.
 
 #+begin_html
-  <!-- rgpot-doc: skip historical API at 2a195864; Format and Mode no longer exist -->
+  <!-- rgpot-doc: skip historical API at fce5adc5; Format and Mode no longer exist -->
 #+end_html
 
-#+attr_rgpot: skip historical API at 2a195864; Format and Mode no longer exist
+#+attr_rgpot: skip historical API at fce5adc5; Format and Mode no longer exist
 #+begin_src cpp
 rgpot::nlist::Query query;
 query.cutoff = 2.5;
@@ -210,10 +212,10 @@ for (std::size_t k = 0; k < table.size(); ++k) {
 The same request in C, zero-filled the way a C caller writes a struct:
 
 #+begin_html
-  <!-- rgpot-doc: skip historical C API at 2a195864; rgpot_nlist_build took a separate capacity then -->
+  <!-- rgpot-doc: skip historical C API at fce5adc5; rgpot_nlist_build took a separate capacity then -->
 #+end_html
 
-#+attr_rgpot: skip historical C API at 2a195864; rgpot_nlist_build took a separate capacity then
+#+attr_rgpot: skip historical C API at fce5adc5; rgpot_nlist_build took a separate capacity then
 #+begin_src C
 rgpot_nlist_request request;
 memset(&request, 0, sizeof request);
@@ -443,7 +445,7 @@ No CUDA or HIP device is attached here. The launch that would run is one atom pe
 :PROPERTIES:
 :CUSTOM_ID: the-fortran-gather-uses-the-same-list
 :END:
-=neighbor_table_t= used to ask vesin for a full list. It now calls =rgpot_nlist_fortran_build=, which keeps an =rgpot_nlist_builder=. The search radius is the cutoff plus the skin. While every atom stays within half the skin the builder reuses that candidate list. Each call still writes =r_j - r_i + S H= for the positions it was given and keeps only pairs strictly inside the cutoff. =vec(3, npairs)= has the layout of =Table::column_major_vectors()=: column =p= is the vector of pair =p=. On 4000 FCC atoms and a cutoff of 5 with skin 0.5, a fresh search takes 0.012 s and a reused call, which only refreshes the vectors, takes 0.001 s. The Stillinger-Weber, EAM, water, Fe-He, Tersoff, EDIP and Lenosky gather tests still match their finite-difference forces. vesin remains in the neighbour benchmark and in the vendored tree for that comparison.
+=neighbor_table_t= used to ask vesin for a full list. It now calls =rgpot_nlist_fortran_build=, which keeps an =rgpot_nlist_builder=. The search radius is the cutoff plus the skin. While every atom stays within half the skin the builder reuses that candidate list. Each call still writes =r_j - r_i + S H= for the positions it was given and keeps only pairs strictly inside the cutoff. =vec(3, npairs)= has the layout of =Table::column_major_vectors()=: column =p= is the vector of pair =p=. On 4000 FCC atoms and a cutoff of 5 with skin 0.5, a fresh search takes 0.012 s and a reused call, which only refreshes the vectors, takes 0.001 s. The Stillinger-Weber, EAM, water, Fe-He, Tersoff, EDIP and Lenosky gather tests still match their finite-difference forces. vesin remains in the neighbour benchmark. This tree does not compile it.
 
 ** Calling the list from eOn
 :PROPERTIES:

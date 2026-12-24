@@ -35,15 +35,6 @@ def _model_path() -> Path | None:
     env = os.environ.get("RGPOT_METATOMIC_MODEL")
     if env and Path(env).is_file():
         return Path(env)
-    candidates = [
-        Path.home()
-        / "Git/Github/lab-cosmo/atomistic-cookbook/examples/eon-pet-neb/models/pet-mad-xs-v1.5.0.pt",
-        Path.home()
-        / "Git/Github/epfl/pixi_envs/atomistic-cookbook/atomistic-cookbook/examples/eon-pet-neb/models/pet-mad-xs-v1.5.0.pt",
-    ]
-    for c in candidates:
-        if c.is_file():
-            return c
     return None
 
 

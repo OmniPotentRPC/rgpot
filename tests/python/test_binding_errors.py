@@ -58,6 +58,16 @@ def test_one_element_kernel_refuses_another_element(name: str, own: int) -> None
         pot(positions, [29] * 3, BOX)
 
 
+@pytest.mark.parametrize("value", [np.nan, np.inf, -np.inf])
+@pytest.mark.parametrize("cls", ["StillingerWeberSi", "TersoffSiC"])
+def test_coordinate_that_is_not_finite_is_refused(cls: str, value: float) -> None:
+    positions = np.array([[0.0, 0.0, 0.0], [2.3, 0.0, 0.0], [0.0, 2.3, 0.0]])
+    positions[1, 0] = value
+    pot = getattr(rgpot, cls)()
+    with pytest.raises(ValueError, match="finite"):
+        pot(positions, [14, 14, 14], BOX)
+
+
 @pytest.mark.parametrize("cls", ["StillingerWeberSi", "TersoffSiC"])
 def test_call_matches_evaluate(cls: str) -> None:
     pot = getattr(rgpot, cls)()

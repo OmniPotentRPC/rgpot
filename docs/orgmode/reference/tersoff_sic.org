@@ -87,7 +87,8 @@ The list is rebuilt when any atom has moved by more than half the skin since the
 last build, or when the cell or the atom count changes.
 =setHeldSkin(0)= drops the list and goes back to the default.
 A negative or non-finite skin throws =std::invalid_argument=.
-=heldList()= returns the list, so a caller can see when it was last built.
+=heldList()= returns the record of that list, so a caller can see when it was
+last built.
 A call on a cell that is summed over its images drops the list.
 
 The instance always reports =Reentrancy::PerInstance=.

@@ -2,12 +2,10 @@
 // Copyright 2023--present rgpot developers
 
 #include "rgpot/MetatomicPot/MetatomicPot.hpp"
-#include "rgpot/stress.hpp"
 #include "rgpot/MetatomicPot/ForceVariance.hpp"
-#include "rgpot/MetatomicPot/vesin_compat.hpp"
 #include "rgpot/ParamHash.hpp"
 #include "rgpot/nlist/NeighbourList.hpp"
-#include "vesin.h"
+#include "rgpot/stress.hpp"
 #include <ATen/CPUGeneratorImpl.h>
 
 #include <torch/csrc/jit/runtime/graph_executor.h>
@@ -35,7 +33,8 @@ bool is_mixed_mts_to_error(const c10::Error &e) {
   return w.find("metatensor and non-metatensor") != std::string::npos;
 }
 
-void move_atomistic_model(metatensor_torch::Module &model, torch::Device device) {
+void move_atomistic_model(metatensor_torch::Module &model,
+                          torch::Device device) {
   try {
     model.to(device);
   } catch (const c10::Error &e) {
@@ -66,8 +65,8 @@ void move_atomistic_model(metatensor_torch::Module &model,
 torch::Tensor random_so3(torch::Device device, torch::ScalarType dtype,
                          uint64_t seed) {
   auto gen = at::detail::createCPUGenerator(seed);
-  auto A = torch::randn({3, 3}, gen,
-                        torch::TensorOptions().dtype(torch::kFloat64));
+  auto A =
+      torch::randn({3, 3}, gen, torch::TensorOptions().dtype(torch::kFloat64));
   auto qr = torch::linalg_qr(A);
   auto Q = std::get<0>(qr);
   auto R = std::get<1>(qr);
@@ -78,7 +77,6 @@ torch::Tensor random_so3(torch::Device device, torch::ScalarType dtype,
   }
   return Q.to(dtype).to(device);
 }
-
 
 // Rotation-group orbits as signed permutation matrices with det +1.
 // Chiral octahedral O = all 24; tetrahedral T = the 12 with an even
@@ -96,14 +94,16 @@ std::vector<torch::Tensor> rotation_group(long n, torch::Device device,
       const int s0 = (sbits & 1) ? -1 : 1;
       const int s1 = (sbits & 2) ? -1 : 1;
       const int s2 = (sbits & 4) ? -1 : 1;
-      const int n_minus = ((sbits & 1) != 0) + ((sbits & 2) != 0) +
-                          ((sbits & 4) != 0);
+      const int n_minus =
+          ((sbits & 1) != 0) + ((sbits & 2) != 0) + ((sbits & 4) != 0);
       // det = sign(perm) * s0*s1*s2; keep proper rotations only.
       const int det = (perm_even[p] ? 1 : -1) * s0 * s1 * s2;
-      if (det != 1) continue;
-      if (want_tetra && (!perm_even[p] || (n_minus % 2) != 0)) continue;
-      auto R = torch::zeros({3, 3},
-                            torch::TensorOptions().dtype(torch::kFloat64));
+      if (det != 1)
+        continue;
+      if (want_tetra && (!perm_even[p] || (n_minus % 2) != 0))
+        continue;
+      auto R =
+          torch::zeros({3, 3}, torch::TensorOptions().dtype(torch::kFloat64));
       R[0][perms[p][0]] = static_cast<double>(s0);
       R[1][perms[p][1]] = static_cast<double>(s1);
       R[2][perms[p][2]] = static_cast<double>(s2);
@@ -118,8 +118,9 @@ metatensor_torch::TensorMap scalar_system_data(const std::string &name,
                                                torch::Device device,
                                                torch::ScalarType dtype) {
   auto int_opts = torch::TensorOptions().dtype(torch::kInt32).device(device);
-  auto values = torch::tensor({value}, torch::TensorOptions().dtype(dtype).device(device))
-                    .reshape({1, 1});
+  auto values =
+      torch::tensor({value}, torch::TensorOptions().dtype(dtype).device(device))
+          .reshape({1, 1});
   auto samples = torch::make_intrusive<metatensor_torch::LabelsHolder>(
       "system", torch::zeros({1, 1}, int_opts));
   auto properties = torch::make_intrusive<metatensor_torch::LabelsHolder>(
@@ -216,8 +217,7 @@ void MetatomicPot::setChargeSpin(int charge, int spin) {
 
 MetatomicPot::MetatomicPot(const MetatomicConfig &config)
     : Potential(PotType::Metatomic), m_config(config),
-      m_params_key(metatomic_params_key(config)),
-      m_model(torch::jit::Module()),
+      m_params_key(metatomic_params_key(config)), m_model(torch::jit::Module()),
       m_device(torch::Device(c10::DeviceType::CPU)) {
 
   torch::jit::getProfilingMode() = false;
@@ -337,7 +337,8 @@ MetatomicPot::MetatomicPot(const MetatomicConfig &config)
           requested_uq->explicit_gradients = {};
           requested_uq->set_quantity("energy");
           requested_uq->set_unit("eV");
-          m_eval_options->outputs.insert(m_energy_uncertainty_key, requested_uq);
+          m_eval_options->outputs.insert(m_energy_uncertainty_key,
+                                         requested_uq);
         } else {
           m_uncertainty_threshold = -1.0;
         }
@@ -374,8 +375,6 @@ void MetatomicPot::attachSystemExtras(
   }
 }
 
-
-
 void MetatomicPot::forceImpl(const ForceInput &in, ForceOut *out) const {
   std::lock_guard<std::mutex> lock(m_mutex);
 
@@ -388,14 +387,14 @@ void MetatomicPot::forceImpl(const ForceInput &in, ForceOut *out) const {
   // mode adds the unrotated pass in front of the probes.
   std::vector<torch::Tensor> group_rots;
   if (m_config.n_symmetry_rotations >= 12) {
-    group_rots = rotation_group(m_config.n_symmetry_rotations, m_device,
-                                m_dtype);
+    group_rots =
+        rotation_group(m_config.n_symmetry_rotations, m_device, m_dtype);
   }
   const long n_rot_passes =
-      !group_rots.empty() ? static_cast<long>(group_rots.size())
-                          : (m_config.n_symmetry_rotations > 0
-                                 ? m_config.n_symmetry_rotations
-                                 : 1);
+      !group_rots.empty()
+          ? static_cast<long>(group_rots.size())
+          : (m_config.n_symmetry_rotations > 0 ? m_config.n_symmetry_rotations
+                                               : 1);
   const long n_passes = probe_scatter ? n_rot_passes + 1 : n_rot_passes;
 
   auto f64_options =
@@ -422,9 +421,8 @@ void MetatomicPot::forceImpl(const ForceInput &in, ForceOut *out) const {
   bool have_model_uq = false;
 
   for (long i_pass = 0; i_pass < n_passes; ++i_pass) {
-    torch::Tensor R = torch::eye(3, torch::TensorOptions()
-                                        .dtype(m_dtype)
-                                        .device(m_device));
+    torch::Tensor R =
+        torch::eye(3, torch::TensorOptions().dtype(m_dtype).device(m_device));
     const bool identity_pass = probe_scatter && i_pass == 0;
     if (use_rotation && !identity_pass) {
       const long i_rot = probe_scatter ? i_pass - 1 : i_pass;
@@ -440,9 +438,9 @@ void MetatomicPot::forceImpl(const ForceInput &in, ForceOut *out) const {
     }
     auto R_cpu = R.to(torch::kCPU).to(torch::kFloat64);
 
-    auto pos_cpu = torch::from_blob(const_cast<double *>(in.pos),
-                                    {nAtoms, 3}, f64_options)
-                       .clone();
+    auto pos_cpu =
+        torch::from_blob(const_cast<double *>(in.pos), {nAtoms, 3}, f64_options)
+            .clone();
     auto cell_cpu =
         torch::from_blob(const_cast<double *>(in.box), {3, 3}, f64_options)
             .clone();
@@ -468,10 +466,9 @@ void MetatomicPot::forceImpl(const ForceInput &in, ForceOut *out) const {
             .to(m_device)
             .set_requires_grad(true);
 
-    auto torch_cell =
-        torch::from_blob(cell_buf.data(), {3, 3}, f64_options)
-            .to(m_dtype)
-            .to(m_device);
+    auto torch_cell = torch::from_blob(cell_buf.data(), {3, 3}, f64_options)
+                          .to(m_dtype)
+                          .to(m_device);
 
     auto cell_norms = torch::norm(torch_cell, 2, /*dim=*/1);
     auto torch_pbc = cell_norms.abs() > 1e-9;
@@ -529,8 +526,7 @@ void MetatomicPot::forceImpl(const ForceInput &in, ForceOut *out) const {
 
     energy_tensor.backward(torch::ones_like(energy_tensor));
     auto positions_grad = system->positions().grad();
-    auto forces_tensor =
-        (-positions_grad).to(torch::kCPU).to(torch::kFloat64);
+    auto forces_tensor = (-positions_grad).to(torch::kCPU).to(torch::kFloat64);
     if (use_rotation) {
       forces_tensor = forces_tensor.matmul(R_cpu);
     }
@@ -582,7 +578,6 @@ void MetatomicPot::forceImpl(const ForceInput &in, ForceOut *out) const {
   clearStress(out);
 }
 
-
 void MetatomicPot::forceBatchImpl(const ForceBatch &batch) const {
   const bool plain =
       !m_config.random_rotation && m_config.n_symmetry_rotations <= 0;
@@ -609,13 +604,14 @@ void MetatomicPot::forceBatchImpl(const ForceBatch &batch) const {
       const ForceInput &in = batch.in[s];
       const long nAtoms = static_cast<long>(in.nAtoms);
       if (in.atmnrs == nullptr) {
-        throw std::runtime_error("metatomic batch: atomic numbers are required");
+        throw std::runtime_error(
+            "metatomic batch: atomic numbers are required");
       }
-      auto torch_positions =
-          torch::from_blob(const_cast<double *>(in.pos), {nAtoms, 3}, f64_options)
-              .to(m_dtype)
-              .to(m_device)
-              .set_requires_grad(true);
+      auto torch_positions = torch::from_blob(const_cast<double *>(in.pos),
+                                              {nAtoms, 3}, f64_options)
+                                 .to(m_dtype)
+                                 .to(m_device)
+                                 .set_requires_grad(true);
       pos_tensors.push_back(torch_positions);
       auto torch_cell =
           torch::from_blob(const_cast<double *>(in.box), {3, 3}, f64_options)
@@ -633,8 +629,8 @@ void MetatomicPot::forceBatchImpl(const ForceBatch &batch) const {
           atomic_types, torch_positions, torch_cell, torch_pbc);
       attachSystemExtras(system);
       for (const auto &request : m_nl_requests) {
-        auto neighbors = computeNeighbors(request, nAtoms, in.pos, in.box,
-                                          periodic);
+        auto neighbors =
+            computeNeighbors(request, nAtoms, in.pos, in.box, periodic);
         metatomic_torch::register_autograd_neighbors(system, neighbors,
                                                      m_check_consistency);
         system->add_neighbor_list(request, neighbors);
@@ -669,7 +665,8 @@ void MetatomicPot::forceBatchImpl(const ForceBatch &batch) const {
     } else {
       auto cpu_energies = energy_values.to(torch::kCPU).to(torch::kFloat64);
       for (size_t s = 0; s < batch.nSystems; ++s) {
-        batch.out[s].energy = cpu_energies[static_cast<int64_t>(s)].sum().item<double>();
+        batch.out[s].energy =
+            cpu_energies[static_cast<int64_t>(s)].sum().item<double>();
       }
       energy_values.backward(torch::ones_like(energy_values));
     }
@@ -678,7 +675,8 @@ void MetatomicPot::forceBatchImpl(const ForceBatch &batch) const {
       if (!positions_grad.defined()) {
         throw std::runtime_error("metatomic batch: a system produced no force");
       }
-      auto forces_tensor = (-positions_grad).to(torch::kCPU).to(torch::kFloat64);
+      auto forces_tensor =
+          (-positions_grad).to(torch::kCPU).to(torch::kFloat64);
       const size_t n = batch.in[s].nAtoms * 3;
       std::memcpy(batch.out[s].F, forces_tensor.contiguous().data_ptr<double>(),
                   n * sizeof(double));
@@ -697,8 +695,9 @@ metatensor_torch::TensorBlock MetatomicPot::computeNeighbors(
   auto cutoff = request->engine_cutoff(m_config.length_unit);
   nlist::Query query;
   query.cutoff = cutoff;
-  query.shape = request->full_list() ? nlist::Shape{nlist::Pairs{nlist::Shell::Full}}
-                                     : nlist::Shape{nlist::Pairs{nlist::Shell::Half}};
+  query.shape = request->full_list()
+                    ? nlist::Shape{nlist::Pairs{nlist::Shell::Full}}
+                    : nlist::Shape{nlist::Pairs{nlist::Shell::Half}};
   query.cut = nlist::Cut::Strict;
   if constexpr (requires { request->strict(); }) {
     query.cut = request->strict() ? nlist::Cut::Strict : nlist::Cut::Loose;
@@ -728,12 +727,12 @@ metatensor_torch::TensorBlock MetatomicPot::computeNeighbors(
 
   // The distance vectors stay in the table. The extra axis is a view.
   auto pair_vectors =
-      n_pairs == 0
-          ? torch::empty({0, 3, 1}, torch::TensorOptions().dtype(torch::kFloat64))
-          : torch::from_blob(held->vector.data(), {n_pairs, 3},
-                             [held](void *) {},
-                             torch::TensorOptions().dtype(torch::kFloat64))
-                .unsqueeze(-1);
+      n_pairs == 0 ? torch::empty({0, 3, 1},
+                                  torch::TensorOptions().dtype(torch::kFloat64))
+                   : torch::from_blob(
+                         held->vector.data(), {n_pairs, 3}, [held](void *) {},
+                         torch::TensorOptions().dtype(torch::kFloat64))
+                         .unsqueeze(-1);
 
   auto neighbor_samples = torch::make_intrusive<metatensor_torch::LabelsHolder>(
       std::vector<std::string>{"first_atom", "second_atom", "cell_shift_a",

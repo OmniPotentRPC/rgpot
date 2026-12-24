@@ -14,6 +14,10 @@
  * The kept images are the same set. A sheared cell, a released neighbour
  * library, or a bin grid this walk will not build returns false, and the
  * caller uses HalfImageWalk.
+ *
+ * A pair of atoms is visited once for all of its images. That pays when the
+ * cutoff is several cell edges long and a row of HalfImageWalk holds
+ * thousands of images. pair_loop_bench times the two walks.
  */
 
 #include <algorithm>
@@ -34,7 +38,7 @@ inline double faceSpacing(const double *box, int axis) noexcept;
 
 namespace detail {
 
-/// One of a self-image pair `±S`, the vesin half-list rule. The opposite
+/// One of a self-image pair `±S`, the half list rule. The opposite
 /// shift is the same image, so the walk keeps this one.
 inline bool keepSelfShift(int h, int k, int l) noexcept {
   const int sum = h + k + l;

@@ -32,7 +32,7 @@ engines_cxx_args = []
 engines_rgpot_cxx = engines_rgpot
 if host_system == 'windows'
     engines_cxx_args = ['-DRGPOT_STATIC']
-    _engines_leaf_deps = _deps_sans_core + [vesin_dep] + fortran_rt_deps
+    _engines_leaf_deps = _deps_sans_core + fortran_rt_deps
     if _rpc_stack
         # CPMDPot references schema data supplied by this archive.
         _engines_leaf_deps += [ptlrpc_dep]
@@ -390,6 +390,7 @@ test(
         cpp_args: rgpot_consumer_args,
     ),
     args: [lj_engine.full_path()],
+    depends: lj_engine,
     timeout: 60,
 )
 
@@ -483,6 +484,7 @@ if has_ipi and python3_engines.found()
                 files('ipi/test_ipi_driver.py'),
             ],
             env: ipi_env,
+            depends: rgpot_ipi_driver,
             workdir: meson.current_build_dir(),
             timeout: 600,
         )
@@ -508,6 +510,7 @@ if lammps_opt.allowed() and python3_engines.found()
     endif
     if lammps_py.returncode() == 0
         lammps_args = [rgpot_lj.full_path()]
+        lammps_targets = [rgpot_lj]
         lammps_src = get_option('lammps_src')
         if lammps_src != ''
             # -DLAMMPS_SMALLBIG matches the default LAMMPS integer layout.
@@ -557,6 +560,7 @@ if lammps_opt.allowed() and python3_engines.found()
             )
             if lammps_exe != ''
                 lammps_args += [pair_plugin.full_path(), lammps_exe]
+                lammps_targets += pair_plugin
                 lammps_pytest = run_command(
                     python3_engines,
                     '-c',
@@ -599,6 +603,7 @@ if lammps_opt.allowed() and python3_engines.found()
                             files('lammps/test_pair_rgpot.py'),
                         ],
                         env: pair_env,
+                        depends: [pair_plugin, rgpot_eval, lj_engine],
                         workdir: meson.current_build_dir(),
                         timeout: 900,
                     )
@@ -613,6 +618,7 @@ if lammps_opt.allowed() and python3_engines.found()
             'lammps_lj',
             python3_engines,
             args: [files('lammps/run_lammps.py')] + lammps_args,
+            depends: lammps_targets,
             timeout: 180,
         )
     endif
@@ -668,6 +674,7 @@ if plumed_opt.allowed()
                     name,
                     python3_engines,
                     args: [plumed_script] + head + tail,
+                    depends: [plumed_lib, rgpot_lj, rgpot],
                     workdir: meson.current_build_dir(),
                     timeout: 600,
                 )
@@ -695,6 +702,7 @@ if gromacs_opt.allowed()
                 meson.current_build_dir() / 'gromacs-work',
                 rgpot_eval.full_path(),
             ],
+            depends: [rgpot_lj, plumed_lib, rgpot_eval],
             timeout: 300,
         )
     elif gromacs_opt.enabled()
@@ -886,6 +894,7 @@ test(
     'abi_symbols',
     abi_python,
     args: [abi_script, rgpot.full_path(), abi_baselines],
+    depends: rgpot,
     timeout: 30,
 )
 # abi_symbols above reads only the kind of librgpot this build makes. A
@@ -960,6 +969,7 @@ if openmm_opt.allowed() and python3_engines.found()
             'openmm_lj',
             python3_engines,
             args: [files('openmm/run_openmm.py'), rgpot_lj.full_path()],
+            depends: rgpot_lj,
             timeout: 120,
         )
     endif
@@ -990,6 +1000,7 @@ external_pot_test = executable(
     cpp_args: rgpot_consumer_args,
 )
 external_env = environment()
+external_targets = [lj_engine, native_lj_engine]
 if openmm_opt.allowed() and python3_engines.found()
     _openmm_where = run_command(
         python3_engines,
@@ -1045,6 +1056,7 @@ if openmm_opt.allowed() and python3_engines.found()
             )
             standalone_engine_plugins += openmm_engine
             external_env.set('RGPOT_OPENMM_ENGINE', openmm_engine.full_path())
+            external_targets += openmm_engine
             external_env.set('OPENMM_PLUGIN_DIR', openmm_libdir / 'plugins')
             openmm_session_test = executable(
                 'test_openmm_session',
@@ -1059,6 +1071,7 @@ if openmm_opt.allowed() and python3_engines.found()
                 'openmm_session',
                 openmm_session_test,
                 env: external_env,
+                depends: openmm_engine,
                 timeout: 120,
             )
             openmm_session_review_test = executable(
@@ -1087,6 +1100,7 @@ if openmm_opt.allowed() and python3_engines.found()
                 openmm_analytic_test,
                 args: [openmm_engine.full_path()],
                 env: external_env,
+                depends: openmm_engine,
                 timeout: 300,
             )
             openmm_abi_test = executable(
@@ -1102,6 +1116,7 @@ if openmm_opt.allowed() and python3_engines.found()
                 openmm_abi_test,
                 args: [openmm_engine.full_path()],
                 env: external_env,
+                depends: openmm_engine,
                 timeout: 120,
             )
             if have_nblib_engine
@@ -1121,6 +1136,7 @@ if openmm_opt.allowed() and python3_engines.found()
                         openmm_engine.full_path(),
                     ],
                     env: external_env,
+                    depends: [nblib_engine, openmm_engine],
                     timeout: 300,
                 )
                 engine_analytic = executable(
@@ -1143,6 +1159,7 @@ if openmm_opt.allowed() and python3_engines.found()
                         openmm_engine.full_path(),
                     ],
                     env: external_env,
+                    depends: [nblib_engine, openmm_engine],
                     timeout: 600,
                 )
             endif
@@ -1161,6 +1178,7 @@ if openmm_opt.allowed() and python3_engines.found()
                     openmm_session_review_test,
                     args: [review_case],
                     env: external_env,
+                    depends: openmm_engine,
                     timeout: 180,
                 )
             endforeach
@@ -1172,6 +1190,7 @@ test(
     external_pot_test,
     args: [lj_engine.full_path(), native_lj_engine.full_path()],
     env: external_env,
+    depends: external_targets,
     timeout: 120,
 )
 standalone_engine_paths = []

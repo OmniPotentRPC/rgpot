@@ -3,37 +3,47 @@
 // Copyright 2023--present rgpot developers
 
 /**
- * @brief ORCA through the split liborcac shim (OmniPotentRPC/orcac), C ABI 1.
+ * @brief ORCA through the released liborcac (orcac 0.1.1 or newer).
  *
- * The frontend dlopens liborcac on the pattern of MOPACPot, checks that it
- * speaks ABI 1 of the vendored orcac.h, lowers ORCACConfig into an
- * OrcaCConfig and keeps one orcac session, which owns one run directory
- * and one set of stored orbitals. liborcac writes the ORCA input, runs ORCA
- * and reads the `.engrad`; this class converts the Hartree energy to eV and
- * the Hartree/Bohr gradient to eV/Angstrom forces. ORCA itself is neither
- * linked nor loaded here.
+ * The frontend dlopens liborcac, checks that the session calls resolve,
+ * and keeps one session. The library reads an ORCAParams message, or a
+ * PotentialConfig whose union is the orca arm, writes the ORCA input,
+ * runs ORCA and reads the `.engrad`. This class converts the Hartree
+ * energy to eV and the Hartree/Bohr gradient to eV/Angstrom forces.
+ * ORCA itself is neither linked nor loaded here.
+ *
+ * The released orcac and the older struct ABI both return 1 from
+ * orcac_c_abi_version, so a missing orcac_session_create is what refuses
+ * the older library. The message names the version that was found and
+ * 0.1.1.
  */
 
+#include <cstddef>
 #include <string>
 
 #include "rgpot/Potential.hpp"
 
 namespace rgpot {
 
-/// The fields of an orcac session, one for one with OrcaCConfig.
+/// The ORCAParams fields a caller can set without building a message.
+/// `blocks` has no field in that struct: a non-empty value is an error,
+/// and the text belongs in `keywords`. The library copies `keywords` as it
+/// is when it starts with `!` or `%` or has several lines; the words of any
+/// other value join the `!` line.
 struct ORCACConfig {
-  std::string method;     ///< One `!` token, e.g. "PBE0"; required.
-  std::string basis;      ///< One `!` token; empty for a composite method.
-  std::string keywords;   ///< Further `!` words on one line; may be empty.
-  std::string blocks;     ///< Verbatim `%` blocks; may span lines.
-  std::string executable; ///< orca to run; empty lets orcac search.
-  std::string scratch_dir; ///< Parent of the run directory; empty for TMPDIR.
+  std::string method;      ///< Method text, which may hold several words.
+  std::string basis;       ///< Basis keyword; empty for a composite method.
+  std::string keywords;    ///< Further keywords, including `%` blocks.
+  std::string blocks;      ///< Not expressible; non-empty is a load error.
+  std::string executable;  ///< orca to run; empty lets liborcac search.
+  std::string scratch_dir; ///< Parent of the run directory; empty for the default.
   int charge = 0;
-  int multiplicity = 1;   ///< 2S+1, at least 1.
-  int nprocs = 1;         ///< `%pal nprocs`; 1 omits the block.
-  int maxcore_mb = 0;     ///< `%maxcore` MB per process; 0 omits it.
-  double timeout_s = 3600.0; ///< Seconds per ORCA run; 0 waits forever.
-  bool restart = true;    ///< Start from the last orbitals (MORead).
+  int multiplicity = 1;      ///< 2S+1, at least 1.
+  int nprocs = 1;            ///< `%pal nprocs`.
+  int maxcore_mb = 1024;     ///< `%maxcore` MB per process; 0 omits it.
+  double timeout_s = 3600.0; ///< Seconds per ORCA run; 0 waits with no limit.
+  bool restart = true;       ///< Start from the last orbitals.
+  bool keep_files = false;   ///< Keep the run directory after destroy.
   /// The library to open. Empty searches ORCAC_LIBRARY, RGPOT_ORCAC_ENGINE,
   /// liborcac.so.1, liborcac.so and the other default names.
   std::string engine_path;
@@ -42,6 +52,12 @@ struct ORCACConfig {
 class ORCACPot : public Potential<ORCACPot> {
 public:
   explicit ORCACPot(ORCACConfig config);
+
+  /// `config_words` is a flat PotentialConfig message of `n_words` words.
+  /// liborcac lowers `common` itself. `summary` is the orca arm, kept for
+  /// config() and for the fields that are not the message bytes.
+  ORCACPot(const void *config_words, std::size_t n_words, ORCACConfig summary);
+
   ~ORCACPot() override;
 
   ORCACPot(const ORCACPot &) = delete;
@@ -53,10 +69,10 @@ public:
     return {.reentrancy = Reentrancy::PerInstance, .periodic = false};
   }
 
-  /// The library path and every ORCACConfig field that shapes a run.
+  /// The library path and the message that was sent.
   [[nodiscard]] uint64_t paramsKey() const noexcept override;
 
-  /// True when liborcac loaded, speaks ABI 1 and the session was created.
+  /// True when liborcac loaded and the session was created.
   [[nodiscard]] bool available() const noexcept;
 
   /// Why available() is false; empty when it is true.

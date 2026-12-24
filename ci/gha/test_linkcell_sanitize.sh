@@ -91,6 +91,13 @@ fail() {
   exit 1
 }
 
+# Is the pattern in the text? A pipe from printf would not do: grep -q
+# leaves at the first match, printf gets SIGPIPE at the next line, and
+# pipefail then counts a found text as missing.
+has() {
+  grep -q -- "$1" <<< "$2"
+}
+
 assert_args() {
   local want="$1"
   local got
@@ -136,13 +143,13 @@ set -e
 if [ "${unknown_status}" -eq 0 ]; then
   fail "an unknown RGPOT_LINKCELL_SANITIZE succeeded"
 fi
-if ! printf '%s\n' "${unknown}" | grep -q 'RGPOT_LINKCELL_SANITIZE=nope is not a known value'; then
+if ! has 'RGPOT_LINKCELL_SANITIZE=nope is not a known value' "${unknown}"; then
   fail "the unknown value was not named: ${unknown}"
 fi
-if ! printf '%s\n' "${unknown}" | grep -q 'known values are an empty string and thread'; then
+if ! has 'known values are an empty string and thread' "${unknown}"; then
   fail "the known values were not named: ${unknown}"
 fi
-if printf '%s\n' "${unknown}" | grep -q 'git should not run'; then
+if has 'git should not run' "${unknown}"; then
   fail "an unknown value fetched linkcell"
 fi
 
@@ -289,7 +296,7 @@ caller="${root}/.github/workflows/py-ci.yml"
 if ! grep -q 'linkcell-sanitize:' "${workflow}"; then
   fail "py-tsan.yml has no linkcell-sanitize input"
 fi
-if ! grep -A12 -E '^[[:space:]]+linkcell-sanitize:' "${workflow}" | grep -q 'default: ""'; then
+if ! grep -q 'default: ""' < <(grep -A12 -E '^[[:space:]]+linkcell-sanitize:' "${workflow}"); then
   fail "linkcell-sanitize does not default to empty"
 fi
 if ! grep -q 'linkcell-sanitize: thread' "${caller}"; then
@@ -328,7 +335,7 @@ fi
 if ! grep -q 'cargo_std\[@\]+' "${build}"; then
   fail "the linkcell build expands an empty cargo_std array unsafely"
 fi
-if printf '%s\n' "${thread_flags}" | grep -q -- '-shared-libsan'; then
+if has '-shared-libsan' "${thread_flags}"; then
   fail "the expected thread flags include -shared-libsan"
 fi
 

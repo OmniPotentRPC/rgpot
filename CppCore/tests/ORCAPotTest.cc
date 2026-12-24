@@ -11,6 +11,7 @@
 // a real ORCA skip when `orca` is not on PATH.
 
 #include <array>
+#include <atomic>
 #include <cerrno>
 #include <chrono>
 #include <clocale>
@@ -23,6 +24,8 @@
 #include <sstream>
 #include <stdexcept>
 #include <string>
+#include <thread>
+#include <utility>
 #include <vector>
 
 #include <catch2/catch_all.hpp>
@@ -34,7 +37,11 @@
 
 #include <fcntl.h>
 #include <signal.h>
+#if defined(__linux__)
+#include <sys/prctl.h>
+#endif
 #include <sys/stat.h>
+#include <sys/wait.h>
 #include <time.h>
 #include <unistd.h>
 
@@ -153,7 +160,7 @@ esac
 
 if [[ -z ${FAKE_ORCA_NO_GBW:-} ]]; then echo "gbw$n" > "$base.gbw"; fi
 
-energy=-1.25
+energy=-1.250000000000
 if [[ $mode == nan ]]; then energy=nan; fi
 awk -v e="$energy" -v mode="$mode" '
   BEGIN { split("H He Li Be B C N O F Ne", sym, " ") }
@@ -165,7 +172,8 @@ awk -v e="$energy" -v mode="$mode" '
     print "#\n# Number of atoms\n#\n", n
     if (mode == "truncated") exit
     print "#\n# The current total energy in Eh\n#"
-    printf "%.12f\n", e
+    # As text: gawk reads the word nan as the number 0.
+    printf "%s\n", e
     print "#\n# The current gradient in Eh/bohr\n#"
     for (k = 1; k <= 3 * n; k++) printf "%.12f\n", 0.01 * k
     print "#\n# The atomic numbers and current coordinates in Bohr\n#"
@@ -243,6 +251,66 @@ bool groupGone(pid_t pgid) {
   }
   return false;
 }
+
+#if defined(__linux__)
+/// Collects what a stopped stand-in leaves behind. ORCAPot reaps the leader of
+/// the process group, its own child. The processes the leader started become
+/// orphans, and the machine decides who adopts them: the first process of a
+/// container or of a batch step may never wait for them, and a killed process
+/// then stays a zombie that kill(pid, 0) still finds. While an object of this
+/// class lives, the test process adopts them and a thread collects every member
+/// of the group except the leader, which is left to ORCAPot.
+class OrphanCollector {
+public:
+  /// @param leader_file File in which the stand-in writes its process id.
+  explicit OrphanCollector(fs::path leader_file)
+      : m_leader_file(std::move(leader_file)) {
+    REQUIRE(::prctl(PR_SET_CHILD_SUBREAPER, 1, 0, 0, 0) == 0);
+    m_thread = std::thread([this] { run(); });
+  }
+  ~OrphanCollector() {
+    m_stop = true;
+    m_thread.join();
+    ::prctl(PR_SET_CHILD_SUBREAPER, 0, 0, 0, 0);
+  }
+  OrphanCollector(const OrphanCollector &) = delete;
+  OrphanCollector &operator=(const OrphanCollector &) = delete;
+
+private:
+  void run() {
+    pid_t leader = 0;
+    while (!m_stop) {
+      if (leader <= 1) {
+        std::ifstream in(m_leader_file);
+        in >> leader;
+      } else {
+        // WNOWAIT leaves the process waitable, so that the leader stays there
+        // for ORCAPot.
+        siginfo_t ended{};
+        if (::waitid(P_PGID, static_cast<id_t>(leader), &ended,
+                     WEXITED | WNOHANG | WNOWAIT) == 0 &&
+            ended.si_pid > 0 && ended.si_pid != leader) {
+          ::waitpid(ended.si_pid, nullptr, 0);
+          continue;
+        }
+      }
+      timespec ts{};
+      ts.tv_nsec = 5'000'000;
+      ::nanosleep(&ts, nullptr);
+    }
+  }
+
+  fs::path m_leader_file;
+  std::atomic<bool> m_stop{false};
+  std::thread m_thread;
+};
+#else
+/// Only Linux lets a process adopt orphans. Elsewhere init collects them.
+class OrphanCollector {
+public:
+  explicit OrphanCollector(const fs::path &) {}
+};
+#endif
 
 class FdGuard {
 public:
@@ -719,6 +787,7 @@ TEST_CASE("ORCAPot stops a sleeping process group when the timeout passes",
   Fake fake;
   EnvVar state("FAKE_ORCA_STATE", fake.state.string());
   EnvVar mode("FAKE_ORCA_MODE", "hang");
+  const OrphanCollector orphans(fake.state / "pid");
   rgpot::ORCAConfig cfg = fake.config();
   cfg.timeout_s = 1.0;
   rgpot::ORCAPot pot(cfg);
@@ -757,6 +826,7 @@ TEST_CASE("ORCAPot escalates to SIGKILL when the leader exits but a child surviv
   Fake fake;
   EnvVar state("FAKE_ORCA_STATE", fake.state.string());
   EnvVar mode("FAKE_ORCA_MODE", "hang_leader_exits");
+  const OrphanCollector orphans(fake.state / "pid");
   rgpot::ORCAConfig cfg = fake.config();
   cfg.timeout_s = 1.0;
   rgpot::ORCAPot pot(cfg);

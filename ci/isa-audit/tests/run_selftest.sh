@@ -115,7 +115,7 @@ PY
   # proof reads through its GOT slot. Clang reads __cpu_model PC-relative
   # and needs libgcc's copy in the library.
   local dso=(-shared -fPIC)
-  if "$cc" --version | grep -q "Free Software Foundation"; then
+  if grep -q "Free Software Foundation" < <("$cc" --version); then
     dso+=(-nodefaultlibs)
   fi
   "$cc" "${dso[@]}" -O2 "${base[@]}" "$TESTS/dispatch_ok.c" -o "$work/dispatch_ok.so"
@@ -138,7 +138,7 @@ PY
   # At -O0 GCC calls the probes and its target_clones resolver uses jle.
   # Clang -O0 keeps the probe result in a stack slot, which the proof does
   # not follow, so its clones stay violations.
-  if "$cc" --version | grep -q "Free Software Foundation"; then
+  if grep -q "Free Software Foundation" < <("$cc" --version); then
     "$cc" "${dso[@]}" -O0 "${base[@]}" "$TESTS/dispatch_ok.c" -o "$work/dispatch_ok0.so"
     "$cc" "${dso[@]}" -O0 "${base[@]}" "${icf[@]}" "$TESTS/dispatch_bad.c" -o "$work/dispatch_bad0.so"
     expect_ok "$work/dispatch_ok0.so" --allow "$TESTS/allow-dispatch.toml"
@@ -200,11 +200,11 @@ PY
   "$cc" -shared -fPIC -O2 -moutline-atomics -static-libgcc \
     "$TESTS/outline.c" -o "$work/outline.so"
   outline_ok=0
-  if ! nm "$work/outline.so" | grep -q '__aarch64_ldadd'; then
+  if ! grep -q '__aarch64_ldadd' < <(nm "$work/outline.so"); then
     echo "aarch64 outline-atomics fixture not exercised: linked so has no __aarch64_ldadd"
   else
     for prefix in __aarch64_cas __aarch64_ldadd __aarch64_swp __aarch64_ldclr __aarch64_ldeor __aarch64_ldset; do
-      nm "$work/outline.so" | grep -q "$prefix" || fail "linked so missing $prefix"
+      grep -q "$prefix" < <(nm "$work/outline.so") || fail "linked so missing $prefix"
     done
     expect_ok "$work/outline.so" --allow "$TESTS/allow-none.toml" --baseline armv8-a \
       --json "$work/outline.json"

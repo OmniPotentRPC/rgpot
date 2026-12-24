@@ -218,7 +218,7 @@ ensure_runtime_library minimage \
 BUILD=/tmp/rgpot-reduced-build
 PREFIX=/tmp/rgpot-reduced-prefix
 SANITIZE=()
-if printf '%s' "${CFLAGS:-} ${CXXFLAGS:-} ${LDFLAGS:-}" | grep -q 'fsanitize=thread'; then
+if grep -q 'fsanitize=thread' <<< "${CFLAGS:-} ${CXXFLAGS:-} ${LDFLAGS:-}"; then
   # CFLAGS already instrument the objects. b_sanitize puts libtsan on the
   # link line. b_lundef would reject the uninstrumented Fortran runtime.
   SANITIZE+=(-Db_sanitize=thread -Db_lundef=false)

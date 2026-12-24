@@ -18,7 +18,7 @@ grep -q 'carryforward: true' "$COV_YML" || die "missing carryforward"
 grep -q 'informational: true' "$COV_YML" || die "missing informational"
 
 for flag in rust cpp python fortran; do
-  if grep -E "flags:[[:space:]]*${flag}" "$WF" | grep -vq '^\s*#'; then
+  if grep -vq '^\s*#' < <(grep -E "flags:[[:space:]]*${flag}" "$WF"); then
     ok "coverage.yml flags: $flag"
   else
     die "coverage.yml missing flags: $flag"

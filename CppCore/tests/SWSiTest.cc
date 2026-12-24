@@ -394,10 +394,8 @@ TEST_CASE("SW 1985 stress matches a strain difference", "[SWSi][stress]") {
     std::vector<double> pos;
     appendDiamond(pos, 3, a);
     const std::array<double, 9> box{3 * a, 0, 0, 0, 3 * a, 0, 0, 0, 3 * a};
-    // Edges of three cutoffs put forceImpl on the half-shell list. A
-    // strained 216-atom cell is not orthogonal and takes the all-pairs
-    // fold, so the strain difference uses the 64-atom cell of the same
-    // crystal. The stress is per volume and does not change.
+    // The strain difference uses the 64-atom cell of the same crystal,
+    // which is cheaper. The stress is per volume and does not change.
     std::vector<double> fdPos;
     appendDiamond(fdPos, 2, a);
     const std::array<double, 9> fdBox{2 * a, 0, 0, 0, 2 * a, 0, 0, 0, 2 * a};

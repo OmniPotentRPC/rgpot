@@ -1,0 +1,3 @@
+rgpot does not compile or ship vesin any more. The installed headers `rgpot/vesin/vesin.h`, `rgpot/nlist/vesin_visit.hpp` and `rgpot/MetatomicPot/vesin_compat.hpp`, the CMake target `rgpot::vesin` and the Meson variables `vesin_dep`, `vesin_hdr_dep`, `vesin_int` and `vesin_f_dep` are gone. A project that compiles against vesin has to find it itself.
+Pair search is linkcell, loaded at run time, and the minimum image wrap is minimage. The public neighbour query is `rgpot::nlist::build` in C++ and `rgpot/nlist/rgpot_nlist.h` in C.
+A metatomic or UMA package that imports vesin still brings that wheel itself.

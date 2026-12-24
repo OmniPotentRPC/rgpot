@@ -285,8 +285,8 @@ endif
 # because that instantiation has no starts_with or ends_with. The
 # header declares the class extern template, parses <string> without
 # inlining, and emits those two members. MSVC has no import library
-# of this shape. The same include is applied to vendored vesin,
-# asv_fastpath and the lepton library. Without it, asv_fastpath.cc
+# of this shape. The same include is applied to asv_fastpath and the
+# lepton library. Without it, asv_fastpath.cc
 # and lepton Parser.cpp define ~basic_string and _M_create.
 _mingw_string_args = []
 if host_system == 'windows' and cppc.get_id() == 'gcc'
@@ -352,90 +352,6 @@ int main(void) {
             endif
         endif
     endif
-endif
-
-# ------------------------ vesin (neighbour lists)
-# One vesin for the whole tree: the nlist headers, MetatomicPot, and the
-# Fortran pots all consume this dependency. Prefer an installed vesin
-# >= 0.6; fall back to the vendored single-TU build, which carries the
-# local patches maintained as vesin upstream candidates.
-fs = import('fs')
-vesin_version_lines = []
-foreach line : fs.read('third_party/vesin/VESIN_VERSION').strip().split('\n')
-    line = line.strip()
-    if line != '' and not line.startswith('#')
-        vesin_version_lines += line
-    endif
-endforeach
-if vesin_version_lines.length() != 1
-    error('third_party/vesin/VESIN_VERSION must contain exactly one version')
-endif
-vesin_version = vesin_version_lines[0]
-vesin_version_marker = '// vesin version: ' + vesin_version
-if not fs.read('third_party/vesin/vesin-single-build.cpp').contains(
-    vesin_version_marker,
-)
-    error('vendored vesin source does not match VERSION ' + vesin_version)
-endif
-vesin_threads_dep = dependency('threads')
-vesin_dep = dependency('vesin', version: '>=0.6', required: false)
-# vesin_hdr_dep carries compile information only. Meson copies the objects
-# of a static library into every static library that links it, so the
-# convenience archives that link_whole into librgpot must see headers
-# alone; the objects enter the umbrella once through vesin_dep.
-vesin_hdr_dep = vesin_dep
-if not vesin_dep.found()
-    vesin_int = static_library(
-        'vesin_internal',
-        ['third_party/vesin/vesin-single-build.cpp'],
-        dependencies: [vesin_threads_dep],
-        # Consumers link statically; hidden symbols stay out of the
-        # enclosing shared objects' dynamic tables.
-        cpp_args: cppc.get_supported_arguments(
-            ['-fvisibility=hidden'],
-        ) + _mingw_string_args,
-        pic: true,
-    )
-    vesin_hdr_dep = declare_dependency(
-        dependencies: [vesin_threads_dep],
-        include_directories: include_directories('third_party/vesin'),
-    )
-    vesin_dep = declare_dependency(
-        link_with: vesin_int,
-        dependencies: [vesin_hdr_dep],
-    )
-    message('vesin: vendored third_party/vesin')
-else
-    message('vesin: system / pkg-config')
-endif
-_deps += vesin_hdr_dep
-
-# vesin Fortran interface, vendored at the same version. Fortran pots take
-# `use vesin` through vesin_f_dep (.mod directory propagated).
-vesin_f_dep = disabler()
-if has_fortran
-    vesin_fortran_lib = static_library(
-        'vesin_fortran',
-        [
-            'third_party/vesin/fortran/cdef.f90',
-            'third_party/vesin/fortran/vesin.f90',
-        ],
-        dependencies: vesin_hdr_dep,
-        pic: true,
-    )
-    # vesin_dep, not vesin_hdr_dep: the Fortran wrapper calls vesin_free
-    # and vesin_neighbors_byref, so anything linking the wrapper needs the
-    # vesin objects too. Compile information alone is enough for the
-    # umbrella, which links vesin_dep separately, but not for an executable
-    # that pulls wrapper objects of its own -- a static archive linked into
-    # a shared library does not re-export what it resolved. Meson
-    # deduplicates the static link, so naming it here does not duplicate
-    # objects in the umbrella.
-    vesin_f_dep = declare_dependency(
-        link_with: vesin_fortran_lib,
-        dependencies: vesin_dep,
-        include_directories: vesin_fortran_lib.private_dir_include(),
-    )
 endif
 
 # Fortran runtime for the umbrella. librgpot is a C++ target that takes the
@@ -924,7 +840,8 @@ if get_option('with_metatomic')
     #   metatensor/lib/libmetatensor.so
     #   metatensor_torch/torch-X.Y/{lib,include}
     #   metatomic/torch/torch-X.Y/{lib,include}
-    #   vesin/lib/libvesin.so
+    # A metatomic or UMA wheel may still ship its own vesin. This build
+    # does not compile or link it.
     _mts_torch_root = _py_purelib / 'metatensor_torch' / (
         'torch-' + _torch_major
     )
@@ -941,7 +858,6 @@ if get_option('with_metatomic')
         _mts_torch_root / 'include',
         _mts_torch_legacy / 'include',
         _mta_torch_root / 'include',
-        _py_purelib / 'vesin' / 'include',
     ]
     _mts_inc_args = []
     foreach d : _mts_inc_dirs
@@ -989,10 +905,6 @@ if get_option('with_metatomic')
             ],
         ),
     ]
-
-    # vesin comes from the top-level dependency (vendored static fallback):
-    # compile-time and runtime layouts always match, so the purelib lookup
-    # is unnecessary here.
 
     _args += ['-DRGPOT_HAS_METATOMIC=TRUE']
     has_metatomic = true

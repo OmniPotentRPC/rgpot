@@ -29,9 +29,7 @@ import numpy as np  # noqa: E402
 from ase import Atoms  # noqa: E402
 from ase.constraints import FixAtoms, FixedPlane  # noqa: E402
 from ase.optimize import LBFGS  # noqa: E402
-
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "CppCore" / "rgpot" / "rpc"))
-from ase_calculator import RgpotCalculator  # noqa: E402
+from rgpot.ase import RgpotRpcCalculator  # noqa: E402
 
 import anneal  # noqa: E402
 
@@ -56,7 +54,7 @@ def main() -> int:
         "docs/orgmode/_static/pes_double_well.png")
     out.parent.mkdir(parents=True, exist_ok=True)
 
-    with RgpotCalculator.spawn(server_bin=server_bin, potential="LJ") as calc:
+    with RgpotRpcCalculator.spawn(server_bin=server_bin, potential="LJ") as calc:
         probe = _atoms((0.0, 0.0))
         probe.calc = calc
 

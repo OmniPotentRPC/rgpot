@@ -15,7 +15,6 @@ on:
       - "meson.build"
       - "meson_options.txt"
       - ".github/scripts/rgpot_reduced_build.sh"
-      - "third_party/vesin/**"
       - "CppCore/rgpot/fortran/**"
       - "CppCore/rgpot/rpc/**"
       - "CppCore/rgpot/PotHelpers.hpp"
@@ -37,7 +36,6 @@ on:
       - "meson.build"
       - "meson_options.txt"
       - ".github/scripts/rgpot_reduced_build.sh"
-      - "third_party/vesin/**"
       - "CppCore/rgpot/fortran/**"
       - "CppCore/rgpot/rpc/**"
       - "CppCore/rgpot/PotHelpers.hpp"
@@ -123,7 +121,14 @@ jobs:
           python3 -m venv /tmp/rgpot-ci
           /tmp/rgpot-ci/bin/pip install -U pip
           /tmp/rgpot-ci/bin/pip install 'nanobind==3.1.0' 'numpy' 'ase>=3.23' \
-            pycapnp pytest pytest-timeout hypothesis
+            pytest pytest-timeout hypothesis
+          # The pycapnp wheel embeds a Cap'n Proto, and librgpot loads the one
+          # installed above. Both export the disposers of kj as unique symbols,
+          # which the dynamic linker binds to one copy, so an object of one
+          # copy is freed by the code of the other and the process aborts, also
+          # when both have the same version. Link pycapnp to the installed copy.
+          /tmp/rgpot-ci/bin/pip install --no-binary=pycapnp \
+            -C force-system-libcapnp=True pycapnp
           site=$(/tmp/rgpot-ci/bin/python -c 'import site; print(site.getsitepackages()[0])')
           export PYTHONPATH="${site}:${PWD}/tests/python"
           # pixi.toml pins meson >=1.10,<2. Apt's meson is older than the

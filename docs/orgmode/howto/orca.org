@@ -216,3 +216,58 @@ guess, the error paths (including a stale =.engrad= that cannot be removed),
 symlink executables, comma-decimal locales and the rejection of a periodic box.
 One test case runs a real ORCA and is skipped, with the message "orca is not on
 PATH", when =ORCAPot::probeAvailable()= is false.
+
+** The released liborcac
+
+=ORCACPot= is the other frontend.
+It is in every =librgpot= and does not need the =with_orca= option.
+It dlopens the released =liborcac= and keeps one session.
+=rgpot::makePotential= builds it for the =orca= arm and passes the whole
+=PotentialConfig=, so the library fills what the arm leaves open from =common=
+and refuses a field that has no ORCA keyword.
+[[file:../reference/cpp_backends.org][The backend reference]] lists both groups.
+A caller can also construct =ORCACPot= from an =ORCACConfig=.
+That struct holds the same choices as =ORCAConfig=, with the same defaults.
+=blocks= is not one of them: a non-empty value is an error, and the text belongs
+in =keywords=.
+The words of a one-line =keywords= join the =!= line.
+A value that starts with =!= or =%=, or that has several lines, is copied as it
+is, so simple keywords in it need a line that starts with =!=:
+
+#+attr_rgpot: run link=rgpot
+#+begin_src cpp
+#include <cstdio>
+
+#include "rgpot/ORCACPot/ORCACPot.hpp"
+
+int main() {
+  rgpot::ORCACConfig cfg;
+  cfg.method = "PBE0";
+  cfg.basis = "def2-SVP";
+  cfg.keywords = "! TightSCF\n"
+                 "%scf\n"
+                 "  MaxIter 300\n"
+                 "end";
+  rgpot::ORCACPot pot(cfg);
+  if (!pot.available()) {
+    std::printf("no session: %s\n", pot.loadError().c_str());
+  }
+  return 0;
+}
+#+end_src
+
+Coordinates at the C boundary are Angstrom.
+Energy there is Hartree and the gradient is
+Hartree/Bohr. =ORCACPot= returns eV and eV/Angstrom, and the force is the
+negative of the gradient, as =ORCAPot= does.
+
+The released library and the older struct interface both report C ABI 1.
+The number does not tell them apart.
+A library without =orcac_session_create= is refused, and the message names the
+version that was found and the one needed, 0.1.1 or newer.
+
+The header rgpot builds against is a vendored copy of the one in orcac 0.1.2,
+pinned in =CppCore/rgpot/ORCACPot/orcac.h.pin=.
+=subprojects/orcac.wrap= fetches the release archive.
+=-Dorcac_main=enabled= builds that library and runs the arm against the =fake_orca.sh=
+of the archive.

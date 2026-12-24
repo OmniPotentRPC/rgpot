@@ -331,9 +331,9 @@ in
     # test the `git archive` tree with --wrap-mode=nodownload, so the default
     # feature set is proven to need no wrap subproject.
     #
-    # Scope: the Fortran pot kernels are in-tree (CppCore/rgpot/fortran, vesin
-    # vendored under third_party), so this job builds them from the archived
-    # tree with no wrap involved. The wraps stay unexercised by construction:
+    # Scope: the Fortran pot kernels are in-tree (CppCore/rgpot/fortran), so
+    # this job builds them from the archived tree with no wrap involved. The
+    # wraps stay unexercised by construction:
     # eigen (with_eigen), xxhash (with_cache), fmt (pure_lib).
     nodownload_rehearsal = {
       name = "offline tarball build (nodownload / ubuntu)",

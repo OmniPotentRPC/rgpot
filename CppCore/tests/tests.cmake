@@ -184,7 +184,7 @@ if(RGPOT_RPC_CLIENT_ONLY)
   endif()
 else()
   list(APPEND _rgpot_test_definitions RGPOT_HAS_FORTRAN_POTS)
-  set(_rgpot_test_libs rgpot::rgpot rgpot_vesin Threads::Threads ${CMAKE_DL_LIBS})
+  set(_rgpot_test_libs rgpot::rgpot Threads::Threads ${CMAKE_DL_LIBS})
   # The library links OpenMP privately. Tests branch on _OPENMP to know how
   # many threads it can use.
   if(OpenMP_CXX_FOUND)
@@ -229,8 +229,6 @@ endif()
 target_link_libraries(rgpot_exact_fma INTERFACE rgpot_minimage)
 add_library(rgpot_halfshell STATIC
   CppCore/rgpot/Slices.cc
-  CppCore/rgpot/nlist/HalfShell.cc
-  CppCore/rgpot/nlist/HalfShellWalk.cc
   CppCore/rgpot/nlist/LinkcellClient.cc
   CppCore/rgpot/nlist/MinimageClient.cc
   CppCore/rgpot/nlist/MinimageWrap.cc
@@ -247,8 +245,6 @@ set_source_files_properties(CppCore/rgpot/Slices.cc
 # here when it is still missing. Appending when it is already set would
 # pass the flag twice.
 foreach(_src IN ITEMS
-    CppCore/rgpot/nlist/HalfShell.cc
-    CppCore/rgpot/nlist/HalfShellWalk.cc
     CppCore/rgpot/nlist/LinkcellClient.cc
     CppCore/rgpot/nlist/MinimageClient.cc
     CppCore/rgpot/nlist/MinimageWrap.cc
@@ -698,7 +694,7 @@ target_compile_options(fma_path_eq PRIVATE ${_rgpot_fp_contract_off})
 rgpot_add_test(FmaPathEq COMMAND fma_path_eq)
 add_executable(simd_env CppCore/tests/simd_env.cc)
 target_include_directories(simd_env PRIVATE CppCore include)
-target_link_libraries(simd_env PRIVATE rgpot::rgpot rgpot_vesin)
+target_link_libraries(simd_env PRIVATE rgpot::rgpot)
 set_target_properties(simd_env PROPERTIES LINKER_LANGUAGE CXX)
 rgpot_add_test(simd-env-scalar COMMAND simd_env known scalar)
 rgpot_add_test(simd-env-unknown COMMAND simd_env unknown)

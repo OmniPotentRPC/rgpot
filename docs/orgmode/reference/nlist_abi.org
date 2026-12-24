@@ -76,8 +76,10 @@ A failed allocation returns =RGPOT_NLIST_NOMEM=.
   =rgpot_nlist_request_init=.
 - Errors :: the codes listed under Codes for a bad request.
 
-A half list keeps one direction of each pair, with the rule vesin uses for an
-atom and its own periodic image.
+A half list keeps one direction of each pair.
+Of the images =S= and =-S= of an atom with itself it keeps the one whose three
+shifts have a positive sum, and for a sum of zero the one whose last nonzero
+shift is positive.
 A full list keeps both directions.
 A cluster list stores every neighbour, so it needs =shell= 1.
 

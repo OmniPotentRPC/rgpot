@@ -62,8 +62,9 @@ void check_geometry(const double *positions, std::size_t n, const double *box9,
     throw Error(Code::Cutoff, "skin must be finite and >= 0");
   }
   if (query.skin > 0.0 && query.cut == Cut::Strict) {
-    throw Error(Code::Skin,
-                "a positive skin needs a loose cut; a strict cut stores no buffer");
+    throw Error(
+        Code::Skin,
+        "a positive skin needs a loose cut; a strict cut stores no buffer");
   }
   if (const auto *pairs = std::get_if<Pairs>(&query.shape)) {
     if (pairs->shell != Shell::Half && pairs->shell != Shell::Full) {
@@ -101,7 +102,9 @@ double search_radius(const Query &query) {
   return query.cutoff;
 }
 
-bool clustered(const Query &query) { return std::holds_alternative<Cluster4>(query.shape); }
+bool clustered(const Query &query) {
+  return std::holds_alternative<Cluster4>(query.shape);
+}
 
 bool full_shell(const Query &query) {
   if (const auto *pairs = std::get_if<Pairs>(&query.shape)) {
@@ -125,8 +128,9 @@ bool accept_distance(double r2, const Query &query) {
   return r2 <= cut2;
 }
 
-// vesin half-list rule for a pair and its periodic self image.
-bool keep_half(std::int32_t first, std::int32_t second, int sa, int sb, int sc) {
+// Half list rule for a pair and its periodic self image.
+bool keep_half(std::int32_t first, std::int32_t second, int sa, int sb,
+               int sc) {
   if (first > second) {
     return false;
   }
@@ -158,7 +162,8 @@ void shift_bounds(const double *box, const std::array<bool, 3> &periodic,
   const double nb = std::sqrt(bx[0] * bx[0] + bx[1] * bx[1] + bx[2] * bx[2]);
   const double nc = std::sqrt(cx[0] * cx[0] + cx[1] * cx[1] + cx[2] * cx[2]);
   const double na = std::sqrt(ax[0] * ax[0] + ax[1] * ax[1] + ax[2] * ax[2]);
-  const double height[3] = {nb > 0.0 ? vol / nb : 0.0, nc > 0.0 ? vol / nc : 0.0,
+  const double height[3] = {nb > 0.0 ? vol / nb : 0.0,
+                            nc > 0.0 ? vol / nc : 0.0,
                             na > 0.0 ? vol / na : 0.0};
   for (int k = 0; k < 3; ++k) {
     if (!periodic[static_cast<std::size_t>(k)] || !(height[k] > 0.0) ||
@@ -173,21 +178,27 @@ void shift_bounds(const double *box, const std::array<bool, 3> &periodic,
 // 2^29 cells keeps every shift, and a shift plus a span, inside an int32.
 constexpr double kMaxCells = 536870912.0;
 
-void lattice_normals(const double *box, const std::array<bool, 3> &periodic, double search,
-                     double normal[3][3], double reach[3], bool on[3]) {
+void lattice_normals(const double *box, const std::array<bool, 3> &periodic,
+                     double search, double normal[3][3], double reach[3],
+                     bool on[3]) {
   const double a[3] = {box[0], box[1], box[2]};
   const double b[3] = {box[3], box[4], box[5]};
   const double c[3] = {box[6], box[7], box[8]};
   const double cross[3][3] = {
-      {b[1] * c[2] - b[2] * c[1], b[2] * c[0] - b[0] * c[2], b[0] * c[1] - b[1] * c[0]},
-      {c[1] * a[2] - c[2] * a[1], c[2] * a[0] - c[0] * a[2], c[0] * a[1] - c[1] * a[0]},
-      {a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]},
+      {b[1] * c[2] - b[2] * c[1], b[2] * c[0] - b[0] * c[2],
+       b[0] * c[1] - b[1] * c[0]},
+      {c[1] * a[2] - c[2] * a[1], c[2] * a[0] - c[0] * a[2],
+       c[0] * a[1] - c[1] * a[0]},
+      {a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2],
+       a[0] * b[1] - a[1] * b[0]},
   };
-  const double det = a[0] * cross[0][0] + a[1] * cross[0][1] + a[2] * cross[0][2];
+  const double det =
+      a[0] * cross[0][0] + a[1] * cross[0][1] + a[2] * cross[0][2];
   for (int k = 0; k < 3; ++k) {
     on[k] = periodic[static_cast<std::size_t>(k)] && det != 0.0;
-    const double norm = std::sqrt(cross[k][0] * cross[k][0] + cross[k][1] * cross[k][1] +
-                                  cross[k][2] * cross[k][2]);
+    const double norm =
+        std::sqrt(cross[k][0] * cross[k][0] + cross[k][1] * cross[k][1] +
+                  cross[k][2] * cross[k][2]);
     for (int c2 = 0; c2 < 3; ++c2) {
       normal[k][c2] = on[k] ? cross[k][c2] / det : 0.0;
     }
@@ -216,11 +227,14 @@ void image_span(const double *pos, std::size_t n, const double *box,
       if (!on[k]) {
         continue;
       }
-      const double f = pos[3 * i] * normal[k][0] + pos[3 * i + 1] * normal[k][1] +
+      const double f = pos[3 * i] * normal[k][0] +
+                       pos[3 * i + 1] * normal[k][1] +
                        pos[3 * i + 2] * normal[k][2];
       if (!(std::fabs(f) <= kMaxCells)) {
-        throw Error(Code::Box, "a periodic coordinate is not finite or lies more than 2^29 "
-                               "cells from the origin");
+        throw Error(
+            Code::Box,
+            "a periodic coordinate is not finite or lies more than 2^29 "
+            "cells from the origin");
       }
       const double folded = f - std::floor(f);
       if (i == 0 || folded < lo[k]) {
@@ -241,17 +255,20 @@ void image_span(const double *pos, std::size_t n, const double *box,
     }
     const double bound = std::ceil(reach[k] + (hi[k] - lo[k]));
     if (!(bound <= kMaxCells)) {
-      throw Error(Code::Cutoff, "the search spans more than 2^29 periodic images");
+      throw Error(Code::Cutoff,
+                  "the search spans more than 2^29 periodic images");
     }
     span[k] = static_cast<int>(bound);
   }
 }
 
 Frame make_frame(const double *pos, std::size_t n, const double *box,
-                 const std::array<bool, 3> &periodic, double search, const Fields &fields) {
+                 const std::array<bool, 3> &periodic, double search,
+                 const Fields &fields) {
   Frame frame;
   frame.geometry = fields.vectors || fields.distances;
-  lattice_normals(box, periodic, search, frame.normal, frame.reach, frame.periodic);
+  lattice_normals(box, periodic, search, frame.normal, frame.reach,
+                  frame.periodic);
   image_span(pos, n, box, periodic, search, frame.span, &frame.frac);
   frame.caller = pos;
   frame.cell_pos = pos;
@@ -280,7 +297,8 @@ Frame make_frame(const double *pos, std::size_t n, const double *box,
       frame.frac[3 * i + u] -= cells;
       frame.wrap[3 * i + u] = static_cast<std::int32_t>(cells);
       for (int c = 0; c < 3; ++c) {
-        frame.wrapped[3 * i + static_cast<std::size_t>(c)] -= cells * box[3 * k + c];
+        frame.wrapped[3 * i + static_cast<std::size_t>(c)] -=
+            cells * box[3 * k + c];
       }
     }
   }
@@ -289,8 +307,8 @@ Frame make_frame(const double *pos, std::size_t n, const double *box,
 }
 
 // Applies the whole-cell offsets W of `wrap` to a pair shift.
-void caller_shift(const std::int32_t *wrap, std::size_t i, std::size_t j, int &sa, int &sb,
-                  int &sc) {
+void caller_shift(const std::int32_t *wrap, std::size_t i, std::size_t j,
+                  int &sa, int &sb, int &sc) {
   sa += wrap[3 * i] - wrap[3 * j];
   sb += wrap[3 * i + 1] - wrap[3 * j + 1];
   sc += wrap[3 * i + 2] - wrap[3 * j + 2];
@@ -306,7 +324,8 @@ void caller_shifts(Table &table, const std::int32_t *wrap) {
 }
 
 // Shifts S_k in [lo, hi] for the pair (i, j). A non-periodic axis has 0.
-void shift_range(const Frame &frame, std::size_t i, std::size_t j, int lo[3], int hi[3]) {
+void shift_range(const Frame &frame, std::size_t i, std::size_t j, int lo[3],
+                 int hi[3]) {
   // Widens the window by a rounding of the fractional coordinates. The
   // distance test decides each image.
   constexpr double kSlack = 1e-9;
@@ -323,8 +342,9 @@ void shift_range(const Frame &frame, std::size_t i, std::size_t j, int lo[3], in
   }
 }
 
-void image_vector(const double *pos, std::size_t i, std::size_t j, int sa, int sb,
-                  int sc, const double *box, double &vx, double &vy, double &vz) {
+void image_vector(const double *pos, std::size_t i, std::size_t j, int sa,
+                  int sb, int sc, const double *box, double &vx, double &vy,
+                  double &vz) {
   vx = pos[3 * j] - pos[3 * i];
   vy = pos[3 * j + 1] - pos[3 * i + 1];
   vz = pos[3 * j + 2] - pos[3 * i + 2];
@@ -342,8 +362,9 @@ void image_vector(const double *pos, std::size_t i, std::size_t j, int sa, int s
 // positions, so a table holds r_j - r_i + S H for the coordinates as
 // given. A query that stores neither vectors nor distances keeps the folded
 // ones. Every |W| is at most 2^29 and so is |S'|, so S fits an int32.
-void to_caller(const Frame &frame, const double *box, std::size_t i, std::size_t j, int &sa,
-               int &sb, int &sc, double &vx, double &vy, double &vz, double &dist) {
+void to_caller(const Frame &frame, const double *box, std::size_t i,
+               std::size_t j, int &sa, int &sb, int &sc, double &vx, double &vy,
+               double &vz, double &dist) {
   if (frame.wrap.empty()) {
     return;
   }
@@ -369,8 +390,8 @@ int axis_shift(double delta, double inv, bool periodic) {
 }
 
 bool one_minimum_image(const double *box, const Query &query, double search) {
-  const bool sheared = box[1] != 0.0 || box[2] != 0.0 || box[3] != 0.0 || box[5] != 0.0 ||
-                       box[6] != 0.0 || box[7] != 0.0;
+  const bool sheared = box[1] != 0.0 || box[2] != 0.0 || box[3] != 0.0 ||
+                       box[5] != 0.0 || box[6] != 0.0 || box[7] != 0.0;
   if (sheared) {
     return false;
   }
@@ -388,14 +409,14 @@ bool one_minimum_image(const double *box, const Query &query, double search) {
 
 // The cells and image walks see `frame.cell_pos`, which is inside the cell on
 // every periodic axis.
-void prepare_cells(Neighbours &cells, const Frame &frame, std::size_t n, const double *box,
-                   const Query &query) {
+void prepare_cells(Neighbours &cells, const Frame &frame, std::size_t n,
+                   const double *box, const Query &query) {
   Spec spec;
   spec.cutoff = search_radius(query);
   spec.skin = 0;
   spec.periodic = query.periodic;
-  const bool sheared = box[1] != 0.0 || box[2] != 0.0 || box[3] != 0.0 || box[5] != 0.0 ||
-                       box[6] != 0.0 || box[7] != 0.0;
+  const bool sheared = box[1] != 0.0 || box[2] != 0.0 || box[3] != 0.0 ||
+                       box[5] != 0.0 || box[6] != 0.0 || box[7] != 0.0;
   spec.image = sheared ? Image::General : Image::Round;
   spec.mode = Mode::Stream;
   cells.update(frame.cell_pos, n, box, spec);
@@ -408,10 +429,10 @@ void prepare_cells(Neighbours &cells, const Frame &frame, std::size_t n, const d
 // Every vector is r_j + S H - r_i from the folded coordinates.
 template <typename Fn>
 void each_cell(const Neighbours &cells, const double *pos, const double *box,
-               const Query &query, const Frame &frame, bool one_image, std::size_t begin,
-               std::size_t end, Fn &&fn) {
-  auto accept = [&](std::int32_t i, std::int32_t j, int sa, int sb, int sc, double vx,
-                    double vy, double vz) {
+               const Query &query, const Frame &frame, bool one_image,
+               std::size_t begin, std::size_t end, Fn &&fn) {
+  auto accept = [&](std::int32_t i, std::int32_t j, int sa, int sb, int sc,
+                    double vx, double vy, double vz) {
     const double r2 = vx * vx + vy * vy + vz * vz;
     if (!accept_distance(r2, query)) {
       return;
@@ -422,16 +443,21 @@ void each_cell(const Neighbours &cells, const double *pos, const double *box,
     fn(i, j, sa, sb, sc, vx, vy, vz, std::sqrt(r2));
   };
   if (one_image) {
-    const double inv[3] = {box[0] > 0.0 ? 1.0 / box[0] : 0.0, box[4] > 0.0 ? 1.0 / box[4] : 0.0,
+    const double inv[3] = {box[0] > 0.0 ? 1.0 / box[0] : 0.0,
+                           box[4] > 0.0 ? 1.0 / box[4] : 0.0,
                            box[8] > 0.0 ? 1.0 / box[8] : 0.0};
     // forHalf is keep_half when a single image exists: j < i is dropped
     // and a self pair is not emitted.
-    auto take = [&](std::int32_t i, std::int32_t j, double, double, double, double) {
+    auto take = [&](std::int32_t i, std::int32_t j, double, double, double,
+                    double) {
       const auto ui = static_cast<std::size_t>(i);
       const auto uj = static_cast<std::size_t>(j);
-      const int sa = axis_shift(pos[3 * ui] - pos[3 * uj], inv[0], query.periodic[0]);
-      const int sb = axis_shift(pos[3 * ui + 1] - pos[3 * uj + 1], inv[1], query.periodic[1]);
-      const int sc = axis_shift(pos[3 * ui + 2] - pos[3 * uj + 2], inv[2], query.periodic[2]);
+      const int sa =
+          axis_shift(pos[3 * ui] - pos[3 * uj], inv[0], query.periodic[0]);
+      const int sb = axis_shift(pos[3 * ui + 1] - pos[3 * uj + 1], inv[1],
+                                query.periodic[1]);
+      const int sc = axis_shift(pos[3 * ui + 2] - pos[3 * uj + 2], inv[2],
+                                query.periodic[2]);
       double vx = 0;
       double vy = 0;
       double vz = 0;
@@ -443,32 +469,35 @@ void each_cell(const Neighbours &cells, const double *pos, const double *box,
       fn(i, j, sa, sb, sc, vx, vy, vz, std::sqrt(r2));
     };
     if (full_shell(query)) {
-      cells.forDirected(static_cast<std::int64_t>(begin), static_cast<std::int64_t>(end), take);
+      cells.forDirected(static_cast<std::int64_t>(begin),
+                        static_cast<std::int64_t>(end), take);
     } else {
-      cells.forHalf(static_cast<std::int64_t>(begin), static_cast<std::int64_t>(end), take);
+      cells.forHalf(static_cast<std::int64_t>(begin),
+                    static_cast<std::int64_t>(end), take);
     }
     return;
   }
-  cells.forDirected(static_cast<std::int64_t>(begin), static_cast<std::int64_t>(end),
-                    [&](std::int32_t i, std::int32_t j, double, double, double, double) {
-                      int lo[3];
-                      int hi[3];
-                      shift_range(frame, static_cast<std::size_t>(i),
-                                  static_cast<std::size_t>(j), lo, hi);
-                      for (int sa = lo[0]; sa <= hi[0]; ++sa) {
-                        for (int sb = lo[1]; sb <= hi[1]; ++sb) {
-                          for (int sc = lo[2]; sc <= hi[2]; ++sc) {
-                            double vx = 0;
-                            double vy = 0;
-                            double vz = 0;
-                            image_vector(pos, static_cast<std::size_t>(i),
-                                         static_cast<std::size_t>(j), sa, sb, sc, box, vx, vy,
-                                         vz);
-                            accept(i, j, sa, sb, sc, vx, vy, vz);
-                          }
-                        }
-                      }
-                    });
+  cells.forDirected(
+      static_cast<std::int64_t>(begin), static_cast<std::int64_t>(end),
+      [&](std::int32_t i, std::int32_t j, double, double, double, double) {
+        int lo[3];
+        int hi[3];
+        shift_range(frame, static_cast<std::size_t>(i),
+                    static_cast<std::size_t>(j), lo, hi);
+        for (int sa = lo[0]; sa <= hi[0]; ++sa) {
+          for (int sb = lo[1]; sb <= hi[1]; ++sb) {
+            for (int sc = lo[2]; sc <= hi[2]; ++sc) {
+              double vx = 0;
+              double vy = 0;
+              double vz = 0;
+              image_vector(pos, static_cast<std::size_t>(i),
+                           static_cast<std::size_t>(j), sa, sb, sc, box, vx, vy,
+                           vz);
+              accept(i, j, sa, sb, sc, vx, vy, vz);
+            }
+          }
+        }
+      });
   for (std::size_t i = begin; i < end; ++i) {
     int lo[3];
     int hi[3];
@@ -483,8 +512,8 @@ void each_cell(const Neighbours &cells, const double *pos, const double *box,
           double vy = 0;
           double vz = 0;
           image_vector(pos, i, i, sa, sb, sc, box, vx, vy, vz);
-          accept(static_cast<std::int32_t>(i), static_cast<std::int32_t>(i), sa, sb, sc, vx,
-                 vy, vz);
+          accept(static_cast<std::int32_t>(i), static_cast<std::int32_t>(i), sa,
+                 sb, sc, vx, vy, vz);
         }
       }
     }
@@ -559,9 +588,10 @@ void merge_clusters(std::vector<Rec> &rows) {
   rows.swap(merged);
 }
 
-void collect(const Neighbours &cells, const double *pos, std::size_t n, const double *box,
-             const Query &query, const Frame &frame, bool one_image, std::size_t begin,
-             std::size_t end, std::vector<Rec> &out) {
+void collect(const Neighbours &cells, const double *pos, std::size_t n,
+             const double *box, const Query &query, const Frame &frame,
+             bool one_image, std::size_t begin, std::size_t end,
+             std::vector<Rec> &out) {
   if (clustered(query)) {
     const std::size_t c0 = begin & ~std::size_t{3};
     const std::size_t c1 = std::min(n, (end + 3) & ~std::size_t{3});
@@ -569,31 +599,35 @@ void collect(const Neighbours &cells, const double *pos, std::size_t n, const do
     full.shape = Pairs{Shell::Full};
     std::vector<Rec> raw;
     each_cell(cells, pos, box, full, frame, one_image, c0, c1,
-              [&](std::int32_t i, std::int32_t j, int sa, int sb, int sc, double vx, double vy,
-                  double vz, double dist) {
-                if (static_cast<std::size_t>(i) < begin || static_cast<std::size_t>(i) >= end) {
+              [&](std::int32_t i, std::int32_t j, int sa, int sb, int sc,
+                  double vx, double vy, double vz, double dist) {
+                if (static_cast<std::size_t>(i) < begin ||
+                    static_cast<std::size_t>(i) >= end) {
                   return;
                 }
-                to_caller(frame, box, static_cast<std::size_t>(i), static_cast<std::size_t>(j),
-                          sa, sb, sc, vx, vy, vz, dist);
+                to_caller(frame, box, static_cast<std::size_t>(i),
+                          static_cast<std::size_t>(j), sa, sb, sc, vx, vy, vz,
+                          dist);
                 const auto lane = static_cast<unsigned>(i & 3);
-                push_rec(raw, query, i & ~std::int32_t{3}, j, sa, sb, sc, vx, vy, vz, dist,
-                         static_cast<std::uint8_t>(1u << lane));
+                push_rec(raw, query, i & ~std::int32_t{3}, j, sa, sb, sc, vx,
+                         vy, vz, dist, static_cast<std::uint8_t>(1u << lane));
               });
     merge_clusters(raw);
     out.insert(out.end(), raw.begin(), raw.end());
     return;
   }
   each_cell(cells, pos, box, query, frame, one_image, begin, end,
-            [&](std::int32_t i, std::int32_t j, int sa, int sb, int sc, double vx, double vy,
-                double vz, double dist) {
-              to_caller(frame, box, static_cast<std::size_t>(i), static_cast<std::size_t>(j), sa,
-                        sb, sc, vx, vy, vz, dist);
+            [&](std::int32_t i, std::int32_t j, int sa, int sb, int sc,
+                double vx, double vy, double vz, double dist) {
+              to_caller(frame, box, static_cast<std::size_t>(i),
+                        static_cast<std::size_t>(j), sa, sb, sc, vx, vy, vz,
+                        dist);
               push_rec(out, query, i, j, sa, sb, sc, vx, vy, vz, dist, 0xff);
             });
 }
 
-void store_records(Table &table, const Query &query, const std::vector<Rec> &rows) {
+void store_records(Table &table, const Query &query,
+                   const std::vector<Rec> &rows) {
   table.first.resize(rows.size());
   table.second.resize(rows.size());
   table.mask.resize(rows.size());
@@ -662,12 +696,11 @@ void grow_uninitialized(std::vector<T> &values, std::size_t n) {
 #endif
 }
 
-std::size_t pair_guess(std::size_t natoms, std::size_t nall, const double *box, double search,
-                       bool full, int stencil) {
-  const double vol =
-      std::abs(box[0] * (box[4] * box[8] - box[5] * box[7]) -
-               box[1] * (box[3] * box[8] - box[5] * box[6]) +
-               box[2] * (box[3] * box[7] - box[4] * box[6]));
+std::size_t pair_guess(std::size_t natoms, std::size_t nall, const double *box,
+                       double search, bool full, int stencil) {
+  const double vol = std::abs(box[0] * (box[4] * box[8] - box[5] * box[7]) -
+                              box[1] * (box[3] * box[8] - box[5] * box[6]) +
+                              box[2] * (box[3] * box[7] - box[4] * box[6]));
   double per = 48;
   if (vol > 0.0 && search > 0.0 && nall > 0) {
     const double sphere = 4.1887902047863905 * search * search * search;
@@ -693,14 +726,15 @@ struct alignas(64) TeamCursor {
   std::size_t count = 0;
 };
 
-void compact_i32(std::vector<std::int32_t> &col, int width, const TeamCursor *cursors,
-                 const std::size_t *base, int nt) {
+void compact_i32(std::vector<std::int32_t> &col, int width,
+                 const TeamCursor *cursors, const std::size_t *base, int nt) {
   std::size_t dst = 0;
   for (int t = 0; t < nt; ++t) {
     const std::size_t n = cursors[t].count * static_cast<std::size_t>(width);
     const std::size_t src = base[t] * static_cast<std::size_t>(width);
     if (n != 0 && dst != src) {
-      std::memmove(col.data() + dst, col.data() + src, n * sizeof(std::int32_t));
+      std::memmove(col.data() + dst, col.data() + src,
+                   n * sizeof(std::int32_t));
     }
     dst += n;
   }
@@ -721,8 +755,8 @@ void compact_f64(std::vector<double> &col, int width, const TeamCursor *cursors,
   col.resize(dst);
 }
 
-void compact_u8(std::vector<std::uint8_t> &col, const TeamCursor *cursors, const std::size_t *base,
-                int nt) {
+void compact_u8(std::vector<std::uint8_t> &col, const TeamCursor *cursors,
+                const std::size_t *base, int nt) {
   std::size_t dst = 0;
   for (int t = 0; t < nt; ++t) {
     const std::size_t n = cursors[t].count;
@@ -748,8 +782,8 @@ void move_columns(Table &table, Columns &cols) {
 
 // Fills `table` from a frame of these positions. The query has passed
 // check_geometry, and `table` is cleared only here.
-void search_frame(Table &table, const Frame &frame, std::size_t n, const double *box9,
-                  const Query &query);
+void search_frame(Table &table, const Frame &frame, std::size_t n,
+                  const double *box9, const Query &query);
 
 } // namespace
 
@@ -775,7 +809,8 @@ struct BuilderState {
   bool rewrap(const std::vector<std::int32_t> &now) {
     // An empty wrap is all zeros.
     const auto zero = [](const std::vector<std::int32_t> &w) {
-      return std::all_of(w.begin(), w.end(), [](std::int32_t x) { return x == 0; });
+      return std::all_of(w.begin(), w.end(),
+                         [](std::int32_t x) { return x == 0; });
     };
     if (now == wrap || (zero(now) && zero(wrap))) {
       wrap = now;
@@ -802,7 +837,8 @@ struct BuilderState {
   // An atom that crosses a face of the cell then moves by its step and not
   // by a lattice vector. Returns the coordinates for the skin test.
   const double *nearest(const Frame &frame, const double *box9,
-                        std::vector<std::int32_t> &basis, std::vector<double> &moved) const {
+                        std::vector<std::int32_t> &basis,
+                        std::vector<double> &moved) const {
     basis = frame.wrap;
     for (std::size_t i = 0; i < n; ++i) {
       for (int k = 0; k < 3; ++k) {
@@ -832,18 +868,22 @@ struct BuilderState {
   void update(const double *positions, std::size_t natoms, const double *box9,
               const Query &q) {
     check_geometry(positions, natoms, box9, q);
-    const Frame frame = make_frame(positions, natoms, box9, q.periodic, search_radius(q), q.fields);
+    const Frame frame = make_frame(positions, natoms, box9, q.periodic,
+                                   search_radius(q), q.fields);
     ++frames;
     const double *current = frame.cell_pos;
     reused = false;
     unchanged = false;
-    if (have && n == natoms && query.cutoff == q.cutoff && query.skin == q.skin &&
-        query.shape == q.shape && query.cut == q.cut && query.periodic == q.periodic &&
-        query.fields.shifts == q.fields.shifts && query.fields.vectors == q.fields.vectors &&
+    if (have && n == natoms && query.cutoff == q.cutoff &&
+        query.skin == q.skin && query.shape == q.shape && query.cut == q.cut &&
+        query.periodic == q.periodic &&
+        query.fields.shifts == q.fields.shifts &&
+        query.fields.vectors == q.fields.vectors &&
         query.fields.distances == q.fields.distances) {
       const bool same_box = std::memcmp(box, box9, sizeof(box)) == 0;
       if (same_box &&
-          (natoms == 0 || std::memcmp(ref.data(), current, 3 * natoms * sizeof(double)) == 0)) {
+          (natoms == 0 || std::memcmp(ref.data(), current,
+                                      3 * natoms * sizeof(double)) == 0)) {
         if (rewrap(frame.wrap)) {
           reused = true;
           unchanged = true;
@@ -863,8 +903,10 @@ struct BuilderState {
         };
         std::vector<std::int32_t> basis;
         std::vector<double> moved;
-        const double *near = fits ? nearest(frame, box9, basis, moved) : current;
-        if (fits && withinSkin(ref.data(), near, natoms, box, box9, reach, q.skin) &&
+        const double *near =
+            fits ? nearest(frame, box9, basis, moved) : current;
+        if (fits &&
+            withinSkin(ref.data(), near, natoms, box, box9, reach, q.skin) &&
             rewrap(basis)) {
           reused = true;
           return;
@@ -920,9 +962,13 @@ const Table &Builder::table() const noexcept {
   return state_ ? state_->table : empty;
 }
 
-std::uint64_t Builder::builds() const noexcept { return state_ ? state_->builds : 0; }
+std::uint64_t Builder::builds() const noexcept {
+  return state_ ? state_->builds : 0;
+}
 
-std::uint64_t Builder::frames() const noexcept { return state_ ? state_->frames : 0; }
+std::uint64_t Builder::frames() const noexcept {
+  return state_ ? state_->frames : 0;
+}
 
 bool Builder::reused() const noexcept { return state_ && state_->reused; }
 
@@ -949,15 +995,16 @@ struct WalkState {
   std::size_t pull(Buffers dest, bool &done);
 };
 
-Walk::Walk(const double *positions, std::size_t n, const double *box9, const Query &query)
+Walk::Walk(const double *positions, std::size_t n, const double *box9,
+           const Query &query)
     : state_(std::make_unique<WalkState>()) {
   check_geometry(positions, n, box9, query);
   WalkState &w = *state_;
   w.n = n;
   w.query = query;
   std::memcpy(w.box, box9, sizeof(w.box));
-  w.frame = make_frame(positions, n, w.box, w.query.periodic, search_radius(w.query),
-                       w.query.fields);
+  w.frame = make_frame(positions, n, w.box, w.query.periodic,
+                       search_radius(w.query), w.query.fields);
   w.pos = w.frame.cell_pos;
   w.one_image = one_minimum_image(w.box, w.query, search_radius(w.query));
   prepare_cells(w.cells, w.frame, n, w.box, w.query);
@@ -1061,23 +1108,23 @@ std::size_t WalkState::pull(Buffers dest, bool &done) {
   return written;
 }
 
-void build(Table &table, const double *positions, std::size_t n, const double *box9,
-           const Query &query) {
+void build(Table &table, const double *positions, std::size_t n,
+           const double *box9, const Query &query) {
   check_geometry(positions, n, box9, query);
   if (n == 0 || !(query.cutoff > 0.0)) {
     table = Table{};
     table.stored = true;
     return;
   }
-  const Frame frame =
-      make_frame(positions, n, box9, query.periodic, search_radius(query), query.fields);
+  const Frame frame = make_frame(positions, n, box9, query.periodic,
+                                 search_radius(query), query.fields);
   search_frame(table, frame, n, box9, query);
 }
 
 namespace {
 
-void search_frame(Table &table, const Frame &frame, std::size_t n, const double *box9,
-                  const Query &query) {
+void search_frame(Table &table, const Frame &frame, std::size_t n,
+                  const double *box9, const Query &query) {
   table = Table{};
   if (n == 0 || !(query.cutoff > 0.0)) {
     table.stored = true;
@@ -1094,7 +1141,8 @@ void search_frame(Table &table, const Frame &frame, std::size_t n, const double 
     Columns cols;
     const bool full = full_shell(query);
     const int stencil =
-        one_image ? 1 : (2 * nmax[0] + 1) * (2 * nmax[1] + 1) * (2 * nmax[2] + 1);
+        one_image ? 1
+                  : (2 * nmax[0] + 1) * (2 * nmax[1] + 1) * (2 * nmax[2] + 1);
     const std::size_t slots = pair_guess(n, n, box9, search, full, stencil);
     cols.first.reserve(slots);
     cols.second.reserve(slots);
@@ -1165,9 +1213,11 @@ void search_frame(Table &table, const Frame &frame, std::size_t n, const double 
     std::vector<Columns> parts(static_cast<std::size_t>(std::max(nt, 1)));
     const bool full = full_shell(query);
     auto fill = [&](Columns &cols, std::size_t begin, std::size_t end) {
-      const int stencil = one_image ? 1
-                                   : (2 * nmax[0] + 1) * (2 * nmax[1] + 1) * (2 * nmax[2] + 1);
-      const std::size_t slots = pair_guess(end - begin, n, box9, search, full, stencil);
+      const int stencil =
+          one_image ? 1
+                    : (2 * nmax[0] + 1) * (2 * nmax[1] + 1) * (2 * nmax[2] + 1);
+      const std::size_t slots =
+          pair_guess(end - begin, n, box9, search, full, stencil);
       grow_uninitialized(cols.first, slots);
       grow_uninitialized(cols.second, slots);
       grow_uninitialized(cols.mask, slots);
@@ -1188,11 +1238,13 @@ void search_frame(Table &table, const Frame &frame, std::size_t n, const double 
       auto *distance = cols.distance.data();
       std::size_t count = 0;
       Columns extra;
-      each_cell(cells, frame.cell_pos, box9, query, frame, one_image, begin, end,
-                [&](std::int32_t i, std::int32_t j, int sa, int sb, int sc, double vx,
-                    double vy, double vz, double dist) {
+      each_cell(cells, frame.cell_pos, box9, query, frame, one_image, begin,
+                end,
+                [&](std::int32_t i, std::int32_t j, int sa, int sb, int sc,
+                    double vx, double vy, double vz, double dist) {
                   to_caller(frame, box9, static_cast<std::size_t>(i),
-                            static_cast<std::size_t>(j), sa, sb, sc, vx, vy, vz, dist);
+                            static_cast<std::size_t>(j), sa, sb, sc, vx, vy, vz,
+                            dist);
                   if (count == slots) {
                     extra.first.push_back(i);
                     extra.second.push_back(j);
@@ -1243,17 +1295,22 @@ void search_frame(Table &table, const Frame &frame, std::size_t n, const double 
         if (query.fields.distances) {
           cols.distance.resize(count);
         }
-        cols.first.insert(cols.first.end(), extra.first.begin(), extra.first.end());
-        cols.second.insert(cols.second.end(), extra.second.begin(), extra.second.end());
+        cols.first.insert(cols.first.end(), extra.first.begin(),
+                          extra.first.end());
+        cols.second.insert(cols.second.end(), extra.second.begin(),
+                           extra.second.end());
         cols.mask.insert(cols.mask.end(), extra.mask.begin(), extra.mask.end());
         if (query.fields.shifts) {
-          cols.shift.insert(cols.shift.end(), extra.shift.begin(), extra.shift.end());
+          cols.shift.insert(cols.shift.end(), extra.shift.begin(),
+                            extra.shift.end());
         }
         if (query.fields.vectors) {
-          cols.vector.insert(cols.vector.end(), extra.vector.begin(), extra.vector.end());
+          cols.vector.insert(cols.vector.end(), extra.vector.begin(),
+                             extra.vector.end());
         }
         if (query.fields.distances) {
-          cols.distance.insert(cols.distance.end(), extra.distance.begin(), extra.distance.end());
+          cols.distance.insert(cols.distance.end(), extra.distance.begin(),
+                               extra.distance.end());
         }
         return;
       }
@@ -1278,10 +1335,12 @@ void search_frame(Table &table, const Frame &frame, std::size_t n, const double 
         dst.shift.insert(dst.shift.end(), src.shift.begin(), src.shift.end());
       }
       if (query.fields.vectors) {
-        dst.vector.insert(dst.vector.end(), src.vector.begin(), src.vector.end());
+        dst.vector.insert(dst.vector.end(), src.vector.begin(),
+                          src.vector.end());
       }
       if (query.fields.distances) {
-        dst.distance.insert(dst.distance.end(), src.distance.begin(), src.distance.end());
+        dst.distance.insert(dst.distance.end(), src.distance.begin(),
+                            src.distance.end());
       }
     };
     if (nt <= 1) {
@@ -1295,7 +1354,8 @@ void search_frame(Table &table, const Frame &frame, std::size_t n, const double 
     if (!one_image) {
       forEachSlice(nt, [&](int t) {
         const auto range = partition(static_cast<std::int64_t>(n), t, nt);
-        fill(parts[static_cast<std::size_t>(t)], static_cast<std::size_t>(range.begin),
+        fill(parts[static_cast<std::size_t>(t)],
+             static_cast<std::size_t>(range.begin),
              static_cast<std::size_t>(range.end));
       });
       for (int t = 1; t < nt; ++t) {
@@ -1333,18 +1393,18 @@ void search_frame(Table &table, const Frame &frame, std::size_t n, const double 
     const double inv2 = box9[8] > 0.0 ? 1.0 / box9[8] : 0.0;
     cells.forCellTeam(
         !full, nt,
-        [&](int thread, std::int32_t i, std::int32_t j, double, double, double, double) {
+        [&](int thread, std::int32_t i, std::int32_t j, double, double, double,
+            double) {
           const auto ui = static_cast<std::size_t>(i);
           const auto uj = static_cast<std::size_t>(j);
-          int sa =
-              axis_shift(frame.cell_pos[3 * ui] - frame.cell_pos[3 * uj], inv0,
-                         query.periodic[0]);
-          int sb =
-              axis_shift(frame.cell_pos[3 * ui + 1] - frame.cell_pos[3 * uj + 1], inv1,
-                         query.periodic[1]);
-          int sc =
-              axis_shift(frame.cell_pos[3 * ui + 2] - frame.cell_pos[3 * uj + 2], inv2,
-                         query.periodic[2]);
+          int sa = axis_shift(frame.cell_pos[3 * ui] - frame.cell_pos[3 * uj],
+                              inv0, query.periodic[0]);
+          int sb = axis_shift(frame.cell_pos[3 * ui + 1] -
+                                  frame.cell_pos[3 * uj + 1],
+                              inv1, query.periodic[1]);
+          int sc = axis_shift(frame.cell_pos[3 * ui + 2] -
+                                  frame.cell_pos[3 * uj + 2],
+                              inv2, query.periodic[2]);
           double vx = 0;
           double vy = 0;
           double vz = 0;
@@ -1413,14 +1473,17 @@ void search_frame(Table &table, const Frame &frame, std::size_t n, const double 
     move_columns(table, cols);
     return;
   }
-  std::vector<std::vector<Rec>> parts(static_cast<std::size_t>(std::max(nt, 1)));
+  std::vector<std::vector<Rec>> parts(
+      static_cast<std::size_t>(std::max(nt, 1)));
   if (nt <= 1) {
-    collect(cells, frame.cell_pos, n, box9, query, frame, one_image, 0, n, parts[0]);
+    collect(cells, frame.cell_pos, n, box9, query, frame, one_image, 0, n,
+            parts[0]);
   } else {
     forEachSlice(nt, [&](int t) {
       const auto range = partition(static_cast<std::int64_t>(n), t, nt);
       collect(cells, frame.cell_pos, n, box9, query, frame, one_image,
-              static_cast<std::size_t>(range.begin), static_cast<std::size_t>(range.end),
+              static_cast<std::size_t>(range.begin),
+              static_cast<std::size_t>(range.end),
               parts[static_cast<std::size_t>(t)]);
     });
   }
@@ -1436,8 +1499,8 @@ void search_frame(Table &table, const Frame &frame, std::size_t n, const double 
 
 } // namespace
 
-void buildByAtom(Table &table, const double *positions, std::size_t n, const double *box9,
-                 const Query &query) {
+void buildByAtom(Table &table, const double *positions, std::size_t n,
+                 const double *box9, const Query &query) {
   check_geometry(positions, n, box9, query);
   if (n == 0 || !(query.cutoff > 0.0) || n < 512 || clustered(query)) {
     build(table, positions, n, box9, query);
@@ -1445,22 +1508,27 @@ void buildByAtom(Table &table, const double *positions, std::size_t n, const dou
   }
   const double search = search_radius(query);
   const bool one_image = one_minimum_image(box9, query, search);
-  const Frame frame = make_frame(positions, n, box9, query.periodic, search, query.fields);
+  const Frame frame =
+      make_frame(positions, n, box9, query.periodic, search, query.fields);
   table = Table{};
   Neighbours cells;
   prepare_cells(cells, frame, n, box9, query);
   std::vector<Rec> rows;
   rows.reserve(n * 8);
   for (std::size_t i = 0; i < n; ++i) {
-    collect(cells, frame.cell_pos, n, box9, query, frame, one_image, i, i + 1, rows);
+    collect(cells, frame.cell_pos, n, box9, query, frame, one_image, i, i + 1,
+            rows);
   }
   store_records(table, query, rows);
 }
 
 void build(Batch &batch, const Systems &systems, const Query &query) {
   if (systems.systems > 0 &&
-      (systems.positions == nullptr || systems.count == nullptr || systems.box9 == nullptr)) {
-    throw Error(Code::Null, "a batch needs positions, a count per system and a box per system");
+      (systems.positions == nullptr || systems.count == nullptr ||
+       systems.box9 == nullptr)) {
+    throw Error(
+        Code::Null,
+        "a batch needs positions, a count per system and a box per system");
   }
   Batch out;
   std::size_t origin = 0;
@@ -1471,7 +1539,8 @@ void build(Batch &batch, const Systems &systems, const Query &query) {
     }
     const auto n = static_cast<std::size_t>(count);
     Table table;
-    build(table, systems.positions + 3 * origin, n, systems.box9 + 9 * s, query);
+    build(table, systems.positions + 3 * origin, n, systems.box9 + 9 * s,
+          query);
     const auto base = static_cast<std::int32_t>(origin);
     for (std::size_t p = 0; p < table.size(); ++p) {
       out.pairs.first.push_back(table.first[p] + base);
@@ -1480,14 +1549,16 @@ void build(Batch &batch, const Systems &systems, const Query &query) {
       out.system.push_back(static_cast<std::int32_t>(s));
     }
     if (query.fields.shifts) {
-      out.pairs.shift.insert(out.pairs.shift.end(), table.shift.begin(), table.shift.end());
+      out.pairs.shift.insert(out.pairs.shift.end(), table.shift.begin(),
+                             table.shift.end());
     }
     if (query.fields.vectors) {
-      out.pairs.vector.insert(out.pairs.vector.end(), table.vector.begin(), table.vector.end());
+      out.pairs.vector.insert(out.pairs.vector.end(), table.vector.begin(),
+                              table.vector.end());
     }
     if (query.fields.distances) {
-      out.pairs.distance.insert(out.pairs.distance.end(), table.distance.begin(),
-                                table.distance.end());
+      out.pairs.distance.insert(out.pairs.distance.end(),
+                                table.distance.begin(), table.distance.end());
     }
     origin += n;
   }
@@ -1507,18 +1578,21 @@ rgpot::nlist::Query query_from_c(const rgpot_nlist_request *request) {
   const auto minimum =
       offsetof(rgpot_nlist_request, want_distances) + sizeof(std::int32_t);
   if (request->bytes < minimum || request->abi != RGPOT_NLIST_ABI) {
-    throw rgpot::nlist::Error(rgpot::nlist::Code::Abi,
-                              "request abi or bytes does not match this library");
+    throw rgpot::nlist::Error(
+        rgpot::nlist::Code::Abi,
+        "request abi or bytes does not match this library");
   }
   rgpot_nlist_request taken{};
-  std::memcpy(&taken, request,
-              std::min(static_cast<std::size_t>(request->bytes), sizeof(taken)));
+  std::memcpy(
+      &taken, request,
+      std::min(static_cast<std::size_t>(request->bytes), sizeof(taken)));
   if (taken.shape != 0 && taken.shape != 1) {
     throw rgpot::nlist::Error(rgpot::nlist::Code::Shape,
                               "shape must be 0 (pairs) or 1 (cluster of four)");
   }
   if (taken.shell != 0 && taken.shell != 1) {
-    throw rgpot::nlist::Error(rgpot::nlist::Code::Shape, "shell must be 0 (half) or 1 (full)");
+    throw rgpot::nlist::Error(rgpot::nlist::Code::Shape,
+                              "shell must be 0 (half) or 1 (full)");
   }
   if (taken.shape == 1 && taken.shell != 1) {
     throw rgpot::nlist::Error(
@@ -1535,11 +1609,14 @@ rgpot::nlist::Query query_from_c(const rgpot_nlist_request *request) {
   if (taken.shape == 1) {
     query.shape = rgpot::nlist::Cluster4{};
   } else {
-    query.shape = rgpot::nlist::Pairs{taken.shell == 1 ? rgpot::nlist::Shell::Full
-                                                       : rgpot::nlist::Shell::Half};
+    query.shape =
+        rgpot::nlist::Pairs{taken.shell == 1 ? rgpot::nlist::Shell::Full
+                                             : rgpot::nlist::Shell::Half};
   }
-  query.cut = taken.cut == 0 ? rgpot::nlist::Cut::Strict : rgpot::nlist::Cut::Loose;
-  query.periodic = {taken.periodic[0] != 0, taken.periodic[1] != 0, taken.periodic[2] != 0};
+  query.cut =
+      taken.cut == 0 ? rgpot::nlist::Cut::Strict : rgpot::nlist::Cut::Loose;
+  query.periodic = {taken.periodic[0] != 0, taken.periodic[1] != 0,
+                    taken.periodic[2] != 0};
   query.fields.shifts = taken.want_shifts != 0;
   query.fields.vectors = taken.want_vectors != 0;
   query.fields.distances = taken.want_distances != 0;
@@ -1555,36 +1632,45 @@ int32_t code_of(const rgpot::nlist::Error &err, size_t *count) {
 
 rgpot_nlist_soa load_soa(const rgpot_nlist_soa *out) {
   if (out == nullptr) {
-    throw rgpot::nlist::Error(rgpot::nlist::Code::Null, "neighbour buffers are null");
+    throw rgpot::nlist::Error(rgpot::nlist::Code::Null,
+                              "neighbour buffers are null");
   }
   const auto minimum = offsetof(rgpot_nlist_soa, cap) + sizeof(size_t);
   if (out->bytes < minimum) {
-    throw rgpot::nlist::Error(rgpot::nlist::Code::Abi,
-                              "neighbour buffer bytes do not cover this library's struct");
+    throw rgpot::nlist::Error(
+        rgpot::nlist::Code::Abi,
+        "neighbour buffer bytes do not cover this library's struct");
   }
   rgpot_nlist_soa taken{};
-  std::memcpy(&taken, out, std::min(static_cast<std::size_t>(out->bytes), sizeof(taken)));
+  std::memcpy(&taken, out,
+              std::min(static_cast<std::size_t>(out->bytes), sizeof(taken)));
   return taken;
 }
 
-void require_columns(const rgpot::nlist::Query &query, const rgpot_nlist_soa &out) {
+void require_columns(const rgpot::nlist::Query &query,
+                     const rgpot_nlist_soa &out) {
   if (out.cap == 0) {
     return;
   }
   if (out.first == nullptr || out.second == nullptr) {
-    throw rgpot::nlist::Error(rgpot::nlist::Code::Null, "first and second buffers are null");
+    throw rgpot::nlist::Error(rgpot::nlist::Code::Null,
+                              "first and second buffers are null");
   }
   if (query.fields.shifts && out.shift == nullptr) {
     throw rgpot::nlist::Error(rgpot::nlist::Code::Null, "shift buffer is null");
   }
   if (query.fields.vectors && out.vector == nullptr) {
-    throw rgpot::nlist::Error(rgpot::nlist::Code::Null, "vector buffer is null");
+    throw rgpot::nlist::Error(rgpot::nlist::Code::Null,
+                              "vector buffer is null");
   }
   if (query.fields.distances && out.distance == nullptr) {
-    throw rgpot::nlist::Error(rgpot::nlist::Code::Null, "distance buffer is null");
+    throw rgpot::nlist::Error(rgpot::nlist::Code::Null,
+                              "distance buffer is null");
   }
-  if (std::holds_alternative<rgpot::nlist::Cluster4>(query.shape) && out.mask == nullptr) {
-    throw rgpot::nlist::Error(rgpot::nlist::Code::Null, "a cluster list needs a mask buffer");
+  if (std::holds_alternative<rgpot::nlist::Cluster4>(query.shape) &&
+      out.mask == nullptr) {
+    throw rgpot::nlist::Error(rgpot::nlist::Code::Null,
+                              "a cluster list needs a mask buffer");
   }
 }
 
@@ -1631,7 +1717,8 @@ const char *rgpot_nlist_strerror(int32_t code) {
   case RGPOT_NLIST_SHAPE:
     return "neighbour shape, shell or cut is not a supported value";
   case RGPOT_NLIST_SHORT:
-    return "neighbour buffer is shorter than the list; needed holds the full count";
+    return "neighbour buffer is shorter than the list; needed holds the full "
+           "count";
   case RGPOT_NLIST_NOMEM:
     return "neighbour list allocation failed";
   case RGPOT_NLIST_SKIN:
@@ -1660,8 +1747,8 @@ void rgpot_nlist_request_init(rgpot_nlist_request *request) {
 }
 
 int32_t rgpot_nlist_build(const double *positions, size_t n, const double *box9,
-                          const rgpot_nlist_request *request, rgpot_nlist_soa *out,
-                          size_t *count, size_t *needed) {
+                          const rgpot_nlist_request *request,
+                          rgpot_nlist_soa *out, size_t *count, size_t *needed) {
   try {
     const auto query = query_from_c(request);
     rgpot::nlist::Table table;
@@ -1730,7 +1817,8 @@ struct rgpot_nlist_walk {
       : walk(positions, n, box9, q), query(q) {}
 };
 
-int32_t rgpot_nlist_walk_open(const double *positions, size_t n, const double *box9,
+int32_t rgpot_nlist_walk_open(const double *positions, size_t n,
+                              const double *box9,
                               const rgpot_nlist_request *request,
                               rgpot_nlist_walk **walk) {
   if (walk == nullptr) {
@@ -1751,8 +1839,8 @@ int32_t rgpot_nlist_walk_open(const double *positions, size_t n, const double *b
   }
 }
 
-int32_t rgpot_nlist_walk_pull(rgpot_nlist_walk *walk, rgpot_nlist_soa *out, size_t *count,
-                              int32_t *done) {
+int32_t rgpot_nlist_walk_pull(rgpot_nlist_walk *walk, rgpot_nlist_soa *out,
+                              size_t *count, int32_t *done) {
   if (walk == nullptr || out == nullptr) {
     if (count != nullptr) {
       *count = 0;
@@ -1783,10 +1871,12 @@ int32_t rgpot_nlist_walk_pull(rgpot_nlist_walk *walk, rgpot_nlist_soa *out, size
 
 void rgpot_nlist_walk_close(rgpot_nlist_walk *walk) { delete walk; }
 
-int32_t rgpot_nlist_build_systems(const double *positions, const int32_t *counts,
-                                  size_t nsystems, const double *box9,
-                                  const rgpot_nlist_request *request, rgpot_nlist_soa *out,
-                                  int32_t *system, size_t *count, size_t *needed) {
+int32_t rgpot_nlist_build_systems(const double *positions,
+                                  const int32_t *counts, size_t nsystems,
+                                  const double *box9,
+                                  const rgpot_nlist_request *request,
+                                  rgpot_nlist_soa *out, int32_t *system,
+                                  size_t *count, size_t *needed) {
   try {
     const auto query = query_from_c(request);
     rgpot::nlist::Systems systems;
@@ -1870,10 +1960,12 @@ int32_t rgpot_nlist_builder_open(rgpot_nlist_builder **builder) {
   return RGPOT_NLIST_OK;
 }
 
-int32_t rgpot_nlist_builder_update(rgpot_nlist_builder *builder, const double *positions, size_t n,
-                                   const double *box9, const rgpot_nlist_request *request,
-                                   rgpot_nlist_soa *out, size_t *count, size_t *needed,
-                                   int32_t *reused) {
+int32_t rgpot_nlist_builder_update(rgpot_nlist_builder *builder,
+                                   const double *positions, size_t n,
+                                   const double *box9,
+                                   const rgpot_nlist_request *request,
+                                   rgpot_nlist_soa *out, size_t *count,
+                                   size_t *needed, int32_t *reused) {
   if (builder == nullptr) {
     return RGPOT_NLIST_NULL;
   }
@@ -1952,12 +2044,15 @@ rgpot_nlist_fortran_list *rgpot_nlist_fortran_open(void) {
 
 void rgpot_nlist_fortran_close(rgpot_nlist_fortran_list *list) { delete list; }
 
-int32_t rgpot_nlist_fortran_build(rgpot_nlist_fortran_list *list, const double *positions,
-                                  size_t natoms, const double *box9, double cutoff, double skin,
-                                  const int32_t periodic[3], int32_t *first, int32_t *second,
-                                  double *vector, double *distance, size_t cap, size_t *count,
-                                  int32_t *reused) {
-  if (list == nullptr || positions == nullptr || box9 == nullptr || periodic == nullptr) {
+int32_t rgpot_nlist_fortran_build(rgpot_nlist_fortran_list *list,
+                                  const double *positions, size_t natoms,
+                                  const double *box9, double cutoff,
+                                  double skin, const int32_t periodic[3],
+                                  int32_t *first, int32_t *second,
+                                  double *vector, double *distance, size_t cap,
+                                  size_t *count, int32_t *reused) {
+  if (list == nullptr || positions == nullptr || box9 == nullptr ||
+      periodic == nullptr) {
     if (count != nullptr) {
       *count = 0;
     }
@@ -1967,7 +2062,8 @@ int32_t rgpot_nlist_fortran_build(rgpot_nlist_fortran_list *list, const double *
     rgpot::nlist::Query query;
     query.cutoff = cutoff;
     query.skin = skin;
-    query.cut = skin > 0.0 ? rgpot::nlist::Cut::Loose : rgpot::nlist::Cut::Strict;
+    query.cut =
+        skin > 0.0 ? rgpot::nlist::Cut::Loose : rgpot::nlist::Cut::Strict;
     query.shape = rgpot::nlist::Pairs{rgpot::nlist::Shell::Full};
     query.fields = {true, true, true};
     for (int k = 0; k < 3; ++k) {
@@ -1986,12 +2082,12 @@ int32_t rgpot_nlist_fortran_build(rgpot_nlist_fortran_list *list, const double *
       const int sa = table.shift[3 * p];
       const int sb = table.shift[3 * p + 1];
       const int sc = table.shift[3 * p + 2];
-      const double vx = positions[3 * j] - positions[3 * i] + sa * box9[0] + sb * box9[3] +
-                        sc * box9[6];
-      const double vy = positions[3 * j + 1] - positions[3 * i + 1] + sa * box9[1] +
-                        sb * box9[4] + sc * box9[7];
-      const double vz = positions[3 * j + 2] - positions[3 * i + 2] + sa * box9[2] +
-                        sb * box9[5] + sc * box9[8];
+      const double vx = positions[3 * j] - positions[3 * i] + sa * box9[0] +
+                        sb * box9[3] + sc * box9[6];
+      const double vy = positions[3 * j + 1] - positions[3 * i + 1] +
+                        sa * box9[1] + sb * box9[4] + sc * box9[7];
+      const double vz = positions[3 * j + 2] - positions[3 * i + 2] +
+                        sa * box9[2] + sb * box9[5] + sc * box9[8];
       const double r2 = vx * vx + vy * vy + vz * vz;
       if (!(r2 > 0.0) || !(r2 < cut2)) {
         continue;

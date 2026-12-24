@@ -270,7 +270,7 @@ ctest --test-dir build_client --output-on-failure
 <tr>
 <td class="org-left"><code>UmaPot</code></td>
 <td class="org-left"><code>Uma:&lt;model.pt2&gt;[:&lt;task&gt;]</code></td>
-<td class="org-left">Built with <code>-Dwith_metatomic=true</code>. UMA / OMol AOTInductor <code>.pt2</code>; <code>&lt;task&gt;</code> is one of <code>omol</code>, <code>omat</code>, <code>oc20</code>, <code>oc22</code>, <code>oc25</code>, <code>odac</code>, <code>omc</code>. Vesin neighbour lists, one package per composition, charge and spin. See <code>CppCore/rgpot/UmaPot/README.md</code>.</td>
+<td class="org-left">Built with <code>-Dwith_metatomic=true</code>. UMA / OMol AOTInductor <code>.pt2</code>; <code>&lt;task&gt;</code> is one of <code>omol</code>, <code>omat</code>, <code>oc20</code>, <code>oc22</code>, <code>oc25</code>, <code>odac</code>, <code>omc</code>. One package per composition, charge and spin. See <code>CppCore/rgpot/UmaPot/README.md</code>.</td>
 </tr>
 
 <tr>

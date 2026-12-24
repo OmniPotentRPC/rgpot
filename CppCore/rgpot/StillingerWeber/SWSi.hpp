@@ -84,8 +84,8 @@ public:
   /// element, and the atoms count as silicon.
   void forceImpl(const ForceInput &in, ForceOut *out) const override;
 
-  /// Auto, Stored and Stream all use the shared neighbour layer. One
-  /// thread agrees with the old ordered walk to within 1e-12.
+  /// Auto, Stored and Stream all use the shared neighbour layer. The
+  /// bonds of an atom are summed in the order of its partners in each.
   void setNeighbourMode(nlist::Mode mode) noexcept { mode_ = mode; }
 
   /// Atoms from which a call adds its terms atom by atom in index order,

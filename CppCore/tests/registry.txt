@@ -125,6 +125,8 @@ reduced_runtime_cc | tests python linux | py ci/gha/test_reduced_runtime_cc.py t
 linkcell_threads | tests python linux | py ci/gha/test_linkcell_threads.py timeout=30 |
 # Host script. Empty keeps the release linkcell build. thread adds sanitizer flags.
 linkcell_sanitize | tests python linux | py ci/gha/test_linkcell_sanitize.py timeout=30 |
+# Host script. Stand-ins replace git and sleep.
+fetch_pinned | tests python linux | py ci/gha/test_fetch_pinned.py timeout=30 |
 
 # Runnable examples.
 CallCuH2Pot | tests core examples fortran | custom workdir=. | @examples
@@ -181,8 +183,6 @@ SWSiTest | tests core | unit sw_si_test SWSiTest.cc |
 StillingerWeberPotTest | tests core | unit stillinger_weber_pot_test StillingerWeberPotTest.cc |
 ThreeBodyMultiImageTest | tests core | unit three_body_multi_image_test ThreeBodyMultiImageTest.cc |
 TersoffSiCTest | tests core | unit tersoff_sic_test TersoffSiCTest.cc fp_contract=off |
-HalfShellScanTest | tests core | unit half_shell_scan_test HalfShellScanTest.cc |
-HalfShellTest | tests core | unit half_shell_test HalfShellTest.cc |
 # Two cluster relaxations, up to 2000 force calls each.
 SuttonChenPotTest | tests core | unit sutton_chen_pot_test SuttonChenPotTest.cc timeout=300 |
 SuttonChenMultiImageTest | tests core | unit sutton_chen_multi_image_test SuttonChenMultiImageTest.cc |
@@ -234,7 +234,6 @@ LinkcellLoaderMissing | tests core | rerun LinkcellLoaderTest [missing] env=RGPO
 MinimageLoaderTest | tests core | unit minimage_loader_test MinimageLoaderTest.cc [loaded] |
 MinimageLoaderMissing | tests core | rerun MinimageLoaderTest [missing] env=RGPOT_MINIMAGE_LIBRARY=/nonexistent/libminimage.so serial |
 TriclinicNlistTest | tests core | unit triclinic_nlist_test TriclinicNlistTest.cc timeout=180 |
-VesinEmptyResetTest | tests core | unit vesin_empty_reset_test VesinEmptyResetTest.cc |
 EAMCellVerletTest | tests core | unit eam_cell_verlet_test EAMCellVerletTest.cc fp_contract=off |
 ManyBodyForceTest | tests core | unit many_body_force_test ManyBodyForceTest.cc |
 PairForceFDTest | tests core | unit pair_force_fd_test PairForceFDTest.cc |

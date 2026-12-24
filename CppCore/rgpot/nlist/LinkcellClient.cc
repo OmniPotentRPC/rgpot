@@ -15,6 +15,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <exception>
 #include <limits>
 #include <memory>
 #include <mutex>
@@ -227,8 +228,7 @@ std::string tryLoad(const std::string &path, Loaded &out) {
   // A null member is an operation the library does not have.
   const char *missing = ops.build_request == nullptr  ? "build_request"
                         : ops.free == nullptr         ? "free"
-                        : ops.cursor == nullptr       ? "cursor"
-                        : ops.fill == nullptr         ? "fill"
+                        : ops.rows == nullptr         ? "rows"
                         : ops.info == nullptr         ? "info"
                         : ops.bound == nullptr        ? "bound"
                         : ops.last_error == nullptr   ? "last_error"
@@ -541,7 +541,6 @@ int shiftExtent(bool periodic, double cutoff, double spacing) noexcept {
 
 struct HalfImageWalk::State {
   detail::BuiltGrid built;
-  lc_row_cursor cursor{};
   std::size_t n = 0;
   /// The grid cannot bin this cell. `next` enumerates every pair.
   bool direct = false;
@@ -552,6 +551,7 @@ struct HalfImageWalk::State {
   std::vector<double> frac;
   int lo[3]{};
   int hi[3]{};
+  /// The atom `next` reads from, in both walks.
   std::size_t scan_i = 0;
   std::size_t scan_j = 0;
   int scan_h = 0;
@@ -641,13 +641,6 @@ HalfImageWalk::HalfImageWalk(const double *pos, std::size_t n,
     state_->scan_i = 0;
     state_->scan_j = 0;
     state_->openPair();
-    return;
-  }
-  // The half list, from the first atom.
-  if (state_->built.ops->cursor(state_->built.handle, 0, 1, &state_->cursor) !=
-      LC_STATUS_OK) {
-    throw std::runtime_error("linkcell: " +
-                             detail::linkcellError(*state_->built.ops));
   }
 }
 
@@ -703,63 +696,92 @@ bool HalfImageWalk::next(std::vector<ImageRow> &rows) {
     }
     return !rows.empty();
   }
-  if (state.cursor.point >= state.n) {
+  if (state.scan_i >= state.n) {
     return false;
   }
-  const lc_row_ops &ops = *state.built.ops;
-  constexpr std::size_t kRead = 256;
-  constexpr std::size_t kBlock = 4096;
-  lc_row read[kRead];
-  std::size_t row_begin = 0;
-  auto open = static_cast<std::int32_t>(state.cursor.point);
-  // A row is closed once every image of it has been read, and is then put
-  // in the order of a scan over j and over the shift.
-  auto close = [&]() {
-    std::sort(rows.begin() + static_cast<std::ptrdiff_t>(row_begin), rows.end(),
-              [](const ImageRow &a, const ImageRow &b) {
-                return std::array<int, 4>{a.j, a.h, a.k, a.l} <
-                       std::array<int, 4>{b.j, b.h, b.k, b.l};
-              });
-    row_begin = rows.size();
-  };
-  while (state.cursor.point < state.n &&
-         (rows.size() < kBlock || state.cursor.entry != 0)) {
-    std::uint64_t count = 0;
-    if (ops.fill(state.built.handle, &state.cursor, state.n, read, kRead,
-                 &count) != LC_STATUS_OK) {
-      throw std::runtime_error("linkcell: " + detail::linkcellError(ops));
+  // The library hands over one entry at a time. A buffered read would walk
+  // a row again from its start for every buffer the row does not fit in,
+  // and a row of a wide cutoff holds thousands of images.
+  struct Reader {
+    std::vector<ImageRow> &rows;
+    const detail::BuiltGrid &built;
+    std::size_t row_begin;
+    std::int32_t open;
+    std::exception_ptr failure;
+
+    /// The open row is complete: put it in the order of a scan over j and
+    /// over the shift.
+    void close() {
+      std::sort(rows.begin() + static_cast<std::ptrdiff_t>(row_begin),
+                rows.end(), [](const ImageRow &a, const ImageRow &b) {
+                  return std::array<int, 4>{a.j, a.h, a.k, a.l} <
+                         std::array<int, 4>{b.j, b.h, b.k, b.l};
+                });
+      row_begin = rows.size();
     }
-    for (std::uint64_t k = 0; k < count; ++k) {
-      if (read[k].i != open) {
+
+    /// False when the block is full, with `open` the row to read next.
+    bool take(const lc_row &read) {
+      constexpr std::size_t kBlock = 4096;
+      if (read.i != open) {
         close();
-        open = read[k].i;
+        open = read.i;
+        if (rows.size() >= kBlock) {
+          return false;
+        }
       }
-      ImageRow row{read[k].i, read[k].j, read[k].shift[0], read[k].shift[1],
-                   read[k].shift[2]};
+      ImageRow row{read.i, read.j, read.shift[0], read.shift[1], read.shift[2]};
       // A shift along a vector handed over by its length has the other
       // sign in the cell as given.
-      if (state.built.flipped[0]) {
+      if (built.flipped[0]) {
         row.h = -row.h;
       }
-      if (state.built.flipped[1]) {
+      if (built.flipped[1]) {
         row.k = -row.k;
       }
-      if (state.built.flipped[2]) {
+      if (built.flipped[2]) {
         row.l = -row.l;
       }
-      // The half list keeps a self image by its negative shift. The scan
-      // this replaces kept the positive one, which is the same image seen
-      // from the other side.
+      // The library's half list keeps a self image by its negative shift.
+      // This list keeps the positive one, the same image seen from the
+      // other side.
       if (row.i == row.j) {
         row.h = -row.h;
         row.k = -row.k;
         row.l = -row.l;
       }
       rows.push_back(row);
+      return true;
     }
+  } reader{rows, state.built, 0, static_cast<std::int32_t>(state.scan_i),
+           nullptr};
+  const lc_row_ops &ops = *state.built.ops;
+  const std::int32_t status = ops.rows(
+      state.built.handle, state.scan_i, state.n, 1,
+      [](void *user, const lc_row *read) -> std::int32_t {
+        auto &target = *static_cast<Reader *>(user);
+        // An exception must not cross the library.
+        try {
+          return target.take(*read) ? 0 : 1;
+        } catch (...) {
+          target.failure = std::current_exception();
+          return 1;
+        }
+      },
+      &reader);
+  if (reader.failure) {
+    std::rethrow_exception(reader.failure);
   }
-  close();
-  return true;
+  if (status == LC_STATUS_STOPPED) {
+    state.scan_i = static_cast<std::size_t>(reader.open);
+    return true;
+  }
+  if (status != LC_STATUS_OK) {
+    throw std::runtime_error("linkcell: " + detail::linkcellError(ops));
+  }
+  reader.close();
+  state.scan_i = state.n;
+  return !rows.empty();
 }
 
 } // namespace rgpot::nlist

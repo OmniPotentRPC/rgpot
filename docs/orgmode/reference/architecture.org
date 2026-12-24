@@ -263,12 +263,10 @@ It is not a =Potential=.
 - =MetatomicPot= (=-Dwith_metatomic=true=) :: Pre-trained ML atomistic models
   via [[https://github.com/metatensor/metatomic][metatomic]] and PyTorch, loaded
   as TorchScript (=.pt=) in C++ with no Python at evaluation time.
-Neighbour lists come from [[https://github.com/Luthaf/vesin][vesin]]; the source
-builds against vesin 0.3 and 0.5 or newer (=vesin_compat.hpp=).
+Neighbour lists are =nlist::build=, which loads linkcell.
 PyTorch autograd gives the forces.
-With vesin 0.5 or newer, pass CPU as =VesinDevice{VesinCPU, 0}=
-(=struct { VesinDeviceKind type; int device_id; }=); =VesinCPU= alone is only
-the kind enum.
+A metatomic package that imports vesin brings that wheel itself. rgpot does not
+compile it.
 An internal mutex serialises the Torch session, so a shared instance is safe
 across threads.
 =MetatomicConfig= sets the model path, device, dtype override, length unit,

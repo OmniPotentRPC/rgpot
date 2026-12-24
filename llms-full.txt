@@ -727,30 +727,39 @@ The nearest minimum is often not the one you want.
 This tutorial runs a local minimizer and two global minimizers, scipy's
 `dual_annealing` and `anneal`'s portfolio, from one disordered start on a 7-atom
 Lennard-Jones cluster (reduced units, global minimum `-16.505384`).
-With anneal 0.11.1 from PyPI, `tests/ase_vs_anneal.py` gives:
+With anneal 0.14.0 from PyPI, `tests/ase_vs_anneal.py` gives:
 
-| Minimizer                       | Final energy | Evaluations                       |
-|---------------------------------|--------------|-----------------------------------|
-| ASE L-BFGS (local), 500 steps   |   -10.751101 | 500 force steps                   |
-| scipy `dual_annealing` (global) |   -16.505377 | 17003                             |
-| `anneal` portfolio (global)     |   -15.593204 | 10911 evaluations, 2222 gradients |
+| Minimizer                       | Final energy | Evaluations                        |
+|---------------------------------|--------------|------------------------------------|
+| ASE L-BFGS (local), 500 steps   |   -10.751101 | 500 force steps                    |
+| scipy `dual_annealing` (global) |   -16.505377 | 17003                              |
+| `anneal` portfolio (global)     |   -16.505377 | 79181 evaluations, 17093 gradients |
 
-L-BFGS stops at its step limit in a basin above the global minimum. scipy's
-`dual_annealing` reaches the global minimum.
-The `anneal` 0.11.1 portfolio ends below the local result and above the global
-minimum, so the script prints `RESULT: FAIL`.
-The script checks that `anneal` reaches the global minimum within 0.05 and does
-no worse than scipy.
-The `anneal` result depends on the `anneal` version you build or install.
+L-BFGS stops at its step limit in a basin above the global minimum.
+Both global searches reach the global minimum.
+The script prints `RESULT: PASS` when `anneal` ends within 0.05 of the global
+minimum and no higher than scipy, and `RESULT: FAIL` otherwise.
+
+Whether a portfolio search finds the minimum depends on its budget and its seed.
+Of the seeds 1 to 11, from this start:
+
+| Budget in evaluations | Seeds that reach the global minimum |
+|-----------------------|-------------------------------------|
+|                 15000 |                                   2 |
+|                 30000 |                                   8 |
+|                 60000 |                                  10 |
+|                120000 |                                  11 |
+
+The script runs with a budget of 120000.
 
 ### What you will need
 
-- [pixi](https://pixi.sh) (manages the toolchain)
-- The `anneal` and `readcon` Python modules: installed in the `rpctest`
-  environment, or built from `anneal` and `readcon-core` checkouts
-- For Step 4 and the second script, the
-  `tiny_cuh2.con` file from readcon-core (`resources/test/tiny_cuh2.con` in that
-  repository)
+- [pixi](https://pixi.sh) (manages the toolchain) and git, on Linux or macOS
+- The `anneal` and `readcon` Python modules: the `rpctest` environment holds
+  their released wheels
+- For Step 4 and the second script,
+  `tests/data/tiny_cuh2.con`, which is `resources/test/tiny_cuh2.con` of
+  readcon-core
 
 One command runs the comparison:
 
@@ -760,15 +769,15 @@ pixi run -e rpctest ase-anneal-compare
 ```
 
 `ase-anneal-compare` runs `scripts/ase_anneal_compare.sh`.
-It builds `potserv` in `$RGPOT_BUILD_DIR` (default `build-rpc`) when that build
-has no `potserv`.
-It builds the `anneal` and `readcon` Python modules with maturin when they are
-not importable.
-The sources default to `../../Rust/anneal` and `../../Rust/readcon-core`
-relative to the repository; set `ANNEAL_SRC` and `READCON_SRC` to change them.
+It builds `potserv` and the `rgpot` Python package of your checkout in
+`$RGPOT_BUILD_DIR` (default `build-stack`).
+It builds the `linkcell` and `minimage` libraries that `librgpot` loads at run
+time there too, unless `RGPOT_LINKCELL_LIBRARY` and `RGPOT_MINIMAGE_LIBRARY`
+name them.
 It then runs `tests/ase_vs_anneal.py` and `tests/con_relax_demo.py`.
-`con_relax_demo.py` reads the `.con` file named by
-`CON_FILE`; set it to your copy of `tiny_cuh2.con`.
+Set `ANNEAL_SRC` or `READCON_SRC` to a checkout of `anneal` or `readcon-core` to
+build its module with maturin and use it in place of the released one.
+Set `CON_FILE` to relax another structure of copper and hydrogen.
 
 ### Step 1: drive an rgpot potential from Python
 
@@ -824,16 +833,18 @@ It uses the rgpot forces as the gradient:
 from rgpot.ase import AnnealRunner
 
 atoms.set_positions(start)              # back to the disordered start
-opt = AnnealRunner(atoms, budget=15000, seed=11, pad=3.0)
+opt = AnnealRunner(atoms, budget=60000, seed=11, pad=3.0)
 opt.run()
-print("anneal energy:", opt.get_potential_energy())   # -15.5331 with anneal 0.11.1
-print("evaluations:", opt.nevals)                     # 13249 with anneal 0.11.1
+print("anneal energy:", opt.get_potential_energy())   # -16.5054 with anneal 0.14.0
+print("evaluations:", opt.nevals)                     # 47560 with anneal 0.14.0
 ```
 
-With anneal 0.11.1 this run ends at -15.5331, below the local result and above
-the global minimum.
-`scipy.optimize.dual_annealing` reaches -16.505377 from the same start in `tests/ase_vs_anneal.py`.
-`tests/ase_vs_anneal.py` runs all three side by side.
+This run ends in the global minimum, and so does each of the seeds 1 to 10 with
+this budget.
+With `budget=15000` one of these eleven seeds reaches it, and seed 11 ends at
+-15.5331, below the local result and above the global minimum.
+`tests/ase_vs_anneal.py` runs L-BFGS, scipy's `dual_annealing` and the portfolio
+side by side.
 When to pick a local or a global minimizer is in
 [Local and global minimization](https://rgpot.rgoswami.me/explanation/global-optimization.html).
 
@@ -850,12 +861,12 @@ from ase_helpers import atoms_from_con
 from rgpot.ase import RgpotRpcCalculator
 
 calc = RgpotRpcCalculator.spawn(server_bin="path/to/potserv", potential="CuH2")
-atoms = atoms_from_con("tiny_cuh2.con", calc=calc)
+atoms = atoms_from_con("tests/data/tiny_cuh2.con", calc=calc)
 print(atoms.get_chemical_symbols())          # ['Cu', 'Cu', 'H', 'H']
 print("energy:", atoms.get_potential_energy())   # -6.474709
 
 # The cell comes from the .con; override it with a larger box when needed.
-atoms = atoms_from_con("tiny_cuh2.con", cell=[15, 20, 30], pbc=False)
+atoms = atoms_from_con("tests/data/tiny_cuh2.con", cell=[15, 20, 30], pbc=False)
 ```
 
 Relaxing it is the same `run()`: rattle the structure, then walk it back to the
@@ -1457,6 +1468,17 @@ One connection belongs to one calculator.
 A second thread that enters `calculate` while the first still holds the
 connection gets `RuntimeError`.
 The old import `ase_calculator.RgpotCalculator` warns and re-exports this class.
+
+The calculator needs pycapnp.
+A build of rgpot with RPC loads the installed Cap'n Proto, and the pycapnp wheel
+embeds another copy.
+Two copies in one process abort when a calculator closes, also when both have
+the same version.
+Link pycapnp to the installed copy:
+
+```bash
+pip install --no-binary=pycapnp -C force-system-libcapnp=True pycapnp
+```
 
 The calculator reads the server capabilities when it connects.
 It always provides `energy`, `free_energy` and `forces`.
@@ -3442,9 +3464,8 @@ importing torch.
 It then passes `-L`, `-ltorch`, `-ltorch_cpu` and `-lc10` (with
 `-Wl,-rpath-link` on GNU ld).
 The metatensor and metatomic headers and libraries come from the `purelib`
-directory of that Python.
-`vesin` comes from the top-level `vesin` dependency, with the copy in
-`third_party/vesin` as the fallback.
+directory of that Python. rgpot does not compile vesin.
+A metatomic package that imports vesin brings that wheel itself.
 Torch links only into the `metatomic_engine` plugin, not into `librgpot`.
 
 For the *pip* wheel (nanobind abi3 + multi-ABI `dlopen` engines, torch *2.7+*),
@@ -4313,6 +4334,60 @@ symlink executables, comma-decimal locales and the rejection of a periodic box.
 One test case runs a real ORCA and is skipped, with the message "orca is not on
 PATH", when `ORCAPot::probeAvailable()` is false.
 
+### The released liborcac
+
+`ORCACPot` is the other frontend.
+It is in every `librgpot` and does not need the `with_orca` option.
+It dlopens the released `liborcac` and keeps one session.
+`rgpot::makePotential` builds it for the `orca` arm and passes the whole
+`PotentialConfig`, so the library fills what the arm leaves open from `common`
+and refuses a field that has no ORCA keyword.
+[The backend reference](https://rgpot.rgoswami.me/reference/cpp_backends.html) lists both groups.
+A caller can also construct `ORCACPot` from an `ORCACConfig`.
+That struct holds the same choices as `ORCAConfig`, with the same defaults.
+`blocks` is not one of them: a non-empty value is an error, and the text belongs
+in `keywords`.
+The words of a one-line `keywords` join the `!` line.
+A value that starts with `!` or `%`, or that has several lines, is copied as it
+is, so simple keywords in it need a line that starts with `!`:
+
+```cpp
+#include <cstdio>
+
+#include "rgpot/ORCACPot/ORCACPot.hpp"
+
+int main() {
+  rgpot::ORCACConfig cfg;
+  cfg.method = "PBE0";
+  cfg.basis = "def2-SVP";
+  cfg.keywords = "! TightSCF\n"
+                 "%scf\n"
+                 "  MaxIter 300\n"
+                 "end";
+  rgpot::ORCACPot pot(cfg);
+  if (!pot.available()) {
+    std::printf("no session: %s\n", pot.loadError().c_str());
+  }
+  return 0;
+}
+```
+
+Coordinates at the C boundary are Angstrom.
+Energy there is Hartree and the gradient is
+Hartree/Bohr. `ORCACPot` returns eV and eV/Angstrom, and the force is the
+negative of the gradient, as `ORCAPot` does.
+
+The released library and the older struct interface both report C ABI 1.
+The number does not tell them apart.
+A library without `orcac_session_create` is refused, and the message names the
+version that was found and the one needed, 0.1.1 or newer.
+
+The header rgpot builds against is a vendored copy of the one in orcac 0.1.2,
+pinned in `CppCore/rgpot/ORCACPot/orcac.h.pin`.
+`subprojects/orcac.wrap` fetches the release archive.
+`-Dorcac_main=enabled` builds that library and runs the arm against the `fake_orca.sh`
+of the archive.
+
 ---
 
 # QMCPACK energies with an error bar
@@ -4375,7 +4450,8 @@ meson test -C bbdir QMCPotTest StochasticEnergyWire
 
 `QMCPotTest` runs the frontend over a stand-in engine.
 `-Dqmcpackc_main=enabled` adds `QMCPotEngineTest`, which builds `libqmcpackc`
-from the commit of `subprojects/qmcpackc.wrap` and runs the frontend over it.
+from the release archive in `subprojects/qmcpackc.wrap` and runs the frontend
+over it.
 
 ### Write the two templates
 
@@ -12549,7 +12625,8 @@ The source in `CppCore/rgpot/MetatomicPot/MetatomicPot.cc` does this:
   required.
   The cell is passed as given, and an axis whose cell vector has length of at
   most 1e-9 is not periodic.
-- The neighbour lists the model requests are built with vesin.
+- The neighbour lists the model requests are `nlist::build`, which loads
+  linkcell.
 - The model's `energy` output is summed over atoms, or over the batch entry for
   a per-system output.
 - Forces are minus the autograd gradient of that energy with respect to the
@@ -12774,9 +12851,10 @@ then `.rgpot-cache` in the working directory.
 
 #### Example
 
-Building `UmaPot` needs libtorch and vesin, via
+Building `UmaPot` needs libtorch, via
 `-Dwith_uma=true` (torch alone) or `-Dwith_metatomic=true` (with the metatensor
 and metatomic packages).
+A package that imports vesin brings that wheel itself.
 Exporting a package needs the `umaexport` environment and a UMA checkpoint, as
 in [Export a UMA model with dynamic shapes](https://rgpot.rgoswami.me/howto/uma-export.html).
 
@@ -13813,9 +13891,8 @@ one orcac session.
 `ORCAPot`, under `ORCA` above, is the separate child-process frontend.
 The class is in every `librgpot`.
 It needs neither ORCA nor `liborcac` at build time.
-The C ABI is version 1 (`RGPOT_ORCAC_C_ABI_VERSION` and `ORCAC_ABI_VERSION`),
-and `CppCore/rgpot/ORCACPot/orcac.h` declares the thirteen functions from
-`orcac_config_init` to `orcac_probe_executable`.
+The vendored header is that of orcac 0.1.2.
+`orcac_c_abi_version` and `orcac_abi_version` both return 1, and the older struct interface returns 1 as well, so `ORCACPot` tells them apart by `orcac_session_create`.
 The class entries are under "ORCA through liborcac" in
 [C++ engine-backed potentials](https://rgpot.rgoswami.me/reference/cpp_backends.html).
 
@@ -13833,12 +13910,13 @@ The box is unused, `caps()` reports `Reentrancy::PerInstance` and
 
 #### Parameters
 
-The C++ config is `ORCACConfig`, filled by the `orca` arm from `ORCAParams`.
-`orcac_config_init` sets the C defaults that fit in the caller's
-`struct_size`: multiplicity 1, nprocs 1, maxcore_mb 0,
-timeout_s 0 and `ORCAC_GUESS_FRESH`.
-A null `method` is `"HF"` and a null `basis` is `"STO-3G"`, from the comments on
-`OrcaCConfig` in `orcac.h`.
+The C++ config is `ORCACConfig`.
+The `orca` arm passes the whole `PotentialConfig`, and a direct `ORCACConfig` is
+written as an `ORCAParams` message.
+Defaults are charge 0, multiplicity 1, nprocs 1, maxcore 1024 MB, timeout 3600
+seconds, restart on and `keep_files` off.
+A non-empty `blocks` string is an error: that text belongs in `keywords`, which
+the library copies as it is when it starts with `!` or `%` or has several lines.
 There is no runnable example on this page: a force needs `liborcac` and an ORCA
 executable, and this tree does not ship a numerical ORCA result.
 
@@ -16066,8 +16144,8 @@ neighbour's list.
 The host sums the energy of its owned atoms and adds the forces written on
 ghosts back to their owners.
 The kernels do not decompose the cell themselves.
-Neighbour lists stay in the stack libraries (linkcell, vesin, minimage) and in
-`nlist::build`.
+Neighbour lists stay in linkcell, image conventions stay in minimage, and
+`nlist::build` is the call.
 
 ### Error handling
 
@@ -16399,7 +16477,8 @@ is not the hash.
 | 3.6.0      | 1, 1, 1         | 6                    |
 | 3.7.0      | 1, 2, 1         | 6                    |
 | 3.8.0      | 1, 10, 1        | 9                    |
-| unreleased | 1, 11, 1        | 10                   |
+| 3.10.0     | 1, 11, 1        | 11                   |
+| unreleased | 1, 11, 1        | 12                   |
 
 3.6.0 raised the minor for `rgpot_eindir_abi_compatible`; a caller built against
 minor 0 still matches it.
@@ -16477,12 +16556,27 @@ It also adds a process-unique generation id on `Neighbours`.
 A program linked against soversion 8 does not load `librgpot.so.9`.
 
 Soversion 10 stamps `ForceInput::compute_stress`.
-The field grows `ForceInput`, so a program linked against soversion 9 does not
-load `librgpot.so.10`.
-The unreleased C ABI minor is 11 for
+The field grows `ForceInput`.
+No release carries soversion 10.
+
+Soversion 11 stamps `PotCaps::energyOnly` and `PotCaps::stochasticEnergy`, which
+`QMCPot` sets.
+The two fields grow `PotCaps`.
+A program linked against soversion 9 does not load `librgpot.so.11`.
+3.10.0 raises the C ABI minor to 11 for
 `rgpot_potential_calculate_stress`, `rgpot_potential_set_stress_callback`, `rgpot_potential_supports_stress`
 and `rgpot_stress_out_create`.
 They are additions, no old call changes, and the layout revision stays at 1.
+
+Soversion 12 changes no stamped type, so the layout hash is that of soversion 11.
+`ORCACConfig` has the new field `keep_files` in the padding after `restart`.
+The stamp does not cover that struct, but the exported `ORCACPot` constructor
+takes it by value, and a program compiled for soversion 11 leaves the byte
+unset.
+The stamp covers neither `nlist::NeighborList` nor `TersoffSiC`, which holds
+one.
+Both are smaller, because the record has no pair columns.
+A program compiled for soversion 11 does not load `librgpot.so.12`.
 
 ---
 
@@ -17267,11 +17361,13 @@ eOn, which runs the bands, is the record doi:10.5281/zenodo.18529495.
 
 ### The eonviz environment
 
-The ``eonviz`` environment is separate from the C++ build env: ``eon`` pins
-``fmt>=12`` (clashing with rgpot's C++ ``fmt<12``), so it carries no default
-feature and pulls ``eon``, ``ira``, ``jax``, and the released ``chemparseplot``
-and ``rgpycrumbs`` (both pinned to 1.11.0, which carry the embedded-metadata
-trajectory parser and ``plt-min``).
+The ``eonviz`` environment is separate from the C++ build env: the libtorch that
+``eon`` needs pins ``fmt>=12`` (clashing with rgpot's C++ ``fmt<12``), so it
+carries no default feature and pulls ``eon``, ``ira``, ``jax``, and the released
+``chemparseplot`` and ``rgpycrumbs`` (both pinned to 1.11.0, which carry the
+embedded-metadata trajectory parser and ``plt-min``).
+``eon`` is 3.7.1 or newer, because its client has to read the ``.con`` version
+that the pinned ``readcon`` writes.
 ``pixi run check-eonviz-pins`` fails when ``chemparseplot`` or ``rgpycrumbs`` is
 not an exact ``==`` pin, when a git dependency does not name a full commit, or
 when an ``eonviz`` dependency has a path or url source or no version specifier.
@@ -17542,12 +17638,10 @@ It is not a `Potential`.
 - `MetatomicPot` (`-Dwith_metatomic=true`) :: Pre-trained ML atomistic models
   via [metatomic](https://github.com/metatensor/metatomic) and PyTorch, loaded
   as TorchScript (`.pt`) in C++ with no Python at evaluation time.
-Neighbour lists come from [vesin](https://github.com/Luthaf/vesin); the source
-builds against vesin 0.3 and 0.5 or newer (`vesin_compat.hpp`).
+Neighbour lists are `nlist::build`, which loads linkcell.
 PyTorch autograd gives the forces.
-With vesin 0.5 or newer, pass CPU as `VesinDevice{VesinCPU, 0}`
-(`struct { VesinDeviceKind type; int device_id; }`); `VesinCPU` alone is only
-the kind enum.
+A metatomic package that imports vesin brings that wheel itself. rgpot does not
+compile it.
 An internal mutex serialises the Torch session, so a shared instance is safe
 across threads.
 `MetatomicConfig` sets the model path, device, dtype override, length unit,
@@ -18692,7 +18786,8 @@ rgpot.StillingerWeberSi()
   See the [Stillinger-Weber reference](https://rgpot.rgoswami.me/reference/sw_si.html).
 - Errors :: as the conventions list.
   An atom that is not silicon raises `ValueError`.
-  A NaN coordinate returned energy 0.0 here without an error.
+  With two or more atoms a coordinate that is not finite raises `ValueError`.
+  A lone atom has no pair to check, so such a coordinate can return energy 0.0.
 
 #### `rgpot.TersoffSiC`
 
@@ -22880,10 +22975,13 @@ void energyAndGradient(const double *positions, const int *atomic_numbers,
 - Outputs :: `*energy` and `gradient` (3 * n_atoms doubles), the derivative
   dE/dx.
   The force is the negative of the gradient.
-  A null `neighbors` rebuilds the pairs on every call; a list is reused while
-  each atom has moved by at most half its skin and the cell is unchanged.
-  That list is an `nlist::NeighborList`, which rebuilds on any cell change,
-  unlike the variable-cell rule of `nlist::Builder`.
+  The instance holds the pairs and reuses them while each atom has moved by at
+  most half the skin.
+  Any change of the cell rebuilds them, unlike the variable-cell rule of
+  `nlist::Builder`.
+  The skin is `neighbors->skin` when that is positive.
+  Otherwise it is one fifth of the cutoff, or 0 under
+  `setNeighbourMode(nlist::Mode::Stream)`.
   A cell with a face spacing of at most twice the cutoff is summed over every
   image in range, and `neighbors` is cleared.
 - Errors :: throws
@@ -23753,9 +23851,9 @@ TersoffSiC();
 
 - Inputs :: none.
 - Units :: the list's cutoff and skin are in Angstrom.
-- Outputs :: the Verlet list `forceImpl` keeps after `setHeldSkin` with a
-  positive skin.
-  It is not built until such a call, nor after a call on a cell that is summed
+- Outputs :: the record of the Verlet list `forceImpl` keeps after `setHeldSkin`
+  with a positive skin: its positions, cell and atom count.
+  `built` is false until such a call, and after a call on a cell that is summed
   over its images.
 - Errors :: none.
 
@@ -25331,9 +25429,9 @@ doi:10.1177/003754979706900601. The how-to is [[file:../howto/qmcpack.org][QMCPA
 energies with an error bar]].
 `QMCPotTest` runs the frontend over `CppCore/tests/qmcpackc_fake_engine.cc`, a
 stand-in that exports the thirteen profile symbols and samples nothing.
-With `-Dqmcpackc_main=enabled` the test build also compiles `libqmcpackc` at the
-commit of `subprojects/qmcpackc.wrap`, and `QMCPotEngineTest` runs the frontend
-over it with the engine's stand-in for the `qmcpack` executable.
+With `-Dqmcpackc_main=enabled` the test build also compiles `libqmcpackc` from
+the release archive in `subprojects/qmcpackc.wrap`, and `QMCPotEngineTest` runs
+the frontend over it with the engine's stand-in for the `qmcpack` executable.
 No test runs QMCPACK itself.
 
 #### `rgpot::QMCConfig`
@@ -25539,48 +25637,63 @@ It is in every `librgpot` and needs neither ORCA nor `liborcac` to build.
 `rgpot::makePotential` builds it for the `orca` arm.
 `ORCAPot` is the separate in-process frontend.
 
-`ORCACPot` speaks C ABI 1 of `liborcac`: plain C structs (`OrcaCConfig` and
-`OrcaCResult`, each with a
-`struct_size`), integer status codes, and thirteen exported functions, from `orcac_config_init` to `orcac_probe_executable`.
+`ORCACPot` loads the released `liborcac` session interface.
+Parameters are a flat Cap'n Proto message, either `ORCAParams` or a
+`PotentialConfig` whose union is the `orca` arm.
 The header it builds against,
-`CppCore/rgpot/ORCACPot/orcac.h`, is a vendored copy of the public `orcac.h` of the orcac repository, pinned with its orcac commit and SHA-256 in `CppCore/rgpot/ORCACPot/orcac.h.pin`.
-The `OrcacHeaderPin` test checks the copy against the pin and checks that
-`subprojects/orcac.wrap` fetches the pinned commit.
-`CppCore/tests/orcac_abi1_exports.txt` lists the thirteen functions.
+`CppCore/rgpot/ORCACPot/orcac.h`, is the public header of orcac 0.1.2, pinned in `CppCore/rgpot/ORCACPot/orcac.h.pin`.
+The `OrcacHeaderPin` test checks the copy against the pin, and
+`subprojects/orcac.wrap` fetches that release archive.
+`CppCore/tests/orcac_abi1_exports.txt` lists the dynamic symbols.
+The released library and the older struct interface both report C ABI 1, so the
+number does not tell them apart.
+A library is refused when `orcac_session_create` is missing, and the message
+names the version that was found and the one needed, 0.1.1 or newer.
 
 #### `rgpot::ORCACConfig`
 
-- Inputs :: one field for each `OrcaCConfig` field: `method` (one simple-input
-  token, required), `basis` (one token; empty for a composite method),
-  `keywords` (further simple-input words on one line), `blocks` (verbatim `%`
-  blocks), `executable` (empty lets `liborcac` search
-  `$ORCAC_ORCA`, then `PATH`), `scratch_dir` (empty uses `$TMPDIR`), `charge`,
-  `multiplicity`, `nprocs`, `maxcore_mb`, `timeout_s` and `restart` (true
-  selects `ORCAC_GUESS_CHAIN`, false `ORCAC_GUESS_FRESH`); `engine_path`, the
-  library to open.
-- Units :: `maxcore_mb` in MB per process, `timeout_s` in seconds per ORCA run
-  (0 waits with no limit).
+- Inputs :: the `ORCAParams` fields: `method` (the method text, which may hold
+  several words), `basis` (empty for a composite method), `keywords` (further
+  keywords), `executable` (empty lets `liborcac` search),
+  `scratch_dir` (empty uses the library default), `charge` (default 0), `multiplicity` (default 1), `nprocs` (default 1), `maxcore_mb`
+  (default 1024; 0 omits `%maxcore`),
+  `timeout_s` (default 3600; 0 waits with no limit), `restart` (default true), `keep_files`
+  (default false) and `engine_path`, the library to open.
+  The words of a one-line `keywords` join the `!` line of the ORCA input.
+  A value that starts with `!` or `%`, or that has several lines, is copied as
+  it is, so simple keywords in it need a line that starts with `!`.
+  `blocks` has no field in `ORCAParams`.
+- Units :: `maxcore_mb` in MB per process, `timeout_s` in seconds per ORCA run.
 - Outputs :: a plain struct read by `rgpot::ORCACPot`.
-- Errors :: none; `liborcac` checks the fields when the session is created.
+- Errors :: a non-empty `blocks` is a load error that names `keywords`, where
+  that text belongs.
+  `liborcac` checks the other fields when the session is created.
 
-The `orca` arm of `rgpot::makePotential` fills it from `ORCAParams` alone; the
-shared fields of `PotentialConfig`, such as `common`, are not read. orcac takes
-the method as one token, so the first word of `ORCAParams.method` is the method
-and the others join `keywords` (`UKS PBE0` gives the method `UKS` and the
-keyword `PBE0`, the same `!` line for ORCA).
-`ORCAParams.keywords` on one line that does not start with `%` stays `keywords`,
-without a leading `!`; otherwise each line that starts with `!` joins `keywords`
-and the other lines are `blocks`.
-`keepFiles` is refused with `std::invalid_argument`, since ABI 1 always removes
-the run directory.
+The `orca` arm of `rgpot::makePotential` passes the whole `PotentialConfig` to
+`liborcac`.
+Values set on the arm win.
+For an empty method the library takes the only entry of `common.xcFunctionals`,
+for an empty basis `common.basisSet`, for a charge of 0 `common.charge` and for
+a multiplicity of 1 `common.spinMultiplicity`.
+It puts `common.relativityMethod` (ZORA, DKH, DKH2 or X2C) in front of the
+keywords, and refuses it when `keywords` is copied as it is.
+A plane-wave cutoff, a k-point mesh, smearing, SCF thresholds and dispersion
+settings in `common` are errors, and so is a `commonPatch`.
+`keepFiles` is passed through.
 
 #### `rgpot::ORCACPot`
 
 ```cpp
 explicit ORCACPot(ORCACConfig config);
+ORCACPot(const void *config_words, std::size_t n_words, ORCACConfig summary);
 ```
 
 - Inputs :: `config`, an `rgpot::ORCACConfig`.
+  The second constructor takes
+  `config_words`, a flat `PotentialConfig` message of `n_words` words of 8 bytes
+  whose union is the `orca` arm.
+  `liborcac` reads that message alone.
+  `summary` is what `config()` returns, and its `engine_path` names the library.
   A non-empty `engine_path` is the only library tried.
   Otherwise the search is `ORCAC_LIBRARY` and `RGPOT_ORCAC_ENGINE` when set,
   then `liborcac.so.1` (Linux), `liborcac.so`, `./liborcac.so`, the `.dylib`
@@ -25591,17 +25704,18 @@ explicit ORCACPot(ORCACConfig config);
   `units::HARTREE_TO_EV` and `units::HARTREE_BOHR_TO_EV_ANGSTROM`.
   ORCA has no periodic cell, and the box is not used.
 - Outputs :: a potential that runs one ORCA energy and gradient per force call
-  through `orcac_energy_gradient`.
+  through `orcac_session_energy_gradient`.
   `caps()` reports `Reentrancy::PerInstance` and `periodic = false`; calls on
   one instance are serialised.
-  The destructor calls `orcac_destroy`.
-- Errors :: the constructor does not throw when `liborcac` is missing, lacks any
-  of the thirteen ABI 1 functions, reports another
-  `orcac_c_abi_version` or `orcac_abi_version` than 1, or refuses the session in `orcac_create`;
-  it records the reason in `loadError()` and the first force throws
+  The destructor calls `orcac_session_destroy`.
+- Errors :: the constructor does not throw when `liborcac` is missing, lacks
+  `orcac_session_create` or another session call it uses, reports a C ABI other
+  than 1, or refuses the session, and when the message is empty.
+  It records the reason in `loadError()` and the first force throws
   `std::runtime_error` with it.
-  A force throws `std::invalid_argument` for no atoms and `std::runtime_error`
-  with the status name and `orcac_last_error` when the evaluation fails.
+  A force throws
+  `std::invalid_argument` when the atom count is zero or does not fit in `int`, and `std::runtime_error`
+  with the library's message when the evaluation fails.
 
 #### `rgpot::ORCACPot::available`
 
@@ -25611,8 +25725,7 @@ explicit ORCACPot(ORCACConfig config);
 
 - Inputs :: none.
 - Units :: none.
-- Outputs :: true when `liborcac` loaded, speaks ABI 1 and the session was
-  created.
+- Outputs :: true when `liborcac` loaded and the session was created.
 - Errors :: none.
 
 #### `rgpot::ORCACPot::loadError`
@@ -25668,22 +25781,25 @@ explicit ORCACPot(ORCACConfig config);
 
 - Inputs :: none.
 - Units :: none.
-- Outputs :: a hash of the ABI generation, the library path, the method, basis,
-  keywords, blocks and executable, the charge, the multiplicity and `restart`.
+- Outputs :: a hash of the release the frontend speaks, the library path and the
+  message that was sent.
 - Errors :: none.
 
-#### Testing against orcac main
+#### Testing against the released library
 
 `PotentialFactoryTest` runs the `orca` arm against
-`CppCore/tests/orcac_fake_engine.c`, a stand-in that exports exactly the
-thirteen ABI 1 functions; `OrcacFakeExports` checks that list.
-With `-Dorcac_main=enabled` the test build also compiles `liborcac` at the orcac
-commit of `subprojects/orcac.wrap`.
+`CppCore/tests/orcac_fake_engine.c`, a stand-in that exports the same dynamic
+symbols as the released library.
+`OrcacFakeExports` checks that list.
+A second stand-in still exports the older calls and reports C ABI 1, and the
+test requires the refusal to name both versions.
+With `-Dorcac_main=enabled` the test build compiles `liborcac` from the archive
+in `subprojects/orcac.wrap`.
 `OrcacMainExports` checks its exports.
-`PotentialFactoryTest` then runs the `orca` arm against it, with the
-`fake_orca.sh` replay of the orcac test data as the ORCA executable.
-That replay gives -75.5 Hartree for a water molecule, and the test requires the
-energy and forces to within 1e-9 in Hartree units on two calls.
+`PotentialFactoryTest` then runs the arm against that library and the
+`fake_orca.sh` of the archive, a script that copies the recorded `orca6_water.engrad`.
+The same case covers a failed run, a run that passes its time limit, and two
+sessions at once.
 
 ### Skala
 
@@ -27285,9 +27401,11 @@ makePotential(const void *bytes, std::size_t size);
 
 - Inputs :: a `PotentialConfig` reader, or the flat-array bytes of one (`size` a
   non-zero multiple of 8).
-  Only the union arm is read; the shared fields (`common`, `commonPatch`,
-  `neighborList`, `rpcEndpoint`, `logPotentialCalls`, `emtRasmussenParameters`)
-  are not, as no `setPotentialConfig` method reads them either.
+  The `orca` arm passes the whole message to `liborcac`.
+  Every other arm reads only its union fields.
+  The shared fields (`common`, `commonPatch`, `neighborList`, `rpcEndpoint`,
+  `logPotentialCalls`, `emtRasmussenParameters`) are not read by those arms, as
+  no `setPotentialConfig` method reads them either.
 - Units :: those of the potential returned.
 - Outputs :: the potential the arm configures, owned by the returned pointer.
   `lj`, `morse` (with `switchWidth`), `zbl`, `d2`, `d2cpmd`, `mullerBrown` and
@@ -27296,8 +27414,8 @@ makePotential(const void *bytes, std::size_t size);
   `LammpsPot`; `d3`, `d4`, `xtb`, `tblite`, `skala`, `cp2k` and `expr` build
   `D3Pot`, `D4Pot`, `XTBPot`, `TBLitePot`, `SkalaPot`, `CP2KPot` and `ExprPot`
   when the build has them.
-  `orca` builds an `rgpot::ORCACPot` from `ORCAParams` alone, lowered onto the
-  `OrcaCConfig` of `liborcac` C ABI 1.
+  `orca` builds an `rgpot::ORCACPot` and passes the whole `PotentialConfig` to
+  the released `liborcac`.
   `gpr` builds an `rgpot::GPRPot` from the fixed model of `GprParams.model`.
   `metatomic`, `uma`, `plugin`, and `xtb` in a build without
   `-Dwith_xtb`, return an `rgpot::EnginePot` over an engine library whose configuration message is the arm's params struct (`BuiltinParams` naming `xtb` for `libxtb_engine`,
@@ -28716,8 +28834,11 @@ The C ABI of these types is in [Neighbour-list C ABI](https://rgpot.rgoswami.me/
 
 - Inputs :: none; an enum.
 - Units :: none.
-- Outputs :: `Half` keeps one direction of each pair, with the same image rule
-  vesin uses for a self image; `Full` keeps both directions.
+- Outputs :: `Half` keeps one direction of each pair.
+  Of the images `S` and `-S` of an atom with itself it keeps the one whose three
+  shifts have a positive sum, and for a sum of zero the one whose last nonzero
+  shift is positive.
+  `Full` keeps both directions.
 - Errors :: none.
 
 #### `rgpot::nlist::Pairs`
@@ -28951,13 +29072,15 @@ The C ABI of these types is in [Neighbour-list C ABI](https://rgpot.rgoswami.me/
 
 - Inputs :: `skin`, the extra search distance in Angstrom.
 - Units :: Angstrom.
-- Outputs :: a reusable pair list for `orderedPairs`.
-  A null list passed to `orderedPairs` rebuilds every call.
-  The stored pairs (`lo`, `hi` and the folded `dx`, `dy`, `dz`) are reused while
-  every atom has moved by at most skin/2 and the cell is unchanged; skin 0
-  reuses the list only when the coordinates match.
-  `use_stored` is true when `dx`, `dy` and `dz` match the current coordinates,
-  and `clear()` drops the list.
+- Outputs :: the coordinates of the pair list a Stillinger-Weber or Tersoff
+  kernel holds.
+  The pairs themselves stay in the kernel.
+  With a positive `skin` the kernel searches that far beyond its cutoff.
+  It then sets `built` and writes the positions `ref`, the cell `box`, the atom
+  count `n`, `cutoff` and `skin_used` of a build.
+  With a `skin` of 0 it uses its own skin and leaves the record alone.
+  `clear()` resets `built`, and the next call fills the record from its own
+  coordinates.
 - Errors :: none.
 
 #### `rgpot::nlist::Overlap`
@@ -30013,7 +30136,8 @@ potctl ci metatomic-test [--build-dir DIR] [--rpc]
 - Inputs :: `--build-dir` (default `bbdir-mta`) and `--rpc`, which builds with
   the RPC stack and so turns on the `libuma_engine` plugin.
 - Units :: none.
-- Outputs :: the Meson metatomic and vesin build and test.
+- Outputs :: the Meson metatomic build and test.
+  The job still installs the vesin wheel those packages import.
 - Errors :: the failure of the first step that fails.
 
 #### `potctl ci plugin-test`
@@ -30175,8 +30299,8 @@ A `feature` option takes `enabled`, `disabled` or `auto`.
 | `with_water` | boolean | `false` | Flexible TIP4P, SPC/E and TIP4P-Pt kernels. Defaults false, matching the eOn with_water option. |
 | `with_eam_table` | boolean | `false` | EAM and Finnis-Sinclair potentials read from LAMMPS funcfl, setfl and eam/fs tables. |
 | `with_orca` | boolean | `false` | ORCAPot: ORCA energy and gradient through the orca executable run as a child process (POSIX). The executable is found at run time. |
-| `orcac_main` | feature | `disabled` | Tests: build liborcac from the orcac commit pinned in `subprojects/orcac.wrap` and run the orca arm of `makePotential` against it (`PotentialFactoryTest`, `OrcacMainExports`). |
-| `qmcpackc_main` | feature | `disabled` | Tests: build libqmcpackc from the qmcpackc commit pinned in `subprojects/qmcpackc.wrap` and run `QMCPot` against it and the stand-in qmcpack executable of the engine (`QMCPotEngineTest`). |
+| `orcac_main` | feature | `disabled` | Tests: build liborcac from the archive in `subprojects/orcac.wrap` and run the orca arm of `makePotential` against it (`PotentialFactoryTest`, `OrcacMainExports`). |
+| `qmcpackc_main` | feature | `disabled` | Tests: build libqmcpackc from the archive in `subprojects/qmcpackc.wrap` and run `QMCPot` against it and the stand-in qmcpack executable of the engine (`QMCPotEngineTest`). |
 | `with_cbe` | feature | `disabled` | Link `potlibc` and build the CBE (CH5 2008) H + CH4 frontend. potlibc must provide `potlibc_gradient_jet`. |
 | `with_lammps` | feature | `auto` | LAMMPS pair_style rgpot and the lj/cut comparison. Needs the lammps Python module. pair_style rgpot also needs lammps_src. |
 | `lammps_src` | string | `(empty)` | LAMMPS src directory that contains pair.h, matching the liblammps that will load the plugin. |
@@ -30676,7 +30800,7 @@ present at tags `svn-Dec16_2020` and `v2.8.0`:
 ```
 
 Lambda stays 21 and is not multiplied.
-Neither that file nor the rgpot port (commit 7a3b5016, per `rgpot_sw.f90`)
+Neither that file nor the rgpot port (commit 25543e98, per `rgpot_sw.f90`)
 derives 1.06767385.
 The factor is untraced.
 
@@ -31039,7 +31163,8 @@ The list is rebuilt when any atom has moved by more than half the skin since the
 last build, or when the cell or the atom count changes.
 `setHeldSkin(0)` drops the list and goes back to the default.
 A negative or non-finite skin throws `std::invalid_argument`.
-`heldList()` returns the list, so a caller can see when it was last built.
+`heldList()` returns the record of that list, so a caller can see when it was
+last built.
 A call on a cell that is summed over its images drops the list.
 
 The instance always reports `Reentrancy::PerInstance`.
@@ -33383,8 +33508,10 @@ A failed allocation returns `RGPOT_NLIST_NOMEM`.
   `rgpot_nlist_request_init`.
 - Errors :: the codes listed under Codes for a bad request.
 
-A half list keeps one direction of each pair, with the rule vesin uses for an
-atom and its own periodic image.
+A half list keeps one direction of each pair.
+Of the images `S` and `-S` of an atom with itself it keeps the one whose three
+shifts have a positive sum, and for a sum of zero the one whose last nonzero
+shift is positive.
 A full list keeps both directions.
 A cluster list stores every neighbour, so it needs `shell` 1.
 
@@ -43060,8 +43187,7 @@ so two archives that both `link_with` a third each carry its objects, and the
 umbrella then sees every symbol twice.
 Linking dependencies belong on the umbrella and on leaf binaries, where the
 objects arrive once.
-This is why `vesin_dep` has a `vesin_hdr_dep` counterpart, and `ptlrpc_dep` a
-`ptlrpc_hdr_dep`.
+This is why `ptlrpc_dep` has a `ptlrpc_hdr_dep` counterpart.
 - The *Fortran runtime is named explicitly*.
 `librgpot` is a C++ target that takes the kernels through `link_whole`, so meson
 has no Fortran source of its own to infer `-lgfortran` (or the flang equivalent)
@@ -43117,8 +43243,7 @@ in which case say so in a comment at the site.
 
 Flang on `x86_64-pc-windows-msvc` cannot lower a by-value `BIND(C)` derived
 type; it aborts rather than diagnosing.
-Interfaces that must build there pass such structs by pointer, which is why the
-vendored vesin interface binds `vesin_neighbors_byref`.
+Interfaces that must build there pass such structs by pointer.
 
 ### Windows Flang + MSVC link
 
@@ -43294,9 +43419,31 @@ towncrier marker.
 
 ## Unreleased
 
+`meson test` in a tree that was only configured builds the engine libraries and programs that a test loads by their path. With Meson 1.7 or later the run builds only what its tests depend on, so `lj_engine` and `external_potentials` failed there until a full `meson compile`. The tests of OpenMM, LAMMPS, PLUMED, GROMACS, nblib and i-PI name the targets they load in the same way.
+
+Energies and forces take less time in a sheared cell whose cutoff is several cell edges long. librgpot reads each row of the linkcell grid in one walk; it read a row in parts of 64 images, and the library starts every part at the head of the row. On one thread `LJPot` with its default cutoff of 15 takes 0.030 s per call instead of 0.29 s for 32 atoms, and 0.25 s instead of 3.1 s for 256 atoms. A stored list of 864 copper atoms is built in 3.4 ms instead of 4.6 ms. The results are the same.
+
+`rgpot::nlist::orderedPairs` is gone. It listed one image of each pair in an orthogonal or triclinic cell and served no potential. `rgpot::nlist::build` gives a list with every image inside the cutoff, and `rgpot::nlist::Walk` the same pairs one row at a time.
+`rgpot::nlist::NeighborList`, which `StillingerWeberSi::energyAndGradient` and `TersoffSiC::energyAndGradient` take, keeps the skin and the positions, cell and atom count of the last build. Its pair columns `lo`, `hi`, `dx`, `dy` and `dz` and the flag `use_stored` are gone, because neither kernel filled them.
+
 A potential made for one element refuses every other element. `SWPot`, `EDIPPot`, `LenoskyPot` and `StillingerWeberSi` took any atom as silicon, and `EAMAlPot` took any atom as aluminium, so a germanium crystal or a silicon cell with one copper atom got the energy of pure silicon without a message. These calls now throw `std::invalid_argument` (`ValueError` in Python) with the atom, its element and the element of the potential, in single and batch calls, and for a listed atom in the staged calls of `StillingerWeberSi`. In C++, `forceImpl` and `energyAndGradient` still take a null species pointer, which names no element, so a caller that answers for the atoms itself can pass that; `operator()` and `forceBatch` refuse it.
 
+`ORCACPot` and the `orca` arm of `rgpot::makePotential` load the session interface of orcac 0.1.1 or newer, and `subprojects/orcac.wrap` fetches the release archive of 0.1.2. A liborcac with the older struct interface is refused, and the message names the version that was found and the one needed.
+`ORCACConfig.blocks` is an error when it is set. Its text belongs in `keywords`: a value that starts with `!` or `%`, or that has several lines, goes into the ORCA input as it is, so simple keywords beside a block need a line that starts with `!`.
+`ORCACConfig.maxcore_mb` defaults to 1024 and writes a `%maxcore` line. The default was 0, which leaves the line out.
+`ORCACConfig.method` may hold several words, and the `orca` arm no longer splits the method and the keywords, so ORCA gets the words in the order they were given.
+The `orca` arm hands the whole `PotentialConfig` to the library. From `common` it takes the method, basis, charge and multiplicity that the arm leaves open, and the relativity keyword. A field of `common` that has no ORCA keyword (plane-wave cutoff, k-point mesh, smearing, SCF thresholds, dispersion) and any `commonPatch` are errors. All of these were ignored.
+`ORCAParams.keepFiles` and the new `ORCACConfig.keep_files` keep the run directory. `keepFiles` was refused.
+
 The edit link on each manual page opens its Org source. Generated reference pages without an Org chapter omit the link.
+
+The Python CI job links pycapnp to the Cap'n Proto that `librgpot` loads, so one copy of it is in the process.
+
+The wraps of mopacc, qmcpackc and orcac fetch a release archive with its checksum in place of a git revision: mopacc 0.2.2, qmcpackc 0.2.4 and orcac 0.1.2.
+
+The C++ soversion of `librgpot` is 12, and a program compiled against 3.10.0 has to be compiled again. It does not load `librgpot.so.12`. `ORCACConfig` has the new field `keep_files`, and the exported `ORCACPot` constructor takes that struct by value. `nlist::NeighborList` has no pair columns, so it and `TersoffSiC`, which holds one, are smaller.
+
+A weekly workflow runs the three commands of the global optimization tutorial, `ase-anneal-compare`, `pes-double-well` and `eon-min-landscape`, from the locked pixi environments. The first two build the checkout themselves and take `anneal` and `readcon` from their releases.
 
 The unit parser takes the bohr, the hartree, the rydberg, the dalton, the electron mass and hbar from CODATA 2018, like the compile-time constants of `rgpot/units.hpp`.
 Its table held the CODATA 2022 values with the digits of their uncertainty appended, so `unit_conversion_factor("bohr", "angstrom")` differed from `BOHR_TO_ANGSTROM` by 7e-10 of the value and a conversion from dalton was off by 1.4e-9.
@@ -43308,6 +43455,10 @@ Names such as `Angstrom` and `BOHR`, and the symbols `Ry`, `J`, `kJ`, `kcal` and
 
 The unit parser reads a token as a number only when all of it is one. `eV/2angstrom` was half an electronvolt, `nanoseconds` gave NaN and `0x10*eV` 16 eV; each is now refused as an unknown unit.
 Whitespace no longer joins two symbols, so `m s` is an error and no millisecond, and a conversion factor of zero or infinity is refused.
+
+rgpot does not compile or ship vesin any more. The installed headers `rgpot/vesin/vesin.h`, `rgpot/nlist/vesin_visit.hpp` and `rgpot/MetatomicPot/vesin_compat.hpp`, the CMake target `rgpot::vesin` and the Meson variables `vesin_dep`, `vesin_hdr_dep`, `vesin_int` and `vesin_f_dep` are gone. A project that compiles against vesin has to find it itself.
+Pair search is linkcell, loaded at run time, and the minimum image wrap is minimage. The public neighbour query is `rgpot::nlist::build` in C++ and `rgpot/nlist/rgpot_nlist.h` in C.
+A metatomic or UMA package that imports vesin still brings that wheel itself.
 
 `TIP4PPot`, `SPCEPot` and `TIP4PPtPot` check the atomic numbers against their atom order: the hydrogens in pairs, then the oxygens, then the platinum. They read positions in that order whatever the atoms were, so two water molecules given as O, H, H, O, H, H had an SPC/E energy of 206.841 eV where 0.562 eV is right. Another order or another element now throws `std::invalid_argument`. `forceImpl` of `TIP4PPot` and `SPCEPot` still takes a null species pointer, and the caller then answers for the order.
 
@@ -43435,7 +43586,7 @@ Environments declared in `pixi.toml`:
 | Environment | Purpose |
 |-------------|---------|
 | /(default)/ | Compilers, Meson, CMake, Rust and cargo-nextest, clang-format, cppcheck, cpplint, ccache |
-| `rpctest` | RPC integration tests: Cap'n Proto, pycapnp, numpy, ASE, pytest |
+| `rpctest` | RPC integration tests and tutorial scripts: Cap'n Proto, pycapnp, nanobind, numpy, ASE, SciPy, anneal, readcon, pytest |
 | `devbld` | Cap'n Proto and RocksDB (`rpc` and `cache` features) |
 | `mpibld` | `devbld` plus Open MPI |
 | `docs` | Documentation build (Sphinx, Doxygen, doxyrest, Emacs, pandoc) |
@@ -43645,9 +43796,8 @@ It then passes both `compile_commands.json` files to `tools/check_fp_parity.py`,
 which fails when a source both build systems compile gets different contraction
 or fast-math flags from each.
 It also runs `tools/check_halfshell_fp_contract.py` on each file.
-That fails unless every halfshell source, including `NeighbourList.cc`,
-`Neighbours.cc` and `HalfShell.cc`, is compiled with the contraction-off flag
-exactly once.
+That fails unless every source of the `rgpot_halfshell` archive, `Neighbours.cc`
+among them, is compiled with the contraction-off flag exactly once.
 The contraction-off flag is `-ffp-contract=off`, or
 `/clang:-ffp-contract=off` on clang-cl. cl.exe takes `/fp:precise` or
 `/fp:strict` instead.
@@ -43940,6 +44090,7 @@ Tooling:
 | `.github/workflows/release.yml` | Staged on `v*`: `tools` → `gate` → (`cpp-smoke` ∥ `rust-test`) → `publish` (stable) or `publish-skip-rc` (pre-release) → `gh-release` |
 | `.github/workflows/publish.yml` | On `v*` tags: `cargo publish --locked --no-verify -p rgpot-core` with a crates.io trusted-publishing token |
 | `.github/workflows/release-prepare.yml` | Pull requests that touch release files, and `workflow_dispatch`: `tools` (`potctl`+`cog` artifact) → `prepare` (lockstep, towncrier draft, `cargo check`, cog dry-run, cog check) |
+| `.github/workflows/stack-scripts.yml` | Once a week and by `workflow_dispatch`: the tutorial commands `ase-anneal-compare`, `pes-double-well` and `eon-min-landscape` from the locked pixi environments |
 | `CI (orchestrator)` / `towncrier` | `towncrier check` on PRs (orchestrator job) |
 | `CI (orchestrator)` / potentials | Feature-gated C++ backends (xtb+tblite, tblite 0.6, metatomic/vesin, engine plugins, plugins) on PRs |
 | `SECURITY.md` | Supported versions + private report path |
@@ -44966,15 +45117,16 @@ gathering fields out of a struct. LAMMPS Kokkos already stores neighbours
 as a Kokkos view of indices plus a per-atom count
 ([neigh_list_kokkos.h](https://raw.githubusercontent.com/lammps/lammps/develop/src/KOKKOS/neigh_list_kokkos.h)).
 Vesin returns parallel arrays of pairs, shifts, distances and vectors, and
-records which device owns them (`third_party/vesin/vesin.h`,
+records which device owns them ([vesin.h](https://github.com/Luthaf/vesin/blob/master/vesin/include/vesin.h),
 `VesinNeighborList`). Freud stores query index, point
 index and a flat distance array
 ([NeighborList.h](https://raw.githubusercontent.com/glotzerlab/freud/main/freud/locality/NeighborList.h)).
 An array of pair structs would fight those consumers.
 
-Half and full lists follow vesin's rule, including the self-image test
-that drops a negative shift of an atom with itself
-(`third_party/vesin/vesin-single-build.cpp`, the `options.full` branch).
+Half and full lists follow vesin's rule. Of the images `S` and `-S` of an
+atom with itself, a half list keeps the one whose three shifts have a
+positive sum, and for a sum of zero the one whose last nonzero shift is
+positive (`keep_half` in `NeighbourList.cc`).
 A half list is the default in LAMMPS
 ([neigh_request.h](https://raw.githubusercontent.com/lammps/lammps/develop/src/neigh_request.h)
 sets `half` and can derive a half list from a full one) and in HOOMD
@@ -45271,12 +45423,8 @@ The list `LJPot` keeps is a `Neighbours`, whose arrays keep their capacity.
 
 Stillinger-Weber and Tersoff use this layer for `Auto` as well as
 `Stored` and `Stream`. Bonds are gathered for one atom at a time, sorted
-by neighbour index, then discarded. That order is not the old
-`orderedPairs` walk, so one thread is not bit-identical to it. On a
-distorted 216-atom diamond the largest absolute difference was
-`3.4e-13` for Stillinger-Weber and `3.3e-16` for Tersoff. Morse and ZBL
-use the same half-list. The old `PairListCache` and its private cell
-walk are gone.
+by neighbour index, then discarded. Morse and ZBL use the same
+half-list.
 EMT now follows the same OpenMP threshold as this layer: below
 `rgpot::kTeamMinAtoms` (8192 atoms by default) it stays on one thread,
 and from `rgpot::kTeamMinAtoms` up it
@@ -45412,7 +45560,7 @@ The neighbour mode is `Auto`, which stored the list at every size in the
 first table. A time is the median of five runs of at least 0.2 s, in
 microseconds per call. Both builds are the Meson release build of the
 pixi `devbld` environment with GCC 14.3.0, on the eight cores above under
-`taskset -c 0-7`. Before is 47c46f97 and after is 2703f77a, which had
+`taskset -c 0-7`. Before is acf0a8b5 and after is d1f0a206, which had
 one threshold for every call;
 [Per-potential thresholds](#per-potential-thresholds) gives the
 thresholds that replaced it.
@@ -45650,7 +45798,7 @@ EAM and ZBL on the calling thread too, where from 8192 atoms up a team
 of two took 0.92 to 1.00 of one thread with row sums for EAM and 0.95
 to 0.98 for ZBL.
 
-From `kTeamMinAtoms` up one thread sums by rows too, where 424629e5
+From `kTeamMinAtoms` up one thread sums by rows too, where 65acf9f0
 sums directly below 8192 atoms. Against the direct sums of one thread,
 at every size scanned from `kTeamMinAtoms` up, that took:
 
@@ -45717,8 +45865,8 @@ with row sums.
 (before-and-after-the-thresholds)=
 #### Before and after the thresholds
 
-Against 424629e5, on the clusters, neighbour mode, build and cores of
-the thread-count table: before is 424629e5, with one threshold of 8192
+Against 65acf9f0, on the clusters, neighbour mode, build and cores of
+the thread-count table: before is 65acf9f0, with one threshold of 8192
 atoms, and after has the counts above. Each pass ran both builds in
 turn, a process per potential and build that runs the sizes in turn and
 each size on 1, 2, 4 and 8 threads. A time is the median of three pass
@@ -45782,11 +45930,11 @@ On 8 threads every potential now opens a team below 8192 atoms, from its
 of its time before, the least for Tersoff and SW at 4000 atoms and the
 most for SW at 38. SW at 4000 atoms took 431 µs per call, against 2042
 µs before and the 469 µs that the thread-count table gave the team of
-47c46f97. On 4 threads the same sizes took 0.35 to 0.85 of the time
+acf0a8b5. On 4 threads the same sizes took 0.35 to 0.85 of the time
 before, but for Sutton-Chen at 80 atoms. On 2 threads SW opens a team
 from 112 atoms and Tersoff from 80, and from there to 4000 atoms they
 took 0.63 to 0.82 of the time before. The other potentials open no team
-of two: at 10000 atoms, where 424629e5 opens one, LJ, the LJ cluster,
+of two: at 10000 atoms, where 65acf9f0 opens one, LJ, the LJ cluster,
 Morse and Sutton-Chen took 0.80 to 0.93 of the time before on 2
 threads, and ZBL and EAM 1.000 and 1.028 times, within the passes
 before, 992 to 1021 µs and 10142 to 10762 µs.
@@ -45808,7 +45956,7 @@ give up the sizes at which the team of eight won, so Sutton-Chen keeps
 its count of 64.
 
 On one thread, from its `kTeamMinAtoms` to 4000 atoms, a call sums by
-rows, where 424629e5 sums directly, and took 0.95 to 1.12 times its
+rows, where 65acf9f0 sums directly, and took 0.95 to 1.12 times its
 time before: at most 0.98 times for the LJ cluster, 1.00 for LJ, 1.02
 for EAM, 1.03 for Sutton-Chen, 1.05 for Morse and Tersoff, 1.07 for ZBL
 and 1.12 for SW. Below `kTeamMinAtoms` both builds sum directly on any
@@ -45827,9 +45975,9 @@ took up to 2.08 times the median: EAM at 55 atoms on 8 threads took
 15.9 to 34.1 µs, with a median of 16.4, and SW at 10000 atoms 1020 to
 2078 µs, with a median of 1090.
 
-In `Stream` mode at 10000 atoms, with 47c46f97 in the same three passes:
+In `Stream` mode at 10000 atoms, with acf0a8b5 in the same three passes:
 
-| potential | 1 thread, 47c46f97 | 1 thread, before | 1 thread, after | 8 threads, 47c46f97 | 8 threads, before | 8 threads, after |
+| potential | 1 thread, acf0a8b5 | 1 thread, before | 1 thread, after | 8 threads, acf0a8b5 | 8 threads, before | 8 threads, after |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
 | LJ | 31116 | 50760 | 32602 | 18585 | 12281 | 10784 |
 | LJ cluster | 86509 | 150759 | 86697 | 19671 | 19507 | 16116 |
@@ -45841,10 +45989,10 @@ In `Stream` mode at 10000 atoms, with 47c46f97 in the same three passes:
 
 One thread took 0.49 to 0.70 of the time before for the two-body
 potentials and EAM, which evaluate each pair once on one thread again,
-and 0.88 to 1.00 times the time of 47c46f97, but 1.05 times for LJ.
+and 0.88 to 1.00 times the time of acf0a8b5, but 1.05 times for LJ.
 Three more passes timed the after build with `--team-from none`, which
-sums directly on the half walk as 47c46f97 did and gave its bits on all
-five: LJ took 0.98 of the time of 47c46f97 that way and 1.05 times with
+sums directly on the half walk as acf0a8b5 did and gave its bits on all
+five: LJ took 0.98 of the time of acf0a8b5 that way and 1.05 times with
 its own row sums, 1.07 times its direct sums. Morse, ZBL and the LJ
 cluster took 0.80 to 0.89 of their direct time with row sums, and EAM
 0.97. On all five the direct sums gave other bits than the rows, which
@@ -45855,7 +46003,7 @@ and stayed within 1% of the time before on one thread.
 On 8 threads after took 0.80 to 0.88 of the time before for LJ, the LJ
 cluster and ZBL, 0.97 for EAM, and 0.87 to 1.04 for Morse, SW and
 Tersoff, whose fastest passes were within 1% of those before. That is
-0.21 to 0.92 of the time of 47c46f97. 47c46f97 moved the energy of all
+0.21 to 0.92 of the time of acf0a8b5. acf0a8b5 moved the energy of all
 16 frames on 8 threads for every potential but ZBL. LJ and EAM gave
 other bits than before, the same on every thread count, and the others
 the bits of before.
@@ -45879,6 +46027,50 @@ here and walk them the same way in both builds, with the same bits, and
 took 0.96 to 1.02 times the time before on one thread and 0.98 to 1.06
 times on 8, where the fastest pass after took 0.97 to 1.02 times the
 fastest before.
+
+#### Loops beside the layer
+
+Three loops do not read this layer. `visitInclusiveHalfImages` bins an
+orthogonal cell itself when the cutoff reaches past half a face.
+`LJClusterPot` walks every pair of a cluster that fits inside the cutoff.
+`EMTPot` holds the Asap list. `pair_loop_bench` times each of them
+against the layer on the same eight frames, with the same work on both
+sides, and exits with 1 when the two sides differ. Above 1 in the last
+column the own loop is the faster one.
+
+One thread of an Intel Xeon Platinum 8358 at 2.60 GHz, g++ 15.2.0,
+`--buildtype=release`, linkcell 0c04491. A time is the median of seven
+runs in microseconds per call. The slab is one fcc cell thick and
+periodic on every axis.
+
+| own loop | system | atoms | own (us) | layer (us) | layer / own |
+| --- | --- | ---: | ---: | ---: | ---: |
+| image bins | fcc cube, cutoff 15 | 32 | 2515 | 29015 | 11.5 |
+| image bins | fcc cube, cutoff 15 | 256 | 24705 | 231834 | 9.38 |
+| image bins | fcc cube, cutoff 15 | 4000 | 962847 | 2791505 | 2.90 |
+| image bins | fcc slab, cutoff 2.5 | 32 | 64.1 | 120 | 1.88 |
+| image bins | fcc slab, cutoff 2.5 | 256 | 3282 | 901 | 0.274 |
+| image bins | fcc slab, cutoff 2.5 | 4000 | 52353 | 11975 | 0.229 |
+| direct walk | cluster, stored list | 13 | 0.405 | 0.799 | 1.97 |
+| direct walk | cluster, stored list | 55 | 6.24 | 12.7 | 2.04 |
+| direct walk | cluster, stored list | 147 | 43.2 | 88.4 | 2.05 |
+| direct walk | cluster, stored list | 923 | 1718 | 3387 | 1.97 |
+| direct walk | cluster, stream | 13 | 0.406 | 9.18 | 22.6 |
+| direct walk | cluster, stream | 55 | 6.24 | 59.7 | 9.57 |
+| direct walk | cluster, stream | 147 | 43.2 | 370 | 8.57 |
+| direct walk | cluster, stream | 923 | 1718 | 14109 | 8.22 |
+| Asap list | copper, list built | 256 | 493 | 1166 | 2.37 |
+| Asap list | copper, list built | 864 | 1521 | 3408 | 2.24 |
+| Asap list | copper, list built | 4000 | 5831 | 15368 | 2.64 |
+| Asap list | copper, list held | 256 | 26.4 | 69.2 | 2.62 |
+| Asap list | copper, list held | 864 | 87.4 | 233 | 2.67 |
+| Asap list | copper, list held | 4000 | 423 | 1109 | 2.62 |
+
+The bins visit a pair of atoms once for all of its images, which pays
+while the cutoff is several cell edges long. On the slab the linkcell
+rows are about four times faster from 256 atoms on. The layer takes twice
+the time of the direct walk with a stored list, and 2.2 to 2.7 times that
+of the Asap list.
 
 ### Reproduce
 
@@ -45952,9 +46144,12 @@ Resident set, kB, for the runs that printed one:
 call in that process. Meson builds the same program as the
 `classical_scaling_bench` benchmark.
 
+`pair_loop_bench` prints the table of the loops beside the layer, and
+`--parts images,cluster,emt` chooses its rows. Pin it to one core.
+
 `thread_count_bench` prints the thread-count tables, a line per
 potential, size and thread count, and Meson builds it as the
-`thread_count_bench` benchmark. The old build is 47c46f97 with
+`thread_count_bench` benchmark. The old build is acf0a8b5 with
 `CppCore/tests/thread_count_bench.cc` and its Meson target added. The
 first table is, on each build,
 
@@ -45980,7 +46175,7 @@ any thread count above one. `--cutoff` sets the cutoff of LJ, the LJ
 cluster and Morse. The first table of
 [Before and after the thresholds](#before-and-after-the-thresholds) is
 the loop above with `--threads 1,2,4,8`, its stream table takes
-`--mode stream --sizes 10000` on 47c46f97 as well, and the LJ cluster at
+`--mode stream --sizes 10000` on acf0a8b5 as well, and the LJ cluster at
 100000 atoms takes `--frames 2 --runs 3`.
 
 `morse_omp_bench` (`CppCore/tests/morse_omp_bench.cc`, Meson benchmark
@@ -46332,8 +46527,7 @@ pass; the current calls are in "What the final surface is".
 
 ### Survey
 
-Read in November 2026. Vendored vesin is an older snapshot
-(`third_party/vesin/vesin.h`); the notes below use the upstream files
+Read in November 2026. This tree does not carry a vesin copy. The notes below use the upstream files
 unless they say otherwise.
 
 #### vesin
@@ -46380,9 +46574,9 @@ What it gets wrong:
   overwrites it.
 - There is no chunked walk. The whole list is materialised, or the
   caller guesses a capacity and the call fails.
-- The vendored header in this tree has none of `padded_to`,
+- The header this tree used to compile had none of `padded_to`,
   `pre_allocated_outputs` or the negative-skin convention. Matching the
-  vendored snapshot would freeze those gaps.
+  snapshot would freeze those gaps.
 
 #### JAX-MD
 
@@ -46621,12 +46815,12 @@ From that reading, the public query should:
 
 ### Baseline, before any pass
 
-A half-list Lennard-Jones energy against the API at `2a195864` looks
+A half-list Lennard-Jones energy against the API at `fce5adc5` looks
 like this. The fields that make it a half list are the defaults, and
 the fields that make it periodic and stored are not, depending on the
 language.
 
-<!-- rgpot-doc: skip historical API at 2a195864; Format and Mode no longer exist -->
+<!-- rgpot-doc: skip historical API at fce5adc5; Format and Mode no longer exist -->
 ```cpp
 rgpot::nlist::Query query;
 query.cutoff = 2.5;
@@ -46644,7 +46838,7 @@ for (std::size_t k = 0; k < table.size(); ++k) {
 
 The same request in C, zero-filled the way a C caller writes a struct:
 
-<!-- rgpot-doc: skip historical C API at 2a195864; rgpot_nlist_build took a separate capacity then -->
+<!-- rgpot-doc: skip historical C API at fce5adc5; rgpot_nlist_build took a separate capacity then -->
 ```c
 rgpot_nlist_request request;
 memset(&request, 0, sizeof request);
@@ -47029,8 +47223,7 @@ On 4000 FCC atoms and a cutoff of 5 with skin 0.5, a fresh search
 takes 0.012 s and a reused call, which only refreshes the vectors,
 takes 0.001 s. The Stillinger-Weber, EAM, water, Fe-He, Tersoff, EDIP
 and Lenosky gather tests still match their finite-difference forces.
-vesin remains in the neighbour benchmark and in the vendored tree for
-that comparison.
+vesin remains in the neighbour benchmark. This tree does not compile it.
 
 ### Calling the list from eOn
 

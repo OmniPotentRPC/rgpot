@@ -6,6 +6,8 @@
 // on every compiler, and the periodic energy is then an ulp away from
 // the cluster folded by the other copy. This file is built with
 // contraction off, so the products stay separate multiplies and adds.
+// rgpot_minimage_wrap does not take its place: on a sheared cell that fold
+// is the nearest image only within half the smallest face width.
 
 #include <cmath>
 

@@ -109,8 +109,7 @@ ase = ">=3.24"
 torch = ">=2.10, <2.11"
 metatomic-torch = ">=0.1.9, <0.2"
 metatensor-torch = ">=0.8.4, <0.9"
-# vesin 0.6 inserts skin/n_threads into VesinOptions; engines must build and
-# run against the same line (ABI is pass-by-value).
+# The metatomic packages import vesin. rgpot does not compile that wheel.
 vesin-torch = ">=0.6.0, <0.7"
 vesin = ">=0.6.0, <0.7"
 
@@ -152,23 +151,33 @@ numpy = ">=2.4.1,<3"
 ase = ">=3.24"
 scipy = ">=1.13"
 maturin = ">=1.5,<2"
+# scripts/stack_env.sh builds the rgpot package, whose module needs nanobind.
+nanobind = ">=3.1,<4"
 
 [feature.itests.pypi-dependencies]
 pytest = ">=9.2.0, <10"
 
+# The released optimizer and .con reader of the molecular tutorial. Exact pins
+# keep its numbers reproducible. anneal publishes no Windows wheel.
+[feature.itests.target.unix.pypi-dependencies]
+anneal = "==0.14.0"
+readcon = "==0.17.1"
+
 [feature.itests.tasks]
 rpctest = { cmd = "bash scripts/run_rpctest.sh", description = "Build potserv and the fake engines, export their paths, and run the RPC Python tests" }
 
-# Dedicated environment for the eOn minimization landscape visualization. eon
-# pins fmt>=12, which conflicts with rgpot's C++ fmt<12, so this env carries no
-# default feature and shares nothing with the C++ build deps.
+# Dedicated environment for the eOn minimization landscape visualization. The
+# libtorch that eon needs pins fmt>=12, which conflicts with rgpot's C++ fmt<12,
+# so this env carries no default feature and shares nothing with the C++ build
+# deps.
 [feature.eonviz]
 channels = ["https://repo.prefix.dev/rg-forge", "conda-forge"]
 platforms = ["linux-64"]
 
 [feature.eonviz.dependencies]
 python = ">=3.11,<3.13"
-eon = ">=2.12"
+# The client reads the .con version that the readcon pin below writes.
+eon = ">=3.7.1"
 ira = "*"
 ase = ">=3.24"
 numpy = ">=1.26"
@@ -192,6 +201,10 @@ rgpycrumbs = "==1.11.0"
 readcon = "==0.17.1"
 jax = "*"
 
+# An environment without the default feature sees only the tasks of its own.
+[feature.eonviz.tasks]
+eon-min-landscape = { cmd = "python tests/eon_min_landscape.py", description = "Run an EON LJ minimization and render the (s,d) optimization landscape (run with -e eonviz)" }
+
 # UMA AOTI exporter (scripts/export_uma_aoti.py). fairchem-core 2.23 requires
 # torch 2.13, which conflicts with the metatomic feature's torch line, so this
 # environment carries no default feature.
@@ -208,6 +221,9 @@ pytest = "*"
 fairchem-core = "==2.23.0"
 torch = "==2.13.*"
 vesin = ">=0.6.0,<0.7"
+
+[feature.umaexport.tasks]
+export-uma-aoti = { cmd = "python scripts/export_uma_aoti.py", description = "Export a UMA AOTI .pt2 package (run with -e umaexport; --help lists the options)" }
 
 [feature.docs]
 # doxyrest only works on linux
@@ -254,9 +270,7 @@ uv = ">=0.6.0"
 [tasks]
 rust-test = { cmd = "cargo nextest run --manifest-path rgpot-core/Cargo.toml", description = "Run Rust core unit tests with nextest" }
 ase-anneal-compare = { cmd = "bash scripts/ase_anneal_compare.sh", description = "ASE local optimizer vs anneal SOTA portfolio on an rgpot LJ potential (run with -e rpctest)" }
-export-uma-aoti = { cmd = "python scripts/export_uma_aoti.py", description = "Export a UMA AOTI .pt2 package (run with -e umaexport; --help lists the options)" }
 check-eonviz-pins = { cmd = "bash scripts/check_eonviz_pins.sh", description = "Fail unless every eonviz dependency is an immutable pin" }
-eon-min-landscape = { cmd = "python tests/eon_min_landscape.py", description = "Run an EON LJ minimization and render the (s,d) optimization landscape (run with -e eonviz)" }
 pes-double-well = { cmd = "bash scripts/pes_double_well.sh", description = "Render the rgpot LJ double-well 2D PES: ASE local vs anneal global (run with -e rpctest)" }
 rust-test-all = { cmd = "cargo nextest run --manifest-path rgpot-core/Cargo.toml --all-features", description = "Run Rust core tests with all features enabled" }
 gen-header = { cmd = "cargo build --manifest-path rgpot-core/Cargo.toml --features gen-header", description = "Regenerate C header (rgpot-core/include/rgpot.h) from Rust source" }

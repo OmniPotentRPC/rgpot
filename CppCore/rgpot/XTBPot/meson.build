@@ -61,7 +61,7 @@ if has_xtb
     xtb_engine = library(
         'xtb_engine',
         _xtb_engine_srcs,
-        dependencies: _deps + [vesin_dep] + _xtb_engine_deps,
+        dependencies: _deps + _xtb_engine_deps,
         cpp_args: _args + _xtb_engine_args + ['-DRGPOT_XTB_ENGINE_BUILD'],
         include_directories: _incdirs + [xtb_inc],
         install: not meson.is_subproject(),

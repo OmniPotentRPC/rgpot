@@ -393,7 +393,8 @@ The source in =CppCore/rgpot/MetatomicPot/MetatomicPot.cc= does this:
   required.
   The cell is passed as given, and an axis whose cell vector has length of at
   most 1e-9 is not periodic.
-- The neighbour lists the model requests are built with vesin.
+- The neighbour lists the model requests are =nlist::build=, which loads
+  linkcell.
 - The model's =energy= output is summed over atoms, or over the batch entry for
   a per-system output.
 - Forces are minus the autograd gradient of that energy with respect to the
@@ -622,9 +623,10 @@ then =.rgpot-cache= in the working directory.
 
 *** Example
 
-Building =UmaPot= needs libtorch and vesin, via
+Building =UmaPot= needs libtorch, via
 =-Dwith_uma=true= (torch alone) or =-Dwith_metatomic=true= (with the metatensor
 and metatomic packages).
+A package that imports vesin brings that wheel itself.
 Exporting a package needs the =umaexport= environment and a UMA checkpoint, as
 in [[file:uma-export.org][Export a UMA model with dynamic shapes]].
 
@@ -1678,9 +1680,8 @@ one orcac session.
 =ORCAPot=, under =ORCA= above, is the separate child-process frontend.
 The class is in every =librgpot=.
 It needs neither ORCA nor =liborcac= at build time.
-The C ABI is version 1 (=RGPOT_ORCAC_C_ABI_VERSION= and =ORCAC_ABI_VERSION=),
-and =CppCore/rgpot/ORCACPot/orcac.h= declares the thirteen functions from
-=orcac_config_init= to =orcac_probe_executable=.
+The vendored header is that of orcac 0.1.2.
+=orcac_c_abi_version= and =orcac_abi_version= both return 1, and the older struct interface returns 1 as well, so =ORCACPot= tells them apart by =orcac_session_create=.
 The class entries are under "ORCA through liborcac" in
 [[file:../reference/cpp_backends.org][C++ engine-backed potentials]].
 
@@ -1698,12 +1699,13 @@ The box is unused, =caps()= reports =Reentrancy::PerInstance= and
 
 *** Parameters
 
-The C++ config is =ORCACConfig=, filled by the =orca= arm from =ORCAParams=.
-=orcac_config_init= sets the C defaults that fit in the caller's
-=struct_size=: multiplicity 1, nprocs 1, maxcore_mb 0,
-timeout_s 0 and =ORCAC_GUESS_FRESH=.
-A null =method= is ="HF"= and a null =basis= is ="STO-3G"=, from the comments on
-=OrcaCConfig= in =orcac.h=.
+The C++ config is =ORCACConfig=.
+The =orca= arm passes the whole =PotentialConfig=, and a direct =ORCACConfig= is
+written as an =ORCAParams= message.
+Defaults are charge 0, multiplicity 1, nprocs 1, maxcore 1024 MB, timeout 3600
+seconds, restart on and =keep_files= off.
+A non-empty =blocks= string is an error: that text belongs in =keywords=, which
+the library copies as it is when it starts with =!= or =%= or has several lines.
 There is no runnable example on this page: a force needs =liborcac= and an ORCA
 executable, and this tree does not ship a numerical ORCA result.
 

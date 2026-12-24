@@ -165,11 +165,14 @@ then
 fi
 
 # Coverage builds instrument the archives. The shared library has to pull
-# the gcov runtime or the loader cannot resolve __gcov_init.
+# the gcov runtime or the loader cannot resolve __gcov_init. The names are
+# read to the end first: with pipefail, a reader that stops at the first
+# match makes nm fail.
 gcov_flag=
-if nm "$half" 2>/dev/null | grep -q __gcov_init; then
-  gcov_flag=--coverage
-fi
+symbols=$(nm "$half" 2>/dev/null || true)
+case $symbols in
+  *__gcov_init*) gcov_flag=--coverage ;;
+esac
 
 extra_rt=
 if [ "$has_cxx_rt" -eq 0 ] && [ -n "$cxx_rt" ]; then

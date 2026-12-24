@@ -14,3 +14,8 @@
 9 69c4c0d1c80faee4cb075978b0222761907d6030a07310f85f9796ca2e77a633
 10 7ca8942cbe626f0aebce928ff56a90a6b215d1d698c3bd3047eeec7023a733af
 11 9effe565b03e63131b495d307fe98b941283e92b9611618190fa291f6b8c961c
+# 12 changes no stamp input. ORCACConfig, which the stamp does not cover,
+# has a new field, and an exported constructor takes it by value. The stamp
+# covers neither nlist::NeighborList nor TersoffSiC, which holds one: both
+# are smaller, because the record has no pair columns.
+12 9effe565b03e63131b495d307fe98b941283e92b9611618190fa291f6b8c961c

@@ -1,5 +1,5 @@
 #pragma once
-// MIT License — config POD for UmaPot (vesin neighbor list + AOTI .pt2)
+// MIT License — config POD for UmaPot (neighbor list + AOTI .pt2)
 
 #include <stdexcept>
 #include <string>
@@ -38,8 +38,9 @@ inline void validate_uma_spin_for_task(std::string_view task_name, int spin,
  * UMA / OMol calculator configuration.
  *
  * model_path is an AOTInductor package (.pt2) produced by
- * scripts/export_uma_aoti.py. Neighbor lists are built with vesin and
- * passed as tensors; the compiled graph does not call fairchem.
+ * scripts/export_uma_aoti.py. Neighbor lists are built with
+ * rgpot::nlist::build and passed as tensors; the compiled graph does not
+ * call fairchem.
  */
 struct UmaConfig {
   std::string model_path;

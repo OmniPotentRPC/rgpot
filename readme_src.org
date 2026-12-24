@@ -212,7 +212,7 @@ ctest --test-dir build_client --output-on-failure
 | =D4Pot= | =D4= | In-process Potential summand. Enable with =-Dwith_dftd4=true=; use pixi env =dftd4= or =dftd=. Functional key, charge, explicit ATM/many-body flag. =PotentialConfig.d4= configures =potserv <port> D4= and a =d4= composite term, including the periodic box. Goldens: =meson test --suite dftd= |
 | =ExprPot= | in-process | Enable with =-Dwith_expr=true=. Vendored OpenMM Lepton (no pixi muparser). Named =Potential= children; construct-time fail-closed names. =potserv= refuses =PotentialConfig.expr=. |
 | =MetatomicPot= | =Metatomic:<model_path>[:<device>]= | Enable with =-Dwith_metatomic=true=; use pixi env =metatomicbld=. Pip engines: torch 2.7+ |
-| =UmaPot= | =Uma:<model.pt2>[:<task>]= | Built with =-Dwith_metatomic=true=. UMA / OMol AOTInductor =.pt2=; =<task>= is one of =omol=, =omat=, =oc20=, =oc22=, =oc25=, =odac=, =omc=. Vesin neighbour lists, one package per composition, charge and spin. See =CppCore/rgpot/UmaPot/README.md=. |
+| =UmaPot= | =Uma:<model.pt2>[:<task>]= | Built with =-Dwith_metatomic=true=. UMA / OMol AOTInductor =.pt2=; =<task>= is one of =omol=, =omat=, =oc20=, =oc22=, =oc25=, =odac=, =omc=. One package per composition, charge and spin. See =CppCore/rgpot/UmaPot/README.md=. |
 | =NWChemPot= | =NWChem[:basis[:theory[:xc]]]= | Frontend always builds; load =libnwchemc= from the split =nwchemc= project at runtime |
 | =CPMDPot= | =CPMD= | Frontend always builds; load =libcpmdc= from the split =cpmdc= project at runtime |
 | =CP2KPot= | =CP2K= | Enable with =-Dwith_cp2k=enabled= (needs =with_rpc= and pkg-config =libcp2k=) |

@@ -3619,7 +3619,7 @@ C++ soversion is 9.
 - Release-prepare CI no longer runs `cargo publish --dry-run` for `rgpot-core` while it depends on git-only `dlpk` / `eindir-core` (not on crates.io). The job uses `cargo check -p rgpot-core --locked`, and `package.publish` is `false` until registry deps exist. ([#42](https://github.com/OmniPotentRPC/rgpot/issues/42))
 
 
-## [2.0.0](https://github.com/OmniPotentRPC/rgpot/commit/18861eb01915a02a477fd40e87a921c675ae6200) - 2026-06-26
+## [2.0.0](https://github.com/OmniPotentRPC/rgpot/commit/f37910b9ec94a5c245828565294f3c6e1517f6b7) - 2026-06-26
 
 > Channel note: `v2.0.0` was prepared on `main` but never tagged or published;
 > the content below first ships in `v2.1.0`.

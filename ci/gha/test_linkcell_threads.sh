@@ -102,7 +102,7 @@ workflow="${root}/.github/workflows/py-tsan.yml"
 if ! grep -q 'linkcell-threads:' "${workflow}"; then
   fail "py-tsan.yml has no linkcell-threads input"
 fi
-if ! grep -A12 'linkcell-threads:' "${workflow}" | grep -q 'default: ""'; then
+if ! grep -q 'default: ""' < <(grep -A12 'linkcell-threads:' "${workflow}"); then
   fail "linkcell-threads does not default to blank"
 fi
 caller="${root}/.github/workflows/py-ci.yml"
