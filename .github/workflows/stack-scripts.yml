@@ -1,0 +1,46 @@
+# The commands of the global optimization tutorial. The test suite does not
+# run them. This workflow starts each one as the page prints it, from the
+# locked pixi environment, once a week and by hand. ase-anneal-compare and
+# pes-double-well build the checkout first; eon-min-landscape uses the released
+# eOn client.
+
+name: Stack scripts
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '0 7 * * 1'
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  tutorial:
+    name: ${{ matrix.task }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - environment: rpctest
+            task: ase-anneal-compare
+          - environment: rpctest
+            task: pes-double-well
+          - environment: eonviz
+            task: eon-min-landscape
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # No cache: a weekly run finds none, and the environments are large.
+      - uses: prefix-dev/setup-pixi@9936258fee697aff89b3fed6ca1f80a382ef694e # v0.11.3
+        with:
+          pixi-version: v0.70.2
+          cache: false
+          locked: true
+          environments: ${{ matrix.environment }}
+      - name: Run the command of the tutorial
+        run: pixi run -e ${{ matrix.environment }} ${{ matrix.task }}

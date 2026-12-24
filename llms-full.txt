@@ -43375,6 +43375,8 @@ The wraps of mopacc, qmcpackc and orcac fetch a release archive with its checksu
 
 The C++ soversion of `librgpot` is 12, and a program compiled against 3.10.0 has to be compiled again. It does not load `librgpot.so.12`. `ORCACConfig` has the new field `keep_files`, and the exported `ORCACPot` constructor takes that struct by value. `nlist::NeighborList` has no pair columns, so it and `TersoffSiC`, which holds one, are smaller.
 
+A weekly workflow runs the three commands of the global optimization tutorial, `ase-anneal-compare`, `pes-double-well` and `eon-min-landscape`, from the locked pixi environments. The first two build the checkout themselves and take `anneal` and `readcon` from their releases.
+
 rgpot does not compile or ship vesin any more. The installed headers `rgpot/vesin/vesin.h`, `rgpot/nlist/vesin_visit.hpp` and `rgpot/MetatomicPot/vesin_compat.hpp`, the CMake target `rgpot::vesin` and the Meson variables `vesin_dep`, `vesin_hdr_dep`, `vesin_int` and `vesin_f_dep` are gone. A project that compiles against vesin has to find it itself.
 Pair search is linkcell, loaded at run time, and the minimum image wrap is minimage. The public neighbour query is `rgpot::nlist::build` in C++ and `rgpot/nlist/rgpot_nlist.h` in C.
 A metatomic or UMA package that imports vesin still brings that wheel itself.
@@ -44007,6 +44009,7 @@ Tooling:
 | `.github/workflows/release.yml` | Staged on `v*`: `tools` → `gate` → (`cpp-smoke` ∥ `rust-test`) → `publish` (stable) or `publish-skip-rc` (pre-release) → `gh-release` |
 | `.github/workflows/publish.yml` | On `v*` tags: `cargo publish --locked --no-verify -p rgpot-core` with a crates.io trusted-publishing token |
 | `.github/workflows/release-prepare.yml` | Pull requests that touch release files, and `workflow_dispatch`: `tools` (`potctl`+`cog` artifact) → `prepare` (lockstep, towncrier draft, `cargo check`, cog dry-run, cog check) |
+| `.github/workflows/stack-scripts.yml` | Once a week and by `workflow_dispatch`: the tutorial commands `ase-anneal-compare`, `pes-double-well` and `eon-min-landscape` from the locked pixi environments |
 | `CI (orchestrator)` / `towncrier` | `towncrier check` on PRs (orchestrator job) |
 | `CI (orchestrator)` / potentials | Feature-gated C++ backends (xtb+tblite, tblite 0.6, metatomic/vesin, engine plugins, plugins) on PRs |
 | `SECURITY.md` | Supported versions + private report path |
