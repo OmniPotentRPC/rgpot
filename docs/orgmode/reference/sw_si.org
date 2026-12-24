@@ -29,7 +29,7 @@ present at tags =svn-Dec16_2020= and =v2.8.0=:
 #+END_EXAMPLE
 
 Lambda stays 21 and is not multiplied.
-Neither that file nor the rgpot port (commit 7a3b5016, per =rgpot_sw.f90=)
+Neither that file nor the rgpot port (commit 25543e98, per =rgpot_sw.f90=)
 derives 1.06767385.
 The factor is untraced.
 

@@ -15,7 +15,7 @@
 !   LAMBDA  = 21.0d0,                   &  !* 1.07d0
 !
 ! Lambda stays 21 and is not multiplied. Neither that file nor the
-! rgpot port (7a3b5016) derives 1.06767385. The factor is untraced.
+! rgpot port (25543e98) derives 1.06767385. The factor is untraced.
 ! PotType::SWSi1985 is equation (2.9) of Phys. Rev. B 31, 5262 (1985),
 ! doi:10.1103/PhysRevB.31.5262: 3.4723e-12 erg. With 1 erg = 1e-7 J
 ! and the CODATA electron-volt (1.602176634e-19 J) that is

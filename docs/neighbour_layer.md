@@ -459,7 +459,7 @@ The neighbour mode is `Auto`, which stored the list at every size in the
 first table. A time is the median of five runs of at least 0.2 s, in
 microseconds per call. Both builds are the Meson release build of the
 pixi `devbld` environment with GCC 14.3.0, on the eight cores above under
-`taskset -c 0-7`. Before is 47c46f97 and after is 2703f77a, which had
+`taskset -c 0-7`. Before is acf0a8b5 and after is d1f0a206, which had
 one threshold for every call;
 [Per-potential thresholds](#per-potential-thresholds) gives the
 thresholds that replaced it.
@@ -697,7 +697,7 @@ EAM and ZBL on the calling thread too, where from 8192 atoms up a team
 of two took 0.92 to 1.00 of one thread with row sums for EAM and 0.95
 to 0.98 for ZBL.
 
-From `kTeamMinAtoms` up one thread sums by rows too, where 424629e5
+From `kTeamMinAtoms` up one thread sums by rows too, where 65acf9f0
 sums directly below 8192 atoms. Against the direct sums of one thread,
 at every size scanned from `kTeamMinAtoms` up, that took:
 
@@ -764,8 +764,8 @@ with row sums.
 (before-and-after-the-thresholds)=
 ### Before and after the thresholds
 
-Against 424629e5, on the clusters, neighbour mode, build and cores of
-the thread-count table: before is 424629e5, with one threshold of 8192
+Against 65acf9f0, on the clusters, neighbour mode, build and cores of
+the thread-count table: before is 65acf9f0, with one threshold of 8192
 atoms, and after has the counts above. Each pass ran both builds in
 turn, a process per potential and build that runs the sizes in turn and
 each size on 1, 2, 4 and 8 threads. A time is the median of three pass
@@ -829,11 +829,11 @@ On 8 threads every potential now opens a team below 8192 atoms, from its
 of its time before, the least for Tersoff and SW at 4000 atoms and the
 most for SW at 38. SW at 4000 atoms took 431 µs per call, against 2042
 µs before and the 469 µs that the thread-count table gave the team of
-47c46f97. On 4 threads the same sizes took 0.35 to 0.85 of the time
+acf0a8b5. On 4 threads the same sizes took 0.35 to 0.85 of the time
 before, but for Sutton-Chen at 80 atoms. On 2 threads SW opens a team
 from 112 atoms and Tersoff from 80, and from there to 4000 atoms they
 took 0.63 to 0.82 of the time before. The other potentials open no team
-of two: at 10000 atoms, where 424629e5 opens one, LJ, the LJ cluster,
+of two: at 10000 atoms, where 65acf9f0 opens one, LJ, the LJ cluster,
 Morse and Sutton-Chen took 0.80 to 0.93 of the time before on 2
 threads, and ZBL and EAM 1.000 and 1.028 times, within the passes
 before, 992 to 1021 µs and 10142 to 10762 µs.
@@ -855,7 +855,7 @@ give up the sizes at which the team of eight won, so Sutton-Chen keeps
 its count of 64.
 
 On one thread, from its `kTeamMinAtoms` to 4000 atoms, a call sums by
-rows, where 424629e5 sums directly, and took 0.95 to 1.12 times its
+rows, where 65acf9f0 sums directly, and took 0.95 to 1.12 times its
 time before: at most 0.98 times for the LJ cluster, 1.00 for LJ, 1.02
 for EAM, 1.03 for Sutton-Chen, 1.05 for Morse and Tersoff, 1.07 for ZBL
 and 1.12 for SW. Below `kTeamMinAtoms` both builds sum directly on any
@@ -874,9 +874,9 @@ took up to 2.08 times the median: EAM at 55 atoms on 8 threads took
 15.9 to 34.1 µs, with a median of 16.4, and SW at 10000 atoms 1020 to
 2078 µs, with a median of 1090.
 
-In `Stream` mode at 10000 atoms, with 47c46f97 in the same three passes:
+In `Stream` mode at 10000 atoms, with acf0a8b5 in the same three passes:
 
-| potential | 1 thread, 47c46f97 | 1 thread, before | 1 thread, after | 8 threads, 47c46f97 | 8 threads, before | 8 threads, after |
+| potential | 1 thread, acf0a8b5 | 1 thread, before | 1 thread, after | 8 threads, acf0a8b5 | 8 threads, before | 8 threads, after |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
 | LJ | 31116 | 50760 | 32602 | 18585 | 12281 | 10784 |
 | LJ cluster | 86509 | 150759 | 86697 | 19671 | 19507 | 16116 |
@@ -888,10 +888,10 @@ In `Stream` mode at 10000 atoms, with 47c46f97 in the same three passes:
 
 One thread took 0.49 to 0.70 of the time before for the two-body
 potentials and EAM, which evaluate each pair once on one thread again,
-and 0.88 to 1.00 times the time of 47c46f97, but 1.05 times for LJ.
+and 0.88 to 1.00 times the time of acf0a8b5, but 1.05 times for LJ.
 Three more passes timed the after build with `--team-from none`, which
-sums directly on the half walk as 47c46f97 did and gave its bits on all
-five: LJ took 0.98 of the time of 47c46f97 that way and 1.05 times with
+sums directly on the half walk as acf0a8b5 did and gave its bits on all
+five: LJ took 0.98 of the time of acf0a8b5 that way and 1.05 times with
 its own row sums, 1.07 times its direct sums. Morse, ZBL and the LJ
 cluster took 0.80 to 0.89 of their direct time with row sums, and EAM
 0.97. On all five the direct sums gave other bits than the rows, which
@@ -902,7 +902,7 @@ and stayed within 1% of the time before on one thread.
 On 8 threads after took 0.80 to 0.88 of the time before for LJ, the LJ
 cluster and ZBL, 0.97 for EAM, and 0.87 to 1.04 for Morse, SW and
 Tersoff, whose fastest passes were within 1% of those before. That is
-0.21 to 0.92 of the time of 47c46f97. 47c46f97 moved the energy of all
+0.21 to 0.92 of the time of acf0a8b5. acf0a8b5 moved the energy of all
 16 frames on 8 threads for every potential but ZBL. LJ and EAM gave
 other bits than before, the same on every thread count, and the others
 the bits of before.
@@ -1048,7 +1048,7 @@ call in that process. Meson builds the same program as the
 
 `thread_count_bench` prints the thread-count tables, a line per
 potential, size and thread count, and Meson builds it as the
-`thread_count_bench` benchmark. The old build is 47c46f97 with
+`thread_count_bench` benchmark. The old build is acf0a8b5 with
 `CppCore/tests/thread_count_bench.cc` and its Meson target added. The
 first table is, on each build,
 
@@ -1074,7 +1074,7 @@ any thread count above one. `--cutoff` sets the cutoff of LJ, the LJ
 cluster and Morse. The first table of
 [Before and after the thresholds](#before-and-after-the-thresholds) is
 the loop above with `--threads 1,2,4,8`, its stream table takes
-`--mode stream --sizes 10000` on 47c46f97 as well, and the LJ cluster at
+`--mode stream --sizes 10000` on acf0a8b5 as well, and the LJ cluster at
 100000 atoms takes `--frames 2 --runs 3`.
 
 `morse_omp_bench` (`CppCore/tests/morse_omp_bench.cc`, Meson benchmark

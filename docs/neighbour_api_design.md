@@ -300,12 +300,12 @@ From that reading, the public query should:
 
 ## Baseline, before any pass
 
-A half-list Lennard-Jones energy against the API at `2a195864` looks
+A half-list Lennard-Jones energy against the API at `fce5adc5` looks
 like this. The fields that make it a half list are the defaults, and
 the fields that make it periodic and stored are not, depending on the
 language.
 
-<!-- rgpot-doc: skip historical API at 2a195864; Format and Mode no longer exist -->
+<!-- rgpot-doc: skip historical API at fce5adc5; Format and Mode no longer exist -->
 ```cpp
 rgpot::nlist::Query query;
 query.cutoff = 2.5;
@@ -323,7 +323,7 @@ for (std::size_t k = 0; k < table.size(); ++k) {
 
 The same request in C, zero-filled the way a C caller writes a struct:
 
-<!-- rgpot-doc: skip historical C API at 2a195864; rgpot_nlist_build took a separate capacity then -->
+<!-- rgpot-doc: skip historical C API at fce5adc5; rgpot_nlist_build took a separate capacity then -->
 ```c
 rgpot_nlist_request request;
 memset(&request, 0, sizeof request);
