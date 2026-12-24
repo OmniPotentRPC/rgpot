@@ -332,11 +332,9 @@ std::array<double, 9> checkStressByStrain(const std::vector<double> &pos,
     for (int col = 0; col < 3; ++col) {
       fd[3 * row + col] = strainDifference(fdPos, fdBox, row, col);
       CAPTURE(row, col, fd[3 * row + col]);
-      max_error =
-          std::max(max_error,
-                   std::abs(out.stress[3 * row + col] - fd[3 * row + col]));
-      max_stress =
-          std::max(max_stress, std::abs(out.stress[3 * row + col]));
+      max_error = std::max(
+          max_error, std::abs(out.stress[3 * row + col] - fd[3 * row + col]));
+      max_stress = std::max(max_stress, std::abs(out.stress[3 * row + col]));
       REQUIRE_THAT(out.stress[3 * row + col],
                    WithinAbs(fd[3 * row + col], kStressTol));
     }

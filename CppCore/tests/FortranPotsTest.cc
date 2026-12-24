@@ -17,15 +17,15 @@
  * rather than the bindings.
  */
 
-#include <catch2/catch_all.hpp>
 #include "rgpot/ForceStructs.hpp"
-#include <barrier>
-#include <thread>
-#include <functional>
-#include <atomic>
 #include <algorithm>
+#include <atomic>
+#include <barrier>
+#include <catch2/catch_all.hpp>
 #include <cmath>
+#include <functional>
 #include <random>
+#include <thread>
 #include <vector>
 
 #include "TestFixtures.hpp"
@@ -42,9 +42,9 @@
 #include <omp.h>
 #endif
 
+using Catch::Matchers::ContainsSubstring;
 using Catch::Matchers::WithinAbs;
 using Catch::Matchers::WithinRel;
-using Catch::Matchers::ContainsSubstring;
 using rgpot::test_fixtures::maxForceNorm;
 using rgpot::types::AtomMatrix;
 
@@ -53,10 +53,11 @@ namespace {
 /// eOn fixture data/systems/si_diamond/pos.con: eight silicon atoms in a
 /// 20 Angstrom cube.
 AtomMatrix siDiamond() {
-  return AtomMatrix{{7.28500, 7.28500, 7.28500},   {8.64250, 8.64250, 8.64250},
-                    {10.00000, 10.00000, 7.28500}, {11.35750, 11.35750, 8.64250},
-                    {10.00000, 7.28500, 10.00000}, {11.35750, 8.64250, 11.35750},
-                    {7.28500, 10.00000, 10.00000}, {8.64250, 11.35750, 11.35750}};
+  return AtomMatrix{
+      {7.28500, 7.28500, 7.28500},   {8.64250, 8.64250, 8.64250},
+      {10.00000, 10.00000, 7.28500}, {11.35750, 11.35750, 8.64250},
+      {10.00000, 7.28500, 10.00000}, {11.35750, 8.64250, 11.35750},
+      {7.28500, 10.00000, 10.00000}, {8.64250, 11.35750, 11.35750}};
 }
 
 /// eOn fixture data/systems/al_fcc/pos.con: four aluminium atoms.
@@ -142,10 +143,10 @@ SwStress swStress(const Pot &pot, const std::vector<double> &R,
 /// 216 diamond silicon atoms at fractions of `box`, moved by up to
 /// `wobble` Angstrom along each Cartesian direction.
 std::vector<double> siBlock(const std::array<double, 9> &box, double wobble) {
-  static const double basis[8][3] = {
-      {0.00, 0.00, 0.00}, {0.00, 0.50, 0.50}, {0.50, 0.00, 0.50},
-      {0.50, 0.50, 0.00}, {0.25, 0.25, 0.25}, {0.25, 0.75, 0.75},
-      {0.75, 0.25, 0.75}, {0.75, 0.75, 0.25}};
+  static const double basis[8][3] = {{0.00, 0.00, 0.00}, {0.00, 0.50, 0.50},
+                                     {0.50, 0.00, 0.50}, {0.50, 0.50, 0.00},
+                                     {0.25, 0.25, 0.25}, {0.25, 0.75, 0.75},
+                                     {0.75, 0.25, 0.75}, {0.75, 0.75, 0.25}};
   std::vector<double> R;
   for (int ix = 0; ix < 3; ++ix)
     for (int iy = 0; iy < 3; ++iy)
@@ -194,7 +195,7 @@ TEST_CASE("SW stress matches a strain difference and the 1985 kernel",
   const double ratio =
       2.16826 * 1.06767385 / rgpot::StillingerWeberSi::kEpsilon;
   const double l = 3 * 5.431;
-  const std::array<double, 9> compressed{0.98 * l, 0, 0, 0, 0.98 * l,
+  const std::array<double, 9> compressed{0.98 * l, 0, 0, 0,       0.98 * l,
                                          0,        0, 0, 0.98 * l};
   const std::array<double, 9> sheared{l, 0,        0,         0.10 * l, l,
                                       0, 0.05 * l, -0.07 * l, l};
@@ -226,7 +227,7 @@ TEST_CASE("SW batch returns the forceImpl energies and forces without stress",
           "[fortran][sw][stress]") {
   rgpot::fortranpots::SWPot pot;
   const double l = 3 * 5.431;
-  const std::array<double, 9> compressed{0.98 * l, 0, 0, 0, 0.98 * l,
+  const std::array<double, 9> compressed{0.98 * l, 0, 0, 0,       0.98 * l,
                                          0,        0, 0, 0.98 * l};
   const std::array<double, 9> sheared{l, 0,        0,         0.10 * l, l,
                                       0, 0.05 * l, -0.07 * l, l};
@@ -322,10 +323,8 @@ TEST_CASE("Tersoff null species stays on the silicon kernel",
 
   std::vector<double> got(pos.size(), 0.0);
   const double box[9] = {20, 0, 0, 0, 20, 0, 0, 0, 20};
-  rgpot::ForceInput in{.nAtoms = pos.rows(),
-                       .pos = pos.data(),
-                       .atmnrs = nullptr,
-                       .box = box};
+  rgpot::ForceInput in{
+      .nAtoms = pos.rows(), .pos = pos.data(), .atmnrs = nullptr, .box = box};
   rgpot::ForceOut fo{.F = got.data(),
                      .energy = 0.0,
                      .variance = 0.0,
@@ -449,16 +448,15 @@ TEST_CASE("Tersoff wrapper stress matches a strain difference on gather path",
     checkSymmetric(got.stress);
     for (int k = 0; k < 9; ++k) {
       CAPTURE(k, got.stress[k]);
-      REQUIRE_THAT(got.stress[k],
-                   WithinAbs(tersoffStrainDifference(diamond, si, box, k / 3,
-                                                     k % 3),
-                             5e-10));
+      REQUIRE_THAT(got.stress[k], WithinAbs(tersoffStrainDifference(
+                                                diamond, si, box, k / 3, k % 3),
+                                            5e-10));
     }
   }
 
   SECTION("strained rattled silicon cell") {
-    const std::array<double, 9> box{2 * a, 0, 0, 0.06 * a, 2 * a,
-                                    0, -0.03 * a, 0.04 * a, 2 * a};
+    const std::array<double, 9> box{2 * a, 0,         0,        0.06 * a, 2 * a,
+                                    0,     -0.03 * a, 0.04 * a, 2 * a};
     std::vector<double> rattled = diamond;
     std::mt19937_64 gen(20261123);
     for (double &x : rattled) {
@@ -468,10 +466,9 @@ TEST_CASE("Tersoff wrapper stress matches a strain difference on gather path",
     checkSymmetric(got.stress);
     for (int k = 0; k < 9; ++k) {
       CAPTURE(k, got.stress[k]);
-      REQUIRE_THAT(got.stress[k],
-                   WithinAbs(tersoffStrainDifference(rattled, si, box, k / 3,
-                                                     k % 3),
-                             5e-10));
+      REQUIRE_THAT(got.stress[k], WithinAbs(tersoffStrainDifference(
+                                                rattled, si, box, k / 3, k % 3),
+                                            5e-10));
     }
   }
 }
@@ -555,10 +552,16 @@ TEST_CASE("Tersoff wrapper stress matches SiC kernel on mixed species path",
                        .atmnrs = types.data(),
                        .box = box.data(),
                        .compute_stress = true};
-  rgpot::ForceOut of{
-      .F = ff.data(), .energy = 0.0, .variance = 0.0, .stress = {}, .has_stress = 0};
-  rgpot::ForceOut ok{
-      .F = fk.data(), .energy = 0.0, .variance = 0.0, .stress = {}, .has_stress = 0};
+  rgpot::ForceOut of{.F = ff.data(),
+                     .energy = 0.0,
+                     .variance = 0.0,
+                     .stress = {},
+                     .has_stress = 0};
+  rgpot::ForceOut ok{.F = fk.data(),
+                     .energy = 0.0,
+                     .variance = 0.0,
+                     .stress = {},
+                     .has_stress = 0};
   face.forceImpl(in, &of);
   kernel.forceImpl(in, &ok);
   REQUIRE(of.has_stress == 1);
@@ -580,8 +583,8 @@ TEST_CASE("Tersoff gather stress is invariant across thread counts",
   std::vector<double> pos;
   rgpot::test_fixtures::appendDiamond(pos, 2, 5.432);
   std::vector<int> types(pos.size() / 3, 14);
-  const std::array<double, 9> box{10.864, 0, 0, 0.2, 10.864, 0, 0, 0.15,
-                                  10.864};
+  const std::array<double, 9> box{10.864, 0, 0,    0.2,   10.864,
+                                  0,      0, 0.15, 10.864};
   rgpot::fortranpots::TersoffPot pot;
   const int saved = omp_get_max_threads();
   omp_set_num_threads(1);
@@ -604,8 +607,11 @@ TEST_CASE("Tersoff no-box zero-atom call keeps has_stress clear",
   double force = 1.0;
   rgpot::ForceInput in{
       .nAtoms = 0, .pos = nullptr, .atmnrs = nullptr, .box = nullptr};
-  rgpot::ForceOut out{
-      .F = &force, .energy = 1.0, .variance = 1.0, .stress = {1, 2, 3, 4, 5, 6, 7, 8, 9}, .has_stress = 1};
+  rgpot::ForceOut out{.F = &force,
+                      .energy = 1.0,
+                      .variance = 1.0,
+                      .stress = {1, 2, 3, 4, 5, 6, 7, 8, 9},
+                      .has_stress = 1};
   pot.forceImpl(in, &out);
   REQUIRE(out.energy == 0.0);
   REQUIRE(out.variance == 0.0);
@@ -617,11 +623,10 @@ TEST_CASE("Tersoff no-box zero-atom call keeps has_stress clear",
   const AtomMatrix pos = siDiamond();
   const std::vector<int> types(pos.rows(), 14);
   std::vector<double> force_buf(pos.size(), 0.0);
-  rgpot::ForceInput atom_in{
-      .nAtoms = pos.rows(),
-      .pos = pos.data(),
-      .atmnrs = types.data(),
-      .box = nullptr};
+  rgpot::ForceInput atom_in{.nAtoms = pos.rows(),
+                            .pos = pos.data(),
+                            .atmnrs = types.data(),
+                            .box = nullptr};
   rgpot::ForceOut atom_out{.F = force_buf.data(),
                            .energy = 1.0,
                            .variance = 1.0,
@@ -857,7 +862,8 @@ TEST_CASE("Tersoff stress path from many threads matches one thread",
   for (int worker = 0; worker < threadCount; ++worker) {
     threads.emplace_back([&, worker] {
       const Frame &frame = frames[static_cast<std::size_t>(worker)];
-      const Frame &silicon = frames[static_cast<std::size_t>(worker - worker % 2)];
+      const Frame &silicon =
+          frames[static_cast<std::size_t>(worker - worker % 2)];
       const TersoffStress &ref = refs[static_cast<std::size_t>(worker)];
       rgpot::fortranpots::TersoffPot pot;
       std::vector<double> force(frame.pos.size(), 0.0);
@@ -981,7 +987,7 @@ struct LenoskyStress {
 };
 
 LenoskyStress lenoskyStress(const std::vector<double> &R,
-                           const std::array<double, 9> &box) {
+                            const std::array<double, 9> &box) {
   std::vector<double> F(R.size(), 0.0);
   const std::vector<int> types(R.size() / 3, 14);
   rgpot::ForceInput in{.nAtoms = R.size() / 3,
@@ -1044,15 +1050,15 @@ TEST_CASE("Lenosky silicon stress matches a strain difference",
     REQUIRE(got.stress[5] == got.stress[7]);
     for (int k = 0; k < 9; ++k) {
       CAPTURE(k, got.stress[k]);
-      REQUIRE_THAT(got.stress[k],
-                   WithinAbs(lenoskyStrainDifference(diamond, box, k / 3, k % 3),
-                             5e-10));
+      REQUIRE_THAT(got.stress[k], WithinAbs(lenoskyStrainDifference(
+                                                diamond, box, k / 3, k % 3),
+                                            5e-10));
     }
   }
 
   SECTION("strained rattled silicon cell") {
-    const std::array<double, 9> box{2 * a, 0,         0,        0.12 * a, 2 * a,
-                                    0,      0.05 * a, -0.08 * a, 2 * a};
+    const std::array<double, 9> box{2 * a, 0,        0,         0.12 * a, 2 * a,
+                                    0,     0.05 * a, -0.08 * a, 2 * a};
     std::vector<double> rattled = diamond;
     for (std::size_t i = 0; i < rattled.size(); i += 3) {
       const double k = static_cast<double>(i / 3);
@@ -1066,9 +1072,9 @@ TEST_CASE("Lenosky silicon stress matches a strain difference",
     REQUIRE(got.stress[5] == got.stress[7]);
     for (int k = 0; k < 9; ++k) {
       CAPTURE(k, got.stress[k]);
-      REQUIRE_THAT(got.stress[k],
-                   WithinAbs(lenoskyStrainDifference(rattled, box, k / 3, k % 3),
-                             5e-10));
+      REQUIRE_THAT(got.stress[k], WithinAbs(lenoskyStrainDifference(
+                                                rattled, box, k / 3, k % 3),
+                                            5e-10));
     }
   }
 }
@@ -1078,7 +1084,7 @@ TEST_CASE(
     "[fortran][lenosky][stress]") {
   rgpot::fortranpots::LenoskyPot pot;
   const double l = 3 * 5.431;
-  const std::array<double, 9> compressed{0.98 * l, 0, 0, 0, 0.98 * l,
+  const std::array<double, 9> compressed{0.98 * l, 0, 0, 0,       0.98 * l,
                                          0,        0, 0, 0.98 * l};
   const std::array<double, 9> sheared{l, 0,        0,         0.10 * l, l,
                                       0, 0.05 * l, -0.07 * l, l};
@@ -1216,8 +1222,7 @@ TEST_CASE("Geometry Fortran kernels clear a stale stress",
   requireStaleStressCleared(rgpot::fortranpots::EDIPPot{}, inSi, fsi.data());
 }
 
-TEST_CASE("Species Fortran kernels clear a stale stress",
-          "[fortran][stress]") {
+TEST_CASE("Species Fortran kernels clear a stale stress", "[fortran][stress]") {
   const double box[9] = {20, 0, 0, 0, 20, 0, 0, 0, 20};
   const AtomMatrix iron = feBcc();
   const std::vector<int> fe(static_cast<std::size_t>(iron.rows()), 26);
@@ -1256,18 +1261,15 @@ TEST_CASE("Species Fortran kernels clear a stale stress",
   }
 
   const double cuPos[12] = {
-      0.63940268750835, 0.90484742551374, 6.97516498544584,
-      3.19652040936288, 0.90417430354811, 6.97547796369474,
-      8.98363230369760, 9.94703496017833, 7.83556854923689,
-      7.64080177576300, 9.94703114803832, 7.83556986121272};
+      0.63940268750835, 0.90484742551374, 6.97516498544584, 3.19652040936288,
+      0.90417430354811, 6.97547796369474, 8.98363230369760, 9.94703496017833,
+      7.83556854923689, 7.64080177576300, 9.94703114803832, 7.83556986121272};
   const int cuZ[4] = {29, 29, 1, 1};
-  const double cuBox[9] = {15.345599999999999, 0, 0, 0, 21.702000000000002,
-                           0, 0, 0, 100.0};
+  const double cuBox[9] = {
+      15.345599999999999, 0, 0, 0, 21.702000000000002, 0, 0, 0, 100.0};
   double fcu[12] = {};
-  const rgpot::ForceInput inCu{.nAtoms = 4,
-                               .pos = cuPos,
-                               .atmnrs = cuZ,
-                               .box = cuBox};
+  const rgpot::ForceInput inCu{
+      .nAtoms = 4, .pos = cuPos, .atmnrs = cuZ, .box = cuBox};
   // A force-only call clears a stale tensor. A stress request
   // replaces it with the published Cauchy stress.
   {
@@ -1325,10 +1327,8 @@ TEST_CASE("Species Fortran kernels clear a stale stress",
   water[static_cast<std::size_t>(3 * (nat - 1) + 1)] = 4.0;
   water[static_cast<std::size_t>(3 * (nat - 1) + 2)] = 3.2;
   std::vector<double> fw(water.size(), 0.0);
-  const rgpot::ForceInput inW{.nAtoms = nat,
-                              .pos = water.data(),
-                              .atmnrs = wz.data(),
-                              .box = box};
+  const rgpot::ForceInput inW{
+      .nAtoms = nat, .pos = water.data(), .atmnrs = wz.data(), .box = box};
   requireStaleStressCleared(rgpot::fortranpots::WaterHPot{}, inW, fw.data());
 }
 
@@ -1442,10 +1442,10 @@ TEST_CASE("Fortran potentials report per-instance reentrancy",
           "[fortran][caps]") {
   // Each instance owns its neighbour table, so separate instances evaluate
   // concurrently and multi-image callers keep one per image.
-  for (const rgpot::PotCaps caps :
-       {rgpot::fortranpots::SWPot{}.caps(), rgpot::fortranpots::EAMAlPot{}.caps(),
-        rgpot::fortranpots::FeHePot{}.caps(),
-        rgpot::fortranpots::CuH2Pot{}.caps()}) {
+  for (const rgpot::PotCaps caps : {rgpot::fortranpots::SWPot{}.caps(),
+                                    rgpot::fortranpots::EAMAlPot{}.caps(),
+                                    rgpot::fortranpots::FeHePot{}.caps(),
+                                    rgpot::fortranpots::CuH2Pot{}.caps()}) {
     REQUIRE(caps.reentrancy == rgpot::Reentrancy::PerInstance);
     REQUIRE(caps.perImageInstances);
   }
@@ -1655,8 +1655,8 @@ EamStress requireEamStress(const std::vector<double> &R,
   for (int k = 0; k < 9; ++k) {
     const double fd = eamStrainDifference(pot, R, box, k / 3, k % 3);
     const double err = std::abs(got.stress[k] - fd);
-    INFO("row " << (k / 3) << " col " << (k % 3) << " analytic " << got.stress[k]
-                << " fd " << fd << " abs " << err);
+    INFO("row " << (k / 3) << " col " << (k % 3) << " analytic "
+                << got.stress[k] << " fd " << fd << " abs " << err);
     if (err > worst) {
       worst = err;
     }
@@ -1687,9 +1687,8 @@ TEST_CASE("EAM aluminium stress matches a strain difference",
     // Short of 4.05 Angstrom so the outer shell stays inside the
     // truncation when the cell is sheared.
     const double side = 2.0 * 3.70;
-    const std::array<double, 9> box{side, 0,           0,         0.06 * side,
-                                    side, 0,           0.03 * side, -0.04 * side,
-                                    side};
+    const std::array<double, 9> box{
+        side, 0, 0, 0.06 * side, side, 0, 0.03 * side, -0.04 * side, side};
     const EamStress got = requireEamStress(alFccSites(box, 2, 0.0), box, worst);
     REQUIRE(std::abs(got.stress[1]) > 1e-4);
   }
@@ -1707,8 +1706,8 @@ TEST_CASE("EAM aluminium stress matches a strain difference",
   SECTION("bond across a periodic face") {
     // The primary separation is far outside the cutoff. The minimum image
     // crosses the a face and sits inside it.
-    const std::array<double, 9> box{30.0, 0.0, 0.0, 1.2, 30.0, 0.0, 0.4, -0.7,
-                                    30.0};
+    const std::array<double, 9> box{30.0, 0.0, 0.0,  1.2, 30.0,
+                                    0.0,  0.4, -0.7, 30.0};
     const std::vector<double> R{0.4, 10.0, 12.0, 28.0, 10.2, 12.1};
     const double dx = R[3] - R[0];
     const double dy = R[4] - R[1];
@@ -1841,7 +1840,8 @@ FeheStress requireFeheStress(const std::vector<double> &R,
 
 } // namespace
 
-TEST_CASE("FeHe stress matches a strain difference", "[fortran][fehe][stress]") {
+TEST_CASE("FeHe stress matches a strain difference",
+          "[fortran][fehe][stress]") {
   rgpot::fortranpots::FeHePot pot;
   REQUIRE(pot.caps().stress);
   double worst = 0.0;
@@ -1864,8 +1864,8 @@ TEST_CASE("FeHe stress matches a strain difference", "[fortran][fehe][stress]") 
 
   SECTION("triclinic cell") {
     // y gains 0.03 x, and z gains 0.02 x minus 0.025 y.
-    const std::array<double, 9> box{lx, 0.03 * lx, 0.02 * lx, 0.0, ly,
-                                    -0.025 * ly,   0.0,       0.0, lz};
+    const std::array<double, 9> box{lx,          0.03 * lx, 0.02 * lx, 0.0, ly,
+                                    -0.025 * ly, 0.0,       0.0,       lz};
     std::vector<double> R;
     std::vector<int> z;
     feheBcc(box, 4, R, z);

@@ -109,21 +109,29 @@ void swCentre(int i, const std::vector<Bond> &nb, double scale, Sink &sink) {
       }
       const double ang = cth + (1.0 / 3.0);
       const double ang2 = ang * ang;
-      sink.energy(StillingerWeberSi::kEpsilon * StillingerWeberSi::kLambda * bj.gexp * bk.gexp *
-                  ang2);
-      const double pref = StillingerWeberSi::kEpsilon * StillingerWeberSi::kLambda;
+      sink.energy(StillingerWeberSi::kEpsilon * StillingerWeberSi::kLambda *
+                  bj.gexp * bk.gexp * ang2);
+      const double pref =
+          StillingerWeberSi::kEpsilon * StillingerWeberSi::kLambda;
       const double d_edcth = pref * bj.gexp * bk.gexp * 2.0 * ang;
       const double d_edr1 = pref * bj.dgdr * bk.gexp * ang2;
       const double d_edr2 = pref * bj.gexp * bk.dgdr * ang2;
-      const double g1x = d_edr1 * bj.x * inv_r1 + d_edcth * (bk.x * inv - cth * bj.x * inv_r1 * inv_r1);
-      const double g1y = d_edr1 * bj.y * inv_r1 + d_edcth * (bk.y * inv - cth * bj.y * inv_r1 * inv_r1);
-      const double g1z = d_edr1 * bj.z * inv_r1 + d_edcth * (bk.z * inv - cth * bj.z * inv_r1 * inv_r1);
-      const double g2x = d_edr2 * bk.x * inv_r2 + d_edcth * (bj.x * inv - cth * bk.x * inv_r2 * inv_r2);
-      const double g2y = d_edr2 * bk.y * inv_r2 + d_edcth * (bj.y * inv - cth * bk.y * inv_r2 * inv_r2);
-      const double g2z = d_edr2 * bk.z * inv_r2 + d_edcth * (bj.z * inv - cth * bk.z * inv_r2 * inv_r2);
+      const double g1x = d_edr1 * bj.x * inv_r1 +
+                         d_edcth * (bk.x * inv - cth * bj.x * inv_r1 * inv_r1);
+      const double g1y = d_edr1 * bj.y * inv_r1 +
+                         d_edcth * (bk.y * inv - cth * bj.y * inv_r1 * inv_r1);
+      const double g1z = d_edr1 * bj.z * inv_r1 +
+                         d_edcth * (bk.z * inv - cth * bj.z * inv_r1 * inv_r1);
+      const double g2x = d_edr2 * bk.x * inv_r2 +
+                         d_edcth * (bj.x * inv - cth * bk.x * inv_r2 * inv_r2);
+      const double g2y = d_edr2 * bk.y * inv_r2 +
+                         d_edcth * (bj.y * inv - cth * bk.y * inv_r2 * inv_r2);
+      const double g2z = d_edr2 * bk.z * inv_r2 +
+                         d_edcth * (bj.z * inv - cth * bk.z * inv_r2 * inv_r2);
       // g is dE/d(neighbor). Force on that atom is -g.
-      sink.triplet(static_cast<std::size_t>(a), bj.j, static_cast<std::size_t>(b), bk.j, scale, g1x,
-                   g1y, g1z, g2x, g2y, g2z);
+      sink.triplet(static_cast<std::size_t>(a), bj.j,
+                   static_cast<std::size_t>(b), bk.j, scale, g1x, g1y, g1z, g2x,
+                   g2y, g2z);
       if (sink.strained()) {
         sink.bondStrain(bj.x, bj.y, bj.z, g1x, g1y, g1z);
         sink.bondStrain(bk.x, bk.y, bk.z, g2x, g2y, g2z);
@@ -266,14 +274,15 @@ void StillingerWeberSi::evaluate(const double *positions, const double *box,
       acc, *energy, strain);
 }
 
-void StillingerWeberSi::forceStage(const HalfList &list, const double *, double *forces,
-                                   StageTally *tally) const {
+void StillingerWeberSi::forceStage(const HalfList &list, const double *,
+                                   double *forces, StageTally *tally) const {
   if (!list.full) {
     throw std::invalid_argument(
         "StillingerWeberSi: staged evaluation needs a full neighbour list");
   }
   if (!list.newton) {
-    throw std::invalid_argument("StillingerWeberSi: staged evaluation needs newton on");
+    throw std::invalid_argument(
+        "StillingerWeberSi: staged evaluation needs newton on");
   }
   if (list.nAtoms == 0) {
     return;
@@ -296,7 +305,8 @@ void StillingerWeberSi::forceStage(const HalfList &list, const double *, double 
     }
     nb.clear();
     const int n = list.count[static_cast<std::size_t>(i)];
-    const int *row = n > 0 ? list.neighbours[static_cast<std::size_t>(i)] : nullptr;
+    const int *row =
+        n > 0 ? list.neighbours[static_cast<std::size_t>(i)] : nullptr;
     if (n > 0 && row == nullptr) {
       throw std::invalid_argument("StillingerWeberSi: null neighbour row");
     }
@@ -321,7 +331,8 @@ void StillingerWeberSi::forceStage(const HalfList &list, const double *, double 
       }
       nb.push_back(Bond{j, -dx, -dy, -dz, r, t.gexp, t.dgdr});
     }
-    std::sort(nb.begin(), nb.end(), [](const Bond &a, const Bond &b) { return a.j < b.j; });
+    std::sort(nb.begin(), nb.end(),
+              [](const Bond &a, const Bond &b) { return a.j < b.j; });
     CentreDirect sink(i, forces, &energy, strain);
     swCentre<false>(i, nb, 1.0, sink);
   }

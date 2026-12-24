@@ -50,8 +50,8 @@ const std::array<std::array<double, 3>, 3> kBox = {{
 double maxForce(const rgpot::types::AtomMatrix &forces) {
   double worst = 0.0;
   for (std::size_t i = 0; i < forces.rows(); ++i) {
-    const double n2 = forces(i, 0) * forces(i, 0) + forces(i, 1) * forces(i, 1) +
-                      forces(i, 2) * forces(i, 2);
+    const double n2 = forces(i, 0) * forces(i, 0) +
+                      forces(i, 1) * forces(i, 1) + forces(i, 2) * forces(i, 2);
     worst = std::max(worst, std::sqrt(n2));
   }
   return worst;
@@ -112,7 +112,8 @@ TEST_CASE("SPC/E energy and force on one distorted water", "[water]") {
   REQUIRE(pot.getType() == rgpot::PotType::SPCE);
   requireNetForce(forces);
   rgpot::TIP4PPot tip(rgpot::WaterConfig{});
-  const auto [tipEnergy, tipForces, tipVar] = tip(waterPositions(), types, kBox);
+  const auto [tipEnergy, tipForces, tipVar] =
+      tip(waterPositions(), types, kBox);
   REQUIRE(energy != tipEnergy);
   (void)tipForces;
   (void)tipVar;
@@ -208,7 +209,8 @@ TEST_CASE("Two fixed molecules of water add no pair energy", "[water]") {
   REQUIRE_THAT(energyWith(true, true), WithinAbs(2.0 * alone, 1e-12));
 }
 
-TEST_CASE("A water potential refuses a cutoff and a width that do not fit", "[water]") {
+TEST_CASE("A water potential refuses a cutoff and a width that do not fit",
+          "[water]") {
   const double nan = std::numeric_limits<double>::quiet_NaN();
   const double inf = std::numeric_limits<double>::infinity();
   const std::vector<rgpot::WaterConfig> bad = {
@@ -224,7 +226,8 @@ TEST_CASE("A water potential refuses a cutoff and a width that do not fit", "[wa
   REQUIRE_NOTHROW(rgpot::TIP4PPot(rgpot::WaterConfig{8.5, 8.5}));
 }
 
-TEST_CASE("Ccl::computeHH_O_ handles null fixed mask without crashing", "[water]") {
+TEST_CASE("Ccl::computeHH_O_ handles null fixed mask without crashing",
+          "[water]") {
   forcefields::Ccl ccl;
   double pos[9] = {0.80, 0.10, 0.50, -0.70, 0.05, 0.55, 0.0, 0.0, 0.0};
   double forces[9] = {};
@@ -235,7 +238,8 @@ TEST_CASE("Ccl::computeHH_O_ handles null fixed mask without crashing", "[water]
   REQUIRE(energy > 0.0);
 }
 
-TEST_CASE("ZhuPhilpott copy and assignment preserve cutoff and switching width", "[water]") {
+TEST_CASE("ZhuPhilpott copy and assignment preserve cutoff and switching width",
+          "[water]") {
   forcefields::ZhuPhilpott<> src(9.25, 1.75);
   forcefields::ZhuPhilpott<> copied(src);
   CHECK_THAT(copied.getCutoff(), WithinAbs(9.25, 1e-12));

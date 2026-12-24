@@ -149,7 +149,7 @@ FortranWorkspace &FortranWorkspace::operator=(const FortranWorkspace &) {
     /* No strain pointer, so a request is not answered. */                     \
     out->has_stress = 0;                                                       \
     std::fill(out->stress, out->stress + 9, 0.0);                              \
-    const int status = Entry(m_ws.get(), static_cast<int32_t>(in.nAtoms),       \
+    const int status = Entry(m_ws.get(), static_cast<int32_t>(in.nAtoms),      \
                              in.pos, in.box, out->F, &out->energy);            \
     if (status != 0) {                                                         \
       raise(Label, status, m_ws.get());                                        \
@@ -270,9 +270,8 @@ void TersoffPot::forceImpl(const ForceInput &in, ForceOut *out) const {
     /* No strain pointer, so a request is not answered. */                     \
     out->has_stress = 0;                                                       \
     std::fill(out->stress, out->stress + 9, 0.0);                              \
-    const int status =                                                         \
-        Entry(m_ws.get(), static_cast<int32_t>(in.nAtoms), in.pos, in.atmnrs,  \
-              in.box, out->F, &out->energy);                                   \
+    const int status = Entry(m_ws.get(), static_cast<int32_t>(in.nAtoms),      \
+                             in.pos, in.atmnrs, in.box, out->F, &out->energy); \
     if (status != 0) {                                                         \
       raise(Label, status, m_ws.get());                                        \
     }                                                                          \
