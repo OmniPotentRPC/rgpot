@@ -35,6 +35,29 @@ def test_stillinger_weber_call_raises_numerical_error() -> None:
         rgpot.StillingerWeberSi()(positions, [14, 14], BOX)
 
 
+@pytest.mark.parametrize(
+    "name, own",
+    [
+        ("StillingerWeberSi", 14),
+        ("SWPot", 14),
+        ("EDIPPot", 14),
+        ("LenoskyPot", 14),
+        ("EAMAlPot", 13),
+    ],
+)
+def test_one_element_kernel_refuses_another_element(name: str, own: int) -> None:
+    cls = getattr(rgpot, name)
+    if cls is None:
+        pytest.skip(f"this build has no {name}")
+    pot = cls()
+    positions = np.array([[0.0, 0.0, 0.0], [2.5, 0.0, 0.0], [0.0, 2.5, 0.0]])
+    assert np.isfinite(pot.evaluate(positions, [own] * 3, BOX)["energy"])
+    with pytest.raises(ValueError, match=r"atom 1 is Cu \(29\), not "):
+        pot.evaluate(positions, [own, 29, own], BOX)
+    with pytest.raises(ValueError, match=r"atom 0 is Cu \(29\), not "):
+        pot(positions, [29] * 3, BOX)
+
+
 @pytest.mark.parametrize("cls", ["StillingerWeberSi", "TersoffSiC"])
 def test_call_matches_evaluate(cls: str) -> None:
     pot = getattr(rgpot, cls)()

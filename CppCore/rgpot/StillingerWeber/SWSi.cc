@@ -12,6 +12,7 @@
 
 #include "rgpot/CentreTerms.hpp"
 #include "rgpot/ParamHash.hpp"
+#include "rgpot/elements.hpp"
 #include "rgpot/nlist/NeighbourList.hpp"
 #include "rgpot/nlist/ThreeBodyCommon.hpp"
 #include "rgpot/stress.hpp"
@@ -140,11 +141,17 @@ void swCentre(int i, const std::vector<Bond> &nb, double scale, Sink &sink) {
   }
 }
 
+void requireSilicon(const int *atomic_numbers, std::size_t first,
+                    std::size_t last) {
+  elements::require("StillingerWeberSi", atomic_numbers, first, last, 14,
+                    "the 1985 parameters are for silicon only");
+}
+
 } // namespace
 
 StillingerWeberSi::StillingerWeberSi() : Potential(PotType::SWSi1985) {
   Fnv1a fp;
-  fp.u64(2);
+  fp.u64(3);
   fp.f64(kEpsilon);
   fp.f64(kSigma);
   fp.f64(kA);
@@ -166,6 +173,7 @@ void StillingerWeberSi::forceImpl(const ForceInput &in, ForceOut *out) const {
       (in.pos == nullptr || in.box == nullptr || out->F == nullptr)) {
     throw std::invalid_argument("StillingerWeberSi: null force buffer");
   }
+  requireSilicon(in.atmnrs, 0, in.nAtoms);
   evaluate(in.pos, in.box, in.nAtoms, &out->energy, out->F, 1.0, nullptr,
            stress.data(), neighbours_);
   stress.publish(in.box);
@@ -175,12 +183,12 @@ void StillingerWeberSi::energyAndGradient(
     const double *positions, const int *atomic_numbers, const double *box,
     std::size_t n_atoms, double *energy, double *gradient,
     nlist::NeighborList *neighbors) const {
-  (void)atomic_numbers;
   if (energy == nullptr ||
       (n_atoms > 0 &&
        (positions == nullptr || box == nullptr || gradient == nullptr))) {
     throw std::invalid_argument("StillingerWeberSi: null energy buffer");
   }
+  requireSilicon(atomic_numbers, 0, n_atoms);
   // Gradient is dE/dx, the negation of the force written by forceImpl.
   evaluate(positions, box, n_atoms, energy, gradient, -1.0, neighbors, nullptr,
            neighbours_);
@@ -198,6 +206,7 @@ void StillingerWeberSi::energyAndGradientBatch(
        (positions == nullptr || box == nullptr || gradients == nullptr))) {
     throw std::invalid_argument("StillingerWeberSi: null batch buffer");
   }
+  requireSilicon(atomic_numbers, 0, n_atoms);
   const std::size_t stride = n_atoms * 3;
   // One neighbour list per system, on the thread that evaluates it. The
   // instance list stays with the single-system calls.
@@ -310,7 +319,11 @@ void StillingerWeberSi::forceStage(const HalfList &list, const double *,
     if (n > 0 && row == nullptr) {
       throw std::invalid_argument("StillingerWeberSi: null neighbour row");
     }
-    const double *xi = list.pos + 3 * static_cast<std::size_t>(i);
+    // The host may hold atoms of another element, as long as no listed pair
+    // reaches them.
+    const auto centre = static_cast<std::size_t>(i);
+    requireSilicon(list.atmnrs, centre, centre + 1);
+    const double *xi = list.pos + 3 * centre;
     for (int q = 0; q < n; ++q) {
       const int j = row[q] & list.indexMask;
       const double *xj = list.pos + 3 * static_cast<std::size_t>(j);
@@ -324,6 +337,8 @@ void StillingerWeberSi::forceStage(const HalfList &list, const double *,
       if (!(r2 > 0.0) || r2 >= cut2) {
         continue;
       }
+      requireSilicon(list.atmnrs, static_cast<std::size_t>(j),
+                     static_cast<std::size_t>(j) + 1);
       const double r = std::sqrt(r2);
       const PairTerm t = pairTerm(r);
       if (!t.live) {

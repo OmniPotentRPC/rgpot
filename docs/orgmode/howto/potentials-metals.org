@@ -296,7 +296,7 @@ aluminium and has no hydrogen, and its numbers are not these.
 *** What it is and how to reach it
 
 An embedded-atom potential for aluminium with a cutoff of 7.1 Angstrom.
-The kernel does not read the atomic numbers; every atom is aluminium.
+An atomic number other than 13 is an error.
 
 - C++: =rgpot::fortranpots::EAMAlPot= in
   =CppCore/rgpot/fortran/FortranPots.hpp=.

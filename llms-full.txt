@@ -1148,7 +1148,7 @@ RgpotCalculator(rgpot.MorsePot(De=0.3429, a=1.3588, re=2.866, cutoff=7.7))
 The calculator has no per-element or per-system tables.
 It passes the atomic numbers to the kernel unchanged, and the kernel decides
 what they mean: LJ and Morse are single-species, the Fortran kernels are
-parameterised for their own elements.
+parameterised for their own elements and refuse every other one.
 
 ### Matching ASE's own calculators
 
@@ -7806,7 +7806,7 @@ aluminium and has no hydrogen, and its numbers are not these.
 #### What it is and how to reach it
 
 An embedded-atom potential for aluminium with a cutoff of 7.1 Angstrom.
-The kernel does not read the atomic numbers; every atom is aluminium.
+An atomic number other than 13 is an error.
 
 - C++: `rgpot::fortranpots::EAMAlPot` in
   `CppCore/rgpot/fortran/FortranPots.hpp`.
@@ -8996,7 +8996,8 @@ The class contracts are in
 Lengths are Angstrom, energies are eV, forces are
 eV/Angstrom and the stress is eV/Angstrom^3.
 Each potential reads the cell as periodic in every direction.
-`SWSi`, `SWSi1985`, `EDIP` and `LenoskySi` ignore the atomic numbers.
+`SWSi`, `SWSi1985`, `EDIP` and `LenoskySi` take silicon only: an atomic number
+other than 14 is an error.
 `TersoffSi` also accepts carbon.
 `StillingerWeber` reads atomic numbers when its table names more than one.
 
@@ -9210,7 +9211,7 @@ The kernel is `CppCore/rgpot/StillingerWeber/SWSi.cc`, with `u = r / kSigma` and
   `kEpsilon * kLambda * w_ij * w_ik * (cos(theta_jik) + 1/3)^2`, with `w_ij = exp(kGamma / (u_ij - kCut))`.
 - The cutoff is `kCut * kSigma` = 3.77118 Angstrom.
   A pair whose exponent `1 / (u - kCut)` is below -700 is dropped.
-- Atomic numbers are not read.
+- Every atomic number has to be 14, silicon.
   The force call writes the Cauchy stress.
 
 #### Parameters
@@ -18512,7 +18513,7 @@ rgpot.SWPot()
 ```
 
 - Inputs :: none.
-  The kernel ignores `atom_types` and treats every atom as silicon.
+  Every entry of `atom_types` has to be 14, silicon.
 - Units :: energy eV, lengths Angstrom.
   Epsilon is eOn's 2.3149945 eV, not the published 2.16723920 eV of
   `rgpot.StillingerWeberSi`.
@@ -18523,6 +18524,7 @@ rgpot.SWPot()
 - Errors :: a kernel failure raises `RuntimeError`
   `SW potential failed (status K): ...` with the kernel's message.
   A box that is not finite or has zero volume is such a failure.
+  An atom that is not silicon raises `ValueError`.
 
 #### `rgpot.EDIPPot`
 
@@ -18531,13 +18533,14 @@ rgpot.EDIPPot()
 ```
 
 - Inputs :: none.
-  The kernel ignores `atom_types` and treats every atom as silicon.
+  Every entry of `atom_types` has to be 14, silicon.
 - Units :: energy eV, lengths Angstrom.
 - Outputs :: the Fortran environment-dependent interatomic potential for
   silicon.
   No stress.
 - Errors :: `RuntimeError` `EDIP potential failed (status K): ...`, for example
   when the box has zero volume.
+  An atom that is not silicon raises `ValueError`.
 
 #### `rgpot.LenoskyPot`
 
@@ -18546,7 +18549,7 @@ rgpot.LenoskyPot()
 ```
 
 - Inputs :: none.
-  The kernel ignores `atom_types` and treats every atom as silicon.
+  Every entry of `atom_types` has to be 14, silicon.
 - Units :: energy eV, lengths Angstrom.
 - Outputs :: the Fortran Lenosky silicon kernel.
   `caps()["stress"]` is true.
@@ -18555,6 +18558,7 @@ rgpot.LenoskyPot()
   and that call returns no stress.
 - Errors :: `RuntimeError` `Lenosky potential failed (status K): ...`, for
   example for a zero-volume box.
+  An atom that is not silicon raises `ValueError`.
 
 #### `rgpot.TersoffPot`
 
@@ -18593,7 +18597,7 @@ rgpot.EAMAlPot()
 ```
 
 - Inputs :: none.
-  The kernel ignores `atom_types` and treats every atom as aluminium.
+  Every entry of `atom_types` has to be 13, aluminium.
 - Units :: energy eV, lengths Angstrom, forces
   eV/Angstrom, stress eV/Angstrom^3.
 - Outputs :: the Fortran double-exponential embedded-atom aluminium kernel.
@@ -18604,6 +18608,7 @@ rgpot.EAMAlPot()
   and that call returns no stress.
 - Errors :: `RuntimeError` `EAM-Al potential failed (status K): ...`, for
   example for a zero-volume box.
+  An atom that is not aluminium raises `ValueError`.
 
 #### `rgpot.FeHePot`
 
@@ -18665,8 +18670,7 @@ rgpot.StillingerWeberSi()
 ```
 
 - Inputs :: none.
-  The kernel ignores `atom_types` and treats every atom as silicon; the list is
-  still checked for length and dtype.
+  Every entry of `atom_types` has to be 14, silicon.
 - Units :: energy eV, lengths Angstrom.
   Epsilon is the published 2.16723920 eV of Stillinger and Weber, Phys.
   Rev. B 31, 5262 (1985).
@@ -18675,6 +18679,7 @@ rgpot.StillingerWeberSi()
   is true) and `energy_gradient`, and no `evaluate_batch` or `hvp`.
   See the [Stillinger-Weber reference](https://rgpot.rgoswami.me/reference/sw_si.html).
 - Errors :: as the conventions list.
+  An atom that is not silicon raises `ValueError`.
   A NaN coordinate returned energy 0.0 here without an error.
 
 #### `rgpot.TersoffSiC`
@@ -22870,9 +22875,9 @@ void energyAndGradient(const double *positions, const int *atomic_numbers,
   `std::invalid_argument` for a null `energy`, or for a null `positions`, `box` or `gradient` when `n_atoms`
   > 0.
 
-`rgpot::StillingerWeberSi` does not read
-`atomic_numbers` and also throws `std::invalid_argument` for a non-finite
-position.
+`rgpot::StillingerWeberSi` also throws `std::invalid_argument` for a non-finite
+position and for an atomic number other than 14.
+A null `atomic_numbers` names no element, and the atoms count as silicon.
 `rgpot::TersoffSiC` also throws
 `std::invalid_argument` for a null `atomic_numbers` and for an atomic number
 other than 14 or 6.
@@ -23646,7 +23651,7 @@ StillingerWeberSi();
   Energy in eV, forces in eV/Angstrom, stress in eV/Angstrom^3.
 - Outputs :: Stillinger-Weber silicon with the 1985 published parameters.
   The cutoff is `kCut * kSigma`.
-  Atomic numbers are not read.
+  A null species pointer names no element, and the atoms count as silicon.
   The cell is periodic in every direction and can have any shape and size.
   A call writes the stress when `ForceInput::compute_stress` is true.
   `locality`, `densityStage` and `forceStage` evaluate one host's owned atoms on
@@ -23654,8 +23659,8 @@ StillingerWeberSi();
   This is not the kernel behind `PotType::SWSi`; see `rgpot::fortranpots::SWPot`
   and [Stillinger-Weber silicon (1985)](https://rgpot.rgoswami.me/reference/sw_si.html).
 - Errors :: the force call throws `std::invalid_argument` for a null `ForceOut`,
-  for a null position, cell or force buffer when `nAtoms` > 0, and for a
-  non-finite position.
+  for a null position, cell or force buffer when `nAtoms` > 0, for an atomic
+  number other than 14, and for a non-finite position.
 
 #### `rgpot::StillingerWeberSi::densityStage`
 
@@ -23699,7 +23704,8 @@ void forceStage(const HalfList &list, const double *densities, double *forces,
   `forceImpl` to a relative tolerance of 1e-10.
 - Errors :: throws `std::invalid_argument` when the list is not full, when
   `newton` is off, when a buffer or a neighbour row is null and the host has
-  atoms, and when a position is not finite.
+  atoms, when a position is not finite, and when a centre or an atom in its
+  range has an atomic number other than 14.
   An empty host returns without reading the buffers.
 
 #### `rgpot::TersoffSiC`
@@ -24497,11 +24503,12 @@ CuH2PotTest requires -2.7114096242662238 eV within 1e-6 for its four-atom cell.
 - Units :: energy in eV, forces in eV/Angstrom, stress in eV/Angstrom^3.
 - Outputs :: the double-exponential EAM for aluminium from eOn, with a cutoff of
   7.1 Angstrom stored as a single-precision literal.
-  Atomic numbers are not read.
+  A null species pointer names no element, and the atoms count as aluminium.
   `forceImpl` writes the Cauchy stress when `ForceInput::compute_stress` is set.
   A force-only call leaves `has_stress` at 0.
-- Errors :: `std::runtime_error` when the kernel or the neighbour table reports
-  a failure.
+- Errors ::
+  `std::invalid_argument` for an atomic number other than 13, and `std::runtime_error`
+  when the kernel or the neighbour table reports a failure.
 
 The form is Daw and Baskes, Physical Review B 29, 6443 (1984),
 doi:10.1103/PhysRevB.29.6443.
@@ -24515,9 +24522,11 @@ energy -5.217864006173226 eV within 1e-12.
 - Units :: energy in eV, forces in eV/Angstrom.
 - Outputs :: the environment-dependent interatomic potential for silicon, with a
   cutoff of 3.1213820 Angstrom.
-  Atomic numbers are not read.
+  A null species pointer names no element, and the atoms count as silicon.
   The force call stores `has_stress` 0 and a zero tensor.
-- Errors :: `std::runtime_error` when the neighbour table reports a failure.
+- Errors ::
+  `std::invalid_argument` for an atomic number other than 14, and `std::runtime_error`
+  when the neighbour table reports a failure.
 
 The potential is Bazant, Kaxiras and Justo, Physical Review B 56, 8542-8552
 (1997),
@@ -24551,11 +24560,13 @@ Sixteen iron atoms in a 20 Angstrom cube give -43.959774 eV within a relative
 - Units :: energy in eV, forces in eV/Angstrom, stress in eV/Angstrom^3.
 - Outputs :: the Lenosky silicon potential from eOn, with a cutoff of 4.5
   Angstrom.
-  Atomic numbers are not read.
+  A null species pointer names no element, and the atoms count as silicon.
   `forceImpl` and `forceBatch` write the Cauchy stress when
   `ForceInput::compute_stress` is set.
   A force-only call leaves `has_stress` at 0.
-- Errors :: `std::runtime_error` when the neighbour table reports a failure.
+- Errors ::
+  `std::invalid_argument` for an atomic number other than 14, and `std::runtime_error`
+  when the neighbour table reports a failure.
 
 The potential is Lenosky and coauthors, Modelling and Simulation in Materials
 Science and Engineering 8, 825-841 (2000), doi:10.1088/0965-0393/8/6/305.
@@ -24570,11 +24581,12 @@ Eight silicon atoms in a 20 Angstrom cube give -17.284558 eV within a relative
   eV, and sigma 2.0951 Angstrom; the cutoff is 1.8 sigma.
   This is `PotType::SWSi`; `rgpot::StillingerWeberSi` carries the published
   epsilon.
-  Atomic numbers are not read.
+  A null species pointer names no element, and the atoms count as silicon.
   `forceImpl` and the batch call write the stress when
   `ForceInput::compute_stress` is set.
-- Errors :: `std::runtime_error` when the kernel or the neighbour table reports
-  a failure.
+- Errors ::
+  `std::invalid_argument` for an atomic number other than 14, and `std::runtime_error`
+  when the kernel or the neighbour table reports a failure.
 
 The published potential is Stillinger and Weber, Physical Review B 31, 5262
 (1985), doi:10.1103/PhysRevB.31.5262.
@@ -43257,6 +43269,8 @@ Edit `docs/newsfragments/`, never hand-write `## [X.Y.Z]` sections above the
 towncrier marker.
 
 ## Unreleased
+
+A potential made for one element refuses every other element. `SWPot`, `EDIPPot`, `LenoskyPot` and `StillingerWeberSi` took any atom as silicon, and `EAMAlPot` took any atom as aluminium, so a germanium crystal or a silicon cell with one copper atom got the energy of pure silicon without a message. These calls now throw `std::invalid_argument` (`ValueError` in Python) with the atom, its element and the element of the potential, in single and batch calls, and for a listed atom in the staged calls of `StillingerWeberSi`. In C++, `forceImpl` and `energyAndGradient` still take a null species pointer, which names no element, so a caller that answers for the atoms itself can pass that; `operator()` and `forceBatch` refuse it.
 
 The unit parser takes the bohr, the hartree, the rydberg, the dalton, the electron mass and hbar from CODATA 2018, like the compile-time constants of `rgpot/units.hpp`.
 Its table held the CODATA 2022 values with the digits of their uncertainty appended, so `unit_conversion_factor("bohr", "angstrom")` differed from `BOHR_TO_ANGSTROM` by 7e-10 of the value and a conversion from dalton was off by 1.4e-9.

@@ -794,7 +794,7 @@ rgpot.SWPot()
 #+end_src
 
 - Inputs :: none.
-  The kernel ignores =atom_types= and treats every atom as silicon.
+  Every entry of =atom_types= has to be 14, silicon.
 - Units :: energy eV, lengths Angstrom.
   Epsilon is eOn's 2.3149945 eV, not the published 2.16723920 eV of
   =rgpot.StillingerWeberSi=.
@@ -805,6 +805,7 @@ rgpot.SWPot()
 - Errors :: a kernel failure raises =RuntimeError=
   =SW potential failed (status K): ...= with the kernel's message.
   A box that is not finite or has zero volume is such a failure.
+  An atom that is not silicon raises =ValueError=.
 
 *** =rgpot.EDIPPot=
 
@@ -814,13 +815,14 @@ rgpot.EDIPPot()
 #+end_src
 
 - Inputs :: none.
-  The kernel ignores =atom_types= and treats every atom as silicon.
+  Every entry of =atom_types= has to be 14, silicon.
 - Units :: energy eV, lengths Angstrom.
 - Outputs :: the Fortran environment-dependent interatomic potential for
   silicon.
   No stress.
 - Errors :: =RuntimeError= =EDIP potential failed (status K): ...=, for example
   when the box has zero volume.
+  An atom that is not silicon raises =ValueError=.
 
 *** =rgpot.LenoskyPot=
 
@@ -830,7 +832,7 @@ rgpot.LenoskyPot()
 #+end_src
 
 - Inputs :: none.
-  The kernel ignores =atom_types= and treats every atom as silicon.
+  Every entry of =atom_types= has to be 14, silicon.
 - Units :: energy eV, lengths Angstrom.
 - Outputs :: the Fortran Lenosky silicon kernel.
   =caps()["stress"]= is true.
@@ -839,6 +841,7 @@ rgpot.LenoskyPot()
   and that call returns no stress.
 - Errors :: =RuntimeError= =Lenosky potential failed (status K): ...=, for
   example for a zero-volume box.
+  An atom that is not silicon raises =ValueError=.
 
 *** =rgpot.TersoffPot=
 
@@ -879,7 +882,7 @@ rgpot.EAMAlPot()
 #+end_src
 
 - Inputs :: none.
-  The kernel ignores =atom_types= and treats every atom as aluminium.
+  Every entry of =atom_types= has to be 13, aluminium.
 - Units :: energy eV, lengths Angstrom, forces
   eV/Angstrom, stress eV/Angstrom^3.
 - Outputs :: the Fortran double-exponential embedded-atom aluminium kernel.
@@ -890,6 +893,7 @@ rgpot.EAMAlPot()
   and that call returns no stress.
 - Errors :: =RuntimeError= =EAM-Al potential failed (status K): ...=, for
   example for a zero-volume box.
+  An atom that is not aluminium raises =ValueError=.
 
 *** =rgpot.FeHePot=
 
@@ -955,8 +959,7 @@ rgpot.StillingerWeberSi()
 #+end_src
 
 - Inputs :: none.
-  The kernel ignores =atom_types= and treats every atom as silicon; the list is
-  still checked for length and dtype.
+  Every entry of =atom_types= has to be 14, silicon.
 - Units :: energy eV, lengths Angstrom.
   Epsilon is the published 2.16723920 eV of Stillinger and Weber, Phys.
   Rev. B 31, 5262 (1985).
@@ -965,6 +968,7 @@ rgpot.StillingerWeberSi()
   is true) and =energy_gradient=, and no =evaluate_batch= or =hvp=.
   See the [[file:sw_si.org][Stillinger-Weber reference]].
 - Errors :: as the conventions list.
+  An atom that is not silicon raises =ValueError=.
   A NaN coordinate returned energy 0.0 here without an error.
 
 *** =rgpot.TersoffSiC=

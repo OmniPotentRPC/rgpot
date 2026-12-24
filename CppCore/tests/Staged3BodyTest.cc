@@ -17,6 +17,7 @@
 #include <cstddef>
 #include <random>
 #include <set>
+#include <stdexcept>
 #include <tuple>
 #include <vector>
 
@@ -488,6 +489,34 @@ TEST_CASE("Staged Stillinger Weber matches eight subdomains",
           "[Staged][3body]") {
   check_or_fail(rgpot::StillingerWeberSi{}, false, 12, 2, 2, 8, false,
                 Width::ThickerThanReach);
+}
+
+TEST_CASE("Staged Stillinger Weber refuses another element in a listed pair",
+          "[Staged][3body]") {
+  // Two bonded atoms, and a third one that no row reaches at first.
+  Host host;
+  host.nOwned = 3;
+  host.pos = {0, 0, 0, 2.35, 0, 0, 30, 0, 0};
+  host.z = {14, 14, 29};
+  host.rows = {0, 1};
+  host.count = {1, 1, 0};
+  host.neighbours = {{1}, {0}, {}};
+  for (const auto &row : host.neighbours) {
+    host.first.push_back(row.data());
+  }
+  const rgpot::StillingerWeberSi pot;
+  const auto run = [&] {
+    std::vector<double> forces(9, 0.0);
+    rgpot::StageTally tally;
+    pot.forceStage(host.list(), nullptr, forces.data(), &tally);
+    return tally.energy;
+  };
+  REQUIRE(run() < -1.0);
+  host.rows = {0, 1, 2};
+  REQUIRE_THROWS_AS(run(), std::invalid_argument);
+  host.rows = {0};
+  host.z = {14, 29, 14};
+  REQUIRE_THROWS_AS(run(), std::invalid_argument);
 }
 
 TEST_CASE("Staged Tersoff matches two subdomains", "[Staged][3body]") {

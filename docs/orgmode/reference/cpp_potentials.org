@@ -1058,9 +1058,9 @@ void energyAndGradient(const double *positions, const int *atomic_numbers,
   =std::invalid_argument= for a null =energy=, or for a null =positions=, =box= or =gradient= when =n_atoms=
   > 0.
 
-=rgpot::StillingerWeberSi= does not read
-=atomic_numbers= and also throws =std::invalid_argument= for a non-finite
-position.
+=rgpot::StillingerWeberSi= also throws =std::invalid_argument= for a non-finite
+position and for an atomic number other than 14.
+A null =atomic_numbers= names no element, and the atoms count as silicon.
 =rgpot::TersoffSiC= also throws
 =std::invalid_argument= for a null =atomic_numbers= and for an atomic number
 other than 14 or 6.
@@ -1871,7 +1871,7 @@ StillingerWeberSi();
   Energy in eV, forces in eV/Angstrom, stress in eV/Angstrom^3.
 - Outputs :: Stillinger-Weber silicon with the 1985 published parameters.
   The cutoff is =kCut * kSigma=.
-  Atomic numbers are not read.
+  A null species pointer names no element, and the atoms count as silicon.
   The cell is periodic in every direction and can have any shape and size.
   A call writes the stress when =ForceInput::compute_stress= is true.
   =locality=, =densityStage= and =forceStage= evaluate one host's owned atoms on
@@ -1879,8 +1879,8 @@ StillingerWeberSi();
   This is not the kernel behind =PotType::SWSi=; see =rgpot::fortranpots::SWPot=
   and [[file:sw_si.org][Stillinger-Weber silicon (1985)]].
 - Errors :: the force call throws =std::invalid_argument= for a null =ForceOut=,
-  for a null position, cell or force buffer when =nAtoms= > 0, and for a
-  non-finite position.
+  for a null position, cell or force buffer when =nAtoms= > 0, for an atomic
+  number other than 14, and for a non-finite position.
 
 *** =rgpot::StillingerWeberSi::densityStage=
 
@@ -1926,7 +1926,8 @@ void forceStage(const HalfList &list, const double *densities, double *forces,
   =forceImpl= to a relative tolerance of 1e-10.
 - Errors :: throws =std::invalid_argument= when the list is not full, when
   =newton= is off, when a buffer or a neighbour row is null and the host has
-  atoms, and when a position is not finite.
+  atoms, when a position is not finite, and when a centre or an atom in its
+  range has an atomic number other than 14.
   An empty host returns without reading the buffers.
 
 *** =rgpot::TersoffSiC=
@@ -2757,11 +2758,12 @@ CuH2PotTest requires -2.7114096242662238 eV within 1e-6 for its four-atom cell.
 - Units :: energy in eV, forces in eV/Angstrom, stress in eV/Angstrom^3.
 - Outputs :: the double-exponential EAM for aluminium from eOn, with a cutoff of
   7.1 Angstrom stored as a single-precision literal.
-  Atomic numbers are not read.
+  A null species pointer names no element, and the atoms count as aluminium.
   =forceImpl= writes the Cauchy stress when =ForceInput::compute_stress= is set.
   A force-only call leaves =has_stress= at 0.
-- Errors :: =std::runtime_error= when the kernel or the neighbour table reports
-  a failure.
+- Errors ::
+  =std::invalid_argument= for an atomic number other than 13, and =std::runtime_error=
+  when the kernel or the neighbour table reports a failure.
 
 The form is Daw and Baskes, Physical Review B 29, 6443 (1984),
 doi:10.1103/PhysRevB.29.6443.
@@ -2775,9 +2777,11 @@ energy -5.217864006173226 eV within 1e-12.
 - Units :: energy in eV, forces in eV/Angstrom.
 - Outputs :: the environment-dependent interatomic potential for silicon, with a
   cutoff of 3.1213820 Angstrom.
-  Atomic numbers are not read.
+  A null species pointer names no element, and the atoms count as silicon.
   The force call stores =has_stress= 0 and a zero tensor.
-- Errors :: =std::runtime_error= when the neighbour table reports a failure.
+- Errors ::
+  =std::invalid_argument= for an atomic number other than 14, and =std::runtime_error=
+  when the neighbour table reports a failure.
 
 The potential is Bazant, Kaxiras and Justo, Physical Review B 56, 8542-8552
 (1997),
@@ -2811,11 +2815,13 @@ Sixteen iron atoms in a 20 Angstrom cube give -43.959774 eV within a relative
 - Units :: energy in eV, forces in eV/Angstrom, stress in eV/Angstrom^3.
 - Outputs :: the Lenosky silicon potential from eOn, with a cutoff of 4.5
   Angstrom.
-  Atomic numbers are not read.
+  A null species pointer names no element, and the atoms count as silicon.
   =forceImpl= and =forceBatch= write the Cauchy stress when
   =ForceInput::compute_stress= is set.
   A force-only call leaves =has_stress= at 0.
-- Errors :: =std::runtime_error= when the neighbour table reports a failure.
+- Errors ::
+  =std::invalid_argument= for an atomic number other than 14, and =std::runtime_error=
+  when the neighbour table reports a failure.
 
 The potential is Lenosky and coauthors, Modelling and Simulation in Materials
 Science and Engineering 8, 825-841 (2000), doi:10.1088/0965-0393/8/6/305.
@@ -2830,11 +2836,12 @@ Eight silicon atoms in a 20 Angstrom cube give -17.284558 eV within a relative
   eV, and sigma 2.0951 Angstrom; the cutoff is 1.8 sigma.
   This is =PotType::SWSi=; =rgpot::StillingerWeberSi= carries the published
   epsilon.
-  Atomic numbers are not read.
+  A null species pointer names no element, and the atoms count as silicon.
   =forceImpl= and the batch call write the stress when
   =ForceInput::compute_stress= is set.
-- Errors :: =std::runtime_error= when the kernel or the neighbour table reports
-  a failure.
+- Errors ::
+  =std::invalid_argument= for an atomic number other than 14, and =std::runtime_error=
+  when the kernel or the neighbour table reports a failure.
 
 The published potential is Stillinger and Weber, Physical Review B 31, 5262
 (1985), doi:10.1103/PhysRevB.31.5262.

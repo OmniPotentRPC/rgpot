@@ -68,7 +68,7 @@ RgpotCalculator(rgpot.MorsePot(De=0.3429, a=1.3588, re=2.866, cutoff=7.7))
 The calculator has no per-element or per-system tables.
 It passes the atomic numbers to the kernel unchanged, and the kernel decides
 what they mean: LJ and Morse are single-species, the Fortran kernels are
-parameterised for their own elements.
+parameterised for their own elements and refuse every other one.
 
 ** Matching ASE's own calculators
 

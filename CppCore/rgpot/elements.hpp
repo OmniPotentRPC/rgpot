@@ -3,6 +3,9 @@
 #pragma once
 
 #include <array>
+#include <cstddef>
+#include <stdexcept>
+#include <string>
 #include <string_view>
 
 namespace rgpot::elements {
@@ -24,6 +27,37 @@ inline int atomicNumber(std::string_view symbol) noexcept {
     if (symbols[i] == symbol)
       return static_cast<int>(i) + 1;
   return 0;
+}
+
+/// An atomic number as an error message shows it, "Cu (29)", or the bare
+/// number when no element has it.
+inline std::string label(int z) {
+  const auto count = static_cast<int>(symbols.size());
+  const std::string number = std::to_string(z);
+  return z < 1 || z > count
+             ? number
+             : std::string(symbols[static_cast<std::size_t>(z) - 1]) + " (" +
+                   number + ")";
+}
+
+/// Throws std::invalid_argument unless atoms @p first to @p last (exclusive)
+/// are all of element @p z. The message names @p potential, the first atom of
+/// another element and the @p rule it breaks. A null @p atomic_numbers names
+/// no element: the caller answers for the atoms, and nothing is checked.
+inline void require(std::string_view potential, const int *atomic_numbers,
+                    std::size_t first, std::size_t last, int z,
+                    std::string_view rule) {
+  if (atomic_numbers == nullptr) {
+    return;
+  }
+  for (std::size_t i = first; i < last; ++i) {
+    if (atomic_numbers[i] != z) {
+      throw std::invalid_argument(std::string(potential) + ": atom " +
+                                  std::to_string(i) + " is " +
+                                  label(atomic_numbers[i]) + ", not " +
+                                  label(z) + "; " + std::string(rule));
+    }
+  }
 }
 
 } // namespace rgpot::elements

@@ -1409,6 +1409,102 @@ TEST_CASE("A failing Fortran call clears a stale stress", "[fortran][stress]") {
   });
 }
 
+namespace {
+
+struct ElementCall {
+  std::vector<double> forces;
+  rgpot::ForceOut out{};
+};
+
+/// One call of @p pot in the 20 Angstrom cube, with a stress asked for.
+/// @p z may be null.
+template <typename Pot>
+ElementCall elementCall(const Pot &pot, const AtomMatrix &pos, const int *z) {
+  const double box[9] = {20, 0, 0, 0, 20, 0, 0, 0, 20};
+  ElementCall r;
+  r.forces.assign(3 * pos.rows(), 0.0);
+  r.out.F = r.forces.data();
+  const rgpot::ForceInput in{.nAtoms = pos.rows(),
+                             .pos = pos.data(),
+                             .atmnrs = z,
+                             .box = box,
+                             .compute_stress = true};
+  pot.forceImpl(in, &r.out);
+  return r;
+}
+
+/// The kernel answers for atoms of element @p own and for a caller that names
+/// no element. Every other atomic number is refused, in a single call and in
+/// a batch.
+template <typename Pot>
+void requireOneElement(const AtomMatrix &pos, int own,
+                       const std::string &symbol) {
+  Pot pot;
+  const std::size_t n = pos.rows();
+  const double box[9] = {20, 0, 0, 0, 20, 0, 0, 0, 20};
+  const std::vector<int> right(n, own);
+  const ElementCall named = elementCall(pot, pos, right.data());
+  const ElementCall unnamed = elementCall(pot, pos, nullptr);
+  REQUIRE(named.out.energy < -1.0);
+  REQUIRE(unnamed.out.energy == named.out.energy);
+  REQUIRE(unnamed.forces == named.forces);
+
+  for (int z = -1; z <= 119; ++z) {
+    if (z == own) {
+      continue;
+    }
+    INFO("atomic number " << z);
+    const std::vector<int> all(n, z);
+    CHECK_THROWS_AS(elementCall(pot, pos, all.data()), std::invalid_argument);
+  }
+
+  for (std::size_t i = 0; i < n; ++i) {
+    INFO("the atom of another element is " << i);
+    std::vector<int> mixed = right;
+    mixed[i] = 29;
+    CHECK_THROWS_WITH(elementCall(pot, pos, mixed.data()),
+                      ContainsSubstring("atom " + std::to_string(i) +
+                                        " is Cu (29), not " + symbol + " (" +
+                                        std::to_string(own) + ")"));
+    // The second of two systems is refused, whatever the first one holds.
+    std::vector<double> forces(6 * n, 0.0);
+    const rgpot::ForceInput in[2] = {
+        {.nAtoms = n, .pos = pos.data(), .atmnrs = right.data(), .box = box},
+        {.nAtoms = n, .pos = pos.data(), .atmnrs = mixed.data(), .box = box}};
+    rgpot::ForceOut out[2] = {};
+    out[0].F = forces.data();
+    out[1].F = forces.data() + 3 * n;
+    CHECK_THROWS_AS(pot.forceBatch({.nSystems = 2, .in = in, .out = out}),
+                    std::invalid_argument);
+  }
+
+  // A refusal leaves the kernel ready for the next call.
+  const ElementCall again = elementCall(pot, pos, right.data());
+  REQUIRE(again.out.energy == named.out.energy);
+  REQUIRE(again.forces == named.forces);
+}
+
+} // namespace
+
+TEST_CASE("A kernel made for one element refuses every other one",
+          "[fortran][elements]") {
+  SECTION("Stillinger-Weber silicon") {
+    requireOneElement<rgpot::fortranpots::SWPot>(siDiamond(), 14, "Si");
+  }
+  SECTION("EDIP silicon") {
+    requireOneElement<rgpot::fortranpots::EDIPPot>(siDiamond(), 14, "Si");
+  }
+  SECTION("Lenosky silicon") {
+    requireOneElement<rgpot::fortranpots::LenoskyPot>(siDiamond(), 14, "Si");
+  }
+  SECTION("Stillinger-Weber silicon of 1985") {
+    requireOneElement<rgpot::StillingerWeberSi>(siDiamond(), 14, "Si");
+  }
+  SECTION("EAM aluminium") {
+    requireOneElement<rgpot::fortranpots::EAMAlPot>(alFcc(), 13, "Al");
+  }
+}
+
 TEST_CASE("EAM aluminium matches the EON r2549 Fortran energy",
           "[fortran][eamal]") {
   rgpot::fortranpots::EAMAlPot pot;

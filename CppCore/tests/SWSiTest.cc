@@ -15,6 +15,7 @@
 #include <cstring>
 #include <iostream>
 #include <random>
+#include <stdexcept>
 #include <vector>
 
 #include <catch2/catch_all.hpp>
@@ -265,6 +266,38 @@ TEST_CASE("SW 1985 held list matches a rebuild", "[SWSi]") {
   pot.energyAndGradient(pos.data(), nullptr, box, n, &e1, g1.data(), &held);
   REQUIRE(std::memcmp(&e0, &e1, sizeof(double)) == 0);
   REQUIRE(std::memcmp(g0.data(), g1.data(), g0.size() * sizeof(double)) == 0);
+}
+
+TEST_CASE("SW 1985 refuses an element other than silicon", "[SWSi][elements]") {
+  const double r = pairMinimumU() * StillingerWeberSi::kSigma;
+  const double pos[12] = {5, 5, 5, 5 + r, 5, 5, 5, 5, 5, 5 + r, 5, 5};
+  const double box[9] = {40, 0, 0, 0, 40, 0, 0, 0, 40};
+  const StillingerWeberSi pot;
+  double energy[2] = {};
+  double grad[12] = {};
+  const int silicon[2] = {14, 14};
+  REQUIRE_NOTHROW(pot.energyAndGradient(pos, silicon, box, 2, energy, grad));
+  REQUIRE_NOTHROW(
+      pot.energyAndGradientBatch(2, pos, silicon, box, 2, energy, grad));
+  for (const int z : {0, 1, 6, 13, 15, 29, 32, 118}) {
+    for (int at = 0; at < 2; ++at) {
+      INFO("atomic number " << z << " at atom " << at);
+      int types[2] = {14, 14};
+      types[at] = z;
+      double f[6] = {};
+      rgpot::ForceOut out{};
+      out.F = f;
+      CHECK_THROWS_AS(
+          pot.forceImpl({.nAtoms = 2, .pos = pos, .atmnrs = types, .box = box},
+                        &out),
+          std::invalid_argument);
+      CHECK_THROWS_AS(pot.energyAndGradient(pos, types, box, 2, energy, grad),
+                      std::invalid_argument);
+      CHECK_THROWS_AS(
+          pot.energyAndGradientBatch(2, pos, types, box, 2, energy, grad),
+          std::invalid_argument);
+    }
+  }
 }
 
 TEST_CASE("SW 1985 skewed cell still sees one pair", "[SWSi]") {
