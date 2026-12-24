@@ -1,0 +1,3 @@
+The letter case of a unit symbol counts. The parser behind `rgpot.unit_conversion_factor`, `ForceInput.lengthUnit`, `ForceInput.energyUnit` and the units of a plugin read `MeV` as `meV`, so an energy in megaelectronvolt was wrong by a factor of 1e9 without a message; it also read `Nm` as a nanometre and `Ps` as a picosecond.
+`MeV` is now 1e6 eV and `meV` 1e-3 eV. A symbol in another letter case (`MEV`, `EV`, `Nm`, `FS`, `a`) is an unknown unit, and the message names the accepted spelling.
+Names such as `Angstrom` and `BOHR`, and the symbols `Ry`, `J`, `kJ`, `kcal` and `mol`, are still read in any letter case. The reference page on the architecture lists every accepted spelling.

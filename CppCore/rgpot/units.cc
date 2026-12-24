@@ -8,198 +8,61 @@
 // using std::invalid_argument instead of C10_THROW_ERROR.
 
 #include "rgpot/units.hpp"
+#include "rgpot/units_table.hpp"
 
-#include <algorithm>
-#include <array>
 #include <cctype>
 #include <cmath>
 #include <memory>
-#include <numbers>
 #include <stdexcept>
 #include <string>
+#include <string_view>
 #include <unordered_map>
 #include <variant>
 #include <vector>
 
 namespace rgpot::units {
 
-// ---- Dimensional analysis types ----
+using namespace detail;
 
-enum class DimIndex {
-  LENGTH = 0,
-  TIME = 1,
-  MASS = 2,
-  CHARGE = 3,
-  TEMPERATURE = 4,
-  COUNT = 5
-};
+// ---- Lookup of a spelling ----
 
-struct Dimension {
-  std::array<double, 5> exponents = {};
-
-  Dimension operator*(const Dimension &other) const {
-    Dimension result;
-    for (size_t i = 0; i < static_cast<size_t>(DimIndex::COUNT); ++i) {
-      result.exponents[i] = exponents[i] + other.exponents[i];
-    }
-    return result;
+// Only ASCII letters change, so the bytes of a UTF-8 sequence stay as they are
+// in every locale.
+static std::string to_lower(std::string_view text) {
+  std::string lower(text);
+  for (char &ch : lower) {
+    if (ch >= 'A' && ch <= 'Z')
+      ch = static_cast<char>(ch - 'A' + 'a');
   }
-
-  Dimension operator/(const Dimension &other) const {
-    Dimension result;
-    for (size_t i = 0; i < static_cast<size_t>(DimIndex::COUNT); ++i) {
-      result.exponents[i] = exponents[i] - other.exponents[i];
-    }
-    return result;
-  }
-
-  Dimension pow(double p) const {
-    Dimension result;
-    for (size_t i = 0; i < static_cast<size_t>(DimIndex::COUNT); ++i) {
-      result.exponents[i] = exponents[i] * p;
-    }
-    return result;
-  }
-
-  bool operator==(const Dimension &other) const {
-    for (size_t i = 0; i < static_cast<size_t>(DimIndex::COUNT); ++i) {
-      if (std::fabs(exponents[i] - other.exponents[i]) > 1e-10) {
-        return false;
-      }
-    }
-    return true;
-  }
-
-  bool operator!=(const Dimension &other) const { return !(*this == other); }
-
-  std::string to_string() const {
-    static const char *NAMES[] = {"L", "T", "M", "Q", "Th"};
-    std::string result;
-    bool first = true;
-    for (size_t i = 0; i < static_cast<size_t>(DimIndex::COUNT); ++i) {
-      double v = exponents[i];
-      if (std::fabs(v) < 1e-10)
-        continue;
-      if (!first)
-        result += " ";
-      first = false;
-      result += NAMES[i];
-      if (std::fabs(v - 1.0) >= 1e-10 && std::fabs(v + 1.0) >= 1e-10) {
-        if (std::fabs(v - std::round(v)) < 1e-10) {
-          result += "^" + std::to_string(static_cast<int>(std::round(v)));
-        } else {
-          result += "^" + std::to_string(v);
-        }
-      }
-      if (std::fabs(v + 1.0) < 1e-10) {
-        result += "^-1";
-      }
-    }
-    if (result.empty())
-      result = "dimensionless";
-    return result;
-  }
-};
-
-struct UnitValue {
-  double factor;
-  Dimension dim;
-};
-
-//                                       L   T   M   Q   Th
-static const Dimension DIM_LENGTH = {{1, 0, 0, 0, 0}};
-static const Dimension DIM_TIME = {{0, 1, 0, 0, 0}};
-static const Dimension DIM_MASS = {{0, 0, 1, 0, 0}};
-static const Dimension DIM_CHARGE = {{0, 0, 0, 1, 0}};
-static const Dimension DIM_ENERGY = {{2, -2, 1, 0, 0}};
-static const Dimension DIM_NONE = {{0, 0, 0, 0, 0}};
-
-static std::string to_lower(std::string s) {
-  std::transform(s.begin(), s.end(), s.begin(), [](unsigned char c) {
-    return c < 128 ? static_cast<char>(std::tolower(c)) : static_cast<char>(c);
-  });
-  return s;
+  return lower;
 }
 
-// ---- Constants of the base unit table, in SI units (CODATA 2018) ----
-// The bohr and the hartree are those of units.hpp, so the parser and the
-// compile-time constants give the same conversion.
+static const UnitSpelling *find_spelling(const std::string &token) {
+  const std::string lower = to_lower(token);
+  for (const UnitSpelling &row : UNIT_SPELLINGS) {
+    if (row.text == (row.letter_case == LetterCase::Any ? lower : token))
+      return &row;
+  }
+  return nullptr;
+}
 
-static constexpr double ELECTRONVOLT = 1.602176634e-19; // exact
-static constexpr double BOHR = BOHR_TO_ANGSTROM * 1e-10;
-static constexpr double HARTREE = HARTREE_TO_EV * ELECTRONVOLT;
-static constexpr double RYDBERG = 0.5 * HARTREE;
-static constexpr double ATOMIC_MASS = 1.66053906660e-27;
-static constexpr double ELECTRON_MASS = 9.1093837015e-31;
-static constexpr double HBAR = 6.62607015e-34 / (2.0 * std::numbers::pi);
-
-// ---- Base unit table (SI factors) ----
-// Derived from metatomic-torch units.cpp (metatensor/metatomic PR #173)
-
-static const auto BASE_UNITS = std::unordered_map<std::string, UnitValue>{
-    // Length
-    {"angstrom", {1e-10, DIM_LENGTH}},
-    {"a", {1e-10, DIM_LENGTH}},
-    {"bohr", {BOHR, DIM_LENGTH}},
-    {"nm", {1e-9, DIM_LENGTH}},
-    {"nanometer", {1e-9, DIM_LENGTH}},
-    {"meter", {1.0, DIM_LENGTH}},
-    {"m", {1.0, DIM_LENGTH}},
-    {"cm", {1e-2, DIM_LENGTH}},
-    {"centimeter", {1e-2, DIM_LENGTH}},
-    {"mm", {1e-3, DIM_LENGTH}},
-    {"millimeter", {1e-3, DIM_LENGTH}},
-    {"um", {1e-6, DIM_LENGTH}},
-    {"\xc2\xb5m", {1e-6, DIM_LENGTH}}, // UTF-8 micro sign
-    {"micrometer", {1e-6, DIM_LENGTH}},
-
-    // Energy
-    {"ev", {ELECTRONVOLT, DIM_ENERGY}},
-    {"mev", {ELECTRONVOLT * 1e-3, DIM_ENERGY}},
-    {"hartree", {HARTREE, DIM_ENERGY}},
-    {"ry", {RYDBERG, DIM_ENERGY}},
-    {"rydberg", {RYDBERG, DIM_ENERGY}},
-    {"joule", {1.0, DIM_ENERGY}},
-    {"j", {1.0, DIM_ENERGY}},
-    {"kcal", {4184.0, DIM_ENERGY}},
-    {"kj", {1000.0, DIM_ENERGY}},
-
-    // Time
-    {"s", {1.0, DIM_TIME}},
-    {"second", {1.0, DIM_TIME}},
-    {"ms", {1e-3, DIM_TIME}},
-    {"millisecond", {1e-3, DIM_TIME}},
-    {"us", {1e-6, DIM_TIME}},
-    {"\xc2\xb5s", {1e-6, DIM_TIME}}, // UTF-8 micro sign
-    {"microsecond", {1e-6, DIM_TIME}},
-    {"ns", {1e-9, DIM_TIME}},
-    {"nanosecond", {1e-9, DIM_TIME}},
-    {"ps", {1e-12, DIM_TIME}},
-    {"picosecond", {1e-12, DIM_TIME}},
-    {"fs", {1e-15, DIM_TIME}},
-    {"femtosecond", {1e-15, DIM_TIME}},
-
-    // Mass
-    {"u", {ATOMIC_MASS, DIM_MASS}},
-    {"dalton", {ATOMIC_MASS, DIM_MASS}},
-    {"kg", {1.0, DIM_MASS}},
-    {"kilogram", {1.0, DIM_MASS}},
-    {"g", {1e-3, DIM_MASS}},
-    {"gram", {1e-3, DIM_MASS}},
-    {"electron_mass", {ELECTRON_MASS, DIM_MASS}},
-    {"m_e", {ELECTRON_MASS, DIM_MASS}},
-
-    // Charge
-    {"e", {1.602176634e-19, DIM_CHARGE}},
-    {"coulomb", {1.0, DIM_CHARGE}},
-    {"c", {1.0, DIM_CHARGE}},
-
-    // Dimensionless
-    {"mol", {6.02214076e23, DIM_NONE}},
-
-    // Derived
-    {"hbar", {HBAR, {{2, -1, 1, 0, 0}}}},
-};
+/// Throws for a token without a row, and names the rows that differ from it in
+/// the letter case only.
+[[noreturn]] static void refuse_unit(const std::string &token) {
+  const std::string lower = to_lower(token);
+  std::string accepted;
+  for (const UnitSpelling &row : UNIT_SPELLINGS) {
+    if (to_lower(row.text) != lower)
+      continue;
+    accepted += accepted.empty() ? "'" : ", '";
+    accepted += row.text;
+    accepted += "'";
+  }
+  std::string message = "unknown unit '" + token + "'";
+  if (!accepted.empty())
+    message += "; the letter case matters, accepted: " + accepted;
+  throw std::invalid_argument(message);
+}
 
 // ---- Tokenizer ----
 
@@ -445,11 +308,9 @@ static UnitExprPtr read_expr(std::vector<Token> &stream) {
   stream.pop_back();
   switch (token.type) {
   case TokenType::Value: {
-    auto lower = to_lower(token.value);
-    auto it = BASE_UNITS.find(lower);
-    if (it != BASE_UNITS.end()) {
+    if (const UnitSpelling *row = find_spelling(token.value)) {
       auto expr = std::make_unique<UnitExpr>();
-      expr->data = UnitExpr::Val{it->second, token.value};
+      expr->data = UnitExpr::Val{row->value, token.value};
       return expr;
     }
     try {
@@ -458,7 +319,7 @@ static UnitExprPtr read_expr(std::vector<Token> &stream) {
       expr->data = UnitExpr::Val{{val, DIM_NONE}, token.value};
       return expr;
     } catch (...) {
-      throw std::invalid_argument("unknown unit '" + token.value + "'");
+      refuse_unit(token.value);
     }
   }
   case TokenType::Mul: {

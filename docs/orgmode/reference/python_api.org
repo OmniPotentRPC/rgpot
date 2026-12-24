@@ -272,6 +272,8 @@ unit_conversion_factor(from_unit, to_unit)
 #+end_src
 
 - Inputs :: two compatible unit-expression strings.
+  The table of accepted spellings, with those whose letter case counts, is in
+  [[file:architecture.org][Architecture reference]].
 - Units :: the returned factor converts a value in =from_unit= to =to_unit=.
 - Outputs :: the multiplicative conversion factor as a float, from rgpot's
   runtime unit parser.

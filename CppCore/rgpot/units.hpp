@@ -52,7 +52,7 @@ inline constexpr double KB_EV = 1.380649e-23 / 1.602176634e-19;
 ///
 /// Both arguments are parsed as compound unit expressions. Operators:
 /// `*` (multiply), `/` (divide), `^` (power), `()` (grouping).
-/// Whitespace is ignored, lookup is case-insensitive.
+/// Whitespace is ignored.
 ///
 /// Examples:
 /// - `unit_conversion_factor("angstrom", "bohr")` -- length
@@ -60,12 +60,23 @@ inline constexpr double KB_EV = 1.380649e-23 / 1.602176634e-19;
 /// - `unit_conversion_factor("kJ/mol", "eV")` -- energy per particle
 /// - `unit_conversion_factor("(eV*u)^(1/2)", "u*A/fs")` -- momentum
 ///
-/// Supported base units:
-/// - Length: angstrom (A), bohr, nanometer (nm), meter (m), cm, mm, um
-/// - Energy: eV, meV, Hartree, Ry, Joule (J), kcal, kJ
-/// - Time: second (s), ms, us, ns, ps, femtosecond (fs)
-/// - Mass: dalton (u), kilogram (kg), gram (g), electron_mass (m_e)
-/// - Charge: e, coulomb (c)
+/// Accepted spellings, and no other. A symbol is read exactly as it is
+/// written here, because its letter case tells one SI prefix or unit from
+/// another: `meV` is 1e-3 eV, `MeV` is 1e6 eV, and `MEV` is refused.
+/// - Length: A, nm, um, mm, cm, m
+/// - Energy: eV, ev, meV, mev, MeV
+/// - Time: s, ms, us, ns, ps, fs
+/// - Mass: u, m_e, kg, g
+/// - Charge: e, C, c (coulomb)
+///
+/// um and us also with the micro sign. In any letter case:
+/// - Length: angstrom, bohr, nanometer, micrometer, millimeter, centimeter,
+///   meter
+/// - Energy: hartree, rydberg, Ry, joule, J, kJ, kcal
+/// - Time: second, millisecond, microsecond, nanosecond, picosecond,
+///   femtosecond
+/// - Mass: dalton, electron_mass, kilogram, gram
+/// - Charge: coulomb
 /// - Dimensionless: mol
 /// - Derived: hbar
 ///
