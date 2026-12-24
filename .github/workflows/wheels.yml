@@ -101,11 +101,11 @@ jobs:
       import-names: rgpot._core
       test-path: tests/python
       # tests/python/test_cpu_scaling.py runs scripts/cpu_scaling.py from the
-      # copied tree. The EAM table and vendored vesin tests read the checkout
-      # named by RGPOT_PROJECT, which is the project directory beside the
+      # copied tree. The EAM and MEAM table tests read the checkout named by
+      # RGPOT_PROJECT, which is the project directory beside the
       # temp directory the test command runs in. The copied fixtures cover
       # the same files when that variable is unset and the copy is complete.
-      extra-test-sources: scripts/cpu_scaling.py CppCore/tests/data/eam_table CppCore/tests/data/meam potctl/src/ci.rs
+      extra-test-sources: scripts/cpu_scaling.py CppCore/tests/data/eam_table CppCore/tests/data/meam
       project-root-env: RGPOT_PROJECT
       extras: ase
       test-requires: pytest-timeout hypothesis

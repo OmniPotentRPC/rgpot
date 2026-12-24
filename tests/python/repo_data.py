@@ -26,7 +26,6 @@ _MARKERS = (
     "CppCore/tests/data/eam_table/Cu_u3.eam",
     "CppCore/tests/data/eam_table/cu_u3_cubic.ref",
     "CppCore/tests/data/eam_table/malformed_funcfl.eam",
-    "potctl/src/ci.rs",
 )
 
 
