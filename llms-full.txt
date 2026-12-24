@@ -43327,9 +43327,7 @@ towncrier marker.
 The `orca` arm hands the whole `PotentialConfig` to the library. From `common` it takes the method, basis, charge and multiplicity that the arm leaves open, and the relativity keyword. A field of `common` that has no ORCA keyword (plane-wave cutoff, k-point mesh, smearing, SCF thresholds, dispersion) and any `commonPatch` are errors. All of these were ignored.
 `ORCAParams.keepFiles` and the new `ORCACConfig.keep_files` keep the run directory. `keepFiles` was refused.
 
-`subprojects/mopacc.wrap`, `qmcpackc.wrap` and `libxckernel.wrap` fetch
-released archives. mopacc is v0.2.2, qmcpackc is v0.2.3 and libxckernel
-is v0.7.0.
+The wraps of mopacc, qmcpackc and orcac fetch a release archive with its checksum in place of a git revision: mopacc 0.2.2, qmcpackc 0.2.3 and orcac 0.1.1.
 
 The C++ soversion of `librgpot` is 12. `ORCACConfig` has the new field `keep_files`, and the exported `ORCACPot` constructor takes that struct by value, so a program compiled against 3.10.0 has to be compiled again. It does not load `librgpot.so.12`.
 

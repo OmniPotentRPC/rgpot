@@ -29,6 +29,7 @@ for _thr in (
 
 import numpy as np
 
+PIN = "d6a9d57ba3fe0f2763667ce168d0c0ef21cff4a4"
 ROOT = Path(__file__).resolve().parents[1]
 DATA = ROOT / "CppCore" / "tests" / "data" / "xckernel"
 H6 = ("xx", "xy", "xz", "yy", "yz", "zz")
@@ -47,14 +48,6 @@ def _require_regen_host() -> None:
     )
 
 
-def wrap_directory() -> str:
-    """Directory name from subprojects/libxckernel.wrap."""
-    for line in (ROOT / "subprojects" / "libxckernel.wrap").read_text().splitlines():
-        if line.startswith("directory = "):
-            return line.split("=", 1)[1].strip()
-    sys.exit("subprojects/libxckernel.wrap names no directory")
-
-
 def _ensure_xckernel() -> None:
     src = os.environ.get("LIBXCKERNEL_SRC")
     candidates = []
@@ -63,7 +56,7 @@ def _ensure_xckernel() -> None:
     candidates.extend(
         [
             Path("/tmp/libxckernel-src"),
-            ROOT / "subprojects" / wrap_directory(),
+            ROOT / "subprojects" / "libxckernel-d6a9d57",
         ]
     )
     for cand in candidates:
@@ -358,7 +351,7 @@ def regen_pyscf() -> bool:
             "gga": "GGA_X_PBE,",
             "mgga_tau": "MGGA_X_SCAN,",
         },
-        "libxckernel_rev": wrap_directory(),
+        "libxckernel_rev": PIN,
     }
     try:
         import pyscf
@@ -674,7 +667,7 @@ def write_manifest() -> None:
             files[rel]["shape"] = list(arr.shape)
             files[rel]["dtype"] = str(arr.dtype)
     man = {
-        "libxckernel_rev": wrap_directory(),
+        "libxckernel_rev": PIN,
         "regen": "scripts/regen_xckernel_goldens.py",
         "host_only": "workstation-a",
         "tolerances": {

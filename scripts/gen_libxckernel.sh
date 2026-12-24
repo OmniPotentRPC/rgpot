@@ -4,7 +4,7 @@
 # PIN gets "host ${RGPOT_HOST_LABEL}", or "host unspecified" when it is unset
 # or blank.
 # Families: lda,gga,mgga_tau,mgga_lapl ; max_order 2.
-# The source tree is the directory named by subprojects/libxckernel.wrap.
+# Pin: d6a9d57ba3fe0f2763667ce168d0c0ef21cff4a4
 set -euo pipefail
 
 host=$(hostname -s 2>/dev/null || hostname)
@@ -31,22 +31,15 @@ _require_regen_host
 
 root=$(cd "$(dirname "$0")/.." && pwd)
 dest="${root}/third_party/libxckernel"
-pin=$(
-  awk -F ' = ' '$1 == "directory" { print $2; exit }' \
-    "${root}/subprojects/libxckernel.wrap"
-)
-if [[ -z "${pin}" ]]; then
-  echo "subprojects/libxckernel.wrap names no directory" >&2
-  exit 2
-fi
+pin="d6a9d57ba3fe0f2763667ce168d0c0ef21cff4a4"
 src="${LIBXCKERNEL_SRC:-}"
 if [[ -z "${src}" ]]; then
   if [[ -d /tmp/libxckernel-src/xckernel ]]; then
     src=/tmp/libxckernel-src
-  elif [[ -d "${root}/subprojects/${pin}/xckernel" ]]; then
-    src="${root}/subprojects/${pin}"
+  elif [[ -d "${root}/subprojects/libxckernel-d6a9d57/xckernel" ]]; then
+    src="${root}/subprojects/libxckernel-d6a9d57"
   else
-    echo "set LIBXCKERNEL_SRC to the libxckernel tree named by the wrap" >&2
+    echo "set LIBXCKERNEL_SRC to the pinned libxckernel checkout" >&2
     exit 2
   fi
 fi

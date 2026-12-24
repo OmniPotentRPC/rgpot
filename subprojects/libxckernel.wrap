@@ -1,9 +1,9 @@
-# The compiled C/C++ library is generated, not this wrap.
+# Pin for the libxckernel Python generator (rgpot-u1at).
+# The compiled C/C++ library is a generated artifact, not this wrap.
 # Families: lda,gga,mgga_tau,mgga_lapl ; max_order 2.
-# Generate with scripts/gen_libxckernel.sh when XCKERNEL_ALLOW_REGEN=1
-# or on a host listed in RGPOT_REGEN_HOSTS.
-[wrap-file]
-directory = libxckernel-0.7.0
-source_url = https://github.com/susilehtola/libxckernel/archive/refs/tags/v0.7.0.tar.gz
-source_filename = libxckernel-0.7.0.tar.gz
-source_hash = 9acf9c26731cca4c007f34a6c194f7146d2dabccd9995106342ea9877c64f6d6
+# Generate on a host listed in RGPOT_REGEN_HOSTS: scripts/gen_libxckernel.sh
+[wrap-git]
+directory = libxckernel-d6a9d57
+url = https://github.com/susilehtola/libxckernel.git
+revision = d6a9d57ba3fe0f2763667ce168d0c0ef21cff4a4
+depth = 1
