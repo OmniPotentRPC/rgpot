@@ -1455,6 +1455,16 @@ A second thread that enters `calculate` while the first still holds the
 connection gets `RuntimeError`.
 The old import `ase_calculator.RgpotCalculator` warns and re-exports this class.
 
+The calculator needs pycapnp.
+A build of rgpot with RPC loads the installed Cap'n Proto, and the pycapnp wheel
+embeds another copy.
+Two versions in one process abort when a calculator closes.
+Link pycapnp to the installed copy:
+
+```bash
+pip install --no-binary=pycapnp -C force-system-libcapnp=True pycapnp
+```
+
 The calculator reads the server capabilities when it connects.
 It always provides `energy`, `free_energy` and `forces`.
 `free_energy` equals `energy`.
@@ -43331,6 +43341,8 @@ towncrier marker.
 `ORCACConfig.method` may hold several words, and the `orca` arm no longer splits the method and the keywords, so ORCA gets the words in the order they were given.
 The `orca` arm hands the whole `PotentialConfig` to the library. From `common` it takes the method, basis, charge and multiplicity that the arm leaves open, and the relativity keyword. A field of `common` that has no ORCA keyword (plane-wave cutoff, k-point mesh, smearing, SCF thresholds, dispersion) and any `commonPatch` are errors. All of these were ignored.
 `ORCAParams.keepFiles` and the new `ORCACConfig.keep_files` keep the run directory. `keepFiles` was refused.
+
+The Python CI job links pycapnp to the Cap'n Proto that `librgpot` loads, so one copy of it is in the process.
 
 The wraps of mopacc, qmcpackc and orcac fetch a release archive with its checksum in place of a git revision: mopacc 0.2.2, qmcpackc 0.2.3 and orcac 0.1.1.
 

@@ -375,6 +375,17 @@ A second thread that enters =calculate= while the first still holds the
 connection gets =RuntimeError=.
 The old import =ase_calculator.RgpotCalculator= warns and re-exports this class.
 
+The calculator needs pycapnp.
+A build of rgpot with RPC loads the installed Cap'n Proto, and the pycapnp wheel
+embeds another copy.
+Two versions in one process abort when a calculator closes.
+Link pycapnp to the installed copy:
+
+#+attr_rgpot: syntax
+#+begin_src bash
+pip install --no-binary=pycapnp -C force-system-libcapnp=True pycapnp
+#+end_src
+
 The calculator reads the server capabilities when it connects.
 It always provides =energy=, =free_energy= and =forces=.
 =free_energy= equals =energy=.
