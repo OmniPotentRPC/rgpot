@@ -1048,10 +1048,13 @@ void energyAndGradient(const double *positions, const int *atomic_numbers,
 - Outputs :: =*energy= and =gradient= (3 * n_atoms doubles), the derivative
   dE/dx.
   The force is the negative of the gradient.
-  A null =neighbors= rebuilds the pairs on every call; a list is reused while
-  each atom has moved by at most half its skin and the cell is unchanged.
-  That list is an =nlist::NeighborList=, which rebuilds on any cell change,
-  unlike the variable-cell rule of =nlist::Builder=.
+  The instance holds the pairs and reuses them while each atom has moved by at
+  most half the skin.
+  Any change of the cell rebuilds them, unlike the variable-cell rule of
+  =nlist::Builder=.
+  The skin is =neighbors->skin= when that is positive.
+  Otherwise it is one fifth of the cutoff, or 0 under
+  =setNeighbourMode(nlist::Mode::Stream)=.
   A cell with a face spacing of at most twice the cutoff is summed over every
   image in range, and =neighbors= is cleared.
 - Errors :: throws
@@ -1961,9 +1964,9 @@ TersoffSiC();
 
 - Inputs :: none.
 - Units :: the list's cutoff and skin are in Angstrom.
-- Outputs :: the Verlet list =forceImpl= keeps after =setHeldSkin= with a
-  positive skin.
-  It is not built until such a call, nor after a call on a cell that is summed
+- Outputs :: the record of the Verlet list =forceImpl= keeps after =setHeldSkin=
+  with a positive skin: its positions, cell and atom count.
+  =built= is false until such a call, and after a call on a cell that is summed
   over its images.
 - Errors :: none.
 

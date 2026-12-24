@@ -517,12 +517,10 @@ gpridge_headers_dep = declare_dependency(
 )
 # Same contraction flag as the other numerical libraries. Plain _args
 # leaves these sources free to fuse, and GCC at -O3 -march=x86-64-v3
-# then emits vfmadd from NeighbourList.cc, Neighbours.cc and HalfShell.cc.
+# then emits vfmadd from NeighbourList.cc and Neighbours.cc.
 rgpot_halfshell = static_library(
     'rgpot_halfshell',
     files(
-        'rgpot/nlist/HalfShell.cc',
-        'rgpot/nlist/HalfShellWalk.cc',
         'rgpot/nlist/LinkcellClient.cc',
         'rgpot/nlist/MinimageClient.cc',
         'rgpot/nlist/MinimageWrap.cc',

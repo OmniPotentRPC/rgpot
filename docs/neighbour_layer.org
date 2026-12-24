@@ -80,7 +80,7 @@ An infinite cutoff or skin has no search radius, in any mode. The update bins no
 
 =OMP_NUM_THREADS= above 1 splits the work into that many slices. Most two-body walks use =forCellTeam=, which gives each slice a contiguous range of cells. Stored EAM, LJCluster and the three-body potentials split atoms into contiguous slices. =forEachSlice=, in =CppCore/rgpot/Slices.hpp= with every other OpenMP region, hands every slice to the threads the runtime starts, also when there are fewer of them, as under =OMP_THREAD_LIMIT= or inside another OpenMP region. Private forces are added in slice order, so a fixed thread count repeats bit for bit and stays within =1e-9= of one thread. One thread keeps the serial pair order.
 
-Stillinger-Weber and Tersoff use this layer for =Auto= as well as =Stored= and =Stream=. Bonds are gathered for one atom at a time, sorted by neighbour index, then discarded. That order is not the old =orderedPairs= walk, so one thread is not bit-identical to it. On a distorted 216-atom diamond the largest absolute difference was =3.4e-13= for Stillinger-Weber and =3.3e-16= for Tersoff. Morse and ZBL use the same half-list. The old =PairListCache= and its private cell walk are gone.
+Stillinger-Weber and Tersoff use this layer for =Auto= as well as =Stored= and =Stream=. Bonds are gathered for one atom at a time, sorted by neighbour index, then discarded. Morse and ZBL use the same half-list.
 
 A streaming three-body call no longer reserves 32 bonds on every atom. The extra memory is the bins, the coordinates, and one scratch row.
 

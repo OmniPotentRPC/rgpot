@@ -229,8 +229,6 @@ endif()
 target_link_libraries(rgpot_exact_fma INTERFACE rgpot_minimage)
 add_library(rgpot_halfshell STATIC
   CppCore/rgpot/Slices.cc
-  CppCore/rgpot/nlist/HalfShell.cc
-  CppCore/rgpot/nlist/HalfShellWalk.cc
   CppCore/rgpot/nlist/LinkcellClient.cc
   CppCore/rgpot/nlist/MinimageClient.cc
   CppCore/rgpot/nlist/MinimageWrap.cc
@@ -247,8 +245,6 @@ set_source_files_properties(CppCore/rgpot/Slices.cc
 # here when it is still missing. Appending when it is already set would
 # pass the flag twice.
 foreach(_src IN ITEMS
-    CppCore/rgpot/nlist/HalfShell.cc
-    CppCore/rgpot/nlist/HalfShellWalk.cc
     CppCore/rgpot/nlist/LinkcellClient.cc
     CppCore/rgpot/nlist/MinimageClient.cc
     CppCore/rgpot/nlist/MinimageWrap.cc

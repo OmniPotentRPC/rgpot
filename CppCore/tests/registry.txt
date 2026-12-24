@@ -181,8 +181,6 @@ SWSiTest | tests core | unit sw_si_test SWSiTest.cc |
 StillingerWeberPotTest | tests core | unit stillinger_weber_pot_test StillingerWeberPotTest.cc |
 ThreeBodyMultiImageTest | tests core | unit three_body_multi_image_test ThreeBodyMultiImageTest.cc |
 TersoffSiCTest | tests core | unit tersoff_sic_test TersoffSiCTest.cc fp_contract=off |
-HalfShellScanTest | tests core | unit half_shell_scan_test HalfShellScanTest.cc |
-HalfShellTest | tests core | unit half_shell_test HalfShellTest.cc |
 # Two cluster relaxations, up to 2000 force calls each.
 SuttonChenPotTest | tests core | unit sutton_chen_pot_test SuttonChenPotTest.cc timeout=300 |
 SuttonChenMultiImageTest | tests core | unit sutton_chen_multi_image_test SuttonChenMultiImageTest.cc |

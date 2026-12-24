@@ -70,9 +70,8 @@ It then passes both =compile_commands.json= files to =tools/check_fp_parity.py=,
 which fails when a source both build systems compile gets different contraction
 or fast-math flags from each.
 It also runs =tools/check_halfshell_fp_contract.py= on each file.
-That fails unless every halfshell source, including =NeighbourList.cc=,
-=Neighbours.cc= and =HalfShell.cc=, is compiled with the contraction-off flag
-exactly once.
+That fails unless every source of the =rgpot_halfshell= archive, =Neighbours.cc=
+among them, is compiled with the contraction-off flag exactly once.
 The contraction-off flag is =-ffp-contract=off=, or
 =/clang:-ffp-contract=off= on clang-cl. cl.exe takes =/fp:precise= or
 =/fp:strict= instead.

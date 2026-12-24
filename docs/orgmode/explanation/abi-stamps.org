@@ -275,4 +275,7 @@ Soversion 12 changes no stamped type, so the layout hash is that of soversion 11
 The stamp does not cover that struct, but the exported =ORCACPot= constructor
 takes it by value, and a program compiled for soversion 11 leaves the byte
 unset.
-Such a program does not load =librgpot.so.12=.
+The stamp covers neither =nlist::NeighborList= nor =TersoffSiC=, which holds
+one.
+Both are smaller, because the record has no pair columns.
+A program compiled for soversion 11 does not load =librgpot.so.12=.

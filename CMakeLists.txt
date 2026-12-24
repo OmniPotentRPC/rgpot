@@ -313,8 +313,6 @@ if(NOT RGPOT_RPC_CLIENT_ONLY)
       CppCore/rgpot/SuttonChen/SuttonChenImages.cc
       CppCore/rgpot/ReducedPair/ReducedPair.cc
       CppCore/rgpot/SuttonChen/SuttonChenScales.cc
-      CppCore/rgpot/nlist/HalfShellWalk.cc
-      CppCore/rgpot/nlist/HalfShell.cc
       CppCore/rgpot/StillingerWeber/SWSi.cc
       CppCore/rgpot/StillingerWeber/SWPot.cc
       CppCore/rgpot/Tersoff/TersoffSiC.cc
@@ -470,10 +468,8 @@ if(NOT RGPOT_RPC_CLIENT_ONLY)
   # libraries. Tests compare their bits with unfused references, and
   # arm64 contracts a*b+c by default, so a source missing here fails
   # there and nowhere else. tools/check_test_parity.sh checks this list
-  # against meson. HalfShell.cc and HalfShellWalk.cc are compiled into
-  # rgpot; the other halfshell sources are compiled into rgpot_nlist.
-  # The property applies to both, and to the test archive of the same
-  # sources.
+  # against meson. The halfshell sources are compiled into rgpot_nlist and
+  # into a test archive, and the property applies to both.
   set(_rgpot_unfused_sources
       CppCore/rgpot/CalculatorGroup.cc
       CppCore/rgpot/KeptExit.cc
@@ -489,8 +485,6 @@ if(NOT RGPOT_RPC_CLIENT_ONLY)
       CppCore/rgpot/plugin/PluginBridge.cc
       CppCore/rgpot/plugin/builtins/lj_plugin.cpp
       CppCore/rgpot/nlist/MinimumImage.cpp
-      CppCore/rgpot/nlist/HalfShell.cc
-      CppCore/rgpot/nlist/HalfShellWalk.cc
       CppCore/rgpot/nlist/LinkcellClient.cc
       CppCore/rgpot/nlist/MinimageClient.cc
       CppCore/rgpot/nlist/MinimageWrap.cc

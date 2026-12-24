@@ -322,12 +322,8 @@ The list `LJPot` keeps is a `Neighbours`, whose arrays keep their capacity.
 
 Stillinger-Weber and Tersoff use this layer for `Auto` as well as
 `Stored` and `Stream`. Bonds are gathered for one atom at a time, sorted
-by neighbour index, then discarded. That order is not the old
-`orderedPairs` walk, so one thread is not bit-identical to it. On a
-distorted 216-atom diamond the largest absolute difference was
-`3.4e-13` for Stillinger-Weber and `3.3e-16` for Tersoff. Morse and ZBL
-use the same half-list. The old `PairListCache` and its private cell
-walk are gone.
+by neighbour index, then discarded. Morse and ZBL use the same
+half-list.
 EMT now follows the same OpenMP threshold as this layer: below
 `rgpot::kTeamMinAtoms` (8192 atoms by default) it stays on one thread,
 and from `rgpot::kTeamMinAtoms` up it

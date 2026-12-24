@@ -16547,7 +16547,10 @@ Soversion 12 changes no stamped type, so the layout hash is that of soversion 11
 The stamp does not cover that struct, but the exported `ORCACPot` constructor
 takes it by value, and a program compiled for soversion 11 leaves the byte
 unset.
-Such a program does not load `librgpot.so.12`.
+The stamp covers neither `nlist::NeighborList` nor `TersoffSiC`, which holds
+one.
+Both are smaller, because the record has no pair columns.
+A program compiled for soversion 11 does not load `librgpot.so.12`.
 
 ---
 
@@ -22913,10 +22916,13 @@ void energyAndGradient(const double *positions, const int *atomic_numbers,
 - Outputs :: `*energy` and `gradient` (3 * n_atoms doubles), the derivative
   dE/dx.
   The force is the negative of the gradient.
-  A null `neighbors` rebuilds the pairs on every call; a list is reused while
-  each atom has moved by at most half its skin and the cell is unchanged.
-  That list is an `nlist::NeighborList`, which rebuilds on any cell change,
-  unlike the variable-cell rule of `nlist::Builder`.
+  The instance holds the pairs and reuses them while each atom has moved by at
+  most half the skin.
+  Any change of the cell rebuilds them, unlike the variable-cell rule of
+  `nlist::Builder`.
+  The skin is `neighbors->skin` when that is positive.
+  Otherwise it is one fifth of the cutoff, or 0 under
+  `setNeighbourMode(nlist::Mode::Stream)`.
   A cell with a face spacing of at most twice the cutoff is summed over every
   image in range, and `neighbors` is cleared.
 - Errors :: throws
@@ -23785,9 +23791,9 @@ TersoffSiC();
 
 - Inputs :: none.
 - Units :: the list's cutoff and skin are in Angstrom.
-- Outputs :: the Verlet list `forceImpl` keeps after `setHeldSkin` with a
-  positive skin.
-  It is not built until such a call, nor after a call on a cell that is summed
+- Outputs :: the record of the Verlet list `forceImpl` keeps after `setHeldSkin`
+  with a positive skin: its positions, cell and atom count.
+  `built` is false until such a call, and after a call on a cell that is summed
   over its images.
 - Errors :: none.
 
@@ -28995,13 +29001,15 @@ The C ABI of these types is in [Neighbour-list C ABI](https://rgpot.rgoswami.me/
 
 - Inputs :: `skin`, the extra search distance in Angstrom.
 - Units :: Angstrom.
-- Outputs :: a reusable pair list for `orderedPairs`.
-  A null list passed to `orderedPairs` rebuilds every call.
-  The stored pairs (`lo`, `hi` and the folded `dx`, `dy`, `dz`) are reused while
-  every atom has moved by at most skin/2 and the cell is unchanged; skin 0
-  reuses the list only when the coordinates match.
-  `use_stored` is true when `dx`, `dy` and `dz` match the current coordinates,
-  and `clear()` drops the list.
+- Outputs :: the coordinates of the pair list a Stillinger-Weber or Tersoff
+  kernel holds.
+  The pairs themselves stay in the kernel.
+  With a positive `skin` the kernel searches that far beyond its cutoff.
+  It then sets `built` and writes the positions `ref`, the cell `box`, the atom
+  count `n`, `cutoff` and `skin_used` of a build.
+  With a `skin` of 0 it uses its own skin and leaves the record alone.
+  `clear()` resets `built`, and the next call fills the record from its own
+  coordinates.
 - Errors :: none.
 
 #### `rgpot::nlist::Overlap`
@@ -31084,7 +31092,8 @@ The list is rebuilt when any atom has moved by more than half the skin since the
 last build, or when the cell or the atom count changes.
 `setHeldSkin(0)` drops the list and goes back to the default.
 A negative or non-finite skin throws `std::invalid_argument`.
-`heldList()` returns the list, so a caller can see when it was last built.
+`heldList()` returns the record of that list, so a caller can see when it was
+last built.
 A call on a cell that is summed over its images drops the list.
 
 The instance always reports `Reentrancy::PerInstance`.
@@ -43335,6 +43344,9 @@ towncrier marker.
 
 ## Unreleased
 
+`rgpot::nlist::orderedPairs` is gone. It listed one image of each pair in an orthogonal or triclinic cell and served no potential. `rgpot::nlist::build` gives a list with every image inside the cutoff, and `rgpot::nlist::Walk` the same pairs one row at a time.
+`rgpot::nlist::NeighborList`, which `StillingerWeberSi::energyAndGradient` and `TersoffSiC::energyAndGradient` take, keeps the skin and the positions, cell and atom count of the last build. Its pair columns `lo`, `hi`, `dx`, `dy` and `dz` and the flag `use_stored` are gone, because neither kernel filled them.
+
 `ORCACPot` and the `orca` arm of `rgpot::makePotential` load the session interface of orcac 0.1.1, which `subprojects/orcac.wrap` fetches as a release archive. A liborcac with the older struct interface is refused, and the message names the version that was found and 0.1.1.
 `ORCACConfig.blocks` is an error when it is set. Its text belongs in `keywords`: a value that starts with `!` or `%`, or that has several lines, goes into the ORCA input as it is, so simple keywords beside a block need a line that starts with `!`.
 `ORCACConfig.maxcore_mb` defaults to 1024 and writes a `%maxcore` line. The default was 0, which leaves the line out.
@@ -43346,7 +43358,7 @@ The Python CI job links pycapnp to the Cap'n Proto that `librgpot` loads, so one
 
 The wraps of mopacc, qmcpackc and orcac fetch a release archive with its checksum in place of a git revision: mopacc 0.2.2, qmcpackc 0.2.3 and orcac 0.1.1.
 
-The C++ soversion of `librgpot` is 12. `ORCACConfig` has the new field `keep_files`, and the exported `ORCACPot` constructor takes that struct by value, so a program compiled against 3.10.0 has to be compiled again. It does not load `librgpot.so.12`.
+The C++ soversion of `librgpot` is 12, and a program compiled against 3.10.0 has to be compiled again. It does not load `librgpot.so.12`. `ORCACConfig` has the new field `keep_files`, and the exported `ORCACPot` constructor takes that struct by value. `nlist::NeighborList` has no pair columns, so it and `TersoffSiC`, which holds one, are smaller.
 
 rgpot does not compile or ship vesin any more. The installed headers `rgpot/vesin/vesin.h`, `rgpot/nlist/vesin_visit.hpp` and `rgpot/MetatomicPot/vesin_compat.hpp`, the CMake target `rgpot::vesin` and the Meson variables `vesin_dep`, `vesin_hdr_dep`, `vesin_int` and `vesin_f_dep` are gone. A project that compiles against vesin has to find it itself.
 Pair search is linkcell, loaded at run time, and the minimum image wrap is minimage. The public neighbour query is `rgpot::nlist::build` in C++ and `rgpot/nlist/rgpot_nlist.h` in C.
@@ -43686,9 +43698,8 @@ It then passes both `compile_commands.json` files to `tools/check_fp_parity.py`,
 which fails when a source both build systems compile gets different contraction
 or fast-math flags from each.
 It also runs `tools/check_halfshell_fp_contract.py` on each file.
-That fails unless every halfshell source, including `NeighbourList.cc`,
-`Neighbours.cc` and `HalfShell.cc`, is compiled with the contraction-off flag
-exactly once.
+That fails unless every source of the `rgpot_halfshell` archive, `Neighbours.cc`
+among them, is compiled with the contraction-off flag exactly once.
 The contraction-off flag is `-ffp-contract=off`, or
 `/clang:-ffp-contract=off` on clang-cl. cl.exe takes `/fp:precise` or
 `/fp:strict` instead.
@@ -45313,12 +45324,8 @@ The list `LJPot` keeps is a `Neighbours`, whose arrays keep their capacity.
 
 Stillinger-Weber and Tersoff use this layer for `Auto` as well as
 `Stored` and `Stream`. Bonds are gathered for one atom at a time, sorted
-by neighbour index, then discarded. That order is not the old
-`orderedPairs` walk, so one thread is not bit-identical to it. On a
-distorted 216-atom diamond the largest absolute difference was
-`3.4e-13` for Stillinger-Weber and `3.3e-16` for Tersoff. Morse and ZBL
-use the same half-list. The old `PairListCache` and its private cell
-walk are gone.
+by neighbour index, then discarded. Morse and ZBL use the same
+half-list.
 EMT now follows the same OpenMP threshold as this layer: below
 `rgpot::kTeamMinAtoms` (8192 atoms by default) it stays on one thread,
 and from `rgpot::kTeamMinAtoms` up it
