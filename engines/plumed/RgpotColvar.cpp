@@ -169,9 +169,9 @@ void Rgpot::calculate() {
       }
     }
   } else {
-    // Kernels apply the minimum image to the cell they are given. A cube
-    // wider than twice the cluster plus the cutoff keeps every real pair
-    // and no periodic image.
+    // Kernels are periodic in the cell they are given. A cube wider than
+    // twice the cluster plus the cutoff keeps every real pair and no
+    // periodic image.
     double lo[3] = {positions[0][0], positions[0][1], positions[0][2]};
     double hi[3] = {lo[0], lo[1], lo[2]};
     for (const Vector &p : positions) {

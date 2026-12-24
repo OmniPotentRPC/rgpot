@@ -1227,8 +1227,7 @@ The default turns an ASE geometry into a kernel call with the same energy as the
 infinite system.
 `tile_short_cells` false does that only for a kernel that sums every image
 inside the cutoff, including an atom's own images.
-A kernel that keeps one minimum image, or one layer of neighbouring cells, does
-not.
+A kernel that keeps one minimum image does not.
 A kernel that refuses a short cell raises.
 
 - With `tile_short_cells` left true, a periodic cell whose perpendicular width
@@ -1279,15 +1278,19 @@ The flag changes the short cell.
   (`CppCore/rgpot/ExprPot/ExprPot.cc` and `CppCore/rgpot/SumPot/SumPot.cc`).
   The short cell matches the tiled result only when every enabled term does.
 
-These kernels keep one image, or one layer of neighbouring cells, so the short
-cell does not match a sum of every image inside the cutoff.
+`EMTPot` refuses a short cell instead.
+Its list visits one layer of neighbouring cells, so every height of the cell has
+to exceed twice the reach of the list, 10.97 Angstrom for copper.
+A lower cell raises `ValueError` with a message that starts `EMTPot:` and gives
+the height that is needed (`CppCore/rgpot/EMT/Asap/CellList.cpp`).
+The calculator tiles such a cell while `tile_short_cells` is true.
+
+These kernels keep one image, so the short cell does not match a sum of every
+image.
 
 - `D2CpmdPot` folds each pair once (`CppCore/rgpot/D2Pot/D2CpmdPot.cc`).
   The calculator does not tile it, because its cutoff entry is 0.
   The energy is that one image.
-- `EMTPot` visits one layer of neighbouring cells and 27 translations
-  (`CppCore/rgpot/EMT/Asap/CellList.cpp`).
-  A cell thinner than the cutoff can hold an image that layer does not visit.
 - `WaterHPot` wraps each leg to the nearest image and has no cutoff
   (`CppCore/rgpot/fortran/rgpot_water_h.f90`).
   The calculator does not tile it.
@@ -2994,8 +2997,9 @@ A file in Angstrom needs `--length-units A`.
 
 With a periodic box, `RGPOT` passes PLUMED's cell to the potential, orthogonal
 or triclinic, with the positions wrapped into it.
-The potential takes the minimum image, so its cutoff must be shorter than half
-of every cell width.
+The potential decides about a cell narrower than twice its cutoff.
+Most kernels sum every image inside the cutoff, `EMT` refuses the cell, and the
+list in [ASE](https://rgpot.rgoswami.me/howto/ase.html) names the kernels that keep one image.
 The box derivatives are \(-V\sigma\) from the potential's stress, so the
 pressure under `BIASVALUE` includes the rgpot virial and NPT runs are correct.
 A potential without a stress stops on a periodic cell with `returns no stress`
@@ -5962,8 +5966,8 @@ eV/Angstrom and stresses are eV/Angstrom^3 unless a section says otherwise.
 
 #### What it is and how to reach it
 
-`LJ` is the 12-6 Lennard-Jones potential, cut and shifted at a cutoff, with the
-minimum image convention in all three directions.
+`LJ` is the 12-6 Lennard-Jones potential, cut and shifted at a cutoff, periodic
+in all three directions.
 Use it for noble-gas style systems and as a stiff, cheap reference pair
 potential in periodic cells.
 In C++ it is `rgpot::LJPot`, built from `rgpot::LJConfig` (header
@@ -5994,7 +5998,9 @@ computes, for every pair with `r` up to the cutoff:
   respect to `r`.
 
 Pairs beyond the cutoff contribute nothing.
-The cell must be given, since every pair uses its minimum image.
+The cell must be given.
+Every periodic image inside the cutoff contributes, an atom's own images
+included.
 The call writes the stress only when `ForceInput::compute_stress` is set.
 Atomic numbers are not read.
 
@@ -6290,7 +6296,8 @@ From `CppCore/rgpot/Morse/MorsePot.hpp` and `MorsePot.cc`, for every pair with
   `2 De a (1 - e^-x) e^-x`, and the force on the pair is minus that along the
   pair.
 
-The minimum image is used in every direction on an orthogonal or sheared cell.
+Every periodic image inside the cutoff contributes, on an orthogonal or sheared
+cell, an atom's own images included.
 The call writes the stress only when `ForceInput::compute_stress` is set.
 Atomic numbers are not read.
 
@@ -6439,7 +6446,8 @@ repulsion and a negative `D` is an attraction.
 The constructor rejects a cutoff at which the pair energy or the pair force is
 not finite, whether or not `shift` is set.
 A non-finite energy, force or stress throws.
-The minimum image is taken in every direction.
+Every periodic image inside the cutoff contributes, an atom's own images
+included.
 With fewer than two million atoms the neighbour list is stored, and its skin is
 one fifth of the cutoff.
 An empty `pairs` list uses the five uniform coefficients and does not read
@@ -6698,8 +6706,8 @@ eV in the rows above.
 #### What it is and how to reach it
 
 `Buckingham` is the Buckingham exp-6 pair potential: an exponential repulsion
-and an `r^-6` attraction, cut at a finite range, with the minimum image in all
-three directions.
+and an `r^-6` attraction, cut at a finite range, periodic in all three
+directions.
 Use it where a host asks for `pair_style buck` and the coefficients are known
 for each species pair.
 In C++ it is `rgpot::BuckinghamPot`, built from `rgpot::BuckinghamConfig`
@@ -6735,6 +6743,8 @@ A pair at exactly the cutoff is included.
 The cell is required.
 The neighbour layer folds an orthorhombic cell with round-to-nearest images and
 a cell that is not orthorhombic with the general minimum image.
+A cell with a face spacing below twice the cutoff sums every image inside the
+cutoff instead, an atom's own images included.
 The call writes the stress only when `ForceInput::compute_stress` is set and the
 cell volume is positive.
 An empty species list does not read atomic numbers.
@@ -7186,8 +7196,8 @@ The in-tree `liblj_engine.so` (`engines/lj_engine.cpp`) passes the three
 parameters to `rgpot_lj_eval2`
 (`engines/lj_eval.cpp`), which builds an `LJ` kernel with `switch_width` 0.
 So the energy is that of `LJ` with the shift: for every pair with `r` up to the
-cutoff, `4 u0 [(psi/r)^12 - (psi/r)^6]` minus the same at the cutoff, with the
-minimum image in every direction.
+cutoff, every periodic image included, `4 u0 [(psi/r)^12 - (psi/r)^6]` minus the
+same at the cutoff.
 The positions, cell, energy and forces cross the plugin boundary in Angstrom and
 eV.
 A call writes no stress (`has_stress` is 0), the potential reports
@@ -7286,7 +7296,7 @@ GROMACS drop-in reference]].
 The constructor multiplies `u0` by `rgpot_md_kj_per_ev()` (96.48533212331
 kJ/mol per eV) and the two lengths by 0.1 nm per Angstrom (`CppCore/rgpot/ExternalPot/md_units.hpp`). With an empty `engine_path`
 the call runs an `LJ` kernel with
-`switch_width` 0 in Angstrom and eV, so the energy is the shifted `4 u0 [(psi/r)^12 - (psi/r)^6]` minus its value at the cutoff, with the minimum image, and the call writes the stress when `ForceInput::compute_stress`
+`switch_width` 0 in Angstrom and eV, so the energy is the shifted `4 u0 [(psi/r)^12 - (psi/r)^6]` minus its value at the cutoff, over every periodic image inside it, and the call writes the stress when `ForceInput::compute_stress`
 is set. With an
 `engine_path` the library must export `rgpot_engine_create`, `rgpot_engine_destroy` and `rgpot_md_native_force`;
 every call converts positions and cell to nanometres, passes them on, and
@@ -19918,8 +19928,7 @@ at most twice its cutoff is tiled.
 Set `tile_short_cells` false to pass that cell to the kernel.
 The short cell matches the tiled energy and forces only for a kernel that sums
 every image inside the cutoff, including an atom's own images.
-A kernel that keeps one minimum image, or one layer of neighbouring cells, does
-not.
+A kernel that keeps one minimum image does not.
 A kernel that refuses a short cell raises.
 `LJPot`, `MorsePot` and `EAMTablePot` still use one minimum image when every
 periodic face is wider than twice the cutoff.
@@ -19960,14 +19969,18 @@ forces.
   (`CppCore/rgpot/ExprPot/ExprPot.cc` and `CppCore/rgpot/SumPot/SumPot.cc`).
   The short cell matches the tiled result only when every enabled term does.
 
-These kernels keep one image, or one layer of neighbouring cells.
+`EMTPot` refuses a short cell instead.
+Its list visits one layer of neighbouring cells, so every height of the cell has
+to exceed twice the reach of the list, 10.97 Angstrom for copper.
+A lower cell raises `ValueError` with a message that starts `EMTPot:` and gives
+the height that is needed (`CppCore/rgpot/EMT/Asap/CellList.cpp`).
+The calculator tiles such a cell while `tile_short_cells` is true.
+
+These kernels keep one image.
 
 - `D2CpmdPot` folds each pair once (`CppCore/rgpot/D2Pot/D2CpmdPot.cc`).
   The calculator does not tile it, because its cutoff entry is 0.
   The energy is that one image.
-- `EMTPot` visits one layer of neighbouring cells and 27 translations
-  (`CppCore/rgpot/EMT/Asap/CellList.cpp`).
-  A cell thinner than the cutoff can hold an image that layer does not visit.
 - `WaterHPot` wraps each leg to the nearest image and has no cutoff
   (`CppCore/rgpot/fortran/rgpot_water_h.f90`).
   The calculator does not tile it.
