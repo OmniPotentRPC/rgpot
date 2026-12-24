@@ -2051,11 +2051,12 @@ explicit TIP4PPot(const WaterConfig &config);
 - Outputs :: flexible TIP4P water.
   For N molecules the first 2N atoms are the hydrogens, two per molecule in
   molecule order, and the last N atoms are the oxygens.
-  Atomic numbers are not read.
+  A null species pointer names no element, and only the count is checked.
   Zero atoms give zero energy.
 - Errors :: the force call throws =std::invalid_argument= when the atom count is
-  not a multiple of 3, for a singular cell, for a coordinate that is not finite
-  and when the cutoff reaches past 1024 images along an axis or 262144 in all.
+  not a multiple of 3, when an atomic number does not follow that order, for a
+  singular cell, for a coordinate that is not finite and when the cutoff reaches
+  past 1024 images along an axis or 262144 in all.
   It throws =std::domain_error= when two oxygens coincide.
 
 *** =rgpot::SPCEPot=
@@ -2070,7 +2071,6 @@ explicit SPCEPot(const WaterConfig &config);
 - Units :: energy in eV, forces in eV/Angstrom.
 - Outputs :: flexible SPC/E water with the CCL intramolecular term, in the atom
   order of =rgpot::TIP4PPot=.
-  Atomic numbers are not read.
 - Errors :: those of =rgpot::TIP4PPot=.
 
 *** =rgpot::TIP4PPtPot=
@@ -2086,13 +2086,13 @@ explicit TIP4PPtPot(const WaterConfig &config);
 - Outputs :: flexible SPC/E water on platinum (Zhu-Philpott).
   The hydrogens come first in pairs, then one oxygen per pair, then the platinum
   atoms.
-  The leading run of atomic number 1, read two atoms at a time, sets the number
-  of molecules.
+  The leading run of atomic number 1, two atoms per molecule, sets the number of
+  molecules.
   The metal is a mirror in the plane =z = 0=.
 - Errors :: the force call throws =std::invalid_argument= for null atomic
-  numbers, when the hydrogen pairs run past the last atom, when the atom count
-  is smaller than the water atoms and for a cell that the mirror does not map
-  onto itself.
+  numbers, for an odd number of leading hydrogens, when the atom count is
+  smaller than the water atoms, when an atomic number does not follow the order,
+  and for a cell that the mirror does not map onto itself.
   It throws =std::domain_error= when an oxygen lies in the mirror plane or
   coincides with a platinum atom.
   The errors of the cell, the coordinates and coinciding oxygens are those of

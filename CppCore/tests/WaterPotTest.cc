@@ -152,6 +152,70 @@ TEST_CASE("TIP4P-Pt energy on one water and one platinum", "[water]") {
   }
 }
 
+namespace {
+
+/// Energy of the atoms @p pos with atomic numbers @p z, or none when null.
+double energyOf(const auto &pot, const std::vector<double> &pos, const int *z) {
+  const double box[9] = {40, 0, 0, 0, 40, 0, 0, 0, 40};
+  std::vector<double> forces(pos.size(), 0.0);
+  rgpot::ForceOut out{};
+  out.F = forces.data();
+  pot.forceImpl(
+      {.nAtoms = pos.size() / 3, .pos = pos.data(), .atmnrs = z, .box = box},
+      &out);
+  return out.energy;
+}
+
+void requireRefused(const auto &pot, const std::vector<double> &pos,
+                    const std::vector<std::vector<int>> &orders) {
+  for (const auto &z : orders) {
+    INFO("atomic numbers " << Catch::rangeToString(z));
+    CHECK_THROWS_AS(energyOf(pot, pos, z.data()), std::invalid_argument);
+  }
+}
+
+} // namespace
+
+TEST_CASE("A water potential refuses atoms out of its order",
+          "[water][elements]") {
+  // Two molecules, H H H H O O, 3 angstrom apart.
+  const std::vector<double> water = {0.80, 0.10, 0.50, -0.70, 0.05, 0.55,
+                                     3.80, 0.10, 0.50, 2.30,  0.05, 0.55,
+                                     0.0,  0.0,  0.0,  3.0,   0.0,  0.0};
+  const std::vector<int> right = {1, 1, 1, 1, 8, 8};
+  const std::vector<std::vector<int>> wrong = {
+      {8, 1, 1, 8, 1, 1}, {1, 1, 8, 1, 1, 8},  {8, 8, 1, 1, 1, 1},
+      {1, 1, 1, 1, 1, 1}, {1, 1, 1, 1, 8, 16}, {1, 1, 1, 9, 8, 8},
+      {0, 1, 1, 1, 8, 8}};
+  const auto check = [&](const auto &pot) {
+    const double energy = energyOf(pot, water, right.data());
+    REQUIRE(std::isfinite(energy));
+    // A caller that names no element answers for the order.
+    REQUIRE(energyOf(pot, water, nullptr) == energy);
+    requireRefused(pot, water, wrong);
+  };
+  SECTION("TIP4P") { check(rgpot::TIP4PPot{}); }
+  SECTION("SPC/E") { check(rgpot::SPCEPot{}); }
+  SECTION("TIP4P-Pt") {
+    const rgpot::TIP4PPtPot pot;
+    const std::vector<double> pos = {0.80, 0.10, 2.50, -0.70, 0.05, 2.55,
+                                     0.0,  0.0,  2.0,  0.0,   0.0,  0.0};
+    const std::vector<int> z = {1, 1, 8, 78};
+    REQUIRE(std::isfinite(energyOf(pot, pos, z.data())));
+    requireRefused(pot, pos,
+                   {{1, 6, 8, 78},
+                    {1, 8, 1, 78},
+                    {8, 1, 1, 78},
+                    {1, 1, 78, 8},
+                    {1, 1, 8, 79},
+                    {1, 1, 8, 1},
+                    {78, 1, 1, 8},
+                    {1, 1, 1, 8},
+                    {8, 78, 78, 78}});
+    REQUIRE_THROWS_AS(energyOf(pot, pos, nullptr), std::invalid_argument);
+  }
+}
+
 TEST_CASE("computePt keeps an LJ pair when one atom is fixed", "[water][pt]") {
   auto evalPair = [](bool fixed0, bool fixed1) {
     PtLjProbe pot;

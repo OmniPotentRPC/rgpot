@@ -1,4 +1,5 @@
 #include "rgpot/Water/WaterPots.hpp"
+#include "rgpot/elements.hpp"
 #include "rgpot/stress.hpp"
 
 #include "rgpot/Water/spce_ccl.hpp"
@@ -12,7 +13,7 @@
 namespace rgpot {
 namespace {
 
-constexpr uint64_t kKernelVersion = 2;
+constexpr uint64_t kKernelVersion = 3;
 
 uint64_t hashWater(uint64_t kind, const WaterConfig &config) {
   Fnv1a fp;
@@ -31,6 +32,16 @@ void prepare(const ForceInput &in, ForceOut *out) {
   out->energy = 0.0;
   out->variance = 0.0;
   clearStress(out);
+}
+
+/// The order of the molecular kernels: both hydrogens of each molecule in
+/// turn, then the oxygens.
+void requireWater(const char *pot, const ForceInput &in,
+                  std::size_t molecules) {
+  constexpr const char *order =
+      "the order is the hydrogens in pairs, then the oxygens";
+  elements::require(pot, in.atmnrs, 0, 2 * molecules, 1, order);
+  elements::require(pot, in.atmnrs, 2 * molecules, 3 * molecules, 8, order);
 }
 
 forcefields::Cell cellOf(const ForceInput &in) {
@@ -80,6 +91,7 @@ void TIP4PPot::forceImpl(const ForceInput &in, ForceOut *out) const {
     throw std::invalid_argument(
         "TIP4PPot expects atoms ordered as hydrogen pairs then oxygens");
   }
+  requireWater("TIP4PPot", in, in.nAtoms / 3);
   double energy = 0.0;
   {
     std::lock_guard<std::mutex> lock(m_impl->mtx);
@@ -106,6 +118,7 @@ void SPCEPot::forceImpl(const ForceInput &in, ForceOut *out) const {
     throw std::invalid_argument(
         "SPCEPot expects atoms ordered as hydrogen pairs then oxygens");
   }
+  requireWater("SPCEPot", in, in.nAtoms / 3);
   double energy = 0.0;
   {
     std::lock_guard<std::mutex> lock(m_impl->mtx);
@@ -133,9 +146,9 @@ void TIP4PPtPot::forceImpl(const ForceInput &in, ForceOut *out) const {
   }
   int hydrogens = 0;
   while (hydrogens < n && in.atmnrs[hydrogens] == 1) {
-    hydrogens += 2;
+    ++hydrogens;
   }
-  if (hydrogens > n) {
+  if (hydrogens % 2 != 0) {
     throw std::invalid_argument(
         "TIP4PPtPot expects hydrogens in pairs at the front");
   }
@@ -145,6 +158,11 @@ void TIP4PPtPot::forceImpl(const ForceInput &in, ForceOut *out) const {
     throw std::invalid_argument(
         "TIP4PPtPot atom count does not match the water and platinum split");
   }
+  requireWater("TIP4PPtPot", in, static_cast<std::size_t>(nWater));
+  elements::require(
+      "TIP4PPtPot", in.atmnrs, in.nAtoms - static_cast<std::size_t>(nPt),
+      in.nAtoms, 78,
+      "platinum follows the water, and the metal has no other parameters");
   double energy = 0.0;
   {
     std::lock_guard<std::mutex> lock(m_impl->mtx);
