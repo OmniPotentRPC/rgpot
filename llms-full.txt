@@ -43320,21 +43320,22 @@ towncrier marker.
 
 ## Unreleased
 
-`ORCACPot` loads the released orcac session interface.
-`subprojects/orcac.wrap` fetches the v0.1.1 archive.
-A library that still exports the older calls is refused, and the message
-names the version that was found and v0.1.1.
-`ORCAParams.keepFiles` is passed through.
-A separate blocks field cannot be expressed, and setting one is an error.
+`ORCACPot` and the `orca` arm of `rgpot::makePotential` load the session interface of orcac 0.1.1, which `subprojects/orcac.wrap` fetches as a release archive. A liborcac with the older struct interface is refused, and the message names the version that was found and 0.1.1.
+`ORCACConfig.blocks` is an error when it is set. Its text belongs in `keywords`: a value that starts with `!` or `%`, or that has several lines, goes into the ORCA input as it is, so simple keywords beside a block need a line that starts with `!`.
+`ORCACConfig.maxcore_mb` defaults to 1024 and writes a `%maxcore` line. The default was 0, which leaves the line out.
+`ORCACConfig.method` may hold several words, and the `orca` arm no longer splits the method and the keywords, so ORCA gets the words in the order they were given.
+The `orca` arm hands the whole `PotentialConfig` to the library. From `common` it takes the method, basis, charge and multiplicity that the arm leaves open, and the relativity keyword. A field of `common` that has no ORCA keyword (plane-wave cutoff, k-point mesh, smearing, SCF thresholds, dispersion) and any `commonPatch` are errors. All of these were ignored.
+`ORCAParams.keepFiles` and the new `ORCACConfig.keep_files` keep the run directory. `keepFiles` was refused.
 
 `subprojects/mopacc.wrap`, `qmcpackc.wrap` and `libxckernel.wrap` fetch
 released archives. mopacc is v0.2.2, qmcpackc is v0.2.3 and libxckernel
 is v0.7.0.
 
-The installed header `include/rgpot/vesin/vesin.h` is no longer shipped.
-Pair search is linkcell, loaded at run time, and the minimum image wrap is
-minimage. rgpot does not compile or ship vesin. A metatomic or UMA package
-that imports vesin still brings that wheel itself.
+The C++ soversion of `librgpot` is 12. `ORCACConfig` has the new field `keep_files`, and the exported `ORCACPot` constructor takes that struct by value, so a program compiled against 3.10.0 has to be compiled again. It does not load `librgpot.so.12`.
+
+rgpot does not compile or ship vesin any more. The installed headers `rgpot/vesin/vesin.h`, `rgpot/nlist/vesin_visit.hpp` and `rgpot/MetatomicPot/vesin_compat.hpp`, the CMake target `rgpot::vesin` and the Meson variables `vesin_dep`, `vesin_hdr_dep`, `vesin_int` and `vesin_f_dep` are gone. A project that compiles against vesin has to find it itself.
+Pair search is linkcell, loaded at run time, and the minimum image wrap is minimage. The public neighbour query is `rgpot::nlist::build` in C++ and `rgpot/nlist/rgpot_nlist.h` in C.
+A metatomic or UMA package that imports vesin still brings that wheel itself.
 
 ---
 

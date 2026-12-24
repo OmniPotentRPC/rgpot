@@ -1,0 +1,1 @@
+The C++ soversion of `librgpot` is 12. `ORCACConfig` has the new field `keep_files`, and the exported `ORCACPot` constructor takes that struct by value, so a program compiled against 3.10.0 has to be compiled again. It does not load `librgpot.so.12`.
