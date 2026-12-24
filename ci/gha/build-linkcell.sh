@@ -35,10 +35,7 @@ esac
 src="${RUNNER_TEMP:-${TMPDIR:-/tmp}}/linkcell-$rev"
 
 if [ ! -f "$src/Cargo.toml" ]; then
-  mkdir -p "$src"
-  git -C "$src" init --quiet
-  git -C "$src" fetch --quiet --depth 1 "$url" "$rev"
-  git -C "$src" checkout --quiet FETCH_HEAD
+  bash "$root/ci/gha/fetch-pinned.sh" "$src" "$url" "$rev"
 fi
 # The header librgpot was compiled against is the one of this commit.
 cmp "$src/$header" "$root/third_party/linkcell/linkcell.h"
