@@ -143,7 +143,7 @@ html_context = {
     "source_user": "OmniPotentRPC",
     "source_repo": "rgpot",
     "source_version": "main",
-    "source_docs_path": "/docs/source/",
+    "source_docs_path": "/docs/orgmode/",
 }
 
 html_sidebars = {
@@ -181,7 +181,17 @@ def _doxyrest_unrendered(app, env, node, contnode):
     return None
 
 
+def _link_org_chapter(app, pagename, templatename, context, doctree):
+    """Point the edit link at the chapter, omitting generated reference pages."""
+    from pathlib import Path
+
+    chapter = Path(app.srcdir).parent / "orgmode" / f"{pagename}.org"
+    if context.get("page_source_suffix"):
+        context["page_source_suffix"] = ".org" if chapter.is_file() else None
+
+
 def setup(app):
+    app.connect("html-page-context", _link_org_chapter)
     from pygments.lexers.special import TextLexer
 
     # Pygments has no LAMMPS input lexer.
