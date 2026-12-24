@@ -223,13 +223,38 @@ PATH", when =ORCAPot::probeAvailable()= is false.
 It is in every =librgpot= and does not need the =with_orca= option.
 It dlopens the released =liborcac= and keeps one session.
 =rgpot::makePotential= builds it for the =orca= arm and passes the whole
-=PotentialConfig=, so the library lowers =common= and refuses a field it cannot
-express.
+=PotentialConfig=, so the library fills what the arm leaves open from =common=
+and refuses a field that has no ORCA keyword.
+[[file:../reference/cpp_backends.org][The backend reference]] lists both groups.
 A caller can also construct =ORCACPot= from an =ORCACConfig=.
 That struct holds the same choices as =ORCAConfig=, with the same defaults.
 =blocks= is not one of them: a non-empty value is an error, and the text belongs
-in =keywords=, which the library copies verbatim, including lines that start
-with the ORCA keyword mark or =%=.
+in =keywords=.
+The words of a one-line =keywords= join the =!= line.
+A value that starts with =!= or =%=, or that has several lines, is copied as it
+is, so simple keywords in it need a line that starts with =!=:
+
+#+attr_rgpot: run link=rgpot
+#+begin_src cpp
+#include <cstdio>
+
+#include "rgpot/ORCACPot/ORCACPot.hpp"
+
+int main() {
+  rgpot::ORCACConfig cfg;
+  cfg.method = "PBE0";
+  cfg.basis = "def2-SVP";
+  cfg.keywords = "! TightSCF\n"
+                 "%scf\n"
+                 "  MaxIter 300\n"
+                 "end";
+  rgpot::ORCACPot pot(cfg);
+  if (!pot.available()) {
+    std::printf("no session: %s\n", pot.loadError().c_str());
+  }
+  return 0;
+}
+#+end_src
 
 Coordinates at the C boundary are Angstrom.
 Energy there is Hartree and the gradient is
@@ -244,4 +269,5 @@ version that was found and 0.1.1.
 The header rgpot builds against is a vendored copy of that release, pinned in
 =CppCore/rgpot/ORCACPot/orcac.h.pin=.
 =subprojects/orcac.wrap= fetches the release archive.
-=-Dorcac_main=enabled= builds that library and runs the arm against =tests/data/fake_orca.sh=.
+=-Dorcac_main=enabled= builds that library and runs the arm against the =fake_orca.sh=
+of the archive.

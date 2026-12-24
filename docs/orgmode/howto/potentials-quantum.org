@@ -1705,7 +1705,7 @@ written as an =ORCAParams= message.
 Defaults are charge 0, multiplicity 1, nprocs 1, maxcore 1024 MB, timeout 3600
 seconds, restart on and =keep_files= off.
 A non-empty =blocks= string is an error: that text belongs in =keywords=, which
-the library copies verbatim.
+the library copies as it is when it starts with =!= or =%= or has several lines.
 There is no runnable example on this page: a force needs =liborcac= and an ORCA
 executable, and this tree does not ship a numerical ORCA result.
 

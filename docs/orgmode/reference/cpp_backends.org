@@ -905,8 +905,7 @@ It is in every =librgpot= and needs neither ORCA nor =liborcac= to build.
 Parameters are a flat Cap'n Proto message, either =ORCAParams= or a
 =PotentialConfig= whose union is the =orca= arm.
 The header it builds against,
-=CppCore/rgpot/ORCACPot/orcac.h=, is a vendored copy of =include/orcac.h= from
-orcac 0.1.1, pinned in =CppCore/rgpot/ORCACPot/orcac.h.pin=.
+=CppCore/rgpot/ORCACPot/orcac.h=, is the public header of orcac 0.1.1, pinned in =CppCore/rgpot/ORCACPot/orcac.h.pin=.
 The =OrcacHeaderPin= test checks the copy against the pin, and
 =subprojects/orcac.wrap= fetches that release archive.
 =CppCore/tests/orcac_abi1_exports.txt= lists the dynamic symbols. orcac 0.1.1
@@ -919,13 +918,14 @@ names the version that was found and 0.1.1.
 
 - Inputs :: the =ORCAParams= fields: =method= (the method text, which may hold
   several words), =basis= (empty for a composite method), =keywords= (further
-  keywords, copied verbatim, including lines that start with the ORCA keyword
-  mark or =%= and lines that span more than one line), =executable= (empty lets
-  =liborcac= search),
+  keywords), =executable= (empty lets =liborcac= search),
   =scratch_dir= (empty uses the library default), =charge= (default 0), =multiplicity= (default 1), =nprocs= (default 1), =maxcore_mb=
   (default 1024; 0 omits =%maxcore=),
   =timeout_s= (default 3600; 0 waits with no limit), =restart= (default true), =keep_files=
   (default false) and =engine_path=, the library to open.
+  The words of a one-line =keywords= join the =!= line of the ORCA input.
+  A value that starts with =!= or =%=, or that has several lines, is copied as
+  it is, so simple keywords in it need a line that starts with =!=.
   =blocks= has no field in =ORCAParams=.
 - Units :: =maxcore_mb= in MB per process, =timeout_s= in seconds per ORCA run.
 - Outputs :: a plain struct read by =rgpot::ORCACPot=.
@@ -934,8 +934,15 @@ names the version that was found and 0.1.1.
   =liborcac= checks the other fields when the session is created.
 
 The =orca= arm of =rgpot::makePotential= passes the whole =PotentialConfig= to
-=liborcac=, which lowers =common= and refuses a field it cannot express.
+=liborcac=.
 Values set on the arm win.
+For an empty method the library takes the only entry of =common.xcFunctionals=,
+for an empty basis =common.basisSet=, for a charge of 0 =common.charge= and for
+a multiplicity of 1 =common.spinMultiplicity=.
+It puts =common.relativityMethod= (ZORA, DKH, DKH2 or X2C) in front of the
+keywords, and refuses it when =keywords= is copied as it is.
+A plane-wave cutoff, a k-point mesh, smearing, SCF thresholds and dispersion
+settings in =common= are errors, and so is a =commonPatch=.
 =keepFiles= is passed through.
 
 *** =rgpot::ORCACPot=
@@ -943,9 +950,15 @@ Values set on the arm win.
 #+attr_rgpot: signature
 #+begin_src cpp
 explicit ORCACPot(ORCACConfig config);
+ORCACPot(const void *config_words, std::size_t n_words, ORCACConfig summary);
 #+end_src
 
 - Inputs :: =config=, an =rgpot::ORCACConfig=.
+  The second constructor takes
+  =config_words=, a flat =PotentialConfig= message of =n_words= words of 8 bytes
+  whose union is the =orca= arm.
+  =liborcac= reads that message alone.
+  =summary= is what =config()= returns, and its =engine_path= names the library.
   A non-empty =engine_path= is the only library tried.
   Otherwise the search is =ORCAC_LIBRARY= and =RGPOT_ORCAC_ENGINE= when set,
   then =liborcac.so.1= (Linux), =liborcac.so=, =./liborcac.so=, the =.dylib=
@@ -962,7 +975,7 @@ explicit ORCACPot(ORCACConfig config);
   The destructor calls =orcac_session_destroy=.
 - Errors :: the constructor does not throw when =liborcac= is missing, lacks
   =orcac_session_create= or another session call it uses, reports a C ABI other
-  than 1, or refuses the session.
+  than 1, or refuses the session, and when the message is empty.
   It records the reason in =loadError()= and the first force throws
   =std::runtime_error= with it.
   A force throws
@@ -1054,8 +1067,8 @@ test requires the refusal to name both versions.
 With =-Dorcac_main=enabled= the test build compiles =liborcac= from the archive
 in =subprojects/orcac.wrap=.
 =OrcacMainExports= checks its exports.
-=PotentialFactoryTest= then runs the arm against that library and
-=tests/data/fake_orca.sh=, which copies =orca6_water.engrad=.
+=PotentialFactoryTest= then runs the arm against that library and the
+=fake_orca.sh= of the archive, a script that copies the recorded =orca6_water.engrad=.
 The same case covers a failed run, a run that passes its time limit, and two
 sessions at once.
 
