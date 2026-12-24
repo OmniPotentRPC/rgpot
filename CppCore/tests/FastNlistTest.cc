@@ -174,13 +174,52 @@ double shortest_periodic_face(const double *box,
 
 enum class CutRule { Strict, Inclusive };
 
+// Scan adds each lattice component in turn. That is the displacement the
+// pair energies accumulate. Stored adds the shift as one sum and then the
+// separation, which is the length a stored table keeps.
+enum class Displace { Scan, Stored };
+
+void place_image(ImageHit &hit, const std::vector<double> &pos,
+                 const double *box, Displace how) {
+  const std::size_t i = static_cast<std::size_t>(hit.i);
+  const std::size_t j = static_cast<std::size_t>(hit.j);
+  if (how == Displace::Scan) {
+    hit.dx = (pos[3 * j] - pos[3 * i]) + static_cast<double>(hit.sa) * box[0] +
+             static_cast<double>(hit.sb) * box[3] +
+             static_cast<double>(hit.sc) * box[6];
+    hit.dy = (pos[3 * j + 1] - pos[3 * i + 1]) +
+             static_cast<double>(hit.sa) * box[1] +
+             static_cast<double>(hit.sb) * box[4] +
+             static_cast<double>(hit.sc) * box[7];
+    hit.dz = (pos[3 * j + 2] - pos[3 * i + 2]) +
+             static_cast<double>(hit.sa) * box[2] +
+             static_cast<double>(hit.sb) * box[5] +
+             static_cast<double>(hit.sc) * box[8];
+    hit.r2 = (hit.dx * hit.dx + hit.dy * hit.dy) + hit.dz * hit.dz;
+    return;
+  }
+  hit.dx = pos[3 * j] - pos[3 * i];
+  hit.dy = pos[3 * j + 1] - pos[3 * i + 1];
+  hit.dz = pos[3 * j + 2] - pos[3 * i + 2];
+  hit.dx += static_cast<double>(hit.sa) * box[0] +
+            static_cast<double>(hit.sb) * box[3] +
+            static_cast<double>(hit.sc) * box[6];
+  hit.dy += static_cast<double>(hit.sa) * box[1] +
+            static_cast<double>(hit.sb) * box[4] +
+            static_cast<double>(hit.sc) * box[7];
+  hit.dz += static_cast<double>(hit.sa) * box[2] +
+            static_cast<double>(hit.sb) * box[5] +
+            static_cast<double>(hit.sc) * box[8];
+  hit.r2 = hit.dx * hit.dx + hit.dy * hit.dy + hit.dz * hit.dz;
+}
+
 // Every image whose distance meets `rule`, for a half list. Strict keeps
-// distance strictly below the cutoff, which is what nlist::build stores.
+// distance strictly below the cutoff, which is what the stored list keeps.
 // Inclusive keeps the cutoff itself, which is what the pair energies use.
 std::vector<ImageHit> images_within(const std::vector<double> &pos,
                                     const double *box,
                                     const std::array<bool, 3> &periodic,
-                                    double cutoff, CutRule rule) {
+                                    double cutoff, CutRule rule, Displace how) {
   const std::size_t n = pos.size() / 3;
   int nmax[3];
   shift_limits(box, periodic, cutoff, nmax);
@@ -202,19 +241,7 @@ std::vector<ImageHit> images_within(const std::vector<double> &pos,
             hit.sa = sa;
             hit.sb = sb;
             hit.sc = sc;
-            hit.dx = (pos[3 * j] - pos[3 * i]) +
-                     static_cast<double>(sa) * box[0] +
-                     static_cast<double>(sb) * box[3] +
-                     static_cast<double>(sc) * box[6];
-            hit.dy = (pos[3 * j + 1] - pos[3 * i + 1]) +
-                     static_cast<double>(sa) * box[1] +
-                     static_cast<double>(sb) * box[4] +
-                     static_cast<double>(sc) * box[7];
-            hit.dz = (pos[3 * j + 2] - pos[3 * i + 2]) +
-                     static_cast<double>(sa) * box[2] +
-                     static_cast<double>(sb) * box[5] +
-                     static_cast<double>(sc) * box[8];
-            hit.r2 = (hit.dx * hit.dx + hit.dy * hit.dy) + hit.dz * hit.dz;
+            place_image(hit, pos, box, how);
             if (!(hit.r2 > 0.0)) {
               continue;
             }
@@ -249,30 +276,41 @@ bool image_less(const ImageHit &a, const ImageHit &b) {
   return a.sc < b.sc;
 }
 
-// The stored list and the double loop name the same pairs. Shifts and
-// distances are the values of that loop, so a missing image or a flipped
-// shift fails here rather than as a small energy error.
+// The double loop and the walk name the same pairs. The walk loads
+// linkcell for every size. Shifts and distances are the values of the
+// loop, so a missing image or a flipped shift fails here rather than as
+// a small energy error.
 void require_linkcell_pairs(const std::vector<double> &pos, const double *box,
                             const std::array<bool, 3> &periodic,
                             double cutoff) {
-  auto ref = images_within(pos, box, periodic, cutoff, CutRule::Strict);
-  rgpot::nlist::Table table;
+  auto ref = images_within(pos, box, periodic, cutoff, CutRule::Strict,
+                           Displace::Stored);
   rgpot::nlist::Query query;
   query.cutoff = cutoff;
   query.periodic = periodic;
   query.cut = rgpot::nlist::Cut::Strict;
-  rgpot::nlist::build(table, pos.data(), pos.size() / 3, box, query);
+  query.fields.vectors = false;
+  rgpot::nlist::Walk walk(pos.data(), pos.size() / 3, box, query);
+  constexpr std::size_t cap = 256;
+  std::vector<std::int32_t> first(cap);
+  std::vector<std::int32_t> second(cap);
+  std::vector<std::int32_t> shift(cap * 3);
+  std::vector<double> distance(cap);
   std::vector<ImageHit> got;
-  got.reserve(table.size());
-  for (std::size_t p = 0; p < table.size(); ++p) {
-    ImageHit hit;
-    hit.i = table.first[p];
-    hit.j = table.second[p];
-    hit.sa = table.shift[3 * p];
-    hit.sb = table.shift[3 * p + 1];
-    hit.sc = table.shift[3 * p + 2];
-    hit.distance = table.distance[p];
-    got.push_back(hit);
+  bool done = false;
+  while (!done) {
+    rgpot::nlist::Buffers buf{first, second, shift, {}, distance, {}};
+    const std::size_t nwrite = walk.pull(buf, done);
+    for (std::size_t p = 0; p < nwrite; ++p) {
+      ImageHit hit;
+      hit.i = first[p];
+      hit.j = second[p];
+      hit.sa = shift[3 * p];
+      hit.sb = shift[3 * p + 1];
+      hit.sc = shift[3 * p + 2];
+      hit.distance = distance[p];
+      got.push_back(hit);
+    }
   }
   std::sort(ref.begin(), ref.end(), image_less);
   std::sort(got.begin(), got.end(), image_less);
@@ -293,8 +331,8 @@ Oracle lj_oracle(const std::vector<double> &pos, const double *box,
   out.forces.assign(pos.size(), 0.0);
   const double a = std::pow(1.0 / cutoff, 6.0);
   const double shift = 4.0 * a * (a - 1.0);
-  for (const ImageHit &hit :
-       images_within(pos, box, periodic, cutoff, CutRule::Inclusive)) {
+  for (const ImageHit &hit : images_within(
+           pos, box, periodic, cutoff, CutRule::Inclusive, Displace::Scan)) {
     lj_accumulate(hit.i, hit.j, -hit.dx, -hit.dy, -hit.dz, hit.r2, 1.0, 1.0,
                   shift, out.forces, out.energy);
   }
@@ -309,8 +347,8 @@ Oracle morse_oracle(const std::vector<double> &pos, const double *box,
   const double gap = 1.0 - std::exp(-a * (cutoff - re));
   const double shift = De * gap * gap - De;
   const std::array<bool, 3> periodic{{true, true, true}};
-  for (const ImageHit &hit :
-       images_within(pos, box, periodic, cutoff, CutRule::Inclusive)) {
+  for (const ImageHit &hit : images_within(
+           pos, box, periodic, cutoff, CutRule::Inclusive, Displace::Scan)) {
     morse_accumulate(hit.i, hit.j, -hit.dx, -hit.dy, -hit.dz, hit.r2, De, a, re,
                      shift, out.forces, out.energy);
   }
