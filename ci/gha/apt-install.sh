@@ -35,7 +35,9 @@ for attempt in 1 2 3 4 5; do
   if [ "$status" -eq 0 ]; then
     exit 0
   fi
-  if printf '%s\n' "$out" | grep -q 'Unable to locate package\|has no installation candidate'; then
+  # Not from a pipe: grep -q leaves at the first match, and pipefail would
+  # count the SIGPIPE of the writer as "not found".
+  if grep -q 'Unable to locate package\|has no installation candidate' <<< "$out"; then
     exit 2
   fi
   echo "apt-get install failed (attempt ${attempt})" >&2

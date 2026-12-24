@@ -36,7 +36,7 @@ setup=(
 
 # Clang leaves the sanitizer runtime unresolved in shared objects, so
 # meson's default -Wl,--no-undefined fails the link.
-if "$cxx" --version 2>&1 | grep -qi clang; then
+if grep -qi clang < <("$cxx" --version 2>&1); then
   setup+=(-Db_lundef=false)
 fi
 

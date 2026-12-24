@@ -55,5 +55,5 @@ cmake -S "$work/gromacs-$version" -B "$work/build" -G Ninja \
   -DBUILD_TESTING=OFF
 cmake --build "$work/build" --target install -j "$(nproc 2>/dev/null || echo 2)"
 "$prefix/bin/gmx_d" --version | grep -E 'GROMACS version|Precision'
-ldd "$prefix"/lib*/libgromacs_d.so | grep -q librgpot_gromacs ||
+grep -q librgpot_gromacs < <(ldd "$prefix"/lib*/libgromacs_d.so) ||
   { echo "libgromacs_d.so does not link librgpot_gromacs" >&2; exit 1; }
