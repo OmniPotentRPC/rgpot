@@ -43233,6 +43233,11 @@ towncrier marker.
 
 ## Unreleased
 
+`subprojects/mopacc.wrap`, `qmcpackc.wrap` and `libxckernel.wrap` fetch
+released archives. mopacc is v0.2.2, qmcpackc is v0.2.3 and libxckernel
+is v0.7.0. `orcac.wrap` stays on the frozen pin. The v0.1.1 archive is a
+later C API, and the orca arm tests do not pass against it.
+
 The installed header `include/rgpot/vesin/vesin.h` is no longer shipped.
 Pair search is linkcell, loaded at run time, and the minimum image wrap is
 minimage. rgpot does not compile or ship vesin. A metatomic or UMA package
