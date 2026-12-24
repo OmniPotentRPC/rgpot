@@ -3529,11 +3529,19 @@ if get_option('with_tests')
                 depends: engine_table_depends,
                 workdir: meson.source_root(),
             )
-            # makePotential over the classical engine (plugin arm) and a
-            # stand-in liborcac ABI 1 (orca arm).
+            # makePotential over the classical engine (plugin arm), a
+            # stand-in for the released liborcac, and a stand-in that still
+            # exports the older struct calls.
             orcac_fake_engine = shared_library(
                 'orcac_fake_engine',
                 sources: ['tests/orcac_fake_engine.c'],
+                include_directories: _incdirs,
+                gnu_symbol_visibility: 'hidden',
+                install: false,
+            )
+            orcac_legacy_engine = shared_library(
+                'orcac_legacy_engine',
+                sources: ['tests/orcac_legacy_engine.c'],
                 include_directories: _incdirs,
                 gnu_symbol_visibility: 'hidden',
                 install: false,
@@ -3547,7 +3555,11 @@ if get_option('with_tests')
                 'RGPOT_FACTORY_ORCAC_FAKE',
                 orcac_fake_engine.full_path(),
             )
-            potential_factory_depends = [classical_engine, orcac_fake_engine]
+            potential_factory_env.set(
+                'RGPOT_FACTORY_ORCAC_LEGACY',
+                orcac_legacy_engine.full_path(),
+            )
+            potential_factory_depends = [classical_engine, orcac_fake_engine, orcac_legacy_engine]
             _orcac_exports = [
                 files('../scripts/check_engine_exports.py'),
                 files('tests/orcac_abi1_exports.txt'),
@@ -3565,13 +3577,15 @@ if get_option('with_tests')
                     kwargs: _rt_kw['OrcacFakeExports'],
                 )
             endif
-            # -Dorcac_main=enabled builds liborcac from the orcac commit of
-            # subprojects/orcac.wrap (the commit orcac.h.pin names) and runs
-            # the orca arm against it and orcac's fake_orca.sh replay.
+            # -Dorcac_main=enabled builds liborcac from the v0.1.1 archive in
+            # subprojects/orcac.wrap and runs the orca arm against it and
+            # that tree's tests/data/fake_orca.sh replay.
+            # schema_sync fetches a second archive only to compare the
+            # schema; the library builds without it.
             _orcac_main = subproject(
                 'orcac',
                 required: get_option('orcac_main'),
-                default_options: ['with_tests=false'],
+                default_options: ['with_tests=false', 'schema_sync=disabled'],
             )
             if _orcac_main.found()
                 _orcac_wrap = _fs.read('../subprojects/orcac.wrap')
@@ -3583,7 +3597,7 @@ if get_option('with_tests')
                 )
                 potential_factory_env.set(
                     'RGPOT_FACTORY_ORCAC_DATA',
-                    meson.global_source_root() / 'subprojects' / _orcac_tree / 'tests' / 'data' / 'orca',
+                    meson.global_source_root() / 'subprojects' / _orcac_tree / 'tests' / 'data',
                 )
                 potential_factory_depends += [_liborcac_main]
                 if _orcac_exports_py.found()

@@ -7,18 +7,19 @@
  * names.
  *
  * makePotential dispatches on the union arm of a PotentialConfig and returns
- * the potential that arm configures. The arm's own parameters decide
- * everything; the shared fields (common, commonPatch, neighborList,
- * rpcEndpoint, logPotentialCalls, emtRasmussenParameters) are not read,
- * matching the setPotentialConfig methods and the rpc/ *Configure helpers,
- * none of which reads them either.
+ * the potential that arm configures. The orca arm passes the whole message
+ * to liborcac, which lowers common itself. Every other arm reads its own
+ * parameters and not the shared fields (common, commonPatch, neighborList,
+ * rpcEndpoint, logPotentialCalls, emtRasmussenParameters), matching the
+ * setPotentialConfig methods and the rpc/ *Configure helpers.
  *
  * In-process arms: lj, morse, zbl, d2, d2cpmd, mullerBrown, composite (its
  * PotentialSpec terms as rgpot::rpc::potentialFromSpec builds them), cpmd and
  * nwchem (their frontends, which dlopen the split cpmdc and nwchemc engines),
- * mopac (MOPACPot), orca (ORCACPot over liborcac C ABI 1, ORCAParams
- * lowered onto its OrcaCConfig; keepFiles is refused; library from
- * ORCAC_LIBRARY, RGPOT_ORCAC_ENGINE, liborcac.so.1, liborcac.so),
+ * mopac (MOPACPot), orca (ORCACPot over the released liborcac session
+ * interface; the whole PotentialConfig is the message, and keepFiles is
+ * passed through; library from ORCAC_LIBRARY, RGPOT_ORCAC_ENGINE,
+ * liborcac.so.1, liborcac.so),
  * qmcpack (QMCPot over libqmcpackc on a POSIX host: the engine runs
  * QMCPACK and the reply is an energy with a standard error and no
  * forces; library from QMCPACKC_LIBRARY, RGPOT_QMCPACKC_ENGINE), lammps (the

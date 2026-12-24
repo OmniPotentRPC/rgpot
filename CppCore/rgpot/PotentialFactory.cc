@@ -57,7 +57,7 @@
 namespace rgpot {
 namespace {
 
-std::string lowered(std::string s) {
+[[maybe_unused]] std::string lowered(std::string s) {
   std::transform(s.begin(), s.end(), s.begin(),
                  [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
   return s;
@@ -213,57 +213,14 @@ std::unique_ptr<PotentialBase> mopacFrom(const ::MOPACParams::Reader &p) {
   return std::make_unique<MOPACPot>(c);
 }
 
-std::string trimmed(const std::string &s) {
-  const auto first = s.find_first_not_of(" \t\r\n");
-  if (first == std::string::npos)
-    return {};
-  return s.substr(first, s.find_last_not_of(" \t\r\n") - first + 1);
-}
-
-void appendWords(std::string &to, const std::string &words) {
-  if (words.empty())
-    return;
-  to += (to.empty() ? "" : " ") + words;
-}
-
-/// ORCAParams lowered onto the OrcaCConfig fields of liborcac ABI 1. orcac
-/// takes the method as one token, so words after the first join keywords
-/// ("UKS PBE0" is method UKS, keyword PBE0, the same `!` line for ORCA).
-/// Keywords on one line that does not start with '%' stay keywords, without
-/// a leading '!'. Otherwise each line starting with '!' joins keywords and
-/// the other lines are the verbatim blocks.
-ORCACConfig orcacFrom(const ::ORCAParams::Reader &p) {
-  if (p.getKeepFiles()) {
-    throw std::invalid_argument("makePotential: ORCACPot does not take ORCAParams "
-                                "keepFiles; liborcac ABI 1 always removes its "
-                                "run directory");
-  }
+/// The orca arm, copied for ORCACPot::config(). The message itself is what
+/// liborcac reads, including keywords that start with '!' or '%' or span
+/// lines, and including keepFiles. There is no blocks field to fill.
+ORCACConfig orcacSummary(const ::ORCAParams::Reader &p) {
   ORCACConfig c;
-  const std::string method = trimmed(p.getMethod().cStr());
-  const auto split = method.find_first_of(" \t");
-  c.method = method.substr(0, split);
-  if (split != std::string::npos)
-    appendWords(c.keywords, trimmed(method.substr(split)));
-  c.basis = trimmed(p.getBasis().cStr());
-  const std::string keywords = trimmed(p.getKeywords().cStr());
-  if (keywords.find('\n') == std::string::npos && keywords.rfind('%', 0) != 0) {
-    appendWords(c.keywords, trimmed(keywords.rfind('!', 0) == 0 ? keywords.substr(1)
-                                                                 : keywords));
-  } else {
-    std::size_t start = 0;
-    while (start <= keywords.size()) {
-      auto end = keywords.find('\n', start);
-      if (end == std::string::npos)
-        end = keywords.size();
-      const std::string line = keywords.substr(start, end - start);
-      const std::string word = trimmed(line);
-      if (word.rfind('!', 0) == 0)
-        appendWords(c.keywords, trimmed(word.substr(1)));
-      else if (!word.empty())
-        c.blocks += line + "\n";
-      start = end + 1;
-    }
-  }
+  c.method = p.getMethod().cStr();
+  c.basis = p.getBasis().cStr();
+  c.keywords = p.getKeywords().cStr();
   c.executable = p.getExecutable().cStr();
   c.scratch_dir = p.getScratchDir().cStr();
   c.charge = p.getCharge();
@@ -272,6 +229,7 @@ ORCACConfig orcacFrom(const ::ORCAParams::Reader &p) {
   c.maxcore_mb = p.getMaxcoreMb();
   c.timeout_s = p.getTimeoutS();
   c.restart = p.getRestart();
+  c.keep_files = p.getKeepFiles();
   return c;
 }
 
@@ -434,8 +392,12 @@ std::unique_ptr<PotentialBase> makePotential(const ::PotentialConfig::Reader &cf
   case ::PotentialConfig::UMA:
     return enginePot(engineCandidates("uma_engine", "", {"RGPOT_UMA_ENGINE"}),
                      flatMessage(cfg.getUma()), "uma");
-  case ::PotentialConfig::ORCA:
-    return std::make_unique<ORCACPot>(orcacFrom(cfg.getOrca()));
+  case ::PotentialConfig::ORCA: {
+    // The whole PotentialConfig, so liborcac lowers common and refuses a
+    // field it cannot express. The summary is only the orca arm.
+    const auto words = flatMessage(cfg);
+    return std::make_unique<ORCACPot>(words.data(), words.size(), orcacSummary(cfg.getOrca()));
+  }
   case ::PotentialConfig::QMCPACK:
 #ifdef RGPOT_HAS_QMC
     return std::make_unique<QMCPot>(rgpot::rpc::qmcConfigFrom(cfg.getQmcpack()));

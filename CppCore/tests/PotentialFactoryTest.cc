@@ -3,10 +3,10 @@
 
 // rgpot::makePotential: the in-process arms against the potentials built
 // directly, the plugin arm over the classical engine, the orca arm over a
-// stand-in liborcac ABI 1 and, when one is given, a liborcac built from
-// orcac main, and the arms this build cannot construct.
-// RGPOT_FACTORY_CLASSICAL_ENGINE and RGPOT_FACTORY_ORCAC_FAKE name the two
-// stand-in libraries.
+// stand-in for the released liborcac and, when one is given, liborcac from
+// the v0.1.1 archive, and the arms this build cannot construct.
+// RGPOT_FACTORY_CLASSICAL_ENGINE, RGPOT_FACTORY_ORCAC_FAKE and
+// RGPOT_FACTORY_ORCAC_LEGACY name the stand-in libraries.
 
 #include <array>
 #include <cmath>
@@ -99,6 +99,47 @@ std::string slurp(const std::filesystem::path &path) {
 std::filesystem::path scratchFile(const std::string &stem) {
   return std::filesystem::temp_directory_path() /
          (stem + "_" + std::to_string(static_cast<long>(getpid())));
+}
+
+/// The stand-in writes "kind <name>" and then the message as hex.
+struct OrcacLog {
+  std::string kind;
+  std::vector<capnp::word> words;
+};
+
+int hexNibble(char c) {
+  if (c >= '0' && c <= '9')
+    return c - '0';
+  if (c >= 'a' && c <= 'f')
+    return c - 'a' + 10;
+  return -1;
+}
+
+OrcacLog readOrcacLog(const std::filesystem::path &path) {
+  const std::string text = slurp(path);
+  const auto nl = text.find('\n');
+  REQUIRE(nl != std::string::npos);
+  REQUIRE(text.compare(0, 5, "kind ") == 0);
+  OrcacLog out;
+  out.kind = text.substr(5, nl - 5);
+  if (!out.kind.empty() && out.kind.back() == '\r')
+    out.kind.pop_back();
+  std::string hex = text.substr(nl + 1);
+  while (!hex.empty() && (hex.back() == '\n' || hex.back() == '\r'))
+    hex.pop_back();
+  REQUIRE(hex.size() % (2 * sizeof(capnp::word)) == 0);
+  std::vector<unsigned char> bytes(hex.size() / 2);
+  for (std::size_t i = 0; i < bytes.size(); ++i) {
+    const int hi = hexNibble(hex[2 * i]);
+    const int lo = hexNibble(hex[2 * i + 1]);
+    REQUIRE(hi >= 0);
+    REQUIRE(lo >= 0);
+    bytes[i] = static_cast<unsigned char>((hi << 4) | lo);
+  }
+  out.words.resize(bytes.size() / sizeof(capnp::word));
+  if (!out.words.empty())
+    std::memcpy(out.words.data(), bytes.data(), bytes.size());
+  return out;
 }
 
 } // namespace
@@ -194,7 +235,7 @@ TEST_CASE("the plugin arm loads an engine library with the opaque payload",
   }
 }
 
-TEST_CASE("the orca arm builds an ORCACPot over liborcac ABI 1", "[factory][orca]") {
+TEST_CASE("the orca arm builds an ORCACPot over the released liborcac", "[factory][orca]") {
   const std::string fake = requiredEnv("RGPOT_FACTORY_ORCAC_FAKE");
   const auto log = scratchFile("rgpot_orcac_fake_log");
   RestoreEnv log_env("ORCAC_FAKE_ENGINE_LOG", log.c_str());
@@ -213,22 +254,8 @@ TEST_CASE("the orca arm builds an ORCACPot over liborcac ABI 1", "[factory][orca
   orca.setTimeoutS(120.0);
   orca.setExecutable("/opt/orca/orca");
   orca.setScratchDir("/scratch/orca");
-  // Not read by the orca arm.
+  // Passed through: liborcac lowers common, and the arm's basis wins.
   config.initCommon().setBasisSet("def2-TZVP");
-
-  const std::string lowered = "method=UKS\n"
-                              "basis=def2-SVP\n"
-                              "keywords=PBE0 TightSCF D4\n"
-                              "blocks=(null)\n"
-                              "executable=/opt/orca/orca\n"
-                              "scratch_dir=/scratch/orca\n"
-                              "charge=-1\n"
-                              "multiplicity=2\n"
-                              "nprocs=4\n"
-                              "maxcore_mb=2000\n"
-                              "timeout_s=120\n"
-                              "guess_policy=1\n"
-                              "flags=0\n";
 
   SECTION("ORCAC_LIBRARY names the library") {
     RestoreEnv env("ORCAC_LIBRARY", fake.c_str());
@@ -240,8 +267,27 @@ TEST_CASE("the orca arm builds an ORCACPot over liborcac ABI 1", "[factory][orca
     REQUIRE(orcac->loadError().empty());
     REQUIRE(orcac->available());
     REQUIRE(orcac->libraryPath() == fake);
-    REQUIRE(orcac->engineVersion() == "0.1.0-fake");
-    REQUIRE(slurp(log) == lowered);
+    REQUIRE(orcac->engineVersion() == "0.1.1-fake");
+
+    const auto logged = readOrcacLog(log);
+    REQUIRE(logged.kind == "config");
+    capnp::FlatArrayMessageReader reader(
+        kj::ArrayPtr<const capnp::word>(logged.words.data(), logged.words.size()));
+    const auto root = reader.getRoot<::PotentialConfig>();
+    const auto seen = root.getOrca();
+    REQUIRE(std::string(seen.getMethod().cStr()) == "UKS PBE0");
+    REQUIRE(std::string(seen.getBasis().cStr()) == "def2-SVP");
+    REQUIRE(std::string(seen.getKeywords().cStr()) == "TightSCF D4");
+    REQUIRE(std::string(seen.getExecutable().cStr()) == "/opt/orca/orca");
+    REQUIRE(std::string(seen.getScratchDir().cStr()) == "/scratch/orca");
+    REQUIRE(seen.getCharge() == -1);
+    REQUIRE(seen.getMultiplicity() == 2);
+    REQUIRE(seen.getNprocs() == 4);
+    REQUIRE(seen.getMaxcoreMb() == 2000);
+    REQUIRE(seen.getTimeoutS() == 120.0);
+    REQUIRE(seen.getRestart());
+    REQUIRE_FALSE(seen.getKeepFiles());
+    REQUIRE(std::string(root.getCommon().getBasisSet().cStr()) == "def2-TZVP");
 
     // The fake's energy is -0.25 Hartree per atom and its gradient is
     // 0.1 * (i + 1) Hartree/Bohr; the force is the negative gradient.
@@ -265,7 +311,7 @@ TEST_CASE("the orca arm builds an ORCACPot over liborcac ABI 1", "[factory][orca
     REQUIRE(orcac->available());
   }
 
-  SECTION("'!' lines join keywords and the rest are blocks") {
+  SECTION("keywords that span lines are passed verbatim") {
     RestoreEnv env("ORCAC_LIBRARY", fake.c_str());
     orca.setMethod("r2SCAN-3c");
     orca.setBasis("");
@@ -275,10 +321,15 @@ TEST_CASE("the orca arm builds an ORCACPot over liborcac ABI 1", "[factory][orca
     auto *orcac = dynamic_cast<rgpot::ORCACPot *>(pot.get());
     REQUIRE(orcac != nullptr);
     REQUIRE(orcac->available());
-    const std::string seen = slurp(log);
-    REQUIRE_THAT(seen, ContainsSubstring("method=r2SCAN-3c\nbasis=\nkeywords=TightSCF\n"
-                                         "blocks=%scf\n  maxiter 200\nend\n\n"));
-    REQUIRE_THAT(seen, ContainsSubstring("guess_policy=0\n"));
+    const auto logged = readOrcacLog(log);
+    REQUIRE(logged.kind == "config");
+    capnp::FlatArrayMessageReader reader(
+        kj::ArrayPtr<const capnp::word>(logged.words.data(), logged.words.size()));
+    const auto seen = reader.getRoot<::PotentialConfig>().getOrca();
+    REQUIRE(std::string(seen.getMethod().cStr()) == "r2SCAN-3c");
+    REQUIRE(std::string(seen.getBasis().cStr()).empty());
+    REQUIRE(std::string(seen.getKeywords().cStr()) == "! TightSCF\n%scf\n  maxiter 200\nend\n");
+    REQUIRE_FALSE(seen.getRestart());
   }
 
   SECTION("ORCACPot takes an ORCACConfig directly") {
@@ -289,7 +340,21 @@ TEST_CASE("the orca arm builds an ORCACPot over liborcac ABI 1", "[factory][orca
     rgpot::ORCACPot pot(std::move(c));
     REQUIRE(pot.available());
     REQUIRE(pot.libraryPath() == fake);
-    REQUIRE_THAT(slurp(log), ContainsSubstring("method=HF\nbasis=STO-3G\nkeywords=(null)\n"));
+    const auto logged = readOrcacLog(log);
+    REQUIRE(logged.kind == "params");
+    capnp::FlatArrayMessageReader reader(
+        kj::ArrayPtr<const capnp::word>(logged.words.data(), logged.words.size()));
+    const auto seen = reader.getRoot<::ORCAParams>();
+    REQUIRE(std::string(seen.getMethod().cStr()) == "HF");
+    REQUIRE(std::string(seen.getBasis().cStr()) == "STO-3G");
+    REQUIRE(std::string(seen.getKeywords().cStr()).empty());
+    REQUIRE(seen.getCharge() == 0);
+    REQUIRE(seen.getMultiplicity() == 1);
+    REQUIRE(seen.getNprocs() == 1);
+    REQUIRE(seen.getMaxcoreMb() == 1024);
+    REQUIRE(seen.getTimeoutS() == 3600.0);
+    REQUIRE(seen.getRestart());
+    REQUIRE_FALSE(seen.getKeepFiles());
   }
 
   SECTION("a session orcac refuses is reported") {
@@ -299,25 +364,81 @@ TEST_CASE("the orca arm builds an ORCACPot over liborcac ABI 1", "[factory][orca
     auto *orcac = dynamic_cast<rgpot::ORCACPot *>(pot.get());
     REQUIRE(orcac != nullptr);
     REQUIRE_FALSE(orcac->available());
-    REQUIRE_THAT(orcac->loadError(), ContainsSubstring("orcac_create: ORCAC_E_INVALID") &&
-                                         ContainsSubstring("multiplicity"));
+    REQUIRE_THAT(orcac->loadError(), ContainsSubstring("multiplicity must be at least 1"));
   }
 
-  SECTION("keepFiles is refused") {
+  SECTION("keepFiles is passed through") {
+    RestoreEnv env("ORCAC_LIBRARY", fake.c_str());
     orca.setKeepFiles(true);
-    REQUIRE_THROWS_MATCHES(rgpot::makePotential(config.asReader()), std::invalid_argument,
-                           Catch::Matchers::MessageMatches(ContainsSubstring("keepFiles")));
+    auto pot = rgpot::makePotential(config.asReader());
+    auto *orcac = dynamic_cast<rgpot::ORCACPot *>(pot.get());
+    REQUIRE(orcac != nullptr);
+    REQUIRE(orcac->available());
+    REQUIRE(orcac->config().keep_files);
+    const auto logged = readOrcacLog(log);
+    capnp::FlatArrayMessageReader reader(
+        kj::ArrayPtr<const capnp::word>(logged.words.data(), logged.words.size()));
+    REQUIRE(reader.getRoot<::PotentialConfig>().getOrca().getKeepFiles());
   }
 
-  SECTION("a library without the ABI 1 functions is refused") {
+  SECTION("blocks cannot be expressed") {
+    rgpot::ORCACConfig c;
+    c.method = "HF";
+    c.blocks = "%scf\nend\n";
+    c.engine_path = fake;
+    rgpot::ORCACPot pot(std::move(c));
+    REQUIRE_FALSE(pot.available());
+    REQUIRE_THAT(pot.loadError(), ContainsSubstring("blocks") && ContainsSubstring("keywords"));
+  }
+
+  SECTION("two sessions at once") {
+    RestoreEnv env("ORCAC_LIBRARY", fake.c_str());
+    auto first = rgpot::makePotential(config.asReader());
+    auto second = rgpot::makePotential(config.asReader());
+    REQUIRE(dynamic_cast<rgpot::ORCACPot *>(first.get())->available());
+    REQUIRE(dynamic_cast<rgpot::ORCACPot *>(second.get())->available());
+    auto [e1, f1, v1] = (*first)(kPositions, kZ, kBox);
+    auto [e2, f2, v2] = (*second)(kPositions, kZ, kBox);
+    (void)v1;
+    (void)v2;
+    REQUIRE(e1 == e2);
+    REQUIRE(f1.size() == f2.size());
+    for (std::size_t i = 0; i < static_cast<std::size_t>(f1.size()); ++i) {
+      REQUIRE(f1.data()[i] == f2.data()[i]);
+    }
+  }
+
+  SECTION("a failed run is reported") {
+    RestoreEnv env("ORCAC_LIBRARY", fake.c_str());
+    RestoreEnv fail("ORCAC_FAKE_FAIL", "3");
+    auto pot = rgpot::makePotential(config.asReader());
+    REQUIRE(dynamic_cast<rgpot::ORCACPot *>(pot.get())->available());
+    REQUIRE_THROWS_WITH((*pot)(kPositions, kZ, kBox),
+                        ContainsSubstring("orca exited with status 3"));
+  }
+
+  SECTION("a library without the session calls is refused") {
     const std::string classical = requiredEnv("RGPOT_FACTORY_CLASSICAL_ENGINE");
     RestoreEnv env("ORCAC_LIBRARY", classical.c_str());
     auto pot = rgpot::makePotential(config.asReader());
     auto *orcac = dynamic_cast<rgpot::ORCACPot *>(pot.get());
     REQUIRE(orcac != nullptr);
     REQUIRE_FALSE(orcac->available());
-    REQUIRE_THAT(orcac->loadError(),
-                 ContainsSubstring("not an orcac C ABI 1 library (missing orcac_config_init)"));
+    REQUIRE_THAT(orcac->loadError(), ContainsSubstring("orcac none") &&
+                                         ContainsSubstring("orcac_session_create") &&
+                                         ContainsSubstring("orcac 0.1.1"));
+  }
+
+  SECTION("an older interface that still reports ABI 1 is refused") {
+    const std::string legacy = requiredEnv("RGPOT_FACTORY_ORCAC_LEGACY");
+    RestoreEnv env("ORCAC_LIBRARY", legacy.c_str());
+    auto pot = rgpot::makePotential(config.asReader());
+    auto *orcac = dynamic_cast<rgpot::ORCACPot *>(pot.get());
+    REQUIRE(orcac != nullptr);
+    REQUIRE_FALSE(orcac->available());
+    REQUIRE_THAT(orcac->loadError(), ContainsSubstring("0.0.0-frozen") &&
+                                         ContainsSubstring("orcac_session_create") &&
+                                         ContainsSubstring("orcac 0.1.1"));
   }
 
   SECTION("an explicit engine_path is the only library tried") {
@@ -362,10 +483,13 @@ TEST_CASE("the orca arm builds an ORCACPot over liborcac ABI 1", "[factory][orca
   std::filesystem::remove(log);
 }
 
-// RGPOT_FACTORY_ORCAC_REAL names a liborcac built from orcac main and
-// RGPOT_FACTORY_ORCAC_DATA its tests/data/orca, whose fake_orca.sh replays
-// a fixed engrad: -75.5 Eh and the gradient below for this water.
-TEST_CASE("the orca arm runs a liborcac built from orcac main", "[factory][orca][orcac-main]") {
+// RGPOT_FACTORY_ORCAC_REAL names a liborcac built from the v0.1.1 archive
+// and RGPOT_FACTORY_ORCAC_DATA its tests/data. fake_orca.sh copies
+// orca6_water.engrad when ORCAC_FAKE_ENGRAD names it: energy
+// -76.326775405024 Eh and the gradient below. The absolute bounds are the
+// ones that file's parse test uses, 1e-12 on the energy and 1e-15 on each
+// gradient component.
+TEST_CASE("the orca arm runs the released liborcac", "[factory][orca][orcac-main]") {
   const char *real = std::getenv("RGPOT_FACTORY_ORCAC_REAL");
   const char *data = std::getenv("RGPOT_FACTORY_ORCAC_DATA");
   if (real == nullptr || *real == '\0' || data == nullptr || *data == '\0') {
@@ -373,44 +497,69 @@ TEST_CASE("the orca arm runs a liborcac built from orcac main", "[factory][orca]
   }
   const AtomMatrix water{{0.0, 0.0, 0.1173}, {0.0, 0.7572, -0.4692}, {0.0, -0.7572, -0.4692}};
   const std::vector<int> z{8, 1, 1};
-  const std::array<double, 9> grad{0.020, -0.010, 0.005, -0.015, 0.012,
-                                   -0.003, -0.005, -0.002, -0.002};
+  // tests/data/orca6_water.engrad, Hartree/Bohr, atom-major.
+  const std::array<double, 9> grad{0.0, 0.0, 0.012473810462, -0.009128373315, 0.0,
+                                   -0.006236905231, 0.009128373315, 0.0, -0.006236905231};
   const auto scratch = scratchFile("rgpot_orcac_main");
   std::filesystem::create_directories(scratch);
-  RestoreEnv replay("ORCAC_FAKE_REPLAY", data);
+  const auto engrad = std::filesystem::path(data) / "orca6_water.engrad";
+  RestoreEnv engrad_env("ORCAC_FAKE_ENGRAD", engrad.c_str());
   RestoreEnv env("ORCAC_LIBRARY", real);
 
-  capnp::MallocMessageBuilder message;
-  auto orca = message.initRoot<::PotentialConfig>().initOrca();
-  orca.setMethod("HF");
-  orca.setBasis("STO-3G");
-  orca.setKeywords("TightSCF");
-  orca.setExecutable((std::filesystem::path(data) / "fake_orca.sh").string());
-  orca.setScratchDir(scratch.string());
-  orca.setNprocs(2);
-  orca.setMaxcoreMb(400);
-  orca.setTimeoutS(30.0);
+  auto make = [&](double timeout_s) {
+    capnp::MallocMessageBuilder message;
+    auto orca = message.initRoot<::PotentialConfig>().initOrca();
+    orca.setMethod("HF");
+    orca.setBasis("STO-3G");
+    orca.setKeywords("TightSCF");
+    orca.setExecutable((std::filesystem::path(data) / "fake_orca.sh").string());
+    orca.setScratchDir(scratch.string());
+    orca.setNprocs(2);
+    orca.setMaxcoreMb(400);
+    orca.setTimeoutS(timeout_s);
+    return rgpot::makePotential(message.getRoot<::PotentialConfig>().asReader());
+  };
+
   {
-    auto pot = rgpot::makePotential(message.getRoot<::PotentialConfig>().asReader());
+    auto pot = make(30.0);
     auto *orcac = dynamic_cast<rgpot::ORCACPot *>(pot.get());
     REQUIRE(orcac != nullptr);
     INFO(orcac->loadError());
     REQUIRE(orcac->available());
     REQUIRE(orcac->libraryPath() == real);
+    REQUIRE(orcac->engineVersion() == "0.1.1");
+
+    auto other = make(30.0);
+    REQUIRE(dynamic_cast<rgpot::ORCACPot *>(other.get())->available());
 
     for (int call = 0; call < 2; ++call) {
       auto [e, f, v] = (*pot)(water, z, kBox);
       (void)v;
       const double e_h = e / rgpot::units::HARTREE_TO_EV;
-      std::printf("orcac main call %d: E = %.12f eV = %.12f Eh, |E/Eh + 75.5| = %.3e\n",
-                  call, e, e_h, std::abs(e_h + 75.5));
-      REQUIRE_THAT(e_h, WithinAbs(-75.5, 1e-9));
+      REQUIRE_THAT(e_h, WithinAbs(-76.326775405024, 1e-12));
       for (std::size_t i = 0; i < grad.size(); ++i) {
         const double f_h = f.data()[i] / rgpot::units::HARTREE_BOHR_TO_EV_ANGSTROM;
-        std::printf("  F[%zu] = %+.12f eV/A = %+.12f Eh/bohr\n", i, f.data()[i], f_h);
-        REQUIRE_THAT(f_h, WithinAbs(-grad[i], 1e-9));
+        REQUIRE_THAT(f_h, WithinAbs(-grad[i], 1e-15));
       }
     }
+    auto [e2, f2, v2] = (*other)(water, z, kBox);
+    (void)f2;
+    (void)v2;
+    REQUIRE_THAT(e2 / rgpot::units::HARTREE_TO_EV, WithinAbs(-76.326775405024, 1e-12));
+  }
+
+  {
+    RestoreEnv fail("ORCAC_FAKE_FAIL", "3");
+    auto pot = make(30.0);
+    REQUIRE(dynamic_cast<rgpot::ORCACPot *>(pot.get())->available());
+    REQUIRE_THROWS_WITH((*pot)(water, z, kBox), ContainsSubstring("orca exited with status 3"));
+  }
+
+  {
+    RestoreEnv sleep_env("ORCAC_FAKE_SLEEP", "30");
+    auto pot = make(0.5);
+    REQUIRE(dynamic_cast<rgpot::ORCACPot *>(pot.get())->available());
+    REQUIRE_THROWS_WITH((*pot)(water, z, kBox), ContainsSubstring("timed out after 0.5 s"));
   }
   std::filesystem::remove_all(scratch);
 }

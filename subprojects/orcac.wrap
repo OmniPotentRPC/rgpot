@@ -1,5 +1,6 @@
 # Copyright 2023--present rgpot developers
-[wrap-git]
-directory = orcac-ffa953c2834b
-url = https://github.com/OmniPotentRPC/orcac.git
-revision = ffa953c2834b48bb8773eadf838b64df4afcc5b2
+[wrap-file]
+directory = orcac-0.1.1
+source_url = https://github.com/OmniPotentRPC/orcac/archive/refs/tags/v0.1.1.tar.gz
+source_filename = orcac-0.1.1.tar.gz
+source_hash = 7c8fe275fd3584f824ead301fc3b306139ed1276b0294e4cd37fcf6dd03a92dd
