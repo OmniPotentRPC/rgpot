@@ -506,9 +506,11 @@ TEST_CASE("Staged Stillinger Weber refuses another element in a listed pair",
   }
   const rgpot::StillingerWeberSi pot;
   const auto run = [&] {
+    rgpot::HalfList view = host.list();
+    mark_full(view);
     std::vector<double> forces(9, 0.0);
     rgpot::StageTally tally;
-    pot.forceStage(host.list(), nullptr, forces.data(), &tally);
+    pot.forceStage(view, nullptr, forces.data(), &tally);
     return tally.energy;
   };
   REQUIRE(run() < -1.0);
