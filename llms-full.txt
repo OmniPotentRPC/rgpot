@@ -727,30 +727,39 @@ The nearest minimum is often not the one you want.
 This tutorial runs a local minimizer and two global minimizers, scipy's
 `dual_annealing` and `anneal`'s portfolio, from one disordered start on a 7-atom
 Lennard-Jones cluster (reduced units, global minimum `-16.505384`).
-With anneal 0.11.1 from PyPI, `tests/ase_vs_anneal.py` gives:
+With anneal 0.14.0 from PyPI, `tests/ase_vs_anneal.py` gives:
 
-| Minimizer                       | Final energy | Evaluations                       |
-|---------------------------------|--------------|-----------------------------------|
-| ASE L-BFGS (local), 500 steps   |   -10.751101 | 500 force steps                   |
-| scipy `dual_annealing` (global) |   -16.505377 | 17003                             |
-| `anneal` portfolio (global)     |   -15.593204 | 10911 evaluations, 2222 gradients |
+| Minimizer                       | Final energy | Evaluations                        |
+|---------------------------------|--------------|------------------------------------|
+| ASE L-BFGS (local), 500 steps   |   -10.751101 | 500 force steps                    |
+| scipy `dual_annealing` (global) |   -16.505377 | 17003                              |
+| `anneal` portfolio (global)     |   -16.505377 | 79181 evaluations, 17093 gradients |
 
-L-BFGS stops at its step limit in a basin above the global minimum. scipy's
-`dual_annealing` reaches the global minimum.
-The `anneal` 0.11.1 portfolio ends below the local result and above the global
-minimum, so the script prints `RESULT: FAIL`.
-The script checks that `anneal` reaches the global minimum within 0.05 and does
-no worse than scipy.
-The `anneal` result depends on the `anneal` version you build or install.
+L-BFGS stops at its step limit in a basin above the global minimum.
+Both global searches reach the global minimum.
+The script prints `RESULT: PASS` when `anneal` ends within 0.05 of the global
+minimum and no higher than scipy, and `RESULT: FAIL` otherwise.
+
+Whether a portfolio search finds the minimum depends on its budget and its seed.
+Of the seeds 1 to 11, from this start:
+
+| Budget in evaluations | Seeds that reach the global minimum |
+|-----------------------|-------------------------------------|
+|                 15000 |                                   2 |
+|                 30000 |                                   8 |
+|                 60000 |                                  10 |
+|                120000 |                                  11 |
+
+The script runs with a budget of 120000.
 
 ### What you will need
 
-- [pixi](https://pixi.sh) (manages the toolchain)
-- The `anneal` and `readcon` Python modules: installed in the `rpctest`
-  environment, or built from `anneal` and `readcon-core` checkouts
-- For Step 4 and the second script, the
-  `tiny_cuh2.con` file from readcon-core (`resources/test/tiny_cuh2.con` in that
-  repository)
+- [pixi](https://pixi.sh) (manages the toolchain) and git, on Linux or macOS
+- The `anneal` and `readcon` Python modules: the `rpctest` environment holds
+  their released wheels
+- For Step 4 and the second script,
+  `tests/data/tiny_cuh2.con`, which is `resources/test/tiny_cuh2.con` of
+  readcon-core
 
 One command runs the comparison:
 
@@ -760,15 +769,15 @@ pixi run -e rpctest ase-anneal-compare
 ```
 
 `ase-anneal-compare` runs `scripts/ase_anneal_compare.sh`.
-It builds `potserv` in `$RGPOT_BUILD_DIR` (default `build-rpc`) when that build
-has no `potserv`.
-It builds the `anneal` and `readcon` Python modules with maturin when they are
-not importable.
-The sources default to `../../Rust/anneal` and `../../Rust/readcon-core`
-relative to the repository; set `ANNEAL_SRC` and `READCON_SRC` to change them.
+It builds `potserv` and the `rgpot` Python package of your checkout in
+`$RGPOT_BUILD_DIR` (default `build-stack`).
+It builds the `linkcell` and `minimage` libraries that `librgpot` loads at run
+time there too, unless `RGPOT_LINKCELL_LIBRARY` and `RGPOT_MINIMAGE_LIBRARY`
+name them.
 It then runs `tests/ase_vs_anneal.py` and `tests/con_relax_demo.py`.
-`con_relax_demo.py` reads the `.con` file named by
-`CON_FILE`; set it to your copy of `tiny_cuh2.con`.
+Set `ANNEAL_SRC` or `READCON_SRC` to a checkout of `anneal` or `readcon-core` to
+build its module with maturin and use it in place of the released one.
+Set `CON_FILE` to relax another structure of copper and hydrogen.
 
 ### Step 1: drive an rgpot potential from Python
 
@@ -824,16 +833,18 @@ It uses the rgpot forces as the gradient:
 from rgpot.ase import AnnealRunner
 
 atoms.set_positions(start)              # back to the disordered start
-opt = AnnealRunner(atoms, budget=15000, seed=11, pad=3.0)
+opt = AnnealRunner(atoms, budget=60000, seed=11, pad=3.0)
 opt.run()
-print("anneal energy:", opt.get_potential_energy())   # -15.5331 with anneal 0.11.1
-print("evaluations:", opt.nevals)                     # 13249 with anneal 0.11.1
+print("anneal energy:", opt.get_potential_energy())   # -16.5054 with anneal 0.14.0
+print("evaluations:", opt.nevals)                     # 47560 with anneal 0.14.0
 ```
 
-With anneal 0.11.1 this run ends at -15.5331, below the local result and above
-the global minimum.
-`scipy.optimize.dual_annealing` reaches -16.505377 from the same start in `tests/ase_vs_anneal.py`.
-`tests/ase_vs_anneal.py` runs all three side by side.
+This run ends in the global minimum, and so does each of the seeds 1 to 10 with
+this budget.
+With `budget=15000` one of these eleven seeds reaches it, and seed 11 ends at
+-15.5331, below the local result and above the global minimum.
+`tests/ase_vs_anneal.py` runs L-BFGS, scipy's `dual_annealing` and the portfolio
+side by side.
 When to pick a local or a global minimizer is in
 [Local and global minimization](https://rgpot.rgoswami.me/explanation/global-optimization.html).
 
@@ -850,12 +861,12 @@ from ase_helpers import atoms_from_con
 from rgpot.ase import RgpotRpcCalculator
 
 calc = RgpotRpcCalculator.spawn(server_bin="path/to/potserv", potential="CuH2")
-atoms = atoms_from_con("tiny_cuh2.con", calc=calc)
+atoms = atoms_from_con("tests/data/tiny_cuh2.con", calc=calc)
 print(atoms.get_chemical_symbols())          # ['Cu', 'Cu', 'H', 'H']
 print("energy:", atoms.get_potential_energy())   # -6.474709
 
 # The cell comes from the .con; override it with a larger box when needed.
-atoms = atoms_from_con("tiny_cuh2.con", cell=[15, 20, 30], pbc=False)
+atoms = atoms_from_con("tests/data/tiny_cuh2.con", cell=[15, 20, 30], pbc=False)
 ```
 
 Relaxing it is the same `run()`: rattle the structure, then walk it back to the
@@ -43489,7 +43500,7 @@ Environments declared in `pixi.toml`:
 | Environment | Purpose |
 |-------------|---------|
 | /(default)/ | Compilers, Meson, CMake, Rust and cargo-nextest, clang-format, cppcheck, cpplint, ccache |
-| `rpctest` | RPC integration tests: Cap'n Proto, pycapnp, numpy, ASE, pytest |
+| `rpctest` | RPC integration tests and tutorial scripts: Cap'n Proto, pycapnp, nanobind, numpy, ASE, SciPy, anneal, readcon, pytest |
 | `devbld` | Cap'n Proto and RocksDB (`rpc` and `cache` features) |
 | `mpibld` | `devbld` plus Open MPI |
 | `docs` | Documentation build (Sphinx, Doxygen, doxyrest, Emacs, pandoc) |

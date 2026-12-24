@@ -22,7 +22,7 @@ Environments declared in =pixi.toml=:
 | Environment | Purpose |
 |-------------+---------|
 | /(default)/ | Compilers, Meson, CMake, Rust and cargo-nextest, clang-format, cppcheck, cpplint, ccache |
-| =rpctest= | RPC integration tests: Cap'n Proto, pycapnp, numpy, ASE, pytest |
+| =rpctest= | RPC integration tests and tutorial scripts: Cap'n Proto, pycapnp, nanobind, numpy, ASE, SciPy, anneal, readcon, pytest |
 | =devbld= | Cap'n Proto and RocksDB (=rpc= and =cache= features) |
 | =mpibld= | =devbld= plus Open MPI |
 | =docs= | Documentation build (Sphinx, Doxygen, doxyrest, Emacs, pandoc) |
