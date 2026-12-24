@@ -904,28 +904,28 @@ It is in every =librgpot= and needs neither ORCA nor =liborcac= to build.
 =ORCACPot= loads the released =liborcac= session interface.
 Parameters are a flat Cap'n Proto message, either =ORCAParams= or a
 =PotentialConfig= whose union is the =orca= arm.
-The header it builds against, =CppCore/rgpot/ORCACPot/orcac.h=, is a
-vendored copy of =include/orcac.h= from orcac 0.1.1, pinned in
-=CppCore/rgpot/ORCACPot/orcac.h.pin=.
+The header it builds against,
+=CppCore/rgpot/ORCACPot/orcac.h=, is a vendored copy of =include/orcac.h= from
+orcac 0.1.1, pinned in =CppCore/rgpot/ORCACPot/orcac.h.pin=.
 The =OrcacHeaderPin= test checks the copy against the pin, and
 =subprojects/orcac.wrap= fetches that release archive.
-=CppCore/tests/orcac_abi1_exports.txt= lists the dynamic symbols.
-orcac 0.1.1 and the older struct interface both report C ABI 1, so the
-number does not tell them apart.
-A library is refused when =orcac_session_create= is missing, and the
-message names the version that was found and 0.1.1.
+=CppCore/tests/orcac_abi1_exports.txt= lists the dynamic symbols. orcac 0.1.1
+and the older struct interface both report C ABI 1, so the number does not tell
+them apart.
+A library is refused when =orcac_session_create= is missing, and the message
+names the version that was found and 0.1.1.
 
 *** =rgpot::ORCACConfig=
 
-- Inputs :: the =ORCAParams= fields: =method= (the method text, which may
-  hold several words), =basis= (empty for a composite method), =keywords=
-  (further keywords, copied verbatim, including lines that start with the
-  ORCA keyword mark or =%= and lines that span more than one line),
-  =executable= (empty lets =liborcac= search), =scratch_dir= (empty uses the
-  library default), =charge= (default 0), =multiplicity= (default 1),
-  =nprocs= (default 1), =maxcore_mb= (default 1024; 0 omits =%maxcore=),
-  =timeout_s= (default 3600; 0 waits with no limit), =restart= (default true),
-  =keep_files= (default false) and =engine_path=, the library to open.
+- Inputs :: the =ORCAParams= fields: =method= (the method text, which may hold
+  several words), =basis= (empty for a composite method), =keywords= (further
+  keywords, copied verbatim, including lines that start with the ORCA keyword
+  mark or =%= and lines that span more than one line), =executable= (empty lets
+  =liborcac= search),
+  =scratch_dir= (empty uses the library default), =charge= (default 0), =multiplicity= (default 1), =nprocs= (default 1), =maxcore_mb=
+  (default 1024; 0 omits =%maxcore=),
+  =timeout_s= (default 3600; 0 waits with no limit), =restart= (default true), =keep_files=
+  (default false) and =engine_path=, the library to open.
   =blocks= has no field in =ORCAParams=.
 - Units :: =maxcore_mb= in MB per process, =timeout_s= in seconds per ORCA run.
 - Outputs :: a plain struct read by =rgpot::ORCACPot=.
@@ -933,8 +933,8 @@ message names the version that was found and 0.1.1.
   that text belongs.
   =liborcac= checks the other fields when the session is created.
 
-The =orca= arm of =rgpot::makePotential= passes the whole =PotentialConfig=
-to =liborcac=, which lowers =common= and refuses a field it cannot express.
+The =orca= arm of =rgpot::makePotential= passes the whole =PotentialConfig= to
+=liborcac=, which lowers =common= and refuses a field it cannot express.
 Values set on the arm win.
 =keepFiles= is passed through.
 
@@ -961,13 +961,13 @@ explicit ORCACPot(ORCACConfig config);
   one instance are serialised.
   The destructor calls =orcac_session_destroy=.
 - Errors :: the constructor does not throw when =liborcac= is missing, lacks
-  =orcac_session_create= or another session call it uses, reports a C ABI
-  other than 1, or refuses the session.
+  =orcac_session_create= or another session call it uses, reports a C ABI other
+  than 1, or refuses the session.
   It records the reason in =loadError()= and the first force throws
   =std::runtime_error= with it.
-  A force throws =std::invalid_argument= when the atom count is zero or does
-  not fit in =int=, and =std::runtime_error= with the library's message when
-  the evaluation fails.
+  A force throws
+  =std::invalid_argument= when the atom count is zero or does not fit in =int=, and =std::runtime_error=
+  with the library's message when the evaluation fails.
 
 *** =rgpot::ORCACPot::available=
 
@@ -1039,8 +1039,8 @@ explicit ORCACPot(ORCACConfig config);
 
 - Inputs :: none.
 - Units :: none.
-- Outputs :: a hash of the release the frontend speaks, the library path and
-  the message that was sent.
+- Outputs :: a hash of the release the frontend speaks, the library path and the
+  message that was sent.
 - Errors :: none.
 
 *** Testing against the released library
@@ -1051,8 +1051,8 @@ symbols as the released library.
 =OrcacFakeExports= checks that list.
 A second stand-in still exports the older calls and reports C ABI 1, and the
 test requires the refusal to name both versions.
-With =-Dorcac_main=enabled= the test build compiles =liborcac= from the
-archive in =subprojects/orcac.wrap=.
+With =-Dorcac_main=enabled= the test build compiles =liborcac= from the archive
+in =subprojects/orcac.wrap=.
 =OrcacMainExports= checks its exports.
 =PotentialFactoryTest= then runs the arm against that library and
 =tests/data/fake_orca.sh=, which copies =orca6_water.engrad=.
@@ -2731,8 +2731,8 @@ makePotential(const void *bytes, std::size_t size);
   The =orca= arm passes the whole message to =liborcac=.
   Every other arm reads only its union fields.
   The shared fields (=common=, =commonPatch=, =neighborList=, =rpcEndpoint=,
-  =logPotentialCalls=, =emtRasmussenParameters=) are not read by those arms,
-  as no =setPotentialConfig= method reads them either.
+  =logPotentialCalls=, =emtRasmussenParameters=) are not read by those arms, as
+  no =setPotentialConfig= method reads them either.
 - Units :: those of the potential returned.
 - Outputs :: the potential the arm configures, owned by the returned pointer.
   =lj=, =morse= (with =switchWidth=), =zbl=, =d2=, =d2cpmd=, =mullerBrown= and
@@ -2741,8 +2741,8 @@ makePotential(const void *bytes, std::size_t size);
   =LammpsPot=; =d3=, =d4=, =xtb=, =tblite=, =skala=, =cp2k= and =expr= build
   =D3Pot=, =D4Pot=, =XTBPot=, =TBLitePot=, =SkalaPot=, =CP2KPot= and =ExprPot=
   when the build has them.
-  =orca= builds an =rgpot::ORCACPot= and passes the whole =PotentialConfig=
-  to the released =liborcac=.
+  =orca= builds an =rgpot::ORCACPot= and passes the whole =PotentialConfig= to
+  the released =liborcac=.
   =gpr= builds an =rgpot::GPRPot= from the fixed model of =GprParams.model=.
   =metatomic=, =uma=, =plugin=, and =xtb= in a build without
   =-Dwith_xtb=, return an =rgpot::EnginePot= over an engine library whose configuration message is the arm's params struct (=BuiltinParams= naming =xtb= for =libxtb_engine=,

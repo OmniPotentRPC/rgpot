@@ -265,8 +265,8 @@ It is not a =Potential=.
   as TorchScript (=.pt=) in C++ with no Python at evaluation time.
 Neighbour lists are =nlist::build=, which loads linkcell.
 PyTorch autograd gives the forces.
-A metatomic package that imports vesin brings that wheel itself.
-rgpot does not compile it.
+A metatomic package that imports vesin brings that wheel itself. rgpot does not
+compile it.
 An internal mutex serialises the Torch session, so a shared instance is safe
 across threads.
 =MetatomicConfig= sets the model path, device, dtype override, length unit,

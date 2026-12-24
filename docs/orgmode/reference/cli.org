@@ -366,7 +366,8 @@ potctl ci metatomic-test [--build-dir DIR] [--rpc]
 - Inputs :: =--build-dir= (default =bbdir-mta=) and =--rpc=, which builds with
   the RPC stack and so turns on the =libuma_engine= plugin.
 - Units :: none.
-- Outputs :: the Meson metatomic build and test. The job still installs the vesin wheel those packages import.
+- Outputs :: the Meson metatomic build and test.
+  The job still installs the vesin wheel those packages import.
 - Errors :: the failure of the first step that fails.
 
 *** =potctl ci plugin-test=

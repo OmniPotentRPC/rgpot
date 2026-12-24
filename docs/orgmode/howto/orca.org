@@ -223,26 +223,25 @@ PATH", when =ORCAPot::probeAvailable()= is false.
 It is in every =librgpot= and does not need the =with_orca= option.
 It dlopens the released =liborcac= and keeps one session.
 =rgpot::makePotential= builds it for the =orca= arm and passes the whole
-=PotentialConfig=, so the library lowers =common= and refuses a field it
-cannot express.
+=PotentialConfig=, so the library lowers =common= and refuses a field it cannot
+express.
 A caller can also construct =ORCACPot= from an =ORCACConfig=.
 That struct holds the same choices as =ORCAConfig=, with the same defaults.
-=blocks= is not one of them: a non-empty value is an error, and the text
-belongs in =keywords=, which the library copies verbatim, including lines
-that start with the ORCA keyword mark or =%=.
+=blocks= is not one of them: a non-empty value is an error, and the text belongs
+in =keywords=, which the library copies verbatim, including lines that start
+with the ORCA keyword mark or =%=.
 
 Coordinates at the C boundary are Angstrom.
-Energy there is Hartree and the gradient is Hartree/Bohr.
-=ORCACPot= returns eV and eV/Angstrom, and the force is the negative of the
-gradient, as =ORCAPot= does.
+Energy there is Hartree and the gradient is
+Hartree/Bohr. =ORCACPot= returns eV and eV/Angstrom, and the force is the
+negative of the gradient, as =ORCAPot= does.
 
 orcac 0.1.1 and the older struct interface both report C ABI 1.
 The number does not tell them apart.
-A library without =orcac_session_create= is refused, and the message names
-the version that was found and 0.1.1.
+A library without =orcac_session_create= is refused, and the message names the
+version that was found and 0.1.1.
 
-The header rgpot builds against is a vendored copy of that release, pinned
-in =CppCore/rgpot/ORCACPot/orcac.h.pin=.
+The header rgpot builds against is a vendored copy of that release, pinned in
+=CppCore/rgpot/ORCACPot/orcac.h.pin=.
 =subprojects/orcac.wrap= fetches the release archive.
-=-Dorcac_main=enabled= builds that library and runs the arm against
-=tests/data/fake_orca.sh=.
+=-Dorcac_main=enabled= builds that library and runs the arm against =tests/data/fake_orca.sh=.

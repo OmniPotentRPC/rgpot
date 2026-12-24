@@ -134,8 +134,7 @@ importing torch.
 It then passes =-L=, =-ltorch=, =-ltorch_cpu= and =-lc10= (with
 =-Wl,-rpath-link= on GNU ld).
 The metatensor and metatomic headers and libraries come from the =purelib=
-directory of that Python.
-rgpot does not compile vesin.
+directory of that Python. rgpot does not compile vesin.
 A metatomic package that imports vesin brings that wheel itself.
 Torch links only into the =metatomic_engine= plugin, not into =librgpot=.
 
