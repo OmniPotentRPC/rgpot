@@ -16420,7 +16420,8 @@ is not the hash.
 | 3.6.0      | 1, 1, 1         | 6                    |
 | 3.7.0      | 1, 2, 1         | 6                    |
 | 3.8.0      | 1, 10, 1        | 9                    |
-| unreleased | 1, 11, 1        | 10                   |
+| 3.10.0     | 1, 11, 1        | 11                   |
+| unreleased | 1, 11, 1        | 12                   |
 
 3.6.0 raised the minor for `rgpot_eindir_abi_compatible`; a caller built against
 minor 0 still matches it.
@@ -16498,12 +16499,24 @@ It also adds a process-unique generation id on `Neighbours`.
 A program linked against soversion 8 does not load `librgpot.so.9`.
 
 Soversion 10 stamps `ForceInput::compute_stress`.
-The field grows `ForceInput`, so a program linked against soversion 9 does not
-load `librgpot.so.10`.
-The unreleased C ABI minor is 11 for
+The field grows `ForceInput`.
+No release carries soversion 10.
+
+Soversion 11 stamps `PotCaps::energyOnly` and `PotCaps::stochasticEnergy`, which
+`QMCPot` sets.
+The two fields grow `PotCaps`.
+A program linked against soversion 9 does not load `librgpot.so.11`.
+3.10.0 raises the C ABI minor to 11 for
 `rgpot_potential_calculate_stress`, `rgpot_potential_set_stress_callback`, `rgpot_potential_supports_stress`
 and `rgpot_stress_out_create`.
 They are additions, no old call changes, and the layout revision stays at 1.
+
+Soversion 12 changes no stamped type, so the layout hash is that of soversion 11.
+`ORCACConfig` has the new field `keep_files` in the padding after `restart`.
+The stamp does not cover that struct, but the exported `ORCACPot` constructor
+takes it by value, and a program compiled for soversion 11 leaves the byte
+unset.
+Such a program does not load `librgpot.so.12`.
 
 ---
 

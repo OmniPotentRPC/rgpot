@@ -222,7 +222,11 @@ inline constexpr std::uint32_t kCxxLayoutRevision = 2;
 /// 10 stamps `ForceInput::compute_stress`. The field grows `ForceInput`.
 /// 11 stamps `PotCaps::energyOnly` and `PotCaps::stochasticEnergy`, which
 /// `QMCPot` sets. The two fields grow `PotCaps`.
-inline constexpr std::uint32_t kCxxSoversion = 11;
+/// 12 changes no stamped type, so the hash is that of 11. `ORCACConfig`
+/// has `keep_files` in the padding after `restart`. The exported `ORCACPot`
+/// constructor takes the struct by value, and a caller compiled for 11
+/// leaves that byte unset.
+inline constexpr std::uint32_t kCxxSoversion = 12;
 
 /// One recorded no-cache layout hash. `tag` is `kCxxPlatformTag`.
 struct CxxSoversionEntry {
