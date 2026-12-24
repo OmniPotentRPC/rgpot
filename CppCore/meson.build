@@ -1198,8 +1198,7 @@ if not get_option('with_rpc_client_only')
     # The same list built from the dependencies taken before OpenMP joined
     # _deps, so nothing has to be told apart by name afterwards. A static
     # librgpot still needs the runtime library on the consumer's link line.
-    _rgpot_consumer_deps_no_openmp = _deps_sans_openmp + [
-    ] + fortran_rt_deps + rgpot_openmp_runtime_deps
+    _rgpot_consumer_deps_no_openmp = _deps_sans_openmp + fortran_rt_deps + rgpot_openmp_runtime_deps
     if _rpc_stack
         _rgpot_consumer_deps_no_openmp += [ptlrpc_hdr_dep]
     endif
@@ -3557,7 +3556,11 @@ if get_option('with_tests')
                 'RGPOT_FACTORY_ORCAC_LEGACY',
                 orcac_legacy_engine.full_path(),
             )
-            potential_factory_depends = [classical_engine, orcac_fake_engine, orcac_legacy_engine]
+            potential_factory_depends = [
+                classical_engine,
+                orcac_fake_engine,
+                orcac_legacy_engine,
+            ]
             _orcac_exports = [
                 files('../scripts/check_engine_exports.py'),
                 files('tests/orcac_abi1_exports.txt'),
