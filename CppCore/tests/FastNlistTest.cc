@@ -37,9 +37,9 @@ double max_abs(const std::vector<double> &a, const std::vector<double> &b) {
   return worst;
 }
 
-void lj_accumulate(int32_t i, int32_t j, double dx, double dy, double dz, double r2,
-                   double u0, double psi, double cutoff_u, std::vector<double> &f,
-                   double &energy) {
+void lj_accumulate(int32_t i, int32_t j, double dx, double dy, double dz,
+                   double r2, double u0, double psi, double cutoff_u,
+                   std::vector<double> &f, double &energy) {
   const double inv_r2 = 1.0 / r2;
   const double sr2 = (psi * psi) * inv_r2;
   const double a = sr2 * sr2 * sr2;
@@ -54,9 +54,9 @@ void lj_accumulate(int32_t i, int32_t j, double dx, double dy, double dz, double
   f[3 * j + 2] -= scale * dz;
 }
 
-void morse_accumulate(int32_t i, int32_t j, double dx, double dy, double dz, double r2,
-                      double De, double a, double re, double shift, std::vector<double> &f,
-                      double &energy) {
+void morse_accumulate(int32_t i, int32_t j, double dx, double dy, double dz,
+                      double r2, double De, double a, double re, double shift,
+                      std::vector<double> &f, double &energy) {
   const double r = std::sqrt(r2);
   const double gap = 1.0 - std::exp(-a * (r - re));
   energy += De * gap * gap - De - shift;
@@ -90,12 +90,14 @@ Oracle lj_oracle(const std::vector<double> &pos, const double *box,
   vesin::cpu::brute_force_visit_only(
       pos.data(), pos.size() / 3, w, inv, cutoff * cutoff,
       [&](int32_t i, int32_t j, double dx, double dy, double dz, double r2) {
-        lj_accumulate(i, j, -dx, -dy, -dz, r2, 1.0, 1.0, shift, out.forces, out.energy);
+        lj_accumulate(i, j, -dx, -dy, -dz, r2, 1.0, 1.0, shift, out.forces,
+                      out.energy);
       });
   return out;
 }
 
-Oracle morse_oracle(const std::vector<double> &pos, const double *box, double cutoff) {
+Oracle morse_oracle(const std::vector<double> &pos, const double *box,
+                    double cutoff) {
   Oracle out;
   out.forces.assign(pos.size(), 0.0);
   const double De = 0.7102, a = 1.6047, re = 2.897;
@@ -106,7 +108,8 @@ Oracle morse_oracle(const std::vector<double> &pos, const double *box, double cu
   vesin::cpu::brute_force_visit_only(
       pos.data(), pos.size() / 3, w, inv, cutoff * cutoff,
       [&](int32_t i, int32_t j, double dx, double dy, double dz, double r2) {
-        morse_accumulate(i, j, -dx, -dy, -dz, r2, De, a, re, shift, out.forces, out.energy);
+        morse_accumulate(i, j, -dx, -dy, -dz, r2, De, a, re, shift, out.forces,
+                         out.energy);
       });
   return out;
 }
@@ -120,8 +123,8 @@ Oracle morse_oracle(const std::vector<double> &pos, const double *box, double cu
 // bound still rejects a wrong list.
 constexpr double kPtMorseEnergy = 1e-9;
 
-void require_close(double energy, const std::vector<double> &forces, const Oracle &ref,
-                   double energy_abs = 1e-12) {
+void require_close(double energy, const std::vector<double> &forces,
+                   const Oracle &ref, double energy_abs = 1e-12) {
   REQUIRE_THAT(energy - ref.energy, WithinAbs(0.0, energy_abs));
   REQUIRE_THAT(max_abs(forces, ref.forces), WithinAbs(0.0, 1e-12));
 }
@@ -140,7 +143,8 @@ std::vector<double> slab() {
   return pos;
 }
 
-bool load_con(const std::string &path, std::vector<double> &pos, double box[9]) {
+bool load_con(const std::string &path, std::vector<double> &pos,
+              double box[9]) {
   std::ifstream in(path);
   if (!in) {
     return false;
@@ -163,7 +167,8 @@ bool load_con(const std::string &path, std::vector<double> &pos, double box[9]) 
   pos.assign(static_cast<std::size_t>(nat) * 3, 0.0);
   for (int i = 0; i < nat; ++i) {
     int fixed = 0, idx = 0;
-    if (!(in >> pos[3 * i] >> pos[3 * i + 1] >> pos[3 * i + 2] >> fixed >> idx)) {
+    if (!(in >> pos[3 * i] >> pos[3 * i + 1] >> pos[3 * i + 2] >> fixed >>
+          idx)) {
       return false;
     }
   }
@@ -199,16 +204,19 @@ bool load_xyz(const std::string &path, std::vector<double> &pos) {
 // The water-H entry points are part of the Fortran kernels.
 #ifdef RGPOT_HAS_FORTRAN_POTS
 extern "C" int rgpot_water_h_force(int natoms, const double *positions,
-                                   const int *atomic_numbers, const double *cell,
-                                   double *forces, double *energy);
+                                   const int *atomic_numbers,
+                                   const double *cell, double *forces,
+                                   double *energy);
 
 // The kernel's 26-image scan. The open cluster in the skewed-cell case is
 // folded with this routine, so it is the same displacement the periodic
 // evaluation uses.
-extern "C" void rgpot_water_h_image(const double *cell, const double *d, double *out);
+extern "C" void rgpot_water_h_image(const double *cell, const double *d,
+                                    double *out);
 #endif
 
-TEST_CASE("LJPot matches the fused scan on a wrapping slab", "[fastnlist][lj]") {
+TEST_CASE("LJPot matches the fused scan on a wrapping slab",
+          "[fastnlist][lj]") {
   const auto base = slab();
   const double box[9] = {18, 0, 0, 0, 18, 0, 0, 0, 30};
   rgpot::LJPot pot(rgpot::LJConfig{.cutoff = 6.0});
@@ -236,7 +244,8 @@ TEST_CASE("LJPot matches the fused scan on a wrapping slab", "[fastnlist][lj]") 
   }
 }
 
-TEST_CASE("MorsePot matches the fused scan across the cell boundary", "[fastnlist][morse]") {
+TEST_CASE("MorsePot matches the fused scan across the cell boundary",
+          "[fastnlist][morse]") {
   const auto pos = slab();
   const double box[9] = {20, 0, 0, 0, 20, 0, 0, 0, 30};
   rgpot::MorsePot pot;
@@ -259,7 +268,8 @@ TEST_CASE("MorsePot matches the fused scan across the cell boundary", "[fastnlis
   REQUIRE_THAT(again.energy - out.energy, WithinAbs(0.0, 0.0));
 }
 
-TEST_CASE("LJClusterPot matches the fused scan with open boundaries", "[fastnlist][ljcluster]") {
+TEST_CASE("LJClusterPot matches the fused scan with open boundaries",
+          "[fastnlist][ljcluster]") {
   const auto pos = slab();
   const double box[9] = {100, 0, 0, 0, 100, 0, 0, 0, 100};
   rgpot::LJClusterPot pot(rgpot::LJClusterConfig{.cutoff = 6.0});
@@ -373,7 +383,8 @@ TEST_CASE("A wide cell matches the fused scan", "[fastnlist][linkcell]") {
   rgpot::LJPot pot(rgpot::LJConfig{.cutoff = 6.0});
   const std::vector<int> types(n, 1);
   std::vector<double> forces(pos.size(), 0.0);
-  rgpot::ForceInput in{.nAtoms = n, .pos = pos.data(), .atmnrs = types.data(), .box = box};
+  rgpot::ForceInput in{
+      .nAtoms = n, .pos = pos.data(), .atmnrs = types.data(), .box = box};
   rgpot::ForceOut out{.F = forces.data(), .energy = 0.0, .variance = 0.0};
   pot.forceImpl(in, &out);
   const auto ref = lj_oracle(pos, box, {{true, true, true}}, 6.0);
@@ -383,16 +394,15 @@ TEST_CASE("A wide cell matches the fused scan", "[fastnlist][linkcell]") {
   for (std::size_t a = 0; a < n; ++a) {
     moved[3 * a] += 0.02 * std::sin(0.3 * static_cast<double>(a));
   }
-  rgpot::ForceInput moved_in{.nAtoms = n,
-                             .pos = moved.data(),
-                             .atmnrs = types.data(),
-                             .box = box};
+  rgpot::ForceInput moved_in{
+      .nAtoms = n, .pos = moved.data(), .atmnrs = types.data(), .box = box};
   pot.forceImpl(moved_in, &out);
   const auto moved_ref = lj_oracle(moved, box, {{true, true, true}}, 6.0);
   require_close(out.energy, forces, moved_ref);
 }
 
-TEST_CASE("A narrow cell past the old pair cap is every unordered pair", "[fastnlist]") {
+TEST_CASE("A narrow cell past the old pair cap is every unordered pair",
+          "[fastnlist]") {
   // The client bridge places 10k atoms in a 10 A box under the default
   // Lennard-Jones cutoff of 15 A. A count just above the old 4096 guard
   // is enough: that cell is one bin, and every pair is a candidate.
@@ -413,16 +423,19 @@ TEST_CASE("A narrow cell past the old pair cap is every unordered pair", "[fastn
   found.update(pos.data(), static_cast<std::size_t>(n), box, spec);
   std::size_t visited = 0;
   const double cutoff2 = 15.0 * 15.0;
-  found.forDirected(0, n, [&](std::int32_t i, std::int32_t j, double, double,
-                              double, double r2) {
-    if (i < j && r2 <= cutoff2) {
-      ++visited;
-    }
-  });
-  REQUIRE(visited == static_cast<std::size_t>(n) * static_cast<std::size_t>(n - 1) / 2);
+  found.forDirected(
+      0, n,
+      [&](std::int32_t i, std::int32_t j, double, double, double, double r2) {
+        if (i < j && r2 <= cutoff2) {
+          ++visited;
+        }
+      });
+  REQUIRE(visited ==
+          static_cast<std::size_t>(n) * static_cast<std::size_t>(n - 1) / 2);
 }
 
-TEST_CASE("Optbench LJ clusters and the Pt island match the fused scan", "[fastnlist][optbench]") {
+TEST_CASE("Optbench LJ clusters and the Pt island match the fused scan",
+          "[fastnlist][optbench]") {
   std::vector<double> lj38;
   double box38[9]{};
   REQUIRE(load_con("benchmarks/data/lj38.con", lj38, box38));
@@ -452,7 +465,8 @@ TEST_CASE("Optbench LJ clusters and the Pt island match the fused scan", "[fastn
                          .box = box100};
   out.F = forces.data();
   lj.forceImpl(in75, &out);
-  require_close(out.energy, forces, lj_oracle(lj75, box100, {{false, false, false}}, 15.0));
+  require_close(out.energy, forces,
+                lj_oracle(lj75, box100, {{false, false, false}}, 15.0));
   REQUIRE_THAT(out.energy, WithinAbs(22735480889.731754, 0.0));
 
   std::vector<double> lj150;
@@ -466,7 +480,8 @@ TEST_CASE("Optbench LJ clusters and the Pt island match the fused scan", "[fastn
                           .box = box100};
   out.F = forces.data();
   lj.forceImpl(in150, &out);
-  require_close(out.energy, forces, lj_oracle(lj150, box100, {{false, false, false}}, 15.0));
+  require_close(out.energy, forces,
+                lj_oracle(lj150, box100, {{false, false, false}}, 15.0));
   REQUIRE_THAT(out.energy, WithinAbs(152095727010.16843, 0.0));
 
   std::vector<double> pt;
@@ -482,7 +497,8 @@ TEST_CASE("Optbench LJ clusters and the Pt island match the fused scan", "[fastn
                          .box = boxpt};
   out.F = forces.data();
   morse.forceImpl(inpt, &out);
-  require_close(out.energy, forces, morse_oracle(pt, boxpt, 9.5), kPtMorseEnergy);
+  require_close(out.energy, forces, morse_oracle(pt, boxpt, 9.5),
+                kPtMorseEnergy);
   REQUIRE_THAT(out.energy, WithinAbs(-1775.7911601735484, kPtMorseEnergy));
   rgpot::ForceOut again{.F = forces.data(), .energy = 0.0, .variance = 0.0};
   morse.forceImpl(inpt, &again);
@@ -521,19 +537,21 @@ TEST_CASE("Water plus H wraps every leg", "[fastnlist][water]") {
   const double cell[9] = {12, 0, 0, 0, 12, 0, 0, 0, 12};
   std::vector<double> forces(pos.size(), 0.0);
   double energy = 0.0;
-  REQUIRE(rgpot_water_h_force(nat, pos.data(), z.data(), cell, forces.data(), &energy) == 0);
+  REQUIRE(rgpot_water_h_force(nat, pos.data(), z.data(), cell, forces.data(),
+                              &energy) == 0);
   double again = 0.0;
-  REQUIRE(rgpot_water_h_force(nat, pos.data(), z.data(), cell, forces.data(), &again) == 0);
+  REQUIRE(rgpot_water_h_force(nat, pos.data(), z.data(), cell, forces.data(),
+                              &again) == 0);
   REQUIRE_THAT(again - energy, WithinAbs(0.0, 0.0));
   // A zero cell is the isolated molecule. The same coordinates must
   // still return a finite energy, and a second call must agree.
   const double open_cell[9] = {0, 0, 0, 0, 0, 0, 0, 0, 0};
   double isolated = 0.0;
-  REQUIRE(rgpot_water_h_force(nat, pos.data(), z.data(), open_cell, forces.data(), &isolated) ==
-          0);
+  REQUIRE(rgpot_water_h_force(nat, pos.data(), z.data(), open_cell,
+                              forces.data(), &isolated) == 0);
   double isolated_again = 0.0;
-  REQUIRE(rgpot_water_h_force(nat, pos.data(), z.data(), open_cell, forces.data(),
-                              &isolated_again) == 0);
+  REQUIRE(rgpot_water_h_force(nat, pos.data(), z.data(), open_cell,
+                              forces.data(), &isolated_again) == 0);
   REQUIRE_THAT(isolated_again - isolated, WithinAbs(0.0, 0.0));
   REQUIRE(std::isfinite(isolated));
 }
@@ -563,7 +581,8 @@ TEST_CASE("A rigid shift keeps the Pt list", "[fastnlist][morse]") {
                              .atmnrs = z.data(),
                              .box = box};
   pot.forceImpl(in_shift, &out);
-  require_close(out.energy, forces, morse_oracle(shifted, box, 9.5), kPtMorseEnergy);
+  require_close(out.energy, forces, morse_oracle(shifted, box, 9.5),
+                kPtMorseEnergy);
   REQUIRE_THAT(out.energy - built, WithinAbs(0.0, 0.0));
 
   std::vector<double> pulled = base;
@@ -574,15 +593,18 @@ TEST_CASE("A rigid shift keeps the Pt list", "[fastnlist][morse]") {
                             .atmnrs = z.data(),
                             .box = box};
   pot.forceImpl(in_pull, &out);
-  require_close(out.energy, forces, morse_oracle(pulled, box, 9.5), kPtMorseEnergy);
+  require_close(out.energy, forces, morse_oracle(pulled, box, 9.5),
+                kPtMorseEnergy);
 }
 
-TEST_CASE("A non-rigid move inside the skin matches a fresh scan", "[fastnlist][lj]") {
+TEST_CASE("A non-rigid move inside the skin matches a fresh scan",
+          "[fastnlist][lj]") {
   // Skin is 1 A. Atom 0 moves 0.6 A, past half a skin, and atom 1 moves
   // the other way. The displacement cloud's diagonal stays under the skin,
   // so a cached list is still the right pair set.
   const double box[9] = {36, 0, 0, 0, 36, 0, 0, 0, 36};
-  std::vector<double> base = {0, 0, 0, 5.5, 0, 0, 0, 5.5, 0, 10, 10, 10, 20, 1, 1, 1, 20, 2};
+  std::vector<double> base = {0,  0,  0,  5.5, 0, 0, 0, 5.5, 0,
+                              10, 10, 10, 20,  1, 1, 1, 20,  2};
   rgpot::LJPot pot(rgpot::LJConfig{.cutoff = 6.0});
   const std::vector<int> types(base.size() / 3, 1);
   std::vector<double> forces(base.size(), 0.0);
@@ -592,10 +614,12 @@ TEST_CASE("A non-rigid move inside the skin matches a fresh scan", "[fastnlist][
                        .box = box};
   rgpot::ForceOut out{.F = forces.data(), .energy = 0.0, .variance = 0.0};
   pot.forceImpl(in, &out);
-  require_close(out.energy, forces, lj_oracle(base, box, {{true, true, true}}, 6.0));
+  require_close(out.energy, forces,
+                lj_oracle(base, box, {{true, true, true}}, 6.0));
 
   std::vector<double> moved = base;
-  const double shift[18] = {0.6, 0, 0, -0.2, 0, 0, 0, 0.1, 0, 0, 0, -0.1, 0.05, 0, 0, 0, -0.05, 0};
+  const double shift[18] = {0.6, 0, 0,    -0.2, 0, 0, 0, 0.1,   0,
+                            0,   0, -0.1, 0.05, 0, 0, 0, -0.05, 0};
   for (std::size_t k = 0; k < moved.size(); ++k) {
     moved[k] += shift[k];
   }
@@ -624,7 +648,8 @@ TEST_CASE("A non-rigid move inside the skin matches a fresh scan", "[fastnlist][
                              .atmnrs = types.data(),
                              .box = box};
   pot.forceImpl(in_moved, &out);
-  require_close(out.energy, forces, lj_oracle(moved, box, {{true, true, true}}, 6.0));
+  require_close(out.energy, forces,
+                lj_oracle(moved, box, {{true, true, true}}, 6.0));
 }
 
 #ifdef RGPOT_HAS_FORTRAN_POTS
@@ -634,17 +659,20 @@ TEST_CASE("Skewed WaterH matches the 26-image oracle", "[fastnlist][water]") {
   // shell of 26 has length squared 11.49.
   const double cell[9] = {8, 0, 0, 7.2, 0.8, 0, 0, 0, 8};
   const int nat = 4;
-  std::vector<double> pos = {8.36, 0.99, 0.2, 6.84, 0.99, -0.1, 4.0, 0.3, 1.0, 0, 0, 0};
+  std::vector<double> pos = {8.36, 0.99, 0.2, 6.84, 0.99, -0.1,
+                             4.0,  0.3,  1.0, 0,    0,    0};
   const std::vector<int> z = {1, 1, 8, 1};
   double oxygen[3];
   rgpot_water_h_image(cell, pos.data() + 6, oxygen);
   const double raw2 = pos[6] * pos[6] + pos[7] * pos[7] + pos[8] * pos[8];
-  const double near2 = oxygen[0] * oxygen[0] + oxygen[1] * oxygen[1] + oxygen[2] * oxygen[2];
+  const double near2 =
+      oxygen[0] * oxygen[0] + oxygen[1] * oxygen[1] + oxygen[2] * oxygen[2];
   REQUIRE(near2 < raw2);
 
   std::vector<double> forces(pos.size(), 0.0);
   double energy = 0.0;
-  REQUIRE(rgpot_water_h_force(nat, pos.data(), z.data(), cell, forces.data(), &energy) == 0);
+  REQUIRE(rgpot_water_h_force(nat, pos.data(), z.data(), cell, forces.data(),
+                              &energy) == 0);
 
   std::vector<double> open = pos;
   for (int site = 0; site < nat - 1; ++site) {
@@ -659,8 +687,8 @@ TEST_CASE("Skewed WaterH matches the 26-image oracle", "[fastnlist][water]") {
   const double zero[9] = {0, 0, 0, 0, 0, 0, 0, 0, 0};
   std::vector<double> open_forces(pos.size(), 0.0);
   double open_energy = 0.0;
-  REQUIRE(rgpot_water_h_force(nat, open.data(), z.data(), zero, open_forces.data(), &open_energy) ==
-          0);
+  REQUIRE(rgpot_water_h_force(nat, open.data(), z.data(), zero,
+                              open_forces.data(), &open_energy) == 0);
   REQUIRE_THAT(energy - open_energy, WithinAbs(0.0, 0.0));
   REQUIRE_THAT(max_abs(forces, open_forces), WithinAbs(0.0, 0.0));
 }

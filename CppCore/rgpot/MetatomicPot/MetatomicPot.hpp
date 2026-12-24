@@ -75,7 +75,6 @@ public:
             .batched = true};
   }
 
-
 private:
   MetatomicConfig m_config;
   std::atomic<uint64_t> m_params_key{0};

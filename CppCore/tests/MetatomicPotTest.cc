@@ -176,7 +176,8 @@ TEST_CASE("vesin_compat traits distinguish enum vs struct device layouts",
   enum EnumDevice { EnumCPU = 1 };
 
   STATIC_REQUIRE(rgpot::vesin_compat::is_device_struct<StructDevice>::value);
-  STATIC_REQUIRE_FALSE(rgpot::vesin_compat::is_device_struct<EnumDevice>::value);
+  STATIC_REQUIRE_FALSE(
+      rgpot::vesin_compat::is_device_struct<EnumDevice>::value);
 
   struct OptionsWithAlgorithm {
     int algorithm = 99;
@@ -187,8 +188,8 @@ TEST_CASE("vesin_compat traits distinguish enum vs struct device layouts",
 
   STATIC_REQUIRE(
       rgpot::vesin_compat::has_algorithm_member<OptionsWithAlgorithm>::value);
-  STATIC_REQUIRE_FALSE(
-      rgpot::vesin_compat::has_algorithm_member<OptionsWithoutAlgorithm>::value);
+  STATIC_REQUIRE_FALSE(rgpot::vesin_compat::has_algorithm_member<
+                       OptionsWithoutAlgorithm>::value);
 
   OptionsWithAlgorithm with_alg{};
   with_alg.algorithm = 7;
@@ -329,8 +330,9 @@ void seed_nonstrict_torch_context() {
 
 } // namespace
 
-TEST_CASE("strict torch determinism policy enables det algorithms and math-only SDP",
-          "[metatomic][determinism]") {
+TEST_CASE(
+    "strict torch determinism policy enables det algorithms and math-only SDP",
+    "[metatomic][determinism]") {
   TorchContextSnapshot snap;
   seed_nonstrict_torch_context();
 
@@ -379,8 +381,9 @@ TEST_CASE("MetatomicConfig defaults to Fast torch determinism",
   REQUIRE(cfg.torch_determinism == rgpot::TorchDeterminismPolicy::Fast);
 }
 
-TEST_CASE("MetatomicPot construction applies configured torch determinism policy",
-          "[metatomic][determinism]") {
+TEST_CASE(
+    "MetatomicPot construction applies configured torch determinism policy",
+    "[metatomic][determinism]") {
   TorchContextSnapshot snap;
   seed_nonstrict_torch_context();
 
@@ -493,9 +496,8 @@ TEST_CASE("Strict MetatomicPot SO3 n=4 CUDA matched forces when available",
   // Setting here only helps if no prior cuBLAS use in this process.
   // Catch tests that run before other CUDA cases can still validate.
   if (const char *existing = std::getenv("CUBLAS_WORKSPACE_CONFIG");
-      existing == nullptr ||
-      (std::string(existing) != ":4096:8" &&
-       std::string(existing) != ":16:8")) {
+      existing == nullptr || (std::string(existing) != ":4096:8" &&
+                              std::string(existing) != ":16:8")) {
     // Prefer the larger workspace; process-local for this test process.
     setenv("CUBLAS_WORKSPACE_CONFIG", ":4096:8", /*overwrite=*/1);
   }
