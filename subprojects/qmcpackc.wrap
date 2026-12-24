@@ -1,5 +1,6 @@
 # Copyright 2023--present rgpot developers
-[wrap-git]
-directory = qmcpackc-ef133f52273c
-url = https://github.com/OmniPotentRPC/qmcpackc.git
-revision = ef133f52273c790d46d4b64575ad690b50e65ddc
+[wrap-file]
+directory = qmcpackc-0.2.3
+source_url = https://github.com/OmniPotentRPC/qmcpackc/archive/refs/tags/v0.2.3.tar.gz
+source_filename = qmcpackc-0.2.3.tar.gz
+source_hash = a3e7aa8e9eee90f77bb30a0e1d8597246e5db9112f06f3a79dd72e1fa7f8b65b

@@ -3713,7 +3713,7 @@ if get_option('with_tests')
                     depends: qmcpackc_fake_engine,
                     kwargs: _rt_kw['QMCPotTest'],
                 )
-                # -Dqmcpackc_main=enabled builds libqmcpackc from the commit
+                # -Dqmcpackc_main=enabled builds libqmcpackc from the archive
                 # of subprojects/qmcpackc.wrap and runs QMCPot over it, with
                 # the engine's own stand-in for the qmcpack executable and
                 # its helium templates.
