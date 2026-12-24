@@ -58,9 +58,10 @@ private:
   Code code_;
 };
 
-/// Half keeps one direction of each pair. A self image keeps a
-/// non-negative shift and drops the opposite one. Full keeps both
-/// directions.
+/// Half keeps one direction of each pair. Of the images S and -S of an
+/// atom with itself it keeps the one whose shifts have a positive sum, and
+/// for a sum of zero the one whose last nonzero shift is positive. Full
+/// keeps both directions.
 enum class Shell : std::uint8_t { Half, Full };
 
 /// One pair per interaction. `shell` chooses the direction.

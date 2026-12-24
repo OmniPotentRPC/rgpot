@@ -28747,8 +28747,11 @@ The C ABI of these types is in [Neighbour-list C ABI](https://rgpot.rgoswami.me/
 
 - Inputs :: none; an enum.
 - Units :: none.
-- Outputs :: `Half` keeps one direction of each pair, and a self image keeps a
-  non-negative shift; `Full` keeps both directions.
+- Outputs :: `Half` keeps one direction of each pair.
+  Of the images `S` and `-S` of an atom with itself it keeps the one whose three
+  shifts have a positive sum, and for a sum of zero the one whose last nonzero
+  shift is positive.
+  `Full` keeps both directions.
 - Errors :: none.
 
 #### `rgpot::nlist::Pairs`
@@ -33416,7 +33419,9 @@ A failed allocation returns `RGPOT_NLIST_NOMEM`.
 - Errors :: the codes listed under Codes for a bad request.
 
 A half list keeps one direction of each pair.
-A self image keeps a non-negative shift and drops the opposite one.
+Of the images `S` and `-S` of an atom with itself it keeps the one whose three
+shifts have a positive sum, and for a sum of zero the one whose last nonzero
+shift is positive.
 A full list keeps both directions.
 A cluster list stores every neighbour, so it needs `shell` 1.
 
@@ -44996,9 +45001,10 @@ index and a flat distance array
 ([NeighborList.h](https://raw.githubusercontent.com/glotzerlab/freud/main/freud/locality/NeighborList.h)).
 An array of pair structs would fight those consumers.
 
-Half and full lists follow vesin's rule, including the self-image test
-that drops a negative shift of an atom with itself
-(`keep_half` in `NeighbourList.cc`).
+Half and full lists follow vesin's rule. Of the images `S` and `-S` of an
+atom with itself, a half list keeps the one whose three shifts have a
+positive sum, and for a sum of zero the one whose last nonzero shift is
+positive (`keep_half` in `NeighbourList.cc`).
 A half list is the default in LAMMPS
 ([neigh_request.h](https://raw.githubusercontent.com/lammps/lammps/develop/src/neigh_request.h)
 sets `half` and can derive a half list from a full one) and in HOOMD

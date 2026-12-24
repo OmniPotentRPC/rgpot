@@ -910,8 +910,11 @@ The C ABI of these types is in [[file:nlist_abi.org][Neighbour-list C ABI]].
 
 - Inputs :: none; an enum.
 - Units :: none.
-- Outputs :: =Half= keeps one direction of each pair, and a self image keeps a
-  non-negative shift; =Full= keeps both directions.
+- Outputs :: =Half= keeps one direction of each pair.
+  Of the images =S= and =-S= of an atom with itself it keeps the one whose three
+  shifts have a positive sum, and for a sum of zero the one whose last nonzero
+  shift is positive.
+  =Full= keeps both directions.
 - Errors :: none.
 
 *** =rgpot::nlist::Pairs=

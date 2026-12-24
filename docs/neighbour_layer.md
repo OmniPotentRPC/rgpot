@@ -22,9 +22,10 @@ index and a flat distance array
 ([NeighborList.h](https://raw.githubusercontent.com/glotzerlab/freud/main/freud/locality/NeighborList.h)).
 An array of pair structs would fight those consumers.
 
-Half and full lists follow vesin's rule, including the self-image test
-that drops a negative shift of an atom with itself
-(`keep_half` in `NeighbourList.cc`).
+Half and full lists follow vesin's rule. Of the images `S` and `-S` of an
+atom with itself, a half list keeps the one whose three shifts have a
+positive sum, and for a sum of zero the one whose last nonzero shift is
+positive (`keep_half` in `NeighbourList.cc`).
 A half list is the default in LAMMPS
 ([neigh_request.h](https://raw.githubusercontent.com/lammps/lammps/develop/src/neigh_request.h)
 sets `half` and can derive a half list from a full one) and in HOOMD
