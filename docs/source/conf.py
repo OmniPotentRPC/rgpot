@@ -90,12 +90,12 @@ html_theme_options = {
                 },
                 {
                     "title": "rgmin",
-                    "url": "https://omnipotentrpc.github.io/rgmin",
+                    "url": "https://rgmin.rgoswami.me/",
                     "summary": "Local minimization over eindir objectives",
                 },
                 {
                     "title": "rgsaddle",
-                    "url": "https://omnipotentrpc.github.io/rgsaddle",
+                    "url": "https://rgsaddle.rgoswami.me/",
                     "summary": "Band and minimum-mode saddle mechanics over rgmin",
                 },
                 {
@@ -115,7 +115,7 @@ html_theme_options = {
                 },
                 {
                     "title": "linkcell",
-                    "url": "https://docs.rs/linkcell",
+                    "url": "https://linkcell.dseams.info/",
                     "summary": "Periodic linked-cell k-nearest neighbour search",
                 },
                 {
@@ -130,7 +130,7 @@ html_theme_options = {
                 },
                 {
                     "title": "readcon-ops",
-                    "url": "https://github.com/lode-org/readcon-ops",
+                    "url": "https://readcon-ops-docs.pages.dev/",
                     "summary": "Comparisons and rigid alignment of coordinate frames",
                 },
             ],
