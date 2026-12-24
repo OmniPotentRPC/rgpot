@@ -25,8 +25,8 @@ eV/Angstrom and stresses are eV/Angstrom^3 unless a section says otherwise.
 
 *** What it is and how to reach it
 
-=LJ= is the 12-6 Lennard-Jones potential, cut and shifted at a cutoff, with the
-minimum image convention in all three directions.
+=LJ= is the 12-6 Lennard-Jones potential, cut and shifted at a cutoff, periodic
+in all three directions.
 Use it for noble-gas style systems and as a stiff, cheap reference pair
 potential in periodic cells.
 In C++ it is =rgpot::LJPot=, built from =rgpot::LJConfig= (header
@@ -57,7 +57,9 @@ computes, for every pair with =r= up to the cutoff:
   respect to =r=.
 
 Pairs beyond the cutoff contribute nothing.
-The cell must be given, since every pair uses its minimum image.
+The cell must be given.
+Every periodic image inside the cutoff contributes, an atom's own images
+included.
 The call writes the stress only when =ForceInput::compute_stress= is set.
 Atomic numbers are not read.
 
@@ -357,7 +359,8 @@ From =CppCore/rgpot/Morse/MorsePot.hpp= and =MorsePot.cc=, for every pair with
   =2 De a (1 - e^-x) e^-x=, and the force on the pair is minus that along the
   pair.
 
-The minimum image is used in every direction on an orthogonal or sheared cell.
+Every periodic image inside the cutoff contributes, on an orthogonal or sheared
+cell, an atom's own images included.
 The call writes the stress only when =ForceInput::compute_stress= is set.
 Atomic numbers are not read.
 
@@ -508,7 +511,8 @@ repulsion and a negative =D= is an attraction.
 The constructor rejects a cutoff at which the pair energy or the pair force is
 not finite, whether or not =shift= is set.
 A non-finite energy, force or stress throws.
-The minimum image is taken in every direction.
+Every periodic image inside the cutoff contributes, an atom's own images
+included.
 With fewer than two million atoms the neighbour list is stored, and its skin is
 one fifth of the cutoff.
 An empty =pairs= list uses the five uniform coefficients and does not read
@@ -771,8 +775,8 @@ eV in the rows above.
 *** What it is and how to reach it
 
 =Buckingham= is the Buckingham exp-6 pair potential: an exponential repulsion
-and an =r^-6= attraction, cut at a finite range, with the minimum image in all
-three directions.
+and an =r^-6= attraction, cut at a finite range, periodic in all three
+directions.
 Use it where a host asks for =pair_style buck= and the coefficients are known
 for each species pair.
 In C++ it is =rgpot::BuckinghamPot=, built from =rgpot::BuckinghamConfig=
@@ -808,6 +812,8 @@ A pair at exactly the cutoff is included.
 The cell is required.
 The neighbour layer folds an orthorhombic cell with round-to-nearest images and
 a cell that is not orthorhombic with the general minimum image.
+A cell with a face spacing below twice the cutoff sums every image inside the
+cutoff instead, an atom's own images included.
 The call writes the stress only when =ForceInput::compute_stress= is set and the
 cell volume is positive.
 An empty species list does not read atomic numbers.
@@ -1266,8 +1272,8 @@ The in-tree =liblj_engine.so= (=engines/lj_engine.cpp=) passes the three
 parameters to =rgpot_lj_eval2=
 (=engines/lj_eval.cpp=), which builds an =LJ= kernel with =switch_width= 0.
 So the energy is that of =LJ= with the shift: for every pair with =r= up to the
-cutoff, =4 u0 [(psi/r)^12 - (psi/r)^6]= minus the same at the cutoff, with the
-minimum image in every direction.
+cutoff, every periodic image included, =4 u0 [(psi/r)^12 - (psi/r)^6]= minus the
+same at the cutoff.
 The positions, cell, energy and forces cross the plugin boundary in Angstrom and
 eV.
 A call writes no stress (=has_stress= is 0), the potential reports
@@ -1368,7 +1374,7 @@ GROMACS drop-in reference]].
 The constructor multiplies =u0= by =rgpot_md_kj_per_ev()= (96.48533212331
 kJ/mol per eV) and the two lengths by 0.1 nm per Angstrom (=CppCore/rgpot/ExternalPot/md_units.hpp=). With an empty =engine_path=
 the call runs an =LJ= kernel with
-=switch_width= 0 in Angstrom and eV, so the energy is the shifted =4 u0 [(psi/r)^12 - (psi/r)^6]= minus its value at the cutoff, with the minimum image, and the call writes the stress when =ForceInput::compute_stress=
+=switch_width= 0 in Angstrom and eV, so the energy is the shifted =4 u0 [(psi/r)^12 - (psi/r)^6]= minus its value at the cutoff, over every periodic image inside it, and the call writes the stress when =ForceInput::compute_stress=
 is set. With an
 =engine_path= the library must export =rgpot_engine_create=, =rgpot_engine_destroy= and =rgpot_md_native_force=;
 every call converts positions and cell to nanometres, passes them on, and

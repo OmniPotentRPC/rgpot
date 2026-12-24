@@ -12,6 +12,7 @@
 
 #include "rgpot/CentreTerms.hpp"
 #include "rgpot/ParamHash.hpp"
+#include "rgpot/elements.hpp"
 #include "rgpot/nlist/NeighbourList.hpp"
 #include "rgpot/nlist/ThreeBodyCommon.hpp"
 #include "rgpot/stress.hpp"
@@ -109,21 +110,29 @@ void swCentre(int i, const std::vector<Bond> &nb, double scale, Sink &sink) {
       }
       const double ang = cth + (1.0 / 3.0);
       const double ang2 = ang * ang;
-      sink.energy(StillingerWeberSi::kEpsilon * StillingerWeberSi::kLambda * bj.gexp * bk.gexp *
-                  ang2);
-      const double pref = StillingerWeberSi::kEpsilon * StillingerWeberSi::kLambda;
+      sink.energy(StillingerWeberSi::kEpsilon * StillingerWeberSi::kLambda *
+                  bj.gexp * bk.gexp * ang2);
+      const double pref =
+          StillingerWeberSi::kEpsilon * StillingerWeberSi::kLambda;
       const double d_edcth = pref * bj.gexp * bk.gexp * 2.0 * ang;
       const double d_edr1 = pref * bj.dgdr * bk.gexp * ang2;
       const double d_edr2 = pref * bj.gexp * bk.dgdr * ang2;
-      const double g1x = d_edr1 * bj.x * inv_r1 + d_edcth * (bk.x * inv - cth * bj.x * inv_r1 * inv_r1);
-      const double g1y = d_edr1 * bj.y * inv_r1 + d_edcth * (bk.y * inv - cth * bj.y * inv_r1 * inv_r1);
-      const double g1z = d_edr1 * bj.z * inv_r1 + d_edcth * (bk.z * inv - cth * bj.z * inv_r1 * inv_r1);
-      const double g2x = d_edr2 * bk.x * inv_r2 + d_edcth * (bj.x * inv - cth * bk.x * inv_r2 * inv_r2);
-      const double g2y = d_edr2 * bk.y * inv_r2 + d_edcth * (bj.y * inv - cth * bk.y * inv_r2 * inv_r2);
-      const double g2z = d_edr2 * bk.z * inv_r2 + d_edcth * (bj.z * inv - cth * bk.z * inv_r2 * inv_r2);
+      const double g1x = d_edr1 * bj.x * inv_r1 +
+                         d_edcth * (bk.x * inv - cth * bj.x * inv_r1 * inv_r1);
+      const double g1y = d_edr1 * bj.y * inv_r1 +
+                         d_edcth * (bk.y * inv - cth * bj.y * inv_r1 * inv_r1);
+      const double g1z = d_edr1 * bj.z * inv_r1 +
+                         d_edcth * (bk.z * inv - cth * bj.z * inv_r1 * inv_r1);
+      const double g2x = d_edr2 * bk.x * inv_r2 +
+                         d_edcth * (bj.x * inv - cth * bk.x * inv_r2 * inv_r2);
+      const double g2y = d_edr2 * bk.y * inv_r2 +
+                         d_edcth * (bj.y * inv - cth * bk.y * inv_r2 * inv_r2);
+      const double g2z = d_edr2 * bk.z * inv_r2 +
+                         d_edcth * (bj.z * inv - cth * bk.z * inv_r2 * inv_r2);
       // g is dE/d(neighbor). Force on that atom is -g.
-      sink.triplet(static_cast<std::size_t>(a), bj.j, static_cast<std::size_t>(b), bk.j, scale, g1x,
-                   g1y, g1z, g2x, g2y, g2z);
+      sink.triplet(static_cast<std::size_t>(a), bj.j,
+                   static_cast<std::size_t>(b), bk.j, scale, g1x, g1y, g1z, g2x,
+                   g2y, g2z);
       if (sink.strained()) {
         sink.bondStrain(bj.x, bj.y, bj.z, g1x, g1y, g1z);
         sink.bondStrain(bk.x, bk.y, bk.z, g2x, g2y, g2z);
@@ -132,11 +141,17 @@ void swCentre(int i, const std::vector<Bond> &nb, double scale, Sink &sink) {
   }
 }
 
+void requireSilicon(const int *atomic_numbers, std::size_t first,
+                    std::size_t last) {
+  elements::require("StillingerWeberSi", atomic_numbers, first, last, 14,
+                    "the 1985 parameters are for silicon only");
+}
+
 } // namespace
 
 StillingerWeberSi::StillingerWeberSi() : Potential(PotType::SWSi1985) {
   Fnv1a fp;
-  fp.u64(2);
+  fp.u64(3);
   fp.f64(kEpsilon);
   fp.f64(kSigma);
   fp.f64(kA);
@@ -158,6 +173,7 @@ void StillingerWeberSi::forceImpl(const ForceInput &in, ForceOut *out) const {
       (in.pos == nullptr || in.box == nullptr || out->F == nullptr)) {
     throw std::invalid_argument("StillingerWeberSi: null force buffer");
   }
+  requireSilicon(in.atmnrs, 0, in.nAtoms);
   evaluate(in.pos, in.box, in.nAtoms, &out->energy, out->F, 1.0, nullptr,
            stress.data(), neighbours_);
   stress.publish(in.box);
@@ -167,12 +183,12 @@ void StillingerWeberSi::energyAndGradient(
     const double *positions, const int *atomic_numbers, const double *box,
     std::size_t n_atoms, double *energy, double *gradient,
     nlist::NeighborList *neighbors) const {
-  (void)atomic_numbers;
   if (energy == nullptr ||
       (n_atoms > 0 &&
        (positions == nullptr || box == nullptr || gradient == nullptr))) {
     throw std::invalid_argument("StillingerWeberSi: null energy buffer");
   }
+  requireSilicon(atomic_numbers, 0, n_atoms);
   // Gradient is dE/dx, the negation of the force written by forceImpl.
   evaluate(positions, box, n_atoms, energy, gradient, -1.0, neighbors, nullptr,
            neighbours_);
@@ -190,6 +206,7 @@ void StillingerWeberSi::energyAndGradientBatch(
        (positions == nullptr || box == nullptr || gradients == nullptr))) {
     throw std::invalid_argument("StillingerWeberSi: null batch buffer");
   }
+  requireSilicon(atomic_numbers, 0, n_atoms);
   const std::size_t stride = n_atoms * 3;
   // One neighbour list per system, on the thread that evaluates it. The
   // instance list stays with the single-system calls.
@@ -266,14 +283,15 @@ void StillingerWeberSi::evaluate(const double *positions, const double *box,
       acc, *energy, strain);
 }
 
-void StillingerWeberSi::forceStage(const HalfList &list, const double *, double *forces,
-                                   StageTally *tally) const {
+void StillingerWeberSi::forceStage(const HalfList &list, const double *,
+                                   double *forces, StageTally *tally) const {
   if (!list.full) {
     throw std::invalid_argument(
         "StillingerWeberSi: staged evaluation needs a full neighbour list");
   }
   if (!list.newton) {
-    throw std::invalid_argument("StillingerWeberSi: staged evaluation needs newton on");
+    throw std::invalid_argument(
+        "StillingerWeberSi: staged evaluation needs newton on");
   }
   if (list.nAtoms == 0) {
     return;
@@ -296,11 +314,16 @@ void StillingerWeberSi::forceStage(const HalfList &list, const double *, double 
     }
     nb.clear();
     const int n = list.count[static_cast<std::size_t>(i)];
-    const int *row = n > 0 ? list.neighbours[static_cast<std::size_t>(i)] : nullptr;
+    const int *row =
+        n > 0 ? list.neighbours[static_cast<std::size_t>(i)] : nullptr;
     if (n > 0 && row == nullptr) {
       throw std::invalid_argument("StillingerWeberSi: null neighbour row");
     }
-    const double *xi = list.pos + 3 * static_cast<std::size_t>(i);
+    // The host may hold atoms of another element, as long as no listed pair
+    // reaches them.
+    const auto centre = static_cast<std::size_t>(i);
+    requireSilicon(list.atmnrs, centre, centre + 1);
+    const double *xi = list.pos + 3 * centre;
     for (int q = 0; q < n; ++q) {
       const int j = row[q] & list.indexMask;
       const double *xj = list.pos + 3 * static_cast<std::size_t>(j);
@@ -314,6 +337,8 @@ void StillingerWeberSi::forceStage(const HalfList &list, const double *, double 
       if (!(r2 > 0.0) || r2 >= cut2) {
         continue;
       }
+      requireSilicon(list.atmnrs, static_cast<std::size_t>(j),
+                     static_cast<std::size_t>(j) + 1);
       const double r = std::sqrt(r2);
       const PairTerm t = pairTerm(r);
       if (!t.live) {
@@ -321,7 +346,8 @@ void StillingerWeberSi::forceStage(const HalfList &list, const double *, double 
       }
       nb.push_back(Bond{j, -dx, -dy, -dz, r, t.gexp, t.dgdr});
     }
-    std::sort(nb.begin(), nb.end(), [](const Bond &a, const Bond &b) { return a.j < b.j; });
+    std::sort(nb.begin(), nb.end(),
+              [](const Bond &a, const Bond &b) { return a.j < b.j; });
     CentreDirect sink(i, forces, &energy, strain);
     swCentre<false>(i, nb, 1.0, sink);
   }

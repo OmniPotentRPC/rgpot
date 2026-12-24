@@ -98,6 +98,8 @@ tblite = "0.6.*"
 platforms = ["linux-64"]
 
 [feature.metatomic.dependencies]
+# The torch 2.10 wheels cover CPython through 3.14.
+python = "<3.15"
 # The tiny UMA contract exporter imports ASE. uv is already in the default
 # workspace deps; orchestrator potentials jobs use it for fallback wheel
 # installs when pypi packages are incomplete in the env.

@@ -728,9 +728,9 @@ void evaluate(Env *env) {
     }
     std::copy(env->xyz.begin(), env->xyz.end(), env->prev.begin());
     env->have_prev = true;
-    // Kernels apply the minimum image to the cell they are given. A cube
-    // wider than twice the region plus the cutoff keeps every real pair and
-    // no periodic image.
+    // Kernels are periodic in the cell they are given. A cube wider than
+    // twice the region plus the cutoff keeps every real pair and no periodic
+    // image.
     double lo[3] = {env->xyz[0], env->xyz[1], env->xyz[2]};
     double hi[3] = {lo[0], lo[1], lo[2]};
     for (std::size_t i = 0; i < nq; ++i) {

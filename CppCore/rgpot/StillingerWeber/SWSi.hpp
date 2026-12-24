@@ -79,7 +79,9 @@ public:
   /// eV/Angstrom^3, the convention of stress.hpp. The virial sums each
   /// bond vector times the energy gradient with respect to it. A cell with
   /// a face spacing of at most twice the cutoff is summed over every image
-  /// in range, an atom's own images included.
+  /// in range, an atom's own images included. An atomic number other than
+  /// 14 throws std::invalid_argument. A null species pointer names no
+  /// element, and the atoms count as silicon.
   void forceImpl(const ForceInput &in, ForceOut *out) const override;
 
   /// Auto, Stored and Stream all use the shared neighbour layer. The
@@ -98,7 +100,9 @@ public:
    * @brief Energy and dE/dx for one configuration.
    *
    * @param positions Row-major n_atoms by 3 coordinates, Angstrom.
-   * @param atomic_numbers Length n_atoms. Unused: the 1985 set is silicon.
+   * @param atomic_numbers Length n_atoms, every entry 14: the 1985 set is
+   *        silicon, and another element throws std::invalid_argument. Null
+   *        names no element, and the atoms count as silicon.
    * @param box Row-major 3 by 3 cell, Angstrom. Periodic in every direction.
    * @param n_atoms Atom count.
    * @param energy Receives the potential energy, eV.
@@ -119,7 +123,8 @@ public:
    *
    * @param n_config Number of configurations.
    * @param positions n_config blocks of n_atoms * 3 coordinates.
-   * @param atomic_numbers Species shared by every configuration.
+   * @param atomic_numbers Species shared by every configuration, checked as
+   *        for energyAndGradient.
    * @param box Cell shared by every configuration.
    * @param n_atoms Atom count of each configuration.
    * @param energies Length n_config.

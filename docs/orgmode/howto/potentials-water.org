@@ -225,7 +225,8 @@ Use it for water clusters and periodic water when a flexible molecule is wanted.
 
 Atoms are ordered as every molecule's two hydrogens first (H1, H2 of molecule 1,
 then of molecule 2, and so on), followed by one oxygen per molecule.
-The atom count must be a multiple of 3, and atomic numbers are not read.
+The atom count must be a multiple of 3, and atomic numbers that do not follow
+this order are an error.
 
 *** Functional form
 
@@ -661,9 +662,10 @@ derives from =SpceCcl=.
 
 Atoms are ordered as every molecule's two hydrogens, then one oxygen per
 molecule, then the platinum atoms.
-The leading run of atomic number 1, read two atoms at a time, sets the number of
-molecules, and the atoms after the water atoms are platinum.
-Atomic numbers of the platinum atoms are not otherwise read.
+The leading run of atomic number 1, two atoms per molecule, sets the number of
+molecules.
+Oxygens (8) that are not as many as the molecules, and any atom after them that
+is not platinum (78), are an error.
 The forces returned include the force on each platinum atom.
 
 *** Functional form

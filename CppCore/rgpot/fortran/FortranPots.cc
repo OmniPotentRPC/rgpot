@@ -10,6 +10,7 @@
 #include <string>
 
 #include "rgpot/Tersoff/TersoffSiC.hpp"
+#include "rgpot/elements.hpp"
 #include "rgpot/fortran/FortranPots.hpp"
 #include "rgpot/stress.hpp"
 
@@ -124,6 +125,16 @@ bool siliconOnly(const ForceInput &in) {
   return true;
 }
 
+void requireSilicon(const char *pot, const ForceInput &in) {
+  elements::require(pot, in.atmnrs, 0, in.nAtoms, 14,
+                    "its parameters are for silicon only");
+}
+
+void requireAluminium(const char *pot, const ForceInput &in) {
+  elements::require(pot, in.atmnrs, 0, in.nAtoms, 13,
+                    "its parameters are for aluminium only");
+}
+
 } // namespace
 
 FortranWorkspace::FortranWorkspace() : m_handle(rgpot_fortran_workspace_new()) {
@@ -149,7 +160,8 @@ FortranWorkspace &FortranWorkspace::operator=(const FortranWorkspace &) {
     /* No strain pointer, so a request is not answered. */                     \
     out->has_stress = 0;                                                       \
     std::fill(out->stress, out->stress + 9, 0.0);                              \
-    const int status = Entry(m_ws.get(), static_cast<int32_t>(in.nAtoms),       \
+    requireSilicon(Label, in);                                                 \
+    const int status = Entry(m_ws.get(), static_cast<int32_t>(in.nAtoms),      \
                              in.pos, in.box, out->F, &out->energy);            \
     if (status != 0) {                                                         \
       raise(Label, status, m_ws.get());                                        \
@@ -164,6 +176,7 @@ RGPOT_FORTRAN_POT_IMPL(EDIPPot, rgpot_edip_force_ws, "EDIP")
 void EAMAlPot::forceImpl(const ForceInput &in, ForceOut *out) const {
   ensure_fortran_params();
   StressAccumulator stress(in, out);
+  requireAluminium("EAM-Al", in);
   const int status = rgpot_eam_al_force_strain_ws(
       m_ws.get(), static_cast<int32_t>(in.nAtoms), in.pos, in.box, out->F,
       &out->energy, stress.data());
@@ -177,6 +190,7 @@ void EAMAlPot::forceImpl(const ForceInput &in, ForceOut *out) const {
 void LenoskyPot::forceImpl(const ForceInput &in, ForceOut *out) const {
   ensure_fortran_params();
   StressAccumulator stress(in, out);
+  requireSilicon("Lenosky", in);
   const int status = rgpot_lenosky_force_ws(
       m_ws.get(), static_cast<int32_t>(in.nAtoms), in.pos, in.box, out->F,
       &out->energy, stress.data());
@@ -193,6 +207,7 @@ void LenoskyPot::forceBatchImpl(const ForceBatch &batch) const {
     const ForceInput &in = batch.in[i];
     ForceOut &out = batch.out[i];
     StressAccumulator stress(in, &out);
+    requireSilicon("Lenosky", in);
     const int status = rgpot_lenosky_force_ws(
         m_ws.get(), static_cast<int32_t>(in.nAtoms), in.pos, in.box, out.F,
         &out.energy, stress.data());
@@ -207,6 +222,7 @@ void LenoskyPot::forceBatchImpl(const ForceBatch &batch) const {
 void SWPot::forceImpl(const ForceInput &in, ForceOut *out) const {
   ensure_fortran_params();
   StressAccumulator stress(in, out);
+  requireSilicon("SW", in);
   const int status =
       rgpot_sw_force_ws(m_ws.get(), static_cast<int32_t>(in.nAtoms), in.pos,
                         in.box, out->F, &out->energy, stress.data());
@@ -223,6 +239,7 @@ void SWPot::forceBatchImpl(const ForceBatch &batch) const {
     const ForceInput &in = batch.in[i];
     ForceOut &out = batch.out[i];
     StressAccumulator stress(in, &out);
+    requireSilicon("SW", in);
     const int status =
         rgpot_sw_force_ws(m_ws.get(), static_cast<int32_t>(in.nAtoms), in.pos,
                           in.box, out.F, &out.energy, stress.data());
@@ -270,9 +287,8 @@ void TersoffPot::forceImpl(const ForceInput &in, ForceOut *out) const {
     /* No strain pointer, so a request is not answered. */                     \
     out->has_stress = 0;                                                       \
     std::fill(out->stress, out->stress + 9, 0.0);                              \
-    const int status =                                                         \
-        Entry(m_ws.get(), static_cast<int32_t>(in.nAtoms), in.pos, in.atmnrs,  \
-              in.box, out->F, &out->energy);                                   \
+    const int status = Entry(m_ws.get(), static_cast<int32_t>(in.nAtoms),      \
+                             in.pos, in.atmnrs, in.box, out->F, &out->energy); \
     if (status != 0) {                                                         \
       raise(Label, status, m_ws.get());                                        \
     }                                                                          \

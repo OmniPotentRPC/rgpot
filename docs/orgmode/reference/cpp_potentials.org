@@ -1061,9 +1061,9 @@ void energyAndGradient(const double *positions, const int *atomic_numbers,
   =std::invalid_argument= for a null =energy=, or for a null =positions=, =box= or =gradient= when =n_atoms=
   > 0.
 
-=rgpot::StillingerWeberSi= does not read
-=atomic_numbers= and also throws =std::invalid_argument= for a non-finite
-position.
+=rgpot::StillingerWeberSi= also throws =std::invalid_argument= for a non-finite
+position and for an atomic number other than 14.
+A null =atomic_numbers= names no element, and the atoms count as silicon.
 =rgpot::TersoffSiC= also throws
 =std::invalid_argument= for a null =atomic_numbers= and for an atomic number
 other than 14 or 6.
@@ -1874,7 +1874,7 @@ StillingerWeberSi();
   Energy in eV, forces in eV/Angstrom, stress in eV/Angstrom^3.
 - Outputs :: Stillinger-Weber silicon with the 1985 published parameters.
   The cutoff is =kCut * kSigma=.
-  Atomic numbers are not read.
+  A null species pointer names no element, and the atoms count as silicon.
   The cell is periodic in every direction and can have any shape and size.
   A call writes the stress when =ForceInput::compute_stress= is true.
   =locality=, =densityStage= and =forceStage= evaluate one host's owned atoms on
@@ -1882,8 +1882,8 @@ StillingerWeberSi();
   This is not the kernel behind =PotType::SWSi=; see =rgpot::fortranpots::SWPot=
   and [[file:sw_si.org][Stillinger-Weber silicon (1985)]].
 - Errors :: the force call throws =std::invalid_argument= for a null =ForceOut=,
-  for a null position, cell or force buffer when =nAtoms= > 0, and for a
-  non-finite position.
+  for a null position, cell or force buffer when =nAtoms= > 0, for an atomic
+  number other than 14, and for a non-finite position.
 
 *** =rgpot::StillingerWeberSi::densityStage=
 
@@ -1929,7 +1929,8 @@ void forceStage(const HalfList &list, const double *densities, double *forces,
   =forceImpl= to a relative tolerance of 1e-10.
 - Errors :: throws =std::invalid_argument= when the list is not full, when
   =newton= is off, when a buffer or a neighbour row is null and the host has
-  atoms, and when a position is not finite.
+  atoms, when a position is not finite, and when a centre or an atom in its
+  range has an atomic number other than 14.
   An empty host returns without reading the buffers.
 
 *** =rgpot::TersoffSiC=
@@ -2053,11 +2054,12 @@ explicit TIP4PPot(const WaterConfig &config);
 - Outputs :: flexible TIP4P water.
   For N molecules the first 2N atoms are the hydrogens, two per molecule in
   molecule order, and the last N atoms are the oxygens.
-  Atomic numbers are not read.
+  A null species pointer names no element, and only the count is checked.
   Zero atoms give zero energy.
 - Errors :: the force call throws =std::invalid_argument= when the atom count is
-  not a multiple of 3, for a singular cell, for a coordinate that is not finite
-  and when the cutoff reaches past 1024 images along an axis or 262144 in all.
+  not a multiple of 3, when an atomic number does not follow that order, for a
+  singular cell, for a coordinate that is not finite and when the cutoff reaches
+  past 1024 images along an axis or 262144 in all.
   It throws =std::domain_error= when two oxygens coincide.
 
 *** =rgpot::SPCEPot=
@@ -2072,7 +2074,6 @@ explicit SPCEPot(const WaterConfig &config);
 - Units :: energy in eV, forces in eV/Angstrom.
 - Outputs :: flexible SPC/E water with the CCL intramolecular term, in the atom
   order of =rgpot::TIP4PPot=.
-  Atomic numbers are not read.
 - Errors :: those of =rgpot::TIP4PPot=.
 
 *** =rgpot::TIP4PPtPot=
@@ -2088,13 +2089,13 @@ explicit TIP4PPtPot(const WaterConfig &config);
 - Outputs :: flexible SPC/E water on platinum (Zhu-Philpott).
   The hydrogens come first in pairs, then one oxygen per pair, then the platinum
   atoms.
-  The leading run of atomic number 1, read two atoms at a time, sets the number
-  of molecules.
+  The leading run of atomic number 1, two atoms per molecule, sets the number of
+  molecules.
   The metal is a mirror in the plane =z = 0=.
 - Errors :: the force call throws =std::invalid_argument= for null atomic
-  numbers, when the hydrogen pairs run past the last atom, when the atom count
-  is smaller than the water atoms and for a cell that the mirror does not map
-  onto itself.
+  numbers, for an odd number of leading hydrogens, when the atom count is
+  smaller than the water atoms, when an atomic number does not follow the order,
+  and for a cell that the mirror does not map onto itself.
   It throws =std::domain_error= when an oxygen lies in the mirror plane or
   coincides with a platinum atom.
   The errors of the cell, the coordinates and coinciding oxygens are those of
@@ -2760,11 +2761,12 @@ CuH2PotTest requires -2.7114096242662238 eV within 1e-6 for its four-atom cell.
 - Units :: energy in eV, forces in eV/Angstrom, stress in eV/Angstrom^3.
 - Outputs :: the double-exponential EAM for aluminium from eOn, with a cutoff of
   7.1 Angstrom stored as a single-precision literal.
-  Atomic numbers are not read.
+  A null species pointer names no element, and the atoms count as aluminium.
   =forceImpl= writes the Cauchy stress when =ForceInput::compute_stress= is set.
   A force-only call leaves =has_stress= at 0.
-- Errors :: =std::runtime_error= when the kernel or the neighbour table reports
-  a failure.
+- Errors ::
+  =std::invalid_argument= for an atomic number other than 13, and =std::runtime_error=
+  when the kernel or the neighbour table reports a failure.
 
 The form is Daw and Baskes, Physical Review B 29, 6443 (1984),
 doi:10.1103/PhysRevB.29.6443.
@@ -2778,15 +2780,18 @@ energy -5.217864006173226 eV within 1e-12.
 - Units :: energy in eV, forces in eV/Angstrom.
 - Outputs :: the environment-dependent interatomic potential for silicon, with a
   cutoff of 3.1213820 Angstrom.
-  Atomic numbers are not read.
+  A null species pointer names no element, and the atoms count as silicon.
   The force call stores =has_stress= 0 and a zero tensor.
-- Errors :: =std::runtime_error= when the neighbour table reports a failure.
+- Errors ::
+  =std::invalid_argument= for an atomic number other than 14, and =std::runtime_error=
+  when the neighbour table reports a failure.
 
 The potential is Bazant, Kaxiras and Justo, Physical Review B 56, 8542-8552
 (1997),
 doi:10.1103/PhysRevB.56.8542, with the parameters from Table I of Justo, Bazant, Kaxiras, Bulatov and Yip, Physical Review B 58, 2539-2550 (1998), doi:10.1103/PhysRevB.58.2539.
-Eight silicon atoms in a 20 Angstrom cube give -18.838135 eV within a relative
-1e-4.
+Eight silicon atoms in a 20 Angstrom cube give -18.838135390353 eV.
+The sum in =scripts/validation/image_sums.py=, written from the published form,
+gives the same value.
 
 *** =rgpot::fortranpots::FeHePot=
 
@@ -2805,8 +2810,9 @@ S2629-S2642 (2004), doi:10.1088/0953-8984/16/27/003.
 A pure helium configuration reduces to an HFD-B dimer: the form is Aziz, McCourt
 and Wong, Molecular Physics 61, 1487-1511 (1987),
 doi:10.1080/00268978700101941, and the constants are those of Aziz, Janzen and Moldover, Physical Review Letters 74, 1586-1589 (1995), doi:10.1103/PhysRevLett.74.1586.
-Sixteen iron atoms in a 20 Angstrom cube give -43.959774 eV within a relative
-1e-4.
+Sixteen iron atoms in a 20 Angstrom cube give -43.959747952943 eV.
+The sum in =scripts/validation/image_sums.py=, written from the published form,
+gives the same value.
 
 *** =rgpot::fortranpots::LenoskyPot=
 
@@ -2814,16 +2820,19 @@ Sixteen iron atoms in a 20 Angstrom cube give -43.959774 eV within a relative
 - Units :: energy in eV, forces in eV/Angstrom, stress in eV/Angstrom^3.
 - Outputs :: the Lenosky silicon potential from eOn, with a cutoff of 4.5
   Angstrom.
-  Atomic numbers are not read.
+  A null species pointer names no element, and the atoms count as silicon.
   =forceImpl= and =forceBatch= write the Cauchy stress when
   =ForceInput::compute_stress= is set.
   A force-only call leaves =has_stress= at 0.
-- Errors :: =std::runtime_error= when the neighbour table reports a failure.
+- Errors ::
+  =std::invalid_argument= for an atomic number other than 14, and =std::runtime_error=
+  when the neighbour table reports a failure.
 
 The potential is Lenosky and coauthors, Modelling and Simulation in Materials
 Science and Engineering 8, 825-841 (2000), doi:10.1088/0965-0393/8/6/305.
-Eight silicon atoms in a 20 Angstrom cube give -17.284558 eV within a relative
-1e-4.
+Eight silicon atoms in a 20 Angstrom cube give -17.284557780254 eV.
+The sum in =scripts/validation/image_sums.py=, written from the published form,
+gives the same value.
 
 *** =rgpot::fortranpots::SWPot=
 
@@ -2833,17 +2842,19 @@ Eight silicon atoms in a 20 Angstrom cube give -17.284558 eV within a relative
   eV, and sigma 2.0951 Angstrom; the cutoff is 1.8 sigma.
   This is =PotType::SWSi=; =rgpot::StillingerWeberSi= carries the published
   epsilon.
-  Atomic numbers are not read.
+  A null species pointer names no element, and the atoms count as silicon.
   =forceImpl= and the batch call write the stress when
   =ForceInput::compute_stress= is set.
-- Errors :: =std::runtime_error= when the kernel or the neighbour table reports
-  a failure.
+- Errors ::
+  =std::invalid_argument= for an atomic number other than 14, and =std::runtime_error=
+  when the kernel or the neighbour table reports a failure.
 
 The published potential is Stillinger and Weber, Physical Review B 31, 5262
 (1985), doi:10.1103/PhysRevB.31.5262.
 This class uses eOn's rescaled epsilon.
-Eight silicon atoms in a 20 Angstrom cube give -16.204955 eV within a relative
-1e-4.
+Eight silicon atoms in a 20 Angstrom cube give -16.204954992709 eV.
+The sum in =scripts/validation/image_sums.py=, written from the published form,
+gives the same value.
 
 *** =rgpot::fortranpots::TersoffPot=
 
@@ -2876,8 +2887,9 @@ Eight silicon atoms in a 20 Angstrom cube give -16.204955 eV within a relative
 
 The potential is Tersoff, Physical Review B 39, 5566 (1989),
 doi:10.1103/PhysRevB.39.5566.
-Eight silicon atoms in a 20 Angstrom cube give -17.440266 eV within a relative
-1e-4.
+Eight silicon atoms in a 20 Angstrom cube give -17.440282094239 eV.
+The sum in =scripts/validation/image_sums.py=, written from the published form,
+gives the same value.
 
 *** =rgpot::fortranpots::WaterHPot=
 
