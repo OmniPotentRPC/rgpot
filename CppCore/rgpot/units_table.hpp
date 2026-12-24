@@ -15,7 +15,6 @@
 #include <array>
 #include <cmath>
 #include <cstddef>
-#include <numbers>
 #include <string>
 #include <string_view>
 
@@ -129,7 +128,9 @@ constexpr double HARTREE = HARTREE_TO_EV * ELECTRONVOLT;
 constexpr double RYDBERG = 0.5 * HARTREE;
 constexpr double ATOMIC_MASS = 1.66053906660e-27;
 constexpr double ELECTRON_MASS = 9.1093837015e-31;
-constexpr double HBAR = 6.62607015e-34 / (2.0 * std::numbers::pi);
+// The build of the RPC client bridge is C++17 and has no <numbers>.
+constexpr double PI = 3.141592653589793238462643383279502884;
+constexpr double HBAR = 6.62607015e-34 / (2.0 * PI);
 
 // ---- Accepted spellings ----
 
