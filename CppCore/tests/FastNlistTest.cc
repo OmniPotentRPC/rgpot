@@ -22,8 +22,8 @@
 #include "rgpot/LennardJones/LJPot.hpp"
 #include "rgpot/Morse/MorsePot.hpp"
 #include "rgpot/nlist/MinimumImage.hpp"
+#include "rgpot/nlist/NeighbourList.hpp"
 #include "rgpot/nlist/Neighbours.hpp"
-#include "rgpot/nlist/vesin_visit.hpp"
 
 using Catch::Matchers::WithinAbs;
 
@@ -74,25 +74,230 @@ struct Oracle {
   std::vector<double> forces;
 };
 
+// One image of a pair. The displacement is r_j - r_i + S H, with H the
+// cell whose rows are the lattice vectors.
+struct ImageHit {
+  std::int32_t i{0};
+  std::int32_t j{0};
+  int sa{0};
+  int sb{0};
+  int sc{0};
+  double dx{0.0};
+  double dy{0.0};
+  double dz{0.0};
+  double r2{0.0};
+  double distance{0.0};
+};
+
+// Half list of an atom with one of its own images. The opposite shift is
+// the same pair seen from the other side, so a negative shift sum is
+// dropped, and a zero sum keeps the non-negative half of the (sb, sc)
+// plane. The zero shift is the atom with itself and is not a pair.
+bool keep_half_image(std::int32_t i, std::int32_t j, int sa, int sb, int sc) {
+  if (i > j) {
+    return false;
+  }
+  if (i < j) {
+    return true;
+  }
+  const int sum = sa + sb + sc;
+  if (sum < 0) {
+    return false;
+  }
+  if (sum == 0 && (sc < 0 || (sc == 0 && sb < 0))) {
+    return false;
+  }
+  return sa != 0 || sb != 0 || sc != 0;
+}
+
+// Largest |shift| on each axis that can still meet `search`. A periodic
+// face of height h needs ceil(search / h) cells; a free axis has none.
+void shift_limits(const double *box, const std::array<bool, 3> &periodic,
+                  double search, int nmax[3]) {
+  const double a[3] = {box[0], box[1], box[2]};
+  const double b[3] = {box[3], box[4], box[5]};
+  const double c[3] = {box[6], box[7], box[8]};
+  const double bx[3] = {b[1] * c[2] - b[2] * c[1], b[2] * c[0] - b[0] * c[2],
+                        b[0] * c[1] - b[1] * c[0]};
+  const double cx[3] = {c[1] * a[2] - c[2] * a[1], c[2] * a[0] - c[0] * a[2],
+                        c[0] * a[1] - c[1] * a[0]};
+  const double ax[3] = {a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2],
+                        a[0] * b[1] - a[1] * b[0]};
+  const double vol = std::fabs(a[0] * bx[0] + a[1] * bx[1] + a[2] * bx[2]);
+  const double nb = std::sqrt(bx[0] * bx[0] + bx[1] * bx[1] + bx[2] * bx[2]);
+  const double nc = std::sqrt(cx[0] * cx[0] + cx[1] * cx[1] + cx[2] * cx[2]);
+  const double na = std::sqrt(ax[0] * ax[0] + ax[1] * ax[1] + ax[2] * ax[2]);
+  const double height[3] = {nb > 0.0 ? vol / nb : 0.0,
+                            nc > 0.0 ? vol / nc : 0.0,
+                            na > 0.0 ? vol / na : 0.0};
+  for (int k = 0; k < 3; ++k) {
+    if (!periodic[static_cast<std::size_t>(k)] || !(height[k] > 0.0) ||
+        !(search > 0.0)) {
+      nmax[k] = 0;
+    } else {
+      nmax[k] = static_cast<int>(std::ceil(search / height[k]));
+    }
+  }
+}
+
+double shortest_periodic_face(const double *box,
+                              const std::array<bool, 3> &periodic) {
+  const double a[3] = {box[0], box[1], box[2]};
+  const double b[3] = {box[3], box[4], box[5]};
+  const double c[3] = {box[6], box[7], box[8]};
+  const double bx[3] = {b[1] * c[2] - b[2] * c[1], b[2] * c[0] - b[0] * c[2],
+                        b[0] * c[1] - b[1] * c[0]};
+  const double cx[3] = {c[1] * a[2] - c[2] * a[1], c[2] * a[0] - c[0] * a[2],
+                        c[0] * a[1] - c[1] * a[0]};
+  const double ax[3] = {a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2],
+                        a[0] * b[1] - a[1] * b[0]};
+  const double vol = std::fabs(a[0] * bx[0] + a[1] * bx[1] + a[2] * bx[2]);
+  const double nb = std::sqrt(bx[0] * bx[0] + bx[1] * bx[1] + bx[2] * bx[2]);
+  const double nc = std::sqrt(cx[0] * cx[0] + cx[1] * cx[1] + cx[2] * cx[2]);
+  const double na = std::sqrt(ax[0] * ax[0] + ax[1] * ax[1] + ax[2] * ax[2]);
+  const double height[3] = {nb > 0.0 ? vol / nb : 0.0,
+                            nc > 0.0 ? vol / nc : 0.0,
+                            na > 0.0 ? vol / na : 0.0};
+  double shortest = 0.0;
+  bool any = false;
+  for (int k = 0; k < 3; ++k) {
+    if (!periodic[static_cast<std::size_t>(k)] || !(height[k] > 0.0)) {
+      continue;
+    }
+    if (!any || height[k] < shortest) {
+      shortest = height[k];
+      any = true;
+    }
+  }
+  return any ? shortest : 0.0;
+}
+
+enum class CutRule { Strict, Inclusive };
+
+// Every image whose distance meets `rule`, for a half list. Strict keeps
+// distance strictly below the cutoff, which is what nlist::build stores.
+// Inclusive keeps the cutoff itself, which is what the pair energies use.
+std::vector<ImageHit> images_within(const std::vector<double> &pos,
+                                    const double *box,
+                                    const std::array<bool, 3> &periodic,
+                                    double cutoff, CutRule rule) {
+  const std::size_t n = pos.size() / 3;
+  int nmax[3];
+  shift_limits(box, periodic, cutoff, nmax);
+  const double cut2 = cutoff * cutoff;
+  std::vector<ImageHit> out;
+  for (std::size_t i = 0; i < n; ++i) {
+    for (std::size_t j = i; j < n; ++j) {
+      for (int sa = -nmax[0]; sa <= nmax[0]; ++sa) {
+        for (int sb = -nmax[1]; sb <= nmax[1]; ++sb) {
+          for (int sc = -nmax[2]; sc <= nmax[2]; ++sc) {
+            const auto ii = static_cast<std::int32_t>(i);
+            const auto jj = static_cast<std::int32_t>(j);
+            if (!keep_half_image(ii, jj, sa, sb, sc)) {
+              continue;
+            }
+            ImageHit hit;
+            hit.i = ii;
+            hit.j = jj;
+            hit.sa = sa;
+            hit.sb = sb;
+            hit.sc = sc;
+            hit.dx = (pos[3 * j] - pos[3 * i]) +
+                     static_cast<double>(sa) * box[0] +
+                     static_cast<double>(sb) * box[3] +
+                     static_cast<double>(sc) * box[6];
+            hit.dy = (pos[3 * j + 1] - pos[3 * i + 1]) +
+                     static_cast<double>(sa) * box[1] +
+                     static_cast<double>(sb) * box[4] +
+                     static_cast<double>(sc) * box[7];
+            hit.dz = (pos[3 * j + 2] - pos[3 * i + 2]) +
+                     static_cast<double>(sa) * box[2] +
+                     static_cast<double>(sb) * box[5] +
+                     static_cast<double>(sc) * box[8];
+            hit.r2 = (hit.dx * hit.dx + hit.dy * hit.dy) + hit.dz * hit.dz;
+            if (!(hit.r2 > 0.0)) {
+              continue;
+            }
+            const bool inside =
+                rule == CutRule::Strict ? hit.r2 < cut2 : hit.r2 <= cut2;
+            if (!inside) {
+              continue;
+            }
+            hit.distance = std::sqrt(hit.r2);
+            out.push_back(hit);
+          }
+        }
+      }
+    }
+  }
+  return out;
+}
+
+bool image_less(const ImageHit &a, const ImageHit &b) {
+  if (a.i != b.i) {
+    return a.i < b.i;
+  }
+  if (a.j != b.j) {
+    return a.j < b.j;
+  }
+  if (a.sa != b.sa) {
+    return a.sa < b.sa;
+  }
+  if (a.sb != b.sb) {
+    return a.sb < b.sb;
+  }
+  return a.sc < b.sc;
+}
+
+// The stored list and the double loop name the same pairs. Shifts and
+// distances are the values of that loop, so a missing image or a flipped
+// shift fails here rather than as a small energy error.
+void require_linkcell_pairs(const std::vector<double> &pos, const double *box,
+                            const std::array<bool, 3> &periodic,
+                            double cutoff) {
+  auto ref = images_within(pos, box, periodic, cutoff, CutRule::Strict);
+  rgpot::nlist::Table table;
+  rgpot::nlist::Query query;
+  query.cutoff = cutoff;
+  query.periodic = periodic;
+  query.cut = rgpot::nlist::Cut::Strict;
+  rgpot::nlist::build(table, pos.data(), pos.size() / 3, box, query);
+  std::vector<ImageHit> got;
+  got.reserve(table.size());
+  for (std::size_t p = 0; p < table.size(); ++p) {
+    ImageHit hit;
+    hit.i = table.first[p];
+    hit.j = table.second[p];
+    hit.sa = table.shift[3 * p];
+    hit.sb = table.shift[3 * p + 1];
+    hit.sc = table.shift[3 * p + 2];
+    hit.distance = table.distance[p];
+    got.push_back(hit);
+  }
+  std::sort(ref.begin(), ref.end(), image_less);
+  std::sort(got.begin(), got.end(), image_less);
+  REQUIRE(got.size() == ref.size());
+  for (std::size_t p = 0; p < ref.size(); ++p) {
+    REQUIRE(got[p].i == ref[p].i);
+    REQUIRE(got[p].j == ref[p].j);
+    REQUIRE(got[p].sa == ref[p].sa);
+    REQUIRE(got[p].sb == ref[p].sb);
+    REQUIRE(got[p].sc == ref[p].sc);
+    REQUIRE(got[p].distance == ref[p].distance);
+  }
+}
+
 Oracle lj_oracle(const std::vector<double> &pos, const double *box,
                  const std::array<bool, 3> &periodic, double cutoff) {
   Oracle out;
   out.forces.assign(pos.size(), 0.0);
-  double w[3] = {box[0], box[4], box[8]};
-  double inv[3] = {0, 0, 0};
-  for (int k = 0; k < 3; ++k) {
-    if (periodic[static_cast<std::size_t>(k)] && w[k] != 0.0) {
-      inv[k] = 1.0 / w[k];
-    }
-  }
   const double a = std::pow(1.0 / cutoff, 6.0);
   const double shift = 4.0 * a * (a - 1.0);
-  vesin::cpu::brute_force_visit_only(
-      pos.data(), pos.size() / 3, w, inv, cutoff * cutoff,
-      [&](int32_t i, int32_t j, double dx, double dy, double dz, double r2) {
-        lj_accumulate(i, j, -dx, -dy, -dz, r2, 1.0, 1.0, shift, out.forces,
-                      out.energy);
-      });
+  for (const ImageHit &hit :
+       images_within(pos, box, periodic, cutoff, CutRule::Inclusive)) {
+    lj_accumulate(hit.i, hit.j, -hit.dx, -hit.dy, -hit.dz, hit.r2, 1.0, 1.0,
+                  shift, out.forces, out.energy);
+  }
   return out;
 }
 
@@ -103,14 +308,12 @@ Oracle morse_oracle(const std::vector<double> &pos, const double *box,
   const double De = 0.7102, a = 1.6047, re = 2.897;
   const double gap = 1.0 - std::exp(-a * (cutoff - re));
   const double shift = De * gap * gap - De;
-  double w[3] = {box[0], box[4], box[8]};
-  double inv[3] = {1.0 / w[0], 1.0 / w[1], 1.0 / w[2]};
-  vesin::cpu::brute_force_visit_only(
-      pos.data(), pos.size() / 3, w, inv, cutoff * cutoff,
-      [&](int32_t i, int32_t j, double dx, double dy, double dz, double r2) {
-        morse_accumulate(i, j, -dx, -dy, -dz, r2, De, a, re, shift, out.forces,
-                         out.energy);
-      });
+  const std::array<bool, 3> periodic{{true, true, true}};
+  for (const ImageHit &hit :
+       images_within(pos, box, periodic, cutoff, CutRule::Inclusive)) {
+    morse_accumulate(hit.i, hit.j, -hit.dx, -hit.dy, -hit.dz, hit.r2, De, a, re,
+                     shift, out.forces, out.energy);
+  }
   return out;
 }
 
@@ -693,3 +896,24 @@ TEST_CASE("Skewed WaterH matches the 26-image oracle", "[fastnlist][water]") {
   REQUIRE_THAT(max_abs(forces, open_forces), WithinAbs(0.0, 0.0));
 }
 #endif
+
+TEST_CASE("Linkcell pairs match every image inside the cutoff",
+          "[fastnlist][linkcell]") {
+  const std::array<bool, 3> periodic{{true, true, true}};
+  const std::vector<double> pos = {0.2, 0.3, 0.4, 1.5, 2.2, 0.8, 3.1, 0.5, 2.7};
+
+  // A cube whose face is shorter than the cutoff, so one pair has more
+  // than one image, including an atom with itself.
+  const double cube[9] = {4, 0, 0, 0, 4, 0, 0, 0, 4};
+  const double cube_cut = 6.0;
+  REQUIRE(shortest_periodic_face(cube, periodic) < cube_cut);
+  require_linkcell_pairs(pos, cube, periodic, cube_cut);
+
+  // A skew cell, also with a face shorter than the cutoff. The image
+  // vector uses the off-diagonal lattice entries.
+  const double skew[9] = {5, 0, 0, 1.2, 3.5, 0, 0.4, 0.3, 6};
+  const double skew_cut = 7.0;
+  REQUIRE(skew[3] != 0.0);
+  REQUIRE(shortest_periodic_face(skew, periodic) < skew_cut);
+  require_linkcell_pairs(pos, skew, periodic, skew_cut);
+}
