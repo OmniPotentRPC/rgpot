@@ -4,7 +4,8 @@
 compiled) package (`.pt2`) that `scripts/export_uma_aoti.py`
 wrote from a UMA checkpoint.
 
-vesin builds the neighbor list. The graph returns energy and forces.
+`rgpot::nlist::build` builds the neighbor list. The graph returns
+energy and forces.
 Charge and spin are per-call tensors. The compiled graph does not
 call fairchem at evaluate time.
 
@@ -17,7 +18,7 @@ package; no file next to the package is read.
 
 | Key | Use at runtime |
 | --- | --- |
-| `cutoff`, `max_neighbors` | vesin neighbor list |
+| `cutoff`, `max_neighbors` | neighbor list |
 | `molecular_box` | cube side length; molecular positions are centred at zero (0: caller's cell) |
 | `batch_max` | systems per forward (0 or 1: one system at a time; above 1: chunks of that size) |
 | `batch_packed` | 1: the chunk is the real system count (dynamic atom and edge counts). Absent or 0: a short chunk repeats its last system up to `batch_max` |
@@ -186,13 +187,14 @@ Task default is `omol`. Device default is `cpu`.
 
 ## Build
 
-Needs torch and vesin (`-Dwith_uma=true`, pixi env that has both).
+Needs torch (`-Dwith_uma=true`). It is a Python package or a libtorch
+tree named by `RGPOT_TORCH_ROOT`.
 `libuma_engine.so` is the dlopen plugin for eonclient: the host
 never links torch. Config is a Cap'n Proto `UmaParams` message.
 
 Molecular graphs use a large constant box so the neighbor list
 shape is stable. Do not treat that box as a periodic crystal.
 
-Elja / some HPC loaders refuse an executable stack. The unpack
+Some loaders refuse an executable stack. The unpack
 clears `PT_GNU_STACK` `PF_X` in every shared library
 (`aoti_execstack.hpp`).

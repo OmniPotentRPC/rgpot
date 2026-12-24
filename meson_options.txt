@@ -122,7 +122,7 @@ option(
     'orcac_main',
     type: 'feature',
     value: 'disabled',
-    description: 'Tests: build liborcac from the orcac commit pinned in subprojects/orcac.wrap and run the orca arm of makePotential against it (PotentialFactoryTest, OrcacMainExports)',
+    description: 'Tests: build liborcac from the archive in subprojects/orcac.wrap and run the orca arm of makePotential against it (PotentialFactoryTest, OrcacMainExports)',
 )
 option(
     'qmcpackc_main',

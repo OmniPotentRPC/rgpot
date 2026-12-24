@@ -516,9 +516,9 @@ jobs:
   # subprojects) under --wrap-mode=nodownload, so the default feature set is
   # proven to need no subproject download.
   #
-  # Scope: the Fortran pot kernels are in-tree (CppCore/rgpot/fortran, vesin
-  # vendored under third_party), so this job builds them from the archived tree
-  # with no wrap involved. The linkcell and minimage headers are in-tree too
+  # Scope: the Fortran pot kernels are in-tree (CppCore/rgpot/fortran), so this
+  # job builds them from the archived tree with no wrap involved. The linkcell
+  # and minimage headers are in-tree too
   # (third_party/linkcell, third_party/minimage); the libraries the tests
   # load are built before the archive is exported and are not part of the
   # offline build. The other

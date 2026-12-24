@@ -27,7 +27,9 @@ namespace rgpot {
 
 /// The ORCAParams fields a caller can set without building a message.
 /// `blocks` has no field in that struct: a non-empty value is an error,
-/// and the text belongs in `keywords`, which the library copies verbatim.
+/// and the text belongs in `keywords`. The library copies `keywords` as it
+/// is when it starts with `!` or `%` or has several lines; the words of any
+/// other value join the `!` line.
 struct ORCACConfig {
   std::string method;      ///< Method text, which may hold several words.
   std::string basis;       ///< Basis keyword; empty for a composite method.
