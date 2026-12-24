@@ -38,6 +38,10 @@
 (advice-add 'org-rst-link :around #'rgpot-org-rst-doc-link)
 
 ;; Define the Publishing Project
+;; Concurrent manuals can use the same Org project name.
+(setq org-publish-timestamp-directory
+      (expand-file-name "../build/org-timestamps/" (file-name-directory load-file-name)))
+
 (setq org-publish-project-alist
       '(("sphinx-rst"
          :base-directory "./orgmode/"
