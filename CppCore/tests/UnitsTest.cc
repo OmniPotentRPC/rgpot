@@ -12,6 +12,7 @@
 #include <algorithm>
 #include <cstddef>
 #include <iterator>
+#include <locale>
 #include <numbers>
 #include <stdexcept>
 #include <string>
@@ -221,6 +222,63 @@ TEST_CASE("the letter case of an SI prefix decides the unit",
       "unknown unit 'Nm'; the letter case matters, accepted: 'nm'");
   CHECK_THROWS_WITH(unit_conversion_factor("angstrom", "furlongs"),
                     "unknown unit 'furlongs'");
+}
+
+TEST_CASE("a number in a unit expression is read as a whole",
+          "[units][number]") {
+  using rgpot::units::unit_conversion_factor;
+  constexpr double kRoundings = 1e-15;
+  CHECK_THAT(unit_conversion_factor("2*eV", "eV"), WithinRel(2.0, kRoundings));
+  CHECK_THAT(unit_conversion_factor("-0.5*eV", "eV"),
+             WithinRel(-0.5, kRoundings));
+  CHECK_THAT(unit_conversion_factor("1E3*meV", "eV"),
+             WithinRel(1.0, kRoundings));
+  CHECK_THAT(unit_conversion_factor("1e-10*m", "angstrom"),
+             WithinRel(1.0, kRoundings));
+  CHECK_THAT(unit_conversion_factor("(eV^2)^0.5", "eV"),
+             WithinRel(1.0, kRoundings));
+  for (const std::string text :
+       {"2angstrom", "eV/2angstrom", "nanoseconds", "nan", "inf", "Infinity",
+        "0x10*eV", "1e*eV", "1.2.3*eV", "--1*eV", "1e999*eV"}) {
+    CAPTURE(text);
+    CHECK_THROWS_MATCHES(unit_conversion_factor(text, "eV"),
+                         std::invalid_argument,
+                         MessageMatches(ContainsSubstring("unknown unit '")));
+  }
+}
+
+TEST_CASE("the decimal sign of a unit expression is a point in every locale",
+          "[units][number]") {
+  struct DecimalComma : std::numpunct<char> {
+    char do_decimal_point() const override { return ','; }
+  };
+  struct Restore {
+    std::locale before;
+    ~Restore() { std::locale::global(before); }
+  };
+  const Restore restore{std::locale::global(
+      std::locale(std::locale::classic(), new DecimalComma))};
+  CHECK(rgpot::units::unit_conversion_factor("0.5*eV", "eV") == 0.5);
+}
+
+TEST_CASE("whitespace does not join two unit symbols", "[units][number]") {
+  using rgpot::units::unit_conversion_factor;
+  CHECK(unit_conversion_factor("\teV / angstrom ^ 3\n", "eV/angstrom^3") ==
+        1.0);
+  for (const std::string text : {"m s", "m eV", "c m", "k J", "2 eV"}) {
+    CAPTURE(text);
+    CHECK_THROWS_AS(unit_conversion_factor(text, text), std::invalid_argument);
+  }
+}
+
+TEST_CASE("a conversion factor is finite and not zero", "[units][number]") {
+  using rgpot::units::unit_conversion_factor;
+  CHECK_THROWS_AS(unit_conversion_factor("0*eV", "eV"), std::invalid_argument);
+  CHECK_THROWS_AS(unit_conversion_factor("eV", "0*eV"), std::invalid_argument);
+  CHECK_THROWS_AS(unit_conversion_factor("1e-400*eV", "eV"),
+                  std::invalid_argument);
+  CHECK_THROWS_AS(unit_conversion_factor("1e200*m", "1e-200*m"),
+                  std::invalid_argument);
 }
 
 TEST_CASE("unit_conversion_factor basic conversions", "[units]") {

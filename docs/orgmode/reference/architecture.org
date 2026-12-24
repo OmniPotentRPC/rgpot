@@ -354,7 +354,10 @@ them.
 Its table uses the same CODATA 2018 values as the compile-time constants.
 It accepts compound expressions such as ="kJ/mol"=, ="eV/angstrom^3"=, or
 ="(eV*u)^(1/2)"=.
-It throws =std::invalid_argument= on a dimension mismatch or an unknown token.
+A factor or an exponent is a decimal number with a point, and two units need an
+operator between them.
+It throws =std::invalid_argument= on a dimension mismatch, an unknown token, or
+a factor that is zero or not finite.
 =validate_unit(quantity, unit)= checks a unit against a known quantity
 (=length=, =energy=, =force=, =pressure=, =momentum=, =mass=, =velocity=,
 =charge=).

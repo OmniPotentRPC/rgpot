@@ -17616,7 +17616,10 @@ them.
 Its table uses the same CODATA 2018 values as the compile-time constants.
 It accepts compound expressions such as `"kJ/mol"`, `"eV/angstrom^3"`, or
 `"(eV*u)^(1/2)"`.
-It throws `std::invalid_argument` on a dimension mismatch or an unknown token.
+A factor or an exponent is a decimal number with a point, and two units need an
+operator between them.
+It throws `std::invalid_argument` on a dimension mismatch, an unknown token, or
+a factor that is zero or not finite.
 `validate_unit(quantity, unit)` checks a unit against a known quantity
 (`length`, `energy`, `force`, `pressure`, `momentum`, `mass`, `velocity`,
 `charge`).
@@ -43262,6 +43265,9 @@ Its table held the CODATA 2022 values with the digits of their uncertainty appen
 The letter case of a unit symbol counts. The parser behind `rgpot.unit_conversion_factor`, `ForceInput.lengthUnit`, `ForceInput.energyUnit` and the units of a plugin read `MeV` as `meV`, so an energy in megaelectronvolt was wrong by a factor of 1e9 without a message; it also read `Nm` as a nanometre and `Ps` as a picosecond.
 `MeV` is now 1e6 eV and `meV` 1e-3 eV. A symbol in another letter case (`MEV`, `EV`, `Nm`, `FS`, `a`) is an unknown unit, and the message names the accepted spelling.
 Names such as `Angstrom` and `BOHR`, and the symbols `Ry`, `J`, `kJ`, `kcal` and `mol`, are still read in any letter case. The reference page on the architecture lists every accepted spelling.
+
+The unit parser reads a token as a number only when all of it is one. `eV/2angstrom` was half an electronvolt, `nanoseconds` gave NaN and `0x10*eV` 16 eV; each is now refused as an unknown unit.
+Whitespace no longer joins two symbols, so `m s` is an error and no millisecond, and a conversion factor of zero or infinity is refused.
 
 ---
 

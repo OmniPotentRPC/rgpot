@@ -52,7 +52,8 @@ inline constexpr double KB_EV = 1.380649e-23 / 1.602176634e-19;
 ///
 /// Both arguments are parsed as compound unit expressions. Operators:
 /// `*` (multiply), `/` (divide), `^` (power), `()` (grouping).
-/// Whitespace is ignored.
+/// A factor or an exponent is a decimal number, as in `1e-10*m`. Whitespace
+/// around an operator is ignored; it does not join or multiply two units.
 ///
 /// Examples:
 /// - `unit_conversion_factor("angstrom", "bohr")` -- length
@@ -80,7 +81,8 @@ inline constexpr double KB_EV = 1.380649e-23 / 1.602176634e-19;
 /// - Dimensionless: mol
 /// - Derived: hbar
 ///
-/// Throws std::invalid_argument on dimension mismatch or unknown unit.
+/// Throws std::invalid_argument on dimension mismatch, on an unknown unit and
+/// when the factor would be zero or not finite.
 ///
 /// @note Derived from metatomic-torch (metatensor/metatomic PR #173).
 double unit_conversion_factor(const std::string &from_unit,

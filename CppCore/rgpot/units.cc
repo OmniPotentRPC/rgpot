@@ -10,9 +10,11 @@
 #include "rgpot/units.hpp"
 #include "rgpot/units_table.hpp"
 
-#include <cctype>
 #include <cmath>
+#include <locale>
 #include <memory>
+#include <optional>
+#include <sstream>
 #include <stdexcept>
 #include <string>
 #include <string_view>
@@ -64,6 +66,21 @@ static const UnitSpelling *find_spelling(const std::string &token) {
   throw std::invalid_argument(message);
 }
 
+/// The value of @p token when all of it is a finite decimal number, such as
+/// `2`, `-0.5` or `1e-10`. `2angstrom`, `0x10`, `inf` and `nan` are none. The
+/// decimal sign is a point in every locale.
+static std::optional<double> read_number(const std::string &token) {
+  if (token.find_first_not_of("0123456789.+-eE") != std::string::npos)
+    return std::nullopt;
+  std::istringstream in(token);
+  in.imbue(std::locale::classic());
+  double value = 0.0;
+  if (!(in >> value) || !std::isfinite(value) ||
+      in.peek() != std::istringstream::traits_type::eof())
+    return std::nullopt;
+  return value;
+}
+
 // ---- Tokenizer ----
 
 enum class TokenType { LParen, RParen, Mul, Div, Pow, Value };
@@ -106,54 +123,52 @@ struct Token {
   }
 };
 
+/// Splits at operators and at ASCII whitespace. Whitespace ends a token, so
+/// `m s` is two units without an operator and no millisecond.
 static std::vector<Token> tokenize(const std::string &unit) {
   std::vector<Token> tokens;
   std::string current;
-  for (size_t i = 0; i < unit.size(); ++i) {
-    auto byte = static_cast<unsigned char>(unit[i]);
-    // Handle UTF-8 micro sign (U+00B5): 0xC2 0xB5
-    if (byte == 0xC2 && i + 1 < unit.size() &&
-        static_cast<unsigned char>(unit[i + 1]) == 0xB5) {
-      current += unit[i];
-      current += unit[i + 1];
-      ++i;
-      continue;
+  const auto finish = [&] {
+    if (!current.empty()) {
+      tokens.push_back({TokenType::Value, current});
+      current.clear();
     }
-    char ch = unit[i];
-    if (ch == '*' || ch == '/' || ch == '^' || ch == '(' || ch == ')') {
-      if (!current.empty()) {
-        tokens.push_back({TokenType::Value, current});
-        current.clear();
-      }
-      TokenType t;
-      switch (ch) {
-      case '*':
-        t = TokenType::Mul;
-        break;
-      case '/':
-        t = TokenType::Div;
-        break;
-      case '^':
-        t = TokenType::Pow;
-        break;
-      case '(':
-        t = TokenType::LParen;
-        break;
-      case ')':
-        t = TokenType::RParen;
-        break;
-      default:
-        t = TokenType::Value;
-        break;
-      }
-      tokens.push_back({t, std::string(1, ch)});
-    } else if (std::isspace(byte) == 0) {
+  };
+  for (const char ch : unit) {
+    switch (ch) {
+    case '*':
+      finish();
+      tokens.push_back({TokenType::Mul, "*"});
+      break;
+    case '/':
+      finish();
+      tokens.push_back({TokenType::Div, "/"});
+      break;
+    case '^':
+      finish();
+      tokens.push_back({TokenType::Pow, "^"});
+      break;
+    case '(':
+      finish();
+      tokens.push_back({TokenType::LParen, "("});
+      break;
+    case ')':
+      finish();
+      tokens.push_back({TokenType::RParen, ")"});
+      break;
+    case ' ':
+    case '\t':
+    case '\n':
+    case '\r':
+    case '\f':
+    case '\v':
+      finish();
+      break;
+    default:
       current += ch;
     }
   }
-  if (!current.empty()) {
-    tokens.push_back({TokenType::Value, current});
-  }
+  finish();
   return tokens;
 }
 
@@ -308,19 +323,14 @@ static UnitExprPtr read_expr(std::vector<Token> &stream) {
   stream.pop_back();
   switch (token.type) {
   case TokenType::Value: {
-    if (const UnitSpelling *row = find_spelling(token.value)) {
-      auto expr = std::make_unique<UnitExpr>();
+    auto expr = std::make_unique<UnitExpr>();
+    if (const UnitSpelling *row = find_spelling(token.value))
       expr->data = UnitExpr::Val{row->value, token.value};
-      return expr;
-    }
-    try {
-      double val = std::stod(token.value);
-      auto expr = std::make_unique<UnitExpr>();
-      expr->data = UnitExpr::Val{{val, DIM_NONE}, token.value};
-      return expr;
-    } catch (...) {
+    else if (const auto number = read_number(token.value))
+      expr->data = UnitExpr::Val{{*number, DIM_NONE}, token.value};
+    else
       refuse_unit(token.value);
-    }
+    return expr;
   }
   case TokenType::Mul: {
     auto rhs = read_expr(stream);
@@ -393,7 +403,12 @@ double unit_conversion_factor(const std::string &from_unit,
                                 " but '" + to_unit + "' has dimension " +
                                 to.dim.to_string());
   }
-  return from.factor / to.factor;
+  const double factor = from.factor / to.factor;
+  if (!std::isfinite(factor) || factor == 0.0) {
+    throw std::invalid_argument("no finite conversion factor from '" +
+                                from_unit + "' to '" + to_unit + "'");
+  }
+  return factor;
 }
 
 void validate_unit(const std::string &quantity, const std::string &unit) {
