@@ -73,7 +73,9 @@ struct Dimension {
   bool operator!=(const Dimension &other) const { return !(*this == other); }
 
   std::string to_string() const {
-    static const char *NAMES[] = {"L", "T", "M", "Q", "Th"};
+    // Not static: a static of an inline function is a symbol of the library.
+    constexpr std::array<std::string_view, 5> names = {"L", "T", "M", "Q",
+                                                       "Th"};
     std::string result;
     bool first = true;
     for (size_t i = 0; i < static_cast<size_t>(DimIndex::COUNT); ++i) {
@@ -83,7 +85,7 @@ struct Dimension {
       if (!first)
         result += " ";
       first = false;
-      result += NAMES[i];
+      result += names[i];
       if (std::fabs(v - 1.0) >= 1e-10 && std::fabs(v + 1.0) >= 1e-10) {
         if (std::fabs(v - std::round(v)) < 1e-10) {
           result += "^" + std::to_string(static_cast<int>(std::round(v)));
