@@ -17,7 +17,6 @@
 #include "rgpot/PotentialCache.hpp"
 #endif
 #include "rgpot/MetatomicPot/MetatomicPot.hpp"
-#include "rgpot/MetatomicPot/vesin_compat.hpp"
 #include "rgpot/types/AtomMatrix.hpp"
 
 using Catch::Matchers::WithinAbs;
@@ -162,100 +161,6 @@ TEST_CASE("MetatomicPot missing model path throws", "[metatomic]") {
   cfg.model_path = "data/lj38/does-not-exist.pt";
   cfg.device = "cpu";
   REQUIRE_THROWS(rgpot::MetatomicPot(cfg));
-}
-
-// Compile-time coverage of vesin_compat traits with synthetic shapes matching
-// both historical vesin ABIs. The installed vesin.h is exercised by the
-// MetatomicPot LJ energy/forces case (and by parent gpu-scalapack builds).
-TEST_CASE("vesin_compat traits distinguish enum vs struct device layouts",
-          "[metatomic][vesin_compat]") {
-  struct StructDevice {
-    int type = 0;
-    int device_id = 0;
-  };
-  enum EnumDevice { EnumCPU = 1 };
-
-  STATIC_REQUIRE(rgpot::vesin_compat::is_device_struct<StructDevice>::value);
-  STATIC_REQUIRE_FALSE(
-      rgpot::vesin_compat::is_device_struct<EnumDevice>::value);
-
-  struct OptionsWithAlgorithm {
-    int algorithm = 99;
-  };
-  struct OptionsWithoutAlgorithm {
-    double cutoff = 0.0;
-  };
-
-  STATIC_REQUIRE(
-      rgpot::vesin_compat::has_algorithm_member<OptionsWithAlgorithm>::value);
-  STATIC_REQUIRE_FALSE(rgpot::vesin_compat::has_algorithm_member<
-                       OptionsWithoutAlgorithm>::value);
-
-  OptionsWithAlgorithm with_alg{};
-  with_alg.algorithm = 7;
-  rgpot::vesin_compat::set_algorithm_default(with_alg);
-  REQUIRE(with_alg.algorithm == 0);
-
-  OptionsWithoutAlgorithm without_alg{};
-  without_alg.cutoff = 3.5;
-  rgpot::vesin_compat::set_algorithm_default(without_alg);
-  REQUIRE_THAT(without_alg.cutoff, WithinAbs(3.5, 1e-15));
-
-  // vesin 0.6 skin / n_threads members (and absence on older shapes).
-  struct OptionsWithSkinThreads {
-    double skin = -1.0;
-    int n_threads = -1;
-  };
-  struct OptionsNoSkin {
-    double cutoff = 0.0;
-  };
-  STATIC_REQUIRE(
-      rgpot::vesin_compat::has_skin_member<OptionsWithSkinThreads>::value);
-  STATIC_REQUIRE(
-      rgpot::vesin_compat::has_n_threads_member<OptionsWithSkinThreads>::value);
-  STATIC_REQUIRE_FALSE(
-      rgpot::vesin_compat::has_skin_member<OptionsNoSkin>::value);
-
-  OptionsWithSkinThreads with_skin{};
-  rgpot::vesin_compat::set_skin(with_skin, 0.25);
-  rgpot::vesin_compat::set_n_threads(with_skin, 4);
-  REQUIRE_THAT(with_skin.skin, WithinAbs(0.25, 1e-15));
-  REQUIRE(with_skin.n_threads == 4);
-
-  // Live VesinOptions from the build's vesin.h: fill_neighbor_options must
-  // produce a usable request (and set 0.6 fields when present).
-  {
-    VesinOptions live{};
-    rgpot::vesin_compat::fill_neighbor_options(live, /*cutoff=*/5.0,
-                                               /*full_list=*/true);
-    REQUIRE_THAT(live.cutoff, WithinAbs(5.0, 1e-15));
-    REQUIRE(live.full);
-    REQUIRE_FALSE(live.sorted);
-    REQUIRE(live.return_shifts);
-    REQUIRE_FALSE(live.return_distances);
-    REQUIRE(live.return_vectors);
-    if constexpr (rgpot::vesin_compat::has_skin_member<VesinOptions>::value) {
-      REQUIRE_THAT(live.skin, WithinAbs(0.0, 1e-15));
-    }
-    if constexpr (rgpot::vesin_compat::has_n_threads_member<
-                      VesinOptions>::value) {
-      REQUIRE(live.n_threads == 0);
-    }
-  }
-
-  // Live VesinDevice from the build's vesin.h must construct without error.
-  // Branch via a function template so if constexpr can discard the inactive
-  // arm (plain if constexpr in this non-template TEST_CASE type-checks both).
-  auto check_live_cpu = [](auto device) {
-    using Device = decltype(device);
-    if constexpr (rgpot::vesin_compat::is_device_struct<Device>::value) {
-      REQUIRE(device.type == VesinCPU);
-      REQUIRE(device.device_id == 0);
-    } else {
-      REQUIRE(device == static_cast<Device>(VesinCPU));
-    }
-  };
-  check_live_cpu(rgpot::vesin_compat::make_cpu_device());
 }
 
 namespace {

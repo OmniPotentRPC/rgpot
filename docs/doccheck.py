@@ -763,7 +763,6 @@ PROGRAMS = ("potserv", "potserv_mpi", "rgpot-eval", "rgpot-lj", "rgpot-ipi-drive
 CPP_INTERNAL_HEADERS = (
     "CppCore/rgpot/EMT/Asap/",
     "CppCore/rgpot/LongRange/pocketfft.hpp",
-    "CppCore/rgpot/MetatomicPot/vesin_compat.hpp",
     "CppCore/rgpot/nlist/HalfShellDetail.hpp",
     "CppCore/rgpot/UmaPot/aoti_unpack.hpp",
     "CppCore/rgpot/UmaPot/aoti_execstack.hpp",

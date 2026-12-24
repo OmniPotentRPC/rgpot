@@ -19,7 +19,7 @@ for eng in "$STAGING"/torch-*/libmetatomic_engine.so; do
   # ensure rpath (already set by build script, re-apply for safety)
   peer='$ORIGIN/../../../'
   ver=${maj#torch-}
-  rpath="\$ORIGIN:${peer}torch/lib:${peer}metatensor/lib:${peer}vesin/lib"
+  rpath="\$ORIGIN:${peer}torch/lib:${peer}metatensor/lib"
   rpath+=":${peer}metatensor_torch/torch-${ver}/lib"
   rpath+=":${peer}metatomic/torch/torch-${ver}/lib"
   rpath+=":${peer}metatensor/torch/torch-${ver}/lib"

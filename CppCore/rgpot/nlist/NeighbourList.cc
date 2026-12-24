@@ -128,7 +128,7 @@ bool accept_distance(double r2, const Query &query) {
   return r2 <= cut2;
 }
 
-// vesin half-list rule for a pair and its periodic self image.
+// Half list rule for a pair and its periodic self image.
 bool keep_half(std::int32_t first, std::int32_t second, int sa, int sb,
                int sc) {
   if (first > second) {

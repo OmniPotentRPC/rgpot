@@ -16,7 +16,7 @@ gathering fields out of a struct. LAMMPS Kokkos already stores neighbours
 as a Kokkos view of indices plus a per-atom count
 ([neigh_list_kokkos.h](https://raw.githubusercontent.com/lammps/lammps/develop/src/KOKKOS/neigh_list_kokkos.h)).
 Vesin returns parallel arrays of pairs, shifts, distances and vectors, and
-records which device owns them (`third_party/vesin/vesin.h`,
+records which device owns them ([vesin.h](https://github.com/Luthaf/vesin/blob/master/vesin/include/vesin.h),
 `VesinNeighborList`). Freud stores query index, point
 index and a flat distance array
 ([NeighborList.h](https://raw.githubusercontent.com/glotzerlab/freud/main/freud/locality/NeighborList.h)).
@@ -24,7 +24,7 @@ An array of pair structs would fight those consumers.
 
 Half and full lists follow vesin's rule, including the self-image test
 that drops a negative shift of an atom with itself
-(`third_party/vesin/vesin-single-build.cpp`, the `options.full` branch).
+(`keep_half` in `NeighbourList.cc`).
 A half list is the default in LAMMPS
 ([neigh_request.h](https://raw.githubusercontent.com/lammps/lammps/develop/src/neigh_request.h)
 sets `half` and can derive a half list from a full one) and in HOOMD

@@ -3439,8 +3439,8 @@ It then passes `-L`, `-ltorch`, `-ltorch_cpu` and `-lc10` (with
 `-Wl,-rpath-link` on GNU ld).
 The metatensor and metatomic headers and libraries come from the `purelib`
 directory of that Python.
-`vesin` comes from the top-level `vesin` dependency, with the copy in
-`third_party/vesin` as the fallback.
+rgpot does not compile vesin.
+A metatomic package that imports vesin brings that wheel itself.
 Torch links only into the `metatomic_engine` plugin, not into `librgpot`.
 
 For the *pip* wheel (nanobind abi3 + multi-ABI `dlopen` engines, torch *2.7+*),
@@ -12536,7 +12536,8 @@ The source in `CppCore/rgpot/MetatomicPot/MetatomicPot.cc` does this:
   required.
   The cell is passed as given, and an axis whose cell vector has length of at
   most 1e-9 is not periodic.
-- The neighbour lists the model requests are built with vesin.
+- The neighbour lists the model requests are `nlist::build`, which loads
+  linkcell.
 - The model's `energy` output is summed over atoms, or over the batch entry for
   a per-system output.
 - Forces are minus the autograd gradient of that energy with respect to the
@@ -12761,9 +12762,10 @@ then `.rgpot-cache` in the working directory.
 
 #### Example
 
-Building `UmaPot` needs libtorch and vesin, via
+Building `UmaPot` needs libtorch, via
 `-Dwith_uma=true` (torch alone) or `-Dwith_metatomic=true` (with the metatensor
 and metatomic packages).
+A package that imports vesin brings that wheel itself.
 Exporting a package needs the `umaexport` environment and a UMA checkpoint, as
 in [Export a UMA model with dynamic shapes](https://rgpot.rgoswami.me/howto/uma-export.html).
 
@@ -16053,8 +16055,8 @@ neighbour's list.
 The host sums the energy of its owned atoms and adds the forces written on
 ghosts back to their owners.
 The kernels do not decompose the cell themselves.
-Neighbour lists stay in the stack libraries (linkcell, vesin, minimage) and in
-`nlist::build`.
+Neighbour lists stay in linkcell, image conventions stay in minimage, and
+`nlist::build` is the call.
 
 ### Error handling
 
@@ -17529,12 +17531,10 @@ It is not a `Potential`.
 - `MetatomicPot` (`-Dwith_metatomic=true`) :: Pre-trained ML atomistic models
   via [metatomic](https://github.com/metatensor/metatomic) and PyTorch, loaded
   as TorchScript (`.pt`) in C++ with no Python at evaluation time.
-Neighbour lists come from [vesin](https://github.com/Luthaf/vesin); the source
-builds against vesin 0.3 and 0.5 or newer (`vesin_compat.hpp`).
+Neighbour lists are `nlist::build`, which loads linkcell.
 PyTorch autograd gives the forces.
-With vesin 0.5 or newer, pass CPU as `VesinDevice{VesinCPU, 0}`
-(`struct { VesinDeviceKind type; int device_id; }`); `VesinCPU` alone is only
-the kind enum.
+A metatomic package that imports vesin brings that wheel itself.
+rgpot does not compile it.
 An internal mutex serialises the Torch session, so a shared instance is safe
 across threads.
 `MetatomicConfig` sets the model path, device, dtype override, length unit,
@@ -28661,8 +28661,8 @@ The C ABI of these types is in [Neighbour-list C ABI](https://rgpot.rgoswami.me/
 
 - Inputs :: none; an enum.
 - Units :: none.
-- Outputs :: `Half` keeps one direction of each pair, with the same image rule
-  vesin uses for a self image; `Full` keeps both directions.
+- Outputs :: `Half` keeps one direction of each pair, and a self image keeps
+  a non-negative shift; `Full` keeps both directions.
 - Errors :: none.
 
 #### `rgpot::nlist::Pairs`
@@ -29958,7 +29958,7 @@ potctl ci metatomic-test [--build-dir DIR] [--rpc]
 - Inputs :: `--build-dir` (default `bbdir-mta`) and `--rpc`, which builds with
   the RPC stack and so turns on the `libuma_engine` plugin.
 - Units :: none.
-- Outputs :: the Meson metatomic and vesin build and test.
+- Outputs :: the Meson metatomic build and test. The job still installs the vesin wheel those packages import.
 - Errors :: the failure of the first step that fails.
 
 #### `potctl ci plugin-test`
@@ -33328,8 +33328,8 @@ A failed allocation returns `RGPOT_NLIST_NOMEM`.
   `rgpot_nlist_request_init`.
 - Errors :: the codes listed under Codes for a bad request.
 
-A half list keeps one direction of each pair, with the rule vesin uses for an
-atom and its own periodic image.
+A half list keeps one direction of each pair.
+A self image keeps a non-negative shift and drops the opposite one.
 A full list keeps both directions.
 A cluster list stores every neighbour, so it needs `shell` 1.
 
@@ -43005,8 +43005,7 @@ so two archives that both `link_with` a third each carry its objects, and the
 umbrella then sees every symbol twice.
 Linking dependencies belong on the umbrella and on leaf binaries, where the
 objects arrive once.
-This is why `vesin_dep` has a `vesin_hdr_dep` counterpart, and `ptlrpc_dep` a
-`ptlrpc_hdr_dep`.
+This is why `ptlrpc_dep` has a `ptlrpc_hdr_dep` counterpart.
 - The *Fortran runtime is named explicitly*.
 `librgpot` is a C++ target that takes the kernels through `link_whole`, so meson
 has no Fortran source of its own to infer `-lgfortran` (or the flang equivalent)
@@ -43058,8 +43057,7 @@ in which case say so in a comment at the site.
 
 Flang on `x86_64-pc-windows-msvc` cannot lower a by-value `BIND(C)` derived
 type; it aborts rather than diagnosing.
-Interfaces that must build there pass such structs by pointer, which is why the
-vendored vesin interface binds `vesin_neighbors_byref`.
+Interfaces that must build there pass such structs by pointer.
 
 ### Windows Flang + MSVC link
 
@@ -43232,6 +43230,13 @@ This org file is a Sphinx/docs entry point only and must not diverge as a second
 source of truth.
 Edit `docs/newsfragments/`, never hand-write `## [X.Y.Z]` sections above the
 towncrier marker.
+
+## Unreleased
+
+The installed header `include/rgpot/vesin/vesin.h` is no longer shipped.
+Pair search is linkcell, loaded at run time, and the minimum image wrap is
+minimage. rgpot does not compile or ship vesin. A metatomic or UMA package
+that imports vesin still brings that wheel itself.
 
 ---
 
@@ -44888,7 +44893,7 @@ gathering fields out of a struct. LAMMPS Kokkos already stores neighbours
 as a Kokkos view of indices plus a per-atom count
 ([neigh_list_kokkos.h](https://raw.githubusercontent.com/lammps/lammps/develop/src/KOKKOS/neigh_list_kokkos.h)).
 Vesin returns parallel arrays of pairs, shifts, distances and vectors, and
-records which device owns them (`third_party/vesin/vesin.h`,
+records which device owns them ([vesin.h](https://github.com/Luthaf/vesin/blob/master/vesin/include/vesin.h),
 `VesinNeighborList`). Freud stores query index, point
 index and a flat distance array
 ([NeighborList.h](https://raw.githubusercontent.com/glotzerlab/freud/main/freud/locality/NeighborList.h)).
@@ -44896,7 +44901,7 @@ An array of pair structs would fight those consumers.
 
 Half and full lists follow vesin's rule, including the self-image test
 that drops a negative shift of an atom with itself
-(`third_party/vesin/vesin-single-build.cpp`, the `options.full` branch).
+(`keep_half` in `NeighbourList.cc`).
 A half list is the default in LAMMPS
 ([neigh_request.h](https://raw.githubusercontent.com/lammps/lammps/develop/src/neigh_request.h)
 sets `half` and can derive a half list from a full one) and in HOOMD
@@ -46254,8 +46259,7 @@ pass; the current calls are in "What the final surface is".
 
 ### Survey
 
-Read in November 2026. Vendored vesin is an older snapshot
-(`third_party/vesin/vesin.h`); the notes below use the upstream files
+Read in November 2026. This tree does not carry a vesin copy. The notes below use the upstream files
 unless they say otherwise.
 
 #### vesin
@@ -46302,9 +46306,9 @@ What it gets wrong:
   overwrites it.
 - There is no chunked walk. The whole list is materialised, or the
   caller guesses a capacity and the call fails.
-- The vendored header in this tree has none of `padded_to`,
+- The header this tree used to compile had none of `padded_to`,
   `pre_allocated_outputs` or the negative-skin convention. Matching the
-  vendored snapshot would freeze those gaps.
+  snapshot would freeze those gaps.
 
 #### JAX-MD
 
@@ -46951,8 +46955,7 @@ On 4000 FCC atoms and a cutoff of 5 with skin 0.5, a fresh search
 takes 0.012 s and a reused call, which only refreshes the vectors,
 takes 0.001 s. The Stillinger-Weber, EAM, water, Fe-He, Tersoff, EDIP
 and Lenosky gather tests still match their finite-difference forces.
-vesin remains in the neighbour benchmark and in the vendored tree for
-that comparison.
+vesin remains in the neighbour benchmark. This tree does not compile it.
 
 ### Calling the list from eOn
 

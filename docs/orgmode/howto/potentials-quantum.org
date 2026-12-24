@@ -393,7 +393,8 @@ The source in =CppCore/rgpot/MetatomicPot/MetatomicPot.cc= does this:
   required.
   The cell is passed as given, and an axis whose cell vector has length of at
   most 1e-9 is not periodic.
-- The neighbour lists the model requests are built with vesin.
+- The neighbour lists the model requests are =nlist::build=, which loads
+  linkcell.
 - The model's =energy= output is summed over atoms, or over the batch entry for
   a per-system output.
 - Forces are minus the autograd gradient of that energy with respect to the
@@ -622,9 +623,10 @@ then =.rgpot-cache= in the working directory.
 
 *** Example
 
-Building =UmaPot= needs libtorch and vesin, via
+Building =UmaPot= needs libtorch, via
 =-Dwith_uma=true= (torch alone) or =-Dwith_metatomic=true= (with the metatensor
 and metatomic packages).
+A package that imports vesin brings that wheel itself.
 Exporting a package needs the =umaexport= environment and a UMA checkpoint, as
 in [[file:uma-export.org][Export a UMA model with dynamic shapes]].
 

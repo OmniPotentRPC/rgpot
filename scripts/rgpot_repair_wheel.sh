@@ -29,14 +29,14 @@ engine_rpath_for_maj() {
   # From rgpot/lib/torch-X.Y/ → site-packages peers are ../../../
   # From .rgpot.mesonpy.libs/ → site-packages peers are ../
   local origin_to_site="$2"
-  echo "\$ORIGIN:\${origin_to_site}torch/lib:\${origin_to_site}metatensor/lib:\${origin_to_site}vesin/lib:\${origin_to_site}metatensor_torch/torch-${maj}/lib:\${origin_to_site}metatomic/torch/torch-${maj}/lib:\${origin_to_site}metatensor/torch/torch-${maj}/lib"
+  echo "\$ORIGIN:\${origin_to_site}torch/lib:\${origin_to_site}metatensor/lib:\${origin_to_site}metatensor_torch/torch-${maj}/lib:\${origin_to_site}metatomic/torch/torch-${maj}/lib:\${origin_to_site}metatensor/torch/torch-${maj}/lib"
 }
 
 CORE_RPATH='$ORIGIN:$ORIGIN/../.rgpot.mesonpy.libs:$ORIGIN/lib'
 # librgpot lives under .rgpot.mesonpy.libs/. $ORIGIN alone cannot see
 # site-packages/torch. RGPOT_TORCH_MAJOR adds the metatensor-torch ABI dir.
 _maj="${RGPOT_TORCH_MAJOR:-}"
-UMBRELLA_RPATH='$ORIGIN:$ORIGIN/../torch/lib:$ORIGIN/../metatensor/lib:$ORIGIN/../vesin/lib'
+UMBRELLA_RPATH='$ORIGIN:$ORIGIN/../torch/lib:$ORIGIN/../metatensor/lib'
 if [[ -n "$_maj" ]]; then
   UMBRELLA_RPATH+=":\$ORIGIN/../metatensor_torch/torch-${_maj}/lib"
   UMBRELLA_RPATH+=":\$ORIGIN/../metatomic/torch/torch-${_maj}/lib"
@@ -62,7 +62,7 @@ while IFS= read -r -d '' so; do
       peer='$ORIGIN/../'
     fi
     # Build rpath string without nested expansion bugs
-    ENG_RPATH="\$ORIGIN:${peer}torch/lib:${peer}metatensor/lib:${peer}vesin/lib"
+    ENG_RPATH="\$ORIGIN:${peer}torch/lib:${peer}metatensor/lib"
     ENG_RPATH+=":${peer}metatensor_torch/torch-${maj}/lib"
     ENG_RPATH+=":${peer}metatomic/torch/torch-${maj}/lib"
     ENG_RPATH+=":${peer}metatensor/torch/torch-${maj}/lib"

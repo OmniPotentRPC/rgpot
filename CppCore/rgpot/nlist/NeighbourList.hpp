@@ -58,8 +58,9 @@ private:
   Code code_;
 };
 
-/// Half keeps one direction of each pair, with the same image rule vesin
-/// uses for a self image. Full keeps both directions.
+/// Half keeps one direction of each pair. A self image keeps a
+/// non-negative shift and drops the opposite one. Full keeps both
+/// directions.
 enum class Shell : std::uint8_t { Half, Full };
 
 /// One pair per interaction. `shell` chooses the direction.

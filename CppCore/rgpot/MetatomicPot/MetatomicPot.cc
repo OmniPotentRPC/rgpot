@@ -3,11 +3,9 @@
 
 #include "rgpot/MetatomicPot/MetatomicPot.hpp"
 #include "rgpot/MetatomicPot/ForceVariance.hpp"
-#include "rgpot/MetatomicPot/vesin_compat.hpp"
 #include "rgpot/ParamHash.hpp"
 #include "rgpot/nlist/NeighbourList.hpp"
 #include "rgpot/stress.hpp"
-#include "vesin.h"
 #include <ATen/CPUGeneratorImpl.h>
 
 #include <torch/csrc/jit/runtime/graph_executor.h>

@@ -25,7 +25,7 @@ if [[ -n "$PRIMARY" ]]; then
   # Clean copy of primary (same bytes); set multi-ABI RPATH
   cp -a "$PRIMARY" "$dest/libmetatomic_engine.so"
   peer='$ORIGIN/../../../'
-  rpath="\$ORIGIN:${peer}torch/lib:${peer}metatensor/lib:${peer}vesin/lib"
+  rpath="\$ORIGIN:${peer}torch/lib:${peer}metatensor/lib"
   rpath+=":${peer}metatensor_torch/torch-${MAJ}/lib"
   rpath+=":${peer}metatomic/torch/torch-${MAJ}/lib"
   rpath+=":${peer}metatensor/torch/torch-${MAJ}/lib"

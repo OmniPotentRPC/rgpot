@@ -234,7 +234,6 @@ LinkcellLoaderMissing | tests core | rerun LinkcellLoaderTest [missing] env=RGPO
 MinimageLoaderTest | tests core | unit minimage_loader_test MinimageLoaderTest.cc [loaded] |
 MinimageLoaderMissing | tests core | rerun MinimageLoaderTest [missing] env=RGPOT_MINIMAGE_LIBRARY=/nonexistent/libminimage.so serial |
 TriclinicNlistTest | tests core | unit triclinic_nlist_test TriclinicNlistTest.cc timeout=180 |
-VesinEmptyResetTest | tests core | unit vesin_empty_reset_test VesinEmptyResetTest.cc |
 EAMCellVerletTest | tests core | unit eam_cell_verlet_test EAMCellVerletTest.cc fp_contract=off |
 ManyBodyForceTest | tests core | unit many_body_force_test ManyBodyForceTest.cc |
 PairForceFDTest | tests core | unit pair_force_fd_test PairForceFDTest.cc |

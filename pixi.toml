@@ -107,8 +107,7 @@ ase = ">=3.24"
 torch = ">=2.10, <2.11"
 metatomic-torch = ">=0.1.9, <0.2"
 metatensor-torch = ">=0.8.4, <0.9"
-# vesin 0.6 inserts skin/n_threads into VesinOptions; engines must build and
-# run against the same line (ABI is pass-by-value).
+# The metatomic packages import vesin. rgpot does not compile that wheel.
 vesin-torch = ">=0.6.0, <0.7"
 vesin = ">=0.6.0, <0.7"
 

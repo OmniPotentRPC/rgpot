@@ -465,35 +465,6 @@ if(NOT RGPOT_RPC_CLIENT_ONLY)
   endif()
   set_target_properties(rgpot_nlist PROPERTIES POSITION_INDEPENDENT_CODE ON)
 
-  file(STRINGS "${CMAKE_CURRENT_SOURCE_DIR}/third_party/vesin/VESIN_VERSION"
-       _rgpot_vesin_versions REGEX "^[0-9]+\\.[0-9]+\\.[0-9]+$")
-  list(LENGTH _rgpot_vesin_versions _rgpot_vesin_version_count)
-  if(NOT _rgpot_vesin_version_count EQUAL 1)
-    message(
-      FATAL_ERROR
-        "third_party/vesin/VESIN_VERSION must contain exactly one version")
-  endif()
-  list(GET _rgpot_vesin_versions 0 RGPOT_VESIN_VERSION)
-  file(STRINGS
-       "${CMAKE_CURRENT_SOURCE_DIR}/third_party/vesin/vesin-single-build.cpp"
-       _rgpot_vesin_source_version REGEX "^// vesin version: ")
-  if(NOT _rgpot_vesin_source_version STREQUAL
-     "// vesin version: ${RGPOT_VESIN_VERSION}")
-    message(
-      FATAL_ERROR
-        "vendored vesin source does not match VERSION ${RGPOT_VESIN_VERSION}")
-  endif()
-
-  add_library(rgpot_vesin STATIC third_party/vesin/vesin-single-build.cpp)
-  add_library(rgpot::vesin ALIAS rgpot_vesin)
-  set_target_properties(rgpot_vesin PROPERTIES
-    EXPORT_NAME vesin
-    POSITION_INDEPENDENT_CODE ON
-    CXX_VISIBILITY_PRESET hidden)
-  target_include_directories(rgpot_vesin
-    PUBLIC $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/third_party/vesin>
-           $<INSTALL_INTERFACE:include/rgpot/vesin>)
-  target_link_libraries(rgpot_vesin PRIVATE Threads::Threads)
   # The sources meson compiles without contraction: the core archive,
   # the halfshell neighbour list, the simd helpers, and the potential
   # libraries. Tests compare their bits with unfused references, and
@@ -975,9 +946,9 @@ if(RGPOT_WITH_MDI)
 
     add_executable(rgpot-mdi "${_rgpot_engines_dir}/rgpot_mdi.cpp")
     target_link_libraries(rgpot-mdi PRIVATE rgpot_pot_spec rgpot_rust_core
-                                            rgpot_vesin ${CMAKE_DL_LIBS})
+                                            ${CMAKE_DL_LIBS})
     add_executable(rgpot-eval "${_rgpot_engines_dir}/rgpot_eval.cpp")
-    target_link_libraries(rgpot-eval PRIVATE rgpot_pot_spec rgpot_vesin)
+    target_link_libraries(rgpot-eval PRIVATE rgpot_pot_spec)
     foreach(_rgpot_engine rgpot-mdi rgpot-eval)
       set_target_properties(${_rgpot_engine} PROPERTIES LINKER_LANGUAGE CXX)
       if(OpenMP_CXX_FOUND)
@@ -1023,15 +994,13 @@ if(RGPOT_IS_TOP_LEVEL)
 
   if(NOT RGPOT_RPC_CLIENT_ONLY)
     install(
-      TARGETS rgpot rgpot_fortran_kernels rgpot_nlist rgpot_vesin
+      TARGETS rgpot rgpot_fortran_kernels rgpot_nlist
       EXPORT rgpotTargets
       LIBRARY DESTINATION ${CMAKE_INSTALL_LIBDIR}
       ARCHIVE DESTINATION ${CMAKE_INSTALL_LIBDIR}
       RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR}
       INCLUDES
       DESTINATION ${CMAKE_INSTALL_INCLUDEDIR})
-    install(FILES third_party/vesin/vesin.h
-            DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}/rgpot/vesin)
     install(TARGETS rgpot_cuh2
             LIBRARY DESTINATION ${CMAKE_INSTALL_LIBDIR}
             RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})

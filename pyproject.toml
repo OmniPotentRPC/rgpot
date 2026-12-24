@@ -42,7 +42,7 @@ metatomic = [
   "metatensor-core>=0.1.0",
   "metatensor-torch>=0.6.0",
   "metatomic-torch>=0.1.0",
-  # 0.6+ VesinOptions (skin/n_threads); must match engine build headers.
+  # The metatomic Python packages import vesin. rgpot does not compile it.
   "vesin>=0.6.0",
 ]
 ase = ["ase>=3.23"]
@@ -64,7 +64,6 @@ requires = [
   "metatensor-core",
   "metatensor-torch",
   "metatomic-torch",
-  "vesin>=0.6.0",
 ]
 build-backend = "mesonpy"
 

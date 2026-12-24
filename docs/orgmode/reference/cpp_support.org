@@ -910,8 +910,8 @@ The C ABI of these types is in [[file:nlist_abi.org][Neighbour-list C ABI]].
 
 - Inputs :: none; an enum.
 - Units :: none.
-- Outputs :: =Half= keeps one direction of each pair, with the same image rule
-  vesin uses for a self image; =Full= keeps both directions.
+- Outputs :: =Half= keeps one direction of each pair, and a self image keeps
+  a non-negative shift; =Full= keeps both directions.
 - Errors :: none.
 
 *** =rgpot::nlist::Pairs=
