@@ -1,0 +1,1 @@
+`meson test` in a tree that was only configured builds the engine libraries and programs that a test loads by their path. With Meson 1.7 or later the run builds only what its tests depend on, so `lj_engine`, `external_potentials` and the tests of OpenMM, LAMMPS, PLUMED, GROMACS, nblib and i-PI failed there until a full `meson compile`.

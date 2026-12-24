@@ -135,12 +135,14 @@ if nblib_lib.found() and nblib_gmx_core.found()
         'nblib_analytic',
         nblib_analytic_test,
         args: [nblib_engine.full_path()],
+        depends: nblib_engine,
         timeout: 300,
     )
     test(
         'nblib_session',
         nblib_session_test,
         args: [nblib_engine.full_path()],
+        depends: nblib_engine,
         timeout: 120,
     )
     if nblib_have_tpr
@@ -153,6 +155,7 @@ if nblib_lib.found() and nblib_gmx_core.found()
                 nblib_prefix / 'bin' / 'gmx_d',
                 meson.current_source_dir() / 'data' / 'tip4p_dispcorr',
             ],
+            depends: nblib_engine,
             timeout: 120,
         )
     endif
