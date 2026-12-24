@@ -927,6 +927,50 @@ took 0.96 to 1.02 times the time before on one thread and 0.98 to 1.06
 times on 8, where the fastest pass after took 0.97 to 1.02 times the
 fastest before.
 
+### Loops beside the layer
+
+Three loops do not read this layer. `visitInclusiveHalfImages` bins an
+orthogonal cell itself when the cutoff reaches past half a face.
+`LJClusterPot` walks every pair of a cluster that fits inside the cutoff.
+`EMTPot` holds the Asap list. `pair_loop_bench` times each of them
+against the layer on the same eight frames, with the same work on both
+sides, and exits with 1 when the two sides differ. Above 1 in the last
+column the own loop is the faster one.
+
+One thread of an Intel Xeon Platinum 8358 at 2.60 GHz, g++ 15.2.0,
+`--buildtype=release`, linkcell 0c04491. A time is the median of seven
+runs in microseconds per call. The slab is one fcc cell thick and
+periodic on every axis.
+
+| own loop | system | atoms | own (us) | layer (us) | layer / own |
+| --- | --- | ---: | ---: | ---: | ---: |
+| image bins | fcc cube, cutoff 15 | 32 | 2515 | 29015 | 11.5 |
+| image bins | fcc cube, cutoff 15 | 256 | 24705 | 231834 | 9.38 |
+| image bins | fcc cube, cutoff 15 | 4000 | 962847 | 2791505 | 2.90 |
+| image bins | fcc slab, cutoff 2.5 | 32 | 64.1 | 120 | 1.88 |
+| image bins | fcc slab, cutoff 2.5 | 256 | 3282 | 901 | 0.274 |
+| image bins | fcc slab, cutoff 2.5 | 4000 | 52353 | 11975 | 0.229 |
+| direct walk | cluster, stored list | 13 | 0.405 | 0.799 | 1.97 |
+| direct walk | cluster, stored list | 55 | 6.24 | 12.7 | 2.04 |
+| direct walk | cluster, stored list | 147 | 43.2 | 88.4 | 2.05 |
+| direct walk | cluster, stored list | 923 | 1718 | 3387 | 1.97 |
+| direct walk | cluster, stream | 13 | 0.406 | 9.18 | 22.6 |
+| direct walk | cluster, stream | 55 | 6.24 | 59.7 | 9.57 |
+| direct walk | cluster, stream | 147 | 43.2 | 370 | 8.57 |
+| direct walk | cluster, stream | 923 | 1718 | 14109 | 8.22 |
+| Asap list | copper, list built | 256 | 493 | 1166 | 2.37 |
+| Asap list | copper, list built | 864 | 1521 | 3408 | 2.24 |
+| Asap list | copper, list built | 4000 | 5831 | 15368 | 2.64 |
+| Asap list | copper, list held | 256 | 26.4 | 69.2 | 2.62 |
+| Asap list | copper, list held | 864 | 87.4 | 233 | 2.67 |
+| Asap list | copper, list held | 4000 | 423 | 1109 | 2.62 |
+
+The bins visit a pair of atoms once for all of its images, which pays
+while the cutoff is several cell edges long. On the slab the linkcell
+rows are about four times faster from 256 atoms on. The layer takes twice
+the time of the direct walk with a stored list, and 2.2 to 2.7 times that
+of the Asap list.
+
 ## Reproduce
 
 `benches/neighbour_api_bench.py` times the public query against vesin
@@ -998,6 +1042,9 @@ Resident set, kB, for the runs that printed one:
 `Tersoff`) prints the peak resident set of one million-atom streaming
 call in that process. Meson builds the same program as the
 `classical_scaling_bench` benchmark.
+
+`pair_loop_bench` prints the table of the loops beside the layer, and
+`--parts images,cluster,emt` chooses its rows. Pin it to one core.
 
 `thread_count_bench` prints the thread-count tables, a line per
 potential, size and thread count, and Meson builds it as the

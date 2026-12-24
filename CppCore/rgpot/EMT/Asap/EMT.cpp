@@ -549,7 +549,8 @@ void EMT::CheckNeighborLists() {
     }
   } else {
     DEBUGPRINT;
-    // First call, create the neighbor list.
+    // First call, create the neighbor list. It is built and read in less than
+    // half the time of the shared neighbour layer; pair_loop_bench has both.
     nblist = new NeighborList(atoms, rNbCut);
     nAtoms = atoms->GetNumberOfRealAtoms();
     nSize = nAtoms;

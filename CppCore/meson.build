@@ -4181,6 +4181,18 @@ if get_option('with_tests')
             workdir: meson.source_root(),
             timeout: 0,
         )
+        pair_loop_bench = executable(
+            'pair_loop_bench',
+            sources: ['tests/pair_loop_bench.cc'],
+            dependencies: test_deps,
+            include_directories: _incdirs + ['.'],
+            cpp_args: test_args,
+            link_with: _linkto,
+            link_language: 'cpp',
+            build_rpath: _metatomic_build_rpath,
+            install: false,
+        )
+        benchmark('pair_loop_bench', pair_loop_bench, timeout: 0)
         meam_stress_bench = executable(
             'meam_stress_bench',
             sources: ['tests/meam_stress_bench.cc'],

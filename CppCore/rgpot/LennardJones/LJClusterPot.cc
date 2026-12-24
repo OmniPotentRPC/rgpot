@@ -154,6 +154,8 @@ void LJClusterPot::compute(const ForceInput &in, ForceOut *out,
   // The direct walk is the shifted pair term, so a quintic switch stays
   // on the cell walk. A stream never takes the direct walk: that walk
   // is an all-pairs kernel, and a stream has to stay on the shared cells.
+  // It reads no list, and at every size of pair_loop_bench it is faster
+  // than the held list, which has the same pairs.
   if (!switched && mode_ != nlist::Mode::Stream && atoms == nullptr &&
       ((ex * ex + ey * ey) + ez * ez <= cutoff * cutoff)) {
     double energyAcc = 0.0;

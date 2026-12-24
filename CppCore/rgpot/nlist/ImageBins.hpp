@@ -14,6 +14,10 @@
  * The kept images are the same set. A sheared cell, a released neighbour
  * library, or a bin grid this walk will not build returns false, and the
  * caller uses HalfImageWalk.
+ *
+ * A pair of atoms is visited once for all of its images. That pays when the
+ * cutoff is several cell edges long and a row of HalfImageWalk holds
+ * thousands of images. pair_loop_bench times the two walks.
  */
 
 #include <algorithm>
