@@ -969,7 +969,8 @@ rgpot.StillingerWeberSi()
   See the [[file:sw_si.org][Stillinger-Weber reference]].
 - Errors :: as the conventions list.
   An atom that is not silicon raises =ValueError=.
-  A NaN coordinate returned energy 0.0 here without an error.
+  With two or more atoms a coordinate that is not finite raises =ValueError=.
+  A lone atom has no pair to check, so such a coordinate can return energy 0.0.
 
 *** =rgpot.TersoffSiC=
 
