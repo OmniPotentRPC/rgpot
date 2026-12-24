@@ -1469,7 +1469,8 @@ The old import `ase_calculator.RgpotCalculator` warns and re-exports this class.
 The calculator needs pycapnp.
 A build of rgpot with RPC loads the installed Cap'n Proto, and the pycapnp wheel
 embeds another copy.
-Two versions in one process abort when a calculator closes.
+Two copies in one process abort when a calculator closes, also when both have
+the same version.
 Link pycapnp to the installed copy:
 
 ```bash

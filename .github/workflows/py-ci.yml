@@ -125,8 +125,8 @@ jobs:
           # The pycapnp wheel embeds a Cap'n Proto, and librgpot loads the one
           # installed above. Both export the disposers of kj as unique symbols,
           # which the dynamic linker binds to one copy, so an object of one
-          # version can be freed by the code of another. Link pycapnp to the
-          # installed copy.
+          # copy is freed by the code of the other and the process aborts, also
+          # when both have the same version. Link pycapnp to the installed copy.
           /tmp/rgpot-ci/bin/pip install --no-binary=pycapnp \
             -C force-system-libcapnp=True pycapnp
           site=$(/tmp/rgpot-ci/bin/python -c 'import site; print(site.getsitepackages()[0])')
