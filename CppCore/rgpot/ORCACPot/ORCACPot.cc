@@ -29,7 +29,7 @@ namespace {
 
 /// The release this frontend is built against. The vendored header is that
 /// release's include/orcac.h.
-constexpr const char *kNeededOrcac = "0.1.1";
+constexpr const char *kNeededOrcac = "0.1.1 or newer";
 
 /// ORCAC_LIBRARY and RGPOT_ORCAC_ENGINE when set, then the soname with its
 /// ABI generation and the default names. An explicit path is the only one.

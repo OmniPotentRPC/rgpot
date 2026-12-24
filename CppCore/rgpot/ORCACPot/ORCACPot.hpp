@@ -3,7 +3,7 @@
 // Copyright 2023--present rgpot developers
 
 /**
- * @brief ORCA through the released liborcac (orcac 0.1.1).
+ * @brief ORCA through the released liborcac (orcac 0.1.1 or newer).
  *
  * The frontend dlopens liborcac, checks that the session calls resolve,
  * and keeps one session. The library reads an ORCAParams message, or a
@@ -12,7 +12,7 @@
  * energy to eV and the Hartree/Bohr gradient to eV/Angstrom forces.
  * ORCA itself is neither linked nor loaded here.
  *
- * orcac 0.1.1 and the older struct ABI both return 1 from
+ * The released orcac and the older struct ABI both return 1 from
  * orcac_c_abi_version, so a missing orcac_session_create is what refuses
  * the older library. The message names the version that was found and
  * 0.1.1.

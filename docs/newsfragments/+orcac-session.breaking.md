@@ -1,4 +1,4 @@
-`ORCACPot` and the `orca` arm of `rgpot::makePotential` load the session interface of orcac 0.1.1, which `subprojects/orcac.wrap` fetches as a release archive. A liborcac with the older struct interface is refused, and the message names the version that was found and 0.1.1.
+`ORCACPot` and the `orca` arm of `rgpot::makePotential` load the session interface of orcac 0.1.1 or newer, and `subprojects/orcac.wrap` fetches the release archive of 0.1.2. A liborcac with the older struct interface is refused, and the message names the version that was found and the one needed.
 `ORCACConfig.blocks` is an error when it is set. Its text belongs in `keywords`: a value that starts with `!` or `%`, or that has several lines, goes into the ORCA input as it is, so simple keywords beside a block need a line that starts with `!`.
 `ORCACConfig.maxcore_mb` defaults to 1024 and writes a `%maxcore` line. The default was 0, which leaves the line out.
 `ORCACConfig.method` may hold several words, and the `orca` arm no longer splits the method and the keywords, so ORCA gets the words in the order they were given.

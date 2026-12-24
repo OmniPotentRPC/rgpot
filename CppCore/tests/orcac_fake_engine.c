@@ -2,7 +2,7 @@
  * Copyright 2023--present rgpot developers
  *
  * A stand-in for the released liborcac that runs no ORCA. It exports the
- * same dynamic symbols as orcac 0.1.1 (orcac_abi1_exports.txt). A session's
+ * same dynamic symbols as that library (orcac_abi1_exports.txt). A session's
  * energy is -0.25 Hartree per atom and its gradient is 0.1 * (i + 1)
  * Hartree/Bohr. When ORCAC_FAKE_ENGINE_LOG names a file, a successful
  * create writes the kind of message it received and the message bytes in

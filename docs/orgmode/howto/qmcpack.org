@@ -57,7 +57,8 @@ meson test -C bbdir QMCPotTest StochasticEnergyWire
 
 =QMCPotTest= runs the frontend over a stand-in engine.
 =-Dqmcpackc_main=enabled= adds =QMCPotEngineTest=, which builds =libqmcpackc=
-from the commit of =subprojects/qmcpackc.wrap= and runs the frontend over it.
+from the release archive in =subprojects/qmcpackc.wrap= and runs the frontend
+over it.
 
 ** Write the two templates
 

@@ -4361,13 +4361,13 @@ Energy there is Hartree and the gradient is
 Hartree/Bohr. `ORCACPot` returns eV and eV/Angstrom, and the force is the
 negative of the gradient, as `ORCAPot` does.
 
-orcac 0.1.1 and the older struct interface both report C ABI 1.
+The released library and the older struct interface both report C ABI 1.
 The number does not tell them apart.
 A library without `orcac_session_create` is refused, and the message names the
-version that was found and 0.1.1.
+version that was found and the one needed, 0.1.1 or newer.
 
-The header rgpot builds against is a vendored copy of that release, pinned in
-`CppCore/rgpot/ORCACPot/orcac.h.pin`.
+The header rgpot builds against is a vendored copy of the one in orcac 0.1.2,
+pinned in `CppCore/rgpot/ORCACPot/orcac.h.pin`.
 `subprojects/orcac.wrap` fetches the release archive.
 `-Dorcac_main=enabled` builds that library and runs the arm against the `fake_orca.sh`
 of the archive.
@@ -4434,7 +4434,8 @@ meson test -C bbdir QMCPotTest StochasticEnergyWire
 
 `QMCPotTest` runs the frontend over a stand-in engine.
 `-Dqmcpackc_main=enabled` adds `QMCPotEngineTest`, which builds `libqmcpackc`
-from the commit of `subprojects/qmcpackc.wrap` and runs the frontend over it.
+from the release archive in `subprojects/qmcpackc.wrap` and runs the frontend
+over it.
 
 ### Write the two templates
 
@@ -13865,7 +13866,7 @@ one orcac session.
 `ORCAPot`, under `ORCA` above, is the separate child-process frontend.
 The class is in every `librgpot`.
 It needs neither ORCA nor `liborcac` at build time.
-The vendored header is orcac 0.1.1.
+The vendored header is that of orcac 0.1.2.
 `orcac_c_abi_version` and `orcac_abi_version` both return 1, and the older struct interface returns 1 as well, so `ORCACPot` tells them apart by `orcac_session_create`.
 The class entries are under "ORCA through liborcac" in
 [C++ engine-backed potentials](https://rgpot.rgoswami.me/reference/cpp_backends.html).
@@ -25358,9 +25359,9 @@ doi:10.1177/003754979706900601. The how-to is [[file:../howto/qmcpack.org][QMCPA
 energies with an error bar]].
 `QMCPotTest` runs the frontend over `CppCore/tests/qmcpackc_fake_engine.cc`, a
 stand-in that exports the thirteen profile symbols and samples nothing.
-With `-Dqmcpackc_main=enabled` the test build also compiles `libqmcpackc` at the
-commit of `subprojects/qmcpackc.wrap`, and `QMCPotEngineTest` runs the frontend
-over it with the engine's stand-in for the `qmcpack` executable.
+With `-Dqmcpackc_main=enabled` the test build also compiles `libqmcpackc` from
+the release archive in `subprojects/qmcpackc.wrap`, and `QMCPotEngineTest` runs
+the frontend over it with the engine's stand-in for the `qmcpack` executable.
 No test runs QMCPACK itself.
 
 #### `rgpot::QMCConfig`
@@ -25570,14 +25571,14 @@ It is in every `librgpot` and needs neither ORCA nor `liborcac` to build.
 Parameters are a flat Cap'n Proto message, either `ORCAParams` or a
 `PotentialConfig` whose union is the `orca` arm.
 The header it builds against,
-`CppCore/rgpot/ORCACPot/orcac.h`, is the public header of orcac 0.1.1, pinned in `CppCore/rgpot/ORCACPot/orcac.h.pin`.
+`CppCore/rgpot/ORCACPot/orcac.h`, is the public header of orcac 0.1.2, pinned in `CppCore/rgpot/ORCACPot/orcac.h.pin`.
 The `OrcacHeaderPin` test checks the copy against the pin, and
 `subprojects/orcac.wrap` fetches that release archive.
-`CppCore/tests/orcac_abi1_exports.txt` lists the dynamic symbols. orcac 0.1.1
-and the older struct interface both report C ABI 1, so the number does not tell
-them apart.
+`CppCore/tests/orcac_abi1_exports.txt` lists the dynamic symbols.
+The released library and the older struct interface both report C ABI 1, so the
+number does not tell them apart.
 A library is refused when `orcac_session_create` is missing, and the message
-names the version that was found and 0.1.1.
+names the version that was found and the one needed, 0.1.1 or newer.
 
 #### `rgpot::ORCACConfig`
 
@@ -43347,7 +43348,7 @@ towncrier marker.
 `rgpot::nlist::orderedPairs` is gone. It listed one image of each pair in an orthogonal or triclinic cell and served no potential. `rgpot::nlist::build` gives a list with every image inside the cutoff, and `rgpot::nlist::Walk` the same pairs one row at a time.
 `rgpot::nlist::NeighborList`, which `StillingerWeberSi::energyAndGradient` and `TersoffSiC::energyAndGradient` take, keeps the skin and the positions, cell and atom count of the last build. Its pair columns `lo`, `hi`, `dx`, `dy` and `dz` and the flag `use_stored` are gone, because neither kernel filled them.
 
-`ORCACPot` and the `orca` arm of `rgpot::makePotential` load the session interface of orcac 0.1.1, which `subprojects/orcac.wrap` fetches as a release archive. A liborcac with the older struct interface is refused, and the message names the version that was found and 0.1.1.
+`ORCACPot` and the `orca` arm of `rgpot::makePotential` load the session interface of orcac 0.1.1 or newer, and `subprojects/orcac.wrap` fetches the release archive of 0.1.2. A liborcac with the older struct interface is refused, and the message names the version that was found and the one needed.
 `ORCACConfig.blocks` is an error when it is set. Its text belongs in `keywords`: a value that starts with `!` or `%`, or that has several lines, goes into the ORCA input as it is, so simple keywords beside a block need a line that starts with `!`.
 `ORCACConfig.maxcore_mb` defaults to 1024 and writes a `%maxcore` line. The default was 0, which leaves the line out.
 `ORCACConfig.method` may hold several words, and the `orca` arm no longer splits the method and the keywords, so ORCA gets the words in the order they were given.
@@ -43356,7 +43357,7 @@ The `orca` arm hands the whole `PotentialConfig` to the library. From `common` i
 
 The Python CI job links pycapnp to the Cap'n Proto that `librgpot` loads, so one copy of it is in the process.
 
-The wraps of mopacc, qmcpackc and orcac fetch a release archive with its checksum in place of a git revision: mopacc 0.2.2, qmcpackc 0.2.3 and orcac 0.1.1.
+The wraps of mopacc, qmcpackc and orcac fetch a release archive with its checksum in place of a git revision: mopacc 0.2.2, qmcpackc 0.2.4 and orcac 0.1.2.
 
 The C++ soversion of `librgpot` is 12, and a program compiled against 3.10.0 has to be compiled again. It does not load `librgpot.so.12`. `ORCACConfig` has the new field `keep_files`, and the exported `ORCACPot` constructor takes that struct by value. `nlist::NeighborList` has no pair columns, so it and `TersoffSiC`, which holds one, are smaller.
 

@@ -261,13 +261,13 @@ Energy there is Hartree and the gradient is
 Hartree/Bohr. =ORCACPot= returns eV and eV/Angstrom, and the force is the
 negative of the gradient, as =ORCAPot= does.
 
-orcac 0.1.1 and the older struct interface both report C ABI 1.
+The released library and the older struct interface both report C ABI 1.
 The number does not tell them apart.
 A library without =orcac_session_create= is refused, and the message names the
-version that was found and 0.1.1.
+version that was found and the one needed, 0.1.1 or newer.
 
-The header rgpot builds against is a vendored copy of that release, pinned in
-=CppCore/rgpot/ORCACPot/orcac.h.pin=.
+The header rgpot builds against is a vendored copy of the one in orcac 0.1.2,
+pinned in =CppCore/rgpot/ORCACPot/orcac.h.pin=.
 =subprojects/orcac.wrap= fetches the release archive.
 =-Dorcac_main=enabled= builds that library and runs the arm against the =fake_orca.sh=
 of the archive.

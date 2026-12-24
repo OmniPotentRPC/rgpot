@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # Copyright 2023--present rgpot developers
-"""The vendored orcac.h matches its pin and the v0.1.1 release archive.
+"""The vendored orcac.h matches its pin and the v0.1.2 release archive.
 
 The pin names the orcac commit and tree the header was copied from.
 subprojects/orcac.wrap fetches that release as a wrap-file. Set
@@ -22,12 +22,12 @@ from header_pin import read_pin, require, require_digest, require_upstream
 
 MARKER = "/* ---- orcac include/orcac.h ---- */\n"
 
-# orcac tag v0.1.1: commit, tree, and the release archive.
-EXPECTED_COMMIT = "1d8b9cd72f3dbe0f45856ae5c438c308ed52a645"
-EXPECTED_TREE = "3dad1e4d656c118f9713297d9f3f3fa7cbeed803"
-EXPECTED_URL = "https://github.com/OmniPotentRPC/orcac/archive/refs/tags/v0.1.1.tar.gz"
-EXPECTED_SOURCE_HASH = "7c8fe275fd3584f824ead301fc3b306139ed1276b0294e4cd37fcf6dd03a92dd"
-EXPECTED_DIRECTORY = "orcac-0.1.1"
+# orcac tag v0.1.2: commit, tree, and the release archive.
+EXPECTED_COMMIT = "bc6aa1f87d33bb2e23a89699bfdb340556f63475"
+EXPECTED_TREE = "74cb4f6ac0aa72e732d71ae2ce81cf611e6cb73f"
+EXPECTED_URL = "https://github.com/OmniPotentRPC/orcac/archive/refs/tags/v0.1.2.tar.gz"
+EXPECTED_SOURCE_HASH = "838d24b627b36278d8d9ae737574600f28847f04427ef62c1acc26bd4636c39f"
+EXPECTED_DIRECTORY = "orcac-0.1.2"
 
 
 def vendored_body(header: Path) -> str:
@@ -55,11 +55,11 @@ def main() -> int:
     )
     require(
         pin.get("commit") == EXPECTED_COMMIT,
-        f"orcac.h.pin names commit {pin.get('commit')}, v0.1.1 is {EXPECTED_COMMIT}",
+        f"orcac.h.pin names commit {pin.get('commit')}, v0.1.2 is {EXPECTED_COMMIT}",
     )
     require(
         pin.get("tree") == EXPECTED_TREE,
-        f"orcac.h.pin names tree {pin.get('tree')}, v0.1.1 is {EXPECTED_TREE}",
+        f"orcac.h.pin names tree {pin.get('tree')}, v0.1.2 is {EXPECTED_TREE}",
     )
 
     wrap = configparser.ConfigParser()
@@ -71,15 +71,15 @@ def main() -> int:
     directory = wrap.get("wrap-file", "directory", fallback=None)
     require(
         source_url == EXPECTED_URL,
-        f"subprojects/orcac.wrap fetches {source_url}, v0.1.1 is {EXPECTED_URL}",
+        f"subprojects/orcac.wrap fetches {source_url}, v0.1.2 is {EXPECTED_URL}",
     )
     require(
         source_hash == EXPECTED_SOURCE_HASH,
-        f"subprojects/orcac.wrap source_hash is {source_hash}, v0.1.1 is {EXPECTED_SOURCE_HASH}",
+        f"subprojects/orcac.wrap source_hash is {source_hash}, v0.1.2 is {EXPECTED_SOURCE_HASH}",
     )
     require(
         directory == EXPECTED_DIRECTORY,
-        f"subprojects/orcac.wrap directory is {directory}, v0.1.1 is {EXPECTED_DIRECTORY}",
+        f"subprojects/orcac.wrap directory is {directory}, v0.1.2 is {EXPECTED_DIRECTORY}",
     )
 
     source = os.environ.get("ORCAC_SOURCE_DIR")

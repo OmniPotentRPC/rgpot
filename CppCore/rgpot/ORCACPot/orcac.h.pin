@@ -4,6 +4,6 @@
 upstream: OmniPotentRPC/orcac include/orcac.h
 state: frozen
 abi: 1
-commit: 1d8b9cd72f3dbe0f45856ae5c438c308ed52a645
-tree: 3dad1e4d656c118f9713297d9f3f3fa7cbeed803
+commit: bc6aa1f87d33bb2e23a89699bfdb340556f63475
+tree: 74cb4f6ac0aa72e732d71ae2ce81cf611e6cb73f
 sha256: 937d4fbbf8c25c585e27ec04ef9c4f42f36bed5b290e1f10d6ff27ef275c9f1e

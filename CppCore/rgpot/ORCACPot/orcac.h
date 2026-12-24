@@ -2,7 +2,7 @@
  * MIT License
  * Copyright 2023--present rgpot developers
  *
- * Vendored copy of include/orcac.h from orcac 0.1.1, pinned by orcac.h.pin.
+ * Vendored copy of include/orcac.h from orcac 0.1.2, pinned by orcac.h.pin.
  * Everything below the marker line is that header byte for byte.
  * CppCore/tests/test_orcac_header_pin.py checks it against the pin and,
  * when ORCAC_SOURCE_DIR names an orcac checkout, against that checkout.

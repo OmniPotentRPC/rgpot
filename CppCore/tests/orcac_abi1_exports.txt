@@ -1,8 +1,8 @@
 # Copyright 2023--present rgpot developers
-# Dynamic symbols of liborcac from orcac 0.1.1 (include/orcac.h at the
+# Dynamic symbols of the released liborcac (include/orcac.h at the
 # commit of CppCore/rgpot/ORCACPot/orcac.h.pin), and of the stand-in
 # tests/orcac_fake_engine.c. Both libraries export this set and nothing
-# else. orcac 0.1.1 and the older struct ABI both report C ABI 1, so the
+# else. The release and the older struct ABI both report C ABI 1, so the
 # symbol list is what tells them apart.
 orcac_abi_version
 orcac_available

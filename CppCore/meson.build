@@ -3575,7 +3575,7 @@ if get_option('with_tests')
                     kwargs: _rt_kw['OrcacFakeExports'],
                 )
             endif
-            # -Dorcac_main=enabled builds liborcac from the v0.1.1 archive in
+            # -Dorcac_main=enabled builds liborcac from the archive in
             # subprojects/orcac.wrap and runs the orca arm against it and
             # that tree's tests/data/fake_orca.sh replay.
             # schema_sync fetches a second archive only to compare the

@@ -684,9 +684,9 @@ doi:10.1177/003754979706900601. The how-to is [[file:../howto/qmcpack.org][QMCPA
 energies with an error bar]].
 =QMCPotTest= runs the frontend over =CppCore/tests/qmcpackc_fake_engine.cc=, a
 stand-in that exports the thirteen profile symbols and samples nothing.
-With =-Dqmcpackc_main=enabled= the test build also compiles =libqmcpackc= at the
-commit of =subprojects/qmcpackc.wrap=, and =QMCPotEngineTest= runs the frontend
-over it with the engine's stand-in for the =qmcpack= executable.
+With =-Dqmcpackc_main=enabled= the test build also compiles =libqmcpackc= from
+the release archive in =subprojects/qmcpackc.wrap=, and =QMCPotEngineTest= runs
+the frontend over it with the engine's stand-in for the =qmcpack= executable.
 No test runs QMCPACK itself.
 
 *** =rgpot::QMCConfig=
@@ -905,14 +905,14 @@ It is in every =librgpot= and needs neither ORCA nor =liborcac= to build.
 Parameters are a flat Cap'n Proto message, either =ORCAParams= or a
 =PotentialConfig= whose union is the =orca= arm.
 The header it builds against,
-=CppCore/rgpot/ORCACPot/orcac.h=, is the public header of orcac 0.1.1, pinned in =CppCore/rgpot/ORCACPot/orcac.h.pin=.
+=CppCore/rgpot/ORCACPot/orcac.h=, is the public header of orcac 0.1.2, pinned in =CppCore/rgpot/ORCACPot/orcac.h.pin=.
 The =OrcacHeaderPin= test checks the copy against the pin, and
 =subprojects/orcac.wrap= fetches that release archive.
-=CppCore/tests/orcac_abi1_exports.txt= lists the dynamic symbols. orcac 0.1.1
-and the older struct interface both report C ABI 1, so the number does not tell
-them apart.
+=CppCore/tests/orcac_abi1_exports.txt= lists the dynamic symbols.
+The released library and the older struct interface both report C ABI 1, so the
+number does not tell them apart.
 A library is refused when =orcac_session_create= is missing, and the message
-names the version that was found and 0.1.1.
+names the version that was found and the one needed, 0.1.1 or newer.
 
 *** =rgpot::ORCACConfig=
 

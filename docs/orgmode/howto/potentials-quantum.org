@@ -1680,7 +1680,7 @@ one orcac session.
 =ORCAPot=, under =ORCA= above, is the separate child-process frontend.
 The class is in every =librgpot=.
 It needs neither ORCA nor =liborcac= at build time.
-The vendored header is orcac 0.1.1.
+The vendored header is that of orcac 0.1.2.
 =orcac_c_abi_version= and =orcac_abi_version= both return 1, and the older struct interface returns 1 as well, so =ORCACPot= tells them apart by =orcac_session_create=.
 The class entries are under "ORCA through liborcac" in
 [[file:../reference/cpp_backends.org][C++ engine-backed potentials]].

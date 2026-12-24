@@ -4,7 +4,7 @@
 // rgpot::makePotential: the in-process arms against the potentials built
 // directly, the plugin arm over the classical engine, the orca arm over a
 // stand-in for the released liborcac and, when one is given, liborcac from
-// the v0.1.1 archive, and the arms this build cannot construct.
+// the archive of its wrap, and the arms this build cannot construct.
 // RGPOT_FACTORY_CLASSICAL_ENGINE, RGPOT_FACTORY_ORCAC_FAKE and
 // RGPOT_FACTORY_ORCAC_LEGACY name the stand-in libraries.
 
@@ -483,7 +483,7 @@ TEST_CASE("the orca arm builds an ORCACPot over the released liborcac", "[factor
   std::filesystem::remove(log);
 }
 
-// RGPOT_FACTORY_ORCAC_REAL names a liborcac built from the v0.1.1 archive
+// RGPOT_FACTORY_ORCAC_REAL names a liborcac built from subprojects/orcac.wrap
 // and RGPOT_FACTORY_ORCAC_DATA its tests/data. fake_orca.sh copies
 // orca6_water.engrad when ORCAC_FAKE_ENGRAD names it: energy
 // -76.326775405024 Eh and the gradient below. The absolute bounds are the
@@ -527,7 +527,7 @@ TEST_CASE("the orca arm runs the released liborcac", "[factory][orca][orcac-main
     INFO(orcac->loadError());
     REQUIRE(orcac->available());
     REQUIRE(orcac->libraryPath() == real);
-    REQUIRE(orcac->engineVersion() == "0.1.1");
+    REQUIRE(orcac->engineVersion() == "0.1.2");
 
     auto other = make(30.0);
     REQUIRE(dynamic_cast<rgpot::ORCACPot *>(other.get())->available());
