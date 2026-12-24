@@ -42,8 +42,9 @@ A file in Angstrom needs =--length-units A=.
 
 With a periodic box, =RGPOT= passes PLUMED's cell to the potential, orthogonal
 or triclinic, with the positions wrapped into it.
-The potential takes the minimum image, so its cutoff must be shorter than half
-of every cell width.
+The potential decides about a cell narrower than twice its cutoff.
+Most kernels sum every image inside the cutoff, =EMT= refuses the cell, and the
+list in [[file:ase.org][ASE]] names the kernels that keep one image.
 The box derivatives are \(-V\sigma\) from the potential's stress, so the
 pressure under =BIASVALUE= includes the rgpot virial and NPT runs are correct.
 A potential without a stress stops on a periodic cell with =returns no stress=

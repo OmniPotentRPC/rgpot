@@ -9,9 +9,9 @@
 //
 // Each of the three sums every periodic image within the cutoff, in a cell of
 // any shape. An edge of length zero in a cell at right angles is an open
-// direction. forceImpl throws std::invalid_argument for a singular cell and
-// for a coordinate that is not finite, and std::domain_error when two oxygens
-// coincide.
+// direction. forceImpl throws std::invalid_argument for a singular cell, for
+// a coordinate that is not finite and for atomic numbers that are not in the
+// order of the potential, and std::domain_error when two oxygens coincide.
 
 #include <cstdint>
 #include <memory>
@@ -31,7 +31,8 @@ struct WaterConfig {
 };
 
 /// Flexible TIP4P. Atoms are ordered H, H, ..., O, O, one molecule per
-/// three atoms.
+/// three atoms. A null species pointer names no element, and only the count is
+/// checked.
 class TIP4PPot : public Potential<TIP4PPot> {
 public:
   TIP4PPot();
@@ -60,7 +61,8 @@ private:
   std::unique_ptr<Impl> m_impl;
 };
 
-/// Flexible SPC/E with the CCL intramolecular term. Same atom order as TIP4P.
+/// Flexible SPC/E with the CCL intramolecular term. The atom order and its
+/// check are those of TIP4P.
 class SPCEPot : public Potential<SPCEPot> {
 public:
   SPCEPot();

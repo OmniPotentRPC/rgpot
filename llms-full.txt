@@ -1148,7 +1148,7 @@ RgpotCalculator(rgpot.MorsePot(De=0.3429, a=1.3588, re=2.866, cutoff=7.7))
 The calculator has no per-element or per-system tables.
 It passes the atomic numbers to the kernel unchanged, and the kernel decides
 what they mean: LJ and Morse are single-species, the Fortran kernels are
-parameterised for their own elements.
+parameterised for their own elements and refuse every other one.
 
 ### Matching ASE's own calculators
 
@@ -1227,8 +1227,7 @@ The default turns an ASE geometry into a kernel call with the same energy as the
 infinite system.
 `tile_short_cells` false does that only for a kernel that sums every image
 inside the cutoff, including an atom's own images.
-A kernel that keeps one minimum image, or one layer of neighbouring cells, does
-not.
+A kernel that keeps one minimum image does not.
 A kernel that refuses a short cell raises.
 
 - With `tile_short_cells` left true, a periodic cell whose perpendicular width
@@ -1279,15 +1278,19 @@ The flag changes the short cell.
   (`CppCore/rgpot/ExprPot/ExprPot.cc` and `CppCore/rgpot/SumPot/SumPot.cc`).
   The short cell matches the tiled result only when every enabled term does.
 
-These kernels keep one image, or one layer of neighbouring cells, so the short
-cell does not match a sum of every image inside the cutoff.
+`EMTPot` refuses a short cell instead.
+Its list visits one layer of neighbouring cells, so every height of the cell has
+to exceed twice the reach of the list, 10.97 Angstrom for copper.
+A lower cell raises `ValueError` with a message that starts `EMTPot:` and gives
+the height that is needed (`CppCore/rgpot/EMT/Asap/CellList.cpp`).
+The calculator tiles such a cell while `tile_short_cells` is true.
+
+These kernels keep one image, so the short cell does not match a sum of every
+image.
 
 - `D2CpmdPot` folds each pair once (`CppCore/rgpot/D2Pot/D2CpmdPot.cc`).
   The calculator does not tile it, because its cutoff entry is 0.
   The energy is that one image.
-- `EMTPot` visits one layer of neighbouring cells and 27 translations
-  (`CppCore/rgpot/EMT/Asap/CellList.cpp`).
-  A cell thinner than the cutoff can hold an image that layer does not visit.
 - `WaterHPot` wraps each leg to the nearest image and has no cutoff
   (`CppCore/rgpot/fortran/rgpot_water_h.f90`).
   The calculator does not tile it.
@@ -2994,8 +2997,9 @@ A file in Angstrom needs `--length-units A`.
 
 With a periodic box, `RGPOT` passes PLUMED's cell to the potential, orthogonal
 or triclinic, with the positions wrapped into it.
-The potential takes the minimum image, so its cutoff must be shorter than half
-of every cell width.
+The potential decides about a cell narrower than twice its cutoff.
+Most kernels sum every image inside the cutoff, `EMT` refuses the cell, and the
+list in [ASE](https://rgpot.rgoswami.me/howto/ase.html) names the kernels that keep one image.
 The box derivatives are \(-V\sigma\) from the potential's stress, so the
 pressure under `BIASVALUE` includes the rgpot virial and NPT runs are correct.
 A potential without a stress stops on a periodic cell with `returns no stress`
@@ -5962,8 +5966,8 @@ eV/Angstrom and stresses are eV/Angstrom^3 unless a section says otherwise.
 
 #### What it is and how to reach it
 
-`LJ` is the 12-6 Lennard-Jones potential, cut and shifted at a cutoff, with the
-minimum image convention in all three directions.
+`LJ` is the 12-6 Lennard-Jones potential, cut and shifted at a cutoff, periodic
+in all three directions.
 Use it for noble-gas style systems and as a stiff, cheap reference pair
 potential in periodic cells.
 In C++ it is `rgpot::LJPot`, built from `rgpot::LJConfig` (header
@@ -5994,7 +5998,9 @@ computes, for every pair with `r` up to the cutoff:
   respect to `r`.
 
 Pairs beyond the cutoff contribute nothing.
-The cell must be given, since every pair uses its minimum image.
+The cell must be given.
+Every periodic image inside the cutoff contributes, an atom's own images
+included.
 The call writes the stress only when `ForceInput::compute_stress` is set.
 Atomic numbers are not read.
 
@@ -6290,7 +6296,8 @@ From `CppCore/rgpot/Morse/MorsePot.hpp` and `MorsePot.cc`, for every pair with
   `2 De a (1 - e^-x) e^-x`, and the force on the pair is minus that along the
   pair.
 
-The minimum image is used in every direction on an orthogonal or sheared cell.
+Every periodic image inside the cutoff contributes, on an orthogonal or sheared
+cell, an atom's own images included.
 The call writes the stress only when `ForceInput::compute_stress` is set.
 Atomic numbers are not read.
 
@@ -6439,7 +6446,8 @@ repulsion and a negative `D` is an attraction.
 The constructor rejects a cutoff at which the pair energy or the pair force is
 not finite, whether or not `shift` is set.
 A non-finite energy, force or stress throws.
-The minimum image is taken in every direction.
+Every periodic image inside the cutoff contributes, an atom's own images
+included.
 With fewer than two million atoms the neighbour list is stored, and its skin is
 one fifth of the cutoff.
 An empty `pairs` list uses the five uniform coefficients and does not read
@@ -6698,8 +6706,8 @@ eV in the rows above.
 #### What it is and how to reach it
 
 `Buckingham` is the Buckingham exp-6 pair potential: an exponential repulsion
-and an `r^-6` attraction, cut at a finite range, with the minimum image in all
-three directions.
+and an `r^-6` attraction, cut at a finite range, periodic in all three
+directions.
 Use it where a host asks for `pair_style buck` and the coefficients are known
 for each species pair.
 In C++ it is `rgpot::BuckinghamPot`, built from `rgpot::BuckinghamConfig`
@@ -6735,6 +6743,8 @@ A pair at exactly the cutoff is included.
 The cell is required.
 The neighbour layer folds an orthorhombic cell with round-to-nearest images and
 a cell that is not orthorhombic with the general minimum image.
+A cell with a face spacing below twice the cutoff sums every image inside the
+cutoff instead, an atom's own images included.
 The call writes the stress only when `ForceInput::compute_stress` is set and the
 cell volume is positive.
 An empty species list does not read atomic numbers.
@@ -7186,8 +7196,8 @@ The in-tree `liblj_engine.so` (`engines/lj_engine.cpp`) passes the three
 parameters to `rgpot_lj_eval2`
 (`engines/lj_eval.cpp`), which builds an `LJ` kernel with `switch_width` 0.
 So the energy is that of `LJ` with the shift: for every pair with `r` up to the
-cutoff, `4 u0 [(psi/r)^12 - (psi/r)^6]` minus the same at the cutoff, with the
-minimum image in every direction.
+cutoff, every periodic image included, `4 u0 [(psi/r)^12 - (psi/r)^6]` minus the
+same at the cutoff.
 The positions, cell, energy and forces cross the plugin boundary in Angstrom and
 eV.
 A call writes no stress (`has_stress` is 0), the potential reports
@@ -7286,7 +7296,7 @@ GROMACS drop-in reference]].
 The constructor multiplies `u0` by `rgpot_md_kj_per_ev()` (96.48533212331
 kJ/mol per eV) and the two lengths by 0.1 nm per Angstrom (`CppCore/rgpot/ExternalPot/md_units.hpp`). With an empty `engine_path`
 the call runs an `LJ` kernel with
-`switch_width` 0 in Angstrom and eV, so the energy is the shifted `4 u0 [(psi/r)^12 - (psi/r)^6]` minus its value at the cutoff, with the minimum image, and the call writes the stress when `ForceInput::compute_stress`
+`switch_width` 0 in Angstrom and eV, so the energy is the shifted `4 u0 [(psi/r)^12 - (psi/r)^6]` minus its value at the cutoff, over every periodic image inside it, and the call writes the stress when `ForceInput::compute_stress`
 is set. With an
 `engine_path` the library must export `rgpot_engine_create`, `rgpot_engine_destroy` and `rgpot_md_native_force`;
 every call converts positions and cell to nanometres, passes them on, and
@@ -7806,7 +7816,7 @@ aluminium and has no hydrogen, and its numbers are not these.
 #### What it is and how to reach it
 
 An embedded-atom potential for aluminium with a cutoff of 7.1 Angstrom.
-The kernel does not read the atomic numbers; every atom is aluminium.
+An atomic number other than 13 is an error.
 
 - C++: `rgpot::fortranpots::EAMAlPot` in
   `CppCore/rgpot/fortran/FortranPots.hpp`.
@@ -8996,7 +9006,8 @@ The class contracts are in
 Lengths are Angstrom, energies are eV, forces are
 eV/Angstrom and the stress is eV/Angstrom^3.
 Each potential reads the cell as periodic in every direction.
-`SWSi`, `SWSi1985`, `EDIP` and `LenoskySi` ignore the atomic numbers.
+`SWSi`, `SWSi1985`, `EDIP` and `LenoskySi` take silicon only: an atomic number
+other than 14 is an error.
 `TersoffSi` also accepts carbon.
 `StillingerWeber` reads atomic numbers when its table names more than one.
 
@@ -9210,7 +9221,7 @@ The kernel is `CppCore/rgpot/StillingerWeber/SWSi.cc`, with `u = r / kSigma` and
   `kEpsilon * kLambda * w_ij * w_ik * (cos(theta_jik) + 1/3)^2`, with `w_ij = exp(kGamma / (u_ij - kCut))`.
 - The cutoff is `kCut * kSigma` = 3.77118 Angstrom.
   A pair whose exponent `1 / (u - kCut)` is below -700 is dropped.
-- Atomic numbers are not read.
+- Every atomic number has to be 14, silicon.
   The force call writes the Cauchy stress.
 
 #### Parameters
@@ -10213,7 +10224,8 @@ Use it for water clusters and periodic water when a flexible molecule is wanted.
 
 Atoms are ordered as every molecule's two hydrogens first (H1, H2 of molecule 1,
 then of molecule 2, and so on), followed by one oxygen per molecule.
-The atom count must be a multiple of 3, and atomic numbers are not read.
+The atom count must be a multiple of 3, and atomic numbers that do not follow
+this order are an error.
 
 #### Functional form
 
@@ -10645,9 +10657,10 @@ derives from `SpceCcl`.
 
 Atoms are ordered as every molecule's two hydrogens, then one oxygen per
 molecule, then the platinum atoms.
-The leading run of atomic number 1, read two atoms at a time, sets the number of
-molecules, and the atoms after the water atoms are platinum.
-Atomic numbers of the platinum atoms are not otherwise read.
+The leading run of atomic number 1, two atoms per molecule, sets the number of
+molecules.
+Oxygens (8) that are not as many as the molecules, and any atom after them that
+is not platinum (78), are an error.
 The forces returned include the force on each platinum atom.
 
 #### Functional form
@@ -17613,16 +17626,37 @@ them.
 - Runtime expression parser (`unit_conversion_factor(from, to)`): a
   Shunting-Yard parser with SI dimensional analysis, derived from
   metatomic-torch (PR #173).
+Its table uses the same CODATA 2018 values as the compile-time constants.
 It accepts compound expressions such as `"kJ/mol"`, `"eV/angstrom^3"`, or
 `"(eV*u)^(1/2)"`.
-It throws `std::invalid_argument` on a dimension mismatch or an unknown token.
+A factor or an exponent is a decimal number with a point, and two units need an
+operator between them.
+It throws `std::invalid_argument` on a dimension mismatch, an unknown token, or
+a factor that is zero or not finite.
 `validate_unit(quantity, unit)` checks a unit against a known quantity
 (`length`, `energy`, `force`, `pressure`, `momentum`, `mass`, `velocity`,
 `charge`).
+The table below holds every accepted spelling.
 - RPC negotiation: Cap'n Proto `ForceInput` carries `lengthUnit` and
   `energyUnit` (default `"angstrom"` and `"eV"`).
 The server converts inbound positions and box into Angstrom before `forceImpl`,
 then converts energy and forces into the caller's units on the response.
+
+| Quantity | Exact letter case                                             | Any letter case                                                                              |
+|----------|---------------------------------------------------------------|----------------------------------------------------------------------------------------------|
+| Length   | `A`, `nm`, `um`, `mm`, `cm`, `m`                              | `angstrom`, `bohr`, `nanometer`, `micrometer`, `millimeter`, `centimeter`, `meter`           |
+| Energy   | `eV`, `ev`, `meV`, `mev`, `MeV`                               | `hartree`, `rydberg`, `Ry`, `joule`, `J`, `kJ`, `kcal`                                       |
+| Time     | `s`, `ms`, `us`, `ns`, `ps`, `fs`                             | `second`, `millisecond`, `microsecond`, `nanosecond`, `picosecond`, `femtosecond`            |
+| Mass     | `u`, `m_e`, `kg`, `g`                                         | `dalton`, `electron_mass`, `kilogram`, `gram`                                                |
+| Charge   | `e`, `C`, `c` (coulomb)                                       | `coulomb`                                                                                    |
+| Number   |                                                               | `mol`                                                                                        |
+| Action   |                                                               | `hbar`                                                                                       |
+
+The letter case of a symbol tells one SI prefix or unit from another: `meV` is
+1e-3 eV and `MeV` is 1e6 eV, `nm` is a length and `Nm` an energy.
+A token that differs from a symbol in the letter case only, such as `MEV`, is an
+unknown unit, and the message names the accepted spellings.
+`um` and `us` are also read with the micro sign.
 
 ### Capability handshake
 
@@ -17992,6 +18026,8 @@ unit_conversion_factor(from_unit, to_unit)
 ```
 
 - Inputs :: two compatible unit-expression strings.
+  The table of accepted spellings, with those whose letter case counts, is in
+  [Architecture reference](https://rgpot.rgoswami.me/reference/architecture.html).
 - Units :: the returned factor converts a value in `from_unit` to `to_unit`.
 - Outputs :: the multiplicative conversion factor as a float, from rgpot's
   runtime unit parser.
@@ -18489,7 +18525,7 @@ rgpot.SWPot()
 ```
 
 - Inputs :: none.
-  The kernel ignores `atom_types` and treats every atom as silicon.
+  Every entry of `atom_types` has to be 14, silicon.
 - Units :: energy eV, lengths Angstrom.
   Epsilon is eOn's 2.3149945 eV, not the published 2.16723920 eV of
   `rgpot.StillingerWeberSi`.
@@ -18500,6 +18536,7 @@ rgpot.SWPot()
 - Errors :: a kernel failure raises `RuntimeError`
   `SW potential failed (status K): ...` with the kernel's message.
   A box that is not finite or has zero volume is such a failure.
+  An atom that is not silicon raises `ValueError`.
 
 #### `rgpot.EDIPPot`
 
@@ -18508,13 +18545,14 @@ rgpot.EDIPPot()
 ```
 
 - Inputs :: none.
-  The kernel ignores `atom_types` and treats every atom as silicon.
+  Every entry of `atom_types` has to be 14, silicon.
 - Units :: energy eV, lengths Angstrom.
 - Outputs :: the Fortran environment-dependent interatomic potential for
   silicon.
   No stress.
 - Errors :: `RuntimeError` `EDIP potential failed (status K): ...`, for example
   when the box has zero volume.
+  An atom that is not silicon raises `ValueError`.
 
 #### `rgpot.LenoskyPot`
 
@@ -18523,7 +18561,7 @@ rgpot.LenoskyPot()
 ```
 
 - Inputs :: none.
-  The kernel ignores `atom_types` and treats every atom as silicon.
+  Every entry of `atom_types` has to be 14, silicon.
 - Units :: energy eV, lengths Angstrom.
 - Outputs :: the Fortran Lenosky silicon kernel.
   `caps()["stress"]` is true.
@@ -18532,6 +18570,7 @@ rgpot.LenoskyPot()
   and that call returns no stress.
 - Errors :: `RuntimeError` `Lenosky potential failed (status K): ...`, for
   example for a zero-volume box.
+  An atom that is not silicon raises `ValueError`.
 
 #### `rgpot.TersoffPot`
 
@@ -18570,7 +18609,7 @@ rgpot.EAMAlPot()
 ```
 
 - Inputs :: none.
-  The kernel ignores `atom_types` and treats every atom as aluminium.
+  Every entry of `atom_types` has to be 13, aluminium.
 - Units :: energy eV, lengths Angstrom, forces
   eV/Angstrom, stress eV/Angstrom^3.
 - Outputs :: the Fortran double-exponential embedded-atom aluminium kernel.
@@ -18581,6 +18620,7 @@ rgpot.EAMAlPot()
   and that call returns no stress.
 - Errors :: `RuntimeError` `EAM-Al potential failed (status K): ...`, for
   example for a zero-volume box.
+  An atom that is not aluminium raises `ValueError`.
 
 #### `rgpot.FeHePot`
 
@@ -18642,8 +18682,7 @@ rgpot.StillingerWeberSi()
 ```
 
 - Inputs :: none.
-  The kernel ignores `atom_types` and treats every atom as silicon; the list is
-  still checked for length and dtype.
+  Every entry of `atom_types` has to be 14, silicon.
 - Units :: energy eV, lengths Angstrom.
   Epsilon is the published 2.16723920 eV of Stillinger and Weber, Phys.
   Rev. B 31, 5262 (1985).
@@ -18652,6 +18691,7 @@ rgpot.StillingerWeberSi()
   is true) and `energy_gradient`, and no `evaluate_batch` or `hvp`.
   See the [Stillinger-Weber reference](https://rgpot.rgoswami.me/reference/sw_si.html).
 - Errors :: as the conventions list.
+  An atom that is not silicon raises `ValueError`.
   A NaN coordinate returned energy 0.0 here without an error.
 
 #### `rgpot.TersoffSiC`
@@ -19888,8 +19928,7 @@ at most twice its cutoff is tiled.
 Set `tile_short_cells` false to pass that cell to the kernel.
 The short cell matches the tiled energy and forces only for a kernel that sums
 every image inside the cutoff, including an atom's own images.
-A kernel that keeps one minimum image, or one layer of neighbouring cells, does
-not.
+A kernel that keeps one minimum image does not.
 A kernel that refuses a short cell raises.
 `LJPot`, `MorsePot` and `EAMTablePot` still use one minimum image when every
 periodic face is wider than twice the cutoff.
@@ -19930,14 +19969,18 @@ forces.
   (`CppCore/rgpot/ExprPot/ExprPot.cc` and `CppCore/rgpot/SumPot/SumPot.cc`).
   The short cell matches the tiled result only when every enabled term does.
 
-These kernels keep one image, or one layer of neighbouring cells.
+`EMTPot` refuses a short cell instead.
+Its list visits one layer of neighbouring cells, so every height of the cell has
+to exceed twice the reach of the list, 10.97 Angstrom for copper.
+A lower cell raises `ValueError` with a message that starts `EMTPot:` and gives
+the height that is needed (`CppCore/rgpot/EMT/Asap/CellList.cpp`).
+The calculator tiles such a cell while `tile_short_cells` is true.
+
+These kernels keep one image.
 
 - `D2CpmdPot` folds each pair once (`CppCore/rgpot/D2Pot/D2CpmdPot.cc`).
   The calculator does not tile it, because its cutoff entry is 0.
   The energy is that one image.
-- `EMTPot` visits one layer of neighbouring cells and 27 translations
-  (`CppCore/rgpot/EMT/Asap/CellList.cpp`).
-  A cell thinner than the cutoff can hold an image that layer does not visit.
 - `WaterHPot` wraps each leg to the nearest image and has no cutoff
   (`CppCore/rgpot/fortran/rgpot_water_h.f90`).
   The calculator does not tile it.
@@ -22847,9 +22890,9 @@ void energyAndGradient(const double *positions, const int *atomic_numbers,
   `std::invalid_argument` for a null `energy`, or for a null `positions`, `box` or `gradient` when `n_atoms`
   > 0.
 
-`rgpot::StillingerWeberSi` does not read
-`atomic_numbers` and also throws `std::invalid_argument` for a non-finite
-position.
+`rgpot::StillingerWeberSi` also throws `std::invalid_argument` for a non-finite
+position and for an atomic number other than 14.
+A null `atomic_numbers` names no element, and the atoms count as silicon.
 `rgpot::TersoffSiC` also throws
 `std::invalid_argument` for a null `atomic_numbers` and for an atomic number
 other than 14 or 6.
@@ -23623,7 +23666,7 @@ StillingerWeberSi();
   Energy in eV, forces in eV/Angstrom, stress in eV/Angstrom^3.
 - Outputs :: Stillinger-Weber silicon with the 1985 published parameters.
   The cutoff is `kCut * kSigma`.
-  Atomic numbers are not read.
+  A null species pointer names no element, and the atoms count as silicon.
   The cell is periodic in every direction and can have any shape and size.
   A call writes the stress when `ForceInput::compute_stress` is true.
   `locality`, `densityStage` and `forceStage` evaluate one host's owned atoms on
@@ -23631,8 +23674,8 @@ StillingerWeberSi();
   This is not the kernel behind `PotType::SWSi`; see `rgpot::fortranpots::SWPot`
   and [Stillinger-Weber silicon (1985)](https://rgpot.rgoswami.me/reference/sw_si.html).
 - Errors :: the force call throws `std::invalid_argument` for a null `ForceOut`,
-  for a null position, cell or force buffer when `nAtoms` > 0, and for a
-  non-finite position.
+  for a null position, cell or force buffer when `nAtoms` > 0, for an atomic
+  number other than 14, and for a non-finite position.
 
 #### `rgpot::StillingerWeberSi::densityStage`
 
@@ -23676,7 +23719,8 @@ void forceStage(const HalfList &list, const double *densities, double *forces,
   `forceImpl` to a relative tolerance of 1e-10.
 - Errors :: throws `std::invalid_argument` when the list is not full, when
   `newton` is off, when a buffer or a neighbour row is null and the host has
-  atoms, and when a position is not finite.
+  atoms, when a position is not finite, and when a centre or an atom in its
+  range has an atomic number other than 14.
   An empty host returns without reading the buffers.
 
 #### `rgpot::TersoffSiC`
@@ -23795,11 +23839,12 @@ explicit TIP4PPot(const WaterConfig &config);
 - Outputs :: flexible TIP4P water.
   For N molecules the first 2N atoms are the hydrogens, two per molecule in
   molecule order, and the last N atoms are the oxygens.
-  Atomic numbers are not read.
+  A null species pointer names no element, and only the count is checked.
   Zero atoms give zero energy.
 - Errors :: the force call throws `std::invalid_argument` when the atom count is
-  not a multiple of 3, for a singular cell, for a coordinate that is not finite
-  and when the cutoff reaches past 1024 images along an axis or 262144 in all.
+  not a multiple of 3, when an atomic number does not follow that order, for a
+  singular cell, for a coordinate that is not finite and when the cutoff reaches
+  past 1024 images along an axis or 262144 in all.
   It throws `std::domain_error` when two oxygens coincide.
 
 #### `rgpot::SPCEPot`
@@ -23813,7 +23858,6 @@ explicit SPCEPot(const WaterConfig &config);
 - Units :: energy in eV, forces in eV/Angstrom.
 - Outputs :: flexible SPC/E water with the CCL intramolecular term, in the atom
   order of `rgpot::TIP4PPot`.
-  Atomic numbers are not read.
 - Errors :: those of `rgpot::TIP4PPot`.
 
 #### `rgpot::TIP4PPtPot`
@@ -23828,13 +23872,13 @@ explicit TIP4PPtPot(const WaterConfig &config);
 - Outputs :: flexible SPC/E water on platinum (Zhu-Philpott).
   The hydrogens come first in pairs, then one oxygen per pair, then the platinum
   atoms.
-  The leading run of atomic number 1, read two atoms at a time, sets the number
-  of molecules.
+  The leading run of atomic number 1, two atoms per molecule, sets the number of
+  molecules.
   The metal is a mirror in the plane `z = 0`.
 - Errors :: the force call throws `std::invalid_argument` for null atomic
-  numbers, when the hydrogen pairs run past the last atom, when the atom count
-  is smaller than the water atoms and for a cell that the mirror does not map
-  onto itself.
+  numbers, for an odd number of leading hydrogens, when the atom count is
+  smaller than the water atoms, when an atomic number does not follow the order,
+  and for a cell that the mirror does not map onto itself.
   It throws `std::domain_error` when an oxygen lies in the mirror plane or
   coincides with a platinum atom.
   The errors of the cell, the coordinates and coinciding oxygens are those of
@@ -24474,11 +24518,12 @@ CuH2PotTest requires -2.7114096242662238 eV within 1e-6 for its four-atom cell.
 - Units :: energy in eV, forces in eV/Angstrom, stress in eV/Angstrom^3.
 - Outputs :: the double-exponential EAM for aluminium from eOn, with a cutoff of
   7.1 Angstrom stored as a single-precision literal.
-  Atomic numbers are not read.
+  A null species pointer names no element, and the atoms count as aluminium.
   `forceImpl` writes the Cauchy stress when `ForceInput::compute_stress` is set.
   A force-only call leaves `has_stress` at 0.
-- Errors :: `std::runtime_error` when the kernel or the neighbour table reports
-  a failure.
+- Errors ::
+  `std::invalid_argument` for an atomic number other than 13, and `std::runtime_error`
+  when the kernel or the neighbour table reports a failure.
 
 The form is Daw and Baskes, Physical Review B 29, 6443 (1984),
 doi:10.1103/PhysRevB.29.6443.
@@ -24492,15 +24537,18 @@ energy -5.217864006173226 eV within 1e-12.
 - Units :: energy in eV, forces in eV/Angstrom.
 - Outputs :: the environment-dependent interatomic potential for silicon, with a
   cutoff of 3.1213820 Angstrom.
-  Atomic numbers are not read.
+  A null species pointer names no element, and the atoms count as silicon.
   The force call stores `has_stress` 0 and a zero tensor.
-- Errors :: `std::runtime_error` when the neighbour table reports a failure.
+- Errors ::
+  `std::invalid_argument` for an atomic number other than 14, and `std::runtime_error`
+  when the neighbour table reports a failure.
 
 The potential is Bazant, Kaxiras and Justo, Physical Review B 56, 8542-8552
 (1997),
 doi:10.1103/PhysRevB.56.8542, with the parameters from Table I of Justo, Bazant, Kaxiras, Bulatov and Yip, Physical Review B 58, 2539-2550 (1998), doi:10.1103/PhysRevB.58.2539.
-Eight silicon atoms in a 20 Angstrom cube give -18.838135 eV within a relative
-1e-4.
+Eight silicon atoms in a 20 Angstrom cube give -18.838135390353 eV.
+The sum in `scripts/validation/image_sums.py`, written from the published form,
+gives the same value.
 
 #### `rgpot::fortranpots::FeHePot`
 
@@ -24519,8 +24567,9 @@ S2629-S2642 (2004), doi:10.1088/0953-8984/16/27/003.
 A pure helium configuration reduces to an HFD-B dimer: the form is Aziz, McCourt
 and Wong, Molecular Physics 61, 1487-1511 (1987),
 doi:10.1080/00268978700101941, and the constants are those of Aziz, Janzen and Moldover, Physical Review Letters 74, 1586-1589 (1995), doi:10.1103/PhysRevLett.74.1586.
-Sixteen iron atoms in a 20 Angstrom cube give -43.959774 eV within a relative
-1e-4.
+Sixteen iron atoms in a 20 Angstrom cube give -43.959747952943 eV.
+The sum in `scripts/validation/image_sums.py`, written from the published form,
+gives the same value.
 
 #### `rgpot::fortranpots::LenoskyPot`
 
@@ -24528,16 +24577,19 @@ Sixteen iron atoms in a 20 Angstrom cube give -43.959774 eV within a relative
 - Units :: energy in eV, forces in eV/Angstrom, stress in eV/Angstrom^3.
 - Outputs :: the Lenosky silicon potential from eOn, with a cutoff of 4.5
   Angstrom.
-  Atomic numbers are not read.
+  A null species pointer names no element, and the atoms count as silicon.
   `forceImpl` and `forceBatch` write the Cauchy stress when
   `ForceInput::compute_stress` is set.
   A force-only call leaves `has_stress` at 0.
-- Errors :: `std::runtime_error` when the neighbour table reports a failure.
+- Errors ::
+  `std::invalid_argument` for an atomic number other than 14, and `std::runtime_error`
+  when the neighbour table reports a failure.
 
 The potential is Lenosky and coauthors, Modelling and Simulation in Materials
 Science and Engineering 8, 825-841 (2000), doi:10.1088/0965-0393/8/6/305.
-Eight silicon atoms in a 20 Angstrom cube give -17.284558 eV within a relative
-1e-4.
+Eight silicon atoms in a 20 Angstrom cube give -17.284557780254 eV.
+The sum in `scripts/validation/image_sums.py`, written from the published form,
+gives the same value.
 
 #### `rgpot::fortranpots::SWPot`
 
@@ -24547,17 +24599,19 @@ Eight silicon atoms in a 20 Angstrom cube give -17.284558 eV within a relative
   eV, and sigma 2.0951 Angstrom; the cutoff is 1.8 sigma.
   This is `PotType::SWSi`; `rgpot::StillingerWeberSi` carries the published
   epsilon.
-  Atomic numbers are not read.
+  A null species pointer names no element, and the atoms count as silicon.
   `forceImpl` and the batch call write the stress when
   `ForceInput::compute_stress` is set.
-- Errors :: `std::runtime_error` when the kernel or the neighbour table reports
-  a failure.
+- Errors ::
+  `std::invalid_argument` for an atomic number other than 14, and `std::runtime_error`
+  when the kernel or the neighbour table reports a failure.
 
 The published potential is Stillinger and Weber, Physical Review B 31, 5262
 (1985), doi:10.1103/PhysRevB.31.5262.
 This class uses eOn's rescaled epsilon.
-Eight silicon atoms in a 20 Angstrom cube give -16.204955 eV within a relative
-1e-4.
+Eight silicon atoms in a 20 Angstrom cube give -16.204954992709 eV.
+The sum in `scripts/validation/image_sums.py`, written from the published form,
+gives the same value.
 
 #### `rgpot::fortranpots::TersoffPot`
 
@@ -24590,8 +24644,9 @@ Eight silicon atoms in a 20 Angstrom cube give -16.204955 eV within a relative
 
 The potential is Tersoff, Physical Review B 39, 5566 (1989),
 doi:10.1103/PhysRevB.39.5566.
-Eight silicon atoms in a 20 Angstrom cube give -17.440266 eV within a relative
-1e-4.
+Eight silicon atoms in a 20 Angstrom cube give -17.440282094239 eV.
+The sum in `scripts/validation/image_sums.py`, written from the published form,
+gives the same value.
 
 #### `rgpot::fortranpots::WaterHPot`
 
@@ -43035,13 +43090,17 @@ forces against central differences of the energy.
 The finite-difference check is what catches a mis-attributed gather term, since
 such an error can leave the energy correct.
 
-Pinned reference energies from the pre-port kernels live in the Catch2 tests, at
-the tolerances the original suites used.
-`eam_al` is the exception on the digits, not on the geometry.
+The Catch2 tests compare energies, forces and stresses with sums that
+`scripts/validation/image_sums.py` writes from the published forms, in short
+cells and for a piece of crystal in a 20 Angstrom cube.
+Their tolerance is the rounding error of the sum.
+
+`eam_al` has a reference from the original program as well, because its energy
+depends on the digits of the parameters.
 EON r2549 `potinit.f` writes the aluminium parameters as default-real literals,
 so a double-precision build stores the single-precision rounding.
 The four-atom `al_fcc` cluster is pinned to that Fortran energy,
--5.217864006173226 eV, tighter than the historical relative 1e-4.
+-5.217864006173226 eV, within 1e-12 eV.
 Keeping the extra printed digits moves the same geometry by 1.76e-6 eV.
 
 ### Compilers
@@ -43235,7 +43294,22 @@ towncrier marker.
 
 ## Unreleased
 
+A potential made for one element refuses every other element. `SWPot`, `EDIPPot`, `LenoskyPot` and `StillingerWeberSi` took any atom as silicon, and `EAMAlPot` took any atom as aluminium, so a germanium crystal or a silicon cell with one copper atom got the energy of pure silicon without a message. These calls now throw `std::invalid_argument` (`ValueError` in Python) with the atom, its element and the element of the potential, in single and batch calls, and for a listed atom in the staged calls of `StillingerWeberSi`. In C++, `forceImpl` and `energyAndGradient` still take a null species pointer, which names no element, so a caller that answers for the atoms itself can pass that; `operator()` and `forceBatch` refuse it.
+
 The edit link on each manual page opens its Org source. Generated reference pages without an Org chapter omit the link.
+
+The unit parser takes the bohr, the hartree, the rydberg, the dalton, the electron mass and hbar from CODATA 2018, like the compile-time constants of `rgpot/units.hpp`.
+Its table held the CODATA 2022 values with the digits of their uncertainty appended, so `unit_conversion_factor("bohr", "angstrom")` differed from `BOHR_TO_ANGSTROM` by 7e-10 of the value and a conversion from dalton was off by 1.4e-9.
+`KB_EV` now has all digits of the exact constant.
+
+The letter case of a unit symbol counts. The parser behind `rgpot.unit_conversion_factor`, `ForceInput.lengthUnit`, `ForceInput.energyUnit` and the units of a plugin read `MeV` as `meV`, so an energy in megaelectronvolt was wrong by a factor of 1e9 without a message; it also read `Nm` as a nanometre and `Ps` as a picosecond.
+`MeV` is now 1e6 eV and `meV` 1e-3 eV. A symbol in another letter case (`MEV`, `EV`, `Nm`, `FS`, `a`) is an unknown unit, and the message names the accepted spelling.
+Names such as `Angstrom` and `BOHR`, and the symbols `Ry`, `J`, `kJ`, `kcal` and `mol`, are still read in any letter case. The reference page on the architecture lists every accepted spelling.
+
+The unit parser reads a token as a number only when all of it is one. `eV/2angstrom` was half an electronvolt, `nanoseconds` gave NaN and `0x10*eV` 16 eV; each is now refused as an unknown unit.
+Whitespace no longer joins two symbols, so `m s` is an error and no millisecond, and a conversion factor of zero or infinity is refused.
+
+`TIP4PPot`, `SPCEPot` and `TIP4PPtPot` check the atomic numbers against their atom order: the hydrogens in pairs, then the oxygens, then the platinum. They read positions in that order whatever the atoms were, so two water molecules given as O, H, H, O, H, H had an SPC/E energy of 206.841 eV where 0.562 eV is right. Another order or another element now throws `std::invalid_argument`. `forceImpl` of `TIP4PPot` and `SPCEPot` still takes a null species pointer, and the caller then answers for the order.
 
 ---
 

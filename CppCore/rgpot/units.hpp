@@ -43,7 +43,8 @@ inline constexpr double HARTREE_PER_BOHR3_TO_EV_PER_ANGSTROM3 =
 
 // Temperature / Boltzmann
 inline constexpr double KB_HARTREE = 3.1668115634556e-6; // k_B in Hartree/K
-inline constexpr double KB_EV = 8.617333262e-5;          // k_B in eV/K
+// k_B in eV/K, exact in the SI
+inline constexpr double KB_EV = 1.380649e-23 / 1.602176634e-19;
 
 // ---- Runtime unit expression parser ----
 
@@ -51,7 +52,8 @@ inline constexpr double KB_EV = 8.617333262e-5;          // k_B in eV/K
 ///
 /// Both arguments are parsed as compound unit expressions. Operators:
 /// `*` (multiply), `/` (divide), `^` (power), `()` (grouping).
-/// Whitespace is ignored, lookup is case-insensitive.
+/// A factor or an exponent is a decimal number, as in `1e-10*m`. Whitespace
+/// around an operator is ignored; it does not join or multiply two units.
 ///
 /// Examples:
 /// - `unit_conversion_factor("angstrom", "bohr")` -- length
@@ -59,16 +61,28 @@ inline constexpr double KB_EV = 8.617333262e-5;          // k_B in eV/K
 /// - `unit_conversion_factor("kJ/mol", "eV")` -- energy per particle
 /// - `unit_conversion_factor("(eV*u)^(1/2)", "u*A/fs")` -- momentum
 ///
-/// Supported base units:
-/// - Length: angstrom (A), bohr, nanometer (nm), meter (m), cm, mm, um
-/// - Energy: eV, meV, Hartree, Ry, Joule (J), kcal, kJ
-/// - Time: second (s), ms, us, ns, ps, femtosecond (fs)
-/// - Mass: dalton (u), kilogram (kg), gram (g), electron_mass (m_e)
-/// - Charge: e, coulomb (c)
+/// Accepted spellings, and no other. A symbol is read exactly as it is
+/// written here, because its letter case tells one SI prefix or unit from
+/// another: `meV` is 1e-3 eV, `MeV` is 1e6 eV, and `MEV` is refused.
+/// - Length: A, nm, um, mm, cm, m
+/// - Energy: eV, ev, meV, mev, MeV
+/// - Time: s, ms, us, ns, ps, fs
+/// - Mass: u, m_e, kg, g
+/// - Charge: e, C, c (coulomb)
+///
+/// um and us also with the micro sign. In any letter case:
+/// - Length: angstrom, bohr, nanometer, micrometer, millimeter, centimeter,
+///   meter
+/// - Energy: hartree, rydberg, Ry, joule, J, kJ, kcal
+/// - Time: second, millisecond, microsecond, nanosecond, picosecond,
+///   femtosecond
+/// - Mass: dalton, electron_mass, kilogram, gram
+/// - Charge: coulomb
 /// - Dimensionless: mol
 /// - Derived: hbar
 ///
-/// Throws std::invalid_argument on dimension mismatch or unknown unit.
+/// Throws std::invalid_argument on dimension mismatch, on an unknown unit and
+/// when the factor would be zero or not finite.
 ///
 /// @note Derived from metatomic-torch (metatensor/metatomic PR #173).
 double unit_conversion_factor(const std::string &from_unit,

@@ -22,7 +22,8 @@ The class contracts are in
 Lengths are Angstrom, energies are eV, forces are
 eV/Angstrom and the stress is eV/Angstrom^3.
 Each potential reads the cell as periodic in every direction.
-=SWSi=, =SWSi1985=, =EDIP= and =LenoskySi= ignore the atomic numbers.
+=SWSi=, =SWSi1985=, =EDIP= and =LenoskySi= take silicon only: an atomic number
+other than 14 is an error.
 =TersoffSi= also accepts carbon.
 =StillingerWeber= reads atomic numbers when its table names more than one.
 
@@ -238,7 +239,7 @@ The kernel is =CppCore/rgpot/StillingerWeber/SWSi.cc=, with =u = r / kSigma= and
   =kEpsilon * kLambda * w_ij * w_ik * (cos(theta_jik) + 1/3)^2=, with =w_ij = exp(kGamma / (u_ij - kCut))=.
 - The cutoff is =kCut * kSigma= = 3.77118 Angstrom.
   A pair whose exponent =1 / (u - kCut)= is below -700 is dropped.
-- Atomic numbers are not read.
+- Every atomic number has to be 14, silicon.
   The force call writes the Cauchy stress.
 
 *** Parameters

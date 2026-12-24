@@ -26,6 +26,9 @@ CppCore/tests/ImageSums.hpp reads. Units are eV and Angstrom. The line
 N and A bound the rounding error of the sum, so the tests derive their
 tolerance from them.
 
+The frame `cluster` is the opposite case: a piece of crystal in a cube of 20
+Angstrom, where one image of each pair is in reach.
+
 Run: uv run scripts/validation/image_sums.py [NAME ...]
 """
 
@@ -668,6 +671,15 @@ def crystal(name, numbers, basis, cell, extra=()):
     return name, np.array(numbers), np.vstack([pos, *extra]), np.array(cell, float)
 
 
+def cluster(number, basis, edge, repeat=1):
+    """`repeat` cubic cells along each axis, in the middle of a wide cube. The
+    atoms stay on their sites, with the five decimals of a coordinate file."""
+    cells = np.array(list(np.ndindex(repeat, repeat, repeat)))
+    sites = (cells[:, None] + np.array(basis)).reshape(-1, 3)
+    pos = np.round(10.0 + edge * (sites - repeat / 2), 5)
+    return "cluster", np.full(len(pos), number), pos, 20.0 * CUBIC
+
+
 def molecules(name, cell, oxygens, bonds, metal=()):
     """Water with its oxygens at the given places and a hydrogen along each of
     two directions, on platinum at the places `metal`."""
@@ -686,6 +698,7 @@ def silicon():
         crystal("primitive", [14] * 2, DIAMOND[0::4], 5.431 * FCC_PRIMITIVE),
         crystal("dense", [14] * 2, BCC, 2.95 * SHEARED),
         crystal("one_atom", [14], [[0, 0, 0]], 2.60 * CUBIC),
+        cluster(14, DIAMOND, 5.43),
     ]
 
 
@@ -705,6 +718,7 @@ def aluminium():
         crystal("cubic", [13] * 4, FCC, 4.05 * CUBIC),
         crystal("sheared", [13] * 4, FCC, 4.05 * SHEARED),
         crystal("one_atom", [13], [[0, 0, 0]], 4.05 * FCC_PRIMITIVE),
+        cluster(13, FCC, 4.05),
     ]
 
 
@@ -738,6 +752,7 @@ def iron_helium():
         crystal("sheared", [26] * 2 + [2], BCC, 3.3 * SHEARED, [[1.65, 0.1, 0.2]]),
         crystal("one_atom", [26], [[0, 0, 0]], 2.87 * BCC_PRIMITIVE),
         crystal("helium", [2], [[0, 0, 0]], 2.90 * CUBIC),
+        cluster(26, BCC, 2.87, 2),
     ]
 
 

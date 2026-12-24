@@ -4368,7 +4368,8 @@ if not meson.is_subproject()
     # nothing and PotHelpers.cc, EMT/EMTPot.cc and the other
     # implementation files are installed. Pass every implementation path
     # literally. The rpc/*.capnp schema files stay out because
-    # rpc/meson.build installs them next to the generated headers.
+    # rpc/meson.build installs them next to the generated headers, and
+    # units_table.hpp because only units.cc and its test read it.
     _install_py = find_program('python3', required: false)
     if not _install_py.found()
         error('installing headers needs python3 to list implementation sources')
@@ -4382,7 +4383,11 @@ if not meson.is_subproject()
     ).stdout().strip().split(
         '\n',
     )
-    _install_exclude = ['rpc/Potentials.capnp', 'rpc/common.capnp']
+    _install_exclude = [
+        'rpc/Potentials.capnp',
+        'rpc/common.capnp',
+        'units_table.hpp',
+    ]
     foreach _rel : _install_impl
         if _rel != ''
             _install_exclude += [_rel]

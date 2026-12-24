@@ -50,8 +50,8 @@ const std::array<std::array<double, 3>, 3> kBox = {{
 double maxForce(const rgpot::types::AtomMatrix &forces) {
   double worst = 0.0;
   for (std::size_t i = 0; i < forces.rows(); ++i) {
-    const double n2 = forces(i, 0) * forces(i, 0) + forces(i, 1) * forces(i, 1) +
-                      forces(i, 2) * forces(i, 2);
+    const double n2 = forces(i, 0) * forces(i, 0) +
+                      forces(i, 1) * forces(i, 1) + forces(i, 2) * forces(i, 2);
     worst = std::max(worst, std::sqrt(n2));
   }
   return worst;
@@ -112,7 +112,8 @@ TEST_CASE("SPC/E energy and force on one distorted water", "[water]") {
   REQUIRE(pot.getType() == rgpot::PotType::SPCE);
   requireNetForce(forces);
   rgpot::TIP4PPot tip(rgpot::WaterConfig{});
-  const auto [tipEnergy, tipForces, tipVar] = tip(waterPositions(), types, kBox);
+  const auto [tipEnergy, tipForces, tipVar] =
+      tip(waterPositions(), types, kBox);
   REQUIRE(energy != tipEnergy);
   (void)tipForces;
   (void)tipVar;
@@ -148,6 +149,70 @@ TEST_CASE("TIP4P-Pt energy on one water and one platinum", "[water]") {
     REQUIRE(std::isfinite(forces(i, 0)));
     REQUIRE(std::isfinite(forces(i, 1)));
     REQUIRE(std::isfinite(forces(i, 2)));
+  }
+}
+
+namespace {
+
+/// Energy of the atoms @p pos with atomic numbers @p z, or none when null.
+double energyOf(const auto &pot, const std::vector<double> &pos, const int *z) {
+  const double box[9] = {40, 0, 0, 0, 40, 0, 0, 0, 40};
+  std::vector<double> forces(pos.size(), 0.0);
+  rgpot::ForceOut out{};
+  out.F = forces.data();
+  pot.forceImpl(
+      {.nAtoms = pos.size() / 3, .pos = pos.data(), .atmnrs = z, .box = box},
+      &out);
+  return out.energy;
+}
+
+void requireRefused(const auto &pot, const std::vector<double> &pos,
+                    const std::vector<std::vector<int>> &orders) {
+  for (const auto &z : orders) {
+    INFO("atomic numbers " << Catch::rangeToString(z));
+    CHECK_THROWS_AS(energyOf(pot, pos, z.data()), std::invalid_argument);
+  }
+}
+
+} // namespace
+
+TEST_CASE("A water potential refuses atoms out of its order",
+          "[water][elements]") {
+  // Two molecules, H H H H O O, 3 angstrom apart.
+  const std::vector<double> water = {0.80, 0.10, 0.50, -0.70, 0.05, 0.55,
+                                     3.80, 0.10, 0.50, 2.30,  0.05, 0.55,
+                                     0.0,  0.0,  0.0,  3.0,   0.0,  0.0};
+  const std::vector<int> right = {1, 1, 1, 1, 8, 8};
+  const std::vector<std::vector<int>> wrong = {
+      {8, 1, 1, 8, 1, 1}, {1, 1, 8, 1, 1, 8},  {8, 8, 1, 1, 1, 1},
+      {1, 1, 1, 1, 1, 1}, {1, 1, 1, 1, 8, 16}, {1, 1, 1, 9, 8, 8},
+      {0, 1, 1, 1, 8, 8}};
+  const auto check = [&](const auto &pot) {
+    const double energy = energyOf(pot, water, right.data());
+    REQUIRE(std::isfinite(energy));
+    // A caller that names no element answers for the order.
+    REQUIRE(energyOf(pot, water, nullptr) == energy);
+    requireRefused(pot, water, wrong);
+  };
+  SECTION("TIP4P") { check(rgpot::TIP4PPot{}); }
+  SECTION("SPC/E") { check(rgpot::SPCEPot{}); }
+  SECTION("TIP4P-Pt") {
+    const rgpot::TIP4PPtPot pot;
+    const std::vector<double> pos = {0.80, 0.10, 2.50, -0.70, 0.05, 2.55,
+                                     0.0,  0.0,  2.0,  0.0,   0.0,  0.0};
+    const std::vector<int> z = {1, 1, 8, 78};
+    REQUIRE(std::isfinite(energyOf(pot, pos, z.data())));
+    requireRefused(pot, pos,
+                   {{1, 6, 8, 78},
+                    {1, 8, 1, 78},
+                    {8, 1, 1, 78},
+                    {1, 1, 78, 8},
+                    {1, 1, 8, 79},
+                    {1, 1, 8, 1},
+                    {78, 1, 1, 8},
+                    {1, 1, 1, 8},
+                    {8, 78, 78, 78}});
+    REQUIRE_THROWS_AS(energyOf(pot, pos, nullptr), std::invalid_argument);
   }
 }
 
@@ -208,7 +273,8 @@ TEST_CASE("Two fixed molecules of water add no pair energy", "[water]") {
   REQUIRE_THAT(energyWith(true, true), WithinAbs(2.0 * alone, 1e-12));
 }
 
-TEST_CASE("A water potential refuses a cutoff and a width that do not fit", "[water]") {
+TEST_CASE("A water potential refuses a cutoff and a width that do not fit",
+          "[water]") {
   const double nan = std::numeric_limits<double>::quiet_NaN();
   const double inf = std::numeric_limits<double>::infinity();
   const std::vector<rgpot::WaterConfig> bad = {
@@ -224,7 +290,8 @@ TEST_CASE("A water potential refuses a cutoff and a width that do not fit", "[wa
   REQUIRE_NOTHROW(rgpot::TIP4PPot(rgpot::WaterConfig{8.5, 8.5}));
 }
 
-TEST_CASE("Ccl::computeHH_O_ handles null fixed mask without crashing", "[water]") {
+TEST_CASE("Ccl::computeHH_O_ handles null fixed mask without crashing",
+          "[water]") {
   forcefields::Ccl ccl;
   double pos[9] = {0.80, 0.10, 0.50, -0.70, 0.05, 0.55, 0.0, 0.0, 0.0};
   double forces[9] = {};
@@ -235,7 +302,8 @@ TEST_CASE("Ccl::computeHH_O_ handles null fixed mask without crashing", "[water]
   REQUIRE(energy > 0.0);
 }
 
-TEST_CASE("ZhuPhilpott copy and assignment preserve cutoff and switching width", "[water]") {
+TEST_CASE("ZhuPhilpott copy and assignment preserve cutoff and switching width",
+          "[water]") {
   forcefields::ZhuPhilpott<> src(9.25, 1.75);
   forcefields::ZhuPhilpott<> copied(src);
   CHECK_THAT(copied.getCutoff(), WithinAbs(9.25, 1e-12));

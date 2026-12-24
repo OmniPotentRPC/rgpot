@@ -17,13 +17,14 @@
 #include <cstddef>
 #include <random>
 #include <set>
+#include <stdexcept>
 #include <tuple>
 #include <vector>
 
 #include <catch2/catch_all.hpp>
 
-#include "rgpot/StillingerWeber/SWSi.hpp"
 #include "rgpot/Staged.hpp"
+#include "rgpot/StillingerWeber/SWSi.hpp"
 #include "rgpot/Tersoff/TersoffSiC.hpp"
 #include "rgpot/nlist/NeighbourList.hpp"
 #include "rgpot/stress.hpp"
@@ -55,14 +56,10 @@ double edge_a(const double *h) { return length3(h[0], h[1], h[2]); }
 /// The first four basis sites are silicon. The tetrahedral four are carbon
 /// when @p sic is set and silicon otherwise.
 Box diamond(double a, int nx, int ny, int nz, bool triclinic, bool sic) {
-  const double basis[8][3] = {{0, 0, 0},
-                              {0.5, 0.5, 0},
-                              {0.5, 0, 0.5},
-                              {0, 0.5, 0.5},
-                              {0.25, 0.25, 0.25},
-                              {0.75, 0.75, 0.25},
-                              {0.75, 0.25, 0.75},
-                              {0.25, 0.75, 0.75}};
+  const double basis[8][3] = {{0, 0, 0},          {0.5, 0.5, 0},
+                              {0.5, 0, 0.5},      {0, 0.5, 0.5},
+                              {0.25, 0.25, 0.25}, {0.75, 0.75, 0.25},
+                              {0.75, 0.25, 0.75}, {0.25, 0.75, 0.75}};
   const int carbon = sic ? 6 : 14;
   const double lx = a * nx;
   const double ly = a * ny;
@@ -164,7 +161,8 @@ void image_spans(const double *h, double reach, int span[3]) {
   const double ax[3] = {a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2],
                         a[0] * b[1] - a[1] * b[0]};
   const double vol = std::abs(rgpot::cellVolume(h));
-  const double face[3] = {length3(bx[0], bx[1], bx[2]), length3(cx[0], cx[1], cx[2]),
+  const double face[3] = {length3(bx[0], bx[1], bx[2]),
+                          length3(cx[0], cx[1], cx[2]),
                           length3(ax[0], ax[1], ax[2])};
   for (int k = 0; k < 3; ++k) {
     const double height = face[k] > 0.0 ? vol / face[k] : 0.0;
@@ -175,7 +173,8 @@ void image_spans(const double *h, double reach, int span[3]) {
 /// Hosts for @p slabs slabs of the first fractional coordinate, plus one
 /// host that owns nothing. Each occupied host builds a full list out to
 /// @p list_cut plus the skin, with a row for every atom including copies.
-std::vector<Host> split(const Box &b, int slabs, double gather, double list_cut) {
+std::vector<Host> split(const Box &b, int slabs, double gather,
+                        double list_cut) {
   const double *h = b.cell;
   const std::size_t n = b.z.size();
   std::vector<int> slab(n);
@@ -218,8 +217,9 @@ std::vector<Host> split(const Box &b, int slabs, double gather, double list_cut)
             }
             std::array<double, 3> r{};
             for (int d = 0; d < 3; ++d) {
-              r[static_cast<std::size_t>(d)] = b.pos[3 * j + static_cast<std::size_t>(d)] +
-                                               i0 * h[d] + i1 * h[3 + d] + i2 * h[6 + d];
+              r[static_cast<std::size_t>(d)] =
+                  b.pos[3 * j + static_cast<std::size_t>(d)] + i0 * h[d] +
+                  i1 * h[3 + d] + i2 * h[6 + d];
             }
             bool near = false;
             for (std::size_t a = 0; a < host.nOwned && !near; ++a) {
@@ -244,7 +244,8 @@ std::vector<Host> split(const Box &b, int slabs, double gather, double list_cut)
     rgpot::nlist::build(table, host.pos.data(), m, open, query);
     host.neighbours.assign(m, {});
     for (std::size_t p = 0; p < table.first.size(); ++p) {
-      host.neighbours[static_cast<std::size_t>(table.first[p])].push_back(table.second[p]);
+      host.neighbours[static_cast<std::size_t>(table.first[p])].push_back(
+          table.second[p]);
     }
     host.count.assign(m, 0);
     for (std::size_t a = 0; a < m; ++a) {
@@ -291,7 +292,8 @@ struct Result {
 
 template <typename List> void mark_full(List &view) { view.full = true; }
 
-template <typename P> Result run(const P &pot, const Box &b, const std::vector<Host> &hosts) {
+template <typename P>
+Result run(const P &pot, const Box &b, const std::vector<Host> &hosts) {
   Result r;
   r.forces.assign(3 * b.z.size(), 0.0);
   for (const Host &host : hosts) {
@@ -387,7 +389,8 @@ void check_staged_3body(const P &pot, const Box &box, int slabs, Width expect) {
   const Whole whole = evaluate(pot, box);
   const Result got = run(pot, box, hosts);
   REQUIRE(std::abs(whole.energy) > 0.0);
-  CHECK(std::abs(got.energy - whole.energy) < kStagedThreeBodyRel * std::abs(whole.energy));
+  CHECK(std::abs(got.energy - whole.energy) <
+        kStagedThreeBodyRel * std::abs(whole.energy));
   const double fscale = max_abs(whole.forces);
   REQUIRE(fscale > 0.0);
   CHECK(max_gap(got.forces, whole.forces) < kStagedThreeBodyRel * fscale);
@@ -408,7 +411,8 @@ void check_staged_3body(const P &pot, const Box &box, int slabs, Width expect) {
 Box strained(const Box &box, int a, int b, double amount) {
   Box changed = box;
   for (std::size_t k = 0; k < changed.pos.size(); k += 3) {
-    const double old[3] = {changed.pos[k], changed.pos[k + 1], changed.pos[k + 2]};
+    const double old[3] = {changed.pos[k], changed.pos[k + 1],
+                           changed.pos[k + 2]};
     changed.pos[k + static_cast<std::size_t>(a)] += amount * old[b];
     if (a != b) {
       changed.pos[k + static_cast<std::size_t>(b)] += amount * old[a];
@@ -428,8 +432,9 @@ Box strained(const Box &box, int a, int b, double amount) {
 template <typename P> void check_staged_fd(const P &pot, const Box &box) {
   constexpr double h = 1.0e-5;
   constexpr int voigt[3][3] = {{0, 5, 4}, {5, 1, 3}, {4, 3, 2}};
-  std::vector<Host> hosts = split(box, 2, pot.locality().ghostReach() + kListSkin,
-                                  pot.locality().ghostReach());
+  std::vector<Host> hosts =
+      split(box, 2, pot.locality().ghostReach() + kListSkin,
+            pot.locality().ghostReach());
   const Result centre = run(pot, box, hosts);
   double worst = 0.0;
   for (int a = 0; a < 3; ++a) {
@@ -437,15 +442,18 @@ template <typename P> void check_staged_fd(const P &pot, const Box &box) {
       const Box plus = strained(box, a, b, h);
       const Box minus = strained(box, a, b, -h);
       std::vector<Host> plus_hosts =
-          split(plus, 2, pot.locality().ghostReach() + kListSkin, pot.locality().ghostReach());
+          split(plus, 2, pot.locality().ghostReach() + kListSkin,
+                pot.locality().ghostReach());
       std::vector<Host> minus_hosts =
-          split(minus, 2, pot.locality().ghostReach() + kListSkin, pot.locality().ghostReach());
+          split(minus, 2, pot.locality().ghostReach() + kListSkin,
+                pot.locality().ghostReach());
       const double ep = run(pot, plus, plus_hosts).energy;
       const double em = run(pot, minus, minus_hosts).energy;
       const double fd = (ep - em) / (2.0 * h);
-      const double analytic = -(a == b ? 1.0 : 2.0) * centre.virial[voigt[a][b]];
-      const double rel =
-          std::abs(analytic - fd) / std::max({std::abs(analytic), std::abs(fd), 1.0e-8});
+      const double analytic =
+          -(a == b ? 1.0 : 2.0) * centre.virial[voigt[a][b]];
+      const double rel = std::abs(analytic - fd) /
+                         std::max({std::abs(analytic), std::abs(fd), 1.0e-8});
       worst = std::max(worst, rel);
     }
   }
@@ -454,8 +462,8 @@ template <typename P> void check_staged_fd(const P &pot, const Box &box) {
 }
 
 template <typename P>
-void check_or_fail(const P &pot, bool sic, int nx, int ny, int nz, int slabs, bool triclinic,
-                   Width expect) {
+void check_or_fail(const P &pot, bool sic, int nx, int ny, int nz, int slabs,
+                   bool triclinic, Width expect) {
   if constexpr (!rgpot::StagedPotential<P>) {
     FAIL("the potential has no staged evaluation");
   } else {
@@ -467,50 +475,97 @@ void check_or_fail(const P &pot, bool sic, int nx, int ny, int nz, int slabs, bo
 } // namespace
 
 TEST_CASE("Staged Stillinger Weber matches two subdomains", "[Staged][3body]") {
-  check_or_fail(rgpot::StillingerWeberSi{}, false, 12, 2, 2, 2, false, Width::ThickerThanReach);
+  check_or_fail(rgpot::StillingerWeberSi{}, false, 12, 2, 2, 2, false,
+                Width::ThickerThanReach);
 }
 
-TEST_CASE("Staged Stillinger Weber matches four subdomains", "[Staged][3body]") {
-  check_or_fail(rgpot::StillingerWeberSi{}, false, 12, 2, 2, 4, false, Width::ThickerThanReach);
+TEST_CASE("Staged Stillinger Weber matches four subdomains",
+          "[Staged][3body]") {
+  check_or_fail(rgpot::StillingerWeberSi{}, false, 12, 2, 2, 4, false,
+                Width::ThickerThanReach);
 }
 
-TEST_CASE("Staged Stillinger Weber matches eight subdomains", "[Staged][3body]") {
-  check_or_fail(rgpot::StillingerWeberSi{}, false, 12, 2, 2, 8, false, Width::ThickerThanReach);
+TEST_CASE("Staged Stillinger Weber matches eight subdomains",
+          "[Staged][3body]") {
+  check_or_fail(rgpot::StillingerWeberSi{}, false, 12, 2, 2, 8, false,
+                Width::ThickerThanReach);
+}
+
+TEST_CASE("Staged Stillinger Weber refuses another element in a listed pair",
+          "[Staged][3body]") {
+  // Two bonded atoms, and a third one that no row reaches at first.
+  Host host;
+  host.nOwned = 3;
+  host.pos = {0, 0, 0, 2.35, 0, 0, 30, 0, 0};
+  host.z = {14, 14, 29};
+  host.rows = {0, 1};
+  host.count = {1, 1, 0};
+  host.neighbours = {{1}, {0}, {}};
+  for (const auto &row : host.neighbours) {
+    host.first.push_back(row.data());
+  }
+  const rgpot::StillingerWeberSi pot;
+  const auto run = [&] {
+    rgpot::HalfList view = host.list();
+    mark_full(view);
+    std::vector<double> forces(9, 0.0);
+    rgpot::StageTally tally;
+    pot.forceStage(view, nullptr, forces.data(), &tally);
+    return tally.energy;
+  };
+  REQUIRE(run() < -1.0);
+  host.rows = {0, 1, 2};
+  REQUIRE_THROWS_AS(run(), std::invalid_argument);
+  host.rows = {0};
+  host.z = {14, 29, 14};
+  REQUIRE_THROWS_AS(run(), std::invalid_argument);
 }
 
 TEST_CASE("Staged Tersoff matches two subdomains", "[Staged][3body]") {
-  check_or_fail(rgpot::TersoffSiC{}, true, 9, 2, 2, 2, false, Width::ThickerThanReach);
+  check_or_fail(rgpot::TersoffSiC{}, true, 9, 2, 2, 2, false,
+                Width::ThickerThanReach);
 }
 
 TEST_CASE("Staged Tersoff matches four subdomains", "[Staged][3body]") {
-  check_or_fail(rgpot::TersoffSiC{}, true, 9, 2, 2, 4, false, Width::ThickerThanReach);
+  check_or_fail(rgpot::TersoffSiC{}, true, 9, 2, 2, 4, false,
+                Width::ThickerThanReach);
 }
 
 TEST_CASE("Staged Tersoff matches eight subdomains", "[Staged][3body]") {
-  check_or_fail(rgpot::TersoffSiC{}, true, 9, 2, 2, 8, false, Width::ThickerThanReach);
+  check_or_fail(rgpot::TersoffSiC{}, true, 9, 2, 2, 8, false,
+                Width::ThickerThanReach);
 }
 
-TEST_CASE("Staged Stillinger Weber matches a triclinic cell", "[Staged][3body]") {
-  check_or_fail(rgpot::StillingerWeberSi{}, false, 4, 4, 4, 2, true, Width::ThickerThanReach);
+TEST_CASE("Staged Stillinger Weber matches a triclinic cell",
+          "[Staged][3body]") {
+  check_or_fail(rgpot::StillingerWeberSi{}, false, 4, 4, 4, 2, true,
+                Width::ThickerThanReach);
 }
 
 TEST_CASE("Staged Tersoff matches a triclinic cell", "[Staged][3body]") {
-  check_or_fail(rgpot::TersoffSiC{}, true, 4, 4, 4, 2, true, Width::ThickerThanReach);
+  check_or_fail(rgpot::TersoffSiC{}, true, 4, 4, 4, 2, true,
+                Width::ThickerThanReach);
 }
 
-TEST_CASE("Staged Stillinger Weber matches a thin subdomain", "[Staged][3body]") {
-  check_or_fail(rgpot::StillingerWeberSi{}, false, 2, 2, 2, 2, false, Width::ThinnerThanReach);
+TEST_CASE("Staged Stillinger Weber matches a thin subdomain",
+          "[Staged][3body]") {
+  check_or_fail(rgpot::StillingerWeberSi{}, false, 2, 2, 2, 2, false,
+                Width::ThinnerThanReach);
 }
 
 TEST_CASE("Staged Tersoff matches a thin subdomain", "[Staged][3body]") {
-  check_or_fail(rgpot::TersoffSiC{}, true, 2, 2, 2, 2, false, Width::ThinnerThanReach);
+  check_or_fail(rgpot::TersoffSiC{}, true, 2, 2, 2, 2, false,
+                Width::ThinnerThanReach);
 }
 
-TEST_CASE("Staged three body virials match triclinic energy strain", "[Staged][3body][stress]") {
+TEST_CASE("Staged three body virials match triclinic energy strain",
+          "[Staged][3body][stress]") {
   SECTION("Stillinger Weber") {
-    check_staged_fd(rgpot::StillingerWeberSi{}, diamond(kLatticeA, 2, 2, 2, true, false));
+    check_staged_fd(rgpot::StillingerWeberSi{},
+                    diamond(kLatticeA, 2, 2, 2, true, false));
   }
   SECTION("Tersoff") {
-    check_staged_fd(rgpot::TersoffSiC{}, diamond(kLatticeA, 2, 2, 2, true, true));
+    check_staged_fd(rgpot::TersoffSiC{},
+                    diamond(kLatticeA, 2, 2, 2, true, true));
   }
 }

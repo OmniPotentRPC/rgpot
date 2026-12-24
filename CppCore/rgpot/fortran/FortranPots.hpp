@@ -19,6 +19,13 @@
  * (`Reentrancy::PerInstance`), and multi-image callers keep one instance
  * per image (`perImageInstances`) so each table follows one geometry
  * instead of every image rebuilding a shared one.
+ *
+ * A kernel answers for its own elements only. An atomic number that a
+ * one-element kernel has no parameters for throws std::invalid_argument
+ * before the kernel runs, in a single call and in a batch. forceImpl and
+ * energyAndGradient also take a null species pointer: it names no element,
+ * and the atoms count as the kernel's own. operator() and forceBatch refuse
+ * it.
  */
 
 #include <cstdint>
@@ -58,7 +65,7 @@ private:
               .perImageInstances = true};                                      \
     }                                                                          \
     /* Version of the numerics. The result cache keys on it. */                \
-    [[nodiscard]] uint64_t paramsKey() const noexcept override { return 2; }   \
+    [[nodiscard]] uint64_t paramsKey() const noexcept override { return 3; }   \
                                                                                \
   private:                                                                     \
     FortranWorkspace m_ws;                                                     \
@@ -66,7 +73,7 @@ private:
 
 RGPOT_FORTRAN_POT_CLASS(EDIPPot, EDIP);
 
-/// Embedded-atom aluminium (PotType::EAMAl).
+/// Embedded-atom aluminium (PotType::EAMAl), atomic number 13.
 /// When ForceInput::compute_stress is set, the call publishes the Cauchy
 /// stress sigma = (1/V) dE/dε in eV/Angstrom^3, the convention of
 /// stress.hpp. A force-only call skips the virial and leaves has_stress
@@ -81,7 +88,7 @@ public:
             .stress = true};
   }
   /// Version of the numerics. The result cache keys on it.
-  [[nodiscard]] uint64_t paramsKey() const noexcept override { return 2; }
+  [[nodiscard]] uint64_t paramsKey() const noexcept override { return 3; }
 
 private:
   FortranWorkspace m_ws;
@@ -112,7 +119,7 @@ RGPOT_FORTRAN_POT_CLASS(WaterHPot, WaterH);
 
 #undef RGPOT_FORTRAN_POT_CLASS
 
-/// Lenosky silicon (PotType::LenoskySi).
+/// Lenosky silicon (PotType::LenoskySi), atomic number 14.
 /// When ForceInput::compute_stress is set, the call publishes the Cauchy
 /// stress sigma = (1/V) dE/dε in eV/Angstrom^3, the convention of
 /// stress.hpp. forceBatch uses the same flag for each system.
@@ -129,7 +136,7 @@ public:
             .stress = true};
   }
   /// Version of the numerics. The result cache keys on it.
-  [[nodiscard]] uint64_t paramsKey() const noexcept override { return 2; }
+  [[nodiscard]] uint64_t paramsKey() const noexcept override { return 3; }
 
 private:
   FortranWorkspace m_ws;
@@ -162,7 +169,7 @@ private:
   FortranWorkspace m_ws;
 };
 
-/// Stillinger-Weber silicon (PotType::SWSi). Epsilon is eOn's
+/// Stillinger-Weber silicon (PotType::SWSi), atomic number 14. Epsilon is eOn's
 /// 2.16826 * 1.06767385 = 2.3149945 eV, not the published 2.16723920 eV
 /// of PotType::SWSi1985. Their ratio is 1.068176741337. The factor
 /// 1.06767385 is untraced; see rgpot_sw.f90.
@@ -182,7 +189,7 @@ public:
             .stress = true};
   }
   /// Version of the numerics. The result cache keys on it.
-  [[nodiscard]] uint64_t paramsKey() const noexcept override { return 2; }
+  [[nodiscard]] uint64_t paramsKey() const noexcept override { return 3; }
 
 private:
   FortranWorkspace m_ws;

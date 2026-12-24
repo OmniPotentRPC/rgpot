@@ -351,16 +351,37 @@ them.
 - Runtime expression parser (=unit_conversion_factor(from, to)=): a
   Shunting-Yard parser with SI dimensional analysis, derived from
   metatomic-torch (PR #173).
+Its table uses the same CODATA 2018 values as the compile-time constants.
 It accepts compound expressions such as ="kJ/mol"=, ="eV/angstrom^3"=, or
 ="(eV*u)^(1/2)"=.
-It throws =std::invalid_argument= on a dimension mismatch or an unknown token.
+A factor or an exponent is a decimal number with a point, and two units need an
+operator between them.
+It throws =std::invalid_argument= on a dimension mismatch, an unknown token, or
+a factor that is zero or not finite.
 =validate_unit(quantity, unit)= checks a unit against a known quantity
 (=length=, =energy=, =force=, =pressure=, =momentum=, =mass=, =velocity=,
 =charge=).
+The table below holds every accepted spelling.
 - RPC negotiation: Cap'n Proto =ForceInput= carries =lengthUnit= and
   =energyUnit= (default ="angstrom"= and ="eV"=).
 The server converts inbound positions and box into Angstrom before =forceImpl=,
 then converts energy and forces into the caller's units on the response.
+
+| Quantity | Exact letter case                                             | Any letter case                                                                              |
+|----------+---------------------------------------------------------------+----------------------------------------------------------------------------------------------|
+| Length   | =A=, =nm=, =um=, =mm=, =cm=, =m=                              | =angstrom=, =bohr=, =nanometer=, =micrometer=, =millimeter=, =centimeter=, =meter=           |
+| Energy   | =eV=, =ev=, =meV=, =mev=, =MeV=                               | =hartree=, =rydberg=, =Ry=, =joule=, =J=, =kJ=, =kcal=                                       |
+| Time     | =s=, =ms=, =us=, =ns=, =ps=, =fs=                             | =second=, =millisecond=, =microsecond=, =nanosecond=, =picosecond=, =femtosecond=            |
+| Mass     | =u=, =m_e=, =kg=, =g=                                         | =dalton=, =electron_mass=, =kilogram=, =gram=                                                |
+| Charge   | =e=, =C=, =c= (coulomb)                                       | =coulomb=                                                                                    |
+| Number   |                                                               | =mol=                                                                                        |
+| Action   |                                                               | =hbar=                                                                                       |
+
+The letter case of a symbol tells one SI prefix or unit from another: =meV= is
+1e-3 eV and =MeV= is 1e6 eV, =nm= is a length and =Nm= an energy.
+A token that differs from a symbol in the letter case only, such as =MEV=, is an
+unknown unit, and the message names the accepted spellings.
+=um= and =us= are also read with the micro sign.
 
 ** Capability handshake
 

@@ -1051,6 +1051,7 @@ if(RGPOT_IS_TOP_LEVEL)
       PATTERN "Morse/detail" EXCLUDE
       PATTERN "SuttonChen/detail" EXCLUDE
       PATTERN "nlist/detail" EXCLUDE
+      PATTERN "units_table.hpp" EXCLUDE
       PATTERN "*.hpp"
       PATTERN "*.h")
   endif()
