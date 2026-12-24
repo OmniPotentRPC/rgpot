@@ -72,7 +72,7 @@ in
         # include that subject, and skipping multi-parent commits does not.
         {
           name = "Cog check (commits after the baseline)",
-          run = "potctl ci cog-check --from d971c8ac243d126a9f86562901b8ab103df6fc83",
+          run = "potctl ci cog-check --from 6cb910afc9f9f37f43688f9b66b3e489a21ff43c",
         },
       ],
     },
