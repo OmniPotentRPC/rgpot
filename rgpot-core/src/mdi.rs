@@ -15,7 +15,7 @@ use libloading::Library;
 
 use crate::c_api::potential::rgpot_potential_calculate;
 use crate::eindir::rgpot_potential_t;
-use crate::status::rgpot_status_t;
+use crate::status::{last_error_message, rgpot_status_t, set_last_error};
 use crate::tensor::{
     copy_f64_tensor, rgpot_tensor_cpu_f64_2d, rgpot_tensor_cpu_f64_matrix3,
     rgpot_tensor_cpu_i32_1d, rgpot_tensor_free, validate_positions,
@@ -535,7 +535,12 @@ impl<'a> Engine<'a> {
                 energy: 0.0,
                 variance: 0.0,
             };
+            // Cleared, so that the text after the call is of this call only.
+            let earlier = last_error_message();
+            set_last_error("");
             let status = unsafe { rgpot_potential_calculate(self.pot, &input, &mut output) };
+            let cause = last_error_message();
+            set_last_error(&earlier);
             let forces = if status == rgpot_status_t::RGPOT_SUCCESS {
                 if !output.energy.is_finite() {
                     Err(MdiError("potential energy is non-finite".into()))
@@ -554,10 +559,11 @@ impl<'a> Engine<'a> {
                         .map_err(MdiError)
                 }
             } else {
-                Err(MdiError(format!(
-                    "rgpot potential evaluation failed with status {}",
-                    status as i32
-                )))
+                Err(MdiError(if cause.is_empty() {
+                    format!("rgpot potential evaluation failed with {status:?}")
+                } else {
+                    format!("rgpot potential evaluation failed: {cause}")
+                }))
             };
             unsafe {
                 rgpot_tensor_free(output.forces);
