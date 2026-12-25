@@ -1955,6 +1955,31 @@ if get_option('with_tests')
             depends: _uma_fix_pkgs + [_uma_provenance],
             workdir: meson.source_root(),
         )
+        if _rpc_stack
+            _uma_engine_provenance_env = environment()
+            _uma_engine_provenance_env.prepend('LD_LIBRARY_PATH', _torch_libdir)
+            _uma_engine_provenance_env.set(
+                'RGPOT_UMA_ENGINE',
+                uma_engine.full_path(),
+            )
+            _uma_engine_provenance_env.set('RGPOT_CACHE_DIR', _uma_cache_dir)
+            _uma_engine_provenance_env.set(
+                'UMA_PROVENANCE_PT2',
+                _uma_provenance[0].full_path(),
+            )
+            _uma_engine_provenance_env.set(
+                'UMA_PROVENANCE_WEIGHTS',
+                _uma_provenance[1].full_path(),
+            )
+            test(
+                'UmaEngineProvenance',
+                uma_engine_test,
+                args: ['[provenance]'],
+                env: _uma_engine_provenance_env,
+                depends: [uma_engine, _uma_provenance],
+                workdir: meson.source_root(),
+            )
+        endif
     endif
     # NWChem/CPMD frontend tests (need ptlrpc + frontends from _rpc_stack)
     if _rpc_stack and not get_option('with_rpc_client_only')
@@ -3424,6 +3449,7 @@ if get_option('with_tests')
                 nwchem_engine,
                 cpmd_engine,
                 cpmdc_fake_engine,
+                mopacc_fake_engine,
                 gpr_model_engine,
             ] + gpridge_fakes
             engine_table_env.set(
@@ -3435,6 +3461,10 @@ if get_option('with_tests')
                 composite_engine.full_path(),
             )
             engine_table_env.set('RGPOT_ENGINE_MOPAC', mopac_engine.full_path())
+            engine_table_env.set(
+                'RGPOT_MOPACC_ENGINE',
+                mopacc_fake_engine.full_path(),
+            )
             engine_table_env.set(
                 'RGPOT_ENGINE_NWCHEM',
                 nwchem_engine.full_path(),
