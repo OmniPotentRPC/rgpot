@@ -8,8 +8,9 @@
 // orbital-copy hooks, and the third byte names the model file in
 // RGPOT_ENGINE_STUB_MODEL. Byte 3 is zero when the analytic Hessian-vector
 // product is off. Byte 4 is nonzero when byte 5 is an explicit spin: 0 is
-// a real value there, and it is not the same as leaving byte 4 clear. The
-// library exports how many calls were inside the backend at once.
+// a real value there, and it is not the same as leaving byte 4 clear. Byte 6
+// is nonzero for the backend whose gradient jet fails. The library exports how
+// many calls were inside the backend at once.
 
 #include "rgpot/GradientJet.hpp"
 #include "rgpot/engine/EngineTable.hpp"
@@ -124,7 +125,7 @@ Created create(const void *config, std::size_t config_len) {
   }
   Created out;
   auto backend = std::make_unique<Backend>();
-  if (bytes[4] != 0) {
+  if (config_len >= 7 && bytes[6] != 0) {
     backend->pot = std::make_unique<PartialJet>();
   } else {
     backend->pot = std::make_unique<StubPot>(static_cast<Reentrancy>(bytes[0]),

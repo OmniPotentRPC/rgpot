@@ -384,6 +384,8 @@ lammps = ">=2025.07.22,<2026"
 gromacs = ">=2025,<2027"
 openmm = ">=8.2,<9"
 plumed = ">=2.9,<3"
+capnproto = ">=1.0.2,<2"
+pytest = ">=9.2.0,<10"
 
 [feature.engines.pypi-dependencies]
 nanobind = ">=3.1,<3.2"

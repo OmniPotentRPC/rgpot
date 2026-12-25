@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
-"""Run one LAMMPS case and write what it reports as JSON.
+"""Run LAMMPS cases and write what each reports as JSON.
 
-    lmp_case.py case.json out.json
+    lmp_case.py case.json out.json [case.json out.json ...]
 
+Each case gets a LAMMPS instance of its own, one after another.
 case.json holds "commands", a list of LAMMPS input lines, and
 optionally "strains", a list of lower-triangular 3x3 displacement
 gradients e. After the commands, "run 0" is not issued again; the
@@ -64,12 +65,7 @@ def strained_energy(lmp, e: list[list[float]]) -> float:
     return energy
 
 
-def main() -> None:
-    from lammps import lammps
-
-    case = json.loads(Path(sys.argv[1]).read_text())
-    out_path = Path(sys.argv[2])
-    lmp = lammps(cmdargs=["-log", "none", "-screen", "none", "-nocite"])
+def run(lmp, case: dict, out_path: Path) -> None:
     rank = lmp.extract_setting("world_rank")
     result: dict = {"nprocs": lmp.extract_setting("world_size")}
     try:
@@ -107,6 +103,18 @@ def main() -> None:
         result = {"error": str(exc)}
     if rank == 0:
         out_path.write_text(json.dumps(result))
+
+
+def main() -> None:
+    from lammps import lammps
+
+    paths = [Path(arg) for arg in sys.argv[1:]]
+    lmp = None
+    for case, out in zip(paths[::2], paths[1::2], strict=True):
+        if lmp is not None:
+            lmp.close()
+        lmp = lammps(cmdargs=["-log", "none", "-screen", "none", "-nocite"])
+        run(lmp, json.loads(case.read_text()), out)
     # A rank that exits without MPI_Finalize makes mpirun kill the others,
     # perhaps before they have written their files.
     lmp.finalize()
