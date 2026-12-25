@@ -1846,12 +1846,16 @@ know which pairs LAMMPS keeps off that list.
   z;
 - `special_bonds` has a zero weight, the default, for two bonded atoms the style
   sees;
-- `neigh_modify exclude` covers a pair of atoms the style sees.
+- `neigh_modify exclude` covers a pair of atoms the style sees;
+- under `pair_style hybrid` a later `pair_coeff` gives another style a pair of
+  types the style sees.
 
 In such a run `mode gather`, and `mode auto` with a potential that has no domain
 path, stop at `init` with the reason.
 Atoms of a `NULL` type do not count: a rigid molecule beside a metal can keep
 its `neigh_modify exclude` under `pair_style hybrid/overlay`.
+`pair_coeff I J none` between two types that the style sees also stops at
+`init`, because LAMMPS leaves such pairs on the list of a many-body style.
 
 #### Timings
 
@@ -43463,6 +43467,10 @@ The `orca` arm hands the whole `PotentialConfig` to the library. From `common` i
 `ORCAParams.keepFiles` and the new `ORCACConfig.keep_files` keep the run directory. `keepFiles` was refused.
 
 The edit link on each manual page opens its Org source. Generated reference pages without an Org chapter omit the link.
+
+`pair_style rgpot` under `pair_style hybrid` leaves out the pairs of types that a later `pair_coeff` gives to another style.
+On one rank it counted them as well as the other style did, so the energy and forces were wrong without an error and differed from those on several ranks.
+`pair_coeff I J none` between two types of the style, which had no effect, is now an error.
 
 The LAMMPS pair style gives the same energy on one rank as on several for a two dimensional run, for bonded atoms under the default `special_bonds` and with `neigh_modify exclude`. On one rank it ignored these settings without an error. A potential that is only evaluated on the whole box now stops with the reason.
 

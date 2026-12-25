@@ -55,9 +55,10 @@
 //
 // The gather path sees the periodic box and not the neighbour list, so it
 // would count the pairs that special_bonds or neigh_modify exclude keep
-// off the list, and the images along z of a two dimensional run. In such
-// a run mode auto takes the domain path on one rank too, and stops at
-// init when the potential has none.
+// off the list, those that pair_style hybrid gives to another style, and
+// the images along z of a two dimensional run. In such a run mode auto
+// takes the domain path on one rank too, and stops at init when the
+// potential has none.
 //
 // The global virial is -V sigma from the backend's Cauchy stress. The
 // Cauchy request is that global virial only: not the strain difference,
@@ -100,6 +101,7 @@
 #include "neigh_list.h"
 #include "neigh_request.h"
 #include "neighbor.h"
+#include "pair_hybrid.h"
 #include "update.h"
 #include "utils.h"
 #include "version.h"
@@ -127,6 +129,21 @@ enum class Mode { Auto, Gather, Domain };
 
 constexpr int kWhyLen = 512;
 constexpr double kStrain = 1.0e-5;
+
+/// Reads which styles a hybrid style gives each pair of types to. LAMMPS
+/// answers that by the name of a style only, and two sub-styles can both be
+/// rgpot.
+struct HybridMap : PairHybrid {
+  static int count(const PairHybrid *pair, int i, int j) {
+    return (pair->*(&HybridMap::nmap))[i][j];
+  }
+  static bool gives(const PairHybrid *pair, int i, int j, const Pair *style) {
+    Pair *const *styles = pair->*(&HybridMap::styles);
+    const int *const given = (pair->*(&HybridMap::map))[i][j];
+    return std::any_of(given, given + count(pair, i, j),
+                       [&](int m) { return styles[m] == style; });
+  }
+};
 
 } // namespace
 
@@ -180,6 +197,7 @@ class PairRgpot : public Pair {
   // Empty when the whole box holds the pairs LAMMPS wants, else why not.
   // Collective.
   std::string gather_refusal();
+  bool hybrid_gives_pairs_away();
   bool excluded_pairs();
   bool special_pairs_left_out();
   void compute_gather();
@@ -480,7 +498,41 @@ bool PairRgpot::special_pairs_left_out() {
   return any != 0;
 }
 
+/// True when pair_style hybrid gives another style a pair of types this style
+/// sees. LAMMPS keeps such a pair off the list of this style, but not one set
+/// to none between two types that are otherwise its own, so that is an error.
+bool PairRgpot::hybrid_gives_pairs_away() {
+  if (!utils::strmatch(force->pair_style, "^hybrid")) {
+    return false;
+  }
+  const auto *hybrid = static_cast<const PairHybrid *>(force->pair);
+  const auto only_here = [&](int t) {
+    return HybridMap::count(hybrid, t, t) == 1 && HybridMap::gives(hybrid, t, t, this);
+  };
+  bool away = false;
+  for (int i = 1; i <= atom->ntypes; ++i) {
+    for (int j = i; j <= atom->ntypes; ++j) {
+      if (type_z[static_cast<std::size_t>(i)] == 0 || type_z[static_cast<std::size_t>(j)] == 0 ||
+          HybridMap::gives(hybrid, i, j, this)) {
+        continue;
+      }
+      if (HybridMap::count(hybrid, i, j) != 0 || !only_here(i) || !only_here(j)) {
+        away = true;
+      } else if (hybrid->setflag[i][j] != 0) {
+        error->all(FLERR,
+                   "pair_style rgpot cannot leave out the pairs of types {} and {}, which "
+                   "pair_coeff sets to none",
+                   i, j);
+      }
+    }
+  }
+  return away;
+}
+
 std::string PairRgpot::gather_refusal() {
+  if (hybrid_gives_pairs_away()) {
+    return "pair_style hybrid gives pairs of its atoms to another style";
+  }
   if (domain->dimension == 2) {
     return "the run is two dimensional";
   }
