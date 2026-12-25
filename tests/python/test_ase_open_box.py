@@ -122,3 +122,30 @@ def test_d2_cluster_does_not_see_its_own_images(spacing: float) -> None:
     )
     assert calc.results["energy"] == pytest.approx(energy, rel=1e-13)
     np.testing.assert_allclose(calc.results["forces"], forces, rtol=0, atol=1e-14)
+
+
+@pytest.mark.parametrize("terms", [["d2"], ["morse", "d2"]])
+def test_composite_with_a_d2_term_does_not_see_its_own_images(terms: list[str]) -> None:
+    grid = np.array(
+        [(i, j, k) for i in range(4) for j in range(4) for k in range(4)], dtype=float
+    )
+    atoms = Atoms(numbers=np.full(64, 6), positions=9.5 * grid, pbc=False)
+    potential = rgpot.SumPot(terms)
+    assert potential.image_cutoff == 150.0
+    calc = RgpotCalculator(potential)
+    calc.calculate(atoms, ["energy", "forces"])
+    energy, forces, _ = rgpot.SumPot(terms)(
+        atoms.positions, atoms.numbers.astype(np.int32), np.eye(3) * 2000.0
+    )
+    assert calc.results["energy"] == pytest.approx(energy, rel=1e-13)
+    np.testing.assert_allclose(calc.results["forces"], forces, rtol=0, atol=1e-14)
+
+
+def test_image_cutoff_counts_enabled_terms_and_their_own_cutoff() -> None:
+    off = rgpot.SumPot([{"kind": "d2", "enabled": False}, {"kind": "lj", "cutoff": 9.0}])
+    assert (off.cutoff, off.image_cutoff) == (9.0, 9.0)
+    near = rgpot.SumPot([{"kind": "d2", "cutoff": 40.0}])
+    assert (near.cutoff, near.image_cutoff) == (0.0, 40.0)
+    if rgpot.ExprPot is not None:
+        expr = rgpot.ExprPot("a + b", {"a": "lj", "b": "d2"})
+        assert expr.cutoff < expr.image_cutoff == 150.0

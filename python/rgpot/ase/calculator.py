@@ -319,8 +319,12 @@ def _open_reach(potential: Any, cutoff: float) -> float:
 
     It is the kernel cutoff. A kernel listed at 0.0 because it sums every
     image itself (D2Pot, MEAMPot) needs no supercell, but in an open box those
-    images are not there, so the cutoff it publishes counts.
+    images are not there, so the cutoff it publishes counts. ``ExprPot`` and
+    ``SumPot`` say in ``image_cutoff`` how far such a term reaches.
     """
+    image_cutoff = getattr(potential, "image_cutoff", None)
+    if image_cutoff is not None:
+        return _checked_cutoff(type(potential).__name__, image_cutoff)
     return cutoff if cutoff > 0.0 else (_published_cutoff(potential) or 0.0)
 
 

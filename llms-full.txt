@@ -1362,6 +1362,7 @@ It is the same for an object built in Python and one made from a kind string.
 The image rule for each of them is the list above.
 `D2Pot` and `MEAMPot` still publish a cutoff, and the open box is padded with
 that one.
+`ExprPot` and `SumPot` report it for a `"d2"` term as `image_cutoff`.
 A potential with no cutoff in any of these forms raises `ValueError` when the
 calculator is built.
 Assuming 0 would skip tiling, and a minimum-image kernel would then give the
@@ -19752,6 +19753,16 @@ native_psi()
 - Errors :: none; an unknown kind already raised `ValueError` in the
   constructor.
 
+#### `rgpot.ExprPot.image_cutoff`
+
+- Inputs :: none; a read-only property.
+- Units :: Angstrom.
+- Outputs :: the largest distance at which a term counts a periodic image.
+  It equals `cutoff` unless a `"d2"` term has a larger cutoff: that term sums
+  its images in any cell, so `cutoff` counts it as 0.
+  `RgpotCalculator` keeps the images of an open structure this far apart.
+- Errors :: none.
+
 #### `rgpot.ExprPot.d_energy_d_term`
 
 ```python
@@ -19779,6 +19790,14 @@ d_energy_d_term(name)
   0.0.
 - Errors :: none; an unknown kind on an enabled term already raised `ValueError`
   in the constructor.
+
+#### `rgpot.SumPot.image_cutoff`
+
+- Inputs :: none; a read-only property.
+- Units :: Angstrom.
+- Outputs :: the largest distance at which an enabled term counts a periodic
+  image, as `ExprPot.image_cutoff`.
+- Errors :: none.
 
 #### `rgpot.SumPot.components`
 
@@ -43425,7 +43444,7 @@ towncrier marker.
 
 ## Unreleased
 
-`RgpotCalculator` no longer adds the attraction between a cluster and its own periodic images to a `D2Pot` energy. `D2Pot` sums every image within its cutoff of 150 Angstrom, and the calculator placed a structure without periodic boundaries in a box of 100 Angstrom. The box now clears the cutoff the potential publishes. The error was up to 1e-5 eV for 343 carbon atoms.
+`RgpotCalculator` no longer adds the attraction between a cluster and its own periodic images to a `D2Pot` energy, also as a term of a `SumPot` or an `ExprPot`. `D2Pot` sums every image within its cutoff of 150 Angstrom, and the calculator placed a structure without periodic boundaries in a box of 100 Angstrom. The box now clears the cutoff the potential publishes. The error was up to 1e-5 eV for 343 carbon atoms. `SumPot` and `ExprPot` have the new property `image_cutoff`, the distance at which a term still counts a periodic image.
 
 `meson test` in a tree that was only configured builds the engine libraries and programs that a test loads by their path. With Meson 1.7 or later the run builds only what its tests depend on, so `lj_engine` and `external_potentials` failed there until a full `meson compile`. The tests of OpenMM, LAMMPS, PLUMED, GROMACS, nblib and i-PI name the targets they load in the same way.
 

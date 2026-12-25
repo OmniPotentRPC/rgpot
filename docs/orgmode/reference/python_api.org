@@ -1968,6 +1968,16 @@ native_psi()
 - Errors :: none; an unknown kind already raised =ValueError= in the
   constructor.
 
+*** =rgpot.ExprPot.image_cutoff=
+
+- Inputs :: none; a read-only property.
+- Units :: Angstrom.
+- Outputs :: the largest distance at which a term counts a periodic image.
+  It equals =cutoff= unless a ="d2"= term has a larger cutoff: that term sums
+  its images in any cell, so =cutoff= counts it as 0.
+  =RgpotCalculator= keeps the images of an open structure this far apart.
+- Errors :: none.
+
 *** =rgpot.ExprPot.d_energy_d_term=
 
 #+attr_rgpot: signature
@@ -1996,6 +2006,14 @@ d_energy_d_term(name)
   0.0.
 - Errors :: none; an unknown kind on an enabled term already raised =ValueError=
   in the constructor.
+
+*** =rgpot.SumPot.image_cutoff=
+
+- Inputs :: none; a read-only property.
+- Units :: Angstrom.
+- Outputs :: the largest distance at which an enabled term counts a periodic
+  image, as =ExprPot.image_cutoff=.
+- Errors :: none.
 
 *** =rgpot.SumPot.components=
 

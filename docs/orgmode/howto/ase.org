@@ -271,6 +271,7 @@ It is the same for an object built in Python and one made from a kind string.
 The image rule for each of them is the list above.
 =D2Pot= and =MEAMPot= still publish a cutoff, and the open box is padded with
 that one.
+=ExprPot= and =SumPot= report it for a ="d2"= term as =image_cutoff=.
 A potential with no cutoff in any of these forms raises =ValueError= when the
 calculator is built.
 Assuming 0 would skip tiling, and a minimum-image kernel would then give the
