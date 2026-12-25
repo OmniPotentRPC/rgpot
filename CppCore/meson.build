@@ -4385,16 +4385,16 @@ if not meson.is_subproject()
     # Headers: #include "rgpot/NWChemPot/..." with -I${prefix}/include
     # install_subdir matches exclude_files against each file's path
     # relative to rgpot/. A glob is not such a path, so '*.cc' drops
-    # nothing and PotHelpers.cc, EMT/EMTPot.cc and the other
-    # implementation files are installed. Pass every implementation path
-    # literally. The rpc/*.capnp schema files stay out because
-    # rpc/meson.build installs them next to the generated headers, and
-    # units_table.hpp because only units.cc and its test read it.
+    # nothing. Pass the path of every file that is not a .h or .hpp
+    # literally: sources, build files, tables, notes. The rpc/*.capnp
+    # schema files are among them because rpc/meson.build installs them
+    # next to the generated headers. units_table.hpp stays out because
+    # only units.cc and its test read it.
     _install_py = find_program('python3', required: false)
     if not _install_py.found()
-        error('installing headers needs python3 to list implementation sources')
+        error('installing headers needs python3 to list the other files')
     endif
-    _install_impl = run_command(
+    _install_others = run_command(
         _install_py,
         meson.current_source_dir() / 'tests' / 'check_installed_sources.py',
         '--list',
@@ -4403,12 +4403,8 @@ if not meson.is_subproject()
     ).stdout().strip().split(
         '\n',
     )
-    _install_exclude = [
-        'rpc/Potentials.capnp',
-        'rpc/common.capnp',
-        'units_table.hpp',
-    ]
-    foreach _rel : _install_impl
+    _install_exclude = ['units_table.hpp']
+    foreach _rel : _install_others
         if _rel != ''
             _install_exclude += [_rel]
         endif
@@ -4419,6 +4415,7 @@ if not meson.is_subproject()
         exclude_directories: [
             '__pycache__',
             'rpc/local',
+            'rpc/__pycache__',
             'ExternalPot/detail',
             'GPRPot/detail',
             'nlist/detail',

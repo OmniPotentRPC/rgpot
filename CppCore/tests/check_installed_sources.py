@@ -1,14 +1,15 @@
 #!/usr/bin/env python3
-"""List implementation sources, or fail if a staged install contains one.
+"""List the files that are not headers, or fail if a staged install has one.
 
 install_subdir compares exclude_files to literal paths relative to the
 installed directory. A glob is not one of those paths, so it drops
-nothing. --list prints each implementation file as that literal path.
+nothing. --list prints each file of the source tree that is not a public
+header (.h or .hpp) as that literal path.
 
 The install check runs meson install --destdir and prints every staged
-file. It fails when a staged file is an implementation source. .cc is
-the suffix the header tree was leaking. The other suffixes are the ones
-the old globs were meant to drop. Installed libraries stay allowed.
+file. It fails when a staged file is an implementation source, or when
+the installed include/rgpot holds a file that is neither a header nor a
+Cap'n Proto schema. Installed libraries stay allowed.
 A .py module stays allowed only inside the installed rgpot Python
 package, the rgpot directory under the platlib that the install uses.
 meson passes that directory as --python-dir. A .py file anywhere else
@@ -27,9 +28,17 @@ import sys
 import tempfile
 from pathlib import Path, PurePosixPath
 
-# Source files under CppCore/rgpot. .o, .a and .so are named here so a
-# build product left in the source tree is not installed as a header.
-IMPL_SUFFIXES = {
+# What the header tree installs. The CMake install takes the same two.
+HEADER_SUFFIXES = {".h", ".hpp"}
+
+# rpc/meson.build installs the schema next to the generated headers.
+INCLUDE_SUFFIXES = HEADER_SUFFIXES | {".capnp"}
+
+# The prefix is supposed to contain libraries. Only sources fail the
+# staged tree. The Python package installs its own modules, and those
+# are not implementation sources, so a .py file is allowed inside the
+# package directory and nowhere else.
+STAGED_SOURCE_SUFFIXES = {
     ".cc",
     ".cpp",
     ".cxx",
@@ -37,16 +46,7 @@ IMPL_SUFFIXES = {
     ".f90",
     ".F",
     ".py",
-    ".o",
-    ".a",
-    ".so",
 }
-
-# The prefix is supposed to contain libraries. Only sources fail the
-# staged tree. The Python package installs its own modules, and those
-# are not implementation sources, so a .py file is allowed inside the
-# package directory and nowhere else.
-STAGED_SOURCE_SUFFIXES = IMPL_SUFFIXES - {".o", ".a", ".so"}
 
 
 def _staged_parts(path: str) -> tuple[str, ...]:
@@ -70,10 +70,18 @@ def package_prefix(python_dir: str | None) -> tuple[str, ...] | None:
     return parts or None
 
 
+def in_header_tree(path: str) -> bool:
+    """Whether path is below an include/rgpot directory."""
+    parts = _staged_parts(path)[:-1]
+    return ("include", "rgpot") in zip(parts, parts[1:])
+
+
 def is_leaked_source(
     path: str, python_prefix: tuple[str, ...] | None = None
 ) -> bool:
     suffix = PurePosixPath(path).suffix
+    if in_header_tree(path) and suffix not in INCLUDE_SUFFIXES:
+        return True
     if suffix not in STAGED_SOURCE_SUFFIXES:
         return False
     if suffix == ".py" and python_prefix is not None:
@@ -84,13 +92,14 @@ def is_leaked_source(
 
 
 def list_impl(root: Path) -> int:
+    """Print every file below root that is not a header."""
     if not root.is_dir():
         print(f"not a directory: {root}", file=sys.stderr)
         return 1
     paths: list[str] = []
     for dirpath, _dirnames, filenames in os.walk(root):
         for name in filenames:
-            if Path(name).suffix in IMPL_SUFFIXES:
+            if Path(name).suffix not in HEADER_SUFFIXES:
                 rel = Path(dirpath, name).relative_to(root)
                 paths.append(rel.as_posix())
     for path in sorted(paths):
