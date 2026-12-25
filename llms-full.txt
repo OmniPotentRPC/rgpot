@@ -32168,8 +32168,8 @@ enum rgpot_status_t rgpot_potential_set_neutral(const struct rgpot_potential_t *
   charge or spin setting, zero to take that back.
 - Units :: none.
 - Outputs :: the declaration is stored; a new handle has none.
-  `rgpot_rpc_server_start` answers a request that names charge 0 or
-  multiplicity 1 only for a declared handle.
+  `rgpot_rpc_server_start` answers a request that names charge 0 or multiplicity
+  1 only for a declared handle.
 - Errors :: `RGPOT_INVALID_PARAMETER` for a NULL `pot`.
 
 #### `rgpot_potential_calculate_stress`
