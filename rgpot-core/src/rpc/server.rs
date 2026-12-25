@@ -612,6 +612,8 @@ mod tests {
         assert!(stress.is_empty(), "a force-only request carries no stress");
     }
 
+    type Setting = fn(crate::rpc::schema::force_input::Builder<'_>);
+
     #[test]
     fn settings_that_the_callback_cannot_see_are_refused() {
         let p = probe(false);
@@ -621,8 +623,7 @@ mod tests {
             user_data: &p as *const Probe as *mut c_void,
             potential: std::ptr::null(),
         });
-        type Fip<'a> = crate::rpc::schema::force_input::Builder<'a>;
-        let settings: [(fn(Fip<'_>), &str); 3] = [
+        let settings: [(Setting, &str); 3] = [
             (|mut fip| fip.set_has_charge(true), "a charge per request"),
             (
                 |mut fip| fip.set_has_multiplicity(true),
@@ -647,8 +648,7 @@ mod tests {
 
     #[test]
     fn a_neutral_potential_answers_charge_zero_and_multiplicity_one() {
-        type Fip<'a> = crate::rpc::schema::force_input::Builder<'a>;
-        let settings: [(fn(Fip<'_>), bool); 4] = [
+        let settings: [(Setting, bool); 4] = [
             (|mut fip| fip.set_has_charge(true), true),
             (|mut fip| fip.set_has_multiplicity(true), true),
             (
@@ -681,8 +681,9 @@ mod tests {
             potential: pot,
         });
         for neutral in [false, true] {
-            let status =
-                unsafe { crate::c_api::potential::rgpot_potential_set_neutral(pot, neutral.into()) };
+            let status = unsafe {
+                crate::c_api::potential::rgpot_potential_set_neutral(pot, neutral.into())
+            };
             assert_eq!(status, rgpot_status_t::RGPOT_SUCCESS);
             for (set, answered) in settings {
                 let mut request = client.calculate_request();

@@ -170,8 +170,8 @@ pub unsafe extern "C" fn rgpot_potential_supports_stress(pot: *const rgpot_poten
 /// Declare with a nonzero `neutral` that the potential of `pot` has no charge
 /// or spin setting, or take that back with zero.
 ///
-/// The RPC server then answers a request that names charge 0 or multiplicity
-/// 1. Without the declaration it refuses every request that names a charge or
+/// The RPC server then answers a request that names charge 0 or multiplicity 1.
+/// Without the declaration it refuses every request that names a charge or
 /// a multiplicity, because the callback never sees either.
 ///
 /// # Safety

@@ -1195,8 +1195,8 @@ int32_t rgpot_potential_supports_stress(const struct rgpot_potential_t *pot);
  * Declare with a nonzero `neutral` that the potential of `pot` has no charge
  * or spin setting, or take that back with zero.
  *
- * The RPC server then answers a request that names charge 0 or multiplicity
- * 1. Without the declaration it refuses every request that names a charge or
+ * The RPC server then answers a request that names charge 0 or multiplicity 1.
+ * Without the declaration it refuses every request that names a charge or
  * a multiplicity, because the callback never sees either.
  *
  * # Safety
