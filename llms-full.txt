@@ -1844,14 +1844,21 @@ know which pairs LAMMPS keeps off that list.
 
 - the run is two dimensional (`dimension 2`), where LAMMPS has no images along
   z;
-- `special_bonds` has a zero weight, the default, for two bonded atoms the style
-  sees;
-- `neigh_modify exclude` covers a pair of atoms the style sees;
+- `special_bonds` has a zero weight, the default, and the atom style has bonds,
+  which a fix can add during the run;
+- `neigh_modify exclude` covers a pair of atoms the style sees, or can cover one
+  later because it names groups or molecules;
 - under `pair_style hybrid` a later `pair_coeff` gives another style a pair of
   types the style sees.
 
-In such a run `mode gather`, and `mode auto` with a potential that has no domain
-path, stop at `init` with the reason.
+When such a setting leaves out pairs of the style, `mode gather`, and
+`mode auto` with a potential that has no domain path, stop with the reason.
+They check it at `init` and each time LAMMPS builds its lists, because a fix can
+add bonds or molecules.
+An atom that a fix excludes from all others during the run is left out of the
+box.
+`fix gcmc` and `fix widom` do this under `full_energy` to get the energy of the
+box without that atom.
 Atoms of a `NULL` type do not count: a rigid molecule beside a metal can keep
 its `neigh_modify exclude` under `pair_style hybrid/overlay`.
 `pair_coeff I J none` between two types that the style sees also stops at
@@ -43475,6 +43482,9 @@ On one rank it counted them as well as the other style did, so the energy and fo
 `pair_coeff I J none` between two types of the style, which had no effect, is now an error.
 
 The LAMMPS pair style gives the same energy on one rank as on several for a two dimensional run, for bonded atoms under the default `special_bonds` and with `neigh_modify exclude`. On one rank it ignored these settings without an error. A potential that is only evaluated on the whole box now stops with the reason.
+
+`pair_style rgpot` follows a neighbour exclusion or a bond that a fix adds during the run on one rank too.
+`fix gcmc` and `fix widom` got a wrong energy for the box without an atom, so the number of atoms was wrong without an error, and bonded atoms that `fix deposit` put into an empty box counted as a pair.
 
 The Python CI job links pycapnp to the Cap'n Proto that `librgpot` loads, so one copy of it is in the process.
 
