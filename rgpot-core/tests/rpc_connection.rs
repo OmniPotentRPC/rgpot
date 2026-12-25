@@ -62,6 +62,14 @@ fn an_operation_is_checked_before_its_first_use_on_a_connection() {
         estimate.energy,
         geometry.positions.iter().sum::<f64>() + 40.0
     );
+    let product = client
+        .calculate_hvp(&geometry.input, &[1.0; 6])
+        .expect("product");
+    assert_eq!(product, [43.0; 6]);
+    let products = client
+        .calculate_hvp_batch(std::slice::from_ref(&geometry.input), &[1.0; 6])
+        .expect("batch of products");
+    assert_eq!(products, product);
     assert_eq!(server.counts.connections.load(Ordering::SeqCst), 1);
 }
 

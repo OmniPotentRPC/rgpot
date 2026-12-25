@@ -223,9 +223,14 @@ impl RpcClient {
             ));
         }
         let geometry = unsafe { Geometry::read(input)? };
-        let product = self.pool.call(&hvp_expectation(), |server| async move {
-            request_hvp(&server, &geometry, direction).await
-        })?;
+        let orbital_key = self.orbital_key();
+        let want = hvp_expectation(orbital_key.is_some());
+        let product = self
+            .pool
+            .call(&want, |server| async move {
+                request_hvp(&server, &geometry, orbital_key, direction).await
+            })
+            .map_err(|error| explain(error, orbital_key))?;
         Ok(product)
     }
 
@@ -260,12 +265,17 @@ impl RpcClient {
         if geometries.is_empty() {
             return Ok(Vec::new());
         }
-        let products = self.pool.call(&hvp_expectation(), |server| async move {
-            in_flight(&geometries, |i, geometry| {
-                request_hvp(&server, geometry, each[i])
+        let orbital_key = self.orbital_key();
+        let want = hvp_expectation(orbital_key.is_some());
+        let products = self
+            .pool
+            .call(&want, |server| async move {
+                in_flight(&geometries, |i, geometry| {
+                    request_hvp(&server, geometry, orbital_key, each[i])
+                })
+                .await
             })
-            .await
-        })?;
+            .map_err(|error| explain(error, orbital_key))?;
         Ok(products.concat())
     }
 }
@@ -323,18 +333,18 @@ fn read_all(inputs: &[rgpot_force_input_t]) -> Result<Vec<Geometry>, String> {
         .collect()
 }
 
-fn hvp_expectation() -> Expectation {
+fn hvp_expectation(uses_orbital_key: bool) -> Expectation {
     Expectation {
         required_operations: vec![
             Operation::Energy,
             Operation::Forces,
             Operation::HessianVector,
         ],
-        ..Expectation::default()
+        ..crate::compat::force_input_expectation(uses_orbital_key)
     }
 }
 
-/// The error text of a failed force call.
+/// The error text of a failed call.
 fn explain(error: CallError, orbital_key: Option<i64>) -> String {
     match error {
         CallError::Refused(why) if orbital_key.is_some() && why.contains("protocol minor") => {
@@ -373,12 +383,13 @@ async fn request_forces(
 async fn request_hvp(
     server: &potential::Client,
     geometry: &Geometry,
+    orbital_key: Option<i64>,
     direction: &[f64],
 ) -> Result<Vec<f64>, String> {
     let mut request = server.calculate_hvp_request();
     {
         let mut root = request.get();
-        geometry.write(root.reborrow().init_fip(), None);
+        geometry.write(root.reborrow().init_fip(), orbital_key);
         let mut direction_builder = root.init_direction(direction.len() as u32);
         for (i, &value) in direction.iter().enumerate() {
             direction_builder.set(i as u32, value);

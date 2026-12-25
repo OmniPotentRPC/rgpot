@@ -21303,7 +21303,8 @@ void select_orbitals(std::int64_t key);
 
 - Inputs :: `key`, a signed image or bead identifier.
 - Units :: none.
-- Outputs :: none; following `calculate` calls carry the key.
+- Outputs :: none; following calls, Hessian-vector products included, carry the
+  key.
 - Errors :: throws `rgpot::Error` when `rgpot_rpc_client_select_orbitals`
   returns a non-success status.
 
@@ -33346,8 +33347,8 @@ rgpot_rpc_client_select_orbitals(rgpot_rpc_client_t *client, int64_t key);
 
 - Inputs :: `client`; `key`, a signed image or bead identifier.
 - Units :: none.
-- Outputs :: `RGPOT_SUCCESS`; following calculations carry this key in their
-  `ForceInput`.
+- Outputs :: `RGPOT_SUCCESS`; following calculations, Hessian-vector products
+  included, carry this key in their `ForceInput`.
 - Errors :: `RGPOT_INVALID_PARAMETER` with
   `rgpot_rpc_client_select_orbitals: client is NULL` for a NULL client.
   `RGPOT_INTERNAL_ERROR` for a caught panic.
@@ -43515,6 +43516,8 @@ Energies and forces take less time in a sheared cell whose cutoff is several cel
 
 `rgpot::nlist::orderedPairs` is gone. It listed one image of each pair in an orthogonal or triclinic cell and served no potential. `rgpot::nlist::build` gives a list with every image inside the cutoff, and `rgpot::nlist::Walk` the same pairs one row at a time.
 `rgpot::nlist::NeighborList`, which `StillingerWeberSi::energyAndGradient` and `TersoffSiC::energyAndGradient` take, keeps the skin and the positions, cell and atom count of the last build. Its pair columns `lo`, `hi`, `dx`, `dy` and `dz` and the flag `use_stored` are gone, because neither kernel filled them.
+
+The Rust, C and C++ RPC clients send the key of `select_orbitals` with Hessian-vector products too. They left it out, so a server could not tell that the product was wanted for selected orbitals.
 
 A potential made for one element refuses every other element. `SWPot`, `EDIPPot`, `LenoskyPot` and `StillingerWeberSi` took any atom as silicon, and `EAMAlPot` took any atom as aluminium, so a germanium crystal or a silicon cell with one copper atom got the energy of pure silicon without a message. These calls now throw `std::invalid_argument` (`ValueError` in Python) with the atom, its element and the element of the potential, in single and batch calls, and for a listed atom in the staged calls of `StillingerWeberSi`. In C++, `forceImpl` and `energyAndGradient` still take a null species pointer, which names no element, so a caller that answers for the atoms itself can pass that; `operator()` and `forceBatch` refuse it.
 

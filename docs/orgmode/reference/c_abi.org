@@ -1886,8 +1886,8 @@ rgpot_rpc_client_select_orbitals(rgpot_rpc_client_t *client, int64_t key);
 
 - Inputs :: =client=; =key=, a signed image or bead identifier.
 - Units :: none.
-- Outputs :: =RGPOT_SUCCESS=; following calculations carry this key in their
-  =ForceInput=.
+- Outputs :: =RGPOT_SUCCESS=; following calculations, Hessian-vector products
+  included, carry this key in their =ForceInput=.
 - Errors :: =RGPOT_INVALID_PARAMETER= with
   =rgpot_rpc_client_select_orbitals: client is NULL= for a NULL client.
   =RGPOT_INTERNAL_ERROR= for a caught panic.
