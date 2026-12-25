@@ -124,6 +124,9 @@ Orthogonal and triclinic boxes both work.
 The potential sees the true cell: rows =(xprd,0,0)=, =(xy,yprd,0)= and
 =(xz,yz,zprd)=, with positions wrapped into the box and shifted by =boxlo=.
 
+A step whose energy or forces are not finite stops the run, for example with
+=pair_style rgpot: the forces are not finite=.
+
 ** MPI
 
 The style has two ways to evaluate a step.

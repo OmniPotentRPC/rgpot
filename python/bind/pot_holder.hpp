@@ -234,6 +234,17 @@ inline std::array<double, 9> flat_box(const Geom &g) {
   return flat;
 }
 
+/// A NaN compares false with every threshold, so a caller goes on with it.
+inline void require_finite(double energy, const AtomMatrix &forces) {
+  if (!std::isfinite(energy)) {
+    throw rgbind::NumericalError("energy is not finite");
+  }
+  if (!std::all_of(forces.data(), forces.data() + 3 * forces.rows(),
+                   [](double f) { return std::isfinite(f); })) {
+    throw rgbind::NumericalError("forces are not finite");
+  }
+}
+
 /// forceImpl while the caller is already detached (F4).
 template <typename Pot>
 FullResult run_force(Pot &pot, const Geom &g, bool compute_stress = false) {
@@ -251,9 +262,7 @@ FullResult run_force(Pot &pot, const Geom &g, bool compute_stress = false) {
                 .compute_stress = compute_stress};
   guardForceCall(in, &fo, kernelNeedsCell(pot));
   pot.forceImpl(in, &fo);
-  if (!std::isfinite(fo.energy)) {
-    throw rgbind::NumericalError("energy is not finite");
-  }
+  require_finite(fo.energy, forces);
   FullResult result;
   result.energy = fo.energy;
   result.forces = std::move(forces);
@@ -295,9 +304,7 @@ PerAtomResult run_force_per_atom(Pot &pot, const Geom &g,
       pot, in, &fo,
       PerAtomOut{result.energies.data(),
                  compute_stress ? result.virials.data() : nullptr});
-  if (!std::isfinite(fo.energy)) {
-    throw rgbind::NumericalError("energy is not finite");
-  }
+  require_finite(fo.energy, forces);
   result.total.energy = fo.energy;
   result.total.forces = std::move(forces);
   result.total.variance = fo.variance;
@@ -496,7 +503,7 @@ inline const char *hessian_scheme_name(HessianScheme scheme) {
 
 /// Run a potential call while the caller is detached (F4). A domain_error
 /// from the kernel or HessianVectorCache is a NumericalError, as for an
-/// energy that is not finite.
+/// energy or force that is not finite.
 template <typename Fn> auto run_detached(Fn &&fn) {
   nb::gil_scoped_release release;
   try {
@@ -507,14 +514,12 @@ template <typename Fn> auto run_detached(Fn &&fn) {
 }
 
 /// (energy, forces, variance) of one call on a bare potential, made
-/// detached (F4). A non-finite energy is a NumericalError, as for the
+/// detached (F4). A non-finite energy or force is a NumericalError, as for the
 /// PotHolder __call__.
 template <typename Pot> nb::tuple call_detached(Pot &pot, const Geom &geom) {
   auto [energy, forces, variance] =
       run_detached([&] { return pot(geom.pos, geom.types, geom.box); });
-  if (!std::isfinite(energy)) {
-    throw rgbind::NumericalError("energy is not finite");
-  }
+  require_finite(energy, forces);
   return nb::make_tuple(energy, matrix_to_numpy(forces), variance);
 }
 
@@ -563,9 +568,7 @@ void bind_calls(nb::class_<PotHolder<Pot>> &cls,
           Pot &pot = self.slot();
           return pot(geom.pos, geom.types, geom.box);
         });
-        if (!std::isfinite(energy)) {
-          throw rgbind::NumericalError("energy is not finite");
-        }
+        require_finite(energy, forces);
         return nb::make_tuple(energy, matrix_to_numpy(forces), variance);
       },
       nb::arg("positions").noconvert(), nb::arg("atom_types"),
@@ -666,9 +669,7 @@ void bind_calls(nb::class_<PotHolder<Pot>> &cls,
         });
         nb::list out;
         for (const BatchResult &item : results) {
-          if (!std::isfinite(item.energy)) {
-            throw rgbind::NumericalError("energy is not finite");
-          }
+          require_finite(item.energy, item.forces);
           nb::dict row;
           row["energy"] = item.energy;
           row["forces"] = matrix_to_numpy(item.forces);

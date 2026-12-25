@@ -75,7 +75,7 @@ The checks run in this order and raise these exceptions:
   =std::invalid_argument= raises =ValueError=; a kernel that fails with =std::runtime_error=
   raises =RuntimeError=.
   The message is the kernel's own text.
-- A non-finite energy or a kernel =std::domain_error= raises
+- A non-finite energy or force, or a kernel =std::domain_error=, raises
   =rgpot.NumericalError=, except where an entry says otherwise.
 
 #+attr_rgpot: run
@@ -245,8 +245,8 @@ LJPot force is undefined for coincident atoms
 - Inputs :: the message string.
 - Units :: none.
 - Outputs :: an exception class, a subclass of =ArithmeticError=.
-  Potential calls raise it when the energy is not finite or a kernel rejects a
-  singular geometry with =std::domain_error=.
+  Potential calls raise it when the energy or a force is not finite, or a kernel
+  rejects a singular geometry with =std::domain_error=.
   =hvp= and =hvp_centre= also raise it when a force or a product is not finite.
 - Errors :: none.
 
@@ -293,7 +293,7 @@ evaluate_lj(positions, atom_types, box)
   array and the float 0.0.
   Each call builds an =LJPot= with the default parameters, =u0= 1 eV, =cutoff=
   15 Angstrom and =psi= 1 Angstrom.
-- Errors :: the conventions list; a non-finite energy raises
+- Errors :: the conventions list; a non-finite energy or force raises
   =rgpot.NumericalError=.
 
 *** =rgpot.neighbor_list=
@@ -393,8 +393,8 @@ evaluate_metatomic_dlopen(positions, atom_types, box, model_path, engine_path=''
   =MetatomicDlopen: libmetatomic_engine.so not found ...=.
   An ABI version mismatch, missing engine symbols, or a model the engine cannot
   create also raise =RuntimeError= with a =MetatomicDlopen:= message.
-  A non-finite energy raises =rgpot.NumericalError=; the conventions list the
-  input errors.
+  A non-finite energy or force raises =rgpot.NumericalError=; the conventions
+  list the input errors.
 
 *** =rgpot.default_metatomic_engine_path=
 
@@ -679,7 +679,7 @@ rgpot.EAMTablePot(file, format, periodic=True, stress=False, skin=1.0)
   file, a negative or non-finite =skin=, a periodic call whose cell has a face
   spacing not above twice the cutoff, or an atomic number that is in no element
   line.
-  A non-finite energy raises =rgpot.NumericalError=.
+  A non-finite energy or force raises =rgpot.NumericalError=.
 
 *** =rgpot.MEAMPot=
 
@@ -783,7 +783,7 @@ rgpot.EMTPot(rasmussen=False)
   No atoms raises =ValueError= (=invalid parameter: nAtoms must be positive=)
   and keeps that kernel too.
   Two atoms at the same position raise =rgpot.NumericalError=, as does a
-  non-finite energy, and both keep the cached kernel.
+  non-finite energy or force, and both keep the cached kernel.
   Any other failure from the kernel drops the cached kernel.
 
 *** =rgpot.SWPot=
@@ -1372,7 +1372,7 @@ __call__(positions, atom_types, box)
   float64 array and a float.
   The kernel runs with the interpreter released.
 - Errors :: the conventions list, plus each class's kernel errors.
-  A non-finite energy raises =rgpot.NumericalError=.
+  A non-finite energy or force raises =rgpot.NumericalError=.
 
 *** =.caps=
 
@@ -1455,7 +1455,7 @@ evaluate(positions, atom_types, box, compute_stress=False)
   A force-only call returns the same energy and forces.
   =energies= is always =None=.
   The kernel runs with the interpreter released.
-- Errors :: the conventions list; a non-finite energy raises
+- Errors :: the conventions list; a non-finite energy or force raises
   =rgpot.NumericalError=.
 
 *** =.cutoff=

@@ -97,6 +97,7 @@
 #include "utils.h"
 #include "version.h"
 
+#include "finite_result.hpp"
 #include "lj_eval.hpp"
 #include "lammps/centroid_flag.hpp"
 #include "pot_spec.hpp"
@@ -108,6 +109,7 @@
 #include <exception>
 #include <memory>
 #include <numeric>
+#include <stdexcept>
 #include <string>
 #include <vector>
 
@@ -561,6 +563,11 @@ void PairRgpot::compute_domain() {
     }
     built.forceStage(half, densities.data(), nall > 0 ? atom->f[0] : nullptr,
                      (want_e || request.per_atom || vflag_global) ? &tally : nullptr);
+    const int rows = half.newton ? nall : nlocal;
+    if (const char *what = rgpot::spec::notFinite(tally.energy, rows > 0 ? atom->f[0] : nullptr,
+                                                  static_cast<std::size_t>(rows))) {
+      throw std::runtime_error(what);
+    }
   } catch (const std::exception &e) {
     error->one(FLERR, "pair_style rgpot: {}", e.what());
   }

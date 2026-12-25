@@ -25,7 +25,8 @@ using Options = std::vector<std::pair<std::string, std::string>>;
 struct Built {
   std::unique_ptr<PotentialBase> pot;
   /// The kernel's own forceImpl, which writes the stress when caps().stress
-  /// is set. ForceOut and its force buffer must arrive zeroed.
+  /// is set. ForceOut and its force buffer must arrive zeroed. Throws when
+  /// the energy or a force is not finite, as perAtom does.
   std::function<void(const ForceInput &, ForceOut *)> eval;
   /// The kernel's forcePerAtom (PerAtom.hpp), which also fills the per-atom
   /// energies and virials. Empty when the potential cannot split them.

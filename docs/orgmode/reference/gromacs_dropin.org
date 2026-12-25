@@ -375,8 +375,8 @@ void cp2k_calc_energy_force(force_env_t force_env);
 - Outputs :: none; one rgpot evaluation of the QM atoms, with the cell chosen as
   under Units and cell.
 - Errors :: an unknown handle, a call before =cp2k_set_positions=, a singular
-  box, =CELL PERIODIC= or =CELL XY= without a box, a failed evaluation, or a
-  non-finite energy.
+  box, =CELL PERIODIC= or =CELL XY= without a box, a failed evaluation, or an
+  energy or a force that is not finite.
 
 *** =cp2k_calc_energy=
 

@@ -91,8 +91,9 @@ rgpot-eval Name [key value ...] < geometry
   kernel reports a stress, a =stress= line with nine row-major values.
   Numbers carry 17 significant digits.
 - Errors :: exit status 2 for a usage error or a malformed geometry, with the
-  missing item named on standard error; 1 when the potential cannot be built or
-  throws, with its message on standard error.
+  missing item named on standard error; 1 when the potential cannot be built,
+  throws or gives a number that is not finite, with the message on standard
+  error.
 
 *** =rgpot-lj=
 

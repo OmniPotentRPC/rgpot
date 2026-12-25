@@ -54,6 +54,7 @@ With =NOPBC=, or with no cell, the atoms sit in a cube wider than twice their
 extent plus the cutoff, so no periodic image interacts.
 The box derivatives then come from the positions alone.
 
+An energy or a force that is not finite stops the run.
 PLUMED 2.9 reports an error raised during a step only as
 =An error happened while calculating=; =RGPOT= writes the reason to the PLUMED
 log first.
