@@ -254,6 +254,7 @@ BuckinghamPotTest | tests core | unit buckingham_pot_test BuckinghamPotTest.cc |
 BuckinghamMultiImageTest | tests core | unit buckingham_multi_image_test BuckinghamMultiImageTest.cc |
 PotservBuckinghamTest | tests core rpc posix | unit potserv_buckingham_test PotservBuckinghamTest.cc |
 PotservCapabilitiesTest | tests core rpc posix | unit potserv_capabilities_test PotservCapabilitiesTest.cc |
+PotservCallsAtOnceTest | tests core rpc posix | unit potserv_calls_at_once_test PotservCallsAtOnceTest.cc timeout=300 |
 BornPotTest | tests core | unit born_pot_test BornPotTest.cc |
 BornMultiImageTest | tests core | unit born_multi_image_test BornMultiImageTest.cc |
 MiePotTest | tests core | unit mie_pot_test MiePotTest.cc |
@@ -552,6 +553,7 @@ openmm_review_off-plane-force | core posix probe | custom timeout=180 | @engines
 openmm_review_openmm-constraints | core posix probe | custom timeout=180 | @engines
 optional_engine_install | tests core posix python toplevel | custom timeout=300 | @meson
 installed_sources | tests python toplevel | custom timeout=180 | @meson
+installed_run_paths | tests linux python toplevel | custom timeout=180 | @meson
 installed_sources_selftest | tests python | py CppCore/tests/test_installed_sources.py |
 eigen_subproject_fallback | tests core posix python toplevel | custom timeout=300 | @meson
 consumer_no_openmp | tests core posix python toplevel | custom timeout=1200 serial | @meson
