@@ -10,10 +10,11 @@
  * periodic face spacing. Past that, a pair can have multiple periodic images
  * inside the cutoff, and an atom can see translations of itself.
  *
- * This header walks those images. An orthogonal cell bins the atoms, each
- * bin at least as wide as the cutoff, and enumerates the lattice shifts of
- * each neighbour-bin pair. A sheared cell, a thread whose neighbour library
- * has already been released, and a cell those bins will not cover use
+ * This header walks those images. An orthogonal cell in which most pairs
+ * have an image inside the cutoff bins the atoms, each bin at least as wide
+ * as the cutoff, and enumerates the lattice shifts of each neighbour-bin
+ * pair. A larger orthogonal cell, a sheared cell, a thread whose neighbour
+ * library has already been released, and a cell those bins will not cover use
  * HalfImageWalk. That walk reads the linkcell row grid, or every pair when
  * the grid cannot bin. Each image is measured from the positions as given
  * and kept by that distance. The product of the per-axis shift counts is
@@ -34,7 +35,9 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <exception>
 #include <limits>
+#include <optional>
 #include <stdexcept>
 #include <string>
 #include <vector>
@@ -237,6 +240,69 @@ inline int inclusiveExtent(double cutoff, double spacing, int axis,
   return static_cast<int>(shells);
 }
 
+/// Hands `fn` each image inside the cutoff, from the bins of ImageBins.hpp or
+/// from the linkcell row grid. The caller has validated the cell, `extent`,
+/// the image count and the fractional coordinates.
+template <bool Inclusive, typename Fn>
+void sumImages(const double *pos, std::size_t n, const double *box,
+               const std::array<bool, 3> &periodic, const int extent[3],
+               const double inverse[9], double cutoff, const char *coincident,
+               Fn &&fn) {
+  auto bins = [&]() {
+    return tryOrthogonalImages<Inclusive>(pos, n, box, extent, inverse, cutoff,
+                                          coincident, fn);
+  };
+  std::optional<HalfImageWalk> walk;
+  if (rowGridPays(pos, n, box, extent, cutoff)) {
+    // The bins need no library, so an orthogonal cell keeps working when the
+    // grid cannot be built. If the bins refuse too, the second try below
+    // reports the reason.
+    try {
+      walk.emplace(pos, n, box, periodic, cutoff);
+    } catch (const std::exception &) {
+    }
+  }
+  if (!walk || !walk->binned()) {
+    if (bins()) {
+      return;
+    }
+    if (!walk) {
+      walk.emplace(pos, n, box, periodic, cutoff);
+    }
+  }
+  const double cut2 = cutoff * cutoff;
+  std::vector<ImageRow> rows;
+  while (walk->next(rows)) {
+    for (const ImageRow &row : rows) {
+      const auto i = static_cast<std::size_t>(row.i);
+      const auto j = static_cast<std::size_t>(row.j);
+      const double dx0 = pos[3 * i] - pos[3 * j];
+      const double dy0 = pos[3 * i + 1] - pos[3 * j + 1];
+      const double dz0 = pos[3 * i + 2] - pos[3 * j + 2];
+      const long long h = row.h;
+      const long long k = row.k;
+      const long long l = row.l;
+      const double sx = h * box[0] + k * box[3] + l * box[6];
+      const double sy = h * box[1] + k * box[4] + l * box[7];
+      const double sz = h * box[2] + k * box[5] + l * box[8];
+      const double dx = dx0 - sx;
+      const double dy = dy0 - sy;
+      const double dz = dz0 - sz;
+      const double r2 = dx * dx + dy * dy + dz * dz;
+      if (!(r2 > 0.0)) {
+        if (row.i != row.j && coincident != nullptr) {
+          throw std::domain_error(coincident);
+        }
+        continue;
+      }
+      if (Inclusive ? r2 > cut2 : !(r2 < cut2)) {
+        continue;
+      }
+      fn(row.i, row.j, dx, dy, dz, r2);
+    }
+  }
+}
+
 } // namespace detail
 
 /// Unordered pairs `(i, j)` with `j >= i`, one call per image inside the
@@ -246,9 +312,9 @@ inline int inclusiveExtent(double cutoff, double spacing, int axis,
 /// in the positive half space of the shift.
 /// Throws `std::invalid_argument` for a singular cell, an image extent or
 /// image count past the cap, a non-finite fractional coordinate, or one
-/// whose nearest integer plus the extent does not fit in `int`. An
-/// orthogonal cell is binned. Anything else is HalfImageWalk, which walks
-/// every pair when the row grid cannot bin. Throws `std::runtime_error`
+/// whose nearest integer plus the extent does not fit in `int`. A
+/// short orthogonal cell is binned. Anything else is HalfImageWalk, which
+/// walks every pair when the row grid cannot bin. Throws `std::runtime_error`
 /// when that walk needs a library and none loads.
 template <typename Fn>
 void visitHalfImages(const double *pos, std::size_t n, const double *box,
@@ -295,36 +361,8 @@ void visitHalfImages(const double *pos, std::size_t n, const double *box,
     (void)detail::imageCenter(inverse[1] * dx0 + inverse[4] * dy0 + inverse[7] * dz0, extent[1]);
     (void)detail::imageCenter(inverse[2] * dx0 + inverse[5] * dy0 + inverse[8] * dz0, extent[2]);
   }
-  if (detail::tryOrthogonalImages<false>(pos, n, box, extent, inverse, cutoff,
-                                        nullptr, fn)) {
-    return;
-  }
-  const double cut2 = cutoff * cutoff;
-  HalfImageWalk walk(pos, n, box, periodic, cutoff);
-  std::vector<ImageRow> rows;
-  while (walk.next(rows)) {
-    for (const ImageRow &row : rows) {
-      const auto i = static_cast<std::size_t>(row.i);
-      const auto j = static_cast<std::size_t>(row.j);
-      const double dx0 = pos[3 * i] - pos[3 * j];
-      const double dy0 = pos[3 * i + 1] - pos[3 * j + 1];
-      const double dz0 = pos[3 * i + 2] - pos[3 * j + 2];
-      const long long h = row.h;
-      const long long k = row.k;
-      const long long l = row.l;
-      const double sx = h * box[0] + k * box[3] + l * box[6];
-      const double sy = h * box[1] + k * box[4] + l * box[7];
-      const double sz = h * box[2] + k * box[5] + l * box[8];
-      const double dx = dx0 - sx;
-      const double dy = dy0 - sy;
-      const double dz = dz0 - sz;
-      const double r2 = dx * dx + dy * dy + dz * dz;
-      if (!(r2 > 0.0) || !(r2 < cut2)) {
-        continue;
-      }
-      fn(row.i, row.j, dx, dy, dz, r2);
-    }
-  }
+  detail::sumImages<false>(pos, n, box, periodic, extent, inverse, cutoff,
+                           nullptr, fn);
 }
 
 /// Every image with `0 < r2 <= cutoff^2` on a fully periodic cell.
@@ -380,42 +418,8 @@ void visitInclusiveHalfImages(const double *pos, std::size_t n,
         inverse[2] * dx0 + inverse[5] * dy0 + inverse[8] * dz0, extent[2],
         kernel);
   }
-  if (detail::tryOrthogonalImages<true>(pos, n, box, extent, inverse, cutoff,
-                                       coincident, fn)) {
-    return;
-  }
-  const double cut2 = cutoff * cutoff;
-  HalfImageWalk walk(pos, n, box, periodic, cutoff);
-  std::vector<ImageRow> rows;
-  while (walk.next(rows)) {
-    for (const ImageRow &row : rows) {
-      const auto i = static_cast<std::size_t>(row.i);
-      const auto j = static_cast<std::size_t>(row.j);
-      const double dx0 = pos[3 * i] - pos[3 * j];
-      const double dy0 = pos[3 * i + 1] - pos[3 * j + 1];
-      const double dz0 = pos[3 * i + 2] - pos[3 * j + 2];
-      const long long h = row.h;
-      const long long k = row.k;
-      const long long l = row.l;
-      const double sx = h * box[0] + k * box[3] + l * box[6];
-      const double sy = h * box[1] + k * box[4] + l * box[7];
-      const double sz = h * box[2] + k * box[5] + l * box[8];
-      const double dx = dx0 - sx;
-      const double dy = dy0 - sy;
-      const double dz = dz0 - sz;
-      const double r2 = dx * dx + dy * dy + dz * dz;
-      if (!(r2 > 0.0)) {
-        if (row.i != row.j && coincident != nullptr) {
-          throw std::domain_error(coincident);
-        }
-        continue;
-      }
-      if (r2 > cut2) {
-        continue;
-      }
-      fn(row.i, row.j, dx, dy, dz, r2);
-    }
-  }
+  detail::sumImages<true>(pos, n, box, periodic, extent, inverse, cutoff,
+                          coincident, fn);
 }
 
 } // namespace rgpot::nlist

@@ -17173,12 +17173,20 @@ tabulated EAM potentials use on a cell thinner than twice the cutoff, sums every
 image of every pair inside the cutoff, and an atom's own images.
 `visitInclusiveHalfImages` does the same and keeps a pair on the cutoff; the
 pair potentials and Sutton-Chen use it.
-On an orthogonal cell the atoms are binned, each bin at least as wide as the
-cutoff, and the lattice shifts of a neighbour-bin pair are enumerated.
-A sheared cell and a geometry those bins cannot cover read the same linkcell row
-grid with an atom's own images kept.
-When that grid cannot bin, or the thread has already released the neighbour
-library, the walk takes every pair and every shift the cutoff can reach.
+On a short orthogonal cell the atoms are binned, each bin at least as wide as
+the cutoff, and the lattice shifts of a neighbour-bin pair are enumerated.
+Those bins visit a pair of atoms once for all of its images, which pays while
+most pairs have an image inside the cutoff.
+Where a pair has less than half an image on average, a cube with edges above
+about twice the cutoff, the sum reads the same linkcell row grid as a list, with
+an atom's own images kept.
+A sheared cell and a geometry the bins cannot cover read it too.
+A nearly empty cell and fewer than eight atoms stay with the bins, and so does
+an orthogonal cell when no linkcell library loads.
+Both ways give the same images.
+When the linkcell grid cannot bin, or the thread has already released the
+neighbour library, the walk takes every pair and every shift the cutoff can
+reach.
 Each image is measured again from the coordinates as given.
 
 A coordinate that is not finite is refused on every cell with
@@ -29043,8 +29051,10 @@ The C ABI of these types is in [Neighbour-list C ABI](https://rgpot.rgoswami.me/
   positive half space of the shift, in ascending `i`, then `j`, then shift.
   They are candidates read from the linkcell row grid at a radius a little wider
   than the cutoff, so the reader keeps a row by the distance it computes.
-  `visitHalfImages` bins an orthogonal cell itself, and uses this walk
+  `visitHalfImages` bins a short orthogonal cell itself, and uses this walk
   otherwise.
+  `binned()` is false when the grid cannot bin the geometry, so `next` returns
+  every pair with every shift the cutoff can reach.
 - Errors ::
   `std::runtime_error` when no linkcell library can be loaded, and `std::invalid_argument`
   when the geometry is refused.
@@ -43426,6 +43436,8 @@ Energies and forces take less time in a sheared cell whose cutoff is several cel
 `rgpot::nlist::orderedPairs` is gone. It listed one image of each pair in an orthogonal or triclinic cell and served no potential. `rgpot::nlist::build` gives a list with every image inside the cutoff, and `rgpot::nlist::Walk` the same pairs one row at a time.
 `rgpot::nlist::NeighborList`, which `StillingerWeberSi::energyAndGradient` and `TersoffSiC::energyAndGradient` take, keeps the skin and the positions, cell and atom count of the last build. Its pair columns `lo`, `hi`, `dx`, `dy` and `dz` and the flag `use_stored` are gone, because neither kernel filled them.
 
+Water and the image sums of the pair and embedded-atom potentials take less time in a large orthogonal cell. An orthogonal cell in which a pair of atoms has less than half an image inside the cutoff on average, such as a cube with edges above about twice the cutoff, now reads its pairs from the linkcell row grid. rgpot's own bins visited nearly every pair of atoms there. Shorter cells keep the bins, and so does an orthogonal cell when no linkcell library loads. Energies and forces agree with the ones before to rounding.
+
 A potential made for one element refuses every other element. `SWPot`, `EDIPPot`, `LenoskyPot` and `StillingerWeberSi` took any atom as silicon, and `EAMAlPot` took any atom as aluminium, so a germanium crystal or a silicon cell with one copper atom got the energy of pure silicon without a message. These calls now throw `std::invalid_argument` (`ValueError` in Python) with the atom, its element and the element of the potential, in single and batch calls, and for a listed atom in the staged calls of `StillingerWeberSi`. In C++, `forceImpl` and `energyAndGradient` still take a null species pointer, which names no element, so a caller that answers for the atoms itself can pass that; `operator()` and `forceBatch` refuse it.
 
 `ORCACPot` and the `orca` arm of `rgpot::makePotential` load the session interface of orcac 0.1.1 or newer, and `subprojects/orcac.wrap` fetches the release archive of 0.1.2. A liborcac with the older struct interface is refused, and the message names the version that was found and the one needed.
@@ -46031,7 +46043,9 @@ fastest before.
 #### Loops beside the layer
 
 Three loops do not read this layer. `visitInclusiveHalfImages` bins an
-orthogonal cell itself when the cutoff reaches past half a face.
+orthogonal cell itself while a pair of atoms has at least half an image
+inside the cutoff on average, and reads the linkcell rows in a larger
+cell.
 `LJClusterPot` walks every pair of a cluster that fits inside the cutoff.
 `EMTPot` holds the Asap list. `pair_loop_bench` times each of them
 against the layer on the same eight frames, with the same work on both

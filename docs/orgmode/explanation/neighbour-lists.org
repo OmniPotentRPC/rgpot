@@ -57,12 +57,20 @@ tabulated EAM potentials use on a cell thinner than twice the cutoff, sums every
 image of every pair inside the cutoff, and an atom's own images.
 =visitInclusiveHalfImages= does the same and keeps a pair on the cutoff; the
 pair potentials and Sutton-Chen use it.
-On an orthogonal cell the atoms are binned, each bin at least as wide as the
-cutoff, and the lattice shifts of a neighbour-bin pair are enumerated.
-A sheared cell and a geometry those bins cannot cover read the same linkcell row
-grid with an atom's own images kept.
-When that grid cannot bin, or the thread has already released the neighbour
-library, the walk takes every pair and every shift the cutoff can reach.
+On a short orthogonal cell the atoms are binned, each bin at least as wide as
+the cutoff, and the lattice shifts of a neighbour-bin pair are enumerated.
+Those bins visit a pair of atoms once for all of its images, which pays while
+most pairs have an image inside the cutoff.
+Where a pair has less than half an image on average, a cube with edges above
+about twice the cutoff, the sum reads the same linkcell row grid as a list, with
+an atom's own images kept.
+A sheared cell and a geometry the bins cannot cover read it too.
+A nearly empty cell and fewer than eight atoms stay with the bins, and so does
+an orthogonal cell when no linkcell library loads.
+Both ways give the same images.
+When the linkcell grid cannot bin, or the thread has already released the
+neighbour library, the walk takes every pair and every shift the cutoff can
+reach.
 Each image is measured again from the coordinates as given.
 
 A coordinate that is not finite is refused on every cell with

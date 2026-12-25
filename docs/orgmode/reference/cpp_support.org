@@ -1119,8 +1119,10 @@ The C ABI of these types is in [[file:nlist_abi.org][Neighbour-list C ABI]].
   positive half space of the shift, in ascending =i=, then =j=, then shift.
   They are candidates read from the linkcell row grid at a radius a little wider
   than the cutoff, so the reader keeps a row by the distance it computes.
-  =visitHalfImages= bins an orthogonal cell itself, and uses this walk
+  =visitHalfImages= bins a short orthogonal cell itself, and uses this walk
   otherwise.
+  =binned()= is false when the grid cannot bin the geometry, so =next= returns
+  every pair with every shift the cutoff can reach.
 - Errors ::
   =std::runtime_error= when no linkcell library can be loaded, and =std::invalid_argument=
   when the geometry is refused.
