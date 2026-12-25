@@ -4,8 +4,8 @@
 
 /**
  * @file BuiltinParams.hpp
- * @brief Reads the `BuiltinParams` arm (a name and an optional library path)
- * that selects a backend with no parameters of its own.
+ * @brief Reads the `BuiltinParams` message: a name, an optional library path
+ * and the config arm of the named potential.
  */
 
 #include <algorithm>
@@ -20,8 +20,12 @@
 
 #include "rgpot/Models/MullerBrownConfig.hpp"
 #include "rgpot/XTBPot/XTBConfig.hpp"
+#include "rgpot/rpc/LJConfigure.hpp"
+#include "rgpot/rpc/MopacConfigure.hpp"
+#include "rgpot/rpc/MorseConfigure.hpp"
 #include "rgpot/rpc/PotentialConfigArm.hpp"
 #include "rgpot/rpc/Potentials.capnp.h"
+#include "rgpot/rpc/ZBLConfigure.hpp"
 
 namespace rgpot::engine {
 
@@ -32,6 +36,23 @@ struct Builtin {
   /// Present for the Muller-Brown config arm. Empty lists keep the published
   /// defaults carried by MullerBrownConfig.
   std::optional<rgpot::MullerBrownConfig> mullerBrown;
+  /// Both present for the LJ config arm, which LJPot and LJClusterPot share.
+  std::optional<rgpot::LJConfig> lj;
+  std::optional<rgpot::LJClusterConfig> ljcluster;
+  std::optional<rgpot::MorseConfig> morse; ///< Present for the Morse config arm.
+  std::optional<rgpot::ZBLConfig> zbl;     ///< Present for the ZBL config arm.
+  std::optional<rgpot::MOPACPot::Config> mopac; ///< Present for the MOPAC config arm.
+  ::PotentialConfig::Which arm = ::PotentialConfig::NONE;
+  std::string armName; ///< Schema name of `arm`.
+
+  /// Throws std::invalid_argument when the message has a config arm other
+  /// than @p wanted. NONE takes no arm at all.
+  void expectArm(::PotentialConfig::Which wanted, const std::string &potential) const {
+    if (arm != ::PotentialConfig::NONE && arm != wanted) {
+      throw std::invalid_argument("BuiltinParams.config arm " + armName +
+                                  " does not match potential '" + potential + "'");
+    }
+  }
 };
 
 inline Builtin read_builtin(const void *config, std::size_t config_len) {
@@ -46,6 +67,8 @@ inline Builtin read_builtin(const void *config, std::size_t config_len) {
                  [](unsigned char c) { return std::tolower(c); });
   out.library = params.getLibrary().cStr();
   const auto native = params.getConfig();
+  out.arm = native.which();
+  out.armName = rgpot::rpc::potentialConfigArm(native);
   if (native.which() == ::PotentialConfig::XTB) {
     const auto source = native.getXtb();
     rgpot::XTBConfig target;
@@ -76,10 +99,18 @@ inline Builtin read_builtin(const void *config, std::size_t config_len) {
     out.mullerBrown = rgpot::mullerBrownConfigFromLists(
         wire.getAmplitude(), wire.getA(), wire.getB(), wire.getC(),
         wire.getX0(), wire.getY0());
+  } else if (native.which() == ::PotentialConfig::LJ) {
+    out.lj = rgpot::rpc::ljConfigFrom(native.getLj());
+    out.ljcluster = rgpot::rpc::ljClusterConfigFrom(native.getLj());
+  } else if (native.which() == ::PotentialConfig::MORSE) {
+    out.morse = rgpot::rpc::morseConfigFrom(native.getMorse());
+  } else if (native.which() == ::PotentialConfig::ZBL) {
+    out.zbl = rgpot::rpc::zblConfigFrom(native.getZbl());
+  } else if (native.which() == ::PotentialConfig::MOPAC) {
+    out.mopac = rgpot::rpc::mopacConfigFrom(native.getMopac());
   } else if (native.which() != ::PotentialConfig::NONE &&
              native.which() != ::PotentialConfig::XTB) {
-    throw std::invalid_argument("BuiltinParams.config arm " +
-                                rgpot::rpc::potentialConfigArm(native) +
+    throw std::invalid_argument("BuiltinParams.config arm " + out.armName +
                                 " does not match a builtin potential");
   }
   return out;

@@ -27,6 +27,7 @@
 #include "rgpot/rpc/D2Configure.hpp"
 #include "rgpot/rpc/GprConfigure.hpp"
 #include "rgpot/rpc/LJConfigure.hpp"
+#include "rgpot/rpc/MopacConfigure.hpp"
 #include "rgpot/rpc/MorseConfigure.hpp"
 #include "rgpot/rpc/MullerBrownConfigure.hpp"
 #include "rgpot/rpc/PotentialConfigArm.hpp"
@@ -185,35 +186,6 @@ std::unique_ptr<PotentialBase> exprFrom(const ::ExprParams::Reader &params) {
 }
 #endif
 
-std::unique_ptr<PotentialBase> mopacFrom(const ::MOPACParams::Reader &p) {
-  // MOPACPot takes these six; refuse the fields it would drop rather than
-  // run another calculation than the one asked for.
-  std::vector<std::string> dropped;
-  if (p.getEpsilon() != 1.0)
-    dropped.emplace_back("epsilon");
-  if (p.getSolver() != 0)
-    dropped.emplace_back("solver");
-  if (p.getExtraKeywords().size() != 0)
-    dropped.emplace_back("extraKeywords");
-  if (p.hasCell())
-    dropped.emplace_back("cell");
-  if (!dropped.empty()) {
-    std::string names;
-    for (const auto &d : dropped)
-      names += (names.empty() ? "" : ", ") + d;
-    throw std::invalid_argument("makePotential: MOPACPot does not take MOPACParams " +
-                                names);
-  }
-  MOPACPot::Config c;
-  c.charge = p.getCharge();
-  c.spin = p.getSpin();
-  c.model = p.getModel();
-  c.tolerance = p.getTolerance();
-  c.max_time = p.getMaxTime();
-  c.engine_path = p.getEnginePath().cStr();
-  return std::make_unique<MOPACPot>(c);
-}
-
 /// The orca arm, copied for ORCACPot::config(). The message itself is what
 /// liborcac reads, including keywords that start with '!' or '%' or span
 /// lines, and including keepFiles. There is no blocks field to fill.
@@ -262,7 +234,7 @@ std::unique_ptr<PotentialBase> makePotential(const ::PotentialConfig::Reader &cf
   case ::PotentialConfig::NWCHEM:
     return std::make_unique<NWChemPot>(cfg.getNwchem());
   case ::PotentialConfig::MOPAC:
-    return mopacFrom(cfg.getMopac());
+    return std::make_unique<MOPACPot>(rgpot::rpc::mopacConfigFrom(cfg.getMopac()));
   case ::PotentialConfig::LAMMPS: {
     // The lammpc profile reads the whole PotentialConfig with the lammps arm.
     const auto message = flatMessage(cfg);

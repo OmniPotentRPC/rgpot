@@ -1,10 +1,10 @@
 // MIT License — generic rgpot engine table for the classical potentials.
 // BuiltinParams names the potential: lj, ljcluster, morse, zbl and, when the
 // water option is on, tip4p, spce, tip4p_pt. When the Fortran kernels are
-// built: sw, edip, lenosky, tersoff, eamal, fehe, cuh2, waterh. Every
-// potential takes its default parameters, except muller_brown, which reads
-// BuiltinParams.config.mullerBrown. An arm that names another potential is
-// an error.
+// built: sw, edip, lenosky, tersoff, eamal, fehe, cuh2, waterh. lj and
+// ljcluster read BuiltinParams.config.lj, morse, zbl and muller_brown the arm
+// of their name; the others have no arm and take their default parameters. An
+// arm that names another potential is an error.
 
 #include "rgpot/engine/BuiltinParams.hpp"
 #include "rgpot/engine/EngineTable.hpp"
@@ -26,6 +26,27 @@
 
 namespace rgpot::engine {
 
+namespace {
+
+/// The config arm that potential @p name reads, NONE when it has no settings.
+::PotentialConfig::Which armOf(const std::string &name) {
+  if (name == "lj" || name == "ljcluster") {
+    return ::PotentialConfig::LJ;
+  }
+  if (name == "morse") {
+    return ::PotentialConfig::MORSE;
+  }
+  if (name == "zbl") {
+    return ::PotentialConfig::ZBL;
+  }
+  if (name == "muller_brown") {
+    return ::PotentialConfig::MULLER_BROWN;
+  }
+  return ::PotentialConfig::NONE;
+}
+
+} // namespace
+
 const char *backend_name() { return "classical"; }
 
 Created create(const void *config, std::size_t config_len) {
@@ -34,23 +55,15 @@ Created create(const void *config, std::size_t config_len) {
     const Builtin builtin = read_builtin(config, config_len);
     std::unique_ptr<PotentialBase> pot;
     const std::string &n = builtin.name;
-    if (builtin.mullerBrown && n != "muller_brown") {
-      throw std::invalid_argument(
-          "BuiltinParams.config arm mullerBrown does not match potential '" +
-          n + "'");
-    }
-    if (builtin.xtb) {
-      throw std::invalid_argument(
-          "BuiltinParams.config arm xtb does not match potential '" + n + "'");
-    }
+    builtin.expectArm(armOf(n), n);
     if (n == "lj") {
-      pot = std::make_unique<LJPot>();
+      pot = std::make_unique<LJPot>(builtin.lj.value_or(LJConfig{}));
     } else if (n == "ljcluster") {
-      pot = std::make_unique<LJClusterPot>();
+      pot = std::make_unique<LJClusterPot>(builtin.ljcluster.value_or(LJClusterConfig{}));
     } else if (n == "morse") {
-      pot = std::make_unique<MorsePot>();
+      pot = std::make_unique<MorsePot>(builtin.morse.value_or(MorseConfig{}));
     } else if (n == "zbl") {
-      pot = std::make_unique<ZBLPot>();
+      pot = std::make_unique<ZBLPot>(builtin.zbl.value_or(ZBLConfig{}));
     } else if (n == "eckart") {
       pot = std::make_unique<EckartPot>();
     } else if (n == "muller_brown") {

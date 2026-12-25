@@ -1331,6 +1331,11 @@ Every row is a field of =MOPACPot::Config= in
 The header gives no unit for =spin=, =tolerance= or =max_time=, and they reach
 =libmopacc= in the packed =MopacCParams= struct, which is also where their
 meaning is defined.
+=spin= counts spin excitations and is no multiplicity: with an even number of
+electrons 0 is the singlet and 1 the triplet, and with an odd number 0 is the
+doublet and 1 the quartet.
+A program that loads =libmopac_engine= sets the same fields with the =mopac= arm
+of =BuiltinParams.config=.
 The model parameters are not in rgpot.
 
 *** Example

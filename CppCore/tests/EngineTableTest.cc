@@ -40,7 +40,9 @@
 #include <catch2/catch_all.hpp>
 
 #include "rgpot/GPRPot/GPRPot.hpp"
+#include "rgpot/LennardJones/LJClusterPot.hpp"
 #include "rgpot/LennardJones/LJPot.hpp"
+#include "rgpot/Morse/MorsePot.hpp"
 #include "rgpot/Models/ModelPots.hpp"
 #include "rgpot/ZBL/ZBLPot.hpp"
 #ifdef RGPOT_HAS_WATER
@@ -56,6 +58,7 @@
 #endif
 #include "rgpot/rpc/Potentials.capnp.h"
 #include "rgpot/types/AtomMatrix.hpp"
+#include "rgpot/units.hpp"
 
 namespace {
 
@@ -406,6 +409,93 @@ TEST_CASE("classical engine rejects a PotentialConfig arm that does not match",
   REQUIRE(create(e, capnp::messageToFlatArray(mullerOnLj), &error) == nullptr);
   REQUIRE(error.find("mullerBrown") != std::string::npos);
   REQUIRE(error.find("lj") != std::string::npos);
+}
+
+namespace {
+
+/// The energy of the cluster from the classical engine built for @p words.
+double classical_energy(const Engine &e, const kj::Array<capnp::word> &words) {
+  std::string error;
+  RgpotEnginePot *pot = create(e, words, &error);
+  INFO(error);
+  REQUIRE(pot != nullptr);
+  std::vector<double> forces(3 * kZ.size(), 0.0);
+  double energy = 0.0;
+  REQUIRE(e.force(pot, static_cast<long>(kZ.size()), kCluster.data(), kZ.data(),
+                  forces.data(), &energy, nullptr, kBox.data(), nullptr,
+                  nullptr) == 0);
+  e.destroy(pot);
+  return energy;
+}
+
+template <typename Pot> double direct_energy(const Pot &pot) {
+  std::vector<double> forces(3 * kZ.size(), 0.0);
+  rgpot::ForceInput in{kZ.size(), kCluster.data(), kZ.data(), kBox.data()};
+  rgpot::ForceOut out{};
+  out.F = forces.data();
+  pot.forceImpl(in, &out);
+  return out.energy;
+}
+
+} // namespace
+
+TEST_CASE("classical engine takes the settings of the named potential's arm",
+          "[engine][classical]") {
+  Engine e;
+  if (!open_engine("CLASSICAL", e)) {
+    SKIP("no classical engine in this build");
+  }
+  const auto energy = [&e](const char *name, auto &&fill) {
+    capnp::MallocMessageBuilder msg;
+    auto params = msg.initRoot<::BuiltinParams>();
+    params.setName(name);
+    fill(params.initConfig());
+    return classical_energy(e, capnp::messageToFlatArray(msg));
+  };
+  const auto lj = [](::PotentialConfig::Builder config) {
+    auto p = config.initLj();
+    p.setU0(0.5);
+    p.setPsi(1.1);
+    p.setCutoff(2.5);
+    p.setSwitchWidth(1.5);
+  };
+  rgpot::LJPot ljDirect(
+      rgpot::LJConfig{.u0 = 0.5, .cutoff = 2.5, .psi = 1.1, .switch_width = 1.5});
+  REQUIRE(energy("lj", lj) == Catch::Approx(direct_energy(ljDirect)).margin(1e-12));
+  rgpot::LJClusterPot clusterDirect(rgpot::LJClusterConfig{
+      .u0 = 0.5, .cutoff = 2.5, .psi = 1.1, .switch_width = 1.5});
+  REQUIRE(energy("ljcluster", lj) ==
+          Catch::Approx(direct_energy(clusterDirect)).margin(1e-12));
+
+  rgpot::MorsePot morseDirect(rgpot::MorseConfig{
+      .De = 0.5, .a = 1.3, .re = 1.15, .cutoff = 7.0, .switch_width = 6.5});
+  REQUIRE(energy("morse",
+                 [](::PotentialConfig::Builder config) {
+                   auto p = config.initMorse();
+                   p.setDe(0.5);
+                   p.setA(1.3);
+                   p.setRe(1.15);
+                   p.setCutoff(7.0);
+                   p.setSwitchWidth(6.5);
+                 }) == Catch::Approx(direct_energy(morseDirect)).margin(1e-12));
+
+  rgpot::ZBLPot zblDirect(rgpot::ZBLConfig{.cut_inner = 1.0, .cut_global = 1.5});
+  REQUIRE(energy("zbl",
+                 [](::PotentialConfig::Builder config) {
+                   auto p = config.initZbl();
+                   p.setCutInner(1.0);
+                   p.setCutGlobal(1.5);
+                 }) == Catch::Approx(direct_energy(zblDirect)).margin(1e-12));
+
+  // A potential without settings takes no arm.
+  capnp::MallocMessageBuilder msg;
+  auto params = msg.initRoot<::BuiltinParams>();
+  params.setName("eckart");
+  params.initConfig().initMorse();
+  std::string error;
+  REQUIRE(create(e, capnp::messageToFlatArray(msg), &error) == nullptr);
+  REQUIRE(error.find("arm morse does not match potential 'eckart'") !=
+          std::string::npos);
 }
 
 TEST_CASE("classical engine LJPot analytic HVP rejects in-place aliasing",
@@ -1203,6 +1293,65 @@ TEST_CASE("composite engine takes a D4 term", "[engine][composite][d4]") {
 
 TEST_CASE("mopac engine", "[engine][mopac]") {
   check_unavailable_engine("MOPAC", "mopac", builtin_params("mopac"), 2);
+}
+
+TEST_CASE("mopac engine takes the settings of the mopac arm",
+          "[engine][mopac]") {
+  Engine e;
+  if (!open_engine("MOPAC", e)) {
+    SKIP("no mopac engine in this build");
+  }
+  const char *library = std::getenv("RGPOT_MOPACC_ENGINE");
+  REQUIRE(library != nullptr);
+  const std::string stand_in = library;
+
+  // The stand-in returns 0.25 hartree, 0.01 for each unit of charge, 0.001
+  // for each spin excitation and 0.0001 for each model above AM1.
+  const auto energy = [&e](const std::string &path, const std::string &enginePath) {
+    capnp::MallocMessageBuilder msg;
+    auto params = msg.initRoot<::BuiltinParams>();
+    params.setName("mopac");
+    params.setLibrary(path);
+    auto mopac = params.initConfig().initMopac();
+    mopac.setCharge(1);
+    mopac.setSpin(1);
+    mopac.setModel(5);
+    mopac.setEnginePath(enginePath);
+    std::string error;
+    RgpotEnginePot *pot = create(e, capnp::messageToFlatArray(msg), &error);
+    INFO(error);
+    REQUIRE(pot != nullptr);
+    const double pos[6] = {0, 0, 0, 0, 0, 0.74};
+    const int z[2] = {1, 1};
+    std::vector<double> forces(6);
+    double out = 0.0;
+    const int rc = e.force(pot, 2, pos, z, forces.data(), &out, nullptr,
+                           kBox.data(), nullptr, nullptr);
+    INFO(error_of(e, pot));
+    REQUIRE(rc == 0);
+    e.destroy(pot);
+    return out;
+  };
+  const auto expected = Catch::Approx(0.2611 * rgpot::units::HARTREE_TO_EV);
+  REQUIRE(energy("", stand_in) == expected);
+  REQUIRE(energy(stand_in, "/nonexistent/libmopacc.so") == expected);
+
+  const auto refused = [&e](auto &&fill) {
+    capnp::MallocMessageBuilder msg;
+    auto params = msg.initRoot<::BuiltinParams>();
+    params.setName("mopac");
+    fill(params.initConfig());
+    std::string error;
+    REQUIRE(create(e, capnp::messageToFlatArray(msg), &error) == nullptr);
+    return error;
+  };
+  REQUIRE(refused([](::PotentialConfig::Builder config) {
+            config.initMopac().setEpsilon(78.4);
+          }).find("epsilon") != std::string::npos);
+  REQUIRE(refused([](::PotentialConfig::Builder config) {
+            config.initXtb();
+          }).find("arm xtb does not match potential 'mopac'") !=
+          std::string::npos);
 }
 
 TEST_CASE("nwchem engine", "[engine][nwchem]") {

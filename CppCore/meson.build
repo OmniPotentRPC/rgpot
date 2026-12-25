@@ -3424,6 +3424,7 @@ if get_option('with_tests')
                 nwchem_engine,
                 cpmd_engine,
                 cpmdc_fake_engine,
+                mopacc_fake_engine,
                 gpr_model_engine,
             ] + gpridge_fakes
             engine_table_env.set(
@@ -3435,6 +3436,10 @@ if get_option('with_tests')
                 composite_engine.full_path(),
             )
             engine_table_env.set('RGPOT_ENGINE_MOPAC', mopac_engine.full_path())
+            engine_table_env.set(
+                'RGPOT_MOPACC_ENGINE',
+                mopacc_fake_engine.full_path(),
+            )
             engine_table_env.set(
                 'RGPOT_ENGINE_NWCHEM',
                 nwchem_engine.full_path(),

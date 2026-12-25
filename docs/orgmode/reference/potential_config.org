@@ -255,8 +255,8 @@ The rule applies to these entry points.
   pot as it was.
 - The classical engine reads =BuiltinParams.config= when =name= is
   =muller_brown=.
-  An arm that does not belong on a builtin is refused with an error that names
-  it.
+  An arm that does not belong to the named potential is refused with an error
+  that names it.
 - The =rgpot.MullerBrownPot= constructor.
   An error raises =ValueError=.
 - =rgpot::MullerBrownConfig=, whose members start at the published defaults.
