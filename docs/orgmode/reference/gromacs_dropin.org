@@ -86,10 +86,16 @@ step the QM atoms are wrapped into the GROMACS box, which goes to the potential
 as the cell, triclinic or not.
 GROMACS 2024 and 2025 send the box transposed and 2026 does not; a GROMACS box
 is lower triangular, so the library tells the two apart from the zeros.
-=CELL NONE=, the default for a potential with free boundaries, keeps each QM
-atom at the image nearest its previous position, so a molecule split by the box
-stays whole, and centres the region in a cube with sides of at least 100
-Angstrom and of twice the region's extent plus the cutoff plus 10 Angstrom.
+=CELL NONE=, the default for a potential with free boundaries, takes the QM
+region as isolated.
+The first step makes a region split by the box whole: it grows from the first QM
+atom, and each time the atom closest to one already placed joins at its nearest
+image.
+Every link of the region has to be shorter than the gap between the region and
+its own image; otherwise the wrong image can join.
+After that each QM atom stays at the image nearest its previous position.
+The region is centred in a cube with sides of at least 100 Angstrom and of twice
+the region's extent plus the cutoff plus 10 Angstrom.
 
 ** Limits
 

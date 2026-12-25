@@ -54,6 +54,7 @@
 #include <cstring>
 #include <exception>
 #include <fstream>
+#include <limits>
 #include <memory>
 #include <optional>
 #include <sstream>
@@ -669,6 +670,41 @@ void nearestImage(const double rows[3][3], const double inv[3][3], const double 
   }
 }
 
+/// Makes a split region whole. It grows from the first atom, and each time the
+/// atom closest to one already placed joins at the image nearest that atom. So
+/// a chain longer than half the box stays whole as long as its links are
+/// shorter than the gap to its own image.
+void makeWhole(const double rows[3][3], const double inv[3][3], std::vector<double> &xyz) {
+  const std::size_t n = xyz.size() / 3;
+  std::vector<double> best(n, std::numeric_limits<double>::infinity());
+  std::vector<double> at(xyz);
+  std::vector<bool> placed(n, false);
+  for (std::size_t step = 0, last = 0; step + 1 < n; ++step) {
+    placed[last] = true;
+    std::size_t next = n;
+    for (std::size_t j = 0; j < n; ++j) {
+      if (placed[j]) {
+        continue;
+      }
+      double x[3] = {xyz[3 * j], xyz[3 * j + 1], xyz[3 * j + 2]};
+      nearestImage(rows, inv, &xyz[3 * last], x);
+      double r2 = 0.0;
+      for (int k = 0; k < 3; ++k) {
+        r2 += (x[k] - xyz[3 * last + k]) * (x[k] - xyz[3 * last + k]);
+      }
+      if (r2 < best[j]) {
+        best[j] = r2;
+        std::copy(x, x + 3, &at[3 * j]);
+      }
+      if (next == n || best[j] < best[next]) {
+        next = j;
+      }
+    }
+    std::copy_n(&at[3 * next], 3, &xyz[3 * next]);
+    last = next;
+  }
+}
+
 // --- one evaluation ---------------------------------------------------
 
 void evaluate(Env *env) {
@@ -718,13 +754,14 @@ void evaluate(Env *env) {
     }
   } else {
     // GROMACS puts every atom in the box, so a QM molecule can arrive split.
-    // Each atom follows the image nearest its last position; the first step
-    // makes the region whole about its first atom.
-    if (env->have_cell) {
+    // The first step makes the region whole; then each atom follows the image
+    // nearest its last position.
+    if (env->have_cell && env->have_prev) {
       for (std::size_t i = 0; i < nq; ++i) {
-        const double *ref = env->have_prev ? &env->prev[3 * i] : &env->xyz[0];
-        nearestImage(rows, inv, ref, &env->xyz[3 * i]);
+        nearestImage(rows, inv, &env->prev[3 * i], &env->xyz[3 * i]);
       }
+    } else if (env->have_cell) {
+      makeWhole(rows, inv, env->xyz);
     }
     std::copy(env->xyz.begin(), env->xyz.end(), env->prev.begin());
     env->have_prev = true;
