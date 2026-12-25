@@ -1259,7 +1259,7 @@ jobs:
             -DCMAKE_C_COMPILER="$prefix/bin/x86_64-conda-linux-gnu-cc" \
             -DCMAKE_CXX_COMPILER="$prefix/bin/x86_64-conda-linux-gnu-c++" \
             -DBUILD_MPI=ON -DBUILD_SHARED_LIBS=ON -DPKG_PLUGIN=ON \
-            -DPKG_MANYBODY=ON -DPKG_MOLECULE=ON \
+            -DPKG_MANYBODY=ON -DPKG_MOLECULE=ON -DPKG_MC=ON \
             -DCMAKE_BUILD_TYPE=Release -DBUILD_TOOLS=OFF
           pixi run -e engines cmake --build "$GITHUB_WORKSPACE/lammps-src/build-lmp" \
             -j "$(nproc)" --target lmp

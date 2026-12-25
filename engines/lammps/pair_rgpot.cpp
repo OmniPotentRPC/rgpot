@@ -57,8 +57,10 @@
 // would count the pairs that special_bonds or neigh_modify exclude keep
 // off the list, those that pair_style hybrid gives to another style, and
 // the images along z of a two dimensional run. In such a run mode auto
-// takes the domain path on one rank too, and stops at init when the
-// potential has none.
+// takes the domain path on one rank too, and stops when the potential has
+// none. A fix can take pairs off the list later, so the gather path looks
+// again each time LAMMPS builds its lists. It leaves out an atom that is
+// excluded from all others, as in the trial energies of fix gcmc.
 //
 // The global virial is -V sigma from the backend's Cauchy stress. The
 // Cauchy request is that global virial only: not the strain difference,
@@ -130,6 +132,19 @@ enum class Mode { Auto, Gather, Domain };
 constexpr int kWhyLen = 512;
 constexpr double kStrain = 1.0e-5;
 
+/// The group all has the first index.
+constexpr int kGroupAll = 0;
+
+/// True when neigh_modify exclude number m is between a group and all atoms.
+bool excludes_from_all(const Neighbor *neighbor, int m) {
+  return neighbor->ex1_group[m] == kGroupAll || neighbor->ex2_group[m] == kGroupAll;
+}
+
+/// True when special_bonds keeps the k-th bonded neighbours off the lists.
+bool removes_special(const Force *force, int k) {
+  return force->special_lj[k] == 0.0 && force->special_coul[k] == 0.0;
+}
+
 /// Reads which styles a hybrid style gives each pair of types to. LAMMPS
 /// answers that by the name of a style only, and two sub-styles can both be
 /// rgpot.
@@ -198,7 +213,11 @@ class PairRgpot : public Pair {
   // Collective.
   std::string gather_refusal();
   bool hybrid_gives_pairs_away();
-  bool excluded_pairs();
+  std::string left_off_list(bool with_removed_atoms);
+  bool pairs_can_leave_list() const;
+  [[noreturn]] void stop_gather(const std::string &why);
+  bool removed_atom(int i) const;
+  bool excluded_pairs(bool with_removed_atoms);
   bool special_pairs_left_out();
   void compute_gather();
   void compute_domain();
@@ -398,7 +417,7 @@ std::string PairRgpot::domain_refusal() const {
 
 /// True when neigh_modify exclude covers a pair of atoms this style sees. An
 /// atom and its own image count as a pair.
-bool PairRgpot::excluded_pairs() {
+bool PairRgpot::excluded_pairs(bool with_removed_atoms) {
   for (int m = 0; m < neighbor->nex_type; ++m) {
     if (type_z[static_cast<std::size_t>(neighbor->ex1_type[m])] != 0 &&
         type_z[static_cast<std::size_t>(neighbor->ex2_type[m])] != 0) {
@@ -410,6 +429,9 @@ bool PairRgpot::excluded_pairs() {
            (atom->mask[i] & group->bitmask[igroup]) != 0;
   };
   for (int m = 0; m < neighbor->nex_group; ++m) {
+    if (!with_removed_atoms && excludes_from_all(neighbor, m)) {
+      continue;
+    }
     int mine[2] = {0, 0};
     for (int i = 0; i < atom->nlocal; ++i) {
       mine[0] |= seen_in(i, neighbor->ex1_group[m]) ? 1 : 0;
@@ -450,7 +472,7 @@ bool PairRgpot::special_pairs_left_out() {
   }
   bool removed[4] = {};
   for (int k = 1; k <= 3; ++k) {
-    removed[k] = force->special_lj[k] == 0.0 && force->special_coul[k] == 0.0;
+    removed[k] = removes_special(force, k);
   }
   if (!removed[1] && !removed[2] && !removed[3]) {
     return false;
@@ -529,6 +551,43 @@ bool PairRgpot::hybrid_gives_pairs_away() {
   return away;
 }
 
+/// True when atoms or bonds that a fix adds during the run can take pairs of
+/// this style off the neighbour list.
+bool PairRgpot::pairs_can_leave_list() const {
+  for (int m = 0; m < neighbor->nex_group; ++m) {
+    if (!excludes_from_all(neighbor, m)) {
+      return true;
+    }
+  }
+  if (neighbor->nex_mol > 0) {
+    return true;
+  }
+  return atom->molecular != Atom::ATOMIC && force->kspace == nullptr &&
+         (removes_special(force, 1) || removes_special(force, 2) || removes_special(force, 3));
+}
+
+/// True for an atom that interacts with no other. The fixes gcmc and widom
+/// take an atom out of a trial energy in this way.
+bool PairRgpot::removed_atom(int i) const {
+  for (int m = 0; m < neighbor->nex_group; ++m) {
+    const int bits = neighbor->ex1_group[m] == kGroupAll
+                         ? group->bitmask[neighbor->ex2_group[m]]
+                         : group->bitmask[neighbor->ex1_group[m]];
+    if (excludes_from_all(neighbor, m) && (atom->mask[i] & bits) != 0) {
+      return true;
+    }
+  }
+  return false;
+}
+
+void PairRgpot::stop_gather(const std::string &why) {
+  const std::string refusal = domain_refusal();
+  const char *const advice =
+      mode == Mode::Auto ? "use mode domain" : "use mode auto or domain";
+  error->all(FLERR, "pair_style rgpot cannot evaluate the whole box, because {}; {}", why,
+             refusal.empty() ? advice : refusal);
+}
+
 std::string PairRgpot::gather_refusal() {
   if (hybrid_gives_pairs_away()) {
     return "pair_style hybrid gives pairs of its atoms to another style";
@@ -536,7 +595,13 @@ std::string PairRgpot::gather_refusal() {
   if (domain->dimension == 2) {
     return "the run is two dimensional";
   }
-  if (excluded_pairs()) {
+  return left_off_list(true);
+}
+
+/// Why the neighbour list lacks pairs of this style now, empty when it has
+/// them all. The gather path leaves removed atoms out itself. Collective.
+std::string PairRgpot::left_off_list(bool with_removed_atoms) {
+  if (excluded_pairs(with_removed_atoms)) {
     return "neigh_modify exclude leaves out pairs of its atoms";
   }
   if (special_pairs_left_out()) {
@@ -561,12 +626,12 @@ void PairRgpot::init_style() {
   }
   const std::string needs_list = gather_refusal();
   if (!needs_list.empty() && mode != Mode::Domain && (mode == Mode::Gather || !refusal.empty())) {
-    error->all(FLERR, "pair_style rgpot cannot evaluate the whole box, because {}; {}", needs_list,
-               refusal.empty() ? "use mode auto or domain" : refusal);
+    stop_gather(needs_list);
   }
   // One rank has nothing to split.
   use_domain = mode == Mode::Domain || (mode == Mode::Auto && refusal.empty() &&
-                                        (comm->nprocs > 1 || !needs_list.empty()));
+                                        (comm->nprocs > 1 || !needs_list.empty() ||
+                                         pairs_can_leave_list()));
   if (!use_domain && atom->natoms > MAXSMALLINT) {
     error->all(FLERR, "pair_style rgpot: too many atoms");
   }
@@ -692,6 +757,13 @@ void PairRgpot::compute(int eflag, int vflag) {
   if (use_domain) {
     compute_domain();
   } else {
+    // LAMMPS built its lists anew, so a fix may have changed what is on them.
+    if (neighbor->ago == 0) {
+      const std::string why = left_off_list(false);
+      if (!why.empty()) {
+        stop_gather(why);
+      }
+    }
     compute_gather();
   }
 }
@@ -823,7 +895,7 @@ void PairRgpot::compute_gather() {
   std::vector<int> mine;
   mine.reserve(static_cast<std::size_t>(nlocal));
   for (int i = 0; i < nlocal; ++i) {
-    if (type_z[static_cast<std::size_t>(type[i])] != 0) {
+    if (type_z[static_cast<std::size_t>(type[i])] != 0 && !removed_atom(i)) {
       mine.push_back(i);
     }
   }

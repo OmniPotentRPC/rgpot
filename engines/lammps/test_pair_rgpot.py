@@ -1220,3 +1220,98 @@ def test_a_box_without_atoms_at_the_start(tmp_path, mode, nprocs):
     assert max(map(abs, ref["forces"])) > 1e-4
     assert abs(got["pe"] - ref["pe"]) < 1e-9
     assert max_abs_diff(got["forces"], ref["forces"]) < 1e-9
+
+
+EMPTY_BOX = [
+    "units metal", "atom_modify map array", "boundary p p p",
+    "region box block 0 21 0 21 0 21",
+]
+
+
+def lj_mode(mode: str) -> list[str]:
+    return [
+        f"plugin load {PLUGIN}",
+        f"pair_style rgpot {CUT} mode {mode}",
+        f"pair_coeff * * LJ u0 {U0} psi {PSI} cutoff {CUT} Ar",
+    ]
+
+
+@pytest.mark.parametrize("nprocs", [1, 2], ids=["np1", "np2"])
+def test_atoms_that_fix_gcmc_takes_out(tmp_path, nprocs):
+    """For the energy without an atom the fix excludes it from all others, in
+    a group that it makes after the pair style starts."""
+    if nprocs > 1 and not MPIRUN:
+        pytest.skip("needs RGPOT_MPIRUN")
+    box = ["atom_style atomic"] + EMPTY_BOX + ["create_box 1 box", "mass * 39.948"]
+    end = THERMO + [
+        "fix gas all gcmc 5 40 40 1 5521 90 -0.05 0.5 full_energy",
+        "fix move all nve", "timestep 0.001", "neigh_modify delay 0 every 1 check yes",
+        "run 40", "reset_atoms id sort yes", "run 0",
+    ]
+    results = run_cases(tmp_path, [box + LJ_CUT + end] + [
+        box + lj_mode(mode) + end for mode in ("auto", "gather", "domain")], nprocs=nprocs)
+    if "MC package" in results[0].get("error", ""):
+        pytest.skip("needs a LAMMPS with the MC package")
+    ref, *others = (ok(result) for result in results)
+    assert len(ref["forces"]) > 60
+    for got in others:
+        assert len(got["forces"]) == len(ref["forces"])
+        assert abs(got["pe"] - ref["pe"]) < 1e-9
+        assert max_abs_diff(got["forces"], ref["forces"]) < 1e-9
+
+
+@pytest.mark.parametrize("rule", ["special_bonds", "exclude"])
+def test_molecules_that_a_fix_adds(tmp_path, rule):
+    """The box has no bond and no molecule yet when the pair style starts."""
+    (tmp_path / "pair.mol").write_text("""a bonded pair
+
+2 atoms
+1 bonds
+
+Coords
+
+1 0.0 0.0 0.0
+2 1.1 0.0 0.0
+
+Types
+
+1 1
+2 1
+
+Bonds
+
+1 1 1 2
+
+Special Bond Counts
+
+1 1 0 0
+2 1 0 0
+
+Special Bonds
+
+1 2
+2 1
+""")
+    box = ["atom_style molecular"] + EMPTY_BOX + [
+        "create_box 1 box bond/types 1 extra/bond/per/atom 2 extra/special/per/atom 4",
+        "mass * 39.948", f"molecule pair {tmp_path / 'pair.mol'}",
+        "bond_style harmonic", "bond_coeff 1 10.0 1.1",
+    ]
+    if rule == "exclude":
+        box += ["special_bonds lj/coul 1 1 1", "neigh_modify exclude molecule/intra all"]
+        why = "neigh_modify exclude leaves out pairs of its atoms"
+    else:
+        why = "special_bonds leaves out bonded pairs of its atoms"
+    end = THERMO + [
+        "fix fill all deposit 6 0 2 991 mol pair region box near 4.0 attempt 500",
+        "fix move all nve", "timestep 0.001", "run 20",
+    ]
+    ref, got, gather = run_cases(
+        tmp_path, [box + pair + end for pair in (LJ_CUT, lj_mode("auto"), lj_mode("gather"))])
+    if "atom style" in ref.get("error", "").lower():
+        pytest.skip("needs a LAMMPS with the MOLECULE package")
+    assert len(ok(ref)["forces"]) == 36
+    assert abs(ok(got)["pe"] - ref["pe"]) < 1e-9
+    assert max_abs_diff(got["forces"], ref["forces"]) < 1e-9
+    assert (f"pair_style rgpot cannot evaluate the whole box, because {why}; use mode auto or "
+            "domain") in gather["error"]
