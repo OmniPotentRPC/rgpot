@@ -1,0 +1,1 @@
+WaterHPot, and the GROMACS library with CELL NONE, take the nearest periodic image in every cell shape. In a slanted cell both could take a longer one, and the energy of one lattice then depended on how its cell vectors were written.

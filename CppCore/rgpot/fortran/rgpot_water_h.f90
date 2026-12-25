@@ -53,12 +53,10 @@ module rgpot_water_h
       !> Minimum-image wrap from the minimage library, which librgpot
       !! loads at run time (rgpot/nlist/Minimage.hpp).
       !!
-      !! Fractional rounding. Exact for an orthorhombic cell, and for a
-      !! skewed cell when the wrapped length sits strictly inside half
-      !! the smallest face altitude (Smith, CCP5, 1989). Outside that
-      !! bound the 26-image scan below is the nearest image. A nonzero
+      !! Fractional rounding, which is the nearest image in an
+      !! orthorhombic cell and may not be in a sheared one. A nonzero
       !! status, a cell minimage refuses or no library to load, leaves
-      !! ``out`` unwritten, and the caller takes the scan.
+      !! ``out`` unwritten.
       function rgpot_minimage_wrap(cell, periodic, diffs, n, out) &
          bind(c, name="rgpot_minimage_wrap") result(status)
          import :: c_double, c_int, c_size_t
@@ -70,6 +68,21 @@ module rgpot_water_h
          real(c_double), intent(inout) :: out(*)
          integer(c_int) :: status
       end function rgpot_minimage_wrap
+
+      !> Nearest image in any cell. The result does not depend on which
+      !! vectors span the lattice. It needs no library to load, and a
+      !! nonzero status leaves ``out`` unwritten.
+      function rgpot_minimage_nearest(cell, periodic, diffs, n, out) &
+         bind(c, name="rgpot_minimage_nearest") result(status)
+         import :: c_double, c_int, c_size_t
+         implicit none
+         real(c_double), intent(in) :: cell(*)
+         integer(c_int), intent(in) :: periodic(3)
+         real(c_double), intent(in) :: diffs(*)
+         integer(c_size_t), value :: n
+         real(c_double), intent(inout) :: out(*)
+         integer(c_int) :: status
+      end function rgpot_minimage_nearest
    end interface
 
    !> Atomic numbers this potential accepts.
@@ -212,141 +225,49 @@ contains
       dedr = d_disp + d_rep
    end subroutine hydrogen_leg
 
-   !> Inverse of the cell matrix by cofactors.
+   !> Whether the cell has a volume.
    !!
-   !! `invertible` is false for a singular cell, which includes the zero
-   !! cell a caller hands over for an isolated cluster; the leg vectors
-   !! are then taken as they stand, with no periodic image search.
-   pure subroutine invert_cell(cell, inv, invertible)
+   !! The determinant is measured against the product of the edge lengths,
+   !! so a long slanted edge does not make a sound cell look flat.
+   !! False for a singular cell, which includes the zero cell a caller
+   !! hands over for an isolated cluster; the leg vectors are then taken
+   !! as they stand, with no periodic image search.
+   pure function has_volume(cell) result(yes)
       real(wp), intent(in) :: cell(3, 3)
-      real(wp), intent(out) :: inv(3, 3)
-      logical, intent(out) :: invertible
+      logical :: yes
 
-      real(wp) :: det, extent
+      real(wp) :: det, edges
 
-      inv(1, 1) = cell(2, 2)*cell(3, 3) - cell(2, 3)*cell(3, 2)
-      inv(2, 1) = cell(2, 3)*cell(3, 1) - cell(2, 1)*cell(3, 3)
-      inv(3, 1) = cell(2, 1)*cell(3, 2) - cell(2, 2)*cell(3, 1)
-      inv(1, 2) = cell(1, 3)*cell(3, 2) - cell(1, 2)*cell(3, 3)
-      inv(2, 2) = cell(1, 1)*cell(3, 3) - cell(1, 3)*cell(3, 1)
-      inv(3, 2) = cell(1, 2)*cell(3, 1) - cell(1, 1)*cell(3, 2)
-      inv(1, 3) = cell(1, 2)*cell(2, 3) - cell(1, 3)*cell(2, 2)
-      inv(2, 3) = cell(1, 3)*cell(2, 1) - cell(1, 1)*cell(2, 3)
-      inv(3, 3) = cell(1, 1)*cell(2, 2) - cell(1, 2)*cell(2, 1)
+      det = cell(1, 1)*(cell(2, 2)*cell(3, 3) - cell(2, 3)*cell(3, 2)) &
+            + cell(1, 2)*(cell(2, 3)*cell(3, 1) - cell(2, 1)*cell(3, 3)) &
+            + cell(1, 3)*(cell(2, 1)*cell(3, 2) - cell(2, 2)*cell(3, 1))
+      edges = norm2(cell(:, 1))*norm2(cell(:, 2))*norm2(cell(:, 3))
 
-      det = cell(1, 1)*inv(1, 1) + cell(1, 2)*inv(2, 1) + cell(1, 3)*inv(3, 1)
-      extent = maxval(abs(cell))
+      yes = abs(det) > 1.0e-12_wp*max(edges, 1.0_wp)
+   end function has_volume
 
-      invertible = abs(det) > 1.0e-12_wp*max(extent**3, 1.0_wp)
-      if (invertible) then
-         inv = inv/det
-      else
-         inv = 0.0_wp
-      end if
-   end subroutine invert_cell
-
-   !> Shortest of the central image and the surrounding shell of 26.
-   !!
-   !! The scan itself is `rgpot_water_h_image`. Rounding the fractional
-   !! coordinates lands in the primitive cell, and on a skewed cell that
-   !! image can be longer than a neighbour, so the shell is scanned and
-   !! the shortest vector is kept. One routine serves the kernel and the
-   !! tests: a Fortran matmul and a second C++ copy are not the same
-   !! rounding on every compiler.
-   function nearest_image(cell, inv_cell, d) result(shortest)
-      real(wp), intent(in) :: cell(3, 3), inv_cell(3, 3), d(3)
-      real(wp) :: shortest(3)
-
-      interface
-         subroutine rgpot_water_h_image(cell, d, out) &
-            bind(c, name="rgpot_water_h_image")
-            import :: c_double
-            real(c_double), intent(in) :: cell(3, 3)
-            real(c_double), intent(in) :: d(3)
-            real(c_double), intent(out) :: out(3)
-         end subroutine rgpot_water_h_image
-      end interface
-
-      ! The inverse is formed inside the C++ scan. `inv_cell` stays so the
-      ! callers that already computed one do not grow a second argument list.
-      call rgpot_water_h_image(cell, d, shortest)
-   end function nearest_image
-
-   !> Perpendicular face altitudes, and whether the cell is orthorhombic.
-   pure subroutine face_widths(cell, widths, ortho)
+   !> Nearest periodic image of every leg. An orthorhombic cell takes the
+   !! cheaper wrap, which is the nearest image there. A sheared cell, and
+   !! an orthorhombic one the wrap does not serve, take the search.
+   subroutine nearest_legs(cell, n, raw, nearest, status)
       real(wp), intent(in) :: cell(3, 3)
-      real(wp), intent(out) :: widths(3)
-      logical, intent(out) :: ortho
+      integer(ip), intent(in) :: n
+      real(wp), intent(in), contiguous :: raw(:, :)
+      real(wp), intent(inout), contiguous :: nearest(:, :)
+      integer(c_int), intent(out) :: status
 
-      real(wp) :: a(3), b(3), cvec(3), bc(3), ca(3), ab(3)
-      real(wp) :: det, nb, nc, na
+      integer(c_int), parameter :: every_axis(3) = 1_c_int
+      logical :: ortho
 
-      a = cell(:, 1)
-      b = cell(:, 2)
-      cvec = cell(:, 3)
-      bc(1) = b(2)*cvec(3) - b(3)*cvec(2)
-      bc(2) = b(3)*cvec(1) - b(1)*cvec(3)
-      bc(3) = b(1)*cvec(2) - b(2)*cvec(1)
-      ca(1) = cvec(2)*a(3) - cvec(3)*a(2)
-      ca(2) = cvec(3)*a(1) - cvec(1)*a(3)
-      ca(3) = cvec(1)*a(2) - cvec(2)*a(1)
-      ab(1) = a(2)*b(3) - a(3)*b(2)
-      ab(2) = a(3)*b(1) - a(1)*b(3)
-      ab(3) = a(1)*b(2) - a(2)*b(1)
-      det = dot_product(a, bc)
-      nb = norm2(bc)
-      nc = norm2(ca)
-      na = norm2(ab)
-      if (nb > 0.0_wp .and. nc > 0.0_wp .and. na > 0.0_wp) then
-         widths(1) = abs(det)/nb
-         widths(2) = abs(det)/nc
-         widths(3) = abs(det)/na
-      else
-         widths = 0.0_wp
-      end if
       ortho = cell(1, 2) == 0.0_wp .and. cell(1, 3) == 0.0_wp .and. &
               cell(2, 1) == 0.0_wp .and. cell(2, 3) == 0.0_wp .and. &
               cell(3, 1) == 0.0_wp .and. cell(3, 2) == 0.0_wp
-   end subroutine face_widths
-
-   !> Batch wrap. Orthorhombic cells, and skewed legs inside the Smith
-   !! bound, take ``rgpot_minimage_wrap``. Every other leg takes the 26-image
-   !! scan, which is also the path when the batch wrap fails.
-   subroutine wrap_legs(cell, inv_cell, n, raw, wrapped)
-      real(wp), intent(in) :: cell(3, 3), inv_cell(3, 3)
-      integer(ip), intent(in) :: n
-      real(wp), intent(in) :: raw(:, :)
-      real(wp), intent(out) :: wrapped(:, :)
-
-      integer(c_int) :: wstatus
-      integer(c_int), parameter :: every_axis(3) = 1_c_int
-      integer(ip) :: i
-      real(wp) :: widths(3), room, span
-      logical :: ortho
-
-      call face_widths(cell, widths, ortho)
       if (ortho) then
-         wstatus = rgpot_minimage_wrap(cell, every_axis, raw, int(n, c_size_t), wrapped)
-         if (wstatus == 0_c_int) return
-      else
-         room = 0.5_wp*minval(widths) - 1.0e-12_wp
-         if (room > 0.0_wp) then
-            wstatus = rgpot_minimage_wrap(cell, every_axis, raw, int(n, c_size_t), wrapped)
-            if (wstatus == 0_c_int) then
-               do i = 1_ip, n
-                  span = dot_product(wrapped(:, i), wrapped(:, i))
-                  if (.not. (span < room*room)) then
-                     wrapped(:, i) = nearest_image(cell, inv_cell, raw(:, i))
-                  end if
-               end do
-               return
-            end if
-         end if
+         status = rgpot_minimage_wrap(cell, every_axis, raw, int(n, c_size_t), nearest)
+         if (status == 0_c_int) return
       end if
-      do i = 1_ip, n
-         wrapped(:, i) = nearest_image(cell, inv_cell, raw(:, i))
-      end do
-   end subroutine wrap_legs
+      status = rgpot_minimage_nearest(cell, every_axis, raw, int(n, c_size_t), nearest)
+   end subroutine nearest_legs
 
    !> One leg: the energy it contributes and the force it puts on the site.
    !!
@@ -469,8 +390,7 @@ contains
       character(len=:), allocatable, intent(out) :: errmsg
 
       integer(ip) :: natoms, i, lone_h, slot, nleg
-      real(wp) :: inv_cell(3, 3)
-      logical :: periodic
+      integer(c_int) :: image_status
       logical, allocatable :: is_oxygen(:), usable(:)
       real(wp), allocatable :: e_site(:), leg_force(:, :)
       real(wp), allocatable :: raw(:, :), wrapped(:, :)
@@ -503,8 +423,6 @@ contains
       call water_h_classify(atomic_numbers, lone_h, is_oxygen, status, errmsg)
       if (status /= 0) return
 
-      call invert_cell(cell, inv_cell, periodic)
-
       allocate (e_site(natoms), source=0.0_wp)
       allocate (leg_force(3, natoms), source=0.0_wp)
       allocate (usable(natoms), source=.true.)
@@ -518,8 +436,14 @@ contains
          leg_of(slot) = i
          raw(:, slot) = positions(:, i) - positions(:, lone_h)
       end do
-      if (periodic) then
-         call wrap_legs(cell, inv_cell, slot, raw, wrapped)
+      if (has_volume(cell)) then
+         call nearest_legs(cell, slot, raw, wrapped, image_status)
+         if (image_status /= 0_c_int) then
+            status = 4
+            errmsg = "rgpot_water_h: no nearest periodic image; the cell is too ill "// &
+                     "conditioned or a position is not finite"
+            return
+         end if
       else
          wrapped = raw
       end if

@@ -82,14 +82,8 @@ fortran_pots_cpp_sources = files('FortranPots.cc')
 fortran_kernels = static_library(
     'rgpot_fortran_kernels',
     fortran_pots_sources,
-    'water_h_image.cc',
     dependencies: [],
     fortran_args: _fpot_lib_args,
-    # Same uncontracted products as the cluster kernel. The scan is the
-    # only copy; fusing a product here would move the H-water image.
-    cpp_args: _fp_contract_off + cppc.get_supported_arguments(
-        ['-fvisibility=hidden'],
-    ),
     pic: true,
     install: false,
 )

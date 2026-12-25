@@ -12,6 +12,7 @@
 #include <cmath>
 #include <cstdint>
 #include <fstream>
+#include <limits>
 #include <sstream>
 #include <string>
 #include <vector>
@@ -448,12 +449,6 @@ extern "C" int rgpot_water_h_force(int natoms, const double *positions,
                                    const int *atomic_numbers,
                                    const double *cell, double *forces,
                                    double *energy);
-
-// The kernel's 26-image scan. The open cluster in the skewed-cell case is
-// folded with this routine, so it is the same displacement the periodic
-// evaluation uses.
-extern "C" void rgpot_water_h_image(const double *cell, const double *d,
-                                    double *out);
 #endif
 
 TEST_CASE("LJPot matches the fused scan on a wrapping slab",
@@ -894,44 +889,64 @@ TEST_CASE("A non-rigid move inside the skin matches a fresh scan",
 }
 
 #ifdef RGPOT_HAS_FORTRAN_POTS
-TEST_CASE("Skewed WaterH matches the 26-image oracle", "[fastnlist][water]") {
-  // a = (8, 0, 0), b = (7.2, 0.8, 0), c = (0, 0, 8). The oxygen at
-  // (4, 0.3, 1) has fractional length squared 17.09. A neighbour in the
-  // shell of 26 has length squared 11.49.
-  const double cell[9] = {8, 0, 0, 7.2, 0.8, 0, 0, 0, 8};
-  const int nat = 4;
-  std::vector<double> pos = {8.36, 0.99, 0.2, 6.84, 0.99, -0.1,
-                             4.0,  0.3,  1.0, 0,    0,    0};
-  const std::vector<int> z = {1, 1, 8, 1};
-  double oxygen[3];
-  rgpot_water_h_image(cell, pos.data() + 6, oxygen);
-  const double raw2 = pos[6] * pos[6] + pos[7] * pos[7] + pos[8] * pos[8];
-  const double near2 =
-      oxygen[0] * oxygen[0] + oxygen[1] * oxygen[1] + oxygen[2] * oxygen[2];
-  REQUIRE(near2 < raw2);
+TEST_CASE("WaterH takes the nearest image however the lattice is written", "[fastnlist][water]") {
+  // The reduced cell. Each written form adds whole lattice vectors to its
+  // rows, so every form spans the same lattice.
+  const double cell[9] = {12, 0, 0, 1, 12, 0, 0, 1, 12};
+  const std::vector<double> pos = {1.3,  2.1, 1.9, 0.6, 1.0, 1.1, 7.9, 7.3,
+                                   2.4,  7.1, 6.1, 1.9, 1.2, 1.3, 1.8, 7.8,
+                                   6.9,  1.6, 6.0, 6.0, 7.0};
+  const std::vector<int> z = {1, 1, 1, 1, 8, 8, 1};
+  const int nat = static_cast<int>(z.size());
+  const double *lone = pos.data() + 3 * (nat - 1);
 
-  std::vector<double> forces(pos.size(), 0.0);
-  double energy = 0.0;
-  REQUIRE(rgpot_water_h_force(nat, pos.data(), z.data(), cell, forces.data(),
-                              &energy) == 0);
-
+  // The cluster of the shortest of 7^3 explicit images of each site.
   std::vector<double> open = pos;
   for (int site = 0; site < nat - 1; ++site) {
-    double image[3];
-    const double d[3] = {pos[3 * site] - pos[9], pos[3 * site + 1] - pos[10],
-                         pos[3 * site + 2] - pos[11]};
-    rgpot_water_h_image(cell, d, image);
-    open[3 * site] = pos[9] + image[0];
-    open[3 * site + 1] = pos[10] + image[1];
-    open[3 * site + 2] = pos[11] + image[2];
+    double best = std::numeric_limits<double>::infinity();
+    for (int i = -3; i <= 3; ++i) {
+      for (int j = -3; j <= 3; ++j) {
+        for (int k = -3; k <= 3; ++k) {
+          double image[3];
+          double r2 = 0.0;
+          for (int x = 0; x < 3; ++x) {
+            image[x] = pos[3 * site + x] + i * cell[x] + j * cell[3 + x] + k * cell[6 + x];
+            r2 += (image[x] - lone[x]) * (image[x] - lone[x]);
+          }
+          if (r2 < best) {
+            best = r2;
+            std::copy_n(image, 3, open.begin() + 3 * site);
+          }
+        }
+      }
+    }
   }
-  const double zero[9] = {0, 0, 0, 0, 0, 0, 0, 0, 0};
-  std::vector<double> open_forces(pos.size(), 0.0);
-  double open_energy = 0.0;
-  REQUIRE(rgpot_water_h_force(nat, open.data(), z.data(), zero,
-                              open_forces.data(), &open_energy) == 0);
-  REQUIRE_THAT(energy - open_energy, WithinAbs(0.0, 0.0));
-  REQUIRE_THAT(max_abs(forces, open_forces), WithinAbs(0.0, 0.0));
+  const double zero[9] = {};
+  std::vector<double> want(pos.size(), 0.0);
+  double want_energy = 0.0;
+  REQUIRE(rgpot_water_h_force(nat, open.data(), z.data(), zero, want.data(), &want_energy) == 0);
+
+  const int slant[][2] = {{0, 0}, {1, 1}, {3, 2}, {-3, 3}, {25, -17}, {1000, 0}, {1000, -1000}};
+  for (const auto &[ba, cb] : slant) {
+    CAPTURE(ba, cb);
+    double written[9];
+    for (int x = 0; x < 3; ++x) {
+      written[x] = cell[x];
+      written[3 + x] = cell[3 + x] + ba * cell[x];
+      written[6 + x] = cell[6 + x] + cb * cell[3 + x];
+    }
+    std::vector<double> forces(pos.size(), 0.0);
+    double energy = 0.0;
+    REQUIRE(rgpot_water_h_force(nat, pos.data(), z.data(), written, forces.data(), &energy) == 0);
+    CHECK_THAT(energy, WithinAbs(want_energy, 1e-11));
+    CHECK_THAT(max_abs(forces, want), WithinAbs(0.0, 1e-10));
+  }
+
+  std::vector<double> broken = pos;
+  broken[0] = std::numeric_limits<double>::quiet_NaN();
+  std::vector<double> forces(pos.size(), 0.0);
+  double energy = 0.0;
+  CHECK(rgpot_water_h_force(nat, broken.data(), z.data(), cell, forces.data(), &energy) != 0);
 }
 #endif
 

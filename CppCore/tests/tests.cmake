@@ -357,8 +357,8 @@ if(MINGW AND TARGET cxx20_string_test)
     "${_rgpot_cxx20_guard}" PROPERTIES EXTERNAL_OBJECT TRUE GENERATED TRUE)
   target_sources(cxx20_string_test PRIVATE "${_rgpot_cxx20_guard}")
 endif()
-# FastNlistTest calls rgpot_water_h_force and rgpot_water_h_image directly, and
-# a shared librgpot hides the Fortran kernel archive behind --exclude-libs.
+# FastNlistTest calls rgpot_water_h_force directly, and a shared librgpot hides
+# the Fortran kernel archive behind --exclude-libs.
 if(TARGET fast_nlist_test AND TARGET rgpot_fortran_kernels)
   target_link_libraries(fast_nlist_test PRIVATE rgpot_fortran_kernels)
 endif()
