@@ -87,3 +87,49 @@ fn a_library_that_cannot_load_is_an_rpc_error() {
     );
     unsafe { rgpot_potential_free(pot) };
 }
+
+/// Compiles `tests/fixtures/mdi_thread_key.c`, an MDI Library with a cleanup
+/// for the end of the thread that called it.
+#[cfg(all(feature = "mdi", target_os = "linux"))]
+fn build_thread_key_library(directory: &std::path::Path) -> std::path::PathBuf {
+    let source =
+        std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/mdi_thread_key.c");
+    let library = directory.join("libmdi.so");
+    let target = env!("RGPOT_BUILD_TARGET");
+    let status = cc::Build::new()
+        .target(target)
+        .host(target)
+        .opt_level(0)
+        .get_compiler()
+        .to_command()
+        .args(["-shared", "-fPIC", "-pthread", "-o"])
+        .arg(&library)
+        .arg(&source)
+        .status()
+        .expect("start the C compiler");
+    assert!(status.success(), "the fixture did not compile: {status}");
+    library
+}
+
+#[cfg(all(feature = "mdi", target_os = "linux"))]
+#[test]
+fn a_thread_can_end_after_it_served_mdi() {
+    let directory = tempfile::tempdir().expect("temporary directory");
+    let library = build_thread_key_library(directory.path());
+    let message = std::thread::spawn(move || {
+        let options = c"-role ENGINE -name RGPOT -method MPI";
+        let library = std::ffi::CString::new(library.to_str().expect("UTF-8 path")).unwrap();
+        let pot = unsafe { rgpot_potential_new(unused_potential, ptr::null_mut(), None) };
+        assert!(!pot.is_null());
+        let status = unsafe { rgpot_mdi_server_start(pot, options.as_ptr(), library.as_ptr()) };
+        assert_eq!(status, rgpot_status_t::RGPOT_RPC_ERROR);
+        unsafe { rgpot_potential_free(pot) };
+        last_error()
+    })
+    .join()
+    .expect("the thread ends");
+    assert!(
+        message.contains("MDI_Init_with_options failed with MDI status 1"),
+        "unexpected message: {message}"
+    );
+}
