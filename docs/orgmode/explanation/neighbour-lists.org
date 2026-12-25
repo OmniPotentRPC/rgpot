@@ -69,6 +69,9 @@ cutoff, are then the same for every way to write the cell.
 =Neighbours=, =Table=, =Builder=, =Walk=, the image sums, EMT, MEAM and D2 all
 use it, and a cell that has the widest spacings already is searched as it is.
 The tabulated EAM of the Rust crate does the same in =eam_table.rs=.
+The Ewald and particle-mesh sums, the charges of the in-tree D4 and the lattice
+sums of MBD take the short vectors too, because a fixed number of wave vectors
+or mesh points resolves less along a longer vector.
 
 The new vectors are integer combinations of the caller's.
 A search that hands out image indices multiplies them by those integers, so the

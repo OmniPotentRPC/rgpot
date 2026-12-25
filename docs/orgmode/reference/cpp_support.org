@@ -745,6 +745,17 @@ entry says otherwise.
   sum_i m_i recip[i].
 - Errors :: none.
 
+*** =rgpot::lr::ShortCell=
+
+- Inputs :: =short_cell(box)= takes a row-major cell of nine values.
+- Units :: Angstrom.
+- Outputs :: =box=, the vectors a reciprocal sum works in, and =partner=, the
+  caller's vector of the same rank in length for each of them.
+  The caller's vectors come back unless the shorter ones are at most as long,
+  rank by rank.
+- Errors :: =short_cell= throws =std::invalid_argument= for a null cell and for
+  one that =nlist::reduceCell= refuses.
+
 *** =rgpot::lr::Neumaier=
 
 - Inputs :: values added with =add(x)= or another accumulator.

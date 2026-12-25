@@ -14980,12 +14980,14 @@ for `DSF`.
 (order 3 to 16).
 `short_cutoff` and `skin` set the pair list.
 `periodic` is ignored by `DSF`.
-Keep `cutoff` below the shortest lattice vector of a periodic cell.
-With a shorter cell the pair list holds each atom with both of its own images,
-and the real-space loop counts each listed pair once.
-A rock-salt cell of 8 ions (edge 5.64 Angstrom) with `alpha` 0.30 and `cutoff`
-12 gave -34.606 eV, whereas the 64-ion cell of the example below gives the
-Madelung energy of the same crystal, -35.694 eV per 8 ions.
+`cutoff` may exceed the shortest lattice vector: a rock-salt cell of 8 ions and
+the 64-ion cell of the example below give the same energy per ion.
+`kmax` and `grid` count along the lattice vectors, so what they resolve depends
+on the lengths of the vectors.
+A cell written with slanted vectors, such as `b + 17 a` in place of `b`, is
+summed in the shorter vectors of the same lattice.
+The `grid` counts then follow the lengths: the count given for the longest
+vector goes to the longest of the shorter ones.
 The force call throws
 `std::invalid_argument` for a `cutoff` or `alpha` that is not positive, for `kmax` below 1 with `Ewald`, and for `spline_order`
 outside 3 to 16 with `SPME`.
@@ -15273,9 +15275,10 @@ for the in-tree `D4` kernel.
 Zero for `lib_disp2`, `lib_disp3` and `lib_cn` keeps the library or in-tree
 default.
 `periodic` must be true for a periodic cell, and as for `LrCoulomb` the `cutoff`
-must stay below the shortest lattice vector: for a one-species fcc argon cell of
-edge 5.26 Angstrom with `cutoff` 7, `QDO` gave -0.0907 eV per atom, while the 2
-x 2 x 2 and 3 x 3 x 3 supercells gave -0.0842 eV per atom.
+may exceed the shortest lattice vector.
+The `mbd_k` mesh divides the reciprocal vectors of the cell as it is written, so
+a mesh other than Gamma samples other points when the same lattice is written
+with other vectors.
 
 The constants of the models are in the source, not in a config field.
 
@@ -17185,6 +17188,9 @@ cutoff, are then the same for every way to write the cell.
 `Neighbours`, `Table`, `Builder`, `Walk`, the image sums, EMT, MEAM and D2 all
 use it, and a cell that has the widest spacings already is searched as it is.
 The tabulated EAM of the Rust crate does the same in `eam_table.rs`.
+The Ewald and particle-mesh sums, the charges of the in-tree D4 and the lattice
+sums of MBD take the short vectors too, because a fixed number of wave vectors
+or mesh points resolves less along a longer vector.
 
 The new vectors are integer combinations of the caller's.
 A search that hands out image indices multiplies them by those integers, so the
@@ -22648,6 +22654,8 @@ class.
   `std::invalid_argument` when `cutoff` or `alpha` is not positive, when `kmax` is below 1 with `Ewald`, and when `spline_order`
   is outside 3 to 16 with `SPME`.
   SPME raises a `grid` entry below 4 to 4.
+  A cell with slanted vectors is summed in shorter vectors of the same lattice,
+  and the `grid` counts go to them in the order of their lengths.
 
 #### `rgpot::lr::DispersionConfig`
 
@@ -28701,6 +28709,17 @@ entry says otherwise.
   `fractional` computes s = r H^-1, and the physical wave vector is k = 2 pi
   sum_i m_i recip[i].
 - Errors :: none.
+
+#### `rgpot::lr::ShortCell`
+
+- Inputs :: `short_cell(box)` takes a row-major cell of nine values.
+- Units :: Angstrom.
+- Outputs :: `box`, the vectors a reciprocal sum works in, and `partner`, the
+  caller's vector of the same rank in length for each of them.
+  The caller's vectors come back unless the shorter ones are at most as long,
+  rank by rank.
+- Errors :: `short_cell` throws `std::invalid_argument` for a null cell and for
+  one that `nlist::reduceCell` refuses.
 
 #### `rgpot::lr::Neumaier`
 
@@ -43491,6 +43510,8 @@ Energies and forces take less time in a sheared cell whose cutoff is several cel
 `rgpot::nlist::orderedPairs` is gone. It listed one image of each pair in an orthogonal or triclinic cell and served no potential. `rgpot::nlist::build` gives a list with every image inside the cutoff, and `rgpot::nlist::Walk` the same pairs one row at a time.
 `rgpot::nlist::NeighborList`, which `StillingerWeberSi::energyAndGradient` and `TersoffSiC::energyAndGradient` take, keeps the skin and the positions, cell and atom count of the last build. Its pair columns `lo`, `hi`, `dx`, `dy` and `dz` and the flag `use_stored` are gone, because neither kernel filled them.
 
+A periodic cell with a negative edge and other entries that are tiny but not zero, as a rotation by 180 degrees leaves them, no longer loses neighbours. The image indices of such a cell had the wrong sign, and pairs across its faces were dropped.
+
 A potential made for one element refuses every other element. `SWPot`, `EDIPPot`, `LenoskyPot` and `StillingerWeberSi` took any atom as silicon, and `EAMAlPot` took any atom as aluminium, so a germanium crystal or a silicon cell with one copper atom got the energy of pure silicon without a message. These calls now throw `std::invalid_argument` (`ValueError` in Python) with the atom, its element and the element of the potential, in single and batch calls, and for a listed atom in the staged calls of `StillingerWeberSi`. In C++, `forceImpl` and `energyAndGradient` still take a null species pointer, which names no element, so a caller that answers for the atoms itself can pass that; `operator()` and `forceBatch` refuse it.
 
 `ORCACPot` and the `orca` arm of `rgpot::makePotential` load the session interface of orcac 0.1.1 or newer, and `subprojects/orcac.wrap` fetches the release archive of 0.1.2. A liborcac with the older struct interface is refused, and the message names the version that was found and the one needed.
@@ -43505,6 +43526,11 @@ The edit link on each manual page opens its Org source. Generated reference page
 The Python CI job links pycapnp to the Cap'n Proto that `librgpot` loads, so one copy of it is in the process.
 
 The wraps of mopacc, qmcpackc and orcac fetch a release archive with its checksum in place of a git revision: mopacc 0.2.2, qmcpackc 0.2.4 and orcac 0.1.2.
+
+A periodic cell written with very slanted vectors gives the energy, forces and stress of the same lattice in short vectors, at the same cost. `rgpot-eval LJ` on four atoms with the vectors `b + 17 a` and `c + 5 a - 11 b` used all the memory of the machine and was killed, and Sutton-Chen, EMT and the tabulated EAM refused slanted forms of cells that they accept in short vectors. Every neighbour search now works in the vectors with the widest face spacings, and image indices are still those of the caller's cell.
+A cell that no choice of vectors makes usable is refused before memory is allocated: one whose vectors are so slanted that rounding hides the lattice, and one with more than 2^20 images of an atom within the cutoff.
+
+The Ewald and particle-mesh sums of `CoulombPot` and the charges of the in-tree D4 no longer lose accuracy in a cell written with slanted vectors. Their fixed number of wave vectors or mesh points was counted along the vectors as written: for four ions with `b + 17 a` in place of `b` the energy was wrong by 1.2 eV, without an error. The sums now use the shorter vectors of the same lattice, with each mesh count kept for the vector of the same rank in length. The periodic MBD gave the right energy and now takes the same time in every form of a cell.
 
 The C++ soversion of `librgpot` is 12, and a program compiled against 3.10.0 has to be compiled again. It does not load `librgpot.so.12`. `ORCACConfig` has the new field `keep_files`, and the exported `ORCACPot` constructor takes that struct by value. `nlist::NeighborList` has no pair columns, so it and `TersoffSiC`, which holds one, are smaller.
 

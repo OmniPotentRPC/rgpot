@@ -194,6 +194,7 @@ EMTPotTest | tests core | unit emt_pot_test EMTPotTest.cc fp_contract=off |
 EMTPerAtomTest | tests core | unit emt_per_atom_test EMTPerAtomTest.cc |
 StressOnRequestTest | tests core | unit stress_on_request_test StressOnRequestTest.cc |
 StressOnRequestLongRangeTest | tests core long_range | unit stress_on_request_lr_test StressOnRequestLongRangeTest.cc |
+LongRangeSlantedCellTest | tests core long_range | unit long_range_slanted_test LongRangeSlantedCellTest.cc | @long_range
 StressOnRequestEamTableTest | tests core eam_table | unit stress_on_request_eam_table_test StressOnRequestEamTableTest.cc |
 StressOnRequestFortranTest | tests core fortran | unit stress_on_request_fortran_test StressOnRequestFortranTest.cc |
 EAMCellPotTest | tests core | unit eam_cell_pot_test EAMCellPotTest.cc fp_contract=off |

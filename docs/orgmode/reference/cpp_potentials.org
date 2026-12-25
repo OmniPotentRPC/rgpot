@@ -676,6 +676,8 @@ class.
   =std::invalid_argument= when =cutoff= or =alpha= is not positive, when =kmax= is below 1 with =Ewald=, and when =spline_order=
   is outside 3 to 16 with =SPME=.
   SPME raises a =grid= entry below 4 to 4.
+  A cell with slanted vectors is summed in shorter vectors of the same lattice,
+  and the =grid= counts go to them in the order of their lengths.
 
 *** =rgpot::lr::DispersionConfig=
 
