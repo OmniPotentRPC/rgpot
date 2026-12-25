@@ -43535,6 +43535,10 @@ Energies and forces take less time in a sheared cell whose cutoff is several cel
 `rgpot::nlist::orderedPairs` is gone. It listed one image of each pair in an orthogonal or triclinic cell and served no potential. `rgpot::nlist::build` gives a list with every image inside the cutoff, and `rgpot::nlist::Walk` the same pairs one row at a time.
 `rgpot::nlist::NeighborList`, which `StillingerWeberSi::energyAndGradient` and `TersoffSiC::energyAndGradient` take, keeps the skin and the positions, cell and atom count of the last build. Its pair columns `lo`, `hi`, `dx`, `dy` and `dz` and the flag `use_stored` are gone, because neither kernel filled them.
 
+`meson install` puts only headers and the Cap'n Proto schemas under
+`include/rgpot`, as the CMake install does. It also shipped build files, notes,
+number tables and test data from the source tree.
+
 On Linux the installed `rgpot-lj`, `rgpot-ipi-driver` and `rgpot-mdi`, `librgpot_cuh2` and the engine plugins that link `librgpot` start with no `LD_LIBRARY_PATH`. `meson install` left them without a run path, so they stopped with `librgpot.so.12: cannot open shared object file` in any prefix the system does not search. The run path is relative, so a prefix can be moved.
 
 `MetatomicPot` evaluates a slab or a wire, a cell in which one or two rows are zero. Such a cell failed with `a periodic box has zero volume`.

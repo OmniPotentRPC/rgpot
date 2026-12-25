@@ -4,8 +4,9 @@
 """Self-test for check_installed_sources.py on staged install trees.
 
 The check runs `meson install --destdir` and fails when a staged file is
-an implementation source. A .py file is allowed only inside the installed
-rgpot package directory. These cases stage a tree with a stand-in meson
+an implementation source, or when include/rgpot holds anything but headers
+and schemas. A .py file is allowed only inside the installed rgpot
+package directory. These cases stage a tree with a stand-in meson
 that copies a fixed tree into the destdir, run the script against it, and
 check the exit status and the files it names.
 """
@@ -45,6 +46,8 @@ FAKE_MESON = textwrap.dedent(
 LEGIT = [
     "usr/lib/librgpot.so.1",
     "usr/include/rgpot/types.h",
+    "usr/include/rgpot/rpc/Potentials.capnp",
+    "usr/share/doc/rgpot/README.md",
     f"{PLATLIB}/rgpot/__init__.py",
     f"{PLATLIB}/rgpot/_core.abi3.so",
     f"{PLATLIB}/rgpot/ase/__init__.py",
@@ -119,6 +122,29 @@ class StagedInstallCheck(unittest.TestCase):
         stray = "usr/include/rgpot/leak.py"
         proc = self.run_check([*LEGIT, stray])
         self.assertRejects(proc, stray)
+
+    def test_other_files_under_the_include_tree_are_rejected(self) -> None:
+        stray = [
+            "usr/include/rgpot/EMT/meson.build",
+            "usr/include/rgpot/LongRange/D3Tables.inc",
+            "usr/include/rgpot/UmaPot/README.md",
+        ]
+        proc = self.run_check([*LEGIT, *stray])
+        self.assertRejects(proc, *stray)
+
+    def test_list_names_every_file_that_is_not_a_header(self) -> None:
+        tree = self.stage(
+            ["types.h", "Potential.hpp", "EMT/meson.build", "EMT/EMTPot.cc"]
+        )
+        proc = subprocess.run(
+            [sys.executable, str(SCRIPT), "--list", str(tree)],
+            stdout=subprocess.PIPE,
+            text=True,
+        )
+        self.assertEqual(proc.returncode, 0)
+        self.assertEqual(
+            proc.stdout.splitlines(), ["EMT/EMTPot.cc", "EMT/meson.build"]
+        )
 
     def test_module_is_rejected_without_a_package_directory(self) -> None:
         proc = self.run_check(LEGIT, python_dir=None)
