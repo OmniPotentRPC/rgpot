@@ -113,8 +113,8 @@ private:
     return bound ? ntohs(addr.sin_port) : -1;
   }
 
-  /// A server of one call at a time prints @p line before it binds its port,
-  /// so the line alone does not say that a client gets through.
+  /// Waits for @p line, which the server prints once its port is bound, and
+  /// for a connection to it.
   void awaitStart(const std::string &line) {
     const auto deadline =
         std::chrono::steady_clock::now() + std::chrono::seconds(60);

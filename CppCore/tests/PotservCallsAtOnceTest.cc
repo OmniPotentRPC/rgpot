@@ -475,10 +475,13 @@ TEST_CASE("potserv refuses a --jobs it cannot use", "[potserv]") {
 }
 
 TEST_CASE("potserv exits when its port is taken", "[potserv]") {
-  const PotservProcess first("LJ", {"--jobs", "2"});
+  const std::string jobs = GENERATE("1", "2");
+  CAPTURE(jobs);
+  const PotservProcess first("LJ", {"--jobs", jobs});
   REQUIRE(first.running());
-  const PotservProcess second("LJ", {"--jobs", "2"}, first.port());
+  const PotservProcess second("LJ", {"--jobs", jobs}, first.port());
   CHECK(second.exitStatus() == 1);
+  CHECK_THAT(second.output(), ContainsSubstring("in use"));
   CHECK_THAT(second.output(), !ContainsSubstring("Server running"));
 }
 

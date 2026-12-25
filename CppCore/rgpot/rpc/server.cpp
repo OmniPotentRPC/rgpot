@@ -7,7 +7,7 @@
  * This file implements a basic RPC server which exposes toy potentials over a
  * network interface. A potential that may have several instances in one
  * process computes several calls at once (CallsAtOnce.hpp). Every other one is
- * served by an @c EzRpcServer on the thread of @c main, one call at a time.
+ * served on the thread of @c main, one call at a time.
  */
 
 #include <algorithm>
@@ -21,8 +21,9 @@
 #include <thread>
 #include <vector>
 
-#include <capnp/ez-rpc.h>
 #include <capnp/message.h>
+#include <capnp/rpc-twoparty.h>
+#include <kj/async-io.h>
 #include <kj/debug.h>
 
 #ifdef RGPOT_POTSERV_MPI
@@ -714,6 +715,23 @@ using MakePotential = std::function<std::unique_ptr<rgpot::PotentialBase>()>;
 }
 #endif // !_WIN32
 
+/// Serves @p pot on this thread, one call at a time. Returns only by an
+/// exception, when the port cannot be bound. An @c EzRpcServer binds inside
+/// its event loop, where that failure ends the process.
+[[noreturn]] void serveInTurn(Potential::Client pot, int port,
+                              const std::string &pot_type) {
+  auto io = kj::setupAsyncIo();
+  capnp::TwoPartyServer server(kj::mv(pot));
+  auto listener = io.provider->getNetwork()
+                      .parseAddress("localhost", static_cast<unsigned>(port))
+                      .wait(io.waitScope)
+                      ->listen();
+  std::cout << "Server running on port " << port << " with " << pot_type
+            << " potential." << std::endl;
+  server.listen(*listener).wait(io.waitScope);
+  KJ_UNREACHABLE;
+}
+
 [[nodiscard]] int hardwareThreads() {
   return std::max(1, static_cast<int>(std::thread::hardware_concurrency()));
 }
@@ -1122,13 +1140,8 @@ int runServer(int argc, char *argv[]
     }
     channel = &session;
 #endif
-    capnp::EzRpcServer server(kj::heap<GenericPotImpl>(std::move(nw), channel),
-                              "localhost", port);
-    auto &waitScope = server.getWaitScope();
-    std::cout << "Server running on port " << port << " with " << pot_type
-              << " potential." << std::endl;
-    kj::NEVER_DONE.wait(waitScope);
-    return 0;
+    serveInTurn(kj::heap<GenericPotImpl>(std::move(nw), channel), port,
+                pot_type);
   } else if (pot_type == "CP2K") {
 #ifdef RGPOT_HAS_CP2K
     std::cout << "Loading CP2K potential (dlopen libcp2kc_rgpot)..."
@@ -1157,13 +1170,8 @@ int runServer(int argc, char *argv[]
     }
     channel = &session;
 #endif
-    capnp::EzRpcServer server(kj::heap<GenericPotImpl>(std::move(cp), channel),
-                              "localhost", port);
-    auto &waitScope = server.getWaitScope();
-    std::cout << "Server running on port " << port << " with " << pot_type
-              << " potential." << std::endl;
-    kj::NEVER_DONE.wait(waitScope);
-    return 0;
+    serveInTurn(kj::heap<GenericPotImpl>(std::move(cp), channel), port,
+                pot_type);
 #else
     std::cerr << "Error: this potserv was built without CP2K; rebuild with "
                  "-Dwith_cp2k=enabled (CMake: -DRGPOT_WITH_CP2K=ON) against "
@@ -1198,13 +1206,8 @@ int runServer(int argc, char *argv[]
     }
     channel = &session;
 #endif
-    capnp::EzRpcServer server(kj::heap<GenericPotImpl>(std::move(cp), channel),
-                              "localhost", port);
-    auto &waitScope = server.getWaitScope();
-    std::cout << "Server running on port " << port << " with " << pot_type
-              << " potential." << std::endl;
-    kj::NEVER_DONE.wait(waitScope);
-    return 0;
+    serveInTurn(kj::heap<GenericPotImpl>(std::move(cp), channel), port,
+                pot_type);
   } else {
     std::cerr << "Error: Unknown potential type '" << pot_type << "'"
               << std::endl;
@@ -1227,15 +1230,8 @@ int runServer(int argc, char *argv[]
   }
 #endif
 
-  capnp::EzRpcServer server(
-      kj::heap<GenericPotImpl>(std::move(potential_to_use)), "localhost", port);
-
-  auto &waitScope = server.getWaitScope();
-  std::cout << "Server running on port " << port << " with " << pot_type
-            << " potential." << std::endl;
-  kj::NEVER_DONE.wait(waitScope);
-
-  return 0;
+  serveInTurn(kj::heap<GenericPotImpl>(std::move(potential_to_use)), port,
+              pot_type);
 }
 
 int main(int argc, char **argv) {

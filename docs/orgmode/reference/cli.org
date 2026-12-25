@@ -59,6 +59,7 @@ potserv <port> <PotentialType> [--jobs <N>]
 - Errors :: fewer than two arguments print the usage with the names of this
   build and exit with 1.
   A port that is not an integer prints a notice and falls back to 12345.
+  A port that another program holds exits with 1 and the reason.
   An unknown type, a type this build lacks, or an =IPI= type without an address
   exits with 1.
   So does a =--jobs= without a positive number.
