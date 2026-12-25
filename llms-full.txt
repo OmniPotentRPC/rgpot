@@ -2532,9 +2532,9 @@ It compares `Quantum En.` and the `.trr` forces with `rgpot-eval` on the same
 frame for Lennard-Jones argon, Sutton-Chen platinum in a triclinic box, Tersoff
 silicon and the CuNi `EAMTable` alloy (with `-Dwith_eam_table=true`).
 It also checks the engine route, a QM subset, an isolated cluster with
-`CELL NONE` in a run and in `mdrun -rerun` of frames far apart, a run on four
-OpenMP threads and the conserved energy of 2500-step NVE runs, and that bad
-inputs stop `mdrun`.
+`CELL NONE` in a run and in `mdrun -rerun` of frames far apart, a slab between
+two walls with `CELL XY`, a run on four OpenMP threads and the conserved energy
+of 2500-step NVE runs, and that bad inputs stop `mdrun`.
 The NVE runs use switched Lennard-Jones, Tersoff and `EAMTable`: `SuttonChen` is
 truncated without a switch, so its energy jumps when a pair crosses the cutoff.
 
@@ -40117,14 +40117,14 @@ section.
 The keys `grompp` checks stay as CP2K has them.
 The `&RGPOT` keys are:
 
-| Key                     | Value                                                |
-|-------------------------|------------------------------------------------------|
-| `POTENTIAL` Name        | a name from `potential_names`                   |
-| `OPTIONS` key value ... | its options in Angstrom and eV; may repeat           |
-| `ENGINE` path           | an `rgpot_engine_*` library, instead of `POTENTIAL`  |
-| `CONFIG` path           | the engine's Cap'n Proto parameters message          |
-| `CELL` PERIODIC or NONE | the GROMACS box as the cell, or an isolated region   |
-| `EMBEDDING` NONE        | accept charged MM atoms that do not act on QM atoms  |
+| Key                     | Value                                               |
+|-------------------------|-----------------------------------------------------|
+| `POTENTIAL` Name        | a name from `potential_names`                  |
+| `OPTIONS` key value ... | its options in Angstrom and eV; may repeat          |
+| `ENGINE` path           | an `rgpot_engine_*` library, instead of `POTENTIAL` |
+| `CONFIG` path           | the engine's Cap'n Proto parameters message         |
+| `CELL` value            | PERIODIC, XY or NONE: see Units and cell            |
+| `EMBEDDING` NONE        | accept charged MM atoms that do not act on QM atoms |
 
 Exactly one of `POTENTIAL` and `ENGINE` is required.
 `OPTIONS` go with `POTENTIAL` and `CONFIG` with `ENGINE`.
@@ -40186,6 +40186,12 @@ step the QM atoms are wrapped into the GROMACS box, which goes to the potential
 as the cell, triclinic or not.
 GROMACS 2024 and 2025 send the box transposed and 2026 does not; a GROMACS box
 is lower triangular, so the library tells the two apart from the zeros.
+A run with `pbc = xy` and two walls needs `CELL XY`.
+GROMACS does not tell the library which `pbc` it uses, so with the default the
+slab interacts with its own images along z, without an error.
+`CELL XY` keeps the first two vectors of the box and gives the potential a third
+one along z, of at least 100 Angstrom and of twice the height of the QM atoms
+plus the cutoff plus 10 Angstrom.
 `CELL NONE`, the default for a potential with free boundaries, takes the QM
 region as isolated.
 The first step makes a region split by the box whole: it grows from the first QM
@@ -40339,8 +40345,8 @@ void cp2k_create_force_env(force_env_t *new_force_env, const char *input_file_pa
 - Errors :: more than 16 live force environments, a null or empty
   `input_file_path`, an input or PDB file that does not parse, a backend that
   does not open, a charge or multiplicity the backend does not take,
-  `CELL PERIODIC` with a backend that has free boundaries, and charged MM atoms
-  without `EMBEDDING NONE`.
+  `CELL PERIODIC` or `CELL XY` with a backend that has free boundaries, and
+  charged MM atoms without `EMBEDDING NONE`.
 
 #### `cp2k_create_force_env_comm`
 
@@ -40454,8 +40460,8 @@ void cp2k_calc_energy_force(force_env_t force_env);
 - Outputs :: none; one rgpot evaluation of the QM atoms, with the cell chosen as
   under Units and cell.
 - Errors :: an unknown handle, a call before `cp2k_set_positions`, a singular
-  box, `CELL PERIODIC` without a box, a failed evaluation, or a non-finite
-  energy.
+  box, `CELL PERIODIC` or `CELL XY` without a box, a failed evaluation, or a
+  non-finite energy.
 
 #### `cp2k_calc_energy`
 
@@ -43430,6 +43436,9 @@ towncrier marker.
 
 The GROMACS drop-in keeps a QM region longer than half the box whole with `CELL NONE`.
 Before, the first step put each atom at the image nearest the first atom, so the far end of a chain ended up on the wrong side and its forces were wrong.
+
+The GROMACS drop-in takes `CELL XY` for runs with `pbc = xy` and two walls: the potential is periodic along x and y only.
+With the default cell a slab in such a run interacted with its own images along z, without an error, because GROMACS does not tell the library which `pbc` it uses.
 
 The GROMACS drop-in keeps an isolated QM region (`CELL NONE`) whole in every frame of `mdrun -rerun`.
 It placed each atom at the image nearest its position in the frame before, so a region that had moved or turned far between two frames came apart, and its energy and forces were wrong without an error.
