@@ -16421,12 +16421,11 @@ minor 0, layout 1 when that symbol is absent.
 Because engine minor bumps add optional exports that the host probes with
 `dlsym` (such as
 `rgpot_engine_last_components` and `rgpot_engine_component_name` in minor 5,
-`rgpot_engine_unload_policy` in minor 7, and `rgpot_engine_taylor_jet` in minor
-11), the Rust loader's `RgpotEngineAbiStamp::serves(host)` accepts any plugin
-with the same major and layout revision whose minor is at most the host's
-(`ENGINE_ABI_MINOR`), resolving optional exports only when present and reporting
-them as absent otherwise, while rejecting plugins whose minor is newer than the
-host's.
+`rgpot_engine_unload_policy` in minor 7, `rgpot_engine_taylor_jet` in minor 11,
+and
+`rgpot_engine_set_periodic` in minor 12), the Rust loader's `RgpotEngineAbiStamp::serves(host)` accepts any plugin with the same major and layout revision whose minor is at most the host's (`ENGINE_ABI_MINOR`),
+resolving optional exports only when present and reporting them as absent
+otherwise, while rejecting plugins whose minor is newer than the host's.
 Minor 8 adds the negative code `RGPOT_ENGINE_ERR_LOCK` (-2) for a failed engine
 or handle lock.
 It exports no new symbol and changes no struct, so the layout revision stays at 1.
@@ -29154,6 +29153,12 @@ The C ABI of these types is in [Neighbour-list C ABI](https://rgpot.rgoswami.me/
   `model_path` whose SHA-256 identifies the loaded model (empty without a model file), and the optional hooks `set_charge_spin(charge, spin)`, `set_num_threads(intra_op, inter_op)`, `select_orbitals(key)`
   and `copy_orbitals(from_key, to_key)`.
   An empty hook means the backend does not support that setting.
+  `range` is the distance, in Angstrom, beyond which two atoms do not interact,
+  or 0 for a kernel that keeps the nearest image and has no cutoff; the adapter
+  sizes the cell along an open direction by it, and refuses open directions when
+  it is empty.
+  `mirror` says that the kernel reflects the atoms in a plane through the
+  origin.
 - Errors :: `set_charge_spin` throws `Unsupported`, before changing anything,
   for a value it cannot take.
 
@@ -34148,10 +34153,10 @@ Every library above except
 `rgpot_engine_hvp`, `rgpot_engine_taylor_jet`, `rgpot_engine_abi_stamp`,
 `rgpot_engine_abi_compatible`, `rgpot_engine_name`, `rgpot_engine_version`, `rgpot_engine_model_digest`,
 `rgpot_engine_caps`,
-`rgpot_engine_last_error`, `rgpot_engine_set_num_threads`, `rgpot_engine_set_charge_spin`, `rgpot_engine_select_orbitals`,
-`rgpot_engine_copy_orbitals`, `rgpot_engine_last_components`,
-`rgpot_engine_component_name`, `rgpot_engine_set_cache` and
-`rgpot_engine_cache_counts`.
+`rgpot_engine_last_error`, `rgpot_engine_set_num_threads`, `rgpot_engine_set_charge_spin`, `rgpot_engine_set_periodic`,
+`rgpot_engine_select_orbitals`, `rgpot_engine_copy_orbitals`,
+`rgpot_engine_last_components`, `rgpot_engine_component_name`,
+`rgpot_engine_set_cache` and `rgpot_engine_cache_counts`.
 Only `libcomposite_engine` has components; the others report none.
 `libpotlibc_engine` and `libcoupled_well_engine` export the stamp,
 compatibility, name, version, caps, last-error, analytic-HVP and batch symbols;
@@ -34282,7 +34287,7 @@ require the symbol for a plugin to load.
 - Units :: none.
 - Outputs :: three `unsigned short` fields:
   `abi_major` (`RGPOT_ENGINE_ABI_VERSION`, 1),
-  `abi_minor` (`RGPOT_ENGINE_ABI_MINOR`, 11) and
+  `abi_minor` (`RGPOT_ENGINE_ABI_MINOR`, 12) and
   `layout_revision` (`RGPOT_ENGINE_ABI_LAYOUT_REVISION`, 1).
 - Errors :: none.
 
@@ -34313,6 +34318,7 @@ Minor 7 adds `rgpot_engine_unload_policy`, `RGPOT_ENGINE_UNLOAD_RESIDENT` and
 Minor 11 adds
 `rgpot_engine_taylor_jet`, `RgpotEngineDerivativeReport` and the trailing `RgpotEngineCaps.jet_order`
 field.
+Minor 12 adds `rgpot_engine_set_periodic`.
 The version does not cover the Cap'n Proto params schema, the tensor runtime the
 engine links, or the model.
 
@@ -34630,7 +34636,8 @@ Reading does not clear the message.
 A successful `rgpot_engine_force`,
 `rgpot_engine_force_batch`, `rgpot_engine_hvp`, `rgpot_engine_taylor_jet`,
 `rgpot_engine_set_num_threads`, `rgpot_engine_set_charge_spin`,
-`rgpot_engine_select_orbitals` or `rgpot_engine_copy_orbitals` clears it.
+`rgpot_engine_set_periodic`, `rgpot_engine_select_orbitals` or
+`rgpot_engine_copy_orbitals` clears it.
 Under concurrent calls on one handle, a success in one call may clear a failure
 message written by another before the reader observes it.
 Errors of `rgpot_engine_create` go to its `errbuf`.
@@ -34713,6 +34720,41 @@ UMA stores the values and passes them to the model at the next evaluation.
 Skala applies them to NWChem at once.
 Metatomic stores them for the next evaluations of a model that reads them; see
 Charge and spin below.
+Must not run concurrently with another call on the same handle.
+
+#### `rgpot_engine_set_periodic`
+
+```c
+int rgpot_engine_set_periodic(RgpotEnginePot *pot, const int periodic[3]);
+```
+
+- Inputs :: `pot`, a handle; `periodic`, one flag for each row of the box:
+  nonzero when the system repeats along that row, 0 when the direction is open.
+- Units :: none.
+- Outputs :: 0 on success; the next evaluations follow the flags.
+- Errors :: returns 1 for a null `pot` (no message) or a null `periodic`.
+  Returns 3 for flags the backend cannot follow, with the reason in
+  `rgpot_engine_last_error`; the flags in force do not change.
+  With an open direction, an evaluation returns 2 when a periodic row is zero or
+  not finite, when two periodic rows are parallel, or when a coordinate is not
+  finite.
+
+Optional symbol.
+A slab has one open direction, a wire two and a cluster three.
+A new handle repeats along all three rows, and three nonzero flags bring that
+back; both leave the box as the host passed it.
+The engine does not read the row of an open direction, so it may be zero.
+It puts a vector there that is orthogonal to the periodic rows and long enough
+that no atom meets an image across it.
+The atoms are not wrapped along an open direction: atoms placed a cell vector
+apart along it are far apart.
+Force, batch, Hessian-vector and Taylor-jet calls all follow the flags, and one
+setting serves every system of a batch.
+
+`libclassical_engine` follows the flags for its periodic potentials.
+A backend whose potential is not periodic accepts three zero and three nonzero
+flags, answers the same for both, and returns 3 for a mix.
+Every other periodic backend returns 3 for an open direction.
 Must not run concurrently with another call on the same handle.
 
 #### `rgpot_engine_select_orbitals`
@@ -35671,7 +35713,7 @@ a host that does call `dlclose` on them leaves them mapped.
 
 - `ENGINE_ERR_LOCK` :: Rust constant for `RGPOT_ENGINE_ERR_LOCK` (-2).
 - `ENGINE_ABI_VERSION`, `ENGINE_ABI_MINOR`,
-  `ENGINE_ABI_LAYOUT_REVISION` :: Host ABI identity (`1`, `11`, `1`) matching `RGPOT_ENGINE_ABI_VERSION`,
+  `ENGINE_ABI_LAYOUT_REVISION` :: Host ABI identity (`1`, `12`, `1`) matching `RGPOT_ENGINE_ABI_VERSION`,
   `RGPOT_ENGINE_ABI_MINOR` and `RGPOT_ENGINE_ABI_LAYOUT_REVISION`.
 - `ENGINE_UNLOAD_RESIDENT`, `ENGINE_UNLOAD_SAFE`,
   `ENGINE_UNLOAD_POLICY_MINOR` :: `RGPOT_ENGINE_UNLOAD_RESIDENT` (`0`),
@@ -35698,12 +35740,13 @@ a host that does call `dlclose` on them leaves them mapped.
 - `CoordTransformFn`, `AbiVersionFn`, `AvailableFn`, `AbiStampFn`, `CreateFn`,
   `DestroyFn`, `ForceFn`, `ForceBatchFn`, `HvpFn`, `TaylorJetFn`, `CapsFn`,
   `LastErrorFn`, `LastComponentsFn`, `ComponentNameFn`, `ModelStateFn`,
-  `SetCallbacksFn`, `HintFn`, `UnloadPolicyFn` :: `extern "C"` function-pointer
-  types matching the C declarations above.
+  `SetCallbacksFn`, `HintFn`, `SetPeriodicFn`, `UnloadPolicyFn` :: `extern "C"`
+  function-pointer types matching the C declarations above.
 - `EngineSymbols` :: Resolved symbol table holding required
   (`abi_version`, `create`, `destroy`, `force`) and optional (`available`, `abi_stamp`,
   `force_batch`, `hvp`, `taylor_jet`, `caps`, `last_error`, `last_components`,
-  `component_name`, `model_state`, `set_callbacks`, `hint`) function pointers.
+  `component_name`, `model_state`, `set_callbacks`, `hint`, `set_periodic`)
+  function pointers.
   The struct is
   `#[non_exhaustive]`: build it with `EngineSymbols::new` for the four required symbols and one `with_*`
   method per optional symbol, such as `with_available` or `with_hint`.
@@ -35761,6 +35804,10 @@ a host that does call `dlclose` on them leaves them mapped.
   engine, so it need not compute one.
   A variance that is negative or not finite is `EngineError::Invalid`.
   `EngineSession` has both methods too.
+- `EnginePotential::set_periodic([a, b, c])` :: Name the box rows the system repeats along through `rgpot_engine_set_periodic`.
+  `EngineSession` has the method too.
+  `EngineError::Unsupported` means that the engine lacks the symbol or cannot
+  follow the flags; the flags in force and the instance stay as they were.
 - `EngineSession` :: Owns the callbacks of one `EnginePotential`.
   It borrows a `CoordinateTransform` only for the duration of each `force` or
   `force_batch` call and never keeps it.
@@ -43476,6 +43523,8 @@ towncrier marker.
 A CMake project finds an rgpot that was built with Highway, which is the default. The installed package named `hwy::hwy` and did not look for it, so `find_package(rgpot)` failed. The package also asks for C++20, which the headers use.
 
 `D3Pot` and `D4Pot` answer the system of their last good call again after they refused another one, such as two atoms at one point. Every call for that system failed with "Dispersion model is missing" until a third system came.
+
+`rgpot_engine_set_periodic` names the cell vectors a system repeats along, so a slab, a wire or a cluster runs through the engine interface without a hand-made vacuum. The periodic potentials of `libclassical_engine` follow it, and the Rust loader has `EnginePotential::set_periodic`. A handle that never sets it repeats along all three vectors as before. The engine ABI minor is 12.
 
 The engine stub of the tests names its failing-jet backend in byte 6. Byte 4 already flags an explicit spin, so the GROMACS tests that set one were given the failing backend.
 

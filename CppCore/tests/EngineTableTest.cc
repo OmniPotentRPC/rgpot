@@ -83,6 +83,7 @@ struct Engine {
   size_t (*digest)(const RgpotEnginePot *, char *, size_t) = nullptr;
   int (*set_num_threads)(RgpotEnginePot *, int, int) = nullptr;
   int (*set_charge_spin)(RgpotEnginePot *, int, int) = nullptr;
+  int (*set_periodic)(RgpotEnginePot *, const int *) = nullptr;
   int (*select_orbitals)(RgpotEnginePot *, long long) = nullptr;
   int (*copy_orbitals)(RgpotEnginePot *, long long, long long) = nullptr;
   long (*last_components)(const RgpotEnginePot *, RgpotEngineComponent *,
@@ -135,6 +136,8 @@ bool open_engine(const std::string &key, Engine &out) {
       sym<decltype(out.set_num_threads)>(h, "rgpot_engine_set_num_threads");
   out.set_charge_spin =
       sym<decltype(out.set_charge_spin)>(h, "rgpot_engine_set_charge_spin");
+  out.set_periodic =
+      sym<decltype(out.set_periodic)>(h, "rgpot_engine_set_periodic");
   out.select_orbitals =
       sym<decltype(out.select_orbitals)>(h, "rgpot_engine_select_orbitals");
   out.copy_orbitals =
@@ -227,6 +230,268 @@ const std::vector<int> kZ = {1, 1, 1, 1, 1};
 const std::array<double, 9> kBox = {40, 0, 0, 0, 40, 0, 0, 0, 40};
 
 } // namespace
+
+namespace {
+
+struct Answer {
+  int code = -1;
+  double energy = 0.0;
+  std::vector<double> forces;
+};
+
+Answer evaluate(const Engine &e, RgpotEnginePot *pot,
+                const std::vector<double> &x, const std::vector<int> &z,
+                const std::array<double, 9> &box) {
+  Answer out;
+  out.forces.assign(x.size(), 0.0);
+  out.code = e.force(pot, static_cast<long>(z.size()), x.data(), z.data(),
+                     out.forces.data(), &out.energy, nullptr, box.data(),
+                     nullptr, nullptr);
+  return out;
+}
+
+void check_same(const Answer &got, const Answer &want, double tolerance) {
+  REQUIRE(got.code == 0);
+  REQUIRE(want.code == 0);
+  CHECK_THAT(got.energy, Catch::Matchers::WithinAbs(want.energy, tolerance));
+  for (std::size_t k = 0; k < want.forces.size(); ++k) {
+    INFO("force component " << k);
+    CHECK_THAT(got.forces[k],
+               Catch::Matchers::WithinAbs(want.forces[k], tolerance));
+  }
+}
+
+/// Two bent layers, 2.6 Angstrom apart, on the in-plane cell of kSlab.
+const std::vector<double> kLayers = {
+    0.10, 0.05, 2.00, 2.75, 0.10, 2.20, 1.60, 2.40, 1.90, 4.20, 2.50, 2.10,
+    1.40, 1.10, 4.70, 4.10, 1.20, 4.50, 2.80, 3.60, 4.60, 5.50, 3.50, 4.80};
+/// The third row is as short as the layers are high, so a kernel that is
+/// periodic along it sees the layers of the next cell.
+const std::array<double, 9> kSlab = {5.5, 0, 0, 1.3, 4.8, 0, 0.4, -0.3, 5.4};
+
+struct Case {
+  std::string name;
+  std::vector<int> z;
+  std::vector<double> x;
+};
+
+std::vector<Case> periodic_cases(const Engine &e) {
+  // Two water molecules, hydrogens first, then oxygens.
+  const std::vector<double> water = {0.76, 0.59, 1.40, -0.76, 0.59, 1.40,
+                                     3.76, 2.59, 4.10, 2.24,  2.59, 4.10,
+                                     0.00, 0.00, 1.40, 3.00,  2.00, 4.10};
+  const std::vector<int> water_z = {1, 1, 1, 1, 8, 8};
+  std::vector<double> water_h = water;
+  water_h.insert(water_h.end(), {1.5, 3.4, 2.6});
+  std::vector<double> water_pt = water;
+  water_pt.insert(water_pt.end(), {0.1, 0.2, -1.2, 2.9, 0.2, -1.2, 1.6, 2.6,
+                                   -1.2, 4.3, 2.5, -1.2});
+  const std::vector<Case> all = {
+      {"lj", std::vector<int>(8, 18), kLayers},
+      {"morse", std::vector<int>(8, 78), kLayers},
+      {"sw", std::vector<int>(8, 14), kLayers},
+      {"edip", std::vector<int>(8, 14), kLayers},
+      {"lenosky", std::vector<int>(8, 14), kLayers},
+      {"tersoff", std::vector<int>(8, 14), kLayers},
+      {"eamal", std::vector<int>(8, 13), kLayers},
+      {"fehe", std::vector<int>(8, 26), kLayers},
+      {"cuh2", {29, 29, 29, 29, 29, 29, 1, 1}, kLayers},
+      {"tip4p", water_z, water},
+      {"spce", water_z, water},
+      {"tip4p_pt", {1, 1, 1, 1, 8, 8, 78, 78, 78, 78}, water_pt},
+      {"waterh", {1, 1, 1, 1, 8, 8, 1}, water_h},
+  };
+  std::vector<Case> built;
+  for (const Case &c : all) {
+    RgpotEnginePot *pot = create(e, builtin_params(c.name));
+    // A build without the water or Fortran kernels has fewer names.
+    if (pot != nullptr) {
+      e.destroy(pot);
+      built.push_back(c);
+    }
+  }
+  return built;
+}
+
+} // namespace
+
+TEST_CASE("an open axis has no images", "[engine][classical][open-axes]") {
+  Engine e;
+  if (!open_engine("CLASSICAL", e)) {
+    SKIP("no classical engine in this build");
+  }
+  const std::vector<Case> cases = periodic_cases(e);
+  REQUIRE(cases.size() >= 2);
+  for (const Case &c : cases) {
+    INFO(c.name);
+    RgpotEnginePot *pot = create(e, builtin_params(c.name));
+    REQUIRE(pot != nullptr);
+    std::array<double, 9> cell = kSlab;
+    if (c.name == "tip4p_pt") {
+      // The metal is a mirror in z, so the third row stands on it.
+      cell[6] = cell[7] = 0.0;
+      cell[8] = 9.0;
+    }
+    const Answer never_set = evaluate(e, pot, c.x, c.z, cell);
+    REQUIRE(never_set.code == 0);
+
+    // Slab: the third row is wide by hand on one side, open on the other.
+    std::array<double, 9> wide = cell;
+    wide[6] = wide[7] = 0.0;
+    wide[8] = 300.0;
+    const Answer by_hand = evaluate(e, pot, c.x, c.z, wide);
+    const std::array<int, 3> slab = {1, 1, 0};
+    REQUIRE(e.set_periodic(pot, slab.data()) == 0);
+    check_same(evaluate(e, pot, c.x, c.z, cell), by_hand, 1e-9);
+    // The row of an open direction is not read.
+    std::array<double, 9> blank = cell;
+    blank[6] = blank[7] = blank[8] = 0.0;
+    const Answer from_blank = evaluate(e, pot, c.x, c.z, blank);
+    CHECK(from_blank.energy == evaluate(e, pot, c.x, c.z, cell).energy);
+
+    // Wire along the first row.
+    wide = {cell[0], 0, 0, 0, 300, 0, 0, 0, 300};
+    const std::array<int, 3> all = {1, 1, 1};
+    REQUIRE(e.set_periodic(pot, all.data()) == 0);
+    const Answer wire_by_hand = evaluate(e, pot, c.x, c.z, wide);
+    const std::array<int, 3> wire = {1, 0, 0};
+    REQUIRE(e.set_periodic(pot, wire.data()) == 0);
+    check_same(evaluate(e, pot, c.x, c.z, cell), wire_by_hand, 1e-9);
+
+    // Cluster.
+    wide = {300, 0, 0, 0, 300, 0, 0, 0, 300};
+    REQUIRE(e.set_periodic(pot, all.data()) == 0);
+    const Answer cluster_by_hand = evaluate(e, pot, c.x, c.z, wide);
+    const std::array<int, 3> cluster = {0, 0, 0};
+    REQUIRE(e.set_periodic(pot, cluster.data()) == 0);
+    check_same(evaluate(e, pot, c.x, c.z, cell), cluster_by_hand, 1e-9);
+
+    // Three set flags are the state of a new handle, to the last bit.
+    REQUIRE(e.set_periodic(pot, all.data()) == 0);
+    const Answer again = evaluate(e, pot, c.x, c.z, cell);
+    CHECK(again.energy == never_set.energy);
+    CHECK(again.forces == never_set.forces);
+    e.destroy(pot);
+  }
+}
+
+TEST_CASE("an LJ slab is the sum over its in-plane images",
+          "[engine][classical][open-axes]") {
+  Engine e;
+  if (!open_engine("CLASSICAL", e)) {
+    SKIP("no classical engine in this build");
+  }
+  const rgpot::LJConfig lj;
+  const auto pair = [&](double r) {
+    const double s6 = std::pow(lj.psi / r, 6);
+    return 4.0 * lj.u0 * (s6 * s6 - s6);
+  };
+  const std::vector<int> z(kLayers.size() / 3, 18);
+  double energy = 0.0;
+  std::vector<double> forces(kLayers.size(), 0.0);
+  for (std::size_t i = 0; i < z.size(); ++i) {
+    for (std::size_t j = 0; j < z.size(); ++j) {
+      for (int h = -6; h <= 6; ++h) {
+        for (int k = -6; k <= 6; ++k) {
+          std::array<double, 3> d{};
+          for (std::size_t a = 0; a < 3; ++a) {
+            d[a] = kLayers[3 * i + a] - kLayers[3 * j + a] - h * kSlab[a] -
+                   k * kSlab[3 + a];
+          }
+          const double r = std::sqrt(d[0] * d[0] + d[1] * d[1] + d[2] * d[2]);
+          if (r == 0.0 || r > lj.cutoff) {
+            continue;
+          }
+          energy += 0.5 * (pair(r) - pair(lj.cutoff));
+          const double s6 = std::pow(lj.psi / r, 6);
+          const double scale = 24.0 * lj.u0 * (2.0 * s6 * s6 - s6) / (r * r);
+          for (std::size_t a = 0; a < 3; ++a) {
+            forces[3 * i + a] += scale * d[a];
+          }
+        }
+      }
+    }
+  }
+  RgpotEnginePot *pot = create(e, builtin_params("lj"));
+  REQUIRE(pot != nullptr);
+  const std::array<int, 3> slab = {1, 1, 0};
+  REQUIRE(e.set_periodic(pot, slab.data()) == 0);
+  check_same(evaluate(e, pot, kLayers, z, kSlab), {0, energy, forces}, 1e-9);
+
+  // A batch follows the flags too, one cell for each system.
+  std::vector<double> x = kLayers;
+  x.insert(x.end(), kLayers.begin(), kLayers.end());
+  std::vector<double> boxes(kSlab.begin(), kSlab.end());
+  boxes.insert(boxes.end(), kSlab.begin(), kSlab.end());
+  boxes[17] = 0.0;
+  std::vector<double> batch(x.size(), 0.0);
+  std::array<double, 2> energies{};
+  REQUIRE(e.force_batch(pot, 2, static_cast<long>(z.size()), x.data(),
+                        z.data(), batch.data(), energies.data(), nullptr,
+                        boxes.data(), nullptr, nullptr) == 0);
+  CHECK_THAT(energies[0], Catch::Matchers::WithinAbs(energy, 1e-9));
+  CHECK_THAT(energies[1], Catch::Matchers::WithinAbs(energy, 1e-9));
+
+  // So does a Hessian-vector product: compare with the forces.
+  std::vector<double> direction(kLayers.size()), product(kLayers.size());
+  for (std::size_t k = 0; k < direction.size(); ++k) {
+    direction[k] = std::sin(1.0 + static_cast<double>(k));
+  }
+  REQUIRE(e.hvp(pot, static_cast<long>(z.size()), kLayers.data(), z.data(),
+                direction.data(), product.data(), kSlab.data()) == 0);
+  constexpr double kStep = 1e-5;
+  std::vector<double> ahead = kLayers;
+  std::vector<double> behind = kLayers;
+  for (std::size_t k = 0; k < direction.size(); ++k) {
+    ahead[k] += kStep * direction[k];
+    behind[k] -= kStep * direction[k];
+  }
+  const Answer plus = evaluate(e, pot, ahead, z, kSlab);
+  const Answer minus = evaluate(e, pot, behind, z, kSlab);
+  for (std::size_t k = 0; k < direction.size(); ++k) {
+    CHECK_THAT(product[k],
+               Catch::Matchers::WithinAbs(
+                   -(plus.forces[k] - minus.forces[k]) / (2.0 * kStep), 1e-5));
+  }
+  e.destroy(pot);
+}
+
+TEST_CASE("flags a backend cannot follow are refused",
+          "[engine][classical][open-axes]") {
+  Engine e;
+  if (!open_engine("CLASSICAL", e)) {
+    SKIP("no classical engine in this build");
+  }
+  const std::array<int, 3> slab = {1, 1, 0};
+  const std::array<int, 3> cluster = {0, 0, 0};
+  const std::array<int, 3> all = {1, 1, 1};
+  CHECK(e.set_periodic(nullptr, all.data()) == RGPOT_ENGINE_ERR_INVALID);
+
+  RgpotEnginePot *open = create(e, builtin_params("muller_brown"));
+  REQUIRE(open != nullptr);
+  CHECK(e.set_periodic(open, slab.data()) == RGPOT_ENGINE_ERR_UNSUPPORTED);
+  CHECK(error_of(e, open) ==
+        "potential is not periodic along any direction");
+  CHECK(e.set_periodic(open, cluster.data()) == 0);
+  CHECK(e.set_periodic(open, all.data()) == 0);
+  e.destroy(open);
+
+  RgpotEnginePot *lj = create(e, builtin_params("lj"));
+  REQUIRE(lj != nullptr);
+  CHECK(e.set_periodic(lj, nullptr) == RGPOT_ENGINE_ERR_INVALID);
+  REQUIRE(e.set_periodic(lj, slab.data()) == 0);
+  const std::vector<int> z(kLayers.size() / 3, 18);
+  std::array<double, 9> cell = kSlab;
+  cell[3] = 2.0 * cell[0];
+  cell[4] = cell[5] = 0.0;
+  CHECK(evaluate(e, lj, kLayers, z, cell).code == RGPOT_ENGINE_ERR_EVAL);
+  CHECK(error_of(e, lj) == "the periodic cell vectors are parallel");
+  cell[3] = 0.0;
+  CHECK(evaluate(e, lj, kLayers, z, cell).code == RGPOT_ENGINE_ERR_EVAL);
+  CHECK(error_of(e, lj) == "a periodic cell vector is zero or not finite");
+  CHECK(evaluate(e, lj, kLayers, z, kSlab).code == 0);
+  e.destroy(lj);
+}
 
 TEST_CASE("classical engine matches the directly compiled LJPot",
           "[engine][classical]") {
