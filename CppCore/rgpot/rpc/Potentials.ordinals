@@ -2214,3 +2214,9 @@ GprModelParams.PriorMean @2 enumerant morse - upstream
 GprModelParams.PosteriorSolver @0 enumerant libraryDefault - upstream
 GprModelParams.PosteriorSolver @1 enumerant hsSvd - upstream
 GprModelParams.PosteriorSolver @2 enumerant cholesky - upstream
+ForceInput @15 field periodic :List(Bool) upstream
+Capabilities @22 field openAxes :OpenAxisSupport upstream
+Capabilities.OpenAxisSupport @0 enumerant unknown - upstream
+Capabilities.OpenAxisSupport @1 enumerant unsupported - upstream
+Capabilities.OpenAxisSupport @2 enumerant supported - upstream
+Capabilities.OpenAxisSupport @3 enumerant simulationBox - upstream

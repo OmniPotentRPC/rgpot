@@ -208,6 +208,41 @@ The ASE calculator refuses stress on a fully periodic cell when the field is
 When the field is =unknown=, a stress request on a fully periodic cell is still
 sent if the server reports the stress operation.
 
+** Open axes (=ForceInput.periodic= and =Capabilities.openAxes=)
+
+Schema protocol minor 9 adds both fields.
+=ForceInput.periodic= has one flag for each row of =box=, true for a row that
+the system repeats along.
+An empty list means that it repeats along all three.
+A list of any length other than zero or three is an error.
+
+=Capabilities.openAxes= says what the server does with a false flag.
+It describes the potential that the server evaluates now, so a client reads it
+again after a =configure=.
+
+| Value           | =potserv= writes it for                                      |
+|-----------------+--------------------------------------------------------------|
+| =supported=     | potentials without images, LJ, Morse, Buckingham, SW silicon, |
+|                 | CuH2, EAMAl, D2, D2Cpmd and Metatomic                        |
+| =simulationBox= | CPMD, CP2K and QMC, which solve their equations in the box   |
+| =unsupported=   | every other periodic potential, such as a periodic D4        |
+| =unknown=       | IPI, where the driver decides                                |
+
+The Rust server and an older server leave the field =unknown=.
+A server refuses a request with a false flag when it answers =unsupported= or
+=unknown=, except an older one, which does not see the flags.
+A client therefore reads the capability before it sends an open axis.
+
+For a =supported= potential, no atom meets an image across the row of a false
+flag, and the values of that row do not count.
+With an open row there is no volume, so a request that also asks for a stress is
+refused.
+A =Composite= is =supported= when each enabled term is, and =simulationBox= when
+one term is.
+
+The handshake constants stay at 2.
+A request without flags means what it meant before.
+
 ** NWChem arm (=PotentialConfig.nwchem= / =NWChemParams=)
 
 With =potserv <port> NWChem=, pass =configure= with the =nwchem= arm set.

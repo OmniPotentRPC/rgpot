@@ -64,7 +64,7 @@ def main() -> int:
         r"energyStochastic\s+@20\s*:\s*Bool\s*=\s*false;",
         r"periodic\s+@21\s*:\s*PeriodicSupport\s*=\s*unknown;",
         r"qmcpack\s+@32\s*:\s*QmcpackParams;",
-        r"const protocolMinor :UInt16 = 8;",
+        r"const protocolMinor :UInt16 = 9;",
     ):
         if not re.search(pattern, text):
             raise AssertionError(f"the schema lacks {pattern!r} (append only)")

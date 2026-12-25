@@ -390,14 +390,25 @@ Link pycapnp to the installed copy:
 pip install --no-binary=pycapnp -C force-system-libcapnp=True pycapnp
 #+end_src
 
-A server applies the cell it is sent as a periodic one.
 The calculator sends a full cell as it is, also when =pbc= is false, because an
 electronic structure server uses it as its simulation box.
-Leave the cell out for an isolated structure, and the calculator makes a box
-that keeps the images of the structure apart.
+It names the open axes of =pbc= beside the cell, and what follows depends on
+what the server says in =Capabilities.openAxes=:
+
+- =supported=: no atom meets an image across an open axis.
+- =simulationBox=: the server solves its equations in the cell, whatever =pbc=
+  says.
+  CPMD, CP2K and QMC servers do.
+- =unsupported=: the calculator raises =CalculatorError=.
+- =unknown=, which is also what an older server means by not naming the field:
+  the calculator sends no flags and warns once that the server may count images
+  across an open axis.
+
+Without a full cell, the calculator makes a box that keeps the images of the
+structure apart, for every server.
 
 The calculator reads the server capabilities when it connects, and again before
-each stress.
+each stress and before each call with an open axis in a full cell.
 An energy or a force takes one RPC round trip.
 It always provides =energy=, =free_energy= and =forces=.
 =free_energy= equals =energy=.

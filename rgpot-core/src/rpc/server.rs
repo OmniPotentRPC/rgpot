@@ -65,6 +65,26 @@ impl Answer {
     }
 }
 
+/// Refuse a request with an open axis, and a flag list of another length than
+/// 0 or 3.
+///
+/// The callback gets a box and no flags, so it would repeat the system along
+/// every row.
+fn refuse_open_axes(fip: crate::rpc::schema::force_input::Reader<'_>) -> Result<(), CapnpError> {
+    let flags = fip.get_periodic()?;
+    match flags.len() {
+        0 => Ok(()),
+        3 if flags.iter().all(|repeats| repeats) => Ok(()),
+        3 => Err(CapnpError::failed(
+            "this server cannot leave a box row open: send no periodic flags, or three true ones"
+                .to_string(),
+        )),
+        count => Err(CapnpError::failed(format!(
+            "periodic: expected no flag or one for each of the 3 box rows, got {count}"
+        ))),
+    }
+}
+
 impl PotentialServer {
     /// Run the callback on one request.
     ///
@@ -76,6 +96,7 @@ impl PotentialServer {
         fip: crate::rpc::schema::force_input::Reader<'_>,
         require_stress: bool,
     ) -> Result<Answer, CapnpError> {
+        refuse_open_axes(fip)?;
         let want_stress = require_stress || fip.get_want_stress();
         if want_stress && self.stress_callback.is_none() {
             return Err(CapnpError::failed(
@@ -209,6 +230,7 @@ impl potential::Server for PotentialServer {
         }
         let params = pry!(params.get());
         let fip = pry!(params.get_fip());
+        pry!(refuse_open_axes(fip));
         let positions = pry!(fip.get_pos());
         let atmnrs = pry!(fip.get_atmnrs());
         let box_data = pry!(fip.get_box());
@@ -584,6 +606,61 @@ mod tests {
         let (forces, stress) = call(&p, &[0.0; 6], &[1, 1], &CELL, false, true).unwrap();
         assert_eq!(forces.len(), 6);
         assert!(stress.is_empty(), "a force-only request carries no stress");
+    }
+
+    #[test]
+    fn an_open_axis_is_refused_before_the_callback() {
+        let p = probe(false);
+        let pot = unsafe {
+            crate::c_api::potential::rgpot_potential_new(
+                probe_callback,
+                &p as *const Probe as *mut c_void,
+                None,
+            )
+        };
+        let client = capnp_rpc::new_client::<potential::Client, _>(PotentialServer {
+            callback: probe_callback,
+            stress_callback: None,
+            user_data: &p as *const Probe as *mut c_void,
+            potential: pot,
+        });
+        let fill = |mut fip: crate::rpc::schema::force_input::Builder<'_>, flags: &[bool]| {
+            fip.reborrow().init_pos(3);
+            fip.reborrow().init_atmnrs(1);
+            fip.reborrow().init_box(9);
+            let mut list = fip.init_periodic(flags.len() as u32);
+            for (i, &flag) in flags.iter().enumerate() {
+                list.set(i as u32, flag);
+            }
+        };
+        let cases: [(&[bool], Option<&str>); 6] = [
+            (&[], None),
+            (&[true, true, true], None),
+            (&[true, true, false], Some("cannot leave a box row open")),
+            (&[false, false, false], Some("cannot leave a box row open")),
+            (&[true], Some("got 1")),
+            (&[true; 9], Some("got 9")),
+        ];
+        for (flags, refusal) in cases {
+            let mut request = client.calculate_request();
+            fill(request.get().init_fip(), flags);
+            let energy = futures::executor::block_on(request.send().promise).map(|_| ());
+            let mut request = client.calculate_hvp_request();
+            fill(request.get().init_fip(), flags);
+            request.get().init_direction(3);
+            let product = futures::executor::block_on(request.send().promise).map(|_| ());
+            match refusal {
+                None => energy.expect("a system that repeats along every row"),
+                Some(text) => {
+                    for answer in [energy, product] {
+                        let error = answer.expect_err("an answer for an open axis").to_string();
+                        assert!(error.contains(text), "{error}");
+                    }
+                }
+            }
+        }
+        assert_eq!(p.calls.load(Ordering::SeqCst), 2);
+        unsafe { crate::c_api::potential::rgpot_potential_free(pot) };
     }
 
     #[test]

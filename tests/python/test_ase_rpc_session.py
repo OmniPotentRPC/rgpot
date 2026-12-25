@@ -164,7 +164,7 @@ def test_an_unasked_stress_is_kept_only_from_a_periodic_potential() -> None:
 def test_a_failed_call_asks_again() -> None:
     server = _Server("energy", "forces")
     with _OfflineCalculator(server) as calc:
-        atoms = lj_dimer()
+        atoms = lj_crystal()
         server.fail = True
         with pytest.raises(RuntimeError, match="RPC calculate failed"):
             calc.calculate(atoms, ["energy"])
