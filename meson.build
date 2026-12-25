@@ -13,6 +13,19 @@ project(
 
 host_system = host_machine.system()
 
+# Run paths of the installed programs and libraries that link librgpot.
+# They are relative, so a staged or moved prefix keeps working. ELF only:
+# Meson writes full install names on Darwin, and Windows has no run path.
+_rgpot_bin_rpath = ''
+_rgpot_lib_rpath = ''
+if host_system not in ['darwin', 'windows', 'cygwin']
+    _rgpot_bin_rpath = '$ORIGIN' / import('fs').relative_to(
+        get_option('prefix') / get_option('libdir'),
+        get_option('prefix') / get_option('bindir'),
+    )
+    _rgpot_lib_rpath = '$ORIGIN'
+endif
+
 # A test whose command is python3 gets no exe_wrapper from meson, so a
 # script that runs a cross-built program puts this in front of it.
 exe_wrapper_args = []
@@ -1284,6 +1297,21 @@ if not meson.is_subproject() and get_option('with_tests')
             depends: _installed_targets,
             kwargs: _rt_kw['installed_sources'],
         )
+        if host_system == 'linux'
+            test(
+                'installed_run_paths',
+                _install_py,
+                args: [
+                    files('CppCore/tests/check_installed_run_paths.py'),
+                    get_option('prefix') / get_option('bindir'),
+                    get_option('prefix') / get_option('libdir'),
+                    meson.project_build_root(),
+                    _install_meson.full_path(),
+                ],
+                depends: _installed_targets,
+                kwargs: _rt_kw['installed_run_paths'],
+            )
+        endif
     endif
 endif
 
