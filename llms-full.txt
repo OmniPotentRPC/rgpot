@@ -43437,6 +43437,9 @@ The `orca` arm hands the whole `PotentialConfig` to the library. From `common` i
 
 The edit link on each manual page opens its Org source. Generated reference pages without an Org chapter omit the link.
 
+`potserv` refuses a request whose positions are not three values for each atom or whose cell is not nine values, and says how many it got.
+It ignored a surplus coordinate, and with a shorter cell it read past the end of the list, so a client could get the energy of a cell that it never sent.
+
 The Python CI job links pycapnp to the Cap'n Proto that `librgpot` loads, so one copy of it is in the process.
 
 The wraps of mopacc, qmcpackc and orcac fetch a release archive with its checksum in place of a git revision: mopacc 0.2.2, qmcpackc 0.2.4 and orcac 0.1.2.
