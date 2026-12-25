@@ -1396,6 +1396,11 @@ void spme_reciprocal(const CoulombConfig &cfg, const CellGeom &cell, const doubl
     // thread on the first call corrupts the heap, so that spread stays on
     // the lead thread. Later calls use the cached scatter above.
     if (group_leader()) {
+      // The mesh still holds the potential of the call before. One thread
+      // cleared it above, and the other spreads overwrite it by plane.
+      if (nthreads > 1) {
+        std::fill(g_charge_f.begin(), g_charge_f.end(), 0.0f);
+      }
       for (std::size_t i = 0; i < n; ++i) {
         deposit(i);
       }
