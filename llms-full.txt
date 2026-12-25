@@ -23124,6 +23124,7 @@ explicit LJClusterPot(const LJClusterConfig &c);
   the energy shift infinite.
   Atomic numbers are not read.
 - Errors :: the errors of `rgpot::LJClusterConfig`.
+  The force call throws `std::invalid_argument` when a position is not finite.
   The direct all-pairs kernel throws `std::bad_alloc` when its scratch
   allocation fails.
 
@@ -23567,7 +23568,7 @@ MEAMPot(MEAMModel model, bool periodic, bool stress,
   The constructors throw it in the cases of `rgpot::MEAMConfig`, and for a
   negative atomic number.
   The force call throws it for an atomic number that no element has, for a null
-  input buffer, for a periodic cell that is singular, and for a cell so thin
+  input buffer, for a position that is not finite, for a periodic cell that is singular, and for a cell so thin
   that the image count of the reach is too large.
 
 #### `rgpot::MEAMPot::cutoff`
@@ -24112,7 +24113,8 @@ explicit D2CpmdPot(D2CpmdConfig cfg = {});
 - Outputs :: CPMD's empirical D2 energy, forces and stress.
 - Errors :: the errors of `rgpot::D2CpmdConfig`.
   The force call throws `std::invalid_argument` when the atomic numbers are
-  missing or one is outside 1 to 99, and when a non-zero cell is singular.
+  missing or one is outside 1 to 99, when a position is not finite, and when a
+  non-zero cell is singular.
 
 #### `rgpot::D2CpmdPot::config`
 
@@ -43425,6 +43427,8 @@ Energies and forces take less time in a sheared cell whose cutoff is several cel
 
 `rgpot::nlist::orderedPairs` is gone. It listed one image of each pair in an orthogonal or triclinic cell and served no potential. `rgpot::nlist::build` gives a list with every image inside the cutoff, and `rgpot::nlist::Walk` the same pairs one row at a time.
 `rgpot::nlist::NeighborList`, which `StillingerWeberSi::energyAndGradient` and `TersoffSiC::energyAndGradient` take, keeps the skin and the positions, cell and atom count of the last build. Its pair columns `lo`, `hi`, `dx`, `dy` and `dz` and the flag `use_stored` are gone, because neither kernel filled them.
+
+`MEAMPot`, `LJClusterPot` and `D2CpmdPot` throw `std::invalid_argument` for a coordinate that is NaN or infinite. They left the atom out and returned the energy of the others.
 
 A potential made for one element refuses every other element. `SWPot`, `EDIPPot`, `LenoskyPot` and `StillingerWeberSi` took any atom as silicon, and `EAMAlPot` took any atom as aluminium, so a germanium crystal or a silicon cell with one copper atom got the energy of pure silicon without a message. These calls now throw `std::invalid_argument` (`ValueError` in Python) with the atom, its element and the element of the potential, in single and batch calls, and for a listed atom in the staged calls of `StillingerWeberSi`. In C++, `forceImpl` and `energyAndGradient` still take a null species pointer, which names no element, so a caller that answers for the atoms itself can pass that; `operator()` and `forceBatch` refuse it.
 
