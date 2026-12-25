@@ -31,7 +31,7 @@ jobs:
         run: |
           set -euo pipefail
           test -f "${VENDORED}"
-          curl -fsSL -o /tmp/rgbind.hpp \
+          curl -fsSL --retry 5 --retry-connrefused -o /tmp/rgbind.hpp \
             "https://raw.githubusercontent.com/OmniPotentRPC/rgpot/${RGPOT_REF}/bind/include/rgbind/rgbind.hpp"
           if cmp -s "${VENDORED}" /tmp/rgbind.hpp; then
             echo "rgbind.hpp matches ${RGPOT_REF}"
