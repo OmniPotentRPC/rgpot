@@ -822,9 +822,7 @@ NB_MODULE(_core, m) {
           front.forceImpl(in, &out);
           return 0;
         });
-        if (!std::isfinite(out.energy)) {
-          throw rgbind::NumericalError("energy is not finite");
-        }
+        rgpot::pybind::require_finite(out.energy, forces);
         return nb::make_tuple(
             out.energy, rgpot::pybind::matrix_to_numpy(forces), out.variance);
       },

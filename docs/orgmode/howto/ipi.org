@@ -149,6 +149,7 @@ It answers =STATUS=, =INIT=, =POSDATA= and =GETFORCE= until =EXIT=.
 A server that closes the socket between messages also ends it.
 ASE does that.
 The exit code is then 0.
+An energy or a force that is not finite ends it with exit code 1.
 Every =POSDATA= must carry as many atoms as the species list.
 
 *** Cells

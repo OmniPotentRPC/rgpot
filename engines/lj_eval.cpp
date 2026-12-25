@@ -3,6 +3,7 @@
 
 #include "lj_eval.hpp"
 
+#include "finite_result.hpp"
 #include "rgpot/KeptPotential.hpp"
 #include "rgpot/LennardJones/LJPot.hpp"
 #include "rgpot/engine_c_abi.h"
@@ -131,6 +132,10 @@ int rgpot_engine_eval(const char *library, const void *config, size_t config_len
                                   forces, energy, &variance, box9, nullptr, nullptr);
   if (status != 0) {
     fail(err, err_len, "rgpot_engine_force failed");
+    return 1;
+  }
+  if (const char *what = rgpot::spec::notFinite(*energy, forces, n)) {
+    fail(err, err_len, what);
     return 1;
   }
   return 0;

@@ -1714,6 +1714,9 @@ Orthogonal and triclinic boxes both work.
 The potential sees the true cell: rows `(xprd,0,0)`, `(xy,yprd,0)` and
 `(xz,yz,zprd)`, with positions wrapped into the box and shifted by `boxlo`.
 
+A step whose energy or forces are not finite stops the run, for example with
+`pair_style rgpot: the forces are not finite`.
+
 ### MPI
 
 The style has two ways to evaluate a step.
@@ -3032,6 +3035,7 @@ With `NOPBC`, or with no cell, the atoms sit in a cube wider than twice their
 extent plus the cutoff, so no periodic image interacts.
 The box derivatives then come from the positions alone.
 
+An energy or a force that is not finite stops the run.
 PLUMED 2.9 reports an error raised during a step only as
 `An error happened while calculating`; `RGPOT` writes the reason to the PLUMED
 log first.
@@ -3993,6 +3997,7 @@ It answers `STATUS`, `INIT`, `POSDATA` and `GETFORCE` until `EXIT`.
 A server that closes the socket between messages also ends it.
 ASE does that.
 The exit code is then 0.
+An energy or a force that is not finite ends it with exit code 1.
 Every `POSDATA` must carry as many atoms as the species list.
 
 #### Cells
@@ -17930,7 +17935,7 @@ The checks run in this order and raise these exceptions:
   `std::invalid_argument` raises `ValueError`; a kernel that fails with `std::runtime_error`
   raises `RuntimeError`.
   The message is the kernel's own text.
-- A non-finite energy or a kernel `std::domain_error` raises
+- A non-finite energy or force, or a kernel `std::domain_error`, raises
   `rgpot.NumericalError`, except where an entry says otherwise.
 
 ```python
@@ -18096,8 +18101,8 @@ LJPot force is undefined for coincident atoms
 - Inputs :: the message string.
 - Units :: none.
 - Outputs :: an exception class, a subclass of `ArithmeticError`.
-  Potential calls raise it when the energy is not finite or a kernel rejects a
-  singular geometry with `std::domain_error`.
+  Potential calls raise it when the energy or a force is not finite, or a kernel
+  rejects a singular geometry with `std::domain_error`.
   `hvp` and `hvp_centre` also raise it when a force or a product is not finite.
 - Errors :: none.
 
@@ -18141,7 +18146,7 @@ evaluate_lj(positions, atom_types, box)
   array and the float 0.0.
   Each call builds an `LJPot` with the default parameters, `u0` 1 eV, `cutoff`
   15 Angstrom and `psi` 1 Angstrom.
-- Errors :: the conventions list; a non-finite energy raises
+- Errors :: the conventions list; a non-finite energy or force raises
   `rgpot.NumericalError`.
 
 #### `rgpot.neighbor_list`
@@ -18236,8 +18241,8 @@ evaluate_metatomic_dlopen(positions, atom_types, box, model_path, engine_path=''
   `MetatomicDlopen: libmetatomic_engine.so not found ...`.
   An ABI version mismatch, missing engine symbols, or a model the engine cannot
   create also raise `RuntimeError` with a `MetatomicDlopen:` message.
-  A non-finite energy raises `rgpot.NumericalError`; the conventions list the
-  input errors.
+  A non-finite energy or force raises `rgpot.NumericalError`; the conventions
+  list the input errors.
 
 #### `rgpot.default_metatomic_engine_path`
 
@@ -18509,7 +18514,7 @@ rgpot.EAMTablePot(file, format, periodic=True, stress=False, skin=1.0)
   file, a negative or non-finite `skin`, a periodic call whose cell has a face
   spacing not above twice the cutoff, or an atomic number that is in no element
   line.
-  A non-finite energy raises `rgpot.NumericalError`.
+  A non-finite energy or force raises `rgpot.NumericalError`.
 
 #### `rgpot.MEAMPot`
 
@@ -18610,7 +18615,7 @@ rgpot.EMTPot(rasmussen=False)
   No atoms raises `ValueError` (`invalid parameter: nAtoms must be positive`)
   and keeps that kernel too.
   Two atoms at the same position raise `rgpot.NumericalError`, as does a
-  non-finite energy, and both keep the cached kernel.
+  non-finite energy or force, and both keep the cached kernel.
   Any other failure from the kernel drops the cached kernel.
 
 #### `rgpot.SWPot`
@@ -19179,7 +19184,7 @@ __call__(positions, atom_types, box)
   float64 array and a float.
   The kernel runs with the interpreter released.
 - Errors :: the conventions list, plus each class's kernel errors.
-  A non-finite energy raises `rgpot.NumericalError`.
+  A non-finite energy or force raises `rgpot.NumericalError`.
 
 #### `.caps`
 
@@ -19259,7 +19264,7 @@ evaluate(positions, atom_types, box, compute_stress=False)
   A force-only call returns the same energy and forces.
   `energies` is always `None`.
   The kernel runs with the interpreter released.
-- Errors :: the conventions list; a non-finite energy raises
+- Errors :: the conventions list; a non-finite energy or force raises
   `rgpot.NumericalError`.
 
 #### `.cutoff`
@@ -29876,8 +29881,9 @@ rgpot-eval Name [key value ...] < geometry
   kernel reports a stress, a `stress` line with nine row-major values.
   Numbers carry 17 significant digits.
 - Errors :: exit status 2 for a usage error or a malformed geometry, with the
-  missing item named on standard error; 1 when the potential cannot be built or
-  throws, with its message on standard error.
+  missing item named on standard error; 1 when the potential cannot be built,
+  throws or gives a number that is not finite, with the message on standard
+  error.
 
 #### `rgpot-lj`
 
@@ -40460,8 +40466,8 @@ void cp2k_calc_energy_force(force_env_t force_env);
 - Outputs :: none; one rgpot evaluation of the QM atoms, with the cell chosen as
   under Units and cell.
 - Errors :: an unknown handle, a call before `cp2k_set_positions`, a singular
-  box, `CELL PERIODIC` or `CELL XY` without a box, a failed evaluation, or a
-  non-finite energy.
+  box, `CELL PERIODIC` or `CELL XY` without a box, a failed evaluation, or an
+  energy or a force that is not finite.
 
 #### `cp2k_calc_energy`
 
@@ -43462,6 +43468,9 @@ The `orca` arm hands the whole `PotentialConfig` to the library. From `common` i
 The edit link on each manual page opens its Org source. Generated reference pages without an Org chapter omit the link.
 
 The Python CI job links pycapnp to the Cap'n Proto that `librgpot` loads, so one copy of it is in the process.
+
+The GROMACS drop-in, `pair_style rgpot`, the PLUMED action, the i-PI and MDI drivers, `rgpot-eval`, the Python potentials and the nblib `.tpr` session stop when a force is not finite.
+A potential or an engine can return a finite energy with NaN forces and report success, and the run went on with them.
 
 The wraps of mopacc, qmcpackc and orcac fetch a release archive with its checksum in place of a git revision: mopacc 0.2.2, qmcpackc 0.2.4 and orcac 0.1.2.
 

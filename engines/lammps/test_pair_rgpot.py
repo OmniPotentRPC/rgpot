@@ -552,6 +552,23 @@ def test_refuses_other_units(tmp_path):
     assert "needs units metal" in error_of(tmp_path, commands)
 
 
+@pytest.mark.parametrize("newton", ["on", "off"])
+@pytest.mark.parametrize("mode, pair, gap, why", [
+    # A finite energy of 5e194 eV with infinite forces.
+    ("gather", "EDIP Si", 1e-160, "the forces are not finite"),
+    ("domain", "LJ u0 0.0104 psi 3.4 cutoff 6.0 Si", 1e-80, "the energy is not finite"),
+])
+def test_refuses_a_result_that_is_not_finite(tmp_path, newton, mode, pair, gap, why):
+    commands = [
+        "units metal", "atom_style atomic", "atom_modify map array", f"newton {newton}",
+        "boundary p p p", "region box block 0 20 0 20 0 20", "create_box 1 box",
+        "create_atoms 1 single 0 0 0 units box", f"create_atoms 1 single {gap} 0 0 units box",
+        "mass * 28.085", f"plugin load {PLUGIN}", f"pair_style rgpot 6.0 mode {mode}",
+        f"pair_coeff * * {pair}", "run 0",
+    ]
+    assert f"pair_style rgpot: {why}" in error_of(tmp_path, commands)
+
+
 def test_stillinger_weber_angle_refuses_centroid(tmp_path):
     """The angle term leaves the centroid stress unavailable. With
     threebody 0 the centroid stress equals the per-atom virial."""

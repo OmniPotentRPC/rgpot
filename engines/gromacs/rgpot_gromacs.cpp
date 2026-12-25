@@ -35,6 +35,7 @@
 // "rgpot-gromacs: ..." to stderr and to the output file GROMACS names, and
 // exits with status 1.
 
+#include "finite_result.hpp"
 #include "host_version.hpp"
 #include "libcp2k.h"
 #include "pot_spec.hpp"
@@ -852,6 +853,9 @@ void evaluate(Env *env) {
       die(env, "step %ld: %s returned %d: %s", env->evaluated, env->backend.c_str(), status,
           text);
     }
+    if (const char *what = rgpot::spec::notFinite(energy, env->qm_forces.data(), nq)) {
+      die(env, "step %ld: %s: %s", env->evaluated, env->backend.c_str(), what);
+    }
   } else {
     rgpot::ForceInput in{nq, env->xyz.data(), env->qm_z.data(), box};
     rgpot::ForceOut out{env->qm_forces.data(), 0.0, 0.0, {}, 0};
@@ -864,9 +868,6 @@ void evaluate(Env *env) {
           env->backend.c_str());
     }
     energy = out.energy;
-  }
-  if (!std::isfinite(energy)) {
-    die(env, "step %ld: %s returned a non-finite energy", env->evaluated, env->backend.c_str());
   }
 
   std::fill(env->forces.begin(), env->forces.end(), 0.0);

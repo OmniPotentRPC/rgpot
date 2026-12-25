@@ -35,6 +35,21 @@ def test_stillinger_weber_call_raises_numerical_error() -> None:
         rgpot.StillingerWeberSi()(positions, [14, 14], BOX)
 
 
+@pytest.mark.skipif(rgpot.EDIPPot is None, reason="this build has no EDIPPot")
+def test_forces_that_are_not_finite_raise_numerical_error() -> None:
+    # The energy is 5e194 eV and the forces overflow.
+    positions = np.array([[0.0, 0.0, 0.0], [1e-160, 0.0, 0.0]])
+    pot = rgpot.EDIPPot()
+    calls = (
+        lambda: pot(positions, [14, 14], BOX),
+        lambda: pot.evaluate(positions, [14, 14], BOX),
+        lambda: pot.evaluate_batch([positions], [[14, 14]], [BOX]),
+    )
+    for call in calls:
+        with pytest.raises(rgpot.NumericalError, match="forces are not finite"):
+            call()
+
+
 @pytest.mark.parametrize(
     "name, own",
     [
