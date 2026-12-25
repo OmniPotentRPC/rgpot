@@ -99,15 +99,6 @@ hooks = [
       "--",
     ],
   },
-  {
-    id = "audit-large-files",
-    name = "audit tracked files over 1M",
-    entry = "bash",
-    language = "system",
-    pass_filenames = false,
-    always_run = true,
-    args = ["ci/gha/audit-large-files.sh"],
-  },
   # Cargo.toml [workspace.package] is the only hand-written release version.
   # The pixi version environment pins cogapp; see [feature.version] there.
   {

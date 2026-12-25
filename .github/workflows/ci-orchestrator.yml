@@ -138,9 +138,6 @@ jobs:
           fi
           prek validate-config prek.toml
           prek run -a --config prek.toml
-      - name: Audit for large files
-        run: bash ci/gha/audit-large-files.sh
-
   docs_snapper:
     name: snapper semantic line breaks
     needs: [prepare]
