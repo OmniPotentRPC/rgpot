@@ -117,6 +117,13 @@ int check_engine_choice(const char *path, const double config[3], const double *
     std::fprintf(stderr, "the engine's own parameters, cutoff 15, gave %g: %s\n", e, err);
     return 1;
   }
+  const double coincident[6] = {0, 0, 0, 0, 0, 0};
+  if (rgpot_engine_eval(path, config, 3 * sizeof(double), coincident, z, 2, box, f, &e, err,
+                        sizeof(err)) == 0 ||
+      std::strstr(err, "rejected the geometry") == nullptr) {
+    std::fprintf(stderr, "the engine's reason is missing: %s\n", err);
+    return 1;
+  }
   if (rgpot_engine_eval("/nonexistent/libengine.so", config, 3 * sizeof(double), xyz, z, 2, box, f,
                         &e, err, sizeof(err)) == 0) {
     std::fprintf(stderr, "a library that does not exist was accepted\n");
