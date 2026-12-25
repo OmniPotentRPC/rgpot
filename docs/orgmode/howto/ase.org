@@ -244,6 +244,9 @@ That entry is not an image rule.
   When that side is not longer than twice the extent, it is twice the extent
   plus twice the cutoff instead, so a minimum-image kernel does not fold the
   cluster.
+  The side is rounded up to a multiple of 50 Angstrom.
+  Small moves of a large cluster then keep the box, and the kernel keeps its
+  neighbour list from call to call.
   Energy and forces ignore the caller's cell.
 - A mixed =pbc= (a slab or a wire) keeps the periodic cell vectors and replaces
   each non-periodic one with a padded vector orthogonal to them.
@@ -266,12 +269,16 @@ It is the same for an object built in Python and one made from a kind string.
 =D2Pot=, =D4Pot=, =D3Pot=, =MullerBrownPot=, =WaterHPot=, =D2CpmdPot=, =IPIPot=,
 =LammpsPot= and =MEAMPot= have the built-in entry 0 and are not tiled.
 The image rule for each of them is the list above.
+=D2Pot= and =MEAMPot= still publish a cutoff, and the open box is padded with
+that one.
+=ExprPot= and =SumPot= report it for a ="d2"= term as =image_cutoff=.
 A potential with no cutoff in any of these forms raises =ValueError= when the
 calculator is built.
 Assuming 0 would skip tiling, and a minimum-image kernel would then give the
 wrong energy in a short cell.
-Its cluster box is the 100 Angstrom cube while the cluster spans less than 50
-Angstrom, and twice the extent beyond that.
+The cluster box of a kernel that neither lists nor publishes a cutoff is the 100
+Angstrom cube while the cluster spans less than 50 Angstrom, and the first
+multiple of 50 Angstrom above twice the extent beyond that.
 =ljcluster=, D3 and D4 have free boundaries and raise =ValueError= for a
 periodic or partly periodic structure.
 Other kernels accept fully periodic, partly periodic and non-periodic ASE
