@@ -65,8 +65,13 @@ The random stream is held by the session: a call with the seed of the previous
 call continues it, a new seed starts a new stream, and setting positions or
 velocities ends it.
 The return value of =stepLangevin= is the number of wall reflections.
-=stepNVE= advances unconstrained deterministic velocity-Verlet updates on the
-same OpenMM Context.
+=stepNVE= advances deterministic velocity Verlet steps on the same OpenMM
+Context, without the hyperplane and the walls.
+The velocities that =setVelocities= takes and =state= returns are those at the
+time of the positions, and the kinetic energy is computed from them.
+OpenMM's own =VerletIntegrator= is leap-frog, so the session shifts the
+velocities by half a step at both ends of a call.
+A call costs two force evaluations more than its steps.
 
 The generic C ABI =rgpot_md_session_*= (=external_potentials.h=) wraps any
 engine via =rgpot_md_session_ops= or =rgpot_md_session_create= in rgpot units
@@ -89,14 +94,15 @@ The test =openmm_abi= checks the box in Angstrom, the constraint force per step,
 the errors for a short vtable, and potentials and sessions made on eight threads
 at once.
 The cases =openmm_review_*= check the equipartition, the mean force, the first
-force on the plane, seeding across calls, serialized constraints, and walls
-crossed many times.
+force on the plane, seeding across calls, serialized constraints, walls crossed
+many times, and =stepNVE= against a velocity Verlet loop, its reversal, and its
+kinetic energy.
 
 The OpenMM session test checks harmonic energy and force, samples a free
 two-particle system with unequal masses on a =3N= hyperplane against the target
 kinetic temperature, checks wall reflections, determinism across 64-bit seeds,
-unconstrained NVE after Langevin stepping, and the C ABI unit conversions and
-error handling.
+NVE without the hyperplane after Langevin stepping, and the C ABI unit
+conversions and error handling.
 It uses =Reference= in the test; applications can select =CPU= or =CUDA= through
 =OpenMMSessionConfig::platform=.
 
