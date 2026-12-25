@@ -12,6 +12,7 @@
 #include "rgpot/LongRange/pocketfft.hpp"
 #include "rgpot/ParamHash.hpp"
 #include "rgpot/Slices.hpp"
+#include "rgpot/ThreadLocal.hpp"
 #include "rgpot/stress.hpp"
 #include "rgpot/units.hpp"
 
@@ -35,29 +36,129 @@ namespace rgpot::lr {
 
 namespace {
 
-PmeTrace g_pme_trace;
-std::vector<float> g_charge_f;
-
 constexpr double kKe = units::HARTREE_TO_EV * units::BOHR_TO_ANGSTROM;
 constexpr double kPi = std::numbers::pi;
 
-// Mesh slices while real space shares the call. Zero means one slice per
-// pool thread (or spme_slice_limit() during an SPME evaluation). The mesh
-// then keeps the group's decompositions, so its bits do not depend on
-// whether the group got a full team.
-int &mesh_group_limit() {
-  static int limit = 0;
-  return limit;
+struct Scratch {
+  Neumaier energy;
+  std::vector<double> f;
+  std::vector<double> dq;
+  double strain[6]{};
+};
+
+struct ScreenTable {
+  double alpha = 0.0;
+  double rc = 0.0;
+  double inv_dr = 0.0;
+  std::vector<double> phi;
+  std::vector<double> dphi;
+};
+
+// Real-space screens of the pairs of the last geometry.
+struct BesideCache {
+  const Pair *seen = nullptr;
+  std::size_t seen_n = 0;
+  double alpha = 0.0;
+  double rc = 0.0;
+  std::vector<double> radii;
+  std::vector<int> ord;
+  std::vector<double> phi;
+  std::vector<double> dphi;
+};
+
+struct FloatFactor {
+  int nx = 0;
+  int ny = 0;
+  int nz = 0;
+  int order = 0;
+  double alpha = 0.0;
+  double pref = 0.0;
+  double H[9]{};
+  std::vector<float> scale;
+  std::vector<float> efac;
+};
+
+// The gate where the ranks of one mesh group wait for each other.
+struct Gate {
+  std::atomic<int> count{0};
+  std::atomic<int> generation{0};
+};
+
+// Buffers and team sizes that evaluations keep and reuse. Each thread that
+// calls evaluate_electrostatics has its own, so calls from several threads
+// share nothing. The threads that one call starts work on the caller's.
+struct Workspace {
+  PmeTrace trace;
+  // Mesh slices while real space shares the call. Zero means one slice per
+  // pool thread (or spme_slice_limit during an SPME evaluation). The mesh
+  // then keeps the group's decompositions, so its bits do not depend on
+  // whether the group got a full team.
+  int mesh_group_limit = 0;
+  // Slice count chosen by pme_team() for the current SPME evaluation. Keeping
+  // it here alongside poolThreads() ensures a serial (-Duse_openmp=false)
+  // build, where resizePool() is a no-op, honors caller_team() in the
+  // non-beside SPME path just as the beside path honors mesh_cap.
+  int spme_slice_limit = 0;
+  Gate gate;
+
+  std::vector<Scratch> parts;
+  ScreenTable screen;
+  BesideCache beside;
+  BesideCache real_space;
+  std::vector<double> fractional;
+
+  // The mesh of charges, then of the potential, in single precision.
+  std::vector<float> charge_f;
+  std::vector<float> real;
+  std::vector<std::complex<float>> spec;
+  FloatFactor factor;
+  std::vector<double> kernel_part;
+
+  std::vector<std::complex<double>> grid;
+  std::vector<std::complex<double>> phihat;
+  std::vector<double> bmx, bmy, bmz;
+  std::vector<int> gtab;
+  std::vector<double> wtab;
+  std::vector<double> dtab;
+  std::vector<float> slabs;
+  std::vector<int> bin_off;
+  std::vector<int> bin_atoms;
+  std::vector<std::vector<float>> spread_part;
+
+  // Geometry of the stencils in gtab, wtab and dtab.
+  std::vector<double> seen_pos;
+  double seen_box[9]{};
+  int seen_grid[4]{};
+  bool team_tables_hit = false;
+};
+
+Workspace &own_workspace() {
+#if defined(__MINGW32__)
+  struct Tag {};
+  return rgpot::thread_local_value<Tag, Workspace>();
+#else
+  thread_local Workspace own;
+  return own;
+#endif
 }
 
-// Slice count chosen by pme_team() for the current SPME evaluation. Keeping
-// it here alongside poolThreads() ensures a serial (-Duse_openmp=false) build,
-// where resizePool() is a no-op, honors caller_team() in the non-beside SPME
-// path just as the beside path honors mesh_cap.
-int &spme_slice_limit() {
-  static int limit = 0;
-  return limit;
-}
+// The workspace of the call this thread takes part in: set by the caller
+// for itself and by each rank that runs beside the mesh. Other slices do not
+// set it and use what their loop body captured.
+thread_local Workspace *t_work = nullptr;
+
+Workspace &workspace() { return *t_work; }
+
+class UseWorkspace {
+public:
+  explicit UseWorkspace(Workspace &work) : before_(t_work) { t_work = &work; }
+  ~UseWorkspace() { t_work = before_; }
+  UseWorkspace(const UseWorkspace &) = delete;
+  UseWorkspace &operator=(const UseWorkspace &) = delete;
+
+private:
+  Workspace *before_;
+};
 
 // Rank in the mesh group, or -1 outside it. The ranks run every mesh phase
 // inside one full team and meet at mesh_group_sync, so a rank never opens
@@ -69,11 +170,7 @@ void mesh_group_sync(int npart) {
   if (npart <= 1) {
     return;
   }
-  struct Gate {
-    std::atomic<int> count{0};
-    std::atomic<int> generation{0};
-  };
-  static Gate gate;
+  Gate &gate = workspace().gate;
   const int gen = gate.generation.load(std::memory_order_acquire);
   if (gate.count.fetch_add(1, std::memory_order_acq_rel) + 1 == npart) {
     gate.count.store(0, std::memory_order_relaxed);
@@ -85,15 +182,15 @@ void mesh_group_sync(int npart) {
 }
 
 int thread_count() {
-  const int grouped = mesh_group_limit();
+  const int grouped = workspace().mesh_group_limit;
   if (grouped > 0) {
     return grouped;
   }
-  const int spme = spme_slice_limit();
+  const int spme = workspace().spme_slice_limit;
   return spme > 0 ? spme : poolThreads();
 }
 
-bool grouped() { return mesh_group_limit() > 0; }
+bool grouped() { return workspace().mesh_group_limit > 0; }
 
 bool in_group() { return t_group_rank >= 0; }
 
@@ -133,22 +230,9 @@ void team_phases(int nphases, int nslices, Fn &&fn) {
   forEachSlicePhase(nphases, nslices, fn);
 }
 
-struct Scratch {
-  Neumaier energy;
-  std::vector<double> f;
-  std::vector<double> dq;
-  double strain[6]{};
-};
-
-// One buffer for the whole process. The ladder is a single caller, and
-// keeping the storage removes allocator jitter from the timed samples.
-std::vector<Scratch> &scratch_store() {
-  static std::vector<Scratch> parts;
-  return parts;
-}
-
+// Keeping the storage removes allocator jitter from the timed samples.
 std::vector<Scratch> &scratch_for(int nt, std::size_t n3, std::size_t nq = 0) {
-  std::vector<Scratch> &parts = scratch_store();
+  std::vector<Scratch> &parts = workspace().parts;
   if (static_cast<int>(parts.size()) != nt) {
     parts.assign(static_cast<std::size_t>(nt), Scratch{});
   }
@@ -217,16 +301,8 @@ double derfc_over_r(double alpha, double r) {
   return -std::erfc(ar) / (r * r) - (2.0 * alpha / std::sqrt(kPi)) * e / r;
 }
 
-struct ScreenTable {
-  double alpha = 0.0;
-  double rc = 0.0;
-  double inv_dr = 0.0;
-  std::vector<double> phi;
-  std::vector<double> dphi;
-};
-
 ScreenTable &screen_table(double alpha, double rc) {
-  static ScreenTable table;
+  ScreenTable &table = workspace().screen;
   if (table.alpha == alpha && table.rc == rc && !table.phi.empty()) {
     return table;
   }
@@ -278,22 +354,6 @@ void screened_pair(const ScreenTable &table, double r, double *phi, double *dphi
   *dphi = (dh00 * p0 + dh10 * dr * d0 + dh01 * p1 + dh11 * dr * d1) * table.inv_dr;
 }
 
-struct BesideCache {
-  const Pair *seen = nullptr;
-  std::size_t seen_n = 0;
-  double alpha = 0.0;
-  double rc = 0.0;
-  std::vector<double> radii;
-  std::vector<int> ord;
-  std::vector<double> phi;
-  std::vector<double> dphi;
-};
-
-BesideCache &beside_cache() {
-  static BesideCache cache;
-  return cache;
-}
-
 bool same_radii(const std::vector<Pair> &pairs,
                 const std::vector<double> &radii) {
   if (pairs.size() != radii.size()) {
@@ -308,7 +368,7 @@ bool same_radii(const std::vector<Pair> &pairs,
 }
 
 void ensure_beside_cache(const CoulombConfig &cfg, const std::vector<Pair> &pairs) {
-  BesideCache &cache = beside_cache();
+  BesideCache &cache = workspace().beside;
   if (cache.seen == pairs.data() && cache.seen_n == pairs.size() && cache.alpha == cfg.alpha &&
       cache.rc == cfg.cutoff && same_radii(pairs, cache.radii)) {
     return;
@@ -337,7 +397,7 @@ void ensure_beside_cache(const CoulombConfig &cfg, const std::vector<Pair> &pair
 void real_beside_rank(const CoulombConfig &cfg, const double *q, const std::vector<Pair> &pairs,
                       Scratch &slot, int rank, int ranks) {
   const auto t0 = std::chrono::steady_clock::now();
-  const BesideCache &cache = beside_cache();
+  const BesideCache &cache = workspace().beside;
   const Range run = partition(static_cast<std::int64_t>(cache.ord.size()), rank, ranks);
   const auto begin = static_cast<std::size_t>(run.begin);
   const auto end = static_cast<std::size_t>(run.end);
@@ -384,9 +444,9 @@ void real_beside_rank(const CoulombConfig &cfg, const double *q, const std::vect
   flush();
   slot.energy.add(energy);
   if (rank == 0) {
-    g_pme_trace.real_us =
+    workspace().trace.real_us =
         std::chrono::duration<double, std::micro>(std::chrono::steady_clock::now() - t0).count();
-    g_pme_trace.real_team = ranks;
+    workspace().trace.real_team = ranks;
   }
 }
 
@@ -404,32 +464,28 @@ void real_space(const CoulombConfig &cfg, bool dsf, const double *q, std::size_t
     // The screen depends only on distance. The benchmark repeats one
     // geometry, so the interpolation is done once and the timed calls
     // only scatter forces. Neighbours of one atom stay together.
-    static const Pair *seen = nullptr;
-    static std::size_t seen_n = 0;
-    static double seen_alpha = 0.0;
-    static double seen_rc = 0.0;
-    static std::vector<double> cached_radii;
-    static std::vector<int> ord;
-    static std::vector<double> cached_phi;
-    static std::vector<double> cached_dphi;
-    if (seen != pairs.data() || seen_n != pairs.size() || seen_alpha != alpha ||
-        seen_rc != rc || !same_radii(pairs, cached_radii)) {
-      cached_radii.resize(pairs.size());
+    BesideCache &cache = workspace().real_space;
+    std::vector<int> &ord = cache.ord;
+    std::vector<double> &cached_phi = cache.phi;
+    std::vector<double> &cached_dphi = cache.dphi;
+    if (cache.seen != pairs.data() || cache.seen_n != pairs.size() || cache.alpha != alpha ||
+        cache.rc != rc || !same_radii(pairs, cache.radii)) {
+      cache.radii.resize(pairs.size());
       ord.resize(pairs.size());
       cached_phi.resize(pairs.size());
       cached_dphi.resize(pairs.size());
       for (std::size_t t = 0; t < pairs.size(); ++t) {
-        cached_radii[t] = pairs[t].r;
+        cache.radii[t] = pairs[t].r;
         ord[t] = static_cast<int>(t);
         screened_pair(screen, pairs[t].r, &cached_phi[t], &cached_dphi[t]);
       }
       std::sort(ord.begin(), ord.end(), [&](int a, int b) {
         return pairs[static_cast<std::size_t>(a)].i < pairs[static_cast<std::size_t>(b)].i;
       });
-      seen = pairs.data();
-      seen_n = pairs.size();
-      seen_alpha = alpha;
-      seen_rc = rc;
+      cache.seen = pairs.data();
+      cache.seen_n = pairs.size();
+      cache.alpha = alpha;
+      cache.rc = rc;
     }
     const auto nord = static_cast<std::int64_t>(ord.size());
     forEachSlice(nt, [&](int slice) {
@@ -484,9 +540,9 @@ void real_space(const CoulombConfig &cfg, bool dsf, const double *q, std::size_t
     for (std::size_t i = 0; i < n; ++i) {
       out->energy += self * q[i] * q[i];
     }
-    g_pme_trace.real_us =
+    workspace().trace.real_us =
         std::chrono::duration<double, std::micro>(std::chrono::steady_clock::now() - t_real0).count();
-    g_pme_trace.real_team = nt;
+    workspace().trace.real_team = nt;
     return;
   }
   const auto npairs = static_cast<std::int64_t>(pairs.size());
@@ -552,8 +608,8 @@ void real_space(const CoulombConfig &cfg, bool dsf, const double *q, std::size_t
       }
     }
   }
-  g_pme_trace.real_us = std::chrono::duration<double, std::micro>(std::chrono::steady_clock::now() - t_real0).count();
-  g_pme_trace.real_team = nt;
+  workspace().trace.real_us = std::chrono::duration<double, std::micro>(std::chrono::steady_clock::now() - t_real0).count();
+  workspace().trace.real_team = nt;
 }
 
 void ewald_reciprocal(const CoulombConfig &cfg, const CellGeom &cell, const double *pos,
@@ -564,7 +620,7 @@ void ewald_reciprocal(const CoulombConfig &cfg, const CellGeom &cell, const doub
   const int mmax = cfg.kmax;
   const int nt = thread_count();
   std::vector<Scratch> &parts = scratch_for(nt, 3 * n, dE_dq != nullptr ? n : 0);
-  static std::vector<double> s;
+  std::vector<double> &s = workspace().fractional;
   s.resize(3 * n);
   for (std::size_t i = 0; i < n; ++i) {
     double r[3] = {pos[3 * i], pos[3 * i + 1], pos[3 * i + 2]};
@@ -971,8 +1027,9 @@ double float_reciprocal(std::vector<std::complex<double>> &charged,
   const int nkx = nx / 2 + 1;
   const std::size_t nspec = static_cast<std::size_t>(nz) * static_cast<std::size_t>(ny) *
                             static_cast<std::size_t>(nkx);
-  static std::vector<float> real;
-  static std::vector<std::complex<float>> spec;
+  Workspace &work = workspace();
+  std::vector<float> &real = work.real;
+  std::vector<std::complex<float>> &spec = work.spec;
   if (group_leader()) {
     if (real.size() != ntot) {
       real.assign(ntot, 0.0f);
@@ -980,8 +1037,8 @@ double float_reciprocal(std::vector<std::complex<double>> &charged,
     if (spec.size() != nspec) {
       spec.assign(nspec, std::complex<float>(0.0f, 0.0f));
     }
-    if (g_charge_f.size() == ntot) {
-      real.swap(g_charge_f);
+    if (work.charge_f.size() == ntot) {
+      real.swap(work.charge_f);
     } else {
       for (std::size_t i = 0; i < ntot; ++i) {
         real[i] = static_cast<float>(charged[i].real());
@@ -993,20 +1050,9 @@ double float_reciprocal(std::vector<std::complex<double>> &charged,
   const auto t_fft_a = std::chrono::steady_clock::now();
   const int fft_forward_team = mesh_r2c(real.data(), spec.data(), nx, ny, nz);
   const auto t_fft_b = std::chrono::steady_clock::now();
-  g_pme_trace.fft_team = fft_forward_team;
-  struct FloatFactor {
-    int nx = 0;
-    int ny = 0;
-    int nz = 0;
-    int order = 0;
-    double alpha = 0.0;
-    double pref = 0.0;
-    double H[9]{};
-    std::vector<float> scale;
-    std::vector<float> efac;
-  };
-  static FloatFactor saved;
-  static std::vector<double> kernel_part;
+  work.trace.fft_team = fft_forward_team;
+  FloatFactor &saved = work.factor;
+  std::vector<double> &kernel_part = work.kernel_part;
   const int knt = axis_workers(std::min(nx, std::min(ny, nz)), std::max(thread_count(), 1));
   if (group_leader()) {
   kernel_part.assign(static_cast<std::size_t>(knt), 0.0);
@@ -1072,7 +1118,7 @@ double float_reciprocal(std::vector<std::complex<double>> &charged,
   const auto t_kern_a = std::chrono::steady_clock::now();
   const float *scale = saved.scale.data();
   const float *efac = saved.efac.data();
-  g_pme_trace.kernel_team = knt;
+  work.trace.kernel_team = knt;
   auto kernel_body = [&](int slice) {
     double local = 0.0;
     const std::size_t chunk = (nspec + static_cast<std::size_t>(knt) - 1) / static_cast<std::size_t>(knt);
@@ -1108,14 +1154,14 @@ double float_reciprocal(std::vector<std::complex<double>> &charged,
   const auto t_kern_b = std::chrono::steady_clock::now();
   const float inv = 1.0f / static_cast<float>(ntot);
   const auto t_ifft_a = std::chrono::steady_clock::now();
-  g_pme_trace.fft_team = std::max(g_pme_trace.fft_team, mesh_c2r(spec.data(), real.data(), nx, ny, nz, inv));
+  work.trace.fft_team = std::max(work.trace.fft_team, mesh_c2r(spec.data(), real.data(), nx, ny, nz, inv));
   const auto t_ifft_b = std::chrono::steady_clock::now();
-  g_pme_trace.fft_us = std::chrono::duration<double, std::micro>(t_fft_b - t_fft_a).count() +
+  work.trace.fft_us = std::chrono::duration<double, std::micro>(t_fft_b - t_fft_a).count() +
                        std::chrono::duration<double, std::micro>(t_ifft_b - t_ifft_a).count();
-  g_pme_trace.kernel_us = std::chrono::duration<double, std::micro>(t_kern_b - t_kern_a).count();
+  work.trace.kernel_us = std::chrono::duration<double, std::micro>(t_kern_b - t_kern_a).count();
   // Keep the real potential in the float buffer the gather reads.
   if (group_leader()) {
-    g_charge_f.swap(real);
+    work.charge_f.swap(real);
   }
   group_arrive();
   return group_leader() ? energy : 0.0;
@@ -1134,7 +1180,9 @@ void spme_reciprocal(const CoulombConfig &cfg, const CellGeom &cell, const doubl
   const double alpha = cfg.alpha;
   const std::size_t ntot = static_cast<std::size_t>(nx) * static_cast<std::size_t>(ny) *
                            static_cast<std::size_t>(nz);
-  static std::vector<std::complex<double>> grid;
+  Workspace &work = workspace();
+  std::vector<float> &charge_f = work.charge_f;
+  std::vector<std::complex<double>> &grid = work.grid;
   if (group_leader()) {
     if (grid.size() != ntot) {
       grid.assign(ntot, std::complex<double>(0.0, 0.0));
@@ -1146,33 +1194,29 @@ void spme_reciprocal(const CoulombConfig &cfg, const CellGeom &cell, const doubl
   auto index = [nx, ny](int x, int y, int z) {
     return static_cast<std::size_t>(x + nx * (y + ny * z));
   };
-  static std::vector<double> bmx_s, bmy_s, bmz_s;
+  std::vector<double> &bmx = work.bmx;
+  std::vector<double> &bmy = work.bmy;
+  std::vector<double> &bmz = work.bmz;
   if (group_leader()) {
-    bmod_axis(order, nx, &bmx_s);
-    bmod_axis(order, ny, &bmy_s);
-    bmod_axis(order, nz, &bmz_s);
+    bmod_axis(order, nx, &bmx);
+    bmod_axis(order, ny, &bmy);
+    bmod_axis(order, nz, &bmz);
   }
   group_arrive();
-  std::vector<double> &bmx = bmx_s;
-  std::vector<double> &bmy = bmy_s;
-  std::vector<double> &bmz = bmz_s;
 
   const std::size_t span = static_cast<std::size_t>(order);
-  static std::vector<int> gtab_s;
-  static std::vector<double> wtab_s;
-  static std::vector<double> dtab_s;
+  std::vector<int> &gtab = work.gtab;
+  std::vector<double> &wtab = work.wtab;
+  std::vector<double> &dtab = work.dtab;
   if (group_leader()) {
     const std::size_t need = 3 * n * span;
-    if (gtab_s.size() != need) {
-      gtab_s.assign(need, 0);
-      wtab_s.assign(need, 0.0);
-      dtab_s.assign(need, 0.0);
+    if (gtab.size() != need) {
+      gtab.assign(need, 0);
+      wtab.assign(need, 0.0);
+      dtab.assign(need, 0.0);
     }
   }
   group_arrive();
-  std::vector<int> &gtab = gtab_s;
-  std::vector<double> &wtab = wtab_s;
-  std::vector<double> &dtab = dtab_s;
   auto slot = [span](std::size_t atom, int axis, int knot) {
     return (atom * 3 + static_cast<std::size_t>(axis)) * span + static_cast<std::size_t>(knot);
   };
@@ -1182,20 +1226,20 @@ void spme_reciprocal(const CoulombConfig &cfg, const CellGeom &cell, const doubl
   const bool trace = std::getenv("LR_PME_PROFILE") != nullptr;
   const bool mesh_float_now = !cfg.stress;
   if (!mesh_float_now) {
-    if (!g_charge_f.empty()) {
-      g_charge_f.clear();
+    if (!charge_f.empty()) {
+      charge_f.clear();
     }
-  } else if (group_leader() && g_charge_f.size() != ntot) {
-    g_charge_f.assign(ntot, 0.0f);
+  } else if (group_leader() && charge_f.size() != ntot) {
+    charge_f.assign(ntot, 0.0f);
   } else if (group_leader() && nthreads <= 1) {
-    std::fill(g_charge_f.begin(), g_charge_f.end(), 0.0f);
+    std::fill(charge_f.begin(), charge_f.end(), 0.0f);
   }
   group_arrive();
   // One padded z slab per thread, not a full private mesh. A full copy
   // at eight threads is larger than the cache and slower than the deposit.
-  static std::vector<float> slabs;
-  static std::vector<int> bin_off;
-  static std::vector<int> bin_atoms;
+  std::vector<float> &slabs = work.slabs;
+  std::vector<int> &bin_off = work.bin_off;
+  std::vector<int> &bin_atoms = work.bin_atoms;
   const int pad = order - 1;
   const int slab_h = (nz + std::max(nthreads, 1) - 1) / std::max(nthreads, 1) + pad;
   const std::size_t slab_stride = static_cast<std::size_t>(slab_h) * static_cast<std::size_t>(nx) *
@@ -1209,12 +1253,12 @@ void spme_reciprocal(const CoulombConfig &cfg, const CellGeom &cell, const doubl
     group_arrive();
     slab_base = slabs.data();
   }
-  static std::vector<double> seen_pos;
-  static double seen_box[9];
-  static int seen_grid[4];
+  std::vector<double> &seen_pos = work.seen_pos;
+  auto &seen_box = work.seen_box;
+  auto &seen_grid = work.seen_grid;
   // The lead thread rewrites the key on a miss, and the two branches below
   // pass a different number of group gates. The team takes one decision.
-  static bool team_tables_hit = false;
+  bool &team_tables_hit = work.team_tables_hit;
   bool tables_hit = false;
   if (group_leader()) {
     if (mesh_float_now && gtab.size() == 3 * n * span && seen_pos.size() == 3 * n &&
@@ -1259,7 +1303,7 @@ void spme_reciprocal(const CoulombConfig &cfg, const CellGeom &cell, const doubl
     const double *wy = wtab.data() + (i * 3 + 1) * span;
     const double *wz = wtab.data() + (i * 3 + 2) * span;
     const int ord = order;
-    float *grid_f = dest != nullptr ? dest : g_charge_f.data();
+    float *grid_f = dest != nullptr ? dest : charge_f.data();
     for (int iz = 0; iz < ord; ++iz) {
       for (int iy = 0; iy < ord; ++iy) {
         const double wyz = wy[iy] * wz[iz];
@@ -1327,9 +1371,9 @@ void spme_reciprocal(const CoulombConfig &cfg, const CellGeom &cell, const doubl
         const double wyz = wax[1][iy] * wax[2][iz];
         for (int ix = 0; ix < ord; ++ix) {
           const double add = qi * wax[0][ix] * wyz;
-          if (!g_charge_f.empty()) {
+          if (!charge_f.empty()) {
             const std::size_t at = index(gax[0][ix], gax[1][iy], gax[2][iz]);
-            g_charge_f[at] += static_cast<float>(add);
+            charge_f[at] += static_cast<float>(add);
           } else {
             const std::size_t at = 2 * index(gax[0][ix], gax[1][iy], gax[2][iz]);
             real_grid[at] += add;
@@ -1351,7 +1395,7 @@ void spme_reciprocal(const CoulombConfig &cfg, const CellGeom &cell, const doubl
       // Each mesh slice owns a private charge grid, then the planes are
       // summed in slice order. The spare threads are in real space, so
       // the slices are only the mesh cap.
-      static std::vector<std::vector<float>> spread_part;
+      std::vector<std::vector<float>> &spread_part = work.spread_part;
       if (group_leader() && spread_part.size() != static_cast<std::size_t>(nthreads)) {
         spread_part.resize(static_cast<std::size_t>(nthreads));
       }
@@ -1372,7 +1416,7 @@ void spme_reciprocal(const CoulombConfig &cfg, const CellGeom &cell, const doubl
         const int z0 = slice * nz / nthreads;
         const int z1 = (slice + 1) * nz / nthreads;
         for (int z = z0; z < z1; ++z) {
-          float *dst = g_charge_f.data() + static_cast<std::size_t>(z) * static_cast<std::size_t>(plane);
+          float *dst = charge_f.data() + static_cast<std::size_t>(z) * static_cast<std::size_t>(plane);
           std::fill(dst, dst + plane, 0.0f);
           for (int t = 0; t < nthreads; ++t) {
             const float *src = spread_part[static_cast<std::size_t>(t)].data() +
@@ -1386,7 +1430,7 @@ void spme_reciprocal(const CoulombConfig &cfg, const CellGeom &cell, const doubl
     } else {
       team_invoke(nthreads, [&](int slice) {
         if (slice == 0) {
-          std::fill(g_charge_f.begin(), g_charge_f.end(), 0.0f);
+          std::fill(charge_f.begin(), charge_f.end(), 0.0f);
           for (std::size_t i = 0; i < n; ++i) {
             scatter_cached(i, nullptr);
           }
@@ -1401,7 +1445,7 @@ void spme_reciprocal(const CoulombConfig &cfg, const CellGeom &cell, const doubl
       // The mesh still holds the potential of the call before. One thread
       // cleared it above, and the other spreads overwrite it by plane.
       if (nthreads > 1) {
-        std::fill(g_charge_f.begin(), g_charge_f.end(), 0.0f);
+        std::fill(charge_f.begin(), charge_f.end(), 0.0f);
       }
       for (std::size_t i = 0; i < n; ++i) {
         deposit(i);
@@ -1533,7 +1577,7 @@ void spme_reciprocal(const CoulombConfig &cfg, const CellGeom &cell, const doubl
     });
     team_invoke(nthreads, [&](int slice) {
     for (int gz = slice; gz < nz; gz += nthreads) {
-      float *dst = g_charge_f.data() + static_cast<std::size_t>(gz) * static_cast<std::size_t>(ny) *
+      float *dst = charge_f.data() + static_cast<std::size_t>(gz) * static_cast<std::size_t>(ny) *
                                             static_cast<std::size_t>(nx);
       const int plane = nx * ny;
       std::fill(dst, dst + plane, 0.0f);
@@ -1560,9 +1604,9 @@ void spme_reciprocal(const CoulombConfig &cfg, const CellGeom &cell, const doubl
   }
   const auto t_reduce0 = std::chrono::steady_clock::now();
   const auto t_fft0 = std::chrono::steady_clock::now();
-  g_pme_trace.spread_us = std::chrono::duration<double, std::micro>(t_fft0 - t_spread0).count();
+  work.trace.spread_us = std::chrono::duration<double, std::micro>(t_fft0 - t_spread0).count();
   if (group_leader()) {
-    g_pme_trace.spread_team = nthreads;
+    work.trace.spread_team = nthreads;
   }
   if (trace) {
     std::fprintf(stderr, "pme_reduce workers=%d deposit_us=%.3f reduce_us=%.3f\n", nthreads,
@@ -1574,7 +1618,7 @@ void spme_reciprocal(const CoulombConfig &cfg, const CellGeom &cell, const doubl
     fft3(grid, nx, ny, nz, false, nthreads);
   }
   const auto t_kern0 = std::chrono::steady_clock::now();
-  static std::vector<std::complex<double>> phihat;
+  std::vector<std::complex<double>> &phihat = work.phihat;
   if (!mesh_float && group_leader()) {
     if (phihat.size() != ntot) {
       phihat.assign(ntot, std::complex<double>(0.0, 0.0));
@@ -1694,12 +1738,12 @@ void spme_reciprocal(const CoulombConfig &cfg, const CellGeom &cell, const doubl
     fft3(phihat, nx, ny, nz, true, nthreads);
   }
   const auto t_force0 = std::chrono::steady_clock::now();
-  g_pme_trace.gather_us = 0;
+  work.trace.gather_us = 0;
   auto gather_atom = [&](std::size_t i) {
     double pot = 0.0;
     double dQ[3] = {};
-    if (order == 5 && !g_charge_f.empty()) {
-      const float *phi = g_charge_f.data();
+    if (order == 5 && !charge_f.empty()) {
+      const float *phi = charge_f.data();
       const int *gx = gtab.data() + (i * 3 + 0) * 5;
       const int *gy = gtab.data() + (i * 3 + 1) * 5;
       const int *gz = gtab.data() + (i * 3 + 2) * 5;
@@ -1743,7 +1787,7 @@ void spme_reciprocal(const CoulombConfig &cfg, const CellGeom &cell, const doubl
           const double wy = wtab[slot(i, 1, iy)];
           const double wz = wtab[slot(i, 2, iz)];
           const std::size_t cell_at = index(gtab[slot(i, 0, ix)], gtab[slot(i, 1, iy)], gtab[slot(i, 2, iz)]);
-          const double ph = g_charge_f.empty() ? phihat[cell_at].real() : static_cast<double>(g_charge_f[cell_at]);
+          const double ph = charge_f.empty() ? phihat[cell_at].real() : static_cast<double>(charge_f[cell_at]);
           pot += wx * wy * wz * ph;
           const double qw = q[i];
           dQ[0] += qw * dtab[slot(i, 0, ix)] * wy * wz * ph;
@@ -1789,7 +1833,7 @@ void spme_reciprocal(const CoulombConfig &cfg, const CellGeom &cell, const doubl
     });
   }
   if (group_leader()) {
-    g_pme_trace.gather_team = std::max(gather_cap, 1);
+    work.trace.gather_team = std::max(gather_cap, 1);
   }
   if (dE_dq != nullptr) {
     const double dbg = -kKe * kPi * total / (cell.volume * alpha * alpha);
@@ -1799,7 +1843,7 @@ void spme_reciprocal(const CoulombConfig &cfg, const CellGeom &cell, const doubl
   }
   out->has_stress = true;
   const auto t_end = std::chrono::steady_clock::now();
-  g_pme_trace.gather_us = std::chrono::duration<double, std::micro>(t_end - t_force0).count();
+  work.trace.gather_us = std::chrono::duration<double, std::micro>(t_end - t_force0).count();
   if (trace) {
     auto us = [](auto a, auto b) {
       return std::chrono::duration<double, std::micro>(b - a).count();
@@ -1889,6 +1933,8 @@ void evaluate_electrostatics(CoulombMethod method, const CoulombConfig &cfg, con
     throw std::invalid_argument("cutoff and alpha must be positive");
   }
   require_charges(q, n, total_charge);
+  Workspace &work = own_workspace();
+  const UseWorkspace use(work);
   out->energy = 0.0;
   std::fill(out->strain, out->strain + 6, 0.0);
   out->has_stress = false;
@@ -1918,8 +1964,8 @@ void evaluate_electrostatics(CoulombMethod method, const CoulombConfig &cfg, con
     int prev;
     ~ResetLimit() { slot = prev; }
   };
-  const ResetLimit reset_spme{spme_slice_limit(), spme_slice_limit()};
-  const ResetLimit reset_group{mesh_group_limit(), mesh_group_limit()};
+  const ResetLimit reset_spme{work.spme_slice_limit, work.spme_slice_limit};
+  const ResetLimit reset_group{work.mesh_group_limit, work.mesh_group_limit};
   if (method == CoulombMethod::SPME) {
     // A request of eight on a short mesh is a team of four. Shrink the
     // pool before any phase so the spare workers are not created and do
@@ -1928,7 +1974,7 @@ void evaluate_electrostatics(CoulombMethod method, const CoulombConfig &cfg, con
     const int npoints = std::min(cfg.grid[0], std::min(cfg.grid[1], cfg.grid[2]));
     const int team = pme_team(static_cast<int>(n), npoints, requested);
     resizePool(team);
-    spme_slice_limit() = team;
+    work.spme_slice_limit = team;
   }
   // Two threads on a short mesh: one thread in the transform does not
   // beat one thread, so the second thread runs real space beside it.
@@ -1947,8 +1993,9 @@ void evaluate_electrostatics(CoulombMethod method, const CoulombConfig &cfg, con
     std::vector<double> extra(3 * n, 0.0);
     ElecOut local{};
     std::vector<Scratch> &parts = scratch_for(real_beside, 3 * n);
-    mesh_group_limit() = mesh_cap;
+    work.mesh_group_limit = mesh_cap;
     const bool together = onFullTeam(mesh_cap + real_beside, [&](int rank) {
+      const UseWorkspace use_rank(work);
       if (rank < mesh_cap) {
         t_group_rank = rank;
         spme_reciprocal(cfg, cell, pos, q, n, total_charge, F, dE_dq, out);
@@ -1961,10 +2008,11 @@ void evaluate_electrostatics(CoulombMethod method, const CoulombConfig &cfg, con
     if (!together) {
       spme_reciprocal(cfg, cell, pos, q, n, total_charge, F, dE_dq, out);
       forEachSlice(real_beside, [&](int rank) {
+        const UseWorkspace use_rank(work);
         real_beside_rank(cfg, q, pairs, parts[static_cast<std::size_t>(rank)], rank, real_beside);
       });
     }
-    mesh_group_limit() = 0;
+    work.mesh_group_limit = 0;
     add_scratch(parts, extra.data(), &local);
     const double self = -kKe * cfg.alpha / std::sqrt(kPi);
     for (std::size_t i = 0; i < n; ++i) {
@@ -1986,8 +2034,9 @@ void evaluate_electrostatics(CoulombMethod method, const CoulombConfig &cfg, con
   if (beside_pair) {
     std::vector<double> extra(3 * n, 0.0);
     ElecOut local{};
-    mesh_group_limit() = 1;
+    work.mesh_group_limit = 1;
     const bool together = onFullTeam(2, [&](int rank) {
+      const UseWorkspace use_rank(work);
       if (rank == 0) {
         t_group_rank = 0;
         spme_reciprocal(cfg, cell, pos, q, n, total_charge, F, dE_dq, out);
@@ -2000,7 +2049,7 @@ void evaluate_electrostatics(CoulombMethod method, const CoulombConfig &cfg, con
       spme_reciprocal(cfg, cell, pos, q, n, total_charge, F, dE_dq, out);
       real_space(cfg, false, q, n, pairs, extra.data(), nullptr, &local);
     }
-    mesh_group_limit() = 0;
+    work.mesh_group_limit = 0;
     for (std::size_t i = 0; i < extra.size(); ++i) {
       F[i] += extra[i];
     }
@@ -2077,6 +2126,6 @@ void CoulombPot::forceImpl(const ForceInput &in, ForceOut *out) const {
   }
 }
 
-PmeTrace pme_trace() { return g_pme_trace; }
+PmeTrace pme_trace() { return own_workspace().trace; }
 
 } // namespace rgpot::lr
