@@ -16200,8 +16200,14 @@ one Cap'n Proto schema (`Potentials.capnp`).
 
 - `ForceInput` carries the geometry for one evaluation: positions, atomic
   numbers, the cell, and the unit strings the caller wants back.
-  It can also carry a per-step charge and spin multiplicity and a request for a
-  neighbour list.
+  It has fields for a charge and a spin multiplicity of one step, which no
+  backend reads.
+  The charge and the multiplicity belong in the configuration, so both servers
+  refuse a request that sets them.
+  A potential without a charge setting, such as `LJ`, does answer charge 0 and
+  multiplicity 1.
+  The server of the C ABI also refuses an orbital key, which only CPMD, CP2K and
+  QMCPACK behind `potserv` read.
 - `PotentialResult` carries the energy and the flat force array for that
   evaluation.
   Optional fields, such as a Hessian, a dipole or a stress tensor, are filled in
@@ -16567,6 +16573,7 @@ A program linked against soversion 9 does not load `librgpot.so.11`.
 `rgpot_potential_calculate_stress`, `rgpot_potential_set_stress_callback`, `rgpot_potential_supports_stress`
 and `rgpot_stress_out_create`.
 They are additions, no old call changes, and the layout revision stays at 1.
+Minor 13 adds `rgpot_potential_set_neutral`, also with no change to an old call.
 
 Soversion 12 changes no stamped type, so the layout hash is that of soversion 11.
 `ORCACConfig` has the new field `keep_files` in the padding after `restart`.
@@ -20966,6 +20973,19 @@ void set_stress_callback(rgpot_status_t (*callback)(
   stress; a potential whose `caps().stress` is false registers none.
 - Errors :: throws `rgpot::Error` for a NULL handle.
 
+#### `rgpot::PotentialHandle::set_neutral`
+
+```cpp
+void set_neutral(bool neutral) const;
+```
+
+- Inputs :: `neutral`, true when the potential has no charge or spin setting.
+- Units :: none.
+- Outputs :: the RPC server of this handle then answers a request that names
+  charge 0 or multiplicity 1.
+  `from_impl` declares it for the types of `hasNoChargeSetting`.
+- Errors :: throws `rgpot::Error` for a NULL handle.
+
 #### `rgpot::PotentialHandle::hvp`
 
 ```cpp
@@ -21614,6 +21634,10 @@ Every enumerator is declared in every build; whether the potential behind it is
 compiled depends on the Meson options.
 The value is part of the result-cache key, and `rgpot::PotentialBase::getType`
 returns it.
+The function `hasNoChargeSetting` beside it is true for a type that is a fixed
+function of the positions, such as `LJ` or `EAMTable`.
+It is false for a type that reads a charge or a multiplicity, and for one that
+holds another potential or program, such as `LrSum`, `Expr`, `Engine` or `IPI`.
 
 ### CppCore/rgpot/CalculatorGroup.hpp
 
@@ -32132,6 +32156,21 @@ int32_t rgpot_potential_supports_stress(const struct rgpot_potential_t *pot);
 - Outputs :: nonzero when a stress callback is registered, else 0.
 - Errors :: none.
   A NULL `pot` returns 0.
+
+#### `rgpot_potential_set_neutral`
+
+```c
+enum rgpot_status_t rgpot_potential_set_neutral(const struct rgpot_potential_t *pot,
+                                                int32_t neutral);
+```
+
+- Inputs :: `pot` a live handle; `neutral` nonzero when the potential has no
+  charge or spin setting, zero to take that back.
+- Units :: none.
+- Outputs :: the declaration is stored; a new handle has none.
+  `rgpot_rpc_server_start` answers a request that names charge 0 or
+  multiplicity 1 only for a declared handle.
+- Errors :: `RGPOT_INVALID_PARAMETER` for a NULL `pot`.
 
 #### `rgpot_potential_calculate_stress`
 
@@ -43440,6 +43479,11 @@ The edit link on each manual page opens its Org source. Generated reference page
 The Python CI job links pycapnp to the Cap'n Proto that `librgpot` loads, so one copy of it is in the process.
 
 The wraps of mopacc, qmcpackc and orcac fetch a release archive with its checksum in place of a git revision: mopacc 0.2.2, qmcpackc 0.2.4 and orcac 0.1.2.
+
+`potserv` and `rgpot_rpc_server_start` refuse a request that sets a charge or a spin multiplicity for one step.
+No backend reads these fields, so a client that asked for a cation got the energy of the configured charge and no error.
+Charge 0 and multiplicity 1 are still answered by a potential that has no charge setting, such as `LJ`; `rgpot_potential_set_neutral` declares that for a potential of your own.
+`rgpot_rpc_server_start` also refuses an orbital key, as `potserv` does for a backend without keyed orbitals.
 
 The C++ soversion of `librgpot` is 12, and a program compiled against 3.10.0 has to be compiled again. It does not load `librgpot.so.12`. `ORCACConfig` has the new field `keep_files`, and the exported `ORCACPot` constructor takes that struct by value. `nlist::NeighborList` has no pair columns, so it and `TersoffSiC`, which holds one, are smaller.
 

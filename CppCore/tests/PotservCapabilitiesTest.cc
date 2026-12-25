@@ -107,3 +107,60 @@ TEST_CASE("a backend without an arm names those that take one", "[potserv]") {
     }
   }
 }
+
+TEST_CASE("potserv refuses a setting of one request that no backend reads",
+          "[potserv]") {
+  // LJ has no charge setting. The children of a sum may have one.
+  const bool neutral = GENERATE(true, false);
+  const rgpot::tests::PotservProcess server(neutral ? "LJ" : "Composite");
+  INFO(server.output());
+  REQUIRE(server.running());
+  capnp::EzRpcClient client("localhost", server.port());
+  auto pot = client.getMain<::Potential>();
+  const auto refusal = [&](auto set) -> std::string {
+    auto request = pot.calculateRequest();
+    auto fip = request.initFip();
+    auto positions = fip.initPos(6);
+    positions.set(3, 1.2);
+    auto numbers = fip.initAtmnrs(2);
+    numbers.set(0, 1);
+    numbers.set(1, 1);
+    fip.initBox(9);
+    set(fip);
+    try {
+      request.send().wait(client.getWaitScope());
+    } catch (const kj::Exception &error) {
+      return error.getDescription().cStr();
+    }
+    return "";
+  };
+  using Catch::Matchers::ContainsSubstring;
+  CHECK(refusal([](auto) {}).empty());
+  CHECK_THAT(refusal([](auto fip) {
+               fip.setHasCharge(true);
+               fip.setCharge(1);
+             }),
+             ContainsSubstring("a charge per request is not supported"));
+  CHECK_THAT(refusal([](auto fip) {
+               fip.setHasMultiplicity(true);
+               fip.setMultiplicity(3);
+             }),
+             ContainsSubstring("a multiplicity per request is not supported"));
+  const std::string neutral_charge = refusal([](auto fip) {
+    fip.setHasCharge(true);
+    fip.setCharge(0);
+  });
+  const std::string singlet = refusal([](auto fip) {
+    fip.setHasMultiplicity(true);
+    fip.setMultiplicity(1);
+  });
+  if (neutral) {
+    CHECK(neutral_charge.empty());
+    CHECK(singlet.empty());
+  } else {
+    CHECK_THAT(neutral_charge,
+               ContainsSubstring("a charge per request is not supported"));
+    CHECK_THAT(singlet,
+               ContainsSubstring("a multiplicity per request is not supported"));
+  }
+}

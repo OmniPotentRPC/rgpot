@@ -283,6 +283,7 @@ private:
   template <typename Context>
   kj::Promise<void> calculateImpl(Context context, bool requireStress) {
     auto fip = context.getParams().getFip();
+    refuseUnreadFields(fip);
     const bool wantStress = requireStress || fip.getWantStress();
     KJ_REQUIRE(!wantStress || servesStress(),
                "the selected potential does not provide stress");
@@ -433,6 +434,20 @@ private:
     return kj::READY_NOW;
   }
 
+  /// No backend reads the charge or the multiplicity of a single request, so
+  /// an answer would be that of the configured one. A potential without a
+  /// charge setting is neutral, so it does answer charge 0 and multiplicity 1.
+  void refuseUnreadFields(const ::ForceInput::Reader &fip) const {
+    const bool neutral = rgpot::hasNoChargeSetting(m_potential->getType());
+    KJ_REQUIRE(!fip.getHasCharge() || (neutral && fip.getCharge() == 0),
+               "a charge per request is not supported: set the charge in the "
+               "configuration");
+    KJ_REQUIRE(!fip.getHasMultiplicity() ||
+                   (neutral && fip.getMultiplicity() == 1),
+               "a multiplicity per request is not supported: set the "
+               "multiplicity in the configuration");
+  }
+
 public:
   /**
    * @brief Reports what this server speaks, so a client can refuse an
@@ -504,6 +519,9 @@ public:
     KJ_REQUIRE(direction.size() == 3 * n, "direction size mismatch");
     KJ_REQUIRE(m_potential->caps().analyticHvp,
                "potential has no analytic Hessian-vector product");
+    refuseUnreadFields(fip);
+    KJ_REQUIRE(!fip.getHasOrbitalKey(),
+               "orbitalKey is not supported for a Hessian-vector product");
     const double lengthToAngstrom = rgpot::units::unit_conversion_factor(
         std::string(fip.getLengthUnit()), "angstrom");
     const double evToCaller = rgpot::units::unit_conversion_factor(
