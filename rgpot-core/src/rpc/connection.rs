@@ -17,14 +17,19 @@
 //! that goes away while it works on a call fails that call, and the next
 //! call connects again. A connection is also dropped after any failed call.
 
-use std::future::Future;
+use std::cell::RefCell;
+use std::future::{poll_fn, Future};
+use std::io;
 use std::pin::{pin, Pin};
+use std::rc::Rc;
 use std::sync::{Mutex, PoisonError};
+use std::task::{Context, Poll};
 use std::time::Duration;
 
 use capnp_rpc::{rpc_twoparty_capnp, twoparty, RpcSystem};
 use futures::future::{select, Either};
-use futures::AsyncReadExt;
+use futures::io::{BufWriter, WriteHalf};
+use futures::{AsyncReadExt, AsyncWrite};
 use tokio::runtime::Runtime;
 
 use crate::compat::Expectation;
@@ -103,12 +108,59 @@ impl Pool {
     }
 }
 
+type Stream = tokio_util::compat::Compat<tokio::net::TcpStream>;
+
+/// What waits to be sent.
+///
+/// The RPC system flushes after each message, which would cost a batch one
+/// system call, and the server one wake-up, for every request. The flush of
+/// the system therefore does nothing, and [`Connection::run`] sends what the
+/// system wrote when the system has nothing more to write.
+#[derive(Clone)]
+struct Outbox(Rc<RefCell<BufWriter<WriteHalf<Stream>>>>);
+
+/// Room for a batch of small geometries. A longer message goes to the socket
+/// directly.
+const OUTBOX_BYTES: usize = 64 << 10;
+
+impl Outbox {
+    fn new(writer: WriteHalf<Stream>) -> Self {
+        Self(Rc::new(RefCell::new(BufWriter::with_capacity(
+            OUTBOX_BYTES,
+            writer,
+        ))))
+    }
+
+    fn poll_send(&self, cx: &mut Context<'_>) -> Poll<io::Result<()>> {
+        Pin::new(&mut *self.0.borrow_mut()).poll_flush(cx)
+    }
+}
+
+impl AsyncWrite for Outbox {
+    fn poll_write(
+        self: Pin<&mut Self>,
+        cx: &mut Context<'_>,
+        bytes: &[u8],
+    ) -> Poll<io::Result<usize>> {
+        Pin::new(&mut *self.0.borrow_mut()).poll_write(cx, bytes)
+    }
+
+    fn poll_flush(self: Pin<&mut Self>, _: &mut Context<'_>) -> Poll<io::Result<()>> {
+        Poll::Ready(Ok(()))
+    }
+
+    fn poll_close(self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<io::Result<()>> {
+        Pin::new(&mut *self.0.borrow_mut()).poll_close(cx)
+    }
+}
+
 /// One connection with the runtime that drives it.
 ///
 /// The fields drop in this order, so the socket goes before its runtime.
 struct Connection {
     server: potential::Client,
     system: Pin<Box<RpcSystem<rpc_twoparty_capnp::Side>>>,
+    outbox: Outbox,
     /// The same socket, to look for a closed peer between calls.
     socket: std::net::TcpStream,
     /// What the server has been found to meet.
@@ -119,8 +171,9 @@ struct Connection {
 }
 
 // SAFETY: only the reference counts and cells of `capnp_rpc` keep the
-// compiler from deriving `Send`. Every one of them is reachable from
-// `server` and `system` alone: `open` creates both, no task is spawned, and
+// compiler from deriving `Send`, and those of `Outbox`. Every one of them is
+// reachable from `server`, `system` and `outbox` alone: `open` creates the
+// three, no task is spawned, and
 // `run` is the one place that lends out a clone of `server`, to a future
 // that is dropped before `run` returns and whose answer is `Send`. The whole
 // graph hence moves between threads as one value, and `capnp_rpc` keeps no
@@ -160,9 +213,10 @@ impl Connection {
         })?;
 
         let (reader, writer) = tokio_util::compat::TokioAsyncReadCompatExt::compat(stream).split();
+        let outbox = Outbox::new(writer);
         let network = twoparty::VatNetwork::new(
             futures::io::BufReader::new(reader),
-            futures::io::BufWriter::new(writer),
+            outbox.clone(),
             rpc_twoparty_capnp::Side::Client,
             Default::default(),
         );
@@ -171,6 +225,7 @@ impl Connection {
         Ok(Self {
             server,
             system: Box::pin(system),
+            outbox,
             socket,
             met: Vec::new(),
             process: std::process::id(),
@@ -196,10 +251,25 @@ impl Connection {
         let Self {
             server,
             system,
+            outbox,
+            socket,
             met,
             runtime,
             ..
         } = self;
+        let mut sending = true;
+        let system = poll_fn(|cx| {
+            if system.as_mut().poll(cx).is_ready() {
+                return Poll::Ready(());
+            }
+            if sending && matches!(outbox.poll_send(cx), Poll::Ready(Err(_))) {
+                // Nothing can be sent any more. The end of the stream then
+                // makes the system fail every request that waits.
+                sending = false;
+                let _ = socket.shutdown(std::net::Shutdown::Both);
+            }
+            Poll::Pending
+        });
         runtime.block_on(async {
             let call = pin!(async {
                 if !met.iter().any(|known| known.covers(want)) {
@@ -210,7 +280,7 @@ impl Connection {
                 }
                 work(server.clone()).await.map_err(CallError::Failed)
             });
-            match select(call, system.as_mut()).await {
+            match select(call, system).await {
                 Either::Left((answer, _)) => answer,
                 // The connection ended. The call sees that as its own error.
                 Either::Right((_, call)) => call.await,

@@ -60,6 +60,11 @@ path = "tests/engine.rs"
 required-features = ["engine"]
 
 [[test]]
+name = "rpc_batch"
+path = "tests/rpc_batch.rs"
+required-features = ["rpc"]
+
+[[test]]
 name = "rpc_connection"
 path = "tests/rpc_connection.rs"
 required-features = ["rpc"]

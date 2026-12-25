@@ -14,15 +14,18 @@
 //! response forces are wrapped in an **owning** DLPack tensor so the caller
 //! can free them via `rgpot_tensor_free`.
 
+use std::future::Future;
 use std::sync::{Mutex, PoisonError};
+use std::task::Poll;
 
 use capnp::Error as CapnpError;
 use dlpk::sys::DLDeviceType;
+use futures::stream::{self, StreamExt, TryStreamExt};
 
 use crate::compat::{EnergyEstimate, Expectation};
 use crate::rpc::connection::{CallError, Pool};
 use crate::rpc::schema::capabilities::Operation;
-use crate::rpc::schema::force_input;
+use crate::rpc::schema::{force_input, potential};
 use crate::tensor::{copy_f64_tensor, copy_i32_tensor, create_owned_f64_tensor};
 use crate::types::{rgpot_force_input_t, rgpot_force_out_t, rgpot_stress_out_t};
 
@@ -111,7 +114,6 @@ impl RpcClient {
         want_stress: bool,
     ) -> Result<Option<[f64; 9]>, String> {
         let geometry = unsafe { Geometry::read(input)? };
-        let n = geometry.atmnrs.len();
         let orbital_key = self.orbital_key();
 
         let mut want = crate::compat::force_input_expectation(orbital_key.is_some());
@@ -125,38 +127,53 @@ impl RpcClient {
         let answer = self
             .pool
             .call(&want, |server| async move {
-                let mut request = server.calculate_request();
-                let mut fip = request.get().init_fip();
-                geometry.write(fip.reborrow(), orbital_key);
-                fip.set_want_stress(want_stress);
-                let response = request
-                    .send()
-                    .promise
-                    .await
-                    .map_err(|e: CapnpError| format!("RPC call failed: {e}"))?;
-                let result = response
-                    .get()
-                    .map_err(|e| format!("failed to read response: {e}"))?
-                    .get_result()
-                    .map_err(|e| format!("failed to get result: {e}"))?;
-                Answer::read(result, n, want_stress)
+                request_forces(&server, &geometry, orbital_key, want_stress).await
             })
-            .map_err(|error| match error {
-                CallError::Refused(why)
-                    if orbital_key.is_some() && why.contains("protocol minor") =>
-                {
-                    format!(
-                        "ForceInput orbital key requires RPC protocol minor {}: {why}",
-                        crate::compat::ORBITAL_KEY_INTRODUCED_MINOR
-                    )
-                }
-                other => other.into(),
-            })?;
+            .map_err(|error| explain(error, orbital_key))?;
+        Ok(answer.write(output))
+    }
 
-        output.energy = answer.energy;
-        output.variance = answer.variance;
-        output.forces = create_owned_f64_tensor(answer.forces, vec![n as i64, 3]);
-        Ok(answer.stress)
+    /// Calculate many geometries in one call.
+    ///
+    /// `outputs[i]` receives what [`calculate`](Self::calculate) returns for
+    /// `inputs[i]`; the geometries may differ in size. The requests go to the
+    /// server without waiting for the replies before them, so the round trip
+    /// is paid once and not once a geometry. Any server that serves
+    /// `calculate` serves a batch.
+    ///
+    /// The batch succeeds as a whole. After an error, which names the first
+    /// geometry that failed, no output is written.
+    pub fn calculate_batch(
+        &self,
+        inputs: &[rgpot_force_input_t],
+        outputs: &mut [rgpot_force_out_t],
+    ) -> Result<(), String> {
+        if inputs.len() != outputs.len() {
+            return Err(format!(
+                "batch size mismatch: {} inputs and {} outputs",
+                inputs.len(),
+                outputs.len()
+            ));
+        }
+        let geometries = read_all(inputs)?;
+        if geometries.is_empty() {
+            return Ok(());
+        }
+        let orbital_key = self.orbital_key();
+        let want = crate::compat::force_input_expectation(orbital_key.is_some());
+        let answers = self
+            .pool
+            .call(&want, |server| async move {
+                in_flight(&geometries, |_, geometry| {
+                    request_forces(&server, geometry, orbital_key, false)
+                })
+                .await
+            })
+            .map_err(|error| explain(error, orbital_key))?;
+        for (answer, output) in answers.into_iter().zip(outputs) {
+            answer.write(output);
+        }
+        Ok(())
     }
 
     /// Ask the server for the energy and its statistical error.
@@ -206,44 +223,185 @@ impl RpcClient {
             ));
         }
         let geometry = unsafe { Geometry::read(input)? };
-        let want = Expectation {
-            required_operations: vec![
-                Operation::Energy,
-                Operation::Forces,
-                Operation::HessianVector,
-            ],
-            ..Expectation::default()
-        };
-        let product = self.pool.call(&want, |server| async move {
-            let mut request = server.calculate_hvp_request();
-            {
-                let mut root = request.get();
-                geometry.write(root.reborrow().init_fip(), None);
-                let mut direction_builder = root.init_direction(direction.len() as u32);
-                for (i, &value) in direction.iter().enumerate() {
-                    direction_builder.set(i as u32, value);
-                }
-            }
-            let response = request
-                .send()
-                .promise
-                .await
-                .map_err(|e: CapnpError| format!("RPC HVP call failed: {e}"))?;
-            let product = response
-                .get()
-                .map_err(|e| format!("failed to read HVP response: {e}"))?
-                .get_product()
-                .map_err(|e| format!("failed to read HVP product: {e}"))?;
-            if product.len() as usize != dimension {
-                return Err(format!(
-                    "HVP size mismatch: expected {dimension}, got {}",
-                    product.len()
-                ));
-            }
-            Ok(product.iter().collect::<Vec<f64>>())
+        let product = self.pool.call(&hvp_expectation(), |server| async move {
+            request_hvp(&server, &geometry, direction).await
         })?;
         Ok(product)
     }
+
+    /// Compute many analytic Hessian products in one call.
+    ///
+    /// `directions` holds one direction for each input, one after the other,
+    /// and the products are returned in the same order. Give the same input
+    /// several times for several directions at one geometry. Requests and
+    /// errors are those of [`calculate_batch`](Self::calculate_batch).
+    pub fn calculate_hvp_batch(
+        &self,
+        inputs: &[rgpot_force_input_t],
+        directions: &[f64],
+    ) -> Result<Vec<f64>, String> {
+        let geometries = read_all(inputs)?;
+        let mut rest = directions;
+        let mut each = Vec::with_capacity(geometries.len());
+        for geometry in &geometries {
+            let Some((direction, after)) = rest.split_at_checked(geometry.positions.len()) else {
+                break;
+            };
+            each.push(direction);
+            rest = after;
+        }
+        if each.len() != geometries.len() || !rest.is_empty() {
+            return Err(format!(
+                "direction size mismatch: expected {}, got {}",
+                geometries.iter().map(|g| g.positions.len()).sum::<usize>(),
+                directions.len()
+            ));
+        }
+        if geometries.is_empty() {
+            return Ok(Vec::new());
+        }
+        let products = self.pool.call(&hvp_expectation(), |server| async move {
+            in_flight(&geometries, |i, geometry| {
+                request_hvp(&server, geometry, each[i])
+            })
+            .await
+        })?;
+        Ok(products.concat())
+    }
+}
+
+/// The most requests of a batch that wait for their replies at one time.
+const MAX_IN_FLIGHT: usize = 64;
+/// The most data in those requests, unless a single geometry holds more. A
+/// server keeps every request it has not answered in memory.
+const MAX_BYTES_IN_FLIGHT: usize = 8 << 20;
+
+/// The requests that go to the server at one time. It works on them while the
+/// client writes the next ones.
+const SENT_TOGETHER: usize = 8;
+
+/// Run `request` for every geometry, several at a time, and return the
+/// answers in the order of the geometries.
+async fn in_flight<'g, T, F, Fut>(geometries: &'g [Geometry], request: F) -> Result<Vec<T>, String>
+where
+    F: Fn(usize, &'g Geometry) -> Fut,
+    Fut: Future<Output = Result<T, String>>,
+{
+    let largest = geometries.iter().map(Geometry::bytes).max().unwrap_or(1);
+    let window = (MAX_BYTES_IN_FLIGHT / largest).clamp(1, MAX_IN_FLIGHT);
+    let mut next = 0;
+    let mut paused = true;
+    // A pause of the source lets the connection send what was written.
+    let source = stream::poll_fn(move |cx| {
+        if next % SENT_TOGETHER == 0 && !paused {
+            paused = true;
+            cx.waker().wake_by_ref();
+            return Poll::Pending;
+        }
+        paused = false;
+        let item = geometries.get(next).map(|geometry| (next, geometry));
+        next += 1;
+        Poll::Ready(item)
+    });
+    source
+        .map(|(i, geometry)| {
+            let answer = request(i, geometry);
+            async move { answer.await.map_err(|why| format!("geometry {i}: {why}")) }
+        })
+        .buffered(window)
+        .try_collect()
+        .await
+}
+
+fn read_all(inputs: &[rgpot_force_input_t]) -> Result<Vec<Geometry>, String> {
+    inputs
+        .iter()
+        .enumerate()
+        .map(|(i, input)| {
+            unsafe { Geometry::read(input) }.map_err(|why| format!("geometry {i}: {why}"))
+        })
+        .collect()
+}
+
+fn hvp_expectation() -> Expectation {
+    Expectation {
+        required_operations: vec![
+            Operation::Energy,
+            Operation::Forces,
+            Operation::HessianVector,
+        ],
+        ..Expectation::default()
+    }
+}
+
+/// The error text of a failed force call.
+fn explain(error: CallError, orbital_key: Option<i64>) -> String {
+    match error {
+        CallError::Refused(why) if orbital_key.is_some() && why.contains("protocol minor") => {
+            format!(
+                "ForceInput orbital key requires RPC protocol minor {}: {why}",
+                crate::compat::ORBITAL_KEY_INTRODUCED_MINOR
+            )
+        }
+        other => other.into(),
+    }
+}
+
+async fn request_forces(
+    server: &potential::Client,
+    geometry: &Geometry,
+    orbital_key: Option<i64>,
+    want_stress: bool,
+) -> Result<Answer, String> {
+    let mut request = server.calculate_request();
+    let mut fip = request.get().init_fip();
+    geometry.write(fip.reborrow(), orbital_key);
+    fip.set_want_stress(want_stress);
+    let response = request
+        .send()
+        .promise
+        .await
+        .map_err(|e: CapnpError| format!("RPC call failed: {e}"))?;
+    let result = response
+        .get()
+        .map_err(|e| format!("failed to read response: {e}"))?
+        .get_result()
+        .map_err(|e| format!("failed to get result: {e}"))?;
+    Answer::read(result, geometry.atmnrs.len(), want_stress)
+}
+
+async fn request_hvp(
+    server: &potential::Client,
+    geometry: &Geometry,
+    direction: &[f64],
+) -> Result<Vec<f64>, String> {
+    let mut request = server.calculate_hvp_request();
+    {
+        let mut root = request.get();
+        geometry.write(root.reborrow().init_fip(), None);
+        let mut direction_builder = root.init_direction(direction.len() as u32);
+        for (i, &value) in direction.iter().enumerate() {
+            direction_builder.set(i as u32, value);
+        }
+    }
+    let response = request
+        .send()
+        .promise
+        .await
+        .map_err(|e: CapnpError| format!("RPC HVP call failed: {e}"))?;
+    let product = response
+        .get()
+        .map_err(|e| format!("failed to read HVP response: {e}"))?
+        .get_product()
+        .map_err(|e| format!("failed to read HVP product: {e}"))?;
+    if product.len() as usize != direction.len() {
+        return Err(format!(
+            "HVP size mismatch: expected {}, got {}",
+            direction.len(),
+            product.len()
+        ));
+    }
+    Ok(product.iter().collect())
 }
 
 /// What a `calculate` reply carries.
@@ -310,6 +468,15 @@ impl Answer {
             stress,
         })
     }
+
+    /// Hand the energy and the forces to the caller and return the stress.
+    fn write(self, output: &mut rgpot_force_out_t) -> Option<[f64; 9]> {
+        let n = (self.forces.len() / 3) as i64;
+        output.energy = self.energy;
+        output.variance = self.variance;
+        output.forces = create_owned_f64_tensor(self.forces, vec![n, 3]);
+        self.stress
+    }
 }
 
 /// One geometry copied out of the caller's tensors.
@@ -331,6 +498,11 @@ impl Geometry {
             atmnrs,
             box_matrix,
         })
+    }
+
+    /// The size of the geometry in a request, without the few fixed words.
+    fn bytes(&self) -> usize {
+        8 * self.positions.len() + 4 * self.atmnrs.len() + 72
     }
 
     fn write(&self, mut fip: force_input::Builder<'_>, orbital_key: Option<i64>) {

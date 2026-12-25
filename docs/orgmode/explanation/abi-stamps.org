@@ -179,7 +179,7 @@ is not the hash.
 | 3.7.0      | 1, 2, 1         | 6                    |
 | 3.8.0      | 1, 10, 1        | 9                    |
 | 3.10.0     | 1, 11, 1        | 11                   |
-| unreleased | 1, 11, 1        | 12                   |
+| unreleased | 1, 12, 1        | 12                   |
 
 3.6.0 raised the minor for =rgpot_eindir_abi_compatible=; a caller built against
 minor 0 still matches it.
@@ -217,6 +217,8 @@ A build without the Cargo feature =mdi= answers the call with =RGPOT_RPC_ERROR=
 and a message that names the feature.
 It raises the minor to 10 for =rgpot_rpc_client_select_orbitals=, which is an
 additive export behind =RGPOT_HAS_RPC=, so the layout revision stays at 1.
+The unreleased version raises the minor to 12 for =rgpot_rpc_calculate_batch= and
+=rgpot_rpc_calculate_hvp_batch=, additive exports behind =RGPOT_HAS_RPC=.
 The molecular-dynamics session entry points and their optional neighbour-query
 and neighbour-setter slots are symbols of the C++ library, not of the core C
 ABI, so they did not move the minor.

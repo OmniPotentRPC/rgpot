@@ -1830,6 +1830,52 @@ A missing engine HVP returns =RGPOT_ENGINE_ERR_UNSUPPORTED= at the engine
 boundary and becomes an RPC error here; neither layer substitutes a
 finite-difference product.
 
+*** =rgpot_rpc_calculate_batch=
+
+#+attr_rgpot: signature
+#+begin_src c
+enum rgpot_status_t rgpot_rpc_calculate_batch(
+    rgpot_rpc_client_t *client, const struct rgpot_force_input_t *inputs,
+    struct rgpot_force_out_t *outputs, uintptr_t n);
+#+end_src
+
+- Inputs :: =client=; =inputs=, an array of =n= inputs as for
+  =rgpot_rpc_calculate=, which may differ in size; =outputs=, writable storage
+  for =n= results.
+- Units :: those of the remote potential.
+- Outputs :: =outputs[i]= holds what =rgpot_rpc_calculate= returns for
+  =inputs[i]=.
+  The client sends requests without waiting for the replies before them, so many
+  cheap geometries pay for one round trip.
+  At most 64 requests, and at most 8 MiB of them unless one geometry is larger,
+  wait for a reply at one time.
+  A server that serves =rgpot_rpc_calculate= serves a batch.
+- Errors :: those of =rgpot_rpc_calculate=, with =RGPOT_RPC_ERROR= also for an
+  input that cannot be read.
+  The message names the first geometry that failed, counted from 0.
+  No output is written then.
+  =n= may be 0, which returns =RGPOT_SUCCESS= and contacts no server.
+
+*** =rgpot_rpc_calculate_hvp_batch=
+
+#+attr_rgpot: signature
+#+begin_src c
+enum rgpot_status_t rgpot_rpc_calculate_hvp_batch(
+    rgpot_rpc_client_t *client, const struct rgpot_force_input_t *inputs,
+    const double *directions, double *products, uintptr_t n);
+#+end_src
+
+- Inputs :: =client= and =inputs= as for =rgpot_rpc_calculate_batch=;
+  =directions= contains one direction for each input, one after the other, with
+  three doubles for each atom.
+  Several directions at one geometry take the same input several times.
+- Units :: energy Hessian times direction in the remote potential's units.
+- Outputs :: =products= receives as many doubles as =directions= holds, in the
+  same order.
+- Errors :: those of =rgpot_rpc_calculate_hvp=.
+  The message names the first geometry that failed, counted from 0.
+  =products= is not written then.
+
 *** =rgpot_rpc_client_select_orbitals=
 
 #+attr_rgpot: signature
