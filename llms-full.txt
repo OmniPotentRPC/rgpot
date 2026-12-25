@@ -12632,6 +12632,7 @@ The source in `CppCore/rgpot/MetatomicPot/MetatomicPot.cc` does this:
   required.
   The cell is passed as given, and an axis whose cell vector has length of at
   most 1e-9 is not periodic.
+  One or two such rows make a slab or a wire, and three make a cluster.
 - The neighbour lists the model requests are `nlist::build`, which loads
   linkcell.
 - The model's `energy` output is summed over atoms, or over the batch entry for
@@ -23149,6 +23150,7 @@ explicit LJClusterPot(const LJClusterConfig &c);
   the energy shift infinite.
   Atomic numbers are not read.
 - Errors :: the errors of `rgpot::LJClusterConfig`.
+  The force call throws `std::invalid_argument` when a position is not finite.
   The direct all-pairs kernel throws `std::bad_alloc` when its scratch
   allocation fails.
 
@@ -23592,8 +23594,9 @@ MEAMPot(MEAMModel model, bool periodic, bool stress,
   The constructors throw it in the cases of `rgpot::MEAMConfig`, and for a
   negative atomic number.
   The force call throws it for an atomic number that no element has, for a null
-  input buffer, for a periodic cell that is singular, and for a cell so thin
-  that the image count of the reach is too large.
+  input buffer, for a position that is not finite, for a periodic cell that is
+  singular, and for a cell so thin that the image count of the reach is too
+  large.
 
 #### `rgpot::MEAMPot::cutoff`
 
@@ -24137,7 +24140,8 @@ explicit D2CpmdPot(D2CpmdConfig cfg = {});
 - Outputs :: CPMD's empirical D2 energy, forces and stress.
 - Errors :: the errors of `rgpot::D2CpmdConfig`.
   The force call throws `std::invalid_argument` when the atomic numbers are
-  missing or one is outside 1 to 99, and when a non-zero cell is singular.
+  missing or one is outside 1 to 99, when a position is not finite, and when a
+  non-zero cell is singular.
 
 #### `rgpot::D2CpmdPot::config`
 
@@ -43444,7 +43448,11 @@ towncrier marker.
 
 ## Unreleased
 
+A CMake project finds an rgpot that was built with Highway, which is the default. The installed package named `hwy::hwy` and did not look for it, so `find_package(rgpot)` failed. The package also asks for C++20, which the headers use.
+
 `RgpotCalculator` no longer adds the attraction between a cluster and its own periodic images to a `D2Pot` energy, also as a term of a `SumPot` or an `ExprPot`. `D2Pot` sums every image within its cutoff of 150 Angstrom, and the calculator placed a structure without periodic boundaries in a box of 100 Angstrom. The box now clears the cutoff the potential publishes. The error was up to 1e-5 eV for 343 carbon atoms. `SumPot` and `ExprPot` have the new property `image_cutoff`, the distance at which a term still counts a periodic image.
+
+`D3Pot` and `D4Pot` answer the system of their last good call again after they refused another one, such as two atoms at one point. Every call for that system failed with "Dispersion model is missing" until a third system came.
 
 `meson test` in a tree that was only configured builds the engine libraries and programs that a test loads by their path. With Meson 1.7 or later the run builds only what its tests depend on, so `lj_engine` and `external_potentials` failed there until a full `meson compile`. The tests of OpenMM, LAMMPS, PLUMED, GROMACS, nblib and i-PI name the targets they load in the same way.
 
@@ -43452,6 +43460,12 @@ Energies and forces take less time in a sheared cell whose cutoff is several cel
 
 `rgpot::nlist::orderedPairs` is gone. It listed one image of each pair in an orthogonal or triclinic cell and served no potential. `rgpot::nlist::build` gives a list with every image inside the cutoff, and `rgpot::nlist::Walk` the same pairs one row at a time.
 `rgpot::nlist::NeighborList`, which `StillingerWeberSi::energyAndGradient` and `TersoffSiC::energyAndGradient` take, keeps the skin and the positions, cell and atom count of the last build. Its pair columns `lo`, `hi`, `dx`, `dy` and `dz` and the flag `use_stored` are gone, because neither kernel filled them.
+
+On Linux the installed `rgpot-lj`, `rgpot-ipi-driver` and `rgpot-mdi`, `librgpot_cuh2` and the engine plugins that link `librgpot` start with no `LD_LIBRARY_PATH`. `meson install` left them without a run path, so they stopped with `librgpot.so.12: cannot open shared object file` in any prefix the system does not search. The run path is relative, so a prefix can be moved.
+
+`MetatomicPot` evaluates a slab or a wire, a cell in which one or two rows are zero. Such a cell failed with `a periodic box has zero volume`.
+
+`MEAMPot`, `LJClusterPot` and `D2CpmdPot` throw `std::invalid_argument` for a coordinate that is NaN or infinite. They left the atom out and returned the energy of the others.
 
 A potential made for one element refuses every other element. `SWPot`, `EDIPPot`, `LenoskyPot` and `StillingerWeberSi` took any atom as silicon, and `EAMAlPot` took any atom as aluminium, so a germanium crystal or a silicon cell with one copper atom got the energy of pure silicon without a message. These calls now throw `std::invalid_argument` (`ValueError` in Python) with the atom, its element and the element of the potential, in single and batch calls, and for a listed atom in the staged calls of `StillingerWeberSi`. In C++, `forceImpl` and `energyAndGradient` still take a null species pointer, which names no element, so a caller that answers for the atoms itself can pass that; `operator()` and `forceBatch` refuse it.
 
