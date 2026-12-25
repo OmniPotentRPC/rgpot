@@ -40,7 +40,8 @@ image:
 - Every periodic flag false is a cluster: the kernel receives a cubic box
   whose side is at least 100 Angstrom and at least the cluster extent
   plus twice the kernel cutoff, so a periodic image cannot enter the
-  cutoff.
+  cutoff. The side is a multiple of 50 Angstrom, so small moves keep the
+  box and with it the kernel's neighbour list.
 - A mixed periodic flag (a slab or a wire) keeps the periodic cell
   vectors and replaces each non-periodic one with a vector orthogonal to
   them, padded the same way as the cluster box.
@@ -160,6 +161,10 @@ _KERNEL_CUTOFF_ANGSTROM = {
 _NANOMETRE_IN_ANGSTROM = 10.0
 
 _OPEN_BOX_FLOOR_ANGSTROM = 100.0
+# Open box lengths are multiples of this. The kernels keep a neighbour list
+# only while the box is the same, so a length that followed the extent of the
+# atoms would discard the list at every step.
+_OPEN_BOX_STEP_ANGSTROM = 50.0
 
 
 def _normalise(name: str) -> str:
@@ -379,12 +384,17 @@ def _open_side(extent: float, cutoff: float) -> float:
 
     At least 100 Angstrom and at least the extent plus twice the kernel
     cutoff. It is also longer than twice the extent, so a minimum-image
-    kernel does not fold the structure.
+    kernel does not fold the structure. The length is the next multiple of
+    ``_OPEN_BOX_STEP_ANGSTROM``. It depends on this geometry only, so a call
+    gives the same result whatever was evaluated before it.
     """
     side = max(_OPEN_BOX_FLOOR_ANGSTROM, extent + 2.0 * float(cutoff))
     if side <= 2.0 * extent:
         side = 2.0 * extent + 2.0 * float(cutoff)
-    return side
+    steps = np.ceil(side / _OPEN_BOX_STEP_ANGSTROM)
+    if steps * _OPEN_BOX_STEP_ANGSTROM <= 2.0 * extent:
+        steps += 1.0
+    return float(steps * _OPEN_BOX_STEP_ANGSTROM)
 
 
 def _open_box(positions: Any, cutoff: float) -> np.ndarray:

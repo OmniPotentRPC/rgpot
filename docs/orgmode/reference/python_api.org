@@ -2333,8 +2333,8 @@ These kernels hand the cell to code outside this image walk.
 
 A built-in cutoff entry of 0 means the calculator does not build a supercell.
 That entry is not an image rule.
-An open cell is padded to a cubic box of at least 100 Angstrom, and a slab or
-wire cell is orthogonalised.
+An open cell is padded to a cubic box of at least 100 Angstrom whose side is a
+multiple of 50 Angstrom, and a slab or wire cell is orthogonalised.
 The calculator pickles and copies when it was built from a kind string or a
 bound rgpot potential.
 - Errors :: an unknown kind raises =ValueError= listing the kinds of the build;

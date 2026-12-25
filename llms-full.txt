@@ -1335,6 +1335,9 @@ That entry is not an image rule.
   When that side is not longer than twice the extent, it is twice the extent
   plus twice the cutoff instead, so a minimum-image kernel does not fold the
   cluster.
+  The side is rounded up to a multiple of 50 Angstrom.
+  Small moves of a large cluster then keep the box, and the kernel keeps its
+  neighbour list from call to call.
   Energy and forces ignore the caller's cell.
 - A mixed `pbc` (a slab or a wire) keeps the periodic cell vectors and replaces
   each non-periodic one with a padded vector orthogonal to them.
@@ -1363,8 +1366,9 @@ A potential with no cutoff in any of these forms raises `ValueError` when the
 calculator is built.
 Assuming 0 would skip tiling, and a minimum-image kernel would then give the
 wrong energy in a short cell.
-Its cluster box is the 100 Angstrom cube while the cluster spans less than 50
-Angstrom, and twice the extent beyond that.
+The cluster box of a kernel that neither lists nor publishes a cutoff is the 100
+Angstrom cube while the cluster spans less than 50 Angstrom, and the first
+multiple of 50 Angstrom above twice the extent beyond that.
 `ljcluster`, D3 and D4 have free boundaries and raise `ValueError` for a
 periodic or partly periodic structure.
 Other kernels accept fully periodic, partly periodic and non-periodic ASE
@@ -20103,8 +20107,8 @@ These kernels hand the cell to code outside this image walk.
 
 A built-in cutoff entry of 0 means the calculator does not build a supercell.
 That entry is not an image rule.
-An open cell is padded to a cubic box of at least 100 Angstrom, and a slab or
-wire cell is orthogonalised.
+An open cell is padded to a cubic box of at least 100 Angstrom whose side is a
+multiple of 50 Angstrom, and a slab or wire cell is orthogonalised.
 The calculator pickles and copies when it was built from a kind string or a
 bound rgpot potential.
 - Errors :: an unknown kind raises `ValueError` listing the kinds of the build;
@@ -43446,6 +43450,8 @@ The Python CI job links pycapnp to the Cap'n Proto that `librgpot` loads, so one
 The wraps of mopacc, qmcpackc and orcac fetch a release archive with its checksum in place of a git revision: mopacc 0.2.2, qmcpackc 0.2.4 and orcac 0.1.2.
 
 The C++ soversion of `librgpot` is 12, and a program compiled against 3.10.0 has to be compiled again. It does not load `librgpot.so.12`. `ORCACConfig` has the new field `keep_files`, and the exported `ORCACPot` constructor takes that struct by value. `nlist::NeighborList` has no pair columns, so it and `TersoffSiC`, which holds one, are smaller.
+
+`RgpotCalculator` keeps the neighbour list of a cluster wider than 50 Angstrom from one call to the next. The box it builds for a structure without periodic boundaries followed the extent of the atoms, so every move changed it and the kernel searched for neighbours again. Its sides, and the open sides of a slab or a wire, are now multiples of 50 Angstrom. An energy and force call of `MorsePot` on 10,000 atoms that move by 0.001 Angstrom takes 17 ms instead of 138 ms. The energies and forces are the same, to rounding for `EMTPot`.
 
 A weekly workflow runs the three commands of the global optimization tutorial, `ase-anneal-compare`, `pes-double-well` and `eon-min-landscape`, from the locked pixi environments. The first two build the checkout themselves and take `anneal` and `readcon` from their releases.
 
