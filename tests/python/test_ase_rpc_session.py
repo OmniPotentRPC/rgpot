@@ -1,9 +1,10 @@
 # MIT License
 # Copyright 2023--present rgpot developers
-"""What RgpotRpcCalculator asks of a server.
+"""What RgpotRpcCalculator asks of a server, and the arrays it sends.
 
 The calculator keeps the capabilities it read when it connected. These tests
-count its requests and change the server behind the connection.
+count its requests, change the server behind the connection, and compare the
+messages built from buffers with those pycapnp fills one number at a time.
 """
 
 from __future__ import annotations
@@ -23,6 +24,7 @@ pytest.importorskip("capnp")
 from rgpot._schema import load_potentials_schema
 from rgpot.ase import RgpotCalculator, RgpotRpcCalculator
 from rgpot.ase.claim import ConnectionClaim
+from rgpot.ase.rpc import _force_array, _force_input
 from support import lj_crystal, lj_dimer
 
 _STRESS = [1.0, 0.0, 0.0, 0.0, 2.0, 0.0, 0.0, 0.0, 3.0]
@@ -171,6 +173,45 @@ def test_a_failed_call_asks_again() -> None:
         calc.calculate(atoms, ["energy"])
         assert server.asked == 2
         assert "stress" in calc.implemented_properties
+
+
+@pytest.mark.parametrize("n", [0, 1, 2, 5, 64, 1001])
+def test_force_input_buffer_is_the_message_pycapnp_builds(n: int) -> None:
+    schema = load_potentials_schema()
+    rng = np.random.default_rng(n)
+    positions = rng.standard_normal((n, 3))
+    numbers = rng.integers(1, 100, n)
+    box = rng.standard_normal((3, 3))
+    listed = schema.ForceInput.new_message()
+    listed.pos = positions.ravel().tolist()
+    listed.atmnrs = numbers.tolist()
+    listed.box = box.ravel().tolist()
+
+    built = _force_input(schema, positions, numbers, box)
+    assert built.to_dict(verbose=True) == listed.to_dict(verbose=True)
+    keyed = built.as_builder()
+    keyed.orbitalKey = 7
+    assert list(keyed.pos) == list(listed.pos)
+    # Column-major and strided arrays give the same rows.
+    sliced = np.repeat(numbers, 2)[::2]
+    again = _force_input(schema, np.asfortranarray(positions), sliced, box.T.T)
+    assert again.to_dict(verbose=True) == listed.to_dict(verbose=True)
+
+
+@pytest.mark.parametrize("n", [0, 1, 5, 1001])
+def test_forces_are_read_bit_for_bit(n: int) -> None:
+    schema = load_potentials_schema()
+    values = np.random.default_rng(n).standard_normal(3 * n)
+    values[: 3 * min(n, 1)] = [-0.0, np.nan, 5e-324][: 3 * min(n, 1)]
+    result = schema.PotentialResult.new_message()
+    result.energy = 1.0
+    result.forces = values.tolist()
+    result.stress = _STRESS
+
+    forces = _force_array(schema, result.as_reader().forces)
+    assert forces.shape == (n, 3)
+    assert forces.tobytes() == values.tobytes()
+    assert forces.flags.writeable
 
 
 @pytest.mark.rpc

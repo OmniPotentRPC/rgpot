@@ -62,6 +62,63 @@ PROTOCOL_MINOR = 2
 ORBITAL_KEY_INTRODUCED_MINOR = 2
 
 
+# Cap'n Proto element codes of List(Int32) and List(Float64).
+_INT32_ELEMENTS = 4
+_FLOAT64_ELEMENTS = 5
+# Words a PotentialResult takes beside its list, with room for new fields.
+_RESULT_HEAD_WORDS = 256
+
+
+def _list_pointer(at: int, target: int, code: int, count: int) -> int:
+    """Cap'n Proto pointer in word ``at`` to a list that starts at ``target``."""
+    return (count << 35) | (code << 32) | ((target - at - 1) << 2) | 1
+
+
+def _force_input(schema: Any, positions: Any, numbers: Any, box: Any) -> Any:
+    """``ForceInput`` reader over one buffer that holds the three arrays.
+
+    pycapnp sets a list one Python object at a time. The arrays are copied
+    into a message segment instead: word 0 points to the root struct, which has
+    no data words (every scalar field keeps its default) and three pointers,
+    ``pos``, ``atmnrs`` and ``box`` (ordinals 0 to 2).
+    """
+    pos = np.asarray(positions, dtype="<f8").ravel()
+    num = np.asarray(numbers, dtype="<i4").ravel()
+    cell = np.asarray(box, dtype="<f8").ravel()[:9]
+    cell_at = 4
+    pos_at = cell_at + cell.size
+    num_at = pos_at + pos.size
+    words = np.zeros(num_at + (num.size + 1) // 2, dtype="<u8")
+    words[:cell_at] = (
+        3 << 48,
+        _list_pointer(1, pos_at, _FLOAT64_ELEMENTS, pos.size),
+        _list_pointer(2, num_at, _INT32_ELEMENTS, num.size),
+        _list_pointer(3, cell_at, _FLOAT64_ELEMENTS, cell.size),
+    )
+    doubles = words.view("<f8")
+    doubles[cell_at:pos_at] = cell
+    doubles[pos_at:num_at] = pos
+    words.view("<i4")[2 * num_at : 2 * num_at + num.size] = num
+    return schema.ForceInput.from_segments([words])
+
+
+def _force_array(schema: Any, forces: Any) -> np.ndarray:
+    """The ``forces`` list of a reply as an (N, 3) array.
+
+    pycapnp reads a list one Python object at a time. The list is copied into
+    a message of its own instead, where it is the last thing allocated and so
+    the tail of the segment.
+    """
+    count = len(forces)
+    holder = schema.PotentialResult.new_message(count + _RESULT_HEAD_WORDS)
+    holder.forces = forces
+    segments = holder.to_segments()
+    if len(segments) != 1:
+        return np.array(forces, dtype=float).reshape(-1, 3)
+    tail = len(segments[0]) - 8 * count
+    return np.frombuffer(segments[0], "<f8", count, tail).astype(float).reshape(-1, 3)
+
+
 class ProtocolMinorMismatchError(RuntimeError):
     """The server advertises a protocol minor below what a request needs.
 
@@ -390,11 +447,9 @@ class RgpotRpcCalculator(Calculator):
             await self._check_server_protocol(
                 ORBITAL_KEY_INTRODUCED_MINOR, "orbital key"
             )
-        fip = self._schema.ForceInput.new_message()
-        fip.pos = np.asarray(positions, dtype=float).ravel().tolist()
-        fip.atmnrs = [int(z) for z in numbers]
-        fip.box = np.asarray(box, dtype=float).ravel()[:9].tolist()
+        fip = _force_input(self._schema, positions, numbers, box)
         if orbital_key is not None:
+            fip = fip.as_builder()
             fip.hasOrbitalKey = True
             fip.orbitalKey = int(orbital_key)
         try:
@@ -417,9 +472,7 @@ class RgpotRpcCalculator(Calculator):
         uncertainty = float(getattr(result, "energyUncertainty", 0.0))
         samples = int(getattr(result, "energySamples", 0))
         if forces_valid:
-            evaluated["forces"] = np.array(result.forces, dtype=float).reshape(
-                -1, 3
-            )
+            evaluated["forces"] = _force_array(self._schema, result.forces)
         if not forces_valid or uncertainty != 0.0 or samples != 0:
             evaluated["energy_uncertainty"] = uncertainty
             evaluated["energy_samples"] = samples
