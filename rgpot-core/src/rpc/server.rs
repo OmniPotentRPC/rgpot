@@ -20,6 +20,7 @@ use tokio::runtime::Runtime;
 use crate::hvp::rgpot_hvp_scheme_t;
 use crate::potential::{rgpot_potential_t, PotentialCallback, PotentialStressCallback};
 use crate::rpc::schema::potential;
+use crate::rpc::units::RequestUnits;
 use crate::status::rgpot_status_t;
 use crate::tensor::{
     copy_f64_tensor, rgpot_tensor_cpu_f64_2d, rgpot_tensor_cpu_f64_matrix3,
@@ -42,7 +43,7 @@ struct PotentialServer {
 unsafe impl Send for PotentialServer {}
 unsafe impl Sync for PotentialServer {}
 
-/// What one evaluation produced, in the units of the callback.
+/// What one evaluation produced, in the units the request named.
 struct Answer {
     energy: f64,
     forces: Vec<f64>,
@@ -83,6 +84,7 @@ impl PotentialServer {
             ));
         }
 
+        let units = RequestUnits::read(fip)?;
         let positions = fip.get_pos()?;
         let atmnrs = fip.get_atmnrs()?;
         let box_data = fip.get_box()?;
@@ -102,10 +104,11 @@ impl PotentialServer {
             )));
         }
 
-        // Copy capnp data into owned buffers
-        let mut pos_vec: Vec<f64> = (0..positions.len()).map(|i| positions.get(i)).collect();
+        // Copy capnp data into owned buffers, in Angstrom
+        let to_angstrom = units.length_to_angstrom;
+        let mut pos_vec: Vec<f64> = positions.iter().map(|x| x * to_angstrom).collect();
         let mut atm_vec: Vec<i32> = (0..atmnrs.len()).map(|i| atmnrs.get(i)).collect();
-        let mut box_vec: Vec<f64> = (0..box_data.len()).map(|i| box_data.get(i)).collect();
+        let mut box_vec: Vec<f64> = box_data.iter().map(|x| x * to_angstrom).collect();
 
         // Create non-owning DLPack tensors wrapping the owned buffers
         let pos_tensor =
@@ -144,15 +147,21 @@ impl PotentialServer {
                 "potential callback returned an error".to_string(),
             ));
         }
-        let forces = forces_copy.map_err(CapnpError::failed)?;
+        let mut forces = forces_copy.map_err(CapnpError::failed)?;
         if want_stress && stress.has_stress == 0 {
             return Err(CapnpError::failed(
                 "the selected potential returned no stress".to_string(),
             ));
         }
 
+        for force in &mut forces {
+            *force *= units.force_to_caller();
+        }
+        for value in &mut stress.stress {
+            *value *= units.stress_to_caller();
+        }
         Ok(Answer {
-            energy: output.energy,
+            energy: output.energy * units.ev_to_caller,
             forces,
             stress: (want_stress && stress.has_stress != 0).then_some(stress.stress),
         })
@@ -209,6 +218,7 @@ impl potential::Server for PotentialServer {
         }
         let params = pry!(params.get());
         let fip = pry!(params.get_fip());
+        let units = pry!(RequestUnits::read(fip));
         let positions = pry!(fip.get_pos());
         let atmnrs = pry!(fip.get_atmnrs());
         let box_data = pry!(fip.get_box());
@@ -225,10 +235,11 @@ impl potential::Server for PotentialServer {
                 "HVP box size mismatch".to_string(),
             ));
         }
-        let mut pos_vec: Vec<f64> = (0..positions.len()).map(|i| positions.get(i)).collect();
+        let to_angstrom = units.length_to_angstrom;
+        let mut pos_vec: Vec<f64> = positions.iter().map(|x| x * to_angstrom).collect();
         let mut atom_vec: Vec<i32> = (0..atmnrs.len()).map(|i| atmnrs.get(i)).collect();
-        let mut box_vec: Vec<f64> = (0..box_data.len()).map(|i| box_data.get(i)).collect();
-        let direction_vec: Vec<f64> = (0..direction.len()).map(|i| direction.get(i)).collect();
+        let mut box_vec: Vec<f64> = box_data.iter().map(|x| x * to_angstrom).collect();
+        let direction_vec: Vec<f64> = direction.iter().map(|x| x * to_angstrom).collect();
         let pos_tensor =
             unsafe { rgpot_tensor_cpu_f64_2d(pos_vec.as_mut_ptr(), n_atoms as i64, 3) };
         let atom_tensor = unsafe { rgpot_tensor_cpu_i32_1d(atom_vec.as_mut_ptr(), n_atoms as i64) };
@@ -258,7 +269,7 @@ impl potential::Server for PotentialServer {
         }
         let mut builder = results.get().init_product(dimension as u32);
         for (i, value) in product.into_iter().enumerate() {
-            builder.set(i as u32, value);
+            builder.set(i as u32, value * units.force_to_caller());
         }
         capnp::capability::Promise::ok(())
     }
@@ -272,6 +283,11 @@ impl potential::Server for PotentialServer {
 /// or whose `box` does not hold 9 values, fails without calling the
 /// callback.  A successful callback whose forces tensor is not 3 doubles
 /// per atom on the CPU also fails the request.
+///
+/// The callback computes in Angstrom and eV.  A request that names other
+/// units in `lengthUnit` or `energyUnit` is converted on the way in and its
+/// answer on the way out; a unit the server cannot convert fails the request
+/// without calling the callback.
 ///
 /// # Safety
 /// `pot` must be a valid pointer obtained from `rgpot_potential_new`.
@@ -608,5 +624,87 @@ mod tests {
         let err = call(&p, &[0.0; 6], &[1, 1], &CELL, false, true).unwrap_err();
         assert!(err.contains("forces"), "{err}");
         assert_eq!(p.calls.load(Ordering::SeqCst), 1);
+    }
+
+    /// E = |x|^2 in eV for x in Angstrom, and a stress that shows the cell the
+    /// callback got.
+    unsafe extern "C" fn square(
+        _user_data: *mut c_void,
+        input: *const rgpot_force_input_t,
+        output: *mut rgpot_force_out_t,
+        stress: *mut rgpot_stress_out_t,
+    ) -> rgpot_status_t {
+        let read = |t, n| copy_f64_tensor(t, "test", n, false).expect("test input");
+        let x = read(unsafe { (*input).positions }, 3);
+        let out = unsafe { &mut *output };
+        out.energy = x.iter().map(|c| c * c).sum();
+        out.forces = crate::tensor::create_owned_f64_tensor(
+            x.iter().map(|c| -2.0 * c).collect(),
+            vec![1, 3],
+        );
+        let block = unsafe { &mut *stress };
+        block
+            .stress
+            .copy_from_slice(&read(unsafe { (*input).box_matrix }, 9));
+        block.has_stress = 1;
+        rgpot_status_t::RGPOT_SUCCESS
+    }
+
+    #[test]
+    fn a_request_is_answered_in_the_units_it_names() {
+        let pot = unsafe {
+            crate::c_api::potential::rgpot_potential_new(probe_callback, std::ptr::null_mut(), None)
+        };
+        unsafe { &*pot }.set_hessian_vector_callback(Some(probe_hvp));
+        let client = capnp_rpc::new_client::<potential::Client, _>(PotentialServer {
+            callback: probe_callback,
+            stress_callback: Some(square),
+            user_data: std::ptr::null_mut(),
+            potential: pot,
+        });
+        let fill = |mut fip: crate::rpc::schema::force_input::Builder<'_>, length: &str| {
+            let mut b = fip.reborrow().init_pos(3);
+            for (i, v) in [0.1, 0.2, -0.3].into_iter().enumerate() {
+                b.set(i as u32, v);
+            }
+            fip.reborrow().init_atmnrs(1).set(0, 1);
+            let mut b = fip.reborrow().init_box(9);
+            for (i, v) in CELL.into_iter().enumerate() {
+                b.set(i as u32, v);
+            }
+            fip.set_length_unit(length);
+            fip.set_energy_unit("meV");
+        };
+        let close = |a: f64, b: f64| assert!((a - b).abs() <= 1e-14 * b.abs(), "{a} is not {b}");
+
+        // 1 nm is 10 Angstrom, so x is (1, 2, -3) Angstrom and E is 14 eV.
+        let mut request = client.calculate_stress_request();
+        fill(request.get().init_fip(), "nm");
+        let response = futures::executor::block_on(request.send().promise).expect("answer");
+        let result = response.get().and_then(|r| r.get_result()).unwrap();
+        close(result.get_energy(), 14.0e3);
+        let forces = result.get_forces().unwrap();
+        for (i, f) in [-2.0, -4.0, 6.0].into_iter().enumerate() {
+            close(forces.get(i as u32), f * 1e4);
+        }
+        close(result.get_stress().unwrap().get(0), 100.0 * 1e6);
+
+        // H is 2 eV/Angstrom^2, which is 2e5 meV/nm^2.
+        let mut request = client.calculate_hvp_request();
+        fill(request.get().init_fip(), "nm");
+        let mut v = request.get().init_direction(3);
+        v.set(0, 0.5);
+        let response = futures::executor::block_on(request.send().promise).expect("product");
+        let product = response.get().and_then(|r| r.get_product()).unwrap();
+        close(product.get(0), 1e5);
+
+        let mut request = client.calculate_request();
+        fill(request.get().init_fip(), "furlong");
+        let refused = match futures::executor::block_on(request.send().promise) {
+            Ok(_) => panic!("an unknown unit was answered"),
+            Err(e) => e.to_string(),
+        };
+        assert!(refused.contains("unknown unit 'furlong'"), "{refused}");
+        unsafe { crate::c_api::potential::rgpot_potential_free(pot) };
     }
 }

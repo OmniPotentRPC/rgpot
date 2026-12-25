@@ -74,7 +74,7 @@ mod stress;
 pub mod taylor;
 pub mod tensor;
 pub mod types;
-#[cfg(feature = "mdi")]
+#[cfg(any(feature = "mdi", feature = "rpc"))]
 pub mod units;
 pub mod version;
 

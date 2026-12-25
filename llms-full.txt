@@ -16248,9 +16248,9 @@ can call a C++ server, and the reverse.
 Inside the library the units are fixed: energy in eV, length in Angstrom, force
 in eV/Angstrom.
 A caller that works in Hartree or Bohr names those units on `ForceInput`.
-`potserv` converts the inbound positions and cell to Angstrom before the
-potential runs, and converts the energy and forces to the caller's units on the
-way out.
+`potserv` and the server of the C ABI convert the inbound positions and cell to
+Angstrom before the potential runs, and convert the energy and forces to the
+caller's units on the way out.
 The potentials themselves compute in eV and Angstrom.
 
 ### Engines stay outside the server
@@ -17735,6 +17735,9 @@ The table below holds every accepted spelling.
   `energyUnit` (default `"angstrom"` and `"eV"`).
 The server converts inbound positions and box into Angstrom before `forceImpl`,
 then converts energy and forces into the caller's units on the response.
+`rgpot_rpc_server_start` converts the same way.
+It reads products and quotients of the length and energy spellings below, `mol`
+and plain numbers, such as `"kJ/mol"`, and refuses any other expression.
 
 | Quantity | Exact letter case                                             | Any letter case                                                                              |
 |----------|---------------------------------------------------------------|----------------------------------------------------------------------------------------------|
@@ -33285,7 +33288,9 @@ enum rgpot_status_t rgpot_rpc_server_start(const struct rgpot_potential_t *pot,
 
 - Inputs :: `pot` a handle that, with its `user_data`, stays alive while the
   server runs; `host` a NUL-terminated UTF-8 address; `port`.
-- Units :: those of the potential.
+- Units :: the callback computes in Angstrom and eV.
+  A request that names other units in `lengthUnit` or `energyUnit` is converted
+  before the callback runs, and its answer is converted back.
 - Outputs :: none; the call listens on `host:port` and blocks the calling
   thread.
   Each request runs `pot->callback` on that thread; a refused peer recorded on
@@ -33300,6 +33305,8 @@ enum rgpot_status_t rgpot_rpc_server_start(const struct rgpot_potential_t *pot,
   `box: expected 9 values, got <m>` before the callback runs, and with a
   `callback forces: ...` message when a successful callback's forces tensor is
   not `3n` contiguous float64 values on the CPU.
+  A request whose units the server cannot convert fails with a message that names
+  the unit, before the callback runs.
   `RGPOT_INVALID_PARAMETER` for a NULL `pot` or `host`, or a host that is not
   UTF-8.
   `RGPOT_INTERNAL_ERROR` when the runtime cannot be created, or for a caught
@@ -43440,6 +43447,11 @@ The edit link on each manual page opens its Org source. Generated reference page
 The Python CI job links pycapnp to the Cap'n Proto that `librgpot` loads, so one copy of it is in the process.
 
 The wraps of mopacc, qmcpackc and orcac fetch a release archive with its checksum in place of a git revision: mopacc 0.2.2, qmcpackc 0.2.4 and orcac 0.1.2.
+
+`rgpot_rpc_server_start` answers in the units that a request names in `lengthUnit` and `energyUnit`.
+It ignored them and read every length in Angstrom and answered every energy in eV, so a client that worked in bohr and hartree got the energy, forces, stress and Hessian-vector product of another geometry, with no error.
+Every release from 1.2.0 to 3.8.0 has this fault; `potserv` does not.
+A unit that the server cannot convert now fails the request.
 
 The C++ soversion of `librgpot` is 12, and a program compiled against 3.10.0 has to be compiled again. It does not load `librgpot.so.12`. `ORCACConfig` has the new field `keep_files`, and the exported `ORCACPot` constructor takes that struct by value. `nlist::NeighborList` has no pair columns, so it and `TersoffSiC`, which holds one, are smaller.
 
