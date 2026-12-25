@@ -1119,3 +1119,77 @@ def test_gather_and_bonds_of_other_atoms(tmp_path, element, refused):
         assert "special_bonds leaves out bonded pairs of its atoms" in result["error"]
     else:
         ok(result)
+
+
+def two_types() -> list[str]:
+    return fcc(A_LJ, True, ["set group all type/fraction 2 0.4 77"])
+
+
+def hybrid_lj(style: str, mode: str, *after: str) -> list[str]:
+    """rgpot for two types beside lj/cut, then the pair_coeff lines of after."""
+    return [
+        f"plugin load {PLUGIN}",
+        f"pair_style {style} rgpot {CUT} mode {mode} lj/cut {CUT}",
+        "pair_modify shift yes",
+        f"pair_coeff * * rgpot LJ u0 {U0} psi {PSI} cutoff {CUT} Ar Ar",
+        *after,
+    ]
+
+
+@pytest.mark.parametrize("nprocs", [1, 2], ids=["np1", "np2"])
+@pytest.mark.parametrize("types", ["1 2", "2 2"])
+def test_pairs_a_hybrid_gives_to_another_style(tmp_path, types, nprocs):
+    if nprocs > 1 and not MPIRUN:
+        pytest.skip("needs RGPOT_MPIRUN")
+    end = THERMO + ["run 0"]
+    ref, got = (ok(result) for result in run_cases(tmp_path, [
+        two_types() + LJ_CUT + [f"pair_coeff {types} 0.003 3.0"] + end,
+        two_types() + hybrid_lj("hybrid", "auto", f"pair_coeff {types} lj/cut 0.003 3.0") + end,
+    ], nprocs=nprocs))
+    assert abs(got["pe"] - ref["pe"]) < 1e-9
+    assert max_abs_diff(got["forces"], ref["forces"]) < 1e-9
+    assert max_abs_diff(got["press"], ref["press"]) < 1e-6 * max(1.0, *map(abs, ref["press"]))
+
+
+def test_hybrid_maps_that_the_whole_box_does_not_show(tmp_path):
+    away = "pair_coeff 1 2 lj/cut 0.003 3.0"
+    text = mode_log(tmp_path, two_types() + hybrid_lj("hybrid", "gather", away) + ["run 0"])
+    assert ("cannot evaluate the whole box, because pair_style hybrid gives pairs of its atoms to "
+            "another style; use mode auto or domain") in text
+    for mode in ("auto", "domain"):
+        start = hybrid_lj("hybrid", mode, "pair_coeff 1 2 none", "run 0")
+        start[1] = f"pair_style hybrid rgpot {CUT} mode {mode}"
+        text = mode_log(tmp_path, two_types() + start)
+        assert "cannot leave out the pairs of types 1 and 2, which pair_coeff sets to none" in text
+
+
+def test_hybrid_overlay_keeps_every_pair(tmp_path):
+    """An overlay adds a style to a pair and takes none away."""
+    end = THERMO + ["run 0"]
+    pair = hybrid_lj("hybrid/overlay", "gather", f"pair_coeff 1 2 lj/cut {U0} {PSI}")
+    got, one, ref = (ok(result) for result in run_cases(tmp_path, [
+        two_types() + pair + end,
+        two_types() + LJ_CUT + [f"pair_coeff 1 2 {2 * U0} {PSI}"] + end,
+        two_types() + LJ_CUT + end,
+    ]))
+    assert abs(got["pe"] - one["pe"]) < 1e-9
+    assert abs(got["pe"] - ref["pe"]) > 1.0
+
+
+def test_two_rgpot_styles_under_a_hybrid(tmp_path):
+    """The map of the hybrid tells two sub-styles of one name apart."""
+    end = THERMO + ["run 0"]
+    pair = [
+        f"plugin load {PLUGIN}",
+        f"pair_style hybrid rgpot {CUT} rgpot {CUT} lj/cut {CUT}",
+        "pair_modify shift yes",
+        f"pair_coeff * * rgpot 1 LJ u0 {U0} psi {PSI} cutoff {CUT} Ar Ar",
+        f"pair_coeff * * rgpot 2 LJ u0 0.003 psi 3.0 cutoff {CUT} NULL Ar",
+        "pair_coeff 1 2 lj/cut 0.005 3.2",
+    ]
+    got, ref = (ok(result) for result in run_cases(tmp_path, [
+        two_types() + pair + end,
+        two_types() + LJ_CUT + ["pair_coeff 2 2 0.003 3.0", "pair_coeff 1 2 0.005 3.2"] + end,
+    ]))
+    assert abs(got["pe"] - ref["pe"]) < 1e-9
+    assert max_abs_diff(got["forces"], ref["forces"]) < 1e-9

@@ -257,12 +257,16 @@ know which pairs LAMMPS keeps off that list.
   z;
 - =special_bonds= has a zero weight, the default, for two bonded atoms the style
   sees;
-- =neigh_modify exclude= covers a pair of atoms the style sees.
+- =neigh_modify exclude= covers a pair of atoms the style sees;
+- =pair_style hybrid= gives a pair of types the style sees to another style, as
+  a later =pair_coeff= line does.
 
 In such a run =mode gather=, and =mode auto= with a potential that has no domain
 path, stop at =init= with the reason.
 Atoms of a =NULL= type do not count: a rigid molecule beside a metal can keep
 its =neigh_modify exclude= under =pair_style hybrid/overlay=.
+=pair_coeff I J none= between two types that the style sees also stops at
+=init=, because LAMMPS leaves such pairs on the list of a many-body style.
 
 *** Timings
 
