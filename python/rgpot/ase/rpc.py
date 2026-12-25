@@ -38,6 +38,8 @@ import asyncio
 import os
 import socket
 import subprocess
+from collections import deque
+from collections.abc import Awaitable, Callable, Iterable
 from pathlib import Path
 from typing import Any
 
@@ -71,6 +73,10 @@ _INT32_ELEMENTS = 4
 _FLOAT64_ELEMENTS = 5
 # Words a PotentialResult takes beside its list, with room for new fields.
 _RESULT_HEAD_WORDS = 256
+# The requests of a batch that wait for their reply are limited in number and
+# in bytes, so that the server never holds a long batch at once.
+_MAX_IN_FLIGHT = 64
+_MAX_BYTES_IN_FLIGHT = 8 << 20
 
 
 def _list_pointer(at: int, target: int, code: int, count: int) -> int:
@@ -277,6 +283,7 @@ class RgpotRpcCalculator(Calculator):
     # Set while get_property("stress"), which has just asked, calculates.
     _stress_checked = False
     _server_has_forces = True
+    _server_has_hvp = False
 
     def __init__(
         self,
@@ -429,6 +436,7 @@ class RgpotRpcCalculator(Calculator):
             for operation in reply.capabilities.operations
         }
         self._server_has_stress = "stress" in operations
+        self._server_has_hvp = "hessianvector" in operations
         # A server that predates energyStochastic has no such field and
         # always returns forces.
         self._server_energy_stochastic = bool(
@@ -452,6 +460,20 @@ class RgpotRpcCalculator(Calculator):
         except Exception as exc:  # noqa: BLE001
             raise RuntimeError("RgpotRpcCalculator: RPC preflight failed") from exc
 
+    async def _request(
+        self, positions: Any, numbers: Any, box: Any, orbital_key: int | None
+    ) -> Any:
+        """``ForceInput`` of one frame, with its orbital key if it has one."""
+        fip = _force_input(self._schema, positions, numbers, box)
+        if orbital_key is not None:
+            await self._check_server_protocol(
+                ORBITAL_KEY_INTRODUCED_MINOR, "orbital key"
+            )
+            fip = fip.as_builder()
+            fip.hasOrbitalKey = True
+            fip.orbitalKey = int(orbital_key)
+        return fip
+
     async def _calculate_async(
         self,
         positions: Any,
@@ -462,15 +484,7 @@ class RgpotRpcCalculator(Calculator):
         request_stress: bool = False,
         accept_stress: bool = False,
     ) -> dict[str, Any]:
-        if orbital_key is not None:
-            await self._check_server_protocol(
-                ORBITAL_KEY_INTRODUCED_MINOR, "orbital key"
-            )
-        fip = _force_input(self._schema, positions, numbers, box)
-        if orbital_key is not None:
-            fip = fip.as_builder()
-            fip.hasOrbitalKey = True
-            fip.orbitalKey = int(orbital_key)
+        fip = await self._request(positions, numbers, box, orbital_key)
         try:
             reply = (
                 await self._pot.calculateStress(fip)
@@ -479,7 +493,14 @@ class RgpotRpcCalculator(Calculator):
             )
         except Exception as exc:  # noqa: BLE001
             raise RuntimeError("RgpotRpcCalculator: calculate RPC failed") from exc
-        result = reply.result
+        return self._evaluated(
+            reply.result, request_stress=request_stress, accept_stress=accept_stress
+        )
+
+    def _evaluated(
+        self, result: Any, *, request_stress: bool = False, accept_stress: bool = False
+    ) -> dict[str, Any]:
+        """ASE results of one ``PotentialResult``."""
         energy = float(result.energy)
         evaluated: dict[str, Any] = {
             "energy": energy,
@@ -506,6 +527,171 @@ class RgpotRpcCalculator(Calculator):
             else:
                 evaluated["stress"] = _voigt(tensor)
         return evaluated
+
+    async def _batch_async(
+        self,
+        frames: list[Any],
+        send: Callable[[int, Any], Awaitable[Any]],
+        read: Callable[[int, Any], Any],
+    ) -> list[Any]:
+        """Send a request for each frame without waiting for the replies before
+        it, and return what ``read`` makes of each reply, in order."""
+        waiting: deque[tuple[Any, int]] = deque()
+        answers: list[Any] = []
+        in_flight = 0
+        sent = 0
+        for index in range(len(frames)):
+            if len(waiting) <= _MAX_IN_FLIGHT // 2:
+                while sent < len(frames) and len(waiting) < _MAX_IN_FLIGHT:
+                    frame = frames[sent]
+                    size = 52 * len(frame)
+                    if waiting and in_flight + size > _MAX_BYTES_IN_FLIGHT:
+                        break
+                    fip = await self._request(
+                        frame.positions,
+                        frame.numbers,
+                        _request_box(frame),
+                        frame.info.get("rgpot_orbital_key", self._orbital_key),
+                    )
+                    waiting.append((send(sent, fip), size))
+                    in_flight += size
+                    sent += 1
+            promise, size = waiting.popleft()
+            in_flight -= size
+            try:
+                answers.append(read(index, await promise))
+            except Exception as exc:  # noqa: BLE001
+                # The text of a pycapnp exception ends with stack addresses.
+                why = getattr(exc, "description", None) or exc
+                raise RuntimeError(
+                    f"RgpotRpcCalculator: geometry {index}: {why}"
+                ) from exc
+        return answers
+
+    def _run_batch(
+        self,
+        frames: list[Any],
+        send: Callable[[int, Any], Awaitable[Any]],
+        read: Callable[[int, Any], Any],
+    ) -> list[Any]:
+        try:
+            return self._loop.run_until_complete(self._batch_async(frames, send, read))
+        except ProtocolMinorMismatchError:
+            raise
+        except Exception:
+            self._capabilities_known = False
+            raise
+
+    def calculate_many(self, frames: Iterable[Any]) -> list[dict[str, Any]]:
+        """Energy and forces of many frames in one call.
+
+        The requests go to the server without waiting for the replies before
+        them, so many cheap frames pay for one round trip. Any server that
+        serves single calculations serves a batch.
+
+        Parameters
+        ----------
+        frames:
+            ``ase.Atoms`` objects, which may differ in size.
+            ``atoms.info["rgpot_orbital_key"]`` counts for each of them.
+
+        Returns
+        -------
+        list of dict
+            For each frame the ``energy``, ``free_energy`` and ``forces`` that
+            :meth:`calculate` puts into ``results``, without ``forces`` and with
+            ``energy_uncertainty`` and ``energy_samples`` from a server whose
+            energy is an estimate. ``results`` and ``atoms`` of the calculator
+            keep their values.
+
+        Raises
+        ------
+        RuntimeError
+            When a request fails. The message names the first frame that
+            failed, counted from 0.
+        """
+        batch = list(frames)
+        with self._claim:
+            if not batch:
+                return []
+            if not self._capabilities_known:
+                self._ask_capabilities()
+            answers = self._run_batch(
+                batch,
+                lambda _, fip: self._pot.calculate(fip),
+                lambda _, reply: self._evaluated(reply.result),
+            )
+            if any(("forces" in one) != self._server_has_forces for one in answers):
+                self._ask_capabilities()
+            return answers
+
+    def calculate_hvp_many(
+        self, frames: Iterable[Any], directions: Iterable[Any]
+    ) -> list[np.ndarray]:
+        """Analytic Hessian-vector products of many frames in one call.
+
+        Parameters
+        ----------
+        frames:
+            ``ase.Atoms`` objects as for :meth:`calculate_many`. Repeat a
+            frame to apply several directions to it.
+        directions:
+            One (N, 3) array for each frame, the displacement direction of
+            each atom. It need not be normalised.
+
+        Returns
+        -------
+        list of numpy.ndarray
+            The second derivative of the energy times the direction, (N, 3)
+            for each frame, in eV/Angstrom^2 times the unit of the direction.
+
+        Raises
+        ------
+        PropertyNotImplementedError
+            When the potential of the server has no analytic product.
+        ValueError
+            When the directions do not fit the frames.
+        RuntimeError
+            When a request fails, as for :meth:`calculate_many`.
+        """
+        batch = list(frames)
+        vectors = [np.asarray(one, dtype=np.float64) for one in directions]
+        if len(vectors) != len(batch):
+            raise ValueError(
+                f"RgpotRpcCalculator: {len(batch)} frames and "
+                f"{len(vectors)} directions"
+            )
+        for index, (frame, vector) in enumerate(zip(batch, vectors, strict=True)):
+            if vector.shape != (len(frame), 3):
+                raise ValueError(
+                    f"RgpotRpcCalculator: geometry {index}: the direction has shape "
+                    f"{vector.shape} and not {(len(frame), 3)}"
+                )
+
+        def send(index: int, fip: Any) -> Awaitable[Any]:
+            # A list that is already in a message is copied as a whole.
+            holder = _force_input(self._schema, vectors[index], (), ())
+            return self._pot.calculateHvp(fip=fip, direction=holder.pos)
+
+        def read(index: int, reply: Any) -> np.ndarray:
+            product = _force_array(self._schema, reply.product)
+            if product.shape != vectors[index].shape:
+                raise RuntimeError(
+                    f"the server returned a product for {len(product)} atoms"
+                )
+            return product
+
+        with self._claim:
+            if not batch:
+                return []
+            if not (self._capabilities_known and self._server_has_hvp):
+                self._ask_capabilities()
+            if not self._server_has_hvp:
+                raise PropertyNotImplementedError(
+                    "RgpotRpcCalculator: the connected server potential has no "
+                    "analytic Hessian-vector product"
+                )
+            return self._run_batch(batch, send, read)
 
     def get_property(
         self,
