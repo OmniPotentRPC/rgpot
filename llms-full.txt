@@ -16337,15 +16337,15 @@ Windows DLL keeps its export mechanism and links the archive as it is.
 The build partial-links every member of
 `librgpot_core.a` into one object and makes every global of it local except the names in `scripts/abi_core_baseline.txt`, and those in `scripts/abi_core_rpc_baseline.txt`
 when rpc is on (`scripts/rust_core_public_object.py`).
-`librgpot` links that object, so it exports 133 `rgpot_*` symbols, or 141 with
-rpc: the 79 of the C++ side and the 54 (or 62) of the core.
+`librgpot` links that object, so it exports 134 `rgpot_*` symbols, or 142 with
+rpc: the 80 of the C++ side and the 54 (or 62) of the core.
 Two of the C++ side's are `rgpot_builtin_muller_brown_new` and
 `rgpot_muller_brown_config_default`, three are
 `rgpot_leps_collinear_config_historical`, `rgpot_builtin_leps_collinear_new` and
 `rgpot_builtin_leps_collinear_eval`, 22 are the `rgpot_md_session_*` entry
 points.
-`rgpot_lammpc_potential`, `rgpot_minimage_wrap` and `rgpot_meam_energy_forces`
-are among the rest.
+`rgpot_lammpc_potential`, `rgpot_minimage_wrap`, `rgpot_minimage_nearest` and
+`rgpot_meam_energy_forces` are among the rest.
 No other name of the archive is exported: not the Rust standard library, and not
 the C ABI of `eindir-core`, which a Rust consumer links through its own
 dependency.
@@ -33931,9 +33931,9 @@ int main(void) {
 Source: docs/orgmode/reference/minimage_wrap.org
 URL: https://rgpot.rgoswami.me/reference/minimage_wrap.html
 
-`CppCore/rgpot/nlist/rgpot_minimage.h` declares one function, which `librgpot`
-exports.
-It calls the minimage library, which `librgpot` loads at run time the way it
+`CppCore/rgpot/nlist/rgpot_minimage.h` declares two functions, which `librgpot`
+exports: a wrap and a nearest image.
+Both call the minimage library, which `librgpot` loads at run time the way it
 loads linkcell
 ([Neighbour list design](https://rgpot.rgoswami.me/explanation/neighbour-lists.html)): the build
 needs the header alone,
@@ -33941,7 +33941,7 @@ needs the header alone,
 names, and neither cargo nor a minimage library.
 The calls go through the operations table of that header.
 The loader uses no `std::string`, so the Fortran kernels, which reach it through
-`rgpot_minimage_wrap`, link it into a static program on MinGW, where the C++20
+these functions, link it into a static program on MinGW, where the C++20
 members of `std::string` would otherwise be defined twice.
 The loader tries, in order, the path given to
 `rgpot::nlist::setMinimageLibrary`, the path in `RGPOT_MINIMAGE_LIBRARY`, and
@@ -33956,20 +33956,20 @@ Setting `RGPOT_MINIMAGE_REPORT` prints that line to standard error when the
 library is loaded.
 The declarations are in `rgpot/nlist/Minimage.hpp`.
 
-The function does not convert units.
+The functions do not convert units.
 Cells and difference vectors share the caller's length unit.
 `cell9` is nine doubles, the lattice vectors as rows:
 `ax ay az bx by bz cx cy cz`.
 
 ### Callers
 
-The Fortran water-H kernel, `CppCore/rgpot/fortran/rgpot_water_h.f90`, wraps its
-legs with `rgpot_minimage_wrap`.
-On a sheared cell it keeps that result only when it is shorter than half the
-smallest face width, and otherwise uses its 26-image scan.
-A nonzero return, a cell minimage refuses or no library to load, sends every leg
-to that scan, so the kernel needs no minimage library to run.
-`CppCore/tests/MinimageLoaderTest.cc` checks the loader and the wraps.
+The Fortran water-H kernel, `CppCore/rgpot/fortran/rgpot_water_h.f90`, takes its
+legs from `rgpot_minimage_wrap` in an orthorhombic cell and from
+`rgpot_minimage_nearest` in a sheared one, or when the wrap returns nonzero.
+The GROMACS library, `engines/gromacs/rgpot_gromacs.cpp`, keeps the atoms of a
+`CELL NONE` region whole with `rgpot_minimage_nearest`.
+Neither needs a minimage library to run.
+`CppCore/tests/MinimageLoaderTest.cc` checks the loader and both functions.
 
 ### Functions
 
@@ -33998,6 +33998,28 @@ int32_t rgpot_minimage_wrap(const double *cell9, const int32_t *periodic,
   A positive `MINIMAGE_STATUS_*` code for a cell minimage refuses,
   `MINIMAGE_STATUS_BAD_CELL` (2) for a singular one; -1 when no minimage library
   can be loaded; another negative code for a null `cell9` or `periodic`, or a
+  null `diffs` or `out` with `n > 0`.
+
+#### `rgpot_minimage_nearest`
+
+```c
+int32_t rgpot_minimage_nearest(const double *cell9, const int32_t *periodic,
+                               const double *diffs, size_t n, double *out);
+```
+
+- Inputs :: those of `rgpot_minimage_wrap`.
+- Units :: `cell9`, `diffs` and `out` share the caller's length unit.
+- Outputs :: `out` receives, for each vector, the shortest one that differs from
+  it by whole lattice vectors of the periodic axes, and the call returns 0.
+  The length does not depend on which vectors span the lattice.
+  A cell and the same lattice with 1000 a added to b give the same lengths up to
+  rounding.
+  Two images of equal length are a tie, and either may be returned.
+  When no minimage library can be loaded the search is
+  `rgpot::nlist::MinimumImage`, which is part of `librgpot`.
+- Errors :: `out` is not written.
+  A positive `MINIMAGE_STATUS_*` code for a cell without a volume or a vector
+  that is not finite; a negative code for a null `cell9` or `periodic`, or a
   null `diffs` or `out` with `n > 0`.
 
 ### Wrapping a difference vector
@@ -40186,9 +40208,10 @@ as the cell, triclinic or not.
 GROMACS 2024 and 2025 send the box transposed and 2026 does not; a GROMACS box
 is lower triangular, so the library tells the two apart from the zeros.
 `CELL NONE`, the default for a potential with free boundaries, keeps each QM
-atom at the image nearest its previous position, so a molecule split by the box
-stays whole, and centres the region in a cube with sides of at least 100
-Angstrom and of twice the region's extent plus the cutoff plus 10 Angstrom.
+atom at the image nearest its previous position, whatever the shape of the box.
+A molecule split by the box stays whole.
+The region is centred in a cube with sides of at least 100 Angstrom and of twice
+the region's extent plus the cutoff plus 10 Angstrom.
 
 ### Limits
 
@@ -43425,6 +43448,10 @@ Energies and forces take less time in a sheared cell whose cutoff is several cel
 
 `rgpot::nlist::orderedPairs` is gone. It listed one image of each pair in an orthogonal or triclinic cell and served no potential. `rgpot::nlist::build` gives a list with every image inside the cutoff, and `rgpot::nlist::Walk` the same pairs one row at a time.
 `rgpot::nlist::NeighborList`, which `StillingerWeberSi::energyAndGradient` and `TersoffSiC::energyAndGradient` take, keeps the skin and the positions, cell and atom count of the last build. Its pair columns `lo`, `hi`, `dx`, `dy` and `dz` and the flag `use_stored` are gone, because neither kernel filled them.
+
+librgpot exports rgpot_minimage_nearest, the nearest periodic image of a batch of difference vectors in any cell shape. It takes minimage's search, or rgpot's own when no minimage library can be loaded.
+
+WaterHPot, and the GROMACS library with CELL NONE, take the nearest periodic image in every cell shape. In a slanted cell both could take a longer one, and the energy of one lattice then depended on how its cell vectors were written.
 
 A potential made for one element refuses every other element. `SWPot`, `EDIPPot`, `LenoskyPot` and `StillingerWeberSi` took any atom as silicon, and `EAMAlPot` took any atom as aluminium, so a germanium crystal or a silicon cell with one copper atom got the energy of pure silicon without a message. These calls now throw `std::invalid_argument` (`ValueError` in Python) with the atom, its element and the element of the potential, in single and batch calls, and for a listed atom in the staged calls of `StillingerWeberSi`. In C++, `forceImpl` and `energyAndGradient` still take a null species pointer, which names no element, so a caller that answers for the atoms itself can pass that; `operator()` and `forceBatch` refuse it.
 

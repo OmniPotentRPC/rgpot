@@ -1,9 +1,9 @@
 # Copyright 2023--present rgpot developers
 """The shared library's dynamic symbols stay at the measured pin.
 
-79 rgpot_* symbols from the C++ side, three of them the collinear LEPS
+80 rgpot_* symbols from the C++ side, three of them the collinear LEPS
 entry points, and rgpot_meam_energy_forces. With rgpot-core's public
-object, the core C ABI too: 133, or 141 with rpc. No other name
+object, the core C ABI too: 134, or 142 with rpc. No other name
 of the Rust archive.
 """
 
@@ -29,12 +29,12 @@ CXX = {f"rgpot_cxx_{index}" for index in range(exports.CXX_EXPORTS)}
 
 
 def test_pinned_counts():
-    assert exports.CXX_EXPORTS == 79
+    assert exports.CXX_EXPORTS == 80
     assert len(CORE) == 54
     assert len(RPC) == 8
     assert CORE.isdisjoint(RPC)
-    assert exports.CXX_EXPORTS + len(CORE) == 133
-    assert exports.CXX_EXPORTS + len(CORE | RPC) == 141
+    assert exports.CXX_EXPORTS + len(CORE) == 134
+    assert exports.CXX_EXPORTS + len(CORE | RPC) == 142
 
 
 def test_abi_baseline_tracks_external_potential_exports():
@@ -44,6 +44,7 @@ def test_abi_baseline_tracks_external_potential_exports():
         "rgpot_lammpc_potential",
         "rgpot_gromacs_potential",
         "rgpot_openmm_potential",
+        "rgpot_minimage_nearest",
         "rgpot_minimage_wrap",
         "rgpot_meam_energy_forces",
     } <= baseline
@@ -88,7 +89,7 @@ def test_core_only_rejects_an_archive_symbol():
 
 
 def test_count_mismatch_names_the_pin():
-    with pytest.raises(SystemExit, match="expected 133"):
+    with pytest.raises(SystemExit, match="expected 134"):
         exports.evaluate(CXX | CORE | {"rgpot_extra"}, CORE, CORE, public=True)
 
 
