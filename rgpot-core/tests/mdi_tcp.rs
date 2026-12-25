@@ -66,21 +66,22 @@ unsafe extern "C" fn probe_potential(
     rgpot_status_t::RGPOT_SUCCESS
 }
 
-fn mdi_library() -> Option<String> {
+/// The MDI Library inside the Python package that also runs the driver.
+fn mdi_library() -> String {
     let output = Command::new("python3")
         .args([
             "-c",
             "import pathlib, mdi; root = pathlib.Path(mdi.__file__).parent; print(next(path for name in ('libmdi.so', 'libmdi.dylib', 'mdi.dll') if (path := root / name).is_file()))",
         ])
         .output()
-        .ok()?;
-    if !output.status.success() {
-        return None;
-    }
-    String::from_utf8(output.stdout)
-        .ok()
-        .map(|path| path.trim().to_owned())
-        .filter(|path| !path.is_empty())
+        .expect("run python3");
+    assert!(
+        output.status.success(),
+        "python3 has no mdi package with an MDI Library: {}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let path = String::from_utf8(output.stdout).expect("UTF-8 path of the MDI Library");
+    path.trim().to_owned()
 }
 
 fn server_child(scenario: &str) {
@@ -244,7 +245,12 @@ fn run_scenario(scenario: &str, scale: f64, library: &str) {
     assert_eq!(line.trim(), "LISTENING");
 
     let status = Command::new(std::env::current_exe().expect("test executable"))
-        .args(["--exact", "mdi_tcp_round_trip", "--nocapture"])
+        .args([
+            "--exact",
+            "mdi_tcp_round_trip",
+            "--include-ignored",
+            "--nocapture",
+        ])
         .env("RGPOT_MDI_TEST_SCENARIO", scenario)
         .env("RGPOT_MDI_TEST_PORT", port.to_string())
         .env("RGPOT_MDI_TEST_LIBRARY", library)
@@ -264,15 +270,13 @@ fn run_scenario(scenario: &str, scale: f64, library: &str) {
 }
 
 #[test]
+#[ignore = "needs the Python mdi package (pymdi); run with --ignored"]
 fn mdi_tcp_round_trip() {
     if let Ok(scenario) = std::env::var("RGPOT_MDI_TEST_SCENARIO") {
         server_child(&scenario);
         return;
     }
-    let Some(library) = mdi_library() else {
-        eprintln!("skipping MDI TCP test: Python mdi package is unavailable");
-        return;
-    };
+    let library = mdi_library();
     run_scenario("first", 1.0, &library);
     run_scenario("second", 2.0, &library);
     for scenario in [
