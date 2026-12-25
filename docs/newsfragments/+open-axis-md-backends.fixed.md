@@ -1,0 +1,1 @@
+`GromacsPot` and `OpenMMPot` take a cell vector of length zero as an open direction in a slanted cell too, with the energy and the forces of `LJPot`. They refused such a cell unless its vectors were at right angles.

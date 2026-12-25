@@ -115,7 +115,8 @@ void D4Pot::forceImpl(const ForceInput &in, ForceOut *out) const {
   const double volume = std::abs(det3(box_bohr));
   if (p && !(volume > 0.0)) {
     throw std::invalid_argument(
-        "D4Pot: a periodic D4Config needs a box of positive volume");
+        "D4Pot: a periodic D4Config needs a box of positive volume: the "
+        "charges come from an Ewald sum, which has no open axis");
   }
   // dftd4 reads the lattice and the periodic flags together, so a molecule
   // passes neither.

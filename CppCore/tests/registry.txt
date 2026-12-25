@@ -247,6 +247,7 @@ CalculatorAbortFlagTest | tests core | unit calculator_abort_flag_test Calculato
 LJClusterPotTest | tests core | unit ljcluster_pot_test LJClusterPotTest.cc |
 LJMultiImageTest | tests core | unit lj_multi_image_test LJMultiImageTest.cc |
 OpenRowsTest | tests core | unit open_rows_test OpenRowsTest.cc |
+OpenRowsLongRangeTest | tests core long_range | unit open_rows_lr_test OpenRowsLongRangeTest.cc |
 LJPotThreadsTest | tests core | unit lj_pot_threads_test LJPotThreadsTest.cc timeout=300 |
 LammpsParityTest | tests core | unit lammps_parity_test LammpsParityTest.cc |
 LammpsParityParams | tests python | py scripts/lammps_parity_params.py |

@@ -2203,6 +2203,7 @@ It exists to subtract that term from a CPMD BLYP-D2 run, for example to put
 - One image per pair, the one =pbc3= picks: per axis in an orthorhombic cell
   (off-diagonal box entries exactly zero), the nearest integer fractional shift
   otherwise, none for an all-zero box.
+  A cell vector of length zero is an open direction, with no image across it.
   This is CPMD's default single cell
   (=VAN DER WAALS SUM IN REAL SPACE OVER 1* 1* 1 CELLS=).
 - A pair is dropped when
@@ -2269,6 +2270,8 @@ come with a null box and dftd4 then receives no lattice.
 A periodic config passes that box to dftd4 as a 3D lattice.
 A null box, or a box whose volume is not positive, throws
 =std::invalid_argument=.
+A cell vector of length zero is refused too, because the charges come from an
+Ewald sum, which has no open direction.
 =D4Pot= publishes the Cauchy stress from the dftd4 virial only when =periodic=
 is set and =ForceInput::compute_stress= is set, and divides that virial by the
 cell volume. dftd4 cuts the pair, three-body and coordination sums off at 60, 40

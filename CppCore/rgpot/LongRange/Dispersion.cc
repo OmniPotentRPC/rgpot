@@ -9,6 +9,7 @@
 #include "rgpot/LongRange/Lattice.hpp"
 #include "rgpot/ParamHash.hpp"
 #include "rgpot/Slices.hpp"
+#include "rgpot/nlist/ClosedInput.hpp"
 #include "rgpot/stress.hpp"
 #include "rgpot/units.hpp"
 
@@ -17,6 +18,7 @@
 #include <cmath>
 #include <complex>
 #include <cstdint>
+#include <limits>
 #include <numbers>
 #include <stdexcept>
 #include <vector>
@@ -788,6 +790,20 @@ std::unique_ptr<DispersionModel> make_dispersion(DispersionKind kind) {
   throw std::invalid_argument("unknown dispersion kind");
 }
 
+namespace {
+
+/// Distance beyond which two atoms do not interact, in Angstrom. QDO and D3
+/// read the pair list and nothing else. MBD and D4 also sum over the
+/// reciprocal lattice, the one for its dipoles and the other for its charges,
+/// so they have no such distance and need a cell with a volume.
+double open_range(const DispersionConfig &cfg) {
+  const bool pairs = cfg.kind == DispersionKind::QDO || cfg.kind == DispersionKind::D3BJ;
+  return cfg.periodic && pairs ? cfg.cutoff + cfg.skin
+                               : std::numeric_limits<double>::infinity();
+}
+
+} // namespace
+
 DispersionPot::DispersionPot(DispersionConfig cfg, std::shared_ptr<RatioSource> ratios,
                              std::shared_ptr<RatioResponse> response)
     : Potential(PotType::LrDispersion), cfg_(std::move(cfg)), ratios_(std::move(ratios)),
@@ -813,7 +829,9 @@ DispersionPot::DispersionPot(DispersionConfig cfg, std::shared_ptr<RatioSource> 
   params_ = fp.h;
 }
 
-void DispersionPot::forceImpl(const ForceInput &in, ForceOut *out) const {
+void DispersionPot::forceImpl(const ForceInput &given, ForceOut *out) const {
+  const nlist::ClosedInput closed(given, open_range(cfg_));
+  const ForceInput &in = closed.get();
   std::fill(out->F, out->F + 3 * in.nAtoms, 0.0);
   out->energy = 0.0;
   out->variance = 0.0;
@@ -823,7 +841,7 @@ void DispersionPot::forceImpl(const ForceInput &in, ForceOut *out) const {
   }
   std::vector<double> h;
   std::vector<double> c6;
-  ratios_->load(in, &h, &c6);
+  ratios_->load(given, &h, &c6);
   const std::vector<double> *c6ptr = c6.empty() ? nullptr : &c6;
   lists_->update(in.pos, in.nAtoms, in.box, cfg_.periodic);
   double *strain = stress.enabled() ? stress.data() : nullptr;
@@ -833,7 +851,7 @@ void DispersionPot::forceImpl(const ForceInput &in, ForceOut *out) const {
   if (response_ && in.nAtoms > 0) {
     const double *dh = nullptr;
     const double *dc = nullptr;
-    response_->jacobians(in, &dh, &dc);
+    response_->jacobians(given, &dh, &dc);
     incomplete_response_stress =
         dh != nullptr || (dc != nullptr && c6ptr != nullptr);
     constexpr double eps = 1e-6;

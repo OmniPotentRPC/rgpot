@@ -8,6 +8,7 @@
 #include "rgpot/abi/ProfileLoader.hpp"
 #include "rgpot/ExternalPot/md_units.hpp"
 #include "rgpot/LennardJones/LJPot.hpp"
+#include "rgpot/nlist/ClosedInput.hpp"
 #include "rgpot/nlist/detail/SkewCell.hpp"
 #include "rgpot/stress.hpp"
 #include "rgpot/MDSession/ProjectedLangevin.hpp"
@@ -525,29 +526,24 @@ void check_geometry(const ForceInput &in, const ForceOut *out) {
 // orthorhombic, so the later skew checks do not see it. Without the
 // finite-entry throw the call raises linkcell: singular or
 // non-positive cell. An orthorhombic cell whose entries are finite,
-// including a zero row, is left for the kernel. In process, a volume
+// a box of zeros included, is left for the kernel. In process, a volume
 // that is not positive records no stress. A native engine is still
 // called for that orthorhombic cell and also records no stress.
 //
-// A skew cell is singular in three cases. Those three cases share one
-// throw. The stored cofactor determinant is not one of them. An
-// infinite value, or a value that is not a number, does not make this
-// function reject a cell whose row sums are finite and whose
-// row-normalized determinant is finite and larger than the bound.
-// The cell with rows (1e-200, 0, 0), (0, 0, 1e200) and (0, 1e200, 0)
-// meets that test, so this function accepts it. MinimumImage then
-// rejects it. Scaling that cell by its infinity norm underflows the
-// first row to zero. In process the message is periodic cell must be
-// nonsingular. A native engine reports that rgpot_md_native_force
-// failed.
+// A skew cell is singular in two cases. Both share one throw. The
+// stored cofactor determinant is not one of them. An infinite value, or
+// a value that is not a number, does not make this function reject a
+// cell whose row sums are finite and whose row-normalized determinant
+// is finite and larger than the bound. The cell with rows (1e-200, 0,
+// 0), (0, 0, 1e200) and (0, 1e200, 0) meets that test, so this function
+// accepts it. MinimumImage then rejects it. Scaling that cell by its
+// infinity norm underflows the first row to zero. In process the
+// message is periodic cell must be nonsingular. A native engine reports
+// that rgpot_md_native_force failed.
 //
-// A zero row is singular. Its row-normalized determinant is not finite, so
-// the comparison does not see it, and its infinity norm is finite. The
-// message is periodic cell must be nonsingular. MinimumImage throws
-// that message for the same rows. With this check removed, the in-process
-// call still throws that message from MinimumImage, and a native engine
-// reports that rgpot_md_native_force failed. The native assertion is the
-// one that discriminates this check.
+// One or two zero rows are open directions, which ClosedInput has closed
+// before this check. It refuses the cell when the squared lengths of the
+// other rows overflow, with its own message.
 //
 // A row sum that is not finite is singular, even when every entry is
 // finite and the row-normalized determinant is larger than the bound.
@@ -970,6 +966,28 @@ void eval_native(NativeState &state, const ForceInput &in, ForceOut *out,
   clearStress(out);
 }
 
+void eval_lj(NativeState &state, const ForceInput &given, ForceOut *out,
+             const ExternalLjConfig &config) {
+  check_geometry(given, out);
+  // The rows that ClosedInput leaves alone and those it reads get one message.
+  if (given.nAtoms > 1 && !std::all_of(given.box, given.box + 9, [](double x) {
+        return std::isfinite(x);
+      })) {
+    throw std::invalid_argument("periodic cell must be finite");
+  }
+  // An engine library reads a cell with a volume, so the open rows of a slab
+  // are closed for it as well.
+  const nlist::ClosedInput closed(given, config.cutoff);
+  const ForceInput &in = closed.get();
+  reject_singular_skew_cell(in);
+  std::lock_guard<std::mutex> lock(state.mutex);
+  if (state.use_native) {
+    eval_native(state, in, out, config.u0);
+    return;
+  }
+  state.host.forceImpl(in, out);
+}
+
 struct GromacsPot::Impl {
   explicit Impl(const ExternalLjConfig &config) : state(config) {}
   NativeState state;
@@ -997,14 +1015,7 @@ PotCaps GromacsPot::caps() const noexcept {
 }
 
 void GromacsPot::forceImpl(const ForceInput &in, ForceOut *out) const {
-  check_geometry(in, out);
-  reject_singular_skew_cell(in);
-  std::lock_guard<std::mutex> lock(impl_->state.mutex);
-  if (impl_->state.use_native) {
-    eval_native(impl_->state, in, out, config_.u0);
-    return;
-  }
-  impl_->state.host.forceImpl(in, out);
+  eval_lj(impl_->state, in, out, config_);
 }
 
 struct OpenMMPot::Impl {
@@ -1034,14 +1045,7 @@ PotCaps OpenMMPot::caps() const noexcept {
 }
 
 void OpenMMPot::forceImpl(const ForceInput &in, ForceOut *out) const {
-  check_geometry(in, out);
-  reject_singular_skew_cell(in);
-  std::lock_guard<std::mutex> lock(impl_->state.mutex);
-  if (impl_->state.use_native) {
-    eval_native(impl_->state, in, out, config_.u0);
-    return;
-  }
-  impl_->state.host.forceImpl(in, out);
+  eval_lj(impl_->state, in, out, config_);
 }
 
 std::unique_ptr<LammpsPot>
