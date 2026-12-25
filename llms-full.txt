@@ -19016,8 +19016,7 @@ rgpot.IPIPot(address, timeout_s=30.0)
   `None`.
   In process, coincident atoms raise `rgpot.NumericalError`
   `LJPot force is undefined for coincident atoms (0 and 1)`, with the two atoms,
-  first, on that cell and on a
-  cell of positive volume.
+  first, on that cell and on a cell of positive volume.
   An orthorhombic cell has zero off-diagonal entries and non-negative diagonal
   entries.
   When every entry is finite and more than one atom is passed, a skew cell is
@@ -22365,8 +22364,8 @@ is evaluated.
 An image of the atom itself is a full lattice vector away and is an ordinary
 pair.
 
-The frontends of the electronic-structure codes compare the positions alone
-and leave the images to the code.
+The frontends of the electronic-structure codes compare the positions alone and
+leave the images to the code.
 The analytic models, `rgpot::GPRPot` and the engine adapters add no check of
 their own.
 The kernels of the Gupta, cluster Lennard-Jones and Cambridge Morse C functions
@@ -24006,8 +24005,8 @@ explicit TIP4PPtPot(const WaterConfig &config);
   numbers, for an odd number of leading hydrogens, when the atom count is
   smaller than the water atoms, when an atomic number does not follow the order,
   and for a cell that the mirror does not map onto itself.
-  It throws `std::domain_error` when an oxygen lies in the mirror plane or on the
-  mirror image of another oxygen.
+  It throws `std::domain_error` when an oxygen lies in the mirror plane or on
+  the mirror image of another oxygen.
   The errors of the cell, the coordinates and coinciding atoms are those of
   `rgpot::TIP4PPot`.
 

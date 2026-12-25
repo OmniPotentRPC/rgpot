@@ -1209,8 +1209,7 @@ rgpot.IPIPot(address, timeout_s=30.0)
   =None=.
   In process, coincident atoms raise =rgpot.NumericalError=
   =LJPot force is undefined for coincident atoms (0 and 1)=, with the two atoms,
-  first, on that cell and on a
-  cell of positive volume.
+  first, on that cell and on a cell of positive volume.
   An orthorhombic cell has zero off-diagonal entries and non-negative diagonal
   entries.
   When every entry is finite and more than one atom is passed, a skew cell is
