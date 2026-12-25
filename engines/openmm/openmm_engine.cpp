@@ -168,6 +168,17 @@ int rgpot_md_native_force(void *pot, long nAtoms, const double *positions,
   }
 }
 
+size_t rgpot_engine_last_error(const RgpotEnginePot *pot, char *buf,
+                               size_t len) {
+  if (pot == nullptr) {
+    return 0;
+  }
+  const std::string &message =
+      reinterpret_cast<const OpenMMLj *>(pot)->last_error;
+  set_error(buf, len, message.c_str());
+  return message.size();
+}
+
 const char *rgpot_engine_name(void) { return "openmm"; }
 
 int rgpot_md_session_engine_create(const void *spec, size_t spec_len,

@@ -223,6 +223,8 @@ int rgpot_external_potential_energy_forces(
   example "rgpot_engine_force failed" or "rgpot_md_native_force failed" when the
   engine returns nonzero, and "the engine energy is not finite" when it returns
   0 with a NaN, as OpenMM does for two atoms on one point.
+  The engine's own reason follows after a colon when its library exports
+  =rgpot_engine_last_error=.
 
 ** Example
 

@@ -181,6 +181,31 @@ int main(int argc, char **argv) {
     rgpot_external_potential_free(pot);
   }
 
+  const double same[6] = {1, 1, 1, 1, 1, 1};
+  const auto refuses = [&](rgpot_external_potential *pot, const double *cell,
+                           const double *positions, const char *reason) {
+    err[0] = '\0';
+    const int status = rgpot_external_potential_energy_forces(
+        pot, positions, z, 2, cell, forces, &energy, err, sizeof(err));
+    rgpot_external_potential_free(pot);
+    if (status != 1 || std::strcmp(err, reason) != 0) {
+      std::fprintf(stderr, "refused step said '%s', not '%s'\n", err, reason);
+      return false;
+    }
+    return true;
+  };
+  if (!refuses(rgpot_lammps_potential(argv[1], 1.0, 8.0, 1.0, err, sizeof(err)),
+               box, same,
+               "rgpot_engine_force failed: Lennard-Jones evaluation rejected "
+               "the geometry") ||
+      !refuses(rgpot_gromacs_potential(argv[2], 1.0, 8.0, 1.0, err,
+                                       sizeof(err)),
+               box, same,
+               "rgpot_md_native_force failed: native Lennard-Jones rejected "
+               "the geometry")) {
+    return 1;
+  }
+
   err[0] = '\0';
   rgpot_external_potential *in_process =
       rgpot_gromacs_potential(nullptr, 1.0, 8.0, 1.0, err, sizeof(err));
@@ -245,13 +270,17 @@ int main(int argc, char **argv) {
                    real_e, real_f[3], direct_f[3]);
       return 1;
     }
-    const double same[6] = {1, 1, 1, 1, 1, 1};
     if (rgpot_external_potential_energy_forces(
             real, same, z, 2, box, real_f, &real_e, err, sizeof(err)) != 1 ||
         std::strstr(err, "is not finite") == nullptr) {
       return fail("OpenMM returned a result for two atoms on one point");
     }
-    rgpot_external_potential_free(real);
+    const double skewed[9] = {20, 0, 0, 15, 20, 0, 0, 0, 20};
+    if (!refuses(real, skewed, xyz,
+                 "rgpot_md_native_force failed: Periodic box vectors must be in "
+                 "reduced form.")) {
+      return 1;
+    }
     std::printf("openmm engine energy %s eV (rgpot-lj -0.3203213355)\n", printed);
   }
 

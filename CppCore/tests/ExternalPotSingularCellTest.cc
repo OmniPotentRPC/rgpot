@@ -23,6 +23,9 @@
 
 namespace {
 
+constexpr const char *kRefused = "rgpot_md_native_force failed: native "
+                                 "Lennard-Jones rejected the geometry";
+
 std::array<double, 9> diagonal(double x, double y, double z) {
   return {x, 0.0, 0.0, 0.0, y, 0.0, 0.0, 0.0, z};
 }
@@ -457,7 +460,7 @@ void require_native_clauses(Pot &pot, double reference, const char *message) {
   REQUIRE(std::abs(normalized_det(mixed)) > bound);
   REQUIRE(std::isfinite(inf_norm(mixed)));
   REQUIRE_THROWS_WITH(evaluate(pot, 2, mixed, forces),
-                      "rgpot_md_native_force failed");
+                      kRefused);
   REQUIRE_THROWS_AS(evaluate(pot, 2, mixed, forces), std::runtime_error);
   const double row_shape[9] = {1.0, 0.1, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0};
   const double off_shape[9] = {1.0, 1.0, 0.0, 0.0, 1.0, 1.0, 0.0, 0.0, 1.0};
@@ -478,7 +481,7 @@ void require_native_clauses(Pot &pot, double reference, const char *message) {
   REQUIRE(std::isfinite(inf_norm(tiny)));
   REQUIRE(std::abs(normalized_det(tiny)) > bound);
   REQUIRE_THROWS_WITH(evaluate(pot, 2, tiny, forces),
-                      "rgpot_md_native_force failed");
+                      kRefused);
   const auto alone = evaluate(pot, 1, zero_row, forces);
   REQUIRE(alone.has_stress == 0);
   const auto tri_large = scaled_unit_tri(1e20);
@@ -611,8 +614,8 @@ TEST_CASE("Gromacs and OpenMM reject a non-finite or singular skew cell",
     REQUIRE(native_gromacs.caps().stress == false);
     REQUIRE(native_openmm.caps().stress == false);
     require_native_clauses(native_gromacs, wide_reference.energy,
-                           "rgpot_md_native_force failed");
+                           kRefused);
     require_native_clauses(native_openmm, wide_reference.energy,
-                           "rgpot_md_native_force failed");
+                           kRefused);
   }
 }
