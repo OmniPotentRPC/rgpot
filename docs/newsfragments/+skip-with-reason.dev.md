@@ -1,0 +1,1 @@
+The two xtb engine discovery checks and the MDI round trip report a skip with its reason when the xtb engine or the Python `mdi` package is missing, where they used to pass. CI runs the MDI round trip against the MDI Library.
