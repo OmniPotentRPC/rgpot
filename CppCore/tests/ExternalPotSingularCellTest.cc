@@ -1,7 +1,8 @@
 // MIT License
 // Copyright 2023--present rgpot developers
 //
-// GromacsPot and OpenMMPot reject a non-finite cell before the
+// GromacsPot and OpenMMPot take a zero cell vector as an open direction
+// and reject a non-finite cell before the
 // orthorhombic branch. A singular skew cell is rejected after that
 // branch, before the neighbour list and before a native engine.
 
@@ -148,13 +149,9 @@ template <typename Pot> void require_rejection(Pot &pot) {
 
   const std::array<double, 9> zero_row = {
       1e200, 1e200, 1e200, 1e200, -1e200, 1e200, 0.0, 0.0, 0.0};
-  // The stored determinant is zero and the roundoff limit is not finite,
-  // so that comparison does not reject this cell. The row-normalized
-  // determinant is not finite and the infinity norm is finite. The
-  // zero-row check rejects it. MinimumImage throws the same message
-  // for these rows, so the in-process call still throws periodic cell
-  // must be nonsingular when the check is absent. The native assertion
-  // is the one that discriminates the check.
+  // A zero row is an open direction, so the other two are the cell. Their
+  // squared lengths overflow, and the call is refused for them before the
+  // gate and before a native engine.
   REQUIRE(row_is_zero(zero_row));
   REQUIRE(std::isfinite(stored_det(zero_row)));
   REQUIRE(stored_det(zero_row) == 0.0);
@@ -163,7 +160,7 @@ template <typename Pot> void require_rejection(Pot &pot) {
   REQUIRE(!std::isfinite(normalized_det(zero_row)));
   REQUIRE(std::isfinite(inf_norm(zero_row)));
   REQUIRE_THROWS_WITH(evaluate(pot, 2, zero_row, forces),
-                      "periodic cell must be nonsingular");
+                      "a periodic cell vector is zero or not finite");
   const std::array<double, 9> scaled_zero = {1e200, 0.0, 0.0, 2e200, 0.0,
                                              0.0,   0.0, 0.0, 0.0};
   REQUIRE(row_is_zero(scaled_zero));
@@ -174,7 +171,7 @@ template <typename Pot> void require_rejection(Pot &pot) {
   REQUIRE(!std::isfinite(normalized_det(scaled_zero)));
   REQUIRE(std::isfinite(inf_norm(scaled_zero)));
   REQUIRE_THROWS_WITH(evaluate(pot, 2, scaled_zero, forces),
-                      "periodic cell must be nonsingular");
+                      "a periodic cell vector is zero or not finite");
   // No row is zero. The stored determinant is infinite and the roundoff
   // limit is finite. The row-normalized determinant is finite and larger
   // than the bound, and the infinity norm is finite, so the gate accepts
@@ -215,8 +212,12 @@ template <typename Pot> void require_rejection(Pot &pot) {
   REQUIRE(!(std::abs(stored_det(huge)) <= roundoff_limit(huge)));
   REQUIRE_THROWS_WITH(evaluate(pot, 2, huge, forces),
                       "periodic cell must be nonsingular");
-  REQUIRE_THROWS_WITH(evaluate(pot, 2, diagonal(-5.0, 0.0, 5.0), forces),
-                      "periodic cell must be nonsingular");
+  const auto turned = evaluate(pot, 2, diagonal(-5.0, 0.0, 5.0), forces);
+  const auto turned_wide =
+      evaluate(pot, 2, diagonal(-5.0, 60.0, 5.0), forces);
+  REQUIRE_THAT(turned.energy,
+               Catch::Matchers::WithinAbs(turned_wide.energy, 1e-13));
+  REQUIRE(turned.has_stress == 0);
 
   const auto zero = evaluate(pot, 2, diagonal(0.0, 0.0, 0.0), forces);
   REQUIRE(zero.has_stress == 0);
@@ -446,11 +447,15 @@ void require_native_clauses(Pot &pot, double reference, const char *message) {
   const std::array<double, 9> mixed = {1e-200, 0.0, 0.0, 0.0, 0.0,
                                       1e200,  0.0, 1e200, 0.0};
   REQUIRE_THROWS_WITH(evaluate(pot, 2, zero_row, forces),
-                      "periodic cell must be nonsingular");
+                      "a periodic cell vector is zero or not finite");
   REQUIRE_THROWS_WITH(evaluate(pot, 2, scaled_zero, forces),
-                      "periodic cell must be nonsingular");
-  REQUIRE_THROWS_WITH(evaluate(pot, 2, finite_zero, forces),
-                      "periodic cell must be nonsingular");
+                      "a periodic cell vector is zero or not finite");
+  const std::array<double, 9> finite_wide = {0.0, 0.0, 60.0, 1.0, 0.0,
+                                             0.0, 0.0, 1.0,  0.0};
+  const auto slab = evaluate(pot, 2, finite_zero, forces);
+  const auto slab_wide = evaluate(pot, 2, finite_wide, forces);
+  REQUIRE_THAT(slab.energy, Catch::Matchers::WithinRel(slab_wide.energy, 1e-13));
+  REQUIRE(slab.has_stress == 0);
   REQUIRE(std::abs(normalized_det(extreme)) > bound);
   REQUIRE(!std::isfinite(inf_norm(extreme)));
   REQUIRE_THROWS_WITH(evaluate(pot, 2, extreme, forces),

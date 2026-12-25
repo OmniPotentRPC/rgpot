@@ -20,6 +20,7 @@
 #include "rgpot/D2Pot/D2CpmdPot.hpp"
 #include "rgpot/D2Pot/D2Pot.hpp"
 #include "rgpot/EMT/EMTPot.hpp"
+#include "rgpot/ExternalPot/ExternalPot.hpp"
 #include "rgpot/LennardJones/LJPot.hpp"
 #include "rgpot/MEAM/MEAMPot.hpp"
 #include "rgpot/Mie/MiePot.hpp"
@@ -133,6 +134,13 @@ TEST_CASE("MEAM, D2 and EMT take a slab and a wire", "[images][open-rows]") {
 TEST_CASE("CPMD's D2 takes a slab and a wire", "[images][open-rows]") {
   // One image of a pair counts in any cell.
   requireShortCells(rgpot::D2CpmdPot(), 14);
+}
+
+TEST_CASE("The GROMACS and OpenMM backends take a slab and a wire",
+          "[images][open-rows]") {
+  const rgpot::ExternalLjConfig config;
+  requireShortCells(rgpot::GromacsPot(config), 18);
+  requireShortCells(rgpot::OpenMMPot(config), 18);
 }
 
 TEST_CASE("Only a cell with one or two rows of zeros is changed",

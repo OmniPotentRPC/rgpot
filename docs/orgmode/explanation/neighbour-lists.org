@@ -91,7 +91,7 @@ as open, so a row of zeros and a flag give one result.
 | LJCluster, ZBL                                                    | no images in any cell                 |
 | Metatomic                                                         | open directions, passed to the model  |
 | Ewald, PME, D4 and MBD with =periodic= set                        | an error: they need a volume          |
-| =GromacsPot= and =OpenMMPot=                                      | open directions in a cell at right angles, an error in any other |
+| =GromacsPot= and =OpenMMPot=                                      | open directions                       |
 
 MBD sums its dipoles over the reciprocal lattice, and D4 takes its atomic
 charges from an Ewald sum.

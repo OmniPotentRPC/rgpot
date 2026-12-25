@@ -17235,7 +17235,7 @@ as open, so a row of zeros and a flag give one result.
 | LJCluster, ZBL                                                    | no images in any cell                 |
 | Metatomic                                                         | open directions, passed to the model  |
 | Ewald, PME, D4 and MBD with `periodic` set                        | an error: they need a volume          |
-| `GromacsPot` and `OpenMMPot`                                      | open directions in a cell at right angles, an error in any other |
+| `GromacsPot` and `OpenMMPot`                                      | open directions                       |
 
 MBD sums its dipoles over the reciprocal lattice, and D4 takes its atomic
 charges from an Ewald sum.
@@ -19084,16 +19084,15 @@ rgpot.IPIPot(address, timeout_s=30.0)
   cell of positive volume.
   An orthorhombic cell has zero off-diagonal entries and non-negative diagonal
   entries.
-  When every entry is finite and more than one atom is passed, a skew cell is
-  singular in three cases.
+  One or two zero rows are open directions, in a cell of any shape.
+  The energy and the forces are those of `rgpot.LJPot` for that slab or wire,
+  and `stress` is `None`, in process and when a native engine is loaded.
+  When every entry is finite and more than one atom is passed, any other skew
+  cell is singular in two cases.
   Each raises `ValueError` `periodic cell must be nonsingular` from `evaluate`
   and `__call__`, in process and when a native engine is loaded, before that
   engine is called.
-  A zero row is singular.
-  An orthorhombic cell with a zero row is not this case: the kernel runs.
-  In process a volume that is not positive returns `stress` `None`.
-  A native engine is still called and also returns `stress` `None`.
-  The other decision is the determinant after each row is scaled to unit length.
+  One decision is the determinant after each row is scaled to unit length.
   An infinite stored determinant is not singular when that determinant is finite
   and larger than the bound, and neither is a stored determinant that is not a
   number.
@@ -19140,7 +19139,9 @@ rgpot.IPIPot(address, timeout_s=30.0)
   Without that comparison the cell raises
   `linkcell: singular or non-positive cell` and LJPot, GromacsPot and OpenMMPot
   return no energy.
-  A zero row whose other rows are size 1e200 is the zero-row case.
+  A zero row whose other rows are size 1e200 raises `ValueError`
+  `a periodic cell vector is zero or not finite`, because their squares
+  overflow.
   In process, when more than one atom is passed, an entry that is not finite
   raises `ValueError` `periodic cell must be finite` from `evaluate` and
   `__call__`.
@@ -19195,12 +19196,12 @@ rgpot.IPIPot(address, timeout_s=30.0)
   When more than one atom is passed, a singular skew cell raises `ValueError`
   `periodic cell must be nonsingular` from `evaluate` and `__call__` in process.
   A native engine raises it for the gate cases.
-  An orthorhombic cell with a zero row is not that case.
+  A cell with one or two zero rows is not that case: the rows are open
+  directions, as for `rgpot.GromacsPot`.
   In process and when a native engine is loaded, `evaluate` returns `stress`
   `None` for that cell, and the engine is called.
-  A skew cell raises that `ValueError` before the engine when it has a zero row,
-  when a row sum is not finite, or when the absolute row-normalized determinant
-  is at most the bound.
+  A skew cell raises that `ValueError` before the engine when a row sum is not
+  finite, or when the absolute row-normalized determinant is at most the bound.
   An infinite stored determinant does not make the gate reject a cell whose
   infinity norm is finite and whose row-normalized determinant is finite and
   larger than the bound.
@@ -43634,6 +43635,8 @@ A potential made for one element refuses every other element. `SWPot`, `EDIPPot`
 A request over RPC names the box rows that a system repeats along in `ForceInput.periodic`, and `Capabilities.openAxes` says what the server does with an open one. `potserv` leaves the images across an open row out for its classical potentials and refuses the request for a potential that cannot do so. `RgpotRpcCalculator` sends ASE's `pbc` beside a full cell, so a molecule with `pbc=False` in a tight cell gets the energy of the in-process calculator in place of one with periodic images. A request without flags is unchanged, and with a server that does not name the capability the calculator warns once.
 
 CPMD's D2, and QDO and D3(BJ) with `periodic` set, take a cell vector of length zero as an open direction, as D2 does. They refused such a cell. D4 and MBD still refuse it, because they sum over the reciprocal lattice, and the D4 error says so.
+
+`GromacsPot` and `OpenMMPot` take a cell vector of length zero as an open direction in a slanted cell too, with the energy and the forces of `LJPot`. They refused such a cell unless its vectors were at right angles.
 
 `ORCACPot` and the `orca` arm of `rgpot::makePotential` load the session interface of orcac 0.1.1 or newer, and `subprojects/orcac.wrap` fetches the release archive of 0.1.2. A liborcac with the older struct interface is refused, and the message names the version that was found and the one needed.
 `ORCACConfig.blocks` is an error when it is set. Its text belongs in `keywords`: a value that starts with `!` or `%`, or that has several lines, goes into the ORCA input as it is, so simple keywords beside a block need a line that starts with `!`.
