@@ -26,6 +26,7 @@
 #include "rgpot/rpc/CompositeConfigure.hpp"
 #include "rgpot/rpc/D2Configure.hpp"
 #include "rgpot/rpc/GprConfigure.hpp"
+#include "rgpot/rpc/LJConfigure.hpp"
 #include "rgpot/rpc/MorseConfigure.hpp"
 #include "rgpot/rpc/MullerBrownConfigure.hpp"
 #include "rgpot/rpc/PotentialConfigArm.hpp"
@@ -241,26 +242,12 @@ std::unique_ptr<PotentialBase> makePotential(const ::PotentialConfig::Reader &cf
     throw std::invalid_argument(
         "makePotential: the PotentialConfig carries no backend arm (none)");
 
-  case ::PotentialConfig::LJ: {
-    const auto p = cfg.getLj();
-    LJConfig c;
-    c.u0 = p.getU0();
-    c.psi = p.getPsi();
-    c.cutoff = p.getCutoff();
-    c.switch_width = p.getSwitchWidth();
-    return std::make_unique<LJPot>(c);
-  }
-  case ::PotentialConfig::MORSE: {
-    MorseConfig c = rgpot::rpc::morseConfigFrom(cfg.getMorse());
-    c.switch_width = cfg.getMorse().getSwitchWidth();
-    return std::make_unique<MorsePot>(c);
-  }
-  case ::PotentialConfig::ZBL: {
-    ZBLConfig c;
-    c.cut_inner = cfg.getZbl().getCutInner();
-    c.cut_global = cfg.getZbl().getCutGlobal();
-    return std::make_unique<ZBLPot>(c);
-  }
+  case ::PotentialConfig::LJ:
+    return std::make_unique<LJPot>(rgpot::rpc::ljConfigFrom(cfg.getLj()));
+  case ::PotentialConfig::MORSE:
+    return std::make_unique<MorsePot>(rgpot::rpc::morseConfigFrom(cfg.getMorse()));
+  case ::PotentialConfig::ZBL:
+    return std::make_unique<ZBLPot>(rgpot::rpc::zblConfigFrom(cfg.getZbl()));
   case ::PotentialConfig::D2:
     return std::make_unique<D2Pot>(rgpot::rpc::d2ConfigFrom(cfg.getD2()));
   case ::PotentialConfig::D2CPMD:
