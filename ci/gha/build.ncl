@@ -426,6 +426,18 @@ in
           cargo test --locked --doc -p rgpot-core
         "%
         & { name = "Run Rust doc-tests" },
+        # C's char is unsigned on ARM Linux, so code that takes it for i8 fails
+        # to compile only there. The pixi Rust has no ARM target, rustup's does.
+        S.run_pixi m%"
+          export PATH="${CARGO_HOME:-$HOME/.cargo}/bin:${PATH}"
+          rustup target add aarch64-unknown-linux-gnu
+          cargo check --locked -p rgpot-core --all-features --all-targets \
+            --target aarch64-unknown-linux-gnu
+        "%
+        & {
+          name = "Check that rgpot-core compiles for ARM Linux",
+          "if" = "runner.os == 'Linux'",
+        },
         S.run_pixi "bash tools/check_header_drift.sh"
         & { name = "Check rgpot.h is what cbindgen generates" },
       ],

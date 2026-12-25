@@ -665,7 +665,7 @@ impl<'a> Engine<'a> {
             .command_length
             .checked_add(1)
             .ok_or_else(|| MdiError("MDI command length overflow".into()))?;
-        let mut buffer = vec![0_i8; buffer_len];
+        let mut buffer: Vec<c_char> = vec![0; buffer_len];
         loop {
             buffer.fill(0);
             self.api.enable_tcp_nodelay(comm)?;
