@@ -1223,9 +1223,10 @@ explicit TBLitePot(const TBLiteConfig &config);
   result cannot be created.
   A force throws =std::runtime_error= on a tblite structure, calculator,
   geometry update or SCF error.
+  A singular cell throws =std::invalid_argument=; an all-zero box is a molecule.
 
 The first force builds the structure and the calculator from that call's atoms.
-Later forces only update the geometry.
+Later forces of the same atoms only update the geometry.
 The build option is =-Dwith_tblite=true=.
 
 ** xtb
