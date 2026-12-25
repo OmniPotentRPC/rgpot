@@ -16200,8 +16200,12 @@ one Cap'n Proto schema (`Potentials.capnp`).
 
 - `ForceInput` carries the geometry for one evaluation: positions, atomic
   numbers, the cell, and the unit strings the caller wants back.
-  It can also carry a per-step charge and spin multiplicity and a request for a
-  neighbour list.
+  It has fields for a charge and a spin multiplicity of one step, which no
+  backend reads.
+  Both servers refuse a request that sets them; the charge and the multiplicity
+  belong in the configuration.
+  The server of the C ABI also refuses an orbital key, which only CPMD, CP2K and
+  QMCPACK behind `potserv` read.
 - `PotentialResult` carries the energy and the flat force array for that
   evaluation.
   Optional fields, such as a Hessian, a dipole or a stress tensor, are filled in
@@ -43440,6 +43444,10 @@ The edit link on each manual page opens its Org source. Generated reference page
 The Python CI job links pycapnp to the Cap'n Proto that `librgpot` loads, so one copy of it is in the process.
 
 The wraps of mopacc, qmcpackc and orcac fetch a release archive with its checksum in place of a git revision: mopacc 0.2.2, qmcpackc 0.2.4 and orcac 0.1.2.
+
+`potserv` and `rgpot_rpc_server_start` refuse a request that sets a charge or a spin multiplicity for one step.
+No backend reads these fields, so a client that asked for a cation got the energy of the configured charge and no error.
+`rgpot_rpc_server_start` also refuses an orbital key, as `potserv` does for a backend without keyed orbitals.
 
 The C++ soversion of `librgpot` is 12, and a program compiled against 3.10.0 has to be compiled again. It does not load `librgpot.so.12`. `ORCACConfig` has the new field `keep_files`, and the exported `ORCACPot` constructor takes that struct by value. `nlist::NeighborList` has no pair columns, so it and `TersoffSiC`, which holds one, are smaller.
 

@@ -65,6 +65,23 @@ impl Answer {
     }
 }
 
+/// Refuse the settings of a single request that a callback never sees: an
+/// answer would be that of another charge, multiplicity or set of orbitals.
+fn refuse_unread_fields(
+    fip: crate::rpc::schema::force_input::Reader<'_>,
+) -> Result<(), CapnpError> {
+    let why = if fip.get_has_charge() {
+        "a charge per request is not supported: set the charge in the configuration"
+    } else if fip.get_has_multiplicity() {
+        "a multiplicity per request is not supported: set the multiplicity in the configuration"
+    } else if fip.get_has_orbital_key() {
+        "orbitalKey is supported only by CPMD and CP2K backends"
+    } else {
+        return Ok(());
+    };
+    Err(CapnpError::failed(why.to_string()))
+}
+
 impl PotentialServer {
     /// Run the callback on one request.
     ///
@@ -76,6 +93,7 @@ impl PotentialServer {
         fip: crate::rpc::schema::force_input::Reader<'_>,
         require_stress: bool,
     ) -> Result<Answer, CapnpError> {
+        refuse_unread_fields(fip)?;
         let want_stress = require_stress || fip.get_want_stress();
         if want_stress && self.stress_callback.is_none() {
             return Err(CapnpError::failed(
@@ -213,6 +231,7 @@ impl potential::Server for PotentialServer {
         let atmnrs = pry!(fip.get_atmnrs());
         let box_data = pry!(fip.get_box());
         let direction = pry!(params.get_direction());
+        pry!(refuse_unread_fields(fip));
         let n_atoms = atmnrs.len() as usize;
         let dimension = 3 * n_atoms;
         if positions.len() as usize != dimension || direction.len() as usize != dimension {
@@ -584,6 +603,39 @@ mod tests {
         let (forces, stress) = call(&p, &[0.0; 6], &[1, 1], &CELL, false, true).unwrap();
         assert_eq!(forces.len(), 6);
         assert!(stress.is_empty(), "a force-only request carries no stress");
+    }
+
+    #[test]
+    fn settings_that_the_callback_cannot_see_are_refused() {
+        let p = probe(false);
+        let client = capnp_rpc::new_client::<potential::Client, _>(PotentialServer {
+            callback: probe_callback,
+            stress_callback: None,
+            user_data: &p as *const Probe as *mut c_void,
+            potential: std::ptr::null(),
+        });
+        type Fip<'a> = crate::rpc::schema::force_input::Builder<'a>;
+        let settings: [(fn(Fip<'_>), &str); 3] = [
+            (|mut fip| fip.set_has_charge(true), "a charge per request"),
+            (
+                |mut fip| fip.set_has_multiplicity(true),
+                "a multiplicity per request",
+            ),
+            (|mut fip| fip.set_has_orbital_key(true), "orbitalKey"),
+        ];
+        for (set, named) in settings {
+            let mut request = client.calculate_request();
+            let mut fip = request.get().init_fip();
+            fip.reborrow().init_pos(3);
+            fip.reborrow().init_atmnrs(1);
+            fip.reborrow().init_box(9);
+            set(fip);
+            match futures::executor::block_on(request.send().promise) {
+                Ok(_) => panic!("answered without {named}"),
+                Err(error) => assert!(error.to_string().contains(named), "{error}"),
+            }
+        }
+        assert_eq!(p.calls.load(Ordering::SeqCst), 0);
     }
 
     #[test]
