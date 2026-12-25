@@ -195,7 +195,7 @@ void MiePot::computeAllImages(const ForceInput &in, ForceOut *out,
   double energy = 0.0;
   if (nAtoms >= 1) {
     constexpr const char *kUndefined =
-        "MiePot energy, force, per-atom value or stress is not finite";
+        "MiePot force is undefined for coincident atoms";
     nlist::visitInclusiveHalfImages(
         in.pos, nAtoms, in.box, m_cutoff, "MiePot", kUndefined,
         [&](std::int32_t i, std::int32_t j, double dx, double dy, double dz,

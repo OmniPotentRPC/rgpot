@@ -293,7 +293,8 @@ TEST_CASE("BornPot rejects a non-finite energy", "[BornPot]") {
   const rgpot::BornPot pot(cfg);
   const int z[2] = {1, 1};
   const double box[9] = {20.0, 0.0, 0.0, 0.0, 20.0, 0.0, 0.0, 0.0, 20.0};
-  const double pos[6] = {1.0, 1.0, 1.0, 1.0, 1.0, 1.0};
+  // The inverse eighth power overflows.
+  const double pos[6] = {0.0, 0.0, 0.0, 1e-40, 0.0, 0.0};
   double forces[6] = {};
   rgpot::ForceOut out{};
   REQUIRE_THROWS_AS(evaluate(pot, pos, z, box, false, forces, &out), std::domain_error);

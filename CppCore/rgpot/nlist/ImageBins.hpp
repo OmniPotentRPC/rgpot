@@ -20,6 +20,8 @@
  * thousands of images. pair_loop_bench times the two walks.
  */
 
+#include "rgpot/nlist/Coincident.hpp"
+
 #include <algorithm>
 #include <atomic>
 #include <cmath>
@@ -207,11 +209,13 @@ bool tryOrthogonalImages(const double *pos, std::size_t n, const double *box,
           }
           const double dz = delta[2] - static_cast<double>(l) * edges[2];
           const double r2 = xy2 + dz * dz;
-          if (!(r2 > 0.0)) {
-            if (Inclusive && i != j && coincident != nullptr) {
-              throw std::domain_error(coincident);
+          if (!(r2 > kSamePoint2)) {
+            if (i != j && onePoint(r2)) {
+              throwCoincident(coincident, ii, jj);
             }
-            continue;
+            if (!(r2 > 0.0)) {
+              continue;
+            }
           }
           if (Inclusive) {
             if (r2 > cut2) {

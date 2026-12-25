@@ -236,10 +236,10 @@ void BuckinghamPot::compute(const ForceInput &in, ForceOut *out,
   double energy = 0.0;
   nlist::sumPairs(
       neighbours_, nAtoms, kNoTeam, TeamFrom{kNoTeam, kNoTeam, kNoTeam},
-      cutoff2, nlist::Overlap::Poison, term, F, energy, stress.data(), atoms);
-  // Coincident atoms poison the energy. A tiny r with C > 0 overflows
-  // the attraction, and the force can be non-finite while the energy
-  // is not.
+      cutoff2, "BuckinghamPot force is undefined for coincident atoms", term, F,
+      energy, stress.data(), atoms);
+  // A tiny r with C > 0 overflows the attraction, and the force can be
+  // non-finite while the energy is not.
   bool finite = std::isfinite(energy);
   for (std::size_t k = 0; finite && k < 3 * nAtoms; ++k) {
     finite = std::isfinite(F[k]);

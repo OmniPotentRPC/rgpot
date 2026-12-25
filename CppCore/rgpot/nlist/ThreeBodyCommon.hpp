@@ -19,6 +19,7 @@
 #include <cstdint>
 #include <cstring>
 #include <numeric>
+#include <string>
 #include <vector>
 
 namespace rgpot::nlist {
@@ -130,8 +131,10 @@ private:
   /// an end of. An image of the atom itself has that atom at both ends.
   void gather(const double *positions, std::size_t n_atoms, const double *cell,
               double cutoff, const char *kernel) {
+    const std::string coincident =
+        std::string(kernel) + ": the force is undefined for coincident atoms";
     visitInclusiveHalfImages(
-        positions, n_atoms, cell, cutoff, kernel, nullptr,
+        positions, n_atoms, cell, cutoff, kernel, coincident.c_str(),
         [&](std::int32_t i, std::int32_t j, double dx, double dy, double dz,
             double r2) { images_.push_back({i, j, dx, dy, dz, r2}); });
     begin_.assign(n_atoms + 1, 0);

@@ -21,12 +21,16 @@
 #include "rgpot/LennardJones/LJClusterKernel.hpp"
 #include "rgpot/LennardJones/LJPair.hpp"
 #include "rgpot/PairEval.hpp"
+#include "rgpot/nlist/Coincident.hpp"
 #include "rgpot/nlist/NeighbourList.hpp"
 #include "rgpot/nlist/PairSum.hpp"
 #include "rgpot/stress.hpp"
 
 namespace rgpot {
 namespace {
+
+constexpr const char *kCoincident =
+    "LJClusterPot force is undefined for coincident atoms";
 
 /// Cartesian pair virial of the direct all-pairs kernel. The cutoff test
 /// and the unswitched force scale match lj_cluster_direct. The shift is a
@@ -161,6 +165,9 @@ void LJClusterPot::compute(const ForceInput &in, ForceOut *out,
     double energyAcc = 0.0;
     lj_cluster_direct(R, static_cast<std::size_t>(N), cutoff, u0, psi, cuttOffU,
                       F, &energyAcc);
+    if (!std::isfinite(energyAcc)) {
+      nlist::requireSeparateAtoms(R, static_cast<std::size_t>(N), nullptr, kCoincident);
+    }
     *U = energyAcc;
     retained_ = 0;
     if (stress.enabled()) {
@@ -187,7 +194,7 @@ void LJClusterPot::compute(const ForceInput &in, ForceOut *out,
   };
   nlist::sumPairs(neighbours_, static_cast<std::size_t>(N),
                   teamThreshold(kTeamMinAtoms), kTeamFrom, cutoff2,
-                  nlist::Overlap::Skip, term, F, *U, nullptr, atoms);
+                  kCoincident, term, F, *U, nullptr, atoms);
   if (stress.enabled()) {
     accumulateCellVirial(stress, neighbours_, N, cutoff2, params);
     stress.publish(in.box);

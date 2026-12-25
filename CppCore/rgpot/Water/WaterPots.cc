@@ -1,5 +1,6 @@
 #include "rgpot/Water/WaterPots.hpp"
 #include "rgpot/elements.hpp"
+#include "rgpot/nlist/Coincident.hpp"
 #include "rgpot/stress.hpp"
 
 #include "rgpot/Water/spce_ccl.hpp"
@@ -9,6 +10,7 @@
 #include <algorithm>
 #include <mutex>
 #include <stdexcept>
+#include <string>
 
 namespace rgpot {
 namespace {
@@ -42,6 +44,12 @@ void requireWater(const char *pot, const ForceInput &in,
       "the order is the hydrogens in pairs, then the oxygens";
   elements::require(pot, in.atmnrs, 0, 2 * molecules, 1, order);
   elements::require(pot, in.atmnrs, 2 * molecules, 3 * molecules, 8, order);
+}
+
+void requireSeparate(const char *pot, const ForceInput &in) {
+  const std::string what =
+      std::string(pot) + ": the force is undefined for coincident atoms";
+  nlist::requireSeparateAtoms(in.pos, in.nAtoms, in.box, what.c_str());
 }
 
 forcefields::Cell cellOf(const ForceInput &in) {
@@ -92,6 +100,7 @@ void TIP4PPot::forceImpl(const ForceInput &in, ForceOut *out) const {
         "TIP4PPot expects atoms ordered as hydrogen pairs then oxygens");
   }
   requireWater("TIP4PPot", in, in.nAtoms / 3);
+  requireSeparate("TIP4PPot", in);
   double energy = 0.0;
   {
     std::lock_guard<std::mutex> lock(m_impl->mtx);
@@ -119,6 +128,7 @@ void SPCEPot::forceImpl(const ForceInput &in, ForceOut *out) const {
         "SPCEPot expects atoms ordered as hydrogen pairs then oxygens");
   }
   requireWater("SPCEPot", in, in.nAtoms / 3);
+  requireSeparate("SPCEPot", in);
   double energy = 0.0;
   {
     std::lock_guard<std::mutex> lock(m_impl->mtx);
@@ -163,6 +173,7 @@ void TIP4PPtPot::forceImpl(const ForceInput &in, ForceOut *out) const {
       "TIP4PPtPot", in.atmnrs, in.nAtoms - static_cast<std::size_t>(nPt),
       in.nAtoms, 78,
       "platinum follows the water, and the metal has no other parameters");
+  requireSeparate("TIP4PPtPot", in);
   double energy = 0.0;
   {
     std::lock_guard<std::mutex> lock(m_impl->mtx);

@@ -2,6 +2,7 @@
 // Copyright 2023--present rgpot developers
 
 #include "rgpot/TBLitePot/TBLitePot.hpp"
+#include "rgpot/nlist/Coincident.hpp"
 #include "rgpot/stress.hpp"
 #include "rgpot/units.hpp"
 
@@ -254,6 +255,8 @@ void TBLitePot::forceImpl(const ForceInput &in, ForceOut *out) const {
         "TBLitePot computes stress for GFN1 only: the GFN2 and IPEA1 "
         "energies of tblite are not smooth under strain");
   }
+  nlist::requireSeparateAtoms(in.pos, in.nAtoms, nullptr,
+                              "TBLitePot: the force is undefined for coincident atoms");
   int intN = static_cast<int>(in.nAtoms);
   const size_t n3 = 3 * in.nAtoms;
 

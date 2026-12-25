@@ -13,6 +13,7 @@
 #include "rgpot/ParamHash.hpp"
 #include "rgpot/Slices.hpp"
 #include "rgpot/ThreadLocal.hpp"
+#include "rgpot/nlist/Coincident.hpp"
 #include "rgpot/stress.hpp"
 #include "rgpot/units.hpp"
 
@@ -2099,6 +2100,8 @@ void CoulombPot::forceImpl(const ForceInput &in, ForceOut *out) const {
   double total = 0.0;
   charges_->load(in, &q, &total);
   const bool periodic = cfg_.periodic && cfg_.method != CoulombMethod::DSF;
+  nlist::requireSeparateAtoms(in.pos, in.nAtoms, periodic ? in.box : nullptr,
+                              "CoulombPot: the force is undefined for coincident atoms");
   const auto t_list = std::chrono::steady_clock::now();
   lists_->update(in.pos, in.nAtoms, in.box, periodic);
   const auto t_eval = std::chrono::steady_clock::now();

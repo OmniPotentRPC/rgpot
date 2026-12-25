@@ -3,6 +3,7 @@
 
 #include "rgpot/D4Pot/D4Pot.hpp"
 #include "rgpot/ParamHash.hpp"
+#include "rgpot/nlist/Coincident.hpp"
 #include "rgpot/stress.hpp"
 #include "rgpot/units.hpp"
 
@@ -117,6 +118,8 @@ void D4Pot::forceImpl(const ForceInput &in, ForceOut *out) const {
     throw std::invalid_argument(
         "D4Pot: a periodic D4Config needs a box of positive volume");
   }
+  nlist::requireSeparateAtoms(in.pos, in.nAtoms, p ? in.box : nullptr,
+                              "D4Pot: the force is undefined for coincident atoms");
   // dftd4 reads the lattice and the periodic flags together, so a molecule
   // passes neither.
   const double *lattice = p ? box_bohr : nullptr;

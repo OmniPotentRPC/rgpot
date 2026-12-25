@@ -11,6 +11,7 @@
 #include "rgpot/ParamHash.hpp"
 #include "rgpot/Slices.hpp"
 #include "rgpot/elements.hpp"
+#include "rgpot/nlist/Coincident.hpp"
 #include "rgpot/nlist/ThreeBodyCommon.hpp"
 #include "rgpot/stress.hpp"
 
@@ -650,8 +651,9 @@ void StillingerWeberPot::accumulateRange(const nlist::ThreeBodyNeighbours &partn
         badPosition = true;
         return;
       }
-      if (!(r2 > 0.0)) {
-        return;
+      if (nlist::onePoint(r2)) {
+        nlist::throwCoincident("StillingerWeber: the force is undefined for coincident atoms",
+                               i, j);
       }
       const int tj = type[static_cast<std::size_t>(j)];
       const PairRow &row = m_pair[static_cast<std::size_t>(ti * nsp + tj)];

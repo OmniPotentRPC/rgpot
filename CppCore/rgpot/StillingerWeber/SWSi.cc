@@ -13,6 +13,7 @@
 #include "rgpot/CentreTerms.hpp"
 #include "rgpot/ParamHash.hpp"
 #include "rgpot/elements.hpp"
+#include "rgpot/nlist/Coincident.hpp"
 #include "rgpot/nlist/NeighbourList.hpp"
 #include "rgpot/nlist/ThreeBodyCommon.hpp"
 #include "rgpot/stress.hpp"
@@ -23,6 +24,9 @@
 
 namespace rgpot {
 namespace {
+
+constexpr const char *kCoincident =
+    "StillingerWeberSi: the force is undefined for coincident atoms";
 
 struct Bond {
   int j;
@@ -251,8 +255,11 @@ void StillingerWeberSi::evaluate(const double *positions, const double *box,
       if (!std::isfinite(dx) || !std::isfinite(dy) || !std::isfinite(dz)) {
         throw std::invalid_argument("StillingerWeberSi: non-finite position");
       }
-      if (!(r2 > 0.0) || r2 >= cut2) {
+      if (r2 >= cut2) {
         return;
+      }
+      if (nlist::onePoint(r2)) {
+        nlist::throwCoincident(kCoincident, i, j);
       }
       const double r = std::sqrt(r2);
       const PairTerm t = pairTerm(r);
@@ -334,8 +341,11 @@ void StillingerWeberSi::forceStage(const HalfList &list, const double *,
         throw std::invalid_argument("StillingerWeberSi: non-finite position");
       }
       const double r2 = dx * dx + dy * dy + dz * dz;
-      if (!(r2 > 0.0) || r2 >= cut2) {
+      if (r2 >= cut2) {
         continue;
+      }
+      if (nlist::onePoint(r2)) {
+        nlist::throwCoincident(kCoincident, i, j);
       }
       requireSilicon(list.atmnrs, static_cast<std::size_t>(j),
                      static_cast<std::size_t>(j) + 1);

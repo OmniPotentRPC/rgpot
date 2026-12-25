@@ -56,10 +56,10 @@ MorseImageRadial morseImageRadial(double r, double De, double a, double re,
 template <typename Fn>
 void visitMorseImages(const double *pos, std::size_t n, const double *box,
                       double cutoff, Fn &&fn) {
-  // A zero separation has no direction. The wide kernel skips it, and so
-  // does this walk: coincident is null.
-  nlist::visitInclusiveHalfImages(pos, n, box, cutoff, "MorsePot", nullptr,
-                                  std::forward<Fn>(fn));
+  nlist::visitInclusiveHalfImages(
+      pos, n, box, cutoff, "MorsePot",
+      "MorsePot force is undefined for coincident atoms",
+      std::forward<Fn>(fn));
 }
 
 } // namespace

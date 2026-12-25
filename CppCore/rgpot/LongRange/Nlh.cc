@@ -4,6 +4,7 @@
 #include "rgpot/LongRange/Nlh.hpp"
 
 #include "rgpot/ParamHash.hpp"
+#include "rgpot/nlist/Coincident.hpp"
 #include "rgpot/stress.hpp"
 #include "rgpot/units.hpp"
 
@@ -72,6 +73,8 @@ void NlhPot::forceImpl(const ForceInput &in, ForceOut *out) const {
   if (in.atmnrs == nullptr) {
     throw std::invalid_argument("NLH needs atomic numbers");
   }
+  nlist::requireSeparateAtoms(in.pos, in.nAtoms, nullptr,
+                              "NLH: the force is undefined for coincident atoms");
   lists_->update(in.pos, n, in.box, false);
   for (const Pair &pr : lists_->short_pairs()) {
     if (!(pr.r > 0.0) || pr.r >= cfg_.cutoff) {

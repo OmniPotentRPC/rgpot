@@ -5,6 +5,7 @@
 
 #include "rgpot/D2Pot/D2Cell.hpp"
 #include "rgpot/ParamHash.hpp"
+#include "rgpot/nlist/Coincident.hpp"
 #include "rgpot/nlist/NeighbourList.hpp"
 #include "rgpot/stress.hpp"
 #include "rgpot/units.hpp"
@@ -142,6 +143,8 @@ void D2Pot::forceImpl(const ForceInput &in, ForceOut *out) const {
   if (cell.periodic) {
     cell.require_bounded_images(cfg_.cutoff / BOHR_TO_ANGSTROM);
   }
+  nlist::requireSeparateAtoms(in.pos, in.nAtoms, cell.periodic ? in.box : nullptr,
+                              "D2: the force is undefined for coincident atoms");
 
   std::vector<double> g(3 * n, 0.0);
   // The sum has millions of terms of one sign, so a plain running sum

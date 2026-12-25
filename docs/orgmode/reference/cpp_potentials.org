@@ -403,6 +403,35 @@ int main() {
 }
 #+end_src
 
+** Two atoms on one point
+
+A pair at zero separation has no direction, so no force is defined for it.
+Every potential made of pairs or of a neighbour list refuses such a geometry
+with =std::domain_error=, and so do the machine-learned potentials and the
+frontends of the electronic-structure codes.
+Python reports it as =rgpot.NumericalError=.
+The message ends with both atoms, counted from zero:
+
+#+attr_rgpot: fragment
+#+begin_example
+MorsePot force is undefined for coincident atoms (0 and 1)
+#+end_example
+
+In a periodic cell an atom on a lattice image of another counts as well.
+Rounding keeps those two from a separation of zero, so two atoms closer than
+1e-10 Angstrom count as coincident.
+A separation below 1e-20 Angstrom that is not zero is no rounding error, and it
+is evaluated.
+An image of the atom itself is a full lattice vector away and is an ordinary
+pair.
+
+The frontends of the electronic-structure codes compare the positions alone
+and leave the images to the code.
+The analytic models, =rgpot::GPRPot= and the engine adapters add no check of
+their own.
+The kernels of the Gupta, cluster Lennard-Jones and Cambridge Morse C functions
+have no error channel for a pair and keep the outputs that their pages give.
+
 ** Configuration structs
 
 Each struct is a plain aggregate with inline defaults.
@@ -933,9 +962,8 @@ void forceStage(const HalfList &list, const double *densities, double *forces,
 - Errors :: =rgpot::EAMTablePot= throws =std::invalid_argument= when a pair
   within the cutoff, or with a tally an owned atom, has an atomic number in no
   element line.
-  The other classes throw nothing.
-
-=rgpot::LJPot= sets =tally->energy= to NaN when two listed atoms coincide.
+  Every class with a staged evaluation throws =std::domain_error= for two listed
+  atoms on one point, the many-body potentials from =densityStage=.
 
 *** =.listReused=
 
@@ -1421,8 +1449,8 @@ explicit BornPot(const BornConfig &c);
   an atomic number is absent from that list.
   A pair with no coefficients throws only when that pair lies inside the cutoff.
   A pair outside the cutoff contributes nothing.
-  It throws =std::domain_error= when the energy, the force or the stress is not
-  finite, including a pair of coincident atoms.
+  It throws =std::domain_error= for coincident atoms, and when the energy, the
+  force or the stress is not finite.
 
 *** =rgpot::BornPot::config=
 
@@ -1827,9 +1855,9 @@ explicit EMTPot(const EMTConfig &config);
   runs, and keep a kernel cached by an earlier successful call.
   Zero atoms throw =std::invalid_argument=
   (=invalid parameter: nAtoms must be positive=) and keep that kernel too.
-  An energy, a force, a stress, a per-atom energy or a per-atom virial that is
-  not finite, which two atoms at one point cause, throws =std::domain_error= and
-  keeps the cached kernel.
+  Two atoms on one point, and an energy, a force, a stress, a per-atom energy or
+  a per-atom virial that is not finite, throw =std::domain_error= and keep the
+  cached kernel.
   Any other exception from the kernel drops the cached kernel and propagates.
   A stress request follows the same rules as a force-only call.
   =forcePerAtom= calls =guardForceCall= before the evaluation.
@@ -2060,7 +2088,7 @@ explicit TIP4PPot(const WaterConfig &config);
   not a multiple of 3, when an atomic number does not follow that order, for a
   singular cell, for a coordinate that is not finite and when the cutoff reaches
   past 1024 images along an axis or 262144 in all.
-  It throws =std::domain_error= when two oxygens coincide.
+  It throws =std::domain_error= when two atoms coincide.
 
 *** =rgpot::SPCEPot=
 
@@ -2096,9 +2124,9 @@ explicit TIP4PPtPot(const WaterConfig &config);
   numbers, for an odd number of leading hydrogens, when the atom count is
   smaller than the water atoms, when an atomic number does not follow the order,
   and for a cell that the mirror does not map onto itself.
-  It throws =std::domain_error= when an oxygen lies in the mirror plane or
-  coincides with a platinum atom.
-  The errors of the cell, the coordinates and coinciding oxygens are those of
+  It throws =std::domain_error= when an oxygen lies in the mirror plane or on the
+  mirror image of another oxygen.
+  The errors of the cell, the coordinates and coinciding atoms are those of
   =rgpot::TIP4PPot=.
 
 ** Grimme D2

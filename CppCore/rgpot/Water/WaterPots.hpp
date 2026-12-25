@@ -11,7 +11,7 @@
 // any shape. An edge of length zero in a cell at right angles is an open
 // direction. forceImpl throws std::invalid_argument for a singular cell, for
 // a coordinate that is not finite and for atomic numbers that are not in the
-// order of the potential, and std::domain_error when two oxygens coincide.
+// order of the potential, and std::domain_error when two atoms coincide.
 
 #include <cstdint>
 #include <memory>
@@ -94,8 +94,8 @@ private:
 /// TIP4P water on platinum (Zhu-Philpott). Hydrogens come in pairs at the
 /// front, then the oxygens, then the platinum atoms. The metal is a mirror in
 /// the plane z = 0, and forceImpl throws std::invalid_argument for a cell that
-/// this mirror does not map onto itself. An oxygen in that plane, or one that
-/// coincides with a platinum atom, is a std::domain_error.
+/// this mirror does not map onto itself. An oxygen in that plane, or on
+/// the mirror image of another, is a std::domain_error.
 class TIP4PPtPot : public Potential<TIP4PPtPot> {
 public:
   TIP4PPtPot();

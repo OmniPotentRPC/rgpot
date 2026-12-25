@@ -2,6 +2,7 @@
 // Copyright 2023--present rgpot developers
 
 #include "rgpot/ORCACPot/ORCACPot.hpp"
+#include "rgpot/nlist/Coincident.hpp"
 #include "rgpot/stress.hpp"
 
 #include "rgpot/ORCACPot/orcac_c_abi.h"
@@ -326,6 +327,8 @@ void ORCACPot::forceImpl(const ForceInput &in, ForceOut *out) const {
   if (in.nAtoms == 0 || in.nAtoms > static_cast<std::size_t>(std::numeric_limits<int>::max())) {
     throw std::invalid_argument("ORCACPot: nAtoms must be positive and fit in int");
   }
+  nlist::requireSeparateAtoms(in.pos, in.nAtoms, nullptr,
+                              "ORCACPot: the force is undefined for coincident atoms");
   const int n = static_cast<int>(in.nAtoms);
   // ORCA has no periodic cell: liborcac takes no box, and the box is unused.
   std::lock_guard<std::mutex> lock(impl_->mutex);
