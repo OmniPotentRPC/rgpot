@@ -3493,6 +3493,14 @@ for that.
 `rgpot::rgpot` exists only when `RGPOT_RPC_CLIENT_ONLY` is `OFF`.
 A client-only build defines the `ptlrpc` and `rgpot_client_bridge` targets
 instead.
+The header of `rgpot_client_bridge` is `CppCore/rgpot/rpc/pot_bridge.h`, a C
+interface that needs no Cap'n Proto headers.
+Its `pot_calculate_batch` takes many systems, which may differ in size, in one
+call, and `pot_calculate_hvp_batch` does the same for Hessian-vector products.
+The bridge sends the requests of a batch without waiting for each reply, so many
+cheap systems pay for one round trip.
+The results are those of single calls, and any server that serves single calls
+serves a batch.
 
 #### Build options
 
@@ -43420,6 +43428,8 @@ Edit `docs/newsfragments/`, never hand-write `## [X.Y.Z]` sections above the
 towncrier marker.
 
 ## Unreleased
+
+The C bridge takes many geometries, or many Hessian-vector products, in one call: `pot_calculate_batch` and `pot_calculate_hvp_batch`. A batch pays for one round trip. On one machine 64 geometries of 5 atoms take about 6 microseconds each instead of 45, with the same energies and forces. Any server that serves single calls serves a batch.
 
 A client of the C bridge (`pot_client_init`) connects again after its server restarted, or when the server starts only after the first calculation.
 It kept the broken connection, so every later `pot_calculate` failed with `Peer disconnected.`.
