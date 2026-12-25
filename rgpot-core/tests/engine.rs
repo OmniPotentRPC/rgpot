@@ -502,7 +502,7 @@ fn configured_external_engine_passes_the_abi_check() {
         RgpotEngineAbiStamp::HOST,
         RgpotEngineAbiStamp {
             abi_major: 1,
-            abi_minor: 11,
+            abi_minor: 12,
             layout_revision: 1,
         }
     );
@@ -1448,6 +1448,7 @@ fn symbols_are_built_with_a_constructor_and_optional_setters() {
     assert!(required.model_state.is_none());
     assert!(required.set_callbacks.is_none());
     assert!(required.hint.is_none());
+    assert!(required.set_periodic.is_none());
 
     let with_available = required.with_available(stub_available);
     assert!(with_available.available.is_some());
@@ -2022,7 +2023,7 @@ fn a_missing_abi_stamp_symbol_is_served_as_minor_zero() {
 
 #[test]
 fn minor_4_lacks_components_minor_5_lacks_the_jet_and_a_newer_minor_is_rejected() {
-    assert_eq!(ENGINE_ABI_MINOR, 11);
+    assert_eq!(ENGINE_ABI_MINOR, 12);
 
     // A minor-4 plugin omits rgpot_engine_last_components and
     // rgpot_engine_component_name; the host serves it, resolves those symbols
@@ -2110,12 +2111,26 @@ fn minor_4_lacks_components_minor_5_lacks_the_jet_and_a_newer_minor_is_rejected(
         }]
     );
 
-    // A minor-11 plugin is the current minor and also exports the jet.
+    // A minor-11 plugin also exports the jet and cannot leave an axis open.
     let minor11_path = build("harmonic_stamp_minor11", &["FIXTURE_ABI_MINOR=11"]);
-    let minor11 = load(&minor11_path);
-    assert_eq!(minor11.abi_stamp(), RgpotEngineAbiStamp::HOST);
+    let mut minor11 = load(&minor11_path);
+    assert_eq!(
+        minor11.abi_stamp(),
+        RgpotEngineAbiStamp {
+            abi_minor: 11,
+            ..RgpotEngineAbiStamp::HOST
+        }
+    );
     assert!(minor11.symbols().taylor_jet.is_some());
     assert_eq!(minor11.caps().expect("caps").jet_order, 3);
+    assert_eq!(
+        minor11.set_periodic([true; 3]).unwrap_err(),
+        EngineError::Unsupported {
+            operation: "rgpot_engine_set_periodic",
+            message: "symbol is not exported".into(),
+        }
+    );
+    minor11.force(&req).expect("force after an absent setting");
 
     // A plugin whose minor is newer than the host's is rejected.
     let newer_define = format!("FIXTURE_ABI_MINOR={}", ENGINE_ABI_MINOR + 1);
@@ -3798,6 +3813,34 @@ fn a_fatal_engine_code_wins_over_a_recoverable_oracle_failure() {
         }
     );
     assert_poisoned_without_an_extra_force(&mut session, &path, &error);
+}
+
+#[test]
+fn periodic_flags_reach_the_engine_and_a_refusal_keeps_the_instance() {
+    let path = build("harmonic_periodic", &[]);
+    let mut session = load_session(&path);
+    session.set_periodic([true, true, false]).expect("slab");
+    session
+        .force(&one_atom_request(), None)
+        .expect("force on a slab");
+    session.set_periodic([true; 3]).expect("full cell");
+    assert_eq!(
+        session.set_periodic([false; 3]).unwrap_err(),
+        EngineError::Unsupported {
+            operation: "rgpot_engine_set_periodic",
+            message: "flags 0 0 0 refused".into(),
+        }
+    );
+    assert_eq!(
+        session.set_periodic([false, true, false]).unwrap_err(),
+        EngineError::Unsupported {
+            operation: "rgpot_engine_set_periodic",
+            message: "flags 0 1 0 refused".into(),
+        }
+    );
+    session
+        .force(&one_atom_request(), None)
+        .expect("a refused setting leaves the instance usable");
 }
 
 #[test]
