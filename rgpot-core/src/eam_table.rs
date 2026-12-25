@@ -750,7 +750,7 @@ impl EamTablePotential {
             let to = xyz[row.j];
             let raw = [from[0] - to[0], from[1] - to[1], from[2] - to[2]];
             let d = match &lattice {
-                Some(lattice) => lattice.image(raw, row.shift, cell),
+                Some(lattice) => lattice.image(raw, row.shift),
                 None => raw,
             };
             let r2 = d[0] * d[0] + d[1] * d[1] + d[2] * d[2];
@@ -978,6 +978,7 @@ fn image_rows(
 ) -> Result<Vec<ImageRow>, EamTableError> {
     let found = match lattice {
         Some(lattice) => {
+            lattice.check_images(reach)?;
             let edge = bin_edge(lattice.link.widths(), xyz.len(), reach);
             linkcell::pairs_within(xyz, &lattice.link, reach, None, edge, true)
         }
@@ -1043,15 +1044,23 @@ fn bin_edge(widths: [f64; 3], atoms: usize, reach: f64) -> Option<f64> {
     (edge > reach).then_some(edge)
 }
 
-/// The cell of a periodic evaluation: the lattice of the search, and the
-/// inverse of the cell as the caller gave it.
+/// Most lattice images one pair may have within the search radius. The C++
+/// image sum has the same limit.
+const MAX_IMAGES: f64 = 262_144.0;
+
+/// The cell of a periodic evaluation: the shortest vectors of the caller's
+/// lattice, their inverse, and the search built on them. Everything that
+/// leaves an evaluation is Cartesian, so no image is mapped back.
 struct Lattice {
     link: linkcell::Cell,
+    cell: [f64; 9],
     inverse: [f64; 9],
 }
 
 impl Lattice {
-    fn new(cell: &[f64; 9]) -> Result<Self, EamTableError> {
+    fn new(given: &[f64; 9]) -> Result<Self, EamTableError> {
+        cell_inverse(given)?;
+        let cell = shortest_vectors(given)?;
         let link = linkcell::Cell::from_vectors(
             [cell[0], cell[1], cell[2]],
             [cell[3], cell[4], cell[5]],
@@ -1061,26 +1070,147 @@ impl Lattice {
         .map_err(|err| link_failure(linkcell::Error::from(err)))?;
         Ok(Self {
             link,
-            inverse: cell_inverse(cell)?,
+            cell,
+            inverse: cell_inverse(&cell)?,
         })
+    }
+
+    /// Refuses a cell so thin that the images within `reach` would take the
+    /// memory of the machine.
+    fn check_images(&self, reach: f64) -> Result<(), EamTableError> {
+        let images: f64 = self
+            .link
+            .widths()
+            .iter()
+            .map(|width| 2.0 * (reach / width).ceil() + 1.0)
+            .product();
+        if images <= MAX_IMAGES {
+            Ok(())
+        } else {
+            geometry(format!(
+                "a pair has about {images:.0} periodic images within the cutoff, and the limit \
+                 is {MAX_IMAGES}; use a larger cell"
+            ))
+        }
     }
 
     /// The displacement `raw` seen from the image `shift` of the partner.
     ///
     /// `shift` counts the vectors the search stores. A diagonal cell with a
     /// negative edge is stored with a positive one, so the shift becomes a
-    /// Cartesian vector before it is compared in the caller's cell. The
+    /// Cartesian vector before it is compared in the cell. The
     /// nearest image goes through rounded fractional coordinates, and every
     /// other image subtracts its lattice vector.
-    fn image(&self, raw: [f64; 3], shift: [i32; 3], cell: &[f64; 9]) -> [f64; 3] {
+    fn image(&self, raw: [f64; 3], shift: [i32; 3]) -> [f64; 3] {
         let vector = self.link.lattice_shift(shift[0], shift[1], shift[2]);
         if rounded_shift(vector, &self.inverse) == rounded_shift(raw, &self.inverse) {
-            nearest_image(raw, cell, &self.inverse)
+            nearest_image(raw, &self.cell, &self.inverse)
         } else {
             [raw[0] - vector[0], raw[1] - vector[1], raw[2] - vector[2]]
         }
     }
 }
+
+/// `n[0] a + n[1] b + n[2] c` for the columns of `cell`, with the rounding of
+/// each product and sum carried along: a slanted cell cancels nearly all of
+/// every term.
+fn combine(n: [f64; 3], cell: &[f64; 9]) -> [f64; 3] {
+    let mut out = [0.0; 3];
+    for (c, slot) in out.iter_mut().enumerate() {
+        let (mut sum, mut error) = (0.0_f64, 0.0_f64);
+        for k in 0..3 {
+            let x = cell[3 * k + c];
+            let product = n[k] * x;
+            let next = sum + product;
+            let back = next - sum;
+            error += n[k].mul_add(x, -product) + ((sum - (next - back)) + (product - back));
+            sum = next;
+        }
+        *slot = sum + error;
+    }
+    out
+}
+
+/// The shortest vectors of the lattice of `cell`, as rows: no row gets
+/// shorter by adding whole multiples of the others (Minkowski's conditions).
+///
+/// A search counts images by the face widths of its cell, and a slanted cell
+/// is thin between its faces however wide the lattice is. A cell whose
+/// vectors are already that short comes back as it is. One whose vectors are
+/// so long that rounding hides the short ones is refused.
+fn shortest_vectors(cell: &[f64; 9]) -> Result<[f64; 9], EamTableError> {
+    // A step has to gain more than rounding does, or equal lengths swap for
+    // ever.
+    const GAIN: f64 = 1.0 - 1e-9;
+    const STEPS: usize = 10_000;
+    let dot = |a: [f64; 3], b: [f64; 3]| a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+    let scale = cell.iter().fold(0.0_f64, |m, v| m.max(v.abs()));
+    let unit = cell.map(|v| v / scale);
+    let mut change = [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]];
+    let mut rows = change.map(|n| combine(n, &unit));
+    let mut moved = false;
+    'reduce: for step in 0.. {
+        if step == STEPS {
+            return geometry(SLANTED);
+        }
+        for r in 0..3 {
+            let (s, t) = ((r + 1) % 3, (r + 2) % 3);
+            let length2 = dot(rows[r], rows[r]);
+            // Whole multiples of one row at a time, then one of each sign.
+            let along = |k: usize| -(dot(rows[r], rows[k]) / dot(rows[k], rows[k])).round();
+            let tries = [
+                (along(s), 0.0),
+                (0.0, along(t)),
+                (1.0, 1.0),
+                (1.0, -1.0),
+                (-1.0, 1.0),
+                (-1.0, -1.0),
+            ];
+            for (x, y) in tries {
+                let mut n = change[r];
+                for (k, slot) in n.iter_mut().enumerate() {
+                    *slot += x * change[s][k] + y * change[t][k];
+                }
+                if n.iter().any(|v| v.is_nan() || v.abs() >= 2.0_f64.powi(30)) {
+                    return geometry(SLANTED);
+                }
+                let row = combine(n, &unit);
+                if dot(row, row) < GAIN * length2 {
+                    change[r] = n;
+                    rows[r] = row;
+                    moved = true;
+                    continue 'reduce;
+                }
+            }
+        }
+        break;
+    }
+    if !moved {
+        return Ok(*cell);
+    }
+    // The caller's vectors carry a relative rounding of `EPSILON`, and each
+    // one enters a short row as often as `change` says.
+    let shortest = rows
+        .iter()
+        .map(|row| dot(*row, *row).sqrt())
+        .fold(f64::INFINITY, f64::min);
+    let length = |k: usize| (0..3).map(|c| unit[3 * k + c].powi(2)).sum::<f64>().sqrt();
+    let rounding = change
+        .iter()
+        .map(|n| (0..3).map(|k| n[k].abs() * length(k)).sum::<f64>() * f64::EPSILON)
+        .fold(0.0, f64::max);
+    if rounding > f64::EPSILON.sqrt() * shortest {
+        return geometry(SLANTED);
+    }
+    let mut out = [0.0; 9];
+    for (r, n) in change.iter().enumerate() {
+        out[3 * r..3 * r + 3].copy_from_slice(&combine(*n, cell));
+    }
+    Ok(out)
+}
+
+const SLANTED: &str = "the vectors of the cell are so slanted that rounding hides the short \
+                       vectors of the lattice; write the cell with shorter vectors";
 
 /// Inverse of a row-major cell. A zero or non-finite volume is refused.
 fn cell_inverse(cell: &[f64; 9]) -> Result<[f64; 9], EamTableError> {
