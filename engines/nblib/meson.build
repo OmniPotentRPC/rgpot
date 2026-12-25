@@ -108,7 +108,7 @@ if nblib_lib.found() and nblib_gmx_core.found()
         include_directories: [engines_inc, rgpot_inc, include_directories('.')],
         cpp_args: _args + nblib_compile,
         build_rpath: nblib_rpath,
-        install_rpath: nblib_rpath,
+        install_rpath: ':'.join([_rgpot_lib_rpath, nblib_rpath]).strip(':'),
         install: not meson.is_subproject(),
     )
     nblib_session_test = executable(
