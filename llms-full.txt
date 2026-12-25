@@ -43441,6 +43441,8 @@ The Python CI job links pycapnp to the Cap'n Proto that `librgpot` loads, so one
 
 The wraps of mopacc, qmcpackc and orcac fetch a release archive with its checksum in place of a git revision: mopacc 0.2.2, qmcpackc 0.2.4 and orcac 0.1.2.
 
+The example clients `pyclient.py`, `py_parclient.py`, `py_mpi_comp.py` and `py_comp_multiprocess.py` run again. They set `ForceInput.natm`, a field the schema no longer has, and every request failed with `AttributeError`.
+
 The C++ soversion of `librgpot` is 12, and a program compiled against 3.10.0 has to be compiled again. It does not load `librgpot.so.12`. `ORCACConfig` has the new field `keep_files`, and the exported `ORCACPot` constructor takes that struct by value. `nlist::NeighborList` has no pair columns, so it and `TersoffSiC`, which holds one, are smaller.
 
 A weekly workflow runs the three commands of the global optimization tutorial, `ase-anneal-compare`, `pes-double-well` and `eon-min-landscape`, from the locked pixi environments. The first two build the checkout themselves and take `anneal` and `readcon` from their releases.
