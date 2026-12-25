@@ -221,7 +221,8 @@ int rgpot_external_potential_energy_forces(
   "energy_forces needs a potential and a geometry" for a null =pot=, =energy= or =box9=, or, when =n > 0=, a null =xyz=, =atomic_numbers=
   or =forces=. Returns 1 and writes the message when the evaluation throws, for
   example "rgpot_engine_force failed" or "rgpot_md_native_force failed" when the
-  engine returns nonzero.
+  engine returns nonzero, and "the engine energy is not finite" when it returns
+  0 with a NaN, as OpenMM does for two atoms on one point.
 
 ** Example
 
