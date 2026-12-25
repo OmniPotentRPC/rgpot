@@ -17,6 +17,7 @@
 #include "OpenRows.hpp"
 #include "rgpot/Born/BornPot.hpp"
 #include "rgpot/Buckingham/BuckinghamPot.hpp"
+#include "rgpot/D2Pot/D2CpmdPot.hpp"
 #include "rgpot/D2Pot/D2Pot.hpp"
 #include "rgpot/EMT/EMTPot.hpp"
 #include "rgpot/LennardJones/LJPot.hpp"
@@ -127,6 +128,11 @@ TEST_CASE("MEAM, D2 and EMT take a slab and a wire", "[images][open-rows]") {
   std::vector<double> positions = kPositions;
   positions[3] = 11.4; // Bound to the first atom across the first row.
   open_rows::requireOpen(rgpot::EMTPot(), copper, positions, wide, 1e-9, 1e-9);
+}
+
+TEST_CASE("CPMD's D2 takes a slab and a wire", "[images][open-rows]") {
+  // One image of a pair counts in any cell.
+  requireShortCells(rgpot::D2CpmdPot(), 14);
 }
 
 TEST_CASE("Only a cell with one or two rows of zeros is changed",

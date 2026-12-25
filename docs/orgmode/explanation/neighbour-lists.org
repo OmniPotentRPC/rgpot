@@ -87,10 +87,18 @@ as open, so a row of zeros and a flag give one result.
 |-------------------------------------------------------------------+---------------------------------------|
 | LJ, Morse, Buckingham, Born, Mie, Sutton-Chen, EAM, MEAM, EMT, D2 | open directions                       |
 | Stillinger-Weber, Tersoff, EDIP, Lenosky, CuH2, FeHe, water       | open directions                       |
+| CPMD's D2, QDO and D3(BJ) with =periodic= set                     | open directions                       |
 | LJCluster, ZBL                                                    | no images in any cell                 |
 | Metatomic                                                         | open directions, passed to the model  |
-| Ewald, PME, D4, D3(BJ) and MBD with =periodic= set                | an error: they need a volume          |
+| Ewald, PME, D4 and MBD with =periodic= set                        | an error: they need a volume          |
 | =GromacsPot= and =OpenMMPot=                                      | open directions in a cell at right angles, an error in any other |
+
+MBD sums its dipoles over the reciprocal lattice, and D4 takes its atomic
+charges from an Ewald sum.
+Neither has an open direction, so give the vacuum yourself and converge its
+length.
+D4 converges slowly: the energy of a flat NaCl layer still changes by 3.3e-4 eV
+when the vacuum grows from 200 to 800 Angstrom.
 
 A cell of three zero rows has no direction to repeat along.
 The pair potentials, D2, =StillingerWeber=, =SWSi1985=, the Tersoff kernel for

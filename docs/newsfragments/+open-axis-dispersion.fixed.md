@@ -1,0 +1,1 @@
+CPMD's D2, and QDO and D3(BJ) with `periodic` set, take a cell vector of length zero as an open direction, as D2 does. They refused such a cell. D4 and MBD still refuse it, because they sum over the reciprocal lattice, and the D4 error says so.
