@@ -1,1 +1,0 @@
-The example clients `pyclient.py`, `py_parclient.py`, `py_mpi_comp.py` and `py_comp_multiprocess.py` run again. They set `ForceInput.natm`, a field the schema no longer has, and every request failed with `AttributeError`.
