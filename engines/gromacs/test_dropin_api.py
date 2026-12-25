@@ -251,6 +251,27 @@ def test_cell_none_makes_frames_far_apart_whole(tmp_path):
         assert_close(e, f, e_ref, f_ref, rel=1e-11)
 
 
+@pytest.mark.parametrize("layout", ["2025", "2026"])
+def test_cell_xy_is_open_along_z(tmp_path, layout):
+    """A slab that fills a box whose images along z would otherwise touch."""
+    x, box = dc.fcc(0.53, 3, jiggle=0.01, tilt=(0.3, 0.0, 0.0))
+    symbols = ["Ar"] * len(x)
+    tall = box.copy()
+    tall[2, 2] = 12.0
+    energies = {}
+    for cell in ("XY", "PERIODIC"):
+        shim = Shim(write_input(tmp_path / cell, "    POTENTIAL LJ\n    OPTIONS u0 0.0104 psi 3.4 "
+                                f"cutoff 8.0\n    CELL {cell}", symbols, x),
+                    tmp_path / f"{cell}.log")
+        # Atoms can come in any image along x and y.
+        energies[cell] = shim.step(x + box[0] - 2 * box[1], box, layout)
+        shim.close()
+    # The slab leaves the wrap of the reference alone.
+    e_ref, f_ref = reference(LJ, symbols, x + [0.0, 0.0, 4.0], tall)
+    assert_close(*energies["XY"], e_ref, f_ref, rel=1e-11)
+    assert energies["PERIODIC"][0] < e_ref - 10.0, "the images along z do not touch"
+
+
 def test_conversion_factors_match_gromacs():
     # GROMACS turns the Hartree back into kJ/mol with c_hartree2Kj * c_avogadro;
     # the library must hand back exactly the eV times rgpot's kJ/mol per eV.
@@ -602,7 +623,7 @@ def refused(tmp_path: Path, rgpot: str | None, *, charges=None, charge=0, multip
     ("    OPTIONS u0 1", "exactly one of POTENTIAL and ENGINE"),
     ("    POTENTIAL LJ\n    CONFIG params.bin", "CONFIG belongs to ENGINE"),
     ("    ENGINE libnope_engine.so", "cannot open ENGINE libnope_engine.so"),
-    ("    POTENTIAL LJ\n    CELL SOMETIMES", "CELL is PERIODIC or NONE"),
+    ("    POTENTIAL LJ\n    CELL SOMETIMES", "CELL is PERIODIC, XY or NONE"),
     ("    POTENTIAL LJ\n    EMBEDDING ELECTROSTATIC", "EMBEDDING ELECTROSTATIC is not implemented"),
     ("    POTENTIAL LJ\n    POTENTIAL Morse", "POTENTIAL is given twice"),
     ("    POTENTIAL LJ\n    SPEED fast", "unknown &RGPOT keyword SPEED"),
