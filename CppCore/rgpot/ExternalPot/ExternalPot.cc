@@ -1537,9 +1537,27 @@ int rgpot_md_session_get_state(rgpot_md_session *session, double *positions,
     if (n3 != 3 * session->n_atoms) {
       throw std::invalid_argument("MD state buffer length differs from 3*N");
     }
-    return session->ops.get_state(session->ctx, positions, velocities, forces,
-                                  n3, potential_energy, kinetic_energy, err,
-                                  err_len);
+    const int status = session->ops.get_state(
+        session->ctx, positions, velocities, forces, n3, potential_energy,
+        kinetic_energy, err, err_len);
+    if (status != 0) {
+      return status;
+    }
+    // Two atoms on one point can give NaN with status 0. A NaN compares false
+    // with every threshold, so a host would go on with it.
+    const auto refuse = [](const double *values, size_t count,
+                           const char *what) {
+      if (values != nullptr && !finite_array(values, count)) {
+        throw std::runtime_error("the MD engine returned " + std::string(what) +
+                                 " that are not finite");
+      }
+    };
+    refuse(positions, n3, "positions");
+    refuse(velocities, n3, "velocities");
+    refuse(potential_energy, 1, "energies");
+    refuse(kinetic_energy, 1, "energies");
+    refuse(forces, n3, "forces");
+    return 0;
   } catch (const std::exception &ex) {
     write_err(err, err_len, ex.what());
     return 1;

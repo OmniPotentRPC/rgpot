@@ -3,8 +3,8 @@
 
 // The generic MD session ABI around the OpenMM engine: the periodic box in
 // Angstrom, the constraint force of run_langevin in eV/Angstrom, optional
-// callbacks of a short vtable, the errors of invalid requests, and potentials
-// and sessions made on several threads.
+// callbacks of a short vtable, the errors of invalid requests, a state that is
+// not finite, and potentials and sessions made on several threads.
 
 #include "rgpot/ExternalPot/external_potentials.h"
 #include "rgpot/ExternalPot/md_units.hpp"
@@ -288,6 +288,69 @@ void check_short_vtable() {
           "a vtable without destroy was accepted");
 }
 
+// OpenMM gives a NaN and no error for two atoms on one point. Every call that
+// meets it reports it, and a failed run leaves the state it started from.
+void check_not_finite(const char *library) {
+  OpenMM::System system;
+  system.addParticle(39.9);
+  system.addParticle(39.9);
+  auto *force = new OpenMM::NonbondedForce();
+  force->addParticle(0.0, 0.34, 0.99);
+  force->addParticle(0.0, 0.34, 0.99);
+  system.addForce(force);
+  const Owned owned = open(library, xml_of(system));
+  char error[512] = {};
+  const auto refused = [&](int status, const std::string &what) {
+    require(status != 0 && std::strstr(error, "not finite") != nullptr,
+            what + " accepted a state that is not finite: " + error);
+  };
+  const double start[6] = {1, 2, 3, 1, 2, 3};
+  const double speed[6] = {0.5, 0, 0, 0.5, 0, 0};
+  require(rgpot_md_session_set_positions(owned.session, start, 6, error,
+                                         sizeof(error)) == 0 &&
+              rgpot_md_session_set_velocities(owned.session, speed, 6, error,
+                                              sizeof(error)) == 0,
+          error);
+
+  double potential = 0.0;
+  double values[6] = {};
+  refused(rgpot_md_session_initialize(owned.session, error, sizeof(error)),
+          "initialize");
+  refused(rgpot_md_session_get_energy(owned.session, &potential, nullptr, error,
+                                      sizeof(error)),
+          "get_energy");
+  refused(rgpot_md_session_get_forces(owned.session, values, 6, nullptr, error,
+                                      sizeof(error)),
+          "get_forces");
+  refused(rgpot_md_session_step_nve(owned.session, 0.001, 5, error,
+                                    sizeof(error)),
+          "step_nve");
+  rgpot_md_langevin_request request{};
+  request.struct_size = sizeof(request);
+  request.kT = 0.02585;
+  request.friction = 1.0;
+  request.time_step = 0.001;
+  request.steps = 5;
+  request.n3 = 6;
+  rgpot_md_langevin_result result{};
+  result.struct_size = sizeof(result);
+  refused(rgpot_md_session_run_langevin(owned.session, &request, &result, error,
+                                        sizeof(error)),
+          "run_langevin");
+
+  double positions[6] = {};
+  require(rgpot_md_session_get_positions(owned.session, positions, 6, error,
+                                         sizeof(error)) == 0 &&
+              rgpot_md_session_get_velocities(owned.session, values, 6, error,
+                                              sizeof(error)) == 0,
+          error);
+  for (int i = 0; i < 6; ++i) {
+    require(near(positions[i], start[i], 1.0e-12) &&
+                near(values[i], speed[i], 1.0e-12),
+            "a failed run changed the state");
+  }
+}
+
 // Potentials and sessions made, used and freed on several threads at once.
 void check_threads(const char *library) {
   char error[512] = {};
@@ -357,6 +420,7 @@ int main(int argc, char **argv) {
     check_box_in_angstrom(argv[1]);
     check_constraint_force(argv[1]);
     check_short_vtable();
+    check_not_finite(argv[1]);
     check_threads(argv[1]);
     std::cout << "OpenMM session ABI checks passed\n";
     return EXIT_SUCCESS;

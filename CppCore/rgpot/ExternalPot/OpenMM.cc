@@ -147,6 +147,8 @@ struct OpenMMSession::Impl {
   // VerletIntegrator is leapfrog and takes those half a step earlier,
   // v(t - dt/2) = v(t) - dt/2 F(t)/m. A step from there is velocity Verlet.
   void shiftVelocities(double time) {
+    // NaN velocities would reach the caller as a finished run.
+    bool finite = true;
     const auto evaluating = detail::openmm_evaluation();
     const OpenMM::State at = context->getState(OpenMM::State::Velocities |
                                                OpenMM::State::Forces);
@@ -156,8 +158,20 @@ struct OpenMMSession::Impl {
       if (masses[i] > 0.0) {
         shifted[i] += force[i] * (time / masses[i]);
       }
+      finite = finite && std::isfinite(shifted[i].dot(shifted[i]));
+    }
+    if (!finite) {
+      throw std::runtime_error("the OpenMM forces or velocities are not finite");
     }
     context->setVelocities(shifted);
+  }
+
+  void restore(const OpenMM::State &start) {
+    OpenMM::Vec3 a, b, c;
+    start.getPeriodicBoxVectors(a, b, c);
+    context->setPeriodicBoxVectors(a, b, c);
+    context->setPositions(start.getPositions());
+    context->setVelocities(start.getVelocities());
   }
 };
 
@@ -267,23 +281,30 @@ void OpenMMSession::stepNVE(double time_step, size_t steps) {
     return;
   }
   impl_->integrator->setStepSize(time_step);
-  impl_->shiftVelocities(-0.5 * time_step);
-  // Between two chunks another thread can make or delete a Context.
-  constexpr size_t kMaxChunk = 100;
-  size_t remaining = steps;
-  while (remaining > 0) {
-    const int chunk = static_cast<int>(std::min(remaining, kMaxChunk));
-    {
-      const auto evaluating = detail::openmm_evaluation();
-      impl_->integrator->step(chunk);
+  const OpenMM::State start = impl_->context->getState(
+      OpenMM::State::Positions | OpenMM::State::Velocities);
+  try {
+    impl_->shiftVelocities(-0.5 * time_step);
+    // Between two chunks another thread can make or delete a Context.
+    constexpr size_t kMaxChunk = 100;
+    size_t remaining = steps;
+    while (remaining > 0) {
+      const int chunk = static_cast<int>(std::min(remaining, kMaxChunk));
+      {
+        const auto evaluating = detail::openmm_evaluation();
+        impl_->integrator->step(chunk);
+      }
+      remaining -= static_cast<size_t>(chunk);
     }
-    remaining -= static_cast<size_t>(chunk);
-  }
-  impl_->shiftVelocities(0.5 * time_step);
-  if (impl_->system->getNumConstraints() > 0) {
-    const auto evaluating = detail::openmm_evaluation();
-    impl_->context->applyVelocityConstraints(
-        impl_->integrator->getConstraintTolerance());
+    impl_->shiftVelocities(0.5 * time_step);
+    if (impl_->system->getNumConstraints() > 0) {
+      const auto evaluating = detail::openmm_evaluation();
+      impl_->context->applyVelocityConstraints(
+          impl_->integrator->getConstraintTolerance());
+    }
+  } catch (...) {
+    impl_->restore(start);
+    throw;
   }
 }
 
@@ -381,9 +402,17 @@ OpenMMLangevinResult OpenMMSession::runLangevin(
     }
     return at.getPotentialEnergy();
   };
-  md::LangevinResult result = impl_->driver->run(
-      settings, has_plane ? &plane : nullptr, walls, x.data(), v.data(),
-      force_at, impl_->stream.forSeed(seed));
+  const md::SeededStream stream = impl_->stream;
+  md::LangevinResult result;
+  try {
+    result = impl_->driver->run(settings, has_plane ? &plane : nullptr, walls,
+                                x.data(), v.data(), force_at,
+                                impl_->stream.forSeed(seed));
+  } catch (...) {
+    impl_->stream = stream;
+    impl_->restore(initial);
+    throw;
+  }
 
   std::vector<OpenMM::Vec3> state(impl_->particles);
   unflatten(x.data(), state);
@@ -430,7 +459,11 @@ void OpenMMSession::setPeriodicBox(const std::array<double, 9> &box) {
 
 void OpenMMSession::initialize() {
   const auto evaluating = detail::openmm_evaluation();
-  impl_->context->getState(OpenMM::State::Forces | OpenMM::State::Energy);
+  const OpenMM::State first = impl_->context->getState(OpenMM::State::Forces |
+                                                       OpenMM::State::Energy);
+  if (!std::isfinite(first.getPotentialEnergy())) {
+    throw std::runtime_error("the OpenMM energy is not finite");
+  }
 }
 
 OpenMMState OpenMMSession::state() const {

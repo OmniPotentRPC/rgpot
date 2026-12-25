@@ -52,7 +52,8 @@
  * velocity is reflected in the mass-weighted metric, repeatedly until the
  * state is inside every wall) or rejected (the drift is undone and the
  * velocity is reflected). Both keep the velocity on the constraint manifold.
- * A state that cannot be returned inside the walls is an error.
+ * A state that cannot be returned inside the walls is an error, and so is a
+ * potential energy or a force that is not finite.
  *
  * The random stream is a SplitMix64 generator owned by the caller. A
  * SeededStream keeps it across calls, so a run split in chunks draws the
@@ -354,7 +355,7 @@ public:
     std::vector<double> force(dim_, 0.0);
     std::vector<double> previous(dim_, 0.0);
     std::vector<double> drifted(general ? dim_ : 0, 0.0);
-    result.potential = forces(x, force.data());
+    result.potential = evaluate(forces, x, force);
     double lambdaStart = hasPlane ? constraintForce(ctx, x, v, force) : 0.0;
     if (hasPlane && settings.recordConstraintForce) {
       result.constraintForce.reserve(settings.steps);
@@ -397,7 +398,7 @@ public:
         }
       }
 
-      result.potential = forces(x, force.data());
+      result.potential = evaluate(forces, x, force);
       kick(half, force, v);
       if (constrained) {
         projectVelocity(ctx, x, v);
@@ -479,6 +480,22 @@ private:
 
   static constexpr double kInsideTolerance = 1.0e-9;
   static constexpr int kMaxWallPasses = 100000;
+
+  // Coordinates that blow up make the energy infinite or a NaN, and an engine
+  // need not report that. Going on would return them as a finished run.
+  static double evaluate(const ForceFunction &forces, const double *x,
+                         std::vector<double> &force) {
+    const double potential = forces(x, force.data());
+    if (!std::isfinite(potential)) {
+      throw std::runtime_error("the potential energy is not finite");
+    }
+    for (const double value : force) {
+      if (!std::isfinite(value)) {
+        throw std::runtime_error("a force is not finite");
+      }
+    }
+    return potential;
+  }
 
   void validate(const LangevinSettings &settings) const {
     if (!(settings.kT > 0.0) || !std::isfinite(settings.kT)) {
