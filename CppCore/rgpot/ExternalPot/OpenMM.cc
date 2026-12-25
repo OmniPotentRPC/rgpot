@@ -19,8 +19,8 @@
 #include <cstdlib>
 #include <cstddef>
 #include <cstring>
-#include <limits>
 #include <mutex>
+#include <set>
 #include <sstream>
 #include <stdexcept>
 #include <utility>
@@ -28,17 +28,42 @@
 namespace rgpot {
 namespace {
 
-void ensure_plugins_loaded() {
-  static std::once_flag once;
-  std::call_once(once, []() {
-    if (const char *dir = std::getenv("OPENMM_PLUGIN_DIR")) {
-      if (dir[0] != '\0') {
-        OpenMM::Platform::loadPluginsFromDirectory(dir);
-      }
-    }
-    OpenMM::Platform::loadPluginsFromDirectory(
-        OpenMM::Platform::getDefaultPluginsDirectory());
-  });
+// Every lock passes the gate first, so a thread that waits to make a Context
+// is not overtaken by new evaluations.
+struct ContextLocks {
+  std::mutex gate;
+  std::shared_mutex contexts;
+};
+
+ContextLocks &context_locks() {
+  // Leaked, so a Context deleted during static teardown still finds it.
+  static auto *locks = new ContextLocks;
+  return *locks;
+}
+
+std::unique_lock<std::shared_mutex> change_contexts() {
+  ContextLocks &locks = context_locks();
+  const std::lock_guard<std::mutex> turn(locks.gate);
+  return std::unique_lock<std::shared_mutex>(locks.contexts);
+}
+
+// OpenMM registers every platform again each time it loads a directory.
+void load_plugins_once(const std::string &directory) {
+  static std::set<std::string> loaded;
+  if (directory.empty() || loaded.count(directory) != 0) {
+    return;
+  }
+  OpenMM::Platform::loadPluginsFromDirectory(directory);
+  loaded.insert(directory);
+}
+
+// Call with the result of change_contexts() held.
+OpenMM::Platform &platform_by_name(const std::string &name) {
+  if (const char *dir = std::getenv("OPENMM_PLUGIN_DIR")) {
+    load_plugins_once(dir);
+  }
+  load_plugins_once(OpenMM::Platform::getDefaultPluginsDirectory());
+  return OpenMM::Platform::getPlatformByName(name);
 }
 
 void require_positive(double value, const char *name) {
@@ -79,10 +104,38 @@ void unflatten(const double *values, std::vector<OpenMM::Vec3> &out) {
 
 } // namespace
 
+namespace detail {
+
+void OpenMMContextDelete::operator()(OpenMM::Context *context) const {
+  const auto lock = change_contexts();
+  delete context;
+}
+
+void require_openmm_platform(const std::string &name) {
+  const auto lock = change_contexts();
+  (void)platform_by_name(name);
+}
+
+OpenMMContextPtr make_openmm_context(const OpenMM::System &system,
+                                     OpenMM::Integrator &integrator,
+                                     const std::string &platform) {
+  const auto lock = change_contexts();
+  return OpenMMContextPtr(
+      new OpenMM::Context(system, integrator, platform_by_name(platform)));
+}
+
+std::shared_lock<std::shared_mutex> openmm_evaluation() {
+  ContextLocks &locks = context_locks();
+  const std::lock_guard<std::mutex> turn(locks.gate);
+  return std::shared_lock<std::shared_mutex>(locks.contexts);
+}
+
+} // namespace detail
+
 struct OpenMMSession::Impl {
   std::unique_ptr<OpenMM::System> system;
   std::unique_ptr<OpenMM::VerletIntegrator> integrator;
-  std::unique_ptr<OpenMM::Context> context;
+  detail::OpenMMContextPtr context;
   std::vector<double> masses;
   std::unique_ptr<md::ProjectedLangevin> driver;
   md::SeededStream stream;
@@ -147,12 +200,9 @@ OpenMMSession::OpenMMSession(std::unique_ptr<OpenMM::System> system,
                                               std::move(distances));
   impl_->scratch.resize(impl_->particles);
   impl_->system = std::move(system);
-  ensure_plugins_loaded();
   impl_->integrator = std::make_unique<OpenMM::VerletIntegrator>(config.time_step);
-  OpenMM::Platform &platform =
-      OpenMM::Platform::getPlatformByName(config.platform);
-  impl_->context = std::make_unique<OpenMM::Context>(
-      *impl_->system, *impl_->integrator, platform);
+  impl_->context = detail::make_openmm_context(
+      *impl_->system, *impl_->integrator, config.platform);
 }
 
 OpenMMSession::~OpenMMSession() = default;
@@ -197,12 +247,15 @@ void OpenMMSession::stepNVE(int steps) {
 void OpenMMSession::stepNVE(double time_step, size_t steps) {
   require_positive(time_step, "OpenMM NVE time_step");
   impl_->integrator->setStepSize(time_step);
-  constexpr size_t kMaxChunk =
-      static_cast<size_t>(std::numeric_limits<int>::max());
+  // Between two chunks another thread can make or delete a Context.
+  constexpr size_t kMaxChunk = 100;
   size_t remaining = steps;
   while (remaining > 0) {
     const int chunk = static_cast<int>(std::min(remaining, kMaxChunk));
-    impl_->integrator->step(chunk);
+    {
+      const auto evaluating = detail::openmm_evaluation();
+      impl_->integrator->step(chunk);
+    }
     remaining -= static_cast<size_t>(chunk);
   }
 }
@@ -290,6 +343,7 @@ OpenMMLangevinResult OpenMMSession::runLangevin(
                                             double *forces) {
     unflatten(positions, impl_->scratch);
     impl_->context->setPositions(impl_->scratch);
+    const auto evaluating = detail::openmm_evaluation();
     const OpenMM::State at = impl_->context->getState(OpenMM::State::Forces |
                                                       OpenMM::State::Energy);
     const std::vector<OpenMM::Vec3> &f = at.getForces();
@@ -348,10 +402,12 @@ void OpenMMSession::setPeriodicBox(const std::array<double, 9> &box) {
 }
 
 void OpenMMSession::initialize() {
+  const auto evaluating = detail::openmm_evaluation();
   impl_->context->getState(OpenMM::State::Forces | OpenMM::State::Energy);
 }
 
 OpenMMState OpenMMSession::state() const {
+  const auto evaluating = detail::openmm_evaluation();
   const OpenMM::State state = impl_->context->getState(
       OpenMM::State::Positions | OpenMM::State::Velocities |
       OpenMM::State::Forces | OpenMM::State::Energy);
