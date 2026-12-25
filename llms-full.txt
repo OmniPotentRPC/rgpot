@@ -6688,6 +6688,7 @@ From `CppCore/rgpot/ZBL/ZBLPot.cc`, for a pair of atomic numbers `Zi` and `Zj`
   Energy and force are then both zero at `cut_global`;
 - pairs beyond `cut_global` contribute nothing.
 
+An atomic number below 1 is refused.
 Boundaries are free: no minimum image is applied and `caps().periodic` is false.
 The call writes the stress only when `ForceInput::compute_stress` is set and the
 cell volume is positive.
@@ -23332,13 +23333,14 @@ explicit ZBLPot(const ZBLConfig &c);
 - Outputs :: the universal screened nuclear repulsion.
   A polynomial between `cut_inner` and `cut_global` takes energy and force to
   zero at `cut_global`.
-  Coefficients come from the atomic numbers of the call, so any atomic number is
-  accepted.
+  Coefficients come from the atomic numbers of the call, so any positive atomic
+  number is accepted.
   Boundaries are free: `caps().periodic` is false and the cell is not used to
   fold pairs.
   A call writes the stress when `ForceInput::compute_stress` is true and the
   cell volume is positive.
 - Errors :: the errors of `rgpot::ZBLConfig`.
+  The force call throws `std::invalid_argument` when an atomic number is below 1.
 
 Parameter source: Ziegler, Biersack and Littmark, The Stopping and Range of Ions
 in Matter, Pergamon (1985).
@@ -43662,6 +43664,8 @@ Pair search is linkcell, loaded at run time, and the minimum image wrap is minim
 A metatomic or UMA package that imports vesin still brings that wheel itself.
 
 `TIP4PPot`, `SPCEPot` and `TIP4PPtPot` check the atomic numbers against their atom order: the hydrogens in pairs, then the oxygens, then the platinum. They read positions in that order whatever the atoms were, so two water molecules given as O, H, H, O, H, H had an SPC/E energy of 206.841 eV where 0.562 eV is right. Another order or another element now throws `std::invalid_argument`. `forceImpl` of `TIP4PPot` and `SPCEPot` still takes a null species pointer, and the caller then answers for the order.
+
+`rgpot::ZBLPot` refuses an atomic number below 1 and names the atom. An atomic number of 0 left the atom without any repulsion, and a negative one made the energy NaN.
 
 ---
 

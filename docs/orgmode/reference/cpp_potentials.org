@@ -1309,13 +1309,14 @@ explicit ZBLPot(const ZBLConfig &c);
 - Outputs :: the universal screened nuclear repulsion.
   A polynomial between =cut_inner= and =cut_global= takes energy and force to
   zero at =cut_global=.
-  Coefficients come from the atomic numbers of the call, so any atomic number is
-  accepted.
+  Coefficients come from the atomic numbers of the call, so any positive atomic
+  number is accepted.
   Boundaries are free: =caps().periodic= is false and the cell is not used to
   fold pairs.
   A call writes the stress when =ForceInput::compute_stress= is true and the
   cell volume is positive.
 - Errors :: the errors of =rgpot::ZBLConfig=.
+  The force call throws =std::invalid_argument= when an atomic number is below 1.
 
 Parameter source: Ziegler, Biersack and Littmark, The Stopping and Range of Ions
 in Matter, Pergamon (1985).
