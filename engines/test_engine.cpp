@@ -9,6 +9,7 @@
 #include "rgpot/engine_c_abi.h"
 #include "rgpot/plugin/DynLib.hpp"
 
+#include <cmath>
 #include <cstdio>
 #include <cstring>
 
@@ -97,6 +98,44 @@ int check_last_error(const char *library) {
   return 0;
 }
 
+/// Every library and config of one process gets its own engine, and one that
+/// does not start leaves the next call alone.
+int check_engine_choice(const char *path, const double config[3], const double *xyz, const int *z,
+                        const double *box, double expected) {
+  double f[6];
+  double e = 0;
+  char err[256] = {};
+  const double deeper[3] = {2.0 * config[0], config[1], config[2]};
+  if (rgpot_engine_eval(path, deeper, sizeof(deeper), xyz, z, 2, box, f, &e, err, sizeof(err)) !=
+          0 ||
+      e != 2.0 * expected) {
+    std::fprintf(stderr, "twice the well depth gave %g, not %g: %s\n", e, 2.0 * expected, err);
+    return 1;
+  }
+  if (rgpot_engine_eval(path, nullptr, 0, xyz, z, 2, box, f, &e, err, sizeof(err)) != 0 ||
+      e == expected || std::fabs(e - expected) > 1e-4) {
+    std::fprintf(stderr, "the engine's own parameters, cutoff 15, gave %g: %s\n", e, err);
+    return 1;
+  }
+  if (rgpot_engine_eval("/nonexistent/libengine.so", config, 3 * sizeof(double), xyz, z, 2, box, f,
+                        &e, err, sizeof(err)) == 0) {
+    std::fprintf(stderr, "a library that does not exist was accepted\n");
+    return 1;
+  }
+  if (rgpot_engine_eval(path, config, 1, xyz, z, 2, box, f, &e, err, sizeof(err)) == 0 ||
+      std::strstr(err, "three float64") == nullptr) {
+    std::fprintf(stderr, "a config of one byte: %s\n", err);
+    return 1;
+  }
+  if (rgpot_engine_eval(path, config, 3 * sizeof(double), xyz, z, 2, box, f, &e, err,
+                        sizeof(err)) != 0 ||
+      e != expected) {
+    std::fprintf(stderr, "after a failed start: %g, not %g: %s\n", e, expected, err);
+    return 1;
+  }
+  return 0;
+}
+
 } // namespace
 
 int main(int argc, char **argv) {
@@ -129,9 +168,12 @@ int main(int argc, char **argv) {
     return 1;
   }
   double again = 0;
-  if (rgpot_engine_eval(argv[1], nullptr, 0, xyz, z, 2, box, plugin_f, &again, err,
+  if (rgpot_engine_eval(argv[1], config, sizeof(config), xyz, z, 2, box, plugin_f, &again, err,
                         sizeof(err)) != 0 || again != direct_e) {
     std::fprintf(stderr, "reopened engine %g\n", again);
+    return 1;
+  }
+  if (check_engine_choice(argv[1], config, xyz, z, box, direct_e) != 0) {
     return 1;
   }
   if (check_last_error(argv[1]) != 0) {
