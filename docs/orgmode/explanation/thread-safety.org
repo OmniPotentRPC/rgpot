@@ -52,6 +52,9 @@ One call may still use the library's own thread team.
 open a team for it, across the threads =OMP_NUM_THREADS= requests, each on its
 own neighbour list.
 
+=potserv= follows its own rule, one instance for each call that runs; see
+[[file:rpc-model.org][the RPC model]].
+
 ** What is not reentrant (F5)
 
 The ASE =calculate= path writes =self.atoms= and =self.results=.
