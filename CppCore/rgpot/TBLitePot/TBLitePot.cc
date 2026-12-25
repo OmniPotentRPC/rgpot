@@ -2,6 +2,7 @@
 // Copyright 2023--present rgpot developers
 
 #include "rgpot/TBLitePot/TBLitePot.hpp"
+#include "rgpot/ParamHash.hpp"
 #include "rgpot/stress.hpp"
 #include "rgpot/units.hpp"
 
@@ -23,6 +24,19 @@ TBLitePot::TBLitePot() : TBLitePot(TBLiteConfig{}) {}
 TBLitePot::TBLitePot(const TBLiteConfig &config)
     : Potential(PotType::TBLite), m_config(config) {
   initHandles();
+}
+
+uint64_t TBLitePot::paramsKey() const noexcept {
+  Fnv1a fp;
+  fp.str("rgpot::TBLitePot");
+  fp.i64(tblite_get_version());
+  fp.i64(static_cast<int64_t>(m_config.method));
+  fp.f64(m_config.accuracy);
+  fp.f64(m_config.electronic_temperature);
+  fp.i64(m_config.max_iterations);
+  fp.f64(m_config.charge);
+  fp.i64(m_config.uhf);
+  return fp.h;
 }
 
 void TBLitePot::initHandles() {

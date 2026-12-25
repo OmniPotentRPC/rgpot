@@ -2,6 +2,7 @@
 // Copyright 2023--present rgpot developers
 
 #include "rgpot/NWChemPot/NWChemPot.hpp"
+#include "rgpot/ParamHash.hpp"
 #include "rgpot/stress.hpp"
 
 #include <capnp/message.h>
@@ -255,6 +256,16 @@ NWChemPot::NWChemPot(const ::NWChemParams::Reader &params)
 }
 
 NWChemPot::~NWChemPot() { delete impl_; }
+
+uint64_t NWChemPot::paramsKey() const noexcept {
+  Fnv1a fp;
+  fp.str("rgpot::NWChemPot");
+  if (impl_) {
+    fp.bytes(impl_->params_words.data(),
+             impl_->params_words.size() * sizeof(::capnp::word));
+  }
+  return fp.h;
+}
 
 bool NWChemPot::setParams(const ::NWChemParams::Reader &params) {
   if (!impl_)

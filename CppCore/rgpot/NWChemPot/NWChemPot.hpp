@@ -35,6 +35,8 @@ public:
     return {.reentrancy = Reentrancy::ProcessSerial, .periodic = false};
   }
 
+  /// Fingerprint of the parameter message, which carries the engine path.
+  [[nodiscard]] uint64_t paramsKey() const noexcept override;
 
   /** Apply NWChem arm payload as the next Cap'n Proto message for the engine. */
   bool setParams(const ::NWChemParams::Reader &params);

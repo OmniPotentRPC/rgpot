@@ -2,6 +2,7 @@
 // Copyright 2023--present rgpot developers
 
 #include "rgpot/XTBPot/XTBPot.hpp"
+#include "rgpot/ParamHash.hpp"
 #include "rgpot/stress.hpp"
 #include "rgpot/units.hpp"
 
@@ -270,6 +271,21 @@ void XTBPot::setElectronicTemperature(double kelvin) {
 
 void XTBPot::setMaxIterations(int iterations) {
   m_config.max_iterations = iterations;
+}
+
+uint64_t XTBPot::paramsKey() const noexcept {
+  Fnv1a fp;
+  fp.str("rgpot::XTBPot");
+  fp.i64(xtb_getAPIVersion());
+  fp.i64(static_cast<int64_t>(m_config.method));
+  fp.f64(m_config.accuracy);
+  fp.f64(m_config.electronic_temperature);
+  fp.i64(m_config.max_iterations);
+  fp.f64(m_config.charge);
+  fp.i64(m_config.uhf);
+  fp.f64(m_warm_move);
+  fp.f64(m_warm_min_gap);
+  return fp.h;
 }
 
 FusedSettingsSpec XTBPot::fusedSettings() const {

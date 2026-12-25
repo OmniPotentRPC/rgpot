@@ -38,6 +38,8 @@ public:
     return {.reentrancy = Reentrancy::ProcessSerial, .periodic = false};
   }
 
+  [[nodiscard]] uint64_t paramsKey() const noexcept override;
+
   bool available() const;
   static bool probeAvailable();
   static bool abiAvailable();

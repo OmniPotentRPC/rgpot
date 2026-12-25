@@ -325,6 +325,21 @@ When the library exports =mopacc_available=, that must be nonzero.
 The constructor passes the params once through =mopacc_set_params= when present;
 a nonzero status leaves the engine unloaded.
 
+*** =rgpot::MOPACPot::paramsKey=
+
+#+attr_rgpot: signature
+#+begin_src cpp
+[[nodiscard]] uint64_t paramsKey() const noexcept override;
+#+end_src
+
+- Inputs :: none.
+- Units :: none.
+- Outputs :: a 64-bit FNV-1a hash of the charge, spin, model, tolerance and the
+  requested engine path.
+  =max_time= is left out, because it does not change the energy.
+  Instances that differ in one of these values get different result-cache keys.
+- Errors :: none.
+
 *** =rgpot::MOPACPot::available=
 
 #+attr_rgpot: signature
@@ -403,6 +418,21 @@ void getParams(::NWChemParams::Builder out) const;
 - Units :: as the message fields.
 - Outputs :: =out= holds the stored params, including =enginePath= and
   =nwchemRoot=.
+- Errors :: none.
+
+*** =rgpot::NWChemPot::paramsKey=
+
+#+attr_rgpot: signature
+#+begin_src cpp
+[[nodiscard]] uint64_t paramsKey() const noexcept override;
+#+end_src
+
+- Inputs :: none.
+- Units :: none.
+- Outputs :: a 64-bit FNV-1a hash of the stored =NWChemParams= message, which
+  holds every field and the engine path.
+  =setParams= changes it.
+  Instances that differ in one of these values get different result-cache keys.
 - Errors :: none.
 
 *** =rgpot::NWChemPot::available=
@@ -1228,6 +1258,21 @@ The first force builds the structure and the calculator from that call's atoms.
 Later forces only update the geometry.
 The build option is =-Dwith_tblite=true=.
 
+*** =rgpot::TBLitePot::paramsKey=
+
+#+attr_rgpot: signature
+#+begin_src cpp
+[[nodiscard]] uint64_t paramsKey() const noexcept override;
+#+end_src
+
+- Inputs :: none.
+- Units :: none.
+- Outputs :: a 64-bit FNV-1a hash of the tblite version, the method, accuracy,
+  electronic temperature, iteration budget, charge and number of unpaired
+  electrons.
+  Instances that differ in one of these values get different result-cache keys.
+- Errors :: none.
+
 ** xtb
 
 The default method is GFN2-xTB: Bannwarth, Ehlert and Grimme, J. Chem.
@@ -1428,6 +1473,22 @@ void setMaxIterations(int iterations);
 - Inputs :: none.
 - Units :: as =XTBConfig=.
 - Outputs :: the current configuration, with the values the setters wrote.
+- Errors :: none.
+
+*** =rgpot::XTBPot::paramsKey=
+
+#+attr_rgpot: signature
+#+begin_src cpp
+[[nodiscard]] uint64_t paramsKey() const noexcept override;
+#+end_src
+
+- Inputs :: none.
+- Units :: none.
+- Outputs :: a 64-bit FNV-1a hash of the libxtb API version, the method,
+  accuracy, electronic temperature, iteration budget, charge, number of unpaired
+  electrons and the two limits for reuse of a wavefunction.
+  It is read when asked, so a setter changes it at once.
+  Instances that differ in one of these values get different result-cache keys.
 - Errors :: none.
 
 *** =rgpot::XTBPot::fusedSettings=
@@ -2594,6 +2655,19 @@ explicit GromacsPot(const ExternalLjConfig &config);
 The three classes are built in every configuration except
 =-Dwith_rpc_client_only=true=.
 
+*** =rgpot::GromacsPot::paramsKey=
+
+#+attr_rgpot: signature
+#+begin_src cpp
+[[nodiscard]] uint64_t paramsKey() const noexcept override;
+#+end_src
+
+- Inputs :: none.
+- Units :: none.
+- Outputs :: a 64-bit FNV-1a hash of =u0=, =cutoff=, =psi= and =engine_path=.
+  Instances that differ in one of these values get different result-cache keys.
+- Errors :: none.
+
 *** =rgpot::OpenMMPot=
 
 #+attr_rgpot: signature
@@ -2636,6 +2710,19 @@ int main() {
   return 0;
 }
 #+end_src
+
+*** =rgpot::OpenMMPot::paramsKey=
+
+#+attr_rgpot: signature
+#+begin_src cpp
+[[nodiscard]] uint64_t paramsKey() const noexcept override;
+#+end_src
+
+- Inputs :: none.
+- Units :: none.
+- Outputs :: a 64-bit FNV-1a hash of =u0=, =cutoff=, =psi= and =engine_path=.
+  Instances that differ in one of these values get different result-cache keys.
+- Errors :: none.
 
 *** =rgpot::OpenMMSessionConfig=
 

@@ -259,6 +259,47 @@ TEST_CASE("Cache keys separate Muller-Brown parameter sets",
   REQUIRE(againOther == bareOther);
 }
 
+TEST_CASE("One cache keeps model surfaces with other parameters apart",
+          "[Potential][cache][models]") {
+  rgpot::types::AtomMatrix positions(1, 3);
+  positions(0, 0) = 0.2;
+  positions(0, 1) = 0.3;
+  positions(0, 2) = 0.1;
+  const std::vector<int> types{1};
+  const std::array<std::array<double, 3>, 3> box{};
+
+  using Pots = std::pair<std::shared_ptr<rgpot::PotentialBase>,
+                         std::shared_ptr<rgpot::PotentialBase>>;
+  Pots pots;
+  SECTION("Eckart") {
+    pots = {std::make_shared<rgpot::EckartPot>(1.0, 1.0),
+            std::make_shared<rgpot::EckartPot>(1.0, 2.0)};
+  }
+  SECTION("modified Muller-Brown") {
+    pots = {std::make_shared<rgpot::ModifiedMullerBrownPot>(9.0, 5.0),
+            std::make_shared<rgpot::ModifiedMullerBrownPot>(9.0, 4.0)};
+  }
+  SECTION("double well") {
+    pots = {std::make_shared<rgpot::DoubleWellPot>(3, 1.0, 1.0, 1.0, 0.1),
+            std::make_shared<rgpot::DoubleWellPot>(3, 1.0, 1.0, 1.0, 0.2)};
+  }
+  SECTION("coupled proton well") {
+    pots = {std::make_shared<rgpot::CoupledProtonWellPot>(1.0, 1.0, 1.0),
+            std::make_shared<rgpot::CoupledProtonWellPot>(1.0, 1.0, 2.0)};
+  }
+  auto &[first, second] = pots;
+  REQUIRE(first->paramsKey() != second->paramsKey());
+
+  const double bare = std::get<0>((*second)(positions, types, box));
+  rgpot::tests::TestTempDir dir("rgpot-test-rocksdb-models");
+  rgpot::cache::PotentialCache cache((dir.path() / "cache-db").string());
+  first->setCache(&cache);
+  second->setCache(&cache);
+  const double stored = std::get<0>((*first)(positions, types, box));
+  REQUIRE(stored != bare);
+  REQUIRE(std::get<0>((*second)(positions, types, box)) == bare);
+}
+
 namespace {
 class ResultMetadataPotential
     : public rgpot::Potential<ResultMetadataPotential> {
@@ -322,6 +363,29 @@ private:
   double energy_;
 };
 } // namespace
+
+TEST_CASE(
+    "A model surface does not read an entry stored without its parameters",
+    "[Potential][cache][models]") {
+  rgpot::types::AtomMatrix positions(1, 3);
+  positions(0, 0) = 0.2;
+  positions(0, 1) = 0.3;
+  positions(0, 2) = 0.1;
+  const std::vector<int> types{1};
+  const std::array<std::array<double, 3>, 3> box{};
+  rgpot::tests::TestTempDir dir("rgpot-test-rocksdb-old-key");
+  rgpot::cache::PotentialCache cache((dir.path() / "cache-db").string());
+
+  // Releases up to 3.8.0 stored an Eckart barrier under a fingerprint of 0.
+  FingerprintedPotential old(rgpot::PotType::Eckart, 0, 42.0);
+  old.setCache(&cache);
+  REQUIRE(std::get<0>(old(positions, types, box)) == 42.0);
+
+  rgpot::EckartPot barrier(1.0, 1.0);
+  const double bare = std::get<0>(barrier(positions, types, box));
+  barrier.setCache(&cache);
+  REQUIRE(std::get<0>(barrier(positions, types, box)) == bare);
+}
 
 TEST_CASE("Persistent cache keys distinguish ordered potential identities across callers",
           "[Potential][cache][identity]") {

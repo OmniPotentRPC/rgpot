@@ -2,6 +2,7 @@
 // Copyright 2023--present rgpot developers
 
 #include "rgpot/MOPACPot/MOPACPot.hpp"
+#include "rgpot/ParamHash.hpp"
 #include "rgpot/stress.hpp"
 
 #include "rgpot/MOPACPot/mopac_c_abi.h"
@@ -227,6 +228,19 @@ MOPACPot::MOPACPot(const Config &cfg)
 }
 
 MOPACPot::~MOPACPot() { delete impl_; }
+
+uint64_t MOPACPot::paramsKey() const noexcept {
+  Fnv1a fp;
+  fp.str("rgpot::MOPACPot");
+  fp.i64(impl_->params.charge);
+  fp.i64(impl_->params.spin);
+  fp.i64(impl_->params.model);
+  fp.f64(impl_->params.tolerance);
+  fp.f64(impl_->params.epsilon);
+  fp.i64(impl_->params.solver);
+  fp.str(impl_->engine_path);
+  return fp.h;
+}
 
 bool MOPACPot::available() const {
   return impl_ && impl_->bundle.loaded && impl_->bundle.energy_gradient;
