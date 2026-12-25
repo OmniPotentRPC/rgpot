@@ -33298,7 +33298,8 @@ enum rgpot_status_t rgpot_rpc_server_start(const struct rgpot_potential_t *pot,
   The reply carries the energy and the forces.
   It states no `energyUncertainty`, because the variance of a callback is not
   the variance of the energy for every potential.
-  A callback error is sent to the client as a failed call.
+  A callback error is sent to the client as a failed call, with the message that
+  the callback set through `rgpot_set_last_error`, or the name of its status.
 - Errors :: it returns only on failure.
   A single request fails, without stopping the server, with
   `positions: expected <3n> values for <n> atoms, got <m>` or
@@ -43448,8 +43449,13 @@ The Python CI job links pycapnp to the Cap'n Proto that `librgpot` loads, so one
 
 The wraps of mopacc, qmcpackc and orcac fetch a release archive with its checksum in place of a git revision: mopacc 0.2.2, qmcpackc 0.2.4 and orcac 0.1.2.
 
+A client of `rgpot_rpc_server_start` gets the message of the potential when an evaluation fails, such as "LJPot force is undefined for coincident atoms".
+It got only "potential callback returned an error", while `potserv` and a call in process gave the reason.
+A callback that sets no message is reported by the name of its status.
+
 `rgpot_rpc_server_start` answers in the units that a request names in `lengthUnit` and `energyUnit`.
 It ignored them and read every length in Angstrom and answered every energy in eV, so a client that worked in bohr and hartree got the energy, forces, stress and Hessian-vector product of another geometry, with no error.
+Every release from 1.2.0 to 3.8.0 has this fault; `potserv` does not.
 A unit that the server cannot convert now fails the request.
 
 The C++ soversion of `librgpot` is 12, and a program compiled against 3.10.0 has to be compiled again. It does not load `librgpot.so.12`. `ORCACConfig` has the new field `keep_files`, and the exported `ORCACPot` constructor takes that struct by value. `nlist::NeighborList` has no pair columns, so it and `TersoffSiC`, which holds one, are smaller.
