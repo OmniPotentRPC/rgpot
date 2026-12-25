@@ -35,9 +35,9 @@ bool close(double got, double ref, double tol) {
 } // namespace
 
 int main(int argc, char **argv) {
-  if (argc != 3) {
+  if (argc != 4) {
     std::fprintf(stderr, "usage: test_external_potentials liblj_engine.so "
-                         "libnative_lj_engine.so\n");
+                         "libnative_lj_engine.so libnot_finite_engine.so\n");
     return 2;
   }
   const double published_kj = 96.48533212331002;
@@ -159,6 +159,28 @@ int main(int argc, char **argv) {
     return 1;
   }
 
+  for (auto *constructor : {rgpot_lammps_potential, rgpot_gromacs_potential,
+                            rgpot_openmm_potential}) {
+    rgpot_external_potential *pot =
+        constructor(argv[3], 1.0, 8.0, 1.0, err, sizeof(err));
+    if (pot == nullptr) {
+      std::fprintf(stderr, "engine without finite numbers: %s\n", err);
+      return 1;
+    }
+    const char *expected[2] = {"the engine energy is not finite",
+                               "the engine force on atom 1 is not finite"};
+    for (size_t n = 1; n <= 2; ++n) {
+      err[0] = '\0';
+      if (rgpot_external_potential_energy_forces(
+              pot, xyz, z, n, box, forces, &energy, err, sizeof(err)) != 1 ||
+          std::strcmp(err, expected[n - 1]) != 0) {
+        std::fprintf(stderr, "a result that is not finite passed: %s\n", err);
+        return 1;
+      }
+    }
+    rgpot_external_potential_free(pot);
+  }
+
   err[0] = '\0';
   rgpot_external_potential *in_process =
       rgpot_gromacs_potential(nullptr, 1.0, 8.0, 1.0, err, sizeof(err));
@@ -222,6 +244,12 @@ int main(int argc, char **argv) {
       std::fprintf(stderr, "openmm engine %s (%.16e) force %g ref %g\n", printed,
                    real_e, real_f[3], direct_f[3]);
       return 1;
+    }
+    const double same[6] = {1, 1, 1, 1, 1, 1};
+    if (rgpot_external_potential_energy_forces(
+            real, same, z, 2, box, real_f, &real_e, err, sizeof(err)) != 1 ||
+        std::strstr(err, "is not finite") == nullptr) {
+      return fail("OpenMM returned a result for two atoms on one point");
     }
     rgpot_external_potential_free(real);
     std::printf("openmm engine energy %s eV (rgpot-lj -0.3203213355)\n", printed);

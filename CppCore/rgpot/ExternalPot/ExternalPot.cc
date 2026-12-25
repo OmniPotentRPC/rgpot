@@ -507,6 +507,20 @@ void create_engine(Loaded &loaded, const void *config, size_t bytes) {
   }
 }
 
+// Two atoms on one point can give NaN with status 0. A NaN compares false with
+// every threshold, so a host would go on with it.
+void require_finite(const ForceOut &out, size_t n_atoms) {
+  if (!std::isfinite(out.energy)) {
+    throw std::runtime_error("the engine energy is not finite");
+  }
+  for (size_t i = 0; i < 3 * n_atoms; ++i) {
+    if (!std::isfinite(out.F[i])) {
+      throw std::runtime_error("the engine force on atom " +
+                               std::to_string(i / 3) + " is not finite");
+    }
+  }
+}
+
 void check_geometry(const ForceInput &in, const ForceOut *out) {
   if (out == nullptr || out->F == nullptr || in.box == nullptr ||
       (in.nAtoms > 0 && (in.pos == nullptr || in.atmnrs == nullptr))) {
@@ -860,6 +874,7 @@ void LammpsPot::forceImpl(const ForceInput &in, ForceOut *out) const {
       throw std::runtime_error("rgpot_engine_force failed");
     out->variance = variance;
     clearStress(out);
+    require_finite(*out, in.nAtoms);
     return;
   }
 
@@ -915,6 +930,7 @@ void LammpsPot::forceImpl(const ForceInput &in, ForceOut *out) const {
       out->stress[i] = stress[i];
     out->has_stress = 1;
   }
+  require_finite(*out, in.nAtoms);
 #endif
 }
 
@@ -968,6 +984,7 @@ void eval_native(NativeState &state, const ForceInput &in, ForceOut *out,
     out->F[i] = state.forces[i] * md::kEvAPerKjNm;
   }
   clearStress(out);
+  require_finite(*out, in.nAtoms);
 }
 
 struct GromacsPot::Impl {

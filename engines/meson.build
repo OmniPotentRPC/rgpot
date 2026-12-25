@@ -999,8 +999,15 @@ external_pot_test = executable(
     include_directories: rgpot_inc,
     cpp_args: rgpot_consumer_args,
 )
+not_finite_engine = shared_library(
+    'not_finite_engine',
+    [files('not_finite_engine.c'), engine_abi_stamp_source],
+    include_directories: rgpot_inc,
+    c_args: rgpot_consumer_args + ['-DRGPOT_ENGINE_BUILD'],
+    install: false,
+)
 external_env = environment()
-external_targets = [lj_engine, native_lj_engine]
+external_targets = [lj_engine, native_lj_engine, not_finite_engine]
 if openmm_opt.allowed() and python3_engines.found()
     _openmm_where = run_command(
         python3_engines,
@@ -1188,7 +1195,11 @@ endif
 test(
     'external_potentials',
     external_pot_test,
-    args: [lj_engine.full_path(), native_lj_engine.full_path()],
+    args: [
+        lj_engine.full_path(),
+        native_lj_engine.full_path(),
+        not_finite_engine.full_path(),
+    ],
     env: external_env,
     depends: external_targets,
     timeout: 120,
