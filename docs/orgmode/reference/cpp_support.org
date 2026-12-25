@@ -1527,5 +1527,5 @@ arrays, the friction in inverse time and the time step in time.
   =run= throws =std::invalid_argument= for bad settings, plane or walls.
   It throws the same for positions that start outside a wall.
   It throws =std::runtime_error= when the constraints are degenerate, the
-  constraint solve or the position iteration does not converge, or the walls
-  cannot return the state inside.
+  constraint solve or the position iteration does not converge, the walls cannot
+  return the state inside, or the potential energy or a force is not finite.

@@ -15,9 +15,11 @@
 #include <cstdint>
 #include <cstdlib>
 #include <cstring>
+#include <limits>
 #include <numeric>
 #include <stdexcept>
 #include <tuple>
+#include <utility>
 #include <vector>
 
 #include "rgpot/MDSession/ProjectedLangevin.hpp"
@@ -455,6 +457,38 @@ TEST_CASE("the driver rejects invalid input", "[md][session]") {
   settings.steps = 0;
   CHECK(driver.run(settings, nullptr, {}, x.data(), v.data(), chain)
             .wallHits == 0);
+}
+
+TEST_CASE("an energy or a force that is not finite ends the run",
+          "[md][session]") {
+  const ProjectedLangevin driver({1.0, 1.0, 1.0});
+  LangevinSettings settings;
+  settings.kT = kT;
+  settings.timeStep = 0.001;
+  settings.steps = 10;
+  for (const double bad : {std::numeric_limits<double>::quiet_NaN(),
+                           std::numeric_limits<double>::infinity()}) {
+    for (const auto &[first, in_force] :
+         {std::pair{0, false}, {4, false}, {0, true}, {10, true}}) {
+      int calls = 0;
+      const bool force_is_bad = in_force;
+      const int good = first;
+      const ForceFunction force = [&](const double *, double *f) {
+        std::fill(f, f + 3, 0.0);
+        if (calls++ < good) {
+          return 0.0;
+        }
+        f[1] = force_is_bad ? bad : 0.0;
+        return force_is_bad ? 0.0 : bad;
+      };
+      std::vector<double> x(3, 0.0);
+      std::vector<double> v(3, 0.0);
+      CHECK_THROWS_AS(
+          driver.run(settings, nullptr, {}, x.data(), v.data(), force),
+          std::runtime_error);
+      CHECK(calls == good + 1);
+    }
+  }
 }
 
 TEST_CASE("a seeded stream continues across calls", "[md][session]") {

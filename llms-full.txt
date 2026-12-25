@@ -2661,6 +2661,9 @@ time of the positions, and the kinetic energy is computed from them.
 OpenMM's own `VerletIntegrator` is leap-frog, so the session shifts the
 velocities by half a step at both ends of a call.
 A call costs two force evaluations more than its steps.
+A run that meets an energy, a force or a velocity that is not finite is an
+error, and a run that fails leaves the positions, the velocities and the random
+stream it started from.
 
 The generic C ABI `rgpot_md_session_*` (`external_potentials.h`) wraps any
 engine via `rgpot_md_session_ops` or `rgpot_md_session_create` in rgpot units
@@ -2680,8 +2683,8 @@ potential energy and the mean constraint force against their closed forms,
 `dF/dc` among them, within the batch-means standard error; it also checks seeded
 replay and Maxwell-Boltzmann reseeding.
 The test `openmm_abi` checks the box in Angstrom, the constraint force per step,
-the errors for a short vtable, and potentials and sessions made on eight threads
-at once.
+the errors for a short vtable and for two atoms on one point, and potentials and
+sessions made on eight threads at once.
 The cases `openmm_review_*` check the equipartition, the mean force, the first
 force on the plane, seeding across calls, serialized constraints, walls crossed
 many times, and `stepNVE` against a velocity Verlet loop, its reversal, and its
@@ -29465,8 +29468,8 @@ arrays, the friction in inverse time and the time step in time.
   `run` throws `std::invalid_argument` for bad settings, plane or walls.
   It throws the same for positions that start outside a wall.
   It throws `std::runtime_error` when the constraints are degenerate, the
-  constraint solve or the position iteration does not converge, or the walls
-  cannot return the state inside.
+  constraint solve or the position iteration does not converge, the walls cannot
+  return the state inside, or the potential energy or a force is not finite.
 
 ---
 
@@ -41581,8 +41584,9 @@ int rgpot_md_session_get_state(rgpot_md_session *session, double *positions,
 - Units :: `positions` in Angstrom, `velocities` in
   Angstrom/ps, `forces` in eV/Angstrom, energies in eV.
 - Outputs :: returns 0 and fills any non-null output buffers.
-- Errors :: returns 1 and writes `err` on null session, length mismatch, or
-  backend failure.
+- Errors :: returns 1 and writes `err` on null session, length mismatch, backend
+  failure, or a requested value that is not finite, such as "the MD engine
+  returned energies that are not finite" for two atoms on one point.
 
 #### `rgpot_md_session_set_periodic_box`
 
@@ -41625,7 +41629,8 @@ int rgpot_md_session_initialize(rgpot_md_session *session, char *err,
   box and positions set.
   A backend without the callback has nothing to prepare and also returns 0.
 - Errors :: returns 1 and writes `err` on a null session or backend failure,
-  such as an atom outside the neighbour grid.
+  such as an atom outside the neighbour grid, or from OpenMM an energy that is
+  not finite.
 
 #### `rgpot_md_session_run_langevin`
 
@@ -41646,7 +41651,8 @@ int rgpot_md_session_run_langevin(rgpot_md_session *session,
   of every step.
 - Errors :: returns 1 and writes `err` on a null argument, a short struct,
   invalid controls, a buffer mismatch, non-finite inputs, a start outside a
-  wall, a backend without the callback, or backend failure.
+  wall, a backend without the callback, an energy or a force that is not finite
+  at any step, or backend failure.
 
 #### `rgpot_md_session_reseed_velocities`
 
@@ -43458,6 +43464,10 @@ The `orca` arm hands the whole `PotentialConfig` to the library. From `common` i
 The edit link on each manual page opens its Org source. Generated reference pages without an Org chapter omit the link.
 
 The Python CI job links pycapnp to the Cap'n Proto that `librgpot` loads, so one copy of it is in the process.
+
+MD sessions report a state that is not finite as an error.
+OpenMM returns a NaN and no error for two atoms on one point, and NVE steps, Langevin steps and `rgpot_md_session_get_state` passed NaN positions and energies on with status 0.
+A run of the OpenMM session that fails leaves the state it started from.
 
 The wraps of mopacc, qmcpackc and orcac fetch a release archive with its checksum in place of a git revision: mopacc 0.2.2, qmcpackc 0.2.4 and orcac 0.1.2.
 

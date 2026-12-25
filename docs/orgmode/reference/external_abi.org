@@ -540,8 +540,9 @@ int rgpot_md_session_get_state(rgpot_md_session *session, double *positions,
 - Units :: =positions= in Angstrom, =velocities= in
   Angstrom/ps, =forces= in eV/Angstrom, energies in eV.
 - Outputs :: returns 0 and fills any non-null output buffers.
-- Errors :: returns 1 and writes =err= on null session, length mismatch, or
-  backend failure.
+- Errors :: returns 1 and writes =err= on null session, length mismatch, backend
+  failure, or a requested value that is not finite, such as "the MD engine
+  returned energies that are not finite" for two atoms on one point.
 
 *** =rgpot_md_session_set_periodic_box=
 
@@ -587,7 +588,8 @@ int rgpot_md_session_initialize(rgpot_md_session *session, char *err,
   box and positions set.
   A backend without the callback has nothing to prepare and also returns 0.
 - Errors :: returns 1 and writes =err= on a null session or backend failure,
-  such as an atom outside the neighbour grid.
+  such as an atom outside the neighbour grid, or from OpenMM an energy that is
+  not finite.
 
 *** =rgpot_md_session_run_langevin=
 
@@ -609,7 +611,8 @@ int rgpot_md_session_run_langevin(rgpot_md_session *session,
   of every step.
 - Errors :: returns 1 and writes =err= on a null argument, a short struct,
   invalid controls, a buffer mismatch, non-finite inputs, a start outside a
-  wall, a backend without the callback, or backend failure.
+  wall, a backend without the callback, an energy or a force that is not finite
+  at any step, or backend failure.
 
 *** =rgpot_md_session_reseed_velocities=
 
