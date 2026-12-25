@@ -118,8 +118,8 @@ _FACTORY_DEFAULTS = {
     },
 }
 
-# Cutoffs, in Angstrom, that the calculator uses for the open box and for
-# tiling. The table is read before a published ``cutoff``,
+# Cutoffs, in Angstrom, that the calculator uses for tiling and, unless the
+# entry is 0.0, for the open box (``_open_reach``). The table is read before a published ``cutoff``,
 # ``native_cutoff`` or ``config()["cutoff"]``, so a listed class keeps this
 # entry even when the binding publishes a cutoff. ``MEAMPot`` publishes
 # ``cutoff`` (the radial rc) and is listed at 0.0: the kernel sums every
@@ -287,21 +287,9 @@ def _checked_cutoff(name: str, value: Any) -> float:
     return cutoff
 
 
-def _kernel_cutoff(potential: Any) -> float:
-    """Cutoff the open box and the supercell have to clear, in Angstrom.
-
-    A class listed in ``_KERNEL_CUTOFF_ANGSTROM`` uses that entry.
-    ``MEAMPot`` publishes ``cutoff`` and is still listed at 0.0, so a short
-    cell is not tiled. Otherwise the cutoff is ``native_cutoff()`` in
-    nanometres, a ``cutoff`` property (``EAMTablePot``, ``ExprPot``,
-    ``SumPot``) or ``config()["cutoff"]``. A kernel with none of these
-    raises ``ValueError``. Assuming 0 would skip tiling, and a
-    minimum-image kernel would then return the wrong energy in a short
-    cell, without a message.
-    """
+def _published_cutoff(potential: Any) -> float | None:
+    """Cutoff the binding reports, in Angstrom, or None when it reports none."""
     name = type(potential).__name__
-    if name in _KERNEL_CUTOFF_ANGSTROM:
-        return _checked_cutoff(name, _KERNEL_CUTOFF_ANGSTROM[name])
     native = getattr(potential, "native_cutoff", None)
     if callable(native):
         raw_native = native()
@@ -318,6 +306,37 @@ def _kernel_cutoff(potential: Any) -> float:
         cfg = config()
         if isinstance(cfg, dict) and cfg.get("cutoff") is not None:
             return _checked_cutoff(name, cfg["cutoff"])
+    return None
+
+
+def _open_reach(potential: Any, cutoff: float) -> float:
+    """Distance an open box keeps between periodic images, in Angstrom.
+
+    It is the kernel cutoff. A kernel listed at 0.0 because it sums every
+    image itself (D2Pot, MEAMPot) needs no supercell, but in an open box those
+    images are not there, so the cutoff it publishes counts.
+    """
+    return cutoff if cutoff > 0.0 else (_published_cutoff(potential) or 0.0)
+
+
+def _kernel_cutoff(potential: Any) -> float:
+    """Cutoff the supercell has to clear, in Angstrom.
+
+    A class listed in ``_KERNEL_CUTOFF_ANGSTROM`` uses that entry.
+    ``MEAMPot`` publishes ``cutoff`` and is still listed at 0.0, so a short
+    cell is not tiled. Otherwise the cutoff is ``native_cutoff()`` in
+    nanometres, a ``cutoff`` property (``EAMTablePot``, ``ExprPot``,
+    ``SumPot``) or ``config()["cutoff"]``. A kernel with none of these
+    raises ``ValueError``. Assuming 0 would skip tiling, and a
+    minimum-image kernel would then return the wrong energy in a short
+    cell, without a message.
+    """
+    name = type(potential).__name__
+    if name in _KERNEL_CUTOFF_ANGSTROM:
+        return _checked_cutoff(name, _KERNEL_CUTOFF_ANGSTROM[name])
+    published = _published_cutoff(potential)
+    if published is not None:
+        return published
     raise ValueError(
         f"cannot determine the cutoff of {name}: it has no cutoff property, "
         "native_cutoff() or config()['cutoff'], and no built-in entry. "
@@ -537,6 +556,7 @@ class _Geometry:
         cutoff: float,
         kernel_periodic: bool,
         name: str,
+        open_reach: float,
         tile_short_cells: bool = True,
     ) -> None:
         pos = _as_f64(positions, "positions").reshape(-1, 3)
@@ -545,7 +565,7 @@ class _Geometry:
         flags = _pbc_flags(pbc)
         if not kernel_periodic and bool(flags.any()):
             raise ValueError(f"{name} has no periodic boundaries; set pbc=False")
-        box = _kernel_box(pos, user_cell, flags, cutoff)
+        box = _kernel_box(pos, user_cell, flags, open_reach)
         user_volume = _cell_volume(user_cell)
         self.volume = user_volume if user_volume > 0.0 else _cell_volume(box)
         self.n_atoms = int(pos.shape[0])
@@ -722,6 +742,7 @@ class RgpotCalculator(Calculator):
     def _configure(self) -> None:
         pot = self._potential
         self._cutoff = _kernel_cutoff(pot)
+        self._open_reach = _open_reach(pot, self._cutoff)
         self._caps = _caps(pot)
         self._kernel_periodic = bool(self._caps.get("periodic", True))
         self._name = type(pot).__name__
@@ -942,6 +963,7 @@ class RgpotCalculator(Calculator):
             self._cutoff,
             self._kernel_periodic,
             self._name,
+            self._open_reach,
             tile_short_cells=self._tile_short_cells,
         )
 

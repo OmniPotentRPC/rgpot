@@ -1357,6 +1357,8 @@ It is the same for an object built in Python and one made from a kind string.
 `D2Pot`, `D4Pot`, `D3Pot`, `MullerBrownPot`, `WaterHPot`, `D2CpmdPot`, `IPIPot`,
 `LammpsPot` and `MEAMPot` have the built-in entry 0 and are not tiled.
 The image rule for each of them is the list above.
+`D2Pot` and `MEAMPot` still publish a cutoff, and the open box is padded with
+that one.
 A potential with no cutoff in any of these forms raises `ValueError` when the
 calculator is built.
 Assuming 0 would skip tiling, and a minimum-image kernel would then give the
@@ -43418,6 +43420,8 @@ Edit `docs/newsfragments/`, never hand-write `## [X.Y.Z]` sections above the
 towncrier marker.
 
 ## Unreleased
+
+`RgpotCalculator` no longer adds the attraction between a cluster and its own periodic images to a `D2Pot` energy. `D2Pot` sums every image within its cutoff of 150 Angstrom, and the calculator placed a structure without periodic boundaries in a box of 100 Angstrom. The box now clears the cutoff the potential publishes. The error was up to 1e-5 eV for 343 carbon atoms.
 
 `meson test` in a tree that was only configured builds the engine libraries and programs that a test loads by their path. With Meson 1.7 or later the run builds only what its tests depend on, so `lj_engine` and `external_potentials` failed there until a full `meson compile`. The tests of OpenMM, LAMMPS, PLUMED, GROMACS, nblib and i-PI name the targets they load in the same way.
 

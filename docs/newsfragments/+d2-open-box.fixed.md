@@ -1,0 +1,1 @@
+`RgpotCalculator` no longer adds the attraction between a cluster and its own periodic images to a `D2Pot` energy. `D2Pot` sums every image within its cutoff of 150 Angstrom, and the calculator placed a structure without periodic boundaries in a box of 100 Angstrom. The box now clears the cutoff the potential publishes. The error was up to 1e-5 eV for 343 carbon atoms.
