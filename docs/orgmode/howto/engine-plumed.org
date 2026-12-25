@@ -53,6 +53,10 @@ instead of returning a wrong virial.
 With =NOPBC=, or with no cell, the atoms sit in a cube wider than twice their
 extent plus the cutoff, so no periodic image interacts.
 The box derivatives then come from the positions alone.
+=NOPBC= takes the positions as PLUMED has them, so a cluster that crosses a face
+of the box counts as two parts far from each other.
+For a cluster of atoms 1 to 4, =WHOLEMOLECULES ENTITY0=1-4= before =RGPOT= makes
+it whole first.
 
 PLUMED 2.9 reports an error raised during a step only as
 =An error happened while calculating=; =RGPOT= writes the reason to the PLUMED

@@ -3052,6 +3052,10 @@ instead of returning a wrong virial.
 With `NOPBC`, or with no cell, the atoms sit in a cube wider than twice their
 extent plus the cutoff, so no periodic image interacts.
 The box derivatives then come from the positions alone.
+`NOPBC` takes the positions as PLUMED has them, so a cluster that crosses a face
+of the box counts as two parts far from each other.
+For a cluster of atoms 1 to 4, `WHOLEMOLECULES ENTITY0=1-4` before `RGPOT` makes
+it whole first.
 
 PLUMED 2.9 reports an error raised during a step only as
 `An error happened while calculating`; `RGPOT` writes the reason to the PLUMED
@@ -43634,6 +43638,8 @@ The `orca` arm hands the whole `PotentialConfig` to the library. From `common` i
 `ORCAParams.keepFiles` and the new `ORCACConfig.keep_files` keep the run directory. `keepFiles` was refused.
 
 The edit link on each manual page opens its Org source. Generated reference pages without an Org chapter omit the link.
+
+The PLUMED page says that a cluster that crosses a face of the box needs `WHOLEMOLECULES` before `RGPOT ... NOPBC`.
 
 `potserv` computes several calls at once when its potential may have several instances in one process. Each running call has an instance to itself and the answers keep their bits. `--jobs N` limits the number of calls, `--jobs 1` computes them in turn as before, and by default they share the hardware threads.
 Engines, `XTB`, `TBLite`, `GPR`, `QMCPACK`, `IPI`, `Metatomic` and `Uma` still compute one call at a time, and so does `potserv_mpi`.
