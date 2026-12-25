@@ -36,6 +36,9 @@ and forces back to eV and eV/Angstrom.
 message in =err=, and =rgpot_external_potential_free= releases the potential.
 The errors are the same as for =rgpot_gromacs_potential=: the C constructor
 returns =NULL= and writes =err=.
+OpenMM takes a cell only in its reduced form, with the first vector along x and
+the second in the xy plane, and at least twice the cutoff wide.
+For any other cell, a box of zeros among them, =err= holds OpenMM's own reason.
 Threads may make, use and free their own potentials and sessions at the same
 time.
 The OpenMM plugins are loaded once per process and directory. rgpot makes and

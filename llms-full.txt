@@ -2625,6 +2625,9 @@ and forces back to eV and eV/Angstrom.
 message in `err`, and `rgpot_external_potential_free` releases the potential.
 The errors are the same as for `rgpot_gromacs_potential`: the C constructor
 returns `NULL` and writes `err`.
+OpenMM takes a cell only in its reduced form, with the first vector along x and
+the second in the xy plane, and at least twice the cutoff wide.
+For any other cell, a box of zeros among them, `err` holds OpenMM's own reason.
 Threads may make, use and free their own potentials and sessions at the same
 time.
 The OpenMM plugins are loaded once per process and directory. rgpot makes and
@@ -41268,6 +41271,8 @@ int rgpot_external_potential_energy_forces(
   example "rgpot_engine_force failed" or "rgpot_md_native_force failed" when the
   engine returns nonzero, and "the engine energy is not finite" when it returns
   0 with a NaN, as OpenMM does for two atoms on one point.
+  The engine's own reason follows after a colon when its library exports
+  `rgpot_engine_last_error`.
 
 ### Example
 
@@ -43427,6 +43432,9 @@ towncrier marker.
 ## Unreleased
 
 `meson test` in a tree that was only configured builds the engine libraries and programs that a test loads by their path. With Meson 1.7 or later the run builds only what its tests depend on, so `lj_engine` and `external_potentials` failed there until a full `meson compile`. The tests of OpenMM, LAMMPS, PLUMED, GROMACS, nblib and i-PI name the targets they load in the same way.
+
+The LAMMPS, GROMACS and OpenMM potentials say why their engine refused a step.
+Before, a cell that OpenMM can't take only gave `rgpot_md_native_force failed`.
 
 Energies and forces take less time in a sheared cell whose cutoff is several cell edges long. librgpot reads each row of the linkcell grid in one walk; it read a row in parts of 64 images, and the library starts every part at the head of the row. On one thread `LJPot` with its default cutoff of 15 takes 0.030 s per call instead of 0.29 s for 32 atoms, and 0.25 s instead of 3.1 s for 256 atoms. A stored list of 864 copper atoms is built in 3.4 ms instead of 4.6 ms. The results are the same.
 

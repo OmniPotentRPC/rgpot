@@ -63,6 +63,7 @@ using EngineForce = int (*)(RgpotEnginePot *, long, const double *, const int *,
                             rgpot_engine_coord_transform, void *);
 using NativeForce = int (*)(void *, long, const double *, const int *, double *,
                             double *, double *, const double *);
+using EngineLastError = size_t (*)(const RgpotEnginePot *, char *, size_t);
 
 void require_lj(const ExternalLjConfig &config) {
   const auto usable = [](double v) { return v > 0.0 && std::isfinite(v); };
@@ -197,6 +198,7 @@ struct Loaded {
   EngineDestroy destroy = nullptr;
   EngineForce force = nullptr;
   NativeForce native = nullptr;
+  EngineLastError last_error = nullptr;
   RgpotEnginePot *pot = nullptr;
 
   ~Loaded() {
@@ -211,12 +213,13 @@ struct Loaded {
   Loaded(Loaded &&other) noexcept
       : library(std::move(other.library)), anchor(other.anchor),
         create(other.create), destroy(other.destroy), force(other.force),
-        native(other.native), pot(other.pot) {
+        native(other.native), last_error(other.last_error), pot(other.pot) {
     other.anchor = nullptr;
     other.create = nullptr;
     other.destroy = nullptr;
     other.force = nullptr;
     other.native = nullptr;
+    other.last_error = nullptr;
     other.pot = nullptr;
   }
   Loaded &operator=(Loaded &&other) noexcept {
@@ -230,12 +233,14 @@ struct Loaded {
       destroy = other.destroy;
       force = other.force;
       native = other.native;
+      last_error = other.last_error;
       pot = other.pot;
       other.anchor = nullptr;
       other.create = nullptr;
       other.destroy = nullptr;
       other.force = nullptr;
       other.native = nullptr;
+      other.last_error = nullptr;
       other.pot = nullptr;
     }
     return *this;
@@ -417,6 +422,8 @@ void bind_symbols(Loaded &loaded, bool native) {
   } else {
     loaded.force = dyn::loadSym<EngineForce>(as_dyn(handle), "rgpot_engine_force");
   }
+  loaded.last_error =
+      dyn::loadSym<EngineLastError>(as_dyn(handle), "rgpot_engine_last_error");
 }
 
 bool have_symbols(const Loaded &loaded, bool native) {
@@ -519,6 +526,17 @@ void require_finite(const ForceOut &out, size_t n_atoms) {
                                std::to_string(i / 3) + " is not finite");
     }
   }
+}
+
+// The function that failed and, when the engine exports its last error, why.
+[[noreturn]] void throw_refused(const Loaded &loaded, const char *function) {
+  std::string message = std::string(function) + " failed";
+  char reason[512] = {};
+  if (loaded.last_error != nullptr &&
+      loaded.last_error(loaded.pot, reason, sizeof(reason)) > 0) {
+    message += std::string(": ") + reason;
+  }
+  throw std::runtime_error(message);
 }
 
 void check_geometry(const ForceInput &in, const ForceOut *out) {
@@ -871,7 +889,7 @@ void LammpsPot::forceImpl(const ForceInput &in, ForceOut *out) const {
         impl_->legacy_engine.pot, static_cast<long>(in.nAtoms), in.pos,
         in.atmnrs, out->F, &out->energy, &variance, in.box, nullptr, nullptr);
     if (status != 0)
-      throw std::runtime_error("rgpot_engine_force failed");
+      throw_refused(impl_->legacy_engine, "rgpot_engine_force");
     out->variance = variance;
     clearStress(out);
     require_finite(*out, in.nAtoms);
@@ -976,7 +994,7 @@ void eval_native(NativeState &state, const ForceInput &in, ForceOut *out,
       state.engine.pot, static_cast<long>(in.nAtoms), state.positions.data(),
       in.atmnrs, state.forces.data(), &energy_kj, &variance, state.box.data());
   if (status != 0) {
-    throw std::runtime_error("rgpot_md_native_force failed");
+    throw_refused(state.engine, "rgpot_md_native_force");
   }
   out->energy = energy_kj * md::kEvPerKj;
   out->variance = variance * md::kEvPerKj * md::kEvPerKj;

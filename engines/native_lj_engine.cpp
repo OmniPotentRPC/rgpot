@@ -111,6 +111,17 @@ rgpot_md_native_force(void *pot, long nAtoms, const double *positions,
   return 0;
 }
 
+size_t rgpot_engine_last_error(const RgpotEnginePot *pot, char *buf,
+                               size_t len) {
+  if (pot == nullptr) {
+    return 0;
+  }
+  const std::string &message =
+      reinterpret_cast<const NativeLj *>(pot)->last_error;
+  set_error(buf, len, message.c_str());
+  return message.size();
+}
+
 const char *rgpot_engine_name(void) { return "native-lj"; }
 
 } // extern "C"
