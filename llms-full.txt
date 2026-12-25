@@ -43642,6 +43642,8 @@ The Python CI job links pycapnp to the Cap'n Proto that `librgpot` loads, so one
 
 The wraps of mopacc, qmcpackc and orcac fetch a release archive with its checksum in place of a git revision: mopacc 0.2.2, qmcpackc 0.2.4 and orcac 0.1.2.
 
+The CI job that compares the vendored `rgbind.hpp` with its source repeats the download when the server is briefly unavailable.
+
 `RgpotRpcCalculator` hands positions, atomic numbers and forces to pycapnp as one buffer instead of a list of Python numbers. An energy and force call for 10,000 atoms on a potential that does nothing takes 1.0 ms instead of 6.0 ms. The results are the same.
 
 `RgpotRpcCalculator` reads the capabilities of the server when it connects and keeps them, in place of a request before every energy and force call. It reads them again before each stress, before it refuses forces, after a failed call, and when a reply does not fit them, so a server that is configured again behind the connection is noticed. A call for 5 atoms on a potential that does nothing takes 0.22 ms instead of 0.35 ms. The results are the same.
