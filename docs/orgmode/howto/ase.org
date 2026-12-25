@@ -390,7 +390,9 @@ Link pycapnp to the installed copy:
 pip install --no-binary=pycapnp -C force-system-libcapnp=True pycapnp
 #+end_src
 
-The calculator reads the server capabilities when it connects.
+The calculator reads the server capabilities when it connects, and again before
+each stress.
+An energy or a force takes one RPC round trip.
 It always provides =energy=, =free_energy= and =forces=.
 =free_energy= equals =energy=.
 It provides =stress= when the server potential reports that capability.

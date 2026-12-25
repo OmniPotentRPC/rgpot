@@ -23,6 +23,13 @@ a periodic cell, and a request for stress on a fully periodic cell raises
 ``PropertyNotImplementedError``. ``unknown`` (what the client reads when a
 server predates the field or leaves it unset) keeps the previous stress
 behaviour.
+
+The calculator asks for the capabilities when it connects and keeps the answer.
+Another client can configure the server again behind the connection, so it asks
+once more where the kept answer would decide something the reply cannot
+contradict: before a stress, before it refuses forces, when a reply does not
+fit the answer (forces from an energy-only server or none from another, a
+stress nobody asked for), and after a call that failed.
 """
 
 from __future__ import annotations
@@ -97,6 +104,12 @@ _IMAGE_FREE_STRESS = (
     "RgpotRpcCalculator: the connected server potential does not "
     "apply periodic boundaries, so stress on a fully periodic cell "
     "is refused"
+)
+
+
+_NO_FORCES = (
+    "RgpotRpcCalculator: the connected server potential "
+    "returns an energy with an error bar and no forces"
 )
 
 
@@ -183,6 +196,11 @@ class RgpotRpcCalculator(Calculator):
     ]
     # The connection is a session (F3), not the pure protocol.
     reentrant = False
+    # Whether the kept capabilities are those of this connection.
+    _capabilities_known = False
+    # Set while get_property("stress"), which has just asked, calculates.
+    _stress_checked = False
+    _server_has_forces = True
 
     def __init__(
         self,
@@ -350,6 +368,13 @@ class RgpotRpcCalculator(Calculator):
         if self._server_has_stress:
             properties.append("stress")
         self.implemented_properties = properties
+        self._capabilities_known = True
+
+    def _ask_capabilities(self) -> None:
+        try:
+            self._loop.run_until_complete(self._refresh_capabilities_async())
+        except Exception as exc:  # noqa: BLE001
+            raise RuntimeError("RgpotRpcCalculator: RPC preflight failed") from exc
 
     async def _calculate_async(
         self,
@@ -418,10 +443,7 @@ class RgpotRpcCalculator(Calculator):
     ) -> Any:
         if name == "stress":
             with self._claim:
-                try:
-                    self._loop.run_until_complete(self._refresh_capabilities_async())
-                except Exception as exc:  # noqa: BLE001
-                    raise RuntimeError("RgpotRpcCalculator: RPC preflight failed") from exc
+                self._ask_capabilities()
                 if not self._server_has_stress:
                     raise PropertyNotImplementedError(
                         "RgpotRpcCalculator: the connected server potential "
@@ -429,6 +451,11 @@ class RgpotRpcCalculator(Calculator):
                     )
                 frame = atoms if atoms is not None else self.atoms
                 _refuse_image_free_periodic_stress(self, frame)
+            self._stress_checked = True
+            try:
+                return super().get_property(name, atoms, allow_calculation)
+            finally:
+                self._stress_checked = False
         return super().get_property(name, atoms, allow_calculation)
 
     async def _check_server_protocol(
@@ -483,24 +510,24 @@ class RgpotRpcCalculator(Calculator):
         properties: Any = ("energy",),
         system_changes: Any = all_changes,
     ) -> None:
+        wanted = set(properties)
+        wants_stress = "stress" in wanted
+        wants_forces = "forces" in wanted
         with self._claim:
-            try:
-                self._loop.run_until_complete(self._refresh_capabilities_async())
-            except Exception as exc:  # noqa: BLE001
-                raise RuntimeError("RgpotRpcCalculator: RPC preflight failed") from exc
+            asked = (
+                not self._capabilities_known
+                or (wants_stress and not self._stress_checked)
+                or (wants_forces and not self._server_has_forces)
+            )
+            if asked:
+                self._ask_capabilities()
             super().calculate(atoms, properties, system_changes)
             frame = self.atoms
             if frame is None:
                 raise RuntimeError("RgpotRpcCalculator: ASE provided no atoms frame")
             cell = frame.cell
-            wants_stress = "stress" in set(properties)
-            if "forces" in set(properties) and not getattr(
-                self, "_server_has_forces", True
-            ):
-                raise PropertyNotImplementedError(
-                    "RgpotRpcCalculator: the connected server potential "
-                    "returns an energy with an error bar and no forces"
-                )
+            if wants_forces and not self._server_has_forces:
+                raise PropertyNotImplementedError(_NO_FORCES)
             fully_periodic = _fully_periodic_cell(frame)
             if wants_stress and not self._server_has_stress:
                 raise PropertyNotImplementedError(
@@ -522,8 +549,8 @@ class RgpotRpcCalculator(Calculator):
             try:
                 evaluated = self._loop.run_until_complete(
                     self._calculate_async(
-                        frame.get_positions(),
-                        frame.get_atomic_numbers(),
+                        frame.positions,
+                        frame.numbers,
                         box,
                         orbital_key,
                         request_stress=wants_stress,
@@ -541,7 +568,19 @@ class RgpotRpcCalculator(Calculator):
             ):
                 raise
             except Exception as exc:  # noqa: BLE001
+                self._capabilities_known = False
                 raise RuntimeError("RgpotRpcCalculator: RPC calculate failed") from exc
+            unasked_stress = "stress" in evaluated and not wants_stress
+            if not asked and (
+                unasked_stress or ("forces" in evaluated) != self._server_has_forces
+            ):
+                self._ask_capabilities()
+                if unasked_stress and not (
+                    self._server_has_stress and self._server_periodic is not False
+                ):
+                    del evaluated["stress"]
+                if wants_forces and "forces" not in evaluated:
+                    raise PropertyNotImplementedError(_NO_FORCES)
             self.results.update(evaluated)
 
 _register_calculator("rgpot_rpc", RgpotRpcCalculator)

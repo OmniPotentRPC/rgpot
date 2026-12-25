@@ -1480,7 +1480,9 @@ Link pycapnp to the installed copy:
 pip install --no-binary=pycapnp -C force-system-libcapnp=True pycapnp
 ```
 
-The calculator reads the server capabilities when it connects.
+The calculator reads the server capabilities when it connects, and again before
+each stress.
+An energy or a force takes one RPC round trip.
 It always provides `energy`, `free_energy` and `forces`.
 `free_energy` equals `energy`.
 It provides `stress` when the server potential reports that capability.
@@ -20199,8 +20201,13 @@ rgpot.ase.RgpotRpcCalculator(host="localhost", port=12345, *, server_proc=None, 
   `stress` when the server potential reports that capability; `free_energy`
   equals `energy`.
   `stress` stays listed when `Capabilities.periodic` is `unsupported`.
-  The constructor reads the server capabilities once connected, and `calculate`
-  reads them again.
+  The constructor reads the server capabilities once connected and keeps them.
+  They are read again before each stress, before a refusal of forces, after a
+  failed call, and when a reply does not fit them: forces from a server that
+  declared none, no forces from one that declared them, or a stress that was not
+  asked for.
+  A server that `configure` changes behind the connection is noticed there.
+  `implemented_properties` lists the capabilities of the last reading.
   It retries the connection 120 times, 0.25 s apart.
 - Errors :: a server that cannot be reached raises `RuntimeError` naming the
   address; a missing `pycapnp` raises its import error.
@@ -20296,8 +20303,10 @@ calculate(atoms=None, properties=("energy",), system_changes=all_changes)
   `calculateStress`, and `self.results` also holds `stress` in ASE Voigt order,
   in eV/Angstrom^3.
   The one reply fills energy, forces and stress together.
-- Errors :: `RuntimeError` when another thread is inside the calculator; an RPC
-  failure propagates.
+- Errors :: `RuntimeError` when another thread is inside the calculator or an
+  RPC fails.
+  A server that stopped, also one restarted on the same port, is such a failure
+  for each later call: the calculator does not connect again.
   A request for `stress` raises `PropertyNotImplementedError` when the cell is
   not fully periodic and three-dimensional, when the server potential does not
   report stress, or when `Capabilities.periodic` is `unsupported` on a fully
@@ -43440,6 +43449,10 @@ The edit link on each manual page opens its Org source. Generated reference page
 The Python CI job links pycapnp to the Cap'n Proto that `librgpot` loads, so one copy of it is in the process.
 
 The wraps of mopacc, qmcpackc and orcac fetch a release archive with its checksum in place of a git revision: mopacc 0.2.2, qmcpackc 0.2.4 and orcac 0.1.2.
+
+`RgpotRpcCalculator` hands positions, atomic numbers and forces to pycapnp as one buffer instead of a list of Python numbers. An energy and force call for 10,000 atoms on a potential that does nothing takes 1.0 ms instead of 6.0 ms. The results are the same.
+
+`RgpotRpcCalculator` reads the capabilities of the server when it connects and keeps them, in place of a request before every energy and force call. It reads them again before each stress, before it refuses forces, after a failed call, and when a reply does not fit them, so a server that is configured again behind the connection is noticed. A call for 5 atoms on a potential that does nothing takes 0.22 ms instead of 0.35 ms. The results are the same.
 
 The C++ soversion of `librgpot` is 12, and a program compiled against 3.10.0 has to be compiled again. It does not load `librgpot.so.12`. `ORCACConfig` has the new field `keep_files`, and the exported `ORCACPot` constructor takes that struct by value. `nlist::NeighborList` has no pair columns, so it and `TersoffSiC`, which holds one, are smaller.
 
