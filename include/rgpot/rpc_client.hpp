@@ -35,7 +35,7 @@
 #include <cstdint>
 #include <string>
 
-#include "rgpot.h"
+#include "c_api.hpp"
 #include "errors.hpp"
 #include "types.hpp"
 
