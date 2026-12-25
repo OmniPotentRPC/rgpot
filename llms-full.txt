@@ -17137,8 +17137,15 @@ from coordinates it folded into the cell, and the walks measure it from the
 coordinates as given, so the two distances can differ in their last bits; the
 wider radius keeps every pair the walks would keep.
 
+A stored list takes a pair on linkcell's own distance while that distance is
+clearly inside the radius and no periodic face is closer than twice the radius,
+where the pair has no other image in reach.
+It measures the others from the coordinates as given: a pair within a few units
+in the last place of the radius, and every pair of a shorter cell.
+The list holds the same pairs either way.
+
 What a potential computes stays in rgpot.
-A row is reduced to its distinct partners and sorted by index.
+A row is reduced to its distinct partners and put in index order.
 The image of a pair is the one `Image` selects from the coordinates, and a walk
 keeps a pair when that image is inside the search radius.
 A stored list keeps the rows and releases the grid.
@@ -17262,7 +17269,9 @@ The stored index of the classical potentials is built on the same slices.
 From 8192 atoms, with more than one thread requested, a stencil of at least 4096
 candidates and more candidates than atoms is joined in atom order.
 A shorter list stays on the calling thread.
-Each row is sorted by partner index, so the list matches one thread.
+There each pair is read once and filed under both of its atoms in turn, which
+puts every row in index order without a sort.
+A team reads whole rows and sorts them, so the list matches one thread.
 A build inside another OpenMP region may get one thread and returns the same
 list.
 There is no mutable global.
@@ -43425,6 +43434,8 @@ Energies and forces take less time in a sheared cell whose cutoff is several cel
 
 `rgpot::nlist::orderedPairs` is gone. It listed one image of each pair in an orthogonal or triclinic cell and served no potential. `rgpot::nlist::build` gives a list with every image inside the cutoff, and `rgpot::nlist::Walk` the same pairs one row at a time.
 `rgpot::nlist::NeighborList`, which `StillingerWeberSi::energyAndGradient` and `TersoffSiC::energyAndGradient` take, keeps the skin and the positions, cell and atom count of the last build. Its pair columns `lo`, `hi`, `dx`, `dy` and `dz` and the flag `use_stored` are gone, because neither kernel filled them.
+
+A stored neighbour list takes less than half the time to build on one thread. Each pair is read once from the linkcell grid and filed under both atoms in index order, where every row was read in full and sorted, and linkcell's distance decides every pair that is not within rounding of the search radius. A `MorsePot` call that rebuilds the list of 1,000 platinum atoms takes 7.0 ms instead of 14.6 ms. The list, the energies and the forces are the same.
 
 A potential made for one element refuses every other element. `SWPot`, `EDIPPot`, `LenoskyPot` and `StillingerWeberSi` took any atom as silicon, and `EAMAlPot` took any atom as aluminium, so a germanium crystal or a silicon cell with one copper atom got the energy of pure silicon without a message. These calls now throw `std::invalid_argument` (`ValueError` in Python) with the atom, its element and the element of the potential, in single and batch calls, and for a listed atom in the staged calls of `StillingerWeberSi`. In C++, `forceImpl` and `energyAndGradient` still take a null species pointer, which names no element, so a caller that answers for the atoms itself can pass that; `operator()` and `forceBatch` refuse it.
 

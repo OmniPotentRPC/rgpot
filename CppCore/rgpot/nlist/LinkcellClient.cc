@@ -491,8 +491,22 @@ BuiltGrid buildGrid(const double *xyz, std::size_t n, const double *box9,
   // radius is widened by more than that difference. This decides nothing:
   // the caller keeps a pair by its own distance against its own radius.
   double radius = search * scale;
-  radius +=
+  const double slack =
       64.0 * std::numeric_limits<double>::epsilon() * (reach + edges + radius);
+  // Below the radius by twice that difference, the two agree on the pair.
+  // Any other image is at least a face spacing away from this one, so it
+  // is further than this one, and outside the widened radius.
+  const double sure = radius - 2.0 * slack;
+  bool one_image = sure > 0.0;
+  for (int a = 0; a < 3; ++a) {
+    // The spacing of a sheared cell carries its own rounding.
+    one_image = one_image &&
+                (!periodic[a] || faceSpacing(lattice, a) >= (2.0 + 1e-9) * radius);
+  }
+  if (one_image) {
+    built.sure2 = sure * sure;
+  }
+  radius += slack;
   const auto request =
       neighborRequest(radius, periodic, lattice, n, exclude_self_images);
   lc_row_request args;

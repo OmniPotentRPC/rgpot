@@ -496,6 +496,18 @@ private:
   RGPOT_NLIST_API std::int64_t gridRows(std::int64_t begin, std::int64_t end, bool half,
                                         RowBlock &block) const;
 
+  /// `gridRows` over the pairs `wanted` accepts.
+  template <typename Keep>
+  std::int64_t readRows(std::int64_t begin, std::int64_t end, bool half, RowBlock &block,
+                        const Keep &wanted) const;
+
+  /// The kept partners above each atom, atom after atom, appended to
+  /// `upper`, and how many each atom has. `inside` measures the pairs that
+  /// linkcell does not put below `sure2`.
+  template <typename Inside>
+  void upperRows(double sure2, const Inside &inside, std::vector<std::int32_t> &upper,
+                 std::vector<std::int32_t> &count) const;
+
   /// The pairs of atom `self` with the partners `[lo, hi)`, which are in
   /// increasing index order. With `Filter` a pair is passed on only
   /// inside the search radius.
