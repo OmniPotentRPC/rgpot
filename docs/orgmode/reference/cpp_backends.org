@@ -367,6 +367,19 @@ explicit NWChemPot(const ::NWChemParams::Reader &params);
   reports failure.
 
 The library must export =nwchemc_energy_gradient= and =nwchemc_set_params=.
+With an export of =nwchemc_analytic_hessian= too, and with =theory= =scf= or
+=dft=, =caps()= reports =analyticHvp= and =analyticHessian=.
+=hessianImpl= is then NWChem's analytic Hessian in eV/Angstrom^2, row-major,
+with the atoms in the order of the input, and =hessianVectorImpl= is that matrix
+times the direction.
+NWChem computes whole Hessians only, and the object keeps the one of the last
+geometry.
+The first product at a geometry costs a Hessian, and every further one costs a
+matrix-vector multiply.
+=setParams= and =setPotentialConfig= drop the kept matrix.
+Both calls throw =std::runtime_error= with the reason of =libnwchemc= when NWChem
+has no analytic Hessian for the method.
+They never fall back to finite differences.
 A loaded library stays mapped for the life of the process.
 =enginePath= and =nwchemRoot= are cleared from the message the engine receives.
 A non-empty =nwchemRoot= sets =NWCHEM_TOP=, and sets =NWCHEM_BASIS_LIBRARY= to
@@ -391,6 +404,21 @@ A library that is already loaded is kept while =enginePath= is empty or names
 that same library.
 A non-empty =enginePath= that differs from the loaded library is loaded in its
 place, and a failed load leaves no engine loaded, so the call returns false.
+
+*** =rgpot::NWChemPot::forgetHessian=
+
+#+attr_rgpot: signature
+#+begin_src cpp
+void forgetHessian() const;
+#+end_src
+
+- Inputs :: none.
+- Units :: none.
+- Outputs :: none; the next Hessian or product runs a calculation.
+- Errors :: none.
+
+An MPI group calls this on every rank after a failure on one of them.
+Otherwise one rank could answer from memory while the others wait in the engine.
 
 *** =rgpot::NWChemPot::getParams=
 

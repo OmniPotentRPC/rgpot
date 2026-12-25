@@ -60,7 +60,8 @@ NWChemPot (static, always in librgpot)
     │  dlopen(RTLD_GLOBAL)  NWCHEMC_LIBRARY / RGPOT_NWCHEMC_ENGINE / enginePath
     ▼
 libnwchemc.so  (split nwchemc engine)
-    nwchemc_set_params / nwchemc_energy_gradient / nwchemc_available
+    nwchemc_set_params / nwchemc_energy_gradient / nwchemc_analytic_hessian
+    nwchemc_available
     │
     ▼
 NWChem embed  ->  geom/basis via embed API + task_energy/gradient  (NWCHEM_TOP libs)
@@ -95,7 +96,7 @@ binary**, not the embed SDK; `nwchemc` needs an NWChem source tree.
 | field | default | meaning |
 |-------|---------|---------|
 | `basis` | `sto-3g` | Gaussian basis |
-| `theory` | `scf` | Method: `scf`, `dft`, `blyp`, `b3lyp`, ... |
+| `theory` | `scf` | NWChem theory: `scf`, `dft`, `mp2`, `ccsd`, ... |
 | `scfType` | `rhf` | HF: `rhf`/`uhf`; with DFT: XC functional (`blyp`, ...) |
 | `charge` | `0` | Molecular charge |
 | `multiplicity` | `1` | 2S+1 |
@@ -110,10 +111,11 @@ binary**, not the embed SDK; `nwchemc` needs an NWChem source tree.
 
 Defaults are the Cap'n Proto schema defaults.
 
-### DFT: two equivalent forms
+### DFT
 
-1. **Preferred:** `theory="dft"`, `scfType="blyp"` (or `b3lyp`, ...): explicit DFT + XC.
-2. **Shorthand:** `theory="blyp"`: embed maps theory alias to `dft` + XC; still fine if `scfType` left default.
+`theory="dft"` with the functional in an `inputBlocks` entry (`dft; xc b3lyp; end`,
+one directive per line) or in a typed `dft` stanza. `nwchemc` passes `theory` to
+NWChem as it is, so a functional name there is not a theory.
 
 HF: `theory="scf"`, `scfType="rhf"` or `"uhf"`.
 
@@ -125,9 +127,15 @@ HF: `theory="scf"`, `scfType="rhf"` or `"uhf"`.
 | Each `forceImpl` / `calculate` | Frontend passes the current message bytes to `nwchemc_energy_gradient(...)` at the dlopen boundary |
 | Direct C callers | Pass the same unpacked flat `NWChemParams` message bytes to `nwchemc_set_params(...)` or `nwchemc_energy_gradient(...)` |
 
+### Second derivatives
+
+`hessianImpl` and `hessianVectorImpl` use `nwchemc_analytic_hessian`, for
+`theory` `scf` and `dft`. The pot keeps the Hessian of the last geometry. A
+method without an analytic Hessian fails with the reason that `nwchemc` gives.
+
 ### Units
 
-Embed / C ABI: energy **Hartree**, gradient **Hartree/Bohr**. Frontend converts to rgpot **eV** / **eV/Angstrom**. Geometry units for `calculate` remain on `ForceInput`, not on `PotentialConfig`.
+Embed / C ABI: energy **Hartree**, gradient **Hartree/Bohr**, Hessian **Hartree/Bohr^2**. Frontend converts to rgpot **eV** / **eV/Angstrom** / **eV/Angstrom^2**. Geometry units for `calculate` remain on `ForceInput`, not on `PotentialConfig`.
 
 ```cpp
 ::capnp::MallocMessageBuilder msg;

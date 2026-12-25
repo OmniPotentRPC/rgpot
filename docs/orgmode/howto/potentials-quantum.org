@@ -717,6 +717,9 @@ The source in =CppCore/rgpot/NWChemPot/NWChemPot.cc= does this:
   Forces are the gradient times =NEG_GRAD_TO_FORCE=.
 - The cell is not sent, and the class reports =periodic = false=.
   No stress is written.
+- The Hessian is NWChem's analytic one, which comes back in Hartree/bohr^2 and
+  is converted to eV/Angstrom^2.
+  See "Second derivatives" below.
 - =potserv= turns =NWChem:<basis>:<theory>:<xc>= into those fields.
   When =<xc>= is given it adds one raw input block: a =dft= block with =xc <xc>=
   and =iterations 60=, with each comma of =<xc>= replaced by a space.
@@ -746,6 +749,33 @@ The rows are the fields of =NWChemParams= in
 
 Basis sets and functionals are NWChem's own libraries. rgpot holds no copy of
 them.
+
+*** Second derivatives
+
+With =theory= =scf= or =dft= the class advertises an analytic Hessian and an
+analytic Hessian-vector product.
+The library has to export =nwchemc_analytic_hessian=; with an older =libnwchemc=
+the class advertises neither, and a request for one names the missing function.
+
+NWChem computes whole Hessians only.
+The class keeps the Hessian of the last geometry, so any number of products at
+one geometry costs one Hessian calculation.
+A caller that needs a single product at each of many geometries does better with
+differences of forces, because one analytic Hessian costs as much as many force
+calls on a large molecule.
+Such a caller asks for =RGPOT_HVP_FORWARD= or =RGPOT_HVP_CENTRAL=, because
+=RGPOT_HVP_AUTO= takes the analytic product.
+
+A method that has no analytic Hessian in NWChem fails with the reason and is
+never replaced by finite differences.
+The theory decides what =caps()= reports, and =libnwchemc= checks the rest of
+the input when the Hessian is asked for.
+It refuses restricted open shells, meta-GGA and range-separated functionals, a
+list of functionals without second derivatives, fractional occupations, COSMO
+and point charges, among others.
+
+=potserv= serves both through =calculateHessian= and =calculateHvp=, and the
+generic engine table through =rgpot_engine_hessian= and =rgpot_engine_hvp=.
 
 *** Example
 

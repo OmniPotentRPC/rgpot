@@ -15,8 +15,11 @@
 #include "rgpot/rpc/PotentialConfigArm.hpp"
 #include "rgpot/units.hpp"
 
+#include <algorithm>
+#include <cctype>
 #include <cstdlib>
 #include <cstring>
+#include <limits>
 #include <mutex>
 #include <stdexcept>
 #include <string>
@@ -25,6 +28,7 @@
 
 namespace rgpot {
 
+using units::BOHR_TO_ANGSTROM;
 using units::HARTREE_TO_EV;
 using units::NEG_GRAD_TO_FORCE;
 
@@ -32,6 +36,8 @@ namespace {
 
 using EnergyGradientFn = NWChemCResult (*)(int, const double *, const int *,
                                            const void *, size_t, double *);
+using AnalyticHessianFn = NWChemCResult (*)(int, const double *, const int *,
+                                            const void *, size_t, double *);
 using SetParamsFn = int (*)(const void *, size_t);
 
 void apply_env_hints(const std::string &nwchem_root) {
@@ -50,6 +56,8 @@ void apply_env_hints(const std::string &nwchem_root) {
 struct EngineBundle {
   abi::ProfileLoader profile;
   EnergyGradientFn energy_gradient = nullptr;
+  // Null for a library that predates the function.
+  AnalyticHessianFn analytic_hessian = nullptr;
   SetParamsFn set_params = nullptr;
   std::string load_error;
   // Explicit enginePath the current function table was loaded from; empty when
@@ -126,6 +134,9 @@ bool try_load_engine(EngineBundle &b, const std::string &engine_path) {
       b.profile.lib().sym_optional<EnergyGradientFn>("nwchemc_energy_gradient");
   b.set_params =
       b.profile.lib().sym_optional<SetParamsFn>("nwchemc_set_params");
+
+  b.analytic_hessian = b.profile.lib().sym_optional<AnalyticHessianFn>(
+      "nwchemc_analytic_hessian");
 
   if (!b.energy_gradient) {
     b.load_error = "engine missing nwchemc_energy_gradient";
@@ -207,6 +218,30 @@ read_params_words(const std::vector<::capnp::word> &params_words,
   return reader.getRoot<::NWChemParams>();
 }
 
+// The theories NWChem has second derivatives for. nwchemc reads an empty
+// theory as scf.
+bool theory_has_hessian(std::string theory) {
+  std::transform(theory.begin(), theory.end(), theory.begin(),
+                 [](unsigned char c) { return std::tolower(c); });
+  return theory.empty() || theory == "scf" || theory == "dft";
+}
+
+// The Hessian of one geometry in eV/Angstrom^2. Positions and cell are
+// compared bit for bit.
+struct HessianCache {
+  std::vector<double> positions;
+  std::vector<int> numbers;
+  std::vector<double> matrix;
+
+  [[nodiscard]] bool holds(const ForceInput &in) const {
+    return !matrix.empty() && numbers.size() == in.nAtoms &&
+           std::memcmp(numbers.data(), in.atmnrs,
+                       in.nAtoms * sizeof(int)) == 0 &&
+           std::memcmp(positions.data(), in.pos,
+                       3 * in.nAtoms * sizeof(double)) == 0;
+  }
+};
+
 std::mutex g_probe_mu;
 bool g_probe_done = false;
 bool g_probe_ok = false;
@@ -226,10 +261,15 @@ struct NWChemPot::Impl {
   // Reused gradient buffer for the engine ABI; avoids a per-call heap
   // allocation in forceImpl. forceImpl is const, hence mutable.
   mutable std::vector<double> grad_scratch;
+  // Emptied by store(), so a Hessian never outlives its method options.
+  mutable HessianCache hessian_cache;
+  bool theory_has_hessian = true;
 
   void store(const ::NWChemParams::Reader &params) {
     params_words = abi::serialize_capnp(params);
     abi_params_words = serialize_params_for_abi(params);
+    theory_has_hessian = rgpot::theory_has_hessian(params.getTheory().cStr());
+    hessian_cache = HessianCache{};
   }
 };
 
@@ -391,6 +431,83 @@ void NWChemPot::forceImpl(const ForceInput &in, ForceOut *out) const {
     out->F[static_cast<size_t>(i)] =
         grad[static_cast<size_t>(i)] * NEG_GRAD_TO_FORCE;
   clearStress(out);
+}
+
+PotCaps NWChemPot::caps() const noexcept {
+  const bool second = available() && impl_->bundle.analytic_hessian &&
+                      impl_->theory_has_hessian;
+  return {.reentrancy = Reentrancy::ProcessSerial,
+          .periodic = false,
+          .analyticHvp = second,
+          .analyticHessian = second};
+}
+
+const std::vector<double> &NWChemPot::hessianAt(const ForceInput &in) const {
+  if (!available()) {
+    throw std::runtime_error(
+        std::string("NWChem engine (libnwchemc) not loaded: ") +
+        (impl_ ? impl_->bundle.load_error : "no impl"));
+  }
+  if (!impl_->bundle.analytic_hessian) {
+    throw std::runtime_error(
+        "NWChemPot: this libnwchemc has no nwchemc_analytic_hessian; a newer "
+        "nwchemc is needed for analytic second derivatives");
+  }
+  if (in.nAtoms == 0 ||
+      in.nAtoms > static_cast<size_t>(std::numeric_limits<int>::max()) / 3)
+    throw std::runtime_error("NWChemPot: invalid atom count for a Hessian");
+  if (!in.pos || !in.atmnrs)
+    throw std::runtime_error("NWChemPot: null positions/atmnrs buffer");
+
+  HessianCache &cache = impl_->hessian_cache;
+  if (cache.holds(in))
+    return cache.matrix;
+  cache = HessianCache{};
+
+  const size_t dim = 3 * in.nAtoms;
+  std::vector<double> matrix(dim * dim, 0.0);
+  const abi::BytesView params = abi::words_view(impl_->abi_params_words);
+  const NWChemCResult res = impl_->bundle.analytic_hessian(
+      static_cast<int>(in.nAtoms), in.pos, in.atmnrs, params.data, params.size,
+      matrix.data());
+  if (!res.ok) {
+    throw std::runtime_error(std::string("NWChem engine failed: ") +
+                             res.message);
+  }
+  constexpr double to_ev_per_angstrom2 =
+      HARTREE_TO_EV / (BOHR_TO_ANGSTROM * BOHR_TO_ANGSTROM);
+  for (double &value : matrix)
+    value *= to_ev_per_angstrom2;
+
+  cache.positions.assign(in.pos, in.pos + dim);
+  cache.numbers.assign(in.atmnrs, in.atmnrs + in.nAtoms);
+  cache.matrix = std::move(matrix);
+  return cache.matrix;
+}
+
+void NWChemPot::forgetHessian() const {
+  if (impl_)
+    impl_->hessian_cache = HessianCache{};
+}
+
+void NWChemPot::hessianImpl(const ForceInput &in, double *hessian) const {
+  if (!hessian)
+    throw std::runtime_error("NWChemPot: null Hessian buffer");
+  const std::vector<double> &matrix = hessianAt(in);
+  std::copy(matrix.begin(), matrix.end(), hessian);
+}
+
+void NWChemPot::hessianVectorImpl(const ForceInput &in, const double *v,
+                                  double *hv) const {
+  if (!v || !hv)
+    throw std::runtime_error("NWChemPot: null Hessian-vector buffer");
+  const std::vector<double> &matrix = hessianAt(in);
+  const size_t dim = 3 * in.nAtoms;
+  std::vector<double> product(dim, 0.0);
+  for (size_t row = 0; row < dim; ++row)
+    for (size_t col = 0; col < dim; ++col)
+      product[row] += matrix[row * dim + col] * v[col];
+  std::copy(product.begin(), product.end(), hv);
 }
 
 } // namespace rgpot
