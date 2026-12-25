@@ -70,6 +70,43 @@ potential runs, and converts the energy and forces to the caller's units on the
 way out.
 The potentials themselves compute in eV and Angstrom.
 
+** Several clients at once
+
+A ~potserv~ process answers each connection on a thread of its own and computes
+several calls at the same time.
+Each running call has an instance of the potential to itself, so no neighbour
+list or work array is shared.
+A client gets the instance it used last while that one is free, which keeps the
+neighbour list of its system.
+The answers have the same bits as those of a server that computes one call at a
+time.
+
+A backend is served this way only when the server states that it may be.
+The pair potentials, ~SWSi~, ~ZBL~, ~CuH2~, ~EAMAl~, ~CBE~, the model surfaces,
+~D2~, ~D2Cpmd~, ~D3~, ~D4~ and ~Composite~ are.
+The others compute one call at a time, on the main thread:
+
+- ~NWChem~, ~CPMD~, ~CP2K~ and ~Skala~ keep state that belongs to the whole
+  process.
+- ~XTB~, ~TBLite~ and their variants start an SCF from the density of the call
+  before, so the order of the calls is part of the answer.
+- ~GPR~, ~Metatomic~ and ~Uma~ hold a model that every further instance would
+  fit or load again.
+- ~QMCPACK~ and ~IPI~ own files or a socket.
+
+~configure~ waits for the calls that run and holds back those that come later.
+Every client sees the new configuration once the reply is there.
+A composite with a ~CPMD~ term computes one call at a time from then on.
+
+~--jobs N~ sets how many calls run together, and ~--jobs 1~ computes them in
+turn.
+By default the calls share the hardware threads: with ~OMP_NUM_THREADS=2~ on
+eight of them, four calls run at once.
+The libraries behind ~D3~ and ~D4~ take every hardware thread for one call when
+~OMP_NUM_THREADS~ is not set, so these two then compute one call at a time.
+Set it to 1 for several, and for sums that repeat to the last bit.
+~potserv_mpi~ and ~potserv~ on Windows compute one call at a time.
+
 ** Engines stay outside the server
 
 ~NWChemPot~ and ~CPMDPot~ are frontends.

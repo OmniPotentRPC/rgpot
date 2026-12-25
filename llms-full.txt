@@ -16275,6 +16275,43 @@ potential runs, and converts the energy and forces to the caller's units on the
 way out.
 The potentials themselves compute in eV and Angstrom.
 
+### Several clients at once
+
+A `potserv` process answers each connection on a thread of its own and computes
+several calls at the same time.
+Each running call has an instance of the potential to itself, so no neighbour
+list or work array is shared.
+A client gets the instance it used last while that one is free, which keeps the
+neighbour list of its system.
+The answers have the same bits as those of a server that computes one call at a
+time.
+
+A backend is served this way only when the server states that it may be.
+The pair potentials, `SWSi`, `ZBL`, `CuH2`, `EAMAl`, `CBE`, the model surfaces,
+`D2`, `D2Cpmd`, `D3`, `D4` and `Composite` are.
+The others compute one call at a time, on the main thread:
+
+- `NWChem`, `CPMD`, `CP2K` and `Skala` keep state that belongs to the whole
+  process.
+- `XTB`, `TBLite` and their variants start an SCF from the density of the call
+  before, so the order of the calls is part of the answer.
+- `GPR`, `Metatomic` and `Uma` hold a model that every further instance would
+  fit or load again.
+- `QMCPACK` and `IPI` own files or a socket.
+
+`configure` waits for the calls that run and holds back those that come later.
+Every client sees the new configuration once the reply is there.
+A composite with a `CPMD` term computes one call at a time from then on.
+
+`--jobs N` sets how many calls run together, and `--jobs 1` computes them in
+turn.
+By default the calls share the hardware threads: with `OMP_NUM_THREADS=2` on
+eight of them, four calls run at once.
+The libraries behind `D3` and `D4` take every hardware thread for one call when
+`OMP_NUM_THREADS` is not set, so these two then compute one call at a time.
+Set it to 1 for several, and for sums that repeat to the last bit.
+`potserv_mpi` and `potserv` on Windows compute one call at a time.
+
 ### Engines stay outside the server
 
 `NWChemPot` and `CPMDPot` are frontends.
@@ -17114,6 +17151,9 @@ One call may still use the library's own thread team.
 `energyAndGradientBatch` spreads a configuration when that potential would not
 open a team for it, across the threads `OMP_NUM_THREADS` requests, each on its
 own neighbour list.
+
+`potserv` follows its own rule, one instance for each call that runs; see
+[the RPC model](https://rgpot.rgoswami.me/explanation/rpc-model.html).
 
 ### What is not reentrant (F5)
 
@@ -20225,11 +20265,10 @@ rgpot.ase.RgpotRpcCalculator(host="localhost", port=12345, *, server_proc=None, 
   equals `energy`.
   `stress` stays listed when `Capabilities.periodic` is `unsupported`.
   The constructor reads the server capabilities once connected and keeps them.
-  They are read again before each stress, before each call with an open axis in a
-  full cell, before a refusal of forces, after a
-  failed call, and when a reply does not fit them: forces from a server that
-  declared none, no forces from one that declared them, or a stress that was not
-  asked for.
+  They are read again before each stress, before each call with an open axis in
+  a full cell, before a refusal of forces, after a failed call, and when a reply
+  does not fit them: forces from a server that declared none, no forces from one
+  that declared them, or a stress that was not asked for.
   A server that `configure` changes behind the connection is noticed there.
   `implemented_properties` lists the capabilities of the last reading.
   It retries the connection 120 times, 0.25 s apart.
@@ -20339,8 +20378,8 @@ calculate(atoms=None, properties=("energy",), system_changes=all_changes)
   it keeps the previous stress behaviour.
   A full cell with an axis that `pbc` leaves open raises `CalculatorError` when
   `Capabilities.openAxes` is `unsupported`.
-  When it is `unknown`, the calculator gives one `UserWarning` and sends the cell
-  without flags, so the server may count images across the open axis.
+  When it is `unknown`, the calculator gives one `UserWarning` and sends the
+  cell without flags, so the server may count images across the open axis.
 
 #### `rgpot.ase.RgpotRpcCalculator.get_property`
 
@@ -23161,6 +23200,7 @@ explicit LJClusterPot(const LJClusterConfig &c);
   the energy shift infinite.
   Atomic numbers are not read.
 - Errors :: the errors of `rgpot::LJClusterConfig`.
+  The force call throws `std::invalid_argument` when a position is not finite.
   The direct all-pairs kernel throws `std::bad_alloc` when its scratch
   allocation fails.
 
@@ -23604,8 +23644,9 @@ MEAMPot(MEAMModel model, bool periodic, bool stress,
   The constructors throw it in the cases of `rgpot::MEAMConfig`, and for a
   negative atomic number.
   The force call throws it for an atomic number that no element has, for a null
-  input buffer, for a periodic cell that is singular, and for a cell so thin
-  that the image count of the reach is too large.
+  input buffer, for a position that is not finite, for a periodic cell that is
+  singular, and for a cell so thin that the image count of the reach is too
+  large.
 
 #### `rgpot::MEAMPot::cutoff`
 
@@ -24149,7 +24190,8 @@ explicit D2CpmdPot(D2CpmdConfig cfg = {});
 - Outputs :: CPMD's empirical D2 energy, forces and stress.
 - Errors :: the errors of `rgpot::D2CpmdConfig`.
   The force call throws `std::invalid_argument` when the atomic numbers are
-  missing or one is outside 1 to 99, and when a non-zero cell is singular.
+  missing or one is outside 1 to 99, when a position is not finite, and when a
+  non-zero cell is singular.
 
 #### `rgpot::D2CpmdPot::config`
 
@@ -29853,7 +29895,7 @@ Meson subproject, each gated by its build options (`rgpot-mdi` is described in
 #### `potserv`
 
 ```bash
-potserv <port> <PotentialType>
+potserv <port> <PotentialType> [--jobs <N>]
 ```
 
 - Inputs :: `port`, the TCP port to listen on, and `PotentialType`, the backend
@@ -29874,15 +29916,24 @@ potserv <port> <PotentialType>
   `Skala[:<basis>]` and `CP2K`.
   The program is built only with the RPC stack and not with
   `with_rpc_client_only`.
+  `--jobs N` is the most calls the server computes at once.
+  The default is the number of hardware threads divided by the threads that one
+  call takes.
+  A backend that has to compute one call at a time ignores the option; see
+  [the RPC model](https://rgpot.rgoswami.me/explanation/rpc-model.html).
 - Units :: those of the `ForceInput` of [the schema](https://rgpot.rgoswami.me/reference/capnp_schema.html),
   which default to Angstrom and eV.
 - Outputs :: a server on `localhost` that prints "Server running on port N with
   TYPE potential." and serves the `Potential` interface until it is stopped.
+  A line "Computing at most N calls at once." comes before it when the server
+  does so.
 - Errors :: fewer than two arguments print the usage with the names of this
   build and exit with 1.
   A port that is not an integer prints a notice and falls back to 12345.
+  A port that another program holds exits with 1 and the reason.
   An unknown type, a type this build lacks, or an `IPI` type without an address
   exits with 1.
+  So does a `--jobs` without a positive number.
   `CP2K` in a build without it exits with 1 and names the build option.
   `GPR:<model_path>` exits with 1 and the reason when it cannot read the state
   or open libgpridge.
@@ -29894,6 +29945,7 @@ mpirun -n N potserv_mpi <port> <PotentialType>
 ```
 
 - Inputs :: the arguments of `potserv`.
+  This program computes one call at a time.
 - Units :: as `potserv`.
 - Outputs :: the same source as `potserv`, built with `RGPOT_POTSERV_MPI` and
   linked to MPI.
@@ -43559,7 +43611,13 @@ towncrier marker.
 
 ## Unreleased
 
+A CMake project finds an rgpot that was built with Highway, which is the default. The installed package named `hwy::hwy` and did not look for it, so `find_package(rgpot)` failed. The package also asks for C++20, which the headers use.
+
+`D3Pot` and `D4Pot` answer the system of their last good call again after they refused another one, such as two atoms at one point. Every call for that system failed with "Dispersion model is missing" until a third system came.
+
 `rgpot_engine_set_periodic` names the cell vectors a system repeats along, so a slab, a wire or a cluster runs through the engine interface without a hand-made vacuum. The periodic potentials of `libclassical_engine` follow it, and the Rust loader has `EnginePotential::set_periodic`. A handle that never sets it repeats along all three vectors as before. The engine ABI minor is 12.
+
+The engine stub of the tests names its failing-jet backend in byte 6. Byte 4 already flags an explicit spin, so the GROMACS tests that set one were given the failing backend.
 
 `meson test` in a tree that was only configured builds the engine libraries and programs that a test loads by their path. With Meson 1.7 or later the run builds only what its tests depend on, so `lj_engine` and `external_potentials` failed there until a full `meson compile`. The tests of OpenMM, LAMMPS, PLUMED, GROMACS, nblib and i-PI name the targets they load in the same way.
 
@@ -43568,7 +43626,11 @@ Energies and forces take less time in a sheared cell whose cutoff is several cel
 `rgpot::nlist::orderedPairs` is gone. It listed one image of each pair in an orthogonal or triclinic cell and served no potential. `rgpot::nlist::build` gives a list with every image inside the cutoff, and `rgpot::nlist::Walk` the same pairs one row at a time.
 `rgpot::nlist::NeighborList`, which `StillingerWeberSi::energyAndGradient` and `TersoffSiC::energyAndGradient` take, keeps the skin and the positions, cell and atom count of the last build. Its pair columns `lo`, `hi`, `dx`, `dy` and `dz` and the flag `use_stored` are gone, because neither kernel filled them.
 
+On Linux the installed `rgpot-lj`, `rgpot-ipi-driver` and `rgpot-mdi`, `librgpot_cuh2` and the engine plugins that link `librgpot` start with no `LD_LIBRARY_PATH`. `meson install` left them without a run path, so they stopped with `librgpot.so.12: cannot open shared object file` in any prefix the system does not search. The run path is relative, so a prefix can be moved.
+
 `MetatomicPot` evaluates a slab or a wire, a cell in which one or two rows are zero. Such a cell failed with `a periodic box has zero volume`.
+
+`MEAMPot`, `LJClusterPot` and `D2CpmdPot` throw `std::invalid_argument` for a coordinate that is NaN or infinite. They left the atom out and returned the energy of the others.
 
 A potential made for one element refuses every other element. `SWPot`, `EDIPPot`, `LenoskyPot` and `StillingerWeberSi` took any atom as silicon, and `EAMAlPot` took any atom as aluminium, so a germanium crystal or a silicon cell with one copper atom got the energy of pure silicon without a message. These calls now throw `std::invalid_argument` (`ValueError` in Python) with the atom, its element and the element of the potential, in single and batch calls, and for a listed atom in the staged calls of `StillingerWeberSi`. In C++, `forceImpl` and `energyAndGradient` still take a null species pointer, which names no element, so a caller that answers for the atoms itself can pass that; `operator()` and `forceBatch` refuse it.
 
@@ -43582,6 +43644,11 @@ The `orca` arm hands the whole `PotentialConfig` to the library. From `common` i
 `ORCAParams.keepFiles` and the new `ORCACConfig.keep_files` keep the run directory. `keepFiles` was refused.
 
 The edit link on each manual page opens its Org source. Generated reference pages without an Org chapter omit the link.
+
+`potserv` computes several calls at once when its potential may have several instances in one process. Each running call has an instance to itself and the answers keep their bits. `--jobs N` limits the number of calls, `--jobs 1` computes them in turn as before, and by default they share the hardware threads.
+Engines, `XTB`, `TBLite`, `GPR`, `QMCPACK`, `IPI`, `Metatomic` and `Uma` still compute one call at a time, and so does `potserv_mpi`.
+
+`potserv` and `potserv_mpi` exit with 1 and the reason when another program holds the port. A server of one call at a time said "Server running on port N" first and then aborted.
 
 The Python CI job links pycapnp to the Cap'n Proto that `librgpot` loads, so one copy of it is in the process.
 

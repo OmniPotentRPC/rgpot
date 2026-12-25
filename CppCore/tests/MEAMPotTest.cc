@@ -14,6 +14,7 @@
 #include <cmath>
 #include <cstdint>
 #include <fstream>
+#include <limits>
 #include <random>
 #include <sstream>
 #include <stdexcept>
@@ -674,6 +675,14 @@ TEST_CASE("MEAMPot rejects bad input and keys its parameters", "[meam]") {
   REQUIRE_THROWS_WITH(
       ni.forceImpl(rgpot::ForceInput{2, pos_s, z_s, singular}, &kept),
       Catch::Matchers::ContainsSubstring("periodic cell is singular"));
+  for (const double value : {std::numeric_limits<double>::quiet_NaN(),
+                             std::numeric_limits<double>::infinity()}) {
+    const double lost[6] = {0.0, 0.0, 0.0, 2.4, value, 0.0};
+    const double wide[9] = {12.0, 0.0, 0.0, 0.0, 12.0, 0.0, 0.0, 0.0, 12.0};
+    REQUIRE_THROWS_WITH(
+        ni.forceImpl(rgpot::ForceInput{2, lost, z_s, wide}, &kept),
+        Catch::Matchers::ContainsSubstring("position of atom 1 is not finite"));
+  }
   REQUIRE(kept.energy == 4.0);
   REQUIRE(kept.has_stress == 9);
   for (double s : kept.stress) {

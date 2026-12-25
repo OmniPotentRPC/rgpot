@@ -5,18 +5,25 @@
  * @brief Implementation of the standalone Cap'n Proto potential server.
  *
  * This file implements a basic RPC server which exposes toy potentials over a
- * network interface. It utilizes the @c EzRpcServer for handling requests.
+ * network interface. A potential that may have several instances in one
+ * process computes several calls at once (CallsAtOnce.hpp). Every other one is
+ * served on the thread of @c main, one call at a time.
  */
 
 #include <algorithm>
+#include <charconv>
 #include <cmath>
 #include <cstdint>
+#include <cstdlib>
+#include <functional>
 #include <optional>
 #include <sstream>
+#include <thread>
 #include <vector>
 
-#include <capnp/ez-rpc.h>
 #include <capnp/message.h>
+#include <capnp/rpc-twoparty.h>
+#include <kj/async-io.h>
 #include <kj/debug.h>
 
 #ifdef RGPOT_POTSERV_MPI
@@ -84,6 +91,7 @@ class MpiPefSession;
 #ifdef RGPOT_HAS_IPI
 #include "rgpot/IPIPot/IPIPot.hpp"
 #endif
+#include "rgpot/rpc/CallsAtOnce.hpp"
 #include "rgpot/rpc/CompositeConfigure.hpp"
 #include "rgpot/rpc/GprConfigure.hpp"
 #include "rgpot/rpc/MorseConfigure.hpp"
@@ -560,20 +568,30 @@ public:
   /// Reports what a configure helper made of an arm, and serves the
   /// potential it built, if any, in place of @p served.
   template <class Applied, class Pot>
-  kj::Promise<void> adopt(Applied applied, Pot *&served,
-                          ConfigureResults::Builder results) {
+  void adopt(Applied applied, Pot *&served,
+             ConfigureResults::Builder results) {
     if (applied.replacement) {
       served = applied.replacement.get();
       m_potential = std::move(applied.replacement);
     }
     results.setOk(applied.ok);
     results.setMessage(applied.message);
-    return kj::READY_NOW;
   }
 
   kj::Promise<void> configure(ConfigureContext context) override {
-    auto cfg = context.getParams().getConfig();
-    auto results = context.getResults();
+    applyConfig(context.getParams().getConfig(), context.getResults());
+    return kj::READY_NOW;
+  }
+
+  /// Whether this process may compute only one call of the potential at a
+  /// time, whichever instance serves it. A composite is once a term is.
+  [[nodiscard]] bool processSerial() const {
+    return m_potential->caps().reentrancy == rgpot::Reentrancy::ProcessSerial;
+  }
+
+  /// The configure() of the interface, for a message of any origin.
+  void applyConfig(::PotentialConfig::Reader cfg,
+                   ConfigureResults::Builder results) {
     if (m_morse)
       return adopt(rgpot::rpc::configureMorse(cfg, *m_morse), m_morse, results);
     if (m_d2)
@@ -599,14 +617,14 @@ public:
       if (cfg.which() == ::PotentialConfig::NONE) {
         results.setOk(true);
         results.setMessage("no-op (rgpot params: none)");
-        return kj::READY_NOW;
+        return;
       }
       results.setOk(false);
       results.setMessage("configure() with the " +
                          rgpot::rpc::potentialConfigArm(cfg) +
                          " arm is not supported by this backend; only " +
                          kOwnArmBackends + " apply their own arm");
-      return kj::READY_NOW;
+      return;
     }
     std::string msg;
     bool ok = false;
@@ -625,9 +643,114 @@ public:
     }
     results.setOk(ok);
     results.setMessage(msg);
-    return kj::READY_NOW;
   }
 };
+
+#ifndef _WIN32
+/// One client's view of the instances that serve the calls of every client.
+class PooledPotImpl final : public Potential::Server {
+public:
+  using Pool = rgpot::rpc::InstancePool<GenericPotImpl>;
+
+  explicit PooledPotImpl(Pool &pool) : m_pool(pool) {}
+  ~PooledPotImpl() noexcept(false) { m_pool.forget(this); }
+
+  kj::Promise<void> calculate(CalculateContext context) override {
+    return lent([&](GenericPotImpl &pot) { return pot.calculate(context); });
+  }
+  kj::Promise<void> calculateStress(CalculateStressContext context) override {
+    return lent(
+        [&](GenericPotImpl &pot) { return pot.calculateStress(context); });
+  }
+  kj::Promise<void> calculateHvp(CalculateHvpContext context) override {
+    return lent([&](GenericPotImpl &pot) { return pot.calculateHvp(context); });
+  }
+  kj::Promise<void> getCapabilities(GetCapabilitiesContext context) override {
+    return lent(
+        [&](GenericPotImpl &pot) { return pot.getCapabilities(context); });
+  }
+  kj::Promise<void> configure(ConfigureContext context) override {
+    m_pool.configure(context.getParams().getConfig(), context.getResults());
+    return kj::READY_NOW;
+  }
+
+private:
+  template <class Call> kj::Promise<void> lent(Call call) {
+    kj::Promise<void> done = kj::READY_NOW;
+    m_pool.run(this, [&](GenericPotImpl &pot) { done = call(pot); });
+    return done;
+  }
+
+  Pool &m_pool;
+};
+
+/// Builds a potential, as often as calls that run together need one.
+using MakePotential = std::function<std::unique_ptr<rgpot::PotentialBase>()>;
+
+/// Serves @p first and further instances of @p make, at most @p atOnce calls
+/// at a time. Returns only by an exception, when the port cannot be bound.
+[[noreturn]] void serveAtOnce(std::unique_ptr<rgpot::PotentialBase> first,
+                              MakePotential make, std::size_t atOnce, int port,
+                              const std::string &pot_type) {
+  rgpot::rpc::HomeThread home;
+  PooledPotImpl::Pool pool(
+      std::make_unique<GenericPotImpl>(std::move(first)),
+      [make = std::move(make)] {
+        return std::make_unique<GenericPotImpl>(make());
+      },
+      atOnce, home);
+  rgpot::rpc::ConnectionThreads threads(
+      [&pool]() -> capnp::Capability::Client {
+        return kj::heap<PooledPotImpl>(pool);
+      });
+  std::thread acceptor([&] {
+    KJ_IF_MAYBE(error, kj::runCatchingExceptions([&] {
+      rgpot::rpc::acceptFor(
+          threads, "localhost", static_cast<unsigned>(port), [&] {
+            std::cout << "Computing at most " << atOnce << " calls at once.\n"
+                      << "Server running on port " << port << " with "
+                      << pot_type << " potential." << std::endl;
+          });
+    })) {
+      home.fail(kj::mv(*error));
+    }
+  });
+  try {
+    home.serve();
+  } catch (...) {
+    acceptor.join();
+    throw;
+  }
+}
+#endif // !_WIN32
+
+/// Serves @p pot on this thread, one call at a time. Returns only by an
+/// exception, when the port cannot be bound. An @c EzRpcServer binds inside
+/// its event loop, where that failure ends the process.
+[[noreturn]] void serveInTurn(Potential::Client pot, int port,
+                              const std::string &pot_type) {
+  auto io = kj::setupAsyncIo();
+  capnp::TwoPartyServer server(kj::mv(pot));
+  auto listener = io.provider->getNetwork()
+                      .parseAddress("localhost", static_cast<unsigned>(port))
+                      .wait(io.waitScope)
+                      ->listen();
+  std::cout << "Server running on port " << port << " with " << pot_type
+            << " potential." << std::endl;
+  server.listen(*listener).wait(io.waitScope);
+  KJ_UNREACHABLE;
+}
+
+[[nodiscard]] int hardwareThreads() {
+  return std::max(1, static_cast<int>(std::thread::hardware_concurrency()));
+}
+
+/// The threads of one call in a library that follows OpenMP, which takes every
+/// hardware thread where OMP_NUM_THREADS is not set.
+[[nodiscard]] int openMpThreads() {
+  return std::getenv("OMP_NUM_THREADS") ? rgpot::threadsRequested()
+                                        : hardwareThreads();
+}
 
 /**
  * @details
@@ -637,8 +760,12 @@ public:
  *
  * # Usage
  * @code
- * ./potserv <port> <PotentialType>
+ * ./potserv <port> <PotentialType> [--jobs <N>]
  * @endcode
+ *
+ * With --jobs 1 the server computes one call at a time. Without the option it
+ * computes as many as the hardware threads allow, when the potential may have
+ * several instances in one process.
  *
  * PotentialType is one of LJ, LJCluster, Morse, ZBL, Buckingham,
  * Eckart, MullerBrown, ModifiedMullerBrown, LEPS-HH2, LEPS-HCl2,
@@ -656,7 +783,8 @@ int runServer(int argc, char *argv[]
 #endif
 ) {
   if (argc < 3) {
-    std::cerr << "Usage: " << argv[0] << " <port> <PotentialType>" << std::endl;
+    std::cerr << "Usage: " << argv[0]
+              << " <port> <PotentialType> [--jobs <N>]" << std::endl;
     std::cerr
         << "  Available PotentialTypes: LJ, LJCluster, Morse, "
            "SWSi, ZBL, Buckingham, Eckart, MullerBrown, "
@@ -712,6 +840,19 @@ int runServer(int argc, char *argv[]
   }
 
   std::string pot_type = argv[2];
+  std::optional<std::size_t> jobs;
+  if (argc > 3) {
+    const std::string value = argc == 5 ? argv[4] : "";
+    const auto [end, error] = std::from_chars(
+        value.data(), value.data() + value.size(), jobs.emplace());
+    if (std::string(argv[3]) != "--jobs" || error != std::errc{} ||
+        end != value.data() + value.size() || *jobs == 0) {
+      std::cerr << "Error: after the potential type comes nothing or --jobs "
+                   "and a positive number"
+                << std::endl;
+      return 1;
+    }
+  }
 #ifdef RGPOT_POTSERV_MPI
   host.collective([&] {
     bool collective_backend = pot_type == "NWChem" ||
@@ -725,70 +866,91 @@ int runServer(int argc, char *argv[]
   });
 #endif
   std::unique_ptr<rgpot::PotentialBase> potential_to_use;
+  // A backend that goes through perCall() may have several instances in this
+  // process, and an instance answers a geometry the same way whatever it was
+  // asked before. Any other backend sets potential_to_use alone and is served
+  // one call at a time: an engine with state of the whole process (NWChem,
+  // CPMD, CP2K, Skala), an SCF that starts from the last one (XTB, TBLite), a
+  // model that a second instance would fit or load again (GPR, Metatomic,
+  // Uma), a run with files or a socket of its own (QMCPACK, IPI).
+  [[maybe_unused]] MakePotential make_another;
+  // Calls at once share the hardware threads, so --jobs is by default what is
+  // left of them for a call that takes this many.
+  [[maybe_unused]] int threads_per_call = rgpot::threadsRequested();
+  const auto perCall = [&](MakePotential make) {
+    potential_to_use = make();
+    make_another = std::move(make);
+  };
 
 #ifdef RGPOT_HAS_FORTRAN_POTS
   if (pot_type == "CuH2") {
     std::cout << "Loading CuH2 potential..." << std::endl;
-    potential_to_use = std::make_unique<rgpot::fortranpots::CuH2Pot>();
+    perCall([] { return std::make_unique<rgpot::fortranpots::CuH2Pot>(); });
   } else if (pot_type == "EAMAl") {
     std::cout << "Loading EAMAl potential..." << std::endl;
-    potential_to_use = std::make_unique<rgpot::fortranpots::EAMAlPot>();
+    perCall([] { return std::make_unique<rgpot::fortranpots::EAMAlPot>(); });
   } else
 #endif // RGPOT_HAS_FORTRAN_POTS
       if (pot_type == "LJ") {
     std::cout << "Loading LJ potential..." << std::endl;
-    potential_to_use = std::make_unique<rgpot::LJPot>();
+    perCall([] { return std::make_unique<rgpot::LJPot>(); });
   } else if (pot_type == "LJCluster") {
     std::cout << "Loading LJ cluster potential (free boundaries)..."
               << std::endl;
-    potential_to_use = std::make_unique<rgpot::LJClusterPot>();
+    perCall([] { return std::make_unique<rgpot::LJClusterPot>(); });
   } else if (pot_type == "Morse") {
     std::cout << "Loading Morse potential (Pt parameters)..." << std::endl;
-    potential_to_use = std::make_unique<rgpot::MorsePot>();
+    perCall([] { return std::make_unique<rgpot::MorsePot>(); });
   } else if (pot_type == "SWSi") {
     std::cout << "Loading Stillinger-Weber silicon potential..." << std::endl;
-    potential_to_use = std::make_unique<rgpot::StillingerWeberSi>();
+    perCall([] { return std::make_unique<rgpot::StillingerWeberSi>(); });
   } else if (pot_type == "ZBL") {
     std::cout << "Loading ZBL potential..." << std::endl;
-    potential_to_use = std::make_unique<rgpot::ZBLPot>();
+    perCall([] { return std::make_unique<rgpot::ZBLPot>(); });
   } else if (pot_type == "Buckingham") {
     std::cout << "Loading Buckingham potential..." << std::endl;
-    potential_to_use = std::make_unique<rgpot::BuckinghamPot>();
+    perCall([] { return std::make_unique<rgpot::BuckinghamPot>(); });
   } else if (pot_type == "Eckart") {
-    potential_to_use = std::make_unique<rgpot::EckartPot>();
+    perCall([] { return std::make_unique<rgpot::EckartPot>(); });
   } else if (pot_type == "MullerBrown") {
-    potential_to_use = std::make_unique<rgpot::MullerBrownPot>();
+    perCall([] { return std::make_unique<rgpot::MullerBrownPot>(); });
   } else if (pot_type == "ModifiedMullerBrown") {
-    potential_to_use = std::make_unique<rgpot::ModifiedMullerBrownPot>();
+    perCall([] { return std::make_unique<rgpot::ModifiedMullerBrownPot>(); });
   } else if (pot_type == "LEPS-HH2") {
-    potential_to_use =
-        std::make_unique<rgpot::LepsPot>(rgpot::LepsSystem::HH2);
+    perCall([] {
+      return std::make_unique<rgpot::LepsPot>(rgpot::LepsSystem::HH2);
+    });
   } else if (pot_type == "LEPS-HCl2") {
-    potential_to_use =
-        std::make_unique<rgpot::LepsPot>(rgpot::LepsSystem::HCl2);
+    perCall([] {
+      return std::make_unique<rgpot::LepsPot>(rgpot::LepsSystem::HCl2);
+    });
   } else if (pot_type == "LEPS-FH2") {
-    potential_to_use =
-        std::make_unique<rgpot::LepsPot>(rgpot::LepsSystem::FH2);
+    perCall([] {
+      return std::make_unique<rgpot::LepsPot>(rgpot::LepsSystem::FH2);
+    });
   } else if (pot_type == "DoubleWell") {
-    potential_to_use =
-        std::make_unique<rgpot::DoubleWellPot>(2, 1.0, 2.0, 1.0, 0.25);
+    perCall([] {
+      return std::make_unique<rgpot::DoubleWellPot>(2, 1.0, 2.0, 1.0, 0.25);
+    });
   } else if (pot_type == "CoupledProtonWell") {
-    potential_to_use =
-        std::make_unique<rgpot::CoupledProtonWellPot>(1.0, 5.0, 8.0 / 25.0);
+    perCall([] {
+      return std::make_unique<rgpot::CoupledProtonWellPot>(1.0, 5.0,
+                                                           8.0 / 25.0);
+    });
 #ifdef RGPOT_HAS_CBE
   } else if (pot_type == "CBE") {
-    potential_to_use = std::make_unique<rgpot::CBEPot>();
+    perCall([] { return std::make_unique<rgpot::CBEPot>(); });
 #endif
   } else if (pot_type == "Composite") {
     std::cout << "Loading an empty composite (configure() with the composite arm sets its terms)..."
               << std::endl;
-    potential_to_use = std::make_unique<rgpot::SumPot>();
+    perCall([] { return std::make_unique<rgpot::SumPot>(); });
   } else if (pot_type == "D2") {
     std::cout << "Loading DFT-D2 (BLYP parameters)..." << std::endl;
-    potential_to_use = std::make_unique<rgpot::D2Pot>();
+    perCall([] { return std::make_unique<rgpot::D2Pot>(); });
   } else if (pot_type == "D2Cpmd") {
     std::cout << "Loading CPMD's empirical D2 (BLYP s6)..." << std::endl;
-    potential_to_use = std::make_unique<rgpot::D2CpmdPot>();
+    perCall([] { return std::make_unique<rgpot::D2CpmdPot>(); });
   } else if (pot_type == "GPR") {
     std::cout << "Loading GPR potential (configure the gpr arm before "
                  "calculate)..."
@@ -859,14 +1021,16 @@ int runServer(int argc, char *argv[]
 #ifdef RGPOT_HAS_DFTD3
   } else if (pot_type == "D3") {
     std::cout << "Loading D3 potential (BJ PBE ATM)..." << std::endl;
-    potential_to_use = std::make_unique<rgpot::D3Pot>();
+    perCall([] { return std::make_unique<rgpot::D3Pot>(); });
+    threads_per_call = openMpThreads();
 #endif // RGPOT_HAS_DFTD3
 #ifdef RGPOT_HAS_DFTD4
   } else if (pot_type == "D4") {
     std::cout << "Loading D4 potential (PBE ATM charge 0, molecular; configure() takes "
                  "the d4 arm)..."
               << std::endl;
-    potential_to_use = std::make_unique<rgpot::D4Pot>();
+    perCall([] { return std::make_unique<rgpot::D4Pot>(); });
+    threads_per_call = openMpThreads();
 #endif // RGPOT_HAS_DFTD4
 #ifdef RGPOT_HAS_METATOMIC
   } else if (pot_type.rfind("Metatomic:", 0) == 0) {
@@ -985,13 +1149,8 @@ int runServer(int argc, char *argv[]
     }
     channel = &session;
 #endif
-    capnp::EzRpcServer server(kj::heap<GenericPotImpl>(std::move(nw), channel),
-                              "localhost", port);
-    auto &waitScope = server.getWaitScope();
-    std::cout << "Server running on port " << port << " with " << pot_type
-              << " potential." << std::endl;
-    kj::NEVER_DONE.wait(waitScope);
-    return 0;
+    serveInTurn(kj::heap<GenericPotImpl>(std::move(nw), channel), port,
+                pot_type);
   } else if (pot_type == "CP2K") {
 #ifdef RGPOT_HAS_CP2K
     std::cout << "Loading CP2K potential (dlopen libcp2kc_rgpot)..."
@@ -1020,13 +1179,8 @@ int runServer(int argc, char *argv[]
     }
     channel = &session;
 #endif
-    capnp::EzRpcServer server(kj::heap<GenericPotImpl>(std::move(cp), channel),
-                              "localhost", port);
-    auto &waitScope = server.getWaitScope();
-    std::cout << "Server running on port " << port << " with " << pot_type
-              << " potential." << std::endl;
-    kj::NEVER_DONE.wait(waitScope);
-    return 0;
+    serveInTurn(kj::heap<GenericPotImpl>(std::move(cp), channel), port,
+                pot_type);
 #else
     std::cerr << "Error: this potserv was built without CP2K; rebuild with "
                  "-Dwith_cp2k=enabled (CMake: -DRGPOT_WITH_CP2K=ON) against "
@@ -1061,13 +1215,8 @@ int runServer(int argc, char *argv[]
     }
     channel = &session;
 #endif
-    capnp::EzRpcServer server(kj::heap<GenericPotImpl>(std::move(cp), channel),
-                              "localhost", port);
-    auto &waitScope = server.getWaitScope();
-    std::cout << "Server running on port " << port << " with " << pot_type
-              << " potential." << std::endl;
-    kj::NEVER_DONE.wait(waitScope);
-    return 0;
+    serveInTurn(kj::heap<GenericPotImpl>(std::move(cp), channel), port,
+                pot_type);
   } else {
     std::cerr << "Error: Unknown potential type '" << pot_type << "'"
               << std::endl;
@@ -1079,15 +1228,19 @@ int runServer(int argc, char *argv[]
     return 1;
   }
 
-  capnp::EzRpcServer server(
-      kj::heap<GenericPotImpl>(std::move(potential_to_use)), "localhost", port);
+#if !defined(_WIN32) && !defined(RGPOT_POTSERV_MPI)
+  const std::size_t at_once = jobs.value_or(static_cast<std::size_t>(
+      std::max(1, hardwareThreads() / std::max(1, threads_per_call))));
+  if (make_another && at_once > 1 &&
+      potential_to_use->caps().reentrancy !=
+          rgpot::Reentrancy::ProcessSerial) {
+    serveAtOnce(std::move(potential_to_use), std::move(make_another), at_once,
+                port, pot_type);
+  }
+#endif
 
-  auto &waitScope = server.getWaitScope();
-  std::cout << "Server running on port " << port << " with " << pot_type
-            << " potential." << std::endl;
-  kj::NEVER_DONE.wait(waitScope);
-
-  return 0;
+  serveInTurn(kj::heap<GenericPotImpl>(std::move(potential_to_use)), port,
+              pot_type);
 }
 
 int main(int argc, char **argv) {
