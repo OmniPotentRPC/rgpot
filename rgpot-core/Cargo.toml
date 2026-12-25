@@ -36,7 +36,7 @@ dlpk = { version = "0.1.5" }
 eindir-core = { version = "0.6.0", features = ["capi"] }
 # Linked-cell pair search. Its default features build a C ABI, and this
 # archive must not export those symbols, so the features stay off.
-linkcell = { version = "0.8.8", default-features = false }
+linkcell = { version = "0.9.0", default-features = false }
 # Outward-rounded IEEE 1788 intervals for the Taylor jet coefficients.
 maryada = "=0.1.2"
 capnp = { version = "0.20", features = ["unaligned"], optional = true }
