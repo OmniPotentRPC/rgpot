@@ -1172,6 +1172,8 @@ if openmm_opt.allowed() and python3_engines.found()
                 'wall-multi-bounce',
                 'off-plane-force',
                 'openmm-constraints',
+                'nve-velocity-verlet',
+                'nve-constraints',
             ]
                 test(
                     'openmm_review_' + review_case,

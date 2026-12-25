@@ -4,6 +4,7 @@
 #include "rgpot/ExternalPot/OpenMM.hpp"
 
 #include <openmm/CustomExternalForce.h>
+#include <openmm/HarmonicBondForce.h>
 #include <openmm/System.h>
 
 #include <algorithm>
@@ -373,6 +374,133 @@ void test_openmm_distance_constraints_are_preserved() {
                 "serialized OpenMM distance constraint drifted");
 }
 
+constexpr double kBondLength = 0.12;
+constexpr double kBondStiffness = 200000.0;
+constexpr double kNveStep = 0.001;
+
+std::unique_ptr<OpenMM::System> stiff_bond_system() {
+  auto system = std::make_unique<OpenMM::System>();
+  system->addParticle(12.0);
+  system->addParticle(16.0);
+  auto *bond = new OpenMM::HarmonicBondForce();
+  bond->addBond(0, 1, kBondLength, kBondStiffness);
+  system->addForce(bond);
+  return system;
+}
+
+std::vector<OpenMM::Vec3> bond_forces(const std::vector<OpenMM::Vec3> &x) {
+  const OpenMM::Vec3 delta = x[1] - x[0];
+  const double length = std::sqrt(delta.dot(delta));
+  const OpenMM::Vec3 on_second =
+      delta * (-kBondStiffness * (length - kBondLength) / length);
+  return {on_second * -1.0, on_second};
+}
+
+void require_close(const std::vector<OpenMM::Vec3> &actual,
+                   const std::vector<OpenMM::Vec3> &expected, double tolerance,
+                   const std::string &message) {
+  for (std::size_t i = 0; i < actual.size(); ++i) {
+    for (int k = 0; k < 3; ++k) {
+      require_close(actual[i][k], expected[i][k], tolerance, message);
+    }
+  }
+}
+
+double kinetic_of(const std::vector<double> &masses,
+                  const std::vector<OpenMM::Vec3> &v) {
+  double out = 0.0;
+  for (std::size_t i = 0; i < v.size(); ++i) {
+    out += 0.5 * masses[i] * v[i].dot(v[i]);
+  }
+  return out;
+}
+
+void test_nve_is_velocity_verlet() {
+  rgpot::OpenMMSession session(stiff_bond_system(), reference_config());
+  const std::vector<double> masses = session.masses();
+  const std::vector<OpenMM::Vec3> x0{OpenMM::Vec3(0.0, 0.0, 0.0),
+                                     OpenMM::Vec3(0.13, 0.0, 0.0)};
+  const std::vector<OpenMM::Vec3> v0{OpenMM::Vec3(0.3, 0.0, 0.0),
+                                     OpenMM::Vec3(-0.2, 0.1, 0.0)};
+  session.setPositions(x0);
+  session.setVelocities(v0);
+  require_close(session.state().kinetic_energy, kinetic_of(masses, v0),
+                kComparisonTolerance, "kinetic energy of the set velocities");
+
+  auto x = x0;
+  auto v = v0;
+  auto force = bond_forces(x);
+  // 250 steps cross the chunks of the session; the calls of 1 and 4 check that
+  // a run in pieces is the run in one call.
+  for (const std::size_t steps : {1, 4, 250}) {
+    for (std::size_t step = 0; step < steps; ++step) {
+      for (std::size_t i = 0; i < 2; ++i) {
+        v[i] += force[i] * (0.5 * kNveStep / masses[i]);
+        x[i] += v[i] * kNveStep;
+      }
+      force = bond_forces(x);
+      for (std::size_t i = 0; i < 2; ++i) {
+        v[i] += force[i] * (0.5 * kNveStep / masses[i]);
+      }
+    }
+    session.stepNVE(kNveStep, steps);
+    const auto state = session.state();
+    require_close(state.positions, x, kComparisonTolerance,
+                  "velocity Verlet positions");
+    require_close(state.velocities, v, kComparisonTolerance,
+                  "velocity Verlet velocities");
+    require_close(state.kinetic_energy, kinetic_of(masses, v),
+                  kComparisonTolerance, "velocity Verlet kinetic energy");
+  }
+
+  auto reversed = session.state().velocities;
+  for (auto &velocity : reversed) {
+    velocity = velocity * -1.0;
+  }
+  session.setVelocities(reversed);
+  session.stepNVE(kNveStep, 255);
+  require_close(session.state().positions, x0, kComparisonTolerance,
+                "reversed run did not return to the start");
+
+  const auto before = session.state();
+  session.stepNVE(kNveStep, 0);
+  require_close(session.state().velocities, before.velocities, 0.0,
+                "a run of no steps changed the velocities");
+}
+
+// A rigid pair that turns about its centre of mass, beside a particle without
+// a mass. Neither feels a force other than the constraint.
+void test_nve_holds_constraints_and_massless_particles() {
+  auto system = std::make_unique<OpenMM::System>();
+  system->addParticle(2.0);
+  system->addParticle(2.0);
+  system->addParticle(0.0);
+  system->addConstraint(0, 1, 0.2);
+  rgpot::OpenMMSession session(std::move(system), reference_config());
+  const OpenMM::Vec3 fixed(1.0, 1.0, 1.0);
+  session.setPositions(
+      {OpenMM::Vec3(-0.1, 0.0, 0.0), OpenMM::Vec3(0.1, 0.0, 0.0), fixed});
+  session.setVelocities({OpenMM::Vec3(0.0, -1.0, 0.0),
+                         OpenMM::Vec3(0.0, 1.0, 0.0),
+                         OpenMM::Vec3(0.0, 0.0, 0.0)});
+  session.stepNVE(kNveStep, 500);
+  const auto state = session.state();
+  const OpenMM::Vec3 delta = state.positions[1] - state.positions[0];
+  const OpenMM::Vec3 relative = state.velocities[1] - state.velocities[0];
+  // OpenMM holds a constraint to a relative tolerance of 1e-5.
+  constexpr double kConstraintTolerance = 0.0001;
+  require_close(std::sqrt(delta.dot(delta)), 0.2, kConstraintTolerance,
+                "constrained distance");
+  require_close(delta.dot(relative), 0.0, kConstraintTolerance,
+                "velocity along the constraint");
+  require_close(state.kinetic_energy, 2.0, kConstraintTolerance,
+                "kinetic energy of the rigid pair");
+  for (int k = 0; k < 3; ++k) {
+    require_close(state.positions[2][k], fixed[k], 0.0,
+                  "particle without a mass moved");
+  }
+}
+
 } // namespace
 
 int main(int argc, char **argv) {
@@ -395,6 +523,10 @@ int main(int argc, char **argv) {
       test_off_plane_projection_refreshes_force();
     } else if (test == "openmm-constraints") {
       test_openmm_distance_constraints_are_preserved();
+    } else if (test == "nve-velocity-verlet") {
+      test_nve_is_velocity_verlet();
+    } else if (test == "nve-constraints") {
+      test_nve_holds_constraints_and_massless_particles();
     } else {
       throw std::runtime_error("unknown test case");
     }

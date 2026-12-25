@@ -142,6 +142,23 @@ struct OpenMMSession::Impl {
   std::vector<OpenMM::Vec3> scratch;
   size_t particles = 0;
   double default_time_step = 0.0;
+
+  // The Context holds the velocities at the time of the positions. OpenMM's
+  // VerletIntegrator is leapfrog and takes those half a step earlier,
+  // v(t - dt/2) = v(t) - dt/2 F(t)/m. A step from there is velocity Verlet.
+  void shiftVelocities(double time) {
+    const auto evaluating = detail::openmm_evaluation();
+    const OpenMM::State at = context->getState(OpenMM::State::Velocities |
+                                               OpenMM::State::Forces);
+    std::vector<OpenMM::Vec3> shifted = at.getVelocities();
+    const std::vector<OpenMM::Vec3> &force = at.getForces();
+    for (size_t i = 0; i < particles; ++i) {
+      if (masses[i] > 0.0) {
+        shifted[i] += force[i] * (time / masses[i]);
+      }
+    }
+    context->setVelocities(shifted);
+  }
 };
 
 OpenMMSession::OpenMMSession(std::unique_ptr<OpenMM::System> system,
@@ -246,7 +263,11 @@ void OpenMMSession::stepNVE(int steps) {
 
 void OpenMMSession::stepNVE(double time_step, size_t steps) {
   require_positive(time_step, "OpenMM NVE time_step");
+  if (steps == 0) {
+    return;
+  }
   impl_->integrator->setStepSize(time_step);
+  impl_->shiftVelocities(-0.5 * time_step);
   // Between two chunks another thread can make or delete a Context.
   constexpr size_t kMaxChunk = 100;
   size_t remaining = steps;
@@ -257,6 +278,12 @@ void OpenMMSession::stepNVE(double time_step, size_t steps) {
       impl_->integrator->step(chunk);
     }
     remaining -= static_cast<size_t>(chunk);
+  }
+  impl_->shiftVelocities(0.5 * time_step);
+  if (impl_->system->getNumConstraints() > 0) {
+    const auto evaluating = detail::openmm_evaluation();
+    impl_->context->applyVelocityConstraints(
+        impl_->integrator->getConstraintTolerance());
   }
 }
 
@@ -411,8 +438,14 @@ OpenMMState OpenMMSession::state() const {
   const OpenMM::State state = impl_->context->getState(
       OpenMM::State::Positions | OpenMM::State::Velocities |
       OpenMM::State::Forces | OpenMM::State::Energy);
-  return {state.getPositions(), state.getVelocities(), state.getForces(),
-          state.getPotentialEnergy(), state.getKineticEnergy()};
+  // State::getKineticEnergy moves the velocities by half a step first.
+  const std::vector<OpenMM::Vec3> &velocities = state.getVelocities();
+  double kinetic = 0.0;
+  for (size_t i = 0; i < impl_->particles; ++i) {
+    kinetic += 0.5 * impl_->masses[i] * velocities[i].dot(velocities[i]);
+  }
+  return {state.getPositions(), velocities, state.getForces(),
+          state.getPotentialEnergy(), kinetic};
 }
 
 namespace {

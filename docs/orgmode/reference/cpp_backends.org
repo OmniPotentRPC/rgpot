@@ -2666,8 +2666,8 @@ int main() {
 - Units :: OpenMM native units: nm, nm/ps, kJ/mol,
   kJ/(mol nm), amu and ps; =kT= in kJ/mol and =friction= in ps^-1.
 - Outputs :: =numParticles()= and =masses()= describe the System.
-  =stepNVE= advances unconstrained Verlet dynamics with the configured or an
-  explicit step.
+  =stepNVE= advances velocity Verlet dynamics with the configured or an explicit
+  step, holding only the distance constraints of the System.
   =stepLangevin= and =runLangevin= run the =rgpot::md::ProjectedLangevin= driver
   on the Context: projected BAOAB on the 3N hyperplane in the inverse-mass
   metric, with the System's distance constraints held in every step and planar
@@ -2716,6 +2716,8 @@ int main() {
 - Units :: nm, nm/ps, kJ/(mol nm) and kJ/mol.
 - Outputs :: =positions=, =velocities= and =forces=, one =OpenMM::Vec3= per
   particle, and =potential_energy= and =kinetic_energy=.
+  The velocities are those at the time of the positions, and =kinetic_energy= is
+  computed from them.
 - Errors :: none.
 
 ** Construction from a PotentialConfig

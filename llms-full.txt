@@ -2654,8 +2654,13 @@ The random stream is held by the session: a call with the seed of the previous
 call continues it, a new seed starts a new stream, and setting positions or
 velocities ends it.
 The return value of `stepLangevin` is the number of wall reflections.
-`stepNVE` advances unconstrained deterministic velocity-Verlet updates on the
-same OpenMM Context.
+`stepNVE` advances deterministic velocity Verlet steps on the same OpenMM
+Context, without the hyperplane and the walls.
+The velocities that `setVelocities` takes and `state` returns are those at the
+time of the positions, and the kinetic energy is computed from them.
+OpenMM's own `VerletIntegrator` is leap-frog, so the session shifts the
+velocities by half a step at both ends of a call.
+A call costs two force evaluations more than its steps.
 
 The generic C ABI `rgpot_md_session_*` (`external_potentials.h`) wraps any
 engine via `rgpot_md_session_ops` or `rgpot_md_session_create` in rgpot units
@@ -2678,14 +2683,15 @@ The test `openmm_abi` checks the box in Angstrom, the constraint force per step,
 the errors for a short vtable, and potentials and sessions made on eight threads
 at once.
 The cases `openmm_review_*` check the equipartition, the mean force, the first
-force on the plane, seeding across calls, serialized constraints, and walls
-crossed many times.
+force on the plane, seeding across calls, serialized constraints, walls crossed
+many times, and `stepNVE` against a velocity Verlet loop, its reversal, and its
+kinetic energy.
 
 The OpenMM session test checks harmonic energy and force, samples a free
 two-particle system with unequal masses on a `3N` hyperplane against the target
 kinetic temperature, checks wall reflections, determinism across 64-bit seeds,
-unconstrained NVE after Langevin stepping, and the C ABI unit conversions and
-error handling.
+NVE without the hyperplane after Langevin stepping, and the C ABI unit
+conversions and error handling.
 It uses `Reference` in the test; applications can select `CPU` or `CUDA` through
 `OpenMMSessionConfig::platform`.
 
@@ -27333,8 +27339,8 @@ int main() {
 - Units :: OpenMM native units: nm, nm/ps, kJ/mol,
   kJ/(mol nm), amu and ps; `kT` in kJ/mol and `friction` in ps^-1.
 - Outputs :: `numParticles()` and `masses()` describe the System.
-  `stepNVE` advances unconstrained Verlet dynamics with the configured or an
-  explicit step.
+  `stepNVE` advances velocity Verlet dynamics with the configured or an explicit
+  step, holding only the distance constraints of the System.
   `stepLangevin` and `runLangevin` run the `rgpot::md::ProjectedLangevin` driver
   on the Context: projected BAOAB on the 3N hyperplane in the inverse-mass
   metric, with the System's distance constraints held in every step and planar
@@ -27383,6 +27389,8 @@ int main() {
 - Units :: nm, nm/ps, kJ/(mol nm) and kJ/mol.
 - Outputs :: `positions`, `velocities` and `forces`, one `OpenMM::Vec3` per
   particle, and `potential_energy` and `kinetic_energy`.
+  The velocities are those at the time of the positions, and `kinetic_energy` is
+  computed from them.
 - Errors :: none.
 
 ### Construction from a PotentialConfig
@@ -43436,6 +43444,9 @@ A potential made for one element refuses every other element. `SWPot`, `EDIPPot`
 
 Several threads can make, use and free OpenMM potentials and sessions at the same time.
 Each new `rgpot_openmm_potential` loaded the OpenMM plugins again without a lock, which corrupted the heap when two threads did so together and registered every platform once more.
+
+NVE steps of the OpenMM session are velocity Verlet, as documented, and the kinetic energy is that of the velocities the session returns.
+OpenMM's leap-frog integrator took the velocities as those half a step before the positions, so a run was off by an amount linear in the time step, was not reversible, and reported a kinetic energy half a step off, also after Langevin steps.
 
 `ORCACPot` and the `orca` arm of `rgpot::makePotential` load the session interface of orcac 0.1.1 or newer, and `subprojects/orcac.wrap` fetches the release archive of 0.1.2. A liborcac with the older struct interface is refused, and the message names the version that was found and the one needed.
 `ORCACConfig.blocks` is an error when it is set. Its text belongs in `keywords`: a value that starts with `!` or `%`, or that has several lines, goes into the ORCA input as it is, so simple keywords beside a block need a line that starts with `!`.
