@@ -10,7 +10,11 @@
 
 #include <cstdio>
 #include <cstring>
+#include <map>
 #include <memory>
+#include <mutex>
+#include <string>
+#include <utility>
 
 namespace {
 
@@ -86,9 +90,43 @@ struct Engine {
                void *) = nullptr;
 };
 
-Engine &cached() {
-  static Engine engine;
-  return engine;
+// One engine for each library and configuration, kept for the process. A
+// library that does not start is not kept, so a later call tries it again.
+const Engine *started(const char *library, const void *config, size_t config_len,
+                      char *err, size_t err_len) {
+  static std::mutex mutex;
+  static std::map<std::pair<std::string, std::string>, Engine> engines;
+  const std::lock_guard<std::mutex> lock(mutex);
+  std::pair<std::string, std::string> key(library, std::string());
+  if (config != nullptr) {
+    key.second.assign(static_cast<const char *>(config), config_len);
+  }
+  const auto known = engines.find(key);
+  if (known != engines.end()) {
+    return &known->second;
+  }
+  Engine engine;
+  engine.library = dynlib::open(library);
+  if (engine.library == nullptr) {
+    const std::string why = dynlib::error();
+    fail(err, err_len, why.empty() ? "loading the engine library failed" : why.c_str());
+    return nullptr;
+  }
+  auto *create = dynlib::loadSym<RgpotEnginePot *(*)(const void *, size_t, char *, size_t)>(
+      engine.library, "rgpot_engine_create");
+  engine.force =
+      dynlib::loadSym<decltype(engine.force)>(engine.library, "rgpot_engine_force");
+  if (create == nullptr || engine.force == nullptr) {
+    fail(err, err_len, "engine library has no rgpot_engine_create/force");
+    return nullptr;
+  }
+  char why[256] = {};
+  engine.pot = create(config, config_len, why, sizeof(why));
+  if (engine.pot == nullptr) {
+    fail(err, err_len, why[0] != '\0' ? why : "rgpot_engine_create returned null");
+    return nullptr;
+  }
+  return &engines.emplace(std::move(key), engine).first->second;
 }
 
 } // namespace
@@ -103,32 +141,13 @@ int rgpot_engine_eval(const char *library, const void *config, size_t config_len
     fail(err, err_len, "engine evaluation needs a library and a geometry");
     return 1;
   }
-  Engine &engine = cached();
-  if (engine.library == nullptr) {
-    engine.library = dynlib::open(library);
-    if (engine.library == nullptr) {
-      const std::string why = dynlib::error();
-      fail(err, err_len, why.empty() ? "loading the engine library failed" : why.c_str());
-      return 1;
-    }
-    auto *create = dynlib::loadSym<RgpotEnginePot *(*)(const void *, size_t, char *, size_t)>(
-        engine.library, "rgpot_engine_create");
-    engine.force =
-        dynlib::loadSym<decltype(engine.force)>(engine.library, "rgpot_engine_force");
-    if (create == nullptr || engine.force == nullptr) {
-      fail(err, err_len, "engine library has no rgpot_engine_create/force");
-      return 1;
-    }
-    char why[256] = {};
-    engine.pot = create(config, config_len, why, sizeof(why));
-    if (engine.pot == nullptr) {
-      fail(err, err_len, why[0] != '\0' ? why : "rgpot_engine_create returned null");
-      return 1;
-    }
+  const Engine *engine = started(library, config, config_len, err, err_len);
+  if (engine == nullptr) {
+    return 1;
   }
   double variance = 0.0;
-  const int status = engine.force(engine.pot, static_cast<long>(n), xyz, atomic_numbers,
-                                  forces, energy, &variance, box9, nullptr, nullptr);
+  const int status = engine->force(engine->pot, static_cast<long>(n), xyz, atomic_numbers,
+                                   forces, energy, &variance, box9, nullptr, nullptr);
   if (status != 0) {
     fail(err, err_len, "rgpot_engine_force failed");
     return 1;
