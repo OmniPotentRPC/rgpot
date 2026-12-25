@@ -21,7 +21,7 @@ use crate::hvp::rgpot_hvp_scheme_t;
 use crate::potential::{rgpot_potential_t, PotentialCallback, PotentialStressCallback};
 use crate::rpc::schema::potential;
 use crate::rpc::units::RequestUnits;
-use crate::status::rgpot_status_t;
+use crate::status::{last_error_message, rgpot_status_t, set_last_error};
 use crate::tensor::{
     copy_f64_tensor, rgpot_tensor_cpu_f64_2d, rgpot_tensor_cpu_f64_matrix3,
     rgpot_tensor_cpu_i32_1d, rgpot_tensor_free,
@@ -124,10 +124,15 @@ impl PotentialServer {
         let mut output = rgpot_force_out_t::default();
         let mut stress = rgpot_stress_out_t::default();
 
+        // Cleared, so that the text after the call is of this call only.
+        let earlier = last_error_message();
+        set_last_error("");
         let status = match self.stress_callback.filter(|_| want_stress) {
             Some(callback) => unsafe { callback(self.user_data, &input, &mut output, &mut stress) },
             None => unsafe { (self.callback)(self.user_data, &input, &mut output) },
         };
+        let cause = last_error_message();
+        set_last_error(&earlier);
 
         let forces_copy = if status == rgpot_status_t::RGPOT_SUCCESS {
             copy_f64_tensor(output.forces, "callback forces", n_atoms * 3, false)
@@ -143,9 +148,11 @@ impl PotentialServer {
         }
 
         if status != rgpot_status_t::RGPOT_SUCCESS {
-            return Err(CapnpError::failed(
-                "potential callback returned an error".to_string(),
-            ));
+            return Err(CapnpError::failed(if cause.is_empty() {
+                format!("potential callback returned {status:?}")
+            } else {
+                format!("potential callback returned an error: {cause}")
+            }));
         }
         let mut forces = forces_copy.map_err(CapnpError::failed)?;
         if want_stress && stress.has_stress == 0 {
@@ -567,6 +574,48 @@ mod tests {
         assert!(stress.is_empty(), "a force-only request carries no stress");
         assert_eq!(p.calls.load(Ordering::SeqCst), 1);
         assert_eq!(p.stress_calls.load(Ordering::SeqCst), 0);
+    }
+
+    unsafe extern "C" fn failing_callback(
+        _user_data: *mut c_void,
+        input: *const rgpot_force_input_t,
+        _output: *mut rgpot_force_out_t,
+    ) -> rgpot_status_t {
+        if unsafe { (*input).n_atoms() } == Some(2) {
+            set_last_error("atoms 0 and 1 coincide");
+            return rgpot_status_t::RGPOT_INVALID_PARAMETER;
+        }
+        rgpot_status_t::RGPOT_SCC_NOT_CONVERGED
+    }
+
+    #[test]
+    fn a_failed_evaluation_reports_why() {
+        let client = capnp_rpc::new_client::<potential::Client, _>(PotentialServer {
+            callback: failing_callback,
+            stress_callback: None,
+            user_data: std::ptr::null_mut(),
+            potential: std::ptr::null(),
+        });
+        let failure = |atoms: u32| {
+            let mut request = client.calculate_request();
+            let mut fip = request.get().init_fip();
+            fip.reborrow().init_pos(3 * atoms);
+            fip.reborrow().init_atmnrs(atoms);
+            fip.init_box(9);
+            match futures::executor::block_on(request.send().promise) {
+                Ok(_) => panic!("a failed callback was answered"),
+                Err(error) => error.to_string(),
+            }
+        };
+        let coincident = failure(2);
+        assert!(
+            coincident.contains("returned an error: atoms 0 and 1 coincide"),
+            "{coincident}"
+        );
+        // A failure without a text does not repeat that of the one before.
+        let silent = failure(1);
+        assert!(silent.contains("RGPOT_SCC_NOT_CONVERGED"), "{silent}");
+        assert!(!silent.contains("coincide"), "{silent}");
     }
 
     #[test]
