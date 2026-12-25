@@ -1847,8 +1847,8 @@ know which pairs LAMMPS keeps off that list.
 - `special_bonds` has a zero weight, the default, for two bonded atoms the style
   sees;
 - `neigh_modify exclude` covers a pair of atoms the style sees;
-- `pair_style hybrid` gives a pair of types the style sees to another style, as
-  a later `pair_coeff` line does.
+- under `pair_style hybrid` a later `pair_coeff` gives another style a pair of
+  types the style sees.
 
 In such a run `mode gather`, and `mode auto` with a potential that has no domain
 path, stop at `init` with the reason.
