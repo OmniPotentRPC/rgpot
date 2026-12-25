@@ -268,17 +268,25 @@ pub fn describe_server(caps: Builder<'_>, analytic_hvp: bool) {
 /// Like [`describe_server`], and also advertises `Operation::Stress` when
 /// `stress` is true, that is when the potential behind the server computes
 /// Cauchy stress.
-pub fn describe_server_with(mut caps: Builder<'_>, analytic_hvp: bool, stress: bool) {
+pub fn describe_server_with(caps: Builder<'_>, analytic_hvp: bool, stress: bool) {
+    let mut derivatives = Vec::new();
+    if analytic_hvp {
+        derivatives.push(Operation::HessianVector);
+    }
+    if stress {
+        derivatives.push(Operation::Stress);
+    }
+    describe_server_serving(caps, &derivatives);
+}
+
+/// Like [`describe_server`], for a server that serves `derivatives` besides
+/// `Operation::Energy` and `Operation::Forces`.
+pub fn describe_server_serving(mut caps: Builder<'_>, derivatives: &[Operation]) {
     caps.set_backend_name("rgpot");
     caps.set_backend_version(env!("CARGO_PKG_VERSION"));
     caps.set_available(true);
     let mut served = vec![Operation::Energy, Operation::Forces];
-    if analytic_hvp {
-        served.push(Operation::HessianVector);
-    }
-    if stress {
-        served.push(Operation::Stress);
-    }
+    served.extend_from_slice(derivatives);
     let mut ops = caps.reborrow().init_operations(served.len() as u32);
     for (i, op) in served.into_iter().enumerate() {
         ops.set(i as u32, op);

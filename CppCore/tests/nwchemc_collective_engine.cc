@@ -107,6 +107,21 @@ extern "C" NWChemCResult nwchemc_energy_gradient(
   }
   return result;
 }
+// The Hessian of the energy above. The positions are Angstrom and the matrix
+// takes the unit of the ABI as it is.
+extern "C" NWChemCResult nwchemc_analytic_hessian(
+    int n, const double *positions, const int *numbers, const void *params,
+    size_t bytes, double *hessian) {
+  std::vector<double> gradient(3 * static_cast<std::size_t>(n));
+  auto result = nwchemc_energy_gradient(n, positions, numbers, params, bytes,
+                                        gradient.data());
+  if (!result.ok)
+    return result;
+  for (int row = 0; row < 3 * n; ++row)
+    for (int col = 0; col < 3 * n; ++col)
+      hessian[row * 3 * n + col] = 0.01 * (row + 2 * col + 1) + 0.1 * charge;
+  return result;
+}
 extern "C" const char *nwchemc_version() { return "nwchem-collective-fixture"; }
 extern "C" int nwchemc_available() { return 1; }
 

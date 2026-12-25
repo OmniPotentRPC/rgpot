@@ -17,8 +17,10 @@ use futures::AsyncReadExt;
 use std::os::raw::c_void;
 use tokio::runtime::Runtime;
 
+use crate::hessian::rgpot_hessian_scheme_t;
 use crate::hvp::rgpot_hvp_scheme_t;
 use crate::potential::{rgpot_potential_t, PotentialCallback, PotentialStressCallback};
+use crate::rpc::schema::capabilities::Operation;
 use crate::rpc::schema::potential;
 use crate::status::rgpot_status_t;
 use crate::tensor::{
@@ -165,13 +167,20 @@ impl potential::Server for PotentialServer {
         _params: potential::GetCapabilitiesParams,
         mut results: potential::GetCapabilitiesResults,
     ) -> capnp::capability::Promise<(), CapnpError> {
-        let analytic_hvp =
-            !self.potential.is_null() && unsafe { &*self.potential }.has_hessian_vector_callback();
-        crate::compat::describe_server_with(
-            results.get().init_capabilities(),
-            analytic_hvp,
-            self.stress_callback.is_some(),
-        );
+        let mut derivatives = Vec::new();
+        if !self.potential.is_null() {
+            let caps = unsafe { &*self.potential }.derivative_caps();
+            if caps.hessian_analytic {
+                derivatives.push(Operation::Hessian);
+            }
+            if caps.hvp_analytic {
+                derivatives.push(Operation::HessianVector);
+            }
+        }
+        if self.stress_callback.is_some() {
+            derivatives.push(Operation::Stress);
+        }
+        crate::compat::describe_server_serving(results.get().init_capabilities(), &derivatives);
         capnp::capability::Promise::ok(())
     }
 
@@ -194,6 +203,66 @@ impl potential::Server for PotentialServer {
         let fip = pry!(pry!(params.get()).get_fip());
         let answer = pry!(self.evaluate(fip, true));
         answer.write(results.get().init_result());
+        capnp::capability::Promise::ok(())
+    }
+
+    fn calculate_hessian(
+        &mut self,
+        params: potential::CalculateHessianParams,
+        mut results: potential::CalculateHessianResults,
+    ) -> capnp::capability::Promise<(), CapnpError> {
+        if self.potential.is_null() {
+            return capnp::capability::Promise::err(CapnpError::failed(
+                "server has no potential handle".to_string(),
+            ));
+        }
+        let fip = pry!(pry!(params.get()).get_fip());
+        let positions = pry!(fip.get_pos());
+        let atmnrs = pry!(fip.get_atmnrs());
+        let box_data = pry!(fip.get_box());
+        let n_atoms = atmnrs.len() as usize;
+        if positions.len() as usize != 3 * n_atoms || box_data.len() != 9 {
+            return capnp::capability::Promise::err(CapnpError::failed(
+                "Hessian position or box size mismatch".to_string(),
+            ));
+        }
+        let entries = pry!((3 * n_atoms)
+            .checked_pow(2)
+            .and_then(|n| u32::try_from(n).ok())
+            .ok_or_else(|| CapnpError::failed(format!(
+                "the Hessian of {n_atoms} atoms does not fit in one message"
+            ))));
+        let mut pos_vec: Vec<f64> = positions.iter().collect();
+        let mut atom_vec: Vec<i32> = atmnrs.iter().collect();
+        let mut box_vec: Vec<f64> = box_data.iter().collect();
+        let input = rgpot_force_input_t {
+            positions: unsafe { rgpot_tensor_cpu_f64_2d(pos_vec.as_mut_ptr(), n_atoms as i64, 3) },
+            atomic_numbers: unsafe {
+                rgpot_tensor_cpu_i32_1d(atom_vec.as_mut_ptr(), n_atoms as i64)
+            },
+            box_matrix: unsafe { rgpot_tensor_cpu_f64_matrix3(box_vec.as_mut_ptr()) },
+        };
+        let mut hessian = vec![0.0; entries as usize];
+        let answer = unsafe {
+            (&*self.potential).hessian(
+                &input,
+                0.0,
+                rgpot_hessian_scheme_t::RGPOT_HESSIAN_ANALYTIC,
+                &mut hessian,
+            )
+        };
+        unsafe {
+            rgpot_tensor_free(input.positions);
+            rgpot_tensor_free(input.atomic_numbers);
+            rgpot_tensor_free(input.box_matrix);
+        }
+        if let Err(error) = answer {
+            return capnp::capability::Promise::err(CapnpError::failed(error.to_string()));
+        }
+        let mut builder = results.get().init_result().init_hessian(entries);
+        for (i, value) in hessian.into_iter().enumerate() {
+            builder.set(i as u32, value);
+        }
         capnp::capability::Promise::ok(())
     }
 
@@ -540,6 +609,75 @@ mod tests {
         for (i, value) in direction.into_iter().enumerate() {
             assert!((product.get(i as u32) - 2.0 * value).abs() <= f64::EPSILON);
         }
+        unsafe { crate::c_api::potential::rgpot_potential_free(pot) };
+    }
+
+    /// Row-major entry `i` of a 3x3 Hessian that is not symmetric, so a
+    /// transposed answer fails.
+    unsafe extern "C" fn probe_hessian(
+        _user_data: *mut c_void,
+        _input: *const rgpot_force_input_t,
+        hessian: *mut f64,
+    ) -> rgpot_status_t {
+        for i in 0..9 {
+            unsafe { *hessian.add(i) = i as f64 - 4.0 };
+        }
+        rgpot_status_t::RGPOT_SUCCESS
+    }
+
+    #[test]
+    fn analytic_hessian_is_served_and_advertised_only_with_a_callback() {
+        let probe = probe(false);
+        let pot = unsafe {
+            crate::c_api::potential::rgpot_potential_new(
+                probe_callback,
+                &probe as *const Probe as *mut c_void,
+                None,
+            )
+        };
+        assert!(!pot.is_null());
+        let client = capnp_rpc::new_client::<potential::Client, _>(PotentialServer {
+            callback: probe_callback,
+            stress_callback: None,
+            user_data: &probe as *const Probe as *mut c_void,
+            potential: pot,
+        });
+        let advertised = || {
+            let reply =
+                futures::executor::block_on(client.get_capabilities_request().send().promise)
+                    .expect("capabilities");
+            let caps = reply.get().unwrap().get_capabilities().unwrap();
+            let served = caps.get_operations().unwrap();
+            served.iter().any(|op| op == Ok(Operation::Hessian))
+        };
+        let ask = || {
+            let mut request = client.calculate_hessian_request();
+            let mut fip = request.get().init_fip();
+            fip.reborrow().init_pos(3);
+            fip.reborrow().init_atmnrs(1).set(0, 1);
+            let mut cell = fip.init_box(9);
+            for (i, value) in CELL.into_iter().enumerate() {
+                cell.set(i as u32, value);
+            }
+            let reply =
+                futures::executor::block_on(request.send().promise).map_err(|e| e.to_string())?;
+            let hessian = reply.get().unwrap().get_result().unwrap().get_hessian();
+            Ok::<Vec<f64>, String>(hessian.unwrap().iter().collect())
+        };
+
+        assert!(!advertised());
+        let refused = ask().unwrap_err();
+        assert!(
+            refused.contains("no Hessian callback is registered"),
+            "{refused}"
+        );
+        unsafe { &*pot }.set_hessian_callback(Some(probe_hessian));
+        assert!(advertised());
+        assert_eq!(
+            ask().unwrap(),
+            [-4.0, -3.0, -2.0, -1.0, 0.0, 1.0, 2.0, 3.0, 4.0]
+        );
+        assert_eq!(probe.calls.load(Ordering::SeqCst), 0);
         unsafe { crate::c_api::potential::rgpot_potential_free(pot) };
     }
 

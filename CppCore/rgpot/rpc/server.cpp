@@ -444,14 +444,19 @@ public:
     caps.setBackendVersion(RGPOT_BUILD_VERSION);
     caps.setAvailable(true);
     const bool hasHvp = m_potential->caps().analyticHvp;
+    const bool hasHessian = servesHessian();
     const bool hasStress = servesStress();
     const bool hasForces = !energyOnly();
     auto ops = caps.initOperations(1 + (hasForces ? 1u : 0u) +
+                                   (hasHessian ? 1u : 0u) +
                                    (hasHvp ? 1u : 0u) + (hasStress ? 1u : 0u));
     unsigned int opIdx = 0;
     ops.set(opIdx++, ::Capabilities::Operation::ENERGY);
     if (hasForces) {
       ops.set(opIdx++, ::Capabilities::Operation::FORCES);
+    }
+    if (hasHessian) {
+      ops.set(opIdx++, ::Capabilities::Operation::HESSIAN);
     }
     if (hasHvp) {
       ops.set(opIdx++, ::Capabilities::Operation::HESSIAN_VECTOR);
@@ -493,41 +498,125 @@ public:
     return calculateImpl(kj::mv(context), true);
   }
 
+  /// A geometry of a second-derivative request in Angstrom, with the factor
+  /// that takes an energy in eV to the caller's unit.
+  struct NativeGeometry {
+    std::vector<double> positions;
+    std::vector<int> numbers;
+    std::array<double, 9> box{};
+    double lengthToAngstrom = 1.0;
+    double evToCaller = 1.0;
+
+    explicit NativeGeometry(::ForceInput::Reader fip) {
+      const std::size_t n = fip.getPos().size() / 3;
+      KJ_REQUIRE(fip.getPos().size() == 3 * n, "position size mismatch");
+      KJ_REQUIRE(fip.getAtmnrs().size() == n, "atomic number size mismatch");
+      KJ_REQUIRE(fip.getBox().size() == 9, "box size mismatch");
+      lengthToAngstrom = rgpot::units::unit_conversion_factor(
+          std::string(fip.getLengthUnit()), "angstrom");
+      evToCaller = rgpot::units::unit_conversion_factor(
+          "eV", std::string(fip.getEnergyUnit()));
+      positions.reserve(3 * n);
+      for (const double value : fip.getPos())
+        positions.push_back(value * lengthToAngstrom);
+      numbers.reserve(n);
+      for (const int number : fip.getAtmnrs())
+        numbers.push_back(number);
+      for (std::size_t i = 0; i < 9; ++i)
+        box[i] = fip.getBox()[i] * lengthToAngstrom;
+    }
+
+    [[nodiscard]] rgpot::ForceInput input() const {
+      return {numbers.size(), positions.data(), numbers.data(), box.data()};
+    }
+  };
+
+  /// The dense Hessian in eV/Angstrom^2, from the potential's own dense hook
+  /// or, without one, from one analytic product for each column.
+  std::vector<double> denseHessian(const NativeGeometry &geometry) {
+    const std::size_t dim = geometry.positions.size();
+    std::vector<double> matrix(dim * dim);
+#ifdef RGPOT_POTSERV_MPI
+    if (m_pef) {
+      try {
+        m_pef->hessian(geometry.positions, geometry.numbers, geometry.box,
+                       matrix);
+      } catch (const std::exception &error) {
+        throw KJ_EXCEPTION(FAILED, error.what());
+      }
+      return matrix;
+    }
+#endif
+    const rgpot::ForceInput input = geometry.input();
+    if (m_potential->caps().analyticHessian) {
+      m_potential->hessianImpl(input, matrix.data());
+      return matrix;
+    }
+    std::vector<double> direction(dim, 0.0), column(dim);
+    for (std::size_t col = 0; col < dim; ++col) {
+      direction[col] = 1.0;
+      m_potential->hessianVectorImpl(input, direction.data(), column.data());
+      direction[col] = 0.0;
+      for (std::size_t row = 0; row < dim; ++row)
+        matrix[row * dim + col] = column[row];
+    }
+    return matrix;
+  }
+
   kj::Promise<void> calculateHvp(CalculateHvpContext context) override {
     auto params = context.getParams();
-    auto fip = params.getFip();
     auto direction = params.getDirection();
-    const std::size_t n = fip.getPos().size() / 3;
-    KJ_REQUIRE(fip.getPos().size() == 3 * n, "position size mismatch");
-    KJ_REQUIRE(fip.getAtmnrs().size() == n, "atomic number size mismatch");
-    KJ_REQUIRE(fip.getBox().size() == 9, "box size mismatch");
-    KJ_REQUIRE(direction.size() == 3 * n, "direction size mismatch");
+    const NativeGeometry geometry(params.getFip());
+    const std::size_t dim = geometry.positions.size();
+    KJ_REQUIRE(direction.size() == dim, "direction size mismatch");
     KJ_REQUIRE(m_potential->caps().analyticHvp,
                "potential has no analytic Hessian-vector product");
-    const double lengthToAngstrom = rgpot::units::unit_conversion_factor(
-        std::string(fip.getLengthUnit()), "angstrom");
-    const double evToCaller = rgpot::units::unit_conversion_factor(
-        "eV", std::string(fip.getEnergyUnit()));
-    std::vector<double> positions(3 * n), vector(3 * n), product(3 * n);
-    for (std::size_t i = 0; i < 3 * n; ++i) {
-      positions[i] = fip.getPos()[i] * lengthToAngstrom;
-      vector[i] = direction[i] * lengthToAngstrom;
+    std::vector<double> vector(dim), product(dim);
+    for (std::size_t i = 0; i < dim; ++i)
+      vector[i] = direction[i] * geometry.lengthToAngstrom;
+#ifdef RGPOT_POTSERV_MPI
+    if (m_pef) {
+      // Every rank must enter the engine, and the session carries only whole
+      // Hessians. The engine keeps the last one, so this costs one
+      // calculation for each geometry.
+      const std::vector<double> matrix = denseHessian(geometry);
+      for (std::size_t row = 0; row < dim; ++row)
+        for (std::size_t col = 0; col < dim; ++col)
+          product[row] += matrix[row * dim + col] * vector[col];
+    } else
+#endif
+    {
+      m_potential->hessianVectorImpl(geometry.input(), vector.data(),
+                                     product.data());
     }
-    std::vector<int> numbers(n);
-    for (std::size_t i = 0; i < n; ++i)
-      numbers[i] = fip.getAtmnrs()[i];
-    std::array<double, 9> box{};
-    for (std::size_t i = 0; i < 9; ++i)
-      box[i] = fip.getBox()[i] * lengthToAngstrom;
-    rgpot::ForceInput input{n, positions.data(), numbers.data(), box.data()};
-    m_potential->hessianVectorImpl(input, vector.data(), product.data());
-    auto output = context.getResults().initProduct(3 * n);
+    auto output = context.getResults().initProduct(dim);
     // HVP follows the same chain rule as force once direction has been
     // converted: (H v)_caller = evToCaller * lengthToAngstrom * (H v)_A.
-    const double productToCaller = evToCaller * lengthToAngstrom;
-    for (std::size_t i = 0; i < 3 * n; ++i)
+    const double productToCaller =
+        geometry.evToCaller * geometry.lengthToAngstrom;
+    for (std::size_t i = 0; i < dim; ++i)
       output.set(i, product[i] * productToCaller);
     return kj::READY_NOW;
+  }
+
+  kj::Promise<void>
+  calculateHessian(CalculateHessianContext context) override {
+    const NativeGeometry geometry(context.getParams().getFip());
+    KJ_REQUIRE(servesHessian(), "potential has no analytic Hessian");
+    const std::vector<double> matrix = denseHessian(geometry);
+    auto output =
+        context.getResults().initResult().initHessian(matrix.size());
+    const double toCaller = geometry.evToCaller * geometry.lengthToAngstrom *
+                            geometry.lengthToAngstrom;
+    for (std::size_t i = 0; i < matrix.size(); ++i)
+      output.set(i, matrix[i] * toCaller);
+    return kj::READY_NOW;
+  }
+
+  /// calculateHessian answers from the dense hook or from the products.
+  [[nodiscard]] bool servesHessian() const {
+    const auto caps = m_potential->caps();
+    return caps.analyticHessian || caps.analyticHvp;
   }
 
   /// NWChem, CPMD and CP2K take every arm through setPotentialConfig.

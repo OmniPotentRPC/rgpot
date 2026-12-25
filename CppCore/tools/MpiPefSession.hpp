@@ -71,6 +71,16 @@ public:
     return calculateReceived(coordinates, atom_numbers, cell, orbital_keys);
   }
 
+  /// Writes the analytic Hessian in eV/Angstrom^2 to @p matrix, which holds
+  /// (3 * numbers.size())^2 values. Every rank enters the engine.
+  void hessian(std::vector<double> coordinates, std::vector<int> numbers,
+               const std::array<double, 9> &box, std::vector<double> &matrix) {
+    std::vector<double> cell(box.begin(), box.end());
+    int command = Hessian;
+    host_.broadcastCommand(command);
+    hessianReceived(coordinates, numbers, cell, matrix);
+  }
+
   std::string configure(const ::PotentialConfig::Reader &parameters) {
     capnp::MallocMessageBuilder message;
     message.setRoot(parameters);
@@ -97,6 +107,12 @@ public:
           std::vector<double> cell;
           std::vector<std::int64_t> orbital_keys;
           (void)calculateReceived(coordinates, numbers, cell, orbital_keys);
+        } else if (command == Hessian) {
+          std::vector<double> coordinates;
+          std::vector<int> numbers;
+          std::vector<double> cell;
+          std::vector<double> matrix;
+          hessianReceived(coordinates, numbers, cell, matrix);
         } else if (command == Configure) {
           std::vector<std::uint64_t> words;
           (void)configureReceived(words);
@@ -111,7 +127,7 @@ public:
   }
 
 private:
-  enum Command { Stop = 0, Calculate = 1, Configure = 2 };
+  enum Command { Stop = 0, Calculate = 1, Configure = 2, Hessian = 3 };
 
   Result calculateReceived(std::vector<double> &coordinates,
                            std::vector<int> &numbers,
@@ -143,6 +159,35 @@ private:
       result.emplace(potential_(*positions, numbers, box));
     });
     return std::move(*result);
+  }
+
+  void hessianReceived(std::vector<double> &coordinates,
+                       std::vector<int> &numbers, std::vector<double> &cell,
+                       std::vector<double> &matrix) {
+    host_.broadcast(coordinates);
+    host_.broadcast(numbers);
+    host_.broadcast(cell);
+    host_.collective([&] {
+      if (numbers.empty() || numbers.size() > INT_MAX / 3 ||
+          coordinates.size() != numbers.size() * 3 || cell.size() != 9)
+        throw std::runtime_error("invalid collective Hessian geometry");
+      if (!engineAvailable())
+        throw std::runtime_error("collective engine is unavailable");
+      if (!potential_.caps().analyticHessian)
+        throw std::runtime_error("collective engine has no analytic Hessian");
+      matrix.resize(coordinates.size() * coordinates.size());
+    });
+    try {
+      host_.collective([&] {
+        const ForceInput input{numbers.size(), coordinates.data(),
+                               numbers.data(), cell.data()};
+        potential_.hessianImpl(input, matrix.data());
+      });
+    } catch (...) {
+      if (nwchem_)
+        nwchem_->forgetHessian();
+      throw;
+    }
   }
 
   std::string configureReceived(std::vector<std::uint64_t> &words) {
