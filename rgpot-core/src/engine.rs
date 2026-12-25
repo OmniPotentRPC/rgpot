@@ -84,7 +84,7 @@ pub const ENGINE_ERR_LOCK: c_int = -2;
 /// The ABI major this loader speaks, `RGPOT_ENGINE_ABI_VERSION` of the header.
 pub const ENGINE_ABI_VERSION: c_int = 1;
 /// The ABI minor this loader advertises, `RGPOT_ENGINE_ABI_MINOR` of the header.
-pub const ENGINE_ABI_MINOR: u16 = 11;
+pub const ENGINE_ABI_MINOR: u16 = 12;
 /// The struct layout revision this loader expects, `RGPOT_ENGINE_ABI_LAYOUT_REVISION` of the header.
 pub const ENGINE_ABI_LAYOUT_REVISION: u16 = 1;
 /// Engine code meaning an argument is invalid.
@@ -775,6 +775,9 @@ pub type SetCallbacksFn =
 pub type HintFn =
     unsafe extern "C" fn(*mut RgpotEnginePot, *const c_void, usize, *mut c_char, usize) -> c_int;
 
+/// `rgpot_engine_set_periodic`.
+pub type SetPeriodicFn = unsafe extern "C" fn(*mut RgpotEnginePot, *const c_int) -> c_int;
+
 /// Why a learning engine acquired an oracle point.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum AcquireReason {
@@ -999,6 +1002,8 @@ pub struct EngineSymbols {
     pub set_callbacks: Option<SetCallbacksFn>,
     /// Optional symbol `rgpot_engine_hint`.
     pub hint: Option<HintFn>,
+    /// Optional symbol `rgpot_engine_set_periodic`.
+    pub set_periodic: Option<SetPeriodicFn>,
 }
 
 impl EngineSymbols {
@@ -1028,6 +1033,7 @@ impl EngineSymbols {
             model_state: None,
             set_callbacks: None,
             hint: None,
+            set_periodic: None,
         }
     }
 
@@ -1112,6 +1118,13 @@ impl EngineSymbols {
     #[must_use]
     pub fn with_hint(mut self, hint: HintFn) -> Self {
         self.hint = Some(hint);
+        self
+    }
+
+    /// Provide the optional symbol `rgpot_engine_set_periodic`.
+    #[must_use]
+    pub fn with_set_periodic(mut self, set_periodic: SetPeriodicFn) -> Self {
+        self.set_periodic = Some(set_periodic);
         self
     }
 }
@@ -2294,6 +2307,33 @@ impl EnginePotential {
         Ok(hv_out)
     }
 
+    /// Set the rows of the box the system repeats along, for the next calls.
+    ///
+    /// A row whose flag is false is open: the engine ignores it and gives the
+    /// atoms no image along it, which is a slab, a wire or a cluster. Every
+    /// row is periodic until this is called.
+    ///
+    /// An engine that does not export `rgpot_engine_set_periodic`, or whose
+    /// potential cannot follow the flags, returns
+    /// [`EngineError::Unsupported`] and keeps the flags it had.
+    pub fn set_periodic(&mut self, periodic: [bool; 3]) -> Result<(), EngineError> {
+        self.check_alive()?;
+        let operation = "rgpot_engine_set_periodic";
+        let set = self
+            .symbols
+            .set_periodic
+            .ok_or_else(|| unsupported_symbol(operation))?;
+        let flags = periodic.map(c_int::from);
+        let code = unsafe { set(self.handle.as_ptr(), flags.as_ptr()) };
+        if code == ENGINE_ERR_UNSUPPORTED {
+            return Err(EngineError::Unsupported {
+                operation,
+                message: self.last_error_text(code),
+            });
+        }
+        self.settle(code, operation, None)
+    }
+
     /// Attach a persistent result cache or detach it with `None`.
     ///
     /// The directory is dedicated to one model and its parameters.
@@ -3097,6 +3137,13 @@ impl EngineSession {
             .settle(code, "rgpot_engine_set_callbacks", failure)
     }
 
+    /// Set the rows of the box the system repeats along, for the next calls.
+    /// See [`EnginePotential::set_periodic`].
+    pub fn set_periodic(&mut self, periodic: [bool; 3]) -> Result<(), EngineError> {
+        let answer = self.engine.set_periodic(periodic);
+        self.finish(answer)
+    }
+
     /// Attach a persistent result cache stored in the directory `path`.
     ///
     /// Give each model and parameter set its own directory.
@@ -3404,6 +3451,7 @@ unsafe fn resolve(library: &Library) -> Result<EngineSymbols, EngineError> {
         model_state: unsafe { optional(library, "rgpot_engine_model_state") },
         set_callbacks: unsafe { optional(library, "rgpot_engine_set_callbacks") },
         hint: unsafe { optional(library, "rgpot_engine_hint") },
+        set_periodic: unsafe { optional(library, "rgpot_engine_set_periodic") },
     })
 }
 

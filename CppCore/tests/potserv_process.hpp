@@ -11,6 +11,7 @@
 #include <string>
 #include <system_error>
 #include <thread>
+#include <vector>
 
 #include <netdb.h>
 #include <netinet/in.h>
@@ -24,17 +25,25 @@
 
 namespace rgpot::tests {
 
-/// `potserv <free port> TYPE`, which ends with the object.
+/// `potserv <port> TYPE OPTIONS`, which ends with the object.
 ///
 /// The constructor returns once the server accepts connections or has ended.
+/// It takes a free port unless the caller names one.
 class PotservProcess {
 public:
-  explicit PotservProcess(const std::string &type) {
+  explicit PotservProcess(const std::string &type,
+                          const std::vector<std::string> &options = {},
+                          int port_to_use = 0) {
     const std::filesystem::path program = path();
     REQUIRE(std::filesystem::is_regular_file(program));
-    m_port = freePort();
+    m_port = port_to_use > 0 ? port_to_use : freePort();
     REQUIRE(m_port > 0);
     const std::string port = std::to_string(m_port);
+    std::vector<const char *> arguments{"potserv", port.c_str(), type.c_str()};
+    for (const std::string &option : options) {
+      arguments.push_back(option.c_str());
+    }
+    arguments.push_back(nullptr);
     int ends[2];
     REQUIRE(::pipe(ends) == 0);
     m_pid = ::fork();
@@ -43,8 +52,7 @@ public:
       ::dup2(ends[1], STDERR_FILENO);
       ::close(ends[0]);
       ::close(ends[1]);
-      ::execl(program.c_str(), "potserv", port.c_str(), type.c_str(),
-              static_cast<char *>(nullptr));
+      ::execv(program.c_str(), const_cast<char *const *>(arguments.data()));
       ::_exit(127);
     }
     ::close(ends[1]);
@@ -105,8 +113,8 @@ private:
     return bound ? ntohs(addr.sin_port) : -1;
   }
 
-  /// The server prints @p line before it binds its port, so the line alone
-  /// does not say that a client gets through.
+  /// Waits for @p line, which the server prints once its port is bound, and
+  /// for a connection to it.
   void awaitStart(const std::string &line) {
     const auto deadline =
         std::chrono::steady_clock::now() + std::chrono::seconds(60);
