@@ -475,6 +475,7 @@ UmaOffReference | tests metatomic rpc | custom workdir=. | @metatomic
 UmaCacheDirTest | tests metatomic | custom serial | @metatomic
 UmaFloat64Test | tests metatomic | custom workdir=. | @metatomic
 UmaProvenanceTest | tests metatomic | custom workdir=. | @metatomic
+UmaEngineProvenance | tests metatomic rpc | custom workdir=. | @metatomic
 SkalaPotTest | tests core rpc skala | custom suite=skala workdir=. | @skala
 PotentialHvpTest | tests core rust_core | unit potential_hvp_test PotentialHvpTest.cc | @rust_core
 PotentialHessianTest | tests core rust_core | unit potential_hessian_test PotentialHessianTest.cc | @rust_core
