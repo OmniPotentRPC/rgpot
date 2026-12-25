@@ -646,6 +646,8 @@ HalfImageWalk::HalfImageWalk(const double *pos, std::size_t n,
 
 HalfImageWalk::~HalfImageWalk() = default;
 
+bool HalfImageWalk::binned() const noexcept { return !state_->direct; }
+
 bool HalfImageWalk::next(std::vector<ImageRow> &rows) {
   rows.clear();
   State &state = *state_;
