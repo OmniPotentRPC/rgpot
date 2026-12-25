@@ -284,6 +284,18 @@ private:
 #endif
   }
 
+  /// The atom count of a request whose lists have the lengths that it needs.
+  /// The Rust server refuses the others in the same words.
+  static std::size_t checkedAtoms(const ::ForceInput::Reader &fip) {
+    const std::size_t atoms = fip.getAtmnrs().size();
+    KJ_REQUIRE(fip.getPos().size() == 3 * atoms,
+               kj::str("positions: expected ", 3 * atoms, " values for ", atoms,
+                       " atoms, got ", fip.getPos().size()));
+    KJ_REQUIRE(fip.getBox().size() == 9,
+               kj::str("box: expected 9 values, got ", fip.getBox().size()));
+    return atoms;
+  }
+
   /// `requireStress` is set by calculateStress. A plain calculate call asks
   /// for stress through ForceInput.wantStress instead. Either way the
   /// stress is computed only on request and a request that cannot be served
@@ -295,9 +307,7 @@ private:
     KJ_REQUIRE(!wantStress || servesStress(),
                "the selected potential does not provide stress");
 
-    const size_t numAtoms = fip.getPos().size() / 3;
-
-    KJ_REQUIRE(fip.getAtmnrs().size() == numAtoms, "AtomNumbers size mismatch");
+    const size_t numAtoms = checkedAtoms(fip);
 
     // Unit conversion factors (caller units -> internal angstrom/eV)
     std::string lengthUnit = fip.getLengthUnit();
@@ -505,10 +515,7 @@ public:
     auto params = context.getParams();
     auto fip = params.getFip();
     auto direction = params.getDirection();
-    const std::size_t n = fip.getPos().size() / 3;
-    KJ_REQUIRE(fip.getPos().size() == 3 * n, "position size mismatch");
-    KJ_REQUIRE(fip.getAtmnrs().size() == n, "atomic number size mismatch");
-    KJ_REQUIRE(fip.getBox().size() == 9, "box size mismatch");
+    const std::size_t n = checkedAtoms(fip);
     KJ_REQUIRE(direction.size() == 3 * n, "direction size mismatch");
     KJ_REQUIRE(m_potential->caps().analyticHvp,
                "potential has no analytic Hessian-vector product");

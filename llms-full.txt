@@ -43617,6 +43617,9 @@ The edit link on each manual page opens its Org source. Generated reference page
 `potserv` computes several calls at once when its potential may have several instances in one process. Each running call has an instance to itself and the answers keep their bits. `--jobs N` limits the number of calls, `--jobs 1` computes them in turn as before, and by default they share the hardware threads.
 Engines, `XTB`, `TBLite`, `GPR`, `QMCPACK`, `IPI`, `Metatomic` and `Uma` still compute one call at a time, and so does `potserv_mpi`.
 
+`potserv` refuses a request whose positions are not three values for each atom or whose cell is not nine values, and says how many it got.
+It ignored a surplus coordinate, and with a shorter cell it read past the end of the list, so a client could get the energy of a cell that it never sent.
+
 `potserv` and `potserv_mpi` exit with 1 and the reason when another program holds the port. A server of one call at a time said "Server running on port N" first and then aborted.
 
 The Python CI job links pycapnp to the Cap'n Proto that `librgpot` loads, so one copy of it is in the process.
