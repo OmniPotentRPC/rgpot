@@ -195,6 +195,28 @@ def test_cell_none_follows_a_cluster_across_the_boundary(tmp_path):
     assert moved > 0.005, "the cluster did not move"
 
 
+def test_cell_none_rerun_of_frames_far_apart(tmp_path):
+    box = np.eye(3) * 3.0
+    frames = list(api._separate_frames(6, 3.0))
+    symbols = ["Ar"] * 13
+    dc.write_system(tmp_path, symbols=symbols, positions=dc.wrap(frames[0], box), box=box, mdp={},
+                    qmi_text=dc.qmi(rgpot_section(LJ_AR, "    CELL NONE")))
+    head, count, *atoms, sides, _ = (tmp_path / "conf.gro").read_text().split("\n")
+    text = []
+    for k, x in enumerate(frames):
+        text += [f"{head} t= {k}.0", count]
+        text += [a[:20] + "".join(f"{v:20.12f}" for v in row)
+                 for a, row in zip(atoms, dc.wrap(x, box))]
+        text.append(sides)
+    (tmp_path / "frames.gro").write_text("\n".join(text) + "\n")
+    dc.run(GMX, tmp_path, extra=["-rerun", "frames.gro"])
+    energy = dc.energies(GMX, tmp_path, "Quantum-En.")["Quantum En."]
+    assert len(energy) == len(frames)
+    for x, e in zip(frames, energy):
+        e_ref, _ = dc.rgpot_eval(EVAL, LJ_AR, symbols, (x - x[0] + 5.0) * 10, np.eye(3) * 100.0)
+        assert abs(e - e_ref * dc.KJ_PER_EV) <= 1e-8 * abs(e_ref * dc.KJ_PER_EV)
+
+
 def nve(work: Path, symbols, x, box, spec, dt, nsteps, temperature):
     mdp = {"integrator": "md-vv", "nsteps": nsteps, "dt": dt, "continuation": "no",
            "gen-vel": "yes", "gen-temp": temperature, "gen-seed": 7, "nstxout": 0,

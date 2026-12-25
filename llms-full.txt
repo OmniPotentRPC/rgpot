@@ -2532,8 +2532,9 @@ It compares `Quantum En.` and the `.trr` forces with `rgpot-eval` on the same
 frame for Lennard-Jones argon, Sutton-Chen platinum in a triclinic box, Tersoff
 silicon and the CuNi `EAMTable` alloy (with `-Dwith_eam_table=true`).
 It also checks the engine route, a QM subset, an isolated cluster with
-`CELL NONE`, a run on four OpenMP threads and the conserved energy of 2500-step
-NVE runs, and that bad inputs stop `mdrun`.
+`CELL NONE` in a run and in `mdrun -rerun` of frames far apart, a run on four
+OpenMP threads and the conserved energy of 2500-step NVE runs, and that bad
+inputs stop `mdrun`.
 The NVE runs use switched Lennard-Jones, Tersoff and `EAMTable`: `SuttonChen` is
 truncated without a switch, so its energy jumps when a pair crosses the cutoff.
 
@@ -40193,6 +40194,8 @@ image.
 Every link of the region has to be shorter than the gap between the region and
 its own image; otherwise the wrong image can join.
 After that each QM atom stays at the image nearest its previous position.
+When an atom lies further from there than an eighth of the least width of the
+box, as between the frames of `mdrun -rerun`, the region is made whole again.
 The region is centred in a cube with sides of at least 100 Angstrom and of twice
 the region's extent plus the cutoff plus 10 Angstrom.
 
@@ -43427,6 +43430,9 @@ towncrier marker.
 
 The GROMACS drop-in keeps a QM region longer than half the box whole with `CELL NONE`.
 Before, the first step put each atom at the image nearest the first atom, so the far end of a chain ended up on the wrong side and its forces were wrong.
+
+The GROMACS drop-in keeps an isolated QM region (`CELL NONE`) whole in every frame of `mdrun -rerun`.
+It placed each atom at the image nearest its position in the frame before, so a region that had moved or turned far between two frames came apart, and its energy and forces were wrong without an error.
 
 `meson test` in a tree that was only configured builds the engine libraries and programs that a test loads by their path. With Meson 1.7 or later the run builds only what its tests depend on, so `lj_engine` and `external_potentials` failed there until a full `meson compile`. The tests of OpenMM, LAMMPS, PLUMED, GROMACS, nblib and i-PI name the targets they load in the same way.
 

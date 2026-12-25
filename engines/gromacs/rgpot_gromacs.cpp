@@ -705,6 +705,26 @@ void makeWhole(const double rows[3][3], const double inv[3][3], std::vector<doub
   }
 }
 
+/// Moves every atom to the image nearest its last position. Returns false
+/// when an atom lies further from there than an eighth of the least width of
+/// the box: the last position then no longer tells the image, as between the
+/// frames of mdrun -rerun.
+bool followLast(const double rows[3][3], const double inv[3][3], const std::vector<double> &prev,
+                std::vector<double> &xyz) {
+  double width = std::numeric_limits<double>::infinity();
+  for (int a = 0; a < 3; ++a) {
+    width = std::min(width, 1.0 / std::hypot(inv[0][a], inv[1][a], inv[2][a]));
+  }
+  for (std::size_t i = 0; i < xyz.size(); i += 3) {
+    nearestImage(rows, inv, &prev[i], &xyz[i]);
+    if (!(std::hypot(xyz[i] - prev[i], xyz[i + 1] - prev[i + 1], xyz[i + 2] - prev[i + 2]) <=
+          0.125 * width)) {
+      return false;
+    }
+  }
+  return true;
+}
+
 // --- one evaluation ---------------------------------------------------
 
 void evaluate(Env *env) {
@@ -755,12 +775,9 @@ void evaluate(Env *env) {
   } else {
     // GROMACS puts every atom in the box, so a QM molecule can arrive split.
     // The first step makes the region whole; then each atom follows the image
-    // nearest its last position.
-    if (env->have_cell && env->have_prev) {
-      for (std::size_t i = 0; i < nq; ++i) {
-        nearestImage(rows, inv, &env->prev[3 * i], &env->xyz[3 * i]);
-      }
-    } else if (env->have_cell) {
+    // nearest its last position, until one jumps too far for that.
+    if (env->have_cell &&
+        !(env->have_prev && followLast(rows, inv, env->prev, env->xyz))) {
       makeWhole(rows, inv, env->xyz);
     }
     std::copy(env->xyz.begin(), env->xyz.end(), env->prev.begin());
