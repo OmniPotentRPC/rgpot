@@ -39,7 +39,8 @@
  * the process across all handles of the library. A host that wants
  * parallelism from a backend that reports 1 or 2 creates one handle per
  * worker (1 only). rgpot_engine_set_num_threads,
- * rgpot_engine_set_charge_spin, rgpot_engine_select_orbitals,
+ * rgpot_engine_set_charge_spin, rgpot_engine_set_periodic,
+ * rgpot_engine_select_orbitals,
  * rgpot_engine_set_callbacks, rgpot_engine_set_cache, rgpot_engine_hint
  * and rgpot_engine_destroy must not run concurrently with a call on the
  * same handle. rgpot_engine_last_error and
@@ -107,7 +108,7 @@ typedef int (*rgpot_engine_coord_transform)(void *user, long nAtoms,
  * minor 0, layout 1.
  */
 #define RGPOT_ENGINE_ABI_VERSION 1
-#define RGPOT_ENGINE_ABI_MINOR 11
+#define RGPOT_ENGINE_ABI_MINOR 12
 #define RGPOT_ENGINE_ABI_LAYOUT_REVISION 1
 
 #define RGPOT_ENGINE_OK 0
@@ -441,6 +442,29 @@ RGPOT_ENGINE_API int rgpot_engine_set_num_threads(RgpotEnginePot *pot,
  */
 RGPOT_ENGINE_API int rgpot_engine_set_charge_spin(RgpotEnginePot *pot,
                                                   int charge, int spin);
+
+/**
+ * Name the cell vectors the system repeats along, for every later evaluation
+ * on the handle (minor 12). periodic[k] is nonzero when the system repeats
+ * along row k of the box and 0 when that direction is open: a slab has one
+ * open direction, a wire two, a cluster three. A new handle repeats along all
+ * three, and three nonzero flags bring that back. The engine does not read the
+ * row of an open direction, so the host may leave it zero. The atoms are not
+ * wrapped along an open direction. Force, batch, Hessian-vector and Taylor-jet
+ * calls all follow the flags.
+ *
+ * Returns 0 on success, 1 for a NULL argument, and 3 for flags the backend
+ * cannot follow, with the reason in last_error; a refused call changes
+ * nothing. A backend that is not periodic accepts three zero flags and three
+ * nonzero ones, and answers the same for both. With open directions an
+ * evaluation returns 2 when a periodic row is zero or two periodic rows are
+ * parallel. Must not run concurrently with another call on the same handle.
+ *
+ * Optional symbol: a host looks it up, and an engine without it repeats every
+ * system along all three rows.
+ */
+RGPOT_ENGINE_API int rgpot_engine_set_periodic(RgpotEnginePot *pot,
+                                               const int periodic[3]);
 
 /**
  * Name the calculation the next force belongs to. A backend that keeps a
