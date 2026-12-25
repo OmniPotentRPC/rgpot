@@ -1876,8 +1876,8 @@ enum rgpot_status_t rgpot_rpc_server_start(const struct rgpot_potential_t *pot,
   =box: expected 9 values, got <m>= before the callback runs, and with a
   =callback forces: ...= message when a successful callback's forces tensor is
   not =3n= contiguous float64 values on the CPU.
-  A request whose units the server cannot convert fails with a message that names
-  the unit, before the callback runs.
+  A request whose units the server cannot convert fails with a message that
+  names the unit, before the callback runs.
   =RGPOT_INVALID_PARAMETER= for a NULL =pot= or =host=, or a host that is not
   UTF-8.
   =RGPOT_INTERNAL_ERROR= when the runtime cannot be created, or for a caught
