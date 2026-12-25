@@ -230,6 +230,7 @@ if mdi_enabled
             engines_rgpot_cxx,
         ],
         install: not meson.is_subproject(),
+        install_rpath: _rgpot_bin_rpath,
     )
 endif
 rgpot_eval = executable(
@@ -261,6 +262,7 @@ if has_ipi
         files('rgpot_ipi_driver.cpp'),
         dependencies: [pot_spec_dep, engines_rgpot_cxx],
         install: not meson.is_subproject(),
+        install_rpath: _rgpot_bin_rpath,
     )
     # Not a meson test: the timings in docs/orgmode/howto/ipi.org come from it.
     executable(
@@ -278,6 +280,7 @@ rgpot_lj = executable(
     include_directories: rgpot_inc,
     cpp_args: rgpot_consumer_args,
     install: not meson.is_subproject(),
+    install_rpath: _rgpot_bin_rpath,
 )
 test(
     'lj_eval',
@@ -373,6 +376,7 @@ lj_engine = shared_library(
     include_directories: rgpot_inc,
     cpp_args: rgpot_consumer_args + ['-DRGPOT_ENGINE_BUILD'],
     install: not meson.is_subproject(),
+    install_rpath: _rgpot_lib_rpath,
 )
 standalone_engine_plugins = [lj_engine]
 if potlibc_dep.found()
@@ -646,6 +650,7 @@ if plumed_opt.allowed()
             include_directories: [engines_inc, rgpot_inc],
             name_prefix: 'lib',
             install: not meson.is_subproject(),
+            install_rpath: _rgpot_lib_rpath,
         )
         plumed_exe = find_program('plumed', required: false)
         if python3_engines.found() and plumed_exe.found()
@@ -988,6 +993,7 @@ native_lj_engine = shared_library(
     include_directories: rgpot_inc,
     cpp_args: rgpot_consumer_args + ['-DRGPOT_ENGINE_BUILD'],
     install: not meson.is_subproject(),
+    install_rpath: _rgpot_lib_rpath,
 )
 standalone_engine_plugins += native_lj_engine
 # Loads liblj_engine.dll and libnative_lj_engine.dll, which import
@@ -1046,7 +1052,9 @@ if openmm_opt.allowed() and python3_engines.found()
                 include_directories: [rgpot_inc, openmm_inc],
                 cpp_args: rgpot_consumer_args + ['-DRGPOT_ENGINE_BUILD'],
                 build_rpath: openmm_libdir,
-                install_rpath: openmm_libdir,
+                install_rpath: ':'.join([_rgpot_lib_rpath, openmm_libdir]).strip(
+                    ':',
+                ),
                 install: not meson.is_subproject(),
                 # OpenMM platforms keep CUDA and OpenCL contexts and loaded
                 # plugins alive; a dlclose of the engine must not unmap them.
@@ -1106,7 +1114,7 @@ if openmm_opt.allowed() and python3_engines.found()
             openmm_abi_test = executable(
                 'test_openmm_abi',
                 files('openmm/test_openmm_abi.cpp'),
-                dependencies: [openmm_lib, engines_rgpot],
+                dependencies: [openmm_lib, engines_rgpot, thread_dep],
                 include_directories: [rgpot_inc, openmm_inc],
                 cpp_args: rgpot_consumer_args,
                 build_rpath: openmm_libdir,

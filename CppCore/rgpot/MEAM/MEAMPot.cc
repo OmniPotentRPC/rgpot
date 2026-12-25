@@ -414,6 +414,7 @@ void MEAMPot::forceImpl(const ForceInput &in, ForceOut *out) const {
       (in.box == nullptr && (m_periodic || m_stress))) {
     bad("null input buffer");
   }
+  requireFinitePositions(in, "MEAMPot");
 
   const MEAMModel &m = m_model;
   const int ne = static_cast<int>(m.size());
