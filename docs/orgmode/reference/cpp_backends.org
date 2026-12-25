@@ -429,8 +429,8 @@ void getParams(::NWChemParams::Builder out) const;
 
 - Inputs :: none.
 - Units :: none.
-- Outputs :: a 64-bit FNV-1a hash of the stored =NWChemParams= message, which holds
-  every field and the engine path.
+- Outputs :: a 64-bit FNV-1a hash of the stored =NWChemParams= message, which
+  holds every field and the engine path.
   =setParams= changes it.
   Instances that differ in one of these values get different result-cache keys.
 - Errors :: none.
@@ -1484,8 +1484,8 @@ void setMaxIterations(int iterations);
 
 - Inputs :: none.
 - Units :: none.
-- Outputs :: a 64-bit FNV-1a hash of the libxtb API version, the method, accuracy,
-  electronic temperature, iteration budget, charge, number of unpaired
+- Outputs :: a 64-bit FNV-1a hash of the libxtb API version, the method,
+  accuracy, electronic temperature, iteration budget, charge, number of unpaired
   electrons and the two limits for reuse of a wavefunction.
   It is read when asked, so a setter changes it at once.
   Instances that differ in one of these values get different result-cache keys.

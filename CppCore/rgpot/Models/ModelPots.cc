@@ -392,7 +392,10 @@ void AnalyticModelPot::hessianVectorImpl(const ForceInput &in, const double *v,
 }
 
 PotCaps AnalyticModelPot::caps() const noexcept {
-  return {.periodic = false, .analyticHvp = true};
+  // The coordinates go through fixed closures, which keep nothing.
+  return {.reentrancy = Reentrancy::SharedInstance,
+          .periodic = false,
+          .analyticHvp = true};
 }
 
 uint64_t AnalyticModelPot::paramsKey() const noexcept {

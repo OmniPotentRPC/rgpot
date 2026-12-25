@@ -1186,6 +1186,12 @@ The C ABI of these types is in [[file:nlist_abi.org][Neighbour-list C ABI]].
   =model_path= whose SHA-256 identifies the loaded model (empty without a model file), and the optional hooks =set_charge_spin(charge, spin)=, =set_num_threads(intra_op, inter_op)=, =select_orbitals(key)=
   and =copy_orbitals(from_key, to_key)=.
   An empty hook means the backend does not support that setting.
+  =range= is the distance, in Angstrom, beyond which two atoms do not interact,
+  or 0 for a kernel that keeps the nearest image and has no cutoff; the adapter
+  sizes the cell along an open direction by it, and refuses open directions when
+  it is empty.
+  =mirror= says that the kernel reflects the atoms in a plane through the
+  origin.
 - Errors :: =set_charge_spin= throws =Unsupported=, before changing anything,
   for a value it cannot take.
 

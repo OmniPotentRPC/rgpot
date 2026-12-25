@@ -17,7 +17,9 @@
 #include <iterator>
 #include <limits>
 #include <regex>
+#include <stdexcept>
 #include <string>
+#include <tuple>
 #include <type_traits>
 #include <vector>
 
@@ -414,6 +416,25 @@ TEST_CASE("D3Pot reads the species again when only the species change",
       REQUIRE_THAT(f_reused(i, k), WithinAbs(f_fresh(i, k), 1e-12));
     }
   }
+}
+
+TEST_CASE("D3Pot answers its last system after it refused another one",
+          "[d3]") {
+  AtomMatrix water(3, 3);
+  std::vector<int> atmtypes;
+  std::array<std::array<double, 3>, 3> box{};
+  fill_water(water, atmtypes, box);
+  rgpot::D3Pot pot;
+  const double want = std::get<0>(pot(water, atmtypes, box));
+
+  AtomMatrix one_point(2, 3);
+  for (size_t j = 0; j < 3; ++j) {
+    one_point(0, j) = one_point(1, j) = 0.0;
+  }
+  const std::vector<int> pair{8, 1};
+  REQUIRE_THROWS_AS(pot(one_point, pair, box), std::runtime_error);
+
+  CHECK_THAT(std::get<0>(pot(water, atmtypes, box)), WithinAbs(want, 1e-14));
 }
 
 TEST_CASE("D3Pot keys its results by every setting", "[d3][cache]") {
