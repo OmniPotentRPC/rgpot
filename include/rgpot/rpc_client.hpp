@@ -32,8 +32,10 @@
  * @ingroup rgpot_cpp
  */
 
+#include <cstddef>
 #include <cstdint>
 #include <string>
+#include <vector>
 
 #include "c_api.hpp"
 #include "errors.hpp"
@@ -139,7 +141,73 @@ public:
     return result;
   }
 
+  /**
+   * @brief Calculate many geometries in one call.
+   *
+   * The requests go to the server without waiting for the replies before
+   * them, so many cheap calculations pay for one round trip. Any server that
+   * serves @c calculate() serves a batch.
+   *
+   * @param inputs The atomic configurations, which may differ in size.
+   * @return One @c CalcResult for each input, in the same order.
+   * @throws rgpot::Error on RPC transport or server-side failure. The message
+   *         names the first configuration that failed, counted from 0.
+   */
+  std::vector<CalcResult> calculate_batch(const std::vector<InputSpec> &inputs) {
+    const auto views = c_structs(inputs);
+    std::vector<rgpot_force_out_t> outputs(inputs.size(),
+                                           rgpot_force_out_create());
+    std::vector<CalcResult> results(inputs.size());
+    detail::check_status(rgpot_rpc_calculate_batch(
+        handle_, views.data(), outputs.data(), views.size()));
+    for (std::size_t i = 0; i < outputs.size(); ++i) {
+      results[i].c_struct() = outputs[i];
+    }
+    return results;
+  }
+
+  /**
+   * @brief Compute many analytic Hessian-vector products in one call.
+   *
+   * @param inputs One atomic configuration for each product.
+   * @param directions One direction for each input, one after the other, with
+   *        three values for each atom.
+   * @return The products in the order of @p directions.
+   * @throws rgpot::Error when the sizes disagree, the server offers no
+   *         analytic product, or the transport or the server fails.
+   */
+  std::vector<double>
+  calculate_hvp_batch(const std::vector<InputSpec> &inputs,
+                      const std::vector<double> &directions) {
+    std::size_t atoms = 0;
+    for (const auto &input : inputs) {
+      atoms += input.n_atoms();
+    }
+    if (directions.size() != 3 * atoms) {
+      throw Error("calculate_hvp_batch: expected " + std::to_string(3 * atoms) +
+                  " direction values, got " +
+                  std::to_string(directions.size()));
+    }
+    const auto views = c_structs(inputs);
+    std::vector<double> products(directions.size());
+    detail::check_status(rgpot_rpc_calculate_hvp_batch(
+        handle_, views.data(), directions.data(), products.data(),
+        views.size()));
+    return products;
+  }
+
 private:
+  /// The C structs of @p inputs side by side. They borrow the tensors.
+  static std::vector<rgpot_force_input_t>
+  c_structs(const std::vector<InputSpec> &inputs) {
+    std::vector<rgpot_force_input_t> views;
+    views.reserve(inputs.size());
+    for (const auto &input : inputs) {
+      views.push_back(input.c_struct());
+    }
+    return views;
+  }
+
   rgpot_rpc_client_t *handle_ = nullptr; //!< Owned opaque RPC client handle.
 };
 

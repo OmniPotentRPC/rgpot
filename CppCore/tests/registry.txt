@@ -478,6 +478,7 @@ UmaProvenanceTest | tests metatomic | custom workdir=. | @metatomic
 SkalaPotTest | tests core rpc skala | custom suite=skala workdir=. | @skala
 PotentialHvpTest | tests core rust_core | unit potential_hvp_test PotentialHvpTest.cc | @rust_core
 PotentialHessianTest | tests core rust_core | unit potential_hessian_test PotentialHessianTest.cc | @rust_core
+RpcClientBatchTest | tests core rpc rust_core posix | unit rpc_client_batch_test RpcClientBatchTest.cc | @rust_core
 abi_core_symbols | rust_core linux | custom | @rust_core
 rgpot_so_exports | so_exports | custom | @rust_core
 EAMTableCAbiTest | tests rust_core | custom | @rust_core

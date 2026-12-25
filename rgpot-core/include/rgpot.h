@@ -63,7 +63,7 @@ typedef struct DLManagedTensorVersioned DLManagedTensorVersioned;
 /**
  * ABI minor of this build.
  */
-#define RGPOT_ABI_VERSION_MINOR 11
+#define RGPOT_ABI_VERSION_MINOR 12
 
 /**
  * Layout revision of this build.
@@ -1370,6 +1370,52 @@ enum rgpot_status_t
 rgpot_rpc_calculate_hvp(rgpot_rpc_client_t *client,
                         const struct rgpot_force_input_t *input,
                         const double *direction, double *product);
+#endif
+
+#if (defined(RGPOT_HAS_RPC) && defined(RGPOT_HAS_RPC))
+/**
+ * Calculate `n` geometries in one call.
+ *
+ * `outputs[i]` receives what `rgpot_rpc_calculate` returns for `inputs[i]`,
+ * and the geometries may differ in size. The requests go to the server
+ * without waiting for the replies before them, so many cheap calculations
+ * pay for one round trip. Any server that serves `rgpot_rpc_calculate`
+ * serves a batch.
+ *
+ * The batch succeeds as a whole: after an error, which names the first
+ * geometry that failed, counted from 0, no output is written. `n` may be 0.
+ *
+ * # Safety
+ *
+ * `client` must be null or a pointer from `rgpot_rpc_client_new`. `inputs`
+ * and `outputs` must be null or point at arrays of `n` structs, and the
+ * tensors of the inputs must stay valid for the call.
+ */
+enum rgpot_status_t
+rgpot_rpc_calculate_batch(rgpot_rpc_client_t *client,
+                          const struct rgpot_force_input_t *inputs,
+                          struct rgpot_force_out_t *outputs, uintptr_t n);
+#endif
+
+#if (defined(RGPOT_HAS_RPC) && defined(RGPOT_HAS_RPC))
+/**
+ * Compute `n` analytic Hessian-vector products in one call.
+ *
+ * `directions` holds one direction for each input, one after the other, and
+ * `products` receives the products in the same order. Give the same input
+ * several times for several directions at one geometry. The requests and the
+ * errors are those of `rgpot_rpc_calculate_batch`.
+ *
+ * # Safety
+ *
+ * `client` must be null or a pointer from `rgpot_rpc_client_new`. `inputs`
+ * must be null or point at `n` structs whose tensors stay valid for the
+ * call. `directions` and `products` must each be null or point to three
+ * doubles for every atom of all inputs together.
+ */
+enum rgpot_status_t rgpot_rpc_calculate_hvp_batch(
+    rgpot_rpc_client_t *client, const struct rgpot_force_input_t *inputs,
+    const double *directions, double *products, uintptr_t n);
 #endif
 
 #if (defined(RGPOT_HAS_RPC) && defined(RGPOT_HAS_RPC))
