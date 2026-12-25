@@ -1283,6 +1283,8 @@ jobs:
             -Dwith_eam_table=true -Dwith_python=true -Dwith_tests=true \
             --buildtype=release
           pixi run -e engines meson compile -C build
+          names="$(grep -o '^openmm_review_[^ ]*' CppCore/tests/registry.txt)"
+          mapfile -t review <<<"$names"
           tests=(
             lj_eval lj_engine capi_threads abi_symbols external_potentials
             NullForceAbiTest BuiltinPluginTest
@@ -1292,10 +1294,7 @@ jobs:
             gromacs_mdrun gromacs_unit_reference gromacs_dropin_api
             gromacs_host_release gromacs_host_release_token
             openmm_lj openmm_session openmm_abi openmm_analytic
-            openmm_review_equipartition openmm_review_mean-force
-            openmm_review_wall-energy openmm_review_metric-seed
-            openmm_review_seed-chunking openmm_review_wall-multi-bounce
-            openmm_review_off-plane-force openmm_review_openmm-constraints
+            "${review[@]}"
           )
           pixi run -e engines meson test -C build --print-errorlogs \
             "${tests[@]}" | tee build/engine-tests.txt
