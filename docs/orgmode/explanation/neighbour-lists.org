@@ -21,11 +21,24 @@ from coordinates it folded into the cell, and the walks measure it from the
 coordinates as given, so the two distances can differ in their last bits; the
 wider radius keeps every pair the walks would keep.
 
+A stored list takes a pair on linkcell's own distance while that distance is
+clearly inside the radius and no periodic face is closer than twice the radius,
+where the pair has no other image in reach.
+It measures the others from the coordinates as given: a pair within a few units
+in the last place of the radius, and every pair of a shorter cell.
+The list holds the same pairs either way.
+
 What a potential computes stays in rgpot.
-A row is reduced to its distinct partners and sorted by index.
+A row is reduced to its distinct partners and put in index order.
 The image of a pair is the one =Image= selects from the coordinates, and a walk
 keeps a pair when that image is inside the search radius.
 A stored list keeps the rows and releases the grid.
+A stored list is kept while every atom has moved by at most half the skin.
+A new box does not end it when the box brings no image into reach: any edge
+along an open axis, and, in an orthogonal cell, a periodic edge longer than the
+spread of the atoms along it by more than the search radius.
+A cluster in a box padded around its atoms therefore keeps its list while the
+box follows the atoms.
 A stream keeps the grid, which holds the bins and no pair, and reads rows from
 it a few thousand partners at a time.
 Both walk a row the same way, so a stream and a stored list give a potential the
@@ -146,7 +159,9 @@ The stored index of the classical potentials is built on the same slices.
 From 8192 atoms, with more than one thread requested, a stencil of at least 4096
 candidates and more candidates than atoms is joined in atom order.
 A shorter list stays on the calling thread.
-Each row is sorted by partner index, so the list matches one thread.
+There each pair is read once and filed under both of its atoms in turn, which
+puts every row in index order without a sort.
+A team reads whole rows and sorts them, so the list matches one thread.
 A build inside another OpenMP region may get one thread and returns the same
 list.
 There is no mutable global.

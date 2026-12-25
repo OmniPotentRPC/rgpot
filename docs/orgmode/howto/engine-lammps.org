@@ -159,7 +159,8 @@ every atom stays within half the skin of where it was at the last build.
 That move is measured to the nearest periodic image, so the atoms that the
 gather wraps back into the box through a face keep the list.
 A new box, as under =fix npt=, =fix deform=, =change_box= or the strains of
-=virial fd=, or another atom count rebuilds it.
+=virial fd=, or another atom count rebuilds it, except where the box is longer
+than the atoms by more than the range of the list on each side that changes.
 The list does not change the result: =EAMTable= with its skin gives the bits of
 =skin 0=, which rebuilds whenever an atom moves.
 

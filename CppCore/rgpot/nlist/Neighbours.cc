@@ -38,6 +38,22 @@ void invertCell(const double *cell, double inv[9], double dual_norm[3]);
 
 namespace {
 
+/// How far the atoms spread along Cartesian axis `axis`. NaN when a
+/// coordinate is NaN.
+double spanAlong(const double *xyz, std::size_t n, int axis) {
+  double low = xyz[axis];
+  double high = low;
+  for (std::size_t a = 0; a < n; ++a) {
+    const double x = xyz[3 * a + static_cast<std::size_t>(axis)];
+    if (!std::isfinite(x)) {
+      return std::numeric_limits<double>::quiet_NaN();
+    }
+    low = std::min(low, x);
+    high = std::max(high, x);
+  }
+  return high - low;
+}
+
 /// Partners a block of rows aims for before it is handed to a walk.
 constexpr std::size_t kBlockPartners = 4096;
 
@@ -56,6 +72,75 @@ __declspec(noinline)
 #endif
 double orthorhombicReciprocal(double len) {
   return 1.0 / len;
+}
+
+/// Whether a search can invert this cell. One it cannot is refused by the
+/// rebuild, which says why.
+bool invertible(const double *box9) {
+  double inv[9];
+  double dual_norm[3];
+  try {
+    invertCell(box9, inv, dual_norm);
+    return true;
+  } catch (const std::invalid_argument &) {
+    return false;
+  }
+}
+
+/// True when no pair is further apart along a periodic axis than one and a
+/// half edges, so the single cell `Image::Half` takes off is enough to
+/// bring every pair to its nearest image.
+bool halfFoldReaches(const double *xyz, std::size_t n, const double *box9,
+                     const bool periodic[3]) {
+  for (int k = 0; k < 3; ++k) {
+    if (periodic[k] && !(spanAlong(xyz, n, k) < 1.5 * box9[4 * k])) {
+      return false;
+    }
+  }
+  return true;
+}
+
+/// Writes the rows of a full list from its pairs `i < j`. `upper` holds
+/// the higher partners of atom 0, then of atom 1 and so on, in any order
+/// within an atom, and `count[i]` how many atom `i` has.
+///
+/// Atoms are filed under their partners in index order, first the lower
+/// partners of every atom and then, from those, the higher ones, so every
+/// row comes out in index order without a sort.
+void storeBothSides(const std::vector<std::int32_t> &upper,
+                    const std::vector<std::int32_t> &count,
+                    std::vector<std::int32_t> &off,
+                    std::vector<std::int32_t> &nbr) {
+  const std::size_t n = count.size();
+  std::vector<std::int32_t> next(n, 0);
+  for (const std::int32_t j : upper) {
+    ++next[static_cast<std::size_t>(j)];
+  }
+  off.resize(n + 1);
+  std::int32_t total = 0;
+  for (std::size_t a = 0; a < n; ++a) {
+    off[a] = total;
+    total += next[a] + count[a];
+    next[a] = off[a];
+  }
+  off[n] = total;
+  nbr.resize(static_cast<std::size_t>(total));
+  const std::int32_t *read = upper.data();
+  for (std::size_t i = 0; i < n; ++i) {
+    for (std::int32_t k = 0; k < count[i]; ++k) {
+      const auto j = static_cast<std::size_t>(*read++);
+      nbr[static_cast<std::size_t>(next[j]++)] = static_cast<std::int32_t>(i);
+    }
+  }
+  // The lower partners of `j` are all in place, and `next[j]` is the start
+  // of its higher ones. No atom below `j` gains a partner after `j`.
+  for (std::size_t j = 0; j < n; ++j) {
+    const std::int32_t end = off[j + 1] - count[j];
+    for (std::int32_t p = off[j]; p < end; ++p) {
+      const auto i = static_cast<std::size_t>(nbr[static_cast<std::size_t>(p)]);
+      nbr[static_cast<std::size_t>(next[i]++)] = static_cast<std::int32_t>(j);
+    }
+  }
 }
 
 } // namespace
@@ -127,6 +212,10 @@ std::uint64_t availableBytes() {
 struct Neighbours::Grid {
   const lc_row_ops *ops = nullptr;
   lc_row_grid *handle = nullptr;
+  /// A pair linkcell measures below this squared length is at its nearest
+  /// image and inside the search radius, whichever of the two libraries
+  /// measures it. Negative when no pair can be taken that way.
+  double sure2 = -1.0;
 
   Grid() = default;
   Grid(const Grid &) = delete;
@@ -138,8 +227,77 @@ struct Neighbours::Grid {
   }
 };
 
-bool Neighbours::reusable(const double *xyz, std::size_t n, const Spec &spec,
-                          bool same_cell) const {
+/// What the walks take from the box. `general` is set by the caller, and
+/// only when the walks fold with it.
+struct detail::ListBox {
+  double box[9]{};
+  double len[3]{};
+  double inv[3]{};
+  bool periodic[3]{};
+  MinimumImage general;
+};
+
+void Neighbours::swapBox(detail::ListBox &other) noexcept {
+  using std::swap;
+  swap(box_, other.box);
+  swap(len_, other.len);
+  swap(inv_, other.inv);
+  swap(periodic_, other.periodic);
+  swap(general_, other.general);
+}
+
+detail::ListBox Neighbours::listBox(const double *box9, const std::array<bool, 3> &periodic,
+                                    bool skewed) {
+  detail::ListBox next;
+  std::memcpy(next.box, box9, sizeof(next.box));
+  for (std::size_t k = 0; k < 3; ++k) {
+    next.len[k] = box9[4 * k];
+    // A periodic axis of an orthorhombic cell needs a length to fold by.
+    next.periodic[k] = periodic[k] && (skewed || next.len[k] > 0.0);
+    next.inv[k] = !skewed && next.periodic[k] ? orthorhombicReciprocal(next.len[k]) : 0.0;
+  }
+  return next;
+}
+
+bool Neighbours::coversBox(const double *box9, const Spec &spec) const {
+  // A search over every pair has no grid to save, and one that covered its
+  // cell may not have to look at every pair in the new one.
+  if (!built_ || everyPair() || ref_.empty() || detail::orthorhombicCell(box9) == skewed_) {
+    return false;
+  }
+  for (std::size_t k = 0; k < 3; ++k) {
+    const double *edge = box9 + 3 * k;
+    if (std::memcmp(box_ + 3 * k, edge, 3 * sizeof(double)) == 0) {
+      continue;
+    }
+    if (!std::isfinite(edge[0]) || !std::isfinite(edge[1]) || !std::isfinite(edge[2])) {
+      return false;
+    }
+    if (!spec.periodic[k]) {
+      // No image is taken along an open axis, whatever its vector.
+      if (skewed_ ? !invertible(box9) : !(box9[4 * k] > 0.0)) {
+        return false;
+      }
+      continue;
+    }
+    // Every pair the list was built from is inside the search as it
+    // stands or through an image of the old edge. The first kind is in the
+    // list for any edge, and an edge that keeps every image outside the
+    // search leaves no other kind.
+    if (skewed_) {
+      return false;
+    }
+    const double span = spanAlong(ref_.data(), n_, static_cast<int>(k));
+    const double slack =
+        64.0 * std::numeric_limits<double>::epsilon() * (span + box9[4 * k] + search_);
+    if (!(box9[4 * k] - span > search_ + slack)) {
+      return false;
+    }
+  }
+  return true;
+}
+
+bool Neighbours::reusable(const double *xyz, std::size_t n, const Spec &spec) const {
   if (!built_ || n != n_) {
     return false;
   }
@@ -149,7 +307,7 @@ bool Neighbours::reusable(const double *xyz, std::size_t n, const Spec &spec,
   key.image = spec.image;
   key.mode = spec.mode;
   key.periodic = spec.periodic;
-  if (!(key == key_) || !same_cell) {
+  if (!(key == key_)) {
     return false;
   }
   if (everyPair()) {
@@ -177,8 +335,9 @@ bool Neighbours::reusable(const double *xyz, std::size_t n, const Spec &spec,
   return true;
 }
 
-std::int64_t Neighbours::gridRows(std::int64_t begin, std::int64_t end, bool half,
-                                  RowBlock &block) const {
+template <typename Keep>
+std::int64_t Neighbours::readRows(std::int64_t begin, std::int64_t end, bool half,
+                                  RowBlock &block, const Keep &wanted) const {
   block.off.clear();
   block.nbr.clear();
   block.off.push_back(0);
@@ -187,6 +346,7 @@ std::int64_t Neighbours::gridRows(std::int64_t begin, std::int64_t end, bool hal
   // a row again from its start for every buffer the row does not fit in.
   struct Reader {
     RowBlock &block;
+    const Keep &wanted;
     std::int32_t open;
     std::exception_ptr failure;
 
@@ -210,10 +370,12 @@ std::int64_t Neighbours::gridRows(std::int64_t begin, std::int64_t end, bool hal
           return false;
         }
       }
-      block.nbr.push_back(read.j);
+      if (wanted(read)) {
+        block.nbr.push_back(read.j);
+      }
       return true;
     }
-  } reader{block, static_cast<std::int32_t>(begin), nullptr};
+  } reader{block, wanted, static_cast<std::int32_t>(begin), nullptr};
   const std::int32_t status = grid.ops->rows(
       grid.handle, static_cast<std::uint64_t>(begin),
       static_cast<std::uint64_t>(end), half ? 1 : 0,
@@ -241,33 +403,117 @@ std::int64_t Neighbours::gridRows(std::int64_t begin, std::int64_t end, bool hal
   return reader.open;
 }
 
+std::int64_t Neighbours::gridRows(std::int64_t begin, std::int64_t end, bool half,
+                                  RowBlock &block) const {
+  return readRows(begin, end, half, block, [](const lc_row &) { return true; });
+}
+
+template <typename Inside>
+void Neighbours::upperRows(double sure2, const Inside &inside,
+                           std::vector<std::int32_t> &upper,
+                           std::vector<std::int32_t> &count) const {
+  struct Reader {
+    const double sure2;
+    const Inside &inside;
+    std::vector<std::int32_t> &upper;
+    std::int32_t *count;
+    /// The last atom that measured each partner, so a partner met through
+    /// several images is measured and kept once.
+    std::vector<std::int32_t> seen;
+    std::exception_ptr failure;
+
+    void take(const lc_row &read) {
+      if (!(read.dist2 < sure2)) {
+        auto &last = seen[static_cast<std::size_t>(read.j)];
+        if (last == read.i) {
+          return;
+        }
+        last = read.i;
+        if (!inside(read.i, read.j)) {
+          return;
+        }
+      }
+      upper.push_back(read.j);
+      ++count[read.i];
+    }
+  } reader{sure2, inside, upper, count.data(), std::vector<std::int32_t>(n_, -1), nullptr};
+  const std::int32_t status = grid_->ops->rows(
+      grid_->handle, 0, static_cast<std::uint64_t>(n_), 1,
+      [](void *user, const lc_row *read) -> std::int32_t {
+        auto &target = *static_cast<Reader *>(user);
+        // An exception must not cross the library.
+        try {
+          target.take(*read);
+          return 0;
+        } catch (...) {
+          target.failure = std::current_exception();
+          return 1;
+        }
+      },
+      &reader);
+  if (reader.failure) {
+    std::rethrow_exception(reader.failure);
+  }
+  if (status != LC_STATUS_OK) {
+    throw std::runtime_error(std::string("linkcell: ") + detail::linkcellError(*grid_->ops));
+  }
+}
+
 void Neighbours::buildStored(std::uint64_t bound) {
   const double search2 = search_ * search_;
   const auto n = static_cast<std::int64_t>(n_);
-  // The partners of atom `a` that the selected image puts inside the
-  // search radius, appended to `out` in the order given.
-  auto keep = [&](std::int64_t a, std::int32_t j, std::vector<std::int32_t> &out) {
+  // Whether the selected image puts the pair inside the search radius. A
+  // general cell can tie two images, so the lower atom measures the pair
+  // for both, as it does in the walks.
+  auto inside = [&](std::int32_t a, std::int32_t b) {
     double dx = 0;
     double dy = 0;
     double dz = 0;
-    if (!foldPairWithin(static_cast<std::int32_t>(a), j, search2, dx, dy, dz)) {
-      return;
-    }
-    if (dx * dx + dy * dy + dz * dz <= search2) {
-      out.push_back(j);
-    }
+    return foldPairWithin(std::min(a, b), std::max(a, b), search2, dx, dy, dz) &&
+           dx * dx + dy * dy + dz * dz <= search2;
   };
-  // Rows of the atoms in `[begin, end)`: their kept partners in `nbr`,
-  // row after row, and each row's length in `count`.
+  // linkcell's own distance decides every pair but those near the radius.
+  // There the last bits count, and the walks measure from the coordinates
+  // as given.
+  const double sure2 = grid_ ? grid_->sure2 : -1.0;
+  // A region costs more than a short gather. The pair kernels use 4096
+  // before they thread a half list, and a dilute system reports about one
+  // candidate per atom, so the gather stays serial unless the bound holds
+  // more candidates than atoms.
+  constexpr std::uint64_t kMinParallelCandidates = 4096;
+  const bool worth = bound >= kMinParallelCandidates && bound > n_;
+  const int nt = worth ? teamSize(n_, kTeamMinAtoms) : 1;
+  if (nt <= 1) {
+    std::vector<std::int32_t> upper;
+    std::vector<std::int32_t> count(n_, 0);
+    if (grid_) {
+      upperRows(sure2, inside, upper, count);
+    } else {
+      for (std::int64_t a = 0; a < n; ++a) {
+        const std::size_t before = upper.size();
+        for (std::int64_t b = a + 1; b < n; ++b) {
+          if (inside(static_cast<std::int32_t>(a), static_cast<std::int32_t>(b))) {
+            upper.push_back(static_cast<std::int32_t>(b));
+          }
+        }
+        count[static_cast<std::size_t>(a)] =
+            static_cast<std::int32_t>(upper.size() - before);
+      }
+    }
+    storeBothSides(upper, count, off_, nbr_);
+    return;
+  }
+  // The partners of the atoms in `[begin, end)` in `nbr`, row after row,
+  // and each row's length in `count`.
   auto gather = [&](std::int64_t begin, std::int64_t end, std::vector<std::int32_t> &nbr,
                     std::vector<std::int32_t> &count) {
     count.assign(static_cast<std::size_t>(end - begin), 0);
     if (!grid_) {
       for (std::int64_t a = begin; a < end; ++a) {
         const std::size_t before = nbr.size();
-        for (std::int64_t j = 0; j < n; ++j) {
-          if (j != a) {
-            keep(a, static_cast<std::int32_t>(j), nbr);
+        for (std::int64_t b = 0; b < n; ++b) {
+          if (b != a && inside(static_cast<std::int32_t>(a), static_cast<std::int32_t>(b))) {
+            nbr.push_back(static_cast<std::int32_t>(b));
           }
         }
         count[static_cast<std::size_t>(a - begin)] =
@@ -277,26 +523,18 @@ void Neighbours::buildStored(std::uint64_t bound) {
     }
     RowBlock block;
     for (std::int64_t i = begin; i < end;) {
-      const std::int64_t next = gridRows(i, end, false, block);
+      const std::int64_t next =
+          readRows(i, end, false, block, [&](const lc_row &read) {
+            return read.dist2 < sure2 || inside(read.i, read.j);
+          });
+      nbr.insert(nbr.end(), block.nbr.begin(), block.nbr.end());
       for (std::int64_t a = i; a < next; ++a) {
         const auto k = static_cast<std::size_t>(a - i);
-        const std::size_t before = nbr.size();
-        for (std::int32_t p = block.off[k]; p < block.off[k + 1]; ++p) {
-          keep(a, block.nbr[static_cast<std::size_t>(p)], nbr);
-        }
-        count[static_cast<std::size_t>(a - begin)] =
-            static_cast<std::int32_t>(nbr.size() - before);
+        count[static_cast<std::size_t>(a - begin)] = block.off[k + 1] - block.off[k];
       }
       i = next;
     }
   };
-  // A region costs more than a short gather. The pair kernels use 4096
-  // before they thread a half list, and a dilute system reports about one
-  // candidate per atom, so the gather stays serial unless the bound holds
-  // more candidates than atoms.
-  constexpr std::uint64_t kMinParallelCandidates = 4096;
-  const bool worth = bound >= kMinParallelCandidates && bound > n_;
-  const int nt = worth ? teamSize(n_, kTeamMinAtoms) : 1;
   // One buffer per slice, written only by the slice that owns it. Joining
   // in slice order is the atom order of one thread, and each row is in
   // index order, so the list does not depend on the slice count.
@@ -304,16 +542,12 @@ void Neighbours::buildStored(std::uint64_t bound) {
     std::vector<std::int32_t> nbr;
     std::vector<std::int32_t> count;
   };
-  std::vector<Part> parts(static_cast<std::size_t>(nt < 1 ? 1 : nt));
-  if (nt <= 1) {
-    gather(0, n, parts[0].nbr, parts[0].count);
-  } else {
-    forEachSlice(nt, [&](int t) {
-      const auto range = partition(n, t, nt);
-      auto &part = parts[static_cast<std::size_t>(t)];
-      gather(range.begin, range.end, part.nbr, part.count);
-    });
-  }
+  std::vector<Part> parts(static_cast<std::size_t>(nt));
+  forEachSlice(nt, [&](int t) {
+    const auto range = partition(n, t, nt);
+    auto &part = parts[static_cast<std::size_t>(t)];
+    gather(range.begin, range.end, part.nbr, part.count);
+  });
   std::size_t total = 0;
   for (const Part &part : parts) {
     total += part.nbr.size();
@@ -337,7 +571,23 @@ void Neighbours::buildStored(std::uint64_t bound) {
 void Neighbours::update(const double *xyz, std::size_t n, const double *box9,
                         const Spec &spec) {
   const bool same_cell = built_ && std::memcmp(box_, box9, sizeof(box_)) == 0;
-  if (reusable(xyz, n, spec, same_cell)) {
+  bool keep = false;
+  if (same_cell) {
+    keep = reusable(xyz, n, spec);
+  } else if (coversBox(box9, spec)) {
+    // The moves are measured in the new box, which is put back when the
+    // list cannot be kept.
+    detail::ListBox next = listBox(box9, spec.periodic, skewed_);
+    if (use_general_) {
+      next.general = MinimumImage(box9, spec.periodic);
+    }
+    swapBox(next);
+    keep = reusable(xyz, n, spec);
+    if (!keep) {
+      swapBox(next);
+    }
+  }
+  if (keep) {
     (void)generation();
     xyz_ = xyz;
     reused_ = true;
@@ -349,15 +599,11 @@ void Neighbours::update(const double *xyz, std::size_t n, const double *box9,
   const bool skewed = same_cell ? skewed_ : !detail::orthorhombicCell(box9);
   const bool next_use_general = skewed || spec.image == Image::General;
   const bool same_general = same_cell && use_general_ && key_.periodic == spec.periodic;
-  MinimumImage next_general = !next_use_general ? MinimumImage{}
-                              : same_general    ? general_
-                                                : MinimumImage(box9, spec.periodic);
-  bool next_periodic[3]{};
-  for (int k = 0; k < 3; ++k) {
-    // A periodic axis of an orthorhombic cell needs a length to fold by.
-    next_periodic[k] =
-        spec.periodic[static_cast<std::size_t>(k)] && (skewed || box9[4 * k] > 0.0);
+  detail::ListBox next_box = listBox(box9, spec.periodic, skewed);
+  if (next_use_general) {
+    next_box.general = same_general ? general_ : MinimumImage(box9, spec.periodic);
   }
+  const bool *next_periodic = next_box.periodic;
   double next_search = spec.cutoff + spec.skin;
   if (!(next_search > 0.0)) {
     next_search = 0.0;
@@ -415,6 +661,9 @@ void Neighbours::update(const double *xyz, std::size_t n, const double *box9,
           detail::buildGrid(xyz, n, box9, next_periodic, next_search, true);
       next_grid->ops = built.ops;
       next_grid->handle = built.handle;
+      if (spec.image != Image::Half || skewed || halfFoldReaches(xyz, n, box9, next_periodic)) {
+        next_grid->sure2 = built.sure2;
+      }
       if (built.cannot_bin) {
         // A cell too long for its bins, or atoms too far apart for a bin
         // index, is walked as one bin: every pair is a candidate, as in a
@@ -448,20 +697,10 @@ void Neighbours::update(const double *xyz, std::size_t n, const double *box9,
     xyz_ = xyz;
     reused_ = false;
     n_ = n;
-    std::memcpy(box_, box9, sizeof(box_));
-    len_[0] = box9[0];
-    len_[1] = box9[4];
-    len_[2] = box9[8];
-    for (int k = 0; k < 3; ++k) {
-      periodic_[k] = next_periodic[k];
-      inv_[k] = !skewed && periodic_[k] && len_[k] > 0.0
-                    ? orthorhombicReciprocal(len_[k])
-                    : 0.0;
-    }
+    swapBox(next_box);
     skewed_ = skewed;
     image_ = spec.image;
     use_general_ = next_use_general;
-    general_ = std::move(next_general);
     search_ = next_search;
     key_.cutoff = spec.cutoff;
     key_.skin = spec.skin;

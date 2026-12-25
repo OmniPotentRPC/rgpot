@@ -165,16 +165,24 @@ struct Spec {
   return withinSkin(reference, current, n, skin - corner);
 }
 
+namespace detail {
+/// What the walks of a list take from the box. Defined with the list.
+struct ListBox;
+} // namespace detail
+
 /// Candidate pairs around one configuration.
 ///
 /// A stored list is reused while every atom has moved by at most half
-/// the skin, and the cell, the count and the spec are unchanged. The
+/// the skin, and the cell, the count and the spec are unchanged. A new
+/// edge along an open axis counts as the same cell, and so does a new
+/// length of a periodic edge of an orthorhombic cell that keeps every
+/// image outside the search, as in a box padded around a cluster. The
 /// list holds partner indices only and every walk takes the image from
 /// the current coordinates, so the move is measured to the nearest
 /// periodic image of the reference position: an atom wrapped back
 /// through a face of the cell has moved by its small step, not by a
-/// cell vector. Skin 0 reuses the list only when the coordinates and
-/// the cell match.
+/// cell vector. Skin 0 reuses the list only when the coordinates
+/// match.
 ///
 /// An infinite cutoff or skin makes every pair a candidate. Such an
 /// update searches nothing and stores nothing, in any mode: each walk
@@ -484,8 +492,14 @@ private:
   /// grid is read. Each row keeps the partners the selected image puts
   /// inside the search radius.
   void buildStored(std::uint64_t bound);
-  [[nodiscard]] bool reusable(const double *xyz, std::size_t n,
-                              const Spec &spec, bool same_cell) const;
+  /// Whether the list serves these coordinates in the box it holds.
+  [[nodiscard]] bool reusable(const double *xyz, std::size_t n, const Spec &spec) const;
+  void swapBox(detail::ListBox &other) noexcept;
+  [[nodiscard]] static detail::ListBox listBox(const double *box9, const std::array<bool, 3> &periodic,
+                                               bool skewed);
+  /// Whether the list holds every pair that the coordinates it was built
+  /// from have inside the search in the box `box9` as well.
+  [[nodiscard]] bool coversBox(const double *box9, const Spec &spec) const;
   void fold(double &dx, double &dy, double &dz) const;
 
   /// Reads the rows of atoms from `begin` on into `block`, whole rows
@@ -495,6 +509,18 @@ private:
   /// read of the library fills a buffer of pairs.
   RGPOT_NLIST_API std::int64_t gridRows(std::int64_t begin, std::int64_t end, bool half,
                                         RowBlock &block) const;
+
+  /// `gridRows` over the pairs `wanted` accepts.
+  template <typename Keep>
+  std::int64_t readRows(std::int64_t begin, std::int64_t end, bool half, RowBlock &block,
+                        const Keep &wanted) const;
+
+  /// The kept partners above each atom, atom after atom, appended to
+  /// `upper`, and how many each atom has. `inside` measures the pairs that
+  /// linkcell does not put below `sure2`.
+  template <typename Inside>
+  void upperRows(double sure2, const Inside &inside, std::vector<std::int32_t> &upper,
+                 std::vector<std::int32_t> &count) const;
 
   /// The pairs of atom `self` with the partners `[lo, hi)`, which are in
   /// increasing index order. With `Filter` a pair is passed on only
