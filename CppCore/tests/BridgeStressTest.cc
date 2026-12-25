@@ -3,8 +3,11 @@
 #include <atomic>
 #include <capnp/ez-rpc.h>
 #include <catch2/catch_all.hpp>
+#include <chrono>
 #include <cstdint>
+#include <future>
 #include <limits>
+#include <memory>
 #include <random>
 #include <string>
 #include <thread>
@@ -145,7 +148,7 @@ namespace {
 // Passes the capabilities handshake, then answers calculate as scripted.
 class ScriptedServer final : public Potential::Server {
 public:
-  enum class Mode { Fail, ShortForces };
+  enum class Mode { Answer, Fail, ShortForces };
   explicit ScriptedServer(Mode mode) : mode_(mode) {}
 
   kj::Promise<void> getCapabilities(GetCapabilitiesContext context) override {
@@ -163,7 +166,9 @@ public:
     }
     auto result = context.getResults().initResult();
     result.setEnergy(1.5);
-    result.initForces(3);
+    result.initForces(mode_ == Mode::Answer
+                          ? context.getParams().getFip().getPos().size()
+                          : 3);
     return kj::READY_NOW;
   }
 
@@ -174,11 +179,49 @@ private:
 // The server shares this thread's event loop with the bridge client, which
 // drives it while it waits for the reply.
 struct InProcessServer {
-  explicit InProcessServer(ScriptedServer::Mode mode)
-      : server(kj::heap<ScriptedServer>(mode), "127.0.0.1", 0),
+  explicit InProcessServer(ScriptedServer::Mode mode, unsigned at = 0)
+      : server(kj::heap<ScriptedServer>(mode), "127.0.0.1", at),
         port(server.getPort().wait(server.getWaitScope())) {}
   capnp::EzRpcServer server;
   unsigned port;
+};
+
+// Counts the calculations and answers none of them.
+class SilentServer final : public Potential::Server {
+public:
+  SilentServer(std::atomic<int> &calls, kj::Own<kj::PromiseFulfiller<void>> got)
+      : calls_(calls), got_(kj::mv(got)) {}
+
+  kj::Promise<void> getCapabilities(GetCapabilitiesContext context) override {
+    auto caps = context.getResults().initCapabilities();
+    auto ops = caps.initOperations(2);
+    ops.set(0, ::Capabilities::Operation::ENERGY);
+    ops.set(1, ::Capabilities::Operation::FORCES);
+    rgpot::abi::fill_compatibility(caps);
+    return kj::READY_NOW;
+  }
+
+  kj::Promise<void> calculate(CalculateContext) override {
+    ++calls_;
+    got_->fulfill();
+    return kj::NEVER_DONE;
+  }
+
+private:
+  std::atomic<int> &calls_;
+  kj::Own<kj::PromiseFulfiller<void>> got_;
+};
+
+// Two hydrogen atoms in a box.
+struct Dimer {
+  int32_t calculate(PotClient *client) {
+    return pot_calculate(client, 2, pos, atmnrs, box, &energy, forces);
+  }
+  int32_t atmnrs[2] = {1, 1};
+  double pos[6] = {0.0, 0.0, 0.0, 0.74, 0.0, 0.0};
+  double box[9] = {10, 0, 0, 0, 10, 0, 0, 0, 10};
+  double energy = 0;
+  double forces[6] = {0};
 };
 
 } // namespace
@@ -212,6 +255,73 @@ TEST_CASE("Bridge reports server-side failures as errors",
     CHECK(pot_calculate(client, 2, pos, atmnrs, box, &eng, forces) == -2);
     CHECK(std::string(pot_get_last_error(client)) ==
           "Server returned force array of incorrect size");
+    pot_client_free(client);
+  }
+}
+
+TEST_CASE("A bridge client outlives the server it talks to",
+          "[bridge][reconnect]") {
+  using Catch::Matchers::ContainsSubstring;
+  Dimer dimer;
+
+  SECTION("the server restarts between two calculations") {
+    auto server =
+        std::make_unique<InProcessServer>(ScriptedServer::Mode::Answer);
+    const unsigned port = server->port;
+    PotClient *client = pot_client_init("127.0.0.1", static_cast<int32_t>(port));
+    REQUIRE(client != nullptr);
+    CHECK(dimer.calculate(client) == 0);
+
+    server.reset();
+    CHECK(dimer.calculate(client) != 0);
+    CHECK_THAT(pot_get_last_error(client), !Catch::Matchers::Equals(""));
+
+    server = std::make_unique<InProcessServer>(ScriptedServer::Mode::Answer,
+                                               port);
+    CHECK(dimer.calculate(client) == 0);
+    server.reset();
+    server = std::make_unique<InProcessServer>(ScriptedServer::Mode::Answer,
+                                               port);
+    dimer.energy = 0;
+    CHECK(dimer.calculate(client) == 0);
+    INFO(pot_get_last_error(client));
+    CHECK(dimer.energy == 1.5);
+    pot_client_free(client);
+  }
+
+  SECTION("the server ends during a calculation, which is not repeated") {
+    std::atomic<int> calls{0};
+    std::promise<unsigned> listening;
+    std::thread host([&] {
+      auto got = kj::newPromiseAndFulfiller<void>();
+      capnp::EzRpcServer server(
+          kj::heap<SilentServer>(calls, kj::mv(got.fulfiller)), "127.0.0.1", 0);
+      listening.set_value(server.getPort().wait(server.getWaitScope()));
+      got.promise.wait(server.getWaitScope());
+      std::this_thread::sleep_for(std::chrono::milliseconds(100));
+    });
+    PotClient *client = pot_client_init(
+        "127.0.0.1", static_cast<int32_t>(listening.get_future().get()));
+    REQUIRE(client != nullptr);
+    CHECK(dimer.calculate(client) == -1);
+    host.join();
+    CHECK_THAT(pot_get_last_error(client), ContainsSubstring("connection to"));
+    CHECK(calls == 1);
+    pot_client_free(client);
+  }
+
+  SECTION("a second thread is refused with a message") {
+    InProcessServer server(ScriptedServer::Mode::Answer);
+    PotClient *client =
+        pot_client_init("127.0.0.1", static_cast<int32_t>(server.port));
+    REQUIRE(client != nullptr);
+    CHECK(dimer.calculate(client) == 0);
+    int32_t status = 0;
+    std::thread([&] { status = Dimer{}.calculate(client); }).join();
+    CHECK(status == -1);
+    CHECK_THAT(pot_get_last_error(client),
+               ContainsSubstring("one client per thread"));
+    CHECK(dimer.calculate(client) == 0);
     pot_client_free(client);
   }
 }

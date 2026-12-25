@@ -30,11 +30,19 @@ extern "C" {
 
 /**
  * @brief Opaque handle to the client context.
+ *
+ * A client keeps one connection between calculations. When the server closed
+ * it, for example in a restart, the next calculation opens another one. When
+ * it breaks while a calculation waits for its answer, that calculation fails
+ * and the next one connects again; no geometry is sent a second time.
+ *
+ * A client belongs to the thread of its first calculation. Use one client per
+ * thread; a calculation from another thread fails with a message.
  */
 typedef struct PotClient PotClient;
 
 /**
- * @brief Initializes the RPC client connection.
+ * @brief Creates a client. The first calculation connects to the server.
  * @param host Target server hostname or IP address.
  * @param port Network port of the potential server.
  * @return Pointer to the client context or @c NULL on failure.
