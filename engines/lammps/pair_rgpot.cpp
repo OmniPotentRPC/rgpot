@@ -53,6 +53,12 @@
 // gather and mode domain force one (domain stops at init when the
 // potential cannot use it).
 //
+// The gather path sees the periodic box and not the neighbour list, so it
+// would count the pairs that special_bonds or neigh_modify exclude keep
+// off the list, and the images along z of a two dimensional run. In such
+// a run mode auto takes the domain path on one rank too, and stops at
+// init when the potential has none.
+//
 // The global virial is -V sigma from the backend's Cauchy stress. The
 // Cauchy request is that global virial only: not the strain difference,
 // and only when the potential advertises stress. When the backend returns
@@ -88,6 +94,7 @@
 #include "domain.h"
 #include "error.h"
 #include "force.h"
+#include "group.h"
 #include "lammpsplugin.h"
 #include "memory.h"
 #include "neigh_list.h"
@@ -170,6 +177,11 @@ class PairRgpot : public Pair {
                     char *why);
   // Empty when the domain path can be used, else why not.
   std::string domain_refusal() const;
+  // Empty when the whole box holds the pairs LAMMPS wants, else why not.
+  // Collective.
+  std::string gather_refusal();
+  bool excluded_pairs();
+  bool special_pairs_left_out();
   void compute_gather();
   void compute_domain();
 };
@@ -366,6 +378,121 @@ std::string PairRgpot::domain_refusal() const {
   return {};
 }
 
+/// True when neigh_modify exclude covers a pair of atoms this style sees. An
+/// atom and its own image count as a pair.
+bool PairRgpot::excluded_pairs() {
+  for (int m = 0; m < neighbor->nex_type; ++m) {
+    if (type_z[static_cast<std::size_t>(neighbor->ex1_type[m])] != 0 &&
+        type_z[static_cast<std::size_t>(neighbor->ex2_type[m])] != 0) {
+      return true;
+    }
+  }
+  const auto seen_in = [this](int i, int igroup) {
+    return type_z[static_cast<std::size_t>(atom->type[i])] != 0 &&
+           (atom->mask[i] & group->bitmask[igroup]) != 0;
+  };
+  for (int m = 0; m < neighbor->nex_group; ++m) {
+    int mine[2] = {0, 0};
+    for (int i = 0; i < atom->nlocal; ++i) {
+      mine[0] |= seen_in(i, neighbor->ex1_group[m]) ? 1 : 0;
+      mine[1] |= seen_in(i, neighbor->ex2_group[m]) ? 1 : 0;
+    }
+    int any[2] = {0, 0};
+    MPI_Allreduce(mine, any, 2, MPI_INT, MPI_MAX, world);
+    if (any[0] != 0 && any[1] != 0) {
+      return true;
+    }
+  }
+  // LAMMPS refuses a molecule exclusion without molecule IDs later in init.
+  for (int m = 0; m < neighbor->nex_mol && atom->molecule_flag != 0; ++m) {
+    // The largest molecule ID and minus the smallest.
+    tagint mine[2] = {-MAXTAGINT, -MAXTAGINT};
+    for (int i = 0; i < atom->nlocal; ++i) {
+      if (seen_in(i, neighbor->ex_mol_group[m])) {
+        mine[0] = std::max(mine[0], atom->molecule[i]);
+        mine[1] = std::max(mine[1], -atom->molecule[i]);
+      }
+    }
+    tagint all[2] = {0, 0};
+    MPI_Allreduce(mine, all, 2, MPI_LMP_TAGINT, MPI_MAX, world);
+    const bool seen = all[0] != -MAXTAGINT;
+    if (seen && (neighbor->ex_mol_intra[m] != 0 || all[0] != -all[1])) {
+      return true;
+    }
+  }
+  return false;
+}
+
+/// True when special_bonds keeps a pair of atoms this style sees off the
+/// neighbour list. As in Neighbor::init, that takes a zero LJ and a zero
+/// Coulomb weight and no KSpace solver.
+bool PairRgpot::special_pairs_left_out() {
+  if (atom->molecular == Atom::ATOMIC || force->kspace != nullptr) {
+    return false;
+  }
+  bool removed[4] = {};
+  for (int k = 1; k <= 3; ++k) {
+    removed[k] = force->special_lj[k] == 0.0 && force->special_coul[k] == 0.0;
+  }
+  if (!removed[1] && !removed[2] && !removed[3]) {
+    return false;
+  }
+  std::vector<tagint> partners;
+  int found = 0;
+  for (int i = 0; i < atom->nlocal; ++i) {
+    if (type_z[static_cast<std::size_t>(atom->type[i])] == 0) {
+      continue;
+    }
+    if (atom->molecular == Atom::TEMPLATE) {
+      // The bonds are in the template, not on the atoms.
+      found |= atom->molindex[i] >= 0 ? 1 : 0;
+      continue;
+    }
+    int first = 0;
+    for (int k = 1; k <= 3; ++k) {
+      const int last = atom->nspecial[i][k - 1];
+      if (removed[k]) {
+        partners.insert(partners.end(), atom->special[i] + first, atom->special[i] + last);
+      }
+      first = last;
+    }
+  }
+  // A partner can be on another rank, and only its owner knows its type.
+  std::sort(partners.begin(), partners.end());
+  partners.erase(std::unique(partners.begin(), partners.end()), partners.end());
+  int nmine = static_cast<int>(partners.size());
+  std::vector<int> counts(static_cast<std::size_t>(comm->nprocs));
+  MPI_Allgather(&nmine, 1, MPI_INT, counts.data(), 1, MPI_INT, world);
+  std::vector<int> displs(counts.size(), 0);
+  std::partial_sum(counts.begin(), counts.end() - 1, displs.begin() + 1);
+  std::vector<tagint> all(static_cast<std::size_t>(displs.back() + counts.back()));
+  MPI_Allgatherv(partners.data(), nmine, MPI_LMP_TAGINT, all.data(), counts.data(), displs.data(),
+                 MPI_LMP_TAGINT, world);
+  std::sort(all.begin(), all.end());
+  for (int i = 0; i < atom->nlocal && found == 0; ++i) {
+    if (type_z[static_cast<std::size_t>(atom->type[i])] != 0 &&
+        std::binary_search(all.begin(), all.end(), atom->tag[i])) {
+      found = 1;
+    }
+  }
+  int any = 0;
+  MPI_Allreduce(&found, &any, 1, MPI_INT, MPI_MAX, world);
+  return any != 0;
+}
+
+std::string PairRgpot::gather_refusal() {
+  if (domain->dimension == 2) {
+    return "the run is two dimensional";
+  }
+  if (excluded_pairs()) {
+    return "neigh_modify exclude leaves out pairs of its atoms";
+  }
+  if (special_pairs_left_out()) {
+    return "special_bonds leaves out bonded pairs of its atoms";
+  }
+  return {};
+}
+
 void PairRgpot::init_style() {
   if (strcmp(update->unit_style, "metal") != 0) {
     error->all(FLERR, "pair_style rgpot needs units metal, not units {}", update->unit_style);
@@ -380,8 +507,14 @@ void PairRgpot::init_style() {
   if (mode == Mode::Domain && !refusal.empty()) {
     error->all(FLERR, "pair_style rgpot mode domain: {}", refusal);
   }
+  const std::string needs_list = gather_refusal();
+  if (!needs_list.empty() && mode != Mode::Domain && (mode == Mode::Gather || !refusal.empty())) {
+    error->all(FLERR, "pair_style rgpot cannot evaluate the whole box, because {}; {}", needs_list,
+               refusal.empty() ? "use mode auto or domain" : refusal);
+  }
   // One rank has nothing to split.
-  use_domain = mode == Mode::Domain || (mode == Mode::Auto && refusal.empty() && comm->nprocs > 1);
+  use_domain = mode == Mode::Domain || (mode == Mode::Auto && refusal.empty() &&
+                                        (comm->nprocs > 1 || !needs_list.empty()));
   if (!use_domain && atom->natoms > MAXSMALLINT) {
     error->all(FLERR, "pair_style rgpot: too many atoms");
   }

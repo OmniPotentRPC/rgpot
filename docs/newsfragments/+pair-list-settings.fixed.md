@@ -1,0 +1,1 @@
+The LAMMPS pair style gives the same energy on one rank as on several for a two dimensional run, for bonded atoms under the default `special_bonds` and with `neigh_modify exclude`. On one rank it ignored these settings without an error. A potential that is only evaluated on the whole box now stops with the reason.
