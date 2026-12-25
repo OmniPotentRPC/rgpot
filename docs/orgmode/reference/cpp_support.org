@@ -1160,13 +1160,27 @@ The C ABI of these types is in [[file:nlist_abi.org][Neighbour-list C ABI]].
   coordinates.
 - Errors :: none.
 
-*** =rgpot::nlist::Overlap=
+*** =rgpot::nlist::Coincident=
 
-- Inputs :: none; an enum.
-- Units :: none.
-- Outputs :: what a pair of atoms on one point does: =Skip= ignores it and
-  =Poison= makes the energy NaN.
-- Errors :: none.
+- Inputs :: =pair(i, j, r2)= takes two atoms and their squared separation.
+- Units :: Angstrom^2.
+- Outputs :: =pair= returns true when the atoms are on one point, and notes
+  them.
+  It returns true for =r2= NaN too, and notes nothing.
+  A walk on a team calls it from every thread, and the lowest pair stays.
+- Errors :: =require(what)= throws =std::domain_error= when a pair was noted,
+  with the sentence =what= and, in brackets, both atoms, counted from zero.
+
+=CppCore/rgpot/nlist/Coincident.hpp= holds the class and the functions around
+it.
+=onePoint(r2)= is the test: true for zero and for a separation between 1e-20 and
+1e-10 Angstrom.
+=requireSeparateAtoms(pos, n, box, what)= makes the test for all atoms at once,
+in a time that grows with their number and not with the number of pairs.
+=box= holds the lattice vectors in rows, null for an open system, and a lattice
+vector of length zero is an open direction.
+An atom on a lattice image of another counts, and an atom with a coordinate that
+is not finite is left to the kernel.
 
 ** Engine table, handshake and plugins
 

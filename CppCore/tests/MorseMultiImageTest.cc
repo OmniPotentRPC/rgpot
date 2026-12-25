@@ -369,17 +369,18 @@ TEST_CASE("short-cell Hessian agrees with a difference of the forces",
   }
 }
 
-TEST_CASE("a lattice copy is a pair and not a coincidence",
+TEST_CASE("an image of the atom itself is a pair and a second atom there is not",
           "[MorsePot][images]") {
   const Term t{.cutoff = 5.0};
   const double box[9] = {4.0, 0, 0, 0, 4.0, 0, 0, 0, 4.0};
-  const std::vector<double> same{1.0, 2.0, 3.0, 1.0, 2.0, 3.0};
-  const std::vector<double> lattice{1.0, 2.0, 3.0, 5.0, 2.0, 3.0};
-  const Shell same_ref = sumImages(same, box, t);
-  const Shell lattice_ref = sumImages(lattice, box, t);
-  REQUIRE(std::abs(same_ref.energy) > 1e-6);
-  REQUIRE(std::abs(lattice_ref.energy) > 1e-6);
+  const std::vector<double> alone{1.0, 2.0, 3.0};
+  const Shell ref = sumImages(alone, box, t);
+  REQUIRE(std::abs(ref.energy) > 1e-6);
   const rgpot::MorsePot pot = makePot(t);
-  requireShell(pot, same, box, t);
-  requireShell(pot, lattice, box, t);
+  requireShell(pot, alone, box, t);
+
+  const std::vector<double> same{1.0, 2.0, 3.0, 1.0, 2.0, 3.0};
+  REQUIRE_THROWS_AS(run(pot, same, box, false), std::domain_error);
+  const std::vector<double> lattice{1.0, 2.0, 3.0, 5.0, 2.0, 3.0};
+  REQUIRE_THROWS_AS(run(pot, lattice, box, false), std::domain_error);
 }

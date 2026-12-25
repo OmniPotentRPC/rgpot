@@ -245,7 +245,7 @@ void ZBLPot::compute(const ForceInput &in, ForceOut *out, const PerAtomOut *atom
   };
   double energy = 0.0;
   nlist::sumPairs(neighbours_, static_cast<std::size_t>(N), teamThreshold(kTeamMinAtoms),
-                  kTeamFrom, cutoff2, nlist::Overlap::Skip, term, F, energy, stress.data(),
+                  kTeamFrom, cutoff2, "ZBLPot force is undefined for coincident atoms", term, F, energy, stress.data(),
                   atoms);
   *U = energy;
   stress.publish(in.box);

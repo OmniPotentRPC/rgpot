@@ -128,7 +128,7 @@ except rgpot.NumericalError as err:
 TypeError
 positions: expected shape (N, 3), got (2, 2)
 atom_types: expected shape (2,), got (1,)
-LJPot force is undefined for coincident atoms
+LJPot force is undefined for coincident atoms (0 and 1)
 #+end_example
 
 ** Module attributes
@@ -1208,7 +1208,8 @@ rgpot.IPIPot(address, timeout_s=30.0)
   zero-volume orthorhombic cell, including an all-zero box, returns =stress=
   =None=.
   In process, coincident atoms raise =rgpot.NumericalError=
-  =LJPot force is undefined for coincident atoms= first, on that cell and on a
+  =LJPot force is undefined for coincident atoms (0 and 1)=, with the two atoms,
+  first, on that cell and on a
   cell of positive volume.
   An orthorhombic cell has zero off-diagonal entries and non-negative diagonal
   entries.
@@ -1319,7 +1320,8 @@ rgpot.IPIPot(address, timeout_s=30.0)
   In process the call returns a stress.
   A native engine returns that energy and =stress= =None=.
   In process, coincident atoms raise =rgpot.NumericalError=
-  =LJPot force is undefined for coincident atoms= first.
+  =LJPot force is undefined for coincident atoms (0 and 1)=, with the two atoms,
+  first.
   When more than one atom is passed, a singular skew cell raises =ValueError=
   =periodic cell must be nonsingular= from =evaluate= and =__call__= in process.
   A native engine raises it for the gate cases.

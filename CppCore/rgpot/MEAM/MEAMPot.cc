@@ -16,6 +16,7 @@
 
 #include "rgpot/MEAM/MEAMReader.hpp"
 #include "rgpot/ParamHash.hpp"
+#include "rgpot/nlist/Coincident.hpp"
 #include "rgpot/nlist/MultiImage.hpp"
 #include "rgpot/stress.hpp"
 
@@ -440,6 +441,8 @@ void MEAMPot::forceImpl(const ForceInput &in, ForceOut *out) const {
 
   FullList list;
   build_list(in.pos, n, in.box, m_periodic, m.screening_radius(), &list);
+  nlist::requireSeparateAtoms(in.pos, in.nAtoms, m_periodic ? in.box : nullptr,
+                              "MEAM: the force is undefined for coincident atoms");
 
   // Pairs, their screening and the radial cutoff.
   std::vector<Bond> bonds;

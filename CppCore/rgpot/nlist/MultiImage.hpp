@@ -26,6 +26,7 @@
  * Its invalid_argument text starts with the kernel name it is given.
  */
 
+#include "rgpot/nlist/Coincident.hpp"
 #include "rgpot/nlist/ImageRows.hpp"
 #include "rgpot/nlist/ImageBins.hpp"
 
@@ -244,6 +245,7 @@ inline int inclusiveExtent(double cutoff, double spacing, int axis,
 /// the lattice shift of the image. The calls come in ascending `i`, then
 /// ascending `j`, then ascending shift, and an atom meets its own images
 /// in the positive half space of the shift.
+/// A distinct pair on one point throws `std::domain_error` with both atoms.
 /// Throws `std::invalid_argument` for a singular cell, an image extent or
 /// image count past the cap, a non-finite fractional coordinate, or one
 /// whose nearest integer plus the extent does not fit in `int`. An
@@ -295,8 +297,10 @@ void visitHalfImages(const double *pos, std::size_t n, const double *box,
     (void)detail::imageCenter(inverse[1] * dx0 + inverse[4] * dy0 + inverse[7] * dz0, extent[1]);
     (void)detail::imageCenter(inverse[2] * dx0 + inverse[5] * dy0 + inverse[8] * dz0, extent[2]);
   }
+  constexpr const char *kCoincident =
+      "EAM table: the force is undefined for coincident atoms";
   if (detail::tryOrthogonalImages<false>(pos, n, box, extent, inverse, cutoff,
-                                        nullptr, fn)) {
+                                        kCoincident, fn)) {
     return;
   }
   const double cut2 = cutoff * cutoff;
@@ -319,7 +323,15 @@ void visitHalfImages(const double *pos, std::size_t n, const double *box,
       const double dy = dy0 - sy;
       const double dz = dz0 - sz;
       const double r2 = dx * dx + dy * dy + dz * dz;
-      if (!(r2 > 0.0) || !(r2 < cut2)) {
+      if (!(r2 > kSamePoint2)) {
+        if (row.i != row.j && onePoint(r2)) {
+          throwCoincident(kCoincident, row.i, row.j);
+        }
+        if (!(r2 > 0.0)) {
+          continue;
+        }
+      }
+      if (!(r2 < cut2)) {
         continue;
       }
       fn(row.i, row.j, dx, dy, dz, r2);
@@ -328,9 +340,9 @@ void visitHalfImages(const double *pos, std::size_t n, const double *box,
 }
 
 /// Every image with `0 < r2 <= cutoff^2` on a fully periodic cell.
-/// A distinct pair at `r2 == 0` throws `std::domain_error(coincident)` when
-/// `coincident` is set, and is skipped when it is null. An atom's own zero
-/// shift is skipped. The half list keeps one of each self-image pair `±S`.
+/// A distinct pair on one point throws `std::domain_error` with
+/// `coincident`, a sentence, and both atoms. An atom's own zero shift is
+/// skipped. The half list keeps one of each self-image pair `±S`.
 /// Throws the same cell, extent, count and fractional-coordinate errors as
 /// visitHalfImages, with `kernel` in place of the EAM table prefix.
 template <typename Fn>
@@ -404,11 +416,13 @@ void visitInclusiveHalfImages(const double *pos, std::size_t n,
       const double dy = dy0 - sy;
       const double dz = dz0 - sz;
       const double r2 = dx * dx + dy * dy + dz * dz;
-      if (!(r2 > 0.0)) {
-        if (row.i != row.j && coincident != nullptr) {
-          throw std::domain_error(coincident);
+      if (!(r2 > kSamePoint2)) {
+        if (row.i != row.j && onePoint(r2)) {
+          throwCoincident(coincident, row.i, row.j);
         }
-        continue;
+        if (!(r2 > 0.0)) {
+          continue;
+        }
       }
       if (r2 > cut2) {
         continue;

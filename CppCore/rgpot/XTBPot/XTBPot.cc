@@ -2,6 +2,7 @@
 // Copyright 2023--present rgpot developers
 
 #include "rgpot/XTBPot/XTBPot.hpp"
+#include "rgpot/nlist/Coincident.hpp"
 #include "rgpot/stress.hpp"
 #include "rgpot/units.hpp"
 
@@ -297,6 +298,9 @@ void XTBPot::forceImpl(const ForceInput &in, ForceOut *out) const {
   }
   if (!m_env || !m_calc || !m_res)
     throw std::runtime_error("xTB Error: calculator is not initialized");
+
+  nlist::requireSeparateAtoms(in.pos, in.nAtoms, nullptr,
+                              "XTBPot: the force is undefined for coincident atoms");
 
   int intN = static_cast<int>(in.nAtoms);
   const size_t n3 = 3 * in.nAtoms;

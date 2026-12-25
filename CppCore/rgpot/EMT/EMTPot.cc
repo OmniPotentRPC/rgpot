@@ -6,6 +6,7 @@
 #include "Exception.h"
 #include "SuperCell.h"
 #include "Vec.h"
+#include "rgpot/nlist/Coincident.hpp"
 #include "rgpot/stress.hpp"
 
 #include <algorithm>
@@ -124,6 +125,8 @@ void EMTPot::evaluate(const ForceInput &in, ForceOut *out,
   }
   checkBox(in.box);
   checkPositions(in.pos, n);
+  nlist::requireSeparateAtoms(in.pos, in.nAtoms, in.box,
+                              "EMTPot: the force is undefined for coincident atoms");
   std::vector<double> pos(in.pos, in.pos + 3 * n);
   Vec basis[3] = {
       Vec(in.box[0], in.box[1], in.box[2]),

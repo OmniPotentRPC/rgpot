@@ -45,7 +45,7 @@ The cell is periodic in each direction and can have any shape and size.
 A cell with a face spacing of at most twice the neighbour cutoff is summed over
 every image in range, an atom's own images included.
 An edge of length zero in a cell at right angles is an open direction.
-Two atoms on one point contribute no term.
+Two atoms on one point throw =std::domain_error= with both atoms.
 A call with one atomic number in the table may pass a null species pointer.
 Any other call must pass atomic numbers, and an atomic number with no row
 throws.

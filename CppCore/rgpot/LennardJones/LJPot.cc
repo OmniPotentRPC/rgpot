@@ -25,6 +25,7 @@
 #include "rgpot/KeptPotential.hpp"
 #include "rgpot/LennardJones/LJPairEnergy.hpp"
 #include "rgpot/PairHessian.hpp"
+#include "rgpot/nlist/Coincident.hpp"
 #include "rgpot/nlist/NeighbourList.hpp"
 #include "rgpot/nlist/PairSum.hpp"
 #include "rgpot/stress.hpp"
@@ -39,6 +40,14 @@ struct LjNeighbours {
 };
 
 using KeptLjNeighbours = Kept<LjNeighbours, 4>;
+
+constexpr const char *kNoForce = "LJPot force is undefined for coincident atoms";
+constexpr const char *kNoHessian = "LJPot Hessian is undefined for coincident atoms";
+constexpr const char *kNoProduct =
+    "LJPot Hessian-vector product is undefined for coincident atoms";
+
+// NaN is refused as well.
+bool noDirection(double r2) { return std::isnan(r2) || nlist::onePoint(r2); }
 
 // One angstrom of skin. A stored list keeps pairs out to cutoff + skin and
 // the kernels drop those past the cutoff. Stream asks for no skin: the bins
@@ -228,8 +237,6 @@ void LJPot::compute(const ForceInput &in, ForceOut *out,
       makeLjParams(u0, psi, cuttOffU, m_config.switch_width, m_switch);
   const auto n_atoms = static_cast<std::size_t>(N);
   const double cutoff2 = cuttOffR * cuttOffR;
-  // Two different atoms on the same point make the energy NaN. Skipping
-  // the pair would report a finite energy of zero and hide the singularity.
   KeptLjNeighbours::with(
       ljNeighbourKey(neighbours_.generation(), cuttOffR, mode_),
       [] { return std::make_unique<LjNeighbours>(); },
@@ -237,7 +244,7 @@ void LJPot::compute(const ForceInput &in, ForceOut *out,
         updateScratchCells(scratch, in, cuttOffR, mode_);
         nlist::sumPairs(
             scratch.cells, n_atoms, teamThreshold(kTeamMinAtoms), kTeamFrom,
-            cutoff2, nlist::Overlap::Poison,
+            cutoff2, kNoForce,
             [&params](std::int32_t, std::int32_t, double r2, double &pair_e,
                       double &fscale) {
               evalLjPair(r2, params, pair_e, fscale);
@@ -245,7 +252,7 @@ void LJPot::compute(const ForceInput &in, ForceOut *out,
             F, *U, stress.data(), atoms);
       });
   if (std::isnan(*U)) {
-    throw std::domain_error("LJPot force is undefined for coincident atoms");
+    throw std::domain_error(kNoForce);
   }
   stress.publish(box);
 }
@@ -280,9 +287,8 @@ void LJPot::hessianVectorImpl(const ForceInput &in, const double *v,
     if (!(i < j) || r2 > cutoff2) {
       return;
     }
-    if (!(r2 > 0.0)) {
-      throw std::domain_error(
-          "LJPot Hessian-vector product is undefined for coincident atoms");
+    if (noDirection(r2)) {
+      nlist::throwCoincident(kNoProduct, i, j);
     }
     const double r = std::sqrt(r2);
     const double inv_r = 1.0 / r;
@@ -338,9 +344,8 @@ void LJPot::hessianImpl(const ForceInput &in, double *h) const {
                  if (!(i < j) || r2 > cutoff2) {
                    return;
                  }
-                 if (!(r2 > 0.0)) {
-                   throw std::domain_error(
-                       "LJPot Hessian is undefined for coincident atoms");
+                 if (noDirection(r2)) {
+                   nlist::throwCoincident(kNoHessian, i, j);
                  }
                  const double r = std::sqrt(r2);
                  const double inv_r = 1.0 / r;
@@ -371,9 +376,8 @@ void LJPot::hessianAdImpl(const ForceInput &in, double *h) const {
                  if (!(i < j) || r2 > cutoff2) {
                    return;
                  }
-                 if (!(r2 > 0.0)) {
-                   throw std::domain_error(
-                       "LJPot Hessian is undefined for coincident atoms");
+                 if (noDirection(r2)) {
+                   nlist::throwCoincident(kNoHessian, i, j);
                  }
                  pair_hessian::scatter(ljDualBlock(r2, dx, dy, dz, params),
                                        static_cast<std::size_t>(i),
@@ -400,9 +404,8 @@ void LJPot::hessianVectorAdImpl(const ForceInput &in, const double *v,
                  if (!(i < j) || r2 > cutoff2) {
                    return;
                  }
-                 if (!(r2 > 0.0)) {
-                   throw std::domain_error("LJPot Hessian-vector product is "
-                                           "undefined for coincident atoms");
+                 if (noDirection(r2)) {
+                   nlist::throwCoincident(kNoProduct, i, j);
                  }
                  pair_hessian::apply(ljDualBlock(r2, dx, dy, dz, params),
                                      static_cast<std::size_t>(i),
@@ -424,9 +427,8 @@ void LJPot::forceStage(const HalfList &list, const double *, double *forces,
       if (r2 > cutoff2) {
         return;
       }
-      if (!(r2 > 0.0)) {
-        throw std::domain_error(
-            "LJPot force is undefined for coincident atoms");
+      if (noDirection(r2)) {
+        nlist::throwCoincident(kNoForce, i, j);
       }
       double pair_e = 0.0;
       double fscale = 0.0;

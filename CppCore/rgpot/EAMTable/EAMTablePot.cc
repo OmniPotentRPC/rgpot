@@ -28,10 +28,14 @@
 
 #include "rgpot/EAMTable/EAMTablePot.hpp"
 #include "rgpot/PairEval.hpp"
+#include "rgpot/nlist/Coincident.hpp"
 #include "rgpot/nlist/NeighbourList.hpp"
 #include "rgpot/stress.hpp"
 
 namespace {
+
+constexpr const char *kCoincident =
+    "EAM table: the force is undefined for coincident atoms";
 
 /// Hartree in eV times Bohr in Angstrom, as pair_eam.cpp writes it.
 constexpr double kHartreeBohr = 27.2 * 0.529;
@@ -445,9 +449,10 @@ void EAMTablePot::compute(const ForceInput &in, ForceOut *out,
 
   std::vector<double> rho(n_size, 0.0);
   if (pairs) {
+    nlist::Coincident coincident;
     nlist::visitHalf(cells, 0, static_cast<std::int64_t>(n_size),
                   [&](int32_t i, int32_t j, double, double, double, double r2) {
-                    if (!(r2 > 0.0) || !(r2 < cut2)) {
+                    if (!(r2 < cut2) || coincident.pair(i, j, r2)) {
                       return;
                     }
                     const Couple &c = terms.couple(el[static_cast<std::size_t>(i)],
@@ -456,6 +461,7 @@ void EAMTablePot::compute(const ForceInput &in, ForceOut *out,
                     rho[static_cast<std::size_t>(i)] += Knot(c.atI, k).value();
                     rho[static_cast<std::size_t>(j)] += Knot(c.atJ, k).value();
                   });
+    coincident.require(kCoincident);
   }
 
   std::vector<double> fprime(n_size, 0.0);
@@ -502,8 +508,9 @@ void EAMTablePot::densityStage(const HalfList &list, double *densities) const {
   const Terms terms{m_table, m_frho, m_rhor, m_z2r};
   const std::vector<int> el = elements(m_element, list);
   const double cut2 = m_table.cutoff * m_table.cutoff;
+  nlist::Coincident coincident;
   staged::forEachPair(list, [&](int i, int j, double, double, double, double r2, bool both) {
-    if (!(r2 > 0.0) || !(r2 < cut2)) {
+    if (!(r2 < cut2) || coincident.pair(i, j, r2)) {
       return;
     }
     const int a = el[static_cast<std::size_t>(i)];
@@ -518,6 +525,7 @@ void EAMTablePot::densityStage(const HalfList &list, double *densities) const {
       densities[j] += Knot(c.atJ, k).value();
     }
   });
+  coincident.require(kCoincident);
 }
 
 void EAMTablePot::forceStage(const HalfList &list, const double *densities, double *forces,

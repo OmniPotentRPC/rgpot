@@ -5,6 +5,7 @@
 
 #include "rgpot/D2Pot/D2Cell.hpp"
 #include "rgpot/ParamHash.hpp"
+#include "rgpot/nlist/Coincident.hpp"
 #include "rgpot/stress.hpp"
 #include "rgpot/units.hpp"
 
@@ -437,6 +438,8 @@ void D2CpmdPot::forceImpl(const ForceInput &in, ForceOut *out) const {
   }
   const d2::detail::Cell cell = d2::detail::Cell::from_box(in.box, kCpmdBohr);
   const Fold fold = select_fold(cell, cfg_.symmetry);
+  nlist::requireSeparateAtoms(in.pos, in.nAtoms, cell.periodic ? in.box : nullptr,
+                              "CPMD's D2: the force is undefined for coincident atoms");
   const double rpow_max = 1.0 / cfg_.vdweps;
 
   std::vector<double> f(3 * n, 0.0);

@@ -4,6 +4,7 @@
 #include "rgpot/stress.hpp"
 #include "rgpot/UmaPot/MolecularFrame.hpp"
 
+#include "rgpot/nlist/Coincident.hpp"
 #include "rgpot/nlist/NeighbourList.hpp"
 #include "rgpot/UmaPot/UmaContract.hpp"
 #include "rgpot/UmaPot/aoti_unpack.hpp"
@@ -79,6 +80,8 @@ EdgeList fairchem_edges(const ForceInput &in, double cutoff,
   query.fields.shifts = true;
   query.fields.vectors = false;
   query.fields.distances = true;
+  nlist::requireSeparateAtoms(in.pos, in.nAtoms, in.box,
+                              "UmaPot: the force is undefined for coincident atoms");
   nlist::Table table;
   nlist::build(table, in.pos, in.nAtoms, in.box, query);
 

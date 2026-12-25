@@ -24,6 +24,7 @@
 #include <type_traits>
 #include <vector>
 
+#include "CoincidentAtoms.hpp"
 #include "rgpot/D4Pot/D4Pot.hpp"
 #include "rgpot/stress.hpp"
 #include "rgpot/types/AtomMatrix.hpp"
@@ -395,4 +396,13 @@ TEST_CASE("D4Pot of a molecule reads no box", "[d4][box]") {
   lattice_config.periodic = true;
   rgpot::D4Pot lattice(lattice_config);
   REQUIRE_THROWS_AS(run(lattice, nullptr), std::invalid_argument);
+}
+
+TEST_CASE("D4Pot refuses two atoms on one point", "[d4][coincident]") {
+  coincident::System water;
+  water.positions = {0.0, 0.0, 0.0, 0.96, 0.0, 0.0, -0.24, 0.93, 0.0};
+  water.numbers = {8, 1, 1};
+  water.box = {20.0, 0.0, 0.0, 0.0, 20.0, 0.0, 0.0, 0.0, 20.0};
+  coincident::requireAllRefused(
+      "D4Pot", [] { return std::make_unique<rgpot::D4Pot>(); }, water, false);
 }

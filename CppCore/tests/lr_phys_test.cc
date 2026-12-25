@@ -2321,7 +2321,13 @@ void test_cuda_and_periodic_mbd() {
     run(pot, one, z1, nullptr);
     std::vector<double> same = {0, 0, 0, 0, 0, 0};
     std::vector<int> z2 = {6, 6};
-    run(pot, same, z2, nullptr);
+    threw = false;
+    try {
+      run(pot, same, z2, nullptr);
+    } catch (const std::domain_error &) {
+      threw = true;
+    }
+    check(threw, "NLH refuses two atoms on one point");
   }
   {
     mcfg.mbd_gamma = true;

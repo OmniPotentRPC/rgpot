@@ -196,6 +196,10 @@ StressOnRequestTest | tests core | unit stress_on_request_test StressOnRequestTe
 StressOnRequestLongRangeTest | tests core long_range | unit stress_on_request_lr_test StressOnRequestLongRangeTest.cc |
 StressOnRequestEamTableTest | tests core eam_table | unit stress_on_request_eam_table_test StressOnRequestEamTableTest.cc |
 StressOnRequestFortranTest | tests core fortran | unit stress_on_request_fortran_test StressOnRequestFortranTest.cc |
+CoincidentAtomsTest | tests core | unit coincident_atoms_test CoincidentAtomsTest.cc |
+CoincidentAtomsEamTableTest | tests core eam_table | unit coincident_atoms_eam_table_test CoincidentAtomsEamTableTest.cc |
+CoincidentAtomsFortranTest | tests core fortran | unit coincident_atoms_fortran_test CoincidentAtomsFortranTest.cc |
+CoincidentAtomsLongRangeTest | tests core long_range | unit coincident_atoms_lr_test CoincidentAtomsLongRangeTest.cc |
 EAMCellPotTest | tests core | unit eam_cell_pot_test EAMCellPotTest.cc fp_contract=off |
 EAMCellMultiImageTest | tests core | unit eam_cell_multi_image_test EAMCellMultiImageTest.cc |
 NeighbourLayerTest | tests core | unit neighbour_layer_test NeighbourLayerTest.cc fp_contract=off timeout=720 |

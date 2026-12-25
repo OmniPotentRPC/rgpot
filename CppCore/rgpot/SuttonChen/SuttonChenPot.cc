@@ -36,6 +36,7 @@
 #include "rgpot/SuttonChen/SuttonChenPot.hpp"
 #include "rgpot/SuttonChen/detail/SuttonChenTerms.hpp"
 #include "rgpot/SuttonChen/detail/SuttonChenWorkspaceSnapshot.hpp"
+#include "rgpot/nlist/Coincident.hpp"
 #include "rgpot/nlist/MultiImage.hpp"
 #include "rgpot/nlist/NeighbourList.hpp"
 #include "rgpot/stress.hpp"
@@ -49,6 +50,9 @@
 #endif
 
 namespace {
+
+constexpr const char *kCoincident =
+    "Sutton-Chen: the force is undefined for coincident atoms";
 
 using rgpot::detail::pow_ar;
 
@@ -439,6 +443,10 @@ void SuttonChenPot::compute(const ForceInput &in, ForceOut *out,
   const double en = epsilon * static_cast<double>(n_exp);
   const double em = static_cast<double>(m_exp);
 
+  // The pair lambdas copy what they read, so they take its address.
+  nlist::Coincident met;
+  nlist::Coincident *const coincident = &met;
+
   bool sparse_stored = false;
   if (rows && !stream && nt > 1 && term_limit_ > 0) {
     WorkspaceLease lease;
@@ -524,10 +532,10 @@ void SuttonChenPot::compute(const ForceInput &in, ForceOut *out,
             std::int32_t next_u = up_off[i0];
             neighbours_.forHalf(
                 static_cast<std::int64_t>(i0), static_cast<std::int64_t>(i1),
-                [&](int32_t i, int32_t, double dx, double dy, double dz,
+                [&](int32_t i, int32_t j, double dx, double dy, double dz,
                     double r2) RGPOT_SC_PAIR_INLINE {
                   const auto u = static_cast<std::size_t>(next_u++);
-                  if (!(r2 > 0.0) || r2 > cutoff2) {
+                  if (r2 > cutoff2 || coincident->pair(i, j, r2)) {
                     active[u] = 0;
                     return;
                   }
@@ -691,6 +699,7 @@ void SuttonChenPot::compute(const ForceInput &in, ForceOut *out,
             }
           }
         });
+        coincident->require(kCoincident);
 
         double epair = 0.0;
         double eemb = 0.0;
@@ -805,7 +814,7 @@ void SuttonChenPot::compute(const ForceInput &in, ForceOut *out,
       half_walk(stride,
           [=, &lane](int32_t i, int32_t j, double, double, double,
                      double r2) RGPOT_SC_PAIR_INLINE {
-            if (!(r2 > 0.0) || r2 > cutoff2) {
+            if (r2 > cutoff2 || coincident->pair(i, j, r2)) {
               return;
             }
             double phi = 0.0;
@@ -826,7 +835,7 @@ void SuttonChenPot::compute(const ForceInput &in, ForceOut *out,
     neighbours_.forRowTeam(
         nt,
         [=](int t, int32_t i, int32_t j, double, double, double, double r2) RGPOT_SC_PAIR_INLINE {
-          if (!(r2 > 0.0) || r2 > cutoff2) {
+          if (r2 > cutoff2 || coincident->pair(i, j, r2)) {
             return;
           }
           double phi = 0.0;
@@ -841,6 +850,8 @@ void SuttonChenPot::compute(const ForceInput &in, ForceOut *out,
           }
         });
   }
+
+  coincident->require(kCoincident);
 
   weight_.assign(n_size, 0.0);
   double *weight = weight_.data();
@@ -947,8 +958,9 @@ void SuttonChenPot::densityStage(const HalfList &list, double *densities) const 
   const double cutoff = searchCutoff(cfg);
   const double cutoff2 = cutoff * cutoff;
   const double a2 = cfg.a * cfg.a;
+  nlist::Coincident coincident;
   staged::forEachPair(list, [&](int i, int j, double, double, double, double r2, bool both) {
-    if (!(r2 > 0.0) || r2 > cutoff2) {
+    if (r2 > cutoff2 || coincident.pair(i, j, r2)) {
       return;
     }
     const double phi = pow_ar(a2 / r2, cfg.m);
@@ -957,6 +969,7 @@ void SuttonChenPot::densityStage(const HalfList &list, double *densities) const 
       densities[j] += phi;
     }
   });
+  coincident.require(kCoincident);
 }
 
 void SuttonChenPot::forceStage(const HalfList &list, const double *densities, double *forces,
