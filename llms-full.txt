@@ -28733,6 +28733,7 @@ entry says otherwise.
   counts.
 - Outputs :: the time spent in the spread, FFT, kernel, gather and real-space
   stages of a particle-mesh Ewald call and the team size each used.
+  `rgpot::lr::pme_trace()` returns that of the calling thread's last call.
 - Errors :: none.
 
 #### `rgpot::lr::CudaCoulombIn`
@@ -43420,6 +43421,8 @@ towncrier marker.
 ## Unreleased
 
 `meson test` in a tree that was only configured builds the engine libraries and programs that a test loads by their path. With Meson 1.7 or later the run builds only what its tests depend on, so `lj_engine` and `external_potentials` failed there until a full `meson compile`. The tests of OpenMM, LAMMPS, PLUMED, GROMACS, nblib and i-PI name the targets they load in the same way.
+
+Several threads can call `rgpot::lr::CoulombPot` at once when each has its own object, as its `PerInstance` reentrancy says. The work arrays of the Ewald sum, SPME and DSF belonged to the whole process, so such calls overwrote each other and returned wrong energies and forces without an error. `rgpot::lr::pme_trace()` now returns the last evaluation of the calling thread. Builds of versions 3.7.0 to 3.8.0 with `-Dwith_long_range=true` are affected, which is off by default.
 
 Energies and forces take less time in a sheared cell whose cutoff is several cell edges long. librgpot reads each row of the linkcell grid in one walk; it read a row in parts of 64 images, and the library starts every part at the head of the row. On one thread `LJPot` with its default cutoff of 15 takes 0.030 s per call instead of 0.29 s for 32 atoms, and 0.25 s instead of 3.1 s for 256 atoms. A stored list of 864 copper atoms is built in 3.4 ms instead of 4.6 ms. The results are the same.
 

@@ -809,6 +809,7 @@ entry says otherwise.
   counts.
 - Outputs :: the time spent in the spread, FFT, kernel, gather and real-space
   stages of a particle-mesh Ewald call and the team size each used.
+  =rgpot::lr::pme_trace()= returns that of the calling thread's last call.
 - Errors :: none.
 
 *** =rgpot::lr::CudaCoulombIn=

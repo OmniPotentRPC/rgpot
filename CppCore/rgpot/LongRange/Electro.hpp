@@ -79,7 +79,8 @@ struct ElecOut {
   bool has_stress = false;
 };
 
-// Last smooth particle-mesh evaluation. Times are microseconds.
+// Last smooth particle-mesh evaluation of the calling thread. Times are
+// microseconds.
 // Team sizes count the slices each phase split into. A shorter OpenMP
 // team runs the same slices on fewer threads.
 struct PmeTrace {

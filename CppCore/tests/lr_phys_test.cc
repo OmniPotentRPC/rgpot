@@ -16,6 +16,7 @@
 #include <algorithm>
 #include <chrono>
 #include <array>
+#include <atomic>
 #include <cmath>
 #include <functional>
 #include <iomanip>
@@ -25,6 +26,7 @@
 #include <random>
 #include <stdexcept>
 #include <string>
+#include <thread>
 #include <tuple>
 #include <vector>
 
@@ -2605,6 +2607,79 @@ void test_spline_orders_in_turn() {
   }
 }
 
+// Threads that each own a potential and a geometry, all calling at once. Every
+// call must return the bits that the same call returns alone.
+void test_threads_with_own_potential() {
+  constexpr int n = 64;
+  constexpr int callers = 4;
+  const double side = 11.28;
+  const double box[9] = {side, 0, 0, 0.4, side, 0, -0.3, 0.2, side};
+  std::vector<int> z(n);
+  std::vector<double> q(n);
+  std::vector<std::vector<double>> pos(callers, std::vector<double>(3 * n));
+  for (int i = 0; i < n; ++i) {
+    const int cell[3] = {i % 4, i / 4 % 4, i / 16};
+    const bool cation = (cell[0] + cell[1] + cell[2]) % 2 == 0;
+    z[i] = cation ? 11 : 17;
+    q[i] = cation ? 1.0 : -1.0;
+    for (int w = 0; w < callers; ++w) {
+      for (int c = 0; c < 3; ++c) {
+        pos[w][3 * i + c] =
+            cell[c] * side / 4.0 + 0.05 * (w + 1) * std::sin(1.7 * i + c);
+      }
+    }
+  }
+  rgpot::lr::caller_team() = 1;
+  auto one_thread = [] {
+#ifdef _OPENMP
+    omp_set_dynamic(0);
+    omp_set_num_threads(1);
+#endif
+  };
+  one_thread();
+  for (const CoulombMethod method :
+       {CoulombMethod::Ewald, CoulombMethod::SPME, CoulombMethod::DSF}) {
+    for (const bool stress : {false, true}) {
+      CoulombConfig cfg;
+      cfg.method = method;
+      cfg.cutoff = 5.0;
+      cfg.alpha = 0.5;
+      cfg.kmax = 4;
+      cfg.grid[0] = cfg.grid[1] = cfg.grid[2] = 20;
+      cfg.spline_order = 5;
+      cfg.stress = stress;
+      std::vector<Eval> alone;
+      for (int w = 0; w < callers; ++w) {
+        CoulombPot pot(cfg, std::make_shared<FixedCharges>(q, 0.0));
+        alone.push_back(run(pot, pos[w], z, box));
+      }
+      std::atomic<int> ready{0};
+      std::atomic<int> wrong{0};
+      std::vector<std::thread> team;
+      for (int w = 0; w < callers; ++w) {
+        team.emplace_back([&, w] {
+          one_thread();
+          CoulombPot pot(cfg, std::make_shared<FixedCharges>(q, 0.0));
+          ++ready;
+          while (ready.load() < callers) {
+          }
+          for (int call = 0; call < 20; ++call) {
+            const Eval got = run(pot, pos[w], z, box);
+            if (got.energy != alone[w].energy || got.f != alone[w].f) {
+              ++wrong;
+            }
+          }
+        });
+      }
+      for (std::thread &t : team) {
+        t.join();
+      }
+      check(wrong.load() == 0,
+            "threads with their own potentials get the results of one thread");
+    }
+  }
+}
+
 // Doubles near 1e16 are 2 apart, so a plain sum drops each unit term and
 // only the compensation carries it. The terms are read through volatile
 // objects, so the compiler cannot fold the sums.
@@ -2793,6 +2868,7 @@ int main() {
     test_capped_phase_team();
     test_beside_moving_atoms();
     test_spline_orders_in_turn();
+    test_threads_with_own_potential();
   } catch (const std::exception &ex) {
     std::cerr << "FAIL exception " << ex.what() << '\n';
     return 1;
