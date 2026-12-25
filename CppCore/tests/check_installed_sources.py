@@ -13,15 +13,18 @@ A .py module stays allowed only inside the installed rgpot Python
 package, the rgpot directory under the platlib that the install uses.
 meson passes that directory as --python-dir. A .py file anywhere else
 fails, and so does every .py file when no package directory is given.
+Each --beside NAME is a library librgpot loads from its own directory. The
+check fails when the staged tree does not hold NAME next to librgpot.
 
 Usage:
   check_installed_sources.py --list DIR
-  check_installed_sources.py [--python-dir DIR] BUILDDIR MESON
+  check_installed_sources.py [--python-dir DIR] [--beside NAME]... BUILDDIR MESON
 """
 
 from __future__ import annotations
 
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -83,6 +86,20 @@ def is_leaked_source(
     return True
 
 
+def not_beside_librgpot(files: list[str], names: list[str]) -> list[str]:
+    """Names with no copy in a directory that also holds librgpot."""
+    homes = {
+        str(PurePosixPath(path).parent)
+        for path in files
+        if re.match(r"(lib)?rgpot(-\d+)?\.", PurePosixPath(path).name)
+    }
+    return [
+        name
+        for name in names
+        if not any(str(PurePosixPath(home) / name) in files for home in homes)
+    ]
+
+
 def list_impl(root: Path) -> int:
     if not root.is_dir():
         print(f"not a directory: {root}", file=sys.stderr)
@@ -99,7 +116,10 @@ def list_impl(root: Path) -> int:
 
 
 def check_install(
-    build: Path, meson: list[str], python_dir: str | None = None
+    build: Path,
+    meson: list[str],
+    python_dir: str | None = None,
+    beside: list[str] | None = None,
 ) -> int:
     python_prefix = package_prefix(python_dir)
     with tempfile.TemporaryDirectory(prefix="rgpot-destdir-") as dest:
@@ -139,6 +159,12 @@ def check_install(
             for path in bad:
                 print(f"  {path}", file=sys.stderr)
             return 1
+        absent = not_beside_librgpot(files, beside or [])
+        if absent:
+            print("not installed beside librgpot:", file=sys.stderr)
+            for name in absent:
+                print(f"  {name}", file=sys.stderr)
+            return 1
     print(f"installed {len(files)} files and no implementation sources")
     return 0
 
@@ -157,12 +183,16 @@ def main() -> int:
     if len(args) >= 2 and args[0] == "--python-dir":
         python_dir = args[1]
         args = args[2:]
+    beside: list[str] = []
+    while len(args) >= 2 and args[0] == "--beside":
+        beside.append(args[1])
+        args = args[2:]
     if len(args) >= 2 and args[0] != "--list" and not args[0].startswith("--"):
-        return check_install(Path(args[0]), _meson_argv(args[1:]), python_dir)
+        return check_install(Path(args[0]), _meson_argv(args[1:]), python_dir, beside)
     print(
         "usage: check_installed_sources.py --list DIR\n"
-        "       check_installed_sources.py [--python-dir DIR] BUILDDIR MESON"
-        " [MESON_ARGS...]",
+        "       check_installed_sources.py [--python-dir DIR] [--beside NAME]..."
+        " BUILDDIR MESON [MESON_ARGS...]",
         file=sys.stderr,
     )
     return 2

@@ -99,6 +99,8 @@ option(RGPOT_WITH_CBE "CH5 2008 surface of the linked potlibc library" OFF)
 option(RGPOT_WITH_MDI
        "Optional MDI engine frontend over rgpot_potential_t (builds rgpot-core with cargo; uses the official MDI Library at runtime)"
        OFF)
+option(RGPOT_NEIGHBOUR_LIBS
+       "Install linkcell and minimage beside librgpot, from the environment or built with cargo" ON)
 option(RGPOT_BUILD_TESTS "Build tests" ${RGPOT_IS_TOP_LEVEL})
 option(RGPOT_WITH_CP2K
        "CP2KPot, the potserv CP2K backend and libcp2kc_rgpot against libcp2k (pkg-config libcp2k)" OFF)
@@ -450,6 +452,20 @@ if(NOT RGPOT_RPC_CLIENT_ONLY)
   target_include_directories(rgpot_nlist PRIVATE
       "${CMAKE_CURRENT_SOURCE_DIR}/third_party/linkcell"
       "${CMAKE_CURRENT_SOURCE_DIR}/third_party/minimage")
+  # A program linked with a static librgpot holds the loader itself, so the
+  # loader looks in the installed library directory last.
+  include(GNUInstallDirs)
+  set(_rgpot_loader_definitions "")
+  if(RGPOT_IS_TOP_LEVEL)
+    if(WIN32)
+      set(_rgpot_runtime_dir "${CMAKE_INSTALL_FULL_BINDIR}")
+    else()
+      set(_rgpot_runtime_dir "${CMAKE_INSTALL_FULL_LIBDIR}")
+    endif()
+    set(_rgpot_loader_definitions
+        "RGPOT_INSTALL_LIBDIR=\"${_rgpot_runtime_dir}/\"")
+  endif()
+  target_compile_definitions(rgpot_nlist PRIVATE ${_rgpot_loader_definitions})
   target_link_libraries(rgpot_nlist PUBLIC Threads::Threads ${CMAKE_DL_LIBS})
   include("${CMAKE_CURRENT_SOURCE_DIR}/cmake/RgpotMsvcLibomp.cmake")
   rgpot_use_prefix_libomp(REQUIRE_FLAG)
@@ -987,6 +1003,10 @@ if(RGPOT_IS_TOP_LEVEL)
   endif()
 
   if(NOT RGPOT_RPC_CLIENT_ONLY)
+    if(RGPOT_NEIGHBOUR_LIBS)
+      include("${CMAKE_CURRENT_SOURCE_DIR}/cmake/RgpotNeighbourLibs.cmake")
+      rgpot_install_neighbour_libs()
+    endif()
     install(
       TARGETS rgpot rgpot_fortran_kernels rgpot_nlist
       EXPORT rgpotTargets

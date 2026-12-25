@@ -74,15 +74,32 @@ generation as they were.
 =librgpot= compiles against one linkcell header and links nothing.
 The header is
 =third_party/linkcell/linkcell.h=, linkcell's C header at the commit =third_party/linkcell/PIN=
-names, so a build from a source archive downloads nothing for it.
-Neither build system needs a Rust toolchain for the neighbour search.
+names, so compiling =librgpot= downloads nothing for it.
+
+An installed rgpot carries the library.
+Meson and CMake install =liblinkcell= and =libminimage= in the directory that
+holds =librgpot=, and the wheel holds both.
+The file is the one =RGPOT_LINKCELL_LIBRARY= or =RGPOT_MINIMAGE_LIBRARY= names
+while the build is configured.
+With no variable set, the build downloads the commit in =PIN= while it is
+configured and compiles it with cargo.
+A build that cannot do so, because it is offline or has no Rust toolchain, warns
+and installs =librgpot= alone.
+[[file:../reference/build_options.org][Build options]] describes
+=neighbour_libs= and =RGPOT_NEIGHBOUR_LIBS=, which turn this off.
+The Rust crate =rgpot-core= links linkcell into itself and loads nothing.
 
 The first search loads the shared library.
 The loader tries, in order:
 
 1. the path given to =rgpot::nlist::setLinkcellLibrary=,
 2. the path in the environment variable =RGPOT_LINKCELL_LIBRARY=,
-3. =liblinkcell= in the directory that holds =librgpot=.
+3. =liblinkcell= in the directory that holds =librgpot=,
+4. =liblinkcell= in the library directory of the prefix rgpot was built for.
+
+A program that links the static library holds the loader itself, as =potserv=
+does.
+It sits in another directory, and the last entry is the one that serves it.
 
 A candidate is used when it loads, its =lc_abi_stamp= serves the header rgpot
 was compiled against (the same major and layout revision; the minor is reported

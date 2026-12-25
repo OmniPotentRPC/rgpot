@@ -17190,15 +17190,32 @@ generation as they were.
 `librgpot` compiles against one linkcell header and links nothing.
 The header is
 `third_party/linkcell/linkcell.h`, linkcell's C header at the commit `third_party/linkcell/PIN`
-names, so a build from a source archive downloads nothing for it.
-Neither build system needs a Rust toolchain for the neighbour search.
+names, so compiling `librgpot` downloads nothing for it.
+
+An installed rgpot carries the library.
+Meson and CMake install `liblinkcell` and `libminimage` in the directory that
+holds `librgpot`, and the wheel holds both.
+The file is the one `RGPOT_LINKCELL_LIBRARY` or `RGPOT_MINIMAGE_LIBRARY` names
+while the build is configured.
+With no variable set, the build downloads the commit in `PIN` while it is
+configured and compiles it with cargo.
+A build that cannot do so, because it is offline or has no Rust toolchain, warns
+and installs `librgpot` alone.
+[Build options](https://rgpot.rgoswami.me/reference/build_options.html) describes
+`neighbour_libs` and `RGPOT_NEIGHBOUR_LIBS`, which turn this off.
+The Rust crate `rgpot-core` links linkcell into itself and loads nothing.
 
 The first search loads the shared library.
 The loader tries, in order:
 
 1. the path given to `rgpot::nlist::setLinkcellLibrary`,
 2. the path in the environment variable `RGPOT_LINKCELL_LIBRARY`,
-3. `liblinkcell` in the directory that holds `librgpot`.
+3. `liblinkcell` in the directory that holds `librgpot`,
+4. `liblinkcell` in the library directory of the prefix rgpot was built for.
+
+A program that links the static library holds the loader itself, as `potserv`
+does.
+It sits in another directory, and the last entry is the one that serves it.
 
 A candidate is used when it loads, its `lc_abi_stamp` serves the header rgpot
 was compiled against (the same major and layout revision; the minor is reported
@@ -30277,6 +30294,7 @@ A `feature` option takes `enabled`, `disabled` or `auto`.
 | `pure_lib` | boolean | `true` | When false, link fmt and define `NOT_PURE_LIB`. |
 | `use_openmp` | boolean | `true` | Compile the OpenMP regions of the cell walk and the potentials. Off builds every target serially, with no OpenMP flag or runtime on `librgpot` or its consumers. |
 | `with_rust_core` | boolean | `false` | Build `rgpot-core` with cargo and link `librgpot_core.a`. The cargo features `rpc`, `mdi` and `cache` follow `with_rpc`, `with_mdi` and `with_cache`. The C header is the checked-in `rgpot-core/include/rgpot.h`; cbindgen does not run. |
+| `neighbour_libs` | feature | `auto` | Install the `linkcell` and `minimage` libraries that `librgpot` loads at run time beside it. Each is the file `RGPOT_LINKCELL_LIBRARY` or `RGPOT_MINIMAGE_LIBRARY` names, or is built with cargo at the commit in `third_party/<name>/PIN`. `auto` warns when neither works; `enabled` makes that an error. `disabled` installs neither, for a package that takes the two libraries from elsewhere. |
 | `team_min_atoms` | integer | `8192` | Minimum atom count for opening an OpenMP team in a call without a threshold of its own, such as a neighbour-list build or `EMTPot`. Each classical potential keeps its own counts as `kTeamFrom`. |
 | `with_cp2k` | feature | `disabled` | CP2KPot, the potserv CP2K backend and libcp2kc_rgpot.so against libcp2k (pkg-config libcp2k); needs with_rpc |
 | `with_potlibc` | feature | `disabled` | Build `libpotlibc_engine.so` against the potlibc C API. |
@@ -30358,6 +30376,7 @@ Pass an option as `-DNAME=ON` or `-DNAME=OFF` to `cmake`.
 | `RGPOT_WITH_ORCA` | BOOL | OFF | `ORCAPot`, as Meson's `with_orca`. Enabling it on Windows is a configure error. |
 | `RGPOT_WITH_CBE` | BOOL | OFF | Link `potlibc` and build the CBE (CH5 2008) H + CH4 frontend. potlibc must provide `potlibc_gradient_jet`. |
 | `RGPOT_WITH_MDI` | BOOL | OFF | Build the optional `rgpot-mdi` compatibility frontend, as Meson's `with_mdi`. It builds `rgpot-core` with cargo and the Cargo feature `mdi`, which Meson does through `with_rust_core`, and needs the official MDI Library at runtime. `rgpot-mdi` and `rgpot-eval` are not built on Windows or with `RGPOT_RPC_CLIENT_ONLY`. The test `mdi_concrete_potentials` runs when python can import `mdi`. |
+| `RGPOT_NEIGHBOUR_LIBS` | BOOL | ON | Install the `linkcell` and `minimage` libraries beside `librgpot`, as Meson's `neighbour_libs=auto`. OFF installs neither. |
 | `RGPOT_BUILD_TESTS` | BOOL | ON when rgpot is the top-level project, else OFF | Build the tests. |
 | `RGPOT_WITH_CP2K` | BOOL | OFF | `CP2KPot`, the `potserv` CP2K backend and `libcp2kc_rgpot` against libcp2k. |
 
@@ -33934,18 +33953,19 @@ URL: https://rgpot.rgoswami.me/reference/minimage_wrap.html
 `CppCore/rgpot/nlist/rgpot_minimage.h` declares one function, which `librgpot`
 exports.
 It calls the minimage library, which `librgpot` loads at run time the way it
-loads linkcell
-([Neighbour list design](https://rgpot.rgoswami.me/explanation/neighbour-lists.html)): the build
-needs the header alone,
+loads linkcell and installs it the same way
+([Neighbour list design](https://rgpot.rgoswami.me/explanation/neighbour-lists.html)).
+`librgpot` itself compiles against the header alone,
 `third_party/minimage/minimage.h`, minimage's own header at the commit `third_party/minimage/PIN`
-names, and neither cargo nor a minimage library.
+names.
 The calls go through the operations table of that header.
 The loader uses no `std::string`, so the Fortran kernels, which reach it through
 `rgpot_minimage_wrap`, link it into a static program on MinGW, where the C++20
 members of `std::string` would otherwise be defined twice.
 The loader tries, in order, the path given to
-`rgpot::nlist::setMinimageLibrary`, the path in `RGPOT_MINIMAGE_LIBRARY`, and
-`libminimage` in the directory that holds `librgpot`.
+`rgpot::nlist::setMinimageLibrary`, the path in `RGPOT_MINIMAGE_LIBRARY`,
+`libminimage` in the directory that holds `librgpot`, and `libminimage` in the
+library directory of the prefix rgpot was built for.
 The first candidate that loads, serves the ABI of those headers (the same major
 and layout revision), and has lattices, open axes, the wrap and the nearest
 image serves the rest of the process.
@@ -43425,6 +43445,8 @@ Energies and forces take less time in a sheared cell whose cutoff is several cel
 
 `rgpot::nlist::orderedPairs` is gone. It listed one image of each pair in an orthogonal or triclinic cell and served no potential. `rgpot::nlist::build` gives a list with every image inside the cutoff, and `rgpot::nlist::Walk` the same pairs one row at a time.
 `rgpot::nlist::NeighborList`, which `StillingerWeberSi::energyAndGradient` and `TersoffSiC::energyAndGradient` take, keeps the skin and the positions, cell and atom count of the last build. Its pair columns `lo`, `hi`, `dx`, `dy` and `dz` and the flag `use_stored` are gone, because neither kernel filled them.
+
+An installed rgpot evaluates periodic systems with no library path set. `meson install` and `cmake --install` now put the `linkcell` and `minimage` libraries beside `librgpot`; they installed `librgpot` alone, and every periodic potential stopped with an error until `RGPOT_LINKCELL_LIBRARY` named a library. Each library is the file its environment variable names, or is built with cargo at the pinned commit. The Meson option `neighbour_libs` and the CMake option `RGPOT_NEIGHBOUR_LIBS` turn this off. An installed `potserv`, and a program linked with a static `librgpot`, now look in the library directory of the prefix too.
 
 A potential made for one element refuses every other element. `SWPot`, `EDIPPot`, `LenoskyPot` and `StillingerWeberSi` took any atom as silicon, and `EAMAlPot` took any atom as aluminium, so a germanium crystal or a silicon cell with one copper atom got the energy of pure silicon without a message. These calls now throw `std::invalid_argument` (`ValueError` in Python) with the atom, its element and the element of the potential, in single and batch calls, and for a listed atom in the staged calls of `StillingerWeberSi`. In C++, `forceImpl` and `energyAndGradient` still take a null species pointer, which names no element, so a caller that answers for the atoms itself can pass that; `operator()` and `forceBatch` refuse it.
 

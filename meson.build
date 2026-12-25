@@ -1274,6 +1274,18 @@ if not meson.is_subproject() and get_option('with_tests')
                 py.get_install_dir(pure: false, subdir: 'rgpot'),
             ]
         endif
+        if (
+            not get_option('with_rpc_client_only')
+            and not get_option('neighbour_libs').disabled()
+        )
+            _installed_targets += _beside_copies
+            foreach _tgt : _beside_copies
+                _installed_args += [
+                    '--beside',
+                    import('fs').name(_tgt.full_path()),
+                ]
+            endforeach
+        endif
         test(
             'installed_sources',
             _install_py,

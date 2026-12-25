@@ -29,6 +29,15 @@ plugin_fixture = shared_library(
 )
 plugin_env = environment()
 plugin_env.set('RGPOT_TEST_PLUGIN_DIR', meson.current_build_dir())
+# These programs hold the loader and sit below the directory of the copies.
+# Under wine the variable has to name a Windows path, so the caller sets it.
+if not meson.is_cross_build()
+    foreach _copy : _beside_copies
+        if _fs.name(_copy.full_path()).contains('linkcell')
+            plugin_env.set('RGPOT_LINKCELL_LIBRARY', _copy.full_path())
+        endif
+    endforeach
+endif
 foreach item : [
     ['PluginTest', 'plugin_test', '../PluginTest.cc'],
     ['PluginContractTest', 'plugin_contract_test', '../PluginContractTest.cc'],
@@ -48,7 +57,7 @@ foreach item : [
         item[0],
         plugin_test,
         env: plugin_env,
-        depends: [plugin_null, plugin_morse, plugin_lj_collision],
+        depends: [plugin_null, plugin_morse, plugin_lj_collision] + _beside_copies,
         kwargs: _rt_kw[item[0]],
     )
 endforeach

@@ -140,9 +140,18 @@ std::vector<Candidate> candidates(const std::string &explicit_path) {
       env != nullptr && env[0] != '\0') {
     list.push_back({kLinkcellLibraryEnv, env});
   }
-  if (const std::string dir = ownDirectory(); !dir.empty()) {
+  const std::string dir = ownDirectory();
+  if (!dir.empty()) {
     list.push_back({"beside librgpot", dir + libraryFileName()});
   }
+#ifdef RGPOT_INSTALL_LIBDIR
+  // A relocating package manager rewrites the prefix inside the binary and
+  // pads it with zeros, so the length is read when the program runs.
+  const char *const volatile installed = RGPOT_INSTALL_LIBDIR;
+  if (const std::string lib = installed; lib != dir) {
+    list.push_back({"installed with rgpot", lib + libraryFileName()});
+  }
+#endif
   return list;
 }
 
