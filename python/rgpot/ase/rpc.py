@@ -51,7 +51,7 @@ from ase.calculators.calculator import (
 
 from rgpot._schema import load_potentials_schema, schema_path
 from rgpot.ase._registry import register_calculator as _register_calculator
-from rgpot.ase.calculator import _voigt
+from rgpot.ase.calculator import _kernel_box, _voigt
 from rgpot.ase.claim import ConnectionClaim
 
 PROTOCOL_FAMILY = "rgpot.potentials"
@@ -60,6 +60,10 @@ PROTOCOL_MINOR = 2
 # The minor that introduced the orbital-key fields. It is a fixed number so a
 # later PROTOCOL_MINOR bump does not raise the floor for keyed requests.
 ORBITAL_KEY_INTRODUCED_MINOR = 2
+# A server does not state its cutoff. Images in a box that the client makes
+# stay twice this far apart, which leaves the 100 Angstrom cube of a structure
+# narrower than 50 Angstrom as it is.
+_OPEN_REACH_ANGSTROM = 25.0
 
 
 # Cap'n Proto element codes of List(Int32) and List(Float64).
@@ -179,6 +183,21 @@ def _fully_periodic_cell(atoms: Any) -> bool:
         return False
     pbc = np.asarray(getattr(atoms, "pbc", False), dtype=bool)
     return cell.rank == 3 and pbc.size > 0 and bool(np.all(pbc))
+
+
+def _request_box(atoms: Any) -> np.ndarray:
+    """Cell sent to the server, row-major, in Angstrom.
+
+    A full cell is the caller's, whatever the periodic flags, because an
+    electronic structure server uses it as its simulation box. Otherwise each
+    axis without a lattice vector is open, and gets a length that keeps the
+    images of the structure away from it.
+    """
+    cell = np.asarray(atoms.cell.array, dtype=np.float64)
+    if atoms.cell.rank == 3:
+        return cell
+    repeats = np.asarray(atoms.pbc, dtype=bool) & cell.any(axis=1)
+    return _kernel_box(atoms.positions, cell, repeats, _OPEN_REACH_ANGSTROM)
 
 
 def _periodic_support(capabilities: Any) -> bool | None:
@@ -578,7 +597,6 @@ class RgpotRpcCalculator(Calculator):
             frame = self.atoms
             if frame is None:
                 raise RuntimeError("RgpotRpcCalculator: ASE provided no atoms frame")
-            cell = frame.cell
             if wants_forces and not self._server_has_forces:
                 raise PropertyNotImplementedError(_NO_FORCES)
             fully_periodic = _fully_periodic_cell(frame)
@@ -594,10 +612,7 @@ class RgpotRpcCalculator(Calculator):
                 )
             if wants_stress:
                 _refuse_image_free_periodic_stress(self, frame)
-            if cell.rank == 3:
-                box = np.asarray(cell.array)
-            else:
-                box = np.eye(3) * 100.0
+            box = _request_box(frame)
             orbital_key = frame.info.get("rgpot_orbital_key", self._orbital_key)
             try:
                 evaluated = self._loop.run_until_complete(

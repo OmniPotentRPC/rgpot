@@ -390,6 +390,12 @@ Link pycapnp to the installed copy:
 pip install --no-binary=pycapnp -C force-system-libcapnp=True pycapnp
 #+end_src
 
+A server applies the cell it is sent as a periodic one.
+The calculator sends a full cell as it is, also when =pbc= is false, because an
+electronic structure server uses it as its simulation box.
+Leave the cell out for an isolated structure, and the calculator makes a box
+that keeps the images of the structure apart.
+
 The calculator reads the server capabilities when it connects, and again before
 each stress.
 An energy or a force takes one RPC round trip.

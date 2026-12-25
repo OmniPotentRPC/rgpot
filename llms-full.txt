@@ -1480,6 +1480,12 @@ Link pycapnp to the installed copy:
 pip install --no-binary=pycapnp -C force-system-libcapnp=True pycapnp
 ```
 
+A server applies the cell it is sent as a periodic one.
+The calculator sends a full cell as it is, also when `pbc` is false, because an
+electronic structure server uses it as its simulation box.
+Leave the cell out for an isolated structure, and the calculator makes a box
+that keeps the images of the structure apart.
+
 The calculator reads the server capabilities when it connects, and again before
 each stress.
 An energy or a force takes one RPC round trip.
@@ -20195,7 +20201,10 @@ rgpot.ase.RgpotRpcCalculator(host="localhost", port=12345, *, server_proc=None, 
   `orbital_key` is the optional image or bead key sent with each calculation.
   Other keywords are ASE calculator arguments.
 - Units :: the `ForceInput` defaults, Angstrom and eV, which are ASE's units.
-  A `Atoms` without a full cell is sent in a 100 Angstrom cubic box.
+  A full cell is sent as it is, whatever `pbc` says.
+  Without one, each axis that has no lattice vector is open.
+  A cluster is sent in a 100 Angstrom cube, or a larger one when it spans 50
+  Angstrom or more, and a slab or a wire keeps its periodic vectors.
 - Outputs :: a calculator whose
   `implemented_properties` are `energy`, `free_energy` and `forces`, plus
   `stress` when the server potential reports that capability; `free_energy`
@@ -43453,6 +43462,8 @@ The wraps of mopacc, qmcpackc and orcac fetch a release archive with its checksu
 `RgpotRpcCalculator` hands positions, atomic numbers and forces to pycapnp as one buffer instead of a list of Python numbers. An energy and force call for 10,000 atoms on a potential that does nothing takes 1.0 ms instead of 6.0 ms. The results are the same.
 
 `RgpotRpcCalculator` reads the capabilities of the server when it connects and keeps them, in place of a request before every energy and force call. It reads them again before each stress, before it refuses forces, after a failed call, and when a reply does not fit them, so a server that is configured again behind the connection is noticed. A call for 5 atoms on a potential that does nothing takes 0.22 ms instead of 0.35 ms. The results are the same.
+
+`RgpotRpcCalculator` no longer folds a wide structure without a cell onto itself. It sent every such structure in a 100 Angstrom cube, so a kernel that takes the nearest image saw atoms more than 50 Angstrom apart as closer: a chain of 99 Angstrom was wrong by 282 eV on `Morse`. The box now grows with the structure, and a slab or a wire with a lattice vector missing keeps its periodic vectors. Structures narrower than 50 Angstrom are sent as before.
 
 The C++ soversion of `librgpot` is 12, and a program compiled against 3.10.0 has to be compiled again. It does not load `librgpot.so.12`. `ORCACConfig` has the new field `keep_files`, and the exported `ORCACPot` constructor takes that struct by value. `nlist::NeighborList` has no pair columns, so it and `TersoffSiC`, which holds one, are smaller.
 
