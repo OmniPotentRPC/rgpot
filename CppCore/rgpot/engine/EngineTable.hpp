@@ -22,12 +22,13 @@
  *   handle is safe from any thread and calls on it are serialized.
  * - @c ProcessSerial: the adapter admits one call at a time in the process
  *   across all handles of the library.
- * Setting calls (threads, charge and spin) and destroy must not run
- * concurrently with a call on the same handle.
+ * Setting calls (threads, charge and spin, periodic axes) and destroy must
+ * not run concurrently with a call on the same handle.
  */
 
 #include <functional>
 #include <memory>
+#include <optional>
 #include <stdexcept>
 #include <string>
 #include <vector>
@@ -46,6 +47,13 @@ struct Unsupported : std::runtime_error {
 /// What a backend hands the adapter at create.
 struct Backend {
   std::unique_ptr<PotentialBase> pot;
+  /// Distance beyond which two atoms do not interact, in Angstrom. The adapter
+  /// sizes the cell along an open direction by it. 0 for a kernel that keeps
+  /// the nearest image and has no cutoff.
+  /// Empty when the range is not known, and open directions are then refused.
+  std::optional<double> range;
+  /// The kernel reflects the atoms in a plane through the origin.
+  bool mirror = false;
   /// File whose SHA-256 identifies the loaded model; empty when the backend
   /// has no model file.
   std::string model_path;

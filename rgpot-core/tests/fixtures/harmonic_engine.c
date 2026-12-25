@@ -262,6 +262,17 @@ RgpotEnginePot *rgpot_engine_create(const void *config, size_t config_len,
   return pot;
 }
 
+#if FIXTURE_ABI_MINOR >= 12
+int rgpot_engine_set_periodic(RgpotEnginePot *pot, const int periodic[3]) {
+  if (!periodic[0]) {
+    snprintf(pot->error, sizeof pot->error, "flags %d %d %d refused",
+             periodic[0], periodic[1], periodic[2]);
+    return RGPOT_ENGINE_ERR_UNSUPPORTED;
+  }
+  return RGPOT_ENGINE_OK;
+}
+#endif
+
 #ifdef FIXTURE_CACHE
 int rgpot_engine_set_cache(RgpotEnginePot *pot, const char *path) {
   if (path && strcmp(path, "cache/geometry results") != 0) {
