@@ -1,0 +1,1 @@
+On Linux the installed `librgpot_gromacs` finds `librgpot` next to it, so its prefix can be moved or staged like that of the engine plugins. It named the directory of the configured prefix, and `installed_run_paths` failed in a build with the GROMACS library.
