@@ -2512,6 +2512,68 @@ void test_capped_phase_team() {
   rgpot::lr::caller_team() = 1;
 }
 
+// Real space beside the mesh, on a system that moves between two calls. The
+// second geometry misses the cached stencils, so its charges are spread on a
+// mesh that the first call has used.
+void test_beside_moving_atoms() {
+  constexpr int n = 64;
+  const double side = 11.28;
+  const double box[9] = {side, 0, 0, 0.4, side, 0, -0.3, 0.2, side};
+  std::vector<int> z(n);
+  std::vector<double> q(n);
+  auto geometry = [&](double shift) {
+    std::vector<double> pos(3 * n);
+    for (int i = 0; i < n; ++i) {
+      const int cell[3] = {i % 4, i / 4 % 4, i / 16};
+      const bool cation = (cell[0] + cell[1] + cell[2]) % 2 == 0;
+      z[i] = cation ? 11 : 17;
+      q[i] = cation ? 1.0 : -1.0;
+      for (int c = 0; c < 3; ++c) {
+        pos[3 * i + c] = cell[c] * side / 4.0 + shift * std::sin(1.7 * i + c);
+      }
+    }
+    return pos;
+  };
+  const std::vector<double> first = geometry(0.10);
+  const std::vector<double> second = geometry(0.15);
+  CoulombConfig cfg;
+  cfg.method = CoulombMethod::SPME;
+  cfg.cutoff = 5.0;
+  cfg.alpha = 0.6;
+  cfg.grid[0] = cfg.grid[1] = cfg.grid[2] = 25;
+  cfg.spline_order = 5;
+  cfg.stress = false;
+  auto second_result = [&](int team) {
+#ifdef _OPENMP
+    omp_set_dynamic(0);
+    omp_set_num_threads(team);
+#endif
+    rgpot::lr::caller_team() = team;
+    CoulombPot pot(cfg, std::make_shared<FixedCharges>(q, 0.0));
+    run(pot, first, z, box);
+    return run(pot, second, z, box);
+  };
+  const Eval one = second_result(1);
+  const Eval beside = second_result(8);
+  rgpot::lr::caller_team() = 1;
+  check(rgpot::lr::pme_trace().real_team == 4,
+        "eight threads run real space beside the mesh");
+  check_close(beside.energy, one.energy, 1e-9 * std::abs(one.energy),
+              "atoms that moved get the energy of one thread");
+  double worst = 0.0;
+  for (std::size_t i = 0; i < one.f.size(); ++i) {
+    worst = std::max(worst, std::abs(beside.f[i] - one.f[i]));
+  }
+  check(worst <= 1e-5, "atoms that moved get the forces of one thread");
+
+  CoulombConfig sum = cfg;
+  sum.method = CoulombMethod::Ewald;
+  sum.kmax = 12;
+  CoulombPot ewald(sum, std::make_shared<FixedCharges>(q, 0.0));
+  check_close(beside.energy, run(ewald, second, z, box).energy, 1e-2,
+              "atoms that moved get the energy of the Ewald sum");
+}
+
 // Doubles near 1e16 are 2 apart, so a plain sum drops each unit term and
 // only the compensation carries it. The terms are read through volatile
 // objects, so the compiler cannot fold the sums.
@@ -2698,6 +2760,7 @@ int main() {
     test_worker_cap();
     test_edge_paths();
     test_capped_phase_team();
+    test_beside_moving_atoms();
   } catch (const std::exception &ex) {
     std::cerr << "FAIL exception " << ex.what() << '\n';
     return 1;
