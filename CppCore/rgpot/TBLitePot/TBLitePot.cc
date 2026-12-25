@@ -5,6 +5,7 @@
 #include "rgpot/stress.hpp"
 #include "rgpot/units.hpp"
 
+#include <algorithm>
 #include <cstddef>
 #include <cstdlib>
 #include <stdexcept>
@@ -76,6 +77,14 @@ tblite_calculator newGfnCalculator(tblite_context ctx, tblite_structure mol,
 }
 
 } // namespace
+
+void TBLitePot::dropCalculator() const {
+  if (m_calc)
+    tblite_delete_calculator(&m_calc);
+  if (m_mol)
+    tblite_delete_structure(&m_mol);
+  m_initialized = false;
+}
 
 void TBLitePot::createCalculator() const {
   m_calc = newGfnCalculator(m_ctx, m_mol, m_config.method);
@@ -268,6 +277,17 @@ void TBLitePot::forceImpl(const ForceInput &in, ForceOut *out) const {
     box_bohr[i] = in.box[i] * ANGSTROM_TO_BOHR;
   }
 
+  // tblite_update_structure_geometry keeps the elements and reads as many
+  // positions as the structure has atoms, whatever the caller passes.
+  if (m_initialized &&
+      !std::equal(in.atmnrs, in.atmnrs + in.nAtoms, m_numbers.begin(),
+                  m_numbers.end())) {
+    dropCalculator();
+    // The result holds the wavefunction of the other system.
+    tblite_delete_result(&m_res);
+    m_res = tblite_new_result();
+  }
+
   if (!m_initialized) {
     tblite_error err = tblite_new_error();
     double charge = m_config.charge;
@@ -289,14 +309,12 @@ void TBLitePot::forceImpl(const ForceInput &in, ForceOut *out) const {
     try {
       createCalculator();
     } catch (...) {
-      if (m_calc)
-        tblite_delete_calculator(&m_calc);
-      if (m_mol)
-        tblite_delete_structure(&m_mol);
+      dropCalculator();
       // createCalculator throws before it can see ForceOut.
       clearStress(out);
       throw;
     }
+    m_numbers.assign(in.atmnrs, in.atmnrs + in.nAtoms);
     m_initialized = true;
   } else {
     tblite_error err = tblite_new_error();

@@ -48,6 +48,7 @@ private:
   mutable tblite_result m_res = nullptr;
   mutable bool m_initialized = false;
   mutable std::vector<double> m_pos_bohr; //!< Preallocated position buffer.
+  mutable std::vector<int> m_numbers; //!< The atoms m_mol was built for.
 
   void strainDerivative(const std::vector<double> &pos_bohr,
                         const double box_bohr[9], const int *numbers,
@@ -55,6 +56,8 @@ private:
 
   void initHandles();
   void createCalculator() const;
+  /// Deletes the structure and the calculator, which belong together.
+  void dropCalculator() const;
 };
 
 } // namespace rgpot

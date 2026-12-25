@@ -12513,8 +12513,9 @@ The source in `CppCore/rgpot/TBLitePot/TBLitePot.cc` does this:
   A force-only call leaves `has_stress` at 0.
 - The first force builds the structure and the calculator from that call's
   atoms, including `charge` and `uhf`.
-  Later forces only update the geometry, and do not check the composition, so
-  use one `TBLitePot` for each composition.
+  Later forces of the same atoms only update the geometry, and their SCF starts
+  from the last one.
+  Other atoms get a structure, a calculator and an SCF of their own.
 - A failed SCF replaces the result object, so the next call does not start from
   the failed wavefunction.
 
@@ -43444,6 +43445,8 @@ The wraps of mopacc, qmcpackc and orcac fetch a release archive with its checksu
 The C++ soversion of `librgpot` is 12, and a program compiled against 3.10.0 has to be compiled again. It does not load `librgpot.so.12`. `ORCACConfig` has the new field `keep_files`, and the exported `ORCACPot` constructor takes that struct by value. `nlist::NeighborList` has no pair columns, so it and `TersoffSiC`, which holds one, are smaller.
 
 A weekly workflow runs the three commands of the global optimization tutorial, `ase-anneal-compare`, `pes-double-well` and `eon-min-landscape`, from the locked pixi environments. The first two build the checkout themselves and take `anneal` and `readcon` from their releases.
+
+`TBLitePot` builds its structure again when the atoms differ from those of the last call. It moved the first system to the new positions instead, so a CO molecule after a water molecule had an energy of -156.2 eV where -183.2 eV is right, and a system with fewer atoms was read past its end. `potserv` with a `TBLite` type gives one instance the systems of every client.
 
 The unit parser takes the bohr, the hartree, the rydberg, the dalton, the electron mass and hbar from CODATA 2018, like the compile-time constants of `rgpot/units.hpp`.
 Its table held the CODATA 2022 values with the digits of their uncertainty appended, so `unit_conversion_factor("bohr", "angstrom")` differed from `BOHR_TO_ANGSTROM` by 7e-10 of the value and a conversion from dalton was off by 1.4e-9.
