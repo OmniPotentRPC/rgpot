@@ -16573,7 +16573,7 @@ A program linked against soversion 9 does not load `librgpot.so.11`.
 `rgpot_potential_calculate_stress`, `rgpot_potential_set_stress_callback`, `rgpot_potential_supports_stress`
 and `rgpot_stress_out_create`.
 They are additions, no old call changes, and the layout revision stays at 1.
-Minor 12 adds `rgpot_potential_set_neutral`, also with no change to an old call.
+Minor 13 adds `rgpot_potential_set_neutral`, also with no change to an old call.
 
 Soversion 12 changes no stamped type, so the layout hash is that of soversion 11.
 `ORCACConfig` has the new field `keep_files` in the padding after `restart`.
