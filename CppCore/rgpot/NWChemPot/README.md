@@ -97,7 +97,7 @@ binary**, not the embed SDK; `nwchemc` needs an NWChem source tree.
 |-------|---------|---------|
 | `basis` | `sto-3g` | Gaussian basis |
 | `theory` | `scf` | NWChem theory: `scf`, `dft`, `mp2`, `ccsd`, ... |
-| `scfType` | `rhf` | HF: `rhf`/`uhf`; with DFT: XC functional (`blyp`, ...) |
+| `scfType` | `rhf` | HF: `rhf`/`uhf`; with DFT leave it at `rhf` and see below |
 | `charge` | `0` | Molecular charge |
 | `multiplicity` | `1` | 2S+1 |
 | `enginePath` | `""` | Frontend: explicit `libnwchemc.so` path; empty -> env/probe |
@@ -114,8 +114,10 @@ Defaults are the Cap'n Proto schema defaults.
 ### DFT
 
 `theory="dft"` with the functional in an `inputBlocks` entry (`dft; xc b3lyp; end`,
-one directive per line) or in a typed `dft` stanza. `nwchemc` passes `theory` to
-NWChem as it is, so a functional name there is not a theory.
+one directive per line). `nwchemc` passes `theory` to NWChem as it is, so a
+functional name there is not a theory. `nwchemc` up to 1.4.0 drops a functional
+named in `scfType` or in a typed `dft` stanza, except `pbe0`, and NWChem then
+uses the local density without a message.
 
 HF: `theory="scf"`, `scfType="rhf"` or `"uhf"`.
 
@@ -142,7 +144,7 @@ Embed / C ABI: energy **Hartree**, gradient **Hartree/Bohr**, Hessian **Hartree/
 auto cfg = msg.initRoot<::PotentialConfig>();
 auto nw = cfg.initNwchem();
 nw.setTheory("dft");
-nw.setScfType("blyp");
+nw.initInputBlocks(1).set(0, "dft\n  xc becke88 lyp\nend");
 nw.setEnginePath("/path/to/libnwchemc.so");
 rgpot::NWChemPot pot;
 pot.setPotentialConfig(cfg.asReader());  // rgpot params, nwchem arm

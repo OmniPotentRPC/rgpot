@@ -12933,8 +12933,11 @@ ABI is in [Quantum engine C ABIs](https://rgpot.rgoswami.me/reference/quantum_ab
 The surface is the NWChem total energy for the theory, basis and charge in
 `NWChemParams`.
 `theory` `scf` with `scfType` `rhf` or `uhf` is Hartree-Fock, and `theory` `dft`
-takes the exchange-correlation functional from `scfType` or from a typed `dft`
-stanza. rgpot applies no cutoff, shift or species rule.
+takes the exchange-correlation functional from an `xc` line in `inputBlocks`.
+`libnwchemc` up to 1.4.0 drops a functional named in `scfType` or in a typed
+`dft` stanza, except `pbe0`, and NWChem then uses the local density without a
+message.
+rgpot applies no cutoff, shift or species rule.
 The source in `CppCore/rgpot/NWChemPot/NWChemPot.cc` does this:
 
 - Positions go to the engine in Angstrom, and the energy comes back in Hartree.
@@ -12943,6 +12946,9 @@ The source in `CppCore/rgpot/NWChemPot/NWChemPot.cc` does this:
   Forces are the gradient times `NEG_GRAD_TO_FORCE`.
 - The cell is not sent, and the class reports `periodic = false`.
   No stress is written.
+- The Hessian is NWChem's analytic one, which comes back in Hartree/bohr^2 and
+  is converted to eV/Angstrom^2.
+  See "Second derivatives" below.
 - `potserv` turns `NWChem:<basis>:<theory>:<xc>` into those fields.
   When `<xc>` is given it adds one raw input block: a `dft` block with `xc <xc>`
   and `iterations 60`, with each comma of `<xc>` replaced by a space.
@@ -12972,6 +12978,33 @@ The rows are the fields of `NWChemParams` in
 
 Basis sets and functionals are NWChem's own libraries. rgpot holds no copy of
 them.
+
+#### Second derivatives
+
+With `theory` `scf` or `dft` the class advertises an analytic Hessian and an
+analytic Hessian-vector product.
+The library has to export `nwchemc_analytic_hessian`; with an older `libnwchemc`
+the class advertises neither, and a request for one names the missing function.
+
+NWChem computes whole Hessians only.
+The class keeps the Hessian of the last geometry, so any number of products at
+one geometry costs one Hessian calculation.
+A caller that needs a single product at each of many geometries does better with
+differences of forces, because one analytic Hessian costs as much as many force
+calls on a large molecule.
+Such a caller asks for `RGPOT_HVP_FORWARD` or `RGPOT_HVP_CENTRAL`, because
+`RGPOT_HVP_AUTO` takes the analytic product.
+
+A method that has no analytic Hessian in NWChem fails with the reason and is
+never replaced by finite differences.
+The theory decides what `caps()` reports, and `libnwchemc` checks the rest of
+the input when the Hessian is asked for.
+It refuses restricted open shells, meta-GGA and range-separated functionals, a
+list of functionals without second derivatives, fractional occupations, COSMO
+and point charges, among others.
+
+`potserv` serves both through `calculateHessian` and `calculateHvp`, and the
+generic engine table through `rgpot_engine_hessian` and `rgpot_engine_hvp`.
 
 #### Example
 
@@ -13003,8 +13036,8 @@ int main() {
   capnp::MallocMessageBuilder msg;
   auto params = msg.initRoot<NWChemParams>();
   params.setTheory("dft");
-  params.setScfType("b3lyp");
   params.setBasis("6-31g*");
+  params.initInputBlocks(1).set(0, "dft\n  xc b3lyp\nend");
   rgpot::NWChemPot pot(params.asReader());
 
   const double pos[9] = {0.0, 0.0,      0.11779,  //
@@ -13022,7 +13055,7 @@ int main() {
 }
 ```
 
-There is no energy here, because this machine has no `libnwchemc`.
+With NWChem 7.3.1 it prints `energy -2079.187756 eV`.
 `NWChemPotTest` requires a water B3LYP/6-31G* energy below -2070.0 eV.
 
 Without the engine, the default constructor still works, and the first force
@@ -16252,6 +16285,18 @@ A caller that works in Hartree or Bohr names those units on `ForceInput`.
 potential runs, and converts the energy and forces to the caller's units on the
 way out.
 The potentials themselves compute in eV and Angstrom.
+A Hessian comes back in the caller's energy unit over the square of the caller's
+length unit.
+
+### Second derivatives
+
+`calculateHessian` returns the dense analytic Hessian, row-major in the atom
+order of the request, and `calculateHvp` returns its product with one direction.
+`potserv` serves `calculateHessian` for every potential with an analytic Hessian
+or an analytic product; from products it builds one column for each coordinate.
+The operation list of `getCapabilities` names `hessian` and `hessianVector` when
+the server has them.
+A server without them refuses the call and never takes differences of forces.
 
 ### Engines stay outside the server
 
@@ -16673,6 +16718,10 @@ advertises in `caps()`: `hessianVectorImpl` for `analyticHvp`,
 `hessianAdImpl` for `adHessian`.
 `MorsePot`, `LJPot` and the Fortran `CuH2Pot` have an analytic product,
 `MorsePot` and `LJPot` an analytic Hessian, and `LJPot` both dual-number hooks.
+`NWChemPot` has both analytic hooks for Hartree-Fock and density functional
+theory.
+Its product comes from a whole Hessian that it keeps for the last geometry, so
+the first product at a geometry is the expensive one.
 
 ### The scheme that ran
 
@@ -25124,6 +25173,19 @@ explicit NWChemPot(const ::NWChemParams::Reader &params);
   reports failure.
 
 The library must export `nwchemc_energy_gradient` and `nwchemc_set_params`.
+With an export of `nwchemc_analytic_hessian` too, and with `theory` `scf` or
+`dft`, `caps()` reports `analyticHvp` and `analyticHessian`.
+`hessianImpl` is then NWChem's analytic Hessian in eV/Angstrom^2, row-major,
+with the atoms in the order of the input, and `hessianVectorImpl` is that matrix
+times the direction.
+NWChem computes whole Hessians only, and the object keeps the one of the last
+geometry.
+The first product at a geometry costs a Hessian, and every further one costs a
+matrix-vector multiply.
+`setParams` and `setPotentialConfig` drop the kept matrix.
+Both calls throw `std::runtime_error` with the reason of `libnwchemc` when NWChem
+has no analytic Hessian for the method.
+They never fall back to finite differences.
 A loaded library stays mapped for the life of the process.
 `enginePath` and `nwchemRoot` are cleared from the message the engine receives.
 A non-empty `nwchemRoot` sets `NWCHEM_TOP`, and sets `NWCHEM_BASIS_LIBRARY` to
@@ -25147,6 +25209,20 @@ A library that is already loaded is kept while `enginePath` is empty or names
 that same library.
 A non-empty `enginePath` that differs from the loaded library is loaded in its
 place, and a failed load leaves no engine loaded, so the call returns false.
+
+#### `rgpot::NWChemPot::forgetHessian`
+
+```cpp
+void forgetHessian() const;
+```
+
+- Inputs :: none.
+- Units :: none.
+- Outputs :: none; the next Hessian or product runs a calculation.
+- Errors :: none.
+
+An MPI group calls this on every rank after a failure on one of them.
+Otherwise one rank could answer from memory while the others wait in the engine.
 
 #### `rgpot::NWChemPot::getParams`
 
@@ -30589,7 +30665,9 @@ The payload fields (`basis`, `theory`, `scfType`, `charge`, `multiplicity`,
 Python: `tests/nwchem_params.py` builds `PotentialConfig` with the `nwchem` arm.
 The helper uses `RGPOT_NWCHEM_ENGINE` for `enginePath` and `NWCHEM_TOP` for
 `nwchemRoot` when explicit values are not supplied.
-For BLYP, set `theory="dft"` and `scfType="blyp"`.
+For BLYP, set `theory="dft"` and give the functional as an input block with the
+line `xc becke88 lyp` between `dft` and `end`.
+`libnwchemc` up to 1.4.0 drops most functional names in `scfType`.
 `calculate` still needs a loadable `libnwchemc` engine.
 
 ### Morse arm (`PotentialConfig.morse` / `MorseParams`)
@@ -35949,6 +36027,26 @@ NWChemCResult nwchemc_energy_gradient(int n_atoms, const double *positions_ang, 
 - Errors :: `ok` equal to 0 with the reason in `message`.
   The stub returns that with the text "NWChem embed not available (stub)" and
   the hint to provide `libnwchemc.so` on the dlopen path.
+
+#### `nwchemc_analytic_hessian`
+
+```c
+NWChemCResult nwchemc_analytic_hessian(int n_atoms, const double *positions_ang, const int *atomic_numbers, const void *params_capnp, size_t params_capnp_size_bytes, double *hessian_h_bohr2);
+```
+
+- Inputs :: as for `nwchemc_energy_gradient`; `hessian_h_bohr2` has room for
+  (3*n)^2 doubles.
+- Units :: positions in Angstrom, energy in Hartree, Hessian in Hartree/Bohr^2.
+- Outputs :: an `NWChemCResult` with the energy, and the analytic energy Hessian
+  written to `hessian_h_bohr2`.
+  The matrix is row-major, with the atoms in the order of `positions_ang`.
+- Errors :: `ok` equal to 0 with the reason in `message`.
+  A method for which NWChem has no analytic Hessian fails here before any
+  calculation, and the function never returns finite differences.
+  The stub returns the failure of its `nwchemc_energy_gradient`.
+
+This symbol is optional.
+`NWChemPot` loads a library without it, and then has no second derivatives.
 
 #### `nwchemc_version`
 
@@ -43520,6 +43618,10 @@ Energies and forces take less time in a sheared cell whose cutoff is several cel
 `rgpot::nlist::orderedPairs` is gone. It listed one image of each pair in an orthogonal or triclinic cell and served no potential. `rgpot::nlist::build` gives a list with every image inside the cutoff, and `rgpot::nlist::Walk` the same pairs one row at a time.
 `rgpot::nlist::NeighborList`, which `StillingerWeberSi::energyAndGradient` and `TersoffSiC::energyAndGradient` take, keeps the skin and the positions, cell and atom count of the last build. Its pair columns `lo`, `hi`, `dx`, `dy` and `dz` and the flag `use_stored` are gone, because neither kernel filled them.
 
+The pages on NWChem give the functional of a DFT calculation as an `xc` line in `inputBlocks`. The B3LYP and BLYP examples named it in `scfType`, where `libnwchemc` up to 1.4.0 drops every name except `pbe0`, and NWChem then used the local density without a message.
+
+`NWChemPot` returns NWChem's analytic Hessian and its product with a direction for the theories `scf` and `dft`, when `libnwchemc` exports `nwchemc_analytic_hessian`. The Hessian of the last geometry is kept, so every product at one geometry costs one calculation. A method without an analytic Hessian fails with the reason and is never replaced by finite differences.
+
 A potential made for one element refuses every other element. `SWPot`, `EDIPPot`, `LenoskyPot` and `StillingerWeberSi` took any atom as silicon, and `EAMAlPot` took any atom as aluminium, so a germanium crystal or a silicon cell with one copper atom got the energy of pure silicon without a message. These calls now throw `std::invalid_argument` (`ValueError` in Python) with the atom, its element and the element of the potential, in single and batch calls, and for a listed atom in the staged calls of `StillingerWeberSi`. In C++, `forceImpl` and `energyAndGradient` still take a null species pointer, which names no element, so a caller that answers for the atoms itself can pass that; `operator()` and `forceBatch` refuse it.
 
 `ORCACPot` and the `orca` arm of `rgpot::makePotential` load the session interface of orcac 0.1.1 or newer, and `subprojects/orcac.wrap` fetches the release archive of 0.1.2. A liborcac with the older struct interface is refused, and the message names the version that was found and the one needed.
@@ -43534,6 +43636,8 @@ The edit link on each manual page opens its Org source. Generated reference page
 The Python CI job links pycapnp to the Cap'n Proto that `librgpot` loads, so one copy of it is in the process.
 
 The wraps of mopacc, qmcpackc and orcac fetch a release archive with its checksum in place of a git revision: mopacc 0.2.2, qmcpackc 0.2.4 and orcac 0.1.2.
+
+`potserv` and the Rust server answer `calculateHessian` for every potential with an analytic Hessian or an analytic Hessian-vector product, and list `hessian` among their operations. `potserv_mpi` serves `calculateHessian` and `calculateHvp` for NWChem with every rank in the engine. The Rust client has `RpcClient::calculate_hessian`.
 
 The C++ soversion of `librgpot` is 12, and a program compiled against 3.10.0 has to be compiled again. It does not load `librgpot.so.12`. `ORCACConfig` has the new field `keep_files`, and the exported `ORCACPot` constructor takes that struct by value. `nlist::NeighborList` has no pair columns, so it and `TersoffSiC`, which holds one, are smaller.
 

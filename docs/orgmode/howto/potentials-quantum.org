@@ -707,8 +707,11 @@ ABI is in [[file:../reference/quantum_abi.org][Quantum engine C ABIs]].
 The surface is the NWChem total energy for the theory, basis and charge in
 =NWChemParams=.
 =theory= =scf= with =scfType= =rhf= or =uhf= is Hartree-Fock, and =theory= =dft=
-takes the exchange-correlation functional from =scfType= or from a typed =dft=
-stanza. rgpot applies no cutoff, shift or species rule.
+takes the exchange-correlation functional from an =xc= line in =inputBlocks=.
+=libnwchemc= up to 1.4.0 drops a functional named in =scfType= or in a typed
+=dft= stanza, except =pbe0=, and NWChem then uses the local density without a
+message.
+rgpot applies no cutoff, shift or species rule.
 The source in =CppCore/rgpot/NWChemPot/NWChemPot.cc= does this:
 
 - Positions go to the engine in Angstrom, and the energy comes back in Hartree.
@@ -809,8 +812,8 @@ int main() {
   capnp::MallocMessageBuilder msg;
   auto params = msg.initRoot<NWChemParams>();
   params.setTheory("dft");
-  params.setScfType("b3lyp");
   params.setBasis("6-31g*");
+  params.initInputBlocks(1).set(0, "dft\n  xc b3lyp\nend");
   rgpot::NWChemPot pot(params.asReader());
 
   const double pos[9] = {0.0, 0.0,      0.11779,  //
@@ -828,7 +831,7 @@ int main() {
 }
 #+end_src
 
-There is no energy here, because this machine has no =libnwchemc=.
+With NWChem 7.3.1 it prints =energy -2079.187756 eV=.
 =NWChemPotTest= requires a water B3LYP/6-31G* energy below -2070.0 eV.
 
 Without the engine, the default constructor still works, and the first force
