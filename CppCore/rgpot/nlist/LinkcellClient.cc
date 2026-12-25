@@ -5,6 +5,7 @@
 
 #include "rgpot/nlist/ImageRows.hpp"
 #include "rgpot/nlist/MultiImage.hpp"
+#include "rgpot/nlist/ReducedCell.hpp"
 #include "rgpot/plugin/DynLib.hpp"
 
 #include <algorithm>
@@ -425,6 +426,29 @@ const ArmImageRetireHook arm_image_retire_hook{};
 } // namespace
 #endif
 
+namespace {
+
+/// linkcell cuts every axis into bins no wider than the narrowest face
+/// spacing and keeps a record of each bin within the radius, so one thin
+/// axis makes all three counts large. Past this many records the grid takes
+/// longer to set up than a walk of every pair, and soon more memory than a
+/// machine has.
+constexpr double kMaxGridReach = 1 << 22;
+
+bool tooThin(const double *box, const bool periodic[3], double search) {
+  double narrowest = std::numeric_limits<double>::infinity();
+  for (int axis = 0; axis < 3; ++axis) {
+    const double spacing = nlist::faceSpacing(box, axis);
+    if (periodic[axis] && spacing > 0.0) {
+      narrowest = std::min(narrowest, spacing);
+    }
+  }
+  const double span = 2.0 * std::ceil(search / narrowest) + 1.0;
+  return span * span * span > kMaxGridReach;
+}
+
+} // namespace
+
 BuiltGrid buildGrid(const double *xyz, std::size_t n, const double *box9,
                     const bool periodic[3], double search,
                     bool exclude_self_images) {
@@ -441,7 +465,8 @@ BuiltGrid buildGrid(const double *xyz, std::size_t n, const double *box9,
   arm_linkcell_exit_key();
 #endif
   const lc_row_ops &ops = *built.ops;
-  if (n > static_cast<std::size_t>(std::numeric_limits<std::int32_t>::max())) {
+  if (n > static_cast<std::size_t>(std::numeric_limits<std::int32_t>::max()) ||
+      tooThin(box9, periodic, search)) {
     built.cannot_bin = true;
     return built;
   }
@@ -563,8 +588,29 @@ int shiftExtent(bool periodic, double cutoff, double spacing) noexcept {
 } // namespace
 } // namespace detail
 
+namespace {
+
+/// The image of a row in the caller's cell.
+void toCaller(const ReducedCell &cell, ImageRow &row) {
+  if (!cell.callerShift(row.h, row.k, row.l)) {
+    throw std::invalid_argument(
+        "image walk: an image index of the slanted cell exceeds the range of "
+        "an int; write the cell with shorter vectors");
+  }
+}
+
+/// The order of a scan over the pairs and over the shifts.
+bool scanOrder(const ImageRow &a, const ImageRow &b) {
+  return std::array<int, 5>{a.i, a.j, a.h, a.k, a.l} <
+         std::array<int, 5>{b.i, b.j, b.h, b.k, b.l};
+}
+
+} // namespace
+
 struct HalfImageWalk::State {
   detail::BuiltGrid built;
+  /// The cell the walk searches. Shifts leave it as those of the caller's.
+  ReducedCell cell;
   std::size_t n = 0;
   /// The grid cannot bin this cell. `next` enumerates every pair.
   bool direct = false;
@@ -610,7 +656,36 @@ HalfImageWalk::HalfImageWalk(const double *pos, std::size_t n,
     : state_(std::make_unique<State>()) {
   const bool axes[3] = {periodic[0], periodic[1], periodic[2]};
   state_->n = n;
-  state_->built = detail::buildGrid(pos, n, box, axes, cutoff, false);
+  state_->cell = reduceCell(box, periodic);
+  const ReducedCell &cell = state_->cell;
+  if (cell.refused) {
+    throw std::invalid_argument(std::string("image walk: ") + kRefusedCell);
+  }
+  double search = cutoff;
+  if (cell.changed) {
+    // The caller measures an image with its own vectors, whose multiples
+    // round by more than those of the short ones do.
+    double low[3] = {0.0, 0.0, 0.0};
+    double high[3] = {0.0, 0.0, 0.0};
+    for (std::size_t a = 0; a < n; ++a) {
+      for (std::size_t axis = 0; axis < 3; ++axis) {
+        const double f = cell.inverse[axis] * (pos[3 * a] - pos[0]) +
+                         cell.inverse[3 + axis] * (pos[3 * a + 1] - pos[1]) +
+                         cell.inverse[6 + axis] * (pos[3 * a + 2] - pos[2]);
+        low[axis] = std::min(low[axis], f);
+        high[axis] = std::max(high[axis], f);
+      }
+    }
+    for (std::size_t axis = 0; axis < 3; ++axis) {
+      if (periodic[axis]) {
+        const double images =
+            cutoff / cell.height[axis] + (high[axis] - low[axis]) + 1.0;
+        search += 4.0 * images * cell.rounding[axis];
+      }
+    }
+  }
+  const double *walked = cell.changed ? cell.box.data() : box;
+  state_->built = detail::buildGrid(pos, n, walked, axes, search, false);
   if (state_->built.cannot_bin) {
     // The neighbour list walks this geometry as one bin. The image sum
     // does the same: every pair, and every shift the cutoff can reach.
@@ -624,14 +699,14 @@ HalfImageWalk::HalfImageWalk(const double *pos, std::size_t n,
     state_->direct = true;
     for (int axis = 0; axis < 3; ++axis) {
       state_->extent[axis] =
-          detail::shiftExtent(periodic[static_cast<std::size_t>(axis)], cutoff,
-                              nlist::faceSpacing(box, axis));
+          detail::shiftExtent(periodic[static_cast<std::size_t>(axis)], search,
+                              nlist::faceSpacing(walked, axis));
     }
     state_->frac.assign(3 * n, 0.0);
     if (state_->extent[0] > 0 || state_->extent[1] > 0 ||
         state_->extent[2] > 0) {
       double inverse[9];
-      if (!detail::invertColumns(box, inverse)) {
+      if (!detail::invertColumns(walked, inverse)) {
         throw std::invalid_argument("image walk: periodic cell is singular");
       }
       for (int axis = 0; axis < 3; ++axis) {
@@ -706,17 +781,28 @@ bool HalfImageWalk::next(std::vector<ImageRow> &rows) {
       state.openPair();
       return true;
     };
-    while (state.scan_i < state.n && rows.size() < kBlock) {
+    // The shifts of a slanted cell come in the order of its short vectors
+    // and are sorted below, so a pair is not split over two blocks.
+    auto open = [&]() {
+      return state.cell.changed &&
+             (state.scan_h != state.lo[0] || state.scan_k != state.lo[1] ||
+              state.scan_l != state.lo[2]);
+    };
+    while (state.scan_i < state.n && (rows.size() < kBlock || open())) {
       const bool self = state.scan_i == state.scan_j;
-      if (!self ||
-          detail::keepSelfShift(state.scan_h, state.scan_k, state.scan_l)) {
-        rows.push_back(ImageRow{static_cast<std::int32_t>(state.scan_i),
-                                static_cast<std::int32_t>(state.scan_j),
-                                state.scan_h, state.scan_k, state.scan_l});
+      ImageRow row{static_cast<std::int32_t>(state.scan_i),
+                   static_cast<std::int32_t>(state.scan_j), state.scan_h,
+                   state.scan_k, state.scan_l};
+      toCaller(state.cell, row);
+      if (!self || detail::keepSelfShift(row.h, row.k, row.l)) {
+        rows.push_back(row);
       }
       if (!advance()) {
         break;
       }
+    }
+    if (state.cell.changed) {
+      std::sort(rows.begin(), rows.end(), scanOrder);
     }
     return !rows.empty();
   }
@@ -729,6 +815,7 @@ bool HalfImageWalk::next(std::vector<ImageRow> &rows) {
   struct Reader {
     std::vector<ImageRow> &rows;
     const detail::BuiltGrid &built;
+    const ReducedCell &cell;
     std::size_t row_begin;
     std::int32_t open;
     std::exception_ptr failure;
@@ -737,10 +824,7 @@ bool HalfImageWalk::next(std::vector<ImageRow> &rows) {
     /// over the shift.
     void close() {
       std::sort(rows.begin() + static_cast<std::ptrdiff_t>(row_begin),
-                rows.end(), [](const ImageRow &a, const ImageRow &b) {
-                  return std::array<int, 4>{a.j, a.h, a.k, a.l} <
-                         std::array<int, 4>{b.j, b.h, b.k, b.l};
-                });
+                rows.end(), scanOrder);
       row_begin = rows.size();
     }
 
@@ -766,10 +850,11 @@ bool HalfImageWalk::next(std::vector<ImageRow> &rows) {
       if (built.flipped[2]) {
         row.l = -row.l;
       }
-      // The library's half list keeps a self image by its negative shift.
+      toCaller(cell, row);
+      // The library's half list keeps one of the two signs of a self image.
       // This list keeps the positive one, the same image seen from the
       // other side.
-      if (row.i == row.j) {
+      if (row.i == row.j && !detail::keepSelfShift(row.h, row.k, row.l)) {
         row.h = -row.h;
         row.k = -row.k;
         row.l = -row.l;
@@ -777,7 +862,11 @@ bool HalfImageWalk::next(std::vector<ImageRow> &rows) {
       rows.push_back(row);
       return true;
     }
-  } reader{rows, state.built, 0, static_cast<std::int32_t>(state.scan_i),
+  } reader{rows,
+           state.built,
+           state.cell,
+           0,
+           static_cast<std::int32_t>(state.scan_i),
            nullptr};
   const lc_row_ops &ops = *state.built.ops;
   const std::int32_t status = ops.rows(

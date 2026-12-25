@@ -17,6 +17,7 @@
 #include "rgpot/MEAM/MEAMReader.hpp"
 #include "rgpot/ParamHash.hpp"
 #include "rgpot/nlist/MultiImage.hpp"
+#include "rgpot/nlist/ReducedCell.hpp"
 #include "rgpot/stress.hpp"
 
 namespace rgpot {
@@ -166,8 +167,16 @@ void build_list(const double *pos, std::size_t n, const double *box,
                 bool periodic, double radius, FullList *list) {
   std::vector<Point> pts;
   pts.reserve(n);
+  nlist::ReducedCell reduced;
   if (periodic) {
     reject_singular_cell(box);
+    // The list keeps vectors and atoms, not images, so it can be built in
+    // the vectors that need the fewest of them.
+    reduced = nlist::reduceCell(box, {true, true, true});
+    if (reduced.refused) {
+      bad(nlist::kRefusedCell);
+    }
+    box = reduced.box.data();
     double inv[9];
     static_cast<void>(nlist::detail::invertColumns(box, inv));
     double pad[3];
@@ -180,6 +189,12 @@ void build_list(const double *pos, std::size_t n, const double *box,
         bad("periodic image count is too large for the cell");
       }
       extent[k] = static_cast<int>(e);
+    }
+    // A cell that is small on every side stays below the limit per axis and
+    // would still make millions of points for each atom.
+    if (reduced.images(radius) >
+        static_cast<double>(nlist::detail::kMaxImageCount)) {
+      bad("periodic image count is too large for the cell");
     }
     for (std::size_t a = 0; a < n; ++a) {
       double f[3];
