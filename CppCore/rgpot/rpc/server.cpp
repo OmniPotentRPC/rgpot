@@ -284,16 +284,32 @@ private:
 #endif
   }
 
-  /// The atom count of a request whose lists have the lengths that it needs.
-  /// The Rust server refuses the others in the same words.
-  static std::size_t checkedAtoms(const ::ForceInput::Reader &fip) {
-    const std::size_t atoms = fip.getAtmnrs().size();
-    KJ_REQUIRE(fip.getPos().size() == 3 * atoms,
+  /// The lists of a request, each fetched once.
+  ///
+  /// Every call of a list getter counts the whole list against the traversal
+  /// limit of the message, which is also the largest message this server
+  /// accepts. Reading each list from one getter call keeps the count at the
+  /// size of the message, so a request that gets in can be read to the end.
+  struct SentSystem {
+    std::size_t atoms;
+    capnp::List<double>::Reader positions;
+    capnp::List<int32_t>::Reader numbers;
+    capnp::List<double>::Reader box;
+  };
+
+  /// The lists of a request, which have the lengths that it needs. The Rust
+  /// server refuses the others in the same words.
+  static SentSystem checkedSystem(const ::ForceInput::Reader &fip) {
+    const auto positions = fip.getPos();
+    const auto numbers = fip.getAtmnrs();
+    const auto box = fip.getBox();
+    const std::size_t atoms = numbers.size();
+    KJ_REQUIRE(positions.size() == 3 * atoms,
                kj::str("positions: expected ", 3 * atoms, " values for ", atoms,
-                       " atoms, got ", fip.getPos().size()));
-    KJ_REQUIRE(fip.getBox().size() == 9,
-               kj::str("box: expected 9 values, got ", fip.getBox().size()));
-    return atoms;
+                       " atoms, got ", positions.size()));
+    KJ_REQUIRE(box.size() == 9,
+               kj::str("box: expected 9 values, got ", box.size()));
+    return {atoms, positions, numbers, box};
   }
 
   /// `requireStress` is set by calculateStress. A plain calculate call asks
@@ -307,7 +323,8 @@ private:
     KJ_REQUIRE(!wantStress || servesStress(),
                "the selected potential does not provide stress");
 
-    const size_t numAtoms = checkedAtoms(fip);
+    const SentSystem sent = checkedSystem(fip);
+    const size_t numAtoms = sent.atoms;
 
     // Unit conversion factors (caller units -> internal angstrom/eV)
     std::string lengthUnit = fip.getLengthUnit();
@@ -322,7 +339,7 @@ private:
     double force_to_caller = ev_to_caller * len_to_angstrom;
 
     rgpot::types::AtomMatrix nativePositions =
-        rgpot::types::adapt::capnp::convertPositionsFromCapnp(fip.getPos(),
+        rgpot::types::adapt::capnp::convertPositionsFromCapnp(sent.positions,
                                                               numAtoms);
     if (len_to_angstrom != 1.0) {
       for (size_t i = 0; i < numAtoms * 3; ++i) {
@@ -331,10 +348,9 @@ private:
     }
 
     std::vector<int> nativeAtomTypes =
-        rgpot::types::adapt::capnp::convertAtomNumbersFromCapnp(
-            fip.getAtmnrs());
+        rgpot::types::adapt::capnp::convertAtomNumbersFromCapnp(sent.numbers);
     std::array<std::array<double, 3>, 3> nativeBoxMatrix =
-        rgpot::types::adapt::capnp::convertBoxMatrixFromCapnp(fip.getBox());
+        rgpot::types::adapt::capnp::convertBoxMatrixFromCapnp(sent.box);
     if (len_to_angstrom != 1.0) {
       for (auto &row : nativeBoxMatrix)
         for (auto &val : row)
@@ -515,7 +531,8 @@ public:
     auto params = context.getParams();
     auto fip = params.getFip();
     auto direction = params.getDirection();
-    const std::size_t n = checkedAtoms(fip);
+    const SentSystem sent = checkedSystem(fip);
+    const std::size_t n = sent.atoms;
     KJ_REQUIRE(direction.size() == 3 * n, "direction size mismatch");
     KJ_REQUIRE(m_potential->caps().analyticHvp,
                "potential has no analytic Hessian-vector product");
@@ -525,15 +542,15 @@ public:
         "eV", std::string(fip.getEnergyUnit()));
     std::vector<double> positions(3 * n), vector(3 * n), product(3 * n);
     for (std::size_t i = 0; i < 3 * n; ++i) {
-      positions[i] = fip.getPos()[i] * lengthToAngstrom;
+      positions[i] = sent.positions[i] * lengthToAngstrom;
       vector[i] = direction[i] * lengthToAngstrom;
     }
     std::vector<int> numbers(n);
     for (std::size_t i = 0; i < n; ++i)
-      numbers[i] = fip.getAtmnrs()[i];
+      numbers[i] = sent.numbers[i];
     std::array<double, 9> box{};
     for (std::size_t i = 0; i < 9; ++i)
-      box[i] = fip.getBox()[i] * lengthToAngstrom;
+      box[i] = sent.box[i] * lengthToAngstrom;
     rgpot::ForceInput input{n, positions.data(), numbers.data(), box.data()};
     m_potential->hessianVectorImpl(input, vector.data(), product.data());
     auto output = context.getResults().initProduct(3 * n);

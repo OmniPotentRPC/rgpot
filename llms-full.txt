@@ -16270,6 +16270,18 @@ potential runs, and converts the energy and forces to the caller's units on the
 way out.
 The potentials themselves compute in eV and Angstrom.
 
+### Message size
+
+One request, and one reply, holds at most 64 MiB, the default of Cap'n Proto.
+That is about 2.4 million atoms for energy and forces, and 1.3 million for a
+Hessian-vector product, which also carries a direction.
+The sender or the receiver refuses a larger message by its size, before it
+reads the lists.
+Cap'n Proto applies the same number to what a peer reads from one message, and
+counts a list again each time its getter is called.
+The servers and the clients therefore fetch each list once, so that a message
+that arrives can be read to its end.
+
 ### Several clients at once
 
 A `potserv` process answers each connection on a thread of its own and computes
@@ -43616,6 +43628,9 @@ The edit link on each manual page opens its Org source. Generated reference page
 
 `potserv` computes several calls at once when its potential may have several instances in one process. Each running call has an instance to itself and the answers keep their bits. `--jobs N` limits the number of calls, `--jobs 1` computes them in turn as before, and by default they share the hardware threads.
 Engines, `XTB`, `TBLite`, `GPR`, `QMCPACK`, `IPI`, `Metatomic` and `Uma` still compute one call at a time, and so does `potserv_mpi`.
+
+`potserv` answers every request that fits in one message: up to about 1.3 million atoms for a Hessian-vector product and 2.4 million for energy and forces.
+It read the lists of a request more than once, and refused a Hessian-vector product from about 1000 atoms, and energy and forces from about 1.2 million, with `Exceeded message traversal limit`.
 
 `potserv` refuses a request whose positions are not three values for each atom or whose cell is not nine values, and says how many it got.
 It ignored a surplus coordinate, and with a shorter cell it read past the end of the list, so a client could get the energy of a cell that it never sent.
