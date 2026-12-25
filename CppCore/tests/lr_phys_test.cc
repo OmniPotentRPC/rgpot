@@ -2574,6 +2574,37 @@ void test_beside_moving_atoms() {
               "atoms that moved get the energy of the Ewald sum");
 }
 
+// Two meshes that differ only in the spline order, one after the other. The
+// reciprocal factor divides by the spline's Fourier weight, so one order
+// cannot use the factor that another one left behind.
+void test_spline_orders_in_turn() {
+  const double box[9] = {10, 0, 0, 0, 10, 0, 0, 0, 10};
+  const std::vector<double> pos = {1.1, 1.2, 1.3, 3.4, 2.2, 1.9,
+                                   6.3, 7.1, 5.2, 8.4, 8.0, 7.7};
+  const std::vector<int> z = {11, 17, 11, 17};
+  const std::vector<double> q = {1.0, -1.0, 1.0, -1.0};
+#ifdef _OPENMP
+  omp_set_dynamic(0);
+  omp_set_num_threads(1);
+#endif
+  rgpot::lr::caller_team() = 1;
+  CoulombConfig cfg;
+  cfg.cutoff = 4.5;
+  cfg.alpha = 0.7;
+  cfg.stress = false;
+  cfg.kmax = 14;
+  CoulombPot ewald(cfg, std::make_shared<FixedCharges>(q, 0.0));
+  const double want = run(ewald, pos, z, box).energy;
+  cfg.method = CoulombMethod::SPME;
+  cfg.grid[0] = cfg.grid[1] = cfg.grid[2] = 32;
+  for (const int order : {8, 5, 6, 5, 8}) {
+    cfg.spline_order = order;
+    CoulombPot mesh(cfg, std::make_shared<FixedCharges>(q, 0.0));
+    check_close(run(mesh, pos, z, box).energy, want, 2e-3,
+                "each spline order gets the energy of the Ewald sum");
+  }
+}
+
 // Doubles near 1e16 are 2 apart, so a plain sum drops each unit term and
 // only the compensation carries it. The terms are read through volatile
 // objects, so the compiler cannot fold the sums.
@@ -2761,6 +2792,7 @@ int main() {
     test_edge_paths();
     test_capped_phase_team();
     test_beside_moving_atoms();
+    test_spline_orders_in_turn();
   } catch (const std::exception &ex) {
     std::cerr << "FAIL exception " << ex.what() << '\n';
     return 1;

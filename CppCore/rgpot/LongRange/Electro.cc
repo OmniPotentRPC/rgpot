@@ -964,8 +964,8 @@ void bmod_axis(int order, int n, std::vector<double> *mod) {
 double float_reciprocal(std::vector<std::complex<double>> &charged,
                         std::vector<std::complex<double>> &phi, int nx, int ny, int nz,
                         const std::vector<double> &bmx, const std::vector<double> &bmy,
-                        const std::vector<double> &bmz, const CellGeom &cell, double alpha,
-                        double pref, int team) {
+                        const std::vector<double> &bmz, int order, const CellGeom &cell,
+                        double alpha, double pref, int team) {
   const std::size_t ntot = static_cast<std::size_t>(nx) * static_cast<std::size_t>(ny) *
                            static_cast<std::size_t>(nz);
   const int nkx = nx / 2 + 1;
@@ -998,6 +998,7 @@ double float_reciprocal(std::vector<std::complex<double>> &charged,
     int nx = 0;
     int ny = 0;
     int nz = 0;
+    int order = 0;
     double alpha = 0.0;
     double pref = 0.0;
     double H[9]{};
@@ -1009,8 +1010,8 @@ double float_reciprocal(std::vector<std::complex<double>> &charged,
   const int knt = axis_workers(std::min(nx, std::min(ny, nz)), std::max(thread_count(), 1));
   if (group_leader()) {
   kernel_part.assign(static_cast<std::size_t>(knt), 0.0);
-  bool stale = saved.nx != nx || saved.ny != ny || saved.nz != nz || saved.alpha != alpha ||
-               saved.pref != pref || saved.scale.size() != nspec;
+  bool stale = saved.nx != nx || saved.ny != ny || saved.nz != nz || saved.order != order ||
+               saved.alpha != alpha || saved.pref != pref || saved.scale.size() != nspec;
   if (!stale) {
     for (int r = 0; r < 3 && !stale; ++r) {
       for (int c = 0; c < 3; ++c) {
@@ -1025,6 +1026,7 @@ double float_reciprocal(std::vector<std::complex<double>> &charged,
     saved.nx = nx;
     saved.ny = ny;
     saved.nz = nz;
+    saved.order = order;
     saved.alpha = alpha;
     saved.pref = pref;
     for (int r = 0; r < 3; ++r) {
@@ -1659,7 +1661,7 @@ void spme_reciprocal(const CoulombConfig &cfg, const CellGeom &cell, const doubl
   };
   if (mesh_float) {
     const double mesh_e =
-        float_reciprocal(grid, phihat, nx, ny, nz, bmx, bmy, bmz, cell, alpha, pref, nthreads);
+        float_reciprocal(grid, phihat, nx, ny, nz, bmx, bmy, bmz, order, cell, alpha, pref, nthreads);
     if (group_leader()) {
       out->energy += mesh_e;
     }
