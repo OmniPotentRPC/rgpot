@@ -616,3 +616,24 @@ TEST_CASE("Gromacs and OpenMM reject a non-finite or singular skew cell",
                            "rgpot_md_native_force failed");
   }
 }
+
+TEST_CASE("Gromacs and OpenMM key their results by the LJ parameters",
+          "[external][cache]") {
+  const rgpot::ExternalLjConfig base;
+  auto deep = base;
+  deep.u0 = 2.0;
+  auto wide = base;
+  wide.cutoff = 9.0;
+  auto large = base;
+  large.psi = 1.1;
+  const rgpot::GromacsPot gromacs(base);
+  const rgpot::OpenMMPot openmm(base);
+  CHECK(gromacs.paramsKey() != 0);
+  CHECK(openmm.paramsKey() != 0);
+  CHECK(gromacs.paramsKey() == rgpot::GromacsPot(base).paramsKey());
+  CHECK(openmm.paramsKey() == rgpot::OpenMMPot(base).paramsKey());
+  for (const auto &other : {deep, wide, large}) {
+    CHECK(gromacs.paramsKey() != rgpot::GromacsPot(other).paramsKey());
+    CHECK(openmm.paramsKey() != rgpot::OpenMMPot(other).paramsKey());
+  }
+}

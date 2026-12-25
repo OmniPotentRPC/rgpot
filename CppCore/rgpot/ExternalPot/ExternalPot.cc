@@ -942,6 +942,17 @@ void load_native(NativeState &state, const ExternalLjConfig &config,
   state.use_native = true;
 }
 
+uint64_t external_lj_key(const char *name,
+                         const ExternalLjConfig &config) noexcept {
+  Fnv1a fp;
+  fp.str(name);
+  fp.f64(config.u0);
+  fp.f64(config.cutoff);
+  fp.f64(config.psi);
+  fp.str(config.engine_path);
+  return fp.h;
+}
+
 void eval_native(NativeState &state, const ForceInput &in, ForceOut *out,
                  double u0_host_unused) {
   (void)u0_host_unused;
@@ -989,6 +1000,10 @@ GromacsPot::~GromacsPot() = default;
 GromacsPot::GromacsPot(GromacsPot &&) noexcept = default;
 GromacsPot &GromacsPot::operator=(GromacsPot &&) noexcept = default;
 
+uint64_t GromacsPot::paramsKey() const noexcept {
+  return external_lj_key("rgpot::GromacsPot", config_);
+}
+
 PotCaps GromacsPot::caps() const noexcept {
   const bool native = impl_ && impl_->state.use_native;
   return {.reentrancy = Reentrancy::PerInstance,
@@ -1025,6 +1040,10 @@ OpenMMPot::OpenMMPot(const ExternalLjConfig &config)
 OpenMMPot::~OpenMMPot() = default;
 OpenMMPot::OpenMMPot(OpenMMPot &&) noexcept = default;
 OpenMMPot &OpenMMPot::operator=(OpenMMPot &&) noexcept = default;
+
+uint64_t OpenMMPot::paramsKey() const noexcept {
+  return external_lj_key("rgpot::OpenMMPot", config_);
+}
 
 PotCaps OpenMMPot::caps() const noexcept {
   const bool native = impl_ && impl_->state.use_native;

@@ -32,6 +32,21 @@ exact Hessian-vector product.
 - Errors :: model-specific invalid parameters and nondifferentiable LEPS
   geometries throw.
 
+*** =rgpot::AnalyticModelPot::paramsKey=
+
+#+attr_rgpot: signature
+#+begin_src cpp
+[[nodiscard]] uint64_t paramsKey() const noexcept override;
+#+end_src
+
+- Inputs :: none.
+- Units :: none.
+- Outputs :: a 64-bit FNV-1a hash of the constructor parameters.
+  The LEPS surfaces that take no parameters return 0: each has its own potential
+  type, which the result-cache key also holds.
+  Instances that differ in one of these values get different result-cache keys.
+- Errors :: none.
+
 *** =rgpot::MullerBrownConfig=
 
 - Inputs :: six four-entry arrays: =amplitude=, =a=, =b=, =c=, =x0= and =y0=.
@@ -2304,6 +2319,20 @@ explicit D3Pot(const D3Config &config);
 - Inputs :: none.
 - Units :: none.
 - Outputs :: the =rgpot::D3Config= the instance was built with.
+- Errors :: none.
+
+*** =rgpot::D3Pot::paramsKey=
+
+#+attr_rgpot: signature
+#+begin_src cpp
+[[nodiscard]] uint64_t paramsKey() const noexcept override;
+#+end_src
+
+- Inputs :: none.
+- Units :: none.
+- Outputs :: a 64-bit FNV-1a hash of the damping, the functional and the three-body
+  flag.
+  Instances that differ in one of these values get different result-cache keys.
 - Errors :: none.
 
 *** =rgpot::D4Pot=

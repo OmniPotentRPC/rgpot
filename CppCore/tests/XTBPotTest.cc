@@ -728,3 +728,35 @@ TEST_CASE("XTBPot gap guard is adjustable on a live handle",
   dl->setWarmMinGap(2.0);
   REQUIRE(dl->warmMinGap() == 2.0);
 }
+
+TEST_CASE("XTBPot keys its results by every setting", "[xtb][linked][cache]") {
+  const rgpot::XTBConfig base;
+  const auto key = [](const rgpot::XTBConfig &config) {
+    return rgpot::XTBPot(config).paramsKey();
+  };
+  REQUIRE(key(base) == key(base));
+  REQUIRE(key(base) != 0);
+  auto other = base;
+  other.method = rgpot::GFNMethod::GFN1xTB;
+  CHECK(key(other) != key(base));
+  other = base;
+  other.charge = 1.0;
+  CHECK(key(other) != key(base));
+  other = base;
+  other.uhf = 2;
+  CHECK(key(other) != key(base));
+  other = base;
+  other.accuracy = 0.1;
+  CHECK(key(other) != key(base));
+
+  rgpot::XTBPot pot(base);
+  const auto before = pot.paramsKey();
+  pot.setElectronicTemperature(5000.0);
+  const auto hot = pot.paramsKey();
+  CHECK(hot != before);
+  pot.setMaxIterations(100);
+  CHECK(pot.paramsKey() != hot);
+  pot.setElectronicTemperature(base.electronic_temperature);
+  pot.setMaxIterations(base.max_iterations);
+  CHECK(pot.paramsKey() == before);
+}

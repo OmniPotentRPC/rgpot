@@ -466,3 +466,30 @@ TEST_CASE("TBLitePot leaves ForceOut untouched when a strained structure fails",
   }
   REQUIRE(forces[0] == 1.0);
 }
+
+TEST_CASE("TBLitePot keys its results by every setting", "[tblite][cache]") {
+  const rgpot::TBLiteConfig base;
+  const auto key = [](const rgpot::TBLiteConfig &config) {
+    return rgpot::TBLitePot(config).paramsKey();
+  };
+  REQUIRE(key(base) == key(base));
+  REQUIRE(key(base) != 0);
+  auto other = base;
+  other.method = rgpot::TBLiteMethod::GFN1;
+  CHECK(key(other) != key(base));
+  other = base;
+  other.accuracy = 0.1;
+  CHECK(key(other) != key(base));
+  other = base;
+  other.electronic_temperature = 5000.0;
+  CHECK(key(other) != key(base));
+  other = base;
+  other.max_iterations = 100;
+  CHECK(key(other) != key(base));
+  other = base;
+  other.charge = 1.0;
+  CHECK(key(other) != key(base));
+  other = base;
+  other.uhf = 2;
+  CHECK(key(other) != key(base));
+}

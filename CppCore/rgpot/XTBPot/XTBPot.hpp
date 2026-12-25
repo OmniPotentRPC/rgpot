@@ -85,6 +85,10 @@ public:
    */
   [[nodiscard]] FusedSettingsSpec fusedSettings() const;
 
+  /// Every setting that changes the answer at a fixed geometry, read when
+  /// asked, so a setter above moves the result cache to another key.
+  [[nodiscard]] uint64_t paramsKey() const noexcept override;
+
   /**
    * @throws SccNotConverged when the SCC does not converge, the rescue
    *         included.

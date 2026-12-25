@@ -2,14 +2,15 @@
 // Copyright 2023--present rgpot developers
 
 #include "rgpot/Models/ModelPots.hpp"
-#include "rgpot/stress.hpp"
 #include "rgpot/ParamHash.hpp"
+#include "rgpot/stress.hpp"
 #include "rgpot/units.hpp"
 
 #include <algorithm>
 #include <array>
 #include <cmath>
 #include <functional>
+#include <initializer_list>
 #include <numbers>
 #include <stdexcept>
 #include <string>
@@ -334,6 +335,13 @@ uint64_t collinearKey(const LepsCollinearParams &params) {
   return fp.h;
 }
 
+uint64_t parameterKey(std::initializer_list<double> values) {
+  Fnv1a fp;
+  for (double value : values)
+    fp.f64(value);
+  return fp.h;
+}
+
 } // namespace
 
 struct AnalyticModelPot::Impl {
@@ -387,6 +395,10 @@ PotCaps AnalyticModelPot::caps() const noexcept {
   return {.periodic = false, .analyticHvp = true};
 }
 
+uint64_t AnalyticModelPot::paramsKey() const noexcept {
+  return impl_->paramsKey;
+}
+
 EckartPot::EckartPot(double v0, double width)
     : AnalyticModelPot(
           PotType::Eckart,
@@ -404,7 +416,9 @@ EckartPot::EckartPot(double v0, double width)
                     {-2.0 * v0 * sech2 * tanh / width},
                     {2.0 * v0 * sech2 * (3.0 * tanh * tanh - 1.0) /
                      (width * width) * v[0]}};
-              }})) {}
+              }})) {
+  impl_->paramsKey = parameterKey({v0, width});
+}
 
 MullerBrownPot::MullerBrownPot() : MullerBrownPot(MullerBrownConfig{}) {}
 
@@ -451,7 +465,9 @@ ModifiedMullerBrownPot::ModifiedMullerBrownPot(double amplitude, double wave)
           std::make_unique<Impl>(Impl{2, [amplitude, wave](auto x, auto v) {
                                         return muller(x, v, MullerBrownConfig{},
                                                       amplitude, wave);
-                                      }})) {}
+                                      }})) {
+  impl_->paramsKey = parameterKey({amplitude, wave});
+}
 
 LepsPot::LepsPot(LepsSystem system)
     : AnalyticModelPot(
@@ -547,10 +563,12 @@ DoubleWellPot::DoubleWellPot(std::size_t dimensions, double v0, double x0,
                   out.product[i] = k * dq;
                 }
                 return out;
-              }})) {}
+              }})) {
+  impl_->paramsKey =
+      parameterKey({static_cast<double>(dimensions), v0, x0, omega, coupling});
+}
 
-CoupledProtonWellPot::CoupledProtonWellPot(double v0, double x0,
-                                           double spring)
+CoupledProtonWellPot::CoupledProtonWellPot(double v0, double x0, double spring)
     : AnalyticModelPot(
           PotType::CoupledProtonWell,
           std::make_unique<Impl>(Impl{
@@ -577,6 +595,8 @@ CoupledProtonWellPot::CoupledProtonWellPot(double v0, double x0,
                      spring * transverse},
                     {hxx * v[0] + hxy * v[1],
                      hxy * v[0] + spring * v[1]}};
-              }})) {}
+              }})) {
+  impl_->paramsKey = parameterKey({v0, x0, spring});
+}
 
 } // namespace rgpot

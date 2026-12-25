@@ -415,3 +415,21 @@ TEST_CASE("D3Pot reads the species again when only the species change",
     }
   }
 }
+
+TEST_CASE("D3Pot keys its results by every setting", "[d3][cache]") {
+  const auto key = [](const rgpot::D3Config &config) {
+    return rgpot::D3Pot(config).paramsKey();
+  };
+  const rgpot::D3Config base;
+  REQUIRE(key(base) == key(base));
+  REQUIRE(key(base) != 0);
+  auto other = base;
+  other.functional = "b3lyp";
+  CHECK(key(other) != key(base));
+  other = base;
+  other.atm = false;
+  CHECK(key(other) != key(base));
+  other = base;
+  other.damping = rgpot::D3Damping::Zero;
+  CHECK(key(other) != key(base));
+}

@@ -34,6 +34,7 @@ public:
   void hessianVectorImpl(const ForceInput &in, const double *direction,
                          double *product) const override;
   [[nodiscard]] PotCaps caps() const noexcept override;
+  [[nodiscard]] uint64_t paramsKey() const noexcept override;
 
 protected:
   struct Impl;

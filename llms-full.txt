@@ -21983,6 +21983,20 @@ exact Hessian-vector product.
 - Errors :: model-specific invalid parameters and nondifferentiable LEPS
   geometries throw.
 
+#### `rgpot::AnalyticModelPot::paramsKey`
+
+```cpp
+[[nodiscard]] uint64_t paramsKey() const noexcept override;
+```
+
+- Inputs :: none.
+- Units :: none.
+- Outputs :: a 64-bit FNV-1a hash of the constructor parameters.
+  The LEPS surfaces that take no parameters return 0: each has its own potential
+  type, which the result-cache key also holds.
+  Instances that differ in one of these values get different result-cache keys.
+- Errors :: none.
+
 #### `rgpot::MullerBrownConfig`
 
 - Inputs :: six four-entry arrays: `amplitude`, `a`, `b`, `c`, `x0` and `y0`.
@@ -24181,6 +24195,19 @@ explicit D3Pot(const D3Config &config);
 - Outputs :: the `rgpot::D3Config` the instance was built with.
 - Errors :: none.
 
+#### `rgpot::D3Pot::paramsKey`
+
+```cpp
+[[nodiscard]] uint64_t paramsKey() const noexcept override;
+```
+
+- Inputs :: none.
+- Units :: none.
+- Outputs :: a 64-bit FNV-1a hash of the damping, the functional and the three-body
+  flag.
+  Instances that differ in one of these values get different result-cache keys.
+- Errors :: none.
+
 #### `rgpot::D4Pot`
 
 ```cpp
@@ -25083,6 +25110,20 @@ When the library exports `mopacc_available`, that must be nonzero.
 The constructor passes the params once through `mopacc_set_params` when present;
 a nonzero status leaves the engine unloaded.
 
+#### `rgpot::MOPACPot::paramsKey`
+
+```cpp
+[[nodiscard]] uint64_t paramsKey() const noexcept override;
+```
+
+- Inputs :: none.
+- Units :: none.
+- Outputs :: a 64-bit FNV-1a hash of the charge, spin, model, tolerance and the
+  requested engine path.
+  `max_time` is left out, because it does not change the energy.
+  Instances that differ in one of these values get different result-cache keys.
+- Errors :: none.
+
 #### `rgpot::MOPACPot::available`
 
 ```cpp
@@ -25157,6 +25198,20 @@ void getParams(::NWChemParams::Builder out) const;
 - Units :: as the message fields.
 - Outputs :: `out` holds the stored params, including `enginePath` and
   `nwchemRoot`.
+- Errors :: none.
+
+#### `rgpot::NWChemPot::paramsKey`
+
+```cpp
+[[nodiscard]] uint64_t paramsKey() const noexcept override;
+```
+
+- Inputs :: none.
+- Units :: none.
+- Outputs :: a 64-bit FNV-1a hash of the stored `NWChemParams` message, which holds
+  every field and the engine path.
+  `setParams` changes it.
+  Instances that differ in one of these values get different result-cache keys.
 - Errors :: none.
 
 #### `rgpot::NWChemPot::available`
@@ -25951,6 +26006,20 @@ The first force builds the structure and the calculator from that call's atoms.
 Later forces only update the geometry.
 The build option is `-Dwith_tblite=true`.
 
+#### `rgpot::TBLitePot::paramsKey`
+
+```cpp
+[[nodiscard]] uint64_t paramsKey() const noexcept override;
+```
+
+- Inputs :: none.
+- Units :: none.
+- Outputs :: a 64-bit FNV-1a hash of the tblite version, the method, accuracy,
+  electronic temperature, iteration budget, charge and number of unpaired
+  electrons.
+  Instances that differ in one of these values get different result-cache keys.
+- Errors :: none.
+
 ### xtb
 
 The default method is GFN2-xTB: Bannwarth, Ehlert and Grimme, J. Chem.
@@ -26141,6 +26210,21 @@ void setMaxIterations(int iterations);
 - Inputs :: none.
 - Units :: as `XTBConfig`.
 - Outputs :: the current configuration, with the values the setters wrote.
+- Errors :: none.
+
+#### `rgpot::XTBPot::paramsKey`
+
+```cpp
+[[nodiscard]] uint64_t paramsKey() const noexcept override;
+```
+
+- Inputs :: none.
+- Units :: none.
+- Outputs :: a 64-bit FNV-1a hash of the libxtb API version, the method, accuracy,
+  electronic temperature, iteration budget, charge, number of unpaired
+  electrons and the two limits for reuse of a wavefunction.
+  It is read when asked, so a setter changes it at once.
+  Instances that differ in one of these values get different result-cache keys.
 - Errors :: none.
 
 #### `rgpot::XTBPot::fusedSettings`
@@ -27257,6 +27341,18 @@ explicit GromacsPot(const ExternalLjConfig &config);
 The three classes are built in every configuration except
 `-Dwith_rpc_client_only=true`.
 
+#### `rgpot::GromacsPot::paramsKey`
+
+```cpp
+[[nodiscard]] uint64_t paramsKey() const noexcept override;
+```
+
+- Inputs :: none.
+- Units :: none.
+- Outputs :: a 64-bit FNV-1a hash of `u0`, `cutoff`, `psi` and `engine_path`.
+  Instances that differ in one of these values get different result-cache keys.
+- Errors :: none.
+
 #### `rgpot::OpenMMPot`
 
 ```cpp
@@ -27297,6 +27393,18 @@ int main() {
   return 0;
 }
 ```
+
+#### `rgpot::OpenMMPot::paramsKey`
+
+```cpp
+[[nodiscard]] uint64_t paramsKey() const noexcept override;
+```
+
+- Inputs :: none.
+- Units :: none.
+- Outputs :: a 64-bit FNV-1a hash of `u0`, `cutoff`, `psi` and `engine_path`.
+  Instances that differ in one of these values get different result-cache keys.
+- Errors :: none.
 
 #### `rgpot::OpenMMSessionConfig`
 
@@ -43418,6 +43526,8 @@ Edit `docs/newsfragments/`, never hand-write `## [X.Y.Z]` sections above the
 towncrier marker.
 
 ## Unreleased
+
+A result cache no longer answers one potential with the result of another that has different settings. `XTBPot`, `TBLitePot`, `D3Pot`, `MOPACPot`, `NWChemPot`, `GromacsPot`, `OpenMMPot` and the Eckart, modified Muller-Brown, double well and coupled proton well surfaces all used the same key for every parameter set, so a run with another charge, method, functional or well depth could read an energy stored by the first. The fault is in every release up to 3.8.0 that has the potential, which is 1.1.0 and later for `XTBPot` and `TBLitePot`. A cache folder from an earlier release can stay in use and nothing in it is removed, but results that these potentials stored there are not read again.
 
 `meson test` in a tree that was only configured builds the engine libraries and programs that a test loads by their path. With Meson 1.7 or later the run builds only what its tests depend on, so `lj_engine` and `external_potentials` failed there until a full `meson compile`. The tests of OpenMM, LAMMPS, PLUMED, GROMACS, nblib and i-PI name the targets they load in the same way.
 
