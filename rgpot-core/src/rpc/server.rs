@@ -67,12 +67,14 @@ impl Answer {
 
 /// Refuse the settings of a single request that a callback never sees: an
 /// answer would be that of another charge, multiplicity or set of orbitals.
+/// A `neutral` potential does answer charge 0 and multiplicity 1.
 fn refuse_unread_fields(
     fip: crate::rpc::schema::force_input::Reader<'_>,
+    neutral: bool,
 ) -> Result<(), CapnpError> {
-    let why = if fip.get_has_charge() {
+    let why = if fip.get_has_charge() && !(neutral && fip.get_charge() == 0) {
         "a charge per request is not supported: set the charge in the configuration"
-    } else if fip.get_has_multiplicity() {
+    } else if fip.get_has_multiplicity() && !(neutral && fip.get_multiplicity() == 1) {
         "a multiplicity per request is not supported: set the multiplicity in the configuration"
     } else if fip.get_has_orbital_key() {
         "orbitalKey is supported only by CPMD and CP2K backends"
@@ -83,6 +85,11 @@ fn refuse_unread_fields(
 }
 
 impl PotentialServer {
+    /// Whether the potential was declared to have no charge or spin setting.
+    fn neutral(&self) -> bool {
+        unsafe { self.potential.as_ref() }.is_some_and(rgpot_potential_t::is_neutral)
+    }
+
     /// Run the callback on one request.
     ///
     /// A request for stress is served only by a potential that computes it,
@@ -93,7 +100,7 @@ impl PotentialServer {
         fip: crate::rpc::schema::force_input::Reader<'_>,
         require_stress: bool,
     ) -> Result<Answer, CapnpError> {
-        refuse_unread_fields(fip)?;
+        refuse_unread_fields(fip, self.neutral())?;
         let want_stress = require_stress || fip.get_want_stress();
         if want_stress && self.stress_callback.is_none() {
             return Err(CapnpError::failed(
@@ -231,7 +238,7 @@ impl potential::Server for PotentialServer {
         let atmnrs = pry!(fip.get_atmnrs());
         let box_data = pry!(fip.get_box());
         let direction = pry!(params.get_direction());
-        pry!(refuse_unread_fields(fip));
+        pry!(refuse_unread_fields(fip, self.neutral()));
         let n_atoms = atmnrs.len() as usize;
         let dimension = 3 * n_atoms;
         if positions.len() as usize != dimension || direction.len() as usize != dimension {
@@ -636,6 +643,60 @@ mod tests {
             }
         }
         assert_eq!(p.calls.load(Ordering::SeqCst), 0);
+    }
+
+    #[test]
+    fn a_neutral_potential_answers_charge_zero_and_multiplicity_one() {
+        type Fip<'a> = crate::rpc::schema::force_input::Builder<'a>;
+        let settings: [(fn(Fip<'_>), bool); 4] = [
+            (|mut fip| fip.set_has_charge(true), true),
+            (|mut fip| fip.set_has_multiplicity(true), true),
+            (
+                |mut fip| {
+                    fip.set_has_charge(true);
+                    fip.set_charge(1);
+                },
+                false,
+            ),
+            (
+                |mut fip| {
+                    fip.set_has_multiplicity(true);
+                    fip.set_multiplicity(3);
+                },
+                false,
+            ),
+        ];
+        let p = probe(false);
+        let pot = unsafe {
+            crate::c_api::potential::rgpot_potential_new(
+                probe_callback,
+                &p as *const Probe as *mut c_void,
+                None,
+            )
+        };
+        let client = capnp_rpc::new_client::<potential::Client, _>(PotentialServer {
+            callback: probe_callback,
+            stress_callback: None,
+            user_data: &p as *const Probe as *mut c_void,
+            potential: pot,
+        });
+        for neutral in [false, true] {
+            let status =
+                unsafe { crate::c_api::potential::rgpot_potential_set_neutral(pot, neutral.into()) };
+            assert_eq!(status, rgpot_status_t::RGPOT_SUCCESS);
+            for (set, answered) in settings {
+                let mut request = client.calculate_request();
+                let mut fip = request.get().init_fip();
+                fip.reborrow().init_pos(3);
+                fip.reborrow().init_atmnrs(1);
+                fip.reborrow().init_box(9);
+                set(fip);
+                let reply = futures::executor::block_on(request.send().promise);
+                assert_eq!(reply.is_ok(), neutral && answered);
+            }
+        }
+        assert_eq!(p.calls.load(Ordering::SeqCst), 2);
+        unsafe { crate::c_api::potential::rgpot_potential_free(pot) };
     }
 
     #[test]

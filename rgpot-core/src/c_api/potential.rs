@@ -167,6 +167,30 @@ pub unsafe extern "C" fn rgpot_potential_supports_stress(pot: *const rgpot_poten
     i32::from(unsafe { &*pot }.stress_callback().is_some())
 }
 
+/// Declare with a nonzero `neutral` that the potential of `pot` has no charge
+/// or spin setting, or take that back with zero.
+///
+/// The RPC server then answers a request that names charge 0 or multiplicity
+/// 1. Without the declaration it refuses every request that names a charge or
+/// a multiplicity, because the callback never sees either.
+///
+/// # Safety
+///
+/// `pot` must be NULL or a live handle. A NULL `pot` returns
+/// `RGPOT_INVALID_PARAMETER`.
+#[no_mangle]
+pub unsafe extern "C" fn rgpot_potential_set_neutral(
+    pot: *const rgpot_potential_t,
+    neutral: i32,
+) -> rgpot_status_t {
+    if pot.is_null() {
+        set_last_error("rgpot_potential_set_neutral: pot is NULL");
+        return rgpot_status_t::RGPOT_INVALID_PARAMETER;
+    }
+    unsafe { &*pot }.set_neutral(neutral != 0);
+    rgpot_status_t::RGPOT_SUCCESS
+}
+
 /// Build a zeroed stress block with `struct_size` set for this build.
 #[no_mangle]
 pub extern "C" fn rgpot_stress_out_create() -> rgpot_stress_out_t {

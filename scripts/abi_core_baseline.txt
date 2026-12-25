@@ -52,3 +52,4 @@ rgpot_potential_derivative_caps
 rgpot_potential_derivative_counts
 rgpot_mdi_server_start
 rgpot_stress_out_create
+rgpot_potential_set_neutral

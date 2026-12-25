@@ -63,7 +63,7 @@ typedef struct DLManagedTensorVersioned DLManagedTensorVersioned;
 /**
  * ABI minor of this build.
  */
-#define RGPOT_ABI_VERSION_MINOR 11
+#define RGPOT_ABI_VERSION_MINOR 12
 
 /**
  * Layout revision of this build.
@@ -1190,6 +1190,23 @@ enum rgpot_status_t rgpot_potential_set_stress_callback(
  * `pot` must be NULL or a live handle.
  */
 int32_t rgpot_potential_supports_stress(const struct rgpot_potential_t *pot);
+
+/**
+ * Declare with a nonzero `neutral` that the potential of `pot` has no charge
+ * or spin setting, or take that back with zero.
+ *
+ * The RPC server then answers a request that names charge 0 or multiplicity
+ * 1. Without the declaration it refuses every request that names a charge or
+ * a multiplicity, because the callback never sees either.
+ *
+ * # Safety
+ *
+ * `pot` must be NULL or a live handle. A NULL `pot` returns
+ * `RGPOT_INVALID_PARAMETER`.
+ */
+enum rgpot_status_t
+rgpot_potential_set_neutral(const struct rgpot_potential_t *pot,
+                            int32_t neutral);
 
 /**
  * Build a zeroed stress block with `struct_size` set for this build.

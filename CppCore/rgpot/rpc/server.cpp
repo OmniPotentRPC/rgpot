@@ -435,12 +435,15 @@ private:
   }
 
   /// No backend reads the charge or the multiplicity of a single request, so
-  /// an answer would be that of the configured one.
-  static void refuseUnreadFields(const ::ForceInput::Reader &fip) {
-    KJ_REQUIRE(!fip.getHasCharge(),
+  /// an answer would be that of the configured one. A potential without a
+  /// charge setting is neutral, so it does answer charge 0 and multiplicity 1.
+  void refuseUnreadFields(const ::ForceInput::Reader &fip) const {
+    const bool neutral = rgpot::hasNoChargeSetting(m_potential->getType());
+    KJ_REQUIRE(!fip.getHasCharge() || (neutral && fip.getCharge() == 0),
                "a charge per request is not supported: set the charge in the "
                "configuration");
-    KJ_REQUIRE(!fip.getHasMultiplicity(),
+    KJ_REQUIRE(!fip.getHasMultiplicity() ||
+                   (neutral && fip.getMultiplicity() == 1),
                "a multiplicity per request is not supported: set the "
                "multiplicity in the configuration");
   }

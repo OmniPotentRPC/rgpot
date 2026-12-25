@@ -17,8 +17,10 @@ one Cap'n Proto schema (~Potentials.capnp~).
   numbers, the cell, and the unit strings the caller wants back.
   It has fields for a charge and a spin multiplicity of one step, which no
   backend reads.
-  Both servers refuse a request that sets them; the charge and the multiplicity
-  belong in the configuration.
+  The charge and the multiplicity belong in the configuration, so both servers
+  refuse a request that sets them.
+  A potential without a charge setting, such as =LJ=, does answer charge 0 and
+  multiplicity 1.
   The server of the C ABI also refuses an orbital key, which only CPMD, CP2K and
   QMCPACK behind ~potserv~ read.
 - ~PotentialResult~ carries the energy and the flat force array for that

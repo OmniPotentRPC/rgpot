@@ -19,6 +19,7 @@
 
 use std::os::raw::{c_char, c_void};
 use std::ptr::NonNull;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 
 use dlpk::sys::DLManagedTensorVersioned;
@@ -234,6 +235,17 @@ impl rgpot_potential_t {
     pub fn stress_callback(&self) -> Option<PotentialStressCallback> {
         self.fused_cache.stress.get()
     }
+
+    /// Declare that the potential has no charge or spin setting.
+    pub fn set_neutral(&self, neutral: bool) {
+        self.fused_cache.neutral.store(neutral, Ordering::Release);
+    }
+
+    /// Whether charge 0 and multiplicity 1 are the only state of the
+    /// potential. False until declared.
+    pub fn is_neutral(&self) -> bool {
+        self.fused_cache.neutral.load(Ordering::Acquire)
+    }
 }
 
 /// Opaque cache of the last fused energy and gradient evaluation.
@@ -248,6 +260,7 @@ pub struct rgpot_fused_cache_t {
     hessian: HessianState,
     jet: JetState,
     stress: StressState,
+    neutral: AtomicBool,
 }
 
 impl rgpot_fused_cache_t {
@@ -259,6 +272,7 @@ impl rgpot_fused_cache_t {
             hessian: HessianState::default(),
             jet: JetState::default(),
             stress: StressState::default(),
+            neutral: AtomicBool::new(false),
         }
     }
 

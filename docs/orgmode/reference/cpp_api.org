@@ -421,6 +421,20 @@ void set_stress_callback(rgpot_status_t (*callback)(
   stress; a potential whose =caps().stress= is false registers none.
 - Errors :: throws =rgpot::Error= for a NULL handle.
 
+*** =rgpot::PotentialHandle::set_neutral=
+
+#+attr_rgpot: signature
+#+begin_src cpp
+void set_neutral(bool neutral) const;
+#+end_src
+
+- Inputs :: =neutral=, true when the potential has no charge or spin setting.
+- Units :: none.
+- Outputs :: the RPC server of this handle then answers a request that names
+  charge 0 or multiplicity 1.
+  =from_impl= declares it for the types of =hasNoChargeSetting=.
+- Errors :: throws =rgpot::Error= for a NULL handle.
+
 *** =rgpot::PotentialHandle::hvp=
 
 #+attr_rgpot: signature
@@ -1102,6 +1116,10 @@ Every enumerator is declared in every build; whether the potential behind it is
 compiled depends on the Meson options.
 The value is part of the result-cache key, and =rgpot::PotentialBase::getType=
 returns it.
+The function =hasNoChargeSetting= beside it is true for a type that is a fixed
+function of the positions, such as =LJ= or =EAMTable=.
+It is false for a type that reads a charge or a multiplicity, and for one that
+holds another potential or program, such as =LrSum=, =Expr=, =Engine= or =IPI=.
 
 ** CppCore/rgpot/CalculatorGroup.hpp
 
