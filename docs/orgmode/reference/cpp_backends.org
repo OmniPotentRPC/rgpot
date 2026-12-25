@@ -2683,7 +2683,8 @@ int main() {
   set the cell and evaluate the forces once so a failure shows early.
 - Errors :: the constructor throws =std::invalid_argument= for a null System,
   bad settings, an empty platform, a System with no particles or no massive
-  particle, a negative mass, or a virtual site.
+  particle, a negative mass, a virtual site, or a barostat, an
+  =AndersenThermostat= or a =CMMotionRemover= in the System.
   The setters and steppers throw =std::invalid_argument= for a vector count that
   differs from the System, a non-finite entry, a negative NVE step count, or a
   wall point list and normal list of different lengths; errors of

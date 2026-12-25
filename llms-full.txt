@@ -2650,6 +2650,15 @@ a drift needs, or reject the drift.
 `runLangevin` also returns the Lagrange multiplier of the plane per step.
 Distance constraints serialized in the `System` hold along with the hyperplane;
 a `System` with virtual sites is refused.
+A `System` that carries a force which changes the box or the velocities during a
+run is refused as well, with an error that names the force:
+`MonteCarloBarostat`, `MonteCarloAnisotropicBarostat`,
+`MonteCarloMembraneBarostat`, `MonteCarloFlexibleBarostat`, `AndersenThermostat`
+and `CMMotionRemover`.
+OpenMM would apply such a force in NVE steps and not in Langevin steps.
+Remove it from the `System` before the session is opened.
+The `createSystem` functions of OpenMM's Python layer add a `CMMotionRemover`
+unless they are called with `removeCMMotion=False`.
 The random stream is held by the session: a call with the seed of the previous
 call continues it, a new seed starts a new stream, and setting positions or
 velocities ends it.
@@ -2683,8 +2692,9 @@ potential energy and the mean constraint force against their closed forms,
 `dF/dc` among them, within the batch-means standard error; it also checks seeded
 replay and Maxwell-Boltzmann reseeding.
 The test `openmm_abi` checks the box in Angstrom, the constraint force per step,
-the errors for a short vtable and for two atoms on one point, and potentials and
-sessions made on eight threads at once.
+the errors for a short vtable, for two atoms on one point and for the forces
+that a session refuses, and potentials and sessions made on eight threads at
+once.
 The cases `openmm_review_*` check the equipartition, the mean force, the first
 force on the plane, seeding across calls, serialized constraints, walls crossed
 many times, and `stepNVE` against a velocity Verlet loop, its reversal, and its
@@ -27359,7 +27369,8 @@ int main() {
   set the cell and evaluate the forces once so a failure shows early.
 - Errors :: the constructor throws `std::invalid_argument` for a null System,
   bad settings, an empty platform, a System with no particles or no massive
-  particle, a negative mass, or a virtual site.
+  particle, a negative mass, a virtual site, or a barostat, an
+  `AndersenThermostat` or a `CMMotionRemover` in the System.
   The setters and steppers throw `std::invalid_argument` for a vector count that
   differs from the System, a non-finite entry, a negative NVE step count, or a
   wall point list and normal list of different lengths; errors of
@@ -41454,6 +41465,8 @@ rgpot_md_session *rgpot_md_session_create(const char *engine,
   `lib<engine>_engine`), resolves `rgpot_md_session_engine_create`, and returns a new `rgpot_md_session *`.
 - Errors :: returns null and writes `err` if no library opens or engine
   initialization fails.
+  The OpenMM engine refuses a System that carries a barostat, an
+  `AndersenThermostat` or a `CMMotionRemover`, and names it.
 
 #### `rgpot_md_session_n_atoms`
 
@@ -43464,6 +43477,10 @@ The `orca` arm hands the whole `PotentialConfig` to the library. From `common` i
 The edit link on each manual page opens its Org source. Generated reference pages without an Org chapter omit the link.
 
 The Python CI job links pycapnp to the Cap'n Proto that `librgpot` loads, so one copy of it is in the process.
+
+The OpenMM session refuses a System that carries a barostat, an `AndersenThermostat` or a `CMMotionRemover`, and names the force to remove.
+NVE steps changed the box or the velocities with such a force, and Langevin steps ignored it, both without an error.
+OpenMM's `createSystem` adds a `CMMotionRemover` unless it is called with `removeCMMotion=False`.
 
 MD sessions report a state that is not finite as an error.
 OpenMM returns a NaN and no error for two atoms on one point, and NVE steps, Langevin steps and `rgpot_md_session_get_state` passed NaN positions and energies on with status 0.

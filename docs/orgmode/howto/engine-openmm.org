@@ -61,6 +61,15 @@ a drift needs, or reject the drift.
 =runLangevin= also returns the Lagrange multiplier of the plane per step.
 Distance constraints serialized in the =System= hold along with the hyperplane;
 a =System= with virtual sites is refused.
+A =System= that carries a force which changes the box or the velocities during a
+run is refused as well, with an error that names the force:
+=MonteCarloBarostat=, =MonteCarloAnisotropicBarostat=,
+=MonteCarloMembraneBarostat=, =MonteCarloFlexibleBarostat=, =AndersenThermostat=
+and =CMMotionRemover=.
+OpenMM would apply such a force in NVE steps and not in Langevin steps.
+Remove it from the =System= before the session is opened.
+The =createSystem= functions of OpenMM's Python layer add a =CMMotionRemover=
+unless they are called with =removeCMMotion=False=.
 The random stream is held by the session: a call with the seed of the previous
 call continues it, a new seed starts a new stream, and setting positions or
 velocities ends it.
@@ -94,8 +103,9 @@ potential energy and the mean constraint force against their closed forms,
 =dF/dc= among them, within the batch-means standard error; it also checks seeded
 replay and Maxwell-Boltzmann reseeding.
 The test =openmm_abi= checks the box in Angstrom, the constraint force per step,
-the errors for a short vtable and for two atoms on one point, and potentials and
-sessions made on eight threads at once.
+the errors for a short vtable, for two atoms on one point and for the forces
+that a session refuses, and potentials and sessions made on eight threads at
+once.
 The cases =openmm_review_*= check the equipartition, the mean force, the first
 force on the plane, seeding across calls, serialized constraints, walls crossed
 many times, and =stepNVE= against a velocity Verlet loop, its reversal, and its
