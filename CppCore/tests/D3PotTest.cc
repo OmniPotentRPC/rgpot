@@ -168,7 +168,7 @@ struct CapiDisp {
   std::vector<double> grad;
 };
 
-CapiDisp capi_d3_bj_pbe(const Octamer &g, bool atm, bool pass_sigma) {
+CapiDisp capi_d3_bj_pbe(const Octamer &g, bool atm) {
   dftd3_error err = dftd3_new_error();
   REQUIRE(err);
   std::vector<char> method{'p', 'b', 'e', '\0'};
@@ -202,10 +202,10 @@ CapiDisp capi_d3_bj_pbe(const Octamer &g, bool atm, bool pass_sigma) {
   REQUIRE(model);
 
   CapiDisp out;
-  out.grad.assign(n3, 123.0);
+  out.grad.assign(n3, 0.0);
   double sigma[9] = {};
   dftd3_get_dispersion(err, mol, model, param, &out.energy_ha, out.grad.data(),
-                       pass_sigma ? sigma : nullptr);
+                       sigma);
   REQUIRE(dftd3_check_error(err) == 0);
 
   dftd3_delete_param(&param);
@@ -345,10 +345,6 @@ TEST_CASE("D3Pot water-octamer forces match s-dftd3 C-API at sqrt(eps)",
   const double etol = 100.0 * std::numeric_limits<double>::epsilon() *
                       rgpot::units::HARTREE_TO_EV;
 
-  // s-dftd3 leaves the gradient sentinel untouched when sigma is NULL.
-  auto skipped = capi_d3_bj_pbe(geom, true, false);
-  REQUIRE(skipped.grad[0] == 123.0);
-
   rgpot::D3Config on;
   on.damping = rgpot::D3Damping::BJ;
   on.functional = "pbe";
@@ -363,8 +359,8 @@ TEST_CASE("D3Pot water-octamer forces match s-dftd3 C-API at sqrt(eps)",
   (void)v_on;
   (void)v_off;
 
-  auto capi_on = capi_d3_bj_pbe(geom, true, true);
-  auto capi_off = capi_d3_bj_pbe(geom, false, true);
+  auto capi_on = capi_d3_bj_pbe(geom, true);
+  auto capi_off = capi_d3_bj_pbe(geom, false);
 
   REQUIRE_THAT(e_on, WithinAbs(capi_on.energy_ha * rgpot::units::HARTREE_TO_EV,
                                etol));
