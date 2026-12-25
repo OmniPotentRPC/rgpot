@@ -60,8 +60,7 @@ A failed allocation returns =RGPOT_NLIST_NOMEM=.
 So does a cell with more than 2^20 images of one atom within the search radius,
 or a list larger than the memory the machine has; both are refused before
 anything is allocated.
-The shifts of a list count the caller's own vectors, however slanted they
-are.
+The shifts of a list count the caller's own vectors, however slanted they are.
 
 ** Types
 
