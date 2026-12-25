@@ -107,6 +107,7 @@ void LJClusterPot::forcePerAtom(const ForceInput &in, ForceOut *out,
 
 void LJClusterPot::compute(const ForceInput &in, ForceOut *out,
                            const PerAtomOut *atoms) const {
+  requireFinitePositions(in, "LJClusterPot");
   const auto N = static_cast<long>(in.nAtoms);
   const double *R = in.pos;
   double *F = out->F;

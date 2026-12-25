@@ -393,6 +393,7 @@ The source in =CppCore/rgpot/MetatomicPot/MetatomicPot.cc= does this:
   required.
   The cell is passed as given, and an axis whose cell vector has length of at
   most 1e-9 is not periodic.
+  One or two such rows make a slab or a wire, and three make a cluster.
 - The neighbour lists the model requests are =nlist::build=, which loads
   linkcell.
 - The model's =energy= output is summed over atoms, or over the batch entry for
