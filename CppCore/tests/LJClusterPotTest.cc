@@ -9,6 +9,7 @@
 #include <cmath>
 #include <cstring>
 #include <iostream>
+#include <limits>
 #include <vector>
 
 #include <catch2/catch_all.hpp>
@@ -569,5 +570,26 @@ TEST_CASE("LJClusterPot stress follows the cell volume",
   REQUIRE(empty.energy == 0.0);
   for (double component : empty.stress) {
     REQUIRE(component == 0.0);
+  }
+}
+
+TEST_CASE("LJClusterPot refuses a position that is not finite",
+          "[LJClusterPot][errors]") {
+  // The second pot switches, so it takes the cell walk and not the direct sum.
+  rgpot::LJClusterConfig switched;
+  switched.switch_width = 1.0;
+  rgpot::LJClusterPot direct;
+  rgpot::LJClusterPot walked(switched);
+  const std::vector<int> atmtypes(13, 1);
+  for (rgpot::LJClusterPot *pot : {&direct, &walked}) {
+    for (const double value : {std::numeric_limits<double>::quiet_NaN(),
+                               std::numeric_limits<double>::infinity()}) {
+      for (const int atom : {0, 6, 12}) {
+        auto positions = nebMorseCluster();
+        positions(atom, 1) = value;
+        REQUIRE_THROWS_AS((*pot)(positions, atmtypes, nebMorseCell()),
+                          std::invalid_argument);
+      }
+    }
   }
 }

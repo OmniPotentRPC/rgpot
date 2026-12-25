@@ -120,7 +120,7 @@ RgpotEnginePot *make(Stub &s, unsigned char reentrancy,
                      unsigned char with_hvp = 1,
                      unsigned char partial_jet = 0) {
   alignas(8) unsigned char cfg[8] = {reentrancy, no_hooks, model, with_hvp,
-                                     partial_jet, 0,       0,     0};
+                                     0, 0, partial_jet, 0};
   char err[256] = {0};
   RgpotEnginePot *pot = s.create(cfg, sizeof(cfg), err, sizeof(err));
   INFO(err);

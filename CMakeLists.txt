@@ -645,9 +645,16 @@ if(NOT RGPOT_RPC_CLIENT_ONLY)
     target_compile_options(rgpot INTERFACE
       "$<INSTALL_INTERFACE:$<$<COMPILE_LANGUAGE:Fortran>:${RGPOT_FORTRAN_FP_CONTRACT_OFF}>>")
   endif()
+  # The headers use C++20, and older compilers default to C++17.
+  target_compile_features(rgpot PUBLIC cxx_std_20)
+  # As for OpenMP above, a static rgpot names Highway in its package.
+  set(RGPOT_CONFIG_FIND_HIGHWAY OFF)
   if(RGPOT_WITH_HIGHWAY)
     target_link_libraries(rgpot PRIVATE hwy)
     target_compile_definitions(rgpot PRIVATE RGPOT_WITH_HIGHWAY)
+    if(_rgpot_type STREQUAL "STATIC_LIBRARY")
+      set(RGPOT_CONFIG_FIND_HIGHWAY ON)
+    endif()
   endif()
   set_target_properties(rgpot PROPERTIES LINKER_LANGUAGE CXX
                                         POSITION_INDEPENDENT_CODE ON
@@ -1035,6 +1042,7 @@ if(RGPOT_IS_TOP_LEVEL)
       PATTERN "SuttonChen/detail" EXCLUDE
       PATTERN "nlist/detail" EXCLUDE
       PATTERN "units_table.hpp" EXCLUDE
+      PATTERN "__pycache__" EXCLUDE
       PATTERN "*.hpp"
       PATTERN "*.h")
   endif()

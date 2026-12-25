@@ -12625,6 +12625,7 @@ The source in `CppCore/rgpot/MetatomicPot/MetatomicPot.cc` does this:
   required.
   The cell is passed as given, and an axis whose cell vector has length of at
   most 1e-9 is not periodic.
+  One or two such rows make a slab or a wire, and three make a cluster.
 - The neighbour lists the model requests are `nlist::build`, which loads
   linkcell.
 - The model's `energy` output is summed over atoms, or over the batch entry for
@@ -23141,6 +23142,7 @@ explicit LJClusterPot(const LJClusterConfig &c);
   the energy shift infinite.
   Atomic numbers are not read.
 - Errors :: the errors of `rgpot::LJClusterConfig`.
+  The force call throws `std::invalid_argument` when a position is not finite.
   The direct all-pairs kernel throws `std::bad_alloc` when its scratch
   allocation fails.
 
@@ -23584,8 +23586,9 @@ MEAMPot(MEAMModel model, bool periodic, bool stress,
   The constructors throw it in the cases of `rgpot::MEAMConfig`, and for a
   negative atomic number.
   The force call throws it for an atomic number that no element has, for a null
-  input buffer, for a periodic cell that is singular, and for a cell so thin
-  that the image count of the reach is too large.
+  input buffer, for a position that is not finite, for a periodic cell that is
+  singular, and for a cell so thin that the image count of the reach is too
+  large.
 
 #### `rgpot::MEAMPot::cutoff`
 
@@ -24129,7 +24132,8 @@ explicit D2CpmdPot(D2CpmdConfig cfg = {});
 - Outputs :: CPMD's empirical D2 energy, forces and stress.
 - Errors :: the errors of `rgpot::D2CpmdConfig`.
   The force call throws `std::invalid_argument` when the atomic numbers are
-  missing or one is outside 1 to 99, and when a non-zero cell is singular.
+  missing or one is outside 1 to 99, when a position is not finite, and when a
+  non-zero cell is singular.
 
 #### `rgpot::D2CpmdPot::config`
 
@@ -43439,12 +43443,24 @@ towncrier marker.
 
 ## Unreleased
 
+A CMake project finds an rgpot that was built with Highway, which is the default. The installed package named `hwy::hwy` and did not look for it, so `find_package(rgpot)` failed. The package also asks for C++20, which the headers use.
+
+`D3Pot` and `D4Pot` answer the system of their last good call again after they refused another one, such as two atoms at one point. Every call for that system failed with "Dispersion model is missing" until a third system came.
+
+The engine stub of the tests names its failing-jet backend in byte 6. Byte 4 already flags an explicit spin, so the GROMACS tests that set one were given the failing backend.
+
 `meson test` in a tree that was only configured builds the engine libraries and programs that a test loads by their path. With Meson 1.7 or later the run builds only what its tests depend on, so `lj_engine` and `external_potentials` failed there until a full `meson compile`. The tests of OpenMM, LAMMPS, PLUMED, GROMACS, nblib and i-PI name the targets they load in the same way.
 
 Energies and forces take less time in a sheared cell whose cutoff is several cell edges long. librgpot reads each row of the linkcell grid in one walk; it read a row in parts of 64 images, and the library starts every part at the head of the row. On one thread `LJPot` with its default cutoff of 15 takes 0.030 s per call instead of 0.29 s for 32 atoms, and 0.25 s instead of 3.1 s for 256 atoms. A stored list of 864 copper atoms is built in 3.4 ms instead of 4.6 ms. The results are the same.
 
 `rgpot::nlist::orderedPairs` is gone. It listed one image of each pair in an orthogonal or triclinic cell and served no potential. `rgpot::nlist::build` gives a list with every image inside the cutoff, and `rgpot::nlist::Walk` the same pairs one row at a time.
 `rgpot::nlist::NeighborList`, which `StillingerWeberSi::energyAndGradient` and `TersoffSiC::energyAndGradient` take, keeps the skin and the positions, cell and atom count of the last build. Its pair columns `lo`, `hi`, `dx`, `dy` and `dz` and the flag `use_stored` are gone, because neither kernel filled them.
+
+On Linux the installed `rgpot-lj`, `rgpot-ipi-driver` and `rgpot-mdi`, `librgpot_cuh2` and the engine plugins that link `librgpot` start with no `LD_LIBRARY_PATH`. `meson install` left them without a run path, so they stopped with `librgpot.so.12: cannot open shared object file` in any prefix the system does not search. The run path is relative, so a prefix can be moved.
+
+`MetatomicPot` evaluates a slab or a wire, a cell in which one or two rows are zero. Such a cell failed with `a periodic box has zero volume`.
+
+`MEAMPot`, `LJClusterPot` and `D2CpmdPot` throw `std::invalid_argument` for a coordinate that is NaN or infinite. They left the atom out and returned the energy of the others.
 
 An installed rgpot evaluates periodic systems with no library path set. `meson install` and `cmake --install` now put the `linkcell` and `minimage` libraries beside `librgpot`; they installed `librgpot` alone, and every periodic potential stopped with an error until `RGPOT_LINKCELL_LIBRARY` named a library. Each library is the file its environment variable names, or is built with cargo at the pinned commit. The Meson option `neighbour_libs` and the CMake option `RGPOT_NEIGHBOUR_LIBS` turn this off. An installed `potserv`, and a program linked with a static `librgpot`, now look in the library directory of the prefix too.
 
