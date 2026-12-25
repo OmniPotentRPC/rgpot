@@ -88,6 +88,7 @@ struct Engine {
   int (*force)(RgpotEnginePot *, long, const double *, const int *, double *,
                double *, double *, const double *, rgpot_engine_coord_transform,
                void *) = nullptr;
+  size_t (*last_error)(const RgpotEnginePot *, char *, size_t) = nullptr;
 };
 
 // One engine for each library and configuration, kept for the process. A
@@ -120,6 +121,8 @@ const Engine *started(const char *library, const void *config, size_t config_len
     fail(err, err_len, "engine library has no rgpot_engine_create/force");
     return nullptr;
   }
+  engine.last_error = dynlib::loadSym<decltype(engine.last_error)>(engine.library,
+                                                                   "rgpot_engine_last_error");
   char why[256] = {};
   engine.pot = create(config, config_len, why, sizeof(why));
   if (engine.pot == nullptr) {
@@ -149,7 +152,11 @@ int rgpot_engine_eval(const char *library, const void *config, size_t config_len
   const int status = engine->force(engine->pot, static_cast<long>(n), xyz, atomic_numbers,
                                    forces, energy, &variance, box9, nullptr, nullptr);
   if (status != 0) {
-    fail(err, err_len, "rgpot_engine_force failed");
+    char why[256] = {};
+    if (engine->last_error != nullptr) {
+      engine->last_error(engine->pot, why, sizeof(why));
+    }
+    fail(err, err_len, why[0] != '\0' ? why : "rgpot_engine_force failed");
     return 1;
   }
   return 0;
