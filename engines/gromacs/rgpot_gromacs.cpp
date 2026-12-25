@@ -40,6 +40,7 @@
 #include "qmmm_units.hpp"
 
 #include "rgpot/engine_c_abi.h"
+#include "rgpot/nlist/rgpot_minimage.h"
 
 #include <dlfcn.h>
 
@@ -656,19 +657,6 @@ void scaled(const double inv[3][3], const double *x, double s[3]) {
   }
 }
 
-/// Moves x by the lattice vector that brings it nearest to ref.
-void nearestImage(const double rows[3][3], const double inv[3][3], const double *ref, double *x) {
-  double d[3] = {x[0] - ref[0], x[1] - ref[1], x[2] - ref[2]};
-  double s[3];
-  scaled(inv, d, s);
-  for (double &v : s) {
-    v = std::nearbyint(v);
-  }
-  for (int k = 0; k < 3; ++k) {
-    x[k] -= s[0] * rows[0][k] + s[1] * rows[1][k] + s[2] * rows[2][k];
-  }
-}
-
 // --- one evaluation ---------------------------------------------------
 
 void evaluate(Env *env) {
@@ -721,9 +709,23 @@ void evaluate(Env *env) {
     // Each atom follows the image nearest its last position; the first step
     // makes the region whole about its first atom.
     if (env->have_cell) {
-      for (std::size_t i = 0; i < nq; ++i) {
-        const double *ref = env->have_prev ? &env->prev[3 * i] : &env->xyz[0];
-        nearestImage(rows, inv, ref, &env->xyz[3 * i]);
+      if (!env->have_prev) {
+        for (std::size_t i = 0; i < nq; ++i) {
+          std::copy_n(&env->xyz[0], 3, &env->prev[3 * i]);
+        }
+      }
+      for (std::size_t k = 0; k < 3 * nq; ++k) {
+        env->xyz[k] -= env->prev[k];
+      }
+      constexpr std::int32_t kEveryAxis[3] = {1, 1, 1};
+      const std::int32_t status = rgpot_minimage_nearest(&rows[0][0], kEveryAxis, env->xyz.data(),
+                                                         nq, env->xyz.data());
+      if (status != 0) {
+        die(env, "step %ld: no nearest periodic image in the GROMACS box (status %d)",
+            env->evaluated, static_cast<int>(status));
+      }
+      for (std::size_t k = 0; k < 3 * nq; ++k) {
+        env->xyz[k] += env->prev[k];
       }
     }
     std::copy(env->xyz.begin(), env->xyz.end(), env->prev.begin());
