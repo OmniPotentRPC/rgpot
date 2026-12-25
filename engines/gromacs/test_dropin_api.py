@@ -207,6 +207,24 @@ def test_cell_none_makes_a_split_cluster_whole(tmp_path):
         assert_close(e, f, e_ref, f_ref, rel=1e-11)
 
 
+@pytest.mark.parametrize("order", ["along", "shuffled"])
+def test_cell_none_keeps_a_chain_longer_than_half_the_box_whole(tmp_path, order):
+    """4.1 nm of atoms 0.37 nm apart in GROMACS' rhombic dodecahedron of 5 nm."""
+    a = 5.0
+    box = np.array([[a, 0.0, 0.0], [0.0, a, 0.0], [a / 2, a / 2, a / np.sqrt(2)]])
+    chain = np.array([[0.37 * i, 0.02 * (i % 2), 0.01 * (i % 3)] for i in range(12)])
+    if order == "shuffled":
+        chain = chain[np.random.default_rng(5).permutation(len(chain))]
+    symbols = ["Ar"] * len(chain)
+    shim = Shim(write_input(tmp_path, "    POTENTIAL LJ\n    OPTIONS u0 0.0104 psi 3.4 cutoff 8.0\n"
+                            "    CELL NONE", symbols, chain), tmp_path / "out.log")
+    steps = [(xs, *shim.step(dc.wrap(xs, box), box)) for xs in (chain, chain + 0.01)]
+    shim.close()
+    for xs, e, f in steps:
+        e_ref, f_ref = reference(LJ, symbols, xs + 5.0, np.eye(3) * 15.0)
+        assert_close(e, f, e_ref, f_ref, rel=1e-11)
+
+
 def test_conversion_factors_match_gromacs():
     # GROMACS turns the Hartree back into kJ/mol with c_hartree2Kj * c_avogadro;
     # the library must hand back exactly the eV times rgpot's kJ/mol per eV.
