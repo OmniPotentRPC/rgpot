@@ -20261,11 +20261,10 @@ rgpot.ase.RgpotRpcCalculator(host="localhost", port=12345, *, server_proc=None, 
   equals `energy`.
   `stress` stays listed when `Capabilities.periodic` is `unsupported`.
   The constructor reads the server capabilities once connected and keeps them.
-  They are read again before each stress, before each call with an open axis in a
-  full cell, before a refusal of forces, after a
-  failed call, and when a reply does not fit them: forces from a server that
-  declared none, no forces from one that declared them, or a stress that was not
-  asked for.
+  They are read again before each stress, before each call with an open axis in
+  a full cell, before a refusal of forces, after a failed call, and when a reply
+  does not fit them: forces from a server that declared none, no forces from one
+  that declared them, or a stress that was not asked for.
   A server that `configure` changes behind the connection is noticed there.
   `implemented_properties` lists the capabilities of the last reading.
   It retries the connection 120 times, 0.25 s apart.
@@ -20375,8 +20374,8 @@ calculate(atoms=None, properties=("energy",), system_changes=all_changes)
   it keeps the previous stress behaviour.
   A full cell with an axis that `pbc` leaves open raises `CalculatorError` when
   `Capabilities.openAxes` is `unsupported`.
-  When it is `unknown`, the calculator gives one `UserWarning` and sends the cell
-  without flags, so the server may count images across the open axis.
+  When it is `unknown`, the calculator gives one `UserWarning` and sends the
+  cell without flags, so the server may count images across the open axis.
 
 #### `rgpot.ase.RgpotRpcCalculator.get_property`
 
