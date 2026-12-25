@@ -447,6 +447,8 @@ The Rust client (=RpcClient=) asks for the capabilities on every connection, and
 it opens one connection for each =calculate=.
 The C bridge (=pot_calculate=) asks once, before its first =calculate=.
 Both refuse a server whose capabilities are incompatible.
+The bridge asks again on a new connection, which it opens when the server closed
+the last one, for example in a restart.
 A server that does not implement the call answers UNIMPLEMENTED.
 The client refuses it with a message that names =Potential.getCapabilities= and
 asks for an rgpot release whose =Potentials.capnp= carries it.

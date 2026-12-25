@@ -17874,6 +17874,8 @@ The Rust client (`RpcClient`) asks for the capabilities on every connection, and
 it opens one connection for each `calculate`.
 The C bridge (`pot_calculate`) asks once, before its first `calculate`.
 Both refuse a server whose capabilities are incompatible.
+The bridge asks again on a new connection, which it opens when the server closed
+the last one, for example in a restart.
 A server that does not implement the call answers UNIMPLEMENTED.
 The client refuses it with a message that names `Potential.getCapabilities` and
 asks for an rgpot release whose `Potentials.capnp` carries it.
@@ -43581,6 +43583,11 @@ Edit `docs/newsfragments/`, never hand-write `## [X.Y.Z]` sections above the
 towncrier marker.
 
 ## Unreleased
+
+A client of the C bridge (`pot_client_init`) connects again after its server restarted, or when the server starts only after the first calculation.
+It kept the broken connection, so every later `pot_calculate` failed with `Peer disconnected.`.
+A calculation whose connection breaks before the answer still fails, now with the address in the message, and is not sent a second time.
+A second thread that uses a client gets a message instead of undefined behaviour.
 
 A CMake project finds an rgpot that was built with Highway, which is the default. The installed package named `hwy::hwy` and did not look for it, so `find_package(rgpot)` failed. The package also asks for C++20, which the headers use.
 
