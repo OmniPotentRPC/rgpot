@@ -1109,6 +1109,7 @@ if not get_option('with_rpc_client_only')
             dependencies: _fortran_nlist_omp_link + fortran_rt_deps,
             fortran_args: _cuh2_plugin_args,
             install: not meson.is_subproject(),
+            install_rpath: _rgpot_lib_rpath,
             gnu_symbol_visibility: 'default',
             kwargs: _cuh2_exports,
         )
@@ -1158,6 +1159,7 @@ if not get_option('with_rpc_client_only')
             include_directories: _incdirs,
             gnu_symbol_visibility: 'default',
             install: not meson.is_subproject(),
+            install_rpath: _rgpot_lib_rpath,
         )
         _composite_whole = [lennard_jones, morse, zbl, cpmdpot]
         if has_dftd4
@@ -1173,6 +1175,7 @@ if not get_option('with_rpc_client_only')
             include_directories: _incdirs,
             gnu_symbol_visibility: 'default',
             install: not meson.is_subproject(),
+            install_rpath: _rgpot_lib_rpath,
         )
         mopac_engine = shared_library(
             'mopac_engine',
@@ -1184,6 +1187,7 @@ if not get_option('with_rpc_client_only')
             include_directories: _incdirs,
             gnu_symbol_visibility: 'default',
             install: not meson.is_subproject(),
+            install_rpath: _rgpot_lib_rpath,
         )
         nwchem_engine = shared_library(
             'nwchem_engine',
@@ -1195,6 +1199,7 @@ if not get_option('with_rpc_client_only')
             include_directories: _incdirs,
             gnu_symbol_visibility: 'default',
             install: not meson.is_subproject(),
+            install_rpath: _rgpot_lib_rpath,
             # NWChem keeps MPI and Fortran runtime state; a dlclose of the engine
             # must not unmap it.
             link_args: meson.get_compiler('cpp').get_supported_link_arguments(
@@ -1229,6 +1234,7 @@ if not get_option('with_rpc_client_only')
             include_directories: _incdirs,
             gnu_symbol_visibility: 'default',
             install: not meson.is_subproject(),
+            install_rpath: _rgpot_lib_rpath,
         )
         if has_skala
             skala_engine = shared_library(
@@ -1241,6 +1247,7 @@ if not get_option('with_rpc_client_only')
                 include_directories: _incdirs,
                 gnu_symbol_visibility: 'default',
                 install: not meson.is_subproject(),
+                install_rpath: _rgpot_lib_rpath,
                 # NWChem keeps MPI and Fortran runtime state; a dlclose of the
                 # engine must not unmap it.
                 link_args: meson.get_compiler('cpp').get_supported_link_arguments(
