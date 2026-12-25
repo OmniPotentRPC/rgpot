@@ -1706,6 +1706,43 @@ TEST_CASE("skala engine", "[engine][skala]") {
   }
 }
 
+TEST_CASE("skala engine refuses the NWChemParams fields it does not read",
+          "[engine][skala]") {
+  Engine e;
+  if (!open_engine("SKALA", e)) {
+    SKIP("no skala engine in this build");
+  }
+  const auto error = [&e](auto &&fill) {
+    capnp::MallocMessageBuilder msg;
+    fill(msg.initRoot<::NWChemParams>());
+    std::string reason;
+    RgpotEnginePot *pot = create(e, capnp::messageToFlatArray(msg), &reason);
+    if (pot != nullptr) {
+      e.destroy(pot);
+    }
+    REQUIRE((pot == nullptr) == !reason.empty());
+    return reason;
+  };
+  const std::string all = error([](::NWChemParams::Builder p) {
+    p.setTheory("mp2");
+    p.setScfType("pbe0");
+    p.setMemoryMb(4000);
+    p.setScratchDir("/scratch");
+    p.setPermanentDir("/permanent");
+    p.initInputBlocks(1).set(0, "dft\n grid fine\nend");
+    p.initInputStanzas(1);
+  });
+  REQUIRE(all == "SkalaPot does not take NWChemParams theory, scfType, "
+                 "memoryMb, scratchDir, permanentDir, inputBlocks, "
+                 "inputStanzas");
+  REQUIRE(error([](::NWChemParams::Builder p) {
+            p.setTheory("DFT");
+            p.setScfType("uhf");
+            p.setMultiplicity(3);
+            p.setTitle("triplet");
+          }).empty());
+}
+
 TEST_CASE("xtb engine matches the generic table contract", "[engine][xtb]") {
   Engine e;
   if (!open_engine("XTB", e)) {
@@ -2015,4 +2052,39 @@ TEST_CASE("metatomic engine refuses a charge or spin its model does not read",
       e.destroy(pot);
     }
   }
+}
+
+TEST_CASE("metatomic engine reads the length unit and refuses other outputs",
+          "[engine][metatomic]") {
+  Engine e;
+  if (!open_engine("METATOMIC", e)) {
+    SKIP("no metatomic engine in this build");
+  }
+  const char *model = std::getenv("MTA_PLAIN_PT");
+  REQUIRE(model != nullptr);
+  const auto message = [model](auto &&fill) {
+    capnp::MallocMessageBuilder msg;
+    auto p = msg.initRoot<::MetatomicParams>();
+    p.setModelPath(model);
+    fill(p);
+    return capnp::messageToFlatArray(msg);
+  };
+  std::string error;
+  REQUIRE(create(e, message([](::MetatomicParams::Builder p) {
+                   p.setLengthUnit("furlong");
+                 }),
+                 &error) == nullptr);
+  REQUIRE(error.find("furlong") != std::string::npos);
+  REQUIRE(create(e, message([](::MetatomicParams::Builder p) {
+                   p.initOutputs(1)[0].setName("features");
+                 }),
+                 &error) == nullptr);
+  REQUIRE(error.find("outputs") != std::string::npos);
+  RgpotEnginePot *pot = create(e, message([](::MetatomicParams::Builder p) {
+                                 p.initOutputs(1)[0].setName("energy");
+                               }),
+                               &error);
+  INFO(error);
+  REQUIRE(pot != nullptr);
+  e.destroy(pot);
 }

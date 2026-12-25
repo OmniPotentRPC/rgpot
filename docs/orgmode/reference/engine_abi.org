@@ -44,8 +44,8 @@ potential from the params message) and =rgpot::engine::backend_name=.
 
 | library | root message | backend name | selects |
 |---------+--------------+--------------+---------|
-| =libuma_engine= | graph inputs of every call; =UmaParams.charge= and =spin= at create |
-| =libmetatomic_engine= | system data the model declares; =MetatomicParams.charge= and =spin= at create |
+| =libuma_engine= | =UmaParams= | =uma= | the UMA package at =modelPath=; a =checkpointSha256= has to equal the digest that the package records |
+| =libmetatomic_engine= | =MetatomicParams= | =metatomic= | the metatomic model at =modelPath=; =create= refuses =outputs= other than =energy= |
 | =libxtb_engine= | =BuiltinParams= | =xtb= | GFN-xTB with the settings of =config.xtb=, or GFN2-xTB with the =XTBConfig= defaults; =name= is empty or =xtb= |
 | =libclassical_engine= | =BuiltinParams= | =classical= | =name= =lj=, =ljcluster=, =morse=, =zbl=, =eckart=, =muller_brown=, =modified_muller_brown=, =leps_hh2=, =leps_hcl2=, =leps_fh2=, =double_well=, =coupled_proton_well= and (when built with CBE) =cbe=; with the water kernels =tip4p=, =spce=, =tip4p_pt=; with the Fortran kernels =sw=, =edip=, =lenosky=, =tersoff=, =eamal=, =fehe=, =cuh2=, =waterh=; =lj= and =ljcluster= read =config.lj=, =morse= reads =config.morse=, =zbl= reads =config.zbl= and =muller_brown= reads =config.mullerBrown=, where an empty list keeps that parameter's default; the others have no settings |
 | =libcomposite_engine= | =CompositeParams= | =composite= | a weighted sum: each =CompositeTerm= names its child with a =PotentialSpec=, the =builtin= arm for =lj=, =morse=, =zbl=, =d2=, =d2cpmd=, =d4= (on a build with dftd4) and a nested =composite= (with their config arms) or the =cpmd= arm; a disabled term is not built |
@@ -53,7 +53,7 @@ potential from the params message) and =rgpot::engine::backend_name=.
 | =libnwchem_engine= | =NWChemParams= | =nwchem= | NWChem through =libnwchemc= |
 | =libcpmd_engine= | =CPMDParams= | =cpmd= | CPMD through =libcpmdc= |
 | =libgpr_model_engine= | =GprParams= | =gpr_model= | the fixed Gaussian-process model of =model=, through =libgpridge=; =create= refuses =oracle= |
-| =libskala_engine= | the NWChem input of the next call; =NWChemParams.charge= and =multiplicity= at create |
+| =libskala_engine= | =NWChemParams= | =skala= | Skala XC on NWChem; reads =basis=, =charge=, =multiplicity=, =enginePath= and =nwchemRoot=; =create= refuses a =theory= other than =dft= and the default =scf=, and the input, memory and directory fields |
 | =libpotlibc_engine= | =RgpotPotlibcConfigV1= or =RgpotPotlibcConfigV2= | =potlibc= | one fixed-size or variable-size surface from the potlibc catalog |
 | =libcoupled_well_engine= | =RgpotCoupledWellConfigV1= or =RgpotCoupledWellConfigV2= | =coupled-well= | one atom on the analytic two-coordinate coupled well; the message carries the atomic number and the four parameters |
 

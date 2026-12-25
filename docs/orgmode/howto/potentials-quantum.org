@@ -899,6 +899,10 @@ The source in =CppCore/rgpot/SkalaPot/SkalaPot.cc= does this:
   A =setParams= failure of the inner =NWChemPot= is ignored.
 - The generic engine route for Skala reads only the basis, charge, multiplicity,
   engine path and NWChem root, and keeps the default =xc=.
+  It refuses a message that sets =memoryMb=, =scratchDir=, =permanentDir=,
+  =inputBlocks= or =inputStanzas=, a =theory= other than =dft=, or a =scfType=
+  other than =rhf=, =uhf= and =rohf=.
+  =scf=, the default of =theory=, passes and runs Skala's DFT as well.
 
 The engine has to be an NWChem build that accepts the =skala-1.1= keyword. rgpot
 does not check that.
