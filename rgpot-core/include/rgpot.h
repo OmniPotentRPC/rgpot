@@ -1767,6 +1767,11 @@ int32_t rgpot_abi_compatible(const struct rgpot_abi_stamp_t *stamp);
  * callback.  A successful callback whose forces tensor is not 3 doubles
  * per atom on the CPU also fails the request.
  *
+ * The callback computes in Angstrom and eV.  A request that names other
+ * units in `lengthUnit` or `energyUnit` is converted on the way in and its
+ * answer on the way out; a unit the server cannot convert fails the request
+ * without calling the callback.
+ *
  * # Safety
  * `pot` must be a valid pointer obtained from `rgpot_potential_new`.
  * The potential and its user_data must remain valid for the lifetime

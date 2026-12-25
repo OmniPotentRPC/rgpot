@@ -63,9 +63,9 @@ can call a C++ server, and the reverse.
 Inside the library the units are fixed: energy in eV, length in Angstrom, force
 in eV/Angstrom.
 A caller that works in Hartree or Bohr names those units on ~ForceInput~.
-~potserv~ converts the inbound positions and cell to Angstrom before the
-potential runs, and converts the energy and forces to the caller's units on the
-way out.
+~potserv~ and the server of the C ABI convert the inbound positions and cell to
+Angstrom before the potential runs, and convert the energy and forces to the
+caller's units on the way out.
 The potentials themselves compute in eV and Angstrom.
 
 ** Engines stay outside the server

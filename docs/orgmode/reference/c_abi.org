@@ -1858,7 +1858,9 @@ enum rgpot_status_t rgpot_rpc_server_start(const struct rgpot_potential_t *pot,
 
 - Inputs :: =pot= a handle that, with its =user_data=, stays alive while the
   server runs; =host= a NUL-terminated UTF-8 address; =port=.
-- Units :: those of the potential.
+- Units :: the callback computes in Angstrom and eV.
+  A request that names other units in =lengthUnit= or =energyUnit= is converted
+  before the callback runs, and its answer is converted back.
 - Outputs :: none; the call listens on =host:port= and blocks the calling
   thread.
   Each request runs =pot->callback= on that thread; a refused peer recorded on
@@ -1873,6 +1875,8 @@ enum rgpot_status_t rgpot_rpc_server_start(const struct rgpot_potential_t *pot,
   =box: expected 9 values, got <m>= before the callback runs, and with a
   =callback forces: ...= message when a successful callback's forces tensor is
   not =3n= contiguous float64 values on the CPU.
+  A request whose units the server cannot convert fails with a message that names
+  the unit, before the callback runs.
   =RGPOT_INVALID_PARAMETER= for a NULL =pot= or =host=, or a host that is not
   UTF-8.
   =RGPOT_INTERNAL_ERROR= when the runtime cannot be created, or for a caught
