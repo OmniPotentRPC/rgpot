@@ -225,6 +225,32 @@ def test_cell_none_keeps_a_chain_longer_than_half_the_box_whole(tmp_path, order)
         assert_close(e, f, e_ref, f_ref, rel=1e-11)
 
 
+def _separate_frames(count: int, side: float):
+    """Clusters of 13 atoms with nothing in common, each somewhere in a box."""
+    rng = np.random.default_rng(2)
+    for _ in range(count):
+        cluster = [np.zeros(3)]
+        while len(cluster) < 13:
+            trial = rng.uniform(-0.5, 0.5, 3)
+            if min(np.linalg.norm(trial - c) for c in cluster) > 0.36:
+                cluster.append(trial)
+        yield np.array(cluster) + rng.uniform(0.0, side, 3)
+
+
+def test_cell_none_makes_frames_far_apart_whole(tmp_path):
+    """The frames of mdrun -rerun need not follow from one another."""
+    box = np.array([[3.0, 0.0, 0.0], [0.5, 3.0, 0.0], [-0.7, 0.9, 2.8]])
+    frames = list(_separate_frames(12, 3.0))
+    symbols = ["Ar"] * 13
+    shim = Shim(write_input(tmp_path, "    POTENTIAL LJ\n    OPTIONS u0 0.0104 psi 3.4 cutoff 8.0\n"
+                            "    CELL NONE", symbols, frames[0]), tmp_path / "out.log")
+    results = [shim.step(dc.wrap(x, box), box) for x in frames]
+    shim.close()
+    for x, (e, f) in zip(frames, results):
+        e_ref, f_ref = reference(LJ, symbols, x - x[0] + 5.0, np.eye(3) * 15.0)
+        assert_close(e, f, e_ref, f_ref, rel=1e-11)
+
+
 def test_conversion_factors_match_gromacs():
     # GROMACS turns the Hartree back into kJ/mol with c_hartree2Kj * c_avogadro;
     # the library must hand back exactly the eV times rgpot's kJ/mol per eV.

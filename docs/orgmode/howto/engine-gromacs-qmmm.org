@@ -127,8 +127,9 @@ It compares =Quantum En.= and the =.trr= forces with =rgpot-eval= on the same
 frame for Lennard-Jones argon, Sutton-Chen platinum in a triclinic box, Tersoff
 silicon and the CuNi =EAMTable= alloy (with =-Dwith_eam_table=true=).
 It also checks the engine route, a QM subset, an isolated cluster with
-=CELL NONE=, a run on four OpenMP threads and the conserved energy of 2500-step
-NVE runs, and that bad inputs stop =mdrun=.
+=CELL NONE= in a run and in =mdrun -rerun= of frames far apart, a run on four
+OpenMP threads and the conserved energy of 2500-step NVE runs, and that bad
+inputs stop =mdrun=.
 The NVE runs use switched Lennard-Jones, Tersoff and =EAMTable=: =SuttonChen= is
 truncated without a switch, so its energy jumps when a pair crosses the cutoff.
 

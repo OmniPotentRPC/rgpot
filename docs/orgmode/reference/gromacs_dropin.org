@@ -94,6 +94,8 @@ image.
 Every link of the region has to be shorter than the gap between the region and
 its own image; otherwise the wrong image can join.
 After that each QM atom stays at the image nearest its previous position.
+When an atom lies further from there than an eighth of the least width of the
+box, as between the frames of =mdrun -rerun=, the region is made whole again.
 The region is centred in a cube with sides of at least 100 Angstrom and of twice
 the region's extent plus the cutoff plus 10 Angstrom.
 
