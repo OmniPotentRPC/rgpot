@@ -48,7 +48,8 @@ impl Counts {
 pub type Stop = Rc<RefCell<Option<oneshot::Sender<()>>>>;
 
 /// The energy is the sum of the coordinates plus the orbital key, and each
-/// force is twice the coordinate.
+/// force is twice the coordinate. A Hessian product is three times the
+/// direction plus the orbital key.
 #[derive(Clone)]
 pub struct Echo {
     counts: Arc<Counts>,
@@ -112,10 +113,12 @@ impl potential::Server for Echo {
         params: potential::CalculateHvpParams,
         mut results: potential::CalculateHvpResults,
     ) -> Promise<(), capnp::Error> {
-        let direction = pry!(pry!(params.get()).get_direction());
+        let params = pry!(params.get());
+        let direction = pry!(params.get_direction());
+        let key = pry!(params.get_fip()).get_orbital_key() as f64;
         let mut product = results.get().init_product(direction.len());
         for (i, x) in direction.iter().enumerate() {
-            product.set(i as u32, 3.0 * x);
+            product.set(i as u32, 3.0 * x + key);
         }
         Promise::ok(())
     }

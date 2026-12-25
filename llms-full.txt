@@ -21405,7 +21405,8 @@ void select_orbitals(std::int64_t key);
 
 - Inputs :: `key`, a signed image or bead identifier.
 - Units :: none.
-- Outputs :: none; following `calculate` calls carry the key.
+- Outputs :: none; following calls, Hessian-vector products included, carry the
+  key.
 - Errors :: throws `rgpot::Error` when `rgpot_rpc_client_select_orbitals`
   returns a non-success status.
 
@@ -33467,8 +33468,8 @@ rgpot_rpc_client_select_orbitals(rgpot_rpc_client_t *client, int64_t key);
 
 - Inputs :: `client`; `key`, a signed image or bead identifier.
 - Units :: none.
-- Outputs :: `RGPOT_SUCCESS`; following calculations carry this key in their
-  `ForceInput`.
+- Outputs :: `RGPOT_SUCCESS`; following calculations, Hessian-vector products
+  included, carry this key in their `ForceInput`.
 - Errors :: `RGPOT_INVALID_PARAMETER` with
   `rgpot_rpc_client_select_orbitals: client is NULL` for a NULL client.
   `RGPOT_INTERNAL_ERROR` for a caught panic.
@@ -43686,6 +43687,8 @@ Energies and forces take less time in a sheared cell whose cutoff is several cel
 
 `rgpot::nlist::orderedPairs` is gone. It listed one image of each pair in an orthogonal or triclinic cell and served no potential. `rgpot::nlist::build` gives a list with every image inside the cutoff, and `rgpot::nlist::Walk` the same pairs one row at a time.
 `rgpot::nlist::NeighborList`, which `StillingerWeberSi::energyAndGradient` and `TersoffSiC::energyAndGradient` take, keeps the skin and the positions, cell and atom count of the last build. Its pair columns `lo`, `hi`, `dx`, `dy` and `dz` and the flag `use_stored` are gone, because neither kernel filled them.
+
+The Rust, C and C++ RPC clients send the key of `select_orbitals` with Hessian-vector products too. They left it out, so a server could not tell that the product was wanted for selected orbitals.
 
 On Linux the installed `rgpot-lj`, `rgpot-ipi-driver` and `rgpot-mdi`, `librgpot_cuh2` and the engine plugins that link `librgpot` start with no `LD_LIBRARY_PATH`. `meson install` left them without a run path, so they stopped with `librgpot.so.12: cannot open shared object file` in any prefix the system does not search. The run path is relative, so a prefix can be moved.
 
