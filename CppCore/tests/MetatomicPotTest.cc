@@ -9,6 +9,7 @@
 #include <array>
 #include <cmath>
 #include <cstdlib>
+#include <iterator>
 #include <string>
 #include <vector>
 
@@ -89,6 +90,53 @@ TEST_CASE("MetatomicPot LJ energy and forces", "[metatomic]") {
     for (int j = 0; j < 3; ++j) {
       REQUIRE_THAT(forces(i, j),
                    WithinAbs(expected_forces_flat[i * 3 + j], 1e-2));
+    }
+  }
+}
+
+TEST_CASE("MetatomicPot takes a zero box row as an open axis", "[metatomic]") {
+  rgpot::MetatomicConfig cfg;
+  cfg.model_path = "data/lj38/lennard-jones.pt";
+  cfg.device = "cpu";
+  cfg.length_unit = "angstrom";
+  rgpot::MetatomicPot pot(cfg);
+
+  using Box = std::array<std::array<double, 3>, 3>;
+  const Box full{{{{8.0, 0.0, 0.0}}, {{1.1, 3.0, 0.0}}, {{-0.8, 0.9, 3.1}}}};
+  AtomMatrix positions(4, 3);
+  const double pos[] = {0.1, 0.0,  0.2, 2.0, 0.3, 0.1,
+                        4.1, -0.2, 0.4, 5.9, 0.1, 1.9};
+  std::copy(std::begin(pos), std::end(pos), positions.data());
+  const std::vector<int> types(4, 1);
+  const auto open = pot(positions, types, Box{});
+
+  for (int mask = 1; mask < 7; ++mask) {
+    CAPTURE(mask);
+    Box zero_rows{};
+    // The reference repeats every axis and puts the images across an open one
+    // out of reach.
+    Box far = full;
+    for (int k = 0; k < 3; ++k) {
+      if ((mask >> k & 1) != 0) {
+        zero_rows[k] = full[k];
+        continue;
+      }
+      const auto &a = far[(k + 1) % 3];
+      const auto &b = far[(k + 2) % 3];
+      std::array<double, 3> n{a[1] * b[2] - a[2] * b[1],
+                              a[2] * b[0] - a[0] * b[2],
+                              a[0] * b[1] - a[1] * b[0]};
+      const double scale = 80.0 / std::hypot(n[0], n[1], n[2]);
+      far[k] = {n[0] * scale, n[1] * scale, n[2] * scale};
+    }
+    const auto [energy, forces, variance] = pot(positions, types, zero_rows);
+    const auto [want, want_forces, want_variance] = pot(positions, types, far);
+    REQUIRE_THAT(energy, WithinAbs(want, 1e-10));
+    REQUIRE(std::abs(energy - std::get<0>(open)) > 1e-6);
+    for (int i = 0; i < 4; ++i) {
+      for (int j = 0; j < 3; ++j) {
+        REQUIRE_THAT(forces(i, j), WithinAbs(want_forces(i, j), 1e-10));
+      }
     }
   }
 }
