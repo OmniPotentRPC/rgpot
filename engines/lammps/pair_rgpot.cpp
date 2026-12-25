@@ -885,7 +885,8 @@ void PairRgpot::compute_gather() {
   double w[6] = {};
   int status = 0;
   char why[kWhyLen] = {};
-  if (me == 0) {
+  // Backends refuse an empty configuration, which a deposition starts from.
+  if (me == 0 && n > 0) {
     // Tag order makes the backend input independent of the decomposition.
     std::vector<std::size_t> order(n);
     std::iota(order.begin(), order.end(), std::size_t{0});

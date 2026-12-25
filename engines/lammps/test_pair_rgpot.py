@@ -1193,3 +1193,30 @@ def test_two_rgpot_styles_under_a_hybrid(tmp_path):
     ]))
     assert abs(got["pe"] - ref["pe"]) < 1e-9
     assert max_abs_diff(got["forces"], ref["forces"]) < 1e-9
+
+
+@pytest.mark.parametrize("mode", ["gather", "domain"])
+@pytest.mark.parametrize("nprocs", [1, 2], ids=["np1", "np2"])
+def test_a_box_without_atoms_at_the_start(tmp_path, mode, nprocs):
+    """A deposition starts from a box in which the style has no atom."""
+    if nprocs > 1 and not MPIRUN:
+        pytest.skip("needs RGPOT_MPIRUN")
+    box = [
+        "units metal", "atom_style atomic", "atom_modify map array", "boundary p p p",
+        "region box block 0 21 0 21 0 21", "create_box 1 box", "mass * 39.948",
+    ]
+    fill = THERMO + [
+        "fix fill all deposit 12 1 2 991 region box near 3.0 attempt 500",
+        "fix move all nve", "timestep 0.001", "run 40",
+    ]
+    rgpot = [
+        f"plugin load {PLUGIN}",
+        f"pair_style rgpot {CUT} mode {mode}",
+        f"pair_coeff * * LJ u0 {U0} psi {PSI} cutoff {CUT} Ar",
+    ]
+    got, ref = (ok(result) for result in run_cases(
+        tmp_path, [box + rgpot + fill, box + LJ_CUT + fill], nprocs=nprocs))
+    assert len(got["forces"]) == 36
+    assert max(map(abs, ref["forces"])) > 1e-4
+    assert abs(got["pe"] - ref["pe"]) < 1e-9
+    assert max_abs_diff(got["forces"], ref["forces"]) < 1e-9
