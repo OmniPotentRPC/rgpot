@@ -1480,7 +1480,15 @@ Link pycapnp to the installed copy:
 pip install --no-binary=pycapnp -C force-system-libcapnp=True pycapnp
 ```
 
-The calculator reads the server capabilities when it connects.
+A server applies the cell it is sent as a periodic one.
+The calculator sends a full cell as it is, also when `pbc` is false, because an
+electronic structure server uses it as its simulation box.
+Leave the cell out for an isolated structure, and the calculator makes a box
+that keeps the images of the structure apart.
+
+The calculator reads the server capabilities when it connects, and again before
+each stress.
+An energy or a force takes one RPC round trip.
 It always provides `energy`, `free_energy` and `forces`.
 `free_energy` equals `energy`.
 It provides `stress` when the server potential reports that capability.
@@ -1505,6 +1513,14 @@ A request that includes stress uses `calculateStress`.
 Its reply also carries energy and forces.
 Energy, forces and stress therefore take one RPC round trip for one geometry.
 The calculator stores all three results in ASE's cache.
+
+`calculate_many` takes a list of `Atoms`, which may differ in size, and returns
+one dict per frame with the energy and forces of single calls.
+It sends the requests without waiting for each reply, so many cheap frames pay
+for one round trip.
+`calculate_hvp_many` does the same for analytic Hessian-vector products, with
+one direction for each frame.
+Any server that serves single calls serves a batch.
 
 ### Annealing helper
 
@@ -12625,6 +12641,7 @@ The source in `CppCore/rgpot/MetatomicPot/MetatomicPot.cc` does this:
   required.
   The cell is passed as given, and an axis whose cell vector has length of at
   most 1e-9 is not periodic.
+  One or two such rows make a slab or a wire, and three make a cluster.
 - The neighbour lists the model requests are `nlist::build`, which loads
   linkcell.
 - The model's `energy` output is summed over atoms, or over the batch entry for
@@ -16253,6 +16270,43 @@ potential runs, and converts the energy and forces to the caller's units on the
 way out.
 The potentials themselves compute in eV and Angstrom.
 
+### Several clients at once
+
+A `potserv` process answers each connection on a thread of its own and computes
+several calls at the same time.
+Each running call has an instance of the potential to itself, so no neighbour
+list or work array is shared.
+A client gets the instance it used last while that one is free, which keeps the
+neighbour list of its system.
+The answers have the same bits as those of a server that computes one call at a
+time.
+
+A backend is served this way only when the server states that it may be.
+The pair potentials, `SWSi`, `ZBL`, `CuH2`, `EAMAl`, `CBE`, the model surfaces,
+`D2`, `D2Cpmd`, `D3`, `D4` and `Composite` are.
+The others compute one call at a time, on the main thread:
+
+- `NWChem`, `CPMD`, `CP2K` and `Skala` keep state that belongs to the whole
+  process.
+- `XTB`, `TBLite` and their variants start an SCF from the density of the call
+  before, so the order of the calls is part of the answer.
+- `GPR`, `Metatomic` and `Uma` hold a model that every further instance would
+  fit or load again.
+- `QMCPACK` and `IPI` own files or a socket.
+
+`configure` waits for the calls that run and holds back those that come later.
+Every client sees the new configuration once the reply is there.
+A composite with a `CPMD` term computes one call at a time from then on.
+
+`--jobs N` sets how many calls run together, and `--jobs 1` computes them in
+turn.
+By default the calls share the hardware threads: with `OMP_NUM_THREADS=2` on
+eight of them, four calls run at once.
+The libraries behind `D3` and `D4` take every hardware thread for one call when
+`OMP_NUM_THREADS` is not set, so these two then compute one call at a time.
+Set it to 1 for several, and for sums that repeat to the last bit.
+`potserv_mpi` and `potserv` on Windows compute one call at a time.
+
 ### Engines stay outside the server
 
 `NWChemPot` and `CPMDPot` are frontends.
@@ -16383,12 +16437,11 @@ minor 0, layout 1 when that symbol is absent.
 Because engine minor bumps add optional exports that the host probes with
 `dlsym` (such as
 `rgpot_engine_last_components` and `rgpot_engine_component_name` in minor 5,
-`rgpot_engine_unload_policy` in minor 7, and `rgpot_engine_taylor_jet` in minor
-11), the Rust loader's `RgpotEngineAbiStamp::serves(host)` accepts any plugin
-with the same major and layout revision whose minor is at most the host's
-(`ENGINE_ABI_MINOR`), resolving optional exports only when present and reporting
-them as absent otherwise, while rejecting plugins whose minor is newer than the
-host's.
+`rgpot_engine_unload_policy` in minor 7, `rgpot_engine_taylor_jet` in minor 11,
+and
+`rgpot_engine_set_periodic` in minor 12), the Rust loader's `RgpotEngineAbiStamp::serves(host)` accepts any plugin with the same major and layout revision whose minor is at most the host's (`ENGINE_ABI_MINOR`),
+resolving optional exports only when present and reporting them as absent
+otherwise, while rejecting plugins whose minor is newer than the host's.
 Minor 8 adds the negative code `RGPOT_ENGINE_ERR_LOCK` (-2) for a failed engine
 or handle lock.
 It exports no new symbol and changes no struct, so the layout revision stays at 1.
@@ -17093,6 +17146,9 @@ One call may still use the library's own thread team.
 `energyAndGradientBatch` spreads a configuration when that potential would not
 open a team for it, across the threads `OMP_NUM_THREADS` requests, each on its
 own neighbour list.
+
+`potserv` follows its own rule, one instance for each call that runs; see
+[the RPC model](https://rgpot.rgoswami.me/explanation/rpc-model.html).
 
 ### What is not reentrant (F5)
 
@@ -20193,14 +20249,22 @@ rgpot.ase.RgpotRpcCalculator(host="localhost", port=12345, *, server_proc=None, 
   `orbital_key` is the optional image or bead key sent with each calculation.
   Other keywords are ASE calculator arguments.
 - Units :: the `ForceInput` defaults, Angstrom and eV, which are ASE's units.
-  A `Atoms` without a full cell is sent in a 100 Angstrom cubic box.
+  A full cell is sent as it is, whatever `pbc` says.
+  Without one, each axis that has no lattice vector is open.
+  A cluster is sent in a 100 Angstrom cube, or a larger one when it spans 50
+  Angstrom or more, and a slab or a wire keeps its periodic vectors.
 - Outputs :: a calculator whose
   `implemented_properties` are `energy`, `free_energy` and `forces`, plus
   `stress` when the server potential reports that capability; `free_energy`
   equals `energy`.
   `stress` stays listed when `Capabilities.periodic` is `unsupported`.
-  The constructor reads the server capabilities once connected, and `calculate`
-  reads them again.
+  The constructor reads the server capabilities once connected and keeps them.
+  They are read again before each stress, before a refusal of forces, after a
+  failed call, and when a reply does not fit them: forces from a server that
+  declared none, no forces from one that declared them, or a stress that was not
+  asked for.
+  A server that `configure` changes behind the connection is noticed there.
+  `implemented_properties` lists the capabilities of the last reading.
   It retries the connection 120 times, 0.25 s apart.
 - Errors :: a server that cannot be reached raises `RuntimeError` naming the
   address; a missing `pycapnp` raises its import error.
@@ -20221,6 +20285,42 @@ spawn(server_bin, potential="CuH2", port=None, *, startup_timeout=30.0, **kwargs
   Closing the calculator kills that process.
 - Errors :: a missing binary raises `FileNotFoundError`; a failed connection
   kills the process and re-raises.
+
+#### `rgpot.ase.RgpotRpcCalculator.calculate_many`
+
+```python
+calculate_many(frames)
+```
+
+- Inputs :: `frames`, an iterable of `Atoms`, which may differ in size.
+  `atoms.info["rgpot_orbital_key"]` counts for each frame.
+- Units :: eV and eV/Angstrom.
+- Outputs :: a list with one dict per frame holding `energy`, `free_energy` and
+  `forces`, equal to those of one `calculate` call per frame bit for bit.
+  A server whose energy is an estimate gives
+  `energy_uncertainty` and `energy_samples` in place of `forces`.
+  The requests go to the server without waiting for the replies before them.
+  At most 64 requests, and at most 8 MiB of them unless one frame is larger,
+  wait for a reply at one time.
+  The `atoms` and `results` of the calculator keep their values.
+- Errors :: `RuntimeError` when a request fails.
+  The message names the first frame that failed, counted from 0.
+
+#### `rgpot.ase.RgpotRpcCalculator.calculate_hvp_many`
+
+```python
+calculate_hvp_many(frames, directions)
+```
+
+- Inputs :: `frames` as for `calculate_many`; `directions`, one `(N, 3)` array
+  for each frame.
+  Several directions at one geometry take the same frame several times.
+- Units :: eV/Angstrom^2 times the unit of the direction.
+- Outputs :: a list with one `(N, 3)` array per frame, the analytic second
+  derivative of the energy times the direction.
+- Errors :: `PropertyNotImplementedError` when the potential of the server has
+  no analytic product, `ValueError` when the directions do not fit the frames,
+  and `RuntimeError` as for `calculate_many`.
 
 #### `rgpot.ase.RgpotRpcCalculator.select_orbitals`
 
@@ -20296,8 +20396,10 @@ calculate(atoms=None, properties=("energy",), system_changes=all_changes)
   `calculateStress`, and `self.results` also holds `stress` in ASE Voigt order,
   in eV/Angstrom^3.
   The one reply fills energy, forces and stress together.
-- Errors :: `RuntimeError` when another thread is inside the calculator; an RPC
-  failure propagates.
+- Errors :: `RuntimeError` when another thread is inside the calculator or an
+  RPC fails.
+  A server that stopped, also one restarted on the same port, is such a failure
+  for each later call: the calculator does not connect again.
   A request for `stress` raises `PropertyNotImplementedError` when the cell is
   not fully periodic and three-dimensional, when the server potential does not
   report stress, or when `Capabilities.periodic` is `unsupported` on a fully
@@ -23125,6 +23227,7 @@ explicit LJClusterPot(const LJClusterConfig &c);
   the energy shift infinite.
   Atomic numbers are not read.
 - Errors :: the errors of `rgpot::LJClusterConfig`.
+  The force call throws `std::invalid_argument` when a position is not finite.
   The direct all-pairs kernel throws `std::bad_alloc` when its scratch
   allocation fails.
 
@@ -23568,8 +23671,9 @@ MEAMPot(MEAMModel model, bool periodic, bool stress,
   The constructors throw it in the cases of `rgpot::MEAMConfig`, and for a
   negative atomic number.
   The force call throws it for an atomic number that no element has, for a null
-  input buffer, for a periodic cell that is singular, and for a cell so thin
-  that the image count of the reach is too large.
+  input buffer, for a position that is not finite, for a periodic cell that is
+  singular, and for a cell so thin that the image count of the reach is too
+  large.
 
 #### `rgpot::MEAMPot::cutoff`
 
@@ -24113,7 +24217,8 @@ explicit D2CpmdPot(D2CpmdConfig cfg = {});
 - Outputs :: CPMD's empirical D2 energy, forces and stress.
 - Errors :: the errors of `rgpot::D2CpmdConfig`.
   The force call throws `std::invalid_argument` when the atomic numbers are
-  missing or one is outside 1 to 99, and when a non-zero cell is singular.
+  missing or one is outside 1 to 99, when a position is not finite, and when a
+  non-zero cell is singular.
 
 #### `rgpot::D2CpmdPot::config`
 
@@ -29111,6 +29216,12 @@ The C ABI of these types is in [Neighbour-list C ABI](https://rgpot.rgoswami.me/
   `model_path` whose SHA-256 identifies the loaded model (empty without a model file), and the optional hooks `set_charge_spin(charge, spin)`, `set_num_threads(intra_op, inter_op)`, `select_orbitals(key)`
   and `copy_orbitals(from_key, to_key)`.
   An empty hook means the backend does not support that setting.
+  `range` is the distance, in Angstrom, beyond which two atoms do not interact,
+  or 0 for a kernel that keeps the nearest image and has no cutoff; the adapter
+  sizes the cell along an open direction by it, and refuses open directions when
+  it is empty.
+  `mirror` says that the kernel reflects the atoms in a plane through the
+  origin.
 - Errors :: `set_charge_spin` throws `Unsupported`, before changing anything,
   for a value it cannot take.
 
@@ -29811,7 +29922,7 @@ Meson subproject, each gated by its build options (`rgpot-mdi` is described in
 #### `potserv`
 
 ```bash
-potserv <port> <PotentialType>
+potserv <port> <PotentialType> [--jobs <N>]
 ```
 
 - Inputs :: `port`, the TCP port to listen on, and `PotentialType`, the backend
@@ -29832,15 +29943,24 @@ potserv <port> <PotentialType>
   `Skala[:<basis>]` and `CP2K`.
   The program is built only with the RPC stack and not with
   `with_rpc_client_only`.
+  `--jobs N` is the most calls the server computes at once.
+  The default is the number of hardware threads divided by the threads that one
+  call takes.
+  A backend that has to compute one call at a time ignores the option; see
+  [the RPC model](https://rgpot.rgoswami.me/explanation/rpc-model.html).
 - Units :: those of the `ForceInput` of [the schema](https://rgpot.rgoswami.me/reference/capnp_schema.html),
   which default to Angstrom and eV.
 - Outputs :: a server on `localhost` that prints "Server running on port N with
   TYPE potential." and serves the `Potential` interface until it is stopped.
+  A line "Computing at most N calls at once." comes before it when the server
+  does so.
 - Errors :: fewer than two arguments print the usage with the names of this
   build and exit with 1.
   A port that is not an integer prints a notice and falls back to 12345.
+  A port that another program holds exits with 1 and the reason.
   An unknown type, a type this build lacks, or an `IPI` type without an address
   exits with 1.
+  So does a `--jobs` without a positive number.
   `CP2K` in a build without it exits with 1 and names the build option.
   `GPR:<model_path>` exits with 1 and the reason when it cannot read the state
   or open libgpridge.
@@ -29852,6 +29972,7 @@ mpirun -n N potserv_mpi <port> <PotentialType>
 ```
 
 - Inputs :: the arguments of `potserv`.
+  This program computes one call at a time.
 - Units :: as `potserv`.
 - Outputs :: the same source as `potserv`, built with `RGPOT_POTSERV_MPI` and
   linked to MPI.
@@ -34108,10 +34229,10 @@ Every library above except
 `rgpot_engine_hvp`, `rgpot_engine_taylor_jet`, `rgpot_engine_abi_stamp`,
 `rgpot_engine_abi_compatible`, `rgpot_engine_name`, `rgpot_engine_version`, `rgpot_engine_model_digest`,
 `rgpot_engine_caps`,
-`rgpot_engine_last_error`, `rgpot_engine_set_num_threads`, `rgpot_engine_set_charge_spin`, `rgpot_engine_select_orbitals`,
-`rgpot_engine_copy_orbitals`, `rgpot_engine_last_components`,
-`rgpot_engine_component_name`, `rgpot_engine_set_cache` and
-`rgpot_engine_cache_counts`.
+`rgpot_engine_last_error`, `rgpot_engine_set_num_threads`, `rgpot_engine_set_charge_spin`, `rgpot_engine_set_periodic`,
+`rgpot_engine_select_orbitals`, `rgpot_engine_copy_orbitals`,
+`rgpot_engine_last_components`, `rgpot_engine_component_name`,
+`rgpot_engine_set_cache` and `rgpot_engine_cache_counts`.
 Only `libcomposite_engine` has components; the others report none.
 `libpotlibc_engine` and `libcoupled_well_engine` export the stamp,
 compatibility, name, version, caps, last-error, analytic-HVP and batch symbols;
@@ -34242,7 +34363,7 @@ require the symbol for a plugin to load.
 - Units :: none.
 - Outputs :: three `unsigned short` fields:
   `abi_major` (`RGPOT_ENGINE_ABI_VERSION`, 1),
-  `abi_minor` (`RGPOT_ENGINE_ABI_MINOR`, 11) and
+  `abi_minor` (`RGPOT_ENGINE_ABI_MINOR`, 12) and
   `layout_revision` (`RGPOT_ENGINE_ABI_LAYOUT_REVISION`, 1).
 - Errors :: none.
 
@@ -34273,6 +34394,7 @@ Minor 7 adds `rgpot_engine_unload_policy`, `RGPOT_ENGINE_UNLOAD_RESIDENT` and
 Minor 11 adds
 `rgpot_engine_taylor_jet`, `RgpotEngineDerivativeReport` and the trailing `RgpotEngineCaps.jet_order`
 field.
+Minor 12 adds `rgpot_engine_set_periodic`.
 The version does not cover the Cap'n Proto params schema, the tensor runtime the
 engine links, or the model.
 
@@ -34590,7 +34712,8 @@ Reading does not clear the message.
 A successful `rgpot_engine_force`,
 `rgpot_engine_force_batch`, `rgpot_engine_hvp`, `rgpot_engine_taylor_jet`,
 `rgpot_engine_set_num_threads`, `rgpot_engine_set_charge_spin`,
-`rgpot_engine_select_orbitals` or `rgpot_engine_copy_orbitals` clears it.
+`rgpot_engine_set_periodic`, `rgpot_engine_select_orbitals` or
+`rgpot_engine_copy_orbitals` clears it.
 Under concurrent calls on one handle, a success in one call may clear a failure
 message written by another before the reader observes it.
 Errors of `rgpot_engine_create` go to its `errbuf`.
@@ -34673,6 +34796,41 @@ UMA stores the values and passes them to the model at the next evaluation.
 Skala applies them to NWChem at once.
 Metatomic stores them for the next evaluations of a model that reads them; see
 Charge and spin below.
+Must not run concurrently with another call on the same handle.
+
+#### `rgpot_engine_set_periodic`
+
+```c
+int rgpot_engine_set_periodic(RgpotEnginePot *pot, const int periodic[3]);
+```
+
+- Inputs :: `pot`, a handle; `periodic`, one flag for each row of the box:
+  nonzero when the system repeats along that row, 0 when the direction is open.
+- Units :: none.
+- Outputs :: 0 on success; the next evaluations follow the flags.
+- Errors :: returns 1 for a null `pot` (no message) or a null `periodic`.
+  Returns 3 for flags the backend cannot follow, with the reason in
+  `rgpot_engine_last_error`; the flags in force do not change.
+  With an open direction, an evaluation returns 2 when a periodic row is zero or
+  not finite, when two periodic rows are parallel, or when a coordinate is not
+  finite.
+
+Optional symbol.
+A slab has one open direction, a wire two and a cluster three.
+A new handle repeats along all three rows, and three nonzero flags bring that
+back; both leave the box as the host passed it.
+The engine does not read the row of an open direction, so it may be zero.
+It puts a vector there that is orthogonal to the periodic rows and long enough
+that no atom meets an image across it.
+The atoms are not wrapped along an open direction: atoms placed a cell vector
+apart along it are far apart.
+Force, batch, Hessian-vector and Taylor-jet calls all follow the flags, and one
+setting serves every system of a batch.
+
+`libclassical_engine` follows the flags for its periodic potentials.
+A backend whose potential is not periodic accepts three zero and three nonzero
+flags, answers the same for both, and returns 3 for a mix.
+Every other periodic backend returns 3 for an open direction.
 Must not run concurrently with another call on the same handle.
 
 #### `rgpot_engine_select_orbitals`
@@ -35631,7 +35789,7 @@ a host that does call `dlclose` on them leaves them mapped.
 
 - `ENGINE_ERR_LOCK` :: Rust constant for `RGPOT_ENGINE_ERR_LOCK` (-2).
 - `ENGINE_ABI_VERSION`, `ENGINE_ABI_MINOR`,
-  `ENGINE_ABI_LAYOUT_REVISION` :: Host ABI identity (`1`, `11`, `1`) matching `RGPOT_ENGINE_ABI_VERSION`,
+  `ENGINE_ABI_LAYOUT_REVISION` :: Host ABI identity (`1`, `12`, `1`) matching `RGPOT_ENGINE_ABI_VERSION`,
   `RGPOT_ENGINE_ABI_MINOR` and `RGPOT_ENGINE_ABI_LAYOUT_REVISION`.
 - `ENGINE_UNLOAD_RESIDENT`, `ENGINE_UNLOAD_SAFE`,
   `ENGINE_UNLOAD_POLICY_MINOR` :: `RGPOT_ENGINE_UNLOAD_RESIDENT` (`0`),
@@ -35658,12 +35816,13 @@ a host that does call `dlclose` on them leaves them mapped.
 - `CoordTransformFn`, `AbiVersionFn`, `AvailableFn`, `AbiStampFn`, `CreateFn`,
   `DestroyFn`, `ForceFn`, `ForceBatchFn`, `HvpFn`, `TaylorJetFn`, `CapsFn`,
   `LastErrorFn`, `LastComponentsFn`, `ComponentNameFn`, `ModelStateFn`,
-  `SetCallbacksFn`, `HintFn`, `UnloadPolicyFn` :: `extern "C"` function-pointer
-  types matching the C declarations above.
+  `SetCallbacksFn`, `HintFn`, `SetPeriodicFn`, `UnloadPolicyFn` :: `extern "C"`
+  function-pointer types matching the C declarations above.
 - `EngineSymbols` :: Resolved symbol table holding required
   (`abi_version`, `create`, `destroy`, `force`) and optional (`available`, `abi_stamp`,
   `force_batch`, `hvp`, `taylor_jet`, `caps`, `last_error`, `last_components`,
-  `component_name`, `model_state`, `set_callbacks`, `hint`) function pointers.
+  `component_name`, `model_state`, `set_callbacks`, `hint`, `set_periodic`)
+  function pointers.
   The struct is
   `#[non_exhaustive]`: build it with `EngineSymbols::new` for the four required symbols and one `with_*`
   method per optional symbol, such as `with_available` or `with_hint`.
@@ -35721,6 +35880,10 @@ a host that does call `dlclose` on them leaves them mapped.
   engine, so it need not compute one.
   A variance that is negative or not finite is `EngineError::Invalid`.
   `EngineSession` has both methods too.
+- `EnginePotential::set_periodic([a, b, c])` :: Name the box rows the system repeats along through `rgpot_engine_set_periodic`.
+  `EngineSession` has the method too.
+  `EngineError::Unsupported` means that the engine lacks the symbol or cannot
+  follow the flags; the flags in force and the instance stay as they were.
 - `EngineSession` :: Owns the callbacks of one `EnginePotential`.
   It borrows a `CoordinateTransform` only for the duration of each `force` or
   `force_batch` call and never keeps it.
@@ -43433,12 +43596,26 @@ towncrier marker.
 
 ## Unreleased
 
+A CMake project finds an rgpot that was built with Highway, which is the default. The installed package named `hwy::hwy` and did not look for it, so `find_package(rgpot)` failed. The package also asks for C++20, which the headers use.
+
+`D3Pot` and `D4Pot` answer the system of their last good call again after they refused another one, such as two atoms at one point. Every call for that system failed with "Dispersion model is missing" until a third system came.
+
+`rgpot_engine_set_periodic` names the cell vectors a system repeats along, so a slab, a wire or a cluster runs through the engine interface without a hand-made vacuum. The periodic potentials of `libclassical_engine` follow it, and the Rust loader has `EnginePotential::set_periodic`. A handle that never sets it repeats along all three vectors as before. The engine ABI minor is 12.
+
+The engine stub of the tests names its failing-jet backend in byte 6. Byte 4 already flags an explicit spin, so the GROMACS tests that set one were given the failing backend.
+
 `meson test` in a tree that was only configured builds the engine libraries and programs that a test loads by their path. With Meson 1.7 or later the run builds only what its tests depend on, so `lj_engine` and `external_potentials` failed there until a full `meson compile`. The tests of OpenMM, LAMMPS, PLUMED, GROMACS, nblib and i-PI name the targets they load in the same way.
 
 Energies and forces take less time in a sheared cell whose cutoff is several cell edges long. librgpot reads each row of the linkcell grid in one walk; it read a row in parts of 64 images, and the library starts every part at the head of the row. On one thread `LJPot` with its default cutoff of 15 takes 0.030 s per call instead of 0.29 s for 32 atoms, and 0.25 s instead of 3.1 s for 256 atoms. A stored list of 864 copper atoms is built in 3.4 ms instead of 4.6 ms. The results are the same.
 
 `rgpot::nlist::orderedPairs` is gone. It listed one image of each pair in an orthogonal or triclinic cell and served no potential. `rgpot::nlist::build` gives a list with every image inside the cutoff, and `rgpot::nlist::Walk` the same pairs one row at a time.
 `rgpot::nlist::NeighborList`, which `StillingerWeberSi::energyAndGradient` and `TersoffSiC::energyAndGradient` take, keeps the skin and the positions, cell and atom count of the last build. Its pair columns `lo`, `hi`, `dx`, `dy` and `dz` and the flag `use_stored` are gone, because neither kernel filled them.
+
+On Linux the installed `rgpot-lj`, `rgpot-ipi-driver` and `rgpot-mdi`, `librgpot_cuh2` and the engine plugins that link `librgpot` start with no `LD_LIBRARY_PATH`. `meson install` left them without a run path, so they stopped with `librgpot.so.12: cannot open shared object file` in any prefix the system does not search. The run path is relative, so a prefix can be moved.
+
+`MetatomicPot` evaluates a slab or a wire, a cell in which one or two rows are zero. Such a cell failed with `a periodic box has zero volume`.
+
+`MEAMPot`, `LJClusterPot` and `D2CpmdPot` throw `std::invalid_argument` for a coordinate that is NaN or infinite. They left the atom out and returned the energy of the others.
 
 A potential made for one element refuses every other element. `SWPot`, `EDIPPot`, `LenoskyPot` and `StillingerWeberSi` took any atom as silicon, and `EAMAlPot` took any atom as aluminium, so a germanium crystal or a silicon cell with one copper atom got the energy of pure silicon without a message. These calls now throw `std::invalid_argument` (`ValueError` in Python) with the atom, its element and the element of the potential, in single and batch calls, and for a listed atom in the staged calls of `StillingerWeberSi`. In C++, `forceImpl` and `energyAndGradient` still take a null species pointer, which names no element, so a caller that answers for the atoms itself can pass that; `operator()` and `forceBatch` refuse it.
 
@@ -43451,9 +43628,24 @@ The `orca` arm hands the whole `PotentialConfig` to the library. From `common` i
 
 The edit link on each manual page opens its Org source. Generated reference pages without an Org chapter omit the link.
 
+`potserv` computes several calls at once when its potential may have several instances in one process. Each running call has an instance to itself and the answers keep their bits. `--jobs N` limits the number of calls, `--jobs 1` computes them in turn as before, and by default they share the hardware threads.
+Engines, `XTB`, `TBLite`, `GPR`, `QMCPACK`, `IPI`, `Metatomic` and `Uma` still compute one call at a time, and so does `potserv_mpi`.
+
+`potserv` and `potserv_mpi` exit with 1 and the reason when another program holds the port. A server of one call at a time said "Server running on port N" first and then aborted.
+
 The Python CI job links pycapnp to the Cap'n Proto that `librgpot` loads, so one copy of it is in the process.
 
+`RgpotRpcCalculator` takes many frames in one call: `calculate_many` returns the energy and forces of each, and `calculate_hvp_many` the analytic Hessian-vector products. A batch pays for one round trip. On one machine 64 frames of 5 atoms take about 55 microseconds each instead of 240, with the same results. Any server that serves single calls serves a batch.
+
 The wraps of mopacc, qmcpackc and orcac fetch a release archive with its checksum in place of a git revision: mopacc 0.2.2, qmcpackc 0.2.4 and orcac 0.1.2.
+
+`RgpotRpcCalculator` hands positions, atomic numbers and forces to pycapnp as one buffer instead of a list of Python numbers. An energy and force call for 10,000 atoms on a potential that does nothing takes 1.0 ms instead of 6.0 ms. The results are the same.
+
+`RgpotRpcCalculator` reads the capabilities of the server when it connects and keeps them, in place of a request before every energy and force call. It reads them again before each stress, before it refuses forces, after a failed call, and when a reply does not fit them, so a server that is configured again behind the connection is noticed. A call for 5 atoms on a potential that does nothing takes 0.22 ms instead of 0.35 ms. The results are the same.
+
+`RgpotRpcCalculator` no longer folds a wide structure without a cell onto itself. It sent every such structure in a 100 Angstrom cube, so a kernel that takes the nearest image saw atoms more than 50 Angstrom apart as closer: a chain of 99 Angstrom was wrong by 282 eV on `Morse`. The box now grows with the structure, and a slab or a wire with a lattice vector missing keeps its periodic vectors. Structures narrower than 50 Angstrom are sent as before.
+
+`RgpotRpcCalculator.calculate` replaces `results` as a whole. A direct call that did not ask for a stress left the stress of the previous geometry there.
 
 The Rust and C RPC client (`RpcClient`, `rgpot_rpc_calculate`, `rgpot::RpcClient`) keeps its connection between calls. It opened a new one, and asked the server for its capabilities again, for every call. A call finds out by itself that the server restarted and connects again; a connection that breaks during a call fails that call only. Several threads may use one client at the same time, and the methods of `RpcClient` take `&self`.
 
