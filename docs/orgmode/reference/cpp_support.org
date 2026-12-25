@@ -1090,7 +1090,10 @@ The C ABI of these types is in [[file:nlist_abi.org][Neighbour-list C ABI]].
 - Outputs :: candidate pairs around one configuration.
   A stored list is reused while every atom has moved by at most half the skin
   and the cell, the count and the spec are unchanged; skin 0 reuses it only when
-  the coordinates and the cell match.
+  the coordinates match.
+  Any edge along an open axis counts as unchanged, and so does a periodic edge
+  of an orthogonal cell that is longer than the spread of the atoms by more than
+  the cutoff plus the skin.
   An infinite cutoff or skin makes every pair a candidate, bins nothing and
   stores nothing.
   =forDirected=, =forHalf=, =forCellTeam= and the per-atom walks visit the

@@ -74,6 +74,19 @@ double orthorhombicReciprocal(double len) {
   return 1.0 / len;
 }
 
+/// Whether a search can invert this cell. One it cannot is refused by the
+/// rebuild, which says why.
+bool invertible(const double *box9) {
+  double inv[9];
+  double dual_norm[3];
+  try {
+    invertCell(box9, inv, dual_norm);
+    return true;
+  } catch (const std::invalid_argument &) {
+    return false;
+  }
+}
+
 /// True when no pair is further apart along a periodic axis than one and a
 /// half edges, so the single cell `Image::Half` takes off is enough to
 /// bring every pair to its nearest image.
@@ -214,8 +227,77 @@ struct Neighbours::Grid {
   }
 };
 
-bool Neighbours::reusable(const double *xyz, std::size_t n, const Spec &spec,
-                          bool same_cell) const {
+/// What the walks take from the box. `general` is set by the caller, and
+/// only when the walks fold with it.
+struct detail::ListBox {
+  double box[9]{};
+  double len[3]{};
+  double inv[3]{};
+  bool periodic[3]{};
+  MinimumImage general;
+};
+
+void Neighbours::swapBox(detail::ListBox &other) noexcept {
+  using std::swap;
+  swap(box_, other.box);
+  swap(len_, other.len);
+  swap(inv_, other.inv);
+  swap(periodic_, other.periodic);
+  swap(general_, other.general);
+}
+
+detail::ListBox Neighbours::listBox(const double *box9, const std::array<bool, 3> &periodic,
+                                    bool skewed) {
+  detail::ListBox next;
+  std::memcpy(next.box, box9, sizeof(next.box));
+  for (std::size_t k = 0; k < 3; ++k) {
+    next.len[k] = box9[4 * k];
+    // A periodic axis of an orthorhombic cell needs a length to fold by.
+    next.periodic[k] = periodic[k] && (skewed || next.len[k] > 0.0);
+    next.inv[k] = !skewed && next.periodic[k] ? orthorhombicReciprocal(next.len[k]) : 0.0;
+  }
+  return next;
+}
+
+bool Neighbours::coversBox(const double *box9, const Spec &spec) const {
+  // A search over every pair has no grid to save, and one that covered its
+  // cell may not have to look at every pair in the new one.
+  if (!built_ || everyPair() || ref_.empty() || detail::orthorhombicCell(box9) == skewed_) {
+    return false;
+  }
+  for (std::size_t k = 0; k < 3; ++k) {
+    const double *edge = box9 + 3 * k;
+    if (std::memcmp(box_ + 3 * k, edge, 3 * sizeof(double)) == 0) {
+      continue;
+    }
+    if (!std::isfinite(edge[0]) || !std::isfinite(edge[1]) || !std::isfinite(edge[2])) {
+      return false;
+    }
+    if (!spec.periodic[k]) {
+      // No image is taken along an open axis, whatever its vector.
+      if (skewed_ ? !invertible(box9) : !(box9[4 * k] > 0.0)) {
+        return false;
+      }
+      continue;
+    }
+    // Every pair the list was built from is inside the search as it
+    // stands or through an image of the old edge. The first kind is in the
+    // list for any edge, and an edge that keeps every image outside the
+    // search leaves no other kind.
+    if (skewed_) {
+      return false;
+    }
+    const double span = spanAlong(ref_.data(), n_, static_cast<int>(k));
+    const double slack =
+        64.0 * std::numeric_limits<double>::epsilon() * (span + box9[4 * k] + search_);
+    if (!(box9[4 * k] - span > search_ + slack)) {
+      return false;
+    }
+  }
+  return true;
+}
+
+bool Neighbours::reusable(const double *xyz, std::size_t n, const Spec &spec) const {
   if (!built_ || n != n_) {
     return false;
   }
@@ -225,7 +307,7 @@ bool Neighbours::reusable(const double *xyz, std::size_t n, const Spec &spec,
   key.image = spec.image;
   key.mode = spec.mode;
   key.periodic = spec.periodic;
-  if (!(key == key_) || !same_cell) {
+  if (!(key == key_)) {
     return false;
   }
   if (everyPair()) {
@@ -489,7 +571,23 @@ void Neighbours::buildStored(std::uint64_t bound) {
 void Neighbours::update(const double *xyz, std::size_t n, const double *box9,
                         const Spec &spec) {
   const bool same_cell = built_ && std::memcmp(box_, box9, sizeof(box_)) == 0;
-  if (reusable(xyz, n, spec, same_cell)) {
+  bool keep = false;
+  if (same_cell) {
+    keep = reusable(xyz, n, spec);
+  } else if (coversBox(box9, spec)) {
+    // The moves are measured in the new box, which is put back when the
+    // list cannot be kept.
+    detail::ListBox next = listBox(box9, spec.periodic, skewed_);
+    if (use_general_) {
+      next.general = MinimumImage(box9, spec.periodic);
+    }
+    swapBox(next);
+    keep = reusable(xyz, n, spec);
+    if (!keep) {
+      swapBox(next);
+    }
+  }
+  if (keep) {
     (void)generation();
     xyz_ = xyz;
     reused_ = true;
@@ -501,15 +599,11 @@ void Neighbours::update(const double *xyz, std::size_t n, const double *box9,
   const bool skewed = same_cell ? skewed_ : !detail::orthorhombicCell(box9);
   const bool next_use_general = skewed || spec.image == Image::General;
   const bool same_general = same_cell && use_general_ && key_.periodic == spec.periodic;
-  MinimumImage next_general = !next_use_general ? MinimumImage{}
-                              : same_general    ? general_
-                                                : MinimumImage(box9, spec.periodic);
-  bool next_periodic[3]{};
-  for (int k = 0; k < 3; ++k) {
-    // A periodic axis of an orthorhombic cell needs a length to fold by.
-    next_periodic[k] =
-        spec.periodic[static_cast<std::size_t>(k)] && (skewed || box9[4 * k] > 0.0);
+  detail::ListBox next_box = listBox(box9, spec.periodic, skewed);
+  if (next_use_general) {
+    next_box.general = same_general ? general_ : MinimumImage(box9, spec.periodic);
   }
+  const bool *next_periodic = next_box.periodic;
   double next_search = spec.cutoff + spec.skin;
   if (!(next_search > 0.0)) {
     next_search = 0.0;
@@ -603,20 +697,10 @@ void Neighbours::update(const double *xyz, std::size_t n, const double *box9,
     xyz_ = xyz;
     reused_ = false;
     n_ = n;
-    std::memcpy(box_, box9, sizeof(box_));
-    len_[0] = box9[0];
-    len_[1] = box9[4];
-    len_[2] = box9[8];
-    for (int k = 0; k < 3; ++k) {
-      periodic_[k] = next_periodic[k];
-      inv_[k] = !skewed && periodic_[k] && len_[k] > 0.0
-                    ? orthorhombicReciprocal(len_[k])
-                    : 0.0;
-    }
+    swapBox(next_box);
     skewed_ = skewed;
     image_ = spec.image;
     use_general_ = next_use_general;
-    general_ = std::move(next_general);
     search_ = next_search;
     key_.cutoff = spec.cutoff;
     key_.skin = spec.skin;

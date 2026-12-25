@@ -1748,7 +1748,8 @@ every atom stays within half the skin of where it was at the last build.
 That move is measured to the nearest periodic image, so the atoms that the
 gather wraps back into the box through a face keep the list.
 A new box, as under `fix npt`, `fix deform`, `change_box` or the strains of
-`virial fd`, or another atom count rebuilds it.
+`virial fd`, or another atom count rebuilds it, except where the box is longer
+than the atoms by more than the range of the list on each side that changes.
 The list does not change the result: `EAMTable` with its skin gives the bits of
 `skin 0`, which rebuilds whenever an atom moves.
 
@@ -17149,6 +17150,12 @@ A row is reduced to its distinct partners and put in index order.
 The image of a pair is the one `Image` selects from the coordinates, and a walk
 keeps a pair when that image is inside the search radius.
 A stored list keeps the rows and releases the grid.
+A stored list is kept while every atom has moved by at most half the skin.
+A new box does not end it when the box brings no image into reach: any edge
+along an open axis, and, in an orthogonal cell, a periodic edge longer than the
+spread of the atoms along it by more than the search radius.
+A cluster in a box padded around its atoms therefore keeps its list while the
+box follows the atoms.
 A stream keeps the grid, which holds the bins and no pair, and reads rows from
 it a few thousand partners at a time.
 Both walk a row the same way, so a stream and a stored list give a potential the
@@ -17435,7 +17442,8 @@ The Verlet skin is 1 Angstrom for `LJPot` and one fifth of the cutoff for
 `LJClusterPot` and `MorsePot`; a stream uses no skin.
 A stored list is reused while every atom has moved by at most half the skin and
 the cell, the atom count and the settings are unchanged.
-That is the rule of `nlist::Neighbours`.
+That is the rule of `nlist::Neighbours`, which also keeps the list in a new cell
+that brings no image into reach, as a longer box around a cluster.
 `nlist::Builder`, behind the C ABI and the long-range `DualList`, also keeps its
 table across a cell change whose image moves fit in the skin.
 
@@ -29023,7 +29031,10 @@ The C ABI of these types is in [Neighbour-list C ABI](https://rgpot.rgoswami.me/
 - Outputs :: candidate pairs around one configuration.
   A stored list is reused while every atom has moved by at most half the skin
   and the cell, the count and the spec are unchanged; skin 0 reuses it only when
-  the coordinates and the cell match.
+  the coordinates match.
+  Any edge along an open axis counts as unchanged, and so does a periodic edge
+  of an orthogonal cell that is longer than the spread of the atoms by more than
+  the cutoff plus the skin.
   An infinite cutoff or skin makes every pair a candidate, bins nothing and
   stores nothing.
   `forDirected`, `forHalf`, `forCellTeam` and the per-atom walks visit the
@@ -42756,7 +42767,8 @@ build.
 The image walk does not build or reuse that list.
 The move is measured to the nearest periodic image, so atoms that the caller
 wraps back into the cell keep the list.
-A new cell, another atom count, or a move past half the skin rebuilds it.
+A new cell that can bring an image into reach, another atom count, or a move
+past half the skin rebuilds it.
 Another element on a site does not, as the list holds positions only.
 The pairs within the cutoff are visited in the same order with any skin, so the
 skin changes how often the list is built, not the bits of the result, and it is
@@ -43434,6 +43446,8 @@ Energies and forces take less time in a sheared cell whose cutoff is several cel
 
 `rgpot::nlist::orderedPairs` is gone. It listed one image of each pair in an orthogonal or triclinic cell and served no potential. `rgpot::nlist::build` gives a list with every image inside the cutoff, and `rgpot::nlist::Walk` the same pairs one row at a time.
 `rgpot::nlist::NeighborList`, which `StillingerWeberSi::energyAndGradient` and `TersoffSiC::energyAndGradient` take, keeps the skin and the positions, cell and atom count of the last build. Its pair columns `lo`, `hi`, `dx`, `dy` and `dz` and the flag `use_stored` are gone, because neither kernel filled them.
+
+A stored neighbour list is kept when the box changes but brings no periodic image into reach: a new edge along an open axis, or a periodic edge of an orthogonal cell that stays longer than the spread of the atoms by more than the cutoff plus the skin. A cluster in a box that follows its atoms rebuilt its list on every call and now rebuilds it when an atom has moved by half the skin.
 
 A stored neighbour list takes less than half the time to build on one thread. Each pair is read once from the linkcell grid and filed under both atoms in index order, where every row was read in full and sorted, and linkcell's distance decides every pair that is not within rounding of the search radius. A `MorsePot` call that rebuilds the list of 1,000 platinum atoms takes 7.0 ms instead of 14.6 ms. The list, the energies and the forces are the same.
 
@@ -45312,7 +45326,8 @@ generation, so its next update builds from its own coordinates.
 `Mode::Stored` keeps a Verlet list and reuses it while every atom has moved by at most half the skin.
 The list holds partner indices and each walk takes the image from the current coordinates, so the move is measured to the nearest periodic image of the reference position: an atom that the caller wraps back through a face of the cell has moved by its step, not by a cell vector, and keeps the list.
 The bins are redone after such a wrap.
-A change of the cell, of the atom count or of the spec rebuilds the list.
+A change of the atom count or of the spec rebuilds the list, and so does a change of the cell that can bring an image into reach.
+A new edge along an open axis does not, and neither does a new length of a periodic edge of an orthogonal cell that stays longer than the spread of the atoms by more than the search radius.
 `Builder` accepts coordinates any whole number of cells outside the box.
 It folds every periodic coordinate into the primary cell in fractional space before binning and the image search.
 The stored shift of a pair is then reported for the coordinates as given, `S = S' + W_i - W_j` with `W` the whole cells folded off each atom, and, on a fresh search, the vector and distance are `r_j - r_i + S H` from those coordinates.

@@ -3844,3 +3844,111 @@ TEST_CASE("a stored list keeps exactly the pairs its own distance puts inside th
   }
   setThreads("");
 }
+
+TEST_CASE("a stored list outlives a box whose images stay out of reach",
+          "[nlist][skin]") {
+  using rgpot::nlist::Image;
+  using rgpot::nlist::Mode;
+  setThreads("1");
+  const double a = 3.6;
+  const double side = 4 * a;
+  auto pos = fcc(4, a);
+  for (std::size_t k = 0; k < pos.size(); ++k) {
+    pos[k] += 0.05 * std::sin(1.7 * static_cast<double>(k));
+  }
+  const std::size_t n = pos.size() / 3;
+  rgpot::nlist::Spec spec;
+  spec.cutoff = 5.0;
+  spec.skin = 1.0;
+
+  // The next update of `warm`, against a list built for it alone.
+  auto check = [&](rgpot::nlist::Neighbours &warm, const std::array<double, 9> &box,
+                   bool reused) {
+    const auto builds = warm.builds();
+    const auto generation = warm.hasGeneration() ? warm.generation() : 0;
+    warm.update(pos.data(), n, box.data(), spec);
+    REQUIRE(warm.reused() == reused);
+    REQUIRE(warm.builds() == builds + (reused || spec.mode == Mode::Stream ? 0 : 1));
+    REQUIRE((warm.generation() == generation) == reused);
+    rgpot::nlist::Neighbours fresh;
+    fresh.update(pos.data(), n, box.data(), spec);
+    const Walks got = walk(warm, n, spec.cutoff);
+    const Walks want = walk(fresh, n, spec.cutoff);
+    REQUIRE(!want.half.empty());
+    REQUIRE(got.half == want.half);
+    REQUIRE(got.team == want.team);
+    REQUIRE(got.atom == want.atom);
+  };
+  auto jiggle = [&](double by) {
+    for (std::size_t k = 0; k < pos.size(); ++k) {
+      pos[k] += by * std::cos(0.9 * static_cast<double>(k));
+    }
+  };
+  auto cube = [](double x, double y, double z) {
+    return std::array<double, 9>{x, 0, 0, 0, y, 0, 0, 0, z};
+  };
+  const auto start = pos;
+
+  for (const auto image : {Image::Round, Image::Half, Image::General}) {
+    pos = start;
+    spec.image = image;
+    spec.mode = Mode::Stored;
+
+    // An open axis takes any length, alone or with a small move.
+    spec.periodic = {true, true, false};
+    rgpot::nlist::Neighbours slab;
+    check(slab, cube(side, side, side), false);
+    check(slab, cube(side, side, 3 * side), true);
+    check(slab, cube(side, side, 0.5 * side), true);
+    jiggle(0.1);
+    check(slab, cube(side, side, 2 * side), true);
+    // A periodic edge that images cross does not.
+    check(slab, cube(1.01 * side, side, 2 * side), false);
+    check(slab, cube(1.01 * side, side, side), true);
+    jiggle(0.6);
+    check(slab, cube(1.01 * side, side, 2 * side), false);
+
+    // Every axis periodic, in a box padded around the atoms.
+    spec.periodic = {true, true, true};
+    rgpot::nlist::Neighbours cluster;
+    const double pad = side + 12.0;
+    check(cluster, cube(pad, pad, pad), false);
+    check(cluster, cube(pad + 0.3, pad - 0.2, pad + 7.0), true);
+    jiggle(0.1);
+    check(cluster, cube(pad, pad + 1.0, pad), true);
+    // An image comes inside the search, and then leaves it again. A list
+    // that holds pairs through an image serves the longer box too.
+    check(cluster, cube(pad, pad, side + 1.5), false);
+    check(cluster, cube(pad, pad, pad), true);
+    check(cluster, cube(pad, pad, side + 1.5), false);
+    // An atom carried off by a cell of the new box has not moved.
+    check(cluster, cube(pad, pad, pad), true);
+    pos[0] += pad;
+    check(cluster, cube(pad, pad, pad), true);
+    pos[0] -= pad;
+
+    // A stream reads the bins of the old box only for the same atoms.
+    spec.mode = Mode::Stream;
+    rgpot::nlist::Neighbours stream;
+    check(stream, cube(pad, pad, pad), false);
+    check(stream, cube(pad, pad, pad + 2.0), true);
+    jiggle(0.1);
+    check(stream, cube(pad, pad, pad), false);
+  }
+
+  // A sheared slab: the open vector may take any direction.
+  pos = start;
+  spec.image = Image::Round;
+  spec.mode = Mode::Stored;
+  spec.periodic = {true, true, false};
+  rgpot::nlist::Neighbours sheared;
+  check(sheared, {side, 0, 0, a, side, 0, 0, 0, side}, false);
+  check(sheared, {side, 0, 0, a, side, 0, 0, 0, 4 * side}, true);
+  check(sheared, {side, 0, 0, a, side, 0, a, -a, 2 * side}, true);
+  check(sheared, {side, 0, 0, 2 * a, side, 0, a, -a, 2 * side}, false);
+  // A box the search refuses leaves the list as it was.
+  const std::array<double, 9> flat{side, 0, 0, 2 * a, side, 0, 0, 0, 0};
+  REQUIRE_THROWS_AS(sheared.update(pos.data(), n, flat.data(), spec), std::invalid_argument);
+  check(sheared, {side, 0, 0, 2 * a, side, 0, a, -a, 2 * side}, true);
+  setThreads("");
+}
