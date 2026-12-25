@@ -462,13 +462,33 @@ BuiltGrid buildGrid(const double *xyz, std::size_t n, const double *box9,
     }
     edges += std::sqrt(length2);
   }
-  if (lattice[1] == 0.0 && lattice[2] == 0.0 && lattice[3] == 0.0 &&
-      lattice[5] == 0.0 && lattice[6] == 0.0 && lattice[7] == 0.0) {
-    // linkcell takes the edges of a diagonal cell as positive lengths. An
-    // edge and its negative span the same lattice.
+  // linkcell takes a cell whose other entries are below 1e-12 of its edges as
+  // diagonal, drops those entries, and takes the edges as positive lengths. A
+  // vector and its negative span the same lattice, so a vector is handed over
+  // with a positive edge, and its shifts get their sign back.
+  double tilt = 0.0;
+  double longest = 0.0;
+  double shortest = std::numeric_limits<double>::infinity();
+  for (int k = 0; k < 9; ++k) {
+    const double size = std::abs(lattice[k]);
+    if (k % 4 == 0) {
+      longest = std::max(longest, size);
+      if (periodic[k / 4]) {
+        shortest = std::min(shortest, size);
+      }
+    } else {
+      tilt = std::max(tilt, size);
+    }
+  }
+  const bool diagonal = tilt <= 4.0e-12 * longest;
+  if (diagonal) {
     for (int a = 0; a < 3; ++a) {
       built.flipped[a] = lattice[4 * a] < 0.0;
-      lattice[4 * a] = std::abs(lattice[4 * a]);
+      if (built.flipped[a]) {
+        for (int c = 0; c < 3; ++c) {
+          lattice[3 * a + c] = -lattice[3 * a + c];
+        }
+      }
     }
   }
   std::vector<double> scaled;
@@ -493,6 +513,10 @@ BuiltGrid buildGrid(const double *xyz, std::size_t n, const double *box9,
   double radius = search * scale;
   radius +=
       64.0 * std::numeric_limits<double>::epsilon() * (reach + edges + radius);
+  if (diagonal && tilt > 0.0) {
+    // An image is off by the dropped entries once for each step to it.
+    radius += 4.0 * tilt * ((radius + 2.0 * reach) / shortest + 1.0);
+  }
   const auto request =
       neighborRequest(radius, periodic, lattice, n, exclude_self_images);
   lc_row_request args;
