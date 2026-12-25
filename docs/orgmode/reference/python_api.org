@@ -2430,7 +2430,8 @@ rgpot.ase.RgpotRpcCalculator(host="localhost", port=12345, *, server_proc=None, 
   =orbital_key= is the optional image or bead key sent with each calculation.
   Other keywords are ASE calculator arguments.
 - Units :: the =ForceInput= defaults, Angstrom and eV, which are ASE's units.
-  A full cell is sent as it is, whatever =pbc= says.
+  A full cell is sent as it is, and =pbc= goes with it as =ForceInput.periodic=
+  when it leaves an axis open and the server reads it.
   Without one, each axis that has no lattice vector is open.
   A cluster is sent in a 100 Angstrom cube, or a larger one when it spans 50
   Angstrom or more, and a slab or a wire keeps its periodic vectors.
@@ -2440,10 +2441,10 @@ rgpot.ase.RgpotRpcCalculator(host="localhost", port=12345, *, server_proc=None, 
   equals =energy=.
   =stress= stays listed when =Capabilities.periodic= is =unsupported=.
   The constructor reads the server capabilities once connected and keeps them.
-  They are read again before each stress, before a refusal of forces, after a
-  failed call, and when a reply does not fit them: forces from a server that
-  declared none, no forces from one that declared them, or a stress that was not
-  asked for.
+  They are read again before each stress, before each call with an open axis in
+  a full cell, before a refusal of forces, after a failed call, and when a reply
+  does not fit them: forces from a server that declared none, no forces from one
+  that declared them, or a stress that was not asked for.
   A server that =configure= changes behind the connection is noticed there.
   =implemented_properties= lists the capabilities of the last reading.
   It retries the connection 120 times, 0.25 s apart.
@@ -2488,6 +2489,8 @@ calculate_many(frames)
   The =atoms= and =results= of the calculator keep their values.
 - Errors :: =RuntimeError= when a request fails.
   The message names the first frame that failed, counted from 0.
+  =CalculatorError= when a frame leaves an axis of a full cell open and the
+  server cannot; then no frame is sent.
 
 *** =rgpot.ase.RgpotRpcCalculator.calculate_hvp_many=
 
@@ -2504,7 +2507,7 @@ calculate_hvp_many(frames, directions)
   derivative of the energy times the direction.
 - Errors :: =PropertyNotImplementedError= when the potential of the server has
   no analytic product, =ValueError= when the directions do not fit the frames,
-  and =RuntimeError= as for =calculate_many=.
+  and =CalculatorError= and =RuntimeError= as for =calculate_many=.
 
 *** =rgpot.ase.RgpotRpcCalculator.select_orbitals=
 
@@ -2595,6 +2598,10 @@ calculate(atoms=None, properties=("energy",), system_changes=all_changes)
   periodic cell.
   When the client reads =unknown=, including when a server predates the field,
   it keeps the previous stress behaviour.
+  A full cell with an axis that =pbc= leaves open raises =CalculatorError= when
+  =Capabilities.openAxes= is =unsupported=.
+  When it is =unknown=, the calculator gives one =UserWarning= and sends the
+  cell without flags, so the server may count images across the open axis.
 
 *** =rgpot.ase.RgpotRpcCalculator.get_property=
 

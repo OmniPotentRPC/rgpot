@@ -24,6 +24,12 @@ a periodic cell, and a request for stress on a fully periodic cell raises
 server predates the field or leaves it unset) keeps the previous stress
 behaviour.
 
+``Capabilities.openAxes`` says what the server does with an axis that ASE's
+``pbc`` leaves open. The calculator sends a full cell unchanged and names the
+open axes beside it. A server that cannot follow them raises
+``CalculatorError``. An older server does not say, and the calculator warns
+once that it may count images across them.
+
 The calculator asks for the capabilities when it connects and keeps the answer.
 Another client can configure the server again behind the connection, so it asks
 once more where the kept answer would decide something the reply cannot
@@ -38,6 +44,7 @@ import asyncio
 import os
 import socket
 import subprocess
+import warnings
 from collections import deque
 from collections.abc import Awaitable, Callable, Iterable
 from pathlib import Path
@@ -180,6 +187,17 @@ _NO_FORCES = (
 )
 
 
+_NO_OPEN_AXES = (
+    "RgpotRpcCalculator: the connected server repeats a structure along every "
+    "cell vector, and pbc leaves one open; drop the cell of an isolated "
+    "structure, or set pbc along every vector"
+)
+_OPEN_AXES_UNKNOWN = (
+    "RgpotRpcCalculator: the connected server does not say whether it follows "
+    "pbc, and may count images across an open axis of this cell"
+)
+
+
 def _fully_periodic_cell(atoms: Any) -> bool:
     """True for a rank-3 cell with every periodic flag set."""
     if atoms is None:
@@ -204,6 +222,11 @@ def _request_box(atoms: Any) -> np.ndarray:
         return cell
     repeats = np.asarray(atoms.pbc, dtype=bool) & cell.any(axis=1)
     return _kernel_box(atoms.positions, cell, repeats, _OPEN_REACH_ANGSTROM)
+
+
+def _open_in_full_cell(atoms: Any) -> bool:
+    """True for a full cell that the structure does not repeat along."""
+    return atoms.cell.rank == 3 and not bool(np.all(atoms.pbc))
 
 
 def _periodic_support(capabilities: Any) -> bool | None:
@@ -234,6 +257,12 @@ def _periodic_support(capabilities: Any) -> bool | None:
     if name in {"unsupported", "no", "false", "1"}:
         return False
     return None
+
+
+def _open_axis_support(capabilities: Any) -> str:
+    """``Capabilities.openAxes`` as text, ``unknown`` from an older server."""
+    value = getattr(capabilities, "openAxes", "unknown")
+    return str(getattr(value, "name", value)).rsplit(".", 1)[-1]
 
 
 def _refuse_image_free_periodic_stress(calculator: Any, atoms: Any) -> None:
@@ -283,6 +312,8 @@ class RgpotRpcCalculator(Calculator):
     # Set while get_property("stress"), which has just asked, calculates.
     _stress_checked = False
     _server_has_forces = True
+    _server_open_axes = "unknown"
+    _open_axes_warned = False
     _server_has_hvp = False
 
     def __init__(
@@ -443,6 +474,7 @@ class RgpotRpcCalculator(Calculator):
             getattr(reply.capabilities, "energyStochastic", False)
         )
         self._server_periodic = _periodic_support(reply.capabilities)
+        self._server_open_axes = _open_axis_support(reply.capabilities)
         self._server_has_forces = (
             "forces" in operations or not self._server_energy_stochastic
         )
@@ -460,18 +492,51 @@ class RgpotRpcCalculator(Calculator):
         except Exception as exc:  # noqa: BLE001
             raise RuntimeError("RgpotRpcCalculator: RPC preflight failed") from exc
 
+    def _periodic_flags(self, atoms: Any) -> list[bool] | None:
+        """``ForceInput.periodic`` of a structure, or None to send no flags."""
+        if not _open_in_full_cell(atoms):
+            return None
+        support = self._server_open_axes
+        if support in {"supported", "simulationBox"}:
+            return [bool(flag) for flag in atoms.pbc]
+        if support == "unsupported":
+            raise CalculatorError(_NO_OPEN_AXES)
+        if not self._open_axes_warned:
+            self._open_axes_warned = True
+            warnings.warn(_OPEN_AXES_UNKNOWN, UserWarning, stacklevel=2)
+        return None
+
+    def _batch_flags(self, frames: list[Any]) -> list[list[bool] | None]:
+        """:meth:`_periodic_flags` of each frame, before any is sent."""
+        flags = []
+        for index, frame in enumerate(frames):
+            try:
+                flags.append(self._periodic_flags(frame))
+            except CalculatorError as exc:
+                raise CalculatorError(f"{exc} (geometry {index})") from None
+        return flags
+
     async def _request(
-        self, positions: Any, numbers: Any, box: Any, orbital_key: int | None
+        self,
+        positions: Any,
+        numbers: Any,
+        box: Any,
+        orbital_key: int | None,
+        periodic: list[bool] | None,
     ) -> Any:
-        """``ForceInput`` of one frame, with its orbital key if it has one."""
-        fip = _force_input(self._schema, positions, numbers, box)
+        """``ForceInput`` of one frame, with an orbital key and flags if any."""
         if orbital_key is not None:
             await self._check_server_protocol(
                 ORBITAL_KEY_INTRODUCED_MINOR, "orbital key"
             )
+        fip = _force_input(self._schema, positions, numbers, box)
+        if orbital_key is not None or periodic is not None:
             fip = fip.as_builder()
+        if orbital_key is not None:
             fip.hasOrbitalKey = True
             fip.orbitalKey = int(orbital_key)
+        if periodic is not None:
+            fip.periodic = periodic
         return fip
 
     async def _calculate_async(
@@ -481,10 +546,11 @@ class RgpotRpcCalculator(Calculator):
         box: Any,
         orbital_key: int | None = None,
         *,
+        periodic: list[bool] | None = None,
         request_stress: bool = False,
         accept_stress: bool = False,
     ) -> dict[str, Any]:
-        fip = await self._request(positions, numbers, box, orbital_key)
+        fip = await self._request(positions, numbers, box, orbital_key, periodic)
         try:
             reply = (
                 await self._pot.calculateStress(fip)
@@ -531,6 +597,7 @@ class RgpotRpcCalculator(Calculator):
     async def _batch_async(
         self,
         frames: list[Any],
+        flags: list[list[bool] | None],
         send: Callable[[int, Any], Awaitable[Any]],
         read: Callable[[int, Any], Any],
     ) -> list[Any]:
@@ -552,6 +619,7 @@ class RgpotRpcCalculator(Calculator):
                         frame.numbers,
                         _request_box(frame),
                         frame.info.get("rgpot_orbital_key", self._orbital_key),
+                        flags[sent],
                     )
                     waiting.append((send(sent, fip), size))
                     in_flight += size
@@ -571,11 +639,14 @@ class RgpotRpcCalculator(Calculator):
     def _run_batch(
         self,
         frames: list[Any],
+        flags: list[list[bool] | None],
         send: Callable[[int, Any], Awaitable[Any]],
         read: Callable[[int, Any], Any],
     ) -> list[Any]:
         try:
-            return self._loop.run_until_complete(self._batch_async(frames, send, read))
+            return self._loop.run_until_complete(
+                self._batch_async(frames, flags, send, read)
+            )
         except ProtocolMinorMismatchError:
             raise
         except Exception:
@@ -606,6 +677,8 @@ class RgpotRpcCalculator(Calculator):
 
         Raises
         ------
+        CalculatorError
+            When the server cannot leave an axis open that a frame does.
         RuntimeError
             When a request fails. The message names the first frame that
             failed, counted from 0.
@@ -614,10 +687,12 @@ class RgpotRpcCalculator(Calculator):
         with self._claim:
             if not batch:
                 return []
-            if not self._capabilities_known:
+            opens = any(_open_in_full_cell(frame) for frame in batch)
+            if opens or not self._capabilities_known:
                 self._ask_capabilities()
             answers = self._run_batch(
                 batch,
+                self._batch_flags(batch),
                 lambda _, fip: self._pot.calculate(fip),
                 lambda _, reply: self._evaluated(reply.result),
             )
@@ -651,8 +726,8 @@ class RgpotRpcCalculator(Calculator):
             When the potential of the server has no analytic product.
         ValueError
             When the directions do not fit the frames.
-        RuntimeError
-            When a request fails, as for :meth:`calculate_many`.
+        CalculatorError, RuntimeError
+            As for :meth:`calculate_many`.
         """
         batch = list(frames)
         vectors = [np.asarray(one, dtype=np.float64) for one in directions]
@@ -684,14 +759,15 @@ class RgpotRpcCalculator(Calculator):
         with self._claim:
             if not batch:
                 return []
-            if not (self._capabilities_known and self._server_has_hvp):
+            opens = any(_open_in_full_cell(frame) for frame in batch)
+            if opens or not (self._capabilities_known and self._server_has_hvp):
                 self._ask_capabilities()
             if not self._server_has_hvp:
                 raise PropertyNotImplementedError(
                     "RgpotRpcCalculator: the connected server potential has no "
                     "analytic Hessian-vector product"
                 )
-            return self._run_batch(batch, send, read)
+            return self._run_batch(batch, self._batch_flags(batch), send, read)
 
     def get_property(
         self,
@@ -772,8 +848,12 @@ class RgpotRpcCalculator(Calculator):
         wants_stress = "stress" in wanted
         wants_forces = "forces" in wanted
         with self._claim:
+            frame = self.atoms if atoms is None else atoms
+            # configure() can put another potential behind the connection.
+            opens = frame is not None and _open_in_full_cell(frame)
             asked = (
                 not self._capabilities_known
+                or opens
                 or (wants_stress and not self._stress_checked)
                 or (wants_forces and not self._server_has_forces)
             )
@@ -799,6 +879,7 @@ class RgpotRpcCalculator(Calculator):
             if wants_stress:
                 _refuse_image_free_periodic_stress(self, frame)
             box = _request_box(frame)
+            periodic = self._periodic_flags(frame)
             orbital_key = frame.info.get("rgpot_orbital_key", self._orbital_key)
             try:
                 evaluated = self._loop.run_until_complete(
@@ -807,6 +888,7 @@ class RgpotRpcCalculator(Calculator):
                         frame.numbers,
                         box,
                         orbital_key,
+                        periodic=periodic,
                         request_stress=wants_stress,
                         accept_stress=(
                             self._server_has_stress

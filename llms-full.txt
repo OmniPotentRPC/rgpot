@@ -1480,14 +1480,25 @@ Link pycapnp to the installed copy:
 pip install --no-binary=pycapnp -C force-system-libcapnp=True pycapnp
 ```
 
-A server applies the cell it is sent as a periodic one.
 The calculator sends a full cell as it is, also when `pbc` is false, because an
 electronic structure server uses it as its simulation box.
-Leave the cell out for an isolated structure, and the calculator makes a box
-that keeps the images of the structure apart.
+It names the open axes of `pbc` beside the cell, and what follows depends on
+what the server says in `Capabilities.openAxes`:
+
+- `supported`: no atom meets an image across an open axis.
+- `simulationBox`: the server solves its equations in the cell, whatever `pbc`
+  says.
+  CPMD, CP2K and QMC servers do.
+- `unsupported`: the calculator raises `CalculatorError`.
+- `unknown`, which is also what an older server means by not naming the field:
+  the calculator sends no flags and warns once that the server may count images
+  across an open axis.
+
+Without a full cell, the calculator makes a box that keeps the images of the
+structure apart, for every server.
 
 The calculator reads the server capabilities when it connects, and again before
-each stress.
+each stress and before each call with an open axis in a full cell.
 An energy or a force takes one RPC round trip.
 It always provides `energy`, `free_energy` and `forces`.
 `free_energy` equals `energy`.
@@ -16217,6 +16228,8 @@ one Cap'n Proto schema (`Potentials.capnp`).
 
 - `ForceInput` carries the geometry for one evaluation: positions, atomic
   numbers, the cell, and the unit strings the caller wants back.
+  `periodic` names the box rows that the system repeats along, and
+  `Capabilities.openAxes` says whether the server can leave one open.
   It can also carry a per-step charge and spin multiplicity and a request for a
   neighbour list.
 - `PotentialResult` carries the energy and the flat force array for that
@@ -20249,7 +20262,8 @@ rgpot.ase.RgpotRpcCalculator(host="localhost", port=12345, *, server_proc=None, 
   `orbital_key` is the optional image or bead key sent with each calculation.
   Other keywords are ASE calculator arguments.
 - Units :: the `ForceInput` defaults, Angstrom and eV, which are ASE's units.
-  A full cell is sent as it is, whatever `pbc` says.
+  A full cell is sent as it is, and `pbc` goes with it as `ForceInput.periodic`
+  when it leaves an axis open and the server reads it.
   Without one, each axis that has no lattice vector is open.
   A cluster is sent in a 100 Angstrom cube, or a larger one when it spans 50
   Angstrom or more, and a slab or a wire keeps its periodic vectors.
@@ -20259,10 +20273,10 @@ rgpot.ase.RgpotRpcCalculator(host="localhost", port=12345, *, server_proc=None, 
   equals `energy`.
   `stress` stays listed when `Capabilities.periodic` is `unsupported`.
   The constructor reads the server capabilities once connected and keeps them.
-  They are read again before each stress, before a refusal of forces, after a
-  failed call, and when a reply does not fit them: forces from a server that
-  declared none, no forces from one that declared them, or a stress that was not
-  asked for.
+  They are read again before each stress, before each call with an open axis in
+  a full cell, before a refusal of forces, after a failed call, and when a reply
+  does not fit them: forces from a server that declared none, no forces from one
+  that declared them, or a stress that was not asked for.
   A server that `configure` changes behind the connection is noticed there.
   `implemented_properties` lists the capabilities of the last reading.
   It retries the connection 120 times, 0.25 s apart.
@@ -20305,6 +20319,8 @@ calculate_many(frames)
   The `atoms` and `results` of the calculator keep their values.
 - Errors :: `RuntimeError` when a request fails.
   The message names the first frame that failed, counted from 0.
+  `CalculatorError` when a frame leaves an axis of a full cell open and the
+  server cannot; then no frame is sent.
 
 #### `rgpot.ase.RgpotRpcCalculator.calculate_hvp_many`
 
@@ -20320,7 +20336,7 @@ calculate_hvp_many(frames, directions)
   derivative of the energy times the direction.
 - Errors :: `PropertyNotImplementedError` when the potential of the server has
   no analytic product, `ValueError` when the directions do not fit the frames,
-  and `RuntimeError` as for `calculate_many`.
+  and `CalculatorError` and `RuntimeError` as for `calculate_many`.
 
 #### `rgpot.ase.RgpotRpcCalculator.select_orbitals`
 
@@ -20406,6 +20422,10 @@ calculate(atoms=None, properties=("energy",), system_changes=all_changes)
   periodic cell.
   When the client reads `unknown`, including when a server predates the field,
   it keeps the previous stress behaviour.
+  A full cell with an axis that `pbc` leaves open raises `CalculatorError` when
+  `Capabilities.openAxes` is `unsupported`.
+  When it is `unknown`, the calculator gives one `UserWarning` and sends the
+  cell without flags, so the server may count images across the open axis.
 
 #### `rgpot.ase.RgpotRpcCalculator.get_property`
 
@@ -30693,6 +30713,41 @@ The ASE calculator refuses stress on a fully periodic cell when the field is
 When the field is `unknown`, a stress request on a fully periodic cell is still
 sent if the server reports the stress operation.
 
+### Open axes (`ForceInput.periodic` and `Capabilities.openAxes`)
+
+Schema protocol minor 9 adds both fields.
+`ForceInput.periodic` has one flag for each row of `box`, true for a row that
+the system repeats along.
+An empty list means that it repeats along all three.
+A list of any length other than zero or three is an error.
+
+`Capabilities.openAxes` says what the server does with a false flag.
+It describes the potential that the server evaluates now, so a client reads it
+again after a `configure`.
+
+| Value           | `potserv` writes it for                                      |
+|-----------------|--------------------------------------------------------------|
+| `supported`     | potentials without images, LJ, Morse, Buckingham, SW silicon, |
+|                 | CuH2, EAMAl, D2, D2Cpmd and Metatomic                        |
+| `simulationBox` | CPMD, CP2K and QMC, which solve their equations in the box   |
+| `unsupported`   | every other periodic potential, such as a periodic D4        |
+| `unknown`       | IPI, where the driver decides                                |
+
+The Rust server and an older server leave the field `unknown`.
+A server refuses a request with a false flag when it answers `unsupported` or
+`unknown`, except an older one, which does not see the flags.
+A client therefore reads the capability before it sends an open axis.
+
+For a `supported` potential, no atom meets an image across the row of a false
+flag, and the values of that row do not count.
+With an open row there is no volume, so a request that also asks for a stress is
+refused.
+A `Composite` is `supported` when each enabled term is, and `simulationBox` when
+one term is.
+
+The handshake constants stay at 2.
+A request without flags means what it meant before.
+
 ### NWChem arm (`PotentialConfig.nwchem` / `NWChemParams`)
 
 With `potserv <port> NWChem`, pass `configure` with the `nwchem` arm set.
@@ -36896,7 +36951,12 @@ in `potential_config`.
 
 Input configuration for a potential energy evaluation.
 Unit strings are parsed by rgpot::units::unit_conversion_factor().
-Examples: "angstrom", "bohr", "eV", "hartree", "kJ/mol", "kcal/mol".
+Examples: "angstrom", "bohr", "eV", "hartree", "kJ/mol", "kcal/mol". one flag per row.
+A row whose flag is false is an open axis: no atom has an image along it.
+A slab has one open axis, a wire two, a cluster three.
+Any other length is an error.
+Capabilities.openAxes says what a server does with an open axis.
+A server that predates the field ignores it and repeats the system along every row.
 
 | Member | Ordinal | Type | Default | Description |
 |-
@@ -36915,6 +36975,7 @@ Examples: "angstrom", "bohr", "eV", "hartree", "kJ/mol", "kcal/mol".
 | `ForceInput.hessianDisplacement` | 12 | `List(Float64)` |  | Ordinals 12 to 14 were 10 to 12 in rgconf 0.1.0; 10 and 11 belong to the orbital key that rgpot shipped first. |
 | `ForceInput.wantStress` | 13 | `Bool` | `false` | No comment in the schema. |
 | `ForceInput.wantHessianVector` | 14 | `Bool` | `false` | No comment in the schema. |
+| `ForceInput.periodic` | 15 | `List(Bool)` |  | Protocol minor 9: empty, or one flag per row of box. |
 
 #### struct PotentialResult
 
@@ -36989,6 +37050,7 @@ Backends fill it from their compiled feature inventory, so a stub build reports 
 | `Capabilities.buildRevision` | 19 | `Text` |  | Source revision of that build (e.g. a git commit); empty when unknown. |
 | `Capabilities.energyStochastic` | 20 | `Bool` | `false` | Protocol minor 5: energy is a statistical estimate and every result carries energyUncertainty. |
 | `Capabilities.periodic` | 21 | `PeriodicSupport` | `unknown` | Protocol minor 6: whether the potential applies periodic boundaries. Neither a server that predates the field nor one that answers unknown writes it. |
+| `Capabilities.openAxes` | 22 | `OpenAxisSupport` | `unknown` | Protocol minor 9: what the server does with a request that has an open axis in ForceInput.periodic. |
 
 #### enum Capabilities.PeriodicSupport
 
@@ -37001,6 +37063,19 @@ A missing field therefore does not identify a server that predates it.
 | `Capabilities.PeriodicSupport.unknown` | 0 | The server did not say whether the potential applies periodic boundaries. |
 | `Capabilities.PeriodicSupport.unsupported` | 1 | The potential does not apply periodic boundaries. |
 | `Capabilities.PeriodicSupport.supported` | 2 | The potential applies periodic boundaries. |
+
+#### enum Capabilities.OpenAxisSupport
+
+What the server does with a request whose ForceInput.periodic has a false flag.
+The answer is for the potential that the server evaluates now, so configure can change it.
+A client sends such a request only to a server that answers supported or simulationBox: a server that predates the field ignores the flags, and reads back as unknown.
+
+| Enumerant | Ordinal | Description |
+|-
+| `Capabilities.OpenAxisSupport.unknown` | 0 | The server did not say. It may ignore the flags. |
+| `Capabilities.OpenAxisSupport.unsupported` | 1 | The server refuses the request with an error. |
+| `Capabilities.OpenAxisSupport.supported` | 2 | No atom interacts with an image across an open axis. |
+| `Capabilities.OpenAxisSupport.simulationBox` | 3 | The backend solves its equations in the box, along an open axis too, so the flags do not change the result. The caller leaves enough vacuum. |
 
 #### enum Capabilities.Operation
 
@@ -43604,6 +43679,8 @@ On Linux the installed `rgpot-lj`, `rgpot-ipi-driver` and `rgpot-mdi`, `librgpot
 `MEAMPot`, `LJClusterPot` and `D2CpmdPot` throw `std::invalid_argument` for a coordinate that is NaN or infinite. They left the atom out and returned the energy of the others.
 
 A potential made for one element refuses every other element. `SWPot`, `EDIPPot`, `LenoskyPot` and `StillingerWeberSi` took any atom as silicon, and `EAMAlPot` took any atom as aluminium, so a germanium crystal or a silicon cell with one copper atom got the energy of pure silicon without a message. These calls now throw `std::invalid_argument` (`ValueError` in Python) with the atom, its element and the element of the potential, in single and batch calls, and for a listed atom in the staged calls of `StillingerWeberSi`. In C++, `forceImpl` and `energyAndGradient` still take a null species pointer, which names no element, so a caller that answers for the atoms itself can pass that; `operator()` and `forceBatch` refuse it.
+
+A request over RPC names the box rows that a system repeats along in `ForceInput.periodic`, and `Capabilities.openAxes` says what the server does with an open one. `potserv` leaves the images across an open row out for its classical potentials and refuses the request for a potential that cannot do so. `RgpotRpcCalculator` sends ASE's `pbc` beside a full cell, so a molecule with `pbc=False` in a tight cell gets the energy of the in-process calculator in place of one with periodic images. A request without flags is unchanged, and with a server that does not name the capability the calculator warns once.
 
 `ORCACPot` and the `orca` arm of `rgpot::makePotential` load the session interface of orcac 0.1.1 or newer, and `subprojects/orcac.wrap` fetches the release archive of 0.1.2. A liborcac with the older struct interface is refused, and the message names the version that was found and the one needed.
 `ORCACConfig.blocks` is an error when it is set. Its text belongs in `keywords`: a value that starts with `!` or `%`, or that has several lines, goes into the ORCA input as it is, so simple keywords beside a block need a line that starts with `!`.

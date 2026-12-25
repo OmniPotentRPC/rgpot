@@ -15,6 +15,8 @@ one Cap'n Proto schema (~Potentials.capnp~).
 
 - ~ForceInput~ carries the geometry for one evaluation: positions, atomic
   numbers, the cell, and the unit strings the caller wants back.
+  ~periodic~ names the box rows that the system repeats along, and
+  ~Capabilities.openAxes~ says whether the server can leave one open.
   It can also carry a per-step charge and spin multiplicity and a request for a
   neighbour list.
 - ~PotentialResult~ carries the energy and the flat force array for that

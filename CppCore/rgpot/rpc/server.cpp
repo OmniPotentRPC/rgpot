@@ -96,6 +96,7 @@ class MpiPefSession;
 #include "rgpot/rpc/GprConfigure.hpp"
 #include "rgpot/rpc/MorseConfigure.hpp"
 #include "rgpot/rpc/MullerBrownConfigure.hpp"
+#include "rgpot/rpc/OpenAxisPolicy.hpp"
 #include "rgpot/rpc/PotentialConfigArm.hpp"
 #include "rgpot/types/AtomMatrix.hpp"
 #include "rgpot/types/adapters/capnp/capnp_adapter.hpp"
@@ -330,6 +331,11 @@ private:
         for (auto &val : row)
           val *= len_to_angstrom;
     }
+    const bool openedCell = rgpot::rpc::applyPeriodicFlags(
+        fip, *m_potential, numAtoms, nativePositions.data(),
+        nativeBoxMatrix[0].data());
+    KJ_REQUIRE(!wantStress || !openedCell,
+               "stress needs a system that repeats along all three box rows");
 
     const std::optional<std::int64_t> orbitalKey =
         fip.getHasOrbitalKey()
@@ -476,6 +482,7 @@ public:
     caps.setPeriodic(m_potential->caps().periodic
                          ? ::Capabilities::PeriodicSupport::SUPPORTED
                          : ::Capabilities::PeriodicSupport::UNSUPPORTED);
+    caps.setOpenAxes(rgpot::rpc::openAxisPolicy(*m_potential).support());
     rgpot::abi::fill_compatibility(caps);
     return kj::READY_NOW;
   }
@@ -527,6 +534,8 @@ public:
     std::array<double, 9> box{};
     for (std::size_t i = 0; i < 9; ++i)
       box[i] = fip.getBox()[i] * lengthToAngstrom;
+    rgpot::rpc::applyPeriodicFlags(fip, *m_potential, n, positions.data(),
+                                   box.data());
     rgpot::ForceInput input{n, positions.data(), numbers.data(), box.data()};
     m_potential->hessianVectorImpl(input, vector.data(), product.data());
     auto output = context.getResults().initProduct(3 * n);

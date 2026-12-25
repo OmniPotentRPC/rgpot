@@ -13,7 +13,7 @@
 using Common = import "common.capnp";
 
 # Additive protocol revision implemented by this schema.
-const protocolMinor :UInt16 = 8;
+const protocolMinor :UInt16 = 9;
 
 # @struct ForceInput
 # @brief Input configuration for a potential energy evaluation.
@@ -21,6 +21,12 @@ const protocolMinor :UInt16 = 8;
 # @field energyUnit Unit expression for energy output (default "eV").
 # Unit strings are parsed by rgpot::units::unit_conversion_factor().
 # Examples: "angstrom", "bohr", "eV", "hartree", "kJ/mol", "kcal/mol".
+# @field periodic Empty for a system that repeats along all three box rows, or
+#   one flag per row. A row whose flag is false is an open axis: no atom has an
+#   image along it. A slab has one open axis, a wire two, a cluster three.
+#   Any other length is an error.
+#   Capabilities.openAxes says what a server does with an open axis. A server
+#   that predates the field ignores it and repeats the system along every row.
 struct ForceInput {
   pos        @0 :List(Float64); # @brief Flat array of atomic coordinates [natoms * 3].
   atmnrs     @1 :List(Int32);   # @brief Array of atomic numbers [natoms].
@@ -39,6 +45,7 @@ struct ForceInput {
   hessianDisplacement @12 :List(Float64);
   wantStress @13 :Bool = false;
   wantHessianVector @14 :Bool = false;
+  periodic @15 :List(Bool); # @brief Protocol minor 9: empty, or one flag per row of box.
 }
 
 # @struct PotentialResult
@@ -115,6 +122,7 @@ struct Capabilities {
   buildRevision  @19 :Text; # Source revision of that build (e.g. a git commit); empty when unknown.
   energyStochastic @20 :Bool = false; # Protocol minor 5: energy is a statistical estimate and every result carries energyUncertainty.
   periodic @21 :PeriodicSupport = unknown; # Protocol minor 6: whether the potential applies periodic boundaries. Neither a server that predates the field nor one that answers unknown writes it.
+  openAxes @22 :OpenAxisSupport = unknown; # Protocol minor 9: what the server does with a request that has an open axis in ForceInput.periodic.
 
   # Whether the potential applies periodic boundaries.
   # A server that predates the field does not write it, and one that
@@ -125,6 +133,18 @@ struct Capabilities {
     unknown @0; # The server did not say whether the potential applies periodic boundaries.
     unsupported @1; # The potential does not apply periodic boundaries.
     supported @2; # The potential applies periodic boundaries.
+  }
+
+  # What the server does with a request whose ForceInput.periodic has a
+  # false flag. The answer is for the potential that the server evaluates
+  # now, so configure can change it. A client sends such a request only to a
+  # server that answers supported or simulationBox: a server that predates the
+  # field ignores the flags, and reads back as unknown.
+  enum OpenAxisSupport {
+    unknown @0; # The server did not say. It may ignore the flags.
+    unsupported @1; # The server refuses the request with an error.
+    supported @2; # No atom interacts with an image across an open axis.
+    simulationBox @3; # The backend solves its equations in the box, along an open axis too, so the flags do not change the result. The caller leaves enough vacuum.
   }
 
   enum Operation {
