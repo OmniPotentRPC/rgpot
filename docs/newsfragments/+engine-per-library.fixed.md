@@ -1,0 +1,1 @@
+`pair_style rgpot` with `pair_coeff * * engine` starts the engine that the command names. A second engine library in one LAMMPS session was ignored, so the run kept the energy of the first, and an engine that failed to start made every later one fail. `rgpot_engine_eval` now keeps one engine for each library and configuration.
