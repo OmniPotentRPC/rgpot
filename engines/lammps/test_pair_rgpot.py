@@ -993,3 +993,129 @@ def test_refuses_unknown_style_keywords(tmp_path):
     assert "mode is auto, gather or domain" in error_of(
         tmp_path, base + [f"pair_style rgpot {CUT} mode fast"])
     assert "has no keyword" in error_of(tmp_path, base + [f"pair_style rgpot {CUT} speed 2"])
+
+
+def flat_hex() -> list[str]:
+    return [
+        "units metal", "dimension 2", "atom_style atomic", "atom_modify map array",
+        "boundary p p p", "lattice hex 3.9", "region box block 0 8 0 6 -0.25 0.25",
+        "create_box 2 box", "create_atoms 1 box", "mass * 39.948",
+        "variable jx atom 0.08*sin(1.37*id)", "variable jy atom 0.08*sin(2.11*id+0.5)",
+        "displace_atoms all move v_jx v_jy 0 units box",
+    ]
+
+
+def bonded_fcc() -> list[str]:
+    """Jiggled argon with a chain of bonds from atom 1 to atom 4 and a bond
+    between two type 2 atoms. The default special_bonds takes the pairs up to
+    three bonds apart off the neighbour list."""
+    lines = fcc(A_LJ, False, ["set atom 9*10 type 2"])
+    lines[lines.index("atom_style atomic")] = "atom_style bond"
+    box = lines.index("create_box 2 box")
+    lines[box] += " bond/types 1 extra/bond/per/atom 6 extra/special/per/atom 60"
+    # create_bonds needs a pair style for its communication cutoff.
+    return lines + [
+        f"pair_style zero {CUT}", "pair_coeff * *", "bond_style zero", "bond_coeff * 3.7",
+        "create_bonds single/bond 1 1 2 special no",
+        "create_bonds single/bond 1 2 3 special no",
+        "create_bonds single/bond 1 3 4 special no",
+        "create_bonds single/bond 1 9 10 special yes",
+    ]
+
+
+def exclusion(rule: str) -> list[str]:
+    return ["group g id 1:60", "group h id 61:120", f"neigh_modify exclude {rule}"]
+
+
+# Start of the deck and the commands after the pair style.
+LIST_SETTINGS = {
+    "dimension-2": (flat_hex, []),
+    "special-bonds": (bonded_fcc, []),
+    "exclude-group": (lambda: fcc(A_LJ, True), exclusion("group g h")),
+    "exclude-type": (lambda: fcc(A_LJ, True, ["set group all type/fraction 2 0.3 77"]),
+                     exclusion("type 1 2")),
+    "exclude-intra": (lambda: bonded_fcc() + ["set atom 1*60 mol 7"],
+                      exclusion("molecule/intra g")),
+    "exclude-inter": (lambda: bonded_fcc() + ["set atom 1*30 mol 7"],
+                      exclusion("molecule/inter g")),
+}
+
+
+@pytest.mark.parametrize("nprocs", [1, 2], ids=["np1", "np2"])
+@pytest.mark.parametrize("name", LIST_SETTINGS)
+def test_settings_of_the_neighbour_list(tmp_path, name, nprocs):
+    """The whole box does not show what LAMMPS keeps off the neighbour list, so
+    auto takes the domain path on one rank too."""
+    if nprocs > 1 and not MPIRUN:
+        pytest.skip("needs RGPOT_MPIRUN")
+    start, after = LIST_SETTINGS[name]
+    end = after + THERMO + ["run 0"]
+    results = run_cases(tmp_path, [
+        start() + LJ_CUT + end,
+        start() + lj_rgpot("named") + end,
+        start() + LJ_CUT + ["special_bonds lj/coul 1 1 1"] + THERMO + ["run 0"],
+    ], nprocs=nprocs)
+    if "atom style" in results[0].get("error", "").lower():
+        pytest.skip("needs a LAMMPS with the MOLECULE package")
+    ref, got, plain = (ok(result) for result in results)
+    if name != "dimension-2":
+        assert abs(plain["pe"] - ref["pe"]) > 1e-3, "the setting leaves out no pair"
+    de = abs(got["pe"] - ref["pe"])
+    df = max_abs_diff(got["forces"], ref["forces"])
+    dp = max_abs_diff(got["press"], ref["press"])
+    print(f"{name} np {nprocs}: |dE| {de:.3e} eV, max|dF| {df:.3e} eV/A, max|dP| {dp:.3e} bar")
+    assert de < 1e-9
+    assert df < 1e-9
+    assert dp < 1e-6 * max(1.0, max(abs(p) for p in ref["press"]))
+
+
+@pytest.mark.parametrize("name,why", [
+    ("dimension-2", "the run is two dimensional"),
+    ("exclude-group", "neigh_modify exclude leaves out pairs of its atoms"),
+    ("exclude-type", "neigh_modify exclude leaves out pairs of its atoms"),
+])
+def test_gather_refuses_settings_of_the_neighbour_list(tmp_path, name, why):
+    start, after = LIST_SETTINGS[name]
+    text = mode_log(tmp_path, start() + with_mode(lj_rgpot("named"), "gather") + after
+                    + ["run 0"])
+    assert (f"pair_style rgpot cannot evaluate the whole box, because {why}; use mode auto or "
+            "domain") in text
+    fd = mode_log(tmp_path, start() + lj_rgpot("named-fd") + after + ["run 0"])
+    assert f"because {why}; virial fd differentiates the whole box" in fd
+
+
+@pytest.mark.parametrize("rule", ["type 2 2", "type 1 2", "group two two", "group two all"])
+def test_gather_keeps_exclusions_of_other_atoms(tmp_path, rule):
+    """Under a hybrid style an exclusion of atoms rgpot does not see, such as
+    those of a rigid molecule beside a metal, does not concern it."""
+    start = fcc(A_LJ, True, ["set type 1 type/fraction 2 0.3 77", "group two type 2"])
+    end = [f"neigh_modify exclude {rule}"] + THERMO + ["run 0"]
+    hybrid = [
+        f"plugin load {PLUGIN}",
+        f"pair_style hybrid/overlay rgpot {CUT} mode gather lj/cut {CUT}",
+        "pair_modify shift yes",
+        f"pair_coeff * * rgpot LJ u0 {U0} psi {PSI} cutoff {CUT} Ar NULL",
+        f"pair_coeff 1 2 lj/cut {U0} {PSI}",
+        f"pair_coeff 2 2 lj/cut {U0} {PSI}",
+    ]
+    got = ok(run_case(tmp_path, start + hybrid + end))
+    ref = ok(run_case(tmp_path, start + LJ_CUT + end))
+    assert abs(got["pe"] - ref["pe"]) < 1e-9
+    assert max_abs_diff(got["forces"], ref["forces"]) < 1e-9
+
+
+@pytest.mark.parametrize("element,refused", [("Ar", True), ("NULL", False)])
+def test_gather_and_bonds_of_other_atoms(tmp_path, element, refused):
+    """Only a bond between two atoms rgpot sees stops the gather path."""
+    start = [c for c in bonded_fcc() if not c.startswith("create_bonds single/bond 1 1 ")
+             and not c.startswith("create_bonds single/bond 1 2 ")
+             and not c.startswith("create_bonds single/bond 1 3 ")]
+    pair = [f"plugin load {PLUGIN}", f"pair_style hybrid/overlay rgpot {CUT} mode gather zero {CUT}",
+            f"pair_coeff * * rgpot LJ u0 {U0} psi {PSI} Ar {element}", "pair_coeff * * zero"]
+    result = run_case(tmp_path, start + pair + ["run 0"])
+    if "atom style" in result.get("error", "").lower():
+        pytest.skip("needs a LAMMPS with the MOLECULE package")
+    if refused:
+        assert "special_bonds leaves out bonded pairs of its atoms" in result["error"]
+    else:
+        ok(result)

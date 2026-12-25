@@ -1633,6 +1633,7 @@ to find the same MPI headers LAMMPS used.
 An MPI-less LAMMPS uses its own `STUBS` header: when `lmp -h` at `lammps_exe`
 reports the LAMMPS MPI STUBS, the build puts `src/STUBS` ahead of any system
 `mpi.h`, and the gather and scatter bind to the stubs in that `liblammps`.
+The tests with bonded atoms also need `-D PKG_MOLECULE=on` and skip without it.
 Like LAMMPS, the plugin is compiled with `OMPI_SKIP_MPICXX` and
 `MPICH_SKIP_MPICXX`, so the MPI C++ bindings of Open MPI 4 are not referenced.
 
@@ -1836,6 +1837,21 @@ another order.
 `mode gather` always gathers.
 `mode domain` takes the domain path even on one rank, and stops at `init` when
 the potential cannot use it.
+
+The gather path sees the periodic box, not the neighbour list, so it does not
+know which pairs LAMMPS keeps off that list.
+`mode auto` therefore takes the domain path on one rank too when
+
+- the run is two dimensional (`dimension 2`), where LAMMPS has no images along
+  z;
+- `special_bonds` has a zero weight, the default, for two bonded atoms the style
+  sees;
+- `neigh_modify exclude` covers a pair of atoms the style sees.
+
+In such a run `mode gather`, and `mode auto` with a potential that has no domain
+path, stop at `init` with the reason.
+Atoms of a `NULL` type do not count: a rigid molecule beside a metal can keep
+its `neigh_modify exclude` under `pair_style hybrid/overlay`.
 
 #### Timings
 
@@ -2158,6 +2174,9 @@ The numbers below are from one run; the tests assert looser bounds.
   pressure of `skin 0` to the bit.
   `LJ` follows the domain path within 4e-14 Å in the positions, 9e-14 eV/Å in
   the forces and 9e-11 bar in the pressure.
+- Two dimensional, bonded and excluded atoms (`neigh_modify exclude` by group,
+  type and molecule) against `lj/cut`, on one and two ranks.
+  The energy agrees within 4e-15 eV and the forces within 8e-17 eV/Å.
 - The log names the path `mode auto` takes and why, on one rank and on two.
   For `SuttonChen` with a 7 Å cutoff the ghosts reach 9 Å, the cutoff plus the
   skin.
@@ -2198,6 +2217,12 @@ The numbers below are from one run; the tests assert looser bounds.
   `SuttonChen`, `EAMTable`, `EMT` and `StillingerWeber`; see the per-atom
   section.
 - `units metal` and `boundary p p p` only.
+- A `special_bonds` weight between 0 and 1 is not applied, as in the many-body
+  styles of LAMMPS: such a pair counts in full.
+  The same holds for a zero weight that LAMMPS leaves to the pair style, as it
+  does with a KSpace solver or when only one of the LJ and Coulomb weights is 0.
+- The bonds are read at `init`, so a bond that `fix bond/create` makes during a
+  run on the gather path counts from the next `run`.
 - On the gather path a new box rebuilds the potential's pair list, so under
   `fix npt`, `fix box/relax` or `fix deform` it is built on every step.
 - The finite-difference virial is only as smooth as the potential's energy.
@@ -43421,6 +43446,8 @@ towncrier marker.
 
 `meson test` in a tree that was only configured builds the engine libraries and programs that a test loads by their path. With Meson 1.7 or later the run builds only what its tests depend on, so `lj_engine` and `external_potentials` failed there until a full `meson compile`. The tests of OpenMM, LAMMPS, PLUMED, GROMACS, nblib and i-PI name the targets they load in the same way.
 
+The engines CI job runs the LAMMPS pair style tests on one and several ranks and the GROMACS drop-in tests, and it fails when one of their cases skips.
+
 Energies and forces take less time in a sheared cell whose cutoff is several cell edges long. librgpot reads each row of the linkcell grid in one walk; it read a row in parts of 64 images, and the library starts every part at the head of the row. On one thread `LJPot` with its default cutoff of 15 takes 0.030 s per call instead of 0.29 s for 32 atoms, and 0.25 s instead of 3.1 s for 256 atoms. A stored list of 864 copper atoms is built in 3.4 ms instead of 4.6 ms. The results are the same.
 
 `rgpot::nlist::orderedPairs` is gone. It listed one image of each pair in an orthogonal or triclinic cell and served no potential. `rgpot::nlist::build` gives a list with every image inside the cutoff, and `rgpot::nlist::Walk` the same pairs one row at a time.
@@ -43436,6 +43463,8 @@ The `orca` arm hands the whole `PotentialConfig` to the library. From `common` i
 `ORCAParams.keepFiles` and the new `ORCACConfig.keep_files` keep the run directory. `keepFiles` was refused.
 
 The edit link on each manual page opens its Org source. Generated reference pages without an Org chapter omit the link.
+
+The LAMMPS pair style gives the same energy on one rank as on several for a two dimensional run, for bonded atoms under the default `special_bonds` and with `neigh_modify exclude`. On one rank it ignored these settings without an error. A potential that is only evaluated on the whole box now stops with the reason.
 
 The Python CI job links pycapnp to the Cap'n Proto that `librgpot` loads, so one copy of it is in the process.
 
