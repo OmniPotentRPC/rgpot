@@ -116,6 +116,16 @@ impl RpcClient {
         local.block_on(&self.runtime, self.calculate_hvp_async(input, direction))
     }
 
+    /// Compute the server's analytic dense Hessian, row-major with
+    /// `(3 * n_atoms)^2` values in eV/Angstrom^2.
+    ///
+    /// A server that does not advertise `Operation::Hessian` is refused.
+    /// The answer never comes from differences of forces.
+    pub fn calculate_hessian(&mut self, input: &rgpot_force_input_t) -> Result<Vec<f64>, String> {
+        let local = tokio::task::LocalSet::new();
+        local.block_on(&self.runtime, self.calculate_hessian_async(input))
+    }
+
     async fn calculate_async(
         &self,
         input: &rgpot_force_input_t,
@@ -324,6 +334,76 @@ impl RpcClient {
             .get_result()
             .map_err(|e| format!("failed to get result: {e}"))?;
         Ok(crate::compat::EnergyEstimate::from_result(result))
+    }
+
+    async fn calculate_hessian_async(
+        &self,
+        input: &rgpot_force_input_t,
+    ) -> Result<Vec<f64>, String> {
+        let n = unsafe { input.n_atoms() }
+            .ok_or_else(|| "cannot determine n_atoms from input tensors".to_string())?;
+        let entries = n
+            .checked_mul(3)
+            .and_then(|dim| dim.checked_mul(dim))
+            .ok_or_else(|| "(n_atoms * 3)^2 overflows".to_string())?;
+        let (positions, atmnrs, box_data) = unsafe { extract_cpu_input(input, n)? };
+        let stream = tokio::net::TcpStream::connect(&self.addr)
+            .await
+            .map_err(|e| format!("connection failed: {e}"))?;
+        stream
+            .set_nodelay(true)
+            .map_err(|e| format!("set_nodelay failed: {e}"))?;
+        let (reader, writer) = tokio_util::compat::TokioAsyncReadCompatExt::compat(stream).split();
+        let network = twoparty::VatNetwork::new(
+            futures::io::BufReader::new(reader),
+            futures::io::BufWriter::new(writer),
+            rpc_twoparty_capnp::Side::Client,
+            Default::default(),
+        );
+        let mut rpc_system = RpcSystem::new(Box::new(network), None);
+        let potential_client: potential::Client =
+            rpc_system.bootstrap(rpc_twoparty_capnp::Side::Server);
+        tokio::task::spawn_local(rpc_system);
+
+        let mut expectation = crate::compat::Expectation::default();
+        expectation.required_operations.push(Operation::Hessian);
+        crate::compat::check_server(&potential_client, &expectation).await?;
+
+        let mut request = potential_client.calculate_hessian_request();
+        {
+            let mut fip = request.get().init_fip();
+            let mut pos_builder = fip.reborrow().init_pos(positions.len() as u32);
+            for (i, &value) in positions.iter().enumerate() {
+                pos_builder.set(i as u32, value);
+            }
+            let mut atom_builder = fip.reborrow().init_atmnrs(atmnrs.len() as u32);
+            for (i, &value) in atmnrs.iter().enumerate() {
+                atom_builder.set(i as u32, value);
+            }
+            let mut box_builder = fip.init_box(9);
+            for (i, &value) in box_data.iter().enumerate() {
+                box_builder.set(i as u32, value);
+            }
+        }
+        let response = request
+            .send()
+            .promise
+            .await
+            .map_err(|e: CapnpError| format!("RPC Hessian call failed: {e}"))?;
+        let hessian = response
+            .get()
+            .map_err(|e| format!("failed to read Hessian response: {e}"))?
+            .get_result()
+            .map_err(|e| format!("failed to get Hessian result: {e}"))?
+            .get_hessian()
+            .map_err(|e| format!("failed to read Hessian: {e}"))?;
+        if hessian.len() as usize != entries {
+            return Err(format!(
+                "Hessian size mismatch: expected {entries}, got {}",
+                hessian.len()
+            ));
+        }
+        Ok(hessian.iter().collect())
     }
 
     async fn calculate_hvp_async(

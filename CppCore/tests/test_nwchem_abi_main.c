@@ -24,6 +24,11 @@ int main(void) {
     fprintf(stderr, "FAIL: stub energy_gradient should set ok=0\n");
     return 1;
   }
+  r = nwchemc_analytic_hessian(0, NULL, NULL, NULL, 0, NULL);
+  if (r.ok != 0) {
+    fprintf(stderr, "FAIL: stub analytic_hessian should set ok=0\n");
+    return 1;
+  }
   if (nwchemc_set_params(NULL, 0) == 0) {
     fprintf(stderr, "FAIL: stub set_params should fail\n");
     return 1;

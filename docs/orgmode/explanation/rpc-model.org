@@ -67,6 +67,18 @@ A caller that works in Hartree or Bohr names those units on ~ForceInput~.
 potential runs, and converts the energy and forces to the caller's units on the
 way out.
 The potentials themselves compute in eV and Angstrom.
+A Hessian comes back in the caller's energy unit over the square of the caller's
+length unit.
+
+** Second derivatives
+
+~calculateHessian~ returns the dense analytic Hessian, row-major in the atom
+order of the request, and ~calculateHvp~ returns its product with one direction.
+~potserv~ serves ~calculateHessian~ for every potential with an analytic Hessian
+or an analytic product; from products it builds one column for each coordinate.
+The operation list of ~getCapabilities~ names ~hessian~ and ~hessianVector~ when
+the server has them.
+A server without them refuses the call and never takes differences of forces.
 
 ** Engines stay outside the server
 

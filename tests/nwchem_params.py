@@ -26,8 +26,9 @@ def make_nwchem_params(
 
     Args:
         basis: Gaussian basis (sto-3g, 6-31g*, ...).
-        theory: scf | dft | blyp | b3lyp | ...
-        scf_type: HF rhf/uhf, or DFT xc (blyp, b3lyp) when theory is dft/blyp.
+        theory: scf | dft | mp2 | ...
+        scf_type: HF rhf/uhf. Give a DFT functional as an xc line in an input block,
+            because libnwchemc up to 1.4.0 drops most names here.
         charge: molecular charge.
         multiplicity: 2S+1.
         engine_path: libnwchemc.so (default: RGPOT_NWCHEM_ENGINE env).

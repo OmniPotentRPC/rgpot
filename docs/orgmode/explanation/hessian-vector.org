@@ -91,6 +91,10 @@ advertises in =caps()=: =hessianVectorImpl= for =analyticHvp=,
 =hessianAdImpl= for =adHessian=.
 =MorsePot=, =LJPot= and the Fortran =CuH2Pot= have an analytic product,
 =MorsePot= and =LJPot= an analytic Hessian, and =LJPot= both dual-number hooks.
+=NWChemPot= has both analytic hooks for Hartree-Fock and density functional
+theory.
+Its product comes from a whole Hessian that it keeps for the last geometry, so
+the first product at a geometry is the expensive one.
 
 ** The scheme that ran
 

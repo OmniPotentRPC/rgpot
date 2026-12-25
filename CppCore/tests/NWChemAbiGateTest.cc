@@ -190,3 +190,32 @@ TEST_CASE("NWChemPot skips a wrong generation and calls the next library",
   REQUIRE(wrong_gate.calls() == wrong_before);
   REQUIRE(right_gate.calls() > right_before);
 }
+
+TEST_CASE("NWChemPot has no Hessian from a libnwchemc without the function",
+          "[nwchem][abi][gate][hessian]") {
+  const std::string path = engine_from_env("RGPOT_NWCHEMC_GATE_MATCH");
+  GateLib gate(path);
+  ::capnp::MallocMessageBuilder msg;
+  auto params = msg.initRoot<::NWChemParams>();
+  params.setEnginePath(path);
+  rgpot::NWChemPot pot(params.asReader());
+  REQUIRE(pot.available());
+  REQUIRE_FALSE(pot.caps().analyticHessian);
+  REQUIRE_FALSE(pot.caps().analyticHvp);
+
+  const double pos[3] = {0.0, 0.0, 0.0};
+  const int atomic_number = 8;
+  const rgpot::ForceInput in{
+      .nAtoms = 1, .pos = pos, .atmnrs = &atomic_number, .box = nullptr};
+  std::array<double, 9> hessian{};
+  const int before = gate.calls();
+  std::string what;
+  try {
+    pot.hessianImpl(in, hessian.data());
+  } catch (const std::runtime_error &error) {
+    what = error.what();
+  }
+  INFO(what);
+  REQUIRE(what.find("a newer nwchemc is needed") != std::string::npos);
+  REQUIRE(gate.calls() == before);
+}

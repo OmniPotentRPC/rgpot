@@ -12933,8 +12933,11 @@ ABI is in [Quantum engine C ABIs](https://rgpot.rgoswami.me/reference/quantum_ab
 The surface is the NWChem total energy for the theory, basis and charge in
 `NWChemParams`.
 `theory` `scf` with `scfType` `rhf` or `uhf` is Hartree-Fock, and `theory` `dft`
-takes the exchange-correlation functional from `scfType` or from a typed `dft`
-stanza. rgpot applies no cutoff, shift or species rule.
+takes the exchange-correlation functional from an `xc` line in `inputBlocks`.
+`libnwchemc` up to 1.4.0 drops a functional named in `scfType` or in a typed
+`dft` stanza, except `pbe0`, and NWChem then uses the local density without a
+message.
+rgpot applies no cutoff, shift or species rule.
 The source in `CppCore/rgpot/NWChemPot/NWChemPot.cc` does this:
 
 - Positions go to the engine in Angstrom, and the energy comes back in Hartree.
@@ -12943,6 +12946,9 @@ The source in `CppCore/rgpot/NWChemPot/NWChemPot.cc` does this:
   Forces are the gradient times `NEG_GRAD_TO_FORCE`.
 - The cell is not sent, and the class reports `periodic = false`.
   No stress is written.
+- The Hessian is NWChem's analytic one, which comes back in Hartree/bohr^2 and
+  is converted to eV/Angstrom^2.
+  See "Second derivatives" below.
 - `potserv` turns `NWChem:<basis>:<theory>:<xc>` into those fields.
   When `<xc>` is given it adds one raw input block: a `dft` block with `xc <xc>`
   and `iterations 60`, with each comma of `<xc>` replaced by a space.
@@ -12972,6 +12978,33 @@ The rows are the fields of `NWChemParams` in
 
 Basis sets and functionals are NWChem's own libraries. rgpot holds no copy of
 them.
+
+#### Second derivatives
+
+With `theory` `scf` or `dft` the class advertises an analytic Hessian and an
+analytic Hessian-vector product.
+The library has to export `nwchemc_analytic_hessian`; with an older `libnwchemc`
+the class advertises neither, and a request for one names the missing function.
+
+NWChem computes whole Hessians only.
+The class keeps the Hessian of the last geometry, so any number of products at
+one geometry costs one Hessian calculation.
+A caller that needs a single product at each of many geometries does better with
+differences of forces, because one analytic Hessian costs as much as many force
+calls on a large molecule.
+Such a caller asks for `RGPOT_HVP_FORWARD` or `RGPOT_HVP_CENTRAL`, because
+`RGPOT_HVP_AUTO` takes the analytic product.
+
+A method that has no analytic Hessian in NWChem fails with the reason and is
+never replaced by finite differences.
+The theory decides what `caps()` reports, and `libnwchemc` checks the rest of
+the input when the Hessian is asked for.
+It refuses restricted open shells, meta-GGA and range-separated functionals, a
+list of functionals without second derivatives, fractional occupations, COSMO
+and point charges, among others.
+
+`potserv` serves both through `calculateHessian` and `calculateHvp`, and the
+generic engine table through `rgpot_engine_hessian` and `rgpot_engine_hvp`.
 
 #### Example
 
@@ -13003,8 +13036,8 @@ int main() {
   capnp::MallocMessageBuilder msg;
   auto params = msg.initRoot<NWChemParams>();
   params.setTheory("dft");
-  params.setScfType("b3lyp");
   params.setBasis("6-31g*");
+  params.initInputBlocks(1).set(0, "dft\n  xc b3lyp\nend");
   rgpot::NWChemPot pot(params.asReader());
 
   const double pos[9] = {0.0, 0.0,      0.11779,  //
@@ -13022,7 +13055,7 @@ int main() {
 }
 ```
 
-There is no energy here, because this machine has no `libnwchemc`.
+With NWChem 7.3.1 it prints `energy -2079.187756 eV`.
 `NWChemPotTest` requires a water B3LYP/6-31G* energy below -2070.0 eV.
 
 Without the engine, the default constructor still works, and the first force
@@ -16252,6 +16285,18 @@ A caller that works in Hartree or Bohr names those units on `ForceInput`.
 potential runs, and converts the energy and forces to the caller's units on the
 way out.
 The potentials themselves compute in eV and Angstrom.
+A Hessian comes back in the caller's energy unit over the square of the caller's
+length unit.
+
+### Second derivatives
+
+`calculateHessian` returns the dense analytic Hessian, row-major in the atom
+order of the request, and `calculateHvp` returns its product with one direction.
+`potserv` serves `calculateHessian` for every potential with an analytic Hessian
+or an analytic product; from products it builds one column for each coordinate.
+The operation list of `getCapabilities` names `hessian` and `hessianVector` when
+the server has them.
+A server without them refuses the call and never takes differences of forces.
 
 ### Engines stay outside the server
 
@@ -16384,10 +16429,12 @@ Because engine minor bumps add optional exports that the host probes with
 `dlsym` (such as
 `rgpot_engine_last_components` and `rgpot_engine_component_name` in minor 5,
 `rgpot_engine_unload_policy` in minor 7, `rgpot_engine_taylor_jet` in minor 11,
-and
-`rgpot_engine_set_periodic` in minor 12), the Rust loader's `RgpotEngineAbiStamp::serves(host)` accepts any plugin with the same major and layout revision whose minor is at most the host's (`ENGINE_ABI_MINOR`),
-resolving optional exports only when present and reporting them as absent
-otherwise, while rejecting plugins whose minor is newer than the host's.
+`rgpot_engine_set_periodic` in minor 12, and `rgpot_engine_hessian` in minor
+13), the Rust loader's `RgpotEngineAbiStamp::serves(host)` accepts any plugin
+with the same major and layout revision whose minor is at most the host's
+(`ENGINE_ABI_MINOR`), resolving optional exports only when present and reporting
+them as absent otherwise, while rejecting plugins whose minor is newer than the
+host's.
 Minor 8 adds the negative code `RGPOT_ENGINE_ERR_LOCK` (-2) for a failed engine
 or handle lock.
 It exports no new symbol and changes no struct, so the layout revision stays at 1.
@@ -16671,6 +16718,10 @@ advertises in `caps()`: `hessianVectorImpl` for `analyticHvp`,
 `hessianAdImpl` for `adHessian`.
 `MorsePot`, `LJPot` and the Fortran `CuH2Pot` have an analytic product,
 `MorsePot` and `LJPot` an analytic Hessian, and `LJPot` both dual-number hooks.
+`NWChemPot` has both analytic hooks for Hartree-Fock and density functional
+theory.
+Its product comes from a whole Hessian that it keeps for the last geometry, so
+the first product at a geometry is the expensive one.
 
 ### The scheme that ran
 
@@ -25122,6 +25173,19 @@ explicit NWChemPot(const ::NWChemParams::Reader &params);
   reports failure.
 
 The library must export `nwchemc_energy_gradient` and `nwchemc_set_params`.
+With an export of `nwchemc_analytic_hessian` too, and with `theory` `scf` or
+`dft`, `caps()` reports `analyticHvp` and `analyticHessian`.
+`hessianImpl` is then NWChem's analytic Hessian in eV/Angstrom^2, row-major,
+with the atoms in the order of the input, and `hessianVectorImpl` is that matrix
+times the direction.
+NWChem computes whole Hessians only, and the object keeps the one of the last
+geometry.
+The first product at a geometry costs a Hessian, and every further one costs a
+matrix-vector multiply.
+`setParams` and `setPotentialConfig` drop the kept matrix.
+Both calls throw `std::runtime_error` with the reason of `libnwchemc` when NWChem
+has no analytic Hessian for the method.
+They never fall back to finite differences.
 A loaded library stays mapped for the life of the process.
 `enginePath` and `nwchemRoot` are cleared from the message the engine receives.
 A non-empty `nwchemRoot` sets `NWCHEM_TOP`, and sets `NWCHEM_BASIS_LIBRARY` to
@@ -25145,6 +25209,20 @@ A library that is already loaded is kept while `enginePath` is empty or names
 that same library.
 A non-empty `enginePath` that differs from the loaded library is loaded in its
 place, and a failed load leaves no engine loaded, so the call returns false.
+
+#### `rgpot::NWChemPot::forgetHessian`
+
+```cpp
+void forgetHessian() const;
+```
+
+- Inputs :: none.
+- Units :: none.
+- Outputs :: none; the next Hessian or product runs a calculation.
+- Errors :: none.
+
+An MPI group calls this on every rank after a failure on one of them.
+Otherwise one rank could answer from memory while the others wait in the engine.
 
 #### `rgpot::NWChemPot::getParams`
 
@@ -30587,7 +30665,9 @@ The payload fields (`basis`, `theory`, `scfType`, `charge`, `multiplicity`,
 Python: `tests/nwchem_params.py` builds `PotentialConfig` with the `nwchem` arm.
 The helper uses `RGPOT_NWCHEM_ENGINE` for `enginePath` and `NWCHEM_TOP` for
 `nwchemRoot` when explicit values are not supplied.
-For BLYP, set `theory="dft"` and `scfType="blyp"`.
+For BLYP, set `theory="dft"` and give the functional as an input block with the
+line `xc becke88 lyp` between `dft` and `end`.
+`libnwchemc` up to 1.4.0 drops most functional names in `scfType`.
 `calculate` still needs a loadable `libnwchemc` engine.
 
 ### Morse arm (`PotentialConfig.morse` / `MorseParams`)
@@ -34096,7 +34176,8 @@ dftd3, dftd4, ExprPot, XcKernel and CP2K have no engine library.
 
 Every library above except
 `libpotlibc_engine` and `libcoupled_well_engine` exports `rgpot_engine_force_batch`,
-`rgpot_engine_hvp`, `rgpot_engine_taylor_jet`, `rgpot_engine_abi_stamp`,
+`rgpot_engine_hvp`, `rgpot_engine_taylor_jet`, `rgpot_engine_hessian`,
+`rgpot_engine_abi_stamp`,
 `rgpot_engine_abi_compatible`, `rgpot_engine_name`, `rgpot_engine_version`, `rgpot_engine_model_digest`,
 `rgpot_engine_caps`,
 `rgpot_engine_last_error`, `rgpot_engine_set_num_threads`, `rgpot_engine_set_charge_spin`, `rgpot_engine_set_periodic`,
@@ -34233,7 +34314,7 @@ require the symbol for a plugin to load.
 - Units :: none.
 - Outputs :: three `unsigned short` fields:
   `abi_major` (`RGPOT_ENGINE_ABI_VERSION`, 1),
-  `abi_minor` (`RGPOT_ENGINE_ABI_MINOR`, 12) and
+  `abi_minor` (`RGPOT_ENGINE_ABI_MINOR`, 13) and
   `layout_revision` (`RGPOT_ENGINE_ABI_LAYOUT_REVISION`, 1).
 - Errors :: none.
 
@@ -34261,10 +34342,14 @@ Minor 5 added `RgpotEngineComponent`,
 Minor 6 adds `rgpot_engine_set_cache` and `rgpot_engine_cache_counts`.
 Minor 7 adds `rgpot_engine_unload_policy`, `RGPOT_ENGINE_UNLOAD_RESIDENT` and
 `RGPOT_ENGINE_UNLOAD_SAFE`.
+Minor 8 adds `RGPOT_ENGINE_ERR_LOCK`.
+Minors 9 and 10 are reserved.
 Minor 11 adds
 `rgpot_engine_taylor_jet`, `RgpotEngineDerivativeReport` and the trailing `RgpotEngineCaps.jet_order`
 field.
 Minor 12 adds `rgpot_engine_set_periodic`.
+Minor 13 adds `rgpot_engine_hessian` and the trailing
+`RgpotEngineCaps.analytic_hessian` field.
 The version does not cover the Cap'n Proto params schema, the tensor runtime the
 engine links, or the model.
 
@@ -34519,7 +34604,7 @@ When `tracked` is 0, `operations` and `scale` are 0.
 - Outputs :: `size` (bytes the engine wrote), `reentrancy`,
   `per_image_instances`, `batched`, `periodic`, `stress`,
   `group_collective`, `orbital_selection`, `orbital_copy`, `analytic_hvp` and
-  `jet_order`; the flags are 0 or 1.
+  `jet_order` and `analytic_hessian`; the flags are 0 or 1.
 - Errors :: none.
 
 The fields mirror rgpot's `PotCaps`.
@@ -34535,6 +34620,10 @@ returns it.
 `analytic_hvp` means `rgpot_engine_hvp` returns an exact directional product.
 `jet_order` is the highest order `rgpot_engine_taylor_jet` serves, 0 when the
 backend has no gradient jet.
+`analytic_hessian` means the backend has a closed-form dense Hessian, which `rgpot_engine_hessian`
+returns.
+It is independent of `analytic_hvp`: a backend may set either flag, both or
+neither.
 
 `reentrancy` decides how the table admits concurrent `rgpot_engine_force` and
 `rgpot_engine_force_batch` calls:
@@ -34581,6 +34670,7 @@ Optional symbol.
 Reading does not clear the message.
 A successful `rgpot_engine_force`,
 `rgpot_engine_force_batch`, `rgpot_engine_hvp`, `rgpot_engine_taylor_jet`,
+`rgpot_engine_hessian`,
 `rgpot_engine_set_num_threads`, `rgpot_engine_set_charge_spin`,
 `rgpot_engine_set_periodic`, `rgpot_engine_select_orbitals` or
 `rgpot_engine_copy_orbitals` clears it.
@@ -34992,6 +35082,35 @@ finite differences.
 A host loads an engine of an earlier minor that has neither the symbol nor the
 trailing caps field, and gets that unsupported result only when it asks for the
 jet.
+
+#### `rgpot_engine_hessian`
+
+```c
+int rgpot_engine_hessian(RgpotEnginePot *pot, long nAtoms,
+                         const double *positions, const int *atomicNrs,
+                         double *hessian_out, const double *box);
+```
+
+- Inputs :: the potential and geometry as for `rgpot_engine_force`.
+  `hessian_out` must not overlap `positions`, `atomicNrs` or `box`.
+- Units :: positions and box in Angstrom; `hessian_out` is the energy Hessian in
+  eV/Angstrom squared, row-major, with `3 * nAtoms` rows.
+- Outputs :: `RGPOT_ENGINE_OK` and the exact energy Hessian in `hessian_out`.
+  A backend that advertises `analytic_hessian` writes it from its dense Hessian
+  in one call.
+  A backend that advertises only
+  `analytic_hvp` gets each column from `rgpot_engine_hvp` on one unit direction.
+- Errors :: returns
+  `RGPOT_ENGINE_ERR_INVALID` for a NULL pointer, an invalid atom count, an overflowing dimension, or an overlapping output; `RGPOT_ENGINE_ERR_UNSUPPORTED`
+  when the potential advertises neither `analytic_hessian` nor `analytic_hvp`;
+  and `RGPOT_ENGINE_ERR_EVAL` when the implementation throws.
+  The reason is available from `rgpot_engine_last_error`.
+
+Optional symbol.
+Absence of the symbol, or neither `analytic_hessian` nor `analytic_hvp`, is a
+hard unsupported result.
+The table does not call a numerical Hessian.
+The Rust loader calls the symbol only when `analytic_hessian` is set.
 
 ### Learning engines
 
@@ -35659,7 +35778,7 @@ a host that does call `dlclose` on them leaves them mapped.
 
 - `ENGINE_ERR_LOCK` :: Rust constant for `RGPOT_ENGINE_ERR_LOCK` (-2).
 - `ENGINE_ABI_VERSION`, `ENGINE_ABI_MINOR`,
-  `ENGINE_ABI_LAYOUT_REVISION` :: Host ABI identity (`1`, `12`, `1`) matching `RGPOT_ENGINE_ABI_VERSION`,
+  `ENGINE_ABI_LAYOUT_REVISION` :: Host ABI identity (`1`, `13`, `1`) matching `RGPOT_ENGINE_ABI_VERSION`,
   `RGPOT_ENGINE_ABI_MINOR` and `RGPOT_ENGINE_ABI_LAYOUT_REVISION`.
 - `ENGINE_UNLOAD_RESIDENT`, `ENGINE_UNLOAD_SAFE`,
   `ENGINE_UNLOAD_POLICY_MINOR` :: `RGPOT_ENGINE_UNLOAD_RESIDENT` (`0`),
@@ -35684,15 +35803,15 @@ a host that does call `dlclose` on them leaves them mapped.
   The engines also accept the version-1 layouts of 48 and 144 bytes when their
   `version` field is set to the `_V1` constant.
 - `CoordTransformFn`, `AbiVersionFn`, `AvailableFn`, `AbiStampFn`, `CreateFn`,
-  `DestroyFn`, `ForceFn`, `ForceBatchFn`, `HvpFn`, `TaylorJetFn`, `CapsFn`,
+  `DestroyFn`, `ForceFn`, `ForceBatchFn`, `HvpFn`, `TaylorJetFn`, `HessianFn`, `CapsFn`,
   `LastErrorFn`, `LastComponentsFn`, `ComponentNameFn`, `ModelStateFn`,
   `SetCallbacksFn`, `HintFn`, `SetPeriodicFn`, `UnloadPolicyFn` :: `extern "C"`
   function-pointer types matching the C declarations above.
 - `EngineSymbols` :: Resolved symbol table holding required
   (`abi_version`, `create`, `destroy`, `force`) and optional (`available`, `abi_stamp`,
-  `force_batch`, `hvp`, `taylor_jet`, `caps`, `last_error`, `last_components`,
-  `component_name`, `model_state`, `set_callbacks`, `hint`, `set_periodic`)
-  function pointers.
+  `force_batch`, `hvp`, `taylor_jet`, `hessian`, `caps`, `last_error`,
+  `last_components`, `component_name`, `model_state`, `set_callbacks`, `hint`,
+  `set_periodic`) function pointers.
   The struct is
   `#[non_exhaustive]`: build it with `EngineSymbols::new` for the four required symbols and one `with_*`
   method per optional symbol, such as `with_available` or `with_hint`.
@@ -35785,11 +35904,11 @@ a host that does call `dlclose` on them leaves them mapped.
   `rgpot_engine_hint`.
   The message of a failed hint is the one the engine wrote to the error buffer,
   or one naming the code when it wrote none.
-- `EnginePotential::caps()` / `EnginePotential::hvp(&request, direction)` ::
-  Reads the size-prefixed engine capability structure and dispatches the exact
-  product.
+- `EnginePotential::caps()` / `EnginePotential::hvp(&request, direction)` /
+  `EnginePotential::hessian(&request)` :: Reads the size-prefixed engine
+  capability structure and dispatches the exact product or dense Hessian.
   A missing symbol, a false
-  `analytic_hvp` bit, or `RGPOT_ENGINE_ERR_UNSUPPORTED` returns
+  capability bit, or `RGPOT_ENGINE_ERR_UNSUPPORTED` returns
   `EngineError::Unsupported` (retaining the engine's last-error message) without
   a finite-difference fallback.
 - `EnginePotential::taylor_jet(&JetBatchRequest, order)` :: Dispatches `rgpot_engine_taylor_jet`
@@ -35816,6 +35935,8 @@ a host that does call `dlclose` on them leaves them mapped.
   caps struct ends before the field.
 - `EnginePotential::into_potential(self)` :: Converts the instance into a `PotentialImpl` callback handle, serializes calls to its engine instance, and registers an analytic callback on the underlying `rgpot_potential_t` only when both `rgpot_engine_caps` and `rgpot_engine_hvp` are exported and `analytic_hvp`
   is true.
+  It registers an analytic dense-Hessian callback when `rgpot_engine_hessian` is
+  exported and `analytic_hessian` is true.
   The handle asks for the variance at every call and writes it to
   `output->variance` as the engine reports it.
 - `unsafe EnginePotential::unload(path)` :: Removes the registry entry of a
@@ -35906,6 +36027,26 @@ NWChemCResult nwchemc_energy_gradient(int n_atoms, const double *positions_ang, 
 - Errors :: `ok` equal to 0 with the reason in `message`.
   The stub returns that with the text "NWChem embed not available (stub)" and
   the hint to provide `libnwchemc.so` on the dlopen path.
+
+#### `nwchemc_analytic_hessian`
+
+```c
+NWChemCResult nwchemc_analytic_hessian(int n_atoms, const double *positions_ang, const int *atomic_numbers, const void *params_capnp, size_t params_capnp_size_bytes, double *hessian_h_bohr2);
+```
+
+- Inputs :: as for `nwchemc_energy_gradient`; `hessian_h_bohr2` has room for
+  (3*n)^2 doubles.
+- Units :: positions in Angstrom, energy in Hartree, Hessian in Hartree/Bohr^2.
+- Outputs :: an `NWChemCResult` with the energy, and the analytic energy Hessian
+  written to `hessian_h_bohr2`.
+  The matrix is row-major, with the atoms in the order of `positions_ang`.
+- Errors :: `ok` equal to 0 with the reason in `message`.
+  A method for which NWChem has no analytic Hessian fails here before any
+  calculation, and the function never returns finite differences.
+  The stub returns the failure of its `nwchemc_energy_gradient`.
+
+This symbol is optional.
+`NWChemPot` loads a library without it, and then has no second derivatives.
 
 #### `nwchemc_version`
 
@@ -43466,6 +43607,8 @@ towncrier marker.
 
 ## Unreleased
 
+`rgpot_engine_hessian` returns a whole Hessian from an engine library, and `rgpot_engine_caps` reports it in the new trailing field `analytic_hessian`. A backend with a dense Hessian writes it in one call, one with only Hessian-vector products gets its columns from them, and one with neither returns `RGPOT_ENGINE_ERR_UNSUPPORTED`. The Rust loader has `EnginePotential::hessian`. The engine ABI minor is 13.
+
 `rgpot_engine_set_periodic` names the cell vectors a system repeats along, so a slab, a wire or a cluster runs through the engine interface without a hand-made vacuum. The periodic potentials of `libclassical_engine` follow it, and the Rust loader has `EnginePotential::set_periodic`. A handle that never sets it repeats along all three vectors as before. The engine ABI minor is 12.
 
 `meson test` in a tree that was only configured builds the engine libraries and programs that a test loads by their path. With Meson 1.7 or later the run builds only what its tests depend on, so `lj_engine` and `external_potentials` failed there until a full `meson compile`. The tests of OpenMM, LAMMPS, PLUMED, GROMACS, nblib and i-PI name the targets they load in the same way.
@@ -43474,6 +43617,10 @@ Energies and forces take less time in a sheared cell whose cutoff is several cel
 
 `rgpot::nlist::orderedPairs` is gone. It listed one image of each pair in an orthogonal or triclinic cell and served no potential. `rgpot::nlist::build` gives a list with every image inside the cutoff, and `rgpot::nlist::Walk` the same pairs one row at a time.
 `rgpot::nlist::NeighborList`, which `StillingerWeberSi::energyAndGradient` and `TersoffSiC::energyAndGradient` take, keeps the skin and the positions, cell and atom count of the last build. Its pair columns `lo`, `hi`, `dx`, `dy` and `dz` and the flag `use_stored` are gone, because neither kernel filled them.
+
+The pages on NWChem give the functional of a DFT calculation as an `xc` line in `inputBlocks`. The B3LYP and BLYP examples named it in `scfType`, where `libnwchemc` up to 1.4.0 drops every name except `pbe0`, and NWChem then used the local density without a message.
+
+`NWChemPot` returns NWChem's analytic Hessian and its product with a direction for the theories `scf` and `dft`, when `libnwchemc` exports `nwchemc_analytic_hessian`. The Hessian of the last geometry is kept, so every product at one geometry costs one calculation. A method without an analytic Hessian fails with the reason and is never replaced by finite differences.
 
 A potential made for one element refuses every other element. `SWPot`, `EDIPPot`, `LenoskyPot` and `StillingerWeberSi` took any atom as silicon, and `EAMAlPot` took any atom as aluminium, so a germanium crystal or a silicon cell with one copper atom got the energy of pure silicon without a message. These calls now throw `std::invalid_argument` (`ValueError` in Python) with the atom, its element and the element of the potential, in single and batch calls, and for a listed atom in the staged calls of `StillingerWeberSi`. In C++, `forceImpl` and `energyAndGradient` still take a null species pointer, which names no element, so a caller that answers for the atoms itself can pass that; `operator()` and `forceBatch` refuse it.
 
@@ -43489,6 +43636,8 @@ The edit link on each manual page opens its Org source. Generated reference page
 The Python CI job links pycapnp to the Cap'n Proto that `librgpot` loads, so one copy of it is in the process.
 
 The wraps of mopacc, qmcpackc and orcac fetch a release archive with its checksum in place of a git revision: mopacc 0.2.2, qmcpackc 0.2.4 and orcac 0.1.2.
+
+`potserv` and the Rust server answer `calculateHessian` for every potential with an analytic Hessian or an analytic Hessian-vector product, and list `hessian` among their operations. `potserv_mpi` serves `calculateHessian` and `calculateHvp` for NWChem with every rank in the engine. The Rust client has `RpcClient::calculate_hessian`.
 
 The C++ soversion of `librgpot` is 12, and a program compiled against 3.10.0 has to be compiled again. It does not load `librgpot.so.12`. `ORCACConfig` has the new field `keep_files`, and the exported `ORCACPot` constructor takes that struct by value. `nlist::NeighborList` has no pair columns, so it and `TersoffSiC`, which holds one, are smaller.
 
@@ -44985,9 +45134,13 @@ The generic `libxtb_engine` reads the `BuiltinParams.config.xtb` arm when it
 is present; method, accuracy, electronic temperature, iteration limit, charge
 and UHF are passed to `XTBPot`. An absent arm keeps the defaults above.
 
-libxtb does not expose a Hessian through its public C API. Consequently this
-engine advertises `analytic_hvp = 0`; hosts that need exact curvature must use
-an engine whose underlying implementation supplies it.
+libxtb's public `xtb_hessian` is `hessian_numdiff`: a finite-difference
+second derivative (the C API default step is 0.005 bohr), not an analytic
+Hessian. This engine therefore advertises `analytic_hvp = 0` and
+`analytic_hessian = 0`. `rgpot_engine_hessian` returns unsupported rather
+than calling that numerical routine. Hosts that need exact curvature must
+use an engine whose implementation supplies an analytic Hessian-vector
+product.
 
 ### ISO_C_BINDING C API (libxtb)
 

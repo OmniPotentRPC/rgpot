@@ -707,8 +707,11 @@ ABI is in [[file:../reference/quantum_abi.org][Quantum engine C ABIs]].
 The surface is the NWChem total energy for the theory, basis and charge in
 =NWChemParams=.
 =theory= =scf= with =scfType= =rhf= or =uhf= is Hartree-Fock, and =theory= =dft=
-takes the exchange-correlation functional from =scfType= or from a typed =dft=
-stanza. rgpot applies no cutoff, shift or species rule.
+takes the exchange-correlation functional from an =xc= line in =inputBlocks=.
+=libnwchemc= up to 1.4.0 drops a functional named in =scfType= or in a typed
+=dft= stanza, except =pbe0=, and NWChem then uses the local density without a
+message.
+rgpot applies no cutoff, shift or species rule.
 The source in =CppCore/rgpot/NWChemPot/NWChemPot.cc= does this:
 
 - Positions go to the engine in Angstrom, and the energy comes back in Hartree.
@@ -717,6 +720,9 @@ The source in =CppCore/rgpot/NWChemPot/NWChemPot.cc= does this:
   Forces are the gradient times =NEG_GRAD_TO_FORCE=.
 - The cell is not sent, and the class reports =periodic = false=.
   No stress is written.
+- The Hessian is NWChem's analytic one, which comes back in Hartree/bohr^2 and
+  is converted to eV/Angstrom^2.
+  See "Second derivatives" below.
 - =potserv= turns =NWChem:<basis>:<theory>:<xc>= into those fields.
   When =<xc>= is given it adds one raw input block: a =dft= block with =xc <xc>=
   and =iterations 60=, with each comma of =<xc>= replaced by a space.
@@ -746,6 +752,33 @@ The rows are the fields of =NWChemParams= in
 
 Basis sets and functionals are NWChem's own libraries. rgpot holds no copy of
 them.
+
+*** Second derivatives
+
+With =theory= =scf= or =dft= the class advertises an analytic Hessian and an
+analytic Hessian-vector product.
+The library has to export =nwchemc_analytic_hessian=; with an older =libnwchemc=
+the class advertises neither, and a request for one names the missing function.
+
+NWChem computes whole Hessians only.
+The class keeps the Hessian of the last geometry, so any number of products at
+one geometry costs one Hessian calculation.
+A caller that needs a single product at each of many geometries does better with
+differences of forces, because one analytic Hessian costs as much as many force
+calls on a large molecule.
+Such a caller asks for =RGPOT_HVP_FORWARD= or =RGPOT_HVP_CENTRAL=, because
+=RGPOT_HVP_AUTO= takes the analytic product.
+
+A method that has no analytic Hessian in NWChem fails with the reason and is
+never replaced by finite differences.
+The theory decides what =caps()= reports, and =libnwchemc= checks the rest of
+the input when the Hessian is asked for.
+It refuses restricted open shells, meta-GGA and range-separated functionals, a
+list of functionals without second derivatives, fractional occupations, COSMO
+and point charges, among others.
+
+=potserv= serves both through =calculateHessian= and =calculateHvp=, and the
+generic engine table through =rgpot_engine_hessian= and =rgpot_engine_hvp=.
 
 *** Example
 
@@ -779,8 +812,8 @@ int main() {
   capnp::MallocMessageBuilder msg;
   auto params = msg.initRoot<NWChemParams>();
   params.setTheory("dft");
-  params.setScfType("b3lyp");
   params.setBasis("6-31g*");
+  params.initInputBlocks(1).set(0, "dft\n  xc b3lyp\nend");
   rgpot::NWChemPot pot(params.asReader());
 
   const double pos[9] = {0.0, 0.0,      0.11779,  //
@@ -798,7 +831,7 @@ int main() {
 }
 #+end_src
 
-There is no energy here, because this machine has no =libnwchemc=.
+With NWChem 7.3.1 it prints =energy -2079.187756 eV=.
 =NWChemPotTest= requires a water B3LYP/6-31G* energy below -2070.0 eV.
 
 Without the engine, the default constructor still works, and the first force

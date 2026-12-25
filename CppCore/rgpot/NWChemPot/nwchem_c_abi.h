@@ -7,7 +7,8 @@
  * pycapnp, mmap, or another language binding that writes the standard flat
  * Cap'n Proto stream format.
  *
- * Units at ABI: geometry Angstrom, energy Hartree, gradient Hartree/Bohr.
+ * Units at ABI: geometry Angstrom, energy Hartree, gradient Hartree/Bohr,
+ * Hessian Hartree/Bohr^2.
  */
 #pragma once
 
@@ -62,6 +63,20 @@ RGPOT_NWCHEMC_API NWChemCResult nwchemc_energy_gradient(
     int n_atoms, const double *positions_ang, const int *atomic_numbers,
     const void *params_capnp, size_t params_capnp_size_bytes,
     double *grad_h_bohr);
+
+/**
+ * Analytic energy Hessian, or a failure whose message names the reason.
+ *
+ * A library without this symbol still loads. It has no function that
+ * returns only analytic second derivatives, so NWChemPot then reports none.
+ *
+ * @param hessian_h_bohr2 out (n_atoms*3)^2 Hartree/Bohr^2, row-major, in the
+ *                        atom order of positions_ang
+ */
+RGPOT_NWCHEMC_API NWChemCResult nwchemc_analytic_hessian(
+    int n_atoms, const double *positions_ang, const int *atomic_numbers,
+    const void *params_capnp, size_t params_capnp_size_bytes,
+    double *hessian_h_bohr2);
 
 /** Engine version string (static buffer). */
 RGPOT_NWCHEMC_API const char *nwchemc_version(void);
