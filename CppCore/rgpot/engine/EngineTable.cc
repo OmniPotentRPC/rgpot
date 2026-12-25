@@ -485,8 +485,11 @@ int rgpot_engine_hessian(RgpotEnginePot *pot, long nAtoms,
   try {
     RgpotEnginePot::CallGuard guard(*pot);
     SoftGilRelease no_gil;
+    std::array<double, 9> cell{};
+    std::copy(box, box + 9, cell.begin());
+    open_cells(pot, 1, static_cast<size_t>(nAtoms), positions, cell.data());
     const rgpot::ForceInput in{static_cast<size_t>(nAtoms), positions, atomicNrs,
-                               box};
+                               cell.data()};
     std::vector<double> matrix(n2, 0.0);
     if (pot->caps.analyticHessian) {
       pot->backend->pot->hessianImpl(in, matrix.data());

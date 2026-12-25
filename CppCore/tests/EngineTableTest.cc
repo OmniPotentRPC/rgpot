@@ -379,6 +379,45 @@ TEST_CASE("an open axis has no images", "[engine][classical][open-axes]") {
   }
 }
 
+TEST_CASE("the dense Hessian leaves an open axis without images",
+          "[engine][classical][open-axes][hessian]") {
+  Engine e;
+  if (!open_engine("CLASSICAL", e)) {
+    SKIP("no classical engine in this build");
+  }
+  const std::vector<int> z(kLayers.size() / 3, 18);
+  const std::size_t dim = kLayers.size();
+  std::array<double, 9> wide = kSlab;
+  wide[6] = wide[7] = 0.0;
+  wide[8] = 300.0;
+  for (const char *name : {"lj", "morse"}) {
+    INFO(name);
+    RgpotEnginePot *pot = create(e, builtin_params(name));
+    REQUIRE(pot != nullptr);
+    const auto hessian = [&](const std::array<double, 9> &cell) {
+      std::vector<double> out(dim * dim);
+      REQUIRE(e.hessian(pot, static_cast<long>(z.size()), kLayers.data(),
+                        z.data(), out.data(), cell.data()) == 0);
+      return out;
+    };
+    const auto furthest = [](const std::vector<double> &a,
+                             const std::vector<double> &b) {
+      double worst = 0.0;
+      for (std::size_t i = 0; i < a.size(); ++i)
+        worst = std::max(worst, std::abs(a[i] - b[i]));
+      return worst;
+    };
+    const std::vector<double> repeated = hessian(kSlab);
+    const std::vector<double> by_hand = hessian(wide);
+    // The short cell has images across the slab that act.
+    REQUIRE(furthest(repeated, by_hand) > 1e-4);
+    const std::array<int, 3> slab = {1, 1, 0};
+    REQUIRE(e.set_periodic(pot, slab.data()) == 0);
+    CHECK(furthest(hessian(kSlab), by_hand) < 1e-9);
+    e.destroy(pot);
+  }
+}
+
 TEST_CASE("an LJ slab is the sum over its in-plane images",
           "[engine][classical][open-axes]") {
   Engine e;
