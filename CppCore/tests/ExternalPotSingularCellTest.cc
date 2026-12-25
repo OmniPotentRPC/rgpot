@@ -224,10 +224,12 @@ template <typename Pot> void require_rejection(Pot &pot) {
   // Twice the cutoff of 8 is 16. A 10 Angstrom cell also contains the
   // image at 7.3 Angstrom, so this comparison uses a cell wider than that.
   const auto good = evaluate(pot, 2, diagonal(20.0, 22.0, 24.0), forces, true);
-  // An orthorhombic zero row is not singular. The kernel runs and
-  // returns the ordinary energy, and the volume is not positive so
-  // there is no stress.
-  REQUIRE(edge.energy == good.energy);
+  // An orthorhombic zero row is not singular. It is an open direction, so
+  // the energy is that of a cell too long there for an image, and the
+  // volume is not positive so there is no stress.
+  const auto open = evaluate(pot, 2, diagonal(60.0, 5.0, 5.0), forces);
+  REQUIRE_THAT(edge.energy, Catch::Matchers::WithinAbs(open.energy, 1e-13));
+  REQUIRE(edge.energy < good.energy);
   REQUIRE(edge.has_stress == 0);
   REQUIRE(good.has_stress == 1);
   REQUIRE(std::isfinite(good.energy));
@@ -488,7 +490,9 @@ void require_native_clauses(Pot &pot, double reference, const char *message) {
   REQUIRE(large_scale.has_stress == 0);
   const auto ortho_zero = diagonal(0.0, 5.0, 5.0);
   const auto native_zero = evaluate(pot, 2, ortho_zero, forces);
-  REQUIRE(native_zero.energy == reference);
+  const auto native_open = evaluate(pot, 2, diagonal(60.0, 5.0, 5.0), forces);
+  REQUIRE_THAT(native_zero.energy,
+               Catch::Matchers::WithinAbs(native_open.energy, 1e-13));
   REQUIRE(native_zero.has_stress == 0);
   const auto wide = diagonal(1e8, 1e8, 1e8);
   const auto native_wide = evaluate(pot, 2, wide, forces);

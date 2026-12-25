@@ -69,6 +69,35 @@ A coordinate that is not finite is refused on every cell with
 =std::invalid_argument=, and a failed update leaves the previous list and its
 generation as they were.
 
+** Slabs and wires
+
+A cell with one row of zeros is a slab, and a cell with two is a wire.
+A row of zeros is an open direction: no atom has an image along it, and the sum
+over the images runs along the other rows, whatever angle they make.
+The cell has no volume, so the call writes no stress.
+
+=rgpot::nlist::ClosedInput= applies this rule before a kernel of finite range
+reads the cell.
+It puts a vector at right angles to the other rows in place of each row of
+zeros, so long that no interaction crosses it.
+=rgpot_engine_set_periodic= makes the same vector for an axis that a host names
+as open, so a row of zeros and a flag give one result.
+
+| Kernel                                                            | One or two rows of zeros              |
+|-------------------------------------------------------------------+---------------------------------------|
+| LJ, Morse, Buckingham, Born, Mie, Sutton-Chen, EAM, MEAM, EMT, D2 | open directions                       |
+| Stillinger-Weber, Tersoff, EDIP, Lenosky, CuH2, FeHe, water       | open directions                       |
+| LJCluster, ZBL                                                    | no images in any cell                 |
+| Metatomic                                                         | open directions, passed to the model  |
+| Ewald, PME, D4, D3(BJ) and MBD with =periodic= set                | an error: they need a volume          |
+| =GromacsPot= and =OpenMMPot=                                      | open directions in a cell at right angles, an error in any other |
+
+A cell of three zero rows has no direction to repeat along.
+The pair potentials, D2, =StillingerWeber=, =SWSi1985=, the Tersoff kernel for
+silicon carbide and the water models take it as a cluster.
+The metal potentials and the Fortran silicon kernels refuse it.
+Two rows along one line are refused.
+
 ** The linkcell library
 
 =librgpot= compiles against one linkcell header and links nothing.

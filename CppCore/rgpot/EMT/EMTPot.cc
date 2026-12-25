@@ -6,6 +6,7 @@
 #include "Exception.h"
 #include "SuperCell.h"
 #include "Vec.h"
+#include "rgpot/nlist/ClosedInput.hpp"
 #include "rgpot/stress.hpp"
 
 #include <algorithm>
@@ -51,6 +52,11 @@ struct Kernel {
   std::unique_ptr<SuperCell> cell;
   std::unique_ptr<EmtAtoms> emt;
 };
+
+// No less than the reach of Asap's neighbour list, in Angstrom. That list
+// goes 1.1 times past a cutoff set by the largest atom present, and the
+// largest of the two parameter tables gives 6.9.
+constexpr double kLongestRange = 7.0;
 
 [[noreturn]] void refuse(const std::string &what) {
   throw std::invalid_argument("EMTPot: " + what);
@@ -114,8 +120,10 @@ void EMTPot::forcePerAtom(const ForceInput &in, ForceOut *out,
   evaluate(in, out, &atoms);
 }
 
-void EMTPot::evaluate(const ForceInput &in, ForceOut *out,
+void EMTPot::evaluate(const ForceInput &given, ForceOut *out,
                       const PerAtomOut *atoms) const {
+  const nlist::ClosedInput closed(given, kLongestRange);
+  const ForceInput &in = closed.get();
   StressAccumulator stress(in, out);
   const long n = static_cast<long>(in.nAtoms);
   out->variance = 0.0;

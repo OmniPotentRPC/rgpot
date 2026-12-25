@@ -17,6 +17,7 @@
 
 #include <catch2/catch_all.hpp>
 
+#include "OpenRows.hpp"
 #include "rgpot/EAMTable/EAMTablePot.hpp"
 #include "rgpot/PerAtom.hpp"
 #include "rgpot/nlist/MultiImage.hpp"
@@ -655,6 +656,18 @@ void expect_matches_brute_force(const rgpot::EAMTable &table,
 }
 
 } // namespace
+
+TEST_CASE("EAM sums every image of a slab and a wire", "[EAMTable][images]") {
+  const std::vector<double> pos{0.1, 0.0, 0.2, 1.8, 1.9, 0.1,
+                                1.7, 0.1, 1.9, 0.0, 1.8, 1.7};
+  const std::vector<int> z(4, 29);
+  // cu_u3() writes its stress without a request.
+  open_rows::requireOpen(cu_u3(), z, pos, {3.7, 0, 0, 0, 3.6, 0, 0, 0, 3.8},
+                         1e-9, 1e-9);
+  open_rows::requireOpen(cu_u3(), z, pos,
+                         {3.7, 0.2, 0, 1.1, 3.6, 0, -0.8, 0.6, 3.8}, 1e-9,
+                         1e-9);
+}
 
 TEST_CASE("EAM neighbour lists match a brute force sum over every image",
           "[EAMTable][nlist]") {

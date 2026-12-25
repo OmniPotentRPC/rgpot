@@ -6096,6 +6096,7 @@ Pairs beyond the cutoff contribute nothing.
 The cell must be given.
 Every periodic image inside the cutoff contributes, an atom's own images
 included.
+A cell vector of length zero is an open direction.
 The call writes the stress only when `ForceInput::compute_stress` is set.
 Atomic numbers are not read.
 
@@ -6393,6 +6394,7 @@ From `CppCore/rgpot/Morse/MorsePot.hpp` and `MorsePot.cc`, for every pair with
 
 Every periodic image inside the cutoff contributes, on an orthogonal or sheared
 cell, an atom's own images included.
+A cell vector of length zero is an open direction.
 The call writes the stress only when `ForceInput::compute_stress` is set.
 Atomic numbers are not read.
 
@@ -6543,6 +6545,7 @@ not finite, whether or not `shift` is set.
 A non-finite energy, force or stress throws.
 Every periodic image inside the cutoff contributes, an atom's own images
 included.
+A cell vector of length zero is an open direction.
 With fewer than two million atoms the neighbour list is stored, and its skin is
 one fifth of the cutoff.
 An empty `pairs` list uses the five uniform coefficients and does not read
@@ -6840,6 +6843,7 @@ The neighbour layer folds an orthorhombic cell with round-to-nearest images and
 a cell that is not orthorhombic with the general minimum image.
 A cell with a face spacing below twice the cutoff sums every image inside the
 cutoff instead, an atom's own images included.
+A cell vector of length zero is an open direction.
 The call writes the stress only when `ForceInput::compute_stress` is set and the
 cell volume is positive.
 An empty species list does not read atomic numbers.
@@ -6974,7 +6978,7 @@ call reads atomic numbers.
 
 Pairs beyond the cutoff contribute nothing.
 This differs from LAMMPS
-mie/cut, which uses r < rc. With `shift` set, the energy subtracts the unshifted pair energy evaluated at the cutoff. The force is the derivative of the unshifted pair, so the shift leaves it unchanged. The call writes the Cauchy stress when `ForceInput::compute_stress` is true and the cell volume is positive. A return from that request carries the tensor. Pairs use the minimum image in each periodic direction. Below 2000000 atoms the kernel requests a stored list and falls back to streaming when the pair-index bound or memory does not fit. On a face narrower than twice the cutoff it streams from 4096 atoms up. The stored list keeps a skin of one fifth of the cutoff. `forceImpl`, `operator()` and `forcePerAtom` share one publish path. A guard throw is `std::invalid_argument`. A null output, a null force pointer, a null cell or a missing species row leaves the caller energy, variance, forces, per-atom arrays, `has_stress` and the stress tensor as they were. `operator()` takes the cell by reference. A separation of 0 throws `std::domain_error`. A result that is not finite throws the same error, which happens when a power of sigma/r
+mie/cut, which uses r < rc. With `shift` set, the energy subtracts the unshifted pair energy evaluated at the cutoff. The force is the derivative of the unshifted pair, so the shift leaves it unchanged. The call writes the Cauchy stress when `ForceInput::compute_stress` is true and the cell volume is positive. A return from that request carries the tensor. Every periodic image inside the cutoff contributes. A cell vector of length zero is an open direction. Below 2000000 atoms the kernel requests a stored list and falls back to streaming when the pair-index bound or memory does not fit. On a face narrower than twice the cutoff it streams from 4096 atoms up. The stored list keeps a skin of one fifth of the cutoff. `forceImpl`, `operator()` and `forcePerAtom` share one publish path. A guard throw is `std::invalid_argument`. A null output, a null force pointer, a null cell or a missing species row leaves the caller energy, variance, forces, per-atom arrays, `has_stress` and the stress tensor as they were. `operator()` takes the cell by reference. A separation of 0 throws `std::domain_error`. A result that is not finite throws the same error, which happens when a power of sigma/r
 or the force overflows as `r` goes to 0.
 The same error is thrown when a per-atom virial or the stress overflows and the
 energy and the force stay finite.
@@ -7130,6 +7134,7 @@ From the header of `CppCore/rgpot/SuttonChen/SuttonChenPot.cc` and the kernel:
 
 With `periodic` set, the sum runs over every image within the cutoff, and a
 cutoff that is not positive throws `std::invalid_argument`.
+A cell vector of length zero is then an open direction.
 Without it no cell folding happens.
 
 #### Parameters
@@ -8641,8 +8646,9 @@ The neighbour list, the Verlet skin and the threading are described in
   [Potential names](https://rgpot.rgoswami.me/reference/potential_names.html).
 
 The box is periodic in every direction and can have any shape and size.
-A box without a volume throws `std::invalid_argument`, and an atomic number
-outside the table throws the same.
+A cell vector of length zero is an open direction.
+A box of zeros or with parallel vectors throws `std::invalid_argument`, and an
+atomic number outside the table throws the same.
 The neighbour list serves a box at right angles with every edge beyond 11.11
 Angstrom, twice the widest cutoff.
 Any other box sums every image within the cutoff on one thread and keeps no
@@ -9100,7 +9106,8 @@ The class contracts are in
 
 Lengths are Angstrom, energies are eV, forces are
 eV/Angstrom and the stress is eV/Angstrom^3.
-Each potential reads the cell as periodic in every direction.
+Each potential reads the cell as periodic in every direction, except along a
+cell vector of length zero, which is open.
 `SWSi`, `SWSi1985`, `EDIP` and `LenoskySi` take silicon only: an atomic number
 other than 14 is an error.
 `TersoffSi` also accepts carbon.
@@ -10118,7 +10125,7 @@ Angstrom.
 None of them writes a stress.
 The three flexible water kernels sum every periodic image within the cutoff, in
 a cell of any shape.
-An edge of length zero in a cell at right angles is an open direction.
+A cell vector of length zero is an open direction.
 
 ### `WaterH` hydrogen atom in water
 
@@ -17206,6 +17213,35 @@ A coordinate that is not finite is refused on every cell with
 `std::invalid_argument`, and a failed update leaves the previous list and its
 generation as they were.
 
+### Slabs and wires
+
+A cell with one row of zeros is a slab, and a cell with two is a wire.
+A row of zeros is an open direction: no atom has an image along it, and the sum
+over the images runs along the other rows, whatever angle they make.
+The cell has no volume, so the call writes no stress.
+
+`rgpot::nlist::ClosedInput` applies this rule before a kernel of finite range
+reads the cell.
+It puts a vector at right angles to the other rows in place of each row of
+zeros, so long that no interaction crosses it.
+`rgpot_engine_set_periodic` makes the same vector for an axis that a host names
+as open, so a row of zeros and a flag give one result.
+
+| Kernel                                                            | One or two rows of zeros              |
+|-------------------------------------------------------------------|---------------------------------------|
+| LJ, Morse, Buckingham, Born, Mie, Sutton-Chen, EAM, MEAM, EMT, D2 | open directions                       |
+| Stillinger-Weber, Tersoff, EDIP, Lenosky, CuH2, FeHe, water       | open directions                       |
+| LJCluster, ZBL                                                    | no images in any cell                 |
+| Metatomic                                                         | open directions, passed to the model  |
+| Ewald, PME, D4, D3(BJ) and MBD with `periodic` set                | an error: they need a volume          |
+| `GromacsPot` and `OpenMMPot`                                      | open directions in a cell at right angles, an error in any other |
+
+A cell of three zero rows has no direction to repeat along.
+The pair potentials, D2, `StillingerWeber`, `SWSi1985`, the Tersoff kernel for
+silicon carbide and the water models take it as a cluster.
+The metal potentials and the Fortran silicon kernels refuse it.
+Two rows along one line are refused.
+
 ### The linkcell library
 
 `librgpot` compiles against one linkcell header and links nothing.
@@ -18702,11 +18738,11 @@ rgpot.TersoffPot()
   `caps()["stress"]` is true.
   `evaluate` returns the stress only when `compute_stress` is true and the cell
   volume is positive, from the gather path or the silicon-carbon path.
-  A mixed-species call with a zero-volume orthorhombic cell returns `stress`
+  A cell vector of length zero is an open direction, and `stress` is then
   `None`.
 - Errors :: an atomic number other than 6 or 14 raises `ValueError`
   `TersoffSiC: atomic number Z is neither carbon (6) nor silicon (14)`.
-  An all-silicon call with a zero-volume or non-finite cell raises
+  An all-silicon call with a non-finite cell or a cell of zeros raises
   `RuntimeError`
   `Tersoff potential failed (status 4): rgpot_neighbors: box must be finite, and a periodic box must have positive volume`.
   A mixed-species call with a non-finite cell raises `ValueError`
@@ -23959,7 +23995,7 @@ vectors.
 
 The three water classes take a `rgpot::WaterConfig`.
 Each sums every periodic image within the cutoff, in a cell of any shape.
-An edge of length zero in a cell at right angles is an open direction.
+A cell vector of length zero is an open direction.
 Energy is eV and forces are eV/Angstrom; no class writes a stress.
 
 #### `rgpot::TIP4PPot`
@@ -24763,12 +24799,12 @@ gives the same value.
   A call with no atoms does the same for any box.
 - Errors :: An all-silicon call with atoms and a null box throws
   `std::runtime_error` `Tersoff potential failed (status 2): rgpot_neighbors: a required neighbour pointer is null`.
-  An all-silicon call with atoms and a zero-volume or non-finite box throws
+  An all-silicon call with atoms and a non-finite box or a box of zeros throws
   `std::runtime_error` `Tersoff potential failed (status 4): rgpot_neighbors: box must be finite, and a periodic box must have positive volume`.
   A mixed-species call with atoms and a null box throws `std::invalid_argument`
   `TersoffSiC: null cell`.
-  A mixed-species call with atoms and a zero-volume orthorhombic cell leaves
-  `has_stress` at 0 and the nine entries at zero.
+  A call with atoms and a cell vector of length zero leaves `has_stress` at 0
+  and the nine entries at zero.
   A mixed-species call with atoms and a singular skewed cell throws
   `std::invalid_argument` `periodic cell must be nonsingular`.
   A mixed-species call with a non-finite cell throws `std::invalid_argument`
@@ -29100,10 +29136,23 @@ The C ABI of these types is in [Neighbour-list C ABI](https://rgpot.rgoswami.me/
   from `cells`.
   In a shorter cell every image inside the cutoff is a bond, an atom's own
   images included, and `cells` and `cache` then hold no list.
-  An edge of length zero in a cell at right angles is an open direction.
+  A cell vector of length zero is an open direction.
 - Errors :: see `MinimumImage` for a rejected cell.
   `std::invalid_argument` when a short cell has more than 262144 images to
   visit, or when a position in it is not finite.
+
+#### `rgpot::nlist::ClosedInput`
+
+- Inputs :: `ClosedInput(in, range)`, with `in` as the `ForceInput` of a call
+  and `range` as the distance beyond which two atoms do not interact.
+- Units :: Angstrom.
+- Outputs :: `get()` is the call for the kernel.
+  For a cell with one or two vectors of length zero it holds a cell with a long
+  vector in place of each and asks for no stress.
+  Any other call comes back as it is.
+  `changed()` says whether a vector was replaced.
+- Errors :: `std::invalid_argument` when the other two vectors are parallel or
+  not finite.
 
 #### `rgpot::nlist::NeighborList`
 
@@ -30921,7 +30970,7 @@ The layer keeps one image of each partner, which is the whole sum while twice
 the cutoff is below every face spacing of the cell.
 A call on a shorter cell takes the images from `nlist::visitInclusiveHalfImages`
 instead, an atom's own images included, and keeps no list.
-An edge of length zero in a cell at right angles is an open direction.
+A cell vector of length zero is an open direction.
 
 ### Stress
 
@@ -31037,7 +31086,7 @@ A pair is added while visiting the atom with the lower index.
 The cell is periodic in each direction and can have any shape and size.
 A cell with a face spacing of at most twice the neighbour cutoff is summed over
 every image in range, an atom's own images included.
-An edge of length zero in a cell at right angles is an open direction.
+A cell vector of length zero is an open direction.
 Two atoms on one point contribute no term.
 A call with one atomic number in the table may pass a null species pointer.
 Any other call must pass atomic numbers, and an atomic number with no row
@@ -31228,7 +31277,7 @@ The layer keeps one image of each partner, which is the whole sum while twice
 the cutoff is below every face spacing of the cell.
 A call on a shorter cell takes the images from `nlist::visitInclusiveHalfImages`
 instead, an atom's own images included, and keeps no list.
-An edge of length zero in a cell at right angles is an open direction.
+A cell vector of length zero is an open direction.
 
 ### Held list on the force path
 
@@ -31310,12 +31359,12 @@ A zero-atom call with a null box succeeds without stress.
 A call with no atoms does the same for any box.
 An all-silicon call with atoms and a null box throws
 `std::runtime_error` `Tersoff potential failed (status 2): rgpot_neighbors: a required neighbour pointer is null`.
-An all-silicon call with atoms and a zero-volume or non-finite box throws
+An all-silicon call with atoms and a non-finite box or a box of zeros throws
 `std::runtime_error` `Tersoff potential failed (status 4): rgpot_neighbors: box must be finite, and a periodic box must have positive volume`.
 A mixed-species call with atoms and a null box throws `std::invalid_argument`
 `TersoffSiC: null cell`.
-A mixed-species call with atoms and a zero-volume orthorhombic cell leaves
-`has_stress` at 0 and the nine entries at zero.
+A call with atoms and a cell vector of length zero leaves `has_stress` at 0 and
+the nine entries at zero.
 A mixed-species call with atoms and a singular skewed cell throws
 `std::invalid_argument` `periodic cell must be nonsingular`.
 A mixed-species call with a non-finite cell throws `std::invalid_argument`
@@ -42142,8 +42191,8 @@ The units are energy over length cubed, eV/Angstrom^3 for the
 `sutton_chen_platinum` and `sutton_chen_gold` rows.
 The sign is that of `stress.hpp`: a compressed crystal has negative diagonal
 entries, and the pressure is minus a third of the trace.
-A cell with no positive volume, such as a cluster with a null box, leaves
-`has_stress` at 0.
+A cell with no positive volume, such as a slab or a cluster with a null box,
+leaves `has_stress` at 0.
 
 A stress request adds the stress to the force pass, because the energy depends
 on positions only through pair distances.
@@ -43615,6 +43664,8 @@ Pair search is linkcell, loaded at run time, and the minimum image wrap is minim
 A metatomic or UMA package that imports vesin still brings that wheel itself.
 
 `TIP4PPot`, `SPCEPot` and `TIP4PPtPot` check the atomic numbers against their atom order: the hydrogens in pairs, then the oxygens, then the platinum. They read positions in that order whatever the atoms were, so two water molecules given as O, H, H, O, H, H had an SPC/E energy of 206.841 eV where 0.562 eV is right. Another order or another element now throws `std::invalid_argument`. `forceImpl` of `TIP4PPot` and `SPCEPot` still takes a null species pointer, and the caller then answers for the order.
+
+A cell with one or two vectors of length zero is a slab or a wire in every potential of finite range, whatever its shape. LJ, Morse, Buckingham, Born and Mie took only the nearest image along the other vectors and gave a wrong energy and wrong forces without an error. Hydrogen in water ignored the cell. Sutton-Chen, EAM, MEAM, EMT, D2, EDIP, Lenosky, CuH2, FeHe and the Fortran silicon and aluminium kernels refused such a cell.
 
 ---
 

@@ -5,6 +5,7 @@
 
 #include "rgpot/D2Pot/D2Cell.hpp"
 #include "rgpot/ParamHash.hpp"
+#include "rgpot/nlist/ClosedInput.hpp"
 #include "rgpot/nlist/NeighbourList.hpp"
 #include "rgpot/stress.hpp"
 #include "rgpot/units.hpp"
@@ -126,7 +127,9 @@ D2Pot::D2Pot(D2Config cfg) : Potential(PotType::D2), cfg_(cfg) {
   }
 }
 
-void D2Pot::forceImpl(const ForceInput &in, ForceOut *out) const {
+void D2Pot::forceImpl(const ForceInput &given, ForceOut *out) const {
+  const nlist::ClosedInput closed(given, cfg_.cutoff);
+  const ForceInput &in = closed.get();
   using units::BOHR_TO_ANGSTROM;
   using units::HARTREE_TO_EV;
   StressAccumulator stress(in, out);

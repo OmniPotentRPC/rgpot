@@ -16,6 +16,10 @@ TEST_CASE("EAMPot sums every periodic image", "[eam][images]") {
   image_sums::requireFrames(rgpot::EAMPot(), "eam_cell");
 }
 
+TEST_CASE("EAMPot sums every image of a slab and a wire", "[eam][images]") {
+  image_sums::requireOpenRows(rgpot::EAMPot(), "eam_cell");
+}
+
 TEST_CASE("EAMPot keeps no list of a short cell", "[eam][images]") {
   rgpot::EAMPot pot;
   rgpot::EAMPot fresh;

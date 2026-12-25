@@ -78,11 +78,11 @@ TEST_CASE("Tersoff sums every periodic image", "[tersoff][images]") {
   image_sums::requireFrames(rgpot::TersoffSiC(), "tersoff_sic");
 }
 
-TEST_CASE("A three-body kernel leaves an edge of length zero open",
+TEST_CASE("A three-body kernel sums every image of a slab and a wire",
           "[sw][tersoff][images]") {
-  image_sums::requireOpenEdge(rgpot::StillingerWeberSi(), "sw_1985", "cubic");
-  image_sums::requireOpenEdge(table(), "sw_table", "cubic");
-  image_sums::requireOpenEdge(rgpot::TersoffSiC(), "tersoff_sic", "cubic");
+  image_sums::requireOpenRows(rgpot::StillingerWeberSi(), "sw_1985");
+  image_sums::requireOpenRows(table(), "sw_table");
+  image_sums::requireOpenRows(rgpot::TersoffSiC(), "tersoff_sic");
 }
 
 TEST_CASE("A batch of three-body cells sums every periodic image",

@@ -32,6 +32,7 @@
 #include "rgpot/PairHessian.hpp"
 #include "rgpot/PerAtom.hpp"
 #include "rgpot/Slices.hpp"
+#include "rgpot/nlist/ClosedInput.hpp"
 #include "rgpot/nlist/NeighbourList.hpp"
 #include "rgpot/simd/exp.hpp"
 #include "rgpot/stress.hpp"
@@ -395,7 +396,9 @@ inline void MorsePot::pairTerm(double r, double &energy, double &fscale) const {
   }
 }
 
-void MorsePot::compute(const ForceInput &in, ForceOut *out, const PerAtomOut *atoms) const {
+void MorsePot::compute(const ForceInput &given, ForceOut *out, const PerAtomOut *atoms) const {
+  const nlist::ClosedInput closed(given, cuttOffR);
+  const ForceInput &in = closed.get();
   if (cutoffPastHalfFace(in.box)) {
     computeAllImages(in, out, atoms);
     return;
@@ -949,8 +952,10 @@ MorseRadial morseRadial(double r, double De, double a, double re,
  * term by @f$S@f$, so @f$\phi' = V' S + V S'@f$ and
  * @f$\phi'' = V'' S + 2 V' S' + V S''@f$.
  */
-void MorsePot::hessianVectorImpl(const ForceInput &in, const double *v,
+void MorsePot::hessianVectorImpl(const ForceInput &given, const double *v,
                                  double *hv) const {
+  const nlist::ClosedInput closed(given, cuttOffR);
+  const ForceInput &in = closed.get();
   if (cutoffPastHalfFace(in.box)) {
     hessianVectorAllImages(in, v, hv);
     return;
@@ -1002,7 +1007,9 @@ void MorsePot::hessianVectorImpl(const ForceInput &in, const double *v,
  * The blocks are @c pair_hessian::radial of the @f$\phi'@f$ and
  * @f$\phi''@f$ that @c hessianVectorImpl contracts with the direction.
  */
-void MorsePot::hessianImpl(const ForceInput &in, double *h) const {
+void MorsePot::hessianImpl(const ForceInput &given, double *h) const {
+  const nlist::ClosedInput closed(given, cuttOffR);
+  const ForceInput &in = closed.get();
   if (cutoffPastHalfFace(in.box)) {
     hessianAllImages(in, h);
     return;

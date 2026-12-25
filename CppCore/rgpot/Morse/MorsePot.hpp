@@ -173,7 +173,7 @@ public:
 
 private:
   /// Bump when the kernel numerics change, so stale cache entries die.
-  static constexpr uint64_t kKernelVersion = 3;
+  static constexpr uint64_t kKernelVersion = 4;
 
   /// Bring neighbours_ to the positions of @a in.
   void updateNeighbours(const ForceInput &in) const;

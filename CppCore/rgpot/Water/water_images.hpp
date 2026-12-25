@@ -26,8 +26,8 @@
 
 namespace forcefields {
 
-/// The three cell vectors, one after the other. An edge of length zero in a
-/// cell at right angles is an open direction.
+/// The three cell vectors, one after the other. A cell vector of length zero is
+/// an open direction.
 using Cell = std::array<double, 9>;
 
 /// Periods for PotentialBase::setPeriodicity() that leave a distance alone.

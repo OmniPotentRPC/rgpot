@@ -964,17 +964,18 @@ def cpp_config_fields(root: Path = ROOT) -> dict[str, tuple[str, list[str]]]:
 
 
 def _expand_class_macros(text: str) -> str:
-    """Replace RGPOT_FORTRAN_POT_CLASS(Name, Type) with the class it defines."""
-    m = re.search(r"#define\s+RGPOT_FORTRAN_POT_CLASS\(ClassName,\s*PotTypeValue\)((?:.*\\\n)+.*)", text)
+    """Replace RGPOT_FORTRAN_POT_CLASS(Name, Type, Range) with the class it defines."""
+    m = re.search(r"#define\s+RGPOT_FORTRAN_POT_CLASS\(ClassName,\s*PotTypeValue,\s*Range\)((?:.*\\\n)+.*)", text)
     if not m:
         return text
     body = m.group(1).replace("\\\n", "\n")
     text = text.replace(m.group(0), "")
 
     def expand(call):
-        return body.replace("ClassName", call.group(1)).replace("PotTypeValue", call.group(2))
+        expanded = body.replace("ClassName", call.group(1)).replace("PotTypeValue", call.group(2))
+        return re.sub(r"\bRange\b", call.group(3), expanded)
 
-    return re.sub(r"RGPOT_FORTRAN_POT_CLASS\((\w+),\s*(\w+)\)", expand, text)
+    return re.sub(r"RGPOT_FORTRAN_POT_CLASS\((\w+),\s*(\w+),\s*([\w.]+)\)", expand, text)
 
 
 def _add_class(out, full, cls, body, is_struct, header, skip_members=()):

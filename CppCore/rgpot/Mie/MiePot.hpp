@@ -103,7 +103,7 @@ public:
 
 private:
   /// Bump when the kernel numerics change, so stale cache entries die.
-  static constexpr uint64_t kKernelVersion = 2;
+  static constexpr uint64_t kKernelVersion = 3;
 
   /// True when a periodic face is narrower than twice the cutoff.
   /// Equality stays on the stored-list kernel.

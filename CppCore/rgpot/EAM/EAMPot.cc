@@ -1,6 +1,7 @@
 #include "rgpot/EAM/EAMPot.hpp"
 
 #include "EAM.h"
+#include "rgpot/nlist/ClosedInput.hpp"
 #include "rgpot/stress.hpp"
 
 namespace rgpot {
@@ -47,7 +48,9 @@ void EAMPot::setNeighbourMode(nlist::Mode mode) noexcept {
   m_impl->kernel.setNeighbourMode(mode);
 }
 
-void EAMPot::forceImpl(const ForceInput &in, ForceOut *out) const {
+void EAMPot::forceImpl(const ForceInput &given, ForceOut *out) const {
+  const nlist::ClosedInput closed(given, EAM::widestCutoff());
+  const ForceInput &in = closed.get();
   StressAccumulator stress(in, out);
   double energy = 0.0;
   double variance = 0.0;

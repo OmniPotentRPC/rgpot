@@ -15,10 +15,9 @@
  * angle term is counted once at its centre. The neighbour cutoff is the
  * largest pair cutoff a*sigma. A cell with a face spacing of at most twice
  * that length is summed over every image in range, an atom's own images
- * included, so the result is the full periodic sum in every cell. An edge
- * of length zero in a cell at right angles is an open direction. A
- * positive tol is accepted and is not applied, so the interaction runs out
- * to a*sigma.
+ * included, so the result is the full periodic sum in every cell. A cell vector
+ * of length zero is an open direction. A positive tol is accepted and is not
+ * applied, so the interaction runs out to a*sigma.
  *
  * One thread, and fewer than 64 atoms, keep the sum serial. A
  * TeamThreshold on the calling thread can replace that 64-atom count.
