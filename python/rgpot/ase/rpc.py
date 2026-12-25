@@ -649,6 +649,6 @@ class RgpotRpcCalculator(Calculator):
                     del evaluated["stress"]
                 if wants_forces and "forces" not in evaluated:
                     raise PropertyNotImplementedError(_NO_FORCES)
-            self.results.update(evaluated)
+            self.results = evaluated
 
 _register_calculator("rgpot_rpc", RgpotRpcCalculator)

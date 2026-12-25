@@ -16,6 +16,7 @@ pytest.importorskip("capnp")
 
 from rgpot.ase import RgpotCalculator, RgpotRpcCalculator  # noqa: E402
 from rgpot.ase.rpc import _request_box  # noqa: E402
+from support import lj_crystal  # noqa: E402
 
 import rgpot  # noqa: E402
 
@@ -78,3 +79,14 @@ def test_full_cell_is_sent_as_it_is() -> None:
     atoms = _chain(10.0)
     atoms.set_cell([[12.0, 0.0, 0.0], [1.0, 13.0, 0.0], [0.0, 2.0, 14.0]])
     assert np.array_equal(_request_box(atoms), atoms.cell.array)
+
+
+def test_calculate_drops_the_stress_of_the_previous_geometry(
+    morse: RgpotRpcCalculator,
+) -> None:
+    atoms = lj_crystal()
+    morse.calculate(atoms, ["energy", "forces", "stress"])
+    assert "stress" in morse.results
+    atoms.positions[0, 0] += 0.1
+    morse.calculate(atoms, ["energy", "forces"])
+    assert "stress" not in morse.results
