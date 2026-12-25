@@ -268,7 +268,7 @@ fn with_hydrogen(body: impl FnOnce(&rgpot_force_input_t)) {
 
 #[test]
 fn the_client_reads_the_error_bar_of_an_energy_only_server() {
-    let mut client = RpcClient::new("127.0.0.1", serve(Noisy)).expect("client");
+    let client = RpcClient::new("127.0.0.1", serve(Noisy)).expect("client");
     with_hydrogen(|input| {
         let estimate = client.calculate_energy(input).expect("energy");
         assert_eq!(
@@ -297,7 +297,7 @@ fn the_client_reads_the_error_bar_of_an_energy_only_server() {
 fn a_force_call_returns_the_square_of_the_stated_deviation() {
     for (deviation, variance) in [(0.25, 0.0625), (0.0, 0.0)] {
         let server = serve(Fitted { deviation });
-        let mut client = RpcClient::new("127.0.0.1", server).expect("client");
+        let client = RpcClient::new("127.0.0.1", server).expect("client");
         with_hydrogen(|input| {
             // The storage of the caller holds the variance of another call.
             let mut output = rgpot_force_out_t {
@@ -315,7 +315,7 @@ fn a_force_call_returns_the_square_of_the_stated_deviation() {
 fn a_deviation_that_no_energy_can_have_fails_the_force_call() {
     for deviation in [f64::NAN, f64::INFINITY, -0.25] {
         let server = serve(Fitted { deviation });
-        let mut client = RpcClient::new("127.0.0.1", server).expect("client");
+        let client = RpcClient::new("127.0.0.1", server).expect("client");
         with_hydrogen(|input| {
             let mut output = rgpot_force_out_t::default();
             let refused = client.calculate(input, &mut output).unwrap_err();

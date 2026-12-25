@@ -48,21 +48,24 @@ namespace rgpot {
  * @brief Move-only RAII wrapper around @c rgpot_rpc_client_t.
  * @ingroup rgpot_cpp
  *
- * Owns an opaque RPC client handle allocated by the Rust core.  The
- * connection is established during construction and torn down on
- * destruction via @c rgpot_rpc_client_free().  The class is non-copyable;
- * move semantics transfer ownership of the connection.
+ * Owns an opaque RPC client handle allocated by the Rust core.  The first
+ * calculation opens a connection, later ones use it again, and one that
+ * finds it closed opens a new one.  Destruction closes it via
+ * @c rgpot_rpc_client_free().  Several threads may call one client at the
+ * same time.  The class is non-copyable; move semantics transfer ownership
+ * of the connection.
  */
 class RpcClient final {
 public:
   /**
-   * @brief Connect to a remote rgpot server.
+   * @brief Create a client of a remote rgpot server.
    *
-   * Calls @c rgpot_rpc_client_new() and throws on failure.
+   * Calls @c rgpot_rpc_client_new() and throws on failure. It does not
+   * connect: a server that cannot be reached fails the first calculation.
    *
    * @param host Hostname or IP address of the server.
    * @param port TCP port the server listens on.
-   * @throws rgpot::Error if the connection cannot be established.
+   * @throws rgpot::Error if the client cannot be created.
    */
   RpcClient(const std::string &host, uint16_t port) {
     handle_ = rgpot_rpc_client_new(host.c_str(), port);
