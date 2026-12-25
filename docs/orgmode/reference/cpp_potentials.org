@@ -1669,8 +1669,9 @@ MEAMPot(MEAMModel model, bool periodic, bool stress,
   The constructors throw it in the cases of =rgpot::MEAMConfig=, and for a
   negative atomic number.
   The force call throws it for an atomic number that no element has, for a null
-  input buffer, for a position that is not finite, for a periodic cell that is singular, and for a cell so thin
-  that the image count of the reach is too large.
+  input buffer, for a position that is not finite, for a periodic cell that is
+  singular, and for a cell so thin that the image count of the reach is too
+  large.
 
 *** =rgpot::MEAMPot::cutoff=
 
