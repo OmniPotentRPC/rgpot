@@ -72,7 +72,7 @@ The layer keeps one image of each partner, which is the whole sum while twice
 the cutoff is below every face spacing of the cell.
 A call on a shorter cell takes the images from =nlist::visitInclusiveHalfImages=
 instead, an atom's own images included, and keeps no list.
-An edge of length zero in a cell at right angles is an open direction.
+A cell vector of length zero is an open direction.
 
 ** Stress
 

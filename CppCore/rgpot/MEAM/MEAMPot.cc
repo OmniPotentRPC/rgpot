@@ -16,6 +16,7 @@
 
 #include "rgpot/MEAM/MEAMReader.hpp"
 #include "rgpot/ParamHash.hpp"
+#include "rgpot/nlist/ClosedInput.hpp"
 #include "rgpot/nlist/MultiImage.hpp"
 #include "rgpot/stress.hpp"
 
@@ -381,6 +382,14 @@ void MEAMPot::forceImpl(const ForceInput &in, ForceOut *out) const {
   }
   if (in.nAtoms > 0 && out->F == nullptr) {
     bad("null force buffer");
+  }
+  if (m_periodic) {
+    const nlist::ClosedInput closed(in, m_model.screening_radius());
+    if (closed.changed()) {
+      forceImpl(closed.get(), out);
+      clearStress(out);
+      return;
+    }
   }
   if (in.nAtoms > 0 && m_periodic && in.box != nullptr) {
     reject_singular_cell(in.box);

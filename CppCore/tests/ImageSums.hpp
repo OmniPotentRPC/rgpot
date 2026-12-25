@@ -20,6 +20,7 @@
 
 #include <catch2/catch_all.hpp>
 
+#include "OpenRows.hpp"
 #include "rgpot/ForceStructs.hpp"
 #include "rgpot/PerAtom.hpp"
 #include "rgpot/nlist/MultiImage.hpp"
@@ -417,17 +418,15 @@ inline Frame frameOf(const std::string &file, const std::string &name) {
   return {};
 }
 
-/// A third edge of length zero gives what an edge longer than every bond
-/// gives.
+/// Slabs and wires of the frames "cubic" and "sheared".
 template <typename Pot>
-void requireOpenEdge(Pot &&pot, const std::string &file,
-                     const std::string &name) {
-  Frame frame = frameOf(file, name);
-  const auto along = [&](double edge) {
-    frame.cell[8] = edge;
-    return evaluate(pot, frame.numbers, frame.positions, frame.cell, false);
-  };
-  requireEqual(along(0.0), along(100.0), frame);
+void requireOpenRows(Pot &&pot, const std::string &file) {
+  for (const char *name : {"cubic", "sheared"}) {
+    INFO(file << ", frame " << name);
+    const Frame frame = frameOf(file, name);
+    open_rows::requireOpen(pot, frame.numbers, frame.positions, frame.cell,
+                           energyBound(frame), forceBound(frame));
+  }
 }
 
 /// A wide cell keeps its list. A short one is summed over its images without

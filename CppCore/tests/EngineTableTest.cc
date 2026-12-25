@@ -348,15 +348,20 @@ TEST_CASE("an open axis has no images", "[engine][classical][open-axes]") {
     blank[6] = blank[7] = blank[8] = 0.0;
     const Answer from_blank = evaluate(e, pot, c.x, c.z, blank);
     CHECK(from_blank.energy == evaluate(e, pot, c.x, c.z, cell).energy);
+    // A row of zeros says the same as the flag.
+    const std::array<int, 3> all = {1, 1, 1};
+    REQUIRE(e.set_periodic(pot, all.data()) == 0);
+    check_same(evaluate(e, pot, c.x, c.z, blank), from_blank, 1e-9);
 
     // Wire along the first row.
     wide = {cell[0], 0, 0, 0, 300, 0, 0, 0, 300};
-    const std::array<int, 3> all = {1, 1, 1};
-    REQUIRE(e.set_periodic(pot, all.data()) == 0);
     const Answer wire_by_hand = evaluate(e, pot, c.x, c.z, wide);
     const std::array<int, 3> wire = {1, 0, 0};
     REQUIRE(e.set_periodic(pot, wire.data()) == 0);
     check_same(evaluate(e, pot, c.x, c.z, cell), wire_by_hand, 1e-9);
+    REQUIRE(e.set_periodic(pot, all.data()) == 0);
+    const std::array<double, 9> one_row = {cell[0], cell[1], cell[2]};
+    check_same(evaluate(e, pot, c.x, c.z, one_row), wire_by_hand, 1e-9);
 
     // Cluster.
     wide = {300, 0, 0, 0, 300, 0, 0, 0, 300};
@@ -417,6 +422,12 @@ TEST_CASE("an LJ slab is the sum over its in-plane images",
   const std::array<int, 3> slab = {1, 1, 0};
   REQUIRE(e.set_periodic(pot, slab.data()) == 0);
   check_same(evaluate(e, pot, kLayers, z, kSlab), {0, energy, forces}, 1e-9);
+  const std::array<int, 3> all = {1, 1, 1};
+  REQUIRE(e.set_periodic(pot, all.data()) == 0);
+  std::array<double, 9> zero_row = kSlab;
+  zero_row[6] = zero_row[7] = zero_row[8] = 0.0;
+  check_same(evaluate(e, pot, kLayers, z, zero_row), {0, energy, forces}, 1e-9);
+  REQUIRE(e.set_periodic(pot, slab.data()) == 0);
 
   // A batch follows the flags too, one cell for each system.
   std::vector<double> x = kLayers;

@@ -21,7 +21,8 @@ The class contracts are in
 
 Lengths are Angstrom, energies are eV, forces are
 eV/Angstrom and the stress is eV/Angstrom^3.
-Each potential reads the cell as periodic in every direction.
+Each potential reads the cell as periodic in every direction, except along a
+cell vector of length zero, which is open.
 =SWSi=, =SWSi1985=, =EDIP= and =LenoskySi= take silicon only: an atomic number
 other than 14 is an error.
 =TersoffSi= also accepts carbon.

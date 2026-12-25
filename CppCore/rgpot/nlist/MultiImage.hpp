@@ -26,6 +26,7 @@
  * Its invalid_argument text starts with the kernel name it is given.
  */
 
+#include "rgpot/engine/OpenAxes.hpp"
 #include "rgpot/nlist/ImageRows.hpp"
 #include "rgpot/nlist/ImageBins.hpp"
 
@@ -41,31 +42,38 @@
 
 namespace rgpot::nlist {
 
-/// `box` with every open direction closed. An edge of length zero in a cell at
-/// right angles is open, so a box of zeros is a cluster. Such an edge gets a
-/// length that no image within `reach` of the points crosses, and the
-/// separation of two of the points stays its own nearest image. A cell with
-/// any other shape comes back as it is.
+/// The rows of `box` the system repeats along. A row of zeros is an open
+/// direction.
+inline std::array<bool, 3> periodicRows(const double *box) noexcept {
+  std::array<bool, 3> periodic{};
+  for (std::size_t k = 0; k < 3; ++k) {
+    const double *row = box + 3 * k;
+    periodic[k] = row[0] != 0.0 || row[1] != 0.0 || row[2] != 0.0;
+  }
+  return periodic;
+}
+
+/// True for a slab and a wire: one or two rows of `box` are open. A cluster has
+/// three, and each kernel has its own answer to a box of zeros.
+inline bool partlyOpen(const double *box) noexcept {
+  const std::array<bool, 3> periodic = periodicRows(box);
+  const int count = periodic[0] + periodic[1] + periodic[2];
+  return count == 1 || count == 2;
+}
+
+/// `box` with every open direction closed. A row of zeros is open, so a box
+/// of zeros is a cluster. It becomes the vector that engine::openAxes() gives
+/// an axis a host names as open: no image within `reach` of the points
+/// crosses it, and the separation of two of the points stays its own nearest
+/// image. A box without such a row comes back as it is. Throws
+/// `std::invalid_argument` when the other two rows are parallel.
 inline std::array<double, 9> closedCell(const double *pos, std::size_t n,
                                         const double *box, double reach) {
   std::array<double, 9> cell{};
   std::copy_n(box, 9, cell.begin());
-  for (std::size_t k = 0; k < 9; ++k) {
-    if (k % 4 != 0 && cell[k] != 0.0) {
-      return cell;
-    }
-  }
-  for (std::size_t axis = 0; axis < 3; ++axis) {
-    if (cell[4 * axis] != 0.0 || n == 0) {
-      continue;
-    }
-    double low = pos[axis];
-    double high = low;
-    for (std::size_t a = 1; a < n; ++a) {
-      low = std::min(low, pos[3 * a + axis]);
-      high = std::max(high, pos[3 * a + axis]);
-    }
-    cell[4 * axis] = 2.0 * (high - low) + 3.0 * reach;
+  const std::array<bool, 3> periodic = periodicRows(box);
+  if (!(periodic[0] && periodic[1] && periodic[2])) {
+    engine::openAxes(n, pos, periodic, reach, false, cell.data());
   }
   return cell;
 }

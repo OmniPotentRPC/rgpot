@@ -2040,7 +2040,7 @@ vectors.
 
 The three water classes take a =rgpot::WaterConfig=.
 Each sums every periodic image within the cutoff, in a cell of any shape.
-An edge of length zero in a cell at right angles is an open direction.
+A cell vector of length zero is an open direction.
 Energy is eV and forces are eV/Angstrom; no class writes a stress.
 
 *** =rgpot::TIP4PPot=
@@ -2874,12 +2874,12 @@ gives the same value.
   A call with no atoms does the same for any box.
 - Errors :: An all-silicon call with atoms and a null box throws
   =std::runtime_error= =Tersoff potential failed (status 2): rgpot_neighbors: a required neighbour pointer is null=.
-  An all-silicon call with atoms and a zero-volume or non-finite box throws
+  An all-silicon call with atoms and a non-finite box or a box of zeros throws
   =std::runtime_error= =Tersoff potential failed (status 4): rgpot_neighbors: box must be finite, and a periodic box must have positive volume=.
   A mixed-species call with atoms and a null box throws =std::invalid_argument=
   =TersoffSiC: null cell=.
-  A mixed-species call with atoms and a zero-volume orthorhombic cell leaves
-  =has_stress= at 0 and the nine entries at zero.
+  A call with atoms and a cell vector of length zero leaves =has_stress= at 0
+  and the nine entries at zero.
   A mixed-species call with atoms and a singular skewed cell throws
   =std::invalid_argument= =periodic cell must be nonsingular=.
   A mixed-species call with a non-finite cell throws =std::invalid_argument=

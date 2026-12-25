@@ -1139,10 +1139,23 @@ The C ABI of these types is in [[file:nlist_abi.org][Neighbour-list C ABI]].
   from =cells=.
   In a shorter cell every image inside the cutoff is a bond, an atom's own
   images included, and =cells= and =cache= then hold no list.
-  An edge of length zero in a cell at right angles is an open direction.
+  A cell vector of length zero is an open direction.
 - Errors :: see =MinimumImage= for a rejected cell.
   =std::invalid_argument= when a short cell has more than 262144 images to
   visit, or when a position in it is not finite.
+
+*** =rgpot::nlist::ClosedInput=
+
+- Inputs :: =ClosedInput(in, range)=, with =in= as the =ForceInput= of a call
+  and =range= as the distance beyond which two atoms do not interact.
+- Units :: Angstrom.
+- Outputs :: =get()= is the call for the kernel.
+  For a cell with one or two vectors of length zero it holds a cell with a long
+  vector in place of each and asks for no stress.
+  Any other call comes back as it is.
+  =changed()= says whether a vector was replaced.
+- Errors :: =std::invalid_argument= when the other two vectors are parallel or
+  not finite.
 
 *** =rgpot::nlist::NeighborList=
 

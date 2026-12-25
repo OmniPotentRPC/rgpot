@@ -725,6 +725,10 @@ TEST_CASE("Tersoff negative-determinant box matches right-handed mirror",
                            .variance = 0.0,
                            .stress = {},
                            .has_stress = 0};
+    pot.forceImpl(si_in, &si_out);
+    REQUIRE(si_out.has_stress == 0);
+    const std::array<double, 9> all_zero{};
+    si_in.box = all_zero.data();
     REQUIRE_THROWS_WITH(pot.forceImpl(si_in, &si_out),
                         ContainsSubstring("positive volume"));
 
@@ -754,7 +758,7 @@ TEST_CASE("Tersoff concurrent errors keep complete messages",
   constexpr int iterations = 100;
   const AtomMatrix pos = siDiamond();
   const std::vector<int> types(pos.rows(), 14);
-  const std::array<double, 9> zeroBox{10.0, 0, 0, 0, 0.0, 0, 0, 0, 10.0};
+  const std::array<double, 9> zeroBox{};
   const std::string expected =
       "Tersoff potential failed (status 4): rgpot_neighbors: box must be "
       "finite, and a periodic box must have positive volume";
@@ -826,7 +830,7 @@ TEST_CASE("Tersoff stress path from many threads matches one thread",
     }
     frame.box = {2 * a, 0, 0, 0.03 * k, 2 * a, 0, 0, -0.02 * k, 2 * a};
   }
-  const std::array<double, 9> zeroBox{10.0, 0, 0, 0, 0.0, 0, 0, 0, 10.0};
+  const std::array<double, 9> zeroBox{};
   const std::string expected =
       "Tersoff potential failed (status 4): rgpot_neighbors: box must be "
       "finite, and a periodic box must have positive volume";

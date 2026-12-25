@@ -28,6 +28,10 @@ template <typename Pot> struct Sorted {
 
   [[nodiscard]] rgpot::PotCaps caps() const { return pot.caps(); }
 
+  void forceImpl(const rgpot::ForceInput &in, rgpot::ForceOut *out) {
+    forceBatch({.nSystems = 1, .in = &in, .out = out});
+  }
+
   void forceBatch(const rgpot::ForceBatch &batch) {
     const rgpot::ForceInput &in = *batch.in;
     std::vector<std::size_t> order(in.nAtoms);
@@ -112,12 +116,22 @@ TEST_CASE("The platinum of the water kernels sums every periodic image",
   image_sums::requireFrames(Platinum{}, "pt");
 }
 
-TEST_CASE("A water kernel leaves an edge of length zero open",
+TEST_CASE("A water kernel sums every image of a slab and a wire",
           "[water][images]") {
-  using image_sums::requireOpenEdge;
-  requireOpenEdge(rgpot::TIP4PPot(), "tip4p", "one_molecule");
-  requireOpenEdge(rgpot::SPCEPot(), "spce", "one_molecule");
-  requireOpenEdge(rgpot::TIP4PPtPot(), "tip4p_pt", "square");
+  image_sums::requireOpenRows(Sorted<rgpot::TIP4PPot>{}, "tip4p");
+  image_sums::requireOpenRows(Sorted<rgpot::SPCEPot>{}, "spce");
+}
+
+TEST_CASE("Water on platinum leaves the row off its mirror open",
+          "[water][images]") {
+  image_sums::Frame frame = image_sums::frameOf("tip4p_pt", "square");
+  rgpot::TIP4PPtPot pot;
+  const auto along = [&](double edge) {
+    frame.cell[8] = edge;
+    return image_sums::evaluate(pot, frame.numbers, frame.positions, frame.cell,
+                                false);
+  };
+  image_sums::requireEqual(along(0.0), along(100.0), frame);
 }
 
 TEST_CASE("Water on platinum needs a lattice that the mirror keeps",
