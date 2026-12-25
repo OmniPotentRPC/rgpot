@@ -49,6 +49,7 @@ private:
   mutable bool m_initialized = false;
   mutable std::vector<double> m_pos_bohr; //!< Preallocated position buffer.
   mutable std::vector<int> m_numbers; //!< The atoms m_mol was built for.
+  mutable bool m_periodic = false; //!< Whether m_mol was built with a cell.
 
   void strainDerivative(const std::vector<double> &pos_bohr,
                         const double box_bohr[9], const int *numbers,

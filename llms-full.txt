@@ -12500,7 +12500,9 @@ There is no cutoff, shift or species rule in rgpot.
 The source in `CppCore/rgpot/TBLitePot/TBLitePot.cc` does this:
 
 - Positions and the cell go to tblite in bohr.
-  The periodicity argument is null, so the structure is not periodic.
+  The structure is periodic along all three vectors of the cell.
+  An all-zero box gives a molecule, and a singular cell throws
+  `std::invalid_argument`.
 - The temperature goes to tblite in Hartree, as
   `electronic_temperature` times `KB_HARTREE`.
 - Energy in eV is the Hartree energy times `HARTREE_TO_EV`.
@@ -25947,9 +25949,10 @@ explicit TBLitePot(const TBLiteConfig &config);
   result cannot be created.
   A force throws `std::runtime_error` on a tblite structure, calculator,
   geometry update or SCF error.
+  A singular cell throws `std::invalid_argument`; an all-zero box is a molecule.
 
 The first force builds the structure and the calculator from that call's atoms.
-Later forces only update the geometry.
+Later forces of the same atoms only update the geometry.
 The build option is `-Dwith_tblite=true`.
 
 ### xtb
@@ -43445,6 +43448,8 @@ The wraps of mopacc, qmcpackc and orcac fetch a release archive with its checksu
 The C++ soversion of `librgpot` is 12, and a program compiled against 3.10.0 has to be compiled again. It does not load `librgpot.so.12`. `ORCACConfig` has the new field `keep_files`, and the exported `ORCACPot` constructor takes that struct by value. `nlist::NeighborList` has no pair columns, so it and `TersoffSiC`, which holds one, are smaller.
 
 A weekly workflow runs the three commands of the global optimization tutorial, `ase-anneal-compare`, `pes-double-well` and `eon-min-landscape`, from the locked pixi environments. The first two build the checkout themselves and take `anneal` and `readcon` from their releases.
+
+`TBLitePot` computes a molecule when the box is all zero and refuses a singular cell. Either one ended the process, so one client could stop a `potserv` with tblite.
 
 `TBLitePot` builds its structure again when the atoms differ from those of the last call. It moved the first system to the new positions instead, so a CO molecule after a water molecule had an energy of -156.2 eV where -183.2 eV is right, and a system with fewer atoms was read past its end. `potserv` with a `TBLite` type gives one instance the systems of every client.
 

@@ -266,7 +266,9 @@ There is no cutoff, shift or species rule in rgpot.
 The source in =CppCore/rgpot/TBLitePot/TBLitePot.cc= does this:
 
 - Positions and the cell go to tblite in bohr.
-  The periodicity argument is null, so the structure is not periodic.
+  The structure is periodic along all three vectors of the cell.
+  An all-zero box gives a molecule, and a singular cell throws
+  =std::invalid_argument=.
 - The temperature goes to tblite in Hartree, as
   =electronic_temperature= times =KB_HARTREE=.
 - Energy in eV is the Hartree energy times =HARTREE_TO_EV=.

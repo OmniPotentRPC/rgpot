@@ -263,6 +263,15 @@ void TBLitePot::forceImpl(const ForceInput &in, ForceOut *out) const {
         "TBLitePot computes stress for GFN1 only: the GFN2 and IPEA1 "
         "energies of tblite are not smooth under strain");
   }
+  // tblite divides by the volume of any lattice it gets and ends the process
+  // for a flat one.
+  const bool periodic =
+      std::any_of(in.box, in.box + 9, [](double x) { return x != 0.0; });
+  if (periodic && !(cellVolume(in.box) > 0.0)) {
+    clearStress(out);
+    throw std::invalid_argument(
+        "TBLitePot: the cell is singular; pass an all-zero box for a molecule");
+  }
   int intN = static_cast<int>(in.nAtoms);
   const size_t n3 = 3 * in.nAtoms;
 
@@ -276,12 +285,15 @@ void TBLitePot::forceImpl(const ForceInput &in, ForceOut *out) const {
   for (int i = 0; i < 9; ++i) {
     box_bohr[i] = in.box[i] * ANGSTROM_TO_BOHR;
   }
+  const double *lattice = periodic ? box_bohr : nullptr;
 
   // tblite_update_structure_geometry keeps the elements and reads as many
-  // positions as the structure has atoms, whatever the caller passes.
+  // positions as the structure has atoms, whatever the caller passes. It also
+  // keeps whether the structure is periodic.
   if (m_initialized &&
-      !std::equal(in.atmnrs, in.atmnrs + in.nAtoms, m_numbers.begin(),
-                  m_numbers.end())) {
+      (periodic != m_periodic ||
+       !std::equal(in.atmnrs, in.atmnrs + in.nAtoms, m_numbers.begin(),
+                   m_numbers.end()))) {
     dropCalculator();
     // The result holds the wavefunction of the other system.
     tblite_delete_result(&m_res);
@@ -293,7 +305,7 @@ void TBLitePot::forceImpl(const ForceInput &in, ForceOut *out) const {
     double charge = m_config.charge;
     int uhf = m_config.uhf;
     m_mol = tblite_new_structure(err, intN, in.atmnrs, m_pos_bohr.data(),
-                                 &charge, &uhf, box_bohr, nullptr);
+                                 &charge, &uhf, lattice, nullptr);
     if (m_mol == nullptr || tblite_check_error(err) != 0) {
       char err_msg[512];
       tblite_get_error(err, err_msg, nullptr);
@@ -315,10 +327,11 @@ void TBLitePot::forceImpl(const ForceInput &in, ForceOut *out) const {
       throw;
     }
     m_numbers.assign(in.atmnrs, in.atmnrs + in.nAtoms);
+    m_periodic = periodic;
     m_initialized = true;
   } else {
     tblite_error err = tblite_new_error();
-    tblite_update_structure_geometry(err, m_mol, m_pos_bohr.data(), box_bohr);
+    tblite_update_structure_geometry(err, m_mol, m_pos_bohr.data(), lattice);
     const bool reported = tblite_check_error(err) != 0;
     bool failed = reported;
 #ifdef RGPOT_TBLITE_TEST_HOOKS
@@ -386,7 +399,7 @@ void TBLitePot::forceImpl(const ForceInput &in, ForceOut *out) const {
   // Strain samples can throw. Publish only after they return, so a
   // failure leaves the caller's ForceOut as it was.
   double strain[6] = {};
-  if (in.compute_stress) {
+  if (in.compute_stress && periodic) {
     strainDerivative(m_pos_bohr, box_bohr, in.atmnrs, strain);
   }
 

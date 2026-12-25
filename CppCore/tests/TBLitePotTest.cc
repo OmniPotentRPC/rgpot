@@ -101,6 +101,7 @@ TEST_CASE("TBLitePot answers another system or cell as a new one does",
        40.0},
       {water, {8, 1, 1}, 40.0},
       {water, {8, 1, 1}, 4.0},
+      {water, {8, 1, 1}, 0.0},
       {water, {8, 1, 1}, 40.0},
   };
   const auto ask = [](const rgpot::TBLitePot &pot, const System &system) {
@@ -129,6 +130,28 @@ TEST_CASE("TBLitePot answers another system or cell as a new one does",
       CHECK_THAT(got[k], Catch::Matchers::WithinAbs(want[k], 1e-5));
     }
   }
+}
+
+TEST_CASE("TBLitePot computes a molecule without a cell", "[tblite]") {
+  rgpot::TBLiteConfig config;
+  config.method = rgpot::TBLiteMethod::GFN1;
+  const rgpot::TBLitePot pot(config);
+  const auto energy = [&pot](const std::array<double, 9> &box) {
+    std::array<double, 9> forces{};
+    rgpot::ForceOut out{};
+    out.F = forces.data();
+    rgpot::ForceInput in{3, water_pos, water_atmnrs, box.data()};
+    in.compute_stress = true;
+    pot.forceImpl(in, &out);
+    CHECK(out.has_stress == (box[0] != 0.0));
+    return out.energy;
+  };
+  const std::array<double, 9> wide{60, 0, 0, 0, 60, 0, 0, 0, 60};
+  CHECK_THAT(energy({}), Catch::Matchers::WithinAbs(energy(wide), 1e-3));
+  // Two equal vectors, then one vector alone.
+  CHECK_THROWS_AS(energy({9, 0, 0, 9, 0, 0, 0, 0, 9}), std::invalid_argument);
+  CHECK_THROWS_AS(energy({0, 0, 0, 0, 0, 0, 0, 0, 9}), std::invalid_argument);
+  CHECK_THAT(energy({}), Catch::Matchers::WithinAbs(energy(wide), 1e-3));
 }
 
 // A failed SCF leaves its last iterate in the result object. The next call
