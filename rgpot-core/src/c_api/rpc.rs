@@ -21,9 +21,10 @@ use crate::types::{rgpot_force_input_t, rgpot_force_out_t, rgpot_stress_out_t};
 #[cfg(feature = "rpc")]
 pub type rgpot_rpc_client_t = RpcClient;
 
-/// Create a new RPC client connected to `host:port`.
+/// Create a new RPC client of the server at `host:port`.
 ///
-/// Returns a heap-allocated handle, or `NULL` on failure.
+/// Returns a heap-allocated handle, or `NULL` on failure. The first
+/// calculation opens the connection.
 /// The caller must eventually call `rgpot_rpc_client_free`.
 ///
 /// # Safety
@@ -66,6 +67,8 @@ pub unsafe extern "C" fn rgpot_rpc_client_new(
 
 /// Perform a remote force/energy calculation.
 ///
+/// Several threads may use one client at the same time.
+///
 /// Returns `RGPOT_SUCCESS` on success, or an error status code.
 ///
 /// # Safety
@@ -94,7 +97,7 @@ pub unsafe extern "C" fn rgpot_rpc_calculate(
             return rgpot_status_t::RGPOT_INVALID_PARAMETER;
         }
 
-        let client_ref = unsafe { &mut *client };
+        let client_ref = unsafe { &*client };
         let inp = unsafe { &*input };
         let out = unsafe { &mut *output };
 
@@ -148,7 +151,7 @@ pub unsafe extern "C" fn rgpot_rpc_calculate_stress(
         let block = unsafe { &mut *stress };
         block.has_stress = 0;
         block.stress = [0.0; 9];
-        match unsafe { &mut *client }.calculate_stress(
+        match unsafe { &*client }.calculate_stress(
             unsafe { &*input },
             unsafe { &mut *output },
             block,
@@ -191,7 +194,7 @@ pub unsafe extern "C" fn rgpot_rpc_calculate_hvp(
             return rgpot_status_t::RGPOT_INVALID_PARAMETER;
         };
         let direction = unsafe { std::slice::from_raw_parts(direction, dimension) };
-        match unsafe { &mut *client }.calculate_hvp(inp, direction) {
+        match unsafe { &*client }.calculate_hvp(inp, direction) {
             Ok(values) => {
                 unsafe {
                     std::ptr::copy_nonoverlapping(values.as_ptr(), product, dimension);
@@ -222,7 +225,7 @@ pub unsafe extern "C" fn rgpot_rpc_client_select_orbitals(
             set_last_error("rgpot_rpc_client_select_orbitals: client is NULL");
             return rgpot_status_t::RGPOT_INVALID_PARAMETER;
         }
-        unsafe { &mut *client }.select_orbitals(key);
+        unsafe { &*client }.select_orbitals(key);
         rgpot_status_t::RGPOT_SUCCESS
     }))
 }

@@ -50,6 +50,20 @@ pub struct Expectation {
     pub required_operations: Vec<Operation>,
 }
 
+impl Expectation {
+    /// Whether a server that meets `self` also meets `other`, for two
+    /// expectations of this build. They differ only in the lowest protocol
+    /// minor and in the required operations.
+    #[cfg(feature = "rpc")]
+    pub(crate) fn covers(&self, other: &Self) -> bool {
+        self.protocol_minor_min >= other.protocol_minor_min
+            && other
+                .required_operations
+                .iter()
+                .all(|operation| self.required_operations.contains(operation))
+    }
+}
+
 /// Expectation for a request that sets the orbital-key `ForceInput` fields.
 pub fn force_input_expectation(uses_orbital_key: bool) -> Expectation {
     Expectation {

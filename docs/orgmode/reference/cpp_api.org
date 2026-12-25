@@ -715,8 +715,9 @@ RpcClient(const std::string &host, uint16_t port);
 - Inputs :: =host=, a host name or IP address; =port=, the TCP port of an rgpot
   server.
 - Units :: none.
-- Outputs :: a move-only client connected by
-  =rgpot_rpc_client_new=; the destructor calls =rgpot_rpc_client_free=.
+- Outputs :: a move-only client from =rgpot_rpc_client_new=; the destructor
+  calls =rgpot_rpc_client_free=.
+  The first =calculate= opens the connection and later calls use it again.
 - Errors :: throws =rgpot::Error= when
   =rgpot_rpc_client_new= returns NULL; the message is the =rgpot_last_error()=
   text without a category prefix, or "failed to create RPC client" when that

@@ -20,8 +20,8 @@
 //! ## Client
 //!
 //! [`client::RpcClient`] connects to a remote rgpot server and provides a
-//! synchronous `calculate()` method. Internally it owns a tokio runtime so
-//! that the blocking C API can drive async I/O. Exposed to C via
+//! synchronous `calculate()` method. It keeps its connections between calls,
+//! each with the tokio runtime that drives it. Exposed to C via
 //! `rgpot_rpc_client_new` / `rgpot_rpc_calculate` / `rgpot_rpc_client_free`.
 //!
 //! ## Server
@@ -39,4 +39,5 @@
 pub use crate::Potentials_capnp as schema;
 
 pub mod client;
+mod connection;
 pub mod server;

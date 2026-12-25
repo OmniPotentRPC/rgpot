@@ -349,7 +349,15 @@ typedef enum rgpot_status_t {
 
 #if defined(RGPOT_HAS_RPC)
 /**
- * RPC client that connects to a remote rgpot server.
+ * RPC client of a remote rgpot server.
+ *
+ * A connection is opened by the first call and serves the calls after it. A
+ * call that finds the connection closed, as after a restart of the server,
+ * opens a new one. A connection that breaks during a call fails that call.
+ *
+ * The server's capabilities are checked once on each connection.
+ *
+ * Threads may share a client: calls that overlap use separate connections.
  */
 typedef struct RpcClient RpcClient;
 #endif
@@ -1289,9 +1297,10 @@ struct rgpot_force_out_t rgpot_force_out_create(void);
 
 #if (defined(RGPOT_HAS_RPC) && defined(RGPOT_HAS_RPC))
 /**
- * Create a new RPC client connected to `host:port`.
+ * Create a new RPC client of the server at `host:port`.
  *
- * Returns a heap-allocated handle, or `NULL` on failure.
+ * Returns a heap-allocated handle, or `NULL` on failure. The first
+ * calculation opens the connection.
  * The caller must eventually call `rgpot_rpc_client_free`.
  *
  * # Safety
@@ -1305,6 +1314,8 @@ rgpot_rpc_client_t *rgpot_rpc_client_new(const char *host, uint16_t port);
 #if (defined(RGPOT_HAS_RPC) && defined(RGPOT_HAS_RPC))
 /**
  * Perform a remote force/energy calculation.
+ *
+ * Several threads may use one client at the same time.
  *
  * Returns `RGPOT_SUCCESS` on success, or an error status code.
  *

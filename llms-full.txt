@@ -16131,8 +16131,8 @@ place of status codes.
   `calculate` runs the potential and returns a `CalcResult`.
 - `rpc_client.hpp` :: `rgpot::RpcClient`, a move-only owner of one `rgpot_rpc_client_t`,
   with the same `calculate` interface.
-  The constructor does not connect; the Rust client opens a connection for each
-  `calculate`.
+  The constructor does not connect; the first `calculate` opens a connection and
+  the calls after it use the same one.
   The header compiles only when `RGPOT_HAS_RPC` is defined.
 - `rgpot.hpp` :: includes the headers above, and
   `rpc_client.hpp` when `RGPOT_HAS_RPC` is defined.
@@ -17870,8 +17870,8 @@ same revision through the C ABI.
 The same check guards RPC.
 The rgpot servers implement `Potential.getCapabilities`, in `potserv` and in
 `rgpot_rpc_server_start`.
-The Rust client (`RpcClient`) asks for the capabilities on every connection, and
-it opens one connection for each `calculate`.
+The Rust client (`RpcClient`) asks for the capabilities once on every
+connection, and it keeps a connection for the calls that follow.
 The C bridge (`pot_calculate`) asks once, before its first `calculate`.
 Both refuse a server whose capabilities are incompatible.
 A server that does not implement the call answers UNIMPLEMENTED.
@@ -21345,8 +21345,9 @@ RpcClient(const std::string &host, uint16_t port);
 - Inputs :: `host`, a host name or IP address; `port`, the TCP port of an rgpot
   server.
 - Units :: none.
-- Outputs :: a move-only client connected by
-  `rgpot_rpc_client_new`; the destructor calls `rgpot_rpc_client_free`.
+- Outputs :: a move-only client from `rgpot_rpc_client_new`; the destructor
+  calls `rgpot_rpc_client_free`.
+  The first `calculate` opens the connection and later calls use it again.
 - Errors :: throws `rgpot::Error` when
   `rgpot_rpc_client_new` returns NULL; the message is the `rgpot_last_error()`
   text without a category prefix, or "failed to create RPC client" when that
@@ -33273,7 +33274,8 @@ enabled.
 
 - Inputs :: none; an opaque type.
 - Units :: none.
-- Outputs :: none; it holds a Tokio runtime and the `host:port` address.
+- Outputs :: none; it holds the `host:port` address and the connections that no
+  call uses at the moment.
 - Errors :: none.
 
 #### `rgpot_rpc_client_t`
@@ -33295,8 +33297,13 @@ rgpot_rpc_client_t *rgpot_rpc_client_new(const char *host, uint16_t port);
   The call opens no connection.
 - Errors :: returns NULL with
   `rgpot_rpc_client_new: host is NULL`, `rgpot_rpc_client_new: invalid host string: ...`
-  for a host that is not UTF-8, or
-  `rgpot_rpc_client_new: failed to create tokio runtime: ...`.
+  for a host that is not UTF-8.
+
+Several threads may use one client at the same time.
+Calls that overlap use a connection each, so no thread waits for another in the
+client.
+The key of `rgpot_rpc_client_select_orbitals` belongs to the client: threads
+that need different keys at the same time create a client each.
 
 #### `rgpot_rpc_calculate`
 
@@ -33311,8 +33318,11 @@ enum rgpot_status_t rgpot_rpc_calculate(rgpot_rpc_client_t *client,
 - Outputs :: `output->energy`; `output->variance`, the square of the
   `energyUncertainty` that the server states, 0 when it states none; and
   `output->forces`, a new owning `[n_atoms, 3]` tensor.
-  Each call opens a TCP connection to the server and asks for its capabilities
-  before it sends the geometry.
+  The first call opens a TCP connection to the server and asks for its
+  capabilities before it sends the geometry.
+  Later calls use the same connection.
+  A call that finds the connection closed, as after a restart of the server,
+  opens a new one and asks again.
 - Errors :: `RGPOT_INVALID_PARAMETER` with `rgpot_rpc_calculate: client is NULL`
   (or `input`, `output`) for a NULL argument.
   `RGPOT_RPC_ERROR` with `rgpot_rpc_calculate: <reason>` when the positions
@@ -33320,6 +33330,9 @@ enum rgpot_status_t rgpot_rpc_calculate(rgpot_rpc_client_t *client,
   fails, the server is refused, the call fails, the reply has other than
   `3 * n_atoms` forces, or its `energyUncertainty` is negative or not finite.
   `RGPOT_INTERNAL_ERROR` for a caught panic.
+  A connection that breaks during a call fails that call: the client does not
+  send a geometry twice.
+  The next call connects again.
 
 #### `rgpot_rpc_calculate_stress`
 
@@ -33392,7 +33405,8 @@ void rgpot_rpc_client_free(rgpot_rpc_client_t *client);
 
 - Inputs :: `client` NULL or a client that was not freed.
 - Units :: none.
-- Outputs :: the client and its runtime are released.
+- Outputs :: the client is released and its connections are closed.
+  No other thread may be in a call on it.
 - Errors :: none.
   NULL is a no-op.
 
@@ -43632,6 +43646,8 @@ The wraps of mopacc, qmcpackc and orcac fetch a release archive with its checksu
 `RgpotRpcCalculator` no longer folds a wide structure without a cell onto itself. It sent every such structure in a 100 Angstrom cube, so a kernel that takes the nearest image saw atoms more than 50 Angstrom apart as closer: a chain of 99 Angstrom was wrong by 282 eV on `Morse`. The box now grows with the structure, and a slab or a wire with a lattice vector missing keeps its periodic vectors. Structures narrower than 50 Angstrom are sent as before.
 
 `RgpotRpcCalculator.calculate` replaces `results` as a whole. A direct call that did not ask for a stress left the stress of the previous geometry there.
+
+The Rust and C RPC client (`RpcClient`, `rgpot_rpc_calculate`, `rgpot::RpcClient`) keeps its connection between calls. It opened a new one, and asked the server for its capabilities again, for every call. A call finds out by itself that the server restarted and connects again; a connection that breaks during a call fails that call only. Several threads may use one client at the same time, and the methods of `RpcClient` take `&self`.
 
 The C++ soversion of `librgpot` is 12, and a program compiled against 3.10.0 has to be compiled again. It does not load `librgpot.so.12`. `ORCACConfig` has the new field `keep_files`, and the exported `ORCACPot` constructor takes that struct by value. `nlist::NeighborList` has no pair columns, so it and `TersoffSiC`, which holds one, are smaller.
 

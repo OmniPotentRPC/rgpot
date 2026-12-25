@@ -443,8 +443,8 @@ same revision through the C ABI.
 The same check guards RPC.
 The rgpot servers implement =Potential.getCapabilities=, in =potserv= and in
 =rgpot_rpc_server_start=.
-The Rust client (=RpcClient=) asks for the capabilities on every connection, and
-it opens one connection for each =calculate=.
+The Rust client (=RpcClient=) asks for the capabilities once on every
+connection, and it keeps a connection for the calls that follow.
 The C bridge (=pot_calculate=) asks once, before its first =calculate=.
 Both refuse a server whose capabilities are incompatible.
 A server that does not implement the call answers UNIMPLEMENTED.
