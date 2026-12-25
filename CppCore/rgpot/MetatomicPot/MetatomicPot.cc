@@ -10,7 +10,10 @@
 
 #include <torch/csrc/jit/runtime/graph_executor.h>
 
+#include <algorithm>
+#include <array>
 #include <cmath>
+#include <cstddef>
 #include <cstdint>
 #include <cstring>
 #include <string>
@@ -31,6 +34,54 @@ namespace {
 bool is_mixed_mts_to_error(const c10::Error &e) {
   const std::string w = e.what_without_backtrace();
   return w.find("metatensor and non-metatensor") != std::string::npos;
+}
+
+/// Cell for the neighbour search: each open row of @a box becomes a unit
+/// vector normal to the other rows. The search refuses a periodic cell
+/// without volume and applies no shift along an open row, so its length does
+/// not change a pair.
+std::array<double, 9> searchCell(const double *box, const bool periodic[3]) {
+  std::array<double, 9> cell;
+  std::copy_n(box, cell.size(), cell.begin());
+  if (!periodic[0] && !periodic[1] && !periodic[2]) {
+    return cell;
+  }
+  const auto normalTo = [&cell](std::size_t row, std::size_t p, std::size_t q) {
+    const double *a = cell.data() + 3 * p;
+    const double *b = cell.data() + 3 * q;
+    const double n[3] = {a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2],
+                         a[0] * b[1] - a[1] * b[0]};
+    const double length = std::hypot(n[0], n[1], n[2]);
+    for (std::size_t k = 0; k < 3; ++k) {
+      cell[3 * row + k] = length > 0.0 ? n[k] / length : 0.0;
+    }
+  };
+  for (std::size_t row = 0; row < 3; ++row) {
+    if (periodic[row]) {
+      continue;
+    }
+    const std::size_t next = (row + 1) % 3;
+    const std::size_t last = (row + 2) % 3;
+    if (!periodic[next] || !periodic[last]) {
+      // Two open rows. The first takes the Cartesian axis farthest from the
+      // periodic row, and the pass over it then makes it normal.
+      const std::size_t kept = periodic[next] ? next : last;
+      const std::size_t other = periodic[next] ? last : next;
+      const double *a = cell.data() + 3 * kept;
+      std::size_t far = 0;
+      for (std::size_t k = 1; k < 3; ++k) {
+        far = std::abs(a[k]) < std::abs(a[far]) ? k : far;
+      }
+      for (std::size_t k = 0; k < 3; ++k) {
+        cell[3 * other + k] = k == far ? 1.0 : 0.0;
+      }
+      normalTo(row, kept, other);
+      normalTo(other, row, kept);
+      return cell;
+    }
+    normalTo(row, next, last);
+  }
+  return cell;
 }
 
 void move_atomistic_model(metatensor_torch::Module &model,
@@ -707,7 +758,9 @@ metatensor_torch::TensorBlock MetatomicPot::computeNeighbors(
   query.fields.vectors = true;
   query.fields.distances = false;
   auto held = std::make_shared<nlist::Table>();
-  nlist::build(*held, positions, static_cast<std::size_t>(nAtoms), box, query);
+  const std::array<double, 9> cell = searchCell(box, periodic);
+  nlist::build(*held, positions, static_cast<std::size_t>(nAtoms), cell.data(),
+               query);
 
   auto n_pairs = static_cast<int64_t>(held->size());
   auto labels_options_cpu =
