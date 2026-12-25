@@ -4,13 +4,20 @@
 // The generic MD session ABI around the OpenMM engine: the periodic box in
 // Angstrom, the constraint force of run_langevin in eV/Angstrom, optional
 // callbacks of a short vtable, the errors of invalid requests, a state that is
-// not finite, and potentials and sessions made on several threads.
+// not finite, the forces that a session refuses, and potentials and sessions
+// made on several threads.
 
 #include "rgpot/ExternalPot/external_potentials.h"
 #include "rgpot/ExternalPot/md_units.hpp"
 
+#include <openmm/AndersenThermostat.h>
+#include <openmm/CMMotionRemover.h>
 #include <openmm/CustomExternalForce.h>
 #include <openmm/CustomNonbondedForce.h>
+#include <openmm/MonteCarloAnisotropicBarostat.h>
+#include <openmm/MonteCarloBarostat.h>
+#include <openmm/MonteCarloFlexibleBarostat.h>
+#include <openmm/MonteCarloMembraneBarostat.h>
 #include <openmm/NonbondedForce.h>
 #include <openmm/Platform.h>
 #include <openmm/System.h>
@@ -26,6 +33,7 @@
 #include <stdexcept>
 #include <string>
 #include <thread>
+#include <utility>
 #include <vector>
 
 namespace {
@@ -351,6 +359,46 @@ void check_not_finite(const char *library) {
   }
 }
 
+// A force that changes the box or the velocities would act in NVE steps and
+// not in Langevin steps, so no session opens with one.
+void check_refused_forces(const char *library) {
+  using Membrane = OpenMM::MonteCarloMembraneBarostat;
+  const std::vector<std::pair<std::string, OpenMM::Force *>> refused = {
+      {"MonteCarloBarostat", new OpenMM::MonteCarloBarostat(1.0, 300.0)},
+      {"MonteCarloAnisotropicBarostat",
+       new OpenMM::MonteCarloAnisotropicBarostat(OpenMM::Vec3(1, 1, 1), 300.0)},
+      {"MonteCarloMembraneBarostat",
+       new Membrane(1.0, 0.0, 300.0, Membrane::XYIsotropic, Membrane::ZFree)},
+      {"MonteCarloFlexibleBarostat",
+       new OpenMM::MonteCarloFlexibleBarostat(1.0, 300.0)},
+      {"AndersenThermostat", new OpenMM::AndersenThermostat(300.0, 1.0)},
+      {"CMMotionRemover", new OpenMM::CMMotionRemover()},
+  };
+  for (const auto &[name, force] : refused) {
+    OpenMM::System system;
+    system.addParticle(12.0);
+    auto *pair = new OpenMM::NonbondedForce();
+    pair->addParticle(0.0, 0.3, 0.5);
+    pair->setNonbondedMethod(OpenMM::NonbondedForce::CutoffPeriodic);
+    pair->setCutoffDistance(0.9);
+    system.addForce(pair);
+    (void)open(library, xml_of(system));
+    // A name of the user's own must not hide the kind of the force.
+    force->setName("mine");
+    system.addForce(force);
+    const std::string xml = xml_of(system);
+    char error[512] = {};
+    rgpot_md_session *session =
+        rgpot_md_session_create("openmm", library, xml.data(), xml.size(),
+                                "Reference", error, sizeof(error));
+    rgpot_md_session_destroy(session);
+    require(session == nullptr, "a System with a " + name + " was accepted");
+    require(std::strstr(error, ("the force " + name).c_str()) != nullptr &&
+                std::strstr(error, "remove it") != nullptr,
+            "the error does not name the " + name + ": " + error);
+  }
+}
+
 // Potentials and sessions made, used and freed on several threads at once.
 void check_threads(const char *library) {
   char error[512] = {};
@@ -421,6 +469,7 @@ int main(int argc, char **argv) {
     check_constraint_force(argv[1]);
     check_short_vtable();
     check_not_finite(argv[1]);
+    check_refused_forces(argv[1]);
     check_threads(argv[1]);
     std::cout << "OpenMM session ABI checks passed\n";
     return EXIT_SUCCESS;

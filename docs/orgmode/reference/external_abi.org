@@ -402,6 +402,8 @@ rgpot_md_session *rgpot_md_session_create(const char *engine,
   =lib<engine>_engine=), resolves =rgpot_md_session_engine_create=, and returns a new =rgpot_md_session *=.
 - Errors :: returns null and writes =err= if no library opens or engine
   initialization fails.
+  The OpenMM engine refuses a System that carries a barostat, an
+  =AndersenThermostat= or a =CMMotionRemover=, and names it.
 
 *** =rgpot_md_session_n_atoms=
 

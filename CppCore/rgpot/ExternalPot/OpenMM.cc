@@ -5,7 +5,13 @@
 
 #include "rgpot/MDSession/ProjectedLangevin.hpp"
 
+#include <openmm/AndersenThermostat.h>
+#include <openmm/CMMotionRemover.h>
 #include <openmm/Context.h>
+#include <openmm/MonteCarloAnisotropicBarostat.h>
+#include <openmm/MonteCarloBarostat.h>
+#include <openmm/MonteCarloFlexibleBarostat.h>
+#include <openmm/MonteCarloMembraneBarostat.h>
 #include <openmm/Platform.h>
 #include <openmm/State.h>
 #include <openmm/System.h>
@@ -83,6 +89,45 @@ void require_non_negative(double value, const char *name) {
 void require_finite_vec3(const OpenMM::Vec3 &v, const char *name) {
   if (!std::isfinite(v[0]) || !std::isfinite(v[1]) || !std::isfinite(v[2])) {
     throw std::invalid_argument(std::string(name) + " must be finite");
+  }
+}
+
+// The forces of a System that change its box or its velocities. OpenMM applies
+// them at the start of each step of its own integrators, so an NVE run would
+// carry them out and a Langevin run, which rgpot steps, would not.
+void refuse_state_changers(const OpenMM::System &system) {
+  for (int i = 0; i < system.getNumForces(); ++i) {
+    const OpenMM::Force *force = &system.getForce(i);
+    const char *name = nullptr;
+    const char *changes = "the box";
+    const char *hint = "";
+    if (dynamic_cast<const OpenMM::MonteCarloBarostat *>(force) != nullptr) {
+      name = "MonteCarloBarostat";
+    } else if (dynamic_cast<const OpenMM::MonteCarloAnisotropicBarostat *>(
+                   force) != nullptr) {
+      name = "MonteCarloAnisotropicBarostat";
+    } else if (dynamic_cast<const OpenMM::MonteCarloMembraneBarostat *>(
+                   force) != nullptr) {
+      name = "MonteCarloMembraneBarostat";
+    } else if (dynamic_cast<const OpenMM::MonteCarloFlexibleBarostat *>(
+                   force) != nullptr) {
+      name = "MonteCarloFlexibleBarostat";
+    } else if (dynamic_cast<const OpenMM::AndersenThermostat *>(force) !=
+               nullptr) {
+      name = "AndersenThermostat";
+      changes = "the velocities";
+    } else if (dynamic_cast<const OpenMM::CMMotionRemover *>(force) !=
+               nullptr) {
+      name = "CMMotionRemover";
+      changes = "the velocities";
+      hint = " (createSystem adds it unless removeCMMotion is False)";
+    }
+    if (name != nullptr) {
+      throw std::invalid_argument(
+          "the OpenMM System carries the force " + std::string(name) +
+          ", which changes " + changes +
+          " during a run; remove it from the System" + hint);
+    }
   }
 }
 
@@ -212,6 +257,7 @@ OpenMMSession::OpenMMSession(std::unique_ptr<OpenMM::System> system,
           "OpenMM session does not support virtual sites");
     }
   }
+  refuse_state_changers(*system);
   std::vector<md::DistanceConstraint> distances;
   for (int c = 0; c < system->getNumConstraints(); ++c) {
     int first = 0;

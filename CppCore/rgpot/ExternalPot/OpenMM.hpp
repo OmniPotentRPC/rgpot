@@ -106,7 +106,8 @@ struct OpenMMState {
  * both half-drifts, as often as the drift needs, and return the total number
  * of reflections. The distance constraints of the System hold in every
  * Langevin step together with the hyperplane; a System with virtual sites is
- * refused.
+ * refused, and so is one that carries a barostat, an AndersenThermostat or a
+ * CMMotionRemover, which change the box or the velocities during a run.
  */
 class OpenMMSession {
 public:
