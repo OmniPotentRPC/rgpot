@@ -5645,16 +5645,18 @@ There is no potlibc potential type or potlibc feature in `librgpot` or
 
 ### Install potlibc
 
-Build and install potlibc first, at the revision the plugin tests run against.
-The reference energies in `engines/test_potlibc_engine.c` can change between
-potlibc revisions, so do not build the branch tip.
-Its [surface catalog](https://omnipotentrpc.github.io/potlibc/) lists the
+Build and install potlibc first, at the release the tests run against, 0.3.0.
+The reference values of the tests can change between potlibc versions, so do not
+build the branch tip.
+`EngineTableTest` of a `-Dwith_cbe=enabled` build needs 0.3.0: the `ch52008`
+forces of older versions are smaller by a factor of 1 + 2.06e-6.
+Its [surface catalog](https://potlibc.rgoswami.me/surfaces.html) lists the
 canonical surface ids and says which surfaces need an atom count. potlibc needs
 a Fortran compiler and a `lapack` pkg-config module.
 
 ```bash
 git clone https://github.com/OmniPotentRPC/potlibc.git
-git -C potlibc checkout 85e9896be0da2b7f95d9a281a6f30c2c8ca76d8c
+git -C potlibc checkout v0.3.0
 meson setup potlibc/build potlibc --prefix="$HOME/.local" --libdir=lib
 meson compile -C potlibc/build
 meson install -C potlibc/build
@@ -45918,6 +45920,8 @@ Edit `docs/newsfragments/`, never hand-write `## [X.Y.Z]` sections above the
 towncrier marker.
 
 ## Unreleased
+
+The tests and the potlibc guide use potlibc 0.3.0. The stored CBE forces, Hessian products and jets are those of 0.3.0, which corrects a unit conversion of `ch52008`; older potlibc versions fail that test. The potlibc engine test compares its three reference energies within 1e-12 eV, so a potlibc built with other compiler flags passes too.
 
 The `wine_wrapper_signal` test no longer fails at random. Its signal could stop the `touch` that reports the test program as ready, and the shell then printed "Terminated" among the output.
 

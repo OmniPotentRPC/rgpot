@@ -13,6 +13,11 @@
 #include <string.h>
 
 #define BOHR_TO_ANGSTROM 0.529177210903
+#define EV_PER_HARTREE 27.211386245988
+/* The last bits of an energy depend on the compiler and the flags potlibc was
+ * built with, which move these energies by less than 1e-15 eV. The 2014 CODATA
+ * hartree instead of the 2018 one moves them by 1e-9 eV or more. */
+#define ENERGY_LIMIT_EV 1e-12
 
 typedef RgpotEnginePot *(*create_fn)(const void *, size_t, char *, size_t);
 typedef void (*destroy_fn)(RgpotEnginePot *);
@@ -84,13 +89,15 @@ static RgpotEnginePot *create(Engine *engine, const char *surface_id,
 static int reference_energy(Engine *engine, const char *surface_id,
                             uint64_t atom_count, long n_atoms,
                             const double *positions_bohr,
-                            const int *atomic_numbers, uint64_t expected_bits) {
+                            const int *atomic_numbers,
+                            double expected_hartree) {
   static const double box[9] = {
       20.0, 0.0, 0.0, 0.0, 20.0, 0.0, 0.0, 20.0,
   };
   RgpotEnginePot *pot = create(engine, surface_id, atom_count);
   double positions[24];
   double forces[24];
+  const double expected = expected_hartree * EV_PER_HARTREE;
   double energy;
   long component;
   int code;
@@ -107,10 +114,9 @@ static int reference_energy(Engine *engine, const char *surface_id,
     fprintf(stderr, "%s force returned %d\n", surface_id, code);
     return 1;
   }
-  if (bits(energy) != expected_bits) {
-    fprintf(stderr, "%s energy bits 0x%016llx, expected 0x%016llx\n",
-            surface_id, (unsigned long long)bits(energy),
-            (unsigned long long)expected_bits);
+  if (!(fabs(energy - expected) <= ENERGY_LIMIT_EV)) {
+    fprintf(stderr, "%s energy is %.17g eV, expected %.17g within %g\n",
+            surface_id, energy, expected, ENERGY_LIMIT_EV);
     return 1;
   }
   return 0;
@@ -1009,16 +1015,13 @@ int main(int argc, char **argv) {
       return 2;
     }
   }
-  /* Direct POTLIB Fortran energies in Hartree, converted by
-   * EV_PER_HARTREE: 0.005108137718625699 (FH2),
-   * 0.017902457453951443 (BrH2), and
-   * -0.18671325575959852 (variable-size VBO). */
+  /* The energies are those of the direct POTLIB Fortran, in Hartree. */
   if (reference_energy(&engine, "fh25sec", 0, 3, fh2, fh2_species,
-                       UINT64_C(0x3fc1cabc637f0856)) != 0 ||
+                       0.005108137718625699) != 0 ||
       reference_energy(&engine, "brh2leps", 0, 3, brh2, brh2_species,
-                       UINT64_C(0x3fdf2d7a109272ec)) != 0 ||
+                       0.017902457453951443) != 0 ||
       reference_energy(&engine, "vbo-beta1", 4, 4, variable,
-                       variable_species, UINT64_C(0xc01452a9f90879c8)) != 0 ||
+                       variable_species, -0.18671325575959852) != 0 ||
       hvp_arguments_are_checked(&engine) != 0 ||
       batch_is_one_call_per_system(&engine) != 0 ||
       config_size_is_extensible(&engine) != 0 ||
