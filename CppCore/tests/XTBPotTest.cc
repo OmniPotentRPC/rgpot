@@ -12,6 +12,7 @@
 // Tags: [xtb][capi] [xtb][linked] [xtb][dlopen]
 
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 #include <catch2/matchers/catch_matchers_floating_point.hpp>
 
 #include <algorithm>
@@ -749,6 +750,61 @@ TEST_CASE("XTBPot keeps the charges of SF6", "[xtb][linked][scc]") {
   (void)variance;
   REQUIRE_THAT(energy, WithinAbs(-864.0, 0.5));
   require_finite_forces(forces, 7);
+}
+
+// xtb 6.7.1 and older give a wrong GFN1 and GFN2 gradient when a bond lies
+// along an axis. The energy is right, so its slope is the reference.
+TEST_CASE("XTBPot forces are the slope of the energy for bonds on an axis",
+          "[xtb][linked][axis]") {
+  // Methanol with C-O along y, and a planar Si-O ring with d functions.
+  struct Molecule {
+    std::vector<int> z;
+    std::vector<double> x;
+  };
+  const Molecule molecules[] = {
+      {{6, 8, 1, 1, 1, 1},
+       {-0.0465, 0.6625,  0.0,    -0.0465, -0.7573, 0.0,
+        -1.0861, 0.9753,  0.0,    0.4389,  1.0712,  0.89,
+        0.4389,  1.0712,  -0.89,  0.8654,  -1.0579, 0.0}},
+      {{14, 8, 14, 8, 1, 1, 1},
+       {0.0,  0.0,  0.0, 1.6, 0.0, 0.0, 1.6, 1.7,  0.0, 0.0, 1.7,
+        0.0,  -0.9, -0.9, 0.7, 2.6, 2.4, 0.7, 2.4, -0.3, 0.1}},
+  };
+  // GFN0 has no such fault, and it stays out of this process: with xtb 6.7.1
+  // a GFN0 call shifts the GFN2 energies of every later molecule.
+  const auto method =
+      GENERATE(rgpot::GFNMethod::GFN1xTB, rgpot::GFNMethod::GFN2xTB);
+  // The molecule is wider than the small cell, which must not matter.
+  const double edge = GENERATE(60.0, 2.0);
+  rgpot::XTBConfig cfg;
+  cfg.method = method;
+  cfg.accuracy = 0.01;
+  const double cell[9] = {edge, 0.0, 0.0, 0.0, edge, 0.0, 0.0, 0.0, edge};
+  for (const Molecule &m : molecules) {
+    rgpot::XTBPot pot(cfg);
+    std::vector<double> x = m.x;
+    std::vector<double> forces(x.size());
+    std::vector<double> unused(x.size());
+    const auto energy = [&](double *f) {
+      rgpot::ForceOut out{};
+      out.F = f;
+      pot.forceImpl({m.z.size(), x.data(), m.z.data(), cell}, &out);
+      return out.energy;
+    };
+    energy(forces.data());
+    const double h = 1e-3;
+    for (size_t i = 0; i < x.size(); ++i) {
+      const double at = x[i];
+      x[i] = at + h;
+      const double up = energy(unused.data());
+      x[i] = at - h;
+      const double down = energy(unused.data());
+      x[i] = at;
+      INFO("method " << static_cast<int>(method) << " cell " << edge
+                     << " atoms " << m.z.size() << " component " << i);
+      CHECK_THAT(forces[i], WithinAbs(-(up - down) / (2.0 * h), 1e-3));
+    }
+  }
 }
 
 TEST_CASE("XTBPot hot Si10 and C10 agree with a fresh start",

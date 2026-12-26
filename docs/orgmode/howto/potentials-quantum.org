@@ -98,6 +98,15 @@ These are the steps the source takes in =CppCore/rgpot/XTBPot/XTBPot.cc=:
 - Positions and the cell are multiplied by =ANGSTROM_TO_BOHR=.
   The molecule is built with all three periodicity flags false, so the cell does
   not enter the energy.
+- With an xtb before 6.8.0, GFN1-xTB and GFN2-xTB get the molecule in a fixed
+  rotated frame, and the forces are rotated back.
+  Those versions leave a pair of orbitals with zero overlap out of the gradient,
+  so a bond along x, y or z had a force that was wrong by up to several
+  eV/Angstrom.
+  The energy does not depend on the frame.
+- With an xtb before 6.8.0, do not use GFN0-xTB and GFN2-xTB in one process.
+  Loading GFN0-xTB there changes dispersion data that GFN2-xTB shares, and every
+  later GFN2-xTB energy is shifted, by 0.25 eV for a Si13 cluster.
 - Energy in eV is the Hartree energy times =HARTREE_TO_EV=.
 - Forces are the gradient times =NEG_GRAD_TO_FORCE=.
 - A call with =ForceInput::compute_stress= set throws =std::invalid_argument=.

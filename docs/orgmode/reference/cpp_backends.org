@@ -1451,7 +1451,8 @@ void setMaxIterations(int iterations);
 - Units :: =charge= in elementary charges, =electronicTemperature= in kelvin.
 - Outputs :: the number of unpaired electrons, charge, accuracy, electronic
   temperature, SCC iteration budget and, as the engine build, the libxtb API
-  version and the method.
+  version, the method and =-turned= when the molecule goes to xtb in the rotated
+  frame that an xtb before 6.8.0 needs.
   The potential is non-periodic, so =periodic= is 0.
   =PotentialHandle::from_impl= installs them as the key of the fused cache.
 - Errors :: none.

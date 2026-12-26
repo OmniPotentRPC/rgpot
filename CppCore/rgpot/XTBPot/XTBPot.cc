@@ -72,6 +72,40 @@ constexpr double kDoubtfulGap = 1.0;    // eV
 constexpr int kAgreeingStarts = 3;
 constexpr double kSameEnergy = 1e-3; // eV
 
+// xtb before 6.8.0 leaves a pair of orbitals out of the GFN1 and GFN2
+// gradient when their overlap is zero, although its derivative is not. A
+// bond along x, y or z has such pairs by symmetry, and the force is then
+// wrong by up to several eV/Angstrom, with the right energy. The C API
+// version is 1.0.0 up to 6.7.1 and 2.0.0 from 6.8.0 on.
+bool losesAxisForces(GFNMethod method) {
+  return xtb_getAPIVersion() < 20000 &&
+         (method == GFNMethod::GFN1xTB || method == GFNMethod::GFN2xTB);
+}
+
+// The rotation such an xtb sees the molecule in: the quaternion
+// (10, 3, 5, 7), which takes no axis near another one. A small angle does
+// not do: overlaps with d orbitals grow with its square, and 1e-5 rad
+// still leaves errors of 3e-4 eV/Angstrom.
+constexpr double kTurn[3][3] = {{35.0 / 183.0, -110.0 / 183.0, 142.0 / 183.0},
+                                {170.0 / 183.0, 67.0 / 183.0, 10.0 / 183.0},
+                                {-58.0 / 183.0, 130.0 / 183.0, 115.0 / 183.0}};
+
+void turn(double *xyz, size_t n3) {
+  for (size_t i = 0; i < n3; i += 3) {
+    const double x = xyz[i], y = xyz[i + 1], z = xyz[i + 2];
+    for (size_t k = 0; k < 3; ++k)
+      xyz[i + k] = kTurn[k][0] * x + kTurn[k][1] * y + kTurn[k][2] * z;
+  }
+}
+
+void turnBack(double *xyz, size_t n3) {
+  for (size_t i = 0; i < n3; i += 3) {
+    const double x = xyz[i], y = xyz[i + 1], z = xyz[i + 2];
+    for (size_t k = 0; k < 3; ++k)
+      xyz[i + k] = kTurn[0][k] * x + kTurn[1][k] * y + kTurn[2][k] * z;
+  }
+}
+
 // Reading the log is what clears an xtb environment.
 void clearError(xtb_TEnvironment env) {
   char ignored[512];
@@ -355,7 +389,8 @@ FusedSettingsSpec XTBPot::fusedSettings() const {
   spec.warmMinGap = m_warm_min_gap;
   spec.sccMixer = "xtb";
   spec.engineBuild = "libxtb-api-" + std::to_string(xtb_getAPIVersion()) +
-                     "-method-" + std::to_string(static_cast<int>(m_config.method));
+                     "-method-" + std::to_string(static_cast<int>(m_config.method)) +
+                     (losesAxisForces(m_config.method) ? "-turned" : "");
   return spec;
 }
 
@@ -379,6 +414,10 @@ void XTBPot::forceImpl(const ForceInput &in, ForceOut *out) const {
   for (size_t i = 0; i < n3; ++i) {
     m_pos_bohr[i] = in.pos[i] * ANGSTROM_TO_BOHR;
   }
+  // The molecule is not periodic, so the cell needs no turn.
+  const bool turned = losesAxisForces(m_config.method);
+  if (turned)
+    turn(m_pos_bohr.data(), n3);
 
   double box_bohr[9];
   for (int i = 0; i < 9; ++i) {
@@ -462,6 +501,8 @@ void XTBPot::forceImpl(const ForceInput &in, ForceOut *out) const {
   for (size_t i = 0; i < n3; ++i) {
     out->F[i] *= NEG_GRAD_TO_FORCE;
   }
+  if (turned)
+    turnBack(out->F, n3);
 
   out->variance = 0.0;
   clearStress(out);
