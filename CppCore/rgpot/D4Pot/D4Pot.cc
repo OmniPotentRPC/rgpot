@@ -116,7 +116,8 @@ void D4Pot::forceImpl(const ForceInput &in, ForceOut *out) const {
   const double volume = std::abs(det3(box_bohr));
   if (p && !(volume > 0.0)) {
     throw std::invalid_argument(
-        "D4Pot: a periodic D4Config needs a box of positive volume");
+        "D4Pot: a periodic D4Config needs a box of positive volume: the "
+        "charges come from an Ewald sum, which has no open axis");
   }
   nlist::requireSeparateAtoms(in.pos, in.nAtoms, p ? in.box : nullptr,
                               "D4Pot: the force is undefined for coincident atoms");

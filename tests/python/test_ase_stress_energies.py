@@ -699,11 +699,10 @@ def _non_finite_diagonals() -> list[np.ndarray]:
 
 
 def _zero_row_overflow_cells() -> tuple[np.ndarray, np.ndarray]:
-    """Singular cells whose roundoff limit is not finite.
+    """Cells with a zero row whose other rows are too long to square.
 
-    A zero row times an overflowing product of the other two row norms
-    is not a finite limit, so comparing the stored determinant with that
-    limit does not reject the cell.
+    The roundoff limit is not finite, so comparing the stored
+    determinant with it does not reject the cell.
     """
     mixed = np.array(
         [
@@ -758,7 +757,11 @@ def _roundoff_limit(cell: np.ndarray) -> float:
         )
 
 
-def _assert_skew_singular(potential, cell: np.ndarray) -> None:
+def _assert_skew_singular(
+    potential,
+    cell: np.ndarray,
+    message: str = "periodic cell must be nonsingular",
+) -> None:
     """Two atoms raise. One atom returns energy 0.
 
     A finite positive volume records a zero stress when the call asks.
@@ -768,9 +771,9 @@ def _assert_skew_singular(potential, cell: np.ndarray) -> None:
     types = np.array([18, 18], dtype=np.int32)
     one = np.array([[0.0, 0.0, 0.0]], dtype=np.float64)
     one_type = np.array([18], dtype=np.int32)
-    with pytest.raises(ValueError, match="periodic cell must be nonsingular"):
+    with pytest.raises(ValueError, match=message):
         potential.evaluate(positions, types, cell)
-    with pytest.raises(ValueError, match="periodic cell must be nonsingular"):
+    with pytest.raises(ValueError, match=message):
         potential(positions, types, cell)
     alone = potential.evaluate(one, one_type, cell, compute_stress=True)
     assert alone["energy"] == 0.0
@@ -789,8 +792,8 @@ def test_in_process_gromacs_and_openmm_singular_cells() -> None:
 
     An all-zero box and a zero-volume orthorhombic edge return no stress
     when the atoms are distinct. Coincident atoms raise NumericalError
-    first. Rank-1, equal rows, repeated rows, a zero column and a
-    negative flat diagonal raise ValueError. One atom returns energy 0.
+    first. Rank-1, equal rows, repeated rows and a zero column raise
+    ValueError. One atom returns energy 0.
     A finite positive volume records a zero stress, and a volume that
     is not positive records no stress.
     """
@@ -815,11 +818,10 @@ def test_in_process_gromacs_and_openmm_singular_cells() -> None:
         [[2.0, 2.0, 2.0], [4.0, 4.0, 4.0], [6.0, 6.0, 6.0]],
         dtype=np.float64,
     )
-    negative_flat = np.diag([-5.0, 0.0, 5.0])
     one = np.array([[0.0, 0.0, 0.0]], dtype=np.float64)
     one_type = np.array([18], dtype=np.int32)
     coincident = np.zeros((2, 3), dtype=np.float64)
-    singular = (repeated_rows, zero_column, rank1, equal_rows, negative_flat)
+    singular = (repeated_rows, zero_column, rank1, equal_rows)
     for factory in (rgpot.rgpot_gromacs_potential, rgpot.rgpot_openmm_potential):
         potential = factory()
         assert potential.caps()["stress"] is True
@@ -846,8 +848,7 @@ def test_in_process_gromacs_and_openmm_singular_cells() -> None:
 def test_native_gromacs_and_openmm_singular_cells_raise_before_the_engine() -> None:
     """A loaded native engine is not asked to evaluate a singular skew cell.
 
-    Repeated rows, a zero column, diag(-5, 0, 5), a rank-1 cell, equal
-    rows, rank-1 cells built from one row times scalars, a rank-2 cell
+    Repeated rows, a zero column, a rank-1 cell, equal rows, rank-1 cells built from one row times scalars, a rank-2 cell
     and equal rows of size 1e200 raise ValueError from evaluate and
     __call__. A cell that reaches the engine returns stress None.
     """
@@ -875,14 +876,12 @@ def test_native_gromacs_and_openmm_singular_cells_raise_before_the_engine() -> N
         [[2.0, 2.0, 2.0], [4.0, 4.0, 4.0], [6.0, 6.0, 6.0]],
         dtype=np.float64,
     )
-    negative_flat = np.diag([-5.0, 0.0, 5.0])
     good = np.diag([10.0, 11.0, 12.0])
     one = np.array([[0.0, 0.0, 0.0]], dtype=np.float64)
     one_type = np.array([18], dtype=np.int32)
     singular = (
         repeated_rows,
         zero_column,
-        negative_flat,
         rank1,
         equal_rows,
         *_scalar_rank1_cells(),
@@ -916,6 +915,40 @@ def test_native_gromacs_and_openmm_singular_cells_raise_before_the_engine() -> N
         assert native_zero["stress"] is None
         assert native_zero["energy"] == host_zero["energy"]
         assert np.isfinite(native_zero["energy"])
+
+
+def test_gromacs_and_openmm_take_a_zero_row_as_open() -> None:
+    """A slab in a slanted cell has the energy and forces of LJPot.
+
+    One row is zero, in each of the three places. A long vector in its
+    place gives the same energy. There is no volume, so no stress.
+    A loaded native engine agrees.
+    """
+    positions = np.array([[0.0, 0.0, 0.0], [1.2, 0.4, 0.3]], dtype=np.float64)
+    types = np.array([18, 18], dtype=np.int32)
+    rows = np.array([[-5.0, 0.4, 0.2], [1.7, 5.1, -0.3], [0.6, -1.1, 5.6]])
+    makers = [{}]
+    if _native_lj_engine():
+        makers.append({"engine_path": _native_lj_engine()})
+    own = rgpot.LJPot(u0=1.0, psi=1.0, cutoff=8.0)
+    for axis in range(3):
+        slab = rows.copy()
+        slab[axis] = 0.0
+        normal = np.cross(rows[(axis + 1) % 3], rows[(axis + 2) % 3])
+        wide = rows.copy()
+        wide[axis] = 60.0 * normal / np.linalg.norm(normal)
+        reference = own.evaluate(positions, types, slab)
+        for factory in (rgpot.rgpot_gromacs_potential, rgpot.rgpot_openmm_potential):
+            for options in makers:
+                potential = factory(cutoff=8.0, **options)
+                got = potential.evaluate(positions, types, slab)
+                assert got["energy"] == pytest.approx(reference["energy"], rel=1e-12)
+                assert np.allclose(
+                    got["forces"], reference["forces"], rtol=1e-10, atol=1e-10
+                )
+                assert got["stress"] is None
+                closed = potential.evaluate(positions, types, wide)
+                assert got["energy"] == pytest.approx(closed["energy"], rel=1e-12)
 
 
 def test_scalar_rank1_cells_raise() -> None:
@@ -1078,8 +1111,9 @@ def test_non_finite_diagonals_raise() -> None:
 def test_zero_row_overflow_limit_raises() -> None:
     """A zero row with an overflowing norm product raises ValueError.
 
-    The stored determinant is zero and the roundoff limit is not finite,
-    so comparing them does not reject the cell. One atom does not raise.
+    A zero row is an open direction. The squared lengths of the other
+    two rows overflow, so the cell has no direction across them. One atom
+    does not raise.
     """
     for cell in _zero_row_overflow_cells():
         assert not _orthorhombic(cell)
@@ -1089,7 +1123,9 @@ def test_zero_row_overflow_limit_raises() -> None:
         assert not np.isfinite(limit)
         assert not (abs(_stored_determinant(cell)) <= limit)
         for factory in (rgpot.rgpot_gromacs_potential, rgpot.rgpot_openmm_potential):
-            _assert_skew_singular(factory(), cell)
+            _assert_skew_singular(
+                factory(), cell, "a periodic cell vector is zero or not finite"
+            )
 
 
 def _finite_limit_nonfinite_det_cell() -> np.ndarray:
@@ -1146,8 +1182,8 @@ def test_native_non_finite_and_zero_row_raise_before_the_engine() -> None:
     """A native engine is not asked to evaluate these cells.
 
     A non-finite diagonal raises periodic cell must be finite. A zero
-    row whose roundoff limit is not finite raises periodic cell must
-    be nonsingular.
+    row beside rows of size 1e200 raises a periodic cell vector is zero
+    or not finite.
     """
     path = _native_lj_engine()
     if not path:
@@ -1166,9 +1202,9 @@ def test_native_non_finite_and_zero_row_raise_before_the_engine() -> None:
             with pytest.raises(ValueError, match="periodic cell must be finite"):
                 potential(positions, types, cell)
         for cell in _zero_row_overflow_cells():
-            with pytest.raises(ValueError, match="periodic cell must be nonsingular"):
+            with pytest.raises(ValueError, match="a periodic cell vector is zero or not finite"):
                 potential.evaluate(positions, types, cell)
-            with pytest.raises(ValueError, match="periodic cell must be nonsingular"):
+            with pytest.raises(ValueError, match="a periodic cell vector is zero or not finite"):
                 potential(positions, types, cell)
 
 
@@ -1417,33 +1453,28 @@ def test_overflowing_row_sum_rejects_before_the_native_engine() -> None:
             potential(positions, types, cell)
 
 
-def test_finite_limit_zero_row_rejects_before_the_engine() -> None:
-    """A native engine is not called for a zero row with a finite limit.
+def test_native_engine_runs_on_a_turned_slab() -> None:
+    """A zero first row reaches the native engine as an open direction.
 
-    The cell is not orthorhombic. The stored determinant and the
-    roundoff limit are finite, the row-normalized determinant is not
-    finite, and the infinity norm is finite. MinimumImage throws
-    periodic cell must be nonsingular for these rows, so the in-process
-    call raises that message even when the zero-row check is absent.
-    The native assertion is the one that changes. One atom does not raise.
+    The rows are (0, 0, 0), (1, 0, 0) and (0, 1, 0). A first row of 60
+    Angstrom along z gives the same energy. One atom does not raise.
     """
     cell = np.array(
         [[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0]],
         dtype=np.float64,
     )
+    wide = cell.copy()
+    wide[0, 2] = 60.0
     assert not _orthorhombic(cell)
-    assert _zero_row(cell)
-    assert np.isfinite(_stored_determinant(cell))
-    assert np.isfinite(_roundoff_limit(cell))
-    assert not np.isfinite(_normalized_det(cell))
-    assert np.isfinite(_inf_norm(cell))
     positions = np.array([[0.0, 0.0, 0.0], [1.2, 0.4, 0.3]], dtype=np.float64)
     types = np.array([18, 18], dtype=np.int32)
     path = _require_native()
     for factory in (rgpot.rgpot_gromacs_potential, rgpot.rgpot_openmm_potential):
         potential = factory(engine_path=path)
-        with pytest.raises(ValueError, match="periodic cell must be nonsingular"):
-            potential.evaluate(positions, types, cell)
+        slab = potential.evaluate(positions, types, cell)
+        closed = potential.evaluate(positions, types, wide)
+        assert slab["energy"] == pytest.approx(closed["energy"], rel=1e-12)
+        assert slab["stress"] is None
         alone = potential.evaluate(positions[:1], types[:1], cell)
         assert alone["stress"] is None
 
