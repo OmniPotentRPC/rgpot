@@ -52,6 +52,43 @@ because linkcell accepts a cell determinant no smaller than =1e-18= in its own
 unit, and a diagonal cell is handed over by its edge lengths, because linkcell
 refuses a negative periodic edge.
 
+** Slanted cells
+
+One lattice has many cells: the vectors =b= and =b + 17 a= span the same one
+with =a=.
+The second cell is thin between its faces, and a search counts images by the
+distance between faces.
+In a cell written that way a search would visit many more images than the
+lattice needs, and at some slant use all the memory of the machine.
+
+So =rgpot::nlist::reduceCell= (=rgpot/nlist/ReducedCell.hpp=) looks for the
+vectors with the widest face spacings before any search.
+Those spacings are a property of the lattice.
+The cost of a search, and the point where a cell is refused as too small for the
+cutoff, are then the same for every way to write the cell.
+=Neighbours=, =Table=, =Builder=, =Walk=, the image sums, EMT, MEAM and D2 all
+use it, and a cell that has the widest spacings already is searched as it is.
+The tabulated EAM of the Rust crate does the same in =eam_table.rs=.
+The Ewald and particle-mesh sums, the charges of the in-tree D4 and the lattice
+sums of MBD take the short vectors too, because a fixed number of wave vectors
+or mesh points resolves less along a longer vector.
+
+The new vectors are integer combinations of the caller's.
+A search that hands out image indices multiplies them by those integers, so the
+caller reads indices of its own cell.
+Pair vectors, forces and the stress are Cartesian and need no change.
+An open axis is never mixed into a periodic one, because no image exists along
+it.
+A stored list keeps its integers while the cell deforms under it.
+
+Energies agree between two ways to write a cell up to the rounding of the
+vectors themselves: a short vector that is the difference of two long ones has
+lost the digits they share.
+At vectors about 1e7 times longer than the spacings nothing useful is left, and
+the cell is refused with a message that asks for shorter vectors.
+A cell that is small or thin in every description is refused with a message that
+names the cutoff, before memory is allocated for its images.
+
 =rgpot::nlist::visitHalfImages= (=rgpot/nlist/MultiImage.hpp=), which the
 tabulated EAM potentials use on a cell thinner than twice the cutoff, sums every
 image of every pair inside the cutoff, and an atom's own images.

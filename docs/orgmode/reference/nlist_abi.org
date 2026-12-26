@@ -31,17 +31,17 @@ does not depend on how many.
 
 ** Codes
 
-| Code                  | Value | =rgpot_nlist_strerror= text                                              |
-|-----------------------+-------+--------------------------------------------------------------------------|
-| =RGPOT_NLIST_OK=      |     0 | ok                                                                       |
-| =RGPOT_NLIST_ERR_ABI= |     1 | neighbour request abi or size does not match this library                |
-| =RGPOT_NLIST_NULL=    |     2 | a required neighbour pointer is null                                     |
-| =RGPOT_NLIST_CUTOFF=  |     3 | cutoff and skin must be finite and >= 0                                  |
-| =RGPOT_NLIST_BOX=     |     4 | box must be finite, and a periodic box must have positive volume         |
-| =RGPOT_NLIST_SHAPE=   |     5 | neighbour shape, shell or cut is not a supported value                   |
-| =RGPOT_NLIST_SHORT=   |     6 | neighbour buffer is shorter than the list; needed holds the full count   |
-| =RGPOT_NLIST_NOMEM=   |     7 | neighbour list allocation failed                                         |
-| =RGPOT_NLIST_SKIN=    |     8 | a positive skin needs a loose cut; a strict cut stores no buffer         |
+| Code                  | Value | =rgpot_nlist_strerror= text                                                                                                        |
+|-----------------------+-------+------------------------------------------------------------------------------------------------------------------------------------|
+| =RGPOT_NLIST_OK=      |     0 | ok                                                                                                                                 |
+| =RGPOT_NLIST_ERR_ABI= |     1 | neighbour request abi or size does not match this library                                                                          |
+| =RGPOT_NLIST_NULL=    |     2 | a required neighbour pointer is null                                                                                               |
+| =RGPOT_NLIST_CUTOFF=  |     3 | cutoff and skin must be finite and >= 0                                                                                            |
+| =RGPOT_NLIST_BOX=     |     4 | box must be finite, and a periodic box must have positive volume and vectors that are not slanted beyond the precision of a double |
+| =RGPOT_NLIST_SHAPE=   |     5 | neighbour shape, shell or cut is not a supported value                                                                             |
+| =RGPOT_NLIST_SHORT=   |     6 | neighbour buffer is shorter than the list; needed holds the full count                                                             |
+| =RGPOT_NLIST_NOMEM=   |     7 | the neighbour list does not fit in memory: the cell is too small or too thin for the cutoff                                        |
+| =RGPOT_NLIST_SKIN=    |     8 | a positive skin needs a loose cut; a strict cut stores no buffer                                                                   |
 
 The functions that take a request check it in this order.
 A null request returns =RGPOT_NLIST_NULL=.
@@ -54,7 +54,13 @@ A negative or non-finite =cutoff= or =skin= returns =RGPOT_NLIST_CUTOFF=.
 =skin > 0= with =cut= 0 returns =RGPOT_NLIST_SKIN=.
 A non-finite element of =box9=, or a zero-volume box with any periodic axis,
 returns =RGPOT_NLIST_BOX=.
+So does a box whose periodic vectors are longer than its face spacings by a
+factor near 1e7: rounding then hides the short vectors of the lattice.
 A failed allocation returns =RGPOT_NLIST_NOMEM=.
+So does a cell with more than 2^20 images of one atom within the search radius,
+or a list larger than the memory the machine has; both are refused before
+anything is allocated.
+The shifts of a list count the caller's own vectors, however slanted they are.
 
 ** Types
 

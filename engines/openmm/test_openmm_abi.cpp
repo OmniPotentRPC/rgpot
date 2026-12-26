@@ -3,16 +3,20 @@
 
 // The generic MD session ABI around the OpenMM engine: the periodic box in
 // Angstrom, the constraint force of run_langevin in eV/Angstrom, optional
-// callbacks of a short vtable, and the errors of invalid requests.
+// callbacks of a short vtable, the errors of invalid requests, and potentials
+// and sessions made on several threads.
 
 #include "rgpot/ExternalPot/external_potentials.h"
 #include "rgpot/ExternalPot/md_units.hpp"
 
 #include <openmm/CustomExternalForce.h>
 #include <openmm/CustomNonbondedForce.h>
+#include <openmm/NonbondedForce.h>
+#include <openmm/Platform.h>
 #include <openmm/System.h>
 #include <openmm/serialization/XmlSerializer.h>
 
+#include <atomic>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
@@ -21,6 +25,7 @@
 #include <sstream>
 #include <stdexcept>
 #include <string>
+#include <thread>
 #include <vector>
 
 namespace {
@@ -283,6 +288,67 @@ void check_short_vtable() {
           "a vtable without destroy was accepted");
 }
 
+// Potentials and sessions made, used and freed on several threads at once.
+void check_threads(const char *library) {
+  char error[512] = {};
+  rgpot_external_potential *first =
+      rgpot_openmm_potential(library, 1.0, 8.0, 1.0, error, sizeof(error));
+  require(first != nullptr, std::string("openmm constructor: ") + error);
+  const int platforms = OpenMM::Platform::getNumPlatforms();
+
+  OpenMM::System system;
+  system.addParticle(12.0);
+  system.addParticle(12.0);
+  auto *charges = new OpenMM::NonbondedForce();
+  charges->addParticle(1.0, 0.2, 0.5);
+  charges->addParticle(-1.0, 0.2, 0.5);
+  system.addForce(charges);
+  const std::string xml = xml_of(system);
+
+  std::atomic<int> failures{0};
+  std::vector<std::thread> threads;
+  for (int t = 0; t < 8; ++t) {
+    threads.emplace_back([&, t] {
+      const double xyz[6] = {0, 0, 0, 1.5, 0, 0};
+      const int z[2] = {1, 1};
+      const double box[9] = {20, 0, 0, 0, 20, 0, 0, 0, 20};
+      for (int i = 0; i < 25; ++i) {
+        char why[512] = {};
+        if (t % 4 == 0) {
+          rgpot_md_session *session = rgpot_md_session_create(
+              "openmm", library, xml.data(), xml.size(), "CPU", why,
+              sizeof(why));
+          double potential = 0.0;
+          failures += session == nullptr ||
+                      rgpot_md_session_set_positions(session, xyz, 6, why,
+                                                     sizeof(why)) != 0 ||
+                      rgpot_md_session_get_energy(session, &potential, nullptr,
+                                                  why, sizeof(why)) != 0;
+          rgpot_md_session_destroy(session);
+          continue;
+        }
+        rgpot_external_potential *pot =
+            rgpot_openmm_potential(library, 1.0, 8.0, 1.0, why, sizeof(why));
+        double energy = 0.0;
+        double forces[6] = {};
+        failures += pot == nullptr ||
+                    rgpot_external_potential_energy_forces(
+                        pot, xyz, z, 2, box, forces, &energy, why,
+                        sizeof(why)) != 0 ||
+                    !near(energy, -0.3203213355, 1.0e-6);
+        rgpot_external_potential_free(pot);
+      }
+    });
+  }
+  for (std::thread &thread : threads) {
+    thread.join();
+  }
+  rgpot_external_potential_free(first);
+  require(failures == 0, "a potential or session failed beside other threads");
+  require(OpenMM::Platform::getNumPlatforms() == platforms,
+          "a new potential registered the OpenMM platforms again");
+}
+
 } // namespace
 
 int main(int argc, char **argv) {
@@ -291,6 +357,7 @@ int main(int argc, char **argv) {
     check_box_in_angstrom(argv[1]);
     check_constraint_force(argv[1]);
     check_short_vtable();
+    check_threads(argv[1]);
     std::cout << "OpenMM session ABI checks passed\n";
     return EXIT_SUCCESS;
   } catch (const std::exception &failure) {

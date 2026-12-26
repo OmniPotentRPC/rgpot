@@ -43,7 +43,7 @@ void require_inputs(const CudaCoulombIn &in) {
 }
 
 void ewald_host(const CudaCoulombIn &in, double *energy, double *F) {
-  const CellGeom cell = cell_from_box(in.box);
+  const CellGeom cell = cell_from_box(short_cell(in.box).box.data());
   double ene = 0.0;
   if (F != nullptr) {
     for (std::size_t i = 0; i < 3 * in.n; ++i) {
@@ -248,7 +248,7 @@ void pme_host(const CudaCoulombIn &in, double *energy, double *F) {
   ewald_host(real, &real_e, F);
   // ewald_host added a reciprocal shell and the background. Undo those
   // and replace them with the mesh contribution.
-  const CellGeom cell = cell_from_box(in.box);
+  const CellGeom cell = cell_from_box(short_cell(in.box).box.data());
   const double ebg = -kKe * kPi * in.total * in.total / (2.0 * cell.volume * in.alpha * in.alpha);
   real_e -= ebg;
   const int mmax = 1;

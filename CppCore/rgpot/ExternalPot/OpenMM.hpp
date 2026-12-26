@@ -10,6 +10,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <memory>
+#include <shared_mutex>
 #include <string>
 #include <vector>
 
@@ -22,6 +23,33 @@ class System;
 } // namespace OpenMM
 
 namespace rgpot {
+namespace detail {
+
+/**
+ * OpenMM keeps its list of platforms and the CPU platform's list of contexts
+ * without a lock, and an evaluation with charges reads the second one. So
+ * rgpot makes and deletes one Context at a time, while none evaluates.
+ */
+struct OpenMMContextDelete {
+  void operator()(OpenMM::Context *context) const;
+};
+using OpenMMContextPtr = std::unique_ptr<OpenMM::Context, OpenMMContextDelete>;
+
+/** Loads the plugins once and throws when no platform has this name. */
+void require_openmm_platform(const std::string &name);
+
+/** Makes a Context on the named platform. */
+OpenMMContextPtr make_openmm_context(const OpenMM::System &system,
+                                     OpenMM::Integrator &integrator,
+                                     const std::string &platform);
+
+/**
+ * Hold the result while a Context computes forces or steps. Several threads
+ * can hold one at a time. Do not make or delete a Context meanwhile.
+ */
+[[nodiscard]] std::shared_lock<std::shared_mutex> openmm_evaluation();
+
+} // namespace detail
 
 /**
  * @brief Controls for an in-process OpenMM dynamics session.
