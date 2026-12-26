@@ -12,7 +12,7 @@ gmx_dropin = shared_library(
     ],
     gnu_symbol_visibility: 'hidden',
     install: not meson.is_subproject(),
-    install_rpath: get_option('prefix') / get_option('libdir'),
+    install_rpath: _rgpot_lib_rpath,
 )
 if not meson.is_subproject()
     install_headers(files('libcp2k.h'), subdir: 'rgpot' / 'gromacs')
