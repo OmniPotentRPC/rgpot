@@ -42,7 +42,15 @@ fi
 
 "${setup[@]}"
 meson compile -C "$BUILD" cxx_layout_test print_cxx_layout_stamp
+# The pixi library path can load another library ahead of the shared
+# AddressSanitizer runtime. Preload the compiler's libasan so that runtime
+# is first when CxxLayoutTest starts.
+test_env=(env)
+asan_rt="$("$cxx" -print-file-name=libasan.so)"
+if [[ "$asan_rt" == /* && -f "$asan_rt" ]]; then
+  test_env+=("LD_PRELOAD=${asan_rt}${LD_PRELOAD:+:$LD_PRELOAD}")
+fi
 # CxxLayoutTest compiles the soversion static asserts and the index lookup.
 # CxxLayoutVirtualCounts checks the virtual-function counters in the same header.
-meson test -C "$BUILD" --print-errorlogs \
+"${test_env[@]}" meson test -C "$BUILD" --print-errorlogs \
   CxxLayoutTest CxxLayoutVirtualCounts
