@@ -745,6 +745,17 @@ entry says otherwise.
   sum_i m_i recip[i].
 - Errors :: none.
 
+*** =rgpot::lr::ShortCell=
+
+- Inputs :: =short_cell(box)= takes a row-major cell of nine values.
+- Units :: Angstrom.
+- Outputs :: =box=, the vectors a reciprocal sum works in, and =partner=, the
+  caller's vector of the same rank in length for each of them.
+  The caller's vectors come back unless the shorter ones are at most as long,
+  rank by rank.
+- Errors :: =short_cell= throws =std::invalid_argument= for a null cell and for
+  one that =nlist::reduceCell= refuses.
+
 *** =rgpot::lr::Neumaier=
 
 - Inputs :: values added with =add(x)= or another accumulator.
@@ -1078,10 +1089,35 @@ The C ABI of these types is in [[file:nlist_abi.org][Neighbour-list C ABI]].
   A cell whose condition estimate would spend more than half the double
   significand is Minkowski-reduced, and a basis that is still ill-conditioned
   searches the 27 images with coefficients in -1, 0 and 1.
+  A cell with an open axis is reduced with =reduceCell=, which combines the
+  periodic vectors only.
   The static =searches()= counts the folds on the calling thread that searched
   over images.
 - Errors :: a singular or non-finite cell, or an index that does not fit in an
   =int64=, throws.
+
+*** =rgpot::nlist::ReducedCell=
+
+- Inputs :: =reduceCell(box, periodic)=, a row-major cell of nine values and
+  three periodic flags; =changeCell(box, periodic, change)= takes the nine
+  integers of an earlier reduction as well.
+- Units :: Angstrom.
+- Outputs :: the same lattice in the vectors with the widest face spacings.
+  =box= holds the vectors, =inverse= the matrix to fractional coordinates,
+  =height= the face spacings, and =change= the integers that make each vector
+  from the caller's.
+  =changed= is false when the caller's vectors were kept, bit for bit.
+  =rounding= bounds the rounding error of one step along each vector.
+  =callerShift(h, k, l)= rewrites an image of this cell as an image of the
+  caller's cell and returns false when it does not fit in an =int=.
+  =images(reach)= counts the lattice shifts within a distance.
+  The vector of an open axis is not combined with others; it is replaced by its
+  part at right angles to the periodic ones.
+- Errors :: none are thrown.
+  =refused= is true when the cell is not finite, spans no volume, or has vectors
+  longer than its face spacings by a factor near 1e7.
+  The potentials and neighbour searches then throw =std::invalid_argument= with
+  the text =kRefusedCell=.
 
 *** =rgpot::nlist::Neighbours=
 

@@ -865,7 +865,7 @@ rgpot.TersoffPot()
   =TersoffSiC: atomic number Z is neither carbon (6) nor silicon (14)=.
   An all-silicon call with a zero-volume or non-finite cell raises
   =RuntimeError=
-  =Tersoff potential failed (status 4): rgpot_neighbors: box must be finite, and a periodic box must have positive volume=.
+  =Tersoff potential failed (status 4): rgpot_neighbors: box must be finite, and a periodic box must have positive volume and vectors that are not slanted beyond the precision of a double=.
   A mixed-species call with a non-finite cell raises =ValueError=
   =periodic cell must be finite=.
   A mixed-species call with a singular skewed cell raises =ValueError=
@@ -1265,9 +1265,8 @@ rgpot.IPIPot(address, timeout_s=30.0)
   The rank-2 cell has stored determinant 2.220446049250313e-16.
   Equal rows of size 1e200 have a stored determinant that is not a number and a
   row-normalized determinant of zero, so the comparison rejects them.
-  Without that comparison the cell raises
-  =linkcell: singular or non-positive cell= and LJPot, GromacsPot and OpenMMPot
-  return no energy.
+  Without that comparison the neighbour list refuses the cell because it has no
+  volume, and LJPot, GromacsPot and OpenMMPot return no energy.
   A zero row whose other rows are size 1e200 is the zero-row case.
   In process, when more than one atom is passed, an entry that is not finite
   raises =ValueError= =periodic cell must be finite= from =evaluate= and

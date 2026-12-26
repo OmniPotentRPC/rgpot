@@ -15023,12 +15023,14 @@ for `DSF`.
 (order 3 to 16).
 `short_cutoff` and `skin` set the pair list.
 `periodic` is ignored by `DSF`.
-Keep `cutoff` below the shortest lattice vector of a periodic cell.
-With a shorter cell the pair list holds each atom with both of its own images,
-and the real-space loop counts each listed pair once.
-A rock-salt cell of 8 ions (edge 5.64 Angstrom) with `alpha` 0.30 and `cutoff`
-12 gave -34.606 eV, whereas the 64-ion cell of the example below gives the
-Madelung energy of the same crystal, -35.694 eV per 8 ions.
+`cutoff` may exceed the shortest lattice vector: a rock-salt cell of 8 ions and
+the 64-ion cell of the example below give the same energy per ion.
+`kmax` and `grid` count along the lattice vectors, so what they resolve depends
+on the lengths of the vectors.
+A cell written with slanted vectors, such as `b + 17 a` in place of `b`, is
+summed in the shorter vectors of the same lattice.
+The `grid` counts then follow the lengths: the count given for the longest
+vector goes to the longest of the shorter ones.
 The force call throws
 `std::invalid_argument` for a `cutoff` or `alpha` that is not positive, for `kmax` below 1 with `Ewald`, and for `spline_order`
 outside 3 to 16 with `SPME`.
@@ -15316,9 +15318,10 @@ for the in-tree `D4` kernel.
 Zero for `lib_disp2`, `lib_disp3` and `lib_cn` keeps the library or in-tree
 default.
 `periodic` must be true for a periodic cell, and as for `LrCoulomb` the `cutoff`
-must stay below the shortest lattice vector: for a one-species fcc argon cell of
-edge 5.26 Angstrom with `cutoff` 7, `QDO` gave -0.0907 eV per atom, while the 2
-x 2 x 2 and 3 x 3 x 3 supercells gave -0.0842 eV per atom.
+may exceed the shortest lattice vector.
+The `mbd_k` mesh divides the reciprocal vectors of the cell as it is written, so
+a mesh other than Gamma samples other points when the same lattice is written
+with other vectors.
 
 The constants of the models are in the source, not in a config field.
 
@@ -17266,6 +17269,43 @@ because linkcell accepts a cell determinant no smaller than `1e-18` in its own
 unit, and a diagonal cell is handed over by its edge lengths, because linkcell
 refuses a negative periodic edge.
 
+### Slanted cells
+
+One lattice has many cells: the vectors `b` and `b + 17 a` span the same one
+with `a`.
+The second cell is thin between its faces, and a search counts images by the
+distance between faces.
+In a cell written that way a search would visit many more images than the
+lattice needs, and at some slant use all the memory of the machine.
+
+So `rgpot::nlist::reduceCell` (`rgpot/nlist/ReducedCell.hpp`) looks for the
+vectors with the widest face spacings before any search.
+Those spacings are a property of the lattice.
+The cost of a search, and the point where a cell is refused as too small for the
+cutoff, are then the same for every way to write the cell.
+`Neighbours`, `Table`, `Builder`, `Walk`, the image sums, EMT, MEAM and D2 all
+use it, and a cell that has the widest spacings already is searched as it is.
+The tabulated EAM of the Rust crate does the same in `eam_table.rs`.
+The Ewald and particle-mesh sums, the charges of the in-tree D4 and the lattice
+sums of MBD take the short vectors too, because a fixed number of wave vectors
+or mesh points resolves less along a longer vector.
+
+The new vectors are integer combinations of the caller's.
+A search that hands out image indices multiplies them by those integers, so the
+caller reads indices of its own cell.
+Pair vectors, forces and the stress are Cartesian and need no change.
+An open axis is never mixed into a periodic one, because no image exists along
+it.
+A stored list keeps its integers while the cell deforms under it.
+
+Energies agree between two ways to write a cell up to the rounding of the
+vectors themselves: a short vector that is the difference of two long ones has
+lost the digits they share.
+At vectors about 1e7 times longer than the spacings nothing useful is left, and
+the cell is refused with a message that asks for shorter vectors.
+A cell that is small or thin in every description is refused with a message that
+names the cutoff, before memory is allocated for its images.
+
 `rgpot::nlist::visitHalfImages` (`rgpot/nlist/MultiImage.hpp`), which the
 tabulated EAM potentials use on a cell thinner than twice the cutoff, sums every
 image of every pair inside the cutoff, and an atom's own images.
@@ -18785,7 +18825,7 @@ rgpot.TersoffPot()
   `TersoffSiC: atomic number Z is neither carbon (6) nor silicon (14)`.
   An all-silicon call with a zero-volume or non-finite cell raises
   `RuntimeError`
-  `Tersoff potential failed (status 4): rgpot_neighbors: box must be finite, and a periodic box must have positive volume`.
+  `Tersoff potential failed (status 4): rgpot_neighbors: box must be finite, and a periodic box must have positive volume and vectors that are not slanted beyond the precision of a double`.
   A mixed-species call with a non-finite cell raises `ValueError`
   `periodic cell must be finite`.
   A mixed-species call with a singular skewed cell raises `ValueError`
@@ -19170,9 +19210,8 @@ rgpot.IPIPot(address, timeout_s=30.0)
   The rank-2 cell has stored determinant 2.220446049250313e-16.
   Equal rows of size 1e200 have a stored determinant that is not a number and a
   row-normalized determinant of zero, so the comparison rejects them.
-  Without that comparison the cell raises
-  `linkcell: singular or non-positive cell` and LJPot, GromacsPot and OpenMMPot
-  return no energy.
+  Without that comparison the neighbour list refuses the cell because it has no
+  volume, and LJPot, GromacsPot and OpenMMPot return no energy.
   A zero row whose other rows are size 1e200 is the zero-row case.
   In process, when more than one atom is passed, an entry that is not finite
   raises `ValueError` `periodic cell must be finite` from `evaluate` and
@@ -22759,6 +22798,8 @@ class.
   `std::invalid_argument` when `cutoff` or `alpha` is not positive, when `kmax` is below 1 with `Ewald`, and when `spline_order`
   is outside 3 to 16 with `SPME`.
   SPME raises a `grid` entry below 4 to 4.
+  A cell with slanted vectors is summed in shorter vectors of the same lattice,
+  and the `grid` counts go to them in the order of their lengths.
 
 #### `rgpot::lr::DispersionConfig`
 
@@ -24875,7 +24916,7 @@ gives the same value.
 - Errors :: An all-silicon call with atoms and a null box throws
   `std::runtime_error` `Tersoff potential failed (status 2): rgpot_neighbors: a required neighbour pointer is null`.
   An all-silicon call with atoms and a zero-volume or non-finite box throws
-  `std::runtime_error` `Tersoff potential failed (status 4): rgpot_neighbors: box must be finite, and a periodic box must have positive volume`.
+  `std::runtime_error` `Tersoff potential failed (status 4): rgpot_neighbors: box must be finite, and a periodic box must have positive volume and vectors that are not slanted beyond the precision of a double`.
   A mixed-species call with atoms and a null box throws `std::invalid_argument`
   `TersoffSiC: null cell`.
   A mixed-species call with atoms and a zero-volume orthorhombic cell leaves
@@ -28821,6 +28862,17 @@ entry says otherwise.
   sum_i m_i recip[i].
 - Errors :: none.
 
+#### `rgpot::lr::ShortCell`
+
+- Inputs :: `short_cell(box)` takes a row-major cell of nine values.
+- Units :: Angstrom.
+- Outputs :: `box`, the vectors a reciprocal sum works in, and `partner`, the
+  caller's vector of the same rank in length for each of them.
+  The caller's vectors come back unless the shorter ones are at most as long,
+  rank by rank.
+- Errors :: `short_cell` throws `std::invalid_argument` for a null cell and for
+  one that `nlist::reduceCell` refuses.
+
 #### `rgpot::lr::Neumaier`
 
 - Inputs :: values added with `add(x)` or another accumulator.
@@ -29154,10 +29206,35 @@ The C ABI of these types is in [Neighbour-list C ABI](https://rgpot.rgoswami.me/
   A cell whose condition estimate would spend more than half the double
   significand is Minkowski-reduced, and a basis that is still ill-conditioned
   searches the 27 images with coefficients in -1, 0 and 1.
+  A cell with an open axis is reduced with `reduceCell`, which combines the
+  periodic vectors only.
   The static `searches()` counts the folds on the calling thread that searched
   over images.
 - Errors :: a singular or non-finite cell, or an index that does not fit in an
   `int64`, throws.
+
+#### `rgpot::nlist::ReducedCell`
+
+- Inputs :: `reduceCell(box, periodic)`, a row-major cell of nine values and
+  three periodic flags; `changeCell(box, periodic, change)` takes the nine
+  integers of an earlier reduction as well.
+- Units :: Angstrom.
+- Outputs :: the same lattice in the vectors with the widest face spacings.
+  `box` holds the vectors, `inverse` the matrix to fractional coordinates,
+  `height` the face spacings, and `change` the integers that make each vector
+  from the caller's.
+  `changed` is false when the caller's vectors were kept, bit for bit.
+  `rounding` bounds the rounding error of one step along each vector.
+  `callerShift(h, k, l)` rewrites an image of this cell as an image of the
+  caller's cell and returns false when it does not fit in an `int`.
+  `images(reach)` counts the lattice shifts within a distance.
+  The vector of an open axis is not combined with others; it is replaced by its
+  part at right angles to the periodic ones.
+- Errors :: none are thrown.
+  `refused` is true when the cell is not finite, spans no volume, or has vectors
+  longer than its face spacings by a factor near 1e7.
+  The potentials and neighbour searches then throw `std::invalid_argument` with
+  the text `kRefusedCell`.
 
 #### `rgpot::nlist::Neighbours`
 
@@ -31409,7 +31486,7 @@ A call with no atoms does the same for any box.
 An all-silicon call with atoms and a null box throws
 `std::runtime_error` `Tersoff potential failed (status 2): rgpot_neighbors: a required neighbour pointer is null`.
 An all-silicon call with atoms and a zero-volume or non-finite box throws
-`std::runtime_error` `Tersoff potential failed (status 4): rgpot_neighbors: box must be finite, and a periodic box must have positive volume`.
+`std::runtime_error` `Tersoff potential failed (status 4): rgpot_neighbors: box must be finite, and a periodic box must have positive volume and vectors that are not slanted beyond the precision of a double`.
 A mixed-species call with atoms and a null box throws `std::invalid_argument`
 `TersoffSiC: null cell`.
 A mixed-species call with atoms and a zero-volume orthorhombic cell leaves
@@ -33639,17 +33716,17 @@ does not depend on how many.
 
 ### Codes
 
-| Code                  | Value | `rgpot_nlist_strerror` text                                              |
-|-----------------------|-------|--------------------------------------------------------------------------|
-| `RGPOT_NLIST_OK`      |     0 | ok                                                                       |
-| `RGPOT_NLIST_ERR_ABI` |     1 | neighbour request abi or size does not match this library                |
-| `RGPOT_NLIST_NULL`    |     2 | a required neighbour pointer is null                                     |
-| `RGPOT_NLIST_CUTOFF`  |     3 | cutoff and skin must be finite and >= 0                                  |
-| `RGPOT_NLIST_BOX`     |     4 | box must be finite, and a periodic box must have positive volume         |
-| `RGPOT_NLIST_SHAPE`   |     5 | neighbour shape, shell or cut is not a supported value                   |
-| `RGPOT_NLIST_SHORT`   |     6 | neighbour buffer is shorter than the list; needed holds the full count   |
-| `RGPOT_NLIST_NOMEM`   |     7 | neighbour list allocation failed                                         |
-| `RGPOT_NLIST_SKIN`    |     8 | a positive skin needs a loose cut; a strict cut stores no buffer         |
+| Code                  | Value | `rgpot_nlist_strerror` text                                                                                                        |
+|-----------------------|-------|------------------------------------------------------------------------------------------------------------------------------------|
+| `RGPOT_NLIST_OK`      |     0 | ok                                                                                                                                 |
+| `RGPOT_NLIST_ERR_ABI` |     1 | neighbour request abi or size does not match this library                                                                          |
+| `RGPOT_NLIST_NULL`    |     2 | a required neighbour pointer is null                                                                                               |
+| `RGPOT_NLIST_CUTOFF`  |     3 | cutoff and skin must be finite and >= 0                                                                                            |
+| `RGPOT_NLIST_BOX`     |     4 | box must be finite, and a periodic box must have positive volume and vectors that are not slanted beyond the precision of a double |
+| `RGPOT_NLIST_SHAPE`   |     5 | neighbour shape, shell or cut is not a supported value                                                                             |
+| `RGPOT_NLIST_SHORT`   |     6 | neighbour buffer is shorter than the list; needed holds the full count                                                             |
+| `RGPOT_NLIST_NOMEM`   |     7 | the neighbour list does not fit in memory: the cell is too small or too thin for the cutoff                                        |
+| `RGPOT_NLIST_SKIN`    |     8 | a positive skin needs a loose cut; a strict cut stores no buffer                                                                   |
 
 The functions that take a request check it in this order.
 A null request returns `RGPOT_NLIST_NULL`.
@@ -33662,7 +33739,13 @@ A negative or non-finite `cutoff` or `skin` returns `RGPOT_NLIST_CUTOFF`.
 `skin > 0` with `cut` 0 returns `RGPOT_NLIST_SKIN`.
 A non-finite element of `box9`, or a zero-volume box with any periodic axis,
 returns `RGPOT_NLIST_BOX`.
+So does a box whose periodic vectors are longer than its face spacings by a
+factor near 1e7: rounding then hides the short vectors of the lattice.
 A failed allocation returns `RGPOT_NLIST_NOMEM`.
+So does a cell with more than 2^20 images of one atom within the search radius,
+or a list larger than the memory the machine has; both are refused before
+anything is allocated.
+The shifts of a list count the caller's own vectors, however slanted they are.
 
 ### Types
 
@@ -43679,6 +43762,8 @@ On Linux the installed `rgpot-lj`, `rgpot-ipi-driver` and `rgpot-mdi`, `librgpot
 
 `MEAMPot`, `LJClusterPot` and `D2CpmdPot` throw `std::invalid_argument` for a coordinate that is NaN or infinite. They left the atom out and returned the energy of the others.
 
+A periodic cell with a negative edge and other entries that are tiny but not zero, as a rotation by 180 degrees leaves them, no longer loses neighbours. The image indices of such a cell had the wrong sign, and pairs across its faces were dropped.
+
 A potential made for one element refuses every other element. `SWPot`, `EDIPPot`, `LenoskyPot` and `StillingerWeberSi` took any atom as silicon, and `EAMAlPot` took any atom as aluminium, so a germanium crystal or a silicon cell with one copper atom got the energy of pure silicon without a message. These calls now throw `std::invalid_argument` (`ValueError` in Python) with the atom, its element and the element of the potential, in single and batch calls, and for a listed atom in the staged calls of `StillingerWeberSi`. In C++, `forceImpl` and `energyAndGradient` still take a null species pointer, which names no element, so a caller that answers for the atoms itself can pass that; `operator()` and `forceBatch` refuse it.
 
 Several threads can make, use and free OpenMM potentials and sessions at the same time.
@@ -43715,6 +43800,11 @@ The CI job that compares the vendored `rgbind.hpp` with its source repeats the d
 `RgpotRpcCalculator` no longer folds a wide structure without a cell onto itself. It sent every such structure in a 100 Angstrom cube, so a kernel that takes the nearest image saw atoms more than 50 Angstrom apart as closer: a chain of 99 Angstrom was wrong by 282 eV on `Morse`. The box now grows with the structure, and a slab or a wire with a lattice vector missing keeps its periodic vectors. Structures narrower than 50 Angstrom are sent as before.
 
 `RgpotRpcCalculator.calculate` replaces `results` as a whole. A direct call that did not ask for a stress left the stress of the previous geometry there.
+
+A periodic cell written with very slanted vectors gives the energy, forces and stress of the same lattice in short vectors, at the same cost. `rgpot-eval LJ` on four atoms with the vectors `b + 17 a` and `c + 5 a - 11 b` used all the memory of the machine and was killed, and Sutton-Chen, EMT and the tabulated EAM refused slanted forms of cells that they accept in short vectors. Every neighbour search now works in the vectors with the widest face spacings, and image indices are still those of the caller's cell.
+A cell that no choice of vectors makes usable is refused before memory is allocated: one whose vectors are so slanted that rounding hides the lattice, and one with more than 2^20 images of an atom within the cutoff.
+
+The Ewald and particle-mesh sums of `CoulombPot` and the charges of the in-tree D4 no longer lose accuracy in a cell written with slanted vectors. Their fixed number of wave vectors or mesh points was counted along the vectors as written: for four ions with `b + 17 a` in place of `b` the energy was wrong by 1.2 eV, without an error. The sums now use the shorter vectors of the same lattice, with each mesh count kept for the vector of the same rank in length. The periodic MBD gave the right energy and now takes the same time in every form of a cell.
 
 The C++ soversion of `librgpot` is 12, and a program compiled against 3.10.0 has to be compiled again. It does not load `librgpot.so.12`. `ORCACConfig` has the new field `keep_files`, and the exported `ORCACPot` constructor takes that struct by value. `nlist::NeighborList` has no pair columns, so it and `TersoffSiC`, which holds one, are smaller.
 

@@ -676,6 +676,8 @@ class.
   =std::invalid_argument= when =cutoff= or =alpha= is not positive, when =kmax= is below 1 with =Ewald=, and when =spline_order=
   is outside 3 to 16 with =SPME=.
   SPME raises a =grid= entry below 4 to 4.
+  A cell with slanted vectors is summed in shorter vectors of the same lattice,
+  and the =grid= counts go to them in the order of their lengths.
 
 *** =rgpot::lr::DispersionConfig=
 
@@ -2876,7 +2878,7 @@ gives the same value.
 - Errors :: An all-silicon call with atoms and a null box throws
   =std::runtime_error= =Tersoff potential failed (status 2): rgpot_neighbors: a required neighbour pointer is null=.
   An all-silicon call with atoms and a zero-volume or non-finite box throws
-  =std::runtime_error= =Tersoff potential failed (status 4): rgpot_neighbors: box must be finite, and a periodic box must have positive volume=.
+  =std::runtime_error= =Tersoff potential failed (status 4): rgpot_neighbors: box must be finite, and a periodic box must have positive volume and vectors that are not slanted beyond the precision of a double=.
   A mixed-species call with atoms and a null box throws =std::invalid_argument=
   =TersoffSiC: null cell=.
   A mixed-species call with atoms and a zero-volume orthorhombic cell leaves
