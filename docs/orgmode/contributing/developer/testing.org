@@ -328,3 +328,9 @@ The tutorial records those counts for unsanitized BLAS kernels.
 =tests/python/test_ase_contract.py= and =tests/python/test_qsc.py= ask the
 per-atom call for stress.
 =tests/python/test_ase_orca_box.py= expects the padded open-box side.
+The ThreadSanitizer pytest step in =.github/workflows/py-tsan.yml= runs the exit
+trap that was already set after it removes its temporary directory.
+=ci/gha/wine_wrapper.sh= unloads =winedbg=, so a Wine page fault ends the test
+instead of holding it until the timeout.
+The lazy-connection check in =CppCore/tests/BridgeStressTest.cc= uses a closed
+loopback port.

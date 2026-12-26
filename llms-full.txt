@@ -45951,6 +45951,13 @@ A result cache no longer answers one potential with the result of another that h
 
 With the result cache on, rgpot now links when RocksDB needs a newer libstdc++ than the compiler has, as conda's RocksDB does with GCC 13. The build then takes the libstdc++ that lies beside RocksDB. Meson and CMake stopped at `undefined reference to __cxa_call_terminate@CXXABI_1.3.15` before.
 
+The ThreadSanitizer pytest step keeps the exit trap that was already set, so the
+agent-ci gate still sees that step's result.
+The Wine wrapper leaves `winedbg` unloaded, so a page fault returns instead of
+waiting for the test timeout.
+`RPCClientTest` checks a failed lazy connection on a closed loopback port
+instead of a host name that waits on DNS.
+
 The classical engine now takes the `switchWidth` of a Lennard-Jones arm, so its
 energy matches the `LJPot` or `LJClusterPot` built from the same settings.
 
@@ -47032,6 +47039,12 @@ The tutorial records those counts for unsanitized BLAS kernels.
 `tests/python/test_ase_contract.py` and `tests/python/test_qsc.py` ask the
 per-atom call for stress.
 `tests/python/test_ase_orca_box.py` expects the padded open-box side.
+The ThreadSanitizer pytest step in `.github/workflows/py-tsan.yml` runs the exit
+trap that was already set after it removes its temporary directory.
+`ci/gha/wine_wrapper.sh` unloads `winedbg`, so a Wine page fault ends the test
+instead of holding it until the timeout.
+The lazy-connection check in `CppCore/tests/BridgeStressTest.cc` uses a closed
+loopback port.
 
 ---
 

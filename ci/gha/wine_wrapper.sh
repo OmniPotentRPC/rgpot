@@ -240,6 +240,15 @@ err=$(mktemp)
 hold_shell_err
 # RGPOT_WINE selects the program. The wine job leaves it unset.
 wine_bin=${RGPOT_WINE:-/usr/bin/wine}
+# An unhandled page fault starts winedbg, and winedbg holds the test
+# until meson kills it at the timeout. Leave the debugger unloaded so
+# the crash returns at once.
+case "${WINEDLLOVERRIDES:-}" in
+  *winedbg*) ;;
+  "") WINEDLLOVERRIDES='winedbg.exe=d' ;;
+  *) WINEDLLOVERRIDES="${WINEDLLOVERRIDES};winedbg.exe=d" ;;
+esac
+export WINEDLLOVERRIDES
 set +e
 # stdin is /dev/null, and fd 3 is the saved shell stderr. A child that
 # kept either one would hold the pipe meson is waiting on after this

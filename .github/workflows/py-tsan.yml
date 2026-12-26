@@ -145,7 +145,23 @@ jobs:
             exit 1
           fi
           tsan_dir="$(mktemp -d "${RUNNER_TEMP:-/tmp}/py-tsan.XXXXXX")"
-          trap 'rm -rf "${tsan_dir}"' EXIT
+          # Keep an EXIT trap that was already set. The agent-ci harness
+          # records this step's status from that trap.
+          tsan_outer_exit="$(trap -p EXIT)"
+          tsan_on_exit() {
+            local tsan_rc=$?
+            set +e
+            rm -rf "${tsan_dir}" || true
+            trap - EXIT
+            if [ -n "${tsan_outer_exit}" ]; then
+              eval "set -- ${tsan_outer_exit#trap }"
+              if [ "${1:-}" = "--" ]; then shift; fi
+              (exit "${tsan_rc}")
+              eval "${1:-}"
+            fi
+            exit "${tsan_rc}"
+          }
+          trap tsan_on_exit EXIT
           cat > "${tsan_dir}/run.sh" << 'EOF'
           #!/usr/bin/env bash
           set -euo pipefail

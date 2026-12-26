@@ -52,8 +52,10 @@ TEST_CASE("Bridge Lifecycle and Robustness", "[bridge][core]") {
   }
 
   SECTION("Lazy Connection Failure") {
-    // A syntactically valid host returns a handle (Lazy Connection)
-    PotClient *client = pot_client_init("invalid_host_xyz", 9999);
+    // A syntactically valid host returns a handle (Lazy Connection).
+    // A closed loopback port refuses at once. A name that does not
+    // resolve waits on DNS and can outlast the test timeout.
+    PotClient *client = pot_client_init("127.0.0.1", 1);
     REQUIRE(client != nullptr);
 
     // The connection failure should be caught during the first calculation
