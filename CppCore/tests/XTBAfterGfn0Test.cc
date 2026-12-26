@@ -2,8 +2,8 @@
 // Copyright 2023--present rgpot developers
 //
 // xtb before 6.8.0 changes the dispersion data of GFN2 for the whole process
-// when GFN0 is loaded. This program is one test case, because the order of
-// the loads is what it checks.
+// when GFN0 is loaded. The order of the loads is what this program checks,
+// so each test case needs a process of its own.
 
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/matchers/catch_matchers_floating_point.hpp>
@@ -53,7 +53,7 @@ template <class Pot> double energy(Pot &pot, const Molecule &m) {
 } // namespace
 
 TEST_CASE("GFN2 loaded after GFN0 has the right energy or is refused",
-          "[xtb][gfn0]") {
+          "[xtb][gfn0][loaded]") {
   constexpr double kTol = 1e-6;
   const bool shared_data = xtb_getAPIVersion() < 20000;
 
@@ -103,4 +103,22 @@ TEST_CASE("GFN2 loaded after GFN0 has the right energy or is refused",
                           ContainsSubstring("6.8.0"));
   else
     CHECK_THAT(energy(engine_gfn2, kSilane), WithinAbs(gfn2, kTol));
+}
+
+// XTBPATH leads nowhere here. xtb before 6.8.0 then has no parameters for GFN0
+// and stops before it changes the data of GFN2.
+TEST_CASE("GFN2 has the right energy after a GFN0 without parameters",
+          "[xtb][gfn0][no_file]") {
+  rgpot::XTBPot early(with(GFNMethod::GFN2xTB));
+  const double gfn2 = energy(early, kSilane);
+
+  rgpot::XTBPot gfn0(with(GFNMethod::GFN0xTB));
+  if (xtb_getAPIVersion() < 20000)
+    CHECK_THROWS_WITH(energy(gfn0, kSilane),
+                      ContainsSubstring("param_gfn0-xtb.txt not found"));
+  else
+    energy(gfn0, kSilane);
+
+  rgpot::XTBPot late(with(GFNMethod::GFN2xTB));
+  CHECK_THAT(energy(late, kSilane), WithinAbs(gfn2, 1e-6));
 }

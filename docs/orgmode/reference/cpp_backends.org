@@ -1310,8 +1310,9 @@ explicit XTBPot(const XTBConfig &config);
   =std::runtime_error=, when the SCC does not converge or ends in a doubtful
   state and the rescue below does not help, =rgpot::Gfn2AfterGfn0= when an xtb
   before 6.8.0 has loaded GFN0-xTB in this process and GFN2-xTB is to be loaded,
-  and =std::runtime_error= when the handles are missing, =xtb_newMolecule= fails, another single point
-  failure occurs, or the energy or gradient is not finite.
+  and =std::runtime_error= when the handles are missing, =xtb_newMolecule= fails,
+  xtb cannot load the method, another single point failure occurs, or the energy
+  or gradient is not finite.
   After such a failure the handles are replaced.
   =Gfn2AfterGfn0= replaces nothing, so a potential that already had GFN2-xTB for
   another composition still answers for that one.

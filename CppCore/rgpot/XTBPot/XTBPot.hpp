@@ -125,7 +125,8 @@ private:
   mutable std::vector<double> m_orbital_buffer;
 
   void initHandles() const;
-  void loadParametrisation() const;
+  //! Returns what xtb reports when the load fails, and nothing otherwise.
+  std::string loadParametrisation() const;
   void freshResults() const;
   void discardAfterFailure() const;
   /// HOMO-LUMO gap of the results object in eV. Infinite when the method

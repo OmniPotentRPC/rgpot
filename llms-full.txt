@@ -12382,6 +12382,9 @@ These are the steps the source takes in `CppCore/rgpot/XTBPot/XTBPot.cc`:
   xtb 6.8.
   GFN1-xTB, GFN-FF and a GFN2-xTB calculator that was loaded earlier are not
   affected, and `potserv` runs one method for each process.
+  Those versions also need `XTBPATH` to find the parameter file of GFN0-xTB.
+  Without the file GFN0-xTB cannot be loaded, the error names the file, and
+  GFN2-xTB still works.
 - Energy in eV is the Hartree energy times `HARTREE_TO_EV`.
 - Forces are the gradient times `NEG_GRAD_TO_FORCE`.
 - A call with `ForceInput::compute_stress` set throws `std::invalid_argument`.
@@ -26250,8 +26253,9 @@ explicit XTBPot(const XTBConfig &config);
   `std::runtime_error`, when the SCC does not converge or ends in a doubtful
   state and the rescue below does not help, `rgpot::Gfn2AfterGfn0` when an xtb
   before 6.8.0 has loaded GFN0-xTB in this process and GFN2-xTB is to be loaded,
-  and `std::runtime_error` when the handles are missing, `xtb_newMolecule` fails, another single point
-  failure occurs, or the energy or gradient is not finite.
+  and `std::runtime_error` when the handles are missing, `xtb_newMolecule` fails,
+  xtb cannot load the method, another single point failure occurs, or the energy
+  or gradient is not finite.
   After such a failure the handles are replaced.
   `Gfn2AfterGfn0` replaces nothing, so a potential that already had GFN2-xTB for
   another composition still answers for that one.
@@ -43891,6 +43895,8 @@ A metatomic or UMA package that imports vesin still brings that wheel itself.
 
 `XTBPot` no longer returns a false electronic state of a cluster without a gap. A restart from smeared occupations could settle 40 to 60 eV below the physical energy, with more than two electrons moved onto one atom, and was accepted unchecked. xtb 6.8.0 also reaches such states from its own guess. A GFN1 or GFN2 result with a charge above 1.5 e on one atom and a gap below 1 eV is now solved again from smeared occupations, and `SccNotConverged` is thrown when no start confirms it.
 xtb's own guess now gets all of `max_iterations`, and the restart tries six temperatures instead of three, so more hot clusters converge. A cluster that needs the restart can take longer, up to five times in tests with xtb 6.7.1.
+
+With xtb 6.7.1 and older, `XTBPot` no longer refuses GFN2-xTB after a GFN0-xTB call that failed because its parameter file is missing. Such a call changes no data, so the GFN2-xTB energy is right. The error of the failed call now names the missing file instead of saying that no calculator is loaded.
 
 `XTBPot` refuses to load GFN2-xTB after GFN0-xTB in the same process with xtb 6.7.1 and older. There, loading GFN0-xTB changes dispersion data that GFN2-xTB reads, so the later GFN2-xTB energies were wrong without a warning, by 0.25 eV for a Si13 cluster. The error says to use a new process or xtb 6.8. GFN1-xTB, GFN-FF and a GFN2-xTB calculator that was loaded before GFN0-xTB still work, and nothing changes with xtb 6.8.0.
 

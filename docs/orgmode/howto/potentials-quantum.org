@@ -112,6 +112,9 @@ These are the steps the source takes in =CppCore/rgpot/XTBPot/XTBPot.cc=:
   xtb 6.8.
   GFN1-xTB, GFN-FF and a GFN2-xTB calculator that was loaded earlier are not
   affected, and =potserv= runs one method for each process.
+  Those versions also need =XTBPATH= to find the parameter file of GFN0-xTB.
+  Without the file GFN0-xTB cannot be loaded, the error names the file, and
+  GFN2-xTB still works.
 - Energy in eV is the Hartree energy times =HARTREE_TO_EV=.
 - Forces are the gradient times =NEG_GRAD_TO_FORCE=.
 - A call with =ForceInput::compute_stress= set throws =std::invalid_argument=.

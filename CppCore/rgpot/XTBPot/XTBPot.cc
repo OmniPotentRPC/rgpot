@@ -134,6 +134,13 @@ void turnBack(double *xyz, size_t n3) {
 }
 
 // Reading the log is what clears an xtb environment.
+std::string takeError(xtb_TEnvironment env) {
+  char text[512] = {};
+  int length = static_cast<int>(sizeof(text));
+  xtb_getError(env, text, &length);
+  return std::string("xTB Error: ") + text;
+}
+
 void clearError(xtb_TEnvironment env) {
   char ignored[512];
   int ignored_len = static_cast<int>(sizeof(ignored));
@@ -202,7 +209,7 @@ XTBPot::~XTBPot() {
   }
 }
 
-void XTBPot::loadParametrisation() const {
+std::string XTBPot::loadParametrisation() const {
   switch (m_config.method) {
   case GFNMethod::GFNFF:
     xtb_loadGFNFF(m_env, m_mol, m_calc, nullptr);
@@ -217,9 +224,13 @@ void XTBPot::loadParametrisation() const {
     xtb_loadGFN2xTB(m_env, m_mol, m_calc, nullptr);
     break;
   }
+  // The setters would log errors of their own and hide this one.
+  if (xtb_checkEnvironment(m_env) != 0)
+    return takeError(m_env);
   xtb_setAccuracy(m_env, m_calc, m_config.accuracy);
   xtb_setElectronicTemp(m_env, m_calc, m_config.electronic_temperature);
   xtb_setMaxIter(m_env, m_calc, m_config.max_iterations);
+  return {};
 }
 
 void XTBPot::freshResults() const {
@@ -268,11 +279,9 @@ bool XTBPot::singlepoint(std::string *error) const {
   xtb_singlepoint(m_env, m_mol, m_calc, m_res);
   if (xtb_checkEnvironment(m_env) == 0)
     return true;
-  char err_msg[512] = {};
-  int err_len = static_cast<int>(sizeof(err_msg));
-  xtb_getError(m_env, err_msg, &err_len);
+  const std::string message = takeError(m_env);
   if (error)
-    *error = std::string("xTB Error: ") + err_msg;
+    *error = message;
   return false;
 }
 
@@ -525,9 +534,16 @@ void XTBPot::forceImpl(const ForceInput &in, ForceOut *out) const {
                             &uhf, box_bohr, periodicity);
     if (!m_mol)
       throw std::runtime_error("xTB Error: xtb_newMolecule failed");
-    if (loading && m_config.method == GFNMethod::GFN0xTB)
+    const std::string failure = loadParametrisation();
+    // Without its parameter file GFN0 stops before it changes anything. Any
+    // other failure can come after the change.
+    if (loading && m_config.method == GFNMethod::GFN0xTB &&
+        failure.find("param_gfn0-xtb.txt not found!") == std::string::npos)
       detail::xtb_loads.gfn0 = true;
-    loadParametrisation();
+    if (!failure.empty()) {
+      discardAfterFailure();
+      throw std::runtime_error(failure);
+    }
     m_initialized = true;
   } else {
     xtb_updateMolecule(m_env, m_mol, m_pos_bohr.data(), box_bohr);
