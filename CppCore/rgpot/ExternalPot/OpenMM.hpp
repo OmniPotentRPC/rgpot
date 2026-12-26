@@ -95,7 +95,7 @@ struct OpenMMState {
 };
 
 /**
- * @brief In-process OpenMM projected-BAOAB and Verlet NVE session.
+ * @brief In-process OpenMM projected-BAOAB and velocity Verlet NVE session.
  *
  * Langevin steps run the shared md::ProjectedLangevin driver on the OpenMM
  * Context: BAOAB splitting on a full 3N-dimensional hyperplane in Cartesian
@@ -122,11 +122,14 @@ public:
   [[nodiscard]] std::vector<double> masses() const;
 
   void setPositions(const std::vector<OpenMM::Vec3> &positions);
+  /** Set the velocities at the time of the positions. state() returns them so,
+   * and the kinetic energy is theirs. */
   void setVelocities(const std::vector<OpenMM::Vec3> &velocities);
 
-  /** Advance unconstrained NVE Verlet dynamics using the configured step size. */
+  /** Advance NVE velocity Verlet dynamics with the configured step size. Only
+   * the distance constraints of the System hold. */
   void stepNVE(int steps);
-  /** Advance unconstrained NVE Verlet dynamics with an explicit time step (ps). */
+  /** Advance NVE velocity Verlet dynamics with an explicit time step (ps). */
   void stepNVE(double time_step, size_t steps);
 
   /**
