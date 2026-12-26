@@ -707,10 +707,11 @@ TEST_CASE("XTBDlopen session matches a fresh start on hot Si13",
   check_hot_si13(make_dlopen);
 }
 
-// xtb 6.8.0 no longer damps the charge iterator of a cluster without a gap.
-// From its own guess it then stops at -631.8 eV, with -2.6 e on the central
-// atom, for most copies of the Si13 minimum that are displaced by a
-// thousandth of an Angstrom. The energy of the minimum is -587.054 eV.
+// The charge iterator of xtb 6.8.0 gives the atomic quadrupoles another weight
+// than that of 6.7.1. From its own guess it then stops at -631.8 eV, with
+// -2.6 e on the central atom, for most copies of the Si13 minimum that are
+// displaced by a thousandth of an Angstrom. The energy of the minimum is
+// -587.054 eV.
 TEST_CASE("XTBPot refuses the false state of displaced Si13",
           "[xtb][linked][scc][hot]") {
   using namespace rgpot_test_hot;
