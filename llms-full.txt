@@ -44488,6 +44488,12 @@ half list by exchanging one scalar density `rho_i` per atom.
 in two passes over the pairs, including the embedding curvature term
 `F''(rho_i) (d rho_i / dt)`, with zero force calls.
 
+A call on fewer than `QSCPot::kTeamMinAtoms` atoms runs on the calling thread.
+From there up each atom adds the terms of its row in index order on any thread
+count.
+When the call has at least the atoms `QSCPot::kTeamFrom` asks of the
+`OMP_NUM_THREADS` threads, a team splits the atoms into runs.
+
 ```cpp
 #include <cstdio>
 
@@ -46205,6 +46211,8 @@ Pure elements agree with eOn's `QSC` class to rounding; mixtures follow the publ
 
 Added generated reference data for the QSC potential under `CppCore/tests/data/qsc/` with their generators in `scripts/qsc_reference/`: energies and forces of the real eOn `QSC` class from a pinned source snapshot for pure elements, and a 50-digit evaluation of the published equations (energy, forces and stress) for mixtures, cross-checked against LAMMPS `pair_style eam/fs`.
 `QSCPotTest` and `tests/python/test_qsc_reference.py` compare `QSCPot` with both at 1e-12 relative.
+
+`QSCPot` opens a thread team from its own `kTeamFrom`, and from `QSCPot::kTeamMinAtoms` it adds each atom's terms in row order on any thread count.
 
 The reduced Python build removes a leftover `/tmp/rgpot-reduced-build` before it configures Meson, so a later free-threaded interpreter does not reuse a directory from another Meson.
 

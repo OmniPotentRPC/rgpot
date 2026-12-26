@@ -562,10 +562,12 @@ void QSCPot::compute(const ForceInput &in, ForceOut *out,
     }
   };
 
-  const bool stream = !all_images && neighbours_.streaming();
-  const bool rows = !all_images && n_size >= kTeamMinAtoms;
-  const int nt = nlist::teamSize(n_size);
-  const bool by_row = rows && (nt > 1 || (stream && !neighbours_.allPairs()));
+  const bool rows = !all_images && n_size >= QSCPot::kTeamMinAtoms;
+  const int nt =
+      nlist::teamSize(n_size, QSCPot::kTeamMinAtoms, QSCPot::kTeamFrom);
+  // From the floor on, one thread walks the rows too, so every thread
+  // count adds the terms in the same order.
+  const bool by_row = rows;
 
   const std::size_t n_species = table->elements.size();
   const ElementSpec *elems = table->elements.data();

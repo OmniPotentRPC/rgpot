@@ -146,6 +146,15 @@ System cluster(std::size_t n, double a, int z) {
   return s;
 }
 
+// Species from `table` in a fixed irregular order, so that most neighbour
+// pairs have two different species (s_lo != s_hi).
+System alloy(System s, const std::vector<int> &table) {
+  for (std::size_t k = 0; k < s.z.size(); ++k) {
+    s.z[k] = table[(7 * k + k / 5) % table.size()];
+  }
+  return s;
+}
+
 // The first `n` atoms of `s`, in the same cell.
 System first(const System &s, std::size_t n) {
   System out;

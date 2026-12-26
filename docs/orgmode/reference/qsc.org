@@ -173,6 +173,12 @@ half list by exchanging one scalar density =rho_i= per atom.
 in two passes over the pairs, including the embedding curvature term
 =F''(rho_i) (d rho_i / dt)=, with zero force calls.
 
+A call on fewer than =QSCPot::kTeamMinAtoms= atoms runs on the calling thread.
+From there up each atom adds the terms of its row in index order on any thread
+count.
+When the call has at least the atoms =QSCPot::kTeamFrom= asks of the
+=OMP_NUM_THREADS= threads, a team splits the atoms into runs.
+
 #+attr_rgpot: run link=rgpot
 #+begin_src cpp
 #include <cstdio>

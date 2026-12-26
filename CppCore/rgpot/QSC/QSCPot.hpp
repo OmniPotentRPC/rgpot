@@ -209,6 +209,13 @@ public:
    */
   void setNeighbourMode(nlist::Mode mode) noexcept { mode_ = mode; }
 
+  /// Atoms from which a call adds its terms atom by atom in index order,
+  /// on any thread count: the least in kTeamFrom.
+  static constexpr std::size_t kTeamMinAtoms = 64;
+  /// Atoms from which a team of two threads opens, of three, and of four
+  /// or more. The same counts as SuttonChenPot.
+  static constexpr TeamFrom kTeamFrom{kNoTeam, 2048, kTeamMinAtoms};
+
   /**
    * @brief Reports whether the last force call reused its stored Verlet list.
    * @return True when the stored list was reused.
