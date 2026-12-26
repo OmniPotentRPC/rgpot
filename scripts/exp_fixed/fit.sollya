@@ -9,3 +9,4 @@ for i from 2 to 11 do print(coeff(p, i));
 display = decimal;
 e = supnorm(p, exp(x), I, relative, 2^-40);
 print("relative approximation error <=", sup(e));
+quit;
