@@ -30,6 +30,12 @@ TEST_CASE("Sutton-Chen sums every periodic image", "[SuttonChen][images]") {
                             "sutton_chen");
 }
 
+TEST_CASE("Sutton-Chen sums every image of a slab and a wire",
+          "[SuttonChen][images]") {
+  rgpot::SuttonChenConfig gold = periodicGold();
+  image_sums::requireOpenRows(rgpot::SuttonChenPot(gold), "sutton_chen");
+}
+
 TEST_CASE("The C entry of Sutton-Chen sums every periodic image",
           "[SuttonChen][images]") {
   using Catch::Matchers::WithinAbs;

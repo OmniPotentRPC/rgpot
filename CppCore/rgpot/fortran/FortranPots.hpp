@@ -55,9 +55,12 @@ private:
   void *m_handle;
 };
 
-#define RGPOT_FORTRAN_POT_CLASS(ClassName, PotTypeValue)                       \
+/// @p Range is @c kRange, the distance beyond which two atoms do not
+/// interact, in Angstrom.
+#define RGPOT_FORTRAN_POT_CLASS(ClassName, PotTypeValue, Range)                \
   class ClassName : public Potential<ClassName> {                              \
   public:                                                                      \
+    static constexpr double kRange = Range;                                    \
     ClassName() : Potential(PotType::PotTypeValue) {}                          \
     void forceImpl(const ForceInput &in, ForceOut *out) const override;        \
     [[nodiscard]] PotCaps caps() const noexcept override {                     \
@@ -65,13 +68,13 @@ private:
               .perImageInstances = true};                                      \
     }                                                                          \
     /* Version of the numerics. The result cache keys on it. */                \
-    [[nodiscard]] uint64_t paramsKey() const noexcept override { return 3; }   \
+    [[nodiscard]] uint64_t paramsKey() const noexcept override { return 4; }   \
                                                                                \
   private:                                                                     \
     FortranWorkspace m_ws;                                                     \
   }
 
-RGPOT_FORTRAN_POT_CLASS(EDIPPot, EDIP);
+RGPOT_FORTRAN_POT_CLASS(EDIPPot, EDIP, 3.1213820);
 
 /// Embedded-atom aluminium (PotType::EAMAl), atomic number 13.
 /// When ForceInput::compute_stress is set, the call publishes the Cauchy
@@ -80,6 +83,8 @@ RGPOT_FORTRAN_POT_CLASS(EDIPPot, EDIP);
 /// at 0.
 class EAMAlPot : public Potential<EAMAlPot> {
 public:
+  /// Distance beyond which two atoms do not interact, in Angstrom.
+  static constexpr double kRange = 7.1;
   EAMAlPot() : Potential(PotType::EAMAl) {}
   void forceImpl(const ForceInput &in, ForceOut *out) const override;
   [[nodiscard]] PotCaps caps() const noexcept override {
@@ -101,6 +106,8 @@ private:
 /// at 0.
 class FeHePot : public Potential<FeHePot> {
 public:
+  /// Distance beyond which two atoms do not interact, in Angstrom.
+  static constexpr double kRange = 5.4;
   FeHePot() : Potential(PotType::FeHe) {}
   void forceImpl(const ForceInput &in, ForceOut *out) const override;
   [[nodiscard]] PotCaps caps() const noexcept override {
@@ -115,7 +122,8 @@ private:
   FortranWorkspace m_ws;
 };
 
-RGPOT_FORTRAN_POT_CLASS(WaterHPot, WaterH);
+/// Without a cutoff: each leg takes its nearest image.
+RGPOT_FORTRAN_POT_CLASS(WaterHPot, WaterH, 0.0);
 
 #undef RGPOT_FORTRAN_POT_CLASS
 
@@ -126,6 +134,8 @@ RGPOT_FORTRAN_POT_CLASS(WaterHPot, WaterH);
 /// A force-only call skips the virial and leaves has_stress at 0.
 class LenoskyPot : public Potential<LenoskyPot> {
 public:
+  /// Distance beyond which two atoms do not interact, in Angstrom.
+  static constexpr double kRange = 4.5;
   LenoskyPot() : Potential(PotType::LenoskySi) {}
   void forceImpl(const ForceInput &in, ForceOut *out) const override;
   /// Batched forces, energy and optional stress, with the same opt-in flag.
@@ -150,6 +160,8 @@ private:
 /// has_stress at 0.
 class CuH2Pot : public Potential<CuH2Pot> {
 public:
+  /// Distance beyond which two atoms do not interact, in Angstrom.
+  static constexpr double kRange = 6.1;
   CuH2Pot() : Potential(PotType::CuH2) {}
   void forceImpl(const ForceInput &in, ForceOut *out) const override;
   /// @f$H v@f$ from the pair, density and embedding second derivatives.
@@ -175,6 +187,8 @@ private:
 /// 1.06767385 is untraced; see rgpot_sw.f90.
 class SWPot : public Potential<SWPot> {
 public:
+  /// Distance beyond which two atoms do not interact, in Angstrom.
+  static constexpr double kRange = 1.8 * 2.0951;
   SWPot() : Potential(PotType::SWSi) {}
   /// Forces and energy. When ForceInput::compute_stress is set, the
   /// call also publishes the Cauchy stress sigma = (1/V) dE/dε in
@@ -207,6 +221,8 @@ private:
 /// tensor before the kernel, with status RGPOT_INVALID_PARAMETER.
 class TersoffPot : public Potential<TersoffPot> {
 public:
+  /// Distance beyond which two atoms do not interact, in Angstrom.
+  static constexpr double kRange = 3.0;
   TersoffPot() : Potential(PotType::TersoffSi) {}
   void forceImpl(const ForceInput &in, ForceOut *out) const override;
   [[nodiscard]] PotCaps caps() const noexcept override {

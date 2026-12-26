@@ -129,7 +129,7 @@ public:
 private:
   /// Same version as LJPot. Equal parameters keep equal keys; the cache
   /// separates the two kernels by PotType.
-  static constexpr uint64_t kKernelVersion = 3;
+  static constexpr uint64_t kKernelVersion = 4;
 
   void compute(const ForceInput &in, ForceOut *out,
                const PerAtomOut *atoms) const;

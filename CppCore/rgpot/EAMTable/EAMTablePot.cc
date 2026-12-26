@@ -28,6 +28,7 @@
 
 #include "rgpot/EAMTable/EAMTablePot.hpp"
 #include "rgpot/PairEval.hpp"
+#include "rgpot/nlist/ClosedInput.hpp"
 #include "rgpot/nlist/NeighbourList.hpp"
 #include "rgpot/stress.hpp"
 
@@ -375,7 +376,8 @@ void EAMTablePot::forceImpl(const ForceInput &in, ForceOut *out) const {
 void EAMTablePot::forcePerAtom(const ForceInput &in, ForceOut *out,
                                const PerAtomOut &atoms) const {
   guardForceCall(in, out, kernelNeedsCell(*this));
-  if (m_periodic && !(cellVolume(in.box) > 0.0)) {
+  if (m_periodic && !nlist::partlyOpen(in.box) &&
+      !(cellVolume(in.box) > 0.0)) {
     bad("periodic evaluation needs a cell");
   }
   clearPerAtom(atoms, in.nAtoms);
@@ -384,6 +386,14 @@ void EAMTablePot::forcePerAtom(const ForceInput &in, ForceOut *out,
 
 void EAMTablePot::compute(const ForceInput &in, ForceOut *out,
                           const PerAtomOut *atoms) const {
+  if (m_periodic) {
+    const nlist::ClosedInput closed(in, m_table.cutoff);
+    if (closed.changed()) {
+      compute(closed.get(), out, atoms);
+      clearStress(out);
+      return;
+    }
+  }
   const double *box = in.box;
   double vol = 0.0;
   if (m_periodic) {

@@ -36,6 +36,7 @@
 #include "rgpot/SuttonChen/SuttonChenPot.hpp"
 #include "rgpot/SuttonChen/detail/SuttonChenTerms.hpp"
 #include "rgpot/SuttonChen/detail/SuttonChenWorkspaceSnapshot.hpp"
+#include "rgpot/nlist/ClosedInput.hpp"
 #include "rgpot/nlist/MultiImage.hpp"
 #include "rgpot/nlist/NeighbourList.hpp"
 #include "rgpot/stress.hpp"
@@ -379,6 +380,14 @@ void SuttonChenPot::forcePerAtom(const ForceInput &in, ForceOut *out,
 
 void SuttonChenPot::compute(const ForceInput &in, ForceOut *out,
                             const PerAtomOut *atoms) const {
+  if (m_config.periodic) {
+    const nlist::ClosedInput closed(in, m_config.cutoff);
+    if (closed.changed()) {
+      compute(closed.get(), out, atoms);
+      clearStress(out);
+      return;
+    }
+  }
   const auto n_atoms = static_cast<long>(in.nAtoms);
   double *F = out->F;
   out->energy = 0.0;

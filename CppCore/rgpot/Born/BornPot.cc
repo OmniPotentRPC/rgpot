@@ -26,6 +26,7 @@
 // clang-format on
 
 #include "rgpot/Born/BornPot.hpp"
+#include "rgpot/nlist/ClosedInput.hpp"
 #include "rgpot/nlist/NeighbourList.hpp"
 #include "rgpot/stress.hpp"
 
@@ -227,8 +228,10 @@ void BornPot::forcePerAtom(const ForceInput &in, ForceOut *out,
   compute(in, out, &atoms);
 }
 
-void BornPot::compute(const ForceInput &in, ForceOut *out,
+void BornPot::compute(const ForceInput &given, ForceOut *out,
                       const PerAtomOut *atoms) const {
+  const nlist::ClosedInput closed(given, m_cutoff);
+  const ForceInput &in = closed.get();
   if (cutoffPastHalfFace(in.box)) {
     computeAllImages(in, out, atoms);
     return;

@@ -25,6 +25,7 @@
 #include "rgpot/KeptPotential.hpp"
 #include "rgpot/LennardJones/LJPairEnergy.hpp"
 #include "rgpot/PairHessian.hpp"
+#include "rgpot/nlist/ClosedInput.hpp"
 #include "rgpot/nlist/NeighbourList.hpp"
 #include "rgpot/nlist/PairSum.hpp"
 #include "rgpot/stress.hpp"
@@ -198,8 +199,10 @@ void LJPot::noteNeighbours(const ForceInput &in) const {
       });
 }
 
-void LJPot::compute(const ForceInput &in, ForceOut *out,
+void LJPot::compute(const ForceInput &given, ForceOut *out,
                     const PerAtomOut *atoms) const {
+  const nlist::ClosedInput closed(given, cuttOffR);
+  const ForceInput &in = closed.get();
   if (cutoffPastHalfFace(in.box)) {
     computeAllImages(in, out, atoms);
     return;
@@ -260,8 +263,10 @@ void LJPot::compute(const ForceInput &in, ForceOut *out,
  * @f$\phi' = V' S + V S'@f$ and @f$\phi'' = V'' S + 2 V' S' + V S''@f$.
  * @a v and @a hv must not overlap (`hv` is zeroed up front).
  */
-void LJPot::hessianVectorImpl(const ForceInput &in, const double *v,
+void LJPot::hessianVectorImpl(const ForceInput &given, const double *v,
                               double *hv) const {
+  const nlist::ClosedInput closed(given, cuttOffR);
+  const ForceInput &in = closed.get();
   if (cutoffPastHalfFace(in.box)) {
     hessianVectorAllImages(in, v, hv);
     return;
@@ -318,7 +323,9 @@ void LJPot::hessianVectorImpl(const ForceInput &in, const double *v,
  * The blocks are @c pair_hessian::radial of the @f$\phi'@f$ and
  * @f$\phi''@f$ that @c hessianVectorImpl contracts with the direction.
  */
-void LJPot::hessianImpl(const ForceInput &in, double *h) const {
+void LJPot::hessianImpl(const ForceInput &given, double *h) const {
+  const nlist::ClosedInput closed(given, cuttOffR);
+  const ForceInput &in = closed.get();
   if (cutoffPastHalfFace(in.box)) {
     hessianAllImages(in, h);
     return;
@@ -352,7 +359,9 @@ void LJPot::hessianImpl(const ForceInput &in, double *h) const {
                });
 }
 
-void LJPot::hessianAdImpl(const ForceInput &in, double *h) const {
+void LJPot::hessianAdImpl(const ForceInput &given, double *h) const {
+  const nlist::ClosedInput closed(given, cuttOffR);
+  const ForceInput &in = closed.get();
   if (cutoffPastHalfFace(in.box)) {
     hessianAdAllImages(in, h);
     return;
@@ -381,8 +390,10 @@ void LJPot::hessianAdImpl(const ForceInput &in, double *h) const {
                });
 }
 
-void LJPot::hessianVectorAdImpl(const ForceInput &in, const double *v,
+void LJPot::hessianVectorAdImpl(const ForceInput &given, const double *v,
                                 double *hv) const {
+  const nlist::ClosedInput closed(given, cuttOffR);
+  const ForceInput &in = closed.get();
   if (cutoffPastHalfFace(in.box)) {
     hessianVectorAdAllImages(in, v, hv);
     return;

@@ -113,6 +113,9 @@ public:
   }
 #endif
 
+  /// The longest cutoff of the element table.
+  [[nodiscard]] static double widestCutoff();
+
 private:
   struct element_parameters {
     const int Z;
@@ -169,8 +172,6 @@ private:
   std::uint64_t rev_stamp_ = 0;
   rgpot::nlist::Mode mode_ = rgpot::nlist::Mode::Auto;
 
-  /// The longest cutoff of the element table.
-  [[nodiscard]] static double widestCutoff();
   /// True when the nearest image along each axis is the only one in range.
   [[nodiscard]] static bool oneImage(const double *fullbox);
   /// Energy, forces and strain derivative over every image in range.

@@ -73,8 +73,7 @@ inline bool countsPair(int i, int j, double x, double y, double z) noexcept {
 /// twice the cutoff is below every face spacing of the cell. In a shorter
 /// cell every image inside the cutoff is a bond, images of the atom itself
 /// among them. Those bonds are kept for this call, and `cells` is left
-/// without a list. An edge of length zero in a cell at right angles is an
-/// open direction, as it is for `cells`.
+/// without a list. A cell vector of length zero is an open direction.
 class ThreeBodyNeighbours {
 public:
   /// `kernel` names the potential in an error about a short cell.
@@ -85,7 +84,9 @@ public:
         closedCell(positions, n_atoms, box, cutoff);
     if (!(cellVolume(cell.data()) > 0.0) ||
         !cutoffExceedsHalfFace(cell.data(), cutoff, {true, true, true})) {
-      updateThreeBodyCells(cells, positions, n_atoms, box, cutoff, mode, cache);
+      updateThreeBodyCells(cells, positions, n_atoms,
+                           partlyOpen(box) ? cell.data() : box, cutoff, mode,
+                           cache);
       cells_ = &cells;
       return;
     }

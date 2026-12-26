@@ -1035,8 +1035,9 @@ The neighbour list, the Verlet skin and the threading are described in
   [[file:../reference/potential_names.org][Potential names]].
 
 The box is periodic in every direction and can have any shape and size.
-A box without a volume throws =std::invalid_argument=, and an atomic number
-outside the table throws the same.
+A cell vector of length zero is an open direction.
+A box of zeros or with parallel vectors throws =std::invalid_argument=, and an
+atomic number outside the table throws the same.
 The neighbour list serves a box at right angles with every edge beyond 11.11
 Angstrom, twice the widest cutoff.
 Any other box sums every image within the cutoff on one thread and keeps no

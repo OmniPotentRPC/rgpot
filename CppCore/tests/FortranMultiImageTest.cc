@@ -3,7 +3,10 @@
 //
 // The Fortran kernels in cells that are short compared with their cutoff.
 
+#include <array>
 #include <cmath>
+#include <cstddef>
+#include <string>
 #include <vector>
 
 #include <catch2/catch_all.hpp>
@@ -28,6 +31,72 @@ TEST_CASE("Fortran metal kernels sum every periodic image",
   image_sums::requireFrames(EAMAlPot{}, "eam_al");
   image_sums::requireFrames(CuH2Pot{}, "cuh2");
   image_sums::requireFrames(FeHePot{}, "fehe");
+}
+
+TEST_CASE("A Fortran kernel sums every image of a slab and a wire",
+          "[fortran][images]") {
+  image_sums::requireOpenRows(SWPot{}, "sw_eon");
+  image_sums::requireOpenRows(TersoffPot{}, "tersoff_si");
+  image_sums::requireOpenRows(TersoffPot{}, "tersoff_sic");
+  image_sums::requireOpenRows(EDIPPot{}, "edip");
+  image_sums::requireOpenRows(LenoskyPot{}, "lenosky");
+  image_sums::requireOpenRows(EAMAlPot{}, "eam_al");
+  image_sums::requireOpenRows(CuH2Pot{}, "cuh2");
+  image_sums::requireOpenRows(FeHePot{}, "fehe");
+}
+
+TEST_CASE("A batch of slabs is each slab", "[fortran][images]") {
+  const auto batch = [](auto pot, const std::string &file) {
+    const image_sums::Frame frame = image_sums::frameOf(file, "sheared");
+    for (const open_rows::Open &open : open_rows::openings(frame.cell)) {
+      INFO(file << ", " << open.name);
+      const image_sums::Result many = image_sums::evaluate(
+          pot, frame.numbers, frame.positions, open.zero, false);
+      const open_rows::Terms one = open_rows::evaluate(
+          pot, frame.numbers, frame.positions, open.zero, false);
+      REQUIRE(many.energy == one.energy);
+      REQUIRE(many.forces == one.forces);
+    }
+  };
+  batch(SWPot{}, "sw_eon");
+  batch(LenoskyPot{}, "lenosky");
+}
+
+TEST_CASE("Hydrogen in water folds along the rows of a slab and a wire",
+          "[fortran][images]") {
+  const std::vector<double> positions{0.76, 0.59, 1.40, -0.76, 0.59, 1.40,
+                                      3.76, 2.59, 4.10, 2.24,  2.59, 4.10,
+                                      0.00, 0.00, 1.40, 3.00,  2.00, 4.10,
+                                      5.90, 5.30, 5.70};
+  const std::vector<int> numbers{1, 1, 1, 1, 8, 8, 1};
+  const std::array<double, 9> cell{6.5, 0.4, 0, 0.7, 6.1, 0.3, -0.5, 0.2, 6.8};
+  open_rows::requireOpen(WaterHPot{}, numbers, positions, cell, 1e-9, 1e-9);
+}
+
+TEST_CASE("The Cu-H Hessian-vector product of a slab and a wire",
+          "[fortran][images][hessian]") {
+  const image_sums::Frame frame = image_sums::frameOf("cuh2", "sheared");
+  const CuH2Pot pot;
+  const std::vector<double> v(frame.positions.size(), 0.3);
+  const auto product = [&](const std::array<double, 9> &cell) {
+    std::vector<double> direction = v;
+    direction[1] = -0.8;
+    std::vector<double> hv(v.size());
+    pot.hessianVectorImpl({.nAtoms = frame.numbers.size(),
+                           .pos = frame.positions.data(),
+                           .atmnrs = frame.numbers.data(),
+                           .box = cell.data()},
+                          direction.data(), hv.data());
+    return hv;
+  };
+  for (const open_rows::Open &open : open_rows::openings(frame.cell)) {
+    INFO(open.name);
+    const std::vector<double> got = product(open.zero);
+    const std::vector<double> want = product(open.wide);
+    for (std::size_t k = 0; k < got.size(); ++k) {
+      REQUIRE_THAT(got[k], Catch::Matchers::WithinAbs(want[k], 1e-8));
+    }
+  }
 }
 
 TEST_CASE("The Cu-H Hessian-vector product sums every periodic image",

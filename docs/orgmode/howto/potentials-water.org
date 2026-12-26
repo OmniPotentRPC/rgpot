@@ -22,7 +22,7 @@ Angstrom.
 None of them writes a stress.
 The three flexible water kernels sum every periodic image within the cutoff, in
 a cell of any shape.
-An edge of length zero in a cell at right angles is an open direction.
+A cell vector of length zero is an open direction.
 
 ** =WaterH= hydrogen atom in water
 

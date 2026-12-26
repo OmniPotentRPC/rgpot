@@ -100,31 +100,30 @@ Created create(const void *config, std::size_t config_len) {
 #ifdef RGPOT_HAS_FORTRAN_POTS
     } else if (n == "sw") {
       pot = std::make_unique<fortranpots::SWPot>();
-      range = 1.8 * 2.0951;
+      range = fortranpots::SWPot::kRange;
     } else if (n == "edip") {
       pot = std::make_unique<fortranpots::EDIPPot>();
-      range = 3.1213820;
+      range = fortranpots::EDIPPot::kRange;
     } else if (n == "lenosky") {
       pot = std::make_unique<fortranpots::LenoskyPot>();
-      range = 4.5;
+      range = fortranpots::LenoskyPot::kRange;
     } else if (n == "tersoff") {
       // All-silicon stays on the Fortran gather. Any other Z is the
       // 1989 kernel, inside TersoffPot::forceImpl.
       pot = std::make_unique<fortranpots::TersoffPot>();
-      range = 3.0;
+      range = fortranpots::TersoffPot::kRange;
     } else if (n == "eamal") {
       pot = std::make_unique<fortranpots::EAMAlPot>();
-      range = 7.1;
+      range = fortranpots::EAMAlPot::kRange;
     } else if (n == "fehe") {
       pot = std::make_unique<fortranpots::FeHePot>();
-      range = 5.4;
+      range = fortranpots::FeHePot::kRange;
     } else if (n == "cuh2") {
       pot = std::make_unique<fortranpots::CuH2Pot>();
-      range = 6.1;
+      range = fortranpots::CuH2Pot::kRange;
     } else if (n == "waterh") {
-      // No cutoff: each leg takes its nearest image.
       pot = std::make_unique<fortranpots::WaterHPot>();
-      range = 0.0;
+      range = fortranpots::WaterHPot::kRange;
 #endif
     } else {
       out.error = "rgpot_engine_create(classical): unknown potential '" + n +

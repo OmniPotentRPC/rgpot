@@ -149,8 +149,8 @@ The units are energy over length cubed, eV/Angstrom^3 for the
 =sutton_chen_platinum= and =sutton_chen_gold= rows.
 The sign is that of =stress.hpp=: a compressed crystal has negative diagonal
 entries, and the pressure is minus a third of the trace.
-A cell with no positive volume, such as a cluster with a null box, leaves
-=has_stress= at 0.
+A cell with no positive volume, such as a slab or a cluster with a null box,
+leaves =has_stress= at 0.
 
 A stress request adds the stress to the force pass, because the energy depends
 on positions only through pair distances.

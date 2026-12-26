@@ -8,10 +8,10 @@
 // cutoff of 8.5 angstrom and a switching width of 1.0 angstrom.
 //
 // Each of the three sums every periodic image within the cutoff, in a cell of
-// any shape. An edge of length zero in a cell at right angles is an open
-// direction. forceImpl throws std::invalid_argument for a singular cell, for
-// a coordinate that is not finite and for atomic numbers that are not in the
-// order of the potential, and std::domain_error when two oxygens coincide.
+// any shape. A cell vector of length zero is an open direction. forceImpl
+// throws std::invalid_argument for a singular cell, for a coordinate that is
+// not finite and for atomic numbers that are not in the order of the
+// potential, and std::domain_error when two oxygens coincide.
 
 #include <cstdint>
 #include <memory>
