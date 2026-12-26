@@ -176,23 +176,32 @@ if potlibc_dep.found()
     )
 endif
 
+# Potential.hpp reaches rocksdb/db.h when the result cache is on.
+engines_cache_hdr_deps = []
+if is_variable('rocksdb_dep')
+    engines_cache_hdr_deps += rocksdb_dep.partial_dependency(
+        compile_args: true,
+        includes: true,
+    )
+endif
+
 lj_lib = static_library(
     'rgpot_lj_eval',
     files('lj_eval.cpp'),
     include_directories: [engines_inc, rgpot_inc],
     # LJPot.hpp reaches fmt through base_types.hpp unless pure_lib.
-    dependencies: [dl_dep] + (has_fmt ? [fmt_dep] : []),
+    dependencies: [dl_dep] + engines_cache_hdr_deps + (has_fmt ? [fmt_dep] : []),
     cpp_args: rgpot_consumer_args + engines_cxx_args,
     pic: true,
 )
 lj_dep = declare_dependency(
     link_with: lj_lib,
     include_directories: [engines_inc, rgpot_inc],
-    dependencies: has_fmt ? [fmt_dep] : [],
+    dependencies: engines_cache_hdr_deps + (has_fmt ? [fmt_dep] : []),
 )
 
 # pot_spec.cpp reaches fmt through base_types.hpp unless pure_lib.
-pot_spec_deps = has_fmt ? [fmt_dep] : []
+pot_spec_deps = engines_cache_hdr_deps + (has_fmt ? [fmt_dep] : [])
 if dl_dep.found()
     pot_spec_deps += [dl_dep]
 endif
