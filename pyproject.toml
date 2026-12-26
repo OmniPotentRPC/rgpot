@@ -54,7 +54,7 @@ rgpot = "rgpot.ase"
 [build-system]
 requires = [
   "meson-python>=0.19",
-  "meson>=1.10",
+  "meson>=1.10,<1.13",
   "ninja",
   "nanobind>=3.1",
   "numpy>=1.24",

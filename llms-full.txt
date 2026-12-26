@@ -46008,6 +46008,9 @@ for bit. Library, CLI and crate behaviour are unchanged.
 
 `rgpot-mdi`, `serve_mdi` and `rgpot_mdi_server_start` report why the potential failed. They used to give only a status number.
 
+The Python build requirement and the MinGW Wine job keep Meson below 1.13, the
+same limit the Pixi environments already use.
+
 Meson static builds outside Windows also build a shared `librgpot` for their
 loadable plugins: `librgpot_cuh2`, the RPC engines, and the `engines/` plugins
 such as `liblj_engine` and `libnative_lj_engine`. Each plugin resolves the
