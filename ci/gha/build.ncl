@@ -422,6 +422,17 @@ in
           cargo nextest run --locked -p rgpot-core --all-features
         "%
         & { name = "Run Rust tests (nextest)" },
+        # The test is ignored without the Python mdi package. Python 3.12 has a
+        # prebuilt wheel of it.
+        S.run_pixi m%"
+          uv run --no-project --python 3.12 --with pymdi==1.4.40 \
+            cargo nextest run --locked -p rgpot-core --all-features \
+            --run-ignored only -E 'test(=mdi_tcp_round_trip)'
+        "%
+        & {
+          name = "Run the MDI round trip against the MDI Library",
+          "if" = "runner.os == 'Linux'",
+        },
         S.run_pixi m%"
           cargo test --locked --doc -p rgpot-core
         "%

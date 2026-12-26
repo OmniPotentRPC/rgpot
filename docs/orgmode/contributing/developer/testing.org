@@ -235,6 +235,17 @@ cargo nextest run --manifest-path rgpot-core/Cargo.toml
 cargo test --doc --manifest-path rgpot-core/Cargo.toml  # doc tests
 #+end_src
 
+The MDI round trip needs an MDI Library and the Python =mdi= package, so it is
+ignored by default.
+The =rust_tests= job runs it on Linux:
+
+#+attr_rgpot: syntax compiles the Rust crate
+#+begin_src bash
+uv run --no-project --python 3.12 --with pymdi==1.4.40 \
+  cargo nextest run -p rgpot-core --all-features \
+  --run-ignored only -E 'test(=mdi_tcp_round_trip)'
+#+end_src
+
 ** RPC Integration Tests
 
 The =rpctest= environment includes Python bindings via =pycapnp=.
