@@ -205,6 +205,10 @@ CoincidentAtomsFortranTest | tests core fortran | unit coincident_atoms_fortran_
 CoincidentAtomsLongRangeTest | tests core long_range | unit coincident_atoms_lr_test CoincidentAtomsLongRangeTest.cc |
 EAMCellPotTest | tests core | unit eam_cell_pot_test EAMCellPotTest.cc fp_contract=off |
 EAMCellMultiImageTest | tests core | unit eam_cell_multi_image_test EAMCellMultiImageTest.cc |
+# The 8192 atom oracle folds every pair. A build without __OPTIMIZE__
+# checks the complete rows of every 31st atom instead, because that
+# fold is fma_soft on MinGW at -O0 and otherwise exceeds 360s.
+# The stored list and its OpenMP walks still use every atom.
 NeighbourLayerTest | tests core | unit neighbour_layer_test NeighbourLayerTest.cc fp_contract=off timeout=720 |
 # Eight potentials on 1, 2, 3 and 8 threads, on up to 10648 atoms. Meson
 # scales explicit timeouts by 3 under ASan/UBSan and 8 under TSan. Each
