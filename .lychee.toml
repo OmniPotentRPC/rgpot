@@ -32,7 +32,7 @@ exclude_path = [
 exclude = [
   "localhost",
   "127.0.0.1",
-  "0.0.0.0",
+  '0\.0\.0\.0',
   "example.com",
   # Forward-looking towncrier / release anchors (valid only after cut).
   "github.com/OmniPotentRPC/rgpot/issues/",

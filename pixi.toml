@@ -231,15 +231,13 @@ platforms = ["linux-64"]
 
 [feature.docs.dependencies]
 doxygen = ">=1.13.2,<2"
-sphinx = ">=8.0,<8.1"
+python = ">=3.12"
 doxyrest = ">=2.1.2,<3"
 emacs = ">=30.2,<31"
 pandoc = ">=3.1,<4"
 
 [feature.docs.pypi-dependencies]
-sphinx-sitemap = ">=2.9.0, <3"
-shibuya = ">=2026.1.9, <2027"
-myst-parser = ">=4.0, <5"
+meerkat-stats = { git = "https://github.com/TurtleTech-ehf/meerkat.git", rev = "35ad3c2105af23c9180aa40904c38bb6c639c4ac", extras = ["site"] }
 sphinxcontrib-rust = ">=1.0.0, <2"
 sphinx-rustdoc-postprocess = ">=0.1.0, <0.2"
 
@@ -332,7 +330,7 @@ patch -p1 -N -s < scripts/patches/doxyrest/enum_class_fix.patch || true
 
 [feature.docs.tasks.mkrst]
 cwd = "docs"
-cmd = "emacs --batch --load export.el && mkdir -p source/notes && cp eam_cell.md neighbour_layer.md xckernel.md xtb_backends.md neighbour_api_design.md eon_nlist.md eon_pkgconfig.md source/notes/"
+cmd = "mkdir -p source/notes && cp eam_cell.md neighbour_layer.md xckernel.md xtb_backends.md neighbour_api_design.md eon_nlist.md eon_pkgconfig.md source/notes/"
 
 [feature.docs.tasks.doxybuild]
 description = "Generates XML via Doxygen and converts it to RST via Doxyrest"
