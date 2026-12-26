@@ -194,6 +194,7 @@ EMTPotTest | tests core | unit emt_pot_test EMTPotTest.cc fp_contract=off |
 EMTPerAtomTest | tests core | unit emt_per_atom_test EMTPerAtomTest.cc |
 StressOnRequestTest | tests core | unit stress_on_request_test StressOnRequestTest.cc |
 StressOnRequestLongRangeTest | tests core long_range | unit stress_on_request_lr_test StressOnRequestLongRangeTest.cc |
+LongRangeSlantedCellTest | tests core long_range | unit long_range_slanted_test LongRangeSlantedCellTest.cc | @long_range
 StressOnRequestEamTableTest | tests core eam_table | unit stress_on_request_eam_table_test StressOnRequestEamTableTest.cc |
 StressOnRequestFortranTest | tests core fortran | unit stress_on_request_fortran_test StressOnRequestFortranTest.cc |
 EAMCellPotTest | tests core | unit eam_cell_pot_test EAMCellPotTest.cc fp_contract=off |
@@ -273,6 +274,7 @@ FastNlistTest | tests core | unit fast_nlist_test FastNlistTest.cc fp_contract=o
 IsaDispatchTest | tests core | unit isa_dispatch_test IsaDispatchTest.cc |
 FmaExactTest | tests core | unit fma_exact_test FmaExactTest.cc |
 MinimumImageTest | tests core | unit minimum_image_test MinimumImageTest.cc |
+SlantedCellTest | tests core | unit slanted_cell_test SlantedCellTest.cc |
 UmaSpinTest | tests core | unit uma_spin_test UmaSpinTest.cc |
 FoldDegenerateTest | tests core | unit fold_degenerate_test FoldDegenerateTest.cc timeout=60 |
 IPIPotTest | tests core ipi | unit ipi_pot_test IPIPotTest.cc |

@@ -16,6 +16,7 @@
 #include <cmath>
 #include <iterator>
 #include <stdexcept>
+#include <string>
 #include <vector>
 // clang-format on
 
@@ -193,6 +194,12 @@ void ZBLPot::compute(const ForceInput &in, ForceOut *out, const PerAtomOut *atom
   StressAccumulator stress(in, out);
   *U = 0.0;
   std::fill(F, F + 3 * N, 0.0);
+  for (long i = 0; i < N; ++i) {
+    if (in.atmnrs[i] < 1) {
+      throw std::invalid_argument("ZBLPot: atom " + std::to_string(i) + " has atomic number " +
+                                  std::to_string(in.atmnrs[i]) + ", which must be positive");
+    }
+  }
   if (N < 2) {
     stress.publish(in.box);
     return;

@@ -6,6 +6,7 @@
 #include "Exception.h"
 #include "SuperCell.h"
 #include "Vec.h"
+#include "rgpot/nlist/ReducedCell.hpp"
 #include "rgpot/stress.hpp"
 
 #include <algorithm>
@@ -125,10 +126,19 @@ void EMTPot::evaluate(const ForceInput &in, ForceOut *out,
   checkBox(in.box);
   checkPositions(in.pos, n);
   std::vector<double> pos(in.pos, in.pos + 3 * n);
+  // Asap needs every face spacing to be twice its range. It gets the vectors
+  // that make the spacings widest, so only the lattice decides that and not
+  // the slant it is written with. What is read back is Cartesian.
+  const nlist::ReducedCell reduced =
+      nlist::reduceCell(in.box, {true, true, true});
+  if (reduced.refused) {
+    refuse(nlist::kRefusedCell);
+  }
+  const std::array<double, 9> &cell = reduced.box;
   Vec basis[3] = {
-      Vec(in.box[0], in.box[1], in.box[2]),
-      Vec(in.box[3], in.box[4], in.box[5]),
-      Vec(in.box[6], in.box[7], in.box[8]),
+      Vec(cell[0], cell[1], cell[2]),
+      Vec(cell[3], cell[4], cell[5]),
+      Vec(cell[6], cell[7], cell[8]),
   };
   try {
     // Asap's neighbour list does not notice a new cell, so the cached

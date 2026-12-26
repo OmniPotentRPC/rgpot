@@ -7,6 +7,7 @@
 #include <array>
 #include <cmath>
 #include <stdexcept>
+#include <string>
 #include <vector>
 
 #include <catch2/catch_all.hpp>
@@ -15,6 +16,7 @@
 #include "rgpot/ZBL/ZBLPot.hpp"
 #include "rgpot/types/AtomMatrix.hpp"
 
+using Catch::Matchers::ContainsSubstring;
 using Catch::Matchers::WithinAbs;
 using Catch::Matchers::WithinRel;
 using rgpot::test_fixtures::cubicCell;
@@ -123,6 +125,17 @@ TEST_CASE("ZBLPot ignores the cell", "[ZBLPot]") {
 
   REQUIRE_THAT(e_tight, WithinRel(e_wide, 1e-15));
   REQUIRE_FALSE(pot.caps().periodic);
+}
+
+TEST_CASE("ZBLPot refuses an atomic number below 1", "[ZBLPot]") {
+  rgpot::ZBLPot pot;
+  const auto cell = cubicCell(20.0);
+  for (const int z : {0, -3}) {
+    CAPTURE(z);
+    REQUIRE_THROWS_WITH(pot(siAuDimer(), std::vector<int>{14, z}, cell),
+                        ContainsSubstring("atom 1") &&
+                            ContainsSubstring(std::to_string(z)));
+  }
 }
 
 TEST_CASE("ZBLPot rejects an invalid cutoff pair", "[ZBLPot]") {

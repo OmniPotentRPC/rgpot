@@ -715,8 +715,8 @@ RpcClient(const std::string &host, uint16_t port);
 - Inputs :: =host=, a host name or IP address; =port=, the TCP port of an rgpot
   server.
 - Units :: none.
-- Outputs :: a move-only client from =rgpot_rpc_client_new=; the destructor
-  calls =rgpot_rpc_client_free=.
+- Outputs :: a move-only client from
+  =rgpot_rpc_client_new=; the destructor calls =rgpot_rpc_client_free=.
   The first =calculate= opens the connection and later calls use it again.
 - Errors :: throws =rgpot::Error= when
   =rgpot_rpc_client_new= returns NULL; the message is the =rgpot_last_error()=
@@ -745,8 +745,8 @@ std::vector<CalcResult> calculate_batch(const std::vector<InputSpec> &inputs);
 
 - Inputs :: =inputs=, the configurations, which may differ in size.
 - Units :: those of the potential on the server.
-- Outputs :: one =CalcResult= for each input, equal to that of =calculate= and in
-  the same order.
+- Outputs :: one =CalcResult= for each input, equal to that of =calculate= and
+  in the same order.
   Many cheap configurations pay for one round trip.
 - Errors :: throws =rgpot::Error= when =rgpot_rpc_calculate_batch= returns a
   non-success status.
@@ -761,8 +761,10 @@ std::vector<double> calculate_hvp_batch(const std::vector<InputSpec> &inputs,
 #+end_src
 
 - Inputs :: =inputs=, one configuration for each product; =directions=, one
-  direction for each input, one after the other, with three values for each atom.
-- Units :: energy Hessian times direction in the units of the server's potential.
+  direction for each input, one after the other, with three values for each
+  atom.
+- Units :: energy Hessian times direction in the units of the server's
+  potential.
 - Outputs :: the analytic products, in the order of =directions=.
 - Errors :: throws =rgpot::Error= when the sizes disagree, or when
   =rgpot_rpc_calculate_hvp_batch= returns a non-success status, for example

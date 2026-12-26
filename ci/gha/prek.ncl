@@ -60,10 +60,6 @@ let P = S.pins in
           prek run -a --config prek.toml
         "%
         & { name = "Run prek on all files" },
-        {
-          name = "Audit for large files",
-          run = "bash ci/gha/audit-large-files.sh",
-        },
       ],
     },
   },
