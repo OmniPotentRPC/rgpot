@@ -7,7 +7,8 @@
  *
  * LJPot and LJClusterPot fix their parameters at construction, so applying
  * the lj arm builds a replacement pot. LJClusterPot has free boundaries and
- * refuses tailCorrection = true.
+ * refuses tailCorrection = true. A switchWidth of 0, the wire's default, keeps
+ * the switch of the pot being replaced.
  */
 
 #include <cmath>
@@ -28,7 +29,9 @@ ljConfigFrom(const ::LennardJonesParams::Reader &params, LJConfig base = {}) {
   base.u0 = params.getU0();
   base.psi = params.getPsi();
   base.cutoff = params.getCutoff();
-  base.switch_width = params.getSwitchWidth();
+  if (params.getSwitchWidth() != 0.0) {
+    base.switch_width = params.getSwitchWidth();
+  }
   base.tail_correction = params.getTailCorrection();
   return base;
 }
@@ -43,7 +46,9 @@ ljClusterConfigFrom(const ::LennardJonesParams::Reader &params,
   base.u0 = params.getU0();
   base.psi = params.getPsi();
   base.cutoff = params.getCutoff();
-  base.switch_width = params.getSwitchWidth();
+  if (params.getSwitchWidth() != 0.0) {
+    base.switch_width = params.getSwitchWidth();
+  }
   return base;
 }
 

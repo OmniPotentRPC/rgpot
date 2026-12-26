@@ -403,6 +403,9 @@ It names the open axes of =pbc= beside the cell, and what follows depends on
 what the server says in =Capabilities.openAxes=:
 
 - =supported=: no atom meets an image across an open axis.
+  =LJPot=, =MorsePot=, =BuckinghamPot=, =StillingerWeberSi=, =ZBLPot=,
+  =MiePot= and =BornPot= widen an open axis by their cutoff, and a composite
+  of such terms does the same.
 - =simulationBox=: the server solves its equations in the cell, whatever =pbc=
   says.
   CPMD, CP2K and QMC servers do.

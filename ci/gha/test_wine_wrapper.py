@@ -742,6 +742,16 @@ def mingw_cc() -> str | None:
     )
 
 
+def _program_names(args: str) -> list[str]:
+    names = []
+    for token in args.replace("\\", "/").split():
+        name = token.rsplit("/", 1)[-1].lower().strip("[]")
+        if name.endswith(".exe"):
+            name = name[:-4]
+        names.append(name)
+    return names
+
+
 def wine_leaks(needles: tuple[str, ...]) -> list[str]:
     out = subprocess.check_output(["ps", "-eo", "pid=,args="], text=True)
     rows = []
@@ -749,7 +759,12 @@ def wine_leaks(needles: tuple[str, ...]) -> list[str]:
         low = line.lower()
         if "test_wine_wrapper.py" in low:
             continue
-        if any(needle in low for needle in needles):
+        names = _program_names(low)
+        if any(
+            name == needle or name.startswith(needle + "-")
+            for name in names
+            for needle in needles
+        ):
             rows.append(line.strip())
     return rows
 

@@ -1511,6 +1511,9 @@ It names the open axes of `pbc` beside the cell, and what follows depends on
 what the server says in `Capabilities.openAxes`:
 
 - `supported`: no atom meets an image across an open axis.
+  `LJPot`, `MorsePot`, `BuckinghamPot`, `StillingerWeberSi`, `ZBLPot`,
+  `MiePot` and `BornPot` widen an open axis by their cutoff, and a composite
+  of such terms does the same.
 - `simulationBox`: the server solves its equations in the cell, whatever `pbc`
   says.
   CPMD, CP2K and QMC servers do.
@@ -6365,6 +6368,8 @@ Atomic numbers are not read.
 
 The values are the defaults of `LJConfig` in
 `CppCore/rgpot/LennardJones/LJPot.hpp`.
+When `configure()` replaces a served `LJPot` or `LJClusterPot`, a
+`switchWidth` of 0 on the wire keeps the switch of the pot being replaced.
 Each field has an option of the same name in
 `pair_coeff` and `rgpot-eval` (`engines/pot_spec.cpp`), where `cutoff` defaults
 to the host's cutoff.
@@ -46091,6 +46096,9 @@ A stored neighbour list takes less than half the time to build on one thread. Ea
 
 The Meson `test_lj_eval` target links the potential-spec library, and the QSC thread checks run in their own slice.
 
+`configure()` on a served `LJPot` or `LJClusterPot` keeps the current switch width when the wire `switchWidth` is 0.
+`ZBLPot`, `MiePot` and `BornPot` report open axes as supported, so a composite that contains them can leave a box row open.
+
 `LJPot` takes an opt-in `tail_correction` flag on `LJConfig` (default `false`) and threads it through `PotentialConfig.lj` (`LennardJonesParams.tailCorrection`), `PotentialConfig.composite`, `BuiltinParams`, `rgpot::spec::build`, `rgpot_core::lj::LjConfig`, `rgpot_lj_eval_ext`, `liblj_engine`, `rgpot.LJPot`, `rgpot.SumPot`, `rgpot.ExprPot` and `RgpotCalculator`.
 On a fully periodic cell it adds the continuum long-range correction for the energy, the Cauchy stress and the per-atom energies and virials, and leaves the pair cutoff unshifted.
 With a nonzero `switch_width` the correction also restores the part of the bare 12-6 term that the quintic switch removes over `[cutoff - switch_width, cutoff]` via adaptive Gauss-Kronrod quadrature precomputed at construction, and unsupported modes (`switch_width >= cutoff`, staged or domain-decomposed evaluation, `LJClusterPot`, and non-3D-periodic `RgpotCalculator` cells) are rejected.
@@ -46201,6 +46209,10 @@ CPMD's D2, and QDO and D3(BJ) with `periodic` set, take a cell vector of length 
 
 NVE steps of the OpenMM session are velocity Verlet, as documented, and the kinetic energy is that of the velocities the session returns.
 OpenMM's leap-frog integrator took the velocities as those half a step before the positions, so a run was off by an amount linear in the time step, was not reversible, and reported a kinetic energy half a step off, also after Langevin steps.
+
+The link check skips the ORCA DOIs `10.1002/wcms.1606`, `10.1002/wcms.70019`, `10.1002/wcms.81` and `10.1063/5.0004608`, which answer non-browser clients with 403.
+The Wine leftover check matches program names, so a harness command that only contains the letters `ping` is not counted as a leftover.
+The LJ7 tutorial step-count checks skip under ThreadSanitizer.
 
 On Linux, FreeBSD and NetBSD, `ORCAPot` now runs the executable through the
 descriptor it checked, with `fexecve`, so a file renamed over the path between

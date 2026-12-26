@@ -424,8 +424,8 @@ def test_lj_tail_correction_binding() -> None:
     vol = side**3
     pos = np.array([[1.0, 2.0, 3.0]], dtype=np.float64)
     box = np.eye(3, dtype=np.float64) * side
-    res_off = pot_off.evaluate_per_atom(pos, [18], box)
-    res_on = pot_on.evaluate_per_atom(pos, [18], box)
+    res_off = pot_off.evaluate_per_atom(pos, [18], box, compute_stress=True)
+    res_on = pot_on.evaluate_per_atom(pos, [18], box, compute_stress=True)
     assert res_off["energy"] == 0.0
     rc = 5.0
     want_e = (8.0 * math.pi / (9.0 * vol)) * (1.0 / rc**9 - 3.0 / rc**3)

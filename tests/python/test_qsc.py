@@ -67,7 +67,7 @@ def test_qsc_per_atom_batch_and_hvp():
     )
     types = [29, 47, 79]
     box = np.eye(3, dtype=np.float64) * 20.0
-    out = pot.evaluate_per_atom(pos, types, box)
+    out = pot.evaluate_per_atom(pos, types, box, compute_stress=True)
     assert np.isclose(out["energies"].sum(), out["energy"], atol=ENERGY_SUM_TOL)
     s = out["stress"]
     voigt = np.array([s[0, 0], s[1, 1], s[2, 2], s[1, 2], s[0, 2], s[0, 1]])

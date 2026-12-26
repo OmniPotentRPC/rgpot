@@ -49,6 +49,13 @@ exclude = [
   # with 403 for non-browser clients.
   'doi\.org/10\.1063/5\.0304911',
   'pubs\.aip\.org/jcp/article/164/6/064113/3379260',
+  # Wiley and AIP answer these ORCA DOIs with 403 for non-browser clients.
+  'doi\.org/10\.1002/wcms\.1606',
+  'doi\.org/10\.1002/wcms\.70019',
+  'doi\.org/10\.1002/wcms\.81(?:$|[^0-9])',
+  'wires\.onlinelibrary\.wiley\.com/doi/10\.1002/wcms\.(?:1606|70019|81(?:$|[^0-9]))',
+  'doi\.org/10\.1063/5\.0004608',
+  'pubs\.aip\.org/jcp/article/152/22/224108/1061982',
 ]
 
 include_mail = false

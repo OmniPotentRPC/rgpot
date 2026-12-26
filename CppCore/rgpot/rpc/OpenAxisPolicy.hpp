@@ -18,15 +18,18 @@
 
 #include <kj/debug.h>
 
+#include "rgpot/Born/BornPot.hpp"
 #include "rgpot/Buckingham/BuckinghamPot.hpp"
 #include "rgpot/D2Pot/D2CpmdPot.hpp"
 #include "rgpot/D2Pot/D2Pot.hpp"
 #include "rgpot/LennardJones/LJPot.hpp"
 #include "rgpot/Locality.hpp"
+#include "rgpot/Mie/MiePot.hpp"
 #include "rgpot/Morse/MorsePot.hpp"
 #include "rgpot/Potential.hpp"
 #include "rgpot/StillingerWeber/SWSi.hpp"
 #include "rgpot/SumPot/SumPot.hpp"
+#include "rgpot/ZBL/ZBLPot.hpp"
 #include "rgpot/engine/OpenAxes.hpp"
 #include "rgpot/rpc/Potentials.capnp.h"
 
@@ -136,7 +139,8 @@ bool localRange(const PotentialBase &pot, double *range) {
     return {.kind = Kind::Widen};
   }
   double range = 0.0;
-  if (detail::localRange<LJPot, MorsePot, BuckinghamPot, StillingerWeberSi>(
+  if (detail::localRange<LJPot, MorsePot, BuckinghamPot, StillingerWeberSi,
+                         ZBLPot, MiePot, BornPot>(
           pot, &range) &&
       range > 0.0) {
     return {.kind = Kind::Widen, .range = range};

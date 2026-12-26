@@ -22,6 +22,7 @@ and ``iterations(1)`` stops that job from running each test again.
 
 from __future__ import annotations
 
+import os
 import re
 from pathlib import Path
 
@@ -32,9 +33,23 @@ from ase.optimize import LBFGS
 from rgpot.ase import RgpotCalculator
 from scipy.optimize import dual_annealing
 
+def _under_thread_sanitizer() -> bool:
+    if os.environ.get("TSAN_OPTIONS"):
+        return True
+    try:
+        maps = Path("/proc/self/maps").read_text(errors="replace")
+    except OSError:
+        return False
+    return "libtsan" in maps
+
+
 pytestmark = [
     pytest.mark.thread_unsafe,
     pytest.mark.iterations(1),
+    pytest.mark.skipif(
+        _under_thread_sanitizer(),
+        reason="The tutorial step counts are recorded for unsanitized BLAS kernels.",
+    ),
 ]
 
 _TUTORIAL = (

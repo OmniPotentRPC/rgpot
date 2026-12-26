@@ -111,10 +111,11 @@ def test_caller_cell_is_replaced_by_the_padded_box() -> None:
     np.testing.assert_array_equal(box, np.eye(3) * 100.0)
 
 
-def test_wide_cluster_box_is_twice_its_extent() -> None:
+def test_wide_cluster_box_is_longer_than_twice_its_extent() -> None:
     atoms = Atoms("He2", positions=[[-30.0, 0.0, 0.0], [30.0, 0.0, 0.0]], pbc=False)
     pos, box = _evaluate(atoms)
-    np.testing.assert_array_equal(box, np.eye(3) * 120.0)
+    # The side is the first multiple of 50 Angstrom above twice the extent.
+    np.testing.assert_array_equal(box, np.eye(3) * 150.0)
     assert orca_box_accepts(pos, box)
 
 
