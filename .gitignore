@@ -3,6 +3,8 @@ build
 build_client
 .asv/
 results/asv/
+# GFN-FF writes it to the working directory, which is the source tree in tests.
+gfnff_topo
 /compile_commands.json
 *.tmp
 subprojects/*
