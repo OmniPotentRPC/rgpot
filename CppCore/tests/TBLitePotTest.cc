@@ -2,6 +2,7 @@
 // Copyright 2023--present rgpot developers
 
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 #include <catch2/matchers/catch_matchers_floating_point.hpp>
 #include <catch2/matchers/catch_matchers_string.hpp>
 
@@ -78,6 +79,79 @@ TEST_CASE("TBLitePot GFN1 water energy", "[tblite]") {
 
   // GFN1-xTB energy should be negative for a bound molecule
   REQUIRE(energy < 0.0);
+}
+
+// A server gives one instance the systems of every client. Each answer has to
+// be that of a new instance, whatever the instance computed before.
+TEST_CASE("TBLitePot answers another system or cell as a new one does",
+          "[tblite]") {
+  struct System {
+    std::vector<double> x;
+    std::vector<int> z;
+    double edge;
+  };
+  const std::vector<double> water(water_pos, water_pos + 9);
+  const std::vector<System> systems{
+      {water, {8, 1, 1}, 40.0},
+      {{0.0, 0.0, 0.0, 0.0, 0.0, 1.13}, {6, 8}, 40.0},
+      {water, {16, 1, 1}, 40.0},
+      {{0.0, 0.0, 0.0, 0.63, 0.63, 0.63, -0.63, -0.63, 0.63, 0.63, -0.63,
+        -0.63, -0.63, 0.63, -0.63},
+       {6, 1, 1, 1, 1},
+       40.0},
+      {water, {8, 1, 1}, 40.0},
+      {water, {8, 1, 1}, 4.0},
+      {water, {8, 1, 1}, 0.0},
+      {water, {8, 1, 1}, 40.0},
+  };
+  const auto ask = [](const rgpot::TBLitePot &pot, const System &system) {
+    const double box[9] = {system.edge, 0, 0, 0, system.edge, 0,
+                           0,           0, system.edge};
+    std::vector<double> out(system.x.size() + 1);
+    rgpot::ForceOut answer{};
+    answer.F = out.data() + 1;
+    pot.forceImpl({system.z.size(), system.x.data(), system.z.data(), box},
+                  &answer);
+    out[0] = answer.energy;
+    return out;
+  };
+  rgpot::TBLiteConfig config;
+  config.method =
+      GENERATE(rgpot::TBLiteMethod::GFN1, rgpot::TBLiteMethod::GFN2);
+  // The second SCF of one system starts from the first, so it has to be tight.
+  config.accuracy = 0.01;
+  const rgpot::TBLitePot kept(config);
+  for (std::size_t i = 0; i < systems.size(); ++i) {
+    INFO("system " << i);
+    const auto got = ask(kept, systems[i]);
+    const auto want = ask(rgpot::TBLitePot(config), systems[i]);
+    REQUIRE(got.size() == want.size());
+    for (std::size_t k = 0; k < want.size(); ++k) {
+      CHECK_THAT(got[k], Catch::Matchers::WithinAbs(want[k], 1e-5));
+    }
+  }
+}
+
+TEST_CASE("TBLitePot computes a molecule without a cell", "[tblite]") {
+  rgpot::TBLiteConfig config;
+  config.method = rgpot::TBLiteMethod::GFN1;
+  const rgpot::TBLitePot pot(config);
+  const auto energy = [&pot](const std::array<double, 9> &box) {
+    std::array<double, 9> forces{};
+    rgpot::ForceOut out{};
+    out.F = forces.data();
+    rgpot::ForceInput in{3, water_pos, water_atmnrs, box.data()};
+    in.compute_stress = true;
+    pot.forceImpl(in, &out);
+    CHECK(out.has_stress == (box[0] != 0.0));
+    return out.energy;
+  };
+  const std::array<double, 9> wide{60, 0, 0, 0, 60, 0, 0, 0, 60};
+  CHECK_THAT(energy({}), Catch::Matchers::WithinAbs(energy(wide), 1e-3));
+  // Two equal vectors, then one vector alone.
+  CHECK_THROWS_AS(energy({9, 0, 0, 9, 0, 0, 0, 0, 9}), std::invalid_argument);
+  CHECK_THROWS_AS(energy({0, 0, 0, 0, 0, 0, 0, 0, 9}), std::invalid_argument);
+  CHECK_THAT(energy({}), Catch::Matchers::WithinAbs(energy(wide), 1e-3));
 }
 
 // A failed SCF leaves its last iterate in the result object. The next call

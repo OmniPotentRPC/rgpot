@@ -172,7 +172,8 @@ def test_tersoff_concurrent_errors_keep_complete_messages() -> None:
     zero_box = np.diag([10.0, 0.0, 10.0])
     expected = (
         "Tersoff potential failed (status 4): rgpot_neighbors: box must be "
-        "finite, and a periodic box must have positive volume"
+        "finite, and a periodic box must have positive volume and vectors that "
+        "are not slanted beyond the precision of a double"
     )
     ready = Barrier(workers)
 
@@ -200,7 +201,8 @@ def test_tersoff_stress_path_from_many_threads() -> None:
     zero_box = np.diag([10.0, 0.0, 10.0])
     expected = (
         "Tersoff potential failed (status 4): rgpot_neighbors: box must be "
-        "finite, and a periodic box must have positive volume"
+        "finite, and a periodic box must have positive volume and vectors that "
+        "are not slanted beyond the precision of a double"
     )
     reference_pot = rgpot.TersoffPot()
     references = [reference_pot.evaluate(*frame) for frame in frames]

@@ -1,0 +1,8 @@
+# Large files that stay in the history, one blob on a line. A new one is refused.
+e5aa4d7af554ea2056c5cd2e8f065ce3d3bfc90c CppCore/tests/data/xckernel/mol_h2o_sto3g_lvl3_operands.npz
+5e261a75ce949d7582bad20daf4b9c1341e5c4a3 CppCore/tests/data/xckernel/pyscf_h2o_sto3g/gga_fock_operands.npz
+876168f5c301581e29ad72064f179e70e7dd38cc CppCore/tests/data/xckernel/pyscf_h2o_sto3g/gga_fxc_operands.npz
+9d031ed65282e6b51d0324dec7305b860a2d8599 CppCore/tests/data/xckernel/pyscf_h2o_sto3g/gga_st_operands.npz
+e5af41ea50327e8b3514cc2ad11bff6c37de1123 CppCore/tests/data/xckernel/pyscf_h2o_sto3g/lda_fock_operands.npz
+3d539d168d3c83d43a66ec0f1682e03eb7ecff38 CppCore/tests/data/xckernel/pyscf_h2o_sto3g/lda_st_operands.npz
+2ef09d5192051d7d207833ad7d783cf1420b3eaf CppCore/tests/data/xckernel/pyscf_h2o_sto3g/mgga_tau_fock_operands.npz

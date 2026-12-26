@@ -730,12 +730,14 @@ for =DSF=.
 (order 3 to 16).
 =short_cutoff= and =skin= set the pair list.
 =periodic= is ignored by =DSF=.
-Keep =cutoff= below the shortest lattice vector of a periodic cell.
-With a shorter cell the pair list holds each atom with both of its own images,
-and the real-space loop counts each listed pair once.
-A rock-salt cell of 8 ions (edge 5.64 Angstrom) with =alpha= 0.30 and =cutoff=
-12 gave -34.606 eV, whereas the 64-ion cell of the example below gives the
-Madelung energy of the same crystal, -35.694 eV per 8 ions.
+=cutoff= may exceed the shortest lattice vector: a rock-salt cell of 8 ions and
+the 64-ion cell of the example below give the same energy per ion.
+=kmax= and =grid= count along the lattice vectors, so what they resolve depends
+on the lengths of the vectors.
+A cell written with slanted vectors, such as =b + 17 a= in place of =b=, is
+summed in the shorter vectors of the same lattice.
+The =grid= counts then follow the lengths: the count given for the longest
+vector goes to the longest of the shorter ones.
 The force call throws
 =std::invalid_argument= for a =cutoff= or =alpha= that is not positive, for =kmax= below 1 with =Ewald=, and for =spline_order=
 outside 3 to 16 with =SPME=.
@@ -1025,9 +1027,10 @@ for the in-tree =D4= kernel.
 Zero for =lib_disp2=, =lib_disp3= and =lib_cn= keeps the library or in-tree
 default.
 =periodic= must be true for a periodic cell, and as for =LrCoulomb= the =cutoff=
-must stay below the shortest lattice vector: for a one-species fcc argon cell of
-edge 5.26 Angstrom with =cutoff= 7, =QDO= gave -0.0907 eV per atom, while the 2
-x 2 x 2 and 3 x 3 x 3 supercells gave -0.0842 eV per atom.
+may exceed the shortest lattice vector.
+The =mbd_k= mesh divides the reciprocal vectors of the cell as it is written, so
+a mesh other than Gamma samples other points when the same lattice is written
+with other vectors.
 
 The constants of the models are in the source, not in a config field.
 

@@ -2641,6 +2641,11 @@ and forces back to eV and eV/Angstrom.
 message in `err`, and `rgpot_external_potential_free` releases the potential.
 The errors are the same as for `rgpot_gromacs_potential`: the C constructor
 returns `NULL` and writes `err`.
+Threads may make, use and free their own potentials and sessions at the same
+time.
+The OpenMM plugins are loaded once per process and directory. rgpot makes and
+deletes one OpenMM context at a time, while none evaluates, so a new potential
+can wait for the step of another thread.
 
 ### In-process dynamics session
 
@@ -2686,7 +2691,8 @@ potential energy and the mean constraint force against their closed forms,
 `dF/dc` among them, within the batch-means standard error; it also checks seeded
 replay and Maxwell-Boltzmann reseeding.
 The test `openmm_abi` checks the box in Angstrom, the constraint force per step,
-and the errors for a short vtable.
+the errors for a short vtable, and potentials and sessions made on eight threads
+at once.
 The cases `openmm_review_*` check the equipartition, the mean force, the first
 force on the plane, seeding across calls, serialized constraints, and walls
 crossed many times.
@@ -3046,6 +3052,10 @@ instead of returning a wrong virial.
 With `NOPBC`, or with no cell, the atoms sit in a cube wider than twice their
 extent plus the cutoff, so no periodic image interacts.
 The box derivatives then come from the positions alone.
+`NOPBC` takes the positions as PLUMED has them, so a cluster that crosses a face
+of the box counts as two parts far from each other.
+For a cluster of atoms 1 to 4, `WHOLEMOLECULES ENTITY0=1-4` before `RGPOT` makes
+it whole first.
 
 PLUMED 2.9 reports an error raised during a step only as
 `An error happened while calculating`; `RGPOT` writes the reason to the PLUMED
@@ -3441,7 +3451,7 @@ Enable only what the host project needs:
 
 `NWChemPot` is a pure consumer: the frontend `dlopen=s =libnwchemc.so` from
 [nwchemc](https://github.com/OmniPotentRPC/nwchemc) (stable
-`nwchemc_*` C symbols). rgpot builds no in-process NWChem embed of its own and has no `-Dwith_nwchem`
+`nwchemc_*` C symbols). rgpot builds no in-process NWChem embed of its own and has no `with_nwchem`
 option.
 No `nwchem` CLI/subprocess path.
 Build `libnwchemc.so` from the `nwchemc` project, then set
@@ -3453,7 +3463,7 @@ See `CppCore/rgpot/NWChemPot/README.md`.
 Both frontends use the Cap'n Proto parameter structs, so they are compiled only
 when `with_rpc` or `with_rpc_client_only` is on (CMake: `RGPOT_WITH_RPC`).
 The engine is documented at [cpmdc.rgoswami.me](https://cpmdc.rgoswami.me).
-rgpot builds no in-process OpenCPMD embed of its own and has no `-Dwith_cpmd`
+rgpot builds no in-process OpenCPMD embed of its own and has no `with_cpmd`
 option.
 Build `libcpmdc.so` from the `cpmdc` project, then set
 `CPMDC_LIBRARY`, `RGPOT_CPMDC_ENGINE`, or `RGPOT_CPMD_ENGINE`.
@@ -4149,6 +4159,9 @@ It starts the `orca` executable as a child process, so rgpot links no ORCA
 library and carries no ORCA code.
 You install ORCA yourself and accept its license.
 
+ORCA is in-process only for now.
+`potserv` has no ORCA backend selector.
+
 ORCA is described in Neese, WIREs Computational Molecular Science 2, 73-78
 (2012),
 doi:10.1002/wcms.81. The program paper is Neese, Wennmohs, Becker and Riplinger, J. Chem. Phys. 152, 224108 (2020), doi:10.1063/5.0004608.
@@ -4331,7 +4344,9 @@ and multiplicity that the electron count cannot hold.
 - Each call starts a process, so a call costs the ORCA start-up time on top of
   the SCF.
   The class suits a few hundred to a few thousand single points.
-- There is no `potserv` backend, engine plugin or Python class for it yet.
+- ORCA is in-process only for now.
+  `potserv` has no ORCA backend selector.
+  There is no engine plugin or Python class for it yet.
 
 ### Tests
 
@@ -5563,7 +5578,7 @@ Enable the generic loader, not a potlibc-specific feature.
 # [[cog import rgpot_version as v; cog.outl("#+attr_rgpot: syntax"); cog.outl(v.readme_org("engine"))]([cog import rgpot_version as v; cog.outl("#+attr_rgpot: syntax"); cog.outl(v.readme_org("engine")))]
 ```toml
 [dependencies]
-rgpot-core = { version = "3.10.0", features = ["engine"] }
+rgpot-core = { version = "4.0.0", features = ["engine"] }
 ```
 # [[end]([end)]
 
@@ -5764,7 +5779,7 @@ Enable the generic loader, not an engine-specific feature.
 # [[cog import rgpot_version as v; cog.outl("#+attr_rgpot: syntax"); cog.outl(v.readme_org("engine"))]([cog import rgpot_version as v; cog.outl("#+attr_rgpot: syntax"); cog.outl(v.readme_org("engine")))]
 ```toml
 [dependencies]
-rgpot-core = { version = "3.10.0", features = ["engine"] }
+rgpot-core = { version = "4.0.0", features = ["engine"] }
 ```
 # [[end]([end)]
 
@@ -6682,6 +6697,7 @@ From `CppCore/rgpot/ZBL/ZBLPot.cc`, for a pair of atomic numbers `Zi` and `Zj`
   Energy and force are then both zero at `cut_global`;
 - pairs beyond `cut_global` contribute nothing.
 
+An atomic number below 1 is refused.
 Boundaries are free: no minimum image is applied and `caps().periodic` is false.
 The call writes the stress only when `ForceInput::compute_stress` is set and the
 cell volume is positive.
@@ -12516,7 +12532,9 @@ There is no cutoff, shift or species rule in rgpot.
 The source in `CppCore/rgpot/TBLitePot/TBLitePot.cc` does this:
 
 - Positions and the cell go to tblite in bohr.
-  The periodicity argument is null, so the structure is not periodic.
+  The structure is periodic along all three vectors of the cell.
+  An all-zero box gives a molecule, and a singular cell throws
+  `std::invalid_argument`.
 - The temperature goes to tblite in Hartree, as
   `electronic_temperature` times `KB_HARTREE`.
 - Energy in eV is the Hartree energy times `HARTREE_TO_EV`.
@@ -12529,8 +12547,9 @@ The source in `CppCore/rgpot/TBLitePot/TBLitePot.cc` does this:
   A force-only call leaves `has_stress` at 0.
 - The first force builds the structure and the calculator from that call's
   atoms, including `charge` and `uhf`.
-  Later forces only update the geometry, and do not check the composition, so
-  use one `TBLitePot` for each composition.
+  Later forces of the same atoms only update the geometry, and their SCF starts
+  from the last one.
+  Other atoms get a structure, a calculator and an SCF of their own.
 - A failed SCF replaces the result object, so the next call does not start from
   the failed wavefunction.
 
@@ -13243,6 +13262,13 @@ The class entries are under "CPMD" in
 ABI is in [Quantum engine C ABIs](https://rgpot.rgoswami.me/reference/quantum_abi.html).
 The walk-through with a stand-in engine is in
 [Evaluate a water geometry with CPMD](https://rgpot.rgoswami.me/tutorials/cpmd.html).
+
+The `Potential` interface has no session open, close or reset method.
+Restart `potserv` to drop the engine session with the process.
+`configure` with changed `CPMDParams` forces a new session when the engine has
+the session result ABI.
+The same serialized params and the same engine path keep the live session.
+The `none` arm does not reset it.
 
 #### Functional form
 
@@ -14997,12 +15023,14 @@ for `DSF`.
 (order 3 to 16).
 `short_cutoff` and `skin` set the pair list.
 `periodic` is ignored by `DSF`.
-Keep `cutoff` below the shortest lattice vector of a periodic cell.
-With a shorter cell the pair list holds each atom with both of its own images,
-and the real-space loop counts each listed pair once.
-A rock-salt cell of 8 ions (edge 5.64 Angstrom) with `alpha` 0.30 and `cutoff`
-12 gave -34.606 eV, whereas the 64-ion cell of the example below gives the
-Madelung energy of the same crystal, -35.694 eV per 8 ions.
+`cutoff` may exceed the shortest lattice vector: a rock-salt cell of 8 ions and
+the 64-ion cell of the example below give the same energy per ion.
+`kmax` and `grid` count along the lattice vectors, so what they resolve depends
+on the lengths of the vectors.
+A cell written with slanted vectors, such as `b + 17 a` in place of `b`, is
+summed in the shorter vectors of the same lattice.
+The `grid` counts then follow the lengths: the count given for the longest
+vector goes to the longest of the shorter ones.
 The force call throws
 `std::invalid_argument` for a `cutoff` or `alpha` that is not positive, for `kmax` below 1 with `Ewald`, and for `spline_order`
 outside 3 to 16 with `SPME`.
@@ -15290,9 +15318,10 @@ for the in-tree `D4` kernel.
 Zero for `lib_disp2`, `lib_disp3` and `lib_cn` keeps the library or in-tree
 default.
 `periodic` must be true for a periodic cell, and as for `LrCoulomb` the `cutoff`
-must stay below the shortest lattice vector: for a one-species fcc argon cell of
-edge 5.26 Angstrom with `cutoff` 7, `QDO` gave -0.0907 eV per atom, while the 2
-x 2 x 2 and 3 x 3 x 3 supercells gave -0.0842 eV per atom.
+may exceed the shortest lattice vector.
+The `mbd_k` mesh divides the reciprocal vectors of the cell as it is written, so
+a mesh other than Gamma samples other points when the same lattice is written
+with other vectors.
 
 The constants of the models are in the source, not in a config field.
 
@@ -16241,14 +16270,30 @@ one Cap'n Proto schema (`Potentials.capnp`).
   `potserv` writes `supported` or `unsupported` from the potential.
   The Rust server leaves the field unset, so the client reads it as `unknown`.
 - `PotentialConfig` carries backend setup, and only setup.
-  A client sends it once through `configure`, then sends a new `ForceInput` for
-  every geometry.
+  A client sends it through `configure`, then sends a new `ForceInput` for every
+  geometry.
 
 Geometry stays off the configuration message.
 A change of method does not reshape the coordinates, and a change of coordinates
 does not repeat the method.
 The `libcpmdc` C ABI that `CPMDPot` loads uses the same split: a session takes
-the Cap'n Proto `CPMDParams` once, and each step takes a `ForceInput`.
+the Cap'n Proto `CPMDParams`, and each step takes a `ForceInput`.
+
+### Resetting the CPMD engine
+
+The `Potential` interface has no session open, close or reset method.
+The session lives in the `potserv` process, on the `CPMDPot` that process holds.
+
+Restart `potserv` to drop it.
+Process exit destroys that potential, and the next server starts a new one.
+
+A client can also send `configure` with changed `CPMDParams`.
+When the engine has the session result ABI, `CPMDPot` keeps the live session
+only if the engine path and the serialized params are unchanged.
+Any other params destroy that session and create one from the new message.
+`configure` with the `none` arm does not do this.
+An engine on the one-shot ABI has no session to keep, and the new params are
+pushed through `cpmdc_set_params`.
 
 ### One schema, many languages
 
@@ -17223,6 +17268,43 @@ they stay in the adapter: lengths far from one are scaled by a power of two,
 because linkcell accepts a cell determinant no smaller than `1e-18` in its own
 unit, and a diagonal cell is handed over by its edge lengths, because linkcell
 refuses a negative periodic edge.
+
+### Slanted cells
+
+One lattice has many cells: the vectors `b` and `b + 17 a` span the same one
+with `a`.
+The second cell is thin between its faces, and a search counts images by the
+distance between faces.
+In a cell written that way a search would visit many more images than the
+lattice needs, and at some slant use all the memory of the machine.
+
+So `rgpot::nlist::reduceCell` (`rgpot/nlist/ReducedCell.hpp`) looks for the
+vectors with the widest face spacings before any search.
+Those spacings are a property of the lattice.
+The cost of a search, and the point where a cell is refused as too small for the
+cutoff, are then the same for every way to write the cell.
+`Neighbours`, `Table`, `Builder`, `Walk`, the image sums, EMT, MEAM and D2 all
+use it, and a cell that has the widest spacings already is searched as it is.
+The tabulated EAM of the Rust crate does the same in `eam_table.rs`.
+The Ewald and particle-mesh sums, the charges of the in-tree D4 and the lattice
+sums of MBD take the short vectors too, because a fixed number of wave vectors
+or mesh points resolves less along a longer vector.
+
+The new vectors are integer combinations of the caller's.
+A search that hands out image indices multiplies them by those integers, so the
+caller reads indices of its own cell.
+Pair vectors, forces and the stress are Cartesian and need no change.
+An open axis is never mixed into a periodic one, because no image exists along
+it.
+A stored list keeps its integers while the cell deforms under it.
+
+Energies agree between two ways to write a cell up to the rounding of the
+vectors themselves: a short vector that is the difference of two long ones has
+lost the digits they share.
+At vectors about 1e7 times longer than the spacings nothing useful is left, and
+the cell is refused with a message that asks for shorter vectors.
+A cell that is small or thin in every description is refused with a message that
+names the cutoff, before memory is allocated for its images.
 
 `rgpot::nlist::visitHalfImages` (`rgpot/nlist/MultiImage.hpp`), which the
 tabulated EAM potentials use on a cell thinner than twice the cutoff, sums every
@@ -18745,7 +18827,7 @@ rgpot.TersoffPot()
   `TersoffSiC: atomic number Z is neither carbon (6) nor silicon (14)`.
   An all-silicon call with a zero-volume or non-finite cell raises
   `RuntimeError`
-  `Tersoff potential failed (status 4): rgpot_neighbors: box must be finite, and a periodic box must have positive volume`.
+  `Tersoff potential failed (status 4): rgpot_neighbors: box must be finite, and a periodic box must have positive volume and vectors that are not slanted beyond the precision of a double`.
   A mixed-species call with a non-finite cell raises `ValueError`
   `periodic cell must be finite`.
   A mixed-species call with a singular skewed cell raises `ValueError`
@@ -19130,9 +19212,8 @@ rgpot.IPIPot(address, timeout_s=30.0)
   The rank-2 cell has stored determinant 2.220446049250313e-16.
   Equal rows of size 1e200 have a stored determinant that is not a number and a
   row-normalized determinant of zero, so the comparison rejects them.
-  Without that comparison the cell raises
-  `linkcell: singular or non-positive cell` and LJPot, GromacsPot and OpenMMPot
-  return no energy.
+  Without that comparison the neighbour list refuses the cell because it has no
+  volume, and LJPot, GromacsPot and OpenMMPot return no energy.
   A zero row whose other rows are size 1e200 is the zero-row case.
   In process, when more than one atom is passed, an entry that is not finite
   raises `ValueError` `periodic cell must be finite` from `evaluate` and
@@ -22719,6 +22800,8 @@ class.
   `std::invalid_argument` when `cutoff` or `alpha` is not positive, when `kmax` is below 1 with `Ewald`, and when `spline_order`
   is outside 3 to 16 with `SPME`.
   SPME raises a `grid` entry below 4 to 4.
+  A cell with slanted vectors is summed in shorter vectors of the same lattice,
+  and the `grid` counts go to them in the order of their lengths.
 
 #### `rgpot::lr::DispersionConfig`
 
@@ -23328,13 +23411,14 @@ explicit ZBLPot(const ZBLConfig &c);
 - Outputs :: the universal screened nuclear repulsion.
   A polynomial between `cut_inner` and `cut_global` takes energy and force to
   zero at `cut_global`.
-  Coefficients come from the atomic numbers of the call, so any atomic number is
-  accepted.
+  Coefficients come from the atomic numbers of the call, so any positive atomic
+  number is accepted.
   Boundaries are free: `caps().periodic` is false and the cell is not used to
   fold pairs.
   A call writes the stress when `ForceInput::compute_stress` is true and the
   cell volume is positive.
 - Errors :: the errors of `rgpot::ZBLConfig`.
+  The force call throws `std::invalid_argument` when an atomic number is below 1.
 
 Parameter source: Ziegler, Biersack and Littmark, The Stopping and Range of Ions
 in Matter, Pergamon (1985).
@@ -24834,7 +24918,7 @@ gives the same value.
 - Errors :: An all-silicon call with atoms and a null box throws
   `std::runtime_error` `Tersoff potential failed (status 2): rgpot_neighbors: a required neighbour pointer is null`.
   An all-silicon call with atoms and a zero-volume or non-finite box throws
-  `std::runtime_error` `Tersoff potential failed (status 4): rgpot_neighbors: box must be finite, and a periodic box must have positive volume`.
+  `std::runtime_error` `Tersoff potential failed (status 4): rgpot_neighbors: box must be finite, and a periodic box must have positive volume and vectors that are not slanted beyond the precision of a double`.
   A mixed-species call with atoms and a null box throws `std::invalid_argument`
   `TersoffSiC: null cell`.
   A mixed-species call with atoms and a zero-volume orthorhombic cell leaves
@@ -25123,6 +25207,9 @@ A live session is kept when the engine path and the serialized params are
 unchanged.
 A refused orbital key drops the session just created, so the same params are
 applied again on the next call.
+The `Potential` RPC interface has no session open, close or reset method.
+An RPC client restarts `potserv`, which destroys the potential with the process,
+or sends `configure` with changed `CPMDParams`, which calls `setParams`.
 
 #### `rgpot::CPMDPot::getParams`
 
@@ -26053,9 +26140,10 @@ explicit TBLitePot(const TBLiteConfig &config);
   result cannot be created.
   A force throws `std::runtime_error` on a tblite structure, calculator,
   geometry update or SCF error.
+  A singular cell throws `std::invalid_argument`; an all-zero box is a molecule.
 
 The first force builds the structure and the calculator from that call's atoms.
-Later forces only update the geometry.
+Later forces of the same atoms only update the geometry.
 The build option is `-Dwith_tblite=true`.
 
 ### xtb
@@ -28776,6 +28864,17 @@ entry says otherwise.
   sum_i m_i recip[i].
 - Errors :: none.
 
+#### `rgpot::lr::ShortCell`
+
+- Inputs :: `short_cell(box)` takes a row-major cell of nine values.
+- Units :: Angstrom.
+- Outputs :: `box`, the vectors a reciprocal sum works in, and `partner`, the
+  caller's vector of the same rank in length for each of them.
+  The caller's vectors come back unless the shorter ones are at most as long,
+  rank by rank.
+- Errors :: `short_cell` throws `std::invalid_argument` for a null cell and for
+  one that `nlist::reduceCell` refuses.
+
 #### `rgpot::lr::Neumaier`
 
 - Inputs :: values added with `add(x)` or another accumulator.
@@ -29109,10 +29208,35 @@ The C ABI of these types is in [Neighbour-list C ABI](https://rgpot.rgoswami.me/
   A cell whose condition estimate would spend more than half the double
   significand is Minkowski-reduced, and a basis that is still ill-conditioned
   searches the 27 images with coefficients in -1, 0 and 1.
+  A cell with an open axis is reduced with `reduceCell`, which combines the
+  periodic vectors only.
   The static `searches()` counts the folds on the calling thread that searched
   over images.
 - Errors :: a singular or non-finite cell, or an index that does not fit in an
   `int64`, throws.
+
+#### `rgpot::nlist::ReducedCell`
+
+- Inputs :: `reduceCell(box, periodic)`, a row-major cell of nine values and
+  three periodic flags; `changeCell(box, periodic, change)` takes the nine
+  integers of an earlier reduction as well.
+- Units :: Angstrom.
+- Outputs :: the same lattice in the vectors with the widest face spacings.
+  `box` holds the vectors, `inverse` the matrix to fractional coordinates,
+  `height` the face spacings, and `change` the integers that make each vector
+  from the caller's.
+  `changed` is false when the caller's vectors were kept, bit for bit.
+  `rounding` bounds the rounding error of one step along each vector.
+  `callerShift(h, k, l)` rewrites an image of this cell as an image of the
+  caller's cell and returns false when it does not fit in an `int`.
+  `images(reach)` counts the lattice shifts within a distance.
+  The vector of an open axis is not combined with others; it is replaced by its
+  part at right angles to the periodic ones.
+- Errors :: none are thrown.
+  `refused` is true when the cell is not finite, spans no volume, or has vectors
+  longer than its face spacings by a factor near 1e7.
+  The potentials and neighbour searches then throw `std::invalid_argument` with
+  the text `kRefusedCell`.
 
 #### `rgpot::nlist::Neighbours`
 
@@ -30882,6 +31006,14 @@ coordinates into `&ATOMS`, requires entries for every atomic number present in a
 step, and without an `atoms` section has built-in BLYP defaults for H and O
 only.
 
+The `Potential` interface has no session open, close or reset method.
+Restart `potserv` to drop the session: the process owns the `CPMDPot`, and exit
+destroys it.
+`configure` with changed `CPMDParams` forces a new session when the loaded
+engine has the session result ABI.
+The same serialized params and engine path keep the live session.
+The `none` arm does not reset it.
+
 The `cpmd` configure result is `ok=false` when no usable `libcpmdc` engine can
 be loaded or when the engine rejects the params.
 The integration script exercises RPC `configure()` with the `cpmd` arm:
@@ -31356,7 +31488,7 @@ A call with no atoms does the same for any box.
 An all-silicon call with atoms and a null box throws
 `std::runtime_error` `Tersoff potential failed (status 2): rgpot_neighbors: a required neighbour pointer is null`.
 An all-silicon call with atoms and a zero-volume or non-finite box throws
-`std::runtime_error` `Tersoff potential failed (status 4): rgpot_neighbors: box must be finite, and a periodic box must have positive volume`.
+`std::runtime_error` `Tersoff potential failed (status 4): rgpot_neighbors: box must be finite, and a periodic box must have positive volume and vectors that are not slanted beyond the precision of a double`.
 A mixed-species call with atoms and a null box throws `std::invalid_argument`
 `TersoffSiC: null cell`.
 A mixed-species call with atoms and a zero-volume orthorhombic cell leaves
@@ -33586,17 +33718,17 @@ does not depend on how many.
 
 ### Codes
 
-| Code                  | Value | `rgpot_nlist_strerror` text                                              |
-|-----------------------|-------|--------------------------------------------------------------------------|
-| `RGPOT_NLIST_OK`      |     0 | ok                                                                       |
-| `RGPOT_NLIST_ERR_ABI` |     1 | neighbour request abi or size does not match this library                |
-| `RGPOT_NLIST_NULL`    |     2 | a required neighbour pointer is null                                     |
-| `RGPOT_NLIST_CUTOFF`  |     3 | cutoff and skin must be finite and >= 0                                  |
-| `RGPOT_NLIST_BOX`     |     4 | box must be finite, and a periodic box must have positive volume         |
-| `RGPOT_NLIST_SHAPE`   |     5 | neighbour shape, shell or cut is not a supported value                   |
-| `RGPOT_NLIST_SHORT`   |     6 | neighbour buffer is shorter than the list; needed holds the full count   |
-| `RGPOT_NLIST_NOMEM`   |     7 | neighbour list allocation failed                                         |
-| `RGPOT_NLIST_SKIN`    |     8 | a positive skin needs a loose cut; a strict cut stores no buffer         |
+| Code                  | Value | `rgpot_nlist_strerror` text                                                                                                        |
+|-----------------------|-------|------------------------------------------------------------------------------------------------------------------------------------|
+| `RGPOT_NLIST_OK`      |     0 | ok                                                                                                                                 |
+| `RGPOT_NLIST_ERR_ABI` |     1 | neighbour request abi or size does not match this library                                                                          |
+| `RGPOT_NLIST_NULL`    |     2 | a required neighbour pointer is null                                                                                               |
+| `RGPOT_NLIST_CUTOFF`  |     3 | cutoff and skin must be finite and >= 0                                                                                            |
+| `RGPOT_NLIST_BOX`     |     4 | box must be finite, and a periodic box must have positive volume and vectors that are not slanted beyond the precision of a double |
+| `RGPOT_NLIST_SHAPE`   |     5 | neighbour shape, shell or cut is not a supported value                                                                             |
+| `RGPOT_NLIST_SHORT`   |     6 | neighbour buffer is shorter than the list; needed holds the full count                                                             |
+| `RGPOT_NLIST_NOMEM`   |     7 | the neighbour list does not fit in memory: the cell is too small or too thin for the cutoff                                        |
+| `RGPOT_NLIST_SKIN`    |     8 | a positive skin needs a loose cut; a strict cut stores no buffer                                                                   |
 
 The functions that take a request check it in this order.
 A null request returns `RGPOT_NLIST_NULL`.
@@ -33609,7 +33741,13 @@ A negative or non-finite `cutoff` or `skin` returns `RGPOT_NLIST_CUTOFF`.
 `skin > 0` with `cut` 0 returns `RGPOT_NLIST_SKIN`.
 A non-finite element of `box9`, or a zero-volume box with any periodic axis,
 returns `RGPOT_NLIST_BOX`.
+So does a box whose periodic vectors are longer than its face spacings by a
+factor near 1e7: rounding then hides the short vectors of the lattice.
 A failed allocation returns `RGPOT_NLIST_NOMEM`.
+So does a cell with more than 2^20 images of one atom within the search radius,
+or a list larger than the memory the machine has; both are refused before
+anything is allocated.
+The shifts of a list count the caller's own vectors, however slanted they are.
 
 ### Types
 
@@ -36889,6 +37027,10 @@ when the schema gives none (zero, empty or false by the Cap'n Proto rule).
 A union arm is written `name @N :Type`; exactly one arm is set.
 A row that reads "No comment in the schema" has none upstream, so the
 comment has to be added to the pinned schema before this page can say more.
+RpcEndpointConfig is reserved and unused.
+The server does not read PotentialConfig.rpcEndpoint or any field of that
+struct. The schema file is the pinned copy, so this page records that
+instead of a schema comment.
 The meaning of each `PotentialConfig` arm and the ordering of the overlay are
 in `potential_config`.
 
@@ -37169,7 +37311,7 @@ Add new arms as new potentials gain runtime knobs (e.g. metatomic @2 :MetatomicP
 | `PotentialConfig.common` | 3 | `CommonMethodSpec` |  | Normalized overlay applied BEFORE the native arm; native settings win. |
 | `PotentialConfig.commonPatch` | 22 | `CommonMethodPatch` |  | No comment in the schema. |
 | `PotentialConfig.neighborList` | 23 | `Common.NeighborListConfig` |  | No comment in the schema. |
-| `PotentialConfig.rpcEndpoint` | 24 | `RpcEndpointConfig` |  | No comment in the schema. |
+| `PotentialConfig.rpcEndpoint` | 24 | `RpcEndpointConfig` |  | Reserved and unused. The server does not read this field. |
 | `PotentialConfig.logPotentialCalls` | 25 | `Bool` | `false` | No comment in the schema. |
 | `PotentialConfig.emtRasmussenParameters` | 26 | `Bool` | `true` | No comment in the schema. |
 | `PotentialConfig.ranksPerImage` | 34 | `UInt32` | `0` | No comment in the schema. |
@@ -40239,16 +40381,20 @@ Presence-aware patch version of CommonMethodSpec using `unset / value` unions, s
 
 #### struct RpcEndpointConfig
 
+Reserved and unused.
+The server never reads PotentialConfig.rpcEndpoint or any field here.
+The schema file is the pinned copy, so this page records that.
+
 | Member | Ordinal | Type | Default | Description |
 |-
-| `RpcEndpointConfig.host` | 0 | `Text` | `"127.0.0.1"` | No comment in the schema. |
-| `RpcEndpointConfig.port` | 1 | `UInt16` | `0` | No comment in the schema. |
-| `RpcEndpointConfig.unixSocketPath` | 2 | `Text` | `""` | No comment in the schema. |
-| `RpcEndpointConfig.timeoutMilliseconds` | 3 | `UInt32` | `30000` | No comment in the schema. |
-| `RpcEndpointConfig.autoSpawnEngine` | 4 | `Bool` | `true` | No comment in the schema. |
-| `RpcEndpointConfig.engineBinaryPath` | 5 | `Text` | `""` | No comment in the schema. |
-| `RpcEndpointConfig.engineLibraryPath` | 6 | `Text` | `""` | No comment in the schema. |
-| `RpcEndpointConfig.engineRootDir` | 7 | `Text` | `""` | No comment in the schema. |
+| `RpcEndpointConfig.host` | 0 | `Text` | `"127.0.0.1"` | Reserved and unused. The server does not read this field. |
+| `RpcEndpointConfig.port` | 1 | `UInt16` | `0` | Reserved and unused. The server does not read this field. |
+| `RpcEndpointConfig.unixSocketPath` | 2 | `Text` | `""` | Reserved and unused. The server does not read this field. |
+| `RpcEndpointConfig.timeoutMilliseconds` | 3 | `UInt32` | `30000` | Reserved and unused. The server does not read this field. |
+| `RpcEndpointConfig.autoSpawnEngine` | 4 | `Bool` | `true` | Reserved and unused. The server does not read this field. |
+| `RpcEndpointConfig.engineBinaryPath` | 5 | `Text` | `""` | Reserved and unused. The server does not read this field. |
+| `RpcEndpointConfig.engineLibraryPath` | 6 | `Text` | `""` | Reserved and unused. The server does not read this field. |
+| `RpcEndpointConfig.engineRootDir` | 7 | `Text` | `""` | Reserved and unused. The server does not read this field. |
 
 #### struct PotentialPatch
 
@@ -43588,78 +43734,6 @@ A client of the C bridge (`pot_client_init`) connects again after its server res
 It kept the broken connection, so every later `pot_calculate` failed with `Peer disconnected.`.
 A calculation whose connection breaks before the answer still fails, now with the address in the message, and is not sent a second time.
 A second thread that uses a client gets a message instead of undefined behaviour.
-
-A CMake project finds an rgpot that was built with Highway, which is the default. The installed package named `hwy::hwy` and did not look for it, so `find_package(rgpot)` failed. The package also asks for C++20, which the headers use.
-
-`D3Pot` and `D4Pot` answer the system of their last good call again after they refused another one, such as two atoms at one point. Every call for that system failed with "Dispersion model is missing" until a third system came.
-
-`rgpot_engine_set_periodic` names the cell vectors a system repeats along, so a slab, a wire or a cluster runs through the engine interface without a hand-made vacuum. The periodic potentials of `libclassical_engine` follow it, and the Rust loader has `EnginePotential::set_periodic`. A handle that never sets it repeats along all three vectors as before. The engine ABI minor is 12.
-
-The engine stub of the tests names its failing-jet backend in byte 6. Byte 4 already flags an explicit spin, so the GROMACS tests that set one were given the failing backend.
-
-`meson test` in a tree that was only configured builds the engine libraries and programs that a test loads by their path. With Meson 1.7 or later the run builds only what its tests depend on, so `lj_engine` and `external_potentials` failed there until a full `meson compile`. The tests of OpenMM, LAMMPS, PLUMED, GROMACS, nblib and i-PI name the targets they load in the same way.
-
-Energies and forces take less time in a sheared cell whose cutoff is several cell edges long. librgpot reads each row of the linkcell grid in one walk; it read a row in parts of 64 images, and the library starts every part at the head of the row. On one thread `LJPot` with its default cutoff of 15 takes 0.030 s per call instead of 0.29 s for 32 atoms, and 0.25 s instead of 3.1 s for 256 atoms. A stored list of 864 copper atoms is built in 3.4 ms instead of 4.6 ms. The results are the same.
-
-`rgpot::nlist::orderedPairs` is gone. It listed one image of each pair in an orthogonal or triclinic cell and served no potential. `rgpot::nlist::build` gives a list with every image inside the cutoff, and `rgpot::nlist::Walk` the same pairs one row at a time.
-`rgpot::nlist::NeighborList`, which `StillingerWeberSi::energyAndGradient` and `TersoffSiC::energyAndGradient` take, keeps the skin and the positions, cell and atom count of the last build. Its pair columns `lo`, `hi`, `dx`, `dy` and `dz` and the flag `use_stored` are gone, because neither kernel filled them.
-
-On Linux the installed `rgpot-lj`, `rgpot-ipi-driver` and `rgpot-mdi`, `librgpot_cuh2` and the engine plugins that link `librgpot` start with no `LD_LIBRARY_PATH`. `meson install` left them without a run path, so they stopped with `librgpot.so.12: cannot open shared object file` in any prefix the system does not search. The run path is relative, so a prefix can be moved.
-
-`MetatomicPot` evaluates a slab or a wire, a cell in which one or two rows are zero. Such a cell failed with `a periodic box has zero volume`.
-
-`MEAMPot`, `LJClusterPot` and `D2CpmdPot` throw `std::invalid_argument` for a coordinate that is NaN or infinite. They left the atom out and returned the energy of the others.
-
-A potential made for one element refuses every other element. `SWPot`, `EDIPPot`, `LenoskyPot` and `StillingerWeberSi` took any atom as silicon, and `EAMAlPot` took any atom as aluminium, so a germanium crystal or a silicon cell with one copper atom got the energy of pure silicon without a message. These calls now throw `std::invalid_argument` (`ValueError` in Python) with the atom, its element and the element of the potential, in single and batch calls, and for a listed atom in the staged calls of `StillingerWeberSi`. In C++, `forceImpl` and `energyAndGradient` still take a null species pointer, which names no element, so a caller that answers for the atoms itself can pass that; `operator()` and `forceBatch` refuse it.
-
-`ORCACPot` and the `orca` arm of `rgpot::makePotential` load the session interface of orcac 0.1.1 or newer, and `subprojects/orcac.wrap` fetches the release archive of 0.1.2. A liborcac with the older struct interface is refused, and the message names the version that was found and the one needed.
-`ORCACConfig.blocks` is an error when it is set. Its text belongs in `keywords`: a value that starts with `!` or `%`, or that has several lines, goes into the ORCA input as it is, so simple keywords beside a block need a line that starts with `!`.
-`ORCACConfig.maxcore_mb` defaults to 1024 and writes a `%maxcore` line. The default was 0, which leaves the line out.
-`ORCACConfig.method` may hold several words, and the `orca` arm no longer splits the method and the keywords, so ORCA gets the words in the order they were given.
-The `orca` arm hands the whole `PotentialConfig` to the library. From `common` it takes the method, basis, charge and multiplicity that the arm leaves open, and the relativity keyword. A field of `common` that has no ORCA keyword (plane-wave cutoff, k-point mesh, smearing, SCF thresholds, dispersion) and any `commonPatch` are errors. All of these were ignored.
-`ORCAParams.keepFiles` and the new `ORCACConfig.keep_files` keep the run directory. `keepFiles` was refused.
-
-The edit link on each manual page opens its Org source. Generated reference pages without an Org chapter omit the link.
-
-`potserv` computes several calls at once when its potential may have several instances in one process. Each running call has an instance to itself and the answers keep their bits. `--jobs N` limits the number of calls, `--jobs 1` computes them in turn as before, and by default they share the hardware threads.
-Engines, `XTB`, `TBLite`, `GPR`, `QMCPACK`, `IPI`, `Metatomic` and `Uma` still compute one call at a time, and so does `potserv_mpi`.
-
-`potserv` and `potserv_mpi` exit with 1 and the reason when another program holds the port. A server of one call at a time said "Server running on port N" first and then aborted.
-
-The Python CI job links pycapnp to the Cap'n Proto that `librgpot` loads, so one copy of it is in the process.
-
-`RgpotRpcCalculator` takes many frames in one call: `calculate_many` returns the energy and forces of each, and `calculate_hvp_many` the analytic Hessian-vector products. A batch pays for one round trip. On one machine 64 frames of 5 atoms take about 55 microseconds each instead of 240, with the same results. Any server that serves single calls serves a batch.
-
-The wraps of mopacc, qmcpackc and orcac fetch a release archive with its checksum in place of a git revision: mopacc 0.2.2, qmcpackc 0.2.4 and orcac 0.1.2.
-
-`RgpotRpcCalculator` hands positions, atomic numbers and forces to pycapnp as one buffer instead of a list of Python numbers. An energy and force call for 10,000 atoms on a potential that does nothing takes 1.0 ms instead of 6.0 ms. The results are the same.
-
-`RgpotRpcCalculator` reads the capabilities of the server when it connects and keeps them, in place of a request before every energy and force call. It reads them again before each stress, before it refuses forces, after a failed call, and when a reply does not fit them, so a server that is configured again behind the connection is noticed. A call for 5 atoms on a potential that does nothing takes 0.22 ms instead of 0.35 ms. The results are the same.
-
-`RgpotRpcCalculator` no longer folds a wide structure without a cell onto itself. It sent every such structure in a 100 Angstrom cube, so a kernel that takes the nearest image saw atoms more than 50 Angstrom apart as closer: a chain of 99 Angstrom was wrong by 282 eV on `Morse`. The box now grows with the structure, and a slab or a wire with a lattice vector missing keeps its periodic vectors. Structures narrower than 50 Angstrom are sent as before.
-
-`RgpotRpcCalculator.calculate` replaces `results` as a whole. A direct call that did not ask for a stress left the stress of the previous geometry there.
-
-The C++ soversion of `librgpot` is 12, and a program compiled against 3.10.0 has to be compiled again. It does not load `librgpot.so.12`. `ORCACConfig` has the new field `keep_files`, and the exported `ORCACPot` constructor takes that struct by value. `nlist::NeighborList` has no pair columns, so it and `TersoffSiC`, which holds one, are smaller.
-
-A weekly workflow runs the three commands of the global optimization tutorial, `ase-anneal-compare`, `pes-double-well` and `eon-min-landscape`, from the locked pixi environments. The first two build the checkout themselves and take `anneal` and `readcon` from their releases.
-
-The unit parser takes the bohr, the hartree, the rydberg, the dalton, the electron mass and hbar from CODATA 2018, like the compile-time constants of `rgpot/units.hpp`.
-Its table held the CODATA 2022 values with the digits of their uncertainty appended, so `unit_conversion_factor("bohr", "angstrom")` differed from `BOHR_TO_ANGSTROM` by 7e-10 of the value and a conversion from dalton was off by 1.4e-9.
-`KB_EV` now has all digits of the exact constant.
-
-The letter case of a unit symbol counts. The parser behind `rgpot.unit_conversion_factor`, `ForceInput.lengthUnit`, `ForceInput.energyUnit` and the units of a plugin read `MeV` as `meV`, so an energy in megaelectronvolt was wrong by a factor of 1e9 without a message; it also read `Nm` as a nanometre and `Ps` as a picosecond.
-`MeV` is now 1e6 eV and `meV` 1e-3 eV. A symbol in another letter case (`MEV`, `EV`, `Nm`, `FS`, `a`) is an unknown unit, and the message names the accepted spelling.
-Names such as `Angstrom` and `BOHR`, and the symbols `Ry`, `J`, `kJ`, `kcal` and `mol`, are still read in any letter case. The reference page on the architecture lists every accepted spelling.
-
-The unit parser reads a token as a number only when all of it is one. `eV/2angstrom` was half an electronvolt, `nanoseconds` gave NaN and `0x10*eV` 16 eV; each is now refused as an unknown unit.
-Whitespace no longer joins two symbols, so `m s` is an error and no millisecond, and a conversion factor of zero or infinity is refused.
-
-rgpot does not compile or ship vesin any more. The installed headers `rgpot/vesin/vesin.h`, `rgpot/nlist/vesin_visit.hpp` and `rgpot/MetatomicPot/vesin_compat.hpp`, the CMake target `rgpot::vesin` and the Meson variables `vesin_dep`, `vesin_hdr_dep`, `vesin_int` and `vesin_f_dep` are gone. A project that compiles against vesin has to find it itself.
-Pair search is linkcell, loaded at run time, and the minimum image wrap is minimage. The public neighbour query is `rgpot::nlist::build` in C++ and `rgpot/nlist/rgpot_nlist.h` in C.
-A metatomic or UMA package that imports vesin still brings that wheel itself.
-
-`TIP4PPot`, `SPCEPot` and `TIP4PPtPot` check the atomic numbers against their atom order: the hydrogens in pairs, then the oxygens, then the platinum. They read positions in that order whatever the atoms were, so two water molecules given as O, H, H, O, H, H had an SPC/E energy of 206.841 eV where 0.562 eV is right. Another order or another element now throws `std::invalid_argument`. `forceImpl` of `TIP4PPot` and `SPCEPot` still takes a null species pointer, and the caller then answers for the order.
 
 ---
 
