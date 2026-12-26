@@ -45,7 +45,11 @@ pub const RGPOT_ABI_VERSION_MAJOR: u16 = 1;
 /// ABI minor of this build.
 pub const RGPOT_ABI_VERSION_MINOR: u16 = 11;
 /// Layout revision of this build.
-pub const RGPOT_ABI_LAYOUT_REVISION: u16 = 1;
+///
+/// Revision 2 is the eindir-core 0.8.1 objective. `eindir_objective_t` appends
+/// `descriptor`, so `rgpot_potential_t` is larger and every field after `base`
+/// moved.
+pub const RGPOT_ABI_LAYOUT_REVISION: u16 = 2;
 
 static VERSION: &str = concat!(env!("CARGO_PKG_VERSION"), "\0");
 
@@ -172,12 +176,27 @@ mod tests {
         assert_eq!(RGPOT_ABI_VERSION_MAJOR, 1);
         assert_eq!(rgpot_abi_stamp().abi_minor, RGPOT_ABI_VERSION_MINOR);
         assert_eq!(
-            unsafe { rgpot_abi_compatible(&stamp(1, RGPOT_ABI_VERSION_MINOR - 1, 1)) },
+            unsafe {
+                rgpot_abi_compatible(&stamp(
+                    1,
+                    RGPOT_ABI_VERSION_MINOR - 1,
+                    RGPOT_ABI_LAYOUT_REVISION,
+                ))
+            },
             1
         );
-        assert_eq!(unsafe { rgpot_abi_compatible(&stamp(1, 2, 1)) }, 1);
         assert_eq!(
-            unsafe { rgpot_abi_compatible(&stamp(1, RGPOT_ABI_VERSION_MINOR + 1, 1)) },
+            unsafe { rgpot_abi_compatible(&stamp(1, 2, RGPOT_ABI_LAYOUT_REVISION)) },
+            1
+        );
+        assert_eq!(
+            unsafe {
+                rgpot_abi_compatible(&stamp(
+                    1,
+                    RGPOT_ABI_VERSION_MINOR + 1,
+                    RGPOT_ABI_LAYOUT_REVISION,
+                ))
+            },
             0
         );
     }
@@ -185,55 +204,88 @@ mod tests {
     /// The dense Hessian, the dual-number callbacks, the resolved product,
     /// and the derivative capabilities and counts are additive, and the two
     /// new HVP scheme values extend an enum the product takes as an `int`,
-    /// so minor 8 still serves every earlier caller.
+    /// so minor 8 still serves every earlier minor of this layout.
     #[test]
     fn the_minor_counts_the_hessian_exports() {
         assert_eq!(RGPOT_ABI_VERSION_MAJOR, 1);
-        assert_eq!(unsafe { rgpot_abi_compatible(&stamp(1, 8, 1)) }, 1);
-        assert_eq!(RGPOT_ABI_LAYOUT_REVISION, 1);
+        assert_eq!(
+            unsafe { rgpot_abi_compatible(&stamp(1, 8, RGPOT_ABI_LAYOUT_REVISION)) },
+            1
+        );
+        assert_eq!(RGPOT_ABI_LAYOUT_REVISION, 2);
         for earlier in 0..RGPOT_ABI_VERSION_MINOR {
-            assert_eq!(unsafe { rgpot_abi_compatible(&stamp(1, earlier, 1)) }, 1);
+            assert_eq!(
+                unsafe { rgpot_abi_compatible(&stamp(1, earlier, RGPOT_ABI_LAYOUT_REVISION)) },
+                1
+            );
         }
     }
 
     /// `rgpot_mdi_server_start` is an additive C ABI export for the optional
     /// MDI frontend, exported by every build, so the minor moves to 9 and
-    /// every earlier caller still matches.
+    /// every earlier minor of this layout still matches.
     #[test]
     fn the_minor_counts_the_mdi_export() {
         assert_eq!(RGPOT_ABI_VERSION_MAJOR, 1);
-        assert_eq!(unsafe { rgpot_abi_compatible(&stamp(1, 9, 1)) }, 1);
-        assert_eq!(RGPOT_ABI_LAYOUT_REVISION, 1);
+        assert_eq!(
+            unsafe { rgpot_abi_compatible(&stamp(1, 9, RGPOT_ABI_LAYOUT_REVISION)) },
+            1
+        );
+        assert_eq!(RGPOT_ABI_LAYOUT_REVISION, 2);
         for earlier in 0..RGPOT_ABI_VERSION_MINOR {
-            assert_eq!(unsafe { rgpot_abi_compatible(&stamp(1, earlier, 1)) }, 1);
+            assert_eq!(
+                unsafe { rgpot_abi_compatible(&stamp(1, earlier, RGPOT_ABI_LAYOUT_REVISION)) },
+                1
+            );
         }
     }
 
     /// `rgpot_rpc_client_select_orbitals` is additive behind `RGPOT_HAS_RPC`,
-    /// so minor 10 and every earlier caller still match.
+    /// so minor 10 and every earlier minor of this layout still match.
     #[test]
     fn the_minor_counts_the_rpc_orbital_selection_export() {
         assert_eq!(RGPOT_ABI_VERSION_MAJOR, 1);
-        assert_eq!(unsafe { rgpot_abi_compatible(&stamp(1, 10, 1)) }, 1);
-        assert_eq!(RGPOT_ABI_LAYOUT_REVISION, 1);
+        assert_eq!(
+            unsafe { rgpot_abi_compatible(&stamp(1, 10, RGPOT_ABI_LAYOUT_REVISION)) },
+            1
+        );
+        assert_eq!(RGPOT_ABI_LAYOUT_REVISION, 2);
         for earlier in 0..10 {
-            assert_eq!(unsafe { rgpot_abi_compatible(&stamp(1, earlier, 1)) }, 1);
+            assert_eq!(
+                unsafe { rgpot_abi_compatible(&stamp(1, earlier, RGPOT_ABI_LAYOUT_REVISION)) },
+                1
+            );
         }
     }
 
-    /// The opt-in stress entry points are additive, so the minor moves to 11
-    /// and every earlier caller still matches.
+    /// The opt-in stress entry points are additive, so the minor moves to 11.
+    /// Every earlier minor of this layout still matches. Layout revision 2
+    /// is the embedded eindir objective with a descriptor, so a caller built
+    /// against layout 1 does not.
     #[test]
     fn the_minor_counts_the_stress_entry_points() {
         assert_eq!(RGPOT_ABI_VERSION_MAJOR, 1);
         assert_eq!(RGPOT_ABI_VERSION_MINOR, 11);
         assert_eq!(rgpot_abi_stamp().abi_minor, 11);
-        assert_eq!(RGPOT_ABI_LAYOUT_REVISION, 1);
+        assert_eq!(RGPOT_ABI_LAYOUT_REVISION, 2);
         for earlier in 0..RGPOT_ABI_VERSION_MINOR {
-            assert_eq!(unsafe { rgpot_abi_compatible(&stamp(1, earlier, 1)) }, 1);
+            assert_eq!(
+                unsafe { rgpot_abi_compatible(&stamp(1, earlier, RGPOT_ABI_LAYOUT_REVISION)) },
+                1
+            );
         }
         assert_eq!(
-            unsafe { rgpot_abi_compatible(&stamp(1, RGPOT_ABI_VERSION_MINOR + 1, 1)) },
+            unsafe {
+                rgpot_abi_compatible(&stamp(
+                    1,
+                    RGPOT_ABI_VERSION_MINOR + 1,
+                    RGPOT_ABI_LAYOUT_REVISION,
+                ))
+            },
+            0
+        );
+        assert_eq!(
+            unsafe { rgpot_abi_compatible(&stamp(1, RGPOT_ABI_VERSION_MINOR, 1)) },
             0
         );
     }

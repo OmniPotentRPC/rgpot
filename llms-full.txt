@@ -5837,7 +5837,8 @@ eindir defines the objective contract twice, with a bridge between the two
 halves:
 
 - A C ABI struct, `eindir_objective_t` (`#[repr(C)]`): `dim`, bounds `low` and
-  `high`, and `eval_fn` and `grad_fn` callbacks over DLPack tensors.
+  `high`, `eval_fn` and `grad_fn` callbacks over DLPack tensors, and an
+  optional `descriptor`.
 - A Rust trait, `Objective<f64>` (plus `Gradient<f64>`).
 - `EindirObjectiveWrapper` (in
   `eindir_core::ffi`), which borrows an `eindir_objective_t` and presents it as
@@ -5871,7 +5872,8 @@ let objective = pot as *mut eindir_objective_t; // first-member cast
 the bounds.
 A null bound gives -50 or 50 in every dimension.
 A null `atomic_numbers` gives zeros and a null `box_matrix` gives a zero box.
-It returns null and sets `rgpot_last_error()` when `n_atoms * 3` overflows.
+It returns null and sets `rgpot_last_error()` when `n_atoms * 3` overflows,
+or when a bound is not finite.
 Free the result with
 `rgpot_potential_free_eindir` or `rgpot_potential_free`, never with `eindir_objective_free`
 on the embedded base.
@@ -16576,7 +16578,7 @@ is not the hash.
 | 3.7.0      | 1, 2, 1         | 6                    |
 | 3.8.0      | 1, 10, 1        | 9                    |
 | 3.10.0     | 1, 11, 1        | 11                   |
-| unreleased | 1, 11, 1        | 12                   |
+| unreleased | 1, 11, 2        | 12                   |
 
 3.6.0 raised the minor for `rgpot_eindir_abi_compatible`; a caller built against
 minor 0 still matches it.
@@ -16665,6 +16667,12 @@ A program linked against soversion 9 does not load `librgpot.so.11`.
 `rgpot_potential_calculate_stress`, `rgpot_potential_set_stress_callback`, `rgpot_potential_supports_stress`
 and `rgpot_stress_out_create`.
 They are additions, no old call changes, and the layout revision stays at 1.
+The unreleased tree moves the layout revision to 2.
+`rgpot_potential_t` embeds the eindir-core 0.8.1 objective, and that
+objective appends a descriptor pointer.
+The handle is larger and every field after `base` moved.
+The minor stays 11.
+The crate version stays 3.10.0.
 
 Soversion 12 changes no stamped type, so the layout hash is that of soversion 11.
 `ORCACConfig` has the new field `keep_files` in the padding after `restart`.
@@ -21053,8 +21061,9 @@ static PotentialHandle from_impl(Impl &impl, size_t n_atoms,
   as the dual-number one (`adHessian`).
 - Errors :: throws `std::invalid_argument` when a `caps()` bit is set and `Impl`
   lacks the matching hook; nothing else is thrown by the factory.
-  When `n_atoms * 3` overflows, the second overload returns a handle holding
-  NULL, and later calls on it throw `rgpot::Error` ("invalid parameter").
+  When `n_atoms * 3` overflows, or a bound is not finite, the second
+  overload returns a handle holding NULL, and later calls on it throw
+  `rgpot::Error` ("invalid parameter").
   At calculation time an exception from `impl.forceImpl` becomes
   `RGPOT_INTERNAL_ERROR`, or
   `RGPOT_SCC_NOT_CONVERGED` for `rgpot::SccNotConverged`, and missing positions become `RGPOT_INVALID_PARAMETER`;
@@ -29393,8 +29402,9 @@ The C ABI of these types is in [Neighbour-list C ABI](https://rgpot.rgoswami.me/
   `rgpot.potentials`) and
   `protocol_major` (1) with `protocol_minor_min`, the `schema_id`, the bridge
   `bridge_abi_major`, `bridge_abi_minor_max`, `bridge_layout`, the DLPack
-  `dlpack_major` and `dlpack_minor_max`, `bridge_features` (0x3, gradient and
-  batch) and `required_operations` (default energy and forces).
+  `dlpack_major` and `dlpack_minor_max`, `bridge_features` (0x7, gradient,
+  batch and try callbacks) and `required_operations` (default energy and
+  forces).
 - Errors :: none.
 
 #### `rgpot::abi::ProfileResult`
@@ -32231,6 +32241,8 @@ struct rgpot_potential_t *rgpot_potential_new_eindir(PotentialCallback callback,
   NULL bound -50 or 50 in every coordinate.
 - Errors :: returns NULL and stores `n_atoms * 3 overflows` when `3 * n_atoms`
   does not fit in `uintptr_t`.
+  A bound that is not finite also returns NULL.
+  The message names `bounds_low` or `bounds_high` and the index.
   The pointers are not otherwise checked.
 
 #### `rgpot_potential_new_eam_table`
@@ -33597,7 +33609,10 @@ enum rgpot_status_t rgpot_mdi_server_start(
 
 The macros `RGPOT_ABI_VERSION_MAJOR`, `RGPOT_ABI_VERSION_MINOR` and
 `RGPOT_ABI_LAYOUT_REVISION` hold the stamp of the header the caller compiled
-against: 1, 11 and 1.
+against: 1, 11 and 2.
+Layout revision 2 is the eindir-core 0.8.1 objective.
+`eindir_objective_t` appends a descriptor pointer, so `rgpot_potential_t`
+is larger and every field after `base` moved.
 Minor 9 added `rgpot_mdi_server_start`.
 Minor 10 added `rgpot_rpc_client_select_orbitals`.
 The molecular-dynamics session entry points, including the neighbour-query and
@@ -43742,6 +43757,8 @@ unused, and describes how a client resets the CPMD engine.
 The text index `llms-full.txt` holds the note on cancelled pull request runs, so `doccheck generated` passes again.
 
 `D3Pot` and `D4Pot` answer the system of their last good call again after they refused another one, such as two atoms at one point. Every call for that system failed with "Dispersion model is missing" until a third system came.
+
+`rgpot-core` depends on eindir-core 0.8.1. `rgpot_potential_t` embeds that crate's `eindir_objective_t`, which appends a descriptor pointer, so the handle is larger and the fields after `base` moved. `RGPOT_ABI_LAYOUT_REVISION` is 2. `rgpot_eindir_abi_stamp` reports ABI minor 2 and objective layout 3, and a stamp from eindir-core 0.6 is refused. A bound that is not finite makes `rgpot_potential_new_eindir` return null. The crate version is unchanged.
 
 `rgpot_engine_set_periodic` names the cell vectors a system repeats along, so a slab, a wire or a cluster runs through the engine interface without a hand-made vacuum. The periodic potentials of `libclassical_engine` follow it, and the Rust loader has `EnginePotential::set_periodic`. A handle that never sets it repeats along all three vectors as before. The engine ABI minor is 12.
 

@@ -495,6 +495,8 @@ struct rgpot_potential_t *rgpot_potential_new_eindir(PotentialCallback callback,
   NULL bound -50 or 50 in every coordinate.
 - Errors :: returns NULL and stores =n_atoms * 3 overflows= when =3 * n_atoms=
   does not fit in =uintptr_t=.
+  A bound that is not finite also returns NULL.
+  The message names =bounds_low= or =bounds_high= and the index.
   The pointers are not otherwise checked.
 
 *** =rgpot_potential_new_eam_table=
@@ -1918,7 +1920,10 @@ enum rgpot_status_t rgpot_mdi_server_start(
 
 The macros =RGPOT_ABI_VERSION_MAJOR=, =RGPOT_ABI_VERSION_MINOR= and
 =RGPOT_ABI_LAYOUT_REVISION= hold the stamp of the header the caller compiled
-against: 1, 11 and 1.
+against: 1, 11 and 2.
+Layout revision 2 is the eindir-core 0.8.1 objective.
+=eindir_objective_t= appends a descriptor pointer, so =rgpot_potential_t=
+is larger and every field after =base= moved.
 Minor 9 added =rgpot_mdi_server_start=.
 Minor 10 added =rgpot_rpc_client_select_orbitals=.
 The molecular-dynamics session entry points, including the neighbour-query and

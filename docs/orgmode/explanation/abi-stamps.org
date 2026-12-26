@@ -179,7 +179,7 @@ is not the hash.
 | 3.7.0      | 1, 2, 1         | 6                    |
 | 3.8.0      | 1, 10, 1        | 9                    |
 | 3.10.0     | 1, 11, 1        | 11                   |
-| unreleased | 1, 11, 1        | 12                   |
+| unreleased | 1, 11, 2        | 12                   |
 
 3.6.0 raised the minor for =rgpot_eindir_abi_compatible=; a caller built against
 minor 0 still matches it.
@@ -268,6 +268,12 @@ A program linked against soversion 9 does not load =librgpot.so.11=.
 =rgpot_potential_calculate_stress=, =rgpot_potential_set_stress_callback=, =rgpot_potential_supports_stress=
 and =rgpot_stress_out_create=.
 They are additions, no old call changes, and the layout revision stays at 1.
+The unreleased tree moves the layout revision to 2.
+=rgpot_potential_t= embeds the eindir-core 0.8.1 objective, and that
+objective appends a descriptor pointer.
+The handle is larger and every field after =base= moved.
+The minor stays 11.
+The crate version stays 3.10.0.
 
 Soversion 12 changes no stamped type, so the layout hash is that of soversion 11.
 =ORCACConfig= has the new field =keep_files= in the padding after =restart=.

@@ -59,11 +59,11 @@ struct Expectation {
   uint16_t protocol_minor_min = 0; //!< Lowest protocol minor accepted.
   std::string schema_id = kSchemaId;
   uint16_t bridge_abi_major = 1;
-  uint16_t bridge_abi_minor_max = 0; //!< Highest bridge minor consumable.
-  uint32_t bridge_layout = 1;
+  uint16_t bridge_abi_minor_max = 2; //!< Highest bridge minor consumable.
+  uint32_t bridge_layout = 3;
   uint16_t dlpack_major = 1;
   uint16_t dlpack_minor_max = 0;     //!< Highest DLPack minor consumable.
-  uint64_t bridge_features = 0x3;    //!< gradient | batch.
+  uint64_t bridge_features = 0x7;    //!< gradient | batch | try callbacks.
   std::vector<::Capabilities::Operation> required_operations = {
       ::Capabilities::Operation::ENERGY, ::Capabilities::Operation::FORCES};
 };

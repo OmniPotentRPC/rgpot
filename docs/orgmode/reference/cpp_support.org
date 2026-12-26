@@ -1276,8 +1276,9 @@ The C ABI of these types is in [[file:nlist_abi.org][Neighbour-list C ABI]].
   =rgpot.potentials=) and
   =protocol_major= (1) with =protocol_minor_min=, the =schema_id=, the bridge
   =bridge_abi_major=, =bridge_abi_minor_max=, =bridge_layout=, the DLPack
-  =dlpack_major= and =dlpack_minor_max=, =bridge_features= (0x3, gradient and
-  batch) and =required_operations= (default energy and forces).
+  =dlpack_major= and =dlpack_minor_max=, =bridge_features= (0x7, gradient,
+  batch and try callbacks) and =required_operations= (default energy and
+  forces).
 - Errors :: none.
 
 *** =rgpot::abi::ProfileResult=

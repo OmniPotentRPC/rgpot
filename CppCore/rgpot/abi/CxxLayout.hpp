@@ -174,7 +174,10 @@ inline constexpr std::uint32_t kCxxLayoutRevision = 2;
 /// did not increase.
 ///
 /// This is not `RGPOT_ABI_LAYOUT_REVISION`. The C ABI stamp in `rgpot.h`
-/// is major 1, minor 11, layout revision 1. Minor 1 added
+/// is major 1, minor 11, layout revision 2. Layout revision 2 is the
+/// eindir-core 0.8.1 objective: `eindir_objective_t` appends `descriptor`,
+/// so `rgpot_potential_t` is larger and every field after `base` moved.
+/// Minor 1 added
 /// `rgpot_eindir_abi_compatible`, minor 2 the Hessian-vector functions,
 /// minor 3 the fused-cache settings and error kind, minor 4 the Taylor
 /// jet functions, minor 5 the engine and RPC Hessian-vector exports,
@@ -185,8 +188,8 @@ inline constexpr std::uint32_t kCxxLayoutRevision = 2;
 /// entry points. The molecular-dynamics session, including its optional
 /// neighbour-exchange callbacks, is a C++ session vtable on librgpot
 /// (not exports of librgpot_core). It did not move the soversion.
-/// `kCxxLayoutRevision` stays 2. No exported C struct of that header
-/// changed layout. The neighbour query is `RGPOT_NLIST_ABI` 4.
+/// `kCxxLayoutRevision` stays 2. That session changed no exported C struct
+/// of that header. The neighbour query is `RGPOT_NLIST_ABI` 4.
 /// The C API is exported from librgpot, so it has no shared library of
 /// its own and rides this SONAME. `librgpot_mpi` stays at soversion 3
 /// (`RGPOT_MPI_ABI_VERSION` 1, unchanged).
