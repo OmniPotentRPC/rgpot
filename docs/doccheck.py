@@ -679,12 +679,16 @@ def _qualifier(spans, pos: int) -> str:
     return "::".join(parts)
 
 
+# Export macros between the keyword and the name, as in `class RGPOT_API X`.
+CLASS_MACROS = r"(?:[A-Z][A-Z0-9_]+\s+)*"
+
+
 def cpp_public_names(root: Path = ROOT) -> dict[str, CppName]:
     out: dict[str, CppName] = {}
     for header in CPP_API_HEADERS:
         text = strip_c_comments((root / header).read_text(encoding="utf-8"))
         spans = _namespaces_at(text)
-        for m in re.finditer(r"\b(class|struct)\s+(\w+)\s*(final)?\s*(:[^{;]*)?\{", text):
+        for m in re.finditer(r"\b(class|struct)\s+" + CLASS_MACROS + r"(\w+)\s*(final)?\s*(:[^{;]*)?\{", text):
             qual = _qualifier(spans, m.start())
             if not qual.startswith("rgpot") or set(qual.split("::")) & CPP_PRIVATE_NS:
                 continue
@@ -802,7 +806,8 @@ def cpp_installed_types(root: Path = ROOT) -> dict[str, CppName]:
             for a in re.finditer(r"\bnamespace\s*\{", text)
         ]
         for m in re.finditer(
-            r"\b(class|struct|enum\s+class|enum\s+struct|enum)\s+(\w+)\s*(?:final\s*)?(?::[^{;]*)?\{", text
+            r"\b(class|struct|enum\s+class|enum\s+struct|enum)\s+" + CLASS_MACROS
+            + r"(\w+)\s*(?:final\s*)?(?::[^{;]*)?\{", text
         ):
             if any(s < m.start() < e for s, e in bodies):
                 continue
@@ -881,7 +886,7 @@ def cpp_member_classes(root: Path = ROOT) -> dict[str, CppName]:
         if not path.is_file():
             continue
         text = strip_c_comments(path.read_text(encoding="utf-8"))
-        m = re.search(rf"\b(class|struct)\s+{cls}\b[^;{{]*\{{", text)
+        m = re.search(rf"\b(class|struct)\s+{CLASS_MACROS}{cls}\b[^;{{]*\{{", text)
         if not m:
             continue
         qual = _qualifier(_namespaces_at(text), m.start())
@@ -999,7 +1004,8 @@ def cpp_potential_classes(root: Path = ROOT) -> dict[str, CppName]:
     """Concrete Potential<Derived> classes, PotentialBase and Potential."""
     out: dict[str, CppName] = {}
     pattern = re.compile(
-        r"\bclass\s+(\w+)\s*(?:final\s*)?:\s*public\s+(?:rgpot::)?Potential\s*<\s*(\w+)\s*>"
+        r"\bclass\s+" + CLASS_MACROS
+        + r"(\w+)\s*(?:final\s*)?:\s*public\s+(?:rgpot::)?Potential\s*<\s*(\w+)\s*>"
     )
     for path in sorted((root / "CppCore/rgpot").rglob("*.hpp")):
         r = rel(path, root)

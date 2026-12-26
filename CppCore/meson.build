@@ -2078,6 +2078,28 @@ if get_option('with_tests')
         )
         cpmdc_fake_env = environment()
         cpmdc_fake_env.set('RGPOT_CPMD_ENGINE', cpmdc_fake_engine.full_path())
+        frontend_consumer_env = environment()
+        frontend_consumer_env.set(
+            'RGPOT_NWCHEM_ENGINE',
+            nwchemc_fake_engine.full_path(),
+        )
+        frontend_consumer_env.set(
+            'RGPOT_CPMD_ENGINE',
+            cpmdc_fake_engine.full_path(),
+        )
+        test(
+            'FrontendConsumerTest',
+            executable(
+                'frontend_consumer_test',
+                sources: ['tests/FrontendConsumerTest.cc'],
+                dependencies: [rgpot_dep],
+                link_language: 'cpp',
+                build_rpath: _metatomic_build_rpath,
+            ),
+            env: frontend_consumer_env,
+            depends: [nwchemc_fake_engine, cpmdc_fake_engine],
+            kwargs: _rt_kw['FrontendConsumerTest'],
+        )
         cpmdc_gradient_engine = shared_library(
             'cpmdc_gradient_engine',
             sources: ['tests/cpmdc_gradient_engine.cc'],

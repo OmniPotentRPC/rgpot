@@ -43831,6 +43831,9 @@ A metatomic or UMA package that imports vesin still brings that wheel itself.
 
 `TIP4PPot`, `SPCEPot` and `TIP4PPtPot` check the atomic numbers against their atom order: the hydrogens in pairs, then the oxygens, then the platinum. They read positions in that order whatever the atoms were, so two water molecules given as O, H, H, O, H, H had an SPC/E energy of 206.841 eV where 0.562 eV is right. Another order or another element now throws `std::invalid_argument`. `forceImpl` of `TIP4PPot` and `SPCEPot` still takes a null species pointer, and the caller then answers for the order.
 
+On Windows the rgpot DLL exports `NWChemPot` and `CPMDPot`, so a program that
+includes their installed headers links against `rgpot.lib`.
+
 `rgpot::ZBLPot` refuses an atomic number below 1 and names the atom. An atomic number of 0 left the atom without any repulsion, and a negative one made the energy NaN.
 
 ---
@@ -44764,6 +44767,8 @@ On Linux and macOS `RGPOT_API` means default visibility.
 On Windows it is `dllexport` while `librgpot` is built
 (`RGPOT_BUILDING`), `dllimport` for a caller of the DLL, and empty for a caller of the static library (`RGPOT_STATIC`,
 set by the Meson dependency and the pkg-config file).
+The classes `NWChemPot` and `CPMDPot` carry it as well, so a Windows program
+links them from `rgpot.lib`.
 `scripts/abi_symbols.py` checks the baselines against the ELF, Mach-O or archive
 symbol table, or the export table of a DLL.
 The neighbour-list C ABI has its own number, `RGPOT_NLIST_ABI` in

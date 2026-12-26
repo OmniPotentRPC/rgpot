@@ -400,6 +400,7 @@ NWChemPotMessageAbiTest | tests core rpc | custom suite=nwchem workdir=. |
 test_nwchem_abi | tests core rpc | custom suite=nwchem |
 NWChemDlopenContract | tests core rpc | py CppCore/tests/test_nwchem_dlopen_contract.py @root@ suite=nwchem |
 NWChemAbiGateTest | tests core rpc | custom suite=nwchem workdir=. |
+FrontendConsumerTest | tests core rpc | custom |
 CPMDPotGradientStressTest | tests core rpc | custom suite=cpmd workdir=. |
 CPMDPotMessageAbiTest | tests core rpc | custom suite=cpmd workdir=. |
 CompositeCpmdDispersionTest | tests core rpc | custom suite=cpmd workdir=. |

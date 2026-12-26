@@ -937,6 +937,12 @@ foreach(engine cpmdc_fake_engine cpmdc_gradient_engine)
   target_include_directories(${engine} PRIVATE CppCore include CppCore/rgpot/CPMDPot)
 endforeach()
 set(_rgpot_cpmdc_env "RGPOT_CPMD_ENGINE=$<TARGET_FILE:cpmdc_fake_engine>")
+rgpot_test_executable(frontend_consumer_test
+                      CppCore/tests/FrontendConsumerTest.cc)
+# Meson builds this file against rgpot_dep, which carries contraction off.
+target_compile_options(frontend_consumer_test PRIVATE ${_rgpot_fp_contract_off})
+rgpot_add_test(FrontendConsumerTest COMMAND frontend_consumer_test
+               ENVIRONMENT ${_rgpot_nwchemc_env} ${_rgpot_cpmdc_env})
 rgpot_test_executable(cpmd_pot_gradient_stress_test
                       CppCore/tests/CPMDPotGradientStressTest.cc)
 rgpot_add_test(CPMDPotGradientStressTest COMMAND cpmd_pot_gradient_stress_test
