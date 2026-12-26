@@ -621,7 +621,6 @@ void Neighbours::update(const double *xyz, std::size_t n, const double *box9,
   if (next_use_general) {
     next_box.general = same_general ? general_ : MinimumImage(folded, spec.periodic);
   }
-  }
   const bool *next_periodic = next_box.periodic;
   double next_search = spec.cutoff + spec.skin;
   if (!(next_search > 0.0)) {

@@ -942,6 +942,9 @@ endforeach()
 set(_rgpot_cpmdc_env "RGPOT_CPMD_ENGINE=$<TARGET_FILE:cpmdc_fake_engine>")
 rgpot_test_executable(frontend_consumer_test
                       CppCore/tests/FrontendConsumerTest.cc)
+# Meson passes the contraction flag through rgpot_dep. This file is not
+# a library source, so CMake has to set the same flag on the executable.
+target_compile_options(frontend_consumer_test PRIVATE ${_rgpot_fp_contract_off})
 rgpot_add_test(FrontendConsumerTest COMMAND frontend_consumer_test
                ENVIRONMENT ${_rgpot_nwchemc_env} ${_rgpot_cpmdc_env})
 rgpot_test_executable(cpmd_pot_gradient_stress_test
