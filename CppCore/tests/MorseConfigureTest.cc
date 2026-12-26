@@ -119,6 +119,17 @@ TEST_CASE("configure on the Morse backend keeps the switch width", "[morse][rpc]
   REQUIRE(applied.replacement->config().cutoff == 7.0);
 }
 
+TEST_CASE("configure on the Morse backend takes the switch width of the arm",
+          "[morse][rpc]") {
+  const rgpot::MorsePot current{rgpot::MorseConfig{.switch_width = 1.0}};
+  capnp::MallocMessageBuilder builder;
+  builder.initRoot<::PotentialConfig>().initMorse().setSwitchWidth(2.0);
+  auto applied =
+      rgpot::rpc::configureMorse(builder.getRoot<::PotentialConfig>().asReader(), current);
+  REQUIRE(applied.ok);
+  REQUIRE(applied.replacement->config().switch_width == 2.0);
+}
+
 TEST_CASE("configure on the Morse backend refuses a cutoff inside the switch",
           "[morse][rpc]") {
   const rgpot::MorsePot current{rgpot::MorseConfig{.switch_width = 1.0}};

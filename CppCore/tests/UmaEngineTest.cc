@@ -533,3 +533,34 @@ TEST_CASE("UmaParams.cacheDir places the unpack", "[uma][engine][cache]") {
   e.destroy(pot);
   fs::remove_all(root, ignored);
 }
+
+TEST_CASE("UmaParams.checkpointSha256 has to be the digest of the package",
+          "[uma][engine][provenance]") {
+  // The UmaEngineProvenance test sets both.
+  const char *package = std::getenv("UMA_PROVENANCE_PT2");
+  const char *weights = std::getenv("UMA_PROVENANCE_WEIGHTS");
+  if (package == nullptr || weights == nullptr) {
+    SKIP("UMA_PROVENANCE_PT2 or UMA_PROVENANCE_WEIGHTS is not set");
+  }
+  const Engine &e = engine();
+  const auto create = [&](const std::string &digest, std::string &error) {
+    capnp::MallocMessageBuilder msg;
+    auto params = msg.initRoot<::UmaParams>();
+    params.setModelPath(package);
+    params.setCheckpointSha256(digest);
+    const auto words = capnp::messageToFlatArray(msg);
+    const auto bytes = words.asBytes();
+    char err[512] = {0};
+    RgpotEnginePot *pot = e.create(bytes.begin(), bytes.size(), err, sizeof(err));
+    error = err;
+    return pot;
+  };
+  const std::string recorded = rgpot::engine::Sha256::of_file(weights);
+  std::string error;
+  REQUIRE(create(std::string(64, '0'), error) == nullptr);
+  REQUIRE(error.find(recorded) != std::string::npos);
+  RgpotEnginePot *pot = create(recorded, error);
+  INFO(error);
+  REQUIRE(pot != nullptr);
+  e.destroy(pot);
+}

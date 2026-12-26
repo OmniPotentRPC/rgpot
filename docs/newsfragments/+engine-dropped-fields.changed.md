@@ -1,0 +1,1 @@
+`libskala_engine` refuses the `NWChemParams` fields that it cannot pass on, such as `memoryMb`, `scratchDir` and `inputBlocks`, which it used to ignore. `libmetatomic_engine` applies `lengthUnit` and refuses `outputs` other than the energy, and `libuma_engine` refuses a package whose recorded digest is not `checkpointSha256`.

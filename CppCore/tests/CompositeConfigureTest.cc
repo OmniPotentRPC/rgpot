@@ -130,6 +130,35 @@ TEST_CASE("composite terms nest and take the other builtins", "[composite][rpc]"
   REQUIRE(e == Catch::Approx(expected).margin(1e-12 * std::abs(expected)));
 }
 
+TEST_CASE("composite terms take the switch width of their arm", "[composite][rpc]") {
+  capnp::MallocMessageBuilder builder;
+  auto cfg = builder.initRoot<::PotentialConfig>();
+  auto terms = cfg.initComposite().initTerms(2);
+  setLj(terms[0], "lj", 1.0, 1.0);
+  terms[0].getPot().getBuiltin().getConfig().getLj().setSwitchWidth(5.5);
+  terms[1].setName("morse");
+  auto morse = terms[1].initPot().initBuiltin();
+  morse.setName("morse");
+  morse.initConfig().initMorse().setSwitchWidth(9.0);
+
+  auto result = rgpot::rpc::configureComposite(cfg.asReader());
+  INFO(result.message);
+  REQUIRE(result.ok);
+  const auto energyOf = [](auto &pot) {
+    auto [e, f, v] = pot(kPositions, kZ, kBox);
+    (void)f;
+    (void)v;
+    return e;
+  };
+  rgpot::LJPot lj(
+      rgpot::LJConfig{.u0 = 1.0, .cutoff = 6.0, .psi = 1.0, .switch_width = 5.5});
+  rgpot::MorsePot switched(rgpot::MorseConfig{.switch_width = 9.0});
+  REQUIRE(energyOf(lj) != ljEnergy(1.0));
+  const double expected = energyOf(lj) + energyOf(switched);
+  REQUIRE(energyOf(*result.replacement) ==
+          Catch::Approx(expected).margin(1e-12 * std::abs(expected)));
+}
+
 TEST_CASE("the composite backend refuses what it cannot build", "[composite][rpc]") {
   {
     capnp::MallocMessageBuilder builder;

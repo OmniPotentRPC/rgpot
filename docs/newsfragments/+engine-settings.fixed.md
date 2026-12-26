@@ -1,0 +1,1 @@
+`libmopac_engine` reads the `mopac` arm of `BuiltinParams.config`, so a program that loads the engine can set the charge, the spin and the model. It refused the arm before and always calculated the neutral molecule in its lowest spin with AM1. `libclassical_engine` reads the `lj`, `morse` and `zbl` arms, which it also refused.

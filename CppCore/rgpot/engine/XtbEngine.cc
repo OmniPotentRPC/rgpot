@@ -1,5 +1,6 @@
 // MIT License — generic rgpot engine table for the XTB engine. BuiltinParams
-// carries the name "xtb"; the potential takes XTBConfig's defaults (GFN2-xTB).
+// carries the name "xtb" and, optionally, the xtb config arm; without the arm
+// the potential takes XTBConfig's defaults (GFN2-xTB).
 // The XTB-specific table (xtb_c_abi.h) stays in XTBEngineAbi.cc.
 
 #include "rgpot/engine/BuiltinParams.hpp"
@@ -19,11 +20,7 @@ Created create(const void *config, std::size_t config_len) {
                   builtin.name + "'";
       return out;
     }
-    if (builtin.mullerBrown) {
-      throw std::invalid_argument(
-          "BuiltinParams.config arm mullerBrown does not match potential "
-          "'xtb'");
-    }
+    builtin.expectArm(::PotentialConfig::XTB, "xtb");
     auto backend = std::make_unique<Backend>();
     backend->pot =
         std::make_unique<XTBPot>(builtin.xtb.value_or(XTBConfig{}));
