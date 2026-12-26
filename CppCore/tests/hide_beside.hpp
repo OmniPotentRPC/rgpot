@@ -45,6 +45,21 @@ inline std::string besideLibraryName(const char *stem) {
 #endif
 }
 
+/// The library of the prefix this build installs into, or an empty string
+/// when nothing is installed there. The loaders look at it last.
+inline std::string installedLibrary(const char *stem) {
+#ifdef RGPOT_INSTALL_LIBDIR
+  const std::string path = RGPOT_INSTALL_LIBDIR + besideLibraryName(stem);
+  std::error_code ec;
+  if (std::filesystem::exists(path, ec)) {
+    return path;
+  }
+#else
+  (void)stem;
+#endif
+  return {};
+}
+
 inline std::string executablePath() {
 #if defined(__linux__)
   // readlink writes at most the buffer size and does not say whether the

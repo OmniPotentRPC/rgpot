@@ -294,63 +294,30 @@ endif
 # Windows: the wheel build fails when {libdir} has entries unless
 # tool.meson-python.allow-windows-internal-shared-libs is set.
 # This project does not set it. These files follow {py_platlib},
-# not {libdir}. A build-tree or editable load opens the librgpot
-# linked into this extension, so the same files are copied beside
-# that library. A build without the paths still uses the
-# environment variables at run time.
-_runtime_libs = [
-    ['RGPOT_LINKCELL_LIBRARY', 'linkcell'],
-    ['RGPOT_MINIMAGE_LIBRARY', 'minimage'],
-]
-foreach _runtime : _runtime_libs
-    _runtime_env = _runtime[0]
-    _runtime_stem = _runtime[1]
-    if host_machine.system() == 'windows'
-        _runtime_name = _runtime_stem + '.dll'
-    elif host_machine.system() == 'darwin'
-        _runtime_name = 'lib' + _runtime_stem + '.dylib'
-    else
-        _runtime_name = 'lib' + _runtime_stem + '.so'
-    endif
-    # Same rewrite as the build-tree copy in CppCore. files() resolves
-    # the path on the machine running Meson. When os.name is nt the path
-    # is left alone, including a real Z: drive.
-    _runtime_probe = run_command(
-        py,
-        meson.project_source_root() / 'scripts' / 'host_library_path.py',
-        _runtime_env,
-        check: false,
+# not {libdir}. CppCore installs the same libraries beside librgpot in
+# {libdir}, or {bindir} on Windows, and tool.meson-python.wheel.exclude
+# keeps those out of the wheel, where the two paths are one. A
+# build-tree or editable load opens the librgpot linked into this
+# extension, which has the CppCore copies beside it.
+foreach _beside : _beside_copies
+    _runtime_name = _fs.name(_beside.full_path())
+    custom_target(
+        'rgpot_runtime_' + _runtime_name,
+        input: _beside,
+        output: _runtime_name,
+        command: [
+            py,
+            '-c',
+            'import shutil, sys; shutil.copyfile(sys.argv[1], sys.argv[2])',
+            '@INPUT@',
+            '@OUTPUT@',
+        ],
+        install: true,
+        install_dir: py.get_install_dir(
+            pure: false,
+            subdir: '.rgpot.mesonpy.libs',
+        ),
+        install_mode: 'rwxr-xr-x',
+        build_by_default: true,
     )
-    if _runtime_probe.returncode() != 0
-        error('reading ' + _runtime_env + ' failed: ' + _runtime_probe.stderr())
-    endif
-    _runtime_path = _runtime_probe.stdout().strip()
-    if _runtime_path != ''
-        # The library file is an input. A string in the command is not
-        # a dependency, so an in-place change would leave the copy stale.
-        # The copy beside the build-tree librgpot is not written here.
-        # An output name cannot contain a path, so that file is the
-        # output of rgpot_beside_* in CppCore. Removing it rebuilds.
-        _runtime_file = files(_runtime_path)
-        # Every host. The loaded librgpot is in .rgpot.mesonpy.libs,
-        # and the loader opens these files beside it.
-        custom_target(
-            'rgpot_runtime_' + _runtime_stem,
-            input: _runtime_file,
-            output: _runtime_name,
-            command: [
-                py,
-                '-c',
-                'import shutil, sys; shutil.copyfile(sys.argv[1], sys.argv[2])',
-                '@INPUT@',
-                '@OUTPUT@',
-            ],
-            install: true,
-            install_dir: py.get_install_dir(
-                pure: false,
-                subdir: '.rgpot.mesonpy.libs',
-            ),
-            build_by_default: true,
-        )
-    endif
 endforeach

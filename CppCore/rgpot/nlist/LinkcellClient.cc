@@ -141,9 +141,18 @@ std::vector<Candidate> candidates(const std::string &explicit_path) {
       env != nullptr && env[0] != '\0') {
     list.push_back({kLinkcellLibraryEnv, env});
   }
-  if (const std::string dir = ownDirectory(); !dir.empty()) {
+  const std::string dir = ownDirectory();
+  if (!dir.empty()) {
     list.push_back({"beside librgpot", dir + libraryFileName()});
   }
+#ifdef RGPOT_INSTALL_LIBDIR
+  // A relocating package manager rewrites the prefix inside the binary and
+  // pads it with zeros, so the length is read when the program runs.
+  const char *const volatile installed = RGPOT_INSTALL_LIBDIR;
+  if (const std::string lib = installed; lib != dir) {
+    list.push_back({"installed with rgpot", lib + libraryFileName()});
+  }
+#endif
   return list;
 }
 
@@ -537,9 +546,14 @@ BuiltGrid buildGrid(const double *xyz, std::size_t n, const double *box9,
   // lattice can have a whole shell of pairs exactly at the radius. The
   // radius is widened by more than that difference. This decides nothing:
   // the caller keeps a pair by its own distance against its own radius.
+  // linkcell reads the radius before the cell, and refuses one whose square
+  // overflows. The slack stops short of that, so that a cell or an atom
+  // out of range is what the message names, and not the cutoff.
+  constexpr double kLargestSlack = 1e150;
   double radius = search * scale;
-  radius +=
-      64.0 * std::numeric_limits<double>::epsilon() * (reach + edges + radius);
+  radius += std::min(kLargestSlack, 64.0 *
+                                        std::numeric_limits<double>::epsilon() *
+                                        (reach + edges + radius));
   if (diagonal && tilt > 0.0) {
     // An image is off by the dropped entries once for each step to it.
     radius += 4.0 * tilt * ((radius + 2.0 * reach) / shortest + 1.0);

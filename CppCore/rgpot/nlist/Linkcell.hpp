@@ -9,7 +9,8 @@
 //
 //   1. the path given to setLinkcellLibrary,
 //   2. the path in the environment variable RGPOT_LINKCELL_LIBRARY,
-//   3. liblinkcell in the directory that holds librgpot.
+//   3. liblinkcell in the directory that holds librgpot,
+//   4. liblinkcell in the library directory of the prefix rgpot was built for.
 //
 // The first candidate that loads, serves the ABI of the header rgpot was
 // compiled against, and has the row-grid operations is used for the

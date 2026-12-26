@@ -7,18 +7,19 @@
 =CppCore/rgpot/nlist/rgpot_minimage.h= declares one function, which =librgpot=
 exports.
 It calls the minimage library, which =librgpot= loads at run time the way it
-loads linkcell
-([[file:../explanation/neighbour-lists.org][Neighbour list design]]): the build
-needs the header alone,
+loads linkcell and installs it the same way
+([[file:../explanation/neighbour-lists.org][Neighbour list design]]).
+=librgpot= itself compiles against the header alone,
 =third_party/minimage/minimage.h=, minimage's own header at the commit =third_party/minimage/PIN=
-names, and neither cargo nor a minimage library.
+names.
 The calls go through the operations table of that header.
 The loader uses no =std::string=, so the Fortran kernels, which reach it through
 =rgpot_minimage_wrap=, link it into a static program on MinGW, where the C++20
 members of =std::string= would otherwise be defined twice.
 The loader tries, in order, the path given to
-=rgpot::nlist::setMinimageLibrary=, the path in =RGPOT_MINIMAGE_LIBRARY=, and
-=libminimage= in the directory that holds =librgpot=.
+=rgpot::nlist::setMinimageLibrary=, the path in =RGPOT_MINIMAGE_LIBRARY=,
+=libminimage= in the directory that holds =librgpot=, and =libminimage= in the
+library directory of the prefix rgpot was built for.
 The first candidate that loads, serves the ABI of those headers (the same major
 and layout revision), and has lattices, open axes, the wrap and the nearest
 image serves the rest of the process.

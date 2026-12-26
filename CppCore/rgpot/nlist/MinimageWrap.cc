@@ -225,12 +225,27 @@ bool loadLocked(State &shared) {
     return true;
   }
   ownDirectory(path, sizeof path);
+#ifdef RGPOT_INSTALL_LIBDIR
+  // A relocating package manager rewrites the prefix inside the binary and
+  // pads it with zeros, so the length is read when the program runs.
+  const char *const volatile installed = RGPOT_INSTALL_LIBDIR;
+  const char *const lib = installed;
+  const bool elsewhere = std::strcmp(path, lib) != 0;
+#endif
   if (path[0] != '\0') {
     append(path, sizeof path, "%s", libraryFileName());
     if (attempt("beside librgpot", path)) {
       return true;
     }
   }
+#ifdef RGPOT_INSTALL_LIBDIR
+  if (elsewhere) {
+    std::snprintf(path, sizeof path, "%s%s", lib, libraryFileName());
+    if (attempt("installed with rgpot", path)) {
+      return true;
+    }
+  }
+#endif
   if (tried == 0) {
     append(shared.why, sizeof shared.why,
            "\n  no candidate: no path was set and the directory of librgpot is not known");

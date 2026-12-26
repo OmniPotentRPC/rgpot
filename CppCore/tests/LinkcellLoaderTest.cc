@@ -86,6 +86,10 @@ TEST_CASE("a search without a linkcell library names what was tried", "[missing]
   // aside until the case returns. The name is the one the loader opens.
   const std::string beside = rgpot::test::besideLibraryName("linkcell");
   [[maybe_unused]] const rgpot::test::HideBeside hidden(beside.c_str());
+  if (const std::string found = rgpot::test::installedLibrary("linkcell"); !found.empty()) {
+    WARN("not checked: an installed rgpot provides " << found);
+    return;
+  }
   const char *env = std::getenv(rgpot::nlist::kLinkcellLibraryEnv);
   REQUIRE(env != nullptr);
   const std::string named(env);
@@ -110,6 +114,12 @@ TEST_CASE("a search without a linkcell library names what was tried", "[missing]
   CHECK(at_env != std::string::npos);
   CHECK(at_beside != std::string::npos);
   CHECK(at_env < at_beside);
+#ifdef RGPOT_INSTALL_LIBDIR
+  const auto at_installed =
+      message.find("installed with rgpot: " RGPOT_INSTALL_LIBDIR + beside);
+  CHECK(at_installed != std::string::npos);
+  CHECK(at_beside < at_installed);
+#endif
   CHECK(message.find("setLinkcellLibrary") != std::string::npos);
   // The failed update changed nothing, and it is not remembered: the same
   // call fails the same way, and so does the status.
