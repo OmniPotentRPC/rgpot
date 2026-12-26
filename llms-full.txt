@@ -20236,6 +20236,8 @@ spawn(server_bin, potential="CuH2", port=None, *, startup_timeout=30.0, **kwargs
 - Units :: none.
 - Outputs :: a calculator bound to a `potserv` it launched; a class method.
   Closing the calculator kills that process.
+  The standard error of `potserv`, with its warnings and the messages of the
+  engine, is that of the Python process; its standard output is discarded.
 - Errors :: a missing binary raises `FileNotFoundError`; a failed connection
   kills the process and re-raises.
 
@@ -43468,6 +43470,8 @@ The `orca` arm hands the whole `PotentialConfig` to the library. From `common` i
 `ORCAParams.keepFiles` and the new `ORCACConfig.keep_files` keep the run directory. `keepFiles` was refused.
 
 The edit link on each manual page opens its Org source. Generated reference pages without an Org chapter omit the link.
+
+`RgpotRpcCalculator.spawn` no longer discards the standard error of the `potserv` that it starts. Its warnings and the messages of the engine appear in the standard error of the Python process.
 
 The Python CI job links pycapnp to the Cap'n Proto that `librgpot` loads, so one copy of it is in the process.
 
