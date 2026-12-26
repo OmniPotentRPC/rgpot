@@ -41,7 +41,7 @@ namespace detail {
 /// One of a self-image pair `±S`, the half list rule. The opposite
 /// shift is the same image, so the walk keeps this one.
 inline bool keepSelfShift(int h, int k, int l) noexcept {
-  const int sum = h + k + l;
+  const long long sum = static_cast<long long>(h) + k + l;
   if (sum < 0) {
     return false;
   }

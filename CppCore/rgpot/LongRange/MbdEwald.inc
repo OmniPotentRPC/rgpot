@@ -286,10 +286,13 @@ double mbd_periodic_hartree(const double *pos_a, std::size_t n, const int *z, co
   for (int i = 0; i < 9; ++i) {
     boxv[static_cast<std::size_t>(i)] = box_a[i] / kBohr;
   }
+  // The lattice sums run over the short vectors. The k points are fractions of
+  // the caller's reciprocal vectors and stay there.
+  const ShortCell images = short_cell(boxv.data());
   double latt[3][3];
   for (int r = 0; r < 3; ++r) {
     for (int c = 0; c < 3; ++c) {
-      latt[r][c] = boxv[static_cast<std::size_t>(3 * r + c)];
+      latt[r][c] = images.box[static_cast<std::size_t>(3 * r + c)];
     }
   }
   const CellGeom cell = cell_from_box(boxv.data());

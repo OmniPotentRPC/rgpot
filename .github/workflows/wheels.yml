@@ -117,7 +117,7 @@ jobs:
     name: Fortran kernels in the linux wheel
     needs: py-wheels
     if: >-
-      always()
+      !cancelled()
       && (github.event_name == 'workflow_dispatch'
         || github.ref == 'refs/heads/main'
         || startsWith(github.ref, 'refs/tags/')

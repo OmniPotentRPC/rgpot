@@ -11,13 +11,11 @@
 
 #include <openmm/Context.h>
 #include <openmm/CustomNonbondedForce.h>
-#include <openmm/Platform.h>
 #include <openmm/State.h>
 #include <openmm/System.h>
 #include <openmm/VerletIntegrator.h>
 
 #include <cstdio>
-#include <cstdlib>
 #include <cstring>
 #include <memory>
 #include <new>
@@ -37,7 +35,7 @@ struct OpenMMLj {
   long n = -1;
   std::unique_ptr<OpenMM::System> system;
   std::unique_ptr<OpenMM::VerletIntegrator> integrator;
-  std::unique_ptr<OpenMM::Context> context;
+  rgpot::detail::OpenMMContextPtr context;
   std::string last_error;
 };
 
@@ -46,16 +44,6 @@ void set_error(char *errbuf, size_t errlen, const char *sentence) {
     return;
   }
   std::snprintf(errbuf, errlen, "%s", sentence);
-}
-
-void load_platforms() {
-  if (const char *dir = std::getenv("OPENMM_PLUGIN_DIR")) {
-    if (dir[0] != '\0') {
-      OpenMM::Platform::loadPluginsFromDirectory(dir);
-    }
-  }
-  OpenMM::Platform::loadPluginsFromDirectory(
-      OpenMM::Platform::getDefaultPluginsDirectory());
 }
 
 bool ensure(OpenMMLj *pot, long n, const double *box, std::string &error) {
@@ -87,9 +75,8 @@ bool ensure(OpenMMLj *pot, long n, const double *box, std::string &error) {
         OpenMM::Vec3(box[3], box[4], box[5]),
         OpenMM::Vec3(box[6], box[7], box[8]));
     pot->integrator = std::make_unique<OpenMM::VerletIntegrator>(0.001);
-    OpenMM::Platform &platform = OpenMM::Platform::getPlatformByName("CPU");
-    pot->context = std::make_unique<OpenMM::Context>(
-        *pot->system, *pot->integrator, platform);
+    pot->context = rgpot::detail::make_openmm_context(
+        *pot->system, *pot->integrator, "CPU");
     pot->n = n;
     return true;
   } catch (const std::exception &ex) {
@@ -113,8 +100,7 @@ RgpotEnginePot *rgpot_engine_create(const void *config, size_t config_len,
     return nullptr;
   }
   try {
-    load_platforms();
-    (void)OpenMM::Platform::getPlatformByName("CPU");
+    rgpot::detail::require_openmm_platform("CPU");
   } catch (const std::exception &ex) {
     set_error(errbuf, errlen, ex.what());
     return nullptr;
@@ -157,6 +143,7 @@ int rgpot_md_native_force(void *pot, long nAtoms, const double *positions,
           positions[3 * i], positions[3 * i + 1], positions[3 * i + 2]);
     }
     lj->context->setPositions(pos);
+    const auto evaluating = rgpot::detail::openmm_evaluation();
     const OpenMM::State state =
         lj->context->getState(OpenMM::State::Energy | OpenMM::State::Forces);
     *energy = state.getPotentialEnergy();
