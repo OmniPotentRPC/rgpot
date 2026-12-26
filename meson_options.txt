@@ -21,6 +21,12 @@ option(
 )
 option('with_rust_core', type: 'boolean', value: false)
 option(
+    'neighbour_libs',
+    type: 'feature',
+    value: 'auto',
+    description: 'Install linkcell and minimage beside librgpot, from RGPOT_LINKCELL_LIBRARY and RGPOT_MINIMAGE_LIBRARY or built with cargo at the pinned commits',
+)
+option(
     'team_min_atoms',
     type: 'integer',
     value: 8192,

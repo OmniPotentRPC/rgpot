@@ -72,12 +72,17 @@ class StagedInstallCheck(unittest.TestCase):
         return tree
 
     def run_check(
-        self, files: list[str], python_dir: str | None = PYTHON_DIR
+        self,
+        files: list[str],
+        python_dir: str | None = PYTHON_DIR,
+        beside: tuple[str, ...] = (),
     ) -> subprocess.CompletedProcess[str]:
         tree = self.stage(files)
         argv = [sys.executable, str(SCRIPT)]
         if python_dir is not None:
             argv += ["--python-dir", python_dir]
+        for name in beside:
+            argv += ["--beside", name]
         argv += [str(self.build), sys.executable, str(self.fake), str(tree)]
         return subprocess.run(
             argv, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True
@@ -133,6 +138,22 @@ class StagedInstallCheck(unittest.TestCase):
         stray = f"{PLATLIB}/rgpot/PotHelpers.cc"
         proc = self.run_check([*LEGIT, stray])
         self.assertRejects(proc, stray)
+
+    def test_library_beside_librgpot_is_accepted(self) -> None:
+        proc = self.run_check(
+            [*LEGIT, "usr/lib/liblinkcell.so", "usr/lib/libminimage.so"],
+            beside=("liblinkcell.so", "libminimage.so"),
+        )
+        self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+
+    def test_library_away_from_librgpot_is_rejected(self) -> None:
+        proc = self.run_check(
+            [*LEGIT, "usr/lib/liblinkcell.so", "usr/lib/rgpot/libminimage.so"],
+            beside=("liblinkcell.so", "libminimage.so"),
+        )
+        self.assertEqual(proc.returncode, 1, proc.stdout + proc.stderr)
+        self.assertIn("not installed beside librgpot:\n  libminimage.so", proc.stderr)
+        self.assertNotIn("  liblinkcell.so", proc.stderr)
 
 
 if __name__ == "__main__":

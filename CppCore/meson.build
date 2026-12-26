@@ -515,6 +515,18 @@ minimage_headers_dep = declare_dependency(
 gpridge_headers_dep = declare_dependency(
     include_directories: include_directories('../third_party/gpridge'),
 )
+# Where the install puts librgpot, or its DLL, and the two libraries it
+# loads. A program that holds the loader itself (potserv, or a consumer of
+# a static librgpot) sits in another directory and looks here last.
+_rgpot_runtime_dir = get_option(host_system == 'windows' ? 'bindir' : 'libdir')
+_rgpot_loader_args = []
+if not meson.is_subproject()
+    _rgpot_loader_args = [
+        '-DRGPOT_INSTALL_LIBDIR="@0@/"'.format(
+            get_option('prefix') / _rgpot_runtime_dir,
+        ),
+    ]
+endif
 # Same contraction flag as the other numerical libraries. Plain _args
 # leaves these sources free to fuse, and GCC at -O3 -march=x86-64-v3
 # then emits vfmadd from NeighbourList.cc and Neighbours.cc.
@@ -528,7 +540,7 @@ rgpot_halfshell = static_library(
         'rgpot/nlist/Neighbours.cc',
     ),
     include_directories: _incdirs,
-    cpp_args: _args + _fp_contract_off,
+    cpp_args: _args + _fp_contract_off + _rgpot_loader_args,
     dependencies: rgpot_openmp_deps + [
         linkcell_headers_dep,
         minimage_headers_dep,
@@ -600,8 +612,8 @@ endif
 
 # ------------------------ Main library
 if not get_option('with_rpc_client_only')
-    # Filled when the build is given the runtime paths. The loader
-    # tests depend on the copies, so a test rebuild creates them.
+    # The two libraries librgpot loads, when the build has them. The
+    # loader tests depend on the copies, so a test rebuild creates them.
     _beside_copies = []
     # RGPOT_WITH_HIGHWAY stays on this archive. The installed dependency
     # does not pass it on, so a consumer's own Highway headers are untouched.
@@ -895,11 +907,14 @@ if not get_option('with_rpc_client_only')
     )
 
     # The loaders open liblinkcell and libminimage from the directory of
-    # the librgpot that was loaded. This output is that file. A custom
-    # target in python/ cannot name it: an output must not contain a path
-    # segment. Removing the file rebuilds this command. The source library
-    # is an input, so a change to that file rebuilds it too.
+    # the librgpot that was loaded, so each library is put there in the
+    # build tree and in the prefix. The library is the file its variable
+    # names. With no variable, neighbour_libs decides whether the commit
+    # third_party/<name>/PIN names is built with cargo. python/ copies the
+    # same targets into the wheel.
     _beside_py = find_program('python3', required: true)
+    _beside_scripts = meson.project_source_root() / 'scripts'
+    _beside_opt = get_option('neighbour_libs')
     _beside_libs = [
         ['RGPOT_LINKCELL_LIBRARY', 'linkcell'],
         ['RGPOT_MINIMAGE_LIBRARY', 'minimage'],
@@ -928,7 +943,7 @@ if not get_option('with_rpc_client_only')
         # Z: drive. When os.name is nt the path is left alone.
         _beside_probe = run_command(
             _beside_py,
-            meson.project_source_root() / 'scripts' / 'host_library_path.py',
+            _beside_scripts / 'host_library_path.py',
             _beside_env,
             check: false,
         )
@@ -938,21 +953,81 @@ if not get_option('with_rpc_client_only')
             )
         endif
         _beside_path = _beside_probe.stdout().strip()
+        _beside_input = []
+        _beside_command = []
         if _beside_path != ''
+            # The library is an input, so a change to it renews the copy.
+            _beside_input = files(_beside_path)
+            _beside_command = [
+                _beside_py,
+                '-c',
+                'import shutil, sys; shutil.copyfile(sys.argv[1], sys.argv[2])',
+                '@INPUT@',
+                '@OUTPUT@',
+            ]
+        elif not _beside_opt.disabled()
+            _beside_work = meson.current_build_dir() / 'neighbour-libs'
+            if meson.is_subproject()
+                _beside_why = 'rgpot is a subproject'
+            elif get_option('wrap_mode') == 'nodownload'
+                _beside_why = 'wrap_mode is nodownload'
+            elif meson.is_cross_build() and rust_target == ''
+                _beside_why = 'the cross file names no rust_target'
+            else
+                _beside_ready = run_command(
+                    _beside_py,
+                    _beside_scripts / 'neighbour_libs.py',
+                    'prepare',
+                    _beside_stem,
+                    _beside_work,
+                    rust_target,
+                    check: false,
+                )
+                _beside_why = _beside_ready.stdout().strip()
+                if _beside_ready.returncode() != 0 and _beside_why == ''
+                    _beside_why = _beside_ready.stderr().strip()
+                endif
+            endif
+            if _beside_why == ''
+                message(_beside_name + ': built with cargo at the pinned commit')
+                _beside_input = files(
+                    '../third_party' / _beside_stem / 'PIN',
+                    '../ci/gha/build-' + _beside_stem + '.sh',
+                    '../scripts/neighbour_libs.py',
+                )
+                _beside_command = [
+                    _beside_py,
+                    _beside_scripts / 'neighbour_libs.py',
+                    'build',
+                    _beside_stem,
+                    _beside_work,
+                    '@OUTPUT@',
+                    rust_target,
+                ]
+            elif _beside_opt.enabled()
+                error('cannot build ' + _beside_name + ': ' + _beside_why)
+            elif not meson.is_subproject()
+                warning(
+                    _beside_name + ' is not installed: ' + _beside_why + '. A periodic potential stops with an error until ' + _beside_env + ' names the library.',
+                )
+            endif
+        endif
+        if _beside_command.length() > 0
+            # The wheel leaves this installed copy out (pyproject.toml) and
+            # takes the one python/meson.build installs.
             _beside_copies += [
                 custom_target(
                     'rgpot_beside_' + _beside_stem,
-                    input: files(_beside_path),
+                    input: _beside_input,
                     output: _beside_name,
-                    command: [
-                        _beside_py,
-                        '-c',
-                        'import shutil, sys; shutil.copyfile(sys.argv[1], sys.argv[2])',
-                        '@INPUT@',
-                        '@OUTPUT@',
-                    ],
+                    command: _beside_command,
                     depends: rgpot,
                     build_by_default: true,
+                    console: _beside_path == '',
+                    install: not meson.is_subproject() and not _beside_opt.disabled(),
+                    install_dir: _rgpot_runtime_dir,
+                    install_mode: 'rwxr-xr-x',
+                    install_tag: 'runtime',
                 ),
             ]
         endif
@@ -2940,6 +3015,9 @@ if get_option('with_tests')
             # This test links the model C API archive directly. On Windows its
             # declarations must not name DLL import thunks.
             case_args += ['-DRGPOT_MODEL_BUILD']
+        endif
+        if _rt[0] == 'LinkcellLoaderTest' or _rt[0] == 'MinimageLoaderTest'
+            case_args += _rgpot_loader_args
         endif
         if _rt[0] == 'MdProjectedLangevinTest' and get_option('b_coverage')
             # b_coverage defines RGPOT_COVERAGE, so trajectory() in the

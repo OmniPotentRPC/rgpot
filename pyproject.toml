@@ -53,7 +53,7 @@ rgpot = "rgpot.ase"
 
 [build-system]
 requires = [
-  "meson-python>=0.18",
+  "meson-python>=0.19",
   "meson>=1.10",
   "ninja",
   "nanobind>=3.1",
@@ -105,6 +105,17 @@ setup = [
 ]
 install = ["--skip-subprojects"]
 dist = ["--include-subprojects"]
+
+# python/meson.build installs both libraries in .rgpot.mesonpy.libs, the
+# directory meson-python also maps {libdir} to. The copies beside the
+# librgpot of a plain install would be there twice.
+[tool.meson-python.wheel]
+exclude = [
+  "{libdir}/liblinkcell.*",
+  "{libdir}/libminimage.*",
+  "{bindir}/linkcell.dll",
+  "{bindir}/minimage.dll",
+]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

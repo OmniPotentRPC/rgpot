@@ -557,6 +557,7 @@ optional_engine_install | tests core posix python toplevel | custom timeout=300 
 installed_sources | tests python toplevel | custom timeout=180 | @meson
 installed_run_paths | tests linux python toplevel | custom timeout=180 | @meson
 installed_sources_selftest | tests python | py CppCore/tests/test_installed_sources.py |
+neighbour_libs_selftest | tests python | py CppCore/tests/test_neighbour_libs.py |
 eigen_subproject_fallback | tests core posix python toplevel | custom timeout=300 | @meson
 consumer_no_openmp | tests core posix python toplevel | custom timeout=1200 serial | @meson
 consumer_no_openmp_clang | tests core posix python toplevel probe | custom timeout=1200 serial | @meson
