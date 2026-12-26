@@ -19,6 +19,7 @@ on:
       - newsfragments/**
       - LICENSE
   pull_request:
+    types: [opened, synchronize, reopened, closed]
     branches: [main, develop]
     paths-ignore:
       - docs/**
@@ -30,6 +31,8 @@ on:
   schedule:
     - cron: "15 7 * * 1"
 
+# Closing or merging a pull request starts a run that skips every job. It only
+# takes the place of the unfinished run in the group.
 concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' || (github.ref != 'refs/heads/main' && !startsWith(github.ref, 'refs/tags/')) }}
@@ -43,6 +46,7 @@ env:
 jobs:
   # --- Stage 0: generate plan (and audit yml bundle) from Nickel ---
   prepare:
+    if: github.event.action != 'closed'
     name: prepare (nickel plan)
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -1295,7 +1299,7 @@ jobs:
     # run of the next push waits for that run. main requires this check, and
     # GitHub counts a skipped check as passed, so there the job always runs.
     if: >-
-      github.event_name != 'schedule'
+      github.event_name != 'schedule' && github.event.action != 'closed'
       && (!cancelled() || github.base_ref == 'main')
     needs:
       - prepare
