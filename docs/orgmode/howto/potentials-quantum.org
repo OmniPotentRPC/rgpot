@@ -108,8 +108,8 @@ These are the steps the source takes in =CppCore/rgpot/XTBPot/XTBPot.cc=:
   process.
   Loading GFN0-xTB there changes dispersion data that GFN2-xTB reads, and the
   GFN2-xTB energy of a Si13 cluster was 0.25 eV off.
-  =XTBPot= throws =rgpot::Gfn2AfterGfn0= instead and says to use a new process or
-  xtb 6.8.
+  =XTBPot= throws =rgpot::Gfn2AfterGfn0= instead and says to use a new process
+  or xtb 6.8.
   GFN1-xTB, GFN-FF and a GFN2-xTB calculator that was loaded earlier are not
   affected, and =potserv= runs one method for each process.
   Those versions also need =XTBPATH= to find the parameter file of GFN0-xTB.
@@ -135,16 +135,16 @@ These are the steps the source takes in =CppCore/rgpot/XTBPot/XTBPot.cc=:
   than 1.5 e on one atom is doubtful.
   Clusters without a gap have such solutions 40 to 60 eV below the physical one.
   A state with more than two extra electrons on one atom is doubtful at any gap.
-  A cluster of nine magnesium atoms has one 640 eV below the physical state, with
-  a gap of 2.7 eV.
+  A cluster of nine magnesium atoms has one 640 eV below the physical state,
+  with a gap of 2.7 eV.
 - After an unconverged pass or a doubtful state the source tries 2000 K, 3000 K,
   5000 K, 7000 K, 10000 K and 1000 K in turn, skipping a rung that is not above
   =electronic_temperature=.
   Each rung starts from fresh results and is followed by a pass at the
   configured temperature.
   Once a state has more than two extra electrons on an atom, the source also
-  starts from the wavefunction of the same molecule stretched by 10 % and by
-  20 %, because atoms that sit too close cause such a state.
+  starts from the wavefunction of the same molecule stretched by 10 % and by 20
+  %, because atoms that sit too close cause such a state.
   The first rung that converges to a state that is not doubtful ends the ladder.
   A doubtful state is returned only when at least three starts reach it and none
   reaches another energy.

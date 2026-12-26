@@ -271,8 +271,8 @@ and =rgpot_stress_out_create=.
 They are additions, no old call changes, and the layout revision stays at 1.
 Minor 13 adds =rgpot_potential_set_neutral=, also with no change to an old call.
 The unreleased tree moves the layout revision to 2.
-=rgpot_potential_t= embeds the eindir-core 0.8.1 objective, and that
-objective appends a descriptor pointer.
+=rgpot_potential_t= embeds the eindir-core 0.8.1 objective, and that objective
+appends a descriptor pointer.
 The handle is larger and every field after =base= moved.
 The minor stays 13.
 The crate version stays 3.10.0.

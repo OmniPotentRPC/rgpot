@@ -5928,8 +5928,8 @@ eindir defines the objective contract twice, with a bridge between the two
 halves:
 
 - A C ABI struct, `eindir_objective_t` (`#[repr(C)]`): `dim`, bounds `low` and
-  `high`, `eval_fn` and `grad_fn` callbacks over DLPack tensors, and an
-  optional `descriptor`.
+  `high`, `eval_fn` and `grad_fn` callbacks over DLPack tensors, and an optional
+  `descriptor`.
 - A Rust trait, `Objective<f64>` (plus `Gradient<f64>`).
 - `EindirObjectiveWrapper` (in
   `eindir_core::ffi`), which borrows an `eindir_objective_t` and presents it as
@@ -5963,8 +5963,8 @@ let objective = pot as *mut eindir_objective_t; // first-member cast
 the bounds.
 A null bound gives -50 or 50 in every dimension.
 A null `atomic_numbers` gives zeros and a null `box_matrix` gives a zero box.
-It returns null and sets `rgpot_last_error()` when `n_atoms * 3` overflows,
-or when a bound is not finite.
+It returns null and sets `rgpot_last_error()` when `n_atoms * 3` overflows, or
+when a bound is not finite.
 Free the result with
 `rgpot_potential_free_eindir` or `rgpot_potential_free`, never with `eindir_objective_free`
 on the embedded base.
@@ -12478,8 +12478,8 @@ These are the steps the source takes in `CppCore/rgpot/XTBPot/XTBPot.cc`:
   process.
   Loading GFN0-xTB there changes dispersion data that GFN2-xTB reads, and the
   GFN2-xTB energy of a Si13 cluster was 0.25 eV off.
-  `XTBPot` throws `rgpot::Gfn2AfterGfn0` instead and says to use a new process or
-  xtb 6.8.
+  `XTBPot` throws `rgpot::Gfn2AfterGfn0` instead and says to use a new process
+  or xtb 6.8.
   GFN1-xTB, GFN-FF and a GFN2-xTB calculator that was loaded earlier are not
   affected, and `potserv` runs one method for each process.
   Those versions also need `XTBPATH` to find the parameter file of GFN0-xTB.
@@ -12505,16 +12505,16 @@ These are the steps the source takes in `CppCore/rgpot/XTBPot/XTBPot.cc`:
   than 1.5 e on one atom is doubtful.
   Clusters without a gap have such solutions 40 to 60 eV below the physical one.
   A state with more than two extra electrons on one atom is doubtful at any gap.
-  A cluster of nine magnesium atoms has one 640 eV below the physical state, with
-  a gap of 2.7 eV.
+  A cluster of nine magnesium atoms has one 640 eV below the physical state,
+  with a gap of 2.7 eV.
 - After an unconverged pass or a doubtful state the source tries 2000 K, 3000 K,
   5000 K, 7000 K, 10000 K and 1000 K in turn, skipping a rung that is not above
   `electronic_temperature`.
   Each rung starts from fresh results and is followed by a pass at the
   configured temperature.
   Once a state has more than two extra electrons on an atom, the source also
-  starts from the wavefunction of the same molecule stretched by 10 % and by
-  20 %, because atoms that sit too close cause such a state.
+  starts from the wavefunction of the same molecule stretched by 10 % and by 20
+  %, because atoms that sit too close cause such a state.
   The first rung that converges to a state that is not doubtful ends the ladder.
   A doubtful state is returned only when at least three starts reach it and none
   reaches another energy.
@@ -16882,8 +16882,8 @@ and `rgpot_stress_out_create`.
 They are additions, no old call changes, and the layout revision stays at 1.
 Minor 13 adds `rgpot_potential_set_neutral`, also with no change to an old call.
 The unreleased tree moves the layout revision to 2.
-`rgpot_potential_t` embeds the eindir-core 0.8.1 objective, and that
-objective appends a descriptor pointer.
+`rgpot_potential_t` embeds the eindir-core 0.8.1 objective, and that objective
+appends a descriptor pointer.
 The handle is larger and every field after `base` moved.
 The minor stays 13.
 The crate version stays 3.10.0.
@@ -21392,9 +21392,9 @@ static PotentialHandle from_impl(Impl &impl, size_t n_atoms,
   as the dual-number one (`adHessian`).
 - Errors :: throws `std::invalid_argument` when a `caps()` bit is set and `Impl`
   lacks the matching hook; nothing else is thrown by the factory.
-  When `n_atoms * 3` overflows, or a bound is not finite, the second
-  overload returns a handle holding NULL, and later calls on it throw
-  `rgpot::Error` ("invalid parameter").
+  When `n_atoms * 3` overflows, or a bound is not finite, the second overload
+  returns a handle holding NULL, and later calls on it throw `rgpot::Error`
+  ("invalid parameter").
   At calculation time an exception from `impl.forceImpl` becomes
   `RGPOT_INTERNAL_ERROR`, or
   `RGPOT_SCC_NOT_CONVERGED` for `rgpot::SccNotConverged`, and missing positions become `RGPOT_INVALID_PARAMETER`;
@@ -26691,8 +26691,8 @@ doi:10.26434/chemrxiv.8326202.v1. GFN-FF is Spicher and Grimme, Angewandte Chemi
 - Inputs :: none; the message is fixed.
 - Units :: none.
 - Outputs :: an exception derived from `std::runtime_error`.
-  It reports that GFN2-xTB was to be loaded after GFN0-xTB in one process with an
-  xtb before 6.8.0, and says to use a new process or a newer xtb.
+  It reports that GFN2-xTB was to be loaded after GFN0-xTB in one process with
+  an xtb before 6.8.0, and says to use a new process or a newer xtb.
 - Errors :: none.
 
 #### `rgpot::XTBDlopenConfig`
@@ -26735,12 +26735,10 @@ explicit XTBPot(const XTBConfig &config);
 - Errors :: `std::runtime_error` from the constructor when the xtb environment,
   calculator or results cannot be created.
   A force throws `rgpot::SccNotConverged`, a
-  `std::runtime_error`, when the SCC does not converge or ends in a doubtful
-  state and the rescue below does not help, `rgpot::Gfn2AfterGfn0` when an xtb
-  before 6.8.0 has loaded GFN0-xTB in this process and GFN2-xTB is to be loaded,
-  and `std::runtime_error` when the handles are missing, `xtb_newMolecule` fails,
-  xtb cannot load the method, another single point failure occurs, or the energy
-  or gradient is not finite.
+  `std::runtime_error`, when the SCC does not converge or ends in a doubtful state and the rescue below does not help, `rgpot::Gfn2AfterGfn0` when an xtb before 6.8.0 has loaded GFN0-xTB in this process and GFN2-xTB is to be loaded, and `std::runtime_error`
+  when the handles are missing, `xtb_newMolecule` fails, xtb cannot load the
+  method, another single point failure occurs, or the energy or gradient is not
+  finite.
   After such a failure the handles are replaced.
   `Gfn2AfterGfn0` replaces nothing, so a potential that already had GFN2-xTB for
   another composition still answers for that one.
@@ -26753,9 +26751,9 @@ A single point started that way that does not converge, or whose gap falls below
 `warmMinGap()`, is run again from xtb's own guess.
 GFN-FF has no orbitals, so its gap never blocks reuse.
 Every single point has `max_iterations` SCC iterations.
-A GFN1-xTB or GFN2-xTB result with a HOMO-LUMO gap below 1 eV and more than
-1.5 e on one atom is doubtful, because clusters without a gap have such
-solutions far below the physical energy.
+A GFN1-xTB or GFN2-xTB result with a HOMO-LUMO gap below 1 eV and more than 1.5
+e on one atom is doubtful, because clusters without a gap have such solutions
+far below the physical energy.
 A result with more than two extra electrons on one atom, not counting the charge
 of an anion, is doubtful at any gap.
 An SCC that does not converge or ends in a doubtful state is retried at 2000,
@@ -26973,9 +26971,8 @@ void forceImpl(const ForceInput &in, ForceOut *out) const;
   The engine does not compute a stress.
   A failed call throws before that write.
 - Errors :: `rgpot::SccNotConverged` when `rgpot_xtb_force` returns
-  `RGPOT_XTB_RC_SCC_NOT_CONVERGED`, `rgpot::Gfn2AfterGfn0` for
-  `RGPOT_XTB_RC_GFN2_AFTER_GFN0`, and `std::runtime_error` with the return code
-  for any other nonzero value.
+  `RGPOT_XTB_RC_SCC_NOT_CONVERGED`, `rgpot::Gfn2AfterGfn0` for `RGPOT_XTB_RC_GFN2_AFTER_GFN0`,
+  and `std::runtime_error` with the return code for any other nonzero value.
 
 #### `rgpot::XTBDlopen::fusedSettings`
 
@@ -30011,9 +30008,8 @@ is not finite is left to the kernel.
   `rgpot.potentials`) and
   `protocol_major` (1) with `protocol_minor_min`, the `schema_id`, the bridge
   `bridge_abi_major`, `bridge_abi_minor_max`, `bridge_layout`, the DLPack
-  `dlpack_major` and `dlpack_minor_max`, `bridge_features` (0x7, gradient,
-  batch and try callbacks) and `required_operations` (default energy and
-  forces).
+  `dlpack_major` and `dlpack_minor_max`, `bridge_features` (0x7, gradient, batch
+  and try callbacks) and `required_operations` (default energy and forces).
 - Errors :: none.
 
 #### `rgpot::abi::ProfileResult`
@@ -34337,8 +34333,8 @@ The macros `RGPOT_ABI_VERSION_MAJOR`, `RGPOT_ABI_VERSION_MINOR` and
 `RGPOT_ABI_LAYOUT_REVISION` hold the stamp of the header the caller compiled
 against: 1, 13 and 2.
 Layout revision 2 is the eindir-core 0.8.1 objective.
-`eindir_objective_t` appends a descriptor pointer, so `rgpot_potential_t`
-is larger and every field after `base` moved.
+`eindir_objective_t` appends a descriptor pointer, so `rgpot_potential_t` is
+larger and every field after `base` moved.
 Minor 9 added `rgpot_mdi_server_start`.
 Minor 10 added `rgpot_rpc_client_select_orbitals`.
 The molecular-dynamics session entry points, including the neighbour-query and
@@ -36464,9 +36460,8 @@ int rgpot_xtb_force(RgpotXtbPot *pot, long nAtoms,
   `RGPOT_XTB_RC_FAILED` (-2) when `XTBPot` threw a `std::exception`; the message
   is not kept.
   `RGPOT_XTB_RC_UNKNOWN` (-3) for any other exception.
-  `RGPOT_XTB_RC_SCC_NOT_CONVERGED` (-4) when `XTBPot` threw
-  `rgpot::SccNotConverged`, and `RGPOT_XTB_RC_GFN2_AFTER_GFN0` (-5) when it threw
-  `rgpot::Gfn2AfterGfn0`.
+  `RGPOT_XTB_RC_SCC_NOT_CONVERGED` (-4) when `XTBPot` threw `rgpot::SccNotConverged`, and `RGPOT_XTB_RC_GFN2_AFTER_GFN0`
+  (-5) when it threw `rgpot::Gfn2AfterGfn0`.
   An engine built before one of these two never returns it, and a frontend that
   does not know it treats it as a failure of unknown kind.
   Nothing is written on an error.
