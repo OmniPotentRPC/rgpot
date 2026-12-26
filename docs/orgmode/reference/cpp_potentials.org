@@ -784,9 +784,9 @@ A sentence after the fields names a class whose behaviour differs in detail.
 - Applies to :: rgpot::BornPot, rgpot::BuckinghamPot, rgpot::D2CpmdPot,
   rgpot::D2Pot, rgpot::EAMPot, rgpot::EAMTablePot, rgpot::EMTPot,
   rgpot::ExprPot, rgpot::LJClusterPot, rgpot::LJPot, rgpot::MEAMPot,
-  rgpot::MiePot, rgpot::MorsePot, rgpot::QSCPot, rgpot::SPCEPot, rgpot::StillingerWeberPot,
-  rgpot::StillingerWeberSi, rgpot::SuttonChenPot, rgpot::TIP4PPot,
-  rgpot::TIP4PPtPot, rgpot::TersoffSiC, rgpot::ZBLPot,
+  rgpot::MiePot, rgpot::MorsePot, rgpot::QSCPot, rgpot::SPCEPot,
+  rgpot::StillingerWeberPot, rgpot::StillingerWeberSi, rgpot::SuttonChenPot,
+  rgpot::TIP4PPot, rgpot::TIP4PPtPot, rgpot::TersoffSiC, rgpot::ZBLPot,
   rgpot::fortranpots::CuH2Pot, rgpot::fortranpots::EAMAlPot,
   rgpot::fortranpots::EDIPPot, rgpot::fortranpots::FeHePot,
   rgpot::fortranpots::LenoskyPot, rgpot::fortranpots::SWPot,
@@ -846,8 +846,8 @@ void forcePerAtom(const ForceInput &in, ForceOut *out, const PerAtomOut &atoms) 
 
 - Applies to :: rgpot::BornPot, rgpot::BuckinghamPot, rgpot::EAMTablePot,
   rgpot::EMTPot, rgpot::LJClusterPot, rgpot::LJPot, rgpot::MiePot,
-  rgpot::MorsePot, rgpot::QSCPot, rgpot::StillingerWeberPot, rgpot::SuttonChenPot,
-  rgpot::ZBLPot
+  rgpot::MorsePot, rgpot::QSCPot, rgpot::StillingerWeberPot,
+  rgpot::SuttonChenPot, rgpot::ZBLPot
 - Inputs :: =in= and =out= as for =forceImpl=; =atoms.energy= (nAtoms doubles or
   null) and =atoms.virial= (6 * nAtoms doubles or null).
 - Units :: per-atom energy and per-atom virial in eV.
@@ -883,8 +883,9 @@ thirds.
 #+end_src
 
 - Applies to :: rgpot::BornPot, rgpot::BuckinghamPot, rgpot::EAMTablePot,
-  rgpot::LJPot, rgpot::MiePot, rgpot::MorsePot, rgpot::QSCPot, rgpot::StillingerWeberPot,
-  rgpot::StillingerWeberSi, rgpot::SuttonChenPot, rgpot::TersoffSiC
+  rgpot::LJPot, rgpot::MiePot, rgpot::MorsePot, rgpot::QSCPot,
+  rgpot::StillingerWeberPot, rgpot::StillingerWeberSi, rgpot::SuttonChenPot,
+  rgpot::TersoffSiC
 - Inputs :: none.
 - Units :: =cutoff= in the length unit of the potential: Angstrom for
   =rgpot::BornPot=, =rgpot::BuckinghamPot=, =rgpot::LJPot=, =rgpot::MiePot=,

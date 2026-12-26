@@ -397,9 +397,6 @@ contains
       end do
 
       ! Three-body, i at the centre of every unordered pair of its legs.
-      integer :: nw
-      real(wp) :: rcut
-      real(wp), allocatable :: e_atom(:), z(:), dedz(:), w_atom(:, :)
       call angular_shape(par, cst, z(i), winv, dwinv, tau, dtau)
 
       do nj = 1_ip, nleg - 1_ip

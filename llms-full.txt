@@ -22244,8 +22244,7 @@ A force-only call does none of that work.
   `MEAM`, `ORCA`, `Engine` and `ORCAC` follow `D2Cpmd`, `LepsCollinear` follows
   `ORCAC`, `QMC` follows `LepsCollinear`, `Buckingham` follows `QMC`, `Born`
   follows `Buckingham`, `Mie` follows `Born`, `StillingerWeber` follows `Mie`,
-  `GPR` follows `StillingerWeber`,
-  and `QSC` follows `GPR`.
+  `GPR` follows `StillingerWeber`, and `QSC` follows `GPR`.
 - Errors :: none.
 
 Every enumerator is declared in every build; whether the potential behind it is
@@ -23362,9 +23361,9 @@ A sentence after the fields names a class whose behaviour differs in detail.
 - Applies to :: rgpot::BornPot, rgpot::BuckinghamPot, rgpot::D2CpmdPot,
   rgpot::D2Pot, rgpot::EAMPot, rgpot::EAMTablePot, rgpot::EMTPot,
   rgpot::ExprPot, rgpot::LJClusterPot, rgpot::LJPot, rgpot::MEAMPot,
-  rgpot::MiePot, rgpot::MorsePot, rgpot::QSCPot, rgpot::SPCEPot, rgpot::StillingerWeberPot,
-  rgpot::StillingerWeberSi, rgpot::SuttonChenPot, rgpot::TIP4PPot,
-  rgpot::TIP4PPtPot, rgpot::TersoffSiC, rgpot::ZBLPot,
+  rgpot::MiePot, rgpot::MorsePot, rgpot::QSCPot, rgpot::SPCEPot,
+  rgpot::StillingerWeberPot, rgpot::StillingerWeberSi, rgpot::SuttonChenPot,
+  rgpot::TIP4PPot, rgpot::TIP4PPtPot, rgpot::TersoffSiC, rgpot::ZBLPot,
   rgpot::fortranpots::CuH2Pot, rgpot::fortranpots::EAMAlPot,
   rgpot::fortranpots::EDIPPot, rgpot::fortranpots::FeHePot,
   rgpot::fortranpots::LenoskyPot, rgpot::fortranpots::SWPot,
@@ -23422,8 +23421,8 @@ void forcePerAtom(const ForceInput &in, ForceOut *out, const PerAtomOut &atoms) 
 
 - Applies to :: rgpot::BornPot, rgpot::BuckinghamPot, rgpot::EAMTablePot,
   rgpot::EMTPot, rgpot::LJClusterPot, rgpot::LJPot, rgpot::MiePot,
-  rgpot::MorsePot, rgpot::QSCPot, rgpot::StillingerWeberPot, rgpot::SuttonChenPot,
-  rgpot::ZBLPot
+  rgpot::MorsePot, rgpot::QSCPot, rgpot::StillingerWeberPot,
+  rgpot::SuttonChenPot, rgpot::ZBLPot
 - Inputs :: `in` and `out` as for `forceImpl`; `atoms.energy` (nAtoms doubles or
   null) and `atoms.virial` (6 * nAtoms doubles or null).
 - Units :: per-atom energy and per-atom virial in eV.
@@ -23458,8 +23457,9 @@ thirds.
 ```
 
 - Applies to :: rgpot::BornPot, rgpot::BuckinghamPot, rgpot::EAMTablePot,
-  rgpot::LJPot, rgpot::MiePot, rgpot::MorsePot, rgpot::QSCPot, rgpot::StillingerWeberPot,
-  rgpot::StillingerWeberSi, rgpot::SuttonChenPot, rgpot::TersoffSiC
+  rgpot::LJPot, rgpot::MiePot, rgpot::MorsePot, rgpot::QSCPot,
+  rgpot::StillingerWeberPot, rgpot::StillingerWeberSi, rgpot::SuttonChenPot,
+  rgpot::TersoffSiC
 - Inputs :: none.
 - Units :: `cutoff` in the length unit of the potential: Angstrom for
   `rgpot::BornPot`, `rgpot::BuckinghamPot`, `rgpot::LJPot`, `rgpot::MiePot`,
@@ -44382,9 +44382,9 @@ replaced.
 
 `rgpot_core::eam_table_factory` instead constructs the C++ implementation and
 returns an owned `PotentialImpl`.
-`eam_table_from_file` reads a DYNAMO table through the C++ parser, while
-`eam_table_from_data` hands the grid and arrays of an `EamTable` to the C++
-constructor as they are, `rhomax` included.
+`eam_table_from_file` reads a DYNAMO table through the C++ parser, while `eam_table_from_data`
+hands the grid and arrays of an `EamTable` to the C++ constructor as they are,
+`rhomax` included.
 A `Funcfl` table therefore gives the same energy and forces through either
 factory.
 Both factories accept periodic-boundary and neighbour-list skin options.
@@ -44888,9 +44888,10 @@ and the handle-free `rgpot_<pot>_force(natoms, positions, cell, forces, energy)`
 on the module's legacy workspace.
 Potentials that take species (FeHe, CuH2, water-H) add `atomic_numbers` after
 `positions` in both.
-`rgpot_sw_force_ws`, `rgpot_tersoff_force_ws`, `rgpot_lenosky_force_ws`,
-`rgpot_edip_force_ws`, `rgpot_cuh2_force_strain_ws`, `rgpot_eam_al_force_strain_ws`
-and `rgpot_fehe_force_strain_ws` add a `strain` output.
+`rgpot_sw_force_ws`, `rgpot_tersoff_force_ws`,
+`rgpot_lenosky_force_ws`, `rgpot_edip_force_ws`, `rgpot_cuh2_force_strain_ws`,
+`rgpot_eam_al_force_strain_ws` and `rgpot_fehe_force_strain_ws` add a `strain`
+output.
 `rgpot_cuh2_force_ws` keeps seven arguments.
 `rgpot_<pot>_ensure_params` sets the saved parameter set once.
 The C++ classes call the `_ws` entries.
@@ -45082,7 +45083,8 @@ See `meam`.
 `cutoff` defaults to the host's cutoff: the `pair_style` cutoff in LAMMPS.
 PLUMED and `rgpot-eval` have none, so there the potential's own default is used
 (15 Angstrom for `LJ`, 9.5 for `Morse`, 10 for `Born`, 10 for `Mie`, 40 for
-`SuttonChen`, 8.0 for `QSC`, and the default of `BuckinghamConfig` for `Buckingham`).
+`SuttonChen`, 8.0 for `QSC`, and the default of `BuckinghamConfig` for
+`Buckingham`).
 `Buckingham` reads `a`, `rho` and `c` as the uniform exponential prefactor,
 range and attraction.
 `shift` is `0` or `1`.

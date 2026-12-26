@@ -97,7 +97,8 @@ See :doc:`meam`.
 =cutoff= defaults to the host's cutoff: the =pair_style= cutoff in LAMMPS.
 PLUMED and =rgpot-eval= have none, so there the potential's own default is used
 (15 Angstrom for =LJ=, 9.5 for =Morse=, 10 for =Born=, 10 for =Mie=, 40 for
-=SuttonChen=, 8.0 for =QSC=, and the default of =BuckinghamConfig= for =Buckingham=).
+=SuttonChen=, 8.0 for =QSC=, and the default of =BuckinghamConfig= for
+=Buckingham=).
 =Buckingham= reads =a=, =rho= and =c= as the uniform exponential prefactor,
 range and attraction.
 =shift= is =0= or =1=.

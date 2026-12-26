@@ -125,9 +125,9 @@ replaced.
 
 =rgpot_core::eam_table_factory= instead constructs the C++ implementation and
 returns an owned =PotentialImpl=.
-=eam_table_from_file= reads a DYNAMO table through the C++ parser, while
-=eam_table_from_data= hands the grid and arrays of an =EamTable= to the C++
-constructor as they are, =rhomax= included.
+=eam_table_from_file= reads a DYNAMO table through the C++ parser, while =eam_table_from_data=
+hands the grid and arrays of an =EamTable= to the C++ constructor as they are,
+=rhomax= included.
 A =Funcfl= table therefore gives the same energy and forces through either
 factory.
 Both factories accept periodic-boundary and neighbour-list skin options.
