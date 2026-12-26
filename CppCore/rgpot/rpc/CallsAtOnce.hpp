@@ -159,6 +159,11 @@ public:
       }
       ::capnp::MallocMessageBuilder copy;
       copy.setRoot(config);
+      if constexpr (requires(Served &served, ::PotentialConfig::Builder stored) {
+                      served.replayConfig(stored);
+                    }) {
+        kept.served->replayConfig(copy.getRoot<::PotentialConfig>());
+      }
       auto words = std::make_shared<kj::Array<::capnp::word>>(
           ::capnp::messageToFlatArray(copy));
       const bool serial = kept.served->processSerial();

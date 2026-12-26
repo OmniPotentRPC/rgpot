@@ -261,6 +261,8 @@ private:
     if (m_cp2k)
       return ::PotentialConfig::CP2K;
 #endif
+    if (m_lj || m_ljcluster)
+      return ::PotentialConfig::LJ;
     if (m_morse)
       return ::PotentialConfig::MORSE;
     if (m_sum)
@@ -739,6 +741,11 @@ public:
   /// The configure() of the interface, for a message of any origin.
   void applyConfig(::PotentialConfig::Reader cfg,
                    ConfigureResults::Builder results) {
+    if (m_lj)
+      return adopt(rgpot::rpc::configureLJ(cfg, *m_lj), m_lj, results);
+    if (m_ljcluster)
+      return adopt(rgpot::rpc::configureLJCluster(cfg, *m_ljcluster),
+                   m_ljcluster, results);
     if (m_morse)
       return adopt(rgpot::rpc::configureMorse(cfg, *m_morse), m_morse, results);
     if (m_d2)
@@ -790,6 +797,17 @@ public:
     }
     results.setOk(ok);
     results.setMessage(msg);
+  }
+
+  /// Writes the switch that the served pot now has into @p stored, so a
+  /// later instance that replays it keeps a switch the wire left at 0.
+  void replayConfig(::PotentialConfig::Builder stored) const {
+    if (m_lj && stored.which() == ::PotentialConfig::LJ)
+      stored.getLj().setSwitchWidth(m_lj->config().switch_width);
+    if (m_ljcluster && stored.which() == ::PotentialConfig::LJ)
+      stored.getLj().setSwitchWidth(m_ljcluster->config().switch_width);
+    if (m_morse && stored.which() == ::PotentialConfig::MORSE)
+      stored.getMorse().setSwitchWidth(m_morse->config().switch_width);
   }
 };
 

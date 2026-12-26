@@ -24,7 +24,8 @@ struct Backend {
 };
 
 const std::vector<Backend> kBackends = {
-    {"LJ", {}},
+    {"LJ", {"lj"}},
+    {"LJCluster", {"lj"}},
     {"NWChem", {"nwchem"}},
     {"CPMD", {"cpmd"}},
     {"CP2K", {"cp2k"}, false},
@@ -92,7 +93,7 @@ TEST_CASE("potserv names the arm that its backend takes", "[potserv]") {
 }
 
 TEST_CASE("a backend without an arm names those that take one", "[potserv]") {
-  const rgpot::tests::PotservProcess server("LJ");
+  const rgpot::tests::PotservProcess server("ZBL");
   INFO(server.output());
   REQUIRE(server.running());
   capnp::EzRpcClient client("localhost", server.port());
@@ -163,4 +164,54 @@ TEST_CASE("potserv refuses a setting of one request that no backend reads",
     CHECK_THAT(singlet,
                ContainsSubstring("a multiplicity per request is not supported"));
   }
+}
+
+TEST_CASE("potserv LJ and LJCluster apply the lj arm", "[potserv]") {
+  const std::string backend = GENERATE(std::string("LJ"), std::string("LJCluster"));
+  INFO(backend);
+  const rgpot::tests::PotservProcess server(backend);
+  INFO(server.output());
+  REQUIRE(server.running());
+  capnp::EzRpcClient client("localhost", server.port());
+  auto pot = client.getMain<::Potential>();
+
+  const auto energy = [&]() {
+    auto request = pot.calculateRequest();
+    auto fip = request.initFip();
+    auto positions = fip.initPos(6);
+    positions.set(3, 5.0);
+    auto numbers = fip.initAtmnrs(2);
+    numbers.set(0, 18);
+    numbers.set(1, 18);
+    auto box = fip.initBox(9);
+    box.set(0, 40.0);
+    box.set(4, 40.0);
+    box.set(8, 40.0);
+    return request.send().wait(client.getWaitScope()).getResult().getEnergy();
+  };
+  const auto configure = [&](double u0, double switch_width) {
+    auto request = pot.configureRequest();
+    auto lj = request.initConfig().initLj();
+    lj.setU0(u0);
+    lj.setPsi(1.0);
+    lj.setCutoff(6.0);
+    lj.setSwitchWidth(switch_width);
+    lj.setTailCorrection(false);
+    const auto reply = request.send().wait(client.getWaitScope());
+    INFO(reply.getMessage().cStr());
+    REQUIRE(reply.getOk());
+  };
+
+  configure(1.0, 0.0);
+  const double plain = energy();
+  configure(2.0, 0.0);
+  const double doubled = energy();
+  CHECK(plain != 0.0);
+  CHECK(doubled == Catch::Approx(2.0 * plain).epsilon(1e-10));
+
+  configure(2.0, 2.0);
+  const double switched = energy();
+  CHECK(switched != Catch::Approx(doubled).epsilon(1e-8));
+  configure(2.0, 0.0);
+  CHECK(energy() == Catch::Approx(switched).epsilon(1e-10));
 }
