@@ -9,6 +9,7 @@
 //! callbacks continue to receive rgpot's native Angstrom/eV units.
 
 use std::ffi::{c_char, c_int, c_void, CStr, CString};
+use std::mem::ManuallyDrop;
 use std::path::{Path, PathBuf};
 
 use libloading::Library;
@@ -128,7 +129,10 @@ fn refuse_unsupported_tcp(options: &str, posix_sockets: bool) -> Result<()> {
 }
 
 struct MdiApi {
-    _library: Library,
+    /// Never unloaded. The MDI Library of pymdi loads libpython, which
+    /// registers a cleanup for the end of the calling thread. Unloading both
+    /// would send that thread to unmapped code.
+    _library: ManuallyDrop<Library>,
     init_code: InitCode,
     init_with_options: InitWithOptions,
     register_node: RegisterNode,
@@ -180,7 +184,7 @@ impl MdiApi {
         let mut errors = Vec::new();
         for candidate in candidates {
             let library = match unsafe { Library::new(&candidate) } {
-                Ok(library) => library,
+                Ok(library) => ManuallyDrop::new(library),
                 Err(error) => {
                     errors.push(format!("{}: {error}", candidate.display()));
                     continue;
@@ -194,7 +198,7 @@ impl MdiApi {
         )))
     }
 
-    unsafe fn from_library(library: Library) -> Result<Self> {
+    unsafe fn from_library(library: ManuallyDrop<Library>) -> Result<Self> {
         unsafe fn function<T: Copy>(library: &Library, name: &[u8]) -> Result<T> {
             unsafe { library.get::<T>(name) }
                 .map(|symbol| *symbol)
