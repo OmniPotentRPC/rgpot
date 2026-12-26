@@ -85,12 +85,9 @@ Because engine minor bumps add optional exports that the host probes with
 =dlsym= (such as
 =rgpot_engine_last_components= and =rgpot_engine_component_name= in minor 5,
 =rgpot_engine_unload_policy= in minor 7, =rgpot_engine_taylor_jet= in minor 11,
-=rgpot_engine_set_periodic= in minor 12, and =rgpot_engine_hessian= in minor
-13), the Rust loader's =RgpotEngineAbiStamp::serves(host)= accepts any plugin
-with the same major and layout revision whose minor is at most the host's
-(=ENGINE_ABI_MINOR=), resolving optional exports only when present and reporting
-them as absent otherwise, while rejecting plugins whose minor is newer than the
-host's.
+=rgpot_engine_set_periodic= in minor 12, and =rgpot_engine_hessian= in minor 13), the Rust loader's =RgpotEngineAbiStamp::serves(host)= accepts any plugin with the same major and layout revision whose minor is at most the host's (=ENGINE_ABI_MINOR=),
+resolving optional exports only when present and reporting them as absent
+otherwise, while rejecting plugins whose minor is newer than the host's.
 Minor 8 adds the negative code =RGPOT_ENGINE_ERR_LOCK= (-2) for a failed engine
 or handle lock.
 It exports no new symbol and changes no struct, so the layout revision stays at 1.
@@ -219,8 +216,8 @@ A build without the Cargo feature =mdi= answers the call with =RGPOT_RPC_ERROR=
 and a message that names the feature.
 It raises the minor to 10 for =rgpot_rpc_client_select_orbitals=, which is an
 additive export behind =RGPOT_HAS_RPC=, so the layout revision stays at 1.
-The unreleased version raises the minor to 12 for =rgpot_rpc_calculate_batch= and
-=rgpot_rpc_calculate_hvp_batch=, additive exports behind =RGPOT_HAS_RPC=.
+The unreleased version raises the minor to 12 for
+=rgpot_rpc_calculate_batch= and =rgpot_rpc_calculate_hvp_batch=, additive exports behind =RGPOT_HAS_RPC=.
 The molecular-dynamics session entry points and their optional neighbour-query
 and neighbour-setter slots are symbols of the C++ library, not of the core C
 ABI, so they did not move the minor.

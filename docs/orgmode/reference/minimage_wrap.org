@@ -14,8 +14,8 @@ needs the header alone,
 names.
 The calls go through the operations table of that header.
 The loader uses no =std::string=, so the Fortran kernels, which reach it through
-these functions, link it into a static program on MinGW, where the C++20
-members of =std::string= would otherwise be defined twice.
+these functions, link it into a static program on MinGW, where the C++20 members
+of =std::string= would otherwise be defined twice.
 The loader tries, in order, the path given to
 =rgpot::nlist::setMinimageLibrary=, the path in =RGPOT_MINIMAGE_LIBRARY=,
 =libminimage= in the directory that holds =librgpot=, and =libminimage= in the
@@ -40,8 +40,8 @@ Cells and difference vectors share the caller's length unit.
 The Fortran water-H kernel, =CppCore/rgpot/fortran/rgpot_water_h.f90=, takes its
 legs from =rgpot_minimage_wrap= in an orthorhombic cell and from
 =rgpot_minimage_nearest= in a sheared one, or when the wrap returns nonzero.
-The GROMACS library, =engines/gromacs/rgpot_gromacs.cpp=, keeps the atoms of a
-=CELL NONE= region whole with =rgpot_minimage_nearest=.
+The GROMACS library,
+=engines/gromacs/rgpot_gromacs.cpp=, keeps the atoms of a =CELL NONE= region whole with =rgpot_minimage_nearest=.
 Neither needs a minimage library to run.
 =CppCore/tests/MinimageLoaderTest.cc= checks the loader and both functions.
 
