@@ -637,6 +637,9 @@ public:
   }
 };
 
+/// Builds a potential, as often as calls that run together need one.
+using MakePotential = std::function<std::unique_ptr<rgpot::PotentialBase>()>;
+
 #ifndef _WIN32
 /// One client's view of the instances that serve the calls of every client.
 class PooledPotImpl final : public Potential::Server {
@@ -674,9 +677,6 @@ private:
 
   Pool &m_pool;
 };
-
-/// Builds a potential, as often as calls that run together need one.
-using MakePotential = std::function<std::unique_ptr<rgpot::PotentialBase>()>;
 
 /// Serves @p first and further instances of @p make, at most @p atOnce calls
 /// at a time. Returns only by an exception, when the port cannot be bound.
