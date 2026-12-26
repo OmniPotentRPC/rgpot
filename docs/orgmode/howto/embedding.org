@@ -168,6 +168,14 @@ for that.
 =rgpot::rgpot= exists only when =RGPOT_RPC_CLIENT_ONLY= is =OFF=.
 A client-only build defines the =ptlrpc= and =rgpot_client_bridge= targets
 instead.
+The header of =rgpot_client_bridge= is =CppCore/rgpot/rpc/pot_bridge.h=, a C
+interface that needs no Cap'n Proto headers.
+Its =pot_calculate_batch= takes many systems, which may differ in size, in one
+call, and =pot_calculate_hvp_batch= does the same for Hessian-vector products.
+The bridge sends the requests of a batch without waiting for each reply, so many
+cheap systems pay for one round trip.
+The results are those of single calls, and any server that serves single calls
+serves a batch.
 
 *** Build options
 
