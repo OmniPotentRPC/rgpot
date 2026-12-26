@@ -87,7 +87,8 @@ public:
 
   /**
    * @throws SccNotConverged when the SCC does not converge, the rescue
-   *         included.
+   *         included, or reaches only states with a charge of several
+   *         electrons on one atom that no second start confirms.
    * @throws std::invalid_argument when @c in.compute_stress is set. The
    *         molecule is built non-periodic, so xtb returns a zero virial;
    *         the potential reports the missing capability instead of
@@ -131,11 +132,17 @@ private:
   /// One xtb single point. On failure the environment log is read, which
   /// clears it, and the message is stored in ``error`` when given.
   bool singlepoint(std::string *error) const;
-  /// A failed SCC on a rearranged cluster is retried with smeared
-  /// occupation from xtb's own guess, then evaluated again at the
-  /// configured temperature. The hot single point is only a guess. False
-  /// leaves the caller to discard the handles.
-  bool rescueUnconvergedScc() const;
+  /// True when the results object holds a GFN1 or GFN2 state with next to
+  /// no gap and a charge of more than 1.5 e on one atom. ``charge`` gets
+  /// that charge when given.
+  bool doubtfulState(double *charge) const;
+  /// An SCC that failed, or that ``converged`` to a doubtful state, is
+  /// retried with smeared occupation from xtb's own guess, then evaluated
+  /// again at the configured temperature. The hot single point is only a
+  /// guess. A doubtful state is kept only when every start that converges
+  /// reaches it. False leaves the caller to discard the handles, and
+  /// ``error`` then says which state was refused.
+  bool rescueScc(bool converged, std::string *error) const;
 };
 
 } // namespace rgpot

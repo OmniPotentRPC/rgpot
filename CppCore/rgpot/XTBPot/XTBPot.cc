@@ -5,7 +5,9 @@
 #include "rgpot/stress.hpp"
 #include "rgpot/units.hpp"
 
+#include <algorithm>
 #include <cmath>
+#include <cstdio>
 #include <limits>
 #include <stdexcept>
 #include <string>
@@ -55,6 +57,20 @@ bool sccUnconverged(const std::string &message) {
   return message.find("did not converge") != std::string::npos ||
          message.find("Self consistent") != std::string::npos;
 }
+
+// The GFN1 and GFN2 charge iterator has stationary points that are no state
+// of the molecule: one atom takes up more than two electrons, and the
+// energy lies 40 to 60 eV below the physical one. Clusters with next to no
+// gap reach them, from xtb's own guess as well as from a hot density. On
+// hot Si13 these states have a charge of -2.6 to -2.8 e and a gap below
+// 0.6 eV; the physical states stay below 0.9 e. A compound such as SF6 has
+// atoms above the charge limit, and its gap keeps it out of the check.
+constexpr double kDoubtfulCharge = 1.5; // e
+constexpr double kDoubtfulGap = 1.0;    // eV
+// A doubtful state stands when this many starts reach it and none reaches
+// another energy.
+constexpr int kAgreeingStarts = 3;
+constexpr double kSameEnergy = 1e-3; // eV
 
 // Reading the log is what clears an xtb environment.
 void clearError(xtb_TEnvironment env) {
@@ -199,33 +215,89 @@ bool XTBPot::singlepoint(std::string *error) const {
   return false;
 }
 
-bool XTBPot::rescueUnconvergedScc() const {
+bool XTBPot::doubtfulState(double *charge) const {
+  const bool iterates_charges = m_config.method == GFNMethod::GFN1xTB ||
+                                m_config.method == GFNMethod::GFN2xTB;
+  const size_t n = m_pos_bohr.size() / 3;
+  if (!iterates_charges || n < 2 || !(frontierGap() < kDoubtfulGap))
+    return false;
+  std::vector<double> charges(n);
+  xtb_getCharges(m_env, m_res, charges.data());
+  if (xtb_checkEnvironment(m_env) != 0) {
+    clearError(m_env);
+    return false;
+  }
+  const double largest = *std::max_element(
+      charges.begin(), charges.end(),
+      [](double a, double b) { return std::abs(a) < std::abs(b); });
+  if (!(std::abs(largest) > kDoubtfulCharge))
+    return false;
+  if (charge)
+    *charge = largest;
+  return true;
+}
+
+bool XTBPot::rescueScc(bool converged, std::string *error) const {
   // A dissociated or rearranged cluster can have a gap of a few tenths
   // of an eV. The charge iterator then runs out its budget at the
-  // configured temperature. Smearing the levels converges that density
-  // in a few iterations, and the cooled single point uses it as the
-  // guess. The energy handed back is the configured-temperature one.
+  // configured temperature, or stops at a doubtful state. Smearing the
+  // levels converges the density in a few iterations, and the cooled
+  // single point uses it as the guess. The energy handed back is the
+  // configured-temperature one.
   //
   // A failed SCC leaves its last iterate in the results object, and on a
-  // near-zero-gap cluster that iterate has diverged. Started from it, the
-  // GFN2 charge iterator settles on a stationary point with charges of
-  // several electrons per atom, far below the physical solution. Each hot
-  // rung therefore starts from xtb's own guess.
-  xtb_setMaxIter(m_env, m_calc, m_config.max_iterations);
+  // near-zero-gap cluster that iterate has diverged. Each hot rung
+  // therefore starts from xtb's own guess.
+  //
+  // 1000 K is the last rung: of all of them it reached doubtful or
+  // excited states of hot Si13 most often.
   const double configured = m_config.electronic_temperature;
-  const double ladder[] = {1000.0, 3000.0, 5000.0};
-  for (double hot : ladder) {
-    if (!(hot > configured))
-      continue;
+  const double ladder[] = {2000.0, 3000.0, 5000.0, 7000.0, 10000.0, 1000.0};
+
+  double charge = 0.0;
+  double lowest = std::numeric_limits<double>::infinity();
+  double highest = -lowest;
+  int doubtful = 0;
+  const auto note_doubtful = [&] {
+    double hartree = 0.0;
+    xtb_getEnergy(m_env, m_res, &hartree);
+    lowest = std::min(lowest, hartree * HARTREE_TO_EV);
+    highest = std::max(highest, hartree * HARTREE_TO_EV);
+    ++doubtful;
+  };
+  const auto cooled_from = [&](double hot) {
     freshResults();
     xtb_setElectronicTemp(m_env, m_calc, hot);
-    if (!singlepoint(nullptr))
-      continue;
+    const bool smeared = singlepoint(nullptr);
     xtb_setElectronicTemp(m_env, m_calc, configured);
-    if (singlepoint(nullptr))
+    return smeared && singlepoint(nullptr);
+  };
+
+  if (converged && doubtfulState(&charge))
+    note_doubtful();
+  double confirmed_from = 0.0;
+  for (double hot : ladder) {
+    if (!(hot > configured) || !cooled_from(hot))
+      continue;
+    if (!doubtfulState(&charge))
       return true;
+    note_doubtful();
+    confirmed_from = hot;
   }
-  xtb_setElectronicTemp(m_env, m_calc, configured);
+  if (doubtful == 0)
+    return false;
+  if (doubtful >= kAgreeingStarts && highest - lowest < kSameEnergy &&
+      cooled_from(confirmed_from))
+    return true;
+  if (error) {
+    char text[256];
+    std::snprintf(text, sizeof(text),
+                  "xTB Error: the SCC reached only states with a charge of "
+                  "%.2f e on one atom and no gap, at %.3f eV and above, and "
+                  "the starts from smeared occupations do not confirm one",
+                  charge, lowest);
+    *error = text;
+  }
   return false;
 }
 
@@ -349,25 +421,23 @@ void XTBPot::forceImpl(const ForceInput &in, ForceOut *out) const {
       freshResults();
   }
 
-  // A bound cluster converges in about ten iterations. One that has
-  // not done so by a few times that is the near-zero-gap case, and
-  // spending the rest of the iteration budget only delays the rescue.
-  const int first_pass =
-      m_config.max_iterations < 48 ? m_config.max_iterations : 48;
-  xtb_setMaxIter(m_env, m_calc, first_pass);
+  // xtb's own guess gets the whole budget, so the result is that of the
+  // xtb program wherever its SCC converges to a state of the molecule.
+  xtb_setMaxIter(m_env, m_calc, m_config.max_iterations);
   xtb_setAccuracy(m_env, m_calc, m_config.accuracy);
   xtb_setElectronicTemp(m_env, m_calc, m_config.electronic_temperature);
   std::string message;
   bool converged = singlepoint(&message);
-  if (reuse && (!converged || frontierGap() < m_warm_min_gap)) {
+  if (reuse && (!converged || frontierGap() < m_warm_min_gap ||
+                doubtfulState(nullptr))) {
     // What follows is a fresh call.
     reuse = false;
     freshResults();
     converged = singlepoint(&message);
   }
-  if (!converged) {
-    const bool scc = sccUnconverged(message);
-    if (!(scc && rescueUnconvergedScc())) {
+  if (!converged || doubtfulState(nullptr)) {
+    const bool scc = converged || sccUnconverged(message);
+    if (!(scc && rescueScc(converged, &message))) {
       discardAfterFailure();
       if (scc)
         throw SccNotConverged(message);

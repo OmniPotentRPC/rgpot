@@ -150,8 +150,12 @@ An SCC that does not converge never seeds another one. A reused guess
 that fails is retried from xtb's guess. Each rung of the smeared-occupation
 rescue also starts from xtb's guess. The last iterate of a near-zero-gap
 SCC can carry several electrons per atom. Seeded from it, GFN2 settles on
-a self-consistent state tens of eV below the physical one. `TBLitePot`
-replaces its result object after a failed SCF for the same reason.
+a self-consistent state tens of eV below the physical one. xtb 6.8.0 can
+reach such a state from its own guess too. A GFN1 or GFN2 result with a
+gap below 1 eV and more than 1.5 e on one atom therefore goes through the
+rescue as well. It is refused as an SCC failure unless every start that
+converges confirms it. `TBLitePot` replaces its result object after a
+failed SCF for the same reason.
 
 The C engine ABI (`CppCore/rgpot/XTBPot/xtb_c_abi.h`, each declared with
 `RGPOT_XTB_API`) has the same controls:

@@ -1298,7 +1298,8 @@ explicit XTBPot(const XTBConfig &config);
 - Errors :: =std::runtime_error= from the constructor when the xtb environment,
   calculator or results cannot be created.
   A force throws =rgpot::SccNotConverged=, a
-  =std::runtime_error=, when the SCC does not converge and the rescue below does not help, and =std::runtime_error=
+  =std::runtime_error=, when the SCC does not converge or ends in a doubtful
+  state and the rescue below does not help, and =std::runtime_error=
   when the handles are missing, =xtb_newMolecule= fails, another single point
   failure occurs, or the energy or gradient is not finite.
   After such a failure the handles are replaced.
@@ -1310,11 +1311,16 @@ that wavefunction is at least =warmMinGap()=.
 A single point started that way that does not converge, or whose gap falls below
 =warmMinGap()=, is run again from xtb's own guess.
 GFN-FF has no orbitals, so its gap never blocks reuse.
-The first single point of a force runs at most 48 SCC iterations, or
-=max_iterations= when that is smaller.
-An SCC that does not converge is retried at 1000, 3000 and 5000 K (those above
-the configured temperature) and then evaluated again at the configured
-temperature.
+Every single point has =max_iterations= SCC iterations.
+A GFN1-xTB or GFN2-xTB result with a HOMO-LUMO gap below 1 eV and more than
+1.5 e on one atom is doubtful, because clusters without a gap have such
+solutions far below the physical energy.
+An SCC that does not converge or ends in a doubtful state is retried at 2000,
+3000, 5000, 7000, 10000 and 1000 K (those above the configured temperature) and
+then evaluated again at the configured temperature, until a result is not
+doubtful.
+A doubtful state is returned only when at least three starts reach it and none
+reaches another energy.
 The build option is =-Dwith_xtb=true=.
 
 *** =rgpot::XTBPot::reset=

@@ -12383,12 +12383,20 @@ These are the steps the source takes in `CppCore/rgpot/XTBPot/XTBPot.cc`:
   `warm_move` and the HOMO-LUMO gap is at least `warm_min_gap`.
   Otherwise the results object is replaced, so the energy does not depend on the
   call history.
-- The first pass is capped at the smaller of `max_iterations` and 48 iterations.
-  After an unconverged pass the source tries 1000 K, 3000 K and 5000 K in turn,
-  skipping a rung that is not above `electronic_temperature`.
+- The first pass has `max_iterations` iterations.
+  With GFN1-xTB and GFN2-xTB, a state with a HOMO-LUMO gap below 1 eV and more
+  than 1.5 e on one atom is doubtful.
+  Clusters without a gap have such solutions 40 to 60 eV below the physical one.
+- After an unconverged pass or a doubtful state the source tries 2000 K, 3000 K,
+  5000 K, 7000 K, 10000 K and 1000 K in turn, skipping a rung that is not above
+  `electronic_temperature`.
   Each rung starts from fresh results and is followed by a pass at the
-  configured temperature, and the first rung that converges ends the ladder.
-  When none converges the call throws `rgpot::SccNotConverged`.
+  configured temperature.
+  The first rung that converges to a state that is not doubtful ends the ladder.
+  A doubtful state is returned only when at least three starts reach it and none
+  reaches another energy.
+  Otherwise the call throws `rgpot::SccNotConverged`, and its message gives the
+  charge and the energy of the refused state.
   The energy returned is that of the configured temperature.
 
 #### Parameters
@@ -12408,8 +12416,8 @@ Every row is a field of `XTBConfig` in `CppCore/rgpot/XTBPot/XTBConfig.hpp`.
 
 `method` takes `GFNFF`, `GFN0xTB`, `GFN1xTB` or `GFN2xTB`.
 `XTBDlopenConfig` adds `engine_path`, empty by default.
-The 48-iteration cap and the 1000, 3000 and 5000 K ladder are constants in
-`XTBPot::forceImpl` and `XTBPot::rescueUnconvergedScc`.
+The temperature ladder and the limits of a doubtful state are constants in
+`CppCore/rgpot/XTBPot/XTBPot.cc`.
 The GFN parameters have no copy in rgpot.
 
 #### Example
@@ -26209,7 +26217,8 @@ explicit XTBPot(const XTBConfig &config);
 - Errors :: `std::runtime_error` from the constructor when the xtb environment,
   calculator or results cannot be created.
   A force throws `rgpot::SccNotConverged`, a
-  `std::runtime_error`, when the SCC does not converge and the rescue below does not help, and `std::runtime_error`
+  `std::runtime_error`, when the SCC does not converge or ends in a doubtful
+  state and the rescue below does not help, and `std::runtime_error`
   when the handles are missing, `xtb_newMolecule` fails, another single point
   failure occurs, or the energy or gradient is not finite.
   After such a failure the handles are replaced.
@@ -26221,11 +26230,16 @@ that wavefunction is at least `warmMinGap()`.
 A single point started that way that does not converge, or whose gap falls below
 `warmMinGap()`, is run again from xtb's own guess.
 GFN-FF has no orbitals, so its gap never blocks reuse.
-The first single point of a force runs at most 48 SCC iterations, or
-`max_iterations` when that is smaller.
-An SCC that does not converge is retried at 1000, 3000 and 5000 K (those above
-the configured temperature) and then evaluated again at the configured
-temperature.
+Every single point has `max_iterations` SCC iterations.
+A GFN1-xTB or GFN2-xTB result with a HOMO-LUMO gap below 1 eV and more than
+1.5 e on one atom is doubtful, because clusters without a gap have such
+solutions far below the physical energy.
+An SCC that does not converge or ends in a doubtful state is retried at 2000,
+3000, 5000, 7000, 10000 and 1000 K (those above the configured temperature) and
+then evaluated again at the configured temperature, until a result is not
+doubtful.
+A doubtful state is returned only when at least three starts reach it and none
+reaches another energy.
 The build option is `-Dwith_xtb=true`.
 
 #### `rgpot::XTBPot::reset`
@@ -43831,6 +43845,9 @@ A metatomic or UMA package that imports vesin still brings that wheel itself.
 
 `TIP4PPot`, `SPCEPot` and `TIP4PPtPot` check the atomic numbers against their atom order: the hydrogens in pairs, then the oxygens, then the platinum. They read positions in that order whatever the atoms were, so two water molecules given as O, H, H, O, H, H had an SPC/E energy of 206.841 eV where 0.562 eV is right. Another order or another element now throws `std::invalid_argument`. `forceImpl` of `TIP4PPot` and `SPCEPot` still takes a null species pointer, and the caller then answers for the order.
 
+`XTBPot` no longer returns a false electronic state of a cluster without a gap. A restart from smeared occupations could settle 40 to 60 eV below the physical energy, with more than two electrons moved onto one atom, and was accepted unchecked. xtb 6.8.0 also reaches such states from its own guess. A GFN1 or GFN2 result with a charge above 1.5 e on one atom and a gap below 1 eV is now solved again from smeared occupations, and `SccNotConverged` is thrown when no start confirms it.
+xtb's own guess now gets all of `max_iterations`, and the restart tries six temperatures instead of three, so more hot clusters converge. A cluster that needs the restart can take longer, up to five times in tests with xtb 6.7.1.
+
 `rgpot::ZBLPot` refuses an atomic number below 1 and names the atom. An atomic number of 0 left the atom without any repulsion, and a negative one made the energy NaN.
 
 ---
@@ -45439,8 +45456,12 @@ An SCC that does not converge never seeds another one. A reused guess
 that fails is retried from xtb's guess. Each rung of the smeared-occupation
 rescue also starts from xtb's guess. The last iterate of a near-zero-gap
 SCC can carry several electrons per atom. Seeded from it, GFN2 settles on
-a self-consistent state tens of eV below the physical one. `TBLitePot`
-replaces its result object after a failed SCF for the same reason.
+a self-consistent state tens of eV below the physical one. xtb 6.8.0 can
+reach such a state from its own guess too. A GFN1 or GFN2 result with a
+gap below 1 eV and more than 1.5 e on one atom therefore goes through the
+rescue as well. It is refused as an SCC failure unless every start that
+converges confirms it. `TBLitePot` replaces its result object after a
+failed SCF for the same reason.
 
 The C engine ABI (`CppCore/rgpot/XTBPot/xtb_c_abi.h`, each declared with
 `RGPOT_XTB_API`) has the same controls:
