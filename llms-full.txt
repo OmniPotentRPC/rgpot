@@ -44573,6 +44573,14 @@ A cancelled run of a pull request against `develop` no longer waits for a runner
 
 A C++ program on macOS that links an installed static rgpot finds the gfortran runtime, including the emulated TLS library, when Apple clang performs the link.
 
+The CMake halfshell test archive appends the contraction-off flag
+beside any other per-source compile option. It skips a source only
+when that flag is already present.
+Library, CLI and crate behaviour are unchanged.
+
+The half-shell neighbour list compiles with floating-point contraction
+off, matching the other potential libraries.
+
 The projected Langevin test comment names the timeout= atom in CppCore/tests/registry.txt, and meson scales that timeout when a sanitizer is on.
 
 The CMake `frontend_consumer_test` now uses the same `-ffp-contract=off` flag that Meson passes through `rgpot_dep`.
