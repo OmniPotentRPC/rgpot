@@ -44953,6 +44953,12 @@ No backend reads these fields, so a client that asked for a cation got the energ
 Charge 0 and multiplicity 1 are still answered by a potential that has no charge setting, such as `LJ`; `rgpot_potential_set_neutral` declares that for a potential of your own.
 `rgpot_rpc_server_start` also refuses an orbital key, as `potserv` does for a backend without keyed orbitals.
 
+A profile loader opens the file a library path names now. The
+dynamic loader otherwise keeps the object it mapped for that
+path, so a symlink that later points at another file would keep
+the first engine. A missing path is left as given, and the load
+error still names it.
+
 The CI job that compares the vendored `rgbind.hpp` with its source repeats the download when the server is briefly unavailable.
 
 `RgpotRpcCalculator` hands positions, atomic numbers and forces to pycapnp as one buffer instead of a list of Python numbers. An energy and force call for 10,000 atoms on a potential that does nothing takes 1.0 ms instead of 6.0 ms. The results are the same.
