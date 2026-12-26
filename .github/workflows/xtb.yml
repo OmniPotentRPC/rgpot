@@ -1,7 +1,7 @@
 # Linux XTB build. with_xtb defaults to false and the wheels pass
 # -Dwith_xtb=false, so XTBDlopenTest and XTBtest do not run there.
-# This job builds them and fails when the suite fails. It runs with the
-# locked xtb and with 6.7, whose gradients XTBPot has to work around.
+# This job builds them and fails when the suite fails. It also runs the
+# SCC rescue pytest cases, which need the engine it builds.
 
 name: XTB
 
@@ -40,7 +40,7 @@ jobs:
   xtb-linux:
     if: github.event.action != 'closed'
     runs-on: ubuntu-22.04
-    timeout-minutes: 10
+    timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
@@ -64,10 +64,22 @@ jobs:
           environments: ${{ matrix.environment }}
           activate-environment: true
 
+      # The pixi Python has no pip and none of the binding build or test
+      # packages, and meson looks for nanobind at setup.
+      - name: Python binding packages
+        run: |
+          set -euo pipefail
+          python3 -m ensurepip
+          python3 -m pip install 'nanobind==3.1.0' numpy pytest pytest-timeout
+
       - name: Meson test suite xtb
         run: |
           set -euo pipefail
           meson setup bbdir-xtb \
+            --prefix "${PWD}/xtb-prefix" \
+            -Dpython.platlibdir="${PWD}/xtb-site" \
+            -Dpython.purelibdir="${PWD}/xtb-site" \
+            -Dwith_python=true \
             -Dwith_xtb=true \
             -Dwith_tests=true \
             -Dwith_examples=false \
@@ -101,3 +113,57 @@ jobs:
               )
           print("suite xtb:", ", ".join(sorted(names)))
           PY
+
+      # Every other pytest job builds without xTB, so the SCC rescue tests
+      # skip there. The module imports first because a failed import
+      # would skip them here too.
+      - name: SCC rescue tests
+        run: |
+          set -euo pipefail
+          meson install -C bbdir-xtb --skip-subprojects
+          export PYTHONPATH="${PWD}/xtb-site"
+          export RGPOT_XTB_ENGINE="${PWD}/bbdir-xtb/CppCore/rgpot/XTBPot/libxtb_engine.so"
+          export OMP_NUM_THREADS=1
+          test -f "${RGPOT_XTB_ENGINE}"
+          python3 -c 'import rgpot'
+          python3 -m pytest -q tests/python/test_xtb_scc_rescue.py \
+            --timeout=180 -o faulthandler_timeout=120
+
+  # The job above builds without the result cache, and the cache jobs of
+  # the orchestrator build without xTB, so the store-backed xTB cases
+  # ([cache-db]) run only here. EngineTableTest needs the RPC stack.
+  # Catch2 exits nonzero when the filter matches no case, as in a build
+  # that compiles them out, and when every matched case skips.
+  xtb-linux-cache:
+    if: github.event.action != 'closed'
+    runs-on: ubuntu-22.04
+    timeout-minutes: 20
+    name: xtb (linux, cache)
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          submodules: recursive
+      - name: Build the linkcell and minimage runtimes
+        uses: ./.github/actions/linkcell
+
+      - uses: prefix-dev/setup-pixi@9936258fee697aff89b3fed6ca1f80a382ef694e # v0.11.3
+        with:
+          pixi-version: ${{ env.PIXi_VERSION }}
+          cache: true
+          environments: dxtbbld
+          activate-environment: true
+
+      - name: Meson xtb cache cases
+        run: |
+          set -euo pipefail
+          meson setup bbdir-xtb-cache \
+            -Dwith_xtb=true \
+            -Dwith_tests=true \
+            -Dwith_examples=false \
+            -Dwith_rpc=true \
+            -Dwith_cache=true \
+            --buildtype=debug
+          meson compile -C bbdir-xtb-cache
+          meson test -C bbdir-xtb-cache --print-errorlogs \
+            XTBtest EngineTableTest \
+            --test-args '[cache-db]'

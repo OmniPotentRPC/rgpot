@@ -79,6 +79,12 @@ bool sccUnconverged(const std::string &message) {
          message.find("Self consistent") != std::string::npos;
 }
 
+std::string kelvin(double t) {
+  char text[32];
+  std::snprintf(text, sizeof text, "%g K", t);
+  return text;
+}
+
 // The GFN1 and GFN2 charge iterator has stationary points that are no state
 // of the molecule: one atom takes up more than two electrons, and the
 // energy lies 40 to 60 eV below the physical one. Clusters with next to no
@@ -164,7 +170,14 @@ void XTBPot::reset() {
   m_previous.clear();
   m_has_wavefunction = false;
   m_last_reused = false;
+  m_last_flags = 0;
 }
+
+void XTBPot::setSccRescue(bool enabled) { m_config.scc_rescue = enabled; }
+
+bool XTBPot::sccRescue() const noexcept { return m_config.scc_rescue; }
+
+std::uint64_t XTBPot::lastEvalFlags() const noexcept { return m_last_flags; }
 
 void XTBPot::setWarmMove(double angstrom) { m_warm_move = angstrom; }
 
@@ -434,6 +447,7 @@ void XTBPot::discardAfterFailure() const {
   m_initialized = false;
   m_has_wavefunction = false;
   m_last_reused = false;
+  m_last_flags = 0;
   m_previous.clear();
   m_numbers.clear();
   m_pos_bohr.clear();
@@ -466,6 +480,7 @@ uint64_t XTBPot::paramsKey() const noexcept {
   fp.i64(m_config.uhf);
   fp.f64(m_warm_move);
   fp.f64(m_warm_min_gap);
+  fp.b8(m_config.scc_rescue);
   return fp.h;
 }
 
@@ -481,7 +496,8 @@ FusedSettingsSpec XTBPot::fusedSettings() const {
   spec.sccMixer = "xtb";
   spec.engineBuild = "libxtb-api-" + std::to_string(xtb_getAPIVersion()) +
                      "-method-" + std::to_string(static_cast<int>(m_config.method)) +
-                     (losesAxisForces(m_config.method) ? "-turned" : "");
+                     (losesAxisForces(m_config.method) ? "-turned" : "") +
+                     (m_config.scc_rescue ? "" : "-scc-rescue-off");
   return spec;
 }
 
@@ -542,6 +558,11 @@ void XTBPot::forceImpl(const ForceInput &in, ForceOut *out) const {
       if (m_config.method == GFNMethod::GFN2xTB && detail::xtb_loads.gfn0)
         throw Gfn2AfterGfn0();
     }
+    // Until the new molecule exists the next call must build one, not
+    // update a molecule that is gone.
+    m_initialized = false;
+    m_numbers.clear();
+    m_previous.clear();
     if (m_mol) {
       xtb_delMolecule(&m_mol);
       m_mol = nullptr;
@@ -552,8 +573,12 @@ void XTBPot::forceImpl(const ForceInput &in, ForceOut *out) const {
     int uhf = m_config.uhf;
     m_mol = xtb_newMolecule(m_env, &intN, in.atmnrs, m_pos_bohr.data(), &charge,
                             &uhf, box_bohr, periodicity);
-    if (!m_mol)
+    if (!m_mol) {
+      // The refusal leaves the environment in an error state that shifts
+      // the forces of the next single point.
+      discardAfterFailure();
       throw std::runtime_error("xTB Error: xtb_newMolecule failed");
+    }
     const std::string failure = loadParametrisation();
     // Without its parameter file GFN0 stops before it changes anything. Any
     // other failure can come after the change.
@@ -576,6 +601,7 @@ void XTBPot::forceImpl(const ForceInput &in, ForceOut *out) const {
   xtb_setMaxIter(m_env, m_calc, m_config.max_iterations);
   xtb_setAccuracy(m_env, m_calc, m_config.accuracy);
   xtb_setElectronicTemp(m_env, m_calc, m_config.electronic_temperature);
+  std::uint64_t flags = 0;
   std::string message;
   bool converged = singlepoint(&message);
   if (reuse && (!converged || frontierGap() < m_warm_min_gap ||
@@ -583,16 +609,25 @@ void XTBPot::forceImpl(const ForceInput &in, ForceOut *out) const {
     // What follows is a fresh call.
     reuse = false;
     freshResults();
+    const bool first_failed = !converged;
     converged = singlepoint(&message);
+    if (first_failed && converged)
+      flags |= eval_flags::SccRetried;
   }
   if (!converged || doubtfulState(nullptr)) {
     const bool scc = converged || sccUnconverged(message);
-    if (!(scc && rescueScc(converged, &message))) {
+    if (!(scc && m_config.scc_rescue && rescueScc(converged, &message))) {
       discardAfterFailure();
+      if (scc && !m_config.scc_rescue)
+        throw SccNotConverged(message + " (SCC rescue disabled; " +
+                              std::to_string(m_config.max_iterations) +
+                              " iterations at " +
+                              kelvin(m_config.electronic_temperature) + ")");
       if (scc)
         throw SccNotConverged(message);
       throw std::runtime_error(message);
     }
+    flags |= eval_flags::SccRescued;
   }
   m_gap = frontierGap();
 
@@ -625,6 +660,7 @@ void XTBPot::forceImpl(const ForceInput &in, ForceOut *out) const {
     m_numbers.assign(in.atmnrs, in.atmnrs + in.nAtoms);
   m_has_wavefunction = true;
   m_last_reused = reuse;
+  m_last_flags = flags;
 }
 
 } // namespace rgpot

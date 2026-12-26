@@ -13,8 +13,11 @@
 // 7 selects an anharmonic backend instead, with bit 0 for its dense Hessian
 // and bit 1 for its Hessian-vector product; 4 gives neither. The library
 // exports how many calls were inside the backend at once and how often each
-// curvature hook ran.
+// curvature hook ran. With the
+// hooks on, atomic number 1000 stands for an SCC that converges only through
+// the rescue: flagged, or an evaluation failure with the rescue off.
 
+#include "rgpot/EvalFlags.hpp"
 #include "rgpot/GradientJet.hpp"
 #include "rgpot/engine/EngineTable.hpp"
 #include "rgpot/engine_c_abi.h"
@@ -22,6 +25,7 @@
 #include <algorithm>
 #include <atomic>
 #include <chrono>
+#include <cstdint>
 #include <cstdlib>
 #include <stdexcept>
 #include <thread>
@@ -139,8 +143,18 @@ public:
     while (now > seen && !g_max.compare_exchange_weak(seen, now)) {
     }
     std::this_thread::sleep_for(std::chrono::milliseconds(5));
+    flags = 0;
     for (size_t s = 0; s < batch.nSystems; ++s) {
       const rgpot::ForceInput &in = batch.in[s];
+      if (std::find(in.atmnrs, in.atmnrs + in.nAtoms, 1000) !=
+          in.atmnrs + in.nAtoms) {
+        if (!rescue) {
+          --g_inside;
+          throw std::runtime_error(
+              "SCC did not converge (SCC rescue disabled)");
+        }
+        flags |= rgpot::eval_flags::SccRescued;
+      }
       double e = 0.0;
       for (size_t k = 0; k < 3 * in.nAtoms; ++k) {
         e += 0.5 * in.pos[k] * in.pos[k];
@@ -156,6 +170,9 @@ public:
                          double *product) const override {
     std::copy_n(direction, 3 * in.nAtoms, product);
   }
+
+  bool rescue = true;
+  std::uint64_t flags = 0;
 
 private:
   rgpot::Reentrancy reentrancy_;
@@ -209,14 +226,21 @@ Created create(const void *config, std::size_t config_len) {
   }
   Created out;
   auto backend = std::make_unique<Backend>();
+  StubPot *stub = nullptr;
   if (config_len >= 7 && bytes[6] != 0) {
     backend->pot = std::make_unique<PartialJet>();
   } else if (config_len >= 8 && bytes[7] != 0) {
     backend->pot = std::make_unique<CurvedPot>((bytes[7] & 1) != 0,
                                                (bytes[7] & 2) != 0);
   } else {
-    backend->pot = std::make_unique<StubPot>(static_cast<Reentrancy>(bytes[0]),
-                                             bytes[3] != 0);
+    auto pot = std::make_unique<StubPot>(static_cast<Reentrancy>(bytes[0]),
+                                         bytes[3] != 0);
+    stub = pot.get();
+    backend->pot = std::move(pot);
+  }
+  if (bytes[1] == 0 && stub != nullptr) {
+    backend->set_scc_rescue = [stub](bool enabled) { stub->rescue = enabled; };
+    backend->last_eval_flags = [stub] { return stub->flags; };
   }
   if (bytes[1] == 0) {
     backend->set_charge_spin = [](int charge, int spin) {

@@ -2,12 +2,14 @@
 // MIT License
 // Copyright 2023--present rgpot developers
 
+#include <cstdint>
 #include <limits>
 #include <string>
 #include <vector>
 
 #include <xtb.h>
 
+#include "rgpot/EvalFlags.hpp"
 #include "rgpot/FusedSettings.hpp"
 #include "rgpot/Potential.hpp"
 #include "rgpot/XTBPot/XTBConfig.hpp"
@@ -63,6 +65,17 @@ public:
   /// True when the last successful force reused the previous wavefunction.
   [[nodiscard]] bool reusedWavefunction() const noexcept;
 
+  /// Turn the smeared-occupation rescue of a nonconverged SCC on or off.
+  /// Applied by the next force.
+  void setSccRescue(bool enabled);
+
+  [[nodiscard]] bool sccRescue() const noexcept;
+
+  /// @c eval_flags bits of the last successful force. Zero before the
+  /// first one and after @c reset(). A call that an attached result cache
+  /// answers runs no force and leaves the bits alone.
+  [[nodiscard]] std::uint64_t lastEvalFlags() const noexcept;
+
   /// Replace the numerical accuracy level. Applied by the next force.
   void setAccuracy(double accuracy);
 
@@ -85,13 +98,14 @@ public:
    */
   [[nodiscard]] FusedSettingsSpec fusedSettings() const;
 
-  /// Every setting that changes the answer at a fixed geometry, read when
-  /// asked, so a setter above moves the result cache to another key.
+  /// Every setting that changes the answer at a fixed geometry, the SCC
+  /// rescue switch included, read when asked, so a setter above moves the
+  /// result cache to another key.
   [[nodiscard]] uint64_t paramsKey() const noexcept override;
 
   /**
    * @throws SccNotConverged when the SCC does not converge, the rescue
-   *         included, or reaches only states with a charge of several
+   *         included when it is enabled, or reaches only states with a charge of several
    *         electrons on one atom that no second start confirms.
    * @throws Gfn2AfterGfn0 when an xtb before 6.8.0 has loaded GFN0 in this
    *         process and GFN2 is to be loaded.
@@ -119,6 +133,7 @@ private:
   mutable bool m_initialized = false;
   mutable bool m_has_wavefunction = false;
   mutable bool m_last_reused = false;
+  mutable std::uint64_t m_last_flags = 0;
   mutable double m_warm_move = 1.0;
   mutable double m_warm_min_gap = 1.0;
   //! HOMO-LUMO gap of the stored wavefunction, eV.
