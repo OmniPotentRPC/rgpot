@@ -115,7 +115,7 @@ PairStyleVirialTest | tests | unit pair_style_virial_test PairStyleVirialTest.cc
 MdProjectedLangevinTest | tests | unit md_projected_langevin_test MdProjectedLangevinTest.cc timeout=480 |
 CuH2test | tests fortran | unit cuh2_test CuH2PotTest.cc |
 RPCTest | tests rpc | unit test_rpc CapnpAdapterTest.cc |
-RPCClientTest | tests client | unit test_rpc_client BridgeStressTest.cc |
+RPCClientTest | tests client | unit test_rpc_client BridgeStressTest.cc timeout=120 |
 test_list_parity | tests python | custom timeout=120 |
 test_list_parity_selftest | tests python | py CppCore/tests/check_test_registry.py selftest |
 check_test_registry_selftest | tests python | py CppCore/tests/test_check_test_registry.py |

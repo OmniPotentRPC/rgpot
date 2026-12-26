@@ -143,6 +143,7 @@ jobs:
           /tmp/rgpot-ci/bin/pip install 'meson>=1.10,<1.13'
           export PATH="/tmp/rgpot-ci/bin:${PATH}"
           meson --version
+          rm -rf /tmp/rgpot-ci-build /tmp/rgpot-ci-prefix
           meson setup /tmp/rgpot-ci-build \
             --prefix /tmp/rgpot-ci-prefix \
             -Dpython.platlibdir="${site}" \
