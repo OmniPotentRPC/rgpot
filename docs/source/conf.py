@@ -22,11 +22,9 @@ html_favicon = "_static/favicons/favicon.svg"
 extensions = [
     "doxyrest",
     "cpplexer",
-    "myst_parser",
-    "sphinx.ext.intersphinx",
-    "sphinx_sitemap",
     "sphinxcontrib_rust",
     "sphinx_rustdoc_postprocess",
+    "meerkat.sphinx_site",
 ]
 
 templates_path = ["_templates"]
@@ -61,9 +59,6 @@ Rust API (``rgpot-core`` and ``rgpot-pair``)
 """
 
 # -- Options for HTML output -------------------------------------------------
-html_theme = "shibuya"
-html_static_path = ["_static"]
-
 html_theme_options = {
     "show_ai_links": False,
     "github_url": "https://github.com/OmniPotentRPC/rgpot",
@@ -73,102 +68,18 @@ html_theme_options = {
     # Shibuya toggles .light-logo / .dark-logo with color mode (paths via pathto).
     "light_logo": "_static/logo-light.svg",
     "dark_logo": "_static/logo-dark.svg",
-    # Shared Ecosystem list. Same order, titles, URLs, and summaries on every
-    # site. A site drops its own row. This copy keeps rgpot so the list is whole.
-    "nav_links": [
-        {
-            "title": "Ecosystem",
-            "children": [
-                {
-                    "title": "eOn",
-                    "url": "https://eondocs.org",
-                    "summary": "Saddle point finding on potential energy surfaces",
-                },
-                {
-                    "title": "rgpot",
-                    "url": "https://rgpot.rgoswami.me",
-                    "summary": "Potential-energy library and Cap'n Proto RPC server",
-                },
-                {
-                    "title": "rgmin",
-                    "url": "https://rgmin.rgoswami.me/",
-                    "summary": "Local minimization over eindir objectives",
-                },
-                {
-                    "title": "rgsaddle",
-                    "url": "https://rgsaddle.rgoswami.me/",
-                    "summary": "Band and minimum-mode saddle mechanics over rgmin",
-                },
-                {
-                    "title": "cpmdc",
-                    "url": "https://cpmdc.rgoswami.me",
-                    "summary": "C ABI layer for embedding OpenCPMD",
-                },
-                {
-                    "title": "rgpycrumbs",
-                    "url": "https://rgpycrumbs.rgoswami.me",
-                    "summary": "Pure-Python computational library and CLI for chemical physics",
-                },
-                {
-                    "title": "minimage",
-                    "url": "https://lode-org.github.io/minimage",
-                    "summary": "Minimum-image convention on a general parallelepiped",
-                },
-                {
-                    "title": "linkcell",
-                    "url": "https://linkcell.dseams.info/",
-                    "summary": "Periodic linked-cell k-nearest neighbour search",
-                },
-                {
-                    "title": "readcon",
-                    "url": "https://lode-org.github.io/readcon-core",
-                    "summary": "Reference implementation of versioned CON checkpoints",
-                },
-                {
-                    "title": "readcon-db",
-                    "url": "https://lode-org.github.io/readcon-db",
-                    "summary": "Mmap-backed CON campaign corpus store",
-                },
-                {
-                    "title": "readcon-ops",
-                    "url": "https://readcon-ops-docs.pages.dev/",
-                    "summary": "Comparisons and rigid alignment of coordinate frames",
-                },
-            ],
-        },
-    ],
-}
-
-html_context = {
-    "source_type": "github",
-    "source_user": "OmniPotentRPC",
-    "source_repo": "rgpot",
-    "source_version": "main",
-    "source_docs_path": "/docs/orgmode/",
-}
-
-html_sidebars = {
-    "**": [
-        "sidebars/localtoc.html",
-        "sidebars/repo-stats.html",
-        "sidebars/edit-this-page.html",
-    ],
 }
 
 html_baseurl = "https://rgpot.rgoswami.me/"
-# Sphinx sets language to "en". The default sitemap scheme is
-# {lang}{version}{link}, so every page would be published under /en/.
 sitemap_url_scheme = "{link}"
 
 html_extra_path = [
-    "robots.txt",
     "../../llms.txt",
     "../../llms-full.txt",
 ]
 
 html_css_files = [
     "custom.css",
-    "services.css",
 ]
 
 
@@ -183,34 +94,9 @@ def _doxyrest_unrendered(app, env, node, contnode):
     return None
 
 
-def _keep_content_ids(_app, doctree, _docname):
-    """Keep permalinks on tables and equations inside Shibuya scroll containers."""
-    from docutils import nodes
-
-    for box in doctree.findall(nodes.container):
-        if len(box) != 1 or not box["ids"]:
-            continue
-        if not {"table-wrapper", "math-wrapper"}.intersection(box["classes"]):
-            continue
-        child = box[0]
-        if isinstance(child, nodes.table | nodes.math_block):
-            box["ids"] = [key for key in box["ids"] if key not in child["ids"]]
-
-
-def _link_org_chapter(app, pagename, templatename, context, doctree):
-    """Point the edit link at the chapter, omitting generated reference pages."""
-    from pathlib import Path
-
-    chapter = Path(app.srcdir).parent / "orgmode" / f"{pagename}.org"
-    if context.get("page_source_suffix"):
-        context["page_source_suffix"] = ".org" if chapter.is_file() else None
-
-
 def setup(app):
-    app.connect("html-page-context", _link_org_chapter)
     from pygments.lexers.special import TextLexer
 
     # Pygments has no LAMMPS input lexer.
     app.add_lexer("lammps", TextLexer)
-    app.connect("doctree-resolved", _keep_content_ids)
     app.connect("missing-reference", _doxyrest_unrendered)
