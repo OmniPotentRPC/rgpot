@@ -169,7 +169,7 @@ The width is one per process.
 
 =rgpot::nlist::linkcellStatus()= loads the library if it is not loaded and
 returns one line,
-=abi library=linkcell header=1.2.2 loaded=1.2.2 version=0.6.0 path=...
+=abi library=linkcell header=1.2.2 loaded=1.2.2 version=0.9.0 path=...
 status=verified=.
 Setting =RGPOT_LINKCELL_REPORT= prints that line to standard error when the
 library is loaded.

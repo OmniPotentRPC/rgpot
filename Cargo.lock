@@ -492,9 +492,9 @@ checksum = "b6d2cec3eae94f9f509c767b45932f1ada8350c4bdb85af2fcab4a3c14807981"
 
 [[package]]
 name = "linkcell"
-version = "0.8.8"
+version = "0.9.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "a4bba0da44cc2cc7cc46cd56bd1de89434d286d876739f9af37a133d6db1eda8"
+checksum = "96ccb455b7d772b0f9fa25149987a957110be6f605e727338b8e0ac381a97d32"
 dependencies = [
  "cc",
  "minimage",
@@ -539,9 +539,9 @@ checksum = "cf8baf1c55e62ffcace7a9f06f4bd9cd3f0c4beb022d3b367256b91b87513d98"
 
 [[package]]
 name = "minimage"
-version = "0.3.5"
+version = "0.3.6"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "162c3a0a2d8af363a62c54afbf4c8e3fe581ca3487f8d41e320c6271d6613401"
+checksum = "3be5319bf81ad870d98822fa092316c2341b69452c9c09b5521d5c2e0ca0248f"
 
 [[package]]
 name = "mio"

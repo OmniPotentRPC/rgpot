@@ -546,13 +546,18 @@ BuiltGrid buildGrid(const double *xyz, std::size_t n, const double *box9,
   // lattice can have a whole shell of pairs exactly at the radius. The
   // radius is widened by more than that difference. This decides nothing:
   // the caller keeps a pair by its own distance against its own radius.
+  // linkcell reads the radius before the cell, and refuses one whose square
+  // overflows. The slack stops short of that, so that a cell or an atom
+  // out of range is what the message names, and not the cutoff.
+  constexpr double kLargestSlack = 1e150;
   double radius = search * scale;
-  radius +=
+  double slack =
       64.0 * std::numeric_limits<double>::epsilon() * (reach + edges + radius);
   if (diagonal && tilt > 0.0) {
     // An image is off by the dropped entries once for each step to it.
-    radius += 4.0 * tilt * ((radius + 2.0 * reach) / shortest + 1.0);
+    slack += 4.0 * tilt * ((radius + slack + 2.0 * reach) / shortest + 1.0);
   }
+  radius += std::min(kLargestSlack, slack);
   const auto request =
       neighborRequest(radius, periodic, lattice, n, exclude_self_images);
   lc_row_request args;

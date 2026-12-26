@@ -17386,7 +17386,7 @@ The width is one per process.
 
 `rgpot::nlist::linkcellStatus()` loads the library if it is not loaded and
 returns one line,
-`abi library=linkcell header=1.2.2 loaded=1.2.2 version=0.6.0 path`...
+`abi library=linkcell header=1.2.2 loaded=1.2.2 version=0.9.0 path`...
 status=verified=.
 Setting `RGPOT_LINKCELL_REPORT` prints that line to standard error when the
 library is loaded.
@@ -43785,6 +43785,8 @@ On Linux the installed `rgpot-lj`, `rgpot-ipi-driver` and `rgpot-mdi`, `librgpot
 A periodic cell with a negative edge and other entries that are tiny but not zero, as a rotation by 180 degrees leaves them, no longer loses neighbours. The image indices of such a cell had the wrong sign, and pairs across its faces were dropped.
 
 An installed rgpot evaluates periodic systems with no library path set. `meson install` and `cmake --install` now put the `linkcell` and `minimage` libraries beside `librgpot`; they installed `librgpot` alone, and every periodic potential stopped with an error until `RGPOT_LINKCELL_LIBRARY` named a library. Each library is the file its environment variable names, or is built with cargo at the pinned commit. The Meson option `neighbour_libs` and the CMake option `RGPOT_NEIGHBOUR_LIBS` turn this off. An installed `potserv`, and a program linked with a static `librgpot`, now look in the library directory of the prefix too.
+
+The pinned neighbour libraries are `linkcell` 0.9.0 and `minimage` 0.3.6, and `rgpot-core` uses the same `linkcell`. A periodic search is faster when its cutoff spans many cells: four atoms in a cell of edges 600, 1 and 1 Angstrom with a 60 Angstrom cutoff take about an eighth of the time. Energies and forces stay the same to rounding. A periodic search also leaves the memory allocator of the program as it was; on glibc the first search changed its settings, and the program kept the memory of every array it freed.
 
 A potential made for one element refuses every other element. `SWPot`, `EDIPPot`, `LenoskyPot` and `StillingerWeberSi` took any atom as silicon, and `EAMAlPot` took any atom as aluminium, so a germanium crystal or a silicon cell with one copper atom got the energy of pure silicon without a message. These calls now throw `std::invalid_argument` (`ValueError` in Python) with the atom, its element and the element of the potential, in single and batch calls, and for a listed atom in the staged calls of `StillingerWeberSi`. In C++, `forceImpl` and `energyAndGradient` still take a null species pointer, which names no element, so a caller that answers for the atoms itself can pass that; `operator()` and `forceBatch` refuse it.
 
