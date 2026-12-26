@@ -18,6 +18,8 @@ The unlimited walk takes tens of seconds on the selected kernel.
 reuse that result. The free-threading job repeats each test across
 parallel threads. ``thread_unsafe`` keeps these tests on one worker,
 and ``iterations(1)`` stops that job from running each test again.
+A ThreadSanitizer run takes neither recorded walk, so the checks
+skip when the interpreter is instrumented.
 """
 
 from __future__ import annotations
@@ -32,6 +34,7 @@ from ase import Atoms
 from ase.optimize import LBFGS
 from rgpot.ase import RgpotCalculator
 from scipy.optimize import dual_annealing
+
 
 def _under_thread_sanitizer() -> bool:
     if os.environ.get("TSAN_OPTIONS"):
