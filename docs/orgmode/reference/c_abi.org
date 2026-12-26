@@ -1718,7 +1718,8 @@ enabled.
 
 - Inputs :: none; an opaque type.
 - Units :: none.
-- Outputs :: none; it holds a Tokio runtime and the =host:port= address.
+- Outputs :: none; it holds the =host:port= address and the connections that no
+  call uses at the moment.
 - Errors :: none.
 
 *** =rgpot_rpc_client_t=
@@ -1741,8 +1742,13 @@ rgpot_rpc_client_t *rgpot_rpc_client_new(const char *host, uint16_t port);
   The call opens no connection.
 - Errors :: returns NULL with
   =rgpot_rpc_client_new: host is NULL=, =rgpot_rpc_client_new: invalid host string: ...=
-  for a host that is not UTF-8, or
-  =rgpot_rpc_client_new: failed to create tokio runtime: ...=.
+  for a host that is not UTF-8.
+
+Several threads may use one client at the same time.
+Calls that overlap use a connection each, so no thread waits for another in the
+client.
+The key of =rgpot_rpc_client_select_orbitals= belongs to the client: threads
+that need different keys at the same time create a client each.
 
 *** =rgpot_rpc_calculate=
 
@@ -1758,8 +1764,11 @@ enum rgpot_status_t rgpot_rpc_calculate(rgpot_rpc_client_t *client,
 - Outputs :: =output->energy=; =output->variance=, the square of the
   =energyUncertainty= that the server states, 0 when it states none; and
   =output->forces=, a new owning =[n_atoms, 3]= tensor.
-  Each call opens a TCP connection to the server and asks for its capabilities
-  before it sends the geometry.
+  The first call opens a TCP connection to the server and asks for its
+  capabilities before it sends the geometry.
+  Later calls use the same connection.
+  A call that finds the connection closed, as after a restart of the server,
+  opens a new one and asks again.
 - Errors :: =RGPOT_INVALID_PARAMETER= with =rgpot_rpc_calculate: client is NULL=
   (or =input=, =output=) for a NULL argument.
   =RGPOT_RPC_ERROR= with =rgpot_rpc_calculate: <reason>= when the positions
@@ -1767,6 +1776,9 @@ enum rgpot_status_t rgpot_rpc_calculate(rgpot_rpc_client_t *client,
   fails, the server is refused, the call fails, the reply has other than
   =3 * n_atoms= forces, or its =energyUncertainty= is negative or not finite.
   =RGPOT_INTERNAL_ERROR= for a caught panic.
+  A connection that breaks during a call fails that call: the client does not
+  send a geometry twice.
+  The next call connects again.
 
 *** =rgpot_rpc_calculate_stress=
 
@@ -1818,6 +1830,52 @@ A missing engine HVP returns =RGPOT_ENGINE_ERR_UNSUPPORTED= at the engine
 boundary and becomes an RPC error here; neither layer substitutes a
 finite-difference product.
 
+*** =rgpot_rpc_calculate_batch=
+
+#+attr_rgpot: signature
+#+begin_src c
+enum rgpot_status_t rgpot_rpc_calculate_batch(
+    rgpot_rpc_client_t *client, const struct rgpot_force_input_t *inputs,
+    struct rgpot_force_out_t *outputs, uintptr_t n);
+#+end_src
+
+- Inputs :: =client=; =inputs=, an array of =n= inputs as for
+  =rgpot_rpc_calculate=, which may differ in size; =outputs=, writable storage
+  for =n= results.
+- Units :: those of the remote potential.
+- Outputs :: =outputs[i]= holds what =rgpot_rpc_calculate= returns for
+  =inputs[i]=.
+  The client sends requests without waiting for the replies before them, so many
+  cheap geometries pay for one round trip.
+  At most 64 requests, and at most 8 MiB of them unless one geometry is larger,
+  wait for a reply at one time.
+  A server that serves =rgpot_rpc_calculate= serves a batch.
+- Errors :: those of =rgpot_rpc_calculate=, with =RGPOT_RPC_ERROR= also for an
+  input that cannot be read.
+  The message names the first geometry that failed, counted from 0.
+  No output is written then.
+  =n= may be 0, which returns =RGPOT_SUCCESS= and contacts no server.
+
+*** =rgpot_rpc_calculate_hvp_batch=
+
+#+attr_rgpot: signature
+#+begin_src c
+enum rgpot_status_t rgpot_rpc_calculate_hvp_batch(
+    rgpot_rpc_client_t *client, const struct rgpot_force_input_t *inputs,
+    const double *directions, double *products, uintptr_t n);
+#+end_src
+
+- Inputs :: =client= and =inputs= as for =rgpot_rpc_calculate_batch=;
+  =directions= contains one direction for each input, one after the other, with
+  three doubles for each atom.
+  Several directions at one geometry take the same input several times.
+- Units :: energy Hessian times direction in the remote potential's units.
+- Outputs :: =products= receives as many doubles as =directions= holds, in the
+  same order.
+- Errors :: those of =rgpot_rpc_calculate_hvp=.
+  The message names the first geometry that failed, counted from 0.
+  =products= is not written then.
+
 *** =rgpot_rpc_client_select_orbitals=
 
 #+attr_rgpot: signature
@@ -1828,8 +1886,8 @@ rgpot_rpc_client_select_orbitals(rgpot_rpc_client_t *client, int64_t key);
 
 - Inputs :: =client=; =key=, a signed image or bead identifier.
 - Units :: none.
-- Outputs :: =RGPOT_SUCCESS=; following calculations carry this key in their
-  =ForceInput=.
+- Outputs :: =RGPOT_SUCCESS=; following calculations, Hessian-vector products
+  included, carry this key in their =ForceInput=.
 - Errors :: =RGPOT_INVALID_PARAMETER= with
   =rgpot_rpc_client_select_orbitals: client is NULL= for a NULL client.
   =RGPOT_INTERNAL_ERROR= for a caught panic.
@@ -1843,7 +1901,8 @@ void rgpot_rpc_client_free(rgpot_rpc_client_t *client);
 
 - Inputs :: =client= NULL or a client that was not freed.
 - Units :: none.
-- Outputs :: the client and its runtime are released.
+- Outputs :: the client is released and its connections are closed.
+  No other thread may be in a call on it.
 - Errors :: none.
   NULL is a no-op.
 

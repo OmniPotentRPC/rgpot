@@ -144,8 +144,8 @@ place of status codes.
   =calculate= runs the potential and returns a =CalcResult=.
 - =rpc_client.hpp= :: =rgpot::RpcClient=, a move-only owner of one =rgpot_rpc_client_t=,
   with the same =calculate= interface.
-  The constructor does not connect; the Rust client opens a connection for each
-  =calculate=.
+  The constructor does not connect; the first =calculate= opens a connection and
+  the calls after it use the same one.
   The header compiles only when =RGPOT_HAS_RPC= is defined.
 - =rgpot.hpp= :: includes the headers above, and
   =rpc_client.hpp= when =RGPOT_HAS_RPC= is defined.

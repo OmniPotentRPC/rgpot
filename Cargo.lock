@@ -758,6 +758,7 @@ dependencies = [
  "linkcell",
  "maryada",
  "ndarray",
+ "socket2",
  "tempfile",
  "tokio",
  "tokio-util",

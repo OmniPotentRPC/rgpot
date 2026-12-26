@@ -1,10 +1,11 @@
 // MIT License
 // Copyright 2023--present rgpot developers
 
-//! Async RPC client wrapping Cap'n Proto `Potential.calculate()`.
+//! Blocking RPC client for the Cap'n Proto `Potential` interface.
 //!
-//! The client owns a tokio runtime so that the C API can call it
-//! synchronously.
+//! The client is called synchronously, from Rust and through the C API. It
+//! keeps its connections between calls (see `connection.rs`), and
+//! several threads may call one client at the same time.
 //!
 //! ## DLPack Integration
 //!
@@ -13,22 +14,33 @@
 //! response forces are wrapped in an **owning** DLPack tensor so the caller
 //! can free them via `rgpot_tensor_free`.
 
-use capnp::Error as CapnpError;
-use capnp_rpc::{rpc_twoparty_capnp, twoparty, RpcSystem};
-use dlpk::sys::DLDeviceType;
-use futures::AsyncReadExt;
-use tokio::runtime::Runtime;
+use std::future::Future;
+use std::sync::{Mutex, PoisonError};
+use std::task::Poll;
 
+use capnp::Error as CapnpError;
+use dlpk::sys::DLDeviceType;
+use futures::stream::{self, StreamExt, TryStreamExt};
+
+use crate::compat::{EnergyEstimate, Expectation};
+use crate::rpc::connection::{CallError, Pool};
 use crate::rpc::schema::capabilities::Operation;
-use crate::rpc::schema::potential;
+use crate::rpc::schema::{force_input, potential};
 use crate::tensor::{copy_f64_tensor, copy_i32_tensor, create_owned_f64_tensor};
 use crate::types::{rgpot_force_input_t, rgpot_force_out_t, rgpot_stress_out_t};
 
-/// RPC client that connects to a remote rgpot server.
+/// RPC client of a remote rgpot server.
+///
+/// A connection is opened by the first call and serves the calls after it. A
+/// call that finds the connection closed, as after a restart of the server,
+/// opens a new one. A connection that breaks during a call fails that call.
+///
+/// The server's capabilities are checked once on each connection.
+///
+/// Threads may share a client: calls that overlap use separate connections.
 pub struct RpcClient {
-    runtime: Runtime,
-    addr: String,
-    orbital_key: Option<i64>,
+    pool: Pool,
+    orbital_key: Mutex<Option<i64>>,
 }
 
 impl RpcClient {
@@ -36,23 +48,31 @@ impl RpcClient {
     ///
     /// The connection is established lazily on the first `calculate` call.
     pub fn new(host: &str, port: u16) -> Result<Self, String> {
-        let runtime = Runtime::new().map_err(|e| format!("failed to create tokio runtime: {e}"))?;
         Ok(Self {
-            runtime,
-            addr: format!("{host}:{port}"),
-            orbital_key: None,
+            pool: Pool::new(format!("{host}:{port}")),
+            orbital_key: Mutex::new(None),
         })
     }
 
     /// Select the image or bead whose orbitals following calls should use.
-    pub fn select_orbitals(&mut self, key: i64) {
-        self.orbital_key = Some(key);
+    ///
+    /// The selection belongs to the client, so threads that need different
+    /// keys at the same time need a client each.
+    pub fn select_orbitals(&self, key: i64) {
+        *self
+            .orbital_key
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner) = Some(key);
+    }
+
+    fn orbital_key(&self) -> Option<i64> {
+        *self
+            .orbital_key
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
     }
 
     /// Perform a synchronous RPC calculation.
-    ///
-    /// Internally this blocks on the tokio runtime with a `LocalSet`
-    /// (required because `capnp_rpc::RpcSystem` is `!Send`).
     ///
     /// `output.variance` is the square of the standard error that the server
     /// states for the energy, 0 when it states none.
@@ -61,14 +81,11 @@ impl RpcClient {
     /// anyway, as an older server may, is ignored: a stress nobody asked for
     /// never reaches the caller.
     pub fn calculate(
-        &mut self,
+        &self,
         input: &rgpot_force_input_t,
         output: &mut rgpot_force_out_t,
     ) -> Result<(), String> {
-        let local = tokio::task::LocalSet::new();
-        local
-            .block_on(&self.runtime, self.calculate_async(input, output, false))
-            .map(|_| ())
+        self.evaluate(input, output, false).map(|_| ())
     }
 
     /// Like [`calculate`](Self::calculate), but ask the server for the Cauchy
@@ -77,18 +94,85 @@ impl RpcClient {
     /// `stress.has_stress` is set only when the server returned all nine
     /// components. A server that cannot compute stress fails the call.
     pub fn calculate_stress(
-        &mut self,
+        &self,
         input: &rgpot_force_input_t,
         output: &mut rgpot_force_out_t,
         stress: &mut rgpot_stress_out_t,
     ) -> Result<(), String> {
-        let local = tokio::task::LocalSet::new();
-        let answer = local.block_on(&self.runtime, self.calculate_async(input, output, true))?;
-        let Some(values) = answer else {
+        let Some(values) = self.evaluate(input, output, true)? else {
             return Err("stress was requested and the reply has none".to_string());
         };
         stress.stress = values;
         stress.has_stress = 1;
+        Ok(())
+    }
+
+    fn evaluate(
+        &self,
+        input: &rgpot_force_input_t,
+        output: &mut rgpot_force_out_t,
+        want_stress: bool,
+    ) -> Result<Option<[f64; 9]>, String> {
+        let geometry = unsafe { Geometry::read(input)? };
+        let orbital_key = self.orbital_key();
+
+        let mut want = crate::compat::force_input_expectation(orbital_key.is_some());
+        if want_stress {
+            want.required_operations.push(Operation::Stress);
+            if want.protocol_minor_min < crate::compat::STRESS_PROTOCOL_MINOR {
+                want.protocol_minor_min = crate::compat::STRESS_PROTOCOL_MINOR;
+            }
+        }
+
+        let answer = self
+            .pool
+            .call(&want, |server| async move {
+                request_forces(&server, &geometry, orbital_key, want_stress).await
+            })
+            .map_err(|error| explain(error, orbital_key))?;
+        Ok(answer.write(output))
+    }
+
+    /// Calculate many geometries in one call.
+    ///
+    /// `outputs[i]` receives what [`calculate`](Self::calculate) returns for
+    /// `inputs[i]`; the geometries may differ in size. The requests go to the
+    /// server without waiting for the replies before them, so the round trip
+    /// is paid once and not once a geometry. Any server that serves
+    /// `calculate` serves a batch.
+    ///
+    /// The batch succeeds as a whole. After an error, which names the first
+    /// geometry that failed, no output is written.
+    pub fn calculate_batch(
+        &self,
+        inputs: &[rgpot_force_input_t],
+        outputs: &mut [rgpot_force_out_t],
+    ) -> Result<(), String> {
+        if inputs.len() != outputs.len() {
+            return Err(format!(
+                "batch size mismatch: {} inputs and {} outputs",
+                inputs.len(),
+                outputs.len()
+            ));
+        }
+        let geometries = read_all(inputs)?;
+        if geometries.is_empty() {
+            return Ok(());
+        }
+        let orbital_key = self.orbital_key();
+        let want = crate::compat::force_input_expectation(orbital_key.is_some());
+        let answers = self
+            .pool
+            .call(&want, |server| async move {
+                in_flight(&geometries, |_, geometry| {
+                    request_forces(&server, geometry, orbital_key, false)
+                })
+                .await
+            })
+            .map_err(|error| explain(error, orbital_key))?;
+        for (answer, output) in answers.into_iter().zip(outputs) {
+            answer.write(output);
+        }
         Ok(())
     }
 
@@ -98,123 +182,256 @@ impl RpcClient {
     /// call for a backend that returns no forces, such as QMCPACK. Forces a
     /// server does return are not read. The uncertainty and the sample count
     /// are zero for a server whose energy is not sampled.
-    pub fn calculate_energy(
-        &mut self,
-        input: &rgpot_force_input_t,
-    ) -> Result<crate::compat::EnergyEstimate, String> {
-        let local = tokio::task::LocalSet::new();
-        local.block_on(&self.runtime, self.calculate_energy_async(input))
+    pub fn calculate_energy(&self, input: &rgpot_force_input_t) -> Result<EnergyEstimate, String> {
+        let geometry = unsafe { Geometry::read(input)? };
+        let orbital_key = self.orbital_key();
+        let mut want = crate::compat::force_input_expectation(orbital_key.is_some());
+        want.required_operations = vec![Operation::Energy];
+        let estimate = self.pool.call(&want, |server| async move {
+            let mut request = server.calculate_request();
+            geometry.write(request.get().init_fip(), orbital_key);
+            let response = request
+                .send()
+                .promise
+                .await
+                .map_err(|e: CapnpError| format!("RPC call failed: {e}"))?;
+            let result = response
+                .get()
+                .map_err(|e| format!("failed to read response: {e}"))?
+                .get_result()
+                .map_err(|e| format!("failed to get result: {e}"))?;
+            Ok(EnergyEstimate::from_result(result))
+        })?;
+        Ok(estimate)
     }
 
     /// Compute the server's analytic Cartesian energy-Hessian product.
     pub fn calculate_hvp(
-        &mut self,
+        &self,
         input: &rgpot_force_input_t,
         direction: &[f64],
     ) -> Result<Vec<f64>, String> {
-        let local = tokio::task::LocalSet::new();
-        local.block_on(&self.runtime, self.calculate_hvp_async(input, direction))
-    }
-
-    async fn calculate_async(
-        &self,
-        input: &rgpot_force_input_t,
-        output: &mut rgpot_force_out_t,
-        want_stress: bool,
-    ) -> Result<Option<[f64; 9]>, String> {
-        // --- Extract data from DLPack tensors (CPU only) ---
         let n = unsafe { input.n_atoms() }
             .ok_or_else(|| "cannot determine n_atoms from input tensors".to_string())?;
-
-        let (positions, atmnrs, box_data) = unsafe { extract_cpu_input(input, n)? };
-
-        // --- Connect ---
-        let stream = tokio::net::TcpStream::connect(&self.addr)
-            .await
-            .map_err(|e| format!("connection failed: {e}"))?;
-        stream
-            .set_nodelay(true)
-            .map_err(|e| format!("set_nodelay failed: {e}"))?;
-
-        let (reader, writer) = tokio_util::compat::TokioAsyncReadCompatExt::compat(stream).split();
-
-        let network = twoparty::VatNetwork::new(
-            futures::io::BufReader::new(reader),
-            futures::io::BufWriter::new(writer),
-            rpc_twoparty_capnp::Side::Client,
-            Default::default(),
-        );
-
-        let mut rpc_system = RpcSystem::new(Box::new(network), None);
-        let potential_client: potential::Client =
-            rpc_system.bootstrap(rpc_twoparty_capnp::Side::Server);
-
-        tokio::task::spawn_local(rpc_system);
-
-        // --- Refuse an incompatible or outdated server before any work ---
-        let mut expectation = crate::compat::force_input_expectation(self.orbital_key.is_some());
-        if want_stress {
-            expectation.required_operations.push(Operation::Stress);
-            if expectation.protocol_minor_min < crate::compat::STRESS_PROTOCOL_MINOR {
-                expectation.protocol_minor_min = crate::compat::STRESS_PROTOCOL_MINOR;
-            }
+        let dimension = n
+            .checked_mul(3)
+            .ok_or_else(|| "n_atoms * 3 overflows".to_string())?;
+        if direction.len() != dimension {
+            return Err(format!(
+                "direction size mismatch: expected {dimension}, got {}",
+                direction.len()
+            ));
         }
-        crate::compat::check_server(&potential_client, &expectation)
-            .await
-            .map_err(|why| {
-                if self.orbital_key.is_some() && why.contains("protocol minor") {
-                    format!(
-                        "ForceInput orbital key requires RPC protocol minor {}: {why}",
-                        crate::compat::ORBITAL_KEY_INTRODUCED_MINOR
-                    )
-                } else {
-                    why
-                }
-            })?;
+        let geometry = unsafe { Geometry::read(input)? };
+        let orbital_key = self.orbital_key();
+        let want = hvp_expectation(orbital_key.is_some());
+        let product = self
+            .pool
+            .call(&want, |server| async move {
+                request_hvp(&server, &geometry, orbital_key, direction).await
+            })
+            .map_err(|error| explain(error, orbital_key))?;
+        Ok(product)
+    }
 
-        // --- Build capnp request ---
-        let mut request = potential_client.calculate_request();
-        {
-            let mut fip = request.get().init_fip();
-
-            let mut pos_builder = fip.reborrow().init_pos(positions.len() as u32);
-            for (i, &val) in positions.iter().enumerate() {
-                pos_builder.set(i as u32, val);
-            }
-
-            let mut atm_builder = fip.reborrow().init_atmnrs(atmnrs.len() as u32);
-            for (i, &val) in atmnrs.iter().enumerate() {
-                atm_builder.set(i as u32, val);
-            }
-
-            fip.set_want_stress(want_stress);
-            let mut box_builder = fip.reborrow().init_box(9);
-            for (i, &val) in box_data.iter().enumerate() {
-                box_builder.set(i as u32, val);
-            }
-            if let Some(key) = self.orbital_key {
-                fip.set_has_orbital_key(true);
-                fip.set_orbital_key(key);
-            }
+    /// Compute many analytic Hessian products in one call.
+    ///
+    /// `directions` holds one direction for each input, one after the other,
+    /// and the products are returned in the same order. Give the same input
+    /// several times for several directions at one geometry. Requests and
+    /// errors are those of [`calculate_batch`](Self::calculate_batch).
+    pub fn calculate_hvp_batch(
+        &self,
+        inputs: &[rgpot_force_input_t],
+        directions: &[f64],
+    ) -> Result<Vec<f64>, String> {
+        let geometries = read_all(inputs)?;
+        let mut rest = directions;
+        let mut each = Vec::with_capacity(geometries.len());
+        for geometry in &geometries {
+            let Some((direction, after)) = rest.split_at_checked(geometry.positions.len()) else {
+                break;
+            };
+            each.push(direction);
+            rest = after;
         }
+        if each.len() != geometries.len() || !rest.is_empty() {
+            return Err(format!(
+                "direction size mismatch: expected {}, got {}",
+                geometries.iter().map(|g| g.positions.len()).sum::<usize>(),
+                directions.len()
+            ));
+        }
+        if geometries.is_empty() {
+            return Ok(Vec::new());
+        }
+        let orbital_key = self.orbital_key();
+        let want = hvp_expectation(orbital_key.is_some());
+        let products = self
+            .pool
+            .call(&want, |server| async move {
+                in_flight(&geometries, |i, geometry| {
+                    request_hvp(&server, geometry, orbital_key, each[i])
+                })
+                .await
+            })
+            .map_err(|error| explain(error, orbital_key))?;
+        Ok(products.concat())
+    }
+}
 
-        // --- Send and receive ---
-        let response = request
-            .send()
-            .promise
-            .await
-            .map_err(|e: CapnpError| format!("RPC call failed: {e}"))?;
+/// The most requests of a batch that wait for their replies at one time.
+const MAX_IN_FLIGHT: usize = 64;
+/// The most data in those requests, unless a single geometry holds more. A
+/// server keeps every request it has not answered in memory.
+const MAX_BYTES_IN_FLIGHT: usize = 8 << 20;
 
-        let result = response
-            .get()
-            .map_err(|e| format!("failed to read response: {e}"))?
-            .get_result()
-            .map_err(|e| format!("failed to get result: {e}"))?;
+/// The requests that go to the server at one time. It works on them while the
+/// client writes the next ones.
+const SENT_TOGETHER: usize = 8;
 
+/// Run `request` for every geometry, several at a time, and return the
+/// answers in the order of the geometries.
+async fn in_flight<'g, T, F, Fut>(geometries: &'g [Geometry], request: F) -> Result<Vec<T>, String>
+where
+    F: Fn(usize, &'g Geometry) -> Fut,
+    Fut: Future<Output = Result<T, String>>,
+{
+    let largest = geometries.iter().map(Geometry::bytes).max().unwrap_or(1);
+    let window = (MAX_BYTES_IN_FLIGHT / largest).clamp(1, MAX_IN_FLIGHT);
+    let mut next = 0;
+    let mut paused = true;
+    // A pause of the source lets the connection send what was written.
+    let source = stream::poll_fn(move |cx| {
+        if next % SENT_TOGETHER == 0 && !paused {
+            paused = true;
+            cx.waker().wake_by_ref();
+            return Poll::Pending;
+        }
+        paused = false;
+        let item = geometries.get(next).map(|geometry| (next, geometry));
+        next += 1;
+        Poll::Ready(item)
+    });
+    source
+        .map(|(i, geometry)| {
+            let answer = request(i, geometry);
+            async move { answer.await.map_err(|why| format!("geometry {i}: {why}")) }
+        })
+        .buffered(window)
+        .try_collect()
+        .await
+}
+
+fn read_all(inputs: &[rgpot_force_input_t]) -> Result<Vec<Geometry>, String> {
+    inputs
+        .iter()
+        .enumerate()
+        .map(|(i, input)| {
+            unsafe { Geometry::read(input) }.map_err(|why| format!("geometry {i}: {why}"))
+        })
+        .collect()
+}
+
+fn hvp_expectation(uses_orbital_key: bool) -> Expectation {
+    Expectation {
+        required_operations: vec![
+            Operation::Energy,
+            Operation::Forces,
+            Operation::HessianVector,
+        ],
+        ..crate::compat::force_input_expectation(uses_orbital_key)
+    }
+}
+
+/// The error text of a failed call.
+fn explain(error: CallError, orbital_key: Option<i64>) -> String {
+    match error {
+        CallError::Refused(why) if orbital_key.is_some() && why.contains("protocol minor") => {
+            format!(
+                "ForceInput orbital key requires RPC protocol minor {}: {why}",
+                crate::compat::ORBITAL_KEY_INTRODUCED_MINOR
+            )
+        }
+        other => other.into(),
+    }
+}
+
+async fn request_forces(
+    server: &potential::Client,
+    geometry: &Geometry,
+    orbital_key: Option<i64>,
+    want_stress: bool,
+) -> Result<Answer, String> {
+    let mut request = server.calculate_request();
+    let mut fip = request.get().init_fip();
+    geometry.write(fip.reborrow(), orbital_key);
+    fip.set_want_stress(want_stress);
+    let response = request
+        .send()
+        .promise
+        .await
+        .map_err(|e: CapnpError| format!("RPC call failed: {e}"))?;
+    let result = response
+        .get()
+        .map_err(|e| format!("failed to read response: {e}"))?
+        .get_result()
+        .map_err(|e| format!("failed to get result: {e}"))?;
+    Answer::read(result, geometry.atmnrs.len(), want_stress)
+}
+
+async fn request_hvp(
+    server: &potential::Client,
+    geometry: &Geometry,
+    orbital_key: Option<i64>,
+    direction: &[f64],
+) -> Result<Vec<f64>, String> {
+    let mut request = server.calculate_hvp_request();
+    {
+        let mut root = request.get();
+        geometry.write(root.reborrow().init_fip(), orbital_key);
+        let mut direction_builder = root.init_direction(direction.len() as u32);
+        for (i, &value) in direction.iter().enumerate() {
+            direction_builder.set(i as u32, value);
+        }
+    }
+    let response = request
+        .send()
+        .promise
+        .await
+        .map_err(|e: CapnpError| format!("RPC HVP call failed: {e}"))?;
+    let product = response
+        .get()
+        .map_err(|e| format!("failed to read HVP response: {e}"))?
+        .get_product()
+        .map_err(|e| format!("failed to read HVP product: {e}"))?;
+    if product.len() as usize != direction.len() {
+        return Err(format!(
+            "HVP size mismatch: expected {}, got {}",
+            direction.len(),
+            product.len()
+        ));
+    }
+    Ok(product.iter().collect())
+}
+
+/// What a `calculate` reply carries.
+struct Answer {
+    energy: f64,
+    variance: f64,
+    forces: Vec<f64>,
+    stress: Option<[f64; 9]>,
+}
+
+impl Answer {
+    fn read(
+        result: crate::rpc::schema::potential_result::Reader<'_>,
+        n: usize,
+        want_stress: bool,
+    ) -> Result<Self, String> {
         let forces = result
             .get_forces()
             .map_err(|e| format!("failed to read forces: {e}"))?;
-
         if forces.len() as usize != n * 3 {
             return Err(format!(
                 "force array size mismatch: expected {}, got {}",
@@ -255,156 +472,67 @@ impl RpcClient {
             ));
         }
 
-        output.energy = result.get_energy();
-        output.variance = uncertainty * uncertainty;
-        // Create an owning DLPack tensor for the forces
-        let forces_vec: Vec<f64> = (0..forces.len()).map(|i| forces.get(i)).collect();
-        output.forces = create_owned_f64_tensor(forces_vec, vec![n as i64, 3]);
-
-        Ok(stress)
+        Ok(Self {
+            energy: result.get_energy(),
+            variance: uncertainty * uncertainty,
+            forces: forces.iter().collect(),
+            stress,
+        })
     }
 
-    async fn calculate_energy_async(
-        &self,
-        input: &rgpot_force_input_t,
-    ) -> Result<crate::compat::EnergyEstimate, String> {
+    /// Hand the energy and the forces to the caller and return the stress.
+    fn write(self, output: &mut rgpot_force_out_t) -> Option<[f64; 9]> {
+        let n = (self.forces.len() / 3) as i64;
+        output.energy = self.energy;
+        output.variance = self.variance;
+        output.forces = create_owned_f64_tensor(self.forces, vec![n, 3]);
+        self.stress
+    }
+}
+
+/// One geometry copied out of the caller's tensors.
+struct Geometry {
+    positions: Vec<f64>,
+    atmnrs: Vec<i32>,
+    box_matrix: Vec<f64>,
+}
+
+impl Geometry {
+    /// # Safety
+    /// All tensor pointers in `input` must be valid DLPack tensors.
+    unsafe fn read(input: &rgpot_force_input_t) -> Result<Self, String> {
         let n = unsafe { input.n_atoms() }
             .ok_or_else(|| "cannot determine n_atoms from input tensors".to_string())?;
-        let (positions, atmnrs, box_data) = unsafe { extract_cpu_input(input, n)? };
-        let stream = tokio::net::TcpStream::connect(&self.addr)
-            .await
-            .map_err(|e| format!("connection failed: {e}"))?;
-        stream
-            .set_nodelay(true)
-            .map_err(|e| format!("set_nodelay failed: {e}"))?;
-        let (reader, writer) = tokio_util::compat::TokioAsyncReadCompatExt::compat(stream).split();
-        let network = twoparty::VatNetwork::new(
-            futures::io::BufReader::new(reader),
-            futures::io::BufWriter::new(writer),
-            rpc_twoparty_capnp::Side::Client,
-            Default::default(),
-        );
-        let mut rpc_system = RpcSystem::new(Box::new(network), None);
-        let potential_client: potential::Client =
-            rpc_system.bootstrap(rpc_twoparty_capnp::Side::Server);
-        tokio::task::spawn_local(rpc_system);
-
-        let mut expectation = crate::compat::force_input_expectation(self.orbital_key.is_some());
-        expectation.required_operations = vec![Operation::Energy];
-        crate::compat::check_server(&potential_client, &expectation).await?;
-
-        let mut request = potential_client.calculate_request();
-        {
-            let mut fip = request.get().init_fip();
-            let mut pos_builder = fip.reborrow().init_pos(positions.len() as u32);
-            for (i, &value) in positions.iter().enumerate() {
-                pos_builder.set(i as u32, value);
-            }
-            let mut atom_builder = fip.reborrow().init_atmnrs(atmnrs.len() as u32);
-            for (i, &value) in atmnrs.iter().enumerate() {
-                atom_builder.set(i as u32, value);
-            }
-            let mut box_builder = fip.reborrow().init_box(9);
-            for (i, &value) in box_data.iter().enumerate() {
-                box_builder.set(i as u32, value);
-            }
-            if let Some(key) = self.orbital_key {
-                fip.set_has_orbital_key(true);
-                fip.set_orbital_key(key);
-            }
-        }
-        let response = request
-            .send()
-            .promise
-            .await
-            .map_err(|e: CapnpError| format!("RPC call failed: {e}"))?;
-        let result = response
-            .get()
-            .map_err(|e| format!("failed to read response: {e}"))?
-            .get_result()
-            .map_err(|e| format!("failed to get result: {e}"))?;
-        Ok(crate::compat::EnergyEstimate::from_result(result))
+        let (positions, atmnrs, box_matrix) = unsafe { extract_cpu_input(input, n)? };
+        Ok(Self {
+            positions,
+            atmnrs,
+            box_matrix,
+        })
     }
 
-    async fn calculate_hvp_async(
-        &self,
-        input: &rgpot_force_input_t,
-        direction: &[f64],
-    ) -> Result<Vec<f64>, String> {
-        let n = unsafe { input.n_atoms() }
-            .ok_or_else(|| "cannot determine n_atoms from input tensors".to_string())?;
-        let dimension = n
-            .checked_mul(3)
-            .ok_or_else(|| "n_atoms * 3 overflows".to_string())?;
-        if direction.len() != dimension {
-            return Err(format!(
-                "direction size mismatch: expected {dimension}, got {}",
-                direction.len()
-            ));
-        }
-        let (positions, atmnrs, box_data) = unsafe { extract_cpu_input(input, n)? };
-        let stream = tokio::net::TcpStream::connect(&self.addr)
-            .await
-            .map_err(|e| format!("connection failed: {e}"))?;
-        stream
-            .set_nodelay(true)
-            .map_err(|e| format!("set_nodelay failed: {e}"))?;
-        let (reader, writer) = tokio_util::compat::TokioAsyncReadCompatExt::compat(stream).split();
-        let network = twoparty::VatNetwork::new(
-            futures::io::BufReader::new(reader),
-            futures::io::BufWriter::new(writer),
-            rpc_twoparty_capnp::Side::Client,
-            Default::default(),
-        );
-        let mut rpc_system = RpcSystem::new(Box::new(network), None);
-        let potential_client: potential::Client =
-            rpc_system.bootstrap(rpc_twoparty_capnp::Side::Server);
-        tokio::task::spawn_local(rpc_system);
+    /// The size of the geometry in a request, without the few fixed words.
+    fn bytes(&self) -> usize {
+        8 * self.positions.len() + 4 * self.atmnrs.len() + 72
+    }
 
-        let mut expectation = crate::compat::Expectation::default();
-        expectation
-            .required_operations
-            .push(Operation::HessianVector);
-        crate::compat::check_server(&potential_client, &expectation).await?;
-
-        let mut request = potential_client.calculate_hvp_request();
-        {
-            let mut root = request.get();
-            let mut fip = root.reborrow().init_fip();
-            let mut pos_builder = fip.reborrow().init_pos(positions.len() as u32);
-            for (i, &value) in positions.iter().enumerate() {
-                pos_builder.set(i as u32, value);
-            }
-            let mut atom_builder = fip.reborrow().init_atmnrs(atmnrs.len() as u32);
-            for (i, &value) in atmnrs.iter().enumerate() {
-                atom_builder.set(i as u32, value);
-            }
-            let mut box_builder = fip.init_box(9);
-            for (i, &value) in box_data.iter().enumerate() {
-                box_builder.set(i as u32, value);
-            }
-            let mut direction_builder = root.init_direction(direction.len() as u32);
-            for (i, &value) in direction.iter().enumerate() {
-                direction_builder.set(i as u32, value);
-            }
+    fn write(&self, mut fip: force_input::Builder<'_>, orbital_key: Option<i64>) {
+        let mut pos_builder = fip.reborrow().init_pos(self.positions.len() as u32);
+        for (i, &value) in self.positions.iter().enumerate() {
+            pos_builder.set(i as u32, value);
         }
-        let response = request
-            .send()
-            .promise
-            .await
-            .map_err(|e: CapnpError| format!("RPC HVP call failed: {e}"))?;
-        let product = response
-            .get()
-            .map_err(|e| format!("failed to read HVP response: {e}"))?
-            .get_product()
-            .map_err(|e| format!("failed to read HVP product: {e}"))?;
-        if product.len() as usize != dimension {
-            return Err(format!(
-                "HVP size mismatch: expected {dimension}, got {}",
-                product.len()
-            ));
+        let mut atm_builder = fip.reborrow().init_atmnrs(self.atmnrs.len() as u32);
+        for (i, &value) in self.atmnrs.iter().enumerate() {
+            atm_builder.set(i as u32, value);
         }
-        Ok((0..product.len()).map(|i| product.get(i)).collect())
+        let mut box_builder = fip.reborrow().init_box(9);
+        for (i, &value) in self.box_matrix.iter().enumerate() {
+            box_builder.set(i as u32, value);
+        }
+        if let Some(key) = orbital_key {
+            fip.set_has_orbital_key(true);
+            fip.set_orbital_key(key);
+        }
     }
 }
 
@@ -605,7 +733,7 @@ mod tests {
         // Construction never connects; port 0 fails only on `calculate`.
         let client = RpcClient::new("127.0.0.1", 0);
         assert!(client.is_ok());
-        let mut client = client.unwrap();
+        let client = client.unwrap();
         let guard = make_input(1);
         let mut output = rgpot_force_out_t {
             forces: std::ptr::null_mut(),
@@ -618,7 +746,7 @@ mod tests {
 
     #[test]
     fn calculate_reports_connection_failure_for_an_unbound_port() {
-        let mut client = RpcClient::new("127.0.0.1", 1).unwrap();
+        let client = RpcClient::new("127.0.0.1", 1).unwrap();
         let guard = make_input(1);
         let mut output = rgpot_force_out_t {
             forces: std::ptr::null_mut(),

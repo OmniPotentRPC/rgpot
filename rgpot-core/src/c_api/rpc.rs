@@ -21,9 +21,10 @@ use crate::types::{rgpot_force_input_t, rgpot_force_out_t, rgpot_stress_out_t};
 #[cfg(feature = "rpc")]
 pub type rgpot_rpc_client_t = RpcClient;
 
-/// Create a new RPC client connected to `host:port`.
+/// Create a new RPC client of the server at `host:port`.
 ///
-/// Returns a heap-allocated handle, or `NULL` on failure.
+/// Returns a heap-allocated handle, or `NULL` on failure. The first
+/// calculation opens the connection.
 /// The caller must eventually call `rgpot_rpc_client_free`.
 ///
 /// # Safety
@@ -66,6 +67,8 @@ pub unsafe extern "C" fn rgpot_rpc_client_new(
 
 /// Perform a remote force/energy calculation.
 ///
+/// Several threads may use one client at the same time.
+///
 /// Returns `RGPOT_SUCCESS` on success, or an error status code.
 ///
 /// # Safety
@@ -94,7 +97,7 @@ pub unsafe extern "C" fn rgpot_rpc_calculate(
             return rgpot_status_t::RGPOT_INVALID_PARAMETER;
         }
 
-        let client_ref = unsafe { &mut *client };
+        let client_ref = unsafe { &*client };
         let inp = unsafe { &*input };
         let out = unsafe { &mut *output };
 
@@ -148,7 +151,7 @@ pub unsafe extern "C" fn rgpot_rpc_calculate_stress(
         let block = unsafe { &mut *stress };
         block.has_stress = 0;
         block.stress = [0.0; 9];
-        match unsafe { &mut *client }.calculate_stress(
+        match unsafe { &*client }.calculate_stress(
             unsafe { &*input },
             unsafe { &mut *output },
             block,
@@ -191,7 +194,7 @@ pub unsafe extern "C" fn rgpot_rpc_calculate_hvp(
             return rgpot_status_t::RGPOT_INVALID_PARAMETER;
         };
         let direction = unsafe { std::slice::from_raw_parts(direction, dimension) };
-        match unsafe { &mut *client }.calculate_hvp(inp, direction) {
+        match unsafe { &*client }.calculate_hvp(inp, direction) {
             Ok(values) => {
                 unsafe {
                     std::ptr::copy_nonoverlapping(values.as_ptr(), product, dimension);
@@ -200,6 +203,112 @@ pub unsafe extern "C" fn rgpot_rpc_calculate_hvp(
             }
             Err(error) => {
                 set_last_error(&format!("rgpot_rpc_calculate_hvp: {error}"));
+                rgpot_status_t::RGPOT_RPC_ERROR
+            }
+        }
+    }))
+}
+
+/// Calculate `n` geometries in one call.
+///
+/// `outputs[i]` receives what `rgpot_rpc_calculate` returns for `inputs[i]`,
+/// and the geometries may differ in size. The requests go to the server
+/// without waiting for the replies before them, so many cheap calculations
+/// pay for one round trip. Any server that serves `rgpot_rpc_calculate`
+/// serves a batch.
+///
+/// The batch succeeds as a whole: after an error, which names the first
+/// geometry that failed, counted from 0, no output is written. `n` may be 0.
+///
+/// # Safety
+///
+/// `client` must be null or a pointer from `rgpot_rpc_client_new`. `inputs`
+/// and `outputs` must be null or point at arrays of `n` structs, and the
+/// tensors of the inputs must stay valid for the call.
+#[cfg(feature = "rpc")]
+#[no_mangle]
+pub unsafe extern "C" fn rgpot_rpc_calculate_batch(
+    client: *mut rgpot_rpc_client_t,
+    inputs: *const rgpot_force_input_t,
+    outputs: *mut rgpot_force_out_t,
+    n: usize,
+) -> rgpot_status_t {
+    catch_unwind(std::panic::AssertUnwindSafe(|| {
+        if client.is_null() || (n > 0 && (inputs.is_null() || outputs.is_null())) {
+            set_last_error("rgpot_rpc_calculate_batch: NULL argument");
+            return rgpot_status_t::RGPOT_INVALID_PARAMETER;
+        }
+        if n == 0 {
+            return rgpot_status_t::RGPOT_SUCCESS;
+        }
+        let inputs = unsafe { std::slice::from_raw_parts(inputs, n) };
+        let outputs = unsafe { std::slice::from_raw_parts_mut(outputs, n) };
+        match unsafe { &*client }.calculate_batch(inputs, outputs) {
+            Ok(()) => rgpot_status_t::RGPOT_SUCCESS,
+            Err(error) => {
+                set_last_error(&format!("rgpot_rpc_calculate_batch: {error}"));
+                rgpot_status_t::RGPOT_RPC_ERROR
+            }
+        }
+    }))
+}
+
+/// Compute `n` analytic Hessian-vector products in one call.
+///
+/// `directions` holds one direction for each input, one after the other, and
+/// `products` receives the products in the same order. Give the same input
+/// several times for several directions at one geometry. The requests and the
+/// errors are those of `rgpot_rpc_calculate_batch`.
+///
+/// # Safety
+///
+/// `client` must be null or a pointer from `rgpot_rpc_client_new`. `inputs`
+/// must be null or point at `n` structs whose tensors stay valid for the
+/// call. `directions` and `products` must each be null or point to three
+/// doubles for every atom of all inputs together.
+#[cfg(feature = "rpc")]
+#[no_mangle]
+pub unsafe extern "C" fn rgpot_rpc_calculate_hvp_batch(
+    client: *mut rgpot_rpc_client_t,
+    inputs: *const rgpot_force_input_t,
+    directions: *const f64,
+    products: *mut f64,
+    n: usize,
+) -> rgpot_status_t {
+    catch_unwind(std::panic::AssertUnwindSafe(|| {
+        if client.is_null()
+            || (n > 0 && (inputs.is_null() || directions.is_null() || products.is_null()))
+        {
+            set_last_error("rgpot_rpc_calculate_hvp_batch: NULL argument");
+            return rgpot_status_t::RGPOT_INVALID_PARAMETER;
+        }
+        if n == 0 {
+            return rgpot_status_t::RGPOT_SUCCESS;
+        }
+        let inputs = unsafe { std::slice::from_raw_parts(inputs, n) };
+        let mut dimension = 0_usize;
+        for (i, input) in inputs.iter().enumerate() {
+            let sum = unsafe { input.n_atoms() }
+                .and_then(|n| n.checked_mul(3))
+                .and_then(|size| dimension.checked_add(size));
+            let Some(sum) = sum else {
+                set_last_error(&format!(
+                    "rgpot_rpc_calculate_hvp_batch: geometry {i}: invalid positions tensor"
+                ));
+                return rgpot_status_t::RGPOT_INVALID_PARAMETER;
+            };
+            dimension = sum;
+        }
+        let directions = unsafe { std::slice::from_raw_parts(directions, dimension) };
+        match unsafe { &*client }.calculate_hvp_batch(inputs, directions) {
+            Ok(values) => {
+                unsafe {
+                    std::ptr::copy_nonoverlapping(values.as_ptr(), products, dimension);
+                }
+                rgpot_status_t::RGPOT_SUCCESS
+            }
+            Err(error) => {
+                set_last_error(&format!("rgpot_rpc_calculate_hvp_batch: {error}"));
                 rgpot_status_t::RGPOT_RPC_ERROR
             }
         }
@@ -222,7 +331,7 @@ pub unsafe extern "C" fn rgpot_rpc_client_select_orbitals(
             set_last_error("rgpot_rpc_client_select_orbitals: client is NULL");
             return rgpot_status_t::RGPOT_INVALID_PARAMETER;
         }
-        unsafe { &mut *client }.select_orbitals(key);
+        unsafe { &*client }.select_orbitals(key);
         rgpot_status_t::RGPOT_SUCCESS
     }))
 }
