@@ -55,6 +55,7 @@
 #include <cstring>
 #include <exception>
 #include <fstream>
+#include <limits>
 #include <memory>
 #include <optional>
 #include <sstream>
@@ -657,6 +658,60 @@ void scaled(const double inv[3][3], const double *x, double s[3]) {
   }
 }
 
+/// Moves x by the lattice vector that brings it nearest to ref, whatever the
+/// shape of the box. Returns the status of rgpot_minimage_nearest.
+std::int32_t nearestImage(const double rows[3][3], const double *ref, double *x) {
+  double d[3] = {x[0] - ref[0], x[1] - ref[1], x[2] - ref[2]};
+  constexpr std::int32_t kEveryAxis[3] = {1, 1, 1};
+  const std::int32_t status = rgpot_minimage_nearest(&rows[0][0], kEveryAxis, d, 1, d);
+  if (status != 0) {
+    return status;
+  }
+  for (int k = 0; k < 3; ++k) {
+    x[k] = d[k] + ref[k];
+  }
+  return 0;
+}
+
+/// Makes a split region whole. It grows from the first atom, and each time the
+/// atom closest to one already placed joins at the image nearest that atom. So
+/// a chain longer than half the box stays whole as long as its links are
+/// shorter than the gap to its own image.
+std::int32_t makeWhole(const double rows[3][3], std::vector<double> &xyz) {
+  const std::size_t n = xyz.size() / 3;
+  std::vector<double> best(n, std::numeric_limits<double>::infinity());
+  std::vector<double> at(xyz);
+  std::vector<bool> placed(n, false);
+  for (std::size_t step = 0, last = 0; step + 1 < n; ++step) {
+    placed[last] = true;
+    std::size_t next = n;
+    for (std::size_t j = 0; j < n; ++j) {
+      if (placed[j]) {
+        continue;
+      }
+      double x[3] = {xyz[3 * j], xyz[3 * j + 1], xyz[3 * j + 2]};
+      const std::int32_t status = nearestImage(rows, &xyz[3 * last], x);
+      if (status != 0) {
+        return status;
+      }
+      double r2 = 0.0;
+      for (int k = 0; k < 3; ++k) {
+        r2 += (x[k] - xyz[3 * last + k]) * (x[k] - xyz[3 * last + k]);
+      }
+      if (r2 < best[j]) {
+        best[j] = r2;
+        std::copy(x, x + 3, &at[3 * j]);
+      }
+      if (next == n || best[j] < best[next]) {
+        next = j;
+      }
+    }
+    std::copy_n(&at[3 * next], 3, &xyz[3 * next]);
+    last = next;
+  }
+  return 0;
+}
+
 // --- one evaluation ---------------------------------------------------
 
 void evaluate(Env *env) {
@@ -706,14 +761,9 @@ void evaluate(Env *env) {
     }
   } else {
     // GROMACS puts every atom in the box, so a QM molecule can arrive split.
-    // Each atom follows the image nearest its last position; the first step
-    // makes the region whole about its first atom.
-    if (env->have_cell) {
-      if (!env->have_prev) {
-        for (std::size_t i = 0; i < nq; ++i) {
-          std::copy_n(&env->xyz[0], 3, &env->prev[3 * i]);
-        }
-      }
+    // The first step makes the region whole; then each atom follows the image
+    // nearest its last position.
+    if (env->have_cell && env->have_prev) {
       for (std::size_t k = 0; k < 3 * nq; ++k) {
         env->xyz[k] -= env->prev[k];
       }
@@ -726,6 +776,12 @@ void evaluate(Env *env) {
       }
       for (std::size_t k = 0; k < 3 * nq; ++k) {
         env->xyz[k] += env->prev[k];
+      }
+    } else if (env->have_cell) {
+      const std::int32_t status = makeWhole(rows, env->xyz);
+      if (status != 0) {
+        die(env, "step %ld: no nearest periodic image in the GROMACS box (status %d)",
+            env->evaluated, static_cast<int>(status));
       }
     }
     std::copy(env->xyz.begin(), env->xyz.end(), env->prev.begin());
