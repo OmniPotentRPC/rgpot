@@ -189,7 +189,7 @@ kj::Array<capnp::word> xtb_hard_scc_params() {
   x.setMethod("gfn2");
   x.setAccuracy(0.01);
   x.setElectronicTemperature(300.0);
-  x.setMaxIterations(500);
+  x.setMaxIterations(48);
   return capnp::messageToFlatArray(msg);
 }
 
@@ -2382,7 +2382,7 @@ TEST_CASE("dxtb engine matches the generic table contract", "[engine][dxtb]") {
 }
 
 // A dissociated ammonia tetramer whose GFN2 SCC does not converge at
-// 300 K in 500 iterations (CppCore/tests/XTBPotTest.cc).
+// 300 K in 48 iterations (CppCore/tests/XTBPotTest.cc).
 const double kAmmoniaPos[48] = {
     -1.66532428, 0.54889027,  -2.03940010, 0.11165024,  2.04946110,
     1.43904553,  -0.42884806, 2.72524649,  0.30972045,  1.43338889,

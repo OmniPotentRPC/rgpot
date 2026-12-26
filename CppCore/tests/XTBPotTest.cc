@@ -564,8 +564,8 @@ TEST_CASE("XTBDlopen reuses the GFN2 wavefunction inside the move guard",
 }
 
 // A dissociated ammonia tetramer. One nitrogen has no hydrogen inside
-// 1.3 Å. GFN2 at 300 K does not converge the SCC; the gap is 0.29 eV,
-// and 500 iterations are not enough either.
+// 1.3 Å. GFN2 at 300 K needs about 110 iterations to converge the SCC,
+// so a budget of 48 leaves it unconverged and the rescue has to finish it.
 struct AmmoniaTetramer {
   AtomMatrix positions{16, 3};
   std::vector<int> atmtypes;
@@ -606,7 +606,7 @@ static rgpot::XTBConfig ammonia_cfg() {
   cfg.method = rgpot::GFNMethod::GFN2xTB;
   cfg.accuracy = 0.01;
   cfg.electronic_temperature = 300.0;
-  cfg.max_iterations = 500;
+  cfg.max_iterations = 48;
   return cfg;
 }
 
@@ -700,7 +700,7 @@ TEST_CASE("XTBPot flags a rescued SCC and fails it with the rescue off",
     (void)strict(system.positions, system.atmtypes, system.box);
     FAIL("a nonconverged SCC with the rescue off must throw");
   } catch (const rgpot::SccNotConverged &ex) {
-    REQUIRE(std::string(ex.what()).find("SCC rescue disabled; 500 iterations "
+    REQUIRE(std::string(ex.what()).find("SCC rescue disabled; 48 iterations "
                                         "at 300 K") != std::string::npos);
   }
 }
@@ -724,7 +724,7 @@ TEST_CASE("XTBPot settings change the result-cache key",
   pot.setElectronicTemperature(300.0);
   pot.setMaxIterations(250);
   REQUIRE(pot.paramsKey() != key);
-  pot.setMaxIterations(500);
+  pot.setMaxIterations(48);
   REQUIRE(pot.paramsKey() == key);
 }
 

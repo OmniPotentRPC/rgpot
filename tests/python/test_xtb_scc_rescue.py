@@ -19,8 +19,8 @@ rgpot = pytest.importorskip("rgpot")
 ENGINE = os.environ.get("RGPOT_XTB_ENGINE", "")
 needs_engine = pytest.mark.skipif(not ENGINE, reason="RGPOT_XTB_ENGINE is not set")
 
-# A dissociated ammonia tetramer whose GFN2 SCC does not converge at 300 K,
-# even in 500 iterations; the same geometry as CppCore/tests/XTBPotTest.cc.
+# A dissociated ammonia tetramer whose GFN2 SCC does not converge at 300 K
+# in 48 iterations; the same geometry as CppCore/tests/XTBPotTest.cc.
 AMMONIA_Z = [7, 1, 1, 1] * 4
 AMMONIA_XYZ = np.array(
     [
@@ -56,7 +56,7 @@ def make(scc_rescue=True):
         engine_path=ENGINE,
         accuracy=0.01,
         electronic_temperature=300.0,
-        max_iterations=500,
+        max_iterations=48,
         scc_rescue=scc_rescue,
     )
 
