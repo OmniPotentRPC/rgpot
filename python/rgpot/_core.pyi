@@ -1345,6 +1345,12 @@ class SumPot:
         Largest minimum-image cutoff of the enabled terms, in Angstrom: the periodic cell width the sum needs to exceed twice. A term with no such radius (d2, d2cpmd, d3, d4) counts 0, and a sum of only those is 0.
         """
 
+    @property
+    def image_cutoff(self) -> float:
+        """
+        Largest distance, in Angstrom, at which an enabled term counts a periodic image. It is cutoff, or the cutoff of a d2 term when that is larger.
+        """
+
     def components(self) -> list:
         """
         Per-term record of this thread's last call: name, weight, enabled, evaluated, energy (eV, before the weight), forces (N, 3), variance and stress (3, 3, or None).
@@ -1421,6 +1427,12 @@ class ExprPot:
     def cutoff(self) -> float:
         """
         Largest minimum-image cutoff of the terms, in Angstrom: the periodic cell width the expression needs to exceed twice. A term with no such radius (d2, d2cpmd, d3, d4) counts 0, and an expression of only those is 0.
+        """
+
+    @property
+    def image_cutoff(self) -> float:
+        """
+        Largest distance, in Angstrom, at which a term counts a periodic image. It is cutoff, or the cutoff of a d2 term when that is larger.
         """
 
     def d_energy_d_term(self, name: str) -> float: ...

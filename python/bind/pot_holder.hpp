@@ -401,6 +401,11 @@ public:
   [[nodiscard]] double cutoff() const noexcept { return cutoff_; }
   void set_cutoff(double value) noexcept { cutoff_ = value; }
 
+  /// Largest distance in Angstrom at which a child of the composite counts a
+  /// periodic image, also for a child that sums the images itself.
+  [[nodiscard]] double image_cutoff() const noexcept { return image_cutoff_; }
+  void set_image_cutoff(double value) noexcept { image_cutoff_ = value; }
+
 private:
   void clear() noexcept {
     std::lock_guard<std::mutex> lock(mu_);
@@ -416,6 +421,7 @@ private:
   std::unordered_map<std::thread::id, std::unique_ptr<Pot>> extra_;
   HessianVectorCache hvp_;
   double cutoff_ = std::numeric_limits<double>::quiet_NaN();
+  double image_cutoff_ = std::numeric_limits<double>::quiet_NaN();
 };
 
 inline HvpScheme parse_hvp_scheme(const std::string &name) {

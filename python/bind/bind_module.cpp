@@ -344,6 +344,13 @@ double child_cutoff(const ChildSpec &spec) {
   throw std::invalid_argument("unknown child kind: " + spec.kind);
 }
 
+/// Distance, in Angstrom, at which the child still counts a periodic image.
+/// It is child_cutoff but for d2, which sums its images out to its own cutoff
+/// in any cell.
+double child_image_cutoff(const ChildSpec &spec) {
+  return spec.kind == "d2" ? d2_config_from(spec).cutoff : child_cutoff(spec);
+}
+
 std::unique_ptr<rgpot::PotentialBase> child_from_spec(const ChildSpec &spec) {
   if (spec.kind == "lj") {
     return std::make_unique<rgpot::LJPot>(lj_config_from(spec));
@@ -434,11 +441,12 @@ std::unique_ptr<rgpot::SumPot> sum_from_specs(const std::vector<SumSpec> &specs)
   return sum;
 }
 
-double sum_cutoff(const std::vector<SumSpec> &specs) {
+double sum_cutoff(const std::vector<SumSpec> &specs,
+                  double (*of_child)(const ChildSpec &)) {
   double cutoff = 0.0;
   for (const SumSpec &spec : specs) {
     if (spec.term.enabled) {
-      cutoff = std::max(cutoff, child_cutoff(spec.child));
+      cutoff = std::max(cutoff, of_child(spec.child));
     }
   }
   return cutoff;
@@ -1309,9 +1317,11 @@ NB_MODULE(_core, m) {
       "__init__",
       [](PotHolder<rgpot::SumPot> *self, const nb::list &terms) {
         const std::vector<SumSpec> specs = sum_specs_from(terms);
-        const double cutoff = sum_cutoff(specs);
+        const double cutoff = sum_cutoff(specs, child_cutoff);
+        const double image_cutoff = sum_cutoff(specs, child_image_cutoff);
         new (self) PotHolder<rgpot::SumPot>([=] { return sum_from_specs(specs); });
         self->set_cutoff(cutoff);
+        self->set_image_cutoff(image_cutoff);
       },
       nb::arg("terms"),
       "Weighted sum of child potentials. terms is a list of kind strings or "
@@ -1324,6 +1334,12 @@ NB_MODULE(_core, m) {
       "Largest minimum-image cutoff of the enabled terms, in Angstrom: the "
       "periodic cell width the sum needs to exceed twice. A term with no such "
       "radius (d2, d2cpmd, d3, d4) counts 0, and a sum of only those is 0.");
+  sum.def_prop_ro(
+      "image_cutoff",
+      [](const PotHolder<rgpot::SumPot> &self) { return self.image_cutoff(); },
+      "Largest distance, in Angstrom, at which an enabled term counts a "
+      "periodic image. It is cutoff, or the cutoff of a d2 term when that is "
+      "larger.");
   sum.def(
       "components",
       [](PotHolder<rgpot::SumPot> &self) { return sum_components(self.slot()); },
@@ -1341,14 +1357,18 @@ NB_MODULE(_core, m) {
         std::vector<ChildSpec> specs;
         specs.reserve(terms.size());
         double cutoff = 0.0;
+        double image_cutoff = 0.0;
         for (auto item : terms) {
           auto name = nb::cast<std::string>(item.first);
           specs.push_back(child_spec_from(name, item.second));
           cutoff = std::max(cutoff, child_cutoff(specs.back()));
+          image_cutoff =
+              std::max(image_cutoff, child_image_cutoff(specs.back()));
         }
         new (self) PotHolder<rgpot::ExprPot>(
             [=] { return expr_from_specs(expression, specs); });
         self->set_cutoff(cutoff);
+        self->set_image_cutoff(image_cutoff);
       },
       nb::arg("expression"), nb::arg("terms"),
       "expression is a Lepton string; terms maps names to 'lj'/'morse'/"
@@ -1365,6 +1385,11 @@ NB_MODULE(_core, m) {
       "cell width the expression needs to exceed twice. A term with no such "
       "radius (d2, d2cpmd, d3, d4) counts 0, and an expression of only those "
       "is 0.");
+  expr.def_prop_ro(
+      "image_cutoff",
+      [](const PotHolder<rgpot::ExprPot> &self) { return self.image_cutoff(); },
+      "Largest distance, in Angstrom, at which a term counts a periodic "
+      "image. It is cutoff, or the cutoff of a d2 term when that is larger.");
   expr.def(
       "d_energy_d_term",
       [](PotHolder<rgpot::ExprPot> &self, const std::string &name) {
