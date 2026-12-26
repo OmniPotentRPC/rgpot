@@ -43,10 +43,7 @@ rocksdb = ">=10.9.1,<11"
 xxhash = ">=0.8.3,<0.9"
 
 [feature.xtb.dependencies]
-# With 6.8 the restart in XTBPot accepts a false electronic state for hot Si13.
-# Lift this bound when that is fixed: 6.7.1 has wrong GFN1 and GFN2 forces for a
-# bond that lies exactly along an axis, and 6.8.0 repairs them.
-xtb = ">=6.6.0,<6.8"
+xtb = ">=6.6.0,<7"
 
 # s-dftd3 C library. conda-forge name is simple-dftd3; pkg-config name
 # is s-dftd3. Do not pip-install a PyPI dftd3 stub.
