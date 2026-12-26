@@ -43730,6 +43730,8 @@ towncrier marker.
 
 A cancelled run of a pull request against `develop` no longer waits for a runner to do the `CI gate` job, so the run of the next push starts without waiting for it.
 
+Merging or closing a pull request now cancels its unfinished CI runs, which used to stay in the queue because no new push replaced them.
+
 A CMake project finds an rgpot that was built with Highway, which is the default. The installed package named `hwy::hwy` and did not look for it, so `find_package(rgpot)` failed. The package also asks for C++20, which the headers use.
 
 The CPMD pages describe in-process use. makePotential builds a

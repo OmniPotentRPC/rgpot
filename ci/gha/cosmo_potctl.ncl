@@ -147,7 +147,7 @@ in
 {
   name = "potctl Cosmopolitan APE",
   on = {
-    pull_request = { paths = cosmo_paths },
+    pull_request = { types = S.pr_types, paths = cosmo_paths },
     workflow_dispatch = {},
     push = { branches = ["main", "develop"], tags = ["*"], paths = cosmo_paths },
   },
@@ -157,6 +157,7 @@ in
   jobs = {
     "build-ape" = {
       name = "build potctl.com (cosmo)",
+      "if" = S.unless_closed,
       "runs-on" = P.ubuntu,
       "timeout-minutes" = 120,
       steps = [
