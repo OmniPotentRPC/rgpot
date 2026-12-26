@@ -268,6 +268,27 @@ def test_cell_none_makes_frames_far_apart_whole(tmp_path):
         assert_close(e, f, e_ref, f_ref, rel=1e-11)
 
 
+@pytest.mark.parametrize("layout", ["2025", "2026"])
+def test_cell_xy_is_open_along_z(tmp_path, layout):
+    """A slab that fills a box whose images along z would otherwise touch."""
+    x, box = dc.fcc(0.53, 3, jiggle=0.01, tilt=(0.3, 0.0, 0.0))
+    symbols = ["Ar"] * len(x)
+    tall = box.copy()
+    tall[2, 2] = 12.0
+    energies = {}
+    for cell in ("XY", "PERIODIC"):
+        shim = Shim(write_input(tmp_path / cell, "    POTENTIAL LJ\n    OPTIONS u0 0.0104 psi 3.4 "
+                                f"cutoff 8.0\n    CELL {cell}", symbols, x),
+                    tmp_path / f"{cell}.log")
+        # Atoms can come in any image along x and y.
+        energies[cell] = shim.step(x + box[0] - 2 * box[1], box, layout)
+        shim.close()
+    # The slab leaves the wrap of the reference alone.
+    e_ref, f_ref = reference(LJ, symbols, x + [0.0, 0.0, 4.0], tall)
+    assert_close(*energies["XY"], e_ref, f_ref, rel=1e-11)
+    assert energies["PERIODIC"][0] < e_ref - 10.0, "the images along z do not touch"
+
+
 def test_conversion_factors_match_gromacs():
     # GROMACS turns the Hartree back into kJ/mol with c_hartree2Kj * c_avogadro;
     # the library must hand back exactly the eV times rgpot's kJ/mol per eV.
@@ -296,8 +317,11 @@ def test_engine_route_matches_the_engine(tmp_path):
     assert_close(e, f, e_ref * dc.KJ_PER_EV, f_ref * dc.KJ_PER_EV * 10)
 
 
-def _bare_engine(path: Path, *, refuses_charge_spin: bool = False) -> Path:
-    """An engine library with no setter, or one that rejects charge/spin."""
+def _bare_engine(path: Path, *, refuses_charge_spin: bool = False, answer: str = "") -> Path:
+    """An engine library with no setter, or one that rejects charge/spin.
+
+    ``answer`` is C code that runs in rgpot_engine_force.
+    """
     cc = shutil.which("cc") or shutil.which("gcc")
     if cc is None:
         pytest.skip("needs a C compiler")
@@ -332,6 +356,7 @@ def _bare_engine(path: Path, *, refuses_charge_spin: bool = False) -> Path:
         "                       void *transform_user) {\n"
         "  (void)pot; (void)n_atoms; (void)positions; (void)atomic_nrs; (void)forces;\n"
         "  (void)energy; (void)variance; (void)box; (void)transform; (void)transform_user;\n"
+        f"  {answer}\n"
         "  return 0;\n"
         "}\n"
         + refusal
@@ -348,6 +373,15 @@ def test_engine_without_charge_spin_refuses_a_nondefault_charge(tmp_path):
     why = refused(tmp_path, f"    ENGINE {so}", charge=-1)
     assert "CHARGE 0 and MULTIPLICITY 1" in why
     assert "takes no charge or spin" in why
+
+
+@pytest.mark.parametrize("answer, why", [
+    ("*energy = 0.0 / 0.0;", "the energy is not finite"),
+    ("*energy = -1.0; forces[3 * n_atoms - 1] = 0.0 / 0.0;", "the forces are not finite"),
+])
+def test_an_engine_that_succeeds_without_finite_numbers_stops_the_run(tmp_path, answer, why):
+    so = _bare_engine(tmp_path / "libnan_engine.so", answer=answer)
+    assert f"({so}): {why}" in refused(tmp_path, f"    ENGINE {so}")
 
 
 def test_engine_spin_validation_failure_reports_the_backend_reason(tmp_path):
@@ -619,7 +653,7 @@ def refused(tmp_path: Path, rgpot: str | None, *, charges=None, charge=0, multip
     ("    OPTIONS u0 1", "exactly one of POTENTIAL and ENGINE"),
     ("    POTENTIAL LJ\n    CONFIG params.bin", "CONFIG belongs to ENGINE"),
     ("    ENGINE libnope_engine.so", "cannot open ENGINE libnope_engine.so"),
-    ("    POTENTIAL LJ\n    CELL SOMETIMES", "CELL is PERIODIC or NONE"),
+    ("    POTENTIAL LJ\n    CELL SOMETIMES", "CELL is PERIODIC, XY or NONE"),
     ("    POTENTIAL LJ\n    EMBEDDING ELECTROSTATIC", "EMBEDDING ELECTROSTATIC is not implemented"),
     ("    POTENTIAL LJ\n    POTENTIAL Morse", "POTENTIAL is given twice"),
     ("    POTENTIAL LJ\n    SPEED fast", "unknown &RGPOT keyword SPEED"),

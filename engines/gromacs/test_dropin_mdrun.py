@@ -217,6 +217,24 @@ def test_cell_none_rerun_of_frames_far_apart(tmp_path):
         assert abs(e - e_ref * dc.KJ_PER_EV) <= 1e-8 * abs(e_ref * dc.KJ_PER_EV)
 
 
+def test_cell_xy_with_two_walls(tmp_path):
+    symbols, x, box = argon()
+    mdp = {"pbc": "xy", "nwall": 2, "wall-atomtype": "Ar Ar", "wall-density": "1 1",
+           "wall-r-linpot": -1, "nsteps": 5, "dt": 0.004}
+    x[:, 2] = np.clip(x[:, 2], 0.01, box[2, 2] - 0.01)
+    dc.write_system(tmp_path, symbols=symbols, positions=x, box=box, mdp=mdp,
+                    qmi_text=dc.qmi(rgpot_section(LJ_AR, "    CELL XY")))
+    dc.run(GMX, tmp_path)
+    energy = dc.energies(GMX, tmp_path, "Quantum-En.")["Quantum En."]
+    frames = dc.read_trr(tmp_path / "md.trr")
+    assert len(frames) == len(energy) == 6
+    tall = np.diag([box[0, 0], box[1, 1], 12.0])
+    for e, frame in zip(energy, frames):
+        inside = dc.wrap(frame["x"] + [0.0, 0.0, 4.0], tall)
+        e_ref, f_ref = dc.rgpot_eval(EVAL, LJ_AR, symbols, inside * 10, tall * 10)
+        check(e, frame["f"], e_ref, f_ref)
+
+
 def nve(work: Path, symbols, x, box, spec, dt, nsteps, temperature):
     mdp = {"integrator": "md-vv", "nsteps": nsteps, "dt": dt, "continuation": "no",
            "gen-vel": "yes", "gen-temp": temperature, "gen-seed": 7, "nstxout": 0,

@@ -2,6 +2,7 @@
 // Copyright 2023--present rgpot developers
 
 #include "pot_spec.hpp"
+#include "finite_result.hpp"
 #include "potlibc_join.hpp"
 
 #include "rgpot/Born/BornPot.hpp"
@@ -430,6 +431,12 @@ EAMTableFormat tableFormat(const std::string &format, const std::string &path) {
 }
 #endif
 
+void requireFinite(const ForceInput &in, const ForceOut &out) {
+  if (const char *what = notFinite(out.energy, out.F, in.nAtoms)) {
+    throw std::runtime_error(what);
+  }
+}
+
 template <typename P, typename... A> Built own(A &&...args) {
   auto pot = std::make_unique<P>(std::forward<A>(args)...);
   const P *kernel = pot.get();
@@ -437,11 +444,13 @@ template <typename P, typename... A> Built own(A &&...args) {
   out.eval = [kernel](const ForceInput &in, ForceOut *res) {
     guardForceCall(in, res, kernelNeedsCell(*kernel));
     kernel->forceImpl(in, res);
+    requireFinite(in, *res);
   };
   if constexpr (PerAtomPotential<P>) {
     out.perAtom = [kernel](const ForceInput &in, ForceOut *res,
                            const PerAtomOut &atoms) {
       invokeForcePerAtom(*kernel, in, res, atoms);
+      requireFinite(in, *res);
     };
   }
   if constexpr (LocalPotential<P>) {
@@ -500,6 +509,7 @@ Built cpmd(const std::string &path) {
   Built out;
   out.eval = [kernel](const ForceInput &in, ForceOut *res) {
     kernel->forceImpl(in, res);
+    requireFinite(in, *res);
   };
   out.pot = std::move(pot);
   return out;

@@ -27,13 +27,15 @@
 //   ENGINE path            or an rgpot_engine_* library (UMA, Metatomic,
 //                          XTB, classical, ...)
 //   CONFIG path            the engine's Cap'n Proto params message
-//   CELL PERIODIC|NONE     the GROMACS box as the cell, or none
+//   CELL PERIODIC|XY|NONE  the GROMACS box as the cell, its x and y vectors
+//                          only (pbc = xy), or none
 //   EMBEDDING NONE         accept MM charges that do not act on QM atoms
 //
 // Errors cannot be returned through this API: the library prints
 // "rgpot-gromacs: ..." to stderr and to the output file GROMACS names, and
 // exits with status 1.
 
+#include "finite_result.hpp"
 #include "host_version.hpp"
 #include "libcp2k.h"
 #include "pot_spec.hpp"
@@ -75,7 +77,11 @@ namespace units = rgpot::gromacs;
 constexpr const char *kProg = "rgpot-gromacs";
 constexpr int kMaxEnvs = 16;
 
-enum class Cell { Default, Periodic, None };
+enum class Cell { Default, Periodic, Slab, None };
+
+const char *cellName(Cell cell) {
+  return cell == Cell::Periodic ? "PERIODIC" : cell == Cell::Slab ? "XY" : "NONE";
+}
 
 using EngineCreate = RgpotEnginePot *(*)(const void *, size_t, char *, size_t);
 using EngineDestroy = void (*)(RgpotEnginePot *);
@@ -284,10 +290,12 @@ void parseInput(Env *env, std::string *pdb_path) {
       const std::string v = upper(value);
       if (v == "PERIODIC") {
         env->cell = Cell::Periodic;
+      } else if (v == "XY") {
+        env->cell = Cell::Slab;
       } else if (v == "NONE") {
         env->cell = Cell::None;
       } else {
-        die(env, "&RGPOT CELL is PERIODIC or NONE, not %s", value.c_str());
+        die(env, "&RGPOT CELL is PERIODIC, XY or NONE, not %s", value.c_str());
       }
     } else if (key == "EMBEDDING") {
       if (upper(value) != "NONE") {
@@ -614,7 +622,7 @@ bool openPotential(Env *env) {
 
 void openBackend(Env *env) {
   env->periodic = env->engine_path.empty() ? openPotential(env) : openEngine(env);
-  if (env->cell == Cell::Periodic && !env->periodic) {
+  if ((env->cell == Cell::Periodic || env->cell == Cell::Slab) && !env->periodic) {
     die(env, "%s has free boundaries; use CELL NONE", env->backend.c_str());
   }
   if (env->charged_mm > 0 && !env->embedding_none) {
@@ -755,11 +763,12 @@ void evaluate(Env *env) {
   if (env->cell == Cell::Default) {
     env->cell = env->periodic && env->have_cell ? Cell::Periodic : Cell::None;
     if (env->log != nullptr) {
-      std::fprintf(env->log, "cell %s\n", env->cell == Cell::Periodic ? "PERIODIC" : "NONE");
+      std::fprintf(env->log, "cell %s\n", cellName(env->cell));
     }
   }
-  if (env->cell == Cell::Periodic && !env->have_cell) {
-    die(env, "CELL PERIODIC needs a GROMACS box; use pbc = xyz or CELL NONE");
+  if (env->cell != Cell::None && !env->have_cell) {
+    die(env, "CELL %s needs a GROMACS box; use pbc = %s or CELL NONE", cellName(env->cell),
+        env->cell == Cell::Slab ? "xy" : "xyz");
   }
   for (std::size_t i = 0; i < nq; ++i) {
     const double *p = &env->pos[3 * static_cast<std::size_t>(env->qm_index[i])];
@@ -769,7 +778,29 @@ void evaluate(Env *env) {
   }
 
   double box[9] = {};
-  if (env->cell == Cell::Periodic) {
+  if (env->cell == Cell::Slab) {
+    // The third vector of the cell is one of the library's own: wider than
+    // twice the slab plus the cutoff, so no pair reaches a periodic image.
+    double lo = env->xyz[2];
+    double hi = lo;
+    for (std::size_t i = 0; i < nq; ++i) {
+      lo = std::min(lo, env->xyz[3 * i + 2]);
+      hi = std::max(hi, env->xyz[3 * i + 2]);
+    }
+    const double height = std::max(100.0, 2.0 * (hi - lo + env->cutoff) + 10.0);
+    for (std::size_t i = 0; i < nq; ++i) {
+      double *x = &env->xyz[3 * i];
+      const double b = std::floor(x[1] / rows[1][1]);
+      x[0] -= b * rows[1][0];
+      x[1] -= b * rows[1][1];
+      x[0] -= std::floor(x[0] / rows[0][0]) * rows[0][0];
+      x[2] += 0.5 * (height - lo - hi);
+    }
+    box[0] = rows[0][0];
+    box[3] = rows[1][0];
+    box[4] = rows[1][1];
+    box[8] = height;
+  } else if (env->cell == Cell::Periodic) {
     for (std::size_t i = 0; i < nq; ++i) {
       double s[3];
       scaled(inv, &env->xyz[3 * i], s);
@@ -845,6 +876,9 @@ void evaluate(Env *env) {
       die(env, "step %ld: %s returned %d: %s", env->evaluated, env->backend.c_str(), status,
           text);
     }
+    if (const char *what = rgpot::spec::notFinite(energy, env->qm_forces.data(), nq)) {
+      die(env, "step %ld: %s: %s", env->evaluated, env->backend.c_str(), what);
+    }
   } else {
     rgpot::ForceInput in{nq, env->xyz.data(), env->qm_z.data(), box};
     rgpot::ForceOut out{env->qm_forces.data(), 0.0, 0.0, {}, 0};
@@ -857,9 +891,6 @@ void evaluate(Env *env) {
           env->backend.c_str());
     }
     energy = out.energy;
-  }
-  if (!std::isfinite(energy)) {
-    die(env, "step %ld: %s returned a non-finite energy", env->evaluated, env->backend.c_str());
   }
 
   std::fill(env->forces.begin(), env->forces.end(), 0.0);
@@ -913,7 +944,7 @@ void create(force_env_t *out, const char *input, const char *output) {
                  env->backend.c_str(), env->natoms, nq, env->nmm, env->charged_mm, env->charge,
                  env->multiplicity);
     if (env->cell != Cell::Default) {
-      std::fprintf(env->log, "cell %s\n", env->cell == Cell::Periodic ? "PERIODIC" : "NONE");
+      std::fprintf(env->log, "cell %s\n", cellName(env->cell));
     }
     std::fflush(env->log);
   }
