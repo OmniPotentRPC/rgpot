@@ -154,8 +154,11 @@ a self-consistent state tens of eV below the physical one. xtb 6.8.0 can
 reach such a state from its own guess too. A GFN1 or GFN2 result with a
 gap below 1 eV and more than 1.5 e on one atom therefore goes through the
 rescue as well. It is refused as an SCC failure unless every start that
-converges confirms it. `TBLitePot` replaces its result object after a
-failed SCF for the same reason.
+converges confirms it. A result with more than two extra electrons on one
+atom goes through it at any gap, with starts from the wavefunction of the
+slightly stretched molecule, and is refused when no start leads elsewhere.
+`TBLitePot` replaces its result object after a failed SCF for the same
+reason.
 
 The C engine ABI (`CppCore/rgpot/XTBPot/xtb_c_abi.h`, each declared with
 `RGPOT_XTB_API`) has the same controls:

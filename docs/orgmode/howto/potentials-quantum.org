@@ -131,14 +131,21 @@ These are the steps the source takes in =CppCore/rgpot/XTBPot/XTBPot.cc=:
   With GFN1-xTB and GFN2-xTB, a state with a HOMO-LUMO gap below 1 eV and more
   than 1.5 e on one atom is doubtful.
   Clusters without a gap have such solutions 40 to 60 eV below the physical one.
+  A state with more than two extra electrons on one atom is doubtful at any gap.
+  A cluster of nine magnesium atoms has one 640 eV below the physical state, with
+  a gap of 2.7 eV.
 - After an unconverged pass or a doubtful state the source tries 2000 K, 3000 K,
   5000 K, 7000 K, 10000 K and 1000 K in turn, skipping a rung that is not above
   =electronic_temperature=.
   Each rung starts from fresh results and is followed by a pass at the
   configured temperature.
+  Once a state has more than two extra electrons on an atom, the source also
+  starts from the wavefunction of the same molecule stretched by 10 % and by
+  20 %, because atoms that sit too close cause such a state.
   The first rung that converges to a state that is not doubtful ends the ladder.
   A doubtful state is returned only when at least three starts reach it and none
   reaches another energy.
+  One with more than two extra electrons on an atom is never returned.
   Otherwise the call throws =rgpot::SccNotConverged=, and its message gives the
   charge and the energy of the refused state.
   The energy returned is that of the configured temperature.

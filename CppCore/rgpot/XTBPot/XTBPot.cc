@@ -86,8 +86,17 @@ bool sccUnconverged(const std::string &message) {
 // atoms above the charge limit, and its gap keeps it out of the check.
 constexpr double kDoubtfulCharge = 1.5; // e
 constexpr double kDoubtfulGap = 1.0;    // eV
-// A doubtful state stands when this many starts reach it and none reaches
-// another energy.
+// The most negative atom in the true states of about 75 molecules, ionic ones
+// included, is the phosphorus of K3P with -1.7 e. A false state can go far
+// beyond, also with a wide gap (-6.3 e and 2.7 eV on Mg9), so this limit
+// holds at any gap and no number of starts confirms such a state.
+constexpr double kMostExtraElectrons = 2.0;
+// Atoms that sit too close cause it, so the wavefunction of the molecule
+// stretched by these factors is the first guess tried against it.
+constexpr double kStretches[] = {1.1, 1.2};
+constexpr double kStretchedTemperature = 2000.0; // K
+// Any other doubtful state stands when this many starts reach it and none
+// reaches another energy.
 constexpr int kAgreeingStarts = 3;
 constexpr double kSameEnergy = 1e-3; // eV
 
@@ -271,7 +280,7 @@ bool XTBPot::doubtfulState(double *charge) const {
   const bool iterates_charges = m_config.method == GFNMethod::GFN1xTB ||
                                 m_config.method == GFNMethod::GFN2xTB;
   const size_t n = m_pos_bohr.size() / 3;
-  if (!iterates_charges || n < 2 || !(frontierGap() < kDoubtfulGap))
+  if (!iterates_charges || n < 2)
     return false;
   std::vector<double> charges(n);
   xtb_getCharges(m_env, m_res, charges.data());
@@ -279,14 +288,17 @@ bool XTBPot::doubtfulState(double *charge) const {
     clearError(m_env);
     return false;
   }
-  const double largest = *std::max_element(
-      charges.begin(), charges.end(),
-      [](double a, double b) { return std::abs(a) < std::abs(b); });
-  if (!(std::abs(largest) > kDoubtfulCharge))
-    return false;
+  const auto [low, high] = std::minmax_element(charges.begin(), charges.end());
+  const double largest = impossibleCharge(*low) || -*low > *high ? *low : *high;
   if (charge)
     *charge = largest;
-  return true;
+  return impossibleCharge(largest) ||
+         (std::abs(largest) > kDoubtfulCharge && frontierGap() < kDoubtfulGap);
+}
+
+bool XTBPot::impossibleCharge(double charge) const {
+  // An anion may carry its own charge on one atom as well.
+  return charge < std::min(m_config.charge, 0.0) - kMostExtraElectrons;
 }
 
 bool XTBPot::rescueScc(bool converged, std::string *error) const {
@@ -310,7 +322,9 @@ bool XTBPot::rescueScc(bool converged, std::string *error) const {
   double lowest = std::numeric_limits<double>::infinity();
   double highest = -lowest;
   int doubtful = 0;
+  bool impossible = false;
   const auto note_doubtful = [&] {
+    impossible = impossible || impossibleCharge(charge);
     double hartree = 0.0;
     xtb_getEnergy(m_env, m_res, &hartree);
     lowest = std::min(lowest, hartree * HARTREE_TO_EV);
@@ -325,8 +339,39 @@ bool XTBPot::rescueScc(bool converged, std::string *error) const {
     return smeared && singlepoint(nullptr);
   };
 
-  if (converged && doubtfulState(&charge))
+  const auto cooled_from_stretched = [&](double factor) {
+    std::vector<double> stretched(m_pos_bohr);
+    for (double &x : stretched)
+      x *= factor;
+    freshResults();
+    xtb_updateMolecule(m_env, m_mol, stretched.data(), nullptr);
+    xtb_setElectronicTemp(m_env, m_calc,
+                          std::max(configured, kStretchedTemperature));
+    const bool smeared = singlepoint(nullptr);
+    xtb_setElectronicTemp(m_env, m_calc, configured);
+    xtb_updateMolecule(m_env, m_mol, m_pos_bohr.data(), nullptr);
+    return smeared && singlepoint(nullptr);
+  };
+  bool stretching = false;
+  const auto stretched_helps = [&] {
+    if (!impossible || stretching)
+      return false;
+    stretching = true;
+    for (double factor : kStretches) {
+      if (!cooled_from_stretched(factor))
+        continue;
+      if (!doubtfulState(&charge))
+        return true;
+      note_doubtful();
+    }
+    return false;
+  };
+
+  if (converged && doubtfulState(&charge)) {
     note_doubtful();
+    if (stretched_helps())
+      return true;
+  }
   double confirmed_from = 0.0;
   for (double hot : ladder) {
     if (!(hot > configured) || !cooled_from(hot))
@@ -335,18 +380,20 @@ bool XTBPot::rescueScc(bool converged, std::string *error) const {
       return true;
     note_doubtful();
     confirmed_from = hot;
+    if (stretched_helps())
+      return true;
   }
   if (doubtful == 0)
     return false;
-  if (doubtful >= kAgreeingStarts && highest - lowest < kSameEnergy &&
-      cooled_from(confirmed_from))
+  if (!impossible && doubtful >= kAgreeingStarts &&
+      highest - lowest < kSameEnergy && cooled_from(confirmed_from))
     return true;
   if (error) {
     char text[256];
     std::snprintf(text, sizeof(text),
                   "xTB Error: the SCC reached only states with a charge of "
-                  "%.2f e on one atom and no gap, at %.3f eV and above, and "
-                  "the starts from smeared occupations do not confirm one",
+                  "%.2f e on one atom, at %.3f eV and above, and the other "
+                  "starts lead to no trustworthy one",
                   charge, lowest);
     *error = text;
   }

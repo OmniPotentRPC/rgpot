@@ -1327,12 +1327,17 @@ Every single point has =max_iterations= SCC iterations.
 A GFN1-xTB or GFN2-xTB result with a HOMO-LUMO gap below 1 eV and more than
 1.5 e on one atom is doubtful, because clusters without a gap have such
 solutions far below the physical energy.
+A result with more than two extra electrons on one atom, not counting the charge
+of an anion, is doubtful at any gap.
 An SCC that does not converge or ends in a doubtful state is retried at 2000,
 3000, 5000, 7000, 10000 and 1000 K (those above the configured temperature) and
 then evaluated again at the configured temperature, until a result is not
 doubtful.
+Once more than two extra electrons sit on an atom, the wavefunctions of the
+molecule stretched by 10 % and by 20 % are tried as well.
 A doubtful state is returned only when at least three starts reach it and none
 reaches another energy.
+One with more than two extra electrons on an atom is never returned.
 The build option is =-Dwith_xtb=true=.
 
 *** =rgpot::XTBPot::reset=

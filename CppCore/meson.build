@@ -3934,6 +3934,14 @@ if get_option('with_tests')
         # OpenMP threads spin while waiting. Beside other tests they slow a
         # hot cluster SCC by more than a hundredfold.
         xtb_test_env.set('OMP_NUM_THREADS', '1')
+        # xtb before 6.8.0 reads the parameters of GFN0 from a file and looks
+        # for it in XTBPATH, which the conda package does not set.
+        if xtb_dep.version().version_compare('<6.8')
+            xtb_test_env.set(
+                'XTBPATH',
+                xtb_dep.get_variable('prefix') / 'share' / 'xtb',
+            )
+        endif
         # Glibc and dyld snapshot the loader path at exec. setenv inside a
         # Catch process does not make the bare soname visible, so the test
         # environment (and the binary rpath below) publish xtb_engine_dir
