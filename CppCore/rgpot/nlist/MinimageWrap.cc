@@ -1,23 +1,28 @@
 // MIT License
 // Copyright 2023--present rgpot developers
 //
-// The minimage loader and rgpot_minimage_wrap. The library is reached
-// through the operations table of minimage.h; see MinimageDetail.hpp for
-// why this file uses no std::string.
+// The minimage loader, rgpot_minimage_wrap and rgpot_minimage_nearest. The
+// library is reached through the operations table of minimage.h; see
+// MinimageDetail.hpp for why this file uses no std::string.
 
 #include "rgpot/nlist/MinimageDetail.hpp"
+#include "rgpot/nlist/MinimumImage.hpp"
 #include "rgpot/nlist/rgpot_minimage.h"
 
 #include "rgpot/plugin/DynLib.hpp"
 
 #include "minimage.h"
 
+#include <algorithm>
+#include <cmath>
 #include <cstdarg>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
 #include <atomic>
 #include <mutex>
+#include <stdexcept>
+#include <vector>
 
 namespace {
 
@@ -292,9 +297,48 @@ void minimageDescribe(char *out, std::size_t cap) noexcept {
 
 } // namespace rgpot::nlist::detail
 
+namespace {
+
+/// The lattice of `cell9`, open along each axis whose `periodic` is zero.
+int32_t openLattice(const minimage_ops &ops, const double *cell9, const int32_t *periodic,
+                    minimage_lattice **out) {
+  const uint32_t mask[3] = {periodic[0] != 0 ? 1u : 0u, periodic[1] != 0 ? 1u : 0u,
+                            periodic[2] != 0 ? 1u : 0u};
+  const double origin[3] = {0.0, 0.0, 0.0};
+  return ops.lattice_general(cell9, mask, origin, out);
+}
+
+bool missingArgument(const double *cell9, const int32_t *periodic, const double *diffs, size_t n,
+                     const double *out) {
+  return cell9 == nullptr || periodic == nullptr ||
+         (n > 0 && (diffs == nullptr || out == nullptr));
+}
+
+/// rgpot_minimage_nearest without a minimage library.
+int32_t nearestWithoutLibrary(const double *cell9, const int32_t *periodic, const double *diffs,
+                              size_t n, double *out) {
+  try {
+    const rgpot::nlist::MinimumImage image(cell9,
+                                           {periodic[0] != 0, periodic[1] != 0, periodic[2] != 0});
+    // A fold can throw, and `out` is written only when none did.
+    std::vector<double> found(diffs, diffs + 3 * n);
+    for (size_t i = 0; i < n; ++i) {
+      image.fold(found[3 * i], found[3 * i + 1], found[3 * i + 2]);
+    }
+    std::copy(found.begin(), found.end(), out);
+    return MINIMAGE_STATUS_OK;
+  } catch (const std::invalid_argument &) {
+    return MINIMAGE_STATUS_BAD_CELL;
+  } catch (...) {
+    return MINIMAGE_STATUS_ERROR;
+  }
+}
+
+} // namespace
+
 extern "C" int32_t rgpot_minimage_wrap(const double *cell9, const int32_t *periodic,
                                        const double *diffs, size_t n, double *out) {
-  if (cell9 == nullptr || periodic == nullptr || (n > 0 && (diffs == nullptr || out == nullptr))) {
+  if (missingArgument(cell9, periodic, diffs, n, out)) {
     return MINIMAGE_STATUS_NULL_POINTER;
   }
   if (!rgpot::nlist::detail::minimageLoad()) {
@@ -302,11 +346,8 @@ extern "C" int32_t rgpot_minimage_wrap(const double *cell9, const int32_t *perio
   }
   // Loaded once and never replaced: the table is read without the lock.
   const minimage_ops &ops = state().ops;
-  const uint32_t mask[3] = {periodic[0] != 0 ? 1u : 0u, periodic[1] != 0 ? 1u : 0u,
-                            periodic[2] != 0 ? 1u : 0u};
-  const double origin[3] = {0.0, 0.0, 0.0};
   minimage_lattice *lattice = nullptr;
-  const int32_t built = ops.lattice_general(cell9, mask, origin, &lattice);
+  const int32_t built = openLattice(ops, cell9, periodic, &lattice);
   if (built != MINIMAGE_STATUS_OK) {
     return built;
   }
@@ -316,6 +357,31 @@ extern "C" int32_t rgpot_minimage_wrap(const double *cell9, const int32_t *perio
     // is the minimum image.
     status = ops.lattice_nearest_diffs(lattice, diffs, n, out);
   }
+  ops.lattice_free(lattice);
+  return status;
+}
+
+extern "C" int32_t rgpot_minimage_nearest(const double *cell9, const int32_t *periodic,
+                                          const double *diffs, size_t n, double *out) {
+  if (missingArgument(cell9, periodic, diffs, n, out)) {
+    return MINIMAGE_STATUS_NULL_POINTER;
+  }
+  // Neither search reports a vector that is not finite before it writes.
+  for (size_t k = 0; k < 3 * n; ++k) {
+    if (!std::isfinite(diffs[k])) {
+      return MINIMAGE_STATUS_ERROR;
+    }
+  }
+  if (!rgpot::nlist::detail::minimageLoad()) {
+    return nearestWithoutLibrary(cell9, periodic, diffs, n, out);
+  }
+  const minimage_ops &ops = state().ops;
+  minimage_lattice *lattice = nullptr;
+  const int32_t built = openLattice(ops, cell9, periodic, &lattice);
+  if (built != MINIMAGE_STATUS_OK) {
+    return built;
+  }
+  const int32_t status = ops.lattice_nearest_diffs(lattice, diffs, n, out);
   ops.lattice_free(lattice);
   return status;
 }

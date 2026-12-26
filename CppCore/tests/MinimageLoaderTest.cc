@@ -1,13 +1,14 @@
 // MIT License
 // Copyright 2023--present rgpot developers
 //
-// The loader of the minimage library and the wrap librgpot exports.
-// [loaded] runs where a library can be found and checks the report and
-// the wraps. [missing] runs with RGPOT_MINIMAGE_LIBRARY naming a file
+// The loader of the minimage library and the wrap and nearest image
+// librgpot exports. [loaded] runs where a library can be found and checks
+// the report, the wraps and the nearest images. [missing] runs with RGPOT_MINIMAGE_LIBRARY naming a file
 // that does not exist. The platform's minimage library beside this
 // executable is held aside for that case. The test checks the one
 // error the loader raises then.
 
+#include <algorithm>
 #include <cmath>
 #include <cstdint>
 #include <cstdlib>
@@ -24,7 +25,73 @@ using Catch::Matchers::WithinAbs;
 
 namespace {
 constexpr std::int32_t kEvery[3] = {1, 1, 1};
+
+/// One lattice written with short and with slanted vectors gives the
+/// lengths of the shortest of 9^3 explicit images.
+void checkNearestImages() {
+  const double cell[9] = {8, 0, 0, 3.1, 7, 0, -2.2, 2.9, 9};
+  const double diffs[12] = {4.2, 3.4, 4.4, -5.9, 1.7, 8.8, 21.5, -13.2, 30.1, 0.1, 0.2, -0.3};
+  for (const int slant : {0, 1, -2, 7, 1000}) {
+    CAPTURE(slant);
+    double written[9];
+    for (int x = 0; x < 3; ++x) {
+      written[x] = cell[x];
+      written[3 + x] = cell[3 + x] + slant * cell[x];
+      written[6 + x] = cell[6 + x] - slant * cell[3 + x];
+    }
+    double out[12];
+    REQUIRE(rgpot_minimage_nearest(written, kEvery, diffs, 4, out) == 0);
+    for (int v = 0; v < 4; ++v) {
+      double best = INFINITY;
+      double miss = INFINITY;
+      for (int i = -9; i <= 9; ++i) {
+        for (int j = -9; j <= 9; ++j) {
+          for (int k = -9; k <= 9; ++k) {
+            double length = 0;
+            double off = 0;
+            for (int x = 0; x < 3; ++x) {
+              const double d =
+                  diffs[3 * v + x] + i * cell[x] + j * cell[3 + x] + k * cell[6 + x];
+              length += d * d;
+              off += (d - out[3 * v + x]) * (d - out[3 * v + x]);
+            }
+            best = std::min(best, std::sqrt(length));
+            miss = std::min(miss, std::sqrt(off));
+          }
+        }
+      }
+      CHECK_THAT(std::hypot(out[3 * v], out[3 * v + 1], out[3 * v + 2]), WithinAbs(best, 1e-8));
+      CHECK_THAT(miss, WithinAbs(0.0, 1e-8));
+    }
+  }
+
+  // An open axis keeps its component.
+  const std::int32_t slab[3] = {1, 1, 0};
+  const double sheared[9] = {10, 0, 0, 92, 10, 0, 0, 0, 10};
+  double inplace[3] = {12.5, 10.5, 25};
+  REQUIRE(rgpot_minimage_nearest(sheared, slab, inplace, 1, inplace) == 0);
+  CHECK_THAT(inplace[0], WithinAbs(0.5, 1e-12));
+  CHECK_THAT(inplace[1], WithinAbs(0.5, 1e-12));
+  CHECK(inplace[2] == 25);
+
+  // Refused, with `out` left alone.
+  const double flat[9] = {10, 0, 0, 10, 0, 0, 0, 0, 10};
+  const double nan[6] = {1, 2, 3, 4, NAN, 6};
+  double out[6] = {7, 7, 7, 7, 7, 7};
+  CHECK(rgpot_minimage_nearest(flat, kEvery, diffs, 1, out) > 0);
+  CHECK(rgpot_minimage_nearest(cell, kEvery, nan, 2, out) > 0);
+  CHECK(rgpot_minimage_nearest(nullptr, kEvery, diffs, 1, out) < 0);
+  CHECK(rgpot_minimage_nearest(cell, kEvery, diffs, 1, nullptr) < 0);
+  for (const double v : out) {
+    CHECK(v == 7);
+  }
+}
 } // namespace
+
+TEST_CASE("the nearest image does not depend on how the lattice is written", "[loaded]") {
+  checkNearestImages();
+  CHECK(rgpot::nlist::minimageLoaded());
+}
 
 TEST_CASE("the loaded minimage library reports a verified ABI stamp", "[loaded]") {
   const std::string status = rgpot::nlist::minimageStatus();
@@ -124,6 +191,9 @@ TEST_CASE("a wrap without a minimage library names what was tried", "[missing]")
   double out[3] = {7, 7, 7};
   CHECK(rgpot_minimage_wrap(ortho, kEvery, diffs, 1, out) == -1);
   CHECK(out[0] == 7);
+  // The nearest image needs no library.
+  checkNearestImages();
+  CHECK_FALSE(rgpot::nlist::minimageLoaded());
 
   std::string message;
   try {

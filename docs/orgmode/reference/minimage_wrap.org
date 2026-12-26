@@ -4,9 +4,9 @@
 
 * Minimum-image wrap C ABI
 
-=CppCore/rgpot/nlist/rgpot_minimage.h= declares one function, which =librgpot=
-exports.
-It calls the minimage library, which =librgpot= loads at run time the way it
+=CppCore/rgpot/nlist/rgpot_minimage.h= declares two functions, which =librgpot=
+exports: a wrap and a nearest image.
+Both call the minimage library, which =librgpot= loads at run time the way it
 loads linkcell
 ([[file:../explanation/neighbour-lists.org][Neighbour list design]]): the build
 needs the header alone,
@@ -14,7 +14,7 @@ needs the header alone,
 names, and neither cargo nor a minimage library.
 The calls go through the operations table of that header.
 The loader uses no =std::string=, so the Fortran kernels, which reach it through
-=rgpot_minimage_wrap=, link it into a static program on MinGW, where the C++20
+these functions, link it into a static program on MinGW, where the C++20
 members of =std::string= would otherwise be defined twice.
 The loader tries, in order, the path given to
 =rgpot::nlist::setMinimageLibrary=, the path in =RGPOT_MINIMAGE_LIBRARY=, and
@@ -29,20 +29,20 @@ Setting =RGPOT_MINIMAGE_REPORT= prints that line to standard error when the
 library is loaded.
 The declarations are in =rgpot/nlist/Minimage.hpp=.
 
-The function does not convert units.
+The functions do not convert units.
 Cells and difference vectors share the caller's length unit.
 =cell9= is nine doubles, the lattice vectors as rows:
 =ax ay az bx by bz cx cy cz=.
 
 ** Callers
 
-The Fortran water-H kernel, =CppCore/rgpot/fortran/rgpot_water_h.f90=, wraps its
-legs with =rgpot_minimage_wrap=.
-On a sheared cell it keeps that result only when it is shorter than half the
-smallest face width, and otherwise uses its 26-image scan.
-A nonzero return, a cell minimage refuses or no library to load, sends every leg
-to that scan, so the kernel needs no minimage library to run.
-=CppCore/tests/MinimageLoaderTest.cc= checks the loader and the wraps.
+The Fortran water-H kernel, =CppCore/rgpot/fortran/rgpot_water_h.f90=, takes its
+legs from =rgpot_minimage_wrap= in an orthorhombic cell and from
+=rgpot_minimage_nearest= in a sheared one, or when the wrap returns nonzero.
+The GROMACS library, =engines/gromacs/rgpot_gromacs.cpp=, keeps the atoms of a
+=CELL NONE= region whole with =rgpot_minimage_nearest=.
+Neither needs a minimage library to run.
+=CppCore/tests/MinimageLoaderTest.cc= checks the loader and both functions.
 
 ** Functions
 
@@ -72,6 +72,29 @@ int32_t rgpot_minimage_wrap(const double *cell9, const int32_t *periodic,
   A positive =MINIMAGE_STATUS_*= code for a cell minimage refuses,
   =MINIMAGE_STATUS_BAD_CELL= (2) for a singular one; -1 when no minimage library
   can be loaded; another negative code for a null =cell9= or =periodic=, or a
+  null =diffs= or =out= with =n > 0=.
+
+*** =rgpot_minimage_nearest=
+
+#+attr_rgpot: signature
+#+begin_src c
+int32_t rgpot_minimage_nearest(const double *cell9, const int32_t *periodic,
+                               const double *diffs, size_t n, double *out);
+#+end_src
+
+- Inputs :: those of =rgpot_minimage_wrap=.
+- Units :: =cell9=, =diffs= and =out= share the caller's length unit.
+- Outputs :: =out= receives, for each vector, the shortest one that differs from
+  it by whole lattice vectors of the periodic axes, and the call returns 0.
+  The length does not depend on which vectors span the lattice.
+  A cell and the same lattice with 1000 a added to b give the same lengths up to
+  rounding.
+  Two images of equal length are a tie, and either may be returned.
+  When no minimage library can be loaded the search is
+  =rgpot::nlist::MinimumImage=, which is part of =librgpot=.
+- Errors :: =out= is not written.
+  A positive =MINIMAGE_STATUS_*= code for a cell without a volume or a vector
+  that is not finite; a negative code for a null =cell9= or =periodic=, or a
   null =diffs= or =out= with =n > 0=.
 
 ** Wrapping a difference vector

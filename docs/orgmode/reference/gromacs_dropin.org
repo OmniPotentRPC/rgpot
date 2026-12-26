@@ -87,9 +87,10 @@ as the cell, triclinic or not.
 GROMACS 2024 and 2025 send the box transposed and 2026 does not; a GROMACS box
 is lower triangular, so the library tells the two apart from the zeros.
 =CELL NONE=, the default for a potential with free boundaries, keeps each QM
-atom at the image nearest its previous position, so a molecule split by the box
-stays whole, and centres the region in a cube with sides of at least 100
-Angstrom and of twice the region's extent plus the cutoff plus 10 Angstrom.
+atom at the image nearest its previous position, whatever the shape of the box.
+A molecule split by the box stays whole.
+The region is centred in a cube with sides of at least 100 Angstrom and of twice
+the region's extent plus the cutoff plus 10 Angstrom.
 
 ** Limits
 

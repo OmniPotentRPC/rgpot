@@ -975,12 +975,12 @@ if not get_option('with_rpc_client_only')
         )
     endif
 
-    # The rgpot_* exports of the umbrella: 79 from the C++ side (two
+    # The rgpot_* exports of the umbrella: 80 from the C++ side (two
     # Muller-Brown entry points, three collinear LEPS entry points, 22 MD
-    # session entry points, rgpot_lammpc_potential, rgpot_minimage_wrap and
-    # rgpot_meam_energy_forces among them), plus the public C ABI of
-    # rgpot-core when the public object above is linked: 133 in all,
-    # 141 with rpc. No other name of the Rust archive is exported.
+    # session entry points, rgpot_lammpc_potential, rgpot_minimage_wrap,
+    # rgpot_minimage_nearest and rgpot_meam_energy_forces among them), plus
+    # the public C ABI of rgpot-core when the public object above is linked:
+    # 134 in all, 142 with rpc. No other name of the Rust archive is exported.
     if (
         get_option('with_rust_core')
         and host_machine.system() in ['linux', 'darwin']
@@ -1059,7 +1059,8 @@ if not get_option('with_rpc_client_only')
                 meson.project_version(),
             ),
         ]
-        # Fortran water-H calls rgpot_minimage_wrap, which librgpot exports.
+        # Fortran water-H calls rgpot_minimage_wrap and rgpot_minimage_nearest,
+        # which librgpot exports.
         _engine_deps = _deps_sans_core + [
             capnp_rpc_dep,
             ptlrpc_dep,
@@ -2883,7 +2884,7 @@ if get_option('with_tests')
             continue
         endif
         # The fused-scan oracles are plain multiplies and adds, the same
-        # form as the cluster kernel and the Fortran 26-image wrap. Apple
+        # form as the cluster kernel. Apple
         # Clang fuses those products unless contraction is off, and the
         # sums then miss by an ulp. ReducedPair.cc is built unfused, and
         # its test compares exactly against the same expressions.
