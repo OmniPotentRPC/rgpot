@@ -1511,9 +1511,9 @@ It names the open axes of `pbc` beside the cell, and what follows depends on
 what the server says in `Capabilities.openAxes`:
 
 - `supported`: no atom meets an image across an open axis.
-  `LJPot`, `MorsePot`, `BuckinghamPot`, `StillingerWeberSi`, `ZBLPot`,
-  `MiePot`, `BornPot` and `D2Pot` widen an open axis by their cutoff, and a
-  composite of such terms does the same.
+  `LJPot`, `MorsePot`, `BuckinghamPot`, `StillingerWeberSi`, `ZBLPot`, `MiePot`,
+  `BornPot` and `D2Pot` widen an open axis by their cutoff, and a composite of
+  such terms does the same.
 - `simulationBox`: the server solves its equations in the cell, whatever `pbc`
   says.
   CPMD, CP2K and QMC servers do.
@@ -6368,8 +6368,8 @@ Atomic numbers are not read.
 
 The values are the defaults of `LJConfig` in
 `CppCore/rgpot/LennardJones/LJPot.hpp`.
-When `configure()` replaces a served `LJPot` or `LJClusterPot`, a
-`switchWidth` of 0 on the wire keeps the switch of the pot being replaced.
+When `configure()` replaces a served `LJPot` or `LJClusterPot`, a `switchWidth`
+of 0 on the wire keeps the switch of the pot being replaced.
 Each field has an option of the same name in
 `pair_coeff` and `rgpot-eval` (`engines/pot_spec.cpp`), where `cutoff` defaults
 to the host's cutoff.
@@ -32421,8 +32421,8 @@ With `potserv <port> LJ` or `LJCluster`, pass `configure` with the `lj` arm.
 The server rebuilds the pot from `u0`, `psi`, `cutoff` and `tailCorrection`.
 A `switchWidth` of 0 on the wire keeps the switch of the pot being replaced.
 `LJCluster` has free boundaries and refuses `tailCorrection`.
-A `u0`, `psi` or `cutoff` that is not finite and positive gets `ok=false`
-and leaves the pot as it was.
+A `u0`, `psi` or `cutoff` that is not finite and positive gets `ok=false` and
+leaves the pot as it was.
 
 ### Morse arm (`PotentialConfig.morse` / `MorseParams`)
 

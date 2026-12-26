@@ -264,8 +264,8 @@ With =potserv <port> LJ= or =LJCluster=, pass =configure= with the =lj= arm.
 The server rebuilds the pot from =u0=, =psi=, =cutoff= and =tailCorrection=.
 A =switchWidth= of 0 on the wire keeps the switch of the pot being replaced.
 =LJCluster= has free boundaries and refuses =tailCorrection=.
-A =u0=, =psi= or =cutoff= that is not finite and positive gets =ok=false=
-and leaves the pot as it was.
+A =u0=, =psi= or =cutoff= that is not finite and positive gets =ok=false= and
+leaves the pot as it was.
 
 ** Morse arm (=PotentialConfig.morse= / =MorseParams=)
 

@@ -75,8 +75,8 @@ Atomic numbers are not read.
 
 The values are the defaults of =LJConfig= in
 =CppCore/rgpot/LennardJones/LJPot.hpp=.
-When =configure()= replaces a served =LJPot= or =LJClusterPot=, a
-=switchWidth= of 0 on the wire keeps the switch of the pot being replaced.
+When =configure()= replaces a served =LJPot= or =LJClusterPot=, a =switchWidth=
+of 0 on the wire keeps the switch of the pot being replaced.
 Each field has an option of the same name in
 =pair_coeff= and =rgpot-eval= (=engines/pot_spec.cpp=), where =cutoff= defaults
 to the host's cutoff.
