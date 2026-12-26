@@ -143,6 +143,30 @@ def pytest_configure(config) -> None:
     import repo_data
 
     repo_data.PYTEST_ROOT = Path(config.rootpath).resolve()
+    _warm_scipy_linalg()
+
+
+def _warm_scipy_linalg() -> None:
+    """Fill SciPy's BLAS and LAPACK lookups before parallel test threads start.
+
+    On free-threaded CPython 3.13, the first lookups from several
+    pytest-run-parallel threads have stalled inside SciPy's memoized getter.
+    """
+    try:
+        import numpy as np
+        from scipy.linalg import expm_frechet, logm
+        from scipy.linalg.blas import get_blas_funcs
+        from scipy.linalg.lapack import get_lapack_funcs
+    except ImportError:
+        return
+    eye = np.eye(3)
+    ones = np.ones((3, 3)) * 0.1
+    expm_frechet(eye, ones)
+    logm(eye)
+    for name in ("gemm", "gemv", "dot", "axpy"):
+        get_blas_funcs(name, (eye, ones))
+    for name in ("gesv", "getrf", "getrs", "geev", "syev", "gels"):
+        get_lapack_funcs(name, (eye, ones))
 
 
 @pytest.fixture

@@ -2221,3 +2221,4 @@ Capabilities.OpenAxisSupport @0 enumerant unknown - upstream
 Capabilities.OpenAxisSupport @1 enumerant unsupported - upstream
 Capabilities.OpenAxisSupport @2 enumerant supported - upstream
 Capabilities.OpenAxisSupport @3 enumerant simulationBox - upstream
+LennardJonesParams @4 field tailCorrection :Bool upstream

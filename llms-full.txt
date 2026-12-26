@@ -45937,6 +45937,9 @@ A result cache no longer answers one potential with the result of another that h
 
 With the result cache on, rgpot now links when RocksDB needs a newer libstdc++ than the compiler has, as conda's RocksDB does with GCC 13. The build then takes the libstdc++ that lies beside RocksDB. Meson and CMake stopped at `undefined reference to __cxa_call_terminate@CXXABI_1.3.15` before.
 
+The classical engine now takes the `switchWidth` of a Lennard-Jones arm, so its
+energy matches the `LJPot` or `LJClusterPot` built from the same settings.
+
 Merging or closing a pull request now cancels its unfinished CI runs, which used to stay in the queue because no new push replaced them.
 
 The CMake `frontend_consumer_test` now uses the same `-ffp-contract=off` flag that Meson passes through `rgpot_dep`.
@@ -46349,6 +46352,10 @@ and Python adds `rgpot.XTBDlopen` and `rgpot.SccNotConverged`.
 The rescue stays on by default.
 Hosts built against engine ABI minor 13 or older refuse engines built from this
 release.
+
+The vendored schema is pinned to an rgconf commit that declares `LennardJonesParams.tailCorrection`, so the ordinal ledger matches that schema.
+The reduced Python build keeps Meson below 1.13, and the schema ledger stops a pinned-schema fetch that does not finish.
+The free-threaded test suite looks up SciPy's BLAS and LAPACK routines before its parallel threads start.
 
 The two xtb engine discovery checks and the MDI round trip report a skip with its reason when the xtb engine or the Python `mdi` package is missing, where they used to pass. CI runs the MDI round trip against the MDI Library.
 

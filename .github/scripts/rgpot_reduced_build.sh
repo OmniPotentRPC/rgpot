@@ -200,7 +200,7 @@ if "${PY}" -c 'import sys; raise SystemExit(0 if sys.version_info[:2] == (3, 13)
 fi
 env -u CFLAGS -u CXXFLAGS -u FFLAGS -u FCFLAGS -u LDFLAGS \
   "${PY}" -m pip install ${PIP_SCIPY_ARGS[@]+"${PIP_SCIPY_ARGS[@]}"} \
-    'nanobind==3.1.0' 'ase>=3.23' meson ninja
+    'nanobind==3.1.0' 'ase>=3.23' 'meson>=1.10,<1.13' ninja
 
 SITE="$("${PY}" -c 'import site; print(site.getsitepackages()[0])')"
 EXE="$("${PY}" -c 'import sys; print(sys.executable)')"
