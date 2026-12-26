@@ -247,7 +247,7 @@ struct CxxSoversionEntry {
 /// The linux row is the stamp the cxx-layout-stamp workflow printed on
 /// ubuntu-latest, the same value as a conda GCC 14 build outside CI.
 inline constexpr std::array<CxxSoversionEntry, 1> kCxxSoversionTable{{
-    {"linux-x86_64-libstdc++-lp64", 0xd33080eff0cb6e42ull},
+    {"linux-x86_64-libstdc++-lp64", 0xcfb57ec5c2db81a2ull},
 }};
 
 /// This translation unit's platform tag (`os-arch-stdlib-datamodel`).
