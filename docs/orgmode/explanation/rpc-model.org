@@ -15,8 +15,14 @@ one Cap'n Proto schema (~Potentials.capnp~).
 
 - ~ForceInput~ carries the geometry for one evaluation: positions, atomic
   numbers, the cell, and the unit strings the caller wants back.
-  It can also carry a per-step charge and spin multiplicity and a request for a
-  neighbour list.
+  It has fields for a charge and a spin multiplicity of one step, which no
+  backend reads.
+  The charge and the multiplicity belong in the configuration, so both servers
+  refuse a request that sets them.
+  A potential without a charge setting, such as =LJ=, does answer charge 0 and
+  multiplicity 1.
+  The server of the C ABI also refuses an orbital key, which only CPMD, CP2K and
+  QMCPACK behind ~potserv~ read.
 - ~PotentialResult~ carries the energy and the flat force array for that
   evaluation.
   Optional fields, such as a Hessian, a dipole or a stress tensor, are filled in

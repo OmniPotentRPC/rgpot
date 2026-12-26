@@ -92,4 +92,63 @@ enum class PotType {
   GPR              //!< Gaussian-process model through libgpridge (GPRPot).
 };
 
+/**
+ * @brief Whether a potential of this type has no charge or spin setting.
+ *
+ * True only for the fixed functions of the positions, for which charge 0 and
+ * multiplicity 1 are the only state. False for every type that reads a charge
+ * or a multiplicity, and for the types that hold another potential or program
+ * (sums, engines, sockets), whose state this library cannot see. A type that
+ * is not listed is false.
+ */
+[[nodiscard]] constexpr bool hasNoChargeSetting(PotType type) noexcept {
+  switch (type) {
+  case PotType::CuH2:
+  case PotType::LJ:
+  case PotType::Morse:
+  case PotType::LJCluster:
+  case PotType::ZBL:
+  case PotType::SWSi:
+  case PotType::EDIP:
+  case PotType::LenoskySi:
+  case PotType::TersoffSi:
+  case PotType::EAMAl:
+  case PotType::FeHe:
+  case PotType::WaterH:
+  case PotType::D3:
+  case PotType::EMT:
+  case PotType::EAMCell:
+  case PotType::TIP4P:
+  case PotType::SPCE:
+  case PotType::TIP4PPt:
+  case PotType::SuttonChen:
+  case PotType::SWSi1985:
+  case PotType::EAMTable:
+  case PotType::Lammps:
+  case PotType::Gromacs:
+  case PotType::OpenMM:
+  case PotType::LrNlh:
+  case PotType::Eckart:
+  case PotType::MullerBrown:
+  case PotType::ModifiedMullerBrown:
+  case PotType::LepsHH2:
+  case PotType::LepsHCl2:
+  case PotType::LepsFH2:
+  case PotType::LepsCollinear:
+  case PotType::DoubleWell:
+  case PotType::CoupledProtonWell:
+  case PotType::CBE:
+  case PotType::D2:
+  case PotType::D2Cpmd:
+  case PotType::MEAM:
+  case PotType::Buckingham:
+  case PotType::Born:
+  case PotType::Mie:
+  case PotType::StillingerWeber:
+    return true;
+  default:
+    return false;
+  }
+}
+
 } // namespace rgpot
