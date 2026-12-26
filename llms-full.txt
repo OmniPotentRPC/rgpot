@@ -44845,6 +44845,9 @@ Engines, `XTB`, `TBLite`, `GPR`, `QMCPACK`, `IPI`, `Metatomic` and `Uma` still c
 `potserv` answers every request that fits in one message: up to about 1.3 million atoms for a Hessian-vector product and 2.4 million for energy and forces.
 It read the lists of a request more than once, and refused a Hessian-vector product from about 1000 atoms, and energy and forces from about 1.2 million, with `Exceeded message traversal limit`.
 
+A `potserv` that computes several calls at once now answers `calculateHessian`.
+The pooled server had forwarded the Hessian-vector product but left the dense Hessian unimplemented.
+
 `potserv` refuses a request whose positions are not three values for each atom or whose cell is not nine values, and says how many it got.
 It ignored a surplus coordinate, and with a shorter cell it read past the end of the list, so a client could get the energy of a cell that it never sent.
 

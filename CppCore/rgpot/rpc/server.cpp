@@ -806,6 +806,11 @@ public:
   kj::Promise<void> calculateHvp(CalculateHvpContext context) override {
     return lent([&](GenericPotImpl &pot) { return pot.calculateHvp(context); });
   }
+  kj::Promise<void>
+  calculateHessian(CalculateHessianContext context) override {
+    return lent(
+        [&](GenericPotImpl &pot) { return pot.calculateHessian(context); });
+  }
   kj::Promise<void> getCapabilities(GetCapabilitiesContext context) override {
     return lent(
         [&](GenericPotImpl &pot) { return pot.getCapabilities(context); });
