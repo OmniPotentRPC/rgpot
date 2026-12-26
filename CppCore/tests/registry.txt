@@ -172,7 +172,7 @@ FortranMultiImageTest | tests core fortran | unit fortran_multi_image_test Fortr
 MorsePotTest | tests core | unit morse_pot_test MorsePotTest.cc fp_contract=off timeout=300 |
 MorseMultiImageTest | tests core | unit morse_multi_image_test MorseMultiImageTest.cc |
 CPMDPotConfigMessageTest | tests core | unit cpmd_pot_config_message_test CPMDPotConfigMessageTest.cc suite=cpmd |
-CambridgeMorseTest | tests core | unit cambridge_morse_test CambridgeMorseTest.cc |
+CambridgeMorseTest | tests core | unit cambridge_morse_test CambridgeMorseTest.cc fp_contract=off |
 GuptaTest | tests core | unit gupta_test GuptaTest.cc |
 HessianVectorTest | tests core | unit hessian_vector_test HessianVectorTest.cc |
 DualTest | tests core | unit dual_test DualTest.cc |
@@ -337,6 +337,7 @@ omp_crossover_v3_provenance | tests python | py bench/test_omp_crossover_v3_prov
 omp_crossover_v3_provenance_cases | tests python | py bench/test_omp_crossover_v3_provenance_cases.py timeout=120 |
 omp_crossover_v3_report | tests python | py bench/test_omp_crossover_v3_report.py --repo @root@ --harness bench/run_omp_crossover_v3.py --json bench/results/rgpot_omp_crossover_v3_results.json --report bench/results/rgpot_omp_crossover_v3_report.md --analysis-report bench/results/rgpot_omp_crossover_v3d_report.md --clarified-report bench/results/rgpot_omp_crossover_v3e_report.md |
 omp_crossover_v3_analysis | tests python | py bench/test_omp_crossover_v3_analysis.py timeout=120 |
+omp_crossover_v3_git_revision_env | tests python | py bench/test_omp_crossover_v3_git_revision_env.py |
 omp_crossover_v3_verification | tests python | py bench/test_omp_crossover_v3_verification.py |
 MinImageIsaVariants | tests core isa_variants | custom |
 ExactFmaEq | tests core | custom |
@@ -475,7 +476,7 @@ XTBtest | tests xtb | custom timeout=120 suite=xtb workdir=. | @xtb
 FusedXtbTest | tests core xtb rust_core | custom timeout=120 suite=xtb workdir=. | @rust_core
 # Finishes in under half a minute alone. Its OpenMP teams run long
 # when the suite shares the machine.
-LongRangeTest | tests core long_range | unit lr_phys_test lr_phys_test.cc timeout=300 | @long_range
+LongRangeTest | tests core long_range | unit lr_phys_test lr_phys_test.cc timeout=300 fp_contract=off | @long_range
 ExprPotTest | tests core expr | custom suite=expr workdir=. | @expr
 ExprGoldens | tests core expr | custom suite=expr workdir=. | @expr
 ExprEindirTest | tests core expr rust_core | custom suite=expr workdir=. | @expr
