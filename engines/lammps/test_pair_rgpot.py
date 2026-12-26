@@ -65,6 +65,10 @@ def liblammps_env() -> dict:
                 p for p in (str(libdir), env.get("LD_LIBRARY_PATH", "")) if p
             )
             break
+    # The ranks share one machine. Without this Open MPI looks for network
+    # hardware at each start, which takes longer than most cases.
+    env.setdefault("OMPI_MCA_pml", "ob1")
+    env.setdefault("OMPI_MCA_btl", "self,sm")
     return env
 
 
@@ -78,28 +82,40 @@ def mpirun_prefix(nprocs: int) -> list[str]:
     return prefix
 
 
-def run_case(tmp_path: Path, commands: list[str], strains=(), nprocs: int = 1,
-             peratom: dict | None = None) -> dict:
-    tag = f"case{len(list(tmp_path.glob('case*.json')))}"
-    case = tmp_path / f"{tag}.json"
-    out = tmp_path / f"{tag}.out.json"
-    case.write_text(json.dumps(
-        {"commands": commands, "strains": list(strains), "peratom": peratom or {}}
-    ))
-    cmd = [sys.executable, str(CASE), str(case), str(out)]
+def run_cases(tmp_path: Path, cases: list[list[str]], strains=(), nprocs: int = 1,
+              peratom: dict | None = None) -> list[dict]:
+    """Run each list of commands in a LAMMPS instance of its own, all in one
+    process per rank, because starting MPI takes longer than most cases."""
+    first = len(list(tmp_path.glob("case*.out.json")))
+    outs = [tmp_path / f"case{first + k}.out.json" for k in range(len(cases))]
+    cmd = [sys.executable, str(CASE)]
+    for commands, out in zip(cases, outs, strict=True):
+        case = out.with_name(out.name.replace(".out.json", ".json"))
+        case.write_text(json.dumps(
+            {"commands": commands, "strains": list(strains), "peratom": peratom or {}}
+        ))
+        cmd += [str(case), str(out)]
     if nprocs > 1:
         cmd = mpirun_prefix(nprocs) + cmd
     proc = subprocess.run(
         cmd, env=liblammps_env(), cwd=tmp_path, capture_output=True, text=True,
         timeout=600, check=False,
     )
-    if not out.exists():
-        raise AssertionError(f"no result from {cmd}\n{proc.stdout}\n{proc.stderr}")
-    result = json.loads(out.read_text())
-    counts = [tmp_path / f"{out.name}.nlocal{r}" for r in range(nprocs)]
-    if all(c.exists() for c in counts):
-        result["nlocal"] = [int(c.read_text()) for c in counts]
-    return result
+    results = []
+    for out in outs:
+        if not out.exists():
+            raise AssertionError(f"no {out.name} from {cmd}\n{proc.stdout}\n{proc.stderr}")
+        result = json.loads(out.read_text())
+        counts = [tmp_path / f"{out.name}.nlocal{r}" for r in range(nprocs)]
+        if all(c.exists() for c in counts):
+            result["nlocal"] = [int(c.read_text()) for c in counts]
+        results.append(result)
+    return results
+
+
+def run_case(tmp_path: Path, commands: list[str], strains=(), nprocs: int = 1,
+             peratom: dict | None = None) -> dict:
+    return run_cases(tmp_path, [commands], strains, nprocs, peratom)[0]
 
 
 def ok(result: dict) -> dict:
@@ -809,12 +825,18 @@ def test_domain_matches_gather_and_native(tmp_path, system, triclinic, fill, new
     head = read_data_start(tmp_path, start, "start.data", newton)
     tail = PER_ATOM + THERMO + ["run 0"]
 
-    def case(lines, n):
-        return ok(run_case(tmp_path, head + lines + tail, nprocs=n,
-                           peratom=PER_ATOM_COLUMNS))
+    lines = {"gather": with_mode(pair, "gather"), "domain": with_mode(pair, "domain")}
+    if native:
+        lines["native"] = native
+
+    def cases(n):
+        results = run_cases(tmp_path, [head + pair_lines + tail for pair_lines in
+                                       lines.values()], nprocs=n, peratom=PER_ATOM_COLUMNS)
+        return dict(zip(lines, map(ok, results), strict=True))
 
     ref_name = "native" if native else "gather"
-    ref = case(native or with_mode(pair, "gather"), 1)
+    by_ranks = {n: cases(n) for n in ranks}
+    ref = by_ranks[1][ref_name]
     natoms = len(ref["forces"]) // 3
     if fill == "part":
         assert 0 < natoms < 128
@@ -822,11 +844,7 @@ def test_domain_matches_gather_and_native(tmp_path, system, triclinic, fill, new
     # same terms in another order.
     tol = {"e": 1e-12, "f": 1e-11, "p": 1e-10, "ea": 1e-12, "va": 1e-10}
     label = f"{system} {fill} triclinic={triclinic} newton {newton}"
-    for n in ranks:
-        runs = {"gather": case(with_mode(pair, "gather"), n),
-                "domain": case(with_mode(pair, "domain"), n)}
-        if native:
-            runs["native"] = case(native, n)
+    for n, runs in by_ranks.items():
         for name, got in runs.items():
             assert got["nprocs"] == n
             assert sum(got["nlocal"]) == natoms
