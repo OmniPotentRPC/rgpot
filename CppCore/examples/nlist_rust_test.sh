@@ -221,6 +221,12 @@ case "$os" in
     # Path conversion stays on for rustc. Only the link.exe line opts out,
     # or Git bash rewrites /WHOLEARCHIVE. rustc is a Windows binary and
     # creates its metadata dir from TMP; the POSIX temp alias is not present there.
+    # Git bash may put its own /usr/bin/link first. The linker of cl lies
+    # beside cl, and rustc takes link.exe from PATH too.
+    if cl_bin=$(command -v cl.exe); then
+      PATH="$(dirname "$cl_bin"):$PATH"
+      export PATH
+    fi
     whalf=$(cygpath -w "$half")
     wdir=$(cygpath -w "$dir")
     if [ -n "$core" ]; then
