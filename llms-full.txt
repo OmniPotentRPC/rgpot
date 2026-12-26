@@ -12401,14 +12401,21 @@ These are the steps the source takes in `CppCore/rgpot/XTBPot/XTBPot.cc`:
   With GFN1-xTB and GFN2-xTB, a state with a HOMO-LUMO gap below 1 eV and more
   than 1.5 e on one atom is doubtful.
   Clusters without a gap have such solutions 40 to 60 eV below the physical one.
+  A state with more than two extra electrons on one atom is doubtful at any gap.
+  A cluster of nine magnesium atoms has one 640 eV below the physical state, with
+  a gap of 2.7 eV.
 - After an unconverged pass or a doubtful state the source tries 2000 K, 3000 K,
   5000 K, 7000 K, 10000 K and 1000 K in turn, skipping a rung that is not above
   `electronic_temperature`.
   Each rung starts from fresh results and is followed by a pass at the
   configured temperature.
+  Once a state has more than two extra electrons on an atom, the source also
+  starts from the wavefunction of the same molecule stretched by 10 % and by
+  20 %, because atoms that sit too close cause such a state.
   The first rung that converges to a state that is not doubtful ends the ladder.
   A doubtful state is returned only when at least three starts reach it and none
   reaches another energy.
+  One with more than two extra electrons on an atom is never returned.
   Otherwise the call throws `rgpot::SccNotConverged`, and its message gives the
   charge and the energy of the refused state.
   The energy returned is that of the configured temperature.
@@ -26260,12 +26267,17 @@ Every single point has `max_iterations` SCC iterations.
 A GFN1-xTB or GFN2-xTB result with a HOMO-LUMO gap below 1 eV and more than
 1.5 e on one atom is doubtful, because clusters without a gap have such
 solutions far below the physical energy.
+A result with more than two extra electrons on one atom, not counting the charge
+of an anion, is doubtful at any gap.
 An SCC that does not converge or ends in a doubtful state is retried at 2000,
 3000, 5000, 7000, 10000 and 1000 K (those above the configured temperature) and
 then evaluated again at the configured temperature, until a result is not
 doubtful.
+Once more than two extra electrons sit on an atom, the wavefunctions of the
+molecule stretched by 10 % and by 20 % are tried as well.
 A doubtful state is returned only when at least three starts reach it and none
 reaches another energy.
+One with more than two extra electrons on an atom is never returned.
 The build option is `-Dwith_xtb=true`.
 
 #### `rgpot::XTBPot::reset`
@@ -43882,6 +43894,8 @@ xtb's own guess now gets all of `max_iterations`, and the restart tries six temp
 
 `XTBPot` refuses to load GFN2-xTB after GFN0-xTB in the same process with xtb 6.7.1 and older. There, loading GFN0-xTB changes dispersion data that GFN2-xTB reads, so the later GFN2-xTB energies were wrong without a warning, by 0.25 eV for a Si13 cluster. The error says to use a new process or xtb 6.8. GFN1-xTB, GFN-FF and a GFN2-xTB calculator that was loaded before GFN0-xTB still work, and nothing changes with xtb 6.8.0.
 
+`XTBPot` also catches false electronic states that have a wide gap. For a cluster of nine magnesium atoms it returned -762.8 eV instead of -120.1 eV, with six extra electrons on one atom and a gap of 2.7 eV. A GFN1 or GFN2 result with more than two extra electrons on one atom is now solved again at any gap, first from the wavefunction of the slightly stretched molecule. When every start leads to such a state, the call throws `SccNotConverged` and gives no energy.
+
 `rgpot::ZBLPot` refuses an atomic number below 1 and names the atom. An atomic number of 0 left the atom without any repulsion, and a negative one made the energy NaN.
 
 ---
@@ -45494,8 +45508,11 @@ a self-consistent state tens of eV below the physical one. xtb 6.8.0 can
 reach such a state from its own guess too. A GFN1 or GFN2 result with a
 gap below 1 eV and more than 1.5 e on one atom therefore goes through the
 rescue as well. It is refused as an SCC failure unless every start that
-converges confirms it. `TBLitePot` replaces its result object after a
-failed SCF for the same reason.
+converges confirms it. A result with more than two extra electrons on one
+atom goes through it at any gap, with starts from the wavefunction of the
+slightly stretched molecule, and is refused when no start leads elsewhere.
+`TBLitePot` replaces its result object after a failed SCF for the same
+reason.
 
 The C engine ABI (`CppCore/rgpot/XTBPot/xtb_c_abi.h`, each declared with
 `RGPOT_XTB_API`) has the same controls:

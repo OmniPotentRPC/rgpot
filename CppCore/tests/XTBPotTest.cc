@@ -731,6 +731,64 @@ TEST_CASE("XTBPot refuses the false state of displaced Si13",
   }
 }
 
+// Magnesium atoms on the corners and in the centre of a cube, turned so that
+// no bond lies along an axis. The false state puts 6.3 extra electrons on the
+// central atom, 640 eV below the physical one, and has a gap of 2.7 eV.
+TEST_CASE("XTBPot refuses a false state with a wide gap",
+          "[xtb][linked][scc]") {
+  const double c = std::cos(0.4), s = std::sin(0.4), h = 1.8;
+  AtomMatrix positions(9, 3);
+  for (int i = 0; i < 9; ++i) {
+    const double x = i == 8 ? 0.0 : (i & 1 ? h : -h);
+    const double y = i == 8 ? 0.0 : (i & 2 ? h : -h);
+    const double z = i == 8 ? 0.0 : (i & 4 ? h : -h);
+    const double y1 = c * y - s * z, z1 = s * y + c * z;
+    const size_t row = static_cast<size_t>(i);
+    positions(row, 0) = c * x - s * y1;
+    positions(row, 1) = s * x + c * y1;
+    positions(row, 2) = z1;
+  }
+  const std::vector<int> atmtypes(9, 12);
+  std::array<std::array<double, 3>, 3> box{};
+  box[0][0] = box[1][1] = box[2][2] = 60.0;
+  rgpot::XTBPot pot;
+  for (double turn : {0.0, 0.3}) {
+    AtomMatrix turned = positions;
+    for (size_t i = 0; i < 9; ++i) {
+      turned(i, 0) = std::cos(turn) * positions(i, 0) -
+                     std::sin(turn) * positions(i, 2);
+      turned(i, 2) = std::sin(turn) * positions(i, 0) +
+                     std::cos(turn) * positions(i, 2);
+    }
+    pot.reset();
+    auto [energy, forces, variance] = pot(turned, atmtypes, box);
+    (void)variance;
+    INFO("turned by " << turn);
+    CHECK_THAT(energy, WithinAbs(-120.093, 0.01));
+    require_finite_forces(forces, 9);
+  }
+}
+
+// GFN1 has no other state for this molecule than one with 15 extra electrons
+// on lanthanum.
+TEST_CASE("XTBPot gives no energy for impossible charges",
+          "[xtb][linked][scc]") {
+  const double r = 2.2, half = 0.5 * r, y = 0.75 * r;
+  AtomMatrix positions(4, 3);
+  const double frame[4][3] = {
+      {0, 0, 0}, {r, 0, 0.1}, {-half, y, 0.1}, {-half, -y, 0.1}};
+  for (int i = 0; i < 4; ++i)
+    for (int j = 0; j < 3; ++j)
+      positions(static_cast<size_t>(i), static_cast<size_t>(j)) = frame[i][j];
+  const std::vector<int> atmtypes = {57, 9, 9, 9};
+  std::array<std::array<double, 3>, 3> box{};
+  box[0][0] = box[1][1] = box[2][2] = 60.0;
+  rgpot::XTBConfig cfg;
+  cfg.method = rgpot::GFNMethod::GFN1xTB;
+  rgpot::XTBPot pot(cfg);
+  REQUIRE_THROWS_AS(pot(positions, atmtypes, box), rgpot::SccNotConverged);
+}
+
 // The charge check must leave compounds with highly charged atoms alone.
 // GFN2 puts 2.5 e on the sulfur of SF6.
 TEST_CASE("XTBPot keeps the charges of SF6", "[xtb][linked][scc]") {
