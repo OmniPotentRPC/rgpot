@@ -127,6 +127,8 @@ int rgpot_xtb_force(RgpotXtbPot *pot, long nAtoms, const double *positions,
     return 0;
   } catch (const rgpot::SccNotConverged &) {
     return RGPOT_XTB_RC_SCC_NOT_CONVERGED;
+  } catch (const rgpot::Gfn2AfterGfn0 &) {
+    return RGPOT_XTB_RC_GFN2_AFTER_GFN0;
   } catch (const std::exception &) {
     return RGPOT_XTB_RC_FAILED;
   } catch (...) {

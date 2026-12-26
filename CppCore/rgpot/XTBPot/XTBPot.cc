@@ -11,6 +11,7 @@
 #include <cmath>
 #include <cstdio>
 #include <limits>
+#include <mutex>
 #include <stdexcept>
 #include <string>
 
@@ -20,7 +21,25 @@ using units::ANGSTROM_TO_BOHR;
 using units::HARTREE_TO_EV;
 using units::NEG_GRAD_TO_FORCE;
 
+namespace detail {
+
+// What an xtb before 6.8.0 keeps for the whole process. Loading GFN0
+// overwrites the reference charges that GFN2 builds its D4 dispersion from,
+// so a GFN2 loaded later has shifted energies and forces. A GFN2 loaded
+// before keeps its own copy, and no other method reads them. Inline, so that
+// GCC gives the library and libxtb_engine one copy on Linux.
+struct XtbLoads {
+  std::mutex mutex;
+  bool gfn0 = false;
+};
+inline XtbLoads xtb_loads;
+
+} // namespace detail
+
 namespace {
+
+// The C API version is 1.0.0 up to 6.7.1 and 2.0.0 from 6.8.0 on.
+bool beforeXtb68() { return xtb_getAPIVersion() < 20000; }
 
 bool numbersDiffer(const std::vector<int> &stored, const int *atmnrs,
                    size_t n) {
@@ -69,18 +88,26 @@ bool sccUnconverged(const std::string &message) {
 // atoms above the charge limit, and its gap keeps it out of the check.
 constexpr double kDoubtfulCharge = 1.5; // e
 constexpr double kDoubtfulGap = 1.0;    // eV
-// A doubtful state stands when this many starts reach it and none reaches
-// another energy.
+// The most negative atom in the true states of about 75 molecules, ionic ones
+// included, is the phosphorus of K3P with -1.7 e. A false state can go far
+// beyond, also with a wide gap (-6.3 e and 2.7 eV on Mg9), so this limit
+// holds at any gap and no number of starts confirms such a state.
+constexpr double kMostExtraElectrons = 2.0;
+// Atoms that sit too close cause it, so the wavefunction of the molecule
+// stretched by these factors is the first guess tried against it.
+constexpr double kStretches[] = {1.1, 1.2};
+constexpr double kStretchedTemperature = 2000.0; // K
+// Any other doubtful state stands when this many starts reach it and none
+// reaches another energy.
 constexpr int kAgreeingStarts = 3;
 constexpr double kSameEnergy = 1e-3; // eV
 
 // xtb before 6.8.0 leaves a pair of orbitals out of the GFN1 and GFN2
 // gradient when their overlap is zero, although its derivative is not. A
 // bond along x, y or z has such pairs by symmetry, and the force is then
-// wrong by up to several eV/Angstrom, with the right energy. The C API
-// version is 1.0.0 up to 6.7.1 and 2.0.0 from 6.8.0 on.
+// wrong by up to several eV/Angstrom, with the right energy.
 bool losesAxisForces(GFNMethod method) {
-  return xtb_getAPIVersion() < 20000 &&
+  return beforeXtb68() &&
          (method == GFNMethod::GFN1xTB || method == GFNMethod::GFN2xTB);
 }
 
@@ -109,6 +136,13 @@ void turnBack(double *xyz, size_t n3) {
 }
 
 // Reading the log is what clears an xtb environment.
+std::string takeError(xtb_TEnvironment env) {
+  char text[512] = {};
+  int length = static_cast<int>(sizeof(text));
+  xtb_getError(env, text, &length);
+  return std::string("xTB Error: ") + text;
+}
+
 void clearError(xtb_TEnvironment env) {
   char ignored[512];
   int ignored_len = static_cast<int>(sizeof(ignored));
@@ -177,7 +211,7 @@ XTBPot::~XTBPot() {
   }
 }
 
-void XTBPot::loadParametrisation() const {
+std::string XTBPot::loadParametrisation() const {
   switch (m_config.method) {
   case GFNMethod::GFNFF:
     xtb_loadGFNFF(m_env, m_mol, m_calc, nullptr);
@@ -192,9 +226,13 @@ void XTBPot::loadParametrisation() const {
     xtb_loadGFN2xTB(m_env, m_mol, m_calc, nullptr);
     break;
   }
+  // The setters would log errors of their own and hide this one.
+  if (xtb_checkEnvironment(m_env) != 0)
+    return takeError(m_env);
   xtb_setAccuracy(m_env, m_calc, m_config.accuracy);
   xtb_setElectronicTemp(m_env, m_calc, m_config.electronic_temperature);
   xtb_setMaxIter(m_env, m_calc, m_config.max_iterations);
+  return {};
 }
 
 void XTBPot::freshResults() const {
@@ -243,11 +281,9 @@ bool XTBPot::singlepoint(std::string *error) const {
   xtb_singlepoint(m_env, m_mol, m_calc, m_res);
   if (xtb_checkEnvironment(m_env) == 0)
     return true;
-  char err_msg[512] = {};
-  int err_len = static_cast<int>(sizeof(err_msg));
-  xtb_getError(m_env, err_msg, &err_len);
+  const std::string message = takeError(m_env);
   if (error)
-    *error = std::string("xTB Error: ") + err_msg;
+    *error = message;
   return false;
 }
 
@@ -255,7 +291,7 @@ bool XTBPot::doubtfulState(double *charge) const {
   const bool iterates_charges = m_config.method == GFNMethod::GFN1xTB ||
                                 m_config.method == GFNMethod::GFN2xTB;
   const size_t n = m_pos_bohr.size() / 3;
-  if (!iterates_charges || n < 2 || !(frontierGap() < kDoubtfulGap))
+  if (!iterates_charges || n < 2)
     return false;
   std::vector<double> charges(n);
   xtb_getCharges(m_env, m_res, charges.data());
@@ -263,14 +299,17 @@ bool XTBPot::doubtfulState(double *charge) const {
     clearError(m_env);
     return false;
   }
-  const double largest = *std::max_element(
-      charges.begin(), charges.end(),
-      [](double a, double b) { return std::abs(a) < std::abs(b); });
-  if (!(std::abs(largest) > kDoubtfulCharge))
-    return false;
+  const auto [low, high] = std::minmax_element(charges.begin(), charges.end());
+  const double largest = impossibleCharge(*low) || -*low > *high ? *low : *high;
   if (charge)
     *charge = largest;
-  return true;
+  return impossibleCharge(largest) ||
+         (std::abs(largest) > kDoubtfulCharge && frontierGap() < kDoubtfulGap);
+}
+
+bool XTBPot::impossibleCharge(double charge) const {
+  // An anion may carry its own charge on one atom as well.
+  return charge < std::min(m_config.charge, 0.0) - kMostExtraElectrons;
 }
 
 bool XTBPot::rescueScc(bool converged, std::string *error) const {
@@ -294,7 +333,9 @@ bool XTBPot::rescueScc(bool converged, std::string *error) const {
   double lowest = std::numeric_limits<double>::infinity();
   double highest = -lowest;
   int doubtful = 0;
+  bool impossible = false;
   const auto note_doubtful = [&] {
+    impossible = impossible || impossibleCharge(charge);
     double hartree = 0.0;
     xtb_getEnergy(m_env, m_res, &hartree);
     lowest = std::min(lowest, hartree * HARTREE_TO_EV);
@@ -309,8 +350,39 @@ bool XTBPot::rescueScc(bool converged, std::string *error) const {
     return smeared && singlepoint(nullptr);
   };
 
-  if (converged && doubtfulState(&charge))
+  const auto cooled_from_stretched = [&](double factor) {
+    std::vector<double> stretched(m_pos_bohr);
+    for (double &x : stretched)
+      x *= factor;
+    freshResults();
+    xtb_updateMolecule(m_env, m_mol, stretched.data(), nullptr);
+    xtb_setElectronicTemp(m_env, m_calc,
+                          std::max(configured, kStretchedTemperature));
+    const bool smeared = singlepoint(nullptr);
+    xtb_setElectronicTemp(m_env, m_calc, configured);
+    xtb_updateMolecule(m_env, m_mol, m_pos_bohr.data(), nullptr);
+    return smeared && singlepoint(nullptr);
+  };
+  bool stretching = false;
+  const auto stretched_helps = [&] {
+    if (!impossible || stretching)
+      return false;
+    stretching = true;
+    for (double factor : kStretches) {
+      if (!cooled_from_stretched(factor))
+        continue;
+      if (!doubtfulState(&charge))
+        return true;
+      note_doubtful();
+    }
+    return false;
+  };
+
+  if (converged && doubtfulState(&charge)) {
     note_doubtful();
+    if (stretched_helps())
+      return true;
+  }
   double confirmed_from = 0.0;
   for (double hot : ladder) {
     if (!(hot > configured) || !cooled_from(hot))
@@ -319,18 +391,20 @@ bool XTBPot::rescueScc(bool converged, std::string *error) const {
       return true;
     note_doubtful();
     confirmed_from = hot;
+    if (stretched_helps())
+      return true;
   }
   if (doubtful == 0)
     return false;
-  if (doubtful >= kAgreeingStarts && highest - lowest < kSameEnergy &&
-      cooled_from(confirmed_from))
+  if (!impossible && doubtful >= kAgreeingStarts &&
+      highest - lowest < kSameEnergy && cooled_from(confirmed_from))
     return true;
   if (error) {
     char text[256];
     std::snprintf(text, sizeof(text),
                   "xTB Error: the SCC reached only states with a charge of "
-                  "%.2f e on one atom and no gap, at %.3f eV and above, and "
-                  "the starts from smeared occupations do not confirm one",
+                  "%.2f e on one atom, at %.3f eV and above, and the other "
+                  "starts lead to no trustworthy one",
                   charge, lowest);
     *error = text;
   }
@@ -460,6 +534,14 @@ void XTBPot::forceImpl(const ForceInput &in, ForceOut *out) const {
                !(m_gap < m_warm_min_gap);
 
   if (composition_changed) {
+    // Before anything is replaced, so a GFN2 loaded ahead of GFN0 can still
+    // answer for its own composition after the refusal.
+    std::unique_lock<std::mutex> loading;
+    if (beforeXtb68()) {
+      loading = std::unique_lock<std::mutex>(detail::xtb_loads.mutex);
+      if (m_config.method == GFNMethod::GFN2xTB && detail::xtb_loads.gfn0)
+        throw Gfn2AfterGfn0();
+    }
     if (m_mol) {
       xtb_delMolecule(&m_mol);
       m_mol = nullptr;
@@ -472,7 +554,16 @@ void XTBPot::forceImpl(const ForceInput &in, ForceOut *out) const {
                             &uhf, box_bohr, periodicity);
     if (!m_mol)
       throw std::runtime_error("xTB Error: xtb_newMolecule failed");
-    loadParametrisation();
+    const std::string failure = loadParametrisation();
+    // Without its parameter file GFN0 stops before it changes anything. Any
+    // other failure can come after the change.
+    if (loading && m_config.method == GFNMethod::GFN0xTB &&
+        failure.find("param_gfn0-xtb.txt not found!") == std::string::npos)
+      detail::xtb_loads.gfn0 = true;
+    if (!failure.empty()) {
+      discardAfterFailure();
+      throw std::runtime_error(failure);
+    }
     m_initialized = true;
   } else {
     xtb_updateMolecule(m_env, m_mol, m_pos_bohr.data(), box_bohr);

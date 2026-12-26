@@ -39,7 +39,10 @@ public:
     m_port = port_to_use > 0 ? port_to_use : freePort();
     REQUIRE(m_port > 0);
     const std::string port = std::to_string(m_port);
-    std::vector<const char *> arguments{"potserv", port.c_str(), type.c_str()};
+    // The loader reports a program by the name it was started with, and
+    // potserv looks for liblinkcell in the directory of that name.
+    std::vector<const char *> arguments{program.c_str(), port.c_str(),
+                                        type.c_str()};
     for (const std::string &option : options) {
       arguments.push_back(option.c_str());
     }

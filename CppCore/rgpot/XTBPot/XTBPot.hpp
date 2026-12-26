@@ -93,6 +93,8 @@ public:
    * @throws SccNotConverged when the SCC does not converge, the rescue
    *         included, or reaches only states with a charge of several
    *         electrons on one atom that no second start confirms.
+   * @throws Gfn2AfterGfn0 when an xtb before 6.8.0 has loaded GFN0 in this
+   *         process and GFN2 is to be loaded.
    * @throws std::invalid_argument when @c in.compute_stress is set. The
    *         molecule is built non-periodic, so xtb returns a zero virial;
    *         the potential reports the missing capability instead of
@@ -127,7 +129,8 @@ private:
   mutable std::vector<double> m_orbital_buffer;
 
   void initHandles() const;
-  void loadParametrisation() const;
+  //! Returns what xtb reports when the load fails, and nothing otherwise.
+  std::string loadParametrisation() const;
   void freshResults() const;
   void discardAfterFailure() const;
   /// HOMO-LUMO gap of the results object in eV. Infinite when the method
@@ -136,16 +139,20 @@ private:
   /// One xtb single point. On failure the environment log is read, which
   /// clears it, and the message is stored in ``error`` when given.
   bool singlepoint(std::string *error) const;
-  /// True when the results object holds a GFN1 or GFN2 state with next to
-  /// no gap and a charge of more than 1.5 e on one atom. ``charge`` gets
-  /// that charge when given.
+  /// True when the results object holds a GFN1 or GFN2 state with an
+  /// impossible charge on one atom, or with next to no gap and a charge of
+  /// more than 1.5 e on one atom. ``charge`` gets that charge when given.
   bool doubtfulState(double *charge) const;
+  /// True when ``charge`` means more than two extra electrons on one atom.
+  bool impossibleCharge(double charge) const;
   /// An SCC that failed, or that ``converged`` to a doubtful state, is
   /// retried with smeared occupation from xtb's own guess, then evaluated
   /// again at the configured temperature. The hot single point is only a
-  /// guess. A doubtful state is kept only when every start that converges
-  /// reaches it. False leaves the caller to discard the handles, and
-  /// ``error`` then says which state was refused.
+  /// guess. Against an impossible charge the wavefunction of the stretched
+  /// molecule is tried as the guess first. A doubtful state is kept only
+  /// when every start that converges reaches it and its charges are
+  /// possible. False leaves the caller to discard the handles, and ``error``
+  /// then says which state was refused.
   bool rescueScc(bool converged, std::string *error) const;
 };
 

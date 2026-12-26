@@ -4113,6 +4113,14 @@ if get_option('with_tests')
         # OpenMP threads spin while waiting. Beside other tests they slow a
         # hot cluster SCC by more than a hundredfold.
         xtb_test_env.set('OMP_NUM_THREADS', '1')
+        # xtb before 6.8.0 reads the parameters of GFN0 from a file and looks
+        # for it in XTBPATH, which the conda package does not set.
+        if xtb_dep.version().version_compare('<6.8')
+            xtb_test_env.set(
+                'XTBPATH',
+                xtb_dep.get_variable('prefix') / 'share' / 'xtb',
+            )
+        endif
         # Glibc and dyld snapshot the loader path at exec. setenv inside a
         # Catch process does not make the bare soname visible, so the test
         # environment (and the binary rpath below) publish xtb_engine_dir
@@ -4147,6 +4155,37 @@ if get_option('with_tests')
             suite: 'xtb',
             # Hot Si13 frames whose SCC runs out its iterations, twice.
             timeout: 120,
+        )
+        # On its own, because GFN0 changes an old xtb for the whole process.
+        xtb_after_gfn0_test = executable(
+            'xtb_after_gfn0_test',
+            sources: ['tests/XTBAfterGfn0Test.cc'],
+            dependencies: test_deps,
+            include_directories: _incdirs + ['.'],
+            cpp_args: test_args,
+            link_with: _linkto,
+            link_language: 'cpp',
+            build_rpath: _xtb_test_rpath,
+        )
+        test(
+            'XTBAfterGfn0Test',
+            xtb_after_gfn0_test,
+            args: ['[loaded]'],
+            env: xtb_test_env,
+            depends: [xtb_engine],
+            workdir: meson.source_root(),
+            suite: 'xtb',
+        )
+        test(
+            'XTBWithoutGfn0FileTest',
+            xtb_after_gfn0_test,
+            args: ['[no_file]'],
+            env: {
+                'OMP_NUM_THREADS': '1',
+                'XTBPATH': meson.current_build_dir() / 'no-xtb-parameters',
+            },
+            workdir: meson.source_root(),
+            suite: 'xtb',
         )
         if get_option('with_rust_core')
             test(
