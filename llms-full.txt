@@ -44618,6 +44618,15 @@ A CMake project finds an rgpot that was built with Highway, which is the default
 The CMake build of `potserv` now serves `CuH2` and `EAMAl`.
 The CMake core library exports `RGPOT_HAS_FORTRAN_POTS`, the same definition Meson passes.
 
+An ASE RPC calculator reuses a Potentials schema this process
+already loaded. Loading that schema id from a second path aborts
+the interpreter. Installed schema files sit beside the ASE
+package. Closing the calculator, or collecting it when the
+interpreter exits, drops the RPC clients before the KJ loop shuts
+down.
+
+The Rust RPC server now fails a stress request that its potential answers without a stress, with the message the C++ server uses, instead of replying with energy and forces and no stress. It also serves the `calculateStress` method. A non-finite cell returns an error from the Rust EAM table, and a non-positive or non-finite volume does too, before any stress is published. C++ `EAMTablePot::compute` throws when a periodic cell volume is not positive.
+
 Two atoms on one point are an error in every potential, and the error names both atoms.
 Morse, Stillinger-Weber, Tersoff, Sutton-Chen, tabulated EAM, MEAM, ZBL, D2, the Fortran kernels, SPC/E water and the long-range potentials left such a pair out and returned the energy of the others.
 The EAM potential returned an arbitrary energy in a cell wider than its cutoff, and TIP4P and the cluster Lennard-Jones returned NaN or infinity.
