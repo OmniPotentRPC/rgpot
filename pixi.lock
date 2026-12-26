@@ -1,9 +1,25 @@
 version: 7
 platforms:
 - name: linux-64
+  virtual-packages:
+  - __unix=0=0
+  - __linux=4.18
+  - __glibc=2.28
+  - __archspec=0=x86_64
 - name: osx-64
+  virtual-packages:
+  - __unix=0=0
+  - __osx=13.0
+  - __archspec=0=x86_64
 - name: osx-arm64
+  virtual-packages:
+  - __unix=0=0
+  - __osx=13.0
+  - __archspec=0=m1
 - name: win-64
+  virtual-packages:
+  - __win=10.0
+  - __archspec=0=x86_64
 environments:
   cigen:
     channels:
@@ -4204,10 +4220,9 @@ environments:
       - conda: https://conda.anaconda.org/conda-forge/linux-64/cmake-3.31.11-h971dffa_0.conda
       - conda: https://conda.anaconda.org/conda-forge/linux-64/compilers-1.11.0-ha770c72_0.conda
       - conda: https://conda.anaconda.org/conda-forge/linux-64/conda-gcc-specs-14.4.0-h611768e_10.conda
-      - conda: https://conda.anaconda.org/conda-forge/linux-64/cpcm-x-1.1.0-gfortran_ha02e54d_1.conda
       - conda: https://conda.anaconda.org/conda-forge/linux-64/cppcheck-2.23.0-py315hd11db3d_0.conda
       - conda: https://conda.anaconda.org/conda-forge/linux-64/cxx-compiler-1.11.0-hfcd1e18_0.conda
-      - conda: https://conda.anaconda.org/conda-forge/linux-64/dftd4-4.2.0-gfortran_ha02e54d_1.conda
+      - conda: https://conda.anaconda.org/conda-forge/linux-64/dftd4-4.3.1-gfortran_hdf8bc47_1.conda
       - conda: https://conda.anaconda.org/conda-forge/linux-64/eigen-3.4.0-h54a6638_2.conda
       - conda: https://conda.anaconda.org/conda-forge/linux-64/fmt-11.2.0-h07f6e7f_0.conda
       - conda: https://conda.anaconda.org/conda-forge/linux-64/fortran-compiler-1.11.0-h9bea470_0.conda
@@ -4256,11 +4271,10 @@ environments:
       - conda: https://conda.anaconda.org/conda-forge/linux-64/libxml2-16-2.15.4-h8e18bcb_2.conda
       - conda: https://conda.anaconda.org/conda-forge/linux-64/libxml2-2.15.4-he62e462_2.conda
       - conda: https://conda.anaconda.org/conda-forge/linux-64/libzlib-1.3.2-hc0fcb76_4.conda
-      - conda: https://conda.anaconda.org/conda-forge/linux-64/mctc-lib-0.5.2-gfortran_h956d735_0.conda
-      - conda: https://conda.anaconda.org/conda-forge/linux-64/multicharge-0.5.0-gfortran_ha02e54d_2.conda
+      - conda: https://conda.anaconda.org/conda-forge/linux-64/mctc-lib-0.7.0-gfortran_h75e9a63_0.conda
+      - conda: https://conda.anaconda.org/conda-forge/linux-64/multicharge-0.6.0-gfortran_hdf8bc47_0.conda
       - conda: https://conda.anaconda.org/conda-forge/linux-64/ncurses-6.6-hdb14827_1.conda
       - conda: https://conda.anaconda.org/conda-forge/linux-64/ninja-1.13.2-h171cf75_1.conda
-      - conda: https://conda.anaconda.org/conda-forge/linux-64/numsa-0.2.0-gfortran_h956d735_2.conda
       - conda: https://conda.anaconda.org/conda-forge/linux-64/openblas-0.3.34-pthreads_h299a788_2.conda
       - conda: https://conda.anaconda.org/conda-forge/linux-64/openssl-3.6.5-h781a0a9_0.conda
       - conda: https://conda.anaconda.org/conda-forge/linux-64/pcre2-10.49-h8b3dc9c_0.conda
@@ -4269,14 +4283,14 @@ environments:
       - conda: https://conda.anaconda.org/conda-forge/linux-64/python-3.15.3-hbb36913_101_cp315.conda
       - conda: https://conda.anaconda.org/conda-forge/linux-64/rhash-1.4.6-hb03c661_2.conda
       - conda: https://conda.anaconda.org/conda-forge/linux-64/rust-1.100.1-h7b7a376_0.conda
-      - conda: https://conda.anaconda.org/conda-forge/linux-64/simple-dftd3-1.4.0-gfortran_h956d735_1.conda
+      - conda: https://conda.anaconda.org/conda-forge/linux-64/simple-dftd3-1.7.0-gfortran_h75e9a63_0.conda
       - conda: https://conda.anaconda.org/conda-forge/linux-64/spdlog-1.16.0-ha91398d_0.conda
-      - conda: https://conda.anaconda.org/conda-forge/linux-64/tblite-0.6.0-gfortran_ha02e54d_0.conda
+      - conda: https://conda.anaconda.org/conda-forge/linux-64/tblite-0.8.0-gfortran_hdf8bc47_0.conda
       - conda: https://conda.anaconda.org/conda-forge/linux-64/tinyxml2-11.0.0-hee9eb32_1.conda
       - conda: https://conda.anaconda.org/conda-forge/linux-64/tk-8.6.13-noxft_h1df4ec4_4.conda
       - conda: https://conda.anaconda.org/conda-forge/linux-64/toml-f-0.5.2-gfortran_h956d735_0.conda
       - conda: https://conda.anaconda.org/conda-forge/linux-64/uv-0.14.0-he663f3b_0.conda
-      - conda: https://conda.anaconda.org/conda-forge/linux-64/xtb-6.7.1-gfortran_ha02e54d_5.conda
+      - conda: https://conda.anaconda.org/conda-forge/linux-64/xtb-6.8.0-gfortran_hdf8bc47_0.conda
       - conda: https://conda.anaconda.org/conda-forge/linux-64/xtensor-0.27.2-h4dbf13b_0.conda
       - conda: https://conda.anaconda.org/conda-forge/linux-64/xtensor-blas-0.23.0-hb700be7_0.conda
       - conda: https://conda.anaconda.org/conda-forge/linux-64/xtl-0.8.2-h171cf75_0.conda
@@ -4331,10 +4345,9 @@ environments:
       - conda: https://conda.anaconda.org/conda-forge/osx-64/cmake-3.31.11-h5b9c805_0.conda
       - conda: https://conda.anaconda.org/conda-forge/osx-64/compiler-rt-19.1.7-he914875_1.conda
       - conda: https://conda.anaconda.org/conda-forge/osx-64/compilers-1.11.0-h694c41f_0.conda
-      - conda: https://conda.anaconda.org/conda-forge/osx-64/cpcm-x-1.1.0-gfortran_h538282a_1.conda
       - conda: https://conda.anaconda.org/conda-forge/osx-64/cppcheck-2.23.0-py314hc5a6f75_0.conda
       - conda: https://conda.anaconda.org/conda-forge/osx-64/cxx-compiler-1.11.0-h307afc9_0.conda
-      - conda: https://conda.anaconda.org/conda-forge/osx-64/dftd4-4.2.0-gfortran_h7141999_1.conda
+      - conda: https://conda.anaconda.org/conda-forge/osx-64/dftd4-4.3.1-gfortran_h0cda8e9_1.conda
       - conda: https://conda.anaconda.org/conda-forge/osx-64/eigen-3.4.0-h2fb4741_2.conda
       - conda: https://conda.anaconda.org/conda-forge/osx-64/fmt-11.2.0-hbf61d64_0.conda
       - conda: https://conda.anaconda.org/conda-forge/osx-64/fortran-compiler-1.11.0-h9ab62e8_0.conda
@@ -4382,13 +4395,12 @@ environments:
       - conda: https://conda.anaconda.org/conda-forge/osx-64/llvm-openmp-23.1.7-h6158462_0.conda
       - conda: https://conda.anaconda.org/conda-forge/osx-64/llvm-tools-19-19.1.7-h847005a_3.conda
       - conda: https://conda.anaconda.org/conda-forge/osx-64/llvm-tools-19.1.7-h1637cdf_3.conda
-      - conda: https://conda.anaconda.org/conda-forge/osx-64/mctc-lib-0.5.2-gfortran_h160aa53_0.conda
+      - conda: https://conda.anaconda.org/conda-forge/osx-64/mctc-lib-0.7.0-gfortran_h528007b_0.conda
       - conda: https://conda.anaconda.org/conda-forge/osx-64/mpc-1.4.1-ha50206a_0.conda
       - conda: https://conda.anaconda.org/conda-forge/osx-64/mpfr-4.2.2-ha50206a_1.conda
-      - conda: https://conda.anaconda.org/conda-forge/osx-64/multicharge-0.5.0-gfortran_h7141999_2.conda
+      - conda: https://conda.anaconda.org/conda-forge/osx-64/multicharge-0.6.0-gfortran_h0cda8e9_0.conda
       - conda: https://conda.anaconda.org/conda-forge/osx-64/ncurses-6.6-hcc0dc9a_1.conda
       - conda: https://conda.anaconda.org/conda-forge/osx-64/ninja-1.13.2-hebe015c_1.conda
-      - conda: https://conda.anaconda.org/conda-forge/osx-64/numsa-0.2.0-gfortran_he40f8e4_2.conda
       - conda: https://conda.anaconda.org/conda-forge/osx-64/openblas-0.3.34-openmp_h30af337_1.conda
       - conda: https://conda.anaconda.org/conda-forge/osx-64/openssl-3.6.5-h332eb6d_0.conda
       - conda: https://conda.anaconda.org/conda-forge/osx-64/pcre2-10.49-h31793e3_0.conda
@@ -4399,15 +4411,15 @@ environments:
       - conda: https://conda.anaconda.org/conda-forge/osx-64/rhash-1.4.6-ha1e9b39_2.conda
       - conda: https://conda.anaconda.org/conda-forge/osx-64/rust-1.100.1-h0a167cc_1.conda
       - conda: https://conda.anaconda.org/conda-forge/osx-64/sigtool-codesign-0.1.3-hb680eec_2.conda
-      - conda: https://conda.anaconda.org/conda-forge/osx-64/simple-dftd3-1.4.0-gfortran_h160aa53_1.conda
+      - conda: https://conda.anaconda.org/conda-forge/osx-64/simple-dftd3-1.7.0-gfortran_h528007b_0.conda
       - conda: https://conda.anaconda.org/conda-forge/osx-64/spdlog-1.16.0-h5d4ac9d_0.conda
       - conda: https://conda.anaconda.org/conda-forge/osx-64/tapi-1600.0.11.8-h44950e2_4.conda
-      - conda: https://conda.anaconda.org/conda-forge/osx-64/tblite-0.6.0-gfortran_h7141999_0.conda
+      - conda: https://conda.anaconda.org/conda-forge/osx-64/tblite-0.8.0-gfortran_h0cda8e9_0.conda
       - conda: https://conda.anaconda.org/conda-forge/osx-64/tinyxml2-11.0.0-hc569e58_1.conda
       - conda: https://conda.anaconda.org/conda-forge/osx-64/tk-8.6.13-ha6c374e_4.conda
       - conda: https://conda.anaconda.org/conda-forge/osx-64/toml-f-0.5.2-gfortran_he40f8e4_0.conda
       - conda: https://conda.anaconda.org/conda-forge/osx-64/uv-0.13.17-hee19280_0.conda
-      - conda: https://conda.anaconda.org/conda-forge/osx-64/xtb-6.7.1-gfortran_h7141999_5.conda
+      - conda: https://conda.anaconda.org/conda-forge/osx-64/xtb-6.8.0-gfortran_h0cda8e9_0.conda
       - conda: https://conda.anaconda.org/conda-forge/osx-64/xtensor-0.27.2-h41675c4_0.conda
       - conda: https://conda.anaconda.org/conda-forge/osx-64/xtensor-blas-0.23.0-hcb651aa_0.conda
       - conda: https://conda.anaconda.org/conda-forge/osx-64/xtl-0.8.2-ha6bc089_0.conda
@@ -4450,10 +4462,9 @@ environments:
       - conda: https://conda.anaconda.org/conda-forge/osx-arm64/cmake-3.31.11-h7d398e7_0.conda
       - conda: https://conda.anaconda.org/conda-forge/osx-arm64/compiler-rt-19.1.7-h855ad52_1.conda
       - conda: https://conda.anaconda.org/conda-forge/osx-arm64/compilers-1.11.0-hce30654_0.conda
-      - conda: https://conda.anaconda.org/conda-forge/osx-arm64/cpcm-x-1.1.0-gfortran_h69f682d_1.conda
       - conda: https://conda.anaconda.org/conda-forge/osx-arm64/cppcheck-2.23.0-py315he1d0fd6_0.conda
       - conda: https://conda.anaconda.org/conda-forge/osx-arm64/cxx-compiler-1.11.0-h88570a1_0.conda
-      - conda: https://conda.anaconda.org/conda-forge/osx-arm64/dftd4-4.2.0-gfortran_hc17bbfb_1.conda
+      - conda: https://conda.anaconda.org/conda-forge/osx-arm64/dftd4-4.3.1-gfortran_h9b154bd_1.conda
       - conda: https://conda.anaconda.org/conda-forge/osx-arm64/eigen-3.4.0-h784d473_2.conda
       - conda: https://conda.anaconda.org/conda-forge/osx-arm64/fmt-11.2.0-h440487c_0.conda
       - conda: https://conda.anaconda.org/conda-forge/osx-arm64/fortran-compiler-1.11.0-h81a4f41_0.conda
@@ -4500,13 +4511,12 @@ environments:
       - conda: https://conda.anaconda.org/conda-forge/osx-arm64/llvm-openmp-23.1.7-ha11b98b_0.conda
       - conda: https://conda.anaconda.org/conda-forge/osx-arm64/llvm-tools-19-19.1.7-h2a294ea_3.conda
       - conda: https://conda.anaconda.org/conda-forge/osx-arm64/llvm-tools-19.1.7-hd34ed20_3.conda
-      - conda: https://conda.anaconda.org/conda-forge/osx-arm64/mctc-lib-0.5.2-gfortran_h0230218_0.conda
+      - conda: https://conda.anaconda.org/conda-forge/osx-arm64/mctc-lib-0.7.0-gfortran_h643d65c_0.conda
       - conda: https://conda.anaconda.org/conda-forge/osx-arm64/mpc-1.4.1-h071a35a_0.conda
       - conda: https://conda.anaconda.org/conda-forge/osx-arm64/mpfr-4.2.2-h72846b0_1.conda
-      - conda: https://conda.anaconda.org/conda-forge/osx-arm64/multicharge-0.5.0-gfortran_hc17bbfb_2.conda
+      - conda: https://conda.anaconda.org/conda-forge/osx-arm64/multicharge-0.6.0-gfortran_h9b154bd_0.conda
       - conda: https://conda.anaconda.org/conda-forge/osx-arm64/ncurses-6.6-he64c551_1.conda
       - conda: https://conda.anaconda.org/conda-forge/osx-arm64/ninja-1.13.2-h3feff0a_1.conda
-      - conda: https://conda.anaconda.org/conda-forge/osx-arm64/numsa-0.2.0-gfortran_h04795c8_2.conda
       - conda: https://conda.anaconda.org/conda-forge/osx-arm64/openblas-0.3.34-openmp_hea878ba_1.conda
       - conda: https://conda.anaconda.org/conda-forge/osx-arm64/openssl-3.6.5-h55eecbc_0.conda
       - conda: https://conda.anaconda.org/conda-forge/osx-arm64/pcre2-10.49-he63d830_0.conda
@@ -4516,15 +4526,15 @@ environments:
       - conda: https://conda.anaconda.org/conda-forge/osx-arm64/rhash-1.4.6-h84a0fba_2.conda
       - conda: https://conda.anaconda.org/conda-forge/osx-arm64/rust-1.100.1-hdba5ebf_1.conda
       - conda: https://conda.anaconda.org/conda-forge/osx-arm64/sigtool-codesign-0.1.3-hb3d1bb1_2.conda
-      - conda: https://conda.anaconda.org/conda-forge/osx-arm64/simple-dftd3-1.4.0-gfortran_h0230218_1.conda
+      - conda: https://conda.anaconda.org/conda-forge/osx-arm64/simple-dftd3-1.7.0-gfortran_h643d65c_0.conda
       - conda: https://conda.anaconda.org/conda-forge/osx-arm64/spdlog-1.16.0-h06f2c6e_0.conda
       - conda: https://conda.anaconda.org/conda-forge/osx-arm64/tapi-1600.0.11.8-hb561403_4.conda
-      - conda: https://conda.anaconda.org/conda-forge/osx-arm64/tblite-0.6.0-gfortran_hc17bbfb_0.conda
+      - conda: https://conda.anaconda.org/conda-forge/osx-arm64/tblite-0.8.0-gfortran_h9b154bd_0.conda
       - conda: https://conda.anaconda.org/conda-forge/osx-arm64/tinyxml2-11.0.0-hdca3b7d_1.conda
       - conda: https://conda.anaconda.org/conda-forge/osx-arm64/tk-8.6.13-hbeba79b_4.conda
       - conda: https://conda.anaconda.org/conda-forge/osx-arm64/toml-f-0.5.2-gfortran_h04795c8_0.conda
       - conda: https://conda.anaconda.org/conda-forge/osx-arm64/uv-0.14.0-h4a07e35_0.conda
-      - conda: https://conda.anaconda.org/conda-forge/osx-arm64/xtb-6.7.1-gfortran_hc17bbfb_5.conda
+      - conda: https://conda.anaconda.org/conda-forge/osx-arm64/xtb-6.8.0-gfortran_h9b154bd_0.conda
       - conda: https://conda.anaconda.org/conda-forge/osx-arm64/xtensor-0.27.2-he80e296_0.conda
       - conda: https://conda.anaconda.org/conda-forge/osx-arm64/xtensor-blas-0.23.0-ha7d2532_0.conda
       - conda: https://conda.anaconda.org/conda-forge/osx-arm64/xtl-0.8.2-h3feff0a_0.conda
@@ -4555,10 +4565,9 @@ environments:
       - conda: https://conda.anaconda.org/conda-forge/win-64/cmake-3.31.11-hc6d50db_0.conda
       - conda: https://conda.anaconda.org/conda-forge/win-64/compiler-rt-19.1.7-h49e36cd_1.conda
       - conda: https://conda.anaconda.org/conda-forge/win-64/compilers-1.11.0-h57928b3_0.conda
-      - conda: https://conda.anaconda.org/conda-forge/win-64/cpcm-x-1.1.0-gfortran_hca11032_1.conda
       - conda: https://conda.anaconda.org/conda-forge/win-64/cppcheck-2.23.0-py315h940df53_0.conda
       - conda: https://conda.anaconda.org/conda-forge/win-64/cxx-compiler-1.11.0-h1c1089f_0.conda
-      - conda: https://conda.anaconda.org/conda-forge/win-64/dftd4-4.2.0-gfortran_hca11032_1.conda
+      - conda: https://conda.anaconda.org/conda-forge/win-64/dftd4-4.3.1-gfortran_hd04652a_1.conda
       - conda: https://conda.anaconda.org/conda-forge/win-64/eigen-3.4.0-h5112557_2.conda
       - conda: https://conda.anaconda.org/conda-forge/win-64/flang-19.1.7-h12e140a_1.conda
       - conda: https://conda.anaconda.org/conda-forge/win-64/flang_impl_win-64-19.1.7-h719f0c7_0.conda
@@ -4600,13 +4609,12 @@ environments:
       - conda: https://conda.anaconda.org/conda-forge/win-64/lld-23.1.7-hc4fc2e6_0.conda
       - conda: https://conda.anaconda.org/conda-forge/win-64/llvm-openmp-23.1.7-ha52be66_0.conda
       - conda: https://conda.anaconda.org/conda-forge/win-64/llvm-tools-19.1.7-ha15f905_3.conda
-      - conda: https://conda.anaconda.org/conda-forge/win-64/mctc-lib-0.5.2-gfortran_hee28707_0.conda
+      - conda: https://conda.anaconda.org/conda-forge/win-64/mctc-lib-0.7.0-gfortran_h888ad9d_0.conda
       - conda: https://conda.anaconda.org/conda-forge/win-64/mkl-2026.1.0-hac47afa_235.conda
       - conda: https://conda.anaconda.org/conda-forge/win-64/mkl-devel-2026.1.0-h57928b3_235.conda
       - conda: https://conda.anaconda.org/conda-forge/win-64/mkl-include-2026.1.0-h57928b3_235.conda
-      - conda: https://conda.anaconda.org/conda-forge/win-64/multicharge-0.5.0-gfortran_hca11032_2.conda
+      - conda: https://conda.anaconda.org/conda-forge/win-64/multicharge-0.6.0-gfortran_hd04652a_0.conda
       - conda: https://conda.anaconda.org/conda-forge/win-64/ninja-1.13.2-h477610d_1.conda
-      - conda: https://conda.anaconda.org/conda-forge/win-64/numsa-0.2.0-gfortran_hee28707_2.conda
       - conda: https://conda.anaconda.org/conda-forge/win-64/openblas-0.3.34-pthreads_h1c64c9f_2.conda
       - conda: https://conda.anaconda.org/conda-forge/win-64/openssl-3.6.5-hf411b9b_0.conda
       - conda: https://conda.anaconda.org/conda-forge/win-64/pcre2-10.49-h8466c1e_0.conda
@@ -4614,10 +4622,10 @@ environments:
       - conda: https://conda.anaconda.org/conda-forge/win-64/pkgconf-2.9.99-h6a83c73_0.conda
       - conda: https://conda.anaconda.org/conda-forge/win-64/python-3.15.3-h13615cc_101_cp315.conda
       - conda: https://conda.anaconda.org/conda-forge/win-64/rust-1.100.1-h72017ee_0.conda
-      - conda: https://conda.anaconda.org/conda-forge/win-64/simple-dftd3-1.4.0-gfortran_hee28707_1.conda
+      - conda: https://conda.anaconda.org/conda-forge/win-64/simple-dftd3-1.7.0-gfortran_h888ad9d_0.conda
       - conda: https://conda.anaconda.org/conda-forge/win-64/spdlog-1.16.0-hb1706eb_0.conda
       - conda: https://conda.anaconda.org/conda-forge/win-64/tbb-2023.2.0-hdd624b6_0.conda
-      - conda: https://conda.anaconda.org/conda-forge/win-64/tblite-0.6.0-gfortran_hca11032_0.conda
+      - conda: https://conda.anaconda.org/conda-forge/win-64/tblite-0.8.0-gfortran_hd04652a_0.conda
       - conda: https://conda.anaconda.org/conda-forge/win-64/tcm-1.6.0-hdd624b6_0.conda
       - conda: https://conda.anaconda.org/conda-forge/win-64/tinyxml2-11.0.0-h5112557_1.conda
       - conda: https://conda.anaconda.org/conda-forge/win-64/tk-8.6.13-h967ab96_4.conda
@@ -4628,7 +4636,7 @@ environments:
       - conda: https://conda.anaconda.org/conda-forge/win-64/vc14_runtime-14.52.37029-h0e191be_46.conda
       - conda: https://conda.anaconda.org/conda-forge/win-64/vcomp14-14.52.37029-h54d7a3b_46.conda
       - conda: https://conda.anaconda.org/conda-forge/win-64/vs2022_win-64-19.44.35207-h549d598_46.conda
-      - conda: https://conda.anaconda.org/conda-forge/win-64/xtb-6.7.1-gfortran_hca11032_5.conda
+      - conda: https://conda.anaconda.org/conda-forge/win-64/xtb-6.8.0-gfortran_hd04652a_0.conda
       - conda: https://conda.anaconda.org/conda-forge/win-64/xtensor-0.27.2-h477610d_0.conda
       - conda: https://conda.anaconda.org/conda-forge/win-64/xtensor-blas-0.23.0-h8918064_0.conda
       - conda: https://conda.anaconda.org/conda-forge/win-64/xtl-0.8.2-h477610d_0.conda
@@ -5212,10 +5220,9 @@ environments:
       - conda: https://conda.anaconda.org/conda-forge/linux-64/compilers-1.11.0-ha770c72_0.conda
       - conda: https://conda.anaconda.org/conda-forge/linux-64/conda-gcc-specs-14.4.0-h611768e_10.conda
       - conda: https://conda.anaconda.org/conda-forge/linux-64/contourpy-1.4.0-py314h5383ef5_3.conda
-      - conda: https://conda.anaconda.org/conda-forge/linux-64/cpcm-x-1.1.0-gfortran_ha02e54d_1.conda
       - conda: https://conda.anaconda.org/conda-forge/linux-64/cppcheck-2.23.0-py314hf6b7448_0.conda
       - conda: https://conda.anaconda.org/conda-forge/linux-64/cxx-compiler-1.11.0-hfcd1e18_0.conda
-      - conda: https://conda.anaconda.org/conda-forge/linux-64/dftd4-4.2.0-gfortran_ha02e54d_1.conda
+      - conda: https://conda.anaconda.org/conda-forge/linux-64/dftd4-4.3.1-gfortran_hdf8bc47_1.conda
       - conda: https://conda.anaconda.org/conda-forge/linux-64/eigen-3.4.0-h54a6638_2.conda
       - conda: https://conda.anaconda.org/conda-forge/linux-64/fmt-11.2.0-h07f6e7f_0.conda
       - conda: https://conda.anaconda.org/conda-forge/linux-64/fontconfig-2.18.4-h4db4eae_0.conda
@@ -5288,12 +5295,11 @@ environments:
       - conda: https://conda.anaconda.org/conda-forge/linux-64/libxml2-2.15.4-he62e462_2.conda
       - conda: https://conda.anaconda.org/conda-forge/linux-64/libzlib-1.3.2-hc0fcb76_4.conda
       - conda: https://conda.anaconda.org/conda-forge/linux-64/matplotlib-base-3.11.2-py314h9124352_2.conda
-      - conda: https://conda.anaconda.org/conda-forge/linux-64/mctc-lib-0.5.2-gfortran_h956d735_0.conda
-      - conda: https://conda.anaconda.org/conda-forge/linux-64/multicharge-0.5.0-gfortran_ha02e54d_2.conda
+      - conda: https://conda.anaconda.org/conda-forge/linux-64/mctc-lib-0.7.0-gfortran_h75e9a63_0.conda
+      - conda: https://conda.anaconda.org/conda-forge/linux-64/multicharge-0.6.0-gfortran_hdf8bc47_0.conda
       - conda: https://conda.anaconda.org/conda-forge/linux-64/ncurses-6.6-hdb14827_1.conda
       - conda: https://conda.anaconda.org/conda-forge/linux-64/ninja-1.13.2-h171cf75_1.conda
       - conda: https://conda.anaconda.org/conda-forge/linux-64/numpy-2.5.5-py314hd3a7d6b_1.conda
-      - conda: https://conda.anaconda.org/conda-forge/linux-64/numsa-0.2.0-gfortran_h956d735_2.conda
       - conda: https://conda.anaconda.org/conda-forge/linux-64/openblas-0.3.34-pthreads_h299a788_2.conda
       - conda: https://conda.anaconda.org/conda-forge/linux-64/openjpeg-2.5.4-heb1ab33_2.conda
       - conda: https://conda.anaconda.org/conda-forge/linux-64/openssl-3.6.5-h781a0a9_0.conda
@@ -5309,9 +5315,9 @@ environments:
       - conda: https://conda.anaconda.org/conda-forge/linux-64/rhash-1.4.6-hb03c661_2.conda
       - conda: https://conda.anaconda.org/conda-forge/linux-64/rust-1.100.1-h7b7a376_0.conda
       - conda: https://conda.anaconda.org/conda-forge/linux-64/scipy-1.18.1-py314hd3a7d6b_5.conda
-      - conda: https://conda.anaconda.org/conda-forge/linux-64/simple-dftd3-1.4.0-gfortran_h956d735_1.conda
+      - conda: https://conda.anaconda.org/conda-forge/linux-64/simple-dftd3-1.7.0-gfortran_h75e9a63_0.conda
       - conda: https://conda.anaconda.org/conda-forge/linux-64/spdlog-1.16.0-ha91398d_0.conda
-      - conda: https://conda.anaconda.org/conda-forge/linux-64/tblite-0.6.0-gfortran_ha02e54d_0.conda
+      - conda: https://conda.anaconda.org/conda-forge/linux-64/tblite-0.8.0-gfortran_hdf8bc47_0.conda
       - conda: https://conda.anaconda.org/conda-forge/linux-64/tinyxml2-11.0.0-hee9eb32_1.conda
       - conda: https://conda.anaconda.org/conda-forge/linux-64/tk-8.6.13-noxft_h1df4ec4_4.conda
       - conda: https://conda.anaconda.org/conda-forge/linux-64/toml-f-0.5.2-gfortran_h956d735_0.conda
@@ -5323,7 +5329,7 @@ environments:
       - conda: https://conda.anaconda.org/conda-forge/linux-64/xorg-libxdmcp-1.1.5-h7cc23a3_2.conda
       - conda: https://conda.anaconda.org/conda-forge/linux-64/xorg-libxext-1.3.7-h7cc23a3_1.conda
       - conda: https://conda.anaconda.org/conda-forge/linux-64/xorg-libxrender-0.9.13-h7cc23a3_0.conda
-      - conda: https://conda.anaconda.org/conda-forge/linux-64/xtb-6.7.1-gfortran_ha02e54d_5.conda
+      - conda: https://conda.anaconda.org/conda-forge/linux-64/xtb-6.8.0-gfortran_hdf8bc47_0.conda
       - conda: https://conda.anaconda.org/conda-forge/linux-64/xtensor-0.27.2-h4dbf13b_0.conda
       - conda: https://conda.anaconda.org/conda-forge/linux-64/xtensor-blas-0.23.0-hb700be7_0.conda
       - conda: https://conda.anaconda.org/conda-forge/linux-64/xtl-0.8.2-h171cf75_0.conda
@@ -5929,10 +5935,9 @@ environments:
       - conda: https://conda.anaconda.org/conda-forge/linux-64/cmake-3.31.11-h971dffa_0.conda
       - conda: https://conda.anaconda.org/conda-forge/linux-64/compilers-1.11.0-ha770c72_0.conda
       - conda: https://conda.anaconda.org/conda-forge/linux-64/conda-gcc-specs-14.4.0-h611768e_10.conda
-      - conda: https://conda.anaconda.org/conda-forge/linux-64/cpcm-x-1.1.0-gfortran_ha02e54d_1.conda
       - conda: https://conda.anaconda.org/conda-forge/linux-64/cppcheck-2.23.0-py315hd11db3d_0.conda
       - conda: https://conda.anaconda.org/conda-forge/linux-64/cxx-compiler-1.11.0-hfcd1e18_0.conda
-      - conda: https://conda.anaconda.org/conda-forge/linux-64/dftd4-4.2.0-gfortran_ha02e54d_1.conda
+      - conda: https://conda.anaconda.org/conda-forge/linux-64/dftd4-4.3.1-gfortran_hdf8bc47_1.conda
       - conda: https://conda.anaconda.org/conda-forge/linux-64/eigen-3.4.0-h54a6638_2.conda
       - conda: https://conda.anaconda.org/conda-forge/linux-64/fmt-11.2.0-h07f6e7f_0.conda
       - conda: https://conda.anaconda.org/conda-forge/linux-64/fortran-compiler-1.11.0-h9bea470_0.conda
@@ -5981,11 +5986,10 @@ environments:
       - conda: https://conda.anaconda.org/conda-forge/linux-64/libxml2-16-2.15.4-h8e18bcb_2.conda
       - conda: https://conda.anaconda.org/conda-forge/linux-64/libxml2-2.15.4-he62e462_2.conda
       - conda: https://conda.anaconda.org/conda-forge/linux-64/libzlib-1.3.2-hc0fcb76_4.conda
-      - conda: https://conda.anaconda.org/conda-forge/linux-64/mctc-lib-0.5.2-gfortran_h956d735_0.conda
-      - conda: https://conda.anaconda.org/conda-forge/linux-64/multicharge-0.5.0-gfortran_ha02e54d_2.conda
+      - conda: https://conda.anaconda.org/conda-forge/linux-64/mctc-lib-0.7.0-gfortran_h75e9a63_0.conda
+      - conda: https://conda.anaconda.org/conda-forge/linux-64/multicharge-0.6.0-gfortran_hdf8bc47_0.conda
       - conda: https://conda.anaconda.org/conda-forge/linux-64/ncurses-6.6-hdb14827_1.conda
       - conda: https://conda.anaconda.org/conda-forge/linux-64/ninja-1.13.2-h171cf75_1.conda
-      - conda: https://conda.anaconda.org/conda-forge/linux-64/numsa-0.2.0-gfortran_h956d735_2.conda
       - conda: https://conda.anaconda.org/conda-forge/linux-64/openblas-0.3.34-pthreads_h299a788_2.conda
       - conda: https://conda.anaconda.org/conda-forge/linux-64/openssl-3.6.5-h781a0a9_0.conda
       - conda: https://conda.anaconda.org/conda-forge/linux-64/pcre2-10.49-h8b3dc9c_0.conda
@@ -5994,14 +5998,14 @@ environments:
       - conda: https://conda.anaconda.org/conda-forge/linux-64/python-3.15.3-hbb36913_101_cp315.conda
       - conda: https://conda.anaconda.org/conda-forge/linux-64/rhash-1.4.6-hb03c661_2.conda
       - conda: https://conda.anaconda.org/conda-forge/linux-64/rust-1.100.1-h7b7a376_0.conda
-      - conda: https://conda.anaconda.org/conda-forge/linux-64/simple-dftd3-1.4.0-gfortran_h956d735_1.conda
+      - conda: https://conda.anaconda.org/conda-forge/linux-64/simple-dftd3-1.7.0-gfortran_h75e9a63_0.conda
       - conda: https://conda.anaconda.org/conda-forge/linux-64/spdlog-1.16.0-ha91398d_0.conda
-      - conda: https://conda.anaconda.org/conda-forge/linux-64/tblite-0.6.0-gfortran_ha02e54d_0.conda
+      - conda: https://conda.anaconda.org/conda-forge/linux-64/tblite-0.8.0-gfortran_hdf8bc47_0.conda
       - conda: https://conda.anaconda.org/conda-forge/linux-64/tinyxml2-11.0.0-hee9eb32_1.conda
       - conda: https://conda.anaconda.org/conda-forge/linux-64/tk-8.6.13-noxft_h1df4ec4_4.conda
       - conda: https://conda.anaconda.org/conda-forge/linux-64/toml-f-0.5.2-gfortran_h956d735_0.conda
       - conda: https://conda.anaconda.org/conda-forge/linux-64/uv-0.14.0-he663f3b_0.conda
-      - conda: https://conda.anaconda.org/conda-forge/linux-64/xtb-6.7.1-gfortran_ha02e54d_5.conda
+      - conda: https://conda.anaconda.org/conda-forge/linux-64/xtb-6.8.0-gfortran_hdf8bc47_0.conda
       - conda: https://conda.anaconda.org/conda-forge/linux-64/xtensor-0.27.2-h4dbf13b_0.conda
       - conda: https://conda.anaconda.org/conda-forge/linux-64/xtensor-blas-0.23.0-hb700be7_0.conda
       - conda: https://conda.anaconda.org/conda-forge/linux-64/xtl-0.8.2-h171cf75_0.conda
@@ -6056,10 +6060,9 @@ environments:
       - conda: https://conda.anaconda.org/conda-forge/osx-64/cmake-3.31.11-h5b9c805_0.conda
       - conda: https://conda.anaconda.org/conda-forge/osx-64/compiler-rt-19.1.7-he914875_1.conda
       - conda: https://conda.anaconda.org/conda-forge/osx-64/compilers-1.11.0-h694c41f_0.conda
-      - conda: https://conda.anaconda.org/conda-forge/osx-64/cpcm-x-1.1.0-gfortran_h538282a_1.conda
       - conda: https://conda.anaconda.org/conda-forge/osx-64/cppcheck-2.23.0-py314hc5a6f75_0.conda
       - conda: https://conda.anaconda.org/conda-forge/osx-64/cxx-compiler-1.11.0-h307afc9_0.conda
-      - conda: https://conda.anaconda.org/conda-forge/osx-64/dftd4-4.2.0-gfortran_h7141999_1.conda
+      - conda: https://conda.anaconda.org/conda-forge/osx-64/dftd4-4.3.1-gfortran_h0cda8e9_1.conda
       - conda: https://conda.anaconda.org/conda-forge/osx-64/eigen-3.4.0-h2fb4741_2.conda
       - conda: https://conda.anaconda.org/conda-forge/osx-64/fmt-11.2.0-hbf61d64_0.conda
       - conda: https://conda.anaconda.org/conda-forge/osx-64/fortran-compiler-1.11.0-h9ab62e8_0.conda
@@ -6107,13 +6110,12 @@ environments:
       - conda: https://conda.anaconda.org/conda-forge/osx-64/llvm-openmp-23.1.7-h6158462_0.conda
       - conda: https://conda.anaconda.org/conda-forge/osx-64/llvm-tools-19-19.1.7-h847005a_3.conda
       - conda: https://conda.anaconda.org/conda-forge/osx-64/llvm-tools-19.1.7-h1637cdf_3.conda
-      - conda: https://conda.anaconda.org/conda-forge/osx-64/mctc-lib-0.5.2-gfortran_h160aa53_0.conda
+      - conda: https://conda.anaconda.org/conda-forge/osx-64/mctc-lib-0.7.0-gfortran_h528007b_0.conda
       - conda: https://conda.anaconda.org/conda-forge/osx-64/mpc-1.4.1-ha50206a_0.conda
       - conda: https://conda.anaconda.org/conda-forge/osx-64/mpfr-4.2.2-ha50206a_1.conda
-      - conda: https://conda.anaconda.org/conda-forge/osx-64/multicharge-0.5.0-gfortran_h7141999_2.conda
+      - conda: https://conda.anaconda.org/conda-forge/osx-64/multicharge-0.6.0-gfortran_h0cda8e9_0.conda
       - conda: https://conda.anaconda.org/conda-forge/osx-64/ncurses-6.6-hcc0dc9a_1.conda
       - conda: https://conda.anaconda.org/conda-forge/osx-64/ninja-1.13.2-hebe015c_1.conda
-      - conda: https://conda.anaconda.org/conda-forge/osx-64/numsa-0.2.0-gfortran_he40f8e4_2.conda
       - conda: https://conda.anaconda.org/conda-forge/osx-64/openblas-0.3.34-openmp_h30af337_1.conda
       - conda: https://conda.anaconda.org/conda-forge/osx-64/openssl-3.6.5-h332eb6d_0.conda
       - conda: https://conda.anaconda.org/conda-forge/osx-64/pcre2-10.49-h31793e3_0.conda
@@ -6124,15 +6126,15 @@ environments:
       - conda: https://conda.anaconda.org/conda-forge/osx-64/rhash-1.4.6-ha1e9b39_2.conda
       - conda: https://conda.anaconda.org/conda-forge/osx-64/rust-1.100.1-h0a167cc_1.conda
       - conda: https://conda.anaconda.org/conda-forge/osx-64/sigtool-codesign-0.1.3-hb680eec_2.conda
-      - conda: https://conda.anaconda.org/conda-forge/osx-64/simple-dftd3-1.4.0-gfortran_h160aa53_1.conda
+      - conda: https://conda.anaconda.org/conda-forge/osx-64/simple-dftd3-1.7.0-gfortran_h528007b_0.conda
       - conda: https://conda.anaconda.org/conda-forge/osx-64/spdlog-1.16.0-h5d4ac9d_0.conda
       - conda: https://conda.anaconda.org/conda-forge/osx-64/tapi-1600.0.11.8-h44950e2_4.conda
-      - conda: https://conda.anaconda.org/conda-forge/osx-64/tblite-0.6.0-gfortran_h7141999_0.conda
+      - conda: https://conda.anaconda.org/conda-forge/osx-64/tblite-0.8.0-gfortran_h0cda8e9_0.conda
       - conda: https://conda.anaconda.org/conda-forge/osx-64/tinyxml2-11.0.0-hc569e58_1.conda
       - conda: https://conda.anaconda.org/conda-forge/osx-64/tk-8.6.13-ha6c374e_4.conda
       - conda: https://conda.anaconda.org/conda-forge/osx-64/toml-f-0.5.2-gfortran_he40f8e4_0.conda
       - conda: https://conda.anaconda.org/conda-forge/osx-64/uv-0.13.17-hee19280_0.conda
-      - conda: https://conda.anaconda.org/conda-forge/osx-64/xtb-6.7.1-gfortran_h7141999_5.conda
+      - conda: https://conda.anaconda.org/conda-forge/osx-64/xtb-6.8.0-gfortran_h0cda8e9_0.conda
       - conda: https://conda.anaconda.org/conda-forge/osx-64/xtensor-0.27.2-h41675c4_0.conda
       - conda: https://conda.anaconda.org/conda-forge/osx-64/xtensor-blas-0.23.0-hcb651aa_0.conda
       - conda: https://conda.anaconda.org/conda-forge/osx-64/xtl-0.8.2-ha6bc089_0.conda
@@ -6175,10 +6177,9 @@ environments:
       - conda: https://conda.anaconda.org/conda-forge/osx-arm64/cmake-3.31.11-h7d398e7_0.conda
       - conda: https://conda.anaconda.org/conda-forge/osx-arm64/compiler-rt-19.1.7-h855ad52_1.conda
       - conda: https://conda.anaconda.org/conda-forge/osx-arm64/compilers-1.11.0-hce30654_0.conda
-      - conda: https://conda.anaconda.org/conda-forge/osx-arm64/cpcm-x-1.1.0-gfortran_h69f682d_1.conda
       - conda: https://conda.anaconda.org/conda-forge/osx-arm64/cppcheck-2.23.0-py315he1d0fd6_0.conda
       - conda: https://conda.anaconda.org/conda-forge/osx-arm64/cxx-compiler-1.11.0-h88570a1_0.conda
-      - conda: https://conda.anaconda.org/conda-forge/osx-arm64/dftd4-4.2.0-gfortran_hc17bbfb_1.conda
+      - conda: https://conda.anaconda.org/conda-forge/osx-arm64/dftd4-4.3.1-gfortran_h9b154bd_1.conda
       - conda: https://conda.anaconda.org/conda-forge/osx-arm64/eigen-3.4.0-h784d473_2.conda
       - conda: https://conda.anaconda.org/conda-forge/osx-arm64/fmt-11.2.0-h440487c_0.conda
       - conda: https://conda.anaconda.org/conda-forge/osx-arm64/fortran-compiler-1.11.0-h81a4f41_0.conda
@@ -6225,13 +6226,12 @@ environments:
       - conda: https://conda.anaconda.org/conda-forge/osx-arm64/llvm-openmp-23.1.7-ha11b98b_0.conda
       - conda: https://conda.anaconda.org/conda-forge/osx-arm64/llvm-tools-19-19.1.7-h2a294ea_3.conda
       - conda: https://conda.anaconda.org/conda-forge/osx-arm64/llvm-tools-19.1.7-hd34ed20_3.conda
-      - conda: https://conda.anaconda.org/conda-forge/osx-arm64/mctc-lib-0.5.2-gfortran_h0230218_0.conda
+      - conda: https://conda.anaconda.org/conda-forge/osx-arm64/mctc-lib-0.7.0-gfortran_h643d65c_0.conda
       - conda: https://conda.anaconda.org/conda-forge/osx-arm64/mpc-1.4.1-h071a35a_0.conda
       - conda: https://conda.anaconda.org/conda-forge/osx-arm64/mpfr-4.2.2-h72846b0_1.conda
-      - conda: https://conda.anaconda.org/conda-forge/osx-arm64/multicharge-0.5.0-gfortran_hc17bbfb_2.conda
+      - conda: https://conda.anaconda.org/conda-forge/osx-arm64/multicharge-0.6.0-gfortran_h9b154bd_0.conda
       - conda: https://conda.anaconda.org/conda-forge/osx-arm64/ncurses-6.6-he64c551_1.conda
       - conda: https://conda.anaconda.org/conda-forge/osx-arm64/ninja-1.13.2-h3feff0a_1.conda
-      - conda: https://conda.anaconda.org/conda-forge/osx-arm64/numsa-0.2.0-gfortran_h04795c8_2.conda
       - conda: https://conda.anaconda.org/conda-forge/osx-arm64/openblas-0.3.34-openmp_hea878ba_1.conda
       - conda: https://conda.anaconda.org/conda-forge/osx-arm64/openssl-3.6.5-h55eecbc_0.conda
       - conda: https://conda.anaconda.org/conda-forge/osx-arm64/pcre2-10.49-he63d830_0.conda
@@ -6241,15 +6241,15 @@ environments:
       - conda: https://conda.anaconda.org/conda-forge/osx-arm64/rhash-1.4.6-h84a0fba_2.conda
       - conda: https://conda.anaconda.org/conda-forge/osx-arm64/rust-1.100.1-hdba5ebf_1.conda
       - conda: https://conda.anaconda.org/conda-forge/osx-arm64/sigtool-codesign-0.1.3-hb3d1bb1_2.conda
-      - conda: https://conda.anaconda.org/conda-forge/osx-arm64/simple-dftd3-1.4.0-gfortran_h0230218_1.conda
+      - conda: https://conda.anaconda.org/conda-forge/osx-arm64/simple-dftd3-1.7.0-gfortran_h643d65c_0.conda
       - conda: https://conda.anaconda.org/conda-forge/osx-arm64/spdlog-1.16.0-h06f2c6e_0.conda
       - conda: https://conda.anaconda.org/conda-forge/osx-arm64/tapi-1600.0.11.8-hb561403_4.conda
-      - conda: https://conda.anaconda.org/conda-forge/osx-arm64/tblite-0.6.0-gfortran_hc17bbfb_0.conda
+      - conda: https://conda.anaconda.org/conda-forge/osx-arm64/tblite-0.8.0-gfortran_h9b154bd_0.conda
       - conda: https://conda.anaconda.org/conda-forge/osx-arm64/tinyxml2-11.0.0-hdca3b7d_1.conda
       - conda: https://conda.anaconda.org/conda-forge/osx-arm64/tk-8.6.13-hbeba79b_4.conda
       - conda: https://conda.anaconda.org/conda-forge/osx-arm64/toml-f-0.5.2-gfortran_h04795c8_0.conda
       - conda: https://conda.anaconda.org/conda-forge/osx-arm64/uv-0.14.0-h4a07e35_0.conda
-      - conda: https://conda.anaconda.org/conda-forge/osx-arm64/xtb-6.7.1-gfortran_hc17bbfb_5.conda
+      - conda: https://conda.anaconda.org/conda-forge/osx-arm64/xtb-6.8.0-gfortran_h9b154bd_0.conda
       - conda: https://conda.anaconda.org/conda-forge/osx-arm64/xtensor-0.27.2-he80e296_0.conda
       - conda: https://conda.anaconda.org/conda-forge/osx-arm64/xtensor-blas-0.23.0-ha7d2532_0.conda
       - conda: https://conda.anaconda.org/conda-forge/osx-arm64/xtl-0.8.2-h3feff0a_0.conda
@@ -6280,10 +6280,9 @@ environments:
       - conda: https://conda.anaconda.org/conda-forge/win-64/cmake-3.31.11-hc6d50db_0.conda
       - conda: https://conda.anaconda.org/conda-forge/win-64/compiler-rt-19.1.7-h49e36cd_1.conda
       - conda: https://conda.anaconda.org/conda-forge/win-64/compilers-1.11.0-h57928b3_0.conda
-      - conda: https://conda.anaconda.org/conda-forge/win-64/cpcm-x-1.1.0-gfortran_hca11032_1.conda
       - conda: https://conda.anaconda.org/conda-forge/win-64/cppcheck-2.23.0-py315h940df53_0.conda
       - conda: https://conda.anaconda.org/conda-forge/win-64/cxx-compiler-1.11.0-h1c1089f_0.conda
-      - conda: https://conda.anaconda.org/conda-forge/win-64/dftd4-4.2.0-gfortran_hca11032_1.conda
+      - conda: https://conda.anaconda.org/conda-forge/win-64/dftd4-4.3.1-gfortran_hd04652a_1.conda
       - conda: https://conda.anaconda.org/conda-forge/win-64/eigen-3.4.0-h5112557_2.conda
       - conda: https://conda.anaconda.org/conda-forge/win-64/flang-19.1.7-h12e140a_1.conda
       - conda: https://conda.anaconda.org/conda-forge/win-64/flang_impl_win-64-19.1.7-h719f0c7_0.conda
@@ -6325,13 +6324,12 @@ environments:
       - conda: https://conda.anaconda.org/conda-forge/win-64/lld-23.1.7-hc4fc2e6_0.conda
       - conda: https://conda.anaconda.org/conda-forge/win-64/llvm-openmp-23.1.7-ha52be66_0.conda
       - conda: https://conda.anaconda.org/conda-forge/win-64/llvm-tools-19.1.7-ha15f905_3.conda
-      - conda: https://conda.anaconda.org/conda-forge/win-64/mctc-lib-0.5.2-gfortran_hee28707_0.conda
+      - conda: https://conda.anaconda.org/conda-forge/win-64/mctc-lib-0.7.0-gfortran_h888ad9d_0.conda
       - conda: https://conda.anaconda.org/conda-forge/win-64/mkl-2026.1.0-hac47afa_235.conda
       - conda: https://conda.anaconda.org/conda-forge/win-64/mkl-devel-2026.1.0-h57928b3_235.conda
       - conda: https://conda.anaconda.org/conda-forge/win-64/mkl-include-2026.1.0-h57928b3_235.conda
-      - conda: https://conda.anaconda.org/conda-forge/win-64/multicharge-0.5.0-gfortran_hca11032_2.conda
+      - conda: https://conda.anaconda.org/conda-forge/win-64/multicharge-0.6.0-gfortran_hd04652a_0.conda
       - conda: https://conda.anaconda.org/conda-forge/win-64/ninja-1.13.2-h477610d_1.conda
-      - conda: https://conda.anaconda.org/conda-forge/win-64/numsa-0.2.0-gfortran_hee28707_2.conda
       - conda: https://conda.anaconda.org/conda-forge/win-64/openblas-0.3.34-pthreads_h1c64c9f_2.conda
       - conda: https://conda.anaconda.org/conda-forge/win-64/openssl-3.6.5-hf411b9b_0.conda
       - conda: https://conda.anaconda.org/conda-forge/win-64/pcre2-10.49-h8466c1e_0.conda
@@ -6339,10 +6337,10 @@ environments:
       - conda: https://conda.anaconda.org/conda-forge/win-64/pkgconf-2.9.99-h6a83c73_0.conda
       - conda: https://conda.anaconda.org/conda-forge/win-64/python-3.15.3-h13615cc_101_cp315.conda
       - conda: https://conda.anaconda.org/conda-forge/win-64/rust-1.100.1-h72017ee_0.conda
-      - conda: https://conda.anaconda.org/conda-forge/win-64/simple-dftd3-1.4.0-gfortran_hee28707_1.conda
+      - conda: https://conda.anaconda.org/conda-forge/win-64/simple-dftd3-1.7.0-gfortran_h888ad9d_0.conda
       - conda: https://conda.anaconda.org/conda-forge/win-64/spdlog-1.16.0-hb1706eb_0.conda
       - conda: https://conda.anaconda.org/conda-forge/win-64/tbb-2023.2.0-hdd624b6_0.conda
-      - conda: https://conda.anaconda.org/conda-forge/win-64/tblite-0.6.0-gfortran_hca11032_0.conda
+      - conda: https://conda.anaconda.org/conda-forge/win-64/tblite-0.8.0-gfortran_hd04652a_0.conda
       - conda: https://conda.anaconda.org/conda-forge/win-64/tcm-1.6.0-hdd624b6_0.conda
       - conda: https://conda.anaconda.org/conda-forge/win-64/tinyxml2-11.0.0-h5112557_1.conda
       - conda: https://conda.anaconda.org/conda-forge/win-64/tk-8.6.13-h967ab96_4.conda
@@ -6353,7 +6351,7 @@ environments:
       - conda: https://conda.anaconda.org/conda-forge/win-64/vc14_runtime-14.52.37029-h0e191be_46.conda
       - conda: https://conda.anaconda.org/conda-forge/win-64/vcomp14-14.52.37029-h54d7a3b_46.conda
       - conda: https://conda.anaconda.org/conda-forge/win-64/vs2022_win-64-19.44.35207-h549d598_46.conda
-      - conda: https://conda.anaconda.org/conda-forge/win-64/xtb-6.7.1-gfortran_hca11032_5.conda
+      - conda: https://conda.anaconda.org/conda-forge/win-64/xtb-6.8.0-gfortran_hd04652a_0.conda
       - conda: https://conda.anaconda.org/conda-forge/win-64/xtensor-0.27.2-h477610d_0.conda
       - conda: https://conda.anaconda.org/conda-forge/win-64/xtensor-blas-0.23.0-h8918064_0.conda
       - conda: https://conda.anaconda.org/conda-forge/win-64/xtl-0.8.2-h477610d_0.conda
@@ -7105,28 +7103,6 @@ packages:
   run_exports: {}
   size: 331812
   timestamp: 1796289286089
-- conda: https://conda.anaconda.org/conda-forge/linux-64/cpcm-x-1.1.0-gfortran_ha02e54d_1.conda
-  sha256: ec638ee159f4d29e7e2f68c605dc762599f178b1a1ccb2513165eed3aa225f56
-  md5: f9d5407308412e0675b975b3be084422
-  depends:
-  - __glibc >=2.17,<3.0.a0
-  - _openmp_mutex >=4.5
-  - libblas >=3.9.0,<4.0a0
-  - libgcc >=14
-  - libgfortran
-  - libgfortran5 >=14.3.0
-  - liblapack >=3.9.0,<4.0a0
-  - mctc-lib >=0.5.1,<0.6.0a0 gfortran_*
-  - numsa >=0.2.0,<0.3.0a0 gfortran_*
-  - toml-f >=0.5.0,<0.6.0a0 gfortran_*
-  license: LGPL-3.0-or-later
-  license_family: LGPL
-  purls: []
-  run_exports:
-    weak:
-    - cpcm-x >=1.1.0,<1.2.0a0
-  size: 3068921
-  timestamp: 1781022398022
 - conda: https://conda.anaconda.org/conda-forge/linux-64/cppcheck-2.23.0-py312h5aab866_0.conda
   sha256: 37e8236381ac70d559a34ad4ccb31aae07485ff21249161a3b2f1b4825097553
   md5: ff9090ccc5531bb21e4bebe1ee930496
@@ -10949,24 +10925,6 @@ packages:
     - numpy >=1.25,<3
   size: 9420539
   timestamp: 1794816451776
-- conda: https://conda.anaconda.org/conda-forge/linux-64/numsa-0.2.0-gfortran_h956d735_2.conda
-  sha256: 9ae2d957f45ce17c3545324e48f8739225fe994b5c8fe8f5e997b6994cfcd96e
-  md5: 748fc2ca87a06e5dbe45654794297fae
-  depends:
-  - __glibc >=2.17,<3.0.a0
-  - _openmp_mutex >=4.5
-  - libgcc >=14
-  - libgfortran
-  - libgfortran5 >=14.3.0
-  - mctc-lib >=0.5.1,<0.6.0a0 gfortran_*
-  license: LGPL-3.0-or-later
-  license_family: LGPL
-  purls: []
-  run_exports:
-    weak:
-    - numsa >=0.2.0,<0.3.0a0
-  size: 190656
-  timestamp: 1775033134423
 - conda: https://conda.anaconda.org/conda-forge/linux-64/ocl-icd-2.3.4-h7cc23a3_2.conda
   sha256: 0a892bc5946c676c21694c3aa4e1a69d4576d43b01e52127a9412ae6f6a2bce8
   md5: 020cc945bef9242a89fb03ccecdee313
@@ -12706,30 +12664,6 @@ packages:
   run_exports: {}
   size: 596340
   timestamp: 1788874111132
-- conda: https://conda.anaconda.org/conda-forge/linux-64/xtb-6.7.1-gfortran_ha02e54d_5.conda
-  sha256: 9fe81c43fbe3909e239841d8fe27a7d719f4e6441cc5a1eade784f12b7459edf
-  md5: 7cc533881351ee39f1442a4af84ad5f3
-  depends:
-  - __glibc >=2.17,<3.0.a0
-  - _openmp_mutex >=4.5
-  - cpcm-x >=1.1.0,<1.2.0a0 gfortran_*
-  - dftd4 >=4.2.0,<4.3.0a0 gfortran_*
-  - libblas >=3.9.0,<4.0a0
-  - libgcc >=14
-  - libgfortran
-  - libgfortran5 >=14.3.0
-  - liblapack >=3.9.0,<4.0a0
-  - mctc-lib >=0.5.1,<0.6.0a0 gfortran_*
-  - multicharge >=0.5.0,<0.6.0a0 gfortran_*
-  - tblite >=0.6.0,<0.7.0a0 gfortran_*
-  license: LGPL-3.0-or-later
-  license_family: LGPL
-  purls: []
-  run_exports:
-    weak:
-    - xtb >=6.7.1,<6.8.0a0
-  size: 2425762
-  timestamp: 1781082277623
 - conda: https://conda.anaconda.org/conda-forge/linux-64/xtb-6.8.0-gfortran_hdf8bc47_0.conda
   sha256: 4386927a398caecfb40c17dd2b0d9ac67bd1e74b2b44b823788bb343e869c57a
   md5: 213b5e4d200fd06bd3a8b0a9759057c8
@@ -13219,7 +13153,7 @@ packages:
   license: BSD-3-Clause
   license_family: BSD
   purls:
-  - pkg:pypi/flexcache?source=hash-mapping
+  - pkg:pypi/flexcache?source=compressed-mapping
   run_exports: {}
   size: 18768
   timestamp: 1788605834431
@@ -13234,7 +13168,7 @@ packages:
   license: BSD-3-Clause
   license_family: BSD
   purls:
-  - pkg:pypi/flexparser?source=hash-mapping
+  - pkg:pypi/flexparser?source=compressed-mapping
   run_exports: {}
   size: 30745
   timestamp: 1788605800152
@@ -14620,25 +14554,6 @@ packages:
   run_exports: {}
   size: 302401
   timestamp: 1796289393582
-- conda: https://conda.anaconda.org/conda-forge/osx-64/cpcm-x-1.1.0-gfortran_h538282a_1.conda
-  sha256: 4a6c4e6d086afbc206a68b634ea111ee81543526e67d5839a20748beb5d56a25
-  md5: 87075bf15be5bd2975224428cdb733db
-  depends:
-  - __osx >=11.0
-  - libblas >=3.9.0,<4.0a0
-  - libgfortran
-  - libgfortran5 >=14.3.0
-  - liblapack >=3.9.0,<4.0a0
-  - mctc-lib >=0.5.1,<0.6.0a0 gfortran_*
-  - numsa >=0.2.0,<0.3.0a0 gfortran_*
-  - toml-f >=0.5.0,<0.6.0a0 gfortran_*
-  license: LGPL-3.0-or-later
-  license_family: LGPL
-  run_exports:
-    weak:
-    - cpcm-x >=1.1.0,<1.2.0a0
-  size: 3054019
-  timestamp: 1781022897440
 - conda: https://conda.anaconda.org/conda-forge/osx-64/cppcheck-2.23.0-py312hfef74e9_0.conda
   sha256: db37efebebdc62e45fccdc0f26a1e9ea6a85064e858b289102d9649929933026
   md5: 46702707727c7beee5c7a6821bcfce8c
@@ -14685,25 +14600,6 @@ packages:
   run_exports: {}
   size: 6732
   timestamp: 1753098827160
-- conda: https://conda.anaconda.org/conda-forge/osx-64/dftd4-4.2.0-gfortran_h7141999_1.conda
-  sha256: 63aac50eb4718cb7b35261c57284d4e9f1a4d2326c6fa944ad6009c690a0f191
-  md5: e73a88b5ef8a4c1e5412a1f2f2a2a4e6
-  depends:
-  - __osx >=11.0
-  - libblas >=3.9.0,<4.0a0
-  - libgfortran
-  - libgfortran5 >=14.3.0
-  - liblapack >=3.9.0,<4.0a0
-  - llvm-openmp >=19.1.7
-  - mctc-lib >=0.5.2,<0.6.0a0 gfortran_*
-  - multicharge >=0.5.0,<0.6.0a0 gfortran_*
-  license: LGPL-3.0-or-later
-  license_family: LGPL
-  run_exports:
-    weak:
-    - dftd4 >=4.2.0,<4.3.0a0
-  size: 839534
-  timestamp: 1784052885479
 - conda: https://conda.anaconda.org/conda-forge/osx-64/dftd4-4.3.1-gfortran_h0cda8e9_1.conda
   sha256: cee2095e600cea91ff7352250bb4fe9a9673df0eb81b7636630d1b0e65159d10
   md5: c614f60090d0483b88f54fcc07ebe4ab
@@ -16058,23 +15954,6 @@ packages:
   run_exports: {}
   size: 8624874
   timestamp: 1797945560202
-- conda: https://conda.anaconda.org/conda-forge/osx-64/mctc-lib-0.5.2-gfortran_h160aa53_0.conda
-  sha256: 87b5720db38338d0a11902c59b3145eca7063a1e3192f78d56cc8b033860f3d3
-  md5: 6e8680b70913ad2b627ac96961a4e550
-  depends:
-  - __osx >=11.0
-  - jonquil >=0.3.0,<0.4.0a0 gfortran_*
-  - libgfortran
-  - libgfortran5 >=14.3.0
-  - llvm-openmp >=19.1.7
-  - toml-f >=0.5.0,<0.6.0a0 gfortran_*
-  license: Apache-2.0
-  license_family: APACHE
-  run_exports:
-    weak:
-    - mctc-lib >=0.5.2,<0.6.0a0
-  size: 699521
-  timestamp: 1781337797457
 - conda: https://conda.anaconda.org/conda-forge/osx-64/mctc-lib-0.7.0-gfortran_h528007b_0.conda
   sha256: b41fdaacfaf98205df918e99f93dac0729ed2926c9d136f10ee03f57d871ecea
   md5: acb55027422f27ffb700bc8329621f2b
@@ -16122,24 +16001,6 @@ packages:
     - mpfr >=4.2.2,<5.0a0
   size: 378375
   timestamp: 1787236776004
-- conda: https://conda.anaconda.org/conda-forge/osx-64/multicharge-0.5.0-gfortran_h7141999_2.conda
-  sha256: e45fe85278166e0cb734d2f8b44ab2727f5e3645dd02d8da0b8a85012a17647a
-  md5: 764e27545979a598a65a1df8702f490c
-  depends:
-  - __osx >=11.0
-  - libblas >=3.9.0,<4.0a0
-  - libgfortran
-  - libgfortran5 >=14.3.0
-  - liblapack >=3.9.0,<4.0a0
-  - llvm-openmp >=19.1.7
-  - mctc-lib >=0.5.2,<0.6.0a0 gfortran_*
-  license: Apache-2.0
-  license_family: APACHE
-  run_exports:
-    weak:
-    - multicharge >=0.5.0,<0.6.0a0
-  size: 512819
-  timestamp: 1784030924011
 - conda: https://conda.anaconda.org/conda-forge/osx-64/multicharge-0.6.0-gfortran_h0cda8e9_0.conda
   sha256: 4d8fdb4a04f14c6979f8937b9e8e126d9221a5b5db94b17d25a1db7f2b439f33
   md5: 19f86c62d0cd92d744a89c32751bdcfd
@@ -16206,21 +16067,6 @@ packages:
     - numpy >=1.25,<3
   size: 8290746
   timestamp: 1794816538779
-- conda: https://conda.anaconda.org/conda-forge/osx-64/numsa-0.2.0-gfortran_he40f8e4_2.conda
-  sha256: b501f7d7a331bd98947c2c330878b51e3f6316a2ce5e6f80c37a81cbd5e34d38
-  md5: 0620011c2cae5be304db3cf4e8c91eae
-  depends:
-  - __osx >=11.0
-  - libgfortran
-  - libgfortran5 >=14.3.0
-  - mctc-lib >=0.5.1,<0.6.0a0 gfortran_*
-  license: LGPL-3.0-or-later
-  license_family: LGPL
-  run_exports:
-    weak:
-    - numsa >=0.2.0,<0.3.0a0
-  size: 183128
-  timestamp: 1775033595287
 - conda: https://conda.anaconda.org/conda-forge/osx-64/openblas-0.3.34-openmp_h30af337_1.conda
   sha256: 5dbb857bf0911dd666a914cb111d368c378e9c6be6599ed50535c4508083407b
   md5: 95e81a9a1d0b24b1667e251dd7b3f301
@@ -16620,23 +16466,6 @@ packages:
   run_exports: {}
   size: 121218
   timestamp: 1796771589350
-- conda: https://conda.anaconda.org/conda-forge/osx-64/simple-dftd3-1.4.0-gfortran_h160aa53_1.conda
-  sha256: 0af56c6d5e78cfe044678eae3e76befeb14931e383059fd19cbbe7a20e48cb87
-  md5: e36e6e2b4d66b832672e3abfc20d1206
-  depends:
-  - __osx >=11.0
-  - libgfortran
-  - libgfortran5 >=14.3.0
-  - llvm-openmp >=19.1.7
-  - mctc-lib >=0.5.2,<0.6.0a0 gfortran_*
-  - toml-f >=0.5.2,<0.6.0a0 gfortran_*
-  license: LGPL-3.0-or-later
-  license_family: LGPL
-  run_exports:
-    weak:
-    - simple-dftd3 >=1.4.0,<1.5.0a0
-  size: 1068652
-  timestamp: 1784011839985
 - conda: https://conda.anaconda.org/conda-forge/osx-64/simple-dftd3-1.7.0-gfortran_h528007b_0.conda
   sha256: 86ec467ffaa5d3d5d273cc0fd8df7028ec82aa15aea18f425d1b31b4964f93f3
   md5: 84d86955c55cdaa4ffb8177cfd2c7c56
@@ -16696,27 +16525,6 @@ packages:
   run_exports: {}
   size: 216045
   timestamp: 1789668322695
-- conda: https://conda.anaconda.org/conda-forge/osx-64/tblite-0.6.0-gfortran_h7141999_0.conda
-  sha256: 0b3ed17d705ff18d0f3bd30da243311d875ff8580ed3746f45f363aa6b1e3e4c
-  md5: a7fc32fa7051238a24d9d8e8f08e4217
-  depends:
-  - __osx >=11.0
-  - dftd4 >=4.2.0,<4.3.0a0 gfortran_*
-  - libblas >=3.9.0,<4.0a0
-  - libgfortran
-  - libgfortran5 >=14.3.0
-  - liblapack >=3.9.0,<4.0a0
-  - llvm-openmp >=19.1.7
-  - mctc-lib >=0.5.1,<0.6.0a0 gfortran_*
-  - simple-dftd3 >=1.4.0,<1.5.0a0 gfortran_*
-  - toml-f >=0.5.0,<0.6.0a0 gfortran_*
-  license: LGPL-3.0-or-later
-  license_family: LGPL
-  run_exports:
-    weak:
-    - tblite >=0.6.0,<0.7.0a0
-  size: 6242464
-  timestamp: 1778932272549
 - conda: https://conda.anaconda.org/conda-forge/osx-64/tblite-0.8.0-gfortran_h0cda8e9_0.conda
   sha256: 2200293f9e8fbd1108dcd68cae6d1a6489758451df2256bf64fa94c32b5b1b52
   md5: ae52d5468cbdca0b8d80a455af8b56d2
@@ -16866,28 +16674,32 @@ packages:
     - xorg-libxdmcp >=1.1.5,<2.0a0
   size: 21105
   timestamp: 1789677280207
-- conda: https://conda.anaconda.org/conda-forge/osx-64/xtb-6.7.1-gfortran_h7141999_5.conda
-  sha256: 2945f0ffa63ad5369ac7e32449c9e195b4204c9a2f57557a174f187d1f4ad2fa
-  md5: 07b37af9562f17d87264d51653cee548
+- conda: https://conda.anaconda.org/conda-forge/osx-64/xtb-6.8.0-gfortran_h0cda8e9_0.conda
+  sha256: 7db19460a24c324ff5ba856fb2eb1cf3ea3547cd0812a9e1349928b0f3b2449b
+  md5: 07ca1291654024a28f8db5fe978d21c9
   depends:
   - __osx >=11.0
-  - cpcm-x >=1.1.0,<1.2.0a0 gfortran_*
-  - dftd4 >=4.2.0,<4.3.0a0 gfortran_*
+  - dftd4 * gfortran_*
+  - dftd4 >=4.3.1,<4.4.0a0
   - libblas >=3.9.0,<4.0a0
+  - libgcc >=15
   - libgfortran
-  - libgfortran5 >=14.3.0
+  - libgfortran5 >=15.3.0
   - liblapack >=3.9.0,<4.0a0
-  - llvm-openmp >=19.1.7
-  - mctc-lib >=0.5.1,<0.6.0a0 gfortran_*
-  - multicharge >=0.5.0,<0.6.0a0 gfortran_*
-  - tblite >=0.6.0,<0.7.0a0 gfortran_*
+  - llvm-openmp >=21.1.8
+  - mctc-lib * gfortran_*
+  - mctc-lib >=0.7.0,<0.8.0a0
+  - multicharge * gfortran_*
+  - multicharge >=0.6.0,<0.7.0a0
+  - tblite * gfortran_*
+  - tblite >=0.8.0,<0.9.0a0
   license: LGPL-3.0-or-later
   license_family: LGPL
   run_exports:
     weak:
-    - xtb >=6.7.1,<6.8.0a0
-  size: 2357297
-  timestamp: 1781083260445
+    - xtb >=6.8.0,<6.9.0a0
+  size: 2448013
+  timestamp: 1795113752290
 - conda: https://conda.anaconda.org/conda-forge/osx-64/xtensor-0.27.2-h41675c4_0.conda
   sha256: e0320836167726155c57f8df6f1d99cb24af605f6e3d2d35aa31ad8a45b6289d
   md5: 5b2d8978f365592bf410e25c36b94176
@@ -17470,25 +17282,6 @@ packages:
   run_exports: {}
   size: 289391
   timestamp: 1796289315260
-- conda: https://conda.anaconda.org/conda-forge/osx-arm64/cpcm-x-1.1.0-gfortran_h69f682d_1.conda
-  sha256: 3b6c78bbe50584abb87616257b864230a0cbc855554dd79e7a554b91e8f8372b
-  md5: bfc5f9b103b01fe60bb82b27ae3b6928
-  depends:
-  - __osx >=11.0
-  - libblas >=3.9.0,<4.0a0
-  - libgfortran
-  - libgfortran5 >=14.3.0
-  - liblapack >=3.9.0,<4.0a0
-  - mctc-lib >=0.5.1,<0.6.0a0 gfortran_*
-  - numsa >=0.2.0,<0.3.0a0 gfortran_*
-  - toml-f >=0.5.0,<0.6.0a0 gfortran_*
-  license: LGPL-3.0-or-later
-  license_family: LGPL
-  run_exports:
-    weak:
-    - cpcm-x >=1.1.0,<1.2.0a0
-  size: 3085809
-  timestamp: 1781023922933
 - conda: https://conda.anaconda.org/conda-forge/osx-arm64/cppcheck-2.23.0-py312hf032503_0.conda
   sha256: 943084ea31fa4709a11c00d6e7268fbad7f36d00b225da5290d537cc6fa1c2e9
   md5: 5ba0d72db3d4336092c624c6cb208f54
@@ -17535,25 +17328,6 @@ packages:
   run_exports: {}
   size: 6715
   timestamp: 1753098739952
-- conda: https://conda.anaconda.org/conda-forge/osx-arm64/dftd4-4.2.0-gfortran_hc17bbfb_1.conda
-  sha256: 9414dabc05fa842a77edf9bc0233eaf26df701b421968d13dbf0619e0e7b147c
-  md5: bca14bb0b5999cefdd907c7d9f54b1fd
-  depends:
-  - __osx >=11.0
-  - libblas >=3.9.0,<4.0a0
-  - libgfortran
-  - libgfortran5 >=14.3.0
-  - liblapack >=3.9.0,<4.0a0
-  - llvm-openmp >=19.1.7
-  - mctc-lib >=0.5.2,<0.6.0a0 gfortran_*
-  - multicharge >=0.5.0,<0.6.0a0 gfortran_*
-  license: LGPL-3.0-or-later
-  license_family: LGPL
-  run_exports:
-    weak:
-    - dftd4 >=4.2.0,<4.3.0a0
-  size: 839782
-  timestamp: 1784053054206
 - conda: https://conda.anaconda.org/conda-forge/osx-arm64/dftd4-4.3.1-gfortran_h9b154bd_1.conda
   sha256: 9de5dd75b23e5f971ff33430811e83dcda24f49de9dea23f6aee11326866c4ae
   md5: b3340f10993d10ac1ad4276f8beffebe
@@ -18883,23 +18657,6 @@ packages:
   run_exports: {}
   size: 7898175
   timestamp: 1798222717332
-- conda: https://conda.anaconda.org/conda-forge/osx-arm64/mctc-lib-0.5.2-gfortran_h0230218_0.conda
-  sha256: cfcacb3a72e14b2273e545a4a836a9bf11e0745f80a23a93b2d28b9e2e83bc00
-  md5: 598c2c0357e09faba1afb7281309b3f9
-  depends:
-  - __osx >=11.0
-  - jonquil >=0.3.0,<0.4.0a0 gfortran_*
-  - libgfortran
-  - libgfortran5 >=14.3.0
-  - llvm-openmp >=19.1.7
-  - toml-f >=0.5.0,<0.6.0a0 gfortran_*
-  license: Apache-2.0
-  license_family: APACHE
-  run_exports:
-    weak:
-    - mctc-lib >=0.5.2,<0.6.0a0
-  size: 695023
-  timestamp: 1781337704317
 - conda: https://conda.anaconda.org/conda-forge/osx-arm64/mctc-lib-0.7.0-gfortran_h643d65c_0.conda
   sha256: eebc93c99cfc29a1ab226bef1bf7e911e8094459ecdf4ecd0ceed90cf5870ba9
   md5: ed6db28c1056c2e5e0b6fbed98b6462f
@@ -18947,24 +18704,6 @@ packages:
     - mpfr >=4.2.2,<5.0a0
   size: 350536
   timestamp: 1787236978744
-- conda: https://conda.anaconda.org/conda-forge/osx-arm64/multicharge-0.5.0-gfortran_hc17bbfb_2.conda
-  sha256: 562665fc7995d0bb69ba70b04076e37fb55d5003d52c4e8a46971c8284a9e1e5
-  md5: e284734213fac7756f56a32355d893e7
-  depends:
-  - __osx >=11.0
-  - libblas >=3.9.0,<4.0a0
-  - libgfortran
-  - libgfortran5 >=14.3.0
-  - liblapack >=3.9.0,<4.0a0
-  - llvm-openmp >=19.1.7
-  - mctc-lib >=0.5.2,<0.6.0a0 gfortran_*
-  license: Apache-2.0
-  license_family: APACHE
-  run_exports:
-    weak:
-    - multicharge >=0.5.0,<0.6.0a0
-  size: 515417
-  timestamp: 1784030380992
 - conda: https://conda.anaconda.org/conda-forge/osx-arm64/multicharge-0.6.0-gfortran_h9b154bd_0.conda
   sha256: dea06a75f58ef2bce9fbf3074789bda70bf551447031177891468f6be11b8ab2
   md5: 1443b9d366f583953cc6eaf63f712007
@@ -19031,21 +18770,6 @@ packages:
     - numpy >=1.25,<3
   size: 7135406
   timestamp: 1794816456880
-- conda: https://conda.anaconda.org/conda-forge/osx-arm64/numsa-0.2.0-gfortran_h04795c8_2.conda
-  sha256: 8686dcb95ccbcefae1a62f18bf3129da7258103463b9da6b7908ae918dfce721
-  md5: d124c6445534a5dc4c2c2269e644aec5
-  depends:
-  - __osx >=11.0
-  - libgfortran
-  - libgfortran5 >=14.3.0
-  - mctc-lib >=0.5.1,<0.6.0a0 gfortran_*
-  license: LGPL-3.0-or-later
-  license_family: LGPL
-  run_exports:
-    weak:
-    - numsa >=0.2.0,<0.3.0a0
-  size: 184337
-  timestamp: 1775033558166
 - conda: https://conda.anaconda.org/conda-forge/osx-arm64/openblas-0.3.34-openmp_hea878ba_1.conda
   sha256: cb5b1c1f31968b4907fb5079cda5811b76fdb8c98c88592777e464c65044ce49
   md5: d06984df83a161a296bac6ed42dd3073
@@ -19442,23 +19166,6 @@ packages:
   run_exports: {}
   size: 112895
   timestamp: 1796771217106
-- conda: https://conda.anaconda.org/conda-forge/osx-arm64/simple-dftd3-1.4.0-gfortran_h0230218_1.conda
-  sha256: 7868cefdd695be3642dbe0a248d06730ec9dd12735839bb32e6c78d1a1902d1a
-  md5: f5977ee6261e346eec3a7954dbab23b9
-  depends:
-  - __osx >=11.0
-  - libgfortran
-  - libgfortran5 >=14.3.0
-  - llvm-openmp >=19.1.7
-  - mctc-lib >=0.5.2,<0.6.0a0 gfortran_*
-  - toml-f >=0.5.2,<0.6.0a0 gfortran_*
-  license: LGPL-3.0-or-later
-  license_family: LGPL
-  run_exports:
-    weak:
-    - simple-dftd3 >=1.4.0,<1.5.0a0
-  size: 1080813
-  timestamp: 1784011826807
 - conda: https://conda.anaconda.org/conda-forge/osx-arm64/simple-dftd3-1.7.0-gfortran_h643d65c_0.conda
   sha256: e967c2695ac796d3f119c4b4d95b1fe5ab198272448ee7efd95efd8b2c1cdf0a
   md5: 601df2f012c4e4d59631ffc446f70ce0
@@ -19518,27 +19225,6 @@ packages:
   run_exports: {}
   size: 202107
   timestamp: 1789668272580
-- conda: https://conda.anaconda.org/conda-forge/osx-arm64/tblite-0.6.0-gfortran_hc17bbfb_0.conda
-  sha256: d6c30badebbb874a75dbe23decfdeda3a2000d055409963d0b51483682087b5b
-  md5: c14948def8c80474ed33a1a5baf811c5
-  depends:
-  - __osx >=11.0
-  - dftd4 >=4.2.0,<4.3.0a0 gfortran_*
-  - libblas >=3.9.0,<4.0a0
-  - libgfortran
-  - libgfortran5 >=14.3.0
-  - liblapack >=3.9.0,<4.0a0
-  - llvm-openmp >=19.1.7
-  - mctc-lib >=0.5.1,<0.6.0a0 gfortran_*
-  - simple-dftd3 >=1.4.0,<1.5.0a0 gfortran_*
-  - toml-f >=0.5.0,<0.6.0a0 gfortran_*
-  license: LGPL-3.0-or-later
-  license_family: LGPL
-  run_exports:
-    weak:
-    - tblite >=0.6.0,<0.7.0a0
-  size: 6200190
-  timestamp: 1778932269980
 - conda: https://conda.anaconda.org/conda-forge/osx-arm64/tblite-0.8.0-gfortran_h9b154bd_0.conda
   sha256: bf1f303c60658d3f7b942e88a4cbd4fcc1b72d7d68819ea5c0e05d7102f0bdf2
   md5: 13cd1076c5ecee47d83d7ce05626a2cf
@@ -19688,28 +19374,32 @@ packages:
     - xorg-libxdmcp >=1.1.5,<2.0a0
   size: 21021
   timestamp: 1789677329602
-- conda: https://conda.anaconda.org/conda-forge/osx-arm64/xtb-6.7.1-gfortran_hc17bbfb_5.conda
-  sha256: df7623a53b06a503a377f4c021471991129d107a3047b688946fe7ae8bcf626b
-  md5: f5570e5cd6a8b2491837fd26ce8e2f4f
+- conda: https://conda.anaconda.org/conda-forge/osx-arm64/xtb-6.8.0-gfortran_h9b154bd_0.conda
+  sha256: 1c2d3597fa9543e9602bcc7c5a621b2a405b22b3c62da2dd240a8f10350819fb
+  md5: b0503b1a2beda23ad7b25e2ea045c6af
   depends:
   - __osx >=11.0
-  - cpcm-x >=1.1.0,<1.2.0a0 gfortran_*
-  - dftd4 >=4.2.0,<4.3.0a0 gfortran_*
+  - dftd4 * gfortran_*
+  - dftd4 >=4.3.1,<4.4.0a0
   - libblas >=3.9.0,<4.0a0
+  - libgcc >=15
   - libgfortran
-  - libgfortran5 >=14.3.0
+  - libgfortran5 >=15.3.0
   - liblapack >=3.9.0,<4.0a0
-  - llvm-openmp >=19.1.7
-  - mctc-lib >=0.5.1,<0.6.0a0 gfortran_*
-  - multicharge >=0.5.0,<0.6.0a0 gfortran_*
-  - tblite >=0.6.0,<0.7.0a0 gfortran_*
+  - llvm-openmp >=21.1.8
+  - mctc-lib * gfortran_*
+  - mctc-lib >=0.7.0,<0.8.0a0
+  - multicharge * gfortran_*
+  - multicharge >=0.6.0,<0.7.0a0
+  - tblite * gfortran_*
+  - tblite >=0.8.0,<0.9.0a0
   license: LGPL-3.0-or-later
   license_family: LGPL
   run_exports:
     weak:
-    - xtb >=6.7.1,<6.8.0a0
-  size: 2347689
-  timestamp: 1781082886766
+    - xtb >=6.8.0,<6.9.0a0
+  size: 2343756
+  timestamp: 1795112941202
 - conda: https://conda.anaconda.org/conda-forge/osx-arm64/xtensor-0.27.2-he80e296_0.conda
   sha256: b623ec2fbd458a0b86ac45203ada02581157a6185e8dbf7f99e49588c4d9c1ad
   md5: 7cf75de766d98db5c8b2c9d3585926db
@@ -20185,29 +19875,6 @@ packages:
   run_exports: {}
   size: 248871
   timestamp: 1796289294724
-- conda: https://conda.anaconda.org/conda-forge/win-64/cpcm-x-1.1.0-gfortran_hca11032_1.conda
-  sha256: 2e6788bcbaf3157be285b39d9d4795d5d09f98b0aec6ff885e9b03c6b82ea895
-  md5: 9125daebf969cb76b5abb3390b7d2f2b
-  depends:
-  - _openmp_mutex >=4.5
-  - libblas >=3.9.0,<4.0a0
-  - libgcc >=14
-  - libgfortran
-  - libgfortran5 >=14.3.0
-  - libgomp >=15.2.0
-  - liblapack >=3.9.0,<4.0a0
-  - libwinpthread >=12.0.0.r4.gg4f2fc60ca
-  - mctc-lib >=0.5.1,<0.6.0a0 gfortran_*
-  - numsa >=0.2.0,<0.3.0a0 gfortran_*
-  - toml-f >=0.5.0,<0.6.0a0 gfortran_*
-  - ucrt >=10.0.20348.0
-  license: LGPL-3.0-or-later
-  license_family: LGPL
-  run_exports:
-    weak:
-    - cpcm-x >=1.1.0,<1.2.0a0
-  size: 3146236
-  timestamp: 1781022615376
 - conda: https://conda.anaconda.org/conda-forge/win-64/cppcheck-2.23.0-py312hf0c8d01_0.conda
   sha256: 6f6619dda65f61253258d06ff9e2bc5fae0322ecc77b83eb8029cfb594317d2a
   md5: 3fc95485c1139df45cede8707dc5eacb
@@ -20255,26 +19922,6 @@ packages:
   run_exports: {}
   size: 6957
   timestamp: 1753098809481
-- conda: https://conda.anaconda.org/conda-forge/win-64/dftd4-4.2.0-gfortran_hca11032_1.conda
-  sha256: a5192a616cb1c6d09e58a9e939c33eaeb34ff8bda74f540e39d0c495f926bb26
-  md5: 2b4463b50739370e880062baa5e4e51e
-  depends:
-  - libblas >=3.9.0,<4.0a0
-  - libgcc >=14
-  - libgfortran
-  - libgfortran5 >=14.3.0
-  - liblapack >=3.9.0,<4.0a0
-  - libwinpthread >=12.0.0.r4.gg4f2fc60ca
-  - mctc-lib >=0.5.2,<0.6.0a0 gfortran_*
-  - multicharge >=0.5.0,<0.6.0a0 gfortran_*
-  - ucrt >=10.0.20348.0
-  license: LGPL-3.0-or-later
-  license_family: LGPL
-  run_exports:
-    weak:
-    - dftd4 >=4.2.0,<4.3.0a0
-  size: 912844
-  timestamp: 1784052742761
 - conda: https://conda.anaconda.org/conda-forge/win-64/dftd4-4.3.1-gfortran_hd04652a_1.conda
   sha256: 2e3ec847bedd6df3f9a310719cd79f29ecfbc3c4ec71875e71d6caae89e65e9c
   md5: 4d8bf796abbcd5949ff103a69e2583fa
@@ -21474,24 +21121,6 @@ packages:
   run_exports: {}
   size: 8104532
   timestamp: 1798222706172
-- conda: https://conda.anaconda.org/conda-forge/win-64/mctc-lib-0.5.2-gfortran_hee28707_0.conda
-  sha256: 38e0ec93423d211d9cff9cf6832bd2b79172805bd27a59da599d3fe8df74b02d
-  md5: a95bf4cc06de32e869d653f270b03280
-  depends:
-  - jonquil >=0.3.0,<0.4.0a0 gfortran_*
-  - libgcc >=14
-  - libgfortran
-  - libgfortran5 >=14.3.0
-  - libwinpthread >=12.0.0.r4.gg4f2fc60ca
-  - toml-f >=0.5.0,<0.6.0a0 gfortran_*
-  - ucrt >=10.0.20348.0
-  license: Apache-2.0
-  license_family: APACHE
-  run_exports:
-    weak:
-    - mctc-lib >=0.5.2,<0.6.0a0
-  size: 1370676
-  timestamp: 1781337364270
 - conda: https://conda.anaconda.org/conda-forge/win-64/mctc-lib-0.7.0-gfortran_h888ad9d_0.conda
   sha256: 3c4030d3ce5782d37d2a78f23008efd814589f97e3a2879a1f34ad5c78fd6013
   md5: 47138378f0d861872c035c9e47492306
@@ -21548,26 +21177,6 @@ packages:
   run_exports: {}
   size: 690929
   timestamp: 1787725938054
-- conda: https://conda.anaconda.org/conda-forge/win-64/multicharge-0.5.0-gfortran_hca11032_2.conda
-  sha256: f207d89838480e32e47197533e5f8cc9306b2eb93962a053755a6736afe30f3b
-  md5: 502dc85bc616d1709d0c3d0af2195e65
-  depends:
-  - libblas >=3.9.0,<4.0a0
-  - libgcc >=14
-  - libgfortran
-  - libgfortran5 >=14.3.0
-  - libgomp
-  - liblapack >=3.9.0,<4.0a0
-  - libwinpthread >=12.0.0.r4.gg4f2fc60ca
-  - mctc-lib >=0.5.2,<0.6.0a0 gfortran_*
-  - ucrt >=10.0.20348.0
-  license: Apache-2.0
-  license_family: APACHE
-  run_exports:
-    weak:
-    - multicharge >=0.5.0,<0.6.0a0
-  size: 599331
-  timestamp: 1784030234996
 - conda: https://conda.anaconda.org/conda-forge/win-64/multicharge-0.6.0-gfortran_hd04652a_0.conda
   sha256: 820eee4f0c82430ca1c0d7208737e53f0890c08ada86ba7cbb188df8e6312893
   md5: e2c897414935913b1c714fef9ea8a43a
@@ -21625,25 +21234,6 @@ packages:
     - numpy >=1.25,<3
   size: 7384716
   timestamp: 1794816435552
-- conda: https://conda.anaconda.org/conda-forge/win-64/numsa-0.2.0-gfortran_hee28707_2.conda
-  sha256: e8ccd69b93b0d73d87983813cd158273e8cdd5f72918590fa7cebf0f860a5534
-  md5: 27956d49651fdbc405262807f7af92a1
-  depends:
-  - _openmp_mutex >=4.5
-  - libgcc >=14
-  - libgfortran
-  - libgfortran5 >=14.3.0
-  - libgomp >=15.2.0
-  - libwinpthread >=12.0.0.r4.gg4f2fc60ca
-  - mctc-lib >=0.5.1,<0.6.0a0 gfortran_*
-  - ucrt >=10.0.20348.0
-  license: LGPL-3.0-or-later
-  license_family: LGPL
-  run_exports:
-    weak:
-    - numsa >=0.2.0,<0.3.0a0
-  size: 320766
-  timestamp: 1775033334005
 - conda: https://conda.anaconda.org/conda-forge/win-64/openblas-0.3.34-pthreads_h1c64c9f_2.conda
   sha256: a7d6da30d8687b0bb7c0f9cade0a6abe816ef4ea912fbaae25fe7a8c75af2ab6
   md5: 91fc645b2c9b5b886dd7293b6c7d5756
@@ -21974,24 +21564,6 @@ packages:
   run_exports: {}
   size: 15459038
   timestamp: 1796435923933
-- conda: https://conda.anaconda.org/conda-forge/win-64/simple-dftd3-1.4.0-gfortran_hee28707_1.conda
-  sha256: af232186e15e31c405f860955eaf7f752f9bff24df6a507a7ba8a391419507f1
-  md5: f68c3a7a289eea28ef562ab9420076d4
-  depends:
-  - libgcc >=14
-  - libgfortran
-  - libgfortran5 >=14.3.0
-  - libwinpthread >=12.0.0.r4.gg4f2fc60ca
-  - mctc-lib >=0.5.2,<0.6.0a0 gfortran_*
-  - toml-f >=0.5.2,<0.6.0a0 gfortran_*
-  - ucrt >=10.0.20348.0
-  license: LGPL-3.0-or-later
-  license_family: LGPL
-  run_exports:
-    weak:
-    - simple-dftd3 >=1.4.0,<1.5.0a0
-  size: 1389869
-  timestamp: 1784011591758
 - conda: https://conda.anaconda.org/conda-forge/win-64/simple-dftd3-1.7.0-gfortran_h888ad9d_0.conda
   sha256: 7b63de1d5ed98ef173136f0386a19450f0c9ce29f7580c9789770db936d73b1d
   md5: b5581e32cf5c2593e1e15e1e7d8501fe
@@ -22056,28 +21628,6 @@ packages:
   run_exports: {}
   size: 163081
   timestamp: 1795194830911
-- conda: https://conda.anaconda.org/conda-forge/win-64/tblite-0.6.0-gfortran_hca11032_0.conda
-  sha256: f65b1302b7f98cb0200157f6e4eee8bd024b7f3c42d45057a37d1aad58482905
-  md5: 41fba676605f09faf2b4ca248370ddcb
-  depends:
-  - dftd4 >=4.2.0,<4.3.0a0 gfortran_*
-  - libblas >=3.9.0,<4.0a0
-  - libgcc >=14
-  - libgfortran
-  - libgfortran5 >=14.3.0
-  - liblapack >=3.9.0,<4.0a0
-  - libwinpthread >=12.0.0.r4.gg4f2fc60ca
-  - mctc-lib >=0.5.1,<0.6.0a0 gfortran_*
-  - simple-dftd3 >=1.4.0,<1.5.0a0 gfortran_*
-  - toml-f >=0.5.0,<0.6.0a0 gfortran_*
-  - ucrt >=10.0.20348.0
-  license: LGPL-3.0-or-later
-  license_family: LGPL
-  run_exports:
-    weak:
-    - tblite >=0.6.0,<0.7.0a0
-  size: 6157505
-  timestamp: 1778932006709
 - conda: https://conda.anaconda.org/conda-forge/win-64/tblite-0.8.0-gfortran_hd04652a_0.conda
   sha256: 030226b3e3a4ae4ced1405f4cec1dfe53b4116cba4d906676fabbfa81f019554
   md5: 710015b8e7f64e088d09bce8c46855e1
@@ -22287,29 +21837,32 @@ packages:
   run_exports: {}
   size: 383988
   timestamp: 1796378369749
-- conda: https://conda.anaconda.org/conda-forge/win-64/xtb-6.7.1-gfortran_hca11032_5.conda
-  sha256: a00b7ab9b5eea26780ba16a2fe54c525b23ef118ccd331ab4ed772f22fa4ffec
-  md5: dead09732c72979463f2aa73ebab0372
+- conda: https://conda.anaconda.org/conda-forge/win-64/xtb-6.8.0-gfortran_hd04652a_0.conda
+  sha256: ae74ff4a8c4ce3d4c37b6ace73bacbd7d7f5a0d199a4aa0414f490bb7be83491
+  md5: dbb0c7638b71beddb2cb6d75aaf3386b
   depends:
-  - cpcm-x >=1.1.0,<1.2.0a0 gfortran_*
-  - dftd4 >=4.2.0,<4.3.0a0 gfortran_*
+  - dftd4 * gfortran_*
+  - dftd4 >=4.3.1,<4.4.0a0
   - libblas >=3.9.0,<4.0a0
-  - libgcc >=14
+  - libgcc >=15
   - libgfortran
-  - libgfortran5 >=14.3.0
+  - libgfortran5 >=15.3.0
   - liblapack >=3.9.0,<4.0a0
   - libwinpthread >=12.0.0.r4.gg4f2fc60ca
-  - mctc-lib >=0.5.1,<0.6.0a0 gfortran_*
-  - multicharge >=0.5.0,<0.6.0a0 gfortran_*
-  - tblite >=0.6.0,<0.7.0a0 gfortran_*
+  - mctc-lib * gfortran_*
+  - mctc-lib >=0.7.0,<0.8.0a0
+  - multicharge * gfortran_*
+  - multicharge >=0.6.0,<0.7.0a0
+  - tblite * gfortran_*
+  - tblite >=0.8.0,<0.9.0a0
   - ucrt >=10.0.20348.0
   license: LGPL-3.0-or-later
   license_family: LGPL
   run_exports:
     weak:
-    - xtb >=6.7.1,<6.8.0a0
-  size: 2354317
-  timestamp: 1781082660627
+    - xtb >=6.8.0,<6.9.0a0
+  size: 2823767
+  timestamp: 1795113129449
 - conda: https://conda.anaconda.org/conda-forge/win-64/xtensor-0.27.2-h477610d_0.conda
   sha256: 3093958e2f1d30a8470f7338977a8d667ed536cc5f3f1b5720bf50a17bf42e58
   md5: 195858585deb8c4c37d8f6ed6d8ee34b
