@@ -39,6 +39,8 @@ public:
             .stress = m_config.method == TBLiteMethod::GFN1};
   }
 
+  [[nodiscard]] uint64_t paramsKey() const noexcept override;
+
 private:
   TBLiteConfig m_config;
 

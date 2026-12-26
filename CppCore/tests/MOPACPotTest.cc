@@ -70,3 +70,24 @@ TEST_CASE("MOPACPot skips an empty MOPACC_LIBRARY",
   rgpot::MOPACPot pot(rgpot::MOPACPot::Config{});
   REQUIRE(pot.available());
 }
+
+TEST_CASE("MOPACPot keys its results by every setting", "[mopac][cache]") {
+  const auto key = [](const rgpot::MOPACPot::Config &config) {
+    return rgpot::MOPACPot(config).paramsKey();
+  };
+  const rgpot::MOPACPot::Config base;
+  REQUIRE(key(base) == key(base));
+  REQUIRE(key(base) != 0);
+  auto other = base;
+  other.charge = 1;
+  CHECK(key(other) != key(base));
+  other = base;
+  other.spin = 2;
+  CHECK(key(other) != key(base));
+  other = base;
+  other.model = 5;
+  CHECK(key(other) != key(base));
+  other = base;
+  other.tolerance = 0.1;
+  CHECK(key(other) != key(base));
+}

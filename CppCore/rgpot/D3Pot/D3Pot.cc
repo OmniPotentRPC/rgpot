@@ -2,6 +2,7 @@
 // Copyright 2023--present rgpot developers
 
 #include "rgpot/D3Pot/D3Pot.hpp"
+#include "rgpot/ParamHash.hpp"
 #include "rgpot/stress.hpp"
 #include "rgpot/units.hpp"
 
@@ -21,6 +22,15 @@ D3Pot::D3Pot() : D3Pot(D3Config{}) {}
 D3Pot::D3Pot(const D3Config &config)
     : Potential(PotType::D3), m_config(config) {
   initHandles();
+}
+
+uint64_t D3Pot::paramsKey() const noexcept {
+  Fnv1a fp;
+  fp.str("rgpot::D3Pot");
+  fp.i64(static_cast<int64_t>(m_config.damping));
+  fp.str(m_config.functional);
+  fp.b8(m_config.atm);
+  return fp.h;
 }
 
 void D3Pot::throwIfError(const char *what) const {

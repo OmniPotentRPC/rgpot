@@ -61,6 +61,8 @@ public:
             .stress = true};
   }
 
+  [[nodiscard]] uint64_t paramsKey() const noexcept override;
+
   [[nodiscard]] const D3Config &config() const noexcept { return m_config; }
 
 private:
