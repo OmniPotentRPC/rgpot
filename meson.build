@@ -1188,6 +1188,18 @@ else
     message('highway: scalar kernels only')
 endif
 
+if not get_option('with_rpc_client_only')
+    # EAM is also compiled by standalone tests that do not link librgpot.
+    _scalar = subproject(
+        'rgsafemath',
+        default_options: ['scalar_only=true', 'build_tests=false'],
+    )
+    _incdirs += [_scalar.get_variable('rgsafemath_scalar_inc')]
+    if not meson.is_subproject()
+        install_headers(_scalar.get_variable('rgsafemath_scalar_header'))
+    endif
+endif
+
 # --------------------- Projects
 _incdirs += [include_directories('CppCore'), include_directories('include')]
 # One implementation of the generic engine ABI identity. Every engine plugin
