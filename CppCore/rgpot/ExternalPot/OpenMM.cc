@@ -5,7 +5,13 @@
 
 #include "rgpot/MDSession/ProjectedLangevin.hpp"
 
+#include <openmm/AndersenThermostat.h>
+#include <openmm/CMMotionRemover.h>
 #include <openmm/Context.h>
+#include <openmm/MonteCarloAnisotropicBarostat.h>
+#include <openmm/MonteCarloBarostat.h>
+#include <openmm/MonteCarloFlexibleBarostat.h>
+#include <openmm/MonteCarloMembraneBarostat.h>
 #include <openmm/Platform.h>
 #include <openmm/State.h>
 #include <openmm/System.h>
@@ -86,6 +92,45 @@ void require_finite_vec3(const OpenMM::Vec3 &v, const char *name) {
   }
 }
 
+// The forces of a System that change its box or its velocities. OpenMM applies
+// them at the start of each step of its own integrators, so an NVE run would
+// carry them out and a Langevin run, which rgpot steps, would not.
+void refuse_state_changers(const OpenMM::System &system) {
+  for (int i = 0; i < system.getNumForces(); ++i) {
+    const OpenMM::Force *force = &system.getForce(i);
+    const char *name = nullptr;
+    const char *changes = "the box";
+    const char *hint = "";
+    if (dynamic_cast<const OpenMM::MonteCarloBarostat *>(force) != nullptr) {
+      name = "MonteCarloBarostat";
+    } else if (dynamic_cast<const OpenMM::MonteCarloAnisotropicBarostat *>(
+                   force) != nullptr) {
+      name = "MonteCarloAnisotropicBarostat";
+    } else if (dynamic_cast<const OpenMM::MonteCarloMembraneBarostat *>(
+                   force) != nullptr) {
+      name = "MonteCarloMembraneBarostat";
+    } else if (dynamic_cast<const OpenMM::MonteCarloFlexibleBarostat *>(
+                   force) != nullptr) {
+      name = "MonteCarloFlexibleBarostat";
+    } else if (dynamic_cast<const OpenMM::AndersenThermostat *>(force) !=
+               nullptr) {
+      name = "AndersenThermostat";
+      changes = "the velocities";
+    } else if (dynamic_cast<const OpenMM::CMMotionRemover *>(force) !=
+               nullptr) {
+      name = "CMMotionRemover";
+      changes = "the velocities";
+      hint = " (createSystem adds it unless removeCMMotion is False)";
+    }
+    if (name != nullptr) {
+      throw std::invalid_argument(
+          "the OpenMM System carries the force " + std::string(name) +
+          ", which changes " + changes +
+          " during a run; remove it from the System" + hint);
+    }
+  }
+}
+
 std::vector<double> flatten(const std::vector<OpenMM::Vec3> &values) {
   std::vector<double> out(3 * values.size());
   for (size_t i = 0; i < values.size(); ++i) {
@@ -147,6 +192,8 @@ struct OpenMMSession::Impl {
   // VerletIntegrator is leapfrog and takes those half a step earlier,
   // v(t - dt/2) = v(t) - dt/2 F(t)/m. A step from there is velocity Verlet.
   void shiftVelocities(double time) {
+    // NaN velocities would reach the caller as a finished run.
+    bool finite = true;
     const auto evaluating = detail::openmm_evaluation();
     const OpenMM::State at = context->getState(OpenMM::State::Velocities |
                                                OpenMM::State::Forces);
@@ -156,8 +203,20 @@ struct OpenMMSession::Impl {
       if (masses[i] > 0.0) {
         shifted[i] += force[i] * (time / masses[i]);
       }
+      finite = finite && std::isfinite(shifted[i].dot(shifted[i]));
+    }
+    if (!finite) {
+      throw std::runtime_error("the OpenMM forces or velocities are not finite");
     }
     context->setVelocities(shifted);
+  }
+
+  void restore(const OpenMM::State &start) {
+    OpenMM::Vec3 a, b, c;
+    start.getPeriodicBoxVectors(a, b, c);
+    context->setPeriodicBoxVectors(a, b, c);
+    context->setPositions(start.getPositions());
+    context->setVelocities(start.getVelocities());
   }
 };
 
@@ -198,6 +257,7 @@ OpenMMSession::OpenMMSession(std::unique_ptr<OpenMM::System> system,
           "OpenMM session does not support virtual sites");
     }
   }
+  refuse_state_changers(*system);
   std::vector<md::DistanceConstraint> distances;
   for (int c = 0; c < system->getNumConstraints(); ++c) {
     int first = 0;
@@ -267,23 +327,30 @@ void OpenMMSession::stepNVE(double time_step, size_t steps) {
     return;
   }
   impl_->integrator->setStepSize(time_step);
-  impl_->shiftVelocities(-0.5 * time_step);
-  // Between two chunks another thread can make or delete a Context.
-  constexpr size_t kMaxChunk = 100;
-  size_t remaining = steps;
-  while (remaining > 0) {
-    const int chunk = static_cast<int>(std::min(remaining, kMaxChunk));
-    {
-      const auto evaluating = detail::openmm_evaluation();
-      impl_->integrator->step(chunk);
+  const OpenMM::State start = impl_->context->getState(
+      OpenMM::State::Positions | OpenMM::State::Velocities);
+  try {
+    impl_->shiftVelocities(-0.5 * time_step);
+    // Between two chunks another thread can make or delete a Context.
+    constexpr size_t kMaxChunk = 100;
+    size_t remaining = steps;
+    while (remaining > 0) {
+      const int chunk = static_cast<int>(std::min(remaining, kMaxChunk));
+      {
+        const auto evaluating = detail::openmm_evaluation();
+        impl_->integrator->step(chunk);
+      }
+      remaining -= static_cast<size_t>(chunk);
     }
-    remaining -= static_cast<size_t>(chunk);
-  }
-  impl_->shiftVelocities(0.5 * time_step);
-  if (impl_->system->getNumConstraints() > 0) {
-    const auto evaluating = detail::openmm_evaluation();
-    impl_->context->applyVelocityConstraints(
-        impl_->integrator->getConstraintTolerance());
+    impl_->shiftVelocities(0.5 * time_step);
+    if (impl_->system->getNumConstraints() > 0) {
+      const auto evaluating = detail::openmm_evaluation();
+      impl_->context->applyVelocityConstraints(
+          impl_->integrator->getConstraintTolerance());
+    }
+  } catch (...) {
+    impl_->restore(start);
+    throw;
   }
 }
 
@@ -381,9 +448,17 @@ OpenMMLangevinResult OpenMMSession::runLangevin(
     }
     return at.getPotentialEnergy();
   };
-  md::LangevinResult result = impl_->driver->run(
-      settings, has_plane ? &plane : nullptr, walls, x.data(), v.data(),
-      force_at, impl_->stream.forSeed(seed));
+  const md::SeededStream stream = impl_->stream;
+  md::LangevinResult result;
+  try {
+    result = impl_->driver->run(settings, has_plane ? &plane : nullptr, walls,
+                                x.data(), v.data(), force_at,
+                                impl_->stream.forSeed(seed));
+  } catch (...) {
+    impl_->stream = stream;
+    impl_->restore(initial);
+    throw;
+  }
 
   std::vector<OpenMM::Vec3> state(impl_->particles);
   unflatten(x.data(), state);
@@ -430,7 +505,11 @@ void OpenMMSession::setPeriodicBox(const std::array<double, 9> &box) {
 
 void OpenMMSession::initialize() {
   const auto evaluating = detail::openmm_evaluation();
-  impl_->context->getState(OpenMM::State::Forces | OpenMM::State::Energy);
+  const OpenMM::State first = impl_->context->getState(OpenMM::State::Forces |
+                                                       OpenMM::State::Energy);
+  if (!std::isfinite(first.getPotentialEnergy())) {
+    throw std::runtime_error("the OpenMM energy is not finite");
+  }
 }
 
 OpenMMState OpenMMSession::state() const {
