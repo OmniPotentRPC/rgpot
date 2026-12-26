@@ -487,10 +487,12 @@ BuiltGrid buildGrid(const double *xyz, std::size_t n, const double *box9,
     }
     edges += std::sqrt(length2);
   }
-  // linkcell takes a cell whose other entries are below 1e-12 of its edges as
-  // diagonal, drops those entries, and takes the edges as positive lengths. A
-  // vector and its negative span the same lattice, so a vector is handed over
-  // with a positive edge, and its shifts get their sign back.
+  // linkcell takes a cell whose other entries are below 1e-12 of the sum of
+  // its face widths, and below 1e-12 of one length unit when that sum is less
+  // than one, as diagonal, drops those entries, and takes the edges as
+  // positive lengths. A vector and its negative span the same lattice, so a
+  // vector is handed over with a positive edge, and its shifts get their sign
+  // back.
   double tilt = 0.0;
   double longest = 0.0;
   double shortest = std::numeric_limits<double>::infinity();
@@ -505,7 +507,7 @@ BuiltGrid buildGrid(const double *xyz, std::size_t n, const double *box9,
       tilt = std::max(tilt, size);
     }
   }
-  const bool diagonal = tilt <= 4.0e-12 * longest;
+  const bool diagonal = tilt <= 4.0e-12 * std::max(longest, 1.0);
   if (diagonal) {
     for (int a = 0; a < 3; ++a) {
       built.flipped[a] = lattice[4 * a] < 0.0;

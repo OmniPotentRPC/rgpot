@@ -507,6 +507,25 @@ TEST_CASE("A nearly diagonal cell with negative edges keeps every pair",
   }
 }
 
+TEST_CASE("A small nearly diagonal cell with negative edges keeps every pair",
+          "[nlist][slanted]") {
+  std::mt19937 rng(43);
+  const double a = 0.2;
+  for (const Cell &cell :
+       {Cell{-a, 0, 0, -9e-13, a, 0, 0, 0, -a},
+        Cell{a, 9e-13, 0, 0, -a, 0, 0, 0, a}}) {
+    std::vector<double> pos(24);
+    for (double &v : pos) {
+      v = uniform(rng, -0.004, a);
+    }
+    for (double cutoff : {0.09, 0.14, 0.33}) {
+      const std::set<Key> want = allPairs(pos, cell, kPeriodic, cutoff,
+                                          {1, 0, 0, 0, 1, 0, 0, 0, 1});
+      requireHalf(halfWalk(pos, cell, cutoff), want);
+    }
+  }
+}
+
 TEST_CASE("A kept list of a slanted cell follows atoms that wrap",
           "[nlist][slanted]") {
   std::mt19937 rng(31);
