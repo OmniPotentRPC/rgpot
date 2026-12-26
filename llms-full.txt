@@ -1512,8 +1512,8 @@ what the server says in `Capabilities.openAxes`:
 
 - `supported`: no atom meets an image across an open axis.
   `LJPot`, `MorsePot`, `BuckinghamPot`, `StillingerWeberSi`, `ZBLPot`,
-  `MiePot` and `BornPot` widen an open axis by their cutoff, and a composite
-  of such terms does the same.
+  `MiePot`, `BornPot` and `D2Pot` widen an open axis by their cutoff, and a
+  composite of such terms does the same.
 - `simulationBox`: the server solves its equations in the cell, whatever `pbc`
   says.
   CPMD, CP2K and QMC servers do.
@@ -32380,7 +32380,7 @@ again after a `configure`.
 | Value           | `potserv` writes it for                                      |
 |-----------------|--------------------------------------------------------------|
 | `supported`     | potentials without images, LJ, Morse, Buckingham, SW silicon, |
-|                 | CuH2, EAMAl, D2, D2Cpmd and Metatomic                        |
+|                 | ZBL, Mie, Born, CuH2, EAMAl, D2, D2Cpmd and Metatomic        |
 | `simulationBox` | CPMD, CP2K and QMC, which solve their equations in the box   |
 | `unsupported`   | every other periodic potential, such as a periodic D4        |
 | `unknown`       | IPI, where the driver decides                                |
@@ -32414,6 +32414,15 @@ For BLYP, set `theory="dft"` and give the functional as an input block with the
 line `xc becke88 lyp` between `dft` and `end`.
 `libnwchemc` up to 1.4.0 drops most functional names in `scfType`.
 `calculate` still needs a loadable `libnwchemc` engine.
+
+### LJ arm (`PotentialConfig.lj` / `LennardJonesParams`)
+
+With `potserv <port> LJ` or `LJCluster`, pass `configure` with the `lj` arm.
+The server rebuilds the pot from `u0`, `psi`, `cutoff` and `tailCorrection`.
+A `switchWidth` of 0 on the wire keeps the switch of the pot being replaced.
+`LJCluster` has free boundaries and refuses `tailCorrection`.
+A `u0`, `psi` or `cutoff` that is not finite and positive gets `ok=false`
+and leaves the pot as it was.
 
 ### Morse arm (`PotentialConfig.morse` / `MorseParams`)
 
@@ -46210,9 +46219,12 @@ CPMD's D2, and QDO and D3(BJ) with `periodic` set, take a cell vector of length 
 NVE steps of the OpenMM session are velocity Verlet, as documented, and the kinetic energy is that of the velocities the session returns.
 OpenMM's leap-frog integrator took the velocities as those half a step before the positions, so a run was off by an amount linear in the time step, was not reversible, and reported a kinetic energy half a step off, also after Langevin steps.
 
-The link check skips these ORCA DOI links: `10.1002/wcms.1606`, `10.1002/wcms.70019`, `10.1002/wcms.81` and `10.1063/5.0004608`, which answer non-browser clients with 403.
-The Wine leftover check matches program names, so a harness command that only contains the letters `ping` is not counted as a leftover.
-The LJ7 tutorial step-count checks skip under ThreadSanitizer.
+The link check skips these ORCA DOI links: `10.1002/wcms.1606`, `10.1002/wcms.70019`, `10.1002/wcms.81` and `10.1063/5.0004608`.
+`doi.org` redirects them to Wiley and AIP pages that answer non-browser clients with 403.
+The Wine leftover check matches program names, so a harness command that merely contains the letters `ping` is not counted as a leftover.
+The LJ7 tutorial step-count checks skip under ThreadSanitizer, because the tutorial records those counts for unsanitized BLAS kernels.
+The per-atom tests ask for stress.
+The wide cluster box test expects the padded open-box side.
 
 On Linux, FreeBSD and NetBSD, `ORCAPot` now runs the executable through the
 descriptor it checked, with `fexecve`, so a file renamed over the path between
@@ -46998,6 +47010,21 @@ pixi run -e rpctest python tests/rpc_integ.py --server-bin ./bbdir/CppCore/potse
 See
 `CppCore/rgpot/CPMDPot/README.md`; the engine (`libcpmdc`) is built by the split [cpmdc](https://github.com/OmniPotentRPC/cpmdc)
 project, not by rgpot.
+
+### Link and runtime checks
+
+`.lychee.toml` skips the ORCA DOIs `10.1002/wcms.1606`, `10.1002/wcms.70019`,
+`10.1002/wcms.81` and `10.1063/5.0004608`.
+`doi.org` redirects each one to a Wiley or AIP page, and that page answers a
+non-browser client with 403.
+The Wine leftover check in `ci/gha/test_wine_wrapper.py` matches program names.
+A harness command that merely contains the letters `ping` is not a leftover.
+`tests/python/test_doc_lj7_examples.py` skips its step counts under
+ThreadSanitizer.
+The tutorial records those counts for unsanitized BLAS kernels.
+`tests/python/test_ase_contract.py` and `tests/python/test_qsc.py` ask the
+per-atom call for stress.
+`tests/python/test_ase_orca_box.py` expects the padded open-box side.
 
 ---
 

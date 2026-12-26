@@ -312,3 +312,18 @@ pixi run -e rpctest python tests/rpc_integ.py --server-bin ./bbdir/CppCore/potse
 See
 =CppCore/rgpot/CPMDPot/README.md=; the engine (=libcpmdc=) is built by the split [[https://github.com/OmniPotentRPC/cpmdc][cpmdc]]
 project, not by rgpot.
+
+** Link and runtime checks
+
+=.lychee.toml= skips the ORCA DOIs =10.1002/wcms.1606=, =10.1002/wcms.70019=,
+=10.1002/wcms.81= and =10.1063/5.0004608=.
+=doi.org= redirects each one to a Wiley or AIP page, and that page answers a
+non-browser client with 403.
+The Wine leftover check in =ci/gha/test_wine_wrapper.py= matches program names.
+A harness command that merely contains the letters =ping= is not a leftover.
+=tests/python/test_doc_lj7_examples.py= skips its step counts under
+ThreadSanitizer.
+The tutorial records those counts for unsanitized BLAS kernels.
+=tests/python/test_ase_contract.py= and =tests/python/test_qsc.py= ask the
+per-atom call for stress.
+=tests/python/test_ase_orca_box.py= expects the padded open-box side.
