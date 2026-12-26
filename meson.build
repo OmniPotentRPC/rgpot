@@ -320,6 +320,37 @@ if host_system != 'windows'
         endif
     else
         _cxx_rt_dep = cppc.find_library('stdc++', required: false)
+        # RocksDB can need a newer libstdc++ than the compiler's own, as
+        # conda's does with GCC 13. The linker keeps the first libstdc++ it
+        # opens, so the one beside RocksDB has to come before every -lstdc++.
+        if get_option('with_cache') and not get_option('with_rpc_client_only')
+            _rocksdb_dep = dependency('rocksdb')
+            _rocksdb_dir = _rocksdb_dep.get_variable(
+                pkgconfig: 'libdir',
+                default_value: '',
+            )
+            _rocksdb_src = '''extern "C" void *rocksdb_options_create(void);
+int main(void) { return rocksdb_options_create() == nullptr; }
+'''
+            if _rocksdb_dir != '' and not cppc.links(
+                _rocksdb_src,
+                dependencies: _rocksdb_dep,
+                name: 'RocksDB with the libstdc++ of the compiler',
+            )
+                _rocksdb_rt = cppc.find_library(
+                    'stdc++',
+                    dirs: _rocksdb_dir,
+                    required: false,
+                )
+                if _rocksdb_rt.found() and cppc.links(
+                    _rocksdb_src,
+                    dependencies: [_rocksdb_rt, _rocksdb_dep],
+                    name: 'RocksDB with the libstdc++ beside it',
+                )
+                    _cxx_rt_dep = _rocksdb_rt
+                endif
+            endif
+        endif
         if _cxx_rt_dep.found()
             _cxx_rt_flag = '-lstdc++'
         endif

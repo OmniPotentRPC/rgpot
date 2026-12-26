@@ -45815,7 +45815,11 @@ It kept the broken connection, so every later `pot_calculate` failed with `Peer 
 A calculation whose connection breaks before the answer still fails, now with the address in the message, and is not sent a second time.
 A second thread that uses a client gets a message instead of undefined behaviour.
 
+With `-Dwith_cache=true`, the Meson build of the engine programs now finds the headers of a RocksDB outside the compiler's default directories. It stopped at `rocksdb/db.h: No such file or directory` before.
+
 A result cache no longer answers one potential with the result of another that has different settings. `XTBPot`, `TBLitePot`, `D3Pot`, `MOPACPot`, `NWChemPot`, `GromacsPot`, `OpenMMPot` and the Eckart, modified Muller-Brown, double well and coupled proton well surfaces all used the same key for every parameter set, so a run with another charge, method, functional or well depth could read an energy stored by the first. The fault is in every release up to 3.8.0 that has the potential, which is 1.1.0 and later for `XTBPot` and `TBLitePot`. A cache folder from an earlier release can stay in use and nothing in it is removed, but results that these potentials stored there are not read again.
+
+With the result cache on, rgpot now links when RocksDB needs a newer libstdc++ than the compiler has, as conda's RocksDB does with GCC 13. The build then takes the libstdc++ that lies beside RocksDB. Meson and CMake stopped at `undefined reference to __cxa_call_terminate@CXXABI_1.3.15` before.
 
 Merging or closing a pull request now cancels its unfinished CI runs, which used to stay in the queue because no new push replaced them.
 

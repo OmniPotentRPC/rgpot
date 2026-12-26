@@ -1,0 +1,1 @@
+With `-Dwith_cache=true`, the Meson build of the engine programs now finds the headers of a RocksDB outside the compiler's default directories. It stopped at `rocksdb/db.h: No such file or directory` before.
