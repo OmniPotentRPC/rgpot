@@ -364,6 +364,9 @@ The table below holds every accepted spelling.
   =energyUnit= (default ="angstrom"= and ="eV"=).
 The server converts inbound positions and box into Angstrom before =forceImpl=,
 then converts energy and forces into the caller's units on the response.
+=rgpot_rpc_server_start= converts the same way.
+It reads products and quotients of the length and energy spellings below, =mol=
+and plain numbers, such as ="kJ/mol"=, and refuses any other expression.
 
 | Quantity | Exact letter case                                             | Any letter case                                                                              |
 |----------+---------------------------------------------------------------+----------------------------------------------------------------------------------------------|
