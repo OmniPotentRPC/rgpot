@@ -177,7 +177,9 @@ _args += ['-DRGPOT_BUILDING']
 _cxx_layout_hpp = _fs.read('rgpot/abi/CxxLayout.hpp')
 _cxx_so_parts = _cxx_layout_hpp.split('kCxxSoversion = ')
 if _cxx_so_parts.length() != 2
-    error('CxxLayout.hpp must contain exactly one "kCxxSoversion = " assignment')
+    error(
+        'CxxLayout.hpp must contain exactly one "kCxxSoversion = " assignment',
+    )
 endif
 rgpot_cxx_soversion = _cxx_so_parts[1].split(';')[0].strip()
 
@@ -967,20 +969,49 @@ if not get_option('with_rpc_client_only')
             '-DMESON_PROJECT_VERSION="@0@"'.format(meson.project_version()),
         ]
     endif
-    rgpot = library(
-        'rgpot',
-        _rgpot_srcs + _rgpot_core_obj + _fortran_private,
-        objects: _fortran_pot_objects,
-        dependencies: rgpot_deps,
-        cpp_args: _rgpot_cpp_args,
-        link_args: _rgpot_link_args,
-        build_rpath: _metatomic_build_rpath,
-        include_directories: _incdirs,
-        link_whole: [rgpot_core] + _linkto + _rpc_whole,
-        version: meson.project_version(),
-        soversion: rgpot_cxx_soversion,
-        install: not meson.is_subproject(),
+    # A loadable plugin cannot embed a static umbrella: that would give it a
+    # private Neighbours generation counter. Every build of the umbrella also
+    # builds the engines/ plugins, so a static build also builds a shared
+    # umbrella for them, while normal consumers continue to link the
+    # requested static library.
+    _needs_plugin_umbrella = (
+        get_option('default_library') == 'static'
+        and host_system != 'windows'
     )
+    if _needs_plugin_umbrella
+        _rgpot_both = both_libraries(
+            'rgpot',
+            _rgpot_srcs + _rgpot_core_obj + _fortran_private,
+            objects: _fortran_pot_objects,
+            dependencies: rgpot_deps,
+            cpp_args: _rgpot_cpp_args,
+            link_args: _rgpot_link_args,
+            build_rpath: _metatomic_build_rpath,
+            include_directories: _incdirs,
+            link_whole: [rgpot_core] + _linkto + _rpc_whole,
+            version: meson.project_version(),
+            soversion: rgpot_cxx_soversion,
+            install: not meson.is_subproject(),
+        )
+        rgpot = _rgpot_both.get_static_lib()
+        rgpot_plugin_umbrella = _rgpot_both.get_shared_lib()
+    else
+        rgpot = library(
+            'rgpot',
+            _rgpot_srcs + _rgpot_core_obj + _fortran_private,
+            objects: _fortran_pot_objects,
+            dependencies: rgpot_deps,
+            cpp_args: _rgpot_cpp_args,
+            link_args: _rgpot_link_args,
+            build_rpath: _metatomic_build_rpath,
+            include_directories: _incdirs,
+            link_whole: [rgpot_core] + _linkto + _rpc_whole,
+            version: meson.project_version(),
+            soversion: rgpot_cxx_soversion,
+            install: not meson.is_subproject(),
+        )
+        rgpot_plugin_umbrella = rgpot
+    endif
 
     # The loaders open liblinkcell and libminimage from the directory of
     # the librgpot that was loaded, so each library is put there in the
@@ -1174,10 +1205,10 @@ if not get_option('with_rpc_client_only')
         ) != 'static'
             _cuh2_exports = {'vs_module_defs': 'rgpot/fortran/rgpot_cuh2.def'}
         endif
-        rgpot_cuh2 = library(
+        rgpot_cuh2 = shared_library(
             'rgpot_cuh2',
             rgpot_cuh2_sources,
-            link_with: rgpot,
+            link_with: rgpot_plugin_umbrella,
             # C++ is the link language so Meson does not add the Fortran
             # runtime. fortran_rt_deps is the same search the umbrella uses
             # for _gfortran_* and the flang equivalents.
@@ -1239,7 +1270,7 @@ if not get_option('with_rpc_client_only')
             [_engine_common, files('rgpot/engine/ClassicalEngine.cc')] + _fortran_private,
             objects: _fortran_pot_objects,
             dependencies: _engine_deps,
-            link_with: [rgpot],
+            link_with: [rgpot_plugin_umbrella],
             link_whole: _classical_whole,
             cpp_args: _engine_args,
             include_directories: _incdirs,
@@ -1255,7 +1286,7 @@ if not get_option('with_rpc_client_only')
             'composite_engine',
             [_engine_common, files('rgpot/engine/CompositeEngine.cc')],
             dependencies: _engine_deps + [cpmd_dl_dep],
-            link_with: [rgpot],
+            link_with: [rgpot_plugin_umbrella],
             link_whole: _composite_whole,
             cpp_args: _engine_args,
             include_directories: _incdirs,
@@ -1267,7 +1298,7 @@ if not get_option('with_rpc_client_only')
             'mopac_engine',
             [_engine_common, files('rgpot/engine/MopacEngine.cc')],
             dependencies: _engine_deps + [mopac_dl_dep],
-            link_with: [rgpot],
+            link_with: [rgpot_plugin_umbrella],
             link_whole: [mopacpot],
             cpp_args: _engine_args,
             include_directories: _incdirs,
@@ -1279,7 +1310,7 @@ if not get_option('with_rpc_client_only')
             'nwchem_engine',
             [_engine_common, files('rgpot/engine/NWChemEngine.cc')],
             dependencies: _engine_deps + [nwchem_dl_dep],
-            link_with: [rgpot],
+            link_with: [rgpot_plugin_umbrella],
             link_whole: [nwchempot],
             cpp_args: _engine_args,
             include_directories: _incdirs,
@@ -1327,7 +1358,7 @@ if not get_option('with_rpc_client_only')
                 'skala_engine',
                 [_engine_common, files('rgpot/engine/SkalaEngine.cc')],
                 dependencies: _engine_deps + [nwchem_dl_dep],
-                link_with: [rgpot],
+                link_with: [rgpot_plugin_umbrella],
                 link_whole: [nwchempot, skala],
                 cpp_args: _engine_args,
                 include_directories: _incdirs,
@@ -1482,7 +1513,9 @@ endif
 if get_option('with_examples') and not get_option('with_rpc_client_only')
     example_array = []
     if has_fortran
-        example_array += [['CallCuH2Pot', 'cuh2_call', 'call_cuh2.cc', '']]
+        example_array += [
+            ['CallCuH2Pot', 'cuh2_call', 'call_cuh2.cc', ''],
+        ]
     endif
     if has_eigen
         example_array += [
@@ -3230,7 +3263,11 @@ if get_option('with_tests')
             endif
         endif
     endforeach
-    _nlist_link = [rgpot_halfshell, rgpot_minimage, rgpot_exact_fma]
+    _nlist_link = [
+        rgpot_halfshell,
+        rgpot_minimage,
+        rgpot_exact_fma,
+    ]
     if not get_option('with_rpc_client_only')
         _nlist_link += [rgpot_core]
     endif
@@ -4056,26 +4093,29 @@ if get_option('with_tests')
                 cpp_args: _args,
                 link_language: 'cpp',
             )
-            _soversion_args = [
+            # engines/meson.build registers CxxSoversion once it has added
+            # its own plugins to these lists.
+            cxx_soversion_prog = python3_prog
+            cxx_soversion_args = [
                 files('tests/check_cxx_soversion.py'),
                 rgpot_cxx_soversion,
-                rgpot.full_path(),
+                rgpot_plugin_umbrella.full_path(),
                 cxx_layout_stamp.full_path(),
             ]
-            _soversion_depends = [rgpot, cxx_layout_stamp]
+            cxx_soversion_depends = [rgpot_plugin_umbrella, cxx_layout_stamp]
             if has_fortran and host_system != 'windows'
-                _soversion_args += [rgpot_cuh2.full_path()]
-                _soversion_depends += [rgpot_cuh2]
+                cxx_soversion_args += [rgpot_cuh2.full_path()]
+                cxx_soversion_depends += [rgpot_cuh2]
             endif
             if _rpc_stack and host_system != 'windows'
-                _soversion_args += [
+                cxx_soversion_args += [
                     classical_engine.full_path(),
                     composite_engine.full_path(),
                     mopac_engine.full_path(),
                     nwchem_engine.full_path(),
                     gpr_model_engine.full_path(),
                 ]
-                _soversion_depends += [
+                cxx_soversion_depends += [
                     classical_engine,
                     composite_engine,
                     mopac_engine,
@@ -4083,16 +4123,10 @@ if get_option('with_tests')
                     gpr_model_engine,
                 ]
                 if has_skala
-                    _soversion_args += [skala_engine.full_path()]
-                    _soversion_depends += [skala_engine]
+                    cxx_soversion_args += [skala_engine.full_path()]
+                    cxx_soversion_depends += [skala_engine]
                 endif
             endif
-            test(
-                'CxxSoversion',
-                python3_prog,
-                args: _soversion_args + ['--exe-wrapper'] + exe_wrapper_args,
-                depends: _soversion_depends,
-            )
         endif
     endif
     if _mpi_dep.found() and not is_disabler(calculator_group_test_exe)

@@ -73,6 +73,21 @@ let rpc_integration =
   }
 in
 
+let static_umbrella_rpc =
+  S.run_pixi m%"
+  meson setup bbdir-static-rpc \
+    --default-library=static \
+    -Dwith_rpc=true \
+    -Dwith_tests=true
+  meson compile -C bbdir-static-rpc
+  meson test -C bbdir-static-rpc CxxSoversion --print-errorlogs
+"%
+  & {
+    name = "Static umbrella with RPC plugins",
+    "if" = "${{ matrix.rpc == 'true' && matrix.cache == 'false' && matrix.sys == 'meson' && matrix.os == 'ubuntu-latest' }}",
+  }
+in
+
 let windows_meson_build_test =
   S.run_bash m%"
   set -euo pipefail
@@ -267,7 +282,7 @@ in
       },
       steps =
         [S.checkout_full, S.linkcell_runtime, S.ensure_potctl, S.setup_pixi "devbld rpctest" "devbld", S.ccache_step_matrix_sys]
-        @ [meson_build_test, cmake_build_test, rpc_integration],
+        @ [meson_build_test, cmake_build_test, rpc_integration, static_umbrella_rpc],
     },
     # Single explicit Windows leg, deliberately NOT folded into the
     # os x sys x rpc x cache matrix above (that would take 16 legs to 24).
