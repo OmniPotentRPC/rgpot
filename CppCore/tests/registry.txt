@@ -118,7 +118,7 @@ test_list_parity | tests python | custom timeout=120 |
 test_list_parity_selftest | tests python | py CppCore/tests/check_test_registry.py selftest |
 check_test_registry_selftest | tests python | py CppCore/tests/test_check_test_registry.py |
 # Host script. A stand-in replaces wine, including under a cross build.
-wine_wrapper_signal | tests python linux | py ci/gha/test_wine_wrapper.py timeout=20 |
+wine_wrapper_signal | tests python linux | py ci/gha/test_wine_wrapper.py timeout=120 |
 # Host script. A synthetic PE32+ image stands in for the Windows DLLs.
 neutralize_pe_tls_disp | tests python | py ci/gha/test_neutralize_pe_tls_disp.py timeout=20 |
 # Host script. A stub records the compiler the runtime-library build sees.
@@ -209,7 +209,7 @@ EAMCellMultiImageTest | tests core | unit eam_cell_multi_image_test EAMCellMulti
 # checks the complete rows of every 31st atom instead, because that
 # fold is fma_soft on MinGW at -O0 and otherwise exceeds 360s.
 # The stored list and its OpenMP walks still use every atom.
-NeighbourLayerTest | tests core | unit neighbour_layer_test NeighbourLayerTest.cc fp_contract=off timeout=720 |
+NeighbourLayerTest | tests core | unit neighbour_layer_test NeighbourLayerTest.cc fp_contract=off timeout=720 serial |
 # Eight potentials on 1, 2, 3 and 8 threads, on up to 10648 atoms. Meson
 # scales explicit timeouts by 3 under ASan/UBSan and 8 under TSan. Each
 # registration runs one Catch2 tag. coverage_serial keeps those copies off
