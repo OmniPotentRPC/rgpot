@@ -69,7 +69,9 @@ def run_until_term(prologue: str) -> int:
         # A shell runs its trap at once in `wait`, and only after a
         # command in the foreground.
         "sleep 30 &\n"
-        'touch "$1"\n'
+        # A redirection starts no process. SIGTERM could hit `touch` once
+        # the file was there, and dash then prints "Terminated".
+        ': >"$1"\n'
         "wait\n"
         "exit 0\n"
     )
