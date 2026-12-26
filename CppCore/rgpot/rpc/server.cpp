@@ -96,6 +96,7 @@ class MpiPefSession;
 #include "rgpot/rpc/GprConfigure.hpp"
 #include "rgpot/rpc/MorseConfigure.hpp"
 #include "rgpot/rpc/MullerBrownConfigure.hpp"
+#include "rgpot/rpc/OpenAxisPolicy.hpp"
 #include "rgpot/rpc/PotentialConfigArm.hpp"
 #include "rgpot/types/AtomMatrix.hpp"
 #include "rgpot/types/adapters/capnp/capnp_adapter.hpp"
@@ -357,6 +358,11 @@ private:
         for (auto &val : row)
           val *= len_to_angstrom;
     }
+    const bool openedCell = rgpot::rpc::applyPeriodicFlags(
+        fip, *m_potential, numAtoms, nativePositions.data(),
+        nativeBoxMatrix[0].data());
+    KJ_REQUIRE(!wantStress || !openedCell,
+               "stress needs a system that repeats along all three box rows");
 
     const std::optional<std::int64_t> orbitalKey =
         fip.getHasOrbitalKey()
@@ -522,6 +528,7 @@ public:
     caps.setPeriodic(m_potential->caps().periodic
                          ? ::Capabilities::PeriodicSupport::SUPPORTED
                          : ::Capabilities::PeriodicSupport::UNSUPPORTED);
+    caps.setOpenAxes(rgpot::rpc::openAxisPolicy(*m_potential).support());
     rgpot::abi::fill_compatibility(caps);
     return kj::READY_NOW;
   }
@@ -617,7 +624,9 @@ public:
     refuseUnreadFields(fip);
     KJ_REQUIRE(!fip.getHasOrbitalKey(),
                "orbitalKey is not supported for a Hessian-vector product");
-    const NativeGeometry geometry(fip);
+    NativeGeometry geometry(fip);
+    rgpot::rpc::applyPeriodicFlags(fip, *m_potential, geometry.numbers.size(),
+                                   geometry.positions.data(), geometry.box.data());
     const std::size_t dim = geometry.positions.size();
     KJ_REQUIRE(direction.size() == dim, "direction size mismatch");
     KJ_REQUIRE(m_potential->caps().analyticHvp,
@@ -656,7 +665,9 @@ public:
     refuseUnreadFields(fip);
     KJ_REQUIRE(!fip.getHasOrbitalKey(),
                "orbitalKey is not supported for a Hessian");
-    const NativeGeometry geometry(fip);
+    NativeGeometry geometry(fip);
+    rgpot::rpc::applyPeriodicFlags(fip, *m_potential, geometry.numbers.size(),
+                                   geometry.positions.data(), geometry.box.data());
     KJ_REQUIRE(servesHessian(), "potential has no analytic Hessian");
     const std::vector<double> matrix = denseHessian(geometry);
     auto output =

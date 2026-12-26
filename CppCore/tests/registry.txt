@@ -260,6 +260,7 @@ PotservCapabilitiesTest | tests core rpc posix | unit potserv_capabilities_test 
 PotservCallsAtOnceTest | tests core rpc posix | unit potserv_calls_at_once_test PotservCallsAtOnceTest.cc timeout=300 |
 PotservSizesTest | tests core rpc posix | unit potserv_sizes_test PotservSizesTest.cc |
 PotservLargeTest | tests core rpc posix | unit potserv_large_test PotservLargeTest.cc |
+PotservOpenAxesTest | tests core rpc posix | unit potserv_open_axes_test PotservOpenAxesTest.cc |
 BornPotTest | tests core | unit born_pot_test BornPotTest.cc |
 BornMultiImageTest | tests core | unit born_multi_image_test BornMultiImageTest.cc |
 MiePotTest | tests core | unit mie_pot_test MiePotTest.cc |
