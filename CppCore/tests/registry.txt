@@ -490,6 +490,7 @@ PotentialStressHandleTest | tests core rust_core | unit potential_stress_handle_
 TersoffStressHandleTest | tests core fortran rust_core | unit tersoff_stress_handle_test TersoffStressHandleTest.cc | @rust_core
 EngineTableTest | tests core rpc posix | custom workdir=. | @engine_plugins
 PotentialFactoryTest | tests core rpc posix | custom suite=factory workdir=. | @engine_plugins
+EngineNoteTest | tests core rpc posix | custom suite=factory workdir=. |
 LearningEngineTest | tests core rpc posix | custom suite=factory workdir=. |
 GprArmTest | tests core rpc posix | custom suite=gpr workdir=. |
 PotservGprTest | tests core rpc posix | custom suite=gpr workdir=. |

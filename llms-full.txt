@@ -13533,6 +13533,10 @@ In `CppCore/rgpot/MOPACPot/MOPACPot.cc`:
 - A force throws `std::runtime_error` when the engine is not loaded, `nAtoms` is
   not positive, a buffer is null, or the engine reports failure.
   The failure text always begins with "mopacc AM1 failed", whatever `model` is.
+- A note that `libmopacc` returns with a successful result goes to standard
+  error, once per process.
+  With a `libmopacc` that cannot guard the SCF of its OpenMOPAC, the note says
+  that the result can belong to a higher state than the ground state.
 
 #### Parameters
 
@@ -16270,6 +16274,10 @@ They build whenever the RPC stack is on
 At run time they `dlopen` `libnwchemc` and `libcpmdc` from the split projects.
 rgpot does not embed those engines.
 A test build can point the same frontends at the in-tree fake engines.
+A message that an engine returns with a successful result goes to the standard
+error of `potserv`, once for each engine and message.
+`PotentialResult` has no field for it, so a client on another host does not
+receive it.
 Method options travel in the matching `PotentialConfig` arm (`nwchem` or
 `cpmd`).
 The geometry still arrives on `ForceInput`.
@@ -35814,6 +35822,11 @@ CP2K has no stub: instead, the repository builds the shim
 A frontend never opens a stub.
 Without an engine library, or with one whose embed is not available, its first
 evaluation throws.
+A successful result can still carry a message, for example when `mopacc` cannot
+rule out that the result belongs to a higher state than the ground state.
+rgpot writes a message other than `ok` to standard error, once per process for
+each engine and message, as `rgpot: <engine>: <message>`.
+The frontends of `liborcac`, `liblammpc` and `libqmcpackc` do the same.
 The behaviour of a real engine beyond what the headers state is documented by
 its own project; this page states what the headers promise, what the stubs do
 and what the CP2K shim provides.
@@ -43433,6 +43446,8 @@ towncrier marker.
 Lennard-Jones and Morse terms of a composite keep the `switchWidth` of their arm, and so does `configure` on a Morse server. Both ran without the switch before.
 
 `libskala_engine` refuses the `NWChemParams` fields that it cannot pass on, such as `memoryMb`, `scratchDir` and `inputBlocks`, which it used to ignore. `libmetatomic_engine` applies `lengthUnit` and refuses `outputs` other than the energy, and `libuma_engine` refuses a package whose recorded digest is not `checkpointSha256`.
+
+A message that an engine library returns with a successful result goes to standard error, once per process for each engine and message. rgpot dropped these messages before. For example, `mopacc` can say that a result may belong to a higher state than the ground state. This holds for the `mopacc`, `nwchemc`, `cpmdc`, `orcac`, `lammpc` and `qmcpackc` libraries.
 
 `libmopac_engine` reads the `mopac` arm of `BuiltinParams.config`, so a program that loads the engine can set the charge, the spin and the model. It refused the arm before and always calculated the neutral molecule in its lowest spin with AM1. `libclassical_engine` reads the `lj`, `morse` and `zbl` arms, which it also refused.
 

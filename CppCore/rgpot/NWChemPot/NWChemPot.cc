@@ -12,6 +12,7 @@
 #include "rgpot/abi/CapnpParamsHelper.hpp"
 #include "rgpot/abi/EngineDlopen.hpp"
 #include "rgpot/abi/ProfileLoader.hpp"
+#include "rgpot/detail/EngineNote.hpp"
 #include "rgpot/rpc/PotentialConfigArm.hpp"
 #include "rgpot/units.hpp"
 
@@ -384,6 +385,7 @@ void NWChemPot::forceImpl(const ForceInput &in, ForceOut *out) const {
     throw std::runtime_error(std::string("NWChem engine failed: ") +
                              res.message);
   }
+  detail::noteEngineMessage("nwchemc", res.message);
 
   out->energy = res.energy_h * HARTREE_TO_EV;
   out->variance = 0.0;

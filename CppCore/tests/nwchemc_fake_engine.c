@@ -5,6 +5,7 @@
 
 #include <stddef.h>
 #include <stdio.h>
+#include <stdlib.h>
 
 static int reject_params = 0;
 static int set_params_count = 0;
@@ -55,7 +56,8 @@ NWChemCResult nwchemc_energy_gradient(
   }
   r.ok = 1;
   r.energy_h = 0.25;
-  snprintf(r.message, sizeof(r.message), "ok");
+  const char *note = getenv("RGPOT_FAKE_ENGINE_NOTE");
+  snprintf(r.message, sizeof(r.message), "%s", note != NULL ? note : "ok");
   return r;
 }
 

@@ -1317,6 +1317,10 @@ In =CppCore/rgpot/MOPACPot/MOPACPot.cc=:
 - A force throws =std::runtime_error= when the engine is not loaded, =nAtoms= is
   not positive, a buffer is null, or the engine reports failure.
   The failure text always begins with "mopacc AM1 failed", whatever =model= is.
+- A note that =libmopacc= returns with a successful result goes to standard
+  error, once per process.
+  With a =libmopacc= that cannot guard the SCF of its OpenMOPAC, the note says
+  that the result can belong to a higher state than the ground state.
 
 *** Parameters
 

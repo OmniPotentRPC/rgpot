@@ -9,10 +9,12 @@
 //! Results return as `PotentialResult` bytes in the units requested by the
 //! input message.
 
+use std::collections::BTreeSet;
 use std::ffi::{c_char, c_int, c_void, CStr};
 use std::fmt;
 use std::mem::ManuallyDrop;
 use std::path::Path;
+use std::sync::{Mutex, PoisonError};
 
 use capnp::message::{Builder, ReaderOptions};
 use capnp::serialize;
@@ -394,6 +396,10 @@ impl ProfileSession {
     }
 
     /// Evaluate one geometry through the persistent session.
+    ///
+    /// A message other than `ok` that the backend returns with a successful
+    /// result goes to standard error, once per process for each backend and
+    /// message.
     pub fn evaluate(&mut self, request: &ProfileRequest<'_>) -> ProfileResult<ProfileEvaluation> {
         let force_input = encode_force_input(request)?;
         let required =
@@ -426,6 +432,11 @@ impl ProfileSession {
                 "{}_session_calculate_result failed: {message}",
                 self.prefix
             )));
+        }
+        if let Some(message) = abi_message(&status) {
+            if let Some(line) = engine_note(&self.prefix, &message) {
+                eprintln!("{line}");
+            }
         }
         if written == 0 || written > capacity || !written.is_multiple_of(std::mem::size_of::<u64>())
         {
@@ -518,6 +529,24 @@ fn abi_message(result: &ProfileAbiResult) -> Option<String> {
     }
 }
 
+static SHOWN_NOTES: Mutex<BTreeSet<(String, String)>> = Mutex::new(BTreeSet::new());
+
+/// The line that shows a message of a successful result, or `None` when the
+/// message says nothing (`ok`) or was shown before in this process.
+fn engine_note(engine: &str, message: &str) -> Option<String> {
+    if message.is_empty() || message == "ok" {
+        return None;
+    }
+    let first = SHOWN_NOTES
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner)
+        .insert((engine.to_owned(), message.to_owned()));
+    first.then(|| {
+        let text = message.replace(|c: char| c.is_ascii_control(), " ");
+        format!("rgpot: {engine}: {text}")
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -540,6 +569,19 @@ mod tests {
         }
 
         assert!(!dropped.load(Ordering::SeqCst));
+    }
+
+    #[test]
+    fn engine_note_is_shown_once_for_each_engine_and_message() {
+        assert_eq!(engine_note("notec", "ok"), None);
+        assert_eq!(engine_note("notec", ""), None);
+        assert_eq!(
+            engine_note("notec", "ok (not\nguarded)").as_deref(),
+            Some("rgpot: notec: ok (not guarded)")
+        );
+        assert_eq!(engine_note("notec", "ok (not\nguarded)"), None);
+        assert!(engine_note("notec", "another").is_some());
+        assert!(engine_note("otherc", "another").is_some());
     }
 
     static LIFECYCLE_STEP: AtomicUsize = AtomicUsize::new(0);

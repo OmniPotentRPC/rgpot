@@ -3758,6 +3758,43 @@ if get_option('with_tests')
                     depends: qmcpackc_fake_engine,
                     kwargs: _rt_kw['QMCPotTest'],
                 )
+                # What every frontend does with a message on a successful
+                # result. QMCPot is the last of them to get its stand-in.
+                engine_note_env = environment(
+                    {
+                        'RGPOT_NOTE_MOPACC': mopacc_fake_engine.full_path(),
+                        'RGPOT_NWCHEM_ENGINE': nwchemc_fake_engine.full_path(),
+                        'RGPOT_NOTE_CPMDC': cpmdc_fake_engine.full_path(),
+                        'RGPOT_NOTE_CPMDC_GRADIENT': cpmdc_gradient_engine.full_path(),
+                        'RGPOT_ORCAC_ENGINE': orcac_fake_engine.full_path(),
+                        'RGPOT_LAMMPC_ENGINE': lammpc_fake_libs['lammpc_fake_engine'].full_path(),
+                        'RGPOT_QMCPACKC_ENGINE': qmcpackc_fake_engine.full_path(),
+                    },
+                )
+                test(
+                    'EngineNoteTest',
+                    executable(
+                        'engine_note_test',
+                        sources: ['tests/EngineNoteTest.cc'],
+                        dependencies: test_deps + [ptlrpc_dep],
+                        include_directories: _incdirs + ['.'],
+                        cpp_args: test_args,
+                        link_with: _linkto,
+                        link_language: 'cpp',
+                        build_rpath: _metatomic_build_rpath,
+                    ),
+                    env: engine_note_env,
+                    depends: [
+                        mopacc_fake_engine,
+                        nwchemc_fake_engine,
+                        cpmdc_fake_engine,
+                        cpmdc_gradient_engine,
+                        orcac_fake_engine,
+                        lammpc_fake_libs['lammpc_fake_engine'],
+                        qmcpackc_fake_engine,
+                    ],
+                    kwargs: _rt_kw['EngineNoteTest'],
+                )
                 # -Dqmcpackc_main=enabled builds libqmcpackc from the archive
                 # of subprojects/qmcpackc.wrap and runs QMCPot over it, with
                 # the engine's own stand-in for the qmcpack executable and

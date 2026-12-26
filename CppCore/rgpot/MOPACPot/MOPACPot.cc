@@ -8,6 +8,7 @@
 #include "rgpot/abi/DynLib.hpp"
 #include "rgpot/abi/EngineDlopen.hpp"
 #include "rgpot/abi/ProfileLoader.hpp"
+#include "rgpot/detail/EngineNote.hpp"
 #include "rgpot/units.hpp"
 
 #include <algorithm>
@@ -272,6 +273,7 @@ void MOPACPot::forceImpl(const ForceInput &in, ForceOut *out) const {
         std::string(res.message,
                     static_cast<std::size_t>(msg_end - res.message)));
   }
+  detail::noteEngineMessage("mopacc", res.message);
   out->energy = res.energy_h * HARTREE_TO_EV;
   out->variance = 0.0;
   for (int i = 0; i < n * 3; ++i)
