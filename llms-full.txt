@@ -16614,8 +16614,8 @@ A build without the Cargo feature `mdi` answers the call with `RGPOT_RPC_ERROR`
 and a message that names the feature.
 It raises the minor to 10 for `rgpot_rpc_client_select_orbitals`, which is an
 additive export behind `RGPOT_HAS_RPC`, so the layout revision stays at 1.
-The unreleased version raises the minor to 12 for `rgpot_rpc_calculate_batch` and
-`rgpot_rpc_calculate_hvp_batch`, additive exports behind `RGPOT_HAS_RPC`.
+The unreleased version raises the minor to 12 for
+`rgpot_rpc_calculate_batch` and `rgpot_rpc_calculate_hvp_batch`, additive exports behind `RGPOT_HAS_RPC`.
 The molecular-dynamics session entry points and their optional neighbour-query
 and neighbour-setter slots are symbols of the C++ library, not of the core C
 ABI, so they did not move the minor.
@@ -21456,8 +21456,8 @@ std::vector<CalcResult> calculate_batch(const std::vector<InputSpec> &inputs);
 
 - Inputs :: `inputs`, the configurations, which may differ in size.
 - Units :: those of the potential on the server.
-- Outputs :: one `CalcResult` for each input, equal to that of `calculate` and in
-  the same order.
+- Outputs :: one `CalcResult` for each input, equal to that of `calculate` and
+  in the same order.
   Many cheap configurations pay for one round trip.
 - Errors :: throws `rgpot::Error` when `rgpot_rpc_calculate_batch` returns a
   non-success status.
@@ -21471,8 +21471,10 @@ std::vector<double> calculate_hvp_batch(const std::vector<InputSpec> &inputs,
 ```
 
 - Inputs :: `inputs`, one configuration for each product; `directions`, one
-  direction for each input, one after the other, with three values for each atom.
-- Units :: energy Hessian times direction in the units of the server's potential.
+  direction for each input, one after the other, with three values for each
+  atom.
+- Units :: energy Hessian times direction in the units of the server's
+  potential.
 - Outputs :: the analytic products, in the order of `directions`.
 - Errors :: throws `rgpot::Error` when the sizes disagree, or when
   `rgpot_rpc_calculate_hvp_batch` returns a non-success status, for example
