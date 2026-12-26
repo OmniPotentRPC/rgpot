@@ -84,7 +84,12 @@ jobs:
               )
 
           names = {test["name"] for test in tests if in_xtb(test)}
-          need = {"XTBDlopenTest", "XTBAfterGfn0Test", "XTBtest"}
+          need = {
+              "XTBDlopenTest",
+              "XTBAfterGfn0Test",
+              "XTBWithoutGfn0FileTest",
+              "XTBtest",
+          }
           missing = sorted(need - names)
           if missing:
               raise SystemExit(

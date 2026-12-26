@@ -3978,20 +3978,33 @@ if get_option('with_tests')
             timeout: 120,
         )
         # On its own, because GFN0 changes an old xtb for the whole process.
+        xtb_after_gfn0_test = executable(
+            'xtb_after_gfn0_test',
+            sources: ['tests/XTBAfterGfn0Test.cc'],
+            dependencies: test_deps,
+            include_directories: _incdirs + ['.'],
+            cpp_args: test_args,
+            link_with: _linkto,
+            link_language: 'cpp',
+            build_rpath: _xtb_test_rpath,
+        )
         test(
             'XTBAfterGfn0Test',
-            executable(
-                'xtb_after_gfn0_test',
-                sources: ['tests/XTBAfterGfn0Test.cc'],
-                dependencies: test_deps,
-                include_directories: _incdirs + ['.'],
-                cpp_args: test_args,
-                link_with: _linkto,
-                link_language: 'cpp',
-                build_rpath: _xtb_test_rpath,
-            ),
+            xtb_after_gfn0_test,
+            args: ['[loaded]'],
             env: xtb_test_env,
             depends: [xtb_engine],
+            workdir: meson.source_root(),
+            suite: 'xtb',
+        )
+        test(
+            'XTBWithoutGfn0FileTest',
+            xtb_after_gfn0_test,
+            args: ['[no_file]'],
+            env: {
+                'OMP_NUM_THREADS': '1',
+                'XTBPATH': meson.current_build_dir() / 'no-xtb-parameters',
+            },
             workdir: meson.source_root(),
             suite: 'xtb',
         )

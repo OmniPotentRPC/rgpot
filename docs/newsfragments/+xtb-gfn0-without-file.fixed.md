@@ -1,0 +1,1 @@
+With xtb 6.7.1 and older, `XTBPot` no longer refuses GFN2-xTB after a GFN0-xTB call that failed because its parameter file is missing. Such a call changes no data, so the GFN2-xTB energy is right. The error of the failed call now names the missing file instead of saying that no calculator is loaded.
