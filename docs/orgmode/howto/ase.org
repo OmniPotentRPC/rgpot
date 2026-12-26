@@ -435,6 +435,14 @@ Its reply also carries energy and forces.
 Energy, forces and stress therefore take one RPC round trip for one geometry.
 The calculator stores all three results in ASE's cache.
 
+=calculate_many= takes a list of =Atoms=, which may differ in size, and returns
+one dict per frame with the energy and forces of single calls.
+It sends the requests without waiting for each reply, so many cheap frames pay
+for one round trip.
+=calculate_hvp_many= does the same for analytic Hessian-vector products, with
+one direction for each frame.
+Any server that serves single calls serves a batch.
+
 ** Annealing helper
 
 =AnnealRunner= calls =anneal.global_optimize= and writes the best geometry back

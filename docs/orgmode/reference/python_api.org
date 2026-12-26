@@ -2441,11 +2441,10 @@ rgpot.ase.RgpotRpcCalculator(host="localhost", port=12345, *, server_proc=None, 
   equals =energy=.
   =stress= stays listed when =Capabilities.periodic= is =unsupported=.
   The constructor reads the server capabilities once connected and keeps them.
-  They are read again before each stress, before each call with an open axis in a
-  full cell, before a refusal of forces, after a
-  failed call, and when a reply does not fit them: forces from a server that
-  declared none, no forces from one that declared them, or a stress that was not
-  asked for.
+  They are read again before each stress, before each call with an open axis in
+  a full cell, before a refusal of forces, after a failed call, and when a reply
+  does not fit them: forces from a server that declared none, no forces from one
+  that declared them, or a stress that was not asked for.
   A server that =configure= changes behind the connection is noticed there.
   =implemented_properties= lists the capabilities of the last reading.
   It retries the connection 120 times, 0.25 s apart.
@@ -2469,6 +2468,46 @@ spawn(server_bin, potential="CuH2", port=None, *, startup_timeout=30.0, **kwargs
   Closing the calculator kills that process.
 - Errors :: a missing binary raises =FileNotFoundError=; a failed connection
   kills the process and re-raises.
+
+*** =rgpot.ase.RgpotRpcCalculator.calculate_many=
+
+#+attr_rgpot: signature
+#+begin_src python
+calculate_many(frames)
+#+end_src
+
+- Inputs :: =frames=, an iterable of =Atoms=, which may differ in size.
+  =atoms.info["rgpot_orbital_key"]= counts for each frame.
+- Units :: eV and eV/Angstrom.
+- Outputs :: a list with one dict per frame holding =energy=, =free_energy= and
+  =forces=, equal to those of one =calculate= call per frame bit for bit.
+  A server whose energy is an estimate gives
+  =energy_uncertainty= and =energy_samples= in place of =forces=.
+  The requests go to the server without waiting for the replies before them.
+  At most 64 requests, and at most 8 MiB of them unless one frame is larger,
+  wait for a reply at one time.
+  The =atoms= and =results= of the calculator keep their values.
+- Errors :: =RuntimeError= when a request fails.
+  The message names the first frame that failed, counted from 0.
+  =CalculatorError= when a frame leaves an axis of a full cell open and the
+  server cannot; then no frame is sent.
+
+*** =rgpot.ase.RgpotRpcCalculator.calculate_hvp_many=
+
+#+attr_rgpot: signature
+#+begin_src python
+calculate_hvp_many(frames, directions)
+#+end_src
+
+- Inputs :: =frames= as for =calculate_many=; =directions=, one =(N, 3)= array
+  for each frame.
+  Several directions at one geometry take the same frame several times.
+- Units :: eV/Angstrom^2 times the unit of the direction.
+- Outputs :: a list with one =(N, 3)= array per frame, the analytic second
+  derivative of the energy times the direction.
+- Errors :: =PropertyNotImplementedError= when the potential of the server has
+  no analytic product, =ValueError= when the directions do not fit the frames,
+  and =CalculatorError= and =RuntimeError= as for =calculate_many=.
 
 *** =rgpot.ase.RgpotRpcCalculator.select_orbitals=
 
@@ -2561,8 +2600,8 @@ calculate(atoms=None, properties=("energy",), system_changes=all_changes)
   it keeps the previous stress behaviour.
   A full cell with an axis that =pbc= leaves open raises =CalculatorError= when
   =Capabilities.openAxes= is =unsupported=.
-  When it is =unknown=, the calculator gives one =UserWarning= and sends the cell
-  without flags, so the server may count images across the open axis.
+  When it is =unknown=, the calculator gives one =UserWarning= and sends the
+  cell without flags, so the server may count images across the open axis.
 
 *** =rgpot.ase.RgpotRpcCalculator.get_property=
 

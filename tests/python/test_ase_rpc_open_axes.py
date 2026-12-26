@@ -87,6 +87,39 @@ def test_a_reconfigured_server_is_asked_before_each_open_axis() -> None:
     assert server.flags == [[False] * 3, [], [False] * 3]
 
 
+def test_each_frame_of_a_batch_carries_its_flags() -> None:
+    server = _FlagServer("supported")
+    frames = [_chain(pbc) for pbc in (False, True, (True, True, False))]
+    with _OfflineCalculator(server) as calc:
+        calc.calculate_many(frames)
+        server.answer("unsupported")
+        with pytest.raises(CalculatorError, match=r"leaves one open.*geometry 1\)"):
+            calc.calculate_many([_chain(True), _chain(False)])
+    assert server.flags == [[False] * 3, [], [True, True, False]]
+
+
+@pytest.mark.rpc
+def test_a_batch_leaves_the_same_axes_open(potserv_factory: Any) -> None:
+    server = potserv_factory("LJ")
+    frames = [_chain(pbc) for pbc in (False, True, (True, True, False))]
+    direction = np.random.default_rng(3).normal(size=(5, 3))
+    with RgpotRpcCalculator(host=server.host, port=server.port) as calc:
+        results = calc.calculate_many(frames)
+        for frame, result in zip(frames, results, strict=True):
+            calc.calculate(frame, ["energy", "forces"])
+            assert result["energy"] == calc.results["energy"]
+            np.testing.assert_array_equal(result["forces"], calc.results["forces"])
+        assert len({result["energy"] for result in results}) == 3
+        if calc._server_has_hvp:
+            free, periodic = calc.calculate_hvp_many(frames[:2], [direction] * 2)
+            alone = _chain(False)
+            alone.cell = None
+            alone.pbc = False
+            [want] = calc.calculate_hvp_many([alone], [direction])
+            np.testing.assert_allclose(free, want, rtol=0, atol=1e-10)
+            assert np.abs(periodic - want).max() > 1e-6
+
+
 @pytest.mark.rpc
 @pytest.mark.parametrize("name", ["LJ", "Morse"])
 @pytest.mark.parametrize("cell", [[12] * 3, _SKEWED], ids=["cube", "skewed"])

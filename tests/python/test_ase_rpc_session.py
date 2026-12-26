@@ -110,7 +110,6 @@ def test_each_stress_asks_once_more() -> None:
         atoms.calc = calc
         atoms.get_stress()
         assert server.asked == 2
-        # A stored stress is checked too.
         atoms.get_stress()
         assert server.asked == 3
         calc.calculate(_moved(atoms, 1), ["stress"])
@@ -192,7 +191,6 @@ def test_force_input_buffer_is_the_message_pycapnp_builds(n: int) -> None:
     keyed = built.as_builder()
     keyed.orbitalKey = 7
     assert list(keyed.pos) == list(listed.pos)
-    # Column-major and strided arrays give the same rows.
     sliced = np.repeat(numbers, 2)[::2]
     again = _force_input(schema, np.asfortranarray(positions), sliced, box.T.T)
     assert again.to_dict(verbose=True) == listed.to_dict(verbose=True)
