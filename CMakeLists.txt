@@ -421,6 +421,7 @@ if(NOT RGPOT_RPC_CLIENT_ONLY)
 
   if(RGPOT_WITH_ORCA)
     list(APPEND RGPOT_SOURCES CppCore/rgpot/ORCAPot/ORCAFiles.cc
+         CppCore/rgpot/ORCAPot/ORCAGuards.cc
          CppCore/rgpot/ORCAPot/ORCAPot.cc)
   endif()
 
@@ -575,6 +576,7 @@ if(NOT RGPOT_RPC_CLIENT_ONLY)
       CppCore/rgpot/EAMTable/EAMTablePot.cc
       CppCore/rgpot/EAMTable/EAMTableImages.cc
       CppCore/rgpot/ORCAPot/ORCAFiles.cc
+      CppCore/rgpot/ORCAPot/ORCAGuards.cc
       CppCore/rgpot/ORCAPot/ORCAPot.cc
       CppCore/rgpot/QMCPot/QMCPot.cc
       CppCore/rgpot/CP2KPot/CP2KPot.cc

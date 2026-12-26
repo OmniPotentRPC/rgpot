@@ -4279,11 +4279,14 @@ ORCA is in-process only for now.
 `potserv` has no ORCA backend selector.
 
 ORCA is described in Neese, WIREs Computational Molecular Science 2, 73-78
-(2012),
-doi:10.1002/wcms.81. The program paper is Neese, Wennmohs, Becker and Riplinger, J. Chem. Phys. 152, 224108 (2020), doi:10.1063/5.0004608.
+(2012), [doi:10.1002/wcms.81](https://doi.org/10.1002/wcms.81).
+The program paper is Neese, Wennmohs, Becker and Riplinger, The Journal of
+Chemical Physics 152, 224108 (2020),
+[doi:10.1063/5.0004608](https://doi.org/10.1063/5.0004608).
 The version 5 update is Neese, WIREs Computational Molecular Science 12, e1606
-(2022),
-doi:10.1002/wcms.1606. The version 6 update is Neese, WIREs Computational Molecular Science 15, e70019 (2025), doi:10.1002/wcms.70019.
+(2022), [doi:10.1002/wcms.1606](https://doi.org/10.1002/wcms.1606).
+The version 6 update is Neese, WIREs Computational Molecular Science 15, e70019
+(2025), [doi:10.1002/wcms.70019](https://doi.org/10.1002/wcms.70019).
 [The backend reference](https://rgpot.rgoswami.me/reference/cpp_backends.html) lists the class
 members.
 
@@ -4306,28 +4309,62 @@ meson test -C bbdir ORCAPotTest
 `ORCAConfig` holds every choice.
 There is no default method or basis, and no ORCA path is built in.
 
-| Field          | Meaning                                                           |
-|----------------|-------------------------------------------------------------------|
-| `executable`   | A path to `orca`, or a bare name; empty looks up `orca` on `PATH` |
-| `method`       | The ORCA method keyword; required                                 |
-| `basis`        | The basis set keyword; empty for a composite method               |
-| `keywords`     | Further simple-input keywords, such as `TightSCF D4`              |
-| `charge`       | Total charge, default 0                                           |
-| `multiplicity` | Spin multiplicity 2S + 1, default 1                               |
-| `nprocs`       | Processes for `%pal`, default 1                                   |
-| `maxcore_mb`   | `%maxcore`, MB per process, default 1024 (ORCA's own default)     |
-| `restart`      | Reuse the previous orbitals, default true                         |
+| Field          | Meaning                                                            |
+|----------------|--------------------------------------------------------------------|
+| `executable`   | A path to `orca`, or a bare name; empty looks up `orca` on `PATH`  |
+| `method`       | The ORCA method keyword; required                                  |
+| `basis`        | The basis set keyword; empty for a composite method                |
+| `keywords`     | Further simple-input keywords, such as `TightSCF D4`               |
+| `charge`       | Total charge, default 0                                            |
+| `multiplicity` | Spin multiplicity 2S + 1, default 1                                |
+| `nprocs`       | Processes for `%pal`, default 1                                    |
+| `maxcore_mb`   | `%maxcore`, MB per process, default 1024; 0 leaves it out          |
+| `restart`      | Start from the previous orbitals, default false                    |
 | `scratch_dir`  | Where the working directory is made; empty uses the temp directory |
-| `keep_files`   | Keep the working directory after the instance is destroyed       |
-| `timeout_s`    | Seconds for one orca run; default 3600, and 0 waits with no limit |
+| `keep_files`   | Keep the working directory after the instance is destroyed         |
+| `timeout_s`    | Seconds for one orca run; default 3600, and 0 waits with no limit  |
+
+The default of `maxcore_mb`, 1024 MB, is rgpot's choice and not ORCA's.
+A `maxcore_mb` of 0 leaves `%maxcore` out of the input, so ORCA's own default
+applies.
+That default is 4096 MB in ORCA 6.1, per section 2.1.3 of the
+[input chapter of the ORCA 6.1 manual](https://www.faccts.de/docs/orca/6.1/manual/contents/essentialelements/input.html);
+earlier versions used less.
+A negative `maxcore_mb` throws `std::invalid_argument` from the constructor.
 
 The executable is the `executable` field when it is set, and otherwise the first
 `orca` in the directories of `PATH`.
 A bare name in `executable` is looked up the same way, and symlinks to
 executable regular files are accepted.
 ORCA starts its own MPI processes when `nprocs` is above 1, and it must then be
-started by its full path, so `ORCAPot` always runs the absolute path.
-`ORCAPot::executablePath()` reports it.
+started by its full path, so `ORCAPot` always runs an absolute path.
+`ORCAPot::executablePath()` reports the path as named or found on `PATH`.
+The constructor resolves its symlinks, and every call runs that resolved file,
+which `ORCAPot::resolvedExecutablePath()` reports.
+Before and after each run the path is resolved again and the size, modification
+time, change time, device, inode and content hash of the file are compared with
+those the constructor read.
+The change time moves on every write, rename or change of attributes and its
+owner cannot set it back, so a binary rewritten in place at the same size, with
+its modification time restored, no longer matches; the content hash catches such
+a rewrite as well.
+The check before the run comes ahead of anything else in the run directory.
+When they differ there, as after a symlink is retargeted or the binary is
+replaced, the call throws `ORCAError` before it removes the files of the last
+call, writes an input or runs anything.
+When they differ only after the run, ORCA has already run: the call throws
+`ORCAError` instead of returning or caching the result, and the orbitals of that
+run are not kept.
+Either way, a new `ORCAPot` is needed to run the new file.
+On Linux, FreeBSD and NetBSD the call opens the file once, checks that open
+file, and runs it through its descriptor with `fexecve`.
+A file swapped in after the check is then never run.
+A script is read by its interpreter through `/dev/fd`, so it sees `$0` as a path
+there.
+Elsewhere, as on macOS, or when the kernel cannot run a descriptor, the child
+falls back to `execv` on the path.
+A swap between the check and the exec is then caught only by the check after the
+run.
 
 ### Time limit
 
@@ -4374,6 +4411,7 @@ The input of that call is:
 ! PBE def2-SVP TightSCF EnGrad
 %maxcore 2000
 %pal nprocs 4 end
+%scf ConvForced true end
 * xyz 0 1
 O  0.000000000000 0.000000000000 0.117300000000
 H  0.000000000000 0.757200000000 -0.469200000000
@@ -4381,31 +4419,95 @@ H  0.000000000000 -0.757200000000 -0.469200000000
 *
 ```
 
+### SCF convergence
+
+The input carries `%scf ConvForced true end`.
+Section 2.6.1 of the
+[SCF chapter of the ORCA 6.1 manual](https://www.faccts.de/docs/orca/6.1/manual/contents/essentialelements/scf.html)
+describes `ConvForced` as the switch that breaks the run when the SCF misses its
+convergence criteria.
+Without it, a gradient job that ends near SCF convergence goes on to the
+gradient.
+`ORCAPot` also reads the output of every call.
+A call whose output holds `SCF NOT CONVERGED` or `SCF not fully converged`, with
+case ignored, throws `ORCAError`, even when ORCA exited with status 0 and wrote
+an `.engrad`, so the gradient of an unconverged SCF is never returned.
+The check runs before the exit status is looked at, so the message names the SCF
+when `ConvForced` stopped the run.
+There is no switch to accept the gradient of an unconverged SCF.
+
+### Result-cache key
+
+`paramsKey()` feeds the key of the rgpot result cache.
+It hashes `method`, `basis`, `keywords`, `charge`, `multiplicity`, `restart`,
+the executable path with symlinks resolved, and the size, modification time,
+change time, device, inode and content hash of that file.
+The constructor reads them once, so they stay fixed for the life of the
+instance.
+Each lookup resolves and reads the executable again, and once it no longer
+matches, the key matches no entry an unchanged instance writes, so no result of
+the old file is served for the new one.
+A symlink and its target share cached results.
+Two installations, a binary replaced in place, two charges or two multiplicities
+do not.
+
+With `restart` on, `ORCAPot` does not use a result cache it is given.
+A call served from the cache runs no ORCA and leaves the orbitals of an earlier
+call in place, so the next call would start from a guess that depends on which
+geometries happened to be cached.
+
+### Box
+
+ORCA has no periodic boundary conditions, so a box is only padding around the
+cluster, and the atoms go to ORCA where they are.
+A force call accepts no box, an all-zero box, or a cell in which every pair of
+atoms is its own nearest periodic image.
+An image shifted by the lattice vector L is closer than the atom itself exactly
+when the atoms span more than half the length of L along it, so the check runs
+over the three cell vectors and every other nonzero lattice vector short enough
+to matter.
+In a skewed cell a combination such as `a1 - a2` can be far shorter than any
+cell vector, and a cluster whose fractional span is below one half along each
+cell vector can still have a closer image.
+`RgpotCalculator` in `rgpot.ase` pads a cluster into a cube of at least 100
+Angstrom and at least twice the cluster extent without moving the atoms, and
+that box passes even for a cluster that sits across the origin.
+A box with a closer image throws `std::invalid_argument` naming the cell vector
+or lattice vector, the span and the length.
+A singular box, a cell too skewed to check, a non-finite box entry and, with a
+box, a non-finite position throw it too.
+So does a box for which the bound on the lattice coefficients to try is not
+finite or out of range, which is checked before that bound is converted to an
+integer.
+
 ### Units
 
 rgpot positions are Angstrom, which is also the unit of an ORCA `* xyz` block,
 so the coordinates are written as they are.
-The `.engrad` file holds the energy in Hartree and the gradient in
-Hartree/bohr. `ORCAPot` multiplies the energy by `units::HARTREE_TO_EV` and the gradient by `units::NEG_GRAD_TO_FORCE`, both from `CppCore/rgpot/units.hpp`. The forces are the negative gradient in eV/Angstrom.
+The `.engrad` file holds the energy in Hartree and the gradient in Hartree per
+bohr.
+`ORCAPot` multiplies the energy by `units::HARTREE_TO_EV` and the gradient by
+`units::NEG_GRAD_TO_FORCE`, both from `CppCore/rgpot/units.hpp`.
+The forces are the negative gradient in eV/Angstrom.
 The variance is 0 and no stress is written.
 
 ### Restarting from the previous wavefunction
 
-With `restart` on, which is the default, the converged orbitals of one call
-start the next.
+Every call starts from ORCA's own guess unless `restart` is set, so the result
+of a call does not depend on the calls before it.
+With `restart` on, the converged orbitals of one call start the next.
 After a call, ORCA's `rgpot_orca.gbw` is copied to `rgpot_orca_guess.gbw`.
 The next input then carries `%moinp "rgpot_orca_guess.gbw"` and `MORead` on its
 `!` line.
 The copy has a name of its own because ORCA overwrites its own `.gbw`, and an
 input that names the file it is about to write would lose the guess.
 
-The call starts from ORCA's own guess instead when
+Even with `restart` on, the call starts from ORCA's own guess when
 
 - no `.gbw` exists, because ORCA wrote none or the copy was deleted,
 - the atomic numbers differ from those of the call that made the orbitals,
-- the previous call failed,
-- `reset()` was called, or
-- `restart` is false.
+- the previous call failed, or
+- `reset()` was called.
 
 `reusedWavefunction()` tells whether the last successful call read orbitals.
 A restart helps along a path of nearby geometries.
@@ -4435,24 +4537,29 @@ Extra file descriptors above 2 are closed before `exec`, and inputs and
 An error in the run throws `rgpot::ORCAError`, a `std::runtime_error`.
 That covers a stale `.engrad` or `.gbw` that cannot be removed, a missing
 executable, a process that cannot start, a run past `timeout_s`, a process
-killed by a signal, a non-zero exit status, a missing or malformed `.engrad`, an
-`.engrad` for other atoms, and an energy or gradient that is not finite.
+killed by a signal, an SCF that did not converge, a non-zero exit status, a
+missing or malformed `.engrad`, an `.engrad` for other atoms, and an energy or
+gradient that is not finite.
 The message names the input file and ends with the last 2048 bytes of the
 standard error and of the output file, where ORCA reports an SCF failure or an
 input mistake.
-A failed call also drops the stored orbitals.
+A failed call also drops the stored orbitals, whatever the failure, so the next
+call starts from ORCA's own guess.
 
-Input the caller got wrong throws
-`std::invalid_argument`: an empty method, a line break in a keyword field, a counter below 1, a `timeout_s`
-that is negative or not finite, an atomic number outside 1 to 118, and a charge
-and multiplicity that the electron count cannot hold.
+Input the caller got wrong throws `std::invalid_argument` instead.
+That is an empty method, a line break in a keyword field, an `nprocs` or
+`multiplicity` below 1, a negative `maxcore_mb`, a `timeout_s` that is negative
+or not finite, a box with a periodic image closer than the atom itself, an
+atomic number outside 1 to 118, or a charge and multiplicity that the electron
+count cannot hold.
+An executable that changed since the instance was made, or while it ran, throws
+`ORCAError`.
 
 ### Limits
 
 - ORCA has no periodic boundary conditions.
-  `caps().periodic` is false, and a force call with a box that has any non-zero
-  entry throws `std::invalid_argument`.
-  Pass no box, or an all-zero box, as for the other non-periodic potentials.
+  `caps().periodic` is false, and a box is taken only as padding, as described
+  under Box.
 - No stress is written.
 - The potential is per instance: `caps().reentrancy` is
   `Reentrancy::PerInstance`.
@@ -4469,15 +4576,29 @@ and multiplicity that the electron count cannot hold.
 CI has no ORCA.
 `ORCAPotTest` writes a small fake `orca` shell script into a temporary
 directory.
-The script checks the keyword line, `%maxcore`, the coordinates, closed extra
-file descriptors and the `MORead` and `%moinp` lines of the input it is given,
-keeps a copy of each input, writes an `.engrad` of known numbers and a `.gbw`
-that names the call, and can fail, sleep past `timeout_s` with a child that
-ignores SIGTERM (both when the leader stays alive and when the leader exits on
-SIGTERM), write nothing, write NaN, write a short file or kill itself.
-The test then checks the unit conversion, the restart, the fall-back to a fresh
-guess, the error paths (including a stale `.engrad` that cannot be removed),
-symlink executables, comma-decimal locales and the rejection of a periodic box.
+The script checks the keyword line, `%maxcore` or its absence,
+`%scf ConvForced`, the coordinates, closed extra file descriptors and the
+`MORead` and `%moinp` lines of the input it is given, keeps a copy of each input
+and the path it was started as, writes an `.engrad` of known numbers and a
+`.gbw` that names the call, and can fail, sleep past `timeout_s` with a child
+that ignores SIGTERM (both when the leader stays alive and when the leader exits
+on SIGTERM), write nothing, write NaN, write a short file or kill itself.
+Four modes print SCF report lines in ORCA's wording; the script writes them, and
+they are not output of an ORCA run.
+The test then checks the unit conversion, the fresh guess by default, the
+restart, the fall-back to a fresh guess, the error paths (including a stale
+`.engrad` that cannot be removed, an input that cannot be written and an
+unconverged SCF), the check of the executable ahead of any change to the run
+directory, the cache key across paths, modification and change times, a binary
+rewritten in place at the same size and modification time, charges and
+multiplicities, symlink executables, a retargeted symlink and a replaced binary
+with and without the result cache, a file swapped in after the check and before
+the exec on Linux, a restart sequence with a result cache, comma-decimal
+locales, the box that `rgpot.ase` builds for a cluster and the rejection of a
+box with a closer image, including skewed cells, and of a box whose image bound
+is not finite or out of range.
+`tests/python/test_ase_orca_box.py` runs `RgpotCalculator` over a non-periodic
+stand-in that applies the same box rule, since `ORCAPot` has no Python class.
 One test case runs a real ORCA and is skipped, with the message "orca is not on
 PATH", when `ORCAPot::probeAvailable()` is false.
 
@@ -13888,16 +14009,25 @@ config, converted by rgpot.
 In `CppCore/rgpot/ORCAPot/ORCAFiles.cc` and `CppCore/rgpot/ORCAPot/ORCAPot.cc`:
 
 - The input carries `method`, `basis` and `keywords` on the `!` line followed by
-  `EnGrad`, `%maxcore`, `%pal nprocs` when `nprocs` is above 1, and the atoms in
-  a `* xyz` block with `charge` and `multiplicity`.
+  `EnGrad`, `%maxcore` unless `maxcore_mb` is 0, `%pal nprocs` when `nprocs` is
+  above 1, `%scf ConvForced true end`, and the atoms in a `* xyz` block with
+  `charge` and `multiplicity`.
+  A call whose output reports an SCF that did not converge throws
+  `rgpot::ORCAError`.
 - Positions go to ORCA in Angstrom unchanged, the unit of a `* xyz` block.
   The `.engrad` energy comes back in Hartree and the gradient in Hartree/bohr.
 - Energy in eV is the Hartree energy times `HARTREE_TO_EV`.
   Forces are the gradient times `NEG_GRAD_TO_FORCE`.
-- With `restart` on, the orbitals of a successful call start the next one with
-  the same atomic numbers, through `%moinp` and `MORead`.
-- The class reports `periodic = false`, a force with a non-zero box entry throws
-  `std::invalid_argument`, and no stress is written.
+- Each call starts from ORCA's own guess.
+  With `restart` on, the orbitals of a successful call start the next one with
+  the same atomic numbers, through `%moinp` and `MORead`, and a result cache is
+  not used.
+- The class reports `periodic = false` and writes no stress.
+  A box is padding around the cluster: it is absent, all zero, or a cell in
+  which every pair of atoms is its own nearest periodic image.
+  Any other box throws `std::invalid_argument`.
+- The executable is checked before and after each run, and on Linux, FreeBSD and
+  NetBSD it runs through the checked descriptor with `fexecve`.
 - A failed run throws `rgpot::ORCAError`, whose message ends with the tail of
   ORCA's standard error and output file.
 
@@ -13915,7 +14045,7 @@ Every row is a field of `ORCAConfig` in `CppCore/rgpot/ORCAPot/ORCAPot.hpp`.
 | `multiplicity` | 1     | 2S+1         | `ORCAConfig::multiplicity`   |
 | `nprocs`       | 1     | processes    | `ORCAConfig::nprocs`         |
 | `maxcore_mb`   | 1024  | MB / process | `ORCAConfig::maxcore_mb`     |
-| `restart`      | true  | none         | `ORCAConfig::restart`        |
+| `restart`      | false | none         | `ORCAConfig::restart`        |
 | `scratch_dir`  | empty | path         | `ORCAConfig::scratch_dir`    |
 | `keep_files`   | false | none         | `ORCAConfig::keep_files`     |
 | `timeout_s`    | 3600  | s            | `ORCAConfig::timeout_s`      |
@@ -26170,9 +26300,13 @@ int main() {
 gradient from the `.engrad` file it writes.
 ORCA is not linked or loaded.
 It is described in Neese, WIREs Computational Molecular Science 2, 73-78 (2012),
-doi:10.1002/wcms.81, and in Neese, Wennmohs, Becker and Riplinger, J. Chem. Phys. 152, 224108 (2020), doi:10.1063/5.0004608.
+[doi:10.1002/wcms.81](https://doi.org/10.1002/wcms.81), and in Neese,
+Wennmohs, Becker and Riplinger, The Journal of Chemical Physics 152, 224108
+(2020), [doi:10.1063/5.0004608](https://doi.org/10.1063/5.0004608).
 Version 5 is Neese, WIREs Computational Molecular Science 12, e1606 (2022),
-doi:10.1002/wcms.1606, and version 6 is Neese, WIREs Computational Molecular Science 15, e70019 (2025), doi:10.1002/wcms.70019.
+[doi:10.1002/wcms.1606](https://doi.org/10.1002/wcms.1606), and version 6 is
+Neese, WIREs Computational Molecular Science 15, e70019 (2025),
+[doi:10.1002/wcms.70019](https://doi.org/10.1002/wcms.70019).
 The how-to is [ORCA single points](https://rgpot.rgoswami.me/howto/orca.html).
 The tests use a fake `orca` script that returns a Hartree energy of -1.25 and a
 gradient of 0.01 Hartree/bohr times the component number, and require the host
@@ -26186,27 +26320,33 @@ They do not pin an ORCA energy.
   keyword, empty for a composite method), `keywords` (further simple-input
   keywords, empty for none), `charge` (default 0), `multiplicity` (default 1),
   `nprocs` (default 1),
-  `maxcore_mb` (default 1024), `restart` (default true), `scratch_dir` (empty
+  `maxcore_mb` (default 1024), `restart` (default false), `scratch_dir` (empty
   for the system temporary directory),
-  `keep_files` (default false) and `timeout_s` (default
-  `ORCAConfig::kDefaultTimeout`, 3600 seconds; 0 waits with no limit).
+  `keep_files` (default false) and `timeout_s`.
+  A `maxcore_mb` of 0 leaves `%maxcore` out so ORCA's own default applies, 4096
+  MB in ORCA 6.1, and a negative one is refused.
+  The default `timeout_s` is `ORCAConfig::kDefaultTimeout`, 3600 seconds, and 0
+  waits with no limit.
 - Units ::
   `maxcore_mb` in MB per process; `charge` in elementary charges; `timeout_s` in
   seconds; the other fields have no unit.
 - Outputs :: a plain struct read by `rgpot::ORCAPot`.
   `method`, `basis` and `keywords` become the `!` line, `nprocs` above 1 becomes
-  `%pal nprocs`, `maxcore_mb` becomes `%maxcore`, and `charge` and
+  `%pal nprocs`, a positive `maxcore_mb` becomes `%maxcore`, and `charge` and
   `multiplicity` go on the `* xyz` line.
   `restart` turns the `%moinp` and `MORead` reuse of the previous `.gbw` on and
-  off.
+  off; off, every call starts from ORCA's own guess, and on, `rgpot::ORCAPot`
+  does not use a result cache it is given.
+  The input always carries `%scf ConvForced true end` (section 2.6.1 of the ORCA
+  6.1 manual).
   `timeout_s` is the time to wait for the `orca` process.
   The process is the leader of a new process group.
   Past the limit that group is sent SIGTERM and, if any process in the group is
   still alive two seconds later, SIGKILL even if the leader has exited, and the
   child is reaped.
-- Errors :: `rgpot::ORCAPot` throws
-  `std::invalid_argument` for an empty `method`, for `multiplicity`, `nprocs` or `maxcore_mb`
-  below 1, for a `timeout_s` that is negative or not finite, and for a `method`,
+- Errors :: `rgpot::ORCAPot` throws `std::invalid_argument` for an empty method.
+  It does so too for a `multiplicity` or `nprocs` below 1, a negative
+  `maxcore_mb`, a `timeout_s` that is negative or not finite, and a `method`,
   `basis` or `keywords` that holds a line break.
 
 #### `rgpot::ORCAPot`
@@ -26216,37 +26356,63 @@ explicit ORCAPot(const ORCAConfig &config);
 ```
 
 - Inputs :: `config`, an `rgpot::ORCAConfig`.
-- Units :: positions in Angstrom, energy in eV, forces in
-  eV/Angstrom. ORCA takes Angstrom in a `* xyz` block, so the positions are written as they are. The `.engrad` energy in Hartree is multiplied by `units::HARTREE_TO_EV` and its Hartree/bohr
-  gradient by `units::NEG_GRAD_TO_FORCE`.
-  The box must be absent or all zero, in Angstrom.
+- Units :: positions in Angstrom, energy in eV, forces in eV/Angstrom.
+  ORCA takes Angstrom in a `* xyz` block, so the positions are written as they
+  are.
+  The `.engrad` energy in Hartree is multiplied by `units::HARTREE_TO_EV` and
+  its gradient in Hartree per bohr by `units::NEG_GRAD_TO_FORCE`.
+  The box, in Angstrom, is padding only: absent, all zero, or a cell in which
+  every pair of atoms is its own nearest periodic image, so that along every
+  nonzero lattice vector, cell vectors and their combinations alike, the atoms
+  span at most half its length.
+  The cube of at least 100 Angstrom that `rgpot.ase` pads a cluster into is such
+  a cell.
+  The positions are passed to ORCA unchanged.
 - Outputs :: a potential that runs one ORCA energy and gradient per force call.
   `caps()` reports `Reentrancy::PerInstance`, `periodic = false` and no stress.
-  The constructor resolves the executable and makes a directory of its own under
+  The constructor resolves the executable, follows its symlinks, records the
+  size, modification time, change time, device, inode and content hash of the
+  file they lead to, and makes a directory of its own under
   `scratch_dir`; the destructor removes it unless `keep_files` is set.
-  Each call writes
-  `rgpot_orca.inp` there, closes extra file descriptors above 2 before `exec`, runs `orca rgpot_orca.inp`
-  with the standard output in
-  `rgpot_orca.out` and the standard error in `rgpot_orca.err`, and reads
-  `rgpot_orca.engrad` in the C locale (as when writing coordinates).
-  An `.engrad` and a `.gbw` left by an earlier call are removed first, and any
-  removal failure other than a missing file throws `rgpot::ORCAError`.
-  The orbitals of a successful call are copied to `rgpot_orca_guess.gbw`, and
-  the next call with the same atomic numbers reads them through `%moinp` and
-  `! MORead`.
-  A call without a `.gbw`, after a failure, after `reset()`, or with other
-  atomic numbers starts from ORCA's own guess.
+  Each call first checks that the executable still resolves to that file with
+  that data, and only then removes the files of the last call and writes the
+  input file `rgpot_orca.inp` there.
+  It closes extra file descriptors above 2 before `exec` and runs the resolved
+  file with the argument `rgpot_orca.inp`.
+  On Linux, FreeBSD and NetBSD it runs the descriptor it checked with `fexecve`;
+  elsewhere, or when the kernel cannot run a descriptor, it falls back to
+  `execv` on the path.
+  Its standard output goes to
+  `rgpot_orca.out` and its standard error to `rgpot_orca.err`.
+  The call then reads `rgpot_orca.engrad` in the C locale, as when writing
+  coordinates.
+  The files removed are an `.engrad` and a `.gbw` left by an earlier call, and
+  any removal failure other than a missing file throws `rgpot::ORCAError`.
+  With `restart` off, the default, every call starts from ORCA's own guess and
+  no orbitals are kept.
+  With `restart` on, the orbitals of a successful call are copied to
+  `rgpot_orca_guess.gbw`, and the next call with the same atomic numbers reads
+  them through `%moinp` and `! MORead`.
+  Even then, a call without a `.gbw`, after a call that threw for any reason,
+  after `reset()`, or with other atomic numbers starts from ORCA's own guess.
+  With `restart` on, a result cache passed to `setCache` is not used.
 - Errors :: the constructor throws `std::invalid_argument` in the cases of
-  `rgpot::ORCAConfig`, and `rgpot::ORCAError` when no executable is found or the
-  directory cannot be made.
-  A force call throws `std::invalid_argument` for a box with a non-zero entry
-  (ORCA has no periodic boundary conditions), for an atomic number outside 1 to
-  118, and for a charge and multiplicity that the electron count cannot hold.
-  It throws `rgpot::ORCAError`, a
-  `std::runtime_error`, when a stale `.engrad` or `.gbw` cannot be removed, the input cannot be written, ORCA cannot be started or is ended by a signal, the run passes `timeout_s`
-  (the process group is then stopped and the child reaped), ORCA exits with a
-  non-zero status, no `.engrad` appears, the `.engrad` is malformed or lists
-  other atoms, or the energy or a gradient component is not finite.
+  `rgpot::ORCAConfig`, and `rgpot::ORCAError` when no executable is found or
+  read, or the directory cannot be made.
+  A force call throws `std::invalid_argument` for a box with a periodic image
+  closer than the atom itself, a singular box, a cell too skewed to check
+  (including one whose bound on the lattice coefficients is not finite or out of
+  range), a non-finite box entry or, with a box, a non-finite position (ORCA has
+  no periodic boundary conditions), for an atomic number outside 1 to 118, and
+  for a charge and multiplicity that the electron count cannot hold.
+  It throws `rgpot::ORCAError`, a `std::runtime_error`, in the following cases.
+  A stale `.engrad` or `.gbw` cannot be removed, the input cannot be written,
+  the executable changed since the instance was made or while it ran, ORCA
+  cannot be started or is ended by a signal, the run passes `timeout_s` (then
+  the process group is stopped and the child reaped), the output reports an SCF
+  that did not converge, ORCA exits with a non-zero status, no `.engrad`
+  appears, the `.engrad` is malformed or lists other atoms, or the energy or a
+  gradient component is not finite.
   The message holds the last 2048 bytes of the standard error and of the output
   file.
 
@@ -26281,9 +26447,30 @@ void reset();
 
 - Inputs :: none.
 - Units :: none.
-- Outputs :: the absolute path of the executable the instance runs.
+- Outputs :: the absolute path of the executable as named or found.
   A name with a directory part is made absolute; a bare name is the first
   executable of that name in the directories of `PATH`.
+  Symlinks are not resolved here; see `resolvedExecutablePath`.
+- Errors :: none.
+
+#### `rgpot::ORCAPot::resolvedExecutablePath`
+
+```cpp
+[[nodiscard]] const std::string &resolvedExecutablePath() const noexcept;
+```
+
+- Inputs :: none.
+- Units :: none.
+- Outputs :: `executablePath()` with symlinks resolved by the constructor: the
+  file every call runs.
+  A call throws `rgpot::ORCAError` once `executablePath()` resolves to another
+  file, or the size, modification time, change time, device, inode or content
+  hash of this file has changed.
+  A change seen before the run stops the call without running anything; one seen
+  only after the run discards the result of the run that took place.
+  Where the call runs the checked descriptor, a file swapped in after the check
+  is not run; with the `execv` fallback such a swap is caught only after the
+  run.
 - Errors :: none.
 
 #### `rgpot::ORCAPot::runDirectory`
@@ -26308,7 +26495,8 @@ void reset();
 - Inputs :: none.
 - Units :: none.
 - Outputs :: true when the last successful force read the orbitals of the call
-  before it.
+  before it, which only happens with `restart` on; always false with `restart`
+  off.
 - Errors :: none.
 
 #### `rgpot::ORCAPot::probeAvailable`
@@ -26331,10 +26519,12 @@ void reset();
   `std::runtime_error`.
 - Units :: none.
 - Outputs :: the exception `rgpot::ORCAPot` throws when a run fails: no
-  executable, a working directory that cannot be made, a stale `.engrad` or
+  executable, a working directory that cannot be made, an executable that
+  changed since the instance was made or while it ran, a stale `.engrad` or
   `.gbw` that cannot be removed, an input that cannot be written, a process that
   cannot start, is ended by a signal, passes `timeout_s` or exits with a
-  non-zero status, and a missing, malformed or non-finite `.engrad`.
+  non-zero status, an SCF that did not converge, and a missing, malformed or
+  non-finite `.engrad`.
   The message names the input file and ends with the last 2048 bytes of the
   standard error and of the ORCA output file.
   Input the caller got wrong throws `std::invalid_argument` instead.
@@ -26363,8 +26553,9 @@ void reset();
 - Outputs :: everything the input of one single point depends on: `method`,
   `basis` and `keywords` (joined on the `!` line, followed by `EnGrad`),
   `charge` and `multiplicity` (the `* xyz` line), `nprocs` (`%pal nprocs` above
-  1), `maxcore_mb` (`%maxcore`) and `moinp`, the `.gbw` the orbitals are read
-  from relative to the run directory.
+  1), `maxcore_mb` (`%maxcore`, left out when 0) and `moinp`, the `.gbw` the
+  orbitals are read from relative to the run directory.
+  Every input also carries `%scf ConvForced true end`.
   A non-empty `moinp` adds `%moinp` and `MORead`; an empty one starts from
   ORCA's own guess.
 - Errors :: none on the struct.
@@ -28740,9 +28931,17 @@ A member whose description differs between classes has one entry per class.
 - Inputs :: none.
 - Units :: none.
 - Outputs :: a 64-bit FNV-1a hash of `method`, `basis`, `keywords`, `charge`,
-  `multiplicity`, `restart` and a kernel version.
-  `executable`, `nprocs`, `maxcore_mb`, `scratch_dir`,
-  `keep_files` and `timeout_s` do not change the result and are left out.
+  `multiplicity`, `restart`, the executable path with symlinks resolved, the
+  size, modification time, change time, device, inode and content hash of that
+  file, a kernel version, 2, and whether the executable still matches them.
+  The constructor records the path and the file data; each call resolves and
+  reads the executable again, and once it no longer matches, the key matches no
+  entry an unchanged instance writes.
+  Results of another ORCA installation, of a binary replaced in place, of a
+  retargeted symlink, or of another charge or multiplicity therefore get other
+  result-cache keys.
+  `nprocs`, `maxcore_mb`, `scratch_dir`, `keep_files` and `timeout_s` do not
+  change the result and are left out.
 - Errors :: none.
 
 #### `rgpot::SkalaPot::paramsKey`
@@ -45528,6 +45727,42 @@ Each new `rgpot_openmm_potential` loaded the OpenMM plugins again without a lock
 
 NVE steps of the OpenMM session are velocity Verlet, as documented, and the kinetic energy is that of the velocities the session returns.
 OpenMM's leap-frog integrator took the velocities as those half a step before the positions, so a run was off by an amount linear in the time step, was not reversible, and reported a kinetic energy half a step off, also after Langevin steps.
+
+On Linux, FreeBSD and NetBSD, `ORCAPot` now runs the executable through the
+descriptor it checked, with `fexecve`, so a file renamed over the path between
+the check and the run is never started; elsewhere it falls back to `execv` and
+the check after the run.
+Each call checks the executable before it removes old output or writes the
+input, and a call that fails keeps no orbitals for the next one.
+A box whose image bound is not finite or out of range, and a box around a
+position that is not finite, are refused with `std::invalid_argument` before any
+conversion.
+
+`ORCAPot` writes `%scf ConvForced true end` and refuses the gradient of a call
+whose output reports an unconverged SCF.
+The result-cache key now includes the `orca` path with symlinks resolved and the
+size, modification time, change time, device, inode and content hash of that
+file, with the charge and multiplicity, so results of another ORCA installation
+or spin state are not served.
+`ORCAPot` accepts a padded cluster box, such as the cube of at least 100
+Angstrom from `rgpot.ase`, and refuses a cell in which the atoms would wrap with
+a message naming the cell vector.
+`ORCAConfig::restart` now defaults to false, so every call starts from ORCA's
+own guess.
+A `maxcore_mb` of 0 leaves `%maxcore` out, and the comment on it now gives ORCA
+6.1's default of 4096 MB.
+
+`ORCAPot` now checks a padded box over every lattice vector short enough to
+matter, so a skewed cell in which a translated image of an atom is closer than
+the atom itself is refused.
+With `ORCAConfig::restart` on, the result cache is not used, so a cached call
+can no longer leave the orbitals of an earlier call as the guess of the next
+one.
+Every call runs the executable with symlinks resolved, the file whose size,
+modification time, change time, device, inode and content hash the cache key
+records, and throws `ORCAError` once that file or the symlink pointing to it has
+changed: before running it when the change is seen first, or instead of
+returning the result when it is seen only after the run.
 
 On macOS, ORCACPot opens the versioned library liborcac.1.dylib
 before liborcac.dylib. Linux still opens liborcac.so.1.

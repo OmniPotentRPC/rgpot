@@ -1513,16 +1513,25 @@ config, converted by rgpot.
 In =CppCore/rgpot/ORCAPot/ORCAFiles.cc= and =CppCore/rgpot/ORCAPot/ORCAPot.cc=:
 
 - The input carries =method=, =basis= and =keywords= on the =!= line followed by
-  =EnGrad=, =%maxcore=, =%pal nprocs= when =nprocs= is above 1, and the atoms in
-  a =* xyz= block with =charge= and =multiplicity=.
+  =EnGrad=, =%maxcore= unless =maxcore_mb= is 0, =%pal nprocs= when =nprocs= is
+  above 1, =%scf ConvForced true end=, and the atoms in a =* xyz= block with
+  =charge= and =multiplicity=.
+  A call whose output reports an SCF that did not converge throws
+  =rgpot::ORCAError=.
 - Positions go to ORCA in Angstrom unchanged, the unit of a =* xyz= block.
   The =.engrad= energy comes back in Hartree and the gradient in Hartree/bohr.
 - Energy in eV is the Hartree energy times =HARTREE_TO_EV=.
   Forces are the gradient times =NEG_GRAD_TO_FORCE=.
-- With =restart= on, the orbitals of a successful call start the next one with
-  the same atomic numbers, through =%moinp= and =MORead=.
-- The class reports =periodic = false=, a force with a non-zero box entry throws
-  =std::invalid_argument=, and no stress is written.
+- Each call starts from ORCA's own guess.
+  With =restart= on, the orbitals of a successful call start the next one with
+  the same atomic numbers, through =%moinp= and =MORead=, and a result cache is
+  not used.
+- The class reports =periodic = false= and writes no stress.
+  A box is padding around the cluster: it is absent, all zero, or a cell in
+  which every pair of atoms is its own nearest periodic image.
+  Any other box throws =std::invalid_argument=.
+- The executable is checked before and after each run, and on Linux, FreeBSD and
+  NetBSD it runs through the checked descriptor with =fexecve=.
 - A failed run throws =rgpot::ORCAError=, whose message ends with the tail of
   ORCA's standard error and output file.
 
@@ -1540,7 +1549,7 @@ Every row is a field of =ORCAConfig= in =CppCore/rgpot/ORCAPot/ORCAPot.hpp=.
 | =multiplicity= | 1     | 2S+1         | =ORCAConfig::multiplicity=   |
 | =nprocs=       | 1     | processes    | =ORCAConfig::nprocs=         |
 | =maxcore_mb=   | 1024  | MB / process | =ORCAConfig::maxcore_mb=     |
-| =restart=      | true  | none         | =ORCAConfig::restart=        |
+| =restart=      | false | none         | =ORCAConfig::restart=        |
 | =scratch_dir=  | empty | path         | =ORCAConfig::scratch_dir=    |
 | =keep_files=   | false | none         | =ORCAConfig::keep_files=     |
 | =timeout_s=    | 3600  | s            | =ORCAConfig::timeout_s=      |
