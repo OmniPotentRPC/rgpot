@@ -44,6 +44,7 @@
 using Catch::Matchers::ContainsSubstring;
 using Catch::Matchers::WithinAbs;
 using Catch::Matchers::WithinRel;
+using rgpot::test_fixtures::maxForceNorm;
 using rgpot::types::AtomMatrix;
 
 namespace {
@@ -79,6 +80,18 @@ void requireReference(Pot &&pot, const std::string &file) {
     INFO("force component " << k);
     REQUIRE_THAT(forces.data()[k],
                  WithinAbs(frame.forces[k], image_sums::forceBound(frame)));
+  }
+}
+
+void requireNoNetForce(const AtomMatrix &forces) {
+  double sums[3] = {0.0, 0.0, 0.0};
+  for (std::size_t i = 0; i < forces.rows(); ++i) {
+    for (std::size_t d = 0; d < 3; ++d) {
+      sums[d] += forces(i, d);
+    }
+  }
+  for (const double s : sums) {
+    REQUIRE(std::abs(s) < 1e-6);
   }
 }
 

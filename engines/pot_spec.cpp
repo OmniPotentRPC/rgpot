@@ -823,7 +823,7 @@ Built make(const std::string &key, Reader &r, double fallback) {
     Built out = own<ZBLPot>(c);
     out.cutoff = c.cut_global;
     return out;
-
+  }
   if (key == "buckingham") {
     BuckinghamConfig c;
     c.cutoff = r.real("cutoff", fallback > 0.0 ? fallback : c.cutoff);
@@ -905,6 +905,7 @@ Built make(const std::string &key, Reader &r, double fallback) {
     c.periodic = true;
     c.stress = true;
     return ownCut<QSCPot>(c);
+  }
   if (key == "meam") {
     MEAMConfig c;
     c.library = r.text("library", "");
