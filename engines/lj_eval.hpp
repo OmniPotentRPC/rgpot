@@ -31,8 +31,9 @@ int rgpot_lj_eval2(const double *xyz, const int *atomic_numbers, size_t n,
                    double stress[9], int compute_stress);
 
 /* Load an rgpot_engine_* plugin and evaluate one frame. config may be
- * null. The library is kept open for the process. Returns 0, or 1 and
- * writes a sentence into err (err_len bytes, including the NUL). */
+ * null. Each library and config starts its own engine, which is kept for
+ * the process. Returns 0, or 1 and writes a sentence into err (err_len
+ * bytes, including the NUL). */
 int rgpot_engine_eval(const char *library, const void *config, size_t config_len,
                       const double *xyz, const int *atomic_numbers, size_t n,
                       const double *box9, double *forces, double *energy,
