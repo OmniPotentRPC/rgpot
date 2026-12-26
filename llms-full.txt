@@ -46401,6 +46401,9 @@ OpenMP gather and the team walks still run on every atom.
 Folding every pair exceeded 360 seconds under wine at -O0. An
 optimized build still folds every pair.
 
+The `wine_wrapper_signal` suite runs once.
+The signal prologue check no longer repeats the whole suite, so the run stays inside its ctest limit.
+
 The MinGW wine wrapper stops a test once the Catch2 summary is the last line and
 the output has been quiet, and the process has not exited.
 Only a non-zero failed column is a failure.
@@ -47019,6 +47022,7 @@ project, not by rgpot.
 non-browser client with 403.
 The Wine leftover check in `ci/gha/test_wine_wrapper.py` matches program names.
 A harness command that merely contains the letters `ping` is not a leftover.
+The suite runs once, on the first signal prologue.
 `tests/python/test_doc_lj7_examples.py` skips its step counts under
 ThreadSanitizer.
 The tutorial records those counts for unsanitized BLAS kernels.

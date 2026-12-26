@@ -321,6 +321,7 @@ project, not by rgpot.
 non-browser client with 403.
 The Wine leftover check in =ci/gha/test_wine_wrapper.py= matches program names.
 A harness command that merely contains the letters =ping= is not a leftover.
+The suite runs once, on the first signal prologue.
 =tests/python/test_doc_lj7_examples.py= skips its step counts under
 ThreadSanitizer.
 The tutorial records those counts for unsanitized BLAS kernels.

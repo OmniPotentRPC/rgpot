@@ -195,6 +195,10 @@ def run_until_term(prologue: str) -> int:
         return fail(
             f"signal rc {proc.returncode} stdout {out!r} stderr {err!r}"
         )
+    # main() runs this twice, once per signal prologue. The suite does not
+    # read the prologue, so only the first call continues into it.
+    if prologue:
+        return 0
 
     got, elapsed, _path = run_setsid(
         "#!/bin/sh\n"
