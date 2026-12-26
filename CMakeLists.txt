@@ -287,6 +287,7 @@ if(NOT RGPOT_RPC_CLIENT_ONLY)
       CppCore/rgpot/D2Pot/D2CpmdPot.cc
       CppCore/rgpot/D2Pot/D2Pot.cc
       CppCore/rgpot/abi/CxxLayout.cc
+      CppCore/rgpot/detail/EngineNote.cc
       CppCore/rgpot/plugin/PluginRegistry.cc
       CppCore/rgpot/plugin/PluginBridge.cc
       CppCore/rgpot/plugin/builtins/lj_plugin.cpp
@@ -481,6 +482,7 @@ if(NOT RGPOT_RPC_CLIENT_ONLY)
       CppCore/rgpot/D2Pot/D2CpmdPot.cc
       CppCore/rgpot/D2Pot/D2Pot.cc
       CppCore/rgpot/abi/CxxLayout.cc
+      CppCore/rgpot/detail/EngineNote.cc
       CppCore/rgpot/plugin/PluginRegistry.cc
       CppCore/rgpot/plugin/PluginBridge.cc
       CppCore/rgpot/plugin/builtins/lj_plugin.cpp

@@ -4,40 +4,38 @@
 
 #include <algorithm>
 #include <cstddef>
-#include <cstdio>
-#include <mutex>
-#include <set>
 #include <string>
 #include <string_view>
-#include <utility>
+
+#if defined(_WIN32)
+#define RGPOT_ENGINE_NOTE_API
+#else
+#define RGPOT_ENGINE_NOTE_API __attribute__((visibility("default")))
+#endif
+
+namespace rgpot::abi {
+
+/// Writes one line `rgpot: <engine>: <message>` to standard error, the first
+/// time that a process passes this engine and message. librgpot defines it
+/// for itself and for the engine plugins, which contain frontends of their
+/// own, so that both share one list of the messages already shown.
+RGPOT_ENGINE_NOTE_API void showEngineMessage(const char *engine,
+                                             const char *message);
+
+} // namespace rgpot::abi
 
 namespace rgpot::detail {
 
-/// Shows a message that an engine library returned with a successful result,
-/// as one line `rgpot: <engine>: <message>` on standard error. An empty
-/// message and "ok" say nothing and are not shown. Any other message is shown
-/// once per process for each engine, however many instances and threads
-/// receive it.
+/// Shows a message that an engine library returned with a successful result.
+/// An empty message and "ok" say nothing and are not shown. Any other message
+/// is shown once per process for each engine, however many instances and
+/// threads receive it.
 inline void noteEngineMessage(std::string_view engine,
                               std::string_view message) {
-  if (message.empty() || message == "ok") {
-    return;
+  if (!message.empty() && message != "ok") {
+    abi::showEngineMessage(std::string(engine).c_str(),
+                           std::string(message).c_str());
   }
-  // Leaked, so that an evaluation during static destruction can still use it.
-  static auto &mutex = *new std::mutex;
-  static auto &shown = *new std::set<std::pair<std::string, std::string>>;
-  const std::lock_guard<std::mutex> lock(mutex);
-  const auto [entry, inserted] =
-      shown.emplace(std::string(engine), std::string(message));
-  if (!inserted) {
-    return;
-  }
-  std::string text = entry->second;
-  std::replace_if(
-      text.begin(), text.end(),
-      [](unsigned char c) { return c < 0x20 || c == 0x7f; }, ' ');
-  std::fprintf(stderr, "rgpot: %s: %s\n", entry->first.c_str(), text.c_str());
-  std::fflush(stderr);
 }
 
 /// The same for the fixed message array of a C result, which a full message

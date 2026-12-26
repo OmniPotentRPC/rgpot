@@ -1451,6 +1451,27 @@ TEST_CASE("cpmd engine omits orbital selection when the engine lacks it",
   e.destroy(pot);
 }
 
+TEST_CASE("engines show a message through the list of librgpot",
+          "[engine][mopac][nwchem][cpmd][abi]") {
+  const char *path = std::getenv("RGPOT_LIBRGPOT");
+  if (path == nullptr) {
+    SKIP("librgpot is a static archive");
+  }
+  // rgpot::abi::showEngineMessage(char const*, char const*). An engine that
+  // defined it itself would repeat what librgpot has shown.
+  const char *name = "_ZN5rgpot3abi17showEngineMessageEPKcS2_";
+  void *rgpot = dlopen(path, RTLD_NOW | RTLD_LOCAL);
+  REQUIRE(rgpot != nullptr);
+  void *shared = dlsym(rgpot, name);
+  REQUIRE(shared != nullptr);
+  for (const char *key : {"MOPAC", "NWCHEM", "CPMD"}) {
+    Engine e;
+    INFO(key);
+    REQUIRE(open_engine(key, e));
+    REQUIRE(dlsym(e.handle, name) == shared);
+  }
+}
+
 namespace testgpr = rgpot::testgpr;
 
 namespace {

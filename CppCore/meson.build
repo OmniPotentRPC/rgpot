@@ -218,6 +218,7 @@ _rgpot_srcs += files('rgpot/units.cc')
 _rgpot_srcs += files('rgpot/SumPot/SumPot.cc')
 _rgpot_srcs += files('rgpot/D2Pot/D2CpmdPot.cc', 'rgpot/D2Pot/D2Pot.cc')
 _rgpot_srcs += files('rgpot/abi/CxxLayout.cc')
+_rgpot_srcs += files('rgpot/detail/EngineNote.cc')
 _rgpot_srcs += files('rgpot/simd/dispatch.cc', 'rgpot/simd/scalar_kernels.cc')
 if have_highway
     _rgpot_srcs += files('rgpot/simd/hwy_kernels.cc')
@@ -559,6 +560,12 @@ if _rpc_stack
     # same flag for engines and installed consumers.
     _args_before_pots = _args
     _args += _fp_contract_off
+    # The frontends call showEngineMessage. A client-only build has no core
+    # archive to take it from, so each of its frontends carries it.
+    _engine_note_srcs = []
+    if get_option('with_rpc_client_only')
+        _engine_note_srcs += files('rgpot/detail/EngineNote.cc')
+    endif
     subdir('rgpot/NWChemPot')  # 'nwchempot' frontend + no-op ABI stub
     subdir('rgpot/CPMDPot')  # 'cpmdpot' frontend + no-op ABI stub
     if has_cp2k
@@ -1137,7 +1144,7 @@ if not get_option('with_rpc_client_only')
             'cpmd_engine',
             [_engine_common, files('rgpot/engine/CpmdEngine.cc')],
             dependencies: _engine_deps + [_cpmd_dl],
-            link_with: [rgpot_core],
+            link_with: [rgpot],
             link_whole: [cpmdpot],
             cpp_args: _engine_args,
             include_directories: _incdirs,
@@ -3461,6 +3468,10 @@ if get_option('with_tests')
                 composite_engine.full_path(),
             )
             engine_table_env.set('RGPOT_ENGINE_MOPAC', mopac_engine.full_path())
+            if get_option('default_library') != 'static'
+                engine_table_env.set('RGPOT_LIBRGPOT', rgpot.full_path())
+                engine_table_depends += [rgpot]
+            endif
             engine_table_env.set(
                 'RGPOT_MOPACC_ENGINE',
                 mopacc_fake_engine.full_path(),

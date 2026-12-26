@@ -18,7 +18,7 @@ endif
 
 cpmdpot = static_library(
     'cpmdpot',
-    'CPMDPot.cc',
+    ['CPMDPot.cc', _engine_note_srcs],
     dependencies: _deps + [cpmd_dl_dep, ptlrpc_hdr_dep],
     cpp_args: _args + cpmd_frontend_cpp_args,
     include_directories: _incdirs + [cpmd_inc],
