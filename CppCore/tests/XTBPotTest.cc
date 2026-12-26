@@ -270,8 +270,12 @@ TEST_CASE("XTBDlopen matches linked GFN2 water", "[xtb][dlopen][capi]") {
   fill_water(positions, atmtypes, box);
 
   // Parity: evaluate linked to completion (destroy handles), then dlopen engine.
+  // The first call of each starts from xtb's guess and the second from the
+  // first one's wavefunction. At accuracy 1 the two differ by the residual
+  // of the SCC, so each is compared with its counterpart.
   double e_l = 0.0;
   AtomMatrix f_l(3, 3);
+  AtomMatrix f_l_again(3, 3);
   {
     rgpot::XTBPot linked(cfg);
     auto [e, f, v] = linked(positions, atmtypes, box);
@@ -281,8 +285,8 @@ TEST_CASE("XTBDlopen matches linked GFN2 water", "[xtb][dlopen][capi]") {
       for (size_t j = 0; j < 3; ++j)
         f_l(i, j) = f(i, j);
     auto [e2, f2, v2] = linked(positions, atmtypes, box);
-    (void)f2;
     (void)v2;
+    f_l_again = f2;
     REQUIRE_THAT(e2, WithinAbs(e_l, 1e-8));
   } // linked Fortran env destroyed
 
@@ -321,9 +325,12 @@ TEST_CASE("XTBDlopen matches linked GFN2 water", "[xtb][dlopen][capi]") {
   REQUIRE(std::isfinite(e_d));
   REQUIRE_THAT(e_d, WithinAbs(e_l, 1e-8));
   require_finite_forces(f_d, 3);
-  for (size_t i = 0; i < 3; ++i)
-    for (size_t j = 0; j < 3; ++j)
-      REQUIRE_THAT(f_d(i, j), WithinAbs(f_l(i, j), 1e-6));
+  for (size_t i = 0; i < 3; ++i) {
+    for (size_t j = 0; j < 3; ++j) {
+      REQUIRE_THAT(direct_forces[3 * i + j], WithinAbs(f_l(i, j), 1e-6));
+      REQUIRE_THAT(f_d(i, j), WithinAbs(f_l_again(i, j), 1e-6));
+    }
+  }
 
   // Warm update path inside the engine (xtb_updateMolecule)
   AtomMatrix moved(3, 3);
@@ -373,8 +380,10 @@ TEST_CASE("XTBDlopen serial multi-instance via recreate",
 // at accuracy 0.01 are compared in eV/Angstrom; accuracy 1 stops earlier
 // and is checked against its own residual below.
 static constexpr double kWarmEnergyTol = 1e-8 * 27.211386245988;
-// Measured warm-versus-cold gap on this water is 6.5e-8 eV/Angstrom.
-static constexpr double kWarmForceTol = 1e-7;
+// Measured warm-versus-cold gap on this water: 6.5e-8 eV/Angstrom with xtb
+// 6.7.1 and 6e-7 with 6.8.0, which ends at the first converged iteration
+// instead of adding one more.
+static constexpr double kWarmForceTol = 2e-6;
 
 static void shift_all(AtomMatrix &positions, size_t axis, double delta) {
   for (size_t i = 0; i < positions.rows(); ++i)
@@ -630,13 +639,14 @@ static HotOutcome evaluate_frame(PotPtr &pot, const double (&frame)[N][3],
 // a new instance. Both must agree on success and on the energy, and the
 // new instance must reproduce standalone xtb where its SCC converges.
 // Returns how many frames the session evaluated from the previous
-// wavefunction.
+// wavefunction. No frame may come out below floor, in eV.
 template <typename Factory, int F, int N>
 static int check_session_matches_fresh(Factory make,
                                        const rgpot::XTBConfig &cfg,
                                        const double (&frames)[F][N][3], int z,
                                        const double (&xtb)[F],
-                                       double energy_tol, double force_tol) {
+                                       double energy_tol, double force_tol,
+                                       double floor = -1e300) {
   auto session = make(cfg);
   int reused = 0;
   for (int f = 0; f < F; ++f) {
@@ -647,6 +657,7 @@ static int check_session_matches_fresh(Factory make,
                   << " xtb " << xtb[f]);
     REQUIRE(warm.ok == cold.ok);
     if (warm.ok) {
+      REQUIRE(cold.energy > floor);
       REQUIRE_THAT(warm.energy, WithinAbs(cold.energy, energy_tol));
       require_close_forces(warm.forces, cold.forces, force_tol);
       reused += warm.reused ? 1 : 0;
@@ -672,12 +683,16 @@ static auto make_dlopen = [](const rgpot::XTBConfig &cfg) {
 // of several electrons per atom. Seeded from it, the session used to land
 // on a self-consistent state 25 to 40 eV below xtb (-627.44 eV against
 // -584.39 eV on frame 5). From a converged frame, the session's guess can
-// also reach a second physical solution about 5 eV below xtb's.
+// also reach a second physical solution about 5 eV below xtb's. The
+// physical states of these frames lie between -591 and -584 eV, and the
+// false ones start 40 eV below them.
+static constexpr double kSi13Floor = -595.0;
 template <typename Factory> static void check_hot_si13(Factory make) {
   using namespace rgpot_test_hot;
   const rgpot::XTBConfig cfg;
   const int reused = check_session_matches_fresh(make, cfg, kSi13Pos, kSi13Z,
-                                                 kSi13Xtb, 1e-6, 1e-5);
+                                                 kSi13Xtb, 1e-6, 1e-5,
+                                                 kSi13Floor);
   REQUIRE(reused == 0);
 }
 
@@ -689,6 +704,51 @@ TEST_CASE("XTBPot session matches a fresh start on hot Si13",
 TEST_CASE("XTBDlopen session matches a fresh start on hot Si13",
           "[xtb][dlopen][warm][hot]") {
   check_hot_si13(make_dlopen);
+}
+
+// xtb 6.8.0 no longer damps the charge iterator of a cluster without a gap.
+// From its own guess it then stops at -631.8 eV, with -2.6 e on the central
+// atom, for most copies of the Si13 minimum that are displaced by a
+// thousandth of an Angstrom. The energy of the minimum is -587.054 eV.
+TEST_CASE("XTBPot refuses the false state of displaced Si13",
+          "[xtb][linked][scc][hot]") {
+  using namespace rgpot_test_hot;
+  for (int copy = 0; copy < 8; ++copy) {
+    double frame[kSi13Atoms][3];
+    for (int i = 0; i < kSi13Atoms; ++i) {
+      for (int j = 0; j < 3; ++j) {
+        frame[i][j] = kSi13Pos[0][i][j] +
+                      1e-3 * std::sin(1.0 + 37.0 * copy + 5.0 * i + 2.0 * j);
+      }
+    }
+    auto pot = make_linked(rgpot::XTBConfig{});
+    const auto got = evaluate_frame(pot, frame, kSi13Z);
+    INFO("copy " << copy << " energy " << got.energy);
+    REQUIRE(got.ok);
+    REQUIRE(got.energy > kSi13Floor);
+    CHECK_THAT(got.energy, WithinAbs(-587.054, 1.0));
+  }
+}
+
+// The charge check must leave compounds with highly charged atoms alone.
+// GFN2 puts 2.5 e on the sulfur of SF6.
+TEST_CASE("XTBPot keeps the charges of SF6", "[xtb][linked][scc]") {
+  const double r = 1.56;
+  const double frame[7][3] = {{0, 0, 0},  {r, 0.1, 0},  {-r, -0.1, 0},
+                              {-0.1, r, 0}, {0.1, -r, 0}, {0, 0, r},
+                              {0, 0, -r}};
+  AtomMatrix positions(7, 3);
+  for (int i = 0; i < 7; ++i)
+    for (int j = 0; j < 3; ++j)
+      positions(static_cast<size_t>(i), static_cast<size_t>(j)) = frame[i][j];
+  const std::vector<int> atmtypes = {16, 9, 9, 9, 9, 9, 9};
+  std::array<std::array<double, 3>, 3> box{};
+  box[0][0] = box[1][1] = box[2][2] = 60.0;
+  rgpot::XTBPot pot;
+  auto [energy, forces, variance] = pot(positions, atmtypes, box);
+  (void)variance;
+  REQUIRE_THAT(energy, WithinAbs(-864.0, 0.5));
+  require_finite_forces(forces, 7);
 }
 
 TEST_CASE("XTBPot hot Si10 and C10 agree with a fresh start",
