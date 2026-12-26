@@ -89,6 +89,8 @@ public:
    * @throws SccNotConverged when the SCC does not converge, the rescue
    *         included, or reaches only states with a charge of several
    *         electrons on one atom that no second start confirms.
+   * @throws Gfn2AfterGfn0 when an xtb before 6.8.0 has loaded GFN0 in this
+   *         process and GFN2 is to be loaded.
    * @throws std::invalid_argument when @c in.compute_stress is set. The
    *         molecule is built non-periodic, so xtb returns a zero virial;
    *         the potential reports the missing capability instead of

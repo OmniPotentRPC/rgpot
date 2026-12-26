@@ -1412,8 +1412,10 @@ int rgpot_xtb_force(RgpotXtbPot *pot, long nAtoms,
   is not kept.
   =RGPOT_XTB_RC_UNKNOWN= (-3) for any other exception.
   =RGPOT_XTB_RC_SCC_NOT_CONVERGED= (-4) when =XTBPot= threw
-  =rgpot::SccNotConverged=; an engine built before it never returns it, and a
-  frontend that does not know it treats it as a failure of unknown kind.
+  =rgpot::SccNotConverged=, and =RGPOT_XTB_RC_GFN2_AFTER_GFN0= (-5) when it threw
+  =rgpot::Gfn2AfterGfn0=.
+  An engine built before one of these two never returns it, and a frontend that
+  does not know it treats it as a failure of unknown kind.
   Nothing is written on an error.
 
 *** =rgpot_xtb_reset=

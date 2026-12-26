@@ -179,6 +179,8 @@ void XTBDlopen::forceImpl(const ForceInput &in, ForceOut *out) const {
   if (rc == RGPOT_XTB_RC_SCC_NOT_CONVERGED)
     throw SccNotConverged("XTBDlopen: SCC did not converge (rc=" +
                           std::to_string(rc) + ")");
+  if (rc == RGPOT_XTB_RC_GFN2_AFTER_GFN0)
+    throw Gfn2AfterGfn0();
   if (rc != 0)
     throw std::runtime_error(
         "XTBDlopen: force evaluation failed (rc=" + std::to_string(rc) + ")");

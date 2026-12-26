@@ -770,8 +770,8 @@ TEST_CASE("XTBPot forces are the slope of the energy for bonds on an axis",
        {0.0,  0.0,  0.0, 1.6, 0.0, 0.0, 1.6, 1.7,  0.0, 0.0, 1.7,
         0.0,  -0.9, -0.9, 0.7, 2.6, 2.4, 0.7, 2.4, -0.3, 0.1}},
   };
-  // GFN0 has no such fault, and it stays out of this process: with xtb 6.7.1
-  // a GFN0 call shifts the GFN2 energies of every later molecule.
+  // GFN0 has no such fault, and it stays out of this process: with an xtb
+  // before 6.8.0 no GFN2 can be loaded after it. XTBAfterGfn0Test covers that.
   const auto method =
       GENERATE(rgpot::GFNMethod::GFN1xTB, rgpot::GFNMethod::GFN2xTB);
   // The molecule is wider than the small cell, which must not matter.

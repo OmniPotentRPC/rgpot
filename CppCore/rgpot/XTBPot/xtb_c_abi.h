@@ -61,7 +61,9 @@ enum {
   RGPOT_XTB_RC_FAILED = -2,
   RGPOT_XTB_RC_UNKNOWN = -3,
   /** The self-consistent field did not converge. */
-  RGPOT_XTB_RC_SCC_NOT_CONVERGED = -4
+  RGPOT_XTB_RC_SCC_NOT_CONVERGED = -4,
+  /** GFN2 after GFN0 in one process, with an xtb before 6.8.0. */
+  RGPOT_XTB_RC_GFN2_AFTER_GFN0 = -5
 };
 
 /**

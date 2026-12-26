@@ -12374,9 +12374,14 @@ These are the steps the source takes in `CppCore/rgpot/XTBPot/XTBPot.cc`:
   so a bond along x, y or z had a force that was wrong by up to several
   eV/Angstrom.
   The energy does not depend on the frame.
-- With an xtb before 6.8.0, do not use GFN0-xTB and GFN2-xTB in one process.
-  Loading GFN0-xTB there changes dispersion data that GFN2-xTB shares, and every
-  later GFN2-xTB energy is shifted, by 0.25 eV for a Si13 cluster.
+- With an xtb before 6.8.0, GFN2-xTB cannot be loaded after GFN0-xTB in the same
+  process.
+  Loading GFN0-xTB there changes dispersion data that GFN2-xTB reads, and the
+  GFN2-xTB energy of a Si13 cluster was 0.25 eV off.
+  `XTBPot` throws `rgpot::Gfn2AfterGfn0` instead and says to use a new process or
+  xtb 6.8.
+  GFN1-xTB, GFN-FF and a GFN2-xTB calculator that was loaded earlier are not
+  affected, and `potserv` runs one method for each process.
 - Energy in eV is the Hartree energy times `HARTREE_TO_EV`.
 - Forces are the gradient times `NEG_GRAD_TO_FORCE`.
 - A call with `ForceInput::compute_stress` set throws `std::invalid_argument`.
@@ -26186,6 +26191,15 @@ doi:10.26434/chemrxiv.8326202.v1. GFN-FF is Spicher and Grimme, Angewandte Chemi
   Zero or a negative `warm_move` disables wavefunction reuse.
   Zero or a negative `warm_min_gap` reuses the wavefunction at any gap.
 
+#### `rgpot::Gfn2AfterGfn0`
+
+- Inputs :: none; the message is fixed.
+- Units :: none.
+- Outputs :: an exception derived from `std::runtime_error`.
+  It reports that GFN2-xTB was to be loaded after GFN0-xTB in one process with an
+  xtb before 6.8.0, and says to use a new process or a newer xtb.
+- Errors :: none.
+
 #### `rgpot::XTBDlopenConfig`
 
 - Inputs :: `xtb` (an `XTBConfig`, default-constructed), `engine_path` (default
@@ -26227,10 +26241,13 @@ explicit XTBPot(const XTBConfig &config);
   calculator or results cannot be created.
   A force throws `rgpot::SccNotConverged`, a
   `std::runtime_error`, when the SCC does not converge or ends in a doubtful
-  state and the rescue below does not help, and `std::runtime_error`
-  when the handles are missing, `xtb_newMolecule` fails, another single point
+  state and the rescue below does not help, `rgpot::Gfn2AfterGfn0` when an xtb
+  before 6.8.0 has loaded GFN0-xTB in this process and GFN2-xTB is to be loaded,
+  and `std::runtime_error` when the handles are missing, `xtb_newMolecule` fails, another single point
   failure occurs, or the energy or gradient is not finite.
   After such a failure the handles are replaced.
+  `Gfn2AfterGfn0` replaces nothing, so a potential that already had GFN2-xTB for
+  another composition still answers for that one.
 
 A new composition rebuilds the molecule.
 A force starts the SCC from the previous wavefunction when the composition is
@@ -26440,8 +26457,9 @@ void forceImpl(const ForceInput &in, ForceOut *out) const;
   The engine does not compute a stress.
   A failed call throws before that write.
 - Errors :: `rgpot::SccNotConverged` when `rgpot_xtb_force` returns
-  `RGPOT_XTB_RC_SCC_NOT_CONVERGED`, and `std::runtime_error` with the return
-  code for any other nonzero value.
+  `RGPOT_XTB_RC_SCC_NOT_CONVERGED`, `rgpot::Gfn2AfterGfn0` for
+  `RGPOT_XTB_RC_GFN2_AFTER_GFN0`, and `std::runtime_error` with the return code
+  for any other nonzero value.
 
 #### `rgpot::XTBDlopen::fusedSettings`
 
@@ -35684,8 +35702,10 @@ int rgpot_xtb_force(RgpotXtbPot *pot, long nAtoms,
   is not kept.
   `RGPOT_XTB_RC_UNKNOWN` (-3) for any other exception.
   `RGPOT_XTB_RC_SCC_NOT_CONVERGED` (-4) when `XTBPot` threw
-  `rgpot::SccNotConverged`; an engine built before it never returns it, and a
-  frontend that does not know it treats it as a failure of unknown kind.
+  `rgpot::SccNotConverged`, and `RGPOT_XTB_RC_GFN2_AFTER_GFN0` (-5) when it threw
+  `rgpot::Gfn2AfterGfn0`.
+  An engine built before one of these two never returns it, and a frontend that
+  does not know it treats it as a failure of unknown kind.
   Nothing is written on an error.
 
 #### `rgpot_xtb_reset`
@@ -43859,6 +43879,8 @@ A metatomic or UMA package that imports vesin still brings that wheel itself.
 
 `XTBPot` no longer returns a false electronic state of a cluster without a gap. A restart from smeared occupations could settle 40 to 60 eV below the physical energy, with more than two electrons moved onto one atom, and was accepted unchecked. xtb 6.8.0 also reaches such states from its own guess. A GFN1 or GFN2 result with a charge above 1.5 e on one atom and a gap below 1 eV is now solved again from smeared occupations, and `SccNotConverged` is thrown when no start confirms it.
 xtb's own guess now gets all of `max_iterations`, and the restart tries six temperatures instead of three, so more hot clusters converge. A cluster that needs the restart can take longer, up to five times in tests with xtb 6.7.1.
+
+`XTBPot` refuses to load GFN2-xTB after GFN0-xTB in the same process with xtb 6.7.1 and older. There, loading GFN0-xTB changes dispersion data that GFN2-xTB reads, so the later GFN2-xTB energies were wrong without a warning, by 0.25 eV for a Si13 cluster. The error says to use a new process or xtb 6.8. GFN1-xTB, GFN-FF and a GFN2-xTB calculator that was loaded before GFN0-xTB still work, and nothing changes with xtb 6.8.0.
 
 `rgpot::ZBLPot` refuses an atomic number below 1 and names the atom. An atomic number of 0 left the atom without any repulsion, and a negative one made the energy NaN.
 

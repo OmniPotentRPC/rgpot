@@ -50,6 +50,8 @@ public:
   /**
    * @throws SccNotConverged when the engine reports
    *         @c RGPOT_XTB_RC_SCC_NOT_CONVERGED.
+   * @throws Gfn2AfterGfn0 when the engine reports
+   *         @c RGPOT_XTB_RC_GFN2_AFTER_GFN0.
    * @throws std::runtime_error for every other failure.
    */
   void forceImpl(const ForceInput &in, ForceOut *out) const;

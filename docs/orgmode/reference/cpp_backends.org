@@ -1257,6 +1257,15 @@ doi:10.26434/chemrxiv.8326202.v1. GFN-FF is Spicher and Grimme, Angewandte Chemi
   Zero or a negative =warm_move= disables wavefunction reuse.
   Zero or a negative =warm_min_gap= reuses the wavefunction at any gap.
 
+*** =rgpot::Gfn2AfterGfn0=
+
+- Inputs :: none; the message is fixed.
+- Units :: none.
+- Outputs :: an exception derived from =std::runtime_error=.
+  It reports that GFN2-xTB was to be loaded after GFN0-xTB in one process with an
+  xtb before 6.8.0, and says to use a new process or a newer xtb.
+- Errors :: none.
+
 *** =rgpot::XTBDlopenConfig=
 
 - Inputs :: =xtb= (an =XTBConfig=, default-constructed), =engine_path= (default
@@ -1299,10 +1308,13 @@ explicit XTBPot(const XTBConfig &config);
   calculator or results cannot be created.
   A force throws =rgpot::SccNotConverged=, a
   =std::runtime_error=, when the SCC does not converge or ends in a doubtful
-  state and the rescue below does not help, and =std::runtime_error=
-  when the handles are missing, =xtb_newMolecule= fails, another single point
+  state and the rescue below does not help, =rgpot::Gfn2AfterGfn0= when an xtb
+  before 6.8.0 has loaded GFN0-xTB in this process and GFN2-xTB is to be loaded,
+  and =std::runtime_error= when the handles are missing, =xtb_newMolecule= fails, another single point
   failure occurs, or the energy or gradient is not finite.
   After such a failure the handles are replaced.
+  =Gfn2AfterGfn0= replaces nothing, so a potential that already had GFN2-xTB for
+  another composition still answers for that one.
 
 A new composition rebuilds the molecule.
 A force starts the SCC from the previous wavefunction when the composition is
@@ -1526,8 +1538,9 @@ void forceImpl(const ForceInput &in, ForceOut *out) const;
   The engine does not compute a stress.
   A failed call throws before that write.
 - Errors :: =rgpot::SccNotConverged= when =rgpot_xtb_force= returns
-  =RGPOT_XTB_RC_SCC_NOT_CONVERGED=, and =std::runtime_error= with the return
-  code for any other nonzero value.
+  =RGPOT_XTB_RC_SCC_NOT_CONVERGED=, =rgpot::Gfn2AfterGfn0= for
+  =RGPOT_XTB_RC_GFN2_AFTER_GFN0=, and =std::runtime_error= with the return code
+  for any other nonzero value.
 
 *** =rgpot::XTBDlopen::fusedSettings=
 
