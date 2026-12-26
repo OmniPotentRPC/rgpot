@@ -298,6 +298,69 @@ void requireAnyImage(Pot &pot, const Frame &frame, const Result &result) {
                result, frame);
 }
 
+/// Rows of integers with determinant 1 or -1. The rows times the vectors of a
+/// cell are other vectors of the same lattice.
+using Form = std::array<int, 9>;
+
+inline constexpr std::array<Form, 4> kSlantedForms{{
+    {1, 0, 0, 2, 1, 0, -1, 1, 1},
+    {1, 0, 0, 17, 1, 0, 5, -11, 1},
+    {0, 1, 0, 0, -23, 1, 1, 8, -3},
+    {-1, 0, 0, 130, 1, 0, -40, 90, -1},
+}};
+
+inline std::array<double, 9> written(const Form &form,
+                                     const std::array<double, 9> &cell) {
+  std::array<double, 9> out{};
+  for (std::size_t r = 0; r < 3; ++r) {
+    for (std::size_t c = 0; c < 3; ++c) {
+      for (std::size_t k = 0; k < 3; ++k) {
+        out[3 * r + c] += form[3 * r + k] * cell[3 * k + c];
+      }
+    }
+  }
+  return out;
+}
+
+/// What the rounding of a cell in this form adds to that of the short one: a
+/// short lattice vector is the difference of vectors this much longer, and
+/// the coefficients of the difference grow like the square.
+inline double slant(const Form &form) {
+  double sum = 0.0;
+  for (int v : form) {
+    sum += std::abs(v);
+  }
+  return sum * sum;
+}
+
+/// The same lattice in slanted vectors gives the same result.
+template <typename Pot>
+void requireAnyForm(Pot &pot, const Frame &frame, const Result &result,
+                    bool stress) {
+  using Catch::Matchers::WithinAbs;
+  for (std::size_t f = 0; f < kSlantedForms.size(); ++f) {
+    INFO("slanted form " << f);
+    const std::array<double, 9> cell = written(kSlantedForms[f], frame.cell);
+    const double wider = 1.0 + slant(kSlantedForms[f]);
+    const Result other =
+        evaluate(pot, frame.numbers, frame.positions, cell, stress);
+    REQUIRE_THAT(other.energy,
+                 WithinAbs(result.energy, wider * energyBound(frame)));
+    for (std::size_t k = 0; k < other.forces.size(); ++k) {
+      INFO("force component " << k);
+      REQUIRE_THAT(other.forces[k], WithinAbs(result.forces[k],
+                                              wider * forceBound(frame)));
+    }
+    for (std::size_t k = 0; stress && k < 9; ++k) {
+      INFO("stress component " << k);
+      REQUIRE_THAT(other.stress[k],
+                   WithinAbs(result.stress[k],
+                             wider * strainBound(frame) /
+                                 rgpot::cellVolume(frame.cell.data())));
+    }
+  }
+}
+
 struct PerAtom {
   double energy = 0.0;
   std::vector<double> energies;
@@ -368,8 +431,10 @@ void requirePerAtom(Pot &pot, const Frame &frame, const Result &result,
 }
 
 /// Every frame of `file` against its reference, against differences of the
-/// energy, against other images of its atoms and against repeated cells. A
-/// potential with per-atom output has that checked as well.
+/// energy, against other images of its atoms, against the same lattice in
+/// slanted vectors and against repeated cells. A potential with per-atom
+/// output has that checked as well. A kernel that is given three edges in
+/// place of a cell says so with a member `kEdgesOnly`.
 template <typename Pot> void requireFrames(Pot &&pot, const std::string &file) {
   using Catch::Matchers::WithinAbs;
   const bool stress = pot.caps().stress;
@@ -397,6 +462,9 @@ template <typename Pot> void requireFrames(Pot &&pot, const std::string &file) {
       }
       requireGradient(pot, frame, result, stress);
       requireAnyImage(pot, frame, result);
+      if constexpr (!requires { std::remove_cvref_t<Pot>::kEdgesOnly; }) {
+        requireAnyForm(pot, frame, result, stress);
+      }
       requireSupercell(pot, frame, repeated(frame), result, stress);
       requireSupercell(pot, frame, elongated(frame), result, stress);
       if constexpr (rgpot::PerAtomPotential<std::remove_cvref_t<Pot>>) {

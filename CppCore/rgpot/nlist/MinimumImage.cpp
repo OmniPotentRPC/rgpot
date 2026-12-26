@@ -2,6 +2,7 @@
 // Copyright 2023--present rgpot developers
 
 #include "rgpot/nlist/MinimumImage.hpp"
+#include "rgpot/nlist/ReducedCell.hpp"
 #include "rgpot/simd/exact_fma.hpp"
 
 #include <algorithm>
@@ -807,7 +808,20 @@ MinimumImage::MinimumImage(const double *cell,
         {raw[3], raw[4], raw[5]},
         {raw[6], raw[7], raw[8]},
     };
-    minkowski_reduce(basis);
+    if (periodic[0] && periodic[1] && periodic[2]) {
+      minkowski_reduce(basis);
+    } else {
+      // An open vector joins no two images, so it must not be mixed into a
+      // periodic one. Two periodic vectors come back as short as Minkowski
+      // makes them.
+      const ReducedCell cell = reduceCell(raw, periodic);
+      if (cell.refused) {
+        throw std::invalid_argument("periodic cell must be nonsingular");
+      }
+      for (std::size_t k = 0; k < 9; ++k) {
+        basis[k / 3][k % 3] = cell.box[k];
+      }
+    }
     double reduced[9];
     for (int row = 0; row < 3; ++row) {
       for (int col = 0; col < 3; ++col) {
@@ -919,6 +933,343 @@ bool MinimumImage::foldWithin(double &dx, double &dy, double &dz,
   }
   return fold_search<false>(narrow_, cell, inv, dual, periodic, within2, dx, dy,
                             dz);
+}
+
+namespace {
+
+/// Largest coefficient of a change of cell. It leaves room for the product
+/// with an int shift, see ReducedCell::callerShift.
+constexpr double kMaxChange = 0x1p30;
+
+void cross3(const double u[3], const double v[3], double out[3]) {
+  out[0] = mul_add(-u[2], v[1], u[1] * v[2]);
+  out[1] = mul_add(-u[0], v[2], u[2] * v[0]);
+  out[2] = mul_add(-u[1], v[0], u[0] * v[1]);
+}
+
+/// n[0] a + n[1] b + n[2] c with the rounding errors of the products and
+/// of the sums carried along, because a slanted cell cancels nearly all of
+/// each term.
+double exact_sum(const std::int64_t n[3], double a, double b, double c) {
+  const double x[3] = {a, b, c};
+  double sum = 0.0;
+  double error = 0.0;
+  for (int k = 0; k < 3; ++k) {
+    const double m = static_cast<double>(n[k]);
+    const double p = m * x[k];
+    const double next = sum + p;
+    const double back = next - sum;
+    error += mul_add(m, x[k], -p) + ((sum - (next - back)) + (p - back));
+    sum = next;
+  }
+  return sum + error;
+}
+
+/// Dual rows of `box`, or false when it spans no volume. dual[k] is
+/// column k of the inverse, of length 1 / height[k].
+bool dual_rows_of(const double box[9], double dual[3][3]) {
+  for (int k = 0; k < 3; ++k) {
+    cross3(box + 3 * ((k + 1) % 3), box + 3 * ((k + 2) % 3), dual[k]);
+  }
+  const double det = vdot(box, dual[0]);
+  if (!(std::abs(det) > 0.0) || !std::isfinite(det)) {
+    return false;
+  }
+  for (int k = 0; k < 3; ++k) {
+    for (int c = 0; c < 3; ++c) {
+      dual[k][c] /= det;
+      if (!std::isfinite(dual[k][c])) {
+        return false;
+      }
+    }
+  }
+  return true;
+}
+
+/// Shortens the first `n` dual rows until no row gets shorter by adding or
+/// subtracting others. For at most three rows those are Minkowski's
+/// conditions, so the rows are then the shortest basis of the dual lattice,
+/// and the face spacings, their inverse lengths, are the widest. `v` takes
+/// the same steps.
+void shorten_dual(double dual[3][3], std::int64_t v[3][3], int n) {
+  // Equal lengths are common in crystals. Rounding must not swap between
+  // them for ever, so a step has to gain more than that.
+  constexpr double kGain = 1.0 - 1e-9;
+  for (bool moved = n > 1; moved;) {
+    moved = false;
+    for (int r = 0; r < n; ++r) {
+      const int s = (r + 1) % n;
+      const int t = n == 3 ? (r + 2) % n : s;
+      double least = kGain * n2(dual[r]);
+      int best[2] = {0, 0};
+      for (int x = -1; x <= 1; ++x) {
+        for (int y = n == 3 ? -1 : 0; y <= (n == 3 ? 1 : 0); ++y) {
+          double trial[3];
+          for (int c = 0; c < 3; ++c) {
+            trial[c] = (dual[r][c] + x * dual[s][c]) + y * dual[t][c];
+          }
+          const double length2 = n2(trial);
+          if (length2 < least) {
+            least = length2;
+            best[0] = x;
+            best[1] = y;
+          }
+        }
+      }
+      if (best[0] == 0 && best[1] == 0) {
+        continue;
+      }
+      moved = true;
+      for (int c = 0; c < 3; ++c) {
+        dual[r][c] =
+            (dual[r][c] + best[0] * dual[s][c]) + best[1] * dual[t][c];
+      }
+      for (int c = 0; c < n; ++c) {
+        v[r][c] += best[0] * v[s][c] + best[1] * v[t][c];
+      }
+    }
+  }
+}
+
+/// Takes from each open row its part along the periodic rows. False when
+/// nothing but rounding is left of one.
+bool straighten_open_rows(double box[9], const std::array<bool, 3> &periodic) {
+  double unit[3][3];
+  int n = 0;
+  for (std::size_t k = 0; k < 3; ++k) {
+    if (!periodic[k]) {
+      continue;
+    }
+    std::copy_n(box + 3 * k, 3, unit[n]);
+    for (int pass = 0; pass < 2; ++pass) {
+      for (int m = 0; m < n; ++m) {
+        const double along = vdot(unit[n], unit[m]);
+        for (int c = 0; c < 3; ++c) {
+          unit[n][c] = mul_add(-along, unit[m][c], unit[n][c]);
+        }
+      }
+    }
+    const double length = std::sqrt(n2(unit[n]));
+    for (double &x : unit[n]) {
+      x /= length;
+    }
+    ++n;
+  }
+  for (std::size_t k = 0; k < 3; ++k) {
+    if (periodic[k]) {
+      continue;
+    }
+    double *row = box + 3 * k;
+    const double before = n2(row);
+    for (int pass = 0; pass < 2; ++pass) {
+      for (int m = 0; m < n; ++m) {
+        const double along = vdot(row, unit[m]);
+        for (int c = 0; c < 3; ++c) {
+          row[c] = mul_add(-along, unit[m][c], row[c]);
+        }
+      }
+    }
+    if (!(n2(row) > std::numeric_limits<double>::epsilon() * before)) {
+      return false;
+    }
+  }
+  return true;
+}
+
+bool right_angled(const double *box) {
+  return box[1] == 0.0 && box[2] == 0.0 && box[3] == 0.0 && box[5] == 0.0 &&
+         box[6] == 0.0 && box[7] == 0.0;
+}
+
+} // namespace
+
+ReducedCell changeCell(const double *box, const std::array<bool, 3> &periodic,
+                       const std::array<std::int64_t, 9> &change) {
+  ReducedCell cell;
+  cell.periodic = periodic;
+  cell.change = change;
+  cell.changed = change != ReducedCell{}.change;
+  // A power of two brings the entries near one, so that no product leaves
+  // the range of a double. It changes no rounding.
+  double largest = 0.0;
+  for (int k = 0; k < 9; ++k) {
+    if (!std::isfinite(box[k])) {
+      cell.refused = true;
+      return cell;
+    }
+    largest = std::max(largest, std::abs(box[k]));
+  }
+  if (!cell.changed && right_angled(box)) {
+    for (std::size_t k = 0; k < 3; ++k) {
+      const double edge = box[4 * k];
+      cell.box[4 * k] = edge;
+      cell.height[k] = std::abs(edge);
+      cell.inverse[4 * k] = edge != 0.0 ? 1.0 / edge : 0.0;
+      cell.refused = cell.refused || (periodic[k] && edge == 0.0);
+    }
+    return cell;
+  }
+  int exponent = 0;
+  (void)std::frexp(largest, &exponent);
+  double unit[9];
+  double work[9];
+  for (int k = 0; k < 9; ++k) {
+    unit[k] = std::ldexp(box[k], -exponent);
+  }
+  double length[3];
+  for (int k = 0; k < 3; ++k) {
+    length[k] = std::sqrt(n2(unit + 3 * k));
+  }
+  double step[3] = {0.0, 0.0, 0.0};
+  for (std::size_t r = 0; r < 3; ++r) {
+    if (!cell.changed || !periodic[r]) {
+      std::copy_n(unit + 3 * r, 3, work + 3 * r);
+      continue;
+    }
+    for (std::size_t c = 0; c < 3; ++c) {
+      work[3 * r + c] =
+          exact_sum(change.data() + 3 * r, unit[c], unit[3 + c], unit[6 + c]);
+    }
+    for (std::size_t k = 0; k < 3; ++k) {
+      step[r] += std::abs(static_cast<double>(change[3 * r + k])) * length[k];
+    }
+    step[r] *= std::numeric_limits<double>::epsilon();
+  }
+  double dual[3][3];
+  if (!straighten_open_rows(work, periodic) || !dual_rows_of(work, dual)) {
+    cell.refused = true;
+    return cell;
+  }
+  double least = std::numeric_limits<double>::infinity();
+  for (std::size_t k = 0; k < 3; ++k) {
+    const double height = 1.0 / std::sqrt(n2(dual[k]));
+    if (periodic[k]) {
+      least = std::min(least, height);
+    }
+    cell.height[k] = std::ldexp(height, exponent);
+    cell.rounding[k] = std::ldexp(step[k], exponent);
+    for (std::size_t c = 0; c < 3; ++c) {
+      cell.box[3 * k + c] = std::ldexp(work[3 * k + c], exponent);
+      cell.inverse[3 * c + k] = std::ldexp(dual[k][c], -exponent);
+    }
+  }
+  // The limit of well_conditioned, on the part of the condition number that
+  // the slant makes. A long thin cell keeps its own limits in the callers.
+  const double lost = std::max({step[0], step[1], step[2]});
+  if (lost > std::sqrt(std::numeric_limits<double>::epsilon()) * least) {
+    cell.refused = true;
+  }
+  return cell;
+}
+
+ReducedCell reduceCell(const double *box, const std::array<bool, 3> &periodic) {
+  ReducedCell given = changeCell(box, periodic, ReducedCell{}.change);
+  if (!periodic[0] && !periodic[1] && !periodic[2]) {
+    given.refused = false;
+    return given;
+  }
+  if (right_angled(box)) {
+    return given;
+  }
+  const auto refuse = [&] {
+    given.refused = true;
+    return given;
+  };
+  double unit[9];
+  double largest = 0.0;
+  for (int k = 0; k < 9; ++k) {
+    if (!std::isfinite(box[k])) {
+      return refuse();
+    }
+    largest = std::max(largest, std::abs(box[k]));
+  }
+  int exponent = 0;
+  (void)std::frexp(largest, &exponent);
+  for (int k = 0; k < 9; ++k) {
+    unit[k] = std::ldexp(box[k], -exponent);
+  }
+  // The LLL pass runs on the vectors themselves and is exact in its integer
+  // steps, so it brings any slant down to well conditioned vectors. The
+  // dual lattice is taken from those.
+  const bool axes[3] = {periodic[0], periodic[1], periodic[2]};
+  ReducedRows rows;
+  try {
+    rows = lll_rows(unit, axes);
+  } catch (const std::overflow_error &) {
+    return refuse();
+  }
+  const int n = rows.n;
+  std::array<std::int64_t, 9> change{};
+  const auto place = [&](const double u[3][3]) {
+    change = ReducedCell{}.change;
+    for (int r = 0; r < n; ++r) {
+      for (int c = 0; c < n; ++c) {
+        if (!(std::abs(u[r][c]) < kMaxChange)) {
+          return false;
+        }
+        change[static_cast<std::size_t>(3 * rows.rows[r] + rows.rows[c])] =
+            static_cast<std::int64_t>(u[r][c]);
+      }
+    }
+    return true;
+  };
+  if (!place(rows.u)) {
+    return refuse();
+  }
+  const ReducedCell primal = changeCell(box, periodic, change);
+  if (primal.refused) {
+    return primal;
+  }
+  double dual[3][3];
+  for (int r = 0; r < n; ++r) {
+    for (int c = 0; c < 3; ++c) {
+      dual[r][c] = std::ldexp(
+          primal.inverse[static_cast<std::size_t>(3 * c + rows.rows[r])],
+          exponent);
+    }
+  }
+  std::int64_t v[3][3] = {{1, 0, 0}, {0, 1, 0}, {0, 0, 1}};
+  shorten_dual(dual, v, n);
+  // The rows follow the dual rows by the inverse transpose of `v`, which is
+  // its cofactor matrix over a determinant of 1 or -1.
+  double turned[3][3] = {};
+  const std::int64_t det =
+      v[0][0] * (v[1][1] * v[2][2] - v[1][2] * v[2][1]) -
+      v[0][1] * (v[1][0] * v[2][2] - v[1][2] * v[2][0]) +
+      v[0][2] * (v[1][0] * v[2][1] - v[1][1] * v[2][0]);
+  for (int r = 0; r < n; ++r) {
+    for (int c = 0; c < n; ++c) {
+      double sum = 0.0;
+      for (int m = 0; m < n; ++m) {
+        const int r1 = (r + 1) % 3;
+        const int r2 = (r + 2) % 3;
+        const int m1 = (m + 1) % 3;
+        const int m2 = (m + 2) % 3;
+        const std::int64_t cofactor =
+            (v[r1][m1] * v[r2][m2] - v[r1][m2] * v[r2][m1]) * det;
+        sum += static_cast<double>(cofactor) * rows.u[m][c];
+      }
+      turned[r][c] = sum;
+    }
+  }
+  if (!place(turned)) {
+    return refuse();
+  }
+  const ReducedCell best = changeCell(box, periodic, change);
+  if (best.refused || given.refused) {
+    return best;
+  }
+  // The shortest dual basis also has the least sum of squared lengths, so
+  // the caller's vectors are as good exactly when their sum is no larger.
+  double sum_given = 0.0;
+  double sum_best = 0.0;
+  for (std::size_t k = 0; k < 3; ++k) {
+    if (periodic[k]) {
+      sum_given += 1.0 / (given.height[k] * given.height[k]);
+      sum_best += 1.0 / (best.height[k] * best.height[k]);
+    }
+  }
+  return sum_given <= sum_best * (1.0 + 1e-6) ? given : best;
 }
 
 } // namespace rgpot::nlist

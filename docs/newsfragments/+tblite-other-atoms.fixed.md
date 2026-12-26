@@ -1,0 +1,1 @@
+`TBLitePot` builds its structure again when the atoms differ from those of the last call. It moved the first system to the new positions instead, so a CO molecule after a water molecule had an energy of -156.2 eV where -183.2 eV is right, and a system with fewer atoms was read past its end. `potserv` with a `TBLite` type gives one instance the systems of every client.

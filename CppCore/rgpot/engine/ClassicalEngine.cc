@@ -9,6 +9,9 @@
 #include "rgpot/engine/BuiltinParams.hpp"
 #include "rgpot/engine/EngineTable.hpp"
 
+#include <optional>
+#include <utility>
+
 #include "rgpot/LennardJones/LJClusterPot.hpp"
 #include "rgpot/LennardJones/LJPot.hpp"
 #include "rgpot/Morse/MorsePot.hpp"
@@ -33,6 +36,20 @@ Created create(const void *config, std::size_t config_len) {
   try {
     const Builtin builtin = read_builtin(config, config_len);
     std::unique_ptr<PotentialBase> pot;
+    // Reach of the interactions of a periodic potential, for an open axis.
+    std::optional<double> range;
+    const auto local = [&](auto made) {
+      range = made->locality().cutoff;
+      pot = std::move(made);
+    };
+#ifdef RGPOT_HAS_WATER
+    // The cutoff acts between molecules. Two atoms of molecules in range are
+    // farther apart by at most an O-H bond at each end.
+    const auto water = [&](auto made) {
+      range = made->config().cutoff + 2.5;
+      pot = std::move(made);
+    };
+#endif
     const std::string &n = builtin.name;
     if (builtin.mullerBrown && n != "muller_brown") {
       throw std::invalid_argument(
@@ -44,11 +61,11 @@ Created create(const void *config, std::size_t config_len) {
           "BuiltinParams.config arm xtb does not match potential '" + n + "'");
     }
     if (n == "lj") {
-      pot = std::make_unique<LJPot>();
+      local(std::make_unique<LJPot>());
     } else if (n == "ljcluster") {
       pot = std::make_unique<LJClusterPot>();
     } else if (n == "morse") {
-      pot = std::make_unique<MorsePot>();
+      local(std::make_unique<MorsePot>());
     } else if (n == "zbl") {
       pot = std::make_unique<ZBLPot>();
     } else if (n == "eckart") {
@@ -74,31 +91,40 @@ Created create(const void *config, std::size_t config_len) {
 #endif
 #ifdef RGPOT_HAS_WATER
     } else if (n == "tip4p") {
-      pot = std::make_unique<TIP4PPot>();
+      water(std::make_unique<TIP4PPot>());
     } else if (n == "spce") {
-      pot = std::make_unique<SPCEPot>();
+      water(std::make_unique<SPCEPot>());
     } else if (n == "tip4p_pt") {
-      pot = std::make_unique<TIP4PPtPot>();
+      water(std::make_unique<TIP4PPtPot>());
 #endif
 #ifdef RGPOT_HAS_FORTRAN_POTS
     } else if (n == "sw") {
       pot = std::make_unique<fortranpots::SWPot>();
+      range = 1.8 * 2.0951;
     } else if (n == "edip") {
       pot = std::make_unique<fortranpots::EDIPPot>();
+      range = 3.1213820;
     } else if (n == "lenosky") {
       pot = std::make_unique<fortranpots::LenoskyPot>();
+      range = 4.5;
     } else if (n == "tersoff") {
       // All-silicon stays on the Fortran gather. Any other Z is the
       // 1989 kernel, inside TersoffPot::forceImpl.
       pot = std::make_unique<fortranpots::TersoffPot>();
+      range = 3.0;
     } else if (n == "eamal") {
       pot = std::make_unique<fortranpots::EAMAlPot>();
+      range = 7.1;
     } else if (n == "fehe") {
       pot = std::make_unique<fortranpots::FeHePot>();
+      range = 5.4;
     } else if (n == "cuh2") {
       pot = std::make_unique<fortranpots::CuH2Pot>();
+      range = 6.1;
     } else if (n == "waterh") {
+      // No cutoff: each leg takes its nearest image.
       pot = std::make_unique<fortranpots::WaterHPot>();
+      range = 0.0;
 #endif
     } else {
       out.error = "rgpot_engine_create(classical): unknown potential '" + n +
@@ -107,6 +133,8 @@ Created create(const void *config, std::size_t config_len) {
     }
     auto backend = std::make_unique<Backend>();
     backend->pot = std::move(pot);
+    backend->range = range;
+    backend->mirror = n == "tip4p_pt";
     out.backend = std::move(backend);
   } catch (const std::exception &e) {
     out.error = e.what();

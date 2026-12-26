@@ -757,7 +757,8 @@ TEST_CASE("Tersoff concurrent errors keep complete messages",
   const std::array<double, 9> zeroBox{10.0, 0, 0, 0, 0.0, 0, 0, 0, 10.0};
   const std::string expected =
       "Tersoff potential failed (status 4): rgpot_neighbors: box must be "
-      "finite, and a periodic box must have positive volume";
+      "finite, and a periodic box must have positive volume and vectors that "
+      "are not slanted beyond the precision of a double";
   std::barrier<> ready(threadCount);
   std::atomic<int> failures{0};
   std::vector<std::thread> threads;
@@ -829,7 +830,8 @@ TEST_CASE("Tersoff stress path from many threads matches one thread",
   const std::array<double, 9> zeroBox{10.0, 0, 0, 0, 0.0, 0, 0, 0, 10.0};
   const std::string expected =
       "Tersoff potential failed (status 4): rgpot_neighbors: box must be "
-      "finite, and a periodic box must have positive volume";
+      "finite, and a periodic box must have positive volume and vectors that "
+      "are not slanted beyond the precision of a double";
 
   std::vector<TersoffStress> refs;
   {

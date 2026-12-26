@@ -44,7 +44,6 @@ async def main(connection):
 
     # Create the ForceInput message
     force_input = Potentials_capnp.ForceInput.new_message()
-    force_input.natm = len(atom_types)  # Number of atoms
 
     # Set positions
     pos_list = force_input.init("pos", len(positions))

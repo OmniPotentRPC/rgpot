@@ -16,7 +16,9 @@
  * has already been released, and a cell those bins will not cover use
  * HalfImageWalk. That walk reads the linkcell row grid, or every pair when
  * the grid cannot bin. Each image is measured from the positions as given
- * and kept by that distance. The product of the per-axis shift counts is
+ * and kept by that distance. Shift counts are taken in the cell reduceCell()
+ * returns, so they are the same for every way to write a lattice, and the
+ * shifts themselves are those of the caller's cell. The product of the per-axis shift counts is
  * bounded, so three thin faces are refused. A fractional coordinate that is
  * not finite, or whose nearest integer plus the extent does not fit in an
  * `int` index, is refused the same way.
@@ -28,6 +30,7 @@
 
 #include "rgpot/nlist/ImageRows.hpp"
 #include "rgpot/nlist/ImageBins.hpp"
+#include "rgpot/nlist/ReducedCell.hpp"
 
 #include <algorithm>
 #include <array>
@@ -264,13 +267,26 @@ void visitHalfImages(const double *pos, std::size_t n, const double *box,
   if (!detail::invertColumns(columns, inverse)) {
     throw std::invalid_argument("EAM table: periodic cell is singular");
   }
+  // The window is counted in the shortest vectors of the lattice, so it does
+  // not grow with the slant of the vectors the cell is given in.
+  const ReducedCell reduced = reduceCell(box, periodic);
+  if (reduced.refused) {
+    throw std::invalid_argument(std::string("EAM table: ") + kRefusedCell);
+  }
+  if (reduced.changed) {
+    std::copy_n(reduced.inverse.begin(), 9, inverse);
+  }
   int extent[3];
   for (int axis = 0; axis < 3; ++axis) {
     if (!periodic[static_cast<std::size_t>(axis)]) {
       extent[axis] = 0;
       continue;
     }
-    extent[axis] = detail::extentForAxis(cutoff, faceSpacing(box, axis), axis);
+    extent[axis] = detail::extentForAxis(
+        cutoff,
+        reduced.changed ? reduced.height[static_cast<std::size_t>(axis)]
+                        : faceSpacing(box, axis),
+        axis);
   }
   std::int64_t image_count = 1;
   for (int axis = 0; axis < 3; ++axis) {
@@ -349,10 +365,20 @@ void visitInclusiveHalfImages(const double *pos, std::size_t n,
                                 ": periodic cell is singular");
   }
   const std::array<bool, 3> periodic{true, true, true};
+  const ReducedCell reduced = reduceCell(box, periodic);
+  if (reduced.refused) {
+    throw std::invalid_argument(std::string(kernel) + ": " + kRefusedCell);
+  }
+  if (reduced.changed) {
+    std::copy_n(reduced.inverse.begin(), 9, inverse);
+  }
   int extent[3];
   for (int axis = 0; axis < 3; ++axis) {
-    extent[axis] =
-        detail::inclusiveExtent(cutoff, faceSpacing(box, axis), axis, kernel);
+    extent[axis] = detail::inclusiveExtent(
+        cutoff,
+        reduced.changed ? reduced.height[static_cast<std::size_t>(axis)]
+                        : faceSpacing(box, axis),
+        axis, kernel);
   }
   std::int64_t image_count = 1;
   for (int axis = 0; axis < 3; ++axis) {

@@ -26,19 +26,10 @@ from ase.calculators.calculator import (
 import numpy as np
 import pytest
 
+capnp = pytest.importorskip("capnp")
+
 ROOT = Path(__file__).parents[1]
-
-
-class ForceInputMessage:
-    hasOrbitalKey = False
-    orbitalKey = 0
-
-
-class Schema:
-    class ForceInput:
-        @staticmethod
-        def new_message() -> ForceInputMessage:
-            return ForceInputMessage()
+SCHEMA = capnp.load(str(ROOT / "CppCore/rgpot/rpc/Potentials.capnp"))
 
 
 def _rpc_module():
@@ -145,7 +136,7 @@ def _calculator(potential):
     rpc = _rpc_module()
     calculator = object.__new__(rpc.RgpotRpcCalculator)
     Calculator.__init__(calculator)
-    calculator._schema = Schema()
+    calculator._schema = SCHEMA
     calculator._pot = potential
     calculator._server_protocol_minor = None
     calculator._orbital_key = None
