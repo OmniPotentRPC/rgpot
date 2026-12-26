@@ -42,9 +42,6 @@ struct Builtin {
   /// Present for the Muller-Brown config arm. Empty lists keep the published
   /// defaults carried by MullerBrownConfig.
   std::optional<rgpot::MullerBrownConfig> mullerBrown;
-  /// Both present for the LJ config arm, which LJPot and LJClusterPot share.
-  std::optional<rgpot::LJConfig> lj;
-  std::optional<rgpot::LJClusterConfig> ljcluster;
   std::optional<rgpot::MorseConfig> morse; ///< Present for the Morse config arm.
   std::optional<rgpot::ZBLConfig> zbl;     ///< Present for the ZBL config arm.
   std::optional<rgpot::MOPACPot::Config> mopac; ///< Present for the MOPAC config arm.
