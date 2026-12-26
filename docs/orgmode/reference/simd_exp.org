@@ -75,6 +75,7 @@ Error bounds:
 
 The scripts are in =scripts/exp_fixed/=.
 =fit.sollya= reproduces the coefficients and the approximation bound.
+The script ends with =quit=.
 =exp_constants.py= checks the constants, the clamp limits and the exponent
 construction with exact rationals.
 =exp_bound.py= propagates a running rounding-error bound over the reduced

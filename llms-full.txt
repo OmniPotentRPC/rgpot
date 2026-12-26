@@ -42964,6 +42964,7 @@ Error bounds:
 
 The scripts are in `scripts/exp_fixed/`.
 `fit.sollya` reproduces the coefficients and the approximation bound.
+The script ends with `quit`.
 `exp_constants.py` checks the constants, the clamp limits and the exponent
 construction with exact rationals.
 `exp_bound.py` propagates a running rounding-error bound over the reduced
@@ -44558,6 +44559,9 @@ A cancelled run of a pull request against `develop` no longer waits for a runner
 The CMake `frontend_consumer_test` now uses the same `-ffp-contract=off` flag that Meson passes through `rgpot_dep`.
 
 Merging or closing a pull request now cancels its unfinished CI runs, which used to stay in the queue because no new push replaced them.
+
+The engines environment of pixi takes the builds of LAMMPS and PLUMED that carry the message-passing interface, so the engine tests run under `mpirun`.
+The Sollya script `scripts/exp_fixed/fit.sollya` ends with `quit`.
 
 A CMake project finds an rgpot that was built with Highway, which is the default. The installed package named `hwy::hwy` and did not look for it, so `find_package(rgpot)` failed. The package also asks for C++20, which the headers use.
 
