@@ -744,6 +744,9 @@ if not get_option('with_rpc_client_only')
     subdir('rgpot/SuttonChen')  # 'sutton_chen'
     rgpotentials += [sutton_chen]
 
+    subdir('rgpot/QSC')  # 'qsc'
+    rgpotentials += [qsc]
+
     # Unshifted cluster pairs. Separate from LJCluster, which is shifted.
     subdir('rgpot/ReducedPair')  # 'reduced_pair'
     rgpotentials += [reduced_pair]
@@ -1252,7 +1255,7 @@ if not get_option('with_rpc_client_only')
             capnp_rpc_dep,
             ptlrpc_dep,
         ] + fortran_rt_deps
-        _classical_whole = [lennard_jones, morse, zbl, model_pots]
+        _classical_whole = [lennard_jones, morse, zbl, qsc, model_pots]
         if has_cbe
             _classical_whole += [cbe_pot]
         endif

@@ -110,7 +110,7 @@ jobs:
       # RGPOT_PROJECT, which is the project directory beside the
       # temp directory the test command runs in. The copied fixtures cover
       # the same files when that variable is unset and the copy is complete.
-      extra-test-sources: scripts/cpu_scaling.py CppCore/tests/data/eam_table CppCore/tests/data/meam
+      extra-test-sources: scripts/cpu_scaling.py CppCore/tests/data/eam_table CppCore/tests/data/meam scripts/qsc_reference CppCore/tests/data/qsc
       project-root-env: RGPOT_PROJECT
       extras: ase
       test-requires: pytest-timeout hypothesis

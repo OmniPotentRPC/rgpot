@@ -6113,7 +6113,7 @@ and `scripts/rgpot_nwchem_vs_socket.sh` compare `RgpotPot` against eOn's
 ## Operator Cheatsheet (rgpot side)
 
 `potserv <port> <PotentialType>` selects the backend.
-Every build accepts `LJ`, `LJCluster`, `Morse`, `ZBL`, `Composite`, `D2`,
+Every build accepts `LJ`, `LJCluster`, `Morse`, `ZBL`, `QSC`, `Composite`, `D2`,
 `D2Cpmd`, `NWChem`, `NWChem:basis[:theory[:xc]]` and `CPMD`.
 A Fortran build also accepts `CuH2`.
 The remaining names are present only when that backend was compiled in:
@@ -17948,6 +17948,9 @@ Configurable via `ZBLConfig` (`cut_inner`, `cut_global`); the constructor throws
 - `SuttonChenPot` (`PotType::SuttonChen`) :: Sutton-Chen 10-8 many-body
   potential, in reduced units by default.
 See [Sutton-Chen potential](https://rgpot.rgoswami.me/reference/sutton_chen.html).
+- `QSCPot` (`PotType::QSC`) :: Quantum Sutton-Chen multi-element alloy potential
+  for Ni, Cu, Rh, Pd, Ag, Ir, Pt and Au, with customizable element parameters.
+See [Quantum Sutton-Chen potential](https://rgpot.rgoswami.me/reference/qsc.html).
 - `EMTPot` (`PotType::EMT`, `CppCore/rgpot/EMT/`) :: Effective medium theory
   from Asap.
 `EMTConfig::rasmussen` selects the Rasmussen parameters; the default is the Asap
@@ -18327,8 +18330,8 @@ The C entry point is listed in [C ABI of rgpot-core](https://rgpot.rgoswami.me/r
 Source: docs/orgmode/reference/python_api.org
 URL: https://rgpot.rgoswami.me/reference/python_api.html
 
-The extension module is `rgpot._core`, and `import rgpot` re-exports its public
-names.
+The extension module is `rgpot._core`.
+`import rgpot` re-exports its public names.
 Stubs live in `rgpot/_core.pyi` and the package ships `py.typed`.
 A class or function whose build flag is off is `None` in `rgpot`, for example
 `rgpot.D3Pot` when `rgpot.has_dftd3` is false.
@@ -18828,7 +18831,7 @@ OpenMMPot -0.3203213355 96.48533212331002 0.8 0.1
 Each class entry gives the constructor.
 The methods are in the shared-method entries further down, and each lists the
 classes that have it.
-Only the twenty-one classes `LJPot`, `LJClusterPot`, `MorsePot`,
+Only the twenty-two classes `LJPot`, `LJClusterPot`, `MorsePot`, `QSCPot`,
 `MullerBrownPot`, `D2Pot`, `D2CpmdPot`, `SWPot`, `EDIPPot`, `LenoskyPot`,
 `TersoffPot`, `EAMAlPot`, `EAMTablePot`, `FeHePot`, `CuH2Pot`, `WaterHPot`,
 `D3Pot`, `D4Pot`, `ExprPot`, `SumPot`, `EMTPot` and `MEAMPot` have `hvp` and
@@ -19014,6 +19017,31 @@ rgpot.MEAMPot(library, parameters="", elements=[], atomic_numbers=[], periodic=T
   element the library lacks, for `atomic_numbers` of the wrong length, and for
   an atom whose number no element has.
   A singular periodic cell raises `ValueError`.
+
+#### `rgpot.QSCPot`
+
+```python
+rgpot.QSCPot(cutoff=8.0, verlet_skin=0.5, periodic=True, stress=False)
+```
+
+- Inputs :: `cutoff` is the pair cutoff (values <= 0 keep every pair when
+  `periodic` is false), `verlet_skin` is the Verlet neighbour-list skin,
+  `periodic` sums every periodic image inside the cutoff, and `stress` enables
+  Cauchy stress output.
+  `atom_types` selects each atom's element from the Quantum Sutton-Chen table (Ni 28, Cu 29, Rh 45, Pd 46, Ag 47, Ir 77, Pt 78, Au 79, plus any element added with `set_element_parameter`).
+- Units :: `cutoff` and `verlet_skin` Angstrom; energy eV, forces
+  eV/Angstrom, stress eV/Angstrom^3.
+- Outputs :: a multi-element Quantum Sutton-Chen potential (Qi, Cagin, Kimura
+  and Goddard, Phys. Rev. B 59, 3527, 1999; Rafii-Tabar and Sutton, Philos. Mag.
+  Lett. 63, 217, 1991).
+  When `stress` is true and the box has positive volume, `evaluate` returns the
+  Cauchy stress.
+  It has an analytic Hessian-vector product: `has_analytic_hvp()` is true.
+- Errors :: `ValueError` when `cutoff` or
+  `verlet_skin` is not finite, when `verlet_skin < 0`, when `periodic` is true
+  with `cutoff <` 0= or a zero-volume cell, or when an atomic number is not in
+  the element table.
+  Coincident atoms raise `rgpot.NumericalError`.
 
 #### `rgpot.MullerBrownPot`
 
@@ -19635,7 +19663,7 @@ rgpot.IPIPot(address, timeout_s=30.0)
 __call__(positions, atom_types, box)
 ```
 
-- Applies to :: rgpot.LJPot, rgpot.LJClusterPot, rgpot.MorsePot,
+- Applies to :: rgpot.LJPot, rgpot.LJClusterPot, rgpot.MorsePot, rgpot.QSCPot,
   rgpot.MullerBrownPot, rgpot.D2Pot, rgpot.D2CpmdPot, rgpot.SWPot,
   rgpot.EDIPPot, rgpot.LenoskyPot, rgpot.TersoffPot, rgpot.EAMAlPot,
   rgpot.EAMTablePot, rgpot.FeHePot, rgpot.CuH2Pot, rgpot.WaterHPot, rgpot.D3Pot,
@@ -19658,7 +19686,7 @@ __call__(positions, atom_types, box)
 caps()
 ```
 
-- Applies to :: rgpot.LJPot, rgpot.LJClusterPot, rgpot.MorsePot,
+- Applies to :: rgpot.LJPot, rgpot.LJClusterPot, rgpot.MorsePot, rgpot.QSCPot,
   rgpot.MullerBrownPot, rgpot.D2Pot, rgpot.D2CpmdPot, rgpot.SWPot,
   rgpot.EDIPPot, rgpot.LenoskyPot, rgpot.TersoffPot, rgpot.EAMAlPot,
   rgpot.EAMTablePot, rgpot.FeHePot, rgpot.CuH2Pot, rgpot.WaterHPot, rgpot.D3Pot,
@@ -19681,7 +19709,7 @@ caps()
 config()
 ```
 
-- Applies to :: rgpot.LJPot, rgpot.LJClusterPot, rgpot.MorsePot,
+- Applies to :: rgpot.LJPot, rgpot.LJClusterPot, rgpot.MorsePot, rgpot.QSCPot,
   rgpot.MullerBrownPot, rgpot.D2Pot, rgpot.D2CpmdPot, rgpot.D4Pot, rgpot.EMTPot,
   rgpot.MEAMPot
 - Inputs :: none.
@@ -19692,9 +19720,10 @@ config()
 - Outputs :: a dict of the constructor parameters.
   `LJPot` and `LJClusterPot` give `u0`, `cutoff`, `psi`,
   `switch_width`; `MorsePot` gives `De`, `a`, `re`, `cutoff`, `switch_width`;
-  `D2Pot` gives `s6`, `d`, `sr`, `cutoff` and `D2CpmdPot` gives `s6`, `alpha`,
-  `vdweps`, `symmetry`, after any functional was applied; `D4Pot` gives
-  `functional`, `charge`, `atm`, `periodic`.
+  `QSCPot` gives `cutoff`, `verlet_skin`, `periodic`, `stress`; `D2Pot` gives
+  `s6`, `d`, `sr`, `cutoff` and `D2CpmdPot` gives `s6`, `alpha`, `vdweps`,
+  `symmetry`, after any functional was applied; `D4Pot` gives `functional`,
+  `charge`, `atm`, `periodic`.
   `MullerBrownPot` gives `amplitude`, `a`, `b`, `c`, `x0` and `y0`.
   `EMTPot` gives `rasmussen`.
   `MEAMPot` gives `library`, `parameters`, `elements`, `atomic_numbers`,
@@ -19707,7 +19736,7 @@ config()
 evaluate(positions, atom_types, box, compute_stress=False)
 ```
 
-- Applies to :: rgpot.LJPot, rgpot.LJClusterPot, rgpot.MorsePot,
+- Applies to :: rgpot.LJPot, rgpot.LJClusterPot, rgpot.MorsePot, rgpot.QSCPot,
   rgpot.MullerBrownPot, rgpot.D2Pot, rgpot.D2CpmdPot, rgpot.SWPot,
   rgpot.EDIPPot, rgpot.LenoskyPot, rgpot.TersoffPot, rgpot.EAMAlPot,
   rgpot.EAMTablePot, rgpot.FeHePot, rgpot.CuH2Pot, rgpot.WaterHPot, rgpot.D3Pot,
@@ -19754,7 +19783,7 @@ cutoff
 evaluate_per_atom(positions, atom_types, box, compute_stress=False)
 ```
 
-- Applies to :: rgpot.LJPot, rgpot.LJClusterPot, rgpot.MorsePot,
+- Applies to :: rgpot.LJPot, rgpot.LJClusterPot, rgpot.MorsePot, rgpot.QSCPot,
   rgpot.EAMTablePot, rgpot.EMTPot
 - Inputs :: as `evaluate`.
 - Units :: as `evaluate`; `energies` and `virials` eV.
@@ -19802,7 +19831,7 @@ True True
 evaluate_batch(positions, atom_types, box, n_threads=0)
 ```
 
-- Applies to :: rgpot.LJPot, rgpot.LJClusterPot, rgpot.MorsePot,
+- Applies to :: rgpot.LJPot, rgpot.LJClusterPot, rgpot.MorsePot, rgpot.QSCPot,
   rgpot.MullerBrownPot, rgpot.D2Pot, rgpot.D2CpmdPot, rgpot.SWPot,
   rgpot.EDIPPot, rgpot.LenoskyPot, rgpot.TersoffPot, rgpot.EAMAlPot,
   rgpot.EAMTablePot, rgpot.FeHePot, rgpot.CuH2Pot, rgpot.WaterHPot, rgpot.D3Pot,
@@ -19850,7 +19879,7 @@ print(sorted(rows[0]), [r["energy"] for r in rows] == serial)
 hvp(positions, atom_types, box, direction, step=0.0, scheme='auto')
 ```
 
-- Applies to :: rgpot.LJPot, rgpot.LJClusterPot, rgpot.MorsePot,
+- Applies to :: rgpot.LJPot, rgpot.LJClusterPot, rgpot.MorsePot, rgpot.QSCPot,
   rgpot.MullerBrownPot, rgpot.D2Pot, rgpot.D2CpmdPot, rgpot.SWPot,
   rgpot.EDIPPot, rgpot.LenoskyPot, rgpot.TersoffPot, rgpot.EAMAlPot,
   rgpot.EAMTablePot, rgpot.FeHePot, rgpot.CuH2Pot, rgpot.WaterHPot, rgpot.D3Pot,
@@ -19867,7 +19896,7 @@ hvp(positions, atom_types, box, direction, step=0.0, scheme='auto')
   `"central"` displaces both ways, two force calls a product, second order in
   `step`.
   `"analytic"` uses the kernel's own product, available for `MorsePot`,
-  `MullerBrownPot`, `LJPot` and `CuH2Pot`.
+  `MullerBrownPot`, `LJPot`, `QSCPot` and `CuH2Pot`.
   `"ad"` uses the kernel's dual-number product, available for `LJPot`.
   `"exact"` is `"analytic"`, else `"ad"`, and never differences.
   `"auto"` is `"analytic"` when `has_analytic_hvp()` is true and `"forward"`
@@ -19926,7 +19955,7 @@ True True
 hvp_resolved(positions, atom_types, box, direction, step=0.0, scheme='auto')
 ```
 
-- Applies to :: rgpot.LJPot, rgpot.LJClusterPot, rgpot.MorsePot,
+- Applies to :: rgpot.LJPot, rgpot.LJClusterPot, rgpot.MorsePot, rgpot.QSCPot,
   rgpot.MullerBrownPot, rgpot.D2Pot, rgpot.D2CpmdPot, rgpot.SWPot,
   rgpot.EDIPPot, rgpot.LenoskyPot, rgpot.TersoffPot, rgpot.EAMAlPot,
   rgpot.EAMTablePot, rgpot.FeHePot, rgpot.CuH2Pot, rgpot.WaterHPot, rgpot.D3Pot,
@@ -19946,7 +19975,7 @@ hvp_resolved(positions, atom_types, box, direction, step=0.0, scheme='auto')
 hessian(positions, atom_types, box, scheme, step=0.0)
 ```
 
-- Applies to :: rgpot.LJPot, rgpot.LJClusterPot, rgpot.MorsePot,
+- Applies to :: rgpot.LJPot, rgpot.LJClusterPot, rgpot.MorsePot, rgpot.QSCPot,
   rgpot.MullerBrownPot, rgpot.D2Pot, rgpot.D2CpmdPot, rgpot.SWPot,
   rgpot.EDIPPot, rgpot.LenoskyPot, rgpot.TersoffPot, rgpot.EAMAlPot,
   rgpot.EAMTablePot, rgpot.FeHePot, rgpot.CuH2Pot, rgpot.WaterHPot, rgpot.D3Pot,
@@ -19979,7 +20008,7 @@ The Hessians follow `rgpot_potential_hessian`; see the
 hvp_centre(positions, atom_types, box)
 ```
 
-- Applies to :: rgpot.LJPot, rgpot.LJClusterPot, rgpot.MorsePot,
+- Applies to :: rgpot.LJPot, rgpot.LJClusterPot, rgpot.MorsePot, rgpot.QSCPot,
   rgpot.MullerBrownPot, rgpot.D2Pot, rgpot.D2CpmdPot, rgpot.SWPot,
   rgpot.EDIPPot, rgpot.LenoskyPot, rgpot.TersoffPot, rgpot.EAMAlPot,
   rgpot.EAMTablePot, rgpot.FeHePot, rgpot.CuH2Pot, rgpot.WaterHPot, rgpot.D3Pot,
@@ -20001,7 +20030,7 @@ hvp_centre(positions, atom_types, box)
 invalidate_hvp()
 ```
 
-- Applies to :: rgpot.LJPot, rgpot.LJClusterPot, rgpot.MorsePot,
+- Applies to :: rgpot.LJPot, rgpot.LJClusterPot, rgpot.MorsePot, rgpot.QSCPot,
   rgpot.MullerBrownPot, rgpot.D2Pot, rgpot.D2CpmdPot, rgpot.SWPot,
   rgpot.EDIPPot, rgpot.LenoskyPot, rgpot.TersoffPot, rgpot.EAMAlPot,
   rgpot.EAMTablePot, rgpot.FeHePot, rgpot.CuH2Pot, rgpot.WaterHPot, rgpot.D3Pot,
@@ -20018,7 +20047,7 @@ invalidate_hvp()
 hvp_counts()
 ```
 
-- Applies to :: rgpot.LJPot, rgpot.LJClusterPot, rgpot.MorsePot,
+- Applies to :: rgpot.LJPot, rgpot.LJClusterPot, rgpot.MorsePot, rgpot.QSCPot,
   rgpot.MullerBrownPot, rgpot.D2Pot, rgpot.D2CpmdPot, rgpot.SWPot,
   rgpot.EDIPPot, rgpot.LenoskyPot, rgpot.TersoffPot, rgpot.EAMAlPot,
   rgpot.EAMTablePot, rgpot.FeHePot, rgpot.CuH2Pot, rgpot.WaterHPot, rgpot.D3Pot,
@@ -20037,7 +20066,7 @@ hvp_counts()
 reset_hvp_counts()
 ```
 
-- Applies to :: rgpot.LJPot, rgpot.LJClusterPot, rgpot.MorsePot,
+- Applies to :: rgpot.LJPot, rgpot.LJClusterPot, rgpot.MorsePot, rgpot.QSCPot,
   rgpot.MullerBrownPot, rgpot.D2Pot, rgpot.D2CpmdPot, rgpot.SWPot,
   rgpot.EDIPPot, rgpot.LenoskyPot, rgpot.TersoffPot, rgpot.EAMAlPot,
   rgpot.EAMTablePot, rgpot.FeHePot, rgpot.CuH2Pot, rgpot.WaterHPot, rgpot.D3Pot,
@@ -20055,7 +20084,7 @@ reset_hvp_counts()
 has_analytic_hvp()
 ```
 
-- Applies to :: rgpot.LJPot, rgpot.LJClusterPot, rgpot.MorsePot,
+- Applies to :: rgpot.LJPot, rgpot.LJClusterPot, rgpot.MorsePot, rgpot.QSCPot,
   rgpot.MullerBrownPot, rgpot.D2Pot, rgpot.D2CpmdPot, rgpot.SWPot,
   rgpot.EDIPPot, rgpot.LenoskyPot, rgpot.TersoffPot, rgpot.EAMAlPot,
   rgpot.EAMTablePot, rgpot.FeHePot, rgpot.CuH2Pot, rgpot.WaterHPot, rgpot.D3Pot,
@@ -20064,8 +20093,8 @@ has_analytic_hvp()
 - Units :: none.
 - Outputs :: `True` when the kernel has its own Hessian-vector product, so
   `scheme`'auto'= uses it.
-  Of these classes `MorsePot`, `MullerBrownPot`, `LJPot` and `CuH2Pot` return
-  `True`.
+  Of these classes `MorsePot`, `MullerBrownPot`, `LJPot`, `QSCPot` and `CuH2Pot`
+  return `True`.
   The query is read-only and reads `primary().caps()`, as for `caps()`.
 - Errors :: none.
 
@@ -20075,7 +20104,7 @@ has_analytic_hvp()
 derivative_caps()
 ```
 
-- Applies to :: rgpot.LJPot, rgpot.LJClusterPot, rgpot.MorsePot,
+- Applies to :: rgpot.LJPot, rgpot.LJClusterPot, rgpot.MorsePot, rgpot.QSCPot,
   rgpot.MullerBrownPot, rgpot.D2Pot, rgpot.D2CpmdPot, rgpot.SWPot,
   rgpot.EDIPPot, rgpot.LenoskyPot, rgpot.TersoffPot, rgpot.EAMAlPot,
   rgpot.EAMTablePot, rgpot.FeHePot, rgpot.CuH2Pot, rgpot.WaterHPot, rgpot.D3Pot,
@@ -20098,7 +20127,7 @@ derivative_caps()
 derivative_counts()
 ```
 
-- Applies to :: rgpot.LJPot, rgpot.LJClusterPot, rgpot.MorsePot,
+- Applies to :: rgpot.LJPot, rgpot.LJClusterPot, rgpot.MorsePot, rgpot.QSCPot,
   rgpot.MullerBrownPot, rgpot.D2Pot, rgpot.D2CpmdPot, rgpot.SWPot,
   rgpot.EDIPPot, rgpot.LenoskyPot, rgpot.TersoffPot, rgpot.EAMAlPot,
   rgpot.EAMTablePot, rgpot.FeHePot, rgpot.CuH2Pot, rgpot.WaterHPot, rgpot.D3Pot,
@@ -20196,6 +20225,21 @@ native_psi()
 - Errors :: none.
 
 ### Class-specific members
+
+#### `rgpot.QSCPot.set_element_parameter`
+
+```python
+set_element_parameter(z, n, m, epsilon, c, a)
+```
+
+- Inputs :: `z` (atomic number, integer), `n` (repulsive exponent), `m` (density
+  exponent), `epsilon` (energy scale), `c` (embedding coefficient) and `a`
+  (lattice length scale).
+- Units :: `epsilon` eV; `a` Angstrom; `z`, `n`, `m` and `c` dimensionless.
+- Outputs :: `None`; adds or replaces the Quantum Sutton-Chen parameter row of
+  atomic number `z` and drops any cached Hessian-vector centre.
+- Errors :: `ValueError` when `z < 1`, `n < 1`, `m < 1`, when `epsilon`, `c` or
+  `a` is not positive, or when any parameter is not finite.
 
 #### `rgpot.ExprPot.expression`
 
@@ -22200,7 +22244,8 @@ A force-only call does none of that work.
   `MEAM`, `ORCA`, `Engine` and `ORCAC` follow `D2Cpmd`, `LepsCollinear` follows
   `ORCAC`, `QMC` follows `LepsCollinear`, `Buckingham` follows `QMC`, `Born`
   follows `Buckingham`, `Mie` follows `Born`, `StillingerWeber` follows `Mie`,
-  and `GPR` follows `StillingerWeber`.
+  `GPR` follows `StillingerWeber`,
+  and `QSC` follows `GPR`.
 - Errors :: none.
 
 Every enumerator is declared in every build; whether the potential behind it is
@@ -22554,8 +22599,8 @@ URL: https://rgpot.rgoswami.me/reference/cpp_potentials.html
 
 Every potential derives from `rgpot::Potential<Derived>`, which derives from
 `rgpot::PotentialBase`.
-Energies are eV, lengths are Angstrom and forces are eV/Angstrom unless an entry
-says otherwise.
+Energies are eV.
+Lengths are Angstrom and forces are eV/Angstrom unless an entry says otherwise.
 This page lists the constructors, their configuration structs and the members
 each class adds.
 The members every potential inherits (`forceImpl`, `forceBatch`, `caps`,
@@ -23106,6 +23151,20 @@ class.
   below 1, when `a` is not positive, when `epsilon`, `c` or `cutoff` is not
   finite, and when `periodic` is set with a `cutoff` that is not positive.
 
+#### `rgpot::QSCConfig`
+
+- Inputs :: `cutoff` (truncation distance, default 8.0; 0 or less keeps every
+  pair), `verlet_skin` (Verlet neighbour-list skin, default 0.5), `periodic`
+  (sum periodic images inside the cutoff, default true), `stress` (write the
+  Cauchy stress, default false).
+- Units :: `cutoff` and `verlet_skin` in Angstrom; `periodic` and `stress` are
+  boolean flags.
+- Outputs :: the parameters of `rgpot::QSCPot`.
+- Errors :: the constructor throws
+  `std::invalid_argument` when `cutoff` or `verlet_skin` is not finite, when
+  `verlet_skin` is negative, and when `periodic` is set with a `cutoff` that is
+  not positive.
+
 #### `rgpot::EAMCellConfig`
 
 - Inputs :: none; the struct has no fields.
@@ -23303,7 +23362,7 @@ A sentence after the fields names a class whose behaviour differs in detail.
 - Applies to :: rgpot::BornPot, rgpot::BuckinghamPot, rgpot::D2CpmdPot,
   rgpot::D2Pot, rgpot::EAMPot, rgpot::EAMTablePot, rgpot::EMTPot,
   rgpot::ExprPot, rgpot::LJClusterPot, rgpot::LJPot, rgpot::MEAMPot,
-  rgpot::MiePot, rgpot::MorsePot, rgpot::SPCEPot, rgpot::StillingerWeberPot,
+  rgpot::MiePot, rgpot::MorsePot, rgpot::QSCPot, rgpot::SPCEPot, rgpot::StillingerWeberPot,
   rgpot::StillingerWeberSi, rgpot::SuttonChenPot, rgpot::TIP4PPot,
   rgpot::TIP4PPtPot, rgpot::TersoffSiC, rgpot::ZBLPot,
   rgpot::fortranpots::CuH2Pot, rgpot::fortranpots::EAMAlPot,
@@ -23336,7 +23395,7 @@ void setNeighbourMode(nlist::Mode mode) noexcept;
 ```
 
 - Applies to :: rgpot::EAMPot, rgpot::EAMTablePot, rgpot::LJClusterPot,
-  rgpot::LJPot, rgpot::MorsePot, rgpot::StillingerWeberPot,
+  rgpot::LJPot, rgpot::MorsePot, rgpot::QSCPot, rgpot::StillingerWeberPot,
   rgpot::StillingerWeberSi, rgpot::SuttonChenPot, rgpot::TersoffSiC,
   rgpot::ZBLPot
 - Inputs :: `mode`: `nlist::Mode::Stored` keeps a Verlet list of candidate
@@ -23363,7 +23422,7 @@ void forcePerAtom(const ForceInput &in, ForceOut *out, const PerAtomOut &atoms) 
 
 - Applies to :: rgpot::BornPot, rgpot::BuckinghamPot, rgpot::EAMTablePot,
   rgpot::EMTPot, rgpot::LJClusterPot, rgpot::LJPot, rgpot::MiePot,
-  rgpot::MorsePot, rgpot::StillingerWeberPot, rgpot::SuttonChenPot,
+  rgpot::MorsePot, rgpot::QSCPot, rgpot::StillingerWeberPot, rgpot::SuttonChenPot,
   rgpot::ZBLPot
 - Inputs :: `in` and `out` as for `forceImpl`; `atoms.energy` (nAtoms doubles or
   null) and `atoms.virial` (6 * nAtoms doubles or null).
@@ -23399,7 +23458,7 @@ thirds.
 ```
 
 - Applies to :: rgpot::BornPot, rgpot::BuckinghamPot, rgpot::EAMTablePot,
-  rgpot::LJPot, rgpot::MiePot, rgpot::MorsePot, rgpot::StillingerWeberPot,
+  rgpot::LJPot, rgpot::MiePot, rgpot::MorsePot, rgpot::QSCPot, rgpot::StillingerWeberPot,
   rgpot::StillingerWeberSi, rgpot::SuttonChenPot, rgpot::TersoffSiC
 - Inputs :: none.
 - Units :: `cutoff` in the length unit of the potential: Angstrom for
@@ -23433,8 +23492,8 @@ thirds.
 `rgpot::LJPot` and `rgpot::MorsePot` return their cutoff with `pairwise` set,
 and 0 when the cutoff is 0 or less.
 `rgpot::MiePot` returns its cutoff with `pairwise` set.
-`rgpot::SuttonChenPot` and `rgpot::EAMTablePot` return their cutoff as a
-many-body range with `densities` 1.
+`rgpot::SuttonChenPot`, `rgpot::QSCPot` and `rgpot::EAMTablePot` return their
+cutoff as a many-body range with `densities` 1.
 `rgpot::SuttonChenPot` returns 0 when its cutoff is 0 or less, since it then
 keeps every pair.
 `rgpot::StillingerWeberSi` returns `kCut * kSigma` with `full` set and `reach` 2.
@@ -23456,7 +23515,7 @@ equals the cutoff.
 void densityStage(const HalfList &list, double *densities) const;
 ```
 
-- Applies to :: rgpot::EAMTablePot, rgpot::SuttonChenPot
+- Applies to :: rgpot::EAMTablePot, rgpot::QSCPot, rgpot::SuttonChenPot
 - Inputs :: `list`, a `rgpot::HalfList` from `CppCore/rgpot/Staged.hpp`.
   It holds the positions and atomic numbers of the host's `nOwned` atoms
   followed by their copies, `nAtoms` in all, and a half neighbour list over the
@@ -23464,8 +23523,9 @@ void densityStage(const HalfList &list, double *densities) const;
   `densities` holds `locality().densities` values per atom for all `nAtoms`
   atoms, zeroed by the caller.
 - Units :: positions in the length unit of the potential.
-  The densities are those of the table for `rgpot::EAMTablePot` and sums of
-  \((a/r)^m\) for `rgpot::SuttonChenPot`.
+  The densities are those of the table for `rgpot::EAMTablePot`, sums of
+  \((a_{ab}/r)^{m_{ab}}\) for `rgpot::QSCPot` and sums of \((a/r)^m\) for
+  `rgpot::SuttonChenPot`.
 - Outputs :: adds the density of each listed pair to its row atom, and to the
   other atom when that one is owned or `list.newton` is set.
   Pairs beyond the cutoff are skipped, so a list built with a skin works.
@@ -23474,6 +23534,9 @@ void densityStage(const HalfList &list, double *densities) const;
   its copies.
 - Errors :: `rgpot::EAMTablePot` throws `std::invalid_argument` when a pair
   within the cutoff has an atomic number in no element line.
+  `rgpot::QSCPot` throws `std::invalid_argument` when `list.atmnrs` is null and
+  `list.nAtoms > 0`, or when a pair within the cutoff has an atomic number not
+  in the element table.
   `rgpot::SuttonChenPot` throws nothing.
 
 `rgpot::LJPot` and `rgpot::MorsePot` have no densities; their `densityStage` is
@@ -23487,7 +23550,7 @@ void forceStage(const HalfList &list, const double *densities, double *forces,
 ```
 
 - Applies to :: rgpot::EAMTablePot, rgpot::LJPot, rgpot::MorsePot,
-  rgpot::SuttonChenPot
+  rgpot::QSCPot, rgpot::SuttonChenPot
 - Inputs :: `list` as for `.densityStage`, and `densities` after the host
   completed them; the pair potentials do not read `densities`.
   `forces` holds 3 * nAtoms doubles, and `tally` is a `rgpot::StageTally` or
@@ -23509,6 +23572,12 @@ void forceStage(const HalfList &list, const double *densities, double *forces,
   element line.
   Every class with a staged evaluation throws `std::domain_error` for two listed
   atoms on one point, the many-body potentials from `densityStage`.
+  `rgpot::QSCPot` throws `std::invalid_argument` when `list.atmnrs` is null and
+  `list.nAtoms > 0`, or when a pair within the cutoff or with a tally an owned
+  atom has an atomic number not in the element table.
+  The other classes throw nothing.
+
+`rgpot::LJPot` sets `tally->energy` to NaN when two listed atoms coincide.
 
 #### `.listReused`
 
@@ -23517,8 +23586,8 @@ void forceStage(const HalfList &list, const double *densities, double *forces,
 ```
 
 - Applies to :: rgpot::EAMPot, rgpot::EAMTablePot, rgpot::LJClusterPot,
-  rgpot::LJPot, rgpot::MorsePot, rgpot::SuttonChenPot, rgpot::TersoffSiC,
-  rgpot::ZBLPot
+  rgpot::LJPot, rgpot::MorsePot, rgpot::QSCPot, rgpot::SuttonChenPot,
+  rgpot::TersoffSiC, rgpot::ZBLPot
 - Inputs :: none.
 - Units :: none.
 - Outputs :: true when the last force call kept the Verlet list, because no atom
@@ -24319,6 +24388,104 @@ void setPairTermLimit(std::size_t pairs) noexcept;
   The default is `PairTerms<3>::kDefaultLimit` (1398101 pairs, which is 32 MiB
   of two-pass `PairTerms<3>` storage at 24 bytes per pair), and 0 skips the
   three-phase path and keeps no two-pass terms.
+- Errors :: none.
+
+#### `rgpot::QSCPot`
+
+```cpp
+QSCPot();
+explicit QSCPot(const QSCConfig &c);
+```
+
+- Inputs :: a `rgpot::QSCConfig`.
+- Units :: energy in eV, lengths in Angstrom, forces in
+  eV/Angstrom, stress in eV/Angstrom^3.
+- Outputs :: the multi-element Quantum Sutton-Chen energy, analytic forces,
+  optional Cauchy stress and exact analytic Hessian-vector product, with no
+  energy shift at the cutoff.
+  The default element table covers Ni (28), Cu (29), Rh (45), Pd (46), Ag (47),
+  Ir (77), Pt (78) and Au (79).
+  A periodic call sums every image inside the cutoff, including self-images; it
+  is not limited to one minimum image when the cutoff exceeds half the cell.
+  With `periodic` false the cell is not used to fold pairs.
+  With `stress` set the force call writes the stress when the cell volume is
+  positive.
+  Mixtures follow the published equations and do not reproduce eOn; pure
+  elements do.
+  See [Quantum Sutton-Chen potential](https://rgpot.rgoswami.me/reference/qsc.html).
+- Errors :: the errors of `rgpot::QSCConfig`.
+  The force call throws `std::invalid_argument` for a null `ForceOut`, for a
+  null position, atomic-number or force buffer when `nAtoms > 0`, for a
+  non-finite coordinate, for an atomic number not in the element table, and when
+  `periodic` is set and the cell has no positive volume.
+  Coincident atoms within the cutoff throw `std::domain_error`.
+
+Parameter source: Qi, Cagin, Kimura and Goddard, Phys.
+Rev. B 59, 3527 (1999),
+doi:10.1103/PhysRevB.59.3527, and the fcc alloy mixing rules of Rafii-Tabar and Sutton, Philos. Mag. Lett. 63, 217 (1991), doi:10.1080/09500839108205994.
+Reference value: a copper dimer at `r = 3.6030` Angstrom is -0.9770461806 eV,
+and the copper fcc crystal at the `2 a` cutoff is -3.519583146896 eV/atom.
+
+#### `rgpot::QSCPot::config`
+
+```cpp
+[[nodiscard]] const QSCConfig &config() const noexcept;
+```
+
+- Inputs :: none.
+- Units :: as in `rgpot::QSCConfig`.
+- Outputs :: the `rgpot::QSCConfig` the instance was built with.
+- Errors :: none.
+
+#### `rgpot::QSCPot::setElementParameter`
+
+```cpp
+void setElementParameter(int z, double n, double m, double epsilon, double c,
+                         double a);
+```
+
+- Inputs :: `z` (atomic number), `n` (repulsive exponent), `m` (density
+  exponent), `epsilon` (energy scale), `c` (embedding coefficient) and `a`
+  (lattice length scale).
+- Units :: `epsilon` in eV, `a` in Angstrom; `z`, `n`, `m` and `c` are
+  dimensionless.
+- Outputs :: adds or replaces the element row of `z` and updates `paramsKey()`.
+- Errors :: throws `std::invalid_argument` when `z < 1`, when `n < 1` or
+  `m < 1`, when `epsilon`, `c` or `a` is not positive, or when any parameter is
+  not finite.
+  The change reaches this instance and the replicas made by `sharedReplica`, and
+  no copy made by the copy constructor or copy assignment.
+
+#### `rgpot::QSCPot` copy and move
+
+```cpp
+QSCPot(const QSCPot &other);
+QSCPot &operator=(const QSCPot &other);
+QSCPot(QSCPot &&other) = default;
+QSCPot &operator=(QSCPot &&other) = default;
+```
+
+- Inputs :: the potential to copy or move from.
+- Units :: none.
+- Outputs :: a copy has its own parameter table, holding the elements of the
+  original at the time of the copy, so `setElementParameter` on either one does
+  not change the other.
+  A move takes the table along, and the moved-from object can be destroyed,
+  assigned to, or copied.
+- Errors :: none.
+
+#### `rgpot::QSCPot::sharedReplica`
+
+```cpp
+[[nodiscard]] QSCPot sharedReplica();
+```
+
+- Inputs :: none.
+- Units :: none.
+- Outputs :: a potential backed by the same parameter table, for a host that
+  keeps one instance per thread: `setElementParameter` on any of them reaches
+  all of them, and `paramsKey()` agrees.
+  Each replica has its own neighbour list and counters.
 - Errors :: none.
 
 #### `rgpot::EMTPot`
@@ -35241,7 +35408,7 @@ potential from the params message) and `rgpot::engine::backend_name`.
 | `libuma_engine` | `UmaParams` | `uma` | the UMA package at `modelPath`; a `checkpointSha256` has to equal the digest that the package records |
 | `libmetatomic_engine` | `MetatomicParams` | `metatomic` | the metatomic model at `modelPath`; `create` refuses `outputs` other than `energy` |
 | `libxtb_engine` | `BuiltinParams` | `xtb` | GFN-xTB with the settings of `config.xtb`, or GFN2-xTB with the `XTBConfig` defaults; `name` is empty or `xtb` |
-| `libclassical_engine` | `BuiltinParams` | `classical` | `name` `lj`, `ljcluster`, `morse`, `zbl`, `eckart`, `muller_brown`, `modified_muller_brown`, `leps_hh2`, `leps_hcl2`, `leps_fh2`, `double_well`, `coupled_proton_well` and (when built with CBE) `cbe`; with the water kernels `tip4p`, `spce`, `tip4p_pt`; with the Fortran kernels `sw`, `edip`, `lenosky`, `tersoff`, `eamal`, `fehe`, `cuh2`, `waterh`; `lj` and `ljcluster` read `config.lj`, `morse` reads `config.morse`, `zbl` reads `config.zbl` and `muller_brown` reads `config.mullerBrown`, where an empty list keeps that parameter's default; the others have no settings |
+| `libclassical_engine` | `BuiltinParams` | `classical` | `name` `lj`, `ljcluster`, `morse`, `zbl`, `qsc`, `eckart`, `muller_brown`, `modified_muller_brown`, `leps_hh2`, `leps_hcl2`, `leps_fh2`, `double_well`, `coupled_proton_well` and (when built with CBE) `cbe`; with the water kernels `tip4p`, `spce`, `tip4p_pt`; with the Fortran kernels `sw`, `edip`, `lenosky`, `tersoff`, `eamal`, `fehe`, `cuh2`, `waterh`; `lj` and `ljcluster` read `config.lj`, `morse` reads `config.morse`, `zbl` reads `config.zbl` and `muller_brown` reads `config.mullerBrown`, where an empty list keeps that parameter's default; the others have no settings |
 | `libdxtb_engine` | `BuiltinParams` | `dxtb` | dxtb 0.4.0 GFN1/GFN2-xTB; `config.xtb` supplies method (`gfn1`, `gfn1-xtb`, `gfn2` or `gfn2-xtb`), charge, unpaired electrons, SCF iterations, accuracy and electronic temperature; `set_charge_spin` returns 3 for a spin below 1 |
 | `libcomposite_engine` | `CompositeParams` | `composite` | a weighted sum: each `CompositeTerm` names its child with a `PotentialSpec`, the `builtin` arm for `lj`, `morse`, `zbl`, `d2`, `d2cpmd`, `d4` (on a build with dftd4) and a nested `composite` (with their config arms) or the `cpmd` arm; a disabled term is not built |
 | `libmopac_engine` | `BuiltinParams` | `mopac` | MOPAC; `name` is empty or `mopac`, `library` is the path of `libmopacc`, and `config.mopac` has `charge`, `spin`, `model`, `tolerance`, `maxTime` and `enginePath`; `create` refuses its other fields |
@@ -43497,6 +43664,199 @@ int rgpot_sutton_chen_scales(const rgpot_sc_config *cfg,
 
 ---
 
+# Quantum Sutton-Chen potential
+
+Source: docs/orgmode/reference/qsc.org
+URL: https://rgpot.rgoswami.me/reference/qsc.html
+
+`QSCPot` (`PotType::QSC`) evaluates the multi-element Quantum Sutton-Chen (Q-SC)
+many-body potential of Qi, Cagin, Kimura and Goddard, Physical Review B 59, 3527
+(1999).
+
+doi:10.1103/PhysRevB.59.3527
+
+Eqs. (1a) to (1c) use the combination rules of Eq. (2).
+Rafii-Tabar and Sutton give those rules in Philosophical Magazine Letters 63,
+217 (1991).
+
+doi:10.1080/09500839108205994
+
+```
+E = sum_{i < j} epsilon_ab * (a_ab / r_ij)^(n_ab)
+    - sum_i c_a * epsilon_aa * sqrt(rho_i)
+rho_i = sum_{j != i} (a_ab / r_ij)^(m_ab)
+```
+
+where `a` is the species of atom `i` and `b` is the species of atom `j`.
+For unlike species `a !` b= the pair parameters follow Eq. (2) of the paper:
+
+```
+epsilon_ab = sqrt(epsilon_a * epsilon_b)
+a_ab = (a_a + a_b) / 2
+n_ab = (n_a + n_b) / 2
+m_ab = (m_a + m_b) / 2
+```
+
+The density term uses the mixed `a_ab` and `m_ab` exactly like the repulsive
+term, so each pair adds the same amount to `rho_i` and `rho_j`.
+There is no combination rule for `c`: it belongs to the atom whose density is
+evaluated.
+The quantum correction of the Q-SC force field sits in the fitted parameters
+(they include the zero-point energy), so the functional form is that of
+Sutton-Chen and the energy has no extra term.
+The repulsive and density exponents `n_ab` and `m_ab` can be half-integers on an
+alloy pair such as copper and silver, where `n_Cu = 10` and `n_Ag = 11` give
+`n_CuAg = 10.5`.
+The paper truncates each pair at `2 a_ab`; `QSCConfig::cutoff` is one global
+distance instead.
+
+### Parameter table and reference values
+
+The default table carries the eight fcc transition-metal rows fitted with
+zero-point quantum corrections.
+The Ni and Cu rows are Table I of Qi, Cagin, Kimura and Goddard, Physical Review
+B 59, 3527 (1999),
+doi:10.1103/PhysRevB.59.3527. The other rows follow the eight-metal table of Ozdemir Kart, Tomak, Uludogan and Cagin, Journal of Non-Crystalline Solids 337, 101 (2004), doi:10.1016/j.jnoncrysol.2004.03.121,
+Table 1, as tabulated in eOn `client/potentials/QSC/Parameters.h`.
+Two rows differ from eOn's table or from Table I and are recorded here so that
+nobody has to rediscover them. eOn lists `a` = 3.5200 Angstrom for Cu; Table I
+gives 3.6030, which is used.
+Table I prints a different Ag row (epsilon 0.0040072 eV, c 94.948); the table
+below keeps the eight-metal values for Ag.
+
+| Metal |  Z |  n | m | epsilon (eV) |       c | a (Angstrom) | Published E_coh (eV) | fcc energy at 2a (eV/atom) |
+|-------|----|----|---|--------------|---------|--------------|----------------------|----------------------------|
+| Ni    | 28 | 10 | 5 |    0.0073767 |  84.745 |       3.5157 |                 4.48 |            -4.475613277589 |
+| Cu    | 29 | 10 | 5 |    0.0057921 |  84.843 |       3.6030 |                 3.52 |            -3.519583146896 |
+| Rh    | 45 | 13 | 5 |    0.0024612 | 305.499 |       3.7984 |                 5.78 |            -5.784242765216 |
+| Pd    | 46 | 12 | 6 |    0.0032864 | 148.205 |       3.8813 |                 3.92 |            -3.916719132725 |
+| Ag    | 47 | 11 | 6 |    0.0039450 |  96.524 |       4.0691 |                 2.97 |            -2.970491740121 |
+| Ir    | 77 | 13 | 6 |    0.0037674 | 224.815 |       3.8344 |                 6.97 |            -6.968651001492 |
+| Pt    | 78 | 11 | 7 |    0.0097894 |  71.336 |       3.9163 |                 5.86 |            -5.862273780458 |
+| Au    | 79 | 11 | 8 |    0.0078052 |  53.581 |       4.0651 |                 3.83 |            -3.826503292017 |
+
+A homonuclear dimer at separation `r = a` has energy `epsilon * (1 - 2 c)` and a
+force `epsilon * (m * c - n) / a` on the atom at the origin toward its partner.
+The energies are -1.2429001830 eV for nickel and -0.9770461806 eV for copper;
+the forces are 0.8680846510 and 0.6658825150
+eV/Angstrom. `QSCPotTest` checks all eight homonuclear dimers to 1e-14 eV and all eight fcc crystals at the paper's `2 a` cutoff (8 neighbour shells, 140 neighbours) to 1e-11 eV/atom.
+`setElementParameter` overrides an existing element or adds a new atomic number.
+With the reduced 10-8 parameters of Sutton and Chen, Philosophical Magazine
+Letters 61, 139 (1990), doi:10.1080/09500839008206493, `QSCPot` reproduces the
+deposited Doye and Wales `Pt38` (-10117.2454) and `Pt75` (-20431.3452) minima
+and matches `SuttonChenPot` bit for bit.
+
+### Reference data and cross-checks
+
+Three kinds of data back the tests, all generated by scripts under
+`scripts/qsc_reference/` and stored in `CppCore/tests/data/qsc/`.
+Each data file starts with a header that records how it was made.
+
+- `eon_pure.dat` holds energies and forces (and no stress) of the real eOn `QSC`
+  class from the source snapshot pinned by its generator, for pure elements
+  only: dimers and 15-atom clusters of all eight metals, and 108-atom periodic
+  cells of Ni, Cu, Ag and Au.
+  `gen_eon_pure.py` builds eOn's own `client/potentials/QSC/QSC.cpp` with a
+  small driver (`eon_qsc_driver.cpp`), checks that `-O0` and `-O2` builds agree
+  bit for bit, and records the compiler and the full compile line.
+  The Cu `a` value is overridden with `set_qsc_parameter` to the Table I value.
+  `QSCPotTest` and `tests/python/test_qsc_reference.py` compare `QSCPot` with it
+  to 1e-12 relative, and the file agrees with the published equations to about
+  1e-15.
+- `oracle_mixtures.dat` holds energies, forces and the six stress components of mixtures from `qsc_oracle.py`.
+  The oracle evaluates Eqs. (1a) to (1c) and (2) of the paper in 50-digit
+  `decimal` arithmetic, sums every periodic image inside the cutoff, and checks
+  its analytic forces and stress against central differences in the same
+  arithmetic (energy for forces, strain for stress).
+  It has six unlike dimers, a 19-atom eight-metal cluster, and an orthorhombic
+  and a triclinic periodic cell of 108 atoms.
+- `lammps_crosscheck.py` compares the same mixture data with LAMMPS `pair_style eam/fs` tables, which can hold this potential because the density may depend on the element pair (`eam/alloy`
+  cannot).
+  Table interpolation limits the agreement: energies match to 3e-13 relative,
+  forces to 2e-8 and stresses to 1.3e-9.
+  It needs LAMMPS and is not part of the test suite.
+
+The derivative checks in `QSCPotTest` (central differences of the energy against
+the forces, of the energy against strain for the stress, and the per-atom virial
+sum) run on the mixtures as well.
+
+### Mixtures differ from eOn
+
+The pinned eOn QSC implementation does not evaluate the equations above for
+mixed-species systems, and the mixture tests make no comparison with it.
+Pure elements agree with eOn to rounding; mixtures do not, for two separate
+reasons.
+
+1. Parameter caching.
+   In `QSC::energy` (`QSC.cpp` lines 137 to 157) and `QSC::force` (lines 203 to
+   223),
+   `p_ii` is refreshed only when the species of atom `i` differs from the previous atom, and `p_ij`
+   and `p_jj` are refreshed only when the species of neighbour `j` differs from
+   the previous neighbour, whatever the atom `i` is.
+   A pair parameter depends on both species, so `p_ij` goes stale whenever `i`
+   changes species while the last neighbour keeps its own; the three variables
+   are also uninitialised locals, so their value on a skipped refresh is
+   whatever the stack held.
+   A pure element never changes species and is not affected.
+2. Density term. eOn adds `(a_j / r)^m_j` (the neighbour's own parameters,
+   `p_jj` and `p_ii` at lines 160 to 163) to the density, where Eq. (1c) uses
+   `(a_ij / r)^m_ij`.
+   This changes every unlike pair, with or without the caching problem.
+
+Both effects were measured with `scripts/qsc_reference/eon_mixture_probe.py`,
+which runs the pinned eOn implementation, a copy of it without the caching, and
+the oracle with either density rule on the orthorhombic mixtures.
+Against the equations above the largest energy deviation of eOn is 0.19 eV on a
+Cu-Ag dimer, 5.0 eV on the 19-atom cluster and 90 eV on the 108-atom cell.
+Removing the caching changes the cluster by 0.007 eV and the cell by 4.4 eV;
+with the caching removed and the neighbour density rule, the copy of eOn matches
+the oracle's neighbour-rule evaluation to 2e-13 eV in energy and 1e-14
+eV/Angstrom in force.
+`QSCPot` therefore follows the published equations, and its mixtures are not
+expected to equal eOn's.
+
+### Neighbour list, stress, staging and Hessian-vector products
+
+The default cutoff is 8.0 Angstrom and the default `QSCConfig::verlet_skin` is
+0.5 Angstrom.
+When the cutoff fits inside one minimum image, pairs come from
+`rgpot::nlist::Neighbours`; a streaming list uses no skin.
+When the cutoff reaches beyond half a cell height, `QSCPot` sums every periodic
+image inside the cutoff, including images of an atom with itself.
+A cutoff of 0 or less with `periodic` false keeps every pair.
+With `QSCConfig::stress` set, `forceImpl` writes the Cauchy stress of Thompson,
+Plimpton and Mattson, Journal of Chemical Physics 131, 154107 (2009),
+doi:10.1063/1.3245303.
+`forcePerAtom` splits each pair energy and virial half to each atom and puts the
+embedding energy on its own atom.
+`locality`, `densityStage` and `forceStage` evaluate a domain-decomposed host's
+half list by exchanging one scalar density `rho_i` per atom.
+`hessianVectorImpl` evaluates the exact analytic second-derivative product `H v`
+in two passes over the pairs, including the embedding curvature term
+`F''(rho_i) (d rho_i / dt)`, with zero force calls.
+
+```cpp
+#include <cstdio>
+
+#include "rgpot/QSC/QSCPot.hpp"
+
+int main() {
+  rgpot::QSCPot pot({.cutoff = 8.0, .periodic = false});
+  const double pos[6] = {0.0, 0.0, 0.0, 2.65, 0.0, 0.0};
+  const int z[2] = {29, 47};
+  const double box[9] = {30.0, 0.0, 0.0, 0.0, 30.0, 0.0, 0.0, 0.0, 30.0};
+  double forces[6] = {};
+  rgpot::ForceInput in{2, pos, z, box};
+  rgpot::ForceOut out{};
+  out.F = forces;
+  pot.forceImpl(in, &out);
+  std::printf("Cu-Ag dimer energy: %.6f eV\n", out.energy);
+  return 0;
+}
+```
+
+---
+
 # Gupta and reduced cluster kernels
 
 Source: docs/orgmode/reference/gupta.org
@@ -44646,6 +45006,7 @@ Options come as `key value` pairs separated by spaces.
 | `Born`            | `A`, `rho`, `sigma`, `C`, `D`, `cutoff`, `shift`, `table`                | yes    |
 | `Mie`             | `epsilon`, `sigma`, `n`, `m`, `cutoff`, `shift`, `table`                 | yes    |
 | `SuttonChen`      | `preset` (`platinum` or `gold`), `epsilon`, `c`, `a`, `n`, `m`, `cutoff` | yes    |
+| `QSC`             | `cutoff`, `verlet_skin`                                                  | yes    |
 | `MEAM`            | `library`, `parameters`, `elements`, `periodic`, `stress`                | yes    |
 | `EAMTable`        | `file`, `format` (`funcfl`, `setfl` or `fs`), `skin`                     | yes    |
 | `SWSi1985`        | none                                                                     | yes    |
@@ -44697,6 +45058,7 @@ Without `format`, the suffix decides: `.eam.alloy` or `.setfl` is `setfl`,
 The host asks for the stress because `caps().stress` is true.
 Their config stress flag stays off, so a force-only call skips the virial.
 `MEAM` is built periodic and with stress on.
+`QSC` is built periodic and with stress on.
 `MEAM` needs `library`, a LAMMPS meam library file.
 `parameters` is the optional parameter file.
 `elements` is a comma-separated list of library entries.
@@ -44720,7 +45082,7 @@ See `meam`.
 `cutoff` defaults to the host's cutoff: the `pair_style` cutoff in LAMMPS.
 PLUMED and `rgpot-eval` have none, so there the potential's own default is used
 (15 Angstrom for `LJ`, 9.5 for `Morse`, 10 for `Born`, 10 for `Mie`, 40 for
-`SuttonChen`, and the default of `BuckinghamConfig` for `Buckingham`).
+`SuttonChen`, 8.0 for `QSC`, and the default of `BuckinghamConfig` for `Buckingham`).
 `Buckingham` reads `a`, `rho` and `c` as the uniform exponential prefactor,
 range and attraction.
 `shift` is `0` or `1`.
@@ -45134,6 +45496,16 @@ It ignored a surplus coordinate, and with a shorter cell it read past the end of
 The Python CI job links pycapnp to the Cap'n Proto that `librgpot` loads, so one copy of it is in the process.
 
 `RgpotRpcCalculator` takes many frames in one call: `calculate_many` returns the energy and forces of each, and `calculate_hvp_many` the analytic Hessian-vector products. A batch pays for one round trip. On one machine 64 frames of 5 atoms take about 55 microseconds each instead of 240, with the same results. Any server that serves single calls serves a batch.
+
+<!-- Copyright 2023--present rgpot developers -->
+
+Added `QSCPot` (`PotType::QSC`), the multi-element Quantum Sutton-Chen alloy potential of Qi, Cagin, Kimura and Goddard (Phys. Rev. B 59, 3527, 1999), Eqs. (1a) to (1c) with the combination rules of Eq. (2), with Cauchy stress, per-atom energies and virials, two-stage domain evaluation, exact analytic Hessian-vector products, `pot_spec` / `libclassical_engine` / `potserv` `"QSC"` support, and Python/ASE `rgpot.QSCPot` (`RgpotCalculator("qsc", ...)`).
+Pure elements agree with eOn's `QSC` class to rounding; mixtures follow the published equations and differ from eOn, which caches pair parameters by one species and uses the neighbour's own density parameters (see the QSC reference page).
+
+<!-- Copyright 2023--present rgpot developers -->
+
+Added generated reference data for the QSC potential under `CppCore/tests/data/qsc/` with their generators in `scripts/qsc_reference/`: energies and forces of the real eOn `QSC` class from a pinned source snapshot for pure elements, and a 50-digit evaluation of the published equations (energy, forces and stress) for mixtures, cross-checked against LAMMPS `pair_style eam/fs`.
+`QSCPotTest` and `tests/python/test_qsc_reference.py` compare `QSCPot` with both at 1e-12 relative.
 
 The reduced Python build removes a leftover `/tmp/rgpot-reduced-build` before it configures Meson, so a later free-threaded interpreter does not reuse a directory from another Meson.
 

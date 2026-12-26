@@ -71,7 +71,7 @@ The contributor guide in the repository root says how to build, test and contrib
 ## Reference
 
 - [Architecture reference](https://rgpot.rgoswami.me/reference/architecture.html): The layers and why they exist are in Architecture.
-- [Python API](https://rgpot.rgoswami.me/reference/python_api.html): The extension module is rgpot._core, and import rgpot re-exports its public names.
+- [Python API](https://rgpot.rgoswami.me/reference/python_api.html): The extension module is rgpot._core. import rgpot re-exports its public names.
 - [LAMMPS Python frontend reference](https://rgpot.rgoswami.me/reference/lammps_fix_external.html): lmp is an initialized object from LAMMPS' Python module. potential is a Python rgpot potential object: an evaluate(positions, numbers, cell) method returns a dictionary with energy, forces and optional stress, or a...
 - [C++ API](https://rgpot.rgoswami.me/reference/cpp_api.html): The C++ API in include/rgpot/ wraps the C ABI of rgpot-core in move-only handles. rgpot/rgpot.hpp includes errors.hpp, PotentialHandle.hpp and types.hpp, and rpc_client.hpp only when RGPOT_HAS_RPC is defined.
 - [C++ potentials](https://rgpot.rgoswami.me/reference/cpp_potentials.html): Every potential derives from rgpot::Potential<Derived>, which derives from rgpot::PotentialBase.
@@ -97,6 +97,7 @@ The contributor guide in the repository root says how to build, test and contrib
 - [External engine C ABI](https://rgpot.rgoswami.me/reference/external_abi.html): CppCore/rgpot/ExternalPot/external_potentials.h declares the C constructors of the LAMMPS, GROMACS and OpenMM shifted Lennard-Jones potentials.
 - [FMA dispatch and exp](https://rgpot.rgoswami.me/reference/simd_exp.html): The classical pair kernels return the same bits on every x86-64 instruction set, on AArch64, and with any C library.
 - [Sutton-Chen potential](https://rgpot.rgoswami.me/reference/sutton_chen.html): SuttonChenPot evaluates
+- [Quantum Sutton-Chen potential](https://rgpot.rgoswami.me/reference/qsc.html): QSCPot (PotType::QSC) evaluates the multi-element Quantum Sutton-Chen (Q-SC) many-body potential of Qi, Cagin, Kimura and Goddard, Physical Review B 59, 3527 (1999).
 - [Gupta and reduced cluster kernels](https://rgpot.rgoswami.me/reference/gupta.html): These are C kernels, not rgpot::Potential classes.
 - [Tabulated EAM and Finnis-Sinclair potentials](https://rgpot.rgoswami.me/reference/eam_table.html): EAMTablePot reads an embedded atom method (EAM) potential from a DYNAMO table and evaluates
 - [Modified embedded-atom method](https://rgpot.rgoswami.me/reference/meam.html): MEAMPot is the modified embedded-atom method of Baskes, Physical Review B 46, 2727 (1992).

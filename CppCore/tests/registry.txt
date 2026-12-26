@@ -179,6 +179,7 @@ MorseMultiImageTest | tests core | unit morse_multi_image_test MorseMultiImageTe
 CPMDPotConfigMessageTest | tests core | unit cpmd_pot_config_message_test CPMDPotConfigMessageTest.cc suite=cpmd |
 CambridgeMorseTest | tests core | unit cambridge_morse_test CambridgeMorseTest.cc fp_contract=off |
 GuptaTest | tests core | unit gupta_test GuptaTest.cc |
+QSCPotTest | tests core | unit qsc_pot_test QSCPotTest.cc fp_contract=off |
 HessianVectorTest | tests core | unit hessian_vector_test HessianVectorTest.cc |
 DualTest | tests core | unit dual_test DualTest.cc |
 HessianTest | tests core | unit hessian_test HessianTest.cc |

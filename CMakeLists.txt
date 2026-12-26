@@ -314,6 +314,7 @@ if(NOT RGPOT_RPC_CLIENT_ONLY)
       CppCore/rgpot/fortran/FortranPots.cc
       CppCore/rgpot/SuttonChen/SuttonChenPot.cc
       CppCore/rgpot/SuttonChen/SuttonChenImages.cc
+      CppCore/rgpot/QSC/QSCPot.cc
       CppCore/rgpot/ReducedPair/ReducedPair.cc
       CppCore/rgpot/SuttonChen/SuttonChenScales.cc
       CppCore/rgpot/StillingerWeber/SWSi.cc
@@ -531,6 +532,7 @@ if(NOT RGPOT_RPC_CLIENT_ONLY)
       CppCore/rgpot/SuttonChen/SuttonChenPot.cc
       CppCore/rgpot/SuttonChen/SuttonChenImages.cc
       CppCore/rgpot/SuttonChen/SuttonChenScales.cc
+      CppCore/rgpot/QSC/QSCPot.cc
       CppCore/rgpot/Tersoff/TersoffSiC.cc
       CppCore/rgpot/MEAM/MEAMModel.cc
       CppCore/rgpot/MEAM/MEAMReader.cc

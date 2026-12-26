@@ -73,8 +73,8 @@ class MpiPefSession;
 #include "rgpot/GPRPot/GPRPot.hpp"
 #include "rgpot/LennardJones/LJClusterPot.hpp"
 #include "rgpot/LennardJones/LJPot.hpp"
-#include "rgpot/Morse/MorsePot.hpp"
 #include "rgpot/Models/ModelPots.hpp"
+#include "rgpot/Morse/MorsePot.hpp"
 #include "rgpot/NWChemPot/NWChemPot.hpp"
 #include "rgpot/Potential.hpp"
 #ifdef RGPOT_HAS_QMC
@@ -82,6 +82,7 @@ class MpiPefSession;
 #include "rgpot/rpc/QmcpackConfigure.hpp"
 #endif
 #include "rgpot/Buckingham/BuckinghamPot.hpp"
+#include "rgpot/QSC/QSCPot.hpp"
 #include "rgpot/StillingerWeber/SWSi.hpp"
 #include "rgpot/ZBL/ZBLPot.hpp"
 #ifdef RGPOT_HAS_CBE
@@ -910,7 +911,7 @@ private:
  * computes as many as the hardware threads allow, when the potential may have
  * several instances in one process.
  *
- * PotentialType is one of LJ, LJCluster, Morse, ZBL, Buckingham,
+ * PotentialType is one of LJ, LJCluster, Morse, ZBL, QSC, Buckingham,
  * Eckart, MullerBrown, ModifiedMullerBrown, LEPS-HH2, LEPS-HCl2,
  * LEPS-FH2, DoubleWell, CoupledProtonWell, Composite, D2, D2Cpmd, NWChem,
  * CPMD and GPR, plus the backends this build compiled in. The printed usage
@@ -930,7 +931,7 @@ int runServer(int argc, char *argv[]
               << " <port> <PotentialType> [--jobs <N>]" << std::endl;
     std::cerr
         << "  Available PotentialTypes: LJ, LJCluster, Morse, "
-           "SWSi, ZBL, Buckingham, Eckart, MullerBrown, "
+           "SWSi, ZBL, QSC, Buckingham, Eckart, MullerBrown, "
            "ModifiedMullerBrown, LEPS-HH2, LEPS-HCl2, "
            "LEPS-FH2, Composite, D2, D2Cpmd"
 #ifdef RGPOT_HAS_FORTRAN_POTS
@@ -969,8 +970,7 @@ int runServer(int argc, char *argv[]
 #ifdef RGPOT_HAS_CP2K
               << ", CP2K"
 #endif
-              << ", DoubleWell, CoupledProtonWell"
-              << std::endl;
+              << ", DoubleWell, CoupledProtonWell" << std::endl;
     return 1;
   }
 
@@ -1050,6 +1050,9 @@ int runServer(int argc, char *argv[]
   } else if (pot_type == "ZBL") {
     std::cout << "Loading ZBL potential..." << std::endl;
     perCall([] { return std::make_unique<rgpot::ZBLPot>(); });
+  } else if (pot_type == "QSC") {
+    std::cout << "Loading QSC potential..." << std::endl;
+    perCall([] { return std::make_unique<rgpot::QSCPot>(); });
   } else if (pot_type == "Buckingham") {
     std::cout << "Loading Buckingham potential..." << std::endl;
     perCall([] { return std::make_unique<rgpot::BuckinghamPot>(); });

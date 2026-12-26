@@ -14,6 +14,7 @@
 #include "rgpot/Mie/MiePot.hpp"
 #include "rgpot/Morse/MorsePot.hpp"
 #include "rgpot/StillingerWeber/SWPot.hpp"
+#include "rgpot/QSC/QSCPot.hpp"
 #include "rgpot/StillingerWeber/SWSi.hpp"
 #include "rgpot/SuttonChen/SuttonChenScales.hpp"
 #include "rgpot/Tersoff/TersoffSiC.hpp"
@@ -868,6 +869,13 @@ Built make(const std::string &key, Reader &r, double fallback) {
     c.stress = false;
     return ownCut<SuttonChenPot>(c);
   }
+  if (key == "qsc") {
+    QSCConfig c;
+    c.cutoff = r.real("cutoff", fallback > 0.0 ? fallback : c.cutoff);
+    c.verlet_skin = r.real("verlet_skin", c.verlet_skin);
+    c.periodic = true;
+    c.stress = true;
+    return ownCut<QSCPot>(c);
   if (key == "meam") {
     MEAMConfig c;
     c.library = r.text("library", "");
@@ -963,7 +971,7 @@ Built make(const std::string &key, Reader &r, double fallback) {
 
 std::string names() {
   std::string out =
-      "LJ Morse Buckingham Born Mie StillingerWeber SuttonChen MEAM potlibc";
+      "LJ Morse Buckingham Born Mie StillingerWeber SuttonChen QSC MEAM potlibc";
 #ifdef RGPOT_POT_SPEC_HAS_CPMD
   out += " CPMD";
 #endif

@@ -1146,7 +1146,8 @@ A force-only call does none of that work.
   =MEAM=, =ORCA=, =Engine= and =ORCAC= follow =D2Cpmd=, =LepsCollinear= follows
   =ORCAC=, =QMC= follows =LepsCollinear=, =Buckingham= follows =QMC=, =Born=
   follows =Buckingham=, =Mie= follows =Born=, =StillingerWeber= follows =Mie=,
-  and =GPR= follows =StillingerWeber=.
+  =GPR= follows =StillingerWeber=,
+  and =QSC= follows =GPR=.
 - Errors :: none.
 
 Every enumerator is declared in every build; whether the potential behind it is

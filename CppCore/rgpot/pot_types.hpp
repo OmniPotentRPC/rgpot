@@ -89,7 +89,8 @@ enum class PotType {
   Mie,  //!< Mie pair. Uniform coefficients, or one set per species pair.
   StillingerWeber, //!< Stillinger-Weber pair and angle terms from a triplet
                    //!< table.
-  GPR              //!< Gaussian-process model through libgpridge (GPRPot).
+  GPR,             //!< Gaussian-process model through libgpridge (GPRPot).
+  QSC              //!< Quantum Sutton-Chen multi-element alloy.
 };
 
 /**
