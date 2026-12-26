@@ -1,0 +1,1 @@
+With the result cache on, rgpot now links when RocksDB needs a newer libstdc++ than the compiler has, as conda's RocksDB does with GCC 13. The build then takes the libstdc++ that lies beside RocksDB. Meson and CMake stopped at `undefined reference to __cxa_call_terminate@CXXABI_1.3.15` before.

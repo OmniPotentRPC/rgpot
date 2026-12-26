@@ -765,7 +765,38 @@ if(NOT RGPOT_RPC_CLIENT_ONLY)
     # The shared library, which meson's pkg-config lookup links, keeps
     # jemalloc behind libc.
     if(TARGET RocksDB::rocksdb-shared)
-      target_link_libraries(rgpot PUBLIC RocksDB::rocksdb-shared xxHash::xxhash)
+      # RocksDB can need a newer libstdc++ than the compiler's own, as conda's
+      # does with GCC 13. The linker keeps the first libstdc++ it opens, so the
+      # one beside RocksDB goes ahead of the compiler's.
+      set(RGPOT_ROCKSDB_RUNTIME "")
+      if(UNIX AND NOT APPLE)
+        include(CheckCXXSourceCompiles)
+        set(_rgpot_rocksdb_src
+            "extern \"C\" void *rocksdb_options_create(void);
+             int main() { return rocksdb_options_create() == nullptr; }")
+        set(CMAKE_REQUIRED_LIBRARIES RocksDB::rocksdb-shared)
+        check_cxx_source_compiles("${_rgpot_rocksdb_src}" RGPOT_ROCKSDB_LINKS)
+        if(NOT RGPOT_ROCKSDB_LINKS)
+          get_target_property(_rgpot_rocksdb_file RocksDB::rocksdb-shared
+                              LOCATION)
+          get_filename_component(_rgpot_rocksdb_dir "${_rgpot_rocksdb_file}"
+                                 DIRECTORY)
+          find_library(RGPOT_ROCKSDB_LIBSTDCXX stdc++
+                       PATHS "${_rgpot_rocksdb_dir}" NO_DEFAULT_PATH)
+          if(RGPOT_ROCKSDB_LIBSTDCXX)
+            set(CMAKE_REQUIRED_LIBRARIES ${RGPOT_ROCKSDB_LIBSTDCXX}
+                                         RocksDB::rocksdb-shared)
+            check_cxx_source_compiles("${_rgpot_rocksdb_src}"
+                                      RGPOT_ROCKSDB_LINKS_WITH_ITS_LIBSTDCXX)
+            if(RGPOT_ROCKSDB_LINKS_WITH_ITS_LIBSTDCXX)
+              set(RGPOT_ROCKSDB_RUNTIME ${RGPOT_ROCKSDB_LIBSTDCXX})
+            endif()
+          endif()
+        endif()
+        unset(CMAKE_REQUIRED_LIBRARIES)
+      endif()
+      target_link_libraries(rgpot PUBLIC ${RGPOT_ROCKSDB_RUNTIME}
+                                         RocksDB::rocksdb-shared xxHash::xxhash)
     else()
       target_link_libraries(rgpot PUBLIC RocksDB::rocksdb xxHash::xxhash)
     endif()

@@ -43728,6 +43728,8 @@ towncrier marker.
 
 ## Unreleased
 
+With the result cache on, rgpot now links when RocksDB needs a newer libstdc++ than the compiler has, as conda's RocksDB does with GCC 13. The build then takes the libstdc++ that lies beside RocksDB. Meson and CMake stopped at `undefined reference to __cxa_call_terminate@CXXABI_1.3.15` before.
+
 A cancelled run of a pull request against `develop` no longer waits for a runner to do the `CI gate` job, so the run of the next push starts without waiting for it.
 
 A CMake project finds an rgpot that was built with Highway, which is the default. The installed package named `hwy::hwy` and did not look for it, so `find_package(rgpot)` failed. The package also asks for C++20, which the headers use.
