@@ -1004,6 +1004,7 @@ not_finite_engine = shared_library(
     [files('not_finite_engine.c'), engine_abi_stamp_source],
     include_directories: rgpot_inc,
     c_args: rgpot_consumer_args + ['-DRGPOT_ENGINE_BUILD'],
+    cpp_args: rgpot_consumer_args + ['-DRGPOT_ENGINE_BUILD'],
     install: false,
 )
 external_env = environment()
