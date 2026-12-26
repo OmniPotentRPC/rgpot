@@ -440,14 +440,16 @@ jobs:
             --junitxml=/tsan-host/pytest-serial.xml \
             "${extra_args[@]}" \
             --timeout=180 \
-            -o faulthandler_timeout=120
+            -o faulthandler_timeout=0 \
+            -p no:faulthandler
           "$PY" -m pytest -s "/src/${PKG}/${TEST_PATH}" \
             --junitxml=/tsan-host/pytest-parallel.xml \
             --parallel-threads=4 \
             --iterations=5 \
             "${extra_args[@]}" \
             --timeout=180 \
-            -o faulthandler_timeout=120
+            -o faulthandler_timeout=0 \
+            -p no:faulthandler
           EOF
           chmod +x "${tsan_dir}/run.sh"
           # TSan re-executes with ASLR disabled when the layout still

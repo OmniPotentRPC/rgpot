@@ -31,6 +31,9 @@
 #define NOMINMAX
 #endif
 #include <windows.h>
+// minwindef.h defines far and near as empty legacy macros.
+#undef far
+#undef near
 #endif
 
 namespace rgpot::test {

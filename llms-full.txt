@@ -44560,6 +44560,8 @@ With the default cell a slab in such a run interacted with its own images along 
 The GROMACS drop-in keeps an isolated QM region (`CELL NONE`) whole in every frame of `mdrun -rerun`.
 It placed each atom at the image nearest its position in the frame before, so a region that had moved or turned far between two frames came apart, and its energy and forces were wrong without an error.
 
+The EAM exponential lookup table has internal linkage, so the conda linker finds it when `eam_exp_eq` is linked and the table stays out of the dynamic exports.
+
 `libskala_engine` refuses the `NWChemParams` fields that it cannot pass on, such as `memoryMb`, `scratchDir` and `inputBlocks`, which it used to ignore. `libmetatomic_engine` applies `lengthUnit` and refuses `outputs` other than the energy, and `libuma_engine` refuses a package whose recorded digest is not `checkpointSha256`.
 
 When an engine of `pair_style rgpot` fails, LAMMPS stops with the message of the engine. It used to say only that `rgpot_engine_force` failed.
@@ -44613,6 +44615,10 @@ A stored neighbour list takes less than half the time to build on one thread. Ea
 `rgpot-mdi`, `serve_mdi` and `rgpot_mdi_server_start` report why the potential failed. They used to give only a status number.
 
 `MetatomicPot` evaluates a slab or a wire, a cell in which one or two rows are zero. Such a cell failed with `a periodic box has zero volume`.
+
+The MinGW build compiles again.
+`windows.h` defines `far` and `near` as empty macros, and those definitions are dropped after each include.
+The open-axes helper also names its farthest-axis index `farthest`.
 
 librgpot exports rgpot_minimage_nearest, the nearest periodic image of a batch of difference vectors in any cell shape. It takes minimage's search, or rgpot's own when no minimage library can be loaded.
 
@@ -44749,6 +44755,9 @@ A weekly workflow runs the three commands of the global optimization tutorial, `
 `TBLitePot` computes a molecule when the box is all zero and refuses a singular cell. Either one ended the process, so one client could stop a `potserv` with tblite.
 
 `TBLitePot` builds its structure again when the atoms differ from those of the last call. It moved the first system to the new positions instead, so a CO molecule after a water molecule had an energy of -156.2 eV where -183.2 eV is right, and a system with fewer atoms was read past its end. `potserv` with a `TBLite` type gives one instance the systems of every client.
+
+The ThreadSanitizer pytest runs turn off the CPython faulthandler watchdog, which ThreadSanitizer reports as a data race inside CPython.
+The link check skips the AIP DOI `10.1063/5.0304911`, which answers non-browser clients with 403.
 
 The unit parser takes the bohr, the hartree, the rydberg, the dalton, the electron mass and hbar from CODATA 2018, like the compile-time constants of `rgpot/units.hpp`.
 Its table held the CODATA 2022 values with the digits of their uncertainty appended, so `unit_conversion_factor("bohr", "angstrom")` differed from `BOHR_TO_ANGSTROM` by 7e-10 of the value and a conversion from dalton was off by 1.4e-9.

@@ -17,6 +17,9 @@
 #define NOMINMAX
 #endif
 #include <windows.h>
+// minwindef.h defines far and near as empty legacy macros.
+#undef far
+#undef near
 #endif
 
 static void record_lifecycle(const char *event) {

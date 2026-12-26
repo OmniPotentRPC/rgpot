@@ -24,6 +24,9 @@
 #define NOMINMAX
 #endif
 #include <windows.h>
+// minwindef.h defines far and near as empty legacy macros.
+#undef far
+#undef near
 #else
 #include <dlfcn.h>
 #endif

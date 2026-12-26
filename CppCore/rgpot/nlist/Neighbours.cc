@@ -24,6 +24,9 @@
 #define WIN32_LEAN_AND_MEAN
 #endif
 #include <windows.h>
+// minwindef.h defines far and near as empty legacy macros.
+#undef far
+#undef near
 #elif defined(__APPLE__)
 #include <mach/mach.h>
 #else

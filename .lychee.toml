@@ -45,6 +45,10 @@ exclude = [
   # with 403 for non-browser clients. The patterns are this paper only.
   'doi\.org/10\.1002/jcc\.20495',
   'onlinelibrary\.wiley\.com/doi/(?:abs/|full/|pdf/)?10\.1002/jcc\.20495',
+  # AIP answers this one DOI, and the pubs.aip.org page it redirects to,
+  # with 403 for non-browser clients.
+  'doi\.org/10\.1063/5\.0304911',
+  'pubs\.aip\.org/jcp/article/164/6/064113/3379260',
 ]
 
 include_mail = false
