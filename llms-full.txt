@@ -727,13 +727,29 @@ The nearest minimum is often not the one you want.
 This tutorial runs a local minimizer and two global minimizers, scipy's
 `dual_annealing` and `anneal`'s portfolio, from one disordered start on a 7-atom
 Lennard-Jones cluster (reduced units, global minimum `-16.505384`).
-With anneal 0.14.0 from PyPI, `tests/ase_vs_anneal.py` gives:
+ASE 3.30 sets the L-BFGS step scale to the reciprocal of a curvature product,
+`rho0 = 1.0 / np.dot(y0, s0)` in `ase/_4/optimize/lbfgs.py`.
+NumPy evaluates that product with OpenBLAS, and the kernel changes the walk from
+this start.
+OpenBLAS picks a kernel for the processor, so the walk depends on the machine.
+On one machine the kernel OpenBLAS picks takes the long walk below.
+Forcing `OPENBLAS_CORETYPE=Haswell` takes the short one, which a CI runner also
+took on its own.
+Setting `OPENBLAS_NUM_THREADS=1` and leaving the kernel choice alone still takes
+the long walk.
+On the long walk the smallest absolute curvature product is 4.609906e-29.
+On the Haswell walk it is 7.504703e-08.
+Printed in .12e form, the recorded energies first disagree at the 58th sample,
+-3.045728399560e+00 against -3.045728399559e+00.
+With anneal 0.14.0 from PyPI, `tests/ase_vs_anneal.py` gives the anneal row.
+That row was not remeasured on the two kernels.
 
-| Minimizer                       | Final energy | Evaluations                        |
-|---------------------------------|--------------|------------------------------------|
-| ASE L-BFGS (local), 500 steps   |   -10.751101 | 500 force steps                    |
-| scipy `dual_annealing` (global) |   -16.505377 | 17003                              |
-| `anneal` portfolio (global)     |   -16.505377 | 79181 evaluations, 17093 gradients |
+| Minimizer                            | Final energy | Evaluations                       |
+|--------------------------------------|--------------|-----------------------------------|
+| ASE L-BFGS, 500 steps, selected      |    -8.432741 | 500 force steps                   |
+| ASE L-BFGS, 500 steps, Haswell       |    -5.207084 | 500 force steps                   |
+| scipy `dual_annealing` (global)      |   -16.505377 | 16995 selected, 17014 Haswell     |
+| `anneal` portfolio (global)          |   -16.505377 | 79181 evaluations, 17093 gradients |
 
 L-BFGS stops at its step limit in a basin above the global minimum.
 Both global searches reach the global minimum.
@@ -811,11 +827,13 @@ to stop the managed server on exit.
 from ase.optimize import LBFGS
 
 LBFGS(atoms).run(fmax=1e-3)
-print("local L-BFGS energy:", atoms.get_potential_energy())   # -12.3029
+print("local L-BFGS energy:", atoms.get_potential_energy())
 ```
 
-Without a step limit, L-BFGS converges in 721 steps to a minimum at -12.3029,
-not the global one.
+Without a step limit, L-BFGS converges in 29620 steps to a minimum at -12.3029
+on the long walk.
+L-BFGS converges in 639 steps to a minimum at -15.5331 on the Haswell kernel.
+Neither minimum is the global one.
 The LJ7 global minimum, the pentagonal bipyramid at `-16.505384`, sits in a
 different basin; from this start a local minimizer does not cross into it.
 
@@ -44781,6 +44799,17 @@ A stored neighbour list is kept when the box changes but brings no periodic imag
 A stored neighbour list takes less than half the time to build on one thread. Each pair is read once from the linkcell grid and filed under both atoms in index order, where every row was read in full and sorted, and linkcell's distance decides every pair that is not within rounding of the search radius. A `MorsePot` call that rebuilds the list of 1,000 platinum atoms takes 7.0 ms instead of 14.6 ms. The list, the energies and the forces are the same.
 
 A Lennard-Jones force evaluated while a worker thread is exiting no longer aborts on macOS. The neighbour walk takes every pair once linkcell's thread-local storage is gone.
+
+The LJ7 ground-state tutorial records both OpenBLAS walks from the
+disordered start.
+ASE 3.30 scales each L-BFGS step by the reciprocal of a curvature
+product, and NumPy evaluates that product with OpenBLAS.
+The kernel OpenBLAS picks on one machine takes 29620 steps to reach
+-12.3029, and a 500-step stop ends at -8.432741.
+The Haswell kernel takes 639 steps to reach -15.5331, and a 500-step
+stop ends at -5.207084.
+Dual annealing still reaches -16.505377, with 16995 evaluations on the
+kernel OpenBLAS picks and 17014 on Haswell.
 
 The long-range CUDA object builds with nvcc `-arch=compute_90` instead of `-arch=sm_70`.
 CUDA 13 no longer targets sm_70.
