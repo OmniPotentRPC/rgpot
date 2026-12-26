@@ -11,13 +11,14 @@
  */
 
 #include "rgpot/Potential.hpp"
+#include "rgpot/rgpot_api.h"
 #include "rgpot/rpc/Potentials.capnp.h"
 
 #include <string>
 
 namespace rgpot {
 
-class NWChemPot : public Potential<NWChemPot> {
+class RGPOT_API NWChemPot : public Potential<NWChemPot> {
 public:
   NWChemPot();
   /** Apply schema defaults, then optional Cap'n Proto NWChemParams. */
