@@ -27,6 +27,8 @@ devbld = { features = ["rpc", "cache"] }
 docs = { features = ["docs"]}
 xtbbld = { features = ["xtb"] }
 xtb67bld = { features = ["xtb67"] }
+
+dxtbbld = { features = ["rpc", "xtb", "dxtb", "cache"] }
 xckernel = { features = ["xckernel"] }
 xckerneltest = { features = ["xckernel", "xckerneltest"] }
 dftd3 = { features = ["dftd3"] }
@@ -52,6 +54,20 @@ platforms = ["linux-64"]
 
 [feature.xtb67.dependencies]
 xtb = "6.7.*"
+
+[feature.dxtb]
+platforms = ["linux-64"]
+
+[feature.dxtb.dependencies]
+ase = ">=3.24"
+numpy = "<2"
+python = ">=3.11,<3.13"
+
+[feature.dxtb.pypi-dependencies]
+dxtb = "==0.4.0"
+tad-libcint = "==0.3.0"
+pycapnp = ">=2.2.4,<3"
+pytest = ">=9.2.0,<10"
 
 # s-dftd3 C library. conda-forge name is simple-dftd3; pkg-config name
 # is s-dftd3. Do not pip-install a PyPI dftd3 stub.
