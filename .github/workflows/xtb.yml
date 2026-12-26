@@ -1,6 +1,7 @@
 # Linux XTB build. with_xtb defaults to false and the wheels pass
 # -Dwith_xtb=false, so XTBDlopenTest and XTBtest do not run there.
-# This job builds them and fails when the suite fails.
+# This job builds them and fails when the suite fails. It runs with the
+# locked xtb and with 6.7, whose gradients XTBPot has to work around.
 
 name: XTB
 
@@ -36,7 +37,15 @@ jobs:
   xtb-linux:
     runs-on: ubuntu-22.04
     timeout-minutes: 10
-    name: xtb (linux)
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: xtb (linux)
+            environment: xtbbld
+          - name: xtb 6.7 (linux)
+            environment: xtb67bld
+    name: ${{ matrix.name }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -48,7 +57,7 @@ jobs:
         with:
           pixi-version: ${{ env.PIXi_VERSION }}
           cache: true
-          environments: xtbbld
+          environments: ${{ matrix.environment }}
           activate-environment: true
 
       - name: Meson test suite xtb

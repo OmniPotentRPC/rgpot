@@ -12368,6 +12368,15 @@ These are the steps the source takes in `CppCore/rgpot/XTBPot/XTBPot.cc`:
 - Positions and the cell are multiplied by `ANGSTROM_TO_BOHR`.
   The molecule is built with all three periodicity flags false, so the cell does
   not enter the energy.
+- With an xtb before 6.8.0, GFN1-xTB and GFN2-xTB get the molecule in a fixed
+  rotated frame, and the forces are rotated back.
+  Those versions leave a pair of orbitals with zero overlap out of the gradient,
+  so a bond along x, y or z had a force that was wrong by up to several
+  eV/Angstrom.
+  The energy does not depend on the frame.
+- With an xtb before 6.8.0, do not use GFN0-xTB and GFN2-xTB in one process.
+  Loading GFN0-xTB there changes dispersion data that GFN2-xTB shares, and every
+  later GFN2-xTB energy is shifted, by 0.25 eV for a Si13 cluster.
 - Energy in eV is the Hartree energy times `HARTREE_TO_EV`.
 - Forces are the gradient times `NEG_GRAD_TO_FORCE`.
 - A call with `ForceInput::compute_stress` set throws `std::invalid_argument`.
@@ -26360,7 +26369,8 @@ void setMaxIterations(int iterations);
 - Units :: `charge` in elementary charges, `electronicTemperature` in kelvin.
 - Outputs :: the number of unpaired electrons, charge, accuracy, electronic
   temperature, SCC iteration budget and, as the engine build, the libxtb API
-  version and the method.
+  version, the method and `-turned` when the molecule goes to xtb in the rotated
+  frame that an xtb before 6.8.0 needs.
   The potential is non-periodic, so `periodic` is 0.
   `PotentialHandle::from_impl` installs them as the key of the fused cache.
 - Errors :: none.
@@ -43844,6 +43854,8 @@ Pair search is linkcell, loaded at run time, and the minimum image wrap is minim
 A metatomic or UMA package that imports vesin still brings that wheel itself.
 
 `TIP4PPot`, `SPCEPot` and `TIP4PPtPot` check the atomic numbers against their atom order: the hydrogens in pairs, then the oxygens, then the platinum. They read positions in that order whatever the atoms were, so two water molecules given as O, H, H, O, H, H had an SPC/E energy of 206.841 eV where 0.562 eV is right. Another order or another element now throws `std::invalid_argument`. `forceImpl` of `TIP4PPot` and `SPCEPot` still takes a null species pointer, and the caller then answers for the order.
+
+`XTBPot` gives the right GFN1-xTB and GFN2-xTB forces with xtb 6.7.1 and older when a bond lies along x, y or z. Those versions leave part of the gradient out in that case, with the right energy and no warning: the force was wrong by 0.38 eV/Angstrom for methanol with C-O along y, and by more than 3 eV/Angstrom for a planar Si-O ring. rgpot now passes the molecule to these versions in a rotated frame and rotates the forces back. xtb 6.8.0 has no such fault and gets the coordinates as before.
 
 `XTBPot` no longer returns a false electronic state of a cluster without a gap. A restart from smeared occupations could settle 40 to 60 eV below the physical energy, with more than two electrons moved onto one atom, and was accepted unchecked. xtb 6.8.0 also reaches such states from its own guess. A GFN1 or GFN2 result with a charge above 1.5 e on one atom and a gap below 1 eV is now solved again from smeared occupations, and `SccNotConverged` is thrown when no start confirms it.
 xtb's own guess now gets all of `max_iterations`, and the restart tries six temperatures instead of three, so more hot clusters converge. A cluster that needs the restart can take longer, up to five times in tests with xtb 6.7.1.
