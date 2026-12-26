@@ -58,6 +58,8 @@ template <typename Pot> struct Sorted {
 
 /// The platinum of PotentialBase, with every atom movable.
 struct Platinum : forcefields::PotentialBase {
+  static constexpr bool kEdgesOnly = true;
+
   [[nodiscard]] static rgpot::PotCaps caps() { return {}; }
 
   void forceBatch(const rgpot::ForceBatch &batch) {

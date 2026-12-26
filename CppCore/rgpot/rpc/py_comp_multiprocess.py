@@ -48,7 +48,6 @@ def parse_args():
 def atoms_to_force_input(atoms):
     """Converts an ASE Atoms object to a Cap'n Proto ForceInput message."""
     force_input = Potentials_capnp.ForceInput.new_message()
-    force_input.natm = len(atoms)
     positions = atoms.get_positions().flatten()
     pos_list = force_input.init("pos", len(positions))
     for i, pos in enumerate(positions):

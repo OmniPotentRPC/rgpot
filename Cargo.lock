@@ -743,7 +743,7 @@ dependencies = [
 
 [[package]]
 name = "rgpot-core"
-version = "3.10.0"
+version = "4.0.0"
 dependencies = [
  "capnp",
  "capnp-rpc",
@@ -765,7 +765,7 @@ dependencies = [
 
 [[package]]
 name = "rgpot-pair"
-version = "3.10.0"
+version = "4.0.0"
 dependencies = [
  "cc",
  "rgsafemath-core",
