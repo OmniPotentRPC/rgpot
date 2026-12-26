@@ -30,6 +30,7 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
 #include <string>
 #include <vector>
@@ -286,6 +287,9 @@ FAKE_EXPORT Result qmcpackc_session_calculate_result(void *handle,
     Result r{};
     r.ok = 1;
     r.energy_h = energy_h;
+    if (const char *note = std::getenv("RGPOT_FAKE_ENGINE_NOTE")) {
+      std::snprintf(r.message, sizeof(r.message), "%s", note);
+    }
     return r;
   } catch (const kj::Exception &error) {
     return failure(std::string("qmcpackc: ") + error.getDescription().cStr());

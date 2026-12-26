@@ -352,7 +352,7 @@ def _run_child(
     binary: Path,
     *,
     check_resource_warning: bool = True,
-) -> None:
+) -> subprocess.CompletedProcess[str]:
     cmd = [
         sys.executable,
         "-X",
@@ -375,6 +375,7 @@ def _run_child(
     assert proc.stdout.strip().endswith("done"), output
     assert "Exception ignored" not in proc.stderr, output
     assert "terminate" not in proc.stderr, output
+    return proc
 
 
 @pytest.mark.parametrize("scenario", sorted(_SCENARIOS))
@@ -425,9 +426,8 @@ def test_rpc_spawn_handles_noisy_stdio_without_blocking_or_warning(
             import os
             import sys
 
-            chunk = b"noisy potserv output\\n" * 16384
-            os.write(1, chunk)
-            os.write(2, chunk)
+            os.write(1, b"noisy potserv output\\n" * 16384)
+            os.write(2, b"noisy potserv error\\n" * 16384)
             os.execv({str(potserv_bin)!r}, [{str(potserv_bin)!r}, *sys.argv[1:]])
             """
         ),
@@ -459,4 +459,6 @@ def test_rpc_spawn_handles_noisy_stdio_without_blocking_or_warning(
             """
         )
     )
-    _run_child(script, "localhost", 0, potserv_bin)
+    proc = _run_child(script, "localhost", 0, potserv_bin)
+    assert proc.stdout == "done\n"
+    assert proc.stderr.count("noisy potserv error\n") == 16384

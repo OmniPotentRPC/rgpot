@@ -1,0 +1,1 @@
+A message that an engine library returns with a successful result goes to standard error, once per process for each engine and message. rgpot dropped these messages before. For example, `mopacc` can say that a result may belong to a higher state than the ground state. This holds for the `mopacc`, `nwchemc`, `cpmdc`, `orcac`, `lammpc` and `qmcpackc` libraries.

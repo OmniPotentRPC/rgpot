@@ -187,6 +187,7 @@ static OrcaCResult eval_gradient(OrcaCSession *session, int n_atoms, const doubl
                                  const int *atomic_numbers, double *grad) {
   OrcaCResult r;
   const char *fail;
+  const char *note;
   int i;
   memset(&r, 0, sizeof(r));
   if (session == NULL || n_atoms <= 0 || positions == NULL || atomic_numbers == NULL ||
@@ -205,6 +206,10 @@ static OrcaCResult eval_gradient(OrcaCSession *session, int n_atoms, const doubl
   r.energy_h = -0.25 * (double)n_atoms;
   for (i = 0; i < n_atoms * 3; ++i) {
     grad[i] = 0.1 * (double)(i + 1);
+  }
+  note = getenv("RGPOT_FAKE_ENGINE_NOTE");
+  if (note != NULL) {
+    snprintf(r.message, sizeof(r.message), "%s", note);
   }
   return r;
 }
