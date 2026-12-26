@@ -44767,6 +44767,10 @@ The open-axes helper also names its farthest-axis index `farthest`.
 
 MinGW builds join the OpenMP thread pool and wait for detached OpenMP workers before process exit only when rgpot is linked into the executable. libgomp otherwise releases docked workers from a pthread key destructor without joining them, and detaches workers that leave a shrunk or nested team. If ExitProcess terminates a worker while it holds winpthreads locks during teardown, libstdc++ key deletion at DLL detach can wait forever under wine, holding a passed ThreadTeam shard until the 480 second timeout. The same cases finish in under 20 seconds when the process exits. Cases that only grow a pool, and the copies limited to one or two threads, were already exiting. A DLL does not register the exit wait. Its atexit table runs at detach, under the loader lock, and joining workers there would deadlock.
 
+Windows builds of the linkcell and minimage libraries crashed under Wine, and on Windows when the loader rebased the DLL, at the first read of their thread local state.
+The GNU linker had marked the TLS offset in those instructions as an address, and the loader added the rebase delta to it.
+The build now drops those relocations, so the offset stays a displacement.
+
 librgpot exports rgpot_minimage_nearest, the nearest periodic image of a batch of difference vectors in any cell shape. It takes minimage's search, or rgpot's own when no minimage library can be loaded.
 
 The engines environment of pixi takes the builds of LAMMPS and PLUMED that carry the message-passing interface, so the engine tests run under `mpirun`.

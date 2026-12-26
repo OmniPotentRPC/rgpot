@@ -5,8 +5,9 @@
 # commit third_party/minimage/PIN names, and exports its path as
 # RGPOT_MINIMAGE_LIBRARY for the steps that follow.
 # Usage: ci/gha/build-minimage.sh [RUST_TARGET]
-# Needs git and cargo. With a windows-gnu RUST_TARGET on a Linux host the
-# exported path is the one wine sees.
+# Needs git and cargo, and python3 for a windows DLL.
+# With a windows-gnu RUST_TARGET on a Linux host the exported path is
+# the one wine sees.
 set -euo pipefail
 root="$(cd "$(dirname "$0")/../.." && pwd)"
 pin="$root/third_party/minimage/PIN"
@@ -38,6 +39,15 @@ case "${target:-$(uname -s)}" in
   *) lib="$out/libminimage.so" ;;
 esac
 test -f "$lib"
+
+# GNU ld records a TLS displacement as a HIGHLOW base relocation.
+# The loader then adds the rebase delta to that offset. Wine rebases
+# the DLL, so the first TLS read faults. The second library is rebased
+# on Windows too, because both prefer the same base. Drop those entries.
+# A load at the preferred base is unchanged.
+case "$lib" in
+  *.dll) python3 "$root/ci/gha/neutralize_pe_tls_disp.py" "$lib" ;;
+esac
 
 case "$(uname -s)" in
   MINGW* | MSYS* | CYGWIN*) lib=$(cygpath -w "$lib") ;;
