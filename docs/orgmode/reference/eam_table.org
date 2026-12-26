@@ -199,7 +199,8 @@ build.
 The image walk does not build or reuse that list.
 The move is measured to the nearest periodic image, so atoms that the caller
 wraps back into the cell keep the list.
-A new cell, another atom count, or a move past half the skin rebuilds it.
+A new cell that can bring an image into reach, another atom count, or a move
+past half the skin rebuilds it.
 Another element on a site does not, as the list holds positions only.
 The pairs within the cutoff are visited in the same order with any skin, so the
 skin changes how often the list is built, not the bits of the result, and it is

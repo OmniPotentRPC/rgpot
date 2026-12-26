@@ -200,7 +200,8 @@ generation, so its next update builds from its own coordinates.
 `Mode::Stored` keeps a Verlet list and reuses it while every atom has moved by at most half the skin.
 The list holds partner indices and each walk takes the image from the current coordinates, so the move is measured to the nearest periodic image of the reference position: an atom that the caller wraps back through a face of the cell has moved by its step, not by a cell vector, and keeps the list.
 The bins are redone after such a wrap.
-A change of the cell, of the atom count or of the spec rebuilds the list.
+A change of the atom count or of the spec rebuilds the list, and so does a change of the cell that can bring an image into reach.
+A new edge along an open axis does not, and neither does a new length of a periodic edge of an orthogonal cell that stays longer than the spread of the atoms by more than the search radius.
 `Builder` accepts coordinates any whole number of cells outside the box.
 It folds every periodic coordinate into the primary cell in fractional space before binning and the image search.
 The stored shift of a pair is then reported for the coordinates as given, `S = S' + W_i - W_j` with `W` the whole cells folded off each atom, and, on a fresh search, the vector and distance are `r_j - r_i + S H` from those coordinates.

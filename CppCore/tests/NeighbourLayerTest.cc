@@ -3710,3 +3710,245 @@ TEST_CASE("a row walk keeps the order of forRowHalf on shuffled atoms that cross
   REQUIRE(cells.streaming());
   CHECK(forHalfRows(cells, n) == teamRows(cells, n, 3));
 }
+
+namespace {
+
+/// The stored rows of `cells` against their definition: atom `i` lists
+/// every `j` whose own distance is at most the search radius, in index
+/// order. The energy and the forces of a pair function that does not go
+/// to zero at the radius are summed both ways, so a pair on the wrong side
+/// of the radius shows there too.
+void checkStoredRows(const std::vector<double> &pos, const double *cell,
+                     const rgpot::nlist::Spec &spec) {
+  rgpot::nlist::Neighbours cells;
+  const std::size_t n = pos.size() / 3;
+  cells.update(pos.data(), n, cell, spec);
+  REQUIRE(cells.mode() == rgpot::nlist::Mode::Stored);
+  const double search2 = (spec.cutoff + spec.skin) * (spec.cutoff + spec.skin);
+
+  std::vector<std::int32_t> off(1, 0);
+  std::vector<std::vector<std::int32_t>> rows(n);
+  double energy = 0.0;
+  std::vector<double> force(3 * n, 0.0);
+  auto add = [](double &e, std::vector<double> &f, std::int32_t i, std::int32_t j,
+                const double (&d)[3], double r2) {
+    e += 1.0 / r2;
+    for (std::size_t c = 0; c < 3; ++c) {
+      f[3 * static_cast<std::size_t>(i) + c] += 2.0 * d[c] / (r2 * r2);
+      f[3 * static_cast<std::size_t>(j) + c] -= 2.0 * d[c] / (r2 * r2);
+    }
+  };
+  for (std::size_t i = 0; i < n; ++i) {
+    for (std::size_t j = i + 1; j < n; ++j) {
+      double d[3];
+      double r2 = 0.0;
+      const auto a = static_cast<std::int32_t>(i);
+      const auto b = static_cast<std::int32_t>(j);
+      cells.pairGeometry(a, b, d[0], d[1], d[2], r2);
+      if (r2 <= search2) {
+        rows[i].push_back(b);
+        rows[j].push_back(a);
+        add(energy, force, a, b, d, r2);
+      }
+    }
+  }
+  std::vector<std::int32_t> nbr;
+  for (auto &row : rows) {
+    std::sort(row.begin(), row.end());
+    nbr.insert(nbr.end(), row.begin(), row.end());
+    off.push_back(static_cast<std::int32_t>(nbr.size()));
+  }
+  REQUIRE(!nbr.empty());
+  REQUIRE(cells.offsets() == off);
+  REQUIRE(cells.neighbours() == nbr);
+
+  double walked = 0.0;
+  std::vector<double> pull(3 * n, 0.0);
+  cells.forHalf(0, static_cast<std::int64_t>(n),
+                [&](std::int32_t i, std::int32_t j, double dx, double dy, double dz, double r2) {
+                  add(walked, pull, i, j, {dx, dy, dz}, r2);
+                });
+  REQUIRE(bits(walked) == bits(energy));
+  REQUIRE(pull == force);
+}
+
+} // namespace
+
+TEST_CASE("a stored list keeps exactly the pairs its own distance puts inside the search",
+          "[nlist][boundary]") {
+  using rgpot::nlist::Image;
+  setThreads("1");
+  // Whole shells of an fcc lattice lie on the search radius, and atoms
+  // carried off by whole cells land on either side of it in the last bits.
+  const double a = 3.6;
+  const double side = 4 * a;
+  const auto lattice = fcc(4, a);
+  const double cube[9] = {side, 0, 0, 0, side, 0, 0, 0, side};
+  const double sheared[9] = {side, 0, 0, a, side, 0, -a, a, side};
+  auto carry = [&](const double *cell) {
+    auto pos = lattice;
+    for (std::size_t k = 0; k < pos.size(); ++k) {
+      for (std::size_t v = 0; v < 3; ++v) {
+        pos[k] += cell[3 * v + k % 3] * static_cast<double>(static_cast<int>((k / 3 + 2 * v) % 7) - 3);
+      }
+    }
+    return pos;
+  };
+  const auto carried = carry(cube);
+  const auto carried_sheared = carry(sheared);
+  const double none = 0.0;
+  const double inf = std::numeric_limits<double>::infinity();
+  // The second and the fourth shell, and half the cell.
+  for (const double shell : {a, a * std::sqrt(2.0), 0.5 * side}) {
+    for (const double cutoff : {std::nextafter(shell, none), shell, std::nextafter(shell, inf)}) {
+      for (const auto &periodic :
+           {std::array<bool, 3>{true, true, true}, std::array<bool, 3>{true, true, false},
+            std::array<bool, 3>{false, true, false}}) {
+        INFO("cutoff " << cutoff << " open axes " << !periodic[0] << !periodic[1] << !periodic[2]);
+        rgpot::nlist::Spec spec;
+        spec.cutoff = cutoff;
+        spec.mode = rgpot::nlist::Mode::Stored;
+        spec.periodic = periodic;
+        for (const auto image : {Image::Round, Image::Half, Image::General}) {
+          spec.image = image;
+          checkStoredRows(lattice, cube, spec);
+          checkStoredRows(carried, cube, spec);
+        }
+        checkStoredRows(lattice, sheared, spec);
+        checkStoredRows(carried_sheared, sheared, spec);
+      }
+    }
+  }
+
+  // A cell shorter than twice the search on one side, where a partner is
+  // met through more than one image.
+  const auto slab = fccBlock(2, 4, 4, a);
+  const double thin[9] = {2 * a, 0, 0, 0, side, 0, 0, 0, side};
+  rgpot::nlist::Spec spec;
+  spec.cutoff = a * std::sqrt(2.0);
+  spec.mode = rgpot::nlist::Mode::Stored;
+  for (const auto image : {Image::Round, Image::Half, Image::General}) {
+    spec.image = image;
+    checkStoredRows(slab, thin, spec);
+  }
+
+  // Enough atoms for a team, which reads each row on its own.
+  const auto many = fcc(13, a);
+  const double wide = 13 * a;
+  const double large[9] = {wide, 0, 0, 0, wide, 0, 0, 0, wide};
+  spec.image = Image::Round;
+  spec.cutoff = a;
+  for (const char *threads : {"1", "4"}) {
+    setThreads(threads);
+    checkStoredRows(many, large, spec);
+  }
+  setThreads("");
+}
+
+TEST_CASE("a stored list outlives a box whose images stay out of reach",
+          "[nlist][skin]") {
+  using rgpot::nlist::Image;
+  using rgpot::nlist::Mode;
+  setThreads("1");
+  const double a = 3.6;
+  const double side = 4 * a;
+  auto pos = fcc(4, a);
+  for (std::size_t k = 0; k < pos.size(); ++k) {
+    pos[k] += 0.05 * std::sin(1.7 * static_cast<double>(k));
+  }
+  const std::size_t n = pos.size() / 3;
+  rgpot::nlist::Spec spec;
+  spec.cutoff = 5.0;
+  spec.skin = 1.0;
+
+  // The next update of `warm`, against a list built for it alone.
+  auto check = [&](rgpot::nlist::Neighbours &warm, const std::array<double, 9> &box,
+                   bool reused) {
+    const auto builds = warm.builds();
+    const auto generation = warm.hasGeneration() ? warm.generation() : 0;
+    warm.update(pos.data(), n, box.data(), spec);
+    REQUIRE(warm.reused() == reused);
+    REQUIRE(warm.builds() == builds + (reused || spec.mode == Mode::Stream ? 0 : 1));
+    REQUIRE((warm.generation() == generation) == reused);
+    rgpot::nlist::Neighbours fresh;
+    fresh.update(pos.data(), n, box.data(), spec);
+    const Walks got = walk(warm, n, spec.cutoff);
+    const Walks want = walk(fresh, n, spec.cutoff);
+    REQUIRE(!want.half.empty());
+    REQUIRE(got.half == want.half);
+    REQUIRE(got.team == want.team);
+    REQUIRE(got.atom == want.atom);
+  };
+  auto jiggle = [&](double by) {
+    for (std::size_t k = 0; k < pos.size(); ++k) {
+      pos[k] += by * std::cos(0.9 * static_cast<double>(k));
+    }
+  };
+  auto cube = [](double x, double y, double z) {
+    return std::array<double, 9>{x, 0, 0, 0, y, 0, 0, 0, z};
+  };
+  const auto start = pos;
+
+  for (const auto image : {Image::Round, Image::Half, Image::General}) {
+    pos = start;
+    spec.image = image;
+    spec.mode = Mode::Stored;
+
+    // An open axis takes any length, alone or with a small move.
+    spec.periodic = {true, true, false};
+    rgpot::nlist::Neighbours slab;
+    check(slab, cube(side, side, side), false);
+    check(slab, cube(side, side, 3 * side), true);
+    check(slab, cube(side, side, 0.5 * side), true);
+    jiggle(0.1);
+    check(slab, cube(side, side, 2 * side), true);
+    // A periodic edge that images cross does not.
+    check(slab, cube(1.01 * side, side, 2 * side), false);
+    check(slab, cube(1.01 * side, side, side), true);
+    jiggle(0.6);
+    check(slab, cube(1.01 * side, side, 2 * side), false);
+
+    // Every axis periodic, in a box padded around the atoms.
+    spec.periodic = {true, true, true};
+    rgpot::nlist::Neighbours cluster;
+    const double pad = side + 12.0;
+    check(cluster, cube(pad, pad, pad), false);
+    check(cluster, cube(pad + 0.3, pad - 0.2, pad + 7.0), true);
+    jiggle(0.1);
+    check(cluster, cube(pad, pad + 1.0, pad), true);
+    // An image comes inside the search, and then leaves it again. A list
+    // that holds pairs through an image serves the longer box too.
+    check(cluster, cube(pad, pad, side + 1.5), false);
+    check(cluster, cube(pad, pad, pad), true);
+    check(cluster, cube(pad, pad, side + 1.5), false);
+    // An atom carried off by a cell of the new box has not moved.
+    check(cluster, cube(pad, pad, pad), true);
+    pos[0] += pad;
+    check(cluster, cube(pad, pad, pad), true);
+    pos[0] -= pad;
+
+    // A stream reads the bins of the old box only for the same atoms.
+    spec.mode = Mode::Stream;
+    rgpot::nlist::Neighbours stream;
+    check(stream, cube(pad, pad, pad), false);
+    check(stream, cube(pad, pad, pad + 2.0), true);
+    jiggle(0.1);
+    check(stream, cube(pad, pad, pad), false);
+  }
+
+  // A sheared slab: the open vector may take any direction.
+  pos = start;
+  spec.image = Image::Round;
+  spec.mode = Mode::Stored;
+  spec.periodic = {true, true, false};
+  rgpot::nlist::Neighbours sheared;
+  check(sheared, {side, 0, 0, a, side, 0, 0, 0, side}, false);
+  check(sheared, {side, 0, 0, a, side, 0, 0, 0, 4 * side}, true);
+  check(sheared, {side, 0, 0, a, side, 0, a, -a, 2 * side}, true);
+  check(sheared, {side, 0, 0, 2 * a, side, 0, a, -a, 2 * side}, false);
+  // A box the search refuses leaves the list as it was.
+  const std::array<double, 9> flat{side, 0, 0, 2 * a, side, 0, 0, 0, 0};
+  REQUIRE_THROWS_AS(sheared.update(pos.data(), n, flat.data(), spec), std::invalid_argument);
+  check(sheared, {side, 0, 0, 2 * a, side, 0, a, -a, 2 * side}, true);
+  setThreads("");
+}

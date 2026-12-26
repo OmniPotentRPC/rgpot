@@ -47,6 +47,11 @@ struct BuiltGrid {
   /// negative. A shift the grid reports along such a vector has the
   /// opposite sign in the cell as given.
   bool flipped[3]{};
+  /// An entry whose `dist2` is below this is the nearest image of its
+  /// pair, and is inside `search` by the coordinates as given as well.
+  /// Negative when a periodic face is closer than twice the search, where
+  /// a pair can have several images inside it.
+  double sure2 = -1.0;
 };
 
 /// Builds the grid of a search of radius `search` over `n` atoms.
