@@ -45919,6 +45919,8 @@ towncrier marker.
 
 ## Unreleased
 
+The `wine_wrapper_signal` test no longer fails at random. Its signal could stop the `touch` that reports the test program as ready, and the shell then printed "Terminated" among the output.
+
 The C bridge takes many geometries, or many Hessian-vector products, in one call: `pot_calculate_batch` and `pot_calculate_hvp_batch`. A batch pays for one round trip. On one machine 64 geometries of 5 atoms take about 6 microseconds each instead of 45, with the same energies and forces. Any server that serves single calls serves a batch.
 
 A client of the C bridge (`pot_client_init`) connects again after its server restarted, or when the server starts only after the first calculation.
