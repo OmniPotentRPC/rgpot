@@ -3561,6 +3561,7 @@ if get_option('with_tests')
                 ],
                 include_directories: _incdirs + ['.'],
                 cpp_args: test_args + _fp_contract_off + [
+                    '-DRGPOT_ENGINE_BUILD',
                     '-DRGPOT_ENGINE_PROJECT_VERSION="@0@"'.format(
                         meson.project_version(),
                     ),
