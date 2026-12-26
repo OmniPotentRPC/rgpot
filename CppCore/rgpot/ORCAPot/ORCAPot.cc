@@ -2,6 +2,7 @@
 // Copyright 2023--present rgpot developers
 
 #include "rgpot/ORCAPot/ORCAPot.hpp"
+#include "rgpot/nlist/Coincident.hpp"
 #include "rgpot/stress.hpp"
 
 #include "rgpot/ORCAPot/ORCAFiles.hpp"
@@ -509,6 +510,8 @@ void ORCAPot::forceImpl(const ForceInput &in, ForceOut *out) const {
   const std::size_t n = in.nAtoms;
   const std::vector<int> numbers(in.atmnrs, in.atmnrs + n);
   checkSpin(m_config, numbers);
+  nlist::requireSeparateAtoms(in.pos, in.nAtoms, nullptr,
+                              "ORCAPot: the force is undefined for coincident atoms");
 
   const std::string input_path = runFile(m_run_dir, ".inp");
   const std::string output_path = runFile(m_run_dir, ".out");

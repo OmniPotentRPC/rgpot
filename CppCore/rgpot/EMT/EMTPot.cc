@@ -7,6 +7,7 @@
 #include "SuperCell.h"
 #include "Vec.h"
 #include "rgpot/nlist/ClosedInput.hpp"
+#include "rgpot/nlist/Coincident.hpp"
 #include "rgpot/nlist/ReducedCell.hpp"
 #include "rgpot/stress.hpp"
 
@@ -133,6 +134,8 @@ void EMTPot::evaluate(const ForceInput &given, ForceOut *out,
   }
   checkBox(in.box);
   checkPositions(in.pos, n);
+  nlist::requireSeparateAtoms(in.pos, in.nAtoms, in.box,
+                              "EMTPot: the force is undefined for coincident atoms");
   std::vector<double> pos(in.pos, in.pos + 3 * n);
   // Asap needs every face spacing to be twice its range. It gets the vectors
   // that make the spacings widest, so only the lattice decides that and not

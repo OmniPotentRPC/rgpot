@@ -19,6 +19,7 @@
 #include "rgpot/stress.hpp"
 #include "rgpot/types/AtomMatrix.hpp"
 
+#include "CoincidentAtoms.hpp"
 #include "XtbHotClusters.hpp"
 
 using rgpot::types::AtomMatrix;
@@ -370,7 +371,8 @@ TEST_CASE("TBLitePot leaves ForceOut untouched when the structure fails",
   rgpot::TBLiteConfig config;
   config.method = rgpot::TBLiteMethod::GFN1;
   const rgpot::TBLitePot pot(config);
-  const double pos[6] = {0, 0, 0, 0, 0, 0};
+  // One point for tblite, and a separation for rgpot.
+  const double pos[6] = {0, 0, 0, 0, 0, 1e-30};
   const int numbers[2] = {8, 1};
   const double box[9] = {10, 0, 0, 0, 10, 0, 0, 0, 10};
   double forces[6] = {1, 2, 3, 4, 5, 6};
@@ -566,4 +568,21 @@ TEST_CASE("TBLitePot keys its results by every setting", "[tblite][cache]") {
   other = base;
   other.uhf = 2;
   CHECK(key(other) != key(base));
+}
+
+TEST_CASE("TBLitePot refuses two atoms on one point", "[tblite][coincident]") {
+  coincident::System water;
+  water.positions = {0.0, 0.0, 0.0, 0.96, 0.0, 0.0, -0.24, 0.93, 0.0};
+  water.numbers = {8, 1, 1};
+  water.box = {20.0, 0.0, 0.0, 0.0, 20.0, 0.0, 0.0, 0.0, 20.0};
+  water.positions[3] = 0.0;
+  rgpot::TBLiteConfig config;
+  config.method = rgpot::TBLiteMethod::GFN1;
+  rgpot::TBLitePot pot(config);
+  coincident::requireRefused(pot, water, 0, 1);
+  coincident::requireRefused(pot, water, 0, 1);
+  water.positions[3] = 0.96;
+  REQUIRE(std::isfinite(coincident::evaluate(pot, water).energy));
+  water.positions[3] = 0.0;
+  coincident::requireRefused(pot, water, 0, 1);
 }

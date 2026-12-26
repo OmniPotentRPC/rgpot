@@ -142,7 +142,8 @@ void BornPot::computeAllImages(const ForceInput &in, ForceOut *out,
   constexpr const char *kUndefined =
       "BornPot energy, force or stress is not finite";
   nlist::visitInclusiveHalfImages(
-      in.pos, nAtoms, in.box, m_cutoff, "BornPot", kUndefined,
+      in.pos, nAtoms, in.box, m_cutoff, "BornPot",
+      "BornPot force is undefined for coincident atoms",
       [&](std::int32_t i, std::int32_t j, double dx, double dy, double dz,
           double r2) {
         const Coeff &c =

@@ -3,6 +3,7 @@
 
 #include "rgpot/D3Pot/D3Pot.hpp"
 #include "rgpot/ParamHash.hpp"
+#include "rgpot/nlist/Coincident.hpp"
 #include "rgpot/stress.hpp"
 #include "rgpot/units.hpp"
 
@@ -88,6 +89,8 @@ void D3Pot::forceImpl(const ForceInput &in, ForceOut *out) const {
   int intN = static_cast<int>(in.nAtoms);
   const size_t n3 = 3 * in.nAtoms;
   const bool periodicity[3] = {false, false, false};
+  nlist::requireSeparateAtoms(in.pos, in.nAtoms, nullptr,
+                              "D3Pot: the force is undefined for coincident atoms");
 
   m_pos_bohr.resize(n3);
   for (size_t i = 0; i < n3; ++i) {

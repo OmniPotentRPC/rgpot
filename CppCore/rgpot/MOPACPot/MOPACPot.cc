@@ -3,6 +3,7 @@
 
 #include "rgpot/MOPACPot/MOPACPot.hpp"
 #include "rgpot/ParamHash.hpp"
+#include "rgpot/nlist/Coincident.hpp"
 #include "rgpot/stress.hpp"
 
 #include "rgpot/MOPACPot/mopac_c_abi.h"
@@ -273,6 +274,9 @@ void MOPACPot::forceImpl(const ForceInput &in, ForceOut *out) const {
     throw std::runtime_error("MOPACPot: nAtoms must be positive");
   if (!in.pos || !in.atmnrs || !out || !out->F)
     throw std::runtime_error("MOPACPot: null positions/atmnrs/forces buffer");
+
+  nlist::requireSeparateAtoms(in.pos, in.nAtoms, nullptr,
+                              "MOPACPot: the force is undefined for coincident atoms");
 
   std::vector<double> &grad = impl_->grad_scratch;
   grad.assign(static_cast<size_t>(n) * 3u, 0.0);

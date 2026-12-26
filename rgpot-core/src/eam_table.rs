@@ -76,6 +76,16 @@ const HARTREE_BOHR: f64 = 27.2 * 0.529;
 /// Coefficients of one cubic of an interpolation table.
 const COEFFICIENTS: usize = 7;
 
+/// Square of 1e-10 Angstrom. An atom and the lattice image of another on its
+/// point differ by the rounding of the coordinates, and not by zero, so two
+/// atoms this close are on one point.
+const SAME_POINT2: f64 = 1.0e-20;
+
+/// Square of 1e-20 Angstrom, far below the rounding of a coordinate. A
+/// smaller separation that is not zero was given as such, next to the
+/// origin, and has a direction.
+const GIVEN_APART2: f64 = 1.0e-40;
+
 /// Relative margin on the reach of the pair search. The search measures
 /// folded coordinates and the evaluation the positions as given, so rounding
 /// can put one pair on different sides of the cutoff. The margin keeps such a
@@ -754,7 +764,14 @@ impl EamTablePotential {
                 None => raw,
             };
             let r2 = d[0] * d[0] + d[1] * d[1] + d[2] * d[2];
-            if r2 > 0.0 && r2 < cut2 {
+            if r2 <= SAME_POINT2 && !(r2 > 0.0 && r2 < GIVEN_APART2) {
+                return geometry(format!(
+                    "the force is undefined for coincident atoms ({} and {})",
+                    row.i.min(row.j),
+                    row.i.max(row.j)
+                ));
+            }
+            if r2 < cut2 {
                 pairs.push(Pair {
                     i: row.i,
                     j: row.j,

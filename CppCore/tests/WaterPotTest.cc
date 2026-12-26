@@ -8,12 +8,14 @@
 #include <cstddef>
 #include <cstdio>
 #include <limits>
+#include <memory>
 #include <stdexcept>
 #include <thread>
 #include <vector>
 
 #include <catch2/catch_all.hpp>
 
+#include "CoincidentAtoms.hpp"
 #include "rgpot/Water/WaterPots.hpp"
 #include "rgpot/Water/ccl.hpp"
 #include "rgpot/Water/potential_base.hpp"
@@ -352,4 +354,27 @@ TEST_CASE("Water potentials are thread-safe across distinct boxes", "[water]") {
     th.join();
   }
   REQUIRE(failures.load() == 0);
+}
+
+TEST_CASE("A water potential refuses two atoms on one point",
+          "[water][coincident]") {
+  coincident::System two;
+  two.positions = {0.96, 0.0,  0.0, -0.24, 0.93, 0.0, 3.96, 0.1, 0.2,
+                   2.76, 1.03, 0.2, 0.0,   0.0,  0.0, 3.0,  0.1, 0.2};
+  two.numbers = {1, 1, 1, 1, 8, 8};
+  two.box = {20.0, 0.0, 0.0, 0.0, 20.0, 0.0, 0.0, 0.0, 20.0};
+  const rgpot::WaterConfig config;
+  coincident::requireAllRefused(
+      "TIP4P", [&] { return std::make_unique<rgpot::TIP4PPot>(config); }, two);
+  coincident::requireAllRefused(
+      "SPC/E", [&] { return std::make_unique<rgpot::SPCEPot>(config); }, two);
+  // The metal is a mirror in the plane z = 0.
+  for (std::size_t atom = 0; atom < 6; ++atom) {
+    two.positions[3 * atom + 2] += 2.5;
+  }
+  two.positions.insert(two.positions.end(), {1.0, 1.0, -3.0, 3.7, 1.0, -3.0});
+  two.numbers.insert(two.numbers.end(), {78, 78});
+  coincident::requireAllRefused(
+      "TIP4P-Pt", [&] { return std::make_unique<rgpot::TIP4PPtPot>(config); },
+      two);
 }

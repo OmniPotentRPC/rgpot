@@ -23,6 +23,7 @@
 #include <type_traits>
 #include <vector>
 
+#include "CoincidentAtoms.hpp"
 #include "rgpot/D3Pot/D3Pot.hpp"
 #include "rgpot/stress.hpp"
 #include "rgpot/types/AtomMatrix.hpp"
@@ -449,4 +450,13 @@ TEST_CASE("D3Pot keys its results by every setting", "[d3][cache]") {
   other = base;
   other.damping = rgpot::D3Damping::Zero;
   CHECK(key(other) != key(base));
+}
+
+TEST_CASE("D3Pot refuses two atoms on one point", "[d3][coincident]") {
+  coincident::System water;
+  water.positions = {0.0, 0.0, 0.0, 0.96, 0.0, 0.0, -0.24, 0.93, 0.0};
+  water.numbers = {8, 1, 1};
+  water.box = {20.0, 0.0, 0.0, 0.0, 20.0, 0.0, 0.0, 0.0, 20.0};
+  coincident::requireAllRefused(
+      "D3Pot", [] { return std::make_unique<rgpot::D3Pot>(); }, water, false);
 }

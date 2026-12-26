@@ -130,8 +130,8 @@ public:
    * The pairs and pair derivatives of @c hessianVectorImpl, each pair adding
    * its block @f$K@f$ (PairHessian.hpp) to the diagonal blocks of its atoms
    * and @f$-K@f$ to the two off-diagonal ones. @a h holds @f$(3N)^2@f$
-   * doubles, row-major, and is written symmetric to the last bit. Like the
-   * product, it skips two atoms on one point, where Morse has no direction.
+   * doubles, row-major, and is written symmetric to the last bit. Two atoms
+   * on one point throw @c std::domain_error, as the energy does.
    */
   void hessianImpl(const ForceInput &in, double *h) const override;
 

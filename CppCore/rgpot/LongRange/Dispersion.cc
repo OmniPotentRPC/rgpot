@@ -9,6 +9,7 @@
 #include "rgpot/LongRange/Lattice.hpp"
 #include "rgpot/ParamHash.hpp"
 #include "rgpot/Slices.hpp"
+#include "rgpot/nlist/Coincident.hpp"
 #include "rgpot/stress.hpp"
 #include "rgpot/units.hpp"
 
@@ -821,6 +822,8 @@ void DispersionPot::forceImpl(const ForceInput &in, ForceOut *out) const {
   if (in.nAtoms > 0 && in.atmnrs == nullptr) {
     throw std::invalid_argument("dispersion needs atomic numbers");
   }
+  nlist::requireSeparateAtoms(in.pos, in.nAtoms, cfg_.periodic ? in.box : nullptr,
+                              "DispersionPot: the force is undefined for coincident atoms");
   std::vector<double> h;
   std::vector<double> c6;
   ratios_->load(in, &h, &c6);

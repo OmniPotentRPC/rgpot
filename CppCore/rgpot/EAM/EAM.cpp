@@ -11,6 +11,7 @@
 */
 #include "EAM.h"
 #include "arm_exp.hpp"
+#include "rgpot/nlist/Coincident.hpp"
 #include "rgpot/nlist/MultiImage.hpp"
 #include "rgpot/nlist/NeighbourList.hpp"
 #include "rgpot/stress.hpp"
@@ -27,6 +28,9 @@
 #include <vector>
 
 namespace {
+
+constexpr const char *kCoincident =
+    "EAM: two atoms at one position have no defined force";
 
 inline void evalDensityAndMorse(double beta1, double beta2, double alphaM,
                                 double Rm, double Dm, double r2, bool do_pair,
@@ -231,6 +235,9 @@ void EAM::accumulate(long i, const int *atomicNrs, double *F, double &U,
     if (r2 > cutoff2) {
       continue;
     }
+    if (rgpot::nlist::onePoint(r2)) {
+      rgpot::nlist::throwCoincident(kCoincident, i, j);
+    }
     double dens_term = 0.0;
     double fscale = 0.0;
     double phi_r = 0.0;
@@ -327,6 +334,7 @@ void EAM::evaluateStoredParallel(long N, const int *atomicNrs, double *F,
   }
   const auto &off = neighbours_.offsets();
   const auto &nbr = neighbours_.neighbours();
+  rgpot::nlist::Coincident coincident;
   rgpot::nlist::forEachSlice(nt, [&](int t) {
     const long begin = static_cast<long>(parts_[static_cast<std::size_t>(t)].begin);
     const long end = static_cast<long>(parts_[static_cast<std::size_t>(t)].end);
@@ -356,6 +364,10 @@ void EAM::evaluateStoredParallel(long N, const int *atomicNrs, double *F,
         if (r2 > cutoff2) {
           continue;
         }
+        if (rgpot::nlist::onePoint(r2)) {
+          coincident.pair(static_cast<std::int32_t>(i), static_cast<std::int32_t>(j), r2);
+          continue;
+        }
         double dens_term = 0.0;
         double fscale = 0.0;
         double phi_r = 0.0;
@@ -382,6 +394,7 @@ void EAM::evaluateStoredParallel(long N, const int *atomicNrs, double *F,
       row_energy_[static_cast<std::size_t>(i)] = energy;
     }
   });
+  coincident.require(kCoincident);
   // The second pass reads the dF and pair terms of every slice.
   rgpot::nlist::forEachSlice(nt, [&](int t) {
     const long begin = static_cast<long>(parts_[static_cast<std::size_t>(t)].begin);
@@ -527,8 +540,9 @@ void EAM::evaluateDensityStream(long N, const int *atomicNrs, double *F,
     row[3 * j + 1] -= scale * dy;
     row[3 * j + 2] -= scale * dz;
   };
+  rgpot::nlist::Coincident coincident;
   auto density_of = [&](int t, std::int32_t i, std::int32_t j, double, double, double, double r2) {
-        if (!(r2 > 0.0)) {
+        if (coincident.pair(i, j, r2)) {
           return;
         }
         if (uniform && only != nullptr) {
@@ -586,6 +600,7 @@ void EAM::evaluateDensityStream(long N, const int *atomicNrs, double *F,
         }
   };
   neighbours_.forCellTeam(true, nt, density_of);
+  coincident.require(kCoincident);
   absorb();
   neighbours_.forCellTeam(true, nt, force_of);
   for (long i = 0; i < N; ++i) {
@@ -632,10 +647,11 @@ void EAM::evaluateStreamRows(long N, const int *atomicNrs, double *F, double *U)
   // pair belongs to its lower atom, as on the half walk. One thread walks
   // the pairs of forRowHalf, which reach each atom's partners in the order
   // of its row, and adds to both atoms; a team adds to the atom of the row.
+  rgpot::nlist::Coincident coincident;
   const auto density = [&](std::int32_t i, std::int32_t j, double r2) {
     const auto a = static_cast<std::size_t>(i);
     const auto *si = kind[a];
-    if (!(r2 > 0.0) || r2 > si->cutoff2) {
+    if (r2 > si->cutoff2 || coincident.pair(i, j, r2)) {
       return;
     }
     const double r = std::sqrt(r2);
@@ -648,7 +664,7 @@ void EAM::evaluateStreamRows(long N, const int *atomicNrs, double *F, double *U)
     neighbours_.forRowHalf([&](std::int32_t i, std::int32_t j, double, double, double,
                                double r2) {
       if (uniform && only != nullptr) {
-        if (!(r2 > 0.0) || r2 > only->cutoff2) {
+        if (r2 > only->cutoff2 || coincident.pair(i, j, r2)) {
           return;
         }
         const double r = std::sqrt(r2);
@@ -665,6 +681,7 @@ void EAM::evaluateStreamRows(long N, const int *atomicNrs, double *F, double *U)
     neighbours_.forRowTeam(nt, [&](int, std::int32_t i, std::int32_t j, double, double, double,
                                    double r2) { density(i, j, r2); });
   }
+  coincident.require(kCoincident);
   double energy = 0.0;
   for (long i = 0; i < N; ++i) {
     const auto a = static_cast<std::size_t>(i);
@@ -834,8 +851,7 @@ void EAM::imageSum(long N, const double *R, const int *atomicNrs, double *F,
   }
   const auto visit = [&](auto &&pair) {
     rgpot::nlist::visitInclusiveHalfImages(
-        R, n, fullbox, widestCutoff(), "EAM",
-        "EAM: two atoms at one position have no defined force", pair);
+        R, n, fullbox, widestCutoff(), "EAM", kCoincident, pair);
   };
   // The terms of the atom `owner` at one distance. False past its cutoff.
   double dens = 0.0;

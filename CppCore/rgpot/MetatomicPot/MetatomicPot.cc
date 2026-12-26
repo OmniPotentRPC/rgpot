@@ -4,6 +4,7 @@
 #include "rgpot/MetatomicPot/MetatomicPot.hpp"
 #include "rgpot/MetatomicPot/ForceVariance.hpp"
 #include "rgpot/ParamHash.hpp"
+#include "rgpot/nlist/Coincident.hpp"
 #include "rgpot/nlist/NeighbourList.hpp"
 #include "rgpot/stress.hpp"
 #include <ATen/CPUGeneratorImpl.h>
@@ -757,6 +758,12 @@ metatensor_torch::TensorBlock MetatomicPot::computeNeighbors(
   query.fields.shifts = true;
   query.fields.vectors = true;
   query.fields.distances = false;
+  double closed[9];
+  for (int k = 0; k < 9; ++k) {
+    closed[k] = periodic[k / 3] ? box[k] : 0.0;
+  }
+  nlist::requireSeparateAtoms(positions, static_cast<std::size_t>(nAtoms), closed,
+                              "MetatomicPot: the force is undefined for coincident atoms");
   auto held = std::make_shared<nlist::Table>();
   const std::array<double, 9> cell = searchCell(box, periodic);
   nlist::build(*held, positions, static_cast<std::size_t>(nAtoms), cell.data(),

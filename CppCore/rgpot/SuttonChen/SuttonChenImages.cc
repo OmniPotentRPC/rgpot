@@ -42,7 +42,9 @@ void SuttonChenPot::computeAllImages(const ForceInput &in, ForceOut *out,
   const double a2 = cfg.a * cfg.a;
   const auto visit = [&](auto &&pair) {
     nlist::visitInclusiveHalfImages(in.pos, n, in.box, cfg.cutoff,
-                                    "Sutton-Chen", nullptr, pair);
+                                    "Sutton-Chen",
+                                    "Sutton-Chen: the force is undefined for coincident atoms",
+                                    pair);
   };
 
   // The walk meets one of the two opposite images an atom has of itself. Both

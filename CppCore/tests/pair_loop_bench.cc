@@ -300,7 +300,7 @@ struct OwnBins : Lattice {
     }
     if (!rgpot::nlist::detail::tryOrthogonalImages<true>(
             pos.data(), pos.size() / 3, box.data(), extent, inverse, cutoff,
-            nullptr,
+            "pair_loop_bench: two atoms on one point",
             [this](std::int32_t i, std::int32_t j, double dx, double dy,
                    double dz, double r2) { add(i, j, dx, dy, dz, r2); })) {
       throw std::runtime_error("pair_loop_bench: the bins refused the cell");

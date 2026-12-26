@@ -325,7 +325,7 @@ TEST_CASE("EAM matches the direct pair loop bit for bit", "[eam]") {
   expectBits(evaluate(pot, pos, z, 20.0), direct(pos, z, 20.0));
 
   pos = {1.0, 1.0, 1.0, 1.0, 1.0, 1.0};
-  expectBits(evaluate(pot, pos, z, 20.0), direct(pos, z, 20.0));
+  REQUIRE_THROWS_AS(evaluate(pot, pos, z, 20.0), std::domain_error);
 
   pos = {-1.25, 0.2, 3.0, 4.5, -0.4, 19.2};
   z = {13, 46};

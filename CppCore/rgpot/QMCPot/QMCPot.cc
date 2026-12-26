@@ -8,6 +8,7 @@
 #include "rgpot/abi/Compat.hpp"
 #include "rgpot/abi/ProfileLoader.hpp"
 #include "rgpot/rpc/Potentials.capnp.h"
+#include "rgpot/nlist/Coincident.hpp"
 #include "rgpot/stress.hpp"
 
 #include <capnp/message.h>
@@ -201,6 +202,8 @@ void QMCPot::forceImpl(const ForceInput &in, ForceOut *out) const {
   if (n == 0) {
     throw std::invalid_argument("QMCPot: nAtoms must be positive");
   }
+  nlist::requireSeparateAtoms(in.pos, in.nAtoms, nullptr,
+                              "QMCPot: the force is undefined for coincident atoms");
   const std::lock_guard<std::mutex> lock(m_impl->mutex);
   const abi::ProfileLoader &profile = m_impl->profile;
 

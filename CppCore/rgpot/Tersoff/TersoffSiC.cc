@@ -16,6 +16,7 @@
 
 #include "rgpot/CentreTerms.hpp"
 #include "rgpot/ParamHash.hpp"
+#include "rgpot/nlist/Coincident.hpp"
 #include "rgpot/nlist/NeighbourList.hpp"
 #include "rgpot/nlist/ThreeBodyCommon.hpp"
 #include "rgpot/stress.hpp"
@@ -27,6 +28,9 @@
 
 namespace rgpot {
 namespace {
+
+constexpr const char *kCoincident =
+    "TersoffSiC: the force is undefined for coincident atoms";
 
 constexpr double kPi = 3.14159265358979323846;
 
@@ -348,7 +352,10 @@ void TersoffSiC::evaluate(const double *positions, const int *atomic_numbers,
     const int ki = kind[i];
     auto take = [&](std::int32_t, std::int32_t j, double dx, double dy,
                     double dz, double r2) {
-      if (!(r2 > 0.0) || r2 >= cut2) {
+      if (nlist::onePoint(r2)) {
+        nlist::throwCoincident(kCoincident, i, j);
+      }
+      if (!(r2 < cut2)) {
         return;
       }
       const double r = std::sqrt(r2);
@@ -432,7 +439,10 @@ void TersoffSiC::forceStage(const HalfList &list, const double *, double *forces
       const double dy = xi[1] - xj[1];
       const double dz = xi[2] - xj[2];
       const double r2 = dx * dx + dy * dy + dz * dz;
-      if (!(r2 > 0.0) || r2 >= cut2) {
+      if (nlist::onePoint(r2)) {
+        nlist::throwCoincident(kCoincident, i, j);
+      }
+      if (!(r2 < cut2)) {
         continue;
       }
       const double r = std::sqrt(r2);

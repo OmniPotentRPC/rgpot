@@ -2,6 +2,7 @@
 // Copyright 2023--present rgpot developers
 
 #include "rgpot/CP2KPot/CP2KPot.hpp"
+#include "rgpot/nlist/Coincident.hpp"
 #include "rgpot/stress.hpp"
 #include "rgpot/CalculatorGroup.hpp"
 
@@ -451,6 +452,9 @@ void CP2KPot::forceImplOrThrow(const ForceInput &in, ForceOut *out) const {
     fail_force("CP2KPot: null positions/atmnrs/box/forces buffer");
 
   ::rgpot::finalizeMpiAtExit();
+
+  nlist::requireSeparateAtoms(in.pos, in.nAtoms, nullptr,
+                              "CP2KPot: the force is undefined for coincident atoms");
 
   // The deck fixes the element of every atom; a new sequence needs a new
   // deck and new force environments.

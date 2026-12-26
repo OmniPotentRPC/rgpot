@@ -19,7 +19,6 @@
 #include <array>
 #include <cmath>
 #include <cstddef>
-#include <limits>
 #include <stdexcept>
 #include <string>
 #include <vector>
@@ -27,6 +26,7 @@
 
 #include "rgpot/Born/BornPot.hpp"
 #include "rgpot/nlist/ClosedInput.hpp"
+#include "rgpot/nlist/Coincident.hpp"
 #include "rgpot/nlist/NeighbourList.hpp"
 #include "rgpot/stress.hpp"
 
@@ -287,9 +287,14 @@ void BornPot::compute(const ForceInput &given, ForceOut *out,
         if (!(i < j) || r2 > cutoff2) {
           return;
         }
-        if (!(r2 > 0.0)) {
-          energy = std::numeric_limits<double>::quiet_NaN();
-          return;
+        if (!(r2 > nlist::kSamePoint2)) {
+          if (nlist::onePoint(r2)) {
+            nlist::throwCoincident(
+                "BornPot force is undefined for coincident atoms", i, j);
+          }
+          if (std::isnan(r2)) {
+            return;
+          }
         }
         const Coeff &c =
             uniform ? coeffs[0]

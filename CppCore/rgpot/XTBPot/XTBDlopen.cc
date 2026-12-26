@@ -1,5 +1,6 @@
 // MIT License — dlopen frontend for libxtb_engine.so
 #include "rgpot/XTBPot/XTBDlopen.hpp"
+#include "rgpot/nlist/Coincident.hpp"
 #include "rgpot/stress.hpp"
 #include "rgpot/abi/DynLib.hpp"
 #include "rgpot/abi/EngineDlopen.hpp"
@@ -173,6 +174,8 @@ void XTBDlopen::forceImpl(const ForceInput &in, ForceOut *out) const {
   clearStress(out);
   if (!m_force || !m_pot)
     throw std::runtime_error("XTBDlopen: engine not available");
+  nlist::requireSeparateAtoms(in.pos, in.nAtoms, nullptr,
+                              "XTBDlopen: the force is undefined for coincident atoms");
   double var = 0.0;
   int rc = m_force(m_pot, static_cast<long>(in.nAtoms), in.pos, in.atmnrs,
                    out->F, &out->energy, &var, in.box);

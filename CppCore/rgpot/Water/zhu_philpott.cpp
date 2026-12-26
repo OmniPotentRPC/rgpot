@@ -236,40 +236,45 @@ void ZhuPhilpott<P>::compute(int nWater, double const r[], double f[], int nPt,
   for (int i = 0; i < nWater; ++i) {
     molecules.push_back(molecules[i].mirrored());
   }
-  walkMolecules(
-      molecules, cell, cutoff_, "TIP4P-Pt",
-      "TIP4P-Pt: an oxygen lies on another one or in the mirror plane",
-      [&](int i, int j, Molecule const &partner) {
-        int const k = j % nWater;
-        if (i >= nWater or (i != k and allFixed(fixed, nWater, i) and
-                            allFixed(fixed, nWater, k))) {
-          return;
-        }
-        Water w1 = water(i, molecules[i]);
-        if (j < nWater) {
-          Water w2 = water(j, partner);
-          lennardJonesWithCutoff(w1, w2, energy);
-          coulombWithCutoff(w1, w2, energy, 1.0);
-          return;
-        }
-        double fm[3][3] = {{0}};
-        Water w2(partner.h1, partner.h2, partner.o, partner.c, fm[0], fm[1],
-                 fm[2]);
-        // -2 is given as the relative permittivity. This value is not the
-        // permittivity of the metal which is infinite in the case of a perfect
-        // metal. It is the value (1+epsilon_r)/(1-epsilon_r) which is equal to
-        // -1 for a perfect metal. This value is the 'effective' permittivity
-        // for the interaction of a charge with a mirror image.
-        coulombWithCutoff(w1, w2, energy, -2.0);
-        // The image moves with molecule k, in the opposite direction along z.
-        Water source = water(k, molecules[k]);
-        double *const fk[3] = {source.fh1_, source.fh2_, source.fo_};
-        for (int site = 0; site < 3; ++site) {
-          fk[site][0] += fm[site][0];
-          fk[site][1] += fm[site][1];
-          fk[site][2] -= fm[site][2];
-        }
-      });
+  const auto waterPair = [&](int i, int j, Molecule const &partner) {
+    int const k = j % nWater;
+    if (i >= nWater or (i != k and allFixed(fixed, nWater, i) and
+                        allFixed(fixed, nWater, k))) {
+      return;
+    }
+    Water w1 = water(i, molecules[i]);
+    if (j < nWater) {
+      Water w2 = water(j, partner);
+      lennardJonesWithCutoff(w1, w2, energy);
+      coulombWithCutoff(w1, w2, energy, 1.0);
+      return;
+    }
+    double fm[3][3] = {{0}};
+    Water w2(partner.h1, partner.h2, partner.o, partner.c, fm[0], fm[1],
+             fm[2]);
+    // -2 is given as the relative permittivity. This value is not the
+    // permittivity of the metal which is infinite in the case of a perfect
+    // metal. It is the value (1+epsilon_r)/(1-epsilon_r) which is equal to
+    // -1 for a perfect metal. This value is the 'effective' permittivity
+    // for the interaction of a charge with a mirror image.
+    coulombWithCutoff(w1, w2, energy, -2.0);
+    // The image moves with molecule k, in the opposite direction along z.
+    Water source = water(k, molecules[k]);
+    double *const fk[3] = {source.fh1_, source.fh2_, source.fo_};
+    for (int site = 0; site < 3; ++site) {
+      fk[site][0] += fm[site][0];
+      fk[site][1] += fm[site][1];
+      fk[site][2] -= fm[site][2];
+    }
+  };
+  try {
+    walkMolecules(molecules, cell, cutoff_, "TIP4P-Pt",
+                  "TIP4P-Pt: two oxygens coincide", waterPair);
+  } catch (const std::domain_error &) {
+    // The walk counts molecules and mirror images, and no two atoms coincide.
+    throw std::domain_error("TIP4P-Pt: an oxygen lies in the mirror plane or "
+                            "on the mirror image of another one");
+  }
   assert(not std::isnan(energy) and not std::isinf(energy));
 }
 

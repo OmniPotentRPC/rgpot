@@ -362,8 +362,7 @@ void MiePot::compute(const ForceInput &given, ForceOut *out,
   // Sum the energy, the forces, the per-atom rows and the stress into
   // scratch. publishFinite checks those values and the variance, then copies
   // them to the caller. A value that is not finite throws, and the caller
-  // buffers stay as they were. Coincident atoms make the energy NaN. At a
-  // finite separation the energy can stay finite while the force, a per-atom
+  // buffers stay as they were. At a finite separation the energy can stay finite while the force, a per-atom
   // virial or the stress overflows.
   std::vector<double> scratch(3 * nAtoms, 0.0);
   std::vector<double> atomEnergy;
@@ -386,7 +385,7 @@ void MiePot::compute(const ForceInput &given, ForceOut *out,
   double energy = 0.0;
   nlist::sumPairs(neighbours_, nAtoms, kNoTeam,
                   TeamFrom{kNoTeam, kNoTeam, kNoTeam}, cutoff2,
-                  nlist::Overlap::Poison, term, scratch.data(), energy,
+                  "MiePot force is undefined for coincident atoms", term, scratch.data(), energy,
                   strainPtr, tally);
   double stress[9];
   int hasStress = 0;

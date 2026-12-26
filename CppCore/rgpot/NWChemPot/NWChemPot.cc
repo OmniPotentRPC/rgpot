@@ -3,6 +3,7 @@
 
 #include "rgpot/NWChemPot/NWChemPot.hpp"
 #include "rgpot/ParamHash.hpp"
+#include "rgpot/nlist/Coincident.hpp"
 #include "rgpot/stress.hpp"
 
 #include <capnp/message.h>
@@ -422,6 +423,9 @@ void NWChemPot::forceImpl(const ForceInput &in, ForceOut *out) const {
     throw std::runtime_error("NWChemPot: nAtoms must be positive");
   if (!in.pos || !in.atmnrs || !out || !out->F)
     throw std::runtime_error("NWChemPot: null positions/atmnrs/forces buffer");
+
+  nlist::requireSeparateAtoms(in.pos, in.nAtoms, nullptr,
+                              "NWChemPot: the force is undefined for coincident atoms");
 
   std::vector<double> &grad = impl_->grad_scratch;
   grad.assign(static_cast<size_t>(n) * 3u, 0.0);

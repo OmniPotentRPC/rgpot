@@ -15,6 +15,7 @@
 #include "rgpot/abi/EngineDlopen.hpp"
 #include "rgpot/abi/ProfileLoader.hpp"
 #include "rgpot/rpc/PotentialConfigArm.hpp"
+#include "rgpot/nlist/Coincident.hpp"
 #include "rgpot/stress.hpp"
 #include "rgpot/units.hpp"
 
@@ -586,6 +587,9 @@ void CPMDPot::forceImplOrThrow(const ForceInput &in, ForceOut *out) const {
     fail_force("CPMDPot: nAtoms must be positive");
   if (!in.pos || !in.atmnrs || !in.box || !out || !out->F)
     fail_force("CPMDPot: null positions/atmnrs/box/forces buffer");
+
+  nlist::requireSeparateAtoms(in.pos, in.nAtoms, nullptr,
+                              "CPMDPot: the force is undefined for coincident atoms");
 
   // CPMD initializes MPI on the first calculation and never finalizes it.
   ::rgpot::finalizeMpiAtExit();

@@ -358,6 +358,31 @@ fn an_open_cluster_ignores_the_cell() {
 }
 
 #[test]
+fn two_atoms_on_one_point_are_refused_and_named() {
+    let z = [13, 28, 13];
+    let apart = [0.0, 0.0, 0.0, 2.0, 0.0, 0.0, 0.0, 2.1, 0.3];
+    let cell = cube(6.0);
+    for periodic in [false, true] {
+        let pot = fs(periodic);
+        let want = pot.force(&apart, &z, &cell).unwrap();
+        for shift in [0.0, 6.0, -12.0] {
+            if shift != 0.0 && !periodic {
+                continue;
+            }
+            let mut together = apart;
+            together[6] = 2.0 + shift;
+            together[7] = 0.0;
+            together[8] = 0.0;
+            for _ in 0..2 {
+                let failure = pot.force(&together, &z, &cell).unwrap_err().to_string();
+                assert!(failure.contains("coincident atoms (1 and 2)"), "{failure}");
+            }
+        }
+        assert_eq!(pot.force(&apart, &z, &cell).unwrap(), want);
+    }
+}
+
+#[test]
 fn copper_forces_and_stress_match_central_differences() {
     let pot = copper();
     let cutoff = pot.table().cutoff();

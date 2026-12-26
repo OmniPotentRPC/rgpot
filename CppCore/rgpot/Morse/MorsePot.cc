@@ -33,6 +33,7 @@
 #include "rgpot/PerAtom.hpp"
 #include "rgpot/Slices.hpp"
 #include "rgpot/nlist/ClosedInput.hpp"
+#include "rgpot/nlist/Coincident.hpp"
 #include "rgpot/nlist/NeighbourList.hpp"
 #include "rgpot/simd/exp.hpp"
 #include "rgpot/stress.hpp"
@@ -46,6 +47,9 @@
 namespace rgpot {
 
 namespace {
+
+constexpr const char *kCoincident =
+    "MorsePot force is undefined for coincident atoms";
 
 /// Stored upper-pair count below which a stored call walks its pairs on one
 /// thread even when teamSize gives it a team (dilute configurations where
@@ -434,6 +438,7 @@ void MorsePot::compute(const ForceInput &given, ForceOut *out, const PerAtomOut 
   const double twoDeA = 2.0 * depth * range;
   const bool switched = m_config.switch_width != 0.0;
   const QuinticSwitch sw_fn = m_switch;
+  nlist::Coincident coincident;
 
   auto flushBatch = [=](PairBatch &batch, auto &&emit) RGPOT_MORSE_LAMBDA_INLINE {
     if (batch.count == 0) {
@@ -492,7 +497,7 @@ void MorsePot::compute(const ForceInput &given, ForceOut *out, const PerAtomOut 
     neighbours_.forHalf(0, N,
                         [&](std::int32_t i, std::int32_t j, double dx, double dy, double dz,
                             double r2) RGPOT_MORSE_LAMBDA_INLINE {
-                          if (!(i < j) || !(r2 > 0.0) || r2 > cutoff2) {
+                          if (!(i < j) || r2 > cutoff2 || coincident.pair(i, j, r2)) {
                             return;
                           }
                           const std::size_t c = batch.count++;
@@ -509,6 +514,7 @@ void MorsePot::compute(const ForceInput &given, ForceOut *out, const PerAtomOut 
                           }
                         });
     flushBatch(batch, emit);
+    coincident.require(kCoincident);
     *U = energy;
     stress.publish(in.box);
     return;
@@ -629,10 +635,10 @@ void MorsePot::compute(const ForceInput &given, ForceOut *out, const PerAtomOut 
             std::int32_t next_u = u_begin;
             neighbours_.forHalf(
                 static_cast<std::int64_t>(i0), static_cast<std::int64_t>(i1),
-                [&](std::int32_t i, std::int32_t, double dx, double dy, double dz,
+                [&](std::int32_t i, std::int32_t j, double dx, double dy, double dz,
                     double r2) RGPOT_MORSE_LAMBDA_INLINE {
                   const std::int32_t u = next_u++;
-                  if (!(r2 > 0.0) || r2 > cutoff2) {
+                  if (r2 > cutoff2 || coincident.pair(i, j, r2)) {
                     return;
                   }
                   const std::size_t uw = static_cast<std::size_t>(u) >> 6;
@@ -733,6 +739,7 @@ void MorsePot::compute(const ForceInput &given, ForceOut *out, const PerAtomOut 
             }
           }
         });
+        coincident.require(kCoincident);
 
         double energy = 0.0;
         for (std::size_t a_idx = 0; a_idx < n_atoms; ++a_idx) {
@@ -793,7 +800,7 @@ void MorsePot::compute(const ForceInput &given, ForceOut *out, const PerAtomOut 
     // slice walks that order too; forHalf on the tiles goes cell by tile.
     neighbours_.forRowHalf([&](std::int32_t i, std::int32_t j, double dx, double dy, double dz,
                                double r2) RGPOT_MORSE_LAMBDA_INLINE {
-      if (!(i < j) || !(r2 > 0.0) || r2 > cutoff2) {
+      if (!(i < j) || r2 > cutoff2 || coincident.pair(i, j, r2)) {
         return;
       }
       const std::size_t c = batch.count++;
@@ -843,7 +850,7 @@ void MorsePot::compute(const ForceInput &given, ForceOut *out, const PerAtomOut 
     neighbours_.forRowTeam(
         slices, [&](int slice, std::int32_t i, std::int32_t j, double dx, double dy, double dz,
                     double r2) RGPOT_MORSE_LAMBDA_INLINE {
-          if (!(r2 > 0.0) || r2 > cutoff2) {
+          if (r2 > cutoff2 || coincident.pair(i, j, r2)) {
             return;
           }
           PairBatch &batch = batches[static_cast<std::size_t>(slice)];
@@ -864,6 +871,7 @@ void MorsePot::compute(const ForceInput &given, ForceOut *out, const PerAtomOut 
       emitSlice(batch);
     }
   }
+  coincident.require(kCoincident);
 
   double energy = 0.0;
   for (std::size_t a_idx = 0; a_idx < n_atoms; ++a_idx) {
@@ -884,10 +892,11 @@ void MorsePot::forceStage(const HalfList &list, const double *, double *forces,
     return;
   }
   const double cutoff2 = cuttOffR * cuttOffR;
+  nlist::Coincident coincident;
   staged::withTally(tally, [&](auto tallied) {
     staged::forEachPair(
         list, [&](int i, int j, double dx, double dy, double dz, double r2, bool both) {
-          if (!(r2 > 0.0) || r2 > cutoff2) {
+          if (r2 > cutoff2 || coincident.pair(i, j, r2)) {
             return;
           }
           double pair_e = 0.0;
@@ -896,6 +905,7 @@ void MorsePot::forceStage(const HalfList &list, const double *, double *forces,
           staged::addPair(tallied, forces, tally, i, j, both, pair_e, fscale, dx, dy, dz);
         });
   });
+  coincident.require(kCoincident);
 }
 
 void MorsePot::updateNeighbours(const ForceInput &in) const {
@@ -968,10 +978,11 @@ void MorsePot::hessianVectorImpl(const ForceInput &given, const double *v,
   updateNeighbours(in);
   const double cutoff2 = cuttOffR * cuttOffR;
   const QuinticSwitch *sw = m_config.switch_width != 0.0 ? &m_switch : nullptr;
+  nlist::Coincident coincident;
   nlist::visitHalf(neighbours_, 0, N,
                    [&](std::int32_t i, std::int32_t j, double dx, double dy, double dz,
                        double r2) {
-    if (!(i < j) || !(r2 > 0.0) || r2 > cutoff2) {
+    if (!(i < j) || r2 > cutoff2 || coincident.pair(i, j, r2)) {
       return;
     }
     const double r = std::sqrt(r2);
@@ -999,6 +1010,7 @@ void MorsePot::hessianVectorImpl(const ForceInput &given, const double *v,
     hj[1] -= ky;
     hj[2] -= kz;
   });
+  coincident.require(kCoincident);
 }
 
 /**
@@ -1022,10 +1034,11 @@ void MorsePot::hessianImpl(const ForceInput &given, double *h) const {
   updateNeighbours(in);
   const double cutoff2 = cuttOffR * cuttOffR;
   const QuinticSwitch *sw = m_config.switch_width != 0.0 ? &m_switch : nullptr;
+  nlist::Coincident coincident;
   nlist::visitHalf(neighbours_, 0, static_cast<long>(in.nAtoms),
                    [&](std::int32_t i, std::int32_t j, double dx, double dy,
                        double dz, double r2) {
-                     if (!(i < j) || !(r2 > 0.0) || r2 > cutoff2) {
+                     if (!(i < j) || r2 > cutoff2 || coincident.pair(i, j, r2)) {
                        return;
                      }
                      const double r = std::sqrt(r2);
@@ -1035,6 +1048,7 @@ void MorsePot::hessianImpl(const ForceInput &given, double *h) const {
                          static_cast<std::size_t>(i),
                          static_cast<std::size_t>(j), dim, h);
                    });
+  coincident.require(kCoincident);
 }
 
 namespace detail {

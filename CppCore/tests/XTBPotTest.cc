@@ -30,6 +30,7 @@
 #include "rgpot/XTBPot/XTBPot.hpp"
 #include "rgpot/types/AtomMatrix.hpp"
 
+#include "CoincidentAtoms.hpp"
 #include "XtbHotClusters.hpp"
 
 using rgpot::types::AtomMatrix;
@@ -759,4 +760,17 @@ TEST_CASE("XTBPot keys its results by every setting", "[xtb][linked][cache]") {
   pot.setElectronicTemperature(base.electronic_temperature);
   pot.setMaxIterations(base.max_iterations);
   CHECK(pot.paramsKey() == before);
+}
+
+TEST_CASE("XTBPot refuses two atoms on one point", "[xtb][linked][coincident]") {
+  coincident::System water;
+  water.positions = {0.0, 0.0, 0.0, 0.96, 0.0, 0.0, -0.24, 0.93, 0.0};
+  water.numbers = {8, 1, 1};
+  water.box = {20.0, 0.0, 0.0, 0.0, 20.0, 0.0, 0.0, 0.0, 20.0};
+  coincident::System together = water;
+  together.positions[3] = 0.0;
+  rgpot::XTBPot pot(rgpot::XTBConfig{});
+  coincident::requireRefused(pot, together, 0, 1);
+  REQUIRE(std::isfinite(coincident::evaluate(pot, water).energy));
+  coincident::requireRefused(pot, together, 0, 1);
 }

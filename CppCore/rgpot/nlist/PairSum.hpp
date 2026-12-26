@@ -20,12 +20,12 @@
 
 #include "rgpot/PerAtom.hpp"
 #include "rgpot/Slices.hpp"
+#include "rgpot/nlist/Coincident.hpp"
 #include "rgpot/nlist/Neighbours.hpp"
 #include "rgpot/stress.hpp"
 
 #include <cstddef>
 #include <cstdint>
-#include <limits>
 #include <vector>
 
 // A walk calls the pair body once per pair, so the body and the term it
@@ -38,9 +38,6 @@
 
 namespace rgpot::nlist {
 
-/// What a pair of atoms on one point does: nothing, or makes the energy NaN.
-enum class Overlap : std::uint8_t { Skip, Poison };
-
 namespace detail {
 
 /// The half walk. With `Rows` a pair adds its energy to `energy[i]` and its
@@ -48,7 +45,7 @@ namespace detail {
 /// pair adds to `energy[0]` and `strain`, in the order of forHalf. The body
 /// copies what it reads, so a walk keeps it in registers.
 template <bool Rows, typename Term>
-void halfPairs(const Neighbours &cells, std::size_t n, double cutoff2, Overlap overlap,
+void halfPairs(const Neighbours &cells, std::size_t n, double cutoff2, Coincident *coincident,
                const Term &term, double *force, double *energy, double *strain,
                const PerAtomOut *atoms) {
   const auto walk = [&](auto &&body) {
@@ -63,13 +60,10 @@ void halfPairs(const Neighbours &cells, std::size_t n, double cutoff2, Overlap o
     if (!(i < j) || r2 > cutoff2) {
       return;
     }
-    const std::size_t a = Rows ? static_cast<std::size_t>(i) : 0;
-    if (!(r2 > 0.0)) {
-      if (overlap == Overlap::Poison) {
-        energy[a] = std::numeric_limits<double>::quiet_NaN();
-      }
+    if (coincident->pair(i, j, r2)) {
       return;
     }
+    const std::size_t a = Rows ? static_cast<std::size_t>(i) : 0;
     double pair_e = 0.0;
     double fscale = 0.0;
     term(i, j, r2, pair_e, fscale);
@@ -103,15 +97,18 @@ void halfPairs(const Neighbours &cells, std::size_t n, double cutoff2, Overlap o
  * i along d = r_i - r_j as fscale * d, with the same bits for (j, i). The
  * forces go into `force`, the energy into `energy`, the strain of
  * stress.hpp into `strain` when it is set, and half of each pair into the
- * arrays of `atoms` when it is set. A pair with r2 not above zero adds
- * nothing; with Overlap::Poison it makes the energy NaN.
+ * arrays of `atoms` when it is set. Two atoms on one point throw
+ * std::domain_error with `undefined`, a sentence, and both atoms.
  */
 template <typename Term>
 void sumPairs(const Neighbours &cells, std::size_t n, std::size_t from, TeamFrom team,
-              double cutoff2, Overlap overlap, const Term &term, double *force, double &energy,
+              double cutoff2, const char *undefined, const Term &term, double *force, double &energy,
               double *strain, const PerAtomOut *atoms) {
+  Coincident met;
+  Coincident *const coincident = &met;
   if (n < from) {
-    detail::halfPairs<false>(cells, n, cutoff2, overlap, term, force, &energy, strain, atoms);
+    detail::halfPairs<false>(cells, n, cutoff2, coincident, term, force, &energy, strain, atoms);
+    met.require(undefined);
     return;
   }
   std::vector<double> rows(n, 0.0);
@@ -120,21 +117,15 @@ void sumPairs(const Neighbours &cells, std::size_t n, std::size_t from, TeamFrom
   double *row_s = strain != nullptr ? row_strain.data() : nullptr;
   const int slices = teamSize(n, from, team);
   if (slices == 1) {
-    detail::halfPairs<true>(cells, n, cutoff2, overlap, term, force, row_e, row_s, atoms);
+    detail::halfPairs<true>(cells, n, cutoff2, coincident, term, force, row_e, row_s, atoms);
   } else {
     cells.forRowTeam(slices, [=](int, std::int32_t i, std::int32_t j, double dx, double dy,
                                  double dz, double r2) RGPOT_PAIR_SUM_INLINE {
-      if (r2 > cutoff2) {
+      if (r2 > cutoff2 || coincident->pair(i, j, r2)) {
         return;
       }
       const auto a = static_cast<std::size_t>(i);
       const bool upper = i < j;
-      if (!(r2 > 0.0)) {
-        if (upper && overlap == Overlap::Poison) {
-          row_e[a] = std::numeric_limits<double>::quiet_NaN();
-        }
-        return;
-      }
       double pair_e = 0.0;
       double fscale = 0.0;
       term(i, j, r2, pair_e, fscale);
@@ -163,6 +154,7 @@ void sumPairs(const Neighbours &cells, std::size_t n, std::size_t from, TeamFrom
       }
     });
   }
+  met.require(undefined);
   for (std::size_t a = 0; a < n; ++a) {
     energy += rows[a];
   }
