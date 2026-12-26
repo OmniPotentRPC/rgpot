@@ -11,7 +11,7 @@ use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 
 use rgpot_core::c_api::potential::{rgpot_potential_free, rgpot_potential_new};
 use rgpot_core::mdi::{serve_mdi, MdiEngineConfig};
-use rgpot_core::status::rgpot_status_t;
+use rgpot_core::status::{rgpot_set_last_error, rgpot_status_t};
 use rgpot_core::tensor::rgpot_tensor_owned_cpu_f64_2d;
 use rgpot_core::types::{rgpot_force_input_t, rgpot_force_out_t};
 use rgpot_core::units::{BOHR_TO_ANGSTROM, EV_TO_HARTREE};
@@ -33,6 +33,7 @@ unsafe extern "C" fn probe_potential(
     let probe = unsafe { &*(user_data as *const Probe) };
     probe.calls.fetch_add(1, Ordering::SeqCst);
     if probe.fail {
+        unsafe { rgpot_set_last_error(c"atoms 0 and 1 coincide".as_ptr()) };
         return rgpot_status_t::RGPOT_INVALID_PARAMETER;
     }
     let input = unsafe { &*input };
@@ -113,7 +114,12 @@ fn server_child(scenario: &str) {
         scenario,
         "missing" | "zero" | "nan" | "callback" | "malformed" | "energy_nan"
     ) {
-        assert!(result.is_err(), "invalid MDI exchange must fail");
+        let error = result
+            .expect_err("invalid MDI exchange must fail")
+            .to_string();
+        if scenario == "callback" {
+            assert!(error.contains("failed: atoms 0 and 1 coincide"), "{error}");
+        }
         let expected_calls =
             usize::from(matches!(scenario, "callback" | "malformed" | "energy_nan"));
         assert_eq!(probe.calls.load(Ordering::SeqCst), expected_calls);
