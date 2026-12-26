@@ -44556,6 +44556,10 @@ A result cache no longer answers one potential with the result of another that h
 
 A cancelled run of a pull request against `develop` no longer waits for a runner to do the `CI gate` job, so the run of the next push starts without waiting for it.
 
+A C++ program on macOS that links an installed static rgpot finds the gfortran runtime, including the emulated TLS library, when Apple clang performs the link.
+
+The projected Langevin test comment names the timeout= atom in CppCore/tests/registry.txt, and meson scales that timeout when a sanitizer is on.
+
 The CMake `frontend_consumer_test` now uses the same `-ffp-contract=off` flag that Meson passes through `rgpot_dep`.
 
 Merging or closing a pull request now cancels its unfinished CI runs, which used to stay in the queue because no new push replaced them.
