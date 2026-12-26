@@ -44560,6 +44560,13 @@ The CMake `frontend_consumer_test` now uses the same `-ffp-contract=off` flag th
 
 Merging or closing a pull request now cancels its unfinished CI runs, which used to stay in the queue because no new push replaced them.
 
+MinGW builds join the OpenMP thread pool and wait for detached OpenMP workers before process exit only when rgpot is linked into the executable. libgomp otherwise releases docked workers from a pthread key destructor without joining them, and detaches workers that leave a shrunk or nested team. If ExitProcess terminates a worker while it holds winpthreads locks during teardown, libstdc++ key deletion at DLL detach can wait forever under wine, holding a passed ThreadTeam shard until the 480 second timeout. The same cases finish in under 20 seconds when the process exits. Cases that only grow a pool, and the copies limited to one or two threads, were already exiting. A DLL does not register the exit wait. Its atexit table runs at detach, under the loader lock, and joining workers there would deadlock.
+
+The MSYS2 MINGW64 and mingw-w64 wine CI jobs build in release mode.
+A HessianTest timeout at -O0 is the suspected reason.
+NeighbourLayerTest is in that same suspected group. The jobs lose
+their -O0 coverage.
+
 The engines environment of pixi takes the builds of LAMMPS and PLUMED that carry the message-passing interface, so the engine tests run under `mpirun`.
 The Sollya script `scripts/exp_fixed/fit.sollya` ends with `quit`.
 
