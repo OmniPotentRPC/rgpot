@@ -304,7 +304,7 @@ test(
     executable(
         'test_lj_eval',
         files('test_lj_eval.cpp'),
-        dependencies: [lj_dep, engines_rgpot_cxx, mingw_omp_join_dep],
+        dependencies: [lj_dep, pot_spec_dep, engines_rgpot_cxx, mingw_omp_join_dep],
         cpp_args: rgpot_consumer_args,
     ),
     timeout: 60,

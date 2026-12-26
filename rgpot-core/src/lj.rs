@@ -75,30 +75,35 @@ impl fmt::Display for LjConfigError {
 impl std::error::Error for LjConfigError {}
 
 impl LjConfig {
+    /// Set the well depth `u0`, in eV.
     #[must_use]
     pub fn with_u0(mut self, u0: f64) -> Self {
         self.u0 = u0;
         self
     }
 
+    /// Set the zero crossing `psi`, in Angstrom.
     #[must_use]
     pub fn with_psi(mut self, psi: f64) -> Self {
         self.psi = psi;
         self
     }
 
+    /// Set the pair cutoff, in Angstrom.
     #[must_use]
     pub fn with_cutoff(mut self, cutoff: f64) -> Self {
         self.cutoff = cutoff;
         self
     }
 
+    /// Set the width of the switching window below the cutoff, in Angstrom.
     #[must_use]
     pub fn with_switch_width(mut self, switch_width: f64) -> Self {
         self.switch_width = switch_width;
         self
     }
 
+    /// Turn the continuum tail correction on or off.
     #[must_use]
     pub fn with_tail_correction(mut self, tail_correction: bool) -> Self {
         self.tail_correction = tail_correction;

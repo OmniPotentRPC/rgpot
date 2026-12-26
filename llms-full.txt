@@ -6295,8 +6295,8 @@ URL: https://rgpot.rgoswami.me/howto/potentials-pair.html
 
 This page covers the classical pair potentials of rgpot and the three host
 wrappers around the shifted Lennard-Jones form.
-`LJ`, `LJCluster`, `Morse`, `Born`, `ZBL`, `Buckingham`, `Mie` and `SuttonChen`
-are C++ kernels in `CppCore/rgpot/`.
+`LJ`, `LJCluster`, `Morse`, `Born`, `ZBL`, `Buckingham`, `Mie`, `SuttonChen` and
+`QSC` are C++ kernels in `CppCore/rgpot/`.
 `Lammps`, `Gromacs` and `OpenMM` are the shifted Lennard-Jones potential seen
 through a molecular dynamics engine, in that engine's units where it has any.
 Each section gives the functional form read from the kernel, every parameter
@@ -7516,6 +7516,88 @@ the well depth is minus the energy per atom there.
 - Doye and Wales, New J. Chem. 22, 733-744 (1998), doi:10.1039/a709249k, the
   10-8 cluster minima and the reduced-unit convention, source of the Pt38 energy
   checked above.
+
+### `QSC` Quantum Sutton-Chen multi-element potential
+
+#### What it is and how to reach it
+
+`QSC` is the Quantum Sutton-Chen many-body potential for fcc transition metals
+and their alloys.
+Each element has its own row, and an unlike pair mixes the two rows.
+In C++ it is `rgpot::QSCPot`, built from `rgpot::QSCConfig` (header
+`CppCore/rgpot/QSC/QSCPot.hpp`).
+In Python it is `rgpot.QSCPot(cutoff=8.0, verlet_skin=0.5, periodic=True, stress=False)`.
+`pair_coeff * * QSC` and `rgpot-eval QSC` take `cutoff` and `verlet_skin`, and
+build it periodic with the stress flag on.
+The default table, the mixing rules and the reference data are in the
+[Quantum Sutton-Chen reference](https://rgpot.rgoswami.me/reference/qsc.html).
+
+#### Functional form
+
+- `E = sum_{i < j} epsilon_ab * (a_ab / r_ij)^(n_ab) - sum_i c_a * epsilon_aa * sqrt(rho_i)`
+- `rho_i = sum_{j !` i} (a_ab / r_ij)^(m_ab)=
+- unlike pairs use `epsilon_ab = sqrt(epsilon_a * epsilon_b)` and the arithmetic
+  means of `a`, `n` and `m`.
+- only pairs with `r_ij` up to `cutoff` enter.
+
+With `periodic` set, the sum runs over every image inside the cutoff.
+
+#### Parameters
+
+| Parameter    | Default | Unit     |
+|--------------|---------|----------|
+| `cutoff`     |     8.0 | Angstrom |
+| `verlet_skin` |    0.5 | Angstrom |
+| `periodic`   |    true | none     |
+| `stress`     |   false | none     |
+
+The rows are the fields of `rgpot::QSCConfig`.
+The default element table covers Ni (28), Cu (29), Rh (45), Pd (46), Ag (47),
+Ir (77), Pt (78) and Au (79).
+`setElementParameter(z, n, m, epsilon, c, a)` overrides a row or adds an atomic
+number.
+
+#### Example
+
+A nickel dimer at the nickel row's `a` has energy `epsilon * (1 - 2 c)`.
+
+```cpp
+#include <cstdio>
+#include <vector>
+
+#include "rgpot/QSC/QSCPot.hpp"
+
+int main() {
+  const double a = 3.5157;
+  const std::vector<double> pos{0.0, 0.0, 0.0, a, 0.0, 0.0};
+  const std::vector<int> z{28, 28};
+  const double box[9] = {40.0, 0.0, 0.0, 0.0, 40.0, 0.0, 0.0, 0.0, 40.0};
+  std::vector<double> forces(pos.size());
+  rgpot::QSCConfig cfg;
+  cfg.periodic = false;
+  rgpot::QSCPot pot(cfg);
+  rgpot::ForceInput in{z.size(), pos.data(), z.data(), box};
+  rgpot::ForceOut out{};
+  out.F = forces.data();
+  pot.forceImpl(in, &out);
+  std::printf("Ni dimer: %.10f eV\n", out.energy);
+  return 0;
+}
+```
+
+```
+Ni dimer: -1.2429001830 eV
+```
+
+#### Literature
+
+- Qi, Cagin, Kimura and Goddard, Phys. Rev. B 59, 3527 (1999),
+  doi:10.1103/PhysRevB.59.3527, the Quantum Sutton-Chen form and the Ni and Cu
+  rows.
+- Rafii-Tabar and Sutton, Philos. Mag. Lett. 63, 217 (1991),
+  doi:10.1080/09500839108205994, the combination rules.
+- Özdemir Kart, Tomak, Uludogan and Cagin, J. Non-Cryst. Solids 337, 101 (2004),
+  doi:10.1016/j.jnoncrysol.2004.03.121, the other rows of the eight-metal table.
 
 ### `Lammps` Shifted Lennard-Jones through the engine plugin
 
@@ -24309,6 +24391,7 @@ void densityStage(const HalfList &, double *) const;
 - Outputs :: none.
   A pair potential has no densities: `locality().densities` is 0, and the call
   writes nothing.
+- Errors :: none.
 
 #### `rgpot::BornPot`
 
@@ -27164,6 +27247,13 @@ void getParams(::NWChemParams::Builder out) const;
 
 ### dxtb
 
+#### `rgpot::DxtbMethod`
+
+- Inputs :: none; an enumeration.
+- Units :: none.
+- Outputs :: the dxtb method a `rgpot::DxtbConfig` selects.
+- Errors :: none.
+
 #### `rgpot::DxtbConfig`
 
 - Inputs :: `method` (`DxtbMethod::GFN1` or `GFN2`; default `GFN2`), `accuracy`
@@ -27178,6 +27268,18 @@ void getParams(::NWChemParams::Builder out) const;
   `gfn2` or `gfn2-xtb`, in any letter case, and refuses every other name.
   `python` is tried first, then `RGPOT_DXTB_PYTHON`, then `python3`; an
   executable that cannot start is an error, not a reason to try the next.
+
+#### `rgpot::DxtbError`
+
+```cpp
+DxtbError(int code, const std::string &message);
+```
+
+- Inputs :: the C ABI return `code` and the message string.
+- Units :: none.
+- Outputs :: a `rgpot::engine::BackendError` that `rgpot::DxtbPot` throws when
+  worker startup, protocol, validation or evaluation fails.
+- Errors :: none.
 
 #### `rgpot::DxtbPot`
 
@@ -30736,6 +30838,14 @@ An atom on a lattice image of another counts, and an atom with a coordinate that
 is not finite is left to the kernel.
 
 ### Engine table, handshake and plugins
+
+#### `rgpot::engine::BackendError`
+
+- Inputs :: the C ABI return `code` and the message string.
+- Units :: none.
+- Outputs :: a `std::runtime_error` that carries the backend's C ABI return
+  code, which `code()` returns.
+- Errors :: none.
 
 #### `rgpot::engine::Unsupported`
 
@@ -41842,6 +41952,7 @@ Geometry, species and units remain on ForceInput.
 | `LennardJonesParams.psi` | 1 | `Float64` | `1.0` | No comment in the schema. |
 | `LennardJonesParams.cutoff` | 2 | `Float64` | `15.0` | No comment in the schema. |
 | `LennardJonesParams.switchWidth` | 3 | `Float64` | `0.0` | No comment in the schema. |
+| `LennardJonesParams.tailCorrection` | 4 | `Bool` | `false` | No comment in the schema. |
 
 #### struct MorseParams
 
@@ -45881,6 +45992,8 @@ Library, CLI and crate behaviour are unchanged.
 Added safe Rust EAM table factories in `rgpot-core`: `eam_table_from_file(...)` and `eam_table_from_data(...)`, both returning owned `PotentialImpl` handles suitable for downstream crates.
 A funcfl table gives the same result through either factory.
 
+The EDIP forces and stress include the three-body terms again.
+
 EDIPPot publishes the Cauchy stress when compute_stress is set.
 The tensor is the strain derivative of the silicon energy, in eV
 per cubic Angstrom.
@@ -45968,9 +46081,13 @@ A stored neighbour list is kept when the box changes but brings no periodic imag
 
 A stored neighbour list takes less than half the time to build on one thread. Each pair is read once from the linkcell grid and filed under both atoms in index order, where every row was read in full and sorted, and linkcell's distance decides every pair that is not within rounding of the search radius. A `MorsePot` call that rebuilds the list of 1,000 platinum atoms takes 7.0 ms instead of 14.6 ms. The list, the energies and the forces are the same.
 
+The Meson `test_lj_eval` target links the potential-spec library, and the QSC thread checks run in their own slice.
+
 `LJPot` takes an opt-in `tail_correction` flag on `LJConfig` (default `false`) and threads it through `PotentialConfig.lj` (`LennardJonesParams.tailCorrection`), `PotentialConfig.composite`, `BuiltinParams`, `rgpot::spec::build`, `rgpot_core::lj::LjConfig`, `rgpot_lj_eval_ext`, `liblj_engine`, `rgpot.LJPot`, `rgpot.SumPot`, `rgpot.ExprPot` and `RgpotCalculator`.
 On a fully periodic cell it adds the continuum long-range correction for the energy, the Cauchy stress and the per-atom energies and virials, and leaves the pair cutoff unshifted.
 With a nonzero `switch_width` the correction also restores the part of the bare 12-6 term that the quintic switch removes over `[cutoff - switch_width, cutoff]` via adaptive Gauss-Kronrod quadrature precomputed at construction, and unsupported modes (`switch_width >= cutoff`, staged or domain-decomposed evaluation, `LJClusterPot`, and non-3D-periodic `RgpotCalculator` cells) are rejected.
+
+The Lennard-Jones tail correction leaves a slab or a wire unchanged.
 
 The `librgpot` soversion moves from 12 to 13, because `LJConfig` gains `tail_correction` and `LJConfig` and `LJPot` grow.
 Programs built against `librgpot.so.12` need a rebuild to load `librgpot.so.13`.

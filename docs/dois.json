@@ -223,6 +223,13 @@
     "year": 2012,
     "container": "Computational Statistics &amp; Data Analysis"
   },
+  "10.1016/j.jnoncrysol.2004.03.121": {
+    "registry": "crossref",
+    "title": "Liquid properties of Pd–Ni alloys",
+    "first_author": "Özdemir Kart",
+    "year": 2004,
+    "container": "Journal of Non-Crystalline Solids"
+  },
   "10.1016/j.softx.2015.06.001": {
     "registry": "crossref",
     "title": "GROMACS: High performance molecular simulations through multi-level parallelism from laptops to supercomputers",
@@ -601,6 +608,13 @@
     "year": 1990,
     "container": "Philosophical Magazine Letters"
   },
+  "10.1080/09500839108205994": {
+    "registry": "crossref",
+    "title": "Long-range Finnis-Sinclair potentials for f.c.c. metallic alloys",
+    "first_author": "Rafii-Tabar",
+    "year": 1991,
+    "container": "Philosophical Magazine Letters"
+  },
   "10.1088/0953-8984/16/27/003": {
     "registry": "crossref",
     "title": "Development of an interatomic potential for phosphorus impurities in -iron",
@@ -753,6 +767,13 @@
     "title": "Interatomic potential for silicon defects and disordered phases",
     "first_author": "Justo",
     "year": 1998,
+    "container": "Physical Review B"
+  },
+  "10.1103/PhysRevB.59.3527": {
+    "registry": "crossref",
+    "title": "Molecular-dynamics simulations of glass formation and crystallization in binary liquid metals: Cu-Ag and Cu-Ni",
+    "first_author": "Qi",
+    "year": 1999,
     "container": "Physical Review B"
   },
   "10.1103/PhysRevB.62.8564": {

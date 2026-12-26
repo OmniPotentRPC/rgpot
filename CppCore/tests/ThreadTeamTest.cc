@@ -762,18 +762,21 @@ TEST_CASE("open Sutton-Chen gives the one-thread bits on a small cluster",
   checkPotential("Sutton-Chen on every pair", every_pair, cluster(55, std::sqrt(2.0), 78));
 }
 
-TEST_CASE("open Sutton-Chen gives the one-thread bits on 1 thread",
-          "[threads][manybody][sutton1]") {
+TEST_CASE("QSC gives the one-thread bits on any team",
+          "[threads][manybody][qsc]") {
   rgpot::QSCConfig qsc;
   qsc.periodic = true;
   qsc.stress = true;
-  for (const int side : {4, 13}) {
-    qsc.cutoff = side == 4 ? 7.0 : 4.2;
+  for (const int side : {8, 13}) {
+    qsc.cutoff = side == 8 ? 7.0 : 4.2;
     const auto pt = fcc(side, 3.92, 78);
     checkCell("stored QSC", mode<rgpot::QSCPot>(qsc, kStored), pt);
     checkCell("streamed QSC", mode<rgpot::QSCPot>(qsc, kStream), pt);
   }
+}
 
+TEST_CASE("open Sutton-Chen gives the one-thread bits on 1 thread",
+          "[threads][manybody][sutton1]") {
   rgpot::SuttonChenConfig open;
   open.cutoff = 0.0;
   open.stress = true;

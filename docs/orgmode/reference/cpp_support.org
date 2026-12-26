@@ -1238,6 +1238,14 @@ is not finite is left to the kernel.
 
 ** Engine table, handshake and plugins
 
+*** =rgpot::engine::BackendError=
+
+- Inputs :: the C ABI return =code= and the message string.
+- Units :: none.
+- Outputs :: a =std::runtime_error= that carries the backend's C ABI return
+  code, which =code()= returns.
+- Errors :: none.
+
 *** =rgpot::engine::Unsupported=
 
 - Inputs :: the message string.

@@ -406,10 +406,38 @@ std::size_t LJPot::retainedPairs() const noexcept {
  * Cauchy stress is published from the kernel's strain accumulator.
  *
  */
+/// The cell the caller gave, kept while a slab or wire is evaluated in a
+/// closed cell, so the continuum tail sees the original open directions.
+struct LJTailCell {
+  bool set = false;
+  const double *box = nullptr;
+};
+
+thread_local LJTailCell ljTailCell;
+
+/// Records the caller's cell for the tail correction of one LJ evaluation.
+class LJTailCellScope {
+public:
+  explicit LJTailCellScope(const double *box) : saved_(ljTailCell) {
+    ljTailCell.set = true;
+    ljTailCell.box = box;
+  }
+  ~LJTailCellScope() { ljTailCell = saved_; }
+  LJTailCellScope(const LJTailCellScope &) = delete;
+  LJTailCellScope &operator=(const LJTailCellScope &) = delete;
+
+private:
+  LJTailCell saved_;
+};
+
 void LJPot::addTail(const ForceInput &in, double &energy,
                     StressAccumulator &stress, const PerAtomOut *atoms) const {
-  applyLjTail(in, m_config, cuttOffU, cellVolume(in.box), energy, stress.data(),
-              atoms);
+  ForceInput tail = in;
+  if (ljTailCell.set) {
+    tail.box = ljTailCell.box;
+  }
+  applyLjTail(tail, m_config, cuttOffU, cellVolume(tail.box), energy,
+              stress.data(), atoms);
 }
 
 void LJPot::forceImpl(const ForceInput &in, ForceOut *out) const {
@@ -450,6 +478,7 @@ void LJPot::noteNeighbours(const ForceInput &in) const {
 void LJPot::compute(const ForceInput &given, ForceOut *out,
                     const PerAtomOut *atoms) const {
   const nlist::ClosedInput closed(given, cuttOffR);
+  const LJTailCellScope tail_cell(given.box);
   const ForceInput &in = closed.get();
   if (cutoffPastHalfFace(in.box)) {
     computeAllImages(in, out, atoms);

@@ -1478,6 +1478,7 @@ void densityStage(const HalfList &, double *) const;
 - Outputs :: none.
   A pair potential has no densities: =locality().densities= is 0, and the call
   writes nothing.
+- Errors :: none.
 
 *** =rgpot::BornPot=
 

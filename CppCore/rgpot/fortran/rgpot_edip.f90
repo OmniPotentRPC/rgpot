@@ -397,6 +397,8 @@ contains
       end do
 
       ! Three-body, i at the centre of every unordered pair of its legs.
+      call collect_legs(par, cst, table, i, maxnbr, nleg, g, dg, u, rinv, &
+                        who, slot)
       call angular_shape(par, cst, z(i), winv, dwinv, tau, dtau)
 
       do nj = 1_ip, nleg - 1_ip

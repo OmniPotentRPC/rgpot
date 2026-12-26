@@ -1296,6 +1296,13 @@ void getParams(::NWChemParams::Builder out) const;
 
 ** dxtb
 
+*** =rgpot::DxtbMethod=
+
+- Inputs :: none; an enumeration.
+- Units :: none.
+- Outputs :: the dxtb method a =rgpot::DxtbConfig= selects.
+- Errors :: none.
+
 *** =rgpot::DxtbConfig=
 
 - Inputs :: =method= (=DxtbMethod::GFN1= or =GFN2=; default =GFN2=), =accuracy=
@@ -1310,6 +1317,19 @@ void getParams(::NWChemParams::Builder out) const;
   =gfn2= or =gfn2-xtb=, in any letter case, and refuses every other name.
   =python= is tried first, then =RGPOT_DXTB_PYTHON=, then =python3=; an
   executable that cannot start is an error, not a reason to try the next.
+
+*** =rgpot::DxtbError=
+
+#+attr_rgpot: signature
+#+begin_src cpp
+DxtbError(int code, const std::string &message);
+#+end_src
+
+- Inputs :: the C ABI return =code= and the message string.
+- Units :: none.
+- Outputs :: a =rgpot::engine::BackendError= that =rgpot::DxtbPot= throws when
+  worker startup, protocol, validation or evaluation fails.
+- Errors :: none.
 
 *** =rgpot::DxtbPot=
 

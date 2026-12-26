@@ -3020,6 +3020,7 @@ Geometry, species and units remain on ForceInput.
 | =LennardJonesParams.psi= | 1 | =Float64= | =1.0= | No comment in the schema. |
 | =LennardJonesParams.cutoff= | 2 | =Float64= | =15.0= | No comment in the schema. |
 | =LennardJonesParams.switchWidth= | 3 | =Float64= | =0.0= | No comment in the schema. |
+| =LennardJonesParams.tailCorrection= | 4 | =Bool= | =false= | No comment in the schema. |
 
 *** struct MorseParams
 

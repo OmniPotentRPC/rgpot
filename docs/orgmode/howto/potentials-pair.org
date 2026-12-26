@@ -7,8 +7,8 @@
 
 This page covers the classical pair potentials of rgpot and the three host
 wrappers around the shifted Lennard-Jones form.
-=LJ=, =LJCluster=, =Morse=, =Born=, =ZBL=, =Buckingham=, =Mie= and =SuttonChen=
-are C++ kernels in =CppCore/rgpot/=.
+=LJ=, =LJCluster=, =Morse=, =Born=, =ZBL=, =Buckingham=, =Mie=, =SuttonChen= and
+=QSC= are C++ kernels in =CppCore/rgpot/=.
 =Lammps=, =Gromacs= and =OpenMM= are the shifted Lennard-Jones potential seen
 through a molecular dynamics engine, in that engine's units where it has any.
 Each section gives the functional form read from the kernel, every parameter
@@ -1245,6 +1245,90 @@ the well depth is minus the energy per atom there.
 - Doye and Wales, New J. Chem. 22, 733-744 (1998), doi:10.1039/a709249k, the
   10-8 cluster minima and the reduced-unit convention, source of the Pt38 energy
   checked above.
+
+** =QSC= Quantum Sutton-Chen multi-element potential
+
+*** What it is and how to reach it
+
+=QSC= is the Quantum Sutton-Chen many-body potential for fcc transition metals
+and their alloys.
+Each element has its own row, and an unlike pair mixes the two rows.
+In C++ it is =rgpot::QSCPot=, built from =rgpot::QSCConfig= (header
+=CppCore/rgpot/QSC/QSCPot.hpp=).
+In Python it is =rgpot.QSCPot(cutoff=8.0, verlet_skin=0.5, periodic=True, stress=False)=.
+=pair_coeff * * QSC= and =rgpot-eval QSC= take =cutoff= and =verlet_skin=, and
+build it periodic with the stress flag on.
+The default table, the mixing rules and the reference data are in the
+[[file:../reference/qsc.org][Quantum Sutton-Chen reference]].
+
+*** Functional form
+
+- =E = sum_{i < j} epsilon_ab * (a_ab / r_ij)^(n_ab) - sum_i c_a * epsilon_aa * sqrt(rho_i)=
+- =rho_i = sum_{j != i} (a_ab / r_ij)^(m_ab)=
+- unlike pairs use =epsilon_ab = sqrt(epsilon_a * epsilon_b)= and the arithmetic
+  means of =a=, =n= and =m=.
+- only pairs with =r_ij= up to =cutoff= enter.
+
+With =periodic= set, the sum runs over every image inside the cutoff.
+
+*** Parameters
+
+| Parameter    | Default | Unit     |
+|--------------+---------+----------|
+| =cutoff=     |     8.0 | Angstrom |
+| =verlet_skin= |    0.5 | Angstrom |
+| =periodic=   |    true | none     |
+| =stress=     |   false | none     |
+
+The rows are the fields of =rgpot::QSCConfig=.
+The default element table covers Ni (28), Cu (29), Rh (45), Pd (46), Ag (47),
+Ir (77), Pt (78) and Au (79).
+=setElementParameter(z, n, m, epsilon, c, a)= overrides a row or adds an atomic
+number.
+
+*** Example
+
+A nickel dimer at the nickel row's =a= has energy =epsilon * (1 - 2 c)=.
+
+#+attr_rgpot: run link=rgpot
+#+begin_src cpp
+#include <cstdio>
+#include <vector>
+
+#include "rgpot/QSC/QSCPot.hpp"
+
+int main() {
+  const double a = 3.5157;
+  const std::vector<double> pos{0.0, 0.0, 0.0, a, 0.0, 0.0};
+  const std::vector<int> z{28, 28};
+  const double box[9] = {40.0, 0.0, 0.0, 0.0, 40.0, 0.0, 0.0, 0.0, 40.0};
+  std::vector<double> forces(pos.size());
+  rgpot::QSCConfig cfg;
+  cfg.periodic = false;
+  rgpot::QSCPot pot(cfg);
+  rgpot::ForceInput in{z.size(), pos.data(), z.data(), box};
+  rgpot::ForceOut out{};
+  out.F = forces.data();
+  pot.forceImpl(in, &out);
+  std::printf("Ni dimer: %.10f eV\n", out.energy);
+  return 0;
+}
+#+end_src
+
+#+attr_rgpot: output printed by the block above
+#+begin_example
+Ni dimer: -1.2429001830 eV
+#+end_example
+
+*** Literature
+
+- Qi, Cagin, Kimura and Goddard, Phys. Rev. B 59, 3527 (1999),
+  doi:10.1103/PhysRevB.59.3527, the Quantum Sutton-Chen form and the Ni and Cu
+  rows.
+- Rafii-Tabar and Sutton, Philos. Mag. Lett. 63, 217 (1991),
+  doi:10.1080/09500839108205994, the combination rules.
+- Özdemir Kart, Tomak, Uludogan and Cagin, J. Non-Cryst. Solids 337, 101 (2004),
+  doi:10.1016/j.jnoncrysol.2004.03.121, the other rows of the eight-metal table.
 
 ** =Lammps= Shifted Lennard-Jones through the engine plugin
 
