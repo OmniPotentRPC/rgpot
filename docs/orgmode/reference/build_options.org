@@ -92,7 +92,11 @@ That moves the last bits.
 
 ** CMake
 
-Pass an option as =-DNAME=ON= or =-DNAME=OFF= to =cmake=.
+Pass a Boolean option as =-DNAME=ON= or =-DNAME=OFF= to =cmake=.
+
+For an offline EAM build, set =FETCHCONTENT_SOURCE_DIR_RGPOT_SCALAR= to the
+directory containing =rgsafemath_scalar.hpp=. CMake checks the header's
+SHA-256 digest against the Meson pin even when the file is local.
 
 | Option | Type | Default | Description |
 |-|-|-|-|
@@ -101,7 +105,6 @@ Pass an option as =-DNAME=ON= or =-DNAME=OFF= to =cmake=.
 | =RGPOT_WITH_XTENSOR= | BOOL | OFF | Build with xtensor support. |
 | =RGPOT_WITH_EIGEN= | BOOL | OFF | Build with Eigen3 support. |
 | =RGPOT_PURE_LIB= | BOOL | ON | When OFF, link fmt. |
-| =RGPOT_RGSAFEMATH_INCLUDE_DIR= | PATH | empty | Directory with the pinned =rgsafemath_scalar.hpp= for offline EAM builds. CMake checks its SHA-256. An empty path fetches the header. |
 | =RGPOT_WITH_CACHE= | BOOL | ON | Build =PotentialCache= against RocksDB. Unlike Meson, the CMake default is ON, so a CMake build without RocksDB needs =-DRGPOT_WITH_CACHE=OFF=. |
 | =RGPOT_BUILD_EXAMPLES= | BOOL | ON when rgpot is the top-level project, else OFF | Build the examples. |
 | =RGPOT_WITH_HIGHWAY= | BOOL | ON | Google Highway runtime ISA dispatch. |

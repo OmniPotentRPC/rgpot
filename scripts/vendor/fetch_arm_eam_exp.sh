@@ -3,7 +3,7 @@
 # Copyright 2023--present rgpot developers
 #
 # Stage the pinned C++ header for an offline CMake build. Point
-# RGPOT_RGSAFEMATH_INCLUDE_DIR at the directory supplied here.
+# FETCHCONTENT_SOURCE_DIR_RGPOT_SCALAR at the directory supplied here.
 set -euo pipefail
 root=$(cd "$(dirname "$0")/../.." && pwd)
 pin="$root/subprojects/rgsafemath.wrap"
