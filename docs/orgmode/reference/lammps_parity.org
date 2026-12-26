@@ -159,7 +159,8 @@ The shipped two-body energy minus the Fortran two-body energy, divided by the
 Fortran energy, is 3.7678296682748463e-8.
 The magnitude of that relative is smaller than the eta relative and larger than
 the power-law prefactor relative.
-The potential writes no stress, so a periodic cell has no virial to compare.
+The kernel writes the Cauchy stress when the call asks for it.
+The comparison above is the two-body energy of a dimer.
 The style accepts one element.
 LAMMPS tabulates the radial pair functions and interpolates them.
 

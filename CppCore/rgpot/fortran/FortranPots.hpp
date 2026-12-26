@@ -74,7 +74,29 @@ private:
     FortranWorkspace m_ws;                                                     \
   }
 
-RGPOT_FORTRAN_POT_CLASS(EDIPPot, EDIP, 3.1213820);
+/// Environment-dependent interatomic potential for silicon (PotType::EDIP).
+/// When ForceInput::compute_stress is set, the call publishes the Cauchy
+/// stress sigma = (1/V) dE/dε in eV/Angstrom^3, the convention of
+/// stress.hpp. A force-only call leaves has_stress at 0.
+class EDIPPot : public Potential<EDIPPot> {
+public:
+  /// Distance beyond which two atoms do not interact, in Angstrom.
+  static constexpr double kRange = 3.1213820;
+  EDIPPot() : Potential(PotType::EDIP) {}
+  void forceImpl(const ForceInput &in, ForceOut *out) const override;
+  /// Batched forces, energy and optional stress, with the same opt-in flag.
+  void forceBatchImpl(const ForceBatch &batch) const override;
+  [[nodiscard]] PotCaps caps() const noexcept override {
+    return {.reentrancy = Reentrancy::PerInstance,
+            .perImageInstances = true,
+            .stress = true};
+  }
+  /// Version of the numerics. The result cache keys on it.
+  [[nodiscard]] uint64_t paramsKey() const noexcept override { return 4; }
+
+private:
+  FortranWorkspace m_ws;
+};
 
 /// Embedded-atom aluminium (PotType::EAMAl), atomic number 13.
 /// When ForceInput::compute_stress is set, the call publishes the Cauchy

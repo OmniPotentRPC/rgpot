@@ -32,7 +32,7 @@ Options come as =key value= pairs separated by spaces.
 | =potlibc=         | =id=, =atoms= (0 for a fixed-size surface)                               | no     |
 
 A build with the Fortran potentials also accepts =SWSi=, =LenoskySi=, =CuH2=,
-=EAMAl= and =FeHe= (with a stress), and =EDIP= (without one).
+=EAMAl=, =FeHe= and =EDIP= (with a stress).
 =SWSi1985= is =StillingerWeberSi= and =SWSi= is the Fortran =SWPot=.
 =TersoffSi= is =TersoffSiC=, which runs the 1989 kernel on every call, including
 an all-silicon one.

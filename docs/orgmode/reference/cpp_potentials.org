@@ -2843,11 +2843,12 @@ energy -5.217864006173226 eV within 1e-12.
 *** =rgpot::fortranpots::EDIPPot=
 
 - Inputs :: none.
-- Units :: energy in eV, forces in eV/Angstrom.
+- Units :: energy in eV, forces in eV/Angstrom, stress in eV/Angstrom^3.
 - Outputs :: the environment-dependent interatomic potential for silicon, with a
   cutoff of 3.1213820 Angstrom.
   A null species pointer names no element, and the atoms count as silicon.
-  The force call stores =has_stress= 0 and a zero tensor.
+  =forceImpl= writes the Cauchy stress when =ForceInput::compute_stress= is set.
+  A force-only call leaves =has_stress= at 0.
 - Errors ::
   =std::invalid_argument= for an atomic number other than 14, and =std::runtime_error=
   when the neighbour table reports a failure.
