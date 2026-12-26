@@ -377,8 +377,8 @@ geometry.
 The first product at a geometry costs a Hessian, and every further one costs a
 matrix-vector multiply.
 =setParams= and =setPotentialConfig= drop the kept matrix.
-Both calls throw =std::runtime_error= with the reason of =libnwchemc= when NWChem
-has no analytic Hessian for the method.
+Both calls throw =std::runtime_error= with the reason of =libnwchemc= when
+NWChem has no analytic Hessian for the method.
 They never fall back to finite differences.
 A loaded library stays mapped for the life of the process.
 =enginePath= and =nwchemRoot= are cleared from the message the engine receives.

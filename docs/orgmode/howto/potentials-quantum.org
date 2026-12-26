@@ -710,8 +710,7 @@ The surface is the NWChem total energy for the theory, basis and charge in
 takes the exchange-correlation functional from an =xc= line in =inputBlocks=.
 =libnwchemc= up to 1.4.0 drops a functional named in =scfType= or in a typed
 =dft= stanza, except =pbe0=, and NWChem then uses the local density without a
-message.
-rgpot applies no cutoff, shift or species rule.
+message. rgpot applies no cutoff, shift or species rule.
 The source in =CppCore/rgpot/NWChemPot/NWChemPot.cc= does this:
 
 - Positions go to the engine in Angstrom, and the energy comes back in Hartree.
@@ -720,8 +719,8 @@ The source in =CppCore/rgpot/NWChemPot/NWChemPot.cc= does this:
   Forces are the gradient times =NEG_GRAD_TO_FORCE=.
 - The cell is not sent, and the class reports =periodic = false=.
   No stress is written.
-- The Hessian is NWChem's analytic one, which comes back in Hartree/bohr^2 and
-  is converted to eV/Angstrom^2.
+- The Hessian is NWChem's analytic one, which comes back in
+  Hartree/bohr^2 and is converted to eV/Angstrom^2.
   See "Second derivatives" below.
 - =potserv= turns =NWChem:<basis>:<theory>:<xc>= into those fields.
   When =<xc>= is given it adds one raw input block: a =dft= block with =xc <xc>=

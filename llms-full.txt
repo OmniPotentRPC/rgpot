@@ -12936,8 +12936,7 @@ The surface is the NWChem total energy for the theory, basis and charge in
 takes the exchange-correlation functional from an `xc` line in `inputBlocks`.
 `libnwchemc` up to 1.4.0 drops a functional named in `scfType` or in a typed
 `dft` stanza, except `pbe0`, and NWChem then uses the local density without a
-message.
-rgpot applies no cutoff, shift or species rule.
+message. rgpot applies no cutoff, shift or species rule.
 The source in `CppCore/rgpot/NWChemPot/NWChemPot.cc` does this:
 
 - Positions go to the engine in Angstrom, and the energy comes back in Hartree.
@@ -12946,8 +12945,8 @@ The source in `CppCore/rgpot/NWChemPot/NWChemPot.cc` does this:
   Forces are the gradient times `NEG_GRAD_TO_FORCE`.
 - The cell is not sent, and the class reports `periodic = false`.
   No stress is written.
-- The Hessian is NWChem's analytic one, which comes back in Hartree/bohr^2 and
-  is converted to eV/Angstrom^2.
+- The Hessian is NWChem's analytic one, which comes back in
+  Hartree/bohr^2 and is converted to eV/Angstrom^2.
   See "Second derivatives" below.
 - `potserv` turns `NWChem:<basis>:<theory>:<xc>` into those fields.
   When `<xc>` is given it adds one raw input block: a `dft` block with `xc <xc>`
@@ -16429,12 +16428,9 @@ Because engine minor bumps add optional exports that the host probes with
 `dlsym` (such as
 `rgpot_engine_last_components` and `rgpot_engine_component_name` in minor 5,
 `rgpot_engine_unload_policy` in minor 7, `rgpot_engine_taylor_jet` in minor 11,
-`rgpot_engine_set_periodic` in minor 12, and `rgpot_engine_hessian` in minor
-13), the Rust loader's `RgpotEngineAbiStamp::serves(host)` accepts any plugin
-with the same major and layout revision whose minor is at most the host's
-(`ENGINE_ABI_MINOR`), resolving optional exports only when present and reporting
-them as absent otherwise, while rejecting plugins whose minor is newer than the
-host's.
+`rgpot_engine_set_periodic` in minor 12, and `rgpot_engine_hessian` in minor 13), the Rust loader's `RgpotEngineAbiStamp::serves(host)` accepts any plugin with the same major and layout revision whose minor is at most the host's (`ENGINE_ABI_MINOR`),
+resolving optional exports only when present and reporting them as absent
+otherwise, while rejecting plugins whose minor is newer than the host's.
 Minor 8 adds the negative code `RGPOT_ENGINE_ERR_LOCK` (-2) for a failed engine
 or handle lock.
 It exports no new symbol and changes no struct, so the layout revision stays at 1.
@@ -25183,8 +25179,8 @@ geometry.
 The first product at a geometry costs a Hessian, and every further one costs a
 matrix-vector multiply.
 `setParams` and `setPotentialConfig` drop the kept matrix.
-Both calls throw `std::runtime_error` with the reason of `libnwchemc` when NWChem
-has no analytic Hessian for the method.
+Both calls throw `std::runtime_error` with the reason of `libnwchemc` when
+NWChem has no analytic Hessian for the method.
 They never fall back to finite differences.
 A loaded library stays mapped for the life of the process.
 `enginePath` and `nwchemRoot` are cleared from the message the engine receives.
@@ -34176,8 +34172,8 @@ dftd3, dftd4, ExprPot, XcKernel and CP2K have no engine library.
 
 Every library above except
 `libpotlibc_engine` and `libcoupled_well_engine` exports `rgpot_engine_force_batch`,
-`rgpot_engine_hvp`, `rgpot_engine_taylor_jet`, `rgpot_engine_hessian`,
-`rgpot_engine_abi_stamp`,
+`rgpot_engine_hvp`,
+`rgpot_engine_taylor_jet`, `rgpot_engine_hessian`, `rgpot_engine_abi_stamp`,
 `rgpot_engine_abi_compatible`, `rgpot_engine_name`, `rgpot_engine_version`, `rgpot_engine_model_digest`,
 `rgpot_engine_caps`,
 `rgpot_engine_last_error`, `rgpot_engine_set_num_threads`, `rgpot_engine_set_charge_spin`, `rgpot_engine_set_periodic`,
@@ -34670,8 +34666,8 @@ Optional symbol.
 Reading does not clear the message.
 A successful `rgpot_engine_force`,
 `rgpot_engine_force_batch`, `rgpot_engine_hvp`, `rgpot_engine_taylor_jet`,
-`rgpot_engine_hessian`,
-`rgpot_engine_set_num_threads`, `rgpot_engine_set_charge_spin`,
+`rgpot_engine_hessian`, `rgpot_engine_set_num_threads`,
+`rgpot_engine_set_charge_spin`,
 `rgpot_engine_set_periodic`, `rgpot_engine_select_orbitals` or
 `rgpot_engine_copy_orbitals` clears it.
 Under concurrent calls on one handle, a success in one call may clear a failure
@@ -35803,15 +35799,15 @@ a host that does call `dlclose` on them leaves them mapped.
   The engines also accept the version-1 layouts of 48 and 144 bytes when their
   `version` field is set to the `_V1` constant.
 - `CoordTransformFn`, `AbiVersionFn`, `AvailableFn`, `AbiStampFn`, `CreateFn`,
-  `DestroyFn`, `ForceFn`, `ForceBatchFn`, `HvpFn`, `TaylorJetFn`, `HessianFn`, `CapsFn`,
-  `LastErrorFn`, `LastComponentsFn`, `ComponentNameFn`, `ModelStateFn`,
-  `SetCallbacksFn`, `HintFn`, `SetPeriodicFn`, `UnloadPolicyFn` :: `extern "C"`
-  function-pointer types matching the C declarations above.
+  `DestroyFn`, `ForceFn`, `ForceBatchFn`, `HvpFn`, `TaylorJetFn`, `HessianFn`,
+  `CapsFn`, `LastErrorFn`, `LastComponentsFn`, `ComponentNameFn`,
+  `ModelStateFn`, `SetCallbacksFn`, `HintFn`, `SetPeriodicFn`, `UnloadPolicyFn`
+  :: `extern "C"` function-pointer types matching the C declarations above.
 - `EngineSymbols` :: Resolved symbol table holding required
   (`abi_version`, `create`, `destroy`, `force`) and optional (`available`, `abi_stamp`,
-  `force_batch`, `hvp`, `taylor_jet`, `hessian`, `caps`, `last_error`,
-  `last_components`, `component_name`, `model_state`, `set_callbacks`, `hint`,
-  `set_periodic`) function pointers.
+  `force_batch`, `hvp`, `taylor_jet`, `hessian`, `caps`,
+  `last_error`, `last_components`, `component_name`, `model_state`,
+  `set_callbacks`, `hint`, `set_periodic`) function pointers.
   The struct is
   `#[non_exhaustive]`: build it with `EngineSymbols::new` for the four required symbols and one `with_*`
   method per optional symbol, such as `with_available` or `with_hint`.
@@ -35907,10 +35903,9 @@ a host that does call `dlclose` on them leaves them mapped.
 - `EnginePotential::caps()` / `EnginePotential::hvp(&request, direction)` /
   `EnginePotential::hessian(&request)` :: Reads the size-prefixed engine
   capability structure and dispatches the exact product or dense Hessian.
-  A missing symbol, a false
-  capability bit, or `RGPOT_ENGINE_ERR_UNSUPPORTED` returns
-  `EngineError::Unsupported` (retaining the engine's last-error message) without
-  a finite-difference fallback.
+  A missing symbol, a false capability bit, or `RGPOT_ENGINE_ERR_UNSUPPORTED`
+  returns `EngineError::Unsupported` (retaining the engine's last-error message)
+  without a finite-difference fallback.
 - `EnginePotential::taylor_jet(&JetBatchRequest, order)` :: Dispatches `rgpot_engine_taylor_jet`
   for a uniform batch in one engine call and returns a `GradientJet`: `order()`,
   `n_systems()`, `derivative(k)` (every system, `k` in `1..=order`; block 0 is the Hessian-vector product), `system_derivative(k, s)`
