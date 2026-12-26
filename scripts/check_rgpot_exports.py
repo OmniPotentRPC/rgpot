@@ -4,17 +4,17 @@
 On Linux the names are read with ``nm -D``, on macOS with ``nm -gU`` and
 the platform's leading underscore removed; the expected sets are the same.
 
-The C++ side of the umbrella exports 79 rgpot_* symbols: two
+The C++ side of the umbrella exports 80 rgpot_* symbols: two
 Muller-Brown entry points, three collinear LEPS entry points, 22 MD
-session entry points, rgpot_lammpc_potential, rgpot_minimage_wrap and
-rgpot_meam_energy_forces among them.
+session entry points, rgpot_lammpc_potential, rgpot_minimage_wrap,
+rgpot_minimage_nearest and rgpot_meam_energy_forces among them.
 
 With ``--public`` the umbrella also links rgpot-core's public object
 (scripts/rust_core_public_object.py) and exports exactly the baseline
 names of the archive: the 54 of scripts/abi_core_baseline.txt, and the 8
-of scripts/abi_core_rpc_baseline.txt with rpc, so 133 or 141 rgpot_*
+of scripts/abi_core_rpc_baseline.txt with rpc, so 134 or 142 rgpot_*
 symbols in all. Without it the archive is linked normally and none of
-its names is exported, so 79.
+its names is exported, so 80.
 
 Either way no other name of the Rust archive leaks: no symbol in the
 Rust mangling (a legacy ``_ZN...17h<hash>E`` or a v0 ``_R`` name), no
@@ -23,7 +23,7 @@ is built from (eindir_*, lc_*, minimage_*, rgpot_fast_*).
 
 A static archive is not a dynamic export set. ``nm -gU`` on a Mach-O
 archive lists every global, including names a dylib would hide, so the
-count of 79 is not applied to a ``.a`` or ``.lib``. The leak checks
+count of 80 is not applied to a ``.a`` or ``.lib``. The leak checks
 still run.
 """
 
@@ -36,7 +36,7 @@ import sys
 from pathlib import Path
 
 # Measured with `nm -D --defined-only` on the default umbrella.
-CXX_EXPORTS = 79
+CXX_EXPORTS = 80
 
 _RUST_LEGACY = re.compile(r"^_ZN.*17h[0-9a-f]{16}E$")
 _FOREIGN = ("eindir_", "lc_", "minimage_", "rgpot_fast_", "__rustc")

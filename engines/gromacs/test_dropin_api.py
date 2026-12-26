@@ -207,6 +207,23 @@ def test_cell_none_makes_a_split_cluster_whole(tmp_path):
         assert_close(e, f, e_ref, f_ref, rel=1e-11)
 
 
+def test_cell_none_takes_the_nearest_image_in_a_slanted_box(tmp_path):
+    # Fractions (0.47, 0.43, 0.43) round to zero, so rounding alone keeps the
+    # atoms 1.09 nm apart. One image is 0.65 nm away.
+    box = np.array([[1.0, 0.0, 0.0], [0.5, 0.87, 0.0], [0.5, 0.29, 0.82]])
+    far = np.array([0.90, 0.50, 0.35])
+    grid = np.array([[i, j, k] for i in range(-3, 4) for j in range(-3, 4) for k in range(-3, 4)])
+    x = np.array([[0.1, 0.1, 0.1], [0.1, 0.1, 0.1] + far])
+    images = x[1] + grid @ box
+    whole = np.array([x[0], images[np.argmin(np.linalg.norm(images - x[0], axis=1))]])
+    assert np.linalg.norm(whole[1] - whole[0]) < 0.66 < 1.08 < np.linalg.norm(far)
+    shim = Shim(write_input(tmp_path, "    POTENTIAL LJ\n    OPTIONS u0 0.0104 psi 3.4 cutoff 8.0\n"
+                            "    CELL NONE", ["Ar"] * 2, x), tmp_path / "out.log")
+    e, f = shim.step(x, box)
+    shim.close()
+    assert_close(e, f, *reference(LJ, ["Ar"] * 2, whole + 5.0, np.eye(3) * 10.0), rel=1e-11)
+
+
 def test_conversion_factors_match_gromacs():
     # GROMACS turns the Hartree back into kJ/mol with c_hartree2Kj * c_avogadro;
     # the library must hand back exactly the eV times rgpot's kJ/mol per eV.

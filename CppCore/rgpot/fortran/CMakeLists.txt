@@ -29,11 +29,7 @@ set(_rgpot_kernel_sources
     rgpot_lenosky.f90 rgpot_lenosky_capi.f90
     rgpot_sw.f90 rgpot_sw_capi.f90
     rgpot_tersoff.f90 rgpot_tersoff_capi.f90
-    rgpot_water_h.f90 rgpot_water_h_capi.f90
-    water_h_image.cc)
-
-set_source_files_properties(water_h_image.cc
-  PROPERTIES COMPILE_OPTIONS "${RGPOT_FP_CONTRACT_OFF}")
+    rgpot_water_h.f90 rgpot_water_h_capi.f90)
 
 function(rgpot_fortran_target target module_directory hide_symbols)
   file(MAKE_DIRECTORY "${module_directory}")
@@ -72,7 +68,6 @@ add_library(rgpot_fortran_kernels STATIC
 target_compile_options(rgpot_fortran_kernels PRIVATE
   "$<$<COMPILE_LANGUAGE:Fortran>:${_rgpot_fortran_pp}>")
 rgpot_fortran_target(rgpot_fortran_kernels "${CMAKE_CURRENT_BINARY_DIR}/modules" TRUE)
-set_target_properties(rgpot_fortran_kernels PROPERTIES CXX_VISIBILITY_PRESET hidden)
 # rgpot_sw.f90 includes sw_centred_body.inc. The Ninja generator scans a
 # preprocessed copy in the build tree, and finds the include, and so the
 # dependency on it, only through an include directory.
