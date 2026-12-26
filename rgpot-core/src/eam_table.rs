@@ -58,7 +58,7 @@ use crate::tensor::create_owned_f64_tensor;
 #[cfg(test)]
 use std::collections::HashMap;
 #[cfg(test)]
-use std::sync::{Mutex, OnceLock};
+use std::sync::OnceLock;
 
 pub mod zhou;
 pub use zhou::{zhou_cu_embedding, zhou_cu_pair, zhou_cu_setfl};
