@@ -627,6 +627,9 @@ if(NOT RGPOT_RPC_CLIENT_ONLY)
     endif()
   endif()
   target_compile_definitions(rgpot PRIVATE RGPOT_MODEL_BUILD)
+  # Core builds always include the Fortran potentials. Export the same
+  # definition Meson passes, so potserv serves CuH2 and EAMAl.
+  target_compile_definitions(rgpot PUBLIC RGPOT_HAS_FORTRAN_POTS)
   if(WIN32 AND _rgpot_type STREQUAL "STATIC_LIBRARY")
     target_compile_definitions(rgpot INTERFACE
       $<BUILD_INTERFACE:RGPOT_STATIC>

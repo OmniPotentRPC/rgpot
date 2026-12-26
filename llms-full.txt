@@ -44528,6 +44528,9 @@ A cancelled run of a pull request against `develop` no longer waits for a runner
 
 A CMake project finds an rgpot that was built with Highway, which is the default. The installed package named `hwy::hwy` and did not look for it, so `find_package(rgpot)` failed. The package also asks for C++20, which the headers use.
 
+The CMake build of `potserv` now serves `CuH2` and `EAMAl`.
+The CMake core library exports `RGPOT_HAS_FORTRAN_POTS`, the same definition Meson passes.
+
 Two atoms on one point are an error in every potential, and the error names both atoms.
 Morse, Stillinger-Weber, Tersoff, Sutton-Chen, tabulated EAM, MEAM, ZBL, D2, the Fortran kernels, SPC/E water and the long-range potentials left such a pair out and returned the energy of the others.
 The EAM potential returned an arbitrary energy in a cell wider than its cutoff, and TIP4P and the cluster Lennard-Jones returned NaN or infinity.
@@ -44690,6 +44693,8 @@ It ignored a surplus coordinate, and with a shorter cell it read past the end of
 The Python CI job links pycapnp to the Cap'n Proto that `librgpot` loads, so one copy of it is in the process.
 
 `RgpotRpcCalculator` takes many frames in one call: `calculate_many` returns the energy and forces of each, and `calculate_hvp_many` the analytic Hessian-vector products. A batch pays for one round trip. On one machine 64 frames of 5 atoms take about 55 microseconds each instead of 240, with the same results. Any server that serves single calls serves a batch.
+
+The reduced Python build removes a leftover `/tmp/rgpot-reduced-build` before it configures Meson, so a later free-threaded interpreter does not reuse a directory from another Meson.
 
 The LAMMPS, GROMACS and OpenMM potentials refuse an engine's energy or force that is not finite.
 OpenMM returns a NaN and no error for two atoms on one point, and rgpot passed it on as a result.

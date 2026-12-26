@@ -217,6 +217,9 @@ ensure_runtime_library minimage \
 
 BUILD=/tmp/rgpot-reduced-build
 PREFIX=/tmp/rgpot-reduced-prefix
+# A previous interpreter may have left this directory configured with another
+# Meson. Start from an empty build and prefix.
+rm -rf "${BUILD}" "${PREFIX}"
 SANITIZE=()
 if grep -q 'fsanitize=thread' <<< "${CFLAGS:-} ${CXXFLAGS:-} ${LDFLAGS:-}"; then
   # CFLAGS already instrument the objects. b_sanitize puts libtsan on the
