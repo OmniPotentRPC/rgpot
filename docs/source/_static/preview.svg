@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 630" width="1200" height="630" role="img" aria-labelledby="title desc">
+  <title id="title">rgpot</title>
+  <desc id="desc">Compute energies and forces through a common interface to molecular potentials. Call an in-process calculator or connect to a remote one.</desc>
+  <rect width="1200" height="630" fill="#132137"/>
+  <path d="M712 0h488v630H712z" fill="#acdde4"/>
+  <g font-family="DejaVu Sans, sans-serif" fill="#faf7ed">
+    <text x="62" y="90" fill="#acdde4" font-size="22" font-weight="bold" letter-spacing="4">OMNIPOTENTRPC</text>
+    <text x="56" y="285" font-weight="bold" font-size="96" letter-spacing="-3">rgpot</text>
+    <text x="61" y="407" font-size="35">Energies and forces</text>
+    <text x="61" y="455" font-size="35">across languages</text>
+    <path d="M62 533h585" stroke="#6b7889"/>
+    <text x="62" y="579" font-family="DejaVu Sans Mono, monospace" font-size="20" fill="#acdde4">rgpot.rgoswami.me</text>
+  </g>
+  <g transform="translate(780 140)">
+    <path d="M8 98 q35 307 114 198 t202 -100" fill="none" stroke-width="8" stroke="#132137" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M31 58L291 58" stroke="#132137" stroke-width="3" fill="none"/>
+    <circle cx="31" cy="58" r="27" fill="#132137"/>
+    <circle cx="291" cy="58" r="27" fill="#132137"/>
+    <circle cx="291" cy="58" r="14" fill="#fffbef"/>
+    <circle cx="90" cy="323" r="16" fill="#fffbef"/>
+
+  </g>
+</svg>
