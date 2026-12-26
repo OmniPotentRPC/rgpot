@@ -1,1 +1,0 @@
-The example clients `pyclient.py`, `py_parclient.py`, `py_comp_multiprocess.py` and `py_mpi_comp.py` run again. They set an atom count that a request no longer has, so the first ended in an error and the others timed failed calls.
