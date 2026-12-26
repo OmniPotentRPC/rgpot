@@ -712,6 +712,32 @@ std::int32_t makeWhole(const double rows[3][3], std::vector<double> &xyz) {
   return 0;
 }
 
+/// Moves every atom to the image nearest its last position. Returns false
+/// when an atom lies further from there than an eighth of the least width of
+/// the box: the last position then no longer tells the image, as between the
+/// frames of mdrun -rerun.
+std::int32_t followLast(const double rows[3][3], const double inv[3][3],
+                        const std::vector<double> &prev, std::vector<double> &xyz,
+                        bool &followed) {
+  followed = false;
+  double width = std::numeric_limits<double>::infinity();
+  for (int a = 0; a < 3; ++a) {
+    width = std::min(width, 1.0 / std::hypot(inv[0][a], inv[1][a], inv[2][a]));
+  }
+  for (std::size_t i = 0; i < xyz.size(); i += 3) {
+    const std::int32_t status = nearestImage(rows, &prev[i], &xyz[i]);
+    if (status != 0) {
+      return status;
+    }
+    if (!(std::hypot(xyz[i] - prev[i], xyz[i + 1] - prev[i + 1], xyz[i + 2] - prev[i + 2]) <=
+          0.125 * width)) {
+      return 0;
+    }
+  }
+  followed = true;
+  return 0;
+}
+
 // --- one evaluation ---------------------------------------------------
 
 void evaluate(Env *env) {
@@ -762,23 +788,16 @@ void evaluate(Env *env) {
   } else {
     // GROMACS puts every atom in the box, so a QM molecule can arrive split.
     // The first step makes the region whole; then each atom follows the image
-    // nearest its last position.
-    if (env->have_cell && env->have_prev) {
-      for (std::size_t k = 0; k < 3 * nq; ++k) {
-        env->xyz[k] -= env->prev[k];
+    // nearest its last position, until one jumps too far for that.
+    if (env->have_cell) {
+      bool followed = false;
+      std::int32_t status = 0;
+      if (env->have_prev) {
+        status = followLast(rows, inv, env->prev, env->xyz, followed);
       }
-      constexpr std::int32_t kEveryAxis[3] = {1, 1, 1};
-      const std::int32_t status = rgpot_minimage_nearest(&rows[0][0], kEveryAxis, env->xyz.data(),
-                                                         nq, env->xyz.data());
-      if (status != 0) {
-        die(env, "step %ld: no nearest periodic image in the GROMACS box (status %d)",
-            env->evaluated, static_cast<int>(status));
+      if (status == 0 && !followed) {
+        status = makeWhole(rows, env->xyz);
       }
-      for (std::size_t k = 0; k < 3 * nq; ++k) {
-        env->xyz[k] += env->prev[k];
-      }
-    } else if (env->have_cell) {
-      const std::int32_t status = makeWhole(rows, env->xyz);
       if (status != 0) {
         die(env, "step %ld: no nearest periodic image in the GROMACS box (status %d)",
             env->evaluated, static_cast<int>(status));
