@@ -1,1 +1,1 @@
-The layout sanitizer check preloads the compiler AddressSanitizer runtime so `CxxLayoutTest` starts when the pixi library path would load another library first.
+The layout sanitizer check builds the layout fixture first and then preloads the compiler AddressSanitizer runtime only for `CxxLayoutTest`, so that test starts when the pixi library path would load another library first.

@@ -41,7 +41,10 @@ if grep -qi clang < <("$cxx" --version 2>&1); then
 fi
 
 "${setup[@]}"
-meson compile -C "$BUILD" cxx_layout_test print_cxx_layout_stamp
+# Build the fixture before the test run. meson test would otherwise
+# rebuild it, and a preloaded AddressSanitizer runtime would then run
+# the compiler under LeakSanitizer.
+meson compile -C "$BUILD" cxx_layout_test print_cxx_layout_stamp rgpot_layout_fixture
 # The pixi library path can load another library ahead of the shared
 # AddressSanitizer runtime. Preload the compiler's libasan so that runtime
 # is first when CxxLayoutTest starts.
@@ -51,6 +54,6 @@ if [[ "$asan_rt" == /* && -f "$asan_rt" ]]; then
   test_env+=("LD_PRELOAD=${asan_rt}${LD_PRELOAD:+:$LD_PRELOAD}")
 fi
 # CxxLayoutTest compiles the soversion static asserts and the index lookup.
+"${test_env[@]}" meson test -C "$BUILD" --no-rebuild --print-errorlogs CxxLayoutTest
 # CxxLayoutVirtualCounts checks the virtual-function counters in the same header.
-"${test_env[@]}" meson test -C "$BUILD" --print-errorlogs \
-  CxxLayoutTest CxxLayoutVirtualCounts
+meson test -C "$BUILD" --no-rebuild --print-errorlogs CxxLayoutVirtualCounts
