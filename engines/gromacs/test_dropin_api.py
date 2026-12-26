@@ -8,7 +8,7 @@ A refused input exits the process, so those cases run in a subprocess.
 
 Environment: RGPOT_GROMACS_DROPIN (the library), RGPOT_EVAL (rgpot-eval),
 and optionally RGPOT_CLASSICAL_ENGINE with RGPOT_CAPNP_SCHEMA for the
-engine route.
+engine route. RGPOT_CC is the C compiler Meson used.
 """
 
 from __future__ import annotations
@@ -31,6 +31,23 @@ EVAL = os.environ.get("RGPOT_EVAL", "")
 ENGINE = os.environ.get("RGPOT_CLASSICAL_ENGINE", "")
 SCHEMA = os.environ.get("RGPOT_CAPNP_SCHEMA", "")
 STUB_ENGINE = os.environ.get("RGPOT_ENGINE_STUB", "")
+
+
+def _c_compiler() -> str | None:
+    """The C compiler Meson used, then the usual names."""
+    for name in (
+        os.environ.get("RGPOT_CC", ""),
+        os.environ.get("CC", ""),
+        "cc",
+        "gcc",
+        "x86_64-conda-linux-gnu-cc",
+    ):
+        if not name:
+            continue
+        found = shutil.which(name.split()[0])
+        if found:
+            return found
+    return None
 
 pytestmark = pytest.mark.skipif(not (LIB and EVAL),
                                 reason="needs RGPOT_GROMACS_DROPIN and RGPOT_EVAL")
@@ -322,7 +339,7 @@ def _bare_engine(path: Path, *, refuses_charge_spin: bool = False, answer: str =
 
     ``answer`` is C code that runs in rgpot_engine_force.
     """
-    cc = shutil.which("cc") or shutil.which("gcc")
+    cc = _c_compiler()
     if cc is None:
         pytest.skip("needs a C compiler")
     src = path.parent / "bare_engine.c"
@@ -441,7 +458,7 @@ def _named_engine(path: Path) -> Path:
 
     Like the real engines, it refuses a spin below 1 unless it is named uma.
     """
-    cc = shutil.which("cc") or shutil.which("gcc")
+    cc = _c_compiler()
     if cc is None:
         pytest.skip("needs a C compiler")
     src = path.parent / "named_engine.c"

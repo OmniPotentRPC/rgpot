@@ -52,6 +52,7 @@ if gmx_dropin_pytest
     gmx_dropin_env = environment()
     gmx_dropin_env.set('RGPOT_GROMACS_DROPIN', gmx_dropin.full_path())
     gmx_dropin_env.set('RGPOT_EVAL', rgpot_eval.full_path())
+    gmx_dropin_env.set('RGPOT_CC', cc.cmd_array()[0])
     gmx_dropin_depends = [gmx_dropin, rgpot_eval]
     if is_variable('rgpot_schema')
         gmx_dropin_env.set('RGPOT_CAPNP_SCHEMA', rgpot_schema.full_path())
