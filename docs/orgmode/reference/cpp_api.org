@@ -320,8 +320,9 @@ static PotentialHandle from_impl(Impl &impl, size_t n_atoms,
   as the dual-number one (=adHessian=).
 - Errors :: throws =std::invalid_argument= when a =caps()= bit is set and =Impl=
   lacks the matching hook; nothing else is thrown by the factory.
-  When =n_atoms * 3= overflows, the second overload returns a handle holding
-  NULL, and later calls on it throw =rgpot::Error= ("invalid parameter").
+  When =n_atoms * 3= overflows, or a bound is not finite, the second
+  overload returns a handle holding NULL, and later calls on it throw
+  =rgpot::Error= ("invalid parameter").
   At calculation time an exception from =impl.forceImpl= becomes
   =RGPOT_INTERNAL_ERROR=, or
   =RGPOT_SCC_NOT_CONVERGED= for =rgpot::SccNotConverged=, and missing positions become =RGPOT_INVALID_PARAMETER=;

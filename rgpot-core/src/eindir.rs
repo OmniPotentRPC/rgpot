@@ -738,6 +738,7 @@ pub(crate) fn new_handle(
             user_data: std::ptr::null_mut(),
             // No free_fn in the embedded base: rgpot_potential_free handles all cleanup.
             free_fn: None,
+            descriptor: std::ptr::null(),
         },
         callback,
         pot_user_data: user_data,
@@ -762,7 +763,8 @@ pub(crate) fn new_handle(
 /// - `user_data` / `free_fn`: opaque context for the rgpot callback.
 /// - `n_atoms`, `atomic_numbers`, `box_matrix`: molecular context.
 /// - `bounds_low`, `bounds_high`: f64 arrays of length `n_atoms * 3`
-///   (may be NULL; defaults to [-50, 50] per dimension).
+///   (may be NULL; defaults to [-50, 50] per dimension). A value that is
+///   not finite makes the function return null.
 ///
 /// The caller must eventually pass the returned pointer to
 /// [`rgpot_potential_free`](crate::c_api::potential::rgpot_potential_free).
@@ -796,6 +798,20 @@ pub unsafe extern "C" fn rgpot_potential_new_eindir(
         }
         v
     };
+    let low = bounds(bounds_low, -50.0);
+    let high = bounds(bounds_high, 50.0);
+    if let Some(index) = low.iter().position(|value| !value.is_finite()) {
+        set_last_error(&format!(
+            "rgpot_potential_new_eindir: bounds_low[{index}] is not finite"
+        ));
+        return std::ptr::null_mut();
+    }
+    if let Some(index) = high.iter().position(|value| !value.is_finite()) {
+        set_last_error(&format!(
+            "rgpot_potential_new_eindir: bounds_high[{index}] is not finite"
+        ));
+        return std::ptr::null_mut();
+    }
 
     let mut species = vec![0i32; n_atoms];
     if !atomic_numbers.is_null() {
@@ -807,16 +823,7 @@ pub unsafe extern "C" fn rgpot_potential_new_eindir(
         unsafe { std::ptr::copy_nonoverlapping(box_matrix, cell.as_mut_ptr(), 9) };
     }
 
-    new_handle(
-        callback,
-        user_data,
-        free_fn,
-        bounds(bounds_low, -50.0),
-        bounds(bounds_high, 50.0),
-        species,
-        cell,
-    )
-    .as_ptr()
+    new_handle(callback, user_data, free_fn, low, high, species, cell).as_ptr()
 }
 
 /// Free a potential created by [`rgpot_potential_new_eindir`].
@@ -1307,6 +1314,56 @@ mod tests {
     }
 
     #[test]
+    fn a_bound_that_is_not_finite_is_refused() {
+        let atmnrs = [1i32];
+        for bad in [f64::NAN, f64::INFINITY, f64::NEG_INFINITY] {
+            let mut low = [-1.0, 0.0, 0.0];
+            low[1] = bad;
+            let high = [1.0, 1.0, 1.0];
+            let pot = unsafe {
+                rgpot_potential_new_eindir(
+                    mock_energy_callback,
+                    std::ptr::null_mut(),
+                    None,
+                    1,
+                    atmnrs.as_ptr(),
+                    std::ptr::null(),
+                    low.as_ptr(),
+                    high.as_ptr(),
+                )
+            };
+            assert!(pot.is_null(), "{bad}");
+            assert!(
+                last_error_message().contains("bounds_low[1] is not finite"),
+                "{}",
+                last_error_message()
+            );
+
+            let low = [-1.0, 0.0, 0.0];
+            let mut high = [1.0, 1.0, 1.0];
+            high[2] = bad;
+            let pot = unsafe {
+                rgpot_potential_new_eindir(
+                    mock_energy_callback,
+                    std::ptr::null_mut(),
+                    None,
+                    1,
+                    atmnrs.as_ptr(),
+                    std::ptr::null(),
+                    low.as_ptr(),
+                    high.as_ptr(),
+                )
+            };
+            assert!(pot.is_null(), "{bad}");
+            assert!(
+                last_error_message().contains("bounds_high[2] is not finite"),
+                "{}",
+                last_error_message()
+            );
+        }
+    }
+
+    #[test]
     fn eval_counts_split_computed_from_served() {
         let atmnrs = [1i32, 1];
         let mut calls = 0usize;
@@ -1696,9 +1753,34 @@ mod tests {
     fn eindir_abi_compatible_matches_eindir_core() {
         let stamp = rgpot_eindir_abi_stamp();
         assert_eq!(stamp.abi_major, 1);
-        assert_eq!(stamp.objective_layout, 1);
+        assert_eq!(stamp.abi_minor, 2);
+        assert_eq!(stamp.objective_layout, 3);
         assert_eq!(unsafe { rgpot_eindir_abi_compatible(&stamp) }, 1);
         assert_eq!(unsafe { rgpot_eindir_abi_compatible(std::ptr::null()) }, 0);
+
+        let family =
+            unsafe { std::ffi::CStr::from_ptr(eindir_core::ffi::eindir_core_abi_family()) };
+        assert_eq!(family.to_bytes(), b"eindir.objective");
+
+        let mut lower_minor = stamp;
+        lower_minor.abi_minor = 0;
+        assert_eq!(unsafe { rgpot_eindir_abi_compatible(&lower_minor) }, 1);
+
+        // eindir-core 0.6 reports minor 0, objective layout 1 and an
+        // objective one pointer shorter (no descriptor). Features there are
+        // gradient and batch.
+        let old = eindir_abi_stamp_t {
+            abi_minor: 0,
+            objective_layout: 1,
+            objective_size: stamp.objective_size - std::mem::size_of::<*const ()>(),
+            features: 0x3,
+            ..stamp
+        };
+        assert_eq!(unsafe { rgpot_eindir_abi_compatible(&old) }, 0);
+        assert_eq!(
+            unsafe { eindir_core::ffi::eindir_core_abi_compatible(&old) },
+            0
+        );
 
         type StampEdit = fn(&mut eindir_abi_stamp_t);
         let edits: [(&str, StampEdit); 6] = [

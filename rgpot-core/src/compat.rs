@@ -466,8 +466,8 @@ mod tests {
                 want.dlpack_minor_max,
                 want.bridge_features
             ),
-            (1, 0, 1, 1, 0, 0x3),
-            "update Expectation in CppCore/rgpot/abi/Compat.hpp with these"
+            (1, 2, 3, 1, 0, 0x7),
+            "update Expectation in CppCore/rgpot/abi/Handshake.hpp with these"
         );
     }
 

@@ -67,8 +67,12 @@ typedef struct DLManagedTensorVersioned DLManagedTensorVersioned;
 
 /**
  * Layout revision of this build.
+ *
+ * Revision 2 is the eindir-core 0.8.1 objective. `eindir_objective_t` appends
+ * `descriptor`, so `rgpot_potential_t` is larger and every field after `base`
+ * moved.
  */
-#define RGPOT_ABI_LAYOUT_REVISION 1
+#define RGPOT_ABI_LAYOUT_REVISION 2
 
 #if defined(RGPOT_HAS_SCHEMA)
 /**
@@ -1634,7 +1638,8 @@ rgpot_potential_fused_error_kind(const struct rgpot_potential_t *pot);
  * - `user_data` / `free_fn`: opaque context for the rgpot callback.
  * - `n_atoms`, `atomic_numbers`, `box_matrix`: molecular context.
  * - `bounds_low`, `bounds_high`: f64 arrays of length `n_atoms * 3`
- *   (may be NULL; defaults to [-50, 50] per dimension).
+ *   (may be NULL; defaults to [-50, 50] per dimension). A value that is
+ *   not finite makes the function return null.
  *
  * The caller must eventually pass the returned pointer to
  * [`rgpot_potential_free`](crate::c_api::potential::rgpot_potential_free).
