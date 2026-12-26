@@ -2,8 +2,8 @@
 """Geometry minimization: ASE local optimizer vs anneal's SOTA portfolio.
 
 Both optimizers drive the *same* rgpot Lennard-Jones potential (served by
-``potserv`` and reached through :class:`RgpotCalculator`), so this is an
-apples-to-apples comparison on one potential energy surface.
+``potserv`` and reached through :class:`rgpot.ase.RgpotRpcCalculator`), so this
+is an apples-to-apples comparison on one potential energy surface.
 
 The system is a 7-atom LJ cluster (reduced units, sigma = epsilon = 1). Its PES
 has many local minima; the global minimum is the pentagonal bipyramid at
@@ -28,17 +28,13 @@ from __future__ import annotations
 
 import os
 import sys
-from pathlib import Path
 
+import anneal
 import numpy as np
 from ase import Atoms
 from ase.optimize import LBFGS
+from rgpot.ase import RgpotRpcCalculator
 from scipy.optimize import dual_annealing
-
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "CppCore" / "rgpot" / "rpc"))
-from ase_calculator import RgpotCalculator  # noqa: E402
-
-import anneal  # noqa: E402
 
 N_ATOMS = 7
 LJ7_GLOBAL_MIN = -16.505384  # reduced LJ units (Wales/Doye database)
@@ -121,9 +117,11 @@ def main() -> int:
         return 2
 
     start = random_start(seed=1)
-    budget = 15000
+    # Of the seeds 1 to 11 of anneal 0.14.0, 2 reach the global minimum from this
+    # start with 15000 evaluations, 8 with 30000, 10 with 60000, all with 120000.
+    budget = 120000
 
-    with RgpotCalculator.spawn(server_bin=server_bin, potential="LJ") as calc:
+    with RgpotRpcCalculator.spawn(server_bin=server_bin, potential="LJ") as calc:
         atoms0 = make_atoms(start)
         atoms0.calc = calc
         e_start = atoms0.get_potential_energy()

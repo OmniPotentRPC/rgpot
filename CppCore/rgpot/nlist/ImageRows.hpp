@@ -3,8 +3,9 @@
 // Copyright 2023--present rgpot developers
 //
 // Every periodic image of every pair inside a cutoff, read from the
-// linkcell row grid in blocks. MultiImage.hpp turns the rows into the
-// calls of visitHalfImages.
+// linkcell row grid in blocks, or enumerated directly when that grid
+// cannot bin. MultiImage.hpp uses these rows when it does not bin the
+// cell itself.
 
 #include "rgpot/rgpot_api.h"
 
@@ -38,8 +39,14 @@ struct ImageRow {
 ///
 /// The constructor loads the linkcell library on first use and throws
 /// `std::runtime_error` when none can be used, and
-/// `std::invalid_argument` when the geometry is refused. One walk is read
-/// by one thread.
+/// `std::invalid_argument` when the geometry is refused for a reason other
+/// than binning. A valid cell the grid cannot bin, including one whose
+/// open axes are far longer than its periodic face and one visited after
+/// the neighbour library has been retired on this thread, is walked as
+/// every pair and every lattice shift inside the image window. That
+/// window is centred on the pair's nearest lattice shift, so an atom
+/// given outside the cell meets the same images. One walk is read by one
+/// thread.
 class HalfImageWalk {
 public:
   RGPOT_API HalfImageWalk(const double *pos, std::size_t n, const double *box,

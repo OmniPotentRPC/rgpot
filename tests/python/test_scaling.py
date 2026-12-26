@@ -145,8 +145,8 @@ def test_strong_scaling(tmp_path: Path) -> None:
         f"Python-thread speedup at 8 is {speedup:.3f}. "
         "The bulk cell is one configuration, so BatchEvaluator keeps it "
         "on one worker and extra threads do not split it. "
-        "A vesin neighbour list with n_threads=1 does not take the "
-        "process-global pool lock. "
+        "The neighbour list of one cell has no global state, so calls on "
+        "several threads do not wait for each other. "
         "OpenMP does not enter the kernel: the Fortran ports use "
         "do concurrent, not omp parallel."
     )

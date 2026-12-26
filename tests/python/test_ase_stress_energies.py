@@ -943,6 +943,37 @@ def test_rank2_rounding_cell_raises() -> None:
         _assert_skew_singular(factory(), cell)
 
 
+def test_one_atom_image_cap_raises_like_a_pair() -> None:
+    """A nonsingular cell past an image cap raises for one atom.
+
+    A 0.25 Angstrom cube at cutoff 8 exceeds the image count.
+    ``diag(1e-6, 4, 4)`` at cutoff 5 exceeds the extent on axis 0.
+    LJ, in-process GROMACS and OpenMM raise the same ``ValueError``
+    for one atom as for two.
+    """
+    one = np.array([[0.2, 0.3, 0.4]], dtype=np.float64)
+    two = np.array([[0.0, 0.0, 0.0], [0.1, 0.0, 0.0]], dtype=np.float64)
+    one_type = np.array([18], dtype=np.int32)
+    two_type = np.array([18, 18], dtype=np.int32)
+    cases = (
+        (np.diag([0.25, 0.25, 0.25]), 8.0, "image count exceeds cap"),
+        (np.diag([1.0e-6, 4.0, 4.0]), 5.0, "image extent on axis 0 exceeds cap"),
+    )
+    for cell, cutoff, part in cases:
+        potentials = (
+            rgpot.LJPot(u0=1.0, psi=1.0, cutoff=cutoff),
+            rgpot.rgpot_gromacs_potential(cutoff=cutoff),
+            rgpot.rgpot_openmm_potential(cutoff=cutoff),
+        )
+        for potential in potentials:
+            with pytest.raises(ValueError) as alone:
+                potential.evaluate(one, one_type, cell)
+            with pytest.raises(ValueError) as pair:
+                potential.evaluate(two, two_type, cell)
+            assert part in str(alone.value)
+            assert str(alone.value) == str(pair.value)
+
+
 def test_rank2_cell_is_not_tiled() -> None:
     """The calculator does not allocate the replica tile of a rank-2 cell.
 

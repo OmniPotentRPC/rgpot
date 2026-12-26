@@ -13,7 +13,7 @@ import pytest
 pytestmark = [
     pytest.mark.thread_unsafe,
     # One pass spawns an interpreter per width. Under ThreadSanitizer that
-    # pass is about 90s, so the parallel job's default of five repeats
+    # pass is about 40s, so the parallel job's default of five repeats
     # exceeds the 180s pytest timeout.
     pytest.mark.iterations(1),
 ]
@@ -53,13 +53,19 @@ def _usable(python: str) -> bool:
 
 def _interpreters() -> list[str]:
     found: list[str] = []
+    seen: set[tuple[str, str]] = set()
     candidates = [sys.executable]
     for name in ("python3.14", "python3.14t"):
         path = shutil.which(name)
         if path:
             candidates.append(path)
     for path in candidates:
-        if path not in found and _usable(path):
+        # python, python3.14 and python3.14t in one directory are one
+        # interpreter. The directory is part of the key: the interpreter of a
+        # virtual environment is a link to another one and has its own packages.
+        key = (os.path.dirname(os.path.abspath(path)), os.path.realpath(path))
+        if key not in seen and _usable(path):
+            seen.add(key)
             found.append(path)
     return found
 
@@ -80,6 +86,23 @@ def _run(python: str, threads: int, omp: int) -> str:
     lines = [line.strip() for line in proc.stdout.splitlines() if line.strip()]
     assert lines, proc.stdout
     return lines[-1]
+
+
+def test_an_interpreter_with_several_names_counts_once(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    here, venv = tmp_path / "here", tmp_path / "venv"
+    here.mkdir()
+    venv.mkdir()
+    real = here / "python"
+    real.touch()
+    links = {"python3.14": here / "python3.14", "python3.14t": venv / "python3.14t"}
+    for link in links.values():
+        link.symlink_to(real)
+    monkeypatch.setattr(sys, "executable", str(real))
+    monkeypatch.setattr(shutil, "which", lambda name: str(links[name]))
+    monkeypatch.setitem(globals(), "_usable", lambda _python: True)
+    assert _interpreters() == [str(real), str(links["python3.14t"])]
 
 
 def test_rank_invariance_hashes() -> None:

@@ -1,12 +1,14 @@
 # MIT License
 # Copyright 2023--present rgpot developers
-"""Periodic tiling uses the cutoff a composite potential really has.
+"""Short periodic cells use the cutoff a composite potential really has.
 
-A minimum-image kernel gives the wrong energy in a cell whose width is not
-more than twice its cutoff, so the calculator tiles such a cell. It needs the
-cutoff of the potential for that. ExprPot and SumPot publish theirs as the
-largest cutoff of their terms, and the calculator refuses a potential whose
-cutoff it cannot determine instead of assuming zero.
+A cell whose width is not more than twice its cutoff is short. The
+calculator tiles that cell when ``tile_short_cells`` is true, which is the
+default, and passes it through when the flag is false. Pair kernels that
+sum every image inside the cutoff match the tiled result on the native
+path. ExprPot and SumPot publish the largest cutoff of their terms. The
+calculator refuses a potential whose cutoff it cannot determine instead of
+assuming zero. The cutoff is the potential's, never an ASE default.
 """
 
 from __future__ import annotations
@@ -33,6 +35,30 @@ MORSE_DEFAULT_CUTOFF = 9.5
 # Argon-like parameters keep the energy of a rattled fcc cell well away from
 # zero, so the comparison below is not decided by rounding.
 AR_LJ = {"u0": 0.0104, "psi": 3.40}
+
+# Agreement tolerances. Each number is the one the comparison used before
+# it was named. None is wider.
+_SHORT_REL = 1e-12
+_SHORT_ABS = 1e-12
+_PER_ATOM_REL = 1e-10
+_PER_ATOM_ABS = 1e-14
+_COPIED_FORCE_ATOL = 1e-10
+_SUPERCELL_ENERGY_REL = 1e-12
+_SUPERCELL_ENERGY_ABS = 1e-12
+_STRESS_ATOL = 1e-10
+_NONTRIVIAL_FORCE = 1e-6
+
+# Largest gaps on a debug Meson build with gcc 13.3 and -O0, over every
+# potential and both cells in this file, next to the tolerance that
+# checks each. Energy gaps are absolute unless marked relative.
+#   untiled energy 4.884981e-15, untiled force 2.766125e-15 (_SHORT_ABS)
+#   native energy 4.884981e-15, force 1.255940e-15, stress 1.318390e-16
+#     (_SHORT_ABS), native energy relative 2.452939e-15 (_SHORT_REL)
+#   per-atom energy 2.442491e-15 (_PER_ATOM_ABS), relative 2.571585e-15
+#     (_PER_ATOM_REL)
+#   copied force 3.947255e-15 (_COPIED_FORCE_ATOL)
+#   supercell energy 0 (_SUPERCELL_ENERGY_ABS and _SUPERCELL_ENERGY_REL)
+#   tiled stress 1.665335e-16 (_STRESS_ATOL)
 AR_MORSE = {"De": 0.02, "a": 1.1, "re": 3.8}
 
 
@@ -130,10 +156,29 @@ def _reference_repeat(atoms: Any, cutoff: float) -> tuple[Any, int]:
     return big, int(np.prod(reps))
 
 
+def _assert_short_cell_matches(
+    energy: float,
+    forces: np.ndarray,
+    reference_energy: float,
+    reference_forces: np.ndarray,
+) -> None:
+    """Native and tiled short-cell results agree inside the named roundoff.
+
+    ``_SHORT_REL`` and ``_SHORT_ABS`` sit above the untiled and native gaps
+    recorded beside them. The old minimum-image kernel missed by more than
+    1e-6.
+    """
+    assert energy == pytest.approx(reference_energy, rel=_SHORT_REL, abs=_SHORT_ABS)
+    np.testing.assert_allclose(
+        forces, reference_forces, rtol=_SHORT_REL, atol=_SHORT_ABS
+    )
+
+
 def _check_against_supercell(
     potential: Any, atoms: Any, expected_cutoff: float
 ) -> None:
     calc = RgpotCalculator(potential)
+    assert calc._tile_short_cells is True
     assert calc._cutoff == pytest.approx(expected_cutoff)
     widths = _perpendicular_widths(atoms.cell.array)
     assert np.any(widths <= 2.0 * expected_cutoff), "the cell must be short"
@@ -156,34 +201,68 @@ def _check_against_supercell(
         np.ascontiguousarray(big.cell.array),
     )
     assert energy / len(atoms) == pytest.approx(
-        raw["energy"] / len(big), rel=1e-10, abs=1e-14
+        raw["energy"] / len(big), rel=_PER_ATOM_REL, abs=_PER_ATOM_ABS
     )
     np.testing.assert_allclose(
-        forces, np.asarray(raw["forces"])[: len(atoms)], rtol=0.0, atol=1e-10
+        forces,
+        np.asarray(raw["forces"])[: len(atoms)],
+        rtol=0.0,
+        atol=_COPIED_FORCE_ATOL,
     )
-    assert float(np.max(np.abs(forces))) > 1e-6, "the forces must be non-trivial"
+    assert float(np.max(np.abs(forces))) > _NONTRIVIAL_FORCE, (
+        "the forces must be non-trivial"
+    )
 
     reference_calc = RgpotCalculator(potential)
     big.calc = reference_calc
     assert reference_calc._geometry(
         big.positions, big.numbers, big.cell.array, big.pbc
     ).copies == 1
-    assert big.get_potential_energy() == pytest.approx(raw["energy"], rel=1e-12)
+    assert big.get_potential_energy() == pytest.approx(
+        raw["energy"], rel=_SUPERCELL_ENERGY_REL, abs=_SUPERCELL_ENERGY_ABS
+    )
     if "stress" in calc.implemented_properties:
         np.testing.assert_allclose(
-            small.get_stress(), big.get_stress(), rtol=0.0, atol=1e-10
+            small.get_stress(), big.get_stress(), rtol=0.0, atol=_STRESS_ATOL
         )
 
-    # Without tiling the kernel folds each pair to its nearest image only, so
-    # the short cell alone does not give this energy. This is what a cutoff of
-    # zero used to return.
+    # The kernel sums every image on this short cell, so the untiled call
+    # matches the replicated reference. The tiled calculator is the other path.
+    n = len(atoms)
     untiled = _call(
         potential,
         np.ascontiguousarray(atoms.positions),
         atoms.numbers.astype(np.int32),
         np.ascontiguousarray(atoms.cell.array),
     )
-    assert abs(untiled["energy"] / len(atoms) - raw["energy"] / len(big)) > 1e-6
+    _assert_short_cell_matches(
+        untiled["energy"] / n,
+        np.asarray(untiled["forces"]),
+        raw["energy"] / len(big),
+        np.asarray(raw["forces"])[:n],
+    )
+
+    native = RgpotCalculator(potential, tile_short_cells=False)
+    assert native._tile_short_cells is False
+    native_geometry = native._geometry(
+        atoms.positions, atoms.numbers, atoms.cell.array, atoms.pbc
+    )
+    assert native_geometry.copies == 1
+    native_atoms = atoms.copy()
+    native_atoms.calc = native
+    _assert_short_cell_matches(
+        native_atoms.get_potential_energy(),
+        native_atoms.get_forces(),
+        energy,
+        forces,
+    )
+    if "stress" in calc.implemented_properties:
+        np.testing.assert_allclose(
+            native_atoms.get_stress(),
+            small.get_stress(),
+            rtol=_SHORT_REL,
+            atol=_SHORT_ABS,
+        )
 
 
 @needs_expr
@@ -201,6 +280,46 @@ def test_direct_objects_tile_by_their_cutoff(
     build: Any, cutoff: float, atoms: Any
 ) -> None:
     _check_against_supercell(build(), atoms, cutoff)
+
+
+def test_tile_short_cells_is_a_calculator_option() -> None:
+    """Tiling stays available and is not forwarded to the potential."""
+    plain = RgpotCalculator("lj", cutoff=9.0, **AR_LJ)
+    assert plain.parameters["tile_short_cells"] is True
+    assert "tile_short_cells" not in plain.todict()
+    assert plain.potential.config()["cutoff"] == 9.0
+
+    native = RgpotCalculator("lj", cutoff=9.0, tile_short_cells=False, **AR_LJ)
+    assert native._tile_short_cells is False
+    assert "tile_short_cells" not in native.potential.config()
+    assert native.potential.config()["cutoff"] == 9.0
+    assert native.todict()["tile_short_cells"] is False
+    rebuilt = RgpotCalculator(**native.todict())
+    assert rebuilt._tile_short_cells is False
+    assert rebuilt.potential.config()["cutoff"] == 9.0
+
+    atoms = bulk("Ar", "fcc", a=5.26, cubic=True)
+    atoms.rattle(0.05, seed=7)
+    atoms.calc = native
+    energy = atoms.get_potential_energy()
+    assert native.results
+    native.set(tile_short_cells=True)
+    assert native.results == {}
+    assert native._tile_short_cells is True
+    tiled = native._geometry(
+        atoms.positions, atoms.numbers, atoms.cell.array, atoms.pbc
+    )
+    assert tiled.copies > 1
+    native.set(tile_short_cells=False)
+    assert (
+        native._geometry(
+            atoms.positions, atoms.numbers, atoms.cell.array, atoms.pbc
+        ).copies
+        == 1
+    )
+    assert atoms.get_potential_energy() == pytest.approx(
+        energy, rel=_SHORT_REL, abs=_SHORT_ABS
+    )
 
 
 @needs_expr

@@ -50,6 +50,7 @@ struct Stub {
   size_t (*digest)(const RgpotEnginePot *, char *, size_t) = nullptr;
   int (*set_num_threads)(RgpotEnginePot *, int, int) = nullptr;
   int (*set_charge_spin)(RgpotEnginePot *, int, int) = nullptr;
+  int (*set_periodic)(RgpotEnginePot *, const int *) = nullptr;
   int (*select_orbitals)(RgpotEnginePot *, long long) = nullptr;
   int (*copy_orbitals)(RgpotEnginePot *, long long, long long) = nullptr;
   long (*last_components)(const RgpotEnginePot *, RgpotEngineComponent *,
@@ -96,6 +97,8 @@ Stub &stub() {
         sym<decltype(out.set_num_threads)>(h, "rgpot_engine_set_num_threads");
     out.set_charge_spin =
         sym<decltype(out.set_charge_spin)>(h, "rgpot_engine_set_charge_spin");
+    out.set_periodic =
+        sym<decltype(out.set_periodic)>(h, "rgpot_engine_set_periodic");
     out.select_orbitals =
         sym<decltype(out.select_orbitals)>(h, "rgpot_engine_select_orbitals");
     out.copy_orbitals =
@@ -120,7 +123,7 @@ RgpotEnginePot *make(Stub &s, unsigned char reentrancy,
                      unsigned char with_hvp = 1,
                      unsigned char partial_jet = 0) {
   alignas(8) unsigned char cfg[8] = {reentrancy, no_hooks, model, with_hvp,
-                                     partial_jet, 0,       0,     0};
+                                     0, 0, partial_jet, 0};
   char err[256] = {0};
   RgpotEnginePot *pot = s.create(cfg, sizeof(cfg), err, sizeof(err));
   INFO(err);
@@ -421,6 +424,11 @@ TEST_CASE("charge, spin and thread settings reach the backend",
   REQUIRE(!error_of(s, bare).empty());
   REQUIRE(s.select_orbitals(bare, 1) == 3);
   REQUIRE(error_of(s, bare) == "backend has no orbital selection");
+  const std::array<int, 3> slab = {1, 1, 0};
+  const std::array<int, 3> all = {1, 1, 1};
+  REQUIRE(s.set_periodic(bare, slab.data()) == 3);
+  REQUIRE(error_of(s, bare) == "backend cannot leave a cell direction open");
+  REQUIRE(s.set_periodic(bare, all.data()) == 0);
   REQUIRE(s.copy_orbitals(bare, 1, 2) == 3);
   REQUIRE(error_of(s, bare) == "backend has no orbital copy");
   s.destroy(bare);

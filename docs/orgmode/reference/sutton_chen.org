@@ -39,10 +39,15 @@ The reduced 10-8 well is 295.4645 epsilon, which is 5.860 eV for platinum and
 The default cutoff is 40 in the coordinate unit, with no energy shift.
 =cutoff = 0= keeps every pair.
 Cluster evaluation does not fold the cell.
-Periodic evaluation uses the minimum image and needs a positive cutoff and a
-cell; otherwise it throws =std::invalid_argument=.
+Periodic evaluation sums every image within the cutoff and needs a positive
+cutoff and a cell; otherwise it throws =std::invalid_argument=.
 Pairs come from the shared neighbour layer (=nlist::updateCells=), with a skin
 of one fifth of the cutoff, or none in =nlist::Mode::Stream=.
+That layer keeps one image of each partner, which is the whole sum while twice
+the cutoff is below every face spacing of the cell.
+A periodic call on a shorter cell takes the images from
+=nlist::visitInclusiveHalfImages= instead, an atom's own images included, on the
+calling thread and without a stored list.
 With =cutoff = 0= the layer searches without a bound: it bins nothing, stores no
 list, and each pass takes the pairs straight from the coordinates, in the order
 of the one bin that a search wider than the cluster gives.
@@ -164,9 +169,8 @@ served to a caller that asked for one.
 The C entry point =rgpot_sutton_chen_energy_forces= and =rgpot_sc_config= do not
 carry the flag.
 
-Periodic evaluation keeps one image of each partner.
-The stress, like the energy, is the whole sum only while the cutoff is under
-half the smallest face spacing of the cell.
+The stress, like the energy, is the sum over every image within the cutoff,
+whatever the size of the cell.
 
 ** Checks
 

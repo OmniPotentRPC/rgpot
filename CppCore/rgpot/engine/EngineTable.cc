@@ -5,9 +5,11 @@
 
 #include "rgpot/GradientJet.hpp"
 #include "rgpot/engine/EngineTable.hpp"
+#include "rgpot/engine/OpenAxes.hpp"
 #include "rgpot/engine/Sha256.hpp"
 
 #include <algorithm>
+#include <array>
 #include <atomic>
 #include <cstdint>
 #include <cstdio>
@@ -88,6 +90,8 @@ struct RgpotEnginePot {
 #endif
   std::unique_ptr<rgpot::engine::Backend> backend;
   rgpot::PotCaps caps;
+  /// Rows of the box the system repeats along.
+  std::array<bool, 3> periodic{true, true, true};
 
   mutable std::mutex error_mutex;
   std::string error;
@@ -140,6 +144,25 @@ int fail(RgpotEnginePot *pot, int code, const std::string &message) {
     pot->set_error(message);
   }
   return code;
+}
+
+bool has_open_axis(const RgpotEnginePot *pot) {
+  return pot->caps.periodic &&
+         !(pot->periodic[0] && pot->periodic[1] && pot->periodic[2]);
+}
+
+/// Widens the open rows of the @a systems cells at @a cells, in place.
+/// Does nothing while the system repeats along every row.
+void open_cells(const RgpotEnginePot *pot, size_t systems, size_t atoms,
+                const double *positions, double *cells) {
+  if (!has_open_axis(pot)) {
+    return;
+  }
+  for (size_t i = 0; i < systems; ++i) {
+    rgpot::engine::openAxes(atoms, positions + 3 * atoms * i, pot->periodic,
+                            *pot->backend->range, pot->backend->mirror,
+                            cells + 9 * i);
+  }
 }
 
 } // namespace
@@ -269,6 +292,7 @@ int rgpot_engine_force(RgpotEnginePot *pot, long nAtoms,
                     "coordinate transform returned " + std::to_string(rc));
       }
     }
+    open_cells(pot, 1, static_cast<size_t>(nAtoms), R.data(), cell.data());
     std::vector<double> Fbuf(static_cast<size_t>(nAtoms) * 3);
     const rgpot::ForceInput in{static_cast<size_t>(nAtoms), R.data(), atomicNrs,
                                cell.data()};
@@ -326,8 +350,11 @@ int rgpot_engine_hvp(RgpotEnginePot *pot, long nAtoms,
   try {
     RgpotEnginePot::CallGuard guard(*pot);
     SoftGilRelease no_gil;
+    std::array<double, 9> cell{};
+    std::copy_n(box, 9, cell.begin());
+    open_cells(pot, 1, static_cast<size_t>(nAtoms), positions, cell.data());
     const rgpot::ForceInput in{static_cast<size_t>(nAtoms),
-                               positions, atomicNrs, box};
+                               positions, atomicNrs, cell.data()};
     pot->backend->pot->hessianVectorImpl(in, direction, hv_out);
     pot->clear_error();
     return RGPOT_ENGINE_OK;
@@ -392,8 +419,10 @@ int rgpot_engine_taylor_jet(RgpotEnginePot *pot, long nSystems, long nAtoms,
     // until the call returns, so jet_out and report stay byte-identical on
     // any failure.
     std::vector<double> scratch(jet_bytes / sizeof(double));
+    std::vector<double> cells(boxes, boxes + 9 * systems);
+    open_cells(pot, systems, atoms, positions, cells.data());
     const rgpot::DerivativeReport measured =
-        jet->gradientJet(systems, atoms, positions, atomicNrs, boxes,
+        jet->gradientJet(systems, atoms, positions, atomicNrs, cells.data(),
                          directions, static_cast<int>(order), scratch.data());
     std::memcpy(jet_out, scratch.data(), jet_bytes);
     if (report) {
@@ -437,6 +466,7 @@ int rgpot_engine_force_batch(RgpotEnginePot *pot, long nSystems, long nAtoms,
         }
       }
     }
+    open_cells(pot, B, static_cast<size_t>(nAtoms), R.data(), cells.data());
     std::vector<rgpot::ForceInput> in;
     std::vector<rgpot::ForceOut> out(B);
     in.reserve(B);
@@ -571,6 +601,30 @@ int rgpot_engine_set_charge_spin(RgpotEnginePot *pot, int charge, int spin) {
   } catch (...) {
     return fail(pot, 2, "unknown exception");
   }
+}
+
+int rgpot_engine_set_periodic(RgpotEnginePot *pot, const int periodic[3]) {
+  if (!pot || !pot->backend) {
+    return RGPOT_ENGINE_ERR_INVALID;
+  }
+  if (!periodic) {
+    return fail(pot, RGPOT_ENGINE_ERR_INVALID, "invalid periodic argument");
+  }
+  const std::array<bool, 3> flags{periodic[0] != 0, periodic[1] != 0,
+                                  periodic[2] != 0};
+  const bool all = flags[0] && flags[1] && flags[2];
+  const bool none = !flags[0] && !flags[1] && !flags[2];
+  if (!pot->caps.periodic && !all && !none) {
+    return fail(pot, RGPOT_ENGINE_ERR_UNSUPPORTED,
+                "potential is not periodic along any direction");
+  }
+  if (pot->caps.periodic && !all && !pot->backend->range) {
+    return fail(pot, RGPOT_ENGINE_ERR_UNSUPPORTED,
+                "backend cannot leave a cell direction open");
+  }
+  pot->periodic = flags;
+  pot->clear_error();
+  return RGPOT_ENGINE_OK;
 }
 
 int rgpot_engine_select_orbitals(RgpotEnginePot *pot, long long key) {

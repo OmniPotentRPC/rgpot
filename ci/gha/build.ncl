@@ -289,15 +289,15 @@ in
       ],
     },
     # Cross build from Ubuntu with the tests under wine, then a native MSYS2
-    # MINGW64 build. Both use mingw-w64's C runtime, whose fma is not fused,
-    # and GNU ld for librgpot.dll.
+    # UCRT64 build. Both use GNU ld for librgpot.dll. The cross build links
+    # mingw-w64's own fma, which is not fused, and UCRT64 the one of the UCRT.
     build_mingw_wine = {
       name = "meson / ubuntu-24.04 mingw-w64 cross [tests under wine]",
       "runs-on" = P.ubuntu_mingw,
       steps = [S.checkout_minimal, mingw_wine_install, S.linkcell_runtime_for "x86_64-pc-windows-gnu", mingw_wine_build_test],
     },
-    build_msys2_mingw64 = {
-      name = "meson / windows-latest MSYS2 MINGW64",
+    build_msys2_ucrt64 = {
+      name = "meson / windows-latest MSYS2 UCRT64",
       "runs-on" = P.windows_msys2,
       steps = [
         # The image sets core.autocrlf=true; the .sh tests need LF endings.
@@ -311,7 +311,8 @@ in
         {
           uses = P.setup_msys2,
           with = {
-            msystem = "MINGW64",
+            # MSYS2 has no gfortran and no Eigen for MINGW64.
+            msystem = "UCRT64",
             update = true,
             install = "git",
             # gcc lists libgomp as optional. -fopenmp still asks ld for
@@ -330,9 +331,9 @@ in
     # test the `git archive` tree with --wrap-mode=nodownload, so the default
     # feature set is proven to need no wrap subproject.
     #
-    # Scope: the Fortran pot kernels are in-tree (CppCore/rgpot/fortran, vesin
-    # vendored under third_party), so this job builds them from the archived
-    # tree with no wrap involved. The wraps stay unexercised by construction:
+    # Scope: the Fortran pot kernels are in-tree (CppCore/rgpot/fortran), so
+    # this job builds them from the archived tree with no wrap involved. The
+    # wraps stay unexercised by construction:
     # eigen (with_eigen), xxhash (with_cache), fmt (pure_lib).
     nodownload_rehearsal = {
       name = "offline tarball build (nodownload / ubuntu)",

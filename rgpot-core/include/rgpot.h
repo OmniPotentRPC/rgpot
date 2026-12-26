@@ -22,9 +22,9 @@ typedef struct DLManagedTensorVersioned DLManagedTensorVersioned;
 #endif
 
 /* [[[cog import rgpot_version as v; cog.outl(v.header_macros())]]] */
-#define RGPOT_VERSION "3.9.0"
-#define RGPOT_VERSION_MAJOR 3
-#define RGPOT_VERSION_MINOR 9
+#define RGPOT_VERSION "4.0.0"
+#define RGPOT_VERSION_MAJOR 4
+#define RGPOT_VERSION_MINOR 0
 #define RGPOT_VERSION_PATCH 0
 /* [[[end]]] */
 
@@ -110,7 +110,7 @@ typedef struct DLManagedTensorVersioned DLManagedTensorVersioned;
 /**
  * The ABI minor this loader advertises, `RGPOT_ENGINE_ABI_MINOR` of the header.
  */
-#define ENGINE_ABI_MINOR 11
+#define ENGINE_ABI_MINOR 12
 
 /**
  * The struct layout revision this loader expects,
@@ -775,10 +775,10 @@ typedef struct rgpot_interval_t {
  *   `RGPOT_EAM_TABLE_SETFL` (`eam/alloy`), `RGPOT_EAM_TABLE_FINNIS_SINCLAIR`
  *   (`eam/fs`), or `RGPOT_EAM_TABLE_AUTO` to choose from the suffix of the
  *   file name (`.eam`, `.eam.alloy` or `.setfl`, `.eam.fs`).
- * - `periodic`: keep the nearest image of each partner. A calculation then
- *   needs a box whose face spacings all exceed twice the cutoff of the file,
- *   and is refused with `RGPOT_INVALID_PARAMETER` for a smaller one. With
- *   `false` the box is ignored and the atoms are a free cluster.
+ * - `periodic`: sum every image inside the cutoff, including an atom and a
+ *   lattice image of itself. A cell with no volume is refused with
+ *   `RGPOT_INVALID_PARAMETER`. With `false` the box is ignored and the atoms
+ *   are a free cluster.
  *
  * Returns a heap-allocated `rgpot_potential_t*`, or `NULL` on failure with
  * the reason in `rgpot_last_error`: a NULL or empty `path`, an unknown

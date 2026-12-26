@@ -50,7 +50,6 @@ if has_metatomic
         '$ORIGIN',
         '$ORIGIN/../torch/lib',
         '$ORIGIN/../metatensor/lib',
-        '$ORIGIN/../vesin/lib',
         '$ORIGIN/../metatensor_torch/torch-' + _torch_major + '/lib',
         '$ORIGIN/../metatomic/torch/torch-' + _torch_major + '/lib',
         '$ORIGIN/../metatensor/torch/torch-' + _torch_major + '/lib',
@@ -69,7 +68,6 @@ if has_metatomic
                     _py_purelib / 'metatomic' / 'torch' / (
                         'torch-' + _torch_major
                     ) / 'lib',
-                    _py_purelib / 'vesin' / 'lib',
                 ],
             )
         endif
@@ -98,7 +96,7 @@ if has_metatomic
     metatomic_engine = library(
         'metatomic_engine',
         _metatomic_engine_srcs,
-        dependencies: _deps + _mta_engine_deps + [dl_dep, vesin_dep] + _engine_table_deps,
+        dependencies: _deps + _mta_engine_deps + [dl_dep] + _engine_table_deps,
         cpp_args: _args + _engine_table_args + ['-DRGPOT_MTA_ENGINE_BUILD'],
         # NeighbourList.cc lives in rgpot_halfshell, not in rgpot_core.
         # The archive is absorbed; the engine still must not NEEDED host pot libs.

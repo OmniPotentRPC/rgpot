@@ -2,13 +2,14 @@
 // Copyright 2023--present rgpot developers
 //
 // The generic engine table of each backend library this build produces:
-// classical (lj, ljcluster, morse, zbl and the Fortran potentials), metatomic,
-// mopac, nwchem, skala and xtb. Each library is opened the way a host opens
-// it: dlopen of the path in RGPOT_ENGINE_<NAME> and dlsym of each symbol.
-// RGPOT_ENGINE_EXPECT lists the engines the build made; one of them without a
-// path fails the test instead of skipping it. The metatomic cases load the
-// models in MTA_<NAME>_PT, which scripts/export_tiny_metatomic_model.py
-// writes.
+// classical (lj, ljcluster, morse, zbl and the Fortran potentials), gpr_model,
+// metatomic, mopac, nwchem, skala and xtb. Each library is opened the way a
+// host opens it: dlopen of the path in RGPOT_ENGINE_<NAME> and dlsym of each
+// symbol. RGPOT_ENGINE_EXPECT lists the engines the build made; one of them
+// without a path fails the test instead of skipping it. The metatomic cases
+// load the models in MTA_<NAME>_PT, which
+// scripts/export_tiny_metatomic_model.py writes, and the gpr_model cases load
+// the stand-in for libgpridge in RGPOT_GPRIDGE_FAKE.
 
 #include <algorithm>
 #include <array>
@@ -18,6 +19,7 @@
 #include <cstring>
 #include <dlfcn.h>
 #include <filesystem>
+#include <functional>
 #include <limits>
 #include <memory>
 #include <sstream>
@@ -37,14 +39,18 @@
 #include <capnp/serialize.h>
 #include <catch2/catch_all.hpp>
 
+#include "rgpot/GPRPot/GPRPot.hpp"
 #include "rgpot/LennardJones/LJPot.hpp"
 #include "rgpot/Models/ModelPots.hpp"
 #include "rgpot/ZBL/ZBLPot.hpp"
 #ifdef RGPOT_HAS_WATER
 #include "rgpot/Water/WaterPots.hpp"
 #endif
+#include "rgpot/engine/Sha256.hpp"
 #include "rgpot/engine_c_abi.h"
 #include "TestTempDir.hpp"
+#include "gpr_posterior.hpp"
+#include "gpr_test_support.hpp"
 #ifdef RGPOT_HAS_CBE
 #include "fixtures/cbe_engine_goldens.hpp"
 #endif
@@ -77,6 +83,7 @@ struct Engine {
   size_t (*digest)(const RgpotEnginePot *, char *, size_t) = nullptr;
   int (*set_num_threads)(RgpotEnginePot *, int, int) = nullptr;
   int (*set_charge_spin)(RgpotEnginePot *, int, int) = nullptr;
+  int (*set_periodic)(RgpotEnginePot *, const int *) = nullptr;
   int (*select_orbitals)(RgpotEnginePot *, long long) = nullptr;
   int (*copy_orbitals)(RgpotEnginePot *, long long, long long) = nullptr;
   long (*last_components)(const RgpotEnginePot *, RgpotEngineComponent *,
@@ -129,6 +136,8 @@ bool open_engine(const std::string &key, Engine &out) {
       sym<decltype(out.set_num_threads)>(h, "rgpot_engine_set_num_threads");
   out.set_charge_spin =
       sym<decltype(out.set_charge_spin)>(h, "rgpot_engine_set_charge_spin");
+  out.set_periodic =
+      sym<decltype(out.set_periodic)>(h, "rgpot_engine_set_periodic");
   out.select_orbitals =
       sym<decltype(out.select_orbitals)>(h, "rgpot_engine_select_orbitals");
   out.copy_orbitals =
@@ -221,6 +230,268 @@ const std::vector<int> kZ = {1, 1, 1, 1, 1};
 const std::array<double, 9> kBox = {40, 0, 0, 0, 40, 0, 0, 0, 40};
 
 } // namespace
+
+namespace {
+
+struct Answer {
+  int code = -1;
+  double energy = 0.0;
+  std::vector<double> forces;
+};
+
+Answer evaluate(const Engine &e, RgpotEnginePot *pot,
+                const std::vector<double> &x, const std::vector<int> &z,
+                const std::array<double, 9> &box) {
+  Answer out;
+  out.forces.assign(x.size(), 0.0);
+  out.code = e.force(pot, static_cast<long>(z.size()), x.data(), z.data(),
+                     out.forces.data(), &out.energy, nullptr, box.data(),
+                     nullptr, nullptr);
+  return out;
+}
+
+void check_same(const Answer &got, const Answer &want, double tolerance) {
+  REQUIRE(got.code == 0);
+  REQUIRE(want.code == 0);
+  CHECK_THAT(got.energy, Catch::Matchers::WithinAbs(want.energy, tolerance));
+  for (std::size_t k = 0; k < want.forces.size(); ++k) {
+    INFO("force component " << k);
+    CHECK_THAT(got.forces[k],
+               Catch::Matchers::WithinAbs(want.forces[k], tolerance));
+  }
+}
+
+/// Two bent layers, 2.6 Angstrom apart, on the in-plane cell of kSlab.
+const std::vector<double> kLayers = {
+    0.10, 0.05, 2.00, 2.75, 0.10, 2.20, 1.60, 2.40, 1.90, 4.20, 2.50, 2.10,
+    1.40, 1.10, 4.70, 4.10, 1.20, 4.50, 2.80, 3.60, 4.60, 5.50, 3.50, 4.80};
+/// The third row is as short as the layers are high, so a kernel that is
+/// periodic along it sees the layers of the next cell.
+const std::array<double, 9> kSlab = {5.5, 0, 0, 1.3, 4.8, 0, 0.4, -0.3, 5.4};
+
+struct Case {
+  std::string name;
+  std::vector<int> z;
+  std::vector<double> x;
+};
+
+std::vector<Case> periodic_cases(const Engine &e) {
+  // Two water molecules, hydrogens first, then oxygens.
+  const std::vector<double> water = {0.76, 0.59, 1.40, -0.76, 0.59, 1.40,
+                                     3.76, 2.59, 4.10, 2.24,  2.59, 4.10,
+                                     0.00, 0.00, 1.40, 3.00,  2.00, 4.10};
+  const std::vector<int> water_z = {1, 1, 1, 1, 8, 8};
+  std::vector<double> water_h = water;
+  water_h.insert(water_h.end(), {1.5, 3.4, 2.6});
+  std::vector<double> water_pt = water;
+  water_pt.insert(water_pt.end(), {0.1, 0.2, -1.2, 2.9, 0.2, -1.2, 1.6, 2.6,
+                                   -1.2, 4.3, 2.5, -1.2});
+  const std::vector<Case> all = {
+      {"lj", std::vector<int>(8, 18), kLayers},
+      {"morse", std::vector<int>(8, 78), kLayers},
+      {"sw", std::vector<int>(8, 14), kLayers},
+      {"edip", std::vector<int>(8, 14), kLayers},
+      {"lenosky", std::vector<int>(8, 14), kLayers},
+      {"tersoff", std::vector<int>(8, 14), kLayers},
+      {"eamal", std::vector<int>(8, 13), kLayers},
+      {"fehe", std::vector<int>(8, 26), kLayers},
+      {"cuh2", {29, 29, 29, 29, 29, 29, 1, 1}, kLayers},
+      {"tip4p", water_z, water},
+      {"spce", water_z, water},
+      {"tip4p_pt", {1, 1, 1, 1, 8, 8, 78, 78, 78, 78}, water_pt},
+      {"waterh", {1, 1, 1, 1, 8, 8, 1}, water_h},
+  };
+  std::vector<Case> built;
+  for (const Case &c : all) {
+    RgpotEnginePot *pot = create(e, builtin_params(c.name));
+    // A build without the water or Fortran kernels has fewer names.
+    if (pot != nullptr) {
+      e.destroy(pot);
+      built.push_back(c);
+    }
+  }
+  return built;
+}
+
+} // namespace
+
+TEST_CASE("an open axis has no images", "[engine][classical][open-axes]") {
+  Engine e;
+  if (!open_engine("CLASSICAL", e)) {
+    SKIP("no classical engine in this build");
+  }
+  const std::vector<Case> cases = periodic_cases(e);
+  REQUIRE(cases.size() >= 2);
+  for (const Case &c : cases) {
+    INFO(c.name);
+    RgpotEnginePot *pot = create(e, builtin_params(c.name));
+    REQUIRE(pot != nullptr);
+    std::array<double, 9> cell = kSlab;
+    if (c.name == "tip4p_pt") {
+      // The metal is a mirror in z, so the third row stands on it.
+      cell[6] = cell[7] = 0.0;
+      cell[8] = 9.0;
+    }
+    const Answer never_set = evaluate(e, pot, c.x, c.z, cell);
+    REQUIRE(never_set.code == 0);
+
+    // Slab: the third row is wide by hand on one side, open on the other.
+    std::array<double, 9> wide = cell;
+    wide[6] = wide[7] = 0.0;
+    wide[8] = 300.0;
+    const Answer by_hand = evaluate(e, pot, c.x, c.z, wide);
+    const std::array<int, 3> slab = {1, 1, 0};
+    REQUIRE(e.set_periodic(pot, slab.data()) == 0);
+    check_same(evaluate(e, pot, c.x, c.z, cell), by_hand, 1e-9);
+    // The row of an open direction is not read.
+    std::array<double, 9> blank = cell;
+    blank[6] = blank[7] = blank[8] = 0.0;
+    const Answer from_blank = evaluate(e, pot, c.x, c.z, blank);
+    CHECK(from_blank.energy == evaluate(e, pot, c.x, c.z, cell).energy);
+
+    // Wire along the first row.
+    wide = {cell[0], 0, 0, 0, 300, 0, 0, 0, 300};
+    const std::array<int, 3> all = {1, 1, 1};
+    REQUIRE(e.set_periodic(pot, all.data()) == 0);
+    const Answer wire_by_hand = evaluate(e, pot, c.x, c.z, wide);
+    const std::array<int, 3> wire = {1, 0, 0};
+    REQUIRE(e.set_periodic(pot, wire.data()) == 0);
+    check_same(evaluate(e, pot, c.x, c.z, cell), wire_by_hand, 1e-9);
+
+    // Cluster.
+    wide = {300, 0, 0, 0, 300, 0, 0, 0, 300};
+    REQUIRE(e.set_periodic(pot, all.data()) == 0);
+    const Answer cluster_by_hand = evaluate(e, pot, c.x, c.z, wide);
+    const std::array<int, 3> cluster = {0, 0, 0};
+    REQUIRE(e.set_periodic(pot, cluster.data()) == 0);
+    check_same(evaluate(e, pot, c.x, c.z, cell), cluster_by_hand, 1e-9);
+
+    // Three set flags are the state of a new handle, to the last bit.
+    REQUIRE(e.set_periodic(pot, all.data()) == 0);
+    const Answer again = evaluate(e, pot, c.x, c.z, cell);
+    CHECK(again.energy == never_set.energy);
+    CHECK(again.forces == never_set.forces);
+    e.destroy(pot);
+  }
+}
+
+TEST_CASE("an LJ slab is the sum over its in-plane images",
+          "[engine][classical][open-axes]") {
+  Engine e;
+  if (!open_engine("CLASSICAL", e)) {
+    SKIP("no classical engine in this build");
+  }
+  const rgpot::LJConfig lj;
+  const auto pair = [&](double r) {
+    const double s6 = std::pow(lj.psi / r, 6);
+    return 4.0 * lj.u0 * (s6 * s6 - s6);
+  };
+  const std::vector<int> z(kLayers.size() / 3, 18);
+  double energy = 0.0;
+  std::vector<double> forces(kLayers.size(), 0.0);
+  for (std::size_t i = 0; i < z.size(); ++i) {
+    for (std::size_t j = 0; j < z.size(); ++j) {
+      for (int h = -6; h <= 6; ++h) {
+        for (int k = -6; k <= 6; ++k) {
+          std::array<double, 3> d{};
+          for (std::size_t a = 0; a < 3; ++a) {
+            d[a] = kLayers[3 * i + a] - kLayers[3 * j + a] - h * kSlab[a] -
+                   k * kSlab[3 + a];
+          }
+          const double r = std::sqrt(d[0] * d[0] + d[1] * d[1] + d[2] * d[2]);
+          if (r == 0.0 || r > lj.cutoff) {
+            continue;
+          }
+          energy += 0.5 * (pair(r) - pair(lj.cutoff));
+          const double s6 = std::pow(lj.psi / r, 6);
+          const double scale = 24.0 * lj.u0 * (2.0 * s6 * s6 - s6) / (r * r);
+          for (std::size_t a = 0; a < 3; ++a) {
+            forces[3 * i + a] += scale * d[a];
+          }
+        }
+      }
+    }
+  }
+  RgpotEnginePot *pot = create(e, builtin_params("lj"));
+  REQUIRE(pot != nullptr);
+  const std::array<int, 3> slab = {1, 1, 0};
+  REQUIRE(e.set_periodic(pot, slab.data()) == 0);
+  check_same(evaluate(e, pot, kLayers, z, kSlab), {0, energy, forces}, 1e-9);
+
+  // A batch follows the flags too, one cell for each system.
+  std::vector<double> x = kLayers;
+  x.insert(x.end(), kLayers.begin(), kLayers.end());
+  std::vector<double> boxes(kSlab.begin(), kSlab.end());
+  boxes.insert(boxes.end(), kSlab.begin(), kSlab.end());
+  boxes[17] = 0.0;
+  std::vector<double> batch(x.size(), 0.0);
+  std::array<double, 2> energies{};
+  REQUIRE(e.force_batch(pot, 2, static_cast<long>(z.size()), x.data(),
+                        z.data(), batch.data(), energies.data(), nullptr,
+                        boxes.data(), nullptr, nullptr) == 0);
+  CHECK_THAT(energies[0], Catch::Matchers::WithinAbs(energy, 1e-9));
+  CHECK_THAT(energies[1], Catch::Matchers::WithinAbs(energy, 1e-9));
+
+  // So does a Hessian-vector product: compare with the forces.
+  std::vector<double> direction(kLayers.size()), product(kLayers.size());
+  for (std::size_t k = 0; k < direction.size(); ++k) {
+    direction[k] = std::sin(1.0 + static_cast<double>(k));
+  }
+  REQUIRE(e.hvp(pot, static_cast<long>(z.size()), kLayers.data(), z.data(),
+                direction.data(), product.data(), kSlab.data()) == 0);
+  constexpr double kStep = 1e-5;
+  std::vector<double> ahead = kLayers;
+  std::vector<double> behind = kLayers;
+  for (std::size_t k = 0; k < direction.size(); ++k) {
+    ahead[k] += kStep * direction[k];
+    behind[k] -= kStep * direction[k];
+  }
+  const Answer plus = evaluate(e, pot, ahead, z, kSlab);
+  const Answer minus = evaluate(e, pot, behind, z, kSlab);
+  for (std::size_t k = 0; k < direction.size(); ++k) {
+    CHECK_THAT(product[k],
+               Catch::Matchers::WithinAbs(
+                   -(plus.forces[k] - minus.forces[k]) / (2.0 * kStep), 1e-5));
+  }
+  e.destroy(pot);
+}
+
+TEST_CASE("flags a backend cannot follow are refused",
+          "[engine][classical][open-axes]") {
+  Engine e;
+  if (!open_engine("CLASSICAL", e)) {
+    SKIP("no classical engine in this build");
+  }
+  const std::array<int, 3> slab = {1, 1, 0};
+  const std::array<int, 3> cluster = {0, 0, 0};
+  const std::array<int, 3> all = {1, 1, 1};
+  CHECK(e.set_periodic(nullptr, all.data()) == RGPOT_ENGINE_ERR_INVALID);
+
+  RgpotEnginePot *open = create(e, builtin_params("muller_brown"));
+  REQUIRE(open != nullptr);
+  CHECK(e.set_periodic(open, slab.data()) == RGPOT_ENGINE_ERR_UNSUPPORTED);
+  CHECK(error_of(e, open) ==
+        "potential is not periodic along any direction");
+  CHECK(e.set_periodic(open, cluster.data()) == 0);
+  CHECK(e.set_periodic(open, all.data()) == 0);
+  e.destroy(open);
+
+  RgpotEnginePot *lj = create(e, builtin_params("lj"));
+  REQUIRE(lj != nullptr);
+  CHECK(e.set_periodic(lj, nullptr) == RGPOT_ENGINE_ERR_INVALID);
+  REQUIRE(e.set_periodic(lj, slab.data()) == 0);
+  const std::vector<int> z(kLayers.size() / 3, 18);
+  std::array<double, 9> cell = kSlab;
+  cell[3] = 2.0 * cell[0];
+  cell[4] = cell[5] = 0.0;
+  CHECK(evaluate(e, lj, kLayers, z, cell).code == RGPOT_ENGINE_ERR_EVAL);
+  CHECK(error_of(e, lj) == "the periodic cell vectors are parallel");
+  cell[3] = 0.0;
+  CHECK(evaluate(e, lj, kLayers, z, cell).code == RGPOT_ENGINE_ERR_EVAL);
+  CHECK(error_of(e, lj) == "a periodic cell vector is zero or not finite");
+  CHECK(evaluate(e, lj, kLayers, z, kSlab).code == 0);
+  e.destroy(lj);
+}
 
 TEST_CASE("classical engine matches the directly compiled LJPot",
           "[engine][classical]") {
@@ -1293,6 +1564,231 @@ TEST_CASE("cpmd engine omits orbital selection when the engine lacks it",
   REQUIRE(caps.orbital_selection == 0);
   REQUIRE(e.select_orbitals(pot, 7) == RGPOT_ENGINE_ERR_UNSUPPORTED);
   REQUIRE(error_of(e, pot) == "backend has no orbital selection");
+  e.destroy(pot);
+}
+
+namespace testgpr = rgpot::testgpr;
+
+namespace {
+
+using GprFields = std::function<void(::GprModelParams::Builder)>;
+
+/// A GprParams message with the fixed model that @p fill describes.
+kj::Array<capnp::word> gpr_params(const GprFields &fill) {
+  capnp::MallocMessageBuilder msg;
+  fill(msg.initRoot<::GprParams>().initModel());
+  return capnp::messageToFlatArray(msg);
+}
+
+/// One geometry of testgpr::kNumbers through rgpot_engine_force.
+testgpr::Answer gpr_answer(const Engine &e, RgpotEnginePot *pot,
+                           const std::vector<double> &x) {
+  testgpr::Answer out;
+  out.forces.assign(x.size(), 0.0);
+  const int rc =
+      e.force(pot, static_cast<long>(testgpr::kNumbers.size()), x.data(),
+              testgpr::kNumbers.data(), out.forces.data(), &out.energy,
+              &out.variance, kBox.data(), nullptr, nullptr);
+  INFO(error_of(e, pot));
+  REQUIRE(rc == RGPOT_ENGINE_OK);
+  return out;
+}
+
+} // namespace
+
+TEST_CASE("gpr_model engine serves the model of a GprParams message",
+          "[engine][gpr]") {
+  Engine e;
+  if (!open_engine("GPR_MODEL", e)) {
+    SKIP("no gpr_model engine in this build");
+  }
+  check_identity(e, "gpr_model");
+  const testgpr::Scratch scratch;
+  rgpot::GPRConfig config;
+  config.library_path = testgpr::requiredEnv("RGPOT_GPRIDGE_FAKE");
+  std::string source;
+  SECTION("fitted to the rows of an archive") {
+    source = config.training_path = scratch.file("rows.npz");
+    rgpot::testio::save_npz(source, testgpr::archiveArrays(testgpr::rows(3)));
+  }
+  SECTION("restored from a trained state") {
+    source = config.model_path = scratch.state("moving");
+  }
+  std::string error;
+  RgpotEnginePot *pot =
+      create(e, gpr_params([&](::GprModelParams::Builder model) {
+               model.setLibraryPath(config.library_path);
+               model.setTrainingPath(config.training_path);
+               model.setModelPath(config.model_path);
+             }),
+             &error);
+  INFO(error);
+  REQUIRE(pot != nullptr);
+
+  RgpotEngineCaps caps{};
+  caps.size = sizeof(caps);
+  REQUIRE(e.caps(pot, &caps) == 0);
+  CHECK(caps.reentrancy == 1);
+  CHECK(caps.batched == 1);
+  CHECK(caps.analytic_hvp == 1);
+  CHECK(caps.periodic == 0);
+  CHECK(caps.stress == 0);
+  CHECK(caps.jet_order == 0);
+
+  // The answers are those of a GPRPot in this process, bit for bit.
+  const rgpot::GPRPot direct(config);
+  const long atoms = static_cast<long>(testgpr::kNumbers.size());
+  const auto geometries = testgpr::queries(3);
+  const auto want = testgpr::askAll(direct, testgpr::kNumbers, geometries);
+  std::vector<double> places, cells, forces;
+  for (std::size_t s = 0; s < geometries.size(); ++s) {
+    INFO("geometry " << s);
+    const auto got = gpr_answer(e, pot, geometries[s]);
+    CHECK(got.energy == want[s].energy);
+    CHECK(got.variance == want[s].variance);
+    CHECK(got.forces == want[s].forces);
+    places.insert(places.end(), geometries[s].begin(), geometries[s].end());
+    cells.insert(cells.end(), kBox.begin(), kBox.end());
+    forces.insert(forces.end(), want[s].forces.begin(), want[s].forces.end());
+  }
+  std::array<double, 3> energies{}, variances{};
+  std::vector<double> batch(forces.size(), 0.0);
+  REQUIRE(e.force_batch(pot, 3, atoms, places.data(), testgpr::kNumbers.data(),
+                        batch.data(), energies.data(), variances.data(),
+                        cells.data(), nullptr, nullptr) == RGPOT_ENGINE_OK);
+  CHECK(batch == forces);
+  for (std::size_t s = 0; s < geometries.size(); ++s) {
+    CHECK(energies[s] == want[s].energy);
+    CHECK(variances[s] == want[s].variance);
+  }
+
+  const std::vector<double> &x = geometries.front();
+  std::vector<double> direction(x.size()), product(x.size()), action(x.size());
+  for (std::size_t k = 0; k < x.size(); ++k) {
+    direction[k] = std::sin(1.0 + static_cast<double>(k));
+  }
+  REQUIRE(e.hvp(pot, atoms, x.data(), testgpr::kNumbers.data(),
+                direction.data(), product.data(),
+                kBox.data()) == RGPOT_ENGINE_OK);
+  direct.hessianVectorImpl({testgpr::kNumbers.size(), x.data(),
+                            testgpr::kNumbers.data(), kBox.data()},
+                           direction.data(), action.data());
+  CHECK(product == action);
+
+  char digest[65] = {0};
+  CHECK(e.digest(pot, digest, sizeof(digest)) == 64);
+  CHECK(std::string(digest) == rgpot::engine::Sha256::of_file(source));
+  CHECK(e.set_charge_spin(pot, 0, 1) == RGPOT_ENGINE_ERR_UNSUPPORTED);
+
+  // What the model does not know is an error with its reason and no number.
+  const auto refused = [&](const std::vector<int> &numbers,
+                           const std::vector<double> &where,
+                           const std::string &why) {
+    INFO(why);
+    double energy = -1.0;
+    std::vector<double> untouched(where.size(), -1.0);
+    CHECK(e.force(pot, atoms, where.data(), numbers.data(), untouched.data(),
+                  &energy, nullptr, kBox.data(), nullptr,
+                  nullptr) == RGPOT_ENGINE_ERR_EVAL);
+    CHECK_THAT(error_of(e, pot), Catch::Matchers::ContainsSubstring(why));
+    CHECK(energy == -1.0);
+    CHECK(untouched == std::vector<double>(where.size(), -1.0));
+  };
+  refused({8, 1, 1, 7, 8}, x, "atom 3 is N, which is not in the training set");
+  auto far = x;
+  far[0] -= 6.0;
+  refused(testgpr::kNumbers, far, "no training row is close to the geometry");
+  CHECK(gpr_answer(e, pot, x).energy == want.front().energy);
+  e.destroy(pot);
+}
+
+TEST_CASE("gpr_model engine says why it serves no model", "[engine][gpr]") {
+  Engine e;
+  if (!open_engine("GPR_MODEL", e)) {
+    SKIP("no gpr_model engine in this build");
+  }
+  const auto refused = [&](const kj::Array<capnp::word> &words,
+                           const std::string &why) {
+    INFO(why);
+    std::string error;
+    RgpotEnginePot *pot = create(e, words, &error);
+    CHECK(pot == nullptr);
+    CHECK_THAT(error, Catch::Matchers::ContainsSubstring(why));
+    e.destroy(pot);
+  };
+  // gpridge's own engine reads the same message and learns from the oracle.
+  capnp::MallocMessageBuilder learning;
+  learning.initRoot<::GprParams>().initOracle().initBuiltin().setName("morse");
+  refused(capnp::messageToFlatArray(learning),
+          "the gpr arm sets oracle, and rgpot serves the fixed model");
+
+  const testgpr::Scratch scratch;
+  const std::string rows = scratch.file("rows.npz");
+  rgpot::testio::save_npz(rows, testgpr::archiveArrays(testgpr::rows(3)));
+  const std::string library = testgpr::requiredEnv("RGPOT_GPRIDGE_FAKE");
+  const std::string older = testgpr::requiredEnv("RGPOT_GPRIDGE_FAKE_MINOR12");
+  const std::vector<std::pair<GprFields, std::string>> cases = {
+      {[](auto) {}, "set one of model_path and training_path"},
+      {[&](auto model) {
+         model.setTrainingPath(rows);
+         model.setLibraryPath(library);
+         model.setLikelihoodNoiseVariance(0.0);
+       },
+       "likelihood_noise_variance is 0"},
+      {[&](auto model) {
+         model.setTrainingPath(rows);
+         model.setLibraryPath("/nonexistent/libgpridge.so");
+       },
+       "libgpridge not loaded (tried /nonexistent/libgpridge.so)"},
+      {[&](auto model) {
+         model.setTrainingPath(rows);
+         model.setLibraryPath(older);
+       },
+       "gpridge C ABI 1.12, and this build needs 1.26 or a later 1.x"},
+      {[&](auto model) {
+         model.setModelPath("/nonexistent/state.npz");
+         model.setLibraryPath(library);
+       },
+       "cannot read trained state /nonexistent/state.npz"},
+  };
+  for (const auto &[fill, why] : cases) {
+    refused(gpr_params(fill), why);
+  }
+}
+
+TEST_CASE("gpridge answers through the gpr_model engine",
+          "[engine][gpr][gpridge]") {
+  Engine e;
+  if (!open_engine("GPR_MODEL", e)) {
+    SKIP("no gpr_model engine in this build");
+  }
+  const std::string library = testgpr::gpridgeLibrary();
+  const testgpr::Scratch scratch;
+  const testgpr::StoredState state = testgpr::storedStates().front();
+  REQUIRE(state.name == "moving");
+  const std::string path = scratch.state(state.name);
+  std::string error;
+  RgpotEnginePot *pot =
+      create(e, gpr_params([&](::GprModelParams::Builder model) {
+               model.setLibraryPath(library);
+               model.setModelPath(path);
+             }),
+             &error);
+  INFO(error);
+  REQUIRE(pot != nullptr);
+  const testgpr::Posterior posterior(state, rgpot::GPRConfig{}.jitter_variance);
+  for (const auto &[x, energy, gradient] : testgpr::predictionsOf(state.name)) {
+    const auto got = gpr_answer(e, pot, x);
+    const auto bound = posterior.at(x);
+    CHECK(std::abs(got.energy - energy) <= bound.energy_error);
+    REQUIRE(got.forces.size() == gradient.size());
+    double miss = 0.0;
+    for (std::size_t k = 0; k < gradient.size(); ++k) {
+      miss = std::max(miss, std::abs(got.forces[k] + gradient[k]));
+    }
+    CHECK(miss <= bound.gradient_error);
+    CHECK(got.variance > 0.0);
+  }
   e.destroy(pot);
 }
 

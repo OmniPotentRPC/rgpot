@@ -5,7 +5,10 @@
 // neighbour list replaced. A call below the potential's threshold must
 // reproduce it bit for bit, including the wrap into the cell and the order
 // of the pair sums. The exponential is rgpot::eam::exp, the function the
-// kernel calls. The C library exp can differ from it by one ulp.
+// kernel calls. The C library exp can differ from it by one ulp. The loop
+// takes one image of each partner, so it is right only in a cube of more than
+// 11.11 Angstrom, twice the widest cutoff. EAMCellMultiImageTest has the
+// shorter cells.
 
 #include <algorithm>
 #include <array>
@@ -334,7 +337,7 @@ TEST_CASE("EAM matches the direct pair loop bit for bit", "[eam]") {
 
   pos = {0.2, 0.2, 0.2, 2.2, 0.3, 0.4, 0.4, 3.1, 1.2, 5.5, 6.6, 7.1};
   z = {13, 46, 79, 13};
-  expectBits(evaluate(pot, pos, z, 8.0), direct(pos, z, 8.0));
+  expectBits(evaluate(pot, pos, z, 12.0), direct(pos, z, 12.0));
 
   pos = fcc(3, 4.05, z, 13);
   expectBits(evaluate(pot, pos, z, 3 * 4.05), direct(pos, z, 3 * 4.05));
@@ -342,17 +345,17 @@ TEST_CASE("EAM matches the direct pair loop bit for bit", "[eam]") {
   pos[4] -= 0.11;
   expectBits(evaluate(pot, pos, z, 3 * 4.05), direct(pos, z, 3 * 4.05));
 
-  pos = fcc(2, 4.05, z, 13);
+  pos = fcc(3, 4.05, z, 13);
   const int species[] = {13, 46, 79};
   for (std::size_t i = 0; i < z.size(); ++i) {
     z[i] = species[i % 3];
     pos[3 * i] -= 0.8;
   }
-  expectBits(evaluate(pot, pos, z, 2 * 4.05), direct(pos, z, 2 * 4.05));
+  expectBits(evaluate(pot, pos, z, 3 * 4.05), direct(pos, z, 3 * 4.05));
 
   pos = {1.0, 2.0, 3.0};
   z = {79};
-  expectBits(evaluate(pot, pos, z, 10.0), direct(pos, z, 10.0));
+  expectBits(evaluate(pot, pos, z, 12.0), direct(pos, z, 12.0));
   REQUIRE(pot.threadsUsed() == 1);
 }
 

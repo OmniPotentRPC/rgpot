@@ -12,8 +12,7 @@ pass; the current calls are in "What the final surface is".
 
 ## Survey
 
-Read in November 2026. Vendored vesin is an older snapshot
-(`third_party/vesin/vesin.h`); the notes below use the upstream files
+Read in November 2026. This tree does not carry a vesin copy. The notes below use the upstream files
 unless they say otherwise.
 
 ### vesin
@@ -60,9 +59,9 @@ What it gets wrong:
   overwrites it.
 - There is no chunked walk. The whole list is materialised, or the
   caller guesses a capacity and the call fails.
-- The vendored header in this tree has none of `padded_to`,
+- The header this tree used to compile had none of `padded_to`,
   `pre_allocated_outputs` or the negative-skin convention. Matching the
-  vendored snapshot would freeze those gaps.
+  snapshot would freeze those gaps.
 
 ### JAX-MD
 
@@ -301,12 +300,12 @@ From that reading, the public query should:
 
 ## Baseline, before any pass
 
-A half-list Lennard-Jones energy against the API at `2a195864` looks
+A half-list Lennard-Jones energy against the API at `fce5adc5` looks
 like this. The fields that make it a half list are the defaults, and
 the fields that make it periodic and stored are not, depending on the
 language.
 
-<!-- rgpot-doc: skip historical API at 2a195864; Format and Mode no longer exist -->
+<!-- rgpot-doc: skip historical API at fce5adc5; Format and Mode no longer exist -->
 ```cpp
 rgpot::nlist::Query query;
 query.cutoff = 2.5;
@@ -324,7 +323,7 @@ for (std::size_t k = 0; k < table.size(); ++k) {
 
 The same request in C, zero-filled the way a C caller writes a struct:
 
-<!-- rgpot-doc: skip historical C API at 2a195864; rgpot_nlist_build took a separate capacity then -->
+<!-- rgpot-doc: skip historical C API at fce5adc5; rgpot_nlist_build took a separate capacity then -->
 ```c
 rgpot_nlist_request request;
 memset(&request, 0, sizeof request);
@@ -709,8 +708,7 @@ On 4000 FCC atoms and a cutoff of 5 with skin 0.5, a fresh search
 takes 0.012 s and a reused call, which only refreshes the vectors,
 takes 0.001 s. The Stillinger-Weber, EAM, water, Fe-He, Tersoff, EDIP
 and Lenosky gather tests still match their finite-difference forces.
-vesin remains in the neighbour benchmark and in the vendored tree for
-that comparison.
+vesin remains in the neighbour benchmark. This tree does not compile it.
 
 ## Calling the list from eOn
 

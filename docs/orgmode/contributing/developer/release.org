@@ -74,6 +74,7 @@ Tooling:
 | =.github/workflows/release.yml= | Staged on =v*=: =tools= → =gate= → (=cpp-smoke= ∥ =rust-test=) → =publish= (stable) or =publish-skip-rc= (pre-release) → =gh-release= |
 | =.github/workflows/publish.yml= | On =v*= tags: =cargo publish --locked --no-verify -p rgpot-core= with a crates.io trusted-publishing token |
 | =.github/workflows/release-prepare.yml= | Pull requests that touch release files, and =workflow_dispatch=: =tools= (=potctl=+=cog= artifact) → =prepare= (lockstep, towncrier draft, =cargo check=, cog dry-run, cog check) |
+| =.github/workflows/stack-scripts.yml= | Once a week and by =workflow_dispatch=: the tutorial commands =ase-anneal-compare=, =pes-double-well= and =eon-min-landscape= from the locked pixi environments |
 | =CI (orchestrator)= / =towncrier= | =towncrier check= on PRs (orchestrator job) |
 | =CI (orchestrator)= / potentials | Feature-gated C++ backends (xtb+tblite, tblite 0.6, metatomic/vesin, engine plugins, plugins) on PRs |
 | =SECURITY.md= | Supported versions + private report path |

@@ -50,16 +50,27 @@ def main() -> int:
         )
         return 1
 
+    # The second program leaves with 255 of its own. A shell that has
+    # already reaped the program reports the same number.
+    return run_until_term("") or run_until_term("trap 'exit 255' TERM\n")
+
+
+def run_until_term(prologue: str) -> int:
+    """SIGTERM is the status of the wrapper, whatever the program returns."""
     ready_fd, ready_name = tempfile.mkstemp(prefix="rgpot-wine-ready-")
     os.close(ready_fd)
     ready = Path(ready_name)
     ready.unlink()
     slow = write_standin(
         "#!/bin/sh\n"
+        f"{prologue}"
         "echo stdout-term\n"
         "echo stderr-term >&2\n"
+        # A shell runs its trap at once in `wait`, and only after a
+        # command in the foreground.
+        "sleep 30 &\n"
         'touch "$1"\n'
-        "sleep 30\n"
+        "wait\n"
         "exit 0\n"
     )
     proc = subprocess.Popen(

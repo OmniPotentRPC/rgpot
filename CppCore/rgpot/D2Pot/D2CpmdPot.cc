@@ -431,6 +431,7 @@ void D2CpmdPot::forceImpl(const ForceInput &in, ForceOut *out) const {
                                   std::to_string(in.atmnrs[i]));
     }
   }
+  requireFinitePositions(in, "CPMD's D2");
   std::vector<double> x(3 * n);
   for (std::size_t k = 0; k < 3 * n; ++k) {
     x[k] = in.pos[k] * kCpmdFbohr;

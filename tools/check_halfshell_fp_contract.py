@@ -3,10 +3,10 @@
 
   check_halfshell_fp_contract.py COMPILE_COMMANDS.json
 
-NeighbourList.cc, Neighbours.cc and HalfShell.cc are built into
-rgpot_halfshell. So are HalfShellWalk.cc and the linkcell and
-minimage clients. Each of those compilations must pass the
-contraction-off flag exactly once. The flag is -ffp-contract=off,
+NeighbourList.cc, Neighbours.cc and the linkcell and minimage
+clients are built into rgpot_halfshell. Each of those compilations
+must pass the contraction-off flag exactly once. The flag is
+-ffp-contract=off,
 /clang:-ffp-contract=off on clang-cl, or /fp:precise or /fp:strict
 when the compiler is cl.exe. /fp:precise on clang-cl leaves
 contraction on, so it does not count. Zero lets GCC at -O3
@@ -26,8 +26,6 @@ from pathlib import Path
 # The translation units of rgpot_halfshell. Slices.cc is a separate
 # archive that already takes the flag on its own target.
 HALFSHELL = (
-    "CppCore/rgpot/nlist/HalfShell.cc",
-    "CppCore/rgpot/nlist/HalfShellWalk.cc",
     "CppCore/rgpot/nlist/LinkcellClient.cc",
     "CppCore/rgpot/nlist/MinimageClient.cc",
     "CppCore/rgpot/nlist/MinimageWrap.cc",

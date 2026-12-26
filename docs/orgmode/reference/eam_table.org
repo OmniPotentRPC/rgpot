@@ -68,16 +68,60 @@ The Rust crate holds its own evaluation of the table, in
 must work in a build that has none.
 =EamTablePotential::open(path, format, periodic)= builds it and
 =EamTablePotential::force= returns the energy and the forces.
-It repeats the steps of the previous section, so the two implementations are
-checked against the same LAMMPS data rather than against each other.
-It differs from =EAMTablePot= in what it leaves out: no pair list and no
-per-atom terms.
+=EamTablePotential::force_stress= also returns the Cauchy stress of a periodic
+cell.
+It repeats the steps of the previous section.
+Both evaluations are checked against the same LAMMPS data and against each
+other, in wide and in short cells.
+It differs from =EAMTablePot= in what it leaves out: no per-atom terms.
 The stress callback writes the Cauchy stress of a periodic cell when the caller
 asks.
-It visits every pair and takes the nearest image of the partner from rounded
-fractional coordinates, so a periodic call needs every face spacing above twice
-the cutoff, and the call fails with =RGPOT_INVALID_PARAMETER= for a smaller
-cell.
+A periodic call sums every image inside the cutoff, including an atom and a
+lattice image of itself, so a face spacing at most twice the cutoff is allowed.
+An atom and its own image add to the energy and the virial and not to the force:
+that distance does not depend on the atom's coordinate.
+An open cluster ignores the cell.
+The flag is one boolean, so a cell that is periodic on only some axes is not a
+separate mode.
+
+The search is a linked-cell list, and its time grows with the number of atoms.
+A cell that is wide for its number of atoms gets wider bins, so empty space
+costs neither time nor memory.
+=EamTablePotential::with_skin= keeps pairs out to the cutoff plus the skin and
+reuses them until an atom moves by more than half the skin, or the cell or the
+elements change.
+The C++ list does not rebuild for a new element; this one does.
+The move is the raw Cartesian displacement, so a coordinate that the caller
+wraps back into the cell rebuilds the list.
+The default skin is zero, and a potential of the C ABI always has this one.
+The list is then rebuilt after any move and reused while the geometry stays the
+same.
+A clone starts with an empty list.
+Several threads can evaluate one potential at the same time.
+One of them holds the kept list, and the others search for their own pairs.
+
+One force call on perfect fcc copper was timed on one thread
+(=RAYON_NUM_THREADS=1= and =OMP_NUM_THREADS=1=) from a release build
+(=cargo build --release=).
+Each number is the median of twenty calls after three warm ones, and of five
+calls from 16384 atoms on.
+The crystal has the lattice constant 3.615 Angstrom, the table is =Cu_u3.eam=
+with a cutoff of 4.95 Angstrom, and the skin is zero.
+The first pair of columns repeats one geometry, so the kept list serves every
+timed call.
+In the second pair each call moves every coordinate by at most 0.01 Angstrom, so
+every timed call searches again.
+The pair loop visits every pair of atoms and is the search that this one
+replaced.
+
+| Atoms | Same geometry, pair loop (s) | Same geometry, list (s) | Moved, pair loop (s) | Moved, list (s) |
+|-------+------------------------------+-------------------------+----------------------+-----------------|
+|   108 |                      6.44e-4 |                 4.27e-4 |              4.27e-4 |         6.19e-4 |
+|   256 |                      9.20e-4 |                 4.62e-4 |              9.18e-4 |         1.09e-3 |
+|   500 |                      2.89e-3 |                 8.40e-4 |              2.75e-3 |         1.86e-3 |
+|  4000 |                        0.160 |                 6.66e-3 |                0.119 |         1.49e-2 |
+| 16384 |                         2.00 |                 2.74e-2 |                 2.12 |         6.16e-2 |
+| 32000 |                         8.02 |                 5.47e-2 |                 8.77 |           0.124 |
 
 Python builds the C++ potential, not the Rust one:
 =rgpot.EAMTablePot(file, format)= is in [[file:python_api.org][the Python API]].

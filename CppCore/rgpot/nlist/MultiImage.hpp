@@ -10,18 +10,29 @@
  * periodic face spacing. Past that, a pair can have multiple periodic images
  * inside the cutoff, and an atom can see translations of itself.
  *
- * This header walks those images. The candidates are the rows of
- * HalfImageWalk, which reads them from the linkcell row grid: every image
- * of every pair within a radius a little wider than the cutoff. Each image
- * is then measured here from the positions as given and kept by that
- * distance. The product of the per-axis shift counts is bounded, so three
- * thin faces are refused. A fractional coordinate that is not finite, or
- * whose nearest integer plus the extent does not fit in an `int` index, is
- * refused the same way.
+ * This header walks those images. An orthogonal cell bins the atoms, each
+ * bin at least as wide as the cutoff, and enumerates the lattice shifts of
+ * each neighbour-bin pair. A sheared cell, a thread whose neighbour library
+ * has already been released, and a cell those bins will not cover use
+ * HalfImageWalk. That walk reads the linkcell row grid, or every pair when
+ * the grid cannot bin. Each image is measured from the positions as given
+ * and kept by that distance. Shift counts are taken in the cell reduceCell()
+ * returns, so they are the same for every way to write a lattice, and the
+ * shifts themselves are those of the caller's cell. The product of the per-axis shift counts is
+ * bounded, so three thin faces are refused. A fractional coordinate that is
+ * not finite, or whose nearest integer plus the extent does not fit in an
+ * `int` index, is refused the same way.
+ *
+ * visitHalfImages keeps a separation strictly inside the cutoff.
+ * visitInclusiveHalfImages keeps a pair that lands on the cutoff.
+ * Its invalid_argument text starts with the kernel name it is given.
  */
 
 #include "rgpot/nlist/ImageRows.hpp"
+#include "rgpot/nlist/ImageBins.hpp"
+#include "rgpot/nlist/ReducedCell.hpp"
 
+#include <algorithm>
 #include <array>
 #include <cmath>
 #include <cstddef>
@@ -32,6 +43,35 @@
 #include <vector>
 
 namespace rgpot::nlist {
+
+/// `box` with every open direction closed. An edge of length zero in a cell at
+/// right angles is open, so a box of zeros is a cluster. Such an edge gets a
+/// length that no image within `reach` of the points crosses, and the
+/// separation of two of the points stays its own nearest image. A cell with
+/// any other shape comes back as it is.
+inline std::array<double, 9> closedCell(const double *pos, std::size_t n,
+                                        const double *box, double reach) {
+  std::array<double, 9> cell{};
+  std::copy_n(box, 9, cell.begin());
+  for (std::size_t k = 0; k < 9; ++k) {
+    if (k % 4 != 0 && cell[k] != 0.0) {
+      return cell;
+    }
+  }
+  for (std::size_t axis = 0; axis < 3; ++axis) {
+    if (cell[4 * axis] != 0.0 || n == 0) {
+      continue;
+    }
+    double low = pos[axis];
+    double high = low;
+    for (std::size_t a = 1; a < n; ++a) {
+      low = std::min(low, pos[3 * a + axis]);
+      high = std::max(high, pos[3 * a + axis]);
+    }
+    cell[4 * axis] = 2.0 * (high - low) + 3.0 * reach;
+  }
+  return cell;
+}
 
 /// Perpendicular spacing of the face opposite lattice axis `axis`.
 inline double faceSpacing(const double *box, int axis) noexcept {
@@ -153,6 +193,53 @@ inline int extentForAxis(double cutoff, double spacing, int axis) {
   return static_cast<int>(shells);
 }
 
+/// Same window as imageCenter. `kernel` is the message prefix, so a pair
+/// kernel does not report an EAM table error.
+inline int inclusiveImageCenter(double fractional, int extent,
+                                const char *kernel) {
+  if (!std::isfinite(fractional)) {
+    throw std::invalid_argument(std::string(kernel) +
+                                ": non-finite fractional separation");
+  }
+  if (!(fractional > kMinRoundableShift) ||
+      !(fractional < kMaxRoundableShift)) {
+    throw std::invalid_argument(
+        std::string(kernel) +
+        ": fractional separation exceeds lattice index range");
+  }
+  const long long shift = std::llround(fractional);
+  const long long span = static_cast<long long>(extent);
+  if (shift < kMinImageIndex + span || shift > kMaxImageIndex - span) {
+    throw std::invalid_argument(
+        std::string(kernel) +
+        ": fractional separation exceeds lattice index range");
+  }
+  return static_cast<int>(shift);
+}
+
+/// Same shell count as extentForAxis. A non-positive spacing is refused
+/// with `kernel` in the message.
+inline int inclusiveExtent(double cutoff, double spacing, int axis,
+                           const char *kernel) {
+  if (!(spacing > 0.0) || !std::isfinite(spacing)) {
+    throw std::invalid_argument(std::string(kernel) +
+                                ": non-positive periodic face spacing");
+  }
+  const double shells = std::ceil(cutoff / spacing);
+  if (!(shells >= 0.0) || !std::isfinite(shells)) {
+    throw std::invalid_argument(std::string(kernel) +
+                                ": invalid image-extent shell count");
+  }
+  if (shells > static_cast<double>(kMaxImageExtent)) {
+    throw std::invalid_argument(
+        std::string(kernel) + ": image extent on axis " + std::to_string(axis) +
+        " exceeds cap " + std::to_string(kMaxImageExtent) +
+        " (cutoff=" + std::to_string(cutoff) +
+        ", spacing=" + std::to_string(spacing) + ")");
+  }
+  return static_cast<int>(shells);
+}
+
 } // namespace detail
 
 /// Unordered pairs `(i, j)` with `j >= i`, one call per image inside the
@@ -162,9 +249,10 @@ inline int extentForAxis(double cutoff, double spacing, int axis) {
 /// in the positive half space of the shift.
 /// Throws `std::invalid_argument` for a singular cell, an image extent or
 /// image count past the cap, a non-finite fractional coordinate, or one
-/// whose nearest integer plus the extent does not fit in `int`, and for a
-/// geometry the row grid refuses. Throws `std::runtime_error` when the
-/// linkcell library cannot be loaded.
+/// whose nearest integer plus the extent does not fit in `int`. An
+/// orthogonal cell is binned. Anything else is HalfImageWalk, which walks
+/// every pair when the row grid cannot bin. Throws `std::runtime_error`
+/// when that walk needs a library and none loads.
 template <typename Fn>
 void visitHalfImages(const double *pos, std::size_t n, const double *box,
                      const std::array<bool, 3> &periodic, double cutoff,
@@ -179,13 +267,26 @@ void visitHalfImages(const double *pos, std::size_t n, const double *box,
   if (!detail::invertColumns(columns, inverse)) {
     throw std::invalid_argument("EAM table: periodic cell is singular");
   }
+  // The window is counted in the shortest vectors of the lattice, so it does
+  // not grow with the slant of the vectors the cell is given in.
+  const ReducedCell reduced = reduceCell(box, periodic);
+  if (reduced.refused) {
+    throw std::invalid_argument(std::string("EAM table: ") + kRefusedCell);
+  }
+  if (reduced.changed) {
+    std::copy_n(reduced.inverse.begin(), 9, inverse);
+  }
   int extent[3];
   for (int axis = 0; axis < 3; ++axis) {
     if (!periodic[static_cast<std::size_t>(axis)]) {
       extent[axis] = 0;
       continue;
     }
-    extent[axis] = detail::extentForAxis(cutoff, faceSpacing(box, axis), axis);
+    extent[axis] = detail::extentForAxis(
+        cutoff,
+        reduced.changed ? reduced.height[static_cast<std::size_t>(axis)]
+                        : faceSpacing(box, axis),
+        axis);
   }
   std::int64_t image_count = 1;
   for (int axis = 0; axis < 3; ++axis) {
@@ -210,6 +311,10 @@ void visitHalfImages(const double *pos, std::size_t n, const double *box,
     (void)detail::imageCenter(inverse[1] * dx0 + inverse[4] * dy0 + inverse[7] * dz0, extent[1]);
     (void)detail::imageCenter(inverse[2] * dx0 + inverse[5] * dy0 + inverse[8] * dz0, extent[2]);
   }
+  if (detail::tryOrthogonalImages<false>(pos, n, box, extent, inverse, cutoff,
+                                        nullptr, fn)) {
+    return;
+  }
   const double cut2 = cutoff * cutoff;
   HalfImageWalk walk(pos, n, box, periodic, cutoff);
   std::vector<ImageRow> rows;
@@ -231,6 +336,107 @@ void visitHalfImages(const double *pos, std::size_t n, const double *box,
       const double dz = dz0 - sz;
       const double r2 = dx * dx + dy * dy + dz * dz;
       if (!(r2 > 0.0) || !(r2 < cut2)) {
+        continue;
+      }
+      fn(row.i, row.j, dx, dy, dz, r2);
+    }
+  }
+}
+
+/// Every image with `0 < r2 <= cutoff^2` on a fully periodic cell.
+/// A distinct pair at `r2 == 0` throws `std::domain_error(coincident)` when
+/// `coincident` is set, and is skipped when it is null. An atom's own zero
+/// shift is skipped. The half list keeps one of each self-image pair `±S`.
+/// Throws the same cell, extent, count and fractional-coordinate errors as
+/// visitHalfImages, with `kernel` in place of the EAM table prefix.
+template <typename Fn>
+void visitInclusiveHalfImages(const double *pos, std::size_t n,
+                              const double *box, double cutoff,
+                              const char *kernel, const char *coincident,
+                              Fn &&fn) {
+  if (n < 1 || !(cutoff > 0.0) || !std::isfinite(cutoff)) {
+    return;
+  }
+  const double columns[9] = {box[0], box[1], box[2], box[3], box[4],
+                             box[5], box[6], box[7], box[8]};
+  double inverse[9];
+  if (!detail::invertColumns(columns, inverse)) {
+    throw std::invalid_argument(std::string(kernel) +
+                                ": periodic cell is singular");
+  }
+  const std::array<bool, 3> periodic{true, true, true};
+  const ReducedCell reduced = reduceCell(box, periodic);
+  if (reduced.refused) {
+    throw std::invalid_argument(std::string(kernel) + ": " + kRefusedCell);
+  }
+  if (reduced.changed) {
+    std::copy_n(reduced.inverse.begin(), 9, inverse);
+  }
+  int extent[3];
+  for (int axis = 0; axis < 3; ++axis) {
+    extent[axis] = detail::inclusiveExtent(
+        cutoff,
+        reduced.changed ? reduced.height[static_cast<std::size_t>(axis)]
+                        : faceSpacing(box, axis),
+        axis, kernel);
+  }
+  std::int64_t image_count = 1;
+  for (int axis = 0; axis < 3; ++axis) {
+    const std::int64_t span = 2 * static_cast<std::int64_t>(extent[axis]) + 1;
+    if (span < 1 || image_count > detail::kMaxImageCount / span) {
+      throw std::invalid_argument(
+          std::string(kernel) + ": image count exceeds cap " +
+          std::to_string(detail::kMaxImageCount) + " (extents " +
+          std::to_string(extent[0]) + " " + std::to_string(extent[1]) + " " +
+          std::to_string(extent[2]) + ")");
+    }
+    image_count *= span;
+  }
+  for (std::size_t a = 0; a < n; ++a) {
+    const double dx0 = pos[3 * a] - pos[0];
+    const double dy0 = pos[3 * a + 1] - pos[1];
+    const double dz0 = pos[3 * a + 2] - pos[2];
+    (void)detail::inclusiveImageCenter(
+        inverse[0] * dx0 + inverse[3] * dy0 + inverse[6] * dz0, extent[0],
+        kernel);
+    (void)detail::inclusiveImageCenter(
+        inverse[1] * dx0 + inverse[4] * dy0 + inverse[7] * dz0, extent[1],
+        kernel);
+    (void)detail::inclusiveImageCenter(
+        inverse[2] * dx0 + inverse[5] * dy0 + inverse[8] * dz0, extent[2],
+        kernel);
+  }
+  if (detail::tryOrthogonalImages<true>(pos, n, box, extent, inverse, cutoff,
+                                       coincident, fn)) {
+    return;
+  }
+  const double cut2 = cutoff * cutoff;
+  HalfImageWalk walk(pos, n, box, periodic, cutoff);
+  std::vector<ImageRow> rows;
+  while (walk.next(rows)) {
+    for (const ImageRow &row : rows) {
+      const auto i = static_cast<std::size_t>(row.i);
+      const auto j = static_cast<std::size_t>(row.j);
+      const double dx0 = pos[3 * i] - pos[3 * j];
+      const double dy0 = pos[3 * i + 1] - pos[3 * j + 1];
+      const double dz0 = pos[3 * i + 2] - pos[3 * j + 2];
+      const long long h = row.h;
+      const long long k = row.k;
+      const long long l = row.l;
+      const double sx = h * box[0] + k * box[3] + l * box[6];
+      const double sy = h * box[1] + k * box[4] + l * box[7];
+      const double sz = h * box[2] + k * box[5] + l * box[8];
+      const double dx = dx0 - sx;
+      const double dy = dy0 - sy;
+      const double dz = dz0 - sz;
+      const double r2 = dx * dx + dy * dy + dz * dz;
+      if (!(r2 > 0.0)) {
+        if (row.i != row.j && coincident != nullptr) {
+          throw std::domain_error(coincident);
+        }
+        continue;
+      }
+      if (r2 > cut2) {
         continue;
       }
       fn(row.i, row.j, dx, dy, dz, r2);

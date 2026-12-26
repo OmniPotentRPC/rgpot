@@ -88,17 +88,39 @@ void retain_engine(EngineBundle &bundle) {
                       std::move(bundle.profile.lib())});
 }
 
+// A library that reports another generation is closed and the next
+// candidate is tried. A library without the symbol counts as the generation
+// NWCHEMC_PRE_SYMBOL_GENERATION names.
+bool nwchem_generation_ok(const DynLib &lib, const std::string &path,
+                          std::string &why) {
+  const abi::AbiReport got =
+      abi::check_engine_abi(lib, "nwchemc_abi_version", NWCHEMC_ABI_VERSION);
+  const int generation = got.speak == abi::AbiSpeak::missing
+                             ? NWCHEMC_PRE_SYMBOL_GENERATION
+                             : got.reported;
+  if (generation == NWCHEMC_ABI_VERSION)
+    return true;
+  why = abi::engine_abi_message(path, "nwchemc", NWCHEMC_ABI_VERSION, got);
+  return false;
+}
+
 bool try_load_engine(EngineBundle &b, const std::string &engine_path) {
   b = EngineBundle{};
   const auto cands = abi::engine_candidates(
       "nwchemc", engine_path,
       {"NWCHEMC_LIBRARY", "RGPOT_NWCHEMC_ENGINE", "RGPOT_NWCHEM_ENGINE"},
       abi::CandidateOptions{.exclusive_explicit = true, .exclusive_env = true});
-  std::string eng_err;
-  if (!b.profile.open_candidates("nwchemc", cands, &eng_err)) {
-    b.load_error = "libnwchemc not loaded: " + eng_err;
+  DynLib lib;
+  const abi::OpenedLibrary opened =
+      abi::open_first_accepted(lib, cands, nwchem_generation_ok);
+  if (!opened.opened) {
+    if (opened.refused)
+      b.load_error = opened.error;
+    else
+      b.load_error = "libnwchemc not loaded: " + opened.error;
     return false;
   }
+  b.profile.attach("nwchemc", opened.path, std::move(lib));
 
   b.energy_gradient =
       b.profile.lib().sym_optional<EnergyGradientFn>("nwchemc_energy_gradient");

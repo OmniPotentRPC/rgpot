@@ -771,7 +771,9 @@ NB_MODULE(_core, m) {
       nb::arg("symbol"), "Atomic number of an element symbol.");
   m.def("unit_conversion_factor", &rgpot::units::unit_conversion_factor,
         nb::arg("from_unit"), nb::arg("to_unit"),
-        "Multiplicative conversion factor between compatible unit expressions.");
+        "Multiplicative conversion factor between compatible unit expressions. "
+        "The letter case of a symbol counts: meV is 1e-3 eV, MeV is 1e6 eV. An "
+        "unknown spelling raises ValueError.");
 
   // F6 round trip. -0.0, NaN, and subnormals are copied unchanged.
   m.def(

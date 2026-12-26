@@ -51,7 +51,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - uses: prefix-dev/setup-pixi@ad1da6449d9e506fd127fd67ab2d054a769f6a94 # v0.11.2
+      - uses: prefix-dev/setup-pixi@9936258fee697aff89b3fed6ca1f80a382ef694e # v0.11.3
         with:
           pixi-version: v0.70.2
           cache: true
@@ -100,7 +100,7 @@ jobs:
         with:
           fetch-depth: 0
       - name: Install environment
-        uses: prefix-dev/setup-pixi@ad1da6449d9e506fd127fd67ab2d054a769f6a94 # v0.11.2
+        uses: prefix-dev/setup-pixi@9936258fee697aff89b3fed6ca1f80a382ef694e # v0.11.3
         with:
           activate-environment: true
           cache: true
@@ -138,9 +138,6 @@ jobs:
           fi
           prek validate-config prek.toml
           prek run -a --config prek.toml
-      - name: Audit for large files
-        run: bash ci/gha/audit-large-files.sh
-
   docs_snapper:
     name: snapper semantic line breaks
     needs: [prepare]
@@ -172,7 +169,7 @@ jobs:
             exit 1
           fi
           printf '%s\n' "$out"
-          if printf '%s\n' "$out" | grep -q 'would reformat:'; then
+          if grep -q 'would reformat:' <<< "$out"; then
             echo "::error::snapper would reformat prose; run \`pixi r snapper-fix\` and commit"
             exit 1
           fi
@@ -301,7 +298,7 @@ jobs:
         uses: ./.github/actions/ensure-potctl
         with:
           artifact-prefix: ci-tools-${{ github.sha }}
-      - uses: prefix-dev/setup-pixi@ad1da6449d9e506fd127fd67ab2d054a769f6a94 # v0.11.2
+      - uses: prefix-dev/setup-pixi@9936258fee697aff89b3fed6ca1f80a382ef694e # v0.11.3
         with:
           pixi-version: v0.70.2
           cache: true
@@ -369,7 +366,7 @@ jobs:
       # appending, and setup-pixi refuses that ("Unable to handle environment
       # activation which does not only append to PATH"). The build step runs
       # through `pixi run`, which activates per command anyway.
-      - uses: prefix-dev/setup-pixi@ad1da6449d9e506fd127fd67ab2d054a769f6a94 # v0.11.2
+      - uses: prefix-dev/setup-pixi@9936258fee697aff89b3fed6ca1f80a382ef694e # v0.11.3
         with:
           pixi-version: v0.70.2
           cache: true
@@ -411,8 +408,8 @@ jobs:
 
   # --- Stage 2a': mingw-w64 (GNU toolchain) Windows builds ---
   # Cross build from Ubuntu with the tests under wine, then a native MSYS2
-  # MINGW64 build. Both use mingw-w64's C runtime, whose fma is not fused,
-  # and GNU ld for librgpot.dll.
+  # UCRT64 build. Both use GNU ld for librgpot.dll. The cross build links
+  # mingw-w64's own fma, which is not fused, and UCRT64 the one of the UCRT.
   build_mingw_wine:
     name: meson / ubuntu-24.04 mingw-w64 cross [tests under wine]
     needs: [prepare]
@@ -456,8 +453,8 @@ jobs:
             -Dpure_lib=false
 
   # Not in the CI gate until it has passed on a hosted runner.
-  build_msys2_mingw64:
-    name: meson / windows-latest MSYS2 MINGW64
+  build_msys2_ucrt64:
+    name: meson / windows-latest MSYS2 UCRT64
     needs: [prepare]
     if: github.event_name != 'schedule'
     runs-on: windows-latest
@@ -472,9 +469,10 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Build the linkcell and minimage runtimes
         uses: ./.github/actions/linkcell
-      - uses: msys2/setup-msys2@ec48f7c5447b3140e2b088413ae3a55687bccb6e # v2.33.0
+      - uses: msys2/setup-msys2@3c51bf698df1e37b2261f53cb67797b97761185c # v2.34.0
         with:
-          msystem: MINGW64
+          # MSYS2 has no gfortran and no Eigen for MINGW64.
+          msystem: UCRT64
           update: true
           install: git
           # gcc lists libgomp as optional. -fopenmp still asks ld for
@@ -515,9 +513,9 @@ jobs:
   # subprojects) under --wrap-mode=nodownload, so the default feature set is
   # proven to need no subproject download.
   #
-  # Scope: the Fortran pot kernels are in-tree (CppCore/rgpot/fortran, vesin
-  # vendored under third_party), so this job builds them from the archived tree
-  # with no wrap involved. The linkcell and minimage headers are in-tree too
+  # Scope: the Fortran pot kernels are in-tree (CppCore/rgpot/fortran), so this
+  # job builds them from the archived tree with no wrap involved. The linkcell
+  # and minimage headers are in-tree too
   # (third_party/linkcell, third_party/minimage); the libraries the tests
   # load are built before the archive is exported and are not part of the
   # offline build. The other
@@ -534,7 +532,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Build the linkcell and minimage runtimes
         uses: ./.github/actions/linkcell
-      - uses: prefix-dev/setup-pixi@ad1da6449d9e506fd127fd67ab2d054a769f6a94 # v0.11.2
+      - uses: prefix-dev/setup-pixi@9936258fee697aff89b3fed6ca1f80a382ef694e # v0.11.3
         with:
           pixi-version: v0.70.2
           cache: true
@@ -579,12 +577,12 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
-      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
       - name: Build the linkcell and minimage runtimes
         uses: ./.github/actions/linkcell
-      - uses: prefix-dev/setup-pixi@a0af7a228712d6121d37aba47adf55c1332c9c2e # v0.9.4
+      - uses: prefix-dev/setup-pixi@9936258fee697aff89b3fed6ca1f80a382ef694e # v0.11.3
         with:
           pixi-version: v0.70.2
           cache: true
@@ -628,8 +626,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
-      - uses: prefix-dev/setup-pixi@a0af7a228712d6121d37aba47adf55c1332c9c2e # v0.9.4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: prefix-dev/setup-pixi@9936258fee697aff89b3fed6ca1f80a382ef694e # v0.11.3
         with:
           pixi-version: v0.70.2
           cache: true
@@ -654,7 +652,7 @@ jobs:
       CC: /usr/bin/clang-18
       CXX: /usr/bin/clang++-18
     steps:
-      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Install LLVM OpenMP 18
         run: |
           bash ci/gha/apt-install.sh --no-install-recommends \
@@ -664,7 +662,7 @@ jobs:
           echo "/usr/lib/llvm-18/bin" >> "$GITHUB_PATH"
       - name: Build the linkcell and minimage runtimes
         uses: ./.github/actions/linkcell
-      - uses: prefix-dev/setup-pixi@a0af7a228712d6121d37aba47adf55c1332c9c2e # v0.9.4
+      - uses: prefix-dev/setup-pixi@9936258fee697aff89b3fed6ca1f80a382ef694e # v0.11.3
         with:
           pixi-version: v0.70.2
           cache: true
@@ -712,7 +710,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Build the linkcell and minimage runtimes
         uses: ./.github/actions/linkcell
-      - uses: prefix-dev/setup-pixi@ad1da6449d9e506fd127fd67ab2d054a769f6a94 # v0.11.2
+      - uses: prefix-dev/setup-pixi@9936258fee697aff89b3fed6ca1f80a382ef694e # v0.11.3
         with:
           pixi-version: v0.70.2
           cache: true
@@ -770,7 +768,7 @@ jobs:
           fetch-depth: 0
       - name: Build the linkcell and minimage runtimes
         uses: ./.github/actions/linkcell
-      - uses: prefix-dev/setup-pixi@ad1da6449d9e506fd127fd67ab2d054a769f6a94 # v0.11.2
+      - uses: prefix-dev/setup-pixi@9936258fee697aff89b3fed6ca1f80a382ef694e # v0.11.3
         with:
           pixi-version: v0.70.2
           cache: true
@@ -817,7 +815,7 @@ jobs:
           fetch-depth: 0
       - name: Build the linkcell and minimage runtimes
         uses: ./.github/actions/linkcell
-      - uses: prefix-dev/setup-pixi@ad1da6449d9e506fd127fd67ab2d054a769f6a94 # v0.11.2
+      - uses: prefix-dev/setup-pixi@9936258fee697aff89b3fed6ca1f80a382ef694e # v0.11.3
         with:
           pixi-version: v0.70.2
           cache: true
@@ -859,7 +857,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Floating-point parity self-check
         run: python3 tools/check_fp_parity.py --self-check
-      - uses: prefix-dev/setup-pixi@ad1da6449d9e506fd127fd67ab2d054a769f6a94 # v0.11.2
+      - uses: prefix-dev/setup-pixi@9936258fee697aff89b3fed6ca1f80a382ef694e # v0.11.3
         with:
           pixi-version: v0.70.2
           cache: true
@@ -892,7 +890,7 @@ jobs:
         uses: ./.github/actions/ensure-potctl
         with:
           artifact-prefix: ci-tools-${{ github.sha }}
-      - uses: prefix-dev/setup-pixi@ad1da6449d9e506fd127fd67ab2d054a769f6a94 # v0.11.2
+      - uses: prefix-dev/setup-pixi@9936258fee697aff89b3fed6ca1f80a382ef694e # v0.11.3
         with:
           pixi-version: v0.70.2
           cache: true
@@ -901,7 +899,7 @@ jobs:
       - name: Check shared Rust dependency versions
         run: python3 scripts/check_rust_dependency_versions.py
       - name: Install cargo-nextest
-        uses: taiki-e/install-action@86f7a0ffb25f40114606501a311ebcfaf882ea32 # v2
+        uses: taiki-e/install-action@062d82859d20a0f57c83c675991076a8024f2d02 # v2.91.1
         with:
           tool: cargo-nextest
       - name: potctl unit tests
@@ -950,7 +948,7 @@ jobs:
         uses: ./.github/actions/ensure-potctl
         with:
           artifact-prefix: ci-tools-${{ github.sha }}
-      - uses: prefix-dev/setup-pixi@ad1da6449d9e506fd127fd67ab2d054a769f6a94 # v0.11.2
+      - uses: prefix-dev/setup-pixi@9936258fee697aff89b3fed6ca1f80a382ef694e # v0.11.3
         with:
           pixi-version: v0.70.2
           cache: true
@@ -990,7 +988,7 @@ jobs:
         uses: ./.github/actions/ensure-potctl
         with:
           artifact-prefix: ci-tools-${{ github.sha }}
-      - uses: prefix-dev/setup-pixi@ad1da6449d9e506fd127fd67ab2d054a769f6a94 # v0.11.2
+      - uses: prefix-dev/setup-pixi@9936258fee697aff89b3fed6ca1f80a382ef694e # v0.11.3
         with:
           activate-environment: metatomicbld
           cache: true
@@ -1036,7 +1034,7 @@ jobs:
         uses: ./.github/actions/ensure-potctl
         with:
           artifact-prefix: ci-tools-${{ github.sha }}
-      - uses: prefix-dev/setup-pixi@ad1da6449d9e506fd127fd67ab2d054a769f6a94 # v0.11.2
+      - uses: prefix-dev/setup-pixi@9936258fee697aff89b3fed6ca1f80a382ef694e # v0.11.3
         with:
           activate-environment: umaenginebld
           cache: true
@@ -1080,7 +1078,7 @@ jobs:
         uses: ./.github/actions/ensure-potctl
         with:
           artifact-prefix: ci-tools-${{ github.sha }}
-      - uses: prefix-dev/setup-pixi@ad1da6449d9e506fd127fd67ab2d054a769f6a94 # v0.11.2
+      - uses: prefix-dev/setup-pixi@9936258fee697aff89b3fed6ca1f80a382ef694e # v0.11.3
         with:
           activate-environment: tbbld
           cache: true
@@ -1106,7 +1104,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
           submodules: recursive
@@ -1114,7 +1112,7 @@ jobs:
         uses: ./.github/actions/ensure-potctl
         with:
           artifact-prefix: ci-tools-${{ github.sha }}
-      - uses: prefix-dev/setup-pixi@a0af7a228712d6121d37aba47adf55c1332c9c2e # v0.9.4
+      - uses: prefix-dev/setup-pixi@9936258fee697aff89b3fed6ca1f80a382ef694e # v0.11.3
         with:
           activate-environment: true
           cache: true
@@ -1147,7 +1145,7 @@ jobs:
         uses: ./.github/actions/ensure-potctl
         with:
           artifact-prefix: ci-tools-${{ github.sha }}
-      - uses: prefix-dev/setup-pixi@ad1da6449d9e506fd127fd67ab2d054a769f6a94 # v0.11.2
+      - uses: prefix-dev/setup-pixi@9936258fee697aff89b3fed6ca1f80a382ef694e # v0.11.3
         with:
           activate-environment: tblite06bld
           cache: true
@@ -1198,7 +1196,7 @@ jobs:
         uses: ./.github/actions/ensure-potctl
         with:
           artifact-prefix: ci-tools-${{ github.sha }}
-      - uses: prefix-dev/setup-pixi@ad1da6449d9e506fd127fd67ab2d054a769f6a94 # v0.11.2
+      - uses: prefix-dev/setup-pixi@9936258fee697aff89b3fed6ca1f80a382ef694e # v0.11.3
         with:
           activate-environment: devbld
           cache: true
@@ -1222,7 +1220,7 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: prefix-dev/setup-pixi@ad1da6449d9e506fd127fd67ab2d054a769f6a94 # v0.11.2
+      - uses: prefix-dev/setup-pixi@9936258fee697aff89b3fed6ca1f80a382ef694e # v0.11.3
         with:
           pixi-version: v0.70.2
           cache: true
@@ -1238,10 +1236,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Build the linkcell and minimage runtimes
         uses: ./.github/actions/linkcell
-      - uses: prefix-dev/setup-pixi@a0af7a228712d6121d37aba47adf55c1332c9c2e # v0.9.4
+      - uses: prefix-dev/setup-pixi@9936258fee697aff89b3fed6ca1f80a382ef694e # v0.11.3
         with:
           pixi-version: v0.70.2
           environments: engines
@@ -1290,7 +1288,12 @@ jobs:
   # --- Single branch-protection target (require this job name in settings) ---
   ci_gate:
     name: CI gate
-    if: always() && github.event_name != 'schedule'
+    # With always(), a cancelled run waits for a runner to do this job, and the
+    # run of the next push waits for that run. main requires this check, and
+    # GitHub counts a skipped check as passed, so there the job always runs.
+    if: >-
+      github.event_name != 'schedule'
+      && (!cancelled() || github.base_ref == 'main')
     needs:
       - prepare
       - prek

@@ -155,6 +155,7 @@ meson compile -C bbdir && meson test -C bbdir
    reference/potential_names
    api/index
    changelog
+   citing
    stats
 
 .. toctree::

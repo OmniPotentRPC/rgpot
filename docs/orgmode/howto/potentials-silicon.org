@@ -22,7 +22,8 @@ The class contracts are in
 Lengths are Angstrom, energies are eV, forces are
 eV/Angstrom and the stress is eV/Angstrom^3.
 Each potential reads the cell as periodic in every direction.
-=SWSi=, =SWSi1985=, =EDIP= and =LenoskySi= ignore the atomic numbers.
+=SWSi=, =SWSi1985=, =EDIP= and =LenoskySi= take silicon only: an atomic number
+other than 14 is an error.
 =TersoffSi= also accepts carbon.
 =StillingerWeber= reads atomic numbers when its table names more than one.
 
@@ -238,7 +239,7 @@ The kernel is =CppCore/rgpot/StillingerWeber/SWSi.cc=, with =u = r / kSigma= and
   =kEpsilon * kLambda * w_ij * w_ik * (cos(theta_jik) + 1/3)^2=, with =w_ij = exp(kGamma / (u_ij - kCut))=.
 - The cutoff is =kCut * kSigma= = 3.77118 Angstrom.
   A pair whose exponent =1 / (u - kCut)= is below -700 is dropped.
-- Atomic numbers are not read.
+- Every atomic number has to be 14, silicon.
   The force call writes the Cauchy stress.
 
 *** Parameters
@@ -541,10 +542,8 @@ The energy is =E = sum_i E_i= with
   =x = (cos(theta) + tau(Z)) * sqrt(qo) * exp(-mu * Z / 2)=, and
   =tau(Z) = u1 + u2 * (u3 * exp(-u4 * Z) - exp(-2 * u4 * Z))=.
 - The cutoff is the larger of =a= and =b=, 3.1213820 Angstrom.
-  A triplet whose two ends are one atom reached through two periodic images is
-  dropped, so the force is the exact gradient of the reported energy.
-- The call throws =std::runtime_error= when the smallest perpendicular width of
-  the cell is below the cutoff.
+  Every periodic image inside it is a neighbour of its own, in the three-body
+  term as well.
 - The force call stores =has_stress= 0 and a zero tensor.
   A request is not answered.
 

@@ -6,6 +6,7 @@ Lint and cmake mode take options mixed with their positional arguments.
 A Catch2 `--list-tests` failure that prints a wine client error is retried.
 Any other listing failure is reported on the first try.
 Three wine client errors stop the retries.
+A sanitizer build multiplies the timeouts that entries state, and no other.
 """
 from __future__ import annotations
 
@@ -152,6 +153,50 @@ class CheckTestRegistryIntermixedArgsTests(unittest.TestCase):
             written = list_out.read_text(encoding="utf-8")
             self.assertIn("test test_list_parity\n", written)
             self.assertIn("test check_test_registry_selftest\n", written)
+
+
+class TimeoutScaleTests(unittest.TestCase):
+    def _problems(
+        self, options: str, timeout: float, scale: str, reason: str | None = None
+    ) -> list[str]:
+        entry = ctr.Entry(name="T", line=1, gate=[["tests"]], kind="custom", reason=reason)
+        self.assertEqual(ctr.parse_options(entry, options.split(), "line"), [])
+        args = ctr.parse_cli(["meson", "/build", "tests=1", "--timeout-scale", scale, "core=1"])
+        self.assertEqual(args.features, ["tests=1", "core=1"])
+        test = ctr.Test(
+            name="T",
+            timeout=timeout,
+            suites=set(),
+            workdir=None,
+            env={},
+            serial=False,
+            should_fail=None,
+        )
+        return ctr.compare_options(entry, test, args.build, {"T": entry}, False, args.timeout_scale)
+
+    def test_a_stated_timeout_takes_the_factor(self) -> None:
+        self.assertEqual(self._problems("timeout=180", 180, "1"), [])
+        self.assertEqual(self._problems("timeout=180", 540, "3"), [])
+        self.assertEqual(
+            self._problems("timeout=180", 180, "3"),
+            ["T: timeout 180, the registry says 180 times sanitizer scale 3"],
+        )
+
+    def test_a_meson_only_entry_may_leave_the_factor_out(self) -> None:
+        for timeout in (60, 180):
+            self.assertEqual(self._problems("timeout=60", timeout, "3", "engines"), [])
+        for timeout, scale in ((120, "3"), (180, "1")):
+            self.assertEqual(
+                self._problems("timeout=60", timeout, scale, "engines"),
+                [f"T: timeout {timeout}, the registry says 60 times sanitizer scale {scale}"],
+            )
+
+    def test_the_default_timeout_does_not(self) -> None:
+        self.assertEqual(self._problems("", ctr.DEFAULT_TIMEOUT, "8"), [])
+        self.assertEqual(
+            self._problems("", 8 * ctr.DEFAULT_TIMEOUT, "8"),
+            ["T: timeout 240, the registry says 30 times sanitizer scale 1"],
+        )
 
 
 class _ListProc:

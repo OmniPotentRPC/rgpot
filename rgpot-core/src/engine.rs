@@ -84,7 +84,7 @@ pub const ENGINE_ERR_LOCK: c_int = -2;
 /// The ABI major this loader speaks, `RGPOT_ENGINE_ABI_VERSION` of the header.
 pub const ENGINE_ABI_VERSION: c_int = 1;
 /// The ABI minor this loader advertises, `RGPOT_ENGINE_ABI_MINOR` of the header.
-pub const ENGINE_ABI_MINOR: u16 = 11;
+pub const ENGINE_ABI_MINOR: u16 = 12;
 /// The struct layout revision this loader expects, `RGPOT_ENGINE_ABI_LAYOUT_REVISION` of the header.
 pub const ENGINE_ABI_LAYOUT_REVISION: u16 = 1;
 /// Engine code meaning an argument is invalid.
@@ -775,6 +775,9 @@ pub type SetCallbacksFn =
 pub type HintFn =
     unsafe extern "C" fn(*mut RgpotEnginePot, *const c_void, usize, *mut c_char, usize) -> c_int;
 
+/// `rgpot_engine_set_periodic`.
+pub type SetPeriodicFn = unsafe extern "C" fn(*mut RgpotEnginePot, *const c_int) -> c_int;
+
 /// Why a learning engine acquired an oracle point.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum AcquireReason {
@@ -999,6 +1002,8 @@ pub struct EngineSymbols {
     pub set_callbacks: Option<SetCallbacksFn>,
     /// Optional symbol `rgpot_engine_hint`.
     pub hint: Option<HintFn>,
+    /// Optional symbol `rgpot_engine_set_periodic`.
+    pub set_periodic: Option<SetPeriodicFn>,
 }
 
 impl EngineSymbols {
@@ -1028,6 +1033,7 @@ impl EngineSymbols {
             model_state: None,
             set_callbacks: None,
             hint: None,
+            set_periodic: None,
         }
     }
 
@@ -1112,6 +1118,13 @@ impl EngineSymbols {
     #[must_use]
     pub fn with_hint(mut self, hint: HintFn) -> Self {
         self.hint = Some(hint);
+        self
+    }
+
+    /// Provide the optional symbol `rgpot_engine_set_periodic`.
+    #[must_use]
+    pub fn with_set_periodic(mut self, set_periodic: SetPeriodicFn) -> Self {
+        self.set_periodic = Some(set_periodic);
         self
     }
 }
@@ -1256,6 +1269,24 @@ pub struct EngineEvaluation {
     pub energy: f64,
     /// Cartesian atomic forces in eV/Angstrom, row-major `[n_atoms, 3]`.
     pub forces: Vec<f64>,
+}
+
+/// Energy, forces and the engine's uncertainty estimate of one geometry.
+///
+/// Returned by the calls that ask for a variance, such as
+/// [`EnginePotential::force_with_variance`].
+#[derive(Debug, Clone, PartialEq)]
+#[non_exhaustive]
+pub struct EnginePrediction {
+    /// Total potential energy in eV.
+    pub energy: f64,
+    /// Cartesian atomic forces in eV/Angstrom, row-major `[n_atoms, 3]`.
+    pub forces: Vec<f64>,
+    /// The estimate as the engine wrote it, finite and not negative: the
+    /// variance of `energy` in eV^2 for a fitted model or a sampled energy,
+    /// and 0 for an engine that has none. An engine that reports another
+    /// quantity here documents it.
+    pub variance: f64,
 }
 
 /// The error a nonzero engine return code stands for, raised by `operation`.
@@ -1926,7 +1957,37 @@ impl EnginePotential {
         request: &EngineRequest<'_>,
         transform: Option<&mut dyn CoordinateTransform>,
     ) -> Result<EngineEvaluation, EngineError> {
-        self.force_with_host(request, transform, HostCallbacks::NONE)
+        self.force_with_host(request, transform, HostCallbacks::NONE, None)
+    }
+
+    /// Energy, forces and the engine's uncertainty estimate of one geometry,
+    /// after an optional host transform.
+    ///
+    /// The calls that return an [`EngineEvaluation`] pass a null variance, so
+    /// that an engine need not compute one. A variance that is negative or not
+    /// finite is [`EngineError::Invalid`].
+    pub fn force_with_variance(
+        &mut self,
+        request: &EngineRequest<'_>,
+        transform: Option<&mut dyn CoordinateTransform>,
+    ) -> Result<EnginePrediction, EngineError> {
+        self.predict_with_host(request, transform, HostCallbacks::NONE)
+    }
+
+    fn predict_with_host(
+        &mut self,
+        request: &EngineRequest<'_>,
+        transform: Option<&mut dyn CoordinateTransform>,
+        callbacks: HostCallbacks<'_>,
+    ) -> Result<EnginePrediction, EngineError> {
+        let mut variance = 0.0;
+        let EngineEvaluation { energy, forces } =
+            self.force_with_host(request, transform, callbacks, Some(&mut variance))?;
+        Ok(EnginePrediction {
+            energy,
+            forces,
+            variance: checked_variance(variance)?,
+        })
     }
 
     fn force_with_host(
@@ -1934,6 +1995,7 @@ impl EnginePotential {
         request: &EngineRequest<'_>,
         transform: Option<&mut dyn CoordinateTransform>,
         callbacks: HostCallbacks<'_>,
+        variance: Option<&mut f64>,
     ) -> Result<EngineEvaluation, EngineError> {
         self.check_alive()?;
         let n_atoms = request.atomic_numbers.len();
@@ -1957,7 +2019,7 @@ impl EnginePotential {
                     request.atomic_numbers.as_ptr(),
                     forces.as_mut_ptr(),
                     &mut energy,
-                    std::ptr::null_mut(),
+                    variance.map_or(std::ptr::null_mut(), std::ptr::from_mut),
                     request.box_matrix.as_ptr(),
                     transform_fn,
                     transform_user,
@@ -1998,9 +2060,61 @@ impl EnginePotential {
             boxes,
             transform,
             HostCallbacks::NONE,
+            None,
         )
     }
 
+    /// [`Self::force_batch_with_transform`] with the engine's uncertainty
+    /// estimate of each system, under the rules of
+    /// [`Self::force_with_variance`].
+    pub fn force_batch_with_variance(
+        &mut self,
+        atomic_numbers: &[i32],
+        positions: &[f64],
+        boxes: &[f64],
+        transform: Option<&mut dyn CoordinateTransform>,
+    ) -> Result<Vec<EnginePrediction>, EngineError> {
+        self.predict_batch_with_host(
+            atomic_numbers,
+            positions,
+            boxes,
+            transform,
+            HostCallbacks::NONE,
+        )
+    }
+
+    fn predict_batch_with_host(
+        &mut self,
+        atomic_numbers: &[i32],
+        positions: &[f64],
+        boxes: &[f64],
+        transform: Option<&mut dyn CoordinateTransform>,
+        callbacks: HostCallbacks<'_>,
+    ) -> Result<Vec<EnginePrediction>, EngineError> {
+        let mut variances = Vec::new();
+        let answers = self.force_batch_with_host(
+            atomic_numbers,
+            positions,
+            boxes,
+            transform,
+            callbacks,
+            Some(&mut variances),
+        )?;
+        answers
+            .into_iter()
+            .zip(variances)
+            .map(|(EngineEvaluation { energy, forces }, variance)| {
+                Ok(EnginePrediction {
+                    energy,
+                    forces,
+                    variance: checked_variance(variance)?,
+                })
+            })
+            .collect()
+    }
+
+    /// `variances` gets one value per system, and the engine a null pointer
+    /// without it.
     fn force_batch_with_host(
         &mut self,
         atomic_numbers: &[i32],
@@ -2008,6 +2122,7 @@ impl EnginePotential {
         boxes: &[f64],
         transform: Option<&mut dyn CoordinateTransform>,
         callbacks: HostCallbacks<'_>,
+        variances: Option<&mut Vec<f64>>,
     ) -> Result<Vec<EngineEvaluation>, EngineError> {
         self.check_alive()?;
         let batch = self
@@ -2031,6 +2146,11 @@ impl EnginePotential {
         }
         let mut forces = vec![0.0; positions.len()];
         let mut energies = vec![0.0; n_systems];
+        let variances = variances.map_or(std::ptr::null_mut(), |values| {
+            values.clear();
+            values.resize(n_systems, 0.0);
+            values.as_mut_ptr()
+        });
         let mut transform = transform.map(|transform| TransformCall {
             state: Mutex::new(TransformState {
                 transform,
@@ -2049,7 +2169,7 @@ impl EnginePotential {
                     atomic_numbers.as_ptr(),
                     forces.as_mut_ptr(),
                     energies.as_mut_ptr(),
-                    std::ptr::null_mut(),
+                    variances,
                     boxes.as_ptr(),
                     transform_fn,
                     transform_user,
@@ -2185,6 +2305,33 @@ impl EnginePotential {
         self.settle(code, "rgpot_engine_hvp", None)?;
         finite_product(&hv_out)?;
         Ok(hv_out)
+    }
+
+    /// Set the rows of the box the system repeats along, for the next calls.
+    ///
+    /// A row whose flag is false is open: the engine ignores it and gives the
+    /// atoms no image along it, which is a slab, a wire or a cluster. Every
+    /// row is periodic until this is called.
+    ///
+    /// An engine that does not export `rgpot_engine_set_periodic`, or whose
+    /// potential cannot follow the flags, returns
+    /// [`EngineError::Unsupported`] and keeps the flags it had.
+    pub fn set_periodic(&mut self, periodic: [bool; 3]) -> Result<(), EngineError> {
+        self.check_alive()?;
+        let operation = "rgpot_engine_set_periodic";
+        let set = self
+            .symbols
+            .set_periodic
+            .ok_or_else(|| unsupported_symbol(operation))?;
+        let flags = periodic.map(c_int::from);
+        let code = unsafe { set(self.handle.as_ptr(), flags.as_ptr()) };
+        if code == ENGINE_ERR_UNSUPPORTED {
+            return Err(EngineError::Unsupported {
+                operation,
+                message: self.last_error_text(code),
+            });
+        }
+        self.settle(code, operation, None)
     }
 
     /// Attach a persistent result cache or detach it with `None`.
@@ -2834,6 +2981,22 @@ impl EngineSession {
             request,
             transform,
             HostCallbacks::new(&self.callbacks, &self.refused),
+            None,
+        );
+        self.finish(answer)
+    }
+
+    /// Evaluate one geometry and ask for the engine's uncertainty estimate,
+    /// under the rules of [`EnginePotential::force_with_variance`].
+    pub fn force_with_variance(
+        &mut self,
+        request: &EngineRequest<'_>,
+        transform: Option<&mut dyn CoordinateTransform>,
+    ) -> Result<EnginePrediction, EngineError> {
+        let answer = self.engine.predict_with_host(
+            request,
+            transform,
+            HostCallbacks::new(&self.callbacks, &self.refused),
         );
         self.finish(answer)
     }
@@ -2847,6 +3010,27 @@ impl EngineSession {
         transform: Option<&mut dyn CoordinateTransform>,
     ) -> Result<Vec<EngineEvaluation>, EngineError> {
         let answer = self.engine.force_batch_with_host(
+            atomic_numbers,
+            positions,
+            boxes,
+            transform,
+            HostCallbacks::new(&self.callbacks, &self.refused),
+            None,
+        );
+        self.finish(answer)
+    }
+
+    /// Evaluate a strided-uniform batch in one engine call and ask for the
+    /// engine's uncertainty estimate of each system, under the rules of
+    /// [`EnginePotential::force_with_variance`].
+    pub fn force_batch_with_variance(
+        &mut self,
+        atomic_numbers: &[i32],
+        positions: &[f64],
+        boxes: &[f64],
+        transform: Option<&mut dyn CoordinateTransform>,
+    ) -> Result<Vec<EnginePrediction>, EngineError> {
+        let answer = self.engine.predict_batch_with_host(
             atomic_numbers,
             positions,
             boxes,
@@ -2951,6 +3135,13 @@ impl EngineSession {
         }
         self.engine
             .settle(code, "rgpot_engine_set_callbacks", failure)
+    }
+
+    /// Set the rows of the box the system repeats along, for the next calls.
+    /// See [`EnginePotential::set_periodic`].
+    pub fn set_periodic(&mut self, periodic: [bool; 3]) -> Result<(), EngineError> {
+        let answer = self.engine.set_periodic(periodic);
+        self.finish(answer)
     }
 
     /// Attach a persistent result cache stored in the directory `path`.
@@ -3173,6 +3364,22 @@ fn finite(energy: f64, forces: &[f64]) -> Result<(), EngineError> {
     }
 }
 
+/// `variance`, or the error for a number no variance can be. A NaN compares
+/// false with every threshold, so a host would take it for a certain answer.
+fn checked_variance(variance: f64) -> Result<f64, EngineError> {
+    if !variance.is_finite() {
+        return Err(EngineError::Invalid(
+            "the engine variance is not finite".into(),
+        ));
+    }
+    if variance < 0.0 {
+        return Err(EngineError::Invalid(format!(
+            "the engine variance {variance} is negative"
+        )));
+    }
+    Ok(variance)
+}
+
 fn finite_product(product: &[f64]) -> Result<(), EngineError> {
     match product.iter().position(|value| !value.is_finite()) {
         Some(index) => Err(EngineError::Invalid(format!(
@@ -3244,6 +3451,7 @@ unsafe fn resolve(library: &Library) -> Result<EngineSymbols, EngineError> {
         model_state: unsafe { optional(library, "rgpot_engine_model_state") },
         set_callbacks: unsafe { optional(library, "rgpot_engine_set_callbacks") },
         hint: unsafe { optional(library, "rgpot_engine_hint") },
+        set_periodic: unsafe { optional(library, "rgpot_engine_set_periodic") },
     })
 }
 
@@ -3295,7 +3503,10 @@ unsafe extern "C" fn engine_callback(
             atomic_numbers: &numbers,
             box_matrix: &matrix,
         };
-        match engine.force(&request) {
+        // `rgpot_force_out_t` carries the estimate as the engine reports it, so
+        // one that is no variance does not fail an evaluation of the forces.
+        let mut variance = 0.0;
+        match engine.force_with_host(&request, None, HostCallbacks::NONE, Some(&mut variance)) {
             Ok(answer) => {
                 let forces = unsafe {
                     rgpot_tensor_owned_cpu_f64_2d(answer.forces.as_ptr(), n_atoms as i64, 3)
@@ -3306,7 +3517,7 @@ unsafe extern "C" fn engine_callback(
                 unsafe {
                     (*output).forces = forces;
                     (*output).energy = answer.energy;
-                    (*output).variance = 0.0;
+                    (*output).variance = variance;
                 }
                 rgpot_status_t::RGPOT_SUCCESS
             }

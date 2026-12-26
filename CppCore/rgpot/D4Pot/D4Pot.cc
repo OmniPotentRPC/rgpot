@@ -125,6 +125,9 @@ void D4Pot::forceImpl(const ForceInput &in, ForceOut *out) const {
   if (!m_initialized || m_natoms != intN ||
       !std::equal(in.atmnrs, in.atmnrs + in.nAtoms, m_numbers.begin(),
                   m_numbers.end())) {
+    // Stays false when the library refuses the structure, so the next call
+    // builds one even for the atoms of the last good call.
+    m_initialized = false;
     if (m_model)
       dftd4_delete_model(&m_model);
     if (m_mol)

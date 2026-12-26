@@ -25,8 +25,8 @@ eV/Angstrom and stresses are eV/Angstrom^3 unless a section says otherwise.
 
 *** What it is and how to reach it
 
-=LJ= is the 12-6 Lennard-Jones potential, cut and shifted at a cutoff, with the
-minimum image convention in all three directions.
+=LJ= is the 12-6 Lennard-Jones potential, cut and shifted at a cutoff, periodic
+in all three directions.
 Use it for noble-gas style systems and as a stiff, cheap reference pair
 potential in periodic cells.
 In C++ it is =rgpot::LJPot=, built from =rgpot::LJConfig= (header
@@ -57,7 +57,9 @@ computes, for every pair with =r= up to the cutoff:
   respect to =r=.
 
 Pairs beyond the cutoff contribute nothing.
-The cell must be given, since every pair uses its minimum image.
+The cell must be given.
+Every periodic image inside the cutoff contributes, an atom's own images
+included.
 The call writes the stress only when =ForceInput::compute_stress= is set.
 Atomic numbers are not read.
 
@@ -357,7 +359,8 @@ From =CppCore/rgpot/Morse/MorsePot.hpp= and =MorsePot.cc=, for every pair with
   =2 De a (1 - e^-x) e^-x=, and the force on the pair is minus that along the
   pair.
 
-The minimum image is used in every direction on an orthogonal or sheared cell.
+Every periodic image inside the cutoff contributes, on an orthogonal or sheared
+cell, an atom's own images included.
 The call writes the stress only when =ForceInput::compute_stress= is set.
 Atomic numbers are not read.
 
@@ -508,7 +511,8 @@ repulsion and a negative =D= is an attraction.
 The constructor rejects a cutoff at which the pair energy or the pair force is
 not finite, whether or not =shift= is set.
 A non-finite energy, force or stress throws.
-The minimum image is taken in every direction.
+Every periodic image inside the cutoff contributes, an atom's own images
+included.
 With fewer than two million atoms the neighbour list is stored, and its skin is
 one fifth of the cutoff.
 An empty =pairs= list uses the five uniform coefficients and does not read
@@ -653,6 +657,7 @@ From =CppCore/rgpot/ZBL/ZBLPot.cc=, for a pair of atomic numbers =Zi= and =Zj=
   Energy and force are then both zero at =cut_global=;
 - pairs beyond =cut_global= contribute nothing.
 
+An atomic number below 1 is refused.
 Boundaries are free: no minimum image is applied and =caps().periodic= is false.
 The call writes the stress only when =ForceInput::compute_stress= is set and the
 cell volume is positive.
@@ -771,8 +776,8 @@ eV in the rows above.
 *** What it is and how to reach it
 
 =Buckingham= is the Buckingham exp-6 pair potential: an exponential repulsion
-and an =r^-6= attraction, cut at a finite range, with the minimum image in all
-three directions.
+and an =r^-6= attraction, cut at a finite range, periodic in all three
+directions.
 Use it where a host asks for =pair_style buck= and the coefficients are known
 for each species pair.
 In C++ it is =rgpot::BuckinghamPot=, built from =rgpot::BuckinghamConfig=
@@ -808,6 +813,8 @@ A pair at exactly the cutoff is included.
 The cell is required.
 The neighbour layer folds an orthorhombic cell with round-to-nearest images and
 a cell that is not orthorhombic with the general minimum image.
+A cell with a face spacing below twice the cutoff sums every image inside the
+cutoff instead, an atom's own images included.
 The call writes the stress only when =ForceInput::compute_stress= is set and the
 cell volume is positive.
 An empty species list does not read atomic numbers.
@@ -816,6 +823,7 @@ numbers and does not mix missing pairs.
 In the stored neighbour mode the skin is one fifth of the cutoff.
 Below two million atoms, =Auto= asks the neighbour layer for a stored list.
 At two million atoms and above it passes =Auto= through.
+On a cell narrower than twice the cutoff, =Auto= streams from 4096 atoms up.
 The layer stores the pair index when that index fits in a 32-bit offset and in
 the memory reported as available, and it streams when the index does not fit.
 When available memory is not reported the layer still stores the index that fits
@@ -943,7 +951,7 @@ call reads atomic numbers.
 
 Pairs beyond the cutoff contribute nothing.
 This differs from LAMMPS
-mie/cut, which uses r < rc. With =shift= set, the energy subtracts the unshifted pair energy evaluated at the cutoff. The force is the derivative of the unshifted pair, so the shift leaves it unchanged. The call writes the Cauchy stress when =ForceInput::compute_stress= is true and the cell volume is positive. A return from that request carries the tensor. Pairs use the minimum image in each periodic direction. Below 2000000 atoms the kernel requests a stored list and falls back to streaming when the pair-index bound or memory does not fit. The stored list keeps a skin of one fifth of the cutoff. =forceImpl=, =operator()= and =forcePerAtom= share one publish path. A guard throw is =std::invalid_argument=. A null output, a null force pointer, a null cell or a missing species row leaves the caller energy, variance, forces, per-atom arrays, =has_stress= and the stress tensor as they were. =operator()= takes the cell by reference. A separation of 0 throws =std::domain_error=. A result that is not finite throws the same error, which happens when a power of sigma/r
+mie/cut, which uses r < rc. With =shift= set, the energy subtracts the unshifted pair energy evaluated at the cutoff. The force is the derivative of the unshifted pair, so the shift leaves it unchanged. The call writes the Cauchy stress when =ForceInput::compute_stress= is true and the cell volume is positive. A return from that request carries the tensor. Pairs use the minimum image in each periodic direction. Below 2000000 atoms the kernel requests a stored list and falls back to streaming when the pair-index bound or memory does not fit. On a face narrower than twice the cutoff it streams from 4096 atoms up. The stored list keeps a skin of one fifth of the cutoff. =forceImpl=, =operator()= and =forcePerAtom= share one publish path. A guard throw is =std::invalid_argument=. A null output, a null force pointer, a null cell or a missing species row leaves the caller energy, variance, forces, per-atom arrays, =has_stress= and the stress tensor as they were. =operator()= takes the cell by reference. A separation of 0 throws =std::domain_error=. A result that is not finite throws the same error, which happens when a power of sigma/r
 or the force overflows as =r= goes to 0.
 The same error is thrown when a per-atom virial or the stress overflows and the
 energy and the force stay finite.
@@ -1100,8 +1108,9 @@ From the header of =CppCore/rgpot/SuttonChen/SuttonChenPot.cc= and the kernel:
 - =epsilon= sets the energy unit and =a= the length unit, so a reduced result is
   rescaled by multiplying the energy by =epsilon= and the coordinates by =a=.
 
-Periodic evaluation uses the minimum image and throws =std::invalid_argument=
-for a cutoff that is not positive; otherwise no cell folding happens.
+With =periodic= set, the sum runs over every image within the cutoff, and a
+cutoff that is not positive throws =std::invalid_argument=.
+Without it no cell folding happens.
 
 *** Parameters
 
@@ -1123,6 +1132,14 @@ The defaults are in =CppCore/rgpot/SuttonChen/SuttonChenPot.hpp=.
 The two rows are the functions =sutton_chen_platinum()= and =sutton_chen_gold()=
 in =CppCore/rgpot/SuttonChen/SuttonChenScales.cc=, which set =c=, =n= and =m= to
 the table values and take only =epsilon= and =a= from the row.
+
+In the Rust pair kernels, =fcc_power_sum= uses the =Sum2= accumulator from
+[[https://rgsafemath.rgoswami.me/][rgsafemath]].
+For an inverse power of 104, each of the six second neighbours contributes less
+than one spacing between floating point numbers at 12.
+Together they change the rounded lattice sum.
+The cutoff and the FCC site selection are the same for each power.
+
 The
 =pair_coeff= and =rgpot-eval= route sets =periodic= true and leaves =stress= false (=engines/pot_spec.cpp=).
 
@@ -1256,8 +1273,8 @@ The in-tree =liblj_engine.so= (=engines/lj_engine.cpp=) passes the three
 parameters to =rgpot_lj_eval2=
 (=engines/lj_eval.cpp=), which builds an =LJ= kernel with =switch_width= 0.
 So the energy is that of =LJ= with the shift: for every pair with =r= up to the
-cutoff, =4 u0 [(psi/r)^12 - (psi/r)^6]= minus the same at the cutoff, with the
-minimum image in every direction.
+cutoff, every periodic image included, =4 u0 [(psi/r)^12 - (psi/r)^6]= minus the
+same at the cutoff.
 The positions, cell, energy and forces cross the plugin boundary in Angstrom and
 eV.
 A call writes no stress (=has_stress= is 0), the potential reports
@@ -1358,7 +1375,7 @@ GROMACS drop-in reference]].
 The constructor multiplies =u0= by =rgpot_md_kj_per_ev()= (96.48533212331
 kJ/mol per eV) and the two lengths by 0.1 nm per Angstrom (=CppCore/rgpot/ExternalPot/md_units.hpp=). With an empty =engine_path=
 the call runs an =LJ= kernel with
-=switch_width= 0 in Angstrom and eV, so the energy is the shifted =4 u0 [(psi/r)^12 - (psi/r)^6]= minus its value at the cutoff, with the minimum image, and the call writes the stress when =ForceInput::compute_stress=
+=switch_width= 0 in Angstrom and eV, so the energy is the shifted =4 u0 [(psi/r)^12 - (psi/r)^6]= minus its value at the cutoff, over every periodic image inside it, and the call writes the stress when =ForceInput::compute_stress=
 is set. With an
 =engine_path= the library must export =rgpot_engine_create=, =rgpot_engine_destroy= and =rgpot_md_native_force=;
 every call converts positions and cell to nanometres, passes them on, and

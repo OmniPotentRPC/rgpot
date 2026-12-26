@@ -651,6 +651,17 @@ class GeneratedFiles(unittest.TestCase):
     def test_the_tree_is_current(self):
         self.assertEqual(doccheck.generated_errors(ROOT), [])
 
+    def test_schema_page_leaves_annotations_out_and_names_whole(self):
+        gen = _load("rgpot_gen_capnp_test", "docs/gen_capnp_reference.py")
+        field = ['  title @8 :Text = "a;b $c" $Common.meta(', '    aliases = [(key = "title")]', "  );"]
+        self.assertEqual(gen._default(field, 1), '"a;b $c"')
+        self.assertEqual(gen._default(["  scale @1 :Float64 = 1e-3 $Common.unit(ev);"], 1), "1e-3")
+        self.assertEqual(gen._default(["  oracle @0 :PotentialSpec $Common.meta(a = 1);"], 1), "")
+        self.assertEqual(
+            gen._sentences("S. Grimme, J. Comput. Chem. 27, 1787 (2006). The defaults are BLYP."),
+            ["S. Grimme, J. Comput. Chem. 27, 1787 (2006).", "The defaults are BLYP."],
+        )
+
     def test_llms_files_follow_the_pages(self):
         gen = _load("rgpot_gen_llms_test", "scripts/gen_llms.py")
         tree = self._tree()
@@ -809,6 +820,11 @@ class GeneratedFiles(unittest.TestCase):
         self.assertEqual(dois.check(tree), [])
         (tree / "docs" / "dois.json").write_text(json.dumps({"10.1000/999": {}}), encoding="utf-8")
         self.assertEqual(len(dois.check(tree)), 2)
+
+    def test_doi_extraction_separates_org_link_labels(self):
+        dois = _load("rgpot_verify_dois_org", "scripts/verify_dois.py")
+        text = "[[https://doi.org/10.1063/5.0304911][Metatensor and Metatomic paper]]"
+        self.assertEqual(dois.dois_in(text), {"10.1063/5.0304911"})
 
     def test_doi_extraction_drops_sentence_punctuation(self):
         dois = _load("rgpot_verify_dois_test", "scripts/verify_dois.py")

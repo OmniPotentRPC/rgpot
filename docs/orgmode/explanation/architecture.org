@@ -174,8 +174,8 @@ neighbour's list.
 The host sums the energy of its owned atoms and adds the forces written on
 ghosts back to their owners.
 The kernels do not decompose the cell themselves.
-Neighbour lists stay in the stack libraries (linkcell, vesin, minimage) and in
-=nlist::build=.
+Neighbour lists stay in linkcell, image conventions stay in minimage, and
+=nlist::build= is the call.
 
 ** Error handling
 

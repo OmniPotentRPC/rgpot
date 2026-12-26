@@ -18,6 +18,7 @@
 //! eval path and no conversion method.
 
 use std::os::raw::{c_char, c_void};
+use std::ptr::NonNull;
 use std::sync::{Arc, Mutex};
 
 use dlpk::sys::DLManagedTensorVersioned;
@@ -692,6 +693,52 @@ unsafe extern "C" fn rgpot_grad_cb(
 // Constructor / destructor
 // ---------------------------------------------------------------------------
 
+/// Give up ownership of `values`. [`rgpot_potential_free_eindir`] takes it
+/// back from the pointer and the length.
+fn leak<T>(values: Vec<T>) -> *mut T {
+    Box::leak(values.into_boxed_slice()).as_mut_ptr()
+}
+
+/// Allocate a handle whose embedded objective points back to it.
+///
+/// `low` and `high` are the bounds of the objective, three values for each
+/// entry of `atomic_numbers`. [`rgpot_potential_free_eindir`] frees the
+/// handle.
+pub(crate) fn new_handle(
+    callback: PotentialCallback,
+    user_data: *mut c_void,
+    free_fn: Option<unsafe extern "C" fn(*mut c_void)>,
+    low: Vec<f64>,
+    high: Vec<f64>,
+    atomic_numbers: Vec<i32>,
+    box_matrix: [f64; 9],
+) -> NonNull<rgpot_potential_t> {
+    let handle = NonNull::from(Box::leak(Box::new(rgpot_potential_t {
+        base: eindir_objective_t {
+            dim: low.len(),
+            low: leak(low),
+            high: leak(high),
+            eval_fn: rgpot_eval_cb,
+            grad_fn: Some(rgpot_grad_cb),
+            // user_data points to the handle; set below, once it has an address.
+            user_data: std::ptr::null_mut(),
+            // No free_fn in the embedded base: rgpot_potential_free handles all cleanup.
+            free_fn: None,
+        },
+        callback,
+        pot_user_data: user_data,
+        pot_free_fn: free_fn,
+        n_atoms: atomic_numbers.len(),
+        atomic_numbers: leak(atomic_numbers),
+        box_matrix,
+        fused_cache: Box::new(rgpot_fused_cache_t::new()),
+    })));
+    // Self-referential: the eindir base's user_data points to the owning struct
+    // so the callbacks can access molecular data via a back-cast.
+    unsafe { (*handle.as_ptr()).base.user_data = handle.as_ptr().cast() };
+    handle
+}
+
 /// Create a potential that is ALSO a valid eindir objective.
 ///
 /// The returned pointer is simultaneously a `rgpot_potential_t*` and (via
@@ -728,59 +775,34 @@ pub unsafe extern "C" fn rgpot_potential_new_eindir(
         return std::ptr::null_mut();
     };
 
-    let alloc_f64 = |src: *const f64, default: f64| -> *mut f64 {
+    let bounds = |src: *const f64, default: f64| -> Vec<f64> {
         let mut v = vec![default; dim];
         if !src.is_null() {
             unsafe { std::ptr::copy_nonoverlapping(src, v.as_mut_ptr(), dim) };
         }
-        let ptr = v.as_mut_ptr();
-        std::mem::forget(v);
-        ptr
+        v
     };
 
-    let low = alloc_f64(bounds_low, -50.0);
-    let high = alloc_f64(bounds_high, 50.0);
-
-    let atmnrs = {
-        let mut v = vec![0i32; n_atoms];
-        if !atomic_numbers.is_null() {
-            unsafe { std::ptr::copy_nonoverlapping(atomic_numbers, v.as_mut_ptr(), n_atoms) };
-        }
-        let ptr = v.as_mut_ptr();
-        std::mem::forget(v);
-        ptr
-    };
-
-    let mut box_arr = [0.0f64; 9];
-    if !box_matrix.is_null() {
-        unsafe { std::ptr::copy_nonoverlapping(box_matrix, box_arr.as_mut_ptr(), 9) };
+    let mut species = vec![0i32; n_atoms];
+    if !atomic_numbers.is_null() {
+        unsafe { std::ptr::copy_nonoverlapping(atomic_numbers, species.as_mut_ptr(), n_atoms) };
     }
 
-    let pot = Box::new(rgpot_potential_t {
-        base: eindir_objective_t {
-            dim,
-            low,
-            high,
-            eval_fn: rgpot_eval_cb,
-            grad_fn: Some(rgpot_grad_cb),
-            // user_data points to self; set below after Box::into_raw.
-            user_data: std::ptr::null_mut(),
-            // No free_fn in the embedded base: rgpot_potential_free handles all cleanup.
-            free_fn: None,
-        },
+    let mut cell = [0.0f64; 9];
+    if !box_matrix.is_null() {
+        unsafe { std::ptr::copy_nonoverlapping(box_matrix, cell.as_mut_ptr(), 9) };
+    }
+
+    new_handle(
         callback,
-        pot_user_data: user_data,
-        pot_free_fn: free_fn,
-        n_atoms,
-        atomic_numbers: atmnrs,
-        box_matrix: box_arr,
-        fused_cache: Box::new(rgpot_fused_cache_t::new()),
-    });
-    let ptr = Box::into_raw(pot);
-    // Self-referential: the eindir base's user_data points to the owning struct
-    // so the callbacks can access molecular data via a back-cast.
-    unsafe { (*ptr).base.user_data = ptr as *mut c_void };
-    ptr
+        user_data,
+        free_fn,
+        bounds(bounds_low, -50.0),
+        bounds(bounds_high, 50.0),
+        species,
+        cell,
+    )
+    .as_ptr()
 }
 
 /// Free a potential created by [`rgpot_potential_new_eindir`].

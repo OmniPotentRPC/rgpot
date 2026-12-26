@@ -42,13 +42,12 @@ on_signal() {
     # dash prints "Terminated" on this wait. The captured streams are
     # the program's output, so that notice stays off the pipe.
     wait "$wine_pid" 2>/dev/null
-    status=$?
-  fi
-  if [ "$status" -eq 0 ] || [ "$status" -eq 127 ]; then
-    status=$((128 + sig))
   fi
   emit
-  exit "$status"
+  # The signal ended the run, so it is the status. The one of the wait
+  # depends on the shell: bash returns 255 for a child it has reaped in
+  # its SIGCHLD handler.
+  exit "$((128 + sig))"
 }
 
 trap 'on_signal 15' TERM

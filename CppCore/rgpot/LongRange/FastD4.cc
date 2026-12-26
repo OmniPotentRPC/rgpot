@@ -1094,7 +1094,10 @@ void d4_evaluate(const double *pos, const int *z, std::size_t n, const double *b
   const double to_b = 1.0 / kBohr;
   const double reach = std::max(cut2, std::max(cut3, cut_cn));
   double ewald_cut = reach;
+  ShortCell lattice;
   if (periodic && box != nullptr) {
+    lattice = short_cell(box);
+    box = lattice.box.data();
     const double la = std::sqrt(box[0] * box[0] + box[1] * box[1] + box[2] * box[2]);
     const double lb = std::sqrt(box[3] * box[3] + box[4] * box[4] + box[5] * box[5]);
     const double lc = std::sqrt(box[6] * box[6] + box[7] * box[7] + box[8] * box[8]);

@@ -4,6 +4,8 @@
 // on a kernel that refuses mprotect(PROT_EXEC) on the stack).
 // aoti_unpack.hpp applies it to every .so it unpacks.
 
+#include "rgpot/ZipReader.hpp"
+
 #include <cerrno>
 #include <chrono>
 #include <cstddef>
@@ -43,23 +45,14 @@
 namespace rgpot {
 namespace aoti_execstack {
 
+using zip::kZipCentral;
+using zip::kZipLocal;
+using zip::rd16;
+using zip::rd32;
+using zip::rd64;
+
 inline constexpr uint32_t kPtGnuStack = 0x6474e551u;
 inline constexpr uint32_t kPfX = 1u;
-inline constexpr uint32_t kZipLocal = 0x04034b50u;
-inline constexpr uint32_t kZipCentral = 0x02014b50u;
-
-inline uint16_t rd16(const uint8_t *p) {
-  return static_cast<uint16_t>(p[0] | (uint16_t(p[1]) << 8));
-}
-
-inline uint32_t rd32(const uint8_t *p) {
-  return uint32_t(p[0]) | (uint32_t(p[1]) << 8) | (uint32_t(p[2]) << 16) |
-         (uint32_t(p[3]) << 24);
-}
-
-inline uint64_t rd64(const uint8_t *p) {
-  return uint64_t(rd32(p)) | (uint64_t(rd32(p + 4)) << 32);
-}
 
 inline void wr32(uint8_t *p, uint32_t v) {
   p[0] = static_cast<uint8_t>(v);

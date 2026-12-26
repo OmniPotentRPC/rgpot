@@ -85,16 +85,38 @@ struct EngineBundle {
   bool loaded = false;
 };
 
+// A library that reports another generation is closed and the next
+// candidate is tried. A library without the symbol counts as the generation
+// CPMDC_PRE_SYMBOL_GENERATION names.
+bool cpmd_generation_ok(const DynLib &lib, const std::string &path,
+                        std::string &why) {
+  const abi::AbiReport got =
+      abi::check_engine_abi(lib, "cpmdc_abi_version", CPMDC_ABI_VERSION);
+  const int generation = got.speak == abi::AbiSpeak::missing
+                             ? CPMDC_PRE_SYMBOL_GENERATION
+                             : got.reported;
+  if (generation == CPMDC_ABI_VERSION)
+    return true;
+  why = abi::engine_abi_message(path, "cpmdc", CPMDC_ABI_VERSION, got);
+  return false;
+}
+
 bool try_load_engine(EngineBundle &b, const std::string &engine_path) {
   b = EngineBundle{};
   const auto cands = abi::engine_candidates(
       "cpmdc", engine_path,
       {"CPMDC_LIBRARY", "RGPOT_CPMDC_ENGINE", "RGPOT_CPMD_ENGINE"});
-  std::string eng_err;
-  if (!b.profile.open_candidates("cpmdc", cands, &eng_err)) {
-    b.load_error = "libcpmdc not loaded: " + eng_err;
+  DynLib opened_lib;
+  const abi::OpenedLibrary opened =
+      abi::open_first_accepted(opened_lib, cands, cpmd_generation_ok);
+  if (!opened.opened) {
+    if (opened.refused)
+      b.load_error = opened.error;
+    else
+      b.load_error = "libcpmdc not loaded: " + opened.error;
     return false;
   }
+  b.profile.attach("cpmdc", opened.path, std::move(opened_lib));
 
   auto &lib = b.profile.lib();
   b.energy_gradient =

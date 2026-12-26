@@ -270,7 +270,7 @@ ctest --test-dir build_client --output-on-failure
 <tr>
 <td class="org-left"><code>UmaPot</code></td>
 <td class="org-left"><code>Uma:&lt;model.pt2&gt;[:&lt;task&gt;]</code></td>
-<td class="org-left">Built with <code>-Dwith_metatomic=true</code>. UMA / OMol AOTInductor <code>.pt2</code>; <code>&lt;task&gt;</code> is one of <code>omol</code>, <code>omat</code>, <code>oc20</code>, <code>oc22</code>, <code>oc25</code>, <code>odac</code>, <code>omc</code>. Vesin neighbour lists, one package per composition, charge and spin. See <code>CppCore/rgpot/UmaPot/README.md</code>.</td>
+<td class="org-left">Built with <code>-Dwith_metatomic=true</code>. UMA / OMol AOTInductor <code>.pt2</code>; <code>&lt;task&gt;</code> is one of <code>omol</code>, <code>omat</code>, <code>oc20</code>, <code>oc22</code>, <code>oc25</code>, <code>odac</code>, <code>omc</code>. One package per composition, charge and spin. See <code>CppCore/rgpot/UmaPot/README.md</code>.</td>
 </tr>
 
 <tr>
@@ -301,6 +301,12 @@ ctest --test-dir build_client --output-on-failure
 <td class="org-left"><code>MOPACPot</code></td>
 <td class="org-left">none</td>
 <td class="org-left">Not a <code>potserv</code> backend. Frontend always builds; load <code>libmopacc</code> from the split <a href="https://github.com/OmniPotentRPC/mopacc">mopacc</a> project at runtime (OpenMOPAC). Packed params. Default model AM1.</td>
+</tr>
+
+<tr>
+<td class="org-left"><code>GPRPot</code></td>
+<td class="org-left"><code>GPR</code>, <code>GPR:&lt;model_path&gt;</code></td>
+<td class="org-left">Gaussian-process surrogate. Frontend always builds; load <code>libgpridge</code> from the <a href="https://github.com/TheochemUI/gpridge">gpridge</a> project at runtime. Serves a trained model file, or fits a training archive, and returns the variance of the energy. <code>PotentialConfig.gpr</code> sets every option.</td>
 </tr>
 
 <tr>

@@ -11,8 +11,8 @@ project = "rgpot"
 copyright = "2025--present, rgpot developers"
 author = "Rohit Goswami"
 # [[[cog import rgpot_version as v; cog.outl(f'version = "{v.VERSION}"'); cog.outl(f'release = "{v.VERSION}"')]]]
-version = "3.9.0"
-release = "3.9.0"
+version = "4.0.0"
+release = "4.0.0"
 # [[[end]]]
 # Navbar falls back to html_logo when light_logo/dark_logo are unset.
 html_logo = "_static/logo-light.svg"
@@ -22,11 +22,9 @@ html_favicon = "_static/favicons/favicon.svg"
 extensions = [
     "doxyrest",
     "cpplexer",
-    "myst_parser",
-    "sphinx.ext.intersphinx",
-    "sphinx_sitemap",
     "sphinxcontrib_rust",
     "sphinx_rustdoc_postprocess",
+    "meerkat.sphinx_site",
 ]
 
 templates_path = ["_templates"]
@@ -61,10 +59,8 @@ Rust API (``rgpot-core`` and ``rgpot-pair``)
 """
 
 # -- Options for HTML output -------------------------------------------------
-html_theme = "shibuya"
-html_static_path = ["_static"]
-
 html_theme_options = {
+    "show_ai_links": False,
     "github_url": "https://github.com/OmniPotentRPC/rgpot",
     "accent_color": "teal",
     "dark_code": True,
@@ -72,95 +68,12 @@ html_theme_options = {
     # Shibuya toggles .light-logo / .dark-logo with color mode (paths via pathto).
     "light_logo": "_static/logo-light.svg",
     "dark_logo": "_static/logo-dark.svg",
-    # Shared Ecosystem list. Same order, titles, URLs, and summaries on every
-    # site. A site drops its own row. This copy keeps rgpot so the list is whole.
-    "nav_links": [
-        {
-            "title": "Ecosystem",
-            "children": [
-                {
-                    "title": "eOn",
-                    "url": "https://eondocs.org",
-                    "summary": "Saddle point finding on potential energy surfaces",
-                },
-                {
-                    "title": "rgpot",
-                    "url": "https://rgpot.rgoswami.me",
-                    "summary": "Potential-energy library and Cap'n Proto RPC server",
-                },
-                {
-                    "title": "rgmin",
-                    "url": "https://omnipotentrpc.github.io/rgmin",
-                    "summary": "Local minimization over eindir objectives",
-                },
-                {
-                    "title": "rgsaddle",
-                    "url": "https://omnipotentrpc.github.io/rgsaddle",
-                    "summary": "Band and minimum-mode saddle mechanics over rgmin",
-                },
-                {
-                    "title": "cpmdc",
-                    "url": "https://cpmdc.rgoswami.me",
-                    "summary": "C ABI layer for embedding OpenCPMD",
-                },
-                {
-                    "title": "rgpycrumbs",
-                    "url": "https://rgpycrumbs.rgoswami.me",
-                    "summary": "Pure-Python computational library and CLI for chemical physics",
-                },
-                {
-                    "title": "minimage",
-                    "url": "https://lode-org.github.io/minimage",
-                    "summary": "Minimum-image convention on a general parallelepiped",
-                },
-                {
-                    "title": "linkcell",
-                    "url": "https://docs.rs/linkcell",
-                    "summary": "Periodic linked-cell k-nearest neighbour search",
-                },
-                {
-                    "title": "readcon",
-                    "url": "https://lode-org.github.io/readcon-core",
-                    "summary": "Reference implementation of versioned CON checkpoints",
-                },
-                {
-                    "title": "readcon-db",
-                    "url": "https://lode-org.github.io/readcon-db",
-                    "summary": "Mmap-backed CON campaign corpus store",
-                },
-                {
-                    "title": "readcon-ops",
-                    "url": "https://github.com/lode-org/readcon-ops",
-                    "summary": "Comparisons and rigid alignment of coordinate frames",
-                },
-            ],
-        },
-    ],
-}
-
-html_context = {
-    "source_type": "github",
-    "source_user": "OmniPotentRPC",
-    "source_repo": "rgpot",
-    "source_version": "main",
-    "source_docs_path": "/docs/source/",
-}
-
-html_sidebars = {
-    "**": [
-        "sidebars/localtoc.html",
-        "sidebars/repo-stats.html",
-        "sidebars/edit-this-page.html",
-    ],
 }
 
 html_baseurl = "https://rgpot.rgoswami.me/"
-# Sphinx sets language to "en". The default sitemap scheme is
-# {lang}{version}{link}, so every page would be published under /en/.
 sitemap_url_scheme = "{link}"
 
 html_extra_path = [
-    "robots.txt",
     "../../llms.txt",
     "../../llms-full.txt",
 ]

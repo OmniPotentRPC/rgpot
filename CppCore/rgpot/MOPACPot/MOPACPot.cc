@@ -7,6 +7,7 @@
 #include "rgpot/MOPACPot/mopac_c_abi.h"
 #include "rgpot/abi/DynLib.hpp"
 #include "rgpot/abi/EngineDlopen.hpp"
+#include "rgpot/abi/ProfileLoader.hpp"
 #include "rgpot/units.hpp"
 
 #include <algorithm>
@@ -15,6 +16,7 @@
 #include <mutex>
 #include <stdexcept>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace rgpot {
@@ -78,16 +80,58 @@ struct EngineBundle {
   bool loaded = false;
 };
 
+// A library whose version symbols are missing or name another
+// generation is closed and the next candidate is tried. The refusal
+// names the expected generation and the value the library reports. A
+// later size or symbol failure of a library that speaks this generation
+// stops the search.
+bool mopac_generation_ok(const DynLib &lib, const std::string &,
+                         std::string &why) {
+  const abi::AbiReport c_abi = abi::check_engine_abi(
+      lib, "mopacc_c_abi_version", RGPOT_MOPACC_C_ABI_VERSION);
+  if (c_abi.speak == abi::AbiSpeak::missing) {
+    why = "incompatible mopacc C ABI: expected " +
+          std::to_string(RGPOT_MOPACC_C_ABI_VERSION) +
+          ", found no mopacc_c_abi_version";
+    return false;
+  }
+  if (c_abi.speak == abi::AbiSpeak::differs) {
+    why = "incompatible mopacc C ABI: expected " +
+          std::to_string(RGPOT_MOPACC_C_ABI_VERSION) + ", found " +
+          std::to_string(c_abi.reported);
+    return false;
+  }
+  const abi::AbiReport lib_abi =
+      abi::check_engine_abi(lib, "mopacc_abi_version", MOPACC_ABI_VERSION);
+  if (lib_abi.speak == abi::AbiSpeak::missing) {
+    why = "incompatible mopacc library ABI: expected " +
+          std::to_string(MOPACC_ABI_VERSION) + ", found no mopacc_abi_version";
+    return false;
+  }
+  if (lib_abi.speak == abi::AbiSpeak::differs) {
+    why = "incompatible mopacc library ABI: expected " +
+          std::to_string(MOPACC_ABI_VERSION) + ", found " +
+          std::to_string(lib_abi.reported);
+    return false;
+  }
+  return true;
+}
+
 bool try_load_engine(EngineBundle &b, const std::string &engine_path) {
   b = EngineBundle{};
   const auto cands = abi::engine_candidates(
       "mopacc", engine_path, {"MOPACC_LIBRARY", "RGPOT_MOPACC_ENGINE"});
-  std::string loaded_path;
-  std::string eng_err;
-  if (!abi::open_first_candidate(b.engine_lib, cands, &loaded_path, &eng_err)) {
-    b.load_error = "libmopacc not loaded: " + eng_err;
+  DynLib lib;
+  const abi::OpenedLibrary opened =
+      abi::open_first_accepted(lib, cands, mopac_generation_ok);
+  if (!opened.opened) {
+    if (opened.refused)
+      b.load_error = opened.error;
+    else
+      b.load_error = "libmopacc not loaded: " + opened.error;
     return false;
   }
+  b.engine_lib = std::move(lib);
 
   b.energy_gradient =
       b.engine_lib.sym_optional<EnergyGradientFn>("mopacc_energy_gradient");
@@ -107,30 +151,6 @@ bool try_load_engine(EngineBundle &b, const std::string &engine_path) {
   // MopacCResult returned by value, and a later ABI may change the layout
   // without changing the sizes, so nothing that returns one may be called
   // until both versions equal this build's and the size queries agree.
-  if (!b.abi_version) {
-    b.load_error = "incompatible mopacc C ABI: expected " +
-                   std::to_string(RGPOT_MOPACC_C_ABI_VERSION) +
-                   ", found no mopacc_c_abi_version";
-    return false;
-  }
-  if (const int found = b.abi_version(); found != RGPOT_MOPACC_C_ABI_VERSION) {
-    b.load_error = "incompatible mopacc C ABI: expected " +
-                   std::to_string(RGPOT_MOPACC_C_ABI_VERSION) + ", found " +
-                   std::to_string(found);
-    return false;
-  }
-  if (!b.lib_abi_version) {
-    b.load_error = "incompatible mopacc library ABI: expected " +
-                   std::to_string(MOPACC_ABI_VERSION) +
-                   ", found no mopacc_abi_version";
-    return false;
-  }
-  if (const int found = b.lib_abi_version(); found != MOPACC_ABI_VERSION) {
-    b.load_error = "incompatible mopacc library ABI: expected " +
-                   std::to_string(MOPACC_ABI_VERSION) + ", found " +
-                   std::to_string(found);
-    return false;
-  }
   if (!b.result_size) {
     b.load_error = "incompatible mopacc MopacCResult size: expected " +
                    std::to_string(sizeof(MopacCResult)) +

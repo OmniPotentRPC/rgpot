@@ -5,7 +5,8 @@ End-to-end ergonomic pipeline:
 
 1. ``readcon`` (readcon-core) loads an EON ``.con`` file straight into an
    :class:`ase.Atoms` via :func:`ase_helpers.atoms_from_con`.
-2. :class:`RgpotCalculator` attaches an rgpot potential (here CuH2 over RPC).
+2. :class:`rgpot.ase.RgpotRpcCalculator` attaches an rgpot potential (here CuH2
+   over RPC).
 3. A standard ASE optimizer relaxes the geometry.
 4. ``atoms_to_con`` writes the relaxed atoms with precision omitted and
    canonical left off.
@@ -14,8 +15,8 @@ The reference ``.con`` is already at a CuH2 minimum, so we rattle it and show
 that an ASE local relaxation recovers the original minimum energy -- a faithful
 round-trip through all three components.
 
-Run: ``RGPOT_POTSERV_BIN=<potserv> CON_FILE=<file.con> python tests/con_relax_demo.py``
-(``CON_FILE`` defaults to readcon-core's bundled ``tiny_cuh2.con`` when present.)
+Run: ``RGPOT_POTSERV_BIN=<potserv> python tests/con_relax_demo.py [relaxed.con]``
+(``CON_FILE`` names another structure than ``tests/data/tiny_cuh2.con``.)
 """
 
 from __future__ import annotations
@@ -26,12 +27,13 @@ from pathlib import Path
 
 import numpy as np
 from ase.optimize import LBFGS
+from rgpot.ase import RgpotRpcCalculator
 
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "CppCore" / "rgpot" / "rpc"))
-from ase_calculator import RgpotCalculator  # noqa: E402
+_ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(_ROOT / "CppCore" / "rgpot" / "rpc"))
 from ase_helpers import atoms_from_con, atoms_to_con  # noqa: E402
 
-_DEFAULT_CON = Path.home() / "Git/Github/Rust/readcon-core/resources/test/tiny_cuh2.con"
+_DEFAULT_CON = _ROOT / "tests" / "data" / "tiny_cuh2.con"
 
 
 def main() -> int:
@@ -44,7 +46,9 @@ def main() -> int:
         print(f"con file not found: {con_file} (set CON_FILE)", file=sys.stderr)
         return 2
 
-    with RgpotCalculator.spawn(server_bin=server_bin, potential="CuH2") as calc:
+    relaxed_con = Path(sys.argv[1]) if len(sys.argv) > 1 else Path("relaxed.con")
+
+    with RgpotRpcCalculator.spawn(server_bin=server_bin, potential="CuH2") as calc:
         ref = atoms_from_con(con_file, calc=calc)
         e_ref = ref.get_potential_energy()
         symbols = ref.get_chemical_symbols()
@@ -59,7 +63,6 @@ def main() -> int:
         opt.run(fmax=0.02, steps=300)
         e_relaxed = work.get_potential_energy()
         fmax = float(np.abs(work.get_forces()).max())
-        relaxed_con = Path("relaxed.con")
         atoms_to_con(relaxed_con, work)
 
     print("readcon -> rgpot -> ASE relaxation of CuH2")

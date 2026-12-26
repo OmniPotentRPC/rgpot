@@ -5,8 +5,11 @@
  * @brief Buckingham exp-6 energy, force and Cauchy stress.
  *
  * The pair term matches LAMMPS pair_style buck in metal units: eV and
- * Angstrom, with the optional energy shift of pair_modify shift. The
- * minimum image is the neighbour layer's image. A call writes stress
+ * Angstrom, with the optional energy shift of pair_modify shift. While
+ * twice the cutoff is at most every face spacing, the minimum image is
+ * the neighbour layer's image. A narrower face sums every periodic image
+ * inside the cutoff, including an atom's own lattice translations. That
+ * sum is compiled apart from the stored-list walk. A call writes stress
  * only when ForceInput::compute_stress is set.
  */
 
@@ -30,7 +33,8 @@ namespace rgpot {
 namespace {
 
 void requireFinitePositiveRange(double rho, double A, double C) {
-  if (!(rho > 0.0) || !std::isfinite(rho) || !std::isfinite(A) || !std::isfinite(C)) {
+  if (!(rho > 0.0) || !std::isfinite(rho) || !std::isfinite(A) ||
+      !std::isfinite(C)) {
     throw std::invalid_argument(
         "BuckinghamPot: rho must be positive and A, rho and C must be finite");
   }
@@ -44,8 +48,8 @@ double BuckinghamPot::bareEnergy(const Coeff &c, double r) {
   return c.A * std::exp(-r / c.rho) - c.C / r6;
 }
 
-BuckinghamPot::Coeff BuckinghamPot::coefficient(double A, double rho, double C, bool shift,
-                                                double cutoff) {
+BuckinghamPot::Coeff BuckinghamPot::coefficient(double A, double rho, double C,
+                                                bool shift, double cutoff) {
   Coeff out;
   out.A = A;
   out.rho = rho;
@@ -63,7 +67,8 @@ BuckinghamPot::BuckinghamPot(const BuckinghamConfig &c)
     : Potential(PotType::Buckingham), m_config{c}, m_cutoff{c.cutoff},
       m_cutoff2{c.cutoff * c.cutoff}, m_uniform{c.pairs.empty()} {
   if (!(c.cutoff > 0.0) || !std::isfinite(c.cutoff)) {
-    throw std::invalid_argument("BuckinghamPot: cutoff must be positive and finite");
+    throw std::invalid_argument(
+        "BuckinghamPot: cutoff must be positive and finite");
   }
 
   Fnv1a fp;
@@ -93,13 +98,15 @@ BuckinghamPot::BuckinghamPot(const BuckinghamConfig &c)
   keys.reserve(c.pairs.size());
   for (const BuckinghamConfig::Pair &p : c.pairs) {
     if (!(p.z1 > 0) || !(p.z2 > 0)) {
-      throw std::invalid_argument("BuckinghamPot: atomic numbers must be positive");
+      throw std::invalid_argument(
+          "BuckinghamPot: atomic numbers must be positive");
     }
     requireFinitePositiveRange(p.rho, p.A, p.C);
     Key key{std::min(p.z1, p.z2), std::max(p.z1, p.z2), p.A, p.rho, p.C};
     for (const Key &prev : keys) {
       if (prev.z1 == key.z1 && prev.z2 == key.z2) {
-        throw std::invalid_argument("BuckinghamPot: pair coefficients are given twice");
+        throw std::invalid_argument(
+            "BuckinghamPot: pair coefficients are given twice");
       }
     }
     keys.push_back(key);
@@ -158,6 +165,10 @@ void BuckinghamPot::forcePerAtom(const ForceInput &in, ForceOut *out,
 
 void BuckinghamPot::compute(const ForceInput &in, ForceOut *out,
                             const PerAtomOut *atoms) const {
+  if (cutoffPastHalfFace(in.box)) {
+    computeAllImages(in, out, atoms);
+    return;
+  }
   const auto nAtoms = static_cast<std::size_t>(in.nAtoms);
   double *F = out->F;
   StressAccumulator stress(in, out);
@@ -173,8 +184,9 @@ void BuckinghamPot::compute(const ForceInput &in, ForceOut *out,
     for (std::size_t i = 0; i < nAtoms; ++i) {
       const int t = typeOf(in.atmnrs[i]);
       if (t < 0) {
-        throw std::invalid_argument("BuckinghamPot: no coefficients for atomic number " +
-                                    std::to_string(in.atmnrs[i]));
+        throw std::invalid_argument(
+            "BuckinghamPot: no coefficients for atomic number " +
+            std::to_string(in.atmnrs[i]));
       }
       types[i] = t;
     }
@@ -186,23 +198,25 @@ void BuckinghamPot::compute(const ForceInput &in, ForceOut *out,
   }
   const double skin = mode == nlist::Mode::Stream ? 0.0 : m_cutoff / 5.0;
   const std::array<bool, 3> periodic{{true, true, true}};
-  nlist::updateCells(neighbours_, in.pos, nAtoms, in.box, m_cutoff, skin, nlist::Image::Round,
-                     mode, periodic);
+  nlist::updateCells(neighbours_, in.pos, nAtoms, in.box, m_cutoff, skin,
+                     nlist::Image::Round, mode, periodic);
 
   const Coeff *coeffs = m_coeff.data();
   const int *type = types.data();
   const bool uniform = m_uniform;
   const std::size_t nTypes = m_z.size();
   const double cutoff2 = m_cutoff2;
-  auto term = [=](std::int32_t i, std::int32_t j, double r2, double &energy_pair,
-                  double &fscale) {
-    const Coeff &c = uniform ? coeffs[0]
-                             : coeffs[static_cast<std::size_t>(type[i]) * nTypes +
-                                      static_cast<std::size_t>(type[j])];
+  auto term = [=](std::int32_t i, std::int32_t j, double r2,
+                  double &energy_pair, double &fscale) {
+    const Coeff &c = uniform
+                         ? coeffs[0]
+                         : coeffs[static_cast<std::size_t>(type[i]) * nTypes +
+                                  static_cast<std::size_t>(type[j])];
     if (!c.present) {
-      throw std::invalid_argument("BuckinghamPot: no coefficients for atomic numbers " +
-                                  std::to_string(in.atmnrs[i]) + " and " +
-                                  std::to_string(in.atmnrs[j]));
+      throw std::invalid_argument(
+          "BuckinghamPot: no coefficients for atomic numbers " +
+          std::to_string(in.atmnrs[i]) + " and " +
+          std::to_string(in.atmnrs[j]));
     }
     const double r = std::sqrt(r2);
     const double rexp = std::exp(-r / c.rho);
@@ -220,8 +234,9 @@ void BuckinghamPot::compute(const ForceInput &in, ForceOut *out,
   };
 
   double energy = 0.0;
-  nlist::sumPairs(neighbours_, nAtoms, kNoTeam, TeamFrom{kNoTeam, kNoTeam, kNoTeam}, cutoff2,
-                  nlist::Overlap::Poison, term, F, energy, stress.data(), atoms);
+  nlist::sumPairs(
+      neighbours_, nAtoms, kNoTeam, TeamFrom{kNoTeam, kNoTeam, kNoTeam},
+      cutoff2, nlist::Overlap::Poison, term, F, energy, stress.data(), atoms);
   // Coincident atoms poison the energy. A tiny r with C > 0 overflows
   // the attraction, and the force can be non-finite while the energy
   // is not.
@@ -230,7 +245,8 @@ void BuckinghamPot::compute(const ForceInput &in, ForceOut *out,
     finite = std::isfinite(F[k]);
   }
   if (!finite) {
-    throw std::domain_error("BuckinghamPot force is undefined for coincident atoms");
+    throw std::domain_error(
+        "BuckinghamPot force is undefined for coincident atoms");
   }
   out->energy = energy;
   stress.publish(in.box);

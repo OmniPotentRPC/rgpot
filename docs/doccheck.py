@@ -754,18 +754,19 @@ def _blank_bodies(text: str) -> str:
 
 
 # Headers whose types are not public: vendored sources, SIMD kernels,
-# metaprogramming traits and the UMA package unpacking helpers, which the
-# installed tree carries only because the libraries are header-only.
+# metaprogramming traits, the UMA package unpacking helpers and the readers of
+# ZIP and NumPy archives, which the installed tree carries only because the
+# libraries are header-only.
 # Programs the build produces; their reference entries describe a command line.
 PROGRAMS = ("potserv", "potserv_mpi", "rgpot-eval", "rgpot-lj", "rgpot-ipi-driver")
 
 CPP_INTERNAL_HEADERS = (
     "CppCore/rgpot/EMT/Asap/",
     "CppCore/rgpot/LongRange/pocketfft.hpp",
-    "CppCore/rgpot/MetatomicPot/vesin_compat.hpp",
-    "CppCore/rgpot/nlist/HalfShellDetail.hpp",
     "CppCore/rgpot/UmaPot/aoti_unpack.hpp",
     "CppCore/rgpot/UmaPot/aoti_execstack.hpp",
+    "CppCore/rgpot/ZipReader.hpp",
+    "CppCore/rgpot/NpzReader.hpp",
 )
 
 
@@ -2667,16 +2668,16 @@ COVERAGE_MARKERS = (
     ("docs/orgmode/reference/cpp_potentials.org", "-2.7114096242662238"),
     ("docs/orgmode/reference/cpp_potentials.org", "-5.217864006173226"),
     ("docs/orgmode/reference/cpp_potentials.org", "10.1103/PhysRevB.56.8542"),
-    ("docs/orgmode/reference/cpp_potentials.org", "-18.838135"),
+    ("docs/orgmode/reference/cpp_potentials.org", "-18.838135390353"),
     ("docs/orgmode/reference/cpp_potentials.org", "10.1088/0953-8984/16/27/003"),
     ("docs/orgmode/reference/cpp_potentials.org", "10.1080/00268978700101941"),
-    ("docs/orgmode/reference/cpp_potentials.org", "-43.959774"),
+    ("docs/orgmode/reference/cpp_potentials.org", "-43.959747952943"),
     ("docs/orgmode/reference/cpp_potentials.org", "10.1088/0965-0393/8/6/305"),
-    ("docs/orgmode/reference/cpp_potentials.org", "-17.284558"),
+    ("docs/orgmode/reference/cpp_potentials.org", "-17.284557780254"),
     ("docs/orgmode/reference/cpp_potentials.org", "10.1103/PhysRevB.31.5262"),
-    ("docs/orgmode/reference/cpp_potentials.org", "-16.204955"),
+    ("docs/orgmode/reference/cpp_potentials.org", "-16.204954992709"),
     ("docs/orgmode/reference/cpp_potentials.org", "10.1103/PhysRevB.39.5566"),
-    ("docs/orgmode/reference/cpp_potentials.org", "-17.440266"),
+    ("docs/orgmode/reference/cpp_potentials.org", "-17.440282094239"),
     ("docs/orgmode/reference/cpp_potentials.org", "10.1063/1.2162901"),
     ("docs/xckernel.md", "2608.26440"),
     ("docs/xckernel.md", "10.1063/5.0358101"),

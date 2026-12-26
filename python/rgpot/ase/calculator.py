@@ -17,15 +17,26 @@ only (F5). :meth:`calculate` and ``get_property`` mutate ``self.atoms``
 and ``self.results`` and must not run on two threads at once. The
 potential object underneath keeps one workspace per calling thread (F2).
 
-The bound kernels are fully periodic and take the minimum image of each
-pair. The calculator turns any ASE geometry into a kernel call that
-reproduces the infinite system:
+The bound kernels are fully periodic. On a cell at least twice the
+cutoff wide, each pair contributes its minimum image. On a narrower
+face, some kernels sum every image inside the cutoff, and others still
+keep one minimum image.
 
-- A cell whose perpendicular width along a periodic axis is not more
-  than twice the kernel cutoff is tiled into a supercell that is. The
-  energy is divided by the number of copies, and the forces (and
-  per-atom values) of the first copy are returned. Stress is intensive
-  and needs no correction.
+``tile_short_cells`` chooses the call. It defaults to true. The
+default turns an ASE geometry into a kernel call that reproduces the
+infinite system. ``tile_short_cells`` false does that only for a
+kernel that sums every image, not for one that keeps one minimum
+image:
+
+- With ``tile_short_cells`` true, a cell whose perpendicular width along
+  a periodic axis is not more than twice the kernel cutoff is tiled into
+  a supercell that is. The energy is divided by the number of copies,
+  and the forces (and per-atom values) of the first copy are returned.
+  Stress is intensive and needs no correction.
+- With ``tile_short_cells`` false, that short cell is passed through.
+  A kernel that sums every image matches the tiled result. A kernel
+  that keeps one minimum image does not. A kernel that refuses a short
+  cell raises.
 - Every periodic flag false is a cluster: the kernel receives a cubic box
   whose side is at least 100 Angstrom and at least the cluster extent
   plus twice the kernel cutoff, so a periodic image cannot enter the
@@ -75,6 +86,7 @@ _ASE_KEYS = {
 _CALCULATOR_PARAMETERS = {
     "numerical_stress",
     "stress_step",
+    "tile_short_cells",
 }
 
 # Names that are not derived from a class name. Every bound potential
@@ -283,8 +295,8 @@ def _kernel_cutoff(potential: Any) -> float:
     cell is not tiled. Otherwise the cutoff is ``native_cutoff()`` in
     nanometres, a ``cutoff`` property (``EAMTablePot``, ``ExprPot``,
     ``SumPot``) or ``config()["cutoff"]``. A kernel with none of these
-    raises ``ValueError``: a cutoff of 0 would skip the tiling a
-    minimum-image kernel needs and return the wrong energy in a short
+    raises ``ValueError``. Assuming 0 would skip tiling, and a
+    minimum-image kernel would then return the wrong energy in a short
     cell, without a message.
     """
     name = type(potential).__name__
@@ -309,8 +321,9 @@ def _kernel_cutoff(potential: Any) -> float:
     raise ValueError(
         f"cannot determine the cutoff of {name}: it has no cutoff property, "
         "native_cutoff() or config()['cutoff'], and no built-in entry. "
-        "Without it the calculator cannot tile a short periodic cell, so it "
-        "refuses the potential instead of assuming 0"
+        "Without it the calculator cannot tell whether a short periodic "
+        "cell should be tiled, so it refuses the potential instead of "
+        "assuming 0"
     )
 
 
@@ -524,6 +537,7 @@ class _Geometry:
         cutoff: float,
         kernel_periodic: bool,
         name: str,
+        tile_short_cells: bool = True,
     ) -> None:
         pos = _as_f64(positions, "positions").reshape(-1, 3)
         num = np.ascontiguousarray(np.asarray(numbers, dtype=np.int32))
@@ -535,7 +549,10 @@ class _Geometry:
         user_volume = _cell_volume(user_cell)
         self.volume = user_volume if user_volume > 0.0 else _cell_volume(box)
         self.n_atoms = int(pos.shape[0])
-        reps = _replicas(box, flags, cutoff) if kernel_periodic else (1, 1, 1)
+        # Default tiling keeps the supercell a minimum-image kernel needs.
+        # A kernel that sums every image can take the cell as given.
+        tile = bool(tile_short_cells) and kernel_periodic
+        reps = _replicas(box, flags, cutoff) if tile else (1, 1, 1)
         self.copies = reps[0] * reps[1] * reps[2]
         if self.copies > 1:
             pos, num, box = _tile(pos, num, box, reps)
@@ -644,6 +661,13 @@ class RgpotCalculator(Calculator):
         energy calls. Both are calculator parameters
         (``default_parameters``, ``set`` and ``todict``). ``set`` does
         not forward them to the potential constructor.
+    tile_short_cells:
+        When true (the default), tile a periodic cell whose perpendicular
+        width is not more than twice the kernel cutoff. When false, pass
+        that cell to the kernel. A kernel that sums every image matches
+        the tiled energy and forces. A kernel that keeps one minimum
+        image does not. The cutoff is the potential's, not an ASE default.
+        This is a calculator parameter, like ``numerical_stress``.
     """
 
     # Keep ASE's fallback on the class. Storing a bound method on the
@@ -657,6 +681,7 @@ class RgpotCalculator(Calculator):
     default_parameters = {
         "numerical_stress": False,
         "stress_step": 1e-6,
+        "tile_short_cells": True,
     }
     # The pure protocol may run concurrently. calculate() writes
     # self.atoms and self.results, so this name is not "calculate is
@@ -673,6 +698,7 @@ class RgpotCalculator(Calculator):
         *,
         numerical_stress: bool = False,
         stress_step: float = 1e-6,
+        tile_short_cells: bool = True,
         **kwargs: Any,
     ) -> None:
         pot_kw = {k: v for k, v in kwargs.items() if k not in _ASE_KEYS}
@@ -680,6 +706,7 @@ class RgpotCalculator(Calculator):
         self._potential, self._spec = _resolve_potential(potential, pot_kw)
         self._numerical_stress = bool(numerical_stress)
         self._stress_step = float(stress_step)
+        self._tile_short_cells = bool(tile_short_cells)
         Calculator.__init__(self, **ase_kw)
         if self.parameters is not None:
             if self._spec is not None:
@@ -689,6 +716,7 @@ class RgpotCalculator(Calculator):
             # potential spec so a config key cannot hide them.
             self.parameters["numerical_stress"] = self._numerical_stress
             self.parameters["stress_step"] = self._stress_step
+            self.parameters["tile_short_cells"] = self._tile_short_cells
         self._configure()
 
     def _configure(self) -> None:
@@ -716,12 +744,15 @@ class RgpotCalculator(Calculator):
     def set(self, **kwargs: Any) -> dict[str, Any]:
         """ASE ``set``. A changed potential parameter rebuilds the potential.
 
-        ``numerical_stress`` and ``stress_step`` stay on the calculator.
+        ``numerical_stress``, ``stress_step`` and ``tile_short_cells`` stay
+        on the calculator.
         """
         if "numerical_stress" in kwargs:
             kwargs["numerical_stress"] = bool(kwargs["numerical_stress"])
         if "stress_step" in kwargs:
             kwargs["stress_step"] = float(kwargs["stress_step"])
+        if "tile_short_cells" in kwargs:
+            kwargs["tile_short_cells"] = bool(kwargs["tile_short_cells"])
         pot_kw = {
             key: value
             for key, value in kwargs.items()
@@ -735,12 +766,17 @@ class RgpotCalculator(Calculator):
         if "potential" in pot_kw:
             raise ValueError("build a new calculator to change the potential kind")
         changed = Calculator.set(self, **kwargs)
-        if "numerical_stress" in changed or "stress_step" in changed:
+        if (
+            "numerical_stress" in changed
+            or "stress_step" in changed
+            or "tile_short_cells" in changed
+        ):
             parameters = self.parameters
             if parameters is None:
                 raise TypeError("calculator parameters are unset")
             self._numerical_stress = bool(parameters["numerical_stress"])
             self._stress_step = float(parameters["stress_step"])
+            self._tile_short_cells = bool(parameters["tile_short_cells"])
             self._configure()
             self.reset()
         if pot_kw and any(k in changed for k in pot_kw):
@@ -775,6 +811,10 @@ class RgpotCalculator(Calculator):
         import rgpot
 
         vars(self).update(state)
+        if not hasattr(self, "_tile_short_cells"):
+            self._tile_short_cells = True
+        if self.parameters is not None and "tile_short_cells" not in self.parameters:
+            self.parameters["tile_short_cells"] = self._tile_short_cells
         assert self._spec is not None
         name, params = self._spec
         self._potential = _build(getattr(rgpot, name), params)
@@ -902,6 +942,7 @@ class RgpotCalculator(Calculator):
             self._cutoff,
             self._kernel_periodic,
             self._name,
+            tile_short_cells=self._tile_short_cells,
         )
 
     def _finite_difference_stress(self, atoms: Atoms) -> np.ndarray:

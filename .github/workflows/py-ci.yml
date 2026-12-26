@@ -15,7 +15,6 @@ on:
       - "meson.build"
       - "meson_options.txt"
       - ".github/scripts/rgpot_reduced_build.sh"
-      - "third_party/vesin/**"
       - "CppCore/rgpot/fortran/**"
       - "CppCore/rgpot/rpc/**"
       - "CppCore/rgpot/PotHelpers.hpp"
@@ -37,7 +36,6 @@ on:
       - "meson.build"
       - "meson_options.txt"
       - ".github/scripts/rgpot_reduced_build.sh"
-      - "third_party/vesin/**"
       - "CppCore/rgpot/fortran/**"
       - "CppCore/rgpot/rpc/**"
       - "CppCore/rgpot/PotHelpers.hpp"
@@ -88,6 +86,8 @@ jobs:
       apt-packages: gfortran git libjpeg-dev zlib1g-dev
       setup-script: .github/scripts/rgpot_reduced_build.sh
       pytest-args: '-m "not rpc"'
+      linkcell-threads: "1"
+      linkcell-sanitize: thread
       images: '[{"name":"3.13t","image":"ubuntu:24.04@sha256:f610ab94648195aa356059f5b41d6085c9d4d903c072430cdd1af7bdb646106b","build_numpy":"true","bootstrap":"3.13.12"},{"name":"3.14t","image":"ghcr.io/nascheme/numpy-tsan:3.14t@sha256:f6dd658f1a155be35e27b182cac97c2a77c4b2d62bacb81753beaba725978149","build_numpy":"false","bootstrap":""}]'
 
   rgpot-typing:
@@ -107,7 +107,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
-      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Build the linkcell and minimage runtimes
         uses: ./.github/actions/linkcell
       - name: Fortran toolchain and test packages
@@ -121,7 +121,14 @@ jobs:
           python3 -m venv /tmp/rgpot-ci
           /tmp/rgpot-ci/bin/pip install -U pip
           /tmp/rgpot-ci/bin/pip install 'nanobind==3.1.0' 'numpy' 'ase>=3.23' \
-            pycapnp pytest pytest-timeout hypothesis
+            pytest pytest-timeout hypothesis
+          # The pycapnp wheel embeds a Cap'n Proto, and librgpot loads the one
+          # installed above. Both export the disposers of kj as unique symbols,
+          # which the dynamic linker binds to one copy, so an object of one
+          # copy is freed by the code of the other and the process aborts, also
+          # when both have the same version. Link pycapnp to the installed copy.
+          /tmp/rgpot-ci/bin/pip install --no-binary=pycapnp \
+            -C force-system-libcapnp=True pycapnp
           site=$(/tmp/rgpot-ci/bin/python -c 'import site; print(site.getsitepackages()[0])')
           export PYTHONPATH="${site}:${PWD}/tests/python"
           # pixi.toml pins meson >=1.10,<2. Apt's meson is older than the
@@ -160,6 +167,11 @@ jobs:
             --ignore=tests/python/test_ase_rpc.py \
             tests/test_rgpot_d2.py tests/test_rgpot_d4.py \
             tests/test_rgpot_sumpot.py \
+            --timeout=180 -o faulthandler_timeout=120
+          # On their own: they load the RPC client from the source tree in
+          # place of the installed one.
+          /tmp/rgpot-ci/bin/python -m pytest -q \
+            tests/test_rpc_noisy_energy.py tests/test_rpc_orbital_key.py \
             --timeout=180 -o faulthandler_timeout=120
 
   wheels:
@@ -285,7 +297,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Build cp312 and cp314t wheels
-        uses: pypa/cibuildwheel@056b871b4f3c060ea999c4bf9a7e41202d7d9f21 # v4.3.0
+        uses: pypa/cibuildwheel@adba99c781d3746d38b3a09b1cf797965bcb7fe6 # v4.3.0
         with:
           package-dir: ci/python-template/rust-core
           output-dir: wheelhouse

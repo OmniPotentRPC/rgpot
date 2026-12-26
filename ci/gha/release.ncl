@@ -4,7 +4,7 @@ let P = S.pins in
 {
   name = "Release",
   on = { push = { tags = ["v*"] } },
-  permissions = { contents = "write" },
+  permissions = { contents = "read" },
   concurrency = S.concurrency_cancel,
   env = { CI_TOOLS_ARTIFACT = "ci-tools-${{ github.sha }}-Linux" },
   jobs = {
@@ -200,6 +200,7 @@ let P = S.pins in
         (needs.publish.result == 'success' || needs.publish.result == 'skipped') &&
         (needs.publish-skip-rc.result == 'success' || needs.publish-skip-rc.result == 'skipped')
       "%,
+      permissions = { contents = "write" },
       "runs-on" = P.ubuntu,
       "timeout-minutes" = 10,
       steps = [

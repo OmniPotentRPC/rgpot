@@ -34,7 +34,9 @@ def atomic_number(symbol: str) -> int:
     """Atomic number of an element symbol."""
 
 def unit_conversion_factor(from_unit: str, to_unit: str) -> float:
-    """Multiplicative conversion factor between compatible unit expressions."""
+    """
+    Multiplicative conversion factor between compatible unit expressions. The letter case of a symbol counts: meV is 1e-3 eV, MeV is 1e6 eV. An unknown spelling raises ValueError.
+    """
 
 def echo_f64(values: Annotated[NDArray[numpy.float64], dict(order='C', device='cpu', writable=False)]) -> NDArray[numpy.float64]: ...
 

@@ -7,9 +7,571 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- towncrier release notes start -->
 
+## [4.0.0] - 2026-12-26
+
+[4.0.0]: https://github.com/OmniPotentRPC/rgpot/tree/v4.0.0
+
+### Breaking
+
+- A potential made for one element refuses every other element. `SWPot`, `EDIPPot`, `LenoskyPot` and `StillingerWeberSi` took any atom as silicon, and `EAMAlPot` took any atom as aluminium, so a germanium crystal or a silicon cell with one copper atom got the energy of pure silicon without a message. These calls now throw `std::invalid_argument` (`ValueError` in Python) with the atom, its element and the element of the potential, in single and batch calls, and for a listed atom in the staged calls of `StillingerWeberSi`. In C++, `forceImpl` and `energyAndGradient` still take a null species pointer, which names no element, so a caller that answers for the atoms itself can pass that; `operator()` and `forceBatch` refuse it.
+- The letter case of a unit symbol counts. The parser behind `rgpot.unit_conversion_factor`, `ForceInput.lengthUnit`, `ForceInput.energyUnit` and the units of a plugin read `MeV` as `meV`, so an energy in megaelectronvolt was wrong by a factor of 1e9 without a message; it also read `Nm` as a nanometre and `Ps` as a picosecond.
+  `MeV` is now 1e6 eV and `meV` 1e-3 eV. A symbol in another letter case (`MEV`, `EV`, `Nm`, `FS`, `a`) is an unknown unit, and the message names the accepted spelling.
+  Names such as `Angstrom` and `BOHR`, and the symbols `Ry`, `J`, `kJ`, `kcal` and `mol`, are still read in any letter case. The reference page on the architecture lists every accepted spelling.
+- `ORCACPot` and the `orca` arm of `rgpot::makePotential` load the session interface of orcac 0.1.1 or newer, and `subprojects/orcac.wrap` fetches the release archive of 0.1.2. A liborcac with the older struct interface is refused, and the message names the version that was found and the one needed.
+  `ORCACConfig.blocks` is an error when it is set. Its text belongs in `keywords`: a value that starts with `!` or `%`, or that has several lines, goes into the ORCA input as it is, so simple keywords beside a block need a line that starts with `!`.
+  `ORCACConfig.maxcore_mb` defaults to 1024 and writes a `%maxcore` line. The default was 0, which leaves the line out.
+  `ORCACConfig.method` may hold several words, and the `orca` arm no longer splits the method and the keywords, so ORCA gets the words in the order they were given.
+  The `orca` arm hands the whole `PotentialConfig` to the library. From `common` it takes the method, basis, charge and multiplicity that the arm leaves open, and the relativity keyword. A field of `common` that has no ORCA keyword (plane-wave cutoff, k-point mesh, smearing, SCF thresholds, dispersion) and any `commonPatch` are errors. All of these were ignored.
+  `ORCAParams.keepFiles` and the new `ORCACConfig.keep_files` keep the run directory. `keepFiles` was refused.
+- `TIP4PPot`, `SPCEPot` and `TIP4PPtPot` check the atomic numbers against their atom order: the hydrogens in pairs, then the oxygens, then the platinum. They read positions in that order whatever the atoms were, so two water molecules given as O, H, H, O, H, H had an SPC/E energy of 206.841 eV where 0.562 eV is right. Another order or another element now throws `std::invalid_argument`. `forceImpl` of `TIP4PPot` and `SPCEPot` still takes a null species pointer, and the caller then answers for the order.
+
+### Removed
+
+- `rgpot::nlist::orderedPairs` is gone. It listed one image of each pair in an orthogonal or triclinic cell and served no potential. `rgpot::nlist::build` gives a list with every image inside the cutoff, and `rgpot::nlist::Walk` the same pairs one row at a time.
+  `rgpot::nlist::NeighborList`, which `StillingerWeberSi::energyAndGradient` and `TersoffSiC::energyAndGradient` take, keeps the skin and the positions, cell and atom count of the last build. Its pair columns `lo`, `hi`, `dx`, `dy` and `dz` and the flag `use_stored` are gone, because neither kernel filled them.
+- rgpot does not compile or ship vesin any more. The installed headers `rgpot/vesin/vesin.h`, `rgpot/nlist/vesin_visit.hpp` and `rgpot/MetatomicPot/vesin_compat.hpp`, the CMake target `rgpot::vesin` and the Meson variables `vesin_dep`, `vesin_hdr_dep`, `vesin_int` and `vesin_f_dep` are gone. A project that compiles against vesin has to find it itself.
+  Pair search is linkcell, loaded at run time, and the minimum image wrap is minimage. The public neighbour query is `rgpot::nlist::build` in C++ and `rgpot/nlist/rgpot_nlist.h` in C.
+  A metatomic or UMA package that imports vesin still brings that wheel itself.
+
+### Added
+
+- `RgpotRpcCalculator` takes many frames in one call: `calculate_many` returns the energy and forces of each, and `calculate_hvp_many` the analytic Hessian-vector products. A batch pays for one round trip. On one machine 64 frames of 5 atoms take about 55 microseconds each instead of 240, with the same results. Any server that serves single calls serves a batch.
+- `potserv` computes several calls at once when its potential may have several instances in one process. Each running call has an instance to itself and the answers keep their bits. `--jobs N` limits the number of calls, `--jobs 1` computes them in turn as before, and by default they share the hardware threads.
+  Engines, `XTB`, `TBLite`, `GPR`, `QMCPACK`, `IPI`, `Metatomic` and `Uma` still compute one call at a time, and so does `potserv_mpi`.
+- `rgpot_engine_set_periodic` names the cell vectors a system repeats along, so a slab, a wire or a cluster runs through the engine interface without a hand-made vacuum. The periodic potentials of `libclassical_engine` follow it, and the Rust loader has `EnginePotential::set_periodic`. A handle that never sets it repeats along all three vectors as before. The engine ABI minor is 12.
+
+### Developer
+
+- A cancelled run of a pull request against `develop` no longer waits for a runner to do the `CI gate` job, so the run of the next push starts without waiting for it.
+- A weekly workflow runs the three commands of the global optimization tutorial, `ase-anneal-compare`, `pes-double-well` and `eon-min-landscape`, from the locked pixi environments. The first two build the checkout themselves and take `anneal` and `readcon` from their releases.
+- The CI job that compares the vendored `rgbind.hpp` with its source repeats the download when the server is briefly unavailable.
+- The CPMD pages describe in-process use. makePotential builds a
+  CPMDPot from the cpmd arm, and the example evaluates one system
+  with forceBatch. ORCA runs in the calling process. The embedding
+  page names the meson options that build the NWChem and CPMD
+  frontends. The schema page marks RpcEndpointConfig reserved and
+  unused, and describes how a client resets the CPMD engine.
+- The Python CI job links pycapnp to the Cap'n Proto that `librgpot` loads, so one copy of it is in the process.
+- The engine stub of the tests names its failing-jet backend in byte 6. Byte 4 already flags an explicit spin, so the GROMACS tests that set one were given the failing backend.
+- The text index `llms-full.txt` holds the note on cancelled pull request runs, so `doccheck generated` passes again.
+- The wraps of mopacc, qmcpackc and orcac fetch a release archive with its checksum in place of a git revision: mopacc 0.2.2, qmcpackc 0.2.4 and orcac 0.1.2.
+- `meson test` in a tree that was only configured builds the engine libraries and programs that a test loads by their path. With Meson 1.7 or later the run builds only what its tests depend on, so `lj_engine` and `external_potentials` failed there until a full `meson compile`. The tests of OpenMM, LAMMPS, PLUMED, GROMACS, nblib and i-PI name the targets they load in the same way.
+
+### Changed
+
+- Energies and forces take less time in a sheared cell whose cutoff is several cell edges long. librgpot reads each row of the linkcell grid in one walk; it read a row in parts of 64 images, and the library starts every part at the head of the row. On one thread `LJPot` with its default cutoff of 15 takes 0.030 s per call instead of 0.29 s for 32 atoms, and 0.25 s instead of 3.1 s for 256 atoms. A stored list of 864 copper atoms is built in 3.4 ms instead of 4.6 ms. The results are the same.
+- The C++ soversion of `librgpot` is 12, and a program compiled against 3.10.0 has to be compiled again. It does not load `librgpot.so.12`. `ORCACConfig` has the new field `keep_files`, and the exported `ORCACPot` constructor takes that struct by value. `nlist::NeighborList` has no pair columns, so it and `TersoffSiC`, which holds one, are smaller.
+- `RgpotRpcCalculator` hands positions, atomic numbers and forces to pycapnp as one buffer instead of a list of Python numbers. An energy and force call for 10,000 atoms on a potential that does nothing takes 1.0 ms instead of 6.0 ms. The results are the same.
+- `RgpotRpcCalculator` reads the capabilities of the server when it connects and keeps them, in place of a request before every energy and force call. It reads them again before each stress, before it refuses forces, after a failed call, and when a reply does not fit them, so a server that is configured again behind the connection is noticed. A call for 5 atoms on a potential that does nothing takes 0.22 ms instead of 0.35 ms. The results are the same.
+
+### Fixed
+
+- A CMake project finds an rgpot that was built with Highway, which is the default. The installed package named `hwy::hwy` and did not look for it, so `find_package(rgpot)` failed. The package also asks for C++20, which the headers use.
+- A periodic cell with a negative edge and other entries that are tiny but not zero, as a rotation by 180 degrees leaves them, no longer loses neighbours. The image indices of such a cell had the wrong sign, and pairs across its faces were dropped.
+- A periodic cell written with very slanted vectors gives the energy, forces and stress of the same lattice in short vectors, at the same cost. `rgpot-eval LJ` on four atoms with the vectors `b + 17 a` and `c + 5 a - 11 b` used all the memory of the machine and was killed, and Sutton-Chen, EMT and the tabulated EAM refused slanted forms of cells that they accept in short vectors. Every neighbour search now works in the vectors with the widest face spacings, and image indices are still those of the caller's cell.
+  A cell that no choice of vectors makes usable is refused before memory is allocated: one whose vectors are so slanted that rounding hides the lattice, and one with more than 2^20 images of an atom within the cutoff.
+- On Linux the installed `rgpot-lj`, `rgpot-ipi-driver` and `rgpot-mdi`, `librgpot_cuh2` and the engine plugins that link `librgpot` start with no `LD_LIBRARY_PATH`. `meson install` left them without a run path, so they stopped with `librgpot.so.12: cannot open shared object file` in any prefix the system does not search. The run path is relative, so a prefix can be moved.
+- Several threads can make, use and free OpenMM potentials and sessions at the same time.
+  Each new `rgpot_openmm_potential` loaded the OpenMM plugins again without a lock, which corrupted the heap when two threads did so together and registered every platform once more.
+- The Ewald and particle-mesh sums of `CoulombPot` and the charges of the in-tree D4 no longer lose accuracy in a cell written with slanted vectors. Their fixed number of wave vectors or mesh points was counted along the vectors as written: for four ions with `b + 17 a` in place of `b` the energy was wrong by 1.2 eV, without an error. The sums now use the shorter vectors of the same lattice, with each mesh count kept for the vector of the same rank in length. The periodic MBD gave the right energy and now takes the same time in every form of a cell.
+- The PLUMED page says that a cluster that crosses a face of the box needs `WHOLEMOLECULES` before `RGPOT ... NOPBC`.
+- The edit link on each manual page opens its Org source. Generated reference pages without an Org chapter omit the link.
+- The example clients `pyclient.py`, `py_parclient.py`, `py_comp_multiprocess.py` and `py_mpi_comp.py` run again. They set an atom count that a request no longer has, so the first ended in an error and the others timed failed calls.
+- The unit parser reads a token as a number only when all of it is one. `eV/2angstrom` was half an electronvolt, `nanoseconds` gave NaN and `0x10*eV` 16 eV; each is now refused as an unknown unit.
+  Whitespace no longer joins two symbols, so `m s` is an error and no millisecond, and a conversion factor of zero or infinity is refused.
+- The unit parser takes the bohr, the hartree, the rydberg, the dalton, the electron mass and hbar from CODATA 2018, like the compile-time constants of `rgpot/units.hpp`.
+  Its table held the CODATA 2022 values with the digits of their uncertainty appended, so `unit_conversion_factor("bohr", "angstrom")` differed from `BOHR_TO_ANGSTROM` by 7e-10 of the value and a conversion from dalton was off by 1.4e-9.
+  `KB_EV` now has all digits of the exact constant.
+- `D3Pot` and `D4Pot` answer the system of their last good call again after they refused another one, such as two atoms at one point. Every call for that system failed with "Dispersion model is missing" until a third system came.
+- `MEAMPot`, `LJClusterPot` and `D2CpmdPot` throw `std::invalid_argument` for a coordinate that is NaN or infinite. They left the atom out and returned the energy of the others.
+- `MetatomicPot` evaluates a slab or a wire, a cell in which one or two rows are zero. Such a cell failed with `a periodic box has zero volume`.
+- `RgpotRpcCalculator.calculate` replaces `results` as a whole. A direct call that did not ask for a stress left the stress of the previous geometry there.
+- `RgpotRpcCalculator` no longer folds a wide structure without a cell onto itself. It sent every such structure in a 100 Angstrom cube, so a kernel that takes the nearest image saw atoms more than 50 Angstrom apart as closer: a chain of 99 Angstrom was wrong by 282 eV on `Morse`. The box now grows with the structure, and a slab or a wire with a lattice vector missing keeps its periodic vectors. Structures narrower than 50 Angstrom are sent as before.
+- `TBLitePot` builds its structure again when the atoms differ from those of the last call. It moved the first system to the new positions instead, so a CO molecule after a water molecule had an energy of -156.2 eV where -183.2 eV is right, and a system with fewer atoms was read past its end. `potserv` with a `TBLite` type gives one instance the systems of every client.
+- `TBLitePot` computes a molecule when the box is all zero and refuses a singular cell. Either one ended the process, so one client could stop a `potserv` with tblite.
+- `potserv` and `potserv_mpi` exit with 1 and the reason when another program holds the port. A server of one call at a time said "Server running on port N" first and then aborted.
+- `rgpot::ZBLPot` refuses an atomic number below 1 and names the atom. An atomic number of 0 left the atom without any repulsion, and a negative one made the energy NaN.
+
+
+## [3.10.0] - 2026-12-23
+
+[3.10.0]: https://github.com/OmniPotentRPC/rgpot/tree/v3.10.0
+
+### Read this before you upgrade
+
+**Every version before 3.10.0 gave wrong energies, forces and stresses for small periodic cells, without a message.**
+The potentials in the table took only the nearest image of each pair, or left out the images of an atom itself.
+A result can be wrong when two opposite faces of the cell are closer together than twice the cutoff, and nearly every unit cell of a crystal is that small.
+Compute such results again, and also what you derived from them, for example lattice parameters, elastic constants and phonons: the four-atom cell of platinum gave a lattice parameter of 4.097 Angstrom with `MorsePot`, and it gives 3.881 Angstrom now.
+
+`EAMPot` and the water potentials read only the diagonal of the cell, so they were also wrong in every tilted cell.
+The water potentials left out the Lennard-Jones term of two molecules when their oxygens are inside the cutoff and their centres are not, which is a few 1e-5 eV for one pair in a cell of any size.
+In all other cells the numbers stay the same.
+
+`RgpotCalculator` in Python tiles small cells since 3.7.0, so its results were right.
+The C++ classes, the C interface, the RPC server, the Python classes without the calculator, and the PLUMED, GROMACS and LAMMPS plugins passed the cell on as it was.
+The result cache does not return an old value of these potentials.
+
+| Potential | Atoms in the cell | Cell, Angstrom | 3.8.0, eV | 3.10.0, eV | Wrong since |
+| --- | --- | --- | --- | --- | --- |
+| `LJPot`, 0.0104 eV, 3.4 and cutoff 10 Angstrom | 4 Ar | cubic 5.26 | -0.0573 | -0.3262 | 1.0.0 |
+| `MorsePot` | 4 Pt | cubic 3.92 | -3.7881 | -23.1616 | 3.0.0 |
+| `CuH2Pot` | 4 Cu, 1 H | cubic 3.615 | -13.2127 | -14.1540 | 3.0.0 |
+| `EAMAlPot` | 4 Al | cubic 4.05 | -11.9638 | -13.4029 | 3.0.0 |
+| `FeHePot` | 2 Fe | cubic 2.87 | -6.2410 | -8.0105 | 3.0.0 |
+| `SWPot` | 2 Si | tilted 2.95 | -3.8591 | -1.2796 | 3.0.0 |
+| `LenoskyPot` | 2 Si | primitive cell of 5.431 | -8.9862 | -9.2023 | 3.0.0 |
+| `EDIPPot` | 2 Si | primitive cell of 5.431 | -9.2770 | -9.2662 | 3.0.0 |
+| `TersoffPot` | 2 Si | tilted 2.95 | -4.2525 | -4.1725 | 3.0.0 |
+| `EAMPot` | 4 Al | cubic 4.05 | -5.1856 | -12.0762 | 3.5.0 |
+| `TIP4PPot` | 8 water molecules | cubic 6.35 | -11.4297 | -2.6465 | 3.5.0 |
+| `SPCEPot` | 8 water molecules | cubic 6.35 | -8.5036 | -1.7130 | 3.5.0 |
+| `TIP4PPtPot` | 4 Pt, 1 water molecule | 3.92 x 3.92 x 20 | 0.1673 | 0.2410 | 3.5.0 |
+| `SuttonChenPot`, gold, cutoff 8 Angstrom | 4 Au | cubic 4.08 | -10.1864 | -15.0732 | 3.6.0 |
+| `StillingerWeberSi` | 2 Si | primitive cell of 5.431 | -2.1502 | -8.6374 | 3.6.0 |
+| `TersoffSiC` | 1 Si, 1 C | primitive cell of 4.36 | -3.9095 | -12.2707 | 3.6.0 |
+
+The atoms are slightly displaced from their sites.
+Apart from the first two rows, the coordinates and reference values that were computed without rgpot are in `CppCore/tests/data/image_sums/`.
+`WaterHPot` still takes the nearest image of each site, so it needs a cell that is large against the water cluster; `D2CpmdPot` takes the nearest image because CPMD does.
+
+**A Gaussian-process model works when it is fixed; one that learns from its calls is refused.**
+`rgpot::GPRPot`, `potserv <port> GPR` and `libgpr_model_engine` evaluate a model that was trained before.
+`GprParams.oracle` asks for a model that learns, and it is refused with `std::invalid_argument`.
+That mode waits for a gpridge release with the repaired learning engine; no release has it yet.
+
+### Added
+
+- Added zero-telemetry Meerkat adoption statistics (`/stats` page and weekly workflow) and method-aware Rust/Python runtime citation hooks (`citations.toml`).
+  A Python process that called `evaluate_metatomic` lists the works to cite on stderr when it exits.
+  `NO_CITE=1`, `RG_NO_CITE=1` or `RGPOT_NO_CITE=1` turns that notice off, and `rgpot.citation_bibtex()` returns the BibTeX entries.
+- CuH2Pot publishes the Cauchy stress when a stress is requested.
+  The tensor is the strain derivative of the copper-hydrogen energy,
+  in eV per cubic Angstrom. A force-only call leaves the stress unset.
+  rgpot_cuh2_force_ws keeps its seven-argument signature, and the new
+  entry rgpot_cuh2_force_strain_ws takes the strain output.
+- EAMAlPot publishes the Cauchy stress when compute_stress is set.
+  A force-only evaluation still returns energy and forces only.
+- FeHePot publishes the Cauchy stress when compute_stress is set.
+  A force-only evaluation still returns energy and forces only.
+- LJClusterPot publishes an opt-in Cauchy stress for its unwrapped pairs,
+  in eV/Angstrom^3, when the cell volume is positive. A missing or
+  singular cell still leaves has_stress at 0. A force-only call keeps
+  the same energy and forces. caps().periodic stays false.
+- The Python ThreadSanitizer workflow exports `RGPOT_LINKCELL_THREADS`.
+  The workflow default is blank, and the rgpot ThreadSanitizer job passes `1`.
+  Unset or blank makes no `lc_set_threads` call.
+  A positive integer is the thread count.
+  `1` runs each linkcell search on the calling thread.
+  `0` is still passed.
+  Linkcell treats `0` as unset, so the default pool comes back.
+  A library with no `lc_set_threads` is refused.
+  A negative integer is stored as one caller thread.
+  Any other value refuses the library.
+- The potserv capabilities message now says whether a potential applies
+  periodic boundaries.
+  The ASE RPC calculator refuses stress on a fully periodic cell when that
+  value is unsupported.
+  When a server predates the field, the client reads the missing field as
+  unknown, and a stress request on a fully periodic cell is still sent when
+  the server reports the stress operation.
+- `EamTable::zhou_cu` builds the Zhou, Johnson and Wadley copper potential (Phys. Rev. B 69, 144113 (2004)) without a file: its analytic pair, density and embedding functions, with a quintic switch closing the pair and density between 5.0 and 5.5 Angstrom, are sampled into a one-element setfl table and read like one. `zhou_cu_pair`, `zhou_cu_embedding` and `zhou_cu_setfl` expose the functions and the table text.
+- `RgpotCalculator` takes `tile_short_cells`, which defaults to true.
+  A periodic cell whose perpendicular width is at most twice the cutoff is tiled when the flag is true.
+  Set the flag false to pass that cell to the kernel.
+  Pair kernels that sum every image then match the tiled energy and forces.
+  The cutoff remains the one the potential publishes.
+- `rgpot-ipi-driver` can serve a potlibc catalog id.
+  `--pot "potlibc id h3lsth"` evaluates that surface through
+  `libpotlibc_engine.so`.
+  `RGPOT_POTLIBC_ENGINE` names the engine file.
+  A name with no slash or backslash, including `C:name.dll`, is refused before the
+  file is opened, and `POTLIBC_PLUGIN_DIR` is not used instead.
+  On Windows the host opens `potlibc_engine.dll` and then `libpotlibc_engine.dll`,
+  and a file that does not load does not hide the next.
+  A `POTLIBC_PLUGIN_DIR` of `C:` stays drive-relative.
+  A directory that starts with `\\?\` is joined with a backslash.
+  A Windows path of that form still opens when it is longer than 260 characters.
+  `POTLIBC_PLUGIN_DIR` is where potlibc finds `libpotlibc-<id>.so`.
+  When that variable is set, potlibc ignores its install directory.
+  A missing plugin or an unknown id is an error.
+  A positive `--cutoff` with potlibc is an error.
+  That potential publishes cutoff 0 and is not periodic, so the cutoff would tile
+  the cell and change the energy.
+- `potserv` names the `PotentialConfig` arm that its backend takes in the `configKinds` list of its `getCapabilities` reply, for example `nwchem`. The list is empty for a backend that takes no arm.
+- The Rust engine loader returns the engine's uncertainty estimate: `EnginePotential` and `EngineSession` have `force_with_variance` and `force_batch_with_variance`, which return an `EnginePrediction`.
+  The handle of `EnginePotential::into_potential` writes that estimate to `output->variance`; it used to write 0.
+- `rgpot::makePotential` builds an `rgpot::GPRPot` for the `gpr` arm of a `PotentialConfig` whose `GprParams.model` names a fixed model; it used to refuse the arm.
+  A `gpr` arm that sets `oracle`, which asks for a surrogate that learns from its calls, or that sets a field of that mode beside `model`, throws `std::invalid_argument` with the name of the field.
+- `libgpr_model_engine` serves the fixed Gaussian-process model of a `GprParams`
+  message through the engine ABI, with the variance of each energy, batches and
+  the analytic Hessian-vector product.
+  A message that sets `oracle` is refused.
+- `rgpot::GPRPot` (`rgpot/GPRPot/GPRPot.hpp`, `PotType::GPR`) evaluates a
+  Gaussian-process model of a potential energy surface through `libgpridge`. It
+  restores a trained state that gpridge wrote (`gp-state.npz`) or fits a model to
+  a NumPy archive or to rows in memory, and returns the energy, the forces, the
+  variance of the energy, Hessian-vector products and the Hessian. The library is
+  opened at run time from `GPRConfig::library_path`, `GPRIDGE_LIBRARY` or the
+  loader path, and has to speak C ABI 1.26 or a later 1.x, which gpridge 1.0.0
+  and every later release does. A missing library, another ABI, an unusable file,
+  an element outside the training set, other atoms and a geometry far from every
+  training row throw `rgpot::GPRError` with a `GPRErrorCode`; a configuration that
+  contradicts itself throws `std::invalid_argument`.
+- The `gpr` arm of `PotentialConfig` can name a fixed Gaussian-process model in the new `GprParams.model`: a trained state of gpridge or an archive of energies and gradients, with the options of the fit.
+  `GprParams.enginePath` names the engine library of the learning surrogate.
+  The documentation of `GprParams.sigmaHiFactor` and of `RgpotEngineGprGate` names positive infinity as the value that sets no upper bound; the default stays 20.
+- `potserv <port> GPR` serves a Gaussian-process model through `libgpridge`.
+  `configure` takes the `gpr` arm of a `PotentialConfig`, and each accepted call
+  replaces the model; `potserv <port> GPR:<path>` restores a trained state of
+  gpridge at the start. The reply of `calculate` carries the standard deviation of
+  the predicted energy in `PotentialResult.energyUncertainty`. A library that is
+  missing or speaks another ABI, a setting that the model cannot honour and a
+  geometry that it does not cover are errors that name the reason.
+
+### Developer
+
+- A failed Catch2 listing joins stdout and stderr with a newline before it looks
+  for a wine client error.
+  The reported failure uses that same join.
+  Library, CLI and crate behaviour are unchanged.
+- API links highlight declarations in the manual without jQuery. The footer links the search methods, usage reports and Snapper's one-sentence reading mode.
+- Action pins move to setup-pixi v0.11.3, install-action v2.91.1, gh-release
+  v3.0.6, doc-previewer v1.0.0 and setup-msys2 v2.34.0.
+  Generated workflows come from the Nickel sources.
+  Hand-maintained workflows move to checkout v7.0.1, setup-python v7.1.0,
+  upload-artifact v7.0.2, meerkat v0.4.3 and gh-action-pypi-publish v1.14.3.
+  The cibuildwheel pin stays on v4.3.0.
+  Only the recorded form of that pin changed.
+- CppCore/meson.build keeps the mingw wrap link flags in one string.
+  meson format rejected those flags when the string was split.
+  The linker flags are unchanged.
+  Library, CLI and crate behaviour are unchanged.
+- Document each public citation item in `rgpot-core`.
+  The doc inventory can then see those items.
+  Library, CLI and crate behaviour are unchanged.
+- Documentation examples that link a static librgpot also link rocksdb when
+  another program in the build does.
+  The shortest link line meson recorded can omit rocksdb, and Mach-O then leaves
+  the cache object undefined.
+  Library behaviour is unchanged.
+- Documentation snippets that link a static librgpot on Darwin name librocksdb.a
+  after that archive. -lrocksdb selects the dylib, whose C++ symbols are private,
+  so the cache object stays undefined. snappy, lz4, zstd, zlib, and gflags follow
+  the archive.
+- EAMCellPotTest is compiled with contraction off, the same way as the EAM
+  library.
+  The recorded triclinic energy and force hash stay in the comparison, and a
+  stress request must match the force-only result.
+  On Apple clang the general triclinic cell was 9 ulps and one force hash away,
+  and the positions are a product in the test.
+- EMTPotTest is compiled with contraction off, the same way as the EMT library.
+  The triclinic stress plateau factor stays 2.
+  On Apple clang the 1e-5 step was 1.31e-9 relative, 2.12 times the best other
+  step, while that test was still fused.
+- Embedding, C++ support and Python API pages are reflowed.
+  The words on those pages are unchanged.
+  Library, CLI and crate behaviour are unchanged.
+- LongRangeTest adds unit terms to 1e16 through `rgpot::lr::Neumaier`, which keeps what a plain sum loses.
+- LongRangeTest judges the strain-step sweep by an O(h^2) drop and a roundoff
+  floor.
+  The 1e-3 to 1e-4 ratio and the 1e-4 to 1e-5 ratio must sit in [50, 200], a
+  factor of two around the 100 of a tenfold step.
+  The smallest error of the five steps must sit at or below 4096*eps/(2*h) at
+  h=1e-6, which is 4.55e-7.
+  Each stress component is compared relative to its own magnitude, so on the
+  smallest component of the Ewald cluster, about 0.01 of the energy density, that
+  bound is about 40 ulps of the energy.
+  The measured error there is about one ulp.
+  The old check asked the 1e-5 step to stay within 1.25 of the best other step.
+  On Apple clang the Ewald 1e-5 error is 7.59e-9 and the best other error is
+  5.99e-9, which misses that factor.
+  The absolute Ewald and SPME tolerances are unchanged.
+- Migrated remaining design notes to Org-mode, removed `myst_parser`, published `robots.txt` and `llms.txt` via Sphinx `html_extra_path`, and updated GitHub Actions artifact pins.
+- Potential libraries whose compile arguments already carry the contraction-off
+  list compile with that list once.
+  Engine targets that take pot_spec receive the same list from that dependency.
+  CMake neighbour objects keep one copy of the list: the source property when a
+  full build set it, and the target options when it did not.
+  Library, CLI and crate behaviour are unchanged.
+- The ASE short-cell comparisons name the tolerances they already used.
+  Those bounds are not wider.
+  Library behaviour is unchanged.
+- The CppCore/tests/registry.txt comment for MdProjectedLangevinTest
+  states how meson, CMake and the coverage script scale its timeout.
+  The meson.build and test comments point to that entry and state only
+  that RGPOT_COVERAGE cuts the free-energy case to a quarter of its
+  steps.
+- The EAM cell-list bit compare uses the kernel exponential, the same
+  function the potential evaluates, so the last bit does not follow the
+  C library's exp.
+  EamExpEq checks that exponential on its own: a digest of its result bits,
+  its error against long double, and its distance from the C library's exp.
+  Library, CLI and crate behaviour are unchanged.
+- The EMT allocation tracker test locks an atomic flag instead of a
+  mutex. operator delete is noexcept, and locking a destroyed mutex
+  throws system_error on MSYS2 winpthreads after the test has passed.
+- The Lennard-Jones one-atom image walk and the GROMACS and OpenMM skew check
+  share one cell decision.
+  An orthorhombic cell, a non-finite entry, a zero row, a non-finite row sum
+  and a row-normalized determinant at or under 32 times epsilon keep the same
+  accept or reject result.
+  Library behaviour is unchanged.
+- The MSYS2 MINGW64 and mingw-w64 wine CI jobs build in release mode.
+  A HessianTest timeout at -O0 is the suspected reason.
+  NeighbourLayerTest is in that same suspected group. The jobs lose
+  their -O0 coverage.
+- The MinGW wine job runs the MEAM stress bench error check through the exe wrapper.
+  Wine tests run through ci/gha/wine_wrapper.sh, which writes the program stdout and stderr after wine returns.
+  A SIGTERM during that run writes the same streams and exits with wine's status, or with 128 plus the signal.
+  A finished test waiting on a pipe that wineserver still holds is the suspected hang this avoids.
+  Library, CLI and crate behaviour are unchanged.
+- The ORCA factory test on Apple expects liborcac.dylib in the loader error.
+  That is the candidate the Apple build tries. liborcac.so.1 is the Linux soname
+  and is not on the Apple list.
+  Library behaviour is unchanged.
+- The OpenMP crossover provenance cases timeout is 120 seconds, up from
+  the 30 second default. The projected Langevin sampling test timeout is
+  480 seconds, up from 240. macOS CI killed both at the old limits.
+  Library, CLI and crate behaviour are unchanged.
+- The OpenMP crossover provenance tests set MSYS to noglob before
+  calling git. The MSYS runtime otherwise turns HEAD^{tree} into
+  HEAD^tree, and rev-parse exits 128.
+- The build comments and the build options page now limit the MSVC
+  contraction claim to Visual Studio 2022 and later.
+  The fp-contract probe does not handle earlier cl.
+  Library, CLI and crate behaviour are unchanged.
+- The calculator-group export probe on Apple no longer dlcloses the main
+  executable. dlclose of the handle from dlopen of the main program unmapped it.
+- The large skewed-cell neighbour reference walks its pairs on four threads when
+  the compiler is MSVC and OpenMP is on.
+  That build folds each pair with the software fused multiply-add, and one thread
+  was spending minutes on the walk.
+  A public windows-2022 runner has four vCPUs, which is the team size.
+  GCC and Clang builds keep the serial walk.
+  The pairs and the comparison are unchanged.
+  Library, CLI and crate behaviour are unchanged.
+- The linkcell build reads `RGPOT_LINKCELL_SANITIZE`.
+  Empty, the default, keeps the release library.
+  `thread` rebuilds that library with `-Zsanitizer=thread` and `-Zbuild-std`.
+  `__tsan_*` stays undefined and binds to the interpreter runtime.
+  The rgpot ThreadSanitizer job sets the value to `thread`.
+  Any other value stops the build.
+  `thread` leaves OpenMP off unless `LINKCELL_OPENMP` is set.
+- The manual links the potential registry, BibTeX entries, the eOn methods collection and release statistics.
+- The meson and CMake test registry job runs the floating-point parity
+  checker's self-check before either build is configured.
+  The check exercises the flag parser that comparison trusts.
+  Library, CLI and crate behaviour are unchanged.
+- The mingw-w64 wine tests that link libgomp statically join every libgomp
+  worker before the test program returns.
+  A shrinking team releases its extra threads without waiting.
+  ExitProcess can end one of them while it still holds the winpthreads
+  thread-list mutex, and the destructor of libgomp-1.dll then does not
+  return.
+  The C++ unit tests, the Fortran gather tests, the nlist programs,
+  meam_c_entry, the plugin tests, lj_eval and the pot-spec tests link it
+  that way.
+  test_engine, test_external_potentials and the C++ layout test keep their
+  existing link.
+  Each loads a DLL that imports libgomp-1.dll, so a static libgomp in the
+  executable would be a second runtime, and the linker wrap of
+  pthread_detach cannot reach the call inside that DLL.
+  Programs that load librgpot are unchanged.
+  Library behaviour is unchanged.
+- The neighbour-layer test timeout is 720 seconds, up from 360.
+  An unoptimized macOS build finished the same test in about 280 seconds, and the
+  360 second limit killed the slower runs.
+  Library behaviour is unchanged.
+- The projected Langevin test comment names the timeout= atom in CppCore/tests/registry.txt, and meson scales that timeout when a sanitizer is on.
+- The registry check retries a Catch2 --list-tests run that dies with a wine
+  client error.
+  A wineserver drop on the mingw-w64 job is transient.
+  The listing is tried up to three times, with a short pause.
+  Any other failure is still reported on the first try.
+  Library, CLI and crate behaviour are unchanged.
+- The release prepare commit check starts after the newest landed subject that has no type separator.
+  A range from the pull request base and a range from the latest tag both include that subject.
+- The rgpot export check does not apply the shared-library symbol count to a
+  static archive. nm on a Mach-O archive lists every global, including names a
+  dylib would hide, so the count of 79 does not describe that file.
+  The leak checks still run.
+  Library behaviour is unchanged.
+- The shared `py-wheels` workflow defaults to the `macos-15` runner image instead of `macos-14`, which GitHub Actions retires on November 2, 2026.
+  The `wheels` workflow and the C++ layout check request `macos-15` as well.
+- The static calculator-group probe reads its three C symbols with dladdr on the
+  addresses the test already links.
+  A null dladdr name is not streamed: libc++ builds that stream with strlen. dlsym
+  on RTLD_MAIN_ONLY still faults in dyld before any assertion.
+- The tblite unit test timeout is 180 seconds, up from the 30 second default.
+  The strain-derivative stress comparison is unchanged.
+  Library, CLI and crate behaviour are unchanged.
+- The test list parity selftest passes a CTest configuration when
+  the build records configuration types. The JSON listing then keeps
+  a test whose name contains spaces on a multi-config generator.
+  A Ninja Multi-Config probe covers that listing. When the listing
+  has no command for a test, the registry comparison reads it from
+  that configuration's branch of the CTest file, not NOT_AVAILABLE.
+  Library, CLI and crate behaviour are unchanged.
+- Wheel and documentation-comment workflows declare contents read.
+  The publish job keeps id-token write for a later switch to trusted publishing.
+  It still uploads with the PyPI token.
+  The preview job keeps actions read, issues write and pull-requests write.
+  The meerkat pin comment names release v0.4.3.
+  CI tool setup names rust-cache v2.9.2 and upload-artifact v4.6.2.
+  The Rust toolchain action comment names the 2026-10-01 snapshot.
+  The snapshot has no release tag.
+  Cocogitto stays on 7.0.0, with the unpinned install fallback removed.
+- `doccheck inventory` looks for the file of a module declared in `foo.rs` under `foo/`, as Rust does.
+  The inner doc of `rgpot-core/src/eam_table/zhou.rs` now counts for `eam_table::zhou`.
+  Library, CLI and crate behaviour are unchanged.
+- `deny.toml`, `rustfmt.toml` and `.editorconfig` hold the dependency, format and editor rules.
+  `cargo deny check` passes with one named exception, the capnp advisory RUSTSEC-2025-0143.
+- The UMA package loader and the golden tests read ZIP and NumPy archives through one pair of headers, `ZipReader.hpp` and `NpzReader.hpp`.
+  The NumPy reader checks the CRC-32 of each member and names the archive and the array in its errors.
+  Library, CLI and crate behaviour are unchanged.
+- The native MSYS2 job of the CI builds in the UCRT64 environment. MSYS2 ships no gfortran and no Eigen for MINGW64.
+- The dispatch of Hessians and of Hessian-vector products in `rgpot-core` carries the callback in the resolved request, so no path through it can panic.
+  `PotentialImpl::new` builds its handle without a fallible conversion.
+- The generated page of the Cap'n Proto schema shows the default of an annotated field without its annotations, and a journal reference stays on one line.
+- `AotiPublicationTest` pauses between two reads under Wine, which cannot replace a file that is open. Without the pause its reader could keep a writer out until the deadline.
+- `ci/gha/wine_wrapper.sh` exits with 128 plus the signal after a SIGTERM or a SIGINT, on every shell. With bash as `/bin/sh` it could exit with 255.
+
+### Changed
+
+- `Cargo.lock` takes `serde_json` 1.0.157 and `tokio` 1.54.2, which close the advisories RUSTSEC-2026-0386, -0649, -0650 and -0659.
+- `Potentials.capnp` and `common.capnp` follow rgconf 0.4.0, which only adds to them.
+  New are the `eamTable` arm of `PotentialConfig` with `EamTableParams`, `PotentialConfig.ranksPerImage`, `PluginPotentialParams.paramsPath` and the fields of `LammpcMdPatch`; `protocolMinor` is 7.
+  No potential of rgpot reads them yet, and `rgpot::makePotential` refuses an `eamTable` arm by name.
+  In the Rust module of the `schema` feature, the `Which` of `PotentialConfig` has two more variants than in 3.8.0, `Qmcpack` and `EamTable`, so a `match` on it without a wildcard arm needs both.
+- Upgrade `rgpot-pair` to `rgsafemath-core` 0.10.1 and add a zero-instruction `round_barrier` and function-scoped Clang contraction pragma to `rgpot::lr::Neumaier` (`CppCore/rgpot/LongRange/Compensate.hpp`) so `-O3` inlining stays active under `-ffp-contract=fast` while preserving exact Neumaier compensation.
+- `rgpot.lammps.FixExternal` raises `ValueError` on a periodic LAMMPS box
+  when `virial="auto"` and the potential reports `caps()["periodic"]` as
+  false, for example `rgpot.LJClusterPot` or `rgpot.D3Pot`. Such a
+  potential sums no periodic image, so its stress would drive `fix npt`
+  with the pressure of the isolated atoms. Pass `virial="none"` to run it
+  with a zero virial.
+- The tabulated EAM potential of `rgpot-core` sums every periodic image inside the cutoff, an atom's own images included, where it used to refuse a cell whose faces are at most twice the cutoff apart.
+  It searches with a linked-cell list, so the time of a call grows with the number of atoms: 32000 copper atoms take 0.12 s on one thread after a move, and the loop over all pairs took 8.8 s.
+  `EamTablePotential::with_skin` keeps the pair list until an atom moves by more than half the skin, or the cell or the elements change.
+
+### Fixed
+
+- An installed static rgpot on Apple adds the gfortran runtime directory when a
+  C++ consumer configures, so the link can find libemutls_w.
+  That directory is not stored in the exported targets file.
+- BornPot sums every periodic image inside the cutoff when a face is narrower than twice the cutoff.
+  A cell at least that wide still uses one minimum image per pair.
+- BuckinghamPot sums every periodic image inside the cutoff when a face is narrower than twice the cutoff.
+  A cell at least that wide still uses one minimum image per pair.
+- EAMTablePot evaluates a periodic cell the neighbour grid cannot bin, such as a thin face beside very long axes, when a face is narrower than twice the cutoff.
+  That cell used to raise `std::invalid_argument`.
+  Every image inside the cutoff is summed, and an atom given outside the cell meets the same images.
+- `LammpsPot` opens the file behind a lammpc `engine_path` that is a link.
+  A link that was pointed at another engine while the first one stayed mapped returned the first engine again, because glibc keeps a library with unique symbols and finds it by the name of the link.
+- LJPot sums every periodic image inside the cutoff when a face is narrower than twice the cutoff.
+  A cell at least that wide still uses one minimum image per pair.
+  GromacsPot and OpenMMPot without an `engine_path` evaluate through LJPot, so they sum the same images.
+  The free-boundary cluster kernel is unchanged.
+- MiePot sums every periodic image inside the cutoff when a face is narrower than twice the cutoff.
+  A cell at least that wide still uses one minimum image per pair.
+- MinGW builds keep per-thread scratch objects and per-thread error strings on the heap. With mingw-w64 11.0.1, when the emutls key was created first, thread exit frees the emulated TLS block before those destructors run. When the atexit key was created first, the block is still live. Upstream mingw-w64 8e06daa (2024-12-05) runs key destructors in reverse. __cxa_thread_atexit keeps its own pointer, so the destructor still reaches the object. After delete, the slot is cleared, and a later destructor on that thread gets a new object.
+  A fault at thread exit under wine, in the threaded potential tests, is the suspected failure this removes.
+- MorsePot sums every periodic image inside the cutoff when a face is narrower than twice the cutoff.
+  A cell at least that wide still uses one minimum image per pair.
+- On Apple, a neighbour search during thread exit no longer calls linkcell.
+  That library's thread-locals are already gone, and the search then panics and
+  throws std::invalid_argument from a destructor.
+  The thread is marked exiting first, and buildGrid returns the every-pair result
+  instead of calling the library.
+  The grid is still freed.
+- On Apple, kept potentials live on a pthread key created when librgpot loads.
+  Apple runs dynamic pthread-key destructors before C++ thread-local variables,
+  and linkcell's SIMD path is one of those keys.
+  A force from a kept potential's destructor during thread exit can still build a
+  neighbour list.
+  Both build systems compile that file with contraction off.
+- Pair kernels on an orthogonal periodic cell narrower than twice the cutoff sum images from bins at least as wide as the cutoff.
+  A sheared cell, or one those bins cannot cover, still reads the linkcell row grid, and walks every pair when that grid cannot bin or the neighbour library has been released on that thread.
+  On such a short cell of at least 4096 atoms, `Auto` mode streams the neighbour list instead of storing it, so `retainedPairs` reports 0 there.
+- The MinGW thread-local header declares thread atexit itself.
+  When _GLIBCXX_NOTHROW is defined the declaration uses it, and
+  otherwise it uses noexcept. thread_local_nothrow_check is a static
+  library that compiles that noexcept declaration.
+  The layout tests keep their abi alias.
+- The cell-list EAM exponential table is no longer a dynamic symbol of
+  the shared library. GCC emitted the inline array as a GNU unique
+  symbol, and the ABI check treated that detail name as a new export.
+- The half-shell neighbour list compiles with floating-point contraction
+  off, matching the other potential libraries.
+- The potlibc engine header compiles as C with MSVC.
+  Its layout checks use _Static_assert when the C dialect has that
+  keyword, and a char typedef when it does not.
+- The reduced Python build keeps linkcell on its own compiler.
+  An inherited `CC` made `clang -fopenmp` fail to find `omp.h`.
+  The runtime build drops `CC`, `CXX` and `CPP`.
+  It also drops the `TARGET_`, `HOST_` and `_<target>` forms of those three.
+  `HOST_CFLAGS` and `TARGET_CFLAGS` still pass through.
+  `CFLAGS_<target>` and `CARGO_ENCODED_RUSTFLAGS` still pass through.
+  `RGPOT_RUNTIME_CC` and `RGPOT_RUNTIME_CXX` choose a compiler.
+  They do so when the value is non-empty.
+  A set but empty value is treated as unset.
+  `LINKCELL_OPENMP` is still passed through when the caller sets it.
+- With `with_dftd3` or `with_dftd4`, rgpot no longer adds a bare `-lgfortran` of
+  its own to every C and C++ link.
+  Apple `ld` could not find that name on a link forced to C++, so the macOS wheel
+  build stopped at `engines/capi_threads`.
+  The new `gfortran_runtime` option sets how such a link names the gfortran
+  runtime.
+  The default `auto` uses the file gfortran prints when that path is absolute, and
+  the linker name otherwise.
+  `compiler-file` stops at configure time when gfortran prints no absolute path.
+  `linker-name` passes `-lgfortran` for a driver that already searches the
+  compiler library directory.
+- `LJPot` returns energy 0 for one atom in a singular short cell.
+  A finite positive volume still records a zero stress for that call.
+  `GromacsPot` and `OpenMMPot` without an `engine_path` evaluate through `LJPot`.
+  When the images fit the extent and the count, `LJPot` still sums that atom's
+  own translations.
+  An image extent or an image count past the cap raises for one `LJPot` atom
+  and for a pair.
+- `UmaPot` compiles against torch 2.8 again. Loading a package's constants blob called `update_constant_buffer_from_blob`, which that torch does not have; the call is now made only where the member exists, and a package with a blob reports that the linked torch cannot load it.
+- `rgpot-pair` accumulates Sutton-Chen FCC lattice sums with rgsafemath, retaining small shell contributions at large inverse powers. Building the Rust workspace requires Rust 1.89 or later.
+- rgpot-pair turns floating-point contraction off for the Morse and Gupta C kernels under clang-cl, and passes /fp:precise to MSVC in place of a GCC option it ignored. GCC and Clang builds keep -ffp-contract=off.
+- `EAMPot` (`EAMCell` in LAMMPS, PLUMED and `rgpot-eval`) reads the whole cell and sums every periodic image within the cutoff. It read only the diagonal of the cell and took one image of each partner, so energy and forces were wrong without a message in a tilted cell of any size and in a cell with an edge of at most twice the cutoff: four aluminium atoms near the fcc sites of a cubic 4.05 Angstrom cell gave -5.186 eV for -12.076 eV. A tilted cell now has a stress as well.
+- `CPMDPot` and `NWChemPot` refuse a `libcpmdc` or `libnwchemc` that reports a different ABI generation, and try the next candidate library. The refusal names the generation rgpot speaks and the one the library reports. A library that does not export `cpmdc_abi_version` or `nwchemc_abi_version` still loads, because those symbols are not in every release and the generation of those libraries is still the one the headers name. `CP2KPot` and `MOPACPot` use the same comparison and also try the next candidate after a generation refusal.
+- The Fortran potentials `SWPot`, `EDIPPot`, `LenoskyPot`, `TersoffPot` for silicon, `EAMAlPot`, `CuH2Pot` and `FeHePot` sum every periodic image inside the cutoff.
+  In a cell with an edge shorter than the cutoff they left out the images of an atom itself, so energy, forces and stress were wrong without a message: four copper atoms in a cubic 3.615 Angstrom cell gave -13.129 eV for -14.112 eV.
+  In a cell below twice the cutoff the forces of `SWPot` and `LenoskyPot`, and the energy and forces of `EDIPPot`, missed the triplets that end on two images of one atom.
+  `EDIPPot` accepts cells thinner than its cutoff.
+  `RgpotCalculator` has avoided these errors since 3.7.0, because it tiles such cells.
+- When `potserv` refuses a `PotentialConfig` arm, its message names `QMCPACK` among the backends that take an arm of their own.
+- `rgpot_rpc_calculate`, `rgpot_rpc_calculate_stress` and the C++ RPC client return the variance of the energy that the server states, the square of `PotentialResult.energyUncertainty`; `output->variance` used to keep the value that the caller had put there.
+- `SuttonChenPot` with `periodic` set, and `rgpot_sutton_chen_energy_forces`, sum every periodic image within the cutoff.
+  In a cell with a face spacing of at most twice the cutoff they took the nearest image of each partner and left out the images of an atom itself, so energy, forces and stress were wrong without a message: four gold atoms near the fcc sites of a cubic 4.08 Angstrom cell gave -10.186 eV for -15.073 eV with a cutoff of 8 Angstrom.
+  A primitive cell with a zero on its diagonal is a cell as well: one atom in it had no energy, and more atoms were refused.
+- `StillingerWeberSi`, `StillingerWeberPot` and `TersoffSiC` (`SWSi1985`, `StillingerWeber` and `TersoffSi` in LAMMPS, PLUMED and `rgpot-eval`) sum every periodic image within the cutoff.
+  In a cell with a face spacing of at most twice the cutoff they took the nearest image of each partner and left out the images of an atom itself, so energy, forces and stress were wrong without a message: two atoms near the sites of the primitive silicon cell gave -2.150 eV for -8.637 eV with `StillingerWeberSi`, and those of silicon carbide -3.910 eV for -12.271 eV with `TersoffSiC`.
+  `TersoffPot` uses `TersoffSiC` for every cell with carbon.
+  `RgpotCalculator` has avoided these errors since 3.7.0, because it tiles such cells.
+- `TIP4PPot`, `SPCEPot` and `TIP4PPtPot` (`tip4p`, `spce` and `tip4p_pt` of the classical engine) sum every periodic image within the cutoff, in a cell of any shape.
+  They took one image of each molecule and read the diagonal of the cell only, so energies and forces were wrong without a message in a cell with an edge of at most twice the cutoff and in tilted cells: eight molecules in a cube of 6.35 Angstrom gave -11.430 eV for -2.647 eV with `TIP4PPot` and -8.504 eV for -1.713 eV with `SPCEPot`.
+  The Lennard-Jones term counts for each two oxygens within the cutoff, also where the centres of the molecules are farther apart.
+  `TIP4PPtPot` throws `std::invalid_argument` for a cell that its mirror plane does not map onto itself.
+- `TIP4PPot`, `SPCEPot` and `TIP4PPtPot` throw `std::invalid_argument` for a cutoff that is not finite and above zero and for a switching width that is not between zero and the cutoff.
+  A width above the cutoff used to end the process, and the other values were accepted.
+
+### Miscellaneous
+
+- Refreshed the weekly public adoption statistics and regenerated `llms-full.txt`.
+
+
 ## [3.9.0] - 2026-12-04
 
 [3.9.0]: https://github.com/OmniPotentRPC/rgpot/tree/v3.9.0
+
+This version was not published.
+Its changes reach the registries with 3.10.0.
 
 ### Added
 
@@ -3143,7 +3705,7 @@ C++ soversion is 9.
 - Release-prepare CI no longer runs `cargo publish --dry-run` for `rgpot-core` while it depends on git-only `dlpk` / `eindir-core` (not on crates.io). The job uses `cargo check -p rgpot-core --locked`, and `package.publish` is `false` until registry deps exist. ([#42](https://github.com/OmniPotentRPC/rgpot/issues/42))
 
 
-## [2.0.0](https://github.com/OmniPotentRPC/rgpot/commit/18861eb01915a02a477fd40e87a921c675ae6200) - 2026-06-26
+## [2.0.0](https://github.com/OmniPotentRPC/rgpot/commit/f37910b9ec94a5c245828565294f3c6e1517f6b7) - 2026-06-26
 
 > Channel note: `v2.0.0` was prepared on `main` but never tagged or published;
 > the content below first ships in `v2.1.0`.

@@ -23,6 +23,16 @@ extern "C" {
 #define RGPOT_NWCHEMC_API
 #endif
 
+/* Generation named by the nwchemc header. The loader compares
+ * nwchemc_abi_version() with this. This package does not include that
+ * header, so the number is mirrored here and a test compares the two. */
+#define NWCHEMC_ABI_VERSION 1
+
+/* Generation of a nwchemc library that does not export
+ * nwchemc_abi_version. The loader accepts that library while this
+ * equals NWCHEMC_ABI_VERSION. */
+#define NWCHEMC_PRE_SYMBOL_GENERATION 1
+
 /** Result of energy+gradient (atomic units). */
 typedef struct NWChemCResult {
   int ok;            /**< 1 success, 0 failure */

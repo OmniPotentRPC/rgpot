@@ -54,6 +54,9 @@ impl RpcClient {
     /// Internally this blocks on the tokio runtime with a `LocalSet`
     /// (required because `capnp_rpc::RpcSystem` is `!Send`).
     ///
+    /// `output.variance` is the square of the standard error that the server
+    /// states for the energy, 0 when it states none.
+    ///
     /// The request is force-only. A server that answers with a stress
     /// anyway, as an older server may, is ignored: a stress nobody asked for
     /// never reaches the caller.
@@ -242,7 +245,18 @@ impl RpcClient {
             }
         };
 
+        // A NaN compares false with every threshold and the square of a
+        // negative number looks like a variance, so neither reaches the
+        // caller.
+        let uncertainty = result.get_energy_uncertainty();
+        if !uncertainty.is_finite() || uncertainty < 0.0 {
+            return Err(format!(
+                "the reply states an energy uncertainty of {uncertainty}"
+            ));
+        }
+
         output.energy = result.get_energy();
+        output.variance = uncertainty * uncertainty;
         // Create an owning DLPack tensor for the forces
         let forces_vec: Vec<f64> = (0..forces.len()).map(|i| forces.get(i)).collect();
         output.forces = create_owned_f64_tensor(forces_vec, vec![n as i64, 3]);

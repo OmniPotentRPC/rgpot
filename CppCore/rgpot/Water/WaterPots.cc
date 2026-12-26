@@ -1,17 +1,19 @@
 #include "rgpot/Water/WaterPots.hpp"
+#include "rgpot/elements.hpp"
 #include "rgpot/stress.hpp"
 
 #include "rgpot/Water/spce_ccl.hpp"
 #include "rgpot/Water/tip4p_ccl.hpp"
 #include "rgpot/Water/zhu_philpott.hpp"
 
+#include <algorithm>
 #include <mutex>
 #include <stdexcept>
 
 namespace rgpot {
 namespace {
 
-constexpr uint64_t kKernelVersion = 1;
+constexpr uint64_t kKernelVersion = 3;
 
 uint64_t hashWater(uint64_t kind, const WaterConfig &config) {
   Fnv1a fp;
@@ -32,10 +34,20 @@ void prepare(const ForceInput &in, ForceOut *out) {
   clearStress(out);
 }
 
-void diagonalBox(const double *box, double diag[3]) {
-  diag[0] = box[0];
-  diag[1] = box[4];
-  diag[2] = box[8];
+/// The order of the molecular kernels: both hydrogens of each molecule in
+/// turn, then the oxygens.
+void requireWater(const char *pot, const ForceInput &in,
+                  std::size_t molecules) {
+  constexpr const char *order =
+      "the order is the hydrogens in pairs, then the oxygens";
+  elements::require(pot, in.atmnrs, 0, 2 * molecules, 1, order);
+  elements::require(pot, in.atmnrs, 2 * molecules, 3 * molecules, 8, order);
+}
+
+forcefields::Cell cellOf(const ForceInput &in) {
+  forcefields::Cell cell;
+  std::copy_n(in.box, cell.size(), cell.begin());
+  return cell;
 }
 
 } // namespace
@@ -79,12 +91,11 @@ void TIP4PPot::forceImpl(const ForceInput &in, ForceOut *out) const {
     throw std::invalid_argument(
         "TIP4PPot expects atoms ordered as hydrogen pairs then oxygens");
   }
-  double diag[3];
-  diagonalBox(in.box, diag);
+  requireWater("TIP4PPot", in, in.nAtoms / 3);
   double energy = 0.0;
   {
     std::lock_guard<std::mutex> lock(m_impl->mtx);
-    m_impl->kernel.computeHH_O_(n, in.pos, out->F, energy, diag);
+    m_impl->kernel.computeHH_O_(n, in.pos, out->F, energy, cellOf(in));
   }
   out->energy = energy;
 }
@@ -107,12 +118,11 @@ void SPCEPot::forceImpl(const ForceInput &in, ForceOut *out) const {
     throw std::invalid_argument(
         "SPCEPot expects atoms ordered as hydrogen pairs then oxygens");
   }
-  double diag[3];
-  diagonalBox(in.box, diag);
+  requireWater("SPCEPot", in, in.nAtoms / 3);
   double energy = 0.0;
   {
     std::lock_guard<std::mutex> lock(m_impl->mtx);
-    m_impl->kernel.computeHH_O_(n, in.pos, out->F, energy, diag);
+    m_impl->kernel.computeHH_O_(n, in.pos, out->F, energy, cellOf(in));
   }
   out->energy = energy;
 }
@@ -136,9 +146,9 @@ void TIP4PPtPot::forceImpl(const ForceInput &in, ForceOut *out) const {
   }
   int hydrogens = 0;
   while (hydrogens < n && in.atmnrs[hydrogens] == 1) {
-    hydrogens += 2;
+    ++hydrogens;
   }
-  if (hydrogens > n) {
+  if (hydrogens % 2 != 0) {
     throw std::invalid_argument(
         "TIP4PPtPot expects hydrogens in pairs at the front");
   }
@@ -148,13 +158,16 @@ void TIP4PPtPot::forceImpl(const ForceInput &in, ForceOut *out) const {
     throw std::invalid_argument(
         "TIP4PPtPot atom count does not match the water and platinum split");
   }
-  double diag[3];
-  diagonalBox(in.box, diag);
+  requireWater("TIP4PPtPot", in, static_cast<std::size_t>(nWater));
+  elements::require(
+      "TIP4PPtPot", in.atmnrs, in.nAtoms - static_cast<std::size_t>(nPt),
+      in.nAtoms, 78,
+      "platinum follows the water, and the metal has no other parameters");
   double energy = 0.0;
   {
     std::lock_guard<std::mutex> lock(m_impl->mtx);
-    m_impl->kernel.computeHH_O_Pt_(nWater, nPt, in.pos, out->F, energy, diag,
-                                   nullptr);
+    m_impl->kernel.computeHH_O_Pt_(nWater, nPt, in.pos, out->F, energy,
+                                   cellOf(in));
   }
   out->energy = energy;
 }

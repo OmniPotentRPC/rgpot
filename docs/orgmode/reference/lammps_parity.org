@@ -266,5 +266,6 @@ no LAMMPS pair style.
 (=PotType::Metatomic=), =UmaPot= (=PotType::Uma=), =SkalaPot=
 (=PotType::Skala=), =NWChemPot= (=PotType::NWChem=), =CPMDPot=
 (=PotType::CPMD=), =CP2KPot= (=PotType::CP2K=), =MOPACPot= (=PotType::MOPAC=),
-=ORCAPot= (=PotType::ORCA=), =ORCACPot= (=PotType::ORCAC=) and =QMCPot=
-(=PotType::QMC=) are quantum or machine-learning backends.
+=ORCAPot= (=PotType::ORCA=), =ORCACPot= (=PotType::ORCAC=), =QMCPot=
+(=PotType::QMC=) and =GPRPot= (=PotType::GPR=) are quantum or machine-learning
+backends.

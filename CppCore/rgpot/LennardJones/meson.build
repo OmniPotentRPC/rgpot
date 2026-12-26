@@ -10,6 +10,20 @@ _lj_kernel = static_library(
     pic: true,
     install: false,
 )
+# The short-cell walk lives in this unit. A debug server still runs the
+# bridge stress test, so an unoptimised build compiles the unit at
+# optimisation 3 (_images_override in CppCore/meson.build). The wide-cell
+# sources keep the build's own optimisation.
+lj_images = static_library(
+    'lj_images',
+    'LJImages.cc',
+    dependencies: _deps,
+    cpp_args: _args,
+    include_directories: ['../../'],
+    pic: true,
+    install: false,
+    override_options: _images_override,
+)
 # Static convenience lib; ships inside the librgpot umbrella (link_whole).
 lennard_jones = static_library(
     'lennard_jones',
@@ -21,7 +35,7 @@ lennard_jones = static_library(
     # pair in that order.
     cpp_args: _args,
     include_directories: ['../../'],
-    link_whole: [_lj_kernel],
+    link_whole: [_lj_kernel, lj_images],
     pic: true,
     install: false,
 )

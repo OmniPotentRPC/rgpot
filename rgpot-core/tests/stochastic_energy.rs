@@ -8,7 +8,9 @@
 //! `Capabilities` says whether the energy is an estimate at all. A message
 //! written before those members existed decodes to the defaults, and a
 //! server that answers as the QMCPACK backend of potserv does is read by
-//! `RpcClient::calculate_energy` and refused by the force call.
+//! `RpcClient::calculate_energy` and refused by the force call. One that
+//! states an uncertainty beside its forces, as the Gaussian-process backend
+//! does, is read by the force call.
 
 use std::net::TcpListener;
 use std::time::{Duration, Instant};
@@ -21,6 +23,7 @@ use futures::AsyncReadExt;
 use rgpot_core::c_api::types::{rgpot_force_input_create, rgpot_force_input_free};
 use rgpot_core::compat::{energy_is_stochastic, fill_compatibility, EnergyEstimate};
 use rgpot_core::rpc::client::RpcClient;
+use rgpot_core::tensor::rgpot_tensor_free;
 use rgpot_core::types::{rgpot_force_input_t, rgpot_force_out_t};
 use rgpot_core::Potentials_capnp::capabilities::Operation;
 use rgpot_core::Potentials_capnp::{capabilities, potential, potential_result};
@@ -134,6 +137,7 @@ fn the_new_fields_round_trip() {
 
 /// Answers as potserv does for the QMCPACK backend: the energy operation
 /// only, a stochastic energy, and a result without forces.
+#[derive(Clone)]
 struct Noisy;
 
 impl potential::Server for Noisy {
@@ -165,7 +169,46 @@ impl potential::Server for Noisy {
     }
 }
 
-fn serve_noisy() -> u16 {
+/// Answers as potserv does for a Gaussian-process model: energy, forces and
+/// the standard deviation of the energy.
+#[derive(Clone)]
+struct Fitted {
+    deviation: f64,
+}
+
+impl potential::Server for Fitted {
+    fn get_capabilities(
+        &mut self,
+        _params: potential::GetCapabilitiesParams,
+        mut results: potential::GetCapabilitiesResults,
+    ) -> Promise<(), capnp::Error> {
+        let mut caps = results.get().init_capabilities();
+        caps.set_backend_name("rgpot");
+        caps.set_available(true);
+        let mut operations = caps.reborrow().init_operations(2);
+        operations.set(0, Operation::Energy);
+        operations.set(1, Operation::Forces);
+        fill_compatibility(caps);
+        Promise::ok(())
+    }
+
+    fn calculate(
+        &mut self,
+        _params: potential::CalculateParams,
+        mut results: potential::CalculateResults,
+    ) -> Promise<(), capnp::Error> {
+        let mut result = results.get().init_result();
+        result.set_energy(-4.5);
+        result.set_energy_uncertainty(self.deviation);
+        result.init_forces(6);
+        Promise::ok(())
+    }
+}
+
+fn serve<S>(server: S) -> u16
+where
+    S: potential::Server + Clone + Send + 'static,
+{
     let port = TcpListener::bind("127.0.0.1:0")
         .expect("bind")
         .local_addr()
@@ -192,7 +235,7 @@ fn serve_noisy() -> u16 {
                     rpc_twoparty_capnp::Side::Server,
                     Default::default(),
                 );
-                let client = capnp_rpc::new_client::<potential::Client, _>(Noisy);
+                let client = capnp_rpc::new_client::<potential::Client, _>(server.clone());
                 let system = RpcSystem::new(Box::new(network), Some(client.client));
                 tokio::task::spawn_local(system);
             }
@@ -206,13 +249,12 @@ fn serve_noisy() -> u16 {
     port
 }
 
-#[test]
-fn the_client_reads_the_error_bar_of_an_energy_only_server() {
-    let port = serve_noisy();
-    let mut positions = vec![0.0, 0.0, 0.0, 0.0, 0.0, 0.74];
-    let mut numbers = vec![1, 1];
-    let mut cell = Box::new([9.0, 0.0, 0.0, 0.0, 9.0, 0.0, 0.0, 0.0, 9.0]);
-    let input: rgpot_force_input_t = unsafe {
+/// Hands two hydrogen atoms in a cubic cell to `body`.
+fn with_hydrogen(body: impl FnOnce(&rgpot_force_input_t)) {
+    let mut positions = [0.0, 0.0, 0.0, 0.0, 0.0, 0.74];
+    let mut numbers = [1, 1];
+    let mut cell = [9.0, 0.0, 0.0, 0.0, 9.0, 0.0, 0.0, 0.0, 9.0];
+    let mut input = unsafe {
         rgpot_force_input_create(
             numbers.len(),
             positions.as_mut_ptr(),
@@ -220,29 +262,68 @@ fn the_client_reads_the_error_bar_of_an_energy_only_server() {
             cell.as_mut_ptr(),
         )
     };
-
-    let mut client = RpcClient::new("127.0.0.1", port).expect("client");
-    let estimate = client.calculate_energy(&input).expect("energy");
-    assert_eq!(
-        estimate,
-        EnergyEstimate {
-            energy: -30.2125,
-            uncertainty: 0.0063,
-            samples: 31,
-            forces_valid: false,
-        }
-    );
-
-    // The force call requires the forces operation, which this server does
-    // not serve, so it is refused before any calculate.
-    let mut output = rgpot_force_out_t::default();
-    let refused = client.calculate(&input, &mut output).unwrap_err();
-    assert!(
-        refused.contains("operation Forces is not served"),
-        "{refused}"
-    );
-    assert!(output.forces.is_null());
-
-    let mut input = input;
+    body(&input);
     unsafe { rgpot_force_input_free(&mut input) };
+}
+
+#[test]
+fn the_client_reads_the_error_bar_of_an_energy_only_server() {
+    let mut client = RpcClient::new("127.0.0.1", serve(Noisy)).expect("client");
+    with_hydrogen(|input| {
+        let estimate = client.calculate_energy(input).expect("energy");
+        assert_eq!(
+            estimate,
+            EnergyEstimate {
+                energy: -30.2125,
+                uncertainty: 0.0063,
+                samples: 31,
+                forces_valid: false,
+            }
+        );
+
+        // The force call requires the forces operation, which this server
+        // does not serve, so it is refused before any calculate.
+        let mut output = rgpot_force_out_t::default();
+        let refused = client.calculate(input, &mut output).unwrap_err();
+        assert!(
+            refused.contains("operation Forces is not served"),
+            "{refused}"
+        );
+        assert!(output.forces.is_null());
+    });
+}
+
+#[test]
+fn a_force_call_returns_the_square_of_the_stated_deviation() {
+    for (deviation, variance) in [(0.25, 0.0625), (0.0, 0.0)] {
+        let server = serve(Fitted { deviation });
+        let mut client = RpcClient::new("127.0.0.1", server).expect("client");
+        with_hydrogen(|input| {
+            // The storage of the caller holds the variance of another call.
+            let mut output = rgpot_force_out_t {
+                variance: 7.0,
+                ..Default::default()
+            };
+            client.calculate(input, &mut output).expect("forces");
+            assert_eq!((output.energy, output.variance), (-4.5, variance));
+            unsafe { rgpot_tensor_free(output.forces) };
+        });
+    }
+}
+
+#[test]
+fn a_deviation_that_no_energy_can_have_fails_the_force_call() {
+    for deviation in [f64::NAN, f64::INFINITY, -0.25] {
+        let server = serve(Fitted { deviation });
+        let mut client = RpcClient::new("127.0.0.1", server).expect("client");
+        with_hydrogen(|input| {
+            let mut output = rgpot_force_out_t::default();
+            let refused = client.calculate(input, &mut output).unwrap_err();
+            assert!(
+                refused.contains(&format!("energy uncertainty of {deviation}")),
+                "{refused}"
+            );
+            assert!(output.forces.is_null());
+        });
+    }
 }

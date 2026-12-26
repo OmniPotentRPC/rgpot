@@ -219,6 +219,18 @@ void releaseWorkspaceTo(MorseWorkspace &ws, const WorkspaceUse &use) {
   }
 }
 
+} // namespace
+
+#if defined(__GNUC__) || defined(__clang__)
+__attribute__((noinline))
+#endif
+void MorsePot::releaseRetainedWorkspace() const {
+  WorkspaceLease lease;
+  releaseWorkspaceTo(*lease.ws, {});
+}
+
+namespace {
+
 void buildStoredHalfIndex(MorseWorkspace &ws, const nlist::Neighbours &cells, std::size_t n) {
   const auto &off = cells.offsets();
   const auto &nbr = cells.neighbours();
@@ -331,12 +343,18 @@ bool pairScratchFits(std::size_t num_pairs, const PerAtomOut *atoms, std::uint64
  * @class MorsePot
  * @details
  *
- * Pairwise interactions within the cutoff radius. The minimum image
- * comes from the shared neighbour layer, on an orthogonal or sheared
- * box. The pair term runs during the cell walk. A stream does not copy
+ * Pairwise interactions within the cutoff radius. While twice the cutoff
+ * is at most every face spacing, each partner contributes its minimum
+ * image on an orthogonal or sheared box. A narrower face sums every
+ * periodic image inside the cutoff, including translations of an atom
+ * onto itself. Pairs on the wide-cell path come from the shared neighbour
+ * layer. The pair term runs during the cell walk. A stream does not copy
  * a half-list. A stored list keeps candidates out to the cutoff plus a
  * skin of one fifth of the cutoff, and a later call inside half that
  * skin reuses them. The distance filter uses the positions of this call.
+ * The short-cell path updates that list the same way and then sums the
+ * images itself. It releases scratch that a wide call retained.
+ * A host staged list is still one image.
  *
  * With ``MorseConfig::switch_width`` set, each pair term is the unshifted
  * Morse energy times the C^2 quintic switch of PairSwitch.hpp; otherwise
@@ -349,8 +367,9 @@ bool pairScratchFits(std::size_t num_pairs, const PerAtomOut *atoms, std::uint64
  * ``nlist::Image::Round`` and leaves non-positive axes free, while any
  * non-zero off-diagonal entry switches ``nlist::Neighbours`` to
  * ``nlist::MinimumImage`` across the full 3x3 cell (which must be finite and
- * non-singular). Each distinct atom pair contributes at most one minimum image,
- * and cell binning divides Cartesian coordinates by the diagonal lengths.
+ * non-singular). Each distinct atom pair on the wide-cell path contributes
+ * at most one minimum image, and cell binning divides Cartesian coordinates
+ * by the diagonal lengths.
  */
 void MorsePot::forceImpl(const ForceInput &in, ForceOut *out) const {
   compute(in, out, nullptr);
@@ -377,6 +396,10 @@ inline void MorsePot::pairTerm(double r, double &energy, double &fscale) const {
 }
 
 void MorsePot::compute(const ForceInput &in, ForceOut *out, const PerAtomOut *atoms) const {
+  if (cutoffPastHalfFace(in.box)) {
+    computeAllImages(in, out, atoms);
+    return;
+  }
   // One lease for every return path, including a call too small to open a
   // team. The matching releaseWorkspaceTo is what keeps the retain cap.
   WorkspaceLease lease;
@@ -876,7 +899,12 @@ void MorsePot::updateNeighbours(const ForceInput &in) const {
   // The cell walk is slower than the stored list from about 20k atoms
   // upward (measured at 108k and 1M). Auto stores there.
   nlist::Mode mode = mode_;
-  if (mode == nlist::Mode::Auto && in.nAtoms >= 20000) {
+  // The image sum does not read the stored pairs. Past this count the
+  // quadratic list dominates a short cell, so Auto streams.
+  if (mode == nlist::Mode::Auto && in.nAtoms >= 4096 &&
+      cutoffPastHalfFace(in.box)) {
+    mode = nlist::Mode::Stream;
+  } else if (mode == nlist::Mode::Auto && in.nAtoms >= 20000) {
     mode = nlist::Mode::Stored;
   }
   const double skin = mode == nlist::Mode::Stream ? 0.0 : neighbourSkin(cuttOffR);
@@ -923,6 +951,10 @@ MorseRadial morseRadial(double r, double De, double a, double re,
  */
 void MorsePot::hessianVectorImpl(const ForceInput &in, const double *v,
                                  double *hv) const {
+  if (cutoffPastHalfFace(in.box)) {
+    hessianVectorAllImages(in, v, hv);
+    return;
+  }
   const auto N = static_cast<long>(in.nAtoms);
   std::fill_n(hv, 3 * in.nAtoms, 0.0);
   if (N < 2 || cuttOffR <= 0.0) {
@@ -971,6 +1003,10 @@ void MorsePot::hessianVectorImpl(const ForceInput &in, const double *v,
  * @f$\phi''@f$ that @c hessianVectorImpl contracts with the direction.
  */
 void MorsePot::hessianImpl(const ForceInput &in, double *h) const {
+  if (cutoffPastHalfFace(in.box)) {
+    hessianAllImages(in, h);
+    return;
+  }
   const std::size_t dim = 3 * in.nAtoms;
   std::fill_n(h, dim * dim, 0.0);
   if (in.nAtoms < 2 || cuttOffR <= 0.0) {

@@ -15,6 +15,7 @@
 #include "rgpot/abi/CapnpParamsHelper.hpp"
 #include "rgpot/abi/DynLib.hpp"
 #include "rgpot/abi/EngineDlopen.hpp"
+#include "rgpot/abi/ProfileLoader.hpp"
 #include "rgpot/rpc/PotentialConfigArm.hpp"
 #include "rgpot/units.hpp"
 
@@ -68,16 +69,35 @@ struct EngineBundle {
   bool loaded = false;
 };
 
+// A library that reports another generation, or none, is closed and the next
+// candidate is tried.
+bool cp2k_generation_ok(const DynLib &lib, const std::string &path,
+                        std::string &why) {
+  const abi::AbiReport got =
+      abi::check_engine_abi(lib, "cp2kc_abi_version", CP2KC_ABI_VERSION);
+  if (got.speak == abi::AbiSpeak::matches)
+    return true;
+  why = abi::engine_abi_message(path, "cp2kc", CP2KC_ABI_VERSION, got);
+  return false;
+}
+
 bool try_load_engine(EngineBundle &b, const std::string &engine_path) {
   b = EngineBundle{};
   const auto cands = abi::engine_candidates(
       "cp2kc_rgpot", engine_path, {"CP2KC_LIBRARY", "RGPOT_CP2K_ENGINE"},
       abi::CandidateOptions{.include_dll = false});
-  std::string err;
-  if (!abi::open_first_candidate(b.engine_lib, cands, &b.loaded_path, &err)) {
-    b.load_error = "libcp2kc_rgpot not loaded: " + err;
+  DynLib opened_lib;
+  const abi::OpenedLibrary opened =
+      abi::open_first_accepted(opened_lib, cands, cp2k_generation_ok);
+  if (!opened.opened) {
+    if (opened.refused)
+      b.load_error = opened.error;
+    else
+      b.load_error = "libcp2kc_rgpot not loaded: " + opened.error;
     return false;
   }
+  b.engine_lib = std::move(opened_lib);
+  b.loaded_path = opened.path;
   auto &lib = b.engine_lib;
   b.abi_version = lib.sym_optional<AbiVersionFn>("cp2kc_abi_version");
   b.version = lib.sym_optional<VersionFn>("cp2kc_version");
@@ -89,11 +109,6 @@ bool try_load_engine(EngineBundle &b, const std::string &engine_path) {
   b.calculate = lib.sym_optional<CalculateFn>("cp2kc_session_calculate");
   b.session_destroy =
       lib.sym_optional<SessionDestroyFn>("cp2kc_session_destroy");
-  if (!b.abi_version || b.abi_version() != CP2KC_ABI_VERSION) {
-    b.load_error = b.loaded_path + " does not speak cp2kc ABI " +
-                   std::to_string(CP2KC_ABI_VERSION);
-    return false;
-  }
   if (!b.session_create || !b.calculate || !b.session_destroy) {
     b.load_error = b.loaded_path + " lacks the cp2kc session functions";
     return false;

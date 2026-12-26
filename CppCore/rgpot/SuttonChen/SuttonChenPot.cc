@@ -34,7 +34,9 @@
 #include "rgpot/PairEval.hpp"
 #include "rgpot/Slices.hpp"
 #include "rgpot/SuttonChen/SuttonChenPot.hpp"
+#include "rgpot/SuttonChen/detail/SuttonChenTerms.hpp"
 #include "rgpot/SuttonChen/detail/SuttonChenWorkspaceSnapshot.hpp"
+#include "rgpot/nlist/MultiImage.hpp"
 #include "rgpot/nlist/NeighbourList.hpp"
 #include "rgpot/stress.hpp"
 
@@ -48,26 +50,7 @@
 
 namespace {
 
-double ipow(double base, int exp) {
-  double result = 1.0;
-  while (exp > 0) {
-    if ((exp & 1) != 0) {
-      result *= base;
-    }
-    base *= base;
-    exp >>= 1;
-  }
-  return result;
-}
-
-/// (a/r)^exp from ar2 = (a/r)^2.
-double pow_ar(double ar2, int exp) {
-  double p = ipow(ar2, exp / 2);
-  if ((exp % 2) != 0) {
-    p *= std::sqrt(ar2);
-  }
-  return p;
-}
+using rgpot::detail::pow_ar;
 
 /// cutoff <= 0 keeps every pair. The unbounded search walks them all
 /// without bins or a list.
@@ -401,6 +384,19 @@ void SuttonChenPot::compute(const ForceInput &in, ForceOut *out,
   out->energy = 0.0;
   out->variance = 0.0;
   const SuttonChenConfig cfg = m_config;
+  if (cfg.periodic && n_atoms > 0) {
+    // A primitive cell can have a zero diagonal, so the volume decides.
+    if (!(cellVolume(in.box) > 0.0)) {
+      throw std::invalid_argument("periodic Sutton-Chen needs a real cell");
+    }
+    // The stored list keeps one image of each partner. Past half a face
+    // spacing that is not the whole shell, and one atom then has images of
+    // itself.
+    if (nlist::cutoffExceedsHalfFace(in.box, cfg.cutoff, {true, true, true})) {
+      computeAllImages(in, out, atoms);
+      return;
+    }
+  }
   StressAccumulator stress(in, out, cfg.stress);
   double *strain = stress.data();
   const bool stress_on = stress.enabled();
@@ -421,10 +417,7 @@ void SuttonChenPot::compute(const ForceInput &in, ForceOut *out,
       cfg.periodic ? std::array<bool, 3>{true, true, true}
                    : std::array<bool, 3>{false, false, false};
 
-  const double *box_use = freeBoxOrCell(in.box);
-  if (cfg.periodic && box_use != in.box) {
-    throw std::invalid_argument("periodic Sutton-Chen needs a real cell");
-  }
+  const double *box_use = cfg.periodic ? in.box : freeBoxOrCell(in.box);
 
   const double epsilon = cfg.epsilon;
   const double c_coef = cfg.c;

@@ -21,6 +21,20 @@ jobs:
       id-token: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # This upload does not wait for the gate of release.yml, so it compares
+      # the tag with the version it is about to publish on its own.
+      - name: Tag matches the workspace version
+        env:
+          REF_NAME: ${{ github.ref_name }}
+          REF_TYPE: ${{ github.ref_type }}
+        run: |
+          set -euo pipefail
+          version=$(python3 -c 'import tomllib; print(tomllib.load(open("Cargo.toml", "rb"))["workspace"]["package"]["version"])')
+          if [ "${REF_TYPE}" = tag ] && [ "${REF_NAME}" != "v${version}" ]; then
+            echo "::error::tag ${REF_NAME} does not match the workspace version ${version}"
+            exit 1
+          fi
+          echo "rgpot ${version} from ${REF_TYPE} ${REF_NAME}"
       - uses: dtolnay/rust-toolchain@89b12181fb390509a0842a86cc55eeb8eb928c1d # stable
         with:
           toolchain: stable

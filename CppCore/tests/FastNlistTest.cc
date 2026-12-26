@@ -22,8 +22,8 @@
 #include "rgpot/LennardJones/LJPot.hpp"
 #include "rgpot/Morse/MorsePot.hpp"
 #include "rgpot/nlist/MinimumImage.hpp"
+#include "rgpot/nlist/NeighbourList.hpp"
 #include "rgpot/nlist/Neighbours.hpp"
-#include "rgpot/nlist/vesin_visit.hpp"
 
 using Catch::Matchers::WithinAbs;
 
@@ -37,9 +37,9 @@ double max_abs(const std::vector<double> &a, const std::vector<double> &b) {
   return worst;
 }
 
-void lj_accumulate(int32_t i, int32_t j, double dx, double dy, double dz, double r2,
-                   double u0, double psi, double cutoff_u, std::vector<double> &f,
-                   double &energy) {
+void lj_accumulate(int32_t i, int32_t j, double dx, double dy, double dz,
+                   double r2, double u0, double psi, double cutoff_u,
+                   std::vector<double> &f, double &energy) {
   const double inv_r2 = 1.0 / r2;
   const double sr2 = (psi * psi) * inv_r2;
   const double a = sr2 * sr2 * sr2;
@@ -54,9 +54,9 @@ void lj_accumulate(int32_t i, int32_t j, double dx, double dy, double dz, double
   f[3 * j + 2] -= scale * dz;
 }
 
-void morse_accumulate(int32_t i, int32_t j, double dx, double dy, double dz, double r2,
-                      double De, double a, double re, double shift, std::vector<double> &f,
-                      double &energy) {
+void morse_accumulate(int32_t i, int32_t j, double dx, double dy, double dz,
+                      double r2, double De, double a, double re, double shift,
+                      std::vector<double> &f, double &energy) {
   const double r = std::sqrt(r2);
   const double gap = 1.0 - std::exp(-a * (r - re));
   energy += De * gap * gap - De - shift;
@@ -74,40 +74,284 @@ struct Oracle {
   std::vector<double> forces;
 };
 
+// One image of a pair. The displacement is r_j - r_i + S H, with H the
+// cell whose rows are the lattice vectors.
+struct ImageHit {
+  std::int32_t i{0};
+  std::int32_t j{0};
+  int sa{0};
+  int sb{0};
+  int sc{0};
+  double dx{0.0};
+  double dy{0.0};
+  double dz{0.0};
+  double r2{0.0};
+  double distance{0.0};
+};
+
+// Half list of an atom with one of its own images. The opposite shift is
+// the same pair seen from the other side, so a negative shift sum is
+// dropped, and a zero sum keeps the non-negative half of the (sb, sc)
+// plane. The zero shift is the atom with itself and is not a pair.
+bool keep_half_image(std::int32_t i, std::int32_t j, int sa, int sb, int sc) {
+  if (i > j) {
+    return false;
+  }
+  if (i < j) {
+    return true;
+  }
+  const int sum = sa + sb + sc;
+  if (sum < 0) {
+    return false;
+  }
+  if (sum == 0 && (sc < 0 || (sc == 0 && sb < 0))) {
+    return false;
+  }
+  return sa != 0 || sb != 0 || sc != 0;
+}
+
+// Largest |shift| on each axis that can still meet `search`. A periodic
+// face of height h needs ceil(search / h) cells; a free axis has none.
+void shift_limits(const double *box, const std::array<bool, 3> &periodic,
+                  double search, int nmax[3]) {
+  const double a[3] = {box[0], box[1], box[2]};
+  const double b[3] = {box[3], box[4], box[5]};
+  const double c[3] = {box[6], box[7], box[8]};
+  const double bx[3] = {b[1] * c[2] - b[2] * c[1], b[2] * c[0] - b[0] * c[2],
+                        b[0] * c[1] - b[1] * c[0]};
+  const double cx[3] = {c[1] * a[2] - c[2] * a[1], c[2] * a[0] - c[0] * a[2],
+                        c[0] * a[1] - c[1] * a[0]};
+  const double ax[3] = {a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2],
+                        a[0] * b[1] - a[1] * b[0]};
+  const double vol = std::fabs(a[0] * bx[0] + a[1] * bx[1] + a[2] * bx[2]);
+  const double nb = std::sqrt(bx[0] * bx[0] + bx[1] * bx[1] + bx[2] * bx[2]);
+  const double nc = std::sqrt(cx[0] * cx[0] + cx[1] * cx[1] + cx[2] * cx[2]);
+  const double na = std::sqrt(ax[0] * ax[0] + ax[1] * ax[1] + ax[2] * ax[2]);
+  const double height[3] = {nb > 0.0 ? vol / nb : 0.0,
+                            nc > 0.0 ? vol / nc : 0.0,
+                            na > 0.0 ? vol / na : 0.0};
+  for (int k = 0; k < 3; ++k) {
+    if (!periodic[static_cast<std::size_t>(k)] || !(height[k] > 0.0) ||
+        !(search > 0.0)) {
+      nmax[k] = 0;
+    } else {
+      nmax[k] = static_cast<int>(std::ceil(search / height[k]));
+    }
+  }
+}
+
+double shortest_periodic_face(const double *box,
+                              const std::array<bool, 3> &periodic) {
+  const double a[3] = {box[0], box[1], box[2]};
+  const double b[3] = {box[3], box[4], box[5]};
+  const double c[3] = {box[6], box[7], box[8]};
+  const double bx[3] = {b[1] * c[2] - b[2] * c[1], b[2] * c[0] - b[0] * c[2],
+                        b[0] * c[1] - b[1] * c[0]};
+  const double cx[3] = {c[1] * a[2] - c[2] * a[1], c[2] * a[0] - c[0] * a[2],
+                        c[0] * a[1] - c[1] * a[0]};
+  const double ax[3] = {a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2],
+                        a[0] * b[1] - a[1] * b[0]};
+  const double vol = std::fabs(a[0] * bx[0] + a[1] * bx[1] + a[2] * bx[2]);
+  const double nb = std::sqrt(bx[0] * bx[0] + bx[1] * bx[1] + bx[2] * bx[2]);
+  const double nc = std::sqrt(cx[0] * cx[0] + cx[1] * cx[1] + cx[2] * cx[2]);
+  const double na = std::sqrt(ax[0] * ax[0] + ax[1] * ax[1] + ax[2] * ax[2]);
+  const double height[3] = {nb > 0.0 ? vol / nb : 0.0,
+                            nc > 0.0 ? vol / nc : 0.0,
+                            na > 0.0 ? vol / na : 0.0};
+  double shortest = 0.0;
+  bool any = false;
+  for (int k = 0; k < 3; ++k) {
+    if (!periodic[static_cast<std::size_t>(k)] || !(height[k] > 0.0)) {
+      continue;
+    }
+    if (!any || height[k] < shortest) {
+      shortest = height[k];
+      any = true;
+    }
+  }
+  return any ? shortest : 0.0;
+}
+
+enum class CutRule { Strict, Inclusive };
+
+// Scan adds each lattice component in turn. That is the displacement the
+// pair energies accumulate. Stored adds the shift as one sum and then the
+// separation, which is the length a stored table keeps.
+enum class Displace { Scan, Stored };
+
+void place_image(ImageHit &hit, const std::vector<double> &pos,
+                 const double *box, Displace how) {
+  const std::size_t i = static_cast<std::size_t>(hit.i);
+  const std::size_t j = static_cast<std::size_t>(hit.j);
+  if (how == Displace::Scan) {
+    hit.dx = (pos[3 * j] - pos[3 * i]) + static_cast<double>(hit.sa) * box[0] +
+             static_cast<double>(hit.sb) * box[3] +
+             static_cast<double>(hit.sc) * box[6];
+    hit.dy = (pos[3 * j + 1] - pos[3 * i + 1]) +
+             static_cast<double>(hit.sa) * box[1] +
+             static_cast<double>(hit.sb) * box[4] +
+             static_cast<double>(hit.sc) * box[7];
+    hit.dz = (pos[3 * j + 2] - pos[3 * i + 2]) +
+             static_cast<double>(hit.sa) * box[2] +
+             static_cast<double>(hit.sb) * box[5] +
+             static_cast<double>(hit.sc) * box[8];
+    hit.r2 = (hit.dx * hit.dx + hit.dy * hit.dy) + hit.dz * hit.dz;
+    return;
+  }
+  hit.dx = pos[3 * j] - pos[3 * i];
+  hit.dy = pos[3 * j + 1] - pos[3 * i + 1];
+  hit.dz = pos[3 * j + 2] - pos[3 * i + 2];
+  hit.dx += static_cast<double>(hit.sa) * box[0] +
+            static_cast<double>(hit.sb) * box[3] +
+            static_cast<double>(hit.sc) * box[6];
+  hit.dy += static_cast<double>(hit.sa) * box[1] +
+            static_cast<double>(hit.sb) * box[4] +
+            static_cast<double>(hit.sc) * box[7];
+  hit.dz += static_cast<double>(hit.sa) * box[2] +
+            static_cast<double>(hit.sb) * box[5] +
+            static_cast<double>(hit.sc) * box[8];
+  hit.r2 = hit.dx * hit.dx + hit.dy * hit.dy + hit.dz * hit.dz;
+}
+
+// Every image whose distance meets `rule`, for a half list. Strict keeps
+// distance strictly below the cutoff, which is what the stored list keeps.
+// Inclusive keeps the cutoff itself, which is what the pair energies use.
+std::vector<ImageHit> images_within(const std::vector<double> &pos,
+                                    const double *box,
+                                    const std::array<bool, 3> &periodic,
+                                    double cutoff, CutRule rule, Displace how) {
+  const std::size_t n = pos.size() / 3;
+  int nmax[3];
+  shift_limits(box, periodic, cutoff, nmax);
+  const double cut2 = cutoff * cutoff;
+  std::vector<ImageHit> out;
+  for (std::size_t i = 0; i < n; ++i) {
+    for (std::size_t j = i; j < n; ++j) {
+      for (int sa = -nmax[0]; sa <= nmax[0]; ++sa) {
+        for (int sb = -nmax[1]; sb <= nmax[1]; ++sb) {
+          for (int sc = -nmax[2]; sc <= nmax[2]; ++sc) {
+            const auto ii = static_cast<std::int32_t>(i);
+            const auto jj = static_cast<std::int32_t>(j);
+            if (!keep_half_image(ii, jj, sa, sb, sc)) {
+              continue;
+            }
+            ImageHit hit;
+            hit.i = ii;
+            hit.j = jj;
+            hit.sa = sa;
+            hit.sb = sb;
+            hit.sc = sc;
+            place_image(hit, pos, box, how);
+            if (!(hit.r2 > 0.0)) {
+              continue;
+            }
+            const bool inside =
+                rule == CutRule::Strict ? hit.r2 < cut2 : hit.r2 <= cut2;
+            if (!inside) {
+              continue;
+            }
+            hit.distance = std::sqrt(hit.r2);
+            out.push_back(hit);
+          }
+        }
+      }
+    }
+  }
+  return out;
+}
+
+bool image_less(const ImageHit &a, const ImageHit &b) {
+  if (a.i != b.i) {
+    return a.i < b.i;
+  }
+  if (a.j != b.j) {
+    return a.j < b.j;
+  }
+  if (a.sa != b.sa) {
+    return a.sa < b.sa;
+  }
+  if (a.sb != b.sb) {
+    return a.sb < b.sb;
+  }
+  return a.sc < b.sc;
+}
+
+// The double loop and the walk name the same pairs. The walk loads
+// linkcell for every size. Shifts and distances are the values of the
+// loop, so a missing image or a flipped shift fails here rather than as
+// a small energy error.
+void require_linkcell_pairs(const std::vector<double> &pos, const double *box,
+                            const std::array<bool, 3> &periodic,
+                            double cutoff) {
+  auto ref = images_within(pos, box, periodic, cutoff, CutRule::Strict,
+                           Displace::Stored);
+  rgpot::nlist::Query query;
+  query.cutoff = cutoff;
+  query.periodic = periodic;
+  query.cut = rgpot::nlist::Cut::Strict;
+  query.fields.vectors = false;
+  rgpot::nlist::Walk walk(pos.data(), pos.size() / 3, box, query);
+  constexpr std::size_t cap = 256;
+  std::vector<std::int32_t> first(cap);
+  std::vector<std::int32_t> second(cap);
+  std::vector<std::int32_t> shift(cap * 3);
+  std::vector<double> distance(cap);
+  std::vector<ImageHit> got;
+  bool done = false;
+  while (!done) {
+    rgpot::nlist::Buffers buf{first, second, shift, {}, distance, {}};
+    const std::size_t nwrite = walk.pull(buf, done);
+    for (std::size_t p = 0; p < nwrite; ++p) {
+      ImageHit hit;
+      hit.i = first[p];
+      hit.j = second[p];
+      hit.sa = shift[3 * p];
+      hit.sb = shift[3 * p + 1];
+      hit.sc = shift[3 * p + 2];
+      hit.distance = distance[p];
+      got.push_back(hit);
+    }
+  }
+  std::sort(ref.begin(), ref.end(), image_less);
+  std::sort(got.begin(), got.end(), image_less);
+  REQUIRE(got.size() == ref.size());
+  for (std::size_t p = 0; p < ref.size(); ++p) {
+    REQUIRE(got[p].i == ref[p].i);
+    REQUIRE(got[p].j == ref[p].j);
+    REQUIRE(got[p].sa == ref[p].sa);
+    REQUIRE(got[p].sb == ref[p].sb);
+    REQUIRE(got[p].sc == ref[p].sc);
+    REQUIRE(got[p].distance == ref[p].distance);
+  }
+}
+
 Oracle lj_oracle(const std::vector<double> &pos, const double *box,
                  const std::array<bool, 3> &periodic, double cutoff) {
   Oracle out;
   out.forces.assign(pos.size(), 0.0);
-  double w[3] = {box[0], box[4], box[8]};
-  double inv[3] = {0, 0, 0};
-  for (int k = 0; k < 3; ++k) {
-    if (periodic[static_cast<std::size_t>(k)] && w[k] != 0.0) {
-      inv[k] = 1.0 / w[k];
-    }
-  }
   const double a = std::pow(1.0 / cutoff, 6.0);
   const double shift = 4.0 * a * (a - 1.0);
-  vesin::cpu::brute_force_visit_only(
-      pos.data(), pos.size() / 3, w, inv, cutoff * cutoff,
-      [&](int32_t i, int32_t j, double dx, double dy, double dz, double r2) {
-        lj_accumulate(i, j, -dx, -dy, -dz, r2, 1.0, 1.0, shift, out.forces, out.energy);
-      });
+  for (const ImageHit &hit : images_within(
+           pos, box, periodic, cutoff, CutRule::Inclusive, Displace::Scan)) {
+    lj_accumulate(hit.i, hit.j, -hit.dx, -hit.dy, -hit.dz, hit.r2, 1.0, 1.0,
+                  shift, out.forces, out.energy);
+  }
   return out;
 }
 
-Oracle morse_oracle(const std::vector<double> &pos, const double *box, double cutoff) {
+Oracle morse_oracle(const std::vector<double> &pos, const double *box,
+                    double cutoff) {
   Oracle out;
   out.forces.assign(pos.size(), 0.0);
   const double De = 0.7102, a = 1.6047, re = 2.897;
   const double gap = 1.0 - std::exp(-a * (cutoff - re));
   const double shift = De * gap * gap - De;
-  double w[3] = {box[0], box[4], box[8]};
-  double inv[3] = {1.0 / w[0], 1.0 / w[1], 1.0 / w[2]};
-  vesin::cpu::brute_force_visit_only(
-      pos.data(), pos.size() / 3, w, inv, cutoff * cutoff,
-      [&](int32_t i, int32_t j, double dx, double dy, double dz, double r2) {
-        morse_accumulate(i, j, -dx, -dy, -dz, r2, De, a, re, shift, out.forces, out.energy);
-      });
+  const std::array<bool, 3> periodic{{true, true, true}};
+  for (const ImageHit &hit : images_within(
+           pos, box, periodic, cutoff, CutRule::Inclusive, Displace::Scan)) {
+    morse_accumulate(hit.i, hit.j, -hit.dx, -hit.dy, -hit.dz, hit.r2, De, a, re,
+                     shift, out.forces, out.energy);
+  }
   return out;
 }
 
@@ -120,8 +364,8 @@ Oracle morse_oracle(const std::vector<double> &pos, const double *box, double cu
 // bound still rejects a wrong list.
 constexpr double kPtMorseEnergy = 1e-9;
 
-void require_close(double energy, const std::vector<double> &forces, const Oracle &ref,
-                   double energy_abs = 1e-12) {
+void require_close(double energy, const std::vector<double> &forces,
+                   const Oracle &ref, double energy_abs = 1e-12) {
   REQUIRE_THAT(energy - ref.energy, WithinAbs(0.0, energy_abs));
   REQUIRE_THAT(max_abs(forces, ref.forces), WithinAbs(0.0, 1e-12));
 }
@@ -140,7 +384,8 @@ std::vector<double> slab() {
   return pos;
 }
 
-bool load_con(const std::string &path, std::vector<double> &pos, double box[9]) {
+bool load_con(const std::string &path, std::vector<double> &pos,
+              double box[9]) {
   std::ifstream in(path);
   if (!in) {
     return false;
@@ -163,7 +408,8 @@ bool load_con(const std::string &path, std::vector<double> &pos, double box[9]) 
   pos.assign(static_cast<std::size_t>(nat) * 3, 0.0);
   for (int i = 0; i < nat; ++i) {
     int fixed = 0, idx = 0;
-    if (!(in >> pos[3 * i] >> pos[3 * i + 1] >> pos[3 * i + 2] >> fixed >> idx)) {
+    if (!(in >> pos[3 * i] >> pos[3 * i + 1] >> pos[3 * i + 2] >> fixed >>
+          idx)) {
       return false;
     }
   }
@@ -199,16 +445,19 @@ bool load_xyz(const std::string &path, std::vector<double> &pos) {
 // The water-H entry points are part of the Fortran kernels.
 #ifdef RGPOT_HAS_FORTRAN_POTS
 extern "C" int rgpot_water_h_force(int natoms, const double *positions,
-                                   const int *atomic_numbers, const double *cell,
-                                   double *forces, double *energy);
+                                   const int *atomic_numbers,
+                                   const double *cell, double *forces,
+                                   double *energy);
 
 // The kernel's 26-image scan. The open cluster in the skewed-cell case is
 // folded with this routine, so it is the same displacement the periodic
 // evaluation uses.
-extern "C" void rgpot_water_h_image(const double *cell, const double *d, double *out);
+extern "C" void rgpot_water_h_image(const double *cell, const double *d,
+                                    double *out);
 #endif
 
-TEST_CASE("LJPot matches the fused scan on a wrapping slab", "[fastnlist][lj]") {
+TEST_CASE("LJPot matches the fused scan on a wrapping slab",
+          "[fastnlist][lj]") {
   const auto base = slab();
   const double box[9] = {18, 0, 0, 0, 18, 0, 0, 0, 30};
   rgpot::LJPot pot(rgpot::LJConfig{.cutoff = 6.0});
@@ -236,7 +485,8 @@ TEST_CASE("LJPot matches the fused scan on a wrapping slab", "[fastnlist][lj]") 
   }
 }
 
-TEST_CASE("MorsePot matches the fused scan across the cell boundary", "[fastnlist][morse]") {
+TEST_CASE("MorsePot matches the fused scan across the cell boundary",
+          "[fastnlist][morse]") {
   const auto pos = slab();
   const double box[9] = {20, 0, 0, 0, 20, 0, 0, 0, 30};
   rgpot::MorsePot pot;
@@ -259,7 +509,8 @@ TEST_CASE("MorsePot matches the fused scan across the cell boundary", "[fastnlis
   REQUIRE_THAT(again.energy - out.energy, WithinAbs(0.0, 0.0));
 }
 
-TEST_CASE("LJClusterPot matches the fused scan with open boundaries", "[fastnlist][ljcluster]") {
+TEST_CASE("LJClusterPot matches the fused scan with open boundaries",
+          "[fastnlist][ljcluster]") {
   const auto pos = slab();
   const double box[9] = {100, 0, 0, 0, 100, 0, 0, 0, 100};
   rgpot::LJClusterPot pot(rgpot::LJClusterConfig{.cutoff = 6.0});
@@ -373,7 +624,8 @@ TEST_CASE("A wide cell matches the fused scan", "[fastnlist][linkcell]") {
   rgpot::LJPot pot(rgpot::LJConfig{.cutoff = 6.0});
   const std::vector<int> types(n, 1);
   std::vector<double> forces(pos.size(), 0.0);
-  rgpot::ForceInput in{.nAtoms = n, .pos = pos.data(), .atmnrs = types.data(), .box = box};
+  rgpot::ForceInput in{
+      .nAtoms = n, .pos = pos.data(), .atmnrs = types.data(), .box = box};
   rgpot::ForceOut out{.F = forces.data(), .energy = 0.0, .variance = 0.0};
   pot.forceImpl(in, &out);
   const auto ref = lj_oracle(pos, box, {{true, true, true}}, 6.0);
@@ -383,16 +635,15 @@ TEST_CASE("A wide cell matches the fused scan", "[fastnlist][linkcell]") {
   for (std::size_t a = 0; a < n; ++a) {
     moved[3 * a] += 0.02 * std::sin(0.3 * static_cast<double>(a));
   }
-  rgpot::ForceInput moved_in{.nAtoms = n,
-                             .pos = moved.data(),
-                             .atmnrs = types.data(),
-                             .box = box};
+  rgpot::ForceInput moved_in{
+      .nAtoms = n, .pos = moved.data(), .atmnrs = types.data(), .box = box};
   pot.forceImpl(moved_in, &out);
   const auto moved_ref = lj_oracle(moved, box, {{true, true, true}}, 6.0);
   require_close(out.energy, forces, moved_ref);
 }
 
-TEST_CASE("A narrow cell past the old pair cap is every unordered pair", "[fastnlist]") {
+TEST_CASE("A narrow cell past the old pair cap is every unordered pair",
+          "[fastnlist]") {
   // The client bridge places 10k atoms in a 10 A box under the default
   // Lennard-Jones cutoff of 15 A. A count just above the old 4096 guard
   // is enough: that cell is one bin, and every pair is a candidate.
@@ -413,16 +664,19 @@ TEST_CASE("A narrow cell past the old pair cap is every unordered pair", "[fastn
   found.update(pos.data(), static_cast<std::size_t>(n), box, spec);
   std::size_t visited = 0;
   const double cutoff2 = 15.0 * 15.0;
-  found.forDirected(0, n, [&](std::int32_t i, std::int32_t j, double, double,
-                              double, double r2) {
-    if (i < j && r2 <= cutoff2) {
-      ++visited;
-    }
-  });
-  REQUIRE(visited == static_cast<std::size_t>(n) * static_cast<std::size_t>(n - 1) / 2);
+  found.forDirected(
+      0, n,
+      [&](std::int32_t i, std::int32_t j, double, double, double, double r2) {
+        if (i < j && r2 <= cutoff2) {
+          ++visited;
+        }
+      });
+  REQUIRE(visited ==
+          static_cast<std::size_t>(n) * static_cast<std::size_t>(n - 1) / 2);
 }
 
-TEST_CASE("Optbench LJ clusters and the Pt island match the fused scan", "[fastnlist][optbench]") {
+TEST_CASE("Optbench LJ clusters and the Pt island match the fused scan",
+          "[fastnlist][optbench]") {
   std::vector<double> lj38;
   double box38[9]{};
   REQUIRE(load_con("benchmarks/data/lj38.con", lj38, box38));
@@ -452,7 +706,8 @@ TEST_CASE("Optbench LJ clusters and the Pt island match the fused scan", "[fastn
                          .box = box100};
   out.F = forces.data();
   lj.forceImpl(in75, &out);
-  require_close(out.energy, forces, lj_oracle(lj75, box100, {{false, false, false}}, 15.0));
+  require_close(out.energy, forces,
+                lj_oracle(lj75, box100, {{false, false, false}}, 15.0));
   REQUIRE_THAT(out.energy, WithinAbs(22735480889.731754, 0.0));
 
   std::vector<double> lj150;
@@ -466,7 +721,8 @@ TEST_CASE("Optbench LJ clusters and the Pt island match the fused scan", "[fastn
                           .box = box100};
   out.F = forces.data();
   lj.forceImpl(in150, &out);
-  require_close(out.energy, forces, lj_oracle(lj150, box100, {{false, false, false}}, 15.0));
+  require_close(out.energy, forces,
+                lj_oracle(lj150, box100, {{false, false, false}}, 15.0));
   REQUIRE_THAT(out.energy, WithinAbs(152095727010.16843, 0.0));
 
   std::vector<double> pt;
@@ -482,7 +738,8 @@ TEST_CASE("Optbench LJ clusters and the Pt island match the fused scan", "[fastn
                          .box = boxpt};
   out.F = forces.data();
   morse.forceImpl(inpt, &out);
-  require_close(out.energy, forces, morse_oracle(pt, boxpt, 9.5), kPtMorseEnergy);
+  require_close(out.energy, forces, morse_oracle(pt, boxpt, 9.5),
+                kPtMorseEnergy);
   REQUIRE_THAT(out.energy, WithinAbs(-1775.7911601735484, kPtMorseEnergy));
   rgpot::ForceOut again{.F = forces.data(), .energy = 0.0, .variance = 0.0};
   morse.forceImpl(inpt, &again);
@@ -521,19 +778,21 @@ TEST_CASE("Water plus H wraps every leg", "[fastnlist][water]") {
   const double cell[9] = {12, 0, 0, 0, 12, 0, 0, 0, 12};
   std::vector<double> forces(pos.size(), 0.0);
   double energy = 0.0;
-  REQUIRE(rgpot_water_h_force(nat, pos.data(), z.data(), cell, forces.data(), &energy) == 0);
+  REQUIRE(rgpot_water_h_force(nat, pos.data(), z.data(), cell, forces.data(),
+                              &energy) == 0);
   double again = 0.0;
-  REQUIRE(rgpot_water_h_force(nat, pos.data(), z.data(), cell, forces.data(), &again) == 0);
+  REQUIRE(rgpot_water_h_force(nat, pos.data(), z.data(), cell, forces.data(),
+                              &again) == 0);
   REQUIRE_THAT(again - energy, WithinAbs(0.0, 0.0));
   // A zero cell is the isolated molecule. The same coordinates must
   // still return a finite energy, and a second call must agree.
   const double open_cell[9] = {0, 0, 0, 0, 0, 0, 0, 0, 0};
   double isolated = 0.0;
-  REQUIRE(rgpot_water_h_force(nat, pos.data(), z.data(), open_cell, forces.data(), &isolated) ==
-          0);
+  REQUIRE(rgpot_water_h_force(nat, pos.data(), z.data(), open_cell,
+                              forces.data(), &isolated) == 0);
   double isolated_again = 0.0;
-  REQUIRE(rgpot_water_h_force(nat, pos.data(), z.data(), open_cell, forces.data(),
-                              &isolated_again) == 0);
+  REQUIRE(rgpot_water_h_force(nat, pos.data(), z.data(), open_cell,
+                              forces.data(), &isolated_again) == 0);
   REQUIRE_THAT(isolated_again - isolated, WithinAbs(0.0, 0.0));
   REQUIRE(std::isfinite(isolated));
 }
@@ -563,7 +822,8 @@ TEST_CASE("A rigid shift keeps the Pt list", "[fastnlist][morse]") {
                              .atmnrs = z.data(),
                              .box = box};
   pot.forceImpl(in_shift, &out);
-  require_close(out.energy, forces, morse_oracle(shifted, box, 9.5), kPtMorseEnergy);
+  require_close(out.energy, forces, morse_oracle(shifted, box, 9.5),
+                kPtMorseEnergy);
   REQUIRE_THAT(out.energy - built, WithinAbs(0.0, 0.0));
 
   std::vector<double> pulled = base;
@@ -574,15 +834,18 @@ TEST_CASE("A rigid shift keeps the Pt list", "[fastnlist][morse]") {
                             .atmnrs = z.data(),
                             .box = box};
   pot.forceImpl(in_pull, &out);
-  require_close(out.energy, forces, morse_oracle(pulled, box, 9.5), kPtMorseEnergy);
+  require_close(out.energy, forces, morse_oracle(pulled, box, 9.5),
+                kPtMorseEnergy);
 }
 
-TEST_CASE("A non-rigid move inside the skin matches a fresh scan", "[fastnlist][lj]") {
+TEST_CASE("A non-rigid move inside the skin matches a fresh scan",
+          "[fastnlist][lj]") {
   // Skin is 1 A. Atom 0 moves 0.6 A, past half a skin, and atom 1 moves
   // the other way. The displacement cloud's diagonal stays under the skin,
   // so a cached list is still the right pair set.
   const double box[9] = {36, 0, 0, 0, 36, 0, 0, 0, 36};
-  std::vector<double> base = {0, 0, 0, 5.5, 0, 0, 0, 5.5, 0, 10, 10, 10, 20, 1, 1, 1, 20, 2};
+  std::vector<double> base = {0,  0,  0,  5.5, 0, 0, 0, 5.5, 0,
+                              10, 10, 10, 20,  1, 1, 1, 20,  2};
   rgpot::LJPot pot(rgpot::LJConfig{.cutoff = 6.0});
   const std::vector<int> types(base.size() / 3, 1);
   std::vector<double> forces(base.size(), 0.0);
@@ -592,10 +855,12 @@ TEST_CASE("A non-rigid move inside the skin matches a fresh scan", "[fastnlist][
                        .box = box};
   rgpot::ForceOut out{.F = forces.data(), .energy = 0.0, .variance = 0.0};
   pot.forceImpl(in, &out);
-  require_close(out.energy, forces, lj_oracle(base, box, {{true, true, true}}, 6.0));
+  require_close(out.energy, forces,
+                lj_oracle(base, box, {{true, true, true}}, 6.0));
 
   std::vector<double> moved = base;
-  const double shift[18] = {0.6, 0, 0, -0.2, 0, 0, 0, 0.1, 0, 0, 0, -0.1, 0.05, 0, 0, 0, -0.05, 0};
+  const double shift[18] = {0.6, 0, 0,    -0.2, 0, 0, 0, 0.1,   0,
+                            0,   0, -0.1, 0.05, 0, 0, 0, -0.05, 0};
   for (std::size_t k = 0; k < moved.size(); ++k) {
     moved[k] += shift[k];
   }
@@ -624,7 +889,8 @@ TEST_CASE("A non-rigid move inside the skin matches a fresh scan", "[fastnlist][
                              .atmnrs = types.data(),
                              .box = box};
   pot.forceImpl(in_moved, &out);
-  require_close(out.energy, forces, lj_oracle(moved, box, {{true, true, true}}, 6.0));
+  require_close(out.energy, forces,
+                lj_oracle(moved, box, {{true, true, true}}, 6.0));
 }
 
 #ifdef RGPOT_HAS_FORTRAN_POTS
@@ -634,17 +900,20 @@ TEST_CASE("Skewed WaterH matches the 26-image oracle", "[fastnlist][water]") {
   // shell of 26 has length squared 11.49.
   const double cell[9] = {8, 0, 0, 7.2, 0.8, 0, 0, 0, 8};
   const int nat = 4;
-  std::vector<double> pos = {8.36, 0.99, 0.2, 6.84, 0.99, -0.1, 4.0, 0.3, 1.0, 0, 0, 0};
+  std::vector<double> pos = {8.36, 0.99, 0.2, 6.84, 0.99, -0.1,
+                             4.0,  0.3,  1.0, 0,    0,    0};
   const std::vector<int> z = {1, 1, 8, 1};
   double oxygen[3];
   rgpot_water_h_image(cell, pos.data() + 6, oxygen);
   const double raw2 = pos[6] * pos[6] + pos[7] * pos[7] + pos[8] * pos[8];
-  const double near2 = oxygen[0] * oxygen[0] + oxygen[1] * oxygen[1] + oxygen[2] * oxygen[2];
+  const double near2 =
+      oxygen[0] * oxygen[0] + oxygen[1] * oxygen[1] + oxygen[2] * oxygen[2];
   REQUIRE(near2 < raw2);
 
   std::vector<double> forces(pos.size(), 0.0);
   double energy = 0.0;
-  REQUIRE(rgpot_water_h_force(nat, pos.data(), z.data(), cell, forces.data(), &energy) == 0);
+  REQUIRE(rgpot_water_h_force(nat, pos.data(), z.data(), cell, forces.data(),
+                              &energy) == 0);
 
   std::vector<double> open = pos;
   for (int site = 0; site < nat - 1; ++site) {
@@ -659,9 +928,30 @@ TEST_CASE("Skewed WaterH matches the 26-image oracle", "[fastnlist][water]") {
   const double zero[9] = {0, 0, 0, 0, 0, 0, 0, 0, 0};
   std::vector<double> open_forces(pos.size(), 0.0);
   double open_energy = 0.0;
-  REQUIRE(rgpot_water_h_force(nat, open.data(), z.data(), zero, open_forces.data(), &open_energy) ==
-          0);
+  REQUIRE(rgpot_water_h_force(nat, open.data(), z.data(), zero,
+                              open_forces.data(), &open_energy) == 0);
   REQUIRE_THAT(energy - open_energy, WithinAbs(0.0, 0.0));
   REQUIRE_THAT(max_abs(forces, open_forces), WithinAbs(0.0, 0.0));
 }
 #endif
+
+TEST_CASE("Linkcell pairs match every image inside the cutoff",
+          "[fastnlist][linkcell]") {
+  const std::array<bool, 3> periodic{{true, true, true}};
+  const std::vector<double> pos = {0.2, 0.3, 0.4, 1.5, 2.2, 0.8, 3.1, 0.5, 2.7};
+
+  // A cube whose face is shorter than the cutoff, so one pair has more
+  // than one image, including an atom with itself.
+  const double cube[9] = {4, 0, 0, 0, 4, 0, 0, 0, 4};
+  const double cube_cut = 6.0;
+  REQUIRE(shortest_periodic_face(cube, periodic) < cube_cut);
+  require_linkcell_pairs(pos, cube, periodic, cube_cut);
+
+  // A skew cell, also with a face shorter than the cutoff. The image
+  // vector uses the off-diagonal lattice entries.
+  const double skew[9] = {5, 0, 0, 1.2, 3.5, 0, 0.4, 0.3, 6};
+  const double skew_cut = 7.0;
+  REQUIRE(skew[3] != 0.0);
+  REQUIRE(shortest_periodic_face(skew, periodic) < skew_cut);
+  require_linkcell_pairs(pos, skew, periodic, skew_cut);
+}

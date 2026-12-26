@@ -39,7 +39,8 @@
  * the process across all handles of the library. A host that wants
  * parallelism from a backend that reports 1 or 2 creates one handle per
  * worker (1 only). rgpot_engine_set_num_threads,
- * rgpot_engine_set_charge_spin, rgpot_engine_select_orbitals,
+ * rgpot_engine_set_charge_spin, rgpot_engine_set_periodic,
+ * rgpot_engine_select_orbitals,
  * rgpot_engine_set_callbacks, rgpot_engine_set_cache, rgpot_engine_hint
  * and rgpot_engine_destroy must not run concurrently with a call on the
  * same handle. rgpot_engine_last_error and
@@ -58,6 +59,10 @@
  *   incorporation happens only at declared boundaries (a batch call,
  *   a certify event, an explicit host hint), each of which may
  *   increment it and fire on_model_update.
+ * - The surrogate of a learning engine is a function of the positions.
+ *   The atomic numbers and the box of the first evaluation on a handle
+ *   belong to it, and the engine need not compare those of a later call
+ *   with them. A host creates one handle per system.
  */
 #pragma once
 
@@ -103,7 +108,7 @@ typedef int (*rgpot_engine_coord_transform)(void *user, long nAtoms,
  * minor 0, layout 1.
  */
 #define RGPOT_ENGINE_ABI_VERSION 1
-#define RGPOT_ENGINE_ABI_MINOR 11
+#define RGPOT_ENGINE_ABI_MINOR 12
 #define RGPOT_ENGINE_ABI_LAYOUT_REVISION 1
 
 #define RGPOT_ENGINE_OK 0
@@ -138,15 +143,10 @@ RGPOT_ENGINE_API RgpotEnginePot *rgpot_engine_create(const void *config,
 /**
  * Gate settings for a learning engine, passed as the config blob.
  *
- * INTERIM. The config arm is specified as a Cap'n Proto message and
- * becomes GprParams once Potentials.capnp carries a nested
- * PotentialSpec (rgpot-b7zw). Until then a learning engine has no way
- * to be configured at all, which leaves certifyBelowForce at zero and
- * so leaves a driver's convergence claim unbacked by ground truth --
- * the one guarantee such an engine exists to provide. A fixed-layout
- * struct with a magic word closes that hole without pretending to be
- * capnp: an engine dispatches on the magic, so the capnp message can
- * replace it later without either side guessing which it received.
+ * GprParams of Potentials.capnp carries the same settings and names the
+ * oracle. This fixed-layout struct is for a host that writes no Cap'n
+ * Proto and registers its oracle with rgpot_engine_set_callbacks. An
+ * engine tells the two apart by the magic word.
  */
 #define RGPOT_ENGINE_GPR_GATE_MAGIC 0x47505247u /* "GRPG" */
 #define RGPOT_ENGINE_GPR_GATE_VERSION 1u
@@ -156,7 +156,8 @@ typedef struct {
   unsigned version; /**< RGPOT_ENGINE_GPR_GATE_VERSION */
   /** Answer from the model below this multiple of its likelihood noise. */
   double sigmaLoFactor;
-  /** Above this multiple the geometry is not learned from. */
+  /** Above this multiple the geometry is not learned from. Positive
+   *  infinity sets no bound, which a model without training data needs. */
   double sigmaHiFactor;
   /** Predicted force magnitude under this (eV/Angstrom) forces a
    *  ground-truth call, so a driver's convergence claim is checked
@@ -337,7 +338,9 @@ RGPOT_ENGINE_API int rgpot_engine_set_callbacks(
  * Runtime hint/tunable message: a Cap'n Proto flat-array whose root is
  * the engine's hint arm on the shared Potentials.capnp wire (never a
  * string-keyed channel). Also the host-initiated incorporation
- * boundary for learning engines. The engine validates the resulting
+ * boundary for learning engines: a NULL msg with msg_len 0 changes no
+ * setting, declares the boundary alone, and succeeds when no acquired
+ * point waits for one. The engine validates the resulting
  * configuration as a whole before it takes effect; on failure the
  * previous configuration stays active and errbuf holds the reason.
  */
@@ -439,6 +442,29 @@ RGPOT_ENGINE_API int rgpot_engine_set_num_threads(RgpotEnginePot *pot,
  */
 RGPOT_ENGINE_API int rgpot_engine_set_charge_spin(RgpotEnginePot *pot,
                                                   int charge, int spin);
+
+/**
+ * Name the cell vectors the system repeats along, for every later evaluation
+ * on the handle (minor 12). periodic[k] is nonzero when the system repeats
+ * along row k of the box and 0 when that direction is open: a slab has one
+ * open direction, a wire two, a cluster three. A new handle repeats along all
+ * three, and three nonzero flags bring that back. The engine does not read the
+ * row of an open direction, so the host may leave it zero. The atoms are not
+ * wrapped along an open direction. Force, batch, Hessian-vector and Taylor-jet
+ * calls all follow the flags.
+ *
+ * Returns 0 on success, 1 for a NULL argument, and 3 for flags the backend
+ * cannot follow, with the reason in last_error; a refused call changes
+ * nothing. A backend that is not periodic accepts three zero flags and three
+ * nonzero ones, and answers the same for both. With open directions an
+ * evaluation returns 2 when a periodic row is zero or two periodic rows are
+ * parallel. Must not run concurrently with another call on the same handle.
+ *
+ * Optional symbol: a host looks it up, and an engine without it repeats every
+ * system along all three rows.
+ */
+RGPOT_ENGINE_API int rgpot_engine_set_periodic(RgpotEnginePot *pot,
+                                               const int periodic[3]);
 
 /**
  * Name the calculation the next force belongs to. A backend that keeps a

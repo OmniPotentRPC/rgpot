@@ -4,6 +4,7 @@
 #define RGPOT_NLIST_BUILDING
 #include "rgpot/nlist/Neighbours.hpp"
 #include "rgpot/nlist/LinkcellClient.hpp"
+#include "rgpot/nlist/ReducedCell.hpp"
 #include "rgpot/nlist/detail/OrthorhombicCell.hpp"
 
 #include <algorithm>
@@ -11,6 +12,7 @@
 #include <cmath>
 #include <cstdlib>
 #include <cstring>
+#include <exception>
 #include <limits>
 #include <mutex>
 #include <stdexcept>
@@ -36,9 +38,6 @@ __attribute__((visibility("hidden")))
 void invertCell(const double *cell, double inv[9], double dual_norm[3]);
 
 namespace {
-
-/// Pairs one read of the library copies out.
-constexpr std::size_t kReadRows = 256;
 
 /// Partners a block of rows aims for before it is handed to a walk.
 constexpr std::size_t kBlockPartners = 4096;
@@ -185,42 +184,62 @@ std::int64_t Neighbours::gridRows(std::int64_t begin, std::int64_t end, bool hal
   block.nbr.clear();
   block.off.push_back(0);
   const Grid &grid = *grid_;
-  // A row is closed once every pair of it has been read: its partners
-  // are put in index order, and a partner met through several images is
-  // kept once.
-  auto close = [&]() {
-    const auto first = block.nbr.begin() + block.off.back();
-    std::sort(first, block.nbr.end());
-    block.nbr.erase(std::unique(first, block.nbr.end()), block.nbr.end());
-    block.off.push_back(static_cast<std::int32_t>(block.nbr.size()));
-  };
-  lc_row rows[kReadRows];
-  lc_row_cursor cursor{};
-  if (grid.ops->cursor(grid.handle, static_cast<std::uint64_t>(begin), half ? 1 : 0, &cursor) !=
-      LC_STATUS_OK) {
+  // The library hands over one entry at a time. A buffered read would walk
+  // a row again from its start for every buffer the row does not fit in.
+  struct Reader {
+    RowBlock &block;
+    std::int32_t open;
+    std::exception_ptr failure;
+
+    /// Every pair of the open row has been read: its partners are put in
+    /// index order, and a partner met through several images is kept once.
+    void close() {
+      const auto first = block.nbr.begin() + block.off.back();
+      std::sort(first, block.nbr.end());
+      block.nbr.erase(std::unique(first, block.nbr.end()), block.nbr.end());
+      block.off.push_back(static_cast<std::int32_t>(block.nbr.size()));
+      ++open;
+    }
+
+    /// False when the block is full, with `open` the row to read next.
+    bool take(const lc_row &read) {
+      if (read.i != open) {
+        while (open < read.i) {
+          close();
+        }
+        if (block.nbr.size() >= kBlockPartners) {
+          return false;
+        }
+      }
+      block.nbr.push_back(read.j);
+      return true;
+    }
+  } reader{block, static_cast<std::int32_t>(begin), nullptr};
+  const std::int32_t status = grid.ops->rows(
+      grid.handle, static_cast<std::uint64_t>(begin),
+      static_cast<std::uint64_t>(end), half ? 1 : 0,
+      [](void *user, const lc_row *read) -> std::int32_t {
+        auto &target = *static_cast<Reader *>(user);
+        // An exception must not cross the library.
+        try {
+          return target.take(*read) ? 0 : 1;
+        } catch (...) {
+          target.failure = std::current_exception();
+          return 1;
+        }
+      },
+      &reader);
+  if (reader.failure) {
+    std::rethrow_exception(reader.failure);
+  }
+  if (status == LC_STATUS_OK) {
+    while (reader.open < end) {
+      reader.close();
+    }
+  } else if (status != LC_STATUS_STOPPED) {
     throw std::runtime_error(std::string("linkcell: ") + detail::linkcellError(*grid.ops));
   }
-  const auto last = static_cast<std::size_t>(end);
-  auto open = static_cast<std::size_t>(begin);
-  while (cursor.point < last && (block.nbr.size() < kBlockPartners || cursor.entry != 0)) {
-    std::uint64_t count = 0;
-    if (grid.ops->fill(grid.handle, &cursor, last, rows, kReadRows, &count) != LC_STATUS_OK) {
-      throw std::runtime_error(std::string("linkcell: ") + detail::linkcellError(*grid.ops));
-    }
-    for (std::size_t k = 0; k < count; ++k) {
-      const auto i = static_cast<std::size_t>(rows[k].i);
-      for (; open < i; ++open) {
-        close();
-      }
-      block.nbr.push_back(rows[k].j);
-    }
-    // Rows before the cursor are complete, and so is the row at the
-    // cursor when it has no entry read yet.
-    for (; open < cursor.point; ++open) {
-      close();
-    }
-  }
-  return static_cast<std::int64_t>(open);
+  return reader.open;
 }
 
 void Neighbours::buildStored(std::uint64_t bound) {
@@ -331,9 +350,23 @@ void Neighbours::update(const double *xyz, std::size_t n, const double *box9,
   const bool skewed = same_cell ? skewed_ : !detail::orthorhombicCell(box9);
   const bool next_use_general = skewed || spec.image == Image::General;
   const bool same_general = same_cell && use_general_ && key_.periodic == spec.periodic;
+  // The grid is built in the short vectors of the lattice. Candidates are
+  // partner indices, so nothing has to be mapped back.
+  const ReducedCell reduced = skewed ? reduceCell(box9, spec.periodic) : ReducedCell{};
+  const double *walked = reduced.changed && !reduced.refused ? reduced.box.data() : box9;
+  // Folding works in either cell. A strongly slanted one makes it search
+  // many images, and one with only a little slant keeps its own bits.
+  const double *folded = box9;
+  if (walked != box9) {
+    ReducedCell given = changeCell(box9, spec.periodic, ReducedCell{}.change);
+    const double reach = spec.cutoff + spec.skin;
+    if (given.refused || !(given.images(reach) <= 2.0 * reduced.images(reach))) {
+      folded = walked;
+    }
+  }
   MinimumImage next_general = !next_use_general ? MinimumImage{}
                               : same_general    ? general_
-                                                : MinimumImage(box9, spec.periodic);
+                                                : MinimumImage(folded, spec.periodic);
   bool next_periodic[3]{};
   for (int k = 0; k < 3; ++k) {
     // A periodic axis of an orthorhombic cell needs a length to fold by.
@@ -361,7 +394,10 @@ void Neighbours::update(const double *xyz, std::size_t n, const double *box9,
       // coordinate whose fractional image overflows has no bin.
       double inv[9]{};
       double dual_norm[3]{};
-      invertCell(box9, inv, dual_norm);
+      invertCell(walked, inv, dual_norm);
+      if (reduced.refused) {
+        throw std::invalid_argument(std::string("neighbour list: ") + kRefusedCell);
+      }
       for (std::size_t a = 0; a < n; ++a) {
         const double px = xyz[3 * a] - xyz[0];
         const double py = xyz[3 * a + 1] - xyz[1];
@@ -376,8 +412,9 @@ void Neighbours::update(const double *xyz, std::size_t n, const double *box9,
     }
     double edges = 0.0;
     for (int a = 0; a < 3; ++a) {
-      edges += std::sqrt(box9[3 * a] * box9[3 * a] + box9[3 * a + 1] * box9[3 * a + 1] +
-                         box9[3 * a + 2] * box9[3 * a + 2]);
+      edges += std::sqrt(walked[3 * a] * walked[3 * a] +
+                         walked[3 * a + 1] * walked[3 * a + 1] +
+                         walked[3 * a + 2] * walked[3 * a + 2]);
     }
     // The nearest image of a pair in a fully periodic cell is at most half
     // the sum of the edge lengths away. A radius that reaches that far
@@ -394,7 +431,7 @@ void Neighbours::update(const double *xyz, std::size_t n, const double *box9,
       // keeps a pair by its own distance against search_.
       next_grid = std::make_shared<Grid>();
       const detail::BuiltGrid built =
-          detail::buildGrid(xyz, n, box9, next_periodic, next_search, true);
+          detail::buildGrid(xyz, n, walked, next_periodic, next_search, true);
       next_grid->ops = built.ops;
       next_grid->handle = built.handle;
       if (built.cannot_bin) {

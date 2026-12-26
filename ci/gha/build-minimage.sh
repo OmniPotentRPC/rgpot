@@ -17,10 +17,7 @@ target="${1:-}"
 src="${RUNNER_TEMP:-${TMPDIR:-/tmp}}/minimage-$rev"
 
 if [ ! -f "$src/Cargo.toml" ]; then
-  mkdir -p "$src"
-  git -C "$src" init --quiet
-  git -C "$src" fetch --quiet --depth 1 "$url" "$rev"
-  git -C "$src" checkout --quiet FETCH_HEAD
+  bash "$root/ci/gha/fetch-pinned.sh" "$src" "$url" "$rev"
 fi
 # The headers librgpot was compiled against are the ones of this commit.
 for header in $headers; do
