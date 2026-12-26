@@ -44608,6 +44608,15 @@ The EAM potential returned an arbitrary energy in a cell wider than its cutoff, 
 They now throw `std::domain_error`, `rgpot.NumericalError` in Python, as Lennard-Jones, Buckingham, Born, Mie and EMT did already.
 An atom that sits on a lattice image of another is refused as well: its separation was the rounding error of the coordinates, and the energy was arbitrary, such as 7107 eV with Morse.
 
+The OpenMP crossover benchmark sets MSYS to noglob on git commands
+that peel a revision. The MSYS runtime otherwise turns HEAD^{tree}
+into HEAD^tree, and rev-parse exits 128. Other MSYS tokens are kept.
+Linux and macOS git ignore MSYS.
+
+The OpenMP crossover provenance tests set MSYS to noglob before
+calling git. The MSYS runtime otherwise turns HEAD^{tree} into
+HEAD^tree, and rev-parse exits 128.
+
 Lennard-Jones and Morse terms of a composite keep the `switchWidth` of their arm, and so does `configure` on a Morse server. Both ran without the switch before.
 
 The CPMD pages describe in-process use. makePotential builds a
