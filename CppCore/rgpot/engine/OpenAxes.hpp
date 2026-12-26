@@ -101,17 +101,17 @@ inline void openAxes(std::size_t n, const double *pos,
     const Axis &a = rows[kept[0]];
     const Axis along = detail::scaled(a, 1.0 / std::sqrt(detail::dot(a, a)));
     // The Cartesian axis farthest from the wire is never parallel to it.
-    std::size_t far = 0;
+    std::size_t least = 0;
     for (std::size_t k = 1; k < 3; ++k) {
-      if (std::abs(along[k]) < std::abs(along[far])) {
-        far = k;
+      if (std::abs(along[k]) < std::abs(along[least])) {
+        least = k;
       }
     }
     Axis seed{};
-    seed[far] = 1.0;
+    seed[least] = 1.0;
     Axis first{};
     for (std::size_t k = 0; k < 3; ++k) {
-      first[k] = seed[k] - along[far] * along[k];
+      first[k] = seed[k] - along[least] * along[k];
     }
     first = detail::scaled(first, 1.0 / std::sqrt(detail::dot(first, first)));
     direction[0] = first;
