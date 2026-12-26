@@ -105,6 +105,7 @@ Until `orchestrator.ncl` exists, edit the orchestrator directly but **prefer add
 | `release.yml` | Nickel `release.ncl` → `gen-gha` | `v*` tags |
 | `release-prepare.yml` | Nickel `release_prepare.ncl` | path-filtered PR + `workflow_dispatch` |
 | `ci_docs.yml` | Nickel `ci_docs.ncl` | docs build/deploy (write + gh-pages) |
+| `gpu-sim.yml` | Nickel `gpu_sim.ncl` | `workflow_dispatch` and weekly `schedule` (optional, CUDA long-range test on a simulated GPU) |
 | `ci_doc_commenter.yml` | Nickel `ci_doc_commenter.ncl` | `workflow_run` after docs |
 | `cosmo-potctl.yml` | Nickel `cosmo_potctl.ncl` | path-filtered cosmo potctl |
 | `isa-audit.yml` | Hand-maintained reusable workflow | `workflow_call` from a build job |
