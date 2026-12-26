@@ -138,9 +138,9 @@ jobs:
             -C force-system-libcapnp=True pycapnp
           site=$(/tmp/rgpot-ci/bin/python -c 'import site; print(site.getsitepackages()[0])')
           export PYTHONPATH="${site}:${PWD}/tests/python"
-          # pixi.toml pins meson >=1.10,<2. Apt's meson is older than the
+          # pixi.toml pins meson >=1.10,<1.13. Apt's meson is older than the
           # floor in meson.build, so the venv copy is the one on PATH.
-          /tmp/rgpot-ci/bin/pip install 'meson>=1.10,<2'
+          /tmp/rgpot-ci/bin/pip install 'meson>=1.10,<1.13'
           export PATH="/tmp/rgpot-ci/bin:${PATH}"
           meson --version
           meson setup /tmp/rgpot-ci-build \
