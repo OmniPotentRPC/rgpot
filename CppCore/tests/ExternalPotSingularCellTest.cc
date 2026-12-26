@@ -560,8 +560,9 @@ TEST_CASE("Gromacs and OpenMM reject a non-finite or singular skew cell",
   rgpot::LJPot lj;
   std::array<double, 9> equal_rows{};
   equal_rows.fill(1e200);
-  REQUIRE_THROWS_WITH(evaluate(lj, 2, equal_rows, forces),
-                      "linkcell: singular or non-positive cell");
+  REQUIRE_THROWS_WITH(
+      evaluate(lj, 2, equal_rows, forces),
+      Catch::Matchers::ContainsSubstring("the periodic cell has no volume"));
   const double rank_row0[3] = {1.0, -0.4, 0.2};
   const double rank_row1[3] = {0.3, 1.1, -0.7};
   std::array<double, 9> rank2{};

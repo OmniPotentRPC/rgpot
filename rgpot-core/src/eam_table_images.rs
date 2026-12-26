@@ -5,7 +5,7 @@
 
 use std::path::Path;
 
-use super::{bin_count, bin_edge, Lattice};
+use super::{bin_count, bin_edge, shortest_vectors, Lattice};
 use super::{EamEvaluation, EamTable, EamTableFormat, EamTablePotential};
 
 /// Bound on a brute-force gap. One missed image moves the constant-table
@@ -710,7 +710,7 @@ fn a_cluster_keeps_its_bits_far_from_the_origin() {
 fn a_lattice_translation_of_an_atom_changes_nothing() {
     let pot = copper();
     let cutoff = pot.table().cutoff();
-    let mut rng = Mix(0x51de_0f1e_75);
+    let mut rng = Mix(0x0051_de0f_1e75);
     for kind in 0..3 {
         let cell = random_cell(&mut rng, 0.5 * cutoff, kind);
         let n = 5;
@@ -765,7 +765,7 @@ fn a_pair_at_the_cutoff_follows_the_evaluated_distance() {
         for h in -5..=5 {
             for k in -5..=5 {
                 for l in -5..=5 {
-                    let d = lattice.image(raw, [h, k, l], &cell);
+                    let d = lattice.image(raw, [h, k, l]);
                     want += usize::from(dot(d, d) < cutoff * cutoff);
                 }
             }
@@ -816,4 +816,83 @@ fn threads_that_share_an_instance_get_their_own_answers() {
             });
         }
     });
+}
+
+/// The rows of `change` times the rows of `cell`.
+fn written_as(change: [[f64; 3]; 3], cell: &[f64; 9]) -> [f64; 9] {
+    let mut out = [0.0; 9];
+    for (r, n) in change.iter().enumerate() {
+        for c in 0..3 {
+            out[3 * r + c] = n[0] * cell[c] + n[1] * cell[3 + c] + n[2] * cell[6 + c];
+        }
+    }
+    out
+}
+
+#[test]
+fn a_slanted_cell_gives_the_result_of_its_short_vectors() {
+    let pot = copper();
+    let mut rng = Mix(0x51a7);
+    let forms = [
+        [[1.0, 0.0, 0.0], [2.0, 1.0, 0.0], [-1.0, 3.0, 1.0]],
+        [[1.0, 0.0, 0.0], [17.0, 1.0, 0.0], [5.0, -11.0, 1.0]],
+        [[0.0, 1.0, 0.0], [0.0, 40.0, 1.0], [1.0, 7.0, -3.0]],
+        [[-1.0, 0.0, 0.0], [900.0, 1.0, 0.0], [31.0, -650.0, -1.0]],
+    ];
+    for _ in 0..20 {
+        let mut short = [0.0; 9];
+        for (k, v) in short.iter_mut().enumerate() {
+            *v = 2.0 * (rng.unit() - 0.5) + if k % 4 == 0 { 4.5 + rng.unit() } else { 0.0 };
+        }
+        let positions: Vec<f64> = (0..4)
+            .flat_map(|m| {
+                let s = [
+                    0.5 * f64::from(m & 1) + 0.1 * rng.unit(),
+                    0.5 * f64::from(m >> 1) + 0.1 * rng.unit(),
+                    0.5 * f64::from((m & 1) ^ (m >> 1)) + 0.1 * rng.unit(),
+                ];
+                [0, 1, 2].map(|c| s[0] * short[c] + s[1] * short[3 + c] + s[2] * short[6 + c])
+            })
+            .collect();
+        let (want, stress) = pot.force_stress(&positions, &[29; 4], &short).unwrap();
+        for form in forms {
+            let cell = written_as(form, &short);
+            let (got, got_stress) = pot.force_stress(&positions, &[29; 4], &cell).unwrap();
+            assert!((got.energy - want.energy).abs() < 1e-7, "{form:?}");
+            for (g, w) in got.forces.iter().zip(&want.forces) {
+                assert!((g - w).abs() < 1e-6, "{form:?}: {g} {w}");
+            }
+            for (g, w) in got_stress.iter().flatten().zip(stress.iter().flatten()) {
+                assert!((g - w).abs() < 1e-7, "{form:?}: {g} {w}");
+            }
+        }
+    }
+}
+
+#[test]
+fn a_cell_of_short_vectors_is_kept_as_written() {
+    let half = 3.0_f64.sqrt() / 2.0;
+    for cell in [
+        [4.0, 0.0, 0.0, 2.0, 4.0 * half, 0.0, 0.0, 0.0, 6.5],
+        [0.0, 1.8, 1.8, 1.8, 0.0, 1.8, 1.8, 1.8, 0.0],
+        [9.3, 0.4, 0.0, -0.3, 8.7, 0.2, 0.1, -0.2, 9.1],
+    ] {
+        assert_eq!(shortest_vectors(&cell).unwrap(), cell);
+    }
+}
+
+#[test]
+fn a_cell_no_search_can_hold_is_refused() {
+    let pot = copper();
+    let refused = |cell: [f64; 9]| {
+        pot.force(&[0.0, 0.0, 0.0], &[29], &cell)
+            .unwrap_err()
+            .to_string()
+    };
+    let mut cell = cube(4.0);
+    cell[3] = 4.0e12;
+    let why = refused(cell);
+    assert!(why.contains("so slanted"), "{why}");
+    let why = refused([1e-5, 0.0, 0.0, 0.0, 4.0, 0.0, 0.0, 0.0, 4.0]);
+    assert!(why.contains("periodic images within the cutoff"), "{why}");
 }
