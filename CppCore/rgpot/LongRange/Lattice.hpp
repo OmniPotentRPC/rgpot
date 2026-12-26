@@ -4,8 +4,14 @@
 
 // Row-major cell. Rows of H are the lattice vectors, matching ForceInput.
 
+#include "rgpot/nlist/ReducedCell.hpp"
+
+#include <algorithm>
+#include <array>
 #include <cmath>
+#include <numeric>
 #include <stdexcept>
+#include <string>
 
 namespace rgpot::lr {
 
@@ -70,6 +76,68 @@ inline CellGeom cell_from_box(const double *box) {
     }
   }
   return g;
+}
+
+/// The cell a reciprocal sum works in.
+///
+/// Wave vectors up to a fixed index, or a mesh with a fixed number of points,
+/// resolve less the longer the lattice vectors are. The slanted vector
+/// `b + 17 a` is much longer than `b` and spans the same lattice.
+struct ShortCell {
+  std::array<double, 9> box{};
+  /// The caller's vector of the same rank in length: a mesh count given for
+  /// the longest vector goes to the longest vector.
+  std::array<int, 3> partner{0, 1, 2};
+};
+
+/// The shorter vectors of the lattice. The caller's own ones are kept, bit
+/// for bit, unless the sorted lengths of the new ones are all at most
+/// theirs, so no axis is resolved less than the caller asked for.
+inline ShortCell short_cell(const double *box) {
+  if (box == nullptr) {
+    throw std::invalid_argument("periodic electrostatics need a cell");
+  }
+  ShortCell out;
+  std::copy(box, box + 9, out.box.begin());
+  const nlist::ReducedCell reduced =
+      nlist::reduceCell(box, {true, true, true});
+  if (reduced.refused) {
+    throw std::invalid_argument(std::string("long range: ") +
+                                nlist::kRefusedCell);
+  }
+  if (!reduced.changed) {
+    return out;
+  }
+  const auto ranked = [](const double *h, std::array<double, 3> *length) {
+    std::array<double, 3> by_row{};
+    for (std::size_t r = 0; r < 3; ++r) {
+      by_row[r] = std::hypot(h[3 * r], h[3 * r + 1], h[3 * r + 2]);
+    }
+    std::array<int, 3> order{};
+    std::iota(order.begin(), order.end(), 0);
+    std::stable_sort(order.begin(), order.end(), [&](int a, int b) {
+      return by_row[static_cast<std::size_t>(a)] <
+             by_row[static_cast<std::size_t>(b)];
+    });
+    for (std::size_t k = 0; k < 3; ++k) {
+      (*length)[k] = by_row[static_cast<std::size_t>(order[k])];
+    }
+    return order;
+  };
+  std::array<double, 3> given{};
+  std::array<double, 3> found{};
+  const std::array<int, 3> given_order = ranked(box, &given);
+  const std::array<int, 3> found_order = ranked(reduced.box.data(), &found);
+  for (std::size_t k = 0; k < 3; ++k) {
+    if (found[k] > given[k]) {
+      return out;
+    }
+  }
+  out.box = reduced.box;
+  for (std::size_t k = 0; k < 3; ++k) {
+    out.partner[static_cast<std::size_t>(found_order[k])] = given_order[k];
+  }
+  return out;
 }
 
 } // namespace rgpot::lr

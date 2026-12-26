@@ -1872,12 +1872,13 @@ void so3lr_erf_pair(double qi, double qj, double r, double sigma, double cuton, 
   *dEdr = qq * dblend;
 }
 
-void evaluate_electrostatics(CoulombMethod method, const CoulombConfig &cfg, const double *pos,
+void evaluate_electrostatics(CoulombMethod method, const CoulombConfig &given, const double *pos,
                              const double *q, std::size_t n, double total_charge, const double *box,
                              const std::vector<Pair> &pairs, double *F, double *dE_dq, ElecOut *out) {
   if (out == nullptr || (F == nullptr && n > 0)) {
     throw std::invalid_argument("electrostatic output is null");
   }
+  CoulombConfig cfg = given;
   if (!(cfg.cutoff > 0.0) || !(cfg.alpha > 0.0)) {
     throw std::invalid_argument("cutoff and alpha must be positive");
   }
@@ -1905,7 +1906,11 @@ void evaluate_electrostatics(CoulombMethod method, const CoulombConfig &cfg, con
   if (cfg.kmax < 1 && method == CoulombMethod::Ewald) {
     throw std::invalid_argument("Ewald kmax must be at least 1");
   }
-  const CellGeom cell = cell_from_box(box);
+  const ShortCell lattice = short_cell(box);
+  const CellGeom cell = cell_from_box(lattice.box.data());
+  for (std::size_t k = 0; k < 3; ++k) {
+    cfg.grid[k] = given.grid[lattice.partner[k]];
+  }
   struct ResetLimit {
     int &slot;
     int prev;

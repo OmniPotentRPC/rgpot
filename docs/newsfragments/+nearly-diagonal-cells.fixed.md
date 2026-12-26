@@ -1,0 +1,1 @@
+A periodic cell with a negative edge and other entries that are tiny but not zero, as a rotation by 180 degrees leaves them, no longer loses neighbours. The image indices of such a cell had the wrong sign, and pairs across its faces were dropped.
