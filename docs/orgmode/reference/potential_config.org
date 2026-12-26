@@ -218,7 +218,9 @@ The payload fields (=basis=, =theory=, =scfType=, =charge=, =multiplicity=,
 Python: =tests/nwchem_params.py= builds =PotentialConfig= with the =nwchem= arm.
 The helper uses =RGPOT_NWCHEM_ENGINE= for =enginePath= and =NWCHEM_TOP= for
 =nwchemRoot= when explicit values are not supplied.
-For BLYP, set ~theory="dft"~ and ~scfType="blyp"~.
+For BLYP, set ~theory="dft"~ and give the functional as an input block with the
+line =xc becke88 lyp= between =dft= and =end=.
+=libnwchemc= up to 1.4.0 drops most functional names in =scfType=.
 =calculate= still needs a loadable =libnwchemc= engine.
 
 ** Morse arm (=PotentialConfig.morse= / =MorseParams=)

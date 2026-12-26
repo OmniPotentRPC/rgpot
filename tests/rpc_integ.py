@@ -658,6 +658,17 @@ async def run_hvp_unit_smoke(port):
         req.direction[1] = 0.0
         req.direction[2] = 0.0
         hvp = np.array((await req.send()).product, dtype=np.float64)
+        # The dense Hessian of calculateHessian() times the direction is the
+        # product, in every length unit.
+        dense_req = pot.calculateHessian_request()
+        dense_req.fip = _force_input(point, unit)
+        dense = np.array(
+            (await dense_req.send()).result.hessian, dtype=np.float64
+        ).reshape(3, 3)
+        dense_product = dense @ np.array([direction, 0.0, 0.0])
+        assert np.allclose(dense_product, hvp, rtol=1e-12, atol=1e-12), (
+            f"{unit} Hessian times direction is {dense_product}, product is {hvp}"
+        )
         delta = np.sqrt(np.finfo(np.float64).eps) * (
             1.0 + abs(point) + abs(direction)
         )

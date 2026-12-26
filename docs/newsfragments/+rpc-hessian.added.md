@@ -1,0 +1,1 @@
+`potserv` and the Rust server answer `calculateHessian` for every potential with an analytic Hessian or an analytic Hessian-vector product, and list `hessian` among their operations. `potserv_mpi` serves `calculateHessian` and `calculateHvp` for NWChem with every rank in the engine. The Rust client has `RpcClient::calculate_hessian`.

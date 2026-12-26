@@ -413,3 +413,158 @@ TEST_CASE("NWChemPot setPotentialConfig distinguishes missing engine from "
   REQUIRE(message == "rgpot params arm cpmd not handled by NWChemPot "
                      "(use matching backend pot)");
 }
+
+namespace {
+
+// The fake engine and its Hessian controls, from the library that the
+// environment names.
+struct FakeHessian {
+  rgpot::DynLib lib;
+  int (*count)() = nullptr;
+  void (*refuse)(int) = nullptr;
+
+  explicit FakeHessian(const std::string &path) : lib(path) {
+    count = lib.sym_optional<int (*)()>("nwchemc_fake_hessian_count");
+    refuse = lib.sym_optional<void (*)(int)>("nwchemc_fake_refuse_hessian");
+  }
+  ~FakeHessian() {
+    if (refuse)
+      refuse(0);
+  }
+  FakeHessian(const FakeHessian &) = delete;
+  FakeHessian &operator=(const FakeHessian &) = delete;
+
+  [[nodiscard]] bool usable() const { return count && refuse; }
+};
+
+// Two atoms, so that the matrix is 6x6.
+struct TwoAtoms {
+  std::array<double, 6> positions{0.0, 0.0, 0.0, 0.0, 0.0, 0.75};
+  std::array<int, 2> numbers{1, 1};
+  std::array<double, 9> box{};
+
+  [[nodiscard]] rgpot::ForceInput input() const {
+    return {2, positions.data(), numbers.data(), box.data()};
+  }
+};
+
+double fake_hessian(std::size_t row, std::size_t col) {
+  const double bohr = rgpot::units::BOHR_TO_ANGSTROM;
+  return 0.01 * static_cast<double>(row + 2 * col + 1) *
+         rgpot::units::HARTREE_TO_EV / (bohr * bohr);
+}
+
+std::string error_of(const rgpot::NWChemPot &pot, const TwoAtoms &atoms) {
+  std::array<double, 36> hessian{};
+  try {
+    pot.hessianImpl(atoms.input(), hessian.data());
+  } catch (const std::exception &error) {
+    return error.what();
+  }
+  return {};
+}
+
+} // namespace
+
+TEST_CASE("NWChemPot serves the Hessian of nwchemc in eV and Angstrom",
+          "[nwchem][abi][hessian]") {
+  const std::string path = configured_engine_path();
+  if (path.empty()) {
+    SKIP("explicit nwchemc engine path not set in environment");
+  }
+  FakeHessian fake(path);
+  if (!fake.usable()) {
+    SKIP("real libnwchemc does not count its Hessians");
+  }
+  ::capnp::MallocMessageBuilder msg;
+  auto params = msg.initRoot<::NWChemParams>();
+  params.setTheory("scf");
+  rgpot::NWChemPot pot(params.asReader());
+  REQUIRE(pot.available());
+  CHECK(pot.caps().analyticHessian);
+  CHECK(pot.caps().analyticHvp);
+
+  TwoAtoms atoms;
+  const int before = fake.count();
+  std::array<double, 36> hessian{};
+  pot.hessianImpl(atoms.input(), hessian.data());
+  for (std::size_t row = 0; row < 6; ++row)
+    for (std::size_t col = 0; col < 6; ++col)
+      REQUIRE_THAT(hessian[row * 6 + col],
+                   WithinAbs(fake_hessian(row, col), 1e-12));
+
+  const std::array<double, 6> v{0.3, -0.2, 0.1, 0.5, -0.4, 0.7};
+  std::array<double, 6> product{};
+  pot.hessianVectorImpl(atoms.input(), v.data(), product.data());
+  for (std::size_t row = 0; row < 6; ++row) {
+    double expected = 0.0;
+    for (std::size_t col = 0; col < 6; ++col)
+      expected += fake_hessian(row, col) * v[col];
+    REQUIRE_THAT(product[row], WithinAbs(expected, 1e-12));
+  }
+
+  SECTION("products at one geometry cost one calculation") {
+    for (int i = 0; i < 5; ++i)
+      pot.hessianVectorImpl(atoms.input(), v.data(), product.data());
+    // The product may overwrite its direction.
+    std::array<double, 6> in_place = v;
+    pot.hessianVectorImpl(atoms.input(), in_place.data(), in_place.data());
+    CHECK(in_place == product);
+    CHECK(fake.count() == before + 1);
+  }
+  SECTION("another position, element or method is another calculation") {
+    atoms.positions[5] = std::nextafter(atoms.positions[5], 1.0);
+    pot.hessianVectorImpl(atoms.input(), v.data(), product.data());
+    CHECK(fake.count() == before + 2);
+    atoms.numbers[1] = 3;
+    pot.hessianVectorImpl(atoms.input(), v.data(), product.data());
+    CHECK(fake.count() == before + 3);
+    params.setBasis("6-31g");
+    REQUIRE(pot.setParams(params.asReader()));
+    pot.hessianVectorImpl(atoms.input(), v.data(), product.data());
+    CHECK(fake.count() == before + 4);
+  }
+  SECTION("a refusal reaches the caller and is not kept") {
+    atoms.positions[5] = 0.8;
+    fake.refuse(1);
+    CHECK_THAT(error_of(pot, atoms),
+               ContainsSubstring("no analytic Hessian: the fake engine"));
+    fake.refuse(0);
+    CHECK(error_of(pot, atoms).empty());
+    CHECK(fake.count() == before + 3);
+  }
+  SECTION("dropping the Hessian makes the next call calculate") {
+    pot.forgetHessian();
+    pot.hessianVectorImpl(atoms.input(), v.data(), product.data());
+    CHECK(fake.count() == before + 2);
+  }
+}
+
+TEST_CASE("NWChemPot advertises a Hessian for scf and dft only",
+          "[nwchem][abi][hessian]") {
+  const std::string path = configured_engine_path();
+  if (path.empty()) {
+    SKIP("explicit nwchemc engine path not set in environment");
+  }
+  FakeHessian fake(path);
+  if (!fake.usable()) {
+    SKIP("real libnwchemc does not count its Hessians");
+  }
+  ::capnp::MallocMessageBuilder msg;
+  auto params = msg.initRoot<::NWChemParams>();
+  rgpot::NWChemPot pot(params.asReader());
+  for (const char *theory : {"", "scf", "DFT"}) {
+    INFO(theory);
+    params.setTheory(theory);
+    REQUIRE(pot.setParams(params.asReader()));
+    CHECK(pot.caps().analyticHessian);
+    CHECK(pot.caps().analyticHvp);
+  }
+  for (const char *theory : {"mp2", "ccsd", "tddft"}) {
+    INFO(theory);
+    params.setTheory(theory);
+    REQUIRE(pot.setParams(params.asReader()));
+    CHECK_FALSE(pot.caps().analyticHessian);
+    CHECK_FALSE(pot.caps().analyticHvp);
+  }
+}

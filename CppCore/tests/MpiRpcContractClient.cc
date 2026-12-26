@@ -109,11 +109,73 @@ int main(int argc, char **argv) {
                 "RPC error does not contain the worker failure");
       }
     };
+    // Only NWChem has analytic second derivatives. Every rank has to enter
+    // the engine for them, or the fixture's collective hangs.
+    auto second_derivatives = [&](int charge, bool fail) {
+      if (backend != "NWChem")
+        return;
+      const std::vector<double> positions = {fail ? 13.0 : 0.1, -0.2, 0.3,
+                                             -0.4, 0.5, -0.6};
+      auto fill = [&](ForceInput::Builder input) {
+        auto pos = input.initPos(6);
+        for (unsigned i = 0; i < 6; ++i)
+          pos.set(i, positions[i]);
+        auto numbers = input.initAtmnrs(2);
+        numbers.set(0, 1);
+        numbers.set(1, 8);
+        auto box = input.initBox(9);
+        for (unsigned i = 0; i < 9; ++i)
+          box.set(i, i % 4 == 0 ? 100.0 : 0.0);
+        input.setLengthUnit("angstrom");
+        input.setEnergyUnit("eV");
+      };
+      const double bohr = rgpot::units::BOHR_TO_ANGSTROM;
+      auto entry = [&](unsigned row, unsigned col) {
+        return (0.01 * (row + 2 * col + 1) + 0.1 * charge) *
+               rgpot::units::HARTREE_TO_EV / (bohr * bohr);
+      };
+      try {
+        auto request = potential.calculateHessianRequest();
+        fill(request.initFip());
+        auto response = request.send().wait(wait);
+        require(!fail, "worker Hessian failure was reported as a success");
+        auto hessian = response.getResult().getHessian();
+        require(hessian.size() == 36, "collective RPC Hessian size changed");
+        for (unsigned row = 0; row < 6; ++row)
+          for (unsigned col = 0; col < 6; ++col)
+            require(std::abs(hessian[row * 6 + col] - entry(row, col)) < 1e-11,
+                    "collective RPC Hessian differs from the fixture");
+        auto product_request = potential.calculateHvpRequest();
+        fill(product_request.initFip());
+        auto direction = product_request.initDirection(6);
+        for (unsigned i = 0; i < 6; ++i)
+          direction.set(i, 0.1 * (i + 1));
+        auto product_response = product_request.send().wait(wait);
+        auto product = product_response.getProduct();
+        require(product.size() == 6, "collective RPC product size changed");
+        for (unsigned row = 0; row < 6; ++row) {
+          double expected = 0.0;
+          for (unsigned col = 0; col < 6; ++col)
+            expected += entry(row, col) * 0.1 * (col + 1);
+          require(std::abs(product[row] - expected) < 1e-11,
+                  "collective RPC product differs from the fixture");
+        }
+      } catch (const kj::Exception &error) {
+        require(fail, error.getDescription().cStr());
+        const std::string message = error.getDescription().cStr();
+        require(message.find("fixture worker force failure") !=
+                    std::string::npos,
+                "RPC error does not contain the worker's Hessian failure");
+      }
+    };
     configure(2, "accepted", true);
     calculate(2, false);
+    second_derivatives(2, false);
     if (multi) {
       calculate(2, true);
       calculate(2, false);
+      second_derivatives(2, true);
+      second_derivatives(2, false);
       // NWChem and CPMD hand their params to the engine at configure time,
       // where the fixture rejects them on rank 1. CP2KPot keeps them until
       // the next force, so no engine call can refuse a configuration.
@@ -122,6 +184,7 @@ int main(int argc, char **argv) {
     }
     configure(3, "recovered", true);
     calculate(3, false);
+    second_derivatives(3, false);
     std::printf("%s %s RPC contract passed\n", backend.c_str(), multi ? "mpi" : "serial");
     return 0;
   } catch (const kj::Exception &error) {

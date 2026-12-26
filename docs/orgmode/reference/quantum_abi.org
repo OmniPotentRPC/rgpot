@@ -82,6 +82,27 @@ NWChemCResult nwchemc_energy_gradient(int n_atoms, const double *positions_ang, 
   The stub returns that with the text "NWChem embed not available (stub)" and
   the hint to provide =libnwchemc.so= on the dlopen path.
 
+*** =nwchemc_analytic_hessian=
+
+#+attr_rgpot: signature
+#+begin_src c
+NWChemCResult nwchemc_analytic_hessian(int n_atoms, const double *positions_ang, const int *atomic_numbers, const void *params_capnp, size_t params_capnp_size_bytes, double *hessian_h_bohr2);
+#+end_src
+
+- Inputs :: as for =nwchemc_energy_gradient=; =hessian_h_bohr2= has room for
+  (3*n)^2 doubles.
+- Units :: positions in Angstrom, energy in Hartree, Hessian in Hartree/Bohr^2.
+- Outputs :: an =NWChemCResult= with the energy, and the analytic energy Hessian
+  written to =hessian_h_bohr2=.
+  The matrix is row-major, with the atoms in the order of =positions_ang=.
+- Errors :: =ok= equal to 0 with the reason in =message=.
+  A method for which NWChem has no analytic Hessian fails here before any
+  calculation, and the function never returns finite differences.
+  The stub returns the failure of its =nwchemc_energy_gradient=.
+
+This symbol is optional.
+=NWChemPot= loads a library without it, and then has no second derivatives.
+
 *** =nwchemc_version=
 
 #+attr_rgpot: signature

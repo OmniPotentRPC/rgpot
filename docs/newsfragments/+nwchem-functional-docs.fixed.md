@@ -1,0 +1,1 @@
+The pages on NWChem give the functional of a DFT calculation as an `xc` line in `inputBlocks`. The B3LYP and BLYP examples named it in `scfType`, where `libnwchemc` up to 1.4.0 drops every name except `pbe0`, and NWChem then used the local density without a message.

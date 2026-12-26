@@ -234,6 +234,24 @@ impl RpcClient {
         Ok(product)
     }
 
+    /// Compute the server's analytic dense Hessian, row-major with
+    /// `(3 * n_atoms)^2` values in eV/Angstrom^2.
+    ///
+    /// A server that does not advertise `Operation::Hessian` is refused.
+    /// The answer never comes from differences of forces.
+    pub fn calculate_hessian(&self, input: &rgpot_force_input_t) -> Result<Vec<f64>, String> {
+        let geometry = unsafe { Geometry::read(input)? };
+        let orbital_key = self.orbital_key();
+        let want = hessian_expectation(orbital_key.is_some());
+        let hessian = self
+            .pool
+            .call(&want, |server| async move {
+                request_hessian(&server, &geometry, orbital_key).await
+            })
+            .map_err(|error| explain(error, orbital_key))?;
+        Ok(hessian)
+    }
+
     /// Compute many analytic Hessian products in one call.
     ///
     /// `directions` holds one direction for each input, one after the other,
@@ -344,6 +362,13 @@ fn hvp_expectation(uses_orbital_key: bool) -> Expectation {
     }
 }
 
+fn hessian_expectation(uses_orbital_key: bool) -> Expectation {
+    Expectation {
+        required_operations: vec![Operation::Hessian],
+        ..crate::compat::force_input_expectation(uses_orbital_key)
+    }
+}
+
 /// The error text of a failed call.
 fn explain(error: CallError, orbital_key: Option<i64>) -> String {
     match error {
@@ -413,6 +438,38 @@ async fn request_hvp(
         ));
     }
     Ok(product.iter().collect())
+}
+
+async fn request_hessian(
+    server: &potential::Client,
+    geometry: &Geometry,
+    orbital_key: Option<i64>,
+) -> Result<Vec<f64>, String> {
+    let dim = geometry.positions.len();
+    let entries = dim
+        .checked_mul(dim)
+        .ok_or_else(|| "(3 * n_atoms)^2 overflows".to_string())?;
+    let mut request = server.calculate_hessian_request();
+    geometry.write(request.get().init_fip(), orbital_key);
+    let response = request
+        .send()
+        .promise
+        .await
+        .map_err(|e: CapnpError| format!("RPC Hessian call failed: {e}"))?;
+    let hessian = response
+        .get()
+        .map_err(|e| format!("failed to read Hessian response: {e}"))?
+        .get_result()
+        .map_err(|e| format!("failed to get Hessian result: {e}"))?
+        .get_hessian()
+        .map_err(|e| format!("failed to read Hessian: {e}"))?;
+    if hessian.len() as usize != entries {
+        return Err(format!(
+            "Hessian size mismatch: expected {entries}, got {}",
+            hessian.len()
+        ));
+    }
+    Ok(hessian.iter().collect())
 }
 
 /// What a `calculate` reply carries.
