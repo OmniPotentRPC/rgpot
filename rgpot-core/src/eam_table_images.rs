@@ -710,7 +710,7 @@ fn a_cluster_keeps_its_bits_far_from_the_origin() {
 fn a_lattice_translation_of_an_atom_changes_nothing() {
     let pot = copper();
     let cutoff = pot.table().cutoff();
-    let mut rng = Mix(0x51de_0f1e_75);
+    let mut rng = Mix(0x0051_de0f_1e75);
     for kind in 0..3 {
         let cell = random_cell(&mut rng, 0.5 * cutoff, kind);
         let n = 5;
