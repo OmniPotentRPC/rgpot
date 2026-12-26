@@ -1,0 +1,1 @@
+The tests and the potlibc guide use potlibc 0.3.0. The stored CBE forces, Hessian products and jets are those of 0.3.0, which corrects a unit conversion of `ch52008`; older potlibc versions fail that test. The potlibc engine test compares its three reference energies within 1e-12 eV, so a potlibc built with other compiler flags passes too.
