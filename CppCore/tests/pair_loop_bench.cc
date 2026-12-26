@@ -4,8 +4,9 @@
 // Microseconds per call of the pair loops that do not read the shared
 // neighbour list, each against that list doing the same work:
 //
-//   images   nlist::visitInclusiveHalfImages, which bins an orthogonal cell
-//            itself, against nlist::HalfImageWalk on the linkcell row grid.
+//   images   the bins of nlist/ImageBins.hpp, which visitInclusiveHalfImages
+//            uses on a short orthogonal cell, against nlist::HalfImageWalk on
+//            the linkcell row grid, which it uses on a larger one.
 //            Lennard-Jones energy and forces of fcc crystals the cutoff
 //            reaches past half a face of: cubes at the default cutoff of
 //            LJPot (15) and slabs one fcc cell thick at 2.5.
@@ -39,6 +40,7 @@
 #include <cstdlib>
 #include <memory>
 #include <random>
+#include <stdexcept>
 #include <string>
 #include <vector>
 
@@ -286,11 +288,23 @@ struct OwnBins : Lattice {
   void operator()(int k) {
     clear();
     const std::vector<double> &pos = fr[static_cast<std::size_t>(k)];
-    rgpot::nlist::visitInclusiveHalfImages(
-        pos.data(), pos.size() / 3, box.data(), cutoff, "pair_loop_bench",
-        nullptr,
-        [this](std::int32_t i, std::int32_t j, double dx, double dy, double dz,
-               double r2) { add(i, j, dx, dy, dz, r2); });
+    double inverse[9];
+    int extent[3];
+    if (!rgpot::nlist::detail::invertColumns(box.data(), inverse)) {
+      throw std::invalid_argument("pair_loop_bench: singular cell");
+    }
+    for (int axis = 0; axis < 3; ++axis) {
+      extent[axis] = rgpot::nlist::detail::inclusiveExtent(
+          cutoff, rgpot::nlist::faceSpacing(box.data(), axis), axis,
+          "pair_loop_bench");
+    }
+    if (!rgpot::nlist::detail::tryOrthogonalImages<true>(
+            pos.data(), pos.size() / 3, box.data(), extent, inverse, cutoff,
+            nullptr,
+            [this](std::int32_t i, std::int32_t j, double dx, double dy,
+                   double dz, double r2) { add(i, j, dx, dy, dz, r2); })) {
+      throw std::runtime_error("pair_loop_bench: the bins refused the cell");
+    }
   }
 };
 

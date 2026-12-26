@@ -183,7 +183,7 @@ Metal cells are 6x6x6, 6x6x12, 6x12x12 and 12x12x12 conventional FCC cells (864,
 :PROPERTIES:
 :CUSTOM_ID: loops-beside-the-layer
 :END:
-Three loops do not read this layer. =visitInclusiveHalfImages= bins an orthogonal cell itself when the cutoff reaches past half a face. =LJClusterPot= walks every pair of a cluster that fits inside the cutoff. =EMTPot= holds the Asap list. =pair_loop_bench= times each of them against the layer on the same eight frames, with the same work on both sides, and exits with 1 when the two sides differ. Above 1 in the last column the own loop is the faster one.
+Three loops do not read this layer. =visitInclusiveHalfImages= bins an orthogonal cell itself while a pair of atoms has at least half an image inside the cutoff on average, and reads the linkcell rows in a larger cell. =LJClusterPot= walks every pair of a cluster that fits inside the cutoff. =EMTPot= holds the Asap list. =pair_loop_bench= times each of them against the layer on the same eight frames, with the same work on both sides, and exits with 1 when the two sides differ. Above 1 in the last column the own loop is the faster one.
 
 One thread of an Intel Xeon Platinum 8358 at 2.60 GHz, g++ 15.2.0, =--buildtype=release=, linkcell 0c04491. A time is the median of seven runs in microseconds per call. The slab is one fcc cell thick and periodic on every axis.
 

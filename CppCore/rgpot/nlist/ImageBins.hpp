@@ -17,7 +17,9 @@
  *
  * A pair of atoms is visited once for all of its images. That pays when the
  * cutoff is several cell edges long and a row of HalfImageWalk holds
- * thousands of images. pair_loop_bench times the two walks.
+ * thousands of images. Where a pair has less than half an image inside the
+ * cutoff on average, HalfImageWalk is the faster one, and rowGridPays picks it.
+ * pair_loop_bench times the two walks.
  */
 
 #include <algorithm>
@@ -128,6 +130,52 @@ inline void tightenShift(double delta, double edge, double cutoff, int &lo,
     }
     hi = static_cast<int>(std::ceil(hi_d));
   }
+}
+
+/// True when HalfImageWalk is expected to beat the bins of
+/// tryOrthogonalImages. This decides speed only: both keep the same images.
+///
+/// The bins cost the same for every pair of atoms in reach, and the row grid
+/// costs the same for every image inside the cutoff. So the measure is the
+/// images a pair has on average: the volume of the cutoff sphere over the
+/// volume the atoms are spread through. The atoms' own span bounds that
+/// volume, not the cell alone, because a dense cluster in a wide box has most
+/// of its pairs inside the cutoff. Half a cutoff is added to the span for the
+/// part of a sphere that reaches past the outer atoms.
+///
+/// The row grid also has one bin for each cube of the cutoff in the cell, full
+/// or empty, so a nearly empty cell stays with the bins.
+inline bool rowGridPays(const double *pos, std::size_t n, const double *box,
+                        const int extent[3], double cutoff) noexcept {
+  constexpr std::size_t kMinAtoms = 8;
+  constexpr double kMaxImagesPerPair = 0.5;
+  constexpr double kMaxBinsPerAtom = 256.0;
+  if (n < kMinAtoms) {
+    return false;
+  }
+  // Both in units of the cutoff.
+  double spread = 1.0;
+  double grid = 1.0;
+  for (int axis = 0; axis < 3; ++axis) {
+    double low = pos[axis];
+    double high = low;
+    for (std::size_t a = 1; a < n; ++a) {
+      low = std::min(low, pos[3 * a + static_cast<std::size_t>(axis)]);
+      high = std::max(high, pos[3 * a + static_cast<std::size_t>(axis)]);
+    }
+    const double span = (high - low) / cutoff;
+    double width = std::max(1.0, span + 0.5);
+    double length = span;
+    if (extent[axis] > 0) {
+      length = std::abs(box[4 * axis]) / cutoff;
+      width = std::min(width, length);
+    }
+    spread *= width;
+    grid *= std::max(1.0, length);
+  }
+  constexpr double kSphere = 4.18879020478639;
+  return kSphere < kMaxImagesPerPair * spread &&
+         grid <= kMaxBinsPerAtom * static_cast<double>(n);
 }
 
 /// Enumerate the kept images of an orthogonal cell. `extent` is the

@@ -930,7 +930,9 @@ fastest before.
 ### Loops beside the layer
 
 Three loops do not read this layer. `visitInclusiveHalfImages` bins an
-orthogonal cell itself when the cutoff reaches past half a face.
+orthogonal cell itself while a pair of atoms has at least half an image
+inside the cutoff on average, and reads the linkcell rows in a larger
+cell.
 `LJClusterPot` walks every pair of a cluster that fits inside the cutoff.
 `EMTPot` holds the Asap list. `pair_loop_bench` times each of them
 against the layer on the same eight frames, with the same work on both

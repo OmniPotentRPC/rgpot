@@ -55,6 +55,10 @@ public:
   HalfImageWalk(const HalfImageWalk &) = delete;
   HalfImageWalk &operator=(const HalfImageWalk &) = delete;
 
+  /// False when the grid cannot bin this geometry, so `next` returns every
+  /// pair with every shift the cutoff can reach.
+  [[nodiscard]] RGPOT_API bool binned() const noexcept;
+
   /// Replaces `rows` with the next block of whole rows. Returns false,
   /// with `rows` empty, once every atom has been read.
   RGPOT_API bool next(std::vector<ImageRow> &rows);
