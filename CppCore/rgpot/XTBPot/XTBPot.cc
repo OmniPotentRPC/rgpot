@@ -9,6 +9,7 @@
 #include <cmath>
 #include <cstdio>
 #include <limits>
+#include <mutex>
 #include <stdexcept>
 #include <string>
 
@@ -18,7 +19,25 @@ using units::ANGSTROM_TO_BOHR;
 using units::HARTREE_TO_EV;
 using units::NEG_GRAD_TO_FORCE;
 
+namespace detail {
+
+// What an xtb before 6.8.0 keeps for the whole process. Loading GFN0
+// overwrites the reference charges that GFN2 builds its D4 dispersion from,
+// so a GFN2 loaded later has shifted energies and forces. A GFN2 loaded
+// before keeps its own copy, and no other method reads them. Inline, so that
+// GCC gives the library and libxtb_engine one copy on Linux.
+struct XtbLoads {
+  std::mutex mutex;
+  bool gfn0 = false;
+};
+inline XtbLoads xtb_loads;
+
+} // namespace detail
+
 namespace {
+
+// The C API version is 1.0.0 up to 6.7.1 and 2.0.0 from 6.8.0 on.
+bool beforeXtb68() { return xtb_getAPIVersion() < 20000; }
 
 bool numbersDiffer(const std::vector<int> &stored, const int *atmnrs,
                    size_t n) {
@@ -75,10 +94,9 @@ constexpr double kSameEnergy = 1e-3; // eV
 // xtb before 6.8.0 leaves a pair of orbitals out of the GFN1 and GFN2
 // gradient when their overlap is zero, although its derivative is not. A
 // bond along x, y or z has such pairs by symmetry, and the force is then
-// wrong by up to several eV/Angstrom, with the right energy. The C API
-// version is 1.0.0 up to 6.7.1 and 2.0.0 from 6.8.0 on.
+// wrong by up to several eV/Angstrom, with the right energy.
 bool losesAxisForces(GFNMethod method) {
-  return xtb_getAPIVersion() < 20000 &&
+  return beforeXtb68() &&
          (method == GFNMethod::GFN1xTB || method == GFNMethod::GFN2xTB);
 }
 
@@ -440,6 +458,14 @@ void XTBPot::forceImpl(const ForceInput &in, ForceOut *out) const {
                !(m_gap < m_warm_min_gap);
 
   if (composition_changed) {
+    // Before anything is replaced, so a GFN2 loaded ahead of GFN0 can still
+    // answer for its own composition after the refusal.
+    std::unique_lock<std::mutex> loading;
+    if (beforeXtb68()) {
+      loading = std::unique_lock<std::mutex>(detail::xtb_loads.mutex);
+      if (m_config.method == GFNMethod::GFN2xTB && detail::xtb_loads.gfn0)
+        throw Gfn2AfterGfn0();
+    }
     if (m_mol) {
       xtb_delMolecule(&m_mol);
       m_mol = nullptr;
@@ -452,6 +478,8 @@ void XTBPot::forceImpl(const ForceInput &in, ForceOut *out) const {
                             &uhf, box_bohr, periodicity);
     if (!m_mol)
       throw std::runtime_error("xTB Error: xtb_newMolecule failed");
+    if (loading && m_config.method == GFNMethod::GFN0xTB)
+      detail::xtb_loads.gfn0 = true;
     loadParametrisation();
     m_initialized = true;
   } else {

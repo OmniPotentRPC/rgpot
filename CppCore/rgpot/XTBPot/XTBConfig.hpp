@@ -5,6 +5,7 @@
 // Config POD shared by linked XTBPot and the XTBDlopen frontend.
 // No libxtb headers: hosts may compile XTBDlopen without -Dwith_xtb.
 
+#include <stdexcept>
 #include <string>
 
 namespace rgpot {
@@ -35,6 +36,20 @@ struct XTBConfig {
    * or a negative value reuses the wavefunction at any gap.
    */
   double warm_min_gap = 1.0;
+};
+
+/**
+ * GFN2-xTB was asked for after GFN0-xTB in one process, with an xtb before
+ * 6.8.0. Such an xtb would return a shifted energy.
+ */
+class Gfn2AfterGfn0 : public std::runtime_error {
+public:
+  Gfn2AfterGfn0()
+      : std::runtime_error(
+            "xTB Error: GFN2-xTB cannot be loaded after GFN0-xTB in the same "
+            "process with an xtb before 6.8.0: GFN0-xTB changes dispersion "
+            "data that GFN2-xTB reads, and the energy would be wrong. Run "
+            "GFN2-xTB in a new process, or use xtb 6.8.0 or newer") {}
 };
 
 /** Optional engine path for the dlopen frontend (also RGPOT_XTB_ENGINE). */

@@ -104,9 +104,14 @@ These are the steps the source takes in =CppCore/rgpot/XTBPot/XTBPot.cc=:
   so a bond along x, y or z had a force that was wrong by up to several
   eV/Angstrom.
   The energy does not depend on the frame.
-- With an xtb before 6.8.0, do not use GFN0-xTB and GFN2-xTB in one process.
-  Loading GFN0-xTB there changes dispersion data that GFN2-xTB shares, and every
-  later GFN2-xTB energy is shifted, by 0.25 eV for a Si13 cluster.
+- With an xtb before 6.8.0, GFN2-xTB cannot be loaded after GFN0-xTB in the same
+  process.
+  Loading GFN0-xTB there changes dispersion data that GFN2-xTB reads, and the
+  GFN2-xTB energy of a Si13 cluster was 0.25 eV off.
+  =XTBPot= throws =rgpot::Gfn2AfterGfn0= instead and says to use a new process or
+  xtb 6.8.
+  GFN1-xTB, GFN-FF and a GFN2-xTB calculator that was loaded earlier are not
+  affected, and =potserv= runs one method for each process.
 - Energy in eV is the Hartree energy times =HARTREE_TO_EV=.
 - Forces are the gradient times =NEG_GRAD_TO_FORCE=.
 - A call with =ForceInput::compute_stress= set throws =std::invalid_argument=.
