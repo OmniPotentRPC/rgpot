@@ -251,7 +251,9 @@ sphinx-rustdoc-postprocess = ">=0.1.0, <0.2"
 
 [dependencies]
 compilers = ">=1.8.0,<2"
-meson = ">=1.10,<2"
+# 1.13 formats five meson.build files differently, and its compiler check passes
+# -Werror=... flags that flang refuses.
+meson = ">=1.10,<1.13"
 cmake = ">=3.30.4,<4"
 pkgconfig = ">=1.5.5,<2"
 openblas = ">=0.3.28,<0.4"
