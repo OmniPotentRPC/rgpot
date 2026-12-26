@@ -158,11 +158,17 @@ let P = import "pins.ncl" in
 "%,
 
   # One group per workflow and pull request. A superseded run is cancelled.
-  # A push to main, or any tag, is left to finish.
+  # A push to main, or any tag, is left to finish. The number comes first,
+  # because github.ref is the target branch once a pull request is merged.
   concurrency_cancel = {
     group = "${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}",
     "cancel-in-progress" = "${{ github.event_name == 'pull_request' || (github.ref != 'refs/heads/main' && !startsWith(github.ref, 'refs/tags/')) }}",
   },
+
+  # Closing or merging a pull request starts a run too. Every job skips it, so
+  # it only takes the place of the unfinished run in the group.
+  pr_types = ["opened", "synchronize", "reopened", "closed"],
+  unless_closed = "github.event.action != 'closed'",
 
   # Push stays on main. Pull requests also target develop, the integration branch.
   on_main_pr = {

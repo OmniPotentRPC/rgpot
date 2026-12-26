@@ -24,6 +24,7 @@ on:
       - newsfragments/**
       - LICENSE
   pull_request:
+    types: [opened, synchronize, reopened, closed]
     paths-ignore:
       - docs/**
       - '**/*.md'
@@ -31,6 +32,8 @@ on:
       - LICENSE
   workflow_dispatch:
 
+# Closing or merging a pull request starts a run that skips every job. It only
+# takes the place of the unfinished run in the group.
 concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' || (github.ref != 'refs/heads/main' && !startsWith(github.ref, 'refs/tags/')) }}
@@ -46,6 +49,7 @@ env:
 
 jobs:
   coverage-rust:
+    if: github.event.action != 'closed'
     runs-on: ubuntu-22.04
     timeout-minutes: 10
     name: rust coverage
@@ -103,6 +107,7 @@ jobs:
           if-no-files-found: error
 
   coverage-cpp:
+    if: github.event.action != 'closed'
     runs-on: ubuntu-22.04
     # 70, not the p95 rule's 30. run_coverage_cpp.sh took 2058s on 4 pinned
     # cores, and that run included one shard that stalled for about 300s.
@@ -150,6 +155,7 @@ jobs:
           if-no-files-found: error
 
   coverage-python:
+    if: github.event.action != 'closed'
     runs-on: ubuntu-22.04
     timeout-minutes: 10
     name: python coverage
@@ -184,6 +190,7 @@ jobs:
 
   # Dedicated fortran path when the cpp job skipped the kernels; no-op if already uploaded.
   coverage-fortran:
+    if: github.event.action != 'closed'
     runs-on: ubuntu-22.04
     # Same 70 as coverage-cpp: an empty build directory runs run_coverage_cpp.sh
     # before the Fortran extract.

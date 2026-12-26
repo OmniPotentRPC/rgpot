@@ -44528,6 +44528,8 @@ A cancelled run of a pull request against `develop` no longer waits for a runner
 
 The CMake `frontend_consumer_test` now uses the same `-ffp-contract=off` flag that Meson passes through `rgpot_dep`.
 
+Merging or closing a pull request now cancels its unfinished CI runs, which used to stay in the queue because no new push replaced them.
+
 A CMake project finds an rgpot that was built with Highway, which is the default. The installed package named `hwy::hwy` and did not look for it, so `find_package(rgpot)` failed. The package also asks for C++20, which the headers use.
 
 The CMake build of `potserv` now serves `CuH2` and `EAMAl`.

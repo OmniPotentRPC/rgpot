@@ -5,6 +5,7 @@ env:
   COSMO_REF: master
 jobs:
   build-ape:
+    if: github.event.action != 'closed'
     name: build potctl.com (cosmo)
     runs-on: ubuntu-latest
     steps:
@@ -197,6 +198,11 @@ on:
     - .github/actions/ensure-potctl/**
     - .github/actions/restore-ci-tools/**
     - ci/gha/**
+    types:
+    - opened
+    - synchronize
+    - reopened
+    - closed
   push:
     branches:
     - main

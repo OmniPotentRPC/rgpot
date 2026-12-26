@@ -5,7 +5,7 @@ let P = S.pins in
   name = "Build and Deploy Documentation",
   on = {
     push = { branches = ["main", "develop"], tags = ["*"] },
-    pull_request = {},
+    pull_request = { types = S.pr_types },
     schedule = [{ cron = "0 8 * * 1" }],
   },
   # Workflow stays read-only. The deploy job opts into contents: write.
@@ -16,10 +16,12 @@ let P = S.pins in
       name = "Build documentation",
       "runs-on" = P.ubuntu,
       "timeout-minutes" = 10,
-      # One group per ref, so parallel pull requests do not cancel each other
-      # or a pages deploy. A new push to the same ref still cancels its build.
+      "if" = S.unless_closed,
+      # One group per pull request or ref, so parallel pull requests do not
+      # cancel each other or a pages deploy. A new push to the same ref still
+      # cancels its build.
       concurrency = {
-        group = "docs-${{ github.workflow }}-${{ github.ref }}",
+        group = "docs-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}",
         "cancel-in-progress" = true,
       },
       steps = [
