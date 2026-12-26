@@ -5,6 +5,8 @@
 // Cell geometry shared by the D2 kernels: rows of h are the lattice
 // vectors, in the kernel's length unit.
 
+#include "rgpot/nlist/ReducedCell.hpp"
+
 #include <array>
 #include <cmath>
 #include <stdexcept>
@@ -72,19 +74,20 @@ struct Cell {
   /// in double and compared before any integer conversion, so a cell too
   /// thin for the cutoff is refused instead of overflowing it.
   void require_bounded_images(double rc) const {
+    // The pair search counts images along the shortest lattice vectors, so
+    // the slant of these ones does not matter.
+    const nlist::ReducedCell reduced = nlist::reduceCell(h.data(), {true, true, true});
+    if (reduced.refused) {
+      throw std::invalid_argument(std::string("D2: ") + nlist::kRefusedCell);
+    }
     for (int k = 0; k < 3; ++k) {
-      const int i = (k + 1) % 3;
-      const int j = (k + 2) % 3;
-      const double cx = h[3 * i + 1] * h[3 * j + 2] - h[3 * i + 2] * h[3 * j + 1];
-      const double cy = h[3 * i + 2] * h[3 * j + 0] - h[3 * i + 0] * h[3 * j + 2];
-      const double cz = h[3 * i + 0] * h[3 * j + 1] - h[3 * i + 1] * h[3 * j + 0];
-      const double spacing = volume / std::sqrt(cx * cx + cy * cy + cz * cz);
+      const double spacing = reduced.height[static_cast<std::size_t>(k)];
       const double images = std::ceil(rc / spacing + 0.5);
       if (!(images <= static_cast<double>(kMaxImagesPerAxis))) {
         throw std::invalid_argument(
             "the D2 cutoff reaches more than " + std::to_string(kMaxImagesPerAxis) +
             " lattice images along vector " + std::to_string(k) +
-            "; use a smaller cutoff or a larger cell");
+            " of the reduced cell; use a smaller cutoff or a larger cell");
       }
     }
   }

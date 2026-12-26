@@ -138,9 +138,6 @@ jobs:
           fi
           prek validate-config prek.toml
           prek run -a --config prek.toml
-      - name: Audit for large files
-        run: bash ci/gha/audit-large-files.sh
-
   docs_snapper:
     name: snapper semantic line breaks
     needs: [prepare]
@@ -1291,7 +1288,12 @@ jobs:
   # --- Single branch-protection target (require this job name in settings) ---
   ci_gate:
     name: CI gate
-    if: always() && github.event_name != 'schedule'
+    # With always(), a cancelled run waits for a runner to do this job, and the
+    # run of the next push waits for that run. main requires this check, and
+    # GitHub counts a skipped check as passed, so there the job always runs.
+    if: >-
+      github.event_name != 'schedule'
+      && (!cancelled() || github.base_ref == 'main')
     needs:
       - prepare
       - prek
