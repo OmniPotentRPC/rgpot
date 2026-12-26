@@ -16259,8 +16259,8 @@ The potentials themselves compute in eV and Angstrom.
 One request, and one reply, holds at most 64 MiB, the default of Cap'n Proto.
 That is about 2.4 million atoms for energy and forces, and 1.3 million for a
 Hessian-vector product, which also carries a direction.
-The sender or the receiver refuses a larger message by its size, before it
-reads the lists.
+The sender or the receiver refuses a larger message by its size, before it reads
+the lists.
 Cap'n Proto applies the same number to what a peer reads from one message, and
 counts a list again each time its getter is called.
 The servers and the clients therefore fetch each list once, so that a message
