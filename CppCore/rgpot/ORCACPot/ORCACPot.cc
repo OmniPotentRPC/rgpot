@@ -8,6 +8,7 @@
 #include "rgpot/ParamHash.hpp"
 #include "rgpot/abi/DynLib.hpp"
 #include "rgpot/abi/EngineDlopen.hpp"
+#include "rgpot/detail/EngineNote.hpp"
 #include "rgpot/units.hpp"
 
 #include <cstdint>
@@ -341,6 +342,7 @@ void ORCACPot::forceImpl(const ForceInput &in, ForceOut *out) const {
     throw std::runtime_error("ORCACPot: orcac failed: " +
                              (why.empty() ? std::string("no reason given") : why));
   }
+  detail::noteEngineMessage("orcac", result.message);
   out->energy = result.energy_h * HARTREE_TO_EV;
   out->variance = 0.0;
   // orcac returns dE/dx; the force is its negative.

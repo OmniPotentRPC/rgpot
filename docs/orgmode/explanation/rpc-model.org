@@ -76,6 +76,10 @@ They build whenever the RPC stack is on
 At run time they ~dlopen~ ~libnwchemc~ and ~libcpmdc~ from the split projects.
 rgpot does not embed those engines.
 A test build can point the same frontends at the in-tree fake engines.
+A message that an engine returns with a successful result goes to the standard
+error of ~potserv~, once for each engine and message.
+~PotentialResult~ has no field for it, so a client on another host does not
+receive it.
 Method options travel in the matching ~PotentialConfig~ arm (~nwchem~ or
 ~cpmd~).
 The geometry still arrives on ~ForceInput~.

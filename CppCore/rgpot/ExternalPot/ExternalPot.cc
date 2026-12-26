@@ -8,6 +8,7 @@
 #include "rgpot/abi/ProfileLoader.hpp"
 #include "rgpot/ExternalPot/md_units.hpp"
 #include "rgpot/LennardJones/LJPot.hpp"
+#include "rgpot/detail/EngineNote.hpp"
 #include "rgpot/nlist/detail/SkewCell.hpp"
 #include "rgpot/stress.hpp"
 #include "rgpot/MDSession/ProjectedLangevin.hpp"
@@ -885,6 +886,7 @@ void LammpsPot::forceImpl(const ForceInput &in, ForceOut *out) const {
       out_bytes.size(), &written);
   if (!result.ok)
     throw std::runtime_error("lammpc failed: " + profile_message(result));
+  detail::noteEngineMessage("lammpc", result.message);
   if (written == 0 || written > out_bytes.size() ||
       (written % sizeof(::capnp::word)) != 0)
     throw std::runtime_error("lammpc returned invalid PotentialResult");

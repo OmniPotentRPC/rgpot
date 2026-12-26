@@ -218,6 +218,7 @@ _rgpot_srcs += files('rgpot/units.cc')
 _rgpot_srcs += files('rgpot/SumPot/SumPot.cc')
 _rgpot_srcs += files('rgpot/D2Pot/D2CpmdPot.cc', 'rgpot/D2Pot/D2Pot.cc')
 _rgpot_srcs += files('rgpot/abi/CxxLayout.cc')
+_rgpot_srcs += files('rgpot/detail/EngineNote.cc')
 _rgpot_srcs += files('rgpot/simd/dispatch.cc', 'rgpot/simd/scalar_kernels.cc')
 if have_highway
     _rgpot_srcs += files('rgpot/simd/hwy_kernels.cc')
@@ -559,6 +560,12 @@ if _rpc_stack
     # same flag for engines and installed consumers.
     _args_before_pots = _args
     _args += _fp_contract_off
+    # The frontends call showEngineMessage. A client-only build has no core
+    # archive to take it from, so each of its frontends carries it.
+    _engine_note_srcs = []
+    if get_option('with_rpc_client_only')
+        _engine_note_srcs += files('rgpot/detail/EngineNote.cc')
+    endif
     subdir('rgpot/NWChemPot')  # 'nwchempot' frontend + no-op ABI stub
     subdir('rgpot/CPMDPot')  # 'cpmdpot' frontend + no-op ABI stub
     if has_cp2k
@@ -1137,7 +1144,7 @@ if not get_option('with_rpc_client_only')
             'cpmd_engine',
             [_engine_common, files('rgpot/engine/CpmdEngine.cc')],
             dependencies: _engine_deps + [_cpmd_dl],
-            link_with: [rgpot_core],
+            link_with: [rgpot],
             link_whole: [cpmdpot],
             cpp_args: _engine_args,
             include_directories: _incdirs,
@@ -3461,6 +3468,10 @@ if get_option('with_tests')
                 composite_engine.full_path(),
             )
             engine_table_env.set('RGPOT_ENGINE_MOPAC', mopac_engine.full_path())
+            if get_option('default_library') != 'static'
+                engine_table_env.set('RGPOT_LIBRGPOT', rgpot.full_path())
+                engine_table_depends += [rgpot]
+            endif
             engine_table_env.set(
                 'RGPOT_MOPACC_ENGINE',
                 mopacc_fake_engine.full_path(),
@@ -3757,6 +3768,43 @@ if get_option('with_tests')
                     env: qmcpackc_fake_env,
                     depends: qmcpackc_fake_engine,
                     kwargs: _rt_kw['QMCPotTest'],
+                )
+                # What every frontend does with a message on a successful
+                # result. QMCPot is the last of them to get its stand-in.
+                engine_note_env = environment(
+                    {
+                        'RGPOT_NOTE_MOPACC': mopacc_fake_engine.full_path(),
+                        'RGPOT_NWCHEM_ENGINE': nwchemc_fake_engine.full_path(),
+                        'RGPOT_NOTE_CPMDC': cpmdc_fake_engine.full_path(),
+                        'RGPOT_NOTE_CPMDC_GRADIENT': cpmdc_gradient_engine.full_path(),
+                        'RGPOT_ORCAC_ENGINE': orcac_fake_engine.full_path(),
+                        'RGPOT_LAMMPC_ENGINE': lammpc_fake_libs['lammpc_fake_engine'].full_path(),
+                        'RGPOT_QMCPACKC_ENGINE': qmcpackc_fake_engine.full_path(),
+                    },
+                )
+                test(
+                    'EngineNoteTest',
+                    executable(
+                        'engine_note_test',
+                        sources: ['tests/EngineNoteTest.cc'],
+                        dependencies: test_deps + [ptlrpc_dep],
+                        include_directories: _incdirs + ['.'],
+                        cpp_args: test_args,
+                        link_with: _linkto,
+                        link_language: 'cpp',
+                        build_rpath: _metatomic_build_rpath,
+                    ),
+                    env: engine_note_env,
+                    depends: [
+                        mopacc_fake_engine,
+                        nwchemc_fake_engine,
+                        cpmdc_fake_engine,
+                        cpmdc_gradient_engine,
+                        orcac_fake_engine,
+                        lammpc_fake_libs['lammpc_fake_engine'],
+                        qmcpackc_fake_engine,
+                    ],
+                    kwargs: _rt_kw['EngineNoteTest'],
                 )
                 # -Dqmcpackc_main=enabled builds libqmcpackc from the archive
                 # of subprojects/qmcpackc.wrap and runs QMCPot over it, with

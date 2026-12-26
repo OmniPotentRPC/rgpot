@@ -252,7 +252,6 @@ class RgpotRpcCalculator(Calculator):
             [str(server_bin), str(chosen), potential],
             stdin=subprocess.DEVNULL,
             stdout=subprocess.DEVNULL,
-            stderr=subprocess.DEVNULL,
         )
         try:
             return cls(host="localhost", port=chosen, server_proc=proc, **kwargs)

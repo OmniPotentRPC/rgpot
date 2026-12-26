@@ -1020,6 +1020,20 @@ target_compile_definitions(lammpc_fake_engine_nostress
                            PRIVATE LAMMPC_FAKE_NO_STRESS)
 target_compile_definitions(lammpc_fake_engine_abi2
                            PRIVATE LAMMPC_FAKE_BRIDGE_ABI_MAJOR=2)
+# What every frontend does with a message on a successful result.
+if(NOT WIN32)
+  add_library(orcac_fake_engine SHARED CppCore/tests/orcac_fake_engine.c)
+  target_include_directories(orcac_fake_engine PRIVATE CppCore)
+  rgpot_test_executable(engine_note_test CppCore/tests/EngineNoteTest.cc)
+  rgpot_add_test(EngineNoteTest COMMAND engine_note_test ENVIRONMENT
+    "RGPOT_NOTE_MOPACC=$<TARGET_FILE:mopacc_fake_engine>"
+    "RGPOT_NWCHEM_ENGINE=$<TARGET_FILE:nwchemc_fake_engine>"
+    "RGPOT_NOTE_CPMDC=$<TARGET_FILE:cpmdc_fake_engine>"
+    "RGPOT_NOTE_CPMDC_GRADIENT=$<TARGET_FILE:cpmdc_gradient_engine>"
+    "RGPOT_ORCAC_ENGINE=$<TARGET_FILE:orcac_fake_engine>"
+    "RGPOT_LAMMPC_ENGINE=$<TARGET_FILE:lammpc_fake_engine>"
+    "RGPOT_QMCPACKC_ENGINE=$<TARGET_FILE:qmcpackc_fake_engine>")
+endif()
 foreach(engine lammps_legacy_engine_a lammps_legacy_engine_b)
   add_library(${engine} SHARED CppCore/tests/external_refcount_engine.c)
   target_include_directories(${engine} PRIVATE "${RGPOT_TEST_ROOT}/CppCore")

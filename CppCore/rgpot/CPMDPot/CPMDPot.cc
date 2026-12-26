@@ -14,6 +14,7 @@
 #include "rgpot/abi/CapnpParamsHelper.hpp"
 #include "rgpot/abi/EngineDlopen.hpp"
 #include "rgpot/abi/ProfileLoader.hpp"
+#include "rgpot/detail/EngineNote.hpp"
 #include "rgpot/rpc/PotentialConfigArm.hpp"
 #include "rgpot/stress.hpp"
 #include "rgpot/units.hpp"
@@ -616,6 +617,7 @@ void CPMDPot::forceImplOrThrow(const ForceInput &in, ForceOut *out) const {
 
   if (!res.ok)
     fail_force(std::string("CPMD engine failed: ") + res.message);
+  detail::noteEngineMessage("cpmdc", res.message);
 
   out->energy = res.energy_h * HARTREE_TO_EV;
   out->variance = 0.0;
@@ -656,6 +658,7 @@ void CPMDPot::Impl::forceSession(const ForceInput &in, ForceOut *out) {
       result_words.size() * sizeof(::capnp::word), &written);
   if (!res.ok)
     fail_force(std::string("CPMD engine failed: ") + res.message);
+  detail::noteEngineMessage("cpmdc", res.message);
   if (written == 0 || written > result_words.size() * sizeof(::capnp::word) ||
       (written % sizeof(::capnp::word)) != 0)
     fail_force("CPMD engine returned invalid PotentialResult");

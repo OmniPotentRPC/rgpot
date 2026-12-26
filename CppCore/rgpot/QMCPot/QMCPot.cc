@@ -7,6 +7,7 @@
 #include "rgpot/abi/CapnpParamsHelper.hpp"
 #include "rgpot/abi/Compat.hpp"
 #include "rgpot/abi/ProfileLoader.hpp"
+#include "rgpot/detail/EngineNote.hpp"
 #include "rgpot/rpc/Potentials.capnp.h"
 #include "rgpot/stress.hpp"
 
@@ -226,6 +227,7 @@ void QMCPot::forceImpl(const ForceInput &in, ForceOut *out) const {
                    (full != "no reason given" ? full
                                               : std::string(status.message)));
   }
+  detail::noteEngineMessage("qmcpackc", status.message);
   if (written == 0 || written > reply.size() * sizeof(::capnp::word) ||
       written % sizeof(::capnp::word) != 0) {
     throw QMCError("QMCPot: the engine returned an invalid PotentialResult");
