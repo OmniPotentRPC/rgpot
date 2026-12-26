@@ -406,13 +406,36 @@ if has_fortran or _dftd_needs_fortran
                 'flang',
             ]
             _fs = import('fs')
-            _fc_bin = _fc.cmd_array()[0]
+            # FC=flang-new is a bare name, which has no directory.
+            _fc_bin = find_program(_fc.cmd_array()[0]).full_path()
             if _fs.is_absolute(_fc_bin) or _fs.exists(_fc_bin)
                 _fc_bindir = _fs.parent(_fc_bin)
                 # .../Library/bin -> .../Library/lib
                 _fc_rt_dirs += [_fs.parent(_fc_bindir) / 'lib']
                 # .../bin -> .../lib (some layouts)
                 _fc_rt_dirs += [_fc_bindir / '..' / 'lib']
+                # find_library links a test with an argument of Meson's that
+                # Flang rejects, so it reports each archive as not found.
+                # Flang's objects name these three, so pass them by path.
+                if _fs.exists(_fc_rt_dirs[0] / 'FortranRuntime.dynamic.lib')
+                    _fc_res = run_command(
+                        _fc,
+                        '-print-resource-dir',
+                        check: false,
+                    )
+                    foreach _rt_path : [
+                        _fc_rt_dirs[0] / 'FortranRuntime.dynamic.lib',
+                        _fc_rt_dirs[0] / 'FortranDecimal.dynamic.lib',
+                        _fc_res.stdout().strip() / 'lib/windows/clang_rt.builtins-' + host_machine.cpu_family() + '.lib',
+                    ]
+                        if _fs.exists(_rt_path)
+                            fortran_rt_deps += declare_dependency(
+                                link_args: [_rt_path],
+                            )
+                            message('fortran runtime (file): ' + _rt_path)
+                        endif
+                    endforeach
+                endif
             endif
         else
             _fc_rt_names = ['flang_rt.runtime', 'FortranRuntime', 'flang']

@@ -59,6 +59,7 @@ if has_fortran
             '../../examples/plugins/coulomb_plugin.f90',
             '../../examples/plugins/coulomb_plugin_wrapper.c',
         ],
+        dependencies: fortran_rt_deps,
         include_directories: plugin_test_inc,
         name_prefix: 'lib',
         install: false,

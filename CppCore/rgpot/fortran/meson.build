@@ -200,7 +200,7 @@ foreach _rt : _rt_tests
             executable(
                 _rt[2][0],
                 _rt[2][1],
-                dependencies: [fortran_kernels_dep, mingw_omp_join_dep],
+                dependencies: [fortran_kernels_dep, mingw_omp_join_dep] + fortran_rt_deps,
                 fortran_args: _fpot_args,
                 install: false,
             ),
