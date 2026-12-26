@@ -130,7 +130,7 @@ int check_engine_choice(const char *path, const double config[3], const double *
     return 1;
   }
   if (rgpot_engine_eval(path, config, 1, xyz, z, 2, box, f, &e, err, sizeof(err)) == 0 ||
-      std::strstr(err, "three float64") == nullptr) {
+      std::strstr(err, "3, 4 or 5 float64") == nullptr) {
     std::fprintf(stderr, "a config of one byte: %s\n", err);
     return 1;
   }

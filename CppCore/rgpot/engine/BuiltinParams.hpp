@@ -130,12 +130,14 @@ inline Builtin read_builtin(const void *config, std::size_t config_len) {
       target.u0 = u0;
       target.psi = psi;
       target.cutoff = cutoff;
+      target.switch_width = source.getSwitchWidth();
       out.ljcluster = target;
     } else if (out.name == "lj" || out.name.empty()) {
       rgpot::LJConfig target;
       target.u0 = u0;
       target.psi = psi;
       target.cutoff = cutoff;
+      target.switch_width = source.getSwitchWidth();
       target.tail_correction = tail_correction;
       out.lj = target;
     } else {
@@ -148,9 +150,6 @@ inline Builtin read_builtin(const void *config, std::size_t config_len) {
     out.mullerBrown = rgpot::mullerBrownConfigFromLists(
         wire.getAmplitude(), wire.getA(), wire.getB(), wire.getC(),
         wire.getX0(), wire.getY0());
-  } else if (native.which() == ::PotentialConfig::LJ) {
-    out.lj = rgpot::rpc::ljConfigFrom(native.getLj());
-    out.ljcluster = rgpot::rpc::ljClusterConfigFrom(native.getLj());
   } else if (native.which() == ::PotentialConfig::MORSE) {
     out.morse = rgpot::rpc::morseConfigFrom(native.getMorse());
   } else if (native.which() == ::PotentialConfig::ZBL) {

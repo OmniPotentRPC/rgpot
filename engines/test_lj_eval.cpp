@@ -187,8 +187,10 @@ int spec_checks() {
   double f_direct_on[6] = {}, f_direct_off[6] = {};
   rgpot::ForceOut out_direct_on{f_direct_on, 0.0, 0.0, {}, 0};
   rgpot::ForceOut out_direct_off{f_direct_off, 0.0, 0.0, {}, 0};
-  direct_on.forceImpl({2, pos, z, box}, &out_direct_on);
-  direct_off.forceImpl({2, pos, z, box}, &out_direct_off);
+  rgpot::ForceInput direct_in{2, pos, z, box};
+  direct_in.compute_stress = true;
+  direct_on.forceImpl(direct_in, &out_direct_on);
+  direct_off.forceImpl(direct_in, &out_direct_off);
 
   for (const char *val : {"true", "1", "yes", "on"}) {
     const rgpot::spec::Built b = rgpot::spec::build("LJ",
@@ -203,7 +205,9 @@ int spec_checks() {
     }
     double f[6] = {};
     rgpot::ForceOut out{f, 0.0, 0.0, {}, 0};
-    b.eval({2, pos, z, box}, &out);
+    rgpot::ForceInput spec_in{2, pos, z, box};
+    spec_in.compute_stress = true;
+    b.eval(spec_in, &out);
     if (out.energy != out_direct_on.energy ||
         std::memcmp(out.stress, out_direct_on.stress, sizeof(out.stress)) !=
             0) {
@@ -231,7 +235,9 @@ int spec_checks() {
     }
     double f[6] = {};
     rgpot::ForceOut out{f, 0.0, 0.0, {}, 0};
-    b.eval({2, pos, z, box}, &out);
+    rgpot::ForceInput spec_in{2, pos, z, box};
+    spec_in.compute_stress = true;
+    b.eval(spec_in, &out);
     if (out.energy != out_direct_off.energy ||
         std::memcmp(out.stress, out_direct_off.stress, sizeof(out.stress)) !=
             0) {

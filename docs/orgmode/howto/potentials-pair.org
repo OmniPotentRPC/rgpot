@@ -1255,7 +1255,8 @@ and their alloys.
 Each element has its own row, and an unlike pair mixes the two rows.
 In C++ it is =rgpot::QSCPot=, built from =rgpot::QSCConfig= (header
 =CppCore/rgpot/QSC/QSCPot.hpp=).
-In Python it is =rgpot.QSCPot(cutoff=8.0, verlet_skin=0.5, periodic=True, stress=False)=.
+In Python it is
+=rgpot.QSCPot(cutoff=8.0, verlet_skin=0.5, periodic=True, stress=False)=.
 =pair_coeff * * QSC= and =rgpot-eval QSC= take =cutoff= and =verlet_skin=, and
 build it periodic with the stress flag on.
 The default table, the mixing rules and the reference data are in the
@@ -1281,8 +1282,8 @@ With =periodic= set, the sum runs over every image inside the cutoff.
 | =stress=     |   false | none     |
 
 The rows are the fields of =rgpot::QSCConfig=.
-The default element table covers Ni (28), Cu (29), Rh (45), Pd (46), Ag (47),
-Ir (77), Pt (78) and Au (79).
+The default element table covers Ni (28), Cu (29), Rh (45), Pd (46), Ag (47), Ir
+(77), Pt (78) and Au (79).
 =setElementParameter(z, n, m, epsilon, c, a)= overrides a row or adds an atomic
 number.
 
@@ -1322,13 +1323,15 @@ Ni dimer: -1.2429001830 eV
 
 *** Literature
 
-- Qi, Cagin, Kimura and Goddard, Phys. Rev. B 59, 3527 (1999),
-  doi:10.1103/PhysRevB.59.3527, the Quantum Sutton-Chen form and the Ni and Cu
-  rows.
-- Rafii-Tabar and Sutton, Philos. Mag. Lett. 63, 217 (1991),
-  doi:10.1080/09500839108205994, the combination rules.
-- Özdemir Kart, Tomak, Uludogan and Cagin, J. Non-Cryst. Solids 337, 101 (2004),
-  doi:10.1016/j.jnoncrysol.2004.03.121, the other rows of the eight-metal table.
+- Qi, Cagin, Kimura and Goddard, Phys.
+  Rev. B 59, 3527 (1999), doi:10.1103/PhysRevB.59.3527, the Quantum Sutton-Chen
+  form and the Ni and Cu rows.
+- Rafii-Tabar and Sutton, Philos.
+  Mag.
+  Lett. 63, 217 (1991), doi:10.1080/09500839108205994, the combination rules.
+- Özdemir Kart, Tomak, Uludogan and Cagin, J. Non-Cryst.
+  Solids 337, 101 (2004), doi:10.1016/j.jnoncrysol.2004.03.121, the other rows
+  of the eight-metal table.
 
 ** =Lammps= Shifted Lennard-Jones through the engine plugin
 

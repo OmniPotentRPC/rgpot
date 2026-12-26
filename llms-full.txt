@@ -7528,7 +7528,8 @@ and their alloys.
 Each element has its own row, and an unlike pair mixes the two rows.
 In C++ it is `rgpot::QSCPot`, built from `rgpot::QSCConfig` (header
 `CppCore/rgpot/QSC/QSCPot.hpp`).
-In Python it is `rgpot.QSCPot(cutoff=8.0, verlet_skin=0.5, periodic=True, stress=False)`.
+In Python it is
+`rgpot.QSCPot(cutoff=8.0, verlet_skin=0.5, periodic=True, stress=False)`.
 `pair_coeff * * QSC` and `rgpot-eval QSC` take `cutoff` and `verlet_skin`, and
 build it periodic with the stress flag on.
 The default table, the mixing rules and the reference data are in the
@@ -7554,8 +7555,8 @@ With `periodic` set, the sum runs over every image inside the cutoff.
 | `stress`     |   false | none     |
 
 The rows are the fields of `rgpot::QSCConfig`.
-The default element table covers Ni (28), Cu (29), Rh (45), Pd (46), Ag (47),
-Ir (77), Pt (78) and Au (79).
+The default element table covers Ni (28), Cu (29), Rh (45), Pd (46), Ag (47), Ir
+(77), Pt (78) and Au (79).
 `setElementParameter(z, n, m, epsilon, c, a)` overrides a row or adds an atomic
 number.
 
@@ -7593,13 +7594,15 @@ Ni dimer: -1.2429001830 eV
 
 #### Literature
 
-- Qi, Cagin, Kimura and Goddard, Phys. Rev. B 59, 3527 (1999),
-  doi:10.1103/PhysRevB.59.3527, the Quantum Sutton-Chen form and the Ni and Cu
-  rows.
-- Rafii-Tabar and Sutton, Philos. Mag. Lett. 63, 217 (1991),
-  doi:10.1080/09500839108205994, the combination rules.
-- Özdemir Kart, Tomak, Uludogan and Cagin, J. Non-Cryst. Solids 337, 101 (2004),
-  doi:10.1016/j.jnoncrysol.2004.03.121, the other rows of the eight-metal table.
+- Qi, Cagin, Kimura and Goddard, Phys.
+  Rev. B 59, 3527 (1999), doi:10.1103/PhysRevB.59.3527, the Quantum Sutton-Chen
+  form and the Ni and Cu rows.
+- Rafii-Tabar and Sutton, Philos.
+  Mag.
+  Lett. 63, 217 (1991), doi:10.1080/09500839108205994, the combination rules.
+- Özdemir Kart, Tomak, Uludogan and Cagin, J. Non-Cryst.
+  Solids 337, 101 (2004), doi:10.1016/j.jnoncrysol.2004.03.121, the other rows
+  of the eight-metal table.
 
 ### `Lammps` Shifted Lennard-Jones through the engine plugin
 
@@ -45921,10 +45924,6 @@ towncrier marker.
 
 ## Unreleased
 
-The tests and the potlibc guide use potlibc 0.3.0. The stored CBE forces, Hessian products and jets are those of 0.3.0, which corrects a unit conversion of `ch52008`; older potlibc versions fail that test. The potlibc engine test compares its three reference energies within 1e-12 eV, so a potlibc built with other compiler flags passes too.
-
-The `wine_wrapper_signal` test no longer fails at random. Its signal could stop the `touch` that reports the test program as ready, and the shell then printed "Terminated" among the output.
-
 The C bridge takes many geometries, or many Hessian-vector products, in one call: `pot_calculate_batch` and `pot_calculate_hvp_batch`. A batch pays for one round trip. On one machine 64 geometries of 5 atoms take about 6 microseconds each instead of 45, with the same energies and forces. Any server that serves single calls serves a batch.
 
 A client of the C bridge (`pot_client_init`) connects again after its server restarted, or when the server starts only after the first calculation.
@@ -46257,6 +46256,8 @@ The LAMMPS pair style gives the same energy on one rank as on several for a two 
 `rgpot::lr::CoulombPot` with `CoulombMethod::SPME` and `stress = false` clears its mesh before it spreads the charges of a new geometry. On five OpenMP threads or more, with at least 32 atoms and a mesh of at most 40 points along its shortest side, every geometry after the first got an energy and forces that were wrong by orders of magnitude. Builds of versions 3.7.0 to 3.8.0 with `-Dwith_long_range=true` are affected, which is off by default. Ewald, DSF and the default `stress = true` are not.
 
 `rgpot::lr::CoulombPot` with `CoulombMethod::SPME` and `stress = false` calculates its reciprocal factor anew when the spline order changes. A mesh that followed one with another `spline_order`, and the same grid, cell and `alpha`, got a slightly wrong energy and forces, for example -284.868 eV in place of -284.656 eV for 64 ions. Builds of versions 3.7.0 to 3.8.0 with `-Dwith_long_range=true` are affected, which is off by default.
+
+The tests and the potlibc guide use potlibc 0.3.0. The stored CBE forces, Hessian products and jets are those of 0.3.0, which corrects a unit conversion of `ch52008`; older potlibc versions fail that test. The potlibc engine test compares its three reference energies within 1e-12 eV, so a potlibc built with other compiler flags passes too.
 
 The potlibc engine header compiles as C with MSVC.
 Its layout checks use _Static_assert when the C dialect has that
