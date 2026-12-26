@@ -237,7 +237,6 @@ Form masked(const Form &form, const Mask &periodic) {
       if (!periodic[r] || !periodic[c]) {
         continue;
       }
-      // The row r gains a multiple of the row c.
       for (std::size_t k = 0; k < 3; ++k) {
         out[3 * r + k] += form[3 * r + c] * out[3 * c + k];
       }
@@ -546,7 +545,6 @@ TEST_CASE("A kept list of a slanted cell follows atoms that wrap",
   for (int step = 0; step < 6; ++step) {
     for (std::size_t k = 0; k < pos.size(); ++k) {
       pos[k] += uniform(rng, -0.05, 0.05);
-      // One whole vector of the caller's cell at a time.
       if (k / 3 == static_cast<std::size_t>(step)) {
         pos[k] += slanted[3 * (step % 3) + k % 3];
       }

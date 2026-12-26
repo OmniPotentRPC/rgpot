@@ -1156,7 +1156,6 @@ fn shortest_vectors(cell: &[f64; 9]) -> Result<[f64; 9], EamTableError> {
         for r in 0..3 {
             let (s, t) = ((r + 1) % 3, (r + 2) % 3);
             let length2 = dot(rows[r], rows[r]);
-            // Whole multiples of one row at a time, then one of each sign.
             let along = |k: usize| -(dot(rows[r], rows[k]) / dot(rows[k], rows[k])).round();
             let tries = [
                 (along(s), 0.0),

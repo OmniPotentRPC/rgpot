@@ -365,7 +365,6 @@ void visitInclusiveHalfImages(const double *pos, std::size_t n,
                                 ": periodic cell is singular");
   }
   const std::array<bool, 3> periodic{true, true, true};
-  // The same window as visitHalfImages.
   const ReducedCell reduced = reduceCell(box, periodic);
   if (reduced.refused) {
     throw std::invalid_argument(std::string(kernel) + ": " + kRefusedCell);
