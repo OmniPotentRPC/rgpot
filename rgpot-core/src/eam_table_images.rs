@@ -5,8 +5,8 @@
 
 use std::path::Path;
 
-use super::{bin_count, bin_edge, shortest_vectors, Lattice};
 use super::{EamEvaluation, EamTable, EamTableFormat, EamTablePotential};
+use super::{Lattice, bin_count, bin_edge, shortest_vectors};
 
 /// Bound on a brute-force gap. One missed image moves the constant-table
 /// energy by a whole density, so this only absorbs rounding.
@@ -397,10 +397,12 @@ fn copper_forces_and_stress_match_central_differences() {
         -0.03 * cutoff,
         0.55 * cutoff,
     ];
-    assert!(face_spacings(&cell)
-        .unwrap()
-        .iter()
-        .any(|s| *s <= 2.0 * cutoff));
+    assert!(
+        face_spacings(&cell)
+            .unwrap()
+            .iter()
+            .any(|s| *s <= 2.0 * cutoff)
+    );
     let positions = [0.1, 0.2, 0.05, 0.4, -0.1, 0.2];
     let z = [29, 29];
     let (eval, stress) = pot.force_stress(&positions, &z, &cell).unwrap();

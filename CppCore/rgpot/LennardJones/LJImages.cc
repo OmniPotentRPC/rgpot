@@ -137,11 +137,15 @@ void LJPot::computeAllImages(const ForceInput &in, ForceOut *out,
   // the cell. A cap on the extent or the count is not that case.
   // The walk then raises the same invalid_argument it raises for a pair.
   if (N == 1 && oneAtomCellHasNoImages(in.box)) {
+    if (m_config.tail_correction) {
+      addTail(in, *U, stress, atoms);
+    }
     stress.publish(in.box);
     return;
   }
   const simd::LjParams params =
-      makeLjParams(u0, psi, cuttOffU, m_config.switch_width, m_switch);
+      makeLjParams(u0, psi, m_config.tail_correction ? 0.0 : cuttOffU,
+                 m_config.switch_width, m_switch);
   constexpr const char *kCoincident =
       "LJPot force is undefined for coincident atoms";
   visitLjImages(in.pos, static_cast<std::size_t>(N), in.box, cuttOffR,
@@ -167,6 +171,9 @@ void LJPot::computeAllImages(const ForceInput &in, ForceOut *out,
                 });
   if (std::isnan(*U)) {
     throw std::domain_error(kCoincident);
+  }
+  if (m_config.tail_correction) {
+    addTail(in, *U, stress, atoms);
   }
   stress.publish(in.box);
 }
@@ -254,7 +261,8 @@ void LJPot::hessianAdAllImages(const ForceInput &in, double *h) const {
   }
   noteNeighbours(in);
   const simd::LjParams params =
-      makeLjParams(u0, psi, cuttOffU, m_config.switch_width, m_switch);
+      makeLjParams(u0, psi, m_config.tail_correction ? 0.0 : cuttOffU,
+                 m_config.switch_width, m_switch);
   visitLjImages(in.pos, in.nAtoms, in.box, cuttOffR,
                 "LJPot Hessian is undefined for coincident atoms",
                 [&](std::int32_t i, std::int32_t j, double dx, double dy,
@@ -277,7 +285,8 @@ void LJPot::hessianVectorAdAllImages(const ForceInput &in, const double *v,
   }
   noteNeighbours(in);
   const simd::LjParams params =
-      makeLjParams(u0, psi, cuttOffU, m_config.switch_width, m_switch);
+      makeLjParams(u0, psi, m_config.tail_correction ? 0.0 : cuttOffU,
+                 m_config.switch_width, m_switch);
   visitLjImages(
       in.pos, in.nAtoms, in.box, cuttOffR,
       "LJPot Hessian-vector product is undefined for coincident atoms",

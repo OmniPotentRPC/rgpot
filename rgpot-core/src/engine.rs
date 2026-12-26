@@ -61,7 +61,7 @@
 //! resident until then. Every other plugin is refused.
 
 use std::collections::HashMap;
-use std::ffi::{c_char, c_int, c_long, c_longlong, c_uint, c_ushort, c_void, CString};
+use std::ffi::{CString, c_char, c_int, c_long, c_longlong, c_uint, c_ushort, c_void};
 use std::fmt;
 use std::mem::ManuallyDrop;
 use std::num::NonZeroU32;
@@ -1593,7 +1593,7 @@ unsafe fn unload_refusal(library: &Library, symbols: &EngineSymbols) -> Option<S
             return Some(format!(
                 "the plugin's ABI stamp does not serve this loader at minor \
                  {ENGINE_UNLOAD_POLICY_MINOR} or later, so rgpot_engine_unload_policy is ignored"
-            ))
+            ));
         }
     }
     match unsafe { policy() } {
@@ -1829,7 +1829,7 @@ impl EnginePotential {
                     return Err(EngineError::Invalid(format!(
                         "{}: this plugin was not loaded",
                         canonical.display()
-                    )))
+                    )));
                 }
             }
             let resident = match registry.by_file.remove(&identity) {
@@ -1845,7 +1845,7 @@ impl EnginePotential {
                     return Err(EngineError::Invalid(format!(
                         "{}: this plugin was not loaded",
                         canonical.display()
-                    )))
+                    )));
                 }
             };
             if let Some(why) = &resident.unload_refusal {

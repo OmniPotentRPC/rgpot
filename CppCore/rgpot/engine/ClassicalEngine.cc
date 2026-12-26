@@ -14,8 +14,8 @@
 
 #include "rgpot/LennardJones/LJClusterPot.hpp"
 #include "rgpot/LennardJones/LJPot.hpp"
-#include "rgpot/Morse/MorsePot.hpp"
 #include "rgpot/Models/ModelPots.hpp"
+#include "rgpot/Morse/MorsePot.hpp"
 #include "rgpot/QSC/QSCPot.hpp"
 #include "rgpot/ZBL/ZBLPot.hpp"
 #ifdef RGPOT_HAS_CBE
@@ -142,8 +142,8 @@ Created create(const void *config, std::size_t config_len) {
       range = fortranpots::WaterHPot::kRange;
 #endif
     } else {
-      out.error = "rgpot_engine_create(classical): unknown potential '" + n +
-                  "'";
+      out.error =
+          "rgpot_engine_create(classical): unknown potential '" + n + "'";
       return out;
     }
     auto backend = std::make_unique<Backend>();

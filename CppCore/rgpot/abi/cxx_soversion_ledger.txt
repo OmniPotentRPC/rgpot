@@ -19,3 +19,5 @@
 # covers neither nlist::NeighborList nor TersoffSiC, which holds one: both
 # are smaller, because the record has no pair columns.
 12 9effe565b03e63131b495d307fe98b941283e92b9611618190fa291f6b8c961c
+# 13 stamps LJConfig::tail_correction.
+13 23757699f5ad24bca1798fe6684f1e7149ca88b18a2e51be843c23adf0c80320

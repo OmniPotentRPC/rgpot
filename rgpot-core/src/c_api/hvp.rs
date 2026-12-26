@@ -22,7 +22,7 @@ use std::os::raw::c_void;
 
 use crate::c_api::potential::force_input_defect;
 use crate::eindir::rgpot_potential_t;
-use crate::hvp::{rgpot_hvp_counts_t, rgpot_hvp_scheme_t, HessianVectorCallback, HvpError};
+use crate::hvp::{HessianVectorCallback, HvpError, rgpot_hvp_counts_t, rgpot_hvp_scheme_t};
 use crate::status::{catch_unwind, rgpot_status_t, set_last_error};
 use crate::tensor::create_owned_f64_tensor;
 use crate::types::{rgpot_force_input_t, rgpot_force_out_t};

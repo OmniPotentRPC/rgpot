@@ -54,7 +54,7 @@ use std::sync::{Arc, Mutex};
 
 use crate::c_api::potential::force_input_defect;
 use crate::eindir::rgpot_potential_t;
-use crate::fused::{lock, FusedError, FusedSource};
+use crate::fused::{FusedError, FusedSource, lock};
 use crate::status::rgpot_status_t;
 use crate::tensor::{copy_f64_tensor, copy_i32_tensor, rgpot_tensor_cpu_f64_2d, rgpot_tensor_free};
 use crate::types::rgpot_force_input_t;

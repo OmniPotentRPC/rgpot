@@ -1616,16 +1616,22 @@ The default `virial`"auto"= uses the potential's analytic stress.
 A periodic box whose potential reports no stress raises an error that names the
 potential and says it lacks analytic stress, so `fix npt`, `fix nph` and
 `fix box/relax` are not driven by a guessed pressure.
-A non-periodic box (`boundary f f f`) passes the box extents as the cell to the
-potential.
-A periodic potential wraps pairs across the faces of that cell and returns a
+A non-periodic box (`boundary f f f`) is not a periodic cell, so what the
+potential receives depends on what its `caps()` dictionary says.
+A potential that reports `cell_optional` true, such as `rgpot.D2Pot`, takes a
+periodic cell and also evaluates an open system when the cell is all zero.
+On `boundary f f f` it gets an all-zero cell and returns the energy and forces
+of the isolated system; on a periodic box it gets the box cell as before.
+A potential that reports `periodic` true without `cell_optional`, such as
+`rgpot.LJPot`, would wrap pairs across the faces of the box extents and return a
 wrong energy without any warning, so `FixExternal` refuses the combination.
 It raises `ValueError` naming the potential, and the fix is a non-periodic
 potential such as `rgpot.LJClusterPot` in place of `rgpot.LJPot`.
-The check reads the `periodic` entry of the potential's `caps()` dictionary; a
-potential without `caps()`, or whose `caps()` omits `periodic`, is not checked.
-Pass `allow_periodic_on_free_box=True` only when you do want the periodic
-potential evaluated on the box extents.
+The check reads the `cell_optional` and `periodic` entries of the potential's
+`caps()` dictionary; a potential without `caps()`, or whose `caps()` omits both,
+is not checked and receives the box extents.
+Pass `allow_periodic_on_free_box=True` only when you do want the potential
+evaluated on the box extents, including one that is cell optional.
 A non-periodic box with no stress returns a zero virial.
 On a periodic box a potential that reports `caps()["periodic"]` false, such as
 `rgpot.LJClusterPot`, sums no image, so `virial`"auto"= raises `ValueError`
@@ -1651,15 +1657,15 @@ Source: docs/orgmode/howto/engine-lammps.org
 URL: https://rgpot.rgoswami.me/howto/engine-lammps.html
 
 `pair_style rgpot` is a LAMMPS plugin that evaluates an rgpot potential and
-returns the energy, the forces and the global virial, and for LJ, Morse, Born,
-Buckingham, SuttonChen, EAMTable, EMT and StillingerWeber the per-atom energy
-and virial.
+returns the energy, the forces and the global virial, and for LJ, Morse, ZBL,
+Born, Buckingham, SuttonChen, EAMTable, EMT and StillingerWeber the per-atom
+energy and virial.
 On several MPI ranks, a potential with a finite range and the staged evaluation
 of `rgpot/Staged.hpp` is evaluated by domain: each rank works on its own atoms,
 on the LAMMPS neighbour list.
 Other potentials see the whole periodic box on rank 0.
 It works under `fix nve`, `fix npt` and `fix box/relax` like a native style.
-`compute pe/atom` and `compute stress/atom` work with LJ, Morse, Born,
+`compute pe/atom` and `compute stress/atom` work with LJ, Morse, ZBL, Born,
 Buckingham, SuttonChen, EAMTable, EMT and StillingerWeber.
 `compute centroid/stress/atom` works for those potentials, except
 StillingerWeber with the angle term.
@@ -1823,13 +1829,13 @@ between the ranks, and takes the forces in a second pass.
 The domain path runs every rgpot potential that has these two stages the same
 way (see the C++ interface under per-atom energy below).
 
-| Name                    | Range                                  | Densities per atom |
-|-------------------------|----------------------------------------|--------------------|
-| `LJ`, `u0 psi`, `Morse` | cutoff, pairwise, half list            |                  0 |
-| `SuttonChen`            | cutoff, if positive, half list         |                  1 |
-| `EAMTable`              | cutoff of the table, half list         |                  1 |
-| `SWSi1985`              | twice the cutoff, full list            |                  0 |
-| `TersoffSi`             | twice the silicon outer cutoff, full   |                  0 |
+| Name                           | Range                                  | Densities per atom |
+|--------------------------------|----------------------------------------|--------------------|
+| `LJ`, `u0 psi`, `Morse`, `ZBL` | cutoff, pairwise, half list            |                  0 |
+| `SuttonChen`                   | cutoff, if positive, half list         |                  1 |
+| `EAMTable`                     | cutoff of the table, half list         |                  1 |
+| `SWSi1985`                     | twice the cutoff, full list            |                  0 |
+| `TersoffSi`                    | twice the silicon outer cutoff, full   |                  0 |
 
 `init_one` returns `Locality::ghostReach()`.
 For a pair potential and a density potential that reach is one cutoff, and the
@@ -1886,8 +1892,8 @@ another order.
 - the run has more than one rank;
 - the potential is built by name or with `u0 psi`, not an engine;
 - it declares a finite range;
-- it has the density and force stages (`LJ`, `u0 psi`, `Morse`, `SuttonChen`,
-  `EAMTable`, `SWSi1985` and `TersoffSi` do);
+- it has the density and force stages (`LJ`, `u0 psi`, `Morse`, `ZBL`,
+  `SuttonChen`, `EAMTable`, `SWSi1985` and `TersoffSi` do);
 - the virial is not `virial fd`, which strains the whole box.
 
 `mode gather` always gathers.
@@ -2046,7 +2052,8 @@ angle term:
 
 | Name                                          | Per-atom energy                                           |
 |-----------------------------------------------|-----------------------------------------------------------|
-| `LJ`, `u0 psi`, `Morse`, `Born`, `Buckingham` | half of each pair term                                    |
+| `LJ`, `u0 psi`, `Morse`, `ZBL`, `Born`        | half of each pair term                                    |
+| `Buckingham`                                  | half of each pair term                                    |
 | `StillingerWeber`                             | half of each pair term and a third of each angle term     |
 | `SuttonChen`                                  | \(-\epsilon c \sqrt{\rho_i}\) plus half of each pair term |
 | `EAMTable`                                    | \(F_a(\rho_i)\) plus half of each \(\phi_{ab}\)           |
@@ -2115,8 +2122,8 @@ The concept `rgpot::PerAtomPotential` in `rgpot/PerAtom.hpp` tells whether a
 potential type has it.
 
 The range is the non-virtual member `Locality locality() const noexcept` of
-`LJPot`, `MorsePot`, `BornPot`, `BuckinghamPot`, `SuttonChenPot`, `EAMTablePot`,
-`StillingerWeberPot`, `StillingerWeberSi` and `TersoffSiC`, in
+`LJPot`, `MorsePot`, `ZBLPot`, `BornPot`, `BuckinghamPot`, `SuttonChenPot`,
+`EAMTablePot`, `StillingerWeberPot`, `StillingerWeberSi` and `TersoffSiC`, in
 `rgpot/Locality.hpp`.
 `Locality::cutoff` is the range of a site energy in the potential's length unit,
 0 when there is none, and `Locality::pairwise` is set when every energy term is
@@ -16920,6 +16927,9 @@ one.
 Both are smaller, because the record has no pair columns.
 A program compiled for soversion 11 does not load `librgpot.so.12`.
 
+Soversion 13 stamps `LJConfig::tail_correction`.
+`LJConfig` grows, and `LJPot`, which holds one, grows with it.
+
 ---
 
 # Hessian-vector products
@@ -17859,7 +17869,8 @@ These are compiled in every build of the main library (every build except
 `-Dwith_rpc_client_only=true`).
 
 - `LJPot` (`PotType::LJ`) :: Standard 12-6 Lennard-Jones.
-Configurable via `LJConfig` (`u0`, `cutoff`, `psi`, `switch_width`).
+Configurable via `LJConfig` (`u0`, `cutoff`, `psi`,
+`switch_width`, `tail_correction`).
 - `LJClusterPot` (`PotType::LJCluster`) :: 12-6 Lennard-Jones on free
   boundaries, for isolated clusters.
   Pair vectors ignore the cell.
@@ -18847,7 +18858,7 @@ one instance.
 #### `rgpot.LJPot`
 
 ```python
-rgpot.LJPot(u0=1.0, cutoff=15.0, psi=1.0, switch_width=0.0)
+rgpot.LJPot(u0=1.0, cutoff=15.0, psi=1.0, switch_width=0.0, tail_correction=False)
 ```
 
 - Inputs :: `u0` is the well depth, `cutoff` the pair cutoff and `psi` the zero
@@ -18855,6 +18866,8 @@ rgpot.LJPot(u0=1.0, cutoff=15.0, psi=1.0, switch_width=0.0)
   `switch_width` 0 keeps the shifted truncation.
   A positive
   `switch_width` replaces the shift with the C^2 quintic switch over `[cutoff - switch_width, cutoff]`.
+  `tail_correction` adds the continuum long-range correction on a periodic cell
+  and leaves the pair term unshifted.
   Atom types are read but the kernel does not use them; every atom is the same
   species.
 - Units :: `u0` eV; `cutoff`, `psi` and `switch_width` Angstrom.
@@ -18865,7 +18878,9 @@ rgpot.LJPot(u0=1.0, cutoff=15.0, psi=1.0, switch_width=0.0)
   `evaluate` returns the stress only when `compute_stress` is true.
   It has an analytic Hessian-vector product: `has_analytic_hvp()` is true.
 - Errors :: a nonzero `switch_width` outside `0 < switch_width <` cutoff= raises
-  `ValueError` `QuinticSwitch: switch width must satisfy 0 < width <` cutoff=.
+  `ValueError` `QuinticSwitch: switch width must satisfy 0 < width <` cutoff=,
+  and `tail_correction` with a `switch_width` that is not below `cutoff` raises
+  `ValueError`.
   Coincident atoms raise `rgpot.NumericalError`.
 
 #### `rgpot.LJClusterPot`
@@ -19360,13 +19375,13 @@ rgpot.ExprPot(expression, terms)
   `terms` maps each name to a kind string, `"lj"`, `"morse"`, `"d2"`,
   `"d2cpmd"`, `"d3"` or `"d4"`, or to a dict with a `"kind"` key (or `"type"`)
   plus that kind's fields.
-  The fields are `u0`, `cutoff`, `psi`,
-  `switch_width` for `"lj"`; `De`, `a`, `re`, `cutoff`, `switch_width` for
-  `"morse"`; `s6`, `d`, `sr`, `cutoff`, `functional` for `"d2"`, where a
-  `functional` sets `s6` and `d` first and the other keys then override them;
-  `s6`, `alpha`, `vdweps`, `functional`, `symmetry` for `"d2cpmd"`, in the same
-  way; `functional`, `damping`, `atm` for `"d3"`; `functional`, `charge`, `atm`,
-  `periodic` for `"d4"`.
+  The fields are `u0`, `cutoff`, `psi`, `switch_width`, `tail_correction` for
+  `"lj"`; `De`, `a`, `re`, `cutoff`, `switch_width` for `"morse"`; `s6`, `d`,
+  `sr`, `cutoff`, `functional` for `"d2"`, where a `functional` sets `s6` and
+  `d` first and the other keys then override them; `s6`, `alpha`, `vdweps`,
+  `functional`, `symmetry` for `"d2cpmd"`, in the same way; `functional`,
+  `damping`, `atm` for `"d3"`; `functional`, `charge`, `atm`, `periodic` for
+  `"d4"`.
   A missing field keeps the default of that kind's class.
 - Units :: the fields have the units of `LJPot`, `MorsePot`, `D2Pot`,
   `D2CpmdPot`, `D3Pot` and `D4Pot`; the expression combines child energies in
@@ -19697,10 +19712,13 @@ caps()
 - Units :: none.
 - Outputs :: a dict with the keys `reentrancy` (`"shared"`,
   `"per_instance"` or `"process_serial"`),
-  `per_image`, `batched`, `periodic`, `group_collective` and `stress`
-  (booleans).
+  `per_image`, `batched`, `periodic`, `cell_optional`, `group_collective` and
+  `stress` (booleans).
   `stress` true means `evaluate(..., compute_stress=True)` returns a stress
   tensor.
+  `cell_optional` true means the kernel takes a periodic cell and also evaluates
+  an open system when the cell is all zero.
+  `D2Pot`, `D2CpmdPot` and `ZBLPot` report it.
 - Errors :: none.
 
 #### `.config`
@@ -19711,7 +19729,7 @@ config()
 
 - Applies to :: rgpot.LJPot, rgpot.LJClusterPot, rgpot.MorsePot, rgpot.QSCPot,
   rgpot.MullerBrownPot, rgpot.D2Pot, rgpot.D2CpmdPot, rgpot.D4Pot, rgpot.EMTPot,
-  rgpot.MEAMPot
+  rgpot.MEAMPot, rgpot.ExprPot, rgpot.SumPot
 - Inputs :: none.
 - Units :: eV for `u0` and `De`, 1/Angstrom for `a`, and Angstrom for the
   lengths, for a class whose constructor takes those fields.
@@ -19728,6 +19746,11 @@ config()
   `EMTPot` gives `rasmussen`.
   `MEAMPot` gives `library`, `parameters`, `elements`, `atomic_numbers`,
   `periodic` and `stress`.
+  `ExprPot` gives `children`, a list with one dict per term, in term order.
+  `SumPot` gives the same list for its enabled terms.
+  An `lj` term gives `tail_correction`, the boolean stored on that child.
+  A term of another kind gives an empty dict.
+  A disabled term is omitted.
 - Errors :: none.
 
 #### `.evaluate`
@@ -21067,33 +21090,48 @@ With periodic boundaries, image flags unwrap each Cartesian position as
 `x + ix*a + iy*b + iz*c`.
 All three boundaries must be periodic or all three non-periodic; mixed
 boundaries raise `ValueError`.
-The potential protocol always receives the 3 by 3 cell.
+The potential protocol always receives a 3 by 3 cell.
+It is the box cell on a periodic box.
+With `boundary f f f` it is all zero for a potential that reports
+`cell_optional`, and the box cell otherwise (see below).
 A free-boundary potential may ignore it; a periodic potential such as `LJPot`
-folds pairs across the cell vectors, so it is refused with `boundary f f f` (see
-below).
+folds pairs across the cell vectors, so it is refused with `boundary f f f`.
 
 ### Free boundaries and periodic potentials
 
-With `boundary f f f` the cell is the box extent, which is not a periodic cell
-of the system.
+With `boundary f f f` the box extent is not a periodic cell of the system.
 A potential that applies periodic boundary conditions to the cell it is given
 would pair atoms through the box faces and return a wrong energy.
-The constructor therefore raises `ValueError` when all three LAMMPS boundaries
-are non-periodic and the potential is periodic.
-The message names the potential and points to `rgpot.LJClusterPot`.
+How the frontend avoids that follows the potential's `caps()` mapping:
+
+- `cell_optional` true: the potential takes a periodic cell and also evaluates
+  an open system when the cell is all zero.
+  It is evaluated with an all-zero cell on `boundary f f f`, which gives the
+  energy and forces of the isolated system.
+  The entry decides before `periodic`, which only says that periodic boundaries
+  are supported.
+  `rgpot.D2Pot` and `rgpot.D2CpmdPot` report it.
+- `periodic` true without `cell_optional`: the potential always applies periodic
+  boundaries to the cell.
+  The constructor raises `ValueError` when all three LAMMPS boundaries are
+  non-periodic.
+  The message names the potential, says that it does not report `cell_optional`,
+  and points to `rgpot.LJClusterPot`.
+  `LJPot` is such a potential.
+- `periodic` false, or no entry: the potential gets the box cell, which it may
+  ignore.
+  `LJClusterPot` reports `periodic` false.
+
+A potential with no `caps()` method, or whose mapping has neither entry, is not
+classified and is never refused.
 The check runs before any fix is created, so nothing is left registered in
 LAMMPS.
+Boxes that are periodic in all three directions are not checked, and every
+potential gets the box cell there.
 
-A potential counts as periodic when its `caps()` method returns a mapping whose
-`periodic` entry is true. rgpot potentials report this as `caps()["periodic"]`;
-`LJPot` reports true and `LJClusterPot` reports false.
-A potential with no `caps()` method, or whose mapping has no `periodic` entry,
-is not classified and is never refused.
-Boxes that are periodic in all three directions are not checked.
-
-`allow_periodic_on_free_box=True` turns the check off.
-The periodic potential is then evaluated on the box extents exactly as before,
-which is only meaningful when that cell is the intended periodic cell.
+`allow_periodic_on_free_box=True` turns the classification off.
+Every potential, including a cell-optional one, is then evaluated on the box
+extents, which is only meaningful when that cell is the intended periodic cell.
 
 ### Periodic boxes and image-free potentials
 
@@ -23034,18 +23072,20 @@ class.
 #### `rgpot::LJConfig`
 
 - Inputs :: `u0` (well depth, default 1.0), `cutoff` (truncation distance,
-  default 15.0), `psi` (zero-crossing distance, default 1.0), `switch_width`
-  (width of the quintic switch that ends at `cutoff`, default 0.0, which keeps
-  the shifted truncation).
+  default 15.0), `psi` (zero-crossing distance, default 1.0),
+  `switch_width` (quintic switch width, default 0.0) and `tail_correction`
+  (default `false`, `LennardJonesParams.tailCorrection` on the wire).
 - Units :: `u0` in eV; `cutoff`, `psi` and `switch_width` in Angstrom.
 - Outputs :: the parameters of `rgpot::LJPot`.
 - Errors :: the constructor throws `std::invalid_argument` when `switch_width`
-  is non-zero and not in (0, cutoff]. No other field is checked.
+  is non-zero and not in (0, cutoff], or when
+  `tail_correction` is enabled and a non-zero `switch_width` is not below
+  `cutoff`. No other field is checked.
 
 #### `rgpot::LJClusterConfig`
 
-- Inputs :: the fields of `rgpot::LJConfig` with the same defaults: `u0` 1.0,
-  `cutoff` 15.0, `psi` 1.0, `switch_width` 0.0.
+- Inputs :: `u0` 1.0, `cutoff` 15.0, `psi` 1.0, `switch_width` 0.0, with the
+  same defaults as `rgpot::LJConfig`.
 - Units :: `u0` in eV; `cutoff`, `psi` and `switch_width` in Angstrom.
 - Outputs :: the parameters of `rgpot::LJClusterPot`.
 - Errors :: the constructor throws `std::invalid_argument` when `switch_width`
@@ -23459,7 +23499,7 @@ thirds.
 - Applies to :: rgpot::BornPot, rgpot::BuckinghamPot, rgpot::EAMTablePot,
   rgpot::LJPot, rgpot::MiePot, rgpot::MorsePot, rgpot::QSCPot,
   rgpot::StillingerWeberPot, rgpot::StillingerWeberSi, rgpot::SuttonChenPot,
-  rgpot::TersoffSiC
+  rgpot::TersoffSiC, rgpot::ZBLPot
 - Inputs :: none.
 - Units :: `cutoff` in the length unit of the potential: Angstrom for
   `rgpot::BornPot`, `rgpot::BuckinghamPot`, `rgpot::LJPot`, `rgpot::MiePot`,
@@ -23489,8 +23529,9 @@ thirds.
 
 `rgpot::BornPot` returns its cutoff with `pairwise` set.
 `rgpot::BuckinghamPot` returns its cutoff with `pairwise` set.
-`rgpot::LJPot` and `rgpot::MorsePot` return their cutoff with `pairwise` set,
-and 0 when the cutoff is 0 or less.
+`rgpot::LJPot`, `rgpot::MorsePot` and `rgpot::ZBLPot` return their cutoff with
+`pairwise` set, and 0 when the cutoff is 0 or less.
+`rgpot::LJPot` also returns 0 when `tail_correction` is enabled.
 `rgpot::MiePot` returns its cutoff with `pairwise` set.
 `rgpot::SuttonChenPot`, `rgpot::QSCPot` and `rgpot::EAMTablePot` return their
 cutoff as a many-body range with `densities` 1.
@@ -23539,8 +23580,8 @@ void densityStage(const HalfList &list, double *densities) const;
   in the element table.
   `rgpot::SuttonChenPot` throws nothing.
 
-`rgpot::LJPot` and `rgpot::MorsePot` have no densities; their `densityStage` is
-listed with each class.
+`rgpot::LJPot`, `rgpot::MorsePot` and `rgpot::ZBLPot` have no densities; their
+`densityStage` is listed with each class.
 
 #### `.forceStage`
 
@@ -23550,7 +23591,7 @@ void forceStage(const HalfList &list, const double *densities, double *forces,
 ```
 
 - Applies to :: rgpot::EAMTablePot, rgpot::LJPot, rgpot::MorsePot,
-  rgpot::QSCPot, rgpot::SuttonChenPot
+  rgpot::QSCPot, rgpot::SuttonChenPot, rgpot::ZBLPot
 - Inputs :: `list` as for `.densityStage`, and `densities` after the host
   completed them; the pair potentials do not read `densities`.
   `forces` holds 3 * nAtoms doubles, and `tally` is a `rgpot::StageTally` or
@@ -23575,9 +23616,9 @@ void forceStage(const HalfList &list, const double *densities, double *forces,
   `rgpot::QSCPot` throws `std::invalid_argument` when `list.atmnrs` is null and
   `list.nAtoms > 0`, or when a pair within the cutoff or with a tally an owned
   atom has an atomic number not in the element table.
+  `rgpot::LJPot` throws `std::invalid_argument` when `tail_correction` is
+  enabled.
   The other classes throw nothing.
-
-`rgpot::LJPot` sets `tally->energy` to NaN when two listed atoms coincide.
 
 #### `.listReused`
 
@@ -23802,7 +23843,7 @@ With the default cutoff of 15 the shifted dimer is -0.999999648834 eV.
 #### `rgpot::LJPot::densityStage`
 
 ```cpp
-void densityStage(const HalfList &, double *) const;
+void densityStage(const HalfList &list, double *densities) const;
 ```
 
 - Inputs :: a `rgpot::HalfList` and a density array, as for `.densityStage`.
@@ -23810,7 +23851,7 @@ void densityStage(const HalfList &, double *) const;
 - Outputs :: none.
   A pair potential has no densities: `locality().densities` is 0, and the call
   writes nothing.
-- Errors :: none.
+- Errors :: throws `std::invalid_argument` when `tail_correction` is enabled.
 
 #### `rgpot::LJClusterPot`
 
@@ -23935,8 +23976,9 @@ explicit ZBLPot(const ZBLConfig &c);
   zero at `cut_global`.
   Coefficients come from the atomic numbers of the call, so any positive atomic
   number is accepted.
-  Boundaries are free: `caps().periodic` is false and the cell is not used to
-  fold pairs.
+  Pairs use the minimum image through the shared neighbour layer on an
+  orthogonal or sheared cell when a non-zero cell is given, and free boundaries
+  when the cell is null or all zero.
   A call writes the stress when `ForceInput::compute_stress` is true and the
   cell volume is positive.
 - Errors :: the errors of `rgpot::ZBLConfig`.
@@ -24012,6 +24054,18 @@ that bound.
 - Units :: Angstrom.
 - Outputs :: the `rgpot::ZBLConfig` the instance was built with.
 - Errors :: none.
+
+#### `rgpot::ZBLPot::densityStage`
+
+```cpp
+void densityStage(const HalfList &, double *) const;
+```
+
+- Inputs :: a `rgpot::HalfList` and a density array, as for `.densityStage`.
+- Units :: none.
+- Outputs :: none.
+  A pair potential has no densities: `locality().densities` is 0, and the call
+  writes nothing.
 
 #### `rgpot::BornPot`
 
@@ -25102,6 +25156,29 @@ This class is built with `-Dwith_expr=true`.
 - Inputs :: none.
 - Units :: none.
 - Outputs :: the expression string given to the constructor.
+- Errors :: none.
+
+#### `rgpot::ExprPot::size`
+
+```cpp
+[[nodiscard]] std::size_t size() const noexcept;
+```
+
+- Inputs :: none.
+- Units :: none.
+- Outputs :: the number of named child potentials.
+- Errors :: none.
+
+#### `rgpot::ExprPot::child`
+
+```cpp
+[[nodiscard]] const PotentialBase *child(std::size_t i) const noexcept;
+```
+
+- Inputs :: `index`, a child index.
+- Units :: none.
+- Outputs :: the child potential owned by the expression, or null when `index`
+  is out of range.
 - Errors :: none.
 
 #### `rgpot::ExprPot::dEnergyDTerm`
@@ -45001,7 +45078,7 @@ Options come as `key value` pairs separated by spaces.
 
 | Name              | Options                                                                  | Stress |
 |-------------------|--------------------------------------------------------------------------|--------|
-| `LJ`              | `u0`, `psi`, `cutoff`, `switch_width`                                    | yes    |
+| `LJ`              | `u0`, `psi`, `cutoff`, `switch_width`, `tail_correction`                            | yes    |
 | `Morse`           | `de`, `a`, `re`, `cutoff`, `switch_width`                                | yes    |
 | `Buckingham`      | `a`, `rho`, `c`, `cutoff`, `shift`, `table`                              | yes    |
 | `Born`            | `A`, `rho`, `sigma`, `C`, `D`, `cutoff`, `shift`, `table`                | yes    |
@@ -45322,6 +45399,11 @@ On Linux the installed `rgpot-lj`, `rgpot-ipi-driver` and `rgpot-mdi`, `librgpot
 
 `rgpot_mdi_server_start` and `serve_mdi` keep the MDI Library loaded. They unloaded it on return, and with the library that pymdi builds for Python 3.14 the calling thread then crashed when it ended.
 
+`rgpot.lammps.FixExternal` now reads `caps()["cell_optional"]` before `caps()["periodic"]`.
+A potential that reports it, such as `rgpot.D2Pot`, is accepted on `boundary f f f` and evaluated with an all-zero cell, so it returns the energy and forces of the isolated system instead of being refused; periodic boxes still pass the box cell.
+A potential that is periodic without `cell_optional` is still refused on a free box, and the error now says why.
+The `caps()` dictionary of every bound potential gained the boolean entry `cell_optional`, true for `rgpot.D2Pot` and `rgpot.D2CpmdPot`.
+
 Water and the image sums of the pair and embedded-atom potentials take less time in a large orthogonal cell. An orthogonal cell in which a pair of atoms has less than half an image inside the cutoff on average, such as a cube with edges above about twice the cutoff, now reads its pairs from the linkcell row grid. rgpot's own bins visited nearly every pair of atoms there. Shorter cells keep the bins, and so does an orthogonal cell when no linkcell library loads. Energies and forces agree with the ones before to rounding.
 
 The layout sanitizer check builds the layout fixture first and then preloads the compiler AddressSanitizer runtime only for `CxxLayoutTest`, so that test starts when the pixi library path would load another library first.
@@ -45329,6 +45411,13 @@ The layout sanitizer check builds the layout fixture first and then preloads the
 A stored neighbour list is kept when the box changes but brings no periodic image into reach: a new edge along an open axis, or a periodic edge of an orthogonal cell that stays longer than the spread of the atoms by more than the cutoff plus the skin. A cluster in a box that follows its atoms rebuilt its list on every call and now rebuilds it when an atom has moved by half the skin.
 
 A stored neighbour list takes less than half the time to build on one thread. Each pair is read once from the linkcell grid and filed under both atoms in index order, where every row was read in full and sorted, and linkcell's distance decides every pair that is not within rounding of the search radius. A `MorsePot` call that rebuilds the list of 1,000 platinum atoms takes 7.0 ms instead of 14.6 ms. The list, the energies and the forces are the same.
+
+`LJPot` takes an opt-in `tail_correction` flag on `LJConfig` (default `false`) and threads it through `PotentialConfig.lj` (`LennardJonesParams.tailCorrection`), `PotentialConfig.composite`, `BuiltinParams`, `rgpot::spec::build`, `rgpot_core::lj::LjConfig`, `rgpot_lj_eval_ext`, `liblj_engine`, `rgpot.LJPot`, `rgpot.SumPot`, `rgpot.ExprPot` and `RgpotCalculator`.
+On a fully periodic cell it adds the continuum long-range correction for the energy, the Cauchy stress and the per-atom energies and virials, and leaves the pair cutoff unshifted.
+With a nonzero `switch_width` the correction also restores the part of the bare 12-6 term that the quintic switch removes over `[cutoff - switch_width, cutoff]` via adaptive Gauss-Kronrod quadrature precomputed at construction, and unsupported modes (`switch_width >= cutoff`, staged or domain-decomposed evaluation, `LJClusterPot`, and non-3D-periodic `RgpotCalculator` cells) are rejected.
+
+The `librgpot` soversion moves from 12 to 13, because `LJConfig` gains `tail_correction` and `LJConfig` and `LJPot` grow.
+Programs built against `librgpot.so.12` need a rebuild to load `librgpot.so.13`.
 
 A Lennard-Jones force evaluated while a worker thread is exiting no longer aborts on macOS. The neighbour walk takes every pair once linkcell's thread-local storage is gone.
 
@@ -45643,7 +45732,15 @@ With xtb 6.7.1 and older, `XTBPot` no longer refuses GFN2-xTB after a GFN0-xTB c
 
 `XTBPot` also catches false electronic states that have a wide gap. For a cluster of nine magnesium atoms it returned -762.8 eV instead of -120.1 eV, with six extra electrons on one atom and a gap of 2.7 eV. A GFN1 or GFN2 result with more than two extra electrons on one atom is now solved again at any gap, first from the wavefunction of the slightly stretched molecule. When every start leads to such a state, the call throws `SccNotConverged` and gives no energy.
 
-`rgpot::ZBLPot` refuses an atomic number below 1 and names the atom. An atomic number of 0 left the atom without any repulsion, and a negative one made the energy NaN.
+`rgpot::ZBLPot` refuses an atomic number below 1 and names the atom.
+An atomic number of 0 left the atom without any repulsion, and a negative one made the energy NaN.
+
+`ZBLPot` now evaluates orthogonal, sheared and rotated periodic cells through the shared neighbour layer, and `caps().periodic` reports `true`.
+Any non-zero cell counts as periodic.
+A malformed non-zero cell throws `std::invalid_argument`, while a null or all-zero cell stays open with free boundaries.
+The `ZBLPot` kernel version moves from 1 to 2, so cached `ZBLPot` results from earlier versions no longer match.
+The potential declares pairwise `locality()` and provides `densityStage` and `forceStage` hooks, so `pair_style rgpot` can split `ZBL` across ranks.
+It also registers `ZBL` in `rgpot::spec::build`.
 
 A cell with one or two vectors of length zero is a slab or a wire in every potential of finite range, whatever its shape. LJ, Morse, Buckingham, Born and Mie took only the nearest image along the other vectors and gave a wrong energy and wrong forces without an error. Hydrogen in water ignored the cell. Sutton-Chen, EAM, MEAM, EMT, D2, EDIP, Lenosky, CuH2, FeHe and the Fortran silicon and aluminium kernels refused such a cell.
 

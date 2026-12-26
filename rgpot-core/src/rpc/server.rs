@@ -12,14 +12,14 @@
 //! into the Cap'n Proto response.
 
 use capnp::Error as CapnpError;
-use capnp_rpc::{pry, rpc_twoparty_capnp, twoparty, RpcSystem};
+use capnp_rpc::{RpcSystem, pry, rpc_twoparty_capnp, twoparty};
 use futures::AsyncReadExt;
 use std::os::raw::c_void;
 use tokio::runtime::Runtime;
 
 use crate::hessian::rgpot_hessian_scheme_t;
 use crate::hvp::rgpot_hvp_scheme_t;
-use crate::potential::{rgpot_potential_t, PotentialCallback, PotentialStressCallback};
+use crate::potential::{PotentialCallback, PotentialStressCallback, rgpot_potential_t};
 use crate::rpc::schema::capabilities::Operation;
 use crate::rpc::schema::potential;
 use crate::rpc::units::RequestUnits;
@@ -290,12 +290,14 @@ impl potential::Server for PotentialServer {
                 "Hessian position or box size mismatch".to_string(),
             ));
         }
-        let entries = pry!((3 * n_atoms)
-            .checked_pow(2)
-            .and_then(|n| u32::try_from(n).ok())
-            .ok_or_else(|| CapnpError::failed(format!(
-                "the Hessian of {n_atoms} atoms does not fit in one message"
-            ))));
+        let entries = pry!(
+            (3 * n_atoms)
+                .checked_pow(2)
+                .and_then(|n| u32::try_from(n).ok())
+                .ok_or_else(|| CapnpError::failed(format!(
+                    "the Hessian of {n_atoms} atoms does not fit in one message"
+                )))
+        );
         let mut pos_vec: Vec<f64> = positions.iter().collect();
         let mut atom_vec: Vec<i32> = atmnrs.iter().collect();
         let mut box_vec: Vec<f64> = box_data.iter().collect();

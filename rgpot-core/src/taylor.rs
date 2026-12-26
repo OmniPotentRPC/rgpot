@@ -26,7 +26,7 @@ use std::ops::{Add, Mul, Neg, Sub};
 
 pub use maryada::Interval;
 
-use crate::jet::{rgpot_interval_t, JetError};
+use crate::jet::{JetError, rgpot_interval_t};
 
 /// Side of a threshold on which an enclosure lies.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

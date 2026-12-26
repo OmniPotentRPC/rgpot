@@ -9,7 +9,7 @@
 //! ps, friction in inverse ps, and masses in amu. Flat arrays contain
 //! `3 * n_atoms` entries in row-major `(x, y, z)` order.
 
-use std::ffi::{c_char, c_int, c_void, CStr};
+use std::ffi::{CStr, c_char, c_int, c_void};
 use std::fmt;
 use std::ptr::NonNull;
 
@@ -1769,8 +1769,8 @@ impl MdSession for CAbiMdSession {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::sync::atomic::{AtomicBool, Ordering};
     use std::sync::Arc;
+    use std::sync::atomic::{AtomicBool, Ordering};
 
     struct MockCtx {
         positions: Vec<f64>,
@@ -2151,9 +2151,11 @@ mod tests {
         let wall_p = [0.0; 12];
         let wall_n = [0.0; 12];
         // Mismatched wall buffers rejected.
-        assert!(session
-            .step_langevin(&cfg, &plane_p, &plane_n, &wall_p, &[0.0; 6], 1)
-            .is_err());
+        assert!(
+            session
+                .step_langevin(&cfg, &plane_p, &plane_n, &wall_p, &[0.0; 6], 1)
+                .is_err()
+        );
         let hits = session
             .step_langevin(&cfg, &plane_p, &plane_n, &wall_p, &wall_n, 3)
             .unwrap();
@@ -2253,11 +2255,13 @@ mod tests {
             ..MdNlistRequest::new()
         };
         let (mut first, mut second) = ([0; 2], [0; 2]);
-        assert!(session
-            .get_neighbors(&cluster, Some(MdNlistBuffers::new(&mut first, &mut second)))
-            .unwrap_err()
-            .to_string()
-            .contains("mask column"));
+        assert!(
+            session
+                .get_neighbors(&cluster, Some(MdNlistBuffers::new(&mut first, &mut second)))
+                .unwrap_err()
+                .to_string()
+                .contains("mask column")
+        );
         assert_eq!(unsafe { (*ctx).nlist_calls }, 3);
 
         // A count beyond the capacity is an engine error, not a length.
@@ -2269,9 +2273,11 @@ mod tests {
                 Some(MdNlistBuffers::new(&mut first, &mut second)),
             )
             .unwrap_err();
-        assert!(overrun
-            .to_string()
-            .contains("3 neighbour pairs for a buffer of 2"));
+        assert!(
+            overrun
+                .to_string()
+                .contains("3 neighbour pairs for a buffer of 2")
+        );
 
         let pairs = MdNlistPairs::new(&[0, 1], &[1, 0]);
         assert_eq!(pairs.count(), 2);
@@ -2279,17 +2285,21 @@ mod tests {
             .set_neighbors(&MdNlistRequest::new(), &pairs)
             .unwrap();
         assert_eq!(unsafe { &(*ctx).received_pairs }, &[(0, 1), (1, 0)]);
-        assert!(session
-            .set_neighbors(&request, &pairs)
-            .unwrap_err()
-            .to_string()
-            .contains("distance column"));
+        assert!(
+            session
+                .set_neighbors(&request, &pairs)
+                .unwrap_err()
+                .to_string()
+                .contains("distance column")
+        );
         session
             .set_neighbors(&request, &pairs.with_distance(&[1.0, 1.0]))
             .unwrap();
-        assert!(session
-            .set_neighbors(&MdNlistRequest::new(), &MdNlistPairs::new(&[0], &[]))
-            .is_err());
+        assert!(
+            session
+                .set_neighbors(&MdNlistRequest::new(), &MdNlistPairs::new(&[0], &[]))
+                .is_err()
+        );
 
         let mut refusing = mock_ops();
         refusing.set_neighbors = Some(mock_refuse_neighbors);
@@ -2297,18 +2307,21 @@ mod tests {
         let refused = refuser
             .set_neighbors(&MdNlistRequest::new(), &MdNlistPairs::new(&[], &[]))
             .unwrap_err();
-        assert!(refused
-            .to_string()
-            .contains("does not accept supplied neighbors"));
+        assert!(
+            refused
+                .to_string()
+                .contains("does not accept supplied neighbors")
+        );
 
         let mut short = mock_ops();
         short.struct_size = REQUIRED_OPS_SIZE;
         let (mut bare, _ctx) = mock_session(short, &destroyed);
-        assert!(bare
-            .get_neighbors(&request, None)
-            .unwrap_err()
-            .to_string()
-            .contains("does not expose neighbor queries"));
+        assert!(
+            bare.get_neighbors(&request, None)
+                .unwrap_err()
+                .to_string()
+                .contains("does not expose neighbor queries")
+        );
     }
 
     #[test]
@@ -2316,11 +2329,13 @@ mod tests {
         let destroyed = Arc::new(AtomicBool::new(false));
         let (mut session, _ctx) = mock_session(mock_ops(), &destroyed);
         let cell = [10.0, 0.0, 0.0, 0.0, 10.0, 0.0, 0.0, 0.0, 10.0];
-        assert!(session
-            .set_periodic_box(&cell)
-            .unwrap_err()
-            .to_string()
-            .contains("set_periodic_box"));
+        assert!(
+            session
+                .set_periodic_box(&cell)
+                .unwrap_err()
+                .to_string()
+                .contains("set_periodic_box")
+        );
         assert!(session.periodic_box().is_err());
         assert!(session.initialize().is_ok());
         let cfg = MdLangevinConfig::default();
@@ -2345,9 +2360,11 @@ mod tests {
         ops.struct_size = REQUIRED_OPS_SIZE;
         let (mut session, _ctx) = mock_session(ops, &destroyed);
         assert!(session.set_periodic_box(&[0.0; 9]).is_err());
-        assert!(session
-            .run_langevin(&MdLangevinConfig::default(), None, &[], &[], 1)
-            .is_err());
+        assert!(
+            session
+                .run_langevin(&MdLangevinConfig::default(), None, &[], &[], 1)
+                .is_err()
+        );
 
         let mut tiny = mock_ops();
         tiny.struct_size = std::mem::offset_of!(MdSessionOps, destroy);
@@ -2376,11 +2393,13 @@ mod tests {
 
         let destroyed = Arc::new(AtomicBool::new(false));
         let (mut absent, _ctx) = mock_session(mock_ops(), &destroyed);
-        assert!(absent
-            .source_indices()
-            .unwrap_err()
-            .to_string()
-            .contains("get_source_indices"));
+        assert!(
+            absent
+                .source_indices()
+                .unwrap_err()
+                .to_string()
+                .contains("get_source_indices")
+        );
 
         let mut ops = mock_ops();
         ops.get_source_indices = Some(indices);
@@ -2392,11 +2411,13 @@ mod tests {
         short.get_source_indices = Some(indices);
         short.struct_size = REQUIRED_OPS_SIZE;
         let (mut hidden, _ctx) = mock_session(short, &destroyed);
-        assert!(hidden
-            .source_indices()
-            .unwrap_err()
-            .to_string()
-            .contains("get_source_indices"));
+        assert!(
+            hidden
+                .source_indices()
+                .unwrap_err()
+                .to_string()
+                .contains("get_source_indices")
+        );
     }
 
     fn mock_ctx(destroyed: &Arc<AtomicBool>) -> *mut MockCtx {
@@ -2513,9 +2534,11 @@ mod tests {
 
         let none = session.run_langevin(&cfg, None, &[], &[], 2).unwrap();
         assert!(none.constraint_force.is_empty());
-        assert!(session
-            .run_langevin(&cfg, Some((&plane.0[..3], &plane.1)), &[], &[], 1)
-            .is_err());
+        assert!(
+            session
+                .run_langevin(&cfg, Some((&plane.0[..3], &plane.1)), &[], &[], 1)
+                .is_err()
+        );
     }
 
     #[test]

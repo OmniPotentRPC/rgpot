@@ -62,7 +62,12 @@ inline std::unique_ptr<PotentialBase> builtinPotential(const ::BuiltinParams::Re
   const auto cfg = b.getConfig();
   if (name == "lj") {
     expectArm(name, cfg, ::PotentialConfig::LJ);
-    return std::make_unique<LJPot>(cfg.isLj() ? ljConfigFrom(cfg.getLj()) : LJConfig{});
+    const LJConfig c = cfg.isLj() ? ljConfigFrom(cfg.getLj()) : LJConfig{};
+    if (!std::isfinite(c.u0) || !std::isfinite(c.psi) || !std::isfinite(c.cutoff) ||
+        !(c.u0 > 0.0) || !(c.psi > 0.0) || !(c.cutoff > 0.0)) {
+      throw std::invalid_argument("LJ u0, psi and cutoff must be finite and positive");
+    }
+    return std::make_unique<LJPot>(c);
   }
   if (name == "morse") {
     expectArm(name, cfg, ::PotentialConfig::MORSE);

@@ -286,3 +286,6 @@ The stamp covers neither =nlist::NeighborList= nor =TersoffSiC=, which holds
 one.
 Both are smaller, because the record has no pair columns.
 A program compiled for soversion 11 does not load =librgpot.so.12=.
+
+Soversion 13 stamps =LJConfig::tail_correction=.
+=LJConfig= grows, and =LJPot=, which holds one, grows with it.

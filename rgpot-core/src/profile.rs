@@ -10,7 +10,7 @@
 //! input message.
 
 use std::collections::BTreeSet;
-use std::ffi::{c_char, c_int, c_void, CStr};
+use std::ffi::{CStr, c_char, c_int, c_void};
 use std::fmt;
 use std::mem::ManuallyDrop;
 use std::path::Path;
@@ -20,8 +20,8 @@ use capnp::message::{Builder, ReaderOptions};
 use capnp::serialize;
 use libloading::Library;
 
-use crate::compat::Expectation;
 use crate::Potentials_capnp::{force_input, potential_result};
+use crate::compat::Expectation;
 
 /// One atomistic evaluation sent through a profile session.
 #[derive(Debug, Clone, Copy)]
@@ -550,8 +550,8 @@ fn engine_note(engine: &str, message: &str) -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
     use std::sync::Arc;
+    use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 
     struct DropProbe(Arc<AtomicBool>);
 

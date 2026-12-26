@@ -18,8 +18,8 @@ use std::os::raw::{c_char, c_int};
 use std::path::PathBuf;
 
 use crate::eam_table::{
-    drop_eam_table, eam_table_callback, eam_table_stress_callback, EamTableError, EamTableFormat,
-    EamTablePotential,
+    EamTableError, EamTableFormat, EamTablePotential, drop_eam_table, eam_table_callback,
+    eam_table_stress_callback,
 };
 use crate::eindir::rgpot_potential_t;
 use crate::status::{catch_unwind, rgpot_status_t, set_last_error};

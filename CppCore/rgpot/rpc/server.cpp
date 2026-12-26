@@ -95,6 +95,7 @@ class MpiPefSession;
 #include "rgpot/rpc/CallsAtOnce.hpp"
 #include "rgpot/rpc/CompositeConfigure.hpp"
 #include "rgpot/rpc/GprConfigure.hpp"
+#include "rgpot/rpc/LJConfigure.hpp"
 #include "rgpot/rpc/MorseConfigure.hpp"
 #include "rgpot/rpc/MullerBrownConfigure.hpp"
 #include "rgpot/rpc/OpenAxisPolicy.hpp"
@@ -119,7 +120,7 @@ class MpiPefSession;
 #define RGPOT_OWN_ARM_TAIL "D2 and D2Cpmd"
 #endif
 constexpr const char *kOwnArmBackends =
-    "NWChem, CPMD, " RGPOT_OWN_ARM_CP2K "Morse, Composite, "
+    "NWChem, CPMD, " RGPOT_OWN_ARM_CP2K "LJ, Morse, Composite, "
     "MullerBrown, " RGPOT_OWN_ARM_QMC "GPR, " RGPOT_OWN_ARM_TAIL;
 #undef RGPOT_OWN_ARM_CP2K
 #undef RGPOT_OWN_ARM_QMC
@@ -147,6 +148,11 @@ private:
   rgpot::NWChemPot *m_nwchem = nullptr;
   /// Optional typed handle when backend is CPMD (for configure()).
   rgpot::CPMDPot *m_cpmd = nullptr;
+  /// Set when the backend is LJPot; configure() replaces the pot it names.
+  rgpot::LJPot *m_lj = nullptr;
+  /// Set when the backend is LJClusterPot; configure() replaces the pot it
+  /// names.
+  rgpot::LJClusterPot *m_ljcluster = nullptr;
   /// Set when the backend is Morse; configure() replaces the pot it names.
   rgpot::MorsePot *m_morse = nullptr;
   /// Set when the backend is Composite; configure() replaces the sum.
@@ -187,6 +193,8 @@ public:
    */
   GenericPotImpl(std::unique_ptr<rgpot::PotentialBase> pot)
       : m_potential(std::move(pot)),
+        m_lj(dynamic_cast<rgpot::LJPot *>(m_potential.get())),
+        m_ljcluster(dynamic_cast<rgpot::LJClusterPot *>(m_potential.get())),
         m_morse(dynamic_cast<rgpot::MorsePot *>(m_potential.get())),
         m_sum(dynamic_cast<rgpot::SumPot *>(m_potential.get())),
         m_d2(dynamic_cast<rgpot::D2Pot *>(m_potential.get())),

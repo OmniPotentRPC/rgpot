@@ -8,7 +8,7 @@
 //! so no concrete potential is known here. MDI quantities are atomic units;
 //! callbacks continue to receive rgpot's native Angstrom/eV units.
 
-use std::ffi::{c_char, c_int, c_void, CStr, CString};
+use std::ffi::{CStr, CString, c_char, c_int, c_void};
 use std::mem::ManuallyDrop;
 use std::path::{Path, PathBuf};
 

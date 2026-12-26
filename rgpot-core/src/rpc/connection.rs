@@ -18,16 +18,16 @@
 //! call connects again. A connection is also dropped after any failed call.
 
 use std::cell::RefCell;
-use std::future::{poll_fn, Future};
+use std::future::{Future, poll_fn};
 use std::io;
-use std::pin::{pin, Pin};
+use std::pin::{Pin, pin};
 use std::rc::Rc;
 use std::sync::{Mutex, PoisonError};
 use std::task::{Context, Poll};
 use std::time::Duration;
 
-use capnp_rpc::{rpc_twoparty_capnp, twoparty, RpcSystem};
-use futures::future::{select, Either};
+use capnp_rpc::{RpcSystem, rpc_twoparty_capnp, twoparty};
+use futures::future::{Either, select};
 use futures::io::{BufWriter, WriteHalf};
 use futures::{AsyncReadExt, AsyncWrite};
 use tokio::runtime::Runtime;

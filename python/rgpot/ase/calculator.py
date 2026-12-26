@@ -119,6 +119,18 @@ _FACTORY_DEFAULTS = {
     },
 }
 
+
+def _has_tail_correction(config: object) -> bool:
+    if not isinstance(config, dict):
+        return False
+    if bool(config.get("tail_correction")):
+        return True
+    children = config.get("children")
+    if not isinstance(children, (list, tuple)):
+        return False
+    return any(_has_tail_correction(child) for child in children)
+
+
 # Cutoffs, in Angstrom, that the calculator uses for tiling and, unless the
 # entry is 0.0, for the open box (``_open_reach``). The table is read before a published ``cutoff``,
 # ``native_cutoff`` or ``config()["cutoff"]``, so a listed class keeps this
@@ -204,9 +216,7 @@ def available_kinds() -> list[str]:
 
 def _init_parameters(factory: Any) -> list[str] | None:
     """Keyword names of the bound constructor, None when unknown."""
-    callable_obj = (
-        getattr(factory, "__init__", None) if isinstance(factory, type) else factory
-    )
+    callable_obj = getattr(factory, "__init__", None) if isinstance(factory, type) else factory
     sigs = getattr(callable_obj, "__nb_signature__", None)
     if not sigs:
         return None
@@ -227,15 +237,12 @@ def _build(factory: Any, params: dict[str, Any]) -> Any:
         unknown = sorted(set(params) - set(accepted))
         if unknown:
             raise ValueError(
-                f"unknown {factory.__name__} parameters: {unknown}; "
-                f"accepted: {accepted}"
+                f"unknown {factory.__name__} parameters: {unknown}; accepted: {accepted}"
             )
     try:
         return factory(**params)
     except TypeError as err:
-        raise ValueError(
-            f"{factory.__name__} rejected parameters {sorted(params)}: {err}"
-        ) from err
+        raise ValueError(f"{factory.__name__} rejected parameters {sorted(params)}: {err}") from err
 
 
 def _resolve_potential(
@@ -244,20 +251,15 @@ def _resolve_potential(
     """The potential object, and the (class name, parameters) that rebuild it."""
     if not isinstance(potential, str):
         if params:
-            raise ValueError(
-                "potential parameters are accepted only with a kind string"
-            )
+            raise ValueError("potential parameters are accepted only with a kind string")
         if not (hasattr(potential, "evaluate") or callable(potential)):
-            raise TypeError(
-                "potential must be an rgpot potential or a kind string"
-            )
+            raise TypeError("potential must be an rgpot potential or a kind string")
         return potential, _spec_of(potential)
     factories = _potential_factories()
     factory = factories.get(_normalise(potential))
     if factory is None:
         raise ValueError(
-            f"unknown potential kind {potential!r}; this build has "
-            f"{sorted(factories)}"
+            f"unknown potential kind {potential!r}; this build has {sorted(factories)}"
         )
     full = {**_FACTORY_DEFAULTS.get(factory.__name__, {}), **params}
     return _build(factory, full), (factory.__name__, full)
@@ -275,7 +277,8 @@ def _spec_of(potential: Any) -> tuple[str, dict[str, Any]] | None:
     config = getattr(potential, "config", None)
     if callable(config):
         cfg = config()
-        if isinstance(cfg, dict):
+        accepted = _init_parameters(cls)
+        if isinstance(cfg, dict) and accepted is not None and set(cfg).issubset(accepted):
             return cls.__name__, dict(cfg)
     if _init_parameters(cls) == []:
         return cls.__name__, {}
@@ -286,8 +289,7 @@ def _checked_cutoff(name: str, value: Any) -> float:
     cutoff = float(value)
     if not math.isfinite(cutoff) or cutoff < 0.0:
         raise ValueError(
-            f"{name} reports the cutoff {cutoff!r}; it must be finite and not "
-            "negative"
+            f"{name} reports the cutoff {cutoff!r}; it must be finite and not negative"
         )
     return cutoff
 
@@ -299,9 +301,7 @@ def _published_cutoff(potential: Any) -> float | None:
     if callable(native):
         raw_native = native()
         if not isinstance(raw_native, (SupportsFloat, SupportsIndex)):
-            raise TypeError(
-                f"{name}.native_cutoff() returned {raw_native!r}; expected a number"
-            )
+            raise TypeError(f"{name}.native_cutoff() returned {raw_native!r}; expected a number")
         return _checked_cutoff(name, float(raw_native) * _NANOMETRE_IN_ANGSTROM)
     cutoff = getattr(potential, "cutoff", None)
     if cutoff is not None and not callable(cutoff):
@@ -415,9 +415,7 @@ def _complement(periodic: np.ndarray, seeds: np.ndarray) -> list[np.ndarray]:
     """Orthonormal directions orthogonal to the periodic cell vectors."""
     if len(periodic) == 2:
         normal = np.cross(periodic[0], periodic[1])
-        if np.linalg.norm(normal) <= 1e-12 * np.prod(
-            np.linalg.norm(periodic, axis=1)
-        ):
+        if np.linalg.norm(normal) <= 1e-12 * np.prod(np.linalg.norm(periodic, axis=1)):
             raise ValueError("periodic cell vectors are parallel")
         return [_unit(normal)]
     axis = _unit(periodic[0])
@@ -445,9 +443,7 @@ def _mixed_box(
     periodic = cell[periodic_idx]
     if np.any(np.linalg.norm(periodic, axis=1) == 0.0):
         names = [("x", "y", "z")[i] for i in periodic_idx]
-        raise ValueError(
-            f"periodic axes {', '.join(names)} need non-zero cell vectors"
-        )
+        raise ValueError(f"periodic axes {', '.join(names)} need non-zero cell vectors")
     directions = _complement(periodic, cell[open_idx])
     box = np.zeros((3, 3), dtype=np.float64)
     box[periodic_idx] = periodic
@@ -497,9 +493,7 @@ def _replicas(box: np.ndarray, flags: np.ndarray, cutoff: float) -> tuple[int, i
         if width <= 2.0 * cutoff:
             span = 2.0 * cutoff / width
             if not np.isfinite(span):
-                raise ValueError(
-                    "periodic cell is too small to tile for this cutoff"
-                )
+                raise ValueError("periodic cell is too small to tile for this cutoff")
             reps[i] = int(np.floor(span)) + 1
     copies = reps[0] * reps[1] * reps[2]
     if copies > _MAX_TILE_COPIES:
@@ -569,6 +563,7 @@ class _Geometry:
         pbc: Any,
         cutoff: float,
         kernel_periodic: bool,
+        tail_correction: bool,
         name: str,
         open_reach: float,
         tile_short_cells: bool = True,
@@ -579,6 +574,11 @@ class _Geometry:
         flags = _pbc_flags(pbc)
         if not kernel_periodic and bool(flags.any()):
             raise ValueError(f"{name} has no periodic boundaries; set pbc=False")
+        if tail_correction and not bool(flags.all()):
+            raise ValueError(
+                f"{name} with tail_correction=True requires 3D periodic "
+                "boundary conditions (pbc=True)"
+            )
         box = _kernel_box(pos, user_cell, flags, open_reach)
         user_volume = _cell_volume(user_cell)
         self.volume = user_volume if user_volume > 0.0 else _cell_volume(box)
@@ -621,9 +621,7 @@ class _Geometry:
             out["stress"] = voigt
         energies = raw.get("energies")
         if energies is not None:
-            out["energies"] = np.ascontiguousarray(
-                np.asarray(energies, dtype=np.float64)[:n]
-            )
+            out["energies"] = np.ascontiguousarray(np.asarray(energies, dtype=np.float64)[:n])
         virials = raw.get("virials")
         if virials is not None:
             out["stresses"] = np.ascontiguousarray(
@@ -686,7 +684,7 @@ class RgpotCalculator(Calculator):
         class of this build (``"lj"``, ``"morse"``, ``"qsc"``, ``"eam_al"``,
         ``"sw"``, ...; :func:`available_kinds` lists them). Keyword arguments
         that are not ASE calculator arguments are the constructor arguments of
-        that class (``u0``, ``cutoff``, ``psi``, ``switch_width`` for LJ;
+        that class (``u0``, ``cutoff``, ``psi``, ``switch_width``, ``tail_correction`` for LJ;
         ``De``, ``a``, ``re``, ``cutoff``, ``switch_width`` for Morse;
         ``cutoff``, ``verlet_skin``, ``periodic``, ``stress`` for QSC).
     numerical_stress:
@@ -760,6 +758,8 @@ class RgpotCalculator(Calculator):
         self._open_reach = _open_reach(pot, self._cutoff)
         self._caps = _caps(pot)
         self._kernel_periodic = bool(self._caps.get("periodic", True))
+        cfg = pot.config() if callable(getattr(pot, "config", None)) else {}
+        self._tail_correction = _has_tail_correction(cfg)
         self._name = type(pot).__name__
         self._analytic_stress = bool(self._caps.get("stress"))
         self._per_atom = callable(getattr(pot, "evaluate_per_atom", None))
@@ -899,9 +899,7 @@ class RgpotCalculator(Calculator):
             self.atoms.cell.array,
             self.atoms.pbc,
             per_atom=per_atom,
-            compute_stress=(
-                bool({"stress", "stresses"} & wanted) and self._analytic_stress
-            ),
+            compute_stress=(bool({"stress", "stresses"} & wanted) and self._analytic_stress),
         )
         if int(self.atoms.cell.rank) != 3:
             # ASE reports stress only for a three-vector cell. A padded
@@ -914,11 +912,7 @@ class RgpotCalculator(Calculator):
                     "stress requires a cell with three nonzero lattice vectors"
                 )
             return
-        if (
-            "stress" not in evaluated
-            and self._numerical_stress
-            and "stress" in wanted
-        ):
+        if "stress" not in evaluated and self._numerical_stress and "stress" in wanted:
             evaluated["stress"] = self._finite_difference_stress(self.atoms)
         self.results = evaluated
 
@@ -953,9 +947,7 @@ class RgpotCalculator(Calculator):
                     compute_stress=True,
                 )
             else:
-                raw = self._potential.evaluate_per_atom(
-                    geom.positions, geom.numbers, geom.box
-                )
+                raw = self._potential.evaluate_per_atom(geom.positions, geom.numbers, geom.box)
             out = geom.finish(raw)
             if not asked and _supports_compute_stress(evaluate_per_atom):
                 out.pop("stresses", None)
@@ -977,6 +969,7 @@ class RgpotCalculator(Calculator):
             pbc,
             self._cutoff,
             self._kernel_periodic,
+            self._tail_correction,
             self._name,
             self._open_reach,
             tile_short_cells=self._tile_short_cells,
@@ -1063,9 +1056,7 @@ class RgpotCalculator(Calculator):
                 int(threads),
             )
         else:
-            raw_rows = [
-                _call(self._potential, g.positions, g.numbers, g.box) for g in geoms
-            ]
+            raw_rows = [_call(self._potential, g.positions, g.numbers, g.box) for g in geoms]
         rows: list[dict[str, Any]] = []
         for atoms, geom, raw in zip(frames_list, geoms, raw_rows):
             done = geom.finish({"energy": raw["energy"], "forces": raw["forces"]})
@@ -1097,9 +1088,7 @@ class RgpotCalculator(Calculator):
                     row["stress"] = stressed["stress"]
             rows.append(row)
             if attach:
-                spc_kw = {
-                    key: row[key] for key in ("energy", "forces", "stress") if key in row
-                }
+                spc_kw = {key: row[key] for key in ("energy", "forces", "stress") if key in row}
                 atoms.calc = SinglePointCalculator(atoms, **spc_kw)
         return rows
 

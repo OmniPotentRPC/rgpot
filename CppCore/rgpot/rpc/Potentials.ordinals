@@ -2007,6 +2007,7 @@ LammpsParams @11 field boundaryConstraint :LammpcBoundaryConfig upstream
 LammpsParams @12 field openmpThreads :UInt32 upstream
 LammpsParams @13 field enableLogging :Bool upstream
 LennardJonesParams @3 field switchWidth :Float64 upstream
+LennardJonesParams @4 field tailCorrection :Bool local
 MorseParams @4 field switchWidth :Float64 upstream
 D4Params @3 field periodic :Bool upstream
 D2Params @0 field s6 :Float64 upstream

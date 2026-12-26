@@ -366,7 +366,7 @@ mod tests {
         rgpot_tensor_free,
     };
     use capnp::Error as CapnpError;
-    use capnp_rpc::{rpc_twoparty_capnp, twoparty, RpcSystem};
+    use capnp_rpc::{RpcSystem, rpc_twoparty_capnp, twoparty};
     use futures::AsyncReadExt;
     use std::ffi::CString;
     use std::io::Write;

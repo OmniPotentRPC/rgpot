@@ -2913,6 +2913,7 @@ struct LennardJonesParams {
   switchWidth @3 :Float64 = 0.0 $Common.meta(
     aliases = [(format = "ini", section = "Potential", key = "pair_switch_width")]
   );
+  tailCorrection @4 :Bool = false;
 }
 
 struct MorseParams {

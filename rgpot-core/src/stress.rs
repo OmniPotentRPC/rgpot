@@ -87,11 +87,7 @@ pub(crate) fn cell_volume(cell: &[f64; 9]) -> f64 {
         - cell[1] * (cell[3] * cell[8] - cell[5] * cell[6])
         + cell[2] * (cell[3] * cell[7] - cell[4] * cell[6]))
         .abs();
-    if volume.is_finite() {
-        volume
-    } else {
-        0.0
-    }
+    if volume.is_finite() { volume } else { 0.0 }
 }
 
 #[cfg(test)]

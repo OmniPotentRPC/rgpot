@@ -230,7 +230,9 @@ inline constexpr std::uint32_t kCxxLayoutRevision = 2;
 /// constructor takes the struct by value, and a caller compiled for 11
 /// leaves that byte unset. `nlist::NeighborList` has no pair columns, so
 /// it and `TersoffSiC`, which holds one, are smaller.
-inline constexpr std::uint32_t kCxxSoversion = 12;
+/// 13 stamps `LJConfig::tail_correction`. `LJConfig` grows, and `LJPot`,
+/// which holds one, grows with it.
+inline constexpr std::uint32_t kCxxSoversion = 13;
 
 /// One recorded no-cache layout hash. `tag` is `kCxxPlatformTag`.
 struct CxxSoversionEntry {
@@ -373,6 +375,7 @@ constexpr std::uint64_t compute_hash() {
   f.add(offsetof(LJConfig, cutoff));
   f.add(offsetof(LJConfig, psi));
   f.add(offsetof(LJConfig, switch_width));
+  f.add(offsetof(LJConfig, tail_correction));
   f.type<LJClusterConfig>();
   f.add(offsetof(LJClusterConfig, u0));
   f.add(offsetof(LJClusterConfig, cutoff));
