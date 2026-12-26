@@ -19,7 +19,7 @@
  * mopac (MOPACPot), orca (ORCACPot over the released liborcac session
  * interface; the whole PotentialConfig is the message, and keepFiles is
  * passed through; library from ORCAC_LIBRARY, RGPOT_ORCAC_ENGINE,
- * liborcac.so.1, liborcac.so),
+ * liborcac.so.1 or liborcac.1.dylib, liborcac.so),
  * qmcpack (QMCPot over libqmcpackc on a POSIX host: the engine runs
  * QMCPACK and the reply is an energy with a standard error and no
  * forces; library from QMCPACKC_LIBRARY, RGPOT_QMCPACKC_ENGINE), lammps (the

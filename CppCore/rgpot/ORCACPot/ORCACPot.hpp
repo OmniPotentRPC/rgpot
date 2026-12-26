@@ -45,7 +45,8 @@ struct ORCACConfig {
   bool restart = true;       ///< Start from the last orbitals.
   bool keep_files = false;   ///< Keep the run directory after destroy.
   /// The library to open. Empty searches ORCAC_LIBRARY, RGPOT_ORCAC_ENGINE,
-  /// liborcac.so.1, liborcac.so and the other default names.
+  /// the versioned soname (liborcac.so.1 on Linux,
+  /// liborcac.1.dylib on macOS), liborcac.so and the other default names.
   std::string engine_path;
 };
 
