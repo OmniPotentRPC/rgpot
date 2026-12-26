@@ -1,0 +1,73 @@
+name: verify
+
+on:
+  push:
+    branches:
+      - main
+      - develop
+    paths-ignore:
+      - "docs/**"
+      - "**/*.md"
+      - "newsfragments/**"
+      - "LICENSE"
+  pull_request:
+    branches:
+      - main
+      - develop
+    paths-ignore:
+      - "docs/**"
+      - "**/*.md"
+      - "newsfragments/**"
+      - "LICENSE"
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+jobs:
+  formal:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Install elan
+        run: |
+          curl -sSfL https://github.com/leanprover/elan/releases/download/v4.2.4/elan-x86_64-unknown-linux-gnu.tar.gz | tar xz
+          ./elan-init -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: lean/EwaldSplit/.lake
+          key: lake-ewaldsplit-${{ hashFiles('lean/EwaldSplit/lake-manifest.json') }}
+      - name: Build Lean proofs
+        working-directory: lean/EwaldSplit
+        run: |
+          set -euo pipefail
+          lake exe cache get 2>&1 | tail -n 2
+          lake build
+          if grep -rnwE 'sorry|admit' --include='*.lean' --exclude-dir=.lake . ||
+             grep -rnE '^\s*axiom\b' --include='*.lean' --exclude-dir=.lake .; then
+            echo "lean/EwaldSplit contains sorry, admit, or axiom" >&2
+            exit 1
+          fi
+
+  validation:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Install Sollya
+        run: sudo apt-get update && sudo apt-get install -y sollya
+      - name: Install uv 0.13.0
+        run: curl -LsSf https://astral.sh/uv/0.13.0/install.sh | sh
+      - name: Sollya and symbolic checks
+        run: |
+          set -euo pipefail
+          export PATH="$HOME/.local/bin:$PATH"
+          sollya scripts/exp_fixed/fit.sollya
+          uv run --no-project --with sympy python scripts/exp_fixed/exp_constants.py
+          python3 scripts/exp_fixed/exp_bound.py
