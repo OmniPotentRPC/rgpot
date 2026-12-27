@@ -24,6 +24,7 @@ use futures::stream::{self, StreamExt, TryStreamExt};
 
 use crate::compat::{EnergyEstimate, Expectation};
 use crate::rpc::connection::{CallError, Pool};
+use crate::rpc::engine_message;
 use crate::rpc::schema::capabilities::Operation;
 use crate::rpc::schema::{force_input, potential};
 use crate::tensor::{copy_f64_tensor, copy_i32_tensor, create_owned_f64_tensor};
@@ -74,6 +75,10 @@ impl RpcClient {
 
     /// Perform a synchronous RPC calculation.
     ///
+    /// What the engine of the server said with the result is
+    /// [`engine_message`](engine_message::engine_message), also after the
+    /// other calculations of this client.
+    ///
     /// `output.variance` is the square of the standard error that the server
     /// states for the energy, 0 when it states none.
     ///
@@ -113,6 +118,7 @@ impl RpcClient {
         output: &mut rgpot_force_out_t,
         want_stress: bool,
     ) -> Result<Option<[f64; 9]>, String> {
+        engine_message::begin();
         let geometry = unsafe { Geometry::read(input)? };
         let orbital_key = self.orbital_key();
 
@@ -124,12 +130,13 @@ impl RpcClient {
             }
         }
 
-        let answer = self
+        let mut answer = self
             .pool
             .call(&want, |server| async move {
                 request_forces(&server, &geometry, orbital_key, want_stress).await
             })
             .map_err(|error| explain(error, orbital_key))?;
+        engine_message::keep([std::mem::take(&mut answer.message)]);
         Ok(answer.write(output))
     }
 
@@ -148,6 +155,7 @@ impl RpcClient {
         inputs: &[rgpot_force_input_t],
         outputs: &mut [rgpot_force_out_t],
     ) -> Result<(), String> {
+        engine_message::begin();
         if inputs.len() != outputs.len() {
             return Err(format!(
                 "batch size mismatch: {} inputs and {} outputs",
@@ -161,7 +169,7 @@ impl RpcClient {
         }
         let orbital_key = self.orbital_key();
         let want = crate::compat::force_input_expectation(orbital_key.is_some());
-        let answers = self
+        let mut answers = self
             .pool
             .call(&want, |server| async move {
                 in_flight(&geometries, |_, geometry| {
@@ -170,6 +178,7 @@ impl RpcClient {
                 .await
             })
             .map_err(|error| explain(error, orbital_key))?;
+        engine_message::keep(answers.iter_mut().map(|a| std::mem::take(&mut a.message)));
         for (answer, output) in answers.into_iter().zip(outputs) {
             answer.write(output);
         }
@@ -183,11 +192,12 @@ impl RpcClient {
     /// server does return are not read. The uncertainty and the sample count
     /// are zero for a server whose energy is not sampled.
     pub fn calculate_energy(&self, input: &rgpot_force_input_t) -> Result<EnergyEstimate, String> {
+        engine_message::begin();
         let geometry = unsafe { Geometry::read(input)? };
         let orbital_key = self.orbital_key();
         let mut want = crate::compat::force_input_expectation(orbital_key.is_some());
         want.required_operations = vec![Operation::Energy];
-        let estimate = self.pool.call(&want, |server| async move {
+        let (estimate, message) = self.pool.call(&want, |server| async move {
             let mut request = server.calculate_request();
             geometry.write(request.get().init_fip(), orbital_key);
             let response = request
@@ -200,8 +210,12 @@ impl RpcClient {
                 .map_err(|e| format!("failed to read response: {e}"))?
                 .get_result()
                 .map_err(|e| format!("failed to get result: {e}"))?;
-            Ok(EnergyEstimate::from_result(result))
+            Ok((
+                EnergyEstimate::from_result(result),
+                engine_message::read(result),
+            ))
         })?;
+        engine_message::keep([message]);
         Ok(estimate)
     }
 
@@ -211,6 +225,7 @@ impl RpcClient {
         input: &rgpot_force_input_t,
         direction: &[f64],
     ) -> Result<Vec<f64>, String> {
+        engine_message::begin();
         let n = unsafe { input.n_atoms() }
             .ok_or_else(|| "cannot determine n_atoms from input tensors".to_string())?;
         let dimension = n
@@ -240,15 +255,17 @@ impl RpcClient {
     /// A server that does not advertise `Operation::Hessian` is refused.
     /// The answer never comes from differences of forces.
     pub fn calculate_hessian(&self, input: &rgpot_force_input_t) -> Result<Vec<f64>, String> {
+        engine_message::begin();
         let geometry = unsafe { Geometry::read(input)? };
         let orbital_key = self.orbital_key();
         let want = hessian_expectation(orbital_key.is_some());
-        let hessian = self
+        let (hessian, message) = self
             .pool
             .call(&want, |server| async move {
                 request_hessian(&server, &geometry, orbital_key).await
             })
             .map_err(|error| explain(error, orbital_key))?;
+        engine_message::keep([message]);
         Ok(hessian)
     }
 
@@ -263,6 +280,7 @@ impl RpcClient {
         inputs: &[rgpot_force_input_t],
         directions: &[f64],
     ) -> Result<Vec<f64>, String> {
+        engine_message::begin();
         let geometries = read_all(inputs)?;
         let mut rest = directions;
         let mut each = Vec::with_capacity(geometries.len());
@@ -444,7 +462,7 @@ async fn request_hessian(
     server: &potential::Client,
     geometry: &Geometry,
     orbital_key: Option<i64>,
-) -> Result<Vec<f64>, String> {
+) -> Result<(Vec<f64>, String), String> {
     let dim = geometry.positions.len();
     let entries = dim
         .checked_mul(dim)
@@ -456,11 +474,12 @@ async fn request_hessian(
         .promise
         .await
         .map_err(|e: CapnpError| format!("RPC Hessian call failed: {e}"))?;
-    let hessian = response
+    let result = response
         .get()
         .map_err(|e| format!("failed to read Hessian response: {e}"))?
         .get_result()
-        .map_err(|e| format!("failed to get Hessian result: {e}"))?
+        .map_err(|e| format!("failed to get Hessian result: {e}"))?;
+    let hessian = result
         .get_hessian()
         .map_err(|e| format!("failed to read Hessian: {e}"))?;
     if hessian.len() as usize != entries {
@@ -469,7 +488,7 @@ async fn request_hessian(
             hessian.len()
         ));
     }
-    Ok(hessian.iter().collect())
+    Ok((hessian.iter().collect(), engine_message::read(result)))
 }
 
 /// What a `calculate` reply carries.
@@ -478,6 +497,7 @@ struct Answer {
     variance: f64,
     forces: Vec<f64>,
     stress: Option<[f64; 9]>,
+    message: String,
 }
 
 impl Answer {
@@ -534,6 +554,7 @@ impl Answer {
             variance: uncertainty * uncertainty,
             forces: forces.iter().collect(),
             stress,
+            message: engine_message::read(result),
         })
     }
 

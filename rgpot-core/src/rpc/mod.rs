@@ -24,6 +24,9 @@
 //! each with the tokio runtime that drives it. Exposed to C via
 //! `rgpot_rpc_client_new` / `rgpot_rpc_calculate` / `rgpot_rpc_client_free`.
 //!
+//! What an engine library says with a result comes with it:
+//! [`engine_message::engine_message`], or `rgpot_rpc_engine_message` in C.
+//!
 //! ## Server
 //!
 //! [`server::rgpot_rpc_server_start`] accepts a `rgpot_potential_t` handle
@@ -40,5 +43,6 @@ pub use crate::Potentials_capnp as schema;
 
 pub mod client;
 mod connection;
+pub mod engine_message;
 pub mod server;
 mod units;

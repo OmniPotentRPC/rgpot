@@ -20,6 +20,7 @@ use rgpot_core::c_api::types::{rgpot_force_input_create, rgpot_force_input_free}
 use rgpot_core::rpc::client::RpcClient;
 use rgpot_core::tensor::{rgpot_tensor_data, rgpot_tensor_free};
 use rgpot_core::types::{rgpot_force_input_t, rgpot_force_out_t};
+use rgpot_core::Potentials_capnp::capabilities::Operation;
 use rgpot_core::Potentials_capnp::{force_input, potential, potential_result};
 use tokio::sync::oneshot;
 
@@ -27,6 +28,10 @@ use tokio::sync::oneshot;
 pub const STOP: f64 = -1000.0;
 /// A first coordinate that makes the call fail.
 pub const FAIL: f64 = -2000.0;
+/// A first coordinate whose result carries [`SAID`].
+pub const SAY: f64 = 3000.0;
+/// What the engines of this server say.
+pub const SAID: &str = "onec: ok (state not guarded)\ntwoc: second";
 
 #[derive(Default)]
 pub struct Counts {
@@ -74,6 +79,9 @@ impl Echo {
             return Promise::err(capnp::Error::failed("no answer for this geometry".into()));
         }
         result.set_energy(positions.iter().sum::<f64>() + fip.get_orbital_key() as f64);
+        if positions[0] == SAY {
+            result.set_engine_message(SAID);
+        }
         let mut forces = result.reborrow().init_forces(positions.len() as u32);
         for (i, x) in positions.iter().enumerate() {
             forces.set(i as u32, 2.0 * x);
@@ -95,7 +103,14 @@ impl potential::Server for Echo {
         mut results: potential::GetCapabilitiesResults,
     ) -> Promise<(), capnp::Error> {
         self.counts.checks.fetch_add(1, Ordering::SeqCst);
-        rgpot_core::compat::describe_server_with(results.get().init_capabilities(), true, true);
+        rgpot_core::compat::describe_server_serving(
+            results.get().init_capabilities(),
+            &[
+                Operation::HessianVector,
+                Operation::Stress,
+                Operation::Hessian,
+            ],
+        );
         Promise::ok(())
     }
 
@@ -106,6 +121,18 @@ impl potential::Server for Echo {
     ) -> Promise<(), capnp::Error> {
         let fip = pry!(pry!(params.get()).get_fip());
         self.answer(fip, results.get().init_result())
+    }
+
+    fn calculate_hessian(
+        &mut self,
+        params: potential::CalculateHessianParams,
+        mut results: potential::CalculateHessianResults,
+    ) -> Promise<(), capnp::Error> {
+        let fip = pry!(pry!(params.get()).get_fip());
+        let dimension = pry!(fip.get_pos()).len();
+        let mut result = results.get().init_result();
+        result.reborrow().init_hessian(dimension * dimension);
+        self.answer(fip, result)
     }
 
     fn calculate_hvp(

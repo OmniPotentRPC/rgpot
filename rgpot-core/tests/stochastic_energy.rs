@@ -73,6 +73,7 @@ fn a_result_without_the_new_fields_decodes_with_the_defaults() {
         .expect("PotentialResult root");
     let forces = result.get_forces().expect("forces");
     assert_eq!(forces.iter().collect::<Vec<f64>>(), vec![0.5, -0.25, 0.125]);
+    assert_eq!(result.get_engine_message().expect("message").len(), 0);
     assert_eq!(
         EnergyEstimate::from_result(result),
         EnergyEstimate {

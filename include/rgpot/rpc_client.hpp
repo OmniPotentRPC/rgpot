@@ -142,6 +142,19 @@ public:
   }
 
   /**
+   * @brief What an engine library said with a result of the last calculation
+   * that this thread made through an @c RpcClient.
+   *
+   * @param geometry Index of the input in a batch, 0 for a single calculation.
+   * @return One line `<engine>: <message>` for each message. Empty when the
+   *         engine said nothing, when the server is too old to tell and after
+   *         a calculation that failed.
+   */
+  static std::string engine_message(std::size_t geometry = 0) {
+    return rgpot_rpc_engine_message(geometry);
+  }
+
+  /**
    * @brief Calculate many geometries in one call.
    *
    * The requests go to the server without waiting for the replies before

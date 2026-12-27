@@ -61,6 +61,9 @@ TEST_CASE("a batch over RPC returns the answers of single calls",
     CHECK(batch[i].energy() != 0.0);
     CHECK(batch[i].forces_vec() == single.forces_vec());
   }
+  // Morse has no engine library that could say something.
+  CHECK(rgpot::RpcClient::engine_message().empty());
+  CHECK(rgpot::RpcClient::engine_message(inputs.size()).empty());
   CHECK(client.calculate_batch({}).empty());
 }
 

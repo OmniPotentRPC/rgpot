@@ -33,10 +33,10 @@ CXX = {f"rgpot_cxx_{index}" for index in range(exports.CXX_EXPORTS)}
 def test_pinned_counts():
     assert exports.CXX_EXPORTS == 80
     assert len(CORE) == 55
-    assert len(RPC) == 10
+    assert len(RPC) == 11
     assert CORE.isdisjoint(RPC)
     assert exports.CXX_EXPORTS + len(CORE) == 135
-    assert exports.CXX_EXPORTS + len(CORE | RPC) == 145
+    assert exports.CXX_EXPORTS + len(CORE | RPC) == 146
 
 
 def test_abi_baseline_tracks_external_potential_exports():

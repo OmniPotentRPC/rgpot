@@ -112,6 +112,9 @@ pub mod compat;
 #[cfg(feature = "engine")]
 pub mod engine;
 
+#[cfg(any(feature = "profile", feature = "rpc"))]
+mod engine_note;
+
 #[cfg(feature = "profile")]
 pub mod profile;
 
