@@ -1344,7 +1344,8 @@ explicit DxtbPot(const DxtbConfig &config);
 - Outputs :: a non-periodic, per-instance potential whose =caps().analyticHvp=
   is true.
 - Errors :: throws =DxtbError= with the typed engine return code when worker
-  startup, protocol, validation or evaluation fails.
+  startup, protocol, validation or evaluation fails, and =std::domain_error=
+  when two atoms are within 1e-10 Angstrom of each other.
 
 Construction starts Python once.
 Before it serves a request, the worker imports Torch, tad-libcint and dxtb and

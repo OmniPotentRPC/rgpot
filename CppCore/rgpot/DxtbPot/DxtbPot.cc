@@ -6,6 +6,7 @@
 #include "rgpot/DxtbPot/DxtbWorkerSource.hpp"
 #include "rgpot/ParamHash.hpp"
 #include "rgpot/engine/EngineError.hpp"
+#include "rgpot/nlist/Coincident.hpp"
 
 #include <algorithm>
 #include <cerrno>
@@ -552,6 +553,11 @@ Probe probeRuntime(const std::string &python) {
   }
 }
 
+void requireSeparate(const ForceInput &in) {
+  nlist::requireSeparateAtoms(in.pos, in.nAtoms, nullptr,
+                              "DxtbPot: the force is undefined for coincident atoms");
+}
+
 } // namespace
 
 bool DxtbPot::runtimeAvailable() {
@@ -580,11 +586,13 @@ DxtbPot::DxtbPot(const DxtbConfig &config)
 DxtbPot::~DxtbPot() = default;
 
 void DxtbPot::forceImpl(const ForceInput &in, ForceOut *out) const {
+  requireSeparate(in);
   worker_->force(in, out);
 }
 
 void DxtbPot::hessianVectorImpl(const ForceInput &in, const double *direction,
                                 double *product) const {
+  requireSeparate(in);
   worker_->hvp(in, direction, product);
 }
 
