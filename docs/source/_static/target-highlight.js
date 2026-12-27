@@ -1,3 +1,6 @@
+// MIT License
+// Copyright 2023--present rgpot developers
+
 // Doxyrest places an anchor before a declaration or inside its code block.
 // Move the highlight with the URL fragment, including browser history changes.
 (() => {
@@ -27,5 +30,7 @@
   } else {
     highlight();
   }
+  // The browser can resolve the initial fragment after DOMContentLoaded.
+  window.addEventListener("pageshow", highlight);
   window.addEventListener("hashchange", highlight);
 })();
