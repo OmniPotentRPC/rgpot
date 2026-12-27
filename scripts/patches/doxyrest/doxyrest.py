@@ -429,7 +429,6 @@ if not is_sphinx_tab_aware:
 def on_builder_inited(app):
     app.config.html_static_path += [
         this_dir + '/css/doxyrest-pygments.css',
-        this_dir + '/js/target-highlight.js'
     ]
 
     add_css_file(app, 'doxyrest-pygments.css')

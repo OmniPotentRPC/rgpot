@@ -1,6 +1,38 @@
 /* Homepage hero: full logo with wordmark; swap light/dark variants via Shibuya
    color-mode classes (html.light / html.dark). Fallback: prefers-color-scheme. */
 
+/* Long identifiers can exceed the column beside the API sidebar. */
+@media (max-width: 80rem) {
+  .sy-main,
+  .sy-main article,
+  .sy-main .navigation-prev,
+  .sy-main .navigation-next {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .sy-main :is(code, .literal, .sig, .sig-param, .pre):not(pre *),
+  .sy-main .navigation :is(a, span, .navigation-title) {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .sy-main pre,
+  .sy-main table {
+    max-width: 100%;
+    overflow-x: auto;
+  }
+
+  .sy-main table {
+    display: block;
+  }
+}
+
+.sy-main .doxyrest-target-highlight {
+  outline: 2px solid var(--sy-c-link, currentColor);
+  outline-offset: 2px;
+}
+
 .rgpot-hero {
   text-align: center;
   margin: 0.5rem 0 1.25rem;
