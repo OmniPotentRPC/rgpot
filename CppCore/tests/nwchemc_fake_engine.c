@@ -102,7 +102,8 @@ NWChemCResult nwchemc_analytic_hessian(
           0.01 * (double)(row + 2 * col + 1);
   r.ok = 1;
   r.energy_h = 0.25;
-  snprintf(r.message, sizeof(r.message), "ok");
+  const char *note = getenv("RGPOT_FAKE_ENGINE_NOTE");
+  snprintf(r.message, sizeof(r.message), "%s", note != NULL ? note : "ok");
   return r;
 }
 
