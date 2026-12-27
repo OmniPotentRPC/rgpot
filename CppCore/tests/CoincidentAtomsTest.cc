@@ -34,6 +34,7 @@
 #include "rgpot/Tersoff/TersoffSiC.hpp"
 #include "rgpot/ZBL/ZBLPot.hpp"
 #include "rgpot/nlist/Coincident.hpp"
+#include "rgpot/nlist/PairSum.hpp"
 
 using coincident::crystal;
 using coincident::diamond;
@@ -212,3 +213,45 @@ TEST_CASE("The search for coincident atoms leaves the rest to the kernel",
   REQUIRE_THROWS_AS(requireSeparateAtoms(equal.data(), 2, flat, "x"),
                     std::domain_error);
 }
+
+#if defined(__GNUC__) || defined(__clang__)
+#pragma GCC diagnostic push
+#pragma GCC diagnostic ignored "-Wdeprecated-declarations"
+#endif
+
+TEST_CASE("The deprecated pair sum gives the sums of the new one",
+          "[coincident]") {
+  using rgpot::nlist::Overlap;
+  const Overlap overlap = GENERATE(Overlap::Skip, Overlap::Poison);
+  // One thread without rows, and the rows of an atom each.
+  const std::size_t from = GENERATE(std::size_t{100}, std::size_t{1});
+  const double box[9] = {20.0, 0.0, 0.0, 0.0, 20.0, 0.0, 0.0, 0.0, 20.0};
+  std::vector<double> pos{1.0, 1.0, 1.0, 2.5, 1.0, 1.0, 1.0, 3.0, 19.5};
+  const auto term = [](std::int32_t, std::int32_t, double r2, double &energy,
+                       double &fscale) {
+    energy = 1.0 / r2;
+    fscale = 2.0 / (r2 * r2);
+  };
+  rgpot::nlist::Spec spec;
+  spec.cutoff = 6.0;
+  rgpot::nlist::Neighbours cells;
+  const auto sum = [&](auto last, std::vector<double> &out) {
+    out.assign(16, 0.0);
+    cells.update(pos.data(), 3, box, spec);
+    rgpot::nlist::sumPairs(cells, 3, from, {}, 36.0, last, term, out.data(),
+                           out[9], out.data() + 10, nullptr);
+  };
+  std::vector<double> want;
+  std::vector<double> got;
+  sum("x", want);
+  sum(overlap, got);
+  REQUIRE(want[9] > 0.0);
+  REQUIRE(got == want);
+
+  pos[3] = 1.0;
+  REQUIRE_THROWS_AS(sum(overlap, got), std::domain_error);
+}
+
+#if defined(__GNUC__) || defined(__clang__)
+#pragma GCC diagnostic pop
+#endif

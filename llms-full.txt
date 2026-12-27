@@ -30830,6 +30830,17 @@ The C ABI of these types is in [Neighbour-list C ABI](https://rgpot.rgoswami.me/
   coordinates.
 - Errors :: none.
 
+#### `rgpot::nlist::Overlap`
+
+- Inputs :: none; an enum.
+- Units :: none.
+- Outputs :: `Skip` and `Poison`, for the deprecated form of
+  `nlist::sumPairs`.
+  Both do the same now.
+  New code gives `sumPairs` a sentence for the error in their place.
+- Errors :: none by itself; `sumPairs` throws `std::domain_error` for two atoms
+  on one point.
+
 #### `rgpot::nlist::Coincident`
 
 - Inputs :: `pair(i, j, r2)` takes two atoms and their squared separation.
@@ -46051,6 +46062,8 @@ ability to catch an actual stress-formula regression, which would push
 the error towards the absolute bound instead. The absolute error
 stays under 2e-7.
 
+The Rust structs `EngineCaps` and `RgpotEngineCaps` have the new public field `analytic_hessian`, so code that writes one of them out in full has to name it.
+
 `libskala_engine` refuses the `NWChemParams` fields that it cannot pass on, such as `memoryMb`, `scratchDir` and `inputBlocks`, which it used to ignore. `libmetatomic_engine` applies `lengthUnit` and refuses `outputs` other than the energy, and `libuma_engine` refuses a package whose recorded digest is not `checkpointSha256`.
 
 When an engine of `pair_style rgpot` fails, LAMMPS stops with the message of the engine. It used to say only that `rgpot_engine_force` failed.
@@ -46295,6 +46308,8 @@ On one rank it counted them as well as the other style did, so the energy and fo
 `pair_coeff I J none` between two types of the style, which had no effect, is now an error.
 
 The LAMMPS pair style gives the same energy on one rank as on several for a two dimensional run, for bonded atoms under the default `special_bonds` and with `neigh_modify exclude`. On one rank it ignored these settings without an error. A potential that is only evaluated on the whole box now stops with the reason.
+
+The C++ enum `rgpot::nlist::Overlap` and the form of `nlist::sumPairs` that takes it are deprecated and still compile. `Overlap::Skip` and `Overlap::Poison` now do the same: two atoms on one point throw `std::domain_error`, where 4.0.0 left the pair out or returned NaN. Pass a sentence for the error in place of the enum.
 
 `pair_style rgpot` follows a neighbour exclusion or a bond that a fix adds during the run on one rank too.
 `fix gcmc` and `fix widom` got a wrong energy for the box without an atom, so the number of atoms was wrong without an error, and bonded atoms that `fix deposit` put into an empty box counted as a pair.

@@ -38,6 +38,10 @@
 
 namespace rgpot::nlist {
 
+/// Deprecated, with the form of sumPairs that takes it. Both values refuse
+/// two atoms on one point.
+enum class Overlap : std::uint8_t { Skip, Poison };
+
 namespace detail {
 
 /// The half walk. With `Rows` a pair adds its energy to `energy[i]` and its
@@ -165,6 +169,18 @@ void sumPairs(const Neighbours &cells, std::size_t n, std::size_t from, TeamFrom
       }
     }
   }
+}
+
+/// The form of 4.0.0. An energy without the pair of two atoms on one point,
+/// or NaN for it, is not returned any more: such a pair throws
+/// std::domain_error.
+template <typename Term>
+[[deprecated("Use sumPairs with a sentence for two atoms on one point")]]
+void sumPairs(const Neighbours &cells, std::size_t n, std::size_t from, TeamFrom team,
+              double cutoff2, Overlap, const Term &term, double *force, double &energy,
+              double *strain, const PerAtomOut *atoms) {
+  sumPairs(cells, n, from, team, cutoff2, "a pair sum is undefined for coincident atoms", term,
+           force, energy, strain, atoms);
 }
 
 } // namespace rgpot::nlist
