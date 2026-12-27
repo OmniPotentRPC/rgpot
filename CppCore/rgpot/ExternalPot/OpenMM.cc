@@ -131,6 +131,25 @@ void refuse_state_changers(const OpenMM::System &system) {
   }
 }
 
+// OpenMM's Reference neighbour list leaves out pairs in a slanted cell, so the
+// energy and the forces would be wrong without an error. A tilt that is only
+// rounding does not reach that fault.
+void refuse_slanted_reference(const OpenMM::System &system,
+                              const std::string &platform,
+                              const OpenMM::Vec3 &a, const OpenMM::Vec3 &b,
+                              const OpenMM::Vec3 &c) {
+  constexpr double kRounding = 1.0e-6;
+  const bool slanted = std::abs(b[0]) > kRounding * std::abs(a[0]) ||
+                       std::abs(c[0]) > kRounding * std::abs(a[0]) ||
+                       std::abs(c[1]) > kRounding * std::abs(b[1]);
+  if (slanted && platform == "Reference" &&
+      system.usesPeriodicBoundaryConditions()) {
+    throw std::invalid_argument(
+        "the OpenMM platform Reference leaves out pairs in a slanted cell; "
+        "open the session on another platform, such as CPU");
+  }
+}
+
 std::vector<double> flatten(const std::vector<OpenMM::Vec3> &values) {
   std::vector<double> out(3 * values.size());
   for (size_t i = 0; i < values.size(); ++i) {
@@ -258,6 +277,9 @@ OpenMMSession::OpenMMSession(std::unique_ptr<OpenMM::System> system,
     }
   }
   refuse_state_changers(*system);
+  OpenMM::Vec3 box[3];
+  system->getDefaultPeriodicBoxVectors(box[0], box[1], box[2]);
+  refuse_slanted_reference(*system, config.platform, box[0], box[1], box[2]);
   std::vector<md::DistanceConstraint> distances;
   for (int c = 0; c < system->getNumConstraints(); ++c) {
     int first = 0;
@@ -497,10 +519,12 @@ void OpenMMSession::setPeriodicBox(const std::array<double, 9> &box) {
       throw std::invalid_argument("OpenMM periodic box must be finite");
     }
   }
-  impl_->context->setPeriodicBoxVectors(
-      OpenMM::Vec3(box[0], box[1], box[2]),
-      OpenMM::Vec3(box[3], box[4], box[5]),
-      OpenMM::Vec3(box[6], box[7], box[8]));
+  const OpenMM::Vec3 a(box[0], box[1], box[2]);
+  const OpenMM::Vec3 b(box[3], box[4], box[5]);
+  const OpenMM::Vec3 c(box[6], box[7], box[8]);
+  refuse_slanted_reference(*impl_->system,
+                           impl_->context->getPlatform().getName(), a, b, c);
+  impl_->context->setPeriodicBoxVectors(a, b, c);
 }
 
 void OpenMMSession::initialize() {

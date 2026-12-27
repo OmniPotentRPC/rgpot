@@ -73,6 +73,11 @@ OpenMM would apply such a force in NVE steps and not in Langevin steps.
 Remove it from the =System= before the session is opened.
 The =createSystem= functions of OpenMM's Python layer add a =CMMotionRemover=
 unless they are called with =removeCMMotion=False=.
+The platform =Reference= refuses a slanted cell when a force of the =System= is
+periodic, both in the =System= and in a later change of the box.
+OpenMM's neighbour list on that platform leaves out pairs in some slanted cells,
+so the energy and the forces would be wrong without an error.
+Open the session on another platform, such as =CPU=, for a slanted cell.
 The random stream is held by the session: a call with the seed of the previous
 call continues it, a new seed starts a new stream, and setting positions or
 velocities ends it.
@@ -106,8 +111,8 @@ potential energy and the mean constraint force against their closed forms,
 =dF/dc= among them, within the batch-means standard error; it also checks seeded
 replay and Maxwell-Boltzmann reseeding.
 The test =openmm_abi= checks the box in Angstrom, the constraint force per step,
-the errors for a short vtable, for two atoms on one point and for the forces
-that a session refuses, and potentials and sessions made on eight threads at
+the errors for a short vtable, for two atoms on one point and for the forces and
+the slanted cells that a session refuses, and potentials and sessions made on eight threads at
 once.
 The cases =openmm_review_*= check the equipartition, the mean force, the first
 force on the plane, seeding across calls, serialized constraints, walls crossed

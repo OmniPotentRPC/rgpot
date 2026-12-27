@@ -3142,6 +3142,8 @@ int main() {
   bad settings, an empty platform, a System with no particles or no massive
   particle, a negative mass, a virtual site, or a barostat, an
   =AndersenThermostat= or a =CMMotionRemover= in the System.
+  On the platform =Reference= the constructor and =setPeriodicBox= throw
+  =std::invalid_argument= for a slanted cell of a periodic System.
   The setters and steppers throw =std::invalid_argument= for a vector count that
   differs from the System, a non-finite entry, a negative NVE step count, or a
   wall point list and normal list of different lengths; errors of
