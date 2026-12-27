@@ -176,6 +176,9 @@ The bridge sends the requests of a batch without waiting for each reply, so many
 cheap systems pay for one round trip.
 The results are those of single calls, and any server that serves single calls
 serves a batch.
+=pot_get_engine_message= returns what an engine library of the server said with
+the result of one system of the last call, for example that it may belong to a
+higher state than the ground state.
 
 *** Build options
 

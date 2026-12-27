@@ -84,6 +84,11 @@ path = "tests/rpc_connection.rs"
 required-features = ["rpc"]
 
 [[test]]
+name = "rpc_engine_message"
+path = "tests/rpc_engine_message.rs"
+required-features = ["rpc"]
+
+[[test]]
 name = "rpc_fork"
 path = "tests/rpc_fork.rs"
 required-features = ["rpc"]

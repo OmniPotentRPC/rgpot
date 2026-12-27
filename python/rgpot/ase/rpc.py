@@ -17,6 +17,13 @@ A server that evaluates a fitted model (the ``GPR`` backend) samples nothing
 and returns forces. ``energy_uncertainty`` is then the standard deviation of
 the energy that the model predicts, and ``energy_samples`` is zero.
 
+What an engine library says with a successful result, for example that it may
+belong to a higher state than the ground state, is ``engine_message`` in
+``results``: one line ``<engine>: <message>`` for each message. The first time
+that a process gets a line it also goes to standard error, unless
+:meth:`~RgpotRpcCalculator.spawn` started the server, which writes there itself.
+An older server sends none.
+
 ``Capabilities.periodic`` says whether the potential applies periodic
 boundaries. ``unsupported`` means that it evaluates the atoms as an open
 molecule, and a structure that ``pbc`` repeats along any axis raises
@@ -45,6 +52,8 @@ import asyncio
 import os
 import socket
 import subprocess
+import sys
+import threading
 import warnings
 import weakref
 from collections import deque
@@ -201,6 +210,19 @@ _OPEN_AXES_UNKNOWN = (
 )
 
 
+_shown_messages: set[str] = set()
+_shown_lock = threading.Lock()
+
+
+def _show_engine_message(message: str) -> None:
+    """Write each line of an engine's message once in this process."""
+    with _shown_lock:
+        for line in message.split("\n"):
+            if line not in _shown_messages:
+                _shown_messages.add(line)
+                print(f"rgpot: {line}", file=sys.stderr, flush=True)
+
+
 def _fully_periodic_cell(atoms: Any) -> bool:
     """True for a rank-3 cell with every periodic flag set."""
     if atoms is None:
@@ -310,6 +332,7 @@ class RgpotRpcCalculator(Calculator):
     _server_periodic: bool | None = None
     _open_axes_warned = False
     _server_has_hvp = False
+    _server_proc: subprocess.Popen[bytes] | None = None
 
     def __init__(
         self,
@@ -646,6 +669,11 @@ class RgpotRpcCalculator(Calculator):
         if not forces_valid or uncertainty != 0.0 or samples != 0:
             evaluated["energy_uncertainty"] = uncertainty
             evaluated["energy_samples"] = samples
+        message = str(getattr(result, "engineMessage", ""))
+        if message:
+            evaluated["engine_message"] = message
+            if self._server_proc is None:
+                _show_engine_message(message)
         if accept_stress:
             tensor = np.asarray(result.stress, dtype=float)
             if tensor.size != 9:
@@ -736,7 +764,8 @@ class RgpotRpcCalculator(Calculator):
             For each frame the ``energy``, ``free_energy`` and ``forces`` that
             :meth:`calculate` puts into ``results``, without ``forces`` and with
             ``energy_uncertainty`` and ``energy_samples`` from a server whose
-            energy is an estimate. ``results`` and ``atoms`` of the calculator
+            energy is an estimate. A frame whose engine said something has an
+            ``engine_message``. ``results`` and ``atoms`` of the calculator
             keep their values.
 
         Raises
@@ -899,6 +928,16 @@ class RgpotRpcCalculator(Calculator):
         energy is not sampled."""
         self.get_potential_energy(atoms)
         return int(self.results.get("energy_samples", 0))
+
+    def get_engine_message(self, atoms: Any = None) -> str:
+        """What an engine library said with the current result.
+
+        One line ``<engine>: <message>`` for each message, and an empty text
+        when the engine said nothing or the server is too old to tell. The
+        energy is evaluated first when ``atoms`` has no current result.
+        """
+        self.get_potential_energy(atoms)
+        return str(self.results.get("engine_message", ""))
 
     def select_orbitals(self, key: int) -> None:
         """Select the image or bead whose orbitals following calls use."""

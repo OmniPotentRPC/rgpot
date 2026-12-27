@@ -315,6 +315,25 @@ pub unsafe extern "C" fn rgpot_rpc_calculate_hvp_batch(
     }))
 }
 
+/// What an engine library said with a result of the last `rgpot_rpc_*`
+/// calculation of this thread, such as that the result may belong to a
+/// higher state than the ground state.
+///
+/// `geometry` counts the inputs of a batch from 0, and is 0 for a single
+/// calculation. The text has one line `<engine>: <message>` for each message.
+/// It is empty, never NULL, when the engine said nothing, when the server is
+/// too old to tell, after a calculation that failed and for a `geometry` out
+/// of range. The first time that a process gets a line it also goes to
+/// standard error.
+///
+/// The pointer is valid until the next `rgpot_rpc_*` calculation of this
+/// thread. Never free it.
+#[cfg(feature = "rpc")]
+#[no_mangle]
+pub extern "C" fn rgpot_rpc_engine_message(geometry: usize) -> *const c_char {
+    crate::rpc::engine_message::with(geometry, std::ffi::CStr::as_ptr)
+}
+
 /// Select the image or bead whose keyed orbitals following calls should use.
 ///
 /// # Safety

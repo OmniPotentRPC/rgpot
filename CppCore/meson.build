@@ -3978,6 +3978,28 @@ if get_option('with_tests')
                 depends: gpridge_fakes + [server],
                 kwargs: _rt_kw['PotservGprTest'],
             )
+            # The message of an engine at a client of potserv.
+            test(
+                'PotservEngineMessageTest',
+                executable(
+                    'potserv_engine_message_test',
+                    sources: ['tests/PotservEngineMessageTest.cc'],
+                    dependencies: test_deps + [capnp_rpc_dep, ptlrpc_dep, pot_bridge_dep],
+                    include_directories: _incdirs + ['.'],
+                    cpp_args: test_args,
+                    link_with: _linkto,
+                    link_language: 'cpp',
+                    build_rpath: _metatomic_build_rpath,
+                ),
+                env: environment(
+                    {
+                        'RGPOT_NWCHEM_ENGINE': nwchemc_fake_engine.full_path(),
+                        'RGPOT_POTSERV': server.full_path(),
+                    },
+                ),
+                depends: [nwchemc_fake_engine, server],
+                kwargs: _rt_kw['PotservEngineMessageTest'],
+            )
             if has_qmc
                 # QMCPot over a stand-in libqmcpackc: the thirteen profile
                 # symbols with the engine's session semantics, no QMCPACK.

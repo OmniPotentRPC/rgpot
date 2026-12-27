@@ -380,6 +380,9 @@ public:
                  "no such element");
       const auto pos = fip.getPos();
       auto result = context.getResults().initResult();
+      // Systems of three atoms get a message, as from an engine.
+      if (pos.size() == 9)
+        result.setEngineMessage("onec: first\ntwoc: second");
       auto forces = result.initForces(pos.size());
       double energy = 0.5 * fip.getBox()[0];
       for (unsigned i = 0; i < pos.size(); ++i) {
@@ -486,6 +489,31 @@ TEST_CASE("A bridge batch gives the results of single calls",
 
   REQUIRE(systems.hvp(bridge.client) == 0);
   CHECK(systems.forces == systems.directions);
+}
+
+TEST_CASE("A bridge batch keeps the engine's message of each system",
+          "[bridge][batch]") {
+  HarmonicBridge bridge;
+  const auto message = [&](int32_t system) {
+    return std::string(pot_get_engine_message(bridge.client, system));
+  };
+  Systems systems(10);
+  REQUIRE(systems.calculate(bridge.client) == 0);
+  for (int32_t i = 0; i < systems.count(); ++i)
+    CHECK(message(i) ==
+          (systems.natoms[i] == 3 ? "onec: first\ntwoc: second" : ""));
+  CHECK(message(-1).empty());
+  CHECK(message(systems.count()).empty());
+  CHECK(std::string(pot_get_engine_message(nullptr, 0)).empty());
+
+  // A message belongs to the last calculation, whatever that returned.
+  REQUIRE(systems.calculate(bridge.client) == 0);
+  REQUIRE(systems.hvp(bridge.client) == 0);
+  CHECK(message(3).empty());
+  REQUIRE(systems.calculate(bridge.client) == 0);
+  systems.natoms[7] = -1;
+  REQUIRE(systems.calculate(bridge.client) != 0);
+  CHECK(message(3).empty());
 }
 
 TEST_CASE("A bridge batch names the geometry that fails", "[bridge][batch]") {

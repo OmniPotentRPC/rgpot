@@ -9,12 +9,10 @@
 //! Results return as `PotentialResult` bytes in the units requested by the
 //! input message.
 
-use std::collections::BTreeSet;
 use std::ffi::{CStr, c_char, c_int, c_void};
 use std::fmt;
 use std::mem::ManuallyDrop;
 use std::path::Path;
-use std::sync::{Mutex, PoisonError};
 
 use capnp::message::{Builder, ReaderOptions};
 use capnp::serialize;
@@ -529,22 +527,14 @@ fn abi_message(result: &ProfileAbiResult) -> Option<String> {
     }
 }
 
-static SHOWN_NOTES: Mutex<BTreeSet<(String, String)>> = Mutex::new(BTreeSet::new());
-
 /// The line that shows a message of a successful result, or `None` when the
 /// message says nothing (`ok`) or was shown before in this process.
 fn engine_note(engine: &str, message: &str) -> Option<String> {
     if message.is_empty() || message == "ok" {
         return None;
     }
-    let first = SHOWN_NOTES
-        .lock()
-        .unwrap_or_else(PoisonError::into_inner)
-        .insert((engine.to_owned(), message.to_owned()));
-    first.then(|| {
-        let text = message.replace(|c: char| c.is_ascii_control(), " ");
-        format!("rgpot: {engine}: {text}")
-    })
+    let text = message.replace(|c: char| c.is_ascii_control(), " ");
+    crate::engine_note::unseen(&format!("{engine}: {text}"))
 }
 
 #[cfg(test)]

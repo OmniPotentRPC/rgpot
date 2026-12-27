@@ -7,6 +7,8 @@
 #include <string>
 #include <string_view>
 
+#include "rgpot/rgpot_api.h"
+
 #if defined(_WIN32)
 #define RGPOT_ENGINE_NOTE_API
 #else
@@ -22,9 +24,30 @@ namespace rgpot::abi {
 RGPOT_ENGINE_NOTE_API void showEngineMessage(const char *engine,
                                              const char *message);
 
+/// From now on appends to @p lines what engines say to the calling thread, one
+/// line `<engine>: <message>` in UTF-8 for each message, also for one that was
+/// shown before. Null stops it. Returns what was in place before.
+RGPOT_API std::string *collectEngineMessages(std::string *lines);
+
 } // namespace rgpot::abi
 
 namespace rgpot::detail {
+
+/// Keeps what engines say to this thread while it is in scope.
+class EngineMessages {
+public:
+  EngineMessages() : m_before(abi::collectEngineMessages(&m_lines)) {}
+  ~EngineMessages() { abi::collectEngineMessages(m_before); }
+  EngineMessages(const EngineMessages &) = delete;
+  EngineMessages &operator=(const EngineMessages &) = delete;
+
+  /// One line for each message, without a newline at the end.
+  [[nodiscard]] const std::string &lines() const { return m_lines; }
+
+private:
+  std::string m_lines;
+  std::string *m_before;
+};
 
 /// Shows a message that an engine library returned with a successful result.
 /// An empty message and "ok" say nothing and are not shown. Any other message

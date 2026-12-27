@@ -751,6 +751,23 @@ CalcResult calculate(const InputSpec &input);
 - Errors :: throws =rgpot::Error= when =rgpot_rpc_calculate= returns a
   non-success status, for example "RPC error" on a transport or server failure.
 
+*** =rgpot::RpcClient::engine_message=
+
+#+attr_rgpot: signature
+#+begin_src cpp
+static std::string engine_message(std::size_t geometry = 0);
+#+end_src
+
+- Inputs :: =geometry=, the index of the configuration in a batch, and 0 for a
+  single calculation.
+- Units :: none.
+- Outputs :: what an engine library said with a result of the last calculation
+  that this thread made through an =RpcClient=, one line =<engine>: <message>=
+  for each message.
+  It is empty when the engine said nothing, when the server predates the field,
+  after a calculation that failed and for an index out of range.
+- Errors :: none.
+
 *** =rgpot::RpcClient::calculate_batch=
 
 #+attr_rgpot: signature

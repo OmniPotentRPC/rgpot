@@ -529,6 +529,7 @@ EngineNoteTest | tests core rpc posix | custom suite=factory workdir=. |
 LearningEngineTest | tests core rpc posix | custom suite=factory workdir=. |
 GprArmTest | tests core rpc posix | custom suite=gpr workdir=. |
 PotservGprTest | tests core rpc posix | custom suite=gpr workdir=. |
+PotservEngineMessageTest | tests core rpc posix | custom suite=rpc workdir=. |
 OrcacFakeExports | tests core rpc posix python | custom suite=factory | @engine_plugins
 OrcacMainExports | tests core rpc posix python probe | custom suite=factory | @meson
 QMCPotTest | tests core rpc posix | custom suite=qmc workdir=. |

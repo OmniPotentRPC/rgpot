@@ -1894,6 +1894,28 @@ enum rgpot_status_t rgpot_rpc_calculate_hvp_batch(
   The message names the first geometry that failed, counted from 0.
   =products= is not written then.
 
+*** =rgpot_rpc_engine_message=
+
+#+attr_rgpot: signature
+#+begin_src c
+const char *rgpot_rpc_engine_message(uintptr_t geometry);
+#+end_src
+
+- Inputs :: =geometry=, the index of the input in a batch, and 0 for a single
+  calculation.
+- Units :: none.
+- Outputs :: what an engine library said with a result of the last =rgpot_rpc_*=
+  calculation of this thread, for example that the result may belong to a higher
+  state than the ground state.
+  The text has one line =<engine>: <message>= for each message.
+  It is empty, never NULL, when the engine said nothing, when the server
+  predates the field, after a calculation that failed and for an index out of
+  range.
+  The pointer is valid until the next =rgpot_rpc_*= calculation of this thread.
+  The first time that the process gets a line, the client also writes it to
+  standard error as =rgpot: <engine>: <message>=.
+- Errors :: none.
+
 *** =rgpot_rpc_client_select_orbitals=
 
 #+attr_rgpot: signature
@@ -2000,7 +2022,7 @@ enum rgpot_status_t rgpot_mdi_server_start(
 
 The macros =RGPOT_ABI_VERSION_MAJOR=, =RGPOT_ABI_VERSION_MINOR= and
 =RGPOT_ABI_LAYOUT_REVISION= hold the stamp of the header the caller compiled
-against: 1, 13 and 2.
+against: 1, 14 and 2.
 Layout revision 2 is the eindir-core 0.8.1 objective.
 =eindir_objective_t= appends a descriptor pointer, so =rgpot_potential_t= is
 larger and every field after =base= moved.

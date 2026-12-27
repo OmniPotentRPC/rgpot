@@ -43,7 +43,7 @@ pub struct rgpot_abi_stamp_t {
 /// ABI major of this build.
 pub const RGPOT_ABI_VERSION_MAJOR: u16 = 1;
 /// ABI minor of this build.
-pub const RGPOT_ABI_VERSION_MINOR: u16 = 13;
+pub const RGPOT_ABI_VERSION_MINOR: u16 = 14;
 /// Layout revision of this build.
 ///
 /// Revision 2 is the eindir-core 0.8.1 objective. `eindir_objective_t` appends
@@ -311,8 +311,8 @@ mod tests {
     #[test]
     fn the_minor_counts_the_neutral_declaration() {
         assert_eq!(RGPOT_ABI_VERSION_MAJOR, 1);
-        assert_eq!(RGPOT_ABI_VERSION_MINOR, 13);
-        assert_eq!(rgpot_abi_stamp().abi_minor, 13);
+        assert!(RGPOT_ABI_VERSION_MINOR >= 13);
+        assert_eq!(rgpot_abi_stamp().abi_minor, RGPOT_ABI_VERSION_MINOR);
         assert_eq!(RGPOT_ABI_LAYOUT_REVISION, 2);
         for earlier in 0..RGPOT_ABI_VERSION_MINOR {
             assert_eq!(
@@ -333,6 +333,19 @@ mod tests {
         assert_eq!(
             unsafe { rgpot_abi_compatible(&stamp(1, RGPOT_ABI_VERSION_MINOR, 1)) },
             0
+        );
+    }
+
+    /// `rgpot_rpc_engine_message` is additive behind `RGPOT_HAS_RPC`, so the
+    /// minor moves to 14.
+    #[test]
+    fn the_minor_counts_the_engine_message() {
+        assert_eq!(RGPOT_ABI_VERSION_MINOR, 14);
+        assert_eq!(rgpot_abi_stamp().abi_minor, 14);
+        assert_eq!(RGPOT_ABI_LAYOUT_REVISION, 2);
+        assert_eq!(
+            unsafe { rgpot_abi_compatible(&stamp(1, 13, RGPOT_ABI_LAYOUT_REVISION)) },
+            1
         );
     }
 

@@ -15,12 +15,14 @@
 #include <algorithm>
 #include <capnp/ez-rpc.h>
 #include <capnp/message.h>
+#include <cstdio>
 #include <deque>
 #include <kj/common.h>
 #include <limits>
 #include <memory>
 #include <mutex>
 #include <optional>
+#include <set>
 #include <string>
 #include <thread>
 #include <utility>
@@ -53,6 +55,7 @@ struct PotClient {
   std::unique_ptr<Connection> connection; //!< Empty until the next call.
   std::mutex in_call;                     //!< Held for the length of a call.
   std::string last_error;       //!< Buffer for the most recent error message.
+  std::vector<std::string> engine_messages; //!< One for each system.
   bool has_orbital_key = false; //!< Whether following requests name a key.
   int64_t orbital_key = 0;      //!< Image or bead key sent with each request.
 };
@@ -183,6 +186,33 @@ bool takeVectors(const capnp::List<double>::Reader &from, int32_t natoms,
   for (capnp::uint i = 0; i < from.size(); ++i)
     to[i] = from[i];
   return true;
+}
+
+/// Forgets what the last calculation of @p client left.
+void begin(PotClient &client) {
+  client.last_error.clear();
+  client.engine_messages.clear();
+}
+
+/// Keeps what the engines said with each system of a finished calculation, and
+/// shows each line once in this process.
+void keepMessages(PotClient &client, std::vector<std::string> messages) {
+  // Leaked, so that a calculation during static destruction can still use it.
+  static auto &mutex = *new std::mutex;
+  static auto &shown = *new std::set<std::string>;
+  const std::lock_guard<std::mutex> lock(mutex);
+  for (const std::string &message : messages) {
+    for (size_t at = 0; at < message.size();) {
+      const size_t end = std::min(message.find('\n', at), message.size());
+      const auto [line, inserted] = shown.insert(message.substr(at, end - at));
+      if (inserted) {
+        std::fprintf(stderr, "rgpot: %s\n", line->c_str());
+        std::fflush(stderr);
+      }
+      at = end + 1;
+    }
+  }
+  client.engine_messages = std::move(messages);
 }
 
 /// The requests of a batch that wait for their answer are limited in number
@@ -363,7 +393,7 @@ int32_t pot_calculate(PotClient *client, int32_t natoms, const double *pos,
   if (!client)
     return -1;
   const std::lock_guard<std::mutex> guard(client->in_call);
-  client->last_error.clear();
+  begin(*client);
   client->last_error = sizeError(natoms);
   if (!client->last_error.empty())
     return -1;
@@ -392,6 +422,7 @@ int32_t pot_calculate(PotClient *client, int32_t natoms, const double *pos,
           client->last_error = "Server returned force array of incorrect size";
           return -2;
         }
+        keepMessages(*client, {result.getEngineMessage().cStr()});
         return 0;
       });
 }
@@ -409,7 +440,7 @@ int32_t pot_calculate_batch(PotClient *client, int32_t nsystems,
   if (!client)
     return -1;
   const std::lock_guard<std::mutex> guard(client->in_call);
-  client->last_error.clear();
+  begin(*client);
   if (nsystems < 0) {
     client->last_error = "nsystems must be non-negative";
     return -1;
@@ -427,6 +458,7 @@ int32_t pot_calculate_batch(PotClient *client, int32_t nsystems,
       return -1;
     std::vector<double> energies(static_cast<size_t>(nsystems));
     std::vector<double> forces(3 * *atoms);
+    std::vector<std::string> messages(static_cast<size_t>(nsystems));
     const int32_t status = runBatch(
         *client, Asks::Forces, nsystems, natoms,
         "Server returned force array of incorrect size",
@@ -439,12 +471,15 @@ int32_t pot_calculate_batch(PotClient *client, int32_t nsystems,
         [&](auto &response, int32_t system, size_t first) {
           auto result = response.getResult();
           energies[static_cast<size_t>(system)] = result.getEnergy();
+          messages[static_cast<size_t>(system)] =
+              result.getEngineMessage().cStr();
           return takeVectors(result.getForces(), natoms[system],
                              forces.data() + 3 * first);
         });
     if (status == 0) {
       std::copy(energies.begin(), energies.end(), out_energies);
       std::copy(forces.begin(), forces.end(), out_forces);
+      keepMessages(*client, std::move(messages));
     }
     return status;
   }
@@ -459,7 +494,7 @@ int32_t pot_calculate_hvp_batch(PotClient *client, int32_t nsystems,
   if (!client)
     return -1;
   const std::lock_guard<std::mutex> guard(client->in_call);
-  client->last_error.clear();
+  begin(*client);
   if (nsystems < 0) {
     client->last_error = "nsystems must be non-negative";
     return -1;
@@ -496,6 +531,14 @@ int32_t pot_calculate_hvp_batch(PotClient *client, int32_t nsystems,
     return status;
   }
   CATCH_AND_REPORT(client, -1)
+}
+
+const char *pot_get_engine_message(PotClient *client, int32_t system) {
+  if (!client || system < 0 ||
+      static_cast<size_t>(system) >= client->engine_messages.size()) {
+    return "";
+  }
+  return client->engine_messages[static_cast<size_t>(system)].c_str();
 }
 
 /**

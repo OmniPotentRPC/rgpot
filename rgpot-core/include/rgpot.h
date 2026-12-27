@@ -63,7 +63,7 @@ typedef struct DLManagedTensorVersioned DLManagedTensorVersioned;
 /**
  * ABI minor of this build.
  */
-#define RGPOT_ABI_VERSION_MINOR 13
+#define RGPOT_ABI_VERSION_MINOR 14
 
 /**
  * Layout revision of this build.
@@ -1460,6 +1460,25 @@ rgpot_rpc_calculate_batch(rgpot_rpc_client_t *client,
 enum rgpot_status_t rgpot_rpc_calculate_hvp_batch(
     rgpot_rpc_client_t *client, const struct rgpot_force_input_t *inputs,
     const double *directions, double *products, uintptr_t n);
+#endif
+
+#if (defined(RGPOT_HAS_RPC) && defined(RGPOT_HAS_RPC))
+/**
+ * What an engine library said with a result of the last `rgpot_rpc_*`
+ * calculation of this thread, such as that the result may belong to a
+ * higher state than the ground state.
+ *
+ * `geometry` counts the inputs of a batch from 0, and is 0 for a single
+ * calculation. The text has one line `<engine>: <message>` for each message.
+ * It is empty, never NULL, when the engine said nothing, when the server is
+ * too old to tell, after a calculation that failed and for a `geometry` out
+ * of range. The first time that a process gets a line it also goes to
+ * standard error.
+ *
+ * The pointer is valid until the next `rgpot_rpc_*` calculation of this
+ * thread. Never free it.
+ */
+const char *rgpot_rpc_engine_message(uintptr_t geometry);
 #endif
 
 #if (defined(RGPOT_HAS_RPC) && defined(RGPOT_HAS_RPC))

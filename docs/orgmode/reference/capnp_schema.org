@@ -99,6 +99,7 @@ Results returned from a potential energy evaluation.
 | =PotentialResult.energyUncertainty= | 33 | =Float64= | =0= | One standard error of energy, in the unit of energy; 0 for a deterministic backend. |
 | =PotentialResult.energySamples= | 34 | =UInt64= | =0= | Effective independent samples behind energyUncertainty; 0 when the energy is not sampled. |
 | =PotentialResult.forcesValid= | 35 | =Bool= | =true= | False when the backend returns no forces; forces is then empty. |
+| =PotentialResult.engineMessage= | 36 | =Text= |  | What an engine library said with this successful result, such as a state it does not guard. One line "<engine>: <message>" per message, in UTF-8. Empty when it said nothing; a server that predates the field leaves it empty. |
 
 *** struct Capabilities
 
@@ -1583,8 +1584,8 @@ Coordinates normally come from the C ABI positions/atomic_numbers arrays, not th
 | Member | Ordinal | Type | Default | Description |
 |-
 | =NWChemParams.basis= | 0 | =Text= | ="sto-3g"= | Gaussian basis (sto-3g, 6-31g*, ...). |
-| =NWChemParams.theory= | 1 | =Text= | ="scf"= | scf / dft / blyp / b3lyp / ... |
-| =NWChemParams.scfType= | 2 | =Text= | ="rhf"= | HF: rhf/uhf; DFT: xc (blyp, b3lyp, ...). |
+| =NWChemParams.theory= | 1 | =Text= | ="scf"= | NWChem task name, passed on as written (scf, dft, tddft, ...); scfType names the functional. |
+| =NWChemParams.scfType= | 2 | =Text= | ="rhf"= | HF: rhf, uhf or rohf. DFT: terms of NWChem's xc line (b3lyp, pbe0, xpbe96 cpbe96), or blyp, bp86, lda or pbe; other names are refused. |
 | =NWChemParams.charge= | 3 | =Int32= | =0= | No comment in the schema. |
 | =NWChemParams.multiplicity= | 4 | =Int32= | =1= | 2S+1. |
 | =NWChemParams.enginePath= | 5 | =Text= | =""= | Reserved dynamic engine path; linked embed builds reject non-empty values. |
