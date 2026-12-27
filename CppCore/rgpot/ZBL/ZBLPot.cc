@@ -21,6 +21,7 @@
 // clang-format on
 
 #include "rgpot/ZBL/ZBLPot.hpp"
+#include "rgpot/nlist/MultiImage.hpp"
 #include "rgpot/nlist/NeighbourList.hpp"
 #include "rgpot/nlist/PairSum.hpp"
 #include "rgpot/stress.hpp"
@@ -101,6 +102,54 @@ inline void zbl_pair(const ZblPairCoeffs &coeff, double rInner,
     dEdr += t * t * (coeff.sw1 + coeff.sw2 * t);
   }
   fscale = -dEdr / r;
+}
+
+constexpr const char *kCoincident =
+    "ZBLPot force is undefined for coincident atoms";
+
+/// True when a pair can have more than one image inside @p cutoff. The list
+/// holds the nearest one only.
+bool cutoffPastHalfFace(const double *box, double cutoff) noexcept {
+  for (int axis = 0; axis < 3; ++axis) {
+    const double spacing = nlist::faceSpacing(box, axis);
+    if (spacing > 0.0 && 2.0 * cutoff > spacing) {
+      return true;
+    }
+  }
+  return false;
+}
+
+/// Adds every image of every pair to @p F, @p stress and @p atoms, and
+/// returns the energy.
+double sumAllImages(const ForceInput &in, double *F,
+                    const ZblPairCoeffs *coeffs, std::size_t nTypes,
+                    const int *types, double rInner, double cutoff,
+                    StressAccumulator &stress, const PerAtomOut *atoms) {
+  const double rInnerSq = rInner * rInner;
+  double energy = 0.0;
+  nlist::visitInclusiveHalfImages(
+      in.pos, in.nAtoms, in.box, cutoff, "ZBLPot", kCoincident,
+      [&](std::int32_t i, std::int32_t j, double dx, double dy, double dz,
+          double r2) {
+        const auto ui = static_cast<std::size_t>(i);
+        const auto uj = static_cast<std::size_t>(j);
+        double pair_e = 0.0;
+        double fscale = 0.0;
+        zbl_pair(coeffs[static_cast<std::size_t>(types[ui]) * nTypes +
+                        static_cast<std::size_t>(types[uj])],
+                 rInner, rInnerSq, r2, pair_e, fscale);
+        energy += pair_e;
+        const double f[3] = {fscale * dx, fscale * dy, fscale * dz};
+        for (std::size_t k = 0; k < 3; ++k) {
+          F[3 * ui + k] += f[k];
+          F[3 * uj + k] -= f[k];
+        }
+        stress.pair(fscale, dx, dy, dz);
+        if (atoms != nullptr) {
+          tallyPair(*atoms, ui, uj, pair_e, fscale, dx, dy, dz);
+        }
+      });
+  return energy;
 }
 
 } // namespace
@@ -186,7 +235,8 @@ std::shared_ptr<const ZblTables> ZBLPot::tablesFor(const int *atomicNrs,
  *
  * Every pair within ``cut_global`` contributes. When a cell is given
  * (non-null and not all zero), pairs fold through the shared neighbour
- * layer; a null or zero cell uses free boundaries. The pair term runs
+ * layer; a null or zero cell uses free boundaries. A cell with a face
+ * spacing below twice ``cut_global`` sums every image. The pair term runs
  * during the shared cell walk. A stream copies no pair index. A stored
  * list keeps candidates out to the cutoff plus one fifth of the cutoff.
  */
@@ -214,7 +264,17 @@ void ZBLPot::compute(const ForceInput &in, ForceOut *out, const PerAtomOut *atom
                                   std::to_string(in.atmnrs[i]) + ", which must be positive");
     }
   }
-  if (N < 2) {
+  bool has_cell = false;
+  if (in.box != nullptr) {
+    for (int k = 0; k < 9; ++k) {
+      if (in.box[k] != 0.0) {
+        has_cell = true;
+        break;
+      }
+    }
+  }
+  // One atom in a cell still meets its own images.
+  if (N < 1 || (N < 2 && !has_cell)) {
     stress.publish(in.box);
     return;
   }
@@ -235,15 +295,6 @@ void ZBLPot::compute(const ForceInput &in, ForceOut *out, const PerAtomOut *atom
 
   static constexpr double free_box[9] = {1e6, 0.0, 0.0, 0.0, 1e6,
                                          0.0, 0.0, 0.0, 1e6};
-  bool has_cell = false;
-  if (in.box != nullptr) {
-    for (int k = 0; k < 9; ++k) {
-      if (in.box[k] != 0.0) {
-        has_cell = true;
-        break;
-      }
-    }
-  }
   if (has_cell) {
     const bool sheared =
         in.box[1] != 0.0 || in.box[2] != 0.0 || in.box[3] != 0.0 ||
@@ -257,6 +308,12 @@ void ZBLPot::compute(const ForceInput &in, ForceOut *out, const PerAtomOut *atom
     }
   }
   const double *box_use = has_cell ? in.box : free_box;
+  if (has_cell && cutoffPastHalfFace(in.box, cut_global)) {
+    *U = sumAllImages(in, F, coeffs, nTypes, typeIdx.data(), cut_inner,
+                      cut_global, stress, atoms);
+    stress.publish(in.box);
+    return;
+  }
   // Auto stores below two million atoms. An explicit stream keeps the
   // pruned stencil in the shared cache.
   nlist::Mode mode = mode_;
@@ -282,7 +339,7 @@ void ZBLPot::compute(const ForceInput &in, ForceOut *out, const PerAtomOut *atom
   };
   double energy = 0.0;
   nlist::sumPairs(neighbours_, static_cast<std::size_t>(N), teamThreshold(kTeamMinAtoms),
-                  kTeamFrom, cutoff2, "ZBLPot force is undefined for coincident atoms", term, F, energy, stress.data(),
+                  kTeamFrom, cutoff2, kCoincident, term, F, energy, stress.data(),
                   atoms);
   *U = energy;
   stress.publish(in.box);

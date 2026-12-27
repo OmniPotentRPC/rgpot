@@ -663,7 +663,10 @@ From =CppCore/rgpot/ZBL/ZBLPot.cc=, for a pair of atomic numbers =Zi= and =Zj=
 - pairs beyond =cut_global= contribute nothing.
 
 An atomic number below 1 is refused.
-Boundaries are free: no minimum image is applied and =caps().periodic= is false.
+Without a cell, or with a cell of zeros, the boundaries are free.
+Any other cell is periodic along its three vectors: a pair counts every image
+within =cut_global=, and one atom meets its own images.
+A slab or a wire, with a cell vector of zeros beside others, is refused.
 The call writes the stress only when =ForceInput::compute_stress= is set and the
 cell volume is positive.
 The source comments that its screening exponents are those carried by the LAMMPS

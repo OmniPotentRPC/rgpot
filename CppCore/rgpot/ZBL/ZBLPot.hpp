@@ -141,7 +141,7 @@ public:
 
 private:
   /// Bump when the kernel numerics change, so stale cache entries die.
-  static constexpr uint64_t kKernelVersion = 2;
+  static constexpr uint64_t kKernelVersion = 3;
 
   void compute(const ForceInput &in, ForceOut *out, const PerAtomOut *atoms) const;
 
