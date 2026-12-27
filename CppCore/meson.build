@@ -958,6 +958,25 @@ if not get_option('with_rpc_client_only')
     if has_fortran
         _rgpot_link_args += _fortran_hide_args
     endif
+    # The bundled dispersion libraries stay local too: another copy in the same
+    # process, such as tblite's, exports the same module symbols.
+    # ld64 rejects exclude-libs, so a Darwin build still exports them.
+    _dftd_hide_args = []
+    if has_dftd3 or has_dftd4
+        foreach _dftd_lib : [
+            's-dftd3',
+            'dftd4',
+            'multicharge',
+            'mctc-lib',
+            'toml-f',
+            'jonquil',
+        ]
+            _dftd_hide_args += cppc.get_supported_link_arguments(
+                '-Wl,--exclude-libs,lib@0@.a'.format(_dftd_lib),
+            )
+        endforeach
+    endif
+    _rgpot_link_args += _dftd_hide_args
     # The Rust archive's public object (meson.build). The archive stays on
     # the link line for the other targets; rgpot_so_exports fails if the
     # umbrella still pulls a member from it.
@@ -1291,6 +1310,7 @@ if not get_option('with_rpc_client_only')
             link_with: [rgpot_plugin_umbrella],
             link_whole: _composite_whole,
             cpp_args: _engine_args,
+            link_args: _dftd_hide_args,
             include_directories: _incdirs,
             gnu_symbol_visibility: 'default',
             install: not meson.is_subproject(),

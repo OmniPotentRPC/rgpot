@@ -2196,6 +2196,12 @@ def build_info(build_dir: Path | None, root: Path = ROOT) -> BuildInfo | None:
         or _flags_from_compile_commands(build_dir, "CppCore/tests/CxxLayoutTest.cc")
         or _flags_from_compile_commands(build_dir, ".cc")
     )
+    # D3Pot.hpp and D4Pot.hpp include a header of their library, and a bundled
+    # one is on the include path of those sources only.
+    for source in ("rgpot/D3Pot/D3Pot.cc", "rgpot/D4Pot/D4Pot.cc"):
+        for flag in _flags_from_compile_commands(build_dir, source):
+            if flag.startswith(("-I", "-isystem")) and flag not in cpp:
+                cpp.append(flag)
     c = _flags_from_compile_commands(build_dir, ".c")
     libs = sorted(
         {str(p.parent) for glob in ("*.so*", "*.dylib") for p in build_dir.rglob(glob) if p.is_file()}

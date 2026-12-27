@@ -46131,6 +46131,9 @@ The D3 tests run to the end with s-dftd3 1.2. A reference call left out a buffer
 
 macOS builds keep the Fortran kernels' C entry points inside librgpot. Those names stay available to the C++ potentials and are not part of the shared library's export set, matching the Linux library.
 
+`librgpot` and the composite engine keep the Fortran symbols of a bundled s-dftd3 or dftd4 to themselves on Linux.
+Before, a process with a second copy of either library, such as the one in tblite, could bind to the wrong one.
+
 The GROMACS drop-in tests build their stand-in engines with the C compiler Meson used.
 A conda environment that names that compiler `x86_64-conda-linux-gnu-cc` no longer skips those cases.
 
