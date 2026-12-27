@@ -28,8 +28,8 @@ if fc.get_id() == 'intel' or fc.get_id() == 'intel-cl'
 else
     _fpot_args += ['-cpp']
 endif
-# Kernels only. The Fortran test programs stay on _fpot_args, as the
-# CMake test executables do not pass this flag.
+# The kernels, and a test program with fp_contract=off in the registry. The
+# other test programs stay on _fpot_args.
 _fpot_lib_args = _fpot_args + fc.get_supported_arguments(['-ffp-contract=off'])
 
 fortran_pots_sources = files(
@@ -197,7 +197,7 @@ foreach _rt : _rt_tests
                 _rt[2][0],
                 _rt[2][1],
                 dependencies: [fortran_kernels_dep, mingw_omp_join_dep] + fortran_rt_deps,
-                fortran_args: _fpot_args,
+                fortran_args: _rt[3] ? _fpot_lib_args : _fpot_args,
                 install: false,
             ),
             kwargs: _rt_kw[_rt[0]],

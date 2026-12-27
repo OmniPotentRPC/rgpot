@@ -71,8 +71,8 @@
 #   coverage_serial     serial only while coverage is on. An ordinary build
 #                       leaves the test parallel
 #   should_fail         passes when the command fails
-#   fp_contract=off     unit only: the test source is compiled unfused, for
-#                       oracles compared exactly with unfused sums
+#   fp_contract=off     unit and fortran: the test source is compiled unfused,
+#                       for oracles compared exactly with unfused sums
 #
 # @reason: the entry is meson-only. Each reason below says what CMake does
 # not build.
@@ -371,7 +371,7 @@ FortranEAMAlGather | tests core fortran | fortran test_eam_al test_eam_al.f90 ti
 FortranWaterHGather | tests core fortran | fortran test_water_h test_water_h.f90 timeout=120 |
 FortranFeHeGather | tests core fortran | fortran test_fehe test_fehe.f90 timeout=120 |
 FortranTersoffGather | tests core fortran | fortran test_tersoff test_tersoff.f90 timeout=180 |
-FortranEDIPGather | tests core fortran | fortran test_edip test_edip.f90 timeout=180 |
+FortranEDIPGather | tests core fortran | fortran test_edip test_edip.f90 timeout=180 fp_contract=off |
 FortranLenoskyGather | tests core fortran | fortran test_lenosky test_lenosky.f90 timeout=180 |
 
 # The neighbour C ABI from C, C++ and Rust callers.

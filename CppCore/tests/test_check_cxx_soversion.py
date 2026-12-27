@@ -27,25 +27,24 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import check_cxx_soversion as ccs  # noqa: E402
 
 LINUX_NM = """\
-0000000000001000 T rgpot::nlist::Neighbours::nextGeneration()
-0000000000001010 T rgpot::nlist::Neighbours::assignGeneration() const
-0000000000001020 T rgpot::nlist::Neighbours::exchangeGenerationCounter(unsigned long)
+0000000000001000 T _ZN5rgpot5nlist10Neighbours14nextGenerationEv
+0000000000001010 T _ZNK5rgpot5nlist10Neighbours16assignGenerationEv
+0000000000001020 T _ZN5rgpot5nlist10Neighbours25exchangeGenerationCounterEm
 0000000000001030 T rgpot_abi_version
 """
 
-# llvm-nm -g -U -C on a universal dylib: each slice repeats the symbols,
-# and std::uint64_t demangles as unsigned long long.
+# nm -g -U on a universal dylib: each slice repeats the symbols.
 DARWIN_FAT_NM = """\
 
 librgpot.9.dylib (for architecture x86_64):
-0000000000001000 T rgpot::nlist::Neighbours::nextGeneration()
-0000000000001010 T rgpot::nlist::Neighbours::assignGeneration() const
-0000000000001020 T rgpot::nlist::Neighbours::exchangeGenerationCounter(unsigned long long)
+0000000000001000 T __ZN5rgpot5nlist10Neighbours14nextGenerationEv
+0000000000001010 T __ZNK5rgpot5nlist10Neighbours16assignGenerationEv
+0000000000001020 T __ZN5rgpot5nlist10Neighbours25exchangeGenerationCounterEy
 
 librgpot.9.dylib (for architecture arm64):
-0000000000001000 T rgpot::nlist::Neighbours::nextGeneration()
-0000000000001010 T rgpot::nlist::Neighbours::assignGeneration() const
-0000000000001020 T rgpot::nlist::Neighbours::exchangeGenerationCounter(unsigned long long)
+0000000000001000 T __ZN5rgpot5nlist10Neighbours14nextGenerationEv
+0000000000001010 T __ZNK5rgpot5nlist10Neighbours16assignGenerationEv
+0000000000001020 T __ZN5rgpot5nlist10Neighbours25exchangeGenerationCounterEy
 """
 
 MACHO_64_LE = bytes.fromhex("cffaedfe")
@@ -96,10 +95,10 @@ class GenerationSymbolDispatchTests(unittest.TestCase):
         lib = Path("librgpot.so")
         self.assertEqual(
             ccs.nm_command(lib, "elf"),
-            ["nm", "-D", "--defined-only", "--demangle", "librgpot.so"],
+            ["nm", "-D", "--defined-only", "librgpot.so"],
         )
         self.assertEqual(
-            ccs.nm_command(lib, "macho"), ["nm", "-g", "-U", "-C", "librgpot.so"]
+            ccs.nm_command(lib, "macho"), ["nm", "-g", "-U", "librgpot.so"]
         )
 
     def test_macho_umbrella_and_plugins_are_inspected(self) -> None:

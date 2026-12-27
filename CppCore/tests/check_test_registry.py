@@ -123,7 +123,7 @@ def parse_options(entry: Entry, words: list[str], where: str) -> list[str]:
         elif key == "env" and re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*=[^=]*", value):
             var, _, setting = value.partition("=")
             entry.env[var] = setting
-        elif word == "fp_contract=off" and entry.kind == "unit":
+        elif word == "fp_contract=off" and entry.kind in ("unit", "fortran"):
             pass
         else:
             errors.append(f"{where}: bad option {word!r}")
