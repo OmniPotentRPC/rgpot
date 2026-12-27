@@ -46084,6 +46084,8 @@ longer the number of steps.
 
 The macOS wheel job of CI counts the Fortran kernels again. They are private symbols of librgpot now, and the job listed only the public ones.
 
+The tests of the LJ7 tutorial read it from the checkout, so they also run in the wheel jobs.
+
 ---
 
 # Citing rgpot
