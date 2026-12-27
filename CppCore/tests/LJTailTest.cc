@@ -1116,3 +1116,53 @@ TEST_CASE("LJPot rejects staged evaluation and reports non-local when "
   CHECK_THROWS_AS(tail_pot.forceStage(half, &densities, forces.data(), &tally),
                   std::invalid_argument);
 }
+
+TEST_CASE("LJPot tail correction does not depend on the sign of a cell vector",
+          "[LJPot][tail][periodic]") {
+  const std::array<double, 9> box{12.0, 0.0, 0.0, 0.0, 13.0,
+                                  0.0,  0.0, 0.0, 14.0};
+  const std::vector<double> pos{0.3, 0.5, 1.0, 11.6, 1.2, 13.7, 5.0, 6.0, 7.0};
+  const std::vector<double> direction{0.1, -0.2, 0.3, 0.0, 0.2,
+                                      0.1, -0.3, 0.1, 0.2};
+  const std::vector<int> z{18, 18, 18};
+  // The short cutoff folds to the nearest image and the long one sums them.
+  const double cutoff = GENERATE(5.0, 9.0);
+  const double width = GENERATE(0.0, 1.5);
+  CAPTURE(cutoff, width);
+  const rgpot::LJPot pot(rgpot::LJConfig{.u0 = 1.0,
+                                         .cutoff = cutoff,
+                                         .psi = 1.0,
+                                         .switch_width = width,
+                                         .tail_correction = true});
+  // Energy, stress, forces, energies and virials of the atoms, and a product.
+  const auto evaluate = [&](const std::array<double, 9> &cell) {
+    std::vector<double> f(9), e(3), v(18), hv(9);
+    rgpot::ForceOut out{f.data(), 0.0, 0.0, {}, 0};
+    const auto in = withStress({3, pos.data(), z.data(), cell.data()});
+    pot.forcePerAtom(in, &out, {e.data(), v.data()});
+    REQUIRE(out.has_stress == 1);
+    pot.hessianVectorImpl(in, direction.data(), hv.data());
+    std::vector<double> all{out.energy};
+    all.insert(all.end(), std::begin(out.stress), std::end(out.stress));
+    for (const auto *part : {&f, &e, &v, &hv}) {
+      all.insert(all.end(), part->begin(), part->end());
+    }
+    return all;
+  };
+  const std::vector<double> want = evaluate(box);
+  for (std::size_t signs = 1; signs < 8; ++signs) {
+    CAPTURE(signs);
+    auto turned = box;
+    for (std::size_t axis = 0; axis < 3; ++axis) {
+      if (((signs >> axis) & 1U) != 0) {
+        turned[4 * axis] = -turned[4 * axis];
+      }
+    }
+    const std::vector<double> got = evaluate(turned);
+    for (std::size_t k = 0; k < want.size(); ++k) {
+      CAPTURE(k);
+      CHECK_THAT(got[k], WithinRel(want[k], 1e-10) ||
+                             Catch::Matchers::WithinAbs(want[k], 1e-13));
+    }
+  }
+}

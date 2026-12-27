@@ -118,23 +118,6 @@ pair_hessian::Block ljDualBlock(double r2, double dx, double dy, double dz,
   return pair_hessian::squared(g.v.d, g.d.d, dx, dy, dz);
 }
 
-bool isFullyPeriodicCell(const double *box, double volume) noexcept {
-  if (box == nullptr || !(volume > 0.0) || !std::isfinite(volume)) {
-    return false;
-  }
-  for (int k = 0; k < 9; ++k) {
-    if (!std::isfinite(box[k])) {
-      return false;
-    }
-  }
-  const bool sheared = box[1] != 0.0 || box[2] != 0.0 || box[3] != 0.0 ||
-                       box[5] != 0.0 || box[6] != 0.0 || box[7] != 0.0;
-  if (sheared) {
-    return true;
-  }
-  return box[0] > 0.0 && box[4] > 0.0 && box[8] > 0.0;
-}
-
 // Relative tolerance for adaptive 7/15-point Gauss-Kronrod quadrature of the
 // switch-window tail integral.
 constexpr long double kSwitchQuadRelTol = 1e-13L;
@@ -281,11 +264,13 @@ LjTailMoments ljTailMoments(const LJConfig &c, double cached_window) noexcept {
 
 // Adds the continuum correction for N atoms in one cell. Every pair shares
 // one (u0, psi), so the correction depends on N alone and not on atmnrs.
+// cellVolume() is 0 without a cell and for a slab or a wire, which get none.
+// It has no sign, as the lattice of a vector is that of its negative.
 void applyLjTail(const ForceInput &in, const LJConfig &c, double cached_window,
                  double volume, double &energy, double strain[6],
                  const PerAtomOut *atoms) {
   if (in.nAtoms == 0 || !(c.cutoff > 0.0) || !(c.psi > 0.0) ||
-      !isFullyPeriodicCell(in.box, volume)) {
+      !(volume > 0.0)) {
     return;
   }
   const double n = static_cast<double>(in.nAtoms);
@@ -347,7 +332,7 @@ LJPot::LJPot(const LJConfig &c)
     fp.f64(c.switch_width);
   }
   if (c.tail_correction) {
-    fp.u64(1);
+    fp.u64(2);
   }
   m_paramsKey = fp.h;
 }
