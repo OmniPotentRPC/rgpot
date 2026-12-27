@@ -62,8 +62,9 @@ The cell edge is 15.52 Angstrom, more than twice the cutoff.
 
 A potential's call operator returns energy, forces and variance only.
 Call =forceImpl= with a =ForceOut= and a =ForceInput= that requests the stress.
-A periodic call whose box has a non-positive diagonal entry throws
+A periodic call without a box, or with box vectors in one plane, throws
 =std::invalid_argument=.
+One or two rows of zeros leave those axes open.
 
 #+attr_rgpot: fragment continues the main started above
 #+begin_src cpp

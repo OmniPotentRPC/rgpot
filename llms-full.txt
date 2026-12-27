@@ -16275,8 +16275,9 @@ The cell edge is 15.52 Angstrom, more than twice the cutoff.
 
 A potential's call operator returns energy, forces and variance only.
 Call `forceImpl` with a `ForceOut` and a `ForceInput` that requests the stress.
-A periodic call whose box has a non-positive diagonal entry throws
+A periodic call without a box, or with box vectors in one plane, throws
 `std::invalid_argument`.
+One or two rows of zeros leave those axes open.
 
 ```cpp
 std::vector<double> forces(pos.size());
@@ -19180,7 +19181,8 @@ rgpot.MorsePot(De=0.7102, a=1.6047, re=2.897, cutoff=9.5, switch_width=0.0)
   its minimum image.
   A narrower face sums every periodic image inside the cutoff, including an
   atom's own lattice translations.
-  On a diagonal cell only axes with a positive diagonal entry wrap.
+  On a diagonal cell an axis with a zero diagonal entry does not wrap.
+  A negative entry wraps like its positive length.
   `evaluate` returns the stress only when `compute_stress` is true.
   It has an analytic Hessian-vector product: `has_analytic_hvp()` is true.
 - Errors :: as `rgpot.LJPot`; on a sheared cell a singular or non-finite `box`
@@ -24245,8 +24247,10 @@ explicit MorsePot(const MorseConfig &c);
   While twice the cutoff is at most every face spacing, each partner contributes
   its minimum image on an orthogonal or sheared cell.
   A diagonal cell wraps each axis whose diagonal entry (`box[0]`, `box[4]`,
-  `box[8]`) is positive and leaves non-positive axes free, while any non-zero
-  off-diagonal entry uses `nlist::MinimumImage` across the 3x3 cell.
+  `box[8]`) is not zero and leaves the others free.
+  A negative entry wraps like its positive length.
+  Any non-zero off-diagonal entry uses `nlist::MinimumImage` across the 3x3
+  cell.
   A narrower face sums every periodic image inside the cutoff, including an
   atom's own lattice translations.
   A cutoff of 0 or less gives zero energy and forces.
@@ -46136,6 +46140,10 @@ The Meson `test_lj_eval` target links the potential-spec library, and the QSC th
 `LJPot` takes an opt-in `tail_correction` flag on `LJConfig` (default `false`) and threads it through `PotentialConfig.lj` (`LennardJonesParams.tailCorrection`), `PotentialConfig.composite`, `BuiltinParams`, `rgpot::spec::build`, `rgpot_core::lj::LjConfig`, `rgpot_lj_eval_ext`, `liblj_engine`, `rgpot.LJPot`, `rgpot.SumPot`, `rgpot.ExprPot` and `RgpotCalculator`.
 On a fully periodic cell it adds the continuum long-range correction for the energy, the Cauchy stress and the per-atom energies and virials, and leaves the pair cutoff unshifted.
 With a nonzero `switch_width` the correction also restores the part of the bare 12-6 term that the quintic switch removes over `[cutoff - switch_width, cutoff]` via adaptive Gauss-Kronrod quadrature precomputed at construction, and unsupported modes (`switch_width >= cutoff`, staged or domain-decomposed evaluation, `LJClusterPot`, and non-3D-periodic `RgpotCalculator` cells) are rejected.
+
+`LJPot` with `tail_correction` applies the correction in a rectangular cell with a negative edge, such as (-6, 0, 0).
+The pair sum repeats along such an edge, but the energy and the stress left the correction out without an error.
+Cached results of `LJPot` with `tail_correction` are computed again; those without it still match.
 
 The Lennard-Jones tail correction leaves a slab or a wire unchanged.
 
