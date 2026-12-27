@@ -8,19 +8,19 @@ compiled only with the cache, which the xTB job turns off.
 from __future__ import annotations
 
 import re
-from pathlib import Path
 
 import pytest
+from repo_data import source_file, source_root
 
 # Python 3.10 has no tomllib, and the wheel jobs still test on it.
 tomllib = pytest.importorskip("tomllib")
 
-ROOT = Path(__file__).resolve().parents[2]
-WORKFLOWS = ROOT / ".github" / "workflows"
+ROOT = source_root()
+pytestmark = pytest.mark.skipif(ROOT is None, reason="no rgpot checkout")
 
 
 def _jobs(workflow: str) -> dict[str, str]:
-    text = (WORKFLOWS / workflow).read_text(encoding="utf-8")
+    text = source_file(ROOT, f".github/workflows/{workflow}").read_text(encoding="utf-8")
     body = text.split("\njobs:\n", 1)[1]
     parts = re.split(r"^  ([A-Za-z0-9_-]+):\n", body, flags=re.MULTILINE)
     return dict(zip(parts[1::2], parts[2::2]))
