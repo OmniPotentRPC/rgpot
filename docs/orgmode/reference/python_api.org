@@ -1454,7 +1454,7 @@ caps()
   rgpot.EAMTablePot, rgpot.FeHePot, rgpot.CuH2Pot, rgpot.WaterHPot, rgpot.D3Pot,
   rgpot.D4Pot, rgpot.ExprPot, rgpot.SumPot, rgpot.StillingerWeberSi,
   rgpot.TersoffSiC, rgpot.LammpsPot, rgpot.GromacsPot, rgpot.OpenMMPot,
-  rgpot.EMTPot, rgpot.MEAMPot
+  rgpot.EMTPot, rgpot.MEAMPot, rgpot.XTBDlopen
 - Inputs :: none.
 - Units :: none.
 - Outputs :: a dict with the keys =reentrancy= (="shared"=,
@@ -2278,6 +2278,10 @@ rgpot.XTBDlopen(engine_path='', method='GFN2-xTB', accuracy=1.0, electronic_temp
   Calling it with =positions=, =atom_types= and =box= returns
   =(energy, forces, variance)= as in the conventions.
   Calls on one object are serialized.
+  The molecule is open: a call does not read =box=, and =caps()= reports
+  =periodic= and =stress= false.
+  For GFN1-xTB or GFN2-xTB on a periodic cell use a =potserv= that has tblite,
+  as =TBLiteGFN1= or =TBLiteGFN2=, with =rgpot.ase.RgpotRpcCalculator=.
 - Errors :: an unknown =method= raises =ValueError=.
   No engine library, an ABI mismatch, a failed create, or =scc_rescue= false
   with an engine that cannot switch the rescue off raise =RuntimeError=.
