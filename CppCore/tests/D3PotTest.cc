@@ -424,12 +424,15 @@ TEST_CASE("D3Pot answers its last system after it refused another one",
   rgpot::D3Pot pot;
   const double want = std::get<0>(pot(water, atmtypes, box));
 
-  AtomMatrix one_point(2, 3);
+  // Two atoms on one point stop at D3Pot's own check. These pass it, and the
+  // library refuses them.
+  AtomMatrix too_close(2, 3);
   for (size_t j = 0; j < 3; ++j) {
-    one_point(0, j) = one_point(1, j) = 0.0;
+    too_close(0, j) = too_close(1, j) = 0.0;
   }
+  too_close(1, 0) = 1e-10;
   const std::vector<int> pair{8, 1};
-  REQUIRE_THROWS_AS(pot(one_point, pair, box), std::runtime_error);
+  REQUIRE_THROWS_AS(pot(too_close, pair, box), std::runtime_error);
 
   CHECK_THAT(std::get<0>(pot(water, atmtypes, box)), WithinAbs(want, 1e-14));
 }
