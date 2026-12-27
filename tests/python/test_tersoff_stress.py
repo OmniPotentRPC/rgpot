@@ -269,6 +269,9 @@ def test_tersoff_stress_one_vs_n_threads(kind: str) -> None:
 
 
 @pytest.mark.thread_unsafe
+# Each pass starts two interpreters, which is slow under ThreadSanitizer. The
+# parallel job's five repeats use up much of the 180 s pytest timeout.
+@pytest.mark.iterations(1)
 @pytest.mark.skipif(not rgpot.has_fortran_pots, reason="no TersoffPot in this build")
 def test_tersoff_stress_thread_setting_determinism_smoke() -> None:
     """Smoke-test determinism when thread settings differ across subprocesses."""
