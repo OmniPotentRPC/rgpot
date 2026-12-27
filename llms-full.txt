@@ -46303,6 +46303,8 @@ It read the lists of a request more than once, and refused a Hessian-vector prod
 `potserv` with `LJ` or `LJCluster` applies the `lj` arm of `configure`.
 A `switchWidth` of 0 on the wire keeps the switch of the pot being replaced, including on the instances that serve calls at once.
 
+The list of backends in the refusal of `configure` names `LJCluster`, which takes the `lj` arm now.
+
 A `potserv` that computes several calls at once now answers `calculateHessian`.
 The pooled server had forwarded the Hessian-vector product but left the dense Hessian unimplemented.
 
