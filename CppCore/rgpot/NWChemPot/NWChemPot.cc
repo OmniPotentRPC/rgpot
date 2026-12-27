@@ -491,6 +491,7 @@ const std::vector<double> &NWChemPot::hessianAt(const ForceInput &in) const {
     throw std::runtime_error(std::string("NWChem engine failed: ") +
                              res.message);
   }
+  detail::noteEngineMessage("nwchemc", res.message);
   constexpr double to_ev_per_angstrom2 =
       HARTREE_TO_EV / (BOHR_TO_ANGSTROM * BOHR_TO_ANGSTROM);
   for (double &value : matrix)

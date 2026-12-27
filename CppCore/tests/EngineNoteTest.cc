@@ -146,6 +146,30 @@ TEST_CASE("NWChemPot shows each note once and no plain ok", "[note][nwchem]") {
           "rgpot: nwchemc: another note\n");
 }
 
+TEST_CASE("NWChemPot shows the note of a Hessian once", "[note][nwchem]") {
+  auto pot = potential(
+      [](::PotentialConfig::Builder &config) { config.initNwchem(); });
+  std::array<double, 6> positions{0.0, 0.0, 0.0, 0.0, 0.0, 3.0};
+  const std::array<int, 2> numbers{29, 29};
+  const std::array<double, 9> box{20.0, 0.0, 0.0, 0.0, 20.0,
+                                  0.0,  0.0, 0.0, 20.0};
+  std::array<double, 36> matrix{};
+  const auto hessians = [&] {
+    for (int call = 0; call < 5; ++call) {
+      // The Hessian of the last geometry is kept, so move an atom to make the
+      // engine calculate it again.
+      positions[5] += 0.01;
+      pot->hessianImpl(
+          {numbers.size(), positions.data(), numbers.data(), box.data()},
+          matrix.data());
+    }
+  };
+  RestoreEnv note("RGPOT_FAKE_ENGINE_NOTE", nullptr);
+  REQUIRE(stderrOf(hessians).empty());
+  note.set("ok (Hessian note)");
+  REQUIRE(stderrOf(hessians) == "rgpot: nwchemc: ok (Hessian note)\n");
+}
+
 TEST_CASE("CPMDPot shows the note of both its calls once", "[note][cpmd]") {
   const auto cpmd = [](::PotentialConfig::Builder &config) {
     config.initCpmd().setFunctional("BLYP");
