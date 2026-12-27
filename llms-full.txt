@@ -16901,6 +16901,8 @@ Windows DLL keeps its export mechanism and links the archive as it is.
 The build partial-links every member of
 `librgpot_core.a` into one object and makes every global of it local except the names in `scripts/abi_core_baseline.txt`, and those in `scripts/abi_core_rpc_baseline.txt`
 when rpc is on (`scripts/rust_core_public_object.py`).
+That link also dissolves the COMDAT groups of the C++ code in the archive.
+The final link then keeps the inline functions that `librgpot` refers to.
 `librgpot` links that object, so it exports 134 `rgpot_*` symbols, or 142 with
 rpc: the 80 of the C++ side and the 54 (or 62) of the core.
 Two of the C++ side's are `rgpot_builtin_muller_brown_new` and
@@ -46362,6 +46364,8 @@ down.
 The Rust, C and C++ RPC clients take many geometries, or many Hessian-vector products, in one call: `RpcClient::calculate_batch` and `calculate_hvp_batch`, `rgpot_rpc_calculate_batch` and `rgpot_rpc_calculate_hvp_batch`, and the methods of the same names on `rgpot::RpcClient`. A batch pays for one round trip. On one machine 64 geometries of 5 atoms take about 11 microseconds each instead of 45, with the same energies and forces. Any server that serves single calls serves a batch. The C ABI minor is 12.
 
 The Rust and C RPC client (`RpcClient`, `rgpot_rpc_calculate`, `rgpot::RpcClient`) keeps its connection between calls. It opened a new one, and asked the server for its capabilities again, for every call. A call finds out by itself that the server restarted and connects again; a connection that breaks during a call fails that call only. Several threads may use one client at the same time, and the methods of `RpcClient` take `&self`.
+
+A shared `librgpot` with the Rust core no longer loses C++ standard library functions that the core's EAM bridge uses too. Depending on the compiler, the link stopped, or a call crashed: `LJPot` and the in-process GROMACS and OpenMM potentials ended with a segmentation fault on a cell too thin for the cutoff, where they raise `ValueError`.
 
 A client of `rgpot_rpc_server_start` gets the message of the potential when an evaluation fails, such as "LJPot force is undefined for coincident atoms".
 It got only "potential callback returned an error", while `potserv` and a call in process gave the reason.

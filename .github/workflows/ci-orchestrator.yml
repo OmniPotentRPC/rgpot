@@ -613,7 +613,7 @@ jobs:
           rustup toolchain install "${msrv}" --profile minimal
           export RUSTUP_TOOLCHAIN="${msrv}"
           rustc -V | grep -F "rustc ${msrv}."
-          uv run --no-project --with pytest pytest -q tests/test_build_rust_core.py
+          uv run --no-project --with pytest pytest -q tests/test_build_rust_core.py tests/test_rust_core_public_object.py
           meson setup bbdir \
             -Dwith_tests=true \
             -Dwith_eam_table=true \
