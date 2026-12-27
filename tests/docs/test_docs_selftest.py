@@ -354,6 +354,20 @@ class PlantedBrokenExamples(unittest.TestCase):
             info = doccheck.build_info(build, ROOT)
         self.assertIn("-DRGPOT_HAS_CACHE=TRUE", info.cpp_flags)
 
+    def test_cpp_flags_reach_a_bundled_dispersion_library(self):
+        with tempfile.TemporaryDirectory(prefix="doccheck-build-") as tmp:
+            build = Path(tmp).resolve()
+            commands = [
+                {"directory": str(build), "file": "../CppCore/tests/CxxLayoutTest.cc",
+                 "arguments": ["c++", "-DA_TEST", "-c", "../CppCore/tests/CxxLayoutTest.cc"]},
+                {"directory": str(build), "file": "../CppCore/rgpot/D3Pot/D3Pot.cc",
+                 "arguments": ["c++", "-DA_SOURCE", "-Isub/s-dftd3/include", "-c",
+                               "../CppCore/rgpot/D3Pot/D3Pot.cc"]},
+            ]
+            (build / "compile_commands.json").write_text(json.dumps(commands), encoding="utf-8")
+            info = doccheck.build_info(build, ROOT)
+        self.assertEqual(info.cpp_flags, ["-DA_TEST", f"-I{build / 'sub/s-dftd3/include'}"])
+
     def test_link_dirs_from_elf_and_mach_o_libraries(self):
         with tempfile.TemporaryDirectory(prefix="doccheck-build-") as tmp:
             build = Path(tmp).resolve()
