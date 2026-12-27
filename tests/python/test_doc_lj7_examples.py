@@ -18,6 +18,7 @@ here tests thread safety and dual annealing takes seconds, so
 
 from __future__ import annotations
 
+import os
 import re
 from pathlib import Path
 
@@ -89,6 +90,10 @@ def test_local_search_ends_in_the_minimum_of_the_tutorial() -> None:
     assert energy > _global_minimum() + 0.5
 
 
+@pytest.mark.skipif(
+    "TSAN_OPTIONS" in os.environ,
+    reason="ThreadSanitizer needs about the whole pytest timeout for dual annealing",
+)
 def test_dual_annealing_reaches_the_global_minimum() -> None:
     start = _start()
     scratch = _atoms(start)
