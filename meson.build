@@ -312,6 +312,7 @@ endif
 
 # Match the active C++ standard library (libc++ or libstdc++) on Unix hosts.
 _cxx_rt_flag = ''
+_cxx_rt_deps = []
 if host_system != 'windows'
     if _libcpp_ver != ''
         _cxx_rt_dep = cppc.find_library('c++', required: false)
@@ -356,7 +357,8 @@ int main(void) { return rocksdb_options_create() == nullptr; }
         endif
     endif
     if _cxx_rt_dep.found()
-        _deps += [_cxx_rt_dep]
+        _cxx_rt_deps += [_cxx_rt_dep]
+        _deps += _cxx_rt_deps
     endif
 endif
 
@@ -1063,7 +1065,20 @@ endif
 #
 # The crate's static library, linked into librgpot.
 rgpot_core_public_obj = []
+# The archive for the targets that link rgpot. librgpot and the archives it
+# is made of take nothing from it, so it stays out of _deps until those are
+# declared (CppCore/meson.build): their dependencies are what meson writes
+# into rgpot.pc, with the path of the build tree.
+rgpot_core_deps = []
+# A shared librgpot has the crate's C ABI in it, outside Windows. The other
+# builds install the archive, and rgpot.pc names it.
+rgpot_core_archive_installed = false
 if get_option('with_rust_core')
+    rgpot_core_archive_installed = not meson.is_subproject() and (
+        get_option('default_library') != 'shared'
+        or host_system == 'windows'
+        or get_option('with_rpc_client_only')
+    )
     # The header is a stamp. A dependency that lists it as a source makes
     # every target that uses the dependency wait for cargo, and meson does
     # not hand it to ar, as it would the archive: a static library takes
@@ -1103,12 +1118,24 @@ if get_option('with_rust_core')
         build_always_stale: true,
         build_by_default: true,
         console: true,
+        install: rgpot_core_archive_installed,
+        install_dir: [get_option('libdir'), false],
+        install_tag: ['devel', false],
     )
+    # Thread and dl libraries needed by the Rust runtime
+    thread_dep = dependency('threads')
+    dl_dep = cppc.find_library('dl', required: false)
+
+    # The archive holds C++ objects too, and a C program is linked with no
+    # C++ runtime of its own. What the archive needs comes after it: a
+    # linker run with --as-needed drops a library nothing before it uses.
     _rust_link = [rgpot_rust_target[0].full_path()]
     rgpot_rust_lib = declare_dependency(
         sources: [rgpot_rust_target[1]],
         link_args: _rust_link,
+        dependencies: [thread_dep, dl_dep, m_dep] + _cxx_rt_deps,
     )
+    rgpot_core_deps += [rgpot_rust_lib]
     _rust_target_dir = meson.current_build_dir() / 'cargo-target' / _cargo_profile_dir
 
     # A shared librgpot exports rgpot-core's public C ABI and nothing else
@@ -1147,11 +1174,7 @@ if get_option('with_rust_core')
         ]
     endif
 
-    # Thread and dl libraries needed by the Rust runtime
-    thread_dep = dependency('threads')
-    dl_dep = cppc.find_library('dl', required: false)
-
-    _deps += [rgpot_rust_lib, thread_dep, dl_dep]
+    _deps += [thread_dep, dl_dep]
 
     # The C ABI is checked on the archive cargo writes. The exports of the
     # shared library are rgpot_so_exports (CppCore/meson.build).
@@ -1324,6 +1347,7 @@ if not meson.is_subproject() and get_option('with_tests')
     if _install_py.found() and _install_meson.found()
         _installed_targets = []
         foreach _tgt_name : [
+            'rgpot_rust_target',
             'rgpot_mpi_lib',
             'gen_rpc',
             'pot_bridge',
@@ -1414,6 +1438,33 @@ if not meson.is_subproject() and get_option('with_tests')
                 ],
                 depends: _installed_targets,
                 kwargs: _rt_kw['installed_run_paths'],
+            )
+        endif
+        _consumer_pkg_config = find_program('pkg-config', required: false)
+        if (
+            host_system == 'linux'
+            and get_option('with_rust_core')
+            and not get_option('with_rpc_client_only')
+            and _consumer_pkg_config.found()
+        )
+            test(
+                'installed_c_consumer',
+                _install_py,
+                args: [
+                    files(
+                        'CppCore/tests/check_installed_c_consumer.py',
+                        'rgpot-core/tests/c/installed_consumer.c',
+                    ),
+                    get_option('prefix') / get_option('libdir'),
+                    get_option('prefix'),
+                    meson.project_build_root(),
+                    _consumer_pkg_config.full_path(),
+                    meson.get_compiler('c').cmd_array(),
+                    '--',
+                    _install_meson.full_path(),
+                ],
+                depends: _installed_targets,
+                kwargs: _rt_kw['installed_c_consumer'],
             )
         endif
     endif

@@ -1,6 +1,15 @@
 @PACKAGE_INIT@
 
 include(CMakeFindDependencyMacro)
+# A project in C alone has no C++ linker, and FindOpenMP gives it no C++
+# target.
+if("@RGPOT_CONFIG_NEEDS_CXX@")
+  get_property(_rgpot_languages GLOBAL PROPERTY ENABLED_LANGUAGES)
+  if(NOT "CXX" IN_LIST _rgpot_languages)
+    enable_language(CXX)
+  endif()
+  unset(_rgpot_languages)
+endif()
 if(@RGPOT_WITH_RPC@)
   find_dependency(CapnProto)
 endif()
