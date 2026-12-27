@@ -35,7 +35,11 @@ import qsc_oracle as oracle  # noqa: E402
 # builds its own 50-digit context, so the values do not depend on the
 # thread, but the race is in the interpreter. The marker runs these tests
 # on one thread. It does not skip them.
-pytestmark = pytest.mark.thread_unsafe
+#
+# iterations(1) runs each test once in that job. The values are the same on
+# every run, and a Python without the C _decimal module needs about 20 times
+# as long for the 50-digit arithmetic.
+pytestmark = [pytest.mark.thread_unsafe, pytest.mark.iterations(1)]
 
 DATA = _ROOT / "CppCore" / "tests" / "data" / "qsc"
 REL_TOL = 1.0e-12
