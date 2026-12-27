@@ -429,12 +429,14 @@ MACHO_MAGICS = frozenset(
         "cafebabf",
     )
 )
+# Mangled names, because not every nm demangles: cctools nm has no -C.
+# Mach-O adds one more leading underscore. std::uint64_t is unsigned long (m)
+# on LP64 Linux and unsigned long long (y) on macOS.
 GENERATION_SYMBOL_RE = re.compile(
-    r" (rgpot::nlist::Neighbours::(?:"
-    r"nextGeneration\(\)"
-    r"|assignGeneration\(\) const"
-    # std::uint64_t is unsigned long on LP64 Linux, unsigned long long on macOS.
-    r"|exchangeGenerationCounter\(unsigned long(?: long)?\)"
+    r" _?(_ZNK?5rgpot5nlist10Neighbours(?:"
+    r"14nextGenerationEv"
+    r"|16assignGenerationEv"
+    r"|25exchangeGenerationCounterE[my]"
     r"))$"
 )
 
@@ -453,8 +455,8 @@ def nm_command(lib: Path, fmt: str) -> list[str]:
     if fmt == "macho":
         # Mach-O has no separate dynamic table: the external defined
         # symbols are the ones a dylib exports.
-        return ["nm", "-g", "-U", "-C", str(lib)]
-    return ["nm", "-D", "--defined-only", "--demangle", str(lib)]
+        return ["nm", "-g", "-U", str(lib)]
+    return ["nm", "-D", "--defined-only", str(lib)]
 
 
 def defined_generation_symbols(lib: Path, fmt: str) -> list[str]:

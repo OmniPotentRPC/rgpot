@@ -917,6 +917,9 @@ jobs:
           cache: true
           environments: devbld
           activate-environment: devbld
+      # The EAM table tests load linkcell at run time.
+      - name: Build the linkcell and minimage runtimes
+        uses: ./.github/actions/linkcell
       - name: Check shared Rust dependency versions
         run: python3 scripts/check_rust_dependency_versions.py
       - name: Install cargo-nextest
