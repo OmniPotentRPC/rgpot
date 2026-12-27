@@ -35,11 +35,17 @@ thread_local std::string g_last_open_error;
 // in a separate RocksDB namespace. The key is one version byte and the 64-bit
 // hash in little-endian order, so its width and byte order do not depend on
 // the platform.
+//
+// The version also goes up when a change alters the answers of many
+// potentials at once, since several of them have no kernel version of their
+// own. Version 3 leaves behind the energies that version 2 stored for two
+// atoms on one point, which every potential now refuses.
+constexpr unsigned char storage_key_version = 3;
 constexpr size_t storage_key_bytes = 1 + sizeof(uint64_t);
 
 std::array<char, storage_key_bytes> storage_key(const KeyHash &key) {
   std::array<char, storage_key_bytes> bytes{};
-  bytes[0] = 2;
+  bytes[0] = static_cast<char>(storage_key_version);
   for (size_t i = 0; i < sizeof(uint64_t); ++i) {
     bytes[1 + i] = static_cast<char>((key.hash >> (8 * i)) & 0xffU);
   }

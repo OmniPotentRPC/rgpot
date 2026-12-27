@@ -132,6 +132,8 @@ The key is a fixed 64-bit hash, stored as one version byte followed by eight
 little-endian bytes.
 The key layout does not depend on the width of =size_t= on the host.
 Keys written on a 64-bit little-endian host keep their bytes.
+The version byte goes up when results of earlier builds must not be served.
+Their entries stay in the directory and are not read again.
 
 The database has no size cap and never evicts on its own.
 Its size is bounded by the number of distinct geometries that the caller
