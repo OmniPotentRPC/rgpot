@@ -1,0 +1,16 @@
+.. index:: pair: page; Deprecated List
+.. _doxid-deprecated:
+
+Deprecated List
+===============
+
+.. list-table::
+	:widths: 20 80
+
+	*
+		- Member :ref:`rgpot::teamSize <doxid-namespacergpot_1a21c127107fc361f3ac37c2054a9c75eb>` (std::size_t n)
+
+		- :target:`doxid-deprecated_1_deprecated000001` Use teamSize(n, from, team) with explicit threshold and :ref:`TeamFrom <doxid-structrgpot_1_1_team_from>`
+		  
+		  :target:`doxid-deprecated_1_deprecated000002` Use teamSize(n, from, team) with explicit threshold and :ref:`TeamFrom <doxid-structrgpot_1_1_team_from>`
+

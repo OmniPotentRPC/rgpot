@@ -115,7 +115,7 @@ Spin multiplicity 2S + 1.
 
 	int nprocs = 1
 
-Processes for ``pal nprocs``. Above 1 ORCA starts its own MPI ranks.
+Processes for ``pal :ref:`nprocs <doxid-structrgpot_1_1_o_r_c_a_config_1a27d919ead1de9b8023b2dc9ee595bd06>```. Above 1 ORCA starts its own MPI ranks.
 
 .. index:: pair: variable; maxcore_mb
 .. _doxid-structrgpot_1_1_o_r_c_a_config_1a0bd8ccd02c0108a072526936308a2e5d:

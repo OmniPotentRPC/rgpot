@@ -40,7 +40,7 @@ Detailed Documentation
 
 Where the weights of a ``.pt2`` came from, and their digest.
 
-Built from the package metadata, as UmaContract is. Every field is optional: packages exported before these keys report all of them absent and load as before. ``scripts/export_uma_aoti.py`` writes
+Built from the package metadata, as :ref:`UmaContract <doxid-structrgpot_1_1_uma_contract>` is. Every field is optional: packages exported before these keys report all of them absent and load as before. ``scripts/export_uma_aoti.py`` writes
 
 * ``checkpoint_source`` : ``cli`` (``--checkpoint``), ``env`` (``RGPOT_UMA_CHECKPOINT``) or ``hf`` (downloaded for ``--model``);
 

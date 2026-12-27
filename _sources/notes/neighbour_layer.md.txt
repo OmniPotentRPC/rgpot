@@ -16,15 +16,16 @@ gathering fields out of a struct. LAMMPS Kokkos already stores neighbours
 as a Kokkos view of indices plus a per-atom count
 ([neigh_list_kokkos.h](https://raw.githubusercontent.com/lammps/lammps/develop/src/KOKKOS/neigh_list_kokkos.h)).
 Vesin returns parallel arrays of pairs, shifts, distances and vectors, and
-records which device owns them (`third_party/vesin/vesin.h`,
+records which device owns them ([vesin.h](https://github.com/Luthaf/vesin/blob/master/vesin/include/vesin.h),
 `VesinNeighborList`). Freud stores query index, point
 index and a flat distance array
 ([NeighborList.h](https://raw.githubusercontent.com/glotzerlab/freud/main/freud/locality/NeighborList.h)).
 An array of pair structs would fight those consumers.
 
-Half and full lists follow vesin's rule, including the self-image test
-that drops a negative shift of an atom with itself
-(`third_party/vesin/vesin-single-build.cpp`, the `options.full` branch).
+Half and full lists follow vesin's rule. Of the images `S` and `-S` of an
+atom with itself, a half list keeps the one whose three shifts have a
+positive sum, and for a sum of zero the one whose last nonzero shift is
+positive (`keep_half` in `NeighbourList.cc`).
 A half list is the default in LAMMPS
 ([neigh_request.h](https://raw.githubusercontent.com/lammps/lammps/develop/src/neigh_request.h)
 sets `half` and can derive a half list from a full one) and in HOOMD
@@ -321,12 +322,8 @@ The list `LJPot` keeps is a `Neighbours`, whose arrays keep their capacity.
 
 Stillinger-Weber and Tersoff use this layer for `Auto` as well as
 `Stored` and `Stream`. Bonds are gathered for one atom at a time, sorted
-by neighbour index, then discarded. That order is not the old
-`orderedPairs` walk, so one thread is not bit-identical to it. On a
-distorted 216-atom diamond the largest absolute difference was
-`3.4e-13` for Stillinger-Weber and `3.3e-16` for Tersoff. Morse and ZBL
-use the same half-list. The old `PairListCache` and its private cell
-walk are gone.
+by neighbour index, then discarded. Morse and ZBL use the same
+half-list.
 EMT now follows the same OpenMP threshold as this layer: below
 `rgpot::kTeamMinAtoms` (8192 atoms by default) it stays on one thread,
 and from `rgpot::kTeamMinAtoms` up it
@@ -462,7 +459,7 @@ The neighbour mode is `Auto`, which stored the list at every size in the
 first table. A time is the median of five runs of at least 0.2 s, in
 microseconds per call. Both builds are the Meson release build of the
 pixi `devbld` environment with GCC 14.3.0, on the eight cores above under
-`taskset -c 0-7`. Before is 47c46f97 and after is 2703f77a, which had
+`taskset -c 0-7`. Before is acf0a8b5 and after is d1f0a206, which had
 one threshold for every call;
 [Per-potential thresholds](#per-potential-thresholds) gives the
 thresholds that replaced it.
@@ -700,7 +697,7 @@ EAM and ZBL on the calling thread too, where from 8192 atoms up a team
 of two took 0.92 to 1.00 of one thread with row sums for EAM and 0.95
 to 0.98 for ZBL.
 
-From `kTeamMinAtoms` up one thread sums by rows too, where 424629e5
+From `kTeamMinAtoms` up one thread sums by rows too, where 65acf9f0
 sums directly below 8192 atoms. Against the direct sums of one thread,
 at every size scanned from `kTeamMinAtoms` up, that took:
 
@@ -767,8 +764,8 @@ with row sums.
 (before-and-after-the-thresholds)=
 ### Before and after the thresholds
 
-Against 424629e5, on the clusters, neighbour mode, build and cores of
-the thread-count table: before is 424629e5, with one threshold of 8192
+Against 65acf9f0, on the clusters, neighbour mode, build and cores of
+the thread-count table: before is 65acf9f0, with one threshold of 8192
 atoms, and after has the counts above. Each pass ran both builds in
 turn, a process per potential and build that runs the sizes in turn and
 each size on 1, 2, 4 and 8 threads. A time is the median of three pass
@@ -832,11 +829,11 @@ On 8 threads every potential now opens a team below 8192 atoms, from its
 of its time before, the least for Tersoff and SW at 4000 atoms and the
 most for SW at 38. SW at 4000 atoms took 431 µs per call, against 2042
 µs before and the 469 µs that the thread-count table gave the team of
-47c46f97. On 4 threads the same sizes took 0.35 to 0.85 of the time
+acf0a8b5. On 4 threads the same sizes took 0.35 to 0.85 of the time
 before, but for Sutton-Chen at 80 atoms. On 2 threads SW opens a team
 from 112 atoms and Tersoff from 80, and from there to 4000 atoms they
 took 0.63 to 0.82 of the time before. The other potentials open no team
-of two: at 10000 atoms, where 424629e5 opens one, LJ, the LJ cluster,
+of two: at 10000 atoms, where 65acf9f0 opens one, LJ, the LJ cluster,
 Morse and Sutton-Chen took 0.80 to 0.93 of the time before on 2
 threads, and ZBL and EAM 1.000 and 1.028 times, within the passes
 before, 992 to 1021 µs and 10142 to 10762 µs.
@@ -858,7 +855,7 @@ give up the sizes at which the team of eight won, so Sutton-Chen keeps
 its count of 64.
 
 On one thread, from its `kTeamMinAtoms` to 4000 atoms, a call sums by
-rows, where 424629e5 sums directly, and took 0.95 to 1.12 times its
+rows, where 65acf9f0 sums directly, and took 0.95 to 1.12 times its
 time before: at most 0.98 times for the LJ cluster, 1.00 for LJ, 1.02
 for EAM, 1.03 for Sutton-Chen, 1.05 for Morse and Tersoff, 1.07 for ZBL
 and 1.12 for SW. Below `kTeamMinAtoms` both builds sum directly on any
@@ -877,9 +874,9 @@ took up to 2.08 times the median: EAM at 55 atoms on 8 threads took
 15.9 to 34.1 µs, with a median of 16.4, and SW at 10000 atoms 1020 to
 2078 µs, with a median of 1090.
 
-In `Stream` mode at 10000 atoms, with 47c46f97 in the same three passes:
+In `Stream` mode at 10000 atoms, with acf0a8b5 in the same three passes:
 
-| potential | 1 thread, 47c46f97 | 1 thread, before | 1 thread, after | 8 threads, 47c46f97 | 8 threads, before | 8 threads, after |
+| potential | 1 thread, acf0a8b5 | 1 thread, before | 1 thread, after | 8 threads, acf0a8b5 | 8 threads, before | 8 threads, after |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
 | LJ | 31116 | 50760 | 32602 | 18585 | 12281 | 10784 |
 | LJ cluster | 86509 | 150759 | 86697 | 19671 | 19507 | 16116 |
@@ -891,10 +888,10 @@ In `Stream` mode at 10000 atoms, with 47c46f97 in the same three passes:
 
 One thread took 0.49 to 0.70 of the time before for the two-body
 potentials and EAM, which evaluate each pair once on one thread again,
-and 0.88 to 1.00 times the time of 47c46f97, but 1.05 times for LJ.
+and 0.88 to 1.00 times the time of acf0a8b5, but 1.05 times for LJ.
 Three more passes timed the after build with `--team-from none`, which
-sums directly on the half walk as 47c46f97 did and gave its bits on all
-five: LJ took 0.98 of the time of 47c46f97 that way and 1.05 times with
+sums directly on the half walk as acf0a8b5 did and gave its bits on all
+five: LJ took 0.98 of the time of acf0a8b5 that way and 1.05 times with
 its own row sums, 1.07 times its direct sums. Morse, ZBL and the LJ
 cluster took 0.80 to 0.89 of their direct time with row sums, and EAM
 0.97. On all five the direct sums gave other bits than the rows, which
@@ -905,7 +902,7 @@ and stayed within 1% of the time before on one thread.
 On 8 threads after took 0.80 to 0.88 of the time before for LJ, the LJ
 cluster and ZBL, 0.97 for EAM, and 0.87 to 1.04 for Morse, SW and
 Tersoff, whose fastest passes were within 1% of those before. That is
-0.21 to 0.92 of the time of 47c46f97. 47c46f97 moved the energy of all
+0.21 to 0.92 of the time of acf0a8b5. acf0a8b5 moved the energy of all
 16 frames on 8 threads for every potential but ZBL. LJ and EAM gave
 other bits than before, the same on every thread count, and the others
 the bits of before.
@@ -929,6 +926,50 @@ here and walk them the same way in both builds, with the same bits, and
 took 0.96 to 1.02 times the time before on one thread and 0.98 to 1.06
 times on 8, where the fastest pass after took 0.97 to 1.02 times the
 fastest before.
+
+### Loops beside the layer
+
+Three loops do not read this layer. `visitInclusiveHalfImages` bins an
+orthogonal cell itself when the cutoff reaches past half a face.
+`LJClusterPot` walks every pair of a cluster that fits inside the cutoff.
+`EMTPot` holds the Asap list. `pair_loop_bench` times each of them
+against the layer on the same eight frames, with the same work on both
+sides, and exits with 1 when the two sides differ. Above 1 in the last
+column the own loop is the faster one.
+
+One thread of an Intel Xeon Platinum 8358 at 2.60 GHz, g++ 15.2.0,
+`--buildtype=release`, linkcell 0c04491. A time is the median of seven
+runs in microseconds per call. The slab is one fcc cell thick and
+periodic on every axis.
+
+| own loop | system | atoms | own (us) | layer (us) | layer / own |
+| --- | --- | ---: | ---: | ---: | ---: |
+| image bins | fcc cube, cutoff 15 | 32 | 2515 | 29015 | 11.5 |
+| image bins | fcc cube, cutoff 15 | 256 | 24705 | 231834 | 9.38 |
+| image bins | fcc cube, cutoff 15 | 4000 | 962847 | 2791505 | 2.90 |
+| image bins | fcc slab, cutoff 2.5 | 32 | 64.1 | 120 | 1.88 |
+| image bins | fcc slab, cutoff 2.5 | 256 | 3282 | 901 | 0.274 |
+| image bins | fcc slab, cutoff 2.5 | 4000 | 52353 | 11975 | 0.229 |
+| direct walk | cluster, stored list | 13 | 0.405 | 0.799 | 1.97 |
+| direct walk | cluster, stored list | 55 | 6.24 | 12.7 | 2.04 |
+| direct walk | cluster, stored list | 147 | 43.2 | 88.4 | 2.05 |
+| direct walk | cluster, stored list | 923 | 1718 | 3387 | 1.97 |
+| direct walk | cluster, stream | 13 | 0.406 | 9.18 | 22.6 |
+| direct walk | cluster, stream | 55 | 6.24 | 59.7 | 9.57 |
+| direct walk | cluster, stream | 147 | 43.2 | 370 | 8.57 |
+| direct walk | cluster, stream | 923 | 1718 | 14109 | 8.22 |
+| Asap list | copper, list built | 256 | 493 | 1166 | 2.37 |
+| Asap list | copper, list built | 864 | 1521 | 3408 | 2.24 |
+| Asap list | copper, list built | 4000 | 5831 | 15368 | 2.64 |
+| Asap list | copper, list held | 256 | 26.4 | 69.2 | 2.62 |
+| Asap list | copper, list held | 864 | 87.4 | 233 | 2.67 |
+| Asap list | copper, list held | 4000 | 423 | 1109 | 2.62 |
+
+The bins visit a pair of atoms once for all of its images, which pays
+while the cutoff is several cell edges long. On the slab the linkcell
+rows are about four times faster from 256 atoms on. The layer takes twice
+the time of the direct walk with a stored list, and 2.2 to 2.7 times that
+of the Asap list.
 
 ## Reproduce
 
@@ -1002,9 +1043,12 @@ Resident set, kB, for the runs that printed one:
 call in that process. Meson builds the same program as the
 `classical_scaling_bench` benchmark.
 
+`pair_loop_bench` prints the table of the loops beside the layer, and
+`--parts images,cluster,emt` chooses its rows. Pin it to one core.
+
 `thread_count_bench` prints the thread-count tables, a line per
 potential, size and thread count, and Meson builds it as the
-`thread_count_bench` benchmark. The old build is 47c46f97 with
+`thread_count_bench` benchmark. The old build is acf0a8b5 with
 `CppCore/tests/thread_count_bench.cc` and its Meson target added. The
 first table is, on each build,
 
@@ -1030,7 +1074,7 @@ any thread count above one. `--cutoff` sets the cutoff of LJ, the LJ
 cluster and Morse. The first table of
 [Before and after the thresholds](#before-and-after-the-thresholds) is
 the loop above with `--threads 1,2,4,8`, its stream table takes
-`--mode stream --sizes 10000` on 47c46f97 as well, and the LJ cluster at
+`--mode stream --sizes 10000` on acf0a8b5 as well, and the LJ cluster at
 100000 atoms takes `--frames 2 --runs 3`.
 
 `morse_omp_bench` (`CppCore/tests/morse_omp_bench.cc`, Meson benchmark

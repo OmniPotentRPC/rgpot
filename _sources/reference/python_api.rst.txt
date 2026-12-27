@@ -1,3 +1,5 @@
+.. Written by meerkat from python_api.org
+
 
 
 Python API
@@ -67,9 +69,9 @@ way.
   Values are copied into int32.
 
 - The energy is eV, forces are
-  eV/Angstrom and equal minus the gradient, and stress is eV/Angstrom\ :sup:`3`\.
+  eV/Angstrom and equal minus the gradient, and stress is eV/Angstrom^3.
 
-- The variance is eV\ :sup:`2`\; kernels that do not estimate one return 0.0.
+- The variance is eV^2; kernels that do not estimate one return 0.0.
 
 - Returned arrays are new float64 (or int32) C-contiguous NumPy arrays owned by
   the caller.
@@ -396,6 +398,8 @@ Errors
 
 Inputs
     two compatible unit-expression strings.
+    The table of accepted spellings, with those whose letter case counts, is in
+    :doc:`Architecture reference <architecture>`.
 
 Units
     the returned factor converts a value in ``from_unit`` to ``to_unit``.
@@ -502,7 +506,7 @@ Inputs
 
 Units
     positions and box in Angstrom; energy eV; forces eV/Angstrom;
-    variance eV\ :sup:`2`\ from the model uncertainty, else eV\ :sup:`2`\ per Angstrom squared.
+    variance eV^2 from the model uncertainty, else eV^2 per Angstrom squared.
 
 Outputs
     the tuple ``(energy, forces, variance)`` of
@@ -534,7 +538,7 @@ Inputs
 
 Units
     positions and box in Angstrom; energy eV; forces eV/Angstrom;
-    variance eV\ :sup:`2`\ from the model uncertainty, else eV\ :sup:`2`\ per Angstrom squared.
+    variance eV^2 from the model uncertainty, else eV^2 per Angstrom squared.
 
 Outputs
     a tuple ``(energy, forces, variance)``: a float, a ``(N, 3)`` float64
@@ -737,7 +741,7 @@ Inputs
     crossing of the 12-6 term.
     ``switch_width`` 0 keeps the shifted truncation.
     A positive
-    ``switch_width`` replaces the shift with the C\ :sup:`2`\ quintic switch over ``[cutoff - switch_width, cutoff]``.
+    ``switch_width`` replaces the shift with the C^2 quintic switch over ``[cutoff - switch_width, cutoff]``.
     Atom types are read but the kernel does not use them; every atom is the same
     species.
 
@@ -746,6 +750,9 @@ Units
 
 Outputs
     a periodic Lennard-Jones potential.
+    While twice the cutoff is at most every face spacing, each partner contributes
+    its minimum image.
+    A narrower face sums every periodic image inside the cutoff.
     ``evaluate`` returns the stress only when ``compute_stress`` is true.
     It has an analytic Hessian-vector product: ``has_analytic_hvp()`` is true.
 
@@ -772,7 +779,7 @@ Outputs
     The cell is read but does not fold pair vectors, so the energy does not depend
     on ``box``.
     ``caps()`` reports ``periodic`` false and ``stress`` true.
-    ``evaluate`` returns the Cauchy stress, in eV/Angstrom\ :sup:`3`\, when ``compute_stress``
+    ``evaluate`` returns the Cauchy stress, in eV/Angstrom^3, when ``compute_stress``
     is true and the cell volume is positive, and ``stress`` ``None`` otherwise.
 
 Errors
@@ -797,8 +804,12 @@ Units
 
 Outputs
     a periodic shifted Morse pair potential on an orthogonal or sheared
-    cell (on a diagonal cell only axes with a positive diagonal entry wrap, and
-    each distinct atom pair contributes at most one minimum image).
+    cell.
+    While twice the cutoff is at most every face spacing, each partner contributes
+    its minimum image.
+    A narrower face sums every periodic image inside the cutoff, including an
+    atom's own lattice translations.
+    On a diagonal cell only axes with a positive diagonal entry wrap.
     ``evaluate`` returns the stress only when ``compute_stress`` is true.
     It has an analytic Hessian-vector product: ``has_analytic_hvp()`` is true.
 
@@ -931,7 +942,7 @@ Inputs
 
 Units
     energy eV, lengths Angstrom, forces
-    eV/Angstrom, stress eV/Angstrom\ :sup:`3`\.
+    eV/Angstrom, stress eV/Angstrom^3.
 
 Outputs
     the modified embedded-atom potential of
@@ -1039,7 +1050,7 @@ Errors
 
 Inputs
     none.
-    The kernel ignores ``atom_types`` and treats every atom as silicon.
+    Every entry of ``atom_types`` has to be 14, silicon.
 
 Units
     energy eV, lengths Angstrom.
@@ -1056,6 +1067,7 @@ Errors
     a kernel failure raises ``RuntimeError``
     ``SW potential failed (status K): ...`` with the kernel's message.
     A box that is not finite or has zero volume is such a failure.
+    An atom that is not silicon raises ``ValueError``.
 
 ``rgpot.EDIPPot``
 ^^^^^^^^^^^^^^^^^
@@ -1066,7 +1078,7 @@ Errors
 
 Inputs
     none.
-    The kernel ignores ``atom_types`` and treats every atom as silicon.
+    Every entry of ``atom_types`` has to be 14, silicon.
 
 Units
     energy eV, lengths Angstrom.
@@ -1078,8 +1090,8 @@ Outputs
 
 Errors
     ``RuntimeError`` ``EDIP potential failed (status K): ...``, for example
-    when the cell is thinner than the interaction cutoff or the box has zero
-    volume.
+    when the box has zero volume.
+    An atom that is not silicon raises ``ValueError``.
 
 ``rgpot.LenoskyPot``
 ^^^^^^^^^^^^^^^^^^^^
@@ -1090,7 +1102,7 @@ Errors
 
 Inputs
     none.
-    The kernel ignores ``atom_types`` and treats every atom as silicon.
+    Every entry of ``atom_types`` has to be 14, silicon.
 
 Units
     energy eV, lengths Angstrom.
@@ -1105,6 +1117,7 @@ Outputs
 Errors
     ``RuntimeError`` ``Lenosky potential failed (status K): ...``, for
     example for a zero-volume box.
+    An atom that is not silicon raises ``ValueError``.
 
 ``rgpot.TersoffPot``
 ^^^^^^^^^^^^^^^^^^^^
@@ -1135,7 +1148,7 @@ Errors
     ``TersoffSiC: atomic number Z is neither carbon (6) nor silicon (14)``.
     An all-silicon call with a zero-volume or non-finite cell raises
     ``RuntimeError``
-    ``Tersoff potential failed (status 4): rgpot_neighbors: box must be finite, and a periodic box must have positive volume``.
+    ``Tersoff potential failed (status 4): rgpot_neighbors: box must be finite, and a periodic box must have positive volume and vectors that are not slanted beyond the precision of a double``.
     A mixed-species call with a non-finite cell raises ``ValueError``
     ``periodic cell must be finite``.
     A mixed-species call with a singular skewed cell raises ``ValueError``
@@ -1153,11 +1166,11 @@ Errors
 
 Inputs
     none.
-    The kernel ignores ``atom_types`` and treats every atom as aluminium.
+    Every entry of ``atom_types`` has to be 13, aluminium.
 
 Units
     energy eV, lengths Angstrom, forces
-    eV/Angstrom, stress eV/Angstrom\ :sup:`3`\.
+    eV/Angstrom, stress eV/Angstrom^3.
 
 Outputs
     the Fortran double-exponential embedded-atom aluminium kernel.
@@ -1170,6 +1183,7 @@ Outputs
 Errors
     ``RuntimeError`` ``EAM-Al potential failed (status K): ...``, for
     example for a zero-volume box.
+    An atom that is not aluminium raises ``ValueError``.
 
 ``rgpot.FeHePot``
 ^^^^^^^^^^^^^^^^^
@@ -1184,7 +1198,7 @@ Inputs
 
 Units
     energy eV, lengths Angstrom, forces
-    eV/Angstrom, stress eV/Angstrom\ :sup:`3`\.
+    eV/Angstrom, stress eV/Angstrom^3.
 
 Outputs
     the Fortran Fe-He embedded-atom kernel.
@@ -1257,8 +1271,7 @@ Errors
 
 Inputs
     none.
-    The kernel ignores ``atom_types`` and treats every atom as silicon; the list is
-    still checked for length and dtype.
+    Every entry of ``atom_types`` has to be 14, silicon.
 
 Units
     energy eV, lengths Angstrom.
@@ -1273,7 +1286,9 @@ Outputs
 
 Errors
     as the conventions list.
-    A NaN coordinate returned energy 0.0 here without an error.
+    An atom that is not silicon raises ``ValueError``.
+    With two or more atoms a coordinate that is not finite raises ``ValueError``.
+    A lone atom has no pair to check, so such a coordinate can return energy 0.0.
 
 ``rgpot.TersoffSiC``
 ^^^^^^^^^^^^^^^^^^^^
@@ -1348,7 +1363,7 @@ Inputs
 
 Units
     ``charge`` in elementary charges; positions in Angstrom, converted to
-    bohr; energy eV; forces eV/Angstrom; stress eV/Angstrom\ :sup:`3`\.
+    bohr; energy eV; forces eV/Angstrom; stress eV/Angstrom^3.
 
 Outputs
     Grimme DFT-D4 dispersion.
@@ -1486,7 +1501,7 @@ Units
 
 Outputs
     an i-PI socket server that a driver (CP2K, Quantum ESPRESSO,
-    FHI-aims, LAMMPS, i-pi-py\ :sub:`driver`\) connects to.
+    FHI-aims, LAMMPS, i-pi-py\_driver) connects to.
     The constructor binds the socket.
     It has ``__call__``, ``stress`` and ``endpoint``.
     ``None`` when ``rgpot.has_ipi`` is false.
@@ -1620,9 +1635,8 @@ Outputs
     The rank-2 cell has stored determinant 2.220446049250313e-16.
     Equal rows of size 1e200 have a stored determinant that is not a number and a
     row-normalized determinant of zero, so the comparison rejects them.
-    Without that comparison the cell raises
-    ``linkcell: singular or non-positive cell`` and LJPot, GromacsPot and OpenMMPot
-    return no energy.
+    Without that comparison the neighbour list refuses the cell because it has no
+    volume, and LJPot, GromacsPot and OpenMMPot return no energy.
     A zero row whose other rows are size 1e200 is the zero-row case.
     In process, when more than one atom is passed, an entry that is not finite
     raises ``ValueError`` ``periodic cell must be finite`` from ``evaluate`` and
@@ -1738,7 +1752,7 @@ Inputs
 
 Units
     positions and box in Angstrom; energy eV; forces eV/Angstrom;
-    variance eV\ :sup:`2`\.
+    variance eV^2.
 
 Outputs
     a tuple ``(energy, forces, variance)``: a float, a new ``(N, 3)``
@@ -1840,7 +1854,7 @@ Inputs
     request the Cauchy stress.
 
 Units
-    energy eV; forces eV/Angstrom; variance eV\ :sup:`2`\; stress eV/Angstrom\ :sup:`3`\,
+    energy eV; forces eV/Angstrom; variance eV^2; stress eV/Angstrom^3,
     the Cauchy stress (1/V) dE/dε.
 
 Outputs
@@ -2037,7 +2051,7 @@ Inputs
 Units
     positions, box and ``step`` in Angstrom.
     The product is linear in ``direction``: H is
-    eV/Angstrom\ :sup:`2`\, so a direction in Angstrom gives eV/Angstrom.
+    eV/Angstrom^2, so a direction in Angstrom gives eV/Angstrom.
 
 Outputs
     ``H @ direction`` as a new float64 array of shape ``(N, 3)``.
@@ -2140,7 +2154,7 @@ Inputs
     ``step`` is that displacement; 0 means 1e-3 Angstrom.
 
 Units
-    positions, box and ``step`` in Angstrom; the Hessian in eV/Angstrom\ :sup:`2`\.
+    positions, box and ``step`` in Angstrom; the Hessian in eV/Angstrom^2.
 
 Outputs
     a tuple ``(hessian, scheme)``: a new float64 array of shape
@@ -2178,7 +2192,7 @@ Inputs
     ``positions``, ``atom_types`` and ``box`` as in the conventions.
 
 Units
-    energy eV; forces eV/Angstrom; variance eV\ :sup:`2`\.
+    energy eV; forces eV/Angstrom; variance eV^2.
 
 Outputs
     a tuple ``(energy, forces, variance)`` at the geometry.
@@ -2547,7 +2561,7 @@ Units
     energy is eV/eV.
 
 Outputs
-    the float df/dE\ :sub:`name`\ from the derivative compiled at construction,
+    the float df/dE\_name from the derivative compiled at construction,
     evaluated at the child energies of this thread's last force call (all zero
     before the first call).
     A call through ``evaluate_batch`` does not update it.
@@ -2588,7 +2602,7 @@ Inputs
 
 Units
     ``energy`` eV, ``forces``
-    eV/Angstrom, ``variance`` eV\ :sup:`2`\, ``stress`` eV/Angstrom\ :sup:`3`\, each the term's own
+    eV/Angstrom, ``variance`` eV^2, ``stress`` eV/Angstrom^3, each the term's own
     value before its weight.
 
 Outputs
@@ -2612,7 +2626,7 @@ Inputs
     none.
 
 Units
-    eV/Angstrom\ :sup:`3`\.
+    eV/Angstrom^3.
 
 Outputs
     the Cauchy stress of the last call, a ``(3, 3)`` float64 array, from
@@ -2801,7 +2815,7 @@ ASE module
 ``RgpotRpcCalculator`` is resolved on first access, so the package imports without
 ``pycapnp``.
 Units are ASE units: energy in eV, forces in
-eV/Angstrom and stress in eV/Angstrom\ :sup:`3`\.
+eV/Angstrom and stress in eV/Angstrom^3.
 The how-to is :doc:`ASE how-to <../howto/ase>`.
 
 ``rgpot.ase.RgpotCalculator``
@@ -2809,7 +2823,7 @@ The how-to is :doc:`ASE how-to <../howto/ase>`.
 
 .. code:: python
 
-    rgpot.ase.RgpotCalculator(potential, *, numerical_stress=False, stress_step=1e-6, **kwargs)
+    rgpot.ase.RgpotCalculator(potential, *, numerical_stress=False, stress_step=1e-6, tile_short_cells=True, **kwargs)
 
 Inputs
     ``potential``, an rgpot potential object or a kind string naming a
@@ -2818,9 +2832,13 @@ Inputs
     for ``"lj"``.
     ``numerical_stress`` adds ``stress`` for a kernel that writes none, from a central difference of the energy under six cell strains of ``stress_step``;
     each stress then costs twelve energy calls.
+    ``tile_short_cells`` defaults to true, and a periodic cell whose perpendicular
+    width is at most twice the cutoff is then tiled.
+    Set it false to pass that cell to the kernel.
+    Which kernels then match the tiled energy is listed with the calculator below.
 
 Units
-    eV, eV/Angstrom, eV/Angstrom\ :sup:`3`\; ``stress`` is ASE Voigt order
+    eV, eV/Angstrom, eV/Angstrom^3; ``stress`` is ASE Voigt order
     ``(xx, yy, zz, yz, xz, xy)`` with ASE's sign, and the per-atom ``stresses`` sum to
     ``stress``.
     ``free_energy`` equals ``energy``.
@@ -2925,7 +2943,103 @@ is false.
 and ``WaterHPot`` are ``None`` when ``has_fortran_pots`` is false.
 A kernel without ``stress`` raises ``PropertyNotImplementedError`` from
 ``get_stress``; it does not return a zero tensor.
-A periodic kernel tiles a cell narrower than twice its cutoff.
+With ``tile_short_cells`` left true, a periodic cell whose perpendicular width is
+at most twice its cutoff is tiled.
+Set ``tile_short_cells`` false to pass that cell to the kernel.
+The short cell matches the tiled energy and forces only for a kernel that sums
+every image inside the cutoff, including an atom's own images.
+A kernel that keeps one minimum image does not.
+A kernel that refuses a short cell raises.
+``LJPot``, ``MorsePot`` and ``EAMTablePot`` still use one minimum image when every
+periodic face is wider than twice the cutoff.
+
+These kernels sum every image inside the cutoff.
+Where the calculator tiles the cell, the short cell matches the tiled energy and
+forces.
+
+- ``LJPot`` sums every image whose separation is at most the cutoff, and the half
+  list keeps one of each pair of an atom's own images
+  (``CppCore/rgpot/LennardJones/LJImages.cc`` and ``CppCore/rgpot/LennardJones/LJPot.cc``).
+
+- ``MorsePot`` uses that same inclusive walk
+  (``CppCore/rgpot/Morse/MorseImages.cc`` and ``CppCore/rgpot/Morse/MorsePot.cc``).
+
+- ``EAMTablePot`` sums every image strictly inside the cutoff, and counts an
+  atom's own image
+  (``CppCore/rgpot/EAMTable/EAMTableImages.cc`` and ``CppCore/rgpot/EAMTable/EAMTablePot.cc``).
+
+- Fortran ``SWPot``, ``EDIPPot``, ``LenoskyPot``, ``EAMAlPot``, ``FeHePot`` and ``CuH2Pot``
+  take every image strictly inside the cutoff from the Fortran neighbour table,
+  an atom's own images included (``CppCore/rgpot/fortran/rgpot_neighbors.f90``).
+
+- ``TersoffPot`` does so when every atom has atomic number 14, and when the
+  species pointer is null (``CppCore/rgpot/fortran/FortranPots.cc``).
+  Any other species list is ``TersoffSiC``.
+
+- ``StillingerWeberSi`` and ``TersoffSiC`` take the images inside the cutoff from
+  the walk of ``LJPot`` (``CppCore/rgpot/nlist/ThreeBodyCommon.hpp``).
+
+- ``D2Pot`` walks every shift strictly inside the cutoff, including an atom's own
+  image
+  (``CppCore/rgpot/D2Pot/D2Pot.cc`` and ``CppCore/rgpot/nlist/NeighbourList.cc``).
+  The calculator does not tile it, because its cutoff entry is 0.
+
+- ``MEAMPot`` copies every image inside the screening radius and raises when the
+  image count is past the cap (``CppCore/rgpot/MEAM/MEAMPot.cc``).
+  Its built-in cutoff entry is 0, so the calculator never tiles it.
+
+- ``GromacsPot`` and ``OpenMMPot`` evaluate ``LJPot`` when no engine library is loaded
+  (``CppCore/rgpot/ExternalPot/ExternalPot.cc``).
+  The in-tree native Lennard-Jones engine evaluates ``LJPot`` as well
+  (``engines/lj_eval.cpp``).
+  Another engine library walks the geometry itself.
+
+- ``ExprPot`` and ``SumPot`` follow each enabled term
+  (``CppCore/rgpot/ExprPot/ExprPot.cc`` and ``CppCore/rgpot/SumPot/SumPot.cc``).
+  The short cell matches the tiled result only when every enabled term does.
+
+``EMTPot`` refuses a short cell instead.
+Its list visits one layer of neighbouring cells, so every height of the cell has
+to exceed twice the reach of the list, 10.97 Angstrom for copper.
+A lower cell raises ``ValueError`` with a message that starts ``EMTPot:`` and gives
+the height that is needed (``CppCore/rgpot/EMT/Asap/CellList.cpp``).
+The calculator tiles such a cell while ``tile_short_cells`` is true.
+
+These kernels keep one image.
+
+- ``D2CpmdPot`` folds each pair once (``CppCore/rgpot/D2Pot/D2CpmdPot.cc``).
+  The calculator does not tile it, because its cutoff entry is 0.
+  The energy is that one image.
+
+- ``WaterHPot`` wraps each leg to the nearest image and has no cutoff
+  (``CppCore/rgpot/fortran/rgpot_water_h.f90``).
+  The calculator does not tile it.
+
+These kernels are not periodic, so a periodic cell raises and is not tiled.
+
+- ``LJClusterPot`` does not fold pair vectors
+  (``CppCore/rgpot/LennardJones/LJClusterPot.hpp``).
+
+- ``D3Pot`` leaves every periodicity flag false
+  (``CppCore/rgpot/D3Pot/D3Pot.cc`` and ``CppCore/rgpot/D3Pot/D3Pot.hpp``).
+
+- ``MullerBrownPot`` reports that it is not periodic
+  (``CppCore/rgpot/Models/ModelPots.cc``).
+
+These kernels hand the cell to code outside this image walk.
+
+- ``D4Pot`` passes the lattice and the periodic flag to ``dftd4_get_dispersion``
+  (``CppCore/rgpot/D4Pot/D4Pot.cc``).
+  The image sum is not in this repository.
+
+- ``IPIPot`` sends the positions and the cell to the driver
+  (``CppCore/rgpot/IPIPot/IPIPot.cc``).
+
+- ``LammpsPot`` sends the geometry to the legacy engine or a lammpc profile
+  (``CppCore/rgpot/ExternalPot/ExternalPot.cc``).
+
+A built-in cutoff entry of 0 means the calculator does not build a supercell.
+That entry is not an image rule.
 An open cell is padded to a cubic box of at least 100 Angstrom, and a slab or
 wire cell is orthogonalised.
 The calculator pickles and copies when it was built from a kind string or a
@@ -2992,7 +3106,7 @@ Inputs
     the ``Atoms``, the requested properties and the ASE change flags.
 
 Units
-    eV, eV/Angstrom, eV/Angstrom\ :sup:`3`\.
+    eV, eV/Angstrom, eV/Angstrom^3.
 
 Outputs
     nothing; ``self.results`` holds ``energy``, ``free_energy`` and ``forces``
@@ -3036,7 +3150,7 @@ Inputs
     ``BatchEvaluator`` worker count, where 0 selects the hardware concurrency.
 
 Units
-    eV, eV/Angstrom, eV/Angstrom\ :sup:`3`\.
+    eV, eV/Angstrom, eV/Angstrom^3.
 
 Outputs
     a list with one dict per frame holding the requested ``energy``,
@@ -3064,7 +3178,10 @@ Inputs
 
 Units
     the ``ForceInput`` defaults, Angstrom and eV, which are ASE's units.
-    A ``Atoms`` without a full cell is sent in a 100 Angstrom cubic box.
+    A full cell is sent as it is, whatever ``pbc`` says.
+    Without one, each axis that has no lattice vector is open.
+    A cluster is sent in a 100 Angstrom cube, or a larger one when it spans 50
+    Angstrom or more, and a slab or a wire keeps its periodic vectors.
 
 Outputs
     a calculator whose
@@ -3072,8 +3189,13 @@ Outputs
     ``stress`` when the server potential reports that capability; ``free_energy``
     equals ``energy``.
     ``stress`` stays listed when ``Capabilities.periodic`` is ``unsupported``.
-    The constructor reads the server capabilities once connected, and ``calculate``
-    reads them again.
+    The constructor reads the server capabilities once connected and keeps them.
+    They are read again before each stress, before a refusal of forces, after a
+    failed call, and when a reply does not fit them: forces from a server that
+    declared none, no forces from one that declared them, or a stress that was not
+    asked for.
+    A server that ``configure`` changes behind the connection is noticed there.
+    ``implemented_properties`` lists the capabilities of the last reading.
     It retries the connection 120 times, 0.25 s apart.
 
 Errors
@@ -3103,6 +3225,58 @@ Outputs
 Errors
     a missing binary raises ``FileNotFoundError``; a failed connection
     kills the process and re-raises.
+
+``rgpot.ase.RgpotRpcCalculator.calculate_many``
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+.. code:: python
+
+    calculate_many(frames)
+
+Inputs
+    ``frames``, an iterable of ``Atoms``, which may differ in size.
+    ``atoms.info["rgpot_orbital_key"]`` counts for each frame.
+
+Units
+    eV and eV/Angstrom.
+
+Outputs
+    a list with one dict per frame holding ``energy``, ``free_energy`` and
+    ``forces``, equal to those of one ``calculate`` call per frame bit for bit.
+    A server whose energy is an estimate gives
+    ``energy_uncertainty`` and ``energy_samples`` in place of ``forces``.
+    The requests go to the server without waiting for the replies before them.
+    At most 64 requests, and at most 8 MiB of them unless one frame is larger,
+    wait for a reply at one time.
+    The ``atoms`` and ``results`` of the calculator keep their values.
+
+Errors
+    ``RuntimeError`` when a request fails.
+    The message names the first frame that failed, counted from 0.
+
+``rgpot.ase.RgpotRpcCalculator.calculate_hvp_many``
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+.. code:: python
+
+    calculate_hvp_many(frames, directions)
+
+Inputs
+    ``frames`` as for ``calculate_many``; ``directions``, one ``(N, 3)`` array
+    for each frame.
+    Several directions at one geometry take the same frame several times.
+
+Units
+    eV/Angstrom^2 times the unit of the direction.
+
+Outputs
+    a list with one ``(N, 3)`` array per frame, the analytic second
+    derivative of the energy times the direction.
+
+Errors
+    ``PropertyNotImplementedError`` when the potential of the server has
+    no analytic product, ``ValueError`` when the directions do not fit the frames,
+    and ``RuntimeError`` as for ``calculate_many``.
 
 ``rgpot.ase.RgpotRpcCalculator.select_orbitals``
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -3165,9 +3339,11 @@ Outputs
     one standard error of the energy
     (``PotentialResult.energyUncertainty``), evaluating the energy first when there
     is no current result.
-    It is 0.0 for a server whose energy is not sampled.
+    The ``GPR`` backend samples nothing, and the number is the standard deviation of
+    the energy that its model predicts.
+    It is 0.0 for a server that states none.
     The same number is ``results["energy_uncertainty"]`` after a calculation against
-    a stochastic server.
+    a server that states one.
 
 Errors
     as ``calculate``.
@@ -3190,7 +3366,7 @@ Outputs
     (``PotentialResult.energySamples``), or 0 for a server whose energy is not
     sampled.
     The same number is ``results["energy_samples"]`` after a calculation against a
-    stochastic server.
+    server that states an uncertainty.
 
 Errors
     as ``calculate``.
@@ -3212,12 +3388,14 @@ Outputs
     nothing; ``self.results`` holds ``energy``, ``free_energy`` and ``forces``.
     A request that includes ``stress`` on a server potential that reports it calls
     ``calculateStress``, and ``self.results`` also holds ``stress`` in ASE Voigt order,
-    in eV/Angstrom\ :sup:`3`\.
+    in eV/Angstrom^3.
     The one reply fills energy, forces and stress together.
 
 Errors
-    ``RuntimeError`` when another thread is inside the calculator; an RPC
-    failure propagates.
+    ``RuntimeError`` when another thread is inside the calculator or an
+    RPC fails.
+    A server that stopped, also one restarted on the same port, is such a failure
+    for each later call: the calculator does not connect again.
     A request for ``stress`` raises ``PropertyNotImplementedError`` when the cell is
     not fully periodic and three-dimensional, when the server potential does not
     report stress, or when ``Capabilities.periodic`` is ``unsupported`` on a fully
@@ -3238,7 +3416,7 @@ Inputs
 
 Units
     the units of the property: eV for energies,
-    eV/Angstrom for forces, eV/Angstrom\ :sup:`3`\ for stress.
+    eV/Angstrom for forces, eV/Angstrom^3 for stress.
 
 Outputs
     the cached or newly calculated property, as ASE returns it.

@@ -10,7 +10,7 @@ struct rgpot::nlist::NeighborList
 Overview
 ~~~~~~~~
 
-Reusable pair list. :ref:`More...<details-structrgpot_1_1nlist_1_1_neighbor_list>`
+The skin a caller asks a Stillinger-Weber or Tersoff kernel for, and the coordinates of the build that serves it. :ref:`More...<details-structrgpot_1_1nlist_1_1_neighbor_list>`
 
 
 .. ref-code-block:: cpp
@@ -22,13 +22,7 @@ Reusable pair list. :ref:`More...<details-structrgpot_1_1nlist_1_1_neighbor_list
 		// fields
 	
 		double :target:`skin<doxid-structrgpot_1_1nlist_1_1_neighbor_list_1ae61e8ca73b7fe50311b32999fc0f68fb>` = 0;
-		std::vector<int> :target:`lo<doxid-structrgpot_1_1nlist_1_1_neighbor_list_1a55d65d871dd6fc508c75e61893ee1cb9>`;
-		std::vector<int> :target:`hi<doxid-structrgpot_1_1nlist_1_1_neighbor_list_1a231505593ce04113bf25e6e103d11d07>`;
-		std::vector<double> :ref:`dx<doxid-structrgpot_1_1nlist_1_1_neighbor_list_1a7852947dcb16f49419438a4fc0b37798>`;
-		std::vector<double> :target:`dy<doxid-structrgpot_1_1nlist_1_1_neighbor_list_1a6da3e8f6bdc9492830238ef50ef3e007>`;
-		std::vector<double> :target:`dz<doxid-structrgpot_1_1nlist_1_1_neighbor_list_1a50b275bd75ea282644ef2b014f813c98>`;
-		bool :ref:`use_stored<doxid-structrgpot_1_1nlist_1_1_neighbor_list_1a2df87f77c01cdd27c69e9ad078d9ced2>` = false;
-		std::vector<double> :target:`ref<doxid-structrgpot_1_1nlist_1_1_neighbor_list_1a43bf925efb24b2c2930b8b03972e1348>`;
+		std::vector<double> :ref:`ref<doxid-structrgpot_1_1nlist_1_1_neighbor_list_1a43bf925efb24b2c2930b8b03972e1348>`;
 		double :target:`box<doxid-structrgpot_1_1nlist_1_1_neighbor_list_1a5568c3540045c37614de6b36ac05aa86>`[9] {};
 		std::size_t :target:`n<doxid-structrgpot_1_1nlist_1_1_neighbor_list_1a9799c61684b14e58f6c47f6588ca4bbc>` = 0;
 		double :target:`cutoff<doxid-structrgpot_1_1nlist_1_1_neighbor_list_1adf9eb67325ce5cea8143c4bfc65a6565>` = 0;
@@ -37,35 +31,40 @@ Reusable pair list. :ref:`More...<details-structrgpot_1_1nlist_1_1_neighbor_list
 
 		// methods
 	
-		void :target:`clear<doxid-structrgpot_1_1nlist_1_1_neighbor_list_1ad5a5332c59444c20001bf6b0619ce167>`();
+		void :ref:`clear<doxid-structrgpot_1_1nlist_1_1_neighbor_list_1ad5a5332c59444c20001bf6b0619ce167>`();
 	};
 .. _details-structrgpot_1_1nlist_1_1_neighbor_list:
 
 Detailed Documentation
 ~~~~~~~~~~~~~~~~~~~~~~
 
-Reusable pair list. A null list passed to orderedPairs rebuilds every call. skin is the extra search distance in Angstrom. The stored pairs are reused while every atom has moved by at most skin/2 and the cell is unchanged. skin 0 reuses the list only when the coordinates match.
+The skin a caller asks a Stillinger-Weber or Tersoff kernel for, and the coordinates of the build that serves it. The pairs are in the :ref:`Neighbours <doxid-classrgpot_1_1nlist_1_1_neighbours>` of the kernel.
+
+``skin`` is the extra search distance in Angstrom. A positive skin is used in place of the kernel's own, and the kernel then fills the members after ``:ref:`clear <doxid-structrgpot_1_1nlist_1_1_neighbor_list_1ad5a5332c59444c20001bf6b0619ce167>```. With a skin of 0 it leaves them alone.
 
 Fields
 ------
 
-.. index:: pair: variable; dx
-.. _doxid-structrgpot_1_1nlist_1_1_neighbor_list_1a7852947dcb16f49419438a4fc0b37798:
+.. index:: pair: variable; ref
+.. _doxid-structrgpot_1_1nlist_1_1_neighbor_list_1a43bf925efb24b2c2930b8b03972e1348:
 
 .. ref-code-block:: cpp
 	:class: doxyrest-title-code-block
 
-	std::vector<double> dx
+	std::vector<double> ref
 
-Folded r_hi - r_lo from the build. Valid when use_stored is set.
+Row-major positions and cell, Angstrom.
 
-.. index:: pair: variable; use_stored
-.. _doxid-structrgpot_1_1nlist_1_1_neighbor_list_1a2df87f77c01cdd27c69e9ad078d9ced2:
+Methods
+-------
+
+.. index:: pair: function; clear
+.. _doxid-structrgpot_1_1nlist_1_1_neighbor_list_1ad5a5332c59444c20001bf6b0619ce167:
 
 .. ref-code-block:: cpp
 	:class: doxyrest-title-code-block
 
-	bool use_stored = false
+	void clear()
 
-True when dx, dy, dz match the current coordinates.
+Marks the record as empty. The next call with a positive skin fills it from its own coordinates, also when it reuses the pairs.
 

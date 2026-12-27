@@ -1,3 +1,5 @@
+.. Written by meerkat from exprpot.org
+
 
 
 Compose potentials with ExprPot

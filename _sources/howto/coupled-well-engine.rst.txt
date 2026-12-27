@@ -1,3 +1,5 @@
+.. Written by meerkat from coupled-well-engine.org
+
 
 
 Use the parameterized coupled well engine
@@ -24,7 +26,7 @@ The engine acts on the x and y coordinates of one atom:
 
 ``V0`` is the barrier energy in eV, ``x0`` the position of either minimum along x in
 Angstrom, ``k`` the transverse spring in
-eV/Angstrom\ :sup:`2`\ and ``alpha`` the coupling in 1/Angstrom.
+eV/Angstrom^2 and ``alpha`` the coupling in 1/Angstrom.
 The energy does not depend on z, so the z force is zero and the z row and column
 of the Hessian are zero.
 The cell is ignored: the model is not periodic.
@@ -174,7 +176,7 @@ Enable the generic loader, not an engine-specific feature.
 .. code:: toml
 
     [dependencies]
-    rgpot-core = { version = "3.9.0", features = ["engine"] }
+    rgpot-core = { version = "4.0.0", features = ["engine"] }
 
 ``rgpot_core::engine::CoupledWellConfig`` is the typed create message.
 It is

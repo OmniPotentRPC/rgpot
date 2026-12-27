@@ -1,0 +1,51 @@
+.. index:: pair: enum; GPRFitObjective
+.. _doxid-namespacergpot_1a06c9242c0e14565d863582da7c8299c0:
+
+enum rgpot::GPRFitObjective
+===========================
+
+Overview
+~~~~~~~~
+
+Objective of the hyperparameter fit. :ref:`More...<details-namespacergpot_1a06c9242c0e14565d863582da7c8299c0>`
+
+.. ref-code-block:: cpp
+	:class: doxyrest-overview-code-block
+
+	#include <GPRPot.hpp>
+
+	enum GPRFitObjective {
+	    :ref:`MaximumAPosteriori<doxid-namespacergpot_1a06c9242c0e14565d863582da7c8299c0aef0fad7967aa732b5e9e457c2a9ed43c>`,
+	    :ref:`MarginalLikelihood<doxid-namespacergpot_1a06c9242c0e14565d863582da7c8299c0a464abafdb9c86c2bb6742bb46f5478a7>`,
+	};
+
+.. _details-namespacergpot_1a06c9242c0e14565d863582da7c8299c0:
+
+Detailed Documentation
+~~~~~~~~~~~~~~~~~~~~~~
+
+Objective of the hyperparameter fit.
+
+Enum Values
+-----------
+
+.. index:: pair: enumvalue; MaximumAPosteriori
+.. _doxid-namespacergpot_1a06c9242c0e14565d863582da7c8299c0aef0fad7967aa732b5e9e457c2a9ed43c:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	MaximumAPosteriori
+
+Marginal likelihood times the length-scale priors.
+
+.. index:: pair: enumvalue; MarginalLikelihood
+.. _doxid-namespacergpot_1a06c9242c0e14565d863582da7c8299c0a464abafdb9c86c2bb6742bb46f5478a7:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	MarginalLikelihood
+
+Marginal likelihood alone; also fits the noise.
+

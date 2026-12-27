@@ -1,3 +1,5 @@
+.. Written by meerkat from lammps_fix_external.org
+
 
 
 LAMMPS Python frontend reference

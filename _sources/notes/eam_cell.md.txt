@@ -16,6 +16,12 @@ candidates out to the widest cutoff plus the skin for every atom. The
 minimum image is one half-box correction after the coordinates have been
 wrapped into the cell.
 
+The list keeps one image of each partner. That is the whole shell only in
+a cell at right angles with every edge beyond twice the widest cutoff,
+11.11 Angstrom. Any other cell sums every image within the cutoff
+(`rgpot::nlist::visitInclusiveHalfImages`) on one thread and keeps no
+list.
+
 The neighbour mode defaults to `Mode::Auto`, which stores the list when
 its index fits in memory and otherwise streams. `setNeighbourMode`
 selects a mode. With a stored list, below `EAM::kTeamMinAtoms` atoms, the
@@ -101,19 +107,10 @@ rows are in `docs/neighbour_layer.md`.
 
 ## Reproduce
 
-`EAM.cpp` needs the neighbour layer, the slice helpers, the minimum image
-and the exact multiply-add sources at link time.
+Meson builds the program as the `eam_cell_bench` benchmark. A test build
+with `--buildtype=release` has it:
 
-<!-- rgpot-doc: syntax compiles for several seconds and runs the full benchmark -->
+<!-- rgpot-doc: syntax needs a Meson build with the tests and runs the full benchmark -->
 ```bash
-g++ -std=c++20 -O3 -DNDEBUG -fopenmp -I CppCore -I CppCore/rgpot/EAM \
-  -DEAM_STANDALONE \
-  CppCore/tests/eam_cell_bench.cc CppCore/rgpot/EAM/EAM.cpp \
-  CppCore/rgpot/nlist/Neighbours.cc CppCore/rgpot/nlist/MinimumImage.cpp \
-  CppCore/rgpot/Slices.cc \
-  CppCore/rgpot/simd/exact_fma_hw.cc CppCore/rgpot/simd/exp.cc \
-  -o eam_cell_bench
-./eam_cell_bench
+meson test -C build --benchmark eam_cell_bench --verbose
 ```
-
-Meson builds the same program as the `eam_cell_bench` benchmark.

@@ -1,3 +1,5 @@
+.. Written by meerkat from engine-gromacs-qmmm.org
+
 
 
 GROMACS QM/MM drop-in

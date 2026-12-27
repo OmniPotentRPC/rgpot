@@ -17,6 +17,9 @@ struct rgpot::nlist::Frame
 	struct Frame {
 		// fields
 	
+		:ref:`ReducedCell<doxid-structrgpot_1_1nlist_1_1_reduced_cell>` :target:`cell<doxid-structrgpot_1_1nlist_1_1_frame_1a2cfc9aca5aaca6a69c6e8b78c9e96942>`;
+		double :target:`box<doxid-structrgpot_1_1nlist_1_1_frame_1aefb315ff9bc448ac87a27603a0fd7af4>`[9] {};
+		double :target:`given<doxid-structrgpot_1_1nlist_1_1_frame_1a9fc3aee6b01bca6238f5408141f3b75f>`[9] {};
 		double :target:`normal<doxid-structrgpot_1_1nlist_1_1_frame_1aeee32fed14238b74562eaccf5121c769>`[3][3] {};
 		double :target:`reach<doxid-structrgpot_1_1nlist_1_1_frame_1a06e529d0b30fc8995947390f52beb004>`[3] {};
 		bool :target:`periodic<doxid-structrgpot_1_1nlist_1_1_frame_1a8dceb33e4e62217391735e318a4eca93>`[3] {};

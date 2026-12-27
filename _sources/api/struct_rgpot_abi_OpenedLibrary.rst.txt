@@ -1,0 +1,24 @@
+.. index:: pair: struct; rgpot::abi::OpenedLibrary
+.. _doxid-structrgpot_1_1abi_1_1_opened_library:
+
+struct rgpot::abi::OpenedLibrary
+================================
+
+.. toctree::
+	:hidden:
+
+
+
+
+.. ref-code-block:: cpp
+	:class: doxyrest-overview-code-block
+
+	
+	struct OpenedLibrary {
+		// fields
+	
+		bool :target:`opened<doxid-structrgpot_1_1abi_1_1_opened_library_1a92d83d76f995beace72664c90e800c5b>` = false;
+		bool :target:`refused<doxid-structrgpot_1_1abi_1_1_opened_library_1a3cff17d440817a70bdde75eba7d49aab>` = false;
+		std::string :target:`path<doxid-structrgpot_1_1abi_1_1_opened_library_1a80bc205e9bb88dc9f33d1be9de8eff8d>`;
+		std::string :target:`error<doxid-structrgpot_1_1abi_1_1_opened_library_1a46ba8f70238fbfcd614ac5d978371f9f>`;
+	};

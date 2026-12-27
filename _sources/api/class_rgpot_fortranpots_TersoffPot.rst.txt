@@ -28,6 +28,7 @@ Tersoff silicon (PotType::TersoffSi). :ref:`More...<details-classrgpot_1_1fortra
 	
 		void :target:`forceImpl<doxid-classrgpot_1_1fortranpots_1_1_tersoff_pot_1aa1c913a2897e7292e9fa70ee186da6d6>`(const :ref:`ForceInput<doxid-structrgpot_1_1_force_input>`& in, :ref:`ForceOut<doxid-structrgpot_1_1_force_out>`* out) const;
 		virtual :ref:`PotCaps<doxid-structrgpot_1_1_pot_caps>` :ref:`caps<doxid-classrgpot_1_1fortranpots_1_1_tersoff_pot_1aa67b03ce8e0d4c722c5778b607b6d2b6>`() const;
+		virtual uint64_t :ref:`paramsKey<doxid-classrgpot_1_1fortranpots_1_1_tersoff_pot_1a0a07865428d5c2986c8a31f92177a0b4>`() const;
 		void :ref:`setHeldSkin<doxid-classrgpot_1_1fortranpots_1_1_tersoff_pot_1a792694b5b21f41606cb036bff7561c9a>`(double skin);
 	};
 .. _details-classrgpot_1_1fortranpots_1_1_tersoff_pot:
@@ -51,6 +52,16 @@ Methods
 Concurrency and evaluation capabilities of this potential.
 
 Multi-threaded callers (NEB images, dimer endpoints) derive their sharing and cloning policy from this instead of hard-coded lists.
+
+.. index:: pair: function; paramsKey
+.. _doxid-classrgpot_1_1fortranpots_1_1_tersoff_pot_1a0a07865428d5c2986c8a31f92177a0b4:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	virtual uint64_t paramsKey() const
+
+Version of the numerics. The result cache keys on it.
 
 .. index:: pair: function; setHeldSkin
 .. _doxid-classrgpot_1_1fortranpots_1_1_tersoff_pot_1a792694b5b21f41606cb036bff7561c9a:

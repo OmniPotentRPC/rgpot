@@ -1,3 +1,5 @@
+.. Written by meerkat from embedding.org
+
 
 
 Embedding as a Subproject
@@ -102,8 +104,8 @@ Enable only what the host project needs:
     +---------------------------+-------------------------------------------------+--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------+
 
 ``NWChemPot`` is a pure consumer: the frontend ``dlopen=s =libnwchemc.so`` from
-`nwchemc <https://github.com/OmniPotentRPC/nwchemc>`_ (stable
-``nwchemc_*`` C symbols). rgpot builds no in-process NWChem embed of its own and has no ``-Dwith_nwchem``
+`nwchemc <https://github.com/OmniPotentRPC/nwchemc>`__ (stable
+``nwchemc_*`` C symbols). rgpot builds no in-process NWChem embed of its own and has no ``with_nwchem``
 option.
 No ``nwchem`` CLI/subprocess path.
 Build ``libnwchemc.so`` from the ``nwchemc`` project, then set
@@ -111,11 +113,11 @@ Build ``libnwchemc.so`` from the ``nwchemc`` project, then set
 See ``CppCore/rgpot/NWChemPot/README.md``.
 
 ``CPMDPot`` follows the same split-engine pattern: the frontend
-``dlopen=s =libcpmdc.so`` from [[`https://github.com/OmniPotentRPC/cpmdc <https://github.com/OmniPotentRPC/cpmdc>`_] [cpmdc]].
+``dlopen=s =libcpmdc.so`` from [[`https://github.com/OmniPotentRPC/cpmdc <https://github.com/OmniPotentRPC/cpmdc>`__] [cpmdc]].
 Both frontends use the Cap'n Proto parameter structs, so they are compiled only
 when ``with_rpc`` or ``with_rpc_client_only`` is on (CMake: ``RGPOT_WITH_RPC``).
-The engine is documented at `cpmdc.rgoswami.me <https://cpmdc.rgoswami.me>`_.
-rgpot builds no in-process OpenCPMD embed of its own and has no ``-Dwith_cpmd``
+The engine is documented at `cpmdc.rgoswami.me <https://cpmdc.rgoswami.me>`__.
+rgpot builds no in-process OpenCPMD embed of its own and has no ``with_cpmd``
 option.
 Build ``libcpmdc.so`` from the ``cpmdc`` project, then set
 ``CPMDC_LIBRARY``, ``RGPOT_CPMDC_ENGINE``, or ``RGPOT_CPMD_ENGINE``.
@@ -142,9 +144,8 @@ importing torch.
 It then passes ``-L``, ``-ltorch``, ``-ltorch_cpu`` and ``-lc10`` (with
 ``-Wl,-rpath-link`` on GNU ld).
 The metatensor and metatomic headers and libraries come from the ``purelib``
-directory of that Python.
-``vesin`` comes from the top-level ``vesin`` dependency, with the copy in
-``third_party/vesin`` as the fallback.
+directory of that Python. rgpot does not compile vesin.
+A metatomic package that imports vesin brings that wheel itself.
 Torch links only into the ``metatomic_engine`` plugin, not into ``librgpot``.
 
 For the **pip** wheel (nanobind abi3 + multi-ABI ``dlopen`` engines, torch **2.7+**),

@@ -1,3 +1,5 @@
+.. Written by meerkat from cp2k.org
+
 
 
 Evaluate diamond silicon with CP2K
@@ -12,7 +14,7 @@ Atom 0 is displaced by (0.05, 0.03, -0.02) angstrom so it carries a force.
 What you will need
 ~~~~~~~~~~~~~~~~~~
 
-- `pixi <https://pixi.sh>`_ (manages the full toolchain)
+- `pixi <https://pixi.sh>`__ (manages the full toolchain)
 
 - a libcp2k that ships ``libcp2k.pc``; the conda-forge ``cp2k`` package does:
 

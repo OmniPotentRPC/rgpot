@@ -1,0 +1,65 @@
+.. index:: pair: namespace; rgpot::zip
+.. _doxid-namespacergpot_1_1zip:
+
+namespace rgpot::zip
+====================
+
+.. toctree::
+	:hidden:
+
+	struct_rgpot_zip_ZipEntry.rst
+	class_rgpot_zip_ZipReader.rst
+
+Overview
+~~~~~~~~
+
+
+
+
+.. ref-code-block:: cpp
+	:class: doxyrest-overview-code-block
+
+	
+	namespace zip {
+
+	// structs
+
+	struct :ref:`ZipEntry<doxid-structrgpot_1_1zip_1_1_zip_entry>`;
+
+	// classes
+
+	class :ref:`ZipReader<doxid-classrgpot_1_1zip_1_1_zip_reader>`;
+
+	// global variables
+
+	uint32_t :target:`kZipLocal<doxid-_zip_reader_8hpp_1a8c6a29dc75a5939ffe10db487d5356b0>` = 0x04034b50u;
+	uint32_t :target:`kZipCentral<doxid-_zip_reader_8hpp_1af8c752e849d4b194e0c77e4f31c13180>` = 0x02014b50u;
+
+	// global functions
+
+	uint16_t :target:`rd16<doxid-_zip_reader_8hpp_1acfb9c7fb39e00021fc6f4c47cd59e687>`(const uint8_t* p);
+	uint32_t :target:`rd32<doxid-_zip_reader_8hpp_1a2a95f3781f01b90545e08ee8ef5149b7>`(const uint8_t* p);
+	uint64_t :target:`rd64<doxid-_zip_reader_8hpp_1a60ef7df16f9f7204fde83039f3c70db2>`(const uint8_t* p);
+	uint32_t :ref:`crc32<doxid-_zip_reader_8hpp_1a00a29743133956b12e3bb23f74be7ea9>`(const uint8_t* data, std::size_t size);
+
+	} // namespace zip
+.. _details-namespacergpot_1_1zip:
+
+Detailed Documentation
+~~~~~~~~~~~~~~~~~~~~~~
+
+
+
+Global Functions
+----------------
+
+.. index:: pair: function; crc32
+.. _doxid-_zip_reader_8hpp_1a00a29743133956b12e3bb23f74be7ea9:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	uint32_t crc32(const uint8_t* data, std::size_t size)
+
+CRC-32 as a ZIP record stores it (reflected polynomial 0xedb88320).
+

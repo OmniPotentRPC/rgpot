@@ -1,0 +1,100 @@
+.. index:: pair: struct; rgpot::npz::Array
+.. _doxid-structrgpot_1_1npz_1_1_array:
+
+struct rgpot::npz::Array
+========================
+
+.. toctree::
+	:hidden:
+
+Overview
+~~~~~~~~
+
+One array: its element type as NumPy names it, its shape and its bytes. :ref:`More...<details-structrgpot_1_1npz_1_1_array>`
+
+
+.. ref-code-block:: cpp
+	:class: doxyrest-overview-code-block
+
+	#include <NpzReader.hpp>
+	
+	struct Array {
+		// fields
+	
+		std::string :ref:`label<doxid-structrgpot_1_1npz_1_1_array_1a09b7b325280b45640d0ea954ba2b2e18>`;
+		std::string :target:`descr<doxid-structrgpot_1_1npz_1_1_array_1a5df7cfd935a691ce41e7c8ba8e351b0d>`;
+		std::vector<std::size_t> :target:`shape<doxid-structrgpot_1_1npz_1_1_array_1a0ce0c1586682cdcf5bcea610dfd871dc>`;
+		std::vector<uint8_t> :target:`bytes<doxid-structrgpot_1_1npz_1_1_array_1a6723d856cd902eb7153149c82ab17445>`;
+
+		// methods
+	
+		std::size_t :ref:`size<doxid-structrgpot_1_1npz_1_1_array_1a08d69ced5768eed79a9508ccfc15fd28>`() const;
+		std::vector<double> :ref:`f64<doxid-structrgpot_1_1npz_1_1_array_1ac0bcd209c74f3b61fe6c5dcb9acb1610>`() const;
+		std::vector<int64_t> :ref:`integers<doxid-structrgpot_1_1npz_1_1_array_1adbc6fc29080490c1f1321ea76f4240f8>`() const;
+		std::string :ref:`text<doxid-structrgpot_1_1npz_1_1_array_1ab0e43c1f8d790b284a2556283ba8fad9>`() const;
+		std::string :target:`shapeText<doxid-structrgpot_1_1npz_1_1_array_1a5d6fafffa82ed2076cd02526b1ea1cce>`() const;
+		void :target:`fail<doxid-structrgpot_1_1npz_1_1_array_1ad5e1a4d1a749deb4b164c25f99a5347d>`(const std::string& what) const;
+	};
+.. _details-structrgpot_1_1npz_1_1_array:
+
+Detailed Documentation
+~~~~~~~~~~~~~~~~~~~~~~
+
+One array: its element type as NumPy names it, its shape and its bytes.
+
+Fields
+------
+
+.. index:: pair: variable; label
+.. _doxid-structrgpot_1_1npz_1_1_array_1a09b7b325280b45640d0ea954ba2b2e18:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	std::string label
+
+Where it was read from, for messages.
+
+Methods
+-------
+
+.. index:: pair: function; size
+.. _doxid-structrgpot_1_1npz_1_1_array_1a08d69ced5768eed79a9508ccfc15fd28:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	std::size_t size() const
+
+Elements; one for a scalar.
+
+.. index:: pair: function; f64
+.. _doxid-structrgpot_1_1npz_1_1_array_1ac0bcd209c74f3b61fe6c5dcb9acb1610:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	std::vector<double> f64() const
+
+The values of a little-endian float64 array.
+
+.. index:: pair: function; integers
+.. _doxid-structrgpot_1_1npz_1_1_array_1adbc6fc29080490c1f1321ea76f4240f8:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	std::vector<int64_t> integers() const
+
+The values of a boolean or integer array.
+
+.. index:: pair: function; text
+.. _doxid-structrgpot_1_1npz_1_1_array_1ab0e43c1f8d790b284a2556283ba8fad9:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	std::string text() const
+
+The characters of a byte array.
+

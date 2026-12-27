@@ -1,0 +1,34 @@
+.. index:: pair: struct; rgpot::rpc::InstancePool::Lease
+.. _doxid-structrgpot_1_1rpc_1_1_instance_pool_1_1_lease:
+
+struct rgpot::rpc::InstancePool::Lease
+======================================
+
+.. toctree::
+	:hidden:
+
+
+
+
+.. ref-code-block:: cpp
+	:class: doxyrest-overview-code-block
+
+	
+	struct Lease {
+		// fields
+	
+		:ref:`InstancePool<doxid-classrgpot_1_1rpc_1_1_instance_pool_1a78316c16b63e80accedfa7f5f3bb77a0>`& :target:`pool<doxid-structrgpot_1_1rpc_1_1_instance_pool_1_1_lease_1a3185e38cb26be9a26186769a2c7f882e>`;
+		:ref:`Slot<doxid-structrgpot_1_1rpc_1_1_instance_pool_1_1_slot>`* :target:`slot<doxid-structrgpot_1_1rpc_1_1_instance_pool_1_1_lease_1a574d9e178c6135d61638f5118a10da76>` = nullptr;
+		bool :target:`at_home<doxid-structrgpot_1_1rpc_1_1_instance_pool_1_1_lease_1af12698129a3916ecf07d305fb65d443f>` = false;
+
+		// construction
+	
+		:target:`Lease<doxid-structrgpot_1_1rpc_1_1_instance_pool_1_1_lease_1a1358955e854ef433c8ca87cad6e211a6>`(:ref:`InstancePool<doxid-classrgpot_1_1rpc_1_1_instance_pool_1a78316c16b63e80accedfa7f5f3bb77a0>`& from, const void* client);
+		:target:`Lease<doxid-structrgpot_1_1rpc_1_1_instance_pool_1_1_lease_1a2fd778841f22ece4ea8305c94b2f8b72>`(const Lease&);
+		:target:`~Lease<doxid-structrgpot_1_1rpc_1_1_instance_pool_1_1_lease_1a63bd665be225338f6fd610f30e68dd15>`();
+
+		// methods
+	
+		Lease& :target:`operator=<doxid-structrgpot_1_1rpc_1_1_instance_pool_1_1_lease_1a83d4c160dc518b3990ae859bdcd77d23>`(const Lease&);
+		void :target:`giveBack<doxid-structrgpot_1_1rpc_1_1_instance_pool_1_1_lease_1a2b751ea800ee4d671cddd9a866ae74b9>`();
+	};

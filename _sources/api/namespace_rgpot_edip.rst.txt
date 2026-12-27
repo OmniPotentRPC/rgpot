@@ -51,7 +51,7 @@ The gather closes because both environment dependencies collapse to one scalar p
 
 Evaluation is therefore two ``do concurrent`` passes: one over the per-atom scalars (``Z``, energy, ``dE/dZ``), one over forces. Neither writes outside the atom it is indexed by.
 
-A triplet whose two ends are the same atom reached through different periodic images is dropped, in the centre role and the end role alike, so the force stays the exact gradient of the energy reported here.
+Two periodic images of one atom are two legs. A triplet may end on both of them, and an atom of a short cell is a leg of its own images.
 
 Global Variables
 ----------------

@@ -1,3 +1,5 @@
+.. Written by meerkat from potentials-metals.org
+
 
 
 Metal and embedded-atom potentials
@@ -356,7 +358,7 @@ What it is and how to reach it
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
 An embedded-atom potential for aluminium with a cutoff of 7.1 Angstrom.
-The kernel does not read the atomic numbers; every atom is aluminium.
+An atomic number other than 13 is an error.
 
 - C++: ``rgpot::fortranpots::EAMAlPot`` in
   ``CppCore/rgpot/fortran/FortranPots.hpp``.
@@ -397,7 +399,7 @@ With ``s`` for ``density_scale``, ``g`` for ``g_transform`` and
 - Total: ``E = sum_{i<j} phi(r_ij) + sum_i F(rho_i)``.
 
 - Stress: when ``ForceInput::compute_stress`` is set, the Cauchy stress is
-  ``(1/V) dE/dε`` in eV/Angstrom\ :sup:`3`\.
+  ``(1/V) dE/dε`` in eV/Angstrom^3.
   A force-only call leaves ``has_stress`` at 0.
 
 - Cutoff: a pair with ``r^2 > 0.9999 rcut^2``, that is ``r > 7.09964`` Angstrom,
@@ -631,7 +633,7 @@ Distances are in Angstrom and energies in eV.
   ``F_d`` acts on iron atoms only.
 
 - Stress: when ``ForceInput::compute_stress`` is set, the Cauchy stress is
-  ``(1/V) dE/dε`` in eV/Angstrom\ :sup:`3`\, from the pair and embedding forces on the
+  ``(1/V) dE/dε`` in eV/Angstrom^3, from the pair and embedding forces on the
   neighbour-list image vectors.
   A force-only call leaves ``has_stress`` at 0.
 
@@ -708,9 +710,9 @@ copied from the source.
     +-------------------------+------------------------+-----------------------+
     | ``fe_bridge(2)``        |   -6.4180690713367e-01 | 1/Angstrom            |
     +-------------------------+------------------------+-----------------------+
-    | ``fe_bridge(3)``        |   -2.6043547961722e+00 | 1/Angstrom\ :sup:`2`\ |
+    | ``fe_bridge(3)``        |   -2.6043547961722e+00 | 1/Angstrom^2          |
     +-------------------------+------------------------+-----------------------+
-    | ``fe_bridge(4)``        |    6.2625393931230e-01 | 1/Angstrom\ :sup:`3`\ |
+    | ``fe_bridge(4)``        |    6.2625393931230e-01 | 1/Angstrom^3          |
     +-------------------------+------------------------+-----------------------+
     | ``fe_bridge_lo``        |                 1.0000 | Angstrom              |
     +-------------------------+------------------------+-----------------------+
@@ -746,7 +748,7 @@ copied from the source.
     +-------------------------+------------------------+-----------------------+
     | ``he_damp``             |                  1.438 | reduced distance      |
     +-------------------------+------------------------+-----------------------+
-    | ``he_eps``              |    10.956 k\ :sub:`B`\ | eV, 10.956 K          |
+    | ``he_eps``              |            10.956 k\_B | eV, 10.956 K          |
     +-------------------------+------------------------+-----------------------+
 
 Here ``bohr`` is 0.529177210818181818 Angstrom, and ``k_B`` is converted with
@@ -1015,7 +1017,7 @@ Parameters
 The first table is the default (Asap) provider and the second the Rasmussen
 provider, in the units of the source files: ``E0``, ``V0`` in eV, ``S0`` in bohr
 (``seq = S0 * 0.5291772`` Angstrom), ``eta2``, ``kappa``, ``lambda`` in
-1/bohr, and ``n0`` in 1/bohr\ :sup:`3`\.
+1/bohr, and ``n0`` in 1/bohr^3.
 The source also stores a mass and a length scale per element, which do not enter
 the energy.
 The rows are set in ``EMTDefaultParameterProvider.cpp`` and
@@ -1044,9 +1046,9 @@ The rows are set in ``EMTDefaultParameterProvider.cpp`` and
 Hydrogen and magnesium are in the same file with the lengths given in Angstrom
 and converted by the code: for H, ``E0`` 0.784035, ``seq`` 0.530015 Angstrom, ``V0``
 2.398292, ``eta2`` 4.401035, ``kappa`` 4.456708, ``lambda`` 2.108959 (all
-1/Angstrom) and ``n0`` 0.181636 1/Angstrom\ :sup:`3`\; for Mg, ``E0`` -1.487, ``seq`` 1.7664
+1/Angstrom) and ``n0`` 0.181636 1/Angstrom^3; for Mg, ``E0`` -1.487, ``seq`` 1.7664
 Angstrom, ``V0`` 2.2298, ``eta2`` 2.5411, ``kappa`` 4.435, ``lambda`` 3.2927 (all
-1/Angstrom) and ``n0`` 0.03554 1/Angstrom\ :sup:`3`\.
+1/Angstrom) and ``n0`` 0.03554 1/Angstrom^3.
 
 .. table::
 
@@ -1226,23 +1228,23 @@ The neighbour list, the Verlet skin and the threading are described in
 - Reference: :doc:`C++ potentials <../reference/cpp_potentials>` and
   :doc:`Potential names <../reference/potential_names>`.
 
-Only the diagonal of the box is read, and a diagonal entry that is not positive
-throws ``std::invalid_argument``.
-An atomic number outside the table throws the same.
-The minimum image is one half-box correction, so the box should be longer than
-twice the cutoff in every direction.
+The box is periodic in every direction and can have any shape and size.
+A box without a volume throws ``std::invalid_argument``, and an atomic number
+outside the table throws the same.
+The neighbour list serves a box at right angles with every edge beyond 11.11
+Angstrom, twice the widest cutoff.
+Any other box sums every image within the cutoff on one thread and keeps no
+list.
 A call with
-``ForceInput::compute_stress`` set publishes the strain derivative when the cell is orthorhombic, every off-diagonal entry of the box zero, and then ``has_stress``
+``ForceInput::compute_stress`` set publishes the strain derivative, and then ``has_stress``
 is 1.
-Any other cell leaves ``has_stress`` at 0, because the kernel does not model the
-tilt.
 A call that does not set the request leaves ``has_stress`` clear.
 
 Functional form
 ^^^^^^^^^^^^^^^
 
 The kernel is ``CppCore/rgpot/EAM/EAM.cpp``.
-For a pair at distance ``r`` with ``r <`` r\ :sub:`cut`\=:
+For a pair at distance ``r`` with ``r <`` r\_cut=:
 
 - Density: ``rho(r) = r^6 * (e^(-beta1 r) + 512 e^(-2 beta2 r))``.
 
@@ -1271,15 +1273,15 @@ Energies are in eV, lengths in Angstrom, and ``alpha``, ``beta1`` and ``beta2`` 
 
 .. table::
 
-    +---------+----+----------+---------+---------+---------+---------+----------------+
-    | Element |  Z |       Dm |   alpha |      Rm |   beta1 |   beta2 | r\ :sub:`cut`\ |
-    +=========+====+==========+=========+=========+=========+=========+================+
-    | Al      | 13 |  3.63262 | 1.49303 | 2.12396 | 3.45762 | 3.54208 |          5.555 |
-    +---------+----+----------+---------+---------+---------+---------+----------------+
-    | Pd      | 46 |   1.6054 | 1.55083 | 2.35604 | 3.35148 | 3.34715 |         5.4120 |
-    +---------+----+----------+---------+---------+---------+---------+----------------+
-    | Au      | 79 | 0.669134 | 1.89707 | 2.57021 | 3.69785 | 3.69674 |         5.5155 |
-    +---------+----+----------+---------+---------+---------+---------+----------------+
+    +---------+----+----------+---------+---------+---------+---------+--------+
+    | Element |  Z |       Dm |   alpha |      Rm |   beta1 |   beta2 | r\_cut |
+    +=========+====+==========+=========+=========+=========+=========+========+
+    | Al      | 13 |  3.63262 | 1.49303 | 2.12396 | 3.45762 | 3.54208 |  5.555 |
+    +---------+----+----------+---------+---------+---------+---------+--------+
+    | Pd      | 46 |   1.6054 | 1.55083 | 2.35604 | 3.35148 | 3.34715 | 5.4120 |
+    +---------+----+----------+---------+---------+---------+---------+--------+
+    | Au      | 79 | 0.669134 | 1.89707 | 2.57021 | 3.69785 | 3.69674 | 5.5155 |
+    +---------+----+----------+---------+---------+---------+---------+--------+
 
 The embedding coefficients ``c_0`` to ``c_8``, in eV per density to the power ``k``:
 

@@ -1,0 +1,22 @@
+.. index:: pair: struct; rgpot::abi::AbiReport
+.. _doxid-structrgpot_1_1abi_1_1_abi_report:
+
+struct rgpot::abi::AbiReport
+============================
+
+.. toctree::
+	:hidden:
+
+
+
+
+.. ref-code-block:: cpp
+	:class: doxyrest-overview-code-block
+
+	
+	struct AbiReport {
+		// fields
+	
+		AbiSpeak :target:`speak<doxid-structrgpot_1_1abi_1_1_abi_report_1a8608527bd13c4528ad71a2fbcb38f407>` = AbiSpeak::missing;
+		int :target:`reported<doxid-structrgpot_1_1abi_1_1_abi_report_1a46b05b0c8b1add8a43b29b0112f538b9>` = 0;
+	};

@@ -8,9 +8,8 @@ namespace rgpot::nlist::detail
 	:hidden:
 
 	struct_rgpot_nlist_detail_BuiltGrid.rst
-	struct_rgpot_nlist_detail_Grid.rst
-	struct_rgpot_nlist_detail_Key.rst
-	struct_rgpot_nlist_detail_Scratch.rst
+	struct_rgpot_nlist_detail_ImageBinHash.rst
+	struct_rgpot_nlist_detail_ImageBinKey.rst
 
 Overview
 ~~~~~~~~
@@ -24,44 +23,42 @@ Overview
 	
 	namespace detail {
 
+	// typedefs
+
+	typedef bool(*)() noexcept :target:`ImageRetireHook<doxid-_image_bins_8hpp_1ab0521be1ab67510367a0d15ff0c1a806>`;
+
 	// structs
 
 	struct :ref:`BuiltGrid<doxid-structrgpot_1_1nlist_1_1detail_1_1_built_grid>`;
-	struct :ref:`Grid<doxid-structrgpot_1_1nlist_1_1detail_1_1_grid>`;
-	struct :ref:`Key<doxid-structrgpot_1_1nlist_1_1detail_1_1_key>`;
-	struct :ref:`Scratch<doxid-structrgpot_1_1nlist_1_1detail_1_1_scratch>`;
+	struct :ref:`ImageBinHash<doxid-structrgpot_1_1nlist_1_1detail_1_1_image_bin_hash>`;
+	struct :ref:`ImageBinKey<doxid-structrgpot_1_1nlist_1_1detail_1_1_image_bin_key>`;
 
 	// global variables
 
-	int :target:`kHalf<doxid-_half_shell_walk_8cc_1aa70b8e373906749be02b4ff632475f03>`[14][3] = {     {0, 0, 0},   {0, 0, 1},  {0, 1, -1}, {0, 1, 0},  {0, 1, 1},     {1, -1, -1}, {1, -1, 0}, {1, -1, 1}, {1, 0, -1}, {1, 0, 0},     {1, 0, 1},   {1, 1, -1}, {1, 1, 0},  {1, 1, 1}, };
 	int :target:`kMaxImageExtent<doxid-_multi_image_8hpp_1a6499e7925446a44589fad203194b053f>` = 1024;
 	std::int64_t :ref:`kMaxImageCount<doxid-_multi_image_8hpp_1aaf45543d74de4804dc240188a905e37f>` = 64* 64* 64;
 	long long :ref:`kMinImageIndex<doxid-_multi_image_8hpp_1a321b1b729c46b9045cc4d9919b4d4d5b>` = std::numeric_limits<int>::min();
 	long long :target:`kMaxImageIndex<doxid-_multi_image_8hpp_1a22e48eda897e9bfcbd806450293db7f6>` = std::numeric_limits<int>::max();
-	double :ref:`kMinRoundableShift<doxid-_multi_image_8hpp_1a8a6657d944e93f0580e7ca993232c361>` =     static_cast<double>(std::numeric_limits<long long>::min());
-	double :target:`kMaxRoundableShift<doxid-_multi_image_8hpp_1ab2b0e46c77e6de1314f7b90677c28484>` =     static_cast<double>(std::numeric_limits<long long>::max());
+	double :ref:`kMinRoundableShift<doxid-_multi_image_8hpp_1a8a6657d944e93f0580e7ca993232c361>`                                 = static_cast<double>(std::numeric_limits<long long>::min());
+	double :target:`kMaxRoundableShift<doxid-_multi_image_8hpp_1ab2b0e46c77e6de1314f7b90677c28484>`                                 = static_cast<double>(std::numeric_limits<long long>::max());
 
 	// global functions
 
-	:ref:`Key<doxid-structrgpot_1_1nlist_1_1detail_1_1_key>` :target:`legacyKey<doxid-_half_shell_8cc_1a427d260fd746cea0c7689c27fe02fc3e>`(int lo, int hi, const :ref:`Scratch<doxid-structrgpot_1_1nlist_1_1detail_1_1_scratch>`& s, const :ref:`Grid<doxid-structrgpot_1_1nlist_1_1detail_1_1_grid>`& g);
-	bool :target:`keyLess<doxid-_half_shell_8cc_1ad0e1d13d45c4a4d93120b161b810b29d>`(const :ref:`Key<doxid-structrgpot_1_1nlist_1_1detail_1_1_key>`& a, const :ref:`Key<doxid-structrgpot_1_1nlist_1_1detail_1_1_key>`& b);
-	void :target:`sortLegacy<doxid-_half_shell_8cc_1a4e89cb2f05131670e0763e350999f1ec>`(:ref:`Scratch<doxid-structrgpot_1_1nlist_1_1detail_1_1_scratch>`& s);
-	void :target:`fillPairs<doxid-_half_shell_detail_8hpp_1aa097affa79cee1d12f47f9262e917f6c>`(const double* positions, const double* box, std::size_t n, double cutoff, double search, :ref:`Scratch<doxid-structrgpot_1_1nlist_1_1detail_1_1_scratch>`& s);
-	double :target:`roundHalf<doxid-_half_shell_walk_8cc_1aea58a08f01ed46e75db486506a96c92f>`(double t);
-	double :target:`foldExact<doxid-_half_shell_walk_8cc_1a1941d6923e83a60f63e77b9767c21855>`(double delta, double len);
-	bool :target:`orthogonal<doxid-_half_shell_walk_8cc_1aff282d0aadcc5d1bed650cfc447a1135>`(const double* box, double& lx, double& ly, double& lz);
-	double :target:`folded<doxid-_half_shell_walk_8cc_1a27c510fab0b69dd6346e6b9e9552d441>`(double x, double len);
-	int :target:`bin<doxid-_half_shell_walk_8cc_1a811c159ffd7b94e96d6f8ae2a0d02e02>`(double x, double len, int n);
-	bool :target:`makeGrid<doxid-_half_shell_walk_8cc_1aecc7e36f0b2432b41eb327844dd6bba0>`(const double* box, double edge, :ref:`Grid<doxid-structrgpot_1_1nlist_1_1detail_1_1_grid>`& g);
-	void :target:`binAtoms<doxid-_half_shell_walk_8cc_1a1ba454843d3991e14d21848222886a8b>`(const double* pos, std::size_t n, const :ref:`Grid<doxid-structrgpot_1_1nlist_1_1detail_1_1_grid>`& g, std::vector<int>& cell_of, std::vector<int>& rank, std::vector<int>& counts, std::vector<int>& start, std::vector<int>& atoms, bool ranks);
-	void :target:`foldOrtho<doxid-_half_shell_walk_8cc_1ae2a77aebc042cf974928c7efc057babe>`(double& dx, double& dy, double& dz, double lx, double ly, double lz);
-	bool :target:`within<doxid-_half_shell_walk_8cc_1a610d074e33a9ed887882f3846827503d>`(const double* pos, int i, int j, double lx, double ly, double lz, bool ortho, :ref:`MinimumImage<doxid-classrgpot_1_1nlist_1_1_minimum_image>`& image, double cut2);
-	void :target:`pushPair<doxid-_half_shell_walk_8cc_1ac402b8f9f71c5efecffea5d23e887c7b>`(:ref:`Scratch<doxid-structrgpot_1_1nlist_1_1detail_1_1_scratch>`& s, int a, int b, double dx, double dy, double dz);
-	void :target:`halfShell<doxid-_half_shell_walk_8cc_1ae483985ee904439d1c7f0689711dd9ee>`(const double* pos, std::size_t n, const :ref:`Grid<doxid-structrgpot_1_1nlist_1_1detail_1_1_grid>`& g, const std::vector<int>& start, const std::vector<int>& atoms, double cut2, :ref:`Scratch<doxid-structrgpot_1_1nlist_1_1detail_1_1_scratch>`& s);
+	bool :ref:`keepSelfShift<doxid-_image_bins_8hpp_1a2518c0b9d906f2e7ce36f3a03713b349>`(int h, int k, int l);
+	std::atomic<ImageRetireHook>& :ref:`imageRetireHook<doxid-_image_bins_8hpp_1a6c2b51121ef8b3571eeecef7ba370d95>`();
+	void :target:`setImageLibraryRetireHook<doxid-_image_bins_8hpp_1a0f8a9087d941c0ea72a4782f6aa0d86d>`(ImageRetireHook hook);
+	bool :ref:`imageLibraryRetired<doxid-_image_bins_8hpp_1aab89216e8c3e769eec6045270d9d2fa1>`();
+	int :target:`wrapBin<doxid-_image_bins_8hpp_1afe8bd67f6a38a39ec27fae2b79252ca0>`(int index, int count);
+	void :ref:`tightenShift<doxid-_image_bins_8hpp_1aefc2e6db65c8602b252412ce9880d5df>`(double delta, double edge, double cutoff, int& lo, int& hi);
+
+	template <bool Inclusive, typename Fn>
+	bool :ref:`tryOrthogonalImages<doxid-_image_bins_8hpp_1a6f219f5cec7970fb11526112d684a11d>`(const double* pos, std::size_t n, const double* box, const int extent[3], const double inverse[9], double cutoff, const char* coincident, Fn&& fn);
+
 	const lc_row_ops& :ref:`linkcellOps<doxid-_linkcell_client_8cc_1adee5b61cd139aa4d7c55734cc3431e02>`();
 	std::string :ref:`linkcellError<doxid-_linkcell_client_8cc_1ac0f1ae31de3b96f7a2219762eb536bc6>`(const lc_row_ops& ops);
 	void :ref:`retireLinkcellThread<doxid-_linkcell_client_8cc_1a8e4009a6d73a49bc05cfcac00c7df5b7>`();
 	:ref:`BuiltGrid<doxid-structrgpot_1_1nlist_1_1detail_1_1_built_grid>` :ref:`buildGrid<doxid-_linkcell_client_8cc_1ac61f82cfbf669b11bef385ae10a1ede9>`(const double* xyz, std::size_t n, const double* box9, const bool periodic[3], double search, bool exclude_self_images);
+	std::optional<int> :ref:`parseLinkcellThreads<doxid-_linkcell_client_8hpp_1a5ad0c4aa08ea5ed7b630792600856316>`(const char* raw, std::string& why);
 	bool :ref:`minimageLoad<doxid-_minimage_detail_8hpp_1a05b02a1c338325c0b24cd0086214a421>`();
 	bool :ref:`minimageIsLoaded<doxid-_minimage_detail_8hpp_1a60a8aae7023c304f29a41fea46ce4240>`();
 	bool :ref:`minimageSetPath<doxid-_minimage_detail_8hpp_1a7fac16a75b76f0298c13aebb621d2ad5>`(const char* path, const char** loaded_from);
@@ -69,6 +66,8 @@ Overview
 	bool :target:`invertColumns<doxid-_multi_image_8hpp_1a24767df66d7f5e7f661ec7343ba36698>`(const double m[9], double inv[9]);
 	int :ref:`imageCenter<doxid-_multi_image_8hpp_1a69f9555b995775ce3e4805f25e142155>`(double fractional, int extent);
 	int :target:`extentForAxis<doxid-_multi_image_8hpp_1ad74326557217a917226b28fdd20f8e4d>`(double cutoff, double spacing, int axis);
+	int :ref:`inclusiveImageCenter<doxid-_multi_image_8hpp_1a00d1fbe63b88804a939ea28e56634cfb>`(double fractional, int extent, const char* kernel);
+	int :ref:`inclusiveExtent<doxid-_multi_image_8hpp_1af570b1dbd40d0dd1d1bc442676e1a7a8>`(double cutoff, double spacing, int axis, const char* kernel);
 
 	template <bool Rows, typename Term>
 	void :ref:`halfPairs<doxid-_pair_sum_8hpp_1ab00f9d14e4925a7675047017f3a90e79>`(const :ref:`Neighbours<doxid-classrgpot_1_1nlist_1_1_neighbours>`& cells, std::size_t n, double cutoff2, :ref:`Overlap<doxid-namespacergpot_1_1nlist_1a6fc9a6e5cc7bd4bdb94b10b09e397965>` overlap, const Term& term, double* force, double* energy, double* strain, const :ref:`PerAtomOut<doxid-structrgpot_1_1_per_atom_out>`* atoms);
@@ -102,7 +101,7 @@ Lattice shifts one pair may visit: the product over the three axes of ``2 * exte
 
 	long long kMinImageIndex = std::numeric_limits<int>::min()
 
-:ref:`Image <doxid-struct_image>` loops index with ``int``. A centre is usable only when ``centre ± / extent`` stays inside these limits.
+:ref:`Image <doxid-struct_image>` loops index with ``int``. A centre is usable only when ``centre ± extent`` stays inside these limits.
 
 .. index:: pair: variable; kMinRoundableShift
 .. _doxid-_multi_image_8hpp_1a8a6657d944e93f0580e7ca993232c361:
@@ -110,12 +109,63 @@ Lattice shifts one pair may visit: the product over the three axes of ``2 * exte
 .. ref-code-block:: cpp
 	:class: doxyrest-title-code-block
 
-	double kMinRoundableShift =     static_cast<double>(std::numeric_limits<long long>::min())
+	double kMinRoundableShift                                 = static_cast<double>(std::numeric_limits<long long>::min())
 
 ``std::llround`` is specified only inside the range of ``long long``.
 
 Global Functions
 ----------------
+
+.. index:: pair: function; keepSelfShift
+.. _doxid-_image_bins_8hpp_1a2518c0b9d906f2e7ce36f3a03713b349:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	bool keepSelfShift(int h, int k, int l)
+
+One of a self-image pair ``±S``, the half list rule. The opposite shift is the same image, so the walk keeps this one.
+
+.. index:: pair: function; imageRetireHook
+.. _doxid-_image_bins_8hpp_1a6c2b51121ef8b3571eeecef7ba370d95:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	std::atomic<ImageRetireHook>& imageRetireHook()
+
+Set from exiting threads while others read it, so it is atomic. Hidden so ELF does not export its local static as STB_GNU_UNIQUE.
+
+.. index:: pair: function; imageLibraryRetired
+.. _doxid-_image_bins_8hpp_1aab89216e8c3e769eec6045270d9d2fa1:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	bool imageLibraryRetired()
+
+True after this thread has released the neighbour library. The image sum must not call it. Off Apple the hook is never set.
+
+.. index:: pair: function; tightenShift
+.. _doxid-_image_bins_8hpp_1aefc2e6db65c8602b252412ce9880d5df:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	void tightenShift(double delta, double edge, double cutoff, int& lo, int& hi)
+
+Shrink ``[window_lo, window_hi]`` to the shifts whose component can lie inside the cutoff. The window is the one :ref:`HalfImageWalk <doxid-classrgpot_1_1nlist_1_1_half_image_walk>` uses. The bound is widened by one ulp, then the exact distance test drops the rest.
+
+.. index:: pair: function; tryOrthogonalImages
+.. _doxid-_image_bins_8hpp_1a6f219f5cec7970fb11526112d684a11d:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	template <bool Inclusive, typename Fn>
+	bool tryOrthogonalImages(const double* pos, std::size_t n, const double* box, const int extent[3], const double inverse[9], double cutoff, const char* coincident, Fn&& fn)
+
+Enumerate the kept images of an orthogonal cell. ``extent`` is the per-axis window half-width already validated by the caller, zero on an axis that is not periodic. ``inverse`` is the column inverse of the cell. Returns false when this walk does not apply.
 
 .. index:: pair: function; linkcellOps
 .. _doxid-_linkcell_client_8cc_1adee5b61cd139aa4d7c55734cc3431e02:
@@ -164,6 +214,18 @@ The radius is widened by a few units in the last place of the coordinates, so th
 Throws ``std::runtime_error`` when no library can be loaded and ``std::invalid_argument`` when linkcell refuses the geometry for any reason other than the two ``cannot_bin`` covers.
 
 On Apple, after ``retireLinkcellThread``, the call returns ``cannot_bin`` and does not call the library. That thread's linkcell locals are already gone, and a search then panics.
+
+.. index:: pair: function; parseLinkcellThreads
+.. _doxid-_linkcell_client_8hpp_1a5ad0c4aa08ea5ed7b630792600856316:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	std::optional<int> parseLinkcellThreads(const char* raw, std::string& why)
+
+``:ref:`kLinkcellThreadsEnv <doxid-namespacergpot_1_1nlist_1a4d0cbf76d59580394d6e93fca550be0d>``` as an integer for ``lc_set_threads``.
+
+A null or blank value asks for no call and leaves ``why`` empty. A value that is not one integer sets ``why`` and asks for no call. The integer is passed through, including zero and a negative value.
 
 .. index:: pair: function; minimageLoad
 .. _doxid-_minimage_detail_8hpp_1a05b02a1c338325c0b24cd0086214a421:
@@ -214,6 +276,26 @@ The status line of the loaded library, or the list of candidates and why each wa
 	int imageCenter(double fractional, int extent)
 
 Nearest lattice index of a fractional separation. Throws the same ``std::invalid_argument`` as a bad cell when the value is not finite, when ``std::llround`` cannot represent it, or when the image window around the rounded centre does not fit in ``int``.
+
+.. index:: pair: function; inclusiveImageCenter
+.. _doxid-_multi_image_8hpp_1a00d1fbe63b88804a939ea28e56634cfb:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	int inclusiveImageCenter(double fractional, int extent, const char* kernel)
+
+Same window as imageCenter. ``kernel`` is the message prefix, so a pair kernel does not report an :ref:`EAM <doxid-class_e_a_m>` table error.
+
+.. index:: pair: function; inclusiveExtent
+.. _doxid-_multi_image_8hpp_1af570b1dbd40d0dd1d1bc442676e1a7a8:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	int inclusiveExtent(double cutoff, double spacing, int axis, const char* kernel)
+
+Same shell count as extentForAxis. A non-positive spacing is refused with ``kernel`` in the message.
 
 .. index:: pair: function; halfPairs
 .. _doxid-_pair_sum_8hpp_1ab00f9d14e4925a7675047017f3a90e79:

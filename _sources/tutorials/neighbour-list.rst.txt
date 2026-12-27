@@ -1,3 +1,5 @@
+.. Written by meerkat from neighbour-list.org
+
 
 
 Neighbour lists

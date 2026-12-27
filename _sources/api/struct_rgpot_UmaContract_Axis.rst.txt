@@ -1,0 +1,26 @@
+.. index:: pair: struct; rgpot::UmaContract::Axis
+.. _doxid-structrgpot_1_1_uma_contract_1_1_axis:
+
+struct rgpot::UmaContract::Axis
+===============================
+
+.. toctree::
+	:hidden:
+
+One axis of a declared tensor shape. A symbolic axis is a name such as ``nedges`` with an inclusive range; a fixed axis is one integer.
+
+
+.. ref-code-block:: cpp
+	:class: doxyrest-overview-code-block
+
+	#include <UmaContract.hpp>
+	
+	struct Axis {
+		// fields
+	
+		bool :target:`symbolic<doxid-structrgpot_1_1_uma_contract_1_1_axis_1a1215bc0fa650cc63616e94788a60576a>` {false};
+		int64_t :target:`fixed<doxid-structrgpot_1_1_uma_contract_1_1_axis_1abaa0f625e91d89f0e8bbbc95751eb298>` {0};
+		int64_t :target:`lo<doxid-structrgpot_1_1_uma_contract_1_1_axis_1a4ac9e8c402d41f9705528e968299ae2a>` {0};
+		int64_t :target:`hi<doxid-structrgpot_1_1_uma_contract_1_1_axis_1a589dcbb7f0d96df4be7a735e5d7fcf05>` {0};
+		std::string :target:`name<doxid-structrgpot_1_1_uma_contract_1_1_axis_1a39df7dd1d05699b32471eba2f0406099>`;
+	};

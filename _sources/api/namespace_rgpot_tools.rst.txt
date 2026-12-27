@@ -19,5 +19,5 @@ Detailed Documentation
 
 Implementation of the standalone Cap'n Proto potential server.
 
-This file implements a basic RPC server which exposes toy potentials over a network interface. It utilizes the ``EzRpcServer`` for handling requests.
+This file implements a basic RPC server which exposes toy potentials over a network interface. A potential that may have several instances in one process computes several calls at once (:ref:`CallsAtOnce.hpp <doxid-_calls_at_once_8hpp_source>`). Every other one is served on the thread of ``main``, one call at a time.
 

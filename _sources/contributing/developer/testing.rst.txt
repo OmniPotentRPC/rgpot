@@ -1,3 +1,5 @@
+.. Written by meerkat from testing.org
+
 
 
 Testing
@@ -69,9 +71,8 @@ It then passes both ``compile_commands.json`` files to ``tools/check_fp_parity.p
 which fails when a source both build systems compile gets different contraction
 or fast-math flags from each.
 It also runs ``tools/check_halfshell_fp_contract.py`` on each file.
-That fails unless every halfshell source, including ``NeighbourList.cc``,
-``Neighbours.cc`` and ``HalfShell.cc``, is compiled with the contraction-off flag
-exactly once.
+That fails unless every source of the ``rgpot_halfshell`` archive, ``Neighbours.cc``
+among them, is compiled with the contraction-off flag exactly once.
 The contraction-off flag is ``-ffp-contract=off``, or
 ``/clang:-ffp-contract=off`` on clang-cl. cl.exe takes ``/fp:precise`` or
 ``/fp:strict`` instead.
@@ -270,7 +271,7 @@ passes serialized ``NWChemParams`` bytes through the ``dlopen`` boundary.
     meson test -C bbdir --suite nwchem --print-errorlogs
 
 See
-``CppCore/rgpot/NWChemPot/README.md``; the engine (``libnwchemc``) is built by the split `nwchemc <https://github.com/OmniPotentRPC/nwchemc>`_
+``CppCore/rgpot/NWChemPot/README.md``; the engine (``libnwchemc``) is built by the split `nwchemc <https://github.com/OmniPotentRPC/nwchemc>`__
 project, not by rgpot.
 
 CPMD suite (``--suite cpmd``)
@@ -291,5 +292,5 @@ live engine.
     pixi run -e rpctest python tests/rpc_integ.py --server-bin ./bbdir/CppCore/potserv --cpmd-smoke
 
 See
-``CppCore/rgpot/CPMDPot/README.md``; the engine (``libcpmdc``) is built by the split `cpmdc <https://github.com/OmniPotentRPC/cpmdc>`_
+``CppCore/rgpot/CPMDPot/README.md``; the engine (``libcpmdc``) is built by the split `cpmdc <https://github.com/OmniPotentRPC/cpmdc>`__
 project, not by rgpot.

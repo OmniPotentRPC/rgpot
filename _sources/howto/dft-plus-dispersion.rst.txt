@@ -1,3 +1,5 @@
+.. Written by meerkat from dft-plus-dispersion.org
+
 
 
 Add dispersion to a DFT engine

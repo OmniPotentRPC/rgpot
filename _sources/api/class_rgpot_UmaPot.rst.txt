@@ -54,7 +54,7 @@ UMA / OMol calculator: neighbour query + AOTI package.
 
 Loads an AOTInductor ``.pt2`` exported by ``scripts/export_uma_aoti.py``. Each force call builds a fairchem-convention edge list with the neighbour query and runs the compiled graph. Charge and spin are per-call tensor inputs.
 
-A package is exported for one charge, spin and task, and either one composition (merged MoLE) or any composition up to ``z_max``. A dynamic package accepts a range of atom and edge counts. Every force call checks the config and the input against the metadata embedded in the package and throws UmaContractError or UmaShapeError on a mismatch (see UmaContract).
+A package is exported for one charge, spin and task, and either one composition (merged MoLE) or any composition up to ``z_max``. A dynamic package accepts a range of atom and edge counts. Every force call checks the config and the input against the metadata embedded in the package and throws :ref:`UmaContractError <doxid-classrgpot_1_1_uma_contract_error>` or :ref:`UmaShapeError <doxid-classrgpot_1_1_uma_shape_error>` on a mismatch (see :ref:`UmaContract <doxid-structrgpot_1_1_uma_contract>`).
 
 Methods
 -------

@@ -1,0 +1,26 @@
+.. index:: pair: struct; rgpot::nlist::ThreeBodyNeighbours::Image
+.. _doxid-structrgpot_1_1nlist_1_1_three_body_neighbours_1_1_image:
+
+struct rgpot::nlist::ThreeBodyNeighbours::Image
+===============================================
+
+.. toctree::
+	:hidden:
+
+
+
+
+.. ref-code-block:: cpp
+	:class: doxyrest-overview-code-block
+
+	
+	struct Image {
+		// fields
+	
+		std::int32_t :target:`i<doxid-structrgpot_1_1nlist_1_1_three_body_neighbours_1_1_image_1aca0d4f3a17add50e90083b5b1524bfd8>`;
+		std::int32_t :target:`j<doxid-structrgpot_1_1nlist_1_1_three_body_neighbours_1_1_image_1a080750980a4f2bb77acc1908bdf6b049>`;
+		double :target:`dx<doxid-structrgpot_1_1nlist_1_1_three_body_neighbours_1_1_image_1a275b5536242405c25a6c9978541b95b8>`;
+		double :target:`dy<doxid-structrgpot_1_1nlist_1_1_three_body_neighbours_1_1_image_1acfd130b6e27edf35306da73a63d93707>`;
+		double :target:`dz<doxid-structrgpot_1_1nlist_1_1_three_body_neighbours_1_1_image_1a0d7046997ce8ad6b190ca48618349345>`;
+		double :target:`r2<doxid-structrgpot_1_1nlist_1_1_three_body_neighbours_1_1_image_1a8f768b6778514c60540ce75f8786f3cf>`;
+	};

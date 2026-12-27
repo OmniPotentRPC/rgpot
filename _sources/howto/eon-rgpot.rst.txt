@@ -1,3 +1,5 @@
+.. Written by meerkat from eon-rgpot.org
+
 
 
 eOn Potentials Over rgpot

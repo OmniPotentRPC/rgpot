@@ -29,8 +29,8 @@ Move-only RAII wrapper around ``rgpot_rpc_client_t``. :ref:`More...<details-clas
 
 		// methods
 	
-		RpcClient& :ref:`operator=<doxid-classrgpot_1_1_rpc_client_1ac4438fab8ec203ab317a6e0152ef8ccf>`(RpcClient&& other);
-		RpcClient& :target:`operator=<doxid-classrgpot_1_1_rpc_client_1a777abf4c8dcf786c6496ba7277a1b1e0>`(const RpcClient&);
+		:ref:`RpcClient<doxid-classrgpot_1_1_rpc_client_1a91d2c1f60877e3da463777057fa99a50>`& :ref:`operator=<doxid-classrgpot_1_1_rpc_client_1ac4438fab8ec203ab317a6e0152ef8ccf>`(:ref:`RpcClient<doxid-classrgpot_1_1_rpc_client_1a91d2c1f60877e3da463777057fa99a50>`&& other);
+		:ref:`RpcClient<doxid-classrgpot_1_1_rpc_client_1a91d2c1f60877e3da463777057fa99a50>`& :target:`operator=<doxid-classrgpot_1_1_rpc_client_1a777abf4c8dcf786c6496ba7277a1b1e0>`(const :ref:`RpcClient<doxid-classrgpot_1_1_rpc_client_1a91d2c1f60877e3da463777057fa99a50>`&);
 		void :ref:`select_orbitals<doxid-classrgpot_1_1_rpc_client_1aefa584f7546c6a2859aa3e14f05ef5f0>`(std::int64_t key);
 		:ref:`CalcResult<doxid-classrgpot_1_1_calc_result>` :ref:`calculate<doxid-classrgpot_1_1_rpc_client_1abebb894e15d2b276c0f12e96ecdb12b8>`(const :ref:`InputSpec<doxid-classrgpot_1_1_input_spec>`& input);
 	};
@@ -121,7 +121,7 @@ Methods
 .. ref-code-block:: cpp
 	:class: doxyrest-title-code-block
 
-	RpcClient& operator=(RpcClient&& other)
+	:ref:`RpcClient<doxid-classrgpot_1_1_rpc_client_1a91d2c1f60877e3da463777057fa99a50>`& operator=(:ref:`RpcClient<doxid-classrgpot_1_1_rpc_client_1a91d2c1f60877e3da463777057fa99a50>`&& other)
 
 Move assignment — releases current connection, transfers ownership.
 

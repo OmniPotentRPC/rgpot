@@ -1,3 +1,5 @@
+.. Written by meerkat from integration.org
+
 
 
 External Integration Guide
@@ -6,7 +8,7 @@ External Integration Guide
 This guide describes how to integrate ``rgpot`` into external codebases,
 particularly legacy projects with their own type systems.
 It covers the namespace collision problem, the recommended mitigation
-strategies, and a worked example using [[`https://github.com/TheochemUI/eOn <https://github.com/TheochemUI/eOn>`_]
+strategies, and a worked example using [[`https://github.com/TheochemUI/eOn <https://github.com/TheochemUI/eOn>`__]
 [eOn]] as a concrete case study.
 
 The Namespace Collision Problem
@@ -38,7 +40,7 @@ This collides with any consumer that defines its own ``class Potential`` or
 The ``PotentialConfig`` arms that carry backend parameters over RPC are listed in
 :doc:`PotentialConfig arms <../reference/potential_config>`.
 
-For example, `eOn <https://github.com/TheochemUI/eOn>`_ defines:
+For example, `eOn <https://github.com/TheochemUI/eOn>`__ defines:
 
 ``AtomMatrix``
     A typedef for ``Eigen::Matrix<double, Eigen::Dynamic, 3>``.
@@ -187,7 +189,7 @@ This is row-major and matches the convention used by both the Rust core
 Worked Example: eOn
 ~~~~~~~~~~~~~~~~~~~
 
-`eOn <https://github.com/TheochemUI/eOn>`_ is a saddle-point search framework
+`eOn <https://github.com/TheochemUI/eOn>`__ is a saddle-point search framework
 with its own ``class Potential`` and ``AtomMatrix`` (Eigen-based) at global scope.
 Its serve mode exposes eOn potentials through rgpot's Cap'n Proto ``Potential``
 interface using the two-TU + flat-array pattern.

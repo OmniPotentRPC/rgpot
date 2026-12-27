@@ -1,0 +1,45 @@
+.. index:: pair: class; rgpot::UmaShapeError
+.. _doxid-classrgpot_1_1_uma_shape_error:
+
+class rgpot::UmaShapeError
+==========================
+
+.. toctree::
+	:hidden:
+
+Overview
+~~~~~~~~
+
+A UMA package and the calculator disagree on the system. :ref:`More...<details-classrgpot_1_1_uma_shape_error>`
+
+
+.. ref-code-block:: cpp
+	:class: doxyrest-overview-code-block
+
+	#include <UmaContract.hpp>
+	
+	class UmaShapeError: public std::runtime_error {
+	public:
+		// construction
+	
+		:target:`UmaShapeError<doxid-classrgpot_1_1_uma_shape_error_1af4d49e31f4a5b2d7949886c5ce2ae803>`(std::string field, std::string actual, std::string package);
+
+		// methods
+	
+		const std::string& :target:`field<doxid-classrgpot_1_1_uma_shape_error_1a4d69ecf38c20104c72ea986016dae74e>`() const;
+		const std::string& :target:`actual<doxid-classrgpot_1_1_uma_shape_error_1a2730f4bd4b0f42a1738e8ed05a8d297c>`() const;
+		const std::string& :target:`package<doxid-classrgpot_1_1_uma_shape_error_1af5b198929f9c7e4319c92a36be6afc5f>`() const;
+	};
+.. _details-classrgpot_1_1_uma_shape_error:
+
+Detailed Documentation
+~~~~~~~~~~~~~~~~~~~~~~
+
+A UMA package and the calculator disagree on the system.
+
+``merge_mole`` folds one composition, charge and spin into the compiled graph. Evaluating it for anything else either aborts inside the graph (composition) or silently returns a different potential energy surface (charge, spin, task), so :ref:`UmaPot <doxid-classrgpot_1_1_uma_pot>` refuses instead.
+
+The positions or the edge list are not the shape this package was compiled for.
+
+The message names both shapes. Callers can match ``shape is``.
+

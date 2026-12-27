@@ -31,7 +31,7 @@ What the host requires of a backend. :ref:`More...<details-structrgpot_1_1abi_1_
 		uint16_t :target:`dlpack_major<doxid-structrgpot_1_1abi_1_1_expectation_1a2f4d486c0fcb23dcfef5b9790c51bba0>` = 1;
 		uint16_t :ref:`dlpack_minor_max<doxid-structrgpot_1_1abi_1_1_expectation_1ab91fe9623e734d87b426f6d8bcfa43d4>` = 0;
 		uint64_t :ref:`bridge_features<doxid-structrgpot_1_1abi_1_1_expectation_1a08ef11eb0bf3d8289e2fcb77452d4c10>` = 0x3;
-		std::vector<::Capabilities::Operation> :target:`required_operations<doxid-structrgpot_1_1abi_1_1_expectation_1a3ff9bc073423de81b22529acf4f8c693>` = {       ::Capabilities::Operation::ENERGY, ::Capabilities::Operation::FORCES};
+		std::vector<::Capabilities::Operation> :target:`required_operations<doxid-structrgpot_1_1abi_1_1_expectation_1a3ff9bc073423de81b22529acf4f8c693>`                             = { ::Capabilities::Operation::ENERGY, ::Capabilities::Operation::FORCES};
 	};
 .. _details-structrgpot_1_1abi_1_1_expectation:
 

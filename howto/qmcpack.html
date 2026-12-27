@@ -2,39 +2,54 @@
 <html lang="en" data-accent-color="teal" data-content_root="../">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0"><title>QMCPACK energies with an error bar - rgpot 3.9.0 documentation</title><link rel="shortcut icon" href="../_static/favicon.svg"/><link rel="index" title="Index" href="../genindex.html" /><link rel="search" title="Search" href="../search.html" /><link rel="next" title="External Integration Guide" href="integration.html" /><link rel="prev" title="ORCA single points" href="orca.html" />
-      <link rel="canonical" href="https://rgpot.rgoswami.me/howto/qmcpack.html" /><script>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"><title>QMCPACK energies with an error bar - rgpot</title><link rel="shortcut icon" href="../_static/favicon.svg"/><link rel="index" title="Index" href="../genindex.html" /><link rel="search" title="Search" href="../search.html" /><link rel="next" title="External Integration Guide" href="integration.html" /><link rel="prev" title="ORCA single points" href="orca.html" />
+      <script>
     function setColorMode(t){let e=document.documentElement;e.setAttribute("data-color-mode",t);let a=window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches,s=t;"auto"===t&&(s=a?"dark":"light"),"light"===s?(e.classList.remove("dark"),e.classList.add("light")):(e.classList.remove("light"),e.classList.add("dark"))}
     setColorMode(localStorage._theme||"auto");
   </script><link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=e1a1ceaf" />
-    <link rel="stylesheet" type="text/css" href="../_static/shibuya.css?v=44020203" />
+    <link rel="stylesheet" type="text/css" href="../_static/shibuya.css?v=2ceb65ce" />
+    <link rel="stylesheet" type="text/css" href="../_static/copybutton.css?v=76b2166b" />
+    <link rel="stylesheet" type="text/css" href="../_static/meerkat-site.css?v=5295e955" />
+    <link rel="stylesheet" type="text/css" href="../_static/meerkat-services.css?v=572dd5fb" />
     <link rel="stylesheet" type="text/css" href="../_static/doxyrest-pygments.css?v=ff3f4257" />
-    <link rel="stylesheet" type="text/css" href="../_static/doxyrest-shibuya.css" />
+    <link rel="stylesheet" type="text/css" href="../_static/sphinx-design.min.css?v=6a604523" />
+    <link rel="stylesheet" type="text/css" href="../_static/fonts/atkinson-hyperlegible-next@5.3.1/index.css?v=2b35a5a9" />
+    <link rel="stylesheet" type="text/css" href="../_static/fonts/atkinson-hyperlegible-next@5.3.1/wght-italic.css?v=9c735437" />
+    <link rel="stylesheet" type="text/css" href="../_static/fonts/jetbrains-mono@5.3.1/index.css?v=8158df02" />
     <link media="print" rel="stylesheet" type="text/css" href="../_static/print.css?v=20ff2c19" />
     <link rel="stylesheet" type="text/css" href="../_static/custom.css?v=23824103" />
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-<style>
-:root {
-  --sy-f-text: "Inter", var(--sy-f-sys), var(--sy-f-cjk), sans-serif;
-  --sy-f-heading: "Inter", var(--sy-f-sys), var(--sy-f-cjk), sans-serif;
-}
+    <style>
+  :root {
+    --sy-f-text: "Atkinson Hyperlegible Next Variable", var(--sy-f-sys), var(--sy-f-cjk), sans-serif;
+    --sy-f-heading: var(--sy-f-text);
+    --sy-f-mono: "JetBrains Mono Variable", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  }
 </style>
-    <meta property="og:type" content="website"/>
-  <meta property="og:url" content="https://rgpot.rgoswami.me/howto/qmcpack.html"/>
-  <meta property="og:title" content="QMCPACK energies with an error bar"/>
-    <meta name="twitter:card" content="summary"/>
+    
   <!-- Sized PNG icons, apple touch icon, and manifest. html_favicon is favicon.svg. -->
 <link rel="icon" type="image/png" sizes="16x16" href="../_static/favicons/favicon-16x16.png">
 <link rel="icon" type="image/png" sizes="32x32" href="../_static/favicons/favicon-32x32.png">
 <link rel="icon" type="image/png" sizes="192x192" href="../_static/favicons/android-chrome-192x192.png">
 <link rel="icon" type="image/png" sizes="512x512" href="../_static/favicons/android-chrome-512x512.png">
 <link rel="apple-touch-icon" sizes="180x180" href="../_static/favicons/apple-touch-icon.png">
-<link rel="manifest" href="../_static/favicons/site.webmanifest">
-<!-- Antics analytics -->
-<script defer src="https://antics-api.turtletech.us/antics.js"></script>
-<script>window.antics=window.antics||{event:function(){}};document.addEventListener('click',function(e){var a=e.target.closest('a');if(a&&a.hostname&&a.hostname!==location.hostname)antics.event('Outbound Link',{url:a.href})});</script></head>
+<link rel="manifest" href="../_static/favicons/site.webmanifest"><meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta name="description" content="QMCPot returns the QMCPACK energy of a geometry with its statistical error." />
+<link rel="canonical" href="https://rgpot.rgoswami.me/howto/qmcpack.html" />
+<meta property="og:url" content="https://rgpot.rgoswami.me/howto/qmcpack.html" />
+<meta property="og:title" content="QMCPACK energies with an error bar" />
+<meta name="twitter:title" content="QMCPACK energies with an error bar" />
+<meta property="og:description" content="QMCPot returns the QMCPACK energy of a geometry with its statistical error." />
+<meta name="twitter:description" content="QMCPot returns the QMCPACK energy of a geometry with its statistical error." />
+<meta property="og:type" content="website" />
+<meta property="og:site_name" content="rgpot" />
+<meta name="twitter:card" content="summary" />
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"SoftwareSourceCode","@id":"https://rgpot.rgoswami.me/#software","name":"rgpot","version":"4.0.0","description":"rgpot is a potential-energy library and Cap'n Proto RPC server for atomistic simulation codes.","url":"https://rgpot.rgoswami.me/","codeRepository":"https://github.com/OmniPotentRPC/rgpot","license":"https://spdx.org/licenses/MIT","author":[{"@type":"Person","@id":"https://research.rgoswami.me/#person","name":"Rohit Goswami","url":"https://research.rgoswami.me/","identifier":"https://orcid.org/0000-0002-2393-8056","sameAs":["https://rgoswami.me/","https://research.rgoswami.me/","https://orcid.org/0000-0002-2393-8056","https://github.com/HaoZeke","https://scholar.google.com/citations?user=36gIdJMAAAAJ","https://bsky.app/profile/rgoswami.me"]}],"sameAs":["https://crates.io/crates/rgpot-core","https://pypi.org/project/rgpot/","https://github.com/OmniPotentRPC/rgpot"]},{"@type":"WebPage","@id":"https://rgpot.rgoswami.me/howto/qmcpack.html#webpage","name":"QMCPACK energies with an error bar","description":"QMCPot returns the QMCPACK energy of a geometry with its statistical error.","url":"https://rgpot.rgoswami.me/howto/qmcpack.html","inLanguage":"en","isPartOf":{"@type":"WebSite","@id":"https://rgpot.rgoswami.me/#website","name":"rgpot","url":"https://rgpot.rgoswami.me/"}},{"@type":"BreadcrumbList","@id":"https://rgpot.rgoswami.me/howto/qmcpack.html#breadcrumb","itemListElement":[{"@type":"ListItem","position":1,"name":"Home","item":"https://rgpot.rgoswami.me/"},{"@type":"ListItem","position":2,"name":"Howto","item":"https://rgpot.rgoswami.me/howto.html"},{"@type":"ListItem","position":3,"name":"QMCPACK energies with an error bar","item":"https://rgpot.rgoswami.me/howto/qmcpack.html"}]}]}</script>
+<script defer src="https://antics-api.turtletech.us/antics.js" data-token="e1dd6884b0249e42f0db087e1510fe0e" data-errors="true"></script>
+<script>window.antics=window.antics||{event:function(){}};document.addEventListener('click',function(e){var a=e.target.closest('a');if(a&&a.hostname&&a.hostname!==location.hostname)antics.event('Outbound Link',{url:a.href});});</script>
+<script defer src="https://snapper.turtletech.us/sembr.js" data-sembr-engine="wasm"></script>
+<link rel="apple-touch-icon" href="../_static/favicons/apple-touch-icon.png" />
+<link rel="manifest" href="../_static/favicons/site.webmanifest" />
+</head>
 <body><div class="sy-head">
   <div class="sy-head-blur"></div>
   <div class="sy-head-inner sy-container mx-auto">
@@ -44,44 +59,56 @@
       <strong>rgpot</strong>
     </a>
     <div class="sy-head-nav" id="head-nav">
-      <nav class="sy-head-links"><ul>
-      <li class="link"><button class="js-menu" type="button" id="nav-trigger-1" aria-controls="nav-children-1">
+      <nav class="sy-head-links"><ul><li class="link"><a href="../tutorials/quickstart.html">Tutorials</a></li><li class="link"><a href="pip-python.html">How-to</a></li><li class="link"><a href="../reference/architecture.html">Reference</a></li><li class="link"><a href="../explanation/index.html">Explanation</a></li>
+      <li class="link"><button class="js-menu" type="button" id="nav-trigger-5" aria-controls="nav-children-5">
             <span>Ecosystem</span>
             <i class="i-lucide chevron-down"></i>
           </button>
-        <ul id="nav-children-1" aria-labelledby="nav-trigger-1"><li><a href="https://eondocs.org">
+        <ul id="nav-children-5" aria-labelledby="nav-trigger-5"><li><a href="https://research.rgoswami.me/software/">
+                <span>Research Portal</span>
+                <small>Research software catalog</small>
+              </a></li><li><a href="https://scimap.rgoswami.me/">
+                <span>SciMap</span>
+                <small>Research software and its dependencies</small>
+              </a></li><li><a href="https://eondocs.org/">
                 <span>eOn</span>
-                <small>Saddle point finding on potential energy surfaces</small>
-              </a></li><li><a href="https://rgpot.rgoswami.me">
-                <span>rgpot</span>
-                <small>Potential-energy library and Cap'n Proto RPC server</small>
-              </a></li><li><a href="https://omnipotentrpc.github.io/rgmin">
+                <small>Saddle searches on potential energy surfaces</small>
+              </a></li><li><a href="https://gpridge.rgoswami.me/">
+                <span>GPRidge</span>
+                <small>Gaussian-process minimum-energy paths and saddles</small>
+              </a></li><li><a href="https://rgconf.rgoswami.me/">
+                <span>rgconf</span>
+                <small>Cap'n Proto configuration schema, 8-layer resolver, and RFC 9162 provenance</small>
+              </a></li><li><a href="https://rgdesc.rgoswami.me/">
+                <span>rgdesc</span>
+                <small>Differentiable atomistic structural descriptors and pullback geometry</small>
+              </a></li><li><a href="https://rgmin.rgoswami.me/">
                 <span>rgmin</span>
-                <small>Local minimization over eindir objectives</small>
-              </a></li><li><a href="https://omnipotentrpc.github.io/rgsaddle">
+                <small>Local first-order minimization over eindir objectives</small>
+              </a></li><li><a href="https://rgsaddle.rgoswami.me/">
                 <span>rgsaddle</span>
-                <small>Band and minimum-mode saddle mechanics over rgmin</small>
-              </a></li><li><a href="https://cpmdc.rgoswami.me">
+                <small>Saddle-point band, minimum-mode, and IRC sessions over rgmin</small>
+              </a></li><li><a href="https://cpmdc.rgoswami.me/">
                 <span>cpmdc</span>
-                <small>C ABI layer for embedding OpenCPMD</small>
-              </a></li><li><a href="https://rgpycrumbs.rgoswami.me">
+                <small>Stable C ABI and Cap'n Proto interface for embedding OpenCPMD</small>
+              </a></li><li><a href="https://rgsafemath.rgoswami.me/">
+                <span>rgsafemath</span>
+                <small>Safe numeric helpers for scientific code</small>
+              </a></li><li><a href="https://docs.dseams.info/">
+                <span>d-SEAMS</span>
+                <small>Molecular structure analysis</small>
+              </a></li><li><a href="https://rgpycrumbs.rgoswami.me/">
                 <span>rgpycrumbs</span>
-                <small>Pure-Python computational library and CLI for chemical physics</small>
-              </a></li><li><a href="https://lode-org.github.io/minimage">
-                <span>minimage</span>
-                <small>Minimum-image convention on a general parallelepiped</small>
-              </a></li><li><a href="https://docs.rs/linkcell">
-                <span>linkcell</span>
-                <small>Periodic linked-cell k-nearest neighbour search</small>
-              </a></li><li><a href="https://lode-org.github.io/readcon-core">
-                <span>readcon</span>
-                <small>Reference implementation of versioned CON checkpoints</small>
-              </a></li><li><a href="https://lode-org.github.io/readcon-db">
-                <span>readcon-db</span>
-                <small>Mmap-backed CON campaign corpus store</small>
-              </a></li><li><a href="https://github.com/lode-org/readcon-ops">
-                <span>readcon-ops</span>
-                <small>Comparisons and rigid alignment of coordinate frames</small>
+                <small>Small Python helpers for scientific workflows</small>
+              </a></li><li><a href="https://chemparseplot.rgoswami.me/">
+                <span>chemparseplot</span>
+                <small>Parse and plot computational chemistry output</small>
+              </a></li><li><a href="https://anneal.rgoswami.me/">
+                <span>anneal</span>
+                <small>Simulated annealing utilities</small>
+              </a></li><li><a href="https://rsx.rgoswami.me/">
+                <span>rsx-rs</span>
+                <small>Streaming RAD-seq sex determination toolkit</small>
               </a></li></ul>
       </li></ul></nav>
       <div class="sy-head-extra flex items-center print:hidden"><form class="searchbox flex items-center" action="../search.html" method="get">
@@ -243,37 +270,18 @@ data-aria-dark="Switch to auto color mode">
 </ul>
 </li>
 <li class="toctree-l2"><a class="reference internal" href="../api/page_bug.html">Bug List</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../api/page_deprecated.html">Deprecated List</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../api/global.html">Global Namespace</a><ul>
 <li class="toctree-l3"><a class="reference internal" href="../api/namespace_OpenMM.html">namespace OpenMM</a><ul class="simple">
-</ul>
-</li>
-<li class="toctree-l3"><a class="reference internal" href="../api/namespace_cache.html">namespace cache</a><ul class="simple">
-</ul>
-</li>
-<li class="toctree-l3"><a class="reference internal" href="../api/namespace_cp2k.html">namespace cp2k</a><ul class="simple">
-</ul>
-</li>
-<li class="toctree-l3"><a class="reference internal" href="../api/namespace_detail.html">namespace detail</a><ul class="simple">
-</ul>
-</li>
-<li class="toctree-l3"><a class="reference internal" href="../api/namespace_detail-2.html">namespace detail</a><ul class="simple">
-</ul>
-</li>
-<li class="toctree-l3"><a class="reference internal" href="../api/namespace_engine.html">namespace engine</a><ul class="simple">
 </ul>
 </li>
 <li class="toctree-l3"><a class="reference internal" href="../api/namespace_eonc.html">namespace eonc</a><ul class="simple">
 </ul>
 </li>
-<li class="toctree-l3"><a class="reference internal" href="../api/namespace_forcefields.html">namespace forcefields</a><ul class="simple">
-</ul>
-</li>
-<li class="toctree-l3"><a class="reference internal" href="../api/namespace_forcefields-2.html">namespace forcefields</a><ul class="simple">
-</ul>
-</li>
-<li class="toctree-l3"><a class="reference internal" href="../api/namespace_forcefields-3.html">namespace forcefields</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="../api/namespace_forcefields.html">namespace forcefields</a><ul>
 <li class="toctree-l4"><a class="reference internal" href="../api/namespace_forcefields_unit_system.html">namespace forcefields::unit_system</a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/namespace_forcefields_zhu_philpott_parameters.html">namespace forcefields::zhu_philpott_parameters</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../api/struct_forcefields_Molecule.html">struct forcefields::Molecule</a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/class_forcefields_Ccl.html">class forcefields::Ccl</a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/class_forcefields_PotentialBase.html">class forcefields::PotentialBase</a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/class_forcefields_SpceCcl.html">class forcefields::SpceCcl</a></li>
@@ -281,143 +289,11 @@ data-aria-dark="Switch to auto color mode">
 <li class="toctree-l4"><a class="reference internal" href="../api/class_forcefields_ZhuPhilpott.html">template class forcefields::ZhuPhilpott</a></li>
 </ul>
 </li>
-<li class="toctree-l3"><a class="reference internal" href="../api/namespace_fortranpots.html">namespace fortranpots</a><ul class="simple">
-</ul>
-</li>
-<li class="toctree-l3"><a class="reference internal" href="../api/namespace_lr.html">namespace lr</a><ul class="simple">
-</ul>
-</li>
-<li class="toctree-l3"><a class="reference internal" href="../api/namespace_lr-2.html">namespace lr</a><ul class="simple">
-</ul>
-</li>
-<li class="toctree-l3"><a class="reference internal" href="../api/namespace_lr-3.html">namespace lr</a><ul class="simple">
-</ul>
-</li>
-<li class="toctree-l3"><a class="reference internal" href="../api/namespace_lr-4.html">namespace lr</a><ul class="simple">
-</ul>
-</li>
-<li class="toctree-l3"><a class="reference internal" href="../api/namespace_lr-5.html">namespace lr</a><ul class="simple">
-</ul>
-</li>
-<li class="toctree-l3"><a class="reference internal" href="../api/namespace_lr-6.html">namespace lr</a><ul class="simple">
-</ul>
-</li>
-<li class="toctree-l3"><a class="reference internal" href="../api/namespace_lr-7.html">namespace lr</a><ul class="simple">
-</ul>
-</li>
-<li class="toctree-l3"><a class="reference internal" href="../api/namespace_nlist.html">namespace nlist</a><ul class="simple">
-</ul>
-</li>
-<li class="toctree-l3"><a class="reference internal" href="../api/namespace_nlist-2.html">namespace nlist</a><ul>
-<li class="toctree-l4"><a class="reference internal" href="../api/enum_nlist_Hit.html">enum nlist::Hit</a></li>
-</ul>
-</li>
-<li class="toctree-l3"><a class="reference internal" href="../api/namespace_nlist-3.html">namespace nlist</a><ul class="simple">
-</ul>
-</li>
-<li class="toctree-l3"><a class="reference internal" href="../api/namespace_nlist-4.html">namespace nlist</a><ul class="simple">
-</ul>
-</li>
-<li class="toctree-l3"><a class="reference internal" href="../api/namespace_nlist-5.html">namespace nlist</a><ul>
-<li class="toctree-l4"><a class="reference internal" href="../api/enum_nlist_ScaledInverse.html">enum nlist::ScaledInverse</a></li>
-</ul>
-</li>
-<li class="toctree-l3"><a class="reference internal" href="../api/namespace_orca.html">namespace orca</a><ul class="simple">
-</ul>
-</li>
-<li class="toctree-l3"><a class="reference internal" href="../api/namespace_plugin.html">namespace plugin</a><ul class="simple">
-</ul>
-</li>
-<li class="toctree-l3"><a class="reference internal" href="../api/namespace_plugin-2.html">namespace plugin</a><ul class="simple">
-</ul>
-</li>
 <li class="toctree-l3"><a class="reference internal" href="../api/namespace_pocketfft.html">namespace pocketfft</a><ul>
 <li class="toctree-l4"><a class="reference internal" href="../api/namespace_pocketfft_detail.html">namespace pocketfft::detail</a></li>
 </ul>
 </li>
-<li class="toctree-l3"><a class="reference internal" href="../api/namespace_rgpot.html">namespace rgpot</a><ul class="simple">
-</ul>
-</li>
-<li class="toctree-l3"><a class="reference internal" href="../api/namespace_rgpot-2.html">namespace rgpot</a><ul class="simple">
-</ul>
-</li>
-<li class="toctree-l3"><a class="reference internal" href="../api/namespace_rgpot-3.html">namespace rgpot</a><ul class="simple">
-</ul>
-</li>
-<li class="toctree-l3"><a class="reference internal" href="../api/namespace_rgpot-4.html">namespace rgpot</a><ul class="simple">
-</ul>
-</li>
-<li class="toctree-l3"><a class="reference internal" href="../api/namespace_rgpot-5.html">namespace rgpot</a><ul class="simple">
-</ul>
-</li>
-<li class="toctree-l3"><a class="reference internal" href="../api/namespace_rgpot-6.html">namespace rgpot</a><ul class="simple">
-</ul>
-</li>
-<li class="toctree-l3"><a class="reference internal" href="../api/namespace_rgpot-7.html">namespace rgpot</a><ul class="simple">
-</ul>
-</li>
-<li class="toctree-l3"><a class="reference internal" href="../api/namespace_rgpot-8.html">namespace rgpot</a><ul class="simple">
-</ul>
-</li>
-<li class="toctree-l3"><a class="reference internal" href="../api/namespace_rgpot-9.html">namespace rgpot</a><ul class="simple">
-</ul>
-</li>
-<li class="toctree-l3"><a class="reference internal" href="../api/namespace_rgpot-10.html">namespace rgpot</a><ul class="simple">
-</ul>
-</li>
-<li class="toctree-l3"><a class="reference internal" href="../api/namespace_rgpot-11.html">namespace rgpot</a><ul class="simple">
-</ul>
-</li>
-<li class="toctree-l3"><a class="reference internal" href="../api/namespace_rgpot-12.html">namespace rgpot</a><ul class="simple">
-</ul>
-</li>
-<li class="toctree-l3"><a class="reference internal" href="../api/namespace_rgpot-13.html">namespace rgpot</a><ul class="simple">
-</ul>
-</li>
-<li class="toctree-l3"><a class="reference internal" href="../api/namespace_rgpot-14.html">namespace rgpot</a><ul class="simple">
-</ul>
-</li>
-<li class="toctree-l3"><a class="reference internal" href="../api/namespace_rgpot-15.html">namespace rgpot</a><ul class="simple">
-</ul>
-</li>
-<li class="toctree-l3"><a class="reference internal" href="../api/namespace_rgpot-16.html">namespace rgpot</a><ul class="simple">
-</ul>
-</li>
-<li class="toctree-l3"><a class="reference internal" href="../api/namespace_rgpot-17.html">namespace rgpot</a><ul class="simple">
-</ul>
-</li>
-<li class="toctree-l3"><a class="reference internal" href="../api/namespace_rgpot-18.html">namespace rgpot</a><ul class="simple">
-</ul>
-</li>
-<li class="toctree-l3"><a class="reference internal" href="../api/namespace_rgpot-19.html">namespace rgpot</a><ul class="simple">
-</ul>
-</li>
-<li class="toctree-l3"><a class="reference internal" href="../api/namespace_rgpot-20.html">namespace rgpot</a><ul>
-<li class="toctree-l4"><a class="reference internal" href="../api/enum_rgpot_WaitKind.html">enum rgpot::WaitKind</a></li>
-</ul>
-</li>
-<li class="toctree-l3"><a class="reference internal" href="../api/namespace_rgpot-21.html">namespace rgpot</a><ul class="simple">
-</ul>
-</li>
-<li class="toctree-l3"><a class="reference internal" href="../api/namespace_rgpot-22.html">namespace rgpot</a><ul class="simple">
-</ul>
-</li>
-<li class="toctree-l3"><a class="reference internal" href="../api/namespace_rgpot-23.html">namespace rgpot</a><ul class="simple">
-</ul>
-</li>
-<li class="toctree-l3"><a class="reference internal" href="../api/namespace_rgpot-24.html">namespace rgpot</a><ul class="simple">
-</ul>
-</li>
-<li class="toctree-l3"><a class="reference internal" href="../api/namespace_rgpot-25.html">namespace rgpot</a><ul class="simple">
-</ul>
-</li>
-<li class="toctree-l3"><a class="reference internal" href="../api/namespace_rgpot-26.html">namespace rgpot</a><ul class="simple">
-</ul>
-</li>
-<li class="toctree-l3"><a class="reference internal" href="../api/namespace_rgpot-27.html">namespace rgpot</a><ul class="simple">
-</ul>
-</li>
-<li class="toctree-l3"><a class="reference internal" href="../api/namespace_rgpot-28.html">namespace rgpot</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="../api/namespace_rgpot.html">namespace rgpot</a><ul>
 <li class="toctree-l4"><a class="reference internal" href="../api/namespace_rgpot_abi.html">namespace rgpot::abi</a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/namespace_rgpot_ad.html">namespace rgpot::ad</a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/namespace_rgpot_aoti_execstack.html">namespace rgpot::aoti_execstack</a></li>
@@ -435,6 +311,7 @@ data-aria-dark="Switch to auto color mode">
 <li class="toctree-l4"><a class="reference internal" href="../api/namespace_rgpot_lr.html">namespace rgpot::lr</a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/namespace_rgpot_md.html">namespace rgpot::md</a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/namespace_rgpot_nlist.html">namespace rgpot::nlist</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../api/namespace_rgpot_npz.html">namespace rgpot::npz</a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/namespace_rgpot_orca.html">namespace rgpot::orca</a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/namespace_rgpot_pair_hessian.html">namespace rgpot::pair_hessian</a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/namespace_rgpot_plugin.html">namespace rgpot::plugin</a></li>
@@ -445,11 +322,16 @@ data-aria-dark="Switch to auto color mode">
 <li class="toctree-l4"><a class="reference internal" href="../api/namespace_rgpot_types.html">namespace rgpot::types</a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/namespace_rgpot_uma.html">namespace rgpot::uma</a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/namespace_rgpot_units.html">namespace rgpot::units</a></li>
-<li class="toctree-l4"><a class="reference internal" href="../api/namespace_rgpot_vesin_compat.html">namespace rgpot::vesin_compat</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../api/namespace_rgpot_zip.html">namespace rgpot::zip</a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/enum_rgpot_D3Damping.html">enum rgpot::D3Damping</a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/enum_rgpot_EAMTableFormat.html">enum rgpot::EAMTableFormat</a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/enum_rgpot_FusedSource.html">enum rgpot::FusedSource</a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/enum_rgpot_GFNMethod.html">enum rgpot::GFNMethod</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../api/enum_rgpot_GPRErrorCode.html">enum rgpot::GPRErrorCode</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../api/enum_rgpot_GPRFitObjective.html">enum rgpot::GPRFitObjective</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../api/enum_rgpot_GPRPosteriorSolver.html">enum rgpot::GPRPosteriorSolver</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../api/enum_rgpot_GPRPriorMean.html">enum rgpot::GPRPriorMean</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../api/enum_rgpot_GPRProcess.html">enum rgpot::GPRProcess</a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/enum_rgpot_HessianScheme.html">enum rgpot::HessianScheme</a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/enum_rgpot_HvpScheme.html">enum rgpot::HvpScheme</a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/enum_rgpot_LepsCollinearPreset.html">enum rgpot::LepsCollinearPreset</a></li>
@@ -483,6 +365,9 @@ data-aria-dark="Switch to auto color mode">
 <li class="toctree-l4"><a class="reference internal" href="../api/struct_rgpot_FusedFingerprint.html">struct rgpot::FusedFingerprint</a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/struct_rgpot_FusedKey.html">struct rgpot::FusedKey</a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/struct_rgpot_FusedSettingsSpec.html">struct rgpot::FusedSettingsSpec</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../api/struct_rgpot_GPRConfig.html">struct rgpot::GPRConfig</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../api/struct_rgpot_GPRModelReport.html">struct rgpot::GPRModelReport</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../api/struct_rgpot_GPRTrainingSet.html">struct rgpot::GPRTrainingSet</a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/struct_rgpot_HalfList.html">struct rgpot::HalfList</a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/struct_rgpot_HvpCentre.html">struct rgpot::HvpCentre</a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/struct_rgpot_HvpCounts.html">struct rgpot::HvpCounts</a></li>
@@ -522,6 +407,7 @@ data-aria-dark="Switch to auto color mode">
 <li class="toctree-l4"><a class="reference internal" href="../api/struct_rgpot_TeamFrom.html">struct rgpot::TeamFrom</a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/struct_rgpot_UmaCheckpointProvenance.html">struct rgpot::UmaCheckpointProvenance</a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/struct_rgpot_UmaConfig.html">struct rgpot::UmaConfig</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../api/struct_rgpot_UmaContract.html">struct rgpot::UmaContract</a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/struct_rgpot_WaterConfig.html">struct rgpot::WaterConfig</a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/struct_rgpot_XTBConfig.html">struct rgpot::XTBConfig</a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/struct_rgpot_XTBDlopenConfig.html">struct rgpot::XTBDlopenConfig</a></li>
@@ -556,6 +442,8 @@ data-aria-dark="Switch to auto color mode">
 <li class="toctree-l4"><a class="reference internal" href="../api/class_rgpot_EnginePot.html">class rgpot::EnginePot</a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/class_rgpot_ExprPot.html">class rgpot::ExprPot</a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/class_rgpot_FusedCache.html">template class rgpot::FusedCache</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../api/class_rgpot_GPRError.html">class rgpot::GPRError</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../api/class_rgpot_GPRPot.html">class rgpot::GPRPot</a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/class_rgpot_GradientJet.html">class rgpot::GradientJet</a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/class_rgpot_GromacsPot.html">class rgpot::GromacsPot</a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/class_rgpot_HessianVectorCache.html">class rgpot::HessianVectorCache</a></li>
@@ -601,76 +489,14 @@ data-aria-dark="Switch to auto color mode">
 <li class="toctree-l4"><a class="reference internal" href="../api/class_rgpot_TeamCap.html">class rgpot::TeamCap</a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/class_rgpot_TeamThreshold.html">class rgpot::TeamThreshold</a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/class_rgpot_TersoffSiC.html">class rgpot::TersoffSiC</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../api/class_rgpot_UmaContractError.html">class rgpot::UmaContractError</a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/class_rgpot_UmaPot.html">class rgpot::UmaPot</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../api/class_rgpot_UmaShapeError.html">class rgpot::UmaShapeError</a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/class_rgpot_XTBDlopen.html">class rgpot::XTBDlopen</a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/class_rgpot_XTBPot.html">class rgpot::XTBPot</a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/class_rgpot_XcKernel.html">class rgpot::XcKernel</a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/class_rgpot_ZBLPot.html">class rgpot::ZBLPot</a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/class_rgpot_registry.html">template class rgpot::registry</a></li>
-</ul>
-</li>
-<li class="toctree-l3"><a class="reference internal" href="../api/namespace_rgpot-29.html">namespace rgpot</a><ul class="simple">
-</ul>
-</li>
-<li class="toctree-l3"><a class="reference internal" href="../api/namespace_rgpot-30.html">namespace rgpot</a><ul class="simple">
-</ul>
-</li>
-<li class="toctree-l3"><a class="reference internal" href="../api/namespace_rgpot-31.html">namespace rgpot</a><ul class="simple">
-</ul>
-</li>
-<li class="toctree-l3"><a class="reference internal" href="../api/namespace_rgpot-32.html">namespace rgpot</a><ul class="simple">
-</ul>
-</li>
-<li class="toctree-l3"><a class="reference internal" href="../api/namespace_rgpot-33.html">namespace rgpot</a><ul class="simple">
-</ul>
-</li>
-<li class="toctree-l3"><a class="reference internal" href="../api/namespace_rgpot-34.html">namespace rgpot</a><ul class="simple">
-</ul>
-</li>
-<li class="toctree-l3"><a class="reference internal" href="../api/namespace_rgpot-35.html">namespace rgpot</a><ul class="simple">
-</ul>
-</li>
-<li class="toctree-l3"><a class="reference internal" href="../api/namespace_rgpot-36.html">namespace rgpot</a><ul class="simple">
-</ul>
-</li>
-<li class="toctree-l3"><a class="reference internal" href="../api/namespace_rgpot-37.html">namespace rgpot</a><ul class="simple">
-</ul>
-</li>
-<li class="toctree-l3"><a class="reference internal" href="../api/namespace_rgpot-38.html">namespace rgpot</a><ul class="simple">
-</ul>
-</li>
-<li class="toctree-l3"><a class="reference internal" href="../api/namespace_rgpot-39.html">namespace rgpot</a><ul class="simple">
-</ul>
-</li>
-<li class="toctree-l3"><a class="reference internal" href="../api/namespace_rgpot-40.html">namespace rgpot</a><ul class="simple">
-</ul>
-</li>
-<li class="toctree-l3"><a class="reference internal" href="../api/namespace_rgpot-41.html">namespace rgpot</a><ul class="simple">
-</ul>
-</li>
-<li class="toctree-l3"><a class="reference internal" href="../api/namespace_rgpot-42.html">namespace rgpot</a><ul class="simple">
-</ul>
-</li>
-<li class="toctree-l3"><a class="reference internal" href="../api/namespace_rgpot-43.html">namespace rgpot</a><ul class="simple">
-</ul>
-</li>
-<li class="toctree-l3"><a class="reference internal" href="../api/namespace_rgpot-44.html">namespace rgpot</a><ul class="simple">
-</ul>
-</li>
-<li class="toctree-l3"><a class="reference internal" href="../api/namespace_rgpot-45.html">namespace rgpot</a><ul class="simple">
-</ul>
-</li>
-<li class="toctree-l3"><a class="reference internal" href="../api/namespace_rgpot-46.html">namespace rgpot</a><ul class="simple">
-</ul>
-</li>
-<li class="toctree-l3"><a class="reference internal" href="../api/namespace_rgpot-47.html">namespace rgpot</a><ul class="simple">
-</ul>
-</li>
-<li class="toctree-l3"><a class="reference internal" href="../api/namespace_rgpot-48.html">namespace rgpot</a><ul>
-<li class="toctree-l4"><a class="reference internal" href="../api/enum_rgpot_FoldKind.html">enum rgpot::FoldKind</a></li>
-</ul>
-</li>
-<li class="toctree-l3"><a class="reference internal" href="../api/namespace_rgpot-49.html">namespace rgpot</a><ul class="simple">
 </ul>
 </li>
 <li class="toctree-l3"><a class="reference internal" href="../api/namespace_rgpot_cuh2.html">namespace rgpot_cuh2</a><ul class="simple">
@@ -741,28 +567,16 @@ data-aria-dark="Switch to auto color mode">
 <li class="toctree-l3"><a class="reference internal" href="../api/namespace_rgpot_workspace.html">namespace rgpot_workspace</a><ul class="simple">
 </ul>
 </li>
-<li class="toctree-l3"><a class="reference internal" href="../api/namespace_simd.html">namespace simd</a><ul class="simple">
-</ul>
-</li>
-<li class="toctree-l3"><a class="reference internal" href="../api/namespace_simd-2.html">namespace simd</a><ul>
-<li class="toctree-l4"><a class="reference internal" href="../api/enum_simd_Mode.html">enum simd::Mode</a></li>
-</ul>
-</li>
 <li class="toctree-l3"><a class="reference internal" href="../api/namespace_std.html">namespace std</a><ul class="simple">
 </ul>
 </li>
 <li class="toctree-l3"><a class="reference internal" href="../api/namespace_string_literals.html">namespace string_literals</a><ul class="simple">
 </ul>
 </li>
-<li class="toctree-l3"><a class="reference internal" href="../api/namespace_vesin.html">namespace vesin</a><ul>
-<li class="toctree-l4"><a class="reference internal" href="../api/namespace_vesin_cpu.html">namespace vesin::cpu</a></li>
-</ul>
-</li>
 <li class="toctree-l3"><a class="reference internal" href="../api/namespace_xckernel.html">namespace xckernel</a><ul class="simple">
 </ul>
 </li>
 <li class="toctree-l3"><a class="reference internal" href="../api/enum_CPMDCFeatureKind.html">enum CPMDCFeatureKind</a></li>
-<li class="toctree-l3"><a class="reference internal" href="../api/enum_OrcaCStatus.html">enum OrcaCStatus</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../api/enum_rgpot_builtin_kind.html">enum rgpot_builtin_kind</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../api/enum_rgpot_engine_acquire_reason.html">enum rgpot_engine_acquire_reason</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../api/enum_rgpot_plugin_caps_t.html">enum rgpot_plugin_caps_t</a></li>
@@ -789,9 +603,6 @@ data-aria-dark="Switch to auto color mode">
 </ul>
 </li>
 <li class="toctree-l3"><a class="reference internal" href="../api/struct_NWChemCResult.html">struct NWChemCResult</a><ul class="simple">
-</ul>
-</li>
-<li class="toctree-l3"><a class="reference internal" href="../api/struct_OrcaCConfig.html">struct OrcaCConfig</a><ul class="simple">
 </ul>
 </li>
 <li class="toctree-l3"><a class="reference internal" href="../api/struct_OrcaCResult.html">struct OrcaCResult</a><ul class="simple">
@@ -971,6 +782,9 @@ data-aria-dark="Switch to auto color mode">
 <li class="toctree-l3"><a class="reference internal" href="../api/class_NeighborList.html">class NeighborList</a><ul class="simple">
 </ul>
 </li>
+<li class="toctree-l3"><a class="reference internal" href="../api/class_PooledPotImpl.html">class PooledPotImpl</a><ul class="simple">
+</ul>
+</li>
 <li class="toctree-l3"><a class="reference internal" href="../api/class_PotClient.html">class PotClient</a><ul class="simple">
 </ul>
 </li>
@@ -1033,6 +847,7 @@ data-aria-dark="Switch to auto color mode">
 </ul>
 </li>
 <li class="toctree-l1 _expand"><a class="reference internal" href="../changelog.html">Changelog</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="../citing.html">Citing rgpot</a></li>
 <li class="toctree-l1 _expand"><a class="reference internal" href="../stats.html">Usage &amp; Adoption Statistics</a></li>
 </ul>
 <p class="caption" role="heading" aria-level="3"><span class="caption-text">Development</span></p>
@@ -1102,7 +917,7 @@ data-aria-dark="Switch to auto color mode">
     </span>
   </span>
 </a><div class="edit-this-page">
-  <a href="https://github.com/OmniPotentRPC/rgpot/blob/main/docs/source/howto/qmcpack.rst">Edit this page</a>
+  <a href="https://github.com/OmniPotentRPC/rgpot/blob/main/docs/orgmode/howto/qmcpack.org">Edit this page</a>
 </div></div>
   </aside>
   <div class="rside-overlay js-menu" role="button" aria-label="Close Table of Contents" aria-controls="rside" aria-expanded="false"></div>
@@ -1131,44 +946,9 @@ data-aria-dark="Switch to auto color mode">
   </div>
 </div><div class="flex flex-col break-words justify-between">
       <div class="relative min-w-0 max-w-6xl px-6 pb-6 pt-8 xl:px-12">
-  <div class="copy-page-wrapper relative pb-4 lg:absolute lg:top-8 lg:right-6 xl:right-12">
-  <div id="copy-page-trigger">
-    <button
-      type="button"
-      class="js-copy px-3 py-1 inline-flex items-center gap-1"
-      data-url="https://rgpot.rgoswami.me/_sources/howto/qmcpack.rst.txt"
-    >
-      <i class="i-lucide" data-icon="copy"></i>
-      <span>Copy page</span>
-    </button>
-    <button class="js-menu px-2 py-1" type="button" aria-label="More actions"
-      aria-haspopup="menu" aria-expanded="false" aria-controls="copy-page-content">
-      <i class="i-lucide chevron-down"></i>
-    </button>
-  </div>
-  <div id="copy-page-content" role="menu" aria-orientation="vertical" aria-hidden="true">
-    <div role="presentation">
-      <div class="flex flex-col" role="group">
-        <button class="js-copy" type="button" role="menuitem"
-          data-url="https://rgpot.rgoswami.me/_sources/howto/qmcpack.rst.txt">
-          <span class="iconify-icon">
-            <i class="i-lucide" data-icon="copy"></i>
-          </span>
-          <span>Copy page</span>
-        </button>
-        <a role="menuitem" href="https://rgpot.rgoswami.me/_sources/howto/qmcpack.rst.txt" target="_blank" rel="nofollow"><iconify-icon icon="bi:code-slash"></iconify-icon>
-            <span>View Source</span></a><a role="menuitem" href="https://chatgpt.com/?hints=search&q=Read%20https%3A//rgpot.rgoswami.me/_sources/howto/qmcpack.rst.txt%20so%20I%20can%20ask%20questions%20about%20it." target="_blank" rel="nofollow">
-          <iconify-icon icon="bi:openai"></iconify-icon>
-          <span>Open in ChatGPT</span>
-        </a><a role="menuitem" href="https://claude.ai/new?q=Read%20https%3A//rgpot.rgoswami.me/_sources/howto/qmcpack.rst.txt%20so%20I%20can%20ask%20questions%20about%20it." target="_blank" rel="nofollow">
-          <iconify-icon icon="bi:claude"></iconify-icon>
-          <span>Open in Claude</span>
-        </a></div>
-    </div>
-  </div>
-</div><article class="yue dark-code" role="main">
+  <article class="yue dark-code" role="main">
           <section id="qmcpack-energies-with-an-error-bar">
-<h1>QMCPACK energies with an error bar<a class="headerlink" href="#qmcpack-energies-with-an-error-bar" title="Link to this heading">¶</a></h1>
+<h1>QMCPACK energies with an error bar<a class="headerlink" href="#qmcpack-energies-with-an-error-bar" title="Link to this heading">#</a></h1>
 <p><code class="docutils literal notranslate"><span class="pre">QMCPot</span></code> returns the QMCPACK energy of a geometry with its statistical error.
 A variational or diffusion Monte Carlo energy is a sample mean, so the reply
 carries three numbers: the energy, one standard error of it, and the effective
@@ -1201,7 +981,7 @@ Phys. 152, 174105 (2020),
 <a class="reference external" href="https://doi.org/10.1063/5.0004860">https://doi.org/10.1063/5.0004860</a>. <a class="reference internal" href="../reference/cpp_backends.html"><span class="doc">The backend reference</span></a> lists the class members, and <a class="reference internal" href="../reference/potential_config.html"><span class="doc">PotentialConfig
 arms</span></a> lists the wire fields.</p>
 <section id="build">
-<h2>Build<a class="headerlink" href="#build" title="Link to this heading">¶</a></h2>
+<h2>Build<a class="headerlink" href="#build" title="Link to this heading">#</a></h2>
 <p><code class="docutils literal notranslate"><span class="pre">QMCPot</span></code> is built with the RPC stack on every host except Windows.
 There is no build option, and the build looks for neither QMCPACK nor
 <code class="docutils literal notranslate"><span class="pre">libqmcpackc</span></code>.
@@ -1216,10 +996,11 @@ executable as a child process and needs no QMCPACK to compile.</p>
 </div>
 <p><code class="docutils literal notranslate"><span class="pre">QMCPotTest</span></code> runs the frontend over a stand-in engine.
 <code class="docutils literal notranslate"><span class="pre">-Dqmcpackc_main=enabled</span></code> adds <code class="docutils literal notranslate"><span class="pre">QMCPotEngineTest</span></code>, which builds <code class="docutils literal notranslate"><span class="pre">libqmcpackc</span></code>
-from the commit of <code class="docutils literal notranslate"><span class="pre">subprojects/qmcpackc.wrap</span></code> and runs the frontend over it.</p>
+from the release archive in <code class="docutils literal notranslate"><span class="pre">subprojects/qmcpackc.wrap</span></code> and runs the frontend
+over it.</p>
 </section>
 <section id="write-the-two-templates">
-<h2>Write the two templates<a class="headerlink" href="#write-the-two-templates" title="Link to this heading">¶</a></h2>
+<h2>Write the two templates<a class="headerlink" href="#write-the-two-templates" title="Link to this heading">#</a></h2>
 <p>The input is yours, in two files.
 The system template holds the project, the particle sets, the wavefunction and
 the Hamiltonian, and no <code class="docutils literal notranslate"><span class="pre">qmc</span></code> section.
@@ -1298,28 +1079,28 @@ A token whose value is not set is an error, and so is a token that starts with
 <code class="docutils literal notranslate"><span class="pre">&#64;RGPOT_</span></code> and is not in the table.
 A template that uses none of the optional tokens fixes those choices itself.</p>
 <div class="highlight-xml notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="nt">&lt;simulation&gt;</span>
-</span><span data-line="2"><span class="w">  </span><span class="nt">&lt;project</span><span class="w"> </span><span class="na">id=</span><span class="s">&quot;h2&quot;</span><span class="w"> </span><span class="na">series=</span><span class="s">&quot;0&quot;</span><span class="nt">/&gt;</span>
-</span><span data-line="3"><span class="w">  </span><span class="nt">&lt;particleset</span><span class="w"> </span><span class="na">name=</span><span class="s">&quot;ion0&quot;</span><span class="w"> </span><span class="na">size=</span><span class="s">&quot;@RGPOT_NATOMS@&quot;</span><span class="nt">&gt;</span>
-</span><span data-line="4"><span class="w">    </span><span class="nt">&lt;attrib</span><span class="w"> </span><span class="na">name=</span><span class="s">&quot;ionid&quot;</span><span class="w"> </span><span class="na">datatype=</span><span class="s">&quot;stringArray&quot;</span><span class="nt">&gt;</span>@RGPOT_IONIDS@<span class="nt">&lt;/attrib&gt;</span>
-</span><span data-line="5"><span class="w">    </span><span class="nt">&lt;attrib</span><span class="w"> </span><span class="na">name=</span><span class="s">&quot;position&quot;</span><span class="w"> </span><span class="na">datatype=</span><span class="s">&quot;posArray&quot;</span><span class="w"> </span><span class="na">condition=</span><span class="s">&quot;0&quot;</span><span class="nt">&gt;</span>
+</span><span data-line="2"><span class="w">  </span><span class="nt">&lt;project</span><span class="w"> </span><span class="na">id=</span><span class="s">"h2"</span><span class="w"> </span><span class="na">series=</span><span class="s">"0"</span><span class="nt">/&gt;</span>
+</span><span data-line="3"><span class="w">  </span><span class="nt">&lt;particleset</span><span class="w"> </span><span class="na">name=</span><span class="s">"ion0"</span><span class="w"> </span><span class="na">size=</span><span class="s">"@RGPOT_NATOMS@"</span><span class="nt">&gt;</span>
+</span><span data-line="4"><span class="w">    </span><span class="nt">&lt;attrib</span><span class="w"> </span><span class="na">name=</span><span class="s">"ionid"</span><span class="w"> </span><span class="na">datatype=</span><span class="s">"stringArray"</span><span class="nt">&gt;</span>@RGPOT_IONIDS@<span class="nt">&lt;/attrib&gt;</span>
+</span><span data-line="5"><span class="w">    </span><span class="nt">&lt;attrib</span><span class="w"> </span><span class="na">name=</span><span class="s">"position"</span><span class="w"> </span><span class="na">datatype=</span><span class="s">"posArray"</span><span class="w"> </span><span class="na">condition=</span><span class="s">"0"</span><span class="nt">&gt;</span>
 </span><span data-line="6">@RGPOT_POSITIONS@
 </span><span data-line="7"><span class="w">    </span><span class="nt">&lt;/attrib&gt;</span>
 </span><span data-line="8"><span class="w">  </span><span class="nt">&lt;/particleset&gt;</span>
-</span><span data-line="9"><span class="w">  </span><span class="nt">&lt;sposet_collection</span><span class="w"> </span><span class="na">type=</span><span class="s">&quot;bspline&quot;</span><span class="w"> </span><span class="na">href=</span><span class="s">&quot;@RGPOT_ORBITAL_FILE@&quot;</span><span class="nt">/&gt;</span>
+</span><span data-line="9"><span class="w">  </span><span class="nt">&lt;sposet_collection</span><span class="w"> </span><span class="na">type=</span><span class="s">"bspline"</span><span class="w"> </span><span class="na">href=</span><span class="s">"@RGPOT_ORBITAL_FILE@"</span><span class="nt">/&gt;</span>
 </span><span data-line="10"><span class="nt">&lt;/simulation&gt;</span>
 </span></pre></div>
 </div>
-<div class="highlight-xml notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="nt">&lt;qmc</span><span class="w"> </span><span class="na">method=</span><span class="s">&quot;@RGPOT_METHOD@&quot;</span><span class="w"> </span><span class="na">move=</span><span class="s">&quot;pbyp&quot;</span><span class="nt">&gt;</span>
-</span><span data-line="2"><span class="w">  </span><span class="nt">&lt;parameter</span><span class="w"> </span><span class="na">name=</span><span class="s">&quot;walkers_per_rank&quot;</span><span class="nt">&gt;</span>@RGPOT_WALKERS@<span class="nt">&lt;/parameter&gt;</span>
-</span><span data-line="3"><span class="w">  </span><span class="nt">&lt;parameter</span><span class="w"> </span><span class="na">name=</span><span class="s">&quot;blocks&quot;</span><span class="nt">&gt;</span>@RGPOT_BLOCKS@<span class="nt">&lt;/parameter&gt;</span>
-</span><span data-line="4"><span class="w">  </span><span class="nt">&lt;parameter</span><span class="w"> </span><span class="na">name=</span><span class="s">&quot;steps&quot;</span><span class="nt">&gt;</span>@RGPOT_STEPS@<span class="nt">&lt;/parameter&gt;</span>
-</span><span data-line="5"><span class="w">  </span><span class="nt">&lt;parameter</span><span class="w"> </span><span class="na">name=</span><span class="s">&quot;timestep&quot;</span><span class="nt">&gt;</span>@RGPOT_TIMESTEP@<span class="nt">&lt;/parameter&gt;</span>
+<div class="highlight-xml notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="nt">&lt;qmc</span><span class="w"> </span><span class="na">method=</span><span class="s">"@RGPOT_METHOD@"</span><span class="w"> </span><span class="na">move=</span><span class="s">"pbyp"</span><span class="nt">&gt;</span>
+</span><span data-line="2"><span class="w">  </span><span class="nt">&lt;parameter</span><span class="w"> </span><span class="na">name=</span><span class="s">"walkers_per_rank"</span><span class="nt">&gt;</span>@RGPOT_WALKERS@<span class="nt">&lt;/parameter&gt;</span>
+</span><span data-line="3"><span class="w">  </span><span class="nt">&lt;parameter</span><span class="w"> </span><span class="na">name=</span><span class="s">"blocks"</span><span class="nt">&gt;</span>@RGPOT_BLOCKS@<span class="nt">&lt;/parameter&gt;</span>
+</span><span data-line="4"><span class="w">  </span><span class="nt">&lt;parameter</span><span class="w"> </span><span class="na">name=</span><span class="s">"steps"</span><span class="nt">&gt;</span>@RGPOT_STEPS@<span class="nt">&lt;/parameter&gt;</span>
+</span><span data-line="5"><span class="w">  </span><span class="nt">&lt;parameter</span><span class="w"> </span><span class="na">name=</span><span class="s">"timestep"</span><span class="nt">&gt;</span>@RGPOT_TIMESTEP@<span class="nt">&lt;/parameter&gt;</span>
 </span><span data-line="6"><span class="nt">&lt;/qmc&gt;</span>
 </span></pre></div>
 </div>
 </section>
 <section id="configure-the-arm">
-<h2>Configure the arm<a class="headerlink" href="#configure-the-arm" title="Link to this heading">¶</a></h2>
+<h2>Configure the arm<a class="headerlink" href="#configure-the-arm" title="Link to this heading">#</a></h2>
 <p>The <code class="docutils literal notranslate"><span class="pre">qmcpack</span></code> arm of <code class="docutils literal notranslate"><span class="pre">PotentialConfig</span></code> carries a <code class="docutils literal notranslate"><span class="pre">QmcpackParams</span></code>.
 <code class="docutils literal notranslate"><span class="pre">QMCConfig</span></code> holds the same fields in process.</p>
 <div class="table-wrapper docutils container">
@@ -1407,19 +1188,19 @@ required with a target.
 A request that finds the target already met runs nothing and returns the pooled
 result.</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="n">config</span> <span class="o">=</span> <span class="n">schema</span><span class="o">.</span><span class="n">PotentialConfig</span><span class="o">.</span><span class="n">new_message</span><span class="p">()</span>
-</span><span data-line="2"><span class="n">qmc</span> <span class="o">=</span> <span class="n">config</span><span class="o">.</span><span class="n">init</span><span class="p">(</span><span class="s2">&quot;qmcpack&quot;</span><span class="p">)</span>
-</span><span data-line="3"><span class="n">qmc</span><span class="o">.</span><span class="n">command</span> <span class="o">=</span> <span class="p">[</span><span class="s2">&quot;mpirun&quot;</span><span class="p">,</span> <span class="s2">&quot;-np&quot;</span><span class="p">,</span> <span class="s2">&quot;32&quot;</span><span class="p">,</span> <span class="s2">&quot;qmcpack&quot;</span><span class="p">,</span> <span class="s2">&quot;@RGPOT_INPUT@&quot;</span><span class="p">]</span>
-</span><span data-line="4"><span class="n">qmc</span><span class="o">.</span><span class="n">systemTemplatePath</span> <span class="o">=</span> <span class="s2">&quot;/work/h2/system.xml&quot;</span>
-</span><span data-line="5"><span class="n">qmc</span><span class="o">.</span><span class="n">sectionTemplatePath</span> <span class="o">=</span> <span class="s2">&quot;/work/h2/dmc_section.xml&quot;</span>
-</span><span data-line="6"><span class="n">qmc</span><span class="o">.</span><span class="n">method</span> <span class="o">=</span> <span class="s2">&quot;dmc&quot;</span>
+</span><span data-line="2"><span class="n">qmc</span> <span class="o">=</span> <span class="n">config</span><span class="o">.</span><span class="n">init</span><span class="p">(</span><span class="s2">"qmcpack"</span><span class="p">)</span>
+</span><span data-line="3"><span class="n">qmc</span><span class="o">.</span><span class="n">command</span> <span class="o">=</span> <span class="p">[</span><span class="s2">"mpirun"</span><span class="p">,</span> <span class="s2">"-np"</span><span class="p">,</span> <span class="s2">"32"</span><span class="p">,</span> <span class="s2">"qmcpack"</span><span class="p">,</span> <span class="s2">"@RGPOT_INPUT@"</span><span class="p">]</span>
+</span><span data-line="4"><span class="n">qmc</span><span class="o">.</span><span class="n">systemTemplatePath</span> <span class="o">=</span> <span class="s2">"/work/h2/system.xml"</span>
+</span><span data-line="5"><span class="n">qmc</span><span class="o">.</span><span class="n">sectionTemplatePath</span> <span class="o">=</span> <span class="s2">"/work/h2/dmc_section.xml"</span>
+</span><span data-line="6"><span class="n">qmc</span><span class="o">.</span><span class="n">method</span> <span class="o">=</span> <span class="s2">"dmc"</span>
 </span><span data-line="7"><span class="n">qmc</span><span class="o">.</span><span class="n">walkers</span> <span class="o">=</span> <span class="mi">64</span>
 </span><span data-line="8"><span class="n">qmc</span><span class="o">.</span><span class="n">timeStep</span> <span class="o">=</span> <span class="mf">0.005</span>
 </span><span data-line="9"><span class="n">qmc</span><span class="o">.</span><span class="n">blocksPerSection</span> <span class="o">=</span> <span class="mi">100</span>
 </span><span data-line="10"><span class="n">qmc</span><span class="o">.</span><span class="n">stepsPerBlock</span> <span class="o">=</span> <span class="mi">50</span>
 </span><span data-line="11"><span class="n">qmc</span><span class="o">.</span><span class="n">targetEnergyUncertainty</span> <span class="o">=</span> <span class="mf">2.0e-4</span>
 </span><span data-line="12"><span class="n">qmc</span><span class="o">.</span><span class="n">maxBlocks</span> <span class="o">=</span> <span class="mi">4000</span>
-</span><span data-line="13"><span class="n">qmc</span><span class="o">.</span><span class="n">workDir</span> <span class="o">=</span> <span class="s2">&quot;/scratch/h2&quot;</span>
-</span><span data-line="14"><span class="n">qmc</span><span class="o">.</span><span class="n">orbitalFileTemplate</span> <span class="o">=</span> <span class="s2">&quot;/work/h2/orbitals/image-@RGPOT_ORBITAL_KEY@.h5&quot;</span>
+</span><span data-line="13"><span class="n">qmc</span><span class="o">.</span><span class="n">workDir</span> <span class="o">=</span> <span class="s2">"/scratch/h2"</span>
+</span><span data-line="14"><span class="n">qmc</span><span class="o">.</span><span class="n">orbitalFileTemplate</span> <span class="o">=</span> <span class="s2">"/work/h2/orbitals/image-@RGPOT_ORBITAL_KEY@.h5"</span>
 </span><span data-line="15"><span class="n">reply</span> <span class="o">=</span> <span class="k">await</span> <span class="n">potential</span><span class="o">.</span><span class="n">configure</span><span class="p">(</span><span class="n">config</span><span class="p">)</span>
 </span><span data-line="16"><span class="k">assert</span> <span class="n">reply</span><span class="o">.</span><span class="n">ok</span><span class="p">,</span> <span class="n">reply</span><span class="o">.</span><span class="n">message</span>
 </span></pre></div>
@@ -1431,7 +1212,7 @@ new engine session, which drops the pooled blocks; a rejected one leaves the
 previous configuration in place.</p>
 </section>
 <section id="name-the-orbital-file">
-<h2>Name the orbital file<a class="headerlink" href="#name-the-orbital-file" title="Link to this heading">¶</a></h2>
+<h2>Name the orbital file<a class="headerlink" href="#name-the-orbital-file" title="Link to this heading">#</a></h2>
 <p>Every request names its orbitals with <code class="docutils literal notranslate"><span class="pre">ForceInput.hasOrbitalKey</span></code> and
 <code class="docutils literal notranslate"><span class="pre">ForceInput.orbitalKey</span></code>, the fields the CPMD and CP2K backends use for images
 and beads.
@@ -1446,7 +1227,7 @@ the geometry; QMCPACK reports a missing file, and the wrong orbitals for a
 geometry give a wrong energy without any error.</p>
 </section>
 <section id="read-the-result">
-<h2>Read the result<a class="headerlink" href="#read-the-result" title="Link to this heading">¶</a></h2>
+<h2>Read the result<a class="headerlink" href="#read-the-result" title="Link to this heading">#</a></h2>
 <div class="table-wrapper docutils container">
 <table class="docutils align-default">
 <thead>
@@ -1494,7 +1275,7 @@ The Rust client call is <code class="docutils literal notranslate"><span class="
 <code class="docutils literal notranslate"><span class="pre">EnergyEstimate</span></code>.</p>
 </section>
 <section id="how-the-error-bar-is-computed">
-<h2>How the error bar is computed<a class="headerlink" href="#how-the-error-bar-is-computed" title="Link to this heading">¶</a></h2>
+<h2>How the error bar is computed<a class="headerlink" href="#how-the-error-bar-is-computed" title="Link to this heading">#</a></h2>
 <p>The engine computes it; its documentation has the full statement.
 QMCPACK writes one <code class="docutils literal notranslate"><span class="pre">scalar.dat</span></code> per section, with one row per block and a header
 line that names the columns, and the engine takes <code class="docutils literal notranslate"><span class="pre">LocalEnergy</span></code>,
@@ -1526,7 +1307,7 @@ does not count a target as met.
 Plan a section for at least 64 blocks.</p>
 </section>
 <section id="failures">
-<h2>Failures<a class="headerlink" href="#failures" title="Link to this heading">¶</a></h2>
+<h2>Failures<a class="headerlink" href="#failures" title="Link to this heading">#</a></h2>
 <p>A run that fails is an error, never an energy of zero.
 The message is the engine’s and ends with the tail of what QMCPACK wrote.
 Over RPC it is the error of the <code class="docutils literal notranslate"><span class="pre">calculate</span></code> call.
@@ -1548,12 +1329,12 @@ server that is killed leaves its last run directory behind.
 There is no time limit on the process; the queue or the launcher bounds it.</p>
 </section>
 <section id="units">
-<h2>Units<a class="headerlink" href="#units" title="Link to this heading">¶</a></h2>
+<h2>Units<a class="headerlink" href="#units" title="Link to this heading">#</a></h2>
 <p>QMCPACK reports hartree, the default of <code class="docutils literal notranslate"><span class="pre">energyUnit</span></code>.
 The frontend asks the engine for eV, the engine converts the mean and the
 standard error, and <code class="docutils literal notranslate"><span class="pre">potserv</span></code> then converts both to <code class="docutils literal notranslate"><span class="pre">ForceInput.energyUnit</span></code>.
 The sample count has no unit.
-In process <code class="docutils literal notranslate"><span class="pre">ForceOut::variance</span></code> is the squared standard error in eV<sup>2</sup>.</p>
+In process <code class="docutils literal notranslate"><span class="pre">ForceOut::variance</span></code> is the squared standard error in eV^2.</p>
 </section>
 </section>
 
@@ -1582,71 +1363,24 @@ In process <code class="docutils literal notranslate"><span class="pre">ForceOut
 </div>
 <footer class="sy-foot">
   <div class="sy-foot-inner sy-container mx-auto">
-    
-    <div
-      style="
-        display: flex;
-        flex-direction: column;
-        align-items: center;
-        justify-content: center;
-        gap: 0.5rem;
-        margin-bottom: 1.5rem;
-        color: var(--sy-c-text-weak);
-        font-size: 0.9em;
-      "
-    >
-      <div
-        style="
-          display: flex;
-          flex-wrap: wrap;
-          justify-content: center;
-          gap: 1rem;
-          align-items: center;
-        "
-      >
-
-        
-        <span style="display: inline-flex; align-items: center; gap: 0.3em">
-          <svg
-            xmlns="http://www.w3.org/2000/svg"
-            width="1em"
-            height="1em"
-            viewBox="0 0 24 24"
-            fill="currentColor"
-            aria-hidden="true"
-          >
-            <path d="M7,20H4V4h3V20z M14,20h-3V12h3V20z M21,20h-3V8h3V20z" />
-          </svg>
-          <span
-            >Analytics by
-            <a
-              href="https://antics.turtletech.us/"
-              target="_blank"
-              rel="noopener noreferrer"
-              style="color: inherit; text-decoration: underline"
-              >antics</a>
-            ></span
-          >
-        </span>
-
-        
-        <span style="display: inline-flex; align-items: center; gap: 0.3em">
-          <span>provided by</span>
-          <span style="display: inline-flex; align-items: center; gap: 0.3em">
-            <svg xmlns="http://www.w3.org/2000/svg" width="1.4em" height="1.4em" viewBox="0 0 64 64" aria-hidden="true"><g fill-rule="evenodd"><ellipse cx="32" cy="11" fill="#80D25B" rx="7" ry="9"/><path fill="#80D25B" d="M20.3,46c0,0-3.2,9.9.3,13.8c3.5,3.9 6.1,3.4 6.1-6C26.8,44.3 20.3,46 20.3,46Z"/><path fill="#80D25B" d="M38.3,46c0,0-3.2,9.9.4,13.8c3.5,3.9 6.1,3.4 6.1-6C44.8,44.3 38.3,46 38.3,46Z" transform="matrix(-1 0 0 1 81.8 0)"/><path fill="#80D25B" d="M20.6,21.2c0,0-6.7-5.8-10.5-5.2C6.2,16.7 6,22.2 6,24c0,1.8 1.8,13.3 3.8,12.5c2-0.8 4-8.5 4-8.5c1.9,2.3 4.8,2.5 4.8,2.5L20.6,21.2Z"/><path fill="#80D25B" d="M57.6,21.2c0,0-6.6-5.8-10.5-5.2C43.2,16.7 43,22.2 43,24c0,1.8 1.8,13.3 3.8,12.5c2-0.8 4-8.5 4-8.5c1.9,2.3 4.8,2.5 4.8,2.5L57.6,21.2Z" transform="matrix(-1 0 0 1 100.623 0)"/><path fill="#BD7575" stroke="#595959" stroke-linecap="round" stroke-width="2" d="M32,53C40.8,53 48,44.5 48,34C48,23.5 46.7,17 32,17C17.3,17 16,23.5 16,34C16,44.5 23.2,53 32,53Z"/><polygon fill="#BD7575" stroke="#595959" stroke-linecap="round" stroke-width="2" points="32 22 38.9 26 38.9 34 32 38 25.1 34 25.1 26"/><path stroke="#595959" stroke-linecap="round" stroke-width="2" d="M30,8C28.9,8 28,8.9 28,10"/><path stroke="#595959" stroke-linecap="round" stroke-width="2" d="M36,8C34.9,8 34,8.9 34,10" transform="matrix(-1 0 0 1 70 0)"/><path stroke="#595959" stroke-linecap="round" stroke-width="2" d="M32.1,38.2L32.1,52.4M32,21.7L32,17M25.2,26L17.7,23.1M25.1,34.2L16.8,38.9"/><path stroke="#595959" stroke-linecap="round" stroke-width="2" d="M46.2,26L38.7,23.1" transform="matrix(-1 0 0 1 84.951 0)"/><path stroke="#595959" stroke-linecap="round" stroke-width="2" d="M47.1,34.2L38.8,38.9" transform="matrix(-1 0 0 1 85.891 0)"/></g></svg>
-            <a
-              href="https://turtletech.us/"
-              target="_blank"
-              rel="noopener noreferrer"
-              style="color: inherit; text-decoration: underline"
-              >TurtleTech ehf</a
-            >
-          </span>
-        </span>
-      </div>
-    </div>
-
-    
+    <div class="meerkat-services" role="group" aria-label="Reading, citations and statistics">
+  <a href="https://antics.turtletech.us/share/058eb67a-cc74-400e-ae83-7a2acba6e487">
+    <img src="../_static/badges/antics-badge.svg" alt="Stats by Antics" width="172" height="36" loading="lazy">
+  </a>
+  <a href="../stats.html">
+    <img src="../_static/badges/meerkat-badge.svg" alt="Tracked with Meerkat" width="188" height="36" loading="lazy">
+  </a>
+  <a href="../citing.html">
+    <img src="../_static/badges/ookcite-badge.svg" alt="Cite with OokCite" width="172" height="36" loading="lazy">
+  </a>
+  <a href="https://snapper.turtletech.us/community/">
+    <img src="../_static/badges/snapper-badge.svg" alt="Read with Snapper" width="172" height="36" loading="lazy">
+  </a>
+  <button type="button" class="sembr-toggle" aria-pressed="false">
+    One sentence per line <span class="sembr-state">off</span>
+  </button>
+  <a class="service-provider" href="https://turtletech.us/">TurtleTech ehf</a>
+</div>
     <div class="sy-foot-reserved md:flex justify-between items-center">
       <div class="sy-foot-copyright"><p>2025--present, rgpot developers</p>
   
@@ -1657,16 +1391,21 @@ In process <code class="docutils literal notranslate"><span class="pre">ForceOut
     
     <a href="https://shibuya.lepture.com">Shibuya theme</a>.
   </p>
-</div> <div class="sy-foot-socials">
-<a href="https://github.com/OmniPotentRPC/rgpot" aria-label="GitHub">
-  <iconify-icon icon="simple-icons:github"></iconify-icon>
-</a></div>
+</div>
+      <div class="sy-foot-socials">
+  <a href="https://github.com/OmniPotentRPC/rgpot" aria-label="GitHub">
+    <iconify-icon icon="simple-icons:github"></iconify-icon>
+  </a></div>
     </div>
   </div>
 </footer>
-      <script src="../_static/documentation_options.js?v=e55a5be6"></script>
-      <script src="../_static/doctools.js?v=9a2dae69"></script>
-      <script src="../_static/sphinx_highlight.js?v=dc90522c"></script>
-      <script src="../_static/target-highlight.js?v=df7d332b"></script>
-      <script src="../_static/shibuya.js?v=cac61aee"></script></body>
+      <script src="../_static/documentation_options.js?v=3304f9e4"></script>
+      <script src="../_static/doctools.js?v=fd6eb6e6"></script>
+      <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
+      <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
+      <script src="../_static/copybutton.js?v=fc97db16"></script>
+      <script src="../_static/target-highlight.js?v=c67b1dd8"></script>
+      <script data-sd-tabs-storage-prefix="sphinx-design-tab-id-" src="../_static/design-tabs.js?v=fcb327ea"></script>
+      <script defer="defer" src="../_static/meerkat-events.js?v=51b12565"></script>
+      <script src="../_static/shibuya.js?v=50760d75"></script></body>
 </html>

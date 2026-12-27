@@ -72,10 +72,10 @@ namespace pocketfft::detail
 	struct :ref:`VTYPE<doxid-structpocketfft_1_1detail_1_1_v_t_y_p_e>`;
 
 	template <typename T>
-	struct :ref:`add_vec<cmplx<T>><doxid-structpocketfft_1_1detail_1_1add__vec_3_01cmplx_3_01_t_01_4_01_4>`;
+	struct :ref:`add_vec<doxid-structpocketfft_1_1detail_1_1add__vec>`;
 
 	template <typename T>
-	struct :ref:`add_vec<doxid-structpocketfft_1_1detail_1_1add__vec>`;
+	struct :ref:`add_vec<cmplx<T>><doxid-structpocketfft_1_1detail_1_1add__vec_3_01cmplx_3_01_t_01_4_01_4>`;
 
 	template <typename T>
 	struct :ref:`cmplx<doxid-structpocketfft_1_1detail_1_1cmplx>`;

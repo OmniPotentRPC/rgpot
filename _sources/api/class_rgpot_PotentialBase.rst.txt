@@ -158,7 +158,7 @@ Dense energy Hessian from closed-form derivatives. Implementations advertising `
 
 	virtual void hessianAdImpl(const :ref:`ForceInput<doxid-structrgpot_1_1_force_input>`&, double*) const
 
-Dense energy Hessian, laid out as for ``hessianImpl``, from dual-number evaluation of the energy kernel. Implementations advertising ``:ref:`caps() <doxid-classrgpot_1_1_potential_base_1a32efde0927ea88bf90e3d24fbb948899>`.adHessian`` override this hook.
+Dense energy Hessian, laid out as for ``:ref:`hessianImpl <doxid-classrgpot_1_1_potential_base_1adfe8e46b4f647faf68ad6dd06d19c7b4>```, from dual-number evaluation of the energy kernel. Implementations advertising ``:ref:`caps() <doxid-classrgpot_1_1_potential_base_1a32efde0927ea88bf90e3d24fbb948899>`.adHessian`` override this hook.
 
 .. index:: pair: function; hessianVectorAdImpl
 .. _doxid-classrgpot_1_1_potential_base_1a6cfcdd88d5122bb9a4789bac813a2c08:
@@ -168,7 +168,7 @@ Dense energy Hessian, laid out as for ``hessianImpl``, from dual-number evaluati
 
 	virtual void hessianVectorAdImpl(const :ref:`ForceInput<doxid-structrgpot_1_1_force_input>`&, const double*, double*) const
 
-Energy-Hessian product from dual-number evaluation of the energy kernel. Implementations advertising ``:ref:`caps() <doxid-classrgpot_1_1_potential_base_1a32efde0927ea88bf90e3d24fbb948899>`.adHvp`` override this hook; the buffers follow ``hessianVectorImpl``.
+Energy-Hessian product from dual-number evaluation of the energy kernel. Implementations advertising ``:ref:`caps() <doxid-classrgpot_1_1_potential_base_1a32efde0927ea88bf90e3d24fbb948899>`.adHvp`` override this hook; the buffers follow ``:ref:`hessianVectorImpl <doxid-classrgpot_1_1_potential_base_1a62de531afc19a027318eedbfea0f7659>```.
 
 .. index:: pair: function; forceBatch
 .. _doxid-classrgpot_1_1_potential_base_1a8087be94eea866e7ad37a54a229c184a:

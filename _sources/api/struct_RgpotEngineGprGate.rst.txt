@@ -75,7 +75,7 @@ Answer from the model below this multiple of its likelihood noise.
 
 	double sigmaHiFactor
 
-Above this multiple the geometry is not learned from.
+Above this multiple the geometry is not learned from. Positive infinity sets no bound, which a model without training data needs.
 
 .. index:: pair: variable; certifyBelowForce
 .. _doxid-struct_rgpot_engine_gpr_gate_1acd649656d8f664f58c3297c22e196683:

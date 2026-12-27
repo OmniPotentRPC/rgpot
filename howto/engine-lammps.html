@@ -2,39 +2,54 @@
 <html lang="en" data-accent-color="teal" data-content_root="../">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0"><title>LAMMPS - rgpot 3.9.0 documentation</title><link rel="shortcut icon" href="../_static/favicon.svg"/><link rel="index" title="Index" href="../genindex.html" /><link rel="search" title="Search" href="../search.html" /><link rel="next" title="GROMACS" href="engine-gromacs.html" /><link rel="prev" title="Run LAMMPS with a Python potential" href="lammps-fix-external.html" />
-      <link rel="canonical" href="https://rgpot.rgoswami.me/howto/engine-lammps.html" /><script>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"><title>LAMMPS - rgpot</title><link rel="shortcut icon" href="../_static/favicon.svg"/><link rel="index" title="Index" href="../genindex.html" /><link rel="search" title="Search" href="../search.html" /><link rel="next" title="GROMACS" href="engine-gromacs.html" /><link rel="prev" title="Run LAMMPS with a Python potential" href="lammps-fix-external.html" />
+      <script>
     function setColorMode(t){let e=document.documentElement;e.setAttribute("data-color-mode",t);let a=window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches,s=t;"auto"===t&&(s=a?"dark":"light"),"light"===s?(e.classList.remove("dark"),e.classList.add("light")):(e.classList.remove("light"),e.classList.add("dark"))}
     setColorMode(localStorage._theme||"auto");
   </script><link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=e1a1ceaf" />
-    <link rel="stylesheet" type="text/css" href="../_static/shibuya.css?v=44020203" />
+    <link rel="stylesheet" type="text/css" href="../_static/shibuya.css?v=2ceb65ce" />
+    <link rel="stylesheet" type="text/css" href="../_static/copybutton.css?v=76b2166b" />
+    <link rel="stylesheet" type="text/css" href="../_static/meerkat-site.css?v=5295e955" />
+    <link rel="stylesheet" type="text/css" href="../_static/meerkat-services.css?v=572dd5fb" />
     <link rel="stylesheet" type="text/css" href="../_static/doxyrest-pygments.css?v=ff3f4257" />
-    <link rel="stylesheet" type="text/css" href="../_static/doxyrest-shibuya.css" />
+    <link rel="stylesheet" type="text/css" href="../_static/sphinx-design.min.css?v=6a604523" />
+    <link rel="stylesheet" type="text/css" href="../_static/fonts/atkinson-hyperlegible-next@5.3.1/index.css?v=2b35a5a9" />
+    <link rel="stylesheet" type="text/css" href="../_static/fonts/atkinson-hyperlegible-next@5.3.1/wght-italic.css?v=9c735437" />
+    <link rel="stylesheet" type="text/css" href="../_static/fonts/jetbrains-mono@5.3.1/index.css?v=8158df02" />
     <link media="print" rel="stylesheet" type="text/css" href="../_static/print.css?v=20ff2c19" />
     <link rel="stylesheet" type="text/css" href="../_static/custom.css?v=23824103" />
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-<style>
-:root {
-  --sy-f-text: "Inter", var(--sy-f-sys), var(--sy-f-cjk), sans-serif;
-  --sy-f-heading: "Inter", var(--sy-f-sys), var(--sy-f-cjk), sans-serif;
-}
+    <style>
+  :root {
+    --sy-f-text: "Atkinson Hyperlegible Next Variable", var(--sy-f-sys), var(--sy-f-cjk), sans-serif;
+    --sy-f-heading: var(--sy-f-text);
+    --sy-f-mono: "JetBrains Mono Variable", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  }
 </style>
-    <meta property="og:type" content="website"/>
-  <meta property="og:url" content="https://rgpot.rgoswami.me/howto/engine-lammps.html"/>
-  <meta property="og:title" content="LAMMPS"/>
-    <meta name="twitter:card" content="summary"/>
+    
   <!-- Sized PNG icons, apple touch icon, and manifest. html_favicon is favicon.svg. -->
 <link rel="icon" type="image/png" sizes="16x16" href="../_static/favicons/favicon-16x16.png">
 <link rel="icon" type="image/png" sizes="32x32" href="../_static/favicons/favicon-32x32.png">
 <link rel="icon" type="image/png" sizes="192x192" href="../_static/favicons/android-chrome-192x192.png">
 <link rel="icon" type="image/png" sizes="512x512" href="../_static/favicons/android-chrome-512x512.png">
 <link rel="apple-touch-icon" sizes="180x180" href="../_static/favicons/apple-touch-icon.png">
-<link rel="manifest" href="../_static/favicons/site.webmanifest">
-<!-- Antics analytics -->
-<script defer src="https://antics-api.turtletech.us/antics.js"></script>
-<script>window.antics=window.antics||{event:function(){}};document.addEventListener('click',function(e){var a=e.target.closest('a');if(a&&a.hostname&&a.hostname!==location.hostname)antics.event('Outbound Link',{url:a.href})});</script></head>
+<link rel="manifest" href="../_static/favicons/site.webmanifest"><meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta name="description" content="pair_style rgpot is a LAMMPS plugin that evaluates an rgpot potential and returns the energy, the forces and the global virial, and for LJ, Morse, Born" />
+<link rel="canonical" href="https://rgpot.rgoswami.me/howto/engine-lammps.html" />
+<meta property="og:url" content="https://rgpot.rgoswami.me/howto/engine-lammps.html" />
+<meta property="og:title" content="LAMMPS" />
+<meta name="twitter:title" content="LAMMPS" />
+<meta property="og:description" content="pair_style rgpot is a LAMMPS plugin that evaluates an rgpot potential and returns the energy, the forces and the global virial, and for LJ, Morse, Born" />
+<meta name="twitter:description" content="pair_style rgpot is a LAMMPS plugin that evaluates an rgpot potential and returns the energy, the forces and the global virial, and for LJ, Morse, Born" />
+<meta property="og:type" content="website" />
+<meta property="og:site_name" content="rgpot" />
+<meta name="twitter:card" content="summary" />
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"SoftwareSourceCode","@id":"https://rgpot.rgoswami.me/#software","name":"rgpot","version":"4.0.0","description":"rgpot is a potential-energy library and Cap'n Proto RPC server for atomistic simulation codes.","url":"https://rgpot.rgoswami.me/","codeRepository":"https://github.com/OmniPotentRPC/rgpot","license":"https://spdx.org/licenses/MIT","author":[{"@type":"Person","@id":"https://research.rgoswami.me/#person","name":"Rohit Goswami","url":"https://research.rgoswami.me/","identifier":"https://orcid.org/0000-0002-2393-8056","sameAs":["https://rgoswami.me/","https://research.rgoswami.me/","https://orcid.org/0000-0002-2393-8056","https://github.com/HaoZeke","https://scholar.google.com/citations?user=36gIdJMAAAAJ","https://bsky.app/profile/rgoswami.me"]}],"sameAs":["https://crates.io/crates/rgpot-core","https://pypi.org/project/rgpot/","https://github.com/OmniPotentRPC/rgpot"]},{"@type":"WebPage","@id":"https://rgpot.rgoswami.me/howto/engine-lammps.html#webpage","name":"LAMMPS","description":"pair_style rgpot is a LAMMPS plugin that evaluates an rgpot potential and returns the energy, the forces and the global virial, and for LJ, Morse, Born","url":"https://rgpot.rgoswami.me/howto/engine-lammps.html","inLanguage":"en","isPartOf":{"@type":"WebSite","@id":"https://rgpot.rgoswami.me/#website","name":"rgpot","url":"https://rgpot.rgoswami.me/"}},{"@type":"BreadcrumbList","@id":"https://rgpot.rgoswami.me/howto/engine-lammps.html#breadcrumb","itemListElement":[{"@type":"ListItem","position":1,"name":"Home","item":"https://rgpot.rgoswami.me/"},{"@type":"ListItem","position":2,"name":"Howto","item":"https://rgpot.rgoswami.me/howto.html"},{"@type":"ListItem","position":3,"name":"LAMMPS","item":"https://rgpot.rgoswami.me/howto/engine-lammps.html"}]}]}</script>
+<script defer src="https://antics-api.turtletech.us/antics.js" data-token="e1dd6884b0249e42f0db087e1510fe0e" data-errors="true"></script>
+<script>window.antics=window.antics||{event:function(){}};document.addEventListener('click',function(e){var a=e.target.closest('a');if(a&&a.hostname&&a.hostname!==location.hostname)antics.event('Outbound Link',{url:a.href});});</script>
+<script defer src="https://snapper.turtletech.us/sembr.js" data-sembr-engine="wasm"></script>
+<link rel="apple-touch-icon" href="../_static/favicons/apple-touch-icon.png" />
+<link rel="manifest" href="../_static/favicons/site.webmanifest" />
+</head>
 <body><div class="sy-head">
   <div class="sy-head-blur"></div>
   <div class="sy-head-inner sy-container mx-auto">
@@ -44,44 +59,56 @@
       <strong>rgpot</strong>
     </a>
     <div class="sy-head-nav" id="head-nav">
-      <nav class="sy-head-links"><ul>
-      <li class="link"><button class="js-menu" type="button" id="nav-trigger-1" aria-controls="nav-children-1">
+      <nav class="sy-head-links"><ul><li class="link"><a href="../tutorials/quickstart.html">Tutorials</a></li><li class="link"><a href="pip-python.html">How-to</a></li><li class="link"><a href="../reference/architecture.html">Reference</a></li><li class="link"><a href="../explanation/index.html">Explanation</a></li>
+      <li class="link"><button class="js-menu" type="button" id="nav-trigger-5" aria-controls="nav-children-5">
             <span>Ecosystem</span>
             <i class="i-lucide chevron-down"></i>
           </button>
-        <ul id="nav-children-1" aria-labelledby="nav-trigger-1"><li><a href="https://eondocs.org">
+        <ul id="nav-children-5" aria-labelledby="nav-trigger-5"><li><a href="https://research.rgoswami.me/software/">
+                <span>Research Portal</span>
+                <small>Research software catalog</small>
+              </a></li><li><a href="https://scimap.rgoswami.me/">
+                <span>SciMap</span>
+                <small>Research software and its dependencies</small>
+              </a></li><li><a href="https://eondocs.org/">
                 <span>eOn</span>
-                <small>Saddle point finding on potential energy surfaces</small>
-              </a></li><li><a href="https://rgpot.rgoswami.me">
-                <span>rgpot</span>
-                <small>Potential-energy library and Cap'n Proto RPC server</small>
-              </a></li><li><a href="https://omnipotentrpc.github.io/rgmin">
+                <small>Saddle searches on potential energy surfaces</small>
+              </a></li><li><a href="https://gpridge.rgoswami.me/">
+                <span>GPRidge</span>
+                <small>Gaussian-process minimum-energy paths and saddles</small>
+              </a></li><li><a href="https://rgconf.rgoswami.me/">
+                <span>rgconf</span>
+                <small>Cap'n Proto configuration schema, 8-layer resolver, and RFC 9162 provenance</small>
+              </a></li><li><a href="https://rgdesc.rgoswami.me/">
+                <span>rgdesc</span>
+                <small>Differentiable atomistic structural descriptors and pullback geometry</small>
+              </a></li><li><a href="https://rgmin.rgoswami.me/">
                 <span>rgmin</span>
-                <small>Local minimization over eindir objectives</small>
-              </a></li><li><a href="https://omnipotentrpc.github.io/rgsaddle">
+                <small>Local first-order minimization over eindir objectives</small>
+              </a></li><li><a href="https://rgsaddle.rgoswami.me/">
                 <span>rgsaddle</span>
-                <small>Band and minimum-mode saddle mechanics over rgmin</small>
-              </a></li><li><a href="https://cpmdc.rgoswami.me">
+                <small>Saddle-point band, minimum-mode, and IRC sessions over rgmin</small>
+              </a></li><li><a href="https://cpmdc.rgoswami.me/">
                 <span>cpmdc</span>
-                <small>C ABI layer for embedding OpenCPMD</small>
-              </a></li><li><a href="https://rgpycrumbs.rgoswami.me">
+                <small>Stable C ABI and Cap'n Proto interface for embedding OpenCPMD</small>
+              </a></li><li><a href="https://rgsafemath.rgoswami.me/">
+                <span>rgsafemath</span>
+                <small>Safe numeric helpers for scientific code</small>
+              </a></li><li><a href="https://docs.dseams.info/">
+                <span>d-SEAMS</span>
+                <small>Molecular structure analysis</small>
+              </a></li><li><a href="https://rgpycrumbs.rgoswami.me/">
                 <span>rgpycrumbs</span>
-                <small>Pure-Python computational library and CLI for chemical physics</small>
-              </a></li><li><a href="https://lode-org.github.io/minimage">
-                <span>minimage</span>
-                <small>Minimum-image convention on a general parallelepiped</small>
-              </a></li><li><a href="https://docs.rs/linkcell">
-                <span>linkcell</span>
-                <small>Periodic linked-cell k-nearest neighbour search</small>
-              </a></li><li><a href="https://lode-org.github.io/readcon-core">
-                <span>readcon</span>
-                <small>Reference implementation of versioned CON checkpoints</small>
-              </a></li><li><a href="https://lode-org.github.io/readcon-db">
-                <span>readcon-db</span>
-                <small>Mmap-backed CON campaign corpus store</small>
-              </a></li><li><a href="https://github.com/lode-org/readcon-ops">
-                <span>readcon-ops</span>
-                <small>Comparisons and rigid alignment of coordinate frames</small>
+                <small>Small Python helpers for scientific workflows</small>
+              </a></li><li><a href="https://chemparseplot.rgoswami.me/">
+                <span>chemparseplot</span>
+                <small>Parse and plot computational chemistry output</small>
+              </a></li><li><a href="https://anneal.rgoswami.me/">
+                <span>anneal</span>
+                <small>Simulated annealing utilities</small>
+              </a></li><li><a href="https://rsx.rgoswami.me/">
+                <span>rsx-rs</span>
+                <small>Streaming RAD-seq sex determination toolkit</small>
               </a></li></ul>
       </li></ul></nav>
       <div class="sy-head-extra flex items-center print:hidden"><form class="searchbox flex items-center" action="../search.html" method="get">
@@ -243,37 +270,18 @@ data-aria-dark="Switch to auto color mode">
 </ul>
 </li>
 <li class="toctree-l2"><a class="reference internal" href="../api/page_bug.html">Bug List</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../api/page_deprecated.html">Deprecated List</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../api/global.html">Global Namespace</a><ul>
 <li class="toctree-l3"><a class="reference internal" href="../api/namespace_OpenMM.html">namespace OpenMM</a><ul class="simple">
-</ul>
-</li>
-<li class="toctree-l3"><a class="reference internal" href="../api/namespace_cache.html">namespace cache</a><ul class="simple">
-</ul>
-</li>
-<li class="toctree-l3"><a class="reference internal" href="../api/namespace_cp2k.html">namespace cp2k</a><ul class="simple">
-</ul>
-</li>
-<li class="toctree-l3"><a class="reference internal" href="../api/namespace_detail.html">namespace detail</a><ul class="simple">
-</ul>
-</li>
-<li class="toctree-l3"><a class="reference internal" href="../api/namespace_detail-2.html">namespace detail</a><ul class="simple">
-</ul>
-</li>
-<li class="toctree-l3"><a class="reference internal" href="../api/namespace_engine.html">namespace engine</a><ul class="simple">
 </ul>
 </li>
 <li class="toctree-l3"><a class="reference internal" href="../api/namespace_eonc.html">namespace eonc</a><ul class="simple">
 </ul>
 </li>
-<li class="toctree-l3"><a class="reference internal" href="../api/namespace_forcefields.html">namespace forcefields</a><ul class="simple">
-</ul>
-</li>
-<li class="toctree-l3"><a class="reference internal" href="../api/namespace_forcefields-2.html">namespace forcefields</a><ul class="simple">
-</ul>
-</li>
-<li class="toctree-l3"><a class="reference internal" href="../api/namespace_forcefields-3.html">namespace forcefields</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="../api/namespace_forcefields.html">namespace forcefields</a><ul>
 <li class="toctree-l4"><a class="reference internal" href="../api/namespace_forcefields_unit_system.html">namespace forcefields::unit_system</a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/namespace_forcefields_zhu_philpott_parameters.html">namespace forcefields::zhu_philpott_parameters</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../api/struct_forcefields_Molecule.html">struct forcefields::Molecule</a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/class_forcefields_Ccl.html">class forcefields::Ccl</a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/class_forcefields_PotentialBase.html">class forcefields::PotentialBase</a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/class_forcefields_SpceCcl.html">class forcefields::SpceCcl</a></li>
@@ -281,143 +289,11 @@ data-aria-dark="Switch to auto color mode">
 <li class="toctree-l4"><a class="reference internal" href="../api/class_forcefields_ZhuPhilpott.html">template class forcefields::ZhuPhilpott</a></li>
 </ul>
 </li>
-<li class="toctree-l3"><a class="reference internal" href="../api/namespace_fortranpots.html">namespace fortranpots</a><ul class="simple">
-</ul>
-</li>
-<li class="toctree-l3"><a class="reference internal" href="../api/namespace_lr.html">namespace lr</a><ul class="simple">
-</ul>
-</li>
-<li class="toctree-l3"><a class="reference internal" href="../api/namespace_lr-2.html">namespace lr</a><ul class="simple">
-</ul>
-</li>
-<li class="toctree-l3"><a class="reference internal" href="../api/namespace_lr-3.html">namespace lr</a><ul class="simple">
-</ul>
-</li>
-<li class="toctree-l3"><a class="reference internal" href="../api/namespace_lr-4.html">namespace lr</a><ul class="simple">
-</ul>
-</li>
-<li class="toctree-l3"><a class="reference internal" href="../api/namespace_lr-5.html">namespace lr</a><ul class="simple">
-</ul>
-</li>
-<li class="toctree-l3"><a class="reference internal" href="../api/namespace_lr-6.html">namespace lr</a><ul class="simple">
-</ul>
-</li>
-<li class="toctree-l3"><a class="reference internal" href="../api/namespace_lr-7.html">namespace lr</a><ul class="simple">
-</ul>
-</li>
-<li class="toctree-l3"><a class="reference internal" href="../api/namespace_nlist.html">namespace nlist</a><ul class="simple">
-</ul>
-</li>
-<li class="toctree-l3"><a class="reference internal" href="../api/namespace_nlist-2.html">namespace nlist</a><ul>
-<li class="toctree-l4"><a class="reference internal" href="../api/enum_nlist_Hit.html">enum nlist::Hit</a></li>
-</ul>
-</li>
-<li class="toctree-l3"><a class="reference internal" href="../api/namespace_nlist-3.html">namespace nlist</a><ul class="simple">
-</ul>
-</li>
-<li class="toctree-l3"><a class="reference internal" href="../api/namespace_nlist-4.html">namespace nlist</a><ul class="simple">
-</ul>
-</li>
-<li class="toctree-l3"><a class="reference internal" href="../api/namespace_nlist-5.html">namespace nlist</a><ul>
-<li class="toctree-l4"><a class="reference internal" href="../api/enum_nlist_ScaledInverse.html">enum nlist::ScaledInverse</a></li>
-</ul>
-</li>
-<li class="toctree-l3"><a class="reference internal" href="../api/namespace_orca.html">namespace orca</a><ul class="simple">
-</ul>
-</li>
-<li class="toctree-l3"><a class="reference internal" href="../api/namespace_plugin.html">namespace plugin</a><ul class="simple">
-</ul>
-</li>
-<li class="toctree-l3"><a class="reference internal" href="../api/namespace_plugin-2.html">namespace plugin</a><ul class="simple">
-</ul>
-</li>
 <li class="toctree-l3"><a class="reference internal" href="../api/namespace_pocketfft.html">namespace pocketfft</a><ul>
 <li class="toctree-l4"><a class="reference internal" href="../api/namespace_pocketfft_detail.html">namespace pocketfft::detail</a></li>
 </ul>
 </li>
-<li class="toctree-l3"><a class="reference internal" href="../api/namespace_rgpot.html">namespace rgpot</a><ul class="simple">
-</ul>
-</li>
-<li class="toctree-l3"><a class="reference internal" href="../api/namespace_rgpot-2.html">namespace rgpot</a><ul class="simple">
-</ul>
-</li>
-<li class="toctree-l3"><a class="reference internal" href="../api/namespace_rgpot-3.html">namespace rgpot</a><ul class="simple">
-</ul>
-</li>
-<li class="toctree-l3"><a class="reference internal" href="../api/namespace_rgpot-4.html">namespace rgpot</a><ul class="simple">
-</ul>
-</li>
-<li class="toctree-l3"><a class="reference internal" href="../api/namespace_rgpot-5.html">namespace rgpot</a><ul class="simple">
-</ul>
-</li>
-<li class="toctree-l3"><a class="reference internal" href="../api/namespace_rgpot-6.html">namespace rgpot</a><ul class="simple">
-</ul>
-</li>
-<li class="toctree-l3"><a class="reference internal" href="../api/namespace_rgpot-7.html">namespace rgpot</a><ul class="simple">
-</ul>
-</li>
-<li class="toctree-l3"><a class="reference internal" href="../api/namespace_rgpot-8.html">namespace rgpot</a><ul class="simple">
-</ul>
-</li>
-<li class="toctree-l3"><a class="reference internal" href="../api/namespace_rgpot-9.html">namespace rgpot</a><ul class="simple">
-</ul>
-</li>
-<li class="toctree-l3"><a class="reference internal" href="../api/namespace_rgpot-10.html">namespace rgpot</a><ul class="simple">
-</ul>
-</li>
-<li class="toctree-l3"><a class="reference internal" href="../api/namespace_rgpot-11.html">namespace rgpot</a><ul class="simple">
-</ul>
-</li>
-<li class="toctree-l3"><a class="reference internal" href="../api/namespace_rgpot-12.html">namespace rgpot</a><ul class="simple">
-</ul>
-</li>
-<li class="toctree-l3"><a class="reference internal" href="../api/namespace_rgpot-13.html">namespace rgpot</a><ul class="simple">
-</ul>
-</li>
-<li class="toctree-l3"><a class="reference internal" href="../api/namespace_rgpot-14.html">namespace rgpot</a><ul class="simple">
-</ul>
-</li>
-<li class="toctree-l3"><a class="reference internal" href="../api/namespace_rgpot-15.html">namespace rgpot</a><ul class="simple">
-</ul>
-</li>
-<li class="toctree-l3"><a class="reference internal" href="../api/namespace_rgpot-16.html">namespace rgpot</a><ul class="simple">
-</ul>
-</li>
-<li class="toctree-l3"><a class="reference internal" href="../api/namespace_rgpot-17.html">namespace rgpot</a><ul class="simple">
-</ul>
-</li>
-<li class="toctree-l3"><a class="reference internal" href="../api/namespace_rgpot-18.html">namespace rgpot</a><ul class="simple">
-</ul>
-</li>
-<li class="toctree-l3"><a class="reference internal" href="../api/namespace_rgpot-19.html">namespace rgpot</a><ul class="simple">
-</ul>
-</li>
-<li class="toctree-l3"><a class="reference internal" href="../api/namespace_rgpot-20.html">namespace rgpot</a><ul>
-<li class="toctree-l4"><a class="reference internal" href="../api/enum_rgpot_WaitKind.html">enum rgpot::WaitKind</a></li>
-</ul>
-</li>
-<li class="toctree-l3"><a class="reference internal" href="../api/namespace_rgpot-21.html">namespace rgpot</a><ul class="simple">
-</ul>
-</li>
-<li class="toctree-l3"><a class="reference internal" href="../api/namespace_rgpot-22.html">namespace rgpot</a><ul class="simple">
-</ul>
-</li>
-<li class="toctree-l3"><a class="reference internal" href="../api/namespace_rgpot-23.html">namespace rgpot</a><ul class="simple">
-</ul>
-</li>
-<li class="toctree-l3"><a class="reference internal" href="../api/namespace_rgpot-24.html">namespace rgpot</a><ul class="simple">
-</ul>
-</li>
-<li class="toctree-l3"><a class="reference internal" href="../api/namespace_rgpot-25.html">namespace rgpot</a><ul class="simple">
-</ul>
-</li>
-<li class="toctree-l3"><a class="reference internal" href="../api/namespace_rgpot-26.html">namespace rgpot</a><ul class="simple">
-</ul>
-</li>
-<li class="toctree-l3"><a class="reference internal" href="../api/namespace_rgpot-27.html">namespace rgpot</a><ul class="simple">
-</ul>
-</li>
-<li class="toctree-l3"><a class="reference internal" href="../api/namespace_rgpot-28.html">namespace rgpot</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="../api/namespace_rgpot.html">namespace rgpot</a><ul>
 <li class="toctree-l4"><a class="reference internal" href="../api/namespace_rgpot_abi.html">namespace rgpot::abi</a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/namespace_rgpot_ad.html">namespace rgpot::ad</a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/namespace_rgpot_aoti_execstack.html">namespace rgpot::aoti_execstack</a></li>
@@ -435,6 +311,7 @@ data-aria-dark="Switch to auto color mode">
 <li class="toctree-l4"><a class="reference internal" href="../api/namespace_rgpot_lr.html">namespace rgpot::lr</a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/namespace_rgpot_md.html">namespace rgpot::md</a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/namespace_rgpot_nlist.html">namespace rgpot::nlist</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../api/namespace_rgpot_npz.html">namespace rgpot::npz</a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/namespace_rgpot_orca.html">namespace rgpot::orca</a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/namespace_rgpot_pair_hessian.html">namespace rgpot::pair_hessian</a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/namespace_rgpot_plugin.html">namespace rgpot::plugin</a></li>
@@ -445,11 +322,16 @@ data-aria-dark="Switch to auto color mode">
 <li class="toctree-l4"><a class="reference internal" href="../api/namespace_rgpot_types.html">namespace rgpot::types</a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/namespace_rgpot_uma.html">namespace rgpot::uma</a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/namespace_rgpot_units.html">namespace rgpot::units</a></li>
-<li class="toctree-l4"><a class="reference internal" href="../api/namespace_rgpot_vesin_compat.html">namespace rgpot::vesin_compat</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../api/namespace_rgpot_zip.html">namespace rgpot::zip</a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/enum_rgpot_D3Damping.html">enum rgpot::D3Damping</a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/enum_rgpot_EAMTableFormat.html">enum rgpot::EAMTableFormat</a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/enum_rgpot_FusedSource.html">enum rgpot::FusedSource</a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/enum_rgpot_GFNMethod.html">enum rgpot::GFNMethod</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../api/enum_rgpot_GPRErrorCode.html">enum rgpot::GPRErrorCode</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../api/enum_rgpot_GPRFitObjective.html">enum rgpot::GPRFitObjective</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../api/enum_rgpot_GPRPosteriorSolver.html">enum rgpot::GPRPosteriorSolver</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../api/enum_rgpot_GPRPriorMean.html">enum rgpot::GPRPriorMean</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../api/enum_rgpot_GPRProcess.html">enum rgpot::GPRProcess</a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/enum_rgpot_HessianScheme.html">enum rgpot::HessianScheme</a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/enum_rgpot_HvpScheme.html">enum rgpot::HvpScheme</a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/enum_rgpot_LepsCollinearPreset.html">enum rgpot::LepsCollinearPreset</a></li>
@@ -483,6 +365,9 @@ data-aria-dark="Switch to auto color mode">
 <li class="toctree-l4"><a class="reference internal" href="../api/struct_rgpot_FusedFingerprint.html">struct rgpot::FusedFingerprint</a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/struct_rgpot_FusedKey.html">struct rgpot::FusedKey</a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/struct_rgpot_FusedSettingsSpec.html">struct rgpot::FusedSettingsSpec</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../api/struct_rgpot_GPRConfig.html">struct rgpot::GPRConfig</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../api/struct_rgpot_GPRModelReport.html">struct rgpot::GPRModelReport</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../api/struct_rgpot_GPRTrainingSet.html">struct rgpot::GPRTrainingSet</a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/struct_rgpot_HalfList.html">struct rgpot::HalfList</a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/struct_rgpot_HvpCentre.html">struct rgpot::HvpCentre</a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/struct_rgpot_HvpCounts.html">struct rgpot::HvpCounts</a></li>
@@ -522,6 +407,7 @@ data-aria-dark="Switch to auto color mode">
 <li class="toctree-l4"><a class="reference internal" href="../api/struct_rgpot_TeamFrom.html">struct rgpot::TeamFrom</a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/struct_rgpot_UmaCheckpointProvenance.html">struct rgpot::UmaCheckpointProvenance</a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/struct_rgpot_UmaConfig.html">struct rgpot::UmaConfig</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../api/struct_rgpot_UmaContract.html">struct rgpot::UmaContract</a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/struct_rgpot_WaterConfig.html">struct rgpot::WaterConfig</a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/struct_rgpot_XTBConfig.html">struct rgpot::XTBConfig</a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/struct_rgpot_XTBDlopenConfig.html">struct rgpot::XTBDlopenConfig</a></li>
@@ -556,6 +442,8 @@ data-aria-dark="Switch to auto color mode">
 <li class="toctree-l4"><a class="reference internal" href="../api/class_rgpot_EnginePot.html">class rgpot::EnginePot</a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/class_rgpot_ExprPot.html">class rgpot::ExprPot</a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/class_rgpot_FusedCache.html">template class rgpot::FusedCache</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../api/class_rgpot_GPRError.html">class rgpot::GPRError</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../api/class_rgpot_GPRPot.html">class rgpot::GPRPot</a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/class_rgpot_GradientJet.html">class rgpot::GradientJet</a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/class_rgpot_GromacsPot.html">class rgpot::GromacsPot</a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/class_rgpot_HessianVectorCache.html">class rgpot::HessianVectorCache</a></li>
@@ -601,76 +489,14 @@ data-aria-dark="Switch to auto color mode">
 <li class="toctree-l4"><a class="reference internal" href="../api/class_rgpot_TeamCap.html">class rgpot::TeamCap</a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/class_rgpot_TeamThreshold.html">class rgpot::TeamThreshold</a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/class_rgpot_TersoffSiC.html">class rgpot::TersoffSiC</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../api/class_rgpot_UmaContractError.html">class rgpot::UmaContractError</a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/class_rgpot_UmaPot.html">class rgpot::UmaPot</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../api/class_rgpot_UmaShapeError.html">class rgpot::UmaShapeError</a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/class_rgpot_XTBDlopen.html">class rgpot::XTBDlopen</a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/class_rgpot_XTBPot.html">class rgpot::XTBPot</a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/class_rgpot_XcKernel.html">class rgpot::XcKernel</a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/class_rgpot_ZBLPot.html">class rgpot::ZBLPot</a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/class_rgpot_registry.html">template class rgpot::registry</a></li>
-</ul>
-</li>
-<li class="toctree-l3"><a class="reference internal" href="../api/namespace_rgpot-29.html">namespace rgpot</a><ul class="simple">
-</ul>
-</li>
-<li class="toctree-l3"><a class="reference internal" href="../api/namespace_rgpot-30.html">namespace rgpot</a><ul class="simple">
-</ul>
-</li>
-<li class="toctree-l3"><a class="reference internal" href="../api/namespace_rgpot-31.html">namespace rgpot</a><ul class="simple">
-</ul>
-</li>
-<li class="toctree-l3"><a class="reference internal" href="../api/namespace_rgpot-32.html">namespace rgpot</a><ul class="simple">
-</ul>
-</li>
-<li class="toctree-l3"><a class="reference internal" href="../api/namespace_rgpot-33.html">namespace rgpot</a><ul class="simple">
-</ul>
-</li>
-<li class="toctree-l3"><a class="reference internal" href="../api/namespace_rgpot-34.html">namespace rgpot</a><ul class="simple">
-</ul>
-</li>
-<li class="toctree-l3"><a class="reference internal" href="../api/namespace_rgpot-35.html">namespace rgpot</a><ul class="simple">
-</ul>
-</li>
-<li class="toctree-l3"><a class="reference internal" href="../api/namespace_rgpot-36.html">namespace rgpot</a><ul class="simple">
-</ul>
-</li>
-<li class="toctree-l3"><a class="reference internal" href="../api/namespace_rgpot-37.html">namespace rgpot</a><ul class="simple">
-</ul>
-</li>
-<li class="toctree-l3"><a class="reference internal" href="../api/namespace_rgpot-38.html">namespace rgpot</a><ul class="simple">
-</ul>
-</li>
-<li class="toctree-l3"><a class="reference internal" href="../api/namespace_rgpot-39.html">namespace rgpot</a><ul class="simple">
-</ul>
-</li>
-<li class="toctree-l3"><a class="reference internal" href="../api/namespace_rgpot-40.html">namespace rgpot</a><ul class="simple">
-</ul>
-</li>
-<li class="toctree-l3"><a class="reference internal" href="../api/namespace_rgpot-41.html">namespace rgpot</a><ul class="simple">
-</ul>
-</li>
-<li class="toctree-l3"><a class="reference internal" href="../api/namespace_rgpot-42.html">namespace rgpot</a><ul class="simple">
-</ul>
-</li>
-<li class="toctree-l3"><a class="reference internal" href="../api/namespace_rgpot-43.html">namespace rgpot</a><ul class="simple">
-</ul>
-</li>
-<li class="toctree-l3"><a class="reference internal" href="../api/namespace_rgpot-44.html">namespace rgpot</a><ul class="simple">
-</ul>
-</li>
-<li class="toctree-l3"><a class="reference internal" href="../api/namespace_rgpot-45.html">namespace rgpot</a><ul class="simple">
-</ul>
-</li>
-<li class="toctree-l3"><a class="reference internal" href="../api/namespace_rgpot-46.html">namespace rgpot</a><ul class="simple">
-</ul>
-</li>
-<li class="toctree-l3"><a class="reference internal" href="../api/namespace_rgpot-47.html">namespace rgpot</a><ul class="simple">
-</ul>
-</li>
-<li class="toctree-l3"><a class="reference internal" href="../api/namespace_rgpot-48.html">namespace rgpot</a><ul>
-<li class="toctree-l4"><a class="reference internal" href="../api/enum_rgpot_FoldKind.html">enum rgpot::FoldKind</a></li>
-</ul>
-</li>
-<li class="toctree-l3"><a class="reference internal" href="../api/namespace_rgpot-49.html">namespace rgpot</a><ul class="simple">
 </ul>
 </li>
 <li class="toctree-l3"><a class="reference internal" href="../api/namespace_rgpot_cuh2.html">namespace rgpot_cuh2</a><ul class="simple">
@@ -741,28 +567,16 @@ data-aria-dark="Switch to auto color mode">
 <li class="toctree-l3"><a class="reference internal" href="../api/namespace_rgpot_workspace.html">namespace rgpot_workspace</a><ul class="simple">
 </ul>
 </li>
-<li class="toctree-l3"><a class="reference internal" href="../api/namespace_simd.html">namespace simd</a><ul class="simple">
-</ul>
-</li>
-<li class="toctree-l3"><a class="reference internal" href="../api/namespace_simd-2.html">namespace simd</a><ul>
-<li class="toctree-l4"><a class="reference internal" href="../api/enum_simd_Mode.html">enum simd::Mode</a></li>
-</ul>
-</li>
 <li class="toctree-l3"><a class="reference internal" href="../api/namespace_std.html">namespace std</a><ul class="simple">
 </ul>
 </li>
 <li class="toctree-l3"><a class="reference internal" href="../api/namespace_string_literals.html">namespace string_literals</a><ul class="simple">
 </ul>
 </li>
-<li class="toctree-l3"><a class="reference internal" href="../api/namespace_vesin.html">namespace vesin</a><ul>
-<li class="toctree-l4"><a class="reference internal" href="../api/namespace_vesin_cpu.html">namespace vesin::cpu</a></li>
-</ul>
-</li>
 <li class="toctree-l3"><a class="reference internal" href="../api/namespace_xckernel.html">namespace xckernel</a><ul class="simple">
 </ul>
 </li>
 <li class="toctree-l3"><a class="reference internal" href="../api/enum_CPMDCFeatureKind.html">enum CPMDCFeatureKind</a></li>
-<li class="toctree-l3"><a class="reference internal" href="../api/enum_OrcaCStatus.html">enum OrcaCStatus</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../api/enum_rgpot_builtin_kind.html">enum rgpot_builtin_kind</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../api/enum_rgpot_engine_acquire_reason.html">enum rgpot_engine_acquire_reason</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../api/enum_rgpot_plugin_caps_t.html">enum rgpot_plugin_caps_t</a></li>
@@ -789,9 +603,6 @@ data-aria-dark="Switch to auto color mode">
 </ul>
 </li>
 <li class="toctree-l3"><a class="reference internal" href="../api/struct_NWChemCResult.html">struct NWChemCResult</a><ul class="simple">
-</ul>
-</li>
-<li class="toctree-l3"><a class="reference internal" href="../api/struct_OrcaCConfig.html">struct OrcaCConfig</a><ul class="simple">
 </ul>
 </li>
 <li class="toctree-l3"><a class="reference internal" href="../api/struct_OrcaCResult.html">struct OrcaCResult</a><ul class="simple">
@@ -971,6 +782,9 @@ data-aria-dark="Switch to auto color mode">
 <li class="toctree-l3"><a class="reference internal" href="../api/class_NeighborList.html">class NeighborList</a><ul class="simple">
 </ul>
 </li>
+<li class="toctree-l3"><a class="reference internal" href="../api/class_PooledPotImpl.html">class PooledPotImpl</a><ul class="simple">
+</ul>
+</li>
 <li class="toctree-l3"><a class="reference internal" href="../api/class_PotClient.html">class PotClient</a><ul class="simple">
 </ul>
 </li>
@@ -1033,6 +847,7 @@ data-aria-dark="Switch to auto color mode">
 </ul>
 </li>
 <li class="toctree-l1 _expand"><a class="reference internal" href="../changelog.html">Changelog</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="../citing.html">Citing rgpot</a></li>
 <li class="toctree-l1 _expand"><a class="reference internal" href="../stats.html">Usage &amp; Adoption Statistics</a></li>
 </ul>
 <p class="caption" role="heading" aria-level="3"><span class="caption-text">Development</span></p>
@@ -1073,7 +888,7 @@ data-aria-dark="Switch to auto color mode">
     <div class="sy-scrollbar sy-rside-inner px-6 xl:top-16 xl:sticky xl:pl-0 pt-6 pb-4"><div class="localtoc"><h3>On this page</h3><ul>
 <li><a class="reference internal" href="#build-the-plugin">Build the plugin</a></li>
 <li><a class="reference internal" href="#load-it">Load it</a></li>
-<li><a class="reference internal" href="#paircoeffforms">pair<sub>coeff</sub>forms</a></li>
+<li><a class="reference internal" href="#pair-coeff-forms">pair_coeff forms</a></li>
 <li><a class="reference internal" href="#units-and-boundaries">Units and boundaries</a></li>
 <li><a class="reference internal" href="#mpi">MPI</a><ul>
 <li><a class="reference internal" href="#gather">Gather</a></li>
@@ -1087,7 +902,7 @@ data-aria-dark="Switch to auto color mode">
 <li><a class="reference internal" href="#tests">Tests</a></li>
 <li><a class="reference internal" href="#limitations">Limitations</a></li>
 <li><a class="reference internal" href="#public-constructor">Public constructor</a><ul>
-<li><a class="reference internal" href="#lammpc-backed-lammps-pairstyle-and-paircoeff-from-lammpsparams">Lammpc-backed LAMMPS (`pair<sub>style</sub>\` and `pair<sub>coeff</sub>\` from `LammpsParams`)</a></li>
+<li><a class="reference internal" href="#lammpc-backed-lammps-pair-style-and-pair-coeff-from-lammpsparams">Lammpc-backed LAMMPS (`pair_style` and `pair_coeff` from `LammpsParams`)</a></li>
 </ul>
 </li>
 </ul>
@@ -1113,7 +928,7 @@ data-aria-dark="Switch to auto color mode">
     </span>
   </span>
 </a><div class="edit-this-page">
-  <a href="https://github.com/OmniPotentRPC/rgpot/blob/main/docs/source/howto/engine-lammps.rst">Edit this page</a>
+  <a href="https://github.com/OmniPotentRPC/rgpot/blob/main/docs/orgmode/howto/engine-lammps.org">Edit this page</a>
 </div></div>
   </aside>
   <div class="rside-overlay js-menu" role="button" aria-label="Close Table of Contents" aria-controls="rside" aria-expanded="false"></div>
@@ -1142,44 +957,9 @@ data-aria-dark="Switch to auto color mode">
   </div>
 </div><div class="flex flex-col break-words justify-between">
       <div class="relative min-w-0 max-w-6xl px-6 pb-6 pt-8 xl:px-12">
-  <div class="copy-page-wrapper relative pb-4 lg:absolute lg:top-8 lg:right-6 xl:right-12">
-  <div id="copy-page-trigger">
-    <button
-      type="button"
-      class="js-copy px-3 py-1 inline-flex items-center gap-1"
-      data-url="https://rgpot.rgoswami.me/_sources/howto/engine-lammps.rst.txt"
-    >
-      <i class="i-lucide" data-icon="copy"></i>
-      <span>Copy page</span>
-    </button>
-    <button class="js-menu px-2 py-1" type="button" aria-label="More actions"
-      aria-haspopup="menu" aria-expanded="false" aria-controls="copy-page-content">
-      <i class="i-lucide chevron-down"></i>
-    </button>
-  </div>
-  <div id="copy-page-content" role="menu" aria-orientation="vertical" aria-hidden="true">
-    <div role="presentation">
-      <div class="flex flex-col" role="group">
-        <button class="js-copy" type="button" role="menuitem"
-          data-url="https://rgpot.rgoswami.me/_sources/howto/engine-lammps.rst.txt">
-          <span class="iconify-icon">
-            <i class="i-lucide" data-icon="copy"></i>
-          </span>
-          <span>Copy page</span>
-        </button>
-        <a role="menuitem" href="https://rgpot.rgoswami.me/_sources/howto/engine-lammps.rst.txt" target="_blank" rel="nofollow"><iconify-icon icon="bi:code-slash"></iconify-icon>
-            <span>View Source</span></a><a role="menuitem" href="https://chatgpt.com/?hints=search&q=Read%20https%3A//rgpot.rgoswami.me/_sources/howto/engine-lammps.rst.txt%20so%20I%20can%20ask%20questions%20about%20it." target="_blank" rel="nofollow">
-          <iconify-icon icon="bi:openai"></iconify-icon>
-          <span>Open in ChatGPT</span>
-        </a><a role="menuitem" href="https://claude.ai/new?q=Read%20https%3A//rgpot.rgoswami.me/_sources/howto/engine-lammps.rst.txt%20so%20I%20can%20ask%20questions%20about%20it." target="_blank" rel="nofollow">
-          <iconify-icon icon="bi:claude"></iconify-icon>
-          <span>Open in Claude</span>
-        </a></div>
-    </div>
-  </div>
-</div><article class="yue dark-code" role="main">
+  <article class="yue dark-code" role="main">
           <section id="lammps">
-<h1>LAMMPS<a class="headerlink" href="#lammps" title="Link to this heading">¶</a></h1>
+<h1>LAMMPS<a class="headerlink" href="#lammps" title="Link to this heading">#</a></h1>
 <p><code class="docutils literal notranslate"><span class="pre">pair_style</span> <span class="pre">rgpot</span></code> is a LAMMPS plugin that evaluates an rgpot potential and
 returns the energy, the forces and the global virial, and for LJ, Morse, Born,
 Buckingham, SuttonChen, EAMTable, EMT and StillingerWeber the per-atom energy
@@ -1194,11 +974,11 @@ Buckingham, SuttonChen, EAMTable, EMT and StillingerWeber.
 <code class="docutils literal notranslate"><span class="pre">compute</span> <span class="pre">centroid/stress/atom</span></code> works for those potentials, except
 StillingerWeber with the angle term.
 It can use Lennard-Jones through its own coefficients, a library that exports
-<code class="docutils literal notranslate"><span class="pre">rgpot_engine_force</span></code>, or any potential in :doc:`../reference/potential<sub>names</sub>\`.
+<code class="docutils literal notranslate"><span class="pre">rgpot_engine_force</span></code>, or any potential in :doc:`../reference/potential_names`.
 Native pair styles that evaluate the same kernels are listed in
-:doc:`../reference/lammps<sub>parity</sub>\`.</p>
+:doc:`../reference/lammps_parity`.</p>
 <section id="build-the-plugin">
-<h2>Build the plugin<a class="headerlink" href="#build-the-plugin" title="Link to this heading">¶</a></h2>
+<h2>Build the plugin<a class="headerlink" href="#build-the-plugin" title="Link to this heading">#</a></h2>
 <p>A plugin has to be compiled against the same LAMMPS sources as the <code class="docutils literal notranslate"><span class="pre">lmp</span></code> that
 loads it.
 A conda-forge <code class="docutils literal notranslate"><span class="pre">liblammps</span></code> does not ship <code class="docutils literal notranslate"><span class="pre">pair.h</span></code>, and a plugin built from a
@@ -1227,7 +1007,7 @@ The integer layout is <code class="docutils literal notranslate"><span class="pr
 <code class="docutils literal notranslate"><span class="pre">with_eam_table</span></code> is only needed for the <code class="docutils literal notranslate"><span class="pre">EAMTable</span></code> potential.</p>
 </section>
 <section id="load-it">
-<h2>Load it<a class="headerlink" href="#load-it" title="Link to this heading">¶</a></h2>
+<h2>Load it<a class="headerlink" href="#load-it" title="Link to this heading">#</a></h2>
 <div class="highlight-lammps notranslate"><div class="highlight"><pre><span></span><span data-line="1">plugin load libpair_rgpot.so
 </span><span data-line="2">units metal
 </span><span data-line="3">boundary p p p
@@ -1245,9 +1025,9 @@ On the domain path the cutoff of the potential sets the neighbour list and the
 ghosts (see MPI below).
 <code class="docutils literal notranslate"><span class="pre">virial</span></code> is described under pressure below and <code class="docutils literal notranslate"><span class="pre">mode</span></code> under MPI.</p>
 </section>
-<section id="paircoeffforms">
-<h2>pair<sub>coeff</sub>forms<a class="headerlink" href="#paircoeffforms" title="Link to this heading">¶</a></h2>
-<p>All forms use <code class="docutils literal notranslate"><span class="pre">\*</span> <span class="pre">*</span></code>; the style is set once for every type.</p>
+<section id="pair-coeff-forms">
+<h2>pair_coeff forms<a class="headerlink" href="#pair-coeff-forms" title="Link to this heading">#</a></h2>
+<p>All forms use <code class="docutils literal notranslate"><span class="pre">*</span> <span class="pre">*</span></code>; the style is set once for every type.</p>
 <ul class="simple">
 <li><p><code class="docutils literal notranslate"><span class="pre">pair_coeff</span> <span class="pre">*</span> <span class="pre">*</span> <span class="pre">u0</span> <span class="pre">psi</span></code> is the shifted Lennard-Jones potential <code class="docutils literal notranslate"><span class="pre">LJ</span></code>.
 <code class="docutils literal notranslate"><span class="pre">u0</span></code> is the well depth in eV and <code class="docutils literal notranslate"><span class="pre">psi</span></code> the zero crossing in Angstrom.
@@ -1260,7 +1040,7 @@ numbers as atomic numbers.</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">pair_coeff</span> <span class="pre">*</span> <span class="pre">*</span> <span class="pre">Name</span> <span class="pre">[key</span> <span class="pre">value</span> <span class="pre">...]</span> <span class="pre">El</span> <span class="pre">...</span></code> builds an rgpot potential by name
 and maps each LAMMPS type to an element.</p></li>
 </ul>
-<p>The names and their options are listed in :doc:`../reference/potential<sub>names</sub>\`,
+<p>The names and their options are listed in :doc:`../reference/potential_names`,
 which PLUMED’s <code class="docutils literal notranslate"><span class="pre">RGPOT</span></code> shares.
 <code class="docutils literal notranslate"><span class="pre">cutoff</span></code> defaults to the <code class="docutils literal notranslate"><span class="pre">pair_style</span></code> cutoff.
 An unknown element symbol stops the run.</p>
@@ -1279,7 +1059,7 @@ under <code class="docutils literal notranslate"><span class="pre">pair_style</s
 </div>
 </section>
 <section id="units-and-boundaries">
-<h2>Units and boundaries<a class="headerlink" href="#units-and-boundaries" title="Link to this heading">¶</a></h2>
+<h2>Units and boundaries<a class="headerlink" href="#units-and-boundaries" title="Link to this heading">#</a></h2>
 <p>The style needs <code class="docutils literal notranslate"><span class="pre">units</span> <span class="pre">metal</span></code>; any other unit style stops at <code class="docutils literal notranslate"><span class="pre">init</span></code> with
 <code class="docutils literal notranslate"><span class="pre">pair_style</span> <span class="pre">rgpot</span> <span class="pre">needs</span> <span class="pre">units</span> <span class="pre">metal</span></code>.
 It needs atom IDs and <code class="docutils literal notranslate"><span class="pre">boundary</span> <span class="pre">p</span> <span class="pre">p</span> <span class="pre">p</span></code>.
@@ -1288,7 +1068,7 @@ The potential sees the true cell: rows <code class="docutils literal notranslate
 <code class="docutils literal notranslate"><span class="pre">(xz,yz,zprd)</span></code>, with positions wrapped into the box and shifted by <code class="docutils literal notranslate"><span class="pre">boxlo</span></code>.</p>
 </section>
 <section id="mpi">
-<h2>MPI<a class="headerlink" href="#mpi" title="Link to this heading">¶</a></h2>
+<h2>MPI<a class="headerlink" href="#mpi" title="Link to this heading">#</a></h2>
 <p>The style has two ways to evaluate a step.
 <code class="docutils literal notranslate"><span class="pre">init</span></code> writes the one it uses to the screen and the log; these lines come from
 two runs:</p>
@@ -1297,7 +1077,7 @@ two runs:</p>
 </span></pre></div>
 </div>
 <section id="gather">
-<h3>Gather<a class="headerlink" href="#gather" title="Link to this heading">¶</a></h3>
+<h3>Gather<a class="headerlink" href="#gather" title="Link to this heading">#</a></h3>
 <p>Every rank sends its own atoms (tag, atomic number, position) to rank 0.
 Rank 0 sorts them by tag, evaluates the whole box once, and sends each rank the
 forces on its atoms.
@@ -1322,7 +1102,7 @@ The list does not change the result: <code class="docutils literal notranslate">
 <code class="docutils literal notranslate"><span class="pre">skin</span> <span class="pre">0</span></code>, which rebuilds whenever an atom moves.</p>
 </section>
 <section id="domain">
-<h3>Domain<a class="headerlink" href="#domain" title="Link to this heading">¶</a></h3>
+<h3>Domain<a class="headerlink" href="#domain" title="Link to this heading">#</a></h3>
 <p>A potential can declare a finite range: its energy is a sum of site energies,
 and each site energy depends only on the atoms within the cutoff of that atom.
 For a pair potential the force on an atom then depends on the atoms within the
@@ -1412,7 +1192,7 @@ A rank that owns no atoms still takes part in the exchanges.</p>
 another order.</p>
 </section>
 <section id="choosing-the-path">
-<h3>Choosing the path<a class="headerlink" href="#choosing-the-path" title="Link to this heading">¶</a></h3>
+<h3>Choosing the path<a class="headerlink" href="#choosing-the-path" title="Link to this heading">#</a></h3>
 <p><code class="docutils literal notranslate"><span class="pre">mode</span> <span class="pre">auto</span></code>, the default, takes the domain path when all of these hold:</p>
 <ul class="simple">
 <li><p>the run has more than one rank;</p></li>
@@ -1427,7 +1207,7 @@ another order.</p>
 the potential cannot use it.</p>
 </section>
 <section id="timings">
-<h3>Timings<a class="headerlink" href="#timings" title="Link to this heading">¶</a></h3>
+<h3>Timings<a class="headerlink" href="#timings" title="Link to this heading">#</a></h3>
 <p><code class="docutils literal notranslate"><span class="pre">engines/lammps/bench_pair_rgpot.py</span></code> times one <code class="docutils literal notranslate"><span class="pre">lmp</span></code> process per case under
 <code class="docutils literal notranslate"><span class="pre">mpirun</span> <span class="pre">-np</span> <span class="pre">N</span> <span class="pre">--bind-to</span> <span class="pre">core</span></code>.
 Each case is an fcc box at 300 K under NVE, with a warm-up run and then a timed
@@ -1634,7 +1414,7 @@ The cost of a step does not depend on the masses.</p>
 </section>
 </section>
 <section id="pressure-npt-and-box-relaxation">
-<h2>Pressure, NPT and box relaxation<a class="headerlink" href="#pressure-npt-and-box-relaxation" title="Link to this heading">¶</a></h2>
+<h2>Pressure, NPT and box relaxation<a class="headerlink" href="#pressure-npt-and-box-relaxation" title="Link to this heading">#</a></h2>
 <p>The style fills the global virial in the LAMMPS order <code class="docutils literal notranslate"><span class="pre">xx</span> <span class="pre">yy</span> <span class="pre">zz</span> <span class="pre">xy</span> <span class="pre">xz</span> <span class="pre">yz</span></code>, in
 eV, as <span class="math notranslate nohighlight">\(W = -V\sigma\)</span>.
 The plugin sets <code class="docutils literal notranslate"><span class="pre">compute_stress</span></code> only on a step where LAMMPS wants the global
@@ -1662,7 +1442,7 @@ stress, such as XTB, take the strain-difference path.
 <code class="docutils literal notranslate"><span class="pre">fix</span> <span class="pre">box/relax</span></code> then work unchanged.</p>
 </section>
 <section id="per-atom-energy-and-virial">
-<h2>Per-atom energy and virial<a class="headerlink" href="#per-atom-energy-and-virial" title="Link to this heading">¶</a></h2>
+<h2>Per-atom energy and virial<a class="headerlink" href="#per-atom-energy-and-virial" title="Link to this heading">#</a></h2>
 <p><code class="docutils literal notranslate"><span class="pre">compute</span> <span class="pre">pe/atom</span></code> and <code class="docutils literal notranslate"><span class="pre">compute</span> <span class="pre">stress/atom</span></code> work with the potentials that split
 their energy and virial over the atoms.
 <code class="docutils literal notranslate"><span class="pre">compute</span> <span class="pre">centroid/stress/atom</span></code> works for the same potentials, except one with an
@@ -1768,7 +1548,7 @@ exchange, 0 for a pairwise potential and for <code class="docutils literal notra
 The concept <code class="docutils literal notranslate"><span class="pre">rgpot::LocalPotential</span></code> tells whether a potential type declares one,
 and <code class="docutils literal notranslate"><span class="pre">rgpot::spec::Built::locality</span></code> carries it for a potential built by name.</p>
 <p>The stages are the non-virtual members <code class="docutils literal notranslate"><span class="pre">densityStage</span></code> and <code class="docutils literal notranslate"><span class="pre">forceStage</span></code> of the
-same classes, in <code class="docutils literal notranslate"><span class="pre">rgpot/Staged.hpp</span></code>; :doc:`../reference/cpp<sub>potentials</sub>\` gives
+same classes, in <code class="docutils literal notranslate"><span class="pre">rgpot/Staged.hpp</span></code>; :doc:`../reference/cpp_potentials` gives
 their signatures.
 <code class="docutils literal notranslate"><span class="pre">HalfList</span></code> is a host’s neighbour list over its own atoms and their copies, in
 the layout of a LAMMPS <code class="docutils literal notranslate"><span class="pre">NeighList</span></code>, with or without <code class="docutils literal notranslate"><span class="pre">newton</span></code>.
@@ -1786,7 +1566,7 @@ The engine C interface (<code class="docutils literal notranslate"><span class="
 stages, so the domain path could not use one.</p>
 </section>
 <section id="tests">
-<h2>Tests<a class="headerlink" href="#tests" title="Link to this heading">¶</a></h2>
+<h2>Tests<a class="headerlink" href="#tests" title="Link to this heading">#</a></h2>
 <p>The meson test <code class="docutils literal notranslate"><span class="pre">lammps_lj</span></code> runs LAMMPS <code class="docutils literal notranslate"><span class="pre">pair_style</span> <span class="pre">lj/cut</span></code> with
 <code class="docutils literal notranslate"><span class="pre">pair_modify</span> <span class="pre">shift</span> <span class="pre">yes</span></code> on a dimer and compares the energy and the forces with
 <code class="docutils literal notranslate"><span class="pre">rgpot-lj</span></code>.</p>
@@ -1827,13 +1607,13 @@ two ranks, on both paths and with <code class="docutils literal notranslate"><sp
 <li><p><code class="docutils literal notranslate"><span class="pre">compute</span> <span class="pre">pe/atom</span></code> and <code class="docutils literal notranslate"><span class="pre">compute</span> <span class="pre">stress/atom</span></code> against <code class="docutils literal notranslate"><span class="pre">lj/cut</span></code> and <code class="docutils literal notranslate"><span class="pre">eam/alloy</span></code>.
 Atoms are compared in tag order, in both cell shapes, on 1, 2 and 4 ranks.
 Lennard-Jones per-atom energies agree within 2e-16 eV.
-Its per-atom stress agrees within 3e-9 bar Å<sup>3</sup>of values up to 9e4.
+Its per-atom stress agrees within 3e-9 bar Å^3 of values up to 9e4.
 CuNi per-atom energies agree within 2e-14 eV.
-Its per-atom stress agrees within 3e-8 bar Å<sup>3</sup>of values up to 2e6.
+Its per-atom stress agrees within 3e-8 bar Å^3 of values up to 2e6.
 On two and four ranks, where <code class="docutils literal notranslate"><span class="pre">mode</span> <span class="pre">auto</span></code> takes the domain path, the CuNi
 per-atom energies equal those of <code class="docutils literal notranslate"><span class="pre">eam/alloy</span></code> to the last bit.
 <code class="docutils literal notranslate"><span class="pre">Morse</span></code> is checked against <code class="docutils literal notranslate"><span class="pre">pair_style</span> <span class="pre">morse</span></code> with <code class="docutils literal notranslate"><span class="pre">pair_modify</span> <span class="pre">shift</span> <span class="pre">yes</span></code>.
-It agrees within 9e-15 eV and 9e-8 bar Å<sup>3</sup>of 3.5e6.</p></li>
+It agrees within 9e-15 eV and 9e-8 bar Å^3 of 3.5e6.</p></li>
 <li><p>The per-atom energies sum to the energy within 2e-13 eV for Lennard-Jones.
 The bound is 2e-11 eV for CuNi, <code class="docutils literal notranslate"><span class="pre">SuttonChen</span></code> and <code class="docutils literal notranslate"><span class="pre">Morse</span></code>.
 The per-atom stress sums to <span class="math notranslate nohighlight">\(-PV\)</span> within 1e-13 of its largest component.
@@ -1842,7 +1622,7 @@ With the angle term, <code class="docutils literal notranslate"><span class="pre
 <code class="docutils literal notranslate"><span class="pre">threebody</span> <span class="pre">0</span></code> keeps it.</p></li>
 <li><p>EMT Cu on a jiggled triclinic cell.
 <code class="docutils literal notranslate"><span class="pre">pe/atom</span></code> sums to the energy exactly.
-<code class="docutils literal notranslate"><span class="pre">stress/atom</span></code> sums to <span class="math notranslate nohighlight">\(-PV\)</span> within 3e-8 bar Å<sup>3</sup>of a component of 7.4e7.
+<code class="docutils literal notranslate"><span class="pre">stress/atom</span></code> sums to <span class="math notranslate nohighlight">\(-PV\)</span> within 3e-8 bar Å^3 of a component of 7.4e7.
 <code class="docutils literal notranslate"><span class="pre">centroid/stress/atom</span></code> equals <code class="docutils literal notranslate"><span class="pre">stress/atom</span></code>.</p></li>
 <li><p>Other units, free boundaries, per-atom requests with <code class="docutils literal notranslate"><span class="pre">TersoffSi</span></code> or an engine,
 unknown names and unknown symbols each stop with an error.</p></li>
@@ -1862,7 +1642,7 @@ Against the gather path the domain path is within 1.3e-11 eV in the energy and
 Its forces are within 7e-14 eV/Å of the gather path and 2.1e-15 eV/Å of the
 native styles.
 Per-atom energies agree within 2e-14 eV.
-Per-atom stress agrees within 3e-8 bar Å<sup>3</sup>of values up to 7.4e6.</p></li>
+Per-atom stress agrees within 3e-8 bar Å^3 of values up to 7.4e6.</p></li>
 <li><p>200 NVE steps from 1200 K on four ranks, triclinic, with <code class="docutils literal notranslate"><span class="pre">newton</span> <span class="pre">on</span></code> and <code class="docutils literal notranslate"><span class="pre">off</span></code>
 and a 0.5 Å skin, so that LAMMPS rebuilds the lists 9 to 11 times.
 The domain path follows the gather path within 2e-14 Å in the positions.
@@ -1907,7 +1687,7 @@ and <code class="docutils literal notranslate"><span class="pre">TersoffSiC</spa
 </ul>
 </section>
 <section id="limitations">
-<h2>Limitations<a class="headerlink" href="#limitations" title="Link to this heading">¶</a></h2>
+<h2>Limitations<a class="headerlink" href="#limitations" title="Link to this heading">#</a></h2>
 <ul class="simple">
 <li><p>Engines and potentials without a finite range or the two stages are evaluated
 on rank 0 alone; see the MPI section.</p></li>
@@ -1929,7 +1709,7 @@ are not covered by the LAMMPS tests.</p></li>
 </ul>
 </section>
 <section id="public-constructor">
-<h2>Public constructor<a class="headerlink" href="#public-constructor" title="Link to this heading">¶</a></h2>
+<h2>Public constructor<a class="headerlink" href="#public-constructor" title="Link to this heading">#</a></h2>
 <p><code class="docutils literal notranslate"><span class="pre">rgpot_lammps_potential</span></code> is the entry a caller uses.
 The plugin stays the backend: the constructor dlopens
 <code class="docutils literal notranslate"><span class="pre">liblammps_engine.so</span></code> or <code class="docutils literal notranslate"><span class="pre">liblj_engine.so</span></code> and calls <code class="docutils literal notranslate"><span class="pre">rgpot_engine_force</span></code>.
@@ -1937,11 +1717,11 @@ The plugin stays the backend: the constructor dlopens
 <code class="docutils literal notranslate"><span class="pre">rgpot_external_potential_energy_forces</span></code> writes the energy and the forces.
 <code class="docutils literal notranslate"><span class="pre">rgpot_external_potential_free</span></code> releases the potential.
 The dimer in <code class="docutils literal notranslate"><span class="pre">engines/compare_geom.txt</span></code> is -0.3203213355 eV.</p>
-<div class="highlight-c notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="cp">#include</span> <span class="cpf">&quot;rgpot/ExternalPot/external_potentials.h&quot;</span>
+<div class="highlight-c notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="cp">#include</span> <span class="cpf">"rgpot/ExternalPot/external_potentials.h"</span>
 </span><span data-line="2">
 </span><span data-line="3"><span class="kt">char</span> <span class="n">err</span><span class="p">[</span><span class="mi">256</span><span class="p">];</span>
 </span><span data-line="4"><span class="n">rgpot_external_potential</span> <span class="o">*</span><span class="n">pot</span> <span class="o">=</span> <span class="n">rgpot_lammps_potential</span><span class="p">(</span>
-</span><span data-line="5">    <span class="s">&quot;liblj_engine.so&quot;</span><span class="p">,</span> <span class="mf">1.0</span><span class="p">,</span> <span class="mf">8.0</span><span class="p">,</span> <span class="mf">1.0</span><span class="p">,</span> <span class="n">err</span><span class="p">,</span> <span class="k">sizeof</span> <span class="n">err</span><span class="p">);</span>
+</span><span data-line="5">    <span class="s">"liblj_engine.so"</span><span class="p">,</span> <span class="mf">1.0</span><span class="p">,</span> <span class="mf">8.0</span><span class="p">,</span> <span class="mf">1.0</span><span class="p">,</span> <span class="n">err</span><span class="p">,</span> <span class="k">sizeof</span> <span class="n">err</span><span class="p">);</span>
 </span><span data-line="6"><span class="kt">double</span> <span class="n">xyz</span><span class="p">[</span><span class="mi">6</span><span class="p">]</span> <span class="o">=</span> <span class="p">{</span><span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="mf">1.5</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">};</span>
 </span><span data-line="7"><span class="kt">int</span> <span class="n">z</span><span class="p">[</span><span class="mi">2</span><span class="p">]</span> <span class="o">=</span> <span class="p">{</span><span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">};</span>
 </span><span data-line="8"><span class="kt">double</span> <span class="n">box</span><span class="p">[</span><span class="mi">9</span><span class="p">]</span> <span class="o">=</span> <span class="p">{</span><span class="mi">20</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="mi">20</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="mi">20</span><span class="p">};</span>
@@ -1954,7 +1734,7 @@ The dimer in <code class="docutils literal notranslate"><span class="pre">engine
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
 </span><span data-line="2"><span class="kn">import</span><span class="w"> </span><span class="nn">rgpot</span>
 </span><span data-line="3">
-</span><span data-line="4"><span class="n">pot</span> <span class="o">=</span> <span class="n">rgpot</span><span class="o">.</span><span class="n">rgpot_lammps_potential</span><span class="p">(</span><span class="mf">1.0</span><span class="p">,</span> <span class="mf">8.0</span><span class="p">,</span> <span class="mf">1.0</span><span class="p">,</span> <span class="n">engine_path</span><span class="o">=</span><span class="s2">&quot;liblj_engine.so&quot;</span><span class="p">)</span>
+</span><span data-line="4"><span class="n">pot</span> <span class="o">=</span> <span class="n">rgpot</span><span class="o">.</span><span class="n">rgpot_lammps_potential</span><span class="p">(</span><span class="mf">1.0</span><span class="p">,</span> <span class="mf">8.0</span><span class="p">,</span> <span class="mf">1.0</span><span class="p">,</span> <span class="n">engine_path</span><span class="o">=</span><span class="s2">"liblj_engine.so"</span><span class="p">)</span>
 </span><span data-line="5"><span class="n">energy</span><span class="p">,</span> <span class="n">forces</span><span class="p">,</span> <span class="n">variance</span> <span class="o">=</span> <span class="n">pot</span><span class="p">(</span>
 </span><span data-line="6">    <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">([[</span><span class="mf">0.0</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">],</span> <span class="p">[</span><span class="mf">1.5</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">]]),</span>
 </span><span data-line="7">    <span class="p">[</span><span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">],</span>
@@ -1966,12 +1746,12 @@ The dimer in <code class="docutils literal notranslate"><span class="pre">engine
 </span><span data-line="2"><span class="n">cfg</span><span class="p">.</span><span class="n">u0</span> <span class="o">=</span> <span class="mf">1.0</span><span class="p">;</span>
 </span><span data-line="3"><span class="n">cfg</span><span class="p">.</span><span class="n">cutoff</span> <span class="o">=</span> <span class="mf">8.0</span><span class="p">;</span>
 </span><span data-line="4"><span class="n">cfg</span><span class="p">.</span><span class="n">psi</span> <span class="o">=</span> <span class="mf">1.0</span><span class="p">;</span>
-</span><span data-line="5"><span class="n">cfg</span><span class="p">.</span><span class="n">engine_path</span> <span class="o">=</span> <span class="s">&quot;liblj_engine.so&quot;</span><span class="p">;</span>
+</span><span data-line="5"><span class="n">cfg</span><span class="p">.</span><span class="n">engine_path</span> <span class="o">=</span> <span class="s">"liblj_engine.so"</span><span class="p">;</span>
 </span><span data-line="6"><span class="k">auto</span> <span class="n">pot</span> <span class="o">=</span> <span class="n">rgpot</span><span class="o">::</span><span class="n">rgpot_lammps_potential</span><span class="p">(</span><span class="n">cfg</span><span class="p">);</span>
 </span></pre></div>
 </div>
-<section id="lammpc-backed-lammps-pairstyle-and-paircoeff-from-lammpsparams">
-<h3>Lammpc-backed LAMMPS (`pair<sub>style</sub>\` and `pair<sub>coeff</sub>\` from `LammpsParams`)<a class="headerlink" href="#lammpc-backed-lammps-pairstyle-and-paircoeff-from-lammpsparams" title="Link to this heading">¶</a></h3>
+<section id="lammpc-backed-lammps-pair-style-and-pair-coeff-from-lammpsparams">
+<h3>Lammpc-backed LAMMPS (`pair_style` and `pair_coeff` from `LammpsParams`)<a class="headerlink" href="#lammpc-backed-lammps-pair-style-and-pair-coeff-from-lammpsparams" title="Link to this heading">#</a></h3>
 <p>The same <code class="docutils literal notranslate"><span class="pre">LammpsPot</span></code> type also has a lammpc-backed path for full LAMMPS
 <code class="docutils literal notranslate"><span class="pre">pair_style</span></code> support (for example <code class="docutils literal notranslate"><span class="pre">eam/alloy</span></code>, <code class="docutils literal notranslate"><span class="pre">tersoff</span></code>, <code class="docutils literal notranslate"><span class="pre">snap</span></code>, <code class="docutils literal notranslate"><span class="pre">meam</span></code>,
 <code class="docutils literal notranslate"><span class="pre">reaxff</span></code>).
@@ -1981,11 +1761,11 @@ keeps one lammpc session, and evaluates through
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="kn">import</span><span class="w"> </span><span class="nn">rgpot</span>
 </span><span data-line="2">
 </span><span data-line="3"><span class="c1"># config_bytes must encode PotentialConfig{ lammps = LammpsParams{...} }.</span>
-</span><span data-line="4"><span class="n">pot</span> <span class="o">=</span> <span class="n">rgpot</span><span class="o">.</span><span class="n">rgpot_lammps_potential</span><span class="p">(</span><span class="n">config_bytes</span><span class="p">,</span> <span class="n">engine_path</span><span class="o">=</span><span class="s2">&quot;liblammpc.so&quot;</span><span class="p">)</span>
+</span><span data-line="4"><span class="n">pot</span> <span class="o">=</span> <span class="n">rgpot</span><span class="o">.</span><span class="n">rgpot_lammps_potential</span><span class="p">(</span><span class="n">config_bytes</span><span class="p">,</span> <span class="n">engine_path</span><span class="o">=</span><span class="s2">"liblammpc.so"</span><span class="p">)</span>
 </span></pre></div>
 </div>
 <div class="highlight-c notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="n">rgpot_external_potential</span> <span class="o">*</span><span class="n">pot</span> <span class="o">=</span> <span class="n">rgpot_lammpc_potential</span><span class="p">(</span>
-</span><span data-line="2">    <span class="s">&quot;liblammpc.so&quot;</span><span class="p">,</span> <span class="n">config_bytes</span><span class="p">,</span> <span class="n">config_size</span><span class="p">,</span> <span class="n">err</span><span class="p">,</span> <span class="k">sizeof</span> <span class="n">err</span><span class="p">);</span>
+</span><span data-line="2">    <span class="s">"liblammpc.so"</span><span class="p">,</span> <span class="n">config_bytes</span><span class="p">,</span> <span class="n">config_size</span><span class="p">,</span> <span class="n">err</span><span class="p">,</span> <span class="k">sizeof</span> <span class="n">err</span><span class="p">);</span>
 </span></pre></div>
 </div>
 </section>
@@ -2017,71 +1797,24 @@ keeps one lammpc session, and evaluates through
 </div>
 <footer class="sy-foot">
   <div class="sy-foot-inner sy-container mx-auto">
-    
-    <div
-      style="
-        display: flex;
-        flex-direction: column;
-        align-items: center;
-        justify-content: center;
-        gap: 0.5rem;
-        margin-bottom: 1.5rem;
-        color: var(--sy-c-text-weak);
-        font-size: 0.9em;
-      "
-    >
-      <div
-        style="
-          display: flex;
-          flex-wrap: wrap;
-          justify-content: center;
-          gap: 1rem;
-          align-items: center;
-        "
-      >
-
-        
-        <span style="display: inline-flex; align-items: center; gap: 0.3em">
-          <svg
-            xmlns="http://www.w3.org/2000/svg"
-            width="1em"
-            height="1em"
-            viewBox="0 0 24 24"
-            fill="currentColor"
-            aria-hidden="true"
-          >
-            <path d="M7,20H4V4h3V20z M14,20h-3V12h3V20z M21,20h-3V8h3V20z" />
-          </svg>
-          <span
-            >Analytics by
-            <a
-              href="https://antics.turtletech.us/"
-              target="_blank"
-              rel="noopener noreferrer"
-              style="color: inherit; text-decoration: underline"
-              >antics</a>
-            ></span
-          >
-        </span>
-
-        
-        <span style="display: inline-flex; align-items: center; gap: 0.3em">
-          <span>provided by</span>
-          <span style="display: inline-flex; align-items: center; gap: 0.3em">
-            <svg xmlns="http://www.w3.org/2000/svg" width="1.4em" height="1.4em" viewBox="0 0 64 64" aria-hidden="true"><g fill-rule="evenodd"><ellipse cx="32" cy="11" fill="#80D25B" rx="7" ry="9"/><path fill="#80D25B" d="M20.3,46c0,0-3.2,9.9.3,13.8c3.5,3.9 6.1,3.4 6.1-6C26.8,44.3 20.3,46 20.3,46Z"/><path fill="#80D25B" d="M38.3,46c0,0-3.2,9.9.4,13.8c3.5,3.9 6.1,3.4 6.1-6C44.8,44.3 38.3,46 38.3,46Z" transform="matrix(-1 0 0 1 81.8 0)"/><path fill="#80D25B" d="M20.6,21.2c0,0-6.7-5.8-10.5-5.2C6.2,16.7 6,22.2 6,24c0,1.8 1.8,13.3 3.8,12.5c2-0.8 4-8.5 4-8.5c1.9,2.3 4.8,2.5 4.8,2.5L20.6,21.2Z"/><path fill="#80D25B" d="M57.6,21.2c0,0-6.6-5.8-10.5-5.2C43.2,16.7 43,22.2 43,24c0,1.8 1.8,13.3 3.8,12.5c2-0.8 4-8.5 4-8.5c1.9,2.3 4.8,2.5 4.8,2.5L57.6,21.2Z" transform="matrix(-1 0 0 1 100.623 0)"/><path fill="#BD7575" stroke="#595959" stroke-linecap="round" stroke-width="2" d="M32,53C40.8,53 48,44.5 48,34C48,23.5 46.7,17 32,17C17.3,17 16,23.5 16,34C16,44.5 23.2,53 32,53Z"/><polygon fill="#BD7575" stroke="#595959" stroke-linecap="round" stroke-width="2" points="32 22 38.9 26 38.9 34 32 38 25.1 34 25.1 26"/><path stroke="#595959" stroke-linecap="round" stroke-width="2" d="M30,8C28.9,8 28,8.9 28,10"/><path stroke="#595959" stroke-linecap="round" stroke-width="2" d="M36,8C34.9,8 34,8.9 34,10" transform="matrix(-1 0 0 1 70 0)"/><path stroke="#595959" stroke-linecap="round" stroke-width="2" d="M32.1,38.2L32.1,52.4M32,21.7L32,17M25.2,26L17.7,23.1M25.1,34.2L16.8,38.9"/><path stroke="#595959" stroke-linecap="round" stroke-width="2" d="M46.2,26L38.7,23.1" transform="matrix(-1 0 0 1 84.951 0)"/><path stroke="#595959" stroke-linecap="round" stroke-width="2" d="M47.1,34.2L38.8,38.9" transform="matrix(-1 0 0 1 85.891 0)"/></g></svg>
-            <a
-              href="https://turtletech.us/"
-              target="_blank"
-              rel="noopener noreferrer"
-              style="color: inherit; text-decoration: underline"
-              >TurtleTech ehf</a
-            >
-          </span>
-        </span>
-      </div>
-    </div>
-
-    
+    <div class="meerkat-services" role="group" aria-label="Reading, citations and statistics">
+  <a href="https://antics.turtletech.us/share/058eb67a-cc74-400e-ae83-7a2acba6e487">
+    <img src="../_static/badges/antics-badge.svg" alt="Stats by Antics" width="172" height="36" loading="lazy">
+  </a>
+  <a href="../stats.html">
+    <img src="../_static/badges/meerkat-badge.svg" alt="Tracked with Meerkat" width="188" height="36" loading="lazy">
+  </a>
+  <a href="../citing.html">
+    <img src="../_static/badges/ookcite-badge.svg" alt="Cite with OokCite" width="172" height="36" loading="lazy">
+  </a>
+  <a href="https://snapper.turtletech.us/community/">
+    <img src="../_static/badges/snapper-badge.svg" alt="Read with Snapper" width="172" height="36" loading="lazy">
+  </a>
+  <button type="button" class="sembr-toggle" aria-pressed="false">
+    One sentence per line <span class="sembr-state">off</span>
+  </button>
+  <a class="service-provider" href="https://turtletech.us/">TurtleTech ehf</a>
+</div>
     <div class="sy-foot-reserved md:flex justify-between items-center">
       <div class="sy-foot-copyright"><p>2025--present, rgpot developers</p>
   
@@ -2092,17 +1825,22 @@ keeps one lammpc session, and evaluates through
     
     <a href="https://shibuya.lepture.com">Shibuya theme</a>.
   </p>
-</div> <div class="sy-foot-socials">
-<a href="https://github.com/OmniPotentRPC/rgpot" aria-label="GitHub">
-  <iconify-icon icon="simple-icons:github"></iconify-icon>
-</a></div>
+</div>
+      <div class="sy-foot-socials">
+  <a href="https://github.com/OmniPotentRPC/rgpot" aria-label="GitHub">
+    <iconify-icon icon="simple-icons:github"></iconify-icon>
+  </a></div>
     </div>
   </div>
 </footer>
-      <script src="../_static/documentation_options.js?v=e55a5be6"></script>
-      <script src="../_static/doctools.js?v=9a2dae69"></script>
-      <script src="../_static/sphinx_highlight.js?v=dc90522c"></script>
-      <script src="../_static/target-highlight.js?v=df7d332b"></script>
-      <script src="../_static/shibuya.js?v=cac61aee"></script>
-      <script async="async" src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script></body>
+      <script src="../_static/documentation_options.js?v=3304f9e4"></script>
+      <script src="../_static/doctools.js?v=fd6eb6e6"></script>
+      <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
+      <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
+      <script src="../_static/copybutton.js?v=fc97db16"></script>
+      <script src="../_static/target-highlight.js?v=c67b1dd8"></script>
+      <script data-sd-tabs-storage-prefix="sphinx-design-tab-id-" src="../_static/design-tabs.js?v=fcb327ea"></script>
+      <script defer="defer" src="../_static/meerkat-events.js?v=51b12565"></script>
+      <script src="../_static/shibuya.js?v=50760d75"></script>
+      <script defer="defer" src="https://cdn.jsdelivr.net/npm/mathjax@4/tex-mml-chtml.js"></script></body>
 </html>

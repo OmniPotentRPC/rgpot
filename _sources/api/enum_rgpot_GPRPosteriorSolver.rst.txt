@@ -1,0 +1,42 @@
+.. index:: pair: enum; GPRPosteriorSolver
+.. _doxid-namespacergpot_1a47fe8d4ea67de03dfa425a0618320ae1:
+
+enum rgpot::GPRPosteriorSolver
+==============================
+
+Overview
+~~~~~~~~
+
+Factorization behind the predictions. :ref:`More...<details-namespacergpot_1a47fe8d4ea67de03dfa425a0618320ae1>`
+
+.. ref-code-block:: cpp
+	:class: doxyrest-overview-code-block
+
+	#include <GPRPot.hpp>
+
+	enum GPRPosteriorSolver {
+	    :target:`LibraryDefault<doxid-namespacergpot_1a47fe8d4ea67de03dfa425a0618320ae1a5818898b9728f74e2e2dada56b9d50bb>`,
+	    :ref:`HsSvd<doxid-namespacergpot_1a47fe8d4ea67de03dfa425a0618320ae1af6018c4c54c82516cb8b988d2d92b685>`,
+	    :target:`Cholesky<doxid-namespacergpot_1a47fe8d4ea67de03dfa425a0618320ae1ac84ce85b6bfbfa4ad1983fe305494ab0>`,
+	};
+
+.. _details-namespacergpot_1a47fe8d4ea67de03dfa425a0618320ae1:
+
+Detailed Documentation
+~~~~~~~~~~~~~~~~~~~~~~
+
+Factorization behind the predictions.
+
+Enum Values
+-----------
+
+.. index:: pair: enumvalue; HsSvd
+.. _doxid-namespacergpot_1a47fe8d4ea67de03dfa425a0618320ae1af6018c4c54c82516cb8b988d2d92b685:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	HsSvd
+
+Stable basis of the Gaussian kernel.
+

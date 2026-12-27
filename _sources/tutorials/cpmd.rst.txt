@@ -1,3 +1,5 @@
+.. Written by meerkat from cpmd.org
+
 
 
 Evaluate a water geometry with CPMD
@@ -13,7 +15,7 @@ The cell is a cube with side 20 angstrom.
 What you will need
 ~~~~~~~~~~~~~~~~~~
 
-- `pixi <https://pixi.sh>`_ (manages the full toolchain)
+- `pixi <https://pixi.sh>`__ (manages the full toolchain)
 
 Clone and build
 ~~~~~~~~~~~~~~~

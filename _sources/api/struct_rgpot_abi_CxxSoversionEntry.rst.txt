@@ -7,7 +7,7 @@ struct rgpot::abi::CxxSoversionEntry
 .. toctree::
 	:hidden:
 
-One recorded no-cache layout hash. ``tag`` is ``kCxxPlatformTag``.
+One recorded no-cache layout hash. ``tag`` is ``:ref:`kCxxPlatformTag <doxid-_cxx_layout_8hpp_1a027a3a25245f771ac31ced57e1ba965f>```.
 
 
 .. ref-code-block:: cpp

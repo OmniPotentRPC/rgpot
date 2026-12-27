@@ -1,3 +1,5 @@
+.. Written by meerkat from abi-bump.org
+
 
 
 Bump the ABI numbers
@@ -132,8 +134,8 @@ Do not copy a hash from another platform or from a local build.
 The stamp printer
 ``CppCore/tests/print_cxx_layout_stamp.cc`` prints one line: ``RGPOT_CXX_LAYOUT_STAMP tag``...
 hash=...
-hash\ :sub:`dec`\=... features=... revision=...=. ``features`` is 1 for a cache build; ignore those lines. The workflow "C++ layout stamp" (``.github/workflows/cxx-layout-stamp.yml``) runs the printer on Linux x86\ :sub:`64`\,
-Linux aarch64, macOS arm64, macOS x86\ :sub:`64`\ and Windows MSVC.
+hash\_dec=... features=... revision=...=. ``features`` is 1 for a cache build; ignore those lines. The workflow "C++ layout stamp" (``.github/workflows/cxx-layout-stamp.yml``) runs the printer on Linux x86\_64,
+Linux aarch64, macOS arm64, macOS x86\_64 and Windows MSVC.
 The Linux and macOS wheel builds run it too, from the compiler that builds the
 wheel, and so does the Meson test ``CxxSoversion``.
 The wheels skip musllinux, so no CI log prints a ``linux-musl`` tag.

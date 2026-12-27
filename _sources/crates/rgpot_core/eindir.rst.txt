@@ -40,6 +40,10 @@
       :used_name: c_void
 
 
+   .. rust:use:: std::ptr::NonNull
+      :used_name: NonNull
+
+
    .. rust:use:: std::sync::Arc
       :used_name: Arc
 
@@ -190,15 +194,15 @@
 
    .. rubric:: Re-exports
 
-   * :rust:any:``eindir_core::ffi::eindir_status_t``
-   * :rust:any:``eindir_core::ffi::EindirEvalFn``
-   * :rust:any:``eindir_core::ffi::EindirFreeFn``
-   * :rust:any:``eindir_core::ffi::EindirGradFn``
-   * :rust:any:``eindir_core::ffi::eindir_abi_stamp_t``
-   * :rust:any:``eindir_core::ffi::eindir_objective_eval``
-   * :rust:any:``eindir_core::ffi::eindir_objective_grad``
-   * :rust:any:``eindir_core::ffi::eindir_objective_has_grad``
-   * :rust:any:``eindir_core::ffi::eindir_objective_t``
+   * :rust:any:`eindir_core::ffi::eindir_status_t`
+   * :rust:any:`eindir_core::ffi::EindirEvalFn`
+   * :rust:any:`eindir_core::ffi::EindirFreeFn`
+   * :rust:any:`eindir_core::ffi::EindirGradFn`
+   * :rust:any:`eindir_core::ffi::eindir_abi_stamp_t`
+   * :rust:any:`eindir_core::ffi::eindir_objective_eval`
+   * :rust:any:`eindir_core::ffi::eindir_objective_grad`
+   * :rust:any:`eindir_core::ffi::eindir_objective_has_grad`
+   * :rust:any:`eindir_core::ffi::eindir_objective_t`
 
    .. rubric:: Functions
 

@@ -1,0 +1,27 @@
+.. index:: pair: class; rgpot::npz::HeaderScanner
+.. _doxid-classrgpot_1_1npz_1_1_header_scanner:
+
+class rgpot::npz::HeaderScanner
+===============================
+
+.. toctree::
+	:hidden:
+
+The dictionary literal of a .npy header, in the subset NumPy writes for a plain array.
+
+
+.. ref-code-block:: cpp
+	:class: doxyrest-overview-code-block
+
+	#include <NpzReader.hpp>
+	
+	class HeaderScanner {
+	public:
+		// construction
+	
+		:target:`HeaderScanner<doxid-classrgpot_1_1npz_1_1_header_scanner_1a5797245fb3d492cfce1b920e50514912>`(std::string_view text, const std::string& label);
+
+		// methods
+	
+		void :target:`scan<doxid-classrgpot_1_1npz_1_1_header_scanner_1a053ee2b08c27259fdcece3725d20f3b8>`(:ref:`Array<doxid-structrgpot_1_1npz_1_1_array>`& array);
+	};

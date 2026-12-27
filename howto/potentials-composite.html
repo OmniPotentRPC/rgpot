@@ -2,39 +2,54 @@
 <html lang="en" data-accent-color="teal" data-content_root="../">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0"><title>Dispersion, long-range and composite potentials - rgpot 3.9.0 documentation</title><link rel="shortcut icon" href="../_static/favicon.svg"/><link rel="index" title="Index" href="../genindex.html" /><link rel="search" title="Search" href="../search.html" /><link rel="next" title="Read the stress of a periodic Sutton-Chen cell" href="sutton-chen-stress.html" /><link rel="prev" title="Quantum and machine-learned potentials" href="potentials-quantum.html" />
-      <link rel="canonical" href="https://rgpot.rgoswami.me/howto/potentials-composite.html" /><script>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"><title>Dispersion, long-range and composite potentials - rgpot</title><link rel="shortcut icon" href="../_static/favicon.svg"/><link rel="index" title="Index" href="../genindex.html" /><link rel="search" title="Search" href="../search.html" /><link rel="next" title="Read the stress of a periodic Sutton-Chen cell" href="sutton-chen-stress.html" /><link rel="prev" title="Quantum and machine-learned potentials" href="potentials-quantum.html" />
+      <script>
     function setColorMode(t){let e=document.documentElement;e.setAttribute("data-color-mode",t);let a=window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches,s=t;"auto"===t&&(s=a?"dark":"light"),"light"===s?(e.classList.remove("dark"),e.classList.add("light")):(e.classList.remove("light"),e.classList.add("dark"))}
     setColorMode(localStorage._theme||"auto");
   </script><link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=e1a1ceaf" />
-    <link rel="stylesheet" type="text/css" href="../_static/shibuya.css?v=44020203" />
+    <link rel="stylesheet" type="text/css" href="../_static/shibuya.css?v=2ceb65ce" />
+    <link rel="stylesheet" type="text/css" href="../_static/copybutton.css?v=76b2166b" />
+    <link rel="stylesheet" type="text/css" href="../_static/meerkat-site.css?v=5295e955" />
+    <link rel="stylesheet" type="text/css" href="../_static/meerkat-services.css?v=572dd5fb" />
     <link rel="stylesheet" type="text/css" href="../_static/doxyrest-pygments.css?v=ff3f4257" />
-    <link rel="stylesheet" type="text/css" href="../_static/doxyrest-shibuya.css" />
+    <link rel="stylesheet" type="text/css" href="../_static/sphinx-design.min.css?v=6a604523" />
+    <link rel="stylesheet" type="text/css" href="../_static/fonts/atkinson-hyperlegible-next@5.3.1/index.css?v=2b35a5a9" />
+    <link rel="stylesheet" type="text/css" href="../_static/fonts/atkinson-hyperlegible-next@5.3.1/wght-italic.css?v=9c735437" />
+    <link rel="stylesheet" type="text/css" href="../_static/fonts/jetbrains-mono@5.3.1/index.css?v=8158df02" />
     <link media="print" rel="stylesheet" type="text/css" href="../_static/print.css?v=20ff2c19" />
     <link rel="stylesheet" type="text/css" href="../_static/custom.css?v=23824103" />
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-<style>
-:root {
-  --sy-f-text: "Inter", var(--sy-f-sys), var(--sy-f-cjk), sans-serif;
-  --sy-f-heading: "Inter", var(--sy-f-sys), var(--sy-f-cjk), sans-serif;
-}
+    <style>
+  :root {
+    --sy-f-text: "Atkinson Hyperlegible Next Variable", var(--sy-f-sys), var(--sy-f-cjk), sans-serif;
+    --sy-f-heading: var(--sy-f-text);
+    --sy-f-mono: "JetBrains Mono Variable", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  }
 </style>
-    <meta property="og:type" content="website"/>
-  <meta property="og:url" content="https://rgpot.rgoswami.me/howto/potentials-composite.html"/>
-  <meta property="og:title" content="Dispersion, long-range and composite potentials"/>
-    <meta name="twitter:card" content="summary"/>
+    
   <!-- Sized PNG icons, apple touch icon, and manifest. html_favicon is favicon.svg. -->
 <link rel="icon" type="image/png" sizes="16x16" href="../_static/favicons/favicon-16x16.png">
 <link rel="icon" type="image/png" sizes="32x32" href="../_static/favicons/favicon-32x32.png">
 <link rel="icon" type="image/png" sizes="192x192" href="../_static/favicons/android-chrome-192x192.png">
 <link rel="icon" type="image/png" sizes="512x512" href="../_static/favicons/android-chrome-512x512.png">
 <link rel="apple-touch-icon" sizes="180x180" href="../_static/favicons/apple-touch-icon.png">
-<link rel="manifest" href="../_static/favicons/site.webmanifest">
-<!-- Antics analytics -->
-<script defer src="https://antics-api.turtletech.us/antics.js"></script>
-<script>window.antics=window.antics||{event:function(){}};document.addEventListener('click',function(e){var a=e.target.closest('a');if(a&&a.hostname&&a.hostname!==location.hostname)antics.event('Outbound Link',{url:a.href})});</script></head>
+<link rel="manifest" href="../_static/favicons/site.webmanifest"><meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta name="description" content="This page covers eight PotType enumerators that add a term to another potential, build one potential out of others, or hand the evaluation to another" />
+<link rel="canonical" href="https://rgpot.rgoswami.me/howto/potentials-composite.html" />
+<meta property="og:url" content="https://rgpot.rgoswami.me/howto/potentials-composite.html" />
+<meta property="og:title" content="Dispersion, long-range and composite potentials" />
+<meta name="twitter:title" content="Dispersion, long-range and composite potentials" />
+<meta property="og:description" content="This page covers eight PotType enumerators that add a term to another potential, build one potential out of others, or hand the evaluation to another" />
+<meta name="twitter:description" content="This page covers eight PotType enumerators that add a term to another potential, build one potential out of others, or hand the evaluation to another" />
+<meta property="og:type" content="website" />
+<meta property="og:site_name" content="rgpot" />
+<meta name="twitter:card" content="summary" />
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"SoftwareSourceCode","@id":"https://rgpot.rgoswami.me/#software","name":"rgpot","version":"4.0.0","description":"rgpot is a potential-energy library and Cap'n Proto RPC server for atomistic simulation codes.","url":"https://rgpot.rgoswami.me/","codeRepository":"https://github.com/OmniPotentRPC/rgpot","license":"https://spdx.org/licenses/MIT","author":[{"@type":"Person","@id":"https://research.rgoswami.me/#person","name":"Rohit Goswami","url":"https://research.rgoswami.me/","identifier":"https://orcid.org/0000-0002-2393-8056","sameAs":["https://rgoswami.me/","https://research.rgoswami.me/","https://orcid.org/0000-0002-2393-8056","https://github.com/HaoZeke","https://scholar.google.com/citations?user=36gIdJMAAAAJ","https://bsky.app/profile/rgoswami.me"]}],"sameAs":["https://crates.io/crates/rgpot-core","https://pypi.org/project/rgpot/","https://github.com/OmniPotentRPC/rgpot"]},{"@type":"WebPage","@id":"https://rgpot.rgoswami.me/howto/potentials-composite.html#webpage","name":"Dispersion, long-range and composite potentials","description":"This page covers eight PotType enumerators that add a term to another potential, build one potential out of others, or hand the evaluation to another","url":"https://rgpot.rgoswami.me/howto/potentials-composite.html","inLanguage":"en","isPartOf":{"@type":"WebSite","@id":"https://rgpot.rgoswami.me/#website","name":"rgpot","url":"https://rgpot.rgoswami.me/"}},{"@type":"BreadcrumbList","@id":"https://rgpot.rgoswami.me/howto/potentials-composite.html#breadcrumb","itemListElement":[{"@type":"ListItem","position":1,"name":"Home","item":"https://rgpot.rgoswami.me/"},{"@type":"ListItem","position":2,"name":"Howto","item":"https://rgpot.rgoswami.me/howto.html"},{"@type":"ListItem","position":3,"name":"Dispersion, long-range and composite potentials","item":"https://rgpot.rgoswami.me/howto/potentials-composite.html"}]}]}</script>
+<script defer src="https://antics-api.turtletech.us/antics.js" data-token="e1dd6884b0249e42f0db087e1510fe0e" data-errors="true"></script>
+<script>window.antics=window.antics||{event:function(){}};document.addEventListener('click',function(e){var a=e.target.closest('a');if(a&&a.hostname&&a.hostname!==location.hostname)antics.event('Outbound Link',{url:a.href});});</script>
+<script defer src="https://snapper.turtletech.us/sembr.js" data-sembr-engine="wasm"></script>
+<link rel="apple-touch-icon" href="../_static/favicons/apple-touch-icon.png" />
+<link rel="manifest" href="../_static/favicons/site.webmanifest" />
+</head>
 <body><div class="sy-head">
   <div class="sy-head-blur"></div>
   <div class="sy-head-inner sy-container mx-auto">
@@ -44,44 +59,56 @@
       <strong>rgpot</strong>
     </a>
     <div class="sy-head-nav" id="head-nav">
-      <nav class="sy-head-links"><ul>
-      <li class="link"><button class="js-menu" type="button" id="nav-trigger-1" aria-controls="nav-children-1">
+      <nav class="sy-head-links"><ul><li class="link"><a href="../tutorials/quickstart.html">Tutorials</a></li><li class="link"><a href="pip-python.html">How-to</a></li><li class="link"><a href="../reference/architecture.html">Reference</a></li><li class="link"><a href="../explanation/index.html">Explanation</a></li>
+      <li class="link"><button class="js-menu" type="button" id="nav-trigger-5" aria-controls="nav-children-5">
             <span>Ecosystem</span>
             <i class="i-lucide chevron-down"></i>
           </button>
-        <ul id="nav-children-1" aria-labelledby="nav-trigger-1"><li><a href="https://eondocs.org">
+        <ul id="nav-children-5" aria-labelledby="nav-trigger-5"><li><a href="https://research.rgoswami.me/software/">
+                <span>Research Portal</span>
+                <small>Research software catalog</small>
+              </a></li><li><a href="https://scimap.rgoswami.me/">
+                <span>SciMap</span>
+                <small>Research software and its dependencies</small>
+              </a></li><li><a href="https://eondocs.org/">
                 <span>eOn</span>
-                <small>Saddle point finding on potential energy surfaces</small>
-              </a></li><li><a href="https://rgpot.rgoswami.me">
-                <span>rgpot</span>
-                <small>Potential-energy library and Cap'n Proto RPC server</small>
-              </a></li><li><a href="https://omnipotentrpc.github.io/rgmin">
+                <small>Saddle searches on potential energy surfaces</small>
+              </a></li><li><a href="https://gpridge.rgoswami.me/">
+                <span>GPRidge</span>
+                <small>Gaussian-process minimum-energy paths and saddles</small>
+              </a></li><li><a href="https://rgconf.rgoswami.me/">
+                <span>rgconf</span>
+                <small>Cap'n Proto configuration schema, 8-layer resolver, and RFC 9162 provenance</small>
+              </a></li><li><a href="https://rgdesc.rgoswami.me/">
+                <span>rgdesc</span>
+                <small>Differentiable atomistic structural descriptors and pullback geometry</small>
+              </a></li><li><a href="https://rgmin.rgoswami.me/">
                 <span>rgmin</span>
-                <small>Local minimization over eindir objectives</small>
-              </a></li><li><a href="https://omnipotentrpc.github.io/rgsaddle">
+                <small>Local first-order minimization over eindir objectives</small>
+              </a></li><li><a href="https://rgsaddle.rgoswami.me/">
                 <span>rgsaddle</span>
-                <small>Band and minimum-mode saddle mechanics over rgmin</small>
-              </a></li><li><a href="https://cpmdc.rgoswami.me">
+                <small>Saddle-point band, minimum-mode, and IRC sessions over rgmin</small>
+              </a></li><li><a href="https://cpmdc.rgoswami.me/">
                 <span>cpmdc</span>
-                <small>C ABI layer for embedding OpenCPMD</small>
-              </a></li><li><a href="https://rgpycrumbs.rgoswami.me">
+                <small>Stable C ABI and Cap'n Proto interface for embedding OpenCPMD</small>
+              </a></li><li><a href="https://rgsafemath.rgoswami.me/">
+                <span>rgsafemath</span>
+                <small>Safe numeric helpers for scientific code</small>
+              </a></li><li><a href="https://docs.dseams.info/">
+                <span>d-SEAMS</span>
+                <small>Molecular structure analysis</small>
+              </a></li><li><a href="https://rgpycrumbs.rgoswami.me/">
                 <span>rgpycrumbs</span>
-                <small>Pure-Python computational library and CLI for chemical physics</small>
-              </a></li><li><a href="https://lode-org.github.io/minimage">
-                <span>minimage</span>
-                <small>Minimum-image convention on a general parallelepiped</small>
-              </a></li><li><a href="https://docs.rs/linkcell">
-                <span>linkcell</span>
-                <small>Periodic linked-cell k-nearest neighbour search</small>
-              </a></li><li><a href="https://lode-org.github.io/readcon-core">
-                <span>readcon</span>
-                <small>Reference implementation of versioned CON checkpoints</small>
-              </a></li><li><a href="https://lode-org.github.io/readcon-db">
-                <span>readcon-db</span>
-                <small>Mmap-backed CON campaign corpus store</small>
-              </a></li><li><a href="https://github.com/lode-org/readcon-ops">
-                <span>readcon-ops</span>
-                <small>Comparisons and rigid alignment of coordinate frames</small>
+                <small>Small Python helpers for scientific workflows</small>
+              </a></li><li><a href="https://chemparseplot.rgoswami.me/">
+                <span>chemparseplot</span>
+                <small>Parse and plot computational chemistry output</small>
+              </a></li><li><a href="https://anneal.rgoswami.me/">
+                <span>anneal</span>
+                <small>Simulated annealing utilities</small>
+              </a></li><li><a href="https://rsx.rgoswami.me/">
+                <span>rsx-rs</span>
+                <small>Streaming RAD-seq sex determination toolkit</small>
               </a></li></ul>
       </li></ul></nav>
       <div class="sy-head-extra flex items-center print:hidden"><form class="searchbox flex items-center" action="../search.html" method="get">
@@ -243,37 +270,18 @@ data-aria-dark="Switch to auto color mode">
 </ul>
 </li>
 <li class="toctree-l2"><a class="reference internal" href="../api/page_bug.html">Bug List</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../api/page_deprecated.html">Deprecated List</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../api/global.html">Global Namespace</a><ul>
 <li class="toctree-l3"><a class="reference internal" href="../api/namespace_OpenMM.html">namespace OpenMM</a><ul class="simple">
-</ul>
-</li>
-<li class="toctree-l3"><a class="reference internal" href="../api/namespace_cache.html">namespace cache</a><ul class="simple">
-</ul>
-</li>
-<li class="toctree-l3"><a class="reference internal" href="../api/namespace_cp2k.html">namespace cp2k</a><ul class="simple">
-</ul>
-</li>
-<li class="toctree-l3"><a class="reference internal" href="../api/namespace_detail.html">namespace detail</a><ul class="simple">
-</ul>
-</li>
-<li class="toctree-l3"><a class="reference internal" href="../api/namespace_detail-2.html">namespace detail</a><ul class="simple">
-</ul>
-</li>
-<li class="toctree-l3"><a class="reference internal" href="../api/namespace_engine.html">namespace engine</a><ul class="simple">
 </ul>
 </li>
 <li class="toctree-l3"><a class="reference internal" href="../api/namespace_eonc.html">namespace eonc</a><ul class="simple">
 </ul>
 </li>
-<li class="toctree-l3"><a class="reference internal" href="../api/namespace_forcefields.html">namespace forcefields</a><ul class="simple">
-</ul>
-</li>
-<li class="toctree-l3"><a class="reference internal" href="../api/namespace_forcefields-2.html">namespace forcefields</a><ul class="simple">
-</ul>
-</li>
-<li class="toctree-l3"><a class="reference internal" href="../api/namespace_forcefields-3.html">namespace forcefields</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="../api/namespace_forcefields.html">namespace forcefields</a><ul>
 <li class="toctree-l4"><a class="reference internal" href="../api/namespace_forcefields_unit_system.html">namespace forcefields::unit_system</a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/namespace_forcefields_zhu_philpott_parameters.html">namespace forcefields::zhu_philpott_parameters</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../api/struct_forcefields_Molecule.html">struct forcefields::Molecule</a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/class_forcefields_Ccl.html">class forcefields::Ccl</a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/class_forcefields_PotentialBase.html">class forcefields::PotentialBase</a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/class_forcefields_SpceCcl.html">class forcefields::SpceCcl</a></li>
@@ -281,143 +289,11 @@ data-aria-dark="Switch to auto color mode">
 <li class="toctree-l4"><a class="reference internal" href="../api/class_forcefields_ZhuPhilpott.html">template class forcefields::ZhuPhilpott</a></li>
 </ul>
 </li>
-<li class="toctree-l3"><a class="reference internal" href="../api/namespace_fortranpots.html">namespace fortranpots</a><ul class="simple">
-</ul>
-</li>
-<li class="toctree-l3"><a class="reference internal" href="../api/namespace_lr.html">namespace lr</a><ul class="simple">
-</ul>
-</li>
-<li class="toctree-l3"><a class="reference internal" href="../api/namespace_lr-2.html">namespace lr</a><ul class="simple">
-</ul>
-</li>
-<li class="toctree-l3"><a class="reference internal" href="../api/namespace_lr-3.html">namespace lr</a><ul class="simple">
-</ul>
-</li>
-<li class="toctree-l3"><a class="reference internal" href="../api/namespace_lr-4.html">namespace lr</a><ul class="simple">
-</ul>
-</li>
-<li class="toctree-l3"><a class="reference internal" href="../api/namespace_lr-5.html">namespace lr</a><ul class="simple">
-</ul>
-</li>
-<li class="toctree-l3"><a class="reference internal" href="../api/namespace_lr-6.html">namespace lr</a><ul class="simple">
-</ul>
-</li>
-<li class="toctree-l3"><a class="reference internal" href="../api/namespace_lr-7.html">namespace lr</a><ul class="simple">
-</ul>
-</li>
-<li class="toctree-l3"><a class="reference internal" href="../api/namespace_nlist.html">namespace nlist</a><ul class="simple">
-</ul>
-</li>
-<li class="toctree-l3"><a class="reference internal" href="../api/namespace_nlist-2.html">namespace nlist</a><ul>
-<li class="toctree-l4"><a class="reference internal" href="../api/enum_nlist_Hit.html">enum nlist::Hit</a></li>
-</ul>
-</li>
-<li class="toctree-l3"><a class="reference internal" href="../api/namespace_nlist-3.html">namespace nlist</a><ul class="simple">
-</ul>
-</li>
-<li class="toctree-l3"><a class="reference internal" href="../api/namespace_nlist-4.html">namespace nlist</a><ul class="simple">
-</ul>
-</li>
-<li class="toctree-l3"><a class="reference internal" href="../api/namespace_nlist-5.html">namespace nlist</a><ul>
-<li class="toctree-l4"><a class="reference internal" href="../api/enum_nlist_ScaledInverse.html">enum nlist::ScaledInverse</a></li>
-</ul>
-</li>
-<li class="toctree-l3"><a class="reference internal" href="../api/namespace_orca.html">namespace orca</a><ul class="simple">
-</ul>
-</li>
-<li class="toctree-l3"><a class="reference internal" href="../api/namespace_plugin.html">namespace plugin</a><ul class="simple">
-</ul>
-</li>
-<li class="toctree-l3"><a class="reference internal" href="../api/namespace_plugin-2.html">namespace plugin</a><ul class="simple">
-</ul>
-</li>
 <li class="toctree-l3"><a class="reference internal" href="../api/namespace_pocketfft.html">namespace pocketfft</a><ul>
 <li class="toctree-l4"><a class="reference internal" href="../api/namespace_pocketfft_detail.html">namespace pocketfft::detail</a></li>
 </ul>
 </li>
-<li class="toctree-l3"><a class="reference internal" href="../api/namespace_rgpot.html">namespace rgpot</a><ul class="simple">
-</ul>
-</li>
-<li class="toctree-l3"><a class="reference internal" href="../api/namespace_rgpot-2.html">namespace rgpot</a><ul class="simple">
-</ul>
-</li>
-<li class="toctree-l3"><a class="reference internal" href="../api/namespace_rgpot-3.html">namespace rgpot</a><ul class="simple">
-</ul>
-</li>
-<li class="toctree-l3"><a class="reference internal" href="../api/namespace_rgpot-4.html">namespace rgpot</a><ul class="simple">
-</ul>
-</li>
-<li class="toctree-l3"><a class="reference internal" href="../api/namespace_rgpot-5.html">namespace rgpot</a><ul class="simple">
-</ul>
-</li>
-<li class="toctree-l3"><a class="reference internal" href="../api/namespace_rgpot-6.html">namespace rgpot</a><ul class="simple">
-</ul>
-</li>
-<li class="toctree-l3"><a class="reference internal" href="../api/namespace_rgpot-7.html">namespace rgpot</a><ul class="simple">
-</ul>
-</li>
-<li class="toctree-l3"><a class="reference internal" href="../api/namespace_rgpot-8.html">namespace rgpot</a><ul class="simple">
-</ul>
-</li>
-<li class="toctree-l3"><a class="reference internal" href="../api/namespace_rgpot-9.html">namespace rgpot</a><ul class="simple">
-</ul>
-</li>
-<li class="toctree-l3"><a class="reference internal" href="../api/namespace_rgpot-10.html">namespace rgpot</a><ul class="simple">
-</ul>
-</li>
-<li class="toctree-l3"><a class="reference internal" href="../api/namespace_rgpot-11.html">namespace rgpot</a><ul class="simple">
-</ul>
-</li>
-<li class="toctree-l3"><a class="reference internal" href="../api/namespace_rgpot-12.html">namespace rgpot</a><ul class="simple">
-</ul>
-</li>
-<li class="toctree-l3"><a class="reference internal" href="../api/namespace_rgpot-13.html">namespace rgpot</a><ul class="simple">
-</ul>
-</li>
-<li class="toctree-l3"><a class="reference internal" href="../api/namespace_rgpot-14.html">namespace rgpot</a><ul class="simple">
-</ul>
-</li>
-<li class="toctree-l3"><a class="reference internal" href="../api/namespace_rgpot-15.html">namespace rgpot</a><ul class="simple">
-</ul>
-</li>
-<li class="toctree-l3"><a class="reference internal" href="../api/namespace_rgpot-16.html">namespace rgpot</a><ul class="simple">
-</ul>
-</li>
-<li class="toctree-l3"><a class="reference internal" href="../api/namespace_rgpot-17.html">namespace rgpot</a><ul class="simple">
-</ul>
-</li>
-<li class="toctree-l3"><a class="reference internal" href="../api/namespace_rgpot-18.html">namespace rgpot</a><ul class="simple">
-</ul>
-</li>
-<li class="toctree-l3"><a class="reference internal" href="../api/namespace_rgpot-19.html">namespace rgpot</a><ul class="simple">
-</ul>
-</li>
-<li class="toctree-l3"><a class="reference internal" href="../api/namespace_rgpot-20.html">namespace rgpot</a><ul>
-<li class="toctree-l4"><a class="reference internal" href="../api/enum_rgpot_WaitKind.html">enum rgpot::WaitKind</a></li>
-</ul>
-</li>
-<li class="toctree-l3"><a class="reference internal" href="../api/namespace_rgpot-21.html">namespace rgpot</a><ul class="simple">
-</ul>
-</li>
-<li class="toctree-l3"><a class="reference internal" href="../api/namespace_rgpot-22.html">namespace rgpot</a><ul class="simple">
-</ul>
-</li>
-<li class="toctree-l3"><a class="reference internal" href="../api/namespace_rgpot-23.html">namespace rgpot</a><ul class="simple">
-</ul>
-</li>
-<li class="toctree-l3"><a class="reference internal" href="../api/namespace_rgpot-24.html">namespace rgpot</a><ul class="simple">
-</ul>
-</li>
-<li class="toctree-l3"><a class="reference internal" href="../api/namespace_rgpot-25.html">namespace rgpot</a><ul class="simple">
-</ul>
-</li>
-<li class="toctree-l3"><a class="reference internal" href="../api/namespace_rgpot-26.html">namespace rgpot</a><ul class="simple">
-</ul>
-</li>
-<li class="toctree-l3"><a class="reference internal" href="../api/namespace_rgpot-27.html">namespace rgpot</a><ul class="simple">
-</ul>
-</li>
-<li class="toctree-l3"><a class="reference internal" href="../api/namespace_rgpot-28.html">namespace rgpot</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="../api/namespace_rgpot.html">namespace rgpot</a><ul>
 <li class="toctree-l4"><a class="reference internal" href="../api/namespace_rgpot_abi.html">namespace rgpot::abi</a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/namespace_rgpot_ad.html">namespace rgpot::ad</a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/namespace_rgpot_aoti_execstack.html">namespace rgpot::aoti_execstack</a></li>
@@ -435,6 +311,7 @@ data-aria-dark="Switch to auto color mode">
 <li class="toctree-l4"><a class="reference internal" href="../api/namespace_rgpot_lr.html">namespace rgpot::lr</a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/namespace_rgpot_md.html">namespace rgpot::md</a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/namespace_rgpot_nlist.html">namespace rgpot::nlist</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../api/namespace_rgpot_npz.html">namespace rgpot::npz</a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/namespace_rgpot_orca.html">namespace rgpot::orca</a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/namespace_rgpot_pair_hessian.html">namespace rgpot::pair_hessian</a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/namespace_rgpot_plugin.html">namespace rgpot::plugin</a></li>
@@ -445,11 +322,16 @@ data-aria-dark="Switch to auto color mode">
 <li class="toctree-l4"><a class="reference internal" href="../api/namespace_rgpot_types.html">namespace rgpot::types</a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/namespace_rgpot_uma.html">namespace rgpot::uma</a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/namespace_rgpot_units.html">namespace rgpot::units</a></li>
-<li class="toctree-l4"><a class="reference internal" href="../api/namespace_rgpot_vesin_compat.html">namespace rgpot::vesin_compat</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../api/namespace_rgpot_zip.html">namespace rgpot::zip</a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/enum_rgpot_D3Damping.html">enum rgpot::D3Damping</a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/enum_rgpot_EAMTableFormat.html">enum rgpot::EAMTableFormat</a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/enum_rgpot_FusedSource.html">enum rgpot::FusedSource</a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/enum_rgpot_GFNMethod.html">enum rgpot::GFNMethod</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../api/enum_rgpot_GPRErrorCode.html">enum rgpot::GPRErrorCode</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../api/enum_rgpot_GPRFitObjective.html">enum rgpot::GPRFitObjective</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../api/enum_rgpot_GPRPosteriorSolver.html">enum rgpot::GPRPosteriorSolver</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../api/enum_rgpot_GPRPriorMean.html">enum rgpot::GPRPriorMean</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../api/enum_rgpot_GPRProcess.html">enum rgpot::GPRProcess</a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/enum_rgpot_HessianScheme.html">enum rgpot::HessianScheme</a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/enum_rgpot_HvpScheme.html">enum rgpot::HvpScheme</a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/enum_rgpot_LepsCollinearPreset.html">enum rgpot::LepsCollinearPreset</a></li>
@@ -483,6 +365,9 @@ data-aria-dark="Switch to auto color mode">
 <li class="toctree-l4"><a class="reference internal" href="../api/struct_rgpot_FusedFingerprint.html">struct rgpot::FusedFingerprint</a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/struct_rgpot_FusedKey.html">struct rgpot::FusedKey</a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/struct_rgpot_FusedSettingsSpec.html">struct rgpot::FusedSettingsSpec</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../api/struct_rgpot_GPRConfig.html">struct rgpot::GPRConfig</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../api/struct_rgpot_GPRModelReport.html">struct rgpot::GPRModelReport</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../api/struct_rgpot_GPRTrainingSet.html">struct rgpot::GPRTrainingSet</a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/struct_rgpot_HalfList.html">struct rgpot::HalfList</a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/struct_rgpot_HvpCentre.html">struct rgpot::HvpCentre</a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/struct_rgpot_HvpCounts.html">struct rgpot::HvpCounts</a></li>
@@ -522,6 +407,7 @@ data-aria-dark="Switch to auto color mode">
 <li class="toctree-l4"><a class="reference internal" href="../api/struct_rgpot_TeamFrom.html">struct rgpot::TeamFrom</a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/struct_rgpot_UmaCheckpointProvenance.html">struct rgpot::UmaCheckpointProvenance</a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/struct_rgpot_UmaConfig.html">struct rgpot::UmaConfig</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../api/struct_rgpot_UmaContract.html">struct rgpot::UmaContract</a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/struct_rgpot_WaterConfig.html">struct rgpot::WaterConfig</a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/struct_rgpot_XTBConfig.html">struct rgpot::XTBConfig</a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/struct_rgpot_XTBDlopenConfig.html">struct rgpot::XTBDlopenConfig</a></li>
@@ -556,6 +442,8 @@ data-aria-dark="Switch to auto color mode">
 <li class="toctree-l4"><a class="reference internal" href="../api/class_rgpot_EnginePot.html">class rgpot::EnginePot</a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/class_rgpot_ExprPot.html">class rgpot::ExprPot</a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/class_rgpot_FusedCache.html">template class rgpot::FusedCache</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../api/class_rgpot_GPRError.html">class rgpot::GPRError</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../api/class_rgpot_GPRPot.html">class rgpot::GPRPot</a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/class_rgpot_GradientJet.html">class rgpot::GradientJet</a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/class_rgpot_GromacsPot.html">class rgpot::GromacsPot</a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/class_rgpot_HessianVectorCache.html">class rgpot::HessianVectorCache</a></li>
@@ -601,76 +489,14 @@ data-aria-dark="Switch to auto color mode">
 <li class="toctree-l4"><a class="reference internal" href="../api/class_rgpot_TeamCap.html">class rgpot::TeamCap</a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/class_rgpot_TeamThreshold.html">class rgpot::TeamThreshold</a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/class_rgpot_TersoffSiC.html">class rgpot::TersoffSiC</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../api/class_rgpot_UmaContractError.html">class rgpot::UmaContractError</a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/class_rgpot_UmaPot.html">class rgpot::UmaPot</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../api/class_rgpot_UmaShapeError.html">class rgpot::UmaShapeError</a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/class_rgpot_XTBDlopen.html">class rgpot::XTBDlopen</a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/class_rgpot_XTBPot.html">class rgpot::XTBPot</a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/class_rgpot_XcKernel.html">class rgpot::XcKernel</a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/class_rgpot_ZBLPot.html">class rgpot::ZBLPot</a></li>
 <li class="toctree-l4"><a class="reference internal" href="../api/class_rgpot_registry.html">template class rgpot::registry</a></li>
-</ul>
-</li>
-<li class="toctree-l3"><a class="reference internal" href="../api/namespace_rgpot-29.html">namespace rgpot</a><ul class="simple">
-</ul>
-</li>
-<li class="toctree-l3"><a class="reference internal" href="../api/namespace_rgpot-30.html">namespace rgpot</a><ul class="simple">
-</ul>
-</li>
-<li class="toctree-l3"><a class="reference internal" href="../api/namespace_rgpot-31.html">namespace rgpot</a><ul class="simple">
-</ul>
-</li>
-<li class="toctree-l3"><a class="reference internal" href="../api/namespace_rgpot-32.html">namespace rgpot</a><ul class="simple">
-</ul>
-</li>
-<li class="toctree-l3"><a class="reference internal" href="../api/namespace_rgpot-33.html">namespace rgpot</a><ul class="simple">
-</ul>
-</li>
-<li class="toctree-l3"><a class="reference internal" href="../api/namespace_rgpot-34.html">namespace rgpot</a><ul class="simple">
-</ul>
-</li>
-<li class="toctree-l3"><a class="reference internal" href="../api/namespace_rgpot-35.html">namespace rgpot</a><ul class="simple">
-</ul>
-</li>
-<li class="toctree-l3"><a class="reference internal" href="../api/namespace_rgpot-36.html">namespace rgpot</a><ul class="simple">
-</ul>
-</li>
-<li class="toctree-l3"><a class="reference internal" href="../api/namespace_rgpot-37.html">namespace rgpot</a><ul class="simple">
-</ul>
-</li>
-<li class="toctree-l3"><a class="reference internal" href="../api/namespace_rgpot-38.html">namespace rgpot</a><ul class="simple">
-</ul>
-</li>
-<li class="toctree-l3"><a class="reference internal" href="../api/namespace_rgpot-39.html">namespace rgpot</a><ul class="simple">
-</ul>
-</li>
-<li class="toctree-l3"><a class="reference internal" href="../api/namespace_rgpot-40.html">namespace rgpot</a><ul class="simple">
-</ul>
-</li>
-<li class="toctree-l3"><a class="reference internal" href="../api/namespace_rgpot-41.html">namespace rgpot</a><ul class="simple">
-</ul>
-</li>
-<li class="toctree-l3"><a class="reference internal" href="../api/namespace_rgpot-42.html">namespace rgpot</a><ul class="simple">
-</ul>
-</li>
-<li class="toctree-l3"><a class="reference internal" href="../api/namespace_rgpot-43.html">namespace rgpot</a><ul class="simple">
-</ul>
-</li>
-<li class="toctree-l3"><a class="reference internal" href="../api/namespace_rgpot-44.html">namespace rgpot</a><ul class="simple">
-</ul>
-</li>
-<li class="toctree-l3"><a class="reference internal" href="../api/namespace_rgpot-45.html">namespace rgpot</a><ul class="simple">
-</ul>
-</li>
-<li class="toctree-l3"><a class="reference internal" href="../api/namespace_rgpot-46.html">namespace rgpot</a><ul class="simple">
-</ul>
-</li>
-<li class="toctree-l3"><a class="reference internal" href="../api/namespace_rgpot-47.html">namespace rgpot</a><ul class="simple">
-</ul>
-</li>
-<li class="toctree-l3"><a class="reference internal" href="../api/namespace_rgpot-48.html">namespace rgpot</a><ul>
-<li class="toctree-l4"><a class="reference internal" href="../api/enum_rgpot_FoldKind.html">enum rgpot::FoldKind</a></li>
-</ul>
-</li>
-<li class="toctree-l3"><a class="reference internal" href="../api/namespace_rgpot-49.html">namespace rgpot</a><ul class="simple">
 </ul>
 </li>
 <li class="toctree-l3"><a class="reference internal" href="../api/namespace_rgpot_cuh2.html">namespace rgpot_cuh2</a><ul class="simple">
@@ -741,28 +567,16 @@ data-aria-dark="Switch to auto color mode">
 <li class="toctree-l3"><a class="reference internal" href="../api/namespace_rgpot_workspace.html">namespace rgpot_workspace</a><ul class="simple">
 </ul>
 </li>
-<li class="toctree-l3"><a class="reference internal" href="../api/namespace_simd.html">namespace simd</a><ul class="simple">
-</ul>
-</li>
-<li class="toctree-l3"><a class="reference internal" href="../api/namespace_simd-2.html">namespace simd</a><ul>
-<li class="toctree-l4"><a class="reference internal" href="../api/enum_simd_Mode.html">enum simd::Mode</a></li>
-</ul>
-</li>
 <li class="toctree-l3"><a class="reference internal" href="../api/namespace_std.html">namespace std</a><ul class="simple">
 </ul>
 </li>
 <li class="toctree-l3"><a class="reference internal" href="../api/namespace_string_literals.html">namespace string_literals</a><ul class="simple">
 </ul>
 </li>
-<li class="toctree-l3"><a class="reference internal" href="../api/namespace_vesin.html">namespace vesin</a><ul>
-<li class="toctree-l4"><a class="reference internal" href="../api/namespace_vesin_cpu.html">namespace vesin::cpu</a></li>
-</ul>
-</li>
 <li class="toctree-l3"><a class="reference internal" href="../api/namespace_xckernel.html">namespace xckernel</a><ul class="simple">
 </ul>
 </li>
 <li class="toctree-l3"><a class="reference internal" href="../api/enum_CPMDCFeatureKind.html">enum CPMDCFeatureKind</a></li>
-<li class="toctree-l3"><a class="reference internal" href="../api/enum_OrcaCStatus.html">enum OrcaCStatus</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../api/enum_rgpot_builtin_kind.html">enum rgpot_builtin_kind</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../api/enum_rgpot_engine_acquire_reason.html">enum rgpot_engine_acquire_reason</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../api/enum_rgpot_plugin_caps_t.html">enum rgpot_plugin_caps_t</a></li>
@@ -789,9 +603,6 @@ data-aria-dark="Switch to auto color mode">
 </ul>
 </li>
 <li class="toctree-l3"><a class="reference internal" href="../api/struct_NWChemCResult.html">struct NWChemCResult</a><ul class="simple">
-</ul>
-</li>
-<li class="toctree-l3"><a class="reference internal" href="../api/struct_OrcaCConfig.html">struct OrcaCConfig</a><ul class="simple">
 </ul>
 </li>
 <li class="toctree-l3"><a class="reference internal" href="../api/struct_OrcaCResult.html">struct OrcaCResult</a><ul class="simple">
@@ -971,6 +782,9 @@ data-aria-dark="Switch to auto color mode">
 <li class="toctree-l3"><a class="reference internal" href="../api/class_NeighborList.html">class NeighborList</a><ul class="simple">
 </ul>
 </li>
+<li class="toctree-l3"><a class="reference internal" href="../api/class_PooledPotImpl.html">class PooledPotImpl</a><ul class="simple">
+</ul>
+</li>
 <li class="toctree-l3"><a class="reference internal" href="../api/class_PotClient.html">class PotClient</a><ul class="simple">
 </ul>
 </li>
@@ -1033,6 +847,7 @@ data-aria-dark="Switch to auto color mode">
 </ul>
 </li>
 <li class="toctree-l1 _expand"><a class="reference internal" href="../changelog.html">Changelog</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="../citing.html">Citing rgpot</a></li>
 <li class="toctree-l1 _expand"><a class="reference internal" href="../stats.html">Usage &amp; Adoption Statistics</a></li>
 </ul>
 <p class="caption" role="heading" aria-level="3"><span class="caption-text">Development</span></p>
@@ -1160,7 +975,7 @@ data-aria-dark="Switch to auto color mode">
     </span>
   </span>
 </a><div class="edit-this-page">
-  <a href="https://github.com/OmniPotentRPC/rgpot/blob/main/docs/source/howto/potentials-composite.rst">Edit this page</a>
+  <a href="https://github.com/OmniPotentRPC/rgpot/blob/main/docs/orgmode/howto/potentials-composite.org">Edit this page</a>
 </div></div>
   </aside>
   <div class="rside-overlay js-menu" role="button" aria-label="Close Table of Contents" aria-controls="rside" aria-expanded="false"></div>
@@ -1189,44 +1004,9 @@ data-aria-dark="Switch to auto color mode">
   </div>
 </div><div class="flex flex-col break-words justify-between">
       <div class="relative min-w-0 max-w-6xl px-6 pb-6 pt-8 xl:px-12">
-  <div class="copy-page-wrapper relative pb-4 lg:absolute lg:top-8 lg:right-6 xl:right-12">
-  <div id="copy-page-trigger">
-    <button
-      type="button"
-      class="js-copy px-3 py-1 inline-flex items-center gap-1"
-      data-url="https://rgpot.rgoswami.me/_sources/howto/potentials-composite.rst.txt"
-    >
-      <i class="i-lucide" data-icon="copy"></i>
-      <span>Copy page</span>
-    </button>
-    <button class="js-menu px-2 py-1" type="button" aria-label="More actions"
-      aria-haspopup="menu" aria-expanded="false" aria-controls="copy-page-content">
-      <i class="i-lucide chevron-down"></i>
-    </button>
-  </div>
-  <div id="copy-page-content" role="menu" aria-orientation="vertical" aria-hidden="true">
-    <div role="presentation">
-      <div class="flex flex-col" role="group">
-        <button class="js-copy" type="button" role="menuitem"
-          data-url="https://rgpot.rgoswami.me/_sources/howto/potentials-composite.rst.txt">
-          <span class="iconify-icon">
-            <i class="i-lucide" data-icon="copy"></i>
-          </span>
-          <span>Copy page</span>
-        </button>
-        <a role="menuitem" href="https://rgpot.rgoswami.me/_sources/howto/potentials-composite.rst.txt" target="_blank" rel="nofollow"><iconify-icon icon="bi:code-slash"></iconify-icon>
-            <span>View Source</span></a><a role="menuitem" href="https://chatgpt.com/?hints=search&q=Read%20https%3A//rgpot.rgoswami.me/_sources/howto/potentials-composite.rst.txt%20so%20I%20can%20ask%20questions%20about%20it." target="_blank" rel="nofollow">
-          <iconify-icon icon="bi:openai"></iconify-icon>
-          <span>Open in ChatGPT</span>
-        </a><a role="menuitem" href="https://claude.ai/new?q=Read%20https%3A//rgpot.rgoswami.me/_sources/howto/potentials-composite.rst.txt%20so%20I%20can%20ask%20questions%20about%20it." target="_blank" rel="nofollow">
-          <iconify-icon icon="bi:claude"></iconify-icon>
-          <span>Open in Claude</span>
-        </a></div>
-    </div>
-  </div>
-</div><article class="yue dark-code" role="main">
+  <article class="yue dark-code" role="main">
           <section id="dispersion-long-range-and-composite-potentials">
-<h1>Dispersion, long-range and composite potentials<a class="headerlink" href="#dispersion-long-range-and-composite-potentials" title="Link to this heading">¶</a></h1>
+<h1>Dispersion, long-range and composite potentials<a class="headerlink" href="#dispersion-long-range-and-composite-potentials" title="Link to this heading">#</a></h1>
 <p>This page covers eight <code class="docutils literal notranslate"><span class="pre">PotType</span></code> enumerators that add a term to another
 potential, build one potential out of others, or hand the evaluation to another
 program.
@@ -1249,10 +1029,10 @@ module.
 The long-range examples need a build with <code class="docutils literal notranslate"><span class="pre">-Dwith_long_range=true</span></code>.
 The library examples also need <code class="docutils literal notranslate"><span class="pre">-Dwith_dftd3=true</span></code> and <code class="docutils literal notranslate"><span class="pre">-Dwith_dftd4=true</span></code>
 (s-dftd3 and dftd4 from conda-forge).
-All energies are in eV, forces in eV/Angstrom and stresses in eV/Angstrom<sup>3</sup>.
+All energies are in eV, forces in eV/Angstrom and stresses in eV/Angstrom^3.
 Atomic units appear only where a formula says bohr or hartree.</p>
 <section id="d2-grimme-dft-d2">
-<h2><code class="docutils literal notranslate"><span class="pre">D2</span></code> Grimme DFT-D2<a class="headerlink" href="#d2-grimme-dft-d2" title="Link to this heading">¶</a></h2>
+<h2><code class="docutils literal notranslate"><span class="pre">D2</span></code> Grimme DFT-D2<a class="headerlink" href="#d2-grimme-dft-d2" title="Link to this heading">#</a></h2>
 <p><code class="docutils literal notranslate"><span class="pre">rgpot::D2Pot</span></code> is the in-tree DFT-D2 implementation.
 It belongs with the additive terms on this page because it is typically paired
 with an electronic-structure backend or another short-range potential.</p>
@@ -1261,7 +1041,7 @@ The complete signatures, parameters and error cases are documented in
 <a class="reference internal" href="../reference/cpp_potentials.html"><span class="doc">C++ potentials</span></a> under the D2 entries.</p>
 </section>
 <section id="d2cpmd-cpmd-compatible-d2">
-<h2><code class="docutils literal notranslate"><span class="pre">D2Cpmd</span></code> CPMD-compatible D2<a class="headerlink" href="#d2cpmd-cpmd-compatible-d2" title="Link to this heading">¶</a></h2>
+<h2><code class="docutils literal notranslate"><span class="pre">D2Cpmd</span></code> CPMD-compatible D2<a class="headerlink" href="#d2cpmd-cpmd-compatible-d2" title="Link to this heading">#</a></h2>
 <p><code class="docutils literal notranslate"><span class="pre">rgpot::D2CpmdPot</span></code> is the CPMD-compatible D2 variant.
 It mirrors CPMD’s historical <code class="docutils literal notranslate"><span class="pre">VDW</span> <span class="pre">CORRECTION</span> <span class="pre">ON</span></code> behaviour and is mainly used as
 a correction term in mixed setups.</p>
@@ -1271,9 +1051,9 @@ Its parameter tables, equations and tests are documented in
 entries.</p>
 </section>
 <section id="d3-grimme-dft-d3-through-s-dftd3">
-<h2><code class="docutils literal notranslate"><span class="pre">D3</span></code> Grimme DFT-D3 through s-dftd3<a class="headerlink" href="#d3-grimme-dft-d3-through-s-dftd3" title="Link to this heading">¶</a></h2>
+<h2><code class="docutils literal notranslate"><span class="pre">D3</span></code> Grimme DFT-D3 through s-dftd3<a class="headerlink" href="#d3-grimme-dft-d3-through-s-dftd3" title="Link to this heading">#</a></h2>
 <section id="what-it-is-and-how-to-reach-it">
-<h3>What it is and how to reach it<a class="headerlink" href="#what-it-is-and-how-to-reach-it" title="Link to this heading">¶</a></h3>
+<h3>What it is and how to reach it<a class="headerlink" href="#what-it-is-and-how-to-reach-it" title="Link to this heading">#</a></h3>
 <p><code class="docutils literal notranslate"><span class="pre">rgpot::D3Pot</span></code> evaluates the DFT-D3 dispersion energy of a molecule with the
 s-dftd3 C API (<code class="docutils literal notranslate"><span class="pre">dftd3.h</span></code>).
 Use it as the dispersion summand next to a method that has none, for example
@@ -1290,7 +1070,7 @@ It evaluates the structure without periodicity, needs a non-null cell, writes no
 stress and does not share an instance between threads.</p>
 </section>
 <section id="functional-form">
-<h3>Functional form<a class="headerlink" href="#functional-form" title="Link to this heading">¶</a></h3>
+<h3>Functional form<a class="headerlink" href="#functional-form" title="Link to this heading">#</a></h3>
 <p>The library holds the kernel, so the form below is read from the in-tree
 neighbour-list D3(BJ) kernel in <code class="docutils literal notranslate"><span class="pre">CppCore/rgpot/LongRange/FastD3.cc</span></code>.
 That kernel reproduces the library energy for the water molecule below to the
@@ -1320,7 +1100,7 @@ Its parameters come from the library and are not in this tree.</p></li>
 </ul>
 </section>
 <section id="parameters">
-<h3>Parameters<a class="headerlink" href="#parameters" title="Link to this heading">¶</a></h3>
+<h3>Parameters<a class="headerlink" href="#parameters" title="Link to this heading">#</a></h3>
 <p><code class="docutils literal notranslate"><span class="pre">D3Config</span></code> has three fields.
 The damping parameters are chosen by the library from <code class="docutils literal notranslate"><span class="pre">functional</span></code>.
 The row for the PBE rational-damping set is the in-tree copy (<code class="docutils literal notranslate"><span class="pre">D3BjParam</span></code> in
@@ -1392,13 +1172,13 @@ The constructor throws
 the library has no damping parameters for it.</p>
 </section>
 <section id="example">
-<h3>Example<a class="headerlink" href="#example" title="Link to this heading">¶</a></h3>
+<h3>Example<a class="headerlink" href="#example" title="Link to this heading">#</a></h3>
 <p>The program evaluates one water molecule with rational and zero damping, with
 and without the three-body term.
 It needs s-dftd3 to run.</p>
 <div class="highlight-cpp notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="cp">#include</span> <span class="cpf">&lt;cstdio&gt;</span>
 </span><span data-line="2">
-</span><span data-line="3"><span class="cp">#include</span> <span class="cpf">&quot;rgpot/D3Pot/D3Pot.hpp&quot;</span>
+</span><span data-line="3"><span class="cp">#include</span> <span class="cpf">"rgpot/D3Pot/D3Pot.hpp"</span>
 </span><span data-line="4">
 </span><span data-line="5"><span class="kt">int</span> <span class="nf">main</span><span class="p">()</span> <span class="p">{</span>
 </span><span data-line="6">  <span class="k">const</span> <span class="kt">double</span> <span class="n">pos</span><span class="p">[</span><span class="mi">9</span><span class="p">]</span> <span class="o">=</span> <span class="p">{</span><span class="mf">0.0</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">,</span>      <span class="mf">0.11779</span><span class="p">,</span>  <span class="mf">0.0</span><span class="p">,</span>  <span class="mf">0.75545</span><span class="p">,</span>
@@ -1407,12 +1187,12 @@ It needs s-dftd3 to run.</p>
 </span><span data-line="9">  <span class="k">const</span> <span class="kt">double</span> <span class="n">box</span><span class="p">[</span><span class="mi">9</span><span class="p">]</span> <span class="o">=</span> <span class="p">{</span><span class="mf">40.0</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">,</span> <span class="mf">40.0</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">,</span> <span class="mf">40.0</span><span class="p">};</span>
 </span><span data-line="10">  <span class="k">const</span> <span class="n">rgpot</span><span class="o">::</span><span class="n">D3Damping</span> <span class="n">dampings</span><span class="p">[</span><span class="mi">2</span><span class="p">]</span> <span class="o">=</span> <span class="p">{</span><span class="n">rgpot</span><span class="o">::</span><span class="n">D3Damping</span><span class="o">::</span><span class="n">BJ</span><span class="p">,</span>
 </span><span data-line="11">                                        <span class="n">rgpot</span><span class="o">::</span><span class="n">D3Damping</span><span class="o">::</span><span class="n">Zero</span><span class="p">};</span>
-</span><span data-line="12">  <span class="k">const</span> <span class="kt">char</span> <span class="o">*</span><span class="n">names</span><span class="p">[</span><span class="mi">2</span><span class="p">]</span> <span class="o">=</span> <span class="p">{</span><span class="s">&quot;BJ&quot;</span><span class="p">,</span> <span class="s">&quot;zero&quot;</span><span class="p">};</span>
+</span><span data-line="12">  <span class="k">const</span> <span class="kt">char</span> <span class="o">*</span><span class="n">names</span><span class="p">[</span><span class="mi">2</span><span class="p">]</span> <span class="o">=</span> <span class="p">{</span><span class="s">"BJ"</span><span class="p">,</span> <span class="s">"zero"</span><span class="p">};</span>
 </span><span data-line="13">  <span class="k">for</span> <span class="p">(</span><span class="kt">int</span> <span class="n">d</span> <span class="o">=</span> <span class="mi">0</span><span class="p">;</span> <span class="n">d</span> <span class="o">&lt;</span> <span class="mi">2</span><span class="p">;</span> <span class="o">++</span><span class="n">d</span><span class="p">)</span> <span class="p">{</span>
 </span><span data-line="14">    <span class="k">for</span> <span class="p">(</span><span class="kt">int</span> <span class="n">atm</span> <span class="o">=</span> <span class="mi">1</span><span class="p">;</span> <span class="n">atm</span> <span class="o">&gt;=</span> <span class="mi">0</span><span class="p">;</span> <span class="o">--</span><span class="n">atm</span><span class="p">)</span> <span class="p">{</span>
 </span><span data-line="15">      <span class="n">rgpot</span><span class="o">::</span><span class="n">D3Config</span> <span class="n">cfg</span><span class="p">;</span>
 </span><span data-line="16">      <span class="n">cfg</span><span class="p">.</span><span class="n">damping</span> <span class="o">=</span> <span class="n">dampings</span><span class="p">[</span><span class="n">d</span><span class="p">];</span>
-</span><span data-line="17">      <span class="n">cfg</span><span class="p">.</span><span class="n">functional</span> <span class="o">=</span> <span class="s">&quot;pbe&quot;</span><span class="p">;</span>
+</span><span data-line="17">      <span class="n">cfg</span><span class="p">.</span><span class="n">functional</span> <span class="o">=</span> <span class="s">"pbe"</span><span class="p">;</span>
 </span><span data-line="18">      <span class="n">cfg</span><span class="p">.</span><span class="n">atm</span> <span class="o">=</span> <span class="n">atm</span> <span class="o">!=</span> <span class="mi">0</span><span class="p">;</span>
 </span><span data-line="19">      <span class="n">rgpot</span><span class="o">::</span><span class="n">D3Pot</span> <span class="n">pot</span><span class="p">(</span><span class="n">cfg</span><span class="p">);</span>
 </span><span data-line="20">      <span class="kt">double</span> <span class="n">forces</span><span class="p">[</span><span class="mi">9</span><span class="p">]</span> <span class="o">=</span> <span class="p">{};</span>
@@ -1420,7 +1200,7 @@ It needs s-dftd3 to run.</p>
 </span><span data-line="22">      <span class="n">rgpot</span><span class="o">::</span><span class="n">ForceOut</span> <span class="n">out</span><span class="p">{};</span>
 </span><span data-line="23">      <span class="n">out</span><span class="p">.</span><span class="n">F</span> <span class="o">=</span> <span class="n">forces</span><span class="p">;</span>
 </span><span data-line="24">      <span class="n">pot</span><span class="p">.</span><span class="n">forceImpl</span><span class="p">(</span><span class="n">in</span><span class="p">,</span> <span class="o">&amp;</span><span class="n">out</span><span class="p">);</span>
-</span><span data-line="25">      <span class="n">std</span><span class="o">::</span><span class="n">printf</span><span class="p">(</span><span class="s">&quot;%-4s atm=%d energy %.6e eV, force on O z %.6e eV/Angstrom</span><span class="se">\n</span><span class="s">&quot;</span><span class="p">,</span>
+</span><span data-line="25">      <span class="n">std</span><span class="o">::</span><span class="n">printf</span><span class="p">(</span><span class="s">"%-4s atm=%d energy %.6e eV, force on O z %.6e eV/Angstrom</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span>
 </span><span data-line="26">                  <span class="n">names</span><span class="p">[</span><span class="n">d</span><span class="p">],</span> <span class="n">atm</span><span class="p">,</span> <span class="n">out</span><span class="p">.</span><span class="n">energy</span><span class="p">,</span> <span class="n">forces</span><span class="p">[</span><span class="mi">2</span><span class="p">]);</span>
 </span><span data-line="27">    <span class="p">}</span>
 </span><span data-line="28">  <span class="p">}</span>
@@ -1440,7 +1220,7 @@ From Python the same potential is one line.</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
 </span><span data-line="2"><span class="kn">import</span><span class="w"> </span><span class="nn">rgpot</span>
 </span><span data-line="3">
-</span><span data-line="4"><span class="n">pot</span> <span class="o">=</span> <span class="n">rgpot</span><span class="o">.</span><span class="n">D3Pot</span><span class="p">(</span><span class="n">damping</span><span class="o">=</span><span class="s2">&quot;bj&quot;</span><span class="p">,</span> <span class="n">functional</span><span class="o">=</span><span class="s2">&quot;pbe&quot;</span><span class="p">,</span> <span class="n">atm</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+</span><span data-line="4"><span class="n">pot</span> <span class="o">=</span> <span class="n">rgpot</span><span class="o">.</span><span class="n">D3Pot</span><span class="p">(</span><span class="n">damping</span><span class="o">=</span><span class="s2">"bj"</span><span class="p">,</span> <span class="n">functional</span><span class="o">=</span><span class="s2">"pbe"</span><span class="p">,</span> <span class="n">atm</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
 </span><span data-line="5"><span class="n">positions</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">([[</span><span class="mf">0.0</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">,</span> <span class="mf">0.11779</span><span class="p">],</span>
 </span><span data-line="6">                      <span class="p">[</span><span class="mf">0.0</span><span class="p">,</span> <span class="mf">0.75545</span><span class="p">,</span> <span class="o">-</span><span class="mf">0.47116</span><span class="p">],</span>
 </span><span data-line="7">                      <span class="p">[</span><span class="mf">0.0</span><span class="p">,</span> <span class="o">-</span><span class="mf">0.75545</span><span class="p">,</span> <span class="o">-</span><span class="mf">0.47116</span><span class="p">]])</span>
@@ -1449,7 +1229,7 @@ From Python the same potential is one line.</p>
 </div>
 </section>
 <section id="literature">
-<h3>Literature<a class="headerlink" href="#literature" title="Link to this heading">¶</a></h3>
+<h3>Literature<a class="headerlink" href="#literature" title="Link to this heading">#</a></h3>
 <p>No paper of Rohit Goswami that was checked for this page uses the D3 surface.</p>
 <ul class="simple">
 <li><p>Grimme, Antony, Ehrlich, Krieg, J. Chem.
@@ -1468,9 +1248,9 @@ This tree names no table for them.</p></li>
 </section>
 </section>
 <section id="d4-grimme-dft-d4-through-dftd4">
-<h2><code class="docutils literal notranslate"><span class="pre">D4</span></code> Grimme DFT-D4 through dftd4<a class="headerlink" href="#d4-grimme-dft-d4-through-dftd4" title="Link to this heading">¶</a></h2>
+<h2><code class="docutils literal notranslate"><span class="pre">D4</span></code> Grimme DFT-D4 through dftd4<a class="headerlink" href="#d4-grimme-dft-d4-through-dftd4" title="Link to this heading">#</a></h2>
 <section id="id1">
-<h3>What it is and how to reach it<a class="headerlink" href="#id1" title="Link to this heading">¶</a></h3>
+<h3>What it is and how to reach it<a class="headerlink" href="#id1" title="Link to this heading">#</a></h3>
 <p><code class="docutils literal notranslate"><span class="pre">rgpot::D4Pot</span></code> evaluates the DFT-D4 dispersion energy of a molecule with the
 dftd4 C API (<code class="docutils literal notranslate"><span class="pre">dftd4.h</span></code>).
 D4 makes the reference polarizabilities depend on the atomic charge as well as
@@ -1487,7 +1267,7 @@ The damping is always the rational form.
 The charge is the total molecular charge passed to the library.</p>
 </section>
 <section id="id2">
-<h3>Functional form<a class="headerlink" href="#id2" title="Link to this heading">¶</a></h3>
+<h3>Functional form<a class="headerlink" href="#id2" title="Link to this heading">#</a></h3>
 <p>The kernel is in the library.
 The in-tree neighbour-list D4 kernel in <code class="docutils literal notranslate"><span class="pre">CppCore/rgpot/LongRange/FastD4.cc</span></code> (the
 large-system path of <code class="docutils literal notranslate"><span class="pre">rgpot::lr::DispersionPot</span></code>) shows the structure.
@@ -1509,7 +1289,7 @@ The polarizabilities already contain this scaling.</p></li>
 </ul>
 </section>
 <section id="id3">
-<h3>Parameters<a class="headerlink" href="#id3" title="Link to this heading">¶</a></h3>
+<h3>Parameters<a class="headerlink" href="#id3" title="Link to this heading">#</a></h3>
 <div class="table-wrapper docutils container">
 <table class="docutils align-default">
 <thead>
@@ -1580,13 +1360,13 @@ The constructor throws
 the library cannot load parameters for it.</p>
 </section>
 <section id="id4">
-<h3>Example<a class="headerlink" href="#id4" title="Link to this heading">¶</a></h3>
+<h3>Example<a class="headerlink" href="#id4" title="Link to this heading">#</a></h3>
 <p>The program evaluates the same water molecule as the <code class="docutils literal notranslate"><span class="pre">D3</span></code> example, with and
 without the many-body term.
 It needs dftd4 to run.</p>
 <div class="highlight-cpp notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="cp">#include</span> <span class="cpf">&lt;cstdio&gt;</span>
 </span><span data-line="2">
-</span><span data-line="3"><span class="cp">#include</span> <span class="cpf">&quot;rgpot/D4Pot/D4Pot.hpp&quot;</span>
+</span><span data-line="3"><span class="cp">#include</span> <span class="cpf">"rgpot/D4Pot/D4Pot.hpp"</span>
 </span><span data-line="4">
 </span><span data-line="5"><span class="kt">int</span> <span class="nf">main</span><span class="p">()</span> <span class="p">{</span>
 </span><span data-line="6">  <span class="k">const</span> <span class="kt">double</span> <span class="n">pos</span><span class="p">[</span><span class="mi">9</span><span class="p">]</span> <span class="o">=</span> <span class="p">{</span><span class="mf">0.0</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">,</span>      <span class="mf">0.11779</span><span class="p">,</span>  <span class="mf">0.0</span><span class="p">,</span>  <span class="mf">0.75545</span><span class="p">,</span>
@@ -1595,7 +1375,7 @@ It needs dftd4 to run.</p>
 </span><span data-line="9">  <span class="k">const</span> <span class="kt">double</span> <span class="n">box</span><span class="p">[</span><span class="mi">9</span><span class="p">]</span> <span class="o">=</span> <span class="p">{</span><span class="mf">40.0</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">,</span> <span class="mf">40.0</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">,</span> <span class="mf">40.0</span><span class="p">};</span>
 </span><span data-line="10">  <span class="k">for</span> <span class="p">(</span><span class="kt">int</span> <span class="n">atm</span> <span class="o">=</span> <span class="mi">1</span><span class="p">;</span> <span class="n">atm</span> <span class="o">&gt;=</span> <span class="mi">0</span><span class="p">;</span> <span class="o">--</span><span class="n">atm</span><span class="p">)</span> <span class="p">{</span>
 </span><span data-line="11">    <span class="n">rgpot</span><span class="o">::</span><span class="n">D4Config</span> <span class="n">cfg</span><span class="p">;</span>
-</span><span data-line="12">    <span class="n">cfg</span><span class="p">.</span><span class="n">functional</span> <span class="o">=</span> <span class="s">&quot;pbe&quot;</span><span class="p">;</span>
+</span><span data-line="12">    <span class="n">cfg</span><span class="p">.</span><span class="n">functional</span> <span class="o">=</span> <span class="s">"pbe"</span><span class="p">;</span>
 </span><span data-line="13">    <span class="n">cfg</span><span class="p">.</span><span class="n">charge</span> <span class="o">=</span> <span class="mf">0.0</span><span class="p">;</span>
 </span><span data-line="14">    <span class="n">cfg</span><span class="p">.</span><span class="n">atm</span> <span class="o">=</span> <span class="n">atm</span> <span class="o">!=</span> <span class="mi">0</span><span class="p">;</span>
 </span><span data-line="15">    <span class="n">rgpot</span><span class="o">::</span><span class="n">D4Pot</span> <span class="n">pot</span><span class="p">(</span><span class="n">cfg</span><span class="p">);</span>
@@ -1604,7 +1384,7 @@ It needs dftd4 to run.</p>
 </span><span data-line="18">    <span class="n">rgpot</span><span class="o">::</span><span class="n">ForceOut</span> <span class="n">out</span><span class="p">{};</span>
 </span><span data-line="19">    <span class="n">out</span><span class="p">.</span><span class="n">F</span> <span class="o">=</span> <span class="n">forces</span><span class="p">;</span>
 </span><span data-line="20">    <span class="n">pot</span><span class="p">.</span><span class="n">forceImpl</span><span class="p">(</span><span class="n">in</span><span class="p">,</span> <span class="o">&amp;</span><span class="n">out</span><span class="p">);</span>
-</span><span data-line="21">    <span class="n">std</span><span class="o">::</span><span class="n">printf</span><span class="p">(</span><span class="s">&quot;atm=%d energy %.6e eV, force on O z %.6e eV/Angstrom</span><span class="se">\n</span><span class="s">&quot;</span><span class="p">,</span> <span class="n">atm</span><span class="p">,</span>
+</span><span data-line="21">    <span class="n">std</span><span class="o">::</span><span class="n">printf</span><span class="p">(</span><span class="s">"atm=%d energy %.6e eV, force on O z %.6e eV/Angstrom</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span> <span class="n">atm</span><span class="p">,</span>
 </span><span data-line="22">                <span class="n">out</span><span class="p">.</span><span class="n">energy</span><span class="p">,</span> <span class="n">forces</span><span class="p">[</span><span class="mi">2</span><span class="p">]);</span>
 </span><span data-line="23">  <span class="p">}</span>
 </span><span data-line="24">  <span class="k">return</span> <span class="mi">0</span><span class="p">;</span>
@@ -1617,7 +1397,7 @@ It needs dftd4 to run.</p>
 </div>
 </section>
 <section id="id5">
-<h3>Literature<a class="headerlink" href="#id5" title="Link to this heading">¶</a></h3>
+<h3>Literature<a class="headerlink" href="#id5" title="Link to this heading">#</a></h3>
 <p>No paper of Rohit Goswami that was checked for this page uses the D4 surface.</p>
 <ul class="simple">
 <li><p>Caldeweyher, Ehlert, Hansen, Neugebauer, J. Chem.
@@ -1639,9 +1419,9 @@ This tree names no table for them.</p></li>
 </section>
 </section>
 <section id="expr-lepton-expression-over-named-child-potentials">
-<h2><code class="docutils literal notranslate"><span class="pre">Expr</span></code> Lepton expression over named child potentials<a class="headerlink" href="#expr-lepton-expression-over-named-child-potentials" title="Link to this heading">¶</a></h2>
+<h2><code class="docutils literal notranslate"><span class="pre">Expr</span></code> Lepton expression over named child potentials<a class="headerlink" href="#expr-lepton-expression-over-named-child-potentials" title="Link to this heading">#</a></h2>
 <section id="id6">
-<h3>What it is and how to reach it<a class="headerlink" href="#id6" title="Link to this heading">¶</a></h3>
+<h3>What it is and how to reach it<a class="headerlink" href="#id6" title="Link to this heading">#</a></h3>
 <p><code class="docutils literal notranslate"><span class="pre">rgpot::ExprPot</span></code> is one potential whose energy is an algebraic function of the
 energies of other potentials.
 Use it to scale, mix or switch between surfaces, or to add a dispersion
@@ -1657,7 +1437,7 @@ eindir use and timing, and
 error under Expression of potentials.</p>
 </section>
 <section id="id7">
-<h3>Functional form<a class="headerlink" href="#id7" title="Link to this heading">¶</a></h3>
+<h3>Functional form<a class="headerlink" href="#id7" title="Link to this heading">#</a></h3>
 <p>The constructor parses the string with OpenMM Lepton (vendored in
 <code class="docutils literal notranslate"><span class="pre">third_party/lepton</span></code>, pinned in <code class="docutils literal notranslate"><span class="pre">third_party/lepton/PIN</span></code>) and compiles the
 energy and one derivative per term once.</p>
@@ -1679,7 +1459,7 @@ It is 0 when any child variance is not finite.</p></li>
 </ul>
 </section>
 <section id="id8">
-<h3>Parameters<a class="headerlink" href="#id8" title="Link to this heading">¶</a></h3>
+<h3>Parameters<a class="headerlink" href="#id8" title="Link to this heading">#</a></h3>
 <p><code class="docutils literal notranslate"><span class="pre">ExprPot</span></code> has no numeric defaults.
 It takes two arguments.
 Each term name must be a Lepton identifier, and the expression may use only
@@ -1709,7 +1489,7 @@ those names.</p>
 </div>
 </section>
 <section id="id9">
-<h3>Example<a class="headerlink" href="#id9" title="Link to this heading">¶</a></h3>
+<h3>Example<a class="headerlink" href="#id9" title="Link to this heading">#</a></h3>
 <p>Two argon-like pair terms, a Lennard-Jones and a Morse potential, combined as
 <code class="docutils literal notranslate"><span class="pre">lj</span> <span class="pre">+</span> <span class="pre">0.5*morse^2</span></code>.
 The expression is a demonstration of the chain rule, not a model.
@@ -1720,9 +1500,9 @@ chain rule written out.</p>
 </span><span data-line="3"><span class="cp">#include</span> <span class="cpf">&lt;memory&gt;</span>
 </span><span data-line="4"><span class="cp">#include</span> <span class="cpf">&lt;vector&gt;</span>
 </span><span data-line="5">
-</span><span data-line="6"><span class="cp">#include</span> <span class="cpf">&quot;rgpot/ExprPot/ExprPot.hpp&quot;</span>
-</span><span data-line="7"><span class="cp">#include</span> <span class="cpf">&quot;rgpot/LennardJones/LJPot.hpp&quot;</span>
-</span><span data-line="8"><span class="cp">#include</span> <span class="cpf">&quot;rgpot/Morse/MorsePot.hpp&quot;</span>
+</span><span data-line="6"><span class="cp">#include</span> <span class="cpf">"rgpot/ExprPot/ExprPot.hpp"</span>
+</span><span data-line="7"><span class="cp">#include</span> <span class="cpf">"rgpot/LennardJones/LJPot.hpp"</span>
+</span><span data-line="8"><span class="cp">#include</span> <span class="cpf">"rgpot/Morse/MorsePot.hpp"</span>
 </span><span data-line="9">
 </span><span data-line="10"><span class="kt">int</span> <span class="nf">main</span><span class="p">()</span> <span class="p">{</span>
 </span><span data-line="11">  <span class="k">const</span> <span class="kt">double</span> <span class="n">pos</span><span class="p">[</span><span class="mi">6</span><span class="p">]</span> <span class="o">=</span> <span class="p">{</span><span class="mf">0.0</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">,</span> <span class="mf">3.2</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">};</span>
@@ -1742,24 +1522,24 @@ chain rule written out.</p>
 </span><span data-line="25">  <span class="n">rgpot</span><span class="o">::</span><span class="n">MorsePot</span><span class="p">().</span><span class="n">forceImpl</span><span class="p">(</span><span class="n">in</span><span class="p">,</span> <span class="o">&amp;</span><span class="n">o_morse</span><span class="p">);</span>
 </span><span data-line="26">
 </span><span data-line="27">  <span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">rgpot</span><span class="o">::</span><span class="n">ExprPot</span><span class="o">::</span><span class="n">Term</span><span class="o">&gt;</span> <span class="n">terms</span><span class="p">;</span>
-</span><span data-line="28">  <span class="n">terms</span><span class="p">.</span><span class="n">emplace_back</span><span class="p">(</span><span class="s">&quot;lj&quot;</span><span class="p">,</span> <span class="n">std</span><span class="o">::</span><span class="n">make_unique</span><span class="o">&lt;</span><span class="n">rgpot</span><span class="o">::</span><span class="n">LJPot</span><span class="o">&gt;</span><span class="p">(</span><span class="n">lj_cfg</span><span class="p">));</span>
-</span><span data-line="29">  <span class="n">terms</span><span class="p">.</span><span class="n">emplace_back</span><span class="p">(</span><span class="s">&quot;morse&quot;</span><span class="p">,</span> <span class="n">std</span><span class="o">::</span><span class="n">make_unique</span><span class="o">&lt;</span><span class="n">rgpot</span><span class="o">::</span><span class="n">MorsePot</span><span class="o">&gt;</span><span class="p">());</span>
-</span><span data-line="30">  <span class="n">rgpot</span><span class="o">::</span><span class="n">ExprPot</span> <span class="n">pot</span><span class="p">(</span><span class="s">&quot;lj + 0.5*morse^2&quot;</span><span class="p">,</span> <span class="n">std</span><span class="o">::</span><span class="n">move</span><span class="p">(</span><span class="n">terms</span><span class="p">));</span>
+</span><span data-line="28">  <span class="n">terms</span><span class="p">.</span><span class="n">emplace_back</span><span class="p">(</span><span class="s">"lj"</span><span class="p">,</span> <span class="n">std</span><span class="o">::</span><span class="n">make_unique</span><span class="o">&lt;</span><span class="n">rgpot</span><span class="o">::</span><span class="n">LJPot</span><span class="o">&gt;</span><span class="p">(</span><span class="n">lj_cfg</span><span class="p">));</span>
+</span><span data-line="29">  <span class="n">terms</span><span class="p">.</span><span class="n">emplace_back</span><span class="p">(</span><span class="s">"morse"</span><span class="p">,</span> <span class="n">std</span><span class="o">::</span><span class="n">make_unique</span><span class="o">&lt;</span><span class="n">rgpot</span><span class="o">::</span><span class="n">MorsePot</span><span class="o">&gt;</span><span class="p">());</span>
+</span><span data-line="30">  <span class="n">rgpot</span><span class="o">::</span><span class="n">ExprPot</span> <span class="n">pot</span><span class="p">(</span><span class="s">"lj + 0.5*morse^2"</span><span class="p">,</span> <span class="n">std</span><span class="o">::</span><span class="n">move</span><span class="p">(</span><span class="n">terms</span><span class="p">));</span>
 </span><span data-line="31">
 </span><span data-line="32">  <span class="kt">double</span> <span class="n">forces</span><span class="p">[</span><span class="mi">6</span><span class="p">]</span> <span class="o">=</span> <span class="p">{};</span>
 </span><span data-line="33">  <span class="n">rgpot</span><span class="o">::</span><span class="n">ForceOut</span> <span class="n">out</span><span class="p">{};</span>
 </span><span data-line="34">  <span class="n">out</span><span class="p">.</span><span class="n">F</span> <span class="o">=</span> <span class="n">forces</span><span class="p">;</span>
 </span><span data-line="35">  <span class="n">pot</span><span class="p">.</span><span class="n">forceImpl</span><span class="p">(</span><span class="n">in</span><span class="p">,</span> <span class="o">&amp;</span><span class="n">out</span><span class="p">);</span>
 </span><span data-line="36">
-</span><span data-line="37">  <span class="n">std</span><span class="o">::</span><span class="n">printf</span><span class="p">(</span><span class="s">&quot;E_lj    %.6f eV</span><span class="se">\n</span><span class="s">&quot;</span><span class="p">,</span> <span class="n">o_lj</span><span class="p">.</span><span class="n">energy</span><span class="p">);</span>
-</span><span data-line="38">  <span class="n">std</span><span class="o">::</span><span class="n">printf</span><span class="p">(</span><span class="s">&quot;E_morse %.6f eV</span><span class="se">\n</span><span class="s">&quot;</span><span class="p">,</span> <span class="n">o_morse</span><span class="p">.</span><span class="n">energy</span><span class="p">);</span>
-</span><span data-line="39">  <span class="n">std</span><span class="o">::</span><span class="n">printf</span><span class="p">(</span><span class="s">&quot;E_expr  %.6f eV (lj + 0.5*morse^2 = %.6f eV)</span><span class="se">\n</span><span class="s">&quot;</span><span class="p">,</span> <span class="n">out</span><span class="p">.</span><span class="n">energy</span><span class="p">,</span>
+</span><span data-line="37">  <span class="n">std</span><span class="o">::</span><span class="n">printf</span><span class="p">(</span><span class="s">"E_lj    %.6f eV</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span> <span class="n">o_lj</span><span class="p">.</span><span class="n">energy</span><span class="p">);</span>
+</span><span data-line="38">  <span class="n">std</span><span class="o">::</span><span class="n">printf</span><span class="p">(</span><span class="s">"E_morse %.6f eV</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span> <span class="n">o_morse</span><span class="p">.</span><span class="n">energy</span><span class="p">);</span>
+</span><span data-line="39">  <span class="n">std</span><span class="o">::</span><span class="n">printf</span><span class="p">(</span><span class="s">"E_expr  %.6f eV (lj + 0.5*morse^2 = %.6f eV)</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span> <span class="n">out</span><span class="p">.</span><span class="n">energy</span><span class="p">,</span>
 </span><span data-line="40">              <span class="n">o_lj</span><span class="p">.</span><span class="n">energy</span> <span class="o">+</span> <span class="mf">0.5</span> <span class="o">*</span> <span class="n">o_morse</span><span class="p">.</span><span class="n">energy</span> <span class="o">*</span> <span class="n">o_morse</span><span class="p">.</span><span class="n">energy</span><span class="p">);</span>
-</span><span data-line="41">  <span class="n">std</span><span class="o">::</span><span class="n">printf</span><span class="p">(</span><span class="s">&quot;dE/dE_lj    %.6f</span><span class="se">\n</span><span class="s">&quot;</span><span class="p">,</span> <span class="n">pot</span><span class="p">.</span><span class="n">dEnergyDTerm</span><span class="p">(</span><span class="s">&quot;lj&quot;</span><span class="p">));</span>
-</span><span data-line="42">  <span class="n">std</span><span class="o">::</span><span class="n">printf</span><span class="p">(</span><span class="s">&quot;dE/dE_morse %.6f (E_morse = %.6f)</span><span class="se">\n</span><span class="s">&quot;</span><span class="p">,</span>
-</span><span data-line="43">              <span class="n">pot</span><span class="p">.</span><span class="n">dEnergyDTerm</span><span class="p">(</span><span class="s">&quot;morse&quot;</span><span class="p">),</span> <span class="n">o_morse</span><span class="p">.</span><span class="n">energy</span><span class="p">);</span>
+</span><span data-line="41">  <span class="n">std</span><span class="o">::</span><span class="n">printf</span><span class="p">(</span><span class="s">"dE/dE_lj    %.6f</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span> <span class="n">pot</span><span class="p">.</span><span class="n">dEnergyDTerm</span><span class="p">(</span><span class="s">"lj"</span><span class="p">));</span>
+</span><span data-line="42">  <span class="n">std</span><span class="o">::</span><span class="n">printf</span><span class="p">(</span><span class="s">"dE/dE_morse %.6f (E_morse = %.6f)</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span>
+</span><span data-line="43">              <span class="n">pot</span><span class="p">.</span><span class="n">dEnergyDTerm</span><span class="p">(</span><span class="s">"morse"</span><span class="p">),</span> <span class="n">o_morse</span><span class="p">.</span><span class="n">energy</span><span class="p">);</span>
 </span><span data-line="44">  <span class="k">const</span> <span class="kt">double</span> <span class="n">chain</span> <span class="o">=</span> <span class="n">f_lj</span><span class="p">[</span><span class="mi">3</span><span class="p">]</span> <span class="o">+</span> <span class="n">o_morse</span><span class="p">.</span><span class="n">energy</span> <span class="o">*</span> <span class="n">f_morse</span><span class="p">[</span><span class="mi">3</span><span class="p">];</span>
-</span><span data-line="45">  <span class="n">std</span><span class="o">::</span><span class="n">printf</span><span class="p">(</span><span class="s">&quot;F_x on atom 1: %.6f eV/Angstrom (chain rule %.6f)</span><span class="se">\n</span><span class="s">&quot;</span><span class="p">,</span> <span class="n">forces</span><span class="p">[</span><span class="mi">3</span><span class="p">],</span>
+</span><span data-line="45">  <span class="n">std</span><span class="o">::</span><span class="n">printf</span><span class="p">(</span><span class="s">"F_x on atom 1: %.6f eV/Angstrom (chain rule %.6f)</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span> <span class="n">forces</span><span class="p">[</span><span class="mi">3</span><span class="p">],</span>
 </span><span data-line="46">              <span class="n">chain</span><span class="p">);</span>
 </span><span data-line="47">  <span class="k">return</span> <span class="mi">0</span><span class="p">;</span>
 </span><span data-line="48"><span class="p">}</span>
@@ -1781,7 +1561,7 @@ The Lennard-Jones and Morse parameters above are the defaults of <code class="do
 <code class="docutils literal notranslate"><span class="pre">cutoff</span></code> 9.5).</p>
 </section>
 <section id="id10">
-<h3>Literature<a class="headerlink" href="#id10" title="Link to this heading">¶</a></h3>
+<h3>Literature<a class="headerlink" href="#id10" title="Link to this heading">#</a></h3>
 <p>No paper of Rohit Goswami that was checked for this page uses ExprPot.
 No paper defines the expression form: it is the arbitrary function the user
 writes.
@@ -1789,9 +1569,9 @@ The parser is OpenMM Lepton, pinned to OpenMM 8.6.0 in <code class="docutils lit
 </section>
 </section>
 <section id="ipi-i-pi-socket-server">
-<h2><code class="docutils literal notranslate"><span class="pre">IPI</span></code> i-PI socket server<a class="headerlink" href="#ipi-i-pi-socket-server" title="Link to this heading">¶</a></h2>
+<h2><code class="docutils literal notranslate"><span class="pre">IPI</span></code> i-PI socket server<a class="headerlink" href="#ipi-i-pi-socket-server" title="Link to this heading">#</a></h2>
 <section id="id11">
-<h3>What it is and how to reach it<a class="headerlink" href="#id11" title="Link to this heading">¶</a></h3>
+<h3>What it is and how to reach it<a class="headerlink" href="#id11" title="Link to this heading">#</a></h3>
 <p><code class="docutils literal notranslate"><span class="pre">rgpot::IPIPot</span></code> is the server side of the i-PI socket protocol.
 It binds a UNIX or TCP socket, waits for one driver (CP2K, Quantum ESPRESSO,
 FHI-aims, LAMMPS, <code class="docutils literal notranslate"><span class="pre">i-pi-py_driver</span></code> or <code class="docutils literal notranslate"><span class="pre">rgpot-ipi-driver</span></code>), sends each geometry
@@ -1811,7 +1591,7 @@ The opposite direction, answering a server with an rgpot potential, is
 protocol, the addresses and the driver.</p>
 </section>
 <section id="id12">
-<h3>Functional form<a class="headerlink" href="#id12" title="Link to this heading">¶</a></h3>
+<h3>Functional form<a class="headerlink" href="#id12" title="Link to this heading">#</a></h3>
 <p><code class="docutils literal notranslate"><span class="pre">IPIPot</span></code> has no energy function of its own.
 It sends <code class="docutils literal notranslate"><span class="pre">STATUS</span></code> until the driver says <code class="docutils literal notranslate"><span class="pre">READY</span></code> (at most eight tries), answers
 <code class="docutils literal notranslate"><span class="pre">NEEDINIT</span></code> with <code class="docutils literal notranslate"><span class="pre">INIT</span></code>, then writes <code class="docutils literal notranslate"><span class="pre">POSDATA</span></code> and <code class="docutils literal notranslate"><span class="pre">GETFORCE</span></code> and reads
@@ -1824,14 +1604,14 @@ follows.</p>
 <li><p>Energy: <code class="docutils literal notranslate"><span class="pre">E</span> <span class="pre">=</span> <span class="pre">E_hartree</span> <span class="pre">*</span> <span class="pre">HARTREE_TO_EV</span></code>.</p></li>
 <li><p>Forces: <code class="docutils literal notranslate"><span class="pre">F</span> <span class="pre">=</span> <span class="pre">F_hartree_bohr</span> <span class="pre">*</span> <span class="pre">HARTREE_BOHR_TO_EV_ANGSTROM</span></code>.</p></li>
 <li><p>Stress: the driver returns the extensive virial <code class="docutils literal notranslate"><span class="pre">W</span></code> in hartree, and the Cauchy
-stress is <code class="docutils literal notranslate"><span class="pre">sigma</span> <span class="pre">=</span> <span class="pre">-W</span> <span class="pre">/</span> <span class="pre">V</span></code> in eV/Angstrom<sup>3</sup>with <code class="docutils literal notranslate"><span class="pre">V</span></code> in Angstrom<sup>3</sup>.</p></li>
+stress is <code class="docutils literal notranslate"><span class="pre">sigma</span> <span class="pre">=</span> <span class="pre">-W</span> <span class="pre">/</span> <span class="pre">V</span></code> in eV/Angstrom^3 with <code class="docutils literal notranslate"><span class="pre">V</span></code> in Angstrom^3.</p></li>
 <li><p>The variance is 0.</p></li>
 <li><p>Atomic numbers are not sent.
 The driver keeps its own species list in the order of the geometry.</p></li>
 </ul>
 </section>
 <section id="id13">
-<h3>Parameters<a class="headerlink" href="#id13" title="Link to this heading">¶</a></h3>
+<h3>Parameters<a class="headerlink" href="#id13" title="Link to this heading">#</a></h3>
 <div class="table-wrapper docutils container">
 <table class="docutils align-default">
 <thead>
@@ -1871,7 +1651,7 @@ The constructor throws
 negative or not finite.</p>
 </section>
 <section id="id14">
-<h3>Example<a class="headerlink" href="#id14" title="Link to this heading">¶</a></h3>
+<h3>Example<a class="headerlink" href="#id14" title="Link to this heading">#</a></h3>
 <p>The program starts an <code class="docutils literal notranslate"><span class="pre">IPIPot</span></code> on a free TCP port, connects an <code class="docutils literal notranslate"><span class="pre">IPIDriver</span></code> in a
 second thread that answers with Lennard-Jones argon, and compares one force call
 through the socket with a direct call.
@@ -1882,9 +1662,9 @@ It needs no external software, and it uses POSIX sockets.</p>
 </span><span data-line="4"><span class="cp">#include</span> <span class="cpf">&lt;memory&gt;</span>
 </span><span data-line="5"><span class="cp">#include</span> <span class="cpf">&lt;thread&gt;</span>
 </span><span data-line="6">
-</span><span data-line="7"><span class="cp">#include</span> <span class="cpf">&quot;rgpot/IPIPot/IPIDriver.hpp&quot;</span>
-</span><span data-line="8"><span class="cp">#include</span> <span class="cpf">&quot;rgpot/IPIPot/IPIPot.hpp&quot;</span>
-</span><span data-line="9"><span class="cp">#include</span> <span class="cpf">&quot;rgpot/LennardJones/LJPot.hpp&quot;</span>
+</span><span data-line="7"><span class="cp">#include</span> <span class="cpf">"rgpot/IPIPot/IPIDriver.hpp"</span>
+</span><span data-line="8"><span class="cp">#include</span> <span class="cpf">"rgpot/IPIPot/IPIPot.hpp"</span>
+</span><span data-line="9"><span class="cp">#include</span> <span class="cpf">"rgpot/LennardJones/LJPot.hpp"</span>
 </span><span data-line="10">
 </span><span data-line="11"><span class="kt">int</span> <span class="nf">main</span><span class="p">()</span> <span class="p">{</span>
 </span><span data-line="12">  <span class="k">const</span> <span class="n">rgpot</span><span class="o">::</span><span class="n">LJConfig</span> <span class="n">lj_cfg</span><span class="p">{.</span><span class="n">u0</span> <span class="o">=</span> <span class="mf">0.0104</span><span class="p">,</span> <span class="p">.</span><span class="n">cutoff</span> <span class="o">=</span> <span class="mf">8.5</span><span class="p">,</span> <span class="p">.</span><span class="n">psi</span> <span class="o">=</span> <span class="mf">3.40</span><span class="p">};</span>
@@ -1894,7 +1674,7 @@ It needs no external software, and it uses POSIX sockets.</p>
 </span><span data-line="16">  <span class="n">rgpot</span><span class="o">::</span><span class="n">ForceInput</span> <span class="n">in</span><span class="p">{</span><span class="mi">3</span><span class="p">,</span> <span class="n">pos</span><span class="p">,</span> <span class="n">z</span><span class="p">,</span> <span class="n">box</span><span class="p">};</span>
 </span><span data-line="17">
 </span><span data-line="18">  <span class="n">rgpot</span><span class="o">::</span><span class="n">IPIConfig</span> <span class="n">server_cfg</span><span class="p">;</span>
-</span><span data-line="19">  <span class="n">server_cfg</span><span class="p">.</span><span class="n">address</span> <span class="o">=</span> <span class="s">&quot;tcp:0&quot;</span><span class="p">;</span>
+</span><span data-line="19">  <span class="n">server_cfg</span><span class="p">.</span><span class="n">address</span> <span class="o">=</span> <span class="s">"tcp:0"</span><span class="p">;</span>
 </span><span data-line="20">  <span class="n">server_cfg</span><span class="p">.</span><span class="n">timeout_s</span> <span class="o">=</span> <span class="mf">10.0</span><span class="p">;</span>
 </span><span data-line="21">  <span class="k">auto</span> <span class="n">server</span> <span class="o">=</span> <span class="n">std</span><span class="o">::</span><span class="n">make_unique</span><span class="o">&lt;</span><span class="n">rgpot</span><span class="o">::</span><span class="n">IPIPot</span><span class="o">&gt;</span><span class="p">(</span><span class="n">server_cfg</span><span class="p">);</span>
 </span><span data-line="22">
@@ -1923,17 +1703,17 @@ It needs no external software, and it uses POSIX sockets.</p>
 </span><span data-line="45">  <span class="k">for</span> <span class="p">(</span><span class="kt">int</span> <span class="n">k</span> <span class="o">=</span> <span class="mi">0</span><span class="p">;</span> <span class="n">k</span> <span class="o">&lt;</span> <span class="mi">9</span><span class="p">;</span> <span class="o">++</span><span class="n">k</span><span class="p">)</span> <span class="p">{</span>
 </span><span data-line="46">    <span class="n">worst</span> <span class="o">=</span> <span class="n">std</span><span class="o">::</span><span class="n">max</span><span class="p">(</span><span class="n">worst</span><span class="p">,</span> <span class="n">std</span><span class="o">::</span><span class="n">fabs</span><span class="p">(</span><span class="n">f_socket</span><span class="p">[</span><span class="n">k</span><span class="p">]</span> <span class="o">-</span> <span class="n">f_direct</span><span class="p">[</span><span class="n">k</span><span class="p">]));</span>
 </span><span data-line="47">  <span class="p">}</span>
-</span><span data-line="48">  <span class="n">std</span><span class="o">::</span><span class="n">printf</span><span class="p">(</span><span class="s">&quot;socket energy %.9f eV</span><span class="se">\n</span><span class="s">&quot;</span><span class="p">,</span> <span class="n">out</span><span class="p">.</span><span class="n">energy</span><span class="p">);</span>
-</span><span data-line="49">  <span class="n">std</span><span class="o">::</span><span class="n">printf</span><span class="p">(</span><span class="s">&quot;direct energy %.9f eV</span><span class="se">\n</span><span class="s">&quot;</span><span class="p">,</span> <span class="n">ref</span><span class="p">.</span><span class="n">energy</span><span class="p">);</span>
-</span><span data-line="50">  <span class="n">std</span><span class="o">::</span><span class="n">printf</span><span class="p">(</span><span class="s">&quot;energy difference below 1e-12 eV: %s</span><span class="se">\n</span><span class="s">&quot;</span><span class="p">,</span>
-</span><span data-line="51">              <span class="n">std</span><span class="o">::</span><span class="n">fabs</span><span class="p">(</span><span class="n">out</span><span class="p">.</span><span class="n">energy</span> <span class="o">-</span> <span class="n">ref</span><span class="p">.</span><span class="n">energy</span><span class="p">)</span> <span class="o">&lt;</span> <span class="mf">1e-12</span> <span class="o">?</span> <span class="s">&quot;yes&quot;</span> <span class="o">:</span> <span class="s">&quot;no&quot;</span><span class="p">);</span>
-</span><span data-line="52">  <span class="n">std</span><span class="o">::</span><span class="n">printf</span><span class="p">(</span><span class="s">&quot;force difference below 1e-12 eV/Angstrom: %s</span><span class="se">\n</span><span class="s">&quot;</span><span class="p">,</span>
-</span><span data-line="53">              <span class="n">worst</span> <span class="o">&lt;</span> <span class="mf">1e-12</span> <span class="o">?</span> <span class="s">&quot;yes&quot;</span> <span class="o">:</span> <span class="s">&quot;no&quot;</span><span class="p">);</span>
-</span><span data-line="54">  <span class="n">std</span><span class="o">::</span><span class="n">printf</span><span class="p">(</span><span class="s">&quot;stress reported: %s</span><span class="se">\n</span><span class="s">&quot;</span><span class="p">,</span> <span class="n">server</span><span class="o">-&gt;</span><span class="n">hasStress</span><span class="p">()</span> <span class="o">?</span> <span class="s">&quot;yes&quot;</span> <span class="o">:</span> <span class="s">&quot;no&quot;</span><span class="p">);</span>
+</span><span data-line="48">  <span class="n">std</span><span class="o">::</span><span class="n">printf</span><span class="p">(</span><span class="s">"socket energy %.9f eV</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span> <span class="n">out</span><span class="p">.</span><span class="n">energy</span><span class="p">);</span>
+</span><span data-line="49">  <span class="n">std</span><span class="o">::</span><span class="n">printf</span><span class="p">(</span><span class="s">"direct energy %.9f eV</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span> <span class="n">ref</span><span class="p">.</span><span class="n">energy</span><span class="p">);</span>
+</span><span data-line="50">  <span class="n">std</span><span class="o">::</span><span class="n">printf</span><span class="p">(</span><span class="s">"energy difference below 1e-12 eV: %s</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span>
+</span><span data-line="51">              <span class="n">std</span><span class="o">::</span><span class="n">fabs</span><span class="p">(</span><span class="n">out</span><span class="p">.</span><span class="n">energy</span> <span class="o">-</span> <span class="n">ref</span><span class="p">.</span><span class="n">energy</span><span class="p">)</span> <span class="o">&lt;</span> <span class="mf">1e-12</span> <span class="o">?</span> <span class="s">"yes"</span> <span class="o">:</span> <span class="s">"no"</span><span class="p">);</span>
+</span><span data-line="52">  <span class="n">std</span><span class="o">::</span><span class="n">printf</span><span class="p">(</span><span class="s">"force difference below 1e-12 eV/Angstrom: %s</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span>
+</span><span data-line="53">              <span class="n">worst</span> <span class="o">&lt;</span> <span class="mf">1e-12</span> <span class="o">?</span> <span class="s">"yes"</span> <span class="o">:</span> <span class="s">"no"</span><span class="p">);</span>
+</span><span data-line="54">  <span class="n">std</span><span class="o">::</span><span class="n">printf</span><span class="p">(</span><span class="s">"stress reported: %s</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span> <span class="n">server</span><span class="o">-&gt;</span><span class="n">hasStress</span><span class="p">()</span> <span class="o">?</span> <span class="s">"yes"</span> <span class="o">:</span> <span class="s">"no"</span><span class="p">);</span>
 </span><span data-line="55">
 </span><span data-line="56">  <span class="n">server</span><span class="p">.</span><span class="n">reset</span><span class="p">();</span>
 </span><span data-line="57">  <span class="n">client</span><span class="p">.</span><span class="n">join</span><span class="p">();</span>
-</span><span data-line="58">  <span class="n">std</span><span class="o">::</span><span class="n">printf</span><span class="p">(</span><span class="s">&quot;driver served %llu geometry</span><span class="se">\n</span><span class="s">&quot;</span><span class="p">,</span>
+</span><span data-line="58">  <span class="n">std</span><span class="o">::</span><span class="n">printf</span><span class="p">(</span><span class="s">"driver served %llu geometry</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span>
 </span><span data-line="59">              <span class="k">static_cast</span><span class="o">&lt;</span><span class="kt">unsigned</span> <span class="kt">long</span> <span class="kt">long</span><span class="o">&gt;</span><span class="p">(</span><span class="n">driver</span><span class="p">.</span><span class="n">evaluations</span><span class="p">()));</span>
 </span><span data-line="60">  <span class="k">return</span> <span class="mi">0</span><span class="p">;</span>
 </span><span data-line="61"><span class="p">}</span>
@@ -1953,7 +1733,7 @@ address, for example <code class="docutils literal notranslate"><span class="pre
 The engine, not rgpot, must be installed for that.</p>
 </section>
 <section id="id15">
-<h3>Literature<a class="headerlink" href="#id15" title="Link to this heading">¶</a></h3>
+<h3>Literature<a class="headerlink" href="#id15" title="Link to this heading">#</a></h3>
 <p>No paper of Rohit Goswami that was checked for this page uses the i-PI socket
 surface.</p>
 <ul class="simple">
@@ -1972,9 +1752,9 @@ No table or parameter set is involved.</p></li>
 </section>
 </section>
 <section id="lrcoulomb-ewald-smooth-pme-and-damped-shifted-force">
-<h2><code class="docutils literal notranslate"><span class="pre">LrCoulomb</span></code> Ewald, smooth PME and damped shifted force<a class="headerlink" href="#lrcoulomb-ewald-smooth-pme-and-damped-shifted-force" title="Link to this heading">¶</a></h2>
+<h2><code class="docutils literal notranslate"><span class="pre">LrCoulomb</span></code> Ewald, smooth PME and damped shifted force<a class="headerlink" href="#lrcoulomb-ewald-smooth-pme-and-damped-shifted-force" title="Link to this heading">#</a></h2>
 <section id="id16">
-<h3>What it is and how to reach it<a class="headerlink" href="#id16" title="Link to this heading">¶</a></h3>
+<h3>What it is and how to reach it<a class="headerlink" href="#id16" title="Link to this heading">#</a></h3>
 <p><code class="docutils literal notranslate"><span class="pre">rgpot::lr::CoulombPot</span></code> computes the electrostatic energy of point charges.
 Use <code class="docutils literal notranslate"><span class="pre">Ewald</span></code> for a periodic cell of up to a few hundred atoms, <code class="docutils literal notranslate"><span class="pre">SPME</span></code> for more
 atoms, and <code class="docutils literal notranslate"><span class="pre">DSF</span></code> for a molecule or cluster in vacuum.
@@ -1991,7 +1771,7 @@ separately and equal to their sum.
 The class adds no bonded exclusions.</p>
 </section>
 <section id="id17">
-<h3>Functional form<a class="headerlink" href="#id17" title="Link to this heading">¶</a></h3>
+<h3>Functional form<a class="headerlink" href="#id17" title="Link to this heading">#</a></h3>
 <p>All three methods use the Coulomb constant
 <code class="docutils literal notranslate"><span class="pre">ke</span> <span class="pre">=</span> <span class="pre">HARTREE_TO_EV</span> <span class="pre">*</span> <span class="pre">BOHR_TO_ANGSTROM</span></code>, which is 14.3996… eV Angstrom per
 elementary charge squared (<code class="docutils literal notranslate"><span class="pre">CppCore/rgpot/units.hpp</span></code>).
@@ -2045,7 +1825,7 @@ with <code class="docutils literal notranslate"><span class="pre">g(x)</span> <s
 </ul>
 </section>
 <section id="id18">
-<h3>Parameters<a class="headerlink" href="#id18" title="Link to this heading">¶</a></h3>
+<h3>Parameters<a class="headerlink" href="#id18" title="Link to this heading">#</a></h3>
 <p>All fields are in <code class="docutils literal notranslate"><span class="pre">rgpot::lr::CoulombConfig</span></code>
 (<code class="docutils literal notranslate"><span class="pre">CppCore/rgpot/LongRange/Electro.hpp</span></code>).
 The defaults are conventions of the code, and no paper names them.</p>
@@ -2119,18 +1899,20 @@ for <code class="docutils literal notranslate"><span class="pre">DSF</span></cod
 (order 3 to 16).
 <code class="docutils literal notranslate"><span class="pre">short_cutoff</span></code> and <code class="docutils literal notranslate"><span class="pre">skin</span></code> set the pair list.
 <code class="docutils literal notranslate"><span class="pre">periodic</span></code> is ignored by <code class="docutils literal notranslate"><span class="pre">DSF</span></code>.
-Keep <code class="docutils literal notranslate"><span class="pre">cutoff</span></code> below the shortest lattice vector of a periodic cell.
-With a shorter cell the pair list holds each atom with both of its own images,
-and the real-space loop counts each listed pair once.
-A rock-salt cell of 8 ions (edge 5.64 Angstrom) with <code class="docutils literal notranslate"><span class="pre">alpha</span></code> 0.30 and <code class="docutils literal notranslate"><span class="pre">cutoff</span></code>
-12 gave -34.606 eV, whereas the 64-ion cell of the example below gives the
-Madelung energy of the same crystal, -35.694 eV per 8 ions.
+<code class="docutils literal notranslate"><span class="pre">cutoff</span></code> may exceed the shortest lattice vector: a rock-salt cell of 8 ions and
+the 64-ion cell of the example below give the same energy per ion.
+<code class="docutils literal notranslate"><span class="pre">kmax</span></code> and <code class="docutils literal notranslate"><span class="pre">grid</span></code> count along the lattice vectors, so what they resolve depends
+on the lengths of the vectors.
+A cell written with slanted vectors, such as <code class="docutils literal notranslate"><span class="pre">b</span> <span class="pre">+</span> <span class="pre">17</span> <span class="pre">a</span></code> in place of <code class="docutils literal notranslate"><span class="pre">b</span></code>, is
+summed in the shorter vectors of the same lattice.
+The <code class="docutils literal notranslate"><span class="pre">grid</span></code> counts then follow the lengths: the count given for the longest
+vector goes to the longest of the shorter ones.
 The force call throws
 <code class="docutils literal notranslate"><span class="pre">std::invalid_argument</span></code> for a <code class="docutils literal notranslate"><span class="pre">cutoff</span></code> or <code class="docutils literal notranslate"><span class="pre">alpha</span></code> that is not positive, for <code class="docutils literal notranslate"><span class="pre">kmax</span></code> below 1 with <code class="docutils literal notranslate"><span class="pre">Ewald</span></code>, and for <code class="docutils literal notranslate"><span class="pre">spline_order</span></code>
 outside 3 to 16 with <code class="docutils literal notranslate"><span class="pre">SPME</span></code>.</p>
 </section>
 <section id="id19">
-<h3>Example<a class="headerlink" href="#id19" title="Link to this heading">¶</a></h3>
+<h3>Example<a class="headerlink" href="#id19" title="Link to this heading">#</a></h3>
 <p>The program builds rock-salt NaCl, 2 x 2 x 2 conventional cells (64 ions, edge
 11.28 Angstrom), evaluates it with the default <code class="docutils literal notranslate"><span class="pre">Ewald</span></code>, the default <code class="docutils literal notranslate"><span class="pre">SPME</span></code> and a
 tighter <code class="docutils literal notranslate"><span class="pre">Ewald</span></code> reference (<code class="docutils literal notranslate"><span class="pre">alpha</span></code> 0.45, <code class="docutils literal notranslate"><span class="pre">cutoff</span></code> 11, <code class="docutils literal notranslate"><span class="pre">kmax</span></code> 14), and then
@@ -2143,8 +1925,8 @@ the energy of the tight run.</p>
 </span><span data-line="4"><span class="cp">#include</span> <span class="cpf">&lt;memory&gt;</span>
 </span><span data-line="5"><span class="cp">#include</span> <span class="cpf">&lt;vector&gt;</span>
 </span><span data-line="6">
-</span><span data-line="7"><span class="cp">#include</span> <span class="cpf">&quot;rgpot/LongRange/Electro.hpp&quot;</span>
-</span><span data-line="8"><span class="cp">#include</span> <span class="cpf">&quot;rgpot/units.hpp&quot;</span>
+</span><span data-line="7"><span class="cp">#include</span> <span class="cpf">"rgpot/LongRange/Electro.hpp"</span>
+</span><span data-line="8"><span class="cp">#include</span> <span class="cpf">"rgpot/units.hpp"</span>
 </span><span data-line="9">
 </span><span data-line="10"><span class="k">namespace</span> <span class="p">{</span>
 </span><span data-line="11">
@@ -2238,7 +2020,7 @@ the energy of the tight run.</p>
 </span><span data-line="99">  <span class="n">rgpot</span><span class="o">::</span><span class="n">ForceOut</span> <span class="n">out</span><span class="p">{};</span>
 </span><span data-line="100">  <span class="n">out</span><span class="p">.</span><span class="n">F</span> <span class="o">=</span> <span class="n">forces</span><span class="p">.</span><span class="n">data</span><span class="p">();</span>
 </span><span data-line="101">  <span class="n">pot</span><span class="p">.</span><span class="n">forceImpl</span><span class="p">(</span><span class="n">in</span><span class="p">,</span> <span class="o">&amp;</span><span class="n">out</span><span class="p">);</span>
-</span><span data-line="102">  <span class="n">std</span><span class="o">::</span><span class="n">printf</span><span class="p">(</span><span class="s">&quot;cluster bare Coulomb %.6f eV, DSF %.6f eV</span><span class="se">\n</span><span class="s">&quot;</span><span class="p">,</span> <span class="n">bare</span><span class="p">,</span> <span class="n">out</span><span class="p">.</span><span class="n">energy</span><span class="p">);</span>
+</span><span data-line="102">  <span class="n">std</span><span class="o">::</span><span class="n">printf</span><span class="p">(</span><span class="s">"cluster bare Coulomb %.6f eV, DSF %.6f eV</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span> <span class="n">bare</span><span class="p">,</span> <span class="n">out</span><span class="p">.</span><span class="n">energy</span><span class="p">);</span>
 </span><span data-line="103"><span class="p">}</span>
 </span><span data-line="104">
 </span><span data-line="105"><span class="p">}</span> <span class="c1">// namespace</span>
@@ -2255,14 +2037,14 @@ the energy of the tight run.</p>
 </span><span data-line="116">  <span class="k">const</span> <span class="n">Result</span> <span class="n">ref</span> <span class="o">=</span> <span class="n">evaluate</span><span class="p">(</span><span class="n">tight</span><span class="p">);</span>
 </span><span data-line="117">  <span class="k">const</span> <span class="n">Result</span> <span class="n">e</span> <span class="o">=</span> <span class="n">evaluate</span><span class="p">(</span><span class="n">ewald</span><span class="p">);</span>
 </span><span data-line="118">  <span class="k">const</span> <span class="n">Result</span> <span class="n">s</span> <span class="o">=</span> <span class="n">evaluate</span><span class="p">(</span><span class="n">spme</span><span class="p">);</span>
-</span><span data-line="119">  <span class="n">std</span><span class="o">::</span><span class="n">printf</span><span class="p">(</span><span class="s">&quot;tight Ewald   %.6f eV, Madelung constant %.6f</span><span class="se">\n</span><span class="s">&quot;</span><span class="p">,</span> <span class="n">ref</span><span class="p">.</span><span class="n">energy</span><span class="p">,</span>
+</span><span data-line="119">  <span class="n">std</span><span class="o">::</span><span class="n">printf</span><span class="p">(</span><span class="s">"tight Ewald   %.6f eV, Madelung constant %.6f</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span> <span class="n">ref</span><span class="p">.</span><span class="n">energy</span><span class="p">,</span>
 </span><span data-line="120">              <span class="n">madelung</span><span class="p">(</span><span class="n">ref</span><span class="p">.</span><span class="n">energy</span><span class="p">));</span>
-</span><span data-line="121">  <span class="n">std</span><span class="o">::</span><span class="n">printf</span><span class="p">(</span><span class="s">&quot;default Ewald %.6f eV, difference %.1e eV</span><span class="se">\n</span><span class="s">&quot;</span><span class="p">,</span> <span class="n">e</span><span class="p">.</span><span class="n">energy</span><span class="p">,</span>
+</span><span data-line="121">  <span class="n">std</span><span class="o">::</span><span class="n">printf</span><span class="p">(</span><span class="s">"default Ewald %.6f eV, difference %.1e eV</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span> <span class="n">e</span><span class="p">.</span><span class="n">energy</span><span class="p">,</span>
 </span><span data-line="122">              <span class="n">e</span><span class="p">.</span><span class="n">energy</span> <span class="o">-</span> <span class="n">ref</span><span class="p">.</span><span class="n">energy</span><span class="p">);</span>
-</span><span data-line="123">  <span class="n">std</span><span class="o">::</span><span class="n">printf</span><span class="p">(</span><span class="s">&quot;default SPME  %.6f eV, difference %.1e eV</span><span class="se">\n</span><span class="s">&quot;</span><span class="p">,</span> <span class="n">s</span><span class="p">.</span><span class="n">energy</span><span class="p">,</span>
+</span><span data-line="123">  <span class="n">std</span><span class="o">::</span><span class="n">printf</span><span class="p">(</span><span class="s">"default SPME  %.6f eV, difference %.1e eV</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span> <span class="n">s</span><span class="p">.</span><span class="n">energy</span><span class="p">,</span>
 </span><span data-line="124">              <span class="n">s</span><span class="p">.</span><span class="n">energy</span> <span class="o">-</span> <span class="n">ref</span><span class="p">.</span><span class="n">energy</span><span class="p">);</span>
-</span><span data-line="125">  <span class="n">std</span><span class="o">::</span><span class="n">printf</span><span class="p">(</span><span class="s">&quot;largest force below 1e-9 eV/Angstrom: %s</span><span class="se">\n</span><span class="s">&quot;</span><span class="p">,</span>
-</span><span data-line="126">              <span class="n">e</span><span class="p">.</span><span class="n">max_force</span> <span class="o">&lt;</span> <span class="mf">1e-9</span> <span class="o">?</span> <span class="s">&quot;yes&quot;</span> <span class="o">:</span> <span class="s">&quot;no&quot;</span><span class="p">);</span>
+</span><span data-line="125">  <span class="n">std</span><span class="o">::</span><span class="n">printf</span><span class="p">(</span><span class="s">"largest force below 1e-9 eV/Angstrom: %s</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span>
+</span><span data-line="126">              <span class="n">e</span><span class="p">.</span><span class="n">max_force</span> <span class="o">&lt;</span> <span class="mf">1e-9</span> <span class="o">?</span> <span class="s">"yes"</span> <span class="o">:</span> <span class="s">"no"</span><span class="p">);</span>
 </span><span data-line="127">  <span class="n">cluster</span><span class="p">();</span>
 </span><span data-line="128">  <span class="k">return</span> <span class="mi">0</span><span class="p">;</span>
 </span><span data-line="129"><span class="p">}</span>
@@ -2281,7 +2063,7 @@ That difference is the real-space truncation at 9 Angstrom with <code class="doc
 a production run raises <code class="docutils literal notranslate"><span class="pre">alpha</span></code> or <code class="docutils literal notranslate"><span class="pre">cutoff</span></code> until the energy stops moving.</p>
 </section>
 <section id="id20">
-<h3>Literature<a class="headerlink" href="#id20" title="Link to this heading">¶</a></h3>
+<h3>Literature<a class="headerlink" href="#id20" title="Link to this heading">#</a></h3>
 <p>No paper of Rohit Goswami that was checked for this page uses this surface.</p>
 <ul class="simple">
 <li><p>Ewald, Ann.
@@ -2306,9 +2088,9 @@ and have no source.</p></li>
 </section>
 </section>
 <section id="lrdispersion-d3-bj-d4-mbd-and-so3lr-qdo-dispersion">
-<h2><code class="docutils literal notranslate"><span class="pre">LrDispersion</span></code> D3(BJ), D4, MBD and SO3LR QDO dispersion<a class="headerlink" href="#lrdispersion-d3-bj-d4-mbd-and-so3lr-qdo-dispersion" title="Link to this heading">¶</a></h2>
+<h2><code class="docutils literal notranslate"><span class="pre">LrDispersion</span></code> D3(BJ), D4, MBD and SO3LR QDO dispersion<a class="headerlink" href="#lrdispersion-d3-bj-d4-mbd-and-so3lr-qdo-dispersion" title="Link to this heading">#</a></h2>
 <section id="id21">
-<h3>What it is and how to reach it<a class="headerlink" href="#id21" title="Link to this heading">¶</a></h3>
+<h3>What it is and how to reach it<a class="headerlink" href="#id21" title="Link to this heading">#</a></h3>
 <p><code class="docutils literal notranslate"><span class="pre">rgpot::lr::DispersionPot</span></code> is one pairwise or many-body dispersion model chosen
 by <code class="docutils literal notranslate"><span class="pre">DispersionConfig::kind</span></code>.
 Use <code class="docutils literal notranslate"><span class="pre">QDO</span></code> for the SO3LR dispersion term, <code class="docutils literal notranslate"><span class="pre">MBD</span></code> for the many-body dispersion of
@@ -2329,7 +2111,7 @@ default, or <code class="docutils literal notranslate"><span class="pre">FixedRa
 pairs included.</p>
 </section>
 <section id="id22">
-<h3>Functional form<a class="headerlink" href="#id22" title="Link to this heading">¶</a></h3>
+<h3>Functional form<a class="headerlink" href="#id22" title="Link to this heading">#</a></h3>
 <p>Energies are computed in hartree with distances in bohr and converted to eV.
 <code class="docutils literal notranslate"><span class="pre">alpha_i</span> <span class="pre">=</span> <span class="pre">alpha_free(Z_i)</span> <span class="pre">h_i</span></code> and <code class="docutils literal notranslate"><span class="pre">C6_i</span> <span class="pre">=</span> <span class="pre">C6_free(Z_i)</span> <span class="pre">c_i</span></code>, where
 <code class="docutils literal notranslate"><span class="pre">h_i</span></code> is the Hirshfeld volume ratio and <code class="docutils literal notranslate"><span class="pre">c_i</span></code> the <code class="docutils literal notranslate"><span class="pre">C6</span></code> ratio of the
@@ -2380,7 +2162,7 @@ and pairs beyond <code class="docutils literal notranslate"><span class="pre">cu
 </ul>
 </section>
 <section id="id23">
-<h3>Parameters<a class="headerlink" href="#id23" title="Link to this heading">¶</a></h3>
+<h3>Parameters<a class="headerlink" href="#id23" title="Link to this heading">#</a></h3>
 <p>All fields are in <code class="docutils literal notranslate"><span class="pre">rgpot::lr::DispersionConfig</span></code>
 (<code class="docutils literal notranslate"><span class="pre">CppCore/rgpot/LongRange/Dispersion.hpp</span></code>).</p>
 <div class="table-wrapper docutils container">
@@ -2497,9 +2279,10 @@ for the in-tree <code class="docutils literal notranslate"><span class="pre">D4<
 Zero for <code class="docutils literal notranslate"><span class="pre">lib_disp2</span></code>, <code class="docutils literal notranslate"><span class="pre">lib_disp3</span></code> and <code class="docutils literal notranslate"><span class="pre">lib_cn</span></code> keeps the library or in-tree
 default.
 <code class="docutils literal notranslate"><span class="pre">periodic</span></code> must be true for a periodic cell, and as for <code class="docutils literal notranslate"><span class="pre">LrCoulomb</span></code> the <code class="docutils literal notranslate"><span class="pre">cutoff</span></code>
-must stay below the shortest lattice vector: for a one-species fcc argon cell of
-edge 5.26 Angstrom with <code class="docutils literal notranslate"><span class="pre">cutoff</span></code> 7, <code class="docutils literal notranslate"><span class="pre">QDO</span></code> gave -0.0907 eV per atom, while the 2
-x 2 x 2 and 3 x 3 x 3 supercells gave -0.0842 eV per atom.</p>
+may exceed the shortest lattice vector.
+The <code class="docutils literal notranslate"><span class="pre">mbd_k</span></code> mesh divides the reciprocal vectors of the cell as it is written, so
+a mesh other than Gamma samples other points when the same lattice is written
+with other vectors.</p>
 <p>The constants of the models are in the source, not in a config field.</p>
 <div class="table-wrapper docutils container">
 <table class="docutils align-default">
@@ -2578,22 +2361,22 @@ x 2 x 2 and 3 x 3 x 3 supercells gave -0.0842 eV per atom.</p>
 <td><p>5.4, 15.6</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">QdoTable.inc</span></code></p></td>
 </tr>
-<tr class="row-odd"><td><p>TS H, alpha, C6, R<sub>vdw</sub></p></td>
+<tr class="row-odd"><td><p>TS H, alpha, C6, R_vdw</p></td>
 <td><p>4.5, 6.5, 3.1</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">TsTable.inc</span></code></p></td>
 </tr>
-<tr class="row-even"><td><p>TS C, alpha, C6, R<sub>vdw</sub></p></td>
+<tr class="row-even"><td><p>TS C, alpha, C6, R_vdw</p></td>
 <td><p>12.0, 46.6, 3.59</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">TsTable.inc</span></code></p></td>
 </tr>
-<tr class="row-odd"><td><p>TS O, alpha, C6, R<sub>vdw</sub></p></td>
+<tr class="row-odd"><td><p>TS O, alpha, C6, R_vdw</p></td>
 <td><p>5.4, 15.6, 3.19</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">TsTable.inc</span></code></p></td>
 </tr>
 </tbody>
 </table>
 </div>
-<p>The alpha and C6 values are in atomic units, and R<sub>vdw</sub>is in bohr.</p>
+<p>The alpha and C6 values are in atomic units, and R_vdw is in bohr.</p>
 <p>The tables are
 <code class="docutils literal notranslate"><span class="pre">CppCore/rgpot/LongRange/QdoTable.inc</span></code> (86 elements, or 102 with <code class="docutils literal notranslate"><span class="pre">qdo_legacy</span></code>) and <code class="docutils literal notranslate"><span class="pre">CppCore/rgpot/LongRange/TsTable.inc</span></code>
 (102 elements, “the neutral rows of the CC0 compilation shipped with libmbd”).
@@ -2608,14 +2391,14 @@ SO3LR code the tables were taken from.
 This tree does not say so itself.</p>
 </section>
 <section id="id24">
-<h3>Example<a class="headerlink" href="#id24" title="Link to this heading">¶</a></h3>
+<h3>Example<a class="headerlink" href="#id24" title="Link to this heading">#</a></h3>
 <p>The first program uses the kinds that have no external library.
 It evaluates a water molecule with the default <code class="docutils literal notranslate"><span class="pre">QDO</span></code>, with a Hirshfeld ratio of
 0.8 on the hydrogen atoms, with the legacy tables, and with <code class="docutils literal notranslate"><span class="pre">MBD</span></code>.</p>
 <div class="highlight-cpp notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="cp">#include</span> <span class="cpf">&lt;cstdio&gt;</span>
 </span><span data-line="2"><span class="cp">#include</span> <span class="cpf">&lt;memory&gt;</span>
 </span><span data-line="3">
-</span><span data-line="4"><span class="cp">#include</span> <span class="cpf">&quot;rgpot/LongRange/Dispersion.hpp&quot;</span>
+</span><span data-line="4"><span class="cp">#include</span> <span class="cpf">"rgpot/LongRange/Dispersion.hpp"</span>
 </span><span data-line="5">
 </span><span data-line="6"><span class="k">namespace</span> <span class="p">{</span>
 </span><span data-line="7">
@@ -2630,7 +2413,7 @@ It evaluates a water molecule with the default <code class="docutils literal not
 </span><span data-line="16">  <span class="n">rgpot</span><span class="o">::</span><span class="n">ForceOut</span> <span class="n">out</span><span class="p">{};</span>
 </span><span data-line="17">  <span class="n">out</span><span class="p">.</span><span class="n">F</span> <span class="o">=</span> <span class="n">forces</span><span class="p">;</span>
 </span><span data-line="18">  <span class="n">pot</span><span class="p">.</span><span class="n">forceImpl</span><span class="p">(</span><span class="n">in</span><span class="p">,</span> <span class="o">&amp;</span><span class="n">out</span><span class="p">);</span>
-</span><span data-line="19">  <span class="n">std</span><span class="o">::</span><span class="n">printf</span><span class="p">(</span><span class="s">&quot;%-18s E %.6e eV, F_z(O) %.6e eV/Angstrom</span><span class="se">\n</span><span class="s">&quot;</span><span class="p">,</span> <span class="n">label</span><span class="p">,</span>
+</span><span data-line="19">  <span class="n">std</span><span class="o">::</span><span class="n">printf</span><span class="p">(</span><span class="s">"%-18s E %.6e eV, F_z(O) %.6e eV/Angstrom</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span> <span class="n">label</span><span class="p">,</span>
 </span><span data-line="20">              <span class="n">out</span><span class="p">.</span><span class="n">energy</span><span class="p">,</span> <span class="n">forces</span><span class="p">[</span><span class="mi">2</span><span class="p">]);</span>
 </span><span data-line="21"><span class="p">}</span>
 </span><span data-line="22">
@@ -2643,20 +2426,20 @@ It evaluates a water molecule with the default <code class="docutils literal not
 </span><span data-line="29">  <span class="k">using</span> <span class="n">rgpot</span><span class="o">::</span><span class="n">lr</span><span class="o">::</span><span class="n">FixedRatios</span><span class="p">;</span>
 </span><span data-line="30">
 </span><span data-line="31">  <span class="n">DispersionConfig</span> <span class="n">qdo</span><span class="p">;</span>
-</span><span data-line="32">  <span class="n">report</span><span class="p">(</span><span class="s">&quot;QDO damped&quot;</span><span class="p">,</span> <span class="n">DispersionPot</span><span class="p">(</span><span class="n">qdo</span><span class="p">));</span>
+</span><span data-line="32">  <span class="n">report</span><span class="p">(</span><span class="s">"QDO damped"</span><span class="p">,</span> <span class="n">DispersionPot</span><span class="p">(</span><span class="n">qdo</span><span class="p">));</span>
 </span><span data-line="33">
-</span><span data-line="34">  <span class="n">report</span><span class="p">(</span><span class="s">&quot;QDO, h(H) = 0.8&quot;</span><span class="p">,</span>
+</span><span data-line="34">  <span class="n">report</span><span class="p">(</span><span class="s">"QDO, h(H) = 0.8"</span><span class="p">,</span>
 </span><span data-line="35">         <span class="n">DispersionPot</span><span class="p">(</span><span class="n">qdo</span><span class="p">,</span> <span class="n">std</span><span class="o">::</span><span class="n">make_shared</span><span class="o">&lt;</span><span class="n">FixedRatios</span><span class="o">&gt;</span><span class="p">(</span>
 </span><span data-line="36">                                <span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="kt">double</span><span class="o">&gt;</span><span class="p">{</span><span class="mf">1.0</span><span class="p">,</span> <span class="mf">0.8</span><span class="p">,</span> <span class="mf">0.8</span><span class="p">},</span>
 </span><span data-line="37">                                <span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="kt">double</span><span class="o">&gt;</span><span class="p">{})));</span>
 </span><span data-line="38">
 </span><span data-line="39">  <span class="n">DispersionConfig</span> <span class="n">qdo_legacy</span><span class="p">;</span>
 </span><span data-line="40">  <span class="n">qdo_legacy</span><span class="p">.</span><span class="n">qdo_legacy</span> <span class="o">=</span> <span class="nb">true</span><span class="p">;</span>
-</span><span data-line="41">  <span class="n">report</span><span class="p">(</span><span class="s">&quot;QDO legacy tables&quot;</span><span class="p">,</span> <span class="n">DispersionPot</span><span class="p">(</span><span class="n">qdo_legacy</span><span class="p">));</span>
+</span><span data-line="41">  <span class="n">report</span><span class="p">(</span><span class="s">"QDO legacy tables"</span><span class="p">,</span> <span class="n">DispersionPot</span><span class="p">(</span><span class="n">qdo_legacy</span><span class="p">));</span>
 </span><span data-line="42">
 </span><span data-line="43">  <span class="n">DispersionConfig</span> <span class="n">mbd</span><span class="p">;</span>
 </span><span data-line="44">  <span class="n">mbd</span><span class="p">.</span><span class="n">kind</span> <span class="o">=</span> <span class="n">DispersionKind</span><span class="o">::</span><span class="n">MBD</span><span class="p">;</span>
-</span><span data-line="45">  <span class="n">report</span><span class="p">(</span><span class="s">&quot;MBD@rsSCS&quot;</span><span class="p">,</span> <span class="n">DispersionPot</span><span class="p">(</span><span class="n">mbd</span><span class="p">));</span>
+</span><span data-line="45">  <span class="n">report</span><span class="p">(</span><span class="s">"MBD@rsSCS"</span><span class="p">,</span> <span class="n">DispersionPot</span><span class="p">(</span><span class="n">mbd</span><span class="p">));</span>
 </span><span data-line="46">  <span class="k">return</span> <span class="mi">0</span><span class="p">;</span>
 </span><span data-line="47"><span class="p">}</span>
 </span></pre></div>
@@ -2672,9 +2455,9 @@ It evaluates a water molecule with the default <code class="docutils literal not
 It needs s-dftd3 and dftd4 to run.</p>
 <div class="highlight-cpp notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="cp">#include</span> <span class="cpf">&lt;cstdio&gt;</span>
 </span><span data-line="2">
-</span><span data-line="3"><span class="cp">#include</span> <span class="cpf">&quot;rgpot/D3Pot/D3Pot.hpp&quot;</span>
-</span><span data-line="4"><span class="cp">#include</span> <span class="cpf">&quot;rgpot/D4Pot/D4Pot.hpp&quot;</span>
-</span><span data-line="5"><span class="cp">#include</span> <span class="cpf">&quot;rgpot/LongRange/Dispersion.hpp&quot;</span>
+</span><span data-line="3"><span class="cp">#include</span> <span class="cpf">"rgpot/D3Pot/D3Pot.hpp"</span>
+</span><span data-line="4"><span class="cp">#include</span> <span class="cpf">"rgpot/D4Pot/D4Pot.hpp"</span>
+</span><span data-line="5"><span class="cp">#include</span> <span class="cpf">"rgpot/LongRange/Dispersion.hpp"</span>
 </span><span data-line="6">
 </span><span data-line="7"><span class="k">namespace</span> <span class="p">{</span>
 </span><span data-line="8">
@@ -2700,12 +2483,12 @@ It needs s-dftd3 and dftd4 to run.</p>
 </span><span data-line="28">  <span class="k">using</span> <span class="n">rgpot</span><span class="o">::</span><span class="n">lr</span><span class="o">::</span><span class="n">DispersionPot</span><span class="p">;</span>
 </span><span data-line="29">
 </span><span data-line="30">  <span class="n">DispersionConfig</span> <span class="n">cfg</span><span class="p">;</span>
-</span><span data-line="31">  <span class="n">cfg</span><span class="p">.</span><span class="n">functional</span> <span class="o">=</span> <span class="s">&quot;pbe&quot;</span><span class="p">;</span>
+</span><span data-line="31">  <span class="n">cfg</span><span class="p">.</span><span class="n">functional</span> <span class="o">=</span> <span class="s">"pbe"</span><span class="p">;</span>
 </span><span data-line="32">  <span class="n">cfg</span><span class="p">.</span><span class="n">kind</span> <span class="o">=</span> <span class="n">DispersionKind</span><span class="o">::</span><span class="n">D3BJ</span><span class="p">;</span>
-</span><span data-line="33">  <span class="n">std</span><span class="o">::</span><span class="n">printf</span><span class="p">(</span><span class="s">&quot;lr D3BJ %.6e eV, D3Pot %.6e eV</span><span class="se">\n</span><span class="s">&quot;</span><span class="p">,</span> <span class="n">energy</span><span class="p">(</span><span class="n">DispersionPot</span><span class="p">(</span><span class="n">cfg</span><span class="p">)),</span>
+</span><span data-line="33">  <span class="n">std</span><span class="o">::</span><span class="n">printf</span><span class="p">(</span><span class="s">"lr D3BJ %.6e eV, D3Pot %.6e eV</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span> <span class="n">energy</span><span class="p">(</span><span class="n">DispersionPot</span><span class="p">(</span><span class="n">cfg</span><span class="p">)),</span>
 </span><span data-line="34">              <span class="n">energy</span><span class="p">(</span><span class="n">rgpot</span><span class="o">::</span><span class="n">D3Pot</span><span class="p">()));</span>
 </span><span data-line="35">  <span class="n">cfg</span><span class="p">.</span><span class="n">kind</span> <span class="o">=</span> <span class="n">DispersionKind</span><span class="o">::</span><span class="n">D4</span><span class="p">;</span>
-</span><span data-line="36">  <span class="n">std</span><span class="o">::</span><span class="n">printf</span><span class="p">(</span><span class="s">&quot;lr D4   %.6e eV, D4Pot %.6e eV</span><span class="se">\n</span><span class="s">&quot;</span><span class="p">,</span> <span class="n">energy</span><span class="p">(</span><span class="n">DispersionPot</span><span class="p">(</span><span class="n">cfg</span><span class="p">)),</span>
+</span><span data-line="36">  <span class="n">std</span><span class="o">::</span><span class="n">printf</span><span class="p">(</span><span class="s">"lr D4   %.6e eV, D4Pot %.6e eV</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span> <span class="n">energy</span><span class="p">(</span><span class="n">DispersionPot</span><span class="p">(</span><span class="n">cfg</span><span class="p">)),</span>
 </span><span data-line="37">              <span class="n">energy</span><span class="p">(</span><span class="n">rgpot</span><span class="o">::</span><span class="n">D4Pot</span><span class="p">()));</span>
 </span><span data-line="38">  <span class="k">return</span> <span class="mi">0</span><span class="p">;</span>
 </span><span data-line="39"><span class="p">}</span>
@@ -2717,7 +2500,7 @@ It needs s-dftd3 and dftd4 to run.</p>
 </div>
 </section>
 <section id="id25">
-<h3>Literature<a class="headerlink" href="#id25" title="Link to this heading">¶</a></h3>
+<h3>Literature<a class="headerlink" href="#id25" title="Link to this heading">#</a></h3>
 <p>No paper of Rohit Goswami that was checked for this page uses this surface.</p>
 <ul class="simple">
 <li><p>Kabylda, Brünig, Gallegos, Frank, Moerman, Unke, Chmiela, Müller, Tkatchenko,
@@ -2755,9 +2538,9 @@ reference in this tree.</p></li>
 </section>
 </section>
 <section id="lrnlh-so3lr-short-range-repulsion">
-<h2><code class="docutils literal notranslate"><span class="pre">LrNlh</span></code> SO3LR short-range repulsion<a class="headerlink" href="#lrnlh-so3lr-short-range-repulsion" title="Link to this heading">¶</a></h2>
+<h2><code class="docutils literal notranslate"><span class="pre">LrNlh</span></code> SO3LR short-range repulsion<a class="headerlink" href="#lrnlh-so3lr-short-range-repulsion" title="Link to this heading">#</a></h2>
 <section id="id26">
-<h3>What it is and how to reach it<a class="headerlink" href="#id26" title="Link to this heading">¶</a></h3>
+<h3>What it is and how to reach it<a class="headerlink" href="#id26" title="Link to this heading">#</a></h3>
 <p><code class="docutils literal notranslate"><span class="pre">rgpot::lr::NlhPot</span></code> is a short-range repulsion between atoms, a screened Coulomb
 term fitted per element pair and switched off beyond 1.5 Angstrom.
 Use it with a smooth dispersion and electrostatics model that has no repulsive
@@ -2773,9 +2556,9 @@ cell is used only for the volume of the stress), and gives zero energy for fewer
 than two atoms.</p>
 </section>
 <section id="id27">
-<h3>Functional form<a class="headerlink" href="#id27" title="Link to this heading">¶</a></h3>
+<h3>Functional form<a class="headerlink" href="#id27" title="Link to this heading">#</a></h3>
 <p>The kernel is <code class="docutils literal notranslate"><span class="pre">CppCore/rgpot/LongRange/Nlh.cc</span></code>.
-For each pair with <code class="docutils literal notranslate"><span class="pre">0</span> <span class="pre">&lt;</span> <span class="pre">r</span> <span class="pre">&lt;</span> <span class="pre">cutoff</span></code>, with atomic numbers <code class="docutils literal notranslate"><span class="pre">Z_i</span> <span class="pre">&lt;</span></code> Z<sub>j</sub>= used for
+For each pair with <code class="docutils literal notranslate"><span class="pre">0</span> <span class="pre">&lt;</span> <span class="pre">r</span> <span class="pre">&lt;</span> <span class="pre">cutoff</span></code>, with atomic numbers <code class="docutils literal notranslate"><span class="pre">Z_i</span> <span class="pre">&lt;</span></code> Z_j= used for
 the table lookup and <code class="docutils literal notranslate"><span class="pre">ke</span></code> as for <code class="docutils literal notranslate"><span class="pre">LrCoulomb</span></code>:</p>
 <ul class="simple">
 <li><p><code class="docutils literal notranslate"><span class="pre">E_pair</span> <span class="pre">=</span> <span class="pre">w(r)</span> <span class="pre">*</span> <span class="pre">ke</span> <span class="pre">*</span> <span class="pre">Z_i</span> <span class="pre">Z_j</span> <span class="pre">/</span> <span class="pre">r</span> <span class="pre">*</span> <span class="pre">phi(r)</span></code>.</p></li>
@@ -2784,13 +2567,13 @@ the table lookup and <code class="docutils literal notranslate"><span class="pre
 1/Angstrom).</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">w(r)</span> <span class="pre">=</span> <span class="pre">s(1</span> <span class="pre">-</span> <span class="pre">c)</span> <span class="pre">/</span> <span class="pre">(s(1</span> <span class="pre">-</span> <span class="pre">c)</span> <span class="pre">+</span> <span class="pre">s(c))</span></code> with <code class="docutils literal notranslate"><span class="pre">c</span> <span class="pre">=</span> <span class="pre">r</span> <span class="pre">/</span> <span class="pre">switch_off</span></code> and
 <code class="docutils literal notranslate"><span class="pre">s(x)</span> <span class="pre">=</span> <span class="pre">exp(-1/x)</span></code> for <code class="docutils literal notranslate"><span class="pre">x</span> <span class="pre">&gt;</span> <span class="pre">0</span></code> (and 0 otherwise).
-<code class="docutils literal notranslate"><span class="pre">w</span></code> is 1 at <code class="docutils literal notranslate"><span class="pre">r</span> <span class="pre">=</span> <span class="pre">0</span></code>, falls smoothly, and is 0 for <code class="docutils literal notranslate"><span class="pre">r</span> <span class="pre">&gt;</span></code> switch<sub>off</sub>=.</p></li>
+<code class="docutils literal notranslate"><span class="pre">w</span></code> is 1 at <code class="docutils literal notranslate"><span class="pre">r</span> <span class="pre">=</span> <span class="pre">0</span></code>, falls smoothly, and is 0 for <code class="docutils literal notranslate"><span class="pre">r</span> <span class="pre">&gt;</span></code> switch_off=.</p></li>
 <li><p>Forces are the analytic derivative, and the Cauchy stress is written when the
 cell volume is positive.</p></li>
 </ul>
 </section>
 <section id="id28">
-<h3>Parameters<a class="headerlink" href="#id28" title="Link to this heading">¶</a></h3>
+<h3>Parameters<a class="headerlink" href="#id28" title="Link to this heading">#</a></h3>
 <p>All fields are in <code class="docutils literal notranslate"><span class="pre">rgpot::lr::NlhConfig</span></code>.</p>
 <div class="table-wrapper docutils container">
 <table class="docutils align-default">
@@ -2822,7 +2605,7 @@ cell volume is positive.</p></li>
 </div>
 <p>The constructor throws <code class="docutils literal notranslate"><span class="pre">std::invalid_argument</span></code> unless <code class="docutils literal notranslate"><span class="pre">cutoff</span> <span class="pre">&gt;</span> <span class="pre">switch_off</span> <span class="pre">&gt;</span> <span class="pre">0</span></code>.
 The coefficients are in <code class="docutils literal notranslate"><span class="pre">CppCore/rgpot/LongRange/NlhTable.inc</span></code>: 92 x 92 pairs
-with three <code class="docutils literal notranslate"><span class="pre">(a_k,</span> <span class="pre">b_k)</span></code> each, “from SO3LR nlh<sub>ref.npz</sub>(MIT)”, indexed by the
+with three <code class="docutils literal notranslate"><span class="pre">(a_k,</span> <span class="pre">b_k)</span></code> each, “from SO3LR nlh_ref.npz (MIT)”, indexed by the
 smaller atomic number first.
 The file is not copied here.
 These anchor values are read from it, as
@@ -2885,14 +2668,14 @@ These anchor values are read from it, as
 </div>
 </section>
 <section id="id29">
-<h3>Example<a class="headerlink" href="#id29" title="Link to this heading">¶</a></h3>
+<h3>Example<a class="headerlink" href="#id29" title="Link to this heading">#</a></h3>
 <p>The program evaluates an O-H pair at six distances and checks the analytic force
 against a central difference at 1.2 Angstrom.
 Beyond 1.5 Angstrom the table values are exactly zero.</p>
 <div class="highlight-cpp notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="cp">#include</span> <span class="cpf">&lt;cmath&gt;</span>
 </span><span data-line="2"><span class="cp">#include</span> <span class="cpf">&lt;cstdio&gt;</span>
 </span><span data-line="3">
-</span><span data-line="4"><span class="cp">#include</span> <span class="cpf">&quot;rgpot/LongRange/Nlh.hpp&quot;</span>
+</span><span data-line="4"><span class="cp">#include</span> <span class="cpf">"rgpot/LongRange/Nlh.hpp"</span>
 </span><span data-line="5">
 </span><span data-line="6"><span class="kt">int</span> <span class="nf">main</span><span class="p">()</span> <span class="p">{</span>
 </span><span data-line="7">  <span class="k">const</span> <span class="n">rgpot</span><span class="o">::</span><span class="n">lr</span><span class="o">::</span><span class="n">NlhPot</span> <span class="n">pot</span><span class="p">;</span>
@@ -2911,12 +2694,12 @@ Beyond 1.5 Angstrom the table values are exactly zero.</p>
 </span><span data-line="20">    <span class="k">return</span> <span class="n">out</span><span class="p">.</span><span class="n">energy</span><span class="p">;</span>
 </span><span data-line="21">  <span class="p">};</span>
 </span><span data-line="22">
-</span><span data-line="23">  <span class="n">std</span><span class="o">::</span><span class="n">printf</span><span class="p">(</span><span class="s">&quot;O-H distance (Angstrom), energy (eV), &quot;</span>
-</span><span data-line="24">              <span class="s">&quot;force on H (eV/Angstrom)</span><span class="se">\n</span><span class="s">&quot;</span><span class="p">);</span>
+</span><span data-line="23">  <span class="n">std</span><span class="o">::</span><span class="n">printf</span><span class="p">(</span><span class="s">"O-H distance (Angstrom), energy (eV), "</span>
+</span><span data-line="24">              <span class="s">"force on H (eV/Angstrom)</span><span class="se">\n</span><span class="s">"</span><span class="p">);</span>
 </span><span data-line="25">  <span class="k">for</span> <span class="p">(</span><span class="kt">double</span> <span class="nl">r</span> <span class="p">:</span> <span class="n">distances</span><span class="p">)</span> <span class="p">{</span>
 </span><span data-line="26">    <span class="kt">double</span> <span class="n">fx</span> <span class="o">=</span> <span class="mf">0.0</span><span class="p">;</span>
 </span><span data-line="27">    <span class="k">const</span> <span class="kt">double</span> <span class="n">e</span> <span class="o">=</span> <span class="n">energy_and_force</span><span class="p">(</span><span class="n">r</span><span class="p">,</span> <span class="o">&amp;</span><span class="n">fx</span><span class="p">);</span>
-</span><span data-line="28">    <span class="n">std</span><span class="o">::</span><span class="n">printf</span><span class="p">(</span><span class="s">&quot;%.2f  %.6e  %.6e</span><span class="se">\n</span><span class="s">&quot;</span><span class="p">,</span> <span class="n">r</span><span class="p">,</span> <span class="n">e</span><span class="p">,</span> <span class="n">fx</span><span class="p">);</span>
+</span><span data-line="28">    <span class="n">std</span><span class="o">::</span><span class="n">printf</span><span class="p">(</span><span class="s">"%.2f  %.6e  %.6e</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span> <span class="n">r</span><span class="p">,</span> <span class="n">e</span><span class="p">,</span> <span class="n">fx</span><span class="p">);</span>
 </span><span data-line="29">  <span class="p">}</span>
 </span><span data-line="30">
 </span><span data-line="31">  <span class="kt">double</span> <span class="n">fx</span> <span class="o">=</span> <span class="mf">0.0</span><span class="p">;</span>
@@ -2925,7 +2708,7 @@ Beyond 1.5 Angstrom the table values are exactly zero.</p>
 </span><span data-line="34">  <span class="k">const</span> <span class="kt">double</span> <span class="n">ep</span> <span class="o">=</span> <span class="n">energy_and_force</span><span class="p">(</span><span class="mf">1.2</span> <span class="o">+</span> <span class="n">h</span><span class="p">,</span> <span class="o">&amp;</span><span class="n">unused</span><span class="p">);</span>
 </span><span data-line="35">  <span class="k">const</span> <span class="kt">double</span> <span class="n">em</span> <span class="o">=</span> <span class="n">energy_and_force</span><span class="p">(</span><span class="mf">1.2</span> <span class="o">-</span> <span class="n">h</span><span class="p">,</span> <span class="o">&amp;</span><span class="n">unused</span><span class="p">);</span>
 </span><span data-line="36">  <span class="n">energy_and_force</span><span class="p">(</span><span class="mf">1.2</span><span class="p">,</span> <span class="o">&amp;</span><span class="n">fx</span><span class="p">);</span>
-</span><span data-line="37">  <span class="n">std</span><span class="o">::</span><span class="n">printf</span><span class="p">(</span><span class="s">&quot;analytic force %.6e, central difference %.6e</span><span class="se">\n</span><span class="s">&quot;</span><span class="p">,</span> <span class="n">fx</span><span class="p">,</span>
+</span><span data-line="37">  <span class="n">std</span><span class="o">::</span><span class="n">printf</span><span class="p">(</span><span class="s">"analytic force %.6e, central difference %.6e</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span> <span class="n">fx</span><span class="p">,</span>
 </span><span data-line="38">              <span class="o">-</span><span class="p">(</span><span class="n">ep</span> <span class="o">-</span> <span class="n">em</span><span class="p">)</span> <span class="o">/</span> <span class="p">(</span><span class="mf">2.0</span> <span class="o">*</span> <span class="n">h</span><span class="p">));</span>
 </span><span data-line="39">  <span class="k">return</span> <span class="mi">0</span><span class="p">;</span>
 </span><span data-line="40"><span class="p">}</span>
@@ -2943,7 +2726,7 @@ Beyond 1.5 Angstrom the table values are exactly zero.</p>
 </div>
 </section>
 <section id="id30">
-<h3>Literature<a class="headerlink" href="#id30" title="Link to this heading">¶</a></h3>
+<h3>Literature<a class="headerlink" href="#id30" title="Link to this heading">#</a></h3>
 <p>No paper of Rohit Goswami that was checked for this page uses this surface.</p>
 <ul class="simple">
 <li><p>Kabylda, Brünig, Gallegos, Frank, Moerman, Unke, Chmiela, Müller, Tkatchenko,
@@ -2964,9 +2747,9 @@ This tree does not name a table of the paper for it.</p></li>
 </section>
 </section>
 <section id="lrsum-sum-of-potential-summands">
-<h2><code class="docutils literal notranslate"><span class="pre">LrSum</span></code> Sum of potential summands<a class="headerlink" href="#lrsum-sum-of-potential-summands" title="Link to this heading">¶</a></h2>
+<h2><code class="docutils literal notranslate"><span class="pre">LrSum</span></code> Sum of potential summands<a class="headerlink" href="#lrsum-sum-of-potential-summands" title="Link to this heading">#</a></h2>
 <section id="id31">
-<h3>What it is and how to reach it<a class="headerlink" href="#id31" title="Link to this heading">¶</a></h3>
+<h3>What it is and how to reach it<a class="headerlink" href="#id31" title="Link to this heading">#</a></h3>
 <p><code class="docutils literal notranslate"><span class="pre">rgpot::lr::SumPot</span></code> adds the energies, forces and stresses of any number of
 child potentials evaluated on the same <code class="docutils literal notranslate"><span class="pre">ForceInput</span></code>.
 Use it to put electrostatics, dispersion and repulsion next to each other, or to
@@ -2981,7 +2764,7 @@ name.
 combination.</p>
 </section>
 <section id="id32">
-<h3>Functional form<a class="headerlink" href="#id32" title="Link to this heading">¶</a></h3>
+<h3>Functional form<a class="headerlink" href="#id32" title="Link to this heading">#</a></h3>
 <ul class="simple">
 <li><p><code class="docutils literal notranslate"><span class="pre">E</span> <span class="pre">=</span> <span class="pre">sum_t</span> <span class="pre">E_t</span></code>, <code class="docutils literal notranslate"><span class="pre">F</span> <span class="pre">=</span> <span class="pre">sum_t</span> <span class="pre">F_t</span></code>, variance <code class="docutils literal notranslate"><span class="pre">sum_t</span> <span class="pre">var_t</span></code>.</p></li>
 <li><p>The stress is the sum of the stresses of the terms, and <code class="docutils literal notranslate"><span class="pre">has_stress</span></code> is 1 only
@@ -2997,15 +2780,15 @@ Other terms, and terms added later, keep their own lists.</p></li>
 </ul>
 </section>
 <section id="id33">
-<h3>Parameters<a class="headerlink" href="#id33" title="Link to this heading">¶</a></h3>
+<h3>Parameters<a class="headerlink" href="#id33" title="Link to this heading">#</a></h3>
 <p><code class="docutils literal notranslate"><span class="pre">SumPot</span></code> has no numeric parameters.
 The terms are added with
 <code class="docutils literal notranslate"><span class="pre">add(std::unique_ptr&lt;PotentialBase&gt;)</span></code>, which throws <code class="docutils literal notranslate"><span class="pre">std::invalid_argument</span></code> for
 a null term.
-Units are those of the terms: eV, eV/Angstrom and eV/Angstrom<sup>3</sup>.</p>
+Units are those of the terms: eV, eV/Angstrom and eV/Angstrom^3.</p>
 </section>
 <section id="id34">
-<h3>Example<a class="headerlink" href="#id34" title="Link to this heading">¶</a></h3>
+<h3>Example<a class="headerlink" href="#id34" title="Link to this heading">#</a></h3>
 <p>The program sums a Coulomb term (default <code class="docutils literal notranslate"><span class="pre">Ewald</span></code>, 20 Angstrom cell), the default
 <code class="docutils literal notranslate"><span class="pre">QDO</span></code> dispersion and the <code class="docutils literal notranslate"><span class="pre">NLH</span></code> repulsion for two water molecules, and compares
 the energy of the sum with the three terms evaluated one by one.
@@ -3016,10 +2799,10 @@ All three terms report a stress, so the sum does too.</p>
 </span><span data-line="2"><span class="cp">#include</span> <span class="cpf">&lt;memory&gt;</span>
 </span><span data-line="3"><span class="cp">#include</span> <span class="cpf">&lt;vector&gt;</span>
 </span><span data-line="4">
-</span><span data-line="5"><span class="cp">#include</span> <span class="cpf">&quot;rgpot/LongRange/Dispersion.hpp&quot;</span>
-</span><span data-line="6"><span class="cp">#include</span> <span class="cpf">&quot;rgpot/LongRange/Electro.hpp&quot;</span>
-</span><span data-line="7"><span class="cp">#include</span> <span class="cpf">&quot;rgpot/LongRange/Nlh.hpp&quot;</span>
-</span><span data-line="8"><span class="cp">#include</span> <span class="cpf">&quot;rgpot/LongRange/SumPot.hpp&quot;</span>
+</span><span data-line="5"><span class="cp">#include</span> <span class="cpf">"rgpot/LongRange/Dispersion.hpp"</span>
+</span><span data-line="6"><span class="cp">#include</span> <span class="cpf">"rgpot/LongRange/Electro.hpp"</span>
+</span><span data-line="7"><span class="cp">#include</span> <span class="cpf">"rgpot/LongRange/Nlh.hpp"</span>
+</span><span data-line="8"><span class="cp">#include</span> <span class="cpf">"rgpot/LongRange/SumPot.hpp"</span>
 </span><span data-line="9">
 </span><span data-line="10"><span class="k">namespace</span> <span class="p">{</span>
 </span><span data-line="11">
@@ -3064,13 +2847,13 @@ All three terms report a stress, so the sum does too.</p>
 </span><span data-line="50">  <span class="n">out</span><span class="p">.</span><span class="n">F</span> <span class="o">=</span> <span class="n">forces</span><span class="p">;</span>
 </span><span data-line="51">  <span class="n">sum</span><span class="p">.</span><span class="n">forceImpl</span><span class="p">(</span><span class="n">in</span><span class="p">,</span> <span class="o">&amp;</span><span class="n">out</span><span class="p">);</span>
 </span><span data-line="52">
-</span><span data-line="53">  <span class="n">std</span><span class="o">::</span><span class="n">printf</span><span class="p">(</span><span class="s">&quot;terms in the sum: %zu</span><span class="se">\n</span><span class="s">&quot;</span><span class="p">,</span> <span class="n">sum</span><span class="p">.</span><span class="n">size</span><span class="p">());</span>
-</span><span data-line="54">  <span class="n">std</span><span class="o">::</span><span class="n">printf</span><span class="p">(</span><span class="s">&quot;Coulomb    %.6f eV</span><span class="se">\n</span><span class="s">&quot;</span><span class="p">,</span> <span class="n">e_coulomb</span><span class="p">);</span>
-</span><span data-line="55">  <span class="n">std</span><span class="o">::</span><span class="n">printf</span><span class="p">(</span><span class="s">&quot;dispersion %.6f eV</span><span class="se">\n</span><span class="s">&quot;</span><span class="p">,</span> <span class="n">e_dispersion</span><span class="p">);</span>
-</span><span data-line="56">  <span class="n">std</span><span class="o">::</span><span class="n">printf</span><span class="p">(</span><span class="s">&quot;NLH        %.6f eV</span><span class="se">\n</span><span class="s">&quot;</span><span class="p">,</span> <span class="n">e_nlh</span><span class="p">);</span>
-</span><span data-line="57">  <span class="n">std</span><span class="o">::</span><span class="n">printf</span><span class="p">(</span><span class="s">&quot;sum of the three  %.6f eV</span><span class="se">\n</span><span class="s">&quot;</span><span class="p">,</span> <span class="n">e_coulomb</span> <span class="o">+</span> <span class="n">e_dispersion</span> <span class="o">+</span> <span class="n">e_nlh</span><span class="p">);</span>
-</span><span data-line="58">  <span class="n">std</span><span class="o">::</span><span class="n">printf</span><span class="p">(</span><span class="s">&quot;SumPot energy     %.6f eV</span><span class="se">\n</span><span class="s">&quot;</span><span class="p">,</span> <span class="n">out</span><span class="p">.</span><span class="n">energy</span><span class="p">);</span>
-</span><span data-line="59">  <span class="n">std</span><span class="o">::</span><span class="n">printf</span><span class="p">(</span><span class="s">&quot;SumPot stress reported: %s</span><span class="se">\n</span><span class="s">&quot;</span><span class="p">,</span> <span class="n">out</span><span class="p">.</span><span class="n">has_stress</span> <span class="o">?</span> <span class="s">&quot;yes&quot;</span> <span class="o">:</span> <span class="s">&quot;no&quot;</span><span class="p">);</span>
+</span><span data-line="53">  <span class="n">std</span><span class="o">::</span><span class="n">printf</span><span class="p">(</span><span class="s">"terms in the sum: %zu</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span> <span class="n">sum</span><span class="p">.</span><span class="n">size</span><span class="p">());</span>
+</span><span data-line="54">  <span class="n">std</span><span class="o">::</span><span class="n">printf</span><span class="p">(</span><span class="s">"Coulomb    %.6f eV</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span> <span class="n">e_coulomb</span><span class="p">);</span>
+</span><span data-line="55">  <span class="n">std</span><span class="o">::</span><span class="n">printf</span><span class="p">(</span><span class="s">"dispersion %.6f eV</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span> <span class="n">e_dispersion</span><span class="p">);</span>
+</span><span data-line="56">  <span class="n">std</span><span class="o">::</span><span class="n">printf</span><span class="p">(</span><span class="s">"NLH        %.6f eV</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span> <span class="n">e_nlh</span><span class="p">);</span>
+</span><span data-line="57">  <span class="n">std</span><span class="o">::</span><span class="n">printf</span><span class="p">(</span><span class="s">"sum of the three  %.6f eV</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span> <span class="n">e_coulomb</span> <span class="o">+</span> <span class="n">e_dispersion</span> <span class="o">+</span> <span class="n">e_nlh</span><span class="p">);</span>
+</span><span data-line="58">  <span class="n">std</span><span class="o">::</span><span class="n">printf</span><span class="p">(</span><span class="s">"SumPot energy     %.6f eV</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span> <span class="n">out</span><span class="p">.</span><span class="n">energy</span><span class="p">);</span>
+</span><span data-line="59">  <span class="n">std</span><span class="o">::</span><span class="n">printf</span><span class="p">(</span><span class="s">"SumPot stress reported: %s</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span> <span class="n">out</span><span class="p">.</span><span class="n">has_stress</span> <span class="o">?</span> <span class="s">"yes"</span> <span class="o">:</span> <span class="s">"no"</span><span class="p">);</span>
 </span><span data-line="60">  <span class="k">return</span> <span class="mi">0</span><span class="p">;</span>
 </span><span data-line="61"><span class="p">}</span>
 </span></pre></div>
@@ -3086,7 +2869,7 @@ All three terms report a stress, so the sum does too.</p>
 </div>
 </section>
 <section id="id35">
-<h3>Literature<a class="headerlink" href="#id35" title="Link to this heading">¶</a></h3>
+<h3>Literature<a class="headerlink" href="#id35" title="Link to this heading">#</a></h3>
 <p>No paper of Rohit Goswami that was checked for this page uses this surface.
 The sum is a software construct with no parameter set, and no paper defines it.
 The terms it combines are cited under <code class="docutils literal notranslate"><span class="pre">LrCoulomb</span></code>, <code class="docutils literal notranslate"><span class="pre">LrDispersion</span></code> and <code class="docutils literal notranslate"><span class="pre">LrNlh</span></code>.</p>
@@ -3119,71 +2902,24 @@ The terms it combines are cited under <code class="docutils literal notranslate"
 </div>
 <footer class="sy-foot">
   <div class="sy-foot-inner sy-container mx-auto">
-    
-    <div
-      style="
-        display: flex;
-        flex-direction: column;
-        align-items: center;
-        justify-content: center;
-        gap: 0.5rem;
-        margin-bottom: 1.5rem;
-        color: var(--sy-c-text-weak);
-        font-size: 0.9em;
-      "
-    >
-      <div
-        style="
-          display: flex;
-          flex-wrap: wrap;
-          justify-content: center;
-          gap: 1rem;
-          align-items: center;
-        "
-      >
-
-        
-        <span style="display: inline-flex; align-items: center; gap: 0.3em">
-          <svg
-            xmlns="http://www.w3.org/2000/svg"
-            width="1em"
-            height="1em"
-            viewBox="0 0 24 24"
-            fill="currentColor"
-            aria-hidden="true"
-          >
-            <path d="M7,20H4V4h3V20z M14,20h-3V12h3V20z M21,20h-3V8h3V20z" />
-          </svg>
-          <span
-            >Analytics by
-            <a
-              href="https://antics.turtletech.us/"
-              target="_blank"
-              rel="noopener noreferrer"
-              style="color: inherit; text-decoration: underline"
-              >antics</a>
-            ></span
-          >
-        </span>
-
-        
-        <span style="display: inline-flex; align-items: center; gap: 0.3em">
-          <span>provided by</span>
-          <span style="display: inline-flex; align-items: center; gap: 0.3em">
-            <svg xmlns="http://www.w3.org/2000/svg" width="1.4em" height="1.4em" viewBox="0 0 64 64" aria-hidden="true"><g fill-rule="evenodd"><ellipse cx="32" cy="11" fill="#80D25B" rx="7" ry="9"/><path fill="#80D25B" d="M20.3,46c0,0-3.2,9.9.3,13.8c3.5,3.9 6.1,3.4 6.1-6C26.8,44.3 20.3,46 20.3,46Z"/><path fill="#80D25B" d="M38.3,46c0,0-3.2,9.9.4,13.8c3.5,3.9 6.1,3.4 6.1-6C44.8,44.3 38.3,46 38.3,46Z" transform="matrix(-1 0 0 1 81.8 0)"/><path fill="#80D25B" d="M20.6,21.2c0,0-6.7-5.8-10.5-5.2C6.2,16.7 6,22.2 6,24c0,1.8 1.8,13.3 3.8,12.5c2-0.8 4-8.5 4-8.5c1.9,2.3 4.8,2.5 4.8,2.5L20.6,21.2Z"/><path fill="#80D25B" d="M57.6,21.2c0,0-6.6-5.8-10.5-5.2C43.2,16.7 43,22.2 43,24c0,1.8 1.8,13.3 3.8,12.5c2-0.8 4-8.5 4-8.5c1.9,2.3 4.8,2.5 4.8,2.5L57.6,21.2Z" transform="matrix(-1 0 0 1 100.623 0)"/><path fill="#BD7575" stroke="#595959" stroke-linecap="round" stroke-width="2" d="M32,53C40.8,53 48,44.5 48,34C48,23.5 46.7,17 32,17C17.3,17 16,23.5 16,34C16,44.5 23.2,53 32,53Z"/><polygon fill="#BD7575" stroke="#595959" stroke-linecap="round" stroke-width="2" points="32 22 38.9 26 38.9 34 32 38 25.1 34 25.1 26"/><path stroke="#595959" stroke-linecap="round" stroke-width="2" d="M30,8C28.9,8 28,8.9 28,10"/><path stroke="#595959" stroke-linecap="round" stroke-width="2" d="M36,8C34.9,8 34,8.9 34,10" transform="matrix(-1 0 0 1 70 0)"/><path stroke="#595959" stroke-linecap="round" stroke-width="2" d="M32.1,38.2L32.1,52.4M32,21.7L32,17M25.2,26L17.7,23.1M25.1,34.2L16.8,38.9"/><path stroke="#595959" stroke-linecap="round" stroke-width="2" d="M46.2,26L38.7,23.1" transform="matrix(-1 0 0 1 84.951 0)"/><path stroke="#595959" stroke-linecap="round" stroke-width="2" d="M47.1,34.2L38.8,38.9" transform="matrix(-1 0 0 1 85.891 0)"/></g></svg>
-            <a
-              href="https://turtletech.us/"
-              target="_blank"
-              rel="noopener noreferrer"
-              style="color: inherit; text-decoration: underline"
-              >TurtleTech ehf</a
-            >
-          </span>
-        </span>
-      </div>
-    </div>
-
-    
+    <div class="meerkat-services" role="group" aria-label="Reading, citations and statistics">
+  <a href="https://antics.turtletech.us/share/058eb67a-cc74-400e-ae83-7a2acba6e487">
+    <img src="../_static/badges/antics-badge.svg" alt="Stats by Antics" width="172" height="36" loading="lazy">
+  </a>
+  <a href="../stats.html">
+    <img src="../_static/badges/meerkat-badge.svg" alt="Tracked with Meerkat" width="188" height="36" loading="lazy">
+  </a>
+  <a href="../citing.html">
+    <img src="../_static/badges/ookcite-badge.svg" alt="Cite with OokCite" width="172" height="36" loading="lazy">
+  </a>
+  <a href="https://snapper.turtletech.us/community/">
+    <img src="../_static/badges/snapper-badge.svg" alt="Read with Snapper" width="172" height="36" loading="lazy">
+  </a>
+  <button type="button" class="sembr-toggle" aria-pressed="false">
+    One sentence per line <span class="sembr-state">off</span>
+  </button>
+  <a class="service-provider" href="https://turtletech.us/">TurtleTech ehf</a>
+</div>
     <div class="sy-foot-reserved md:flex justify-between items-center">
       <div class="sy-foot-copyright"><p>2025--present, rgpot developers</p>
   
@@ -3194,17 +2930,22 @@ The terms it combines are cited under <code class="docutils literal notranslate"
     
     <a href="https://shibuya.lepture.com">Shibuya theme</a>.
   </p>
-</div> <div class="sy-foot-socials">
-<a href="https://github.com/OmniPotentRPC/rgpot" aria-label="GitHub">
-  <iconify-icon icon="simple-icons:github"></iconify-icon>
-</a></div>
+</div>
+      <div class="sy-foot-socials">
+  <a href="https://github.com/OmniPotentRPC/rgpot" aria-label="GitHub">
+    <iconify-icon icon="simple-icons:github"></iconify-icon>
+  </a></div>
     </div>
   </div>
 </footer>
-      <script src="../_static/documentation_options.js?v=e55a5be6"></script>
-      <script src="../_static/doctools.js?v=9a2dae69"></script>
-      <script src="../_static/sphinx_highlight.js?v=dc90522c"></script>
-      <script src="../_static/target-highlight.js?v=df7d332b"></script>
-      <script src="../_static/shibuya.js?v=cac61aee"></script>
-      <script async="async" src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script></body>
+      <script src="../_static/documentation_options.js?v=3304f9e4"></script>
+      <script src="../_static/doctools.js?v=fd6eb6e6"></script>
+      <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
+      <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
+      <script src="../_static/copybutton.js?v=fc97db16"></script>
+      <script src="../_static/target-highlight.js?v=c67b1dd8"></script>
+      <script data-sd-tabs-storage-prefix="sphinx-design-tab-id-" src="../_static/design-tabs.js?v=fcb327ea"></script>
+      <script defer="defer" src="../_static/meerkat-events.js?v=51b12565"></script>
+      <script src="../_static/shibuya.js?v=50760d75"></script>
+      <script defer="defer" src="https://cdn.jsdelivr.net/npm/mathjax@4/tex-mml-chtml.js"></script></body>
 </html>

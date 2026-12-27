@@ -37,7 +37,7 @@ The CH5 2008 surface (H + CH4) of potlibc, ``ch52008``. :ref:`More...<details-cl
 	
 		void :target:`forceImpl<doxid-classrgpot_1_1_c_b_e_pot_1ab1dfbaf4e6f0e3fe5fbd027536c21beb>`(const :ref:`ForceInput<doxid-structrgpot_1_1_force_input>`& in, :ref:`ForceOut<doxid-structrgpot_1_1_force_out>`* out) const;
 		void :target:`forceBatchImpl<doxid-classrgpot_1_1_c_b_e_pot_1a405faf7153a10e49dab63967359f6987>`(const :ref:`ForceBatch<doxid-structrgpot_1_1_force_batch>`& batch) const;
-		virtual void :ref:`hessianVectorImpl<doxid-classrgpot_1_1_c_b_e_pot_1a9319dfc29c010ee88c707f35a616fd67>`(const :ref:`ForceInput<doxid-structrgpot_1_1_force_input>`&, const double*, double*) const;
+		virtual void :ref:`hessianVectorImpl<doxid-classrgpot_1_1_c_b_e_pot_1a9319dfc29c010ee88c707f35a616fd67>`(const :ref:`ForceInput<doxid-structrgpot_1_1_force_input>`& in, const double* direction, double* product) const;
 		virtual int :ref:`maxJetOrder<doxid-classrgpot_1_1_c_b_e_pot_1a10edca7c3c666ac71a5fe3d68a3aea73>`() const;
 		virtual :ref:`DerivativeReport<doxid-structrgpot_1_1_derivative_report>` :ref:`gradientJet<doxid-classrgpot_1_1_c_b_e_pot_1a6e9c8cecedf6e8881a3ac320b62ce46f>`(std::size_t systems, std::size_t nAtoms, const double* positions, const int* atomicNrs, const double* boxes, const double* directions, int order, double* jet) const;
 		virtual :ref:`PotCaps<doxid-structrgpot_1_1_pot_caps>` :ref:`caps<doxid-classrgpot_1_1_c_b_e_pot_1a08123cb85ef94d36e37588680b52a329>`() const;
@@ -73,7 +73,7 @@ Methods
 .. ref-code-block:: cpp
 	:class: doxyrest-title-code-block
 
-	virtual void hessianVectorImpl(const :ref:`ForceInput<doxid-structrgpot_1_1_force_input>`&, const double*, double*) const
+	virtual void hessianVectorImpl(const :ref:`ForceInput<doxid-structrgpot_1_1_force_input>`& in, const double* direction, double* product) const
 
 Exact energy-Hessian product. Implementations advertising ``:ref:`caps() <doxid-classrgpot_1_1_c_b_e_pot_1a08123cb85ef94d36e37588680b52a329>`.analyticHvp`` override this hook; callers guarantee that the direction and output buffers (``3 * in.nAtoms`` doubles each) do not overlap.
 

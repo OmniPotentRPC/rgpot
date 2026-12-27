@@ -1,3 +1,5 @@
+.. Written by meerkat from cpp_api.org
+
 
 
 C++ API
@@ -385,7 +387,7 @@ Inputs
     none.
 
 Units
-    eV/Angstrom\ :sup:`3`\ for built-in potentials.
+    eV/Angstrom^3 for built-in potentials.
 
 Outputs
     a pointer to nine row-major Cauchy-stress components.
@@ -502,7 +504,7 @@ Inputs
     ``path``, a funcfl, setfl or Finnis-Sinclair table; ``format``, one of
     ``RGPOT_EAM_TABLE_AUTO``, ``RGPOT_EAM_TABLE_FUNCFL``,
     ``RGPOT_EAM_TABLE_SETFL`` and ``RGPOT_EAM_TABLE_FINNIS_SINCLAIR``; ``periodic``,
-    nearest image on the cell or a free cluster.
+    every image inside the cutoff, or a free cluster.
 
 Units
     positions and cell in Angstrom, energy in eV, forces in eV per
@@ -520,8 +522,8 @@ Errors
     message starting ``invalid parameter: EAM table:`` when the core returns NULL:
     an empty ``path``, an unknown ``format``, a file that cannot be opened or is not a
     table of that format.
-    A calculation on a cell whose face spacing is not above twice the cutoff
-    throws the same status from ``calculate``.
+    A calculation on a periodic cell with no volume throws the same status from
+    ``calculate``.
 
 ``rgpot::PotentialHandle::calculate``
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -614,7 +616,7 @@ Inputs
 
 Units
     ``step`` in the length unit of the positions; the product is the
-    Hessian (energy per length squared, eV/Angstrom\ :sup:`2`\ for the built-in potentials)
+    Hessian (energy per length squared, eV/Angstrom^2 for the built-in potentials)
     times ``direction``.
 
 Outputs
@@ -632,7 +634,7 @@ Errors
     with neither give "invalid parameter"; a failing force callback gives the
     category of its status.
     The vector overload throws ``rgpot::Error`` ("invalid parameter: direction must
-    hold 3 \* n\ :sub:`atoms`\ values") when ``direction.size()`` is not 3\*n.
+    hold 3 \* n\_atoms values") when ``direction.size()`` is not 3\*n.
 
 With ``RGPOT_HVP_FORWARD``, k products at one geometry make k+1 force calls.
 
@@ -650,12 +652,12 @@ With ``RGPOT_HVP_FORWARD``, k products at one geometry make k+1 force calls.
 
 Inputs
     ``input``, the geometry;
-    ``hessian_out``, room for (3\*n)\ :sup:`2`\ doubles; ``scheme``, one of ``RGPOT_HESSIAN_ANALYTIC``, ``RGPOT_HESSIAN_AD``, ``RGPOT_HESSIAN_EXACT`` and ``RGPOT_HESSIAN_CENTRAL``, with no default; ``step``, the central displacement, where 0 selects ``RGPOT_HVP_DEFAULT_STEP``;
+    ``hessian_out``, room for (3\*n)^2 doubles; ``scheme``, one of ``RGPOT_HESSIAN_ANALYTIC``, ``RGPOT_HESSIAN_AD``, ``RGPOT_HESSIAN_EXACT`` and ``RGPOT_HESSIAN_CENTRAL``, with no default; ``step``, the central displacement, where 0 selects ``RGPOT_HVP_DEFAULT_STEP``;
     ``scheme_used``, ``nullptr`` or writable.
 
 Units
     ``step`` in the length unit of the positions; the Hessian in energy per
-    length squared, eV/Angstrom\ :sup:`2`\ for the built-in potentials.
+    length squared, eV/Angstrom^2 for the built-in potentials.
 
 Outputs
     the dense Hessian, row-major with coordinate 3i+k for axis k of
@@ -983,8 +985,8 @@ Outputs
 Errors
     none.
 
-include/rgpot/rpc\ :sub:`client.hpp`\
-~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+include/rgpot/rpc\_client.hpp
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 The class is declared only when ``RGPOT_HAS_RPC`` is defined.
 
@@ -1131,7 +1133,7 @@ Inputs
     ``in``, a geometry of ``in.nAtoms`` atoms.
 
 Units
-    the energy Hessian, eV/Angstrom\ :sup:`2`\ when the coordinates are in
+    the energy Hessian, eV/Angstrom^2 when the coordinates are in
     Angstrom.
 
 Outputs
@@ -1304,7 +1306,7 @@ Inputs
 
 Units
     those of ``Derived``; built-in potentials take Angstrom and write eV,
-    eV/Angstrom and, for stress, eV/Angstrom\ :sup:`3`\.
+    eV/Angstrom and, for stress, eV/Angstrom^3.
 
 Outputs
     ``out->F``, 3\*n force doubles row-major; ``out->energy``;
@@ -1431,7 +1433,7 @@ Inputs
 
 Units
     ``F`` in the force unit of the potential
-    (eV/Angstrom for the built-in potentials); ``energy`` in its energy unit (eV); ``stress`` in energy per length cubed (eV/Angstrom\ :sup:`3`\);
+    (eV/Angstrom for the built-in potentials); ``energy`` in its energy unit (eV); ``stress`` in energy per length cubed (eV/Angstrom^3);
     ``variance`` as the potential reports it.
 
 Outputs
@@ -1477,7 +1479,7 @@ Inputs
     Sutton-Chen, tabulated EAM and MEAM.
 
 Units
-    the published tensor is eV/Angstrom\ :sup:`3`\ when the potential uses those
+    the published tensor is eV/Angstrom^3 when the potential uses those
     units.
     The six Voigt slots are xx, yy, zz, yz, xz, xy.
 
@@ -1496,8 +1498,8 @@ Kernel authors accumulate with ``pair``, ``bond`` or ``cartesian``, then call
 ``publish``.
 A force-only call does none of that work.
 
-CppCore/rgpot/pot\ :sub:`caps.hpp`\
-~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+CppCore/rgpot/pot\_caps.hpp
+~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 ``rgpot::Reentrancy``
 ^^^^^^^^^^^^^^^^^^^^^
@@ -1541,8 +1543,8 @@ Errors
 
 ``rgpot::PotentialBase::caps`` returns this struct.
 
-CppCore/rgpot/pot\ :sub:`types.hpp`\
-~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+CppCore/rgpot/pot\_types.hpp
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 ``rgpot::PotType``
 ^^^^^^^^^^^^^^^^^^
@@ -1564,8 +1566,8 @@ Outputs
     ``CoupledProtonWell``, ``CBE``, ``D2``, ``D2Cpmd``, numbered in that order.
     ``MEAM``, ``ORCA``, ``Engine`` and ``ORCAC`` follow ``D2Cpmd``, ``LepsCollinear`` follows
     ``ORCAC``, ``QMC`` follows ``LepsCollinear``, ``Buckingham`` follows ``QMC``, ``Born``
-    follows ``Buckingham``, ``Mie`` follows ``Born``, and ``StillingerWeber`` follows
-    ``Mie``.
+    follows ``Buckingham``, ``Mie`` follows ``Born``, ``StillingerWeber`` follows ``Mie``,
+    and ``GPR`` follows ``StillingerWeber``.
 
 Errors
     none.
@@ -1697,7 +1699,7 @@ Units
     none.
 
 Outputs
-    1 after copying the calculator's communicator into ``\*comm_out``; 0
+    1 after copying the calculator's communicator into ``*comm_out``; 0
     otherwise.
 
 Errors

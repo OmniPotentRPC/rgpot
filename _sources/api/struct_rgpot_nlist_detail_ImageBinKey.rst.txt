@@ -1,0 +1,27 @@
+.. index:: pair: struct; rgpot::nlist::detail::ImageBinKey
+.. _doxid-structrgpot_1_1nlist_1_1detail_1_1_image_bin_key:
+
+struct rgpot::nlist::detail::ImageBinKey
+========================================
+
+.. toctree::
+	:hidden:
+
+
+
+
+.. ref-code-block:: cpp
+	:class: doxyrest-overview-code-block
+
+	
+	struct ImageBinKey {
+		// fields
+	
+		int :target:`x<doxid-structrgpot_1_1nlist_1_1detail_1_1_image_bin_key_1a9f963becbff2c97dec4fc0bd736d7d35>` = 0;
+		int :target:`y<doxid-structrgpot_1_1nlist_1_1detail_1_1_image_bin_key_1ab813490bf557b14324f97f332e4f186d>` = 0;
+		int :target:`z<doxid-structrgpot_1_1nlist_1_1detail_1_1_image_bin_key_1aa649810eb347299ad6b19222d1cc9430>` = 0;
+
+		// methods
+	
+		bool :target:`operator==<doxid-structrgpot_1_1nlist_1_1detail_1_1_image_bin_key_1a7486dcf69867b8627db6def74d7e786d>`(const ImageBinKey& other) const;
+	};

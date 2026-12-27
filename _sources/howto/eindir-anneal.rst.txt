@@ -1,11 +1,13 @@
+.. Written by meerkat from eindir-anneal.org
+
 
 
 rgpot Potentials as eindir Objectives
 -------------------------------------
 
 This guide shows how an rgpot potential becomes an
-`eindir <https://github.com/HaoZeke/eindir>`_ objective and how
-`anneal <https://github.com/HaoZeke/anneal>`_ then minimizes it.
+`eindir <https://github.com/HaoZeke/eindir>`__ objective and how
+`anneal <https://github.com/HaoZeke/anneal>`__ then minimizes it.
 The three projects share one contract, eindir's ``Objective``. rgpot produces
 objectives and anneal consumes them, with no direct dependency between the two.
 

@@ -1,3 +1,5 @@
+.. Written by meerkat from ipi_driver.org
+
 
 
 i-PI driver client
@@ -45,7 +47,7 @@ Units
     Above 0 it turns on the central-difference virial for a stress-free kernel.
     ``request_stress`` asks the main evaluation for the Cauchy stress.
     The default leaves that call force-only, so a potential that refuses stress
-    can still return energy and the stress\ :sub:`step`\ fallback can run.
+    can still return energy and the stress\_step fallback can run.
     The central-difference probes stay force-only either way.
     The rgpot-ipi-driver program sets the flag from the potential's stress
     capability.
@@ -56,7 +58,7 @@ Outputs
 Errors
     ``IPIDriver`` throws ``std::invalid_argument`` for these values.
     An empty species list or an atomic number outside 1 to 118.
-    More atoms than the protocol limit of 10\ :sup:`7`\.
+    More atoms than the protocol limit of 10^7.
     An address without a ``unix:`` or ``tcp:`` prefix, or an empty UNIX address.
     A UNIX name containing ``/``, or a path too long for the socket address.
     A missing, out-of-range or zero port.
@@ -82,7 +84,7 @@ Inputs
 
 Units
     the evaluation sees Angstrom, with the cell vectors as rows.
-    It returns eV, eV/Angstrom and any Cauchy stress in eV/Angstrom\ :sup:`3`\.
+    It returns eV, eV/Angstrom and any Cauchy stress in eV/Angstrom^3.
     The driver sends hartree, hartree/bohr and the virial ``-sigma V`` in hartree.
 
 Outputs
@@ -173,7 +175,7 @@ Errors
     The same on a timeout.
     The same on a disconnect inside a message (``i-PI server disconnected``).
     The same on an unexpected header.
-    The same on an ``INIT`` string length outside 0 to 2\ :sup:`20`\.
+    The same on an ``INIT`` string length outside 0 to 2^20.
     The same when an ``INIT`` string requests ``batch_size`` above 1.
     The same on a ``POSDATA`` atom count that differs from ``species``.
     The same on non-finite positions or cell values.

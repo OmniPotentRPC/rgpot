@@ -1,3 +1,5 @@
+.. Written by meerkat from external_abi.org
+
 
 
 External engine C ABI
@@ -131,7 +133,7 @@ Errors
     Angstrom)").
     Returns null and writes ``err`` when no candidate opens with all three symbols
     ("engine library was not opened: " and the reason for each candidate) or when
-    ``rgpot_engine_create`` returns null (its message, or "rgpot\ :sub:`engine`\ \ :sub:`create`\
+    ``rgpot_engine_create`` returns null (its message, or "rgpot\_engine\_create
     failed").
     Returns null and writes ``err``, without trying the next candidate, when the
     opened file cannot be identified through ``dladdr`` and ``realpath``, or when its
@@ -274,19 +276,19 @@ Inputs
     ``box9`` must not be null, also when ``n`` is 0.
 
 Units
-    ``xyz`` and ``box9`` are Angstrom, ``\*energy`` is eV and ``forces``
+    ``xyz`` and ``box9`` are Angstrom, ``*energy`` is eV and ``forces``
     eV/Angstrom.
 
 Outputs
-    returns 0 and writes ``\*energy`` and the ``3 * n`` forces, row-major
+    returns 0 and writes ``*energy`` and the ``3 * n`` forces, row-major
     like ``xyz``.
     The variance the engine reports is not returned.
 
 Errors
     returns 1 and writes
-    "energy\ :sub:`forces`\ needs a potential and a geometry" for a null ``pot``, ``energy`` or ``box9``, or, when ``n > 0``, a null ``xyz``, ``atomic_numbers``
+    "energy\_forces needs a potential and a geometry" for a null ``pot``, ``energy`` or ``box9``, or, when ``n > 0``, a null ``xyz``, ``atomic_numbers``
     or ``forces``. Returns 1 and writes the message when the evaluation throws, for
-    example "rgpot\ :sub:`engine`\ \ :sub:`force`\ failed" or "rgpot\ :sub:`md`\ \ :sub:`native`\ \ :sub:`force`\ failed" when the
+    example "rgpot\_engine\_force failed" or "rgpot\_md\_native\_force failed" when the
     engine returns nonzero.
 
 Example
@@ -332,7 +334,7 @@ Generic MD sessions
 
 The
 ``rgpot_md_session_*`` interface lets any dynamics backend (OpenMM, GROMACS nblib, LAMMPS) implement one vtable in rgpot units: positions and plane/wall coordinates in Angstrom, velocities in Angstrom/ps, forces in eV/Angstrom, energies and ``kT`` in eV, ``time_step``
-in ps, ``friction`` in ps\ :sup:`-1`\, masses in amu, and the periodic box in Angstrom
+in ps, ``friction`` in ps^-1, masses in amu, and the periodic box in Angstrom
 (nine doubles, the lattice vectors as rows).
 
 A sampler such as a hyperplane, PAFI, OH-TST, Bennett-Chandler or forward-flux
@@ -360,7 +362,7 @@ Two sessions given the same states and seeds draw the same numbers.
 Constraint force
 ^^^^^^^^^^^^^^^^
 
-With a plane ``n . (x - p) = 0``, run\ :sub:`langevin`\ reports for each step the Lagrange
+With a plane ``n . (x - p) = 0``, run\_langevin reports for each step the Lagrange
 multiplier ``lambda = -(n . M^-1 F) / (n . M^-1 n)`` for the unit normal ``n`` over
 the ``3N`` coordinates and the mass matrix ``M``, in eV/Angstrom: the mean of the
 two force kicks of the step.
@@ -422,7 +424,7 @@ Inputs
     ``wall_mode`` (``RGPOT_MD_WALL_REFLECT`` or ``RGPOT_MD_WALL_REJECT``).
 
 Units
-    ``kT`` in eV, ``friction`` in ps\ :sup:`-1`\, ``time_step`` in ps, points in
+    ``kT`` in eV, ``friction`` in ps^-1, ``time_step`` in ps, points in
     Angstrom.
 
 Outputs
@@ -467,7 +469,7 @@ Units
     the returned callbacks speak rgpot units.
 
 Outputs
-    returns 0 and populates ``\*ops``, ``\*ctx``, and ``\*n_atoms``.
+    returns 0 and populates ``*ops``, ``*ctx``, and ``*n_atoms``.
 
 Errors
     returns 1 and writes ``err`` on failure.
@@ -663,12 +665,12 @@ Inputs
     ``rgpot_md_session_run_langevin`` does both.
 
 Units
-    ``kT`` in eV, ``friction`` in ps\ :sup:`-1`\, ``time_step`` in ps, positions and
+    ``kT`` in eV, ``friction`` in ps^-1, ``time_step`` in ps, positions and
     wall points in Angstrom.
 
 Outputs
     returns 0 and writes the total specular wall reflection count to
-    ``\*wall_hits`` when non-null.
+    ``*wall_hits`` when non-null.
 
 Errors
     returns 1 and writes ``err`` on invalid controls, buffer mismatch,
@@ -803,7 +805,7 @@ Inputs
     ``err=/=err_len``.
 
 Units
-    ``kT`` in eV, ``friction`` in ps\ :sup:`-1`\,
+    ``kT`` in eV, ``friction`` in ps^-1,
     ``time_step`` in ps, positions and wall points in Angstrom, ``constraint_force``
     in eV/Angstrom.
 

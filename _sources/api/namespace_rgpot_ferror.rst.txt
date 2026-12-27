@@ -46,7 +46,7 @@ Global Functions
 
 	subroutine, public set_error(character(len=*), intent(in) text)
 
-Record a failure message for the next ``rgpot_fortran_last_error``.
+Record a failure message for the next ``:ref:`rgpot_fortran_last_error <doxid-namespacergpot__ferror_1adf5356997afc2c7ec0a059f1baef0a62>```.
 
 .. index:: pair: function; clear_error
 .. _doxid-namespacergpot__ferror_1ace15f8afd8e1380c086877546ee23f19:

@@ -1,3 +1,5 @@
+.. Written by meerkat from simd.org
+
 
 
 SIMD paths and dispatch

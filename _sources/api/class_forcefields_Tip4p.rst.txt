@@ -35,8 +35,7 @@ The unit system for this potential is eV (electron volt), Angstrom, e (e charge)
 
 		// methods
 	
-		void :ref:`computeHH_O_<doxid-classforcefields_1_1_tip4p_1a02d1db71a3235c3ecc2c84bf28928d76>`(const int nAtoms, const double R[], double F[], double& U, const double b[]);
-		void :ref:`computeHH_O_<doxid-classforcefields_1_1_tip4p_1affc216d83cc6f8812e2306aec624cc4f>`(const int nAtoms, const double R[], double F[], double& U, const double b[], const bool fixed[]);
+		void :ref:`computeHH_O_<doxid-classforcefields_1_1_tip4p_1a2a8f75a66921c3be0ac7287d7d26a41e>`(const int nAtoms, const double R[], double F[], double& U, const :ref:`Cell<doxid-namespaceforcefields_1afc6c95fb58d9fc8d08acbb709e00b077>`& cell, const bool fixed[] = nullptr);
 		static char const* :ref:`getName<doxid-classforcefields_1_1_tip4p_1a950c9829272d653914cd141834038351>`();
 	};
 
@@ -90,14 +89,14 @@ Methods
 -------
 
 .. index:: pair: function; computeHH_O_
-.. _doxid-classforcefields_1_1_tip4p_1a02d1db71a3235c3ecc2c84bf28928d76:
+.. _doxid-classforcefields_1_1_tip4p_1a2a8f75a66921c3be0ac7287d7d26a41e:
 
 .. ref-code-block:: cpp
 	:class: doxyrest-title-code-block
 
-	void computeHH_O_(const int nAtoms, const double R[], double F[], double& U, const double b[])
+	void computeHH_O_(const int nAtoms, const double R[], double F[], double& U, const :ref:`Cell<doxid-namespaceforcefields_1afc6c95fb58d9fc8d08acbb709e00b077>`& cell, const bool fixed[] = nullptr)
 
-Compute the forces and the energy. The order of the atoms is very important. For this function the order is H1, H1, H2, H2, etc ... , O1, O2, etc ... The numbers are for the molecules. The suffix HH_O\_ is to reminds the ordering of the atoms. It indicates the position of the atoms of the first molecule, while the underscore marks the locations of other atoms.
+Compute the forces and the energy. The order of the atoms is very important. For this function the order is H1, H1, H2, H2, etc ... , O1, O2, etc ... The numbers are for the molecules. The suffix HH_O\_ is to reminds the ordering of the atoms. It indicates the position of the atoms of the first molecule, while the underscore marks the locations of other atoms. Two molecules interact at every periodic image within the cutoff, and a molecule with its own images. A cell face may cut a molecule. In a simulation, some atoms may be fixed (not allowed to move). The interaction of two different molecules whose atoms are all fixed is left out.
 
 .. warning::
 
@@ -131,62 +130,24 @@ Compute the forces and the energy. The order of the atoms is very important. For
 		- Potential energy.
 
 	*
-		- b
+		- cell
 
-		- Periodic boundaries.
-
-.. index:: pair: function; computeHH_O_
-.. _doxid-classforcefields_1_1_tip4p_1affc216d83cc6f8812e2306aec624cc4f:
-
-.. ref-code-block:: cpp
-	:class: doxyrest-title-code-block
-
-	void computeHH_O_(const int nAtoms, const double R[], double F[], double& U, const double b[], const bool fixed[])
-
-Compute the forces and the energy (with fixed atom optimisation). In a simulation, some atoms may be fixed (not allowed to move). Computing the interaction between two fixed atoms is useless. When the potential knows which atoms are fixed, it can avoid these useless computations.
-
-
-
-.. rubric:: Parameters:
-
-.. list-table::
-	:widths: 20 80
-
-	*
-		- nAtoms
-
-		- Number of :ref:`Atoms <doxid-class_atoms>`.
-
-	*
-		- R
-
-		- coordinates.
-
-	*
-		- F
-
-		- Forces.
-
-	*
-		- U
-
-		- Potential energy.
-
-	*
-		- b
-
-		- Periodic boundaries.
+		- :ref:`Cell <doxid-namespaceforcefields_1afc6c95fb58d9fc8d08acbb709e00b077>` vectors.
 
 	*
 		- fixed
 
-		- The length of the array must be equal to *nAtoms* in compute(). True when atom is fixed, false otherwise.
+		- One flag for each atom, in the order of the atoms. True when the atom is fixed. Null when all atoms move.
 
+	*
+		- std::invalid_argument
 
+		- for a singular cell and for a coordinate that is not finite.
 
-.. rubric:: See also:
+	*
+		- std::domain_error
 
-Check compute() for the order of the atoms.
+		- when two oxygens coincide.
 
 .. index:: pair: function; getName
 .. _doxid-classforcefields_1_1_tip4p_1a950c9829272d653914cd141834038351:

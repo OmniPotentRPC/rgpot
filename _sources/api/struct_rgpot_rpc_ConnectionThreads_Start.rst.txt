@@ -1,0 +1,22 @@
+.. index:: pair: struct; rgpot::rpc::ConnectionThreads::Start
+.. _doxid-structrgpot_1_1rpc_1_1_connection_threads_1_1_start:
+
+struct rgpot::rpc::ConnectionThreads::Start
+===========================================
+
+.. toctree::
+	:hidden:
+
+
+
+
+.. ref-code-block:: cpp
+	:class: doxyrest-overview-code-block
+
+	
+	struct Start {
+		// fields
+	
+		:ref:`ConnectionThreads<doxid-classrgpot_1_1rpc_1_1_connection_threads_1a3471e3db14123491bcc260bafa4aae83>`* :target:`threads<doxid-structrgpot_1_1rpc_1_1_connection_threads_1_1_start_1a27c4b179cadc8b20444154a5f30f752c>`;
+		int :target:`fd<doxid-structrgpot_1_1rpc_1_1_connection_threads_1_1_start_1aa359eb53b56ad8e0ddac9289b2528287>`;
+	};

@@ -1,0 +1,73 @@
+.. index:: pair: class; rgpot::nlist::ThreeBodyNeighbours
+.. _doxid-classrgpot_1_1nlist_1_1_three_body_neighbours:
+
+class rgpot::nlist::ThreeBodyNeighbours
+=======================================
+
+.. toctree::
+	:hidden:
+
+	struct_rgpot_nlist_ThreeBodyNeighbours_Image.rst
+
+Overview
+~~~~~~~~
+
+The bonds of each atom in one call of a three-body potential. :ref:`More...<details-classrgpot_1_1nlist_1_1_three_body_neighbours>`
+
+
+.. ref-code-block:: cpp
+	:class: doxyrest-overview-code-block
+
+	#include <ThreeBodyCommon.hpp>
+	
+	class ThreeBodyNeighbours {
+	public:
+		// structs
+	
+		struct :ref:`Image<doxid-structrgpot_1_1nlist_1_1_three_body_neighbours_1_1_image>`;
+
+		// construction
+	
+		:ref:`ThreeBodyNeighbours<doxid-classrgpot_1_1nlist_1_1_three_body_neighbours_1a2fe9b059f32f670a4f49ac15c0283ca8>`(:ref:`Neighbours<doxid-classrgpot_1_1nlist_1_1_neighbours>`& cells, const double* positions, std::size_t n_atoms, const double* box, double cutoff, :ref:`Mode<doxid-namespacergpot_1_1nlist_1abbe419a29b7b27849823ce4768ab8c08>` mode, :ref:`NeighborList<doxid-class_neighbor_list>`* cache, const char* kernel);
+
+		// methods
+	
+		template <typename Bond, typename AcceptFn>
+		void :ref:`collect<doxid-classrgpot_1_1nlist_1_1_three_body_neighbours_1a72f4436879081dd6f08a61c22da28022>`(int i, std::vector<Bond>& nb, AcceptFn&& accept) const;
+	};
+.. _details-classrgpot_1_1nlist_1_1_three_body_neighbours:
+
+Detailed Documentation
+~~~~~~~~~~~~~~~~~~~~~~
+
+The bonds of each atom in one call of a three-body potential.
+
+``cells`` keeps one image of each partner. That is the whole shell while twice the cutoff is below every face spacing of the cell. In a shorter cell every image inside the cutoff is a bond, images of the atom itself among them. Those bonds are kept for this call, and ``cells`` is left without a list. An edge of length zero in a cell at right angles is an open direction, as it is for ``cells``.
+
+Construction
+------------
+
+.. index:: pair: function; ThreeBodyNeighbours
+.. _doxid-classrgpot_1_1nlist_1_1_three_body_neighbours_1a2fe9b059f32f670a4f49ac15c0283ca8:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	ThreeBodyNeighbours(:ref:`Neighbours<doxid-classrgpot_1_1nlist_1_1_neighbours>`& cells, const double* positions, std::size_t n_atoms, const double* box, double cutoff, :ref:`Mode<doxid-namespacergpot_1_1nlist_1abbe419a29b7b27849823ce4768ab8c08>` mode, :ref:`NeighborList<doxid-class_neighbor_list>`* cache, const char* kernel)
+
+``kernel`` names the potential in an error about a short cell.
+
+Methods
+-------
+
+.. index:: pair: function; collect
+.. _doxid-classrgpot_1_1nlist_1_1_three_body_neighbours_1a72f4436879081dd6f08a61c22da28022:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	template <typename Bond, typename AcceptFn>
+	void collect(int i, std::vector<Bond>& nb, AcceptFn&& accept) const
+
+Calls ``accept(i, j, dx, dy, dz, r2)`` with ``d = r_i - r_j`` for each bond of atom ``i``. The bonds it appends to ``nb`` are in the order of ``j``.
+

@@ -32,7 +32,7 @@ ORCA energy and gradient through a child process. :ref:`More...<details-classrgp
 
 		// methods
 	
-		ORCAPot& :target:`operator=<doxid-classrgpot_1_1_o_r_c_a_pot_1aa04d0a50cd77cf9296fdbe671eec2903>`(const ORCAPot&);
+		:ref:`ORCAPot<doxid-classrgpot_1_1_o_r_c_a_pot_1a3cee27ef629979677f26150fc4b5078e>`& :target:`operator=<doxid-classrgpot_1_1_o_r_c_a_pot_1aa04d0a50cd77cf9296fdbe671eec2903>`(const :ref:`ORCAPot<doxid-classrgpot_1_1_o_r_c_a_pot_1a3cee27ef629979677f26150fc4b5078e>`&);
 		void :ref:`forceImpl<doxid-classrgpot_1_1_o_r_c_a_pot_1a2734dff7564e8fc3dca7043728abbc73>`(const :ref:`ForceInput<doxid-structrgpot_1_1_force_input>`& in, :ref:`ForceOut<doxid-structrgpot_1_1_force_out>`* out) const;
 		virtual :ref:`PotCaps<doxid-structrgpot_1_1_pot_caps>` :ref:`caps<doxid-classrgpot_1_1_o_r_c_a_pot_1afdfa7e56b2775d1fbb7402767ed613e8>`() const;
 		virtual uint64_t :ref:`paramsKey<doxid-classrgpot_1_1_o_r_c_a_pot_1a473471701f0dd51a9801410ff5543a89>`() const;

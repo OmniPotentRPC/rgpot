@@ -1,3 +1,5 @@
+.. Written by meerkat from thread-safety.org
+
 
 
 Thread safety
@@ -51,6 +53,9 @@ One call may still use the library's own thread team.
 ``energyAndGradientBatch`` spreads a configuration when that potential would not
 open a team for it, across the threads ``OMP_NUM_THREADS`` requests, each on its
 own neighbour list.
+
+``potserv`` follows its own rule, one instance for each call that runs; see
+:doc:`the RPC model <rpc-model>`.
 
 What is not reentrant (F5)
 ~~~~~~~~~~~~~~~~~~~~~~~~~~

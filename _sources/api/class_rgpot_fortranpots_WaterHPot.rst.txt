@@ -27,6 +27,7 @@ Overview
 	
 		void :target:`forceImpl<doxid-classrgpot_1_1fortranpots_1_1_water_h_pot_1a6b8c2273eeb1c3bb6a505243d937df29>`(const :ref:`ForceInput<doxid-structrgpot_1_1_force_input>`& in, :ref:`ForceOut<doxid-structrgpot_1_1_force_out>`* out) const;
 		virtual :ref:`PotCaps<doxid-structrgpot_1_1_pot_caps>` :ref:`caps<doxid-classrgpot_1_1fortranpots_1_1_water_h_pot_1afc3bb4ec2169f378ee2bff2d10e5037a>`() const;
+		virtual uint64_t :ref:`paramsKey<doxid-classrgpot_1_1fortranpots_1_1_water_h_pot_1a941ae7b9deeec336a5c637da7aaee160>`() const;
 	};
 .. _details-classrgpot_1_1fortranpots_1_1_water_h_pot:
 
@@ -49,4 +50,16 @@ Methods
 Concurrency and evaluation capabilities of this potential.
 
 Multi-threaded callers (NEB images, dimer endpoints) derive their sharing and cloning policy from this instead of hard-coded lists.
+
+.. index:: pair: function; paramsKey
+.. _doxid-classrgpot_1_1fortranpots_1_1_water_h_pot_1a941ae7b9deeec336a5c637da7aaee160:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	virtual uint64_t paramsKey() const
+
+Fingerprint of the potential's parameter set.
+
+Mixed into the result-cache key so results never cross parameter sets. Implementations hash their config field by field (see :ref:`ParamHash.hpp <doxid-_param_hash_8hpp_source>`) plus a kernel-version salt that changes whenever the numerics change. The default (0) suits parameter-free potentials whose numerics never changed.
 

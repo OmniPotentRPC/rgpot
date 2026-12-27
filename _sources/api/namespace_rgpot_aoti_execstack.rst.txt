@@ -20,17 +20,14 @@ namespace rgpot::aoti_execstack
 
 	uint32_t :target:`kPtGnuStack<doxid-aoti__execstack_8hpp_1a54b79326c08d753d3be3b4c00e77561d>` = 0x6474e551u;
 	uint32_t :target:`kPfX<doxid-aoti__execstack_8hpp_1a5fdc1457c6fd596ca125c972199fd3ee>` = 1u;
-	uint32_t :target:`kZipLocal<doxid-aoti__execstack_8hpp_1afd2d25730dd4ee6406f40e8d3093a8ca>` = 0x04034b50u;
-	uint32_t :target:`kZipCentral<doxid-aoti__execstack_8hpp_1afee93b2f6b6832ee675ffedc15559782>` = 0x02014b50u;
 	std::chrono::milliseconds :target:`kPublicationInitialBackoff<doxid-aoti__execstack_8hpp_1a5e707ab4fae8c2fd8551eb07f0074bba>` {1};
 	std::chrono::milliseconds :target:`kPublicationMaxBackoff<doxid-aoti__execstack_8hpp_1a98df68d68340e4b317dafbc07e373b2f>` {32};
 	std::chrono::milliseconds :target:`kPublicationDeadline<doxid-aoti__execstack_8hpp_1ac797778ad0ff8369d0fb31417766e5ab>` {2000};
+	uint32_t :target:`kZipCentral<doxid-aoti__execstack_8hpp_1af8c752e849d4b194e0c77e4f31c13180>`;
+	uint32_t :target:`kZipLocal<doxid-aoti__execstack_8hpp_1a8c6a29dc75a5939ffe10db487d5356b0>`;
 
 	// global functions
 
-	uint16_t :target:`rd16<doxid-aoti__execstack_8hpp_1a9ee5b5cb6ccd393489f2043f5385feb3>`(const uint8_t* p);
-	uint32_t :target:`rd32<doxid-aoti__execstack_8hpp_1a7e1bd3ccd12a3b64a80c67efbf893555>`(const uint8_t* p);
-	uint64_t :target:`rd64<doxid-aoti__execstack_8hpp_1acc5b643c5497e841d8bf7c1b504acc50>`(const uint8_t* p);
 	void :target:`wr32<doxid-aoti__execstack_8hpp_1a82a9af507148695e51c90794d2ef659c>`(uint8_t* p, uint32_t v);
 	bool :target:`clear_elf_gnu_stack<doxid-aoti__execstack_8hpp_1a08b72df13248f3b10c5cd773e16e00d8>`(uint8_t* data, size_t n);
 	bool :target:`elf_needs_gnu_stack_clear<doxid-aoti__execstack_8hpp_1a7d2f980cd872ffc693a9dfc71e9c4251>`(const uint8_t* data, size_t n);
@@ -43,5 +40,8 @@ namespace rgpot::aoti_execstack
 	std::error_code :target:`publish_replace<doxid-aoti__execstack_8hpp_1a2904665b44fc40c34e85803731a54bda>`(const std::filesystem::path& from, const std::filesystem::path& to);
 	std::vector<uint8_t> :target:`read_all<doxid-aoti__execstack_8hpp_1aabc269302bba0c405c89c59c43f196d7>`(const std::string& path);
 	void :target:`write_all<doxid-aoti__execstack_8hpp_1a1790aa8258e3b7e90a5f463cb8eaf980>`(const std::string& path, const std::vector<uint8_t>& buf);
+	uint16_t :target:`rd16<doxid-aoti__execstack_8hpp_1acfb9c7fb39e00021fc6f4c47cd59e687>`(const uint8_t* p);
+	uint32_t :target:`rd32<doxid-aoti__execstack_8hpp_1a2a95f3781f01b90545e08ee8ef5149b7>`(const uint8_t* p);
+	uint64_t :target:`rd64<doxid-aoti__execstack_8hpp_1a60ef7df16f9f7204fde83039f3c70db2>`(const uint8_t* p);
 
 	} // namespace aoti_execstack

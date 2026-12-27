@@ -1,0 +1,75 @@
+.. index:: pair: class; rgpot::rpc::ConnectionThreads
+.. _doxid-classrgpot_1_1rpc_1_1_connection_threads:
+
+class rgpot::rpc::ConnectionThreads
+===================================
+
+.. toctree::
+	:hidden:
+
+	struct_rgpot_rpc_ConnectionThreads_Start.rst
+	struct_rgpot_rpc_ConnectionThreads_Waiting.rst
+
+Overview
+~~~~~~~~
+
+Serves each connection on a thread, which then waits for another one. :ref:`More...<details-classrgpot_1_1rpc_1_1_connection_threads>`
+
+
+.. ref-code-block:: cpp
+	:class: doxyrest-overview-code-block
+
+	#include <CallsAtOnce.hpp>
+	
+	class ConnectionThreads {
+	public:
+		// typedefs
+	
+		typedef std::function<::capnp::Capability::Client()> :target:`Bootstrap<doxid-classrgpot_1_1rpc_1_1_connection_threads_1aa9de8d75e155c9205b25c9290f1d9086>`;
+
+		// structs
+	
+		struct :ref:`Start<doxid-structrgpot_1_1rpc_1_1_connection_threads_1_1_start>`;
+		struct :ref:`Waiting<doxid-structrgpot_1_1rpc_1_1_connection_threads_1_1_waiting>`;
+
+		// construction
+	
+		:ref:`ConnectionThreads<doxid-classrgpot_1_1rpc_1_1_connection_threads_1a3471e3db14123491bcc260bafa4aae83>`(Bootstrap bootstrap);
+
+		// methods
+	
+		void :ref:`serve<doxid-classrgpot_1_1rpc_1_1_connection_threads_1a24d2a3617a64ab75710460dfee47c96f>`(int fd);
+	};
+.. _details-classrgpot_1_1rpc_1_1_connection_threads:
+
+Detailed Documentation
+~~~~~~~~~~~~~~~~~~~~~~
+
+Serves each connection on a thread, which then waits for another one.
+
+Construction
+------------
+
+.. index:: pair: function; ConnectionThreads
+.. _doxid-classrgpot_1_1rpc_1_1_connection_threads_1a3471e3db14123491bcc260bafa4aae83:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	ConnectionThreads(Bootstrap bootstrap)
+
+``bootstrap`` runs on the thread of each connection.
+
+Methods
+-------
+
+.. index:: pair: function; serve
+.. _doxid-classrgpot_1_1rpc_1_1_connection_threads_1a24d2a3617a64ab75710460dfee47c96f:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	void serve(int fd)
+
+Takes ownership of the socket ``fd``.
+

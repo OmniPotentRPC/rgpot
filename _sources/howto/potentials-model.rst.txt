@@ -1,3 +1,5 @@
+.. Written by meerkat from potentials-model.org
+
 
 
 Analytic model surfaces
@@ -33,7 +35,7 @@ No other section cites a paper by Goswami.
 ``Eckart`` symmetric barrier
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-``Eckart`` is the one-dimensional barrier V(x) = v0 sech\ :sup:`2`\(x / width).
+``Eckart`` is the one-dimensional barrier V(x) = v0 sech^2(x / width).
 Use it when a method needs a single coordinate with a smooth barrier of known
 height and curvature, for example to test a one-dimensional tunnelling or
 barrier-crossing code, or a minimum-mode search that has to find the one
@@ -65,14 +67,14 @@ Functional form
 The source in ``CppCore/rgpot/Models/ModelPots.cc`` evaluates, with z = x / width:
 
 Energy
-    V = v0 sech\ :sup:`2`\(z), in eV, with x and width in Angstrom.
+    V = v0 sech^2(z), in eV, with x and width in Angstrom.
 
 Gradient
-    dV/dx = -2 v0 sech\ :sup:`2`\(z) tanh(z) / width, in eV/Angstrom.
+    dV/dx = -2 v0 sech^2(z) tanh(z) / width, in eV/Angstrom.
 
 Hessian-vector product
-    2 v0 sech\ :sup:`2`\(z) (3 tanh\ :sup:`2`\(z) - 1) / width\ :sup:`2`\ times v,
-    in eV/Angstrom\ :sup:`2`\ times the direction.
+    2 v0 sech^2(z) (3 tanh^2(z) - 1) / width^2 times v,
+    in eV/Angstrom^2 times the direction.
 
 There is no cutoff, shift or species rule.
 The coordinate count must be 1 for ``evaluateCoordinates``.
@@ -100,7 +102,7 @@ Example
 ^^^^^^^
 
 The program prints the energy, gradient and curvature at four points, checks the
-energy against v0 sech\ :sup:`2`\(x / width), and makes one ``forceImpl`` call on a
+energy against v0 sech^2(x / width), and makes one ``forceImpl`` call on a
 one-atom carrier.
 
 .. code:: cpp
@@ -146,7 +148,7 @@ one-atom carrier.
     forceImpl at x 0.75: energy 1.572895 eV, F 0.969149 0.0 0.0
 
 
-The curvature at the top of the barrier is -2 v0 / width\ :sup:`2`\ = -1.777778, and it
+The curvature at the top of the barrier is -2 v0 / width^2 = -1.777778, and it
 changes sign between x = 0.75 and x = 1.5.
 ``forceImpl`` returns the force 0.969149, the negative of the gradient at x =
 0.75.
@@ -157,7 +159,7 @@ Literature
 - Eckart, Phys.
   Rev. 35, 1303-1309 (1930), https://doi.org/10.1103/physrev.35.1303.
   The paper solves the penetration of a potential barrier by electrons; the
-  sech\ :sup:`2`\ profile of the source is the symmetric Eckart barrier.
+  sech^2 profile of the source is the symmetric Eckart barrier.
 
 - The source names no paper for ``v0`` and ``width``: they are free parameters of
   the code, not a published parameter set.
@@ -197,12 +199,12 @@ The source takes them as Angstrom and the energy as eV, which
 ``CppCore/rgpot/Models/README.md`` states for all non-LEPS models:
 
 Energy
-    V = sum over i = 1 to 4 of A\ :sub:`i`\ exp(a\ :sub:`i`\ dx\ :sup:`2`\ + b\ :sub:`i`\ dx dy + c\ :sub:`i`\ dy\ :sup:`2`\),
-    with dx = x - x0\ :sub:`i`\ and dy = y - y0\ :sub:`i`\.
+    V = sum over i = 1 to 4 of A\_i exp(a\_i dx^2 + b\_i dx dy + c\_i dy^2),
+    with dx = x - x0\_i and dy = y - y0\_i.
 
 Gradient
-    the sum of the terms times (2 a\ :sub:`i`\ dx + b\ :sub:`i`\ dy) for x and
-    (b\ :sub:`i`\ dx + 2 c\ :sub:`i`\ dy) for y.
+    the sum of the terms times (2 a\_i dx + b\_i dy) for x and
+    (b\_i dx + 2 c\_i dy) for y.
 
 Hessian-vector product
     the analytic second derivative of each term, applied
@@ -223,19 +225,19 @@ defaults below.
 
 .. table::
 
-    +---+-------------------+--------------+--------------+--------------+--------------------------+--------------------------+
-    | i | A\ :sub:`i`\ (eV) | a\ :sub:`i`\ | b\ :sub:`i`\ | c\ :sub:`i`\ | x0\ :sub:`i`\ (Angstrom) | y0\ :sub:`i`\ (Angstrom) |
-    +===+===================+==============+==============+==============+==========================+==========================+
-    | 1 |            -200.0 |         -1.0 |          0.0 |        -10.0 |                      1.0 |                      0.0 |
-    +---+-------------------+--------------+--------------+--------------+--------------------------+--------------------------+
-    | 2 |            -100.0 |         -1.0 |          0.0 |        -10.0 |                      0.0 |                      0.5 |
-    +---+-------------------+--------------+--------------+--------------+--------------------------+--------------------------+
-    | 3 |            -170.0 |         -6.5 |         11.0 |         -6.5 |                     -0.5 |                      1.5 |
-    +---+-------------------+--------------+--------------+--------------+--------------------------+--------------------------+
-    | 4 |              15.0 |          0.7 |          0.6 |          0.7 |                     -1.0 |                      1.0 |
-    +---+-------------------+--------------+--------------+--------------+--------------------------+--------------------------+
+    +---+-----------+------+------+-------+------------------+------------------+
+    | i | A\_i (eV) | a\_i | b\_i |  c\_i | x0\_i (Angstrom) | y0\_i (Angstrom) |
+    +===+===========+======+======+=======+==================+==================+
+    | 1 |    -200.0 | -1.0 |  0.0 | -10.0 |              1.0 |              0.0 |
+    +---+-----------+------+------+-------+------------------+------------------+
+    | 2 |    -100.0 | -1.0 |  0.0 | -10.0 |              0.0 |              0.5 |
+    +---+-----------+------+------+-------+------------------+------------------+
+    | 3 |    -170.0 | -6.5 | 11.0 |  -6.5 |             -0.5 |              1.5 |
+    +---+-----------+------+------+-------+------------------+------------------+
+    | 4 |      15.0 |  0.7 |  0.6 |   0.7 |             -1.0 |              1.0 |
+    +---+-----------+------+------+-------+------------------+------------------+
 
-The exponent constants a\ :sub:`i`\, b\ :sub:`i`\ and c\ :sub:`i`\ are in Angstrom\ :sup:`-2`\.
+The exponent constants a\_i, b\_i and c\_i are in Angstrom^-2.
 The rows were not compared with the original table of Müller and Brown, which
 was not available.
 They agree with the secondary listing of Bonfanti and Kob, which gives the same
@@ -362,7 +364,7 @@ The kernel is the one of ``MullerBrown`` plus a ripple term, with omega = 2 pi
 waveNumber:
 
 Energy
-    V = V\ :sub:`MB`\(x, y) + amplitude sin(omega x) sin(omega y), in eV with x
+    V = V\_MB(x, y) + amplitude sin(omega x) sin(omega y), in eV with x
     and y in Angstrom.
 
 Gradient
@@ -371,8 +373,8 @@ Gradient
 
 Hessian-vector product
     the Muller-Brown product plus the ripple Hessian,
-    with diagonal entries -amplitude omega\ :sup:`2`\ sin(omega x) sin(omega y) and
-    off-diagonal entries amplitude omega\ :sup:`2`\ cos(omega x) cos(omega y).
+    with diagonal entries -amplitude omega^2 sin(omega x) sin(omega y) and
+    off-diagonal entries amplitude omega^2 cos(omega x) cos(omega y).
 
 An amplitude of 0 gives the Muller-Brown surface exactly.
 The ripple period is 1 / waveNumber Angstrom in each direction.
@@ -518,21 +520,21 @@ Each coordinate and each direction is divided by ``units::BOHR_TO_ANGSTROM``
 The energy is multiplied by ``units::HARTREE_TO_EV`` (27.211386245988), and the
 gradient and the product by ``units::HARTREE_TO_EV / units::BOHR_TO_ANGSTROM``.
 The three pairs are p = 0: atoms (0, 1), p = 1: atoms (1, 2) and p = 2: atoms
-(0, 2), each with a curve (De, re, exponent, S) and a distance r\ :sub:`p`\:
+(0, 2), each with a curve (De, re, exponent, S) and a distance r\_p:
 
-- t\ :sub:`p`\ = exp(-exponent (r\ :sub:`p`\ - re)).
+- t\_p = exp(-exponent (r\_p - re)).
 
-- Singlet term es\ :sub:`p`\ = De (t\ :sub:`p`\ \ :sup:`2`\ - 2 t\ :sub:`p`\).
+- Singlet term es\_p = De (t\_p^2 - 2 t\_p).
 
-- Triplet term et\ :sub:`p`\ = (De / 2) (1 - S) / (1 + S) (t\ :sub:`p`\ \ :sup:`2`\ + 2 t\ :sub:`p`\).
+- Triplet term et\_p = (De / 2) (1 - S) / (1 + S) (t\_p^2 + 2 t\_p).
 
-- Coulomb term Q\ :sub:`p`\ = (es\ :sub:`p`\ + et\ :sub:`p`\) / 2.
+- Coulomb term Q\_p = (es\_p + et\_p) / 2.
 
-- Exchange term J\ :sub:`p`\ = (es\ :sub:`p`\ - et\ :sub:`p`\) / 2.
+- Exchange term J\_p = (es\_p - et\_p) / 2.
 
-- Energy E = Q\ :sub:`0`\ + Q\ :sub:`1`\ + Q\ :sub:`2`\ - sqrt(J\ :sub:`0`\ \ :sup:`2`\ + J\ :sub:`1`\ \ :sup:`2`\ + J\ :sub:`2`\ \ :sup:`2`\ - J\ :sub:`0`\ J\ :sub:`1`\ - J\ :sub:`1`\ J\ :sub:`2`\
+- Energy E = Q\_0 + Q\_1 + Q\_2 - sqrt(J\_0^2 + J\_1^2 + J\_2^2 - J\_0 J\_1 - J\_1 J\_2
 
-  - J\ :sub:`2`\ J\ :sub:`0`\).
+  - J\_2 J\_0).
 
 A zero bond length throws ``std::domain_error``, and so does a vanishing radicand,
 because the root is not differentiable there.
@@ -547,22 +549,22 @@ The isolated diatom is -4.7473 eV.
 Parameters
 ^^^^^^^^^^
 
-All values are hartree, bohr and bohr\ :sup:`-1`\ and are set in ``curves`` of
+All values are hartree, bohr and bohr^-1 and are set in ``curves`` of
 ``CppCore/rgpot/Models/ModelPots.cc``, not through a configuration struct.
 
 .. table::
 
-    +-----------------------------+-------------------------+
-    | Parameter                   | Value (all three pairs) |
-    +=============================+=========================+
-    | De (hartree)                |                 0.17446 |
-    +-----------------------------+-------------------------+
-    | re (bohr)                   |                 1.40083 |
-    +-----------------------------+-------------------------+
-    | exponent (bohr\ :sup:`-1`\) |                   1.027 |
-    +-----------------------------+-------------------------+
-    | S                           |                   0.132 |
-    +-----------------------------+-------------------------+
+    +--------------------+-------------------------+
+    | Parameter          | Value (all three pairs) |
+    +====================+=========================+
+    | De (hartree)       |                 0.17446 |
+    +--------------------+-------------------------+
+    | re (bohr)          |                 1.40083 |
+    +--------------------+-------------------------+
+    | exponent (bohr^-1) |                   1.027 |
+    +--------------------+-------------------------+
+    | S                  |                   0.132 |
+    +--------------------+-------------------------+
 
 The source names no paper for this parameter set.
 
@@ -719,17 +721,17 @@ two files agree.
 
 .. table::
 
-    +-----------------------------+--------------------------+---------------------+
-    | Parameter                   | HCl, pairs (0, 1) (0, 2) |    Cl2, pair (1, 2) |
-    +=============================+==========================+=====================+
-    | De (hartree)                |      0.16963487116282344 | 0.09238779594959665 |
-    +-----------------------------+--------------------------+---------------------+
-    | re (bohr)                   |       2.4085504321417757 |  3.7565865631435686 |
-    +-----------------------------+--------------------------+---------------------+
-    | exponent (bohr\ :sup:`-1`\) |       0.9886770766652772 |  1.0591804130726892 |
-    +-----------------------------+--------------------------+---------------------+
-    | S                           |                    0.067 |              -0.113 |
-    +-----------------------------+--------------------------+---------------------+
+    +--------------------+--------------------------+---------------------+
+    | Parameter          | HCl, pairs (0, 1) (0, 2) |    Cl2, pair (1, 2) |
+    +====================+==========================+=====================+
+    | De (hartree)       |      0.16963487116282344 | 0.09238779594959665 |
+    +--------------------+--------------------------+---------------------+
+    | re (bohr)          |       2.4085504321417757 |  3.7565865631435686 |
+    +--------------------+--------------------------+---------------------+
+    | exponent (bohr^-1) |       0.9886770766652772 |  1.0591804130726892 |
+    +--------------------+--------------------------+---------------------+
+    | S                  |                    0.067 |              -0.113 |
+    +--------------------+--------------------------+---------------------+
 
 With the conversion factors above these are De = 4.616 eV and re = 1.27455
 Angstrom for HCl, and De = 2.514 eV and re = 1.9879 Angstrom for Cl2.
@@ -891,17 +893,17 @@ All values are in hartree and bohr and are set in ``curves`` of
 
 .. table::
 
-    +-----------------------------+-------------------------+-----------------+
-    | Parameter                   | HF, pairs (0, 1) (0, 2) | H2, pair (1, 2) |
-    +=============================+=========================+=================+
-    | De (hartree)                |                0.225138 |      0.17451914 |
-    +-----------------------------+-------------------------+-----------------+
-    | re (bohr)                   |                1.732879 |       1.4019877 |
-    +-----------------------------+-------------------------+-----------------+
-    | exponent (bohr\ :sup:`-1`\) |                  1.1742 |          1.0277 |
-    +-----------------------------+-------------------------+-----------------+
-    | S                           |                   0.167 |           0.106 |
-    +-----------------------------+-------------------------+-----------------+
+    +--------------------+-------------------------+-----------------+
+    | Parameter          | HF, pairs (0, 1) (0, 2) | H2, pair (1, 2) |
+    +====================+=========================+=================+
+    | De (hartree)       |                0.225138 |      0.17451914 |
+    +--------------------+-------------------------+-----------------+
+    | re (bohr)          |                1.732879 |       1.4019877 |
+    +--------------------+-------------------------+-----------------+
+    | exponent (bohr^-1) |                  1.1742 |          1.0277 |
+    +--------------------+-------------------------+-----------------+
+    | S                  |                   0.167 |           0.106 |
+    +--------------------+-------------------------+-----------------+
 
 The H2 curve of ``FH2`` is not the one of ``LepsHH2``: that one has De 0.17446, re
 1.40083, exponent 1.027 and S 0.132.
@@ -1047,21 +1049,21 @@ Functional form
 
 The source evaluates this surface directly in eV and Angstrom.
 There is no Hartree or Bohr conversion.
-For bond p, with distance r\ :sub:`p`\, v\ :sub:`p`\ = alpha\ :sub:`p`\ (r\ :sub:`p`\ - re\ :sub:`p`\) and t\ :sub:`p`\ = exp(-v\ :sub:`p`\):
+For bond p, with distance r\_p, v\_p = alpha\_p (r\_p - re\_p) and t\_p = exp(-v\_p):
 
-- Coulomb term Q\ :sub:`p`\ = 0.5 D\ :sub:`p`\ (1.5 t\ :sub:`p`\ \ :sup:`2`\ - t\ :sub:`p`\) / (1 + S\ :sub:`p`\).
+- Coulomb term Q\_p = 0.5 D\_p (1.5 t\_p^2 - t\_p) / (1 + S\_p).
 
-- Exchange term J\ :sub:`p`\ = 0.25 D\ :sub:`p`\ (t\ :sub:`p`\ \ :sup:`2`\ - 6 t\ :sub:`p`\) / (1 + S\ :sub:`p`\).
+- Exchange term J\_p = 0.25 D\_p (t\_p^2 - 6 t\_p) / (1 + S\_p).
 
-- Energy E = Q\ :sub:`AB`\ + Q\ :sub:`BC`\ + Q\ :sub:`AC`\ - sqrt(J\ :sub:`AB`\ \ :sup:`2`\ + J\ :sub:`BC`\ \ :sup:`2`\ + J\ :sub:`AC`\ \ :sup:`2`\ - J\ :sub:`AB`\ J\ :sub:`BC`\
+- Energy E = Q\_AB + Q\_BC + Q\_AC - sqrt(J\_AB^2 + J\_BC^2 + J\_AC^2 - J\_AB J\_BC
 
-  - J\ :sub:`BC`\ J\ :sub:`AC`\ - J\ :sub:`AB`\ J\ :sub:`AC`\).
+  - J\_BC J\_AC - J\_AB J\_AC).
 
 The pairs are the same as the Morse presets: AB is atoms (0, 1), BC is atoms (1, 2)
 and AC is atoms (0, 2).
 Q and J follow Appendix A.1 of Jonsson, Mills and Jacobsen (1998).
 They are (1E + 3E) / (2 (1 + S)) and (1E - 3E) / (2 (1 + S)), with the Morse
-singlet 1E = D (t\ :sup:`2`\ - 2 t) and the anti-Morse triplet 3E = (D / 2) (t\ :sup:`2`\ + 2 t).
+singlet 1E = D (t^2 - 2 t) and the anti-Morse triplet 3E = (D / 2) (t^2 + 2 t).
 The shared divisor (1 + S) is that appendix equation.
 Sato's overlap weight scales the singlet and the triplet with opposite signs,
 and it is not this shared divisor.
@@ -1073,11 +1075,11 @@ The same bond with D = -4.746 sits at -6.78 eV.
 The Morse presets leave the singlet unscaled and multiply only the triplet by (1 -
 S) / (1 + S).
 That path is unchanged.
-``evaluateCollinear(r_AB, r_BC)`` sets r\ :sub:`AC`\ = r\ :sub:`AB`\ +
-r\ :sub:`BC`\ by placing the atoms at (0, 0, 0), (r\ :sub:`AB`\, 0, 0) and (r\ :sub:`AB`\ + r\ :sub:`BC`\, 0, 0).
-It returns the energy and (dE/dr\ :sub:`AB`\, dE/dr\ :sub:`BC`\). dE/dr\ :sub:`AB`\ is the x gradient of
+``evaluateCollinear(r_AB, r_BC)`` sets r\_AC = r\_AB +
+r\_BC by placing the atoms at (0, 0, 0), (r\_AB, 0, 0) and (r\_AB + r\_BC, 0, 0).
+It returns the energy and (dE/dr\_AB, dE/dr\_BC). dE/dr\_AB is the x gradient of
 atom 1 plus the x gradient of atom 2, and
-dE/dr\ :sub:`BC`\ is the x gradient of atom 2. The same call works on ``HH2``, ``HCl2`` and ``FH2``. A parameter that is not finite, an alpha or re that is not positive, or a Sato parameter with 1 + S <= 0 is rejected at construction. A distance that is not finite, or that is not positive, is rejected by ``evaluateCollinear``. A zero bond length on the nine-coordinate path throws ``std::domain_error``,
+dE/dr\_BC is the x gradient of atom 2. The same call works on ``HH2``, ``HCl2`` and ``FH2``. A parameter that is not finite, an alpha or re that is not positive, or a Sato parameter with 1 + S <= 0 is rejected at construction. A distance that is not finite, or that is not positive, is rejected by ``evaluateCollinear``. A zero bond length on the nine-coordinate path throws ``std::domain_error``,
 and so does a vanishing radicand.
 
 Parameters
@@ -1085,15 +1087,15 @@ Parameters
 
 .. table::
 
-    +------+--------+------------------------------+---------------+------+
-    | Bond | D (eV) | alpha (Angstrom\ :sup:`-1`\) | re (Angstrom) |    S |
-    +======+========+==============================+===============+======+
-    | AB   |  4.746 |                        1.942 |         0.742 | 0.05 |
-    +------+--------+------------------------------+---------------+------+
-    | BC   |  4.746 |                        1.942 |         0.742 | 0.30 |
-    +------+--------+------------------------------+---------------+------+
-    | AC   |  3.445 |                        1.942 |         0.742 | 0.05 |
-    +------+--------+------------------------------+---------------+------+
+    +------+--------+---------------------+---------------+------+
+    | Bond | D (eV) | alpha (Angstrom^-1) | re (Angstrom) |    S |
+    +======+========+=====================+===============+======+
+    | AB   |  4.746 |               1.942 |         0.742 | 0.05 |
+    +------+--------+---------------------+---------------+------+
+    | BC   |  4.746 |               1.942 |         0.742 | 0.30 |
+    +------+--------+---------------------+---------------+------+
+    | AC   |  3.445 |               1.942 |         0.742 | 0.05 |
+    +------+--------+---------------------+---------------+------+
 
 The table is ``LepsCollinearPreset::Historical``.
 Any other finite positive alpha and re, with 1 + S > 0, is a valid bond.
@@ -1134,7 +1136,7 @@ The reactant energy is -4.518018 eV.
 The figure 1.195914 eV is the energy of the symmetric point (0.929, 0.929) above
 the reactant (0.742, 4.0).
 That point is not stationary.
-The gradient there is not symmetric, because S\ :sub:`AB`\ is 0.05 and S\ :sub:`BC`\ is 0.30.
+The gradient there is not symmetric, because S\_AB is 0.05 and S\_BC is 0.30.
 The product energy is -3.648401 eV.
 
 Literature
@@ -1203,18 +1205,18 @@ Functional form
 With u = x[0] / x0, and the coordinates x[0] to x[n-1] in Angstrom:
 
 Energy
-    V = v0 (u\ :sup:`2`\ - 1)\ :sup:`2`\ + sum over i >= 1 of (omega\ :sup:`2`\ / 2) (x[i] -
-    coupling x[0])\ :sup:`2`\, in eV.
+    V = v0 (u^2 - 1)^2 + sum over i >= 1 of (omega^2 / 2) (x[i] -
+    coupling x[0])^2, in eV.
 
 Gradient
-    4 v0 u (u\ :sup:`2`\ - 1) / x0 - omega\ :sup:`2`\ coupling sum over i >= 1 of (x[i] -
-    coupling x[0]) for the first coordinate, and omega\ :sup:`2`\ (x[i] - coupling x[0])
+    4 v0 u (u^2 - 1) / x0 - omega^2 coupling sum over i >= 1 of (x[i] -
+    coupling x[0]) for the first coordinate, and omega^2 (x[i] - coupling x[0])
     for the others.
 
 Hessian-vector product
     the exact derivative of that gradient: the first
-    entry is 4 v0 (3 u\ :sup:`2`\ - 1) / x0\ :sup:`2`\ times v[0] minus omega\ :sup:`2`\ coupling times the
-    sum of (v[i] - coupling v[0]), and entry i is omega\ :sup:`2`\ (v[i] - coupling v[0]).
+    entry is 4 v0 (3 u^2 - 1) / x0^2 times v[0] minus omega^2 coupling times the
+    sum of (v[i] - coupling v[0]), and entry i is omega^2 (v[i] - coupling v[0]).
 
 The minima are at x[0] = +-x0 with x[i] = coupling x[0], at energy 0, and the
 barrier at x[0] = 0 has height v0.
@@ -1243,7 +1245,7 @@ Parameters
 All five are arguments of ``DoubleWellPot`` in
 ``CppCore/rgpot/Models/ModelPots.hpp``; there is no default and no configuration
 struct.
-``omega`` enters as omega\ :sup:`2`\, the transverse force constant in eV/Angstrom\ :sup:`2`\.
+``omega`` enters as omega^2, the transverse force constant in eV/Angstrom^2.
 The numbers of ``potserv`` and of the classical engine are in the list above.
 
 Example
@@ -1310,7 +1312,7 @@ Literature
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 ``CoupledProtonWell`` is a two-dimensional double well whose valley follows the
-parabola y = x\ :sup:`2`\ / x0.
+parabola y = x^2 / x0.
 Use it for a saddle search where the reaction coordinate is curved, so the
 lowest Hessian mode at the minima is tilted against the axes while the saddle
 point at the origin has axis-aligned modes.
@@ -1341,20 +1343,20 @@ Functional form
 With u = x / x0, the coordinates (x, y) in Angstrom and the energy in eV:
 
 Energy
-    V = v0 (u\ :sup:`2`\ - 1)\ :sup:`2`\ + (spring / 2) (y - x\ :sup:`2`\ / x0)\ :sup:`2`\.
+    V = v0 (u^2 - 1)^2 + (spring / 2) (y - x^2 / x0)^2.
 
 Gradient
-    dV/dx = 4 v0 u (u\ :sup:`2`\ - 1) / x0 - 2 spring (y - x\ :sup:`2`\ / x0) x / x0 and
-    dV/dy = spring (y - x\ :sup:`2`\ / x0).
+    dV/dx = 4 v0 u (u^2 - 1) / x0 - 2 spring (y - x^2 / x0) x / x0 and
+    dV/dy = spring (y - x^2 / x0).
 
 Hessian-vector product
-    the exact second derivatives, with Hxx = 4 v0 (3 u\ :sup:`2`\ - 1)
-    / x0\ :sup:`2`\ + spring ((2 x / x0)\ :sup:`2`\ - 2 (y - x\ :sup:`2`\ / x0) / x0), Hxy = -2 spring x / x0
+    the exact second derivatives, with Hxx = 4 v0 (3 u^2 - 1)
+    / x0^2 + spring ((2 x / x0)^2 - 2 (y - x^2 / x0) / x0), Hxy = -2 spring x / x0
     and Hyy = spring.
 
-Along the valley y = x\ :sup:`2`\ / x0 the energy is v0 (u\ :sup:`2`\ - 1)\ :sup:`2`\.
+Along the valley y = x^2 / x0 the energy is v0 (u^2 - 1)^2.
 The minima are at (+-x0, x0) with energy 0, and the saddle point at (0, 0) has
-height v0 and Hessian diag(-4 v0 / x0\ :sup:`2`\, spring).
+height v0 and Hessian diag(-4 v0 / x0^2, spring).
 A zero ``x0`` or a coordinate count other than 2 throws ``std::invalid_argument``.
 
 Parameters
@@ -1362,15 +1364,15 @@ Parameters
 
 .. table::
 
-    +------------+----------------------+------------------------+
-    | Parameter  | Value in the example | Unit                   |
-    +============+======================+========================+
-    | ``v0``     |                  1.0 | eV                     |
-    +------------+----------------------+------------------------+
-    | ``x0``     |                  5.0 | Angstrom               |
-    +------------+----------------------+------------------------+
-    | ``spring`` |        8 / 25 = 0.32 | eV/Angstrom\ :sup:`2`\ |
-    +------------+----------------------+------------------------+
+    +------------+----------------------+---------------+
+    | Parameter  | Value in the example | Unit          |
+    +============+======================+===============+
+    | ``v0``     |                  1.0 | eV            |
+    +------------+----------------------+---------------+
+    | ``x0``     |                  5.0 | Angstrom      |
+    +------------+----------------------+---------------+
+    | ``spring`` |        8 / 25 = 0.32 | eV/Angstrom^2 |
+    +------------+----------------------+---------------+
 
 All three are arguments of ``CoupledProtonWellPot`` in
 ``CppCore/rgpot/Models/ModelPots.hpp``; there is no default and no configuration
@@ -1382,7 +1384,7 @@ Example
 
 The program evaluates the energy, the gradient size and the Hessian (from two
 Hessian-vector products) at the saddle point, on the valley floor and at both
-minima, then checks the energy along y = x\ :sup:`2`\ / x0 against v0 (u\ :sup:`2`\ - 1)\ :sup:`2`\.
+minima, then checks the energy along y = x^2 / x0 against v0 (u^2 - 1)^2.
 
 .. code:: cpp
 
@@ -1568,7 +1570,7 @@ i-PI drivers, in a batch form.
 
 With the library installed, the block runs and prints the energy in eV, the
 force on the attacking hydrogen in
-eV/Angstrom and the matching entry of ``H v`` in eV/Angstrom\ :sup:`2`\ times the
+eV/Angstrom and the matching entry of ``H v`` in eV/Angstrom^2 times the
 direction.
 No output is shown here because the library was not available.
 
