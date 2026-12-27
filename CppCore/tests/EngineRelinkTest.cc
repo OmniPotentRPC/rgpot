@@ -1,0 +1,172 @@
+// MIT License
+// Copyright 2023--present rgpot developers
+//
+// A potential opened through a link that now names another engine library must
+// not answer with the first engine. While that one is loaded, the potential
+// says so. Two engines in one process bind to each other's symbols.
+
+#include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
+#include <catch2/matchers/catch_matchers_floating_point.hpp>
+#include <catch2/matchers/catch_matchers_string.hpp>
+
+#include <capnp/message.h>
+
+#include <chrono>
+#include <cstdlib>
+#include <filesystem>
+#include <functional>
+#include <memory>
+#include <string>
+#include <system_error>
+
+#include "rgpot/CPMDPot/CPMDPot.hpp"
+#include "rgpot/MOPACPot/MOPACPot.hpp"
+#include "rgpot/NWChemPot/NWChemPot.hpp"
+#include "rgpot/abi/DynLib.hpp"
+#include "rgpot/rpc/Potentials.capnp.h"
+#include "rgpot/units.hpp"
+
+namespace {
+
+namespace fs = std::filesystem;
+using Catch::Matchers::ContainsSubstring;
+using Catch::Matchers::WithinRel;
+
+using Energy = std::function<double()>;
+
+template <typename Pot> Energy use(std::shared_ptr<Pot> pot) {
+  return [pot] {
+    const double xyz[6] = {0.0, 0.0, 0.0, 3.0, 0.0, 0.0};
+    const int numbers[2] = {1, 1};
+    const double box[9] = {10.0, 0.0, 0.0, 0.0, 10.0, 0.0, 0.0, 0.0, 10.0};
+    double forces[6] = {};
+    rgpot::ForceOut result{};
+    result.F = forces;
+    pot->forceImpl({.nAtoms = 2, .pos = xyz, .atmnrs = numbers, .box = box},
+                   &result);
+    return result.energy;
+  };
+}
+
+Energy cpmd(const std::string &path) {
+  ::capnp::MallocMessageBuilder msg;
+  auto params = msg.initRoot<::CPMDParams>();
+  params.setEnginePath(path);
+  return use(std::make_shared<rgpot::CPMDPot>(params.asReader()));
+}
+
+Energy nwchem(const std::string &path) {
+  ::capnp::MallocMessageBuilder msg;
+  auto params = msg.initRoot<::NWChemParams>();
+  params.setEnginePath(path);
+  return use(std::make_shared<rgpot::NWChemPot>(params.asReader()));
+}
+
+Energy mopac(const std::string &path) {
+  rgpot::MOPACPot::Config config;
+  config.engine_path = path;
+  return use(std::make_shared<rgpot::MOPACPot>(config));
+}
+
+struct Kind {
+  const char *name;
+  Energy (*open)(const std::string &);
+  const char *first;
+  const char *second;
+  double first_ev;
+  double second_ev;
+};
+
+constexpr double kHartree = rgpot::units::HARTREE_TO_EV;
+
+// The CPMD stand-in answers in eV and adds 0.001 eV per Angstrom of the cell
+// height. The other two answer in Hartree.
+const Kind kKinds[] = {
+    {"cpmd", cpmd, "RELINK_CPMD_FIRST", "RELINK_CPMD_SECOND", 0.76, 7.51},
+    {"nwchem", nwchem, "RELINK_NWCHEM_FIRST", "RELINK_NWCHEM_SECOND",
+     0.25 * kHartree, 2.5 * kHartree},
+    {"mopac", mopac, "RELINK_MOPAC_FIRST", "RELINK_MOPAC_SECOND",
+     0.25 * kHartree, 2.5 * kHartree},
+};
+
+struct Folder {
+  fs::path path;
+
+  Folder() {
+    const auto stamp = std::chrono::steady_clock::now().time_since_epoch();
+    path = fs::temp_directory_path() /
+           ("rgpot_engine_relink_" + std::to_string(stamp.count()));
+    fs::create_directories(path);
+    path = fs::canonical(path);
+  }
+  ~Folder() {
+    std::error_code ignored;
+    fs::remove_all(path, ignored);
+  }
+  Folder(const Folder &) = delete;
+  Folder &operator=(const Folder &) = delete;
+
+  std::string copy(const char *name, const char *variable) const {
+    const char *source = std::getenv(variable);
+    REQUIRE(source != nullptr);
+    fs::copy_file(source, path / name);
+    return (path / name).string();
+  }
+
+  // False where the system or the account cannot make a symbolic link.
+  bool link(const char *name, const std::string &target) const {
+    std::error_code error;
+    fs::remove(path / name, error);
+    fs::create_symlink(target, path / name, error);
+    return !error;
+  }
+};
+
+} // namespace
+
+TEST_CASE("A re-pointed engine link is refused while the first engine is "
+          "loaded",
+          "[abi][relink]") {
+  const Kind kind = kKinds[GENERATE(0, 1, 2)];
+  CAPTURE(kind.name);
+  const Folder dir;
+  const std::string first = dir.copy("first.so", kind.first);
+  const std::string second = dir.copy("second.so", kind.second);
+  if (!dir.link("moving.so", first)) {
+    SKIP("this system makes no symbolic link");
+  }
+  const std::string moving = (dir.path / "moving.so").string();
+
+  const auto held = kind.open(moving);
+  REQUIRE_THAT(held(), WithinRel(kind.first_ev, 1e-12));
+
+  REQUIRE(dir.link("moving.so", second));
+  const auto moved = kind.open(moving);
+  REQUIRE_THROWS_WITH(moved(), ContainsSubstring("now names " + second) &&
+                                   ContainsSubstring("restart the process"));
+  // Another spelling of the same link gets the same answer.
+  const auto spelled = kind.open((dir.path / "." / "moving.so").string());
+  REQUIRE_THROWS_WITH(spelled(), ContainsSubstring("restart the process"));
+  REQUIRE_THAT(held(), WithinRel(kind.first_ev, 1e-12));
+
+  REQUIRE(dir.link("moving.so", first));
+  REQUIRE_THAT(kind.open(moving)(), WithinRel(kind.first_ev, 1e-12));
+}
+
+TEST_CASE("A re-pointed engine link opens the new engine once the first is "
+          "unloaded",
+          "[abi][relink]") {
+  // MOPAC is unloaded with its last potential. NWChem and CPMD stay.
+  const Folder dir;
+  const std::string first = dir.copy("first.so", "RELINK_MOPAC_FIRST");
+  const std::string second = dir.copy("second.so", "RELINK_MOPAC_SECOND");
+  if (!dir.link("moving.so", first)) {
+    SKIP("this system makes no symbolic link");
+  }
+  const std::string moving = (dir.path / "moving.so").string();
+  REQUIRE_THAT(mopac(moving)(), WithinRel(kKinds[2].first_ev, 1e-12));
+  REQUIRE_FALSE(rgpot::DynLib::is_loaded(first));
+  REQUIRE(dir.link("moving.so", second));
+  REQUIRE_THAT(mopac(moving)(), WithinRel(kKinds[2].second_ev, 1e-12));
+}

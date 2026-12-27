@@ -423,6 +423,7 @@ LammpcPotTest | tests core rpc | custom workdir=. |
 NWChemPotLifetime-ordinary | tests core rpc | custom suite=nwchem |
 NWChemPotLifetime-probe | tests core rpc | custom suite=nwchem |
 NWChemPotTest | tests core rpc | custom suite=nwchem workdir=. |
+EngineRelinkTest | tests core rpc | custom |
 NWChemPotMessageAbiTest | tests core rpc | custom suite=nwchem workdir=. |
 test_nwchem_abi | tests core rpc | custom suite=nwchem |
 NWChemDlopenContract | tests core rpc | py CppCore/tests/test_nwchem_dlopen_contract.py @root@ suite=nwchem |

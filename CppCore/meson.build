@@ -2968,6 +2968,65 @@ if get_option('with_tests')
             depends: mopacc_fake_engine,
             kwargs: _rt_kw['MOPACPotEmptyVariable'],
         )
+        if rpc_enabled
+            # The same engines with another energy, for a link that moves to
+            # them.
+            _second = ['-DFAKE_ENERGY_H=2.5']
+            nwchemc_second_engine = shared_library(
+                'nwchemc_second_engine',
+                sources: ['tests/nwchemc_fake_engine.c'],
+                c_args: _second,
+                include_directories: include_directories('rgpot/NWChemPot'),
+                install: false,
+            )
+            mopacc_second_engine = shared_library(
+                'mopacc_second_engine',
+                sources: ['tests/mopacc_fake_engine.c'],
+                c_args: _second,
+                include_directories: include_directories('rgpot/MOPACPot'),
+                install: false,
+            )
+            cpmdc_second_engine = shared_library(
+                'cpmdc_second_engine',
+                sources: ['tests/cpmdc_fake_engine.cc'],
+                cpp_args: _build_identity_args + ['-DFAKE_ENERGY_H=7.5'],
+                dependencies: [ptlrpc_dep],
+                include_directories: _incdirs + ['.'] + include_directories(
+                    'rgpot/CPMDPot',
+                ),
+                install: false,
+            )
+            test(
+                'EngineRelinkTest',
+                executable(
+                    'engine_relink_test',
+                    sources: ['tests/EngineRelinkTest.cc'],
+                    dependencies: test_deps + [ptlrpc_dep],
+                    include_directories: _incdirs + ['.'],
+                    cpp_args: test_args,
+                    link_with: _linkto,
+                    link_language: 'cpp',
+                    build_rpath: _metatomic_build_rpath,
+                ),
+                env: {
+                    'RELINK_CPMD_FIRST': cpmdc_fake_engine.full_path(),
+                    'RELINK_CPMD_SECOND': cpmdc_second_engine.full_path(),
+                    'RELINK_NWCHEM_FIRST': nwchemc_fake_engine.full_path(),
+                    'RELINK_NWCHEM_SECOND': nwchemc_second_engine.full_path(),
+                    'RELINK_MOPAC_FIRST': mopacc_fake_engine.full_path(),
+                    'RELINK_MOPAC_SECOND': mopacc_second_engine.full_path(),
+                },
+                depends: [
+                    cpmdc_fake_engine,
+                    cpmdc_second_engine,
+                    nwchemc_fake_engine,
+                    nwchemc_second_engine,
+                    mopacc_fake_engine,
+                    mopacc_second_engine,
+                ],
+                kwargs: _rt_kw['EngineRelinkTest'],
+            )
+        endif
         mopacc_upstream_stub = shared_library(
             'mopacc_upstream_stub',
             sources: ['tests/mopacc_upstream_stub.c'],

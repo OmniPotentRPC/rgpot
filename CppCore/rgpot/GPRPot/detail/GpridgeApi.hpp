@@ -55,7 +55,7 @@ static_assert(kAbiMajor == GPR_C_ABI_MAJOR && kAbiMinor <= GPR_C_ABI_MINOR);
 
 /// An open libgpridge that passed the ABI check.
 struct GpridgeApi {
-  std::string path;            ///< The candidate it was opened from.
+  std::string path;            ///< The file it was opened from.
   std::string library_version; ///< gpr_version().
 
 #define RGPOT_GPRIDGE_MEMBER(name) decltype(&::gpr_##name) name = nullptr;

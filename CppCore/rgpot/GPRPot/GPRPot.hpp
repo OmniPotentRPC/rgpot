@@ -252,7 +252,8 @@ public:
   /// Atomic numbers of the atoms every call passes, in order.
   [[nodiscard]] const std::vector<int> &atomicNumbers() const noexcept;
 
-  /// The candidate libgpridge was opened from; empty when none is open.
+  /// The file libgpridge was opened from, with links resolved; empty when
+  /// none is open.
   [[nodiscard]] const std::string &libraryPath() const noexcept;
   /// gpr_version() of the loaded library; empty when none is loaded.
   [[nodiscard]] const std::string &libraryVersion() const noexcept;

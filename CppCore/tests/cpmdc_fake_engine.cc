@@ -21,6 +21,11 @@
 #include <unordered_map>
 #include <vector>
 
+// A second engine with another energy is this file with another value.
+#ifndef FAKE_ENERGY_H
+#define FAKE_ENERGY_H 0.75
+#endif
+
 struct CPMDCSession {
   // Use bytes, not vector<capnp::word>: word is not default-constructible on
   // Apple libc++ (resize/assign fail in CI Xcode 16).
@@ -317,7 +322,7 @@ CPMDCResult cpmdc_session_calculate_forces(CPMDCSession *session,
     for (size_t i = 0; i < force_count; ++i)
       forces_h_bohr[i] = 0.011 + 0.001 * static_cast<double>(i);
     auto result = ok_result("session forces ok");
-    result.energy_h = 0.75 + 0.001 * cell_zz;
+    result.energy_h = FAKE_ENERGY_H + 0.001 * cell_zz;
     return result;
   } catch (const kj::Exception &ex) {
     return fail_result(ex.getDescription().cStr());

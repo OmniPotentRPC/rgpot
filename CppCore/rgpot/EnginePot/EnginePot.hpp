@@ -59,7 +59,7 @@ public:
   /// The library path and the configuration bytes.
   [[nodiscard]] uint64_t paramsKey() const noexcept override;
 
-  /// The candidate the library was opened from.
+  /// The library file that was opened, with links resolved.
   [[nodiscard]] const std::string &libraryPath() const noexcept;
 
   /// The label given at construction.

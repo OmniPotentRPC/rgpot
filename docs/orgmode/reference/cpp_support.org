@@ -1365,14 +1365,17 @@ is not finite is left to the kernel.
 - Inputs :: none; a struct filled by =open_first_accepted=.
 - Units :: none.
 - Outputs :: =opened= is true when a candidate was accepted, and =path= is that
-  library.
-  =refused= is true when a library opened and was refused, and =error= is then
-  the last refusal, including when a later candidate does not open.
+  library, with links resolved.
+  =refused= is true when a library opened and was refused, or when a link names
+  another engine than the one it loaded.
+  =error= is then the last refusal, including when a later candidate does not
+  open.
   When nothing opened and nothing was refused, =error= is the last failure to
   open.
 - Errors :: none.
   The search does not throw.
   A refused library is closed and the next candidate is tried.
+  A re-pointed link ends the search.
 
 *** =rgpot::abi::ProfileLoader=
 
@@ -1473,6 +1476,15 @@ is not finite is left to the kernel.
 - Outputs :: selects the shared-library soname convention used by
   =versioned_library_name= and =engine_candidates=.
 - Errors :: none.
+
+*** =rgpot::abi::RetargetedEngine=
+
+- Inputs :: none; an exception that =open_engine_file= throws.
+- Units :: none.
+- Outputs :: a message with the link, the engine it names now and the engine
+  that is still loaded.
+- Errors :: none.
+  A new process opens the new engine.
 
 *** =rgpot::abi::PinnedEngine=
 

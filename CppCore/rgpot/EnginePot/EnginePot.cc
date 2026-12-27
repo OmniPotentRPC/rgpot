@@ -6,6 +6,7 @@
 
 #include "rgpot/ParamHash.hpp"
 #include "rgpot/abi/DynLib.hpp"
+#include "rgpot/abi/EngineDlopen.hpp"
 #include "rgpot/engine_c_abi.h"
 
 #include <stdexcept>
@@ -54,8 +55,11 @@ EnginePot::EnginePot(const std::vector<std::string> &candidates,
   std::string tried;
   DynLib lib;
   for (const std::string &path : candidates) {
+    std::string file;
     try {
-      lib.open(path, /*global=*/false);
+      file = abi::open_engine_file(lib, path, /*global=*/false);
+    } catch (const abi::RetargetedEngine &e) {
+      throw std::runtime_error(impl_->label + ": " + e.what());
     } catch (const std::exception &e) {
       tried += "; " + std::string(e.what());
       continue;
@@ -75,7 +79,7 @@ EnginePot::EnginePot(const std::vector<std::string> &candidates,
       continue;
     }
     impl_->sym = s;
-    impl_->path = path;
+    impl_->path = std::move(file);
     break;
   }
   if (impl_->path.empty()) {
