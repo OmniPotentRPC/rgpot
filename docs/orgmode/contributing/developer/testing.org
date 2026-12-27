@@ -322,9 +322,6 @@ non-browser client with 403.
 The Wine leftover check in =ci/gha/test_wine_wrapper.py= matches program names.
 A harness command that merely contains the letters =ping= is not a leftover.
 The suite runs once, on the first signal prologue.
-=tests/python/test_doc_lj7_examples.py= skips its step counts under
-ThreadSanitizer.
-The tutorial records those counts for unsanitized BLAS kernels.
 =tests/python/test_ase_contract.py= and =tests/python/test_qsc.py= ask the
 per-atom call for stress.
 =tests/python/test_ase_orca_box.py= expects the padded open-box side.

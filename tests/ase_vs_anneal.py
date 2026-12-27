@@ -9,8 +9,9 @@ The system is a 7-atom LJ cluster (reduced units, sigma = epsilon = 1). Its PES
 has many local minima; the global minimum is the pentagonal bipyramid at
 E = -16.505384. From a disordered start:
 
-* ASE ``LBFGS`` is a *local* optimizer: it slides downhill into whichever basin
-  the start sits in -- often not the global one.
+* ASE ``LBFGSLineSearch`` is a *local* optimizer: it slides downhill into whichever basin
+  the start sits in -- often not the global one. ``LBFGS`` has no line search,
+  and from this start the rounding of the machine decides where it ends.
 * anneal ``global_optimize`` is the *global* portfolio of the INFORMS Journal on
   Computing paper (Thompson-allocated QMC restart descent, basin hopping,
   differential evolution, GLE-Langevin, generalized SA, parallel tempering,
@@ -32,7 +33,7 @@ import sys
 import anneal
 import numpy as np
 from ase import Atoms
-from ase.optimize import LBFGS
+from ase.optimize import LBFGSLineSearch
 from rgpot.ase import RgpotRpcCalculator
 from scipy.optimize import dual_annealing
 
@@ -60,12 +61,12 @@ def make_atoms(positions) -> Atoms:
 
 
 def run_ase(calc, start) -> tuple[float, int]:
-    """Local relaxation with ASE LBFGS. Returns (energy, n_force_evals)."""
+    """Local relaxation with ASE LBFGSLineSearch. Returns (energy, n_force_evals)."""
     atoms = make_atoms(start)
     atoms.calc = calc
-    opt = LBFGS(atoms, logfile=None)
+    opt = LBFGSLineSearch(atoms, logfile=None)
     opt.run(fmax=1e-3, steps=500)
-    return float(atoms.get_potential_energy()), opt.get_number_of_steps()
+    return float(atoms.get_potential_energy()), opt.force_calls
 
 
 def run_scipy_sa(calc, start, maxiter, seed) -> tuple[float, int]:
@@ -137,7 +138,7 @@ def main() -> int:
     print(f"  start energy                  : {e_start:.4f}")
     print(f"  known LJ7 global minimum      : {LJ7_GLOBAL_MIN:.6f}")
     print()
-    print(f"  ASE LBFGS (local)             : energy = {e_ase:11.6f}   ({n_ase} force steps)")
+    print(f"  ASE LBFGSLineSearch (local)   : energy = {e_ase:11.6f}   ({n_ase} force evals)")
     print(f"  scipy dual_annealing (global) : energy = {e_scipy:11.6f}   ({nfev_scipy} fevals)")
     print(f"  anneal portfolio (global,SOTA): energy = {e_anneal:11.6f}   "
           f"({res['n_evals']} evals + {res['n_grads']} grads)")
