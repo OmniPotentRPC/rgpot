@@ -407,6 +407,8 @@ rgpot_md_session *rgpot_md_session_create(const char *engine,
   initialization fails.
   The OpenMM engine refuses a System that carries a barostat, an
   =AndersenThermostat= or a =CMMotionRemover=, and names it.
+  On its platform =Reference=, the default, it also refuses a slanted cell of a
+  periodic System, here and in =rgpot_md_session_set_periodic_box=.
 
 *** =rgpot_md_session_n_atoms=
 
