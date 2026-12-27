@@ -524,6 +524,12 @@ TEST_CASE("NWChemPot serves the Hessian of nwchemc in eV and Angstrom",
     pot.hessianVectorImpl(atoms.input(), v.data(), product.data());
     CHECK(fake.count() == before + 4);
   }
+  SECTION("two atoms on one point are refused before the engine") {
+    atoms.positions[5] = 0.0;
+    CHECK_THAT(error_of(pot, atoms),
+               ContainsSubstring("coincident atoms (0 and 1)"));
+    CHECK(fake.count() == before + 1);
+  }
   SECTION("a refusal reaches the caller and is not kept") {
     atoms.positions[5] = 0.8;
     fake.refuse(1);
