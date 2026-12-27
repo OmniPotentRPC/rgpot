@@ -27368,7 +27368,8 @@ explicit DxtbPot(const DxtbConfig &config);
 - Outputs :: a non-periodic, per-instance potential whose `caps().analyticHvp`
   is true.
 - Errors :: throws `DxtbError` with the typed engine return code when worker
-  startup, protocol, validation or evaluation fails.
+  startup, protocol, validation or evaluation fails, and `std::domain_error`
+  when two atoms are within 1e-10 Angstrom of each other.
 
 Construction starts Python once.
 Before it serves a request, the worker imports Torch, tad-libcint and dxtb and
@@ -46154,6 +46155,7 @@ The worker is started with `posix_spawnp`, so creation is safe in a multithreade
 A charge or spin the engine cannot take returns code 3 and leaves the held configuration unchanged.
 A worker that exits, or sends a reply with a bad header or larger than the request can produce, fails the call with return code -1 and is dropped without reading the rest.
 Destroying the engine lets the worker finish shutdown, treats a broken pipe during shutdown as a clean close, and kills and reaps a worker that does not exit within a bounded time.
+Two atoms on one point are refused with an error that names both.
 
 The cell-list EAM bit comparison evaluates the direct pair loop with the kernel exponential, so the check stays exact where the C library exp is only within one ulp.
 

@@ -6,3 +6,4 @@ The worker is started with `posix_spawnp`, so creation is safe in a multithreade
 A charge or spin the engine cannot take returns code 3 and leaves the held configuration unchanged.
 A worker that exits, or sends a reply with a bad header or larger than the request can produce, fails the call with return code -1 and is dropped without reading the rest.
 Destroying the engine lets the worker finish shutdown, treats a broken pipe during shutdown as a clean close, and kills and reaps a worker that does not exit within a bounded time.
+Two atoms on one point are refused with an error that names both.

@@ -437,6 +437,25 @@ def test_hessian_products_are_symmetric():
         engine.close()
 
 
+@pytest.mark.parametrize("method", ["gfn1", "gfn2"])
+def test_two_atoms_on_one_point_are_refused(method):
+    # The overlap of O with H stays positive definite, so dxtb itself returns
+    # an energy near 1e10 eV for it.
+    numbers = [8, 1, 1]
+    positions = np.asarray([[0.0, 0.0, 0.0], [0.0, 0.0, 0.0], [0.0, 0.0, 1.0]])
+    engine = Engine(os.environ["RGPOT_ENGINE_DXTB"], "dxtb", method)
+    try:
+        assert engine.force_status(numbers, positions) != 0
+        assert "coincident atoms (0 and 1)" in engine.last_error()
+        with pytest.raises(AssertionError):
+            engine.hvp(numbers, positions, np.ones_like(positions))
+        assert "coincident atoms (0 and 1)" in engine.last_error()
+        positions[1, 0] = 0.9
+        assert engine.force_status(numbers, positions) == 0
+    finally:
+        engine.close()
+
+
 def test_charge_and_spin_come_from_config():
     numbers = [1, 1]
     positions = [[0.0, 0.0, -0.45], [0.0, 0.0, 0.45]]
