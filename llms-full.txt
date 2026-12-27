@@ -1538,10 +1538,10 @@ A non-periodic cell raises `PropertyNotImplementedError`.
 A server potential without stress raises the same error.
 `Capabilities.periodic` records whether the potential applies periodic
 boundaries.
-`unsupported` means a published stress is the stress of the geometry the
-potential was given, and a request for stress on a fully periodic cell raises
-`PropertyNotImplementedError`.
-`stress` stays in `implemented_properties` in that case.
+`unsupported` means that it evaluates the atoms as an open molecule.
+A structure that `pbc` repeats along any axis then raises `CalculatorError`,
+because the server would return the energy of the molecule.
+Set `pbc` to false for a molecule in a box.
 When a server predates the field, the client reads the missing field as
 `unknown`.
 The calculator then requests stress on a fully periodic cell whenever the server
@@ -16704,8 +16704,8 @@ one Cap'n Proto schema (`Potentials.capnp`).
   The C++ and Rust servers fail it with the same message.
   `Capabilities.periodic` says whether the potential applies periodic
   boundaries.
-  `unsupported` means it does not, and the ASE calculator refuses stress on a
-  fully periodic cell before the request is sent.
+  `unsupported` means it does not, and the ASE calculator refuses a structure
+  that `pbc` repeats along any axis before the request is sent.
   When a server predates the field, the client reads the missing field as
   `unknown`, and the calculator keeps its previous stress behaviour.
   `potserv` writes `supported` or `unsupported` from the potential.
@@ -32382,8 +32382,8 @@ geometry it was given.
 `potserv` writes `supported` or `unsupported` from the potential's
 `caps().periodic` and does not leave the field `unknown`.
 The handshake constants stay at 2, because no request field was added.
-The ASE calculator refuses stress on a fully periodic cell when the field is
-`unsupported`.
+The ASE calculator refuses a structure that `pbc` repeats along any axis when
+the field is `unsupported`.
 When the field is `unknown`, a stress request on a fully periodic cell is still
 sent if the server reports the stress operation.
 
@@ -45959,6 +45959,8 @@ Edit `docs/newsfragments/`, never hand-write `## [X.Y.Z]` sections above the
 towncrier marker.
 
 ## Unreleased
+
+`RgpotRpcCalculator` refuses a structure with `pbc` set along any axis when the potential of the server has no periodic boundaries, as `RgpotCalculator` already does. This concerns LJCluster, D3, XTB, NWChem, MOPAC and ORCA among others. It returned the energy and forces of the open molecule without an error, and refused only the stress. Set `pbc=False` for a molecule in a box, or serve a potential with periodic boundaries.
 
 The C bridge takes many geometries, or many Hessian-vector products, in one call: `pot_calculate_batch` and `pot_calculate_hvp_batch`. A batch pays for one round trip. On one machine 64 geometries of 5 atoms take about 6 microseconds each instead of 45, with the same energies and forces. Any server that serves single calls serves a batch.
 

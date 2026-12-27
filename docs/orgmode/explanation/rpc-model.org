@@ -41,8 +41,8 @@ one Cap'n Proto schema (~Potentials.capnp~).
   The C++ and Rust servers fail it with the same message.
   ~Capabilities.periodic~ says whether the potential applies periodic
   boundaries.
-  ~unsupported~ means it does not, and the ASE calculator refuses stress on a
-  fully periodic cell before the request is sent.
+  ~unsupported~ means it does not, and the ASE calculator refuses a structure
+  that ~pbc~ repeats along any axis before the request is sent.
   When a server predates the field, the client reads the missing field as
   ~unknown~, and the calculator keeps its previous stress behaviour.
   ~potserv~ writes ~supported~ or ~unsupported~ from the potential.
