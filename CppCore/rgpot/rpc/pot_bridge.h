@@ -131,6 +131,23 @@ POT_BRIDGE_API int32_t pot_calculate_hvp_batch(
     const double *directions, double *out_products);
 
 /**
+ * @brief What an engine library said with a result of the last calculation.
+ *
+ * An engine can say something with a successful result, such as that the
+ * result may belong to a higher state than the ground state. The first time that a process receives a message it also
+ * goes to standard error, as @c rgpot: @c \<engine\>: @c \<message\>.
+ * @param client The opaque client handle.
+ * @param system Index of the system in the last batch, counted from 0; 0 after
+ * @c pot_calculate.
+ * @return One line @c \<engine\>: @c \<message\> for each message. An empty
+ * string when the engine said nothing, when the server is too old to tell,
+ * after a calculation that failed and for an index out of range. The string
+ * is valid until the next calculation with this client.
+ */
+POT_BRIDGE_API const char *pot_get_engine_message(PotClient *client,
+                                                  int32_t system);
+
+/**
  * @brief Retrieves the most recent error message.
  * @param client The opaque client handle.
  * @return String containing the error description.

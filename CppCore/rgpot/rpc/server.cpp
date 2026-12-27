@@ -89,6 +89,7 @@ class MpiPefSession;
 #include "rgpot/CBEPot/CBEPot.hpp"
 #endif
 #include "rgpot/abi/Handshake.hpp"
+#include "rgpot/detail/EngineNote.hpp"
 #ifdef RGPOT_HAS_IPI
 #include "rgpot/IPIPot/IPIPot.hpp"
 #endif
@@ -324,6 +325,16 @@ private:
     return {atoms, positions, numbers, box};
   }
 
+  /// Tells the client what the engines said. The standard error of this
+  /// process shows each message once, and a client on another host never sees
+  /// it.
+  static void writeMessages(const rgpot::detail::EngineMessages &said,
+                            ::PotentialResult::Builder &result) {
+    if (!said.lines().empty()) {
+      result.setEngineMessage(said.lines().c_str());
+    }
+  }
+
   /// `requireStress` is set by calculateStress. A plain calculate call asks
   /// for stress through ForceInput.wantStress instead. Either way the
   /// stress is computed only on request and a request that cannot be served
@@ -429,10 +440,12 @@ private:
           rgpot::ForceBatch{.nSystems = 1, .in = &in_native, .out = &out_native});
       return out_native;
     };
+    const rgpot::detail::EngineMessages said;
     out_native = evaluate();
 
     auto pres = context.getResults().initResult();
     pres.setEnergy(out_native.energy * ev_to_caller);
+    writeMessages(said, pres);
 
     if (energyOnly()) {
 #ifdef RGPOT_HAS_QMC
@@ -680,9 +693,11 @@ public:
     rgpot::rpc::applyPeriodicFlags(fip, *m_potential, geometry.numbers.size(),
                                    geometry.positions.data(), geometry.box.data());
     KJ_REQUIRE(servesHessian(), "potential has no analytic Hessian");
+    const rgpot::detail::EngineMessages said;
     const std::vector<double> matrix = denseHessian(geometry);
-    auto output =
-        context.getResults().initResult().initHessian(matrix.size());
+    auto result = context.getResults().initResult();
+    writeMessages(said, result);
+    auto output = result.initHessian(matrix.size());
     const double toCaller = geometry.evToCaller * geometry.lengthToAngstrom *
                             geometry.lengthToAngstrom;
     for (std::size_t i = 0; i < matrix.size(); ++i)

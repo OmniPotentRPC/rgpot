@@ -122,6 +122,52 @@ TEST_CASE("threads show a message once between them", "[note]") {
           }) == "rgpot: threadc: note\n");
 }
 
+TEST_CASE("a scope keeps what engines say, also when it was shown", "[note]") {
+  using rgpot::detail::EngineMessages;
+  using rgpot::detail::noteEngineMessage;
+  const std::string shown = stderrOf([] {
+    noteEngineMessage("scopec", "before");
+    const EngineMessages outer;
+    noteEngineMessage("scopec", "before");
+    noteEngineMessage("scopec", "before");
+    noteEngineMessage("scopec", "ok");
+    {
+      const EngineMessages inner;
+      noteEngineMessage("scopec", "inner\nline");
+      std::thread([] { noteEngineMessage("scopec", "elsewhere"); }).join();
+      CHECK(inner.lines() == "scopec: inner line");
+    }
+    noteEngineMessage("scopec", "after");
+    CHECK(outer.lines() == "scopec: before\nscopec: after");
+  });
+  CHECK(shown == "rgpot: scopec: before\n"
+                 "rgpot: scopec: inner line\n"
+                 "rgpot: scopec: elsewhere\n"
+                 "rgpot: scopec: after\n");
+}
+
+TEST_CASE("a kept message is UTF-8", "[note]") {
+  const auto kept = [](const std::string &message) {
+    std::string lines;
+    (void)stderrOf([&] {
+      const rgpot::detail::EngineMessages said;
+      rgpot::detail::noteEngineMessage("utfc", message);
+      lines = said.lines();
+    });
+    return lines;
+  };
+  const std::string valid = "\u00e5 \u20ac \U0001F600 \uD7FF \U0010FFFF";
+  CHECK(kept(valid) == "utfc: " + valid);
+  // Latin-1, a character that the end cuts, a long form, a surrogate and a
+  // code point above the last one.
+  CHECK(kept("\xE5 a") == "utfc: ? a");
+  CHECK(kept("a\xE2\x82") == "utfc: a??");
+  CHECK(kept("\xC0\xAF") == "utfc: ??");
+  CHECK(kept("\xE0\x80\xAF") == "utfc: ???");
+  CHECK(kept("\xED\xA0\x80") == "utfc: ???");
+  CHECK(kept("\xF4\x90\x80\x80") == "utfc: ????");
+}
+
 TEST_CASE("MOPACPot shows the engine's note once", "[note][mopac]") {
   rgpot::MOPACPot::Config config;
   config.engine_path = engine("RGPOT_NOTE_MOPACC");

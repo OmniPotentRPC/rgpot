@@ -1012,6 +1012,14 @@ if(NOT WIN32)
   rgpot_add_test(PotservGprTest COMMAND potserv_gpr_test
                  ENVIRONMENT ${_rgpot_gpridge_env}
                              "RGPOT_POTSERV=$<TARGET_FILE:potserv>")
+  # The message of an engine at a client of potserv.
+  rgpot_test_executable(potserv_engine_message_test
+                        CppCore/tests/PotservEngineMessageTest.cc)
+  target_link_libraries(potserv_engine_message_test PRIVATE rgpot_client_bridge)
+  add_dependencies(potserv_engine_message_test potserv)
+  rgpot_add_test(PotservEngineMessageTest COMMAND potserv_engine_message_test
+                 ENVIRONMENT ${_rgpot_nwchemc_env}
+                             "RGPOT_POTSERV=$<TARGET_FILE:potserv>")
 endif()
 rgpot_test_executable(profile_loader_test CppCore/tests/ProfileLoaderTest.cc)
 rgpot_add_test(ProfileLoaderTest COMMAND profile_loader_test
