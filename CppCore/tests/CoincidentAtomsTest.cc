@@ -87,7 +87,7 @@ TEST_CASE("A pair potential refuses two atoms on one point", "[coincident]") {
                     crystal(5.4, cells, fcc(), four(18)));
 }
 
-TEST_CASE("A cluster potential refuses two atoms on one point",
+TEST_CASE("A short-ranged potential refuses two atoms on one point",
           "[coincident]") {
   const int cells = GENERATE(1, 6);
   CAPTURE(cells);
@@ -95,7 +95,7 @@ TEST_CASE("A cluster potential refuses two atoms on one point",
                     maker<rgpot::LJClusterPot>(rgpot::LJClusterConfig{}),
                     crystal(1.6, cells, fcc(), four(18)), false);
   requireAllRefused("ZBL", maker<rgpot::ZBLPot>(rgpot::ZBLConfig{}),
-                    crystal(4.0, cells, fcc(), {14, 79, 8, 1}), false);
+                    crystal(4.0, cells, fcc(), {14, 79, 8, 1}));
 }
 
 TEST_CASE("A many-body potential refuses two atoms on one point",

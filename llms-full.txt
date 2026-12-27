@@ -6948,7 +6948,10 @@ From `CppCore/rgpot/ZBL/ZBLPot.cc`, for a pair of atomic numbers `Zi` and `Zj`
 - pairs beyond `cut_global` contribute nothing.
 
 An atomic number below 1 is refused.
-Boundaries are free: no minimum image is applied and `caps().periodic` is false.
+Without a cell, or with a cell of zeros, the boundaries are free.
+Any other cell is periodic along its three vectors: a pair counts every image
+within `cut_global`, and one atom meets its own images.
+A slab or a wire, with a cell vector of zeros beside others, is refused.
 The call writes the stress only when `ForceInput::compute_stress` is set and the
 cell volume is positive.
 The source comments that its screening exponents are those carried by the LAMMPS
@@ -46465,6 +46468,10 @@ A malformed non-zero cell throws `std::invalid_argument`, while a null or all-ze
 The `ZBLPot` kernel version moves from 1 to 2, so cached `ZBLPot` results from earlier versions no longer match.
 The potential declares pairwise `locality()` and provides `densityStage` and `forceStage` hooks, so `pair_style rgpot` can split `ZBL` across ranks.
 It also registers `ZBL` in `rgpot::spec::build`.
+
+`ZBLPot` sums every image of a pair in a cell narrower than twice `cut_global`, and one atom in such a cell meets its own images.
+It counted only the nearest image, so energy, forces and stress were wrong without an error.
+The kernel version moves from 2 to 3, so cached results of the earlier kernel no longer match.
 
 A cell with one or two vectors of length zero is a slab or a wire in every potential of finite range, whatever its shape. LJ, Morse, Buckingham, Born and Mie took only the nearest image along the other vectors and gave a wrong energy and wrong forces without an error. Hydrogen in water ignored the cell. Sutton-Chen, EAM, MEAM, EMT, D2, EDIP, Lenosky, CuH2, FeHe and the Fortran silicon and aluminium kernels refused such a cell.
 

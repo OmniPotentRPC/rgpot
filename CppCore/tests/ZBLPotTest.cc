@@ -380,3 +380,66 @@ TEST_CASE("ZBLPot folds pairs on a rotated cell and rejects malformed cells",
   CHECK_THROWS_AS(pot.forceImpl(withStress({2, pos_std.data(), z.data(), singular_shear}), &out_bad),
                   std::invalid_argument);
 }
+
+TEST_CASE("ZBLPot in a cell narrower than twice the cutoff sums every image",
+          "[ZBLPot][periodic][stress]") {
+  const int atoms = GENERATE(1, 2);
+  const bool sheared = GENERATE(false, true);
+  CAPTURE(atoms, sheared);
+  const double a = 2.2;
+  const double small[9] = {a,   0.0, 0.0, sheared ? 0.3 : 0.0,
+                           a,   0.0, 0.0, sheared ? -0.2 : 0.0,
+                           a};
+  const double basis[6] = {0.1, 0.05, 0.0, 1.1, 0.99, 1.15};
+  const int elements[2] = {14, 79};
+  constexpr int kCopies = 5;
+  std::vector<double> pos(basis, basis + 3 * atoms);
+  std::vector<int> z(elements, elements + atoms);
+  std::vector<double> many;
+  std::vector<int> many_z;
+  double large[9];
+  for (int k = 0; k < 9; ++k) {
+    large[k] = kCopies * small[k];
+  }
+  for (int c = 0; c < kCopies * kCopies * kCopies; ++c) {
+    const int s[3] = {c % kCopies, (c / kCopies) % kCopies,
+                      c / (kCopies * kCopies)};
+    for (int i = 0; i < atoms; ++i) {
+      for (int d = 0; d < 3; ++d) {
+        many.push_back(pos[static_cast<std::size_t>(3 * i + d)] +
+                       s[0] * small[d] + s[1] * small[3 + d] +
+                       s[2] * small[6 + d]);
+      }
+      many_z.push_back(z[static_cast<std::size_t>(i)]);
+    }
+  }
+
+  const rgpot::ZBLPot pot;
+  const auto n = static_cast<std::size_t>(atoms);
+  const std::size_t n_many = many_z.size();
+  std::vector<double> f(3 * n), e(n), v(6 * n);
+  std::vector<double> f_many(3 * n_many), e_many(n_many), v_many(6 * n_many);
+  rgpot::ForceOut out{f.data(), 0.0, 0.0, {}, 0};
+  rgpot::ForceOut out_many{f_many.data(), 0.0, 0.0, {}, 0};
+  pot.forcePerAtom(withStress({n, pos.data(), z.data(), small}), &out,
+                   {e.data(), v.data()});
+  pot.forcePerAtom(withStress({n_many, many.data(), many_z.data(), large}),
+                   &out_many, {e_many.data(), v_many.data()});
+
+  REQUIRE(out.energy > 0.5);
+  CHECK_THAT(out.energy,
+             WithinRel(out_many.energy / (kCopies * kCopies * kCopies), 1e-12));
+  for (std::size_t k = 0; k < 3 * n; ++k) {
+    CHECK_THAT(f[k], WithinAbs(f_many[k], 1e-10));
+  }
+  for (std::size_t i = 0; i < n; ++i) {
+    CHECK_THAT(e[i], WithinRel(e_many[i], 1e-12));
+  }
+  for (std::size_t k = 0; k < 6 * n; ++k) {
+    CHECK_THAT(v[k], WithinAbs(v_many[k], 1e-10));
+  }
+  REQUIRE(out.has_stress == 1);
+  for (std::size_t k = 0; k < 9; ++k) {
+    CHECK_THAT(out.stress[k], WithinAbs(out_many.stress[k], 1e-11));
+  }
+}
