@@ -46082,6 +46082,8 @@ The minimum at -12.3029 that the tutorial named had lost an atom.
 The tests check energies, forces and that the cluster is whole, and no
 longer the number of steps.
 
+The macOS wheel job of CI counts the Fortran kernels again. They are private symbols of librgpot now, and the job listed only the public ones.
+
 ---
 
 # Citing rgpot
