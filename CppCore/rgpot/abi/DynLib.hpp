@@ -127,7 +127,6 @@ public:
     return p ? reinterpret_cast<T>(p) : nullptr;
   }
 
-private:
 #if defined(_WIN32) || defined(_WIN64)
   // Empty input stays empty so LoadLibraryExW reports the load failure.
   // A path longer than INT_MAX cannot be passed to MultiByteToWideChar.
@@ -154,6 +153,7 @@ private:
   }
 #endif
 
+private:
   void *sym_raw(const char *name) const {
     if (!handle_)
       return nullptr;

@@ -183,22 +183,69 @@ struct RealpathFree {
   void operator()(char *p) const noexcept { std::free(p); }
 };
 
+#if defined(_WIN32) || defined(_WIN64)
+// Path of the file that path opens, with links followed. Returns path when
+// the file cannot be opened or its name has a character outside the ANSI
+// code page, because DynLib::open reads its argument in that code page.
+inline std::string final_path_name(const std::string &path) {
+  const std::wstring given = DynLib::wide_acp(path);
+  const HANDLE file = CreateFileW(
+      given.c_str(), 0, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
+      nullptr, OPEN_EXISTING, FILE_FLAG_BACKUP_SEMANTICS, nullptr);
+  if (file == INVALID_HANDLE_VALUE) {
+    return path;
+  }
+  // 32767 characters is the longest path Windows has.
+  std::wstring name(32768, L'\0');
+  const DWORD length = GetFinalPathNameByHandleW(
+      file, name.data(), static_cast<DWORD>(name.size()), VOLUME_NAME_DOS);
+  CloseHandle(file);
+  if (length == 0 || length >= name.size()) {
+    return path;
+  }
+  name.resize(length);
+  // The name starts with \\?\ or \\?\UNC\. A path of MAX_PATH characters or
+  // more does not load without that prefix.
+  if (name.size() < MAX_PATH) {
+    if (name.compare(0, 8, L"\\\\?\\UNC\\") == 0) {
+      name.replace(0, 8, L"\\\\");
+    } else if (name.compare(0, 4, L"\\\\?\\") == 0) {
+      name.erase(0, 4);
+    }
+  }
+  const int wide = static_cast<int>(name.size());
+  const int bytes = WideCharToMultiByte(CP_ACP, 0, name.data(), wide, nullptr,
+                                        0, nullptr, nullptr);
+  if (bytes <= 0) {
+    return path;
+  }
+  std::string out(static_cast<std::size_t>(bytes), '\0');
+  if (WideCharToMultiByte(CP_ACP, 0, name.data(), wide, out.data(), bytes,
+                          nullptr, nullptr) != bytes ||
+      DynLib::wide_acp(out) != name) {
+    return path;
+  }
+  return out;
+}
+#endif
+
 } // namespace detail
 
-// Path to pass to dlopen. glibc remembers a mapped object by the name it
-// was opened with and returns that object for the same name, without
-// reading the file again. A symlink that later points at another file
+// Path to pass to dlopen or LoadLibrary. glibc remembers a mapped object
+// by the name it was opened with and returns that object for the same
+// name, without reading the file again. Windows does the same for the
+// full path of a module. A symlink that later points at another file
 // would keep the first library. The resolved path is the file the name
 // points at now, and two names that resolve to one file open that file.
-// A name with no directory separator is a soname search, not a file, and
+// A name with no directory separator is a library search, not a file, and
 // a path that does not exist is left unchanged so the open reports it.
 inline std::string resolved_library_path(const std::string &path) {
-#if defined(_WIN32) || defined(_WIN64)
-  return path;
-#else
   if (path.empty() || !has_directory_separator(path)) {
     return path;
   }
+#if defined(_WIN32) || defined(_WIN64)
+  return detail::final_path_name(path);
+#else
   // Own the buffer so a throw while copying the path still frees it.
   std::unique_ptr<char, detail::RealpathFree> resolved(
       ::realpath(path.c_str(), nullptr));
