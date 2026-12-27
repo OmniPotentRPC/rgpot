@@ -46219,6 +46219,9 @@ The test of the RPC calculator that refuses a stress without periodic boundaries
 
 The pages on NWChem give the functional of a DFT calculation as an `xc` line in `inputBlocks`. The B3LYP and BLYP examples named it in `scfType`, where `libnwchemc` up to 1.4.0 drops every name except `pbe0`, and NWChem then used the local density without a message.
 
+`NWChemPot` refuses two atoms on one point for the Hessian and the Hessian-vector product too, with both atoms in the error.
+Only the energy and the forces refused them; the second derivatives went on to the engine.
+
 `NWChemPot` returns NWChem's analytic Hessian and its product with a direction for the theories `scf` and `dft`, when `libnwchemc` exports `nwchemc_analytic_hessian`. The Hessian of the last geometry is kept, so every product at one geometry costs one calculation. A method without an analytic Hessian fails with the reason and is never replaced by finite differences.
 
 A request over RPC names the box rows that a system repeats along in `ForceInput.periodic`, and `Capabilities.openAxes` says what the server does with an open one. `potserv` leaves the images across an open row out for its classical potentials and refuses the request for a potential that cannot do so. `RgpotRpcCalculator` sends ASE's `pbc` beside a full cell, so a molecule with `pbc=False` in a tight cell gets the energy of the in-process calculator in place of one with periodic images. A request without flags is unchanged, and with a server that does not name the capability the calculator warns once.

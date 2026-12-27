@@ -475,6 +475,8 @@ const std::vector<double> &NWChemPot::hessianAt(const ForceInput &in) const {
     throw std::runtime_error("NWChemPot: invalid atom count for a Hessian");
   if (!in.pos || !in.atmnrs)
     throw std::runtime_error("NWChemPot: null positions/atmnrs buffer");
+  nlist::requireSeparateAtoms(in.pos, in.nAtoms, nullptr,
+                              "NWChemPot: the force is undefined for coincident atoms");
 
   HessianCache &cache = impl_->hessian_cache;
   if (cache.holds(in))
