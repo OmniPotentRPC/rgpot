@@ -12,9 +12,9 @@ from_latest_tag = true
 # There is no `--from` flag (`--from-latest-tag` is a boolean and shares a
 # clap group with the positional range, and a range wins).
 # `from_latest_tag` does not drop a descendant of the latest tag.
-# The prepare workflow therefore starts at the newest landed subject that
-# has no type separator. Single-parent `merge:` sync commits are not git
-# merges; `potctl ci cog-check` ignores that subject.
+# The prepare workflow therefore starts at a merge that has every landed
+# subject without a type separator behind it. Single-parent `merge:` sync
+# commits are not git merges; `potctl ci cog-check` ignores that subject.
 ignore_merge_commits = true
 # Towncrier owns CHANGELOG.md; cog still creates the version commit + tag.
 disable_changelog = true
