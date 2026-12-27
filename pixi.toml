@@ -111,7 +111,7 @@ tblite = ">=0.3.0,<1"
 # __dftd4_model_d4_MOD_get_polarizabilities during a GFN2 single point,
 # including the tblite CLI. The tblite06bld environment exists so CI can
 # compile TBLitePot against that API. The [tblite] tests stay on tbbld,
-# which locks tblite 0.4.0.
+# which locks tblite 0.8.0.
 [feature.tblite06]
 platforms = ["linux-64"]
 

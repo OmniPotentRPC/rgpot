@@ -234,10 +234,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   It kept the broken connection, so every later `pot_calculate` failed with `Peer disconnected.`.
   A calculation whose connection breaks before the answer still fails, now with the address in the message, and is not sent a second time.
   A second thread that uses a client gets a message instead of undefined behaviour.
-- A profile loader opens the file a library path names now. The
-  dynamic loader otherwise keeps the object it mapped for that
-  path, so a symlink that later points at another file would keep
-  the first engine. A missing path is left as given, and the load
+- The LAMMPS (`rgpot_lammpc_potential`) and QMCPACK (`QMCPot`)
+  potentials open the file that their library path names now, on
+  Windows as well. The dynamic loader otherwise keeps the object it
+  mapped for that path, so a symlink that later points at another
+  file would keep the first engine. The potentials of other engines
+  may still keep it. A missing path is left as given, and the load
   error still names it.
 - A result cache no longer answers one potential with the result of another that has different settings. `XTBPot`, `TBLitePot`, `D3Pot`, `MOPACPot`, `NWChemPot`, `GromacsPot`, `OpenMMPot` and the Eckart, modified Muller-Brown, double well and coupled proton well surfaces all used the same key for every parameter set, so a run with another charge, method, functional or well depth could read an energy stored by the first. The fault is in every release up to 3.8.0 that has the potential, which is 1.1.0 and later for `XTBPot` and `TBLitePot`. A cache folder from an earlier release can stay in use and nothing in it is removed, but results that these potentials stored there are not read again.
 - A result cache no longer serves entries that an earlier build stored, which could hold the energy of two atoms on one point.

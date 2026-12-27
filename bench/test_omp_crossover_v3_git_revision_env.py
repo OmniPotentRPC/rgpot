@@ -13,7 +13,6 @@ from __future__ import annotations
 
 import importlib.util
 import os
-import stat
 import subprocess
 import sys
 import tempfile
@@ -23,8 +22,7 @@ from typing import Any
 ROOT = Path(__file__).resolve().parents[1]
 HARNESS = ROOT / "bench" / "run_omp_crossover_v3.py"
 
-FAKE_GIT = """#!/usr/bin/env python3
-# Simulates the MSYS runtime's command-line re-globbing for `rev-parse`:
+FAKE_GIT = """# Simulates the MSYS runtime's command-line re-globbing for `rev-parse`:
 # a one-alternative brace is dropped unless MSYS ends with noglob.
 import os
 import sys
@@ -218,25 +216,18 @@ def check_peeled_call_sites_use_the_fix(harness) -> None:
         raise SystemExit("commit_provenance made no non-peeled git call to compare against")
 
 
-def make_fake_git(directory: Path) -> Path:
-    git_path = directory / "git"
-    git_path.write_text(FAKE_GIT, encoding="utf-8")
-    mode = git_path.stat().st_mode
-    git_path.chmod(mode | stat.S_IXUSR | stat.S_IXGRP | stat.S_IXOTH)
-    return git_path
-
-
 def check_simulated_msys_bug_and_fix(harness) -> None:
     with tempfile.TemporaryDirectory() as directory:
-        fake_dir = Path(directory)
-        make_fake_git(fake_dir)
-        base_env = dict(os.environ)
-        base_env["PATH"] = str(fake_dir) + os.pathsep + base_env.get("PATH", "")
+        fake_git = Path(directory) / "git.py"
+        fake_git.write_text(FAKE_GIT, encoding="utf-8")
         rev = "deadbeefdeadbeefdeadbeefdeadbeefdeadbeef^{tree}"
+        # Started through the interpreter: Windows does not run a script
+        # that is only named "git" on PATH and starts the real git.exe.
+        command = [sys.executable, str(fake_git), "rev-parse", rev]
 
-        unfixed_env = dict(base_env)
+        unfixed_env = dict(os.environ)
         unfixed_env["MSYS"] = "glob"
-        unfixed = harness.output(["git", "rev-parse", rev], env=unfixed_env)
+        unfixed = harness.output(command, env=unfixed_env)
         expected_mangled = "deadbeefdeadbeefdeadbeefdeadbeefdeadbeef^tree"
         if unfixed != expected_mangled:
             raise SystemExit(
@@ -253,8 +244,7 @@ def check_simulated_msys_bug_and_fix(harness) -> None:
                 os.environ.pop("MSYS", None)
             else:
                 os.environ["MSYS"] = saved
-        fixed_env["PATH"] = str(fake_dir) + os.pathsep + fixed_env.get("PATH", "")
-        fixed = harness.output(["git", "rev-parse", rev], env=fixed_env)
+        fixed = harness.output(command, env=fixed_env)
         if fixed != rev:
             raise SystemExit(
                 f"git_revision_env did not survive the simulated MSYS bug: got {fixed!r}"

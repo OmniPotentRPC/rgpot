@@ -2182,6 +2182,21 @@ def _flags_from_compile_commands(build_dir: Path, suffix: str) -> list[str]:
     return []
 
 
+def _cargo_intermediate(path: Path) -> bool:
+    """Whether path is in the deps or build folder of a cargo profile.
+
+    Those folders hold the libraries of crates that librgpot_core links, such
+    as a liblinkcell without the lc_abi_stamp symbol. On DYLD_LIBRARY_PATH
+    macOS takes that copy for every liblinkcell.dylib, also when a program
+    opens the right one by its full path.
+    """
+    parts = path.parts
+    return any(
+        profile in ("debug", "release") and folder in ("deps", "build")
+        for profile, folder in zip(parts, parts[1:])
+    )
+
+
 def build_info(build_dir: Path | None, root: Path = ROOT) -> BuildInfo | None:
     if build_dir is None:
         return None
@@ -2204,7 +2219,12 @@ def build_info(build_dir: Path | None, root: Path = ROOT) -> BuildInfo | None:
                 cpp.append(flag)
     c = _flags_from_compile_commands(build_dir, ".c")
     libs = sorted(
-        {str(p.parent) for glob in ("*.so*", "*.dylib") for p in build_dir.rglob(glob) if p.is_file()}
+        {
+            str(p.parent)
+            for glob in ("*.so*", "*.dylib")
+            for p in build_dir.rglob(glob)
+            if p.is_file() and not _cargo_intermediate(p.relative_to(build_dir))
+        }
     )
     python_ok = False
     features = {}

@@ -112,8 +112,8 @@ potential energy and the mean constraint force against their closed forms,
 replay and Maxwell-Boltzmann reseeding.
 The test =openmm_abi= checks the box in Angstrom, the constraint force per step,
 the errors for a short vtable, for two atoms on one point and for the forces and
-the slanted cells that a session refuses, and potentials and sessions made on eight threads at
-once.
+the slanted cells that a session refuses, and potentials and sessions made on
+eight threads at once.
 The cases =openmm_review_*= check the equipartition, the mean force, the first
 force on the plane, seeding across calls, serialized constraints, walls crossed
 many times, and =stepNVE= against a velocity Verlet loop, its reversal, and its

@@ -377,6 +377,19 @@ class PlantedBrokenExamples(unittest.TestCase):
             info = doccheck.build_info(build, ROOT)
         self.assertEqual(info.lib_dirs, [str(build / "elf"), str(build / "macho")])
 
+    def test_link_dirs_leave_out_cargo_intermediates(self):
+        with tempfile.TemporaryDirectory(prefix="doccheck-build-") as tmp:
+            build = Path(tmp).resolve()
+            for lib in (
+                "cargo-target/debug/librgpot_core.dylib",
+                "cargo-target/debug/deps/librgpot_core.dylib",
+                "cargo-target/debug/build/linkcell/1f/out/liblinkcell.dylib",
+            ):
+                (build / lib).parent.mkdir(parents=True, exist_ok=True)
+                (build / lib).touch()
+            info = doccheck.build_info(build, ROOT)
+        self.assertEqual(info.lib_dirs, [str(build / "cargo-target/debug")])
+
     def test_link_line_of_the_plainest_program_in_the_block_language(self):
         def exe(name, lang, args):
             return {"name": name, "type": "executable", "filename": [f"/build/{name}"],

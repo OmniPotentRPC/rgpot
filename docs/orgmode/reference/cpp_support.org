@@ -1218,8 +1218,7 @@ The C ABI of these types is in [[file:nlist_abi.org][Neighbour-list C ABI]].
 
 - Inputs :: none; an enum.
 - Units :: none.
-- Outputs :: =Skip= and =Poison=, for the deprecated form of
-  =nlist::sumPairs=.
+- Outputs :: =Skip= and =Poison=, for the deprecated form of =nlist::sumPairs=.
   Both do the same now.
   New code gives =sumPairs= a sentence for the error in their place.
 - Errors :: none by itself; =sumPairs= throws =std::domain_error= for two atoms
