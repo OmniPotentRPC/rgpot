@@ -46071,6 +46071,11 @@ towncrier marker.
 
 The test of the CH5 2008 jets compares them with the compiled surface again. Its stored forces and Hessian products come from a library whose forces have the unit of its energy.
 
+On CPython 3.14 the ThreadSanitizer pytest job suppresses a data race
+whose top frame is `clear_gen_frame`, the interpreter write of a
+generator frame's `previous` pointer read by `PyFrame_GetBack`.
+A race whose top frame is in rgpot is still reported.
+
 The dual annealing test of the LJ7 tutorial skips under ThreadSanitizer, where it needs about as long as the test timeout allows.
 
 The LJ7 ground-state tutorial and `tests/ase_vs_anneal.py` relax the
@@ -46663,6 +46668,15 @@ A harness command that merely contains the letters `ping` is not a leftover.
 The suite runs once, on the first signal prologue.
 `tests/python/test_ase_contract.py` and `tests/python/test_qsc.py` ask the
 per-atom call for stress.
+On CPython 3.14 the parallel run can abort on a data race inside
+`clear_gen_frame` at `Python/ceval.c` line 1953, the write
+`frame->previous = NULL`, against `PyFrame_GetBack`, which reads that pointer.
+Both sides are CPython.
+`.github/workflows/py-tsan.yml` appends `race_top:clear_gen_frame` when the
+interpreter is 3.14.
+`race_top` matches a race whose top frame is that function.
+The suppression names `clear_gen_frame` only, so a race whose top frame is in
+rgpot is still reported.
 `tests/python/test_ase_orca_box.py` expects the padded open-box side.
 The ThreadSanitizer pytest step in `.github/workflows/py-tsan.yml` runs the exit
 trap that was already set after it removes its temporary directory.

@@ -431,6 +431,13 @@ jobs:
             # after PyDict_SetDefaultRef without LOCK_INTERNED (added in 3.14).
             printf '\nrace:intern_common\n' >> "${SUP}"
           fi
+          if "$PY" -c 'import sys; raise SystemExit(0 if sys.version_info[:2] == (3, 14) else 1)'; then
+            # CPython 3.14.8 writes frame->previous in clear_gen_frame
+            # (Python/ceval.c:1953) while PyFrame_GetBack reads it.
+            # race_top matches only that function as the top frame, so a
+            # race whose top frame is in rgpot is still reported.
+            printf '\nrace_top:clear_gen_frame\n' >> "${SUP}"
+          fi
           if [ -f /work/tsan_suppressions/numpy.txt ]; then
             cat /work/tsan_suppressions/numpy.txt >> "${SUP}"
           else
