@@ -1,8 +1,9 @@
 // MIT License
 // Copyright 2023--present rgpot developers
 //
-// A box row that a request leaves open must give the energy, the forces and
-// the Hessian-vector product of a cell so long that no image is in range.
+// A box row that a request leaves open must give the energy, the forces, the
+// Hessian and its product with a vector of a cell so long that no image is in
+// range.
 
 #include <array>
 #include <cmath>
@@ -104,6 +105,18 @@ public:
     return product;
   }
 
+  std::vector<double> hessian(const std::vector<int> &numbers, const Cell &cell,
+                              const std::vector<bool> &flags) {
+    auto request = pot_.calculateHessianRequest();
+    fill(request.initFip(), numbers, cell, flags);
+    const auto reply = request.send().wait(client_.getWaitScope());
+    std::vector<double> hessian;
+    for (const double h : reply.getResult().getHessian()) {
+      hessian.push_back(h);
+    }
+    return hessian;
+  }
+
   /// The text of the refusal, empty when the server answered.
   std::string refusal(const std::vector<int> &numbers,
                       const std::vector<bool> &flags, bool stress = false) {
@@ -202,6 +215,8 @@ TEST_CASE("an open box row has no images", "[potserv][openaxes]") {
       if (product) {
         checkClose(client.product(served.numbers, kTight, flags),
                    client.product(served.numbers, lengthened(flags), {}));
+        checkClose(client.hessian(served.numbers, kTight, flags),
+                   client.hessian(served.numbers, lengthened(flags), {}));
       }
     }
     CHECK(std::abs(open.energy - repeated.energy) > 1e-7);

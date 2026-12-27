@@ -530,6 +530,90 @@ TEST_CASE("an LJ slab is the sum over its in-plane images",
   e.destroy(pot);
 }
 
+TEST_CASE("the settings of an arm hold on a slab and for coincident atoms",
+          "[engine][classical][open-axes]") {
+  Engine e;
+  if (!open_engine("CLASSICAL", e)) {
+    SKIP("no classical engine in this build");
+  }
+  // 40 Angstrom is past the default cutoffs, so a slab that kept their range
+  // would meet its own images.
+  const auto made = [&e](const std::string &name) {
+    capnp::MallocMessageBuilder msg;
+    auto params = msg.initRoot<::BuiltinParams>();
+    params.setName(name);
+    auto config = params.initConfig();
+    if (name == "morse") {
+      auto p = config.initMorse();
+      p.setDe(0.5);
+      p.setA(0.3);
+      p.setRe(3.0);
+      p.setCutoff(40.0);
+    } else if (name == "zbl") {
+      auto p = config.initZbl();
+      p.setCutInner(1.0);
+      p.setCutGlobal(1.5);
+    } else {
+      auto p = config.initLj();
+      p.setU0(0.5);
+      p.setPsi(3.0);
+      p.setCutoff(40.0);
+    }
+    std::string error;
+    RgpotEnginePot *pot = create(e, capnp::messageToFlatArray(msg), &error);
+    INFO(error);
+    REQUIRE(pot != nullptr);
+    return pot;
+  };
+  const std::array<int, 3> slab = {1, 1, 0};
+  const std::vector<int> z(kLayers.size() / 3, 18);
+  const std::vector<int> two = {18, 18};
+  std::array<double, 9> wide = kSlab;
+  wide[6] = wide[7] = 0.0;
+  wide[8] = 300.0;
+
+  for (const char *name : {"lj", "morse"}) {
+    INFO(name);
+    RgpotEnginePot *pot = made(name);
+    const Answer by_hand = evaluate(e, pot, kLayers, z, wide);
+    const Answer repeated = evaluate(e, pot, kLayers, z, kSlab);
+    REQUIRE(repeated.code == 0);
+    REQUIRE(std::abs(repeated.energy - by_hand.energy) > 1e-4);
+    REQUIRE(e.set_periodic(pot, slab.data()) == 0);
+    check_same(evaluate(e, pot, kLayers, z, kSlab), by_hand, 1e-9);
+
+    // An image along the first row is an atom, one along the open row is not.
+    const std::vector<double> in_plane = {1, 1, 1, 1 + kSlab[0], 1, 1};
+    CHECK(evaluate(e, pot, in_plane, two, kSlab).code == RGPOT_ENGINE_ERR_EVAL);
+    CHECK(error_of(e, pot).find("coincident atoms") != std::string::npos);
+    const std::vector<double> across = {
+        1, 1, 1, 1 + kSlab[6], 1 + kSlab[7], 1 + kSlab[8]};
+    CHECK(evaluate(e, pot, across, two, kSlab).code == 0);
+    e.destroy(pot);
+  }
+
+  const std::array<std::array<std::string, 2>, 2> refused = {{
+      {"ljcluster", "potential is not periodic along any direction"},
+      {"zbl", "backend cannot leave a cell direction open"},
+  }};
+  for (const auto &[name, why] : refused) {
+    INFO(name);
+    RgpotEnginePot *pot = made(name);
+    CHECK(e.set_periodic(pot, slab.data()) == RGPOT_ENGINE_ERR_UNSUPPORTED);
+    CHECK(error_of(e, pot) == why);
+    e.destroy(pot);
+  }
+
+  for (const char *name : {"lj", "ljcluster", "morse", "zbl"}) {
+    INFO(name);
+    RgpotEnginePot *pot = made(name);
+    const std::vector<double> same = {1, 1, 1, 1, 1, 1};
+    CHECK(evaluate(e, pot, same, two, kBox).code == RGPOT_ENGINE_ERR_EVAL);
+    CHECK(error_of(e, pot).find("coincident atoms") != std::string::npos);
+    e.destroy(pot);
+  }
+}
+
 TEST_CASE("flags a backend cannot follow are refused",
           "[engine][classical][open-axes]") {
   Engine e;
