@@ -1,1 +1,0 @@
-The Rust RPC server again reads the length and energy unit of a Hessian request. It took the positions and the cell of every request as Angstrom and answered in eV per Angstrom squared, so a request in another unit got a wrong number without an error.
