@@ -3523,6 +3523,22 @@ A static librgpot has meson write its dependencies into `Cflags` and `Libs`:
 `Libs` names the runtime library rather than `-fopenmp`, and `Cflags` keeps the
 OpenMP compile flag.
 
+#### An installed rgpot in a C program
+
+`pkg-config` gives a C program all that it needs, also for the C ABI of the Rust
+core (`-Dwith_rust_core=true`):
+
+```bash
+cc program.c $(pkg-config --cflags --libs rgpot) -o program
+```
+
+That build installs `rgpot.h`, `rgpot/c_api.hpp` and the C++ handles.
+The DLPack header they include goes to `rgpot/vendor`, which `Cflags` names, so
+it replaces no DLPack package in the same prefix.
+A shared librgpot has the C ABI in it.
+A static build installs `librgpot_core.a` beside `librgpot.a`, and `Libs` names
+it, followed by the C++ runtime that both need.
+
 #### RPC schema only (client mode)
 
 Use this when your project only needs to /call/ a remote potential server, or
@@ -3624,6 +3640,10 @@ flag.
 A static `rgpot` links them with the OpenMP runtime library that `FindOpenMP`
 found, not with `-fopenmp`, and the installed `rgpotConfig.cmake` finds OpenMP
 for that.
+A project in C alone can link it too: `rgpotConfig.cmake` of a static `rgpot`
+enables C++, whose linker the archive needs.
+The CMake package does not have the C ABI of the Rust core.
+Install rgpot with Meson for that.
 
 `rgpot::rgpot` exists only when `RGPOT_RPC_CLIENT_ONLY` is `OFF`.
 A client-only build defines the `ptlrpc` and `rgpot_client_bridge` targets
@@ -16927,7 +16947,7 @@ No other name of the archive is exported: not the Rust standard library, and not
 the C ABI of `eindir-core`, which a Rust consumer links through its own
 dependency.
 A static `librgpot` leaves the archive to the consumer, which links it from
-`rgpot_dep`.
+`rgpot_dep`, or from `rgpot.pc` once rgpot is installed.
 The Meson test `abi_core_symbols` checks the archive itself, and
 `rgpot_so_exports` checks the exported set of the shared library: the baseline
 names, the count, and no Rust-mangled, `eindir_*`, `lc_*`, `minimage_*` or
@@ -32137,7 +32157,7 @@ A `feature` option takes `enabled`, `disabled` or `auto`.
 | `with_cache` | boolean | `false` | Link RocksDB and xxhash and build `PotentialCache`. |
 | `pure_lib` | boolean | `true` | When false, link fmt and define `NOT_PURE_LIB`. |
 | `use_openmp` | boolean | `true` | Compile the OpenMP regions of the cell walk and the potentials. Off builds every target serially, with no OpenMP flag or runtime on `librgpot` or its consumers. |
-| `with_rust_core` | boolean | `false` | Build `rgpot-core` with cargo and link `librgpot_core.a`. The cargo features `rpc`, `mdi` and `cache` follow `with_rpc`, `with_mdi` and `with_cache`. The C header is the checked-in `rgpot-core/include/rgpot.h`; cbindgen does not run. |
+| `with_rust_core` | boolean | `false` | Build `rgpot-core` with cargo and link `librgpot_core.a`. The install then has `rgpot.h` and, unless a shared `librgpot` carries the C ABI, `librgpot_core.a`. The cargo features `rpc`, `mdi` and `cache` follow `with_rpc`, `with_mdi` and `with_cache`. The C header is the checked-in `rgpot-core/include/rgpot.h`; cbindgen does not run. |
 | `neighbour_libs` | feature | `auto` | Install the `linkcell` and `minimage` libraries that `librgpot` loads at run time beside it. Each is the file `RGPOT_LINKCELL_LIBRARY` or `RGPOT_MINIMAGE_LIBRARY` names, or is built with cargo at the commit in `third_party/<name>/PIN`. `auto` warns when neither works; `enabled` makes that an error. `disabled` installs neither, for a package that takes the two libraries from elsewhere. |
 | `team_min_atoms` | integer | `8192` | Minimum atom count for opening an OpenMP team in a call without a threshold of its own, such as a neighbour-list build or `EMTPot`. Each classical potential keeps its own counts as `kTeamFrom`. |
 | `with_cp2k` | feature | `disabled` | CP2KPot, the potserv CP2K backend and libcp2kc_rgpot.so against libcp2k (pkg-config libcp2k); needs with_rpc |
@@ -33465,6 +33485,8 @@ It includes `dlpack/dlpack.h` and uses `eindir_objective_t` and
 `eindir_abi_stamp_t` without declaring them.
 A C caller includes
 `rgpot/eindir_abi.hpp` first, which declares both; a C++ caller includes `rgpot/c_api.hpp`.
+How a program links an installed rgpot is in
+[Embedding as a Subproject](https://rgpot.rgoswami.me/howto/embedding.html).
 The RPC names are declared only when `RGPOT_HAS_RPC` is defined before the
 header.
 The neighbour-list, minimum-image and plugin symbols of `librgpot` have their
@@ -46070,6 +46092,10 @@ towncrier marker.
 ## Unreleased
 
 The test of the CH5 2008 jets compares them with the compiled surface again. Its stored forces and Hessian products come from a library whose forces have the unit of its energy.
+
+The installed CMake package works for a project in C alone with a static `rgpot`, which stopped at a missing OpenMP target. A program links a shared `rgpot` whose Highway was built with it; the package did not say where that library is, and the linker reported undefined `hwy` symbols.
+
+A program links an installed static `librgpot` that was built with the Rust core (`-Dwith_rust_core=true`). `rgpot.pc` named `librgpot_core.a` in the build tree, so linking failed once that was gone, and it named the C++ runtime before the archive, so a C program could end with undefined C++ symbols. The archive is now installed and `rgpot.pc` names it first. `rgpot.h`, `rgpot/c_api.hpp` and the C++ handles are installed too.
 
 The dual annealing test of the LJ7 tutorial skips under ThreadSanitizer, where it needs about as long as the test timeout allows.
 

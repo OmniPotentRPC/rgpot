@@ -56,6 +56,23 @@ A static librgpot has meson write its dependencies into =Cflags= and =Libs=:
 =Libs= names the runtime library rather than =-fopenmp=, and =Cflags= keeps the
 OpenMP compile flag.
 
+*** An installed rgpot in a C program
+
+=pkg-config= gives a C program all that it needs, also for the C ABI of the Rust
+core (=-Dwith_rust_core=true=):
+
+#+attr_rgpot: syntax
+#+begin_src bash
+cc program.c $(pkg-config --cflags --libs rgpot) -o program
+#+end_src
+
+That build installs =rgpot.h=, =rgpot/c_api.hpp= and the C++ handles.
+The DLPack header they include goes to =rgpot/vendor=, which =Cflags= names, so
+it replaces no DLPack package in the same prefix.
+A shared librgpot has the C ABI in it.
+A static build installs =librgpot_core.a= beside =librgpot.a=, and =Libs= names
+it, followed by the C++ runtime that both need.
+
 *** RPC schema only (client mode)
 
 Use this when your project only needs to /call/ a remote potential server, or
@@ -164,6 +181,10 @@ flag.
 A static =rgpot= links them with the OpenMP runtime library that =FindOpenMP=
 found, not with =-fopenmp=, and the installed =rgpotConfig.cmake= finds OpenMP
 for that.
+A project in C alone can link it too: =rgpotConfig.cmake= of a static =rgpot=
+enables C++, whose linker the archive needs.
+The CMake package does not have the C ABI of the Rust core.
+Install rgpot with Meson for that.
 
 =rgpot::rgpot= exists only when =RGPOT_RPC_CLIENT_ONLY= is =OFF=.
 A client-only build defines the =ptlrpc= and =rgpot_client_bridge= targets
