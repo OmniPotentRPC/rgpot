@@ -21,10 +21,12 @@
 //! reported, not bounded.
 //!
 //! The file also holds the energy, gradient and product of the compiled
-//! source (libcbe). Its gradient and product convert with the truncated
-//! factor `0.0201723` where its energy uses `0.03812 * 0.52918`, so the
-//! comparison with them is ignored until the potlibc wrapper fix lands and
-//! the file is regenerated from the fixed library.
+//! source, from the library that spectral-instanton builds for its H + CH4
+//! surface (libcbe). i-PI's `ch52008.f` converts the gradient with the
+//! rounded factor `0.0201723`. The library must have `0.0201723416`, which is
+//! the `0.03812 * 0.52918` of its energy, as it does since
+//! <https://github.com/lode-org/spectral-instanton/pull/191>. The docstring
+//! of `generate.py` has the commands.
 
 use std::ffi::CStr;
 
@@ -241,9 +243,6 @@ fn the_low_orders_contain_the_independent_energy_slope_and_curvature() {
 /// with the roundoff libcbe declares, `ops * eps * scale` per component, and
 /// the rounding of the dot products.
 #[test]
-#[ignore = "libcbe's gradient and product convert with the truncated factor 0.0201723 \
-            where its energy uses 0.03812 * 0.52918; waits on the potlibc wrapper fix \
-            and a regenerated reference.txt"]
 fn the_low_orders_match_the_compiled_energy_gradient_and_product() {
     let (_, cases) = reference();
     let eps = f64::EPSILON;
