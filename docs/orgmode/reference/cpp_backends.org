@@ -348,8 +348,8 @@ a nonzero status leaves the engine unloaded.
 
 - Inputs :: none.
 - Units :: none.
-- Outputs :: a 64-bit FNV-1a hash of the charge, spin, model, tolerance and the
-  requested engine path.
+- Outputs :: a 64-bit FNV-1a hash of the charge, spin, model, tolerance, the
+  requested engine path and the engine file that loaded, with links resolved.
   =max_time= is left out, because it does not change the energy.
   Instances that differ in one of these values get different result-cache keys.
 - Errors :: none.
@@ -472,7 +472,8 @@ void getParams(::NWChemParams::Builder out) const;
 - Inputs :: none.
 - Units :: none.
 - Outputs :: a 64-bit FNV-1a hash of the stored =NWChemParams= message, which
-  holds every field and the engine path.
+  holds every field and the engine path, and of the engine file that loaded,
+  with links resolved.
   =setParams= changes it.
   Instances that differ in one of these values get different result-cache keys.
 - Errors :: none.
@@ -3352,8 +3353,8 @@ A member whose description differs between classes has one entry per class.
 
 - Inputs :: none.
 - Units :: none.
-- Outputs :: a 64-bit FNV-1a hash of the serialized =CP2KParams= bytes and
-  =kKernelVersion=.
+- Outputs :: a 64-bit FNV-1a hash of the serialized =CP2KParams= bytes,
+  =kKernelVersion= and the engine file that loaded, with links resolved.
   Instances that differ in these values get different result-cache keys.
 - Errors :: none.
 
@@ -3366,8 +3367,8 @@ A member whose description differs between classes has one entry per class.
 
 - Inputs :: none.
 - Units :: none.
-- Outputs :: a 64-bit FNV-1a hash of the serialized =CPMDParams= bytes and
-  =kKernelVersion=.
+- Outputs :: a 64-bit FNV-1a hash of the serialized =CPMDParams= bytes,
+  =kKernelVersion= and the engine file that loaded, with links resolved.
   Instances that differ in these values get different result-cache keys.
 - Errors :: none.
 
@@ -3437,7 +3438,8 @@ A member whose description differs between classes has one entry per class.
 - Inputs :: none.
 - Units :: none.
 - Outputs :: a 64-bit FNV-1a hash of =xc=, =basis=, =charge=, =multiplicity=,
-  =engine_path= and =nwchem_root=.
+  =engine_path=, =nwchem_root= and the NWChem engine file that loaded, with
+  links resolved.
   Instances that differ in these values get different result-cache keys.
 - Errors :: none.
 

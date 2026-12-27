@@ -2,6 +2,8 @@
 
 #include <array>
 #include <cmath>
+#include <cstdlib>
+#include <filesystem>
 #include <string>
 #include <vector>
 
@@ -57,6 +59,28 @@ TEST_CASE("SkalaPot paramsKey changes with xc and charge", "[SkalaPot]") {
   cfg.xc = "skala-1.0";
   rgpot::SkalaPot b(cfg);
   REQUIRE(b.paramsKey() != k0);
+}
+
+TEST_CASE("SkalaPot paramsKey names the NWChem library that loaded",
+          "[SkalaPot]") {
+  namespace fs = std::filesystem;
+  const char *engine = std::getenv("RGPOT_NWCHEM_ENGINE");
+  REQUIRE(engine != nullptr);
+  const auto copy = fs::temp_directory_path() / "rgpot_skala_second_engine.so";
+  fs::copy_file(engine, copy, fs::copy_options::overwrite_existing);
+  const auto key = [](const std::string &library) {
+#if defined(_WIN32)
+    _putenv_s("NWCHEMC_LIBRARY", library.c_str());
+#else
+    setenv("NWCHEMC_LIBRARY", library.c_str(), 1);
+#endif
+    return rgpot::SkalaPot().paramsKey();
+  };
+  const uint64_t first = key(engine);
+  const uint64_t second = key(copy.string());
+  const uint64_t unset = key("");
+  REQUIRE(second != first);
+  REQUIRE(unset == first);
 }
 
 TEST_CASE("SkalaPot energy comes from nwchemc", "[SkalaPot]") {

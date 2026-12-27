@@ -7,8 +7,10 @@
  * runtime-loaded engine libraries.
  */
 
+#include "rgpot/ParamHash.hpp"
 #include "rgpot/abi/DynLib.hpp"
 
+#include <cstdint>
 #include <cstdlib>
 #include <filesystem>
 #include <initializer_list>
@@ -328,6 +330,46 @@ inline std::string open_engine_file(DynLib &lib, const std::string &name,
   const std::lock_guard<std::mutex> lock(names.mutex);
   names.files[key] = file;
   return file;
+}
+
+// The file of an opened engine, for a result-cache key. A name without a
+// directory was found by the library search, so the loader is asked which
+// file has symbol, a function of the engine. Returns opened when the loader
+// does not say.
+inline std::string engine_file(const std::string &opened, const void *symbol) {
+  if (has_directory_separator(opened)) {
+    return opened;
+  }
+#if defined(_WIN32) || defined(_WIN64)
+  HMODULE module = nullptr;
+  char name[MAX_PATH];
+  if (GetModuleHandleExA(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS |
+                             GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+                         static_cast<LPCSTR>(symbol), &module) == 0) {
+    return opened;
+  }
+  const DWORD length = GetModuleFileNameA(module, name, MAX_PATH);
+  return length == 0 || length >= MAX_PATH
+             ? opened
+             : resolved_library_path(std::string(name, length));
+#else
+  Dl_info info{};
+  if (dladdr(symbol, &info) == 0 || info.dli_fname == nullptr) {
+    return opened;
+  }
+  return resolved_library_path(info.dli_fname);
+#endif
+}
+
+// Adds the file of a loaded engine to the key of its parameters. An engine
+// that did not load has an empty file and a key of its own: the parameters
+// alone were the key before, and a stored cache may have entries under it.
+inline std::uint64_t engine_params_key(std::uint64_t params, bool loaded,
+                                       const std::string &file) noexcept {
+  Fnv1a fp{params};
+  fp.str(loaded ? "engine file" : "no engine file");
+  fp.str(file);
+  return fp.h;
 }
 
 // Opens the first candidate that loads, and sets loaded_path to its file.

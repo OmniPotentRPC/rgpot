@@ -62,6 +62,8 @@ struct EngineBundle {
   // Null for a library that predates the function.
   AnalyticHessianFn analytic_hessian = nullptr;
   SetParamsFn set_params = nullptr;
+  // For the cache key: the library file, with links resolved.
+  std::string file;
   std::string load_error;
   // Explicit enginePath the current function table was loaded from; empty when
   // it came from the environment seams or the default names.
@@ -149,6 +151,8 @@ bool try_load_engine(EngineBundle &b, const std::string &engine_path) {
     b.load_error = "engine missing nwchemc_set_params";
     return false;
   }
+  b.file = abi::engine_file(
+      opened.path, reinterpret_cast<const void *>(b.energy_gradient));
   retain_engine(b);
   b.loaded_path = engine_path;
   b.loaded = true;
@@ -306,6 +310,8 @@ uint64_t NWChemPot::paramsKey() const noexcept {
   if (impl_) {
     fp.bytes(impl_->params_words.data(),
              impl_->params_words.size() * sizeof(::capnp::word));
+    return abi::engine_params_key(fp.h, impl_->bundle.loaded,
+                                  impl_->bundle.file);
   }
   return fp.h;
 }

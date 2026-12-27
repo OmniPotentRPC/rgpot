@@ -3,7 +3,9 @@
 //
 // A potential opened through a link that now names another engine library must
 // not answer with the first engine. While that one is loaded, the potential
-// says so. Two engines in one process bind to each other's symbols.
+// says so. Two engines in one process bind to each other's symbols. The
+// result-cache key names the engine file, because a stored cache outlives the
+// process and the link.
 
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/generators/catch_generators.hpp>
@@ -13,6 +15,7 @@
 #include <capnp/message.h>
 
 #include <chrono>
+#include <cstdint>
 #include <cstdlib>
 #include <filesystem>
 #include <functional>
@@ -24,6 +27,7 @@
 #include "rgpot/MOPACPot/MOPACPot.hpp"
 #include "rgpot/NWChemPot/NWChemPot.hpp"
 #include "rgpot/abi/DynLib.hpp"
+#include "rgpot/abi/EngineDlopen.hpp"
 #include "rgpot/rpc/Potentials.capnp.h"
 #include "rgpot/units.hpp"
 
@@ -88,6 +92,40 @@ const Kind kKinds[] = {
      0.25 * kHartree, 2.5 * kHartree},
     {"mopac", mopac, "RELINK_MOPAC_FIRST", "RELINK_MOPAC_SECOND",
      0.25 * kHartree, 2.5 * kHartree},
+};
+
+// The parameters stay the same, so only the engine changes the key.
+struct KeyKind {
+  const char *name;
+  std::uint64_t (*key)();
+  const char *variable;
+  const char *first;
+  const char *second;
+};
+
+const KeyKind kKeyKinds[] = {
+    {"cpmd", [] { return rgpot::CPMDPot().paramsKey(); }, "CPMDC_LIBRARY",
+     "RELINK_CPMD_FIRST", "RELINK_CPMD_SECOND"},
+    {"nwchem", [] { return rgpot::NWChemPot().paramsKey(); }, "NWCHEMC_LIBRARY",
+     "RELINK_NWCHEM_FIRST", "RELINK_NWCHEM_SECOND"},
+    {"mopac", [] { return rgpot::MOPACPot().paramsKey(); }, "MOPACC_LIBRARY",
+     "RELINK_MOPAC_FIRST", "RELINK_MOPAC_SECOND"},
+};
+
+// Sets the variable that names the engine, and removes it at the end.
+struct EngineVariable {
+  const char *name;
+  explicit EngineVariable(const char *variable) : name(variable) {}
+  ~EngineVariable() { set(""); }
+  EngineVariable(const EngineVariable &) = delete;
+  EngineVariable &operator=(const EngineVariable &) = delete;
+  void set(const std::string &value) const {
+#if defined(_WIN32)
+    _putenv_s(name, value.c_str());
+#else
+    setenv(name, value.c_str(), 1);
+#endif
+  }
 };
 
 struct Folder {
@@ -173,4 +211,39 @@ TEST_CASE("A re-pointed engine link opens the new engine once the first is "
   REQUIRE_FALSE(rgpot::DynLib::is_loaded(first));
   REQUIRE(dir.link("moving.so", second));
   REQUIRE_THAT(mopac(moving)(), WithinRel(kKinds[2].second_ev, 1e-12));
+}
+
+TEST_CASE("The cache key of an engine names the library file that loaded",
+          "[abi][relink][cache]") {
+  const KeyKind kind = kKeyKinds[GENERATE(0, 1, 2)];
+  CAPTURE(kind.name);
+  const Folder dir;
+  const std::string first = dir.copy("first.so", kind.first);
+  const std::string second = dir.copy("second.so", kind.second);
+  const EngineVariable engine(kind.variable);
+
+  engine.set(first);
+  const std::uint64_t of_first = kind.key();
+  REQUIRE(kind.key() == of_first);
+  engine.set(second);
+  const std::uint64_t of_second = kind.key();
+  REQUIRE(of_second != of_first);
+
+  if (!dir.link("moving.so", first)) {
+    SKIP("this system makes no symbolic link");
+  }
+  engine.set((dir.path / "moving.so").string());
+  REQUIRE(kind.key() == of_first);
+}
+
+TEST_CASE("An engine that the library search found is known by its file",
+          "[abi][relink][cache]") {
+  const Folder dir;
+  const std::string first = dir.copy("first.so", "RELINK_MOPAC_FIRST");
+  const rgpot::DynLib lib(first);
+  void *const symbol = lib.sym<void *>("mopacc_energy_gradient");
+  REQUIRE(rgpot::abi::engine_file("libmopacc.so", symbol) == first);
+  // A name with a directory is the file that was opened.
+  REQUIRE(rgpot::abi::engine_file("/opt/libmopacc.so", symbol) ==
+          "/opt/libmopacc.so");
 }

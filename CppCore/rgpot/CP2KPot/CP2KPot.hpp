@@ -48,7 +48,8 @@ public:
     return {.reentrancy = Reentrancy::ProcessSerial, .groupCollective = true};
   }
 
-  /// FNV-1a over the serialized CP2KParams bytes plus kKernelVersion.
+  /// FNV-1a over the serialized CP2KParams bytes, kKernelVersion and the
+  /// engine file that loaded, with links resolved.
   [[nodiscard]] uint64_t paramsKey() const noexcept override;
 
   /// Bump whenever the engine-facing numerics change.

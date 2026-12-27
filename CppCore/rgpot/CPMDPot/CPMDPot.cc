@@ -83,6 +83,8 @@ struct EngineBundle {
   CopyOrbitalsFn copy_orbitals = nullptr;
   LastErrorFn last_error = nullptr;
   AdoptCommFn adopt_comm = nullptr;
+  // For the cache key: the library file, with links resolved.
+  std::string file;
   std::string load_error;
   bool loaded = false;
 };
@@ -150,6 +152,8 @@ bool try_load_engine(EngineBundle &b, const std::string &engine_path) {
         "engine missing cpmdc session result ABI or one-shot gradient ABI";
     return false;
   }
+  b.file = abi::engine_file(b.profile.loaded_path(),
+                            reinterpret_cast<const void *>(b.feature_count));
   b.loaded = true;
   return true;
 }
@@ -436,7 +440,10 @@ bool CPMDPot::copyOrbitals(int64_t from_key, int64_t to_key) {
 }
 
 uint64_t CPMDPot::paramsKey() const noexcept {
-  return impl_ ? impl_->params_key : 0;
+  if (!impl_)
+    return 0;
+  return abi::engine_params_key(impl_->params_key, impl_->bundle.loaded,
+                                impl_->bundle.file);
 }
 
 CPMDPot::~CPMDPot() {
