@@ -242,6 +242,7 @@ TersoffZblBuildTest | tests core | unit tersoff_zbl_build_test TersoffZblBuildTe
 StreamParityTest | tests core | unit stream_parity_test StreamParityTest.cc fp_contract=off timeout=900 |
 ExternalPotFactoryFailureTest | tests core | unit external_pot_factory_failure_test ExternalPotFactoryFailureTest.cc |
 ExternalPotSingularCellTest | tests core | unit external_pot_singular_cell_test ExternalPotSingularCellTest.cc fp_contract=off |
+ExternalPotRelinkTest | tests core | custom |
 # The coverage build takes about seventy seconds alone and can exceed two
 # minutes while the rest of the instrumented suite runs in parallel.
 NeighbourListTest | tests core | unit neighbour_list_test NeighbourListTest.cc timeout=120 |

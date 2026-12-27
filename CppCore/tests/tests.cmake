@@ -732,6 +732,24 @@ if(_on)
                 "RGPOT_ENGINE_STUB_MODEL=${CMAKE_CURRENT_BINARY_DIR}/engine_stub_model.bin")
 endif()
 
+rgpot_test_enabled(ExternalPotRelinkTest _on)
+if(_on)
+  foreach(energy 1 2)
+    add_library(external_relink_engine_${energy} SHARED
+                CppCore/tests/external_relink_engine.c)
+    target_include_directories(external_relink_engine_${energy} PRIVATE
+                               "${RGPOT_TEST_ROOT}/CppCore")
+    target_compile_definitions(external_relink_engine_${energy} PRIVATE
+                               RGPOT_ENGINE_BUILD RELINK_ENERGY=${energy}.0)
+  endforeach()
+  rgpot_test_executable(external_pot_relink_test
+                        CppCore/tests/ExternalPotRelinkTest.cc)
+  rgpot_add_test(ExternalPotRelinkTest COMMAND external_pot_relink_test
+    ENVIRONMENT
+      "RGPOT_RELINK_ENGINE_FIRST=$<TARGET_FILE:external_relink_engine_1>"
+      "RGPOT_RELINK_ENGINE_SECOND=$<TARGET_FILE:external_relink_engine_2>")
+endif()
+
 rgpot_test_enabled(external_engine_refcount _on)
 if(_on)
   add_library(external_refcount_engine SHARED
