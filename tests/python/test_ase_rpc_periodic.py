@@ -227,7 +227,7 @@ def test_nonperiodic_potential_refuses_stress_on_a_periodic_cell(
     potserv_bin: Path,
 ) -> None:
     atoms = lj_crystal()
-    with RgpotRpcCalculator.spawn(str(potserv_bin), potential="ZBL") as rpc:
+    with RgpotRpcCalculator.spawn(str(potserv_bin), potential="LJCluster") as rpc:
         assert rpc._server_periodic is False
         assert "stress" in rpc.implemented_properties
         atoms.calc = rpc
