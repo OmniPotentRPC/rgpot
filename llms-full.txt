@@ -46070,6 +46070,8 @@ towncrier marker.
 
 ## Unreleased
 
+The test of the CH5 2008 jets compares them with the compiled surface again. Its stored forces and Hessian products come from a library whose forces have the unit of its energy.
+
 The LJ7 ground-state tutorial and `tests/ase_vs_anneal.py` relax the
 disordered start with ASE's `LBFGSLineSearch`.
 Plain `LBFGS` has no line search, and from this start the rounding of the
