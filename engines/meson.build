@@ -702,7 +702,9 @@ if plumed_opt.allowed()
                     python3_engines,
                     args: [plumed_script] + head + tail,
                     depends: [plumed_lib, rgpot_lj, rgpot, potlibc_spec_fixture],
-                    env: {'RGPOT_POTLIBC_ENGINE': potlibc_spec_fixture.full_path()},
+                    env: {
+                        'RGPOT_POTLIBC_ENGINE': potlibc_spec_fixture.full_path(),
+                    },
                     workdir: meson.current_build_dir(),
                     timeout: 600,
                 )

@@ -1034,6 +1034,12 @@ if not get_option('with_rpc_client_only')
         rgpot_plugin_umbrella = rgpot
     endif
 
+    # Outside the link_whole above, where the names of the private object
+    # would be there twice. The programs that link the archives need them.
+    if has_fortran and host_system == 'darwin'
+        _linkto += [fortran_pots, fortran_kernels]
+    endif
+
     # The loaders open liblinkcell and libminimage from the directory of
     # the librgpot that was loaded, so each library is put there in the
     # build tree and in the prefix. The library is the file its variable
@@ -4004,7 +4010,11 @@ if get_option('with_tests')
                 executable(
                     'potserv_engine_message_test',
                     sources: ['tests/PotservEngineMessageTest.cc'],
-                    dependencies: test_deps + [capnp_rpc_dep, ptlrpc_dep, pot_bridge_dep],
+                    dependencies: test_deps + [
+                        capnp_rpc_dep,
+                        ptlrpc_dep,
+                        pot_bridge_dep,
+                    ],
                     include_directories: _incdirs + ['.'],
                     cpp_args: test_args,
                     link_with: _linkto,

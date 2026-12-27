@@ -1225,7 +1225,8 @@ if get_option('with_rust_core')
                 dl_dep,
                 meson.get_compiler('c').find_library('m', required: false),
             ],
-            link_language: 'c',
+            # The archive contains the C++ EAM bridge.
+            link_language: 'cpp',
             build_by_default: true,
         )
         test(
