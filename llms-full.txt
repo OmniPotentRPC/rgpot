@@ -727,31 +727,25 @@ The nearest minimum is often not the one you want.
 This tutorial runs a local minimizer and two global minimizers, scipy's
 `dual_annealing` and `anneal`'s portfolio, from one disordered start on a 7-atom
 Lennard-Jones cluster (reduced units, global minimum `-16.505384`).
-ASE 3.30 sets the L-BFGS step scale to the reciprocal of a curvature product,
-`rho0 = 1.0 / np.dot(y0, s0)` in `ase/_4/optimize/lbfgs.py`.
-NumPy evaluates that product with OpenBLAS, and the kernel changes the walk from
-this start.
-OpenBLAS picks a kernel for the processor, so the walk depends on the machine.
-On one machine the kernel OpenBLAS picks takes the long walk below.
-Forcing `OPENBLAS_CORETYPE=Haswell` takes the short one, which a CI runner also
-took on its own.
-Setting `OPENBLAS_NUM_THREADS=1` and leaving the kernel choice alone still takes
-the long walk.
-On the long walk the smallest absolute curvature product is 4.609906e-29.
-On the Haswell walk it is 7.504703e-08.
-Printed in .12e form, the recorded energies first disagree at the 58th sample,
--3.045728399560e+00 against -3.045728399559e+00.
-With anneal 0.14.0 from PyPI, `tests/ase_vs_anneal.py` gives the anneal row.
-That row was not remeasured on the two kernels.
+The local minimizer is ASE's `LBFGSLineSearch`, because plain `LBFGS` has no line
+search and from this start the last bit of a dot product decides whether it
+converges, loses an atom or runs on.
+`tests/ase_vs_anneal.py` gives this table with anneal 0.14.0 from PyPI:
 
-| Minimizer                            | Final energy | Evaluations                       |
-|--------------------------------------|--------------|-----------------------------------|
-| ASE L-BFGS, 500 steps, selected      |    -8.432741 | 500 force steps                   |
-| ASE L-BFGS, 500 steps, Haswell       |    -5.207084 | 500 force steps                   |
-| scipy `dual_annealing` (global)      |   -16.505377 | 16995 selected, 17014 Haswell     |
-| `anneal` portfolio (global)          |   -16.505377 | 79181 evaluations, 17093 gradients |
+| Minimizer                       | Final energy | Evaluations                           |
+|---------------------------------|--------------|---------------------------------------|
+| ASE `LBFGSLineSearch` (local)   |   -15.533053 | about 150 forces                      |
+| scipy `dual_annealing` (global) |   -16.505377 | about 17000 energies                  |
+| `anneal` portfolio (global)     |   -16.505377 | about 77000 energies, 16000 gradients |
 
-L-BFGS stops at its step limit in a basin above the global minimum.
+The energies are the same on every OpenBLAS kernel tried.
+The numbers of steps and evaluations depend on the machine and the library
+versions.
+The portfolio also tries a point with all atoms in one place.
+The potential refuses it, and `anneal` warns that it scored the failed calls as
+the worst value.
+
+L-BFGS converges in a basin above the global minimum.
 Both global searches reach the global minimum.
 The script prints `RESULT: PASS` when `anneal` ends within 0.05 of the global
 minimum and no higher than scipy, and `RESULT: FAIL` otherwise.
@@ -824,16 +818,16 @@ to stop the managed server on exit.
 ### Step 2: local relaxation stops at the nearest minimum
 
 ```python
-from ase.optimize import LBFGS
+from ase.optimize import LBFGSLineSearch
 
-LBFGS(atoms).run(fmax=1e-3)
-print("local L-BFGS energy:", atoms.get_potential_energy())
+LBFGSLineSearch(atoms).run(fmax=1e-3)
+print("local L-BFGS energy:", atoms.get_potential_energy())   # -15.5331
 ```
 
-Without a step limit, L-BFGS converges in 29620 steps to a minimum at -12.3029
-on the long walk.
-L-BFGS converges in 639 steps to a minimum at -15.5331 on the Haswell kernel.
-Neither minimum is the global one.
+L-BFGS converges to a minimum at -15.5331, with all seven atoms still in the
+cluster.
+It takes about 85 steps; the exact number depends on the machine.
+This minimum is not the global one.
 The LJ7 global minimum, the pentagonal bipyramid at `-16.505384`, sits in a
 different basin; from this start a local minimizer does not cross into it.
 
@@ -860,7 +854,7 @@ print("evaluations:", opt.nevals)                     # 47560 with anneal 0.14.0
 This run ends in the global minimum, and so does each of the seeds 1 to 10 with
 this budget.
 With `budget=15000` one of these eleven seeds reaches it, and seed 11 ends at
--15.5331, below the local result and above the global minimum.
+-15.5331, the minimum the local search found.
 `tests/ase_vs_anneal.py` runs L-BFGS, scipy's `dual_annealing` and the portfolio
 side by side.
 When to pick a local or a global minimizer is in
@@ -46074,6 +46068,17 @@ source of truth.
 Edit `docs/newsfragments/`, never hand-write `## [X.Y.Z]` sections above the
 towncrier marker.
 
+## Unreleased
+
+The LJ7 ground-state tutorial and `tests/ase_vs_anneal.py` relax the
+disordered start with ASE's `LBFGSLineSearch`.
+Plain `LBFGS` has no line search, and from this start the rounding of the
+machine decided where it ended.
+The minimum at -12.3029 that the tutorial named had lost an atom.
+`LBFGSLineSearch` ends at -15.5331 on every OpenBLAS kernel tried.
+The tests check energies, forces and that the cluster is whole, and no
+longer the number of steps.
+
 ---
 
 # Citing rgpot
@@ -46651,9 +46656,6 @@ non-browser client with 403.
 The Wine leftover check in `ci/gha/test_wine_wrapper.py` matches program names.
 A harness command that merely contains the letters `ping` is not a leftover.
 The suite runs once, on the first signal prologue.
-`tests/python/test_doc_lj7_examples.py` skips its step counts under
-ThreadSanitizer.
-The tutorial records those counts for unsanitized BLAS kernels.
 `tests/python/test_ase_contract.py` and `tests/python/test_qsc.py` ask the
 per-atom call for stress.
 `tests/python/test_ase_orca_box.py` expects the padded open-box side.

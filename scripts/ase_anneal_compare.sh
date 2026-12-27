@@ -4,7 +4,7 @@
 #     pixi run -e rpctest ase-anneal-compare
 #
 # It builds this checkout (scripts/stack_env.sh), then runs:
-#   1. tests/ase_vs_anneal.py  -- ASE LBFGS vs scipy dual_annealing vs anneal
+#   1. tests/ase_vs_anneal.py  -- ASE LBFGSLineSearch vs scipy dual_annealing vs anneal
 #      portfolio on an LJ7 cluster (global minimization showcase).
 #   2. tests/con_relax_demo.py -- readcon -> rgpot -> ASE relaxation of a CuH2
 #      structure loaded from a .con file.
