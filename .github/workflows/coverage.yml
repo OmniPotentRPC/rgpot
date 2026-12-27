@@ -67,7 +67,8 @@ jobs:
           wget https://apt.llvm.org/llvm.sh
           chmod +x llvm.sh
           sudo ./llvm.sh ${{ matrix.llvm-version }}
-          bash ci/gha/apt-install.sh --no-install-recommends clang-${{ matrix.llvm-version }}
+          bash ci/gha/apt-install.sh --no-install-recommends \
+            clang-${{ matrix.llvm-version }} libomp-${{ matrix.llvm-version }}-dev
 
       - name: Install Rust toolchain
         uses: dtolnay/rust-toolchain@89b12181fb390509a0842a86cc55eeb8eb928c1d # stable
