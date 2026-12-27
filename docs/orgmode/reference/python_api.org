@@ -2674,6 +2674,7 @@ calculate_many(frames)
   =forces=, equal to those of one =calculate= call per frame bit for bit.
   A server whose energy is an estimate gives
   =energy_uncertainty= and =energy_samples= in place of =forces=.
+  A frame whose engine said something also has =engine_message=.
   The requests go to the server without waiting for the replies before them.
   At most 64 requests, and at most 8 MiB of them unless one frame is larger,
   wait for a reply at one time.
@@ -2747,6 +2748,26 @@ get_energy_uncertainty(atoms=None)
   It is 0.0 for a server that states none.
   The same number is =results["energy_uncertainty"]= after a calculation against
   a server that states one.
+- Errors :: as =calculate=.
+
+*** =rgpot.ase.RgpotRpcCalculator.get_engine_message=
+
+#+attr_rgpot: signature
+#+begin_src python
+get_engine_message(atoms=None)
+#+end_src
+
+- Inputs :: =atoms=, the frame to evaluate; =None= uses the calculator's own.
+- Units :: none.
+- Outputs :: what an engine library of the server said with the result
+  (=PotentialResult.engineMessage=), one line =<engine>: <message>= for each
+  message, evaluating the energy first when there is no current result.
+  It is empty when the engine said nothing and for a server that predates the
+  field.
+  The same text is =results["engine_message"]= when there is one.
+  The first time that the process gets a line, the calculator writes it to
+  standard error as =rgpot: <engine>: <message>=.
+  It does not after =spawn=, because the server writes there itself.
 - Errors :: as =calculate=.
 
 *** =rgpot.ase.RgpotRpcCalculator.get_energy_samples=

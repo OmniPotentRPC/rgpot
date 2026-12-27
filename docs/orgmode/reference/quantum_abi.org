@@ -28,6 +28,8 @@ rule out that the result belongs to a higher state than the ground state. rgpot
 writes a message other than =ok= to standard error, once per process for each
 engine and message, as =rgpot: <engine>: <message>=.
 The frontends of =liborcac=, =liblammpc= and =libqmcpackc= do the same.
+=potserv= sends the message with the result, so a client on another host gets it
+too, as [[file:potential_config.org][the parameter page]] describes.
 The behaviour of a real engine beyond what the headers state is documented by
 its own project; this page states what the headers promise, what the stubs do
 and what the CP2K shim provides.

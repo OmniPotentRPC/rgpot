@@ -3637,6 +3637,9 @@ The bridge sends the requests of a batch without waiting for each reply, so many
 cheap systems pay for one round trip.
 The results are those of single calls, and any server that serves single calls
 serves a batch.
+`pot_get_engine_message` returns what an engine library of the server said with
+the result of one system of the last call, for example that it may belong to a
+higher state than the ground state.
 
 #### Build options
 
@@ -17140,11 +17143,12 @@ A program linked against soversion 9 does not load `librgpot.so.11`.
 and `rgpot_stress_out_create`.
 They are additions, no old call changes, and the layout revision stays at 1.
 Minor 13 adds `rgpot_potential_set_neutral`, also with no change to an old call.
+Minor 14 adds `rgpot_rpc_engine_message` behind `RGPOT_HAS_RPC`.
 The unreleased tree moves the layout revision to 2.
 `rgpot_potential_t` embeds the eindir-core 0.8.1 objective, and that objective
 appends a descriptor pointer.
 The handle is larger and every field after `base` moved.
-The minor stays 13.
+The minor does not move for that.
 The crate version stays 3.10.0.
 
 Soversion 12 changes no stamped type, so the layout hash is that of soversion 11.
@@ -21143,6 +21147,7 @@ calculate_many(frames)
   `forces`, equal to those of one `calculate` call per frame bit for bit.
   A server whose energy is an estimate gives
   `energy_uncertainty` and `energy_samples` in place of `forces`.
+  A frame whose engine said something also has `engine_message`.
   The requests go to the server without waiting for the replies before them.
   At most 64 requests, and at most 8 MiB of them unless one frame is larger,
   wait for a reply at one time.
@@ -21212,6 +21217,25 @@ get_energy_uncertainty(atoms=None)
   It is 0.0 for a server that states none.
   The same number is `results["energy_uncertainty"]` after a calculation against
   a server that states one.
+- Errors :: as `calculate`.
+
+#### `rgpot.ase.RgpotRpcCalculator.get_engine_message`
+
+```python
+get_engine_message(atoms=None)
+```
+
+- Inputs :: `atoms`, the frame to evaluate; `None` uses the calculator's own.
+- Units :: none.
+- Outputs :: what an engine library of the server said with the result
+  (`PotentialResult.engineMessage`), one line `<engine>: <message>` for each
+  message, evaluating the energy first when there is no current result.
+  It is empty when the engine said nothing and for a server that predates the
+  field.
+  The same text is `results["engine_message"]` when there is one.
+  The first time that the process gets a line, the calculator writes it to
+  standard error as `rgpot: <engine>: <message>`.
+  It does not after `spawn`, because the server writes there itself.
 - Errors :: as `calculate`.
 
 #### `rgpot.ase.RgpotRpcCalculator.get_energy_samples`
@@ -22243,6 +22267,22 @@ CalcResult calculate(const InputSpec &input);
 - Outputs :: a `CalcResult` with energy, variance and forces from the server.
 - Errors :: throws `rgpot::Error` when `rgpot_rpc_calculate` returns a
   non-success status, for example "RPC error" on a transport or server failure.
+
+#### `rgpot::RpcClient::engine_message`
+
+```cpp
+static std::string engine_message(std::size_t geometry = 0);
+```
+
+- Inputs :: `geometry`, the index of the configuration in a batch, and 0 for a
+  single calculation.
+- Units :: none.
+- Outputs :: what an engine library said with a result of the last calculation
+  that this thread made through an `RpcClient`, one line `<engine>: <message>`
+  for each message.
+  It is empty when the engine said nothing, when the server predates the field,
+  after a calculation that failed and for an index out of range.
+- Errors :: none.
 
 #### `rgpot::RpcClient::calculate_batch`
 
@@ -32352,6 +32392,37 @@ The handshake constants `kProtocolMinor`,
 `PROTOCOL_MINOR` (Rust) and `PROTOCOL_MINOR` (Python) stay at 2: no request
 field was added, so no request needs a newer server.
 
+### Messages of an engine (`PotentialResult.engineMessage`)
+
+Schema protocol minor 10 adds `PotentialResult.engineMessage`, a `Text` at
+ordinal 36.
+An engine library can say something with a successful result, for example that
+the result may belong to a higher state than the ground state.
+`potserv` sends that with an energy or a Hessian, as one line
+`<engine>: <message>` for each message.
+The field is empty when the engine said nothing or only `ok`.
+`potserv` also writes each line to its own standard error, once per process.
+
+Every client gives the text of its last calculation:
+
+| Client     | Text                                                         |
+|------------|--------------------------------------------------------------|
+| Python     | `results["engine_message"]` and `get_engine_message()`       |
+| C          | `rgpot_rpc_engine_message`                                   |
+| C++        | `rgpot::RpcClient::engine_message`                           |
+| Rust       | `rgpot_core::rpc::engine_message::engine_message`            |
+| C bridge   | `pot_get_engine_message`                                     |
+
+A client also writes each line to its standard error as
+`rgpot: <engine>: <message>`, the first time that its process gets it.
+The Python calculator does not when it started the server itself, because that
+server writes to the same standard error.
+
+An older client ignores the field, and the text is empty with an older server.
+A server of `rgpot_rpc_server_start` leaves the field empty, because its
+callback has no way to pass a message.
+A Hessian-vector product has no field for a message.
+
 ### Periodic support (`Capabilities.periodic`)
 
 Schema protocol minor 6 adds `Capabilities.periodic`.
@@ -35173,6 +35244,27 @@ enum rgpot_status_t rgpot_rpc_calculate_hvp_batch(
   The message names the first geometry that failed, counted from 0.
   `products` is not written then.
 
+#### `rgpot_rpc_engine_message`
+
+```c
+const char *rgpot_rpc_engine_message(uintptr_t geometry);
+```
+
+- Inputs :: `geometry`, the index of the input in a batch, and 0 for a single
+  calculation.
+- Units :: none.
+- Outputs :: what an engine library said with a result of the last `rgpot_rpc_*`
+  calculation of this thread, for example that the result may belong to a higher
+  state than the ground state.
+  The text has one line `<engine>: <message>` for each message.
+  It is empty, never NULL, when the engine said nothing, when the server
+  predates the field, after a calculation that failed and for an index out of
+  range.
+  The pointer is valid until the next `rgpot_rpc_*` calculation of this thread.
+  The first time that the process gets a line, the client also writes it to
+  standard error as `rgpot: <engine>: <message>`.
+- Errors :: none.
+
 #### `rgpot_rpc_client_select_orbitals`
 
 ```c
@@ -35275,7 +35367,7 @@ enum rgpot_status_t rgpot_mdi_server_start(
 
 The macros `RGPOT_ABI_VERSION_MAJOR`, `RGPOT_ABI_VERSION_MINOR` and
 `RGPOT_ABI_LAYOUT_REVISION` hold the stamp of the header the caller compiled
-against: 1, 13 and 2.
+against: 1, 14 and 2.
 Layout revision 2 is the eindir-core 0.8.1 objective.
 `eindir_objective_t` appends a descriptor pointer, so `rgpot_potential_t` is
 larger and every field after `base` moved.
@@ -38033,6 +38125,8 @@ rule out that the result belongs to a higher state than the ground state. rgpot
 writes a message other than `ok` to standard error, once per process for each
 engine and message, as `rgpot: <engine>: <message>`.
 The frontends of `liborcac`, `liblammpc` and `libqmcpackc` do the same.
+`potserv` sends the message with the result, so a client on another host gets it
+too, as [the parameter page](https://rgpot.rgoswami.me/reference/potential_config.html) describes.
 The behaviour of a real engine beyond what the headers state is documented by
 its own project; this page states what the headers promise, what the stubs do
 and what the CP2K shim provides.
@@ -39055,6 +39149,7 @@ Results returned from a potential energy evaluation.
 | `PotentialResult.energyUncertainty` | 33 | `Float64` | `0` | One standard error of energy, in the unit of energy; 0 for a deterministic backend. |
 | `PotentialResult.energySamples` | 34 | `UInt64` | `0` | Effective independent samples behind energyUncertainty; 0 when the energy is not sampled. |
 | `PotentialResult.forcesValid` | 35 | `Bool` | `true` | False when the backend returns no forces; forces is then empty. |
+| `PotentialResult.engineMessage` | 36 | `Text` |  | What an engine library said with this successful result, such as a state it does not guard. One line "<engine>: <message>" per message, in UTF-8. Empty when it said nothing; a server that predates the field leaves it empty. |
 
 #### struct Capabilities
 
@@ -40539,8 +40634,8 @@ Coordinates normally come from the C ABI positions/atomic_numbers arrays, not th
 | Member | Ordinal | Type | Default | Description |
 |-
 | `NWChemParams.basis` | 0 | `Text` | `"sto-3g"` | Gaussian basis (sto-3g, 6-31g*, ...). |
-| `NWChemParams.theory` | 1 | `Text` | `"scf"` | scf / dft / blyp / b3lyp / ... |
-| `NWChemParams.scfType` | 2 | `Text` | `"rhf"` | HF: rhf/uhf; DFT: xc (blyp, b3lyp, ...). |
+| `NWChemParams.theory` | 1 | `Text` | `"scf"` | NWChem task name, passed on as written (scf, dft, tddft, ...); scfType names the functional. |
+| `NWChemParams.scfType` | 2 | `Text` | `"rhf"` | HF: rhf, uhf or rohf. DFT: terms of NWChem's xc line (b3lyp, pbe0, xpbe96 cpbe96), or blyp, bp86, lda or pbe; other names are refused. |
 | `NWChemParams.charge` | 3 | `Int32` | `0` | No comment in the schema. |
 | `NWChemParams.multiplicity` | 4 | `Int32` | `1` | 2S+1. |
 | `NWChemParams.enginePath` | 5 | `Text` | `""` | Reserved dynamic engine path; linked embed builds reject non-empty values. |
@@ -46369,6 +46464,8 @@ the first engine. A missing path is left as given, and the load
 error still names it.
 
 `rgpot/rpc_client.hpp` compiles when it is the first rgpot header that a program includes. It read `rgpot.h` before the eindir types that `rgpot.h` needs.
+
+A client of `potserv` gets the message that an engine library returns with a successful result, also from another host, for example that the result may belong to a higher state than the ground state. The text comes with the energy or the Hessian: `results["engine_message"]` in Python, `rgpot_rpc_engine_message` in C, `RpcClient::engine_message` in C++ and `pot_get_engine_message` in the C bridge. Each client also writes a message to standard error the first time that it gets it. Older clients and older servers work as before.
 
 `potserv` and the Rust server answer `calculateHessian` for every potential with an analytic Hessian or an analytic Hessian-vector product, and list `hessian` among their operations. `potserv_mpi` serves `calculateHessian` and `calculateHvp` for NWChem with every rank in the engine. The Rust client has `RpcClient::calculate_hessian`.
 
