@@ -26,6 +26,7 @@
 #include "rgpot/MEAM/MEAMPot.hpp"
 #include "rgpot/Mie/MiePot.hpp"
 #include "rgpot/Morse/MorsePot.hpp"
+#include "rgpot/QSC/QSCPot.hpp"
 #include "rgpot/StillingerWeber/SWPot.hpp"
 #include "rgpot/StillingerWeber/SWSi.hpp"
 #include "rgpot/SuttonChen/SuttonChenPot.hpp"
@@ -113,6 +114,11 @@ TEST_CASE("A many-body potential refuses two atoms on one point",
   requireAllRefused("TersoffSiC", maker<rgpot::TersoffSiC>(),
                     crystal(4.36, wide, diamond(),
                             {14, 14, 14, 14, 6, 6, 6, 6}));
+
+  rgpot::QSCConfig qsc;
+  qsc.cutoff = 6.0;
+  requireAllRefused("QSC", maker<rgpot::QSCPot>(qsc),
+                    crystal(3.9, wide, fcc(), {46, 47, 46, 79}));
 
   auto platinum = rgpot::sutton_chen_platinum();
   platinum.periodic = true;

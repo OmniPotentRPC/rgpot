@@ -916,4 +916,33 @@ TEST_CASE("QSC validates configuration, element parameters and force inputs",
   const double dir[6] = {1.0, 0.0, 0.0, 0.0, 1.0, 0.0};
   REQUIRE_THROWS_AS(pot.hessianVectorImpl({2, coincident, cu_z, box}, dir, hv),
                     std::domain_error);
+  // The same in a cell that sums every image, straight and through a face.
+  const double small[9] = {6.0, 0.0, 0.0, 0.0, 6.0, 0.0, 0.0, 0.0, 6.0};
+  const double folded[6] = {1.0, 2.0, 3.0, 7.0, 2.0, 3.0};
+  const auto both = Catch::Matchers::MessageMatches(
+      Catch::Matchers::EndsWith("coincident atoms (0 and 1)"));
+  for (const double *at : {coincident, folded}) {
+    REQUIRE_THROWS_MATCHES(pot.forceImpl({2, at, cu_z, small}, &out),
+                           std::domain_error, both);
+    REQUIRE_THROWS_MATCHES(pot.hessianVectorImpl({2, at, cu_z, small}, dir, hv),
+                           std::domain_error, both);
+  }
+
+  // The list of a host can hold such a pair as well.
+  const int centre = 0;
+  const int count = 1;
+  const int neighbour = 1;
+  const int *const neighbours = &neighbour;
+  rgpot::HalfList list;
+  list.nAtoms = 2;
+  list.nOwned = 2;
+  list.pos = coincident;
+  list.atmnrs = cu_z;
+  list.nRows = 1;
+  list.rows = &centre;
+  list.count = &count;
+  list.neighbours = &neighbours;
+  double densities[2] = {};
+  REQUIRE_THROWS_MATCHES(pot.densityStage(list, densities), std::domain_error,
+                         both);
 }

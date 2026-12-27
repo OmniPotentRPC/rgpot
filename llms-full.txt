@@ -46321,6 +46321,10 @@ It ignored a surplus coordinate, and with a shorter cell it read past the end of
 
 `potserv` compiles on Windows again. The type that builds a further potential was declared only for the other systems, and every system uses it.
 
+`QSCPot` refuses two atoms on one point in a cell of at most twice the cutoff, for the energy, the forces and the Hessian-vector product.
+It dropped that pair and returned a number without an error, and `densityStage` did the same with the list of a host.
+The error now names both atoms, in every cell.
+
 Added `QSCPot` (`PotType::QSC`), the multi-element Quantum Sutton-Chen alloy potential of Qi, Cagin, Kimura and Goddard (Phys. Rev. B 59, 3527, 1999), Eqs. (1a) to (1c) with the combination rules of Eq. (2), with Cauchy stress, per-atom energies and virials, two-stage domain evaluation, exact analytic Hessian-vector products, `pot_spec` / `libclassical_engine` / `potserv` `"QSC"` support, and Python/ASE `rgpot.QSCPot` (`RgpotCalculator("qsc", ...)`).
 Pure elements agree with eOn's `QSC` class to rounding; mixtures follow the published equations and differ from eOn, which caches pair parameters by one species and uses the neighbour's own density parameters (see the QSC reference page).
 

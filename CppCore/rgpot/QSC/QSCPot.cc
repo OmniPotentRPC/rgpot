@@ -26,6 +26,7 @@
 #include "rgpot/QSC/QSCPot.hpp"
 #include "rgpot/ParamHash.hpp"
 #include "rgpot/Slices.hpp"
+#include "rgpot/nlist/Coincident.hpp"
 #include "rgpot/nlist/NeighbourList.hpp"
 #include "rgpot/stress.hpp"
 
@@ -40,6 +41,8 @@
 namespace {
 
 constexpr double kFreeBoxLength = 1000000.0;
+constexpr const char *kCoincident =
+    "QSCPot: the force is undefined for coincident atoms";
 
 struct ElementSpec {
   int z = 0;
@@ -280,6 +283,11 @@ std::vector<PeriodicPair> periodicPairs(const double *pos, std::size_t n,
                               static_cast<double>(s1) * box[5] -
                               static_cast<double>(s2) * box[8];
             const double r2 = dx * dx + dy * dy + dz * dz;
+            if (i != j && rgpot::nlist::onePoint(r2)) {
+              rgpot::nlist::throwCoincident(kCoincident,
+                                            static_cast<std::int64_t>(i),
+                                            static_cast<std::int64_t>(j));
+            }
             if (r2 > 0.0 && r2 <= cutoff2) {
               pairs.push_back({static_cast<int32_t>(i), static_cast<int32_t>(j),
                                dx, dy, dz, r2});
@@ -583,17 +591,13 @@ void QSCPot::compute(const ForceInput &in, ForceOut *out,
   double *e_sum = rows ? row_e.data() : &epair;
   double *s_sum = !cfg.stress ? nullptr : (rows ? row_s.data() : strain);
 
-  bool coincident = false;
+  nlist::Coincident coincident;
 
   if (!by_row) {
     auto walk_density = [&](auto stride) {
       visit_pairs([=, &coincident](int32_t i, int32_t j, double, double, double,
                                    double r2) RGPOT_QSC_LAMBDA_INLINE {
-        if (r2 > cutoff2) {
-          return;
-        }
-        if (!(r2 > 0.0)) {
-          coincident = true;
+        if (r2 > cutoff2 || coincident.pair(i, j, r2)) {
           return;
         }
         const auto ui = static_cast<std::size_t>(i);
@@ -618,16 +622,10 @@ void QSCPot::compute(const ForceInput &in, ForceOut *out,
       walk_density(std::integral_constant<std::size_t, 0>{});
     }
   } else {
-    std::vector<unsigned char> slice_coincident(static_cast<std::size_t>(nt),
-                                                0);
-    unsigned char *coinc_flags = slice_coincident.data();
-    neighbours_.forRowTeam(nt, [=](int t, int32_t i, int32_t j, double, double,
+    neighbours_.forRowTeam(nt, [=, &coincident](
+                                   int, int32_t i, int32_t j, double, double,
                                    double, double r2) RGPOT_QSC_LAMBDA_INLINE {
-      if (r2 > cutoff2) {
-        return;
-      }
-      if (!(r2 > 0.0)) {
-        coinc_flags[t] = 1;
+      if (r2 > cutoff2 || coincident.pair(i, j, r2)) {
         return;
       }
       const auto ui = static_cast<std::size_t>(i);
@@ -644,16 +642,9 @@ void QSCPot::compute(const ForceInput &in, ForceOut *out,
         atom_e[ui] += 0.5 * rep;
       }
     });
-    for (unsigned char flag : slice_coincident) {
-      if (flag != 0) {
-        coincident = true;
-      }
-    }
   }
 
-  if (coincident) {
-    throw std::domain_error("QSCPot: coincident atoms");
-  }
+  coincident.require(kCoincident);
 
   std::vector<double> weight(n_size, 0.0);
   double *w_ptr = weight.data();
@@ -815,15 +806,11 @@ void QSCPot::hessianVectorImpl(const ForceInput &in, const double *v,
 
   std::vector<double> rho(n_size, 0.0);
   std::vector<double> drho(n_size, 0.0);
-  bool coincident = false;
+  nlist::Coincident coincident;
 
   visit_pairs(
       [&](int32_t i, int32_t j, double dx, double dy, double dz, double r2) {
-        if (r2 > cutoff2) {
-          return;
-        }
-        if (!(r2 > 0.0)) {
-          coincident = true;
+        if (r2 > cutoff2 || coincident.pair(i, j, r2)) {
           return;
         }
         const auto ui = static_cast<std::size_t>(i);
@@ -842,9 +829,7 @@ void QSCPot::hessianVectorImpl(const ForceInput &in, const double *v,
         drho[uj] += drho_pair;
       });
 
-  if (coincident) {
-    throw std::domain_error("QSCPot: coincident atoms");
-  }
+  coincident.require(kCoincident);
 
   std::vector<double> w(n_size, 0.0);
   std::vector<double> dw(n_size, 0.0);
@@ -901,9 +886,10 @@ void QSCPot::densityStage(const HalfList &list, double *densities) const {
   const PairSpec *pairs = table->pairs.data();
   const double cutoff = searchCutoff(m_config);
   const double cutoff2 = cutoff * cutoff;
+  nlist::Coincident coincident;
   staged::forEachPair(list, [&](int i, int j, double, double, double, double r2,
                                 bool both) {
-    if (!(r2 > 0.0) || r2 > cutoff2) {
+    if (r2 > cutoff2 || coincident.pair(i, j, r2)) {
       return;
     }
     const int si = table->slotOf(list.atmnrs[i]);
@@ -922,6 +908,7 @@ void QSCPot::densityStage(const HalfList &list, double *densities) const {
       densities[j] += phi;
     }
   });
+  coincident.require(kCoincident);
 }
 
 void QSCPot::forceStage(const HalfList &list, const double *densities,
