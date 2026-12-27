@@ -3980,6 +3980,35 @@ TEST_CASE("a stored list keeps exactly the pairs its own distance puts inside th
   setThreads("");
 }
 
+TEST_CASE("a stored list of a nearly right-angled cell keeps no pair outside the search",
+          "[nlist][boundary]") {
+  // The search radius is the nearest shell of the unsheared crystal. The shear
+  // moves part of that shell out, and a distance that ignores it misses that.
+  const double a = 3.6;
+  const double tilt = 3.0e-11;
+  for (const int cells : {4, 13}) {
+    const double side = cells * a;
+    const double cell[9] = {side, tilt, tilt, tilt, side, tilt, tilt, tilt, side};
+    auto pos = fcc(cells, a);
+    for (std::size_t k = 0; k < pos.size(); k += 3) {
+      const double f[3] = {pos[k] / side, pos[k + 1] / side, pos[k + 2] / side};
+      for (std::size_t c = 0; c < 3; ++c) {
+        pos[k + c] = f[0] * cell[c] + f[1] * cell[3 + c] + f[2] * cell[6 + c];
+      }
+    }
+    rgpot::nlist::Spec spec;
+    spec.cutoff = a * std::sqrt(0.5);
+    spec.mode = rgpot::nlist::Mode::Stored;
+    // The larger crystal has enough atoms for a team.
+    for (const char *threads : {"1", "4"}) {
+      setThreads(threads);
+      INFO("cells " << cells << " threads " << threads);
+      checkStoredRows(pos, cell, spec);
+    }
+  }
+  setThreads("");
+}
+
 TEST_CASE("a stored list outlives a box whose images stay out of reach",
           "[nlist][skin]") {
   using rgpot::nlist::Image;

@@ -599,6 +599,10 @@ BuiltGrid buildGrid(const double *xyz, std::size_t n, const double *box9,
   double slack = std::min(kLargestSlack, 64.0 *
                                              std::numeric_limits<double>::epsilon() *
                                              (reach + edges + radius));
+  if (diagonal && tilt > 0.0) {
+    // An image is off by the dropped entries once for each step to it.
+    slack += 4.0 * tilt * ((radius + slack + 2.0 * reach) / shortest + 1.0);
+  }
   // Below the radius by twice that difference, the two agree on the pair.
   // Any other image is at least a face spacing away from this one, so it
   // is further than this one, and outside the widened radius.
@@ -611,10 +615,6 @@ BuiltGrid buildGrid(const double *xyz, std::size_t n, const double *box9,
   }
   if (one_image) {
     built.sure2 = sure * sure;
-  }
-  if (diagonal && tilt > 0.0) {
-    // An image is off by the dropped entries once for each step to it.
-    slack += 4.0 * tilt * ((radius + slack + 2.0 * reach) / shortest + 1.0);
   }
   radius += std::min(kLargestSlack, slack);
   const auto request =
