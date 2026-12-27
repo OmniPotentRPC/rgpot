@@ -287,6 +287,10 @@ jobs:
       CCACHE_DIR: ${{ github.workspace }}/.ccache
       CCACHE_COMPILERCHECK: content
       CCACHE_MAXSIZE: 500M
+      # The ranks share one machine. Without these, Open MPI may pick UCX, which
+      # opens the network card of the runner (mana_0) and aborts when it fails.
+      OMPI_MCA_pml: ob1
+      UCX_TLS: self,sm,tcp
     strategy:
       fail-fast: false
       matrix:
