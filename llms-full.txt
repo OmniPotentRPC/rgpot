@@ -17731,7 +17731,9 @@ A stored list takes a pair on linkcell's own distance while that distance is
 clearly inside the radius and no periodic face is closer than twice the radius,
 where the pair has no other image in reach.
 It measures the others from the coordinates as given: a pair within a few units
-in the last place of the radius, and every pair of a shorter cell.
+in the last place of the radius, and every pair of a shorter cell. linkcell
+takes a cell that is almost at right angles as exactly so, and there the margin
+at the radius also covers the entries it leaves out.
 The list holds the same pairs either way.
 
 What a potential computes stays in rgpot.
@@ -46127,6 +46129,14 @@ The `caps()` dictionary of every bound potential gained the boolean entry `cell_
 Water and the image sums of the pair and embedded-atom potentials take less time in a large orthogonal cell. An orthogonal cell in which a pair of atoms has less than half an image inside the cutoff on average, such as a cube with edges above about twice the cutoff, now reads its pairs from the linkcell row grid. rgpot's own bins visited nearly every pair of atoms there. Shorter cells keep the bins, and so does an orthogonal cell when no linkcell library loads. Energies and forces agree with the ones before to rounding.
 
 The layout sanitizer check builds the layout fixture first and then preloads the compiler AddressSanitizer runtime only for `CxxLayoutTest`, so that test starts when the pixi library path would load another library first.
+
+A stored neighbour list of a cell that is almost at right angles, with
+off-diagonal entries near 1e-12 of its edges, holds no pair outside the search
+radius.
+Since the faster list build it could keep pairs up to about 1e-10 Angstrom
+beyond it.
+No released version has the fault, no pair was missing, and the potentials apply
+their own cutoff, so energies and forces are the same.
 
 A stored neighbour list is kept when the box changes but brings no periodic image into reach: a new edge along an open axis, or a periodic edge of an orthogonal cell that stays longer than the spread of the atoms by more than the cutoff plus the skin. A cluster in a box that follows its atoms rebuilt its list on every call and now rebuilds it when an atom has moved by half the skin.
 

@@ -25,7 +25,9 @@ A stored list takes a pair on linkcell's own distance while that distance is
 clearly inside the radius and no periodic face is closer than twice the radius,
 where the pair has no other image in reach.
 It measures the others from the coordinates as given: a pair within a few units
-in the last place of the radius, and every pair of a shorter cell.
+in the last place of the radius, and every pair of a shorter cell. linkcell
+takes a cell that is almost at right angles as exactly so, and there the margin
+at the radius also covers the entries it leaves out.
 The list holds the same pairs either way.
 
 What a potential computes stays in rgpot.
