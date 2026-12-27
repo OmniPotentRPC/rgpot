@@ -150,6 +150,10 @@ TEST_CASE("A re-pointed engine link is refused while the first engine is "
   REQUIRE_THROWS_WITH(spelled(), ContainsSubstring("restart the process"));
   REQUIRE_THAT(held(), WithinRel(kind.first_ev, 1e-12));
 
+  // The second engine answers with another energy, so an answer of the first
+  // one would show above.
+  REQUIRE_THAT(kind.open(second)(), WithinRel(kind.second_ev, 1e-12));
+
   REQUIRE(dir.link("moving.so", first));
   REQUIRE_THAT(kind.open(moving)(), WithinRel(kind.first_ev, 1e-12));
 }

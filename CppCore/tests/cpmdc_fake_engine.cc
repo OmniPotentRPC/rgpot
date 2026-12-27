@@ -78,7 +78,8 @@ std::vector<unsigned char> make_result(size_t force_count, double cell_zz,
                                        long long orbital_generation = 0) {
   ::capnp::MallocMessageBuilder msg;
   auto result = msg.initRoot<::PotentialResult>();
-  const double hartree = cpmd_stress_oracle::sessionHartree(cell_zz);
+  const double hartree =
+      cpmd_stress_oracle::sessionHartree(cell_zz, FAKE_ENERGY_H);
   result.setEnergy(hartree * rgpot::units::HARTREE_TO_EV);
   auto forces = result.initForces(static_cast<unsigned int>(force_count));
   for (unsigned int i = 0; i < forces.size(); ++i)
