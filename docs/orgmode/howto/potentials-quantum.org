@@ -338,6 +338,11 @@ The method parameters are the ones shipped with tblite, and rgpot holds no copy.
 
 *** Example
 
+The conda-forge build of tblite 0.6.0 (=gfortran_ha02e54d_0=) stops with a
+segmentation fault in a GFN2-xTB calculation, also in the =tblite= program.
+Use another version for GFN2-xTB, such as the 0.8.0 of the =tblitebld=
+environment.
+
 Build with tblite 0.3 or newer (=tblite= in =pixi.toml= is pinned to
 =>=0.3.0,<1=):
 
