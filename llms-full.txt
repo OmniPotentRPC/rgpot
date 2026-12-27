@@ -28990,8 +28990,10 @@ The three classes are built in every configuration except
 
 - Inputs :: none.
 - Units :: none.
-- Outputs :: a 64-bit FNV-1a hash of `u0`, `cutoff`, `psi` and `engine_path`.
+- Outputs :: a 64-bit FNV-1a hash of `u0`, `cutoff`, `psi` and the engine file
+  that loaded, with links resolved.
   Instances that differ in one of these values get different result-cache keys.
+  A file that is rebuilt at the same path keeps its key.
 - Errors :: none.
 
 #### `rgpot::OpenMMPot`
@@ -29043,8 +29045,10 @@ int main() {
 
 - Inputs :: none.
 - Units :: none.
-- Outputs :: a 64-bit FNV-1a hash of `u0`, `cutoff`, `psi` and `engine_path`.
+- Outputs :: a 64-bit FNV-1a hash of `u0`, `cutoff`, `psi` and the engine file
+  that loaded, with links resolved.
   Instances that differ in one of these values get different result-cache keys.
+  A file that is rebuilt at the same path keeps its key.
 - Errors :: none.
 
 #### `rgpot::OpenMMSessionConfig`
@@ -46102,6 +46106,11 @@ The test of the CH5 2008 jets compares them with the compiled surface again. Its
 A NWChem, CPMD, MOPAC, CP2K, ORCA, xTB, Metatomic or gpridge library, or an engine plugin, whose link was re-pointed while the first engine is loaded now gives an error that says to restart the process.
 It kept answering with the first engine without a message, on every system.
 `libraryPath()` of `ORCACPot`, `GPRPot` and `EnginePot` returns the file behind a link.
+
+The result-cache key of `GromacsPot` and `OpenMMPot` with an engine library names the library file that loaded, with links resolved.
+It named the path as given, so a stored cache returned the first engine's energies after a link to the engine was re-pointed.
+Entries stored under the old keys are not used any more, and these energies are computed again.
+`LammpsPot` keeps the key of a loaded engine when a link to it moves.
 
 On Windows, a LAMMPS, GROMACS or OpenMM engine library whose link was re-pointed, or whose file was replaced, while the first engine is loaded now gives an error that says how to load the new one, as on Linux and macOS.
 It kept answering with the first engine without a message.

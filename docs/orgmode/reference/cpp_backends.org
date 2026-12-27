@@ -3048,8 +3048,10 @@ The three classes are built in every configuration except
 
 - Inputs :: none.
 - Units :: none.
-- Outputs :: a 64-bit FNV-1a hash of =u0=, =cutoff=, =psi= and =engine_path=.
+- Outputs :: a 64-bit FNV-1a hash of =u0=, =cutoff=, =psi= and the engine file
+  that loaded, with links resolved.
   Instances that differ in one of these values get different result-cache keys.
+  A file that is rebuilt at the same path keeps its key.
 - Errors :: none.
 
 *** =rgpot::OpenMMPot=
@@ -3104,8 +3106,10 @@ int main() {
 
 - Inputs :: none.
 - Units :: none.
-- Outputs :: a 64-bit FNV-1a hash of =u0=, =cutoff=, =psi= and =engine_path=.
+- Outputs :: a 64-bit FNV-1a hash of =u0=, =cutoff=, =psi= and the engine file
+  that loaded, with links resolved.
   Instances that differ in one of these values get different result-cache keys.
+  A file that is rebuilt at the same path keeps its key.
 - Errors :: none.
 
 *** =rgpot::OpenMMSessionConfig=
