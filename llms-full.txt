@@ -46086,6 +46086,8 @@ longer the number of steps.
 
 The macOS wheel job of CI counts the Fortran kernels again. They are private symbols of librgpot now, and the job listed only the public ones.
 
+The Rust coverage job installs the OpenMP library of its clang, which the linkcell build needs.
+
 Three test files read the tutorial, the workflows and the type stub from the checkout, so they also pass in the wheel jobs.
 Each pull request that starts the Python jobs now runs the Python tests once from a copy of the folder that the wheel jobs use.
 
