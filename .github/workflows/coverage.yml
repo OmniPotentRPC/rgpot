@@ -75,6 +75,9 @@ jobs:
           toolchain: stable
           components: llvm-tools-preview
 
+      - name: Build the linkcell and minimage runtimes
+        uses: ./.github/actions/linkcell
+
       - name: Install cargo-llvm-cov
         uses: taiki-e/install-action@062d82859d20a0f57c83c675991076a8024f2d02 # v2.91.1
         with:
