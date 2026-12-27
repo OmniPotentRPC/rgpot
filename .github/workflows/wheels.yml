@@ -307,7 +307,8 @@ jobs:
             # Count symbols in the versioned main library.
             lib=$(find _whlx -name 'librgpot*.dylib' ! -name 'librgpot_*' | sort -V | tail -1)
             test -n "${lib}" || { echo "no librgpot in wheel" >&2; exit 1; }
-            nm -g "${lib}" > _syms_raw
+            # The kernels are private to it, and nm -g leaves them out.
+            nm "${lib}" > _syms_raw
             n=$(grep -cE 'rgpot_(sw|edip|lenosky|tersoff|eam_al|fehe|cuh2|water_h)_force' _syms_raw || true)
             echo "   bind(c) kernel entries: ${n}"
             if [ "${n}" -lt 8 ]; then
