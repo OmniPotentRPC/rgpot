@@ -92,6 +92,25 @@ def test_rescue_off_raises_scc_not_converged():
     assert pot.last_scc_rescued
 
 
+@needs_engine
+@pytest.mark.parametrize("pbc", [True, (True, False, False)])
+def test_the_ase_calculator_refuses_a_periodic_cell(pbc):
+    # xtb takes the atoms as an open molecule, so a repeated cell would get the
+    # energy of the molecule alone.
+    ase = pytest.importorskip("ase")
+    from rgpot.ase import RgpotCalculator
+
+    assert make().caps()["periodic"] is False
+    assert make().caps()["stress"] is False
+    atoms = ase.Atoms(WATER_Z, WATER_XYZ, cell=[4.0, 4.0, 4.0], pbc=pbc)
+    atoms.calc = RgpotCalculator(make())
+    with pytest.raises(ValueError, match="no periodic boundaries.*TBLiteGFN2"):
+        atoms.get_potential_energy()
+    atoms.pbc = False
+    alone, _, _ = make()(WATER_XYZ, WATER_Z, BOX)
+    assert atoms.get_potential_energy() == pytest.approx(alone, abs=1e-6)
+
+
 def revision_is_valid(revision):
     # A build outside a git checkout without RGPOT_SOURCE_REVISION stamps
     # no revision; engine_revision is then empty.

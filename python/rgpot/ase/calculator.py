@@ -546,6 +546,16 @@ def _as_f64(array: Any, what: str) -> np.ndarray:
     return out
 
 
+# What rgpot has for a periodic cell where a kernel refuses one.
+_PERIODIC_ALTERNATIVE = {
+    "XTBDlopen": (
+        ", or evaluate GFN1-xTB or GFN2-xTB on the periodic cell with a potserv "
+        "that has tblite (potserv <port> TBLiteGFN1 or TBLiteGFN2) and "
+        "RgpotRpcCalculator"
+    ),
+}
+
+
 class _Geometry:
     """One ASE structure as the kernel sees it."""
 
@@ -577,7 +587,8 @@ class _Geometry:
         user_cell = np.asarray(cell, dtype=np.float64).reshape(3, 3)
         flags = _pbc_flags(pbc)
         if not kernel_periodic and bool(flags.any()):
-            raise ValueError(f"{name} has no periodic boundaries; set pbc=False")
+            other = _PERIODIC_ALTERNATIVE.get(name, "")
+            raise ValueError(f"{name} has no periodic boundaries; set pbc=False{other}")
         if tail_correction and not bool(flags.all()):
             raise ValueError(
                 f"{name} with tail_correction=True requires 3D periodic "

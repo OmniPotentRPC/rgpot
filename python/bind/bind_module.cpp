@@ -975,6 +975,14 @@ NB_MODULE(_core, m) {
           nb::arg("box").noconvert(),
           "Energy (eV), forces (eV/Angstrom) and variance. Raises "
           "SccNotConverged when the SCC fails and the rescue is off.")
+      .def("caps",
+           [](const XtbHandle &) {
+             // XTBDlopen has no caps() of its own. The engine evaluates the
+             // XTBPot that it wraps, which gives xtb an open molecule.
+             return rgpot::pybind::caps_dict(
+                 {.reentrancy = rgpot::Reentrancy::PerInstance,
+                  .periodic = false});
+           })
       .def_prop_ro(
           "last_eval_flags",
           [](XtbHandle &self) {

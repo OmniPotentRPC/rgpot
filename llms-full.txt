@@ -20753,6 +20753,10 @@ rgpot.XTBDlopen(engine_path='', method='GFN2-xTB', accuracy=1.0, electronic_temp
   Calling it with `positions`, `atom_types` and `box` returns
   `(energy, forces, variance)` as in the conventions.
   Calls on one object are serialized.
+  The molecule is open: a call does not read `box`, and `caps()` reports
+  `periodic` and `stress` false.
+  For GFN1-xTB or GFN2-xTB on a periodic cell use a `potserv` that has tblite,
+  as `TBLiteGFN1` or `TBLiteGFN2`, with `rgpot.ase.RgpotRpcCalculator`.
 - Errors :: an unknown `method` raises `ValueError`.
   No engine library, an ABI mismatch, a failed create, or `scc_rescue` false
   with an engine that cannot switch the rescue off raise `RuntimeError`.
@@ -46435,6 +46439,10 @@ A test stopped this way has a line on its stderr that says so.
 Under meson test --interactive, --gdb, or meson setup, the wrapper shares meson's
 process group, and it stops only its own descendants.
 Library, CLI and crate behaviour are unchanged.
+
+`RgpotCalculator` refuses a periodic cell for `rgpot.XTBDlopen`, which returned the energy of the open molecule without an error.
+The message names the periodic GFN1-xTB and GFN2-xTB that rgpot has, TBLite through `potserv`.
+`XTBDlopen.caps()` now reports `periodic` and `stress` as false.
 
 `XTBPot` gives the right GFN1-xTB and GFN2-xTB forces with xtb 6.7.1 and older when a bond lies along x, y or z. Those versions leave part of the gradient out in that case, with the right energy and no warning: the force was wrong by 0.38 eV/Angstrom for methanol with C-O along y, and by more than 3 eV/Angstrom for a planar Si-O ring. rgpot now passes the molecule to these versions in a rotated frame and rotates the forces back. xtb 6.8.0 has no such fault and gets the coordinates as before.
 

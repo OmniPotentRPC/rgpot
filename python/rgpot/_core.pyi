@@ -67,6 +67,8 @@ class XTBDlopen:
         Energy (eV), forces (eV/Angstrom) and variance. Raises SccNotConverged when the SCC fails and the rescue is off.
         """
 
+    def caps(self) -> dict: ...
+
     @property
     def last_eval_flags(self) -> int:
         """
