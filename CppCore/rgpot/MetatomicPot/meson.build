@@ -55,17 +55,17 @@ if has_metatomic
         '$ORIGIN/../metatensor/torch/torch-' + _torch_major + '/lib',
     ]
     _engine_install_rpath = ':'.join(_engine_rpath_parts)
-    # build_rpath: absolute purelib so ninja link/tests find libs during build only
+    # build_rpath: absolute site-packages so ninja link/tests find libs during build only
     _engine_build_rpath = ''
     if is_variable('_torch_libdir')
         _engine_build_rpath = _torch_libdir
-        if is_variable('_py_purelib')
+        if is_variable('_mts_site')
             _engine_build_rpath = ':'.join(
                 [
                     _torch_libdir,
-                    _py_purelib / 'metatensor' / 'lib',
-                    _py_purelib / 'metatensor_torch' / ('torch-' + _torch_major) / 'lib',
-                    _py_purelib / 'metatomic' / 'torch' / (
+                    _mts_site / 'metatensor' / 'lib',
+                    _mts_site / 'metatensor_torch' / ('torch-' + _torch_major) / 'lib',
+                    _mts_site / 'metatomic' / 'torch' / (
                         'torch-' + _torch_major
                     ) / 'lib',
                 ],
