@@ -120,7 +120,7 @@ class MpiPefSession;
 #define RGPOT_OWN_ARM_TAIL "D2 and D2Cpmd"
 #endif
 constexpr const char *kOwnArmBackends =
-    "NWChem, CPMD, " RGPOT_OWN_ARM_CP2K "LJ, Morse, Composite, "
+    "NWChem, CPMD, " RGPOT_OWN_ARM_CP2K "LJ, LJCluster, Morse, Composite, "
     "MullerBrown, " RGPOT_OWN_ARM_QMC "GPR, " RGPOT_OWN_ARM_TAIL;
 #undef RGPOT_OWN_ARM_CP2K
 #undef RGPOT_OWN_ARM_QMC
