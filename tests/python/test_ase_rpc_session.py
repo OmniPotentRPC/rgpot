@@ -17,7 +17,11 @@ from typing import Any
 
 import numpy as np
 import pytest
-from ase.calculators.calculator import Calculator, PropertyNotImplementedError
+from ase.calculators.calculator import (
+    Calculator,
+    CalculatorError,
+    PropertyNotImplementedError,
+)
 
 pytest.importorskip("capnp")
 
@@ -156,7 +160,10 @@ def test_an_unasked_stress_is_kept_only_from_a_periodic_potential() -> None:
 
         server.serve("energy", "forces", "stress", periodic="unsupported")
         calc.reset()
-        calc.calculate(_moved(atoms, 1), ["energy", "forces"])
+        with pytest.raises(CalculatorError, match="has no periodic boundaries"):
+            calc.calculate(_moved(atoms, 1), ["energy", "forces"])
+        atoms.set_pbc(False)
+        calc.calculate(atoms, ["energy", "forces"])
         assert "stress" not in calc.results
 
 

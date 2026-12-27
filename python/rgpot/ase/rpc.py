@@ -18,11 +18,10 @@ and returns forces. ``energy_uncertainty`` is then the standard deviation of
 the energy that the model predicts, and ``energy_samples`` is zero.
 
 ``Capabilities.periodic`` says whether the potential applies periodic
-boundaries. ``unsupported`` means a stress it publishes is not the stress of
-a periodic cell, and a request for stress on a fully periodic cell raises
-``PropertyNotImplementedError``. ``unknown`` (what the client reads when a
-server predates the field or leaves it unset) keeps the previous stress
-behaviour.
+boundaries. ``unsupported`` means that it evaluates the atoms as an open
+molecule, and a structure that ``pbc`` repeats along any axis raises
+``CalculatorError``. ``unknown`` (what the client reads when a server predates
+the field or leaves it unset) refuses nothing.
 
 ``Capabilities.openAxes`` says what the server does with an axis that ASE's
 ``pbc`` leaves open. The calculator sends a full cell unchanged and names the
@@ -33,7 +32,8 @@ once that it may count images across them.
 The calculator asks for the capabilities when it connects and keeps the answer.
 Another client can configure the server again behind the connection, so it asks
 once more where the kept answer would decide something the reply cannot
-contradict: before a stress, before it refuses forces, when a reply does not
+contradict: before a stress, before it refuses forces or a periodic structure,
+when a reply does not
 fit the answer (forces from an energy-only server or none from another, a
 stress nobody asked for), and after a call that failed.
 """
@@ -176,10 +176,11 @@ def _schema_path() -> Path:
     return schema_path()
 
 
-_IMAGE_FREE_STRESS = (
-    "RgpotRpcCalculator: the connected server potential does not "
-    "apply periodic boundaries, so stress on a fully periodic cell "
-    "is refused"
+_NO_PERIODIC_BOUNDARIES = (
+    "RgpotRpcCalculator: the potential of the connected server has no periodic "
+    "boundaries, and would give the energy of the open molecule; set pbc=False "
+    "for a molecule, or start potserv with a potential that has them, such as "
+    "LJ in place of LJCluster or TBLiteGFN2 in place of XTB"
 )
 
 
@@ -267,15 +268,6 @@ def _open_axis_support(capabilities: Any) -> str:
     return str(getattr(value, "name", value)).rsplit(".", 1)[-1]
 
 
-def _refuse_image_free_periodic_stress(calculator: Any, atoms: Any) -> None:
-    """Refuse stress of a non-periodic potential on a fully periodic cell."""
-    if getattr(calculator, "_server_periodic", None) is not False:
-        return
-    if not _fully_periodic_cell(atoms):
-        return
-    raise PropertyNotImplementedError(_IMAGE_FREE_STRESS)
-
-
 def _free_port() -> int:
     with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
         sock.bind(("localhost", 0))
@@ -315,6 +307,7 @@ class RgpotRpcCalculator(Calculator):
     _stress_checked = False
     _server_has_forces = True
     _server_open_axes = "unknown"
+    _server_periodic: bool | None = None
     _open_axes_warned = False
     _server_has_hvp = False
 
@@ -347,7 +340,7 @@ class RgpotRpcCalculator(Calculator):
         self._server_has_stress = False
         self._server_has_forces = True
         self._server_energy_stochastic = False
-        self._server_periodic: bool | None = None
+        self._server_periodic = None
         self._loop.run_until_complete(self._kj.__aenter__())
         try:
             self._loop.run_until_complete(self._connect())
@@ -550,8 +543,21 @@ class RgpotRpcCalculator(Calculator):
         except Exception as exc:  # noqa: BLE001
             raise RuntimeError("RgpotRpcCalculator: RPC preflight failed") from exc
 
+    def _asks_first(self, atoms: Any) -> bool:
+        """True when the kept capabilities would decide what becomes of a
+        structure. configure() can put another potential behind the
+        connection."""
+        return _open_in_full_cell(atoms) or (
+            self._server_periodic is False and bool(np.any(atoms.pbc))
+        )
+
+    def _refuse_periodic(self, atoms: Any) -> None:
+        if self._server_periodic is False and bool(np.any(atoms.pbc)):
+            raise CalculatorError(_NO_PERIODIC_BOUNDARIES)
+
     def _periodic_flags(self, atoms: Any) -> list[bool] | None:
         """``ForceInput.periodic`` of a structure, or None to send no flags."""
+        self._refuse_periodic(atoms)
         if not _open_in_full_cell(atoms):
             return None
         support = self._server_open_axes
@@ -736,7 +742,8 @@ class RgpotRpcCalculator(Calculator):
         Raises
         ------
         CalculatorError
-            When the server cannot leave an axis open that a frame does.
+            When the server cannot leave an axis open that a frame does, or
+            a frame is periodic and the potential has no periodic boundaries.
         RuntimeError
             When a request fails. The message names the first frame that
             failed, counted from 0.
@@ -745,8 +752,8 @@ class RgpotRpcCalculator(Calculator):
         with self._claim:
             if not batch:
                 return []
-            opens = any(_open_in_full_cell(frame) for frame in batch)
-            if opens or not self._capabilities_known:
+            asks = any(self._asks_first(frame) for frame in batch)
+            if asks or not self._capabilities_known:
                 self._ask_capabilities()
             answers = self._run_batch(
                 batch,
@@ -817,8 +824,8 @@ class RgpotRpcCalculator(Calculator):
         with self._claim:
             if not batch:
                 return []
-            opens = any(_open_in_full_cell(frame) for frame in batch)
-            if opens or not (self._capabilities_known and self._server_has_hvp):
+            asks = any(self._asks_first(frame) for frame in batch)
+            if asks or not (self._capabilities_known and self._server_has_hvp):
                 self._ask_capabilities()
             if not self._server_has_hvp:
                 raise PropertyNotImplementedError(
@@ -842,7 +849,8 @@ class RgpotRpcCalculator(Calculator):
                         "does not provide stress"
                     )
                 frame = atoms if atoms is not None else self.atoms
-                _refuse_image_free_periodic_stress(self, frame)
+                if frame is not None:
+                    self._refuse_periodic(frame)
             self._stress_checked = True
             try:
                 return super().get_property(name, atoms, allow_calculation)
@@ -907,11 +915,9 @@ class RgpotRpcCalculator(Calculator):
         wants_forces = "forces" in wanted
         with self._claim:
             frame = self.atoms if atoms is None else atoms
-            # configure() can put another potential behind the connection.
-            opens = frame is not None and _open_in_full_cell(frame)
             asked = (
                 not self._capabilities_known
-                or opens
+                or (frame is not None and self._asks_first(frame))
                 or (wants_stress and not self._stress_checked)
                 or (wants_forces and not self._server_has_forces)
             )
@@ -934,8 +940,6 @@ class RgpotRpcCalculator(Calculator):
                     "RgpotRpcCalculator: stress requires a fully periodic "
                     "three-dimensional cell"
                 )
-            if wants_stress:
-                _refuse_image_free_periodic_stress(self, frame)
             box = _request_box(frame)
             periodic = self._periodic_flags(frame)
             orbital_key = frame.info.get("rgpot_orbital_key", self._orbital_key)
@@ -948,11 +952,7 @@ class RgpotRpcCalculator(Calculator):
                         orbital_key,
                         periodic=periodic,
                         request_stress=wants_stress,
-                        accept_stress=(
-                            self._server_has_stress
-                            and fully_periodic
-                            and getattr(self, "_server_periodic", None) is not False
-                        ),
+                        accept_stress=self._server_has_stress and fully_periodic,
                     )
                 )
             except (
@@ -969,9 +969,8 @@ class RgpotRpcCalculator(Calculator):
                 unasked_stress or ("forces" in evaluated) != self._server_has_forces
             ):
                 self._ask_capabilities()
-                if unasked_stress and not (
-                    self._server_has_stress and self._server_periodic is not False
-                ):
+                self._refuse_periodic(frame)
+                if unasked_stress and not self._server_has_stress:
                     del evaluated["stress"]
                 if wants_forces and "forces" not in evaluated:
                     raise PropertyNotImplementedError(_NO_FORCES)

@@ -203,8 +203,8 @@ geometry it was given.
 =potserv= writes =supported= or =unsupported= from the potential's
 =caps().periodic= and does not leave the field =unknown=.
 The handshake constants stay at 2, because no request field was added.
-The ASE calculator refuses stress on a fully periodic cell when the field is
-=unsupported=.
+The ASE calculator refuses a structure that =pbc= repeats along any axis when
+the field is =unsupported=.
 When the field is =unknown=, a stress request on a fully periodic cell is still
 sent if the server reports the stress operation.
 
