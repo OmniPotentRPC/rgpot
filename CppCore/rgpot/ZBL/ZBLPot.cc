@@ -363,11 +363,12 @@ void ZBLPot::forceStage(const HalfList &list, const double *, double *forces,
   const double rInner = cut_inner;
   const double rInnerSq = cut_inner_sq;
   const double cutoff2 = cut_global * cut_global;
+  nlist::Coincident coincident;
   staged::withTally(tally, [&](auto tallied) {
     staged::forEachPair(
         list, [&](int i, int j, double dx, double dy, double dz, double r2,
                   bool both) {
-          if (!(r2 > 0.0) || r2 > cutoff2) {
+          if (r2 > cutoff2 || coincident.pair(i, j, r2)) {
             return;
           }
           const auto ti = static_cast<std::size_t>(types[i]);
@@ -379,6 +380,7 @@ void ZBLPot::forceStage(const HalfList &list, const double *, double *forces,
                           dx, dy, dz);
         });
   });
+  coincident.require(kCoincident);
 }
 
 } // namespace rgpot
