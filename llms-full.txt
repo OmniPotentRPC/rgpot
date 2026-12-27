@@ -46482,6 +46482,9 @@ It also registers `ZBL` in `rgpot::spec::build`.
 It counted only the nearest image, so energy, forces and stress were wrong without an error.
 The kernel version moves from 2 to 3, so cached results of the earlier kernel no longer match.
 
+The force stage of `ZBLPot`, which evaluates the neighbour list of a host such as LAMMPS, refuses two atoms on one point and names both.
+It left the pair out and returned the energy and forces of the others without an error.
+
 A cell with one or two vectors of length zero is a slab or a wire in every potential of finite range, whatever its shape. LJ, Morse, Buckingham, Born and Mie took only the nearest image along the other vectors and gave a wrong energy and wrong forces without an error. Hydrogen in water ignored the cell. Sutton-Chen, EAM, MEAM, EMT, D2, EDIP, Lenosky, CuH2, FeHe and the Fortran silicon and aluminium kernels refused such a cell.
 
 ---

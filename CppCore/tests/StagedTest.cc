@@ -16,6 +16,7 @@
 #include <cstddef>
 #include <cstring>
 #include <random>
+#include <stdexcept>
 #include <vector>
 
 #include <catch2/catch_all.hpp>
@@ -446,6 +447,44 @@ TEST_CASE("A pair potential's density stage writes nothing", "[Staged]") {
   std::vector<double> dens(hosts[0].size(), 0.0);
   lj.densityStage(hosts[0].list(), dens.data());
   CHECK(max_abs(dens) == 0.0);
+}
+
+TEST_CASE("A pair potential's force stage refuses two atoms on one point",
+          "[Staged][coincident]") {
+  const double pos[9] = {4.0, 0.0, 0.0, 1.0, 2.0, 3.0, 1.0, 2.0, 3.0};
+  const int z[3] = {18, 18, 18};
+  const int centres[2] = {0, 1};
+  const int counts[2] = {2, 1};
+  const int first[2] = {1, 2};
+  const int second[1] = {2};
+  const int *const rows[2] = {first, second};
+  rgpot::HalfList list;
+  list.nAtoms = 3;
+  list.nOwned = 3;
+  list.pos = pos;
+  list.atmnrs = z;
+  list.nRows = 2;
+  list.rows = centres;
+  list.count = counts;
+  list.neighbours = rows;
+
+  const auto refuses = [&](const auto &pot) {
+    double forces[9] = {};
+    rgpot::StageTally tally;
+    const auto both = Catch::Matchers::MessageMatches(
+        Catch::Matchers::ContainsSubstring("coincident atoms (1 and 2)"));
+    REQUIRE_THROWS_MATCHES(pot.forceStage(list, nullptr, forces, &tally),
+                           std::domain_error, both);
+    REQUIRE_THROWS_MATCHES(pot.forceStage(list, nullptr, forces, nullptr),
+                           std::domain_error, both);
+  };
+  SECTION("LJ") {
+    refuses(rgpot::LJPot({.u0 = 0.0104, .cutoff = 8.5, .psi = 3.40}));
+  }
+  SECTION("Morse") { refuses(rgpot::MorsePot(rgpot::MorseConfig{})); }
+  SECTION("ZBL") {
+    refuses(rgpot::ZBLPot({.cut_inner = 1.5, .cut_global = 2.4}));
+  }
 }
 
 TEST_CASE("Many-body forces need the exchanged densities", "[Staged]") {
