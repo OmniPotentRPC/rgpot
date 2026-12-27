@@ -80,6 +80,7 @@ def cases(eam_table: str) -> dict:
     frac, h = diamond(5.431, 2, (0.5, -0.4, 0.3))
     out["swsi1985_triclinic"] = (
         "SWSi1985", "", "14", ["Si"] * len(frac), jiggle(frac, h, 0.08, 5), h)
+    out["edip_triclinic"] = ("EDIP", "", "Si", ["Si"] * len(frac), jiggle(frac, h, 0.05, 9), h)
     frac, h = fcc(3.6, 3, (0.0, 0.0, 0.0))
     out["emt_cluster"] = ("EMT", "", "Cu", ["Cu"] * 13, cluster(frac, h, 13, 6), None)
     frac, h = fcc(4.05, 3, (0.5, -0.4, 0.6))
@@ -151,6 +152,19 @@ def driver(work: Path, tag: str, plumed_dat: str, symbols, pos, cell, *, length_
     return out
 
 
+def debug_forces(work: Path, tag: str, plugin: str, case) -> np.ndarray | None:
+    """The --debug-forces table of one case, or None without the Fortran potentials."""
+    pot, opts, types, symbols, pos, cell = case
+    dat = plumed_input(plugin, pot, opts, types, len(pos), cell is None)
+    out = driver(work, tag, dat, symbols, pos, cell, debug=True, check=pot != "EDIP")
+    if out["returncode"] == 0:
+        return out["debug"]
+    if "unknown rgpot potential" not in out["log"]:
+        raise SystemExit(f"{tag}: plumed driver failed\n{out['log']}")
+    print(f"SKIP {tag}: no Fortran potentials (configure with -Dwith_fortran_pots=enabled)")
+    return None
+
+
 def check_fd(tag: str, rows: np.ndarray) -> None:
     """Analytic against numerical derivatives.
 
@@ -191,34 +205,32 @@ def cmd_forces(plugin: str, eam_table: str) -> None:
     work = Path.cwd() / "plumed-forces"
     if not eam_table:
         print("SKIP eamtable: no EAM table (configure with -Dwith_eam_table=true)")
-    for tag, (pot, opts, types, symbols, pos, cell) in cases(eam_table).items():
-        dat = plumed_input(plugin, pot, opts, types, len(pos), cell is None)
-        out = driver(work, tag, dat, symbols, pos, cell, debug=True)
-        check_fd(f"{tag} forces", out["debug"][:-9])
-    # A periodic cell without a stress stops. EDIP computes none, and a build
-    # without the Fortran potentials does not have it.
+    for tag, case in cases(eam_table).items():
+        debug = debug_forces(work, tag, plugin, case)
+        if debug is not None:
+            check_fd(f"{tag} forces", debug[:-9])
+    # A potential for clusters only stops on a periodic cell. A potlibc surface
+    # is one, and RGPOT_POTLIBC_ENGINE names the test surface of this build.
     frac, h = diamond(5.431, 2, (0.5, -0.4, 0.3))
     pos = jiggle(frac, h, 0.05, 9)
-    dat = plumed_input(plugin, "EDIP", "", "Si", len(pos), False)
-    out = driver(work, "edip", dat, ["Si"] * len(pos), pos, h, check=False)
-    if "unknown rgpot potential" in out["log"]:
-        print("SKIP edip: no Fortran potentials (configure with -Dwith_fortran_pots=true)")
-    elif out["returncode"] == 0 or "returns no stress" not in out["log"]:
-        raise SystemExit(f"EDIP did not stop with the stress error\n{out['log']}")
-    else:
-        print("edip: stops with the missing stress error")
+    dat = plumed_input(plugin, "potlibc", "id fixture", "Si", len(pos), False)
+    out = driver(work, "potlibc", dat, ["Si"] * len(pos), pos, h, check=False)
+    if out["returncode"] == 0 or "takes no periodic cell" not in out["log"]:
+        raise SystemExit(f"potlibc did not refuse the periodic cell\n{out['log']}")
+    print("potlibc: refuses a periodic cell")
 
 
 def cmd_box(plugin: str, eam_table: str) -> None:
     work = Path.cwd() / "plumed-box"
-    for tag, (pot, opts, types, symbols, pos, cell) in cases(eam_table).items():
+    for tag, case in cases(eam_table).items():
+        cell = case[-1]
         if cell is None:
             continue
         if not np.any(np.abs(np.tril(cell, -1)) > 0):
             raise SystemExit(f"{tag}: the box check needs a triclinic cell")
-        dat = plumed_input(plugin, pot, opts, types, len(pos), False)
-        out = driver(work, tag, dat, symbols, pos, cell, debug=True)
-        check_fd(f"{tag} box", out["debug"][-9:])
+        debug = debug_forces(work, tag, plugin, case)
+        if debug is not None:
+            check_fd(f"{tag} box", debug[-9:])
 
 
 def cmd_units(plugin: str) -> None:
