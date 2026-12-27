@@ -46367,6 +46367,8 @@ A client of `rgpot_rpc_server_start` gets the message of the potential when an e
 It got only "potential callback returned an error", while `potserv` and a call in process gave the reason.
 A callback that sets no message is reported by the name of its status.
 
+The Rust RPC server again reads the length and energy unit of a Hessian request. It took the positions and the cell of every request as Angstrom and answered in eV per Angstrom squared, so a request in another unit got a wrong number without an error.
+
 `rgpot_rpc_server_start` answers in the units that a request names in `lengthUnit` and `energyUnit`.
 It ignored them and read every length in Angstrom and answered every energy in eV, so a client that worked in bohr and hartree got the energy, forces, stress and Hessian-vector product of another geometry, with no error.
 Every release from 1.2.0 to 3.8.0 has this fault; `potserv` does not.

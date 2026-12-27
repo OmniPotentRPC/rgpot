@@ -279,6 +279,7 @@ impl potential::Server for PotentialServer {
             ));
         }
         let fip = pry!(pry!(params.get()).get_fip());
+        let units = pry!(RequestUnits::read(fip));
         pry!(refuse_open_axes(fip));
         pry!(refuse_unread_fields(fip, self.neutral()));
         let positions = pry!(fip.get_pos());
@@ -298,9 +299,10 @@ impl potential::Server for PotentialServer {
                     "the Hessian of {n_atoms} atoms does not fit in one message"
                 )))
         );
-        let mut pos_vec: Vec<f64> = positions.iter().collect();
+        let to_angstrom = units.length_to_angstrom;
+        let mut pos_vec: Vec<f64> = positions.iter().map(|x| x * to_angstrom).collect();
         let mut atom_vec: Vec<i32> = atmnrs.iter().collect();
-        let mut box_vec: Vec<f64> = box_data.iter().collect();
+        let mut box_vec: Vec<f64> = box_data.iter().map(|x| x * to_angstrom).collect();
         let input = rgpot_force_input_t {
             positions: unsafe { rgpot_tensor_cpu_f64_2d(pos_vec.as_mut_ptr(), n_atoms as i64, 3) },
             atomic_numbers: unsafe {
@@ -326,8 +328,9 @@ impl potential::Server for PotentialServer {
             return capnp::capability::Promise::err(CapnpError::failed(error.to_string()));
         }
         let mut builder = results.get().init_result().init_hessian(entries);
+        let to_caller = units.force_to_caller() * to_angstrom;
         for (i, value) in hessian.into_iter().enumerate() {
-            builder.set(i as u32, value);
+            builder.set(i as u32, value * to_caller);
         }
         capnp::capability::Promise::ok(())
     }
@@ -1079,6 +1082,29 @@ mod tests {
         let response = futures::executor::block_on(request.send().promise).expect("product");
         let product = response.get().and_then(|r| r.get_product()).unwrap();
         close(product.get(0), 1e5);
+
+        // The dense Hessian is in energy over length squared as well.
+        unsafe { &*pot }.set_hessian_callback(Some(probe_hessian));
+        let mut request = client.calculate_hessian_request();
+        fill(request.get().init_fip(), "nm");
+        let response = futures::executor::block_on(request.send().promise).expect("Hessian");
+        let result = response.get().and_then(|r| r.get_result()).unwrap();
+        close(result.get_hessian().unwrap().get(0), -4.0e5);
+        let mut request = client.calculate_hessian_request();
+        fill(request.get().init_fip(), "nm");
+        request
+            .get()
+            .get_fip()
+            .unwrap()
+            .init_periodic(3)
+            .set(0, true);
+        assert!(futures::executor::block_on(request.send().promise).is_err());
+        let mut request = client.calculate_hessian_request();
+        fill(request.get().init_fip(), "nm");
+        let mut fip = request.get().get_fip().unwrap();
+        fip.set_has_charge(true);
+        fip.set_charge(1);
+        assert!(futures::executor::block_on(request.send().promise).is_err());
 
         let mut request = client.calculate_request();
         fill(request.get().init_fip(), "furlong");
