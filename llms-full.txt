@@ -19972,7 +19972,7 @@ caps()
   rgpot.EAMTablePot, rgpot.FeHePot, rgpot.CuH2Pot, rgpot.WaterHPot, rgpot.D3Pot,
   rgpot.D4Pot, rgpot.ExprPot, rgpot.SumPot, rgpot.StillingerWeberSi,
   rgpot.TersoffSiC, rgpot.LammpsPot, rgpot.GromacsPot, rgpot.OpenMMPot,
-  rgpot.EMTPot, rgpot.MEAMPot
+  rgpot.EMTPot, rgpot.MEAMPot, rgpot.XTBDlopen
 - Inputs :: none.
 - Units :: none.
 - Outputs :: a dict with the keys `reentrancy` (`"shared"`,
