@@ -9,6 +9,7 @@
 #include <cstring>
 #include <stdexcept>
 #include <string>
+#include <utility>
 
 #if defined(_WIN32)
 #ifndef WIN32_LEAN_AND_MEAN
@@ -52,9 +53,39 @@ std::string narrow_path(const std::wstring &wide) {
 std::string win_error(DWORD code) {
   return "Windows error " + std::to_string(static_cast<unsigned long>(code));
 }
+
+HANDLE open_for_identity(const std::wstring &file) {
+  return CreateFileW(file.c_str(), 0,
+                     FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
+                     nullptr, OPEN_EXISTING, FILE_FLAG_BACKUP_SEMANTICS,
+                     nullptr);
+}
+
+DWORD read_index(HANDLE file, FileIdentity &id) {
+  BY_HANDLE_FILE_INFORMATION info{};
+  if (GetFileInformationByHandle(file, &info) == 0) {
+    return GetLastError();
+  }
+  id.dev = info.dwVolumeSerialNumber;
+  id.ino = (static_cast<std::uint64_t>(info.nFileIndexHigh) << 32) |
+           info.nFileIndexLow;
+  return 0;
+}
 #endif
 
 } // namespace
+
+#if defined(_WIN32)
+unsigned long file_index(const std::wstring &file, FileIdentity &id) {
+  const HANDLE handle = open_for_identity(file);
+  if (handle == INVALID_HANDLE_VALUE) {
+    return GetLastError();
+  }
+  const DWORD failure = read_index(handle, id);
+  CloseHandle(handle);
+  return failure;
+}
+#endif
 
 FileIdentity identify_loaded(const void *anchor, const std::string &path) {
   const std::string prefix = path_prefix(path);
@@ -87,9 +118,7 @@ FileIdentity identify_loaded(const void *anchor, const std::string &path) {
   }
   // The final path resolves links and short names, as realpath does on POSIX,
   // so two requests that load one file share an identity.
-  const HANDLE file = CreateFileW(
-      loaded.c_str(), 0, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
-      nullptr, OPEN_EXISTING, FILE_FLAG_BACKUP_SEMANTICS, nullptr);
+  const HANDLE file = open_for_identity(loaded);
   if (file == INVALID_HANDLE_VALUE) {
     throw std::runtime_error(prefix + "cannot identify the loaded file " +
                              narrow_path(loaded) + ": " +
@@ -106,20 +135,21 @@ FileIdentity identify_loaded(const void *anchor, const std::string &path) {
     }
     canonical.resize(n);
   }
-  const DWORD failure = n == 0 ? GetLastError() : 0;
+  FileIdentity id;
+  const DWORD failure = n == 0 ? GetLastError() : read_index(file, id);
   CloseHandle(file);
-  if (n == 0) {
+  if (failure != 0) {
     throw std::runtime_error(prefix + "cannot identify the loaded file " +
                              narrow_path(loaded) + ": " + win_error(failure));
   }
   canonical.resize(n);
-  FileIdentity id;
   id.canonical = narrow_path(canonical);
   if (id.canonical.empty()) {
     throw std::runtime_error(prefix +
                              "the loaded file name is not valid UTF-16, so "
                              "the engine cannot be identified");
   }
+  id.file = std::move(canonical);
   return id;
 #else
   Dl_info info{};

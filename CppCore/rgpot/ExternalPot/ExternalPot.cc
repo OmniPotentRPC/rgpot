@@ -252,11 +252,7 @@ struct Loaded {
 struct ResidentEntry {
   LibraryHandle library;
   LibraryHandle pin;
-  std::string canonical;
-#if !defined(_WIN32)
-  dev_t dev = 0;
-  ino_t ino = 0;
-#endif
+  detail::FileIdentity id;
 };
 
 struct ResidentTable {
@@ -286,22 +282,56 @@ using detail::FileIdentity;
 using detail::identify_loaded;
 using detail::path_prefix;
 
+[[noreturn]] void throw_unidentified(const ResidentEntry &entry,
+                                     const std::string &path,
+                                     const std::string &reason) {
+  throw std::runtime_error(path_prefix(path) +
+                           "cannot identify the loaded file " +
+                           entry.id.canonical + ": " + reason);
+}
+
+[[noreturn]] void throw_replaced(const ResidentEntry &entry,
+                                 const std::string &path) {
+  throw std::runtime_error(
+      path_prefix(path) + entry.id.canonical +
+      " was replaced after it was loaded, and the loaded engine stays "
+      "resident; load the new file from another path or restart the process");
+}
+
+[[noreturn]] void throw_retargeted(const std::string &path) {
+  throw std::runtime_error(
+      path_prefix(path) +
+      "the requested path was replaced or retargeted after it loaded "
+      "another engine; use a new path or restart the process");
+}
+
 void ensure_current(const ResidentEntry &entry, const std::string &path) {
 #if defined(_WIN32)
-  (void)entry;
-  (void)path;
+  FileIdentity now;
+  const unsigned long failure = detail::file_index(entry.id.file, now);
+  if (failure != 0) {
+    throw_unidentified(entry, path,
+                       "Windows error " + std::to_string(failure));
+  }
+  if (now.dev != entry.id.dev || now.ino != entry.id.ino) {
+    throw_replaced(entry, path);
+  }
+  // A name without a separator is a search for the loader, and a path that
+  // names no file now keeps the loaded engine, as on POSIX.
+  if (!rgpot::abi::has_directory_separator(path) ||
+      detail::file_index(rgpot::DynLib::wide_acp(path), now) != 0) {
+    return;
+  }
+  if (now.dev != entry.id.dev || now.ino != entry.id.ino) {
+    throw_retargeted(path);
+  }
 #else
   struct stat st {};
-  if (stat(entry.canonical.c_str(), &st) != 0) {
-    throw std::runtime_error(path_prefix(path) +
-                             "cannot identify the loaded file " +
-                             entry.canonical + ": " + std::strerror(errno));
+  if (stat(entry.id.canonical.c_str(), &st) != 0) {
+    throw_unidentified(entry, path, std::strerror(errno));
   }
-  if (st.st_dev != entry.dev || st.st_ino != entry.ino) {
-    throw std::runtime_error(
-        path_prefix(path) + entry.canonical +
-        " was replaced after it was loaded, and the loaded engine stays "
-        "resident; load the new file from another path or restart the process");
+  if (st.st_dev != entry.id.dev || st.st_ino != entry.id.ino) {
+    throw_replaced(entry, path);
   }
   if (!canonical_file(path).empty()) {
     struct stat requested {};
@@ -310,11 +340,8 @@ void ensure_current(const ResidentEntry &entry, const std::string &path) {
                                "cannot identify the requested file: " +
                                std::strerror(errno));
     }
-    if (requested.st_dev != entry.dev || requested.st_ino != entry.ino) {
-      throw std::runtime_error(
-          path_prefix(path) +
-          "the requested path was replaced or retargeted after it loaded "
-          "another engine; use a new path or restart the process");
+    if (requested.st_dev != entry.id.dev || requested.st_ino != entry.id.ino) {
+      throw_retargeted(path);
     }
   }
 #endif
@@ -344,11 +371,13 @@ LibraryHandle find_resident(ResidentTable &table, const std::string &path) {
   return direct->second.library;
 }
 
-LibraryHandle pin_resident(const std::string &path) {
+LibraryHandle pin_resident(const std::string &path, const void *anchor) {
 #if defined(_WIN32)
+  // By address: the module has the name of the resolved file, not of a link.
   HMODULE pinned = nullptr;
-  if (GetModuleHandleExA(GET_MODULE_HANDLE_EX_FLAG_PIN, path.c_str(),
-                         &pinned) == 0 ||
+  if (GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_PIN |
+                             GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS,
+                         reinterpret_cast<LPCWSTR>(anchor), &pinned) == 0 ||
       pinned == nullptr) {
     throw std::runtime_error(path_prefix(path) +
                              "the engine library could not be pinned: " +
@@ -356,6 +385,7 @@ LibraryHandle pin_resident(const std::string &path) {
   }
   return LibraryHandle(reinterpret_cast<void *>(pinned));
 #else
+  (void)anchor;
   dlerror();
   void *pin = dlopen(path.c_str(),
                      RTLD_NOW | RTLD_LOCAL | RTLD_NOLOAD | RTLD_NODELETE);
@@ -381,12 +411,8 @@ LibraryHandle publish_resident(ResidentTable &table, const std::string &path,
   }
   ResidentEntry entry;
   entry.library = opened;
-  entry.pin = pin_resident(path);
-  entry.canonical = id.canonical;
-#if !defined(_WIN32)
-  entry.dev = id.dev;
-  entry.ino = id.ino;
-#endif
+  entry.pin = pin_resident(path, anchor);
+  entry.id = id;
   auto [it, inserted] = table.by_canon.emplace(id.canonical, std::move(entry));
   if (!inserted) {
     throw std::runtime_error(path_prefix(path) +
@@ -402,7 +428,11 @@ LibraryHandle publish_resident(ResidentTable &table, const std::string &path,
 
 LibraryHandle open_attempt(const std::string &path) {
 #if defined(_WIN32)
-  void *raw = reinterpret_cast<void *>(dyn::open(path.c_str()));
+  // LoadLibrary returns the module it has under a path without looking at
+  // the file, and names the module after that path. The resolved path gives
+  // each file a module, and identify_loaded the file that module came from.
+  const std::string file = rgpot::abi::resolved_library_path(path);
+  void *raw = reinterpret_cast<void *>(dyn::open(file.c_str()));
 #else
   void *raw = dlopen(path.c_str(), RTLD_NOW | RTLD_LOCAL);
 #endif

@@ -3610,6 +3610,40 @@ if get_option('with_tests')
                 kwargs: _rt_kw['EngineAdapterTest'],
             )
         endif
+        relink_engines = []
+        foreach _energy : ['1.0', '2.0']
+            relink_engines += shared_library(
+                'external_relink_engine_' + _energy.split('.')[0],
+                sources: ['tests/external_relink_engine.c'],
+                include_directories: _incdirs,
+                c_args: ['-DRGPOT_ENGINE_BUILD', '-DRELINK_ENERGY=' + _energy],
+                install: false,
+            )
+        endforeach
+        relink_env = environment()
+        relink_env.set(
+            'RGPOT_RELINK_ENGINE_FIRST',
+            relink_engines[0].full_path(),
+        )
+        relink_env.set(
+            'RGPOT_RELINK_ENGINE_SECOND',
+            relink_engines[1].full_path(),
+        )
+        test(
+            'ExternalPotRelinkTest',
+            executable(
+                'external_pot_relink_test',
+                sources: ['tests/ExternalPotRelinkTest.cc'],
+                dependencies: test_deps,
+                include_directories: _incdirs + ['.'],
+                cpp_args: test_args,
+                link_with: _linkto,
+                link_language: 'cpp',
+            ),
+            env: relink_env,
+            depends: relink_engines,
+            kwargs: _rt_kw['ExternalPotRelinkTest'],
+        )
         if host_system == 'linux'
             external_refcount_engine = shared_library(
                 'external_refcount_engine',
@@ -4004,7 +4038,11 @@ if get_option('with_tests')
                 executable(
                     'potserv_engine_message_test',
                     sources: ['tests/PotservEngineMessageTest.cc'],
-                    dependencies: test_deps + [capnp_rpc_dep, ptlrpc_dep, pot_bridge_dep],
+                    dependencies: test_deps + [
+                        capnp_rpc_dep,
+                        ptlrpc_dep,
+                        pot_bridge_dep,
+                    ],
                     include_directories: _incdirs + ['.'],
                     cpp_args: test_args,
                     link_with: _linkto,
