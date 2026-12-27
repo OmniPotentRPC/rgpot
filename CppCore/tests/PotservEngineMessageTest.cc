@@ -66,6 +66,35 @@ TEST_CASE("potserv sends the engine's message with every result",
   }
 }
 
+TEST_CASE("potserv sends the engine's message with a Hessian",
+          "[potserv][note][hessian]") {
+  const RestoreEnv note("RGPOT_FAKE_ENGINE_NOTE", "ok (Hessian note)");
+  const PotservProcess server("NWChem");
+  capnp::EzRpcClient connection("localhost", started(server).port());
+  auto pot = connection.getMain<::Potential>();
+  const auto fill = [](::ForceInput::Builder in) {
+    in.setPos(kj::arrayPtr(kPositions.data(), kPositions.size()));
+    in.setAtmnrs(kj::arrayPtr(kNumbers.data(), kNumbers.size()));
+    in.setBox(kj::arrayPtr(kBox.data(), kBox.size()));
+  };
+  // The frontend keeps the matrix of the last geometry, so the engine runs for
+  // the first request only, a product or a Hessian.
+  if (GENERATE(false, true)) {
+    auto request = pot.calculateHvpRequest();
+    fill(request.initFip());
+    request.setDirection(kj::arrayPtr(kPositions.data(), kPositions.size()));
+    request.send().wait(connection.getWaitScope());
+  }
+  for (int call = 0; call < 2; ++call) {
+    auto request = pot.calculateHessianRequest();
+    fill(request.initFip());
+    const auto reply = request.send().wait(connection.getWaitScope());
+    CHECK(reply.getResult().getHessian().size() == 36);
+    CHECK(std::string(reply.getResult().getEngineMessage().cStr()) ==
+          "nwchemc: ok (Hessian note)");
+  }
+}
+
 TEST_CASE("the C bridge hands out the engine's message", "[potserv][note]") {
   const RestoreEnv note("RGPOT_FAKE_ENGINE_NOTE", "ok (state not guarded)");
   const PotservProcess server("NWChem");

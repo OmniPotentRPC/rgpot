@@ -235,6 +235,7 @@ struct HessianCache {
   std::vector<double> positions;
   std::vector<int> numbers;
   std::vector<double> matrix;
+  NWChemCResult answer{};
 
   [[nodiscard]] bool holds(const ForceInput &in) const {
     return !matrix.empty() && numbers.size() == in.nAtoms &&
@@ -479,8 +480,11 @@ const std::vector<double> &NWChemPot::hessianAt(const ForceInput &in) const {
                               "NWChemPot: the force is undefined for coincident atoms");
 
   HessianCache &cache = impl_->hessian_cache;
-  if (cache.holds(in))
+  if (cache.holds(in)) {
+    // What the engine said belongs to the matrix, however often it is used.
+    detail::noteEngineMessage("nwchemc", cache.answer.message);
     return cache.matrix;
+  }
   cache = HessianCache{};
 
   const size_t dim = 3 * in.nAtoms;
@@ -502,6 +506,7 @@ const std::vector<double> &NWChemPot::hessianAt(const ForceInput &in) const {
   cache.positions.assign(in.pos, in.pos + dim);
   cache.numbers.assign(in.atmnrs, in.atmnrs + in.nAtoms);
   cache.matrix = std::move(matrix);
+  cache.answer = res;
   return cache.matrix;
 }
 
