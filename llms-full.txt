@@ -43566,9 +43566,12 @@ rgpot_external_potential *rgpot_lammps_potential(const char *engine_path,
   `rgpot_engine_create` returns null (its message, or "rgpot_engine_create
   failed").
   Returns null and writes `err`, without trying the next candidate, when the
-  opened file cannot be identified through `dladdr` and `realpath`, or when its
-  canonical path was loaded before and now names another inode ("was replaced
-  after it was loaded").
+  opened file cannot be identified, when its canonical path was loaded before
+  and now names another file ("was replaced after it was loaded"), or when
+  `engine_path` is a link that loaded another engine before ("was replaced or
+  retargeted").
+  The first engine stays loaded, so the new one needs another path or a new
+  process.
 
 #### `rgpot_lammpc_potential`
 
@@ -46068,6 +46071,9 @@ Edit `docs/newsfragments/`, never hand-write `## [X.Y.Z]` sections above the
 towncrier marker.
 
 ## Unreleased
+
+On Windows, a LAMMPS, GROMACS or OpenMM engine library whose link was re-pointed, or whose file was replaced, while the first engine is loaded now gives an error that says how to load the new one, as on Linux and macOS.
+It kept answering with the first engine without a message.
 
 The LJ7 ground-state tutorial and `tests/ase_vs_anneal.py` relax the
 disordered start with ASE's `LBFGSLineSearch`.
