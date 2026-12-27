@@ -1,1 +1,0 @@
-`NWChemPot` returns NWChem's analytic Hessian and its product with a direction for the theories `scf` and `dft`, when `libnwchemc` exports `nwchemc_analytic_hessian`. The Hessian of the last geometry is kept, so every product at one geometry costs one calculation. A method without an analytic Hessian fails with the reason and is never replaced by finite differences.

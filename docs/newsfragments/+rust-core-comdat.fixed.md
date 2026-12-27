@@ -1,1 +1,0 @@
-A shared `librgpot` with the Rust core no longer loses C++ standard library functions that the core's EAM bridge uses too. Depending on the compiler, the link stopped, or a call crashed: `LJPot` and the in-process GROMACS and OpenMM potentials ended with a segmentation fault on a cell too thin for the cutoff, where they raise `ValueError`.

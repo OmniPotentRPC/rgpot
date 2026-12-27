@@ -1,1 +1,0 @@
-The C++ enum `rgpot::nlist::Overlap` and the form of `nlist::sumPairs` that takes it are deprecated and still compile. `Overlap::Skip` and `Overlap::Poison` now do the same: two atoms on one point throw `std::domain_error`, where 4.0.0 left the pair out or returned NaN. Pass a sentence for the error in place of the enum.

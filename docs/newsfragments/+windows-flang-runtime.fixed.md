@@ -1,1 +1,0 @@
-A Windows build with Flang finds the Fortran runtime and Clang's builtins library beside the compiler. Meson's own search reported the runtime missing, so linking a program with a Fortran potential stopped at `FortranRuntime.dynamic.lib` unless `LIB` named its directory.

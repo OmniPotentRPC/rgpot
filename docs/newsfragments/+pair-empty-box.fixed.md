@@ -1,1 +1,0 @@
-`pair_style rgpot` runs from a box that has no atom of its elements yet, such as the start of a deposition, on one rank too. It stopped with "nAtoms must be positive", while a run on several ranks started.
