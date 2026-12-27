@@ -46308,6 +46308,8 @@ A `switchWidth` of 0 on the wire keeps the switch of the pot being replaced, inc
 A `potserv` that computes several calls at once now answers `calculateHessian`.
 The pooled server had forwarded the Hessian-vector product but left the dense Hessian unimplemented.
 
+`PotservLargeTest` asks `potserv` for a Hessian-vector product of one million atoms, which passes only when the server reads each list of the request once.
+
 `potserv` refuses a request whose positions are not three values for each atom or whose cell is not nine values, and says how many it got.
 It ignored a surplus coordinate, and with a shorter cell it read past the end of the list, so a client could get the energy of a cell that it never sent.
 

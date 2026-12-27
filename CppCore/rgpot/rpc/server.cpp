@@ -582,13 +582,13 @@ public:
       evToCaller = rgpot::units::unit_conversion_factor(
           "eV", std::string(fip.getEnergyUnit()));
       positions.reserve(3 * n);
-      for (const double value : fip.getPos())
+      for (const double value : sent.positions)
         positions.push_back(value * lengthToAngstrom);
       numbers.reserve(n);
-      for (const int number : fip.getAtmnrs())
+      for (const int number : sent.numbers)
         numbers.push_back(number);
-      for (std::size_t i = 0; i < 9; ++i)
-        box[i] = fip.getBox()[i] * lengthToAngstrom;
+      for (std::size_t i = 0; i < box.size(); ++i)
+        box[i] = sent.box[i] * lengthToAngstrom;
     }
 
     [[nodiscard]] rgpot::ForceInput input() const {

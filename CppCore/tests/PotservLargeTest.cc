@@ -60,9 +60,13 @@ bool same(const capnp::List<double>::Reader &sent,
 
 } // namespace
 
-TEST_CASE("potserv answers a Hessian-vector product of 1728 atoms",
+TEST_CASE("potserv answers a Hessian-vector product of many atoms",
           "[potserv]") {
-  const Grid grid(12, 1.2);
+  // The second grid needs more than half of the largest message, and few of
+  // its pairs are inside the cutoff of 15 Angstrom.
+  const auto [side, spacing] = GENERATE(table<std::size_t, double>(
+      {{std::size_t{12}, 1.2}, {std::size_t{100}, 14.5}}));
+  const Grid grid(side, spacing);
   const std::size_t atoms = grid.numbers.size();
   std::vector<double> direction(3 * atoms);
   for (std::size_t i = 0; i < direction.size(); ++i) {
