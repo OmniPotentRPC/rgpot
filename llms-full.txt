@@ -727,8 +727,8 @@ The nearest minimum is often not the one you want.
 This tutorial runs a local minimizer and two global minimizers, scipy's
 `dual_annealing` and `anneal`'s portfolio, from one disordered start on a 7-atom
 Lennard-Jones cluster (reduced units, global minimum `-16.505384`).
-The local minimizer is ASE's `LBFGSLineSearch`, because plain `LBFGS` has no line
-search and from this start the last bit of a dot product decides whether it
+The local minimizer is ASE's `LBFGSLineSearch`, because plain `LBFGS` has no
+line search and from this start the last bit of a dot product decides whether it
 converges, loses an atom or runs on.
 `tests/ase_vs_anneal.py` gives this table with anneal 0.14.0 from PyPI:
 
@@ -2798,8 +2798,8 @@ potential energy and the mean constraint force against their closed forms,
 replay and Maxwell-Boltzmann reseeding.
 The test `openmm_abi` checks the box in Angstrom, the constraint force per step,
 the errors for a short vtable, for two atoms on one point and for the forces and
-the slanted cells that a session refuses, and potentials and sessions made on eight threads at
-once.
+the slanted cells that a session refuses, and potentials and sessions made on
+eight threads at once.
 The cases `openmm_review_*` check the equipartition, the mean force, the first
 force on the plane, seeding across calls, serialized constraints, walls crossed
 many times, and `stepNVE` against a velocity Verlet loop, its reversal, and its
@@ -30891,8 +30891,7 @@ The C ABI of these types is in [Neighbour-list C ABI](https://rgpot.rgoswami.me/
 
 - Inputs :: none; an enum.
 - Units :: none.
-- Outputs :: `Skip` and `Poison`, for the deprecated form of
-  `nlist::sumPairs`.
+- Outputs :: `Skip` and `Poison`, for the deprecated form of `nlist::sumPairs`.
   Both do the same now.
   New code gives `sumPairs` a sentence for the error in their place.
 - Errors :: none by itself; `sumPairs` throws `std::domain_error` for two atoms
