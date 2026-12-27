@@ -11,6 +11,9 @@ The tests compare the energies, the force limit and the shape of the
 cluster. The number of steps depends on the kernel OpenBLAS picks for the
 processor, so no test compares it.
 
+The numbers come from the tutorial in the checkout, so the tests skip where
+no checkout is present.
+
 The free-threading job repeats each test across parallel threads. Nothing
 here tests thread safety and dual annealing takes seconds, so
 ``thread_unsafe`` and ``iterations(1)`` run each test once.
@@ -20,24 +23,26 @@ from __future__ import annotations
 
 import os
 import re
-from pathlib import Path
 
 import numpy as np
 import pytest
 from ase import Atoms
 from ase.optimize import LBFGSLineSearch
+from repo_data import source_file, source_root
 from rgpot.ase import RgpotCalculator
 from scipy.optimize import dual_annealing
 
-pytestmark = [pytest.mark.thread_unsafe, pytest.mark.iterations(1)]
-
-_TUTORIAL = (
-    Path(__file__).resolve().parents[2]
-    / "docs"
-    / "orgmode"
-    / "tutorials"
-    / "molecular-global-optimization.org"
+_ROOT = source_root()
+_TUTORIAL = source_file(
+    _ROOT, "docs/orgmode/tutorials/molecular-global-optimization.org"
 )
+
+pytestmark = [
+    pytest.mark.thread_unsafe,
+    pytest.mark.iterations(1),
+    pytest.mark.skipif(_ROOT is None, reason="no rgpot checkout with the tutorial"),
+]
+
 _N = 7
 _BOX = [40.0, 40.0, 40.0]
 _FMAX = 1e-3

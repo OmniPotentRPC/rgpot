@@ -14,13 +14,15 @@ import ast
 import subprocess
 import sys
 from collections import defaultdict
-from pathlib import Path
 
 import pytest
+from repo_data import source_file, source_root
 
 pytest.importorskip("nanobind.stubgen")
 
-COMMITTED = Path(__file__).resolve().parents[2] / "python" / "rgpot" / "_core.pyi"
+_ROOT = source_root()
+COMMITTED = source_file(_ROOT, "python/rgpot/_core.pyi")
+pytestmark = pytest.mark.skipif(_ROOT is None, reason="no rgpot checkout")
 
 
 def _defs(body) -> dict[str, list[str]]:
