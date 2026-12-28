@@ -17,6 +17,7 @@
 #include <system_error>
 #include <vector>
 
+#include "released_peers.hpp"
 #include "rgpot/abi/Compat.hpp"
 #include "rgpot/abi/ProfileLoader.hpp"
 #include "rgpot/rpc/Potentials.capnp.h"
@@ -349,16 +350,12 @@ TEST_CASE("Capabilities handshake rejection matrix",
       {"major", verdict([](B c) { c.setProtocolMajor(2); }), "protocol major"},
       {"schema", verdict([](B c) { c.setSchemaId("0xdeadbeef"); }),
        "schema id"},
-      {"bridge major", verdict([](B c) { c.setBridgeAbiMajor(2); }),
-       "bridge ABI major"},
-      {"bridge minor", verdict([](B c) { c.setBridgeAbiMinor(9); }),
-       "bridge ABI minor"},
-      {"layout", verdict([](B c) { c.setBridgeLayout(7); }), "objective layout"},
-      {"features", verdict([](B c) { c.setBridgeFeatures(1ULL << 40); }),
-       "bridge features"},
       {"dlpack major", verdict([](B c) { c.setDlpackMajor(2); }),
        "DLPack major"},
-      {"dlpack minor", verdict([](B c) { c.setDlpackMinor(9); }),
+      {"dlpack minor", verdict([](B c) {
+         c.setDlpackMajor(1);
+         c.setDlpackMinor(9);
+       }),
        "DLPack minor"},
       {"operation", verdict([](B c) { c.initOperations(1).set(0, ::Capabilities::Operation::ENERGY); }),
        "operation"},
@@ -378,6 +375,27 @@ TEST_CASE("Capabilities handshake rejection matrix",
   REQUIRE(rgpot::abi::force_input_expectation(false).protocol_minor_min == 0);
   REQUIRE(rgpot::abi::force_input_expectation(true).protocol_minor_min ==
           rgpot::abi::kOrbitalKeyIntroducedMinor);
+}
+
+TEST_CASE("Capabilities handshake does not compare the eindir bridge",
+          "[abi][profile][compat]") {
+  using B = ::Capabilities::Builder;
+  REQUIRE(verdict([](B c) { rgpot::tests::stateReleasedBridge(c); }).empty());
+  REQUIRE(verdict([](B c) {
+            c.setBridgeAbiMajor(2);
+            c.setBridgeAbiMinor(9);
+            c.setBridgeLayout(7);
+            c.setBridgeFeatures(1ULL << 40);
+          }).empty());
+}
+
+TEST_CASE("This build states no eindir or DLPack revision",
+          "[abi][profile][compat]") {
+  ::capnp::MallocMessageBuilder msg;
+  auto caps = msg.initRoot<::Capabilities>();
+  rgpot::abi::fill_compatibility(caps);
+  REQUIRE(rgpot::tests::statedRevisions(caps.asReader()) ==
+          std::vector<std::uint64_t>(6));
 }
 
 TEST_CASE("Protocol minor 2 adds the stress request and minor 1 peers still load",
@@ -498,6 +516,22 @@ private:
   bool other_family_;
 };
 
+// Answers what a server of rgpot 4.0.0 answered.
+class ReleasedServer final : public Potential::Server {
+public:
+  kj::Promise<void> getCapabilities(GetCapabilitiesContext context) override {
+    const auto words = rgpot::tests::server400Message();
+    ::capnp::FlatArrayMessageReader message(
+        kj::arrayPtr(words.data(), words.size()));
+    const auto caps = message.getRoot<::Capabilities>();
+    REQUIRE(std::string(caps.getBackendVersion().cStr()) == "4.0.0");
+    REQUIRE(rgpot::tests::statedRevisions(caps) ==
+            std::vector<std::uint64_t>{1, 0, 1, 3, 1, 0});
+    context.getResults().setCapabilities(caps);
+    return kj::READY_NOW;
+  }
+};
+
 template <typename Server> std::string server_verdict(Server server) {
   capnp::EzRpcServer rpc_server(kj::heap<Server>(std::move(server)),
                                 "127.0.0.1", 0);
@@ -513,6 +547,11 @@ template <typename Server> std::string server_verdict(Server server) {
 TEST_CASE("check_server accepts a server that reports compatible capabilities",
           "[abi][compat][rpc]") {
   REQUIRE(server_verdict(CapabilitiesServer()).empty());
+}
+
+TEST_CASE("check_server accepts a server of rgpot 4.0.0",
+          "[abi][compat][rpc]") {
+  REQUIRE(server_verdict(ReleasedServer()).empty());
 }
 
 TEST_CASE("check_server refuses a server without getCapabilities and names it",

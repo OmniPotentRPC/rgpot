@@ -8,9 +8,18 @@
  * the backend before any work is dispatched, and fill the same message from
  * the producing side.
  *
- * Metadata a backend leaves unset (empty family, zero bridge major) is not a
- * declaration and is not checked. The constants mirror the eindir-core
- * objective ABI stamp that rgpot-core compares against.
+ * Metadata a backend leaves unset (empty family, zero DLPack major) is not a
+ * declaration and is not checked.
+ *
+ * The eindir bridge fields are neither stated nor compared. They describe a
+ * struct in memory, and only Cap'n Proto messages pass between a host and an
+ * engine library or between a client and a server. A program that hands over an
+ * `eindir_objective_t` calls `rgpot_eindir_abi_compatible`. Hosts and clients
+ * from 3.5.0 to 4.0.0 compare the fields, but accept a peer that leaves them
+ * unset.
+ *
+ * The bridge members of Expectation are without effect. They stay so that code
+ * which sets them compiles.
  */
 
 #include "rgpot/rpc/Potentials.capnp.h"
@@ -58,12 +67,12 @@ struct Expectation {
   uint16_t protocol_major = kProtocolMajor;
   uint16_t protocol_minor_min = 0; //!< Lowest protocol minor accepted.
   std::string schema_id = kSchemaId;
-  uint16_t bridge_abi_major = 1;
-  uint16_t bridge_abi_minor_max = 2; //!< Highest bridge minor consumable.
-  uint32_t bridge_layout = 3;
+  uint16_t bridge_abi_major = 1;     //!< Without effect.
+  uint16_t bridge_abi_minor_max = 2; //!< Without effect.
+  uint32_t bridge_layout = 3;        //!< Without effect.
   uint16_t dlpack_major = 1;
   uint16_t dlpack_minor_max = 0;     //!< Highest DLPack minor consumable.
-  uint64_t bridge_features = 0x7;    //!< gradient | batch | try callbacks.
+  uint64_t bridge_features = 0x7;    //!< Without effect.
   std::vector<::Capabilities::Operation> required_operations = {
       ::Capabilities::Operation::ENERGY, ::Capabilities::Operation::FORCES};
 };
@@ -119,23 +128,6 @@ inline std::string check_capabilities(::Capabilities::Reader caps,
   const std::string schema_id = caps.getSchemaId().cStr();
   if (!schema_id.empty() && !schema_ids_match(schema_id, want.schema_id))
     return "schema id " + schema_id + " is not " + want.schema_id;
-  if (caps.getBridgeAbiMajor() != 0) {
-    if (caps.getBridgeAbiMajor() != want.bridge_abi_major)
-      return "eindir bridge ABI major " +
-             std::to_string(caps.getBridgeAbiMajor()) + " is not " +
-             std::to_string(want.bridge_abi_major);
-    if (caps.getBridgeAbiMinor() > want.bridge_abi_minor_max)
-      return "eindir bridge ABI minor " +
-             std::to_string(caps.getBridgeAbiMinor()) +
-             " exceeds the supported " +
-             std::to_string(want.bridge_abi_minor_max);
-    if (caps.getBridgeLayout() != want.bridge_layout)
-      return "eindir objective layout " +
-             std::to_string(caps.getBridgeLayout()) + " is not " +
-             std::to_string(want.bridge_layout);
-    if ((caps.getBridgeFeatures() & ~want.bridge_features) != 0)
-      return "eindir bridge features include bits outside the supported set";
-  }
   if (caps.getDlpackMajor() != 0) {
     if (caps.getDlpackMajor() != want.dlpack_major)
       return "DLPack major " + std::to_string(caps.getDlpackMajor()) +
@@ -154,19 +146,17 @@ inline std::string check_capabilities(::Capabilities::Reader caps,
   return {};
 }
 
-/** Fill the compatibility fields of @p caps with what this build speaks. */
+/**
+ * Fill the compatibility fields of @p caps with what this build speaks. The
+ * eindir bridge and DLPack fields stay unset, because released peers refuse a
+ * revision above their own.
+ */
 inline void fill_compatibility(::Capabilities::Builder caps) {
   const Expectation want;
   caps.setProtocolFamily(want.family);
   caps.setProtocolMajor(want.protocol_major);
   caps.setProtocolMinor(kProtocolMinor);
   caps.setSchemaId(want.schema_id);
-  caps.setBridgeAbiMajor(want.bridge_abi_major);
-  caps.setBridgeAbiMinor(want.bridge_abi_minor_max);
-  caps.setBridgeLayout(want.bridge_layout);
-  caps.setDlpackMajor(want.dlpack_major);
-  caps.setDlpackMinor(want.dlpack_minor_max);
-  caps.setBridgeFeatures(want.bridge_features);
 #ifdef RGPOT_SCHEMA_HAS_BUILD_IDENTITY
   caps.setBuildVersion(RGPOT_BUILD_VERSION);
   caps.setBuildRevision(RGPOT_BUILD_REVISION);

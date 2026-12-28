@@ -1040,7 +1040,7 @@ if(NOT WIN32)
 endif()
 
 foreach(engine lammpc_fake_engine lammpc_fake_engine_nostress
-               lammpc_fake_engine_abi2)
+               lammpc_fake_engine_protocol2)
   add_library(${engine} SHARED CppCore/tests/lammpc_fake_engine.cc)
   target_compile_definitions(${engine} PRIVATE ${_rgpot_build_identity})
   target_link_libraries(${engine} PRIVATE ptlrpc)
@@ -1048,8 +1048,8 @@ foreach(engine lammpc_fake_engine lammpc_fake_engine_nostress
 endforeach()
 target_compile_definitions(lammpc_fake_engine_nostress
                            PRIVATE LAMMPC_FAKE_NO_STRESS)
-target_compile_definitions(lammpc_fake_engine_abi2
-                           PRIVATE LAMMPC_FAKE_BRIDGE_ABI_MAJOR=2)
+target_compile_definitions(lammpc_fake_engine_protocol2
+                           PRIVATE LAMMPC_FAKE_PROTOCOL_MAJOR=2)
 # What every frontend does with a message on a successful result.
 if(NOT WIN32)
   add_library(orcac_fake_engine SHARED CppCore/tests/orcac_fake_engine.c)
@@ -1083,7 +1083,7 @@ rgpot_add_test(LammpcPotTest COMMAND lammpc_pot_test
     "RGPOT_LAMMPS_LEGACY_ENGINE_B=$<TARGET_FILE:lammps_legacy_engine_b>"
     "RGPOT_LAMMPC_ENGINE=$<TARGET_FILE:lammpc_fake_engine>"
     "RGPOT_LAMMPC_NOSTRESS_ENGINE=$<TARGET_FILE:lammpc_fake_engine_nostress>"
-    "RGPOT_LAMMPC_ABI2_ENGINE=$<TARGET_FILE:lammpc_fake_engine_abi2>")
+    "RGPOT_LAMMPC_PROTOCOL2_ENGINE=$<TARGET_FILE:lammpc_fake_engine_protocol2>")
 
 # CP2K over a fake engine, and over libcp2k through the shim.
 if(RGPOT_WITH_CP2K)

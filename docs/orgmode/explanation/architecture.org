@@ -203,7 +203,7 @@ convention and unwinding across a C boundary is not allowed.
 ** Backend capability handshake
 
 A backend can be incompatible with the host in ways a single call does not show:
-another protocol, another schema, or another eindir bridge layout.
+another protocol, another schema, or a missing operation.
 The capability handshake refuses such a backend before any work is dispatched.
 It runs where a backend meets the host: when a library is loaded through the
 potential profile, when an RPC client connects to a server, and when a callback

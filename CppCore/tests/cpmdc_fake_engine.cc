@@ -2,6 +2,7 @@
 #define RGPOT_CPMDC_BUILD
 #endif
 #include "rgpot/CPMDPot/cpmd_c_abi.h"
+#include "released_peers.hpp"
 #include "rgpot/abi/Compat.hpp"
 #include "rgpot/rpc/Potentials.capnp.h"
 
@@ -530,6 +531,7 @@ cpmdc_capabilities_result(void *capabilities_capnp,
     kinds.set(0, "cpmd");
     caps.setSchemaVersion("fake");
     rgpot::abi::fill_compatibility(caps);
+    rgpot::tests::stateReleasedBridge(caps);
     auto words = ::capnp::messageToFlatArray(msg);
     const auto bytes = words.asBytes();
     *capabilities_capnp_size_bytes = bytes.size();

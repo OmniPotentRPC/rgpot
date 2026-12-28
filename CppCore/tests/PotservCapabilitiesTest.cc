@@ -13,6 +13,7 @@
 #include <catch2/catch_all.hpp>
 
 #include "potserv_process.hpp"
+#include "released_peers.hpp"
 #include "rgpot/rpc/Potentials.capnp.h"
 
 namespace {
@@ -90,6 +91,20 @@ TEST_CASE("potserv names the arm that its backend takes", "[potserv]") {
   }
   CHECK(named == arms);
   CHECK(armsTaken(pot, client.getWaitScope()) == named);
+}
+
+TEST_CASE("potserv states no eindir or DLPack revision", "[potserv]") {
+  const rgpot::tests::PotservProcess server("LJ");
+  INFO(server.output());
+  REQUIRE(server.running());
+  capnp::EzRpcClient client("localhost", server.port());
+  const auto reply = client.getMain<::Potential>()
+                         .getCapabilitiesRequest()
+                         .send()
+                         .wait(client.getWaitScope());
+  const auto caps = reply.getCapabilities();
+  CHECK(std::string(caps.getProtocolFamily().cStr()) == "rgpot.potentials");
+  CHECK(rgpot::tests::statedRevisions(caps) == std::vector<std::uint64_t>(6));
 }
 
 TEST_CASE("a backend without an arm names those that take one", "[potserv]") {
