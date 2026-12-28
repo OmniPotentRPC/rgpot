@@ -607,6 +607,9 @@ mod tests {
         {
             let mut caps = msg.init_root::<Caps<'_>>();
             crate::compat::fill_compatibility(caps.reborrow());
+            // As the released engine libraries state it.
+            caps.set_bridge_abi_major(1);
+            caps.set_bridge_layout(1);
             let mut ops = caps.reborrow().init_operations(2);
             ops.set(0, Operation::Energy);
             ops.set(1, Operation::Forces);

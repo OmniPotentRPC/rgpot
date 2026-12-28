@@ -214,6 +214,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The C++ enum `rgpot::nlist::Overlap` and the form of `nlist::sumPairs` that takes it are deprecated and still compile. `Overlap::Skip` and `Overlap::Poison` now do the same: two atoms on one point throw `std::domain_error`, where 4.0.0 left the pair out or returned NaN. Pass a sentence for the error in place of the enum.
 - The Rust and C RPC client (`RpcClient`, `rgpot_rpc_calculate`, `rgpot::RpcClient`) keeps its connection between calls. It opened a new one, and asked the server for its capabilities again, for every call. A call finds out by itself that the server restarted and connects again; a connection that breaks during a call fails that call only. Several threads may use one client at the same time, and the methods of `RpcClient` take `&self`.
 - The Rust structs `EngineCaps` and `RgpotEngineCaps` have the new public field `analytic_hessian`, so code that writes one of them out in full has to name it.
+- Although this version moves to a new eindir-core, its clients and servers work with those of rgpot 3.5.0 to 4.0.0 in both directions, and it loads engine libraries built with those versions.
+  For the other direction, a new engine in an old program, see "Breaking".
+  rgpot no longer states or compares the eindir bridge revision in `Capabilities`: those numbers describe a struct in memory, and only messages pass between these programs.
+  A program that hands an `eindir_objective_t` to rgpot in the same process still checks it with `rgpot_eindir_abi_compatible`, which refuses eindir-core 0.6.
+  The bridge members of `Expectation` in `rgpot/abi/Handshake.hpp` and `rgpot_core::compat` stay and have no effect.
 - The long-range CUDA object builds with nvcc `-arch=compute_90` instead of `-arch=sm_70`.
   CUDA 13 no longer targets sm_70.
   The object carries PTX that the driver compiles for the device at load time, so it needs a device of compute capability 9.0 or newer.
