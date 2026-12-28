@@ -10,6 +10,7 @@
 #include "rgpot/nlist/rgpot_minimage.h"
 
 #include "rgpot/plugin/DynLib.hpp"
+#include "rgpot/plugin/ImageDirectory.hpp"
 
 #include "minimage.h"
 
@@ -60,41 +61,6 @@ void append(char *buf, std::size_t cap, const char *fmt, ...) {
   va_start(args, fmt);
   std::vsnprintf(buf + used, cap - used, fmt, args);
   va_end(args);
-}
-
-/// The directory of the image that holds this function, with a trailing
-/// separator, into `out`; empty when the platform cannot say.
-void ownDirectory(char *out, std::size_t cap) {
-  out[0] = '\0';
-#ifdef _WIN32
-  HMODULE module = nullptr;
-  if (!GetModuleHandleExA(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS |
-                              GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
-                          reinterpret_cast<LPCSTR>(&state), &module)) {
-    return;
-  }
-  const DWORD len = GetModuleFileNameA(module, out, static_cast<DWORD>(cap));
-  if (len == 0 || len >= cap) {
-    out[0] = '\0';
-    return;
-  }
-#else
-  Dl_info info{};
-  if (dladdr(reinterpret_cast<void *>(&state), &info) == 0 || info.dli_fname == nullptr) {
-    return;
-  }
-  std::snprintf(out, cap, "%s", info.dli_fname);
-#endif
-  char *slash = std::strrchr(out, '/');
-  char *back = std::strrchr(out, '\\');
-  if (back != nullptr && (slash == nullptr || back > slash)) {
-    slash = back;
-  }
-  if (slash == nullptr) {
-    out[0] = '\0';
-    return;
-  }
-  slash[1] = '\0';
 }
 
 const char *libraryFileName() {
@@ -229,7 +195,7 @@ bool loadLocked(State &shared) {
   if (const char *env = std::getenv(kEnv); env != nullptr && env[0] != '\0' && attempt(kEnv, env)) {
     return true;
   }
-  ownDirectory(path, sizeof path);
+  rgpot::plugin::imageDirectory(reinterpret_cast<const void *>(&state), path, sizeof path);
 #ifdef RGPOT_INSTALL_LIBDIR
   // A relocating package manager rewrites the prefix inside the binary and
   // pads it with zeros, so the length is read when the program runs.
