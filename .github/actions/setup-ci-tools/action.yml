@@ -2,7 +2,7 @@
 # Portable/fat builds:
 #   Linux  — x86_64-unknown-linux-musl when available (static-ish, runs across distros);
 #            falls back to host triple with -C target-feature=+crt-static when feasible.
-#   macOS  — universal fat binary (aarch64-apple-darwin + x86_64-apple-darwin via lipo).
+#   macOS  — the ensure-potctl action builds it in the job that needs it.
 # Upload uses artifact-name (caller should include runner.os so restore picks the right file).
 name: Setup CI tools
 description: >
@@ -33,7 +33,7 @@ runs:
       uses: dtolnay/rust-toolchain@89b12181fb390509a0842a86cc55eeb8eb928c1d # 2026-10-01
       with:
         toolchain: stable
-        targets: ${{ runner.os == 'macOS' && 'aarch64-apple-darwin,x86_64-apple-darwin' || 'x86_64-unknown-linux-musl' }}
+        targets: x86_64-unknown-linux-musl
 
     - name: musl linker (Linux portable build)
       if: runner.os == 'Linux'
@@ -75,17 +75,6 @@ runs:
         fi
         OUT=""
         case "${RUNNER_OS:-}" in
-          macOS)
-            # Fat/universal: arm64 + x86_64 in one Mach-O (runs on Apple Silicon and Intel runners).
-            echo "Building macOS fat potctl (aarch64 + x86_64)..."
-            cargo build -q -p potctl --release --target aarch64-apple-darwin "${FEATURES_ARGS[@]+"${FEATURES_ARGS[@]}"}"
-            cargo build -q -p potctl --release --target x86_64-apple-darwin "${FEATURES_ARGS[@]+"${FEATURES_ARGS[@]}"}"
-            lipo -create -output "${PREFIX}/bin/potctl" \
-              target/aarch64-apple-darwin/release/potctl \
-              target/x86_64-apple-darwin/release/potctl
-            lipo -info "${PREFIX}/bin/potctl"
-            OUT="${PREFIX}/bin/potctl"
-            ;;
           Linux)
             # musl: single static-linked binary, portable across glibc/musl hosts (same arch).
             if rustup target list --installed | grep -qx 'x86_64-unknown-linux-musl' \

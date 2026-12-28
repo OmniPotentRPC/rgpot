@@ -46195,6 +46195,11 @@ It kept answering with the first engine without a message.
 
 A program links an installed static `librgpot` that was built with the Rust core (`-Dwith_rust_core=true`). `rgpot.pc` named `librgpot_core.a` in the build tree, so linking failed once that was gone, and it named the C++ runtime before the archive, so a C program could end with undefined C++ symbols. The archive is now installed and `rgpot.pc` names it first. `rgpot.h`, `rgpot/c_api.hpp` and the C++ handles are installed too.
 
+The Linux jobs of CI run when GitHub has no Mac.
+They waited for a job that built `potctl` on Linux and on macOS, and were skipped when its macOS half got no machine.
+The macOS jobs now build `potctl` themselves.
+The job that runs the tests under `OMP_THREAD_LIMIT` may take 45 minutes instead of 30.
+
 The dual annealing test of the LJ7 tutorial skips under ThreadSanitizer, where it needs about as long as the test timeout allows.
 
 The LJ7 ground-state tutorial and `tests/ase_vs_anneal.py` relax the
@@ -46702,9 +46707,8 @@ an Archer-enabled `libomp` built with ThreadSanitizer support is needed instead
 of adding suppressions.
 The `rgpot-tsan` job installs that runtime from LLVM's `libomp` package and runs
 `tests/python` on four OpenMP threads.
-Before that, `.github/scripts/rgpot_tsan_native_tests.sh` runs six C++
-test programs, which put every OpenMP region that can take a team on several
-threads.
+Before that, `.github/scripts/rgpot_tsan_native_tests.sh` runs six C++ test
+programs, which put every OpenMP region that can take a team on several threads.
 The job fails when `librgpot` has no OpenMP runtime or Archer does not load.
 Under AddressSanitizer and LeakSanitizer, `libomp` retains a known 128-byte
 process-lifetime allocation in `___kmp_allocate_align`.
@@ -46893,8 +46897,9 @@ Requires [cocogitto](https://docs.cocogitto.io) *7+* locally and in CI
 normal Rust toolchain so `potctl` (`potctl/` workspace crate;
 `cargo run -p potctl -- …`) can run lockstep commands.
 In `release.yml` and `release-prepare.yml`, the `setup-ci-tools` action builds a
-portable `potctl` (an `x86_64-unknown-linux-musl` binary on Linux, a universal
-binary on macOS).
+portable `potctl` (an `x86_64-unknown-linux-musl` binary).
+A macOS job of `CI (orchestrator)` builds its own `potctl`, so no Linux job
+waits for a Mac.
 Do *not* hand-edit a `## [X.Y.Z]` section above the towncrier marker; fragments
 under `docs/newsfragments/` are the only input for the next release notes block.
 

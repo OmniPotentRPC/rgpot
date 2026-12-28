@@ -258,19 +258,17 @@ jobs:
         run: python3 CppCore/tests/test_schema_ledger.py
 
   # --- Stage 1: potctl tools ---
+  # Linux only. The macOS legs build potctl themselves in ensure-potctl, so no
+  # Linux job waits for a Mac.
   ci-tools:
-    name: ci-tools (potctl / ${{ matrix.os }})
+    name: ci-tools (potctl / ubuntu-latest)
     needs: [prepare]
     if: github.event_name != 'schedule'
-    runs-on: ${{ matrix.os }}
+    runs-on: ubuntu-latest
     timeout-minutes: 10
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ubuntu-latest, macos-latest]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: Stage portable/fat potctl
+      - name: Stage portable potctl
         uses: ./.github/actions/setup-ci-tools
         with:
           upload-artifact: "true"
@@ -367,7 +365,7 @@ jobs:
   # Kept out of build_and_test on purpose: adding windows-latest to the
   # os x sys x rpc x cache matrix would take 16 legs to 24. meson only, MSVC
   # from the default pixi env (vs2022_win-64), no potctl (ci-tools stages
-  # ubuntu/macos artifacts only). Fortran pots use Flang; the native file
+  # a Linux artifact only). Fortran pots use Flang; the native file
   # forces ar=lib so link.exe accepts flang COFF objects (not llvm-ar GNU
   # archives / LNK1107). Cap'n Proto RPC is on (WIN32_LEAN_AND_MEAN fix).
   build_windows_meson:
@@ -782,7 +780,8 @@ jobs:
     needs: [prepare]
     if: github.event_name != 'schedule'
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    # Two whole test runs took 18 to 30 minutes, depending on the machine.
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
