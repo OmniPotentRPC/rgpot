@@ -79,3 +79,40 @@ def test_an_xtb_job_runs_the_scc_rescue_tests_with_an_engine():
     assert "-Dwith_python=true" in leg
     assert re.search(r"export RGPOT_XTB_ENGINE=\S*libxtb_engine", leg)
     assert "python3 -c 'import rgpot'" in leg
+
+
+def _needs(job: str) -> set[str]:
+    found = re.search(r"^    needs: \[?([^\]\n]+)\]?$", job, flags=re.MULTILINE)
+    return set(re.split(r",\s*", found.group(1))) if found else set()
+
+
+def _all_needs(jobs: dict[str, str], name: str) -> set[str]:
+    direct = _needs(jobs[name])
+    return direct.union(*(_all_needs(jobs, other) for other in direct))
+
+
+def test_the_linux_wheels_go_to_pypi_without_a_mac():
+    jobs = _jobs("wheels.yml")
+    before = _all_needs(jobs, "publish")
+    assert {"py-wheels", "kernel-count", "wheel-import-arm", "isa-audit-linux"} <= before
+    assert not [name for name in before if "macos" in jobs[name]]
+    assert "pattern: py-wheels-ubuntu-*" in jobs["publish"]
+
+
+def test_the_source_package_goes_to_pypi_with_the_macos_wheels():
+    jobs = _jobs("wheels.yml")
+    assert _needs(jobs["publish-macos"]) == {"publish", "isa-audit-macos", "sdist"}
+    assert "py-wheels-macos" in _all_needs(jobs, "publish-macos")
+    assert "sdist" not in _all_needs(jobs, "publish")
+    assert "pattern: py-wheels-macos-*" in jobs["publish-macos"]
+    assert "name: sdist" in jobs["publish-macos"]
+
+
+def test_the_macos_wheels_get_the_inputs_of_the_linux_wheels():
+    jobs = _jobs("wheels.yml")
+
+    def inputs(name: str) -> list[str]:
+        lines = jobs[name].split("    with:\n", 1)[1].splitlines()
+        return [line for line in lines if re.match(r"      (?!os:)[a-z]", line)]
+
+    assert inputs("py-wheels-macos") == inputs("py-wheels")
