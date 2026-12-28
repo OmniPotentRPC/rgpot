@@ -47,6 +47,11 @@ public:
   /// names every path tried.
   EnginePot(const std::vector<std::string> &candidates, const void *config,
             std::size_t config_len, std::string label);
+  /// @p model_file is the model that @p config names. It is not opened
+  /// here. By it, paramsKey() tells a replaced model from the old one.
+  EnginePot(const std::vector<std::string> &candidates, const void *config,
+            std::size_t config_len, std::string label,
+            const std::string &model_file);
   ~EnginePot() override;
 
   EnginePot(const EnginePot &) = delete;
@@ -56,7 +61,7 @@ public:
 
   [[nodiscard]] PotCaps caps() const noexcept override;
 
-  /// The library path and the configuration bytes.
+  /// The library file, the model file and the configuration bytes.
   [[nodiscard]] uint64_t paramsKey() const noexcept override;
 
   /// The library file that was opened, with links resolved.

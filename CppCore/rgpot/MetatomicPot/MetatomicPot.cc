@@ -3,6 +3,7 @@
 
 #include "rgpot/MetatomicPot/MetatomicPot.hpp"
 #include "rgpot/MetatomicPot/ForceVariance.hpp"
+#include "rgpot/FileRecord.hpp"
 #include "rgpot/ParamHash.hpp"
 #include "rgpot/nlist/Coincident.hpp"
 #include "rgpot/nlist/NeighbourList.hpp"
@@ -239,7 +240,7 @@ constexpr uint64_t kMetatomicKernelVersion = 1;
 
 // Check consistency and the engine path do not change what the model returns,
 // so they stay out of the key. Everything else the model sees is in it.
-uint64_t metatomic_params_key(const MetatomicConfig &c) {
+uint64_t metatomic_config_key(const MetatomicConfig &c) {
   Fnv1a fp;
   fp.u64(kMetatomicKernelVersion);
   fp.str(c.model_path);
@@ -259,17 +260,29 @@ uint64_t metatomic_params_key(const MetatomicConfig &c) {
   return fp.h;
 }
 
+// The key of a potential is this one xor metatomic_config_key.
+uint64_t model_file_key(const std::string &model_path) {
+  Fnv1a fp;
+  fp.str("model file");
+  fileRecord(model_path).addTo(fp);
+  return fp.h;
+}
+
 } // namespace
 
 void MetatomicPot::setChargeSpin(int charge, int spin) {
+  // The part of the loaded model stays. The file may be another one by now.
+  const uint64_t model = paramsKey() ^ metatomic_config_key(m_config);
   m_config.charge = charge;
   m_config.spin = spin;
-  m_params_key.store(metatomic_params_key(m_config), std::memory_order_release);
+  m_params_key.store(model ^ metatomic_config_key(m_config),
+                     std::memory_order_release);
 }
 
 MetatomicPot::MetatomicPot(const MetatomicConfig &config)
     : Potential(PotType::Metatomic), m_config(config),
-      m_params_key(metatomic_params_key(config)), m_model(torch::jit::Module()),
+      m_params_key(model_file_key(config.model_path) ^
+                   metatomic_config_key(config)), m_model(torch::jit::Module()),
       m_device(torch::Device(c10::DeviceType::CPU)) {
 
   torch::jit::getProfilingMode() = false;
@@ -285,6 +298,12 @@ MetatomicPot::MetatomicPot(const MetatomicConfig &config)
 
   m_model = metatomic_torch::load_atomistic_model(m_config.model_path,
                                                   extensions_directory);
+  // The key must name the model that was loaded.
+  if (paramsKey() != (model_file_key(m_config.model_path) ^
+                      metatomic_config_key(m_config))) {
+    throw std::runtime_error("MetatomicPot: the model " + m_config.model_path +
+                             " was replaced while it was loaded");
+  }
 
   // 2. Extract capabilities and neighbor list requests
   m_capabilities =

@@ -10,6 +10,7 @@
 
 #include <array>
 #include <cmath>
+#include <chrono>
 #include <cstdlib>
 #include <filesystem>
 #include <string>
@@ -279,3 +280,38 @@ TEST_CASE("CP2KPot paramsKey and the session follow the params",
   REQUIRE(out.getCharge() == 1);
   REQUIRE(std::string(out.getBasisSet().cStr()) == "DZVP-MOLOPT-SR-GTH");
 }
+
+#if !defined(_WIN32)
+TEST_CASE("CP2KPot keys its results by the engine file that loaded",
+          "[cp2k][abi]") {
+  namespace fs = std::filesystem;
+  const std::string engine = std::getenv("CP2KC_LIBRARY");
+  const auto dir =
+      fs::canonical(fs::temp_directory_path()) / "rgpot-cp2k-engine-key";
+  fs::remove_all(dir);
+  fs::create_directories(dir);
+  fs::copy_file(engine, dir / "first.so");
+  fs::copy_file(engine, dir / "second.so");
+  fs::create_symlink(dir / "first.so", dir / "link.so");
+  const auto key = [&](const char *name) {
+    setenv("CP2KC_LIBRARY", (dir / name).c_str(), 1);
+    const rgpot::CP2KPot pot;
+    REQUIRE(pot.available());
+    return pot.paramsKey();
+  };
+  const auto first = key("first.so");
+  const auto second = key("second.so");
+  const auto link = key("link.so");
+  fs::remove(dir / "first.so");
+  fs::copy_file(engine, dir / "first.so");
+  // The two copies can fall in one tick of the file system's clock.
+  fs::last_write_time(dir / "first.so", fs::last_write_time(dir / "first.so") +
+                                            std::chrono::seconds(2));
+  const auto replaced = key("first.so");
+  setenv("CP2KC_LIBRARY", engine.c_str(), 1);
+  fs::remove_all(dir);
+  REQUIRE(second != first);
+  REQUIRE(link == first);
+  REQUIRE(replaced != first);
+}
+#endif

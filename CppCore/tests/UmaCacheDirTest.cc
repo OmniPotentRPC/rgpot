@@ -5,6 +5,7 @@
 // passes its path in UMA_FLOAT64_PT2.
 
 #include <algorithm>
+#include <chrono>
 #include <cstdlib>
 #include <filesystem>
 #include <iterator>
@@ -199,4 +200,28 @@ TEST_CASE("concurrent pots share one unpack", "[uma][cache]") {
     REQUIRE_THAT(e, Catch::Matchers::WithinAbs(112.5, 1e-9));
   REQUIRE(listing(root / "aoti") ==
           std::set<std::string>{expected_unpack(root).filename().string()});
+}
+
+TEST_CASE("a potential refuses a model replaced before its first call",
+          "[uma][cache]") {
+  Scratch s;
+  auto cfg = line_config((s.path / "cache").string());
+  cfg.model_path = (s.path / "model.pt2").string();
+  fs::copy_file(package_path(), cfg.model_path);
+  rgpot::UmaPot early(cfg);
+  rgpot::UmaPot loaded(cfg);
+  REQUIRE_THAT(line_energy(loaded), Catch::Matchers::WithinAbs(112.5, 1e-9));
+
+  fs::remove(cfg.model_path);
+  fs::copy_file(package_path(), cfg.model_path);
+  fs::last_write_time(cfg.model_path, fs::last_write_time(package_path()) +
+                                          std::chrono::hours(1));
+  // The stored energies of `early` would carry the key of the old model.
+  REQUIRE_THROWS_WITH(line_energy(early),
+                      Catch::Matchers::ContainsSubstring("was replaced"));
+  // This one answers with the model it loaded, and its key says so.
+  REQUIRE_THAT(line_energy(loaded), Catch::Matchers::WithinAbs(112.5, 1e-9));
+  rgpot::UmaPot fresh(cfg);
+  REQUIRE(fresh.paramsKey() != early.paramsKey());
+  REQUIRE_THAT(line_energy(fresh), Catch::Matchers::WithinAbs(112.5, 1e-9));
 }

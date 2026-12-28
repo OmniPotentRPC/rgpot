@@ -16,6 +16,7 @@
 
 #include <catch2/catch_all.hpp>
 
+#include "TestTempDir.hpp"
 #include "rgpot/UmaPot/UmaContract.hpp"
 #include "rgpot/UmaPot/UmaPot.hpp"
 #include "rgpot/UmaPot/aoti_execstack.hpp"
@@ -133,6 +134,37 @@ TEST_CASE("UmaPot paramsKey changes with charge and path", "[UmaPot]") {
   cfg.model_path = "other-uma.pt2";
   rgpot::UmaPot b(cfg);
   REQUIRE(b.paramsKey() != k0);
+}
+
+TEST_CASE("UmaPot paramsKey changes with the edges of the config",
+          "[UmaPot]") {
+  rgpot::UmaConfig cfg;
+  cfg.model_path = "no-such-uma.pt2";
+  const uint64_t k0 = rgpot::UmaPot(cfg).paramsKey();
+  auto shorter = cfg;
+  shorter.cutoff = 5.0;
+  REQUIRE(rgpot::UmaPot(shorter).paramsKey() != k0);
+  auto fewer = cfg;
+  fewer.max_neighbors = 30;
+  REQUIRE(rgpot::UmaPot(fewer).paramsKey() != k0);
+}
+
+TEST_CASE("UmaPot paramsKey tells a model replaced at its path", "[UmaPot]") {
+  const rgpot::tests::TestTempDir folder("rgpot-uma-model");
+  rgpot::UmaConfig cfg;
+  cfg.model_path = (folder.path() / "model.pt2").string();
+  std::ofstream(cfg.model_path) << "first";
+  rgpot::UmaPot held(cfg);
+  const uint64_t of_first = held.paramsKey();
+  REQUIRE(rgpot::UmaPot(cfg).paramsKey() == of_first);
+
+  std::ofstream(cfg.model_path) << "a second model";
+  REQUIRE(rgpot::UmaPot(cfg).paramsKey() != of_first);
+
+  // A change of the settings does not take the new file into an old potential.
+  held.setChargeSpin(-1, 1);
+  held.setChargeSpin(cfg.charge, cfg.spin);
+  REQUIRE(held.paramsKey() == of_first);
 }
 
 TEST_CASE("UmaPot validates spin bounds per task without rewriting spin 0",
