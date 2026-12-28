@@ -173,6 +173,7 @@ public:
       // Open the file the path names now. See resolved_library_path.
       const std::string opened = resolved_library_path(cand);
       try {
+        forget_unloaded(opened);
         lib_.open(opened);
         loaded_path_ = opened;
         open_error.clear();

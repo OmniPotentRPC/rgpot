@@ -243,3 +243,34 @@ TEST_CASE("A cache key names the engine file and not the link",
     });
   }
 }
+
+TEST_CASE("A cache key tells an engine file replaced at its path",
+          "[external][relink]") {
+  const Folder dir;
+  const std::string second = engine("RGPOT_RELINK_ENGINE_SECOND");
+  const std::string path =
+      dir.copy("engine.so", engine("RGPOT_RELINK_ENGINE_FIRST"));
+
+  rgpot::ExternalLjConfig config;
+  config.engine_path = path;
+  const auto check = [&](auto key) {
+    const std::uint64_t of_first = key();
+    std::error_code in_use;
+    fs::remove(path, in_use);
+    if (in_use) {
+      SKIP("this system keeps the file of a loaded library");
+    }
+    dir.copy("engine.so", second);
+    // This process holds the first engine and refuses the second one, so no
+    // energy of the first one is stored for the new file.
+    REQUIRE_THROWS_WITH(key(),
+                        ContainsSubstring("was replaced after it was loaded"));
+    REQUIRE(of_first != 0);
+  };
+  SECTION("GROMACS") {
+    check([&] { return rgpot::GromacsPot(config).paramsKey(); });
+  }
+  SECTION("OpenMM") {
+    check([&] { return rgpot::OpenMMPot(config).paramsKey(); });
+  }
+}

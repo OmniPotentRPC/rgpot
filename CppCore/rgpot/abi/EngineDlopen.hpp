@@ -7,6 +7,7 @@
  * runtime-loaded engine libraries.
  */
 
+#include "rgpot/FileRecord.hpp"
 #include "rgpot/ParamHash.hpp"
 #include "rgpot/abi/DynLib.hpp"
 
@@ -277,10 +278,12 @@ public:
 
 namespace detail {
 
-// The file that each engine name opened last, by absolute name.
 struct OpenedNames {
   std::mutex mutex;
+  // The file that each engine name opened last, by absolute name.
   std::map<std::string, std::string> files;
+  // The record of each loaded engine, by the name given to the loader.
+  std::map<std::string, FileRecord> records;
 };
 
 // One list for each shared library, which also opens its own engines. Hidden
@@ -296,6 +299,17 @@ inline OpenedNames &opened_names() {
 
 } // namespace detail
 
+// Drops the record of an engine that is not loaded any more. Call it before
+// name is opened, so that engine_file records the file that this open maps.
+inline void forget_unloaded(const std::string &name) {
+  if (DynLib::is_loaded(name)) {
+    return;
+  }
+  auto &names = detail::opened_names();
+  const std::lock_guard<std::mutex> lock(names.mutex);
+  names.records.erase(name);
+}
+
 // Opens the file that name names now and returns that file. The loader
 // answers a name it has mapped with the library it mapped for it, so a
 // re-pointed link would give the first engine without a message. Opening the
@@ -305,6 +319,7 @@ inline OpenedNames &opened_names() {
 inline std::string open_engine_file(DynLib &lib, const std::string &name,
                                     bool global) {
   const std::string file = resolved_library_path(name);
+  forget_unloaded(file);
   if (!has_directory_separator(name)) {
     lib.open(file, global);
     return file;
@@ -332,43 +347,57 @@ inline std::string open_engine_file(DynLib &lib, const std::string &name,
   return file;
 }
 
-// The file of an opened engine, for a result-cache key. A name without a
-// directory was found by the library search, so the loader is asked which
-// file has symbol, a function of the engine. Returns opened when the loader
-// does not say.
-inline std::string engine_file(const std::string &opened, const void *symbol) {
-  if (has_directory_separator(opened)) {
-    return opened;
+// The file of an opened engine, for a result-cache key. Call it right after
+// the open. A name without a directory was found by the library search, so the
+// loader is asked which file has symbol, a function of the engine. A loaded
+// engine keeps its first record, because the file may be replaced while the
+// process still runs the old one.
+inline FileRecord engine_file(const std::string &opened, const void *symbol) {
+  auto &names = detail::opened_names();
+  {
+    const std::lock_guard<std::mutex> lock(names.mutex);
+    if (const auto known = names.records.find(opened);
+        known != names.records.end()) {
+      return known->second;
+    }
+  }
+  std::string file = opened;
+  if (!has_directory_separator(opened)) {
+#if defined(_WIN32) || defined(_WIN64)
+    HMODULE module = nullptr;
+    char name[MAX_PATH];
+    if (GetModuleHandleExA(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS |
+                               GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+                           static_cast<LPCSTR>(symbol), &module) != 0) {
+      const DWORD length = GetModuleFileNameA(module, name, MAX_PATH);
+      if (length != 0 && length < MAX_PATH) {
+        file.assign(name, length);
+      }
+    }
+#else
+    Dl_info info{};
+    if (dladdr(symbol, &info) != 0 && info.dli_fname != nullptr) {
+      file = info.dli_fname;
+    }
+#endif
   }
 #if defined(_WIN32) || defined(_WIN64)
-  HMODULE module = nullptr;
-  char name[MAX_PATH];
-  if (GetModuleHandleExA(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS |
-                             GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
-                         static_cast<LPCSTR>(symbol), &module) == 0) {
-    return opened;
-  }
-  const DWORD length = GetModuleFileNameA(module, name, MAX_PATH);
-  return length == 0 || length >= MAX_PATH
-             ? opened
-             : resolved_library_path(std::string(name, length));
+  const FileRecord record = fileRecord(DynLib::wide_acp(file));
 #else
-  Dl_info info{};
-  if (dladdr(symbol, &info) == 0 || info.dli_fname == nullptr) {
-    return opened;
-  }
-  return resolved_library_path(info.dli_fname);
+  const FileRecord record = fileRecord(file);
 #endif
+  const std::lock_guard<std::mutex> lock(names.mutex);
+  return names.records.try_emplace(opened, record).first->second;
 }
 
 // Adds the file of a loaded engine to the key of its parameters. An engine
-// that did not load has an empty file and a key of its own: the parameters
-// alone were the key before, and a stored cache may have entries under it.
+// that did not load has a key of its own: the parameters alone were the key
+// before, and a stored cache may have entries under it.
 inline std::uint64_t engine_params_key(std::uint64_t params, bool loaded,
-                                       const std::string &file) noexcept {
+                                       const FileRecord &file) noexcept {
   Fnv1a fp{params};
   fp.str(loaded ? "engine file" : "no engine file");
-  fp.str(file);
+  file.addTo(fp);
   return fp.h;
 }
 

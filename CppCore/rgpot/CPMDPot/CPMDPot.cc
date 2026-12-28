@@ -84,7 +84,7 @@ struct EngineBundle {
   LastErrorFn last_error = nullptr;
   AdoptCommFn adopt_comm = nullptr;
   // For the cache key: the library file, with links resolved.
-  std::string file;
+  FileRecord file;
   std::string load_error;
   bool loaded = false;
 };

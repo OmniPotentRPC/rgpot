@@ -67,7 +67,7 @@ struct EngineBundle {
   SessionDestroyFn session_destroy = nullptr;
   std::string loaded_path;
   // For the cache key: the library file, with links resolved.
-  std::string file;
+  FileRecord file;
   std::string load_error;
   bool loaded = false;
 };

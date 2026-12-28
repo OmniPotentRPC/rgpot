@@ -63,7 +63,7 @@ struct EngineBundle {
   AnalyticHessianFn analytic_hessian = nullptr;
   SetParamsFn set_params = nullptr;
   // For the cache key: the library file, with links resolved.
-  std::string file;
+  FileRecord file;
   std::string load_error;
   // Explicit enginePath the current function table was loaded from; empty when
   // it came from the environment seams or the default names.

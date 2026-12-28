@@ -4,6 +4,7 @@
 #include "rgpot/EnginePot/EnginePot.hpp"
 #include "rgpot/stress.hpp"
 
+#include "rgpot/FileRecord.hpp"
 #include "rgpot/ParamHash.hpp"
 #include "rgpot/abi/DynLib.hpp"
 #include "rgpot/abi/EngineDlopen.hpp"
@@ -38,6 +39,8 @@ struct Symbols {
 struct EnginePot::Impl {
   std::string label;
   std::string path;
+  FileRecord library;
+  FileRecord model;
   std::vector<unsigned char> config;
   Symbols sym;
   RgpotEnginePot *pot = nullptr;
@@ -47,6 +50,11 @@ struct EnginePot::Impl {
 EnginePot::EnginePot(const std::vector<std::string> &candidates,
                      const void *config, std::size_t config_len,
                      std::string label)
+    : EnginePot(candidates, config, config_len, std::move(label), {}) {}
+
+EnginePot::EnginePot(const std::vector<std::string> &candidates,
+                     const void *config, std::size_t config_len,
+                     std::string label, const std::string &model_file)
     : Potential(PotType::Engine), impl_(std::make_unique<Impl>()) {
   impl_->label = std::move(label);
   if (candidates.empty()) {
@@ -79,6 +87,8 @@ EnginePot::EnginePot(const std::vector<std::string> &candidates,
       continue;
     }
     impl_->sym = s;
+    impl_->library =
+        abi::engine_file(file, reinterpret_cast<const void *>(s.create));
     impl_->path = std::move(file);
     break;
   }
@@ -102,6 +112,9 @@ EnginePot::EnginePot(const std::vector<std::string> &candidates,
   }
   const auto *bytes = static_cast<const unsigned char *>(config);
   impl_->config.assign(bytes, bytes + (bytes != nullptr ? config_len : 0));
+  if (!model_file.empty()) {
+    impl_->model = fileRecord(model_file);
+  }
   char err[1024] = {};
   impl_->pot = impl_->sym.create(impl_->config.data(), impl_->config.size(),
                                  err, sizeof(err));
@@ -147,7 +160,8 @@ PotCaps EnginePot::caps() const noexcept {
 uint64_t EnginePot::paramsKey() const noexcept {
   Fnv1a fp;
   fp.str("engine");
-  fp.str(impl_->path);
+  impl_->library.addTo(fp);
+  impl_->model.addTo(fp);
   fp.u64(impl_->config.size());
   fp.bytes(impl_->config.data(), impl_->config.size());
   return fp.h;

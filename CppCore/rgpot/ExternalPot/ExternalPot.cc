@@ -4,6 +4,7 @@
 #include "rgpot/ExternalPot/ExternalPot.hpp"
 #include "rgpot/ExternalPot/detail/LoadedIdentity.hpp"
 
+#include "rgpot/FileRecord.hpp"
 #include "rgpot/ParamHash.hpp"
 #include "rgpot/abi/ProfileLoader.hpp"
 #include "rgpot/ExternalPot/md_units.hpp"
@@ -195,8 +196,8 @@ dyn::Handle as_dyn(void *handle) {
 
 struct Loaded {
   LibraryHandle library;
-  // The library file, with links resolved when it was loaded.
-  std::string file;
+  // The library file as it was when it was loaded.
+  FileRecord file;
   void *anchor = nullptr;
   EngineCreate create = nullptr;
   EngineDestroy destroy = nullptr;
@@ -257,11 +258,12 @@ struct ResidentEntry {
   LibraryHandle library;
   LibraryHandle pin;
   detail::FileIdentity id;
+  FileRecord file;
 };
 
 struct Resident {
   LibraryHandle library;
-  std::string file;
+  FileRecord file;
 };
 
 struct ResidentTable {
@@ -377,7 +379,7 @@ Resident find_resident(ResidentTable &table, const std::string &path) {
     }
   }
   ensure_current(direct->second, path);
-  return {direct->second.library, direct->second.id.canonical};
+  return {direct->second.library, direct->second.file};
 }
 
 LibraryHandle pin_resident(const std::string &path, const void *anchor) {
@@ -415,12 +417,17 @@ Resident publish_resident(ResidentTable &table, const std::string &path,
   if (existing != table.by_canon.end()) {
     ensure_current(existing->second, path);
     table.request_to_canon[path] = id.canonical;
-    return {existing->second.library, id.canonical};
+    return {existing->second.library, existing->second.file};
   }
   ResidentEntry entry;
   entry.library = opened;
   entry.pin = pin_resident(path, anchor);
   entry.id = id;
+#if defined(_WIN32)
+  entry.file = fileRecord(id.file);
+#else
+  entry.file = fileRecord(id.canonical);
+#endif
   auto [it, inserted] = table.by_canon.emplace(id.canonical, std::move(entry));
   if (!inserted) {
     throw std::runtime_error(path_prefix(path) +
@@ -431,7 +438,7 @@ Resident publish_resident(ResidentTable &table, const std::string &path,
   if (!via.empty()) {
     table.request_to_canon[via] = id.canonical;
   }
-  return {it->second.library, id.canonical};
+  return {it->second.library, it->second.file};
 }
 
 LibraryHandle open_attempt(const std::string &path) {
@@ -746,8 +753,8 @@ constexpr uint64_t kLammpsKernelVersion = 1;
 
 #if RGPOT_HAS_LAMMPC_PROFILE
 // The key follows the backend that loaded, not the path that was asked for:
-// the canonical path of the mapped file plus the version and ABI revision the
-// library reports. Two requests that resolve to one file share a key, and a
+// the record of the mapped file plus the version and ABI revision the library
+// reports. Two requests that resolve to one file share a key, and a
 // path that now points at another file gets a new one.
 uint64_t lammpc_params_key(const rgpot::abi::ProfileLoader &loader,
                            const std::string &requested,
@@ -756,13 +763,13 @@ uint64_t lammpc_params_key(const rgpot::abi::ProfileLoader &loader,
   void *anchor = loader.lib().sym_optional<void *>(anchor_name.c_str());
   if (anchor == nullptr)
     throw std::runtime_error("missing " + anchor_name);
-  const FileIdentity backend = identify_loaded(
-      anchor, requested.empty() ? loader.loaded_path() : requested);
+  (void)identify_loaded(anchor,
+                        requested.empty() ? loader.loaded_path() : requested);
   const char *version = loader.version ? loader.version() : nullptr;
   Fnv1a fp;
   fp.str("lammpc");
   fp.u64(kLammpsKernelVersion);
-  fp.str(backend.canonical);
+  rgpot::abi::engine_file(loader.loaded_path(), anchor).addTo(fp);
   fp.i64(loader.abi_version());
   fp.str(version != nullptr ? version : "");
   fp.u64(config.size());
@@ -846,7 +853,7 @@ LammpsPot::LammpsPot(const ExternalLjConfig &config)
   Fnv1a fp;
   fp.str("lammps-lj");
   fp.u64(kLammpsKernelVersion);
-  fp.str(impl_->legacy_engine.file);
+  impl_->legacy_engine.file.addTo(fp);
   fp.f64(config_.u0);
   fp.f64(config_.cutoff);
   fp.f64(config_.psi);
@@ -1028,7 +1035,7 @@ uint64_t external_lj_key(const char *name, const ExternalLjConfig &config,
     fp.str("");
   } else {
     fp.str("engine file");
-    fp.str(engine.file);
+    engine.file.addTo(fp);
   }
   return fp.h;
 }

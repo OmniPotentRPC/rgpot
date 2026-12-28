@@ -18,12 +18,14 @@
 #include <cstdint>
 #include <cstdlib>
 #include <filesystem>
+#include <fstream>
 #include <functional>
 #include <memory>
 #include <string>
 #include <system_error>
 
 #include "rgpot/CPMDPot/CPMDPot.hpp"
+#include "rgpot/FileRecord.hpp"
 #include "rgpot/MOPACPot/MOPACPot.hpp"
 #include "rgpot/NWChemPot/NWChemPot.hpp"
 #include "rgpot/abi/DynLib.hpp"
@@ -242,8 +244,60 @@ TEST_CASE("An engine that the library search found is known by its file",
   const std::string first = dir.copy("first.so", "RELINK_MOPAC_FIRST");
   const rgpot::DynLib lib(first);
   void *const symbol = lib.sym<void *>("mopacc_energy_gradient");
-  REQUIRE(rgpot::abi::engine_file("libmopacc.so", symbol) == first);
+  REQUIRE(rgpot::abi::engine_file("libmopacc.so", symbol) ==
+          rgpot::fileRecord(first));
   // A name with a directory is the file that was opened.
-  REQUIRE(rgpot::abi::engine_file("/opt/libmopacc.so", symbol) ==
-          "/opt/libmopacc.so");
+  REQUIRE(rgpot::abi::engine_file("/opt/libmopacc.so", symbol).path ==
+          rgpot::fileRecord("/opt/libmopacc.so").path);
+}
+
+TEST_CASE("The cache key follows an engine file that is replaced at its path",
+          "[abi][relink][cache]") {
+  const KeyKind kind = kKeyKinds[GENERATE(0, 1, 2)];
+  CAPTURE(kind.name);
+  const Folder dir;
+  const std::string engine_file = dir.copy("engine.so", kind.first);
+  const EngineVariable engine(kind.variable);
+  engine.set(engine_file);
+  const std::uint64_t of_first = kind.key();
+
+  std::error_code in_use;
+  fs::remove(engine_file, in_use);
+  if (in_use) {
+    SKIP("this system keeps the file of a loaded library");
+  }
+  dir.copy("engine.so", kind.second);
+  // The two copies can fall in one tick of the file system's clock.
+  fs::last_write_time(engine_file, fs::last_write_time(engine_file) +
+                                       std::chrono::seconds(2));
+  // A loaded engine still answers with the old file, so its key stays.
+  const bool loaded = rgpot::DynLib::is_loaded(engine_file);
+  REQUIRE((kind.key() == of_first) == loaded);
+}
+
+TEST_CASE("A file record changes with the size and the time of the file",
+          "[abi][relink][cache]") {
+  const Folder dir;
+  const fs::path model = dir.path / "model.pt2";
+  std::ofstream(model) << "first";
+  const rgpot::FileRecord first = rgpot::fileRecord(model);
+  REQUIRE(first == rgpot::fileRecord(model));
+  REQUIRE(first.size == 5);
+
+  const auto written = fs::last_write_time(model);
+  std::ofstream(model) << "other";
+  fs::last_write_time(model, written + std::chrono::seconds(2));
+  REQUIRE_FALSE(first == rgpot::fileRecord(model));
+
+  std::ofstream(model) << "longer";
+  fs::last_write_time(model, written);
+  REQUIRE_FALSE(first == rgpot::fileRecord(model));
+
+  if (dir.link("model-link.pt2", model.string())) {
+    REQUIRE(rgpot::fileRecord(dir.path / "model-link.pt2") ==
+            rgpot::fileRecord(model));
+  }
+  const rgpot::FileRecord missing = rgpot::fileRecord(dir.path / "missing");
+  REQUIRE(missing.size == 0);
+  REQUIRE_FALSE(missing.path.empty());
 }

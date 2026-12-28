@@ -80,7 +80,7 @@ struct EngineBundle {
   SizeQueryFn params_size = nullptr;
   AvailableFn available = nullptr;
   // For the cache key: the library file, with links resolved.
-  std::string file;
+  FileRecord file;
   std::string load_error;
   bool loaded = false;
 };

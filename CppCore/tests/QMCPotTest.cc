@@ -12,6 +12,7 @@
 #include <cmath>
 #include <cstdint>
 #include <cstdlib>
+#include <fstream>
 #include <optional>
 #include <stdexcept>
 #include <string>
@@ -20,6 +21,7 @@
 #include <capnp/message.h>
 #include <catch2/catch_all.hpp>
 
+#include "TestTempDir.hpp"
 #include "rgpot/QMCPot/QMCPot.hpp"
 #include "rgpot/rpc/Potentials.capnp.h"
 #include "rgpot/rpc/QmcpackConfigure.hpp"
@@ -103,6 +105,21 @@ TEST_CASE("a repeated geometry pools and another one starts over",
   pot.forceImpl(water.in, &water.out);
   REQUIRE_THAT(pot.lastUncertainty(), WithinRel(first, 1e-12));
   REQUIRE(pot.lastSamples() == kSamples);
+}
+
+TEST_CASE("the cache key tells a template replaced at its path", "[qmc][pot]") {
+  const rgpot::tests::TestTempDir folder("rgpot-qmc-template");
+  rgpot::QMCConfig c = config();
+  const auto check = [&](std::string &path) {
+    path = (folder.path() / "template.xml").string();
+    std::ofstream(path) << "<first/>";
+    const auto of_first = rgpot::QMCPot(c).paramsKey();
+    REQUIRE(rgpot::QMCPot(c).paramsKey() == of_first);
+    std::ofstream(path) << "<a-second-one/>";
+    REQUIRE(rgpot::QMCPot(c).paramsKey() != of_first);
+  };
+  SECTION("system") { check(c.system_template_path); }
+  SECTION("section") { check(c.section_template_path); }
 }
 
 TEST_CASE("the orbital key of a call reaches the engine", "[qmc][pot]") {
