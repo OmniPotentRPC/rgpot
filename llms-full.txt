@@ -46132,6 +46132,8 @@ The D3 tests run to the end with s-dftd3 1.2. A reference call left out a buffer
 
 macOS builds keep the Fortran kernels' C entry points inside librgpot. Those names stay available to the C++ potentials and are not part of the shared library's export set, matching the Linux library.
 
+A link to a C++ declaration outlines the target on the first visit and when stepping through browser history. Long names wrap beside the sidebar on narrow screens.
+
 `librgpot` and the composite engine keep the Fortran symbols of a bundled s-dftd3 or dftd4 to themselves on Linux.
 Before, a process with a second copy of either library, such as the one in tblite, could bind to the wrong one.
 
