@@ -4,6 +4,7 @@
 #include "rgpot/ExternalPot/ExternalPot.hpp"
 #include "rgpot/ExternalPot/detail/LoadedIdentity.hpp"
 
+#include "rgpot/FileRecord.hpp"
 #include "rgpot/ParamHash.hpp"
 #include "rgpot/abi/ProfileLoader.hpp"
 #include "rgpot/ExternalPot/md_units.hpp"
@@ -195,6 +196,8 @@ dyn::Handle as_dyn(void *handle) {
 
 struct Loaded {
   LibraryHandle library;
+  // The library file as it was when it was loaded.
+  FileRecord file;
   void *anchor = nullptr;
   EngineCreate create = nullptr;
   EngineDestroy destroy = nullptr;
@@ -213,7 +216,8 @@ struct Loaded {
   Loaded(const Loaded &) = delete;
   Loaded &operator=(const Loaded &) = delete;
   Loaded(Loaded &&other) noexcept
-      : library(std::move(other.library)), anchor(other.anchor),
+      : library(std::move(other.library)), file(std::move(other.file)),
+        anchor(other.anchor),
         create(other.create), destroy(other.destroy), force(other.force),
         native(other.native), last_error(other.last_error), pot(other.pot) {
     other.anchor = nullptr;
@@ -230,6 +234,7 @@ struct Loaded {
         destroy(pot);
       }
       library = std::move(other.library);
+      file = std::move(other.file);
       anchor = other.anchor;
       create = other.create;
       destroy = other.destroy;
@@ -253,6 +258,12 @@ struct ResidentEntry {
   LibraryHandle library;
   LibraryHandle pin;
   detail::FileIdentity id;
+  FileRecord file;
+};
+
+struct Resident {
+  LibraryHandle library;
+  FileRecord file;
 };
 
 struct ResidentTable {
@@ -348,7 +359,7 @@ void ensure_current(const ResidentEntry &entry, const std::string &path) {
 }
 
 // `table.mutex` is held by the caller.
-LibraryHandle find_resident(ResidentTable &table, const std::string &path) {
+Resident find_resident(ResidentTable &table, const std::string &path) {
   std::string key = canonical_file(path);
   if (key.empty()) {
     key = path;
@@ -368,7 +379,7 @@ LibraryHandle find_resident(ResidentTable &table, const std::string &path) {
     }
   }
   ensure_current(direct->second, path);
-  return direct->second.library;
+  return {direct->second.library, direct->second.file};
 }
 
 LibraryHandle pin_resident(const std::string &path, const void *anchor) {
@@ -399,20 +410,24 @@ LibraryHandle pin_resident(const std::string &path, const void *anchor) {
 }
 
 // `table.mutex` is held by the caller.
-LibraryHandle publish_resident(ResidentTable &table, const std::string &path,
-                               const LibraryHandle &opened,
-                               const void *anchor) {
+Resident publish_resident(ResidentTable &table, const std::string &path,
+                          const LibraryHandle &opened, const void *anchor) {
   const FileIdentity id = identify_loaded(anchor, path);
   auto existing = table.by_canon.find(id.canonical);
   if (existing != table.by_canon.end()) {
     ensure_current(existing->second, path);
     table.request_to_canon[path] = id.canonical;
-    return existing->second.library;
+    return {existing->second.library, existing->second.file};
   }
   ResidentEntry entry;
   entry.library = opened;
   entry.pin = pin_resident(path, anchor);
   entry.id = id;
+#if defined(_WIN32)
+  entry.file = fileRecord(id.file);
+#else
+  entry.file = fileRecord(id.canonical);
+#endif
   auto [it, inserted] = table.by_canon.emplace(id.canonical, std::move(entry));
   if (!inserted) {
     throw std::runtime_error(path_prefix(path) +
@@ -423,7 +438,7 @@ LibraryHandle publish_resident(ResidentTable &table, const std::string &path,
   if (!via.empty()) {
     table.request_to_canon[via] = id.canonical;
   }
-  return it->second.library;
+  return {it->second.library, it->second.file};
 }
 
 LibraryHandle open_attempt(const std::string &path) {
@@ -473,7 +488,9 @@ Loaded open_library(const std::vector<std::string> &paths, bool native) {
     Loaded loaded;
     {
       std::lock_guard<std::mutex> lock(table.mutex);
-      loaded.library = find_resident(table, path);
+      Resident resident = find_resident(table, path);
+      loaded.library = std::move(resident.library);
+      loaded.file = std::move(resident.file);
     }
     if (loaded.library) {
       bind_symbols(loaded, native);
@@ -505,12 +522,13 @@ Loaded open_library(const std::vector<std::string> &paths, bool native) {
     // above is redundant and is closed on assignment. dlclose takes the
     // dynamic loader's lock, which a library initializer may hold while it
     // waits for the table mutex, so the assignment happens after unlocking.
-    LibraryHandle resident;
+    Resident resident;
     {
       std::lock_guard<std::mutex> lock(table.mutex);
       resident = publish_resident(table, path, loaded.library, loaded.anchor);
     }
-    loaded.library = std::move(resident);
+    loaded.library = std::move(resident.library);
+    loaded.file = std::move(resident.file);
     return loaded;
   }
   throw std::runtime_error("engine library was not opened: " + tried);
@@ -735,8 +753,8 @@ constexpr uint64_t kLammpsKernelVersion = 1;
 
 #if RGPOT_HAS_LAMMPC_PROFILE
 // The key follows the backend that loaded, not the path that was asked for:
-// the canonical path of the mapped file plus the version and ABI revision the
-// library reports. Two requests that resolve to one file share a key, and a
+// the record of the mapped file plus the version and ABI revision the library
+// reports. Two requests that resolve to one file share a key, and a
 // path that now points at another file gets a new one.
 uint64_t lammpc_params_key(const rgpot::abi::ProfileLoader &loader,
                            const std::string &requested,
@@ -745,13 +763,13 @@ uint64_t lammpc_params_key(const rgpot::abi::ProfileLoader &loader,
   void *anchor = loader.lib().sym_optional<void *>(anchor_name.c_str());
   if (anchor == nullptr)
     throw std::runtime_error("missing " + anchor_name);
-  const FileIdentity backend = identify_loaded(
-      anchor, requested.empty() ? loader.loaded_path() : requested);
+  (void)identify_loaded(anchor,
+                        requested.empty() ? loader.loaded_path() : requested);
   const char *version = loader.version ? loader.version() : nullptr;
   Fnv1a fp;
   fp.str("lammpc");
   fp.u64(kLammpsKernelVersion);
-  fp.str(backend.canonical);
+  rgpot::abi::engine_file(loader.loaded_path(), anchor).addTo(fp);
   fp.i64(loader.abi_version());
   fp.str(version != nullptr ? version : "");
   fp.u64(config.size());
@@ -835,8 +853,7 @@ LammpsPot::LammpsPot(const ExternalLjConfig &config)
   Fnv1a fp;
   fp.str("lammps-lj");
   fp.u64(kLammpsKernelVersion);
-  fp.str(identify_loaded(impl_->legacy_engine.anchor, config_.engine_path)
-             .canonical);
+  impl_->legacy_engine.file.addTo(fp);
   fp.f64(config_.u0);
   fp.f64(config_.cutoff);
   fp.f64(config_.psi);
@@ -1004,14 +1021,22 @@ void load_native(NativeState &state, const ExternalLjConfig &config,
   state.use_native = true;
 }
 
-uint64_t external_lj_key(const char *name,
-                         const ExternalLjConfig &config) noexcept {
+// The key follows the engine file that loaded, not the path that was asked for,
+// which may be a link that names another engine in the next process. A key of
+// that path has no "engine file", so the two never meet in a stored cache.
+uint64_t external_lj_key(const char *name, const ExternalLjConfig &config,
+                         const Loaded &engine) {
   Fnv1a fp;
   fp.str(name);
   fp.f64(config.u0);
   fp.f64(config.cutoff);
   fp.f64(config.psi);
-  fp.str(config.engine_path);
+  if (engine.pot == nullptr) {
+    fp.str("");
+  } else {
+    fp.str("engine file");
+    engine.file.addTo(fp);
+  }
   return fp.h;
 }
 
@@ -1069,6 +1094,7 @@ void eval_lj(NativeState &state, const ForceInput &given, ForceOut *out,
 struct GromacsPot::Impl {
   explicit Impl(const ExternalLjConfig &config) : state(config) {}
   NativeState state;
+  uint64_t params_key = 0;
 };
 
 GromacsPot::GromacsPot(const ExternalLjConfig &config)
@@ -1079,6 +1105,8 @@ GromacsPot::GromacsPot(const ExternalLjConfig &config)
   native_cutoff_ = config_.cutoff * md::kNmPerAngstrom;
   native_psi_ = config_.psi * md::kNmPerAngstrom;
   load_native(impl_->state, config_, native_u0_, native_cutoff_, native_psi_);
+  impl_->params_key =
+      external_lj_key("rgpot::GromacsPot", config_, impl_->state.engine);
 }
 
 GromacsPot::~GromacsPot() = default;
@@ -1086,7 +1114,7 @@ GromacsPot::GromacsPot(GromacsPot &&) noexcept = default;
 GromacsPot &GromacsPot::operator=(GromacsPot &&) noexcept = default;
 
 uint64_t GromacsPot::paramsKey() const noexcept {
-  return external_lj_key("rgpot::GromacsPot", config_);
+  return impl_ ? impl_->params_key : 0;
 }
 
 PotCaps GromacsPot::caps() const noexcept {
@@ -1103,6 +1131,7 @@ void GromacsPot::forceImpl(const ForceInput &in, ForceOut *out) const {
 struct OpenMMPot::Impl {
   explicit Impl(const ExternalLjConfig &config) : state(config) {}
   NativeState state;
+  uint64_t params_key = 0;
 };
 
 OpenMMPot::OpenMMPot(const ExternalLjConfig &config)
@@ -1113,6 +1142,8 @@ OpenMMPot::OpenMMPot(const ExternalLjConfig &config)
   native_cutoff_ = config_.cutoff * md::kNmPerAngstrom;
   native_psi_ = config_.psi * md::kNmPerAngstrom;
   load_native(impl_->state, config_, native_u0_, native_cutoff_, native_psi_);
+  impl_->params_key =
+      external_lj_key("rgpot::OpenMMPot", config_, impl_->state.engine);
 }
 
 OpenMMPot::~OpenMMPot() = default;
@@ -1120,7 +1151,7 @@ OpenMMPot::OpenMMPot(OpenMMPot &&) noexcept = default;
 OpenMMPot &OpenMMPot::operator=(OpenMMPot &&) noexcept = default;
 
 uint64_t OpenMMPot::paramsKey() const noexcept {
-  return external_lj_key("rgpot::OpenMMPot", config_);
+  return impl_ ? impl_->params_key : 0;
 }
 
 PotCaps OpenMMPot::caps() const noexcept {

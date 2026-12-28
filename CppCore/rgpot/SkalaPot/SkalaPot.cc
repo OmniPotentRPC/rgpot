@@ -38,6 +38,8 @@ void SkalaPot::recomputeParamsKey() {
   fp.i64(m_config.multiplicity);
   fp.str(m_config.engine_path);
   fp.str(m_config.nwchem_root);
+  // This key follows the engine file.
+  fp.u64(m_nwchem.paramsKey());
   m_paramsKey = fp.h;
 }
 

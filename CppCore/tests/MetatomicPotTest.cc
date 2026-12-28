@@ -7,8 +7,10 @@
 
 #include <algorithm>
 #include <array>
+#include <chrono>
 #include <cmath>
 #include <cstdlib>
+#include <filesystem>
 #include <iterator>
 #include <string>
 #include <vector>
@@ -592,5 +594,27 @@ TEST_CASE("MetatomicPot cache key follows charge and spin",
   REQUIRE(cache.counts().computed == 2);
   REQUIRE(cache.counts().served == 3);
   pot.setCache(nullptr);
+}
+
+TEST_CASE("MetatomicPot cache key tells a model replaced at its path",
+          "[metatomic][cache]") {
+  const rgpot::tests::TestTempDir folder("rgpot-metatomic-model");
+  const std::string original = "data/lj38/lennard-jones.pt";
+  rgpot::MetatomicConfig cfg;
+  cfg.model_path = (folder.path() / "model.pt").string();
+  cfg.device = "cpu";
+  cfg.length_unit = "angstrom";
+  std::filesystem::copy_file(original, cfg.model_path);
+  rgpot::MetatomicPot held(cfg);
+  const uint64_t of_first = held.paramsKey();
+  REQUIRE(rgpot::MetatomicPot(cfg).paramsKey() == of_first);
+
+  std::filesystem::last_write_time(
+      cfg.model_path, std::filesystem::last_write_time(cfg.model_path) +
+                          std::chrono::hours(1));
+  REQUIRE(rgpot::MetatomicPot(cfg).paramsKey() != of_first);
+  held.setChargeSpin(-1, 3);
+  held.setChargeSpin(cfg.charge, cfg.spin);
+  REQUIRE(held.paramsKey() == of_first);
 }
 #endif

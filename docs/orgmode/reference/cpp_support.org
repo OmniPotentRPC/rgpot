@@ -137,6 +137,18 @@ entry says otherwise.
   sets; a struct is never hashed by its bytes because of padding.
 - Errors :: none.
 
+*** =rgpot::FileRecord=
+
+- Inputs :: =rgpot::fileRecord(path)= records the file that =path= names now.
+- Units :: =size= in bytes; =modified= in ticks of the file system's clock.
+- Outputs :: =path=, with links resolved, or as given when it names no file;
+  =size=; =modified=.
+  =addTo= feeds the three into a =rgpot::Fnv1a=, so a result-cache key tells a
+  file from another one that is put at its path later.
+  The content is not read: a copy that keeps the size and the modification time
+  gives the same record.
+- Errors :: none; a file that cannot be read has a size and a time of 0.
+
 *** =rgpot::cache::EvalCounts=
 
 - Inputs :: none; a struct returned by =PotentialCache::counts=.

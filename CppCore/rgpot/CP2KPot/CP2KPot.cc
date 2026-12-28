@@ -66,6 +66,8 @@ struct EngineBundle {
   CalculateFn calculate = nullptr;
   SessionDestroyFn session_destroy = nullptr;
   std::string loaded_path;
+  // For the cache key: the library file, with links resolved.
+  FileRecord file;
   std::string load_error;
   bool loaded = false;
 };
@@ -118,6 +120,8 @@ bool try_load_engine(EngineBundle &b, const std::string &engine_path) {
     b.load_error = b.loaded_path + " reports CP2K unavailable";
     return false;
   }
+  b.file = abi::engine_file(
+      b.loaded_path, reinterpret_cast<const void *>(b.session_create));
   b.loaded = true;
   return true;
 }
@@ -327,7 +331,10 @@ CP2KPot::~CP2KPot() {
 }
 
 uint64_t CP2KPot::paramsKey() const noexcept {
-  return impl_ ? impl_->params_key : 0;
+  if (!impl_)
+    return 0;
+  return abi::engine_params_key(impl_->params_key, impl_->bundle.loaded,
+                                impl_->bundle.file);
 }
 
 bool CP2KPot::setParams(const ::CP2KParams::Reader &params) {

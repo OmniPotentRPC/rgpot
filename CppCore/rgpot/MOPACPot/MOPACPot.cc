@@ -79,6 +79,8 @@ struct EngineBundle {
   SizeQueryFn result_size = nullptr;
   SizeQueryFn params_size = nullptr;
   AvailableFn available = nullptr;
+  // For the cache key: the library file, with links resolved.
+  FileRecord file;
   std::string load_error;
   bool loaded = false;
 };
@@ -182,6 +184,8 @@ bool try_load_engine(EngineBundle &b, const std::string &engine_path) {
     b.load_error = "mopacc stub (libmopac not linked)";
     return false;
   }
+  b.file = abi::engine_file(
+      opened.path, reinterpret_cast<const void *>(b.energy_gradient));
   b.loaded = true;
   return true;
 }
@@ -241,7 +245,8 @@ uint64_t MOPACPot::paramsKey() const noexcept {
   fp.f64(impl_->params.epsilon);
   fp.i64(impl_->params.solver);
   fp.str(impl_->engine_path);
-  return fp.h;
+  return abi::engine_params_key(fp.h, impl_->bundle.loaded,
+                                impl_->bundle.file);
 }
 
 bool MOPACPot::available() const {

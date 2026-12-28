@@ -111,10 +111,11 @@ template <typename Reader> std::vector<capnp::word> flatMessage(Reader root) {
 
 std::unique_ptr<PotentialBase>
 enginePot(const std::vector<std::string> &candidates,
-          const std::vector<capnp::word> &message, std::string label) {
+          const std::vector<capnp::word> &message, std::string label,
+          const std::string &model_file = {}) {
   return std::make_unique<EnginePot>(candidates, message.data(),
                                      message.size() * sizeof(capnp::word),
-                                     std::move(label));
+                                     std::move(label), model_file);
 }
 
 abi::CandidateOptions engineSearch() {
@@ -346,11 +347,12 @@ std::unique_ptr<PotentialBase> makePotential(const ::PotentialConfig::Reader &cf
     const auto p = cfg.getMetatomic();
     return enginePot(engineCandidates("metatomic_engine", p.getEnginePath().cStr(),
                                       {"RGPOT_METATOMIC_ENGINE", "METATOMIC_ENGINE"}),
-                     flatMessage(p), "metatomic");
+                     flatMessage(p), "metatomic", p.getModelPath().cStr());
   }
   case ::PotentialConfig::UMA:
     return enginePot(engineCandidates("uma_engine", "", {"RGPOT_UMA_ENGINE"}),
-                     flatMessage(cfg.getUma()), "uma");
+                     flatMessage(cfg.getUma()), "uma",
+                     cfg.getUma().getModelPath().cStr());
   case ::PotentialConfig::ORCA: {
     // The whole PotentialConfig, so liborcac lowers common and refuses a
     // field it cannot express. The summary is only the orca arm.

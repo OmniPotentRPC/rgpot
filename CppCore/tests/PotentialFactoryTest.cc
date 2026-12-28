@@ -9,6 +9,7 @@
 // RGPOT_FACTORY_ORCAC_LEGACY name the stand-in libraries.
 
 #include <array>
+#include <chrono>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
@@ -526,6 +527,29 @@ TEST_CASE("the orca arm builds an ORCACPot over the released liborcac", "[factor
       REQUIRE(f1.data()[i] == f2.data()[i]);
     }
   }
+
+#if !defined(_WIN32)
+  SECTION("the cache key tells a library replaced at its path") {
+    namespace fs = std::filesystem;
+    const fs::path library = scratchFile("rgpot_orcac_replaced");
+    fs::copy_file(fake, library, fs::copy_options::overwrite_existing);
+    RestoreEnv env("ORCAC_LIBRARY", library.c_str());
+    const auto key = [&] {
+      auto pot = rgpot::makePotential(config.asReader());
+      REQUIRE(dynamic_cast<rgpot::ORCACPot *>(pot.get())->available());
+      return pot->paramsKey();
+    };
+    const auto of_first = key();
+    REQUIRE(key() == of_first);
+    fs::remove(library);
+    fs::copy_file(fake, library);
+    // The two copies can fall in one tick of the file system's clock.
+    fs::last_write_time(library,
+                        fs::last_write_time(library) + std::chrono::seconds(2));
+    REQUIRE(key() != of_first);
+    fs::remove(library);
+  }
+#endif
 
   SECTION("a failed run is reported") {
     RestoreEnv env("ORCAC_LIBRARY", fake.c_str());

@@ -78,7 +78,8 @@ public:
   void forceImpl(const ForceInput &in, ForceOut *out) const override;
   [[nodiscard]] PotCaps caps() const noexcept override;
 
-  /// Fingerprint of the LJ parameters and the engine library.
+  /// Fingerprint of the LJ parameters and of the engine file that loaded,
+  /// with links resolved.
   [[nodiscard]] uint64_t paramsKey() const noexcept override;
 
   [[nodiscard]] const ExternalLjConfig &config() const noexcept {
@@ -112,7 +113,8 @@ public:
   void forceImpl(const ForceInput &in, ForceOut *out) const override;
   [[nodiscard]] PotCaps caps() const noexcept override;
 
-  /// Fingerprint of the LJ parameters and the engine library.
+  /// Fingerprint of the LJ parameters and of the engine file that loaded,
+  /// with links resolved.
   [[nodiscard]] uint64_t paramsKey() const noexcept override;
 
   [[nodiscard]] const ExternalLjConfig &config() const noexcept {

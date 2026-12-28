@@ -26118,6 +26118,13 @@ with missing symbols ends the search.
 `LammpsPot`, `GromacsPot` and `OpenMMPot` skip a library that lacks the symbols
 and try the next name.
 
+The result-cache key of a class that loads an engine names the engine file: its
+path with links resolved, its size and its modification time.
+A model file is named in the same way.
+Another file at the same path gets another key, so a stored cache does not
+return the energies of the old file.
+A copy that keeps both the size and the modification time is not told apart.
+
 A name that is a link opens the file that the link names at that moment.
 When the link is re-pointed later, a new object does not answer with the first
 engine: while that engine is still loaded, `CP2KPot`, `CPMDPot`, `GPRPot`,
@@ -26425,8 +26432,8 @@ a nonzero status leaves the engine unloaded.
 
 - Inputs :: none.
 - Units :: none.
-- Outputs :: a 64-bit FNV-1a hash of the charge, spin, model, tolerance and the
-  requested engine path.
+- Outputs :: a 64-bit FNV-1a hash of the charge, spin, model, tolerance, the
+  requested engine path and the engine file that loaded, with links resolved.
   `max_time` is left out, because it does not change the energy.
   Instances that differ in one of these values get different result-cache keys.
 - Errors :: none.
@@ -26543,7 +26550,8 @@ void getParams(::NWChemParams::Builder out) const;
 - Inputs :: none.
 - Units :: none.
 - Outputs :: a 64-bit FNV-1a hash of the stored `NWChemParams` message, which
-  holds every field and the engine path.
+  holds every field and the engine path, and of the engine file that loaded,
+  with links resolved.
   `setParams` changes it.
   Instances that differ in one of these values get different result-cache keys.
 - Errors :: none.
@@ -27053,13 +27061,14 @@ void selectOrbitals(std::optional<std::int64_t> key);
 
 - Inputs :: none.
 - Units :: none.
-- Outputs :: a 64-bit FNV-1a hash of the library path, `command`, the two
-  template paths, `method`, `walkers`,
+- Outputs :: a 64-bit FNV-1a hash of the library file, `command`, the two
+  template files, `method`, `walkers`,
   `time_step`, `target_energy_uncertainty`, `max_blocks`,
   `equilibration_blocks`, `energy_unit`, `orbital_file_template`,
   `blocks_per_section`, `steps_per_block` and a kernel version.
   `work_dir` is left out, because it does not change the energy.
-  The templates enter by path: the engine reads them, not the frontend.
+  The templates enter by path, size and modification time: the engine reads
+  them, not the frontend.
 - Errors :: none.
 
 #### `rgpot::QMCError`
@@ -27232,7 +27241,7 @@ ORCACPot(const void *config_words, std::size_t n_words, ORCACConfig summary);
 
 - Inputs :: none.
 - Units :: none.
-- Outputs :: a hash of the release the frontend speaks, the library path and the
+- Outputs :: a hash of the release the frontend speaks, the library file and the
   message that was sent.
 - Errors :: none.
 
@@ -28157,9 +28166,10 @@ void setChargeSpin(int charge, int spin);
 - Inputs :: none.
 - Units :: none.
 - Outputs :: a 64-bit FNV-1a hash of every setting the model sees.
-  These are the model path, device, length unit, extensions directory,
-  uncertainty threshold, dtype override, rotation averaging, determinism policy,
-  task name, extras flag, charge and spin, together with a kernel version.
+  These are the model path, the model file, device, length unit, extensions
+  directory, uncertainty threshold, dtype override, rotation averaging,
+  determinism policy, task name, extras flag, charge and spin, together with a
+  kernel version.
   Instances that differ in these values get different result-cache keys, and
   `setChargeSpin` changes the key.
   The consistency check and the engine path are not part of the hash.
@@ -28269,7 +28279,8 @@ That figure is the test's parity pin, not a value from the paper.
   `std::invalid_argument` (via `rgpot::validate_uma_spin_for_task`) when `spin`
   is outside `[0, 100]`.
   The first force throws `std::runtime_error` when the cache root cannot be
-  created or the package cannot be unpacked into it.
+  created, when the package cannot be unpacked into it, or when the package was
+  replaced after the potential was created.
   An empty
   `cache_dir` means `$RGPOT_CACHE_DIR`, then `$XDG_CACHE_HOME/rgpot`, then `.rgpot-cache` in the working directory; the UMA unpack cache in [[file:engine_abi.org][Engine
   C ABI]] gives the layout.
@@ -29010,7 +29021,8 @@ The three classes are built in every configuration except
 
 - Inputs :: none.
 - Units :: none.
-- Outputs :: a 64-bit FNV-1a hash of `u0`, `cutoff`, `psi` and `engine_path`.
+- Outputs :: a 64-bit FNV-1a hash of `u0`, `cutoff`, `psi` and the engine file
+  that loaded, with links resolved.
   Instances that differ in one of these values get different result-cache keys.
 - Errors :: none.
 
@@ -29063,7 +29075,8 @@ int main() {
 
 - Inputs :: none.
 - Units :: none.
-- Outputs :: a 64-bit FNV-1a hash of `u0`, `cutoff`, `psi` and `engine_path`.
+- Outputs :: a 64-bit FNV-1a hash of `u0`, `cutoff`, `psi` and the engine file
+  that loaded, with links resolved.
   Instances that differ in one of these values get different result-cache keys.
 - Errors :: none.
 
@@ -29223,12 +29236,15 @@ and `RGPOT_ENGINE_PATH`.
 ```cpp
 EnginePot(const std::vector<std::string> &candidates, const void *config,
           std::size_t config_len, std::string label);
+EnginePot(const std::vector<std::string> &candidates, const void *config,
+          std::size_t config_len, std::string label,
+          const std::string &model_file);
 ```
 
 - Inputs :: `candidates`, library paths tried in order; `config` and
-  `config_len`, the configuration message handed to `rgpot_engine_create` (for
-  the in-tree engines a word-aligned Cap'n Proto flat array whose root is the
-  backend's params struct); `label`, the name used in messages.
+  `config_len`, the configuration message handed to `rgpot_engine_create` (for the in-tree engines a word-aligned Cap'n Proto flat array whose root is the backend's params struct); `label`, the name used in messages; `model_file`,
+  the model file that `config` names, which `paramsKey` tells from another file
+  at the same path.
 - Units :: positions in Angstrom, energy in eV and forces in eV/Angstrom, the
   units of `rgpot_engine_force`.
 - Outputs :: one engine instance, destroyed with the potential, from the first
@@ -29284,8 +29300,8 @@ A host that wants the model drives the engine through the C ABI.
 
 - Inputs :: none.
 - Units :: none.
-- Outputs :: a hash of the library path and the configuration bytes, so cached
-  results never cross engines or configurations.
+- Outputs :: a hash of the library file, the model file and the configuration
+  bytes, so cached results never cross engines, models or configurations.
 - Errors :: none.
 
 ### Members common to several classes
@@ -29301,8 +29317,8 @@ A member whose description differs between classes has one entry per class.
 
 - Inputs :: none.
 - Units :: none.
-- Outputs :: a 64-bit FNV-1a hash of the serialized `CP2KParams` bytes and
-  `kKernelVersion`.
+- Outputs :: a 64-bit FNV-1a hash of the serialized `CP2KParams` bytes,
+  `kKernelVersion` and the engine file that loaded, with links resolved.
   Instances that differ in these values get different result-cache keys.
 - Errors :: none.
 
@@ -29314,8 +29330,8 @@ A member whose description differs between classes has one entry per class.
 
 - Inputs :: none.
 - Units :: none.
-- Outputs :: a 64-bit FNV-1a hash of the serialized `CPMDParams` bytes and
-  `kKernelVersion`.
+- Outputs :: a 64-bit FNV-1a hash of the serialized `CPMDParams` bytes,
+  `kKernelVersion` and the engine file that loaded, with links resolved.
   Instances that differ in these values get different result-cache keys.
 - Errors :: none.
 
@@ -29340,8 +29356,8 @@ A member whose description differs between classes has one entry per class.
 - Inputs :: none.
 - Units :: none.
 - Outputs :: a 64-bit FNV-1a hash of the constructor mode, a kernel-version salt
-  and the canonical path of the backend file that loaded.
-  The path is the one resolved after the environment hints are applied, not the
+  and the backend file that loaded.
+  The file is the one resolved after the environment hints are applied, not the
   path that was requested.
   The plugin constructor adds `u0`, `cutoff` and `psi`.
   The lammpc constructor adds the version and ABI revision the backend reports
@@ -29381,7 +29397,8 @@ A member whose description differs between classes has one entry per class.
 - Inputs :: none.
 - Units :: none.
 - Outputs :: a 64-bit FNV-1a hash of `xc`, `basis`, `charge`, `multiplicity`,
-  `engine_path` and `nwchem_root`.
+  `engine_path`, `nwchem_root` and the NWChem engine file that loaded, with
+  links resolved.
   Instances that differ in these values get different result-cache keys.
 - Errors :: none.
 
@@ -29393,8 +29410,9 @@ A member whose description differs between classes has one entry per class.
 
 - Inputs :: none.
 - Units :: none.
-- Outputs :: a 64-bit FNV-1a hash of `model_path`, `task_name`, `device`,
-  `charge` and `spin`.
+- Outputs :: a 64-bit FNV-1a hash of
+  `model_path`, the model file as it was when the potential was created, `task_name`,
+  `device`, `charge`, `spin`, `cutoff` and `max_neighbors`.
   Instances that differ in these values get different result-cache keys.
 - Errors :: none.
 
@@ -29842,6 +29860,18 @@ entry says otherwise.
   `PotentialBase::paramsKey()` with it, so cached results never cross parameter
   sets; a struct is never hashed by its bytes because of padding.
 - Errors :: none.
+
+#### `rgpot::FileRecord`
+
+- Inputs :: `rgpot::fileRecord(path)` records the file that `path` names now.
+- Units :: `size` in bytes; `modified` in ticks of the file system's clock.
+- Outputs :: `path`, with links resolved, or as given when it names no file;
+  `size`; `modified`.
+  `addTo` feeds the three into a `rgpot::Fnv1a`, so a result-cache key tells a
+  file from another one that is put at its path later.
+  The content is not read: a copy that keeps the size and the modification time
+  gives the same record.
+- Errors :: none; a file that cannot be read has a size and a time of 0.
 
 #### `rgpot::cache::EvalCounts`
 
@@ -46131,6 +46161,14 @@ A race whose top frame is in rgpot is still reported.
 A NWChem, CPMD, MOPAC, CP2K, ORCA, xTB, Metatomic or gpridge library, or an engine plugin, whose link was re-pointed while the first engine is loaded now gives an error that says to restart the process.
 It kept answering with the first engine without a message, on every system.
 `libraryPath()` of `ORCACPot`, `GPRPot` and `EnginePot` returns the file behind a link.
+
+The result-cache key of `GromacsPot`, `OpenMMPot`, `LammpsPot`, `CPMDPot`, `NWChemPot`, `SkalaPot`, `CP2KPot`, `MOPACPot`, `ORCACPot`, `QMCPot` and `EnginePot` names the engine library file that loaded, by its path with links resolved, its size and its modification time.
+It named only a path, so a stored cache returned the first engine's energies after a link to the engine was re-pointed, after another engine was put at the same path, or after an environment variable or the library search path named another engine.
+The keys of `UmaPot`, `MetatomicPot` and of the `uma` and `metatomic` engines name the model file in the same way, and that of `QMCPot` its two template files.
+They held only the path, so a new model at the same path gave the old model's energies.
+The key of `UmaPot` also holds `cutoff` and `max_neighbors`, which decide the energy when the package names none.
+Entries stored under the old keys are not used any more, and these energies are computed again.
+`UmaPot` throws when its model file was replaced between its construction and its first call.
 
 On Windows, a LAMMPS, GROMACS or OpenMM engine library whose link was re-pointed, or whose file was replaced, while the first engine is loaded now gives an error that says how to load the new one, as on Linux and macOS.
 It kept answering with the first engine without a message.

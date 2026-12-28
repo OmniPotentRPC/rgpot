@@ -53,7 +53,8 @@ public:
   /// functional or an option without them still fails in the call.
   [[nodiscard]] PotCaps caps() const noexcept override;
 
-  /// Fingerprint of the parameter message, which carries the engine path.
+  /// Fingerprint of the parameter message and of the engine file that loaded,
+  /// with links resolved.
   [[nodiscard]] uint64_t paramsKey() const noexcept override;
 
   /** Apply NWChem arm payload as the next Cap'n Proto message for the engine. */
