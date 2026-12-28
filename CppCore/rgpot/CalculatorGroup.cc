@@ -18,6 +18,8 @@
 #include <vector>
 
 #if !defined(_WIN32)
+#include "rgpot/plugin/ImageDirectory.hpp"
+
 #include <dlfcn.h>
 #endif
 
@@ -42,18 +44,6 @@ int abortRequested() {
 }
 
 #if !defined(_WIN32)
-/// Directory of the object holding this function (librgpot, or the
-/// executable that links rgpot statically), with a trailing slash.
-std::string ownDirectory() {
-  Dl_info info{};
-  if (dladdr(reinterpret_cast<void *>(&ownDirectory), &info) == 0 ||
-      info.dli_fname == nullptr)
-    return {};
-  std::string path = info.dli_fname;
-  const auto slash = path.find_last_of('/');
-  return slash == std::string::npos ? std::string{} : path.substr(0, slash + 1);
-}
-
 const rgpot_mpi_api_t *openLibrary(const std::string &path) {
   void *handle = dlopen(path.c_str(), RTLD_NOW | RTLD_GLOBAL);
   if (handle == nullptr) {
@@ -96,7 +86,11 @@ int loadCalculatorMpi(const char *path) {
     if (const char *env = std::getenv("RGPOT_MPI_LIBRARY");
         env != nullptr && env[0] != '\0')
       candidates.emplace_back(env);
-    const std::string dir = ownDirectory();
+    // librgpot, or the program that links rgpot statically.
+    char own[4096];
+    plugin::imageDirectory(reinterpret_cast<const void *>(&openLibrary), own,
+                           sizeof own);
+    const std::string dir = own;
     if (!dir.empty())
       candidates.push_back(dir + RGPOT_MPI_LIBRARY_NAME);
     candidates.emplace_back(RGPOT_MPI_LIBRARY_NAME);

@@ -18,8 +18,9 @@ these functions, link it into a static program on MinGW, where the C++20 members
 of =std::string= would otherwise be defined twice.
 The loader tries, in order, the path given to
 =rgpot::nlist::setMinimageLibrary=, the path in =RGPOT_MINIMAGE_LIBRARY=,
-=libminimage= in the directory that holds =librgpot=, and =libminimage= in the
-library directory of the prefix rgpot was built for.
+=libminimage= in the directory that holds =librgpot= or a program that links it
+statically, and =libminimage= in the library directory of the prefix rgpot was
+built for.
 The first candidate that loads, serves the ABI of those headers (the same major
 and layout revision), and has lattices, open axes, the wrap and the nearest
 image serves the rest of the process.
