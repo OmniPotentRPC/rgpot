@@ -1051,7 +1051,6 @@ double float_reciprocal(std::vector<std::complex<double>> &charged,
   const auto t_fft_a = std::chrono::steady_clock::now();
   const int fft_forward_team = mesh_r2c(real.data(), spec.data(), nx, ny, nz);
   const auto t_fft_b = std::chrono::steady_clock::now();
-  work.trace.fft_team = fft_forward_team;
   FloatFactor &saved = work.factor;
   std::vector<double> &kernel_part = work.kernel_part;
   const int knt = axis_workers(std::min(nx, std::min(ny, nz)), std::max(thread_count(), 1));
@@ -1119,7 +1118,6 @@ double float_reciprocal(std::vector<std::complex<double>> &charged,
   const auto t_kern_a = std::chrono::steady_clock::now();
   const float *scale = saved.scale.data();
   const float *efac = saved.efac.data();
-  work.trace.kernel_team = knt;
   auto kernel_body = [&](int slice) {
     double local = 0.0;
     const std::size_t chunk = (nspec + static_cast<std::size_t>(knt) - 1) / static_cast<std::size_t>(knt);
@@ -1155,13 +1153,16 @@ double float_reciprocal(std::vector<std::complex<double>> &charged,
   const auto t_kern_b = std::chrono::steady_clock::now();
   const float inv = 1.0f / static_cast<float>(ntot);
   const auto t_ifft_a = std::chrono::steady_clock::now();
-  work.trace.fft_team = std::max(work.trace.fft_team, mesh_c2r(spec.data(), real.data(), nx, ny, nz, inv));
+  const int fft_inverse_team = mesh_c2r(spec.data(), real.data(), nx, ny, nz, inv);
   const auto t_ifft_b = std::chrono::steady_clock::now();
-  work.trace.fft_us = std::chrono::duration<double, std::micro>(t_fft_b - t_fft_a).count() +
-                       std::chrono::duration<double, std::micro>(t_ifft_b - t_ifft_a).count();
-  work.trace.kernel_us = std::chrono::duration<double, std::micro>(t_kern_b - t_kern_a).count();
-  // Keep the real potential in the float buffer the gather reads.
+  // Every rank of the group shares this trace, so only the leader writes it.
   if (group_leader()) {
+    work.trace.fft_team = std::max(fft_forward_team, fft_inverse_team);
+    work.trace.fft_us = std::chrono::duration<double, std::micro>(t_fft_b - t_fft_a).count() +
+                        std::chrono::duration<double, std::micro>(t_ifft_b - t_ifft_a).count();
+    work.trace.kernel_team = knt;
+    work.trace.kernel_us = std::chrono::duration<double, std::micro>(t_kern_b - t_kern_a).count();
+    // Keep the real potential in the float buffer the gather reads.
     work.charge_f.swap(real);
   }
   group_arrive();
@@ -1605,8 +1606,8 @@ void spme_reciprocal(const CoulombConfig &cfg, const CellGeom &cell, const doubl
   }
   const auto t_reduce0 = std::chrono::steady_clock::now();
   const auto t_fft0 = std::chrono::steady_clock::now();
-  work.trace.spread_us = std::chrono::duration<double, std::micro>(t_fft0 - t_spread0).count();
   if (group_leader()) {
+    work.trace.spread_us = std::chrono::duration<double, std::micro>(t_fft0 - t_spread0).count();
     work.trace.spread_team = nthreads;
   }
   if (trace) {
@@ -1739,7 +1740,6 @@ void spme_reciprocal(const CoulombConfig &cfg, const CellGeom &cell, const doubl
     fft3(phihat, nx, ny, nz, true, nthreads);
   }
   const auto t_force0 = std::chrono::steady_clock::now();
-  work.trace.gather_us = 0;
   auto gather_atom = [&](std::size_t i) {
     double pot = 0.0;
     double dQ[3] = {};
@@ -1833,18 +1833,18 @@ void spme_reciprocal(const CoulombConfig &cfg, const CellGeom &cell, const doubl
       }
     });
   }
-  if (group_leader()) {
-    work.trace.gather_team = std::max(gather_cap, 1);
-  }
   if (dE_dq != nullptr) {
     const double dbg = -kKe * kPi * total / (cell.volume * alpha * alpha);
     for (std::size_t i = 0; i < n; ++i) {
       dE_dq[i] += dbg;
     }
   }
-  out->has_stress = true;
   const auto t_end = std::chrono::steady_clock::now();
-  work.trace.gather_us = std::chrono::duration<double, std::micro>(t_end - t_force0).count();
+  if (group_leader()) {
+    out->has_stress = true;
+    work.trace.gather_team = std::max(gather_cap, 1);
+    work.trace.gather_us = std::chrono::duration<double, std::micro>(t_end - t_force0).count();
+  }
   if (trace) {
     auto us = [](auto a, auto b) {
       return std::chrono::duration<double, std::micro>(b - a).count();

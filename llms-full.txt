@@ -46203,6 +46203,12 @@ The macOS wheel job of CI counts the Fortran kernels again. They are private sym
 Calculator pages have individual link descriptions and a preview image.
 The documentation tests cover generated references and pages with their own images.
 
+`rgpot::lr::CoulombPot` with `CoulombMethod::SPME` and `stress = false` has
+no data race on its timing record any more.
+On eight OpenMP threads, for example, every thread of the mesh wrote the
+phase times and the stress flag, and only the first one does now.
+Energies and forces were not affected and keep their bits.
+
 The Rust coverage job installs the OpenMP library of its clang, which the linkcell build needs.
 
 A Linux program that links rgpot statically finds `liblinkcell`, `libminimage` and `librgpot_mpi` in its own directory when a shell starts it by name from `PATH`.
