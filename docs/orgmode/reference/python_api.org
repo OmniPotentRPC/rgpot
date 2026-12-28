@@ -442,6 +442,9 @@ rgpot_lammps_potential(config_bytes, engine_path='')
   The lammpc one takes
   =config_bytes=, a flat =PotentialConfig= with the =lammps= arm, and =engine_path=.
   A non-empty =engine_path= is the only library tried.
+  On Linux, the loader resolves a path such as =./current.so= before opening it.
+  If you point that link at a different engine, the next call opens that engine.
+  A bare library name still uses the system search path.
   An empty =engine_path= tries =LAMMPC_LIBRARY= and =RGPOT_LAMMPC_ENGINE= when
   either is set and not empty, and nothing after them; with neither set it tries
   =liblammpc.so=.
