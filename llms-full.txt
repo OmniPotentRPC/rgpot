@@ -42273,6 +42273,8 @@ The OpenMP crossover provenance tests set MSYS to noglob before
 calling git. The MSYS runtime otherwise turns HEAD^{tree} into
 HEAD^tree, and rev-parse exits 128.
 
+The native MSYS2 job of the CI builds in the UCRT64 environment. MSYS2 ships no gfortran and no Eigen for MINGW64.
+
 The large skewed-cell neighbour reference walks its pairs on four threads when
 the compiler is MSVC and OpenMP is on.
 That build folds each pair with the software fused multiply-add, and one thread
