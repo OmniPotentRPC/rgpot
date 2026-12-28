@@ -17930,7 +17930,9 @@ The loader tries, in order:
 
 A program that links the static library holds the loader itself, as `potserv`
 does.
-It sits in another directory, and the last entry is the one that serves it.
+For it the third entry is the directory of the program, also when a shell found
+the program on `PATH`.
+When the library is not there, the last entry serves it.
 
 A candidate is used when it loads, its `lc_abi_stamp` serves the header rgpot
 was compiled against (the same major and layout revision; the minor is reported
@@ -22853,7 +22855,8 @@ int loadCalculatorMpi(const char *path = nullptr);
 - Inputs :: `path`, the library file to open, or `nullptr` (or an empty string)
   to try in order: the `RGPOT_MPI_LIBRARY` environment variable,
   `librgpot_mpi.so.3` (`librgpot_mpi.3.dylib` on macOS) in the directory of
-  `librgpot`, then that name through the dynamic linker's search path.
+  `librgpot` or of a program that links it statically, then that name through
+  the dynamic linker's search path.
 - Units :: none.
 - Outputs :: 1 when the MPI side is available, also when it was loaded already;
   else 0.
@@ -36081,8 +36084,9 @@ these functions, link it into a static program on MinGW, where the C++20 members
 of `std::string` would otherwise be defined twice.
 The loader tries, in order, the path given to
 `rgpot::nlist::setMinimageLibrary`, the path in `RGPOT_MINIMAGE_LIBRARY`,
-`libminimage` in the directory that holds `librgpot`, and `libminimage` in the
-library directory of the prefix rgpot was built for.
+`libminimage` in the directory that holds `librgpot` or a program that links it
+statically, and `libminimage` in the library directory of the prefix rgpot was
+built for.
 The first candidate that loads, serves the ABI of those headers (the same major
 and layout revision), and has lattices, open axes, the wrap and the nearest
 image serves the rest of the process.
@@ -46200,6 +46204,10 @@ Calculator pages have individual link descriptions and a preview image.
 The documentation tests cover generated references and pages with their own images.
 
 The Rust coverage job installs the OpenMP library of its clang, which the linkcell build needs.
+
+A Linux program that links rgpot statically finds `liblinkcell`, `libminimage` and `librgpot_mpi` in its own directory when a shell starts it by name from `PATH`.
+Before, it looked there only when it was started with a path, so its first neighbour search raised an error that named no library beside the program.
+The same holds for a program that was started with a relative path and changed its directory before the first search.
 
 The Tersoff test that compares thread settings runs once in the parallel test jobs, where five repeats took much of the test timeout under ThreadSanitizer.
 

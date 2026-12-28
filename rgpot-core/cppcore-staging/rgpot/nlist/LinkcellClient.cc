@@ -7,6 +7,7 @@
 #include "rgpot/nlist/MultiImage.hpp"
 #include "rgpot/nlist/ReducedCell.hpp"
 #include "rgpot/plugin/DynLib.hpp"
+#include "rgpot/plugin/ImageDirectory.hpp"
 
 #include <algorithm>
 #include <array>
@@ -93,37 +94,6 @@ State &state() {
   return *shared;
 }
 
-/// The directory of the image that holds this function, with a trailing
-/// separator, or empty when the platform cannot say.
-std::string ownDirectory() {
-#ifdef _WIN32
-  HMODULE module = nullptr;
-  if (!GetModuleHandleExA(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS |
-                              GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
-                          reinterpret_cast<LPCSTR>(&state), &module)) {
-    return {};
-  }
-  char buffer[MAX_PATH];
-  const DWORD len = GetModuleFileNameA(module, buffer, MAX_PATH);
-  if (len == 0 || len >= MAX_PATH) {
-    return {};
-  }
-  std::string path(buffer, len);
-#else
-  Dl_info info{};
-  if (dladdr(reinterpret_cast<void *>(&state), &info) == 0 ||
-      info.dli_fname == nullptr) {
-    return {};
-  }
-  std::string path(info.dli_fname);
-#endif
-  const auto slash = path.find_last_of("/\\");
-  if (slash == std::string::npos) {
-    return {};
-  }
-  return path.substr(0, slash + 1);
-}
-
 std::string libraryFileName() {
 #ifdef _WIN32
   return std::string("linkcell") + dynlib::so_extension();
@@ -141,7 +111,10 @@ std::vector<Candidate> candidates(const std::string &explicit_path) {
       env != nullptr && env[0] != '\0') {
     list.push_back({kLinkcellLibraryEnv, env});
   }
-  const std::string dir = ownDirectory();
+  char own[4096];
+  rgpot::plugin::imageDirectory(reinterpret_cast<const void *>(&state), own,
+                                sizeof own);
+  const std::string dir = own;
   if (!dir.empty()) {
     list.push_back({"beside librgpot", dir + libraryFileName()});
   }
