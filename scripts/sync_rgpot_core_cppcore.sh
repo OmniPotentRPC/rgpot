@@ -43,6 +43,7 @@ files=(
   "ThreadLocal.hpp"
   "engine/OpenAxes.hpp"
   "plugin/DynLib.hpp"
+  "plugin/ImageDirectory.hpp"
   "EAMTable/EAMTableImages.cc"
   "EAMTable/EAMTablePot.cc"
   "EAMTable/EAMTablePot.hpp"

@@ -1330,7 +1330,8 @@ int loadCalculatorMpi(const char *path = nullptr);
 - Inputs :: =path=, the library file to open, or =nullptr= (or an empty string)
   to try in order: the =RGPOT_MPI_LIBRARY= environment variable,
   =librgpot_mpi.so.3= (=librgpot_mpi.3.dylib= on macOS) in the directory of
-  =librgpot=, then that name through the dynamic linker's search path.
+  =librgpot= or of a program that links it statically, then that name through
+  the dynamic linker's search path.
 - Units :: none.
 - Outputs :: 1 when the MPI side is available, also when it was loaded already;
   else 0.
