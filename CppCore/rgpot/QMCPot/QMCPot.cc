@@ -34,7 +34,6 @@ constexpr const char *kPrefix = "qmcpackc";
 abi::Expectation engineExpectation() {
   abi::Expectation want;
   want.protocol_minor_min = 5;
-  want.bridge_features = 0;
   want.required_operations = {::Capabilities::Operation::ENERGY};
   return want;
 }

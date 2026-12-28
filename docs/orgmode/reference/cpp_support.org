@@ -1337,10 +1337,12 @@ is not finite is left to the kernel.
 - Units :: none.
 - Outputs :: what the host requires of a backend: the protocol =family= (default
   =rgpot.potentials=) and
-  =protocol_major= (1) with =protocol_minor_min=, the =schema_id=, the bridge
-  =bridge_abi_major=, =bridge_abi_minor_max=, =bridge_layout=, the DLPack
-  =dlpack_major= and =dlpack_minor_max=, =bridge_features= (0x7, gradient, batch
-  and try callbacks) and =required_operations= (default energy and forces).
+  =protocol_major= (1) with =protocol_minor_min=, the =schema_id=, the DLPack
+  =dlpack_major= and =dlpack_minor_max= and =required_operations= (default
+  energy and forces).
+  =bridge_abi_major=, =bridge_abi_minor_max=, =bridge_layout= and
+  =bridge_features= name the eindir bridge of this build and have no effect:
+  they are not compared with a backend.
 - Errors :: none.
 
 *** =rgpot::abi::ProfileResult=

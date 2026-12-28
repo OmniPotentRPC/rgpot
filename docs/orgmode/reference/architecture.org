@@ -418,7 +418,7 @@ They refuse the backend with a message that names the first mismatch.
 | =protocolFamily=                                         | the family differs from =rgpot.potentials=                                          |
 | =protocolMajor=, =protocolMinor=                         | the major differs, or the minor is below the host's required minor                  |
 | =schemaId=                                               | the identity differs from that of =Potentials.capnp=                                |
-| =bridgeAbiMajor/Minor=, =bridgeLayout=, =bridgeFeatures= | another eindir ABI major, a newer minor, another layout, or feature bits not known  |
+| =bridgeAbiMajor/Minor=, =bridgeLayout=, =bridgeFeatures= | never                                                                               |
 | =dlpackMajor/Minor=                                      | another DLPack major or a newer minor                                               |
 | =operations=                                             | energy or forces is not served                                                      |
 
@@ -442,7 +442,17 @@ It refuses a minor-1 server with =protocol minor 1 is below the required 2=
 before any =calculate=, instead of receiving a stress it did not request.
 
 An empty family skips the three protocol checks, an empty schema identity skips
-the schema check, and a zero bridge or DLPack major skips that group.
+the schema check, and a zero DLPack major skips the DLPack check.
+
+The eindir bridge fields describe a struct in memory.
+Only Cap'n Proto messages pass between a host and an engine library, and between
+a client and a server, so rgpot does not compare these fields.
+Hosts and clients from 3.5.0 to 4.0.0 do compare them and accept a peer that
+leaves them unset.
+The rgpot servers therefore leave the bridge and DLPack fields unset, as do
+=rgpot::abi::fill_compatibility= (C++) and =compat::fill_compatibility= (Rust).
+A program that hands over an =eindir_objective_t= calls
+=rgpot_eindir_abi_compatible= first.
 =buildVersion= and =buildRevision= report the version and source revision of the
 build that produced the message.
 For a message that =rgpot-core= fills in, =rgpot_source_revision= returns the

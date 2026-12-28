@@ -137,9 +137,8 @@ rgpot_external_potential *rgpot_lammpc_potential(const char *engine_path,
 - Errors :: returns null and writes =err= when the config bytes are missing, not
   word-aligned, truncated, or not a =PotentialConfig= with the =lammps= arm,
   when no library opens, when its =Capabilities= fail the handshake (an
-  incompatible protocol, schema, bridge ABI or DLPack revision), when the
-  backend reports unavailable, or when =lammpc_session_create_from_config=
-  returns null.
+  incompatible protocol, schema or DLPack revision), when the backend reports
+  unavailable, or when =lammpc_session_create_from_config= returns null.
   A non-empty =engine_path= that does not open writes a message that names it.
 
 *** =rgpot_gromacs_potential=

@@ -16678,7 +16678,7 @@ convention and unwinding across a C boundary is not allowed.
 ### Backend capability handshake
 
 A backend can be incompatible with the host in ways a single call does not show:
-another protocol, another schema, or another eindir bridge layout.
+another protocol, another schema, or a missing operation.
 The capability handshake refuses such a backend before any work is dispatched.
 It runs where a backend meets the host: when a library is loaded through the
 potential profile, when an RPC client connects to a server, and when a callback
@@ -18525,7 +18525,7 @@ They refuse the backend with a message that names the first mismatch.
 | `protocolFamily`                                         | the family differs from `rgpot.potentials`                                          |
 | `protocolMajor`, `protocolMinor`                         | the major differs, or the minor is below the host's required minor                  |
 | `schemaId`                                               | the identity differs from that of `Potentials.capnp`                                |
-| `bridgeAbiMajor/Minor`, `bridgeLayout`, `bridgeFeatures` | another eindir ABI major, a newer minor, another layout, or feature bits not known  |
+| `bridgeAbiMajor/Minor`, `bridgeLayout`, `bridgeFeatures` | never                                                                               |
 | `dlpackMajor/Minor`                                      | another DLPack major or a newer minor                                               |
 | `operations`                                             | energy or forces is not served                                                      |
 
@@ -18549,7 +18549,17 @@ It refuses a minor-1 server with `protocol minor 1 is below the required 2`
 before any `calculate`, instead of receiving a stress it did not request.
 
 An empty family skips the three protocol checks, an empty schema identity skips
-the schema check, and a zero bridge or DLPack major skips that group.
+the schema check, and a zero DLPack major skips the DLPack check.
+
+The eindir bridge fields describe a struct in memory.
+Only Cap'n Proto messages pass between a host and an engine library, and between
+a client and a server, so rgpot does not compare these fields.
+Hosts and clients from 3.5.0 to 4.0.0 do compare them and accept a peer that
+leaves them unset.
+The rgpot servers therefore leave the bridge and DLPack fields unset, as do
+`rgpot::abi::fill_compatibility` (C++) and `compat::fill_compatibility` (Rust).
+A program that hands over an `eindir_objective_t` calls
+`rgpot_eindir_abi_compatible` first.
 `buildVersion` and `buildRevision` report the version and source revision of the
 build that produced the message.
 For a message that `rgpot-core` fills in, `rgpot_source_revision` returns the
@@ -31064,10 +31074,12 @@ is not finite is left to the kernel.
 - Units :: none.
 - Outputs :: what the host requires of a backend: the protocol `family` (default
   `rgpot.potentials`) and
-  `protocol_major` (1) with `protocol_minor_min`, the `schema_id`, the bridge
-  `bridge_abi_major`, `bridge_abi_minor_max`, `bridge_layout`, the DLPack
-  `dlpack_major` and `dlpack_minor_max`, `bridge_features` (0x7, gradient, batch
-  and try callbacks) and `required_operations` (default energy and forces).
+  `protocol_major` (1) with `protocol_minor_min`, the `schema_id`, the DLPack
+  `dlpack_major` and `dlpack_minor_max` and `required_operations` (default
+  energy and forces).
+  `bridge_abi_major`, `bridge_abi_minor_max`, `bridge_layout` and
+  `bridge_features` name the eindir bridge of this build and have no effect:
+  they are not compared with a backend.
 - Errors :: none.
 
 #### `rgpot::abi::ProfileResult`
@@ -43680,9 +43692,8 @@ rgpot_external_potential *rgpot_lammpc_potential(const char *engine_path,
 - Errors :: returns null and writes `err` when the config bytes are missing, not
   word-aligned, truncated, or not a `PotentialConfig` with the `lammps` arm,
   when no library opens, when its `Capabilities` fail the handshake (an
-  incompatible protocol, schema, bridge ABI or DLPack revision), when the
-  backend reports unavailable, or when `lammpc_session_create_from_config`
-  returns null.
+  incompatible protocol, schema or DLPack revision), when the backend reports
+  unavailable, or when `lammpc_session_create_from_config` returns null.
   A non-empty `engine_path` that does not open writes a message that names it.
 
 #### `rgpot_gromacs_potential`
@@ -46204,6 +46215,8 @@ On eight OpenMP threads, for example, every thread of the mesh wrote the
 phase times and the stress flag, and only the first one does now.
 Energies and forces were not affected and keep their bits.
 
+A release puts the Linux wheels on PyPI as soon as they pass. The macOS wheels and the source package follow when a Mac has built them, so a missing Mac no longer stops the whole upload.
+
 The Rust coverage job installs the OpenMP library of its clang, which the linkcell build needs.
 
 A Linux program that links rgpot statically finds `liblinkcell`, `libminimage` and `librgpot_mpi` in its own directory when a shell starts it by name from `PATH`.
@@ -46886,6 +46899,7 @@ Tooling:
 | `.github/actions/restore-ci-tools` | Later jobs/runners: download `ci-tools` artifact, put `bin/` on `PATH` (no second cargo build) |
 | `.github/workflows/release.yml` | Staged on `v*`: `tools` → `gate` → (`cpp-smoke` ∥ `rust-test`) → `publish` (stable) or `publish-skip-rc` (pre-release) → `gh-release` |
 | `.github/workflows/publish.yml` | On `v*` tags: `cargo publish --locked --no-verify -p rgpot-core` with a crates.io trusted-publishing token |
+| `.github/workflows/wheels.yml` | On `v*` tags: builds and tests the Python wheels and uploads them to PyPI, first the Linux wheels, then the macOS wheels with the source package |
 | `.github/workflows/release-prepare.yml` | Pull requests that touch release files, and `workflow_dispatch`: `tools` (`potctl`+`cog` artifact) → `prepare` (lockstep, towncrier draft, `cargo check`, cog dry-run, cog check) |
 | `.github/workflows/stack-scripts.yml` | Once a week and by `workflow_dispatch`: the tutorial commands `ase-anneal-compare`, `pes-double-well` and `eon-min-landscape` from the locked pixi environments |
 | `CI (orchestrator)` / `towncrier` | `towncrier check` on PRs (orchestrator job) |
@@ -47129,7 +47143,12 @@ pixi r lychee-check   # optional link hygiene
 1. Confirm the `Release` workflow: lockstep gate, smoke install, rust tests,
    crates.io, GH Release body.
 2. Confirm the `publish` workflow uploaded `rgpot-core`.
-3. Optional: announce; open conda-forge/Spack bumps out of band if applicable.
+3. Confirm that the `Wheels` workflow uploaded `rgpot` to PyPI.
+   The Linux wheels do not wait for a Mac.
+   The macOS wheels and the source package come together, later.
+   If GitHub gives the macOS job no machine, use /Re-run failed jobs/ on the run
+   of the tag, for up to 30 days; the upload then follows by itself.
+4. Optional: announce; open conda-forge/Spack bumps out of band if applicable.
 
 ---
 

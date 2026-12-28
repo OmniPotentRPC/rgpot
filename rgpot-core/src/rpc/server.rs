@@ -704,6 +704,21 @@ mod tests {
     }
 
     #[test]
+    fn the_server_states_no_eindir_or_dlpack_revision() {
+        let client = capnp_rpc::new_client::<potential::Client, _>(PotentialServer {
+            callback: probe_callback,
+            stress_callback: None,
+            user_data: std::ptr::null_mut(),
+            potential: std::ptr::null(),
+        });
+        let reply = futures::executor::block_on(client.get_capabilities_request().send().promise)
+            .expect("capabilities");
+        let caps = reply.get().unwrap().get_capabilities().unwrap();
+        assert_eq!(caps.get_protocol_family().unwrap(), "rgpot.potentials");
+        assert_eq!(crate::compat::stated_revisions(caps), [0; 6]);
+    }
+
+    #[test]
     fn analytic_hessian_is_served_and_advertised_only_with_a_callback() {
         let probe = probe(false);
         let pot = unsafe {

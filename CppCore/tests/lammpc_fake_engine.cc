@@ -9,10 +9,11 @@
 // count how often its backend-global state was set up and finalized.
 //
 // Two variants are built from this file. LAMMPC_FAKE_NO_STRESS declares no
-// stress operation and returns no stress. LAMMPC_FAKE_BRIDGE_ABI_MAJOR
-// reports that eindir bridge ABI major in its Capabilities, which a host
-// with another major must refuse.
+// stress operation and returns no stress. LAMMPC_FAKE_PROTOCOL_MAJOR
+// reports that protocol major in its Capabilities, which a host with another
+// major must refuse.
 
+#include "released_peers.hpp"
 #include "rgpot/abi/Compat.hpp"
 #include "rgpot/rpc/Potentials.capnp.h"
 
@@ -294,8 +295,9 @@ LAMMPC_FAKE_EXPORT int lammpc_capabilities_result(void *out, size_t capacity,
     kinds.set(0, "lammps");
     caps.setSchemaVersion("fake");
     rgpot::abi::fill_compatibility(caps);
-#ifdef LAMMPC_FAKE_BRIDGE_ABI_MAJOR
-    caps.setBridgeAbiMajor(LAMMPC_FAKE_BRIDGE_ABI_MAJOR);
+    rgpot::tests::stateReleasedBridge(caps);
+#ifdef LAMMPC_FAKE_PROTOCOL_MAJOR
+    caps.setProtocolMajor(LAMMPC_FAKE_PROTOCOL_MAJOR);
 #endif
     auto words = ::capnp::messageToFlatArray(msg);
     const auto bytes = words.asBytes();

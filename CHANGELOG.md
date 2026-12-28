@@ -19,6 +19,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `RGPOT_ABI_LAYOUT_REVISION` is 2.
   `rgpot_eindir_abi_stamp` reports ABI minor 2 and objective layout 3, and a stamp from eindir-core 0.6 is refused.
   A bound that is not finite makes `rgpot_potential_new_eindir` return null.
+  The file name of `librgpot_core` carries no version, so the system loads the new library into an old program without an error.
+  A program that only passes the handle to functions goes on working; one that reads a field after `base`, such as `n_atoms`, gets a wrong value.
+  Call `rgpot_abi_compatible` at the start of the program to find this out.
+- C++ programs built against `librgpot` 4.0.0 must be built again.
+  The soversion moves from 12 to 13, so such a program does not start with `librgpot.so.13`.
+  `LJConfig` gains `tail_correction`, `XTBConfig` gains `scc_rescue`, and public classes such as `LJPot` and `XTBPot` grow.
+- A Rust program built with `rgpot-core` 4.0.0 or older refuses an engine library built from this release, because the engine C ABI is now minor 14.
+  Update such a program before its engines.
+  C++ programs of 4.0.0 load the new engines, and 4.1.0 loads the engines of 4.0.0.
 
 ### Added
 
@@ -55,8 +64,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `EnginePotential::force_flagged`, `last_eval_flags`, `set_scc_rescue` and `source_revision`,
   and Python adds `rgpot.XTBDlopen` and `rgpot.SccNotConverged`.
   The rescue stays on by default.
-  Hosts built against engine ABI minor 13 or older refuse engines built from this
-  release.
 - The C bridge takes many geometries, or many Hessian-vector products, in one call: `pot_calculate_batch` and `pot_calculate_hvp_batch`. A batch pays for one round trip. On one machine 64 geometries of 5 atoms take about 6 microseconds each instead of 45, with the same energies and forces. Any server that serves single calls serves a batch.
 - The Rust, C and C++ RPC clients take many geometries, or many Hessian-vector products, in one call: `RpcClient::calculate_batch` and `calculate_hvp_batch`, `rgpot_rpc_calculate_batch` and `rgpot_rpc_calculate_hvp_batch`, and the methods of the same names on `rgpot::RpcClient`. A batch pays for one round trip. On one machine 64 geometries of 5 atoms take about 11 microseconds each instead of 45, with the same energies and forces. Any server that serves single calls serves a batch. The C ABI minor is 12.
 - `LJPot` takes an opt-in `tail_correction` flag on `LJConfig` (default `false`) and threads it through `PotentialConfig.lj` (`LennardJonesParams.tailCorrection`), `PotentialConfig.composite`, `BuiltinParams`, `rgpot::spec::build`, `rgpot_core::lj::LjConfig`, `rgpot_lj_eval_ext`, `liblj_engine`, `rgpot.LJPot`, `rgpot.SumPot`, `rgpot.ExprPot` and `RgpotCalculator`.
@@ -207,8 +214,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The C++ enum `rgpot::nlist::Overlap` and the form of `nlist::sumPairs` that takes it are deprecated and still compile. `Overlap::Skip` and `Overlap::Poison` now do the same: two atoms on one point throw `std::domain_error`, where 4.0.0 left the pair out or returned NaN. Pass a sentence for the error in place of the enum.
 - The Rust and C RPC client (`RpcClient`, `rgpot_rpc_calculate`, `rgpot::RpcClient`) keeps its connection between calls. It opened a new one, and asked the server for its capabilities again, for every call. A call finds out by itself that the server restarted and connects again; a connection that breaks during a call fails that call only. Several threads may use one client at the same time, and the methods of `RpcClient` take `&self`.
 - The Rust structs `EngineCaps` and `RgpotEngineCaps` have the new public field `analytic_hessian`, so code that writes one of them out in full has to name it.
-- The `librgpot` soversion moves from 12 to 13, because `LJConfig` gains `tail_correction` and `LJConfig` and `LJPot` grow.
-  Programs built against `librgpot.so.12` need a rebuild to load `librgpot.so.13`.
+- Although this version moves to a new eindir-core, its clients and servers work with those of rgpot 3.5.0 to 4.0.0 in both directions, and it loads engine libraries built with those versions.
+  For the other direction, a new engine in an old program, see "Breaking".
+  rgpot no longer states or compares the eindir bridge revision in `Capabilities`: those numbers describe a struct in memory, and only messages pass between these programs.
+  A program that hands an `eindir_objective_t` to rgpot in the same process still checks it with `rgpot_eindir_abi_compatible`, which refuses eindir-core 0.6.
+  The bridge members of `Expectation` in `rgpot/abi/Handshake.hpp` and `rgpot_core::compat` stay and have no effect.
 - The long-range CUDA object builds with nvcc `-arch=compute_90` instead of `-arch=sm_70`.
   CUDA 13 no longer targets sm_70.
   The object carries PTX that the driver compiles for the device at load time, so it needs a device of compute capability 9.0 or newer.

@@ -73,6 +73,7 @@ Tooling:
 | =.github/actions/restore-ci-tools= | Later jobs/runners: download =ci-tools= artifact, put =bin/= on =PATH= (no second cargo build) |
 | =.github/workflows/release.yml= | Staged on =v*=: =tools= → =gate= → (=cpp-smoke= ∥ =rust-test=) → =publish= (stable) or =publish-skip-rc= (pre-release) → =gh-release= |
 | =.github/workflows/publish.yml= | On =v*= tags: =cargo publish --locked --no-verify -p rgpot-core= with a crates.io trusted-publishing token |
+| =.github/workflows/wheels.yml= | On =v*= tags: builds and tests the Python wheels and uploads them to PyPI, first the Linux wheels, then the macOS wheels with the source package |
 | =.github/workflows/release-prepare.yml= | Pull requests that touch release files, and =workflow_dispatch=: =tools= (=potctl=+=cog= artifact) → =prepare= (lockstep, towncrier draft, =cargo check=, cog dry-run, cog check) |
 | =.github/workflows/stack-scripts.yml= | Once a week and by =workflow_dispatch=: the tutorial commands =ase-anneal-compare=, =pes-double-well= and =eon-min-landscape= from the locked pixi environments |
 | =CI (orchestrator)= / =towncrier= | =towncrier check= on PRs (orchestrator job) |
@@ -323,4 +324,9 @@ pixi r lychee-check   # optional link hygiene
 1. Confirm the =Release= workflow: lockstep gate, smoke install, rust tests,
    crates.io, GH Release body.
 2. Confirm the =publish= workflow uploaded =rgpot-core=.
-3. Optional: announce; open conda-forge/Spack bumps out of band if applicable.
+3. Confirm that the =Wheels= workflow uploaded =rgpot= to PyPI.
+   The Linux wheels do not wait for a Mac.
+   The macOS wheels and the source package come together, later.
+   If GitHub gives the macOS job no machine, use /Re-run failed jobs/ on the run
+   of the tag, for up to 30 days; the upload then follows by itself.
+4. Optional: announce; open conda-forge/Spack bumps out of band if applicable.
