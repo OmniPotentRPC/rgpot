@@ -324,6 +324,15 @@ A harness command that merely contains the letters =ping= is not a leftover.
 The suite runs once, on the first signal prologue.
 =tests/python/test_ase_contract.py= and =tests/python/test_qsc.py= ask the
 per-atom call for stress.
+On CPython 3.14 the parallel run can abort on a data race inside
+=clear_gen_frame= at =Python/ceval.c= line 1953, the write
+=frame->previous = NULL=, against =PyFrame_GetBack=, which reads that pointer.
+Both sides are CPython.
+=.github/workflows/py-tsan.yml= appends =race_top:clear_gen_frame= when the
+interpreter is 3.14.
+=race_top= matches a race whose top frame is that function.
+The suppression names =clear_gen_frame= only, so a race whose top frame is in
+rgpot is still reported.
 =tests/python/test_ase_orca_box.py= expects the padded open-box side.
 The ThreadSanitizer pytest step in =.github/workflows/py-tsan.yml= runs the exit
 trap that was already set after it removes its temporary directory.

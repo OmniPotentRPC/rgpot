@@ -115,8 +115,14 @@ That nightly's LLVM major has to match clang.
 The =rgpot-tsan= job sets the value to =thread=.
 Any other value fails the build.
 Unless =LINKCELL_OPENMP= is set, =thread= leaves OpenMP off.
-A second pytest pass uses =pytest-run-parallel --parallel-threads=4
---iterations=5=.
+A second pytest pass uses
+=pytest-run-parallel --parallel-threads=4 --iterations=5=.
+A test marked =iterations(1)= runs once in that pass.
+On Python 3.14 the job appends =race_top:clear_gen_frame= to the suppression
+file.
+That entry matches a race whose top frame is CPython's =clear_gen_frame=, which
+writes =frame->previous= while =PyFrame_GetBack= reads it.
+A race whose top frame is in the extension is still reported.
 
 A caller passes the archive name like this:
 
