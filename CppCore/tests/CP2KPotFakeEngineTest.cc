@@ -10,6 +10,7 @@
 
 #include <array>
 #include <cmath>
+#include <chrono>
 #include <cstdlib>
 #include <filesystem>
 #include <string>
@@ -301,9 +302,16 @@ TEST_CASE("CP2KPot keys its results by the engine file that loaded",
   const auto first = key("first.so");
   const auto second = key("second.so");
   const auto link = key("link.so");
+  fs::remove(dir / "first.so");
+  fs::copy_file(engine, dir / "first.so");
+  // The two copies can fall in one tick of the file system's clock.
+  fs::last_write_time(dir / "first.so", fs::last_write_time(dir / "first.so") +
+                                            std::chrono::seconds(2));
+  const auto replaced = key("first.so");
   setenv("CP2KC_LIBRARY", engine.c_str(), 1);
   fs::remove_all(dir);
   REQUIRE(second != first);
   REQUIRE(link == first);
+  REQUIRE(replaced != first);
 }
 #endif
