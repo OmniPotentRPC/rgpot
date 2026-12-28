@@ -26118,6 +26118,17 @@ with missing symbols ends the search.
 `LammpsPot`, `GromacsPot` and `OpenMMPot` skip a library that lacks the symbols
 and try the next name.
 
+A name that is a link opens the file that the link names at that moment.
+When the link is re-pointed later, a new object does not answer with the first
+engine: while that engine is still loaded, `CP2KPot`, `CPMDPot`, `GPRPot`,
+`MOPACPot`, `NWChemPot`, `ORCACPot`, `EnginePot`, `XTBDlopen` and
+`MetatomicDlopen` refuse the link and say to restart the process.
+NWChem, Metatomic, gpridge and the `EnginePot` engines stay loaded until the
+process ends.
+`LammpsPot`, `GromacsPot` and `OpenMMPot` refuse it as
+[External engine ABI](https://rgpot.rgoswami.me/reference/external_abi.html) describes, and `QMCPot` and
+`rgpot_lammpc_potential` open the new file.
+
 | Class        | Library                 | Search order                                                                                  |
 |--------------|-------------------------|-----------------------------------------------------------------------------------------------|
 | `CP2KPot`    | `libcp2kc_rgpot`        | `enginePath`, `CP2KC_LIBRARY`, `RGPOT_CP2K_ENGINE`, `libcp2kc_rgpot.so`, `./libcp2kc_rgpot.so` |
@@ -27187,7 +27198,8 @@ ORCACPot(const void *config_words, std::size_t n_words, ORCACConfig summary);
 
 - Inputs :: none.
 - Units :: none.
-- Outputs :: the candidate `liborcac` was opened from; empty when none opened.
+- Outputs :: the `liborcac` file that was opened, with links resolved; empty
+  when none opened.
 - Errors :: none.
 
 #### `rgpot::ORCACPot::engineVersion`
@@ -28651,7 +28663,8 @@ GPRPot(GPRConfig config, const GPRTrainingSet &training);
 
 - Inputs :: none.
 - Units :: none.
-- Outputs :: the candidate `libgpridge` was opened from; empty without a model.
+- Outputs :: the `libgpridge` file that was opened, with links resolved; empty
+  without a model.
 - Errors :: none.
 
 #### `rgpot::GPRPot::libraryVersion`
@@ -29249,7 +29262,7 @@ A host that wants the model drives the engine through the C ABI.
 
 - Inputs :: none.
 - Units :: none.
-- Outputs :: the candidate the library was opened from.
+- Outputs :: the library file that was opened, with links resolved.
 - Errors :: none.
 
 #### `rgpot::EnginePot::label`
@@ -31058,14 +31071,17 @@ is not finite is left to the kernel.
 - Inputs :: none; a struct filled by `open_first_accepted`.
 - Units :: none.
 - Outputs :: `opened` is true when a candidate was accepted, and `path` is that
-  library.
-  `refused` is true when a library opened and was refused, and `error` is then
-  the last refusal, including when a later candidate does not open.
+  library, with links resolved.
+  `refused` is true when a library opened and was refused, or when a link names
+  another engine than the one it loaded.
+  `error` is then the last refusal, including when a later candidate does not
+  open.
   When nothing opened and nothing was refused, `error` is the last failure to
   open.
 - Errors :: none.
   The search does not throw.
   A refused library is closed and the next candidate is tried.
+  A re-pointed link ends the search.
 
 #### `rgpot::abi::ProfileLoader`
 
@@ -31166,6 +31182,15 @@ is not finite is left to the kernel.
 - Outputs :: selects the shared-library soname convention used by
   `versioned_library_name` and `engine_candidates`.
 - Errors :: none.
+
+#### `rgpot::abi::RetargetedEngine`
+
+- Inputs :: none; an exception that `open_engine_file` throws.
+- Units :: none.
+- Outputs :: a message with the link, the engine it names now and the engine
+  that is still loaded.
+- Errors :: none.
+  A new process opens the new engine.
 
 #### `rgpot::abi::PinnedEngine`
 
@@ -43588,9 +43613,12 @@ rgpot_external_potential *rgpot_lammps_potential(const char *engine_path,
   `rgpot_engine_create` returns null (its message, or "rgpot_engine_create
   failed").
   Returns null and writes `err`, without trying the next candidate, when the
-  opened file cannot be identified through `dladdr` and `realpath`, or when its
-  canonical path was loaded before and now names another inode ("was replaced
-  after it was loaded").
+  opened file cannot be identified, when its canonical path was loaded before
+  and now names another file ("was replaced after it was loaded"), or when
+  `engine_path` is a link that loaded another engine before ("was replaced or
+  retargeted").
+  The first engine stays loaded, so the new one needs another path or a new
+  process.
 
 #### `rgpot_lammpc_potential`
 
@@ -46099,6 +46127,13 @@ On CPython 3.14 the ThreadSanitizer pytest job suppresses a data race
 whose top frame is `clear_gen_frame`, the interpreter write of a
 generator frame's `previous` pointer read by `PyFrame_GetBack`.
 A race whose top frame is in rgpot is still reported.
+
+A NWChem, CPMD, MOPAC, CP2K, ORCA, xTB, Metatomic or gpridge library, or an engine plugin, whose link was re-pointed while the first engine is loaded now gives an error that says to restart the process.
+It kept answering with the first engine without a message, on every system.
+`libraryPath()` of `ORCACPot`, `GPRPot` and `EnginePot` returns the file behind a link.
+
+On Windows, a LAMMPS, GROMACS or OpenMM engine library whose link was re-pointed, or whose file was replaced, while the first engine is loaded now gives an error that says how to load the new one, as on Linux and macOS.
+It kept answering with the first engine without a message.
 
 A program links an installed static `librgpot` that was built with the Rust core (`-Dwith_rust_core=true`). `rgpot.pc` named `librgpot_core.a` in the build tree, so linking failed once that was gone, and it named the C++ runtime before the archive, so a C program could end with undefined C++ symbols. The archive is now installed and `rgpot.pc` names it first. `rgpot.h`, `rgpot/c_api.hpp` and the C++ handles are installed too.
 

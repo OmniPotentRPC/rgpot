@@ -7,6 +7,11 @@
 #include <stdio.h>
 #include <stdlib.h>
 
+/* A second engine with another energy is this file with another value. */
+#ifndef FAKE_ENERGY_H
+#define FAKE_ENERGY_H 0.25
+#endif
+
 static int reject_params = 0;
 static int set_params_count = 0;
 static int hessian_count = 0;
@@ -68,7 +73,7 @@ NWChemCResult nwchemc_energy_gradient(
     grad_h_bohr[i] = 0.001 * (double)(i + 1);
   }
   r.ok = 1;
-  r.energy_h = 0.25;
+  r.energy_h = FAKE_ENERGY_H;
   const char *note = getenv("RGPOT_FAKE_ENGINE_NOTE");
   snprintf(r.message, sizeof(r.message), "%s", note != NULL ? note : "ok");
   return r;
@@ -101,7 +106,7 @@ NWChemCResult nwchemc_analytic_hessian(
       hessian_h_bohr2[row * 3 * n_atoms + col] =
           0.01 * (double)(row + 2 * col + 1);
   r.ok = 1;
-  r.energy_h = 0.25;
+  r.energy_h = FAKE_ENERGY_H;
   const char *note = getenv("RGPOT_FAKE_ENGINE_NOTE");
   snprintf(r.message, sizeof(r.message), "%s", note != NULL ? note : "ok");
   return r;

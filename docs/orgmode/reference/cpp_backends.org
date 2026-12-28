@@ -29,6 +29,17 @@ with missing symbols ends the search.
 =LammpsPot=, =GromacsPot= and =OpenMMPot= skip a library that lacks the symbols
 and try the next name.
 
+A name that is a link opens the file that the link names at that moment.
+When the link is re-pointed later, a new object does not answer with the first
+engine: while that engine is still loaded, =CP2KPot=, =CPMDPot=, =GPRPot=,
+=MOPACPot=, =NWChemPot=, =ORCACPot=, =EnginePot=, =XTBDlopen= and
+=MetatomicDlopen= refuse the link and say to restart the process.
+NWChem, Metatomic, gpridge and the =EnginePot= engines stay loaded until the
+process ends.
+=LammpsPot=, =GromacsPot= and =OpenMMPot= refuse it as
+[[file:external_abi.org][External engine ABI]] describes, and =QMCPot= and
+=rgpot_lammpc_potential= open the new file.
+
 | Class        | Library                 | Search order                                                                                  |
 |--------------+-------------------------+-----------------------------------------------------------------------------------------------|
 | =CP2KPot=    | =libcp2kc_rgpot=        | =enginePath=, =CP2KC_LIBRARY=, =RGPOT_CP2K_ENGINE=, =libcp2kc_rgpot.so=, =./libcp2kc_rgpot.so= |
@@ -1139,7 +1150,8 @@ ORCACPot(const void *config_words, std::size_t n_words, ORCACConfig summary);
 
 - Inputs :: none.
 - Units :: none.
-- Outputs :: the candidate =liborcac= was opened from; empty when none opened.
+- Outputs :: the =liborcac= file that was opened, with links resolved; empty
+  when none opened.
 - Errors :: none.
 
 *** =rgpot::ORCACPot::engineVersion=
@@ -2674,7 +2686,8 @@ GPRPot(GPRConfig config, const GPRTrainingSet &training);
 
 - Inputs :: none.
 - Units :: none.
-- Outputs :: the candidate =libgpridge= was opened from; empty without a model.
+- Outputs :: the =libgpridge= file that was opened, with links resolved; empty
+  without a model.
 - Errors :: none.
 
 *** =rgpot::GPRPot::libraryVersion=
@@ -3293,7 +3306,7 @@ A host that wants the model drives the engine through the C ABI.
 
 - Inputs :: none.
 - Units :: none.
-- Outputs :: the candidate the library was opened from.
+- Outputs :: the library file that was opened, with links resolved.
 - Errors :: none.
 
 *** =rgpot::EnginePot::label=
