@@ -222,6 +222,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - A C++ program on macOS that links an installed static rgpot finds the gfortran runtime, including the emulated TLS library, when Apple clang performs the link.
+- A Meson build on macOS with the Fortran potentials links `potserv`, the examples and the test programs again.
+  It stopped with undefined symbols such as `vtable for rgpot::fortranpots::CuH2Pot`.
+- On macOS, `librgpot_cuh2` exports only the nine entry points of the CuH2 potential.
+  In a static CMake build it also exported its private copy of the neighbour lists, which the loader could mix with the one of the host program.
 - A Lennard-Jones force evaluated while a worker thread is exiting no longer aborts on macOS. The neighbour walk takes every pair once linkcell's thread-local storage is gone.
 - A Windows build with Flang finds the Fortran runtime and Clang's builtins library beside the compiler. Meson's own search reported the runtime missing, so linking a program with a Fortran potential stopped at `FortranRuntime.dynamic.lib` unless `LIB` named its directory.
 - A `potserv` that computes several calls at once now answers `calculateHessian`.
