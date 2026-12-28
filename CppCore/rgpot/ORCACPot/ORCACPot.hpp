@@ -79,7 +79,8 @@ public:
   /// Why available() is false; empty when it is true.
   [[nodiscard]] const std::string &loadError() const noexcept;
 
-  /// The candidate liborcac was opened from; empty when none opened.
+  /// The liborcac file that was opened, with links resolved; empty when none
+  /// opened.
   [[nodiscard]] const std::string &libraryPath() const noexcept;
 
   /// orcac_version() of the loaded library; empty when none loaded.

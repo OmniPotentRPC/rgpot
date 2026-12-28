@@ -7,6 +7,11 @@
 #include <stdio.h>
 #include <string.h>
 
+/* A second engine with another energy is this file with another value. */
+#ifndef FAKE_ENERGY_H
+#define FAKE_ENERGY_H 0.25
+#endif
+
 static MopacCParams g_params = {0,   0,   MOPACC_MODEL_AM1,   1.0,
                                 3600, 1.0, MOPACC_SOLVER_MOPAC};
 
@@ -40,7 +45,7 @@ MopacCResult mopacc_energy_gradient(int n_atoms, const double *positions_ang,
   for (int i = 0; i < n_atoms * 3; ++i)
     grad_h_bohr[i] = 0.001 * (double)(i + 1);
   r.ok = 1;
-  r.energy_h = 0.25 + 0.01 * (double)g_params.charge +
+  r.energy_h = FAKE_ENERGY_H + 0.01 * (double)g_params.charge +
                0.001 * (double)g_params.spin +
                0.0001 * (double)(g_params.model - MOPACC_MODEL_AM1);
   r.dipole_debye[0] = 0.5;

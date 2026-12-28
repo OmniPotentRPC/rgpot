@@ -15,8 +15,9 @@ inline double stressEvPerAngstrom3(int component) {
          rgpot::units::HARTREE_PER_BOHR3_TO_EV_PER_ANGSTROM3;
 }
 
-inline double sessionHartree(double cell_zz) {
-  return (0.75 + 0.001 * cell_zz) / rgpot::units::HARTREE_TO_EV;
+// base_ev is another value in the second stand-in engine.
+inline double sessionHartree(double cell_zz, double base_ev = 0.75) {
+  return (base_ev + 0.001 * cell_zz) / rgpot::units::HARTREE_TO_EV;
 }
 
 } // namespace cpmd_stress_oracle

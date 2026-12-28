@@ -10,11 +10,14 @@
 #include "rgpot/abi/DynLib.hpp"
 
 #include <cstdlib>
+#include <filesystem>
 #include <initializer_list>
+#include <map>
 #include <memory>
 #include <mutex>
 #include <stdexcept>
 #include <string>
+#include <system_error>
 #include <utility>
 #include <vector>
 
@@ -264,6 +267,71 @@ engine_candidates(const std::string &stem, const std::string &explicit_path,
                            host_soname_format());
 }
 
+// A link names another engine while the engine it named before is loaded.
+class RetargetedEngine : public std::runtime_error {
+public:
+  using std::runtime_error::runtime_error;
+};
+
+namespace detail {
+
+// The file that each engine name opened last, by absolute name.
+struct OpenedNames {
+  std::mutex mutex;
+  std::map<std::string, std::string> files;
+};
+
+// One list for each shared library, which also opens its own engines. Hidden
+// for the reason given at RealpathFree.
+#if (defined(__GNUC__) || defined(__clang__)) && !defined(_WIN32) && !defined(__CYGWIN__)
+__attribute__((visibility("hidden")))
+#endif
+inline OpenedNames &opened_names() {
+  // Never destroyed: a potential with static storage may open an engine late.
+  static auto &names = *new OpenedNames;
+  return names;
+}
+
+} // namespace detail
+
+// Opens the file that name names now and returns that file. The loader
+// answers a name it has mapped with the library it mapped for it, so a
+// re-pointed link would give the first engine without a message. Opening the
+// new file next to the first does not help: with global symbols its calls
+// bind to the first engine on ELF systems, and a library that both depend on
+// is loaded once on every system. Throws RetargetedEngine in that case.
+inline std::string open_engine_file(DynLib &lib, const std::string &name,
+                                    bool global) {
+  const std::string file = resolved_library_path(name);
+  if (!has_directory_separator(name)) {
+    lib.open(file, global);
+    return file;
+  }
+  std::error_code error;
+  const auto absolute = std::filesystem::absolute(name, error);
+  const std::string key = error ? name : absolute.lexically_normal().string();
+  auto &names = detail::opened_names();
+  std::string before;
+  {
+    const std::lock_guard<std::mutex> lock(names.mutex);
+    if (const auto known = names.files.find(key); known != names.files.end()) {
+      before = known->second;
+    }
+  }
+  if (!before.empty() && before != file && DynLib::is_loaded(before)) {
+    throw RetargetedEngine(name + " now names " + file + ", but " + before +
+                           ", the engine it named before, is still loaded; "
+                           "restart the process to use the new engine");
+  }
+  // Not under the lock: the engine's initializers may open another engine.
+  lib.open(file, global);
+  const std::lock_guard<std::mutex> lock(names.mutex);
+  names.files[key] = file;
+  return file;
+}
+
+// Opens the first candidate that loads, and sets loaded_path to its file.
+// A re-pointed link ends the search, so no other engine takes its place.
 inline bool open_first_candidate(DynLib &lib,
                                  const std::vector<std::string> &candidates,
                                  std::string *loaded_path,
@@ -278,11 +346,14 @@ inline bool open_first_candidate(DynLib &lib,
   std::string err;
   for (const auto &cand : candidates) {
     try {
-      lib.open(cand, global);
+      const std::string file = open_engine_file(lib, cand, global);
       if (loaded_path) {
-        *loaded_path = cand;
+        *loaded_path = file;
       }
       return true;
+    } catch (const RetargetedEngine &ex) {
+      err = ex.what();
+      break;
     } catch (const std::exception &ex) {
       err = ex.what();
     }
@@ -295,9 +366,11 @@ inline bool open_first_candidate(DynLib &lib,
 
 struct OpenedLibrary {
   bool opened = false;
-  // True when a library opened and was refused. error is then that
-  // refusal, including when a later candidate does not open.
+  // True when a library opened and was refused, or when a link names another
+  // engine than the one it loaded. error is then that refusal, including when
+  // a later candidate does not open.
   bool refused = false;
+  // The file that opened, with links resolved.
   std::string path;
   std::string error;
 };
@@ -307,7 +380,8 @@ struct OpenedLibrary {
 // is tried, the same as one that does not open. When nothing is
 // accepted, error is the last refusal if any library was refused, so a
 // later name that does not exist does not hide that refusal. Otherwise
-// error is the last failure to open. accept returns false to refuse and
+// error is the last failure to open. A re-pointed link ends the search, see
+// open_engine_file. accept returns false to refuse and
 // writes the reason into its third argument.
 template <typename Accept>
 inline OpenedLibrary
@@ -318,8 +392,13 @@ open_first_accepted(DynLib &lib, const std::vector<std::string> &candidates,
   std::string refusal;
   bool saw_refusal = false;
   for (const auto &cand : candidates) {
+    std::string file;
     try {
-      lib.open(cand, global);
+      file = open_engine_file(lib, cand, global);
+    } catch (const RetargetedEngine &ex) {
+      saw_refusal = true;
+      refusal = ex.what();
+      break;
     } catch (const std::exception &ex) {
       open_error = ex.what();
       continue;
@@ -332,7 +411,7 @@ open_first_accepted(DynLib &lib, const std::vector<std::string> &candidates,
       continue;
     }
     out.opened = true;
-    out.path = cand;
+    out.path = std::move(file);
     return out;
   }
   lib.close();
