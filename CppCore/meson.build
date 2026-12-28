@@ -1231,6 +1231,15 @@ if not get_option('with_rpc_client_only')
             'default_library',
         ) != 'static'
             _cuh2_exports = {'vs_module_defs': 'rgpot/fortran/rgpot_cuh2.def'}
+        elif host_system == 'darwin'
+            # The names of the Windows .def file, as in the CMake build.
+            _cuh2_names = []
+            foreach _name : _fs.read('rgpot/fortran/rgpot_cuh2.def').split()
+                if _name.startswith('rgpot_')
+                    _cuh2_names += '-Wl,-exported_symbol,_' + _name
+                endif
+            endforeach
+            _cuh2_exports = {'link_args': _cuh2_names}
         endif
         rgpot_cuh2 = shared_library(
             'rgpot_cuh2',
