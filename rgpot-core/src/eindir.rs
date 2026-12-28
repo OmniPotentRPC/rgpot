@@ -1753,7 +1753,7 @@ mod tests {
     fn eindir_abi_compatible_matches_eindir_core() {
         let stamp = rgpot_eindir_abi_stamp();
         assert_eq!(stamp.abi_major, 1);
-        assert_eq!(stamp.abi_minor, 2);
+        assert_eq!(stamp.abi_minor, 3);
         assert_eq!(stamp.objective_layout, 3);
         assert_eq!(unsafe { rgpot_eindir_abi_compatible(&stamp) }, 1);
         assert_eq!(unsafe { rgpot_eindir_abi_compatible(std::ptr::null()) }, 0);

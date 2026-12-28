@@ -7,10 +7,10 @@
  * @brief Complete @c eindir_objective_t layout so @c rgpot.h compiles.
  *
  * cbindgen emits @c eindir_objective_t as an unresolved name because
- * @c parse_deps is false. The member list matches eindir-core 0.8.1
+ * @c parse_deps is false. The member list matches eindir-core 0.12
  * @c #[repr(C)] @c eindir_objective_t: the fields through @c free_fn,
  * then the appended @c descriptor. @c eindir_abi_stamp_t is the stamp
- * eindir-core 0.6 added and 0.8.1 keeps (ABI minor 2, objective layout
+ * eindir-core 0.6 added and 0.12 keeps (ABI minor 3, objective layout
  * 3). Skip this stub when the real eindir header is present.
  */
 

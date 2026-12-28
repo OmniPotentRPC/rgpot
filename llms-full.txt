@@ -46173,6 +46173,11 @@ whose top frame is `clear_gen_frame`, the interpreter write of a
 generator frame's `previous` pointer read by `PyFrame_GetBack`.
 A race whose top frame is in rgpot is still reported.
 
+`rgpot-core` builds on eindir-core 0.11 or 0.12 and dlpk 0.4.1, where it took eindir-core 0.8.1 and dlpk 0.1.5.
+Rust code that passes `dlpk` or eindir types to rgpot needs the same versions.
+The C header and the layout of `eindir_objective_t` do not change.
+RPC peers and engine libraries built with an older rgpot are not affected.
+
 A NWChem, CPMD, MOPAC, CP2K, ORCA, xTB, Metatomic or gpridge library, or an engine plugin, whose link was re-pointed while the first engine is loaded now gives an error that says to restart the process.
 It kept answering with the first engine without a message, on every system.
 `libraryPath()` of `ORCACPot`, `GPRPot` and `EnginePot` returns the file behind a link.

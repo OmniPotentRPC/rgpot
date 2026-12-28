@@ -224,9 +224,9 @@ checksum = "460fbee9c2c2f33933d720630a6a0bac33ba7053db5344fac858d4b8952d77d5"
 
 [[package]]
 name = "dlpk"
-version = "0.1.5"
+version = "0.4.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "3cebd0cf4daf054b82db0150be17f8147c5d35a772da82bab380b0dab7ca08d4"
+checksum = "503a32bf50768101d25609707da323aa3a1c78328adf500989bb7d75a4f6acb0"
 dependencies = [
  "half",
  "ndarray",
@@ -234,9 +234,9 @@ dependencies = [
 
 [[package]]
 name = "eindir-core"
-version = "0.8.1"
+version = "0.11.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "37b2c15c07adbc9e24f961ea1542758d082da90664c36a0b017b12695681f875"
+checksum = "fb8047cc44c640e255a0ddaf11f3caa0c7afbad4833fd656db341eb95a00c062"
 dependencies = [
  "dlpk",
  "ndarray",
@@ -244,6 +244,7 @@ dependencies = [
  "rand",
  "rand_distr",
  "rayon",
+ "rgsafemath-core 0.11.0",
  "thiserror",
 ]
 
@@ -400,12 +401,13 @@ dependencies = [
 
 [[package]]
 name = "half"
-version = "2.4.1"
+version = "2.7.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "6dd08c532ae367adf81c312a4580bc67f1d0fe8bc9c460520283f4c0ff277888"
+checksum = "6ea2d84b969582b4b1864a92dc5d27cd2b77b622a8d79306834f1be5ba20d84b"
 dependencies = [
  "cfg-if",
  "crunchy",
+ "zerocopy",
 ]
 
 [[package]]
@@ -749,7 +751,7 @@ name = "rgpot-pair"
 version = "4.1.0"
 dependencies = [
  "cc",
- "rgsafemath-core",
+ "rgsafemath-core 0.10.1",
 ]
 
 [[package]]
@@ -757,6 +759,12 @@ name = "rgsafemath-core"
 version = "0.10.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "adaa1cf73a31e31035582646a96f2a1d1d6a71975c2aca62eb8f4d606b1bae0c"
+
+[[package]]
+name = "rgsafemath-core"
+version = "0.11.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "383f0e8e6700afd28e14858de57c75d8baad032df6379e163468e8bb26e898ba"
 
 [[package]]
 name = "rustix"
