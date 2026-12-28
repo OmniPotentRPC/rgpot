@@ -692,6 +692,16 @@ if(NOT RGPOT_RPC_CLIENT_ONLY)
         target_link_directories(
           rgpot_cuh2 PRIVATE ${CMAKE_Fortran_IMPLICIT_LINK_DIRECTORIES})
       endif()
+      # A static umbrella puts its neighbour objects into the plugin. Export
+      # only the names of the Windows .def file, so that this copy and its
+      # generation counter stay private: dyld merges exported inline
+      # functions with those of the host.
+      file(STRINGS CppCore/rgpot/fortran/rgpot_cuh2.def _rgpot_cuh2_exports
+           REGEX "^ +rgpot_")
+      foreach(name IN LISTS _rgpot_cuh2_exports)
+        string(STRIP "${name}" name)
+        target_link_options(rgpot_cuh2 PRIVATE "LINKER:-exported_symbol,_${name}")
+      endforeach()
       foreach(runtime IN LISTS CMAKE_Fortran_IMPLICIT_LINK_LIBRARIES)
         target_link_libraries(rgpot_cuh2 PRIVATE "${runtime}")
       endforeach()

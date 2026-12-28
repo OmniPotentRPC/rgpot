@@ -46092,6 +46092,9 @@ longer the number of steps.
 The Rust core test job of CI builds the linkcell library that the EAM table tests load.
 On macOS the C ABI stress test links the C++ library, the layout check reads mangled symbol names, and the EDIP test does not fuse the sum that it compares bit by bit.
 
+On macOS, `librgpot_cuh2` of a static CMake build exports only the entry points of the CuH2 potential.
+It also exported its private copy of the neighbour lists, which the loader could mix with the one of the host program.
+
 A Meson build on macOS with the Fortran potentials links `potserv`, the examples and the test programs again.
 It stopped with undefined symbols such as `vtable for rgpot::fortranpots::CuH2Pot`.
 
