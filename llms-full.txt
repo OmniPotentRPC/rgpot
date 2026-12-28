@@ -46097,6 +46097,9 @@ It stopped with undefined symbols such as `vtable for rgpot::fortranpots::CuH2Po
 
 The macOS wheel job of CI counts the Fortran kernels again. They are private symbols of librgpot now, and the job listed only the public ones.
 
+Calculator pages have individual link descriptions and a preview image.
+The documentation tests cover generated references and pages with their own images.
+
 The Rust coverage job installs the OpenMP library of its clang, which the linkcell build needs.
 
 The Tersoff test that compares thread settings runs once in the parallel test jobs, where five repeats took much of the test timeout under ThreadSanitizer.
