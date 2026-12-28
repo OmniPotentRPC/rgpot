@@ -53,7 +53,7 @@ No other name of the archive is exported: not the Rust standard library, and not
 the C ABI of =eindir-core=, which a Rust consumer links through its own
 dependency.
 A static =librgpot= leaves the archive to the consumer, which links it from
-=rgpot_dep=.
+=rgpot_dep=, or from =rgpot.pc= once rgpot is installed.
 The Meson test =abi_core_symbols= checks the archive itself, and
 =rgpot_so_exports= checks the exported set of the shared library: the baseline
 names, the count, and no Rust-mangled, =eindir_*=, =lc_*=, =minimage_*= or
