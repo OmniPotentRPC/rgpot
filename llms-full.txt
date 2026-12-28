@@ -42215,6 +42215,9 @@ dylib would hide, so the count of 79 does not describe that file.
 The leak checks still run.
 Library behaviour is unchanged.
 
+Calculator pages have individual link descriptions and a preview image.
+The documentation tests cover generated references and pages with their own images.
+
 The projected Langevin test comment names the timeout= atom in CppCore/tests/registry.txt, and meson scales that timeout when a sanitizer is on.
 
 The CppCore/tests/registry.txt comment for MdProjectedLangevinTest
