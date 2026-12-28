@@ -42126,6 +42126,8 @@ Library, CLI and crate behaviour are unchanged.
 The half-shell neighbour list compiles with floating-point contraction
 off, matching the other potential libraries.
 
+`LammpsPot` opens the new engine when a symbolic link in `engine_path` changes while the first library remains loaded.
+
 `rgpot.lammps.FixExternal` raises `ValueError` on a periodic LAMMPS box
 when `virial="auto"` and the potential reports `caps()["periodic"]` as
 false, for example `rgpot.LJClusterPot` or `rgpot.D3Pot`. Such a
