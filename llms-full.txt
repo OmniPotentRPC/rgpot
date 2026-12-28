@@ -46212,6 +46212,9 @@ The same holds for a program that was started with a relative path and changed i
 
 The Tersoff test that compares thread settings runs once in the parallel test jobs, where five repeats took much of the test timeout under ThreadSanitizer.
 
+The `rgpot-tsan` CI job builds rgpot with OpenMP and loads Archer, so ThreadSanitizer sees the parallel regions.
+It also runs six C++ test programs whose systems are large enough to put those regions on several threads.
+
 Three test files read the tutorial, the workflows and the type stub from the checkout, so they also pass in the wheel jobs.
 Each pull request that starts the Python jobs now runs the Python tests once from a copy of the folder that the wheel jobs use.
 
@@ -46679,6 +46682,12 @@ Under ThreadSanitizer, neither an uninstrumented `libgomp` nor a stock `libomp`
 annotates OpenMP barriers, so both report false races across sequential regions;
 an Archer-enabled `libomp` built with ThreadSanitizer support is needed instead
 of adding suppressions.
+The `rgpot-tsan` job installs that runtime from LLVM's `libomp` package and runs
+`tests/python` on four OpenMP threads.
+Before that, `.github/scripts/rgpot_tsan_native_tests.sh` runs six C++
+test programs, which put every OpenMP region that can take a team on several
+threads.
+The job fails when `librgpot` has no OpenMP runtime or Archer does not load.
 Under AddressSanitizer and LeakSanitizer, `libomp` retains a known 128-byte
 process-lifetime allocation in `___kmp_allocate_align`.
 The OpenMP test binaries compile the suppression from
