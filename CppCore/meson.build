@@ -1174,7 +1174,10 @@ if not get_option('with_rpc_client_only')
             meson.project_source_root() / 'rgpot-core/tests/c/stress_reject_lj.cc',
             include_directories: _incdirs,
             link_with: rgpot,
-            dependencies: rgpot_deps,
+            # A static librgpot leaves the C ABI of the crate to the archive.
+            dependencies: (
+                get_option('default_library') == 'static' ? rgpot_core_deps : []
+            ) + rgpot_deps,
         )
         test(
             'StressRejectCTest',
