@@ -21,6 +21,7 @@ Usage: check_installed_c_consumer.py SOURCE LIBDIR PREFIX BUILDDIR
 from __future__ import annotations
 
 import os
+import re
 import shlex
 import subprocess
 import sys
@@ -85,7 +86,9 @@ def main() -> int:
             for path in (prefix_arg, libdir_arg)
         )
         described = libdir / "pkgconfig" / "rgpot.pc"
-        if str(Path(build).resolve()) in described.read_text():
+        # The prefix may start with the name of the build directory.
+        tree = re.escape(str(Path(build).resolve())) + r"(?![\w.-])"
+        if re.search(tree, described.read_text()):
             print("rgpot.pc names the build tree", file=sys.stderr)
             failed += 1
         env = dict(os.environ)
