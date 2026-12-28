@@ -2,10 +2,8 @@
 #+TITLE: Usage & Adoption Statistics
 #+AUTHOR: Rohit Goswami
 
-Public, aggregate adoption and distribution metrics for ~rgpot~ are refreshed
-automatically each week from public registry and scholarly APIs.
-Machine-readable snapshot (including longitudinal history):
-[[https://rgpot.rgoswami.me/_static/stats.json][stats.json]].
+Public, aggregate adoption and distribution metrics for ~rgpot~ are refreshed automatically each week from public registry and scholarly APIs.
+Machine-readable snapshot (including longitudinal history): [[https://rgpot.rgoswami.me/_static/stats.json][stats.json]].
 
 #+begin_export rst
 .. note::
@@ -20,11 +18,11 @@ Machine-readable snapshot (including longitudinal history):
      - Value
      - Scope
    * - **Total Downloads**
-     - **26,693**
+     - **31,233**
      - crates.io + PyPI + GitHub
    * - **GitHub Community**
      - **4 stars | 2 forks**
-     - 29 releases (v3.7.1)
+     - 30 releases (v4.0.0)
    * - **Scholarly Citations**
      - **0**
      - 0 tracked DOI(s)
@@ -37,27 +35,22 @@ Machine-readable snapshot (including longitudinal history):
    :align: center
    :width: 100%
 
-   Cumulative tracked downloads as of 2026-12-21 UTC (updated weekly via GitHub Actions).
+   Cumulative tracked downloads as of 2026-12-28 UTC (updated weekly via GitHub Actions).
 #+end_export
 
 * Package Registries & Releases
 
 | Channel | Package / Artifact | Latest | Total Downloads | Recent / Notes |
 |---------+--------------------+--------+-----------------+----------------|
-| [[https://crates.io/crates/rgpot-core][crates.io]] | =rgpot-core= | =3.8.0= | 19,657 | 16,936 (90d), 24 versions |
-| [[https://pypi.org/project/rgpot/][PyPI]] | =rgpot= | =3.7.1= | 7,036 | 1,560 (30d), 21 releases |
-| [[https://github.com/OmniPotentRPC/rgpot/releases][GitHub Releases]] | =Release assets & installers= | =v3.7.1= | 0 | 29 tagged releases |
+| [[https://crates.io/crates/rgpot-core][crates.io]] | =rgpot-core= | =4.0.0= | 23,918 | 21,198 (90d), 25 versions |
+| [[https://pypi.org/project/rgpot/][PyPI]] | =rgpot= | =3.7.1= | 7,315 | 1,620 (30d), 21 releases |
+| [[https://github.com/OmniPotentRPC/rgpot/releases][GitHub Releases]] | =Release assets & installers= | =v4.0.0= | 0 | 30 tagged releases |
 
 * Documentation Traffic
 
-Documentation pages on =rgpot.rgoswami.me= use cookieless, privacy-respecting
-[[https://antics.turtletech.us/][Antics]] analytics.
-View the live read-only public dashboard:
-[[https://antics.turtletech.us][Antics public dashboard]].
+Documentation pages on =rgpot.rgoswami.me= use cookieless, privacy-respecting [[https://antics.turtletech.us/][Antics]] analytics. View the live read-only public dashboard: [[https://antics.turtletech.us][Antics public dashboard]].
 
 * Updating These Statistics
 
-This page and
-=docs/source/_static/stats.json= are regenerated automatically each week by =.github/workflows/update_stats.yml=
-using =TurtleTech-ehf/meerkat=.
-Last updated: *2026-12-21T14:48:56Z*.
+This page and =docs/source/_static/stats.json= are regenerated automatically each week by =.github/workflows/update_stats.yml= using =TurtleTech-ehf/meerkat=.
+Last updated: *2026-12-28T16:06:45Z*.
