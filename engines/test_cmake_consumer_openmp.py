@@ -8,6 +8,8 @@ compile if _OPENMP is defined. It runs and reads OMP_NUM_THREADS back
 through librgpot, which only an OpenMP librgpot does.
 The consumer names neither a C++ standard nor Highway, which rgpot is built
 with: the installed package brings both.
+A second consumer is a project in C alone, which has no C++ linker until the
+package asks for one.
 Exit 77 (skip) when CMake finds no OpenMP for rgpot. CMake records a miss as
 the value NOTFOUND, or as <variable>-NOTFOUND, in the cache, so those values
 do not count as a flag.
@@ -43,6 +45,27 @@ CONSUMER = r"""#include <cstdio>
 
 int main() {
   std::printf("pool %d\n", rgpot::poolThreads());
+  return 0;
+}
+"""
+
+C_CONSUMER_CMAKE = """cmake_minimum_required(VERSION 3.20)
+project(rgpot_cmake_c_consumer C)
+find_package(rgpot REQUIRED)
+add_executable(consumer consumer.c)
+target_link_libraries(consumer PRIVATE rgpot::rgpot)
+"""
+
+C_CONSUMER = r"""#include <rgpot/Gupta/gupta.h>
+#include <stdio.h>
+
+int main(void) {
+  const double x[6] = {0.0, 0.0, 0.0, 2.5, 0.0, 0.0};
+  const unsigned char slot[2] = {0, 0};
+  const double a = 0.1, xi = 1.2, p = 10.0, q = 2.5, r0 = 2.5;
+  double energy = 0.0, gradient[6];
+  rgpot_gupta(x, 2, slot, 1, &a, &xi, &p, &q, &r0, &energy, gradient);
+  printf("%.2f\n", energy);
   return 0;
 }
 """
@@ -188,6 +211,22 @@ def main() -> int:
         print(f"consumer: {ran.stdout.strip()}")
         if ran.returncode != 0 or _pool_lines(ran.stdout) != ["pool 3"]:
             print("consumer did not reach librgpot's OpenMP pool", file=sys.stderr)
+            return 1
+
+        src, cbuild = work / "c-consumer", work / "c-consumer-build"
+        src.mkdir()
+        (src / "CMakeLists.txt").write_text(C_CONSUMER_CMAKE)
+        (src / "consumer.c").write_text(C_CONSUMER)
+        prefix_path = f"-DCMAKE_PREFIX_PATH={prefix}"
+        configure = [cmake, "-S", str(src), "-B", str(cbuild), *gen, prefix_path]
+        if _checked(configure) is None:
+            return 1
+        if _checked([cmake, "--build", str(cbuild)]) is None:
+            return 1
+        ran = _run([str(cbuild / "consumer")], env=env)
+        print(f"C consumer: {ran.stdout.strip()}")
+        if ran.returncode != 0 or ran.stdout.strip() != "-2.20":
+            print("the C consumer got another energy", file=sys.stderr)
             return 1
     print("an installed static rgpot links its CMake consumer without -fopenmp")
     return 0

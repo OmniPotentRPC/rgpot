@@ -593,6 +593,7 @@ openmm_review_nve-constraints | core posix probe | custom timeout=180 | @engines
 optional_engine_install | tests core posix python toplevel | custom timeout=300 | @meson
 installed_sources | tests python toplevel | custom timeout=180 | @meson
 installed_run_paths | tests linux python toplevel | custom timeout=180 | @meson
+installed_c_consumer | tests core linux python toplevel rust_core probe | custom timeout=180 | @meson
 installed_sources_selftest | tests python | py CppCore/tests/test_installed_sources.py |
 neighbour_libs_selftest | tests python | py CppCore/tests/test_neighbour_libs.py |
 eigen_subproject_fallback | tests core posix python toplevel | custom timeout=300 | @meson

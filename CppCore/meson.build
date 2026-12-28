@@ -977,9 +977,9 @@ if not get_option('with_rpc_client_only')
         endforeach
     endif
     _rgpot_link_args += _dftd_hide_args
-    # The Rust archive's public object (meson.build). The archive stays on
-    # the link line for the other targets; rgpot_so_exports fails if the
-    # umbrella still pulls a member from it.
+    # The Rust archive's public object (meson.build). The archive is on the
+    # link line of the other targets only, through rgpot_core_deps;
+    # rgpot_so_exports fails if the umbrella has a member of it.
     _rgpot_core_obj = rgpot_core_public_obj
     _rgpot_srcs = []
     _rgpot_cpp_args = _args
@@ -1405,7 +1405,7 @@ if not get_option('with_rpc_client_only')
     # Subproject consumers (eOn's wrap fallback) take the umbrella through
     # this variable; pkg-config consumers get the same surface from
     # rgpot.pc.
-    _rgpot_consumer_deps = _deps_sans_core + fortran_rt_deps
+    _rgpot_consumer_deps = rgpot_core_deps + _deps_sans_core + fortran_rt_deps
     if _rpc_stack
         _rgpot_consumer_deps += [ptlrpc_hdr_dep]
     endif
@@ -1425,7 +1425,7 @@ if not get_option('with_rpc_client_only')
     # The same list built from the dependencies taken before OpenMP joined
     # _deps, so nothing has to be told apart by name afterwards. A static
     # librgpot still needs the runtime library on the consumer's link line.
-    _rgpot_consumer_deps_no_openmp = _deps_sans_openmp + fortran_rt_deps + rgpot_openmp_runtime_deps
+    _rgpot_consumer_deps_no_openmp = rgpot_core_deps + _deps_sans_openmp + fortran_rt_deps + rgpot_openmp_runtime_deps
     if _rpc_stack
         _rgpot_consumer_deps_no_openmp += [ptlrpc_hdr_dep]
     endif
@@ -1474,6 +1474,9 @@ if not get_option('with_rpc_client_only')
         )
     endif
 endif
+
+# librgpot and its archives are declared: what follows links the Rust core.
+_deps = rgpot_core_deps + _deps
 
 # Client-only (eOn with_rgpot): thin dlopen frontends without fat link deps.
 # XTB always; metatomic only when torch/metatomic are available to build the
@@ -4929,6 +4932,36 @@ if not meson.is_subproject()
             '-DRGPOT_HAS_CPMD_FRONTEND=TRUE',
         ]
     endif
+    # The C ABI of the Rust core: rgpot.h, the C++ handles over it, and the
+    # DLPack header it includes, which stays out of the way of a DLPack
+    # package in the same prefix.
+    _pc_subdirs = ['.']
+    if get_option('with_rust_core')
+        install_headers('../rgpot-core/include/rgpot.h')
+        install_headers(
+            '../rgpot-core/include/dlpack/dlpack.h',
+            subdir: 'rgpot/vendor/dlpack',
+        )
+        install_headers(
+            '../include/rgpot/PotentialHandle.hpp',
+            '../include/rgpot/c_api.hpp',
+            '../include/rgpot/eindir_abi.hpp',
+            '../include/rgpot/errors.hpp',
+            '../include/rgpot/rgpot.hpp',
+            '../include/rgpot/rpc_client.hpp',
+            '../include/rgpot/types.hpp',
+            subdir: 'rgpot',
+        )
+        _pc_subdirs += ['rgpot/vendor']
+        _pc_cflags += ['-DRGPOT_HAS_RUST_CORE']
+        if rpc_enabled
+            _pc_cflags += ['-DRGPOT_HAS_RPC=TRUE', '-DRGPOT_HAS_SCHEMA=TRUE']
+        endif
+        if rgpot_core_archive_installed
+            # After librgpot and before the libraries both need.
+            _pc_libs += ['-lrgpot_core']
+        endif
+    endif
     if (
         get_option('default_library') == 'static'
         or get_option('with_rpc_client_only')
@@ -4946,7 +4979,7 @@ if not meson.is_subproject()
         version: meson.project_version(),
         libraries: _pc_libs,
         requires: _pc_requires,
-        subdirs: ['.'],
+        subdirs: _pc_subdirs,
         extra_cflags: _pc_cflags,
         filebase: 'rgpot',
     )
