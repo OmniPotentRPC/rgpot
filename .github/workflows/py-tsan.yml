@@ -83,6 +83,25 @@ on:
         required: false
         type: string
         default: ""
+      openmp-threads:
+        description: >-
+          OMP_NUM_THREADS of the tests.
+          Empty, the default, installs no OpenMP runtime, and a package that
+          looks for one is built without it.
+          A positive integer installs clang's libomp before the build and
+          loads Archer, which tells ThreadSanitizer about OpenMP's barriers.
+          The job then fails when either library does not load.
+        required: false
+        type: string
+        default: ""
+      native-tests-script:
+        description: >-
+          Repo-relative script run after the package is installed and before
+          pytest, in each image whose native_tests is "true".
+          Empty, the default, runs none.
+        required: false
+        type: string
+        default: ""
 
 permissions:
   contents: read
@@ -131,6 +150,8 @@ jobs:
           PYTEST_ARGS: ${{ inputs.pytest-args }}
           RGPOT_LINKCELL_THREADS: ${{ inputs.linkcell-threads }}
           RGPOT_LINKCELL_SANITIZE: ${{ inputs.linkcell-sanitize }}
+          OPENMP_THREADS: ${{ inputs.openmp-threads }}
+          NATIVE_TESTS_SCRIPT: ${{ matrix.target.native_tests == 'true' && inputs.native-tests-script || '' }}
           IMAGE: ${{ matrix.target.image }}
           BUILD_NUMPY: ${{ matrix.target.build_numpy }}
           BOOTSTRAP_CPYTHON: ${{ matrix.target.bootstrap }}
@@ -333,6 +354,24 @@ jobs:
           if [ "${RGPOT_LINKCELL_SANITIZE:-}" = "thread" ]; then
             check_llvm_majors
           fi
+          case "${OPENMP_THREADS:-}" in
+            "") ;;
+            *[!0-9]*|0*)
+              echo "openmp-threads=${OPENMP_THREADS} is not a positive integer" >&2
+              exit 1
+              ;;
+            *)
+              # The images have clang without its omp.h, so a build that
+              # looks for OpenMP goes on without it and says nothing.
+              omp_major="$(read_clang_major "${CXX}")"
+              bash /src/ci/gha/apt-install.sh "libomp-${omp_major}-dev"
+              archer="/usr/lib/llvm-${omp_major}/lib/libarcher.so"
+              if [ ! -f "${archer}" ]; then
+                echo "libomp-${omp_major}-dev has no ${archer}" >&2
+                exit 1
+              fi
+              ;;
+          esac
           export PIP_BREAK_SYSTEM_PACKAGES=1
           if [ -n "${APT_PACKAGES}" ]; then
             # shellcheck disable=SC2086
@@ -456,8 +495,44 @@ jobs:
               fi
             done
           fi
+          if [ -n "${OPENMP_THREADS:-}" ]; then
+            export OMP_NUM_THREADS="${OPENMP_THREADS}"
+            export OMP_TOOL_LIBRARIES="${archer}"
+            # Four pytest threads with a team each share the runner's cores.
+            export KMP_BLOCKTIME=0
+            # libomp is not instrumented. Its calls of pthread_mutex_init and
+            # pthread_mutex_lock look like races of its own worker pool.
+            # Code that libomp runs for the package is still checked.
+            printf '\ncalled_from_lib:libomp.so\n' >> "${SUP}"
+          fi
           export OPENBLAS_NUM_THREADS=1
           export TSAN_OPTIONS="halt_on_error=1 allocator_may_return_null=1 suppressions=${SUP}"
+          if [ -n "${OPENMP_THREADS:-}" ]; then
+            "$PY" - << 'CHECK'
+          import ctypes
+          import importlib
+          import os
+
+
+          def loaded(stem):
+              with open("/proc/self/maps") as maps:
+                  paths = {line.split()[-1] for line in maps if ".so" in line}
+              found = [p for p in paths if os.path.basename(p).startswith(stem)]
+              if not found:
+                  raise SystemExit(f"{stem} is not loaded, so no OpenMP region is checked")
+              return found[0]
+
+
+          for name in os.environ["IMPORTS"].split(","):
+              importlib.import_module(name.strip())
+          # libomp loads its tool at the first call into it.
+          ctypes.CDLL(loaded("libomp.so")).omp_get_max_threads()
+          print("OpenMP runtime with", loaded("libarcher.so"))
+          CHECK
+          fi
+          if [ -n "${NATIVE_TESTS_SCRIPT:-}" ]; then
+            bash "/src/${NATIVE_TESTS_SCRIPT}"
+          fi
           mapfile -t extra_args < <("$PY" -c 'import os, shlex; [print(p) for p in shlex.split(os.environ.get("PYTEST_ARGS", ""))]')
           "$PY" -m pytest -s "/src/${PKG}/${TEST_PATH}" \
             --junitxml=/tsan-host/pytest-serial.xml \
@@ -485,6 +560,7 @@ jobs:
             -e APT_PACKAGES -e SETUP_SCRIPT -e PYTEST_ARGS -e BUILD_NUMPY -e BOOTSTRAP_CPYTHON \
             -e RGPOT_LINKCELL_THREADS \
             -e RGPOT_LINKCELL_SANITIZE \
+            -e OPENMP_THREADS -e NATIVE_TESTS_SCRIPT \
             -v "$GITHUB_WORKSPACE":/src \
             -v "${tsan_dir}":/tsan-host \
             -w /src \

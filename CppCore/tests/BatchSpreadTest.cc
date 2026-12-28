@@ -5,6 +5,7 @@
 // rest of the team idle. A batch of those systems has to spread across
 // the team and still match the one-thread bits.
 
+#include <algorithm>
 #include <array>
 #include <bit>
 #include <chrono>
@@ -13,6 +14,7 @@
 #include <cstdint>
 #include <sstream>
 #include <string>
+#include <utility>
 #include <vector>
 
 #if defined(_OPENMP)
@@ -23,7 +25,11 @@
 
 #include "RestoreEnv.hpp"
 #include "lsan_libomp.hpp"
+#include "rgpot/D2Pot/D2CpmdPot.hpp"
+#include "rgpot/D2Pot/D2Pot.hpp"
 #include "rgpot/LennardJones/LJPot.hpp"
+#include "rgpot/MEAM/MEAMPot.hpp"
+#include "rgpot/Models/ModelPots.hpp"
 #include "rgpot/Slices.hpp"
 #include "rgpot/StillingerWeber/SWSi.hpp"
 #include "rgpot/Tersoff/TersoffSiC.hpp"
@@ -315,6 +321,58 @@ TEST_CASE("small default-path batches match across thread counts", "[batch]") {
                                                      (s + 1) * kAtoms * 3)));
     }
   }
+}
+
+namespace {
+
+// One batch on one shared instance, on 1, 2 and 4 threads. Every worker
+// reads the same object, so this is the case a data race would show in.
+template <typename Pot> void requireSharedSpread(const char *name, Pot pot, int z) {
+  INFO(name);
+  REQUIRE(pot.caps().reentrancy == rgpot::Reentrancy::SharedInstance);
+  const std::vector<double> pos = makePositions(kSystems, kAtoms, 0.02);
+  const std::vector<int> species(kAtoms, z);
+  auto run = [&](const char *threads) {
+    rgpot::test_support::RestoreEnv env("OMP_NUM_THREADS");
+    env.set(threads);
+    Grad got;
+    got.gradient.assign(kSystems * kAtoms * 3, 0.0);
+    std::vector<rgpot::ForceInput> inputs;
+    std::vector<rgpot::ForceOut> outputs(kSystems);
+    for (std::size_t s = 0; s < kSystems; ++s) {
+      inputs.push_back(rgpot::ForceInput{.nAtoms = kAtoms,
+                                         .pos = pos.data() + s * kAtoms * 3,
+                                         .atmnrs = species.data(),
+                                         .box = kBox});
+      outputs[s].F = got.gradient.data() + s * kAtoms * 3;
+    }
+    const auto before = rgpot::teamsOpened();
+    pot.forceBatch(
+        rgpot::ForceBatch{.nSystems = kSystems, .in = inputs.data(), .out = outputs.data()});
+    got.teams = rgpot::teamsOpened() - before;
+    for (const rgpot::ForceOut &out : outputs) {
+      REQUIRE(std::isfinite(out.energy));
+      got.energy.push_back(out.energy);
+    }
+    return got;
+  };
+  const Grad one = run("1");
+  REQUIRE(std::any_of(one.gradient.begin(), one.gradient.end(),
+                      [](double g) { return g != 0.0; }));
+  requireTeams(one, run("2"));
+  requireTeams(one, run("4"));
+}
+
+} // namespace
+
+TEST_CASE("one shared instance serves a batch on any thread count", "[batch]") {
+  requireSharedSpread("D2", rgpot::D2Pot{}, 18);
+  requireSharedSpread("CPMD's D2", rgpot::D2CpmdPot{}, 18);
+  requireSharedSpread("LEPS", rgpot::LepsPot(rgpot::LepsSystem::HH2), 1);
+  const std::string data = "CppCore/tests/data/meam/";
+  rgpot::MEAMPot meam(rgpot::MEAMConfig{
+      .library = data + "library.meam", .parameters = data + "Ni.meam", .elements = {"Ni"}});
+  requireSharedSpread("MEAM", std::move(meam), 28);
 }
 
 TEST_CASE("batch spread stops at the in-system crossover", "[batch]") {
