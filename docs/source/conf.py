@@ -90,12 +90,12 @@ html_theme_options = {
                 },
                 {
                     "title": "rgmin",
-                    "url": "https://omnipotentrpc.github.io/rgmin",
+                    "url": "https://rgmin.rgoswami.me/",
                     "summary": "Local minimization over eindir objectives",
                 },
                 {
                     "title": "rgsaddle",
-                    "url": "https://omnipotentrpc.github.io/rgsaddle",
+                    "url": "https://rgsaddle.rgoswami.me/",
                     "summary": "Band and minimum-mode saddle mechanics over rgmin",
                 },
                 {
@@ -115,7 +115,7 @@ html_theme_options = {
                 },
                 {
                     "title": "linkcell",
-                    "url": "https://docs.rs/linkcell",
+                    "url": "https://linkcell.dseams.info/",
                     "summary": "Periodic linked-cell k-nearest neighbour search",
                 },
                 {
@@ -130,7 +130,7 @@ html_theme_options = {
                 },
                 {
                     "title": "readcon-ops",
-                    "url": "https://github.com/lode-org/readcon-ops",
+                    "url": "https://readcon-ops-docs.pages.dev/",
                     "summary": "Comparisons and rigid alignment of coordinate frames",
                 },
             ],
@@ -143,7 +143,7 @@ html_context = {
     "source_user": "OmniPotentRPC",
     "source_repo": "rgpot",
     "source_version": "main",
-    "source_docs_path": "/docs/source/",
+    "source_docs_path": "/docs/orgmode/",
 }
 
 html_sidebars = {
@@ -208,7 +208,17 @@ def _manual_preview(app, pagename, templatename, context, doctree):
     context["meta"] = meta
 
 
+def _link_org_chapter(app, pagename, templatename, context, doctree):
+    """Point the edit link at the chapter, omitting generated reference pages."""
+    from pathlib import Path
+
+    chapter = Path(app.srcdir).parent / "orgmode" / f"{pagename}.org"
+    if context.get("page_source_suffix"):
+        context["page_source_suffix"] = ".org" if chapter.is_file() else None
+
+
 def setup(app):
+    app.connect("html-page-context", _link_org_chapter)
     app.connect("html-page-context", _manual_preview, priority=620)
     from pygments.lexers.special import TextLexer
 
