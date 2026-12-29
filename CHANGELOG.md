@@ -13,6 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Packaging
 
+- The pure Python helper in `tools/aoti` prepares a temporary copy of a compiled model when its wrapper requests an executable stack. The original archive and the model weights stay unchanged.
 - The Meson source build can read the pinned arithmetic headers from a package cache with downloads disabled.
 
 ### Breaking
