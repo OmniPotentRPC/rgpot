@@ -3,7 +3,7 @@
 # exp_header_sha256 = 2d6c8da57df827f87b10fc1363c67c5a3734935e6ef11fa613c0a6f2041dbcb7
 [wrap-git]
 url = https://github.com/OmniPotentRPC/rgsafemath.git
-revision = ecc03ef67c874330b0f2af02264c5c28b82434c4
+revision = b40a072cdd70c7b7a49b1e115f525e7f11bb8848
 depth = 1
 
 [provide]
