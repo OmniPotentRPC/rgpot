@@ -529,20 +529,8 @@ jobs:
           meson compile -C bbdir
           meson test -C bbdir --print-errorlogs
 
-  # --- Stage 2a'': offline source-build rehearsal (conda-forge parity) ---
-  # Builds the `git archive` tree (tracked files, no .git, no checked-out wrap
-  # subprojects) under --wrap-mode=nodownload, so the default feature set is
-  # proven to need no subproject download.
-  #
-  # Scope: the Fortran pot kernels are in-tree (CppCore/rgpot/fortran), so this
-  # job builds them from the archived tree with no wrap involved. The linkcell
-  # and minimage headers are in-tree too
-  # (third_party/linkcell, third_party/minimage); the libraries the tests
-  # load are built before the archive is exported and are not part of the
-  # offline build. The other
-  # wraps stay unexercised by construction:
-  # eigen (with_eigen), xxhash (with_cache), potentials-schema (with_rpc),
-  # fmt (pure_lib).
+  # Linkcell and minimage supply the runtime libraries. Meson copies the
+  # pinned arithmetic source from its package cache into the archive tree.
   nodownload_rehearsal:
     name: offline tarball build (nodownload / ubuntu)
     needs: [prepare]
@@ -567,10 +555,13 @@ jobs:
           mkdir -p /tmp/rgpot-src
           git archive HEAD | tar -x -C /tmp/rgpot-src
           test ! -e /tmp/rgpot-src/.git
+          test ! -e /tmp/rgpot-src/subprojects/rgsafemath
+          bash scripts/vendor/cache_rgsafemath.sh "$RUNNER_TEMP/rgpot-cache"
       - name: Configure + build + test with --wrap-mode=nodownload
         shell: pixi run bash -e {0}
         run: |
           cd /tmp/rgpot-src
+          export MESON_PACKAGE_CACHE_DIR="$RUNNER_TEMP/rgpot-cache"
           meson setup bb \
             --wrap-mode=nodownload \
             -Dwith_tests=true \

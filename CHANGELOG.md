@@ -11,6 +11,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 [4.1.0]: https://github.com/OmniPotentRPC/rgpot/tree/v4.1.0
 
+### Packaging
+
+- The Meson source build can read the pinned arithmetic headers from a package cache with downloads disabled.
+
 ### Breaking
 
 - Programs built against the C interface of `rgpot-core` 4.0.0 (`rgpot.h`) must be built again for 4.1.0, and `rgpot_abi_compatible` refuses the stamp of the old build.

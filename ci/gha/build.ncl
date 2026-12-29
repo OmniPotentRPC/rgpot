@@ -168,6 +168,8 @@ let nodownload_export =
   # A conda-forge source build sees exactly this: tracked files, no .git, no
   # checked-out wrap subprojects.
   test ! -e /tmp/rgpot-src/.git
+  test ! -e /tmp/rgpot-src/subprojects/rgsafemath
+  bash scripts/vendor/cache_rgsafemath.sh "$RUNNER_TEMP/rgpot-cache"
 "%
   & { name = "Export tracked tree (git archive, no .git)" }
 in
@@ -175,6 +177,7 @@ in
 let nodownload_build_test =
   S.run_pixi m%"
   cd /tmp/rgpot-src
+  export MESON_PACKAGE_CACHE_DIR="$RUNNER_TEMP/rgpot-cache"
   meson setup bb \
     --wrap-mode=nodownload \
     -Dwith_tests=true \
@@ -342,14 +345,8 @@ in
         msys2_build_test,
       ],
     },
-    # Offline rehearsal for the conda-forge source build: configure, build and
-    # test the `git archive` tree with --wrap-mode=nodownload, so the default
-    # feature set is proven to need no wrap subproject.
-    #
-    # Scope: the Fortran pot kernels are in-tree (CppCore/rgpot/fortran), so
-    # this job builds them from the archived tree with no wrap involved. The
-    # wraps stay unexercised by construction:
-    # eigen (with_eigen), xxhash (with_cache), fmt (pure_lib).
+    # Linkcell and minimage supply the runtime libraries. Meson copies the
+    # pinned arithmetic source from its package cache into the archive tree.
     nodownload_rehearsal = {
       name = "offline tarball build (nodownload / ubuntu)",
       "runs-on" = P.ubuntu,

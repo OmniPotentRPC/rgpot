@@ -15,6 +15,15 @@ Both tables list every option the build files declare.
 Pass an option to =meson setup= as =-D<option>=<value>=.
 A =feature= option takes =enabled=, =disabled= or =auto=.
 
+For a source archive, run =bash scripts/vendor/cache_rgsafemath.sh DIR=
+in a connected checkout of the same release.
+Copy =DIR= to the build machine.
+Set =MESON_PACKAGE_CACHE_DIR= to its absolute path before
+=meson setup bb --wrap-mode=nodownload=.
+The cache holds the arithmetic source at the commit in
+=subprojects/rgsafemath.wrap=.
+The tests also need the linkcell and minimage libraries at run time.
+
 | Option | Type | Default | Description |
 |-|-|-|-|
 | =with_tests= | boolean | =false= | Build and register the C++ tests (=meson test=). |
