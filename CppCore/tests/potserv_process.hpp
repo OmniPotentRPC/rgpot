@@ -9,7 +9,6 @@
 #include <cstdlib>
 #include <filesystem>
 #include <string>
-#include <system_error>
 #include <thread>
 #include <vector>
 
@@ -22,6 +21,8 @@
 #include <unistd.h>
 
 #include <catch2/catch_all.hpp>
+
+#include "hide_beside.hpp"
 
 namespace rgpot::tests {
 
@@ -94,9 +95,7 @@ private:
     if (const char *env = std::getenv("RGPOT_POTSERV")) {
       return env;
     }
-    std::error_code ignored;
-    return std::filesystem::read_symlink("/proc/self/exe", ignored)
-               .parent_path() /
+    return std::filesystem::path(rgpot::test::executablePath()).parent_path() /
            "potserv";
   }
 

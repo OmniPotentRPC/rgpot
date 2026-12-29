@@ -46164,7 +46164,12 @@ towncrier marker.
 
 ## Unreleased
 
+Refreshed the weekly public adoption statistics.
+
 The test of the CH5 2008 jets compares them with the compiled surface again. Its stored forces and Hessian products come from a library whose forces have the unit of its energy.
+
+The Meson and CMake test jobs and the job that runs the tests under `OMP_THREAD_LIMIT` may take 45 minutes instead of 30.
+On a slow machine they were stopped although no test had failed.
 
 The installed CMake package works for a project in C alone with a static `rgpot`, which stopped at a missing OpenMP target. A program links a shared `rgpot` whose Highway was built with it; the package did not say where that library is, and the linker reported undefined `hwy` symbols.
 
@@ -46198,7 +46203,6 @@ A program links an installed static `librgpot` that was built with the Rust core
 The Linux jobs of CI run when GitHub has no Mac.
 They waited for a job that built `potctl` on Linux and on macOS, and were skipped when its macOS half got no machine.
 The macOS jobs now build `potctl` themselves.
-The job that runs the tests under `OMP_THREAD_LIMIT` may take 45 minutes instead of 30.
 
 The dual annealing test of the LJ7 tutorial skips under ThreadSanitizer, where it needs about as long as the test timeout allows.
 
@@ -46234,6 +46238,10 @@ Before, it looked there only when it was started with a path, so its first neigh
 The same holds for a program that was started with a relative path and changed its directory before the first search.
 
 The Tersoff test that compares thread settings runs once in the parallel test jobs, where five repeats took much of the test timeout under ThreadSanitizer.
+
+The Meson test `RpcClientBatchTest` runs on macOS.
+It looked for `potserv` through `/proc/self/exe`, which only Linux has.
+The tests of ORCA and of the dxtb engine no longer need `/proc` either.
 
 The `rgpot-tsan` CI job builds rgpot with OpenMP and loads Archer, so ThreadSanitizer sees the parallel regions.
 It also runs six C++ test programs whose systems are large enough to put those regions on several threads.
@@ -46284,9 +46292,9 @@ Machine-readable snapshot (including longitudinal history):
 
 | Channel | Package / Artifact | Latest | Total Downloads | Recent / Notes |
 |---------|--------------------|--------|-----------------|----------------|
-| [crates.io](https://crates.io/crates/rgpot-core) | `rgpot-core` | `3.8.0` | 19,657 | 16,936 (90d), 24 versions |
-| [PyPI](https://pypi.org/project/rgpot/) | `rgpot` | `3.7.1` | 7,036 | 1,560 (30d), 21 releases |
-| [GitHub Releases](https://github.com/OmniPotentRPC/rgpot/releases) | `Release assets & installers` | `v3.7.1` | 0 | 29 tagged releases |
+| [crates.io](https://crates.io/crates/rgpot-core) | `rgpot-core` | `4.0.0` | 23,918 | 21,198 (90d), 25 versions |
+| [PyPI](https://pypi.org/project/rgpot/) | `rgpot` | `3.7.1` | 7,315 | 1,620 (30d), 21 releases |
+| [GitHub Releases](https://github.com/OmniPotentRPC/rgpot/releases) | `Release assets & installers` | `v4.0.0` | 0 | 30 tagged releases |
 
 ## Documentation Traffic
 
@@ -46300,7 +46308,7 @@ View the live read-only public dashboard:
 This page and
 `docs/source/_static/stats.json` are regenerated automatically each week by `.github/workflows/update_stats.yml`
 using `TurtleTech-ehf/meerkat`.
-Last updated: *2026-12-21T14:48:56Z*.
+Last updated: *2026-12-28T16:06:45Z*.
 
 ---
 
