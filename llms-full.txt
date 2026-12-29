@@ -31967,6 +31967,7 @@ eval "$(potctl ci darwin-env [--force] [--conda-prefix DIR] [--sdkroot DIR])"
   while keeping the conda search paths on macOS under pixi, and a no-op on
   Linux.
   Meson then takes `$POTCTL_MESON_EXTRA`.
+  It also gives each program the run path of the conda `lib` directory.
   The build commands below apply the same plan themselves.
 - Errors :: none beyond a failure to read the environment.
 
@@ -46217,6 +46218,9 @@ longer the number of steps.
 
 The Rust core test job of CI builds the linkcell library that the EAM table tests load.
 On macOS the C ABI stress test links the C++ library, the layout check reads mangled symbol names, and the EDIP test does not fuse the sum that it compares bit by bit.
+
+On macOS, `potctl` gives every Meson program the run path of the pixi libraries.
+`MinImageIsaVariants` and `nlist_rust` no longer fail on a Mac with System Integrity Protection, which drops `DYLD_*` when a test starts through `/bin/sh`.
 
 The macOS wheel job of CI counts the Fortran kernels again. They are private symbols of librgpot now, and the job listed only the public ones.
 
