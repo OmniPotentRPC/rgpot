@@ -4,11 +4,14 @@
 //! rounding live in the C sources next to this crate. Callers pass one
 //! contiguous coordinate buffer.
 
-// The C cluster walk and the scalar Rust pair must use the same exponential.
+// The C cluster walk and the scalar Rust pair must use the same exponential. The
+// slice function returns the bits of `exp_certified` for each element.
 // SAFETY: only this crate defines the symbol, with the prototype in cambridge_morse.c.
 #[unsafe(no_mangle)]
-extern "C" fn rgpot_pair_morse_exp(x: f64) -> f64 {
-    rgsafemath_core::exp_certified(x)
+unsafe extern "C" fn rgpot_pair_morse_exp(values: *mut f64, count: usize) {
+    // SAFETY: the kernel passes `count` initialised elements of its own array.
+    let values = unsafe { std::slice::from_raw_parts_mut(values, count) };
+    rgsafemath_core::elem::exp_certified_slice_inplace(values);
 }
 
 unsafe extern "C" {
@@ -177,7 +180,7 @@ mod tests {
             return;
         }
 
-        for n in [2, 9, 31] {
+        for n in [2, 9, 31, 80] {
             let positions: Vec<f64> = (0..n)
                 .flat_map(|i| {
                     let i = i as f64;
@@ -205,7 +208,8 @@ mod tests {
                     avx2_gradient.as_mut_ptr(),
                 );
             }
-            compare_outputs(scalar_energy, &scalar_gradient, avx2_energy, &avx2_gradient);
+            assert_eq!(bits(&[scalar_energy]), bits(&[avx2_energy]));
+            assert_eq!(bits(&scalar_gradient), bits(&avx2_gradient));
 
             scalar_gradient.fill(0.0);
             avx2_gradient.fill(0.0);
@@ -262,6 +266,50 @@ mod tests {
                 );
             }
             compare_outputs(scalar_energy, &scalar_gradient, avx2_energy, &avx2_gradient);
+        }
+    }
+
+    fn bits(values: &[f64]) -> Vec<u64> {
+        values.iter().map(|value| value.to_bits()).collect()
+    }
+
+    /// The kernel computes the pairs of an atom in blocks and must return the
+    /// bits of a walk that adds one pair after the other.
+    #[test]
+    fn morse_cluster_matches_the_pair_by_pair_walk_bitwise() {
+        use rgsafemath_core::eft::exact_fma_ro as fma;
+        for n in [0, 1, 2, 5, 32, 33, 34, 65, 80, 150] {
+            let mut x: Vec<f64> = (0..3 * n)
+                .map(|k| 1.1 * (n as f64).cbrt() * (0.5 + 0.5 * (k as f64 * 12.9898).sin()))
+                .collect();
+            if n > 32 {
+                // A coincident pair in the middle of a block adds nothing.
+                x.copy_within(9..12, 60);
+            }
+            let mut want = vec![0.0; 3 * n];
+            let mut want_energy = 0.0;
+            for i in 0..n {
+                for j in i + 1..n {
+                    let d: [f64; 3] = std::array::from_fn(|k| x[3 * i + k] - x[3 * j + k]);
+                    let r2 = d[0] * d[0] + d[1] * d[1] + d[2] * d[2];
+                    if r2 <= 0.0 {
+                        continue;
+                    }
+                    let r = r2.sqrt();
+                    let a = rgsafemath_core::exp_certified(6.0 * (1.0 - r));
+                    want_energy += a * (a - 2.0);
+                    let coef = 2.0 * 6.0 * (a - a * a) / r;
+                    for k in 0..3 {
+                        want[3 * i + k] = fma(coef, d[k], want[3 * i + k]);
+                        want[3 * j + k] = fma(-coef, d[k], want[3 * j + k]);
+                    }
+                }
+            }
+            let mut energy = 1.0;
+            let mut gradient = vec![1.0; 3 * n];
+            cambridge_morse(&x, 6.0, &mut energy, &mut gradient);
+            assert_eq!(bits(&[energy]), bits(&[want_energy]), "energy, {n} atoms");
+            assert_eq!(bits(&gradient), bits(&want), "forces, {n} atoms");
         }
     }
 

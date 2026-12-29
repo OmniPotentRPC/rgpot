@@ -3,14 +3,24 @@
 #include <math.h>
 
 #include "../cpu_features.h"
+#include "morse_fma.h"
+
+#define RGPOT_MORSE_BLOCK 32
 
 /* A crate build already links the Rust core. A native-only consumer
  * gets the matching inline implementation from the pinned header. */
 #ifdef RGPOT_PAIR_CRATE
-RGPOT_HIDDEN double rgpot_pair_morse_exp(double);
+RGPOT_HIDDEN void rgpot_pair_morse_exp(double *, size_t);
 #else
 #include <rgsafemath_exp.h>
-#define rgpot_pair_morse_exp rgsafemath_exp_scalar
+/* A macro, because the flatten of Clang reaches direct calls alone. */
+#define rgpot_pair_morse_exp(values, count)                                    \
+  do {                                                                         \
+    size_t at;                                                                 \
+    for (at = 0; at < (count); at++) {                                         \
+      (values)[at] = rgsafemath_exp_scalar((values)[at]);                      \
+    }                                                                          \
+  } while (0)
 #endif
 
 // The AVX2 clones and their CPU probe are x86 only. Other targets build the
@@ -18,10 +28,12 @@ RGPOT_HIDDEN double rgpot_pair_morse_exp(double);
 // The clones stay static and reached only behind rgpot_have_avx2_fma(): the ISA
 // audit accepts their AVX only after proving that from the library.
 
+#define RGPOT_MORSE_FMA rgpot_morse_fma
 static void morse_scalar(const double *x, size_t n, double rho, double *energy,
                          double *gradient) {
 #include "cambridge_morse_body.inc"
 }
+#undef RGPOT_MORSE_FMA
 
 static void lj_scalar(const double *x, size_t n, double *energy,
                       double *gradient) {
@@ -29,11 +41,15 @@ static void lj_scalar(const double *x, size_t n, double *energy,
 }
 
 #ifdef RGPOT_AVX2_CLONE
-RGPOT_TARGET_AVX2
+// Without flatten the exponential stays a function of the generic target, where
+// each fma is a call into the C library.
+#define RGPOT_MORSE_FMA fma
+RGPOT_TARGET_AVX2 __attribute__((flatten))
 static void morse_avx2(const double *x, size_t n, double rho, double *energy,
                        double *gradient) {
 #include "cambridge_morse_body.inc"
 }
+#undef RGPOT_MORSE_FMA
 
 RGPOT_TARGET_AVX2
 static void lj_avx2(const double *x, size_t n, double *energy,
