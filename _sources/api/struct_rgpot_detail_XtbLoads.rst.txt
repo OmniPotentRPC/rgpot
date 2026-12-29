@@ -1,0 +1,22 @@
+.. index:: pair: struct; rgpot::detail::XtbLoads
+.. _doxid-structrgpot_1_1detail_1_1_xtb_loads:
+
+struct rgpot::detail::XtbLoads
+==============================
+
+.. toctree::
+	:hidden:
+
+
+
+
+.. ref-code-block:: cpp
+	:class: doxyrest-overview-code-block
+
+	
+	struct XtbLoads {
+		// fields
+	
+		std::mutex :target:`mutex<doxid-structrgpot_1_1detail_1_1_xtb_loads_1ab7c3ff351b6b53701149d086d8a54777>`;
+		bool :target:`gfn0<doxid-structrgpot_1_1detail_1_1_xtb_loads_1a6bb7bec9cb09285ceb7d441aad74a841>` = false;
+	};

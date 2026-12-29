@@ -25,6 +25,7 @@ Parameters for the shifted 12-6 Lennard-Jones potential. :ref:`More...<details-s
 		double :ref:`cutoff<doxid-structrgpot_1_1_l_j_config_1a25c0700f7ef1103c0f28bdba3229384d>` = 15.0;
 		double :ref:`psi<doxid-structrgpot_1_1_l_j_config_1a6d1cbb56642a64db5d630e7998ff370d>` = 1.0;
 		double :ref:`switch_width<doxid-structrgpot_1_1_l_j_config_1a967c7adc35528cafea6aabad6541cf9a>` = 0.0;
+		bool :ref:`tail_correction<doxid-structrgpot_1_1_l_j_config_1a82ff597e0396965a79978febb86941fb>` = false;
 	};
 .. _details-structrgpot_1_1_l_j_config:
 
@@ -77,4 +78,14 @@ Zero-crossing distance (Angstrom).
 	double switch_width = 0.0
 
 Width (Angstrom) of the C^2 quintic switch (:ref:`PairSwitch.hpp <doxid-_pair_switch_8hpp_source>`) that takes each pair term to zero over [cutoff - switch_width, cutoff]. 0 keeps the shifted truncation, whose force jumps at the cutoff.
+
+.. index:: pair: variable; tail_correction
+.. _doxid-structrgpot_1_1_l_j_config_1a82ff597e0396965a79978febb86941fb:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	bool tail_correction = false
+
+Add the analytic continuum long-range tail correction to the energy, the Cauchy stress and the per-atom outputs of ``forceImpl`` and ``forcePerAtom`` on a fully periodic cell. It assumes a uniform fluid (g(r) = 1) from ``cutoff`` - ``switch_width`` outward, and turns the shift off (Allen and Tildesley; LAMMPS ``pair_modify tail yes``; OpenMM ``setUseDispersionCorrection``). With a switch, the correction also adds back the part of the bare 12-6 term that the switch removes inside [cutoff - switch_width, cutoff], so the corrected result approximates the untruncated, unswitched fluid. The constructor then throws ``std::invalid_argument`` unless ``switch_width`` <``cutoff``. Because the tail correction depends on the global cell volume and total atom count, ``locality()`` reports no finite range and ``densityStage`` / ``forceStage`` throw ``std::invalid_argument`` when ``tail_correction`` is enabled.
 

@@ -1,0 +1,72 @@
+.. index:: pair: class; rgpot::nlist::ClosedInput
+.. _doxid-classrgpot_1_1nlist_1_1_closed_input:
+
+class rgpot::nlist::ClosedInput
+===============================
+
+.. toctree::
+	:hidden:
+
+Overview
+~~~~~~~~
+
+*in* with every open cell vector closed. :ref:`More...<details-classrgpot_1_1nlist_1_1_closed_input>`
+
+
+.. ref-code-block:: cpp
+	:class: doxyrest-overview-code-block
+
+	#include <ClosedInput.hpp>
+	
+	class ClosedInput {
+	public:
+		// construction
+	
+		:ref:`ClosedInput<doxid-classrgpot_1_1nlist_1_1_closed_input_1a7d7b99c62e347d2784a1e65fb24e805c>`(const :ref:`ForceInput<doxid-structrgpot_1_1_force_input>`& in, double range);
+		:target:`ClosedInput<doxid-classrgpot_1_1nlist_1_1_closed_input_1adf9eb8d30b847576670ccb031afcd0bf>`(const ClosedInput&);
+
+		// methods
+	
+		:ref:`ClosedInput<doxid-classrgpot_1_1nlist_1_1_closed_input_1a7d7b99c62e347d2784a1e65fb24e805c>`& :target:`operator=<doxid-classrgpot_1_1nlist_1_1_closed_input_1a58698744dfcd1cb3a61277002a76f086>`(const :ref:`ClosedInput<doxid-classrgpot_1_1nlist_1_1_closed_input_1a7d7b99c62e347d2784a1e65fb24e805c>`&);
+		const :ref:`ForceInput<doxid-structrgpot_1_1_force_input>`& :target:`get<doxid-classrgpot_1_1nlist_1_1_closed_input_1a00d85e30d39605dd576814e7b66ccb30>`() const;
+		bool :ref:`changed<doxid-classrgpot_1_1nlist_1_1_closed_input_1a0fdec95c553368c1829b1fbf3d228371>`() const;
+	};
+.. _details-classrgpot_1_1nlist_1_1_closed_input:
+
+Detailed Documentation
+~~~~~~~~~~~~~~~~~~~~~~
+
+*in* with every open cell vector closed.
+
+A cell vector of length zero is an open direction. A cell with one or two of them has no volume, so no face spacing says which images a kernel has to sum. :ref:`closedCell() <doxid-namespacergpot_1_1nlist_1ac4fb2bea1c3d0cd45ddc6f964ee50b56>` puts a vector in place of each that no interaction crosses, and the kernel sums the images along the others as in any cell.
+
+A cell with three nonzero vectors stays as it is, and so does a cell of zeros, for which each kernel has its own answer. A slab and a wire have no volume to divide a virial by, so their call asks for no stress. A kernel that writes a stress without being asked clears it when :ref:`changed() <doxid-classrgpot_1_1nlist_1_1_closed_input_1a0fdec95c553368c1829b1fbf3d228371>` is true.
+
+One atom in a cell whose vectors overflow or are not finite stays with the kernel too: the pair kernels answer it, and refuse two atoms there.
+
+Construction
+------------
+
+.. index:: pair: function; ClosedInput
+.. _doxid-classrgpot_1_1nlist_1_1_closed_input_1a7d7b99c62e347d2784a1e65fb24e805c:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	ClosedInput(const :ref:`ForceInput<doxid-structrgpot_1_1_force_input>`& in, double range)
+
+*range* is the distance beyond which two atoms do not interact, in Angstrom.
+
+Methods
+-------
+
+.. index:: pair: function; changed
+.. _doxid-classrgpot_1_1nlist_1_1_closed_input_1a0fdec95c553368c1829b1fbf3d228371:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	bool changed() const
+
+True for a slab or a wire, whose cell get() has closed.
+

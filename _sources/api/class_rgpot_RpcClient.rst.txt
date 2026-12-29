@@ -29,10 +29,13 @@ Move-only RAII wrapper around ``rgpot_rpc_client_t``. :ref:`More...<details-clas
 
 		// methods
 	
-		RpcClient& :ref:`operator=<doxid-classrgpot_1_1_rpc_client_1ac4438fab8ec203ab317a6e0152ef8ccf>`(RpcClient&& other);
-		RpcClient& :target:`operator=<doxid-classrgpot_1_1_rpc_client_1a777abf4c8dcf786c6496ba7277a1b1e0>`(const RpcClient&);
+		:ref:`RpcClient<doxid-classrgpot_1_1_rpc_client_1a91d2c1f60877e3da463777057fa99a50>`& :ref:`operator=<doxid-classrgpot_1_1_rpc_client_1ac4438fab8ec203ab317a6e0152ef8ccf>`(:ref:`RpcClient<doxid-classrgpot_1_1_rpc_client_1a91d2c1f60877e3da463777057fa99a50>`&& other);
+		:ref:`RpcClient<doxid-classrgpot_1_1_rpc_client_1a91d2c1f60877e3da463777057fa99a50>`& :target:`operator=<doxid-classrgpot_1_1_rpc_client_1a777abf4c8dcf786c6496ba7277a1b1e0>`(const :ref:`RpcClient<doxid-classrgpot_1_1_rpc_client_1a91d2c1f60877e3da463777057fa99a50>`&);
 		void :ref:`select_orbitals<doxid-classrgpot_1_1_rpc_client_1aefa584f7546c6a2859aa3e14f05ef5f0>`(std::int64_t key);
 		:ref:`CalcResult<doxid-classrgpot_1_1_calc_result>` :ref:`calculate<doxid-classrgpot_1_1_rpc_client_1abebb894e15d2b276c0f12e96ecdb12b8>`(const :ref:`InputSpec<doxid-classrgpot_1_1_input_spec>`& input);
+		std::vector<:ref:`CalcResult<doxid-classrgpot_1_1_calc_result>`> :ref:`calculate_batch<doxid-classrgpot_1_1_rpc_client_1addca47a64e13ee515ca831655ee6245c>`(const std::vector<:ref:`InputSpec<doxid-classrgpot_1_1_input_spec>`>& inputs);
+		std::vector<double> :ref:`calculate_hvp_batch<doxid-classrgpot_1_1_rpc_client_1a9620cabfe571fa32412f807a1a315597>`(const std::vector<:ref:`InputSpec<doxid-classrgpot_1_1_input_spec>`>& inputs, const std::vector<double>& directions);
+		static std::string :ref:`engine_message<doxid-classrgpot_1_1_rpc_client_1aea7210accd16fc4812cfa25ea6b2f275>`(std::size_t geometry = 0);
 	};
 .. _details-classrgpot_1_1_rpc_client:
 
@@ -41,7 +44,7 @@ Detailed Documentation
 
 Move-only RAII wrapper around ``rgpot_rpc_client_t``.
 
-Owns an opaque RPC client handle allocated by the Rust core. The connection is established during construction and torn down on destruction via ``rgpot_rpc_client_free()``. The class is non-copyable; move semantics transfer ownership of the connection.
+Owns an opaque RPC client handle allocated by the Rust core. The first calculation opens a connection, later ones use it again, and one that finds it closed opens a new one. Destruction closes it via ``rgpot_rpc_client_free()``. Several threads may call one client at the same time. The class is non-copyable; move semantics transfer ownership of the connection.
 
 Construction
 ------------
@@ -54,9 +57,9 @@ Construction
 
 	RpcClient(const std::string& host, uint16_t port)
 
-Connect to a remote rgpot server.
+Create a client of a remote rgpot server.
 
-Calls ``rgpot_rpc_client_new()`` and throws on failure.
+Calls ``rgpot_rpc_client_new()`` and throws on failure. It does not connect: a server that cannot be reached fails the first calculation.
 
 
 
@@ -78,7 +81,7 @@ Calls ``rgpot_rpc_client_new()`` and throws on failure.
 	*
 		- :ref:`rgpot::Error <doxid-classrgpot_1_1_error>`
 
-		- if the connection cannot be established.
+		- if the client cannot be created.
 
 .. index:: pair: function; RpcClient
 .. _doxid-classrgpot_1_1_rpc_client_1ae96fdbccb49cb8c5511b9c760128f517:
@@ -121,7 +124,7 @@ Methods
 .. ref-code-block:: cpp
 	:class: doxyrest-title-code-block
 
-	RpcClient& operator=(RpcClient&& other)
+	:ref:`RpcClient<doxid-classrgpot_1_1_rpc_client_1a91d2c1f60877e3da463777057fa99a50>`& operator=(:ref:`RpcClient<doxid-classrgpot_1_1_rpc_client_1a91d2c1f60877e3da463777057fa99a50>`&& other)
 
 Move assignment — releases current connection, transfers ownership.
 
@@ -187,4 +190,105 @@ Serialises the input via Cap'n Proto, sends the request to the server, and deser
 .. rubric:: Returns:
 
 A ``:ref:`CalcResult <doxid-classrgpot_1_1_calc_result>``` containing energy, variance, and forces.
+
+.. index:: pair: function; calculate_batch
+.. _doxid-classrgpot_1_1_rpc_client_1addca47a64e13ee515ca831655ee6245c:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	std::vector<:ref:`CalcResult<doxid-classrgpot_1_1_calc_result>`> calculate_batch(const std::vector<:ref:`InputSpec<doxid-classrgpot_1_1_input_spec>`>& inputs)
+
+Calculate many geometries in one call.
+
+The requests go to the server without waiting for the replies before them, so many cheap calculations pay for one round trip. Any server that serves ``:ref:`calculate() <doxid-classrgpot_1_1_rpc_client_1abebb894e15d2b276c0f12e96ecdb12b8>``` serves a batch.
+
+
+
+.. rubric:: Parameters:
+
+.. list-table::
+	:widths: 20 80
+
+	*
+		- inputs
+
+		- The atomic configurations, which may differ in size.
+
+	*
+		- :ref:`rgpot::Error <doxid-classrgpot_1_1_error>`
+
+		- on RPC transport or server-side failure. The message names the first configuration that failed, counted from 0.
+
+
+
+.. rubric:: Returns:
+
+One ``:ref:`CalcResult <doxid-classrgpot_1_1_calc_result>``` for each input, in the same order.
+
+.. index:: pair: function; calculate_hvp_batch
+.. _doxid-classrgpot_1_1_rpc_client_1a9620cabfe571fa32412f807a1a315597:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	std::vector<double> calculate_hvp_batch(const std::vector<:ref:`InputSpec<doxid-classrgpot_1_1_input_spec>`>& inputs, const std::vector<double>& directions)
+
+Compute many analytic Hessian-vector products in one call.
+
+
+
+.. rubric:: Parameters:
+
+.. list-table::
+	:widths: 20 80
+
+	*
+		- inputs
+
+		- One atomic configuration for each product.
+
+	*
+		- directions
+
+		- One direction for each input, one after the other, with three values for each atom.
+
+	*
+		- :ref:`rgpot::Error <doxid-classrgpot_1_1_error>`
+
+		- when the sizes disagree, the server offers no analytic product, or the transport or the server fails.
+
+
+
+.. rubric:: Returns:
+
+The products in the order of ``directions``.
+
+.. index:: pair: function; engine_message
+.. _doxid-classrgpot_1_1_rpc_client_1aea7210accd16fc4812cfa25ea6b2f275:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	static std::string engine_message(std::size_t geometry = 0)
+
+What an engine library said with a result of the last calculation that this thread made through an ``:ref:`RpcClient <doxid-classrgpot_1_1_rpc_client>```.
+
+
+
+.. rubric:: Parameters:
+
+.. list-table::
+	:widths: 20 80
+
+	*
+		- geometry
+
+		- Index of the input in a batch, 0 for a single calculation.
+
+
+
+.. rubric:: Returns:
+
+One line ``<engine>: <message>`` for each message. Empty when the engine said nothing, when the server is too old to tell and after a calculation that failed.
 

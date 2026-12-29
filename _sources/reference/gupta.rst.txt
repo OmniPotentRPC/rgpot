@@ -1,3 +1,5 @@
+.. Written by meerkat from gupta.org
+
 
 
 Gupta and reduced cluster kernels
@@ -152,10 +154,10 @@ Errors
     A null return from that ``realloc`` leaves the pair buffer and its capacity
     unchanged and keeps the density capacity already stored, including a growth
     from this call.
-    Either failure sets ``\*energy`` to ``+INFINITY``, zeroes the 3 n entries of
+    Either failure sets ``*energy`` to ``+INFINITY``, zeroes the 3 n entries of
     ``gradient`` and returns before a coordinate is read.
     The outputs are those of a coincident pair.
-    The first pair with ``r2 <= 0.0`` sets ``\*energy`` to ``+INFINITY`` and returns.
+    The first pair with ``r2 <= 0.0`` sets ``*energy`` to ``+INFINITY`` and returns.
     The gradient is left at the zeros written before that pair, and later pairs
     are not visited.
     Atoms 0 and 1 coincident and atom 2 ``NaN`` therefore give ``+INFINITY`` and a

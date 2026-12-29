@@ -1,0 +1,36 @@
+.. index:: pair: class; PooledPotImpl
+.. _doxid-class_pooled_pot_impl:
+
+class PooledPotImpl
+===================
+
+.. toctree::
+	:hidden:
+
+One client's view of the instances that serve the calls of every client.
+
+
+.. ref-code-block:: cpp
+	:class: doxyrest-overview-code-block
+
+	
+	class PooledPotImpl: public Potential::Server {
+	public:
+		// typedefs
+	
+		typedef :ref:`rgpot::rpc::InstancePool<doxid-classrgpot_1_1rpc_1_1_instance_pool>`<:ref:`GenericPotImpl<doxid-class_generic_pot_impl>`> :target:`Pool<doxid-class_pooled_pot_impl_1a3664c155b53a8451ba2aaff5107b17f8>`;
+
+		// construction
+	
+		:target:`PooledPotImpl<doxid-class_pooled_pot_impl_1ade02360a78ab3908b9d7f85754c751a1>`(Pool& pool);
+		:target:`~PooledPotImpl<doxid-class_pooled_pot_impl_1adc953a363e89aa57476369b59d03b2f9>`();
+
+		// methods
+	
+		kj::Promise<void> :target:`calculate<doxid-class_pooled_pot_impl_1ad85f34e3b3e559cf3ed53e7f50b6c20e>`(CalculateContext context);
+		kj::Promise<void> :target:`calculateStress<doxid-class_pooled_pot_impl_1ae6957ec61c265318cd8395002dccc7a9>`(CalculateStressContext context);
+		kj::Promise<void> :target:`calculateHvp<doxid-class_pooled_pot_impl_1ad9b33a8b3676bfc34089e00055f5af08>`(CalculateHvpContext context);
+		kj::Promise<void> :target:`calculateHessian<doxid-class_pooled_pot_impl_1ab0cbd9008227ee919da07a3ec43761b1>`(CalculateHessianContext context);
+		kj::Promise<void> :target:`getCapabilities<doxid-class_pooled_pot_impl_1a311f4c96db5c6315a86b0a3dca603918>`(GetCapabilitiesContext context);
+		kj::Promise<void> :target:`configure<doxid-class_pooled_pot_impl_1a05cf6bf63104f5a81f09b705aaf86368>`(ConfigureContext context);
+	};

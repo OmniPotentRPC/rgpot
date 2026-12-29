@@ -1,0 +1,23 @@
+.. index:: pair: class; rgpot::Gfn2AfterGfn0
+.. _doxid-classrgpot_1_1_gfn2_after_gfn0:
+
+class rgpot::Gfn2AfterGfn0
+==========================
+
+.. toctree::
+	:hidden:
+
+GFN2-xTB was asked for after GFN0-xTB in one process, with an xtb before 6.8.0. Such an xtb would return a shifted energy.
+
+
+.. ref-code-block:: cpp
+	:class: doxyrest-overview-code-block
+
+	#include <XTBConfig.hpp>
+	
+	class Gfn2AfterGfn0: public std::runtime_error {
+	public:
+		// construction
+	
+		:target:`Gfn2AfterGfn0<doxid-classrgpot_1_1_gfn2_after_gfn0_1ab984847d9327e521e7a532744817350d>`();
+	};

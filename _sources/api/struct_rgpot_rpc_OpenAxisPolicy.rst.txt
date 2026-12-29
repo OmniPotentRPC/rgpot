@@ -1,0 +1,56 @@
+.. index:: pair: struct; rgpot::rpc::OpenAxisPolicy
+.. _doxid-structrgpot_1_1rpc_1_1_open_axis_policy:
+
+struct rgpot::rpc::OpenAxisPolicy
+=================================
+
+.. toctree::
+	:hidden:
+
+	enum_rgpot_rpc_OpenAxisPolicy_Kind.rst
+
+Overview
+~~~~~~~~
+
+How a potential leaves a box row open. :ref:`More...<details-structrgpot_1_1rpc_1_1_open_axis_policy>`
+
+
+.. ref-code-block:: cpp
+	:class: doxyrest-overview-code-block
+
+	#include <OpenAxisPolicy.hpp>
+	
+	struct OpenAxisPolicy {
+		// enums
+	
+		enum :ref:`Kind<doxid-structrgpot_1_1rpc_1_1_open_axis_policy_1a19bb87145ccad35eaa0049507f40b4af>`;
+
+		// fields
+	
+		:ref:`Kind<doxid-structrgpot_1_1rpc_1_1_open_axis_policy_1a19bb87145ccad35eaa0049507f40b4af>` :target:`kind<doxid-structrgpot_1_1rpc_1_1_open_axis_policy_1a5888d7a05a68948d49e5971965a11438>` = :ref:`Kind::Unsupported<doxid-structrgpot_1_1rpc_1_1_open_axis_policy_1a19bb87145ccad35eaa0049507f40b4afab4080bdf74febf04d578ff105cce9d3f>`;
+		double :ref:`range<doxid-structrgpot_1_1rpc_1_1_open_axis_policy_1aeaea515b258ad9aa7ee50b345971cd73>` = 0.0;
+
+		// methods
+	
+		::Capabilities::OpenAxisSupport :target:`support<doxid-structrgpot_1_1rpc_1_1_open_axis_policy_1a84f5ed59eec16e776372057aa631e5c6>`() const;
+	};
+.. _details-structrgpot_1_1rpc_1_1_open_axis_policy:
+
+Detailed Documentation
+~~~~~~~~~~~~~~~~~~~~~~
+
+How a potential leaves a box row open.
+
+Fields
+------
+
+.. index:: pair: variable; range
+.. _doxid-structrgpot_1_1rpc_1_1_open_axis_policy_1aeaea515b258ad9aa7ee50b345971cd73:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	double range = 0.0
+
+Reach of an interaction in Angstrom, for Widen.
+

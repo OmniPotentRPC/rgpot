@@ -1,0 +1,28 @@
+.. index:: pair: class; rgpot::LJTailCellScope
+.. _doxid-classrgpot_1_1_l_j_tail_cell_scope:
+
+class rgpot::LJTailCellScope
+============================
+
+.. toctree::
+	:hidden:
+
+Records the caller's cell for the tail correction of one LJ evaluation.
+
+
+.. ref-code-block:: cpp
+	:class: doxyrest-overview-code-block
+
+	
+	class LJTailCellScope {
+	public:
+		// construction
+	
+		:target:`LJTailCellScope<doxid-classrgpot_1_1_l_j_tail_cell_scope_1a0ba52ae8ff16f3e7016355c4a79c618f>`(const double* box);
+		:target:`LJTailCellScope<doxid-classrgpot_1_1_l_j_tail_cell_scope_1a0caaea7acaa969b9569f1743beb2d366>`(const LJTailCellScope&);
+		:target:`~LJTailCellScope<doxid-classrgpot_1_1_l_j_tail_cell_scope_1a065c8a5de3d8a5ea9ca9c9716b4760ee>`();
+
+		// methods
+	
+		LJTailCellScope& :target:`operator=<doxid-classrgpot_1_1_l_j_tail_cell_scope_1a3641c27bef78137d80dc824785f1c6fc>`(const LJTailCellScope&);
+	};

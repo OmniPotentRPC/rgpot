@@ -1,0 +1,21 @@
+.. index:: pair: page; Deprecated List
+.. _doxid-deprecated:
+
+Deprecated List
+===============
+
+.. list-table::
+	:widths: 20 80
+
+	*
+		- Member :ref:`rgpot::nlist::sumPairs <doxid-namespacergpot_1_1nlist_1a6d5790c8eb8032974a1095ff4c5564e6>` (const :ref:`Neighbours <doxid-classrgpot_1_1nlist_1_1_neighbours>` &cells, std::size_t n, std::size_t from, :ref:`TeamFrom <doxid-structrgpot_1_1_team_from>` team, double cutoff2, :ref:`Overlap <doxid-namespacergpot_1_1nlist_1a6fc9a6e5cc7bd4bdb94b10b09e397965>`, const Term &term, double \*force, double &energy, double \*strain, const :ref:`PerAtomOut <doxid-structrgpot_1_1_per_atom_out>` \*atoms)
+
+		- :target:`doxid-deprecated_1_deprecated000001` Use sumPairs with a sentence for two atoms on one point
+
+	*
+		- Member :ref:`rgpot::teamSize <doxid-namespacergpot_1a21c127107fc361f3ac37c2054a9c75eb>` (std::size_t n)
+
+		- :target:`doxid-deprecated_1_deprecated000002` Use teamSize(n, from, team) with explicit threshold and :ref:`TeamFrom <doxid-structrgpot_1_1_team_from>`
+		  
+		  :target:`doxid-deprecated_1_deprecated000003` Use teamSize(n, from, team) with explicit threshold and :ref:`TeamFrom <doxid-structrgpot_1_1_team_from>`
+

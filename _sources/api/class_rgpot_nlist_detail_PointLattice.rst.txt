@@ -1,0 +1,62 @@
+.. index:: pair: class; rgpot::nlist::detail::PointLattice
+.. _doxid-classrgpot_1_1nlist_1_1detail_1_1_point_lattice:
+
+class rgpot::nlist::detail::PointLattice
+========================================
+
+.. toctree::
+	:hidden:
+
+Overview
+~~~~~~~~
+
+The cell of requireSeparateAtoms. :ref:`More...<details-classrgpot_1_1nlist_1_1detail_1_1_point_lattice>`
+
+
+.. ref-code-block:: cpp
+	:class: doxyrest-overview-code-block
+
+	#include <Coincident.hpp>
+	
+	class PointLattice {
+	public:
+		// construction
+	
+		:target:`PointLattice<doxid-classrgpot_1_1nlist_1_1detail_1_1_point_lattice_1acd4281918e7ea910da147d776b0039a1>`(const double* box);
+
+		// methods
+	
+		bool :target:`periodic<doxid-classrgpot_1_1nlist_1_1detail_1_1_point_lattice_1a431b48f054ffcdeace2463511dedad35>`(int a) const;
+		double :ref:`along<doxid-classrgpot_1_1nlist_1_1detail_1_1_point_lattice_1a71875adb90ffb4100650a9f894a5ffe3>`(const double* r, int a) const;
+		double :ref:`separation2<doxid-classrgpot_1_1nlist_1_1detail_1_1_point_lattice_1a509943a1ddef3b8927a1c58246fa8669>`(const double* p, const double* q) const;
+	};
+.. _details-classrgpot_1_1nlist_1_1detail_1_1_point_lattice:
+
+Detailed Documentation
+~~~~~~~~~~~~~~~~~~~~~~
+
+The cell of requireSeparateAtoms. A lattice vector of length zero is an open direction, and a singular cell is open in every direction.
+
+Methods
+-------
+
+.. index:: pair: function; along
+.. _doxid-classrgpot_1_1nlist_1_1detail_1_1_point_lattice_1a71875adb90ffb4100650a9f894a5ffe3:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	double along(const double* r, int a) const
+
+Coordinate of ``r`` along direction ``a``, in lattice vectors when it repeats and in Angstrom when it is open.
+
+.. index:: pair: function; separation2
+.. _doxid-classrgpot_1_1nlist_1_1detail_1_1_point_lattice_1a509943a1ddef3b8927a1c58246fa8669:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	double separation2(const double* p, const double* q) const
+
+Squared separation of ``p`` and the image of ``q`` nearest to it. Right for two points close to each other, which is all the search asks.
+

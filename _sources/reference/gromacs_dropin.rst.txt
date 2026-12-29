@@ -1,3 +1,5 @@
+.. Written by meerkat from gromacs_dropin.org
+
 
 
 GROMACS QM/MM drop-in reference
@@ -22,7 +24,7 @@ The ``&RGPOT`` keys are:
     +---------------------------+---------------------------------------------------------+
     | Key                       | Value                                                   |
     +===========================+=========================================================+
-    | ``POTENTIAL`` Name        | a name from :doc:\`potential\ :sub:`names`\\`           |
+    | ``POTENTIAL`` Name        | a name from :doc:\`potential\_names\`                   |
     +---------------------------+---------------------------------------------------------+
     | ``OPTIONS`` key value ... | its options in Angstrom and eV; may repeat              |
     +---------------------------+---------------------------------------------------------+
@@ -30,7 +32,7 @@ The ``&RGPOT`` keys are:
     +---------------------------+---------------------------------------------------------+
     | ``CONFIG`` path           | the engine's Cap'n Proto parameters message             |
     +---------------------------+---------------------------------------------------------+
-    | ``CELL`` PERIODIC or NONE | the GROMACS box as the cell, or an isolated region      |
+    | ``CELL`` value            | PERIODIC, XY or NONE: see Units and cell                |
     +---------------------------+---------------------------------------------------------+
     | ``EMBEDDING`` NONE        | accept charged MM atoms that do not act on QM atoms     |
     +---------------------------+---------------------------------------------------------+
@@ -98,10 +100,25 @@ step the QM atoms are wrapped into the GROMACS box, which goes to the potential
 as the cell, triclinic or not.
 GROMACS 2024 and 2025 send the box transposed and 2026 does not; a GROMACS box
 is lower triangular, so the library tells the two apart from the zeros.
-``CELL NONE``, the default for a potential with free boundaries, keeps each QM
-atom at the image nearest its previous position, so a molecule split by the box
-stays whole, and centres the region in a cube with sides of at least 100
-Angstrom and of twice the region's extent plus the cutoff plus 10 Angstrom.
+A run with ``pbc = xy`` and two walls needs ``CELL XY``.
+GROMACS does not tell the library which ``pbc`` it uses, so with the default the
+slab interacts with its own images along z, without an error.
+``CELL XY`` keeps the first two vectors of the box and gives the potential a third
+one along z, of at least 100 Angstrom and of twice the height of the QM atoms
+plus the cutoff plus 10 Angstrom.
+``CELL NONE``, the default for a potential with free boundaries, takes the QM
+region as isolated.
+The first step makes a region split by the box whole: it grows from the first QM
+atom, and each time the atom closest to one already placed joins at its nearest
+image.
+Every link of the region has to be shorter than the gap between the region and
+its own image; otherwise the wrong image can join.
+After that each QM atom stays at the image nearest its previous position,
+whatever the shape of the box.
+When an atom lies further from there than an eighth of the least width of the
+box, as between the frames of ``mdrun -rerun``, the region is made whole again.
+The region is centred in a cube with sides of at least 100 Angstrom and of twice
+the region's extent plus the cutoff plus 10 Angstrom.
 
 Limits
 ~~~~~~
@@ -295,7 +312,7 @@ Units
     none.
 
 Outputs
-    ``\*new_force_env``, a new handle.
+    ``*new_force_env``, a new handle.
     The ``&RGPOT`` section selects the potential or engine, which is opened here,
     and the PDB file the input names gives the atoms.
     The log file gets the library version, the backend, the atom counts, the
@@ -306,8 +323,8 @@ Errors
     more than 16 live force environments, a null or empty
     ``input_file_path``, an input or PDB file that does not parse, a backend that
     does not open, a charge or multiplicity the backend does not take,
-    ``CELL PERIODIC`` with a backend that has free boundaries, and charged MM atoms
-    without ``EMBEDDING NONE``.
+    ``CELL PERIODIC`` or ``CELL XY`` with a backend that has free boundaries, and
+    charged MM atoms without ``EMBEDDING NONE``.
 
 ``cp2k_create_force_env_comm``
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -409,7 +426,7 @@ Units
     none.
 
 Outputs
-    ``\*natom``, the number of atoms in the PDB file, QM and MM.
+    ``*natom``, the number of atoms in the PDB file, QM and MM.
 
 Errors
     an unknown handle.
@@ -468,7 +485,7 @@ Units
     Hartree.
 
 Outputs
-    ``\*e_pot``, the energy of the last evaluation.
+    ``*e_pot``, the energy of the last evaluation.
 
 Errors
     an unknown handle, or a call before the first evaluation.
@@ -493,8 +510,8 @@ Outputs
 
 Errors
     an unknown handle, a call before ``cp2k_set_positions``, a singular
-    box, ``CELL PERIODIC`` without a box, a failed evaluation, or a non-finite
-    energy.
+    box, ``CELL PERIODIC`` or ``CELL XY`` without a box, a failed evaluation, or an
+    energy or a force that is not finite.
 
 ``cp2k_calc_energy``
 ^^^^^^^^^^^^^^^^^^^^

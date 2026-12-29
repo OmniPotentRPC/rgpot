@@ -1,0 +1,51 @@
+======================
+``mod engine_message``
+======================
+
+
+.. rust:module:: rgpot_core::rpc::engine_message
+   :index: 0
+   :vis: pub
+
+   What engine libraries said with the results of the last calculation over
+   RPC, kept for the thread that asked, as the last error is.
+
+   .. rust:use:: rgpot_core::rpc::engine_message
+      :used_name: self
+
+
+   .. rust:use:: rgpot_core
+      :used_name: crate
+
+
+   .. rust:use:: std::cell::RefCell
+      :used_name: RefCell
+
+
+   .. rust:use:: std::ffi::CStr
+      :used_name: CStr
+
+
+   .. rust:use:: std::ffi::CString
+      :used_name: CString
+
+
+   .. rust:use:: rgpot_core::Potentials_capnp::potential_result
+      :used_name: potential_result
+
+
+   .. rubric:: Functions
+
+
+   .. rust:function:: rgpot_core::rpc::engine_message::engine_message
+      :index: 0
+      :vis: pub
+      :layout: [{"type":"keyword","value":"fn"},{"type":"space"},{"type":"name","value":"engine_message"},{"type":"punctuation","value":"("},{"type":"name","value":"geometry"},{"type":"punctuation","value":": "},{"type":"link","value":"usize","target":"usize"},{"type":"punctuation","value":")"},{"type":"space"},{"type":"returns"},{"type":"space"},{"type":"link","value":"String","target":"String"}]
+
+      What an engine library said with a result of the last calculation that
+      this thread made through an [``RpcClient``](crate::rpc::client::RpcClient).
+      
+      ``geometry`` counts the inputs of a batch from 0, and is 0 for a single
+      calculation. The text has one line `<engine>: <message>` for each message.
+      It is empty when the engine said nothing, when the server is too old to
+      tell, after a calculation that failed and for a ``geometry`` out of range.

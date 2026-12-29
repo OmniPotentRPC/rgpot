@@ -1,0 +1,152 @@
+=========================
+``mod eam_table_factory``
+=========================
+
+
+.. rust:module:: rgpot_core::eam_table_factory
+   :index: 0
+   :vis: pub
+
+   Safe Rust factory constructors for owned EAM table potentials.
+   
+   These build the C++ ``EAMTablePot``, not the Rust
+   [``EamTablePotential``](crate::eam_table::EamTablePotential). A periodic
+   evaluation sums every image of each partner inside the cutoff. When
+   every face spacing of the cell is greater than twice the cutoff, that
+   is at most one image per pair. When a face spacing is at most twice
+   the cutoff, the sum takes every image, including those of an atom
+   with itself.
+
+   .. rust:use:: rgpot_core::eam_table_factory
+      :used_name: self
+
+
+   .. rust:use:: rgpot_core
+      :used_name: crate
+
+
+   .. rust:use:: std::path::Path
+      :used_name: Path
+
+
+   .. rust:use:: rgpot_core::eam_table::EamTable
+      :used_name: EamTable
+
+
+   .. rust:use:: rgpot_core::eam_table::EamTableFormat
+      :used_name: EamTableFormat
+
+
+   .. rust:use:: rgpot_core::eam_table_cpp::cpp_potential_from_data
+      :used_name: cpp_potential_from_data
+
+
+   .. rust:use:: rgpot_core::eam_table_cpp::cpp_potential_from_file
+      :used_name: cpp_potential_from_file
+
+
+   .. rust:use:: rgpot_core::error::RgpotError
+      :used_name: RgpotError
+
+
+   .. rust:use:: rgpot_core::potential::PotentialImpl
+      :used_name: PotentialImpl
+
+
+   .. rubric:: Functions
+
+
+   .. rust:function:: rgpot_core::eam_table_factory::eam_table_from_data
+      :index: 0
+      :vis: pub
+      :layout: [{"type":"keyword","value":"fn"},{"type":"space"},{"type":"name","value":"eam_table_from_data"},{"type":"punctuation","value":"("},{"type":"name","value":"table"},{"type":"punctuation","value":": "},{"type":"link","value":"EamTable","target":"EamTable"},{"type":"punctuation","value":", "},{"type":"name","value":"periodic"},{"type":"punctuation","value":": "},{"type":"link","value":"bool","target":"bool"},{"type":"punctuation","value":", "},{"type":"name","value":"skin"},{"type":"punctuation","value":": "},{"type":"link","value":"f64","target":"f64"},{"type":"punctuation","value":")"},{"type":"space"},{"type":"returns"},{"type":"space"},{"type":"link","value":"Result","target":"Result"},{"type":"punctuation","value":"<"},{"type":"link","value":"PotentialImpl","target":"PotentialImpl"},{"type":"punctuation","value":", "},{"type":"link","value":"RgpotError","target":"RgpotError"},{"type":"punctuation","value":">"}]
+
+      Build an owned EAM potential handle from an in-memory table.
+
+   .. rust:function:: rgpot_core::eam_table_factory::eam_table_from_data_with
+      :index: 0
+      :vis: pub
+      :layout: [{"type":"keyword","value":"fn"},{"type":"space"},{"type":"name","value":"eam_table_from_data_with"},{"type":"punctuation","value":"("},{"type":"name","value":"table"},{"type":"punctuation","value":": "},{"type":"link","value":"EamTable","target":"EamTable"},{"type":"punctuation","value":", "},{"type":"name","value":"options"},{"type":"punctuation","value":": "},{"type":"link","value":"EamTableFactoryOptions","target":"EamTableFactoryOptions"},{"type":"punctuation","value":")"},{"type":"space"},{"type":"returns"},{"type":"space"},{"type":"link","value":"Result","target":"Result"},{"type":"punctuation","value":"<"},{"type":"link","value":"PotentialImpl","target":"PotentialImpl"},{"type":"punctuation","value":", "},{"type":"link","value":"RgpotError","target":"RgpotError"},{"type":"punctuation","value":">"}]
+
+      Build an owned EAM potential handle from an in-memory table with options.
+
+   .. rust:function:: rgpot_core::eam_table_factory::eam_table_from_file
+      :index: 0
+      :vis: pub
+      :layout: [{"type":"keyword","value":"fn"},{"type":"space"},{"type":"name","value":"eam_table_from_file"},{"type":"punctuation","value":"("},{"type":"name","value":"path"},{"type":"punctuation","value":": "},{"type":"keyword","value":"impl"},{"type":"space"},{"type":"link","value":"AsRef","target":"AsRef"},{"type":"punctuation","value":"<"},{"type":"link","value":"Path","target":"Path"},{"type":"punctuation","value":">"},{"type":"punctuation","value":", "},{"type":"name","value":"format"},{"type":"punctuation","value":": "},{"type":"link","value":"EamTableFormat","target":"EamTableFormat"},{"type":"punctuation","value":", "},{"type":"name","value":"periodic"},{"type":"punctuation","value":": "},{"type":"link","value":"bool","target":"bool"},{"type":"punctuation","value":", "},{"type":"name","value":"skin"},{"type":"punctuation","value":": "},{"type":"link","value":"f64","target":"f64"},{"type":"punctuation","value":")"},{"type":"space"},{"type":"returns"},{"type":"space"},{"type":"link","value":"Result","target":"Result"},{"type":"punctuation","value":"<"},{"type":"link","value":"PotentialImpl","target":"PotentialImpl"},{"type":"punctuation","value":", "},{"type":"link","value":"RgpotError","target":"RgpotError"},{"type":"punctuation","value":">"}]
+
+      Build an owned EAM potential handle from a table file.
+
+   .. rust:function:: rgpot_core::eam_table_factory::eam_table_from_file_with
+      :index: 0
+      :vis: pub
+      :layout: [{"type":"keyword","value":"fn"},{"type":"space"},{"type":"name","value":"eam_table_from_file_with"},{"type":"punctuation","value":"("},{"type":"name","value":"path"},{"type":"punctuation","value":": "},{"type":"keyword","value":"impl"},{"type":"space"},{"type":"link","value":"AsRef","target":"AsRef"},{"type":"punctuation","value":"<"},{"type":"link","value":"Path","target":"Path"},{"type":"punctuation","value":">"},{"type":"punctuation","value":", "},{"type":"name","value":"format"},{"type":"punctuation","value":": "},{"type":"link","value":"EamTableFormat","target":"EamTableFormat"},{"type":"punctuation","value":", "},{"type":"name","value":"options"},{"type":"punctuation","value":": "},{"type":"link","value":"EamTableFactoryOptions","target":"EamTableFactoryOptions"},{"type":"punctuation","value":")"},{"type":"space"},{"type":"returns"},{"type":"space"},{"type":"link","value":"Result","target":"Result"},{"type":"punctuation","value":"<"},{"type":"link","value":"PotentialImpl","target":"PotentialImpl"},{"type":"punctuation","value":", "},{"type":"link","value":"RgpotError","target":"RgpotError"},{"type":"punctuation","value":">"}]
+
+      Build an owned EAM potential handle from a table file with options.
+
+   .. rubric:: Structs and Unions
+
+
+   .. rust:struct:: rgpot_core::eam_table_factory::EamTableFactoryOptions
+      :index: 1
+      :vis: pub
+      :toc: struct EamTableFactoryOptions
+      :layout: [{"type":"keyword","value":"struct"},{"type":"space"},{"type":"name","value":"EamTableFactoryOptions"}]
+
+      Options of the owned EAM potential factory.
+
+      .. rust:variable:: rgpot_core::eam_table_factory::EamTableFactoryOptions::periodic
+         :index: 2
+         :vis: pub
+         :toc: periodic
+         :layout: [{"type":"name","value":"periodic"},{"type":"punctuation","value":": "},{"type":"link","value":"bool","target":"bool"}]
+
+         Apply the cell as periodic boundaries and sum every image inside
+         the cutoff, so a face spacing at most twice the cutoff is allowed.
+         Without it the cell is ignored.
+
+      .. rust:variable:: rgpot_core::eam_table_factory::EamTableFactoryOptions::skin
+         :index: 2
+         :vis: pub
+         :toc: skin
+         :layout: [{"type":"name","value":"skin"},{"type":"punctuation","value":": "},{"type":"link","value":"f64","target":"f64"}]
+
+         Verlet skin for neighbour-list rebuilds.
+
+      .. rubric:: Implementations
+
+
+      .. rust:impl:: rgpot_core::eam_table_factory::EamTableFactoryOptions
+         :index: -1
+         :vis: pub
+         :layout: [{"type":"keyword","value":"impl"},{"type":"space"},{"type":"link","value":"EamTableFactoryOptions","target":"EamTableFactoryOptions"}]
+         :toc: impl EamTableFactoryOptions
+
+
+         .. rubric:: Functions
+
+
+         .. rust:function:: rgpot_core::eam_table_factory::EamTableFactoryOptions::with_periodic
+            :index: -1
+            :vis: pub
+            :layout: [{"type":"keyword","value":"fn"},{"type":"space"},{"type":"name","value":"with_periodic"},{"type":"punctuation","value":"("},{"type":"keyword","value":"mut"},{"type":"space"},{"type":"keyword","value":"self"},{"type":"punctuation","value":", "},{"type":"name","value":"periodic"},{"type":"punctuation","value":": "},{"type":"link","value":"bool","target":"bool"},{"type":"punctuation","value":")"},{"type":"space"},{"type":"returns"},{"type":"space"},{"type":"link","value":"Self","target":"Self"}]
+
+            Set whether the cell is applied as periodic boundaries, summing
+            every image inside the cutoff.
+
+         .. rust:function:: rgpot_core::eam_table_factory::EamTableFactoryOptions::with_skin
+            :index: -1
+            :vis: pub
+            :layout: [{"type":"keyword","value":"fn"},{"type":"space"},{"type":"name","value":"with_skin"},{"type":"punctuation","value":"("},{"type":"keyword","value":"mut"},{"type":"space"},{"type":"keyword","value":"self"},{"type":"punctuation","value":", "},{"type":"name","value":"skin"},{"type":"punctuation","value":": "},{"type":"link","value":"f64","target":"f64"},{"type":"punctuation","value":")"},{"type":"space"},{"type":"returns"},{"type":"space"},{"type":"link","value":"Self","target":"Self"}]
+
+            Set the Verlet neighbour-list skin distance in Angstrom.
+
+      .. rubric:: Traits implemented
+
+
+      .. rust:impl:: rgpot_core::eam_table_factory::EamTableFactoryOptions::Default
+         :index: -1
+         :vis: pub
+         :layout: [{"type":"keyword","value":"impl"},{"type":"space"},{"type":"link","value":"Default","target":"Default"},{"type":"space"},{"type":"keyword","value":"for"},{"type":"space"},{"type":"link","value":"EamTableFactoryOptions","target":"EamTableFactoryOptions"}]
+         :toc: impl Default for EamTableFactoryOptions
+

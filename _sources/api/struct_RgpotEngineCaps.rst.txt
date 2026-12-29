@@ -32,6 +32,7 @@ Concurrency and evaluation capabilities, the engine-side image of rgpot's PotCap
 		int :ref:`orbital_copy<doxid-struct_rgpot_engine_caps_1ae026ced9f3cb7621f626749268993d0d>`;
 		int :ref:`analytic_hvp<doxid-struct_rgpot_engine_caps_1a9833829fe1e1bc5d04e4501f7404ad05>`;
 		int :ref:`jet_order<doxid-struct_rgpot_engine_caps_1a2cf48c91f864abf04a2d89a3e72843ee>`;
+		int :ref:`analytic_hessian<doxid-struct_rgpot_engine_caps_1a0ce1f388a141045986c165e80b8878af>`;
 	};
 .. _details-struct_rgpot_engine_caps:
 
@@ -132,4 +133,14 @@ rgpot_engine_hvp is exact for this potential
 	int jet_order
 
 highest order of rgpot_engine_taylor_jet; 0 none
+
+.. index:: pair: variable; analytic_hessian
+.. _doxid-struct_rgpot_engine_caps_1a0ce1f388a141045986c165e80b8878af:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	int analytic_hessian
+
+rgpot_engine_hessian is the exact energy Hessian
 

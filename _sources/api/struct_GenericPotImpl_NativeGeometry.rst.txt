@@ -1,0 +1,33 @@
+.. index:: pair: struct; GenericPotImpl::NativeGeometry
+.. _doxid-struct_generic_pot_impl_1_1_native_geometry:
+
+struct GenericPotImpl::NativeGeometry
+=====================================
+
+.. toctree::
+	:hidden:
+
+A geometry of a second-derivative request in Angstrom, with the factor that takes an energy in eV to the caller's unit.
+
+
+.. ref-code-block:: cpp
+	:class: doxyrest-overview-code-block
+
+	
+	struct NativeGeometry {
+		// fields
+	
+		std::vector<double> :target:`positions<doxid-struct_generic_pot_impl_1_1_native_geometry_1a9226686c1d1d1dc6ca423c78a4d84d5f>`;
+		std::vector<int> :target:`numbers<doxid-struct_generic_pot_impl_1_1_native_geometry_1ac1c8aef7a1ff1bd41b9d886bf6f5d1ce>`;
+		std::array<double, 9> :target:`box<doxid-struct_generic_pot_impl_1_1_native_geometry_1ae4c3b8ea8255887e213acbb718c88bae>` {};
+		double :target:`lengthToAngstrom<doxid-struct_generic_pot_impl_1_1_native_geometry_1a9fb360d340935a976b08e0b6752d0681>` = 1.0;
+		double :target:`evToCaller<doxid-struct_generic_pot_impl_1_1_native_geometry_1a0e16ea5216ef3b3ecf5d620d8fead36c>` = 1.0;
+
+		// construction
+	
+		:target:`NativeGeometry<doxid-struct_generic_pot_impl_1_1_native_geometry_1a47fa10e8266c8340ef5864fe1edcde39>`(::ForceInput::Reader fip);
+
+		// methods
+	
+		:ref:`rgpot::ForceInput<doxid-structrgpot_1_1_force_input>` :target:`input<doxid-struct_generic_pot_impl_1_1_native_geometry_1a8912cdb8291738b0e6f69bbe30ae3b3c>`() const;
+	};

@@ -1,3 +1,5 @@
+.. Written by meerkat from architecture.org
+
 
 
 Architecture
@@ -172,8 +174,8 @@ place of status codes.
 ``rpc_client.hpp``
     ``rgpot::RpcClient``, a move-only owner of one ``rgpot_rpc_client_t``,
     with the same ``calculate`` interface.
-    The constructor does not connect; the Rust client opens a connection for each
-    ``calculate``.
+    The constructor does not connect; the first ``calculate`` opens a connection and
+    the calls after it use the same one.
     The header compiles only when ``RGPOT_HAS_RPC`` is defined.
 
 ``rgpot.hpp``
@@ -205,8 +207,8 @@ neighbour's list.
 The host sums the energy of its owned atoms and adds the forces written on
 ghosts back to their owners.
 The kernels do not decompose the cell themselves.
-Neighbour lists stay in the stack libraries (linkcell, vesin, minimage) and in
-``nlist::build``.
+Neighbour lists stay in linkcell, image conventions stay in minimage, and
+``nlist::build`` is the call.
 
 Error handling
 ~~~~~~~~~~~~~~
@@ -238,7 +240,7 @@ Backend capability handshake
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 A backend can be incompatible with the host in ways a single call does not show:
-another protocol, another schema, or another eindir bridge layout.
+another protocol, another schema, or a missing operation.
 The capability handshake refuses such a backend before any work is dispatched.
 It runs where a backend meets the host: when a library is loaded through the
 potential profile, when an RPC client connects to a server, and when a callback

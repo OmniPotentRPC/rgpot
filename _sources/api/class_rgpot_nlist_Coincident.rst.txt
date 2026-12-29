@@ -1,0 +1,59 @@
+.. index:: pair: class; rgpot::nlist::Coincident
+.. _doxid-classrgpot_1_1nlist_1_1_coincident:
+
+class rgpot::nlist::Coincident
+==============================
+
+.. toctree::
+	:hidden:
+
+Overview
+~~~~~~~~
+
+The first pair of coincident atoms that a walk met. :ref:`More...<details-classrgpot_1_1nlist_1_1_coincident>`
+
+
+.. ref-code-block:: cpp
+	:class: doxyrest-overview-code-block
+
+	#include <Coincident.hpp>
+	
+	class Coincident {
+	public:
+		// methods
+	
+		bool :ref:`pair<doxid-classrgpot_1_1nlist_1_1_coincident_1abd8d4449a8bcc5874a69ac4443c29d62>`(std::int32_t i, std::int32_t j, double r2);
+		void :ref:`require<doxid-classrgpot_1_1nlist_1_1_coincident_1a99c69fd4b2ad5ca441631b2a7d888e98>`(const char* what) const;
+	};
+.. _details-classrgpot_1_1nlist_1_1_coincident:
+
+Detailed Documentation
+~~~~~~~~~~~~~~~~~~~~~~
+
+The first pair of coincident atoms that a walk met.
+
+A walk may run on a team, where a body must not throw, so it notes the pair and the caller asks once the walk is over. The lowest pair stays, and the error does not depend on the number of threads.
+
+Methods
+-------
+
+.. index:: pair: function; pair
+.. _doxid-classrgpot_1_1nlist_1_1_coincident_1abd8d4449a8bcc5874a69ac4443c29d62:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	bool pair(std::int32_t i, std::int32_t j, double r2)
+
+True when atoms ``i`` and ``j`` are on one point, or when their squared separation ``r2`` is NaN. Such a pair has no term.
+
+.. index:: pair: function; require
+.. _doxid-classrgpot_1_1nlist_1_1_coincident_1a99c69fd4b2ad5ca441631b2a7d888e98:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	void require(const char* what) const
+
+Throw ``std::domain_error`` with ``what`` when a pair was noted.
+

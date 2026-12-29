@@ -1,0 +1,33 @@
+.. index:: pair: struct; eindir_objective_descriptor_t
+.. _doxid-structeindir__objective__descriptor__t:
+
+struct eindir_objective_descriptor_t
+====================================
+
+.. toctree::
+	:hidden:
+
+
+
+
+.. ref-code-block:: cpp
+	:class: doxyrest-overview-code-block
+
+	
+	struct eindir_objective_descriptor_t {
+		// fields
+	
+		const char* :target:`schema_id<doxid-structeindir__objective__descriptor__t_1aa98564f3312e724806722f23108f52de>`;
+		const char* :target:`producer_id<doxid-structeindir__objective__descriptor__t_1ac82ed4d4e3324cde5bf9a66e80e15cab>`;
+		const char* :target:`length_unit<doxid-structeindir__objective__descriptor__t_1a85a3ca378f92c52b1b534c2977b69679>`;
+		const char* :target:`energy_unit<doxid-structeindir__objective__descriptor__t_1ac9ebcee940978e9ffce26eabb493905e>`;
+		int32_t :target:`energy_sign<doxid-structeindir__objective__descriptor__t_1aec012e8fa91fcdb41d6b44366c480e18>`;
+		int32_t :target:`gradient_sign<doxid-structeindir__objective__descriptor__t_1a3d02deca1b58525522b906bf1f61f3fd>`;
+		uint64_t :target:`operations<doxid-structeindir__objective__descriptor__t_1a19f488df55328dffc66f56d3aca872b4>`;
+		int32_t :target:`tensor_device_type<doxid-structeindir__objective__descriptor__t_1aaec254bd0cc3a99994b7e8332f9fb19f>`;
+		int32_t :target:`tensor_dtype_code<doxid-structeindir__objective__descriptor__t_1af3010fde81ee7a5ef57f01e4f485f791>`;
+		uint8_t :target:`tensor_dtype_bits<doxid-structeindir__objective__descriptor__t_1aa395a11f80a313e521d39a89b82b9807>`;
+		uint8_t :target:`tensor_dtype_lanes<doxid-structeindir__objective__descriptor__t_1ab428435a2136fe94c115f2db2aa6aed3>`;
+		uint32_t :target:`tensor_layout<doxid-structeindir__objective__descriptor__t_1a1cb567b8c4ea34a6cf3ec1ca93c9cb63>`;
+		uint32_t :target:`callback_lifetime<doxid-structeindir__objective__descriptor__t_1aed8f55ee20b9f4a394821047ba494297>`;
+	};

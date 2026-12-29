@@ -51,6 +51,10 @@
       :layout: [{"type":"keyword","value":"const"},{"type":"space"},{"type":"name","value":"RGPOT_ABI_LAYOUT_REVISION"},{"type":"punctuation","value":": "},{"type":"link","value":"u16","target":"u16"}]
 
       Layout revision of this build.
+      
+      Revision 2 is the eindir-core 0.8.1 objective. ``eindir_objective_t`` appends
+      ``descriptor``, so ``rgpot_potential_t`` is larger and every field after ``base``
+      moved.
 
    .. rust:variable:: rgpot_core::version::RGPOT_ABI_VERSION_MAJOR
       :index: 0

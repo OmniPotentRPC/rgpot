@@ -1,0 +1,34 @@
+.. index:: pair: struct; rgpot::QSCPot::TableState
+.. _doxid-structrgpot_1_1_q_s_c_pot_1_1_table_state:
+
+struct rgpot::QSCPot::TableState
+================================
+
+.. toctree::
+	:hidden:
+
+
+
+
+.. ref-code-block:: cpp
+	:class: doxyrest-overview-code-block
+
+	
+	struct TableState {
+		// fields
+	
+		std::mutex :target:`mtx<doxid-structrgpot_1_1_q_s_c_pot_1_1_table_state_1abee250718bcfbff02de655749cfa8ccf>`;
+		std::vector<ElementSpec> :target:`elements<doxid-structrgpot_1_1_q_s_c_pot_1_1_table_state_1a429f4ef4a72b749535550abbc6829b26>`;
+		std::shared_ptr<const CompiledTable> :target:`compiled<doxid-structrgpot_1_1_q_s_c_pot_1_1_table_state_1a2b225c32fc4d2dabd78e0128ade5cf36>`;
+
+		// construction
+	
+		:target:`TableState<doxid-structrgpot_1_1_q_s_c_pot_1_1_table_state_1a0a304771b87c09ec3f9ea14e737280f8>`(const :ref:`QSCConfig<doxid-structrgpot_1_1_q_s_c_config>`& cfg);
+		:target:`TableState<doxid-structrgpot_1_1_q_s_c_pot_1_1_table_state_1a56d9a7f02107eb2bb61f1e6fb9b0e548>`(const TableState& other, std::lock_guard<std::mutex>&);
+
+		// methods
+	
+		std::shared_ptr<const CompiledTable> :target:`snapshot<doxid-structrgpot_1_1_q_s_c_pot_1_1_table_state_1a1fa890be79279892fe7bf2db7bdba03f>`() const;
+		std::shared_ptr<TableState> :target:`clone<doxid-structrgpot_1_1_q_s_c_pot_1_1_table_state_1aa172e1dd67276c83ea456a677b081c2b>`() const;
+		void :target:`update<doxid-structrgpot_1_1_q_s_c_pot_1_1_table_state_1a80521068d258a7cb30ff07971a29983d>`(int z, double n, double m, double epsilon, double c, double a, const :ref:`QSCConfig<doxid-structrgpot_1_1_q_s_c_config>`& cfg);
+	};

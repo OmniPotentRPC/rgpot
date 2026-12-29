@@ -32,6 +32,7 @@ Grimme DFT-D3 dispersion via the s-dftd3 ISO C API (``dftd3.h``). :ref:`More...<
 		D3Pot& :target:`operator=<doxid-classrgpot_1_1_d3_pot_1af49b6e9e7ff075a8148f094bc9058036>`(const D3Pot&);
 		void :target:`forceImpl<doxid-classrgpot_1_1_d3_pot_1adc97bca1ab7c055fdca078a5b3ae80de>`(const :ref:`ForceInput<doxid-structrgpot_1_1_force_input>`& in, :ref:`ForceOut<doxid-structrgpot_1_1_force_out>`* out) const;
 		virtual :ref:`PotCaps<doxid-structrgpot_1_1_pot_caps>` :ref:`caps<doxid-classrgpot_1_1_d3_pot_1a9b775650e9f1c62a62fd2b770a476cb8>`() const;
+		virtual uint64_t :ref:`paramsKey<doxid-classrgpot_1_1_d3_pot_1a269074538fca1f38814ea6409c8ccf5f>`() const;
 		const :ref:`D3Config<doxid-structrgpot_1_1_d3_config>`& :target:`config<doxid-classrgpot_1_1_d3_pot_1a4357b77dfa18a9172320750fae6cf74c>`() const;
 	};
 .. _details-classrgpot_1_1_d3_pot:
@@ -59,4 +60,16 @@ Methods
 Concurrency and evaluation capabilities of this potential.
 
 Multi-threaded callers (NEB images, dimer endpoints) derive their sharing and cloning policy from this instead of hard-coded lists.
+
+.. index:: pair: function; paramsKey
+.. _doxid-classrgpot_1_1_d3_pot_1a269074538fca1f38814ea6409c8ccf5f:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	virtual uint64_t paramsKey() const
+
+Fingerprint of the potential's parameter set.
+
+Mixed into the result-cache key so results never cross parameter sets. Implementations hash their config field by field (see :ref:`ParamHash.hpp <doxid-_param_hash_8hpp_source>`) plus a kernel-version salt that changes whenever the numerics change. The default (0) suits parameter-free potentials whose numerics never changed.
 

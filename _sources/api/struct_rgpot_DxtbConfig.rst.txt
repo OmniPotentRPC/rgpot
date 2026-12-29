@@ -1,0 +1,27 @@
+.. index:: pair: struct; rgpot::DxtbConfig
+.. _doxid-structrgpot_1_1_dxtb_config:
+
+struct rgpot::DxtbConfig
+========================
+
+.. toctree::
+	:hidden:
+
+
+
+
+.. ref-code-block:: cpp
+	:class: doxyrest-overview-code-block
+
+	
+	struct DxtbConfig {
+		// fields
+	
+		DxtbMethod :target:`method<doxid-structrgpot_1_1_dxtb_config_1a3f0656eb074d82526d1e0feaecdd143d>` = DxtbMethod::GFN2;
+		double :target:`accuracy<doxid-structrgpot_1_1_dxtb_config_1a63174591983ce598377e078b53a0b3fc>` = 1.0;
+		double :target:`electronic_temperature<doxid-structrgpot_1_1_dxtb_config_1a9dcaa802cde41dac3d90e052c38de11a>` = 300.0;
+		int :target:`max_iterations<doxid-structrgpot_1_1_dxtb_config_1a898b5d993042a31db18c18354e309038>` = 250;
+		double :target:`charge<doxid-structrgpot_1_1_dxtb_config_1adfeb50ddafd124777b1ea680b6453096>` = 0.0;
+		int :target:`uhf<doxid-structrgpot_1_1_dxtb_config_1a753c06638f41ffa8a024048f5518c5cb>` = 0;
+		std::string :target:`python<doxid-structrgpot_1_1_dxtb_config_1a3222f6e9d107a8239c392e7515e00571>`;
+	};

@@ -1,3 +1,5 @@
+.. Written by meerkat from pes-scan.org
+
 
 
 Scan a potential energy surface over RPC

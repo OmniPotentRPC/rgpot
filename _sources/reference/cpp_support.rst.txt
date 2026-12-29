@@ -1,3 +1,5 @@
+.. Written by meerkat from cpp_support.org
+
 
 
 C++ support types
@@ -9,9 +11,10 @@ This page covers the value types, handles, enums and helper classes that the
 potential classes of :doc:`C++ potentials <cpp_potentials>` and
 :doc:`C++ engine-backed potentials <cpp_backends>` take or return.
 Nested types are described with the type that holds them.
-The UMA loader keeps its archive and executable-stack helpers in
-``aoti_unpack.hpp`` and ``aoti_execstack.hpp``; they implement ``UmaPot`` and are not
-a supported interface.
+The UMA loader keeps its unpacking and executable-stack helpers in
+``aoti_unpack.hpp`` and ``aoti_execstack.hpp``, and ``ZipReader.hpp`` and
+``NpzReader.hpp`` read ZIP and NumPy archives.
+None of the four is a supported interface.
 
 Lengths are in Angstrom, energies in eV and forces in eV/Angstrom unless an
 entry says otherwise.
@@ -63,7 +66,7 @@ Inputs
     none; a struct.
 
 Units
-    eV, eV/Angstrom and eV\ :sup:`2`\.
+    eV, eV/Angstrom and eV^2.
 
 Outputs
     ``energy``, ``forces`` (an ``AtomMatrix``) and ``variance`` of one
@@ -305,7 +308,7 @@ Inputs
     none; a struct.
 
 Units
-    eV, eV\ :sup:`2`\ and eV/Angstrom.
+    eV, eV^2 and eV/Angstrom.
 
 Outputs
     ``energy``, ``variance`` and ``forces``, 3 \* ``nAtoms`` doubles in
@@ -344,7 +347,7 @@ Inputs
 Units
     Angstrom for ``step``, which is the displacement along the direction; 0
     selects ``kHvpDefaultStep`` (1.0e-3).
-    The product has units eV/Angstrom\ :sup:`2`\ times the direction.
+    The product has units eV/Angstrom^2 times the direction.
 
 Outputs
     ``centre`` returns the energy and forces at ``in``, served from the
@@ -731,10 +734,10 @@ Units
     Angstrom.
 
 Outputs
-    the C\ :sup:`2`\ switch S(t) = 1 - 10 t\ :sup:`3`\ + 15 t\ :sup:`4`\ - 6 t\ :sup:`5`\ with t = (r -
-    r\ :sub:`on`\) / (cutoff - r\ :sub:`on`\) clamped to [0, 1].
+    the C^2 switch S(t) = 1 - 10 t^3 + 15 t^4 - 6 t^5 with t = (r -
+    r\_on) / (cutoff - r\_on) clamped to [0, 1].
     ``operator()(r)`` returns ``Value{s, dsdr}``, and ``d2sdr2(r)`` returns -60 t (1 -
-    t) (1 - 2t) / w\ :sup:`2`\, where w is the width.
+    t) (1 - 2t) / w^2, where w is the width.
     Below ``r_on`` the switch is exactly 1, and at the cutoff it and its first two
     derivatives vanish.
 
@@ -845,8 +848,8 @@ Units
 
 Outputs
     ``nrho``, ``drho``, ``nr``, ``dr``, ``cutoff``, ``rhomax``, the atomic numbers
-    ``z`` and the arrays ``frho`` (F\ :sub:`a`\, one per element), ``rhor`` (rho\ :sub:`ab`\ at index
-    ``b * n + a``, the density element b puts at an a site) and ``z2r`` (r phi\ :sub:`ab`\ at
+    ``z`` and the arrays ``frho`` (F\_a, one per element), ``rhor`` (rho\_ab at index
+    ``b * n + a``, the density element b puts at an a site) and ``z2r`` (r phi\_ab at
     index ``a (a + 1) / 2 + b`` for a >= b).
     Entry ``m`` of an array sits at ``m * dr`` or ``m * drho``.
 
@@ -917,7 +920,7 @@ Units
 
 Outputs
     the screening exponents ``d1`` to ``d4`` scaled by the pair radius,
-    ``zze`` (Z\ :sub:`i`\ Z\ :sub:`j`\ e\ :sup:`2`\), the quadratic and cubic switching coefficients of the
+    ``zze`` (Z\_i Z\_j e^2), the quadratic and cubic switching coefficients of the
     force (``sw1``, ``sw2``), the cubic and quartic coefficients of the energy (``sw3``,
     ``sw4``) and the constant energy offset at the cutoff (``sw5``).
 
@@ -1187,7 +1190,7 @@ Units
 
 Outputs
     one neighbour pair with atom indices ``i`` and ``j``, the vector
-    ``(x, y, z)`` equal to r\ :sub:`j`\ + S H - r\ :sub:`i`\ for the lattice shift S and cell H, and
+    ``(x, y, z)`` equal to r\_j + S H - r\_i for the lattice shift S and cell H, and
     its length ``r``.
 
 Errors
@@ -1222,17 +1225,36 @@ Inputs
     none; a struct with a ``fractional(r, s)`` method.
 
 Units
-    Angstrom and Angstrom\ :sup:`-1`\.
+    Angstrom and Angstrom^-1.
 
 Outputs
     the cell matrix ``H``, its inverse ``inv``, the reciprocal vectors
-    ``recip`` (rows b\ :sub:`i`\ with b\ :sub:`i`\ . a\ :sub:`j`\ = delta\ :sub:`ij`\ and no factor 2 pi) and the
+    ``recip`` (rows b\_i with b\_i . a\_j = delta\_ij and no factor 2 pi) and the
     ``volume``.
-    ``fractional`` computes s = r H\ :sup:`-1`\, and the physical wave vector is k = 2 pi
-    sum\ :sub:`i`\ m\ :sub:`i`\ recip[i].
+    ``fractional`` computes s = r H^-1, and the physical wave vector is k = 2 pi
+    sum\_i m\_i recip[i].
 
 Errors
     none.
+
+``rgpot::lr::ShortCell``
+^^^^^^^^^^^^^^^^^^^^^^^^
+
+Inputs
+    ``short_cell(box)`` takes a row-major cell of nine values.
+
+Units
+    Angstrom.
+
+Outputs
+    ``box``, the vectors a reciprocal sum works in, and ``partner``, the
+    caller's vector of the same rank in length for each of them.
+    The caller's vectors come back unless the shorter ones are at most as long,
+    rank by rank.
+
+Errors
+    ``short_cell`` throws ``std::invalid_argument`` for a null cell and for
+    one that ``nlist::reduceCell`` refuses.
 
 ``rgpot::lr::Neumaier``
 ^^^^^^^^^^^^^^^^^^^^^^^
@@ -1360,6 +1382,7 @@ Units
 Outputs
     the time spent in the spread, FFT, kernel, gather and real-space
     stages of a particle-mesh Ewald call and the team size each used.
+    ``rgpot::lr::pme_trace()`` returns that of the calling thread's last call.
 
 Errors
     none.
@@ -1558,8 +1581,11 @@ Units
     none.
 
 Outputs
-    ``Half`` keeps one direction of each pair, with the same image rule
-    vesin uses for a self image; ``Full`` keeps both directions.
+    ``Half`` keeps one direction of each pair.
+    Of the images ``S`` and ``-S`` of an atom with itself it keeps the one whose three
+    shifts have a positive sum, and for a sum of zero the one whose last nonzero
+    shift is positive.
+    ``Full`` keeps both directions.
 
 Errors
     none.
@@ -1851,12 +1877,45 @@ Outputs
     A cell whose condition estimate would spend more than half the double
     significand is Minkowski-reduced, and a basis that is still ill-conditioned
     searches the 27 images with coefficients in -1, 0 and 1.
+    A cell with an open axis is reduced with ``reduceCell``, which combines the
+    periodic vectors only.
     The static ``searches()`` counts the folds on the calling thread that searched
     over images.
 
 Errors
     a singular or non-finite cell, or an index that does not fit in an
     ``int64``, throws.
+
+``rgpot::nlist::ReducedCell``
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+Inputs
+    ``reduceCell(box, periodic)``, a row-major cell of nine values and
+    three periodic flags; ``changeCell(box, periodic, change)`` takes the nine
+    integers of an earlier reduction as well.
+
+Units
+    Angstrom.
+
+Outputs
+    the same lattice in the vectors with the widest face spacings.
+    ``box`` holds the vectors, ``inverse`` the matrix to fractional coordinates,
+    ``height`` the face spacings, and ``change`` the integers that make each vector
+    from the caller's.
+    ``changed`` is false when the caller's vectors were kept, bit for bit.
+    ``rounding`` bounds the rounding error of one step along each vector.
+    ``callerShift(h, k, l)`` rewrites an image of this cell as an image of the
+    caller's cell and returns false when it does not fit in an ``int``.
+    ``images(reach)`` counts the lattice shifts within a distance.
+    The vector of an open axis is not combined with others; it is replaced by its
+    part at right angles to the periodic ones.
+
+Errors
+    none are thrown.
+    ``refused`` is true when the cell is not finite, spans no volume, or has vectors
+    longer than its face spacings by a factor near 1e7.
+    The potentials and neighbour searches then throw ``std::invalid_argument`` with
+    the text ``kRefusedCell``.
 
 ``rgpot::nlist::Neighbours``
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -1871,7 +1930,10 @@ Outputs
     candidate pairs around one configuration.
     A stored list is reused while every atom has moved by at most half the skin
     and the cell, the count and the spec are unchanged; skin 0 reuses it only when
-    the coordinates and the cell match.
+    the coordinates match.
+    Any edge along an open axis counts as unchanged, and so does a periodic edge
+    of an orthogonal cell that is longer than the spread of the atoms by more than
+    the cutoff plus the skin.
     An infinite cutoff or skin makes every pair a candidate, bins nothing and
     stores nothing.
     ``forDirected``, ``forHalf``, ``forCellTeam`` and the per-atom walks visit the
@@ -1916,11 +1978,61 @@ Outputs
     positive half space of the shift, in ascending ``i``, then ``j``, then shift.
     They are candidates read from the linkcell row grid at a radius a little wider
     than the cutoff, so the reader keeps a row by the distance it computes.
-    ``visitHalfImages`` in ``rgpot/nlist/MultiImage.hpp`` does that.
+    ``visitHalfImages`` bins a short orthogonal cell itself, and uses this walk
+    otherwise.
+    ``binned()`` is false when the grid cannot bin the geometry, so ``next`` returns
+    every pair with every shift the cutoff can reach.
 
 Errors
     ``std::runtime_error`` when no linkcell library can be loaded, and ``std::invalid_argument``
     when the geometry is refused.
+
+``rgpot::nlist::ThreeBodyNeighbours``
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+Inputs
+    ``ThreeBodyNeighbours(cells, positions, n_atoms, box, cutoff, mode, cache, kernel)``,
+    with ``cells`` as the ``Neighbours`` of the potential, ``cache`` as a ``NeighborList``
+    or null, and ``kernel`` as the name an error starts with.
+
+Units
+    Angstrom.
+
+Outputs
+    ``collect(i, nb, accept)`` calls ``accept(i, j, dx, dy, dz, r2)`` with
+    ``d = r_i - r_j`` for each candidate bond of atom ``i``, and leaves ``nb`` in the
+    order of ``j``.
+    While twice the cutoff is below every face spacing of the cell, the bonds come
+    from ``cells``.
+    In a shorter cell every image inside the cutoff is a bond, an atom's own
+    images included, and ``cells`` and ``cache`` then hold no list.
+    A cell vector of length zero is an open direction.
+
+Errors
+    see ``MinimumImage`` for a rejected cell.
+    ``std::invalid_argument`` when a short cell has more than 262144 images to
+    visit, or when a position in it is not finite.
+
+``rgpot::nlist::ClosedInput``
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+Inputs
+    ``ClosedInput(in, range)``, with ``in`` as the ``ForceInput`` of a call
+    and ``range`` as the distance beyond which two atoms do not interact.
+
+Units
+    Angstrom.
+
+Outputs
+    ``get()`` is the call for the kernel.
+    For a cell with one or two vectors of length zero it holds a cell with a long
+    vector in place of each and asks for no stress.
+    Any other call comes back as it is.
+    ``changed()`` says whether a vector was replaced.
+
+Errors
+    ``std::invalid_argument`` when the other two vectors are parallel or
+    not finite.
 
 ``rgpot::nlist::NeighborList``
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -1932,13 +2044,15 @@ Units
     Angstrom.
 
 Outputs
-    a reusable pair list for ``orderedPairs``.
-    A null list passed to ``orderedPairs`` rebuilds every call.
-    The stored pairs (``lo``, ``hi`` and the folded ``dx``, ``dy``, ``dz``) are reused while
-    every atom has moved by at most skin/2 and the cell is unchanged; skin 0
-    reuses the list only when the coordinates match.
-    ``use_stored`` is true when ``dx``, ``dy`` and ``dz`` match the current coordinates,
-    and ``clear()`` drops the list.
+    the coordinates of the pair list a Stillinger-Weber or Tersoff
+    kernel holds.
+    The pairs themselves stay in the kernel.
+    With a positive ``skin`` the kernel searches that far beyond its cutoff.
+    It then sets ``built`` and writes the positions ``ref``, the cell ``box``, the atom
+    count ``n``, ``cutoff`` and ``skin_used`` of a build.
+    With a ``skin`` of 0 it uses its own skin and leaves the record alone.
+    ``clear()`` resets ``built``, and the next call fills the record from its own
+    coordinates.
 
 Errors
     none.
@@ -1953,14 +2067,62 @@ Units
     none.
 
 Outputs
-    what a pair of atoms on one point does: ``Skip`` ignores it and
-    ``Poison`` makes the energy NaN.
+    ``Skip`` and ``Poison``, for the deprecated form of ``nlist::sumPairs``.
+    Both do the same now.
+    New code gives ``sumPairs`` a sentence for the error in their place.
 
 Errors
-    none.
+    none by itself; ``sumPairs`` throws ``std::domain_error`` for two atoms
+    on one point.
+
+``rgpot::nlist::Coincident``
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+Inputs
+    ``pair(i, j, r2)`` takes two atoms and their squared separation.
+
+Units
+    Angstrom^2.
+
+Outputs
+    ``pair`` returns true when the atoms are on one point, and notes
+    them.
+    It returns true for ``r2`` NaN too, and notes nothing.
+    A walk on a team calls it from every thread, and the lowest pair stays.
+
+Errors
+    ``require(what)`` throws ``std::domain_error`` when a pair was noted,
+    with the sentence ``what`` and, in brackets, both atoms, counted from zero.
+
+``CppCore/rgpot/nlist/Coincident.hpp`` holds the class and the functions around
+it.
+``onePoint(r2)`` is the test: true for zero and for a separation between 1e-20 and
+1e-10 Angstrom.
+``requireSeparateAtoms(pos, n, box, what)`` makes the test for all atoms at once,
+in a time that grows with their number and not with the number of pairs.
+``box`` holds the lattice vectors in rows, null for an open system, and a lattice
+vector of length zero is an open direction.
+An atom on a lattice image of another counts, and an atom with a coordinate that
+is not finite is left to the kernel.
 
 Engine table, handshake and plugins
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+``rgpot::engine::BackendError``
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+Inputs
+    the C ABI return ``code`` and the message string.
+
+Units
+    none.
+
+Outputs
+    a ``std::runtime_error`` that carries the backend's C ABI return
+    code, which ``code()`` returns.
+
+Errors
+    none.
 
 ``rgpot::engine::Unsupported``
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -1993,6 +2155,12 @@ Outputs
     ``model_path`` whose SHA-256 identifies the loaded model (empty without a model file), and the optional hooks ``set_charge_spin(charge, spin)``, ``set_num_threads(intra_op, inter_op)``, ``select_orbitals(key)``
     and ``copy_orbitals(from_key, to_key)``.
     An empty hook means the backend does not support that setting.
+    ``range`` is the distance, in Angstrom, beyond which two atoms do not interact,
+    or 0 for a kernel that keeps the nearest image and has no cutoff; the adapter
+    sizes the cell along an open direction by it, and refuses open directions when
+    it is empty.
+    ``mirror`` says that the kernel reflects the atoms in a plane through the
+    origin.
 
 Errors
     ``set_charge_spin`` throws ``Unsupported``, before changing anything,
@@ -2079,10 +2247,12 @@ Units
 Outputs
     what the host requires of a backend: the protocol ``family`` (default
     ``rgpot.potentials``) and
-    ``protocol_major`` (1) with ``protocol_minor_min``, the ``schema_id``, the bridge
-    ``bridge_abi_major``, ``bridge_abi_minor_max``, ``bridge_layout``, the DLPack
-    ``dlpack_major`` and ``dlpack_minor_max``, ``bridge_features`` (0x3, gradient and
-    batch) and ``required_operations`` (default energy and forces).
+    ``protocol_major`` (1) with ``protocol_minor_min``, the ``schema_id``, the DLPack
+    ``dlpack_major`` and ``dlpack_minor_max`` and ``required_operations`` (default
+    energy and forces).
+    ``bridge_abi_major``, ``bridge_abi_minor_max``, ``bridge_layout`` and
+    ``bridge_features`` name the eindir bridge of this build and have no effect:
+    they are not compared with a backend.
 
 Errors
     none.
@@ -2105,6 +2275,63 @@ Outputs
 Errors
     none.
 
+``rgpot::abi::AbiSpeak``
+^^^^^^^^^^^^^^^^^^^^^^^^
+
+Inputs
+    none; an enumeration.
+
+Units
+    none.
+
+Outputs
+    how a loaded library answers a generation check.
+    ``matches`` means the library reports the expected generation, ``missing`` means
+    it does not export the symbol, and ``differs`` means it reports another
+    generation.
+
+Errors
+    none.
+
+``rgpot::abi::AbiReport``
+^^^^^^^^^^^^^^^^^^^^^^^^^
+
+Inputs
+    none; a struct.
+
+Units
+    none.
+
+Outputs
+    ``speak``, an ``AbiSpeak``, and ``reported``, the generation a library
+    with ``speak`` of ``differs`` returns.
+    When the symbol is absent, ``reported`` keeps its default.
+
+Errors
+    none.
+
+``rgpot::abi::OpenedLibrary``
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+Inputs
+    none; a struct filled by ``open_first_accepted``.
+
+Units
+    none.
+
+Outputs
+    ``opened`` is true when a candidate was accepted, and ``path`` is that
+    library.
+    ``refused`` is true when a library opened and was refused, and ``error`` is then
+    the last refusal, including when a later candidate does not open.
+    When nothing opened and nothing was refused, ``error`` is the last failure to
+    open.
+
+Errors
+    none.
+    The search does not throw.
+    A refused library is closed and the next candidate is tried.
+
 ``rgpot::abi::ProfileLoader``
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
@@ -2124,6 +2351,8 @@ Outputs
     ``potential_result_size_for_force_input`` and ``capabilities_result``.
     ``loaded()``, ``prefix()`` and ``capabilities()`` (the flat ``Capabilities`` message
     bytes) report the state.
+    ``attach(prefix, path, library)`` takes an already opened library and resolves
+    the same symbols.
 
 Errors
     ``load`` throws ``std::runtime_error`` naming every missing symbol, so a
@@ -2220,7 +2449,7 @@ Inputs
     none; a struct.
 
 Units
-    eV and eV\ :sup:`2`\.
+    eV and eV^2.
 
 Outputs
     one term record from ``SumPot``: name, enabled flag, weight, energy
@@ -2274,6 +2503,22 @@ Outputs
 Errors
     none.
 
+``rgpot::abi::SonameFormat``
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+Inputs
+    none; an enum (``Elf``, ``Darwin``, ``Windows``).
+
+Units
+    none.
+
+Outputs
+    selects the shared-library soname convention used by
+    ``versioned_library_name`` and ``engine_candidates``.
+
+Errors
+    none.
+
 ``rgpot::abi::PinnedEngine``
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
@@ -2311,7 +2556,7 @@ Inputs
     none; a struct.
 
 Units
-    eV/Angstrom\ :sup:`2`\ on Hessian entries.
+    eV/Angstrom^2 on Hessian entries.
 
 Outputs
     one dense block in the pair Hessian assembly.
@@ -2421,8 +2666,8 @@ Units
 Outputs
     the hyperplane ``normal . (x - point) = 0`` that the dynamics stays
     on.
-    The driver normalises the normal and corrects positions with ``x -`` M\ :sup:`-1`\ n
-    sigma / (n M\ :sup:`-1`\ n)= and velocities with ``v -`` M\ :sup:`-1`\ n (n . v) / (n M\ :sup:`-1`\ n)=.
+    The driver normalises the normal and corrects positions with ``x -`` M^-1 n
+    sigma / (n M^-1 n)= and velocities with ``v -`` M^-1 n (n . v) / (n M^-1 n)=.
 
 Errors
     ``ProjectedLangevin::run`` throws ``std::invalid_argument`` when either
@@ -2525,5 +2770,5 @@ Errors
     ``run`` throws ``std::invalid_argument`` for bad settings, plane or walls.
     It throws the same for positions that start outside a wall.
     It throws ``std::runtime_error`` when the constraints are degenerate, the
-    constraint solve or the position iteration does not converge, or the walls
-    cannot return the state inside.
+    constraint solve or the position iteration does not converge, the walls cannot
+    return the state inside, or the potential energy or a force is not finite.

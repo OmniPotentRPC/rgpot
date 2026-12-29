@@ -38,8 +38,9 @@ Overview
 		std::size_t :target:`dimensions<doxid-classrgpot_1_1_analytic_model_pot_1a5aea4c03b400fd6e1a01f2f45fa34869>`() const;
 		:ref:`ModelEvaluation<doxid-structrgpot_1_1_model_evaluation>` :target:`evaluateCoordinates<doxid-classrgpot_1_1_analytic_model_pot_1a0c155c12489ac40961003fdb65c40da5>`(std::span<const double> coordinates, std::span<const double> direction) const;
 		void :target:`forceImpl<doxid-classrgpot_1_1_analytic_model_pot_1a8b07f1a1b41218fe7ed0f24d8694560b>`(const :ref:`ForceInput<doxid-structrgpot_1_1_force_input>`& in, :ref:`ForceOut<doxid-structrgpot_1_1_force_out>`* out) const;
-		virtual void :ref:`hessianVectorImpl<doxid-classrgpot_1_1_analytic_model_pot_1a44d5bd6c3e6ea46b909f4d9aa173407e>`(const :ref:`ForceInput<doxid-structrgpot_1_1_force_input>`&, const double*, double*) const;
+		virtual void :ref:`hessianVectorImpl<doxid-classrgpot_1_1_analytic_model_pot_1a44d5bd6c3e6ea46b909f4d9aa173407e>`(const :ref:`ForceInput<doxid-structrgpot_1_1_force_input>`& in, const double* direction, double* product) const;
 		virtual :ref:`PotCaps<doxid-structrgpot_1_1_pot_caps>` :ref:`caps<doxid-classrgpot_1_1_analytic_model_pot_1a23df672ee0d0b96ac4d99d9ded80de69>`() const;
+		virtual uint64_t :ref:`paramsKey<doxid-classrgpot_1_1_analytic_model_pot_1a61f5517c172c345ed60b6889701f5461>`() const;
 	};
 .. _details-classrgpot_1_1_analytic_model_pot:
 
@@ -57,7 +58,7 @@ Methods
 .. ref-code-block:: cpp
 	:class: doxyrest-title-code-block
 
-	virtual void hessianVectorImpl(const :ref:`ForceInput<doxid-structrgpot_1_1_force_input>`&, const double*, double*) const
+	virtual void hessianVectorImpl(const :ref:`ForceInput<doxid-structrgpot_1_1_force_input>`& in, const double* direction, double* product) const
 
 Exact energy-Hessian product. Implementations advertising ``:ref:`caps() <doxid-classrgpot_1_1_analytic_model_pot_1a23df672ee0d0b96ac4d99d9ded80de69>`.analyticHvp`` override this hook; callers guarantee that the direction and output buffers (``3 * in.nAtoms`` doubles each) do not overlap.
 
@@ -72,4 +73,16 @@ Exact energy-Hessian product. Implementations advertising ``:ref:`caps() <doxid-
 Concurrency and evaluation capabilities of this potential.
 
 Multi-threaded callers (NEB images, dimer endpoints) derive their sharing and cloning policy from this instead of hard-coded lists.
+
+.. index:: pair: function; paramsKey
+.. _doxid-classrgpot_1_1_analytic_model_pot_1a61f5517c172c345ed60b6889701f5461:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	virtual uint64_t paramsKey() const
+
+Fingerprint of the potential's parameter set.
+
+Mixed into the result-cache key so results never cross parameter sets. Implementations hash their config field by field (see :ref:`ParamHash.hpp <doxid-_param_hash_8hpp_source>`) plus a kernel-version salt that changes whenever the numerics change. The default (0) suits parameter-free potentials whose numerics never changed.
 

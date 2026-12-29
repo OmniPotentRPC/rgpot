@@ -1,0 +1,22 @@
+.. index:: pair: struct; rgpot::ORCAPot::StateSlot
+.. _doxid-structrgpot_1_1_o_r_c_a_pot_1_1_state_slot:
+
+struct rgpot::ORCAPot::StateSlot
+================================
+
+.. toctree::
+	:hidden:
+
+Holds the state that is not read by an inline member, in the place, size and alignment of the std::vector<int> the class was added with, so the members before it keep their offsets and sizeof(ORCAPot) is unchanged.
+
+
+.. ref-code-block:: cpp
+	:class: doxyrest-overview-code-block
+
+	
+	struct StateSlot {
+		// fields
+	
+		std::unique_ptr<:ref:`State<doxid-structrgpot_1_1_o_r_c_a_pot_1_1_state>`> :target:`state<doxid-structrgpot_1_1_o_r_c_a_pot_1_1_state_slot_1a5b4c7ceed50b4de9d7090019dd95474d>`;
+		unsigned char :target:`reserved<doxid-structrgpot_1_1_o_r_c_a_pot_1_1_state_slot_1ab7c3bc934f66a07b137e37cff051ffea>`[sizeof(std::vector< int >) - sizeof(std::unique_ptr< State >)] = {};
+	};

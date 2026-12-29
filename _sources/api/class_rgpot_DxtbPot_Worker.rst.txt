@@ -1,0 +1,33 @@
+.. index:: pair: class; rgpot::DxtbPot::Worker
+.. _doxid-classrgpot_1_1_dxtb_pot_1_1_worker:
+
+class rgpot::DxtbPot::Worker
+============================
+
+.. toctree::
+	:hidden:
+
+
+
+
+.. ref-code-block:: cpp
+	:class: doxyrest-overview-code-block
+
+	
+	class Worker {
+	public:
+		// construction
+	
+		:target:`Worker<doxid-classrgpot_1_1_dxtb_pot_1_1_worker_1a281465771e3571b9f36d3981559383fc>`(const :ref:`DxtbConfig<doxid-structrgpot_1_1_dxtb_config>`& config);
+		:target:`Worker<doxid-classrgpot_1_1_dxtb_pot_1_1_worker_1a3169ad19e365dd9bec7f2b1128c82a34>`(const Worker&);
+		:target:`~Worker<doxid-classrgpot_1_1_dxtb_pot_1_1_worker_1a6fc935473fb16525bf7e5b1ad93f62fe>`();
+
+		// methods
+	
+		Worker& :target:`operator=<doxid-classrgpot_1_1_dxtb_pot_1_1_worker_1a865b051a4f47bc036adce62219b21dab>`(const Worker&);
+		void :target:`stop<doxid-classrgpot_1_1_dxtb_pot_1_1_worker_1ad86adde0ce195ea173142310e071572e>`(bool graceful);
+		void :target:`force<doxid-classrgpot_1_1_dxtb_pot_1_1_worker_1a64f4ec2a0490d684e0e82a88bb308331>`(const :ref:`ForceInput<doxid-structrgpot_1_1_force_input>`& in, :ref:`ForceOut<doxid-structrgpot_1_1_force_out>`* out);
+		void :target:`hvp<doxid-classrgpot_1_1_dxtb_pot_1_1_worker_1ab5e5247553d8c9675335e5f121142a18>`(const :ref:`ForceInput<doxid-structrgpot_1_1_force_input>`& in, const double* direction, double* product);
+		void :target:`setChargeSpin<doxid-classrgpot_1_1_dxtb_pot_1_1_worker_1a373bc9080e65e405b0e990f9875d6be3>`(int charge, int multiplicity);
+		void :target:`setNumThreads<doxid-classrgpot_1_1_dxtb_pot_1_1_worker_1a528487d0af1613ceb98f1ad7dc73e587>`(int intra_op, int inter_op);
+	};

@@ -39,6 +39,11 @@ Plugin path: ``dlopen`` ``libxtb_engine.so``, which implements the same ISO_C_BI
 		void :ref:`setWarmMinGap<doxid-classrgpot_1_1_x_t_b_dlopen_1a80ab3a82364c7eaaa033aa3990e8e5e9>`(double ev);
 		double :target:`warmMinGap<doxid-classrgpot_1_1_x_t_b_dlopen_1a6c9ef9d6e38c1d5c166b7cabb88f37da>`() const;
 		bool :ref:`reusedWavefunction<doxid-classrgpot_1_1_x_t_b_dlopen_1a4700c947e182a003a1a3d93e924ef8d2>`() const;
+		void :ref:`setSccRescue<doxid-classrgpot_1_1_x_t_b_dlopen_1a190f5e7c967a742be2a0f49519eb5710>`(bool enabled);
+		bool :ref:`sccRescue<doxid-classrgpot_1_1_x_t_b_dlopen_1acab36f6a0038f676bf2e0c5216a4080b>`() const;
+		std::uint64_t :ref:`lastEvalFlags<doxid-classrgpot_1_1_x_t_b_dlopen_1a810201e1f3aeef8e341b60376bbd5ad5>`() const;
+		bool :ref:`reportsEvalFlags<doxid-classrgpot_1_1_x_t_b_dlopen_1ad43a9dd2571bac5317a8b97df2e6d7ac>`() const;
+		std::string :ref:`engineRevision<doxid-classrgpot_1_1_x_t_b_dlopen_1af5cf931f3e9f0816b8883b2cfeea1694>`() const;
 		std::tuple<double, :ref:`types::AtomMatrix<doxid-classrgpot_1_1types_1_1_atom_matrix>`, double> :ref:`operator()<doxid-classrgpot_1_1_x_t_b_dlopen_1a8e36276d08cec60655c0b0a41c936012>`(const :ref:`types::AtomMatrix<doxid-classrgpot_1_1types_1_1_atom_matrix>`& positions, const std::vector<int>& atmtypes, const std::array<std::array<double, 3>, 3>& box) const;
 	};
 .. _details-classrgpot_1_1_x_t_b_dlopen:
@@ -48,7 +53,7 @@ Detailed Documentation
 
 Plugin path: ``dlopen`` ``libxtb_engine.so``, which implements the same ISO_C_BINDING singlepoint as linked ``:ref:`XTBPot <doxid-classrgpot_1_1_x_t_b_pot>``` behind ``xtb_c_abi.h``.
 
-A non-empty ``engine_path`` is the only candidate, and it must contain a directory separator (``/`` or ``\``). A bare soname such as ``libxtb_engine.so`` is rejected: the loader would resolve it through ``LD_LIBRARY_PATH``, ``DYLD_LIBRARY_PATH``, or ``PATH`` and could open a different library. If the path does not open, or the library lacks the C ABI, construction throws. The error names that path and, on POSIX, the ``dlerror`` text. Environment variables, the bare soname, and directory lists are not consulted.
+A non-empty ``engine_path`` is the only candidate, and it must contain a directory separator (``/`` or ``\\endiskip``). A bare soname such as ``libxtb_engine.so`` is rejected: the loader would resolve it through ``LD_LIBRARY_PATH``, ``DYLD_LIBRARY_PATH``, or ``PATH`` and could open a different library. If the path does not open, or the library lacks the C ABI, construction throws. The error names that path and, on POSIX, the ``dlerror`` text. Environment variables, the bare soname, and directory lists are not consulted.
 
 When ``engine_path`` is empty, search ``RGPOT_XTB_ENGINE``, ``XTB_ENGINE``, the platform bare soname (``libxtb_engine.so`` on Linux, ``libxtb_engine.dylib`` then ``.so`` on Apple, ``xtb_engine.dll`` then ``libxtb_engine.dll`` on Windows), then ``EON_POTENTIALS_PATH`` / ``RGPOT_ENGINE_PATH``.
 
@@ -78,6 +83,11 @@ Methods
 		- when the engine reports ``RGPOT_XTB_RC_SCC_NOT_CONVERGED``.
 
 	*
+		- :ref:`Gfn2AfterGfn0 <doxid-classrgpot_1_1_gfn2_after_gfn0>`
+
+		- when the engine reports ``RGPOT_XTB_RC_GFN2_AFTER_GFN0``.
+
+	*
 		- std::runtime_error
 
 		- for every other failure.
@@ -90,7 +100,7 @@ Methods
 
 	:ref:`FusedSettingsSpec<doxid-structrgpot_1_1_fused_settings_spec>` fusedSettings() const
 
-Settings of the loaded engine that change its answer. They are fixed at construction: the engine ABI has no setter, so another setting means another ``:ref:`XTBDlopen <doxid-classrgpot_1_1_x_t_b_dlopen>```.
+Settings of the loaded engine that change its answer. They are fixed at construction, except the SCC rescue: the engine ABI has no other setter, so another setting means another ``:ref:`XTBDlopen <doxid-classrgpot_1_1_x_t_b_dlopen>```.
 
 .. index:: pair: function; reset
 .. _doxid-classrgpot_1_1_x_t_b_dlopen_1a8d9a141acebe35951f242158d1d00a65:
@@ -131,6 +141,56 @@ HOMO-LUMO gap guard in eV. Zero or negative reuses at any gap.
 	bool reusedWavefunction() const
 
 True when the last successful force reused the previous wavefunction.
+
+.. index:: pair: function; setSccRescue
+.. _doxid-classrgpot_1_1_x_t_b_dlopen_1a190f5e7c967a742be2a0f49519eb5710:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	void setSccRescue(bool enabled)
+
+Turn the smeared-occupation SCC rescue of the engine on or off. Throws when the engine predates ``rgpot_xtb_set_scc_rescue``.
+
+.. index:: pair: function; sccRescue
+.. _doxid-classrgpot_1_1_x_t_b_dlopen_1acab36f6a0038f676bf2e0c5216a4080b:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	bool sccRescue() const
+
+True when the engine rescues a nonconverged SCC. An engine without ``rgpot_xtb_scc_rescue`` always does.
+
+.. index:: pair: function; lastEvalFlags
+.. _doxid-classrgpot_1_1_x_t_b_dlopen_1a810201e1f3aeef8e341b60376bbd5ad5:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	std::uint64_t lastEvalFlags() const
+
+``eval_flags`` bits of the last successful force. An engine without ``rgpot_xtb_last_eval_flags`` reports nothing; see ``:ref:`reportsEvalFlags() <doxid-classrgpot_1_1_x_t_b_dlopen_1ad43a9dd2571bac5317a8b97df2e6d7ac>```.
+
+.. index:: pair: function; reportsEvalFlags
+.. _doxid-classrgpot_1_1_x_t_b_dlopen_1ad43a9dd2571bac5317a8b97df2e6d7ac:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	bool reportsEvalFlags() const
+
+True when the loaded engine reports evaluation flags.
+
+.. index:: pair: function; engineRevision
+.. _doxid-classrgpot_1_1_x_t_b_dlopen_1af5cf931f3e9f0816b8883b2cfeea1694:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	std::string engineRevision() const
+
+Source revision the engine was built from, empty when it does not say.
 
 .. index:: pair: function; operator()
 .. _doxid-classrgpot_1_1_x_t_b_dlopen_1a8e36276d08cec60655c0b0a41c936012:

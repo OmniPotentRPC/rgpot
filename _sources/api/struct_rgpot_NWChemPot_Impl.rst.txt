@@ -23,6 +23,8 @@ struct rgpot::NWChemPot::Impl
 		std::string :target:`engine_path<doxid-structrgpot_1_1_n_w_chem_pot_1_1_impl_1a4f807a6cdbf5a48bbd1f9727771af947>`;
 		std::string :target:`nwchem_root<doxid-structrgpot_1_1_n_w_chem_pot_1_1_impl_1ac8e31504bdc21d5fc4fabcef5ffbc333>`;
 		std::vector<double> :target:`grad_scratch<doxid-structrgpot_1_1_n_w_chem_pot_1_1_impl_1a86f440d18d90ed1cb070e6786c62aa0c>`;
+		HessianCache :target:`hessian_cache<doxid-structrgpot_1_1_n_w_chem_pot_1_1_impl_1a2629b3bcc97c901a87c2e1f7c6e7886d>`;
+		bool :target:`theory_has_hessian<doxid-structrgpot_1_1_n_w_chem_pot_1_1_impl_1a014a9472a298e4e50bedefdc8ffc50fe>` = true;
 
 		// methods
 	

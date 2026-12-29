@@ -28,6 +28,7 @@ Overview
 	
 		std::unique_ptr<:ref:`rgpot::engine::Backend<doxid-structrgpot_1_1engine_1_1_backend>`> :target:`backend<doxid-struct_rgpot_engine_pot_1a75a69c8ca0000094deb0c7305fbc8674>`;
 		:ref:`rgpot::PotCaps<doxid-structrgpot_1_1_pot_caps>` :target:`caps<doxid-struct_rgpot_engine_pot_1a71802a314ab73eea6f0d47d10ce61d36>`;
+		std::array<bool, 3> :ref:`periodic<doxid-struct_rgpot_engine_pot_1ab234c54a4e1a1ccf32a9f8fd344573e9>` {true, true, true};
 		std::mutex :target:`error_mutex<doxid-struct_rgpot_engine_pot_1ac9051d058b888a9edb11dc9e52fdc95a>`;
 		std::string :target:`error<doxid-struct_rgpot_engine_pot_1af8460b28ca8be690651f468a12960423>`;
 		std::mutex :ref:`call_mutex<doxid-struct_rgpot_engine_pot_1aba68d106dc2806be6657021f892b548b>`;
@@ -35,9 +36,12 @@ Overview
 		std::mutex :target:`digest_mutex<doxid-struct_rgpot_engine_pot_1afee733b531f8fab93a145f42d6702d44>`;
 		bool :target:`digest_done<doxid-struct_rgpot_engine_pot_1aa40d1295e17c72a922c3ca0168e434be>` = false;
 		std::string :target:`digest<doxid-struct_rgpot_engine_pot_1a0c03173f6a5656a73fecd0d137f092da>`;
+		std::mutex :ref:`flags_mutex<doxid-struct_rgpot_engine_pot_1a15b52154d4ff0b1c050c0de57442fe22>`;
+		std::vector<uint64_t> :target:`last_flags<doxid-struct_rgpot_engine_pot_1a53d4d317028cb90df892721166f29733>`;
 
 		// methods
 	
+		void :target:`set_flags<doxid-struct_rgpot_engine_pot_1a9844d3b0355cd70cba222414e95ad99e>`(std::vector<uint64_t> flags);
 		void :target:`set_error<doxid-struct_rgpot_engine_pot_1a7f8082681896e8775816d0a76b47daab>`(const std::string& message);
 		void :target:`clear_error<doxid-struct_rgpot_engine_pot_1aafae98a2f125ad14ef0e99f29b310517>`();
 	};
@@ -50,6 +54,16 @@ Detailed Documentation
 
 Fields
 ------
+
+.. index:: pair: variable; periodic
+.. _doxid-struct_rgpot_engine_pot_1ab234c54a4e1a1ccf32a9f8fd344573e9:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	std::array<bool, 3> periodic {true, true, true}
+
+Rows of the box the system repeats along.
 
 .. index:: pair: variable; call_mutex
 .. _doxid-struct_rgpot_engine_pot_1aba68d106dc2806be6657021f892b548b:
@@ -70,4 +84,14 @@ Serializes calls on this handle when the backend is not shared.
 	std::atomic<long> last_atoms {0}
 
 Atom count of the last successful force call, for the component record.
+
+.. index:: pair: variable; flags_mutex
+.. _doxid-struct_rgpot_engine_pot_1a15b52154d4ff0b1c050c0de57442fe22:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	std::mutex flags_mutex
+
+Evaluation flags of each system of the last force call; empty when it failed.
 

@@ -7,6 +7,9 @@ namespace rgpot::elements
 .. toctree::
 	:hidden:
 
+Overview
+~~~~~~~~
+
 
 
 
@@ -18,10 +21,42 @@ namespace rgpot::elements
 
 	// global variables
 
-	std::array<std::string_view, 118> :target:`symbols<doxid-elements_8hpp_1af636c349e494f73eacc66994c0334fae>` = {     "H",  "He", "Li", "Be", "B",  "C",  "N",  "O",  "F",  "Ne", "Na", "Mg",     "Al", "Si", "P",  "S",  "Cl", "Ar", "K",  "Ca", "Sc", "Ti", "V",  "Cr",     "Mn", "Fe", "Co", "Ni", "Cu", "Zn", "Ga", "Ge", "As", "Se", "Br", "Kr",     "Rb", "Sr", "Y",  "Zr", "Nb", "Mo", "Tc", "Ru", "Rh", "Pd", "Ag", "Cd",     "In", "Sn", "Sb", "Te", "I",  "Xe", "Cs", "Ba", "La", "Ce", "Pr", "Nd",     "Pm", "Sm", "Eu", "Gd", "Tb", "Dy", "Ho", "Er", "Tm", "Yb", "Lu", "Hf",     "Ta", "W",  "Re", "Os", "Ir", "Pt", "Au", "Hg", "Tl", "Pb", "Bi", "Po",     "At", "Rn", "Fr", "Ra", "Ac", "Th", "Pa", "U",  "Np", "Pu", "Am", "Cm",     "Bk", "Cf", "Es", "Fm", "Md", "No", "Lr", "Rf", "Db", "Sg", "Bh", "Hs",     "Mt", "Ds", "Rg", "Cn", "Nh", "Fl", "Mc", "Lv", "Ts", "Og"};
+	std::array<std::string_view, 118> :target:`symbols<doxid-elements_8hpp_1af636c349e494f73eacc66994c0334fae>`                                 = { "H",  "He", "Li", "Be", "B",  "C",  "N",  "O",  "F",  "Ne", "Na", "Mg", "Al", "Si", "P",  "S",  "Cl", "Ar", "K",  "Ca", "Sc", "Ti", "V",  "Cr", "Mn", "Fe", "Co", "Ni", "Cu", "Zn", "Ga", "Ge", "As", "Se", "Br", "Kr", "Rb", "Sr", "Y",  "Zr", "Nb", "Mo", "Tc", "Ru", "Rh", "Pd", "Ag", "Cd", "In", "Sn", "Sb", "Te", "I",  "Xe", "Cs", "Ba", "La", "Ce", "Pr", "Nd", "Pm", "Sm", "Eu", "Gd", "Tb", "Dy", "Ho", "Er", "Tm", "Yb", "Lu", "Hf", "Ta", "W",  "Re", "Os", "Ir", "Pt", "Au", "Hg", "Tl", "Pb", "Bi", "Po", "At", "Rn", "Fr", "Ra", "Ac", "Th", "Pa", "U",  "Np", "Pu", "Am", "Cm", "Bk", "Cf", "Es", "Fm", "Md", "No", "Lr", "Rf", "Db", "Sg", "Bh", "Hs", "Mt", "Ds", "Rg", "Cn", "Nh", "Fl", "Mc", "Lv", "Ts", "Og"};
 
 	// global functions
 
 	int :target:`atomicNumber<doxid-elements_8hpp_1ada23dbc0c3567f5dd53c646473e36fe7>`(std::string_view symbol);
+	std::string :ref:`label<doxid-elements_8hpp_1a6260cc6a49d2d28205e3521727bf2150>`(int z);
+	void :ref:`require<doxid-elements_8hpp_1a10191b68dd873b1fe24212cea48684ec>`(std::string_view potential, const int* atomic_numbers, std::size_t first, std::size_t last, int z, std::string_view rule);
 
 	} // namespace elements
+.. _details-namespacergpot_1_1elements:
+
+Detailed Documentation
+~~~~~~~~~~~~~~~~~~~~~~
+
+
+
+Global Functions
+----------------
+
+.. index:: pair: function; label
+.. _doxid-elements_8hpp_1a6260cc6a49d2d28205e3521727bf2150:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	std::string label(int z)
+
+An atomic number as an error message shows it, "Cu (29)", or the bare number when no element has it.
+
+.. index:: pair: function; require
+.. _doxid-elements_8hpp_1a10191b68dd873b1fe24212cea48684ec:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	void require(std::string_view potential, const int* atomic_numbers, std::size_t first, std::size_t last, int z, std::string_view rule)
+
+Throws std::invalid_argument unless atoms ``first`` to ``last`` (exclusive) are all of element ``z``. The message names ``potential``, the first atom of another element and the ``rule`` it breaks. A null ``atomic_numbers`` names no element: the caller answers for the atoms, and nothing is checked.
+

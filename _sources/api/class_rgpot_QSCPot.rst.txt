@@ -1,0 +1,596 @@
+.. index:: pair: class; rgpot::QSCPot
+.. _doxid-classrgpot_1_1_q_s_c_pot:
+
+class rgpot::QSCPot
+===================
+
+.. toctree::
+	:hidden:
+
+	struct_rgpot_QSCPot_SharedTable.rst
+	struct_rgpot_QSCPot_TableState.rst
+
+Overview
+~~~~~~~~
+
+Quantum Sutton-Chen energy, analytic forces, stress and HVP. :ref:`More...<details-classrgpot_1_1_q_s_c_pot>`
+
+
+.. ref-code-block:: cpp
+	:class: doxyrest-overview-code-block
+
+	#include <QSCPot.hpp>
+	
+	class QSCPot: public rgpot::Potential< QSCPot > {
+	public:
+		// structs
+	
+		struct :ref:`SharedTable<doxid-structrgpot_1_1_q_s_c_pot_1_1_shared_table>`;
+		struct :ref:`TableState<doxid-structrgpot_1_1_q_s_c_pot_1_1_table_state>`;
+
+		// fields
+	
+		static std::size_t :ref:`kTeamMinAtoms<doxid-classrgpot_1_1_q_s_c_pot_1abb392157d0f6441f16cb56d89275da6c>` = 64;
+		static :ref:`TeamFrom<doxid-structrgpot_1_1_team_from>` :ref:`kTeamFrom<doxid-classrgpot_1_1_q_s_c_pot_1af1ed2eba0c2ceb7973bdd7aa9ca5a674>` {:ref:`kNoTeam<doxid-namespacergpot_1af4b27bfed16a2e34d5bd8e5d37b52255>`, 2048, :ref:`kTeamMinAtoms<doxid-classrgpot_1_1_q_s_c_pot_1abb392157d0f6441f16cb56d89275da6c>`};
+
+		// construction
+	
+		:ref:`QSCPot<doxid-classrgpot_1_1_q_s_c_pot_1a5ef3656da1983cfa14dbe673a0b3be1d>`();
+		:ref:`QSCPot<doxid-classrgpot_1_1_q_s_c_pot_1a72560e6a4c6cef17f0d09b4dbbee082c>`(const :ref:`QSCConfig<doxid-structrgpot_1_1_q_s_c_config>`& c);
+		:ref:`QSCPot<doxid-classrgpot_1_1_q_s_c_pot_1ad1ac139b4d31916e0fc1109a6acd7315>`(const QSCPot& other);
+		:ref:`QSCPot<doxid-classrgpot_1_1_q_s_c_pot_1a8d4375e3f9b689b982b972d3fb16f3fb>`(QSCPot&& other);
+
+		// methods
+	
+		:ref:`QSCPot<doxid-classrgpot_1_1_q_s_c_pot_1a5ef3656da1983cfa14dbe673a0b3be1d>`& :ref:`operator=<doxid-classrgpot_1_1_q_s_c_pot_1a90ec013d1f7c1c840d3d33e8b67f40ec>`(const :ref:`QSCPot<doxid-classrgpot_1_1_q_s_c_pot_1a5ef3656da1983cfa14dbe673a0b3be1d>`& other);
+		:ref:`QSCPot<doxid-classrgpot_1_1_q_s_c_pot_1a5ef3656da1983cfa14dbe673a0b3be1d>`& :ref:`operator=<doxid-classrgpot_1_1_q_s_c_pot_1aac8645215ba3bf9e98cf027546788d2c>`(:ref:`QSCPot<doxid-classrgpot_1_1_q_s_c_pot_1a5ef3656da1983cfa14dbe673a0b3be1d>`&& other);
+		:ref:`QSCPot<doxid-classrgpot_1_1_q_s_c_pot_1a5ef3656da1983cfa14dbe673a0b3be1d>` :ref:`sharedReplica<doxid-classrgpot_1_1_q_s_c_pot_1a432e8eb90b640c0cfcc2914f3b71520f>`();
+		const :ref:`QSCConfig<doxid-structrgpot_1_1_q_s_c_config>`& :ref:`config<doxid-classrgpot_1_1_q_s_c_pot_1a5695dfbc740e3e230c168c38c87419e8>`() const;
+		void :ref:`setElementParameter<doxid-classrgpot_1_1_q_s_c_pot_1a43b2e07ff796ff6e620eb1a044b82821>`(int z, double n, double m, double epsilon, double c, double a);
+		virtual :ref:`PotCaps<doxid-structrgpot_1_1_pot_caps>` :ref:`caps<doxid-classrgpot_1_1_q_s_c_pot_1aee26c21c4d28dcfa6525deb4745755bb>`() const;
+		virtual uint64_t :ref:`paramsKey<doxid-classrgpot_1_1_q_s_c_pot_1aed9af2518c3e9247d65a9d40b4a3c39e>`() const;
+		:ref:`Locality<doxid-structrgpot_1_1_locality>` :ref:`locality<doxid-classrgpot_1_1_q_s_c_pot_1a33308070d0e1e41df50317ab14b3e99b>`() const;
+		void :ref:`forceImpl<doxid-classrgpot_1_1_q_s_c_pot_1a3d5daf8b4d9b8aee13c41f60bd6a824b>`(const :ref:`ForceInput<doxid-structrgpot_1_1_force_input>`& in, :ref:`ForceOut<doxid-structrgpot_1_1_force_out>`* out) const;
+		void :ref:`forcePerAtom<doxid-classrgpot_1_1_q_s_c_pot_1adae62a2e6b256243ec717bb60d7ac290>`(const :ref:`ForceInput<doxid-structrgpot_1_1_force_input>`& in, :ref:`ForceOut<doxid-structrgpot_1_1_force_out>`* out, const :ref:`PerAtomOut<doxid-structrgpot_1_1_per_atom_out>`& atoms) const;
+		virtual void :ref:`hessianVectorImpl<doxid-classrgpot_1_1_q_s_c_pot_1a98b0b687cd3640a05024ff9db36dfc05>`(const :ref:`ForceInput<doxid-structrgpot_1_1_force_input>`& in, const double* v, double* hv) const;
+		void :ref:`densityStage<doxid-classrgpot_1_1_q_s_c_pot_1aa9901da5a097421ee0c99ff1ec901a14>`(const :ref:`HalfList<doxid-structrgpot_1_1_half_list>`& list, double* densities) const;
+		void :ref:`forceStage<doxid-classrgpot_1_1_q_s_c_pot_1abac0aa45daa7f262e9194d9258e1b6d1>`(const :ref:`HalfList<doxid-structrgpot_1_1_half_list>`& list, const double* densities, double* forces, :ref:`StageTally<doxid-structrgpot_1_1_stage_tally>`* tally) const;
+		void :ref:`setNeighbourMode<doxid-classrgpot_1_1_q_s_c_pot_1a5ad7ae8eef7371b96bab1111ed74c06b>`(:ref:`nlist::Mode<doxid-namespacergpot_1_1nlist_1abbe419a29b7b27849823ce4768ab8c08>` mode);
+		bool :ref:`listReused<doxid-classrgpot_1_1_q_s_c_pot_1a6ca898ac3a04589712ed39076b6fb2cc>`() const;
+	};
+.. _details-classrgpot_1_1_q_s_c_pot:
+
+Detailed Documentation
+~~~~~~~~~~~~~~~~~~~~~~
+
+Quantum Sutton-Chen energy, analytic forces, stress and HVP.
+
+Fields
+------
+
+.. index:: pair: variable; kTeamMinAtoms
+.. _doxid-classrgpot_1_1_q_s_c_pot_1abb392157d0f6441f16cb56d89275da6c:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	static std::size_t kTeamMinAtoms = 64
+
+:ref:`Atoms <doxid-class_atoms>` from which a call adds its terms atom by atom in index order, on any thread count: the least in kTeamFrom.
+
+.. index:: pair: variable; kTeamFrom
+.. _doxid-classrgpot_1_1_q_s_c_pot_1af1ed2eba0c2ceb7973bdd7aa9ca5a674:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	static :ref:`TeamFrom<doxid-structrgpot_1_1_team_from>` kTeamFrom {:ref:`kNoTeam<doxid-namespacergpot_1af4b27bfed16a2e34d5bd8e5d37b52255>`, 2048, :ref:`kTeamMinAtoms<doxid-classrgpot_1_1_q_s_c_pot_1abb392157d0f6441f16cb56d89275da6c>`}
+
+:ref:`Atoms <doxid-class_atoms>` from which a team of two threads opens, of three, and of four or more. The same counts as :ref:`SuttonChenPot <doxid-classrgpot_1_1_sutton_chen_pot>`.
+
+Construction
+------------
+
+.. index:: pair: function; QSCPot
+.. _doxid-classrgpot_1_1_q_s_c_pot_1a5ef3656da1983cfa14dbe673a0b3be1d:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	QSCPot()
+
+Constructs the potential with the default ``:ref:`QSCConfig <doxid-structrgpot_1_1_q_s_c_config>```.
+
+.. index:: pair: function; QSCPot
+.. _doxid-classrgpot_1_1_q_s_c_pot_1a72560e6a4c6cef17f0d09b4dbbee082c:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	QSCPot(const :ref:`QSCConfig<doxid-structrgpot_1_1_q_s_c_config>`& c)
+
+Constructs the potential from *c* and the default Q-SC table.
+
+
+
+.. rubric:: Parameters:
+
+.. list-table::
+	:widths: 20 80
+
+	*
+		- c
+
+		- Configuration parameters.
+
+.. index:: pair: function; QSCPot
+.. _doxid-classrgpot_1_1_q_s_c_pot_1ad1ac139b4d31916e0fc1109a6acd7315:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	QSCPot(const QSCPot& other)
+
+Copies the potential with its own parameter table.
+
+The copy starts with the elements of *other*, and a later :ref:`setElementParameter() <doxid-classrgpot_1_1_q_s_c_pot_1a43b2e07ff796ff6e620eb1a044b82821>` on either one does not reach the other.
+
+
+
+.. rubric:: Parameters:
+
+.. list-table::
+	:widths: 20 80
+
+	*
+		- other
+
+		- Potential to copy.
+
+.. index:: pair: function; QSCPot
+.. _doxid-classrgpot_1_1_q_s_c_pot_1a8d4375e3f9b689b982b972d3fb16f3fb:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	QSCPot(QSCPot&& other)
+
+Moves the potential and its parameter table.
+
+A moved-from potential can be destroyed, assigned to, or copied.
+
+
+
+.. rubric:: Parameters:
+
+.. list-table::
+	:widths: 20 80
+
+	*
+		- other
+
+		- Potential to move from.
+
+Methods
+-------
+
+.. index:: pair: function; operator=
+.. _doxid-classrgpot_1_1_q_s_c_pot_1a90ec013d1f7c1c840d3d33e8b67f40ec:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	:ref:`QSCPot<doxid-classrgpot_1_1_q_s_c_pot_1a5ef3656da1983cfa14dbe673a0b3be1d>`& operator=(const :ref:`QSCPot<doxid-classrgpot_1_1_q_s_c_pot_1a5ef3656da1983cfa14dbe673a0b3be1d>`& other)
+
+Replaces this potential by a copy with its own parameter table.
+
+
+
+.. rubric:: Parameters:
+
+.. list-table::
+	:widths: 20 80
+
+	*
+		- other
+
+		- Potential to copy.
+
+
+
+.. rubric:: Returns:
+
+This potential.
+
+.. index:: pair: function; operator=
+.. _doxid-classrgpot_1_1_q_s_c_pot_1aac8645215ba3bf9e98cf027546788d2c:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	:ref:`QSCPot<doxid-classrgpot_1_1_q_s_c_pot_1a5ef3656da1983cfa14dbe673a0b3be1d>`& operator=(:ref:`QSCPot<doxid-classrgpot_1_1_q_s_c_pot_1a5ef3656da1983cfa14dbe673a0b3be1d>`&& other)
+
+Move-assigns the potential and its parameter table.
+
+
+
+.. rubric:: Parameters:
+
+.. list-table::
+	:widths: 20 80
+
+	*
+		- other
+
+		- Potential to move from.
+
+
+
+.. rubric:: Returns:
+
+This potential.
+
+.. index:: pair: function; sharedReplica
+.. _doxid-classrgpot_1_1_q_s_c_pot_1a432e8eb90b640c0cfcc2914f3b71520f:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	:ref:`QSCPot<doxid-classrgpot_1_1_q_s_c_pot_1a5ef3656da1983cfa14dbe673a0b3be1d>` sharedReplica()
+
+Makes a replica that shares this potential's parameter table.
+
+A host that keeps one replica per thread uses this so that :ref:`setElementParameter() <doxid-classrgpot_1_1_q_s_c_pot_1a43b2e07ff796ff6e620eb1a044b82821>` on any of them reaches all of them. Each replica has its own neighbour list and counters.
+
+
+
+.. rubric:: Returns:
+
+A potential backed by the same parameter table.
+
+.. index:: pair: function; config
+.. _doxid-classrgpot_1_1_q_s_c_pot_1a5695dfbc740e3e230c168c38c87419e8:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	const :ref:`QSCConfig<doxid-structrgpot_1_1_q_s_c_config>`& config() const
+
+Returns the configuration struct used at construction.
+
+
+
+.. rubric:: Returns:
+
+Reference to the ``:ref:`QSCConfig <doxid-structrgpot_1_1_q_s_c_config>```.
+
+.. index:: pair: function; setElementParameter
+.. _doxid-classrgpot_1_1_q_s_c_pot_1a43b2e07ff796ff6e620eb1a044b82821:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	void setElementParameter(int z, double n, double m, double epsilon, double c, double a)
+
+Adds or replaces the Quantum Sutton-Chen parameters of element *z*.
+
+
+
+.. rubric:: Parameters:
+
+.. list-table::
+	:widths: 20 80
+
+	*
+		- z
+
+		- Atomic number (must be positive).
+
+	*
+		- n
+
+		- Repulsive exponent (at least 1).
+
+	*
+		- m
+
+		- Density exponent (at least 1).
+
+	*
+		- epsilon
+
+		- Energy scale in eV (positive).
+
+	*
+		- c
+
+		- Dimensionless embedding coefficient (positive).
+
+	*
+		- a
+
+		- Lattice length scale in Angstrom (positive).
+
+
+
+.. rubric:: Returns:
+
+Void.
+
+.. index:: pair: function; caps
+.. _doxid-classrgpot_1_1_q_s_c_pot_1aee26c21c4d28dcfa6525deb4745755bb:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	virtual :ref:`PotCaps<doxid-structrgpot_1_1_pot_caps>` caps() const
+
+Reports the concurrency and derivative capabilities.
+
+
+
+.. rubric:: Returns:
+
+Capability descriptor.
+
+.. index:: pair: function; paramsKey
+.. _doxid-classrgpot_1_1_q_s_c_pot_1aed9af2518c3e9247d65a9d40b4a3c39e:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	virtual uint64_t paramsKey() const
+
+Returns the 64-bit FNV-1a fingerprint of the active parameters.
+
+
+
+.. rubric:: Returns:
+
+Parameter key for result caching.
+
+.. index:: pair: function; locality
+.. _doxid-classrgpot_1_1_q_s_c_pot_1a33308070d0e1e41df50317ab14b3e99b:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	:ref:`Locality<doxid-structrgpot_1_1_locality>` locality() const
+
+Declares the site cutoff and single scalar density per atom.
+
+
+
+.. rubric:: Returns:
+
+:ref:`Locality <doxid-structrgpot_1_1_locality>` descriptor.
+
+.. index:: pair: function; forceImpl
+.. _doxid-classrgpot_1_1_q_s_c_pot_1a3d5daf8b4d9b8aee13c41f60bd6a824b:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	void forceImpl(const :ref:`ForceInput<doxid-structrgpot_1_1_force_input>`& in, :ref:`ForceOut<doxid-structrgpot_1_1_force_out>`* out) const
+
+Computes energy, forces and optional Cauchy stress.
+
+
+
+.. rubric:: Parameters:
+
+.. list-table::
+	:widths: 20 80
+
+	*
+		- in
+
+		- Input geometry and species.
+
+	*
+		- out
+
+		- Output energy, forces and stress.
+
+
+
+.. rubric:: Returns:
+
+Void.
+
+.. index:: pair: function; forcePerAtom
+.. _doxid-classrgpot_1_1_q_s_c_pot_1adae62a2e6b256243ec717bb60d7ac290:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	void forcePerAtom(const :ref:`ForceInput<doxid-structrgpot_1_1_force_input>`& in, :ref:`ForceOut<doxid-structrgpot_1_1_force_out>`* out, const :ref:`PerAtomOut<doxid-structrgpot_1_1_per_atom_out>`& atoms) const
+
+Computes energy, forces, stress and per-atom energies and virials.
+
+
+
+.. rubric:: Parameters:
+
+.. list-table::
+	:widths: 20 80
+
+	*
+		- in
+
+		- Input geometry and species.
+
+	*
+		- out
+
+		- Output energy, forces and stress.
+
+	*
+		- atoms
+
+		- Per-atom energy and Voigt virial buffers.
+
+
+
+.. rubric:: Returns:
+
+Void.
+
+.. index:: pair: function; hessianVectorImpl
+.. _doxid-classrgpot_1_1_q_s_c_pot_1a98b0b687cd3640a05024ff9db36dfc05:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	virtual void hessianVectorImpl(const :ref:`ForceInput<doxid-structrgpot_1_1_force_input>`& in, const double* v, double* hv) const
+
+Computes the exact analytic Hessian-vector product :math:`H v`.
+
+
+
+.. rubric:: Parameters:
+
+.. list-table::
+	:widths: 20 80
+
+	*
+		- in
+
+		- Input geometry and species.
+
+	*
+		- v
+
+		- Direction vector of length ``3*in``.nAtoms.
+
+	*
+		- hv
+
+		- Output product buffer of length ``3*in``.nAtoms.
+
+
+
+.. rubric:: Returns:
+
+Void.
+
+.. index:: pair: function; densityStage
+.. _doxid-classrgpot_1_1_q_s_c_pot_1aa9901da5a097421ee0c99ff1ec901a14:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	void densityStage(const :ref:`HalfList<doxid-structrgpot_1_1_half_list>`& list, double* densities) const
+
+Accumulates pair density contributions on a host's half list.
+
+
+
+.. rubric:: Parameters:
+
+.. list-table::
+	:widths: 20 80
+
+	*
+		- list
+
+		- Host half neighbour list.
+
+	*
+		- densities
+
+		- Per-atom density array of length ``list.nAtoms``.
+
+
+
+.. rubric:: Returns:
+
+Void.
+
+.. index:: pair: function; forceStage
+.. _doxid-classrgpot_1_1_q_s_c_pot_1abac0aa45daa7f262e9194d9258e1b6d1:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	void forceStage(const :ref:`HalfList<doxid-structrgpot_1_1_half_list>`& list, const double* densities, double* forces, :ref:`StageTally<doxid-structrgpot_1_1_stage_tally>`* tally) const
+
+Evaluates embedding and pair forces on a host's half list.
+
+
+
+.. rubric:: Parameters:
+
+.. list-table::
+	:widths: 20 80
+
+	*
+		- list
+
+		- Host half neighbour list.
+
+	*
+		- densities
+
+		- Completed per-atom densities.
+
+	*
+		- forces
+
+		- Force accumulator of length ``3*list``.nAtoms.
+
+	*
+		- tally
+
+		- Optional energy, virial and per-atom tally.
+
+
+
+.. rubric:: Returns:
+
+Void.
+
+.. index:: pair: function; setNeighbourMode
+.. _doxid-classrgpot_1_1_q_s_c_pot_1a5ad7ae8eef7371b96bab1111ed74c06b:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	void setNeighbourMode(:ref:`nlist::Mode<doxid-namespacergpot_1_1nlist_1abbe419a29b7b27849823ce4768ab8c08>` mode)
+
+Selects the stored, streaming or automatic neighbour-list mode.
+
+
+
+.. rubric:: Parameters:
+
+.. list-table::
+	:widths: 20 80
+
+	*
+		- mode
+
+		- Neighbour mode.
+
+
+
+.. rubric:: Returns:
+
+Void.
+
+.. index:: pair: function; listReused
+.. _doxid-classrgpot_1_1_q_s_c_pot_1a6ca898ac3a04589712ed39076b6fb2cc:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	bool listReused() const
+
+Reports whether the last force call reused its stored Verlet list.
+
+
+
+.. rubric:: Returns:
+
+True when the stored list was reused.
+

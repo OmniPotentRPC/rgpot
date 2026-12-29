@@ -1,0 +1,19 @@
+.. index:: pair: enum; AbiSpeak
+.. _doxid-_profile_loader_8hpp_1a1aaf29def90417fce9befeda92eec273:
+
+enum rgpot::abi::AbiSpeak
+=========================
+
+
+
+.. ref-code-block:: cpp
+	:class: doxyrest-overview-code-block
+
+	#include <ProfileLoader.hpp>
+
+	enum AbiSpeak {
+	    :target:`matches<doxid-_profile_loader_8hpp_1a1aaf29def90417fce9befeda92eec273a9c28d32df234037773be184dbdafc274>`,
+	    :target:`missing<doxid-_profile_loader_8hpp_1a1aaf29def90417fce9befeda92eec273aea21841da70e6405af19fabc4ff8bdd9>`,
+	    :target:`differs<doxid-_profile_loader_8hpp_1a1aaf29def90417fce9befeda92eec273a27e1eb6ed60750644938070d3893555e>`,
+	};
+

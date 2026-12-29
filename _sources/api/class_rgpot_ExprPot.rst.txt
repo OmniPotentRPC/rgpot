@@ -45,6 +45,8 @@ Energy :math:`E = f(E_0, E_1, \ldots)` over named child potentials. :ref:`More..
 		virtual :ref:`PotCaps<doxid-structrgpot_1_1_pot_caps>` :ref:`caps<doxid-classrgpot_1_1_expr_pot_1acb09d0d256feb5f20d022a3a937d94ed>`() const;
 		virtual uint64_t :ref:`paramsKey<doxid-classrgpot_1_1_expr_pot_1a5dd55c06126fb36c9cd539a84c162e9b>`() const;
 		const std::string& :target:`expression<doxid-classrgpot_1_1_expr_pot_1a93ddae276c4f5d8a1072a75a66168903>`() const;
+		std::size_t :target:`size<doxid-classrgpot_1_1_expr_pot_1af0b5f01541faa874c872fe3c78c745e3>`() const;
+		const :ref:`PotentialBase<doxid-classrgpot_1_1_potential_base>`* :target:`child<doxid-classrgpot_1_1_expr_pot_1ace858a54f2699a94bd3fcba69ce1072e>`(std::size_t i) const;
 		double :ref:`dEnergyDTerm<doxid-classrgpot_1_1_expr_pot_1a37681cf4eb0cb3b65be9ba401151f759>`(const std::string& name) const;
 	};
 .. _details-classrgpot_1_1_expr_pot:

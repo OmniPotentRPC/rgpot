@@ -8,10 +8,14 @@ namespace rgpot::abi
 	:hidden:
 
 	namespace_rgpot_abi_detail.rst
+	enum_rgpot_abi_AbiSpeak.rst
+	enum_rgpot_abi_SonameFormat.rst
+	struct_rgpot_abi_AbiReport.rst
 	struct_rgpot_abi_BytesView.rst
 	struct_rgpot_abi_CandidateOptions.rst
 	struct_rgpot_abi_CxxSoversionEntry.rst
 	struct_rgpot_abi_Expectation.rst
+	struct_rgpot_abi_OpenedLibrary.rst
 	struct_rgpot_abi_ProfileResult.rst
 	class_rgpot_abi_ProfileLoader.rst
 
@@ -35,12 +39,19 @@ Overview
 
 	typedef int(*)(const void*, std::size_t, int) :target:`AdoptCommFn<doxid-_capnp_params_helper_8hpp_1a4d95f2a04f768e7b573e82335eeb99f1>`;
 
+	// enums
+
+	enum :ref:`AbiSpeak<doxid-_profile_loader_8hpp_1a1aaf29def90417fce9befeda92eec273>`;
+	enum :ref:`SonameFormat<doxid-_engine_dlopen_8hpp_1a8b13e5dd2b0f4eb0b55ba4145d3c84df>`;
+
 	// structs
 
+	struct :ref:`AbiReport<doxid-structrgpot_1_1abi_1_1_abi_report>`;
 	struct :ref:`BytesView<doxid-structrgpot_1_1abi_1_1_bytes_view>`;
 	struct :ref:`CandidateOptions<doxid-structrgpot_1_1abi_1_1_candidate_options>`;
 	struct :ref:`CxxSoversionEntry<doxid-structrgpot_1_1abi_1_1_cxx_soversion_entry>`;
 	struct :ref:`Expectation<doxid-structrgpot_1_1abi_1_1_expectation>`;
+	struct :ref:`OpenedLibrary<doxid-structrgpot_1_1abi_1_1_opened_library>`;
 	struct :ref:`ProfileResult<doxid-structrgpot_1_1abi_1_1_profile_result>`;
 
 	// classes
@@ -50,8 +61,8 @@ Overview
 	// global variables
 
 	std::uint32_t :ref:`kCxxLayoutRevision<doxid-_cxx_layout_8hpp_1ac7b4d4e345fba7e766ff7bd887f854b5>` = 2;
-	std::uint32_t :ref:`kCxxSoversion<doxid-_cxx_layout_8hpp_1a0c75c1c32154159824631e3ca3f6f3c4>` = 11;
-	std::array<:ref:`CxxSoversionEntry<doxid-structrgpot_1_1abi_1_1_cxx_soversion_entry>`, 1> :ref:`kCxxSoversionTable<doxid-_cxx_layout_8hpp_1a1b178fc7dae08ecc0fab3e50c1e68733>` {{     {"linux-x86_64-libstdc++-lp64", 0xd33080eff0cb6e42ull}, }};
+	std::uint32_t :ref:`kCxxSoversion<doxid-_cxx_layout_8hpp_1a0c75c1c32154159824631e3ca3f6f3c4>` = 13;
+	std::array<:ref:`CxxSoversionEntry<doxid-structrgpot_1_1abi_1_1_cxx_soversion_entry>`, 1> :ref:`kCxxSoversionTable<doxid-_cxx_layout_8hpp_1a1b178fc7dae08ecc0fab3e50c1e68733>` {{     {"linux-x86_64-libstdc++-lp64", 0xcfb57ec5c2db81a2ull}, }};
 	char :ref:`kCxxPlatformTag<doxid-_cxx_layout_8hpp_1a027a3a25245f771ac31ced57e1ba965f>`[] = "unknown" "-" "unknown" "-" "unknown" "-"   "ilp32";
 	std::uint32_t :ref:`kPotentialBaseVirtuals<doxid-_cxx_layout_8hpp_1a658bcb7d732752d499f279c25b1008a5>` = 9;
 	std::uint32_t :target:`kPotentialBaseCacheVirtuals<doxid-_cxx_layout_8hpp_1a8aaa3a0c52ecc55915755ef12588a420>` = 1;
@@ -63,6 +74,7 @@ Overview
 	uint16_t :ref:`kOrbitalKeyIntroducedMinor<doxid-_handshake_8hpp_1ad44dca3d160a33854e7467e25fd7bb92>` = 2;
 	uint16_t :target:`kStressProtocolMinor<doxid-_handshake_8hpp_1a514f23639f15370ae1a8a35eb0c8b764>` = 2;
 	const char* :target:`kSchemaId<doxid-_handshake_8hpp_1a40ad25fc61459f62428b154409c88be1>` = "0xbd1f89fa17369103";
+	const char* :target:`message<doxid-_engine_note_8hpp_1a89da4e70e0e60ec2aa9cf8f585a17f18>`;
 
 	// global functions
 
@@ -84,10 +96,19 @@ Overview
 	bool :ref:`platform_soversion_ok<doxid-_cxx_layout_8hpp_1aef754f2d6b965a12ae58daa919e2ebcc>`();
 	:ref:`rgpot_cxx_layout_stamp_t<doxid-structrgpot__cxx__layout__stamp__t>` :ref:`library_stamp<doxid-_cxx_layout_8hpp_1acb57c9e8e468242a18092915e267c949>`();
 	bool :ref:`layout_compatible<doxid-_cxx_layout_8hpp_1a82944f1ad802513342c545d067ea8821>`();
+	SonameFormat :target:`host_soname_format<doxid-_engine_dlopen_8hpp_1afe9b7487aad20c7b915a8af688d9fd15>`();
 	bool :target:`has_directory_separator<doxid-_engine_dlopen_8hpp_1a004a80316d1f506dc98d9b4c5d8730ac>`(const std::string& path);
+	void :target:`append_env_dirs<doxid-_engine_dlopen_8hpp_1a350a53234fc57b293fdca840666fbe77>`(std::vector<std::string>& out, const char* env_name, const std::string& stem, SonameFormat format);
 	void :target:`append_env_dirs<doxid-_engine_dlopen_8hpp_1adc76057efe1e13176ae33ea31af93965>`(std::vector<std::string>& out, const char* env_name, const std::string& stem);
+	std::string :ref:`versioned_library_name<doxid-_engine_dlopen_8hpp_1a4172f37d83732bb2c61e0cabca849a9a>`(const std::string& stem, int generation, SonameFormat format);
+	std::string :target:`versioned_library_name<doxid-_engine_dlopen_8hpp_1ae627454103d43e9cab327d6f0060cdec>`(const std::string& stem, int generation);
+	std::vector<std::string> :target:`engine_candidates<doxid-_engine_dlopen_8hpp_1a2a277d6a9d0ea8db1425b41e57c6c9a6>`(const std::string& stem, const std::string& explicit_path, std::initializer_list<const char*> env_vars, const :ref:`CandidateOptions<doxid-structrgpot_1_1abi_1_1_candidate_options>`& opts, SonameFormat format);
+	std::string :target:`resolved_library_path<doxid-_engine_dlopen_8hpp_1a67e13669110374b2a90a33918b728863>`(const std::string& path);
 	std::vector<std::string> :target:`engine_candidates<doxid-_engine_dlopen_8hpp_1a4c19c7359342ce39a106dcf704f1d9ad>`(const std::string& stem, const std::string& explicit_path, std::initializer_list<const char*> env_vars, const :ref:`CandidateOptions<doxid-structrgpot_1_1abi_1_1_candidate_options>`& opts = {});
 	bool :target:`open_first_candidate<doxid-_engine_dlopen_8hpp_1a7348163b0e86f4cddc66e44a80585e9f>`(:ref:`DynLib<doxid-classrgpot_1_1_dyn_lib>`& lib, const std::vector<std::string>& candidates, std::string* loaded_path, std::string* open_error, bool global = true);
+
+	template <typename Accept>
+	:ref:`OpenedLibrary<doxid-structrgpot_1_1abi_1_1_opened_library>` :target:`open_first_accepted<doxid-_engine_dlopen_8hpp_1a8530436e66be09979e9a543472e32e8c>`(:ref:`DynLib<doxid-classrgpot_1_1_dyn_lib>`& lib, const std::vector<std::string>& candidates, Accept&& accept, bool global = true);
 
 	template <typename Fn>
 	bool :target:`probe_once<doxid-_engine_dlopen_8hpp_1afabc9e2b83a2d14e2302bd7b4ee911e1>`(std::mutex& mu, bool& done, bool& ok, Fn&& fn);
@@ -97,6 +118,11 @@ Overview
 	std::string :ref:`check_capabilities<doxid-_handshake_8hpp_1a6cdab4c79683cd2f731ab6d0f3ba3e28>`(::Capabilities::Reader caps, const :ref:`Expectation<doxid-structrgpot_1_1abi_1_1_expectation>`& want = {});
 	void :ref:`fill_compatibility<doxid-_handshake_8hpp_1a5234e7c7ab83b7db5499d077114949f7>`(::Capabilities::Builder caps);
 	std::string :ref:`check_server<doxid-_handshake_8hpp_1a5c90b35ace813e6fd2337a3812ff2416>`(::Potential::Client& server, kj::WaitScope& wait_scope, const :ref:`Expectation<doxid-structrgpot_1_1abi_1_1_expectation>`& want = {});
+	:ref:`AbiReport<doxid-structrgpot_1_1abi_1_1_abi_report>` :target:`check_engine_abi<doxid-_profile_loader_8hpp_1a85f5ddf380bec4faf6250c7596b5eb9c>`(const :ref:`DynLib<doxid-classrgpot_1_1_dyn_lib>`& lib, const char* symbol, int expected);
+	std::string :target:`engine_abi_message<doxid-_profile_loader_8hpp_1a7bc4536101a0892f89da2c3a73041f46>`(const std::string& path, const std::string& dialect, int expected, const :ref:`AbiReport<doxid-structrgpot_1_1abi_1_1_abi_report>`& got);
+	std::string* :ref:`collectEngineMessages<doxid-_engine_note_8cc_1abe3a4d5e935377da0effbbc56b685f09>`(std::string* lines);
+	void :target:`showEngineMessage<doxid-_engine_note_8cc_1a321b1e6e40509a0646bde2a4717b45eb>`(const char* engine, const char* message);
+	:ref:`__attribute__<doxid-_engine_note_8hpp_1aafc7cc0f05c0eca47ea8d0ff30084553>`((visibility("default"))) const;
 
 	} // namespace abi
 .. _details-namespacergpot_1_1abi:
@@ -125,13 +151,13 @@ Hand-maintained. Increment when a change the hash cannot see alters the C++ ABI:
 .. ref-code-block:: cpp
 	:class: doxyrest-title-code-block
 
-	std::uint32_t kCxxSoversion = 11
+	std::uint32_t kCxxSoversion = 13
 
-ELF soversion of librgpot (``librgpot.so.N``, ``librgpot.N.dylib``). Meson and CMake read this constant. The SONAME is not the layout hash. The hash depends on the platform tag and includes the cache feature bit, so builds of one revision do not share a hash. Bump this when a recorded hash in ``kCxxSoversionTable`` changes, and replace that table from the CI stamp lines in the same edit. ``check_cxx_soversion.py`` fails when the fingerprint of the stamp inputs changes and this number did not increase.
+ELF soversion of librgpot (``librgpot.so.N``, ``librgpot.N.dylib``). Meson and CMake read this constant. The SONAME is not the layout hash. The hash depends on the platform tag and includes the cache feature bit, so builds of one revision do not share a hash. Bump this when a recorded hash in ``:ref:`kCxxSoversionTable <doxid-_cxx_layout_8hpp_1a1b178fc7dae08ecc0fab3e50c1e68733>``` changes, and replace that table from the CI stamp lines in the same edit. ``check_cxx_soversion.py`` fails when the fingerprint of the stamp inputs changes and this number did not increase.
 
-This is not ``RGPOT_ABI_LAYOUT_REVISION``. The C ABI stamp in ``rgpot.h`` is major 1, minor 11, layout revision 1. Minor 1 added ``rgpot_eindir_abi_compatible``, minor 2 the Hessian-vector functions, minor 3 the fused-cache settings and error kind, minor 4 the Taylor jet functions, minor 5 the engine and RPC Hessian-vector exports, minor 6 ``rgpot_potential_new_eam_table`` and minor 8 the dense Hessian, the dual-number callbacks and the derivative capabilities and counts. Minor 9 added ``rgpot_mdi_server_start``, minor 10 ``rgpot_rpc_client_select_orbitals``, and minor 11 the opt-in stress entry points. The molecular-dynamics session, including its optional neighbour-exchange callbacks, is a C++ session vtable on librgpot (not exports of librgpot_core). It did not move the soversion. ``kCxxLayoutRevision`` stays 2. No exported C struct of that header changed layout. The neighbour query is ``RGPOT_NLIST_ABI`` 4. The C API is exported from librgpot, so it has no shared library of its own and rides this SONAME. ``librgpot_mpi`` stays at soversion 3 (``RGPOT_MPI_ABI_VERSION`` 1, unchanged).
+This is not ``RGPOT_ABI_LAYOUT_REVISION``. The C ABI stamp in ``rgpot.h`` is major 1, minor 13, layout revision 2. Layout revision 2 is the eindir-core 0.8.1 objective: ``:ref:`eindir_objective_t <doxid-structeindir__objective__t>``` appends ``descriptor``, so ``rgpot_potential_t`` is larger and every field after ``base`` moved. Minor 1 added ``rgpot_eindir_abi_compatible``, minor 2 the Hessian-vector functions, minor 3 the fused-cache settings and error kind, minor 4 the Taylor jet functions, minor 5 the engine and RPC Hessian-vector exports, minor 6 ``rgpot_potential_new_eam_table`` and minor 8 the dense Hessian, the dual-number callbacks and the derivative capabilities and counts. Minor 9 added ``rgpot_mdi_server_start``, minor 10 ``rgpot_rpc_client_select_orbitals``, minor 11 the opt-in stress entry points and minor 13 ``rgpot_potential_set_neutral``. The molecular-dynamics session, including its optional neighbour-exchange callbacks, is a C++ session vtable on librgpot (not exports of librgpot_core). It did not move the soversion. ``:ref:`kCxxLayoutRevision <doxid-_cxx_layout_8hpp_1ac7b4d4e345fba7e766ff7bd887f854b5>``` stays 2. That session changed no exported C struct of that header. The neighbour query is ``RGPOT_NLIST_ABI`` 4. The C API is exported from librgpot, so it has no shared library of its own and rides this SONAME. ``librgpot_mpi`` stays at soversion 3 (``RGPOT_MPI_ABI_VERSION`` 1, unchanged).
 
-5 records :ref:`LJPot <doxid-classrgpot_1_1_l_j_pot>` and :ref:`MorsePot <doxid-classrgpot_1_1_morse_pot>` gaining a Neighbours and a CachedPairs. Soversion 4 hashed those classes at 120 and 136 bytes. They are 1016 and 1032 bytes with the members. The ledger of soversion 4 fingerprinted the POD configs only, so the class members did not force a bump. 6 drops the copied half-list from LJ and Morse, and gives ZBL and the open Lennard-Jones cluster a neighbour member. The pair term runs on the shared walk, so CachedPairs is no longer part of those objects. 8 stamps :ref:`SuttonChenConfig <doxid-structrgpot_1_1_sutton_chen_config>`, PotType::SuttonChen and :ref:`SuttonChenPot <doxid-classrgpot_1_1_sutton_chen_pot>`. 9 stamps ``:ref:`SumPot <doxid-classrgpot_1_1_sum_pot>```, ``:ref:`lr::SumPot <doxid-classrgpot_1_1lr_1_1_sum_pot>``` and ``PotType::LrSum``. ``:ref:`lr::SumPot <doxid-classrgpot_1_1lr_1_1_sum_pot>``` derives from ``:ref:`SumPot <doxid-classrgpot_1_1_sum_pot>``` now: it is 120 bytes where it was 56, and its old constructor and ``add`` symbols are gone. It also stamps ``:ref:`D2Config <doxid-structrgpot_1_1_d2_config>```, ``:ref:`D2Pot <doxid-classrgpot_1_1_d2_pot>``` and ``PotType::D2``. It also stamps ``:ref:`D2CpmdConfig <doxid-structrgpot_1_1_d2_cpmd_config>```, ``:ref:`D2CpmdPot <doxid-classrgpot_1_1_d2_cpmd_pot>``` and ``PotType::D2Cpmd``. ``:ref:`D4Config <doxid-structrgpot_1_1_d4_config>``` is stamped too, from a header of its own. Its new ``periodic`` field fits the padding after ``atm``, so only the field offsets show it. ``:ref:`D2CpmdConfig <doxid-structrgpot_1_1_d2_cpmd_config>``` gains ``symmetry``. ``:ref:`PotCaps <doxid-structrgpot_1_1_pot_caps>``` gains ``analyticHessian``, ``adHessian`` and ``adHvp``, and ``:ref:`PotentialBase <doxid-classrgpot_1_1_potential_base>``` the virtuals ``hessianImpl``, ``hessianAdImpl`` and ``hessianVectorAdImpl`` after ``hessianVectorImpl``, so ``kCxxLayoutRevision`` is 2. It also stamps ``:ref:`MullerBrownConfig <doxid-structrgpot_1_1_muller_brown_config>``` and ``:ref:`MullerBrownPot <doxid-classrgpot_1_1_muller_brown_pot>```. The zero-argument ``:ref:`MullerBrownPot <doxid-classrgpot_1_1_muller_brown_pot>``` constructor remains its own symbol. It also stamps ``:ref:`nlist::Builder <doxid-classrgpot_1_1nlist_1_1_builder>``` and ``:ref:`nlist::Walk <doxid-classrgpot_1_1nlist_1_1_walk>```. Each holds only a pointer to its state, so a change to that state is not a layout change. It also adds a process-unique generation id to ``Neighbours``. ``Neighbours`` holds a shared linkcell grid where it held three bin arrays and the bin counts, which changes its size and the size of every potential that has one. 10 stamps ``:ref:`ForceInput::compute_stress <doxid-structrgpot_1_1_force_input_1ac9f939ca4e54b0ce8e5f62dd2e75dbac>```. The field grows ``:ref:`ForceInput <doxid-structrgpot_1_1_force_input>```. 11 stamps ``:ref:`PotCaps::energyOnly <doxid-structrgpot_1_1_pot_caps_1aecbdb70707ce264cac45bd9518e1d6d8>``` and ``:ref:`PotCaps::stochasticEnergy <doxid-structrgpot_1_1_pot_caps_1ab12175fc6ec4875c797ca95a8154ee71>```, which ``:ref:`QMCPot <doxid-classrgpot_1_1_q_m_c_pot>``` sets. The two fields grow ``:ref:`PotCaps <doxid-structrgpot_1_1_pot_caps>```.
+5 records :ref:`LJPot <doxid-classrgpot_1_1_l_j_pot>` and :ref:`MorsePot <doxid-classrgpot_1_1_morse_pot>` gaining a Neighbours and a CachedPairs. Soversion 4 hashed those classes at 120 and 136 bytes. They are 1016 and 1032 bytes with the members. The ledger of soversion 4 fingerprinted the POD configs only, so the class members did not force a bump. 6 drops the copied half-list from LJ and Morse, and gives ZBL and the open Lennard-Jones cluster a neighbour member. The pair term runs on the shared walk, so CachedPairs is no longer part of those objects. 8 stamps :ref:`SuttonChenConfig <doxid-structrgpot_1_1_sutton_chen_config>`, PotType::SuttonChen and :ref:`SuttonChenPot <doxid-classrgpot_1_1_sutton_chen_pot>`. 9 stamps ``:ref:`SumPot <doxid-classrgpot_1_1_sum_pot>```, ``:ref:`lr::SumPot <doxid-classrgpot_1_1lr_1_1_sum_pot>``` and ``PotType::LrSum``. ``:ref:`lr::SumPot <doxid-classrgpot_1_1lr_1_1_sum_pot>``` derives from ``:ref:`SumPot <doxid-classrgpot_1_1_sum_pot>``` now: it is 120 bytes where it was 56, and its old constructor and ``add`` symbols are gone. It also stamps ``:ref:`D2Config <doxid-structrgpot_1_1_d2_config>```, ``:ref:`D2Pot <doxid-classrgpot_1_1_d2_pot>``` and ``PotType::D2``. It also stamps ``:ref:`D2CpmdConfig <doxid-structrgpot_1_1_d2_cpmd_config>```, ``:ref:`D2CpmdPot <doxid-classrgpot_1_1_d2_cpmd_pot>``` and ``PotType::D2Cpmd``. ``:ref:`D4Config <doxid-structrgpot_1_1_d4_config>``` is stamped too, from a header of its own. Its new ``periodic`` field fits the padding after ``atm``, so only the field offsets show it. ``:ref:`D2CpmdConfig <doxid-structrgpot_1_1_d2_cpmd_config>``` gains ``symmetry``. ``:ref:`PotCaps <doxid-structrgpot_1_1_pot_caps>``` gains ``analyticHessian``, ``adHessian`` and ``adHvp``, and ``:ref:`PotentialBase <doxid-classrgpot_1_1_potential_base>``` the virtuals ``hessianImpl``, ``hessianAdImpl`` and ``hessianVectorAdImpl`` after ``hessianVectorImpl``, so ``:ref:`kCxxLayoutRevision <doxid-_cxx_layout_8hpp_1ac7b4d4e345fba7e766ff7bd887f854b5>``` is 2. It also stamps ``:ref:`MullerBrownConfig <doxid-structrgpot_1_1_muller_brown_config>``` and ``:ref:`MullerBrownPot <doxid-classrgpot_1_1_muller_brown_pot>```. The zero-argument ``:ref:`MullerBrownPot <doxid-classrgpot_1_1_muller_brown_pot>``` constructor remains its own symbol. It also stamps ``:ref:`nlist::Builder <doxid-classrgpot_1_1nlist_1_1_builder>``` and ``:ref:`nlist::Walk <doxid-classrgpot_1_1nlist_1_1_walk>```. Each holds only a pointer to its state, so a change to that state is not a layout change. It also adds a process-unique generation id to ``Neighbours``. ``Neighbours`` holds a shared linkcell grid where it held three bin arrays and the bin counts, which changes its size and the size of every potential that has one. 10 stamps ``:ref:`ForceInput::compute_stress <doxid-structrgpot_1_1_force_input_1ac9f939ca4e54b0ce8e5f62dd2e75dbac>```. The field grows ``:ref:`ForceInput <doxid-structrgpot_1_1_force_input>```. 11 stamps ``:ref:`PotCaps::energyOnly <doxid-structrgpot_1_1_pot_caps_1aecbdb70707ce264cac45bd9518e1d6d8>``` and ``:ref:`PotCaps::stochasticEnergy <doxid-structrgpot_1_1_pot_caps_1ab12175fc6ec4875c797ca95a8154ee71>```, which ``:ref:`QMCPot <doxid-classrgpot_1_1_q_m_c_pot>``` sets. The two fields grow ``:ref:`PotCaps <doxid-structrgpot_1_1_pot_caps>```. 12 changes no stamped type, so the hash is that of 11. ``:ref:`ORCACConfig <doxid-structrgpot_1_1_o_r_c_a_c_config>``` has ``keep_files`` in the padding after ``restart``. The exported ``:ref:`ORCACPot <doxid-classrgpot_1_1_o_r_c_a_c_pot>``` constructor takes the struct by value, and a caller compiled for 11 leaves that byte unset. ``:ref:`nlist::NeighborList <doxid-structrgpot_1_1nlist_1_1_neighbor_list>``` has no pair columns, so it and ``:ref:`TersoffSiC <doxid-classrgpot_1_1_tersoff_si_c>```, which holds one, are smaller. 13 stamps ``:ref:`LJConfig::tail_correction <doxid-structrgpot_1_1_l_j_config_1a82ff597e0396965a79978febb86941fb>```. ``:ref:`LJConfig <doxid-structrgpot_1_1_l_j_config>``` grows, and ``:ref:`LJPot <doxid-classrgpot_1_1_l_j_pot>```, which holds one, grows with it.
 
 .. index:: pair: variable; kCxxSoversionTable
 .. _doxid-_cxx_layout_8hpp_1a1b178fc7dae08ecc0fab3e50c1e68733:
@@ -139,7 +165,7 @@ This is not ``RGPOT_ABI_LAYOUT_REVISION``. The C ABI stamp in ``rgpot.h`` is maj
 .. ref-code-block:: cpp
 	:class: doxyrest-title-code-block
 
-	std::array<:ref:`CxxSoversionEntry<doxid-structrgpot_1_1abi_1_1_cxx_soversion_entry>`, 1> kCxxSoversionTable {{     {"linux-x86_64-libstdc++-lp64", 0xd33080eff0cb6e42ull}, }}
+	std::array<:ref:`CxxSoversionEntry<doxid-structrgpot_1_1abi_1_1_cxx_soversion_entry>`, 1> kCxxSoversionTable {{     {"linux-x86_64-libstdc++-lp64", 0xcfb57ec5c2db81a2ull}, }}
 
 No-cache ``:ref:`header_stamp() <doxid-_cxx_layout_8hpp_1a5b7b7e5fb73bbcf0ebb3d6bbf5f0ab44>`.hash`` for each platform ABI CI builds. Rows are copied from ``RGPOT_CXX_LAYOUT_STAMP`` lines. An unlisted platform still compiles. How to update the table: docs/orgmode/contributing/developer/abi-bump.org. The linux row is the stamp the cxx-layout-stamp workflow printed on ubuntu-latest, the same value as a conda GCC 14 build outside CI.
 
@@ -244,7 +270,7 @@ Recorded no-cache hash for this platform, or 0 when it has no row.
 
 	bool platform_soversion_ok()
 
-True when this platform has no row, or the row matches ``header_stamp``.
+True when this platform has no row, or the row matches ``:ref:`header_stamp <doxid-_cxx_layout_8hpp_1a5b7b7e5fb73bbcf0ebb3d6bbf5f0ab44>```.
 
 .. index:: pair: function; library_stamp
 .. _doxid-_cxx_layout_8hpp_1acb57c9e8e468242a18092915e267c949:
@@ -265,6 +291,16 @@ What the loaded library was built with.
 	bool layout_compatible()
 
 True when the loaded library was built from the same layouts as these headers: equal revision, equal feature bits, equal hash.
+
+.. index:: pair: function; versioned_library_name
+.. _doxid-_engine_dlopen_8hpp_1a4172f37d83732bb2c61e0cabca849a9a:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	std::string versioned_library_name(const std::string& stem, int generation, SonameFormat format)
+
+File name of a shared library whose name carries an ABI generation. ELF hosts use lib<stem>.so.<generation>. Darwin uses lib<stem>.<generation>.dylib, matching librgpot.<N>.dylib. Windows has no soname, so the result is empty and callers skip it. Non-positive generations and empty stems also return an empty string.
 
 .. index:: pair: function; force_input_expectation
 .. _doxid-_handshake_8hpp_1a3302fc14a3b44b2e53659754a1c37b38:
@@ -304,7 +340,7 @@ Empty when ``caps`` is acceptable, else the first incompatibility.
 
 	void fill_compatibility(::Capabilities::Builder caps)
 
-Fill the compatibility fields of ``caps`` with what this build speaks.
+Fill the compatibility fields of ``caps`` with what this build speaks. The eindir bridge and DLPack fields stay unset, because released peers refuse a revision above their own.
 
 .. index:: pair: function; check_server
 .. _doxid-_handshake_8hpp_1a5c90b35ace813e6fd2337a3812ff2416:
@@ -315,4 +351,24 @@ Fill the compatibility fields of ``caps`` with what this build speaks.
 	std::string check_server(::Potential::Client& server, kj::WaitScope& wait_scope, const :ref:`Expectation<doxid-structrgpot_1_1abi_1_1_expectation>`& want = {})
 
 Ask a connected server for its ``Capabilities`` and return empty when it is compatible, else the reason. A server built before ``Potential.getCapabilities`` existed answers UNIMPLEMENTED; that is reported as a missing call with the upgrade path, never as a successful handshake.
+
+.. index:: pair: function; collectEngineMessages
+.. _doxid-_engine_note_8cc_1abe3a4d5e935377da0effbbc56b685f09:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	std::string* collectEngineMessages(std::string* lines)
+
+From now on appends to ``lines`` what engines say to the calling thread, one line ``<engine>: <message>`` in UTF-8 for each message, also for one that was shown before. Null stops it. Returns what was in place before.
+
+.. index:: pair: function; __attribute__
+.. _doxid-_engine_note_8hpp_1aafc7cc0f05c0eca47ea8d0ff30084553:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	__attribute__((visibility("default"))) const
+
+Writes one line ``:ref:`rgpot <doxid-namespacergpot>`: <engine>: <message>`` to standard error, the first time that a process passes this engine and message. librgpot defines it for itself and for the engine plugins, which contain frontends of their own, so that both share one list of the messages already shown.
 

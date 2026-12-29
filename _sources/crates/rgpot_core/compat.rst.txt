@@ -12,10 +12,17 @@
    
    The host states what it speaks as an ``Expectation``. A backend that
    declares an incompatible protocol family or major, a lower protocol minor
-   than required, a different schema identity, an incompatible eindir bridge
-   or DLPack revision, or that lacks a required operation is refused with a
-   message naming the first mismatch. Metadata a backend leaves unset (empty
-   family, zero bridge major) is not a declaration and is not checked.
+   than required, a different schema identity, an incompatible DLPack
+   revision, or that lacks a required operation is refused with a message
+   naming the first mismatch. Metadata a backend leaves unset (empty family,
+   zero DLPack major) is not a declaration and is not checked.
+   
+   The eindir bridge fields are neither stated nor compared. They describe a
+   struct in memory, and only Cap'n Proto messages pass between a host and an
+   engine library or between a client and a server. A program that hands over an
+   ``eindir_objective_t`` calls ``rgpot_eindir_abi_compatible``. Hosts and clients
+   from 3.5.0 to 4.0.0 compare the fields, but accept a peer that leaves them
+   unset.
 
    .. rust:use:: rgpot_core::compat
       :used_name: self
@@ -125,10 +132,18 @@
 
       Fill ``caps`` as the self-description of an rgpot RPC server.
 
+   .. rust:function:: rgpot_core::compat::describe_server_serving
+      :index: 0
+      :vis: pub
+      :layout: [{"type":"keyword","value":"fn"},{"type":"space"},{"type":"name","value":"describe_server_serving"},{"type":"punctuation","value":"("},{"type":"keyword","value":"mut"},{"type":"space"},{"type":"name","value":"caps"},{"type":"punctuation","value":": "},{"type":"link","value":"Builder","target":"Builder"},{"type":"punctuation","value":"<"},{"type":"lifetime","value":"'_"},{"type":"punctuation","value":">"},{"type":"punctuation","value":", "},{"type":"name","value":"derivatives"},{"type":"punctuation","value":": "},{"type":"punctuation","value":"&"},{"type":"punctuation","value":"["},{"type":"link","value":"Operation","target":"Operation"},{"type":"punctuation","value":"]"},{"type":"punctuation","value":")"}]
+
+      Like ``describe_server``, for a server that serves ``derivatives`` besides
+      ``Operation::Energy`` and ``Operation::Forces``.
+
    .. rust:function:: rgpot_core::compat::describe_server_with
       :index: 0
       :vis: pub
-      :layout: [{"type":"keyword","value":"fn"},{"type":"space"},{"type":"name","value":"describe_server_with"},{"type":"punctuation","value":"("},{"type":"keyword","value":"mut"},{"type":"space"},{"type":"name","value":"caps"},{"type":"punctuation","value":": "},{"type":"link","value":"Builder","target":"Builder"},{"type":"punctuation","value":"<"},{"type":"lifetime","value":"'_"},{"type":"punctuation","value":">"},{"type":"punctuation","value":", "},{"type":"name","value":"analytic_hvp"},{"type":"punctuation","value":": "},{"type":"link","value":"bool","target":"bool"},{"type":"punctuation","value":", "},{"type":"name","value":"stress"},{"type":"punctuation","value":": "},{"type":"link","value":"bool","target":"bool"},{"type":"punctuation","value":")"}]
+      :layout: [{"type":"keyword","value":"fn"},{"type":"space"},{"type":"name","value":"describe_server_with"},{"type":"punctuation","value":"("},{"type":"name","value":"caps"},{"type":"punctuation","value":": "},{"type":"link","value":"Builder","target":"Builder"},{"type":"punctuation","value":"<"},{"type":"lifetime","value":"'_"},{"type":"punctuation","value":">"},{"type":"punctuation","value":", "},{"type":"name","value":"analytic_hvp"},{"type":"punctuation","value":": "},{"type":"link","value":"bool","target":"bool"},{"type":"punctuation","value":", "},{"type":"name","value":"stress"},{"type":"punctuation","value":": "},{"type":"link","value":"bool","target":"bool"},{"type":"punctuation","value":")"}]
 
       Like ``describe_server``, and also advertises ``Operation::Stress`` when
       ``stress`` is true, that is when the potential behind the server computes
@@ -147,7 +162,9 @@
       :vis: pub
       :layout: [{"type":"keyword","value":"fn"},{"type":"space"},{"type":"name","value":"fill_compatibility"},{"type":"punctuation","value":"("},{"type":"keyword","value":"mut"},{"type":"space"},{"type":"name","value":"caps"},{"type":"punctuation","value":": "},{"type":"link","value":"Builder","target":"Builder"},{"type":"punctuation","value":"<"},{"type":"lifetime","value":"'_"},{"type":"punctuation","value":">"},{"type":"punctuation","value":")"}]
 
-      Fill the compatibility fields of ``caps`` with what this build speaks.
+      Fill the compatibility fields of ``caps`` with what this build speaks. The
+      eindir bridge and DLPack fields stay unset, because released peers refuse
+      a revision above their own.
 
    .. rust:function:: rgpot_core::compat::force_input_expectation
       :index: 0
@@ -266,6 +283,8 @@
          :toc: bridge_abi_major
          :layout: [{"type":"name","value":"bridge_abi_major"},{"type":"punctuation","value":": "},{"type":"link","value":"u16","target":"u16"}]
 
+         The eindir bridge of this build. Without effect: no peer is compared
+         with it, and the field stays so that code which sets it compiles.
 
       .. rust:variable:: rgpot_core::compat::Expectation::bridge_abi_minor_max
          :index: 2
@@ -273,7 +292,7 @@
          :toc: bridge_abi_minor_max
          :layout: [{"type":"name","value":"bridge_abi_minor_max"},{"type":"punctuation","value":": "},{"type":"link","value":"u16","target":"u16"}]
 
-         Highest bridge minor the host can consume.
+         As ``bridge_abi_major``, without effect.
 
       .. rust:variable:: rgpot_core::compat::Expectation::bridge_layout
          :index: 2
@@ -281,6 +300,7 @@
          :toc: bridge_layout
          :layout: [{"type":"name","value":"bridge_layout"},{"type":"punctuation","value":": "},{"type":"link","value":"u32","target":"u32"}]
 
+         As ``bridge_abi_major``, without effect.
 
       .. rust:variable:: rgpot_core::compat::Expectation::dlpack_major
          :index: 2
@@ -303,13 +323,23 @@
          :toc: bridge_features
          :layout: [{"type":"name","value":"bridge_features"},{"type":"punctuation","value":": "},{"type":"link","value":"u64","target":"u64"}]
 
-         Bridge feature bits the host understands.
+         As ``bridge_abi_major``, without effect.
 
       .. rust:variable:: rgpot_core::compat::Expectation::required_operations
          :index: 2
          :vis: pub
          :toc: required_operations
          :layout: [{"type":"name","value":"required_operations"},{"type":"punctuation","value":": "},{"type":"link","value":"Vec","target":"Vec"},{"type":"punctuation","value":"<"},{"type":"link","value":"Operation","target":"Operation"},{"type":"punctuation","value":">"}]
+
+
+      .. rubric:: Implementations
+
+
+      .. rust:impl:: rgpot_core::compat::Expectation
+         :index: -1
+         :vis: pub
+         :layout: [{"type":"keyword","value":"impl"},{"type":"space"},{"type":"link","value":"Expectation","target":"Expectation"}]
+         :toc: impl Expectation
 
 
       .. rubric:: Traits implemented

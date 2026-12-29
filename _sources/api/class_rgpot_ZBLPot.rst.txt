@@ -22,6 +22,7 @@ Universal screened nuclear repulsion with a switched cutoff. :ref:`More...<detai
 	public:
 		// fields
 	
+		static bool :ref:`kCellOptional<doxid-classrgpot_1_1_z_b_l_pot_1a3b3a2058cb3e745efa30a32092d6762a>` = true;
 		static std::size_t :ref:`kTeamMinAtoms<doxid-classrgpot_1_1_z_b_l_pot_1a704a6c71d4394513510b0d04c7a0a7db>` = 192;
 		static :ref:`TeamFrom<doxid-structrgpot_1_1_team_from>` :ref:`kTeamFrom<doxid-classrgpot_1_1_z_b_l_pot_1a48f23b7021f031d25ca7c31ff58f4c54>` {:ref:`kNoTeam<doxid-namespacergpot_1af4b27bfed16a2e34d5bd8e5d37b52255>`, 768, :ref:`kTeamMinAtoms<doxid-classrgpot_1_1_z_b_l_pot_1a704a6c71d4394513510b0d04c7a0a7db>`};
 
@@ -35,8 +36,11 @@ Universal screened nuclear repulsion with a switched cutoff. :ref:`More...<detai
 		const :ref:`ZBLConfig<doxid-structrgpot_1_1_z_b_l_config>`& :target:`config<doxid-classrgpot_1_1_z_b_l_pot_1a62514d353f9ab2a124d65a89eb0beb62>`() const;
 		virtual uint64_t :ref:`paramsKey<doxid-classrgpot_1_1_z_b_l_pot_1a2394b873a5370649d2fe2424ecf36087>`() const;
 		virtual :ref:`PotCaps<doxid-structrgpot_1_1_pot_caps>` :ref:`caps<doxid-classrgpot_1_1_z_b_l_pot_1a6f7a87dabb1a420a62a03f5305a0d27d>`() const;
+		:ref:`Locality<doxid-structrgpot_1_1_locality>` :ref:`locality<doxid-classrgpot_1_1_z_b_l_pot_1a0ea9c3641439ff44e5a8bd860ddd78a9>`() const;
 		void :ref:`forceImpl<doxid-classrgpot_1_1_z_b_l_pot_1a882d16ac5ac327e63c95a5d4c05c8fad>`(const :ref:`ForceInput<doxid-structrgpot_1_1_force_input>`& in, :ref:`ForceOut<doxid-structrgpot_1_1_force_out>`* out) const;
 		void :ref:`forcePerAtom<doxid-classrgpot_1_1_z_b_l_pot_1a27d7ba73e01c0634c567bd839a90d44f>`(const :ref:`ForceInput<doxid-structrgpot_1_1_force_input>`& in, :ref:`ForceOut<doxid-structrgpot_1_1_force_out>`* out, const :ref:`PerAtomOut<doxid-structrgpot_1_1_per_atom_out>`& atoms) const;
+		void :ref:`densityStage<doxid-classrgpot_1_1_z_b_l_pot_1a7bccb56553e99a22d92a2eec7f94deea>`(const :ref:`HalfList<doxid-structrgpot_1_1_half_list>`&, double*) const;
+		void :ref:`forceStage<doxid-classrgpot_1_1_z_b_l_pot_1ad4be307b7f87e925f5e1ea4c15bda732>`(const :ref:`HalfList<doxid-structrgpot_1_1_half_list>`& list, const double* densities, double* forces, :ref:`StageTally<doxid-structrgpot_1_1_stage_tally>`* tally) const;
 		void :ref:`setNeighbourMode<doxid-classrgpot_1_1_z_b_l_pot_1a4c4ae1e64adaa2074c7d98e4ca780719>`(:ref:`nlist::Mode<doxid-namespacergpot_1_1nlist_1abbe419a29b7b27849823ce4768ab8c08>` mode);
 		bool :ref:`listReused<doxid-classrgpot_1_1_z_b_l_pot_1a08327788a442f14f869850720408372f>`() const;
 		std::size_t :ref:`retainedPairs<doxid-classrgpot_1_1_z_b_l_pot_1a91aa8413f262ffc8e6551291c9b8f47a>`() const;
@@ -49,10 +53,20 @@ Detailed Documentation
 
 Universal screened nuclear repulsion with a switched cutoff.
 
-Every pair within ``cut_global`` contributes. Periodicity is off, so the walk does not fold a separation into the cell. The pair term runs during the shared cell walk. A stream copies no pair index. A stored list keeps candidates out to the cutoff plus one fifth of the cutoff.
+Every pair within ``cut_global`` contributes. When a cell is given (non-null and not all zero), pairs fold through the shared neighbour layer; a null or zero cell uses free boundaries. A cell with a face spacing below twice ``cut_global`` sums every image. The pair term runs during the shared cell walk. A stream copies no pair index. A stored list keeps candidates out to the cutoff plus one fifth of the cutoff.
 
 Fields
 ------
+
+.. index:: pair: variable; kCellOptional
+.. _doxid-classrgpot_1_1_z_b_l_pot_1a3b3a2058cb3e745efa30a32092d6762a:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	static bool kCellOptional = true
+
+A call with no cell is an open system, not an error; see ``kernelCellOptional``.
 
 .. index:: pair: variable; kTeamMinAtoms
 .. _doxid-classrgpot_1_1_z_b_l_pot_1a704a6c71d4394513510b0d04c7a0a7db:
@@ -127,7 +141,19 @@ Mixed into the result-cache key so results never cross parameter sets. Implement
 
 	virtual :ref:`PotCaps<doxid-structrgpot_1_1_pot_caps>` caps() const
 
-Free boundaries: the kernel ignores the cell and never applies the minimum image convention.
+Concurrency and evaluation capabilities of this potential.
+
+Multi-threaded callers (NEB images, dimer endpoints) derive their sharing and cloning policy from this instead of hard-coded lists.
+
+.. index:: pair: function; locality
+.. _doxid-classrgpot_1_1_z_b_l_pot_1a0ea9c3641439ff44e5a8bd860ddd78a9:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	:ref:`Locality<doxid-structrgpot_1_1_locality>` locality() const
+
+Pairs count out to the global cutoff; a cutoff <= 0 has no pairs.
 
 .. index:: pair: function; forceImpl
 .. _doxid-classrgpot_1_1_z_b_l_pot_1a882d16ac5ac327e63c95a5d4c05c8fad:
@@ -171,6 +197,26 @@ Void.
 	void forcePerAtom(const :ref:`ForceInput<doxid-structrgpot_1_1_force_input>`& in, :ref:`ForceOut<doxid-structrgpot_1_1_force_out>`* out, const :ref:`PerAtomOut<doxid-structrgpot_1_1_per_atom_out>`& atoms) const
 
 forceImpl plus each pair energy and virial split half to each atom.
+
+.. index:: pair: function; densityStage
+.. _doxid-classrgpot_1_1_z_b_l_pot_1a7bccb56553e99a22d92a2eec7f94deea:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	void densityStage(const :ref:`HalfList<doxid-structrgpot_1_1_half_list>`&, double*) const
+
+:ref:`Staged.hpp <doxid-_staged_8hpp_source>` : a pair potential has no densities.
+
+.. index:: pair: function; forceStage
+.. _doxid-classrgpot_1_1_z_b_l_pot_1ad4be307b7f87e925f5e1ea4c15bda732:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	void forceStage(const :ref:`HalfList<doxid-structrgpot_1_1_half_list>`& list, const double* densities, double* forces, :ref:`StageTally<doxid-structrgpot_1_1_stage_tally>`* tally) const
+
+:ref:`Staged.hpp <doxid-_staged_8hpp_source>` : the pair terms of forceImpl on a host's list.
 
 .. index:: pair: function; setNeighbourMode
 .. _doxid-classrgpot_1_1_z_b_l_pot_1a4c4ae1e64adaa2074c7d98e4ca780719:

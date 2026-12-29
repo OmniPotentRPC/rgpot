@@ -1,0 +1,41 @@
+.. index:: pair: enum; GPRProcess
+.. _doxid-namespacergpot_1a27206b89ce9c4129a32037c92956d14e:
+
+enum rgpot::GPRProcess
+======================
+
+Overview
+~~~~~~~~
+
+Process of the fit. :ref:`More...<details-namespacergpot_1a27206b89ce9c4129a32037c92956d14e>`
+
+.. ref-code-block:: cpp
+	:class: doxyrest-overview-code-block
+
+	#include <GPRPot.hpp>
+
+	enum GPRProcess {
+	    :target:`Gaussian<doxid-namespacergpot_1a27206b89ce9c4129a32037c92956d14eafedf7ba6075fb5526a7ace0b9385528d>`,
+	    :ref:`StudentT<doxid-namespacergpot_1a27206b89ce9c4129a32037c92956d14eaca8d881fd796beaf45a5b5a240b089e8>`,
+	};
+
+.. _details-namespacergpot_1a27206b89ce9c4129a32037c92956d14e:
+
+Detailed Documentation
+~~~~~~~~~~~~~~~~~~~~~~
+
+Process of the fit.
+
+Enum Values
+-----------
+
+.. index:: pair: enumvalue; StudentT
+.. _doxid-namespacergpot_1a27206b89ce9c4129a32037c92956d14eaca8d881fd796beaf45a5b5a240b089e8:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	StudentT
+
+Signal variance marginalized over an inverse-gamma prior.
+

@@ -29,11 +29,12 @@ Move-only RAII handle around an opaque ``rgpot_potential_t`` pointer. :ref:`More
 
 		// methods
 	
-		PotentialHandle& :ref:`operator=<doxid-classrgpot_1_1_potential_handle_1a552fe7a058b0411930733882b8512e14>`(PotentialHandle&& other);
-		PotentialHandle& :target:`operator=<doxid-classrgpot_1_1_potential_handle_1a15357a619922bcfedfc11bbdf26f838b>`(const PotentialHandle&);
+		:ref:`PotentialHandle<doxid-classrgpot_1_1_potential_handle_1a71cb187ba8a84c1b54eaab3d1db03e03>`& :ref:`operator=<doxid-classrgpot_1_1_potential_handle_1a552fe7a058b0411930733882b8512e14>`(:ref:`PotentialHandle<doxid-classrgpot_1_1_potential_handle_1a71cb187ba8a84c1b54eaab3d1db03e03>`&& other);
+		:ref:`PotentialHandle<doxid-classrgpot_1_1_potential_handle_1a71cb187ba8a84c1b54eaab3d1db03e03>`& :target:`operator=<doxid-classrgpot_1_1_potential_handle_1a15357a619922bcfedfc11bbdf26f838b>`(const :ref:`PotentialHandle<doxid-classrgpot_1_1_potential_handle_1a71cb187ba8a84c1b54eaab3d1db03e03>`&);
 		:ref:`CalcResult<doxid-classrgpot_1_1_calc_result>` :ref:`calculate<doxid-classrgpot_1_1_potential_handle_1af864dc8f487587b425fb6c3fdf3bc705>`(const :ref:`InputSpec<doxid-classrgpot_1_1_input_spec>`& input);
 		bool :ref:`supports_stress<doxid-classrgpot_1_1_potential_handle_1a0d22d7258e8fac23c3e6b727cd88f145>`() const;
 		void :ref:`set_stress_callback<doxid-classrgpot_1_1_potential_handle_1a85e9c578e1af78949acc5000daf466fc>`(rgpot_status_t(*)(void*, const rgpot_force_input_t*, rgpot_force_out_t*, rgpot_stress_out_t*) callback) const;
+		void :ref:`set_neutral<doxid-classrgpot_1_1_potential_handle_1ac076850b5697f917ad544f930a99e1ec>`(bool neutral) const;
 		rgpot_hvp_scheme_t :ref:`hvp<doxid-classrgpot_1_1_potential_handle_1a3e9bb022df4db0bc309d7fc170cea5d4>`(const :ref:`InputSpec<doxid-classrgpot_1_1_input_spec>`& input, const double* direction, double* hv_out, double step = 0.0, rgpot_hvp_scheme_t scheme = RGPOT_HVP_AUTO) const;
 		std::vector<double> :ref:`hvp<doxid-classrgpot_1_1_potential_handle_1a0ed930bb01c933875a57709e61cbbd28>`(const :ref:`InputSpec<doxid-classrgpot_1_1_input_spec>`& input, const std::vector<double>& direction, double step = 0.0, rgpot_hvp_scheme_t scheme = RGPOT_HVP_AUTO, rgpot_hvp_scheme_t* scheme_used = nullptr) const;
 		rgpot_hessian_scheme_t :ref:`hessian<doxid-classrgpot_1_1_potential_handle_1a3a46ee863fa8ca9701649398aed52a6d>`(const :ref:`InputSpec<doxid-classrgpot_1_1_input_spec>`& input, double* hessian_out, rgpot_hessian_scheme_t scheme, double step = 0.0) const;
@@ -57,13 +58,13 @@ Move-only RAII handle around an opaque ``rgpot_potential_t`` pointer. :ref:`More
 		rgpot_potential_t* :ref:`raw<doxid-classrgpot_1_1_potential_handle_1a864f673374dc6843a4a28dbf98a04839>`() const;
 	
 		template <typename Impl>
-		static PotentialHandle :ref:`from_impl<doxid-classrgpot_1_1_potential_handle_1af5e646d3175b1fdac6040e17ed014c25>`(Impl& impl);
+		static :ref:`PotentialHandle<doxid-classrgpot_1_1_potential_handle_1a71cb187ba8a84c1b54eaab3d1db03e03>` :ref:`from_impl<doxid-classrgpot_1_1_potential_handle_1af5e646d3175b1fdac6040e17ed014c25>`(Impl& impl);
 	
 		template <typename Impl>
-		static PotentialHandle :ref:`from_impl<doxid-classrgpot_1_1_potential_handle_1a7a993c90ad1cea414f1d73585f432cfe>`(Impl& impl, size_t n_atoms, const int32_t* atomic_numbers, const double* box_matrix, const double* bounds_low = nullptr, const double* bounds_high = nullptr);
+		static :ref:`PotentialHandle<doxid-classrgpot_1_1_potential_handle_1a71cb187ba8a84c1b54eaab3d1db03e03>` :ref:`from_impl<doxid-classrgpot_1_1_potential_handle_1a7a993c90ad1cea414f1d73585f432cfe>`(Impl& impl, size_t n_atoms, const int32_t* atomic_numbers, const double* box_matrix, const double* bounds_low = nullptr, const double* bounds_high = nullptr);
 	
-		static PotentialHandle :ref:`from_callback<doxid-classrgpot_1_1_potential_handle_1aecafbe5b4d058843e4853545f26a2dc6>`(rgpot_status_t(*)(void*, const rgpot_force_input_t*, rgpot_force_out_t*) callback, void* user_data, void(*)(void*) free_fn = nullptr);
-		static PotentialHandle :ref:`eam_table<doxid-classrgpot_1_1_potential_handle_1a51e0f5f66d801f6bad024036d1276310>`(const std::string& path, int format = RGPOT_EAM_TABLE_AUTO, bool periodic = true);
+		static :ref:`PotentialHandle<doxid-classrgpot_1_1_potential_handle_1a71cb187ba8a84c1b54eaab3d1db03e03>` :ref:`from_callback<doxid-classrgpot_1_1_potential_handle_1aecafbe5b4d058843e4853545f26a2dc6>`(rgpot_status_t(*)(void*, const rgpot_force_input_t*, rgpot_force_out_t*) callback, void* user_data, void(*)(void*) free_fn = nullptr);
+		static :ref:`PotentialHandle<doxid-classrgpot_1_1_potential_handle_1a71cb187ba8a84c1b54eaab3d1db03e03>` :ref:`eam_table<doxid-classrgpot_1_1_potential_handle_1a51e0f5f66d801f6bad024036d1276310>`(const std::string& path, int format = RGPOT_EAM_TABLE_AUTO, bool periodic = true);
 	};
 .. _details-classrgpot_1_1_potential_handle:
 
@@ -142,7 +143,7 @@ Methods
 .. ref-code-block:: cpp
 	:class: doxyrest-title-code-block
 
-	PotentialHandle& operator=(PotentialHandle&& other)
+	:ref:`PotentialHandle<doxid-classrgpot_1_1_potential_handle_1a71cb187ba8a84c1b54eaab3d1db03e03>`& operator=(:ref:`PotentialHandle<doxid-classrgpot_1_1_potential_handle_1a71cb187ba8a84c1b54eaab3d1db03e03>`&& other)
 
 Move assignment — releases current handle, transfers ownership.
 
@@ -218,6 +219,16 @@ True when the potential registered a stress callback.
 	void set_stress_callback(rgpot_status_t(*)(void*, const rgpot_force_input_t*, rgpot_force_out_t*, rgpot_stress_out_t*) callback) const
 
 Register or clear (``nullptr``) the stress callback of this handle.
+
+.. index:: pair: function; set_neutral
+.. _doxid-classrgpot_1_1_potential_handle_1ac076850b5697f917ad544f930a99e1ec:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	void set_neutral(bool neutral) const
+
+Declare that the potential has no charge or spin setting, so the RPC server of this handle answers a request for charge 0 or multiplicity 1. ``from_impl`` declares it for the types of ``hasNoChargeSetting``.
 
 .. index:: pair: function; hvp
 .. _doxid-classrgpot_1_1_potential_handle_1a3e9bb022df4db0bc309d7fc170cea5d4:
@@ -469,7 +480,7 @@ Pointer to the underlying ``rgpot_potential_t``.
 	:class: doxyrest-title-code-block
 
 	template <typename Impl>
-	static PotentialHandle from_impl(Impl& impl)
+	static :ref:`PotentialHandle<doxid-classrgpot_1_1_potential_handle_1a71cb187ba8a84c1b54eaab3d1db03e03>` from_impl(Impl& impl)
 
 Create a handle from a legacy C++ potential implementation.
 
@@ -511,7 +522,7 @@ A new ``:ref:`PotentialHandle <doxid-classrgpot_1_1_potential_handle>``` wrappin
 	:class: doxyrest-title-code-block
 
 	template <typename Impl>
-	static PotentialHandle from_impl(Impl& impl, size_t n_atoms, const int32_t* atomic_numbers, const double* box_matrix, const double* bounds_low = nullptr, const double* bounds_high = nullptr)
+	static :ref:`PotentialHandle<doxid-classrgpot_1_1_potential_handle_1a71cb187ba8a84c1b54eaab3d1db03e03>` from_impl(Impl& impl, size_t n_atoms, const int32_t* atomic_numbers, const double* box_matrix, const double* bounds_low = nullptr, const double* bounds_high = nullptr)
 
 Wrap *impl* as one eindir objective with molecular context.
 
@@ -523,7 +534,7 @@ Same trampoline as ``:ref:`from_impl(Impl&) <doxid-classrgpot_1_1_potential_hand
 .. ref-code-block:: cpp
 	:class: doxyrest-title-code-block
 
-	static PotentialHandle from_callback(rgpot_status_t(*)(void*, const rgpot_force_input_t*, rgpot_force_out_t*) callback, void* user_data, void(*)(void*) free_fn = nullptr)
+	static :ref:`PotentialHandle<doxid-classrgpot_1_1_potential_handle_1a71cb187ba8a84c1b54eaab3d1db03e03>` from_callback(rgpot_status_t(*)(void*, const rgpot_force_input_t*, rgpot_force_out_t*) callback, void* user_data, void(*)(void*) free_fn = nullptr)
 
 Create a handle from an explicit C callback and user data.
 
@@ -563,7 +574,7 @@ A new ``:ref:`PotentialHandle <doxid-classrgpot_1_1_potential_handle>```.
 .. ref-code-block:: cpp
 	:class: doxyrest-title-code-block
 
-	static PotentialHandle eam_table(const std::string& path, int format = RGPOT_EAM_TABLE_AUTO, bool periodic = true)
+	static :ref:`PotentialHandle<doxid-classrgpot_1_1_potential_handle_1a71cb187ba8a84c1b54eaab3d1db03e03>` eam_table(const std::string& path, int format = RGPOT_EAM_TABLE_AUTO, bool periodic = true)
 
 Build the tabulated :ref:`EAM <doxid-class_e_a_m>` potential of the Rust core.
 

@@ -25,7 +25,7 @@ EDIP silicon in gather form. :ref:`More...<details-namespacergpot__edip>`
 
 	// global functions
 
-	subroutine, public :ref:`edip_energy_forces<doxid-namespacergpot__edip_1aec230a5d866031d4d855466c3e9845e4>`(real(wp), dimension(:, :), intent(in), contiguous positions, real(wp), dimension(3, 3), intent(in) cell, type(:ref:`edip_params_t<doxid-structrgpot__edip_1_1edip__params__t>`), intent(in) par, type(:ref:`neighbor_table_t<doxid-structrgpot__neighbors_1_1neighbor__table__t>`), intent(inout) table, real(wp), intent(out) energy, real(wp), dimension(:, :), intent(out), contiguous forces, integer, intent(out) status, character(len=:), intent(out), allocatable errmsg);
+	subroutine, public :ref:`edip_energy_forces<doxid-namespacergpot__edip_1a6b8e7b4fed484859a13b713aaef9450b>`(real(wp), dimension(:, :), intent(in), contiguous positions, real(wp), dimension(3, 3), intent(in) cell, type(:ref:`edip_params_t<doxid-structrgpot__edip_1_1edip__params__t>`), intent(in) par, type(:ref:`neighbor_table_t<doxid-structrgpot__neighbors_1_1neighbor__table__t>`), intent(inout) table, real(wp), intent(out) energy, real(wp), dimension(:, :), intent(out), contiguous forces, integer, intent(out) status, character(len=:), intent(out), allocatable errmsg, real(wp), dimension(6), intent(out), optional strain);
 
 	} // namespace rgpot_edip
 .. _details-namespacergpot__edip:
@@ -51,7 +51,9 @@ The gather closes because both environment dependencies collapse to one scalar p
 
 Evaluation is therefore two ``do concurrent`` passes: one over the per-atom scalars (``Z``, energy, ``dE/dZ``), one over forces. Neither writes outside the atom it is indexed by.
 
-A triplet whose two ends are the same atom reached through different periodic images is dropped, in the centre role and the end role alike, so the force stays the exact gradient of the energy reported here.
+``strain``, when requested, is dE/dε of that energy for the right strain r -> r (I+ε). Atom ``i`` adds the derivative of the energy it owns: its pair term at fixed ``Z_i``, its coordination weight ``dE_i/dZ_i``, and the triplets it centres. A missing ``strain`` gives the force routine an empty buffer, and that routine skips the virial.
+
+Two periodic images of one atom are two legs. A triplet may end on both of them, and an atom of a short cell is a leg of its own images.
 
 Global Variables
 ----------------
@@ -70,12 +72,14 @@ Global Functions
 ----------------
 
 .. index:: pair: function; edip_energy_forces
-.. _doxid-namespacergpot__edip_1aec230a5d866031d4d855466c3e9845e4:
+.. _doxid-namespacergpot__edip_1a6b8e7b4fed484859a13b713aaef9450b:
 
 .. ref-code-block:: cpp
 	:class: doxyrest-title-code-block
 
-	subroutine, public edip_energy_forces(real(wp), dimension(:, :), intent(in), contiguous positions, real(wp), dimension(3, 3), intent(in) cell, type(:ref:`edip_params_t<doxid-structrgpot__edip_1_1edip__params__t>`), intent(in) par, type(:ref:`neighbor_table_t<doxid-structrgpot__neighbors_1_1neighbor__table__t>`), intent(inout) table, real(wp), intent(out) energy, real(wp), dimension(:, :), intent(out), contiguous forces, integer, intent(out) status, character(len=:), intent(out), allocatable errmsg)
+	subroutine, public edip_energy_forces(real(wp), dimension(:, :), intent(in), contiguous positions, real(wp), dimension(3, 3), intent(in) cell, type(:ref:`edip_params_t<doxid-structrgpot__edip_1_1edip__params__t>`), intent(in) par, type(:ref:`neighbor_table_t<doxid-structrgpot__neighbors_1_1neighbor__table__t>`), intent(inout) table, real(wp), intent(out) energy, real(wp), dimension(:, :), intent(out), contiguous forces, integer, intent(out) status, character(len=:), intent(out), allocatable errmsg, real(wp), dimension(6), intent(out), optional strain)
 
 Energy and forces for ``positions`` (3 x natoms) in ``cell``.
+
+``strain``, when present, receives dE/dε in eV. The order is xx, yy, zz, yz, xz, xy, as in :ref:`stress.hpp <doxid-stress_8hpp_source>`.
 

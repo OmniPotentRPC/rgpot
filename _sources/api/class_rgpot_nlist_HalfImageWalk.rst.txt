@@ -35,6 +35,7 @@ The half list of images within a cutoff: every ``j > i`` with each of its images
 		// methods
 	
 		HalfImageWalk& :target:`operator=<doxid-classrgpot_1_1nlist_1_1_half_image_walk_1aaeb93264dd5a1a4f9726abc597252625>`(const HalfImageWalk&);
+		RGPOT_API bool :ref:`binned<doxid-classrgpot_1_1nlist_1_1_half_image_walk_1ae5062fe53f8f1ffa217caea14ddce46b>`() const;
 		RGPOT_API bool :ref:`next<doxid-classrgpot_1_1nlist_1_1_half_image_walk_1ac541bc2c3753ffe6d2aefe432df7a1f4>`(std::vector<:ref:`ImageRow<doxid-structrgpot_1_1nlist_1_1_image_row>`>& rows);
 	};
 .. _details-classrgpot_1_1nlist_1_1_half_image_walk:
@@ -46,10 +47,20 @@ The half list of images within a cutoff: every ``j > i`` with each of its images
 
 The rows are candidates. The grid is built for a radius a little wider than the cutoff, so the reader keeps a row by the distance it computes itself. The rows come in ascending ``i``, and for one ``i`` in ascending ``j`` and then ascending ``(h, k, l)`` : the order of a scan over the pairs and over the shifts.
 
-The constructor loads the linkcell library on first use and throws ``std::runtime_error`` when none can be used, and ``std::invalid_argument`` when the geometry is refused. One walk is read by one thread.
+The constructor loads the linkcell library on first use and throws ``std::runtime_error`` when none can be used, and ``std::invalid_argument`` when the geometry is refused for a reason other than binning. A valid cell the grid cannot bin, including one whose open axes are far longer than its periodic face and one visited after the neighbour library has been retired on this thread, is walked as every pair and every lattice shift inside the image window. That window is centred on the pair's nearest lattice shift, so an atom given outside the cell meets the same images. One walk is read by one thread.
 
 Methods
 -------
+
+.. index:: pair: function; binned
+.. _doxid-classrgpot_1_1nlist_1_1_half_image_walk_1ae5062fe53f8f1ffa217caea14ddce46b:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	RGPOT_API bool binned() const
+
+False when the grid cannot bin this geometry, so ``:ref:`next <doxid-classrgpot_1_1nlist_1_1_half_image_walk_1ac541bc2c3753ffe6d2aefe432df7a1f4>``` returns every pair with every shift the cutoff can reach.
 
 .. index:: pair: function; next
 .. _doxid-classrgpot_1_1nlist_1_1_half_image_walk_1ac541bc2c3753ffe6d2aefe432df7a1f4:

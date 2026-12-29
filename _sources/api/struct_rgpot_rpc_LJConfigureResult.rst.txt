@@ -1,0 +1,46 @@
+.. index:: pair: struct; rgpot::rpc::LJConfigureResult
+.. _doxid-structrgpot_1_1rpc_1_1_l_j_configure_result:
+
+struct rgpot::rpc::LJConfigureResult
+====================================
+
+.. toctree::
+	:hidden:
+
+Overview
+~~~~~~~~
+
+
+
+
+.. ref-code-block:: cpp
+	:class: doxyrest-overview-code-block
+
+	
+	struct LJConfigureResult {
+		// fields
+	
+		bool :target:`ok<doxid-structrgpot_1_1rpc_1_1_l_j_configure_result_1ad4ea5ab591ed1a116a6ba4529b788d3b>` = false;
+		std::unique_ptr<:ref:`LJPot<doxid-classrgpot_1_1_l_j_pot>`> :ref:`replacement<doxid-structrgpot_1_1rpc_1_1_l_j_configure_result_1a72ed6867d290096ce15f737e2c9d1d08>`;
+		std::string :target:`message<doxid-structrgpot_1_1rpc_1_1_l_j_configure_result_1a1af6e1f32dc17b62e63bc6477759c2ea>`;
+	};
+.. _details-structrgpot_1_1rpc_1_1_l_j_configure_result:
+
+Detailed Documentation
+~~~~~~~~~~~~~~~~~~~~~~
+
+
+
+Fields
+------
+
+.. index:: pair: variable; replacement
+.. _doxid-structrgpot_1_1rpc_1_1_l_j_configure_result_1a72ed6867d290096ce15f737e2c9d1d08:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	std::unique_ptr<:ref:`LJPot<doxid-classrgpot_1_1_l_j_pot>`> replacement
+
+Set when the lj arm was accepted; the caller swaps it in.
+

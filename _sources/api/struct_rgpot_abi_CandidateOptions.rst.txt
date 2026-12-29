@@ -26,6 +26,7 @@ Overview
 		bool :target:`exclusive_explicit<doxid-structrgpot_1_1abi_1_1_candidate_options_1a8b58042b0f580b2ea7e59496e5bf7114>` = false;
 		bool :target:`platform_only_soname<doxid-structrgpot_1_1abi_1_1_candidate_options_1a52393ce321b031f89529909e283de4c3>` = false;
 		bool :ref:`exclusive_env<doxid-structrgpot_1_1abi_1_1_candidate_options_1a0f852964936d793f29bc9070896370c5>` = false;
+		int :ref:`soversion<doxid-structrgpot_1_1abi_1_1_candidate_options_1a07ad1e08dc327d020b6b6a350665971a>` = 0;
 	};
 .. _details-structrgpot_1_1abi_1_1_candidate_options:
 
@@ -46,4 +47,14 @@ Fields
 	bool exclusive_env = false
 
 When an environment variable names a library, do not also try the default file names. An explicit path still follows exclusive_explicit.
+
+.. index:: pair: variable; soversion
+.. _doxid-structrgpot_1_1abi_1_1_candidate_options_1a07ad1e08dc327d020b6b6a350665971a:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	int soversion = 0
+
+ABI generation tried before the unversioned names. Zero skips it. ELF hosts use lib<stem>.so.<soversion>. Darwin uses lib<stem>.<soversion>.dylib. Windows has no soname.
 

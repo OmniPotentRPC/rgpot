@@ -7,6 +7,9 @@ class rgpot::ORCAPot
 .. toctree::
 	:hidden:
 
+	struct_rgpot_ORCAPot_State.rst
+	struct_rgpot_ORCAPot_StateSlot.rst
+
 Overview
 ~~~~~~~~
 
@@ -20,9 +23,14 @@ ORCA energy and gradient through a child process. :ref:`More...<details-classrgp
 	
 	class ORCAPot: public rgpot::Potential< ORCAPot > {
 	public:
+		// structs
+	
+		struct :ref:`State<doxid-structrgpot_1_1_o_r_c_a_pot_1_1_state>`;
+		struct :ref:`StateSlot<doxid-structrgpot_1_1_o_r_c_a_pot_1_1_state_slot>`;
+
 		// fields
 	
-		static uint64_t :target:`kKernelVersion<doxid-classrgpot_1_1_o_r_c_a_pot_1a6ccadfa8fb58174fc364f26f87ab66f7>` = 1;
+		static uint64_t :target:`kKernelVersion<doxid-classrgpot_1_1_o_r_c_a_pot_1a6ccadfa8fb58174fc364f26f87ab66f7>` = 2;
 
 		// construction
 	
@@ -32,13 +40,14 @@ ORCA energy and gradient through a child process. :ref:`More...<details-classrgp
 
 		// methods
 	
-		ORCAPot& :target:`operator=<doxid-classrgpot_1_1_o_r_c_a_pot_1aa04d0a50cd77cf9296fdbe671eec2903>`(const ORCAPot&);
+		:ref:`ORCAPot<doxid-classrgpot_1_1_o_r_c_a_pot_1a3cee27ef629979677f26150fc4b5078e>`& :target:`operator=<doxid-classrgpot_1_1_o_r_c_a_pot_1aa04d0a50cd77cf9296fdbe671eec2903>`(const :ref:`ORCAPot<doxid-classrgpot_1_1_o_r_c_a_pot_1a3cee27ef629979677f26150fc4b5078e>`&);
 		void :ref:`forceImpl<doxid-classrgpot_1_1_o_r_c_a_pot_1a2734dff7564e8fc3dca7043728abbc73>`(const :ref:`ForceInput<doxid-structrgpot_1_1_force_input>`& in, :ref:`ForceOut<doxid-structrgpot_1_1_force_out>`* out) const;
 		virtual :ref:`PotCaps<doxid-structrgpot_1_1_pot_caps>` :ref:`caps<doxid-classrgpot_1_1_o_r_c_a_pot_1afdfa7e56b2775d1fbb7402767ed613e8>`() const;
 		virtual uint64_t :ref:`paramsKey<doxid-classrgpot_1_1_o_r_c_a_pot_1a473471701f0dd51a9801410ff5543a89>`() const;
 		void :ref:`reset<doxid-classrgpot_1_1_o_r_c_a_pot_1a48ae1e8d7beffc7e06a39d4769c45083>`();
 		const :ref:`ORCAConfig<doxid-structrgpot_1_1_o_r_c_a_config>`& :target:`config<doxid-classrgpot_1_1_o_r_c_a_pot_1a53c2fd323fe65fd395feb4b80935aafa>`() const;
 		const std::string& :ref:`executablePath<doxid-classrgpot_1_1_o_r_c_a_pot_1a84135f6530dac56f4461625a1285c301>`() const;
+		const std::string& :ref:`resolvedExecutablePath<doxid-classrgpot_1_1_o_r_c_a_pot_1a260547273bdaa1e1e658801a3793a785>`() const;
 		const std::string& :ref:`runDirectory<doxid-classrgpot_1_1_o_r_c_a_pot_1a40887bc4ee7c77f3c349a8fa7e432459>`() const;
 		bool :ref:`reusedWavefunction<doxid-classrgpot_1_1_o_r_c_a_pot_1ad7dbb4d2a458d73cf21ed175eafa4f00>`() const;
 		static bool :ref:`probeAvailable<doxid-classrgpot_1_1_o_r_c_a_pot_1adea54bb9a48a0884312ef6265989dea6>`(const std::string& executable = {});
@@ -61,7 +70,7 @@ Construction
 
 	ORCAPot(const :ref:`ORCAConfig<doxid-structrgpot_1_1_o_r_c_a_config>`& config)
 
-Resolves the executable and creates the working directory. Throws std::invalid_argument for a config that cannot run (empty method, a count below 1, a line break in a keyword field, a timeout_s that is negative or not finite) and :ref:`ORCAError <doxid-classrgpot_1_1_o_r_c_a_error>` when no executable is found or the directory cannot be made.
+Resolves the executable and creates the working directory. Throws std::invalid_argument for a config that cannot run (empty method, an nprocs or multiplicity below 1, a negative maxcore_mb, a line break in a keyword field, a timeout_s that is negative or not finite) and :ref:`ORCAError <doxid-classrgpot_1_1_o_r_c_a_error>` when no executable is found or the directory cannot be made.
 
 Methods
 -------
@@ -74,7 +83,7 @@ Methods
 
 	void forceImpl(const :ref:`ForceInput<doxid-structrgpot_1_1_force_input>`& in, :ref:`ForceOut<doxid-structrgpot_1_1_force_out>`* out) const
 
-Positions in Angstrom, energy in eV, forces in eV/Angstrom. The box must be absent or all zero: ORCA has no periodic boundary conditions and a non-zero box throws std::invalid_argument. A run that fails, including one that passes timeout_s, throws :ref:`ORCAError <doxid-classrgpot_1_1_o_r_c_a_error>`.
+Positions in Angstrom, energy in eV, forces in eV/Angstrom. ORCA has no periodic boundary conditions, so a box is only padding around the cluster and ORCA sees the atoms where they are. The box may be absent, all zero, or a cell in which every pair of atoms is its own nearest periodic image: along every nonzero lattice vector, not only the box vectors, the atoms span at most half its length. The cube of at least 100 Angstrom that rgpot.ase pads a cluster into is such a cell. A box with a translated image closer than the atom itself, a singular box, a cell too skewed to check (including one whose image bound is not finite or out of range), a non-finite box entry and, with a box, a non-finite position throw std::invalid_argument. The resolved executable runs, and a call throws :ref:`ORCAError <doxid-classrgpot_1_1_o_r_c_a_error>` once it has changed (see :ref:`resolvedExecutablePath() <doxid-classrgpot_1_1_o_r_c_a_pot_1a260547273bdaa1e1e658801a3793a785>`). A run that fails, including one that passes timeout_s, throws :ref:`ORCAError <doxid-classrgpot_1_1_o_r_c_a_error>`.
 
 .. index:: pair: function; caps
 .. _doxid-classrgpot_1_1_o_r_c_a_pot_1afdfa7e56b2775d1fbb7402767ed613e8:
@@ -94,9 +103,7 @@ One instance owns one working directory and one wavefunction, so concurrent call
 
 	virtual uint64_t paramsKey() const
 
-Fingerprint of the potential's parameter set.
-
-Mixed into the result-cache key so results never cross parameter sets. Implementations hash their config field by field (see :ref:`ParamHash.hpp <doxid-_param_hash_8hpp_source>`) plus a kernel-version salt that changes whenever the numerics change. The default (0) suits parameter-free potentials whose numerics never changed.
+Hash of method, basis, keywords, charge, multiplicity, restart, and the executable path with symlinks resolved and the size, modification time, change time, device, inode and content hash of that file, all read by the constructor. Each call resolves and reads the executable again; once it no longer matches, as when a symlink is retargeted or the file is replaced or rewritten in place, the key matches no entry an unchanged instance writes. A result-cache entry made by another ORCA installation, or by the same one after it was replaced, is never served.
 
 .. index:: pair: function; reset
 .. _doxid-classrgpot_1_1_o_r_c_a_pot_1a48ae1e8d7beffc7e06a39d4769c45083:
@@ -116,7 +123,17 @@ Forget the stored orbitals. The next call starts from ORCA's guess.
 
 	const std::string& executablePath() const
 
-Absolute path of the executable the instance runs.
+Absolute path of the executable as named, or as found on PATH.
+
+.. index:: pair: function; resolvedExecutablePath
+.. _doxid-classrgpot_1_1_o_r_c_a_pot_1a260547273bdaa1e1e658801a3793a785:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	const std::string& resolvedExecutablePath() const
+
+The file the instance runs: :ref:`executablePath() <doxid-classrgpot_1_1_o_r_c_a_pot_1a84135f6530dac56f4461625a1285c301>` with symlinks resolved by the constructor. A call throws :ref:`ORCAError <doxid-classrgpot_1_1_o_r_c_a_error>` once :ref:`executablePath() <doxid-classrgpot_1_1_o_r_c_a_pot_1a84135f6530dac56f4461625a1285c301>` resolves to another file or the size, modification time, change time, device, inode or content hash of this file has changed. A change seen before the run stops the call without running anything; one seen only after the run discards its result and the orbitals it wrote. On Linux, FreeBSD and NetBSD the call checks an open descriptor of the file and runs that descriptor with fexecve, so a file swapped in after the check is not run. Elsewhere, or when the kernel cannot run a descriptor, the child runs the path with execv and a swap in that window is caught only by the check after the run.
 
 .. index:: pair: function; runDirectory
 .. _doxid-classrgpot_1_1_o_r_c_a_pot_1a40887bc4ee7c77f3c349a8fa7e432459:

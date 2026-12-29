@@ -31,7 +31,7 @@ Detailed Documentation
 
 Evaluations a cache handle has answered, split by origin.
 
-``computed`` counts results the kernel produced while the cache was attached; ``served`` counts results returned from the cache without running the kernel. A caller that charges evaluations picks which field it bills, so two runs under different cache states stay comparable.
+``:ref:`computed <doxid-structrgpot_1_1cache_1_1_eval_counts_1a1aea41424df64e148a3433fcac701af4>``` counts results the kernel produced while the cache was attached; ``:ref:`served <doxid-structrgpot_1_1cache_1_1_eval_counts_1ab9c1cc5afd6aeb02a4c5f583bfac983a>``` counts results returned from the cache without running the kernel. A caller that charges evaluations picks which field it bills, so two runs under different cache states stay comparable.
 
 Fields
 ------

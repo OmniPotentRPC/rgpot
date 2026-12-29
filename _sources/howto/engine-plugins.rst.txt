@@ -1,3 +1,5 @@
+.. Written by meerkat from engine-plugins.org
+
 
 
 Open, build and test engine plugins
@@ -70,9 +72,9 @@ For example, :doc:`the potlibc plugin <potlibc-engine>` takes
 
 Do not ``dlclose`` an engine: the tensor runtime keeps process-wide state.
 ``libuma_engine.so``, ``libmetatomic_engine.so``,
-``libxtb_engine.so``, ``libopenmm_engine.so``,
-``libnwchem_engine.so`` and ``libskala_engine.so`` are linked with ``-z nodelete``, so
-a ``dlclose`` leaves them mapped.
+``libxtb_engine.so``, ``libdxtb_engine.so``,
+``libopenmm_engine.so``, ``libnwchem_engine.so`` and ``libskala_engine.so`` are linked
+with ``-z nodelete``, so a ``dlclose`` leaves them mapped.
 The Rust loader keeps one registry handle and a separate ``RTLD_NODELETE`` pin for
 each resident engine.
 The ``LammpsPot``, ``GromacsPot`` and ``OpenMMPot`` constructors likewise keep one
@@ -87,8 +89,10 @@ Build and test the engine libraries
 The Meson build makes the engine libraries when ``-Dwith_rpc=true``, because the
 params messages need the Cap'n Proto schema.
 ``libclassical_engine``, ``libcomposite_engine``,
-``libmopac_engine`` and ``libnwchem_engine`` need only that.
+``libcpmd_engine``, ``libgpr_model_engine``, ``libmopac_engine`` and
+``libnwchem_engine`` need only that.
 ``libxtb_engine`` also needs ``-Dwith_xtb=true``,
+``libdxtb_engine`` ``-Dwith_dxtb=true`` and a Python with dxtb 0.4.0,
 ``libskala_engine`` ``-Dwith_skala=true``, and
 ``libmetatomic_engine`` ``-Dwith_metatomic=true``.
 ``libuma_engine`` needs ``-Dwith_metatomic=true`` and is not built with
@@ -128,6 +132,9 @@ Three Meson tests cover the engine table:
   ``scripts/export_tiny_metatomic_model.py`` writes into the build directory: they
   have no weights, and the energy moves by a known amount with the charge and
   multiplicity each one reads.
+  It compares the Gaussian-process engine with a ``GPRPot`` in the test over a
+  stand-in for ``libgpridge``, and over gpridge itself where ``GPRIDGE_LIBRARY`` or
+  the loader path has one.
 
 - ``UmaEngineTest`` opens ``libuma_engine`` as a host does.
 
@@ -139,8 +146,10 @@ To run one of them in an existing build directory:
 
 The tests find the libraries through environment variables that Meson sets:
 ``RGPOT_ENGINE_STUB`` and
-``RGPOT_ENGINE_STUB_MODEL`` for ``EngineAdapterTest``, ``RGPOT_ENGINE_CLASSICAL``, ``RGPOT_ENGINE_COMPOSITE``, ``RGPOT_ENGINE_MOPAC``, ``RGPOT_ENGINE_NWCHEM``, ``RGPOT_ENGINE_XTB``, ``RGPOT_ENGINE_SKALA``, ``RGPOT_ENGINE_METATOMIC`` and ``RGPOT_ENGINE_EXPECT`` for ``EngineTableTest``, and ``RGPOT_UMA_ENGINE``
-for ``UmaEngineTest``.
+``RGPOT_ENGINE_STUB_MODEL`` for ``EngineAdapterTest``, ``RGPOT_ENGINE_CLASSICAL``, ``RGPOT_ENGINE_COMPOSITE``, ``RGPOT_ENGINE_CPMD``, ``RGPOT_ENGINE_GPR_MODEL``,
+``RGPOT_ENGINE_MOPAC``, ``RGPOT_ENGINE_NWCHEM``, ``RGPOT_ENGINE_XTB``,
+``RGPOT_ENGINE_SKALA``, ``RGPOT_ENGINE_METATOMIC`` and ``RGPOT_ENGINE_EXPECT`` for
+``EngineTableTest``, and ``RGPOT_UMA_ENGINE`` for ``UmaEngineTest``.
 With ``RGPOT_ENGINE_METATOMIC`` Meson also sets
 ``MTA_CHARGE_SPIN_PT``, ``MTA_CHARGE_PT``, ``MTA_SPIN_PT``, ``MTA_PLAIN_PT`` and ``MTA_UNDECLARED_PT``
 to the paths of those models.

@@ -1,0 +1,22 @@
+.. index:: pair: struct; rgpot::LJTailCell
+.. _doxid-structrgpot_1_1_l_j_tail_cell:
+
+struct rgpot::LJTailCell
+========================
+
+.. toctree::
+	:hidden:
+
+The cell the caller gave, kept while a slab or wire is evaluated in a closed cell, so the continuum tail sees the original open directions.
+
+
+.. ref-code-block:: cpp
+	:class: doxyrest-overview-code-block
+
+	
+	struct LJTailCell {
+		// fields
+	
+		bool :target:`set<doxid-structrgpot_1_1_l_j_tail_cell_1a45d68b374e807779d5efca83a46e3e05>` = false;
+		const double* :target:`box<doxid-structrgpot_1_1_l_j_tail_cell_1a58e740f8dbd69813b54aefaf5dd41bc9>` = nullptr;
+	};

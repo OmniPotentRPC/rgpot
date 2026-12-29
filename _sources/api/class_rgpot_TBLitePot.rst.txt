@@ -31,6 +31,7 @@ Overview
 		TBLitePot& :target:`operator=<doxid-classrgpot_1_1_t_b_lite_pot_1a77d10237a85d916d898d10ed167f0ca0>`(const TBLitePot&);
 		void :target:`forceImpl<doxid-classrgpot_1_1_t_b_lite_pot_1aa640a27fb912fa9db897eb96bd048a87>`(const :ref:`ForceInput<doxid-structrgpot_1_1_force_input>`& in, :ref:`ForceOut<doxid-structrgpot_1_1_force_out>`* out) const;
 		virtual :ref:`PotCaps<doxid-structrgpot_1_1_pot_caps>` :ref:`caps<doxid-classrgpot_1_1_t_b_lite_pot_1ae4147e050b7771592e7c4f03ecdf6c5d>`() const;
+		virtual uint64_t :ref:`paramsKey<doxid-classrgpot_1_1_t_b_lite_pot_1a223ba7d7b0e5e8249610f15adb72fb9b>`() const;
 	};
 .. _details-classrgpot_1_1_t_b_lite_pot:
 
@@ -51,4 +52,16 @@ Methods
 	virtual :ref:`PotCaps<doxid-structrgpot_1_1_pot_caps>` caps() const
 
 Native handles are per-instance; concurrent use needs one instance per thread.
+
+.. index:: pair: function; paramsKey
+.. _doxid-classrgpot_1_1_t_b_lite_pot_1a223ba7d7b0e5e8249610f15adb72fb9b:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	virtual uint64_t paramsKey() const
+
+Fingerprint of the potential's parameter set.
+
+Mixed into the result-cache key so results never cross parameter sets. Implementations hash their config field by field (see :ref:`ParamHash.hpp <doxid-_param_hash_8hpp_source>`) plus a kernel-version salt that changes whenever the numerics change. The default (0) suits parameter-free potentials whose numerics never changed.
 

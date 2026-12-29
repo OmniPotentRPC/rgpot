@@ -25,13 +25,13 @@ What the host requires of a backend. :ref:`More...<details-structrgpot_1_1abi_1_
 		uint16_t :target:`protocol_major<doxid-structrgpot_1_1abi_1_1_expectation_1a6423da56570a64d88a73a80e12b745cc>` = kProtocolMajor;
 		uint16_t :ref:`protocol_minor_min<doxid-structrgpot_1_1abi_1_1_expectation_1a389af785c617b1671abdd0049b785ec9>` = 0;
 		std::string :target:`schema_id<doxid-structrgpot_1_1abi_1_1_expectation_1a7074629711ea920b4ae4a90ff964e7f3>` = kSchemaId;
-		uint16_t :target:`bridge_abi_major<doxid-structrgpot_1_1abi_1_1_expectation_1a036c075673b3b874f45b830f155e1dd2>` = 1;
-		uint16_t :ref:`bridge_abi_minor_max<doxid-structrgpot_1_1abi_1_1_expectation_1a2f8451020fe3d34d686764f36afe13cf>` = 0;
-		uint32_t :target:`bridge_layout<doxid-structrgpot_1_1abi_1_1_expectation_1a9dbe708eb49e89a532fed55eaddba509>` = 1;
+		uint16_t :ref:`bridge_abi_major<doxid-structrgpot_1_1abi_1_1_expectation_1a036c075673b3b874f45b830f155e1dd2>` = 1;
+		uint16_t :ref:`bridge_abi_minor_max<doxid-structrgpot_1_1abi_1_1_expectation_1a2f8451020fe3d34d686764f36afe13cf>` = 2;
+		uint32_t :ref:`bridge_layout<doxid-structrgpot_1_1abi_1_1_expectation_1a9dbe708eb49e89a532fed55eaddba509>` = 3;
 		uint16_t :target:`dlpack_major<doxid-structrgpot_1_1abi_1_1_expectation_1a2f4d486c0fcb23dcfef5b9790c51bba0>` = 1;
 		uint16_t :ref:`dlpack_minor_max<doxid-structrgpot_1_1abi_1_1_expectation_1ab91fe9623e734d87b426f6d8bcfa43d4>` = 0;
-		uint64_t :ref:`bridge_features<doxid-structrgpot_1_1abi_1_1_expectation_1a08ef11eb0bf3d8289e2fcb77452d4c10>` = 0x3;
-		std::vector<::Capabilities::Operation> :target:`required_operations<doxid-structrgpot_1_1abi_1_1_expectation_1a3ff9bc073423de81b22529acf4f8c693>` = {       ::Capabilities::Operation::ENERGY, ::Capabilities::Operation::FORCES};
+		uint64_t :ref:`bridge_features<doxid-structrgpot_1_1abi_1_1_expectation_1a08ef11eb0bf3d8289e2fcb77452d4c10>` = 0x7;
+		std::vector<::Capabilities::Operation> :target:`required_operations<doxid-structrgpot_1_1abi_1_1_expectation_1a3ff9bc073423de81b22529acf4f8c693>`                             = { ::Capabilities::Operation::ENERGY, ::Capabilities::Operation::FORCES};
 	};
 .. _details-structrgpot_1_1abi_1_1_expectation:
 
@@ -53,15 +53,35 @@ Fields
 
 Lowest protocol minor accepted.
 
+.. index:: pair: variable; bridge_abi_major
+.. _doxid-structrgpot_1_1abi_1_1_expectation_1a036c075673b3b874f45b830f155e1dd2:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	uint16_t bridge_abi_major = 1
+
+Without effect.
+
 .. index:: pair: variable; bridge_abi_minor_max
 .. _doxid-structrgpot_1_1abi_1_1_expectation_1a2f8451020fe3d34d686764f36afe13cf:
 
 .. ref-code-block:: cpp
 	:class: doxyrest-title-code-block
 
-	uint16_t bridge_abi_minor_max = 0
+	uint16_t bridge_abi_minor_max = 2
 
-Highest bridge minor consumable.
+Without effect.
+
+.. index:: pair: variable; bridge_layout
+.. _doxid-structrgpot_1_1abi_1_1_expectation_1a9dbe708eb49e89a532fed55eaddba509:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	uint32_t bridge_layout = 3
+
+Without effect.
 
 .. index:: pair: variable; dlpack_minor_max
 .. _doxid-structrgpot_1_1abi_1_1_expectation_1ab91fe9623e734d87b426f6d8bcfa43d4:
@@ -79,7 +99,7 @@ Highest DLPack minor consumable.
 .. ref-code-block:: cpp
 	:class: doxyrest-title-code-block
 
-	uint64_t bridge_features = 0x3
+	uint64_t bridge_features = 0x7
 
-gradient | batch.
+Without effect.
 

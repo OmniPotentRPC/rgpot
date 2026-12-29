@@ -7,10 +7,11 @@
    :index: 0
    :vis: pub
 
-   Async RPC client wrapping Cap'n Proto ``Potential.calculate()``.
+   Blocking RPC client for the Cap'n Proto ``Potential`` interface.
    
-   The client owns a tokio runtime so that the C API can call it
-   synchronously.
+   The client is called synchronously, from Rust and through the C API. It
+   keeps its connections between calls (see ``connection.rs``), and
+   several threads may call one client at the same time.
    
    **DLPack Integration**
    
@@ -27,36 +28,68 @@
       :used_name: crate
 
 
+   .. rust:use:: std::future::Future
+      :used_name: Future
+
+
+   .. rust:use:: std::sync::Mutex
+      :used_name: Mutex
+
+
+   .. rust:use:: std::sync::PoisonError
+      :used_name: PoisonError
+
+
+   .. rust:use:: std::task::Poll
+      :used_name: Poll
+
+
    .. rust:use:: capnp::Error
       :used_name: CapnpError
-
-
-   .. rust:use:: capnp_rpc::RpcSystem
-      :used_name: RpcSystem
-
-
-   .. rust:use:: capnp_rpc::rpc_twoparty_capnp
-      :used_name: rpc_twoparty_capnp
-
-
-   .. rust:use:: capnp_rpc::twoparty
-      :used_name: twoparty
 
 
    .. rust:use:: dlpk::sys::DLDeviceType
       :used_name: DLDeviceType
 
 
-   .. rust:use:: futures::AsyncReadExt
-      :used_name: AsyncReadExt
+   .. rust:use:: futures::stream::StreamExt
+      :used_name: StreamExt
 
 
-   .. rust:use:: tokio::runtime::Runtime
-      :used_name: Runtime
+   .. rust:use:: futures::stream::TryStreamExt
+      :used_name: TryStreamExt
+
+
+   .. rust:use:: futures::stream
+      :used_name: stream
+
+
+   .. rust:use:: rgpot_core::compat::EnergyEstimate
+      :used_name: EnergyEstimate
+
+
+   .. rust:use:: rgpot_core::compat::Expectation
+      :used_name: Expectation
+
+
+   .. rust:use:: rgpot_core::rpc::connection::CallError
+      :used_name: CallError
+
+
+   .. rust:use:: rgpot_core::rpc::connection::Pool
+      :used_name: Pool
+
+
+   .. rust:use:: rgpot_core::rpc::engine_message
+      :used_name: engine_message
 
 
    .. rust:use:: rgpot_core::rpc::schema::capabilities::Operation
       :used_name: Operation
+
+
+   .. rust:use:: rgpot_core::rpc::schema::force_input
+      :used_name: force_input
 
 
    .. rust:use:: rgpot_core::rpc::schema::potential
@@ -96,7 +129,15 @@
       :toc: struct RpcClient
       :layout: [{"type":"keyword","value":"struct"},{"type":"space"},{"type":"name","value":"RpcClient"}]
 
-      RPC client that connects to a remote rgpot server.
+      RPC client of a remote rgpot server.
+      
+      A connection is opened by the first call and serves the calls after it. A
+      call that finds the connection closed, as after a restart of the server,
+      opens a new one. A connection that breaks during a call fails that call.
+      
+      The server's capabilities are checked once on each connection.
+      
+      Threads may share a client: calls that overlap use separate connections.
 
       .. rubric:: Implementations
 
@@ -114,21 +155,41 @@
          .. rust:function:: rgpot_core::rpc::client::RpcClient::calculate
             :index: -1
             :vis: pub
-            :layout: [{"type":"keyword","value":"fn"},{"type":"space"},{"type":"name","value":"calculate"},{"type":"punctuation","value":"("},{"type":"operator","value":"&"},{"type":"keyword","value":"mut"},{"type":"space"},{"type":"keyword","value":"self"},{"type":"punctuation","value":", "},{"type":"name","value":"input"},{"type":"punctuation","value":": "},{"type":"punctuation","value":"&"},{"type":"link","value":"rgpot_force_input_t","target":"rgpot_force_input_t"},{"type":"punctuation","value":", "},{"type":"name","value":"output"},{"type":"punctuation","value":": "},{"type":"punctuation","value":"&"},{"type":"keyword","value":"mut"},{"type":"space"},{"type":"link","value":"rgpot_force_out_t","target":"rgpot_force_out_t"},{"type":"punctuation","value":")"},{"type":"space"},{"type":"returns"},{"type":"space"},{"type":"link","value":"Result","target":"Result"},{"type":"punctuation","value":"<"},{"type":"punctuation","value":"("},{"type":"punctuation","value":")"},{"type":"punctuation","value":", "},{"type":"link","value":"String","target":"String"},{"type":"punctuation","value":">"}]
+            :layout: [{"type":"keyword","value":"fn"},{"type":"space"},{"type":"name","value":"calculate"},{"type":"punctuation","value":"("},{"type":"operator","value":"&"},{"type":"keyword","value":"self"},{"type":"punctuation","value":", "},{"type":"name","value":"input"},{"type":"punctuation","value":": "},{"type":"punctuation","value":"&"},{"type":"link","value":"rgpot_force_input_t","target":"rgpot_force_input_t"},{"type":"punctuation","value":", "},{"type":"name","value":"output"},{"type":"punctuation","value":": "},{"type":"punctuation","value":"&"},{"type":"keyword","value":"mut"},{"type":"space"},{"type":"link","value":"rgpot_force_out_t","target":"rgpot_force_out_t"},{"type":"punctuation","value":")"},{"type":"space"},{"type":"returns"},{"type":"space"},{"type":"link","value":"Result","target":"Result"},{"type":"punctuation","value":"<"},{"type":"punctuation","value":"("},{"type":"punctuation","value":")"},{"type":"punctuation","value":", "},{"type":"link","value":"String","target":"String"},{"type":"punctuation","value":">"}]
 
             Perform a synchronous RPC calculation.
             
-            Internally this blocks on the tokio runtime with a ``LocalSet``
-            (required because ``capnp_rpc::RpcSystem`` is ``!Send``).
+            What the engine of the server said with the result is
+            [``engine_message``](engine_message::engine_message), also after the
+            other calculations of this client.
+            
+            ``output.variance`` is the square of the standard error that the server
+            states for the energy, 0 when it states none.
             
             The request is force-only. A server that answers with a stress
             anyway, as an older server may, is ignored: a stress nobody asked for
             never reaches the caller.
 
+         .. rust:function:: rgpot_core::rpc::client::RpcClient::calculate_batch
+            :index: -1
+            :vis: pub
+            :layout: [{"type":"keyword","value":"fn"},{"type":"space"},{"type":"name","value":"calculate_batch"},{"type":"punctuation","value":"("},{"type":"operator","value":"&"},{"type":"keyword","value":"self"},{"type":"punctuation","value":", "},{"type":"name","value":"inputs"},{"type":"punctuation","value":": "},{"type":"punctuation","value":"&"},{"type":"punctuation","value":"["},{"type":"link","value":"rgpot_force_input_t","target":"rgpot_force_input_t"},{"type":"punctuation","value":"]"},{"type":"punctuation","value":", "},{"type":"name","value":"outputs"},{"type":"punctuation","value":": "},{"type":"punctuation","value":"&"},{"type":"keyword","value":"mut"},{"type":"space"},{"type":"punctuation","value":"["},{"type":"link","value":"rgpot_force_out_t","target":"rgpot_force_out_t"},{"type":"punctuation","value":"]"},{"type":"punctuation","value":")"},{"type":"space"},{"type":"returns"},{"type":"space"},{"type":"link","value":"Result","target":"Result"},{"type":"punctuation","value":"<"},{"type":"punctuation","value":"("},{"type":"punctuation","value":")"},{"type":"punctuation","value":", "},{"type":"link","value":"String","target":"String"},{"type":"punctuation","value":">"}]
+
+            Calculate many geometries in one call.
+            
+            ``outputs[i]`` receives what [``calculate``](Self::calculate) returns for
+            ``inputs[i]``; the geometries may differ in size. The requests go to the
+            server without waiting for the replies before them, so the round trip
+            is paid once and not once a geometry. Any server that serves
+            ``calculate`` serves a batch.
+            
+            The batch succeeds as a whole. After an error, which names the first
+            geometry that failed, no output is written.
+
          .. rust:function:: rgpot_core::rpc::client::RpcClient::calculate_energy
             :index: -1
             :vis: pub
-            :layout: [{"type":"keyword","value":"fn"},{"type":"space"},{"type":"name","value":"calculate_energy"},{"type":"punctuation","value":"("},{"type":"operator","value":"&"},{"type":"keyword","value":"mut"},{"type":"space"},{"type":"keyword","value":"self"},{"type":"punctuation","value":", "},{"type":"name","value":"input"},{"type":"punctuation","value":": "},{"type":"punctuation","value":"&"},{"type":"link","value":"rgpot_force_input_t","target":"rgpot_force_input_t"},{"type":"punctuation","value":")"},{"type":"space"},{"type":"returns"},{"type":"space"},{"type":"link","value":"Result","target":"Result"},{"type":"punctuation","value":"<"},{"type":"link","value":"crate","target":"crate"},{"type":"punctuation","value":"::"},{"type":"name","value":"compat"},{"type":"punctuation","value":"::"},{"type":"name","value":"EnergyEstimate"},{"type":"punctuation","value":", "},{"type":"link","value":"String","target":"String"},{"type":"punctuation","value":">"}]
+            :layout: [{"type":"keyword","value":"fn"},{"type":"space"},{"type":"name","value":"calculate_energy"},{"type":"punctuation","value":"("},{"type":"operator","value":"&"},{"type":"keyword","value":"self"},{"type":"punctuation","value":", "},{"type":"name","value":"input"},{"type":"punctuation","value":": "},{"type":"punctuation","value":"&"},{"type":"link","value":"rgpot_force_input_t","target":"rgpot_force_input_t"},{"type":"punctuation","value":")"},{"type":"space"},{"type":"returns"},{"type":"space"},{"type":"link","value":"Result","target":"Result"},{"type":"punctuation","value":"<"},{"type":"link","value":"EnergyEstimate","target":"EnergyEstimate"},{"type":"punctuation","value":", "},{"type":"link","value":"String","target":"String"},{"type":"punctuation","value":">"}]
 
             Ask the server for the energy and its statistical error.
             
@@ -137,17 +198,40 @@
             server does return are not read. The uncertainty and the sample count
             are zero for a server whose energy is not sampled.
 
+         .. rust:function:: rgpot_core::rpc::client::RpcClient::calculate_hessian
+            :index: -1
+            :vis: pub
+            :layout: [{"type":"keyword","value":"fn"},{"type":"space"},{"type":"name","value":"calculate_hessian"},{"type":"punctuation","value":"("},{"type":"operator","value":"&"},{"type":"keyword","value":"self"},{"type":"punctuation","value":", "},{"type":"name","value":"input"},{"type":"punctuation","value":": "},{"type":"punctuation","value":"&"},{"type":"link","value":"rgpot_force_input_t","target":"rgpot_force_input_t"},{"type":"punctuation","value":")"},{"type":"space"},{"type":"returns"},{"type":"space"},{"type":"link","value":"Result","target":"Result"},{"type":"punctuation","value":"<"},{"type":"link","value":"Vec","target":"Vec"},{"type":"punctuation","value":"<"},{"type":"link","value":"f64","target":"f64"},{"type":"punctuation","value":">"},{"type":"punctuation","value":", "},{"type":"link","value":"String","target":"String"},{"type":"punctuation","value":">"}]
+
+            Compute the server's analytic dense Hessian, row-major with
+            ``(3 * n_atoms)^2`` values in eV/Angstrom^2.
+            
+            A server that does not advertise ``Operation::Hessian`` is refused.
+            The answer never comes from differences of forces.
+
          .. rust:function:: rgpot_core::rpc::client::RpcClient::calculate_hvp
             :index: -1
             :vis: pub
-            :layout: [{"type":"keyword","value":"fn"},{"type":"space"},{"type":"name","value":"calculate_hvp"},{"type":"punctuation","value":"("},{"type":"operator","value":"&"},{"type":"keyword","value":"mut"},{"type":"space"},{"type":"keyword","value":"self"},{"type":"punctuation","value":", "},{"type":"name","value":"input"},{"type":"punctuation","value":": "},{"type":"punctuation","value":"&"},{"type":"link","value":"rgpot_force_input_t","target":"rgpot_force_input_t"},{"type":"punctuation","value":", "},{"type":"name","value":"direction"},{"type":"punctuation","value":": "},{"type":"punctuation","value":"&"},{"type":"punctuation","value":"["},{"type":"link","value":"f64","target":"f64"},{"type":"punctuation","value":"]"},{"type":"punctuation","value":")"},{"type":"space"},{"type":"returns"},{"type":"space"},{"type":"link","value":"Result","target":"Result"},{"type":"punctuation","value":"<"},{"type":"link","value":"Vec","target":"Vec"},{"type":"punctuation","value":"<"},{"type":"link","value":"f64","target":"f64"},{"type":"punctuation","value":">"},{"type":"punctuation","value":", "},{"type":"link","value":"String","target":"String"},{"type":"punctuation","value":">"}]
+            :layout: [{"type":"keyword","value":"fn"},{"type":"space"},{"type":"name","value":"calculate_hvp"},{"type":"punctuation","value":"("},{"type":"operator","value":"&"},{"type":"keyword","value":"self"},{"type":"punctuation","value":", "},{"type":"name","value":"input"},{"type":"punctuation","value":": "},{"type":"punctuation","value":"&"},{"type":"link","value":"rgpot_force_input_t","target":"rgpot_force_input_t"},{"type":"punctuation","value":", "},{"type":"name","value":"direction"},{"type":"punctuation","value":": "},{"type":"punctuation","value":"&"},{"type":"punctuation","value":"["},{"type":"link","value":"f64","target":"f64"},{"type":"punctuation","value":"]"},{"type":"punctuation","value":")"},{"type":"space"},{"type":"returns"},{"type":"space"},{"type":"link","value":"Result","target":"Result"},{"type":"punctuation","value":"<"},{"type":"link","value":"Vec","target":"Vec"},{"type":"punctuation","value":"<"},{"type":"link","value":"f64","target":"f64"},{"type":"punctuation","value":">"},{"type":"punctuation","value":", "},{"type":"link","value":"String","target":"String"},{"type":"punctuation","value":">"}]
 
             Compute the server's analytic Cartesian energy-Hessian product.
+
+         .. rust:function:: rgpot_core::rpc::client::RpcClient::calculate_hvp_batch
+            :index: -1
+            :vis: pub
+            :layout: [{"type":"keyword","value":"fn"},{"type":"space"},{"type":"name","value":"calculate_hvp_batch"},{"type":"punctuation","value":"("},{"type":"operator","value":"&"},{"type":"keyword","value":"self"},{"type":"punctuation","value":", "},{"type":"name","value":"inputs"},{"type":"punctuation","value":": "},{"type":"punctuation","value":"&"},{"type":"punctuation","value":"["},{"type":"link","value":"rgpot_force_input_t","target":"rgpot_force_input_t"},{"type":"punctuation","value":"]"},{"type":"punctuation","value":", "},{"type":"name","value":"directions"},{"type":"punctuation","value":": "},{"type":"punctuation","value":"&"},{"type":"punctuation","value":"["},{"type":"link","value":"f64","target":"f64"},{"type":"punctuation","value":"]"},{"type":"punctuation","value":")"},{"type":"space"},{"type":"returns"},{"type":"space"},{"type":"link","value":"Result","target":"Result"},{"type":"punctuation","value":"<"},{"type":"link","value":"Vec","target":"Vec"},{"type":"punctuation","value":"<"},{"type":"link","value":"f64","target":"f64"},{"type":"punctuation","value":">"},{"type":"punctuation","value":", "},{"type":"link","value":"String","target":"String"},{"type":"punctuation","value":">"}]
+
+            Compute many analytic Hessian products in one call.
+            
+            ``directions`` holds one direction for each input, one after the other,
+            and the products are returned in the same order. Give the same input
+            several times for several directions at one geometry. Requests and
+            errors are those of [``calculate_batch``](Self::calculate_batch).
 
          .. rust:function:: rgpot_core::rpc::client::RpcClient::calculate_stress
             :index: -1
             :vis: pub
-            :layout: [{"type":"keyword","value":"fn"},{"type":"space"},{"type":"name","value":"calculate_stress"},{"type":"punctuation","value":"("},{"type":"operator","value":"&"},{"type":"keyword","value":"mut"},{"type":"space"},{"type":"keyword","value":"self"},{"type":"punctuation","value":", "},{"type":"name","value":"input"},{"type":"punctuation","value":": "},{"type":"punctuation","value":"&"},{"type":"link","value":"rgpot_force_input_t","target":"rgpot_force_input_t"},{"type":"punctuation","value":", "},{"type":"name","value":"output"},{"type":"punctuation","value":": "},{"type":"punctuation","value":"&"},{"type":"keyword","value":"mut"},{"type":"space"},{"type":"link","value":"rgpot_force_out_t","target":"rgpot_force_out_t"},{"type":"punctuation","value":", "},{"type":"name","value":"stress"},{"type":"punctuation","value":": "},{"type":"punctuation","value":"&"},{"type":"keyword","value":"mut"},{"type":"space"},{"type":"link","value":"rgpot_stress_out_t","target":"rgpot_stress_out_t"},{"type":"punctuation","value":")"},{"type":"space"},{"type":"returns"},{"type":"space"},{"type":"link","value":"Result","target":"Result"},{"type":"punctuation","value":"<"},{"type":"punctuation","value":"("},{"type":"punctuation","value":")"},{"type":"punctuation","value":", "},{"type":"link","value":"String","target":"String"},{"type":"punctuation","value":">"}]
+            :layout: [{"type":"keyword","value":"fn"},{"type":"space"},{"type":"name","value":"calculate_stress"},{"type":"punctuation","value":"("},{"type":"operator","value":"&"},{"type":"keyword","value":"self"},{"type":"punctuation","value":", "},{"type":"name","value":"input"},{"type":"punctuation","value":": "},{"type":"punctuation","value":"&"},{"type":"link","value":"rgpot_force_input_t","target":"rgpot_force_input_t"},{"type":"punctuation","value":", "},{"type":"name","value":"output"},{"type":"punctuation","value":": "},{"type":"punctuation","value":"&"},{"type":"keyword","value":"mut"},{"type":"space"},{"type":"link","value":"rgpot_force_out_t","target":"rgpot_force_out_t"},{"type":"punctuation","value":", "},{"type":"name","value":"stress"},{"type":"punctuation","value":": "},{"type":"punctuation","value":"&"},{"type":"keyword","value":"mut"},{"type":"space"},{"type":"link","value":"rgpot_stress_out_t","target":"rgpot_stress_out_t"},{"type":"punctuation","value":")"},{"type":"space"},{"type":"returns"},{"type":"space"},{"type":"link","value":"Result","target":"Result"},{"type":"punctuation","value":"<"},{"type":"punctuation","value":"("},{"type":"punctuation","value":")"},{"type":"punctuation","value":", "},{"type":"link","value":"String","target":"String"},{"type":"punctuation","value":">"}]
 
             Like [``calculate``](Self::calculate), but ask the server for the Cauchy
             stress and write it to ``stress``.
@@ -167,6 +251,9 @@
          .. rust:function:: rgpot_core::rpc::client::RpcClient::select_orbitals
             :index: -1
             :vis: pub
-            :layout: [{"type":"keyword","value":"fn"},{"type":"space"},{"type":"name","value":"select_orbitals"},{"type":"punctuation","value":"("},{"type":"operator","value":"&"},{"type":"keyword","value":"mut"},{"type":"space"},{"type":"keyword","value":"self"},{"type":"punctuation","value":", "},{"type":"name","value":"key"},{"type":"punctuation","value":": "},{"type":"link","value":"i64","target":"i64"},{"type":"punctuation","value":")"}]
+            :layout: [{"type":"keyword","value":"fn"},{"type":"space"},{"type":"name","value":"select_orbitals"},{"type":"punctuation","value":"("},{"type":"operator","value":"&"},{"type":"keyword","value":"self"},{"type":"punctuation","value":", "},{"type":"name","value":"key"},{"type":"punctuation","value":": "},{"type":"link","value":"i64","target":"i64"},{"type":"punctuation","value":")"}]
 
             Select the image or bead whose orbitals following calls should use.
+            
+            The selection belongs to the client, so threads that need different
+            keys at the same time need a client each.

@@ -276,6 +276,10 @@
             :layout: [{"type":"keyword","value":"fn"},{"type":"space"},{"type":"name","value":"evaluate"},{"type":"punctuation","value":"("},{"type":"operator","value":"&"},{"type":"keyword","value":"mut"},{"type":"space"},{"type":"keyword","value":"self"},{"type":"punctuation","value":", "},{"type":"name","value":"request"},{"type":"punctuation","value":": "},{"type":"punctuation","value":"&"},{"type":"link","value":"ProfileRequest","target":"ProfileRequest"},{"type":"punctuation","value":"<"},{"type":"lifetime","value":"'_"},{"type":"punctuation","value":">"},{"type":"punctuation","value":")"},{"type":"space"},{"type":"returns"},{"type":"space"},{"type":"link","value":"ProfileResult","target":"ProfileResult"},{"type":"punctuation","value":"<"},{"type":"link","value":"ProfileEvaluation","target":"ProfileEvaluation"},{"type":"punctuation","value":">"}]
 
             Evaluate one geometry through the persistent session.
+            
+            A message other than ``ok`` that the backend returns with a successful
+            result goes to standard error, once per process for each backend and
+            message.
 
          .. rust:function:: rgpot_core::profile::ProfileSession::library_path
             :index: -1

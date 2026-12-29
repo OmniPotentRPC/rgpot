@@ -34,7 +34,7 @@ Unlike Lennard-Jones Parameters for Vapor-Liquid Equilibria, Thorsten Schnabel, 
 		// construction
 	
 		:ref:`PotentialBase<doxid-classforcefields_1_1_potential_base_1a84b01bea2511c6580cf59cd9094cd40e>`();
-		:target:`PotentialBase<doxid-classforcefields_1_1_potential_base_1abc1ecfce35510cc457cc649d9a12dba2>`(double cutoff, double switchingWidth);
+		:ref:`PotentialBase<doxid-classforcefields_1_1_potential_base_1abc1ecfce35510cc457cc649d9a12dba2>`(double cutoff, double switchingWidth);
 		virtual :target:`~PotentialBase<doxid-classforcefields_1_1_potential_base_1ab4a0946f1a33688584a184665c481c94>`();
 
 		// methods
@@ -73,6 +73,28 @@ Non bond interaction cutoff. When the distance between two molecules is over get
 .. rubric:: See also:
 
 :ref:`getSwitchingWidth() <doxid-classforcefields_1_1_potential_base_1a3e28d111b296526628fa0fdffe831eb7>`.
+
+.. index:: pair: function; PotentialBase
+.. _doxid-classforcefields_1_1_potential_base_1abc1ecfce35510cc457cc649d9a12dba2:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	PotentialBase(double cutoff, double switchingWidth)
+
+Cutoff and switching width. A width of zero cuts the interaction off without a switch.
+
+
+
+.. rubric:: Parameters:
+
+.. list-table::
+	:widths: 20 80
+
+	*
+		- std::invalid_argument
+
+		- unless the cutoff is finite and above zero and the width is between zero and the cutoff.
 
 Methods
 -------

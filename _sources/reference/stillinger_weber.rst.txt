@@ -1,3 +1,5 @@
+.. Written by meerkat from stillinger_weber.org
+
 
 
 Stillinger-Weber parameter table
@@ -7,7 +9,7 @@ Stillinger-Weber parameter table
 three-body potential of Stillinger and Weber, Phys.
 Rev. B 31, 5262 (1985),
 https://doi.org/10.1103/PhysRevB.31.5262, with one row per ordered triplet of atomic numbers. ``StillingerWeberSi`` remains the fixed 1985 silicon kernel and is not changed by this class. Lengths are Angstrom, energies are eV, forces are eV/Angstrom
-and the stress is eV/Angstrom\ :sup:`3`\.
+and the stress is eV/Angstrom^3.
 The per-atom virial is in eV.
 
 A row is ``center j k epsilon sigma a lambda gamma cos(theta0) A B p q tol``.
@@ -39,12 +41,11 @@ The two triplet rows that differ only by the order of the neighbours must carry
 the same ``lambda``, ``epsilon`` and ``cos(theta0)``.
 At most 32 atomic numbers may appear.
 A pair is added while visiting the atom with the lower index.
-Each pair uses only its minimum image, and an atom never interacts with its own
-images, matching ``StillingerWeberSi``.
-A cell of one atom has energy 0 and stress 0.
-The energy and the stress match a full periodic sum only when the largest
-``a * sigma`` is below half the shortest cell height.
-Two atoms on one point contribute no term.
+The cell is periodic in each direction and can have any shape and size.
+A cell with a face spacing of at most twice the neighbour cutoff is summed over
+every image in range, an atom's own images included.
+A cell vector of length zero is an open direction.
+Two atoms on one point throw ``std::domain_error`` with both atoms.
 A call with one atomic number in the table may pass a null species pointer.
 Any other call must pass atomic numbers, and an atomic number with no row
 throws.
@@ -122,7 +123,7 @@ Inputs
     a ``rgpot::StillingerWeberConfig``.
 
 Units
-    energy in eV, forces in eV/Angstrom, stress in eV/Angstrom\ :sup:`3`\,
+    energy in eV, forces in eV/Angstrom, stress in eV/Angstrom^3,
     per-atom energy and per-atom virial in eV.
 
 Outputs

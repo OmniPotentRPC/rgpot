@@ -1,0 +1,53 @@
+.. index:: pair: class; rgpot::detail::EngineMessages
+.. _doxid-classrgpot_1_1detail_1_1_engine_messages:
+
+class rgpot::detail::EngineMessages
+===================================
+
+.. toctree::
+	:hidden:
+
+Overview
+~~~~~~~~
+
+Keeps what engines say to this thread while it is in scope. :ref:`More...<details-classrgpot_1_1detail_1_1_engine_messages>`
+
+
+.. ref-code-block:: cpp
+	:class: doxyrest-overview-code-block
+
+	#include <EngineNote.hpp>
+	
+	class EngineMessages {
+	public:
+		// construction
+	
+		:target:`EngineMessages<doxid-classrgpot_1_1detail_1_1_engine_messages_1aecfa6e18e1883e3e908bf96efebdea8f>`();
+		:target:`EngineMessages<doxid-classrgpot_1_1detail_1_1_engine_messages_1afd272d57b9c19b33c218f4469a4c35f9>`(const EngineMessages&);
+		:target:`~EngineMessages<doxid-classrgpot_1_1detail_1_1_engine_messages_1adc2393426afca39beff98a185ec7fd0f>`();
+
+		// methods
+	
+		EngineMessages& :target:`operator=<doxid-classrgpot_1_1detail_1_1_engine_messages_1ac6354c9af5d294f35f1c0a898ae3b9b7>`(const EngineMessages&);
+		const std::string& :ref:`lines<doxid-classrgpot_1_1detail_1_1_engine_messages_1a6529ea84017e5677cece8df437f6c378>`() const;
+	};
+.. _details-classrgpot_1_1detail_1_1_engine_messages:
+
+Detailed Documentation
+~~~~~~~~~~~~~~~~~~~~~~
+
+Keeps what engines say to this thread while it is in scope.
+
+Methods
+-------
+
+.. index:: pair: function; lines
+.. _doxid-classrgpot_1_1detail_1_1_engine_messages_1a6529ea84017e5677cece8df437f6c378:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	const std::string& lines() const
+
+One line for each message, without a newline at the end.
+

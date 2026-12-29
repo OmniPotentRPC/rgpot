@@ -22,12 +22,16 @@ What a backend hands the adapter at create. :ref:`More...<details-structrgpot_1_
 		// fields
 	
 		std::unique_ptr<:ref:`PotentialBase<doxid-classrgpot_1_1_potential_base>`> :target:`pot<doxid-structrgpot_1_1engine_1_1_backend_1a811fdad59f6e74e2c711e2343d766af1>`;
+		std::optional<double> :ref:`range<doxid-structrgpot_1_1engine_1_1_backend_1a2e348b2d2aace0ce95550b5df8e8a928>`;
+		bool :ref:`mirror<doxid-structrgpot_1_1engine_1_1_backend_1afe2abbaf44446237d3922f9b26555619>` = false;
 		std::string :ref:`model_path<doxid-structrgpot_1_1engine_1_1_backend_1a45bd4d47ac6d1539bdc4fcb09e32ba7b>`;
 		std::function<void(int charge, int spin)> :ref:`set_charge_spin<doxid-structrgpot_1_1engine_1_1_backend_1a0b32b5307bc0a365f14465a9866a405c>`;
 		std::function<void(int intra_op, int inter_op)> :ref:`set_num_threads<doxid-structrgpot_1_1engine_1_1_backend_1a08b2685a9ac8388350e9bfd120520db7>`;
 		std::function<void(long long key)> :ref:`select_orbitals<doxid-structrgpot_1_1engine_1_1_backend_1afcdd8babb2a1f6a80150851cbdfbf03d>`;
 		std::function<void(long long from_key, long long to_key)> :ref:`copy_orbitals<doxid-structrgpot_1_1engine_1_1_backend_1a1bc048b50256b1d3e4b654096c1aadab>`;
 		std::function<const std::vector<:ref:`SumComponent<doxid-structrgpot_1_1_sum_component>`>&()> :ref:`components<doxid-structrgpot_1_1engine_1_1_backend_1a33709a6388f47a8ec82422bc2df615a9>`;
+		std::function<void(bool enabled)> :ref:`set_scc_rescue<doxid-structrgpot_1_1engine_1_1_backend_1a1c365c3e2ff2781b0888fe13ff7c7eef>`;
+		std::function<std::uint64_t()> :ref:`last_eval_flags<doxid-structrgpot_1_1engine_1_1_backend_1a184da725099c53a4d75a23f9e754f356>`;
 	};
 .. _details-structrgpot_1_1engine_1_1_backend:
 
@@ -38,6 +42,26 @@ What a backend hands the adapter at create.
 
 Fields
 ------
+
+.. index:: pair: variable; range
+.. _doxid-structrgpot_1_1engine_1_1_backend_1a2e348b2d2aace0ce95550b5df8e8a928:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	std::optional<double> range
+
+Distance beyond which two atoms do not interact, in Angstrom. The adapter sizes the cell along an open direction by it. 0 for a kernel that keeps the nearest image and has no cutoff. Empty when the range is not known, and open directions are then refused.
+
+.. index:: pair: variable; mirror
+.. _doxid-structrgpot_1_1engine_1_1_backend_1afe2abbaf44446237d3922f9b26555619:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	bool mirror = false
+
+The kernel reflects the atoms in a plane through the origin.
 
 .. index:: pair: variable; model_path
 .. _doxid-structrgpot_1_1engine_1_1_backend_1a45bd4d47ac6d1539bdc4fcb09e32ba7b:
@@ -98,4 +122,24 @@ Empty when the backend cannot copy orbitals between keys.
 	std::function<const std::vector<:ref:`SumComponent<doxid-structrgpot_1_1_sum_component>`>&()> components
 
 Empty when the backend is not a sum; otherwise the per-term record of its last force call (:ref:`rgpot::SumPot::lastComponents <doxid-classrgpot_1_1_sum_pot_1a22f161a0d14e137b23908f979d908b10>`).
+
+.. index:: pair: variable; set_scc_rescue
+.. _doxid-structrgpot_1_1engine_1_1_backend_1a1c365c3e2ff2781b0888fe13ff7c7eef:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	std::function<void(bool enabled)> set_scc_rescue
+
+Empty when the backend has no SCC rescue to switch.
+
+.. index:: pair: variable; last_eval_flags
+.. _doxid-structrgpot_1_1engine_1_1_backend_1a184da725099c53a4d75a23f9e754f356:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	std::function<std::uint64_t()> last_eval_flags
+
+Empty when the backend records no evaluation flags; otherwise the rgpot::eval_flags bits of its last successful force. With the hook set, force_batch evaluates one system at a time to read each one.
 

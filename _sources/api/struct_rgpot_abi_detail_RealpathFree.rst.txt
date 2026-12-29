@@ -1,0 +1,21 @@
+.. index:: pair: struct; rgpot::abi::detail::RealpathFree
+.. _doxid-structrgpot_1_1abi_1_1detail_1_1_realpath_free:
+
+struct rgpot::abi::detail::RealpathFree
+=======================================
+
+.. toctree::
+	:hidden:
+
+
+
+
+.. ref-code-block:: cpp
+	:class: doxyrest-overview-code-block
+
+	
+	struct RealpathFree {
+		// methods
+	
+		void :target:`operator()<doxid-structrgpot_1_1abi_1_1detail_1_1_realpath_free_1adaa9f479ef4a890775aaa081242905b8>`(char* p) const;
+	};

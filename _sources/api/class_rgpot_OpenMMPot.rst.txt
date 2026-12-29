@@ -38,6 +38,7 @@ Overview
 		OpenMMPot& :target:`operator=<doxid-classrgpot_1_1_open_m_m_pot_1a0e89adb63dfa123199fc96b1b3a258b9>`(OpenMMPot&&);
 		void :target:`forceImpl<doxid-classrgpot_1_1_open_m_m_pot_1adf0b12d4c19a569f4d777679283d9761>`(const :ref:`ForceInput<doxid-structrgpot_1_1_force_input>`& in, :ref:`ForceOut<doxid-structrgpot_1_1_force_out>`* out) const;
 		virtual :ref:`PotCaps<doxid-structrgpot_1_1_pot_caps>` :ref:`caps<doxid-classrgpot_1_1_open_m_m_pot_1aa92e2ace27c8e129d5282c6bddf005a2>`() const;
+		virtual uint64_t :ref:`paramsKey<doxid-classrgpot_1_1_open_m_m_pot_1ae3c032e9d523660d3db53fc7a8bae975>`() const;
 		const :ref:`ExternalLjConfig<doxid-structrgpot_1_1_external_lj_config>`& :target:`config<doxid-classrgpot_1_1_open_m_m_pot_1acf8c30aacc7b7f5928804db5202da354>`() const;
 		double :target:`nativeU0<doxid-classrgpot_1_1_open_m_m_pot_1a459bf5a69b6d21ab754544369dd72532>`() const;
 		double :target:`nativeCutoff<doxid-classrgpot_1_1_open_m_m_pot_1a7844ab8e71712b914bb7c6f0e77f9b8b>`() const;
@@ -64,4 +65,14 @@ Methods
 Concurrency and evaluation capabilities of this potential.
 
 Multi-threaded callers (NEB images, dimer endpoints) derive their sharing and cloning policy from this instead of hard-coded lists.
+
+.. index:: pair: function; paramsKey
+.. _doxid-classrgpot_1_1_open_m_m_pot_1ae3c032e9d523660d3db53fc7a8bae975:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	virtual uint64_t paramsKey() const
+
+Fingerprint of the LJ parameters and the engine library.
 

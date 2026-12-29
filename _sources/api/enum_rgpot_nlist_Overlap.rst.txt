@@ -4,7 +4,7 @@
 enum rgpot::nlist::Overlap
 ==========================
 
-What a pair of atoms on one point does: nothing, or makes the energy NaN.
+Deprecated, with the form of sumPairs that takes it. Both values refuse two atoms on one point.
 
 .. ref-code-block:: cpp
 	:class: doxyrest-overview-code-block

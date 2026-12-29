@@ -2,39 +2,57 @@
 <html lang="en" data-accent-color="teal" data-content_root="../">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0"><title>namespace rgpot::abi - rgpot 3.9.0 documentation</title><link rel="shortcut icon" href="../_static/favicon.svg"/><link rel="index" title="Index" href="../genindex.html" /><link rel="search" title="Search" href="../search.html" /><link rel="next" title="namespace rgpot::abi::detail" href="namespace_rgpot_abi_detail.html" /><link rel="prev" title="namespace rgpot" href="namespace_rgpot-28.html" />
-      <link rel="canonical" href="https://rgpot.rgoswami.me/api/namespace_rgpot_abi.html" /><script>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"><title>namespace rgpot::abi - rgpot</title><link rel="shortcut icon" href="../_static/favicon.svg"/><link rel="index" title="Index" href="../genindex.html" /><link rel="search" title="Search" href="../search.html" /><link rel="next" title="namespace rgpot::abi::detail" href="namespace_rgpot_abi_detail.html" /><link rel="prev" title="namespace rgpot" href="namespace_rgpot.html" />
+      <script>
     function setColorMode(t){let e=document.documentElement;e.setAttribute("data-color-mode",t);let a=window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches,s=t;"auto"===t&&(s=a?"dark":"light"),"light"===s?(e.classList.remove("dark"),e.classList.add("light")):(e.classList.remove("light"),e.classList.add("dark"))}
     setColorMode(localStorage._theme||"auto");
   </script><link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=e1a1ceaf" />
-    <link rel="stylesheet" type="text/css" href="../_static/shibuya.css?v=44020203" />
+    <link rel="stylesheet" type="text/css" href="../_static/shibuya.css?v=2ceb65ce" />
+    <link rel="stylesheet" type="text/css" href="../_static/copybutton.css?v=76b2166b" />
+    <link rel="stylesheet" type="text/css" href="../_static/meerkat-site.css?v=5295e955" />
+    <link rel="stylesheet" type="text/css" href="../_static/meerkat-services.css?v=572dd5fb" />
     <link rel="stylesheet" type="text/css" href="../_static/doxyrest-pygments.css?v=ff3f4257" />
-    <link rel="stylesheet" type="text/css" href="../_static/doxyrest-shibuya.css" />
+    <link rel="stylesheet" type="text/css" href="../_static/sphinx-design.min.css?v=6a604523" />
+    <link rel="stylesheet" type="text/css" href="../_static/fonts/atkinson-hyperlegible-next@5.3.1/index.css?v=2b35a5a9" />
+    <link rel="stylesheet" type="text/css" href="../_static/fonts/atkinson-hyperlegible-next@5.3.1/wght-italic.css?v=9c735437" />
+    <link rel="stylesheet" type="text/css" href="../_static/fonts/jetbrains-mono@5.3.1/index.css?v=8158df02" />
     <link media="print" rel="stylesheet" type="text/css" href="../_static/print.css?v=20ff2c19" />
     <link rel="stylesheet" type="text/css" href="../_static/custom.css?v=23824103" />
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-<style>
-:root {
-  --sy-f-text: "Inter", var(--sy-f-sys), var(--sy-f-cjk), sans-serif;
-  --sy-f-heading: "Inter", var(--sy-f-sys), var(--sy-f-cjk), sans-serif;
-}
+    <style>
+  :root {
+    --sy-f-text: "Atkinson Hyperlegible Next Variable", var(--sy-f-sys), var(--sy-f-cjk), sans-serif;
+    --sy-f-heading: var(--sy-f-text);
+    --sy-f-mono: "JetBrains Mono Variable", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  }
 </style>
-    <meta property="og:type" content="website"/>
-  <meta property="og:url" content="https://rgpot.rgoswami.me/api/namespace_rgpot_abi.html"/>
-  <meta property="og:title" content="namespace rgpot::abi"/>
-    <meta name="twitter:card" content="summary"/>
-  <!-- Sized PNG icons, apple touch icon, and manifest. html_favicon is favicon.svg. -->
+    
+  <meta property="og:image" content="https://rgpot.rgoswami.me/_static/preview.png"/>
+    <meta name="twitter:image" content="https://rgpot.rgoswami.me/_static/preview.png">
+
+<!-- Sized PNG icons, apple touch icon, and manifest. html_favicon is favicon.svg. -->
 <link rel="icon" type="image/png" sizes="16x16" href="../_static/favicons/favicon-16x16.png">
 <link rel="icon" type="image/png" sizes="32x32" href="../_static/favicons/favicon-32x32.png">
 <link rel="icon" type="image/png" sizes="192x192" href="../_static/favicons/android-chrome-192x192.png">
 <link rel="icon" type="image/png" sizes="512x512" href="../_static/favicons/android-chrome-512x512.png">
 <link rel="apple-touch-icon" sizes="180x180" href="../_static/favicons/apple-touch-icon.png">
-<link rel="manifest" href="../_static/favicons/site.webmanifest">
-<!-- Antics analytics -->
-<script defer src="https://antics-api.turtletech.us/antics.js"></script>
-<script>window.antics=window.antics||{event:function(){}};document.addEventListener('click',function(e){var a=e.target.closest('a');if(a&&a.hostname&&a.hostname!==location.hostname)antics.event('Outbound Link',{url:a.href})});</script></head>
+<link rel="manifest" href="../_static/favicons/site.webmanifest"><meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta name="description" content="Hand-maintained. Increment when a change the hash cannot see alters the C++ ABI: reordering virtuals without changing their count, changing the meaning of" />
+<link rel="canonical" href="https://rgpot.rgoswami.me/api/namespace_rgpot_abi.html" />
+<meta property="og:url" content="https://rgpot.rgoswami.me/api/namespace_rgpot_abi.html" />
+<meta property="og:title" content="namespace rgpot::abi" />
+<meta name="twitter:title" content="namespace rgpot::abi" />
+<meta property="og:description" content="Hand-maintained. Increment when a change the hash cannot see alters the C++ ABI: reordering virtuals without changing their count, changing the meaning of" />
+<meta name="twitter:description" content="Hand-maintained. Increment when a change the hash cannot see alters the C++ ABI: reordering virtuals without changing their count, changing the meaning of" />
+<meta property="og:type" content="website" />
+<meta property="og:site_name" content="rgpot" />
+<meta name="twitter:card" content="summary" />
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"SoftwareSourceCode","@id":"https://rgpot.rgoswami.me/#software","name":"rgpot","version":"4.1.0","description":"rgpot is a potential-energy library and Cap'n Proto RPC server for atomistic simulation codes.","url":"https://rgpot.rgoswami.me/","codeRepository":"https://github.com/OmniPotentRPC/rgpot","license":"https://spdx.org/licenses/MIT","author":[{"@type":"Person","@id":"https://research.rgoswami.me/#person","name":"Rohit Goswami","url":"https://research.rgoswami.me/","identifier":"https://orcid.org/0000-0002-2393-8056","sameAs":["https://rgoswami.me/","https://research.rgoswami.me/","https://orcid.org/0000-0002-2393-8056","https://github.com/HaoZeke","https://scholar.google.com/citations?user=36gIdJMAAAAJ","https://bsky.app/profile/rgoswami.me"]}],"sameAs":["https://crates.io/crates/rgpot-core","https://pypi.org/project/rgpot/","https://github.com/OmniPotentRPC/rgpot"]},{"@type":"WebPage","@id":"https://rgpot.rgoswami.me/api/namespace_rgpot_abi.html#webpage","name":"namespace rgpot::abi","description":"Hand-maintained. Increment when a change the hash cannot see alters the C++ ABI: reordering virtuals without changing their count, changing the meaning of","url":"https://rgpot.rgoswami.me/api/namespace_rgpot_abi.html","inLanguage":"en","isPartOf":{"@type":"WebSite","@id":"https://rgpot.rgoswami.me/#website","name":"rgpot","url":"https://rgpot.rgoswami.me/"}},{"@type":"BreadcrumbList","@id":"https://rgpot.rgoswami.me/api/namespace_rgpot_abi.html#breadcrumb","itemListElement":[{"@type":"ListItem","position":1,"name":"Home","item":"https://rgpot.rgoswami.me/"},{"@type":"ListItem","position":2,"name":"Api","item":"https://rgpot.rgoswami.me/api.html"},{"@type":"ListItem","position":3,"name":"namespace rgpot::abi","item":"https://rgpot.rgoswami.me/api/namespace_rgpot_abi.html"}]}]}</script>
+<script defer src="https://antics-api.turtletech.us/antics.js" data-token="e1dd6884b0249e42f0db087e1510fe0e" data-errors="true"></script>
+<script>window.antics=window.antics||{event:function(){}};document.addEventListener('click',function(e){var a=e.target.closest('a');if(a&&a.hostname&&a.hostname!==location.hostname)antics.event('Outbound Link',{url:a.href});});</script>
+<script defer src="https://snapper.turtletech.us/sembr.js" data-sembr-engine="wasm"></script>
+<link rel="apple-touch-icon" href="../_static/favicons/apple-touch-icon.png" />
+<link rel="manifest" href="../_static/favicons/site.webmanifest" />
+</head>
 <body><div class="sy-head">
   <div class="sy-head-blur"></div>
   <div class="sy-head-inner sy-container mx-auto">
@@ -44,44 +62,56 @@
       <strong>rgpot</strong>
     </a>
     <div class="sy-head-nav" id="head-nav">
-      <nav class="sy-head-links"><ul>
-      <li class="link"><button class="js-menu" type="button" id="nav-trigger-1" aria-controls="nav-children-1">
+      <nav class="sy-head-links"><ul><li class="link"><a href="../tutorials/quickstart.html">Tutorials</a></li><li class="link"><a href="../howto/pip-python.html">How-to</a></li><li class="link"><a href="../reference/architecture.html">Reference</a></li><li class="link"><a href="../explanation/index.html">Explanation</a></li>
+      <li class="link"><button class="js-menu" type="button" id="nav-trigger-5" aria-controls="nav-children-5">
             <span>Ecosystem</span>
             <i class="i-lucide chevron-down"></i>
           </button>
-        <ul id="nav-children-1" aria-labelledby="nav-trigger-1"><li><a href="https://eondocs.org">
+        <ul id="nav-children-5" aria-labelledby="nav-trigger-5"><li><a href="https://research.rgoswami.me/software/">
+                <span>Research Portal</span>
+                <small>Research software catalog</small>
+              </a></li><li><a href="https://scimap.rgoswami.me/">
+                <span>SciMap</span>
+                <small>Research software and its dependencies</small>
+              </a></li><li><a href="https://eondocs.org/">
                 <span>eOn</span>
-                <small>Saddle point finding on potential energy surfaces</small>
-              </a></li><li><a href="https://rgpot.rgoswami.me">
-                <span>rgpot</span>
-                <small>Potential-energy library and Cap'n Proto RPC server</small>
-              </a></li><li><a href="https://omnipotentrpc.github.io/rgmin">
+                <small>Saddle searches on potential energy surfaces</small>
+              </a></li><li><a href="https://gpridge.rgoswami.me/">
+                <span>GPRidge</span>
+                <small>Gaussian-process minimum-energy paths and saddles</small>
+              </a></li><li><a href="https://rgconf.rgoswami.me/">
+                <span>rgconf</span>
+                <small>Cap'n Proto configuration schema, 8-layer resolver, and RFC 9162 provenance</small>
+              </a></li><li><a href="https://rgdesc.rgoswami.me/">
+                <span>rgdesc</span>
+                <small>Differentiable atomistic structural descriptors and pullback geometry</small>
+              </a></li><li><a href="https://rgmin.rgoswami.me/">
                 <span>rgmin</span>
-                <small>Local minimization over eindir objectives</small>
-              </a></li><li><a href="https://omnipotentrpc.github.io/rgsaddle">
+                <small>Local first-order minimization over eindir objectives</small>
+              </a></li><li><a href="https://rgsaddle.rgoswami.me/">
                 <span>rgsaddle</span>
-                <small>Band and minimum-mode saddle mechanics over rgmin</small>
-              </a></li><li><a href="https://cpmdc.rgoswami.me">
+                <small>Saddle-point band, minimum-mode, and IRC sessions over rgmin</small>
+              </a></li><li><a href="https://cpmdc.rgoswami.me/">
                 <span>cpmdc</span>
-                <small>C ABI layer for embedding OpenCPMD</small>
-              </a></li><li><a href="https://rgpycrumbs.rgoswami.me">
+                <small>Stable C ABI and Cap'n Proto interface for embedding OpenCPMD</small>
+              </a></li><li><a href="https://rgsafemath.rgoswami.me/">
+                <span>rgsafemath</span>
+                <small>Safe numeric helpers for scientific code</small>
+              </a></li><li><a href="https://docs.dseams.info/">
+                <span>d-SEAMS</span>
+                <small>Molecular structure analysis</small>
+              </a></li><li><a href="https://rgpycrumbs.rgoswami.me/">
                 <span>rgpycrumbs</span>
-                <small>Pure-Python computational library and CLI for chemical physics</small>
-              </a></li><li><a href="https://lode-org.github.io/minimage">
-                <span>minimage</span>
-                <small>Minimum-image convention on a general parallelepiped</small>
-              </a></li><li><a href="https://docs.rs/linkcell">
-                <span>linkcell</span>
-                <small>Periodic linked-cell k-nearest neighbour search</small>
-              </a></li><li><a href="https://lode-org.github.io/readcon-core">
-                <span>readcon</span>
-                <small>Reference implementation of versioned CON checkpoints</small>
-              </a></li><li><a href="https://lode-org.github.io/readcon-db">
-                <span>readcon-db</span>
-                <small>Mmap-backed CON campaign corpus store</small>
-              </a></li><li><a href="https://github.com/lode-org/readcon-ops">
-                <span>readcon-ops</span>
-                <small>Comparisons and rigid alignment of coordinate frames</small>
+                <small>Small Python helpers for scientific workflows</small>
+              </a></li><li><a href="https://chemparseplot.rgoswami.me/">
+                <span>chemparseplot</span>
+                <small>Parse and plot computational chemistry output</small>
+              </a></li><li><a href="https://anneal.rgoswami.me/">
+                <span>anneal</span>
+                <small>Simulated annealing utilities</small>
+              </a></li><li><a href="https://rsx.rgoswami.me/">
+                <span>rsx-rs</span>
+                <small>Streaming RAD-seq sex determination toolkit</small>
               </a></li></ul>
       </li></ul></nav>
       <div class="sy-head-extra flex items-center print:hidden"><form class="searchbox flex items-center" action="../search.html" method="get">
@@ -209,6 +239,7 @@ data-aria-dark="Switch to auto color mode">
 <li class="toctree-l1 _expand"><a class="reference internal" href="../reference/sutton_chen.html">Sutton-Chen potential</a></li>
 <li class="toctree-l1 _expand"><a class="reference internal" href="../reference/sutton_chen.html#reduced-cluster-pairs">Reduced cluster pairs</a></li>
 <li class="toctree-l1 _expand"><a class="reference internal" href="../reference/sutton_chen.html#stress">Stress</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="../reference/qsc.html">Quantum Sutton-Chen potential</a></li>
 <li class="toctree-l1 _expand"><a class="reference internal" href="../reference/gupta.html">Gupta and reduced cluster kernels</a></li>
 <li class="toctree-l1 _expand"><a class="reference internal" href="../reference/eam_table.html">Tabulated EAM and Finnis-Sinclair potentials</a></li>
 <li class="toctree-l1 _expand"><a class="reference internal" href="../reference/eam_table.html#from-the-c-abi-rust-and-python">From the C ABI, Rust and Python</a></li>
@@ -243,37 +274,18 @@ data-aria-dark="Switch to auto color mode">
 </ul>
 </li>
 <li class="toctree-l2"><a class="reference internal" href="page_bug.html">Bug List</a></li>
+<li class="toctree-l2"><a class="reference internal" href="page_deprecated.html">Deprecated List</a></li>
 <li class="toctree-l2 current"><a class="reference internal" href="global.html">Global Namespace</a><ul class="current">
 <li class="toctree-l3"><a class="reference internal" href="namespace_OpenMM.html">namespace OpenMM</a><ul class="simple">
-</ul>
-</li>
-<li class="toctree-l3"><a class="reference internal" href="namespace_cache.html">namespace cache</a><ul class="simple">
-</ul>
-</li>
-<li class="toctree-l3"><a class="reference internal" href="namespace_cp2k.html">namespace cp2k</a><ul class="simple">
-</ul>
-</li>
-<li class="toctree-l3"><a class="reference internal" href="namespace_detail.html">namespace detail</a><ul class="simple">
-</ul>
-</li>
-<li class="toctree-l3"><a class="reference internal" href="namespace_detail-2.html">namespace detail</a><ul class="simple">
-</ul>
-</li>
-<li class="toctree-l3"><a class="reference internal" href="namespace_engine.html">namespace engine</a><ul class="simple">
 </ul>
 </li>
 <li class="toctree-l3"><a class="reference internal" href="namespace_eonc.html">namespace eonc</a><ul class="simple">
 </ul>
 </li>
-<li class="toctree-l3"><a class="reference internal" href="namespace_forcefields.html">namespace forcefields</a><ul class="simple">
-</ul>
-</li>
-<li class="toctree-l3"><a class="reference internal" href="namespace_forcefields-2.html">namespace forcefields</a><ul class="simple">
-</ul>
-</li>
-<li class="toctree-l3"><a class="reference internal" href="namespace_forcefields-3.html">namespace forcefields</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="namespace_forcefields.html">namespace forcefields</a><ul>
 <li class="toctree-l4"><a class="reference internal" href="namespace_forcefields_unit_system.html">namespace forcefields::unit_system</a></li>
 <li class="toctree-l4"><a class="reference internal" href="namespace_forcefields_zhu_philpott_parameters.html">namespace forcefields::zhu_philpott_parameters</a></li>
+<li class="toctree-l4"><a class="reference internal" href="struct_forcefields_Molecule.html">struct forcefields::Molecule</a></li>
 <li class="toctree-l4"><a class="reference internal" href="class_forcefields_Ccl.html">class forcefields::Ccl</a></li>
 <li class="toctree-l4"><a class="reference internal" href="class_forcefields_PotentialBase.html">class forcefields::PotentialBase</a></li>
 <li class="toctree-l4"><a class="reference internal" href="class_forcefields_SpceCcl.html">class forcefields::SpceCcl</a></li>
@@ -281,143 +293,11 @@ data-aria-dark="Switch to auto color mode">
 <li class="toctree-l4"><a class="reference internal" href="class_forcefields_ZhuPhilpott.html">template class forcefields::ZhuPhilpott</a></li>
 </ul>
 </li>
-<li class="toctree-l3"><a class="reference internal" href="namespace_fortranpots.html">namespace fortranpots</a><ul class="simple">
-</ul>
-</li>
-<li class="toctree-l3"><a class="reference internal" href="namespace_lr.html">namespace lr</a><ul class="simple">
-</ul>
-</li>
-<li class="toctree-l3"><a class="reference internal" href="namespace_lr-2.html">namespace lr</a><ul class="simple">
-</ul>
-</li>
-<li class="toctree-l3"><a class="reference internal" href="namespace_lr-3.html">namespace lr</a><ul class="simple">
-</ul>
-</li>
-<li class="toctree-l3"><a class="reference internal" href="namespace_lr-4.html">namespace lr</a><ul class="simple">
-</ul>
-</li>
-<li class="toctree-l3"><a class="reference internal" href="namespace_lr-5.html">namespace lr</a><ul class="simple">
-</ul>
-</li>
-<li class="toctree-l3"><a class="reference internal" href="namespace_lr-6.html">namespace lr</a><ul class="simple">
-</ul>
-</li>
-<li class="toctree-l3"><a class="reference internal" href="namespace_lr-7.html">namespace lr</a><ul class="simple">
-</ul>
-</li>
-<li class="toctree-l3"><a class="reference internal" href="namespace_nlist.html">namespace nlist</a><ul class="simple">
-</ul>
-</li>
-<li class="toctree-l3"><a class="reference internal" href="namespace_nlist-2.html">namespace nlist</a><ul>
-<li class="toctree-l4"><a class="reference internal" href="enum_nlist_Hit.html">enum nlist::Hit</a></li>
-</ul>
-</li>
-<li class="toctree-l3"><a class="reference internal" href="namespace_nlist-3.html">namespace nlist</a><ul class="simple">
-</ul>
-</li>
-<li class="toctree-l3"><a class="reference internal" href="namespace_nlist-4.html">namespace nlist</a><ul class="simple">
-</ul>
-</li>
-<li class="toctree-l3"><a class="reference internal" href="namespace_nlist-5.html">namespace nlist</a><ul>
-<li class="toctree-l4"><a class="reference internal" href="enum_nlist_ScaledInverse.html">enum nlist::ScaledInverse</a></li>
-</ul>
-</li>
-<li class="toctree-l3"><a class="reference internal" href="namespace_orca.html">namespace orca</a><ul class="simple">
-</ul>
-</li>
-<li class="toctree-l3"><a class="reference internal" href="namespace_plugin.html">namespace plugin</a><ul class="simple">
-</ul>
-</li>
-<li class="toctree-l3"><a class="reference internal" href="namespace_plugin-2.html">namespace plugin</a><ul class="simple">
-</ul>
-</li>
 <li class="toctree-l3"><a class="reference internal" href="namespace_pocketfft.html">namespace pocketfft</a><ul>
 <li class="toctree-l4"><a class="reference internal" href="namespace_pocketfft_detail.html">namespace pocketfft::detail</a></li>
 </ul>
 </li>
-<li class="toctree-l3"><a class="reference internal" href="namespace_rgpot.html">namespace rgpot</a><ul class="simple">
-</ul>
-</li>
-<li class="toctree-l3"><a class="reference internal" href="namespace_rgpot-2.html">namespace rgpot</a><ul class="simple">
-</ul>
-</li>
-<li class="toctree-l3"><a class="reference internal" href="namespace_rgpot-3.html">namespace rgpot</a><ul class="simple">
-</ul>
-</li>
-<li class="toctree-l3"><a class="reference internal" href="namespace_rgpot-4.html">namespace rgpot</a><ul class="simple">
-</ul>
-</li>
-<li class="toctree-l3"><a class="reference internal" href="namespace_rgpot-5.html">namespace rgpot</a><ul class="simple">
-</ul>
-</li>
-<li class="toctree-l3"><a class="reference internal" href="namespace_rgpot-6.html">namespace rgpot</a><ul class="simple">
-</ul>
-</li>
-<li class="toctree-l3"><a class="reference internal" href="namespace_rgpot-7.html">namespace rgpot</a><ul class="simple">
-</ul>
-</li>
-<li class="toctree-l3"><a class="reference internal" href="namespace_rgpot-8.html">namespace rgpot</a><ul class="simple">
-</ul>
-</li>
-<li class="toctree-l3"><a class="reference internal" href="namespace_rgpot-9.html">namespace rgpot</a><ul class="simple">
-</ul>
-</li>
-<li class="toctree-l3"><a class="reference internal" href="namespace_rgpot-10.html">namespace rgpot</a><ul class="simple">
-</ul>
-</li>
-<li class="toctree-l3"><a class="reference internal" href="namespace_rgpot-11.html">namespace rgpot</a><ul class="simple">
-</ul>
-</li>
-<li class="toctree-l3"><a class="reference internal" href="namespace_rgpot-12.html">namespace rgpot</a><ul class="simple">
-</ul>
-</li>
-<li class="toctree-l3"><a class="reference internal" href="namespace_rgpot-13.html">namespace rgpot</a><ul class="simple">
-</ul>
-</li>
-<li class="toctree-l3"><a class="reference internal" href="namespace_rgpot-14.html">namespace rgpot</a><ul class="simple">
-</ul>
-</li>
-<li class="toctree-l3"><a class="reference internal" href="namespace_rgpot-15.html">namespace rgpot</a><ul class="simple">
-</ul>
-</li>
-<li class="toctree-l3"><a class="reference internal" href="namespace_rgpot-16.html">namespace rgpot</a><ul class="simple">
-</ul>
-</li>
-<li class="toctree-l3"><a class="reference internal" href="namespace_rgpot-17.html">namespace rgpot</a><ul class="simple">
-</ul>
-</li>
-<li class="toctree-l3"><a class="reference internal" href="namespace_rgpot-18.html">namespace rgpot</a><ul class="simple">
-</ul>
-</li>
-<li class="toctree-l3"><a class="reference internal" href="namespace_rgpot-19.html">namespace rgpot</a><ul class="simple">
-</ul>
-</li>
-<li class="toctree-l3"><a class="reference internal" href="namespace_rgpot-20.html">namespace rgpot</a><ul>
-<li class="toctree-l4"><a class="reference internal" href="enum_rgpot_WaitKind.html">enum rgpot::WaitKind</a></li>
-</ul>
-</li>
-<li class="toctree-l3"><a class="reference internal" href="namespace_rgpot-21.html">namespace rgpot</a><ul class="simple">
-</ul>
-</li>
-<li class="toctree-l3"><a class="reference internal" href="namespace_rgpot-22.html">namespace rgpot</a><ul class="simple">
-</ul>
-</li>
-<li class="toctree-l3"><a class="reference internal" href="namespace_rgpot-23.html">namespace rgpot</a><ul class="simple">
-</ul>
-</li>
-<li class="toctree-l3"><a class="reference internal" href="namespace_rgpot-24.html">namespace rgpot</a><ul class="simple">
-</ul>
-</li>
-<li class="toctree-l3"><a class="reference internal" href="namespace_rgpot-25.html">namespace rgpot</a><ul class="simple">
-</ul>
-</li>
-<li class="toctree-l3"><a class="reference internal" href="namespace_rgpot-26.html">namespace rgpot</a><ul class="simple">
-</ul>
-</li>
-<li class="toctree-l3"><a class="reference internal" href="namespace_rgpot-27.html">namespace rgpot</a><ul class="simple">
-</ul>
-</li>
-<li class="toctree-l3 current"><a class="reference internal" href="namespace_rgpot-28.html">namespace rgpot</a><ul class="current">
+<li class="toctree-l3 current"><a class="reference internal" href="namespace_rgpot.html">namespace rgpot</a><ul class="current">
 <li class="toctree-l4 current"><a class="current reference internal" href="#">namespace rgpot::abi</a></li>
 <li class="toctree-l4"><a class="reference internal" href="namespace_rgpot_ad.html">namespace rgpot::ad</a></li>
 <li class="toctree-l4"><a class="reference internal" href="namespace_rgpot_aoti_execstack.html">namespace rgpot::aoti_execstack</a></li>
@@ -429,12 +309,14 @@ data-aria-dark="Switch to auto color mode">
 <li class="toctree-l4"><a class="reference internal" href="namespace_rgpot_eam.html">namespace rgpot::eam</a></li>
 <li class="toctree-l4"><a class="reference internal" href="namespace_rgpot_elements.html">namespace rgpot::elements</a></li>
 <li class="toctree-l4"><a class="reference internal" href="namespace_rgpot_engine.html">namespace rgpot::engine</a></li>
+<li class="toctree-l4"><a class="reference internal" href="namespace_rgpot_eval_flags.html">namespace rgpot::eval_flags</a></li>
 <li class="toctree-l4"><a class="reference internal" href="namespace_rgpot_fortranpots.html">namespace rgpot::fortranpots</a></li>
 <li class="toctree-l4"><a class="reference internal" href="namespace_rgpot_ipi.html">namespace rgpot::ipi</a></li>
 <li class="toctree-l4"><a class="reference internal" href="namespace_rgpot_lj.html">namespace rgpot::lj</a></li>
 <li class="toctree-l4"><a class="reference internal" href="namespace_rgpot_lr.html">namespace rgpot::lr</a></li>
 <li class="toctree-l4"><a class="reference internal" href="namespace_rgpot_md.html">namespace rgpot::md</a></li>
 <li class="toctree-l4"><a class="reference internal" href="namespace_rgpot_nlist.html">namespace rgpot::nlist</a></li>
+<li class="toctree-l4"><a class="reference internal" href="namespace_rgpot_npz.html">namespace rgpot::npz</a></li>
 <li class="toctree-l4"><a class="reference internal" href="namespace_rgpot_orca.html">namespace rgpot::orca</a></li>
 <li class="toctree-l4"><a class="reference internal" href="namespace_rgpot_pair_hessian.html">namespace rgpot::pair_hessian</a></li>
 <li class="toctree-l4"><a class="reference internal" href="namespace_rgpot_plugin.html">namespace rgpot::plugin</a></li>
@@ -445,11 +327,17 @@ data-aria-dark="Switch to auto color mode">
 <li class="toctree-l4"><a class="reference internal" href="namespace_rgpot_types.html">namespace rgpot::types</a></li>
 <li class="toctree-l4"><a class="reference internal" href="namespace_rgpot_uma.html">namespace rgpot::uma</a></li>
 <li class="toctree-l4"><a class="reference internal" href="namespace_rgpot_units.html">namespace rgpot::units</a></li>
-<li class="toctree-l4"><a class="reference internal" href="namespace_rgpot_vesin_compat.html">namespace rgpot::vesin_compat</a></li>
+<li class="toctree-l4"><a class="reference internal" href="namespace_rgpot_zip.html">namespace rgpot::zip</a></li>
 <li class="toctree-l4"><a class="reference internal" href="enum_rgpot_D3Damping.html">enum rgpot::D3Damping</a></li>
+<li class="toctree-l4"><a class="reference internal" href="enum_rgpot_DxtbMethod.html">enum rgpot::DxtbMethod</a></li>
 <li class="toctree-l4"><a class="reference internal" href="enum_rgpot_EAMTableFormat.html">enum rgpot::EAMTableFormat</a></li>
 <li class="toctree-l4"><a class="reference internal" href="enum_rgpot_FusedSource.html">enum rgpot::FusedSource</a></li>
 <li class="toctree-l4"><a class="reference internal" href="enum_rgpot_GFNMethod.html">enum rgpot::GFNMethod</a></li>
+<li class="toctree-l4"><a class="reference internal" href="enum_rgpot_GPRErrorCode.html">enum rgpot::GPRErrorCode</a></li>
+<li class="toctree-l4"><a class="reference internal" href="enum_rgpot_GPRFitObjective.html">enum rgpot::GPRFitObjective</a></li>
+<li class="toctree-l4"><a class="reference internal" href="enum_rgpot_GPRPosteriorSolver.html">enum rgpot::GPRPosteriorSolver</a></li>
+<li class="toctree-l4"><a class="reference internal" href="enum_rgpot_GPRPriorMean.html">enum rgpot::GPRPriorMean</a></li>
+<li class="toctree-l4"><a class="reference internal" href="enum_rgpot_GPRProcess.html">enum rgpot::GPRProcess</a></li>
 <li class="toctree-l4"><a class="reference internal" href="enum_rgpot_HessianScheme.html">enum rgpot::HessianScheme</a></li>
 <li class="toctree-l4"><a class="reference internal" href="enum_rgpot_HvpScheme.html">enum rgpot::HvpScheme</a></li>
 <li class="toctree-l4"><a class="reference internal" href="enum_rgpot_LepsCollinearPreset.html">enum rgpot::LepsCollinearPreset</a></li>
@@ -471,6 +359,7 @@ data-aria-dark="Switch to auto color mode">
 <li class="toctree-l4"><a class="reference internal" href="struct_rgpot_DerivativeCaps.html">struct rgpot::DerivativeCaps</a></li>
 <li class="toctree-l4"><a class="reference internal" href="struct_rgpot_DerivativeCounts.html">struct rgpot::DerivativeCounts</a></li>
 <li class="toctree-l4"><a class="reference internal" href="struct_rgpot_DerivativeReport.html">struct rgpot::DerivativeReport</a></li>
+<li class="toctree-l4"><a class="reference internal" href="struct_rgpot_DxtbConfig.html">struct rgpot::DxtbConfig</a></li>
 <li class="toctree-l4"><a class="reference internal" href="struct_rgpot_EAMCellConfig.html">struct rgpot::EAMCellConfig</a></li>
 <li class="toctree-l4"><a class="reference internal" href="struct_rgpot_EAMTable.html">struct rgpot::EAMTable</a></li>
 <li class="toctree-l4"><a class="reference internal" href="struct_rgpot_EAMTableConfig.html">struct rgpot::EAMTableConfig</a></li>
@@ -483,6 +372,9 @@ data-aria-dark="Switch to auto color mode">
 <li class="toctree-l4"><a class="reference internal" href="struct_rgpot_FusedFingerprint.html">struct rgpot::FusedFingerprint</a></li>
 <li class="toctree-l4"><a class="reference internal" href="struct_rgpot_FusedKey.html">struct rgpot::FusedKey</a></li>
 <li class="toctree-l4"><a class="reference internal" href="struct_rgpot_FusedSettingsSpec.html">struct rgpot::FusedSettingsSpec</a></li>
+<li class="toctree-l4"><a class="reference internal" href="struct_rgpot_GPRConfig.html">struct rgpot::GPRConfig</a></li>
+<li class="toctree-l4"><a class="reference internal" href="struct_rgpot_GPRModelReport.html">struct rgpot::GPRModelReport</a></li>
+<li class="toctree-l4"><a class="reference internal" href="struct_rgpot_GPRTrainingSet.html">struct rgpot::GPRTrainingSet</a></li>
 <li class="toctree-l4"><a class="reference internal" href="struct_rgpot_HalfList.html">struct rgpot::HalfList</a></li>
 <li class="toctree-l4"><a class="reference internal" href="struct_rgpot_HvpCentre.html">struct rgpot::HvpCentre</a></li>
 <li class="toctree-l4"><a class="reference internal" href="struct_rgpot_HvpCounts.html">struct rgpot::HvpCounts</a></li>
@@ -491,6 +383,7 @@ data-aria-dark="Switch to auto color mode">
 <li class="toctree-l4"><a class="reference internal" href="struct_rgpot_KeptCounts.html">struct rgpot::KeptCounts</a></li>
 <li class="toctree-l4"><a class="reference internal" href="struct_rgpot_LJClusterConfig.html">struct rgpot::LJClusterConfig</a></li>
 <li class="toctree-l4"><a class="reference internal" href="struct_rgpot_LJConfig.html">struct rgpot::LJConfig</a></li>
+<li class="toctree-l4"><a class="reference internal" href="struct_rgpot_LJTailCell.html">struct rgpot::LJTailCell</a></li>
 <li class="toctree-l4"><a class="reference internal" href="struct_rgpot_LepsCollinearParams.html">struct rgpot::LepsCollinearParams</a></li>
 <li class="toctree-l4"><a class="reference internal" href="struct_rgpot_Locality.html">struct rgpot::Locality</a></li>
 <li class="toctree-l4"><a class="reference internal" href="struct_rgpot_MEAMConfig.html">struct rgpot::MEAMConfig</a></li>
@@ -509,6 +402,7 @@ data-aria-dark="Switch to auto color mode">
 <li class="toctree-l4"><a class="reference internal" href="struct_rgpot_PerAtomOut.html">struct rgpot::PerAtomOut</a></li>
 <li class="toctree-l4"><a class="reference internal" href="struct_rgpot_PotCaps.html">struct rgpot::PotCaps</a></li>
 <li class="toctree-l4"><a class="reference internal" href="struct_rgpot_QMCConfig.html">struct rgpot::QMCConfig</a></li>
+<li class="toctree-l4"><a class="reference internal" href="struct_rgpot_QSCConfig.html">struct rgpot::QSCConfig</a></li>
 <li class="toctree-l4"><a class="reference internal" href="struct_rgpot_QuinticSwitch.html">struct rgpot::QuinticSwitch</a></li>
 <li class="toctree-l4"><a class="reference internal" href="struct_rgpot_Range.html">struct rgpot::Range</a></li>
 <li class="toctree-l4"><a class="reference internal" href="struct_rgpot_SkalaConfig.html">struct rgpot::SkalaConfig</a></li>
@@ -522,6 +416,7 @@ data-aria-dark="Switch to auto color mode">
 <li class="toctree-l4"><a class="reference internal" href="struct_rgpot_TeamFrom.html">struct rgpot::TeamFrom</a></li>
 <li class="toctree-l4"><a class="reference internal" href="struct_rgpot_UmaCheckpointProvenance.html">struct rgpot::UmaCheckpointProvenance</a></li>
 <li class="toctree-l4"><a class="reference internal" href="struct_rgpot_UmaConfig.html">struct rgpot::UmaConfig</a></li>
+<li class="toctree-l4"><a class="reference internal" href="struct_rgpot_UmaContract.html">struct rgpot::UmaContract</a></li>
 <li class="toctree-l4"><a class="reference internal" href="struct_rgpot_WaterConfig.html">struct rgpot::WaterConfig</a></li>
 <li class="toctree-l4"><a class="reference internal" href="struct_rgpot_XTBConfig.html">struct rgpot::XTBConfig</a></li>
 <li class="toctree-l4"><a class="reference internal" href="struct_rgpot_XTBDlopenConfig.html">struct rgpot::XTBDlopenConfig</a></li>
@@ -548,6 +443,8 @@ data-aria-dark="Switch to auto color mode">
 <li class="toctree-l4"><a class="reference internal" href="class_rgpot_D3Pot.html">class rgpot::D3Pot</a></li>
 <li class="toctree-l4"><a class="reference internal" href="class_rgpot_D4Pot.html">class rgpot::D4Pot</a></li>
 <li class="toctree-l4"><a class="reference internal" href="class_rgpot_DoubleWellPot.html">class rgpot::DoubleWellPot</a></li>
+<li class="toctree-l4"><a class="reference internal" href="class_rgpot_DxtbError.html">class rgpot::DxtbError</a></li>
+<li class="toctree-l4"><a class="reference internal" href="class_rgpot_DxtbPot.html">class rgpot::DxtbPot</a></li>
 <li class="toctree-l4"><a class="reference internal" href="class_rgpot_DynLib.html">class rgpot::DynLib</a></li>
 <li class="toctree-l4"><a class="reference internal" href="class_rgpot_EAMPot.html">class rgpot::EAMPot</a></li>
 <li class="toctree-l4"><a class="reference internal" href="class_rgpot_EAMTablePot.html">class rgpot::EAMTablePot</a></li>
@@ -556,6 +453,9 @@ data-aria-dark="Switch to auto color mode">
 <li class="toctree-l4"><a class="reference internal" href="class_rgpot_EnginePot.html">class rgpot::EnginePot</a></li>
 <li class="toctree-l4"><a class="reference internal" href="class_rgpot_ExprPot.html">class rgpot::ExprPot</a></li>
 <li class="toctree-l4"><a class="reference internal" href="class_rgpot_FusedCache.html">template class rgpot::FusedCache</a></li>
+<li class="toctree-l4"><a class="reference internal" href="class_rgpot_GPRError.html">class rgpot::GPRError</a></li>
+<li class="toctree-l4"><a class="reference internal" href="class_rgpot_GPRPot.html">class rgpot::GPRPot</a></li>
+<li class="toctree-l4"><a class="reference internal" href="class_rgpot_Gfn2AfterGfn0.html">class rgpot::Gfn2AfterGfn0</a></li>
 <li class="toctree-l4"><a class="reference internal" href="class_rgpot_GradientJet.html">class rgpot::GradientJet</a></li>
 <li class="toctree-l4"><a class="reference internal" href="class_rgpot_GromacsPot.html">class rgpot::GromacsPot</a></li>
 <li class="toctree-l4"><a class="reference internal" href="class_rgpot_HessianVectorCache.html">class rgpot::HessianVectorCache</a></li>
@@ -565,6 +465,7 @@ data-aria-dark="Switch to auto color mode">
 <li class="toctree-l4"><a class="reference internal" href="class_rgpot_KeptKey.html">class rgpot::KeptKey</a></li>
 <li class="toctree-l4"><a class="reference internal" href="class_rgpot_LJClusterPot.html">class rgpot::LJClusterPot</a></li>
 <li class="toctree-l4"><a class="reference internal" href="class_rgpot_LJPot.html">class rgpot::LJPot</a></li>
+<li class="toctree-l4"><a class="reference internal" href="class_rgpot_LJTailCellScope.html">class rgpot::LJTailCellScope</a></li>
 <li class="toctree-l4"><a class="reference internal" href="class_rgpot_LammpsPot.html">class rgpot::LammpsPot</a></li>
 <li class="toctree-l4"><a class="reference internal" href="class_rgpot_LepsPot.html">class rgpot::LepsPot</a></li>
 <li class="toctree-l4"><a class="reference internal" href="class_rgpot_MEAMModel.html">class rgpot::MEAMModel</a></li>
@@ -587,6 +488,7 @@ data-aria-dark="Switch to auto color mode">
 <li class="toctree-l4"><a class="reference internal" href="class_rgpot_PotentialBase.html">class rgpot::PotentialBase</a></li>
 <li class="toctree-l4"><a class="reference internal" href="class_rgpot_QMCError.html">class rgpot::QMCError</a></li>
 <li class="toctree-l4"><a class="reference internal" href="class_rgpot_QMCPot.html">class rgpot::QMCPot</a></li>
+<li class="toctree-l4"><a class="reference internal" href="class_rgpot_QSCPot.html">class rgpot::QSCPot</a></li>
 <li class="toctree-l4"><a class="reference internal" href="class_rgpot_SPCEPot.html">class rgpot::SPCEPot</a></li>
 <li class="toctree-l4"><a class="reference internal" href="class_rgpot_SccNotConverged.html">class rgpot::SccNotConverged</a></li>
 <li class="toctree-l4"><a class="reference internal" href="class_rgpot_SkalaPot.html">class rgpot::SkalaPot</a></li>
@@ -601,76 +503,14 @@ data-aria-dark="Switch to auto color mode">
 <li class="toctree-l4"><a class="reference internal" href="class_rgpot_TeamCap.html">class rgpot::TeamCap</a></li>
 <li class="toctree-l4"><a class="reference internal" href="class_rgpot_TeamThreshold.html">class rgpot::TeamThreshold</a></li>
 <li class="toctree-l4"><a class="reference internal" href="class_rgpot_TersoffSiC.html">class rgpot::TersoffSiC</a></li>
+<li class="toctree-l4"><a class="reference internal" href="class_rgpot_UmaContractError.html">class rgpot::UmaContractError</a></li>
 <li class="toctree-l4"><a class="reference internal" href="class_rgpot_UmaPot.html">class rgpot::UmaPot</a></li>
+<li class="toctree-l4"><a class="reference internal" href="class_rgpot_UmaShapeError.html">class rgpot::UmaShapeError</a></li>
 <li class="toctree-l4"><a class="reference internal" href="class_rgpot_XTBDlopen.html">class rgpot::XTBDlopen</a></li>
 <li class="toctree-l4"><a class="reference internal" href="class_rgpot_XTBPot.html">class rgpot::XTBPot</a></li>
 <li class="toctree-l4"><a class="reference internal" href="class_rgpot_XcKernel.html">class rgpot::XcKernel</a></li>
 <li class="toctree-l4"><a class="reference internal" href="class_rgpot_ZBLPot.html">class rgpot::ZBLPot</a></li>
 <li class="toctree-l4"><a class="reference internal" href="class_rgpot_registry.html">template class rgpot::registry</a></li>
-</ul>
-</li>
-<li class="toctree-l3"><a class="reference internal" href="namespace_rgpot-29.html">namespace rgpot</a><ul class="simple">
-</ul>
-</li>
-<li class="toctree-l3"><a class="reference internal" href="namespace_rgpot-30.html">namespace rgpot</a><ul class="simple">
-</ul>
-</li>
-<li class="toctree-l3"><a class="reference internal" href="namespace_rgpot-31.html">namespace rgpot</a><ul class="simple">
-</ul>
-</li>
-<li class="toctree-l3"><a class="reference internal" href="namespace_rgpot-32.html">namespace rgpot</a><ul class="simple">
-</ul>
-</li>
-<li class="toctree-l3"><a class="reference internal" href="namespace_rgpot-33.html">namespace rgpot</a><ul class="simple">
-</ul>
-</li>
-<li class="toctree-l3"><a class="reference internal" href="namespace_rgpot-34.html">namespace rgpot</a><ul class="simple">
-</ul>
-</li>
-<li class="toctree-l3"><a class="reference internal" href="namespace_rgpot-35.html">namespace rgpot</a><ul class="simple">
-</ul>
-</li>
-<li class="toctree-l3"><a class="reference internal" href="namespace_rgpot-36.html">namespace rgpot</a><ul class="simple">
-</ul>
-</li>
-<li class="toctree-l3"><a class="reference internal" href="namespace_rgpot-37.html">namespace rgpot</a><ul class="simple">
-</ul>
-</li>
-<li class="toctree-l3"><a class="reference internal" href="namespace_rgpot-38.html">namespace rgpot</a><ul class="simple">
-</ul>
-</li>
-<li class="toctree-l3"><a class="reference internal" href="namespace_rgpot-39.html">namespace rgpot</a><ul class="simple">
-</ul>
-</li>
-<li class="toctree-l3"><a class="reference internal" href="namespace_rgpot-40.html">namespace rgpot</a><ul class="simple">
-</ul>
-</li>
-<li class="toctree-l3"><a class="reference internal" href="namespace_rgpot-41.html">namespace rgpot</a><ul class="simple">
-</ul>
-</li>
-<li class="toctree-l3"><a class="reference internal" href="namespace_rgpot-42.html">namespace rgpot</a><ul class="simple">
-</ul>
-</li>
-<li class="toctree-l3"><a class="reference internal" href="namespace_rgpot-43.html">namespace rgpot</a><ul class="simple">
-</ul>
-</li>
-<li class="toctree-l3"><a class="reference internal" href="namespace_rgpot-44.html">namespace rgpot</a><ul class="simple">
-</ul>
-</li>
-<li class="toctree-l3"><a class="reference internal" href="namespace_rgpot-45.html">namespace rgpot</a><ul class="simple">
-</ul>
-</li>
-<li class="toctree-l3"><a class="reference internal" href="namespace_rgpot-46.html">namespace rgpot</a><ul class="simple">
-</ul>
-</li>
-<li class="toctree-l3"><a class="reference internal" href="namespace_rgpot-47.html">namespace rgpot</a><ul class="simple">
-</ul>
-</li>
-<li class="toctree-l3"><a class="reference internal" href="namespace_rgpot-48.html">namespace rgpot</a><ul>
-<li class="toctree-l4"><a class="reference internal" href="enum_rgpot_FoldKind.html">enum rgpot::FoldKind</a></li>
-</ul>
-</li>
-<li class="toctree-l3"><a class="reference internal" href="namespace_rgpot-49.html">namespace rgpot</a><ul class="simple">
 </ul>
 </li>
 <li class="toctree-l3"><a class="reference internal" href="namespace_rgpot_cuh2.html">namespace rgpot_cuh2</a><ul class="simple">
@@ -732,6 +572,7 @@ data-aria-dark="Switch to auto color mode">
 </ul>
 </li>
 <li class="toctree-l3"><a class="reference internal" href="namespace_rgpot_water_h.html">namespace rgpot_water_h</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="interface_rgpot_water_h_rgpot_minimage_nearest.html">interface rgpot_water_h::rgpot_minimage_nearest</a></li>
 <li class="toctree-l4"><a class="reference internal" href="interface_rgpot_water_h_rgpot_minimage_wrap.html">interface rgpot_water_h::rgpot_minimage_wrap</a></li>
 </ul>
 </li>
@@ -741,28 +582,16 @@ data-aria-dark="Switch to auto color mode">
 <li class="toctree-l3"><a class="reference internal" href="namespace_rgpot_workspace.html">namespace rgpot_workspace</a><ul class="simple">
 </ul>
 </li>
-<li class="toctree-l3"><a class="reference internal" href="namespace_simd.html">namespace simd</a><ul class="simple">
-</ul>
-</li>
-<li class="toctree-l3"><a class="reference internal" href="namespace_simd-2.html">namespace simd</a><ul>
-<li class="toctree-l4"><a class="reference internal" href="enum_simd_Mode.html">enum simd::Mode</a></li>
-</ul>
-</li>
 <li class="toctree-l3"><a class="reference internal" href="namespace_std.html">namespace std</a><ul class="simple">
 </ul>
 </li>
 <li class="toctree-l3"><a class="reference internal" href="namespace_string_literals.html">namespace string_literals</a><ul class="simple">
 </ul>
 </li>
-<li class="toctree-l3"><a class="reference internal" href="namespace_vesin.html">namespace vesin</a><ul>
-<li class="toctree-l4"><a class="reference internal" href="namespace_vesin_cpu.html">namespace vesin::cpu</a></li>
-</ul>
-</li>
 <li class="toctree-l3"><a class="reference internal" href="namespace_xckernel.html">namespace xckernel</a><ul class="simple">
 </ul>
 </li>
 <li class="toctree-l3"><a class="reference internal" href="enum_CPMDCFeatureKind.html">enum CPMDCFeatureKind</a></li>
-<li class="toctree-l3"><a class="reference internal" href="enum_OrcaCStatus.html">enum OrcaCStatus</a></li>
 <li class="toctree-l3"><a class="reference internal" href="enum_rgpot_builtin_kind.html">enum rgpot_builtin_kind</a></li>
 <li class="toctree-l3"><a class="reference internal" href="enum_rgpot_engine_acquire_reason.html">enum rgpot_engine_acquire_reason</a></li>
 <li class="toctree-l3"><a class="reference internal" href="enum_rgpot_plugin_caps_t.html">enum rgpot_plugin_caps_t</a></li>
@@ -789,9 +618,6 @@ data-aria-dark="Switch to auto color mode">
 </ul>
 </li>
 <li class="toctree-l3"><a class="reference internal" href="struct_NWChemCResult.html">struct NWChemCResult</a><ul class="simple">
-</ul>
-</li>
-<li class="toctree-l3"><a class="reference internal" href="struct_OrcaCConfig.html">struct OrcaCConfig</a><ul class="simple">
 </ul>
 </li>
 <li class="toctree-l3"><a class="reference internal" href="struct_OrcaCResult.html">struct OrcaCResult</a><ul class="simple">
@@ -847,6 +673,9 @@ data-aria-dark="Switch to auto color mode">
 </ul>
 </li>
 <li class="toctree-l3"><a class="reference internal" href="struct_eindir_abi_stamp_t.html">struct eindir_abi_stamp_t</a><ul class="simple">
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="struct_eindir_objective_descriptor_t.html">struct eindir_objective_descriptor_t</a><ul class="simple">
 </ul>
 </li>
 <li class="toctree-l3"><a class="reference internal" href="struct_eindir_objective_t.html">struct eindir_objective_t</a><ul class="simple">
@@ -959,7 +788,9 @@ data-aria-dark="Switch to auto color mode">
 <li class="toctree-l3"><a class="reference internal" href="class_Exception.html">class Exception</a><ul class="simple">
 </ul>
 </li>
-<li class="toctree-l3"><a class="reference internal" href="class_GenericPotImpl.html">class GenericPotImpl</a><ul class="simple">
+<li class="toctree-l3"><a class="reference internal" href="class_GenericPotImpl.html">class GenericPotImpl</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="struct_GenericPotImpl_NativeGeometry.html">struct GenericPotImpl::NativeGeometry</a></li>
+<li class="toctree-l4"><a class="reference internal" href="struct_GenericPotImpl_SentSystem.html">struct GenericPotImpl::SentSystem</a></li>
 </ul>
 </li>
 <li class="toctree-l3"><a class="reference internal" href="class_GhostAtoms.html">class GhostAtoms</a><ul class="simple">
@@ -971,7 +802,11 @@ data-aria-dark="Switch to auto color mode">
 <li class="toctree-l3"><a class="reference internal" href="class_NeighborList.html">class NeighborList</a><ul class="simple">
 </ul>
 </li>
-<li class="toctree-l3"><a class="reference internal" href="class_PotClient.html">class PotClient</a><ul class="simple">
+<li class="toctree-l3"><a class="reference internal" href="class_PooledPotImpl.html">class PooledPotImpl</a><ul class="simple">
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="class_PotClient.html">class PotClient</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="struct_PotClient_Connection.html">struct PotClient::Connection</a></li>
 </ul>
 </li>
 <li class="toctree-l3"><a class="reference internal" href="class_SuperCell.html">class SuperCell</a><ul class="simple">
@@ -1003,11 +838,14 @@ data-aria-dark="Switch to auto color mode">
 <li class="toctree-l4"><a class="reference internal" href="../crates/rgpot_core/eam_table/zhou.html"><code class="docutils literal notranslate"><span class="pre">mod</span> <span class="pre">zhou</span></code></a></li>
 </ul>
 </li>
+<li class="toctree-l3"><a class="reference internal" href="../crates/rgpot_core/eam_table_factory.html"><code class="docutils literal notranslate"><span class="pre">mod</span> <span class="pre">eam_table_factory</span></code></a></li>
 <li class="toctree-l3"><a class="reference internal" href="../crates/rgpot_core/eindir.html"><code class="docutils literal notranslate"><span class="pre">mod</span> <span class="pre">eindir</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="../crates/rgpot_core/error.html"><code class="docutils literal notranslate"><span class="pre">mod</span> <span class="pre">error</span></code></a></li>
 <li class="toctree-l3"><a class="reference internal" href="../crates/rgpot_core/fused.html"><code class="docutils literal notranslate"><span class="pre">mod</span> <span class="pre">fused</span></code></a></li>
 <li class="toctree-l3"><a class="reference internal" href="../crates/rgpot_core/hessian.html"><code class="docutils literal notranslate"><span class="pre">mod</span> <span class="pre">hessian</span></code></a></li>
 <li class="toctree-l3"><a class="reference internal" href="../crates/rgpot_core/hvp.html"><code class="docutils literal notranslate"><span class="pre">mod</span> <span class="pre">hvp</span></code></a></li>
 <li class="toctree-l3"><a class="reference internal" href="../crates/rgpot_core/jet.html"><code class="docutils literal notranslate"><span class="pre">mod</span> <span class="pre">jet</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="../crates/rgpot_core/lj.html"><code class="docutils literal notranslate"><span class="pre">mod</span> <span class="pre">lj</span></code></a></li>
 <li class="toctree-l3"><a class="reference internal" href="../crates/rgpot_core/md_session.html"><code class="docutils literal notranslate"><span class="pre">mod</span> <span class="pre">md_session</span></code></a></li>
 <li class="toctree-l3"><a class="reference internal" href="../crates/rgpot_core/potential.html"><code class="docutils literal notranslate"><span class="pre">mod</span> <span class="pre">potential</span></code></a></li>
 <li class="toctree-l3"><a class="reference internal" href="../crates/rgpot_core/status.html"><code class="docutils literal notranslate"><span class="pre">mod</span> <span class="pre">status</span></code></a></li>
@@ -1023,6 +861,7 @@ data-aria-dark="Switch to auto color mode">
 <li class="toctree-l3"><a class="reference internal" href="../crates/rgpot_core/profile.html"><code class="docutils literal notranslate"><span class="pre">mod</span> <span class="pre">profile</span></code></a></li>
 <li class="toctree-l3"><a class="reference internal" href="../crates/rgpot_core/rpc.html"><code class="docutils literal notranslate"><span class="pre">mod</span> <span class="pre">rpc</span></code></a><ul>
 <li class="toctree-l4"><a class="reference internal" href="../crates/rgpot_core/rpc/client.html"><code class="docutils literal notranslate"><span class="pre">mod</span> <span class="pre">client</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../crates/rgpot_core/rpc/engine_message.html"><code class="docutils literal notranslate"><span class="pre">mod</span> <span class="pre">engine_message</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="../crates/rgpot_core/rpc/server.html"><code class="docutils literal notranslate"><span class="pre">mod</span> <span class="pre">server</span></code></a></li>
 </ul>
 </li>
@@ -1033,6 +872,7 @@ data-aria-dark="Switch to auto color mode">
 </ul>
 </li>
 <li class="toctree-l1 _expand"><a class="reference internal" href="../changelog.html">Changelog</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="../citing.html">Citing rgpot</a></li>
 <li class="toctree-l1 _expand"><a class="reference internal" href="../stats.html">Usage &amp; Adoption Statistics</a></li>
 </ul>
 <p class="caption" role="heading" aria-level="3"><span class="caption-text">Development</span></p>
@@ -1099,9 +939,7 @@ data-aria-dark="Switch to auto color mode">
       </span>
     </span>
   </span>
-</a><div class="edit-this-page">
-  <a href="https://github.com/OmniPotentRPC/rgpot/blob/main/docs/source/api/namespace_rgpot_abi.rst">Edit this page</a>
-</div></div>
+</a></div>
   </aside>
   <div class="rside-overlay js-menu" role="button" aria-label="Close Table of Contents" aria-controls="rside" aria-expanded="false"></div>
   <main class="sy-main w-full max-sm:max-w-full print:pt-6">
@@ -1125,7 +963,7 @@ data-aria-dark="Switch to auto color mode">
         <span>/</span>
         <meta itemprop="position" content="3" />
       </li><li itemprop="itemListElement" itemscope itemtype="https://schema.org/ListItem">
-        <a itemprop="item" href="namespace_rgpot-28.html"><span itemprop="name">namespace rgpot</span></a>
+        <a itemprop="item" href="namespace_rgpot.html"><span itemprop="name">namespace rgpot</span></a>
         <span>/</span>
         <meta itemprop="position" content="4" />
       </li><li itemprop="itemListElement" itemscope itemtype="https://schema.org/ListItem">
@@ -1141,48 +979,13 @@ data-aria-dark="Switch to auto color mode">
   </div>
 </div><div class="flex flex-col break-words justify-between">
       <div class="relative min-w-0 max-w-6xl px-6 pb-6 pt-8 xl:px-12">
-  <div class="copy-page-wrapper relative pb-4 lg:absolute lg:top-8 lg:right-6 xl:right-12">
-  <div id="copy-page-trigger">
-    <button
-      type="button"
-      class="js-copy px-3 py-1 inline-flex items-center gap-1"
-      data-url="https://rgpot.rgoswami.me/_sources/api/namespace_rgpot_abi.rst.txt"
-    >
-      <i class="i-lucide" data-icon="copy"></i>
-      <span>Copy page</span>
-    </button>
-    <button class="js-menu px-2 py-1" type="button" aria-label="More actions"
-      aria-haspopup="menu" aria-expanded="false" aria-controls="copy-page-content">
-      <i class="i-lucide chevron-down"></i>
-    </button>
-  </div>
-  <div id="copy-page-content" role="menu" aria-orientation="vertical" aria-hidden="true">
-    <div role="presentation">
-      <div class="flex flex-col" role="group">
-        <button class="js-copy" type="button" role="menuitem"
-          data-url="https://rgpot.rgoswami.me/_sources/api/namespace_rgpot_abi.rst.txt">
-          <span class="iconify-icon">
-            <i class="i-lucide" data-icon="copy"></i>
-          </span>
-          <span>Copy page</span>
-        </button>
-        <a role="menuitem" href="https://rgpot.rgoswami.me/_sources/api/namespace_rgpot_abi.rst.txt" target="_blank" rel="nofollow"><iconify-icon icon="bi:code-slash"></iconify-icon>
-            <span>View Source</span></a><a role="menuitem" href="https://chatgpt.com/?hints=search&q=Read%20https%3A//rgpot.rgoswami.me/_sources/api/namespace_rgpot_abi.rst.txt%20so%20I%20can%20ask%20questions%20about%20it." target="_blank" rel="nofollow">
-          <iconify-icon icon="bi:openai"></iconify-icon>
-          <span>Open in ChatGPT</span>
-        </a><a role="menuitem" href="https://claude.ai/new?q=Read%20https%3A//rgpot.rgoswami.me/_sources/api/namespace_rgpot_abi.rst.txt%20so%20I%20can%20ask%20questions%20about%20it." target="_blank" rel="nofollow">
-          <iconify-icon icon="bi:claude"></iconify-icon>
-          <span>Open in Claude</span>
-        </a></div>
-    </div>
-  </div>
-</div><article class="yue dark-code" role="main">
+  <article class="yue dark-code" role="main">
           <section id="namespace-rgpot-abi">
-<span id="doxid-namespacergpot-1-1abi"></span><span id="index-0"></span><h1>namespace rgpot::abi<a class="headerlink" href="#namespace-rgpot-abi" title="Link to this heading">¶</a></h1>
+<span id="doxid-namespacergpot-1-1abi"></span><span id="index-0"></span><h1>namespace rgpot::abi<a class="headerlink" href="#namespace-rgpot-abi" title="Link to this heading">#</a></h1>
 <div class="toctree-wrapper compound">
 </div>
 <section id="overview">
-<h2>Overview<a class="headerlink" href="#overview" title="Link to this heading">¶</a></h2>
+<h2>Overview<a class="headerlink" href="#overview" title="Link to this heading">#</a></h2>
 <div class="doxyrest-overview-code-block highlight">
 <pre><span data-line="1"><span class="k">namespace</span> <span class="n">abi</span> <span class="p">{</span></span>
 <span data-line="2"> </span>
@@ -1194,88 +997,110 @@ data-aria-dark="Switch to auto color mode">
 <span data-line="8"> </span>
 <span data-line="9"><span class="k">typedef</span> <span class="kt">int</span><span class="p">(</span><span class="o">*</span><span class="p">)(</span><span class="k">const</span> <span class="kt">void</span><span class="o">*</span><span class="p">,</span> <span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="p">,</span> <span class="kt">int</span><span class="p">)</span> <span class="doxyrest-code-target target" id="doxid-_capnp_params_helper_8hpp_1a4d95f2a04f768e7b573e82335eeb99f1"></span><span class="n">AdoptCommFn</span><span class="p">;</span></span>
 <span data-line="10"> </span>
-<span data-line="11"><span class="c1">// structs</span></span>
+<span data-line="11"><span class="c1">// enums</span></span>
 <span data-line="12"> </span>
-<span data-line="13"><span class="k">struct</span> <a class="doxyrest-code-link reference internal" href="struct_rgpot_abi_BytesView.html#doxid-structrgpot-1-1abi-1-1-bytes-view"><span class="std std-ref">BytesView</span></a><span class="p">;</span></span>
-<span data-line="14"><span class="k">struct</span> <a class="doxyrest-code-link reference internal" href="struct_rgpot_abi_CandidateOptions.html#doxid-structrgpot-1-1abi-1-1-candidate-options"><span class="std std-ref">CandidateOptions</span></a><span class="p">;</span></span>
-<span data-line="15"><span class="k">struct</span> <a class="doxyrest-code-link reference internal" href="struct_rgpot_abi_CxxSoversionEntry.html#doxid-structrgpot-1-1abi-1-1-cxx-soversion-entry"><span class="std std-ref">CxxSoversionEntry</span></a><span class="p">;</span></span>
-<span data-line="16"><span class="k">struct</span> <a class="doxyrest-code-link reference internal" href="struct_rgpot_abi_Expectation.html#doxid-structrgpot-1-1abi-1-1-expectation"><span class="std std-ref">Expectation</span></a><span class="p">;</span></span>
-<span data-line="17"><span class="k">struct</span> <a class="doxyrest-code-link reference internal" href="struct_rgpot_abi_ProfileResult.html#doxid-structrgpot-1-1abi-1-1-profile-result"><span class="std std-ref">ProfileResult</span></a><span class="p">;</span></span>
-<span data-line="18"> </span>
-<span data-line="19"><span class="c1">// classes</span></span>
-<span data-line="20"> </span>
-<span data-line="21"><span class="k">class</span> <a class="doxyrest-code-link reference internal" href="class_rgpot_abi_ProfileLoader.html#doxid-classrgpot-1-1abi-1-1-profile-loader"><span class="std std-ref">ProfileLoader</span></a><span class="p">;</span></span>
-<span data-line="22"> </span>
-<span data-line="23"><span class="c1">// global variables</span></span>
-<span data-line="24"> </span>
-<span data-line="25"><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span> <a class="doxyrest-code-link reference internal" href="#doxid-cxx-layout-8hpp-1ac7b4d4e345fba7e766ff7bd887f854b5"><span class="std std-ref">kCxxLayoutRevision</span></a> <span class="o">=</span> <span class="mi">2</span><span class="p">;</span></span>
-<span data-line="26"><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span> <a class="doxyrest-code-link reference internal" href="#doxid-cxx-layout-8hpp-1a0c75c1c32154159824631e3ca3f6f3c4"><span class="std std-ref">kCxxSoversion</span></a> <span class="o">=</span> <span class="mi">11</span><span class="p">;</span></span>
-<span data-line="27"><span class="n">std</span><span class="o">::</span><span class="n">array</span><span class="o">&lt;</span><a class="doxyrest-code-link reference internal" href="struct_rgpot_abi_CxxSoversionEntry.html#doxid-structrgpot-1-1abi-1-1-cxx-soversion-entry"><span class="std std-ref">CxxSoversionEntry</span></a><span class="p">,</span> <span class="mi">1</span><span class="o">&gt;</span> <a class="doxyrest-code-link reference internal" href="#doxid-cxx-layout-8hpp-1a1b178fc7dae08ecc0fab3e50c1e68733"><span class="std std-ref">kCxxSoversionTable</span></a> <span class="p">{{</span>     <span class="p">{</span><span class="err">“</span><span class="n">linux</span><span class="o">-</span><span class="n">x86_64</span><span class="o">-</span><span class="n">libstdc</span><span class="o">++-</span><span class="n">lp64</span><span class="err">”</span><span class="p">,</span> <span class="mh">0xd33080eff0cb6e42ull</span><span class="p">},</span> <span class="p">}};</span></span>
-<span data-line="28"><span class="kt">char</span> <a class="doxyrest-code-link reference internal" href="#doxid-cxx-layout-8hpp-1a027a3a25245f771ac31ced57e1ba965f"><span class="std std-ref">kCxxPlatformTag</span></a><span class="p">[]</span> <span class="o">=</span> <span class="err">“</span><span class="n">unknown</span><span class="err">”</span> <span class="err">“</span><span class="o">-</span><span class="err">”</span> <span class="err">“</span><span class="n">unknown</span><span class="err">”</span> <span class="err">“</span><span class="o">-</span><span class="err">”</span> <span class="err">“</span><span class="n">unknown</span><span class="err">”</span> <span class="err">“</span><span class="o">-</span><span class="err">”</span>   <span class="err">“</span><span class="n">ilp32</span><span class="err">”</span><span class="p">;</span></span>
-<span data-line="29"><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span> <a class="doxyrest-code-link reference internal" href="#doxid-cxx-layout-8hpp-1a658bcb7d732752d499f279c25b1008a5"><span class="std std-ref">kPotentialBaseVirtuals</span></a> <span class="o">=</span> <span class="mi">9</span><span class="p">;</span></span>
-<span data-line="30"><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span> <span class="doxyrest-code-target target" id="doxid-_cxx_layout_8hpp_1a8aaa3a0c52ecc55915755ef12588a420"></span><span class="n">kPotentialBaseCacheVirtuals</span> <span class="o">=</span> <span class="mi">1</span><span class="p">;</span></span>
-<span data-line="31"><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span> <a class="doxyrest-code-link reference internal" href="#doxid-cxx-layout-8hpp-1a732c22e957eb2e1632aa0b440d610768"><span class="std std-ref">kPotentialVirtuals</span></a> <span class="o">=</span> <span class="mi">2</span><span class="p">;</span></span>
-<span data-line="32"><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span> <span class="doxyrest-code-target target" id="doxid-_cxx_layout_8hpp_1a68a36e6f340fff65f973db0b9c154d4c"></span><span class="n">kFeatures</span> <span class="o">=</span> <span class="mi">0</span><span class="p">;</span></span>
-<span data-line="33"><span class="k">const</span> <span class="kt">char</span><span class="o">*</span> <span class="doxyrest-code-target target" id="doxid-_handshake_8hpp_1a78a08e4e0b1fe7e54dbbd40faf924543"></span><span class="n">kProtocolFamily</span> <span class="o">=</span> <span class="err">“</span><span class="n">rgpot</span><span class="p">.</span><span class="n">potentials</span><span class="err">”</span><span class="p">;</span></span>
-<span data-line="34"><span class="kt">uint16_t</span> <span class="doxyrest-code-target target" id="doxid-_handshake_8hpp_1a0a7a85b5c929adb0a6e58ff1ce09e245"></span><span class="n">kProtocolMajor</span> <span class="o">=</span> <span class="mi">1</span><span class="p">;</span></span>
-<span data-line="35"><span class="kt">uint16_t</span> <span class="doxyrest-code-target target" id="doxid-_handshake_8hpp_1a3be83fb0ed9d22a6977d80746e131548"></span><span class="n">kProtocolMinor</span> <span class="o">=</span> <span class="mi">2</span><span class="p">;</span></span>
-<span data-line="36"><span class="kt">uint16_t</span> <a class="doxyrest-code-link reference internal" href="#doxid-handshake-8hpp-1ad44dca3d160a33854e7467e25fd7bb92"><span class="std std-ref">kOrbitalKeyIntroducedMinor</span></a> <span class="o">=</span> <span class="mi">2</span><span class="p">;</span></span>
-<span data-line="37"><span class="kt">uint16_t</span> <span class="doxyrest-code-target target" id="doxid-_handshake_8hpp_1a514f23639f15370ae1a8a35eb0c8b764"></span><span class="n">kStressProtocolMinor</span> <span class="o">=</span> <span class="mi">2</span><span class="p">;</span></span>
-<span data-line="38"><span class="k">const</span> <span class="kt">char</span><span class="o">*</span> <span class="doxyrest-code-target target" id="doxid-_handshake_8hpp_1a40ad25fc61459f62428b154409c88be1"></span><span class="n">kSchemaId</span> <span class="o">=</span> <span class="err">“</span><span class="mh">0xbd1f89fa17369103</span><span class="err">”</span><span class="p">;</span></span>
-<span data-line="39"> </span>
-<span data-line="40"><span class="c1">// global functions</span></span>
-<span data-line="41"> </span>
-<span data-line="42"><span class="k">template</span> <span class="o">&lt;</span><span class="k">typename</span> <span class="n">Reader</span><span class="o">&gt;</span></span>
-<span data-line="43"><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;::</span><span class="n">capnp</span><span class="o">::</span><span class="n">word</span><span class="o">&gt;</span> <span class="doxyrest-code-target target" id="doxid-_capnp_params_helper_8hpp_1a3124e75cc6498dd929f304bde46738d5"></span><span class="n">serialize_capnp</span><span class="p">(</span><span class="k">const</span> <span class="n">Reader</span><span class="o">&amp;</span> <span class="n">root</span><span class="p">);</span></span>
-<span data-line="44"> </span>
-<span data-line="45"><span class="k">template</span> <span class="o">&lt;</span><span class="k">typename</span> <span class="n">SchemaRoot</span><span class="o">&gt;</span></span>
-<span data-line="46"><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;::</span><span class="n">capnp</span><span class="o">::</span><span class="n">word</span><span class="o">&gt;</span> <span class="doxyrest-code-target target" id="doxid-_capnp_params_helper_8hpp_1a9585a0725a24e66a6f8dfd88b297db81"></span><span class="n">default_capnp_words</span><span class="p">();</span></span>
+<span data-line="13"><span class="k">enum</span> <a class="doxyrest-code-link reference internal" href="enum_rgpot_abi_AbiSpeak.html#doxid-profile-loader-8hpp-1a1aaf29def90417fce9befeda92eec273"><span class="std std-ref">AbiSpeak</span></a><span class="p">;</span></span>
+<span data-line="14"><span class="k">enum</span> <a class="doxyrest-code-link reference internal" href="enum_rgpot_abi_SonameFormat.html#doxid-engine-dlopen-8hpp-1a8b13e5dd2b0f4eb0b55ba4145d3c84df"><span class="std std-ref">SonameFormat</span></a><span class="p">;</span></span>
+<span data-line="15"> </span>
+<span data-line="16"><span class="c1">// structs</span></span>
+<span data-line="17"> </span>
+<span data-line="18"><span class="k">struct</span> <a class="doxyrest-code-link reference internal" href="struct_rgpot_abi_AbiReport.html#doxid-structrgpot-1-1abi-1-1-abi-report"><span class="std std-ref">AbiReport</span></a><span class="p">;</span></span>
+<span data-line="19"><span class="k">struct</span> <a class="doxyrest-code-link reference internal" href="struct_rgpot_abi_BytesView.html#doxid-structrgpot-1-1abi-1-1-bytes-view"><span class="std std-ref">BytesView</span></a><span class="p">;</span></span>
+<span data-line="20"><span class="k">struct</span> <a class="doxyrest-code-link reference internal" href="struct_rgpot_abi_CandidateOptions.html#doxid-structrgpot-1-1abi-1-1-candidate-options"><span class="std std-ref">CandidateOptions</span></a><span class="p">;</span></span>
+<span data-line="21"><span class="k">struct</span> <a class="doxyrest-code-link reference internal" href="struct_rgpot_abi_CxxSoversionEntry.html#doxid-structrgpot-1-1abi-1-1-cxx-soversion-entry"><span class="std std-ref">CxxSoversionEntry</span></a><span class="p">;</span></span>
+<span data-line="22"><span class="k">struct</span> <a class="doxyrest-code-link reference internal" href="struct_rgpot_abi_Expectation.html#doxid-structrgpot-1-1abi-1-1-expectation"><span class="std std-ref">Expectation</span></a><span class="p">;</span></span>
+<span data-line="23"><span class="k">struct</span> <a class="doxyrest-code-link reference internal" href="struct_rgpot_abi_OpenedLibrary.html#doxid-structrgpot-1-1abi-1-1-opened-library"><span class="std std-ref">OpenedLibrary</span></a><span class="p">;</span></span>
+<span data-line="24"><span class="k">struct</span> <a class="doxyrest-code-link reference internal" href="struct_rgpot_abi_ProfileResult.html#doxid-structrgpot-1-1abi-1-1-profile-result"><span class="std std-ref">ProfileResult</span></a><span class="p">;</span></span>
+<span data-line="25"> </span>
+<span data-line="26"><span class="c1">// classes</span></span>
+<span data-line="27"> </span>
+<span data-line="28"><span class="k">class</span> <a class="doxyrest-code-link reference internal" href="class_rgpot_abi_ProfileLoader.html#doxid-classrgpot-1-1abi-1-1-profile-loader"><span class="std std-ref">ProfileLoader</span></a><span class="p">;</span></span>
+<span data-line="29"> </span>
+<span data-line="30"><span class="c1">// global variables</span></span>
+<span data-line="31"> </span>
+<span data-line="32"><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span> <a class="doxyrest-code-link reference internal" href="#doxid-cxx-layout-8hpp-1ac7b4d4e345fba7e766ff7bd887f854b5"><span class="std std-ref">kCxxLayoutRevision</span></a> <span class="o">=</span> <span class="mi">2</span><span class="p">;</span></span>
+<span data-line="33"><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span> <a class="doxyrest-code-link reference internal" href="#doxid-cxx-layout-8hpp-1a0c75c1c32154159824631e3ca3f6f3c4"><span class="std std-ref">kCxxSoversion</span></a> <span class="o">=</span> <span class="mi">13</span><span class="p">;</span></span>
+<span data-line="34"><span class="n">std</span><span class="o">::</span><span class="n">array</span><span class="o">&lt;</span><a class="doxyrest-code-link reference internal" href="struct_rgpot_abi_CxxSoversionEntry.html#doxid-structrgpot-1-1abi-1-1-cxx-soversion-entry"><span class="std std-ref">CxxSoversionEntry</span></a><span class="p">,</span> <span class="mi">1</span><span class="o">&gt;</span> <a class="doxyrest-code-link reference internal" href="#doxid-cxx-layout-8hpp-1a1b178fc7dae08ecc0fab3e50c1e68733"><span class="std std-ref">kCxxSoversionTable</span></a> <span class="p">{{</span>     <span class="p">{</span><span class="err">“</span><span class="n">linux</span><span class="o">-</span><span class="n">x86_64</span><span class="o">-</span><span class="n">libstdc</span><span class="o">++-</span><span class="n">lp64</span><span class="err">”</span><span class="p">,</span> <span class="mh">0xcfb57ec5c2db81a2ull</span><span class="p">},</span> <span class="p">}};</span></span>
+<span data-line="35"><span class="kt">char</span> <a class="doxyrest-code-link reference internal" href="#doxid-cxx-layout-8hpp-1a027a3a25245f771ac31ced57e1ba965f"><span class="std std-ref">kCxxPlatformTag</span></a><span class="p">[]</span> <span class="o">=</span> <span class="err">“</span><span class="n">unknown</span><span class="err">”</span> <span class="err">“</span><span class="o">-</span><span class="err">”</span> <span class="err">“</span><span class="n">unknown</span><span class="err">”</span> <span class="err">“</span><span class="o">-</span><span class="err">”</span> <span class="err">“</span><span class="n">unknown</span><span class="err">”</span> <span class="err">“</span><span class="o">-</span><span class="err">”</span>   <span class="err">“</span><span class="n">ilp32</span><span class="err">”</span><span class="p">;</span></span>
+<span data-line="36"><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span> <a class="doxyrest-code-link reference internal" href="#doxid-cxx-layout-8hpp-1a658bcb7d732752d499f279c25b1008a5"><span class="std std-ref">kPotentialBaseVirtuals</span></a> <span class="o">=</span> <span class="mi">9</span><span class="p">;</span></span>
+<span data-line="37"><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span> <span class="doxyrest-code-target target" id="doxid-_cxx_layout_8hpp_1a8aaa3a0c52ecc55915755ef12588a420"></span><span class="n">kPotentialBaseCacheVirtuals</span> <span class="o">=</span> <span class="mi">1</span><span class="p">;</span></span>
+<span data-line="38"><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span> <a class="doxyrest-code-link reference internal" href="#doxid-cxx-layout-8hpp-1a732c22e957eb2e1632aa0b440d610768"><span class="std std-ref">kPotentialVirtuals</span></a> <span class="o">=</span> <span class="mi">2</span><span class="p">;</span></span>
+<span data-line="39"><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span> <span class="doxyrest-code-target target" id="doxid-_cxx_layout_8hpp_1a68a36e6f340fff65f973db0b9c154d4c"></span><span class="n">kFeatures</span> <span class="o">=</span> <span class="mi">0</span><span class="p">;</span></span>
+<span data-line="40"><span class="k">const</span> <span class="kt">char</span><span class="o">*</span> <span class="doxyrest-code-target target" id="doxid-_handshake_8hpp_1a78a08e4e0b1fe7e54dbbd40faf924543"></span><span class="n">kProtocolFamily</span> <span class="o">=</span> <span class="err">“</span><span class="n">rgpot</span><span class="p">.</span><span class="n">potentials</span><span class="err">”</span><span class="p">;</span></span>
+<span data-line="41"><span class="kt">uint16_t</span> <span class="doxyrest-code-target target" id="doxid-_handshake_8hpp_1a0a7a85b5c929adb0a6e58ff1ce09e245"></span><span class="n">kProtocolMajor</span> <span class="o">=</span> <span class="mi">1</span><span class="p">;</span></span>
+<span data-line="42"><span class="kt">uint16_t</span> <span class="doxyrest-code-target target" id="doxid-_handshake_8hpp_1a3be83fb0ed9d22a6977d80746e131548"></span><span class="n">kProtocolMinor</span> <span class="o">=</span> <span class="mi">2</span><span class="p">;</span></span>
+<span data-line="43"><span class="kt">uint16_t</span> <a class="doxyrest-code-link reference internal" href="#doxid-handshake-8hpp-1ad44dca3d160a33854e7467e25fd7bb92"><span class="std std-ref">kOrbitalKeyIntroducedMinor</span></a> <span class="o">=</span> <span class="mi">2</span><span class="p">;</span></span>
+<span data-line="44"><span class="kt">uint16_t</span> <span class="doxyrest-code-target target" id="doxid-_handshake_8hpp_1a514f23639f15370ae1a8a35eb0c8b764"></span><span class="n">kStressProtocolMinor</span> <span class="o">=</span> <span class="mi">2</span><span class="p">;</span></span>
+<span data-line="45"><span class="k">const</span> <span class="kt">char</span><span class="o">*</span> <span class="doxyrest-code-target target" id="doxid-_handshake_8hpp_1a40ad25fc61459f62428b154409c88be1"></span><span class="n">kSchemaId</span> <span class="o">=</span> <span class="err">“</span><span class="mh">0xbd1f89fa17369103</span><span class="err">”</span><span class="p">;</span></span>
+<span data-line="46"><span class="k">const</span> <span class="kt">char</span><span class="o">*</span> <span class="doxyrest-code-target target" id="doxid-_engine_note_8hpp_1a89da4e70e0e60ec2aa9cf8f585a17f18"></span><span class="n">message</span><span class="p">;</span></span>
 <span data-line="47"> </span>
-<span data-line="48"><a class="doxyrest-code-link reference internal" href="struct_rgpot_abi_BytesView.html#doxid-structrgpot-1-1abi-1-1-bytes-view"><span class="std std-ref">BytesView</span></a> <span class="doxyrest-code-target target" id="doxid-_capnp_params_helper_8hpp_1aa5d36061abffb2f8fa52d87e50b27cc7"></span><span class="n">words_view</span><span class="p">(</span><span class="k">const</span> <span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;::</span><span class="n">capnp</span><span class="o">::</span><span class="n">word</span><span class="o">&gt;&amp;</span> <span class="n">words</span><span class="p">);</span></span>
-<span data-line="49"><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;::</span><span class="n">capnp</span><span class="o">::</span><span class="n">word</span><span class="o">&gt;</span> <span class="doxyrest-code-target target" id="doxid-_capnp_params_helper_8hpp_1adad39c57c0e93cd7b72b643841e4fdc0"></span><span class="n">serialize_force_input_ev</span><span class="p">(</span><span class="k">const</span> <a class="doxyrest-code-link reference internal" href="struct_rgpot_ForceInput.html#doxid-structrgpot-1-1-force-input"><span class="std std-ref">ForceInput</span></a><span class="o">&amp;</span> <span class="n">in</span><span class="p">);</span></span>
-<span data-line="50"><span class="kt">bool</span> <a class="doxyrest-code-link reference internal" href="#doxid-capnp-params-helper-8hpp-1a70c77f1950ce4dff782f226b270d475a"><span class="std std-ref">register_calculator_adopter</span></a><span class="p">(</span><span class="k">const</span> <span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="o">&amp;</span> <span class="n">loaded_path</span><span class="p">,</span> <span class="k">const</span> <span class="kt">char</span><span class="o">*</span> <span class="n">symbol_name</span><span class="p">,</span> <span class="n">AdoptCommFn</span> <span class="n">callback</span><span class="p">,</span> <span class="k">const</span> <span class="kt">char</span><span class="o">*</span> <span class="n">changed_error</span><span class="p">);</span></span>
-<span data-line="51"><span class="kt">void</span> <a class="doxyrest-code-link reference internal" href="#doxid-compat-8hpp-1af4b62919113952b0df48f4b4ed837b36"><span class="std std-ref">checked_load</span></a><span class="p">(</span><a class="doxyrest-code-link reference internal" href="class_rgpot_abi_ProfileLoader.html#doxid-classrgpot-1-1abi-1-1-profile-loader"><span class="std std-ref">ProfileLoader</span></a><span class="o">&amp;</span> <span class="n">loader</span><span class="p">,</span> <span class="k">const</span> <span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="o">&amp;</span> <span class="n">prefix</span><span class="p">,</span> <span class="k">const</span> <span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="o">&amp;</span> <span class="n">explicit_path</span> <span class="o">=</span> <span class="err">“”</span><span class="p">,</span> <span class="k">const</span> <a class="doxyrest-code-link reference internal" href="struct_rgpot_abi_Expectation.html#doxid-structrgpot-1-1abi-1-1-expectation"><span class="std std-ref">Expectation</span></a><span class="o">&amp;</span> <span class="n">want</span> <span class="o">=</span> <span class="p">{});</span></span>
-<span data-line="52"><span class="kt">bool</span> <span class="doxyrest-code-target target" id="doxid-_cxx_layout_8hpp_1a7124277ff0319e7c8e3bec2d9f69fffb"></span><span class="n">cxx_tag_eq</span><span class="p">(</span><span class="k">const</span> <span class="kt">char</span><span class="o">*</span> <span class="n">a</span><span class="p">,</span> <span class="k">const</span> <span class="kt">char</span><span class="o">*</span> <span class="n">b</span><span class="p">);</span></span>
-<span data-line="53"><span class="kt">int</span> <a class="doxyrest-code-link reference internal" href="#doxid-cxx-layout-8hpp-1a94dfbb26c2839cf24a0944bc6b560187"><span class="std std-ref">find_soversion_index</span></a><span class="p">(</span><span class="k">const</span> <span class="kt">char</span><span class="o">*</span> <span class="n">tag</span><span class="p">);</span></span>
-<span data-line="54"><span class="kt">bool</span> <span class="doxyrest-code-target target" id="doxid-_cxx_layout_8hpp_1a3e2b42b0e2ae4112253e07f7c40c38d1"></span><span class="n">soversion_tags_unique</span><span class="p">();</span></span>
-<span data-line="55"><a class="doxyrest-code-link reference internal" href="struct_rgpot_cxx_layout_stamp_t.html#doxid-structrgpot-cxx-layout-stamp-t"><span class="std std-ref">rgpot_cxx_layout_stamp_t</span></a> <a class="doxyrest-code-link reference internal" href="#doxid-cxx-layout-8hpp-1a5b7b7e5fb73bbcf0ebb3d6bbf5f0ab44"><span class="std std-ref">header_stamp</span></a><span class="p">();</span></span>
-<span data-line="56"><span class="n">std</span><span class="o">::</span><span class="kt">uint64_t</span> <a class="doxyrest-code-link reference internal" href="#doxid-cxx-layout-8hpp-1a12a73f213a194b0d0665920895a06309"><span class="std std-ref">recorded_layout_hash</span></a><span class="p">();</span></span>
-<span data-line="57"><span class="kt">bool</span> <a class="doxyrest-code-link reference internal" href="#doxid-cxx-layout-8hpp-1aef754f2d6b965a12ae58daa919e2ebcc"><span class="std std-ref">platform_soversion_ok</span></a><span class="p">();</span></span>
-<span data-line="58"><a class="doxyrest-code-link reference internal" href="struct_rgpot_cxx_layout_stamp_t.html#doxid-structrgpot-cxx-layout-stamp-t"><span class="std std-ref">rgpot_cxx_layout_stamp_t</span></a> <a class="doxyrest-code-link reference internal" href="#doxid-cxx-layout-8hpp-1acb57c9e8e468242a18092915e267c949"><span class="std std-ref">library_stamp</span></a><span class="p">();</span></span>
-<span data-line="59"><span class="kt">bool</span> <a class="doxyrest-code-link reference internal" href="#doxid-cxx-layout-8hpp-1a82944f1ad802513342c545d067ea8821"><span class="std std-ref">layout_compatible</span></a><span class="p">();</span></span>
-<span data-line="60"><span class="kt">bool</span> <span class="doxyrest-code-target target" id="doxid-_engine_dlopen_8hpp_1a004a80316d1f506dc98d9b4c5d8730ac"></span><span class="n">has_directory_separator</span><span class="p">(</span><span class="k">const</span> <span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="o">&amp;</span> <span class="n">path</span><span class="p">);</span></span>
-<span data-line="61"><span class="kt">void</span> <span class="doxyrest-code-target target" id="doxid-_engine_dlopen_8hpp_1adc76057efe1e13176ae33ea31af93965"></span><span class="n">append_env_dirs</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="o">&gt;&amp;</span> <span class="n">out</span><span class="p">,</span> <span class="k">const</span> <span class="kt">char</span><span class="o">*</span> <span class="n">env_name</span><span class="p">,</span> <span class="k">const</span> <span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="o">&amp;</span> <span class="n">stem</span><span class="p">);</span></span>
-<span data-line="62"><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="o">&gt;</span> <span class="doxyrest-code-target target" id="doxid-_engine_dlopen_8hpp_1a4c19c7359342ce39a106dcf704f1d9ad"></span><span class="n">engine_candidates</span><span class="p">(</span><span class="k">const</span> <span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="o">&amp;</span> <span class="n">stem</span><span class="p">,</span> <span class="k">const</span> <span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="o">&amp;</span> <span class="n">explicit_path</span><span class="p">,</span> <span class="n">std</span><span class="o">::</span><span class="n">initializer_list</span><span class="o">&lt;</span><span class="k">const</span> <span class="kt">char</span><span class="o">*&gt;</span> <span class="n">env_vars</span><span class="p">,</span> <span class="k">const</span> <a class="doxyrest-code-link reference internal" href="struct_rgpot_abi_CandidateOptions.html#doxid-structrgpot-1-1abi-1-1-candidate-options"><span class="std std-ref">CandidateOptions</span></a><span class="o">&amp;</span> <span class="n">opts</span> <span class="o">=</span> <span class="p">{});</span></span>
-<span data-line="63"><span class="kt">bool</span> <span class="doxyrest-code-target target" id="doxid-_engine_dlopen_8hpp_1a7348163b0e86f4cddc66e44a80585e9f"></span><span class="n">open_first_candidate</span><span class="p">(</span><a class="doxyrest-code-link reference internal" href="class_rgpot_DynLib.html#doxid-classrgpot-1-1-dyn-lib"><span class="std std-ref">DynLib</span></a><span class="o">&amp;</span> <span class="n">lib</span><span class="p">,</span> <span class="k">const</span> <span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="o">&gt;&amp;</span> <span class="n">candidates</span><span class="p">,</span> <span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="o">*</span> <span class="n">loaded_path</span><span class="p">,</span> <span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="o">*</span> <span class="n">open_error</span><span class="p">,</span> <span class="kt">bool</span> <span class="n">global</span> <span class="o">=</span> <span class="nb">true</span><span class="p">);</span></span>
-<span data-line="64"> </span>
-<span data-line="65"><span class="k">template</span> <span class="o">&lt;</span><span class="k">typename</span> <span class="n">Fn</span><span class="o">&gt;</span></span>
-<span data-line="66"><span class="kt">bool</span> <span class="doxyrest-code-target target" id="doxid-_engine_dlopen_8hpp_1afabc9e2b83a2d14e2302bd7b4ee911e1"></span><span class="n">probe_once</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="n">mutex</span><span class="o">&amp;</span> <span class="n">mu</span><span class="p">,</span> <span class="kt">bool</span><span class="o">&amp;</span> <span class="n">done</span><span class="p">,</span> <span class="kt">bool</span><span class="o">&amp;</span> <span class="n">ok</span><span class="p">,</span> <span class="n">Fn</span><span class="o">&amp;&amp;</span> <span class="n">fn</span><span class="p">);</span></span>
-<span data-line="67"> </span>
-<span data-line="68"><a class="doxyrest-code-link reference internal" href="struct_rgpot_abi_Expectation.html#doxid-structrgpot-1-1abi-1-1-expectation"><span class="std std-ref">Expectation</span></a> <a class="doxyrest-code-link reference internal" href="#doxid-handshake-8hpp-1a3302fc14a3b44b2e53659754a1c37b38"><span class="std std-ref">force_input_expectation</span></a><span class="p">(</span><span class="kt">bool</span> <span class="n">uses_orbital_key</span><span class="p">);</span></span>
-<span data-line="69"><span class="kt">bool</span> <a class="doxyrest-code-link reference internal" href="#doxid-handshake-8hpp-1a8c8f7782b13448785d11f3bb3520990f"><span class="std std-ref">schema_ids_match</span></a><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="n">string_view</span> <span class="n">reported</span><span class="p">,</span> <span class="n">std</span><span class="o">::</span><span class="n">string_view</span> <span class="n">expected</span><span class="p">);</span></span>
-<span data-line="70"><span class="n">std</span><span class="o">::</span><span class="n">string</span> <a class="doxyrest-code-link reference internal" href="#doxid-handshake-8hpp-1a6cdab4c79683cd2f731ab6d0f3ba3e28"><span class="std std-ref">check_capabilities</span></a><span class="p">(</span><span class="o">::</span><span class="n">Capabilities</span><span class="o">::</span><span class="n">Reader</span> <span class="n">caps</span><span class="p">,</span> <span class="k">const</span> <a class="doxyrest-code-link reference internal" href="struct_rgpot_abi_Expectation.html#doxid-structrgpot-1-1abi-1-1-expectation"><span class="std std-ref">Expectation</span></a><span class="o">&amp;</span> <span class="n">want</span> <span class="o">=</span> <span class="p">{});</span></span>
-<span data-line="71"><span class="kt">void</span> <a class="doxyrest-code-link reference internal" href="#doxid-handshake-8hpp-1a5234e7c7ab83b7db5499d077114949f7"><span class="std std-ref">fill_compatibility</span></a><span class="p">(</span><span class="o">::</span><span class="n">Capabilities</span><span class="o">::</span><span class="n">Builder</span> <span class="n">caps</span><span class="p">);</span></span>
-<span data-line="72"><span class="n">std</span><span class="o">::</span><span class="n">string</span> <a class="doxyrest-code-link reference internal" href="#doxid-handshake-8hpp-1a5c90b35ace813e6fd2337a3812ff2416"><span class="std std-ref">check_server</span></a><span class="p">(</span><span class="o">::</span><span class="n">Potential</span><span class="o">::</span><span class="n">Client</span><span class="o">&amp;</span> <span class="n">server</span><span class="p">,</span> <span class="n">kj</span><span class="o">::</span><span class="n">WaitScope</span><span class="o">&amp;</span> <span class="n">wait_scope</span><span class="p">,</span> <span class="k">const</span> <a class="doxyrest-code-link reference internal" href="struct_rgpot_abi_Expectation.html#doxid-structrgpot-1-1abi-1-1-expectation"><span class="std std-ref">Expectation</span></a><span class="o">&amp;</span> <span class="n">want</span> <span class="o">=</span> <span class="p">{});</span></span>
-<span data-line="73"> </span>
-<span data-line="74"><span class="p">}</span> <span class="c1">// namespace abi</span></span>
+<span data-line="48"><span class="c1">// global functions</span></span>
+<span data-line="49"> </span>
+<span data-line="50"><span class="k">template</span> <span class="o">&lt;</span><span class="k">typename</span> <span class="n">Reader</span><span class="o">&gt;</span></span>
+<span data-line="51"><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;::</span><span class="n">capnp</span><span class="o">::</span><span class="n">word</span><span class="o">&gt;</span> <span class="doxyrest-code-target target" id="doxid-_capnp_params_helper_8hpp_1a3124e75cc6498dd929f304bde46738d5"></span><span class="n">serialize_capnp</span><span class="p">(</span><span class="k">const</span> <span class="n">Reader</span><span class="o">&amp;</span> <span class="n">root</span><span class="p">);</span></span>
+<span data-line="52"> </span>
+<span data-line="53"><span class="k">template</span> <span class="o">&lt;</span><span class="k">typename</span> <span class="n">SchemaRoot</span><span class="o">&gt;</span></span>
+<span data-line="54"><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;::</span><span class="n">capnp</span><span class="o">::</span><span class="n">word</span><span class="o">&gt;</span> <span class="doxyrest-code-target target" id="doxid-_capnp_params_helper_8hpp_1a9585a0725a24e66a6f8dfd88b297db81"></span><span class="n">default_capnp_words</span><span class="p">();</span></span>
+<span data-line="55"> </span>
+<span data-line="56"><a class="doxyrest-code-link reference internal" href="struct_rgpot_abi_BytesView.html#doxid-structrgpot-1-1abi-1-1-bytes-view"><span class="std std-ref">BytesView</span></a> <span class="doxyrest-code-target target" id="doxid-_capnp_params_helper_8hpp_1aa5d36061abffb2f8fa52d87e50b27cc7"></span><span class="n">words_view</span><span class="p">(</span><span class="k">const</span> <span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;::</span><span class="n">capnp</span><span class="o">::</span><span class="n">word</span><span class="o">&gt;&amp;</span> <span class="n">words</span><span class="p">);</span></span>
+<span data-line="57"><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;::</span><span class="n">capnp</span><span class="o">::</span><span class="n">word</span><span class="o">&gt;</span> <span class="doxyrest-code-target target" id="doxid-_capnp_params_helper_8hpp_1adad39c57c0e93cd7b72b643841e4fdc0"></span><span class="n">serialize_force_input_ev</span><span class="p">(</span><span class="k">const</span> <a class="doxyrest-code-link reference internal" href="struct_rgpot_ForceInput.html#doxid-structrgpot-1-1-force-input"><span class="std std-ref">ForceInput</span></a><span class="o">&amp;</span> <span class="n">in</span><span class="p">);</span></span>
+<span data-line="58"><span class="kt">bool</span> <a class="doxyrest-code-link reference internal" href="#doxid-capnp-params-helper-8hpp-1a70c77f1950ce4dff782f226b270d475a"><span class="std std-ref">register_calculator_adopter</span></a><span class="p">(</span><span class="k">const</span> <span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="o">&amp;</span> <span class="n">loaded_path</span><span class="p">,</span> <span class="k">const</span> <span class="kt">char</span><span class="o">*</span> <span class="n">symbol_name</span><span class="p">,</span> <span class="n">AdoptCommFn</span> <span class="n">callback</span><span class="p">,</span> <span class="k">const</span> <span class="kt">char</span><span class="o">*</span> <span class="n">changed_error</span><span class="p">);</span></span>
+<span data-line="59"><span class="kt">void</span> <a class="doxyrest-code-link reference internal" href="#doxid-compat-8hpp-1af4b62919113952b0df48f4b4ed837b36"><span class="std std-ref">checked_load</span></a><span class="p">(</span><a class="doxyrest-code-link reference internal" href="class_rgpot_abi_ProfileLoader.html#doxid-classrgpot-1-1abi-1-1-profile-loader"><span class="std std-ref">ProfileLoader</span></a><span class="o">&amp;</span> <span class="n">loader</span><span class="p">,</span> <span class="k">const</span> <span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="o">&amp;</span> <span class="n">prefix</span><span class="p">,</span> <span class="k">const</span> <span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="o">&amp;</span> <span class="n">explicit_path</span> <span class="o">=</span> <span class="err">“”</span><span class="p">,</span> <span class="k">const</span> <a class="doxyrest-code-link reference internal" href="struct_rgpot_abi_Expectation.html#doxid-structrgpot-1-1abi-1-1-expectation"><span class="std std-ref">Expectation</span></a><span class="o">&amp;</span> <span class="n">want</span> <span class="o">=</span> <span class="p">{});</span></span>
+<span data-line="60"><span class="kt">bool</span> <span class="doxyrest-code-target target" id="doxid-_cxx_layout_8hpp_1a7124277ff0319e7c8e3bec2d9f69fffb"></span><span class="n">cxx_tag_eq</span><span class="p">(</span><span class="k">const</span> <span class="kt">char</span><span class="o">*</span> <span class="n">a</span><span class="p">,</span> <span class="k">const</span> <span class="kt">char</span><span class="o">*</span> <span class="n">b</span><span class="p">);</span></span>
+<span data-line="61"><span class="kt">int</span> <a class="doxyrest-code-link reference internal" href="#doxid-cxx-layout-8hpp-1a94dfbb26c2839cf24a0944bc6b560187"><span class="std std-ref">find_soversion_index</span></a><span class="p">(</span><span class="k">const</span> <span class="kt">char</span><span class="o">*</span> <span class="n">tag</span><span class="p">);</span></span>
+<span data-line="62"><span class="kt">bool</span> <span class="doxyrest-code-target target" id="doxid-_cxx_layout_8hpp_1a3e2b42b0e2ae4112253e07f7c40c38d1"></span><span class="n">soversion_tags_unique</span><span class="p">();</span></span>
+<span data-line="63"><a class="doxyrest-code-link reference internal" href="struct_rgpot_cxx_layout_stamp_t.html#doxid-structrgpot-cxx-layout-stamp-t"><span class="std std-ref">rgpot_cxx_layout_stamp_t</span></a> <a class="doxyrest-code-link reference internal" href="#doxid-cxx-layout-8hpp-1a5b7b7e5fb73bbcf0ebb3d6bbf5f0ab44"><span class="std std-ref">header_stamp</span></a><span class="p">();</span></span>
+<span data-line="64"><span class="n">std</span><span class="o">::</span><span class="kt">uint64_t</span> <a class="doxyrest-code-link reference internal" href="#doxid-cxx-layout-8hpp-1a12a73f213a194b0d0665920895a06309"><span class="std std-ref">recorded_layout_hash</span></a><span class="p">();</span></span>
+<span data-line="65"><span class="kt">bool</span> <a class="doxyrest-code-link reference internal" href="#doxid-cxx-layout-8hpp-1aef754f2d6b965a12ae58daa919e2ebcc"><span class="std std-ref">platform_soversion_ok</span></a><span class="p">();</span></span>
+<span data-line="66"><a class="doxyrest-code-link reference internal" href="struct_rgpot_cxx_layout_stamp_t.html#doxid-structrgpot-cxx-layout-stamp-t"><span class="std std-ref">rgpot_cxx_layout_stamp_t</span></a> <a class="doxyrest-code-link reference internal" href="#doxid-cxx-layout-8hpp-1acb57c9e8e468242a18092915e267c949"><span class="std std-ref">library_stamp</span></a><span class="p">();</span></span>
+<span data-line="67"><span class="kt">bool</span> <a class="doxyrest-code-link reference internal" href="#doxid-cxx-layout-8hpp-1a82944f1ad802513342c545d067ea8821"><span class="std std-ref">layout_compatible</span></a><span class="p">();</span></span>
+<span data-line="68"><span class="n">SonameFormat</span> <span class="doxyrest-code-target target" id="doxid-_engine_dlopen_8hpp_1afe9b7487aad20c7b915a8af688d9fd15"></span><span class="n">host_soname_format</span><span class="p">();</span></span>
+<span data-line="69"><span class="kt">bool</span> <span class="doxyrest-code-target target" id="doxid-_engine_dlopen_8hpp_1a004a80316d1f506dc98d9b4c5d8730ac"></span><span class="n">has_directory_separator</span><span class="p">(</span><span class="k">const</span> <span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="o">&amp;</span> <span class="n">path</span><span class="p">);</span></span>
+<span data-line="70"><span class="kt">void</span> <span class="doxyrest-code-target target" id="doxid-_engine_dlopen_8hpp_1a350a53234fc57b293fdca840666fbe77"></span><span class="n">append_env_dirs</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="o">&gt;&amp;</span> <span class="n">out</span><span class="p">,</span> <span class="k">const</span> <span class="kt">char</span><span class="o">*</span> <span class="n">env_name</span><span class="p">,</span> <span class="k">const</span> <span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="o">&amp;</span> <span class="n">stem</span><span class="p">,</span> <span class="n">SonameFormat</span> <span class="n">format</span><span class="p">);</span></span>
+<span data-line="71"><span class="kt">void</span> <span class="doxyrest-code-target target" id="doxid-_engine_dlopen_8hpp_1adc76057efe1e13176ae33ea31af93965"></span><span class="n">append_env_dirs</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="o">&gt;&amp;</span> <span class="n">out</span><span class="p">,</span> <span class="k">const</span> <span class="kt">char</span><span class="o">*</span> <span class="n">env_name</span><span class="p">,</span> <span class="k">const</span> <span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="o">&amp;</span> <span class="n">stem</span><span class="p">);</span></span>
+<span data-line="72"><span class="n">std</span><span class="o">::</span><span class="n">string</span> <a class="doxyrest-code-link reference internal" href="#doxid-engine-dlopen-8hpp-1a4172f37d83732bb2c61e0cabca849a9a"><span class="std std-ref">versioned_library_name</span></a><span class="p">(</span><span class="k">const</span> <span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="o">&amp;</span> <span class="n">stem</span><span class="p">,</span> <span class="kt">int</span> <span class="n">generation</span><span class="p">,</span> <span class="n">SonameFormat</span> <span class="n">format</span><span class="p">);</span></span>
+<span data-line="73"><span class="n">std</span><span class="o">::</span><span class="n">string</span> <span class="doxyrest-code-target target" id="doxid-_engine_dlopen_8hpp_1ae627454103d43e9cab327d6f0060cdec"></span><span class="n">versioned_library_name</span><span class="p">(</span><span class="k">const</span> <span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="o">&amp;</span> <span class="n">stem</span><span class="p">,</span> <span class="kt">int</span> <span class="n">generation</span><span class="p">);</span></span>
+<span data-line="74"><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="o">&gt;</span> <span class="doxyrest-code-target target" id="doxid-_engine_dlopen_8hpp_1a2a277d6a9d0ea8db1425b41e57c6c9a6"></span><span class="n">engine_candidates</span><span class="p">(</span><span class="k">const</span> <span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="o">&amp;</span> <span class="n">stem</span><span class="p">,</span> <span class="k">const</span> <span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="o">&amp;</span> <span class="n">explicit_path</span><span class="p">,</span> <span class="n">std</span><span class="o">::</span><span class="n">initializer_list</span><span class="o">&lt;</span><span class="k">const</span> <span class="kt">char</span><span class="o">*&gt;</span> <span class="n">env_vars</span><span class="p">,</span> <span class="k">const</span> <a class="doxyrest-code-link reference internal" href="struct_rgpot_abi_CandidateOptions.html#doxid-structrgpot-1-1abi-1-1-candidate-options"><span class="std std-ref">CandidateOptions</span></a><span class="o">&amp;</span> <span class="n">opts</span><span class="p">,</span> <span class="n">SonameFormat</span> <span class="n">format</span><span class="p">);</span></span>
+<span data-line="75"><span class="n">std</span><span class="o">::</span><span class="n">string</span> <span class="doxyrest-code-target target" id="doxid-_engine_dlopen_8hpp_1a67e13669110374b2a90a33918b728863"></span><span class="n">resolved_library_path</span><span class="p">(</span><span class="k">const</span> <span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="o">&amp;</span> <span class="n">path</span><span class="p">);</span></span>
+<span data-line="76"><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="o">&gt;</span> <span class="doxyrest-code-target target" id="doxid-_engine_dlopen_8hpp_1a4c19c7359342ce39a106dcf704f1d9ad"></span><span class="n">engine_candidates</span><span class="p">(</span><span class="k">const</span> <span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="o">&amp;</span> <span class="n">stem</span><span class="p">,</span> <span class="k">const</span> <span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="o">&amp;</span> <span class="n">explicit_path</span><span class="p">,</span> <span class="n">std</span><span class="o">::</span><span class="n">initializer_list</span><span class="o">&lt;</span><span class="k">const</span> <span class="kt">char</span><span class="o">*&gt;</span> <span class="n">env_vars</span><span class="p">,</span> <span class="k">const</span> <a class="doxyrest-code-link reference internal" href="struct_rgpot_abi_CandidateOptions.html#doxid-structrgpot-1-1abi-1-1-candidate-options"><span class="std std-ref">CandidateOptions</span></a><span class="o">&amp;</span> <span class="n">opts</span> <span class="o">=</span> <span class="p">{});</span></span>
+<span data-line="77"><span class="kt">bool</span> <span class="doxyrest-code-target target" id="doxid-_engine_dlopen_8hpp_1a7348163b0e86f4cddc66e44a80585e9f"></span><span class="n">open_first_candidate</span><span class="p">(</span><a class="doxyrest-code-link reference internal" href="class_rgpot_DynLib.html#doxid-classrgpot-1-1-dyn-lib"><span class="std std-ref">DynLib</span></a><span class="o">&amp;</span> <span class="n">lib</span><span class="p">,</span> <span class="k">const</span> <span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="o">&gt;&amp;</span> <span class="n">candidates</span><span class="p">,</span> <span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="o">*</span> <span class="n">loaded_path</span><span class="p">,</span> <span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="o">*</span> <span class="n">open_error</span><span class="p">,</span> <span class="kt">bool</span> <span class="n">global</span> <span class="o">=</span> <span class="nb">true</span><span class="p">);</span></span>
+<span data-line="78"> </span>
+<span data-line="79"><span class="k">template</span> <span class="o">&lt;</span><span class="k">typename</span> <span class="n">Accept</span><span class="o">&gt;</span></span>
+<span data-line="80"><a class="doxyrest-code-link reference internal" href="struct_rgpot_abi_OpenedLibrary.html#doxid-structrgpot-1-1abi-1-1-opened-library"><span class="std std-ref">OpenedLibrary</span></a> <span class="doxyrest-code-target target" id="doxid-_engine_dlopen_8hpp_1a8530436e66be09979e9a543472e32e8c"></span><span class="n">open_first_accepted</span><span class="p">(</span><a class="doxyrest-code-link reference internal" href="class_rgpot_DynLib.html#doxid-classrgpot-1-1-dyn-lib"><span class="std std-ref">DynLib</span></a><span class="o">&amp;</span> <span class="n">lib</span><span class="p">,</span> <span class="k">const</span> <span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="o">&gt;&amp;</span> <span class="n">candidates</span><span class="p">,</span> <span class="n">Accept</span><span class="o">&amp;&amp;</span> <span class="n">accept</span><span class="p">,</span> <span class="kt">bool</span> <span class="n">global</span> <span class="o">=</span> <span class="nb">true</span><span class="p">);</span></span>
+<span data-line="81"> </span>
+<span data-line="82"><span class="k">template</span> <span class="o">&lt;</span><span class="k">typename</span> <span class="n">Fn</span><span class="o">&gt;</span></span>
+<span data-line="83"><span class="kt">bool</span> <span class="doxyrest-code-target target" id="doxid-_engine_dlopen_8hpp_1afabc9e2b83a2d14e2302bd7b4ee911e1"></span><span class="n">probe_once</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="n">mutex</span><span class="o">&amp;</span> <span class="n">mu</span><span class="p">,</span> <span class="kt">bool</span><span class="o">&amp;</span> <span class="n">done</span><span class="p">,</span> <span class="kt">bool</span><span class="o">&amp;</span> <span class="n">ok</span><span class="p">,</span> <span class="n">Fn</span><span class="o">&amp;&amp;</span> <span class="n">fn</span><span class="p">);</span></span>
+<span data-line="84"> </span>
+<span data-line="85"><a class="doxyrest-code-link reference internal" href="struct_rgpot_abi_Expectation.html#doxid-structrgpot-1-1abi-1-1-expectation"><span class="std std-ref">Expectation</span></a> <a class="doxyrest-code-link reference internal" href="#doxid-handshake-8hpp-1a3302fc14a3b44b2e53659754a1c37b38"><span class="std std-ref">force_input_expectation</span></a><span class="p">(</span><span class="kt">bool</span> <span class="n">uses_orbital_key</span><span class="p">);</span></span>
+<span data-line="86"><span class="kt">bool</span> <a class="doxyrest-code-link reference internal" href="#doxid-handshake-8hpp-1a8c8f7782b13448785d11f3bb3520990f"><span class="std std-ref">schema_ids_match</span></a><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="n">string_view</span> <span class="n">reported</span><span class="p">,</span> <span class="n">std</span><span class="o">::</span><span class="n">string_view</span> <span class="n">expected</span><span class="p">);</span></span>
+<span data-line="87"><span class="n">std</span><span class="o">::</span><span class="n">string</span> <a class="doxyrest-code-link reference internal" href="#doxid-handshake-8hpp-1a6cdab4c79683cd2f731ab6d0f3ba3e28"><span class="std std-ref">check_capabilities</span></a><span class="p">(</span><span class="o">::</span><span class="n">Capabilities</span><span class="o">::</span><span class="n">Reader</span> <span class="n">caps</span><span class="p">,</span> <span class="k">const</span> <a class="doxyrest-code-link reference internal" href="struct_rgpot_abi_Expectation.html#doxid-structrgpot-1-1abi-1-1-expectation"><span class="std std-ref">Expectation</span></a><span class="o">&amp;</span> <span class="n">want</span> <span class="o">=</span> <span class="p">{});</span></span>
+<span data-line="88"><span class="kt">void</span> <a class="doxyrest-code-link reference internal" href="#doxid-handshake-8hpp-1a5234e7c7ab83b7db5499d077114949f7"><span class="std std-ref">fill_compatibility</span></a><span class="p">(</span><span class="o">::</span><span class="n">Capabilities</span><span class="o">::</span><span class="n">Builder</span> <span class="n">caps</span><span class="p">);</span></span>
+<span data-line="89"><span class="n">std</span><span class="o">::</span><span class="n">string</span> <a class="doxyrest-code-link reference internal" href="#doxid-handshake-8hpp-1a5c90b35ace813e6fd2337a3812ff2416"><span class="std std-ref">check_server</span></a><span class="p">(</span><span class="o">::</span><span class="n">Potential</span><span class="o">::</span><span class="n">Client</span><span class="o">&amp;</span> <span class="n">server</span><span class="p">,</span> <span class="n">kj</span><span class="o">::</span><span class="n">WaitScope</span><span class="o">&amp;</span> <span class="n">wait_scope</span><span class="p">,</span> <span class="k">const</span> <a class="doxyrest-code-link reference internal" href="struct_rgpot_abi_Expectation.html#doxid-structrgpot-1-1abi-1-1-expectation"><span class="std std-ref">Expectation</span></a><span class="o">&amp;</span> <span class="n">want</span> <span class="o">=</span> <span class="p">{});</span></span>
+<span data-line="90"><a class="doxyrest-code-link reference internal" href="struct_rgpot_abi_AbiReport.html#doxid-structrgpot-1-1abi-1-1-abi-report"><span class="std std-ref">AbiReport</span></a> <span class="doxyrest-code-target target" id="doxid-_profile_loader_8hpp_1a85f5ddf380bec4faf6250c7596b5eb9c"></span><span class="n">check_engine_abi</span><span class="p">(</span><span class="k">const</span> <a class="doxyrest-code-link reference internal" href="class_rgpot_DynLib.html#doxid-classrgpot-1-1-dyn-lib"><span class="std std-ref">DynLib</span></a><span class="o">&amp;</span> <span class="n">lib</span><span class="p">,</span> <span class="k">const</span> <span class="kt">char</span><span class="o">*</span> <span class="n">symbol</span><span class="p">,</span> <span class="kt">int</span> <span class="n">expected</span><span class="p">);</span></span>
+<span data-line="91"><span class="n">std</span><span class="o">::</span><span class="n">string</span> <span class="doxyrest-code-target target" id="doxid-_profile_loader_8hpp_1a7bc4536101a0892f89da2c3a73041f46"></span><span class="n">engine_abi_message</span><span class="p">(</span><span class="k">const</span> <span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="o">&amp;</span> <span class="n">path</span><span class="p">,</span> <span class="k">const</span> <span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="o">&amp;</span> <span class="n">dialect</span><span class="p">,</span> <span class="kt">int</span> <span class="n">expected</span><span class="p">,</span> <span class="k">const</span> <a class="doxyrest-code-link reference internal" href="struct_rgpot_abi_AbiReport.html#doxid-structrgpot-1-1abi-1-1-abi-report"><span class="std std-ref">AbiReport</span></a><span class="o">&amp;</span> <span class="n">got</span><span class="p">);</span></span>
+<span data-line="92"><span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="o">*</span> <a class="doxyrest-code-link reference internal" href="#doxid-engine-note-8cc-1abe3a4d5e935377da0effbbc56b685f09"><span class="std std-ref">collectEngineMessages</span></a><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="o">*</span> <span class="n">lines</span><span class="p">);</span></span>
+<span data-line="93"><span class="kt">void</span> <span class="doxyrest-code-target target" id="doxid-_engine_note_8cc_1a321b1e6e40509a0646bde2a4717b45eb"></span><span class="n">showEngineMessage</span><span class="p">(</span><span class="k">const</span> <span class="kt">char</span><span class="o">*</span> <span class="n">engine</span><span class="p">,</span> <span class="k">const</span> <span class="kt">char</span><span class="o">*</span> <span class="n">message</span><span class="p">);</span></span>
+<span data-line="94"><a class="doxyrest-code-link reference internal" href="#doxid-engine-note-8hpp-1aafc7cc0f05c0eca47ea8d0ff30084553"><span class="std std-ref">__attribute__</span></a><span class="p">((</span><span class="n">visibility</span><span class="p">(</span><span class="err">“</span><span class="k">default</span><span class="err">”</span><span class="p">)))</span> <span class="k">const</span><span class="p">;</span></span>
+<span data-line="95"> </span>
+<span data-line="96"><span class="p">}</span> <span class="c1">// namespace abi</span></span>
 </pre></div>
 </section>
 <section id="detailed-documentation">
-<span id="details-namespacergpot-1-1abi"></span><h2>Detailed Documentation<a class="headerlink" href="#detailed-documentation" title="Link to this heading">¶</a></h2>
+<span id="details-namespacergpot-1-1abi"></span><h2>Detailed Documentation<a class="headerlink" href="#detailed-documentation" title="Link to this heading">#</a></h2>
 <section id="global-variables">
-<h3>Global Variables<a class="headerlink" href="#global-variables" title="Link to this heading">¶</a></h3>
+<h3>Global Variables<a class="headerlink" href="#global-variables" title="Link to this heading">#</a></h3>
 <div class="doxyrest-title-code-block highlight" id="doxid-cxx-layout-8hpp-1ac7b4d4e345fba7e766ff7bd887f854b5">
 <span id="index-1"></span><pre><span data-line="1"><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span> <span class="n">kCxxLayoutRevision</span> <span class="o">=</span> <span class="mi">2</span></span>
 </pre></div>
 <p>Hand-maintained. Increment when a change the hash cannot see alters the C++ ABI: reordering virtuals without changing their count, changing the meaning of a field, changing a base class of a covered type. Any change to size, alignment or a field offset moves the hash by itself.</p>
 <div class="doxyrest-title-code-block highlight" id="doxid-cxx-layout-8hpp-1a0c75c1c32154159824631e3ca3f6f3c4">
-<span id="index-2"></span><pre><span data-line="1"><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span> <span class="n">kCxxSoversion</span> <span class="o">=</span> <span class="mi">11</span></span>
+<span id="index-2"></span><pre><span data-line="1"><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span> <span class="n">kCxxSoversion</span> <span class="o">=</span> <span class="mi">13</span></span>
 </pre></div>
 <p>ELF soversion of librgpot (<code class="docutils literal notranslate"><span class="pre">librgpot.so.N</span></code>, <code class="docutils literal notranslate"><span class="pre">librgpot.N.dylib</span></code>). Meson and CMake read this constant. The SONAME is not the layout hash. The hash depends on the platform tag and includes the cache feature bit, so builds of one revision do not share a hash. Bump this when a recorded hash in <code class="docutils literal notranslate"><span class="pre">kCxxSoversionTable</span></code> changes, and replace that table from the CI stamp lines in the same edit. <code class="docutils literal notranslate"><span class="pre">check_cxx_soversion.py</span></code> fails when the fingerprint of the stamp inputs changes and this number did not increase.</p>
-<p>This is not <code class="docutils literal notranslate"><span class="pre">RGPOT_ABI_LAYOUT_REVISION</span></code>. The C ABI stamp in <code class="docutils literal notranslate"><span class="pre">rgpot.h</span></code> is major 1, minor 11, layout revision 1. Minor 1 added <code class="docutils literal notranslate"><span class="pre">rgpot_eindir_abi_compatible</span></code>, minor 2 the Hessian-vector functions, minor 3 the fused-cache settings and error kind, minor 4 the Taylor jet functions, minor 5 the engine and RPC Hessian-vector exports, minor 6 <code class="docutils literal notranslate"><span class="pre">rgpot_potential_new_eam_table</span></code> and minor 8 the dense Hessian, the dual-number callbacks and the derivative capabilities and counts. Minor 9 added <code class="docutils literal notranslate"><span class="pre">rgpot_mdi_server_start</span></code>, minor 10 <code class="docutils literal notranslate"><span class="pre">rgpot_rpc_client_select_orbitals</span></code>, and minor 11 the opt-in stress entry points. The molecular-dynamics session, including its optional neighbour-exchange callbacks, is a C++ session vtable on librgpot (not exports of librgpot_core). It did not move the soversion. <code class="docutils literal notranslate"><span class="pre">kCxxLayoutRevision</span></code> stays 2. No exported C struct of that header changed layout. The neighbour query is <code class="docutils literal notranslate"><span class="pre">RGPOT_NLIST_ABI</span></code> 4. The C API is exported from librgpot, so it has no shared library of its own and rides this SONAME. <code class="docutils literal notranslate"><span class="pre">librgpot_mpi</span></code> stays at soversion 3 (<code class="docutils literal notranslate"><span class="pre">RGPOT_MPI_ABI_VERSION</span></code> 1, unchanged).</p>
-<p>5 records <a class="reference internal" href="class_rgpot_LJPot.html#doxid-classrgpot-1-1-l-j-pot"><span class="std std-ref">LJPot</span></a> and <a class="reference internal" href="class_rgpot_MorsePot.html#doxid-classrgpot-1-1-morse-pot"><span class="std std-ref">MorsePot</span></a> gaining a Neighbours and a CachedPairs. Soversion 4 hashed those classes at 120 and 136 bytes. They are 1016 and 1032 bytes with the members. The ledger of soversion 4 fingerprinted the POD configs only, so the class members did not force a bump. 6 drops the copied half-list from LJ and Morse, and gives ZBL and the open Lennard-Jones cluster a neighbour member. The pair term runs on the shared walk, so CachedPairs is no longer part of those objects. 8 stamps <a class="reference internal" href="struct_rgpot_SuttonChenConfig.html#doxid-structrgpot-1-1-sutton-chen-config"><span class="std std-ref">SuttonChenConfig</span></a>, PotType::SuttonChen and <a class="reference internal" href="class_rgpot_SuttonChenPot.html#doxid-classrgpot-1-1-sutton-chen-pot"><span class="std std-ref">SuttonChenPot</span></a>. 9 stamps <code class="docutils literal notranslate"><span class="pre">SumPot</span></code>, <code class="docutils literal notranslate"><span class="pre">lr::SumPot</span></code> and <code class="docutils literal notranslate"><span class="pre">PotType::LrSum</span></code>. <code class="docutils literal notranslate"><span class="pre">lr::SumPot</span></code> derives from <code class="docutils literal notranslate"><span class="pre">SumPot</span></code> now: it is 120 bytes where it was 56, and its old constructor and <code class="docutils literal notranslate"><span class="pre">add</span></code> symbols are gone. It also stamps <code class="docutils literal notranslate"><span class="pre">D2Config</span></code>, <code class="docutils literal notranslate"><span class="pre">D2Pot</span></code> and <code class="docutils literal notranslate"><span class="pre">PotType::D2</span></code>. It also stamps <code class="docutils literal notranslate"><span class="pre">D2CpmdConfig</span></code>, <code class="docutils literal notranslate"><span class="pre">D2CpmdPot</span></code> and <code class="docutils literal notranslate"><span class="pre">PotType::D2Cpmd</span></code>. <code class="docutils literal notranslate"><span class="pre">D4Config</span></code> is stamped too, from a header of its own. Its new <code class="docutils literal notranslate"><span class="pre">periodic</span></code> field fits the padding after <code class="docutils literal notranslate"><span class="pre">atm</span></code>, so only the field offsets show it. <code class="docutils literal notranslate"><span class="pre">D2CpmdConfig</span></code> gains <code class="docutils literal notranslate"><span class="pre">symmetry</span></code>. <code class="docutils literal notranslate"><span class="pre">PotCaps</span></code> gains <code class="docutils literal notranslate"><span class="pre">analyticHessian</span></code>, <code class="docutils literal notranslate"><span class="pre">adHessian</span></code> and <code class="docutils literal notranslate"><span class="pre">adHvp</span></code>, and <code class="docutils literal notranslate"><span class="pre">PotentialBase</span></code> the virtuals <code class="docutils literal notranslate"><span class="pre">hessianImpl</span></code>, <code class="docutils literal notranslate"><span class="pre">hessianAdImpl</span></code> and <code class="docutils literal notranslate"><span class="pre">hessianVectorAdImpl</span></code> after <code class="docutils literal notranslate"><span class="pre">hessianVectorImpl</span></code>, so <code class="docutils literal notranslate"><span class="pre">kCxxLayoutRevision</span></code> is 2. It also stamps <code class="docutils literal notranslate"><span class="pre">MullerBrownConfig</span></code> and <code class="docutils literal notranslate"><span class="pre">MullerBrownPot</span></code>. The zero-argument <code class="docutils literal notranslate"><span class="pre">MullerBrownPot</span></code> constructor remains its own symbol. It also stamps <code class="docutils literal notranslate"><span class="pre">nlist::Builder</span></code> and <code class="docutils literal notranslate"><span class="pre">nlist::Walk</span></code>. Each holds only a pointer to its state, so a change to that state is not a layout change. It also adds a process-unique generation id to <code class="docutils literal notranslate"><span class="pre">Neighbours</span></code>. <code class="docutils literal notranslate"><span class="pre">Neighbours</span></code> holds a shared linkcell grid where it held three bin arrays and the bin counts, which changes its size and the size of every potential that has one. 10 stamps <code class="docutils literal notranslate"><span class="pre">ForceInput::compute_stress</span></code>. The field grows <code class="docutils literal notranslate"><span class="pre">ForceInput</span></code>. 11 stamps <code class="docutils literal notranslate"><span class="pre">PotCaps::energyOnly</span></code> and <code class="docutils literal notranslate"><span class="pre">PotCaps::stochasticEnergy</span></code>, which <code class="docutils literal notranslate"><span class="pre">QMCPot</span></code> sets. The two fields grow <code class="docutils literal notranslate"><span class="pre">PotCaps</span></code>.</p>
+<p>This is not <code class="docutils literal notranslate"><span class="pre">RGPOT_ABI_LAYOUT_REVISION</span></code>. The C ABI stamp in <code class="docutils literal notranslate"><span class="pre">rgpot.h</span></code> is major 1, minor 13, layout revision 2. Layout revision 2 is the eindir-core 0.8.1 objective: <code class="docutils literal notranslate"><span class="pre">eindir_objective_t</span></code> appends <code class="docutils literal notranslate"><span class="pre">descriptor</span></code>, so <code class="docutils literal notranslate"><span class="pre">rgpot_potential_t</span></code> is larger and every field after <code class="docutils literal notranslate"><span class="pre">base</span></code> moved. Minor 1 added <code class="docutils literal notranslate"><span class="pre">rgpot_eindir_abi_compatible</span></code>, minor 2 the Hessian-vector functions, minor 3 the fused-cache settings and error kind, minor 4 the Taylor jet functions, minor 5 the engine and RPC Hessian-vector exports, minor 6 <code class="docutils literal notranslate"><span class="pre">rgpot_potential_new_eam_table</span></code> and minor 8 the dense Hessian, the dual-number callbacks and the derivative capabilities and counts. Minor 9 added <code class="docutils literal notranslate"><span class="pre">rgpot_mdi_server_start</span></code>, minor 10 <code class="docutils literal notranslate"><span class="pre">rgpot_rpc_client_select_orbitals</span></code>, minor 11 the opt-in stress entry points and minor 13 <code class="docutils literal notranslate"><span class="pre">rgpot_potential_set_neutral</span></code>. The molecular-dynamics session, including its optional neighbour-exchange callbacks, is a C++ session vtable on librgpot (not exports of librgpot_core). It did not move the soversion. <code class="docutils literal notranslate"><span class="pre">kCxxLayoutRevision</span></code> stays 2. That session changed no exported C struct of that header. The neighbour query is <code class="docutils literal notranslate"><span class="pre">RGPOT_NLIST_ABI</span></code> 4. The C API is exported from librgpot, so it has no shared library of its own and rides this SONAME. <code class="docutils literal notranslate"><span class="pre">librgpot_mpi</span></code> stays at soversion 3 (<code class="docutils literal notranslate"><span class="pre">RGPOT_MPI_ABI_VERSION</span></code> 1, unchanged).</p>
+<p>5 records <a class="reference internal" href="class_rgpot_LJPot.html#doxid-classrgpot-1-1-l-j-pot"><span class="std std-ref">LJPot</span></a> and <a class="reference internal" href="class_rgpot_MorsePot.html#doxid-classrgpot-1-1-morse-pot"><span class="std std-ref">MorsePot</span></a> gaining a Neighbours and a CachedPairs. Soversion 4 hashed those classes at 120 and 136 bytes. They are 1016 and 1032 bytes with the members. The ledger of soversion 4 fingerprinted the POD configs only, so the class members did not force a bump. 6 drops the copied half-list from LJ and Morse, and gives ZBL and the open Lennard-Jones cluster a neighbour member. The pair term runs on the shared walk, so CachedPairs is no longer part of those objects. 8 stamps <a class="reference internal" href="struct_rgpot_SuttonChenConfig.html#doxid-structrgpot-1-1-sutton-chen-config"><span class="std std-ref">SuttonChenConfig</span></a>, PotType::SuttonChen and <a class="reference internal" href="class_rgpot_SuttonChenPot.html#doxid-classrgpot-1-1-sutton-chen-pot"><span class="std std-ref">SuttonChenPot</span></a>. 9 stamps <code class="docutils literal notranslate"><span class="pre">SumPot</span></code>, <code class="docutils literal notranslate"><span class="pre">lr::SumPot</span></code> and <code class="docutils literal notranslate"><span class="pre">PotType::LrSum</span></code>. <code class="docutils literal notranslate"><span class="pre">lr::SumPot</span></code> derives from <code class="docutils literal notranslate"><span class="pre">SumPot</span></code> now: it is 120 bytes where it was 56, and its old constructor and <code class="docutils literal notranslate"><span class="pre">add</span></code> symbols are gone. It also stamps <code class="docutils literal notranslate"><span class="pre">D2Config</span></code>, <code class="docutils literal notranslate"><span class="pre">D2Pot</span></code> and <code class="docutils literal notranslate"><span class="pre">PotType::D2</span></code>. It also stamps <code class="docutils literal notranslate"><span class="pre">D2CpmdConfig</span></code>, <code class="docutils literal notranslate"><span class="pre">D2CpmdPot</span></code> and <code class="docutils literal notranslate"><span class="pre">PotType::D2Cpmd</span></code>. <code class="docutils literal notranslate"><span class="pre">D4Config</span></code> is stamped too, from a header of its own. Its new <code class="docutils literal notranslate"><span class="pre">periodic</span></code> field fits the padding after <code class="docutils literal notranslate"><span class="pre">atm</span></code>, so only the field offsets show it. <code class="docutils literal notranslate"><span class="pre">D2CpmdConfig</span></code> gains <code class="docutils literal notranslate"><span class="pre">symmetry</span></code>. <code class="docutils literal notranslate"><span class="pre">PotCaps</span></code> gains <code class="docutils literal notranslate"><span class="pre">analyticHessian</span></code>, <code class="docutils literal notranslate"><span class="pre">adHessian</span></code> and <code class="docutils literal notranslate"><span class="pre">adHvp</span></code>, and <code class="docutils literal notranslate"><span class="pre">PotentialBase</span></code> the virtuals <code class="docutils literal notranslate"><span class="pre">hessianImpl</span></code>, <code class="docutils literal notranslate"><span class="pre">hessianAdImpl</span></code> and <code class="docutils literal notranslate"><span class="pre">hessianVectorAdImpl</span></code> after <code class="docutils literal notranslate"><span class="pre">hessianVectorImpl</span></code>, so <code class="docutils literal notranslate"><span class="pre">kCxxLayoutRevision</span></code> is 2. It also stamps <code class="docutils literal notranslate"><span class="pre">MullerBrownConfig</span></code> and <code class="docutils literal notranslate"><span class="pre">MullerBrownPot</span></code>. The zero-argument <code class="docutils literal notranslate"><span class="pre">MullerBrownPot</span></code> constructor remains its own symbol. It also stamps <code class="docutils literal notranslate"><span class="pre">nlist::Builder</span></code> and <code class="docutils literal notranslate"><span class="pre">nlist::Walk</span></code>. Each holds only a pointer to its state, so a change to that state is not a layout change. It also adds a process-unique generation id to <code class="docutils literal notranslate"><span class="pre">Neighbours</span></code>. <code class="docutils literal notranslate"><span class="pre">Neighbours</span></code> holds a shared linkcell grid where it held three bin arrays and the bin counts, which changes its size and the size of every potential that has one. 10 stamps <code class="docutils literal notranslate"><span class="pre">ForceInput::compute_stress</span></code>. The field grows <code class="docutils literal notranslate"><span class="pre">ForceInput</span></code>. 11 stamps <code class="docutils literal notranslate"><span class="pre">PotCaps::energyOnly</span></code> and <code class="docutils literal notranslate"><span class="pre">PotCaps::stochasticEnergy</span></code>, which <code class="docutils literal notranslate"><span class="pre">QMCPot</span></code> sets. The two fields grow <code class="docutils literal notranslate"><span class="pre">PotCaps</span></code>. 12 changes no stamped type, so the hash is that of 11. <code class="docutils literal notranslate"><span class="pre">ORCACConfig</span></code> has <code class="docutils literal notranslate"><span class="pre">keep_files</span></code> in the padding after <code class="docutils literal notranslate"><span class="pre">restart</span></code>. The exported <code class="docutils literal notranslate"><span class="pre">ORCACPot</span></code> constructor takes the struct by value, and a caller compiled for 11 leaves that byte unset. <code class="docutils literal notranslate"><span class="pre">nlist::NeighborList</span></code> has no pair columns, so it and <code class="docutils literal notranslate"><span class="pre">TersoffSiC</span></code>, which holds one, are smaller. 13 stamps <code class="docutils literal notranslate"><span class="pre">LJConfig::tail_correction</span></code>. <code class="docutils literal notranslate"><span class="pre">LJConfig</span></code> grows, and <code class="docutils literal notranslate"><span class="pre">LJPot</span></code>, which holds one, grows with it.</p>
 <div class="doxyrest-title-code-block highlight" id="doxid-cxx-layout-8hpp-1a1b178fc7dae08ecc0fab3e50c1e68733">
-<span id="index-3"></span><pre><span data-line="1"><span class="n">std</span><span class="o">::</span><span class="n">array</span><span class="o">&lt;</span><a class="doxyrest-code-link reference internal" href="struct_rgpot_abi_CxxSoversionEntry.html#doxid-structrgpot-1-1abi-1-1-cxx-soversion-entry"><span class="std std-ref">CxxSoversionEntry</span></a><span class="p">,</span> <span class="mi">1</span><span class="o">&gt;</span> <span class="n">kCxxSoversionTable</span> <span class="p">{{</span>     <span class="p">{</span><span class="err">“</span><span class="n">linux</span><span class="o">-</span><span class="n">x86_64</span><span class="o">-</span><span class="n">libstdc</span><span class="o">++-</span><span class="n">lp64</span><span class="err">”</span><span class="p">,</span> <span class="mh">0xd33080eff0cb6e42ull</span><span class="p">},</span> <span class="p">}}</span></span>
+<span id="index-3"></span><pre><span data-line="1"><span class="n">std</span><span class="o">::</span><span class="n">array</span><span class="o">&lt;</span><a class="doxyrest-code-link reference internal" href="struct_rgpot_abi_CxxSoversionEntry.html#doxid-structrgpot-1-1abi-1-1-cxx-soversion-entry"><span class="std std-ref">CxxSoversionEntry</span></a><span class="p">,</span> <span class="mi">1</span><span class="o">&gt;</span> <span class="n">kCxxSoversionTable</span> <span class="p">{{</span>     <span class="p">{</span><span class="err">“</span><span class="n">linux</span><span class="o">-</span><span class="n">x86_64</span><span class="o">-</span><span class="n">libstdc</span><span class="o">++-</span><span class="n">lp64</span><span class="err">”</span><span class="p">,</span> <span class="mh">0xcfb57ec5c2db81a2ull</span><span class="p">},</span> <span class="p">}}</span></span>
 </pre></div>
 <p>No-cache <code class="docutils literal notranslate"><span class="pre">header_stamp()</span><span class="pre">.hash</span></code> for each platform ABI CI builds. Rows are copied from <code class="docutils literal notranslate"><span class="pre">RGPOT_CXX_LAYOUT_STAMP</span></code> lines. An unlisted platform still compiles. How to update the table: docs/orgmode/contributing/developer/abi-bump.org. The linux row is the stamp the cxx-layout-stamp workflow printed on ubuntu-latest, the same value as a conda GCC 14 build outside CI.</p>
 <div class="doxyrest-title-code-block highlight" id="doxid-cxx-layout-8hpp-1a027a3a25245f771ac31ced57e1ba965f">
@@ -1296,7 +1121,7 @@ data-aria-dark="Switch to auto color mode">
 <p>Minor that introduced the orbital-key fields; not tied to kProtocolMinor.</p>
 </section>
 <section id="global-functions">
-<h3>Global Functions<a class="headerlink" href="#global-functions" title="Link to this heading">¶</a></h3>
+<h3>Global Functions<a class="headerlink" href="#global-functions" title="Link to this heading">#</a></h3>
 <div class="doxyrest-title-code-block highlight" id="doxid-capnp-params-helper-8hpp-1a70c77f1950ce4dff782f226b270d475a">
 <span id="index-8"></span><pre><span data-line="1"><span class="kt">bool</span> <span class="n">register_calculator_adopter</span><span class="p">(</span><span class="k">const</span> <span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="o">&amp;</span> <span class="n">loaded_path</span><span class="p">,</span> <span class="k">const</span> <span class="kt">char</span><span class="o">*</span> <span class="n">symbol_name</span><span class="p">,</span> <span class="n">AdoptCommFn</span> <span class="n">callback</span><span class="p">,</span> <span class="k">const</span> <span class="kt">char</span><span class="o">*</span> <span class="n">changed_error</span><span class="p">)</span></span>
 </pre></div>
@@ -1329,26 +1154,38 @@ data-aria-dark="Switch to auto color mode">
 <span id="index-15"></span><pre><span data-line="1"><span class="kt">bool</span> <span class="n">layout_compatible</span><span class="p">()</span></span>
 </pre></div>
 <p>True when the loaded library was built from the same layouts as these headers: equal revision, equal feature bits, equal hash.</p>
+<div class="doxyrest-title-code-block highlight" id="doxid-engine-dlopen-8hpp-1a4172f37d83732bb2c61e0cabca849a9a">
+<span id="index-16"></span><pre><span data-line="1"><span class="n">std</span><span class="o">::</span><span class="n">string</span> <span class="n">versioned_library_name</span><span class="p">(</span><span class="k">const</span> <span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="o">&amp;</span> <span class="n">stem</span><span class="p">,</span> <span class="kt">int</span> <span class="n">generation</span><span class="p">,</span> <span class="n">SonameFormat</span> <span class="n">format</span><span class="p">)</span></span>
+</pre></div>
+<p>File name of a shared library whose name carries an ABI generation. ELF hosts use lib&lt;stem&gt;.so.&lt;generation&gt;. Darwin uses lib&lt;stem&gt;.&lt;generation&gt;.dylib, matching librgpot.&lt;N&gt;.dylib. Windows has no soname, so the result is empty and callers skip it. Non-positive generations and empty stems also return an empty string.</p>
 <div class="doxyrest-title-code-block highlight" id="doxid-handshake-8hpp-1a3302fc14a3b44b2e53659754a1c37b38">
-<span id="index-16"></span><pre><span data-line="1"><a class="doxyrest-code-link reference internal" href="struct_rgpot_abi_Expectation.html#doxid-structrgpot-1-1abi-1-1-expectation"><span class="std std-ref">Expectation</span></a> <span class="n">force_input_expectation</span><span class="p">(</span><span class="kt">bool</span> <span class="n">uses_orbital_key</span><span class="p">)</span></span>
+<span id="index-17"></span><pre><span data-line="1"><a class="doxyrest-code-link reference internal" href="struct_rgpot_abi_Expectation.html#doxid-structrgpot-1-1abi-1-1-expectation"><span class="std std-ref">Expectation</span></a> <span class="n">force_input_expectation</span><span class="p">(</span><span class="kt">bool</span> <span class="n">uses_orbital_key</span><span class="p">)</span></span>
 </pre></div>
 <p><a class="reference internal" href="struct_rgpot_abi_Expectation.html#doxid-structrgpot-1-1abi-1-1-expectation"><span class="std std-ref">Expectation</span></a> for a request that sets the orbital-key <code class="docutils literal notranslate"><span class="pre">ForceInput</span></code> fields.</p>
 <div class="doxyrest-title-code-block highlight" id="doxid-handshake-8hpp-1a8c8f7782b13448785d11f3bb3520990f">
-<span id="index-17"></span><pre><span data-line="1"><span class="kt">bool</span> <span class="n">schema_ids_match</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="n">string_view</span> <span class="n">reported</span><span class="p">,</span> <span class="n">std</span><span class="o">::</span><span class="n">string_view</span> <span class="n">expected</span><span class="p">)</span></span>
+<span id="index-18"></span><pre><span data-line="1"><span class="kt">bool</span> <span class="n">schema_ids_match</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="n">string_view</span> <span class="n">reported</span><span class="p">,</span> <span class="n">std</span><span class="o">::</span><span class="n">string_view</span> <span class="n">expected</span><span class="p">)</span></span>
 </pre></div>
 <p>Cap’n Proto file ids match after one optional <code class="docutils literal notranslate"><span class="pre">0x</span></code> prefix and ASCII case. The same rule is what <code class="docutils literal notranslate"><span class="pre">rgpot_core::compat</span></code> applies.</p>
 <div class="doxyrest-title-code-block highlight" id="doxid-handshake-8hpp-1a6cdab4c79683cd2f731ab6d0f3ba3e28">
-<span id="index-18"></span><pre><span data-line="1"><span class="n">std</span><span class="o">::</span><span class="n">string</span> <span class="n">check_capabilities</span><span class="p">(</span><span class="o">::</span><span class="n">Capabilities</span><span class="o">::</span><span class="n">Reader</span> <span class="n">caps</span><span class="p">,</span> <span class="k">const</span> <a class="doxyrest-code-link reference internal" href="struct_rgpot_abi_Expectation.html#doxid-structrgpot-1-1abi-1-1-expectation"><span class="std std-ref">Expectation</span></a><span class="o">&amp;</span> <span class="n">want</span> <span class="o">=</span> <span class="p">{})</span></span>
+<span id="index-19"></span><pre><span data-line="1"><span class="n">std</span><span class="o">::</span><span class="n">string</span> <span class="n">check_capabilities</span><span class="p">(</span><span class="o">::</span><span class="n">Capabilities</span><span class="o">::</span><span class="n">Reader</span> <span class="n">caps</span><span class="p">,</span> <span class="k">const</span> <a class="doxyrest-code-link reference internal" href="struct_rgpot_abi_Expectation.html#doxid-structrgpot-1-1abi-1-1-expectation"><span class="std std-ref">Expectation</span></a><span class="o">&amp;</span> <span class="n">want</span> <span class="o">=</span> <span class="p">{})</span></span>
 </pre></div>
 <p>Empty when <code class="docutils literal notranslate"><span class="pre">caps</span></code> is acceptable, else the first incompatibility.</p>
 <div class="doxyrest-title-code-block highlight" id="doxid-handshake-8hpp-1a5234e7c7ab83b7db5499d077114949f7">
-<span id="index-19"></span><pre><span data-line="1"><span class="kt">void</span> <span class="n">fill_compatibility</span><span class="p">(</span><span class="o">::</span><span class="n">Capabilities</span><span class="o">::</span><span class="n">Builder</span> <span class="n">caps</span><span class="p">)</span></span>
+<span id="index-20"></span><pre><span data-line="1"><span class="kt">void</span> <span class="n">fill_compatibility</span><span class="p">(</span><span class="o">::</span><span class="n">Capabilities</span><span class="o">::</span><span class="n">Builder</span> <span class="n">caps</span><span class="p">)</span></span>
 </pre></div>
-<p>Fill the compatibility fields of <code class="docutils literal notranslate"><span class="pre">caps</span></code> with what this build speaks.</p>
+<p>Fill the compatibility fields of <code class="docutils literal notranslate"><span class="pre">caps</span></code> with what this build speaks. The eindir bridge and DLPack fields stay unset, because released peers refuse a revision above their own.</p>
 <div class="doxyrest-title-code-block highlight" id="doxid-handshake-8hpp-1a5c90b35ace813e6fd2337a3812ff2416">
-<span id="index-20"></span><pre><span data-line="1"><span class="n">std</span><span class="o">::</span><span class="n">string</span> <span class="n">check_server</span><span class="p">(</span><span class="o">::</span><span class="n">Potential</span><span class="o">::</span><span class="n">Client</span><span class="o">&amp;</span> <span class="n">server</span><span class="p">,</span> <span class="n">kj</span><span class="o">::</span><span class="n">WaitScope</span><span class="o">&amp;</span> <span class="n">wait_scope</span><span class="p">,</span> <span class="k">const</span> <a class="doxyrest-code-link reference internal" href="struct_rgpot_abi_Expectation.html#doxid-structrgpot-1-1abi-1-1-expectation"><span class="std std-ref">Expectation</span></a><span class="o">&amp;</span> <span class="n">want</span> <span class="o">=</span> <span class="p">{})</span></span>
+<span id="index-21"></span><pre><span data-line="1"><span class="n">std</span><span class="o">::</span><span class="n">string</span> <span class="n">check_server</span><span class="p">(</span><span class="o">::</span><span class="n">Potential</span><span class="o">::</span><span class="n">Client</span><span class="o">&amp;</span> <span class="n">server</span><span class="p">,</span> <span class="n">kj</span><span class="o">::</span><span class="n">WaitScope</span><span class="o">&amp;</span> <span class="n">wait_scope</span><span class="p">,</span> <span class="k">const</span> <a class="doxyrest-code-link reference internal" href="struct_rgpot_abi_Expectation.html#doxid-structrgpot-1-1abi-1-1-expectation"><span class="std std-ref">Expectation</span></a><span class="o">&amp;</span> <span class="n">want</span> <span class="o">=</span> <span class="p">{})</span></span>
 </pre></div>
 <p>Ask a connected server for its <code class="docutils literal notranslate"><span class="pre">Capabilities</span></code> and return empty when it is compatible, else the reason. A server built before <code class="docutils literal notranslate"><span class="pre">Potential.getCapabilities</span></code> existed answers UNIMPLEMENTED; that is reported as a missing call with the upgrade path, never as a successful handshake.</p>
+<div class="doxyrest-title-code-block highlight" id="doxid-engine-note-8cc-1abe3a4d5e935377da0effbbc56b685f09">
+<span id="index-22"></span><pre><span data-line="1"><span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="o">*</span> <span class="n">collectEngineMessages</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="o">*</span> <span class="n">lines</span><span class="p">)</span></span>
+</pre></div>
+<p>From now on appends to <code class="docutils literal notranslate"><span class="pre">lines</span></code> what engines say to the calling thread, one line <code class="docutils literal notranslate"><span class="pre">&lt;engine&gt;:</span> <span class="pre">&lt;message&gt;</span></code> in UTF-8 for each message, also for one that was shown before. Null stops it. Returns what was in place before.</p>
+<div class="doxyrest-title-code-block highlight" id="doxid-engine-note-8hpp-1aafc7cc0f05c0eca47ea8d0ff30084553">
+<span id="index-23"></span><pre><span data-line="1"><span class="n">__attribute__</span><span class="p">((</span><span class="n">visibility</span><span class="p">(</span><span class="err">“</span><span class="k">default</span><span class="err">”</span><span class="p">)))</span> <span class="k">const</span></span>
+</pre></div>
+<p>Writes one line <code class="docutils literal notranslate"><span class="pre">rgpot</span><span class="pre">:</span> <span class="pre">&lt;engine&gt;:</span> <span class="pre">&lt;message&gt;</span></code> to standard error, the first time that a process passes this engine and message. librgpot defines it for itself and for the engine plugins, which contain frontends of their own, so that both share one list of the messages already shown.</p>
 </section>
 </section>
 </section>
@@ -1359,7 +1196,7 @@ data-aria-dark="Switch to auto color mode">
   </svg>
   <span>Back to top</span>
 </button><div class="navigation flex print:hidden"><div class="navigation-prev">
-    <a href="namespace_rgpot-28.html">
+    <a href="namespace_rgpot.html">
       <i class="i-lucide chevron-left"></i>
       <div class="page-info">
         <span>Previous</span><div class="title">namespace rgpot</div></div>
@@ -1378,71 +1215,24 @@ data-aria-dark="Switch to auto color mode">
 </div>
 <footer class="sy-foot">
   <div class="sy-foot-inner sy-container mx-auto">
-    
-    <div
-      style="
-        display: flex;
-        flex-direction: column;
-        align-items: center;
-        justify-content: center;
-        gap: 0.5rem;
-        margin-bottom: 1.5rem;
-        color: var(--sy-c-text-weak);
-        font-size: 0.9em;
-      "
-    >
-      <div
-        style="
-          display: flex;
-          flex-wrap: wrap;
-          justify-content: center;
-          gap: 1rem;
-          align-items: center;
-        "
-      >
-
-        
-        <span style="display: inline-flex; align-items: center; gap: 0.3em">
-          <svg
-            xmlns="http://www.w3.org/2000/svg"
-            width="1em"
-            height="1em"
-            viewBox="0 0 24 24"
-            fill="currentColor"
-            aria-hidden="true"
-          >
-            <path d="M7,20H4V4h3V20z M14,20h-3V12h3V20z M21,20h-3V8h3V20z" />
-          </svg>
-          <span
-            >Analytics by
-            <a
-              href="https://antics.turtletech.us/"
-              target="_blank"
-              rel="noopener noreferrer"
-              style="color: inherit; text-decoration: underline"
-              >antics</a>
-            ></span
-          >
-        </span>
-
-        
-        <span style="display: inline-flex; align-items: center; gap: 0.3em">
-          <span>provided by</span>
-          <span style="display: inline-flex; align-items: center; gap: 0.3em">
-            <svg xmlns="http://www.w3.org/2000/svg" width="1.4em" height="1.4em" viewBox="0 0 64 64" aria-hidden="true"><g fill-rule="evenodd"><ellipse cx="32" cy="11" fill="#80D25B" rx="7" ry="9"/><path fill="#80D25B" d="M20.3,46c0,0-3.2,9.9.3,13.8c3.5,3.9 6.1,3.4 6.1-6C26.8,44.3 20.3,46 20.3,46Z"/><path fill="#80D25B" d="M38.3,46c0,0-3.2,9.9.4,13.8c3.5,3.9 6.1,3.4 6.1-6C44.8,44.3 38.3,46 38.3,46Z" transform="matrix(-1 0 0 1 81.8 0)"/><path fill="#80D25B" d="M20.6,21.2c0,0-6.7-5.8-10.5-5.2C6.2,16.7 6,22.2 6,24c0,1.8 1.8,13.3 3.8,12.5c2-0.8 4-8.5 4-8.5c1.9,2.3 4.8,2.5 4.8,2.5L20.6,21.2Z"/><path fill="#80D25B" d="M57.6,21.2c0,0-6.6-5.8-10.5-5.2C43.2,16.7 43,22.2 43,24c0,1.8 1.8,13.3 3.8,12.5c2-0.8 4-8.5 4-8.5c1.9,2.3 4.8,2.5 4.8,2.5L57.6,21.2Z" transform="matrix(-1 0 0 1 100.623 0)"/><path fill="#BD7575" stroke="#595959" stroke-linecap="round" stroke-width="2" d="M32,53C40.8,53 48,44.5 48,34C48,23.5 46.7,17 32,17C17.3,17 16,23.5 16,34C16,44.5 23.2,53 32,53Z"/><polygon fill="#BD7575" stroke="#595959" stroke-linecap="round" stroke-width="2" points="32 22 38.9 26 38.9 34 32 38 25.1 34 25.1 26"/><path stroke="#595959" stroke-linecap="round" stroke-width="2" d="M30,8C28.9,8 28,8.9 28,10"/><path stroke="#595959" stroke-linecap="round" stroke-width="2" d="M36,8C34.9,8 34,8.9 34,10" transform="matrix(-1 0 0 1 70 0)"/><path stroke="#595959" stroke-linecap="round" stroke-width="2" d="M32.1,38.2L32.1,52.4M32,21.7L32,17M25.2,26L17.7,23.1M25.1,34.2L16.8,38.9"/><path stroke="#595959" stroke-linecap="round" stroke-width="2" d="M46.2,26L38.7,23.1" transform="matrix(-1 0 0 1 84.951 0)"/><path stroke="#595959" stroke-linecap="round" stroke-width="2" d="M47.1,34.2L38.8,38.9" transform="matrix(-1 0 0 1 85.891 0)"/></g></svg>
-            <a
-              href="https://turtletech.us/"
-              target="_blank"
-              rel="noopener noreferrer"
-              style="color: inherit; text-decoration: underline"
-              >TurtleTech ehf</a
-            >
-          </span>
-        </span>
-      </div>
-    </div>
-
-    
+    <div class="meerkat-services" role="group" aria-label="Reading, citations and statistics">
+  <a href="https://antics.turtletech.us/share/058eb67a-cc74-400e-ae83-7a2acba6e487">
+    <img src="../_static/badges/antics-badge.svg" alt="Stats by Antics" width="172" height="36" loading="lazy">
+  </a>
+  <a href="../stats.html">
+    <img src="../_static/badges/meerkat-badge.svg" alt="Tracked with Meerkat" width="188" height="36" loading="lazy">
+  </a>
+  <a href="../citing.html">
+    <img src="../_static/badges/ookcite-badge.svg" alt="Cite with OokCite" width="172" height="36" loading="lazy">
+  </a>
+  <a href="https://snapper.turtletech.us/community/">
+    <img src="../_static/badges/snapper-badge.svg" alt="Read with Snapper" width="172" height="36" loading="lazy">
+  </a>
+  <button type="button" class="sembr-toggle" aria-pressed="false">
+    One sentence per line <span class="sembr-state">off</span>
+  </button>
+  <a class="service-provider" href="https://turtletech.us/">TurtleTech ehf</a>
+</div>
     <div class="sy-foot-reserved md:flex justify-between items-center">
       <div class="sy-foot-copyright"><p>2025--present, rgpot developers</p>
   
@@ -1453,16 +1243,21 @@ data-aria-dark="Switch to auto color mode">
     
     <a href="https://shibuya.lepture.com">Shibuya theme</a>.
   </p>
-</div> <div class="sy-foot-socials">
-<a href="https://github.com/OmniPotentRPC/rgpot" aria-label="GitHub">
-  <iconify-icon icon="simple-icons:github"></iconify-icon>
-</a></div>
+</div>
+      <div class="sy-foot-socials">
+  <a href="https://github.com/OmniPotentRPC/rgpot" aria-label="GitHub">
+    <iconify-icon icon="simple-icons:github"></iconify-icon>
+  </a></div>
     </div>
   </div>
 </footer>
-      <script src="../_static/documentation_options.js?v=e55a5be6"></script>
-      <script src="../_static/doctools.js?v=9a2dae69"></script>
-      <script src="../_static/sphinx_highlight.js?v=dc90522c"></script>
-      <script src="../_static/target-highlight.js?v=df7d332b"></script>
-      <script src="../_static/shibuya.js?v=cac61aee"></script></body>
+      <script src="../_static/documentation_options.js?v=42d1b3bd"></script>
+      <script src="../_static/doctools.js?v=fd6eb6e6"></script>
+      <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
+      <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
+      <script src="../_static/copybutton.js?v=fc97db16"></script>
+      <script src="../_static/target-highlight.js?v=c67b1dd8"></script>
+      <script data-sd-tabs-storage-prefix="sphinx-design-tab-id-" src="../_static/design-tabs.js?v=fcb327ea"></script>
+      <script defer="defer" src="../_static/meerkat-events.js?v=51b12565"></script>
+      <script src="../_static/shibuya.js?v=50760d75"></script></body>
 </html>

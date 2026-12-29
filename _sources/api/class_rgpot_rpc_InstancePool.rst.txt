@@ -1,0 +1,124 @@
+.. index:: pair: class; rgpot::rpc::InstancePool
+.. _doxid-classrgpot_1_1rpc_1_1_instance_pool:
+
+template class rgpot::rpc::InstancePool
+=======================================
+
+.. toctree::
+	:hidden:
+
+	struct_rgpot_rpc_InstancePool_Lease.rst
+	struct_rgpot_rpc_InstancePool_Pause.rst
+	struct_rgpot_rpc_InstancePool_Slot.rst
+
+Overview
+~~~~~~~~
+
+Instances of one potential, each lent to one call at a time. :ref:`More...<details-classrgpot_1_1rpc_1_1_instance_pool>`
+
+
+.. ref-code-block:: cpp
+	:class: doxyrest-overview-code-block
+
+	#include <CallsAtOnce.hpp>
+	
+	template <class Served>
+	class InstancePool {
+	public:
+		// typedefs
+	
+		typedef std::function<std::unique_ptr<Served>()> :target:`Make<doxid-classrgpot_1_1rpc_1_1_instance_pool_1a31fc5d93859c080cb8e5207baf638080>`;
+		typedef ::Potential::ConfigureResults :target:`ConfigureResults<doxid-classrgpot_1_1rpc_1_1_instance_pool_1a4ab7ef1c27ac392873f0ed17e562afc9>`;
+
+		// structs
+	
+		struct :ref:`Lease<doxid-structrgpot_1_1rpc_1_1_instance_pool_1_1_lease>`;
+		struct :ref:`Pause<doxid-structrgpot_1_1rpc_1_1_instance_pool_1_1_pause>`;
+		struct :ref:`Slot<doxid-structrgpot_1_1rpc_1_1_instance_pool_1_1_slot>`;
+
+		// construction
+	
+		:ref:`InstancePool<doxid-classrgpot_1_1rpc_1_1_instance_pool_1a78316c16b63e80accedfa7f5f3bb77a0>`(std::unique_ptr<Served> first, Make make, std::size_t atOnce, :ref:`HomeThread<doxid-classrgpot_1_1rpc_1_1_home_thread>`& home);
+
+		// methods
+	
+		template <class Call>
+		void :ref:`run<doxid-classrgpot_1_1rpc_1_1_instance_pool_1a49abcb65c68912b333c471e88b13729d>`(const void* client, Call&& call);
+	
+		void :ref:`configure<doxid-classrgpot_1_1rpc_1_1_instance_pool_1adf180a58030e694d6ddfc7b88789b157>`(const ::PotentialConfig::Reader& config, ConfigureResults::Builder results);
+		void :ref:`forget<doxid-classrgpot_1_1rpc_1_1_instance_pool_1a04026894f68cdbed72ff88f04f8ddf98>`(const void* client);
+	};
+.. _details-classrgpot_1_1rpc_1_1_instance_pool:
+
+Detailed Documentation
+~~~~~~~~~~~~~~~~~~~~~~
+
+Instances of one potential, each lent to one call at a time.
+
+A client keeps the instance it used last while that one is free, so a neighbour list serves the system it was built for. At most ``atOnce`` calls run together. The pool holds a few more instances than that, for clients that take turns.
+
+
+
+.. rubric:: Parameters:
+
+.. list-table::
+	:widths: 20 80
+
+	*
+		- Served
+
+		- 
+		  has
+		  
+		  .. code-block:: none
+		  
+		  	applyConfig(PotentialConfig::Reader,
+		  	ConfigureResults::Builder) and ``processSerial()``.
+
+Construction
+------------
+
+.. index:: pair: function; InstancePool
+.. _doxid-classrgpot_1_1rpc_1_1_instance_pool_1a78316c16b63e80accedfa7f5f3bb77a0:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	InstancePool(std::unique_ptr<Served> first, Make make, std::size_t atOnce, :ref:`HomeThread<doxid-classrgpot_1_1rpc_1_1_home_thread>`& home)
+
+``first`` is an instance as ``make`` builds it.
+
+Methods
+-------
+
+.. index:: pair: function; run
+.. _doxid-classrgpot_1_1rpc_1_1_instance_pool_1a49abcb65c68912b333c471e88b13729d:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	template <class Call>
+	void run(const void* client, Call&& call)
+
+Runs ``call`` on an instance no other call has.
+
+.. index:: pair: function; configure
+.. _doxid-classrgpot_1_1rpc_1_1_instance_pool_1adf180a58030e694d6ddfc7b88789b157:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	void configure(const ::PotentialConfig::Reader& config, ConfigureResults::Builder results)
+
+Applies ``config`` once no call runs. Later calls see it, whichever instance they get.
+
+.. index:: pair: function; forget
+.. _doxid-classrgpot_1_1rpc_1_1_instance_pool_1a04026894f68cdbed72ff88f04f8ddf98:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	void forget(const void* client)
+
+The client is gone, and its instance is free for a new one.
+

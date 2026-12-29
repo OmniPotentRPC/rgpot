@@ -1,3 +1,5 @@
+.. Written by meerkat from external_abi.org
+
 
 
 External engine C ABI
@@ -131,7 +133,7 @@ Errors
     Angstrom)").
     Returns null and writes ``err`` when no candidate opens with all three symbols
     ("engine library was not opened: " and the reason for each candidate) or when
-    ``rgpot_engine_create`` returns null (its message, or "rgpot\ :sub:`engine`\ \ :sub:`create`\
+    ``rgpot_engine_create`` returns null (its message, or "rgpot\_engine\_create
     failed").
     Returns null and writes ``err``, without trying the next candidate, when the
     opened file cannot be identified through ``dladdr`` and ``realpath``, or when its
@@ -172,9 +174,8 @@ Errors
     returns null and writes ``err`` when the config bytes are missing, not
     word-aligned, truncated, or not a ``PotentialConfig`` with the ``lammps`` arm,
     when no library opens, when its ``Capabilities`` fail the handshake (an
-    incompatible protocol, schema, bridge ABI or DLPack revision), when the
-    backend reports unavailable, or when ``lammpc_session_create_from_config``
-    returns null.
+    incompatible protocol, schema or DLPack revision), when the backend reports
+    unavailable, or when ``lammpc_session_create_from_config`` returns null.
     A non-empty ``engine_path`` that does not open writes a message that names it.
 
 ``rgpot_gromacs_potential``
@@ -274,20 +275,23 @@ Inputs
     ``box9`` must not be null, also when ``n`` is 0.
 
 Units
-    ``xyz`` and ``box9`` are Angstrom, ``\*energy`` is eV and ``forces``
+    ``xyz`` and ``box9`` are Angstrom, ``*energy`` is eV and ``forces``
     eV/Angstrom.
 
 Outputs
-    returns 0 and writes ``\*energy`` and the ``3 * n`` forces, row-major
+    returns 0 and writes ``*energy`` and the ``3 * n`` forces, row-major
     like ``xyz``.
     The variance the engine reports is not returned.
 
 Errors
     returns 1 and writes
-    "energy\ :sub:`forces`\ needs a potential and a geometry" for a null ``pot``, ``energy`` or ``box9``, or, when ``n > 0``, a null ``xyz``, ``atomic_numbers``
+    "energy\_forces needs a potential and a geometry" for a null ``pot``, ``energy`` or ``box9``, or, when ``n > 0``, a null ``xyz``, ``atomic_numbers``
     or ``forces``. Returns 1 and writes the message when the evaluation throws, for
-    example "rgpot\ :sub:`engine`\ \ :sub:`force`\ failed" or "rgpot\ :sub:`md`\ \ :sub:`native`\ \ :sub:`force`\ failed" when the
-    engine returns nonzero.
+    example "rgpot\_engine\_force failed" or "rgpot\_md\_native\_force failed" when the
+    engine returns nonzero, and "the engine energy is not finite" when it returns
+    0 with a NaN, as OpenMM does for two atoms on one point.
+    The engine's own reason follows after a colon when its library exports
+    ``rgpot_engine_last_error``.
 
 Example
 ~~~~~~~
@@ -332,7 +336,7 @@ Generic MD sessions
 
 The
 ``rgpot_md_session_*`` interface lets any dynamics backend (OpenMM, GROMACS nblib, LAMMPS) implement one vtable in rgpot units: positions and plane/wall coordinates in Angstrom, velocities in Angstrom/ps, forces in eV/Angstrom, energies and ``kT`` in eV, ``time_step``
-in ps, ``friction`` in ps\ :sup:`-1`\, masses in amu, and the periodic box in Angstrom
+in ps, ``friction`` in ps^-1, masses in amu, and the periodic box in Angstrom
 (nine doubles, the lattice vectors as rows).
 
 A sampler such as a hyperplane, PAFI, OH-TST, Bennett-Chandler or forward-flux
@@ -360,7 +364,7 @@ Two sessions given the same states and seeds draw the same numbers.
 Constraint force
 ^^^^^^^^^^^^^^^^
 
-With a plane ``n . (x - p) = 0``, run\ :sub:`langevin`\ reports for each step the Lagrange
+With a plane ``n . (x - p) = 0``, run\_langevin reports for each step the Lagrange
 multiplier ``lambda = -(n . M^-1 F) / (n . M^-1 n)`` for the unit normal ``n`` over
 the ``3N`` coordinates and the mass matrix ``M``, in eV/Angstrom: the mean of the
 two force kicks of the step.
@@ -422,7 +426,7 @@ Inputs
     ``wall_mode`` (``RGPOT_MD_WALL_REFLECT`` or ``RGPOT_MD_WALL_REJECT``).
 
 Units
-    ``kT`` in eV, ``friction`` in ps\ :sup:`-1`\, ``time_step`` in ps, points in
+    ``kT`` in eV, ``friction`` in ps^-1, ``time_step`` in ps, points in
     Angstrom.
 
 Outputs
@@ -467,7 +471,7 @@ Units
     the returned callbacks speak rgpot units.
 
 Outputs
-    returns 0 and populates ``\*ops``, ``\*ctx``, and ``\*n_atoms``.
+    returns 0 and populates ``*ops``, ``*ctx``, and ``*n_atoms``.
 
 Errors
     returns 1 and writes ``err`` on failure.
@@ -524,6 +528,10 @@ Outputs
 Errors
     returns null and writes ``err`` if no library opens or engine
     initialization fails.
+    The OpenMM engine refuses a System that carries a barostat, an
+    ``AndersenThermostat`` or a ``CMMotionRemover``, and names it.
+    On its platform ``Reference``, the default, it also refuses a slanted cell of a
+    periodic System, here and in ``rgpot_md_session_set_periodic_box``.
 
 ``rgpot_md_session_n_atoms``
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -663,12 +671,12 @@ Inputs
     ``rgpot_md_session_run_langevin`` does both.
 
 Units
-    ``kT`` in eV, ``friction`` in ps\ :sup:`-1`\, ``time_step`` in ps, positions and
+    ``kT`` in eV, ``friction`` in ps^-1, ``time_step`` in ps, positions and
     wall points in Angstrom.
 
 Outputs
     returns 0 and writes the total specular wall reflection count to
-    ``\*wall_hits`` when non-null.
+    ``*wall_hits`` when non-null.
 
 Errors
     returns 1 and writes ``err`` on invalid controls, buffer mismatch,
@@ -718,8 +726,9 @@ Outputs
     returns 0 and fills any non-null output buffers.
 
 Errors
-    returns 1 and writes ``err`` on null session, length mismatch, or
-    backend failure.
+    returns 1 and writes ``err`` on null session, length mismatch, backend
+    failure, or a requested value that is not finite, such as "the MD engine
+    returned energies that are not finite" for two atoms on one point.
 
 ``rgpot_md_session_set_periodic_box``
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -786,7 +795,8 @@ Outputs
 
 Errors
     returns 1 and writes ``err`` on a null session or backend failure,
-    such as an atom outside the neighbour grid.
+    such as an atom outside the neighbour grid, or from OpenMM an energy that is
+    not finite.
 
 ``rgpot_md_session_run_langevin``
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -803,7 +813,7 @@ Inputs
     ``err=/=err_len``.
 
 Units
-    ``kT`` in eV, ``friction`` in ps\ :sup:`-1`\,
+    ``kT`` in eV, ``friction`` in ps^-1,
     ``time_step`` in ps, positions and wall points in Angstrom, ``constraint_force``
     in eV/Angstrom.
 
@@ -815,7 +825,8 @@ Outputs
 Errors
     returns 1 and writes ``err`` on a null argument, a short struct,
     invalid controls, a buffer mismatch, non-finite inputs, a start outside a
-    wall, a backend without the callback, or backend failure.
+    wall, a backend without the callback, an energy or a force that is not finite
+    at any step, or backend failure.
 
 ``rgpot_md_session_reseed_velocities``
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^

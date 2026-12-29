@@ -47,7 +47,7 @@ Implementation of a shifted 12-6 Lennard-Jones potential. :ref:`More...<details-
 		virtual void :ref:`hessianAdImpl<doxid-classrgpot_1_1_l_j_pot_1aefc5af4010d39f23f818a6574679fb3a>`(const :ref:`ForceInput<doxid-structrgpot_1_1_force_input>`& in, double* h) const;
 		virtual void :ref:`hessianVectorAdImpl<doxid-classrgpot_1_1_l_j_pot_1a93f73710903febaedb5cd66d121e7f73>`(const :ref:`ForceInput<doxid-structrgpot_1_1_force_input>`& in, const double* v, double* hv) const;
 		void :ref:`forcePerAtom<doxid-classrgpot_1_1_l_j_pot_1a91287b144b01dd2687896c6cee08534f>`(const :ref:`ForceInput<doxid-structrgpot_1_1_force_input>`& in, :ref:`ForceOut<doxid-structrgpot_1_1_force_out>`* out, const :ref:`PerAtomOut<doxid-structrgpot_1_1_per_atom_out>`& atoms) const;
-		void :ref:`densityStage<doxid-classrgpot_1_1_l_j_pot_1a61bf8210cef612434f7080b09f705df6>`(const :ref:`HalfList<doxid-structrgpot_1_1_half_list>`&, double*) const;
+		void :ref:`densityStage<doxid-classrgpot_1_1_l_j_pot_1a3020a129950d49ca31bfc1d22cf6fff5>`(const :ref:`HalfList<doxid-structrgpot_1_1_half_list>`& list, double* densities) const;
 		void :ref:`forceStage<doxid-classrgpot_1_1_l_j_pot_1a3cf92cdcbc623def0776e4da3bc88fda>`(const :ref:`HalfList<doxid-structrgpot_1_1_half_list>`& list, const double* densities, double* forces, :ref:`StageTally<doxid-structrgpot_1_1_stage_tally>`* tally) const;
 		void :target:`setNeighbourMode<doxid-classrgpot_1_1_l_j_pot_1abd1f445188217b50399c18341e2b660b>`(:ref:`nlist::Mode<doxid-namespacergpot_1_1nlist_1abbe419a29b7b27849823ce4768ab8c08>` mode);
 		bool :ref:`listReused<doxid-classrgpot_1_1_l_j_pot_1a52c309bae656de6586bbf69594a0ee78>`() const;
@@ -60,11 +60,7 @@ Detailed Documentation
 
 Implementation of a shifted 12-6 Lennard-Jones potential.
 
-Pairwise interactions within the cutoff radius, minimum image convention on an orthogonal or sheared box. Pairs come from the shared neighbour layer: a cell list, a Verlet skin, and either a stored list or a streaming walk. The pair term runs during that walk. A streaming call does not copy a half-list. A stored call keeps candidates out to the cutoff plus the skin and drops the rest from the current distances, so a later call inside half the skin reuses the candidates. :ref:`nlist::sumPairs <doxid-namespacergpot_1_1nlist_1af863d8bc59f3361fe672a61be0050b3b>` adds the pairs, with the same bits on any number of threads. A nonzero switch width uses the quintic switch. Cauchy stress is published from the kernel's strain accumulator.
-
-.. warning::
-
-	The box is assumed to be orthogonal.
+Pairwise interactions within the cutoff radius. While twice the cutoff is at most every face spacing, each partner contributes its minimum image on an orthogonal or sheared box. A narrower face sums every periodic image inside the cutoff, including translations of an atom onto itself. Pairs on the wide-cell path come from the shared neighbour layer: a cell list, a Verlet skin, and either a stored list or a streaming walk. The pair term runs during that walk. A streaming call does not copy a half-list. A stored call keeps candidates out to the cutoff plus the skin and drops the rest from the current distances, so a later call inside half the skin reuses the candidates. The short-cell path updates that list and then sums the images itself. A short cell of at least 4096 atoms streams the list, because the image sum does not read the pairs. :ref:`nlist::sumPairs <doxid-namespacergpot_1_1nlist_1a55f434f039524074ce94b5331373de2f>` adds the wide-cell pairs, with the same bits on any number of threads. A nonzero switch width uses the quintic switch. Cauchy stress is published from the kernel's strain accumulator.
 
 Fields
 ------
@@ -124,7 +120,7 @@ Mixed into the result-cache key so results never cross parameter sets. Implement
 
 	:ref:`Locality<doxid-structrgpot_1_1_locality>` locality() const
 
-Pairs count out to the cutoff; a cutoff <= 0 has no pairs.
+Pairs count out to the cutoff unless tail_correction adds a whole-cell continuum term; a cutoff <= 0 has no pairs.
 
 .. index:: pair: function; forceImpl
 .. _doxid-classrgpot_1_1_l_j_pot_1a74c9c2b391a010329a97b272ef1cc776:
@@ -169,7 +165,7 @@ Void.
 
 Analytic Hessian-vector product :math:`H v`.
 
-The pairs, minimum image, shift or switch of ``forceImpl``, each pair adding :math:`K (v_i - v_j)` to atom ``i`` and its negative to ``j``, with :math:`K = \phi'' \hat d \hat d^T + (\phi' / r)(I - \hat d \hat d^T)`. Two atoms on one point throw ``std::domain_error``, as the energy does. *v* and *hv* hold ``3*in``.nAtoms doubles. The pairs come from the calling thread's kept neighbour list, as in ``forceImpl``, so one instance may serve any number of threads.
+The pairs, images, shift or switch of ``forceImpl``, each pair image adding :math:`K (v_i - v_j)` to atom ``i`` and its negative to ``j``, with :math:`K = \phi'' \hat d \hat d^T + (\phi' / r)(I - \hat d \hat d^T)`. Two atoms on one point throw ``std::domain_error``, as the energy does. *v* and *hv* hold ``3*in``.nAtoms doubles. A cell at least twice the cutoff wide takes its pairs from the calling thread's kept neighbour list, as in ``forceImpl``. A narrower face walks every image inside the cutoff. One instance may serve any number of threads.
 
 With :math:`a = (\psi/r)^6` the bare pair term :math:`V = 4 u_0 a (a - 1)` has :math:`V' = (4 u_0 / r)(6 a - 12 a^2)` and :math:`V'' = (4 u_0 / r^2)(156 a^2 - 42 a)`. The shift is a constant and drops out. The switch multiplies the bare term by :math:`S`, so :math:`\phi' = V' S + V S'` and :math:`\phi'' = V'' S + 2 V' S' + V S''`. *v* and *hv* must not overlap (``hv`` is zeroed up front).
 
@@ -220,14 +216,14 @@ The pairs of ``hessianImpl``, with each block built from :math:`g_s` and :math:`
 forceImpl plus each pair energy and virial split half to each atom.
 
 .. index:: pair: function; densityStage
-.. _doxid-classrgpot_1_1_l_j_pot_1a61bf8210cef612434f7080b09f705df6:
+.. _doxid-classrgpot_1_1_l_j_pot_1a3020a129950d49ca31bfc1d22cf6fff5:
 
 .. ref-code-block:: cpp
 	:class: doxyrest-title-code-block
 
-	void densityStage(const :ref:`HalfList<doxid-structrgpot_1_1_half_list>`&, double*) const
+	void densityStage(const :ref:`HalfList<doxid-structrgpot_1_1_half_list>`& list, double* densities) const
 
-:ref:`Staged.hpp <doxid-_staged_8hpp_source>` : a pair potential has no densities.
+:ref:`Staged.hpp <doxid-_staged_8hpp_source>` : a pair potential has no densities. Throws std::invalid_argument when tail_correction is enabled.
 
 .. index:: pair: function; forceStage
 .. _doxid-classrgpot_1_1_l_j_pot_1a3cf92cdcbc623def0776e4da3bc88fda:
@@ -237,7 +233,7 @@ forceImpl plus each pair energy and virial split half to each atom.
 
 	void forceStage(const :ref:`HalfList<doxid-structrgpot_1_1_half_list>`& list, const double* densities, double* forces, :ref:`StageTally<doxid-structrgpot_1_1_stage_tally>`* tally) const
 
-:ref:`Staged.hpp <doxid-_staged_8hpp_source>` : the pair terms of forceImpl on a host's list.
+:ref:`Staged.hpp <doxid-_staged_8hpp_source>` : the pair terms of forceImpl on a host's list. Throws std::invalid_argument when tail_correction is enabled.
 
 .. index:: pair: function; listReused
 .. _doxid-classrgpot_1_1_l_j_pot_1a52c309bae656de6586bbf69594a0ee78:

@@ -33,6 +33,10 @@ Overview
 	std::string :ref:`renderInput<doxid-_o_r_c_a_files_8cc_1a1bf13da431712a3c627e67e67fbbb9ee>`(const :ref:`InputSpec<doxid-structrgpot_1_1orca_1_1_input_spec>`& spec, std::size_t n_atoms, const double* pos_angstrom, const int* atomic_numbers);
 	:ref:`Engrad<doxid-structrgpot_1_1orca_1_1_engrad>` :ref:`parseEngrad<doxid-_o_r_c_a_files_8cc_1abea82524650416dc5d075e66d6b1a7fb>`(const std::string& text, std::size_t n_atoms);
 	std::string :ref:`fileTail<doxid-_o_r_c_a_files_8cc_1ab435e08598f10baf4f5970f599b56a51>`(const std::string& path, std::size_t max_bytes);
+	bool :ref:`stampOpenFile<doxid-_o_r_c_a_guards_8cc_1a7c23c6501fc6a332d950bb8bc7930a63>`(int fd, uint64_t* stamp);
+	bool :ref:`identifyExecutable<doxid-_o_r_c_a_guards_8cc_1a48b73e09aaf82667afad98630601cb7a>`(const std::string& executable, std::string* real, uint64_t* stamp);
+	bool :ref:`executableUnchanged<doxid-_o_r_c_a_guards_8cc_1a6f2832fbbe653f11f57f3070f48f784f>`(const std::string& executable, const std::string& real, uint64_t stamp);
+	void :ref:`checkClusterBox<doxid-_o_r_c_a_guards_8cc_1a43f3ab7180d30e1541066277674c98bf>`(const char* who, const double* box, std::size_t n, const double* pos);
 
 	} // namespace orca
 .. _details-namespacergpot_1_1orca:
@@ -84,4 +88,44 @@ Parse the text of a .engrad file. Throws std::runtime_error naming the first thi
 	std::string fileTail(const std::string& path, std::size_t max_bytes)
 
 The last ``max_bytes`` bytes of ``path``, with a line break cut at a line start where one exists. A file that cannot be read gives a note saying so; this never throws.
+
+.. index:: pair: function; stampOpenFile
+.. _doxid-_o_r_c_a_guards_8cc_1a7c23c6501fc6a332d950bb8bc7930a63:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	bool stampOpenFile(int fd, uint64_t* stamp)
+
+Stamps the regular file open on ``fd`` with its size, modification time, change time, device, inode and content hash into ``stamp``. The change time moves on every write, rename or attribute change and cannot be set back by the owner, so a rewrite that restores the size and the modification time still changes the stamp. False when the file cannot be read. POSIX only.
+
+.. index:: pair: function; identifyExecutable
+.. _doxid-_o_r_c_a_guards_8cc_1a48b73e09aaf82667afad98630601cb7a:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	bool identifyExecutable(const std::string& executable, std::string* real, uint64_t* stamp)
+
+Resolves ``executable`` with symlinks followed into ``real``, and stamps the file it names with stampOpenFile into ``stamp``. On Windows, where :ref:`ORCAPot <doxid-classrgpot_1_1_o_r_c_a_pot>` does not run ORCA, the stamp holds only the size, modification time, device and inode. False when the file cannot be resolved, opened or read.
+
+.. index:: pair: function; executableUnchanged
+.. _doxid-_o_r_c_a_guards_8cc_1a6f2832fbbe653f11f57f3070f48f784f:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	bool executableUnchanged(const std::string& executable, const std::string& real, uint64_t stamp)
+
+True while ``executable`` still resolves to ``real`` with ``stamp``.
+
+.. index:: pair: function; checkClusterBox
+.. _doxid-_o_r_c_a_guards_8cc_1a43f3ab7180d30e1541066277674c98bf:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	void checkClusterBox(const char* who, const double* box, std::size_t n, const double* pos)
+
+A box is taken as padding around an isolated cluster of ``n`` atoms at ``pos`` (Angstrom). It passes when it is absent or all zero, or when every pair of atoms is its own nearest periodic image: along every nonzero lattice vector, not only the box vectors, the atoms span at most half its length. Otherwise, and for a singular box, a cell too skewed to check (including one whose image bound is not finite or out of range), a non-finite entry or, with a box, a non-finite position, it throws std::invalid_argument with a message that starts with ``who``. The positions are not moved.
 

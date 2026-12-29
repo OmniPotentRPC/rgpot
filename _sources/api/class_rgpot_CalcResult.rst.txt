@@ -29,8 +29,8 @@ Owns the force DLPack tensor and stores energy/variance from a calculation. :ref
 
 		// methods
 	
-		CalcResult& :target:`operator=<doxid-classrgpot_1_1_calc_result_1ac8d7f1237bcb60541be6472dc69c504d>`(CalcResult&& other);
-		CalcResult& :target:`operator=<doxid-classrgpot_1_1_calc_result_1a0270e8895242932d6e844e17b0f0593e>`(const CalcResult&);
+		:ref:`CalcResult<doxid-classrgpot_1_1_calc_result_1a5b4ea0153b7f2c45fb42852fabf674e5>`& :target:`operator=<doxid-classrgpot_1_1_calc_result_1ac8d7f1237bcb60541be6472dc69c504d>`(:ref:`CalcResult<doxid-classrgpot_1_1_calc_result_1a5b4ea0153b7f2c45fb42852fabf674e5>`&& other);
+		:ref:`CalcResult<doxid-classrgpot_1_1_calc_result_1a5b4ea0153b7f2c45fb42852fabf674e5>`& :target:`operator=<doxid-classrgpot_1_1_calc_result_1a0270e8895242932d6e844e17b0f0593e>`(const :ref:`CalcResult<doxid-classrgpot_1_1_calc_result_1a5b4ea0153b7f2c45fb42852fabf674e5>`&);
 		rgpot_force_out_t& :ref:`c_struct<doxid-classrgpot_1_1_calc_result_1ae35ee903ca10d45a9e385327e8a79762>`();
 		double :ref:`energy<doxid-classrgpot_1_1_calc_result_1afc8a2b34da93fdaa39b36a22558a8736>`() const;
 		double :ref:`variance<doxid-classrgpot_1_1_calc_result_1acc76ed425c76d1fc79803f6f88a36594>`() const;

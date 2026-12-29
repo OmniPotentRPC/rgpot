@@ -1,0 +1,25 @@
+.. index:: pair: struct; rgpot::nlist::detail::ListBox
+.. _doxid-structrgpot_1_1nlist_1_1detail_1_1_list_box:
+
+struct rgpot::nlist::detail::ListBox
+====================================
+
+.. toctree::
+	:hidden:
+
+What the walks take from the box. ``general`` is set by the caller, and only when the walks fold with it.
+
+
+.. ref-code-block:: cpp
+	:class: doxyrest-overview-code-block
+
+	
+	struct ListBox {
+		// fields
+	
+		double :target:`box<doxid-structrgpot_1_1nlist_1_1detail_1_1_list_box_1add5a5f65d510ee25314c3d08d716e52d>`[9] {};
+		double :target:`len<doxid-structrgpot_1_1nlist_1_1detail_1_1_list_box_1a3c4385e868e9e5a894232ca90660c778>`[3] {};
+		double :target:`inv<doxid-structrgpot_1_1nlist_1_1detail_1_1_list_box_1a4c17d67248cc3e703d89225e35776609>`[3] {};
+		bool :target:`periodic<doxid-structrgpot_1_1nlist_1_1detail_1_1_list_box_1a984bc2f388e101615468f65284954866>`[3] {};
+		:ref:`MinimumImage<doxid-classrgpot_1_1nlist_1_1_minimum_image>` :target:`general<doxid-structrgpot_1_1nlist_1_1detail_1_1_list_box_1af1a63ad9ffe88dc4a31ca4184b4b3635>`;
+	};

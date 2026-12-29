@@ -1,0 +1,235 @@
+==========
+``mod lj``
+==========
+
+
+.. rust:module:: rgpot_core::lj
+   :index: 0
+   :vis: pub
+
+   Configuration for the 12-6 Lennard-Jones potential and its
+   ``PotentialConfig.lj`` wire representation.
+
+   .. rust:use:: rgpot_core::lj
+      :used_name: self
+
+
+   .. rust:use:: rgpot_core
+      :used_name: crate
+
+
+   .. rust:use:: std::fmt
+      :used_name: fmt
+
+
+   .. rubric:: Enums
+
+
+   .. rust:enum:: rgpot_core::lj::LjConfigError
+      :index: 1
+      :vis: pub
+      :layout: [{"type":"keyword","value":"enum"},{"type":"space"},{"type":"name","value":"LjConfigError"}]
+
+      Refusal when an ``LjConfig`` or wire ``PotentialConfig`` is invalid.
+
+      .. rust:struct:: rgpot_core::lj::LjConfigError::InvalidParameters
+         :index: 2
+         :vis: pub
+         :toc: InvalidParameters
+         :layout: [{"type":"name","value":"InvalidParameters"}]
+
+         ``u0``, ``psi``, or ``cutoff`` is not finite and positive.
+
+      .. rust:struct:: rgpot_core::lj::LjConfigError::InvalidSwitchWidth
+         :index: 2
+         :vis: pub
+         :toc: InvalidSwitchWidth
+         :layout: [{"type":"name","value":"InvalidSwitchWidth"}]
+
+         ``switch_width`` is not in ``[0, cutoff]``.
+
+      .. rust:struct:: rgpot_core::lj::LjConfigError::SwitchCoversWholeCutoff
+         :index: 2
+         :vis: pub
+         :toc: SwitchCoversWholeCutoff
+         :layout: [{"type":"name","value":"SwitchCoversWholeCutoff"}]
+
+         Tail correction with a switch requires a positive switch-on radius.
+
+      .. rust:struct:: rgpot_core::lj::LjConfigError::WireSwitchWidthUnsupported
+         :index: 2
+         :vis: pub
+         :toc: WireSwitchWidthUnsupported
+         :layout: [{"type":"name","value":"WireSwitchWidthUnsupported"}]
+
+         The current wire schema has no field for a nonzero switching width.
+
+      .. rust:struct:: rgpot_core::lj::LjConfigError::WrongArm
+         :index: 2
+         :vis: pub
+         :toc: WrongArm
+         :layout: [{"type":"name","value":"WrongArm"}]
+
+         A ``PotentialConfig`` message carried an arm other than ``lj``.
+
+      .. rubric:: Traits implemented
+
+
+      .. rust:impl:: rgpot_core::lj::LjConfigError::Display
+         :index: -1
+         :vis: pub
+         :layout: [{"type":"keyword","value":"impl"},{"type":"space"},{"type":"link","value":"fmt","target":"fmt"},{"type":"punctuation","value":"::"},{"type":"name","value":"Display"},{"type":"space"},{"type":"keyword","value":"for"},{"type":"space"},{"type":"link","value":"LjConfigError","target":"LjConfigError"}]
+         :toc: impl Display for LjConfigError
+
+
+      .. rust:impl:: rgpot_core::lj::LjConfigError::Error
+         :index: -1
+         :vis: pub
+         :layout: [{"type":"keyword","value":"impl"},{"type":"space"},{"type":"link","value":"std","target":"std"},{"type":"punctuation","value":"::"},{"type":"name","value":"error"},{"type":"punctuation","value":"::"},{"type":"name","value":"Error"},{"type":"space"},{"type":"keyword","value":"for"},{"type":"space"},{"type":"link","value":"LjConfigError","target":"LjConfigError"}]
+         :toc: impl Error for LjConfigError
+
+
+   .. rubric:: Structs and Unions
+
+
+   .. rust:struct:: rgpot_core::lj::LjConfig
+      :index: 1
+      :vis: pub
+      :toc: struct LjConfig
+      :layout: [{"type":"keyword","value":"struct"},{"type":"space"},{"type":"name","value":"LjConfig"}]
+
+      Parameters for the 12-6 Lennard-Jones potential (``LJPot``).
+
+      .. rust:variable:: rgpot_core::lj::LjConfig::u0
+         :index: 2
+         :vis: pub
+         :toc: u0
+         :layout: [{"type":"name","value":"u0"},{"type":"punctuation","value":": "},{"type":"link","value":"f64","target":"f64"}]
+
+         Well depth ``u0`` in eV.
+
+      .. rust:variable:: rgpot_core::lj::LjConfig::psi
+         :index: 2
+         :vis: pub
+         :toc: psi
+         :layout: [{"type":"name","value":"psi"},{"type":"punctuation","value":": "},{"type":"link","value":"f64","target":"f64"}]
+
+         Zero-crossing distance ``psi`` in Angstrom.
+
+      .. rust:variable:: rgpot_core::lj::LjConfig::cutoff
+         :index: 2
+         :vis: pub
+         :toc: cutoff
+         :layout: [{"type":"name","value":"cutoff"},{"type":"punctuation","value":": "},{"type":"link","value":"f64","target":"f64"}]
+
+         Interaction cutoff distance in Angstrom.
+
+      .. rust:variable:: rgpot_core::lj::LjConfig::switch_width
+         :index: 2
+         :vis: pub
+         :toc: switch_width
+         :layout: [{"type":"name","value":"switch_width"},{"type":"punctuation","value":": "},{"type":"link","value":"f64","target":"f64"}]
+
+         C2 quintic switching window width in Angstrom (``0.0`` disables switching).
+
+      .. rust:variable:: rgpot_core::lj::LjConfig::tail_correction
+         :index: 2
+         :vis: pub
+         :toc: tail_correction
+         :layout: [{"type":"name","value":"tail_correction"},{"type":"punctuation","value":": "},{"type":"link","value":"bool","target":"bool"}]
+
+         Add the isotropic 3D continuum long-range energy and pressure tail
+         correction and leave the pair kernel unshifted.
+
+      .. rubric:: Implementations
+
+
+      .. rust:impl:: rgpot_core::lj::LjConfig
+         :index: -1
+         :vis: pub
+         :layout: [{"type":"keyword","value":"impl"},{"type":"space"},{"type":"link","value":"LjConfig","target":"LjConfig"}]
+         :toc: impl LjConfig
+
+
+         .. rubric:: Functions
+
+
+         .. rust:function:: rgpot_core::lj::LjConfig::from_params
+            :index: -1
+            :vis: pub
+            :layout: [{"type":"keyword","value":"fn"},{"type":"space"},{"type":"name","value":"from_params"},{"type":"punctuation","value":"("},{"type":"name","value":"reader"},{"type":"punctuation","value":": "},{"type":"link","value":"crate","target":"crate"},{"type":"punctuation","value":"::"},{"type":"name","value":"Potentials_capnp"},{"type":"punctuation","value":"::"},{"type":"name","value":"lennard_jones_params"},{"type":"punctuation","value":"::"},{"type":"name","value":"Reader"},{"type":"punctuation","value":"<"},{"type":"lifetime","value":"'_"},{"type":"punctuation","value":">"},{"type":"punctuation","value":")"},{"type":"space"},{"type":"returns"},{"type":"space"},{"type":"link","value":"Result","target":"Result"},{"type":"punctuation","value":"<"},{"type":"link","value":"Self","target":"Self"},{"type":"punctuation","value":", "},{"type":"link","value":"LjConfigError","target":"LjConfigError"},{"type":"punctuation","value":">"}]
+
+            Decode and validate a Cap'n Proto ``LennardJonesParams`` reader.
+
+         .. rust:function:: rgpot_core::lj::LjConfig::from_potential_config
+            :index: -1
+            :vis: pub
+            :layout: [{"type":"keyword","value":"fn"},{"type":"space"},{"type":"name","value":"from_potential_config"},{"type":"punctuation","value":"("},{"type":"name","value":"reader"},{"type":"punctuation","value":": "},{"type":"link","value":"crate","target":"crate"},{"type":"punctuation","value":"::"},{"type":"name","value":"Potentials_capnp"},{"type":"punctuation","value":"::"},{"type":"name","value":"potential_config"},{"type":"punctuation","value":"::"},{"type":"name","value":"Reader"},{"type":"punctuation","value":"<"},{"type":"lifetime","value":"'_"},{"type":"punctuation","value":">"},{"type":"punctuation","value":")"},{"type":"space"},{"type":"returns"},{"type":"space"},{"type":"link","value":"Result","target":"Result"},{"type":"punctuation","value":"<"},{"type":"link","value":"Self","target":"Self"},{"type":"punctuation","value":", "},{"type":"link","value":"LjConfigError","target":"LjConfigError"},{"type":"punctuation","value":">"}]
+
+            Decode and validate the ``lj`` arm of a Cap'n Proto ``PotentialConfig`` reader.
+
+         .. rust:function:: rgpot_core::lj::LjConfig::validate
+            :index: -1
+            :vis: pub
+            :layout: [{"type":"keyword","value":"fn"},{"type":"space"},{"type":"name","value":"validate"},{"type":"punctuation","value":"("},{"type":"operator","value":"&"},{"type":"keyword","value":"self"},{"type":"punctuation","value":")"},{"type":"space"},{"type":"returns"},{"type":"space"},{"type":"link","value":"Result","target":"Result"},{"type":"punctuation","value":"<"},{"type":"punctuation","value":"("},{"type":"punctuation","value":")"},{"type":"punctuation","value":", "},{"type":"link","value":"LjConfigError","target":"LjConfigError"},{"type":"punctuation","value":">"}]
+
+            Check that all parameters satisfy ``LJPot`` invariants.
+
+         .. rust:function:: rgpot_core::lj::LjConfig::with_cutoff
+            :index: -1
+            :vis: pub
+            :layout: [{"type":"keyword","value":"fn"},{"type":"space"},{"type":"name","value":"with_cutoff"},{"type":"punctuation","value":"("},{"type":"keyword","value":"mut"},{"type":"space"},{"type":"keyword","value":"self"},{"type":"punctuation","value":", "},{"type":"name","value":"cutoff"},{"type":"punctuation","value":": "},{"type":"link","value":"f64","target":"f64"},{"type":"punctuation","value":")"},{"type":"space"},{"type":"returns"},{"type":"space"},{"type":"link","value":"Self","target":"Self"}]
+
+            Set the pair cutoff, in Angstrom.
+
+         .. rust:function:: rgpot_core::lj::LjConfig::with_psi
+            :index: -1
+            :vis: pub
+            :layout: [{"type":"keyword","value":"fn"},{"type":"space"},{"type":"name","value":"with_psi"},{"type":"punctuation","value":"("},{"type":"keyword","value":"mut"},{"type":"space"},{"type":"keyword","value":"self"},{"type":"punctuation","value":", "},{"type":"name","value":"psi"},{"type":"punctuation","value":": "},{"type":"link","value":"f64","target":"f64"},{"type":"punctuation","value":")"},{"type":"space"},{"type":"returns"},{"type":"space"},{"type":"link","value":"Self","target":"Self"}]
+
+            Set the zero crossing ``psi``, in Angstrom.
+
+         .. rust:function:: rgpot_core::lj::LjConfig::with_switch_width
+            :index: -1
+            :vis: pub
+            :layout: [{"type":"keyword","value":"fn"},{"type":"space"},{"type":"name","value":"with_switch_width"},{"type":"punctuation","value":"("},{"type":"keyword","value":"mut"},{"type":"space"},{"type":"keyword","value":"self"},{"type":"punctuation","value":", "},{"type":"name","value":"switch_width"},{"type":"punctuation","value":": "},{"type":"link","value":"f64","target":"f64"},{"type":"punctuation","value":")"},{"type":"space"},{"type":"returns"},{"type":"space"},{"type":"link","value":"Self","target":"Self"}]
+
+            Set the width of the switching window below the cutoff, in Angstrom.
+
+         .. rust:function:: rgpot_core::lj::LjConfig::with_tail_correction
+            :index: -1
+            :vis: pub
+            :layout: [{"type":"keyword","value":"fn"},{"type":"space"},{"type":"name","value":"with_tail_correction"},{"type":"punctuation","value":"("},{"type":"keyword","value":"mut"},{"type":"space"},{"type":"keyword","value":"self"},{"type":"punctuation","value":", "},{"type":"name","value":"tail_correction"},{"type":"punctuation","value":": "},{"type":"link","value":"bool","target":"bool"},{"type":"punctuation","value":")"},{"type":"space"},{"type":"returns"},{"type":"space"},{"type":"link","value":"Self","target":"Self"}]
+
+            Turn the continuum tail correction on or off.
+
+         .. rust:function:: rgpot_core::lj::LjConfig::with_u0
+            :index: -1
+            :vis: pub
+            :layout: [{"type":"keyword","value":"fn"},{"type":"space"},{"type":"name","value":"with_u0"},{"type":"punctuation","value":"("},{"type":"keyword","value":"mut"},{"type":"space"},{"type":"keyword","value":"self"},{"type":"punctuation","value":", "},{"type":"name","value":"u0"},{"type":"punctuation","value":": "},{"type":"link","value":"f64","target":"f64"},{"type":"punctuation","value":")"},{"type":"space"},{"type":"returns"},{"type":"space"},{"type":"link","value":"Self","target":"Self"}]
+
+            Set the well depth ``u0``, in eV.
+
+         .. rust:function:: rgpot_core::lj::LjConfig::write_params
+            :index: -1
+            :vis: pub
+            :layout: [{"type":"keyword","value":"fn"},{"type":"space"},{"type":"name","value":"write_params"},{"type":"punctuation","value":"("},{"type":"operator","value":"&"},{"type":"keyword","value":"self"},{"type":"punctuation","value":", "},{"type":"keyword","value":"mut"},{"type":"space"},{"type":"name","value":"builder"},{"type":"punctuation","value":": "},{"type":"link","value":"crate","target":"crate"},{"type":"punctuation","value":"::"},{"type":"name","value":"Potentials_capnp"},{"type":"punctuation","value":"::"},{"type":"name","value":"lennard_jones_params"},{"type":"punctuation","value":"::"},{"type":"name","value":"Builder"},{"type":"punctuation","value":"<"},{"type":"lifetime","value":"'_"},{"type":"punctuation","value":">"},{"type":"punctuation","value":")"},{"type":"space"},{"type":"returns"},{"type":"space"},{"type":"link","value":"Result","target":"Result"},{"type":"punctuation","value":"<"},{"type":"punctuation","value":"("},{"type":"punctuation","value":")"},{"type":"punctuation","value":", "},{"type":"link","value":"LjConfigError","target":"LjConfigError"},{"type":"punctuation","value":">"}]
+
+            Populate a Cap'n Proto ``LennardJonesParams`` builder after validating.
+
+         .. rust:function:: rgpot_core::lj::LjConfig::write_potential_config
+            :index: -1
+            :vis: pub
+            :layout: [{"type":"keyword","value":"fn"},{"type":"space"},{"type":"name","value":"write_potential_config"},{"type":"punctuation","value":"("},{"type":"operator","value":"&"},{"type":"keyword","value":"self"},{"type":"punctuation","value":", "},{"type":"name","value":"builder"},{"type":"punctuation","value":": "},{"type":"link","value":"crate","target":"crate"},{"type":"punctuation","value":"::"},{"type":"name","value":"Potentials_capnp"},{"type":"punctuation","value":"::"},{"type":"name","value":"potential_config"},{"type":"punctuation","value":"::"},{"type":"name","value":"Builder"},{"type":"punctuation","value":"<"},{"type":"lifetime","value":"'_"},{"type":"punctuation","value":">"},{"type":"punctuation","value":")"},{"type":"space"},{"type":"returns"},{"type":"space"},{"type":"link","value":"Result","target":"Result"},{"type":"punctuation","value":"<"},{"type":"punctuation","value":"("},{"type":"punctuation","value":")"},{"type":"punctuation","value":", "},{"type":"link","value":"LjConfigError","target":"LjConfigError"},{"type":"punctuation","value":">"}]
+
+            Populate the ``lj`` arm of a Cap'n Proto ``PotentialConfig`` builder after validating.
+
+      .. rubric:: Traits implemented
+
+
+      .. rust:impl:: rgpot_core::lj::LjConfig::Default
+         :index: -1
+         :vis: pub
+         :layout: [{"type":"keyword","value":"impl"},{"type":"space"},{"type":"link","value":"Default","target":"Default"},{"type":"space"},{"type":"keyword","value":"for"},{"type":"space"},{"type":"link","value":"LjConfig","target":"LjConfig"}]
+         :toc: impl Default for LjConfig
+

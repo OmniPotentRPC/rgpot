@@ -12,7 +12,7 @@ class rgpot::OpenMMSession
 Overview
 ~~~~~~~~
 
-In-process OpenMM projected-BAOAB and Verlet NVE session. :ref:`More...<details-classrgpot_1_1_open_m_m_session>`
+In-process OpenMM projected-BAOAB and velocity Verlet NVE session. :ref:`More...<details-classrgpot_1_1_open_m_m_session>`
 
 
 .. ref-code-block:: cpp
@@ -40,7 +40,7 @@ In-process OpenMM projected-BAOAB and Verlet NVE session. :ref:`More...<details-
 		size_t :target:`numParticles<doxid-classrgpot_1_1_open_m_m_session_1ac5a618c36551b188085b986d234a7e88>`() const;
 		std::vector<double> :target:`masses<doxid-classrgpot_1_1_open_m_m_session_1aa1a772719977f052358fa282304a5a07>`() const;
 		void :target:`setPositions<doxid-classrgpot_1_1_open_m_m_session_1a3e2627088f4f1268de7a76207d177578>`(const std::vector<OpenMM::Vec3>& positions);
-		void :target:`setVelocities<doxid-classrgpot_1_1_open_m_m_session_1a8d1e2395267df3de69c0a42068cdaa95>`(const std::vector<OpenMM::Vec3>& velocities);
+		void :ref:`setVelocities<doxid-classrgpot_1_1_open_m_m_session_1a8d1e2395267df3de69c0a42068cdaa95>`(const std::vector<OpenMM::Vec3>& velocities);
 		void :ref:`stepNVE<doxid-classrgpot_1_1_open_m_m_session_1a1c5ad3ea4fdd796700b8adfaa2209d79>`(int steps);
 		void :ref:`stepNVE<doxid-classrgpot_1_1_open_m_m_session_1a0c06eeef874299b4aa0f9257cf75fa3a>`(double time_step, size_t steps);
 		uint64_t :ref:`stepLangevin<doxid-classrgpot_1_1_open_m_m_session_1a89e283e24bf857ac71db6e6788d4bfc4>`(double kT, double friction, double time_step, const std::vector<OpenMM::Vec3>& plane_point, const std::vector<OpenMM::Vec3>& plane_normal, const std::vector<std::vector<OpenMM::Vec3>>& wall_points, const std::vector<std::vector<OpenMM::Vec3>>& wall_normals, size_t steps, uint64_t seed);
@@ -57,12 +57,22 @@ In-process OpenMM projected-BAOAB and Verlet NVE session. :ref:`More...<details-
 Detailed Documentation
 ~~~~~~~~~~~~~~~~~~~~~~
 
-In-process OpenMM projected-BAOAB and Verlet NVE session.
+In-process OpenMM projected-BAOAB and velocity Verlet NVE session.
 
-Langevin steps run the shared :ref:`md::ProjectedLangevin <doxid-classrgpot_1_1md_1_1_projected_langevin>` driver on the OpenMM Context: BAOAB splitting on a full 3N-dimensional hyperplane in Cartesian coordinates using the inverse-mass metric (equivalent to Euclidean projection in mass-weighted coordinates). The first force of a call is evaluated on the hyperplane, not at the positions the caller left. Optional planar hard walls reflect positions and velocities specularly on both half-drifts, as often as the drift needs, and return the total number of reflections. The distance constraints of the System hold in every Langevin step together with the hyperplane; a System with virtual sites is refused.
+Langevin steps run the shared :ref:`md::ProjectedLangevin <doxid-classrgpot_1_1md_1_1_projected_langevin>` driver on the OpenMM Context: BAOAB splitting on a full 3N-dimensional hyperplane in Cartesian coordinates using the inverse-mass metric (equivalent to Euclidean projection in mass-weighted coordinates). The first force of a call is evaluated on the hyperplane, not at the positions the caller left. Optional planar hard walls reflect positions and velocities specularly on both half-drifts, as often as the drift needs, and return the total number of reflections. The distance constraints of the System hold in every Langevin step together with the hyperplane; a System with virtual sites is refused, and so is one that carries a barostat, an AndersenThermostat or a CMMotionRemover, which change the box or the velocities during a run.
 
 Methods
 -------
+
+.. index:: pair: function; setVelocities
+.. _doxid-classrgpot_1_1_open_m_m_session_1a8d1e2395267df3de69c0a42068cdaa95:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	void setVelocities(const std::vector<OpenMM::Vec3>& velocities)
+
+Set the velocities at the time of the positions. :ref:`state() <doxid-classrgpot_1_1_open_m_m_session_1a0f2e602ee7d583696753774692c25e2b>` returns them so, and the kinetic energy is theirs.
 
 .. index:: pair: function; stepNVE
 .. _doxid-classrgpot_1_1_open_m_m_session_1a1c5ad3ea4fdd796700b8adfaa2209d79:
@@ -72,7 +82,7 @@ Methods
 
 	void stepNVE(int steps)
 
-Advance unconstrained NVE Verlet dynamics using the configured step size.
+Advance NVE velocity Verlet dynamics with the configured step size. Only the distance constraints of the System hold.
 
 .. index:: pair: function; stepNVE
 .. _doxid-classrgpot_1_1_open_m_m_session_1a0c06eeef874299b4aa0f9257cf75fa3a:
@@ -82,7 +92,7 @@ Advance unconstrained NVE Verlet dynamics using the configured step size.
 
 	void stepNVE(double time_step, size_t steps)
 
-Advance unconstrained NVE Verlet dynamics with an explicit time step (ps).
+Advance NVE velocity Verlet dynamics with an explicit time step (ps).
 
 .. index:: pair: function; stepLangevin
 .. _doxid-classrgpot_1_1_open_m_m_session_1a89e283e24bf857ac71db6e6788d4bfc4:
@@ -154,7 +164,7 @@ Read the positions and box vectors from the Context without forces.
 
 	void setPeriodicBox(const std::array<double, 9>& box)
 
-Set the box vectors (a, b, c as rows, nanometres) on the Context.
+Set the box vectors (a, b, c as rows, nanometres) on the Context. The platform Reference refuses a slanted cell for a periodic System.
 
 .. index:: pair: function; initialize
 .. _doxid-classrgpot_1_1_open_m_m_session_1afadc451f25860c2ba64fa3e5a506b194:

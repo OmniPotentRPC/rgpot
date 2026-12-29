@@ -23,7 +23,18 @@ Overview
 		std::string :ref:`name<doxid-structrgpot_1_1engine_1_1_builtin_1a6cfb820d4f6722fd4775d51f4ae69a49>`;
 		std::string :ref:`library<doxid-structrgpot_1_1engine_1_1_builtin_1ada211a5058506b1429e3a4f305a64c69>`;
 		std::optional<:ref:`rgpot::XTBConfig<doxid-structrgpot_1_1_x_t_b_config>`> :ref:`xtb<doxid-structrgpot_1_1engine_1_1_builtin_1a5d39bcaf165d1f9512ae424eab86ea87>`;
+		std::optional<:ref:`rgpot::LJConfig<doxid-structrgpot_1_1_l_j_config>`> :ref:`lj<doxid-structrgpot_1_1engine_1_1_builtin_1a57a9011a4957f28988cec74f2946849f>`;
+		std::optional<:ref:`rgpot::LJClusterConfig<doxid-structrgpot_1_1_l_j_cluster_config>`> :ref:`ljcluster<doxid-structrgpot_1_1engine_1_1_builtin_1afccb609ea326cea2aa8ad892e7156886>`;
 		std::optional<:ref:`rgpot::MullerBrownConfig<doxid-structrgpot_1_1_muller_brown_config>`> :ref:`mullerBrown<doxid-structrgpot_1_1engine_1_1_builtin_1a1fd06736654c994acdaf0bab76204c98>`;
+		std::optional<:ref:`rgpot::MorseConfig<doxid-structrgpot_1_1_morse_config>`> :ref:`morse<doxid-structrgpot_1_1engine_1_1_builtin_1a2e7899fcc46d2e3d695acac5a7598f7e>`;
+		std::optional<:ref:`rgpot::ZBLConfig<doxid-structrgpot_1_1_z_b_l_config>`> :ref:`zbl<doxid-structrgpot_1_1engine_1_1_builtin_1a8fa0b07f67d50c60279022f251ef4695>`;
+		std::optional<:ref:`rgpot::MOPACPot::Config<doxid-structrgpot_1_1_m_o_p_a_c_pot_1_1_config>`> :ref:`mopac<doxid-structrgpot_1_1engine_1_1_builtin_1a863efb5311ac2e990faf9e0f385b1c93>`;
+		::PotentialConfig::Which :target:`arm<doxid-structrgpot_1_1engine_1_1_builtin_1ae806ab9252226e2d330c7481792c1f13>` = ::PotentialConfig::NONE;
+		std::string :ref:`armName<doxid-structrgpot_1_1engine_1_1_builtin_1aa78348c0b0b4533309a593ec3963f7c5>`;
+
+		// methods
+	
+		void :ref:`expectArm<doxid-structrgpot_1_1engine_1_1_builtin_1a6ed6ef487c8f8a61188a845448f794c2>`(::PotentialConfig::Which wanted, const std::string& potential) const;
 	};
 .. _details-structrgpot_1_1engine_1_1_builtin:
 
@@ -65,6 +76,26 @@ Optional explicit engine library path.
 
 Present for the XTB config arm.
 
+.. index:: pair: variable; lj
+.. _doxid-structrgpot_1_1engine_1_1_builtin_1a57a9011a4957f28988cec74f2946849f:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	std::optional<:ref:`rgpot::LJConfig<doxid-structrgpot_1_1_l_j_config>`> lj
+
+Present for the LJ config arm on "lj".
+
+.. index:: pair: variable; ljcluster
+.. _doxid-structrgpot_1_1engine_1_1_builtin_1afccb609ea326cea2aa8ad892e7156886:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	std::optional<:ref:`rgpot::LJClusterConfig<doxid-structrgpot_1_1_l_j_cluster_config>`> ljcluster
+
+Present for the LJ config arm on "ljcluster".
+
 .. index:: pair: variable; mullerBrown
 .. _doxid-structrgpot_1_1engine_1_1_builtin_1a1fd06736654c994acdaf0bab76204c98:
 
@@ -74,4 +105,57 @@ Present for the XTB config arm.
 	std::optional<:ref:`rgpot::MullerBrownConfig<doxid-structrgpot_1_1_muller_brown_config>`> mullerBrown
 
 Present for the Muller-Brown config arm. Empty lists keep the published defaults carried by :ref:`MullerBrownConfig <doxid-structrgpot_1_1_muller_brown_config>`.
+
+.. index:: pair: variable; morse
+.. _doxid-structrgpot_1_1engine_1_1_builtin_1a2e7899fcc46d2e3d695acac5a7598f7e:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	std::optional<:ref:`rgpot::MorseConfig<doxid-structrgpot_1_1_morse_config>`> morse
+
+Present for the Morse config arm.
+
+.. index:: pair: variable; zbl
+.. _doxid-structrgpot_1_1engine_1_1_builtin_1a8fa0b07f67d50c60279022f251ef4695:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	std::optional<:ref:`rgpot::ZBLConfig<doxid-structrgpot_1_1_z_b_l_config>`> zbl
+
+Present for the ZBL config arm.
+
+.. index:: pair: variable; mopac
+.. _doxid-structrgpot_1_1engine_1_1_builtin_1a863efb5311ac2e990faf9e0f385b1c93:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	std::optional<:ref:`rgpot::MOPACPot::Config<doxid-structrgpot_1_1_m_o_p_a_c_pot_1_1_config>`> mopac
+
+Present for the MOPAC config arm.
+
+.. index:: pair: variable; armName
+.. _doxid-structrgpot_1_1engine_1_1_builtin_1aa78348c0b0b4533309a593ec3963f7c5:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	std::string armName
+
+Schema name of ``arm``.
+
+Methods
+-------
+
+.. index:: pair: function; expectArm
+.. _doxid-structrgpot_1_1engine_1_1_builtin_1a6ed6ef487c8f8a61188a845448f794c2:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	void expectArm(::PotentialConfig::Which wanted, const std::string& potential) const
+
+Throws std::invalid_argument when the message has a config arm other than ``wanted``. NONE takes no arm at all.
 

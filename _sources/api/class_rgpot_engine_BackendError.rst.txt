@@ -1,0 +1,27 @@
+.. index:: pair: class; rgpot::engine::BackendError
+.. _doxid-classrgpot_1_1engine_1_1_backend_error:
+
+class rgpot::engine::BackendError
+=================================
+
+.. toctree::
+	:hidden:
+
+A backend failure whose C ABI return code is part of the failure, rather than inferred from its diagnostic text.
+
+
+.. ref-code-block:: cpp
+	:class: doxyrest-overview-code-block
+
+	#include <EngineError.hpp>
+	
+	class BackendError: public std::runtime_error {
+	public:
+		// construction
+	
+		:target:`BackendError<doxid-classrgpot_1_1engine_1_1_backend_error_1ae3bde7623924ceb5928d8b4423c3d8ea>`(int code, const std::string& message);
+
+		// methods
+	
+		int :target:`code<doxid-classrgpot_1_1engine_1_1_backend_error_1af98ef5bbf759591acb5d50d044bc35ff>`() const;
+	};

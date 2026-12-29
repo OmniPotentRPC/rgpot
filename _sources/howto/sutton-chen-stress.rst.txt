@@ -1,3 +1,5 @@
+.. Written by meerkat from sutton-chen-stress.org
+
 
 
 Read the stress of a periodic Sutton-Chen cell
@@ -15,8 +17,10 @@ Set up the potential
 ~~~~~~~~~~~~~~~~~~~~
 
 Start from a parameter row and make it periodic.
-Keep the cutoff under half the smallest face spacing of the cell, since periodic
-evaluation keeps one image of each partner.
+Periodic evaluation sums every image within the cutoff, so the cutoff may exceed
+the cell.
+While it stays under half the smallest face spacing of the cell, one image of
+each partner is that sum, and the call uses the stored neighbour list.
 A periodic configuration with a cutoff that is not positive makes the
 constructor throw ``std::invalid_argument``.
 
@@ -61,8 +65,9 @@ Call forceImpl and read the tensor
 
 A potential's call operator returns energy, forces and variance only.
 Call ``forceImpl`` with a ``ForceOut`` and a ``ForceInput`` that requests the stress.
-A periodic call whose box has a non-positive diagonal entry throws
+A periodic call without a box, or with box vectors in one plane, throws
 ``std::invalid_argument``.
+One or two rows of zeros leave those axes open.
 
 .. code:: cpp
 

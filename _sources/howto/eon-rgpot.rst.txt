@@ -1,3 +1,5 @@
+.. Written by meerkat from eon-rgpot.org
+
 
 
 eOn Potentials Over rgpot
@@ -52,7 +54,7 @@ Operator Cheatsheet (rgpot side)
 --------------------------------
 
 ``potserv <port> <PotentialType>`` selects the backend.
-Every build accepts ``LJ``, ``LJCluster``, ``Morse``, ``ZBL``, ``Composite``, ``D2``,
+Every build accepts ``LJ``, ``LJCluster``, ``Morse``, ``ZBL``, ``QSC``, ``Composite``, ``D2``,
 ``D2Cpmd``, ``NWChem``, ``NWChem:basis[:theory[:xc]]`` and ``CPMD``.
 A Fortran build also accepts ``CuH2``.
 The remaining names are present only when that backend was compiled in:

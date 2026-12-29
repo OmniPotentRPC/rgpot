@@ -1,0 +1,23 @@
+.. index:: pair: struct; rgpot::ORCAPot::State
+.. _doxid-structrgpot_1_1_o_r_c_a_pot_1_1_state:
+
+struct rgpot::ORCAPot::State
+============================
+
+.. toctree::
+	:hidden:
+
+
+
+
+.. ref-code-block:: cpp
+	:class: doxyrest-overview-code-block
+
+	
+	struct State {
+		// fields
+	
+		std::string :target:`real_executable<doxid-structrgpot_1_1_o_r_c_a_pot_1_1_state_1a0d65d4dde8256bb90a5bf8de9a6c8a85>`;
+		uint64_t :target:`executable_stamp<doxid-structrgpot_1_1_o_r_c_a_pot_1_1_state_1a6879056dbb8e7aa5e689dec5e076acea>` = 0;
+		std::vector<int> :target:`guess_numbers<doxid-structrgpot_1_1_o_r_c_a_pot_1_1_state_1abde4ea173465fed6c519859e4d4d92a3>`;
+	};

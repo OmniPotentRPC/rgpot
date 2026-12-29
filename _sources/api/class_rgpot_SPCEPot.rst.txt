@@ -12,7 +12,7 @@ class rgpot::SPCEPot
 Overview
 ~~~~~~~~
 
-Flexible SPC/E with the CCL intramolecular term. Same atom order as TIP4P. :ref:`More...<details-classrgpot_1_1_s_p_c_e_pot>`
+Flexible SPC/E with the CCL intramolecular term. :ref:`More...<details-classrgpot_1_1_s_p_c_e_pot>`
 
 
 .. ref-code-block:: cpp
@@ -46,7 +46,7 @@ Flexible SPC/E with the CCL intramolecular term. Same atom order as TIP4P. :ref:
 Detailed Documentation
 ~~~~~~~~~~~~~~~~~~~~~~
 
-Flexible SPC/E with the CCL intramolecular term. Same atom order as TIP4P.
+Flexible SPC/E with the CCL intramolecular term. The atom order and its check are those of TIP4P.
 
 Methods
 -------

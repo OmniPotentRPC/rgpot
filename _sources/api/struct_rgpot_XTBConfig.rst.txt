@@ -28,6 +28,7 @@ Overview
 		int :ref:`uhf<doxid-structrgpot_1_1_x_t_b_config_1a72424ea20e42123cae849a1ce4a392db>` = 0;
 		double :ref:`warm_move<doxid-structrgpot_1_1_x_t_b_config_1a77d9b5f2284813a43156e3ce6fcecf5c>` = 1.0;
 		double :ref:`warm_min_gap<doxid-structrgpot_1_1_x_t_b_config_1a8530905fb719d37812e15b97502f5975>` = 1.0;
+		bool :ref:`scc_rescue<doxid-structrgpot_1_1_x_t_b_config_1a3cea80628fc099b983004cd6d67fe0e9>` = true;
 	};
 .. _details-structrgpot_1_1_x_t_b_config:
 
@@ -68,4 +69,14 @@ Largest atom move, in Angstrom, that still reuses the previous SCC wavefunction 
 	double warm_min_gap = 1.0
 
 Smallest HOMO-LUMO gap, in eV, at which the previous SCC wavefunction is still the next guess. Below it the GFN SCC can have several self-consistent solutions, and a carried-over guess can land on a different one than xtb's own guess. Such a geometry is solved from xtb's guess, so the energy does not depend on the call history. Zero or a negative value reuses the wavefunction at any gap.
+
+.. index:: pair: variable; scc_rescue
+.. _doxid-structrgpot_1_1_x_t_b_config_1a3cea80628fc099b983004cd6d67fe0e9:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	bool scc_rescue = true
+
+Retry an SCC that does not converge with a smeared occupation at 1000, 3000 and 5000 K, then cool back to the configured temperature. A rescued call reports ``:ref:`eval_flags::SccRescued <doxid-_eval_flags_8hpp_1aa235e22c83f16d5774c96d1faeedd0fa>```. False makes such a call throw ``:ref:`SccNotConverged <doxid-classrgpot_1_1_scc_not_converged>```, and the first attempt then gets the whole iteration budget.
 

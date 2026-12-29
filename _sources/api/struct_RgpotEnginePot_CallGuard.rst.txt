@@ -7,7 +7,7 @@ struct RgpotEnginePot::CallGuard
 .. toctree::
 	:hidden:
 
-Holds the locks the backend's reentrancy asks for.
+Holds the locks the backend's reentrancy asks for. Take it only after SoftGilRelease: a thread that blocks here holding the GIL would keep the owner from taking the GIL back when its call returns.
 
 
 .. ref-code-block:: cpp

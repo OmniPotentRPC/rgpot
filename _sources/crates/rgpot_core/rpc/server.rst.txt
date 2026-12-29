@@ -57,6 +57,10 @@
       :used_name: Runtime
 
 
+   .. rust:use:: rgpot_core::hessian::rgpot_hessian_scheme_t
+      :used_name: rgpot_hessian_scheme_t
+
+
    .. rust:use:: rgpot_core::hvp::rgpot_hvp_scheme_t
       :used_name: rgpot_hvp_scheme_t
 
@@ -73,12 +77,28 @@
       :used_name: rgpot_potential_t
 
 
+   .. rust:use:: rgpot_core::rpc::schema::capabilities::Operation
+      :used_name: Operation
+
+
    .. rust:use:: rgpot_core::rpc::schema::potential
       :used_name: potential
 
 
+   .. rust:use:: rgpot_core::rpc::units::RequestUnits
+      :used_name: RequestUnits
+
+
+   .. rust:use:: rgpot_core::status::last_error_message
+      :used_name: last_error_message
+
+
    .. rust:use:: rgpot_core::status::rgpot_status_t
       :used_name: rgpot_status_t
+
+
+   .. rust:use:: rgpot_core::status::set_last_error
+      :used_name: set_last_error
 
 
    .. rust:use:: rgpot_core::tensor::copy_f64_tensor
@@ -129,6 +149,11 @@
       or whose ``box`` does not hold 9 values, fails without calling the
       callback.  A successful callback whose forces tensor is not 3 doubles
       per atom on the CPU also fails the request.
+      
+      The callback computes in Angstrom and eV.  A request that names other
+      units in ``lengthUnit`` or ``energyUnit`` is converted on the way in and its
+      answer on the way out; a unit the server cannot convert fails the request
+      without calling the callback.
       
       **Safety**
       ``pot`` must be a valid pointer obtained from ``rgpot_potential_new``.

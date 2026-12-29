@@ -1,0 +1,76 @@
+=============
+``mod error``
+=============
+
+
+.. rust:module:: rgpot_core::error
+   :index: 0
+   :vis: pub
+
+   Crate-level errors for safe Rust entry points.
+
+   .. rust:use:: rgpot_core::error
+      :used_name: self
+
+
+   .. rust:use:: rgpot_core
+      :used_name: crate
+
+
+   .. rust:use:: std::fmt
+      :used_name: fmt
+
+
+   .. rust:use:: rgpot_core::eam_table::EamTableError
+      :used_name: EamTableError
+
+
+   .. rubric:: Enums
+
+
+   .. rust:enum:: rgpot_core::error::RgpotError
+      :index: 1
+      :vis: pub
+      :layout: [{"type":"keyword","value":"enum"},{"type":"space"},{"type":"name","value":"RgpotError"}]
+
+      Errors returned by high-level Rust constructors.
+
+      .. rust:struct:: rgpot_core::error::RgpotError::EamTable
+         :index: 2
+         :vis: pub
+         :toc: EamTable
+         :layout: [{"type":"name","value":"EamTable"},{"type":"punctuation","value":"("},{"type":"link","value":"EamTableError","target":"EamTableError"},{"type":"punctuation","value":")"}]
+
+         The EAM table input could not be parsed or evaluated.
+
+      .. rust:struct:: rgpot_core::error::RgpotError::Unsupported
+         :index: 2
+         :vis: pub
+         :toc: Unsupported
+         :layout: [{"type":"name","value":"Unsupported"},{"type":"punctuation","value":"("},{"type":"link","value":"String","target":"String"},{"type":"punctuation","value":")"}]
+
+         An argument is currently unsupported by this constructor.
+
+      .. rubric:: Traits implemented
+
+
+      .. rust:impl:: rgpot_core::error::RgpotError::Display
+         :index: -1
+         :vis: pub
+         :layout: [{"type":"keyword","value":"impl"},{"type":"space"},{"type":"link","value":"fmt","target":"fmt"},{"type":"punctuation","value":"::"},{"type":"name","value":"Display"},{"type":"space"},{"type":"keyword","value":"for"},{"type":"space"},{"type":"link","value":"RgpotError","target":"RgpotError"}]
+         :toc: impl Display for RgpotError
+
+
+      .. rust:impl:: rgpot_core::error::RgpotError::Error
+         :index: -1
+         :vis: pub
+         :layout: [{"type":"keyword","value":"impl"},{"type":"space"},{"type":"link","value":"std","target":"std"},{"type":"punctuation","value":"::"},{"type":"name","value":"error"},{"type":"punctuation","value":"::"},{"type":"name","value":"Error"},{"type":"space"},{"type":"keyword","value":"for"},{"type":"space"},{"type":"link","value":"RgpotError","target":"RgpotError"}]
+         :toc: impl Error for RgpotError
+
+
+      .. rust:impl:: rgpot_core::error::RgpotError::From
+         :index: -1
+         :vis: pub
+         :layout: [{"type":"keyword","value":"impl"},{"type":"space"},{"type":"link","value":"From","target":"From"},{"type":"punctuation","value":"<"},{"type":"link","value":"EamTableError","target":"EamTableError"},{"type":"punctuation","value":">"},{"type":"space"},{"type":"keyword","value":"for"},{"type":"space"},{"type":"link","value":"RgpotError","target":"RgpotError"}]
+         :toc: impl From for RgpotError
+

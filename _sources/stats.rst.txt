@@ -1,14 +1,14 @@
+.. Written by meerkat from stats.org
+
 ===========================
 Usage & Adoption Statistics
 ===========================
 
 
-.. contents::
-
 Public, aggregate adoption and distribution metrics for ``rgpot`` are refreshed
 automatically each week from public registry and scholarly APIs.
 Machine-readable snapshot (including longitudinal history):
-`stats.json <https://rgpot.rgoswami.me/_static/stats.json>`_.
+`stats.json <https://rgpot.rgoswami.me/_static/stats.json>`__.
 
 .. note::
 
@@ -41,31 +41,31 @@ Machine-readable snapshot (including longitudinal history):
 
    Cumulative tracked downloads as of 2026-12-28 UTC (updated weekly via GitHub Actions).
 
-1 Package Registries & Releases
--------------------------------
+Package Registries & Releases
+-----------------------------
 
 .. table::
 
-    +----------------------------------------------------------------------+---------------------------------+------------+-----------------+---------------------------+
-    | Channel                                                              | Package / Artifact              | Latest     | Total Downloads | Recent / Notes            |
-    +======================================================================+=================================+============+=================+===========================+
-    | `crates.io <https://crates.io/crates/rgpot-core>`_                   | ``rgpot-core``                  | ``4.0.0``  | 23,918          | 21,198 (90d), 25 versions |
-    +----------------------------------------------------------------------+---------------------------------+------------+-----------------+---------------------------+
-    | `PyPI <https://pypi.org/project/rgpot/>`_                            | ``rgpot``                       | ``3.7.1``  | 7,315           | 1,620 (30d), 21 releases  |
-    +----------------------------------------------------------------------+---------------------------------+------------+-----------------+---------------------------+
-    | `GitHub Releases <https://github.com/OmniPotentRPC/rgpot/releases>`_ | ``Release assets & installers`` | ``v4.0.0`` | 0               | 30 tagged releases        |
-    +----------------------------------------------------------------------+---------------------------------+------------+-----------------+---------------------------+
+    +-----------------------------------------------------------------------+---------------------------------+------------+-----------------+---------------------------+
+    | Channel                                                               | Package / Artifact              | Latest     | Total Downloads | Recent / Notes            |
+    +=======================================================================+=================================+============+=================+===========================+
+    | `crates.io <https://crates.io/crates/rgpot-core>`__                   | ``rgpot-core``                  | ``4.0.0``  | 23,918          | 21,198 (90d), 25 versions |
+    +-----------------------------------------------------------------------+---------------------------------+------------+-----------------+---------------------------+
+    | `PyPI <https://pypi.org/project/rgpot/>`__                            | ``rgpot``                       | ``3.7.1``  | 7,315           | 1,620 (30d), 21 releases  |
+    +-----------------------------------------------------------------------+---------------------------------+------------+-----------------+---------------------------+
+    | `GitHub Releases <https://github.com/OmniPotentRPC/rgpot/releases>`__ | ``Release assets & installers`` | ``v4.0.0`` | 0               | 30 tagged releases        |
+    +-----------------------------------------------------------------------+---------------------------------+------------+-----------------+---------------------------+
 
-2 Documentation Traffic
------------------------
+Documentation Traffic
+---------------------
 
 Documentation pages on ``rgpot.rgoswami.me`` use cookieless, privacy-respecting
-`Antics <https://antics.turtletech.us/>`_ analytics.
+`Antics <https://antics.turtletech.us/>`__ analytics.
 View the live read-only public dashboard:
-`Antics public dashboard <https://antics.turtletech.us>`_.
+`Antics public dashboard <https://antics.turtletech.us>`__.
 
-3 Updating These Statistics
----------------------------
+Updating These Statistics
+-------------------------
 
 This page and
 ``docs/source/_static/stats.json`` are regenerated automatically each week by ``.github/workflows/update_stats.yml``

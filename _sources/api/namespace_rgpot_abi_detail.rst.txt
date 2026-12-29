@@ -9,6 +9,7 @@ namespace rgpot::abi::detail
 
 	struct_rgpot_abi_detail_Fold.rst
 	struct_rgpot_abi_detail_LayoutProbe.rst
+	struct_rgpot_abi_detail_RealpathFree.rst
 
 
 
@@ -23,6 +24,7 @@ namespace rgpot::abi::detail
 
 	struct :ref:`Fold<doxid-structrgpot_1_1abi_1_1detail_1_1_fold>`;
 	struct :ref:`LayoutProbe<doxid-structrgpot_1_1abi_1_1detail_1_1_layout_probe>`;
+	struct :ref:`RealpathFree<doxid-structrgpot_1_1abi_1_1detail_1_1_realpath_free>`;
 
 	// global functions
 

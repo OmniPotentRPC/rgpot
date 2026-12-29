@@ -1,0 +1,11 @@
+.. index:: pair: struct; rgpot::QSCPot::SharedTable
+.. _doxid-structrgpot_1_1_q_s_c_pot_1_1_shared_table:
+
+struct rgpot::QSCPot::SharedTable
+=================================
+
+.. toctree::
+	:hidden:
+
+
+

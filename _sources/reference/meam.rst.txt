@@ -1,3 +1,5 @@
+.. Written by meerkat from meam.org
+
 
 
 Modified embedded-atom method
@@ -24,7 +26,7 @@ The energy is
     rhobar = rho0 G(Gamma) / rho_ref
     Gamma = (t1 rho1 + t2 rho2 + t3 rho3) / rho0^2
 
-rho\ :sub:`ref`\ is the background density of the element's reference structure. rho0 to
+rho\_ref is the background density of the element's reference structure. rho0 to
 rho3 are the partial densities of the paper, built from the radially screened
 neighbours of atom i.
 ``ialloy`` (0, 1 or 2) sets how the t weights average over species, and
@@ -34,7 +36,7 @@ Values 0 and 4 give sqrt(1 + Gamma) with the ``gsmooth_factor`` smoothing, 1 giv
 exp(Gamma / 2), 3 a logistic form and -5 a signed square root.
 ``ibar`` 2 is not defined and the constructor of ``MEAMModel`` throws for it.
 
-S\ :sub:`ij`\ is the product of the radial cutoff of r\ :sub:`ij`\, with width ``delr``, and the
+S\_ij is the product of the radial cutoff of r\_ij, with width ``delr``, and the
 many-body screening of every third atom k.
 The screening of k is the ellipse construction of the paper, between ``Cmin`` and
 ``Cmax`` of the triple (i, j, k).
@@ -103,7 +105,7 @@ Calls
 cell volume is positive, the Cauchy stress of ``stress.hpp``.
 The convention is that of ``LJPot``: the stress is dE/d(epsilon) / V for the
 strain that sends every position and every cell row r to r (I + epsilon), in
-eV/Angstrom\ :sup:`3`\.
+eV/Angstrom^3.
 A compressed cell has negative diagonal entries, and the LAMMPS virial W is
 -sigma V.
 
@@ -115,7 +117,7 @@ the model.
 ``forceImpl`` throws ``std::invalid_argument`` for a singular cell and for a cell so
 thin that the image count would be unreasonable.
 The bound is 1 for ``Cmax`` below 2, since the ellipse then never reaches past
-r\ :sub:`ik`\ = r\ :sub:`ij`\, and Cmax\ :sup:`2`\ / (4 (Cmax - 1)) from 2 up.
+r\_ik = r\_ij, and Cmax^2 / (4 (Cmax - 1)) from 2 up.
 LAMMPS applies the second form to every ``Cmax``, which agrees from 2 up, is
 looser below 2, and diverges at ``Cmax`` = 1.
 With ``periodic`` false the box is ignored and the atoms are a cluster.
@@ -239,7 +241,7 @@ Inputs
 
 Units
     positions and ``box`` in Angstrom.
-    Energy in eV, forces in eV/Angstrom, stress in eV/Angstrom\ :sup:`3`\.
+    Energy in eV, forces in eV/Angstrom, stress in eV/Angstrom^3.
 
 Outputs
     one energy, 3 ``natoms`` forces, and when the stress pointer is not

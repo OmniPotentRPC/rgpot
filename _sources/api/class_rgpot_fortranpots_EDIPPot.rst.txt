@@ -10,15 +10,20 @@ class rgpot::fortranpots::EDIPPot
 Overview
 ~~~~~~~~
 
-
+Environment-dependent interatomic potential for silicon (PotType::EDIP). :ref:`More...<details-classrgpot_1_1fortranpots_1_1_e_d_i_p_pot>`
 
 
 .. ref-code-block:: cpp
 	:class: doxyrest-overview-code-block
 
+	#include <FortranPots.hpp>
 	
 	class EDIPPot: public rgpot::Potential< EDIPPot > {
 	public:
+		// fields
+	
+		static double :ref:`kRange<doxid-classrgpot_1_1fortranpots_1_1_e_d_i_p_pot_1a49910ea812300411f406dfd9f2883b11>` = 3.1213820;
+
 		// construction
 	
 		:target:`EDIPPot<doxid-classrgpot_1_1fortranpots_1_1_e_d_i_p_pot_1ad6e9e7fb7f7ae925bb510c042972e8b8>`();
@@ -26,17 +31,42 @@ Overview
 		// methods
 	
 		void :target:`forceImpl<doxid-classrgpot_1_1fortranpots_1_1_e_d_i_p_pot_1aee6a4b324c7b5b9e179bbb99c48d86f8>`(const :ref:`ForceInput<doxid-structrgpot_1_1_force_input>`& in, :ref:`ForceOut<doxid-structrgpot_1_1_force_out>`* out) const;
+		void :ref:`forceBatchImpl<doxid-classrgpot_1_1fortranpots_1_1_e_d_i_p_pot_1a2996b9f2a466817571cbbd5dfb092d10>`(const :ref:`ForceBatch<doxid-structrgpot_1_1_force_batch>`& batch) const;
 		virtual :ref:`PotCaps<doxid-structrgpot_1_1_pot_caps>` :ref:`caps<doxid-classrgpot_1_1fortranpots_1_1_e_d_i_p_pot_1a7cbd62ed4e9226e5aed19a692a804cc3>`() const;
+		virtual uint64_t :ref:`paramsKey<doxid-classrgpot_1_1fortranpots_1_1_e_d_i_p_pot_1a22f91fbf273e3f2c6dc5bfd9f93443cd>`() const;
 	};
 .. _details-classrgpot_1_1fortranpots_1_1_e_d_i_p_pot:
 
 Detailed Documentation
 ~~~~~~~~~~~~~~~~~~~~~~
 
+Environment-dependent interatomic potential for silicon (PotType::EDIP). When :ref:`ForceInput::compute_stress <doxid-structrgpot_1_1_force_input_1ac9f939ca4e54b0ce8e5f62dd2e75dbac>` is set, the call publishes the Cauchy stress sigma = (1/V) dE/dε in eV/Angstrom^3, the convention of :ref:`stress.hpp <doxid-stress_8hpp_source>`. A force-only call leaves has_stress at 0.
 
+Fields
+------
+
+.. index:: pair: variable; kRange
+.. _doxid-classrgpot_1_1fortranpots_1_1_e_d_i_p_pot_1a49910ea812300411f406dfd9f2883b11:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	static double kRange = 3.1213820
+
+Distance beyond which two atoms do not interact, in Angstrom.
 
 Methods
 -------
+
+.. index:: pair: function; forceBatchImpl
+.. _doxid-classrgpot_1_1fortranpots_1_1_e_d_i_p_pot_1a2996b9f2a466817571cbbd5dfb092d10:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	void forceBatchImpl(const :ref:`ForceBatch<doxid-structrgpot_1_1_force_batch>`& batch) const
+
+Batched forces, energy and optional stress, with the same opt-in flag.
 
 .. index:: pair: function; caps
 .. _doxid-classrgpot_1_1fortranpots_1_1_e_d_i_p_pot_1a7cbd62ed4e9226e5aed19a692a804cc3:
@@ -49,4 +79,14 @@ Methods
 Concurrency and evaluation capabilities of this potential.
 
 Multi-threaded callers (NEB images, dimer endpoints) derive their sharing and cloning policy from this instead of hard-coded lists.
+
+.. index:: pair: function; paramsKey
+.. _doxid-classrgpot_1_1fortranpots_1_1_e_d_i_p_pot_1a22f91fbf273e3f2c6dc5bfd9f93443cd:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	virtual uint64_t paramsKey() const
+
+Version of the numerics. The result cache keys on it.
 

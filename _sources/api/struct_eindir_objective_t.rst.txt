@@ -24,4 +24,5 @@ struct eindir_objective_t
 		void* :target:`grad_fn<doxid-structeindir__objective__t_1a22a2f036b610e93e56551c9f6825e86a>`;
 		void* :target:`user_data<doxid-structeindir__objective__t_1ac9ff422d958559c36414b952fe9c7dae>`;
 		void* :target:`free_fn<doxid-structeindir__objective__t_1a23c1888b295e24300a9e355862414105>`;
+		const :ref:`eindir_objective_descriptor_t<doxid-structeindir__objective__descriptor__t>`* :target:`descriptor<doxid-structeindir__objective__t_1a18b1e483490ba641a2c597ae7c4831d2>`;
 	};

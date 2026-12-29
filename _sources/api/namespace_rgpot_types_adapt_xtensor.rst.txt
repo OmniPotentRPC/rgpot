@@ -21,8 +21,8 @@ Overview
 
 	// global functions
 
-	:ref:`AtomMatrix<doxid-classrgpot_1_1types_1_1_atom_matrix>` :ref:`convertToAtomMatrix<doxid-xtensor_8hpp_1a8177dc991018ec43e546c35cfb4501b9>`(const xt::xtensor<double, 2>& matrix);
-	xt::xtensor<double, 2> :ref:`convertToXtensor<doxid-xtensor_8hpp_1a4d954bb87434b4613b9cd384b5ea779b>`(const :ref:`AtomMatrix<doxid-classrgpot_1_1types_1_1_atom_matrix>`& atomMatrix);
+	:ref:`AtomMatrix<doxid-class_atom_matrix>` :ref:`convertToAtomMatrix<doxid-xtensor_8hpp_1a8177dc991018ec43e546c35cfb4501b9>`(const xt::xtensor<double, 2>& matrix);
+	xt::xtensor<double, 2> :ref:`convertToXtensor<doxid-xtensor_8hpp_1a4d954bb87434b4613b9cd384b5ea779b>`(const :ref:`AtomMatrix<doxid-class_atom_matrix>`& atomMatrix);
 
 	template <typename T>
 	std::vector<T> :ref:`convertToVector<doxid-xtensor_8hpp_1ae2db262cb230f674526b622201368cdf>`(const xt::xtensor<T, 1>& vector);
@@ -46,7 +46,7 @@ Global Functions
 .. ref-code-block:: cpp
 	:class: doxyrest-title-code-block
 
-	:ref:`AtomMatrix<doxid-classrgpot_1_1types_1_1_atom_matrix>` convertToAtomMatrix(const xt::xtensor<double, 2>& matrix)
+	:ref:`AtomMatrix<doxid-class_atom_matrix>` convertToAtomMatrix(const xt::xtensor<double, 2>& matrix)
 
 Converts an xtensor array to a native :ref:`AtomMatrix <doxid-classrgpot_1_1types_1_1_atom_matrix>`.
 
@@ -74,7 +74,7 @@ An ``:ref:`AtomMatrix <doxid-classrgpot_1_1types_1_1_atom_matrix>``` containing 
 .. ref-code-block:: cpp
 	:class: doxyrest-title-code-block
 
-	xt::xtensor<double, 2> convertToXtensor(const :ref:`AtomMatrix<doxid-classrgpot_1_1types_1_1_atom_matrix>`& atomMatrix)
+	xt::xtensor<double, 2> convertToXtensor(const :ref:`AtomMatrix<doxid-class_atom_matrix>`& atomMatrix)
 
 Converts a native :ref:`AtomMatrix <doxid-classrgpot_1_1types_1_1_atom_matrix>` to an xtensor array.
 

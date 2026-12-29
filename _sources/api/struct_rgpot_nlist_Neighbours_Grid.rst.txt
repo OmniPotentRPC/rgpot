@@ -7,7 +7,10 @@ struct rgpot::nlist::Neighbours::Grid
 .. toctree::
 	:hidden:
 
-The grid of one search and the library it came from. The handle is released when the last list that reads it goes.
+Overview
+~~~~~~~~
+
+The grid of one search and the library it came from. :ref:`More...<details-structrgpot_1_1nlist_1_1_neighbours_1_1_grid>`
 
 
 .. ref-code-block:: cpp
@@ -19,6 +22,7 @@ The grid of one search and the library it came from. The handle is released when
 	
 		const lc_row_ops* :target:`ops<doxid-structrgpot_1_1nlist_1_1_neighbours_1_1_grid_1afc7bd821dde01ea4821adfa4b9550f30>` = nullptr;
 		lc_row_grid* :target:`handle<doxid-structrgpot_1_1nlist_1_1_neighbours_1_1_grid_1a87d4ac6edf83ec8121df629bc1ec9d1c>` = nullptr;
+		double :ref:`sure2<doxid-structrgpot_1_1nlist_1_1_neighbours_1_1_grid_1aedf59c89444f18d82c7fcd2e46e103b0>` = -1.0;
 
 		// construction
 	
@@ -30,3 +34,23 @@ The grid of one search and the library it came from. The handle is released when
 	
 		Grid& :target:`operator=<doxid-structrgpot_1_1nlist_1_1_neighbours_1_1_grid_1a82e117e92a7ed7cf82aba5faf0cfdf0d>`(const Grid&);
 	};
+.. _details-structrgpot_1_1nlist_1_1_neighbours_1_1_grid:
+
+Detailed Documentation
+~~~~~~~~~~~~~~~~~~~~~~
+
+The grid of one search and the library it came from. The handle is released when the last list that reads it goes.
+
+Fields
+------
+
+.. index:: pair: variable; sure2
+.. _doxid-structrgpot_1_1nlist_1_1_neighbours_1_1_grid_1aedf59c89444f18d82c7fcd2e46e103b0:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	double sure2 = -1.0
+
+A pair linkcell measures below this squared length is at its nearest image and inside the search radius, whichever of the two libraries measures it. Negative when no pair can be taken that way.
+

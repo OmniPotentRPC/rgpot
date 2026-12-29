@@ -42,6 +42,10 @@ Crate ``rgpot_core``
    +--------------------------------+------------------------------------------------------------------------+
    | ``eam_table``                  | Tabulated EAM potentials read from DYNAMO tables                       |
    +--------------------------------+------------------------------------------------------------------------+
+   | ``eam_table_factory``          | Safe Rust factory constructors for C++-backed EAM potentials           |
+   +--------------------------------+------------------------------------------------------------------------+
+   | ``error``                      | Crate-level error enum for safe Rust entry points                      |
+   +--------------------------------+------------------------------------------------------------------------+
    | ``c_api``                      | ``extern "C"`` entry points collected by cbindgen                      |
    +--------------------------------+------------------------------------------------------------------------+
    | ``version``                    | Loaded library version, to check against ``rgpot.h``                   |
@@ -82,11 +86,14 @@ Crate ``rgpot_core``
       ch5_2008
       citations
       eam_table
+      eam_table_factory
       eindir
+      error
       fused
       hessian
       hvp
       jet
+      lj
       md_session
       potential
       status
@@ -111,3 +118,11 @@ Crate ``rgpot_core``
    .. rust:use:: rgpot_core
       :used_name: crate
 
+
+   .. rust:use:: rgpot_core::error::RgpotError
+      :used_name: RgpotError
+      :reexport: rgpot_core
+
+   .. rubric:: Re-exports
+
+   * :rust:any:`rgpot_core::error::RgpotError`

@@ -19,7 +19,7 @@ Host callbacks for learning engines. oracle evaluates the ground truth (same con
 		// fields
 	
 		void* :target:`ctx<doxid-struct_rgpot_engine_callbacks_1a8766a63fbd1e74281040e1903196da0d>`;
-		int(* :target:`oracle<doxid-struct_rgpot_engine_callbacks_1ae7dd060f365c965109671e4b6fa4a4b3>`)(void *ctx, long nAtoms, const double *positions, const int *atomicNrs, double *forces, double *energy, const double *box);
-		void(* :target:`on_acquire<doxid-struct_rgpot_engine_callbacks_1acdf8669331279a3b6c3b8c3163aa1fbc>`)(void *ctx, rgpot_engine_acquire_reason reason);
-		void(* :target:`on_model_update<doxid-struct_rgpot_engine_callbacks_1a23f05690c88fc083e590109a41210384>`)(void *ctx, unsigned long long model_state);
+		int(*) :target:`oracle<doxid-struct_rgpot_engine_callbacks_1ad486b1b1e6ae8e580b603aed51499424>`(void *ctx, long nAtoms, const double *positions, const int *atomicNrs, double *forces, double *energy, const double *box);
+		void(*) :target:`on_acquire<doxid-struct_rgpot_engine_callbacks_1a7aa46612c96540303ea812f77ab29d72>`(void *ctx, rgpot_engine_acquire_reason reason);
+		void(*) :target:`on_model_update<doxid-struct_rgpot_engine_callbacks_1ade746ff48fda4c54912f1ad4a2fa218b>`(void *ctx, unsigned long long model_state);
 	};

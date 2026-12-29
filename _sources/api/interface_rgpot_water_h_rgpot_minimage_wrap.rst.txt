@@ -29,5 +29,5 @@ Detailed Documentation
 
 Minimum-image wrap from the minimage library, which librgpot loads at run time (:ref:`rgpot/nlist/Minimage.hpp <doxid-_minimage_8hpp_source>`).
 
-Fractional rounding. Exact for an orthorhombic cell, and for a skewed cell when the wrapped length sits strictly inside half the smallest face altitude (Smith, CCP5, 1989). Outside that bound the 26-image scan below is the nearest image. A nonzero status, a cell minimage refuses or no library to load, leaves ``out`` unwritten, and the caller takes the scan.
+Fractional rounding, which is the nearest image in an orthorhombic cell and may not be in a sheared one. A nonzero status, a cell minimage refuses or no library to load, leaves ``out`` unwritten.
 

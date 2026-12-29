@@ -1,0 +1,34 @@
+.. index:: pair: class; rgpot::DxtbError
+.. _doxid-classrgpot_1_1_dxtb_error:
+
+class rgpot::DxtbError
+======================
+
+.. toctree::
+	:hidden:
+
+
+
+
+.. ref-code-block:: cpp
+	:class: doxyrest-overview-code-block
+
+	
+	class DxtbError: public :ref:`rgpot::engine::BackendError<doxid-classrgpot_1_1engine_1_1_backend_error>` {
+	public:
+		// construction
+	
+		:target:`DxtbError<doxid-classrgpot_1_1_dxtb_error_1a7c9632cbfccea6063af6f9b4d075219d>`(int code, const std::string& message);
+	};
+
+Inherited Members
+-----------------
+
+.. ref-code-block:: cpp
+	:class: doxyrest-overview-inherited-code-block
+
+	public:
+		// methods
+	
+		int :ref:`code<doxid-classrgpot_1_1engine_1_1_backend_error_1af98ef5bbf759591acb5d50d044bc35ff>`() const;
+

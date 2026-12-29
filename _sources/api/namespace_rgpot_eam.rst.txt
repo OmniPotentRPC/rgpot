@@ -7,7 +7,6 @@ namespace rgpot::eam
 .. toctree::
 	:hidden:
 
-	namespace_rgpot_eam_detail.rst
 	struct_rgpot_eam_ElementSpline.rst
 	struct_rgpot_eam_Spline1D.rst
 
@@ -22,10 +21,6 @@ Overview
 
 	
 	namespace eam {
-
-	// namespaces
-
-	namespace :ref:`rgpot::eam::detail<doxid-namespacergpot_1_1eam_1_1detail>`;
 
 	// structs
 
@@ -62,5 +57,5 @@ Global Functions
 
 	double exp(double x)
 
-e^x with the Arm N=128 order-5 table, fused scale step, and the domain edges of simd::exp. Used only by the cell-list :ref:`EAM <doxid-class_e_a_m>` kernel.
+Evaluate the shared table polynomial with the :ref:`EAM <doxid-class_e_a_m>` kernel's fused scale.
 

@@ -1,3 +1,5 @@
+.. Written by meerkat from simd_exp.org
+
 
 
 FMA dispatch and exp
@@ -60,7 +62,7 @@ no table and no fused multiply-add:
 
 3. Evaluate ``1 + r + r^2 q(r)``, with ``q`` a degree 9 Horner polynomial.
 
-4. Scale by 2\ :sup:`k`\ as two powers of two, so only the last product rounds.
+4. Scale by 2^k as two powers of two, so only the last product rounds.
 
 The scalar function and the vector loops run this body, and their bits match.
 On x86-64 Linux, ``exp_fixed_n`` is compiled as ``target_clones`` for the baseline,
@@ -73,25 +75,26 @@ Error bounds:
 
 .. table::
 
-    +-------------------------------------------------+------------------+------------------------------+
-    | quantity                                        | bound            | source                       |
-    +=================================================+==================+==============================+
-    | polynomial against exp on the interval          | 3.8e-18 relative | Sollya ``supnorm``           |
-    +-------------------------------------------------+------------------+------------------------------+
-    | reduction, ln2 split                            | 1.2e-26 absolute | ``exp_constants.py`` (sympy) |
-    +-------------------------------------------------+------------------+------------------------------+
-    | normal results, a priori, first order           | 1.24 ulp         | ``exp_bound.py``             |
-    +-------------------------------------------------+------------------+------------------------------+
-    | measured against ``expl``, 2\ :sup:`20`\ inputs | 0.944 ulp        | ``ExpFixedEq`` on x86-64     |
-    +-------------------------------------------------+------------------+------------------------------+
+    +----------------------------------------+------------------+------------------------------+
+    | quantity                               | bound            | source                       |
+    +========================================+==================+==============================+
+    | polynomial against exp on the interval | 3.8e-18 relative | Sollya ``supnorm``           |
+    +----------------------------------------+------------------+------------------------------+
+    | reduction, ln2 split                   | 1.2e-26 absolute | ``exp_constants.py`` (sympy) |
+    +----------------------------------------+------------------+------------------------------+
+    | normal results, a priori, first order  | 1.24 ulp         | ``exp_bound.py``             |
+    +----------------------------------------+------------------+------------------------------+
+    | measured against ``expl``, 2^20 inputs | 0.944 ulp        | ``ExpFixedEq`` on x86-64     |
+    +----------------------------------------+------------------+------------------------------+
 
 The scripts are in ``scripts/exp_fixed/``.
 ``fit.sollya`` reproduces the coefficients and the approximation bound.
+The script ends with ``quit``.
 ``exp_constants.py`` checks the constants, the clamp limits and the exponent
 construction with exact rationals.
 ``exp_bound.py`` propagates a running rounding-error bound over the reduced
 argument.
-``ExpFixedEq`` pins a digest of 2\ :sup:`20`\ results, so a change in any bit fails the
+``ExpFixedEq`` pins a digest of 2^20 results, so a change in any bit fails the
 test on every platform.
 
 The Morse kernel version moved to 2 with this function, so cached results

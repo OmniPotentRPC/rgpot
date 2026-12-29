@@ -1,0 +1,79 @@
+.. index:: pair: namespace; rgpot::eval_flags
+.. _doxid-namespacergpot_1_1eval__flags:
+
+namespace rgpot::eval_flags
+===========================
+
+.. toctree::
+	:hidden:
+
+Overview
+~~~~~~~~
+
+
+
+
+.. ref-code-block:: cpp
+	:class: doxyrest-overview-code-block
+
+	
+	namespace eval_flags {
+
+	// global variables
+
+	std::uint64_t :ref:`SccRescued<doxid-_eval_flags_8hpp_1aa235e22c83f16d5774c96d1faeedd0fa>` = 1u<<0;
+	std::uint64_t :ref:`SccRetried<doxid-_eval_flags_8hpp_1a8eb8d32713b09d06106b3960a890d17f>` = 1u<<1;
+	std::uint64_t :ref:`Cached<doxid-_eval_flags_8hpp_1aa7074631da840c7f8eded5588635c53c>` = 1u<<2;
+	std::uint64_t :ref:`Known<doxid-_eval_flags_8hpp_1a9a19c11963e6057aa1b0c18fbbcc2bc4>` = :ref:`SccRescued<doxid-_eval_flags_8hpp_1aa235e22c83f16d5774c96d1faeedd0fa>` | :ref:`SccRetried<doxid-_eval_flags_8hpp_1a8eb8d32713b09d06106b3960a890d17f>` | :ref:`Cached<doxid-_eval_flags_8hpp_1aa7074631da840c7f8eded5588635c53c>`;
+
+	} // namespace eval_flags
+.. _details-namespacergpot_1_1eval__flags:
+
+Detailed Documentation
+~~~~~~~~~~~~~~~~~~~~~~
+
+
+
+Global Variables
+----------------
+
+.. index:: pair: variable; SccRescued
+.. _doxid-_eval_flags_8hpp_1aa235e22c83f16d5774c96d1faeedd0fa:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	std::uint64_t SccRescued = 1u<<0
+
+The SCC did not converge at the configured settings. A smeared occupation at a higher electronic temperature converged it, and the answer is a single point at the configured temperature started from that density. Such a state can lie far from the one a plain SCC reaches.
+
+.. index:: pair: variable; SccRetried
+.. _doxid-_eval_flags_8hpp_1a8eb8d32713b09d06106b3960a890d17f:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	std::uint64_t SccRetried = 1u<<1
+
+The first SCC attempt did not converge and a second attempt at the configured settings, from the engine's own guess, did.
+
+.. index:: pair: variable; Cached
+.. _doxid-_eval_flags_8hpp_1aa7074631da840c7f8eded5588635c53c:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	std::uint64_t Cached = 1u<<2
+
+The answer came from a persistent result cache, so this call evaluated nothing and the bits of the evaluation that stored it are unknown.
+
+.. index:: pair: variable; Known
+.. _doxid-_eval_flags_8hpp_1a9a19c11963e6057aa1b0c18fbbcc2bc4:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	std::uint64_t Known = :ref:`SccRescued<doxid-_eval_flags_8hpp_1aa235e22c83f16d5774c96d1faeedd0fa>` | :ref:`SccRetried<doxid-_eval_flags_8hpp_1a8eb8d32713b09d06106b3960a890d17f>` | :ref:`Cached<doxid-_eval_flags_8hpp_1aa7074631da840c7f8eded5588635c53c>`
+
+Every bit defined so far.
+

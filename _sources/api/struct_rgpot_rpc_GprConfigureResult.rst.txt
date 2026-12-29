@@ -1,0 +1,23 @@
+.. index:: pair: struct; rgpot::rpc::GprConfigureResult
+.. _doxid-structrgpot_1_1rpc_1_1_gpr_configure_result:
+
+struct rgpot::rpc::GprConfigureResult
+=====================================
+
+.. toctree::
+	:hidden:
+
+
+
+
+.. ref-code-block:: cpp
+	:class: doxyrest-overview-code-block
+
+	
+	struct GprConfigureResult {
+		// fields
+	
+		bool :target:`ok<doxid-structrgpot_1_1rpc_1_1_gpr_configure_result_1aec797f5e8715454e4fca309912f76e04>` = false;
+		std::unique_ptr<:ref:`GPRPot<doxid-classrgpot_1_1_g_p_r_pot>`> :target:`replacement<doxid-structrgpot_1_1rpc_1_1_gpr_configure_result_1acc1d434859bed6860ce0db80ad130a98>`;
+		std::string :target:`message<doxid-structrgpot_1_1rpc_1_1_gpr_configure_result_1a6a8c8efb98510b7b1f4e2d595d8c10be>`;
+	};

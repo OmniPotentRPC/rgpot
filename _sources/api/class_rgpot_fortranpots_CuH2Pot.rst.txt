@@ -20,6 +20,10 @@ Copper-hydrogen :ref:`EAM <doxid-class_e_a_m>` (PotType::CuH2), with the analyti
 	
 	class CuH2Pot: public rgpot::Potential< CuH2Pot > {
 	public:
+		// fields
+	
+		static double :ref:`kRange<doxid-classrgpot_1_1fortranpots_1_1_cu_h2_pot_1a69a2820a3389339841316ae60f65fbfa>` = 6.1;
+
 		// construction
 	
 		:target:`CuH2Pot<doxid-classrgpot_1_1fortranpots_1_1_cu_h2_pot_1aa62ea35a3d58842f08e448e3d760f318>`();
@@ -29,6 +33,7 @@ Copper-hydrogen :ref:`EAM <doxid-class_e_a_m>` (PotType::CuH2), with the analyti
 		void :target:`forceImpl<doxid-classrgpot_1_1fortranpots_1_1_cu_h2_pot_1a83138a771cb314261fab7ffac673477d>`(const :ref:`ForceInput<doxid-structrgpot_1_1_force_input>`& in, :ref:`ForceOut<doxid-structrgpot_1_1_force_out>`* out) const;
 		virtual void :ref:`hessianVectorImpl<doxid-classrgpot_1_1fortranpots_1_1_cu_h2_pot_1a70000535a708581330d80b3329ea8564>`(const :ref:`ForceInput<doxid-structrgpot_1_1_force_input>`& in, const double* v, double* hv) const;
 		virtual :ref:`PotCaps<doxid-structrgpot_1_1_pot_caps>` :ref:`caps<doxid-classrgpot_1_1fortranpots_1_1_cu_h2_pot_1af5bf2292d231789ee3359aecf3ba2dd0>`() const;
+		virtual uint64_t :ref:`paramsKey<doxid-classrgpot_1_1fortranpots_1_1_cu_h2_pot_1afd76d2ac493b1bc53147bdf7eba7f96c>`() const;
 	};
 .. _details-classrgpot_1_1fortranpots_1_1_cu_h2_pot:
 
@@ -36,6 +41,19 @@ Detailed Documentation
 ~~~~~~~~~~~~~~~~~~~~~~
 
 Copper-hydrogen :ref:`EAM <doxid-class_e_a_m>` (PotType::CuH2), with the analytic Hessian-vector product of :ref:`rgpot_cuh2.f90 <doxid-rgpot__cuh2_8f90_source>`. When :ref:`ForceInput::compute_stress <doxid-structrgpot_1_1_force_input_1ac9f939ca4e54b0ce8e5f62dd2e75dbac>` is set, the call publishes the Cauchy stress sigma = (1/V) dE/dε in eV/Angstrom^3, the convention of :ref:`stress.hpp <doxid-stress_8hpp_source>`. A force-only call skips the virial and leaves has_stress at 0.
+
+Fields
+------
+
+.. index:: pair: variable; kRange
+.. _doxid-classrgpot_1_1fortranpots_1_1_cu_h2_pot_1a69a2820a3389339841316ae60f65fbfa:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	static double kRange = 6.1
+
+Distance beyond which two atoms do not interact, in Angstrom.
 
 Methods
 -------
@@ -61,4 +79,14 @@ Methods
 Concurrency and evaluation capabilities of this potential.
 
 Multi-threaded callers (NEB images, dimer endpoints) derive their sharing and cloning policy from this instead of hard-coded lists.
+
+.. index:: pair: function; paramsKey
+.. _doxid-classrgpot_1_1fortranpots_1_1_cu_h2_pot_1afd76d2ac493b1bc53147bdf7eba7f96c:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	virtual uint64_t paramsKey() const
+
+Version of the numerics. The result cache keys on it.
 

@@ -1,3 +1,5 @@
+.. Written by meerkat from gromacs-qmmm.org
+
 
 
 GROMACS QM/MM through the CP2K interface

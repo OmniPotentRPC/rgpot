@@ -1,3 +1,5 @@
+.. Written by meerkat from tersoff_sic.org
+
 
 
 Tersoff silicon-carbon (1989)
@@ -24,7 +26,7 @@ all-silicon cell, whose silicon column matches that gather.
 
 Atomic number 14 is silicon and 6 is carbon.
 Any other species throws ``std::invalid_argument``. lambda3 is zero for both
-elements, so the factor exp(lambda3\ :sup:`m`\ (rij - rik)\ :sup:`m`\) is identically one and is
+elements, so the factor exp(lambda3^m (rij - rik)^m) is identically one and is
 not evaluated.
 The cross term uses chi = 0.9776.
 The lambdas are arithmetic means and the repulsive amplitude is a geometric
@@ -36,7 +38,7 @@ Calls
 ~~~~~
 
 Lengths are Angstrom and the energy is eV.
-The cell is periodic in each direction.
+The cell is periodic in each direction and can have any shape and size.
 ``forceImpl`` writes the force, which is minus the gradient.
 ``energyAndGradient`` writes the energy and dE/dx for one configuration.
 ``energyAndGradientBatch`` writes both for several configurations that share one
@@ -70,6 +72,12 @@ That layer starts empty, so it is not reused across configurations.
 Its skin is the same default.
 Species and kind scratch stay ``thread_local``.
 
+The layer keeps one image of each partner, which is the whole sum while twice
+the cutoff is below every face spacing of the cell.
+A call on a shorter cell takes the images from ``nlist::visitInclusiveHalfImages``
+instead, an atom's own images included, and keeps no list.
+A cell vector of length zero is an open direction.
+
 Held list on the force path
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
@@ -82,7 +90,9 @@ The list is rebuilt when any atom has moved by more than half the skin since the
 last build, or when the cell or the atom count changes.
 ``setHeldSkin(0)`` drops the list and goes back to the default.
 A negative or non-finite skin throws ``std::invalid_argument``.
-``heldList()`` returns the list, so a caller can see when it was last built.
+``heldList()`` returns the record of that list, so a caller can see when it was
+last built.
+A call on a cell that is summed over its images drops the list.
 
 The instance always reports ``Reentrancy::PerInstance``.
 With a positive held skin it also reports ``perImageInstances``, since a call
@@ -114,12 +124,12 @@ The convention is the one of ``LJPot``, ``MorsePot`` and ``ZBLPot``, set in
 ``stress.hpp``.
 The stress is sigma = dE/dε / V for the strain that sends every position and
 every cell row r to r (I + ε).
-It is row-major and symmetric, in eV/Angstrom\ :sup:`3`\.
+It is row-major and symmetric, in eV/Angstrom^3.
 A compressed cell has negative diagonal entries, the sign ASE uses.
 For the LAMMPS virial W, sigma = -W / V.
 
-The virial adds d ⊗ g for each folded bond vector d, where g is the energy
-gradient with respect to d.
+The virial adds d ⊗ g for each bond vector d, where g is the energy gradient
+with respect to d.
 Each bond i-j adds its radial term, and each bond i-k in the bond order of i-j
 adds the angular and cutoff terms of both bonds.
 That sum is the many-body virial of Thompson, Plimpton and Mattson, J. Chem.
@@ -131,7 +141,7 @@ forces keep their bits.
 difference of the energy in the strain, step 2e-4.
 The cells are compressed cubic silicon, a sheared silicon cell, and a sheared,
 rattled silicon carbide cell whose Si-Si pairs sit inside the cutoff taper.
-The tolerance is 5e-10 eV/Angstrom\ :sup:`3`\.
+The tolerance is 5e-10 eV/Angstrom^3.
 
 ``TersoffPot`` keeps ``caps().stress`` true.
 When ``ForceInput::compute_stress`` is true, all-silicon calls run the Fortran
@@ -150,12 +160,12 @@ A zero-atom call with a null box succeeds without stress.
 A call with no atoms does the same for any box.
 An all-silicon call with atoms and a null box throws
 ``std::runtime_error`` ``Tersoff potential failed (status 2): rgpot_neighbors: a required neighbour pointer is null``.
-An all-silicon call with atoms and a zero-volume or non-finite box throws
-``std::runtime_error`` ``Tersoff potential failed (status 4): rgpot_neighbors: box must be finite, and a periodic box must have positive volume``.
+An all-silicon call with atoms and a non-finite box or a box of zeros throws
+``std::runtime_error`` ``Tersoff potential failed (status 4): rgpot_neighbors: box must be finite, and a periodic box must have positive volume and vectors that are not slanted beyond the precision of a double``.
 A mixed-species call with atoms and a null box throws ``std::invalid_argument``
 ``TersoffSiC: null cell``.
-A mixed-species call with atoms and a zero-volume orthorhombic cell leaves
-``has_stress`` at 0 and the nine entries at zero.
+A call with atoms and a cell vector of length zero leaves ``has_stress`` at 0 and
+the nine entries at zero.
 A mixed-species call with atoms and a singular skewed cell throws
 ``std::invalid_argument`` ``periodic cell must be nonsingular``.
 A mixed-species call with a non-finite cell throws ``std::invalid_argument``

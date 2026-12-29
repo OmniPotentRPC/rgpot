@@ -25,6 +25,7 @@ A row grid built for one geometry, or the reason there is none. :ref:`More...<de
 		lc_row_grid* :ref:`handle<doxid-structrgpot_1_1nlist_1_1detail_1_1_built_grid_1a2dc873f864237d852a4085f8684accb7>` = nullptr;
 		bool :ref:`cannot_bin<doxid-structrgpot_1_1nlist_1_1detail_1_1_built_grid_1a7e3bd4266a946fb6aff7a94bb4532b6f>` = false;
 		bool :ref:`flipped<doxid-structrgpot_1_1nlist_1_1detail_1_1_built_grid_1a2128fa116517f1035919575ad9fee4e9>`[3] {};
+		double :ref:`sure2<doxid-structrgpot_1_1nlist_1_1detail_1_1_built_grid_1a189eeadb51da85598b73dcf73fbdc1e2>` = -1.0;
 	};
 .. _details-structrgpot_1_1nlist_1_1detail_1_1_built_grid:
 
@@ -44,7 +45,7 @@ Fields
 
 	lc_row_grid* handle = nullptr
 
-The grid, which the caller frees with ``ops->free``. Null when ``cannot_bin`` is set.
+The grid, which the caller frees with ``ops->free``. Null when ``:ref:`cannot_bin <doxid-structrgpot_1_1nlist_1_1detail_1_1_built_grid_1a7e3bd4266a946fb6aff7a94bb4532b6f>``` is set.
 
 .. index:: pair: variable; cannot_bin
 .. _doxid-structrgpot_1_1nlist_1_1detail_1_1_built_grid_1a7e3bd4266a946fb6aff7a94bb4532b6f:
@@ -54,7 +55,7 @@ The grid, which the caller frees with ``ops->free``. Null when ``cannot_bin`` is
 
 	bool cannot_bin = false
 
-linkcell cannot bin this geometry, which is valid: a periodic cell far longer than its shortest width, or atoms too far apart for a bin index. Every pair is then a candidate.
+linkcell cannot bin this geometry, which is valid: a periodic cell far longer than its shortest width, or atoms too far apart for a bin index. Also set once this thread is exiting, so a destructor can still evaluate a force. Every pair is then a candidate.
 
 .. index:: pair: variable; flipped
 .. _doxid-structrgpot_1_1nlist_1_1detail_1_1_built_grid_1a2128fa116517f1035919575ad9fee4e9:
@@ -65,4 +66,14 @@ linkcell cannot bin this geometry, which is valid: a periodic cell far longer th
 	bool flipped[3] {}
 
 Lattice vectors handed over by their length where the cell gave the negative. A shift the grid reports along such a vector has the opposite sign in the cell as given.
+
+.. index:: pair: variable; sure2
+.. _doxid-structrgpot_1_1nlist_1_1detail_1_1_built_grid_1a189eeadb51da85598b73dcf73fbdc1e2:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	double sure2 = -1.0
+
+An entry whose ``dist2`` is below this is the nearest image of its pair, and is inside ``search`` by the coordinates as given as well. Negative when a periodic face is closer than twice the search, where a pair can have several images inside it.
 

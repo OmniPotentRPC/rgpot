@@ -1,0 +1,44 @@
+.. index:: pair: struct; rgpot::GPRPot::Impl::Site
+.. _doxid-structrgpot_1_1_g_p_r_pot_1_1_impl_1_1_site:
+
+struct rgpot::GPRPot::Impl::Site
+================================
+
+.. toctree::
+	:hidden:
+
+Overview
+~~~~~~~~
+
+
+
+
+.. ref-code-block:: cpp
+	:class: doxyrest-overview-code-block
+
+	
+	struct Site: public FrozenSite {
+		// fields
+	
+		std::size_t :ref:`atom<doxid-structrgpot_1_1_g_p_r_pot_1_1_impl_1_1_site_1aa8641e43555db2746ea3fac03127d894>` = 0;
+	};
+.. _details-structrgpot_1_1_g_p_r_pot_1_1_impl_1_1_site:
+
+Detailed Documentation
+~~~~~~~~~~~~~~~~~~~~~~
+
+
+
+Fields
+------
+
+.. index:: pair: variable; atom
+.. _doxid-structrgpot_1_1_g_p_r_pot_1_1_impl_1_1_site_1aa8641e43555db2746ea3fac03127d894:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	std::size_t atom = 0
+
+The atom of the last call that was here.
+

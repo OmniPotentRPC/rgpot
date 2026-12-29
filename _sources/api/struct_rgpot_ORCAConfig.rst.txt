@@ -30,7 +30,7 @@ Parameters for :ref:`ORCAPot <doxid-classrgpot_1_1_o_r_c_a_pot>`. :ref:`More...<
 		int :ref:`multiplicity<doxid-structrgpot_1_1_o_r_c_a_config_1a9558df6e692d4fec2e6e2e0c2d8a42b8>` = 1;
 		int :ref:`nprocs<doxid-structrgpot_1_1_o_r_c_a_config_1a27d919ead1de9b8023b2dc9ee595bd06>` = 1;
 		int :ref:`maxcore_mb<doxid-structrgpot_1_1_o_r_c_a_config_1a0bd8ccd02c0108a072526936308a2e5d>` = 1024;
-		bool :ref:`restart<doxid-structrgpot_1_1_o_r_c_a_config_1a21fe220ce56e8e98deaeef15dfdcf950>` = true;
+		bool :ref:`restart<doxid-structrgpot_1_1_o_r_c_a_config_1a21fe220ce56e8e98deaeef15dfdcf950>` = false;
 		std::string :ref:`scratch_dir<doxid-structrgpot_1_1_o_r_c_a_config_1a1fe3d0edd4e1be8a49a5ac45658f6891>`;
 		bool :ref:`keep_files<doxid-structrgpot_1_1_o_r_c_a_config_1a1499a1325bfd21c047bda31617a6e559>` = false;
 		double :ref:`timeout_s<doxid-structrgpot_1_1_o_r_c_a_config_1a3e7536e98c4e7af32f5711679913c888>` = :ref:`kDefaultTimeout<doxid-structrgpot_1_1_o_r_c_a_config_1a72c4e0c970d26df2225c3b4de4937744>`;
@@ -115,7 +115,7 @@ Spin multiplicity 2S + 1.
 
 	int nprocs = 1
 
-Processes for ``pal nprocs``. Above 1 ORCA starts its own MPI ranks.
+Processes for ``pal :ref:`nprocs <doxid-structrgpot_1_1_o_r_c_a_config_1a27d919ead1de9b8023b2dc9ee595bd06>```. Above 1 ORCA starts its own MPI ranks.
 
 .. index:: pair: variable; maxcore_mb
 .. _doxid-structrgpot_1_1_o_r_c_a_config_1a0bd8ccd02c0108a072526936308a2e5d:
@@ -125,7 +125,7 @@ Processes for ``pal nprocs``. Above 1 ORCA starts its own MPI ranks.
 
 	int maxcore_mb = 1024
 
-``maxcore``, memory per process in MB. 1024 is ORCA's own default.
+``maxcore``, memory per process in MB; 1024 is rgpot's choice. Zero leaves ``maxcore`` out of the input, so ORCA's own default applies: 4096 MB in ORCA 6.1 (ORCA 6.1 manual, section 2.1.3, `https://www.faccts.de/docs/orca/6.1/manual/contents/essentialelements/input.html <https://www.faccts.de/docs/orca/6.1/manual/contents/essentialelements/input.html>`__). A negative value is rejected.
 
 .. index:: pair: variable; restart
 .. _doxid-structrgpot_1_1_o_r_c_a_config_1a21fe220ce56e8e98deaeef15dfdcf950:
@@ -133,9 +133,9 @@ Processes for ``pal nprocs``. Above 1 ORCA starts its own MPI ranks.
 .. ref-code-block:: cpp
 	:class: doxyrest-title-code-block
 
-	bool restart = true
+	bool restart = false
 
-Start each call from the orbitals of the previous one.
+Start each call from the orbitals of the previous one, through ``! MORead``. Off by default, so every call starts from ORCA's own guess and its result does not depend on the calls before it. With restart on, :ref:`ORCAPot <doxid-classrgpot_1_1_o_r_c_a_pot>` does not use a result cache it is given.
 
 .. index:: pair: variable; scratch_dir
 .. _doxid-structrgpot_1_1_o_r_c_a_config_1a1fe3d0edd4e1be8a49a5ac45658f6891:

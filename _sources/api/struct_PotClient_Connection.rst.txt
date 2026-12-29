@@ -1,0 +1,82 @@
+.. index:: pair: struct; PotClient::Connection
+.. _doxid-struct_pot_client_1_1_connection:
+
+struct PotClient::Connection
+============================
+
+.. toctree::
+	:hidden:
+
+Overview
+~~~~~~~~
+
+One connection to the server, bound to the event loop of its thread. :ref:`More...<details-struct_pot_client_1_1_connection>`
+
+
+.. ref-code-block:: cpp
+	:class: doxyrest-overview-code-block
+
+	
+	struct Connection {
+		// fields
+	
+		capnp::EzRpcClient :ref:`rpc_client<doxid-struct_pot_client_1_1_connection_1aae2f7ab637440edd1ab948f6d62ec351>`;
+		Potential::Client :ref:`capability<doxid-struct_pot_client_1_1_connection_1ade2eb4b7ae6a4693dd393bd7609a4b0c>`;
+		std::thread::id :target:`owner<doxid-struct_pot_client_1_1_connection_1af66c29d7afc6dcb4a100a4188783e563>` = std::this_thread::get_id();
+		bool :ref:`server_checked<doxid-struct_pot_client_1_1_connection_1a5b2efdb7a4fc4be94be6557025a32fae>` = false;
+		bool :ref:`hvp_checked<doxid-struct_pot_client_1_1_connection_1a1122d4df8c0a2a46c90226a608c2bd84>` = false;
+
+		// construction
+	
+		:target:`Connection<doxid-struct_pot_client_1_1_connection_1a37f17c22e755a63b6fa887bb2a043104>`(const std::string& address);
+	};
+.. _details-struct_pot_client_1_1_connection:
+
+Detailed Documentation
+~~~~~~~~~~~~~~~~~~~~~~
+
+One connection to the server, bound to the event loop of its thread.
+
+Fields
+------
+
+.. index:: pair: variable; rpc_client
+.. _doxid-struct_pot_client_1_1_connection_1aae2f7ab637440edd1ab948f6d62ec351:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	capnp::EzRpcClient rpc_client
+
+The Cap'n Proto RPC client.
+
+.. index:: pair: variable; capability
+.. _doxid-struct_pot_client_1_1_connection_1ade2eb4b7ae6a4693dd393bd7609a4b0c:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	Potential::Client capability
+
+The capability for potential calls.
+
+.. index:: pair: variable; server_checked
+.. _doxid-struct_pot_client_1_1_connection_1a5b2efdb7a4fc4be94be6557025a32fae:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	bool server_checked = false
+
+True once the server passed the handshake.
+
+.. index:: pair: variable; hvp_checked
+.. _doxid-struct_pot_client_1_1_connection_1a1122d4df8c0a2a46c90226a608c2bd84:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	bool hvp_checked = false
+
+The same for Hessian-vector products.
+

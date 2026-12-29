@@ -1,0 +1,206 @@
+.. index:: pair: struct; rgpot::GPRConfig
+.. _doxid-structrgpot_1_1_g_p_r_config:
+
+struct rgpot::GPRConfig
+=======================
+
+.. toctree::
+	:hidden:
+
+Overview
+~~~~~~~~
+
+Parameters for :ref:`GPRPot <doxid-classrgpot_1_1_g_p_r_pot>` : where the model comes from and how it is fitted. :ref:`More...<details-structrgpot_1_1_g_p_r_config>`
+
+
+.. ref-code-block:: cpp
+	:class: doxyrest-overview-code-block
+
+	#include <GPRPot.hpp>
+	
+	struct GPRConfig {
+		// fields
+	
+		std::string :ref:`model_path<doxid-structrgpot_1_1_g_p_r_config_1ac175f33a48802c61e5fe7b01f736ef97>`;
+		std::string :ref:`training_path<doxid-structrgpot_1_1_g_p_r_config_1a5fde51e53e6c28b759878629f528627c>`;
+		std::string :ref:`library_path<doxid-structrgpot_1_1_g_p_r_config_1ab8748443216d3d73a7b7d19b77b81c8e>`;
+		:ref:`GPRProcess<doxid-namespacergpot_1a27206b89ce9c4129a32037c92956d14e>` :target:`process<doxid-structrgpot_1_1_g_p_r_config_1af6b4dd9f8ab26f7cb2af6f4ebf6571b2>` = GPRProcess::Gaussian;
+		:ref:`GPRFitObjective<doxid-namespacergpot_1a06c9242c0e14565d863582da7c8299c0>` :target:`fit_objective<doxid-structrgpot_1_1_g_p_r_config_1a5c07432ba72d91a107067b52dfbf3cab>` = :ref:`GPRFitObjective::MaximumAPosteriori<doxid-namespacergpot_1a06c9242c0e14565d863582da7c8299c0aef0fad7967aa732b5e9e457c2a9ed43c>`;
+		:ref:`GPRPriorMean<doxid-namespacergpot_1a9c8bc669bdc959a499a2f7cbacabc73d>` :target:`prior_mean<doxid-structrgpot_1_1_g_p_r_config_1a765b8063543bdfc674ea75f4c401f1f0>` = :ref:`GPRPriorMean::Constant<doxid-namespacergpot_1a9c8bc669bdc959a499a2f7cbacabc73dacb17869fe51048b5a5c4c6106551a255>`;
+		double :ref:`likelihood_noise_variance<doxid-structrgpot_1_1_g_p_r_config_1a4c5a9b39556b1d8f28be467010923181>` = 1e-4;
+		std::uint32_t :ref:`max_iterations<doxid-structrgpot_1_1_g_p_r_config_1a576ca7b9648d338c8811910ce8e79182>` = 400;
+		double :ref:`function_tolerance<doxid-structrgpot_1_1_g_p_r_config_1a2c289f1fe71a86c674d75bc0d5a57dd4>` = 1e-3;
+		double :ref:`solution_tolerance<doxid-structrgpot_1_1_g_p_r_config_1aa2396b86f30df1387be12fb5741d6bb4>` = 1e-3;
+		double :ref:`student_t_shape<doxid-structrgpot_1_1_g_p_r_config_1aeee159687834603cd27dd39b3fb45682>` = 1e-20;
+		double :target:`student_t_scale<doxid-structrgpot_1_1_g_p_r_config_1a166f7e538b543f1d8dd439dc77dddd3a>` = 1e-20;
+		double :ref:`frozen_activation_radius<doxid-structrgpot_1_1_g_p_r_config_1ad3ba605fc2c1d7c2619c350b5fa847ad>` = 0.0;
+		std::int32_t :ref:`rff_features<doxid-structrgpot_1_1_g_p_r_config_1a91dd4907602338e8aeeadfed6e17ba3e>` = 0;
+		double :ref:`rff_force_tolerance_fraction<doxid-structrgpot_1_1_g_p_r_config_1a8b9a8b57189979c80dc4430c5af5f695>` = 0.0;
+		bool :ref:`use_rigid_null_deflation<doxid-structrgpot_1_1_g_p_r_config_1abd22273d5512e15293e76aab7f4c68a3>` = false;
+		:ref:`GPRPosteriorSolver<doxid-namespacergpot_1a47fe8d4ea67de03dfa425a0618320ae1>` :target:`posterior_solver<doxid-structrgpot_1_1_g_p_r_config_1a6ccb0e6ca574e8abbc6e4ddb8aa9970e>` = GPRPosteriorSolver::LibraryDefault;
+		double :ref:`jitter_variance<doxid-structrgpot_1_1_g_p_r_config_1ab66c15e35a47b8192a6a6c5afd13e90a>` = 1e-4;
+		bool :ref:`answer_outside_support<doxid-structrgpot_1_1_g_p_r_config_1a9ad5008df1b2244055dd20a5e7a6edc1>` = false;
+		bool :ref:`predict_variance<doxid-structrgpot_1_1_g_p_r_config_1ac286a9a82ba5a62c633b1d387da5acd6>` = true;
+	};
+.. _details-structrgpot_1_1_g_p_r_config:
+
+Detailed Documentation
+~~~~~~~~~~~~~~~~~~~~~~
+
+Parameters for :ref:`GPRPot <doxid-classrgpot_1_1_g_p_r_pot>` : where the model comes from and how it is fitted.
+
+The fields from process to use_rigid_null_deflation describe a fit. A trained-state file fixes the fit, so with model_path set they keep their defaults.
+
+Fields
+------
+
+.. index:: pair: variable; model_path
+.. _doxid-structrgpot_1_1_g_p_r_config_1ac175f33a48802c61e5fe7b01f736ef97:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	std::string model_path
+
+Trained state written by gpridge (gp-state.npz, format version 1).
+
+.. index:: pair: variable; training_path
+.. _doxid-structrgpot_1_1_g_p_r_config_1a5fde51e53e6c28b759878629f528627c:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	std::string training_path
+
+NumPy .npz archive with the arrays of :ref:`GPRTrainingSet <doxid-structrgpot_1_1_g_p_r_training_set>` : R, E, G = dE/dR and atomic_numbers; optional is_frozen and atom_types.
+
+.. index:: pair: variable; library_path
+.. _doxid-structrgpot_1_1_g_p_r_config_1ab8748443216d3d73a7b7d19b77b81c8e:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	std::string library_path
+
+The library to open. Empty takes GPRIDGE_LIBRARY, then the default names of libgpridge.
+
+.. index:: pair: variable; likelihood_noise_variance
+.. _doxid-structrgpot_1_1_g_p_r_config_1a4c5a9b39556b1d8f28be467010923181:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	double likelihood_noise_variance = 1e-4
+
+Noise variance of an energy (eV^2) and of a gradient component ((eV/Angstrom)^2). Positive.
+
+.. index:: pair: variable; max_iterations
+.. _doxid-structrgpot_1_1_g_p_r_config_1a576ca7b9648d338c8811910ce8e79182:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	std::uint32_t max_iterations = 400
+
+Iteration limit of the hyperparameter fit, at least 1. A fit that reaches it is used, and :ref:`GPRModelReport <doxid-structrgpot_1_1_g_p_r_model_report>` says so.
+
+.. index:: pair: variable; function_tolerance
+.. _doxid-structrgpot_1_1_g_p_r_config_1a2c289f1fe71a86c674d75bc0d5a57dd4:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	double function_tolerance = 1e-3
+
+Tolerance of the fit on the objective. Positive.
+
+.. index:: pair: variable; solution_tolerance
+.. _doxid-structrgpot_1_1_g_p_r_config_1aa2396b86f30df1387be12fb5741d6bb4:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	double solution_tolerance = 1e-3
+
+Tolerance of the fit on the log hyperparameters. Positive.
+
+.. index:: pair: variable; student_t_shape
+.. _doxid-structrgpot_1_1_g_p_r_config_1aeee159687834603cd27dd39b3fb45682:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	double student_t_shape = 1e-20
+
+Shape and scale of the inverse-gamma prior of the signal variance. Positive; process StudentT only.
+
+.. index:: pair: variable; frozen_activation_radius
+.. _doxid-structrgpot_1_1_g_p_r_config_1ad3ba605fc2c1d7c2619c350b5fa847ad:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	double frozen_activation_radius = 0.0
+
+Frozen atoms closer than this (Angstrom) to a moving atom in any training row enter the model. Zero takes every frozen atom.
+
+.. index:: pair: variable; rff_features
+.. _doxid-structrgpot_1_1_g_p_r_config_1a91dd4907602338e8aeeadfed6e17ba3e:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	std::int32_t rff_features = 0
+
+Random-feature approximation of the posterior: zero keeps the exact one, a count needs two training values per feature, and -1 selects the count on held-out rows. Process Gaussian only.
+
+.. index:: pair: variable; rff_force_tolerance_fraction
+.. _doxid-structrgpot_1_1_g_p_r_config_1a8b9a8b57189979c80dc4430c5af5f695:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	double rff_force_tolerance_fraction = 0.0
+
+Held-out force error the selection accepts, as a fraction in [0, 1). Zero derives it from the noise. With rff_features -1 only.
+
+.. index:: pair: variable; use_rigid_null_deflation
+.. _doxid-structrgpot_1_1_g_p_r_config_1abd22273d5512e15293e76aab7f4c68a3:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	bool use_rigid_null_deflation = false
+
+Deflate rigid motions from the training factorization. Process Gaussian without frozen atoms only.
+
+.. index:: pair: variable; jitter_variance
+.. _doxid-structrgpot_1_1_g_p_r_config_1ab66c15e35a47b8192a6a6c5afd13e90a:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	double jitter_variance = 1e-4
+
+Added to the covariance diagonal, as a fraction of the variance of the training energies. Zero or positive. A trained state does not record it.
+
+.. index:: pair: variable; answer_outside_support
+.. _doxid-structrgpot_1_1_g_p_r_config_1a9ad5008df1b2244055dd20a5e7a6edc1:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	bool answer_outside_support = false
+
+Answer a geometry whose correlation with every training row is below exp(-1/2), instead of throwing :ref:`GPRErrorCode::OutsideSupport <doxid-namespacergpot_1a5b739cdc10ac4c865488aaa2d1598932a20f727f2b5eb8cea6c7d633b16f79842>`.
+
+.. index:: pair: variable; predict_variance
+.. _doxid-structrgpot_1_1_g_p_r_config_1ac286a9a82ba5a62c633b1d387da5acd6:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	bool predict_variance = true
+
+Fill :ref:`ForceOut::variance <doxid-structrgpot_1_1_force_out_1a17ddcb4c12c62f03ef1e03583abb08f0>`.
+

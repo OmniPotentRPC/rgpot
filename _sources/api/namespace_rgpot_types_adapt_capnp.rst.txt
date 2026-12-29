@@ -21,11 +21,11 @@ Overview
 
 	// global functions
 
-	:ref:`AtomMatrix<doxid-classrgpot_1_1types_1_1_atom_matrix>` :ref:`convertPositionsFromCapnp<doxid-capnp__adapter_8hpp_1a0a79c1c4b7abbc4780efbb15b4518f48>`(const ::capnp::List<double>::Reader& capnpPos, size_t numAtoms);
+	:ref:`AtomMatrix<doxid-class_atom_matrix>` :ref:`convertPositionsFromCapnp<doxid-capnp__adapter_8hpp_1a0a79c1c4b7abbc4780efbb15b4518f48>`(const ::capnp::List<double>::Reader& capnpPos, size_t numAtoms);
 	std::vector<int> :ref:`convertAtomNumbersFromCapnp<doxid-capnp__adapter_8hpp_1a4a0d38e4d3dda0fff2e3f1db4080acf2>`(const ::capnp::List<int>::Reader& capnpAtmnrs);
 	std::array<std::array<double, 3>, 3> :ref:`convertBoxMatrixFromCapnp<doxid-capnp__adapter_8hpp_1a0439f60268321b5f177044fb015fdcf9>`(const ::capnp::List<double>::Reader& capnpBox);
-	void :ref:`populatePositionsToCapnp<doxid-capnp__adapter_8hpp_1aaedaa2305fd8ecfb729b8ef49e8c9647>`(::capnp::List<double>::Builder& capnpPos, const :ref:`AtomMatrix<doxid-classrgpot_1_1types_1_1_atom_matrix>`& positions);
-	void :ref:`populateForcesToCapnp<doxid-capnp__adapter_8hpp_1a052124b85f756b68a270a0fa04633476>`(::capnp::List<double>::Builder& capnpForces, const :ref:`AtomMatrix<doxid-classrgpot_1_1types_1_1_atom_matrix>`& forces);
+	void :ref:`populatePositionsToCapnp<doxid-capnp__adapter_8hpp_1aaedaa2305fd8ecfb729b8ef49e8c9647>`(::capnp::List<double>::Builder& capnpPos, const :ref:`AtomMatrix<doxid-class_atom_matrix>`& positions);
+	void :ref:`populateForcesToCapnp<doxid-capnp__adapter_8hpp_1a052124b85f756b68a270a0fa04633476>`(::capnp::List<double>::Builder& capnpForces, const :ref:`AtomMatrix<doxid-class_atom_matrix>`& forces);
 	void :ref:`populateAtomNumbersToCapnp<doxid-capnp__adapter_8hpp_1a551b5cda1f05af62a20cd29db9272407>`(::capnp::List<int>::Builder& capnpAtmnrs, const std::vector<int>& atomNumbers);
 	void :ref:`populateBoxMatrixToCapnp<doxid-capnp__adapter_8hpp_1a20074a7bb255479d980fa7fbbcfbf370>`(::capnp::List<double>::Builder& capnpBox, const std::array<std::array<double, 3>, 3>& boxMatrix);
 
@@ -46,7 +46,7 @@ Global Functions
 .. ref-code-block:: cpp
 	:class: doxyrest-title-code-block
 
-	:ref:`AtomMatrix<doxid-classrgpot_1_1types_1_1_atom_matrix>` convertPositionsFromCapnp(const ::capnp::List<double>::Reader& capnpPos, size_t numAtoms)
+	:ref:`AtomMatrix<doxid-class_atom_matrix>` convertPositionsFromCapnp(const ::capnp::List<double>::Reader& capnpPos, size_t numAtoms)
 
 Converts Cap'n Proto position list to an :ref:`AtomMatrix <doxid-classrgpot_1_1types_1_1_atom_matrix>`.
 
@@ -135,7 +135,7 @@ A nested ``std::array`` of doubles representing the cell.
 .. ref-code-block:: cpp
 	:class: doxyrest-title-code-block
 
-	void populatePositionsToCapnp(::capnp::List<double>::Builder& capnpPos, const :ref:`AtomMatrix<doxid-classrgpot_1_1types_1_1_atom_matrix>`& positions)
+	void populatePositionsToCapnp(::capnp::List<double>::Builder& capnpPos, const :ref:`AtomMatrix<doxid-class_atom_matrix>`& positions)
 
 Serializes an :ref:`AtomMatrix <doxid-classrgpot_1_1types_1_1_atom_matrix>` of positions to a Cap'n Proto builder.
 
@@ -168,7 +168,7 @@ Void.
 .. ref-code-block:: cpp
 	:class: doxyrest-title-code-block
 
-	void populateForcesToCapnp(::capnp::List<double>::Builder& capnpForces, const :ref:`AtomMatrix<doxid-classrgpot_1_1types_1_1_atom_matrix>`& forces)
+	void populateForcesToCapnp(::capnp::List<double>::Builder& capnpForces, const :ref:`AtomMatrix<doxid-class_atom_matrix>`& forces)
 
 Serializes an :ref:`AtomMatrix <doxid-classrgpot_1_1types_1_1_atom_matrix>` of forces to a Cap'n Proto builder.
 

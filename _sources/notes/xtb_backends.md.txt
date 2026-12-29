@@ -18,9 +18,13 @@ The generic `libxtb_engine` reads the `BuiltinParams.config.xtb` arm when it
 is present; method, accuracy, electronic temperature, iteration limit, charge
 and UHF are passed to `XTBPot`. An absent arm keeps the defaults above.
 
-libxtb does not expose a Hessian through its public C API. Consequently this
-engine advertises `analytic_hvp = 0`; hosts that need exact curvature must use
-an engine whose underlying implementation supplies it.
+libxtb's public `xtb_hessian` is `hessian_numdiff`: a finite-difference
+second derivative (the C API default step is 0.005 bohr), not an analytic
+Hessian. This engine therefore advertises `analytic_hvp = 0` and
+`analytic_hessian = 0`. `rgpot_engine_hessian` returns unsupported rather
+than calling that numerical routine. Hosts that need exact curvature must
+use an engine whose implementation supplies an analytic Hessian-vector
+product.
 
 ## ISO_C_BINDING C API (libxtb)
 
@@ -150,8 +154,15 @@ An SCC that does not converge never seeds another one. A reused guess
 that fails is retried from xtb's guess. Each rung of the smeared-occupation
 rescue also starts from xtb's guess. The last iterate of a near-zero-gap
 SCC can carry several electrons per atom. Seeded from it, GFN2 settles on
-a self-consistent state tens of eV below the physical one. `TBLitePot`
-replaces its result object after a failed SCF for the same reason.
+a self-consistent state tens of eV below the physical one. xtb 6.8.0 can
+reach such a state from its own guess too. A GFN1 or GFN2 result with a
+gap below 1 eV and more than 1.5 e on one atom therefore goes through the
+rescue as well. It is refused as an SCC failure unless every start that
+converges confirms it. A result with more than two extra electrons on one
+atom goes through it at any gap, with starts from the wavefunction of the
+slightly stretched molecule, and is refused when no start leads elsewhere.
+`TBLitePot` replaces its result object after a failed SCF for the same
+reason.
 
 The C engine ABI (`CppCore/rgpot/XTBPot/xtb_c_abi.h`, each declared with
 `RGPOT_XTB_API`) has the same controls:
@@ -164,6 +175,63 @@ double rgpot_xtb_warm_move(const RgpotXtbPot *pot);
 void rgpot_xtb_set_warm_min_gap(RgpotXtbPot *pot, double ev);
 double rgpot_xtb_warm_min_gap(const RgpotXtbPot *pot);
 int rgpot_xtb_reused_wavefunction(const RgpotXtbPot *pot);
+```
+
+## SCC rescue flag and switch
+
+An SCC that does not converge in `max_iterations` is retried with a smeared
+occupation at 1000, 3000 and 5000 K, then cooled back to the configured
+temperature from the smeared density.
+The call returns success, but the energy can belong to a different
+self-consistent state than a plain SCC reaches, so a caller that records
+energies (an anneal, a database) should know which ones came from the rescue.
+
+`XTBPot::lastEvalFlags()` and `XTBDlopen::lastEvalFlags()` return the
+`rgpot::eval_flags` bits (`rgpot/EvalFlags.hpp`) of the last successful call:
+`SccRescued` when the rescue produced it, `SccRetried` when a reused guess
+failed and xtb's own guess converged, 0 for a plain SCC and after a failure or
+`reset()`.
+`XTBConfig::scc_rescue = false`, or `setSccRescue(false)` on a live handle,
+turns the rescue off: such a call throws `SccNotConverged` instead, with the
+iteration budget and temperature in the message.
+The rescue setting is part of `fusedSettings()` and of `XTBPot::paramsKey()`, so
+the fused cache and the result cache keep rescued and strict answers apart,
+including after `setSccRescue` on a live handle.
+`XTBDlopen` refuses `scc_rescue = false` with an engine too old to switch the
+rescue off, rather than silently rescuing.
+
+The engine library exports these as optional symbols, probed with `dlsym`, so
+`RGPOT_XTB_ABI_VERSION` stays 1:
+
+<!-- rgpot-doc: fragment -->
+```c
+unsigned long long rgpot_xtb_last_eval_flags(const RgpotXtbPot *pot);
+void rgpot_xtb_set_scc_rescue(RgpotXtbPot *pot, int enabled);
+int rgpot_xtb_scc_rescue(const RgpotXtbPot *pot);
+const char *rgpot_xtb_source_revision(void);
+```
+
+The generic engine ABI carries the same through `rgpot_engine_last_eval_flags`,
+`rgpot_engine_set_scc_rescue` and `rgpot_engine_source_revision` (engine ABI
+minor 14, see the engine ABI reference), the Rust loader through
+`EnginePotential::force_flagged`,
+`last_eval_flags`, `set_scc_rescue` and `source_revision`, and Python through
+`rgpot.XTBDlopen`:
+
+<!-- rgpot-doc: syntax needs an engine library -->
+```python
+import rgpot
+
+pot = rgpot.XTBDlopen(scc_rescue=True)
+energy, forces, _ = pot(positions, numbers, cell)
+if pot.last_scc_rescued:
+    ...  # the energy came from the smeared-occupation rescue
+
+strict = rgpot.XTBDlopen(scc_rescue=False)
+try:
+    strict(positions, numbers, cell)
+except rgpot.SccNotConverged:
+    ...
 ```
 
 `xtb_warm_bench` times that warm step against a cold guess on (H2O)16 and

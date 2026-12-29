@@ -1,0 +1,95 @@
+.. index:: pair: enum; Kind
+.. _doxid-structrgpot_1_1rpc_1_1_open_axis_policy_1a19bb87145ccad35eaa0049507f40b4af:
+
+enum rgpot::rpc::OpenAxisPolicy::Kind
+=====================================
+
+Overview
+~~~~~~~~
+
+
+
+.. ref-code-block:: cpp
+	:class: doxyrest-overview-code-block
+
+	#include <OpenAxisPolicy.hpp>
+
+	enum Kind {
+	    :ref:`Unknown<doxid-structrgpot_1_1rpc_1_1_open_axis_policy_1a19bb87145ccad35eaa0049507f40b4afa88183b946cc5f0e8c96b2e66e1c74a7e>`,
+	    :ref:`Unsupported<doxid-structrgpot_1_1rpc_1_1_open_axis_policy_1a19bb87145ccad35eaa0049507f40b4afab4080bdf74febf04d578ff105cce9d3f>`,
+	    :ref:`Aperiodic<doxid-structrgpot_1_1rpc_1_1_open_axis_policy_1a19bb87145ccad35eaa0049507f40b4afaf010e6a6e40afef2100e1c30a881ddab>`,
+	    :ref:`Widen<doxid-structrgpot_1_1rpc_1_1_open_axis_policy_1a19bb87145ccad35eaa0049507f40b4afac43930a350749df9be8979b9c16f921e>`,
+	    :ref:`ZeroRow<doxid-structrgpot_1_1rpc_1_1_open_axis_policy_1a19bb87145ccad35eaa0049507f40b4afa26c00267021fc328fa4c1db8b9b2079b>`,
+	    :ref:`Box<doxid-structrgpot_1_1rpc_1_1_open_axis_policy_1a19bb87145ccad35eaa0049507f40b4afa3cfce651e667ab85486dd42a8185f98a>`,
+	};
+
+.. _details-structrgpot_1_1rpc_1_1_open_axis_policy_1a19bb87145ccad35eaa0049507f40b4af:
+
+Detailed Documentation
+~~~~~~~~~~~~~~~~~~~~~~
+
+
+
+Enum Values
+-----------
+
+.. index:: pair: enumvalue; Unknown
+.. _doxid-structrgpot_1_1rpc_1_1_open_axis_policy_1a19bb87145ccad35eaa0049507f40b4afa88183b946cc5f0e8c96b2e66e1c74a7e:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	Unknown
+
+An external program decides. Open axes are refused.
+
+.. index:: pair: enumvalue; Unsupported
+.. _doxid-structrgpot_1_1rpc_1_1_open_axis_policy_1a19bb87145ccad35eaa0049507f40b4afab4080bdf74febf04d578ff105cce9d3f:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	Unsupported
+
+Open axes are refused.
+
+.. index:: pair: enumvalue; Aperiodic
+.. _doxid-structrgpot_1_1rpc_1_1_open_axis_policy_1a19bb87145ccad35eaa0049507f40b4afaf010e6a6e40afef2100e1c30a881ddab:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	Aperiodic
+
+The potential has no images along any axis.
+
+.. index:: pair: enumvalue; Widen
+.. _doxid-structrgpot_1_1rpc_1_1_open_axis_policy_1a19bb87145ccad35eaa0049507f40b4afac43930a350749df9be8979b9c16f921e:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	Widen
+
+The open row is replaced by one longer than the range.
+
+.. index:: pair: enumvalue; ZeroRow
+.. _doxid-structrgpot_1_1rpc_1_1_open_axis_policy_1a19bb87145ccad35eaa0049507f40b4afa26c00267021fc328fa4c1db8b9b2079b:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	ZeroRow
+
+The potential takes a zero row as an open axis.
+
+.. index:: pair: enumvalue; Box
+.. _doxid-structrgpot_1_1rpc_1_1_open_axis_policy_1a19bb87145ccad35eaa0049507f40b4afa3cfce651e667ab85486dd42a8185f98a:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	Box
+
+The equations are solved in the box, whatever the flags.
+

@@ -1,0 +1,19 @@
+.. index:: pair: enum; SonameFormat
+.. _doxid-_engine_dlopen_8hpp_1a8b13e5dd2b0f4eb0b55ba4145d3c84df:
+
+enum rgpot::abi::SonameFormat
+=============================
+
+Shared-library naming convention for a target platform.
+
+.. ref-code-block:: cpp
+	:class: doxyrest-overview-code-block
+
+	#include <EngineDlopen.hpp>
+
+	enum SonameFormat {
+	    :target:`Elf<doxid-_engine_dlopen_8hpp_1a8b13e5dd2b0f4eb0b55ba4145d3c84dfa53094f9586f36c74b0346af8885a3884>`,
+	    :target:`Darwin<doxid-_engine_dlopen_8hpp_1a8b13e5dd2b0f4eb0b55ba4145d3c84dfaa4bd01593487c956f68d360c18cb68b3>`,
+	    :target:`Windows<doxid-_engine_dlopen_8hpp_1a8b13e5dd2b0f4eb0b55ba4145d3c84dfaaea23489ce3aa9b6406ebb28e0cda430>`,
+	};
+

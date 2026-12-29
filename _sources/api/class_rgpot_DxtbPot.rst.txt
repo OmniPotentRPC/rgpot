@@ -1,0 +1,98 @@
+.. index:: pair: class; rgpot::DxtbPot
+.. _doxid-classrgpot_1_1_dxtb_pot:
+
+class rgpot::DxtbPot
+====================
+
+.. toctree::
+	:hidden:
+
+	class_rgpot_DxtbPot_Worker.rst
+
+Overview
+~~~~~~~~
+
+
+
+
+.. ref-code-block:: cpp
+	:class: doxyrest-overview-code-block
+
+	
+	class DxtbPot: public rgpot::Potential< DxtbPot > {
+	public:
+		// classes
+	
+		class :ref:`Worker<doxid-classrgpot_1_1_dxtb_pot_1_1_worker>`;
+
+		// construction
+	
+		:target:`DxtbPot<doxid-classrgpot_1_1_dxtb_pot_1aefb855174ad6614daa84026af688bb33>`(const :ref:`DxtbConfig<doxid-structrgpot_1_1_dxtb_config>`& config);
+		:target:`DxtbPot<doxid-classrgpot_1_1_dxtb_pot_1a2ba8b96863fa09605d846dd2a45d4b67>`(const DxtbPot&);
+		:target:`~DxtbPot<doxid-classrgpot_1_1_dxtb_pot_1ab6ccc16d521f50c3365510328b822c79>`();
+
+		// methods
+	
+		DxtbPot& :target:`operator=<doxid-classrgpot_1_1_dxtb_pot_1a6bfd68adbea2a4814e825cf950170c66>`(const DxtbPot&);
+		void :target:`forceImpl<doxid-classrgpot_1_1_dxtb_pot_1a29cbe3a1d29ed2a44a605d3d57439e34>`(const :ref:`ForceInput<doxid-structrgpot_1_1_force_input>`& in, :ref:`ForceOut<doxid-structrgpot_1_1_force_out>`* out) const;
+		virtual void :ref:`hessianVectorImpl<doxid-classrgpot_1_1_dxtb_pot_1a87a49bc7825d064e1f0450cf4905ee75>`(const :ref:`ForceInput<doxid-structrgpot_1_1_force_input>`& in, const double* direction, double* product) const;
+		virtual :ref:`PotCaps<doxid-structrgpot_1_1_pot_caps>` :ref:`caps<doxid-classrgpot_1_1_dxtb_pot_1ad5ea2d7654dfa2876d46e1235ea5e9f1>`() const;
+		virtual uint64_t :ref:`paramsKey<doxid-classrgpot_1_1_dxtb_pot_1adcba4c904e5e1118bfab06ae6db0b291>`() const;
+		void :target:`setChargeSpin<doxid-classrgpot_1_1_dxtb_pot_1ae4af57aa6c5383e6da46fd9d9d08e0cc>`(int charge, int multiplicity);
+		void :target:`setNumThreads<doxid-classrgpot_1_1_dxtb_pot_1aea3dd76f69c3807e463d7db26b5de0bd>`(int intra_op, int inter_op);
+		static bool :ref:`runtimeAvailable<doxid-classrgpot_1_1_dxtb_pot_1ae15a2eddc3c9b0d747faae61b1887cd1>`();
+	};
+.. _details-classrgpot_1_1_dxtb_pot:
+
+Detailed Documentation
+~~~~~~~~~~~~~~~~~~~~~~
+
+
+
+Methods
+-------
+
+.. index:: pair: function; hessianVectorImpl
+.. _doxid-classrgpot_1_1_dxtb_pot_1a87a49bc7825d064e1f0450cf4905ee75:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	virtual void hessianVectorImpl(const :ref:`ForceInput<doxid-structrgpot_1_1_force_input>`& in, const double* direction, double* product) const
+
+Exact energy-Hessian product. Implementations advertising ``:ref:`caps() <doxid-classrgpot_1_1_dxtb_pot_1ad5ea2d7654dfa2876d46e1235ea5e9f1>`.analyticHvp`` override this hook; callers guarantee that the direction and output buffers (``3 * in.nAtoms`` doubles each) do not overlap.
+
+.. index:: pair: function; caps
+.. _doxid-classrgpot_1_1_dxtb_pot_1ad5ea2d7654dfa2876d46e1235ea5e9f1:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	virtual :ref:`PotCaps<doxid-structrgpot_1_1_pot_caps>` caps() const
+
+Concurrency and evaluation capabilities of this potential.
+
+Multi-threaded callers (NEB images, dimer endpoints) derive their sharing and cloning policy from this instead of hard-coded lists.
+
+.. index:: pair: function; paramsKey
+.. _doxid-classrgpot_1_1_dxtb_pot_1adcba4c904e5e1118bfab06ae6db0b291:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	virtual uint64_t paramsKey() const
+
+Fingerprint of the potential's parameter set.
+
+Mixed into the result-cache key so results never cross parameter sets. Implementations hash their config field by field (see :ref:`ParamHash.hpp <doxid-_param_hash_8hpp_source>`) plus a kernel-version salt that changes whenever the numerics change. The default (0) suits parameter-free potentials whose numerics never changed.
+
+.. index:: pair: function; runtimeAvailable
+.. _doxid-classrgpot_1_1_dxtb_pot_1ae15a2eddc3c9b0d747faae61b1887cd1:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	static bool runtimeAvailable()
+
+Whether the Python a worker without DxtbConfig::python would run imports Torch, dxtb 0.4.0 and a supported tad-libcint. Cached per executable.
+

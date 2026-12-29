@@ -1,3 +1,5 @@
+.. Written by meerkat from cpu-scaling.org
+
 
 
 Measure CPU scaling of batch evaluation
@@ -73,7 +75,7 @@ The constants
   Minimum image needs that, and four repeats would be too small.
 
 - The one-cell table uses 14 x 14 x 14 cells, 10976 atoms.
-  Fourteen is the smallest repeat with at least 10\ :sup:`4`\ atoms.
+  Fourteen is the smallest repeat with at least 10^4 atoms.
   That is the size of the bulk cell in ``tests/python/test_scaling.py``.
 
 - Sites move by normal deviates of standard deviation 0.015 Angstrom.
@@ -103,7 +105,7 @@ The constants
 Results on one host
 ~~~~~~~~~~~~~~~~~~~
 
-The host was an 8-core x86\ :sub:`64`\ virtual machine under KVM.
+The host was an 8-core x86\_64 virtual machine under KVM.
 ``lscpu`` names the CPU ``Intel(R) Xeon(R) Processor``, one thread per core.
 The build was a release build with GCC 13.3.0.
 

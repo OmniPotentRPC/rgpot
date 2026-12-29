@@ -1,0 +1,21 @@
+.. index:: pair: interface; rgpot_water_h::rgpot_minimage_nearest
+.. _doxid-interfacergpot__water__h_1_1rgpot__minimage__nearest:
+
+interface rgpot_water_h::rgpot_minimage_nearest
+===============================================
+
+.. toctree::
+	:hidden:
+
+Nearest image in any cell. The result does not depend on which vectors span the lattice. It needs no library to load, and a nonzero status leaves ``out`` unwritten.
+
+
+.. ref-code-block:: cpp
+	:class: doxyrest-overview-code-block
+
+	
+	interface rgpot_minimage_nearest {
+		// methods
+	
+		integer(c_int) function :target:`rgpot_minimage_nearest<doxid-interfacergpot__water__h_1_1rgpot__minimage__nearest_1a18d61956a3483c9d95ebcb7218995903>`(real(c_double), dimension(*), intent(in) cell, integer(c_int), dimension(3), intent(in) periodic, real(c_double), dimension(*), intent(in) diffs, integer(c_size_t), value n, real(c_double), dimension(*), intent(inout) out);
+	};

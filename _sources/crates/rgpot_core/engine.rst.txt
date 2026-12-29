@@ -275,6 +275,13 @@
 
       ``rgpot_engine_force``.
 
+   .. rust:type:: rgpot_core::engine::HessianFn
+      :index: 0
+      :vis: pub
+      :layout: [{"type":"keyword","value":"type"},{"type":"space"},{"type":"name","value":"HessianFn"}]
+
+      ``rgpot_engine_hessian``.
+
    .. rust:type:: rgpot_core::engine::HintFn
       :index: 0
       :vis: pub
@@ -303,6 +310,13 @@
 
       ``rgpot_engine_last_error``.
 
+   .. rust:type:: rgpot_core::engine::LastEvalFlagsFn
+      :index: 0
+      :vis: pub
+      :layout: [{"type":"keyword","value":"type"},{"type":"space"},{"type":"name","value":"LastEvalFlagsFn"}]
+
+      ``rgpot_engine_last_eval_flags``.
+
    .. rust:type:: rgpot_core::engine::ModelStateFn
       :index: 0
       :vis: pub
@@ -316,6 +330,27 @@
       :layout: [{"type":"keyword","value":"type"},{"type":"space"},{"type":"name","value":"SetCallbacksFn"}]
 
       ``rgpot_engine_set_callbacks``.
+
+   .. rust:type:: rgpot_core::engine::SetPeriodicFn
+      :index: 0
+      :vis: pub
+      :layout: [{"type":"keyword","value":"type"},{"type":"space"},{"type":"name","value":"SetPeriodicFn"}]
+
+      ``rgpot_engine_set_periodic``.
+
+   .. rust:type:: rgpot_core::engine::SetSccRescueFn
+      :index: 0
+      :vis: pub
+      :layout: [{"type":"keyword","value":"type"},{"type":"space"},{"type":"name","value":"SetSccRescueFn"}]
+
+      ``rgpot_engine_set_scc_rescue``.
+
+   .. rust:type:: rgpot_core::engine::SourceRevisionFn
+      :index: 0
+      :vis: pub
+      :layout: [{"type":"keyword","value":"type"},{"type":"space"},{"type":"name","value":"SourceRevisionFn"}]
+
+      ``rgpot_engine_source_revision``.
 
    .. rust:type:: rgpot_core::engine::TaylorJetFn
       :index: 0
@@ -462,6 +497,41 @@
       :layout: [{"type":"keyword","value":"const"},{"type":"space"},{"type":"name","value":"ENGINE_ERR_UNSUPPORTED"},{"type":"punctuation","value":": "},{"type":"link","value":"c_int","target":"c_int"}]
 
       Engine code meaning the backend does not support the requested operation.
+
+   .. rust:variable:: rgpot_core::engine::ENGINE_EVAL_CACHED
+      :index: 0
+      :vis: pub
+      :toc: const ENGINE_EVAL_CACHED
+      :layout: [{"type":"keyword","value":"const"},{"type":"space"},{"type":"name","value":"ENGINE_EVAL_CACHED"},{"type":"punctuation","value":": "},{"type":"link","value":"u64","target":"u64"}]
+
+      ``RGPOT_ENGINE_EVAL_CACHED``: the attached result cache served the answer.
+
+   .. rust:variable:: rgpot_core::engine::ENGINE_EVAL_FLAGS_MINOR
+      :index: 0
+      :vis: pub
+      :toc: const ENGINE_EVAL_FLAGS_MINOR
+      :layout: [{"type":"keyword","value":"const"},{"type":"space"},{"type":"name","value":"ENGINE_EVAL_FLAGS_MINOR"},{"type":"punctuation","value":": "},{"type":"link","value":"u16","target":"u16"}]
+
+      The first ABI minor that defines ``rgpot_engine_last_eval_flags``,
+      ``rgpot_engine_set_scc_rescue`` and ``rgpot_engine_source_revision``.
+
+   .. rust:variable:: rgpot_core::engine::ENGINE_EVAL_SCC_RESCUED
+      :index: 0
+      :vis: pub
+      :toc: const ENGINE_EVAL_SCC_RESCUED
+      :layout: [{"type":"keyword","value":"const"},{"type":"space"},{"type":"name","value":"ENGINE_EVAL_SCC_RESCUED"},{"type":"punctuation","value":": "},{"type":"link","value":"u64","target":"u64"}]
+
+      ``RGPOT_ENGINE_EVAL_SCC_RESCUED``: the SCC converged only after the
+      engine's smeared-occupation rescue.
+
+   .. rust:variable:: rgpot_core::engine::ENGINE_EVAL_SCC_RETRIED
+      :index: 0
+      :vis: pub
+      :toc: const ENGINE_EVAL_SCC_RETRIED
+      :layout: [{"type":"keyword","value":"const"},{"type":"space"},{"type":"name","value":"ENGINE_EVAL_SCC_RETRIED"},{"type":"punctuation","value":": "},{"type":"link","value":"u64","target":"u64"}]
+
+      ``RGPOT_ENGINE_EVAL_SCC_RETRIED``: the first SCC attempt failed and a
+      second one from the engine's own guess converged.
 
    .. rust:variable:: rgpot_core::engine::ENGINE_UNLOAD_POLICY_MINOR
       :index: 0
@@ -1295,6 +1365,14 @@
 
          Highest order of ``rgpot_engine_taylor_jet``; 0 when it is not served.
 
+      .. rust:variable:: rgpot_core::engine::EngineCaps::analytic_hessian
+         :index: 2
+         :vis: pub
+         :toc: analytic_hessian
+         :layout: [{"type":"name","value":"analytic_hessian"},{"type":"punctuation","value":": "},{"type":"link","value":"bool","target":"bool"}]
+
+         Whether the exact energy Hessian (``rgpot_engine_hessian``) is supported.
+
    .. rust:struct:: rgpot_core::engine::EngineEvaluation
       :index: 1
       :vis: pub
@@ -1421,12 +1499,42 @@
             Batched energy and forces after applying an optional transform to each
             engine-owned scratch geometry.
 
+         .. rust:function:: rgpot_core::engine::EnginePotential::force_batch_with_variance
+            :index: -1
+            :vis: pub
+            :layout: [{"type":"keyword","value":"fn"},{"type":"space"},{"type":"name","value":"force_batch_with_variance"},{"type":"punctuation","value":"("},{"type":"operator","value":"&"},{"type":"keyword","value":"mut"},{"type":"space"},{"type":"keyword","value":"self"},{"type":"punctuation","value":", "},{"type":"name","value":"atomic_numbers"},{"type":"punctuation","value":": "},{"type":"punctuation","value":"&"},{"type":"punctuation","value":"["},{"type":"link","value":"i32","target":"i32"},{"type":"punctuation","value":"]"},{"type":"punctuation","value":", "},{"type":"name","value":"positions"},{"type":"punctuation","value":": "},{"type":"punctuation","value":"&"},{"type":"punctuation","value":"["},{"type":"link","value":"f64","target":"f64"},{"type":"punctuation","value":"]"},{"type":"punctuation","value":", "},{"type":"name","value":"boxes"},{"type":"punctuation","value":": "},{"type":"punctuation","value":"&"},{"type":"punctuation","value":"["},{"type":"link","value":"f64","target":"f64"},{"type":"punctuation","value":"]"},{"type":"punctuation","value":", "},{"type":"name","value":"transform"},{"type":"punctuation","value":": "},{"type":"link","value":"Option","target":"Option"},{"type":"punctuation","value":"<"},{"type":"punctuation","value":"&"},{"type":"keyword","value":"mut"},{"type":"space"},{"type":"keyword","value":"dyn"},{"type":"space"},{"type":"link","value":"CoordinateTransform","target":"CoordinateTransform"},{"type":"punctuation","value":">"},{"type":"punctuation","value":")"},{"type":"space"},{"type":"returns"},{"type":"space"},{"type":"link","value":"Result","target":"Result"},{"type":"punctuation","value":"<"},{"type":"link","value":"Vec","target":"Vec"},{"type":"punctuation","value":"<"},{"type":"link","value":"EnginePrediction","target":"EnginePrediction"},{"type":"punctuation","value":">"},{"type":"punctuation","value":", "},{"type":"link","value":"EngineError","target":"EngineError"},{"type":"punctuation","value":">"}]
+
+            ``Self::force_batch_with_transform`` with the engine's uncertainty
+            estimate of each system, under the rules of
+            ``Self::force_with_variance``.
+
+         .. rust:function:: rgpot_core::engine::EnginePotential::force_flagged
+            :index: -1
+            :vis: pub
+            :layout: [{"type":"keyword","value":"fn"},{"type":"space"},{"type":"name","value":"force_flagged"},{"type":"punctuation","value":"("},{"type":"operator","value":"&"},{"type":"keyword","value":"mut"},{"type":"space"},{"type":"keyword","value":"self"},{"type":"punctuation","value":", "},{"type":"name","value":"request"},{"type":"punctuation","value":": "},{"type":"punctuation","value":"&"},{"type":"link","value":"EngineRequest","target":"EngineRequest"},{"type":"punctuation","value":"<"},{"type":"lifetime","value":"'_"},{"type":"punctuation","value":">"},{"type":"punctuation","value":")"},{"type":"space"},{"type":"returns"},{"type":"space"},{"type":"link","value":"Result","target":"Result"},{"type":"punctuation","value":"<"},{"type":"punctuation","value":"("},{"type":"link","value":"EngineEvaluation","target":"EngineEvaluation"},{"type":"punctuation","value":", "},{"type":"link","value":"Option","target":"Option"},{"type":"punctuation","value":"<"},{"type":"link","value":"EvalFlags","target":"EvalFlags"},{"type":"punctuation","value":">"},{"type":"punctuation","value":")"},{"type":"punctuation","value":", "},{"type":"link","value":"EngineError","target":"EngineError"},{"type":"punctuation","value":">"}]
+
+            Energy and forces of one geometry with the flags the engine records
+            for it. The flags are ``None`` for an engine that does not export
+            ``rgpot_engine_last_eval_flags``.
+
          .. rust:function:: rgpot_core::engine::EnginePotential::force_with_transform
             :index: -1
             :vis: pub
             :layout: [{"type":"keyword","value":"fn"},{"type":"space"},{"type":"name","value":"force_with_transform"},{"type":"punctuation","value":"("},{"type":"operator","value":"&"},{"type":"keyword","value":"mut"},{"type":"space"},{"type":"keyword","value":"self"},{"type":"punctuation","value":", "},{"type":"name","value":"request"},{"type":"punctuation","value":": "},{"type":"punctuation","value":"&"},{"type":"link","value":"EngineRequest","target":"EngineRequest"},{"type":"punctuation","value":"<"},{"type":"lifetime","value":"'_"},{"type":"punctuation","value":">"},{"type":"punctuation","value":", "},{"type":"name","value":"transform"},{"type":"punctuation","value":": "},{"type":"link","value":"Option","target":"Option"},{"type":"punctuation","value":"<"},{"type":"punctuation","value":"&"},{"type":"keyword","value":"mut"},{"type":"space"},{"type":"keyword","value":"dyn"},{"type":"space"},{"type":"link","value":"CoordinateTransform","target":"CoordinateTransform"},{"type":"punctuation","value":">"},{"type":"punctuation","value":")"},{"type":"space"},{"type":"returns"},{"type":"space"},{"type":"link","value":"Result","target":"Result"},{"type":"punctuation","value":"<"},{"type":"link","value":"EngineEvaluation","target":"EngineEvaluation"},{"type":"punctuation","value":", "},{"type":"link","value":"EngineError","target":"EngineError"},{"type":"punctuation","value":">"}]
 
             Energy and forces of one geometry after an optional host transform.
+
+         .. rust:function:: rgpot_core::engine::EnginePotential::force_with_variance
+            :index: -1
+            :vis: pub
+            :layout: [{"type":"keyword","value":"fn"},{"type":"space"},{"type":"name","value":"force_with_variance"},{"type":"punctuation","value":"("},{"type":"operator","value":"&"},{"type":"keyword","value":"mut"},{"type":"space"},{"type":"keyword","value":"self"},{"type":"punctuation","value":", "},{"type":"name","value":"request"},{"type":"punctuation","value":": "},{"type":"punctuation","value":"&"},{"type":"link","value":"EngineRequest","target":"EngineRequest"},{"type":"punctuation","value":"<"},{"type":"lifetime","value":"'_"},{"type":"punctuation","value":">"},{"type":"punctuation","value":", "},{"type":"name","value":"transform"},{"type":"punctuation","value":": "},{"type":"link","value":"Option","target":"Option"},{"type":"punctuation","value":"<"},{"type":"punctuation","value":"&"},{"type":"keyword","value":"mut"},{"type":"space"},{"type":"keyword","value":"dyn"},{"type":"space"},{"type":"link","value":"CoordinateTransform","target":"CoordinateTransform"},{"type":"punctuation","value":">"},{"type":"punctuation","value":")"},{"type":"space"},{"type":"returns"},{"type":"space"},{"type":"link","value":"Result","target":"Result"},{"type":"punctuation","value":"<"},{"type":"link","value":"EnginePrediction","target":"EnginePrediction"},{"type":"punctuation","value":", "},{"type":"link","value":"EngineError","target":"EngineError"},{"type":"punctuation","value":">"}]
+
+            Energy, forces and the engine's uncertainty estimate of one geometry,
+            after an optional host transform.
+            
+            The calls that return an ``EngineEvaluation`` pass a null variance, so
+            that an engine need not compute one. A variance that is negative or not
+            finite is ``EngineError::Invalid``.
 
          .. rust:function:: rgpot_core::engine::EnginePotential::from_symbols
             :index: -1
@@ -1440,6 +1548,18 @@
             
             The symbols must honour the engine C ABI for as long as the instance
             lives, and ``config`` must be the message ``symbols.create`` reads.
+
+         .. rust:function:: rgpot_core::engine::EnginePotential::hessian
+            :index: -1
+            :vis: pub
+            :layout: [{"type":"keyword","value":"fn"},{"type":"space"},{"type":"name","value":"hessian"},{"type":"punctuation","value":"("},{"type":"operator","value":"&"},{"type":"keyword","value":"mut"},{"type":"space"},{"type":"keyword","value":"self"},{"type":"punctuation","value":", "},{"type":"name","value":"request"},{"type":"punctuation","value":": "},{"type":"punctuation","value":"&"},{"type":"link","value":"EngineRequest","target":"EngineRequest"},{"type":"punctuation","value":"<"},{"type":"lifetime","value":"'_"},{"type":"punctuation","value":">"},{"type":"punctuation","value":")"},{"type":"space"},{"type":"returns"},{"type":"space"},{"type":"link","value":"Result","target":"Result"},{"type":"punctuation","value":"<"},{"type":"link","value":"Vec","target":"Vec"},{"type":"punctuation","value":"<"},{"type":"link","value":"f64","target":"f64"},{"type":"punctuation","value":">"},{"type":"punctuation","value":", "},{"type":"link","value":"EngineError","target":"EngineError"},{"type":"punctuation","value":">"}]
+
+            Exact energy Hessian, row-major ``(3N)²`` doubles, in eV/Angstrom².
+            
+            Returns ``EngineError::Unsupported`` when the library omits
+            ``rgpot_engine_hessian``, when ``rgpot_engine_caps`` reports
+            ``analytic_hessian == 0``, or when the call returns
+            ``ENGINE_ERR_UNSUPPORTED`` (3). No finite-difference fallback is attempted.
 
          .. rust:function:: rgpot_core::engine::EnginePotential::hvp
             :index: -1
@@ -1464,7 +1584,9 @@
             ``Self::load``. Calls through the handle are serialized. When
             both the optional capability and HVP symbols are present and
             ``analytic_hvp`` is advertised, the handle also receives an analytic
-            Hessian-vector callback.
+            Hessian-vector callback. When ``rgpot_engine_hessian`` is exported and
+            ``analytic_hessian`` is advertised, the handle receives an analytic
+            dense-Hessian callback as well.
 
          .. rust:function:: rgpot_core::engine::EnginePotential::last_components
             :index: -1
@@ -1474,6 +1596,18 @@
             Per-term record of the last successful force call on a composite engine
             via ``rgpot_engine_last_components``. Returns ``EngineError::Unsupported``
             when the plugin does not export ``rgpot_engine_last_components``.
+
+         .. rust:function:: rgpot_core::engine::EnginePotential::last_eval_flags
+            :index: -1
+            :vis: pub
+            :layout: [{"type":"keyword","value":"fn"},{"type":"space"},{"type":"name","value":"last_eval_flags"},{"type":"punctuation","value":"("},{"type":"operator","value":"&"},{"type":"keyword","value":"self"},{"type":"punctuation","value":")"},{"type":"space"},{"type":"returns"},{"type":"space"},{"type":"link","value":"Result","target":"Result"},{"type":"punctuation","value":"<"},{"type":"link","value":"Vec","target":"Vec"},{"type":"punctuation","value":"<"},{"type":"link","value":"EvalFlags","target":"EvalFlags"},{"type":"punctuation","value":">"},{"type":"punctuation","value":", "},{"type":"link","value":"EngineError","target":"EngineError"},{"type":"punctuation","value":">"}]
+
+            Flags of each system of the last force or force batch, from
+            ``rgpot_engine_last_eval_flags``: one entry after ``Self::force``, one
+            per system after ``Self::force_batch``, none before the first call
+            and after a failed one. Returns ``EngineError::Unsupported`` when the
+            plugin does not export the symbol, so a caller cannot mistake an
+            engine that tells nothing for one that reports plain evaluations.
 
          .. rust:function:: rgpot_core::engine::EnginePotential::load
             :index: -1
@@ -1508,6 +1642,41 @@
             On Windows the engine opens the path as UTF-8, so a path that is not
             valid Unicode is refused with ``EngineError::Invalid`` instead of
             being altered on the way.
+
+         .. rust:function:: rgpot_core::engine::EnginePotential::set_periodic
+            :index: -1
+            :vis: pub
+            :layout: [{"type":"keyword","value":"fn"},{"type":"space"},{"type":"name","value":"set_periodic"},{"type":"punctuation","value":"("},{"type":"operator","value":"&"},{"type":"keyword","value":"mut"},{"type":"space"},{"type":"keyword","value":"self"},{"type":"punctuation","value":", "},{"type":"name","value":"periodic"},{"type":"punctuation","value":": "},{"type":"punctuation","value":"["},{"type":"link","value":"bool","target":"bool"},{"type":"punctuation","value":"; "},{"type":"literal","value":"3"},{"type":"punctuation","value":"]"},{"type":"punctuation","value":")"},{"type":"space"},{"type":"returns"},{"type":"space"},{"type":"link","value":"Result","target":"Result"},{"type":"punctuation","value":"<"},{"type":"punctuation","value":"("},{"type":"punctuation","value":")"},{"type":"punctuation","value":", "},{"type":"link","value":"EngineError","target":"EngineError"},{"type":"punctuation","value":">"}]
+
+            Set the rows of the box the system repeats along, for the next calls.
+            
+            A row whose flag is false is open: the engine ignores it and gives the
+            atoms no image along it, which is a slab, a wire or a cluster. Every
+            row is periodic until this is called.
+            
+            An engine that does not export ``rgpot_engine_set_periodic``, or whose
+            potential cannot follow the flags, returns
+            ``EngineError::Unsupported`` and keeps the flags it had.
+
+         .. rust:function:: rgpot_core::engine::EnginePotential::set_scc_rescue
+            :index: -1
+            :vis: pub
+            :layout: [{"type":"keyword","value":"fn"},{"type":"space"},{"type":"name","value":"set_scc_rescue"},{"type":"punctuation","value":"("},{"type":"operator","value":"&"},{"type":"keyword","value":"mut"},{"type":"space"},{"type":"keyword","value":"self"},{"type":"punctuation","value":", "},{"type":"name","value":"enabled"},{"type":"punctuation","value":": "},{"type":"link","value":"bool","target":"bool"},{"type":"punctuation","value":")"},{"type":"space"},{"type":"returns"},{"type":"space"},{"type":"link","value":"Result","target":"Result"},{"type":"punctuation","value":"<"},{"type":"punctuation","value":"("},{"type":"punctuation","value":")"},{"type":"punctuation","value":", "},{"type":"link","value":"EngineError","target":"EngineError"},{"type":"punctuation","value":">"}]
+
+            Turn the engine's SCC rescue on or off through
+            ``rgpot_engine_set_scc_rescue``. With it off, an SCC that does not
+            converge is a ``EngineError::Recoverable`` failure instead of a rescued
+            answer. Returns ``EngineError::Unsupported`` when the plugin does not
+            export the symbol or the backend has no SCC rescue.
+
+         .. rust:function:: rgpot_core::engine::EnginePotential::source_revision
+            :index: -1
+            :vis: pub
+            :layout: [{"type":"keyword","value":"fn"},{"type":"space"},{"type":"name","value":"source_revision"},{"type":"punctuation","value":"("},{"type":"operator","value":"&"},{"type":"keyword","value":"self"},{"type":"punctuation","value":")"},{"type":"space"},{"type":"returns"},{"type":"space"},{"type":"link","value":"Option","target":"Option"},{"type":"punctuation","value":"<"},{"type":"link","value":"String","target":"String"},{"type":"punctuation","value":">"}]
+
+            Source revision the engine library was built from, through
+            ``rgpot_engine_source_revision``. ``None`` when the plugin does not export
+            it, and an empty string when its build recorded none.
 
          .. rust:function:: rgpot_core::engine::EnginePotential::symbols
             :index: -1
@@ -1583,6 +1752,44 @@
             ``rgpot_engine_create`` is freed by ``rgpot_engine_destroy``). ``Drop`` therefore
             still calls ``rgpot_engine_destroy`` once on a poisoned handle, serialized by
             ``&mut self``. The library stays resident afterwards.
+
+   .. rust:struct:: rgpot_core::engine::EnginePrediction
+      :index: 1
+      :vis: pub
+      :toc: struct EnginePrediction
+      :layout: [{"type":"keyword","value":"struct"},{"type":"space"},{"type":"name","value":"EnginePrediction"}]
+
+      Energy, forces and the engine's uncertainty estimate of one geometry.
+      
+      Returned by the calls that ask for a variance, such as
+      ``EnginePotential::force_with_variance``.
+
+      .. rust:variable:: rgpot_core::engine::EnginePrediction::energy
+         :index: 2
+         :vis: pub
+         :toc: energy
+         :layout: [{"type":"name","value":"energy"},{"type":"punctuation","value":": "},{"type":"link","value":"f64","target":"f64"}]
+
+         Total potential energy in eV.
+
+      .. rust:variable:: rgpot_core::engine::EnginePrediction::forces
+         :index: 2
+         :vis: pub
+         :toc: forces
+         :layout: [{"type":"name","value":"forces"},{"type":"punctuation","value":": "},{"type":"link","value":"Vec","target":"Vec"},{"type":"punctuation","value":"<"},{"type":"link","value":"f64","target":"f64"},{"type":"punctuation","value":">"}]
+
+         Cartesian atomic forces in eV/Angstrom, row-major ``[n_atoms, 3]``.
+
+      .. rust:variable:: rgpot_core::engine::EnginePrediction::variance
+         :index: 2
+         :vis: pub
+         :toc: variance
+         :layout: [{"type":"name","value":"variance"},{"type":"punctuation","value":": "},{"type":"link","value":"f64","target":"f64"}]
+
+         The estimate as the engine wrote it, finite and not negative: the
+         variance of ``energy`` in eV^2 for a fitted model or a sampled energy,
+         and 0 for an engine that has none. An engine that reports another
+         quantity here documents it.
 
    .. rust:struct:: rgpot_core::engine::EngineRequest
       :index: 1
@@ -1691,6 +1898,23 @@
 
             Evaluate a strided-uniform batch in one engine call.
 
+         .. rust:function:: rgpot_core::engine::EngineSession::force_batch_with_variance
+            :index: -1
+            :vis: pub
+            :layout: [{"type":"keyword","value":"fn"},{"type":"space"},{"type":"name","value":"force_batch_with_variance"},{"type":"punctuation","value":"("},{"type":"operator","value":"&"},{"type":"keyword","value":"mut"},{"type":"space"},{"type":"keyword","value":"self"},{"type":"punctuation","value":", "},{"type":"name","value":"atomic_numbers"},{"type":"punctuation","value":": "},{"type":"punctuation","value":"&"},{"type":"punctuation","value":"["},{"type":"link","value":"i32","target":"i32"},{"type":"punctuation","value":"]"},{"type":"punctuation","value":", "},{"type":"name","value":"positions"},{"type":"punctuation","value":": "},{"type":"punctuation","value":"&"},{"type":"punctuation","value":"["},{"type":"link","value":"f64","target":"f64"},{"type":"punctuation","value":"]"},{"type":"punctuation","value":", "},{"type":"name","value":"boxes"},{"type":"punctuation","value":": "},{"type":"punctuation","value":"&"},{"type":"punctuation","value":"["},{"type":"link","value":"f64","target":"f64"},{"type":"punctuation","value":"]"},{"type":"punctuation","value":", "},{"type":"name","value":"transform"},{"type":"punctuation","value":": "},{"type":"link","value":"Option","target":"Option"},{"type":"punctuation","value":"<"},{"type":"punctuation","value":"&"},{"type":"keyword","value":"mut"},{"type":"space"},{"type":"keyword","value":"dyn"},{"type":"space"},{"type":"link","value":"CoordinateTransform","target":"CoordinateTransform"},{"type":"punctuation","value":">"},{"type":"punctuation","value":")"},{"type":"space"},{"type":"returns"},{"type":"space"},{"type":"link","value":"Result","target":"Result"},{"type":"punctuation","value":"<"},{"type":"link","value":"Vec","target":"Vec"},{"type":"punctuation","value":"<"},{"type":"link","value":"EnginePrediction","target":"EnginePrediction"},{"type":"punctuation","value":">"},{"type":"punctuation","value":", "},{"type":"link","value":"EngineError","target":"EngineError"},{"type":"punctuation","value":">"}]
+
+            Evaluate a strided-uniform batch in one engine call and ask for the
+            engine's uncertainty estimate of each system, under the rules of
+            ``EnginePotential::force_with_variance``.
+
+         .. rust:function:: rgpot_core::engine::EngineSession::force_with_variance
+            :index: -1
+            :vis: pub
+            :layout: [{"type":"keyword","value":"fn"},{"type":"space"},{"type":"name","value":"force_with_variance"},{"type":"punctuation","value":"("},{"type":"operator","value":"&"},{"type":"keyword","value":"mut"},{"type":"space"},{"type":"keyword","value":"self"},{"type":"punctuation","value":", "},{"type":"name","value":"request"},{"type":"punctuation","value":": "},{"type":"punctuation","value":"&"},{"type":"link","value":"EngineRequest","target":"EngineRequest"},{"type":"punctuation","value":"<"},{"type":"lifetime","value":"'_"},{"type":"punctuation","value":">"},{"type":"punctuation","value":", "},{"type":"name","value":"transform"},{"type":"punctuation","value":": "},{"type":"link","value":"Option","target":"Option"},{"type":"punctuation","value":"<"},{"type":"punctuation","value":"&"},{"type":"keyword","value":"mut"},{"type":"space"},{"type":"keyword","value":"dyn"},{"type":"space"},{"type":"link","value":"CoordinateTransform","target":"CoordinateTransform"},{"type":"punctuation","value":">"},{"type":"punctuation","value":")"},{"type":"space"},{"type":"returns"},{"type":"space"},{"type":"link","value":"Result","target":"Result"},{"type":"punctuation","value":"<"},{"type":"link","value":"EnginePrediction","target":"EnginePrediction"},{"type":"punctuation","value":", "},{"type":"link","value":"EngineError","target":"EngineError"},{"type":"punctuation","value":">"}]
+
+            Evaluate one geometry and ask for the engine's uncertainty estimate,
+            under the rules of ``EnginePotential::force_with_variance``.
+
          .. rust:function:: rgpot_core::engine::EngineSession::hint
             :index: -1
             :vis: pub
@@ -1700,6 +1924,14 @@
             
             The message of a failed hint is the text the engine wrote to the error
             buffer, or one naming the code when the engine wrote none.
+
+         .. rust:function:: rgpot_core::engine::EngineSession::last_eval_flags
+            :index: -1
+            :vis: pub
+            :layout: [{"type":"keyword","value":"fn"},{"type":"space"},{"type":"name","value":"last_eval_flags"},{"type":"punctuation","value":"("},{"type":"operator","value":"&"},{"type":"keyword","value":"self"},{"type":"punctuation","value":")"},{"type":"space"},{"type":"returns"},{"type":"space"},{"type":"link","value":"Result","target":"Result"},{"type":"punctuation","value":"<"},{"type":"link","value":"Vec","target":"Vec"},{"type":"punctuation","value":"<"},{"type":"link","value":"EvalFlags","target":"EvalFlags"},{"type":"punctuation","value":">"},{"type":"punctuation","value":", "},{"type":"link","value":"EngineError","target":"EngineError"},{"type":"punctuation","value":">"}]
+
+            Flags of each system of the last force or force batch; see
+            ``EnginePotential::last_eval_flags``.
 
          .. rust:function:: rgpot_core::engine::EngineSession::load
             :index: -1
@@ -1744,6 +1976,30 @@
             is reported here, since a successful replacement drops them. So is a
             panic in their destructor, which poisons the session like any other
             callback panic.
+
+         .. rust:function:: rgpot_core::engine::EngineSession::set_periodic
+            :index: -1
+            :vis: pub
+            :layout: [{"type":"keyword","value":"fn"},{"type":"space"},{"type":"name","value":"set_periodic"},{"type":"punctuation","value":"("},{"type":"operator","value":"&"},{"type":"keyword","value":"mut"},{"type":"space"},{"type":"keyword","value":"self"},{"type":"punctuation","value":", "},{"type":"name","value":"periodic"},{"type":"punctuation","value":": "},{"type":"punctuation","value":"["},{"type":"link","value":"bool","target":"bool"},{"type":"punctuation","value":"; "},{"type":"literal","value":"3"},{"type":"punctuation","value":"]"},{"type":"punctuation","value":")"},{"type":"space"},{"type":"returns"},{"type":"space"},{"type":"link","value":"Result","target":"Result"},{"type":"punctuation","value":"<"},{"type":"punctuation","value":"("},{"type":"punctuation","value":")"},{"type":"punctuation","value":", "},{"type":"link","value":"EngineError","target":"EngineError"},{"type":"punctuation","value":">"}]
+
+            Set the rows of the box the system repeats along, for the next calls.
+            See ``EnginePotential::set_periodic``.
+
+         .. rust:function:: rgpot_core::engine::EngineSession::set_scc_rescue
+            :index: -1
+            :vis: pub
+            :layout: [{"type":"keyword","value":"fn"},{"type":"space"},{"type":"name","value":"set_scc_rescue"},{"type":"punctuation","value":"("},{"type":"operator","value":"&"},{"type":"keyword","value":"mut"},{"type":"space"},{"type":"keyword","value":"self"},{"type":"punctuation","value":", "},{"type":"name","value":"enabled"},{"type":"punctuation","value":": "},{"type":"link","value":"bool","target":"bool"},{"type":"punctuation","value":")"},{"type":"space"},{"type":"returns"},{"type":"space"},{"type":"link","value":"Result","target":"Result"},{"type":"punctuation","value":"<"},{"type":"punctuation","value":"("},{"type":"punctuation","value":")"},{"type":"punctuation","value":", "},{"type":"link","value":"EngineError","target":"EngineError"},{"type":"punctuation","value":">"}]
+
+            Turn the engine's SCC rescue on or off; see
+            ``EnginePotential::set_scc_rescue``.
+
+         .. rust:function:: rgpot_core::engine::EngineSession::source_revision
+            :index: -1
+            :vis: pub
+            :layout: [{"type":"keyword","value":"fn"},{"type":"space"},{"type":"name","value":"source_revision"},{"type":"punctuation","value":"("},{"type":"operator","value":"&"},{"type":"keyword","value":"self"},{"type":"punctuation","value":")"},{"type":"space"},{"type":"returns"},{"type":"space"},{"type":"link","value":"Option","target":"Option"},{"type":"punctuation","value":"<"},{"type":"link","value":"String","target":"String"},{"type":"punctuation","value":">"}]
+
+            Source revision of the engine build; see
+            ``EnginePotential::source_revision``.
 
          .. rust:function:: rgpot_core::engine::EngineSession::taylor_jet
             :index: -1
@@ -1847,6 +2103,14 @@
 
          Optional symbol ``rgpot_engine_taylor_jet``.
 
+      .. rust:variable:: rgpot_core::engine::EngineSymbols::hessian
+         :index: 2
+         :vis: pub
+         :toc: hessian
+         :layout: [{"type":"name","value":"hessian"},{"type":"punctuation","value":": "},{"type":"link","value":"Option","target":"Option"},{"type":"punctuation","value":"<"},{"type":"link","value":"HessianFn","target":"HessianFn"},{"type":"punctuation","value":">"}]
+
+         Optional symbol ``rgpot_engine_hessian``.
+
       .. rust:variable:: rgpot_core::engine::EngineSymbols::caps
          :index: 2
          :vis: pub
@@ -1902,6 +2166,38 @@
          :layout: [{"type":"name","value":"hint"},{"type":"punctuation","value":": "},{"type":"link","value":"Option","target":"Option"},{"type":"punctuation","value":"<"},{"type":"link","value":"HintFn","target":"HintFn"},{"type":"punctuation","value":">"}]
 
          Optional symbol ``rgpot_engine_hint``.
+
+      .. rust:variable:: rgpot_core::engine::EngineSymbols::set_periodic
+         :index: 2
+         :vis: pub
+         :toc: set_periodic
+         :layout: [{"type":"name","value":"set_periodic"},{"type":"punctuation","value":": "},{"type":"link","value":"Option","target":"Option"},{"type":"punctuation","value":"<"},{"type":"link","value":"SetPeriodicFn","target":"SetPeriodicFn"},{"type":"punctuation","value":">"}]
+
+         Optional symbol ``rgpot_engine_set_periodic``.
+
+      .. rust:variable:: rgpot_core::engine::EngineSymbols::last_eval_flags
+         :index: 2
+         :vis: pub
+         :toc: last_eval_flags
+         :layout: [{"type":"name","value":"last_eval_flags"},{"type":"punctuation","value":": "},{"type":"link","value":"Option","target":"Option"},{"type":"punctuation","value":"<"},{"type":"link","value":"LastEvalFlagsFn","target":"LastEvalFlagsFn"},{"type":"punctuation","value":">"}]
+
+         Optional symbol ``rgpot_engine_last_eval_flags``.
+
+      .. rust:variable:: rgpot_core::engine::EngineSymbols::set_scc_rescue
+         :index: 2
+         :vis: pub
+         :toc: set_scc_rescue
+         :layout: [{"type":"name","value":"set_scc_rescue"},{"type":"punctuation","value":": "},{"type":"link","value":"Option","target":"Option"},{"type":"punctuation","value":"<"},{"type":"link","value":"SetSccRescueFn","target":"SetSccRescueFn"},{"type":"punctuation","value":">"}]
+
+         Optional symbol ``rgpot_engine_set_scc_rescue``.
+
+      .. rust:variable:: rgpot_core::engine::EngineSymbols::source_revision
+         :index: 2
+         :vis: pub
+         :toc: source_revision
+         :layout: [{"type":"name","value":"source_revision"},{"type":"punctuation","value":": "},{"type":"link","value":"Option","target":"Option"},{"type":"punctuation","value":"<"},{"type":"link","value":"SourceRevisionFn","target":"SourceRevisionFn"},{"type":"punctuation","value":">"}]
+
+         Optional symbol ``rgpot_engine_source_revision``.
 
       .. rubric:: Implementations
 
@@ -1959,6 +2255,13 @@
 
             Provide the optional symbol ``rgpot_engine_force_batch``.
 
+         .. rust:function:: rgpot_core::engine::EngineSymbols::with_hessian
+            :index: -1
+            :vis: pub
+            :layout: [{"type":"keyword","value":"fn"},{"type":"space"},{"type":"name","value":"with_hessian"},{"type":"punctuation","value":"("},{"type":"keyword","value":"mut"},{"type":"space"},{"type":"keyword","value":"self"},{"type":"punctuation","value":", "},{"type":"name","value":"hessian"},{"type":"punctuation","value":": "},{"type":"link","value":"HessianFn","target":"HessianFn"},{"type":"punctuation","value":")"},{"type":"space"},{"type":"returns"},{"type":"space"},{"type":"link","value":"Self","target":"Self"}]
+
+            Provide the optional symbol ``rgpot_engine_hessian``.
+
          .. rust:function:: rgpot_core::engine::EngineSymbols::with_hint
             :index: -1
             :vis: pub
@@ -1987,6 +2290,13 @@
 
             Provide the optional symbol ``rgpot_engine_last_error``.
 
+         .. rust:function:: rgpot_core::engine::EngineSymbols::with_last_eval_flags
+            :index: -1
+            :vis: pub
+            :layout: [{"type":"keyword","value":"fn"},{"type":"space"},{"type":"name","value":"with_last_eval_flags"},{"type":"punctuation","value":"("},{"type":"keyword","value":"mut"},{"type":"space"},{"type":"keyword","value":"self"},{"type":"punctuation","value":", "},{"type":"name","value":"last_eval_flags"},{"type":"punctuation","value":": "},{"type":"link","value":"LastEvalFlagsFn","target":"LastEvalFlagsFn"},{"type":"punctuation","value":")"},{"type":"space"},{"type":"returns"},{"type":"space"},{"type":"link","value":"Self","target":"Self"}]
+
+            Provide the optional symbol ``rgpot_engine_last_eval_flags``.
+
          .. rust:function:: rgpot_core::engine::EngineSymbols::with_model_state
             :index: -1
             :vis: pub
@@ -2001,12 +2311,161 @@
 
             Provide the optional symbol ``rgpot_engine_set_callbacks``.
 
+         .. rust:function:: rgpot_core::engine::EngineSymbols::with_set_periodic
+            :index: -1
+            :vis: pub
+            :layout: [{"type":"keyword","value":"fn"},{"type":"space"},{"type":"name","value":"with_set_periodic"},{"type":"punctuation","value":"("},{"type":"keyword","value":"mut"},{"type":"space"},{"type":"keyword","value":"self"},{"type":"punctuation","value":", "},{"type":"name","value":"set_periodic"},{"type":"punctuation","value":": "},{"type":"link","value":"SetPeriodicFn","target":"SetPeriodicFn"},{"type":"punctuation","value":")"},{"type":"space"},{"type":"returns"},{"type":"space"},{"type":"link","value":"Self","target":"Self"}]
+
+            Provide the optional symbol ``rgpot_engine_set_periodic``.
+
+         .. rust:function:: rgpot_core::engine::EngineSymbols::with_set_scc_rescue
+            :index: -1
+            :vis: pub
+            :layout: [{"type":"keyword","value":"fn"},{"type":"space"},{"type":"name","value":"with_set_scc_rescue"},{"type":"punctuation","value":"("},{"type":"keyword","value":"mut"},{"type":"space"},{"type":"keyword","value":"self"},{"type":"punctuation","value":", "},{"type":"name","value":"set_scc_rescue"},{"type":"punctuation","value":": "},{"type":"link","value":"SetSccRescueFn","target":"SetSccRescueFn"},{"type":"punctuation","value":")"},{"type":"space"},{"type":"returns"},{"type":"space"},{"type":"link","value":"Self","target":"Self"}]
+
+            Provide the optional symbol ``rgpot_engine_set_scc_rescue``.
+
+         .. rust:function:: rgpot_core::engine::EngineSymbols::with_source_revision
+            :index: -1
+            :vis: pub
+            :layout: [{"type":"keyword","value":"fn"},{"type":"space"},{"type":"name","value":"with_source_revision"},{"type":"punctuation","value":"("},{"type":"keyword","value":"mut"},{"type":"space"},{"type":"keyword","value":"self"},{"type":"punctuation","value":", "},{"type":"name","value":"source_revision"},{"type":"punctuation","value":": "},{"type":"link","value":"SourceRevisionFn","target":"SourceRevisionFn"},{"type":"punctuation","value":")"},{"type":"space"},{"type":"returns"},{"type":"space"},{"type":"link","value":"Self","target":"Self"}]
+
+            Provide the optional symbol ``rgpot_engine_source_revision``.
+
          .. rust:function:: rgpot_core::engine::EngineSymbols::with_taylor_jet
             :index: -1
             :vis: pub
             :layout: [{"type":"keyword","value":"fn"},{"type":"space"},{"type":"name","value":"with_taylor_jet"},{"type":"punctuation","value":"("},{"type":"keyword","value":"mut"},{"type":"space"},{"type":"keyword","value":"self"},{"type":"punctuation","value":", "},{"type":"name","value":"taylor_jet"},{"type":"punctuation","value":": "},{"type":"link","value":"TaylorJetFn","target":"TaylorJetFn"},{"type":"punctuation","value":")"},{"type":"space"},{"type":"returns"},{"type":"space"},{"type":"link","value":"Self","target":"Self"}]
 
             Provide the optional symbol ``rgpot_engine_taylor_jet``.
+
+   .. rust:struct:: rgpot_core::engine::EvalFlags
+      :index: 1
+      :vis: pub
+      :toc: struct EvalFlags
+      :layout: [{"type":"keyword","value":"struct"},{"type":"space"},{"type":"name","value":"EvalFlags"},{"type":"punctuation","value":"("},{"type":"link","value":"u64","target":"u64"},{"type":"punctuation","value":")"}]
+
+      What an engine says about one successful evaluation, from
+      ``rgpot_engine_last_eval_flags``. Empty is a plain evaluation.
+      
+      .. code-block:: none
+
+         use rgpot_core::engine::EvalFlags;
+
+         let flags = EvalFlags::from_bits(0x1);
+         assert!(flags.scc_rescued());
+         assert!(!flags.is_plain());
+         assert!(EvalFlags::NONE.is_plain());
+
+
+      .. rubric:: Implementations
+
+
+      .. rust:impl:: rgpot_core::engine::EvalFlags
+         :index: -1
+         :vis: pub
+         :layout: [{"type":"keyword","value":"impl"},{"type":"space"},{"type":"link","value":"EvalFlags","target":"EvalFlags"}]
+         :toc: impl EvalFlags
+
+
+         .. rubric:: Variables
+
+
+         .. rust:variable:: rgpot_core::engine::EvalFlags::CACHED
+            :index: -1
+            :vis: pub
+            :toc: const CACHED
+            :layout: [{"type":"keyword","value":"const"},{"type":"space"},{"type":"name","value":"CACHED"},{"type":"punctuation","value":": "},{"type":"link","value":"Self","target":"Self"}]
+
+            ``ENGINE_EVAL_CACHED``.
+
+         .. rust:variable:: rgpot_core::engine::EvalFlags::NONE
+            :index: -1
+            :vis: pub
+            :toc: const NONE
+            :layout: [{"type":"keyword","value":"const"},{"type":"space"},{"type":"name","value":"NONE"},{"type":"punctuation","value":": "},{"type":"link","value":"Self","target":"Self"}]
+
+            A plain evaluation.
+
+         .. rust:variable:: rgpot_core::engine::EvalFlags::SCC_RESCUED
+            :index: -1
+            :vis: pub
+            :toc: const SCC_RESCUED
+            :layout: [{"type":"keyword","value":"const"},{"type":"space"},{"type":"name","value":"SCC_RESCUED"},{"type":"punctuation","value":": "},{"type":"link","value":"Self","target":"Self"}]
+
+            ``ENGINE_EVAL_SCC_RESCUED``.
+
+         .. rust:variable:: rgpot_core::engine::EvalFlags::SCC_RETRIED
+            :index: -1
+            :vis: pub
+            :toc: const SCC_RETRIED
+            :layout: [{"type":"keyword","value":"const"},{"type":"space"},{"type":"name","value":"SCC_RETRIED"},{"type":"punctuation","value":": "},{"type":"link","value":"Self","target":"Self"}]
+
+            ``ENGINE_EVAL_SCC_RETRIED``.
+
+         .. rubric:: Functions
+
+
+         .. rust:function:: rgpot_core::engine::EvalFlags::bits
+            :index: -1
+            :vis: pub
+            :layout: [{"type":"keyword","value":"const"},{"type":"space"},{"type":"keyword","value":"fn"},{"type":"space"},{"type":"name","value":"bits"},{"type":"punctuation","value":"("},{"type":"keyword","value":"self"},{"type":"punctuation","value":")"},{"type":"space"},{"type":"returns"},{"type":"space"},{"type":"link","value":"u64","target":"u64"}]
+
+            The raw bits.
+
+         .. rust:function:: rgpot_core::engine::EvalFlags::cached
+            :index: -1
+            :vis: pub
+            :layout: [{"type":"keyword","value":"const"},{"type":"space"},{"type":"keyword","value":"fn"},{"type":"space"},{"type":"name","value":"cached"},{"type":"punctuation","value":"("},{"type":"keyword","value":"self"},{"type":"punctuation","value":")"},{"type":"space"},{"type":"returns"},{"type":"space"},{"type":"link","value":"bool","target":"bool"}]
+
+            The result cache served the answer; the flags of the evaluation that
+            stored it are unknown.
+
+         .. rust:function:: rgpot_core::engine::EvalFlags::contains
+            :index: -1
+            :vis: pub
+            :layout: [{"type":"keyword","value":"const"},{"type":"space"},{"type":"keyword","value":"fn"},{"type":"space"},{"type":"name","value":"contains"},{"type":"punctuation","value":"("},{"type":"keyword","value":"self"},{"type":"punctuation","value":", "},{"type":"name","value":"other"},{"type":"punctuation","value":": "},{"type":"link","value":"Self","target":"Self"},{"type":"punctuation","value":")"},{"type":"space"},{"type":"returns"},{"type":"space"},{"type":"link","value":"bool","target":"bool"}]
+
+            Whether every bit of ``other`` is set.
+
+         .. rust:function:: rgpot_core::engine::EvalFlags::from_bits
+            :index: -1
+            :vis: pub
+            :layout: [{"type":"keyword","value":"const"},{"type":"space"},{"type":"keyword","value":"fn"},{"type":"space"},{"type":"name","value":"from_bits"},{"type":"punctuation","value":"("},{"type":"name","value":"bits"},{"type":"punctuation","value":": "},{"type":"link","value":"u64","target":"u64"},{"type":"punctuation","value":")"},{"type":"space"},{"type":"returns"},{"type":"space"},{"type":"link","value":"Self","target":"Self"}]
+
+            The flags of these bits, unknown ones included.
+
+         .. rust:function:: rgpot_core::engine::EvalFlags::is_plain
+            :index: -1
+            :vis: pub
+            :layout: [{"type":"keyword","value":"const"},{"type":"space"},{"type":"keyword","value":"fn"},{"type":"space"},{"type":"name","value":"is_plain"},{"type":"punctuation","value":"("},{"type":"keyword","value":"self"},{"type":"punctuation","value":")"},{"type":"space"},{"type":"returns"},{"type":"space"},{"type":"link","value":"bool","target":"bool"}]
+
+            Whether no bit is set.
+
+         .. rust:function:: rgpot_core::engine::EvalFlags::scc_rescued
+            :index: -1
+            :vis: pub
+            :layout: [{"type":"keyword","value":"const"},{"type":"space"},{"type":"keyword","value":"fn"},{"type":"space"},{"type":"name","value":"scc_rescued"},{"type":"punctuation","value":"("},{"type":"keyword","value":"self"},{"type":"punctuation","value":")"},{"type":"space"},{"type":"returns"},{"type":"space"},{"type":"link","value":"bool","target":"bool"}]
+
+            The SCC converged only after the engine's rescue. Such an energy can
+            belong to another self-consistent state than a plain SCC reaches.
+
+         .. rust:function:: rgpot_core::engine::EvalFlags::scc_retried
+            :index: -1
+            :vis: pub
+            :layout: [{"type":"keyword","value":"const"},{"type":"space"},{"type":"keyword","value":"fn"},{"type":"space"},{"type":"name","value":"scc_retried"},{"type":"punctuation","value":"("},{"type":"keyword","value":"self"},{"type":"punctuation","value":")"},{"type":"space"},{"type":"returns"},{"type":"space"},{"type":"link","value":"bool","target":"bool"}]
+
+            A second SCC attempt from the engine's own guess converged.
+
+      .. rubric:: Traits implemented
+
+
+      .. rust:impl:: rgpot_core::engine::EvalFlags::BitOr
+         :index: -1
+         :vis: pub
+         :layout: [{"type":"keyword","value":"impl"},{"type":"space"},{"type":"link","value":"std","target":"std"},{"type":"punctuation","value":"::"},{"type":"name","value":"ops"},{"type":"punctuation","value":"::"},{"type":"name","value":"BitOr"},{"type":"space"},{"type":"keyword","value":"for"},{"type":"space"},{"type":"link","value":"EvalFlags","target":"EvalFlags"}]
+         :toc: impl BitOr for EvalFlags
+
 
    .. rust:struct:: rgpot_core::engine::GradientJet
       :index: 1
@@ -2431,6 +2890,14 @@
          :layout: [{"type":"name","value":"jet_order"},{"type":"punctuation","value":": "},{"type":"link","value":"c_int","target":"c_int"}]
 
          Highest order of ``rgpot_engine_taylor_jet``; 0 when it is not served.
+
+      .. rust:variable:: rgpot_core::engine::RgpotEngineCaps::analytic_hessian
+         :index: 2
+         :vis: pub
+         :toc: analytic_hessian
+         :layout: [{"type":"name","value":"analytic_hessian"},{"type":"punctuation","value":": "},{"type":"link","value":"c_int","target":"c_int"}]
+
+         Nonzero when the exact energy Hessian (``rgpot_engine_hessian``) is supported.
 
    .. rust:struct:: rgpot_core::engine::RgpotEngineComponent
       :index: 1

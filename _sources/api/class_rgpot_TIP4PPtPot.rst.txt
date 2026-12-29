@@ -46,7 +46,7 @@ TIP4P water on platinum (Zhu-Philpott). :ref:`More...<details-classrgpot_1_1_t_i
 Detailed Documentation
 ~~~~~~~~~~~~~~~~~~~~~~
 
-TIP4P water on platinum (Zhu-Philpott). Hydrogens come in pairs at the front, then the oxygens, then the platinum atoms.
+TIP4P water on platinum (Zhu-Philpott). Hydrogens come in pairs at the front, then the oxygens, then the platinum atoms. The metal is a mirror in the plane z = 0, and forceImpl throws std::invalid_argument for a cell that this mirror does not map onto itself. An oxygen in that plane, or on the mirror image of another, is a std::domain_error.
 
 Methods
 -------

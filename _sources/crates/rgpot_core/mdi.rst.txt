@@ -42,6 +42,10 @@
       :used_name: c_void
 
 
+   .. rust:use:: std::mem::ManuallyDrop
+      :used_name: ManuallyDrop
+
+
    .. rust:use:: std::path::Path
       :used_name: Path
 
@@ -62,8 +66,16 @@
       :used_name: rgpot_potential_t
 
 
+   .. rust:use:: rgpot_core::status::last_error_message
+      :used_name: last_error_message
+
+
    .. rust:use:: rgpot_core::status::rgpot_status_t
       :used_name: rgpot_status_t
+
+
+   .. rust:use:: rgpot_core::status::set_last_error
+      :used_name: set_last_error
 
 
    .. rust:use:: rgpot_core::tensor::copy_f64_tensor

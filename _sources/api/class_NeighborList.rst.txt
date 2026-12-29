@@ -82,7 +82,7 @@ Check if the neighbor list can still be reused, update if not.
 
 	int GetNeighbors(int n, int* neighbors, :ref:`Vec<doxid-class_vec>`* diffs, double* diffs2, int& size, double r = -1.0) const
 
-Get all neighbors of atom n. The most important method :-)
+Get all neighbors of atom n. The most important method :-).
 
 Input values: n is the number of the atom. r (optional) is a cutoff, must be less than rCut in the constructor (not checked!).
 

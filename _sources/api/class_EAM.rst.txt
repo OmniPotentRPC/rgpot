@@ -49,6 +49,7 @@ Embedded-atom aluminium, palladium and gold. :ref:`More...<details-class_e_a_m>`
 		void :ref:`setNeighbourMode<doxid-class_e_a_m_1af89dce5ffcded578cf55c9ea6563c238>`(:ref:`rgpot::nlist::Mode<doxid-namespacergpot_1_1nlist_1abbe419a29b7b27849823ce4768ab8c08>` mode);
 		int :ref:`threadsUsed<doxid-class_e_a_m_1ac7c0629a9acacc1abbcec423e72aaf52>`() const;
 		bool :ref:`isSharedInstanceThreadSafe<doxid-class_e_a_m_1abcf5da2c9e16e8367fb1a6ac99495030>`() const;
+		static double :ref:`widestCutoff<doxid-class_e_a_m_1ae1cdc0cab361fd32dc4ddd958e223b02>`();
 	};
 .. _details-class_e_a_m:
 
@@ -57,7 +58,7 @@ Detailed Documentation
 
 Embedded-atom aluminium, palladium and gold.
 
-The neighbour search is a linked-cell list with a Verlet skin. Below kTeamMinAtoms atoms the call runs on one thread and matches the direct pair loop bit for bit: the same pairs in the same atom order, with unchanged arithmetic. From there up the energy of each atom's row is summed on its own and the rows are added in index order, and ``OMP_NUM_THREADS`` splits the atoms across threads from the atoms kTeamFrom asks of that many. A slice sums the force on each of its atoms in the order of the one-thread loop, so every thread count, and every team the runtime starts, gives the same bits. The variable is read on each call.
+The neighbour search is a linked-cell list with a Verlet skin. It keeps one image of each partner, so it serves an orthorhombic cell with every edge beyond twice the widest cutoff. Any other cell sums every image in range on one thread and keeps no list. Below kTeamMinAtoms atoms the call runs on one thread and matches the direct pair loop bit for bit: the same pairs in the same atom order, with unchanged arithmetic. From there up the energy of each atom's row is summed on its own and the rows are added in index order, and ``OMP_NUM_THREADS`` splits the atoms across threads from the atoms kTeamFrom asks of that many. A slice sums the force on each of its atoms in the order of the one-thread loop, so every thread count, and every team the runtime starts, gives the same bits. The variable is read on each call.
 
 Fields
 ------
@@ -113,7 +114,7 @@ Stored neighbour indices. Zero while the layer is streaming.
 
 	bool listReused() const
 
-True when the last build kept the Verlet list.
+True when the last force call kept the Verlet list. A call that sums over images reads none.
 
 .. index:: pair: function; streamPartners
 .. _doxid-class_e_a_m_1a57044a200aa4e964ce169a3c2e8ea84c:
@@ -154,4 +155,14 @@ Threads used by the most recent force call. 1 when OpenMP is off, ``OMP_NUM_THRE
 	bool isSharedInstanceThreadSafe() const
 
 The list and the scratch live on the instance.
+
+.. index:: pair: function; widestCutoff
+.. _doxid-class_e_a_m_1ae1cdc0cab361fd32dc4ddd958e223b02:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	static double widestCutoff()
+
+The longest cutoff of the element table.
 

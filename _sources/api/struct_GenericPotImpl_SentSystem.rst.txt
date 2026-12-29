@@ -1,0 +1,26 @@
+.. index:: pair: struct; GenericPotImpl::SentSystem
+.. _doxid-struct_generic_pot_impl_1_1_sent_system:
+
+struct GenericPotImpl::SentSystem
+=================================
+
+.. toctree::
+	:hidden:
+
+The lists of a request, each fetched once.
+
+Every call of a list getter counts the whole list against the traversal limit of the message, which is also the largest message this server accepts. Reading each list from one getter call keeps the count at the size of the message, so a request that gets in can be read to the end.
+
+
+.. ref-code-block:: cpp
+	:class: doxyrest-overview-code-block
+
+	
+	struct SentSystem {
+		// fields
+	
+		std::size_t :target:`atoms<doxid-struct_generic_pot_impl_1_1_sent_system_1a627f5a5a726b08baa09ab76b83e9851e>`;
+		capnp::List<double>::Reader :target:`positions<doxid-struct_generic_pot_impl_1_1_sent_system_1aa535983d72126cb85a63cb1cafcad980>`;
+		capnp::List<int32_t>::Reader :target:`numbers<doxid-struct_generic_pot_impl_1_1_sent_system_1abc7f7177af47ccb5fd26e8d81e5b87d0>`;
+		capnp::List<double>::Reader :target:`box<doxid-struct_generic_pot_impl_1_1_sent_system_1a58a503b43d8b06ec2415b4bf3aee747e>`;
+	};

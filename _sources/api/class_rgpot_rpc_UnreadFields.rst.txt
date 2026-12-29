@@ -1,0 +1,47 @@
+.. index:: pair: class; rgpot::rpc::UnreadFields
+.. _doxid-classrgpot_1_1rpc_1_1_unread_fields:
+
+class rgpot::rpc::UnreadFields
+==============================
+
+.. toctree::
+	:hidden:
+
+Overview
+~~~~~~~~
+
+Collects the fields that were set and that the backend does not read, so that it refuses them instead of running another calculation than the one asked for. :ref:`More...<details-classrgpot_1_1rpc_1_1_unread_fields>`
+
+
+.. ref-code-block:: cpp
+	:class: doxyrest-overview-code-block
+
+	#include <UnreadFields.hpp>
+	
+	class UnreadFields {
+	public:
+		// methods
+	
+		void :target:`add<doxid-classrgpot_1_1rpc_1_1_unread_fields_1ada9da5b8d786e2f6ae205cc1df55aae5>`(bool given, const char* name);
+		void :ref:`refuse<doxid-classrgpot_1_1rpc_1_1_unread_fields_1ac08c4daab99669a194d69d50c024bf0d>`(const std::string& reader, const std::string& params) const;
+	};
+.. _details-classrgpot_1_1rpc_1_1_unread_fields:
+
+Detailed Documentation
+~~~~~~~~~~~~~~~~~~~~~~
+
+Collects the fields that were set and that the backend does not read, so that it refuses them instead of running another calculation than the one asked for.
+
+Methods
+-------
+
+.. index:: pair: function; refuse
+.. _doxid-classrgpot_1_1rpc_1_1_unread_fields_1ac08c4daab99669a194d69d50c024bf0d:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	void refuse(const std::string& reader, const std::string& params) const
+
+Throws std::invalid_argument "<reader> does not take <params> <fields>".
+

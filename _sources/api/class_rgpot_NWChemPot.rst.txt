@@ -36,7 +36,11 @@ Overview
 	
 		NWChemPot& :target:`operator=<doxid-classrgpot_1_1_n_w_chem_pot_1a136d8f3bdcf670aab0969eab299ed1e8>`(const NWChemPot&);
 		void :target:`forceImpl<doxid-classrgpot_1_1_n_w_chem_pot_1ac17b35779ef380b82bc90b69815a000d>`(const :ref:`ForceInput<doxid-structrgpot_1_1_force_input>`& in, :ref:`ForceOut<doxid-structrgpot_1_1_force_out>`* out) const;
+		virtual void :ref:`hessianImpl<doxid-classrgpot_1_1_n_w_chem_pot_1a97a8eecdc0cd876ed09371973ec5d5ab>`(const :ref:`ForceInput<doxid-structrgpot_1_1_force_input>`& in, double* hessian) const;
+		virtual void :ref:`hessianVectorImpl<doxid-classrgpot_1_1_n_w_chem_pot_1a7e5ddc87a960e586314742b7cfb57a84>`(const :ref:`ForceInput<doxid-structrgpot_1_1_force_input>`& in, const double* v, double* hv) const;
+		void :ref:`forgetHessian<doxid-classrgpot_1_1_n_w_chem_pot_1ab645759324aaa90f3a5f63058a4ab168>`() const;
 		virtual :ref:`PotCaps<doxid-structrgpot_1_1_pot_caps>` :ref:`caps<doxid-classrgpot_1_1_n_w_chem_pot_1a1838558d186d46689659134076afe0a3>`() const;
+		virtual uint64_t :ref:`paramsKey<doxid-classrgpot_1_1_n_w_chem_pot_1a73b10070bf8b4b91337362f86b610434>`() const;
 		bool :ref:`setParams<doxid-classrgpot_1_1_n_w_chem_pot_1a1318591fc626ae2f3fdb27c40e380b0e>`(const ::NWChemParams::Reader& params);
 		void :ref:`getParams<doxid-classrgpot_1_1_n_w_chem_pot_1af43bd2a50c93577f155b6ca4a85409f1>`(::NWChemParams::Builder out) const;
 		bool :ref:`setPotentialConfig<doxid-classrgpot_1_1_n_w_chem_pot_1afe1b5ac6acd29e8f8e3c56f92714f951>`(const ::PotentialConfig::Reader& cfg, std::string* message_out = nullptr);
@@ -67,6 +71,36 @@ Apply schema defaults, then optional Cap'n Proto NWChemParams.
 Methods
 -------
 
+.. index:: pair: function; hessianImpl
+.. _doxid-classrgpot_1_1_n_w_chem_pot_1a97a8eecdc0cd876ed09371973ec5d5ab:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	virtual void hessianImpl(const :ref:`ForceInput<doxid-structrgpot_1_1_force_input>`& in, double* hessian) const
+
+NWChem's analytic Hessian in eV/Angstrom^2. The Hessian of the last geometry is kept, so a repeated call and every product at that geometry cost no further calculation. Throws with the reason of nwchemc when NWChem has no analytic Hessian for the method, and when the library is too old to offer one.
+
+.. index:: pair: function; hessianVectorImpl
+.. _doxid-classrgpot_1_1_n_w_chem_pot_1a7e5ddc87a960e586314742b7cfb57a84:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	virtual void hessianVectorImpl(const :ref:`ForceInput<doxid-structrgpot_1_1_force_input>`& in, const double* v, double* hv) const
+
+Product of the analytic Hessian with ``v``, in eV/Angstrom.
+
+.. index:: pair: function; forgetHessian
+.. _doxid-classrgpot_1_1_n_w_chem_pot_1ab645759324aaa90f3a5f63058a4ab168:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	void forgetHessian() const
+
+Drops the kept Hessian. A group of ranks calls it on every rank after a failure on one of them, so that no rank answers from memory while another waits in the engine.
+
 .. index:: pair: function; caps
 .. _doxid-classrgpot_1_1_n_w_chem_pot_1a1838558d186d46689659134076afe0a3:
 
@@ -75,7 +109,17 @@ Methods
 
 	virtual :ref:`PotCaps<doxid-structrgpot_1_1_pot_caps>` caps() const
 
-The dlopen'd engine keeps global session state: serialize process-wide.
+The dlopen'd engine keeps global session state: serialize process-wide. The second derivatives are advertised when the library exports nwchemc_analytic_hessian and the theory is scf or dft. A functional or an option without them still fails in the call.
+
+.. index:: pair: function; paramsKey
+.. _doxid-classrgpot_1_1_n_w_chem_pot_1a73b10070bf8b4b91337362f86b610434:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	virtual uint64_t paramsKey() const
+
+Fingerprint of the parameter message, which carries the engine path.
 
 .. index:: pair: function; setParams
 .. _doxid-classrgpot_1_1_n_w_chem_pot_1a1318591fc626ae2f3fdb27c40e380b0e:

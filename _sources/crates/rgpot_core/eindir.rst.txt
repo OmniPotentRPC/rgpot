@@ -40,6 +40,18 @@
       :used_name: c_void
 
 
+   .. rust:use:: std::ptr::NonNull
+      :used_name: NonNull
+
+
+   .. rust:use:: std::sync::atomic::AtomicBool
+      :used_name: AtomicBool
+
+
+   .. rust:use:: std::sync::atomic::Ordering
+      :used_name: Ordering
+
+
    .. rust:use:: std::sync::Arc
       :used_name: Arc
 
@@ -190,15 +202,15 @@
 
    .. rubric:: Re-exports
 
-   * :rust:any:``eindir_core::ffi::eindir_status_t``
-   * :rust:any:``eindir_core::ffi::EindirEvalFn``
-   * :rust:any:``eindir_core::ffi::EindirFreeFn``
-   * :rust:any:``eindir_core::ffi::EindirGradFn``
-   * :rust:any:``eindir_core::ffi::eindir_abi_stamp_t``
-   * :rust:any:``eindir_core::ffi::eindir_objective_eval``
-   * :rust:any:``eindir_core::ffi::eindir_objective_grad``
-   * :rust:any:``eindir_core::ffi::eindir_objective_has_grad``
-   * :rust:any:``eindir_core::ffi::eindir_objective_t``
+   * :rust:any:`eindir_core::ffi::eindir_status_t`
+   * :rust:any:`eindir_core::ffi::EindirEvalFn`
+   * :rust:any:`eindir_core::ffi::EindirFreeFn`
+   * :rust:any:`eindir_core::ffi::EindirGradFn`
+   * :rust:any:`eindir_core::ffi::eindir_abi_stamp_t`
+   * :rust:any:`eindir_core::ffi::eindir_objective_eval`
+   * :rust:any:`eindir_core::ffi::eindir_objective_grad`
+   * :rust:any:`eindir_core::ffi::eindir_objective_has_grad`
+   * :rust:any:`eindir_core::ffi::eindir_objective_t`
 
    .. rubric:: Functions
 
@@ -307,7 +319,8 @@
       - ``user_data`` / ``free_fn``: opaque context for the rgpot callback.
       - ``n_atoms``, ``atomic_numbers``, ``box_matrix``: molecular context.
       - ``bounds_low``, ``bounds_high``: f64 arrays of length ``n_atoms * 3``
-        (may be NULL; defaults to [-50, 50] per dimension).
+        (may be NULL; defaults to [-50, 50] per dimension). A value that is
+        not finite makes the function return null.
       
       The caller must eventually pass the returned pointer to
       [``rgpot_potential_free``](crate::c_api::potential::rgpot_potential_free).
@@ -673,6 +686,21 @@
 
          .. rubric:: Functions
 
+
+         .. rust:function:: rgpot_core::eindir::rgpot_potential_t::is_neutral
+            :index: -1
+            :vis: pub
+            :layout: [{"type":"keyword","value":"fn"},{"type":"space"},{"type":"name","value":"is_neutral"},{"type":"punctuation","value":"("},{"type":"operator","value":"&"},{"type":"keyword","value":"self"},{"type":"punctuation","value":")"},{"type":"space"},{"type":"returns"},{"type":"space"},{"type":"link","value":"bool","target":"bool"}]
+
+            Whether charge 0 and multiplicity 1 are the only state of the
+            potential. False until declared.
+
+         .. rust:function:: rgpot_core::eindir::rgpot_potential_t::set_neutral
+            :index: -1
+            :vis: pub
+            :layout: [{"type":"keyword","value":"fn"},{"type":"space"},{"type":"name","value":"set_neutral"},{"type":"punctuation","value":"("},{"type":"operator","value":"&"},{"type":"keyword","value":"self"},{"type":"punctuation","value":", "},{"type":"name","value":"neutral"},{"type":"punctuation","value":": "},{"type":"link","value":"bool","target":"bool"},{"type":"punctuation","value":")"}]
+
+            Declare that the potential has no charge or spin setting.
 
          .. rust:function:: rgpot_core::eindir::rgpot_potential_t::set_stress_callback
             :index: -1

@@ -1,25 +1,27 @@
+.. Written by meerkat from engine-lammps.org
+
 
 
 LAMMPS
 ------
 
 ``pair_style rgpot`` is a LAMMPS plugin that evaluates an rgpot potential and
-returns the energy, the forces and the global virial, and for LJ, Morse, Born,
-Buckingham, SuttonChen, EAMTable, EMT and StillingerWeber the per-atom energy
-and virial.
+returns the energy, the forces and the global virial, and for LJ, Morse, ZBL,
+Born, Buckingham, SuttonChen, EAMTable, EMT and StillingerWeber the per-atom
+energy and virial.
 On several MPI ranks, a potential with a finite range and the staged evaluation
 of ``rgpot/Staged.hpp`` is evaluated by domain: each rank works on its own atoms,
 on the LAMMPS neighbour list.
 Other potentials see the whole periodic box on rank 0.
 It works under ``fix nve``, ``fix npt`` and ``fix box/relax`` like a native style.
-``compute pe/atom`` and ``compute stress/atom`` work with LJ, Morse, Born,
+``compute pe/atom`` and ``compute stress/atom`` work with LJ, Morse, ZBL, Born,
 Buckingham, SuttonChen, EAMTable, EMT and StillingerWeber.
 ``compute centroid/stress/atom`` works for those potentials, except
 StillingerWeber with the angle term.
 It can use Lennard-Jones through its own coefficients, a library that exports
-``rgpot_engine_force``, or any potential in :doc:\`../reference/potential\ :sub:`names`\\`.
+``rgpot_engine_force``, or any potential in :doc:\`../reference/potential\_names\`.
 Native pair styles that evaluate the same kernels are listed in
-:doc:\`../reference/lammps\ :sub:`parity`\\`.
+:doc:\`../reference/lammps\_parity\`.
 
 Build the plugin
 ~~~~~~~~~~~~~~~~
@@ -39,6 +41,7 @@ to find the same MPI headers LAMMPS used.
 An MPI-less LAMMPS uses its own ``STUBS`` header: when ``lmp -h`` at ``lammps_exe``
 reports the LAMMPS MPI STUBS, the build puts ``src/STUBS`` ahead of any system
 ``mpi.h``, and the gather and scatter bind to the stubs in that ``liblammps``.
+The tests with bonded atoms also need ``-D PKG_MOLECULE=on`` and skip without it.
 Like LAMMPS, the plugin is compiled with ``OMPI_SKIP_MPICXX`` and
 ``MPICH_SKIP_MPICXX``, so the MPI C++ bindings of Open MPI 4 are not referenced.
 
@@ -76,10 +79,10 @@ On the domain path the cutoff of the potential sets the neighbour list and the
 ghosts (see MPI below).
 ``virial`` is described under pressure below and ``mode`` under MPI.
 
-pair\ :sub:`coeff`\ forms
-~~~~~~~~~~~~~~~~~~~~~~~~~
+pair\_coeff forms
+~~~~~~~~~~~~~~~~~
 
-All forms use ``\* *``; the style is set once for every type.
+All forms use ``* *``; the style is set once for every type.
 
 - ``pair_coeff * * u0 psi`` is the shifted Lennard-Jones potential ``LJ``.
   ``u0`` is the well depth in eV and ``psi`` the zero crossing in Angstrom.
@@ -94,7 +97,7 @@ All forms use ``\* *``; the style is set once for every type.
 - ``pair_coeff * * Name [key value ...] El ...`` builds an rgpot potential by name
   and maps each LAMMPS type to an element.
 
-The names and their options are listed in :doc:\`../reference/potential\ :sub:`names`\\`,
+The names and their options are listed in :doc:\`../reference/potential\_names\`,
 which PLUMED's ``RGPOT`` shares.
 ``cutoff`` defaults to the ``pair_style`` cutoff.
 An unknown element symbol stops the run.
@@ -124,6 +127,9 @@ It needs atom IDs and ``boundary p p p``.
 Orthogonal and triclinic boxes both work.
 The potential sees the true cell: rows ``(xprd,0,0)``, ``(xy,yprd,0)`` and
 ``(xz,yz,zprd)``, with positions wrapped into the box and shifted by ``boxlo``.
+
+A step whose energy or forces are not finite stops the run, for example with
+``pair_style rgpot: the forces are not finite``.
 
 MPI
 ~~~
@@ -161,7 +167,8 @@ every atom stays within half the skin of where it was at the last build.
 That move is measured to the nearest periodic image, so the atoms that the
 gather wraps back into the box through a face keep the list.
 A new box, as under ``fix npt``, ``fix deform``, ``change_box`` or the strains of
-``virial fd``, or another atom count rebuilds it.
+``virial fd``, or another atom count rebuilds it, except where the box is longer
+than the atoms by more than the range of the list on each side that changes.
 The list does not change the result: ``EAMTable`` with its skin gives the bits of
 ``skin 0``, which rebuilds whenever an atom moves.
 
@@ -182,19 +189,19 @@ way (see the C++ interface under per-atom energy below).
 
 .. table::
 
-    +-------------------------------+--------------------------------------+--------------------+
-    | Name                          | Range                                | Densities per atom |
-    +===============================+======================================+====================+
-    | ``LJ``, ``u0 psi``, ``Morse`` | cutoff, pairwise, half list          |                  0 |
-    +-------------------------------+--------------------------------------+--------------------+
-    | ``SuttonChen``                | cutoff, if positive, half list       |                  1 |
-    +-------------------------------+--------------------------------------+--------------------+
-    | ``EAMTable``                  | cutoff of the table, half list       |                  1 |
-    +-------------------------------+--------------------------------------+--------------------+
-    | ``SWSi1985``                  | twice the cutoff, full list          |                  0 |
-    +-------------------------------+--------------------------------------+--------------------+
-    | ``TersoffSi``                 | twice the silicon outer cutoff, full |                  0 |
-    +-------------------------------+--------------------------------------+--------------------+
+    +----------------------------------------+--------------------------------------+--------------------+
+    | Name                                   | Range                                | Densities per atom |
+    +========================================+======================================+====================+
+    | ``LJ``, ``u0 psi``, ``Morse``, ``ZBL`` | cutoff, pairwise, half list          |                  0 |
+    +----------------------------------------+--------------------------------------+--------------------+
+    | ``SuttonChen``                         | cutoff, if positive, half list       |                  1 |
+    +----------------------------------------+--------------------------------------+--------------------+
+    | ``EAMTable``                           | cutoff of the table, half list       |                  1 |
+    +----------------------------------------+--------------------------------------+--------------------+
+    | ``SWSi1985``                           | twice the cutoff, full list          |                  0 |
+    +----------------------------------------+--------------------------------------+--------------------+
+    | ``TersoffSi``                          | twice the silicon outer cutoff, full |                  0 |
+    +----------------------------------------+--------------------------------------+--------------------+
 
 ``init_one`` returns ``Locality::ghostReach()``.
 For a pair potential and a density potential that reach is one cutoff, and the
@@ -257,14 +264,43 @@ Choosing the path
 
 - it declares a finite range;
 
-- it has the density and force stages (``LJ``, ``u0 psi``, ``Morse``, ``SuttonChen``,
-  ``EAMTable``, ``SWSi1985`` and ``TersoffSi`` do);
+- it has the density and force stages (``LJ``, ``u0 psi``, ``Morse``, ``ZBL``,
+  ``SuttonChen``, ``EAMTable``, ``SWSi1985`` and ``TersoffSi`` do);
 
 - the virial is not ``virial fd``, which strains the whole box.
 
 ``mode gather`` always gathers.
 ``mode domain`` takes the domain path even on one rank, and stops at ``init`` when
 the potential cannot use it.
+
+The gather path sees the periodic box, not the neighbour list, so it does not
+know which pairs LAMMPS keeps off that list.
+``mode auto`` therefore takes the domain path on one rank too when
+
+- the run is two dimensional (``dimension 2``), where LAMMPS has no images along
+  z;
+
+- ``special_bonds`` has a zero weight, the default, and the atom style has bonds,
+  which a fix can add during the run;
+
+- ``neigh_modify exclude`` covers a pair of atoms the style sees, or can cover one
+  later because it names groups or molecules;
+
+- under ``pair_style hybrid`` a later ``pair_coeff`` gives another style a pair of
+  types the style sees.
+
+When such a setting leaves out pairs of the style, ``mode gather``, and
+``mode auto`` with a potential that has no domain path, stop with the reason.
+They check it at ``init`` and each time LAMMPS builds its lists, because a fix can
+add bonds or molecules.
+An atom that a fix excludes from all others during the run is left out of the
+box.
+``fix gcmc`` and ``fix widom`` do this under ``full_energy`` to get the energy of the
+box without that atom.
+Atoms of a ``NULL`` type do not count: a rigid molecule beside a metal can keep
+its ``neigh_modify exclude`` under ``pair_style hybrid/overlay``.
+``pair_coeff I J none`` between two types that the style sees also stops at
+``init``, because LAMMPS leaves such pairs on the list of a many-body style.
 
 Timings
 ^^^^^^^
@@ -414,19 +450,21 @@ angle term:
 
 .. table::
 
-    +---------------------------------------------------------+---------------------------------------------------------------+
-    | Name                                                    | Per-atom energy                                               |
-    +=========================================================+===============================================================+
-    | ``LJ``, ``u0 psi``, ``Morse``, ``Born``, ``Buckingham`` | half of each pair term                                        |
-    +---------------------------------------------------------+---------------------------------------------------------------+
-    | ``StillingerWeber``                                     | half of each pair term and a third of each angle term         |
-    +---------------------------------------------------------+---------------------------------------------------------------+
-    | ``SuttonChen``                                          | :math:`-\epsilon c \sqrt{\rho_i}` plus half of each pair term |
-    +---------------------------------------------------------+---------------------------------------------------------------+
-    | ``EAMTable``                                            | :math:`F_a(\rho_i)` plus half of each :math:`\phi_{ab}`       |
-    +---------------------------------------------------------+---------------------------------------------------------------+
-    | ``EMT``                                                 | ``Ec + Eas - E0`` on that atom                                |
-    +---------------------------------------------------------+---------------------------------------------------------------+
+    +--------------------------------------------------+---------------------------------------------------------------+
+    | Name                                             | Per-atom energy                                               |
+    +==================================================+===============================================================+
+    | ``LJ``, ``u0 psi``, ``Morse``, ``ZBL``, ``Born`` | half of each pair term                                        |
+    +--------------------------------------------------+---------------------------------------------------------------+
+    | ``Buckingham``                                   | half of each pair term                                        |
+    +--------------------------------------------------+---------------------------------------------------------------+
+    | ``StillingerWeber``                              | half of each pair term and a third of each angle term         |
+    +--------------------------------------------------+---------------------------------------------------------------+
+    | ``SuttonChen``                                   | :math:`-\epsilon c \sqrt{\rho_i}` plus half of each pair term |
+    +--------------------------------------------------+---------------------------------------------------------------+
+    | ``EAMTable``                                     | :math:`F_a(\rho_i)` plus half of each :math:`\phi_{ab}`       |
+    +--------------------------------------------------+---------------------------------------------------------------+
+    | ``EMT``                                          | ``Ec + Eas - E0`` on that atom                                |
+    +--------------------------------------------------+---------------------------------------------------------------+
 
 The per-atom virial of every pair, with the force on atom :math:`i` equal to
 :math:`f\,\mathbf{d}` for :math:`\mathbf{d} = \mathbf{r}_i - \mathbf{r}_j`, is
@@ -491,8 +529,8 @@ The concept ``rgpot::PerAtomPotential`` in ``rgpot/PerAtom.hpp`` tells whether a
 potential type has it.
 
 The range is the non-virtual member ``Locality locality() const noexcept`` of
-``LJPot``, ``MorsePot``, ``BornPot``, ``BuckinghamPot``, ``SuttonChenPot``, ``EAMTablePot``,
-``StillingerWeberPot``, ``StillingerWeberSi`` and ``TersoffSiC``, in
+``LJPot``, ``MorsePot``, ``ZBLPot``, ``BornPot``, ``BuckinghamPot``, ``SuttonChenPot``,
+``EAMTablePot``, ``StillingerWeberPot``, ``StillingerWeberSi`` and ``TersoffSiC``, in
 ``rgpot/Locality.hpp``.
 ``Locality::cutoff`` is the range of a site energy in the potential's length unit,
 0 when there is none, and ``Locality::pairwise`` is set when every energy term is
@@ -509,7 +547,7 @@ The concept ``rgpot::LocalPotential`` tells whether a potential type declares on
 and ``rgpot::spec::Built::locality`` carries it for a potential built by name.
 
 The stages are the non-virtual members ``densityStage`` and ``forceStage`` of the
-same classes, in ``rgpot/Staged.hpp``; :doc:\`../reference/cpp\ :sub:`potentials`\\` gives
+same classes, in ``rgpot/Staged.hpp``; :doc:\`../reference/cpp\_potentials\` gives
 their signatures.
 ``HalfList`` is a host's neighbour list over its own atoms and their copies, in
 the layout of a LAMMPS ``NeighList``, with or without ``newton``.
@@ -579,13 +617,13 @@ The numbers below are from one run; the tests assert looser bounds.
 - ``compute pe/atom`` and ``compute stress/atom`` against ``lj/cut`` and ``eam/alloy``.
   Atoms are compared in tag order, in both cell shapes, on 1, 2 and 4 ranks.
   Lennard-Jones per-atom energies agree within 2e-16 eV.
-  Its per-atom stress agrees within 3e-9 bar Å\ :sup:`3`\ of values up to 9e4.
+  Its per-atom stress agrees within 3e-9 bar Å^3 of values up to 9e4.
   CuNi per-atom energies agree within 2e-14 eV.
-  Its per-atom stress agrees within 3e-8 bar Å\ :sup:`3`\ of values up to 2e6.
+  Its per-atom stress agrees within 3e-8 bar Å^3 of values up to 2e6.
   On two and four ranks, where ``mode auto`` takes the domain path, the CuNi
   per-atom energies equal those of ``eam/alloy`` to the last bit.
   ``Morse`` is checked against ``pair_style morse`` with ``pair_modify shift yes``.
-  It agrees within 9e-15 eV and 9e-8 bar Å\ :sup:`3`\ of 3.5e6.
+  It agrees within 9e-15 eV and 9e-8 bar Å^3 of 3.5e6.
 
 - The per-atom energies sum to the energy within 2e-13 eV for Lennard-Jones.
   The bound is 2e-11 eV for CuNi, ``SuttonChen`` and ``Morse``.
@@ -596,7 +634,7 @@ The numbers below are from one run; the tests assert looser bounds.
 
 - EMT Cu on a jiggled triclinic cell.
   ``pe/atom`` sums to the energy exactly.
-  ``stress/atom`` sums to :math:`-PV` within 3e-8 bar Å\ :sup:`3`\ of a component of 7.4e7.
+  ``stress/atom`` sums to :math:`-PV` within 3e-8 bar Å^3 of a component of 7.4e7.
   ``centroid/stress/atom`` equals ``stress/atom``.
 
 - Other units, free boundaries, per-atom requests with ``TersoffSi`` or an engine,
@@ -618,7 +656,7 @@ The numbers below are from one run; the tests assert looser bounds.
   Its forces are within 7e-14 eV/Å of the gather path and 2.1e-15 eV/Å of the
   native styles.
   Per-atom energies agree within 2e-14 eV.
-  Per-atom stress agrees within 3e-8 bar Å\ :sup:`3`\ of values up to 7.4e6.
+  Per-atom stress agrees within 3e-8 bar Å^3 of values up to 7.4e6.
 
 - 200 NVE steps from 1200 K on four ranks, triclinic, with ``newton on`` and ``off``
   and a 0.5 Å skin, so that LAMMPS rebuilds the lists 9 to 11 times.
@@ -633,6 +671,10 @@ The numbers below are from one run; the tests assert looser bounds.
   pressure of ``skin 0`` to the bit.
   ``LJ`` follows the domain path within 4e-14 Å in the positions, 9e-14 eV/Å in
   the forces and 9e-11 bar in the pressure.
+
+- Two dimensional, bonded and excluded atoms (``neigh_modify exclude`` by group,
+  type and molecule) against ``lj/cut``, on one and two ranks.
+  The energy agrees within 4e-15 eV and the forces within 8e-17 eV/Å.
 
 - The log names the path ``mode auto`` takes and why, on one rank and on two.
   For ``SuttonChen`` with a 7 Å cutoff the ghosts reach 9 Å, the cutoff plus the
@@ -681,6 +723,14 @@ Limitations
   section.
 
 - ``units metal`` and ``boundary p p p`` only.
+
+- A ``special_bonds`` weight between 0 and 1 is not applied, as in the many-body
+  styles of LAMMPS: such a pair counts in full.
+  The same holds for a zero weight that LAMMPS leaves to the pair style, as it
+  does with a KSpace solver or when only one of the LJ and Coulomb weights is 0.
+
+- The bonds are read at ``init``, so a bond that ``fix bond/create`` makes during a
+  run on the gather path counts from the next ``run``.
 
 - On the gather path a new box rebuilds the potential's pair list, so under
   ``fix npt``, ``fix box/relax`` or ``fix deform`` it is built on every step.
@@ -742,8 +792,8 @@ The dimer in ``engines/compare_geom.txt`` is -0.3203213355 eV.
     cfg.engine_path = "liblj_engine.so";
     auto pot = rgpot::rgpot_lammps_potential(cfg);
 
-Lammpc-backed LAMMPS (\`pair\ :sub:`style`\\` and \`pair\ :sub:`coeff`\\` from \`LammpsParams\`)
-^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Lammpc-backed LAMMPS (\`pair\_style\` and \`pair\_coeff\` from \`LammpsParams\`)
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
 The same ``LammpsPot`` type also has a lammpc-backed path for full LAMMPS
 ``pair_style`` support (for example ``eam/alloy``, ``tersoff``, ``snap``, ``meam``,

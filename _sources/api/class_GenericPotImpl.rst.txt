@@ -7,6 +7,9 @@ class GenericPotImpl
 .. toctree::
 	:hidden:
 
+	struct_GenericPotImpl_NativeGeometry.rst
+	struct_GenericPotImpl_SentSystem.rst
+
 Overview
 ~~~~~~~~
 
@@ -19,6 +22,11 @@ Server implementation for the Potential RPC interface. :ref:`More...<details-cla
 	
 	class GenericPotImpl: public Potential::Server {
 	public:
+		// structs
+	
+		struct :ref:`NativeGeometry<doxid-struct_generic_pot_impl_1_1_native_geometry>`;
+		struct :ref:`SentSystem<doxid-struct_generic_pot_impl_1_1_sent_system>`;
+
 		// construction
 	
 		:ref:`GenericPotImpl<doxid-class_generic_pot_impl_1ac77d09e5f96610b4c9c590c6cf7c1cac>`(std::unique_ptr<:ref:`rgpot::PotentialBase<doxid-classrgpot_1_1_potential_base>`> pot);
@@ -30,10 +38,20 @@ Server implementation for the Potential RPC interface. :ref:`More...<details-cla
 		kj::Promise<void> :ref:`getCapabilities<doxid-class_generic_pot_impl_1a1864c5ba6a6ea8afae5687885a343bfa>`(GetCapabilitiesContext context);
 		kj::Promise<void> :ref:`calculate<doxid-class_generic_pot_impl_1a59c68ff1515d997768279734ff3ebcf8>`(CalculateContext context);
 		kj::Promise<void> :target:`calculateStress<doxid-class_generic_pot_impl_1af2ee693391d5d40f34b393f700f871ee>`(CalculateStressContext context);
+		std::vector<double> :ref:`denseHessian<doxid-class_generic_pot_impl_1a5627dc6551b41c56519bb42e482aa8a4>`(const :ref:`NativeGeometry<doxid-struct_generic_pot_impl_1_1_native_geometry>`& geometry);
 		kj::Promise<void> :target:`calculateHvp<doxid-class_generic_pot_impl_1a52a986146a755d5a55a59d771647e2e6>`(CalculateHvpContext context);
+		kj::Promise<void> :target:`calculateHessian<doxid-class_generic_pot_impl_1a287c12f99b9b2a92583e6286e06e3937>`(CalculateHessianContext context);
+		bool :ref:`servesHessian<doxid-class_generic_pot_impl_1a00147f26a89c2ec533618b5cb78ee632>`() const;
 		bool :ref:`appliesOwnArm<doxid-class_generic_pot_impl_1a8270ca1abbe551b2dfb7af738ae6e666>`() const;
 		bool :target:`applyOwnArm<doxid-class_generic_pot_impl_1a3ee37c31835d8824881d3bd3af26dd25>`(const ::PotentialConfig::Reader& cfg, std::string* msg);
+	
+		template <class Applied, class Pot>
+		void :ref:`adopt<doxid-class_generic_pot_impl_1a2350ff9d77117c0da57a9c6860f768e2>`(Applied applied, Pot*& served, ConfigureResults::Builder results);
+	
 		kj::Promise<void> :target:`configure<doxid-class_generic_pot_impl_1a8eff60089b9853326964768ba3a5b848>`(ConfigureContext context);
+		bool :ref:`processSerial<doxid-class_generic_pot_impl_1a44719c04ebbed97d191faf6cd4668184>`() const;
+		void :ref:`applyConfig<doxid-class_generic_pot_impl_1a5c4dd99d74836cf30d8cca4b67ed4b2a>`(::PotentialConfig::Reader cfg, ConfigureResults::Builder results);
+		void :ref:`replayConfig<doxid-class_generic_pot_impl_1afb447eaabe69a5eb94802a099783215e>`(::PotentialConfig::Builder stored) const;
 	};
 .. _details-class_generic_pot_impl:
 
@@ -130,6 +148,26 @@ This method performs the following translation steps:
 
 An asynchronous promise for completion.
 
+.. index:: pair: function; denseHessian
+.. _doxid-class_generic_pot_impl_1a5627dc6551b41c56519bb42e482aa8a4:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	std::vector<double> denseHessian(const :ref:`NativeGeometry<doxid-struct_generic_pot_impl_1_1_native_geometry>`& geometry)
+
+The dense Hessian in eV/Angstrom^2, from the potential's own dense hook or, without one, from one analytic product for each column.
+
+.. index:: pair: function; servesHessian
+.. _doxid-class_generic_pot_impl_1a00147f26a89c2ec533618b5cb78ee632:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	bool servesHessian() const
+
+calculateHessian answers from the dense hook or from the products.
+
 .. index:: pair: function; appliesOwnArm
 .. _doxid-class_generic_pot_impl_1a8270ca1abbe551b2dfb7af738ae6e666:
 
@@ -139,4 +177,45 @@ An asynchronous promise for completion.
 	bool appliesOwnArm() const
 
 NWChem, CPMD and CP2K take every arm through setPotentialConfig.
+
+.. index:: pair: function; adopt
+.. _doxid-class_generic_pot_impl_1a2350ff9d77117c0da57a9c6860f768e2:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	template <class Applied, class Pot>
+	void adopt(Applied applied, Pot*& served, ConfigureResults::Builder results)
+
+Reports what a configure helper made of an arm, and serves the potential it built, if any, in place of ``served``.
+
+.. index:: pair: function; processSerial
+.. _doxid-class_generic_pot_impl_1a44719c04ebbed97d191faf6cd4668184:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	bool processSerial() const
+
+Whether this process may compute only one call of the potential at a time, whichever instance serves it. A composite is once a term is.
+
+.. index:: pair: function; applyConfig
+.. _doxid-class_generic_pot_impl_1a5c4dd99d74836cf30d8cca4b67ed4b2a:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	void applyConfig(::PotentialConfig::Reader cfg, ConfigureResults::Builder results)
+
+The configure() of the interface, for a message of any origin.
+
+.. index:: pair: function; replayConfig
+.. _doxid-class_generic_pot_impl_1afb447eaabe69a5eb94802a099783215e:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	void replayConfig(::PotentialConfig::Builder stored) const
+
+Writes the switch that the served pot now has into ``stored``, so a later instance that replays it keeps a switch the wire left at 0.
 

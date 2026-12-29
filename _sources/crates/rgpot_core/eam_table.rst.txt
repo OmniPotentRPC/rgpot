@@ -39,11 +39,10 @@
    and the embedding energy is extended linearly above ``rhomax``.
    
    A pair counts when ``r`` is below the cutoff of the file. A periodic
-   evaluation keeps the nearest image of each partner, so it needs the cutoff
-   under half of every face spacing of the cell, and refuses a smaller cell.
-   The pair search visits every pair, which costs the square of the atom
-   count and suits the cells of a few hundred atoms that a saddle search
-   evaluates.
+   evaluation sums every image of every atom inside that cutoff, including
+   an atom and a lattice image of itself. The search is a linked-cell list.
+   An optional skin keeps the list until an atom moves by more than half
+   the skin, or the cell or the elements change.
    
    ``EamTable::zhou_cu`` is the Zhou, Johnson and Wadley copper potential,
    sampled from its analytic forms into a setfl table; see ``zhou``.
@@ -87,6 +86,22 @@
       :used_name: Path
 
 
+   .. rust:use:: std::sync::Mutex
+      :used_name: Mutex
+
+
+   .. rust:use:: std::sync::MutexGuard
+      :used_name: MutexGuard
+
+
+   .. rust:use:: std::sync::PoisonError
+      :used_name: PoisonError
+
+
+   .. rust:use:: std::sync::TryLockError
+      :used_name: TryLockError
+
+
    .. rust:use:: rgpot_core::potential::PotentialImpl
       :used_name: PotentialImpl
 
@@ -101,6 +116,14 @@
 
    .. rust:use:: rgpot_core::tensor::create_owned_f64_tensor
       :used_name: create_owned_f64_tensor
+
+
+   .. rust:use:: std::collections::HashMap
+      :used_name: HashMap
+
+
+   .. rust:use:: std::sync::OnceLock
+      :used_name: OnceLock
 
 
    .. rust:use:: rgpot_core::eam_table::zhou::zhou_cu_embedding
@@ -119,9 +142,9 @@
 
    .. rubric:: Re-exports
 
-   * :rust:any:``rgpot_core::eam_table::zhou::zhou_cu_embedding``
-   * :rust:any:``rgpot_core::eam_table::zhou::zhou_cu_pair``
-   * :rust:any:``rgpot_core::eam_table::zhou::zhou_cu_setfl``
+   * :rust:any:`rgpot_core::eam_table::zhou::zhou_cu_embedding`
+   * :rust:any:`rgpot_core::eam_table::zhou::zhou_cu_pair`
+   * :rust:any:`rgpot_core::eam_table::zhou::zhou_cu_setfl`
 
    .. rubric:: Variables
 
@@ -219,7 +242,7 @@
 
          The geometry cannot be evaluated: a wrong array length, a
          non-finite coordinate, an atomic number the table lacks, or a cell
-         that is too small or has no volume.
+         that has no volume.
 
       .. rust:struct:: rgpot_core::eam_table::EamTableError::NonFinite
          :index: 2
@@ -411,8 +434,9 @@
 
       A table with its cubics, and the evaluation of a geometry.
       
-      The potential is immutable once built, so one instance serves any number
-      of threads.
+      The spline tables are fixed. The pair list is scratch behind a lock. A
+      call that finds another thread at the list searches for itself, so threads
+      can share one instance. A clone starts with an empty list.
 
       .. rubric:: Implementations
 
@@ -438,6 +462,16 @@
             values and ``cell`` is the lattice vectors as rows. The cell is ignored
             for a potential that is not periodic.
 
+         .. rust:function:: rgpot_core::eam_table::EamTablePotential::force_stress
+            :index: -1
+            :vis: pub
+            :layout: [{"type":"keyword","value":"fn"},{"type":"space"},{"type":"name","value":"force_stress"},{"type":"punctuation","value":"("},{"type":"operator","value":"&"},{"type":"keyword","value":"self"},{"type":"punctuation","value":", "},{"type":"name","value":"positions"},{"type":"punctuation","value":": "},{"type":"punctuation","value":"&"},{"type":"punctuation","value":"["},{"type":"link","value":"f64","target":"f64"},{"type":"punctuation","value":"]"},{"type":"punctuation","value":", "},{"type":"name","value":"atomic_numbers"},{"type":"punctuation","value":": "},{"type":"punctuation","value":"&"},{"type":"punctuation","value":"["},{"type":"link","value":"i32","target":"i32"},{"type":"punctuation","value":"]"},{"type":"punctuation","value":", "},{"type":"name","value":"cell"},{"type":"punctuation","value":": "},{"type":"punctuation","value":"&"},{"type":"punctuation","value":"["},{"type":"link","value":"f64","target":"f64"},{"type":"punctuation","value":"; "},{"type":"literal","value":"9"},{"type":"punctuation","value":"]"},{"type":"punctuation","value":")"},{"type":"space"},{"type":"returns"},{"type":"space"},{"type":"link","value":"Result","target":"Result"},{"type":"punctuation","value":"<"},{"type":"punctuation","value":"("},{"type":"link","value":"EamEvaluation","target":"EamEvaluation"},{"type":"punctuation","value":", "},{"type":"link","value":"Option","target":"Option"},{"type":"punctuation","value":"<"},{"type":"punctuation","value":"["},{"type":"link","value":"f64","target":"f64"},{"type":"punctuation","value":"; "},{"type":"literal","value":"9"},{"type":"punctuation","value":"]"},{"type":"punctuation","value":">"},{"type":"punctuation","value":")"},{"type":"punctuation","value":", "},{"type":"link","value":"EamTableError","target":"EamTableError"},{"type":"punctuation","value":">"}]
+
+            Energy, forces and, for a periodic cell, the Cauchy stress.
+            
+            The stress is ``None`` for a cluster and for a cell with no positive
+            finite volume. The arguments are those of ``Self::force``.
+
          .. rust:function:: rgpot_core::eam_table::EamTablePotential::into_potential
             :index: -1
             :vis: pub
@@ -445,6 +479,29 @@
 
             The potential as a ``PotentialImpl``, the handle the rest of the crate
             evaluates through. The handle owns the potential.
+
+         .. rust:function:: rgpot_core::eam_table::EamTablePotential::list_builds
+            :index: -1
+            :vis: pub
+            :layout: [{"type":"keyword","value":"fn"},{"type":"space"},{"type":"name","value":"list_builds"},{"type":"punctuation","value":"("},{"type":"operator","value":"&"},{"type":"keyword","value":"self"},{"type":"punctuation","value":")"},{"type":"space"},{"type":"returns"},{"type":"space"},{"type":"link","value":"u64","target":"u64"}]
+
+            How many times this instance has built its pair list. A call that
+            searched for itself, because another thread held the list, counts
+            neither here nor in ``Self::list_reuses``.
+
+         .. rust:function:: rgpot_core::eam_table::EamTablePotential::list_reused
+            :index: -1
+            :vis: pub
+            :layout: [{"type":"keyword","value":"fn"},{"type":"space"},{"type":"name","value":"list_reused"},{"type":"punctuation","value":"("},{"type":"operator","value":"&"},{"type":"keyword","value":"self"},{"type":"punctuation","value":")"},{"type":"space"},{"type":"returns"},{"type":"space"},{"type":"link","value":"bool","target":"bool"}]
+
+            Whether the last evaluation reused the pair list.
+
+         .. rust:function:: rgpot_core::eam_table::EamTablePotential::list_reuses
+            :index: -1
+            :vis: pub
+            :layout: [{"type":"keyword","value":"fn"},{"type":"space"},{"type":"name","value":"list_reuses"},{"type":"punctuation","value":"("},{"type":"operator","value":"&"},{"type":"keyword","value":"self"},{"type":"punctuation","value":")"},{"type":"space"},{"type":"returns"},{"type":"space"},{"type":"link","value":"u64","target":"u64"}]
+
+            How many times this instance has reused its pair list.
 
          .. rust:function:: rgpot_core::eam_table::EamTablePotential::new
             :index: -1
@@ -459,15 +516,22 @@
             :layout: [{"type":"keyword","value":"fn"},{"type":"space"},{"type":"name","value":"open"},{"type":"punctuation","value":"("},{"type":"name","value":"path"},{"type":"punctuation","value":": "},{"type":"punctuation","value":"&"},{"type":"link","value":"Path","target":"Path"},{"type":"punctuation","value":", "},{"type":"name","value":"format"},{"type":"punctuation","value":": "},{"type":"link","value":"EamTableFormat","target":"EamTableFormat"},{"type":"punctuation","value":", "},{"type":"name","value":"periodic"},{"type":"punctuation","value":": "},{"type":"link","value":"bool","target":"bool"},{"type":"punctuation","value":")"},{"type":"space"},{"type":"returns"},{"type":"space"},{"type":"link","value":"Result","target":"Result"},{"type":"punctuation","value":"<"},{"type":"link","value":"Self","target":"Self"},{"type":"punctuation","value":", "},{"type":"link","value":"EamTableError","target":"EamTableError"},{"type":"punctuation","value":">"}]
 
             Read the table at ``path`` and build the potential. With ``periodic``
-            set, an evaluation keeps the nearest image of each partner and needs
-            a cell; otherwise the cell is ignored.
+            set, an evaluation sums every image inside the cutoff and needs a
+            cell; otherwise the cell is ignored.
 
          .. rust:function:: rgpot_core::eam_table::EamTablePotential::periodic
             :index: -1
             :vis: pub
             :layout: [{"type":"keyword","value":"fn"},{"type":"space"},{"type":"name","value":"periodic"},{"type":"punctuation","value":"("},{"type":"operator","value":"&"},{"type":"keyword","value":"self"},{"type":"punctuation","value":")"},{"type":"space"},{"type":"returns"},{"type":"space"},{"type":"link","value":"bool","target":"bool"}]
 
-            Whether an evaluation keeps the nearest image of each partner.
+            Whether an evaluation sums periodic images.
+
+         .. rust:function:: rgpot_core::eam_table::EamTablePotential::skin
+            :index: -1
+            :vis: pub
+            :layout: [{"type":"keyword","value":"fn"},{"type":"space"},{"type":"name","value":"skin"},{"type":"punctuation","value":"("},{"type":"operator","value":"&"},{"type":"keyword","value":"self"},{"type":"punctuation","value":")"},{"type":"space"},{"type":"returns"},{"type":"space"},{"type":"link","value":"f64","target":"f64"}]
+
+            The skin passed to ``Self::with_skin``, or zero.
 
          .. rust:function:: rgpot_core::eam_table::EamTablePotential::table
             :index: -1
@@ -475,3 +539,32 @@
             :layout: [{"type":"keyword","value":"fn"},{"type":"space"},{"type":"name","value":"table"},{"type":"punctuation","value":"("},{"type":"operator","value":"&"},{"type":"keyword","value":"self"},{"type":"punctuation","value":")"},{"type":"space"},{"type":"returns"},{"type":"space"},{"type":"punctuation","value":"&"},{"type":"link","value":"EamTable","target":"EamTable"}]
 
             The table this potential evaluates.
+
+         .. rust:function:: rgpot_core::eam_table::EamTablePotential::with_skin
+            :index: -1
+            :vis: pub
+            :layout: [{"type":"keyword","value":"fn"},{"type":"space"},{"type":"name","value":"with_skin"},{"type":"punctuation","value":"("},{"type":"keyword","value":"mut"},{"type":"space"},{"type":"keyword","value":"self"},{"type":"punctuation","value":", "},{"type":"name","value":"skin"},{"type":"punctuation","value":": "},{"type":"link","value":"f64","target":"f64"},{"type":"punctuation","value":")"},{"type":"space"},{"type":"returns"},{"type":"space"},{"type":"link","value":"Result","target":"Result"},{"type":"punctuation","value":"<"},{"type":"link","value":"Self","target":"Self"},{"type":"punctuation","value":", "},{"type":"link","value":"EamTableError","target":"EamTableError"},{"type":"punctuation","value":">"}]
+
+            Keep pairs out to the cutoff plus ``skin`` and reuse them until an atom
+            moves by more than half of ``skin``, or the cell or the elements change.
+            
+            ``skin`` is a length in Angstrom. Zero is the default and rebuilds the
+            list after any move. A clone starts with an empty list. The skin is
+            not part of the C ABI.
+
+      .. rubric:: Traits implemented
+
+
+      .. rust:impl:: rgpot_core::eam_table::EamTablePotential::Clone
+         :index: -1
+         :vis: pub
+         :layout: [{"type":"keyword","value":"impl"},{"type":"space"},{"type":"link","value":"Clone","target":"Clone"},{"type":"space"},{"type":"keyword","value":"for"},{"type":"space"},{"type":"link","value":"EamTablePotential","target":"EamTablePotential"}]
+         :toc: impl Clone for EamTablePotential
+
+
+      .. rust:impl:: rgpot_core::eam_table::EamTablePotential::Debug
+         :index: -1
+         :vis: pub
+         :layout: [{"type":"keyword","value":"impl"},{"type":"space"},{"type":"link","value":"fmt","target":"fmt"},{"type":"punctuation","value":"::"},{"type":"name","value":"Debug"},{"type":"space"},{"type":"keyword","value":"for"},{"type":"space"},{"type":"link","value":"EamTablePotential","target":"EamTablePotential"}]
+         :toc: impl Debug for EamTablePotential
+

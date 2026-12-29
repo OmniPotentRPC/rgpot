@@ -1,0 +1,23 @@
+.. index:: pair: struct; rgpot::nlist::detail::PointEntry
+.. _doxid-structrgpot_1_1nlist_1_1detail_1_1_point_entry:
+
+struct rgpot::nlist::detail::PointEntry
+=======================================
+
+.. toctree::
+	:hidden:
+
+Half of a hash and an atom number, which starts at one. Two bins with the same half cost one comparison of two atoms.
+
+
+.. ref-code-block:: cpp
+	:class: doxyrest-overview-code-block
+
+	#include <Coincident.hpp>
+	
+	struct PointEntry {
+		// fields
+	
+		std::uint32_t :target:`tag<doxid-structrgpot_1_1nlist_1_1detail_1_1_point_entry_1ab42f9994a053ac832f13f499354f3011>`;
+		std::uint32_t :target:`atom<doxid-structrgpot_1_1nlist_1_1detail_1_1_point_entry_1a4e14d0c2fab2f8983edf3d62084bb00f>`;
+	};

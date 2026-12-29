@@ -1,0 +1,18 @@
+.. index:: pair: enum; DxtbMethod
+.. _doxid-namespacergpot_1a33d9feece36cd5a7dbee72f5c1dd819c:
+
+enum rgpot::DxtbMethod
+======================
+
+
+
+.. ref-code-block:: cpp
+	:class: doxyrest-overview-code-block
+
+	#include <DxtbPot.hpp>
+
+	enum DxtbMethod {
+	    :target:`GFN1<doxid-namespacergpot_1a33d9feece36cd5a7dbee72f5c1dd819ca92af1fb7f30e3a7152b45751bd02aed6>`,
+	    :target:`GFN2<doxid-namespacergpot_1a33d9feece36cd5a7dbee72f5c1dd819cac532b38d13102b9dcefa2e631fd44912>`,
+	};
+

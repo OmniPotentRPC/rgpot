@@ -1,0 +1,128 @@
+.. index:: pair: enum; GPRErrorCode
+.. _doxid-namespacergpot_1a5b739cdc10ac4c865488aaa2d1598932:
+
+enum rgpot::GPRErrorCode
+========================
+
+Overview
+~~~~~~~~
+
+What a :ref:`GPRError <doxid-classrgpot_1_1_g_p_r_error>` reports. :ref:`More...<details-namespacergpot_1a5b739cdc10ac4c865488aaa2d1598932>`
+
+.. ref-code-block:: cpp
+	:class: doxyrest-overview-code-block
+
+	#include <GPRPot.hpp>
+
+	enum GPRErrorCode {
+	    :ref:`NotConfigured<doxid-namespacergpot_1a5b739cdc10ac4c865488aaa2d1598932a52c1415ae26d69e91093beaac88e0815>`,
+	    :ref:`LibraryNotFound<doxid-namespacergpot_1a5b739cdc10ac4c865488aaa2d1598932a830fd928aa09105ea3db381babb84dc3>`,
+	    :ref:`AbiMismatch<doxid-namespacergpot_1a5b739cdc10ac4c865488aaa2d1598932ae554cfcc4acdbe9d4791abdbcbc36912>`,
+	    :ref:`ModelFile<doxid-namespacergpot_1a5b739cdc10ac4c865488aaa2d1598932a6be39fe18e37811065d4c0a6f9c7f1bf>`,
+	    :ref:`UnknownElement<doxid-namespacergpot_1a5b739cdc10ac4c865488aaa2d1598932aa0606b4b051ede89955689429da4cf8c>`,
+	    :ref:`AtomMismatch<doxid-namespacergpot_1a5b739cdc10ac4c865488aaa2d1598932abdc4451dcb51496c9ed27d2ebe1244ab>`,
+	    :ref:`OutsideSupport<doxid-namespacergpot_1a5b739cdc10ac4c865488aaa2d1598932a20f727f2b5eb8cea6c7d633b16f79842>`,
+	    :ref:`FitFailed<doxid-namespacergpot_1a5b739cdc10ac4c865488aaa2d1598932a90cfd3fd56e1721f6e9dd61aaacf2c61>`,
+	    :ref:`EvaluationFailed<doxid-namespacergpot_1a5b739cdc10ac4c865488aaa2d1598932ab78df6c800ad1a4f0bf69b576d81f314>`,
+	};
+
+.. _details-namespacergpot_1a5b739cdc10ac4c865488aaa2d1598932:
+
+Detailed Documentation
+~~~~~~~~~~~~~~~~~~~~~~
+
+What a :ref:`GPRError <doxid-classrgpot_1_1_g_p_r_error>` reports.
+
+Enum Values
+-----------
+
+.. index:: pair: enumvalue; NotConfigured
+.. _doxid-namespacergpot_1a5b739cdc10ac4c865488aaa2d1598932a52c1415ae26d69e91093beaac88e0815:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	NotConfigured
+
+The instance has no model.
+
+.. index:: pair: enumvalue; LibraryNotFound
+.. _doxid-namespacergpot_1a5b739cdc10ac4c865488aaa2d1598932a830fd928aa09105ea3db381babb84dc3:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	LibraryNotFound
+
+libgpridge could not be opened.
+
+.. index:: pair: enumvalue; AbiMismatch
+.. _doxid-namespacergpot_1a5b739cdc10ac4c865488aaa2d1598932ae554cfcc4acdbe9d4791abdbcbc36912:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	AbiMismatch
+
+The library is not gpridge, or its C ABI does not fit.
+
+.. index:: pair: enumvalue; ModelFile
+.. _doxid-namespacergpot_1a5b739cdc10ac4c865488aaa2d1598932a6be39fe18e37811065d4c0a6f9c7f1bf:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	ModelFile
+
+The training archive or trained state is unusable.
+
+.. index:: pair: enumvalue; UnknownElement
+.. _doxid-namespacergpot_1a5b739cdc10ac4c865488aaa2d1598932aa0606b4b051ede89955689429da4cf8c:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	UnknownElement
+
+An element of the call is not in the training set.
+
+.. index:: pair: enumvalue; AtomMismatch
+.. _doxid-namespacergpot_1a5b739cdc10ac4c865488aaa2d1598932abdc4451dcb51496c9ed27d2ebe1244ab:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	AtomMismatch
+
+Other atoms, another order, or a frozen atom moved.
+
+.. index:: pair: enumvalue; OutsideSupport
+.. _doxid-namespacergpot_1a5b739cdc10ac4c865488aaa2d1598932a20f727f2b5eb8cea6c7d633b16f79842:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	OutsideSupport
+
+No training row is close to the geometry.
+
+.. index:: pair: enumvalue; FitFailed
+.. _doxid-namespacergpot_1a5b739cdc10ac4c865488aaa2d1598932a90cfd3fd56e1721f6e9dd61aaacf2c61:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	FitFailed
+
+gpridge could not condition the model.
+
+.. index:: pair: enumvalue; EvaluationFailed
+.. _doxid-namespacergpot_1a5b739cdc10ac4c865488aaa2d1598932ab78df6c800ad1a4f0bf69b576d81f314:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	EvaluationFailed
+
+gpridge could not evaluate the model.
+
