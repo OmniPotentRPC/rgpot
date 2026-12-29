@@ -232,6 +232,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Use the server from the build tree for the RPC batch test and check process state and socket inheritance on systems without a mounted `/proc`.
 
 - The Meson and CMake test jobs and the job that runs the tests under `OMP_THREAD_LIMIT` may take 45 minutes instead of 30. On a slow machine they were stopped although no test had failed.
+- `schema_ledger.py check --base` accepts a `local` line that a merge left between older lines, if an `upstream` line after all of them retires it. The check stopped the merge of `develop` into `main` although no ordinal had changed.
 
 ### Changed
 

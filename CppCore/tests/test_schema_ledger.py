@@ -285,6 +285,20 @@ class LedgerTest(unittest.TestCase):
         )
         self.assertNotIn("ledger entry moved", self.err.getvalue())
 
+        # A merged branch leaves its local line among the others; the upstream
+        # line that retires it decides whether the entry was appended.
+        head = [ln for ln in lines if ln.startswith("#")]
+        local, adopted = (f"Kind @2 enumerant third - {origin}\n" for origin in ("local", "upstream"))
+        self.ledger().write_text("".join([*head, local, *body, adopted]), encoding="utf-8")
+        self.run_tool("check", "--base", "HEAD")
+        self.assertNotIn("ledger entry", self.err.getvalue())
+        for early in ([local, *body], [local, adopted, *body]):
+            self.ledger().write_text("".join(head + early), encoding="utf-8")
+            self.assertEqual(self.run_tool("check", "--base", "HEAD"), 1)
+            self.assertIn(
+                "ledger entry inserted before existing ones: Kind @2 enumerant third", self.err.getvalue()
+            )
+
         self.ledger().write_text(original, encoding="utf-8")
         self.assertEqual(
             self.run_tool("check", "--base", "HEAD", "--upstream", str(self.upstream)), 0, self.err.getvalue()
