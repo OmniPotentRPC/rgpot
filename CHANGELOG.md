@@ -227,6 +227,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Three test files read the tutorial, the workflows and the type stub from the checkout, so they also pass in the wheel jobs.
   Each pull request that starts the Python jobs now runs the Python tests once from a copy of the folder that the wheel jobs use.
 
+- The `prepare` job checks the commits of a pull request again. It started inside one of the two copies of the older history and reported the subjects of the other.
+- Use the server from the build tree for the RPC batch test and check process state and socket inheritance on systems without a mounted `/proc`.
+
 ### Changed
 
 - Cambridge Morse and the Rust pair functions use the rgsafemath exponential. The host math library no longer determines the Morse energy or the number of calls in a quench.
