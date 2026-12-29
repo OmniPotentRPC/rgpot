@@ -247,6 +247,7 @@ ExternalPotRelinkTest | tests core | custom |
 # The coverage build takes about seventy seconds alone and can exceed two
 # minutes while the rest of the instrumented suite runs in parallel.
 NeighbourListTest | tests core | unit neighbour_list_test NeighbourListTest.cc timeout=120 |
+# Linux only: macOS looks beside the program and not beside a link to it.
 ImageDirectoryTest | tests core linux | unit image_directory_test ImageDirectoryTest.cc |
 LinkcellLoaderTest | tests core | unit linkcell_loader_test LinkcellLoaderTest.cc [loaded] |
 LinkcellLoaderMissing | tests core | rerun LinkcellLoaderTest [missing] env=RGPOT_LINKCELL_LIBRARY=/nonexistent/liblinkcell.so serial |

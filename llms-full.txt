@@ -17932,6 +17932,8 @@ A program that links the static library holds the loader itself, as `potserv`
 does.
 For it the third entry is the directory of the program, also when a shell found
 the program on `PATH`.
+On macOS that is the directory of the program itself when it was started through
+a symbolic link.
 When the library is not there, the last entry serves it.
 
 A candidate is used when it loads, its `lc_abi_stamp` serves the header rgpot
@@ -46240,6 +46242,8 @@ The Rust coverage job installs the OpenMP library of its clang, which the linkce
 A Linux program that links rgpot statically finds `liblinkcell`, `libminimage` and `librgpot_mpi` in its own directory when a shell starts it by name from `PATH`.
 Before, it looked there only when it was started with a path, so its first neighbour search raised an error that named no library beside the program.
 The same holds for a program that was started with a relative path and changed its directory before the first search.
+macOS did this already.
+Through a symbolic link, macOS looks beside the program and not beside the link.
 
 The Tersoff test that compares thread settings runs once in the parallel test jobs, where five repeats took much of the test timeout under ThreadSanitizer.
 

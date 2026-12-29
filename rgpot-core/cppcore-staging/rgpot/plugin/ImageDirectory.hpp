@@ -19,6 +19,10 @@ namespace rgpot::plugin {
 /// `address`, with a trailing separator, into `out`. `out` is empty when the
 /// platform cannot say or the path does not fit.
 ///
+/// For a program started through a symbolic link, macOS gives the directory of
+/// the program and not of the link. Linux gives the directory of the link while
+/// the name it was started with leads there, and otherwise that of the program.
+///
 /// It takes no std::string, because the minimage loader must not have one.
 inline void imageDirectory(const void *address, char *out,
                            std::size_t cap) noexcept {

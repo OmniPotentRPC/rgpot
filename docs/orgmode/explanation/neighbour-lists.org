@@ -198,6 +198,8 @@ A program that links the static library holds the loader itself, as =potserv=
 does.
 For it the third entry is the directory of the program, also when a shell found
 the program on =PATH=.
+On macOS that is the directory of the program itself when it was started through
+a symbolic link.
 When the library is not there, the last entry serves it.
 
 A candidate is used when it loads, its =lc_abi_stamp= serves the header rgpot
